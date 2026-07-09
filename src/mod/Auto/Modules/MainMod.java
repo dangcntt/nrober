@@ -79,7 +79,7 @@ public class MainMod extends AutoModule implements IActionListener, IChatable {
 
    protected void onInit() {
       this.loadConfig();
-      GameScr.info1.addInfo("Mod by zFox!", 0);
+      GameScr.info1.addInfo("Xin chào!", 0);
       this.timerService.addTask(new AutoTimerService.Task(100L) {
          protected void execute() {
             if (MainMod.this.xoaNguoiChoi) {

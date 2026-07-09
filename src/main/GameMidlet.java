@@ -23,7 +23,7 @@ public class GameMidlet extends MIDlet {
    }
 
    public static void main(String[] args) {
-      System.out.println("Mod by zFox!");
+      System.out.println("Ngọc Rồng Online!");
    }
 
    protected void destroyApp(boolean arg0) {

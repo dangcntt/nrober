@@ -4655,10 +4655,10 @@ public final class Panel implements IActionListener, IChatable {
                            var17 = " [+" + var16.itemOption[var13].param + "]";
                         }
 
-                        String var21 = var16.itemOption[var13].getOptionString();
-                        if (var21 != null && StringUtils.contains(var21, "Hạn sử dụng")) {
-                           int startIndex = var21.indexOf("Hạn sử dụng");
-                           String text3 = var21.substring(startIndex);
+                        String optionStr = var16.itemOption[var13].getOptionString();
+                        if (optionStr != null && StringUtils.contains(optionStr, "Hạn sử dụng")) {
+                           int startIndex = optionStr.indexOf("Hạn sử dụng");
+                           String text3 = optionStr.substring(startIndex);
                            text3 = StringUtils.replaceAll(text3, "Hạn sử dụng", "");
                            text3 = StringUtils.replaceAll(text3, "ngày", "");
                            text3 = text3.trim();
@@ -4845,7 +4845,7 @@ public final class Panel implements IActionListener, IChatable {
    }
 
    private static void z(mGraphics var0) {
-      mFont.tahoma_7b_white.drawString(var0, "MOD 237 zFox", 60, 4, 0, mFont.tahoma_7b_dark);
+      mFont.tahoma_7b_white.drawString(var0, "NRO v237", 60, 4, 0, mFont.tahoma_7b_dark);
       mFont.tahoma_7_yellow.drawString(var0, mResources.ao + ": " + Char.myCharz().cName, 60, 16, 0, mFont.tahoma_7_grey);
       if (GameCanvas.loginScr.tfUser.getText().equals("")) {
          String var10000 = mResources.gh;
