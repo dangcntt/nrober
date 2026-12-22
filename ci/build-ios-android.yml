@@ -1,0 +1,76 @@
+name: Build iOS & Android (pk9r DragonBoy)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Cache Unity Library (Android)
+        uses: actions/cache@v4
+        with:
+          path: GameProject/DragonBoy/Library
+          key: Library-Android-${{ hashFiles('GameProject/DragonBoy/Assets/**', 'GameProject/DragonBoy/Packages/**', 'GameProject/DragonBoy/ProjectSettings/**') }}
+          restore-keys: |
+            Library-Android-
+
+      - name: Build Android APK (IL2CPP ARM64/ARMv7)
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: GameProject/DragonBoy
+          targetPlatform: Android
+          unityVersion: 2022.3.62f1
+          androidExportType: androidPackage
+          buildName: DragonBoy
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DragonBoy-Android-APK
+          path: build/Android/*.apk
+
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Cache Unity Library (iOS)
+        uses: actions/cache@v4
+        with:
+          path: GameProject/DragonBoy/Library
+          key: Library-iOS-${{ hashFiles('GameProject/DragonBoy/Assets/**', 'GameProject/DragonBoy/Packages/**', 'GameProject/DragonBoy/ProjectSettings/**') }}
+          restore-keys: |
+            Library-iOS-
+
+      - name: Build iOS Xcode Project (IL2CPP ARM64, no MonoHook)
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: GameProject/DragonBoy
+          targetPlatform: iOS
+          unityVersion: 2022.3.62f1
+          buildName: DragonBoy
+
+      - name: Upload iOS Xcode Project
+        uses: actions/upload-artifact@v4
+        with:
+          name: DragonBoy-iOS-Xcode
+          path: build/iOS

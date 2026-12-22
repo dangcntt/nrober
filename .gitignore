@@ -1,0 +1,10 @@
+# Local builds & artifacts
+Builds/
+Build/
+*.apk
+*.aab
+*.ipa
+
+# OS / IDE
+.DS_Store
+Thumbs.db
