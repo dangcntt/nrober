@@ -1,0 +1,9 @@
+FROM php:8.2-apache
+ENV TZ=Asia/Ho_Chi_Minh
+RUN docker-php-ext-install pdo_mysql \
+    && a2enmod headers rewrite \
+    && sed -i 's/AllowOverride None/AllowOverride All/g' /etc/apache2/apache2.conf \
+    && printf 'ServerName localhost\n' > /etc/apache2/conf-available/servername.conf \
+    && a2enconf servername \
+    && printf 'date.timezone = Asia/Ho_Chi_Minh\n' > /usr/local/etc/php/conf.d/timezone.ini
+EXPOSE 80

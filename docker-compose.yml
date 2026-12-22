@@ -1,0 +1,70 @@
+services:
+  db:
+    image: mariadb:10.6
+    container_name: nro-db
+    restart: unless-stopped
+    command:
+      - "--character-set-server=utf8mb4"
+      - "--collation-server=utf8mb4_general_ci"
+      - "--lower-case-table-names=1"
+      - "--sql-mode=NO_ENGINE_SUBSTITUTION"
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:-nro123456}
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-nro}
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - nro_db_data:/var/lib/mysql
+      - "./sql/database team2026.sql:/docker-entrypoint-initdb.d/01-init.sql:ro"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 20s
+
+  server:
+    build: .
+    container_name: nro-server
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    stdin_open: true
+    tty: true
+    ports:
+      - "14445:14445"
+    volumes:
+      - "./Config.docker.properties:/app/Config.properties:ro"
+      - "./event_config.properties:/app/event_config.properties"
+      - "./maintenanceConfig.txt:/app/maintenanceConfig.txt"
+      - "./data:/app/data"
+      - "./panel:/app/panel"
+      - "./logs_docker/log:/app/log"
+      - "./logs_docker/admin:/app/admin"
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    container_name: nro-web
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: ${MARIADB_DATABASE:-nro}
+      DB_USER: root
+      DB_PASS: ${MARIADB_ROOT_PASSWORD:-nro123456}
+    ports:
+      - "8080:80"
+    volumes:
+      - "./web:/var/www/html"
+      - "./config.docker.php:/var/www/html/config/config.php:ro"
+
+volumes:
+  nro_db_data:

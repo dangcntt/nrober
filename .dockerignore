@@ -1,0 +1,15 @@
+NROMANAGERBEAR.zip
+Client/
+data/
+sql/
+build/
+codex-classes/
+dist/
+nbproject/
+test/
+logs_docker/
+20.jar
+*.bat
+*.png
+!src/**/*.png
+.git/
