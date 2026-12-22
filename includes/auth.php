@@ -1,0 +1,211 @@
+<?php
+if (!defined('APP_INIT')) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
+function verify_account_password(string $inputPassword, string $storedPassword): bool
+{
+    if ($storedPassword === '') {
+        return false;
+    }
+    if (str_starts_with($storedPassword, '$2y$') || str_starts_with($storedPassword, '$argon2')) {
+        return password_verify($inputPassword, $storedPassword);
+    }
+    return hash_equals($storedPassword, $inputPassword);
+}
+
+function current_account(?PDO $pdo): ?array
+{
+    if (empty($_SESSION['account_id']) || !$pdo) {
+        return null;
+    }
+    $accountId = (int)$_SESSION['account_id'];
+    if ($accountId <= 0) {
+        return null;
+    }
+
+    try {
+        $stmt = $pdo->prepare(
+            'SELECT id, username, email, create_time, last_time_login, ban, is_admin, active, thoi_vang, vnd, tongnap, luotquay, vang, event_point, vip ' .
+            'FROM account WHERE id = ? LIMIT 1'
+        );
+        $stmt->execute([$accountId]);
+        $acc = $stmt->fetch();
+        if (!$acc || (int)$acc['ban'] === 1) {
+            logout_account();
+            return null;
+        }
+
+        $pStmt = $pdo->prepare(
+            'SELECT p.id, p.name, p.head, p.gender, p.clan_id, p.data_inventory, p.data_point, ' .
+            'p.point_sukien, p.point_maydam, p.total_damage_maydam, p.thachdauwhis, p.rank, c.NAME AS clan_name ' .
+            'FROM player p ' .
+            'LEFT JOIN clan c ON c.id = p.clan_id AND p.clan_id >= 0 ' .
+            'WHERE p.account_id = ? LIMIT 1'
+        );
+        $pStmt->execute([$accountId]);
+        $player = $pStmt->fetch();
+
+        if ($player) {
+            $dp = json_decode((string)$player['data_point'], true);
+            $inv = json_decode((string)$player['data_inventory'], true);
+            $player['power'] = is_array($dp) && isset($dp[1]) ? (int)$dp[1] : 0;
+            $player['tiem_nang'] = is_array($dp) && isset($dp[2]) ? (int)$dp[2] : 0;
+            $player['hp_goc'] = is_array($dp) && isset($dp[5]) ? (int)$dp[5] : 0;
+            $player['ki_goc'] = is_array($dp) && isset($dp[6]) ? (int)$dp[6] : 0;
+            $player['dame_goc'] = is_array($dp) && isset($dp[7]) ? (int)$dp[7] : 0;
+            $player['gold'] = is_array($inv) && isset($inv[0]) ? (int)$inv[0] : 0;
+            $player['gem'] = is_array($inv) && isset($inv[1]) ? (int)$inv[1] : 0;
+            $player['ruby'] = is_array($inv) && isset($inv[2]) ? (int)$inv[2] : 0;
+        }
+
+        $acc['player'] = $player ?: null;
+        return $acc;
+    } catch (Throwable $e) {
+        error_log('[NROWEB AUTH ERROR] ' . $e->getMessage());
+        return null;
+    }
+}
+
+function login_account(PDO $pdo, string $username, string $password): array
+{
+    $username = trim($username);
+    if (!preg_match('/^[a-zA-Z0-9_]{1,20}$/', $username)) {
+        return ['ok' => false, 'error' => 'Tên tài khoản không hợp lệ (chỉ gồm chữ, số, dấu _ tối đa 20 ký tự).'];
+    }
+    if ($password === '' || strlen($password) > 64 || str_contains($password, "\0")) {
+        return ['ok' => false, 'error' => 'Mật khẩu không hợp lệ.'];
+    }
+
+    $rl = rate_limit_check('login', strtolower($username));
+    if ($rl['blocked']) {
+        return ['ok' => false, 'error' => 'Thao tác quá nhiều lần. Vui lòng thử lại sau ' . $rl['retry_after'] . ' giây.'];
+    }
+
+    $stmt = $pdo->prepare('SELECT id, username, password, ban, active FROM account WHERE username = ? LIMIT 1');
+    $stmt->execute([$username]);
+    $acc = $stmt->fetch();
+
+    if (!$acc || !verify_account_password($password, (string)$acc['password'])) {
+        rate_limit_hit('login', strtolower($username));
+        return ['ok' => false, 'error' => 'Thông tin tài khoản hoặc mật khẩu không chính xác.'];
+    }
+
+    if ((int)$acc['ban'] === 1) {
+        return ['ok' => false, 'error' => 'Tài khoản này đang bị khóa. Liên hệ Admin để biết thêm thông tin.'];
+    }
+
+    rate_limit_clear('login', strtolower($username));
+    session_regenerate_id(true);
+    $_SESSION['account_id'] = (int)$acc['id'];
+    $_SESSION['username'] = (string)$acc['username'];
+
+    $upd = $pdo->prepare('UPDATE account SET last_time_login = NOW(), ip_address = ?, update_time = NOW() WHERE id = ?');
+    $upd->execute([get_client_ip(), (int)$acc['id']]);
+
+    return ['ok' => true, 'account_id' => (int)$acc['id'], 'username' => (string)$acc['username']];
+}
+
+function register_account(PDO $pdo, string $username, string $password, string $repassword, string $email = ''): array
+{
+    $username = trim($username);
+    $email = trim($email);
+
+    if (!preg_match('/^[a-zA-Z0-9_]{3,20}$/', $username)) {
+        return ['ok' => false, 'error' => 'Tên tài khoản phải từ 3 đến 20 ký tự (chữ cái không dấu, số hoặc dấu _).'];
+    }
+    if (strlen($password) < 6 || strlen($password) > 32 || str_contains($password, "\0")) {
+        return ['ok' => false, 'error' => 'Mật khẩu phải từ 6 đến 32 ký tự.'];
+    }
+    if (!hash_equals($password, $repassword)) {
+        return ['ok' => false, 'error' => 'Mật khẩu nhập lại không khớp.'];
+    }
+    if ($email !== '' && (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 120)) {
+        return ['ok' => false, 'error' => 'Email không đúng định dạng.'];
+    }
+
+    $rl = rate_limit_check('register');
+    if ($rl['blocked']) {
+        return ['ok' => false, 'error' => 'Bạn đã đăng ký quá nhanh. Vui lòng thử lại sau ' . $rl['retry_after'] . ' giây.'];
+    }
+
+    $check = $pdo->prepare('SELECT id FROM account WHERE username = ? LIMIT 1');
+    $check->execute([$username]);
+    if ($check->fetch()) {
+        rate_limit_hit('register');
+        return ['ok' => false, 'error' => 'Tên tài khoản đã tồn tại. Vui lòng chọn tên khác.'];
+    }
+
+    $storedPass = GAME_COMPAT_PLAINTEXT_PASSWORD
+        ? $password
+        : password_hash($password, PASSWORD_BCRYPT);
+
+    $stmt = $pdo->prepare(
+        'INSERT INTO account (' .
+        'username, password, email, create_time, update_time, ban, is_admin, ip_address, active, ' .
+        'thoi_vang, server_login, bd_player, is_gift_box, gift_time, vnd, tongnap, ' .
+        'token, xsrf_token, newpass, luotquay, vang, event_point, vip, tichdiem, ' .
+        'point_post, last_post, xacnhan_gioitheu, baiviet, xacminh, admin' .
+        ') VALUES (' .
+        '?, ?, ?, NOW(), NOW(), 0, 0, ?, 1, ' .
+        '0, -1, 1, 0, \'0\', 0, 0, ' .
+        '\'\', \'\', \'\', 0, 0, 0, 0, 0, ' .
+        '0, 0, 0, 0, 0, 0' .
+        ')'
+    );
+    $stmt->execute([$username, $storedPass, $email, get_client_ip()]);
+    $newId = (int)$pdo->lastInsertId();
+
+    rate_limit_hit('register');
+    session_regenerate_id(true);
+    $_SESSION['account_id'] = $newId;
+    $_SESSION['username'] = $username;
+
+    return ['ok' => true, 'account_id' => $newId, 'username' => $username];
+}
+
+function change_account_password(PDO $pdo, int $accountId, string $oldPass, string $newPass, string $rePass): array
+{
+    if (strlen($newPass) < 6 || strlen($newPass) > 32 || str_contains($newPass, "\0")) {
+        return ['ok' => false, 'error' => 'Mật khẩu mới phải từ 6 đến 32 ký tự.'];
+    }
+    if (!hash_equals($newPass, $rePass)) {
+        return ['ok' => false, 'error' => 'Mật khẩu mới nhập lại không khớp.'];
+    }
+
+    $stmt = $pdo->prepare('SELECT id, password FROM account WHERE id = ? LIMIT 1');
+    $stmt->execute([$accountId]);
+    $acc = $stmt->fetch();
+    if (!$acc || !verify_account_password($oldPass, (string)$acc['password'])) {
+        return ['ok' => false, 'error' => 'Mật khẩu hiện tại không chính xác.'];
+    }
+
+    $storedPass = GAME_COMPAT_PLAINTEXT_PASSWORD
+        ? $newPass
+        : password_hash($newPass, PASSWORD_BCRYPT);
+
+    $upd = $pdo->prepare('UPDATE account SET password = ?, update_time = NOW() WHERE id = ?');
+    $upd->execute([$storedPass, $accountId]);
+
+    session_regenerate_id(true);
+    return ['ok' => true];
+}
+
+function logout_account(): void
+{
+    $_SESSION = [];
+    if (ini_get('session.use_cookies')) {
+        $params = session_get_cookie_params();
+        setcookie(
+            session_name(),
+            '',
+            time() - 42000,
+            $params['path'],
+            $params['domain'],
+            $params['secure'],
+            $params['httponly']
+        );
+    }
+    session_destroy();
+}
