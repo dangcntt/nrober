@@ -5,6 +5,7 @@ if (!defined('APP_INIT')) {
 }
 
 // Cấu hình kết nối DB & Server dành riêng cho Docker Compose
+define('APP_ENV', strtolower(getenv('APP_ENV') ?: 'prod'));
 define('DB_HOST', getenv('DB_HOST') ?: 'db');
 define('DB_PORT', (int)(getenv('DB_PORT') ?: 3306));
 define('DB_NAME', getenv('DB_NAME') ?: 'nro');
@@ -13,6 +14,7 @@ define('DB_PASS', getenv('DB_PASS') !== false ? getenv('DB_PASS') : 'nro123456')
 define('DB_CHARSET', 'utf8mb4');
 
 define('SERVER_NAME', 'NROBEAR');
+define('SITE_BASE_URL', getenv('SITE_BASE_URL') ?: 'http://127.0.0.1:8080');
 define('SERVER_PUBLIC_IP', '127.0.0.1');
 define('SERVER_GAME_PORT', 14445);
 define('SERVER_LIST', [
@@ -22,6 +24,26 @@ define('SERVER_LIST', [
 // Tương thích với server Java (beardev.java & Service.java kiểm tra account.password trực tiếp)
 // Vẫn hỗ trợ password_verify() nếu mật khẩu là hash $2y$/$argon2
 define('GAME_COMPAT_PLAINTEXT_PASSWORD', true);
+
+// Kết nối Java Live Bridge nội bộ mạng Docker Compose
+define('JAVA_BRIDGE_URL', getenv('JAVA_BRIDGE_URL') ?: 'http://server:18080');
+define('JAVA_BRIDGE_SECRET', getenv('JAVA_BRIDGE_SECRET') ?: 'NROBEAR_LIVE_BRIDGE_2026_K9X7Q2M4');
+
+// Thư mục icon vật phẩm trong container web
+define('GAME_ICON_DIR', getenv('GAME_ICON_DIR') ?: '/var/www/data/icon');
+
+// Cấu hình nạp tiền tự động (VietQR SePay/Casso + MoMo MacroDroid/Gmail)
+define('TOPUP_SANDBOX_ENABLED', filter_var(getenv('TOPUP_SANDBOX_ENABLED') ?: 'false', FILTER_VALIDATE_BOOLEAN));
+define('TOPUP_WEBHOOK_SECRET', getenv('TOPUP_WEBHOOK_SECRET') ?: 'CHANGE_ME_PROD_WEBHOOK_SECRET');
+define('TOPUP_SYNTAX_PREFIX', getenv('TOPUP_SYNTAX_PREFIX') ?: 'NROBEAR');
+define('TOPUP_MIN_AMOUNT', (int)(getenv('TOPUP_MIN_AMOUNT') ?: 10000));
+define('TOPUP_PROMO_MULTIPLIER', (float)(getenv('TOPUP_PROMO_MULTIPLIER') ?: 1.0));
+define('TOPUP_BANK_ID', getenv('TOPUP_BANK_ID') ?: 'MB');
+define('TOPUP_BANK_NAME', getenv('TOPUP_BANK_NAME') ?: 'MB Bank');
+define('TOPUP_BANK_ACCOUNT', getenv('TOPUP_BANK_ACCOUNT') ?: '0000000000');
+define('TOPUP_BANK_OWNER', getenv('TOPUP_BANK_OWNER') ?: 'NGUYEN MINH DANG');
+define('TOPUP_MOMO_PHONE', getenv('TOPUP_MOMO_PHONE') ?: '0900000000');
+define('TOPUP_MOMO_OWNER', getenv('TOPUP_MOMO_OWNER') ?: 'NGUYEN MINH DANG');
 
 define('SESSION_IDLE_TIMEOUT', 1800); // 30 phút
 define('RATE_LIMIT_MAX_ATTEMPTS', 5);
@@ -46,7 +68,7 @@ define('VERSION_ANDROID_PLAY', '252');
 define('LINK_TAI_JAVA', 'https://wap2.gomobi.vn/game2/jar/116/1');
 define('VERSION_JAVA', '252');
 
-define('LINK_NAP_NGOC', 'https://pay.teamobi.com/?game=nr&name=');
+define('LINK_NAP_NGOC', 'nap-tien.php');
 
 // =========================================================================
 // LINK CỘNG ĐỒNG (Để trống '' nếu muốn ẩn nút đó trên web)

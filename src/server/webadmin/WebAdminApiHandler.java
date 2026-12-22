@@ -729,6 +729,7 @@ public final class WebAdminApiHandler {
                         extra.add("recent_trades", recentTrades);
                         extra.add("maintenance", WebAdminCodec.readMaintenanceConfig());
                         extra.add("events", WebAdminCodec.readEventConfig());
+                        extra.add("boss_summary", WebAdminGameOps.collectBossSummary());
                         extra.add("logs", WebAdminCodec.readLogs(40, null));
                         return ok("OK", extra);
                     }
@@ -984,8 +985,47 @@ public final class WebAdminApiHandler {
                             ps.setInt(4, id);
                             ps.executeUpdate();
                         }
-                        WebAdminCodec.appendLog(actor, "accounts", "Cộng/trừ số dư TK #" + id + ": VND=" + addVnd + ", TổngNạp=" + addTongnap + ", ThỏiVàng=" + addThoiVang);
-                        return ok("Đã cập nhật số dư tài khoản.");
+                        boolean onlineSynced = false;
+                        if (ServerManager.isRunning) {
+                            Player onl = Client.gI().getPlayerByUser(id);
+                            if (onl != null && onl.getSession() != null) {
+                                onl.getSession().vnd = Math.max(0, onl.getSession().vnd + addVnd);
+                                onl.getSession().tongnap = Math.max(0, onl.getSession().tongnap + addTongnap);
+                                if (addVnd > 0) {
+                                    Service.gI().sendThongBao(onl, "Tài khoản của bạn vừa được cộng " + addVnd + " VNĐ!");
+                                }
+                                onlineSynced = true;
+                            }
+                        }
+                        WebAdminCodec.appendLog(actor, "accounts", "Cộng/trừ số dư TK #" + id + ": VND=" + addVnd + ", TổngNạp=" + addTongnap + ", ThỏiVàng=" + addThoiVang + (onlineSynced ? " (Live RAM)" : ""));
+                        return ok(onlineSynced ? "Đã cập nhật số dư tài khoản và đồng bộ trực tiếp vào game." : "Đã cập nhật số dư tài khoản.");
+                    }
+
+                    case "account_notify_topup": {
+                        if (!"POST".equals(method)) return err(405, "Phương thức không hợp lệ.");
+                        int id = WebAdminCodec.getInt(in, "id", 0);
+                        int addVnd = WebAdminCodec.getInt(in, "add_vnd", 0);
+                        int addTongnap = WebAdminCodec.getInt(in, "add_tongnap", 0);
+                        String message = WebAdminCodec.getStr(in, "message", "");
+                        if (id <= 0) return err(422, "Tài khoản không hợp lệ.");
+                        boolean isOnline = false;
+                        if (ServerManager.isRunning) {
+                            Player onl = Client.gI().getPlayerByUser(id);
+                            if (onl != null && onl.getSession() != null) {
+                                onl.getSession().vnd = Math.max(0, onl.getSession().vnd + addVnd);
+                                onl.getSession().tongnap = Math.max(0, onl.getSession().tongnap + addTongnap);
+                                String notifyMsg = (message != null && !message.isEmpty())
+                                        ? message
+                                        : ("Nạp tiền thành công! Bạn vừa nhận được +" + addVnd + " VNĐ.");
+                                Service.gI().sendThongBao(onl, notifyMsg);
+                                isOnline = true;
+                            }
+                        }
+                        JsonObject resp = new JsonObject();
+                        resp.addProperty("ok", true);
+                        resp.addProperty("online", isOnline);
+                        String respMsg = isOnline ? "Đã đồng bộ RAM & gửi thông báo trong game." : "Người chơi hiện đang offline.";
+                        return ok(respMsg, resp);
                     }
 
                     case "account_toggle_ban": {

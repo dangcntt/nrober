@@ -65,6 +65,7 @@ services:
     volumes:
       - "./web:/var/www/html"
       - "./config.docker.php:/var/www/html/config/config.php:ro"
+      - "./data/icon:/var/www/data/icon:ro"
 
 volumes:
   nro_db_data:

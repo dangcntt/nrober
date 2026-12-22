@@ -199,6 +199,73 @@ public final class WebAdminGameOps {
         return groups;
     }
 
+    public static JsonObject collectBossSummary() {
+        int total = 0;
+        int aliveOnMap = 0;
+        int resting = 0;
+        if (ServerManager.isRunning) {
+            try {
+                Set<Integer> seenUids = new LinkedHashSet<>();
+                for (List<Boss> list : collectBossGroups().values()) {
+                    if (list == null) continue;
+                    for (Boss b : new ArrayList<>(list)) {
+                        if (b == null || b.data == null || b.data.length == 0) continue;
+                        if (!seenUids.add(System.identityHashCode(b))) continue;
+                        total++;
+                        boolean isOnMap = (b.zone != null && !b.isDie() && b.bossStatus != BossStatus.REST && b.bossStatus != BossStatus.DIE);
+                        if (isOnMap) {
+                            aliveOnMap++;
+                        } else {
+                            resting++;
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        JsonObject summary = new JsonObject();
+        summary.addProperty("total", total);
+        summary.addProperty("alive_on_map", aliveOnMap);
+        summary.addProperty("resting", resting);
+        summary.addProperty("ratio_reward", (int) BossManager.ratioReward);
+        return summary;
+    }
+
+    private static Player findOnlinePlayerByTarget(String target) {
+        if (target == null) return null;
+        String t = target.trim();
+        if (t.isEmpty() || Client.gI() == null) return null;
+        boolean allDigits = true;
+        for (int i = 0; i < t.length(); i++) {
+            if (!Character.isDigit(t.charAt(i))) {
+                allDigits = false;
+                break;
+            }
+        }
+        if (allDigits) {
+            try {
+                long pid = Long.parseLong(t);
+                Player byId = Client.gI().getPlayer(pid);
+                if (byId != null) return byId;
+                if (pid <= Integer.MAX_VALUE) {
+                    Player byIntId = Client.gI().getPlayerByID((int) pid);
+                    if (byIntId != null) return byIntId;
+                }
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        Player exact = Client.gI().getPlayer(t);
+        if (exact != null) return exact;
+        if (Client.gI().getPlayers() != null) {
+            for (Player p : new ArrayList<>(Client.gI().getPlayers())) {
+                if (p != null && p.name != null && p.name.equalsIgnoreCase(t)) {
+                    return p;
+                }
+            }
+        }
+        return null;
+    }
+
     private static Boss findBossByUid(int uid) {
         for (List<Boss> list : collectBossGroups().values()) {
             if (list == null) continue;
@@ -418,9 +485,21 @@ public final class WebAdminGameOps {
                 WebAdminCodec.appendLog(actor, "bosses", "Dịch chuyển Boss " + bName + " tới " + targetMap.mapName + " khu " + z.zoneId);
                 return ok("Đã triệu hồi Boss '" + bName + "' tới " + targetMap.mapName + " (Khu " + z.zoneId + ")!", null, outStatus);
             }
+            case "spawn":
             case "spawn_new": {
                 int bossId = WebAdminCodec.getInt(in, "boss_id", 0);
                 int count = Math.max(1, Math.min(10, WebAdminCodec.getInt(in, "count", 1)));
+                int mapId = WebAdminCodec.getInt(in, "map_id", -1);
+                int zoneId = WebAdminCodec.getInt(in, "zone_id", 0);
+                Zone targetZone = null;
+                if (mapId >= 0) {
+                    map.Map targetMap = MapService.gI().getMapById(mapId);
+                    if (targetMap == null || targetMap.zones == null || targetMap.zones.isEmpty()) {
+                        return err(422, "Map ID #" + mapId + " không hợp lệ hoặc không có khu vực.", outStatus);
+                    }
+                    int zIdx = Math.max(0, Math.min(targetMap.zones.size() - 1, zoneId));
+                    targetZone = targetMap.zones.get(zIdx);
+                }
                 int spawned = 0;
                 String spawnedName = "Boss #" + bossId;
                 for (int i = 0; i < count; i++) {
@@ -429,15 +508,125 @@ public final class WebAdminGameOps {
                         if (created.data != null && created.data.length > 0 && created.data[0].getName() != null) {
                             spawnedName = created.data[0].getName();
                         }
-                        created.forceRespawnNow();
+                        if (targetZone != null) {
+                            created.teleportToZone(targetZone);
+                        } else {
+                            created.forceRespawnNow();
+                        }
                         spawned++;
                     }
                 }
                 if (spawned == 0) {
                     return err(422, "Không thể khởi tạo Boss ID " + bossId + ".", outStatus);
                 }
-                WebAdminCodec.appendLog(actor, "bosses", "Triệu hồi thêm " + spawned + "x " + spawnedName);
-                return ok("Đã triệu hồi thêm " + spawned + " Boss '" + spawnedName + "' vào máy chủ!", null, outStatus);
+                String locText = (targetZone != null && targetZone.map != null)
+                        ? (" tại " + targetZone.map.mapName + " (Khu " + targetZone.zoneId + ")")
+                        : " vào máy chủ";
+                WebAdminCodec.appendLog(actor, "bosses", "Triệu hồi thêm " + spawned + "x " + spawnedName + locText);
+                return ok("Đã triệu hồi thêm " + spawned + " Boss '" + spawnedName + "'" + locText + "!", null, outStatus);
+            }
+            case "pull_player": {
+                int uid = WebAdminCodec.getInt(in, "uid", 0);
+                String playerTarget = WebAdminCodec.getStr(in, "player_target", "").trim();
+                boolean pullAll = WebAdminCodec.getBool(in, "pull_all", false) || "all_online".equalsIgnoreCase(playerTarget);
+
+                Boss boss = findBossByUid(uid);
+                if (boss == null) {
+                    return err(404, "Không tìm thấy Boss trong bộ nhớ.", outStatus);
+                }
+                boolean bossOnMap = (boss.zone != null && boss.zone.map != null
+                        && !boss.isDie()
+                        && boss.bossStatus != BossStatus.REST
+                        && boss.bossStatus != BossStatus.DIE);
+                if (!bossOnMap) {
+                    return err(422, "Boss hiện đang nghỉ, chưa xuất hiện trên bản đồ.", outStatus);
+                }
+
+                int lvIdx = (boss.data != null && boss.currentLevel >= 0 && boss.currentLevel < boss.data.length) ? boss.currentLevel : 0;
+                String bName = (boss.name != null && !boss.name.isEmpty())
+                        ? boss.name
+                        : ((boss.data != null && boss.data.length > 0 && boss.data[lvIdx].getName() != null)
+                                ? boss.data[lvIdx].getName()
+                                : ("Boss #" + boss.id));
+
+                Zone targetZone = boss.zone;
+                int mapId = targetZone.map.mapId;
+                String mapName = targetZone.map.mapName != null ? targetZone.map.mapName : ("Map #" + mapId);
+                int zoneId = targetZone.zoneId;
+                int mapW = targetZone.map.mapWidth > 200 ? targetZone.map.mapWidth : 800;
+                int baseX = (boss.location != null && boss.location.x > 0) ? boss.location.x : 300;
+                int baseY = (boss.location != null && boss.location.y > 0) ? boss.location.y : targetZone.map.yPhysicInTop(baseX, 100);
+
+                if (pullAll) {
+                    List<Player> snapshot = (Client.gI() != null && Client.gI().getPlayers() != null)
+                            ? new ArrayList<>(Client.gI().getPlayers())
+                            : new ArrayList<>();
+                    int pulled = 0;
+                    int skipped = 0;
+                    Random rnd = new Random();
+                    for (Player p : snapshot) {
+                        if (p == null || p.beforeDispose || p.getSession() == null || !p.isPl()
+                                || p.zone == null || p.isDie() || p.pvp != null || p.isPKDHVT || p.isMabuHold) {
+                            skipped++;
+                            continue;
+                        }
+                        int px = Math.max(60, Math.min(mapW - 60, baseX + (rnd.nextInt(121) - 60)));
+                        try {
+                            ChangeMapService.gI().changeMap(p, targetZone, px, baseY);
+                            if (p.zone == targetZone) {
+                                Service.gI().sendThongBao(p, "Admin đã kéo bạn tới Boss " + bName + " tại " + mapName + " (Khu " + zoneId + ")!");
+                                pulled++;
+                            } else {
+                                skipped++;
+                            }
+                        } catch (Exception ignored) {
+                            skipped++;
+                        }
+                    }
+                    JsonObject extra = new JsonObject();
+                    extra.addProperty("boss_uid", uid);
+                    extra.addProperty("boss_name", bName);
+                    extra.addProperty("map_id", mapId);
+                    extra.addProperty("map_name", mapName);
+                    extra.addProperty("zone_id", zoneId);
+                    extra.addProperty("x", baseX);
+                    extra.addProperty("y", baseY);
+                    extra.addProperty("pull_all", true);
+                    extra.addProperty("pulled_count", pulled);
+                    extra.addProperty("skipped_count", skipped);
+                    WebAdminCodec.appendLog(actor, "bosses", "Kéo toàn bộ người chơi online (" + pulled + " thành công, " + skipped + " bỏ qua) tới Boss " + bName + " tại " + mapName + " khu " + zoneId);
+                    String msg = "Đã kéo " + pulled + " người chơi đang online tới Boss '" + bName + "' tại " + mapName + " (Khu " + zoneId + ")"
+                            + (skipped > 0 ? " (bỏ qua " + skipped + " người chơi)" : "") + "!";
+                    return ok(msg, extra, outStatus);
+                }
+
+                if (playerTarget.isEmpty()) {
+                    return err(422, "Vui lòng nhập ID hoặc tên nhân vật đang online cần kéo.", outStatus);
+                }
+                Player targetPlayer = findOnlinePlayerByTarget(playerTarget);
+                if (targetPlayer == null || targetPlayer.beforeDispose || targetPlayer.getSession() == null || !targetPlayer.isPl() || targetPlayer.zone == null) {
+                    return err(404, "Không tìm thấy nhân vật '" + playerTarget + "' đang online trong game.", outStatus);
+                }
+                ChangeMapService.gI().changeMap(targetPlayer, targetZone, baseX, baseY);
+                if (targetPlayer.zone != targetZone) {
+                    return err(422, "Không thể kéo nhân vật '" + targetPlayer.name + "' tới " + mapName + " (Khu " + zoneId + ") do chưa đủ điều kiện vào bản đồ hoặc đang giữ Ngọc Rồng Namếc.", outStatus);
+                }
+                Service.gI().sendThongBao(targetPlayer, "Admin đã kéo bạn tới Boss " + bName + " tại " + mapName + " (Khu " + zoneId + ")!");
+
+                JsonObject extra = new JsonObject();
+                extra.addProperty("boss_uid", uid);
+                extra.addProperty("boss_name", bName);
+                extra.addProperty("map_id", mapId);
+                extra.addProperty("map_name", mapName);
+                extra.addProperty("zone_id", zoneId);
+                extra.addProperty("x", baseX);
+                extra.addProperty("y", baseY);
+                extra.addProperty("pull_all", false);
+                extra.addProperty("pulled_count", 1);
+                extra.addProperty("player_id", targetPlayer.id);
+                extra.addProperty("player_name", targetPlayer.name);
+                WebAdminCodec.appendLog(actor, "bosses", "Kéo người chơi '" + targetPlayer.name + "' (#" + targetPlayer.id + ") tới Boss " + bName + " tại " + mapName + " khu " + zoneId);
+                return ok("Đã kéo nhân vật '" + targetPlayer.name + "' tới Boss '" + bName + "' tại " + mapName + " (Khu " + zoneId + ")!", extra, outStatus);
             }
             case "set_ratio": {
                 int ratio = Math.max(0, Math.min(100, WebAdminCodec.getInt(in, "ratio_reward", 10)));

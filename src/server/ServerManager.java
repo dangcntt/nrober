@@ -111,6 +111,7 @@ public class ServerManager {
         try {
             isRunning = true;
             activeServerSocket();
+            WebAdminServer.gI().startLocalBridge();
 
             // Gửi các nhiệm vụ cập nhật theo từng dịch vụ
             new Thread(NgocRongNamecService.gI(), "Update NRNM").start();
@@ -260,15 +261,10 @@ public class ServerManager {
     }
 
     public void resetNhanQuaHangNgay() {
-        String url = "jdbc:mysql://localhost:3306/ngocrong";
-        String username = "root";
-        String password = "";
         String resetJson = "[1,1,\"1970-01-01T00:00:00\"]";
 
-        try (Connection conn = DriverManager.getConnection(url, username, password)) {
-            String sql = "UPDATE player SET checkNhanQua = ? WHERE checkNhanQua != ?";
-            PreparedStatement statement = conn.prepareStatement(sql);
-
+        try (Connection conn = LocalManager.getConnection();
+             PreparedStatement statement = conn.prepareStatement("UPDATE player SET checkNhanQua = ? WHERE checkNhanQua != ?")) {
             statement.setString(1, resetJson);
             statement.setString(2, resetJson);
 

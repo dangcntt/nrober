@@ -1,16 +1,30 @@
 package server.webadmin;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
 import server.DBConnecter;
+import utils.Logger;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
 
 /**
  * Bộ cấu hình và tra cứu Icon nội bộ thuần bộ nhớ cho Desktop Control Panel (Java Swing).
@@ -23,6 +37,12 @@ public final class WebAdminServer {
     private String serverName = "Vũ Trụ Ngọc Rồng";
     private String dbName = "nro";
     private int gamePort = 14445;
+
+    private boolean bridgeEnable = true;
+    private String bridgeHost = "127.0.0.1";
+    private int bridgePort = 18080;
+    private String bridgeSecret = "NROBEAR_LIVE_BRIDGE_2026_K9X7Q2M4";
+    private HttpServer bridgeServer;
 
     private volatile long loadedIconEpoch = 0L;
     private final Map<Integer, Integer> headIconCache = new ConcurrentHashMap<>();
@@ -74,11 +94,138 @@ public final class WebAdminServer {
             if (p.getProperty("database.name") != null && !p.getProperty("database.name").trim().isEmpty()) {
                 dbName = p.getProperty("database.name").trim();
             }
+            if (p.getProperty("webadmin.bridge.enable") != null) {
+                bridgeEnable = Boolean.parseBoolean(p.getProperty("webadmin.bridge.enable").trim());
+            }
+            if (p.getProperty("webadmin.bridge.host") != null && !p.getProperty("webadmin.bridge.host").trim().isEmpty()) {
+                bridgeHost = p.getProperty("webadmin.bridge.host").trim();
+            }
+            if (p.getProperty("webadmin.bridge.port") != null && !p.getProperty("webadmin.bridge.port").trim().isEmpty()) {
+                bridgePort = Integer.parseInt(p.getProperty("webadmin.bridge.port").trim());
+            }
+            if (p.getProperty("webadmin.bridge.secret") != null && !p.getProperty("webadmin.bridge.secret").trim().isEmpty()) {
+                bridgeSecret = p.getProperty("webadmin.bridge.secret").trim();
+            }
         } catch (Exception ignored) {
         }
     }
 
+    /**
+     * Khởi chạy HTTP Live Bridge nội bộ để Web Admin Panel PHP gọi trực tiếp WebAdminApiHandler
+     * (Buff đồ Live Online không cần reload server hay out game).
+     */
+    public synchronized boolean startLocalBridge() {
+        if (bridgeServer != null) {
+            return true;
+        }
+        loadConfig();
+        if (!bridgeEnable || bridgePort <= 0 || bridgeSecret == null || bridgeSecret.isEmpty()) {
+            return false;
+        }
+        try {
+            bridgeServer = HttpServer.create(new InetSocketAddress(bridgeHost, bridgePort), 32);
+            bridgeServer.setExecutor(Executors.newCachedThreadPool(r -> {
+                Thread t = new Thread(r, "WebAdmin-Bridge");
+                t.setDaemon(true);
+                return t;
+            }));
+            bridgeServer.createContext("/health", this::handleBridgeHealth);
+            bridgeServer.createContext("/api", this::handleBridgeApi);
+            bridgeServer.start();
+            Logger.success("[WebAdminBridge] Live Bridge sẵn sàng tại http://" + bridgeHost + ":" + bridgePort + "\n");
+            return true;
+        } catch (IOException ex) {
+            Logger.error("[WebAdminBridge] Không thể mở Live Bridge trên " + bridgeHost + ":" + bridgePort + ": " + ex.getMessage() + "\n");
+            bridgeServer = null;
+            return false;
+        }
+    }
+
+    private boolean isBridgeAuthorized(HttpExchange ex) {
+        String provided = ex.getRequestHeaders().getFirst("X-Bridge-Secret");
+        if (provided == null || provided.isEmpty() || bridgeSecret == null || bridgeSecret.isEmpty()) {
+            return false;
+        }
+        return MessageDigest.isEqual(
+                provided.getBytes(StandardCharsets.UTF_8),
+                bridgeSecret.getBytes(StandardCharsets.UTF_8)
+        );
+    }
+
+    private void handleBridgeHealth(HttpExchange ex) throws IOException {
+        if (!isBridgeAuthorized(ex)) {
+            sendJson(ex, 403, "{\"ok\":false,\"message\":\"Unauthorized bridge secret\"}");
+            return;
+        }
+        JsonObject res = new JsonObject();
+        res.addProperty("ok", true);
+        res.addProperty("bridge", "online");
+        res.addProperty("server_name", serverName);
+        res.addProperty("game_port", gamePort);
+        sendJson(ex, 200, res.toString());
+    }
+
+    private void handleBridgeApi(HttpExchange ex) throws IOException {
+        if (!"POST".equalsIgnoreCase(ex.getRequestMethod())) {
+            sendJson(ex, 405, "{\"ok\":false,\"message\":\"Method not allowed\"}");
+            return;
+        }
+        if (!isBridgeAuthorized(ex)) {
+            sendJson(ex, 403, "{\"ok\":false,\"message\":\"Unauthorized bridge secret\"}");
+            return;
+        }
+        try {
+            String raw = readBodyUtf8(ex.getRequestBody());
+            JsonElement parsed = JsonParser.parseString(raw == null || raw.isEmpty() ? "{}" : raw);
+            JsonObject req = parsed != null && parsed.isJsonObject() ? parsed.getAsJsonObject() : new JsonObject();
+            String reqMethod = WebAdminCodec.getStr(req, "method", "POST");
+            String action = WebAdminCodec.getStr(req, "action", "");
+            int adminId = WebAdminCodec.getInt(req, "admin_id", -1);
+            String adminUser = WebAdminCodec.getStr(req, "admin_user", "WebAdmin");
+            JsonObject payload = (req.has("payload") && req.get("payload").isJsonObject())
+                    ? req.getAsJsonObject("payload") : new JsonObject();
+
+            int[] status = new int[]{200};
+            JsonObject out = WebAdminApiHandler.execute(reqMethod, action, payload, adminId, adminUser, status);
+            sendJson(ex, status[0], out != null ? out.toString() : "{\"ok\":false,\"message\":\"Empty response\"}");
+        } catch (Exception e) {
+            JsonObject err = new JsonObject();
+            err.addProperty("ok", false);
+            err.addProperty("message", "Bridge error: " + e.getMessage());
+            sendJson(ex, 500, err.toString());
+        }
+    }
+
+    private static String readBodyUtf8(InputStream is) throws IOException {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        byte[] buf = new byte[4096];
+        int n;
+        while ((n = is.read(buf)) != -1) {
+            baos.write(buf, 0, n);
+            if (baos.size() > 2 * 1024 * 1024) {
+                throw new IOException("Payload too large");
+            }
+        }
+        return baos.toString(StandardCharsets.UTF_8);
+    }
+
+    private static void sendJson(HttpExchange ex, int code, String json) throws IOException {
+        byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+        ex.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
+        ex.sendResponseHeaders(code, bytes.length);
+        try (OutputStream os = ex.getResponseBody()) {
+            os.write(bytes);
+        }
+    }
+
     public synchronized void stop() {
+        if (bridgeServer != null) {
+            try {
+                bridgeServer.stop(0);
+            } catch (Exception ignored) {
+            }
+            bridgeServer = null;
+        }
         headIconCache.clear();
         itemIconCache.clear();
         npcIconCache.clear();
