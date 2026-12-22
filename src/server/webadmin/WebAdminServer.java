@@ -176,7 +176,7 @@ public final class WebAdminServer {
         }
         try {
             String raw = readBodyUtf8(ex.getRequestBody());
-            JsonElement parsed = JsonParser.parseString(raw == null || raw.isEmpty() ? "{}" : raw);
+            JsonElement parsed = new JsonParser().parse(raw == null || raw.isEmpty() ? "{}" : raw);
             JsonObject req = parsed != null && parsed.isJsonObject() ? parsed.getAsJsonObject() : new JsonObject();
             String reqMethod = WebAdminCodec.getStr(req, "method", "POST");
             String action = WebAdminCodec.getStr(req, "action", "");
