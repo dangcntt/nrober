@@ -7,9 +7,35 @@ if (!defined('APP_INIT')) {
 $pageTitle = $pageTitle ?? ('Trang Chủ - ' . SITE_TITLE);
 $activeNav = $activeNav ?? 'home';
 $showHomeBanner = $showHomeBanner ?? false;
+$assetPrefix = $assetPrefix ?? '';
 $serverStats = $serverStats ?? get_server_stats($pdo);
+$activeCommunity = array_values(array_filter(COMMUNITY_LINKS, static fn($item) => !empty($item['url'])));
+
+if (!function_exists('nro_planet_class')) {
+    function nro_planet_class(int $gender): string
+    {
+        return match ($gender) {
+            0 => 'planet-earth',
+            1 => 'planet-namek',
+            2 => 'planet-saiyan',
+            default => 'planet-earth',
+        };
+    }
+}
+
+if (!function_exists('nro_dragon_badge')) {
+    function nro_dragon_badge(int $rank): string
+    {
+        $cls = $rank <= 3 ? 'rank-badge rank-' . $rank : 'rank-badge';
+        $star = '';
+        if ($rank === 1) {
+            $star = '<svg class="icon-sm" viewBox="0 0 24 24" fill="#92400e" style="width:12px;height:12px;"><polygon points="12 2 15 9 22 9.5 16.5 14 18.2 21 12 17.3 5.8 21 7.5 14 2 9.5 9 9"/></svg>';
+        }
+        return '<span class="' . $cls . '">' . $star . '#' . $rank . '</span>';
+    }
+}
 ?>
-<!DOCTYPE html PUBLIC "-//WAPFORUM//DTD XHTML Mobile 1.0//EN" "http://www.wapforum.org/DTD/xhtml-mobile10.dtd">
+<!DOCTYPE html>
 <html lang="vi">
 
 <head>
@@ -17,282 +43,154 @@ $serverStats = $serverStats ?? get_server_stats($pdo);
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><?= e($pageTitle) ?></title>
   <meta name="keywords"
-    content="Chú Bé Rồng Online - Ngọc Rồng Online, NROBEAR, Dragon Ball Online, game ngoc rong, ngoc rong online">
+    content="Chú Bé Rồng Online, Ngọc Rồng Online, <?= e(SERVER_NAME) ?>, Dragon Ball Online, game ngoc rong">
   <meta name="description"
-    content="Website chính thức của Chú Bé Rồng Online - <?= e(SERVER_NAME) ?> – Game nhập vai trực tuyến trên máy tính và điện thoại." />
-  <meta name="robots" content="INDEX,FOLLOW" />
-  <meta property="og:title" content="<?= e(SITE_TITLE) ?>">
-  <meta property="og:description" content="Game 7 Viên Ngọc Rồng hàng đầu trên mobile & PC.">
-  <meta property="og:image" content="images/banerNoel.png">
-  <link rel="apple-touch-icon" href="images/favicon-48x48.ico" />
-  <link rel="icon" href="images/favicon-48x48.ico" type="image/x-icon" />
-  <link rel="shortcut icon" href="images/favicon-48x48.ico" type="image/x-icon" />
-  <link rel="icon" type="image/png" href="images/favicon-32x32.png" sizes="32x32">
-  <link rel="icon" type="image/png" href="images/favicon-64x64.png" sizes="64x64">
-  <link rel="icon" type="image/png" href="images/favicon-128x128.png" sizes="128x128">
-  <link rel="icon" type="image/png" href="images/favicon-48x48.png" sizes="48x48">
-  <link rel="stylesheet" href="view/static/css/template.css">
-  <link rel="stylesheet" href="view/static/css/eff.css">
-  <link rel="stylesheet" href="view/static/css/tpstyle.css">
-  <link rel="stylesheet" href="view/static/css/tpsk.css">
-  <style>
-    #snow-container {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-      z-index: 99999;
-      overflow: hidden;
-    }
-    .snowflake {
-      position: absolute;
-      top: -20px;
-      color: #fff;
-      opacity: 0.8;
-      user-select: none;
-      pointer-events: none;
-      animation-name: snow-fall;
-      animation-timing-function: linear;
-      animation-iteration-count: infinite;
-      text-shadow: 0 0 5px rgba(255, 255, 255, 0.5);
-    }
-    @keyframes snow-fall {
-      0% { transform: translate3d(0, -10px, 0) rotate(0deg); }
-      50% { transform: translate3d(30px, 50vh, 0) rotate(180deg); }
-      100% { transform: translate3d(-20px, 100vh, 0) rotate(360deg); }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      #snow-container { display: none; }
-    }
-    .auth-bar {
-      background: #7c3b21;
-      border: 2px solid #ffaf4c;
-      border-radius: 6px;
-      padding: 6px 10px;
-      margin: 4px 0 6px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      color: #fff8ea;
-      font-size: 12px;
-    }
-    .auth-bar-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-    }
-    .nro-btn {
-      display: inline-block;
-      padding: 4px 10px;
-      border-radius: 4px;
-      font-weight: bold;
-      font-size: 11px;
-      text-decoration: none;
-      border: 1px solid #ffd480;
-      background: #e75b00;
-      color: #fff !important;
-      cursor: pointer;
-    }
-    .nro-btn:hover { background: #c94800; }
-    .nro-btn-secondary {
-      background: #561d00;
-      border-color: #c98842;
-    }
-    .nro-btn-secondary:hover { background: #3f1500; }
-    .nro-alert {
-      padding: 8px 10px;
-      border-radius: 4px;
-      margin-bottom: 8px;
-      font-size: 12px;
-    }
-    .nro-alert-err { background: #fde8e8; border: 1px solid #e02424; color: #9b1c1c; }
-    .nro-alert-ok { background: #def7ec; border: 1px solid #0e9f6e; color: #03543f; }
-    .nro-table {
-      width: 100%;
-      border-collapse: collapse;
-      background: #fff6e6;
-      font-size: 12px;
-      margin-top: 6px;
-    }
-    .nro-table th, .nro-table td {
-      border: 1px solid #d49b57;
-      padding: 6px 8px;
-      text-align: left;
-    }
-    .nro-table th {
-      background: #924c31;
-      color: #fff;
-      font-weight: bold;
-    }
-    .nro-table tr:nth-child(even) td { background: #ffeed2; }
-    .rank-badge {
-      display: inline-block;
-      min-width: 22px;
-      text-align: center;
-      padding: 2px 5px;
-      border-radius: 4px;
-      font-weight: bold;
-      font-size: 11px;
-    }
-    .rank-1 { background: #f59e0b; color: #fff; }
-    .rank-2 { background: #64748b; color: #fff; }
-    .rank-3 { background: #b45309; color: #fff; }
-    .tab-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
-      margin: 6px 0 8px;
-    }
-    .tab-link {
-      padding: 5px 10px;
-      background: #924c31;
-      color: #fff !important;
-      border: 2px solid #561d00;
-      border-radius: 4px;
-      font-size: 12px;
-      font-weight: bold;
-      text-decoration: none;
-    }
-    .tab-link.active {
-      background: #ffaf4c;
-      color: #561d00 !important;
-      border-color: #ff5601;
-    }
-  </style>
+    content="Website chính thức của Chú Bé Rồng Online - <?= e(SERVER_NAME) ?> – Game nhập vai trực tuyến trên máy tính và điện thoại.">
+  <meta name="robots" content="INDEX,FOLLOW">
+  <meta property="og:title" content="<?= e($pageTitle) ?>">
+  <meta property="og:description" content="Game 7 Viên Ngọc Rồng trực tuyến trên PC và điện thoại.">
+  <meta property="og:image" content="<?= $assetPrefix ?>images/banerNoel.png">
+  <link rel="apple-touch-icon" href="<?= $assetPrefix ?>images/favicon-48x48.ico">
+  <link rel="icon" href="<?= $assetPrefix ?>images/favicon-48x48.ico" type="image/x-icon">
+  <link rel="shortcut icon" href="<?= $assetPrefix ?>images/favicon-48x48.ico" type="image/x-icon">
+  <link rel="icon" type="image/png" href="<?= $assetPrefix ?>images/favicon-32x32.png" sizes="32x32">
+  <link rel="icon" type="image/png" href="<?= $assetPrefix ?>images/favicon-64x64.png" sizes="64x64">
+  <link rel="icon" type="image/png" href="<?= $assetPrefix ?>images/favicon-128x128.png" sizes="128x128">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Bricolage+Grotesque:wght@600;700;800&family=Chakra+Petch:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="<?= $assetPrefix ?>view/static/css/nro-redesign.css">
 </head>
 
-<body class="">
-  <div class="snowEffect"></div>
-  <script type="text/javascript">
-    (function () {
-      var container = document.createElement('div');
-      container.id = 'snow-container';
-      document.body.appendChild(container);
-      var snowCount = 45;
-      for (var i = 0; i < snowCount; i++) {
-        var snow = document.createElement('div');
-        snow.className = 'snowflake';
-        snow.innerHTML = '❄';
-        snow.style.left = (Math.random() * 100) + '%';
-        snow.style.fontSize = (Math.random() * 10 + 8) + 'px';
-        snow.style.animationDuration = (Math.random() * 10 + 8) + 's';
-        snow.style.animationDelay = '-' + (Math.random() * 15) + 's';
-        snow.style.opacity = Math.random() * 0.5 + 0.3;
-        container.appendChild(snow);
-      }
-    })();
-  </script>
+<body>
+  <div id="nroSnowLayer" class="nro-snow-layer" aria-hidden="true"></div>
 
-  <div id="topupNotice" class="topup-notice-tb" role="dialog" aria-live="polite"
-    aria-label="Thông báo của Ban Quản Trị">
-    <div class="topup-inner-tb">
-      <div class="icon-tb" aria-hidden>!</div>
-      <div class="content-tb">
-        <h3>Hiện có nhiều Fanpage và tài khoản Facebook giả mạo BQT</h3>
-        <p>
-          Cư dân không nhắn tin – không chuyển tiền – không tham gia, share nhóm lạ.<br>
-          BQT chính thức không bao giờ chủ động inbox, mời like, hay mời vào nhóm.
-        </p>
-        <div class="links-tb">
-          <?php foreach (COMMUNITY_LINKS as $cLink): ?>
-            <?php if (!empty($cLink['url'])): ?>
-              <a href="<?= e(safe_url($cLink['url'])) ?>" target="_blank" rel="noopener noreferrer"><?= e($cLink['label']) ?></a>
-            <?php endif; ?>
-          <?php endforeach; ?>
-        </div>
-        <p style="margin-top:8px;font-size:13px;opacity:0.9">
-          Nếu có sự cố hoặc nghi ngờ, liên hệ ngay key trong Box Zalo khẩn cấp.
-        </p>
+  <div class="compliance-bar">
+    <div class="compliance-inner">
+      <div class="compliance-left">
+        <img src="<?= $assetPrefix ?>18-1.png" alt="18+">
+        <span>Chơi quá 180 phút một ngày sẽ ảnh hưởng xấu đến sức khỏe.</span>
       </div>
-      <div class="actions-tb">
-        <button id="closeBtn" class="btn-close-tb" aria-label="Đóng thông báo">✕</button>
-        <label class="small-opts-tb">
-          <input type="checkbox" id="dontShow" /> Không hiện lại 24h
-        </label>
+      <div class="compliance-right">
+        <button type="button" id="snowToggleBtn" class="snow-toggle-btn" aria-pressed="true">Tắt tuyết</button>
       </div>
     </div>
   </div>
 
-  <div style="position: relative;" class="body_body">
-    <a href="#" id="backTop"><img id="backTopimg" src="images/favicon-32x32.png" alt="top" /></a>
-
-    <div class="div-12">
-      <img height="12" src="18-1.png" style="vertical-align: middle;" alt="18+" />
-      <span style="vertical-align: middle; color:#fff">Chơi quá 180 phút một ngày sẽ ảnh hưởng xấu đến sức khỏe.</span>
-    </div>
-    <div class="left_top"></div>
-    <div class="bg_top">
-      <div class="right_top"></div>
+  <div class="nro-portal-wrap">
+    <div class="nro-logo-crown">
+      <a class="nro-logo-link" href="<?= $assetPrefix ?>index.php" title="<?= e(SITE_TITLE) ?>">
+        <img class="nro-logo-img" src="<?= $assetPrefix ?>images/logoNoel.png" alt="<?= e(SITE_TITLE) ?>">
+      </a>
     </div>
 
-    <div class="body-content">
-      <div class="bg-content2">
-        <h1 class="a">
-          <a href="index.php" title="<?= e(SITE_TITLE) ?>">
-            <img height="90" src="images/logoNoel.png" alt="<?= e(SITE_TITLE) ?>" />
-          </a>
-        </h1>
-        <div id="top">
-          <div class="link-more">
-            <div class="h">
-              <div class="bg_noel"></div>
-              <div class="menu2">
-                <table width="100%" cellspacing="4">
-                  <tr class="menu">
-                    <td <?= $activeNav === 'home' ? "id='selected'" : '' ?>>
-                      <a href="trang-chu.php">Trang Chủ</a>
-                    </td>
-                    <td <?= $activeNav === 'intro' ? "id='selected'" : '' ?>>
-                      <a href="gioi-thieu.php">Giới Thiệu</a>
-                    </td>
-                    <td <?= $activeNav === 'ranking' ? "id='selected'" : '' ?>>
-                      <a href="bang-xep-hang.php">Bảng Xếp Hạng</a>
-                    </td>
-                    <td <?= $activeNav === 'event' ? "id='selected'" : '' ?>>
-                      <a href="noel/index.php">Sự Kiện</a>
-                    </td>
-                  </tr>
-                </table>
-              </div>
+    <div class="nro-portal-shell">
+      <nav class="nro-nav-bar" aria-label="Điều hướng chính">
+        <a class="nro-nav-item<?= $activeNav === 'home' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>trang-chu.php">Trang Chủ</a>
+        <a class="nro-nav-item<?= $activeNav === 'intro' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>gioi-thieu.php">Giới Thiệu</a>
+        <a class="nro-nav-item<?= $activeNav === 'ranking' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>bang-xep-hang.php">Bảng Xếp Hạng</a>
+        <a class="nro-nav-item<?= $activeNav === 'topup' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>nap-tien.php">Nạp Tiền</a>
+        <a class="nro-nav-item<?= $activeNav === 'event' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>noel/index.php">Sự Kiện</a>
+      </nav>
 
-              <div class="auth-bar">
-                <div>
-                  <strong><?= e(SERVER_NAME) ?></strong>
-                  <?php if ($serverStats['db_ok']): ?>
-                    · <?= format_vn_number($serverStats['accounts']) ?> tài khoản · <?= format_vn_number($serverStats['players']) ?> nhân vật
-                  <?php endif; ?>
-                </div>
-                <div class="auth-bar-actions">
-                  <?php if ($currentUser): ?>
-                    <span>
-                      Xin chào <strong><?= e($currentUser['username']) ?></strong>
-                      <?php if (!empty($currentUser['player'])): ?>
-                        (<?= e($currentUser['player']['name']) ?>)
-                      <?php endif; ?>
-                      · <?= format_vn_number($currentUser['vnd']) ?> VNĐ
-                    </span>
-                    <a class="nro-btn" href="tai-khoan.php">Tài Khoản</a>
-                    <form method="post" action="logout.php" style="display:inline;margin:0;">
-                      <?= csrf_field() ?>
-                      <button type="submit" class="nro-btn nro-btn-secondary">Đăng Xuất</button>
-                    </form>
-                  <?php else: ?>
-                    <a class="nro-btn" href="dang-nhap.php">Đăng Nhập</a>
-                    <a class="nro-btn nro-btn-secondary" href="dang-ky.php">Đăng Ký</a>
-                  <?php endif; ?>
-                </div>
-              </div>
+      <div class="mobile-nav-row">
+        <button type="button" id="mobileMenuBtn" class="mobile-menu-btn" aria-expanded="false" aria-controls="mobileDrawer">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+          <span>Menu</span>
+        </button>
+        <span style="color:#fff8ea;font-weight:800;font-size:14px;"><?= e(SERVER_NAME) ?></span>
+      </div>
 
-              <?php if ($showHomeBanner): ?>
-                <div class="bg_top_22">
-                  <img src="images/banerNoelF.png" width="100%" alt="Banner Noel" />
+      <div id="mobileDrawer" class="mobile-drawer">
+        <a class="nro-nav-item<?= $activeNav === 'home' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>trang-chu.php">Trang Chủ</a>
+        <a class="nro-nav-item<?= $activeNav === 'intro' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>gioi-thieu.php">Giới Thiệu</a>
+        <a class="nro-nav-item<?= $activeNav === 'ranking' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>bang-xep-hang.php">Bảng Xếp Hạng</a>
+        <a class="nro-nav-item<?= $activeNav === 'topup' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>nap-tien.php">Nạp Tiền</a>
+        <a class="nro-nav-item<?= $activeNav === 'event' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>noel/index.php">Sự Kiện</a>
+      </div>
+
+      <div class="auth-bar">
+        <div class="auth-bar-left">
+          <span style="display:inline-flex;align-items:center;gap:7px;">
+            <span class="status-dot<?= $serverStats['db_ok'] ? '' : ' offline' ?>"></span>
+            <strong><?= e(SERVER_NAME) ?></strong>
+          </span>
+          <?php if ($serverStats['db_ok']): ?>
+            <span class="server-stat-chip num"><?= format_vn_number($serverStats['accounts']) ?> tài khoản</span>
+            <span class="server-stat-chip num"><?= format_vn_number($serverStats['players']) ?> nhân vật</span>
+          <?php endif; ?>
+          <button type="button" class="copy-ip-btn" data-copy-ip="<?= e(SERVER_PUBLIC_IP) ?>:<?= (int)SERVER_GAME_PORT ?>">
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;">
+              <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            <span><?= e(SERVER_PUBLIC_IP) ?>:<?= (int)SERVER_GAME_PORT ?></span>
+          </button>
+        </div>
+
+        <div class="auth-bar-actions">
+          <?php if ($currentUser): ?>
+            <span class="user-greet">
+              Xin chào <strong style="color:#ffffff;"><?= e($currentUser['username']) ?></strong>
+              <?php if (!empty($currentUser['player'])): ?>
+                (<?= e($currentUser['player']['name']) ?>)
+              <?php endif; ?>
+              · <strong class="num"><?= format_vn_number($currentUser['vnd']) ?>đ</strong>
+            </span>
+            <?php if ((int)($currentUser['is_admin'] ?? 0) === 1): ?>
+              <a class="btn btn-sm btn-primary" href="<?= $assetPrefix ?>admin/index.php">Admin Panel</a>
+            <?php endif; ?>
+            <a class="btn btn-sm btn-gold" href="<?= $assetPrefix ?>tai-khoan.php">Tài Khoản</a>
+            <form method="post" action="<?= $assetPrefix ?>logout.php" style="margin:0;">
+              <?= csrf_field() ?>
+              <button type="submit" class="btn btn-sm btn-wood">Đăng Xuất</button>
+            </form>
+          <?php else: ?>
+            <a class="btn btn-sm btn-primary" href="<?= $assetPrefix ?>dang-nhap.php">Đăng Nhập</a>
+            <a class="btn btn-sm btn-gold" href="<?= $assetPrefix ?>dang-ky.php">Đăng Ký</a>
+          <?php endif; ?>
+        </div>
+      </div>
+
+      <div id="bqtNotice" class="notice-strip" role="region" aria-label="Cảnh báo giả mạo từ Ban Quản Trị">
+        <div class="notice-inner">
+          <div class="notice-body">
+            <span class="notice-icon-box" aria-hidden="true">
+              <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 9v4"></path>
+                <path d="M12 17h.01"></path>
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+              </svg>
+            </span>
+            <div>
+              <div class="notice-title">Cảnh báo Fanpage và tài khoản Facebook giả mạo BQT</div>
+              <div>Cư dân không nhắn tin, không chuyển tiền, không tham gia nhóm lạ. BQT không bao giờ chủ động inbox mời vào nhóm.</div>
+              <?php if (!empty($activeCommunity)): ?>
+                <div class="notice-links">
+                  <?php foreach ($activeCommunity as $cLink): ?>
+                    <?php $cleanLabel = trim(preg_replace('/^[^\p{L}\p{N}]+/u', '', $cLink['label'])); ?>
+                    <a href="<?= e(safe_url($cLink['url'])) ?>" target="_blank" rel="noopener noreferrer"><?= e($cleanLabel !== '' ? $cleanLabel : $cLink['label']) ?></a>
+                  <?php endforeach; ?>
                 </div>
               <?php endif; ?>
             </div>
           </div>
+          <div class="notice-actions">
+            <button type="button" id="bqtNoticeClose" class="notice-close" aria-label="Đóng thông báo">
+              <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+            <label class="notice-check">
+              <input type="checkbox" id="bqtDontShow"> Ẩn 24h
+            </label>
+          </div>
         </div>
+      </div>
+
+      <main>

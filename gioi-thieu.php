@@ -4,206 +4,257 @@ require_once __DIR__ . '/includes/bootstrap.php';
 $pageTitle = 'Giới Thiệu - ' . SITE_TITLE;
 $activeNav = 'intro';
 $showHomeBanner = false;
-$extraBodyJs = '<script src="view/static/js/js-info.js" type="text/javascript"></script>';
 
 require __DIR__ . '/includes/portal_header.php';
 ?>
-        <div class="bg-content">
-          <p><span style="font-size:medium"><strong>Sơ lược về Chú Bé Rồng Online</strong></span></p>
-          <p>Chú Bé Rồng Online – game nhập vai trực tuyến với cốt truyện và nhân vật dựa trên bộ truyện tranh nổi tiếng Nhật Bản Dragon Ball đã từng làm say lòng bao nhiêu thế hệ độc giả Việt Nam. Bạn sẽ chọn theo hành tinh nào, Trái Đất, Na mếc hay Xay da? Cuộc hành trình tìm kiếm ngọc rồng và chống kẻ hung ác sẽ bắt đầu nằm trong tay bạn.</p>
-          <p>Cùng với sự hướng dẫn của các bậc tiền bối và sự nỗ lực của bản thân, bạn có thể đạt đến sức mạnh kinh hoàng, trở thành những chiến binh siêu hạng. Ngoài ra bạn sẽ không phải chiến đấu đơn độc khi xung quanh bạn là những chiến binh cùng chí hướng, cùng hỗ trợ lẫn nhau đối đầu với các thế lực hắc ám.</p>
-          <p>Ngọc Rồng là trò chơi trực tuyến đa nền tảng. Bạn có thể chơi được trên máy tính PC Windows, iPhone, Các dòng máy chạy hệ điều hành Android, Windows Phone, và có cả bản Java chạy trên S40, S60 cũ của Nokia. Với chất lượng cao và tốc độ mượt mà trên các loại đường truyền mạng ADSL, 3G, GPRS.</p>
-          <p>Trò chơi thích hợp với mọi lứa tuổi. Điều khiển trực tiếp nhân vật rất dễ dàng trên màn hình cảm ứng. Khi chơi trên PC bạn chỉ cần dùng chuột, hoặc linh hoạt điều khiển nhân vật với bàn phím cứng điện thoại Nokia S40, S60 cũ.</p>
-
-          <p><span style="font-size:medium"><strong>Giới thiệu chung:</strong></span></p>
-          <p style="color: #012699;"><strong>1. Class nhân vật:</strong></p>
-          <p>Game được làm dựa trên cốt truyện của bộ truyện tranh nổi tiếng Dragon Ball. Khi tham gia vào thế giới Chú Bé Rồng Online, bạn có thể chọn tham gia vào 1 trong 3 hành tinh: Trái Đất, Namếc, Xayda với hình dạng và những khả năng riêng biệt.</p>
-
-          <link rel="stylesheet" href="view/static/css/css-info.css">
-          <div style="max-width: 620px;height: 384px;">
-            <div class="parent">
-              <div class="slider">
-                <button type="button" id="right" class="right" name="button">
-                  <svg version="1.1" id="Capa_1" width="40px" height="40px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 477.175 477.175">
-                    <g><path style="fill: #9d9d9d;" d="M360.731,229.075l-225.1-225.1c-5.3-5.3-13.8-5.3-19.1,0s-5.3,13.8,0,19.1l215.5,215.5l-215.5,215.5c-5.3,5.3-5.3,13.8,0,19.1c2.6,2.6,6.1,4,9.5,4c3.4,0,6.9-1.3,9.5-4l225.1-225.1C365.931,242.875,365.931,234.275,360.731,229.075z"/></g>
-                  </svg>
-                </button>
-                <button type="button" id="left" class="left" name="button">
-                  <svg version="1.1" id="Capa_2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 477.175 477.175">
-                    <g><path style="fill: #9d9d9d;" d="M145.188,238.575l215.5-215.5c5.3-5.3,5.3-13.8,0-19.1s-13.8-5.3-19.1,0l-225.1,225.1c-5.3,5.3-5.3,13.8,0,19.1l225.1,225c2.6,2.6,6.1,4,9.5,4s6.9-1.3,9.5-4c5.3-5.3,5.3-13.8,0-19.1L145.188,238.575z"/></g>
-                  </svg>
-                </button>
-                <svg id="svg2" class="up2" xmlns="http://www.w3.org/2000/svg">
-                  <circle id="circle1" class="circle1 steap" cx="34px" cy="49%" r="20" />
-                  <circle id="circle2" class="circle2 steap" cx="34px" cy="49%" r="100" />
-                  <circle id="circle3" class="circle3 steap" cx="34px" cy="49%" r="180" />
-                  <circle id="circle4" class="circle4 steap" cx="34px" cy="49%" r="260" />
-                  <circle id="circle5" class="circle5 steap" cx="34px" cy="49%" r="340" />
-                  <circle id="circle6" class="circle6 steap" cx="34px" cy="49%" r="420" />
-                  <circle id="circle7" class="circle7 steap" cx="34px" cy="49%" r="500" />
-                  <circle id="circle8" class="circle8 steap" cx="34px" cy="49%" r="580" />
-                  <circle id="circle9" class="circle9 steap" cx="34px" cy="49%" r="660" />
-                </svg>
-                <svg id="svg1" class="up2" xmlns="http://www.w3.org/2000/svg">
-                  <circle id="circle10" class="circle10 steap" cx="648px" cy="49%" r="20" />
-                  <circle id="circle11" class="circle11 steap" cx="648px" cy="49%" r="100" />
-                  <circle id="circle12" class="circle12 steap" cx="648px" cy="49%" r="180" />
-                  <circle id="circle13" class="circle13 steap" cx="648px" cy="49%" r="260" />
-                  <circle id="circle14" class="circle14 steap" cx="648px" cy="49%" r="340" />
-                  <circle id="circle15" class="circle15 steap" cx="648px" cy="49%" r="420" />
-                  <circle id="circle16" class="circle16 steap" cx="648px" cy="49%" r="500" />
-                  <circle id="circle17" class="circle17 steap" cx="648px" cy="49%" r="580" />
-                  <circle id="circle18" class="circle18 steap" cx="648px" cy="49%" r="660" />
-                </svg>
-                <div id="slide1" class="slide1 up1">
-                  <span>Người trái đất với những kỹ năng đặc biệt khó chịu, và rất mạnh khi đi theo nhóm. Đại diện Gohan, Krillin, Yamcha</span>
-                </div>
-                <div id="slide2" class="slide2">
-                  <span>Khả năng tái tạo và hỗ trợ đồng đội đáng kinh ngạc của người Namếc, với đại diện Ốc tiêu, Pocollo và Kami.</span>
-                </div>
-                <div id="slide3" class="slide3">
-                  <span>Trải nghiệm sức mạnh kinh hoàng khi chiến đấu đơn độc của các chiến binh Xayda với sự đại diện của Cađic, Rađic và Kakalot.</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <p style="color: #012699;"><strong>2. Hệ thống nhà:</strong></p>
-          <p style="text-align:center"><strong><img alt="" src="images/screen/2-10.png" style="max-width:100%"></strong></p>
-          <p>- Nguồn hồi phục KI và HP của các chiến binh chính là bằng đậu thần. Đậu thần có thể nâng cấp được, và mỗi lần nâng cấp sẽ tốn một lượng vàng nhất định. Đậu cấp càng cao thì khả năng hồi phục càng nhiều.</p>
-          <p>- Rương đồ dùng để chứa tài sản quý giá không tiện mang theo người.</p>
-          <p>&nbsp;</p>
-
-          <p style="color: #012699;"><strong>3. Hệ thống map và NPC đa dạng:</strong></p>
-          <p style="text-align:left">- Những NPC nổi tiếng và gắn liền với cốt truyện của Dragon Ball. Thông qua các NPC đặc biệt như Thượng Đế, Thần Mèo, Thần Vũ Trụ, bạn có khả năng tăng sức mạnh và tiềm năng của nhân vật.</p>
-
-          <?php for ($i = 1; $i <= 8; $i++): ?>
-            <p id="slider-2.<?= $i ?>" style="text-align:center;<?= $i > 1 ? 'display:none' : '' ?>"><img alt="" src="images/screen/2-<?= $i ?>.png" style="width:100% !important"></p>
-          <?php endfor; ?>
-          <div class="text-center">
-            <?php for ($i = 1; $i <= 8; $i++): ?>
-              <a id="slider-2.<?= $i ?>a" onclick="slider2a(<?= $i ?>)" class="<?= $i === 1 ? 'active-2 ' : '' ?>carousel-2" href="javascript:void(0)"><?= $i ?></a>
-            <?php endfor; ?>
-          </div>
-
-          <p style="color: #012699;"><strong>4. Hệ thống chiêu thức, chiến đấu và khả năng nhân vật:</strong></p>
-          <p>Mỗi hành tinh có những hệ thống chiêu thức khác nhau, tùy vào sở thích và khả năng bản thân, bạn có thể nâng cấp chiêu thức, cũng như tiềm năng bản thân để đạt sức mạnh cao nhất. Cân bằng hài hòa giữa chỉ số bản thân và chiêu thức có thể giúp bạn rất nhiều trong con đường trở thành chiến binh huyền thoại.</p>
-          <p>*Xayda có các chiêu thức huyền thoại điển hình như: Biến hình, Tự phát nổ</p>
-          <p style="text-align:center"><img alt="" src="images/screen/4-1.png" style="max-width:100%"></p>
-          <p>*Trái đất có các chiêu thức huyền thoại điển hình như: Quả cầu kênh khi, Kaioken, Trái dương hạ san, Kamejoko</p>
-          <p style="text-align:center"><img alt="" src="images/screen/4-2.png" style="max-width:100%"></p>
-          <p>*Namếc có các chiêu thức huyền thoại điển hình như: Makankosappo, Đẻ trứng, Trị thương</p>
-          <p style="text-align:center"><img alt="" src="images/screen/4-3.png" style="max-width:100%"></p>
-
-          <p style="color: #012699;"><strong>5. Nhiệm vụ chính tuyến và nhiệm vụ thành tích:</strong></p>
-          <p>- Game có các nhiệm vụ chính tuyến tiêu diệt quái, đạt sức mạnh, hạ boss, đa dạng phong phú đi theo cốt truyện. Thông qua những nhiệm vụ này, bạn có thể rèn luyện bản thân khỏe mạnh và hoàn thiện hơn</p>
-          <p style="text-align:center"><img alt="" src="images/screen/5-1.png" style="max-width:100%"></p>
-          <p>- Ngoài ra còn có thêm các nhiệm vụ hàng ngày, từ dễ đến khó, giúp các nhân vật tập luyện, khi hoàn thành các nhân vật có thể được nhận thêm sức mạnh, tiềm năng</p>
-          <p style="text-align:center"><img alt="" src="images/screen/5-2.png" style="max-width:100%"></p>
-          <p>- Và có thêm hoạt động thành tựu, giúp người chơi có thể kiếm được ngọc hồng trong game thông qua các hoạt động hàng ngày như đạt sức mạnh, đánh quái, online chăm chỉ,…</p>
-          <p style="text-align:center"><img alt="" src="images/screen/5-3.png" style="max-width:100%"></p>
-
-          <p style="color: #012699;"><strong>6. Vật phẩm:</strong></p>
-          <p>- Nhân vật có thể kiếm vật phẩm trang bị cho nhân vật của mình bằng cách tích lũy vàng trong game hoặc đánh quái, hạ Boss rớt ra.</p>
-          <p style="text-align:center"><img alt="" src="images/screen/6-1.png" style="max-width:100%"></p>
-          <p>- Ngoài ra bạn có thể mua các sách kỹ năng để nâng cấp chiêu thức, cũng như cải trang để biến hóa hình dạng, tạo sự độc nhất cho nhân vật của mình.</p>
-          <p style="text-align:center"><img alt="" src="images/screen/6-2.png" style="max-width:100%"></p>
-          <p style="text-align:center"><img alt="" src="images/screen/6-3.png" style="max-width:100%"></p>
-
-          <p style="color: #012699;"><strong>7. Chức năng vật phẩm bay</strong></p>
-          <p>Với thú cưỡi, các bạn sẽ được phục hồi KI trong khi bay,các vật phẩm bay đặc biệt có thêm các Option đặc biệt để hỗ trợ người chơi tăng KI, HP . Hãy nhanh chóng tìm mua vật phẩm yêu thích và hữu ích trên trong cửa hàng, có thể kiếm tại vòng quay thượng đế khi sự kiện diễn ra</p>
-          <p style="text-align:center"><img alt="" src="images/screen/7-1.png"></p>
-
-          <p style="color: #012699;"><strong>8.&nbsp;Đệ Tử</strong></p>
-          <p>- Xuất hiện 1 boss với tên gọi Broly ban đầu mới xuất hiện sẽ rất yếu. Nhưng khi đánh hắn, hắn sẽ mạnh dần lên đến khi hắn biến hình thành siêu xayda tóc vàng (Super Broly) và sẽ dắt theo 1 đệ tử. Nếu bạn đánh thắng Super Broly bạn sẽ nhận được tên đệ tử ấy.</p>
-          <p style="text-align:center"><strong><img alt="" src="images/screen/8-2.png"></strong></p>
-          <p>- Đệ Tử Mabư: Vào lúc 22h tối hàng ngày, tại Thành phố vegeta, các nhân vật đi theo Tapion, và tiêu diệt Boss Hirudegarn, khi mà hạ gục Boss sẽ có cơ hội nhận được Quả trứng</p>
-          <p style="text-align:center"><strong><img alt="" src="images/screen/8-3.png"></strong></p>
-          <p>- Quả trứng sẽ xuất hiện trong nhà, sẽ có thời gian nở, các nhân vật có thể làm các nhiệm vụ khó, siêu khó tại bồ mộng để giảm đi thời gian nở trứng, khi hết thời gian, sẽ có mục mở trứng khi mở bạn sẽ nhận được Đệ tử Mabư (Sức mạnh có sẵn là 1tr5)</p>
-          <p style="text-align:center"><strong><img alt="" src="images/screen/8-4.png"></strong></p>
-
-          <p style="color: #012699;"><strong>9. Ra mắt các võ đài</strong></p>
-          <ul><li>Đại Hội Võ Thuật</li></ul>
-          <p style="text-align:center"><img alt="" src="images/screen/9-1.png"></p>
-          <p>- Mỗi giờ trong ngày đều tổ chức theo từng giải: (Khi tham gia bạn phải đóng phí, và sau khi thắng bạn sẽ được tương đương phí cược đó) Khi đăng kí thành công, các bạn vui lòng đến sớm hơn thời gian lên sàn đấu, nếu Offline các bạn sẽ bị xử thua</p>
-          <ul>
-            <li>+ Giải Nhi Đồng (8,14,18h)</li>
-            <li>+ Giải Siêu cấp 1 (9,13,19h)</li>
-            <li>+ Giải siêu cấp 2 (10,15,20h)</li>
-            <li>+ Giải siêu cấp 3 (11,16,21h)</li>
-            <li>+ Giải siêu cấp 4 (12,17,22,23h)</li>
-          </ul>
-          <p>- Vị trí Đại Hội Võ Thuật là vách núi Kakarot nhé . Khi vô địch có thể nhận được: đá nâng cấp</p>
-          <p style="text-align:center"><img alt="" src="images/screen/9-2.png"></p>
-
-          <ul><li>Võ đài bà Hạt Mít:</li></ul>
-          <p>+ Khi các nhân vật dưới 150 triệu sức mạnh, các nhân vật có thể tham gia Võ đài sinh tử, tại Bà Hạt Mít ở Đảo kame, khi tham gia lần đầu sẽ không tốn phí</p>
-          <p>+ Đối đầu với các đối thủ như Dracula, Người vô hình, Bông băng, Vua quỷ, Thỏ đầu bạc Khi thắng các nhân vật có thể nhận được bùa 1h hoặc x1 vệ tinh bất kì</p>
-          <p>+ Bên cạnh đó, khi trận đấu diễn ra khán giả sẽ có cơ hội bình chọn cho bên mà mình thấy có khả năng chiến thắng.</p>
-          <p style="text-align:center"><img alt="" src="images/screen/9-3.png"></p>
-
-          <ul><li>Võ đài lần thứ 23:</li></ul>
-          <p>+ Các nhân vật có thể đánh bại các Boss theo thứ tự: Sói héc quyn, Ở dơ, Xinbato, Tàu pảy pảy, khi tham gia đánh bại các Boss các bạn sẽ nhận được phần thưởng rương gỗ tương đương với Boss ở cấp độ đó</p>
-          <p>+ Ví dụ bạn đánh thắng Sói héc quyn, bạn sẽ nhận được Rương gỗ cấp 1</p>
-          <p style="text-align:center"><img alt="" src="images/screen/9-4.png"></p>
-
-          <ul><li>Giải siêu hạng:</li></ul>
-          <p>+ Trong thế giới ngọc rồng có rất nhiều kẻ mạnh, bạn có thể chính minh sức mạnh của bạn tại Giải siêu hạng, với các đối thủ mạnh không kém</p>
-          <p>+ Mỗi ngày từ 19h-23h nếu các bạn đạt trong top 100, sẽ được hệ thống trao tặng ngẫu nhiên các phần thưởng hồng ngọc theo từng Top</p>
-          <p style="text-align:center"><img alt="" src="images/screen/9-5.png"></p>
-
-          <ul><li>Võ đài liên server:</li></ul>
-          <p>+ Trong thời gian 12h trưa và 20h tối hàng ngày (trận đấu diễn ra 48p), võ đài liên server được diễn ra, để các server chiến đấu giành sống sót cuối cùng mang vinh quang về cho Server mình</p>
-          <p>+ Mỗi thành viên sống sót có thể mang được phần thưởng cá nhân và cho vũ trụ của mình</p>
-
-          <p style="color: #012699;"><strong>10. Chiêu thức Lưỡng Long Nhất Thể:</strong></p>
-          <p style="text-align:center"><img alt="" src="images/screen/10-1.png"></p>
-          <p>Bao gồm 4 loại:<br>
-            -&nbsp;Lưỡng long nhất thể: giữ trạng thái biến hình 10 phút, sau khi tách ra phải chờ 10 phút sau mới dùng lại được. (dành cho dân Trái Đất và Xayda)<br>
-            -&nbsp;Dùng bông tai Porata: ( có bán tại npc Urôn) dùng bông tai thì bất cứ lúc nào cũng hợp thể được và chủ dùng tách ra khi sử dụng lại bông tai, bông tai dùng vĩnh viễn.(dành cho dân Trái Đất và Xayda)<br>
-            -&nbsp;Hợp thể của người Namek.(dành cho dân Namek)<br>
-            -&nbsp;Hợp thể vĩnh viễn của người Namek: là đệ tử sẽ mãi mãi mất đi, khi đó toàn bộ sức mạnh của đệ tử sẽ biến thành tiềm năng của sư phụ.(dành cho dân Namek)</p>
-
-          <p style="color: #012699;"><strong>11. Trang bị Pha Lê:</strong></p>
-          <p>● Chức năng nâng cấp: Các nhân vật có thể tìm kiếm các viên đá có chức năng nâng cấp đồ từ việc đánh quái, thắng đại hội võ thuật, ..., các 5 loại đá này có chức năng khác nhau: Đá lục bảo(nâng cấp rada), Đá Saphia(nâng cấp giày), Đá Ruby(nâng cấp quần), Đá Titan(nâng cấp áo), Đá thạch anh tím( nâng cấp găng tay) để tăng lên các chỉ số mới</p>
-          <p>+ Ngoài ra còn có thêm Đá bảo vệ giúp bảo vệ cấp độ tránh bị rớt cấp</p>
-          <p style="text-align:center"><img alt="" src="images/screen/11-2.png"></p>
-          <p>● Chức năng pha lê hóa trang bị: Những món đồ thích hợp(vải thô,lưỡng long,jean,zealot, v.v..), hãy đem tới đảo Kame gặp NPC bà hạt mít để được phù phép pha lê hóa cho trang bị của bạn. Những trang bị này sẽ trở nên vip hơn, mạnh hơn khi đã được phù phép. khi phù phép thành công món đồ bạn sẽ có thêm sao xám</p>
-          <ul>
-            <li>+ Khi đánh quái sẽ có cơ hội nhận được trang bị pha lê có thể ép pha lê vào</li>
-            <li>+ Có 9 loại pha lê, 9 màu sắc và tác dụng khác nhau, bạn có thể dùng thêm ngọc rồng để sao pha lê hóa</li>
-            <li>+ Bạn hãy đến gặp bà hạt mít tại đảo kame để ép pha lê vào trang bị pha lê. Hãy nhớ trước khi ép ngọc NPC bà Hạt Mít sẽ cho biết trước thông tin nhé.</li>
-          </ul>
-          <p style="text-align:center"><img alt="" src="images/screen/11-3.png"></p>
-          <p>● Chức năng chuyển hóa trang bị</p>
-          <ul>
-            <li>+ Chức năng chuyển hóa có thể dùng bằng vàng hoặc ngọc, khi nhân vật đã có các món đồ cấp 12: lưỡng long, vàng</li>
-            <li>+ zealot,jean calic [+4], các nhân vật có thể chuyển hóa cùng với trang bị thần linh.</li>
-          </ul>
-          <p style="text-align:center"><img alt="" src="images/screen/11-4.png"></p>
-
-          <p style="color: #012699;"><strong>12. Hoạt động phó bản hàng ngày</strong></p>
-          <p>- Để tham gia các bạn đến gặp Lính canh rừng Bambo trái đất.&nbsp;Có 10 cửa ải : Từ tường thành đến Trại độc nhãn và cuối cùng là Tầng 1 , Tầng 2 , Tầng 3 , Tầng 4</p>
-          <?php for ($i = 1; $i <= 7; $i++): ?>
-            <p id="slider-13.<?= $i ?>" style="text-align:center;<?= $i > 1 ? 'display:none' : '' ?>"><img alt="" src="images/screen/12-<?= $i ?>.png" style="width:100% !important"></p>
-          <?php endfor; ?>
-          <div class="text-center">
-            <?php for ($i = 1; $i <= 7; $i++): ?>
-              <a id="slider-13.<?= $i ?>a" onclick="slider13(<?= $i ?>)" class="<?= $i === 1 ? 'active-2 ' : '' ?>carousel-2" href="javascript:void(0)"><?= $i ?></a>
-            <?php endfor; ?>
-          </div>
-
-          <p style="color: #012699;"><strong>13. Hệ thống Boss đa dạng</strong></p>
-          <p>Hệ thống đi theo lối truyện từ các nhân vật phe phản diện gồm các boss: Xên, Fide, Tiểu đội sát thủ, Bộ đôi Android19,20, giúp người chơi hình dung và trải nghiệm săn boss đa dạng và rớt nhiều trang bị vật phẩm hiếm</p>
-          <?php for ($i = 1; $i <= 8; $i++): ?>
-            <p id="slider-14.<?= $i ?>" style="text-align:center;<?= $i > 1 ? 'display:none' : '' ?>"><img alt="" src="images/screen/14-<?= $i ?>.png" style="width:100% !important"></p>
-          <?php endfor; ?>
-          <div class="text-center">
-            <?php for ($i = 1; $i <= 8; $i++): ?>
-              <a id="slider-14.<?= $i === 8 ? '8' : $i . 'a' ?>" onclick="slider14(<?= $i ?>)" class="<?= $i === 1 ? 'active-2 ' : '' ?>carousel-2" href="javascript:void(0)"><?= $i ?></a>
-            <?php endfor; ?>
-          </div>
-          <br><br>
+      <section class="nro-panel">
+        <div class="nro-panel-head">
+          <h1 class="nro-panel-title">Cẩm Nang Chú Bé Rồng Online</h1>
+          <a class="nro-panel-link" href="trang-chu.php">Về Trang Chủ</a>
         </div>
+        <div class="nro-panel-body">
+          <div class="docs-layout">
+            <aside class="docs-toc" aria-label="Mục lục cẩm nang">
+              <div class="docs-toc-title">Mục lục</div>
+              <ul class="docs-toc-list">
+                <li><a href="#so-luoc">Sơ lược game</a></li>
+                <li><a href="#hanh-tinh">3 hành tinh</a></li>
+                <li><a href="#he-thong-nha">Hệ thống nhà</a></li>
+                <li><a href="#map-npc">Map và NPC</a></li>
+                <li><a href="#chieu-thuc">Chiêu thức &amp; chiến đấu</a></li>
+                <li><a href="#nhiem-vu">Nhiệm vụ &amp; thành tích</a></li>
+                <li><a href="#vat-pham">Vật phẩm &amp; thú bay</a></li>
+                <li><a href="#de-tu">Đệ tử Broly &amp; Mabư</a></li>
+                <li><a href="#vo-dai">Các võ đài</a></li>
+                <li><a href="#hop-the">Lưỡng Long Nhất Thể</a></li>
+                <li><a href="#pha-le">Trang bị Pha Lê</a></li>
+                <li><a href="#pho-ban">Phó bản hàng ngày</a></li>
+                <li><a href="#he-thong-boss">Hệ thống Boss</a></li>
+              </ul>
+            </aside>
+
+            <article class="docs-article">
+              <section id="so-luoc" class="doc-section">
+                <h2>Sơ lược về Chú Bé Rồng Online</h2>
+                <p>Chú Bé Rồng Online – game nhập vai trực tuyến với cốt truyện và nhân vật dựa trên bộ truyện tranh nổi tiếng Nhật Bản Dragon Ball. Bạn sẽ chọn theo hành tinh Trái Đất, Namếc hay Xayda để bắt đầu hành trình tìm kiếm Ngọc Rồng và chống lại kẻ hung ác.</p>
+                <p>Cùng sự hướng dẫn của các bậc tiền bối và đồng đội bang hội, bạn có thể đạt đến sức mạnh vượt trội, trở thành chiến binh siêu hạng.</p>
+                <p>Game hỗ trợ đa nền tảng: PC Windows, iPhone/iPad, Android, Windows Phone và Nokia Java (S40, S60 cũ) với tốc độ mượt mà trên mọi đường truyền mạng.</p>
+              </section>
+
+              <section id="hanh-tinh" class="doc-section" data-planet-group>
+                <h2>Class nhân vật &amp; 3 hành tinh</h2>
+                <p>Khi bước vào thế giới Chú Bé Rồng Online, bạn chọn 1 trong 3 hành tinh với hình dạng và bộ chiêu thức riêng biệt:</p>
+
+                <div class="planet-tabs" role="tablist" aria-label="Chọn hành tinh">
+                  <button type="button" class="planet-tab is-active" data-planet="earth" role="tab" aria-selected="true">Trái Đất</button>
+                  <button type="button" class="planet-tab" data-planet="namek" role="tab" aria-selected="false">Namếc</button>
+                  <button type="button" class="planet-tab" data-planet="saiyan" role="tab" aria-selected="false">Xayda</button>
+                </div>
+
+                <div class="planet-panel is-active" data-planet-panel="earth">
+                  <div>
+                    <h3 style="margin-top:0;color:var(--earth);">Chiến binh Trái Đất</h3>
+                    <p>Sở hữu những kỹ năng đặc biệt khó chịu và rất mạnh khi chiến đấu theo nhóm. Đại diện: Gohan, Krillin, Yamcha.</p>
+                    <p><strong>Chiêu thức điển hình:</strong> Quả cầu kênh khi, Kaioken, Trái dương hạ san, Kamejoko.</p>
+                  </div>
+                  <div class="planet-panel-img">
+                    <img src="images/screen/4-2.png" alt="Chiêu thức Trái Đất">
+                  </div>
+                </div>
+
+                <div class="planet-panel" data-planet-panel="namek">
+                  <div>
+                    <h3 style="margin-top:0;color:var(--namek);">Chiến binh Namếc</h3>
+                    <p>Khả năng tái tạo và hỗ trợ đồng đội đáng kinh ngạc. Đại diện: Ốc tiêu, Pocollo và Kami.</p>
+                    <p><strong>Chiêu thức điển hình:</strong> Makankosappo, Đẻ trứng, Trị thương.</p>
+                  </div>
+                  <div class="planet-panel-img">
+                    <img src="images/screen/4-3.png" alt="Chiêu thức Namếc">
+                  </div>
+                </div>
+
+                <div class="planet-panel" data-planet-panel="saiyan">
+                  <div>
+                    <h3 style="margin-top:0;color:var(--saiyan);">Chiến binh Xayda</h3>
+                    <p>Trải nghiệm sức mạnh kinh hoàng khi chiến đấu đơn độc. Đại diện: Cađic, Rađic và Kakalot.</p>
+                    <p><strong>Chiêu thức điển hình:</strong> Biến hình, Tự phát nổ.</p>
+                  </div>
+                  <div class="planet-panel-img">
+                    <img src="images/screen/4-1.png" alt="Chiêu thức Xayda">
+                  </div>
+                </div>
+              </section>
+
+              <section id="he-thong-nha" class="doc-section">
+                <h2>Hệ thống nhà</h2>
+                <div class="doc-img"><img src="images/screen/2-10.png" alt="Hệ thống nhà"></div>
+                <ul class="clean-list">
+                  <li>Nguồn hồi phục KI và HP chính đến từ cây đậu thần. Nâng cấp đậu thần bằng vàng để tăng lượng hồi phục.</li>
+                  <li>Rương đồ dùng để cất giữ tài sản quý giá không tiện mang theo người.</li>
+                </ul>
+              </section>
+
+              <section id="map-npc" class="doc-section">
+                <h2>Hệ thống map và NPC đa dạng</h2>
+                <p>Những NPC gắn liền với cốt truyện Dragon Ball như Thượng Đế, Thần Mèo, Thần Vũ Trụ sẽ giúp bạn rèn luyện và tăng sức mạnh, tiềm năng.</p>
+                <div class="gallery" data-gallery>
+                  <div class="gallery-stage">
+                    <?php for ($i = 1; $i <= 8; $i++): ?>
+                      <img class="gallery-slide<?= $i === 1 ? ' is-active' : '' ?>" src="images/screen/2-<?= $i ?>.png" alt="Bản đồ và NPC <?= $i ?>">
+                    <?php endfor; ?>
+                  </div>
+                  <div class="gallery-controls">
+                    <div class="gallery-dots">
+                      <?php for ($i = 1; $i <= 8; $i++): ?>
+                        <button type="button" class="gallery-dot<?= $i === 1 ? ' is-active' : '' ?>" aria-pressed="<?= $i === 1 ? 'true' : 'false' ?>"><?= $i ?></button>
+                      <?php endfor; ?>
+                    </div>
+                    <div class="gallery-nav">
+                      <button type="button" class="btn btn-sm btn-outline" data-gallery-prev>Trước</button>
+                      <button type="button" class="btn btn-sm btn-outline" data-gallery-next>Tiếp</button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section id="chieu-thuc" class="doc-section">
+                <h2>Hệ thống chiêu thức &amp; chiến đấu</h2>
+                <p>Mỗi hành tinh sở hữu bộ chiêu thức riêng. Cân bằng hài hòa giữa chỉ số bản thân và nâng cấp chiêu thức là chìa khóa để trở thành chiến binh huyền thoại.</p>
+                <h3>Xayda — Biến hình, Tự phát nổ</h3>
+                <div class="doc-img"><img src="images/screen/4-1.png" alt="Chiêu thức Xayda"></div>
+                <h3>Trái Đất — Quả cầu kênh khi, Kaioken, Trái dương hạ san, Kamejoko</h3>
+                <div class="doc-img"><img src="images/screen/4-2.png" alt="Chiêu thức Trái Đất"></div>
+                <h3>Namếc — Makankosappo, Đẻ trứng, Trị thương</h3>
+                <div class="doc-img"><img src="images/screen/4-3.png" alt="Chiêu thức Namếc"></div>
+              </section>
+
+              <section id="nhiem-vu" class="doc-section">
+                <h2>Nhiệm vụ chính tuyến &amp; thành tích</h2>
+                <p>Nhiệm vụ chính tuyến tiêu diệt quái, đạt sức mạnh, hạ boss bám sát cốt truyện giúp rèn luyện nhân vật.</p>
+                <div class="doc-img"><img src="images/screen/5-1.png" alt="Nhiệm vụ chính tuyến"></div>
+                <p>Nhiệm vụ hàng ngày từ dễ đến khó giúp tích lũy thêm sức mạnh và tiềm năng.</p>
+                <div class="doc-img"><img src="images/screen/5-2.png" alt="Nhiệm vụ hàng ngày"></div>
+                <p>Hoạt động thành tựu thưởng hồng ngọc thông qua các mốc đạt sức mạnh, đánh quái, online chăm chỉ.</p>
+                <div class="doc-img"><img src="images/screen/5-3.png" alt="Hoạt động thành tựu"></div>
+              </section>
+
+              <section id="vat-pham" class="doc-section">
+                <h2>Vật phẩm &amp; thú bay</h2>
+                <p>Trang bị kiếm từ vàng, đánh quái hoặc hạ Boss. Có thể mua sách kỹ năng nâng cấp chiêu thức và cải trang để tạo phong cách riêng.</p>
+                <div class="doc-img"><img src="images/screen/6-1.png" alt="Trang bị"></div>
+                <div class="doc-img"><img src="images/screen/6-2.png" alt="Sách kỹ năng và cải trang"></div>
+                <div class="doc-img"><img src="images/screen/6-3.png" alt="Vật phẩm đặc biệt"></div>
+                <h3>Vật phẩm bay</h3>
+                <p>Thú cưỡi giúp phục hồi KI khi bay; các vật phẩm bay đặc biệt cộng thêm chỉ số HP/KI từ cửa hàng hoặc vòng quay Thượng Đế.</p>
+                <div class="doc-img"><img src="images/screen/7-1.png" alt="Vật phẩm bay"></div>
+              </section>
+
+              <section id="de-tu" class="doc-section">
+                <h2>Hệ thống Đệ tử</h2>
+                <p><strong>Đệ tử Broly:</strong> Boss Broly ban đầu yếu, đánh càng lâu càng biến thành Super Broly và dắt theo đệ tử. Hạ Super Broly để nhận đệ tử.</p>
+                <div class="doc-img"><img src="images/screen/8-2.png" alt="Super Broly"></div>
+                <p><strong>Đệ tử Mabư:</strong> 22h hàng ngày tại Thành phố Vegeta, đi theo Tapion hạ Boss Hirudegarn để có cơ hội nhận Quả trứng.</p>
+                <div class="doc-img"><img src="images/screen/8-3.png" alt="Boss Hirudegarn"></div>
+                <p>Trứng xuất hiện trong nhà; làm nhiệm vụ khó/siêu khó tại Bò Mộng để rút ngắn thời gian nở. Mở trứng nhận đệ tử Mabư (sức mạnh sẵn 1tr5).</p>
+                <div class="doc-img"><img src="images/screen/8-4.png" alt="Mở trứng Mabư"></div>
+              </section>
+
+              <section id="vo-dai" class="doc-section">
+                <h2>Hệ thống Võ Đài</h2>
+                <h3>Đại Hội Võ Thuật (Vách núi Kakarot)</h3>
+                <div class="doc-img"><img src="images/screen/9-1.png" alt="Đại Hội Võ Thuật"></div>
+                <p>Tổ chức mỗi giờ theo từng giải; nhà vô địch nhận đá nâng cấp:</p>
+                <ul class="clean-list">
+                  <li>Giải Nhi Đồng: 8h, 14h, 18h</li>
+                  <li>Giải Siêu cấp 1: 9h, 13h, 19h</li>
+                  <li>Giải Siêu cấp 2: 10h, 15h, 20h</li>
+                  <li>Giải Siêu cấp 3: 11h, 16h, 21h</li>
+                  <li>Giải Siêu cấp 4: 12h, 17h, 22h, 23h</li>
+                </ul>
+                <div class="doc-img"><img src="images/screen/9-2.png" alt="Vách núi Kakarot"></div>
+
+                <h3>Võ đài Bà Hạt Mít (Đảo Kame)</h3>
+                <p>Dành cho nhân vật dưới 150 triệu sức mạnh (miễn phí lần đầu). Đối đầu Dracula, Người vô hình, Bông băng, Vua quỷ, Thỏ đầu bạc để nhận bùa 1h hoặc vệ tinh; khán giả có thể bình chọn.</p>
+                <div class="doc-img"><img src="images/screen/9-3.png" alt="Võ đài Bà Hạt Mít"></div>
+
+                <h3>Võ đài lần thứ 23</h3>
+                <p>Lần lượt đánh bại Sói héc quyn, Ở dơ, Xinbato, Tàu pảy pảy để nhận rương gỗ tương ứng cấp độ.</p>
+                <div class="doc-img"><img src="images/screen/9-4.png" alt="Võ đài lần thứ 23"></div>
+
+                <h3>Giải Siêu Hạng &amp; Võ đài liên server</h3>
+                <p>Giải Siêu Hạng (19h–23h) trao hồng ngọc cho Top 100. Võ đài liên server diễn ra 12h trưa và 20h tối hàng ngày (48 phút).</p>
+                <div class="doc-img"><img src="images/screen/9-5.png" alt="Giải Siêu Hạng"></div>
+              </section>
+
+              <section id="hop-the" class="doc-section">
+                <h2>Chiêu thức Lưỡng Long Nhất Thể</h2>
+                <div class="doc-img"><img src="images/screen/10-1.png" alt="Lưỡng Long Nhất Thể"></div>
+                <ul class="clean-list">
+                  <li><strong>Lưỡng long nhất thể:</strong> Giữ trạng thái biến hình 10 phút, hồi chiêu 10 phút (Trái Đất &amp; Xayda).</li>
+                  <li><strong>Bông tai Porata:</strong> Bán tại NPC Urôn, dùng vĩnh viễn, bật/tắt hợp thể tùy ý (Trái Đất &amp; Xayda).</li>
+                  <li><strong>Hợp thể Namếc:</strong> Dành riêng cho người Namếc.</li>
+                  <li><strong>Hợp thể vĩnh viễn Namếc:</strong> Toàn bộ sức mạnh đệ tử chuyển thành tiềm năng của sư phụ.</li>
+                </ul>
+              </section>
+
+              <section id="pha-le" class="doc-section">
+                <h2>Trang bị Pha Lê</h2>
+                <p><strong>Nâng cấp:</strong> 5 loại đá nâng cấp (Lục bảo – rada, Saphia – giày, Ruby – quần, Titan – áo, Thạch anh tím – găng tay) kèm Đá bảo vệ chống rớt cấp.</p>
+                <div class="doc-img"><img src="images/screen/11-2.png" alt="Nâng cấp trang bị"></div>
+                <p><strong>Pha lê hóa:</strong> Gặp Bà Hạt Mít tại Đảo Kame để đục sao xám và ép 9 loại pha lê màu sắc, hiệu ứng khác nhau.</p>
+                <div class="doc-img"><img src="images/screen/11-3.png" alt="Pha lê hóa"></div>
+                <p><strong>Chuyển hóa trang bị:</strong> Dùng vàng hoặc ngọc chuyển hóa trang bị cấp 12 (Lưỡng long, Zealot, Jean Calic +4) cùng trang bị thần linh.</p>
+                <div class="doc-img"><img src="images/screen/11-4.png" alt="Chuyển hóa trang bị"></div>
+              </section>
+
+              <section id="pho-ban" class="doc-section">
+                <h2>Hoạt động phó bản hàng ngày</h2>
+                <p>Gặp Lính canh rừng Bambo (Trái Đất) để tham gia 10 cửa ải: từ tường thành đến Trại độc nhãn và các Tầng 1–4.</p>
+                <div class="gallery" data-gallery>
+                  <div class="gallery-stage">
+                    <?php for ($i = 1; $i <= 7; $i++): ?>
+                      <img class="gallery-slide<?= $i === 1 ? ' is-active' : '' ?>" src="images/screen/12-<?= $i ?>.png" alt="Phó bản <?= $i ?>">
+                    <?php endfor; ?>
+                  </div>
+                  <div class="gallery-controls">
+                    <div class="gallery-dots">
+                      <?php for ($i = 1; $i <= 7; $i++): ?>
+                        <button type="button" class="gallery-dot<?= $i === 1 ? ' is-active' : '' ?>" aria-pressed="<?= $i === 1 ? 'true' : 'false' ?>"><?= $i ?></button>
+                      <?php endfor; ?>
+                    </div>
+                    <div class="gallery-nav">
+                      <button type="button" class="btn btn-sm btn-outline" data-gallery-prev>Trước</button>
+                      <button type="button" class="btn btn-sm btn-outline" data-gallery-next>Tiếp</button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section id="he-thong-boss" class="doc-section">
+                <h2>Hệ thống Boss đa dạng</h2>
+                <p>Săn dàn Boss phản diện kinh điển: Xên, Fide, Tiểu đội sát thủ, Bộ đôi Android 19 &amp; 20 để thu thập vật phẩm hiếm.</p>
+                <div class="gallery" data-gallery>
+                  <div class="gallery-stage">
+                    <?php for ($i = 1; $i <= 8; $i++): ?>
+                      <img class="gallery-slide<?= $i === 1 ? ' is-active' : '' ?>" src="images/screen/14-<?= $i ?>.png" alt="Boss <?= $i ?>">
+                    <?php endfor; ?>
+                  </div>
+                  <div class="gallery-controls">
+                    <div class="gallery-dots">
+                      <?php for ($i = 1; $i <= 8; $i++): ?>
+                        <button type="button" class="gallery-dot<?= $i === 1 ? ' is-active' : '' ?>" aria-pressed="<?= $i === 1 ? 'true' : 'false' ?>"><?= $i ?></button>
+                      <?php endfor; ?>
+                    </div>
+                    <div class="gallery-nav">
+                      <button type="button" class="btn btn-sm btn-outline" data-gallery-prev>Trước</button>
+                      <button type="button" class="btn btn-sm btn-outline" data-gallery-next>Tiếp</button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </article>
+          </div>
+        </div>
+      </section>
 <?php
 require __DIR__ . '/includes/portal_footer.php';

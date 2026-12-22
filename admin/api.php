@@ -1,0 +1,1846 @@
+<?php
+require_once __DIR__ . '/_guard.php';
+require_once dirname(__DIR__) . '/includes/topup_service.php';
+
+admin_require_api($currentUser);
+
+if (!$pdo) {
+    admin_json_response(['ok' => false, 'message' => 'Không thể kết nối cơ sở dữ liệu ' . DB_NAME . '.'], 500);
+}
+
+$method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+$action = trim((string)($_GET['action'] ?? $_POST['action'] ?? ''));
+$in = [];
+if ($method === 'POST') {
+    $rawBody = file_get_contents('php://input');
+    $decodedBody = is_string($rawBody) && trim($rawBody) !== '' ? json_decode($rawBody, true) : null;
+    $in = is_array($decodedBody) ? $decodedBody : $_POST;
+    if ($action === '' && isset($in['action'])) {
+        $action = trim((string)$in['action']);
+    }
+} else {
+    $in = $_GET;
+}
+
+$actor = (string)$currentUser['username'];
+
+function admin_enrich_giftcode_items(PDO $pdo, array $rawItems): array
+{
+    $itemIds = [];
+    $optIds = [];
+    foreach ($rawItems as $it) {
+        if (!is_array($it)) {
+            continue;
+        }
+        $iid = isset($it['id']) ? (int)$it['id'] : -1;
+        if ($iid >= 0) {
+            $itemIds[$iid] = true;
+        }
+        if (!empty($it['options']) && is_array($it['options'])) {
+            foreach ($it['options'] as $o) {
+                if (is_array($o) && isset($o['id']) && (int)$o['id'] >= 0) {
+                    $optIds[(int)$o['id']] = true;
+                }
+            }
+        }
+    }
+
+    $itemMeta = [];
+    if (!empty($itemIds)) {
+        $inIds = implode(',', array_map('intval', array_keys($itemIds)));
+        foreach ($pdo->query("SELECT id, NAME, icon_id FROM item_template WHERE id IN ($inIds)")->fetchAll() as $row) {
+            $itemMeta[(int)$row['id']] = [
+                'name' => (string)$row['NAME'],
+                'icon_id' => (int)$row['icon_id'],
+            ];
+        }
+    }
+
+    $optMeta = [];
+    if (!empty($optIds)) {
+        $inOids = implode(',', array_map('intval', array_keys($optIds)));
+        foreach ($pdo->query("SELECT id, NAME FROM item_option_template WHERE id IN ($inOids)")->fetchAll() as $row) {
+            $optMeta[(int)$row['id']] = (string)$row['NAME'];
+        }
+    }
+
+    $out = [];
+    foreach ($rawItems as $it) {
+        if (!is_array($it)) {
+            continue;
+        }
+        $iid = isset($it['id']) ? (int)$it['id'] : -1;
+        if ($iid < 0) {
+            continue;
+        }
+        $qty = max(1, (int)($it['quantity'] ?? 1));
+        $meta = $itemMeta[$iid] ?? null;
+        $opts = [];
+        if (!empty($it['options']) && is_array($it['options'])) {
+            foreach ($it['options'] as $o) {
+                if (!is_array($o) || !isset($o['id'])) {
+                    continue;
+                }
+                $oid = (int)$o['id'];
+                if ($oid < 0) {
+                    continue;
+                }
+                $param = (int)($o['param'] ?? 0);
+                $tpl = $optMeta[$oid] ?? ('Option #' . $oid);
+                $opts[] = [
+                    'id' => $oid,
+                    'param' => $param,
+                    'name' => $tpl,
+                    'label' => str_replace('#', (string)$param, $tpl),
+                ];
+            }
+        }
+        $out[] = [
+            'id' => $iid,
+            'name' => $meta ? $meta['name'] : ('Không tồn tại (#' . $iid . ')'),
+            'exists' => $meta !== null,
+            'icon_id' => $meta ? $meta['icon_id'] : -1,
+            'quantity' => $qty,
+            'options' => $opts,
+        ];
+    }
+    return $out;
+}
+
+function admin_normalize_datetime(string $raw): ?string
+{
+    $raw = trim($raw);
+    if ($raw === '') {
+        return null;
+    }
+    $raw = str_replace('T', ' ', $raw);
+    $formats = ['Y-m-d H:i:s', 'Y-m-d H:i', 'Y-m-d', 'd/m/Y H:i:s', 'd/m/Y H:i', 'd/m/Y'];
+    foreach ($formats as $fmt) {
+        $dt = DateTimeImmutable::createFromFormat($fmt, $raw);
+        if ($dt instanceof DateTimeImmutable) {
+            $errors = DateTimeImmutable::getLastErrors();
+            if ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0)) {
+                return $dt->format('Y-m-d H:i:s');
+            }
+        }
+    }
+    try {
+        $dt = new DateTimeImmutable($raw);
+        return $dt->format('Y-m-d H:i:s');
+    } catch (Throwable $e) {
+        return null;
+    }
+}
+
+function admin_item_type_name(int $type): string
+{
+    $map = [
+        0 => 'Áo',
+        1 => 'Quần',
+        2 => 'Găng tay',
+        3 => 'Giầy',
+        4 => 'Rada / Nhẫn',
+        5 => 'Cải trang / Avatar',
+        6 => 'Đậu thần',
+        7 => 'Sách kỹ năng',
+        8 => 'Vật phẩm nhiệm vụ',
+        9 => 'Vàng',
+        10 => 'Ngọc xanh',
+        11 => 'Đeo lưng',
+        12 => 'Ngọc rồng',
+        13 => 'Bùa',
+        14 => 'Đá nâng cấp',
+        15 => 'Đá nâng cấp',
+        16 => 'Bông tai',
+        22 => 'Vệ tinh',
+        23 => 'Ván bay',
+        24 => 'Ván bay',
+        25 => 'Rada dò ngọc',
+        27 => 'Vật phẩm sự kiện / Khác',
+        28 => 'Cờ',
+        29 => 'Thức ăn / Buff',
+        30 => 'Sao pha lê',
+        31 => 'Bánh / Vật phẩm',
+        32 => 'Giáp tập luyện',
+        33 => 'Thẻ sưu tầm',
+        34 => 'Danh hiệu',
+        36 => 'Vật phẩm đặc biệt',
+        37 => 'Linh thú / Pet',
+        75 => 'Phụ kiện / Đặc biệt',
+    ];
+    return $map[$type] ?? ('Loại #' . $type);
+}
+
+function admin_item_gender_name(int $gender): string
+{
+    if ($gender === 0) return 'Trái Đất';
+    if ($gender === 1) return 'Namếc';
+    if ($gender === 2) return 'Xayda';
+    return 'Tất cả hành tinh';
+}
+
+function admin_resolve_default_options(PDO $pdo, array $tpl): array
+{
+    $itemId = (int)$tpl['id'];
+    $type = (int)$tpl['type'];
+    $level = max(1, (int)$tpl['level']);
+
+    // Tier 1: Canonical server base stats from ItemService.java
+    static $serverPresets = [
+        // Thần Linh (555..567)
+        555 => [[47, 800], [21, 15]],
+        557 => [[47, 850], [21, 15]],
+        559 => [[47, 900], [21, 15]],
+        556 => [[22, 52], [27, 2600], [21, 15]],
+        558 => [[22, 50], [27, 2500], [21, 15]],
+        560 => [[22, 48], [27, 2400], [21, 15]],
+        562 => [[0, 4400], [21, 15]],
+        564 => [[0, 4300], [21, 15]],
+        566 => [[0, 4500], [21, 15]],
+        563 => [[23, 48], [28, 2400], [21, 15]],
+        565 => [[23, 50], [28, 2500], [21, 15]],
+        567 => [[23, 46], [28, 6900], [21, 15]],
+        561 => [[14, 14], [21, 15]],
+        // Hủy Diệt (650..662, clean base without SKH #141)
+        650 => [[47, 1600], [21, 40]],
+        652 => [[47, 1700], [21, 40]],
+        654 => [[47, 1800], [21, 40]],
+        651 => [[22, 104], [21, 40]],
+        653 => [[22, 100], [21, 40]],
+        655 => [[22, 96], [21, 40]],
+        657 => [[0, 8800], [21, 40]],
+        659 => [[0, 8600], [21, 40]],
+        661 => [[0, 9000], [21, 40]],
+        658 => [[23, 96], [21, 40]],
+        660 => [[23, 100], [21, 40]],
+        662 => [[23, 92], [21, 40]],
+        656 => [[14, 16], [21, 40]],
+        // Thiên Sứ (1048..1062 from ItemService.DoThienSu)
+        1048 => [[47, 3200], [21, 30], [30, 1]],
+        1049 => [[47, 3200], [21, 30], [30, 1]],
+        1050 => [[47, 3520], [21, 30], [30, 1]],
+        1051 => [[22, 138], [21, 30], [30, 1]],
+        1052 => [[22, 125], [21, 30], [30, 1]],
+        1053 => [[22, 125], [21, 30], [30, 1]],
+        1054 => [[0, 10600], [21, 30], [30, 1]],
+        1055 => [[0, 10600], [21, 30], [30, 1]],
+        1056 => [[0, 11660], [21, 30], [30, 1]],
+        1057 => [[23, 100], [21, 30], [30, 1]],
+        1058 => [[23, 110], [21, 30], [30, 1]],
+        1059 => [[23, 100], [21, 30], [30, 1]],
+        1060 => [[14, 19], [21, 30], [30, 1]],
+        1061 => [[14, 21], [21, 30], [30, 1]],
+        1062 => [[14, 19], [21, 30], [30, 1]],
+    ];
+
+    $pairs = [];
+    $source = 'none';
+    $sourceLabel = 'Vật phẩm này mặc định không cần chỉ số phụ';
+
+    if (isset($serverPresets[$itemId])) {
+        $pairs = $serverPresets[$itemId];
+        $source = 'server_preset';
+        $sourceLabel = 'Chỉ số chuẩn Server (ItemService)';
+    } else {
+        // Tier 2: One best item_shop entry from item_shop_option
+        $shopStmt = $pdo->prepare(
+            'SELECT s.id FROM item_shop s ' .
+            'INNER JOIN item_shop_option o ON o.item_shop_id = s.id ' .
+            'WHERE s.temp_id = ? ' .
+            'GROUP BY s.id ' .
+            'ORDER BY SUM(CASE WHEN o.option_id BETWEEN 127 AND 144 OR o.option_id BETWEEN 233 AND 248 THEN 1 ELSE 0 END) ASC, ' .
+            's.is_sell DESC, s.id ASC LIMIT 1'
+        );
+        $shopStmt->execute([$itemId]);
+        $shopId = $shopStmt->fetchColumn();
+        if ($shopId !== false && (int)$shopId > 0) {
+            $optStmt = $pdo->prepare('SELECT option_id, param FROM item_shop_option WHERE item_shop_id = ? ORDER BY id ASC');
+            $optStmt->execute([(int)$shopId]);
+            $seen = [];
+            foreach ($optStmt->fetchAll() as $orow) {
+                $oid = (int)$orow['option_id'];
+                $param = (int)$orow['param'];
+                if ($oid < 0) {
+                    continue;
+                }
+                $key = $oid . ':' . $param;
+                if (isset($seen[$key])) {
+                    continue;
+                }
+                $seen[$key] = true;
+                $pairs[] = [$oid, $param];
+            }
+            if (!empty($pairs)) {
+                $source = 'item_shop_option';
+                $sourceLabel = 'Chỉ số mặc định từ DB Shop (item_shop_option)';
+            }
+        }
+    }
+
+    // Tier 3: Fallback only for base equipment TYPE 0..4
+    if (empty($pairs) && $type >= 0 && $type <= 4) {
+        if ($type === 0) {
+            $pairs = [[47, max(2, $level * 10)]];
+        } elseif ($type === 1) {
+            $pairs = [[6, max(30, $level * 100)]];
+        } elseif ($type === 2) {
+            $pairs = [[0, max(4, $level * 15)]];
+        } elseif ($type === 3) {
+            $pairs = [[7, max(10, $level * 100)]];
+        } elseif ($type === 4) {
+            $pairs = [[14, max(1, min(15, $level))]];
+        }
+        $source = 'type_fallback';
+        $sourceLabel = 'Gợi ý theo loại trang bị';
+    }
+
+    if (empty($pairs)) {
+        return [
+            'source' => $source,
+            'source_label' => $sourceLabel,
+            'options' => [],
+        ];
+    }
+
+    $optIds = [];
+    foreach ($pairs as $pair) {
+        $optIds[$pair[0]] = true;
+    }
+    $optMeta = [];
+    $inIds = implode(',', array_map('intval', array_keys($optIds)));
+    foreach ($pdo->query("SELECT id, NAME FROM item_option_template WHERE id IN ($inIds)")->fetchAll() as $row) {
+        $optMeta[(int)$row['id']] = trim((string)$row['NAME']);
+    }
+
+    $options = [];
+    foreach ($pairs as $pair) {
+        $oid = (int)$pair[0];
+        $param = (int)$pair[1];
+        $rawName = $optMeta[$oid] ?? '';
+        $name = $rawName !== '' ? $rawName : ('Option #' . $oid);
+        $options[] = [
+            'id' => $oid,
+            'param' => $param,
+            'name' => $name,
+            'label' => str_replace('#', (string)$param, $name),
+        ];
+    }
+
+    return [
+        'source' => $source,
+        'source_label' => $sourceLabel,
+        'options' => $options,
+    ];
+}
+
+function admin_bridge_is_ok(array $br): bool
+{
+    if (empty($br['reachable']) || !is_array($br['data'] ?? null)) {
+        return false;
+    }
+    $d = $br['data'];
+    if (array_key_exists('ok', $d)) {
+        return (bool)$d['ok'];
+    }
+    if (isset($d['status']) && is_string($d['status'])) {
+        return strtolower($d['status']) === 'success';
+    }
+    $st = (int)($br['status'] ?? 0);
+    return $st >= 200 && $st < 300;
+}
+
+function admin_parse_bool($value, bool $default = false): bool
+{
+    if (is_bool($value)) {
+        return $value;
+    }
+    if (is_int($value) || is_float($value)) {
+        return ((int)$value) !== 0;
+    }
+    if (is_string($value)) {
+        $v = strtolower(trim($value));
+        if (in_array($v, ['1', 'true', 'yes', 'on'], true)) {
+            return true;
+        }
+        if (in_array($v, ['0', 'false', 'no', 'off', ''], true)) {
+            return false;
+        }
+    }
+    return $default;
+}
+
+function admin_event_definitions(): array
+{
+    return [
+        'LUNNAR_NEW_YEAR' => [
+            'key' => 'LUNNAR_NEW_YEAR',
+            'label' => 'Tết Nguyên Đán',
+            'desc' => 'Sự kiện Tết cổ truyền, bánh chưng bánh tét & lì xì đầu năm',
+            'badge' => 'Mùa Xuân',
+        ],
+        'INTERNATIONAL_WOMANS_DAY' => [
+            'key' => 'INTERNATIONAL_WOMANS_DAY',
+            'label' => 'Quốc Tế Phụ Nữ (8/3)',
+            'desc' => 'Sự kiện hoa hồng & hộp quà ngày Quốc tế Phụ nữ 8/3',
+            'badge' => 'Tháng 3',
+        ],
+        'CHRISTMAS' => [
+            'key' => 'CHRISTMAS',
+            'label' => 'Giáng Sinh (Noel)',
+            'desc' => 'Sự kiện Ông già Noel, tất Giáng sinh & người tuyết',
+            'badge' => 'Tháng 12',
+        ],
+        'HALLOWEEN' => [
+            'key' => 'HALLOWEEN',
+            'label' => 'Halloween',
+            'desc' => 'Sự kiện Bí ngô ma quái, kẹo Halloween & hóa trang',
+            'badge' => 'Tháng 10',
+        ],
+        'HUNG_VUONG' => [
+            'key' => 'HUNG_VUONG',
+            'label' => 'Giỗ Tổ Hùng Vương',
+            'desc' => 'Sự kiện Dưa hấu Mai An Tiêm, bánh chưng bánh dày dâng lễ',
+            'badge' => '10/3 ÂL',
+        ],
+        'TRUNG_THU' => [
+            'key' => 'TRUNG_THU',
+            'label' => 'Trung Thu',
+            'desc' => 'Sự kiện Lồng đèn, bánh Trung thu & Thỏ Ngọc',
+            'badge' => 'Rằm T8',
+        ],
+        'TOP_UP' => [
+            'key' => 'TOP_UP',
+            'label' => 'Đua Top Nạp',
+            'desc' => 'Sự kiện tích lũy nạp thẻ và bảng xếp hạng cống hiến máy chủ',
+            'badge' => 'Đua Top',
+        ],
+    ];
+}
+
+function admin_event_config_path(): string
+{
+    $candidates = [
+        dirname(__DIR__, 2) . '/event_config.properties',
+    ];
+    if (defined('GAME_ICON_DIR') && is_string(GAME_ICON_DIR) && GAME_ICON_DIR !== '') {
+        $fromIcon = dirname(GAME_ICON_DIR, 2) . '/event_config.properties';
+        if (!in_array($fromIcon, $candidates, true)) {
+            $candidates[] = $fromIcon;
+        }
+    }
+    foreach ([
+        'C:/Users/Administrator/Desktop/MANAGERGAME/event_config.properties',
+        'C:/MANAGERGAME/event_config.properties',
+        'D:/MANAGERGAME/event_config.properties',
+    ] as $vpsPath) {
+        if (!in_array($vpsPath, $candidates, true)) {
+            $candidates[] = $vpsPath;
+        }
+    }
+    foreach ($candidates as $path) {
+        if (is_file($path)) {
+            return $path;
+        }
+    }
+    if (defined('APP_ENV') && APP_ENV === 'prod') {
+        foreach (array_slice($candidates, 1) as $path) {
+            if (is_dir(dirname($path))) {
+                return $path;
+            }
+        }
+    }
+    return $candidates[0];
+}
+
+function admin_read_events_state(?array $bridgeEvents = null, bool $bridgeSynced = false, ?string $overridePath = null): array
+{
+    $defs = admin_event_definitions();
+    $allowedKeys = array_keys($defs);
+    $path = ($overridePath !== null && trim($overridePath) !== '' && is_file($overridePath))
+        ? $overridePath
+        : admin_event_config_path();
+
+    $events = [];
+    foreach ($allowedKeys as $k) {
+        $events[$k] = false;
+    }
+
+    $exists = is_file($path);
+    $updatedAt = null;
+    if ($exists) {
+        $mtime = @filemtime($path);
+        if ($mtime !== false) {
+            $updatedAt = date('Y-m-d H:i:s', $mtime);
+        }
+        $lines = @file($path, FILE_IGNORE_NEW_LINES);
+        if (is_array($lines)) {
+            foreach ($lines as $line) {
+                $trimmed = trim($line);
+                if ($trimmed === '' || $trimmed[0] === '#' || $trimmed[0] === '!') {
+                    continue;
+                }
+                $eqPos = strpos($trimmed, '=');
+                if ($eqPos === false) {
+                    continue;
+                }
+                $key = trim(substr($trimmed, 0, $eqPos));
+                $val = trim(substr($trimmed, $eqPos + 1));
+                if (isset($defs[$key])) {
+                    $events[$key] = admin_parse_bool($val, false);
+                }
+            }
+        }
+    }
+
+    if (is_array($bridgeEvents)) {
+        foreach ($allowedKeys as $k) {
+            if (array_key_exists($k, $bridgeEvents)) {
+                $events[$k] = admin_parse_bool($bridgeEvents[$k], $events[$k]);
+            }
+        }
+    }
+
+    $activeCount = 0;
+    foreach ($events as $v) {
+        if ($v) {
+            $activeCount++;
+        }
+    }
+
+    return [
+        'path' => $path,
+        'exists' => $exists,
+        'updated_at' => $updatedAt,
+        'definitions' => array_values($defs),
+        'events' => $events,
+        'active_count' => $activeCount,
+        'total_count' => count($defs),
+        'bridge_synced' => $bridgeSynced,
+    ];
+}
+
+function admin_write_events_file(string $path, array $events): bool
+{
+    $defs = admin_event_definitions();
+    $sortedKeys = array_keys($defs);
+    sort($sortedKeys, SORT_STRING);
+
+    $lines = [
+        '#Cau hinh bat/tat su kien (Event on/off config)',
+        '#' . date('D M d H:i:s T Y'),
+    ];
+    foreach ($sortedKeys as $k) {
+        $val = !empty($events[$k]) ? 'true' : 'false';
+        $lines[] = $k . '=' . $val;
+    }
+    $content = implode("\r\n", $lines) . "\r\n";
+
+    $dir = dirname($path);
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0755, true);
+    }
+    return @file_put_contents($path, $content, LOCK_EX) !== false;
+}
+
+try {
+    switch ($action) {
+        case 'overview': {
+            $health = admin_bridge_health();
+            $bridgeOverview = null;
+            $bossesPayload = [
+                'online' => false,
+                'stats' => [
+                    'total' => 0,
+                    'alive_on_map' => 0,
+                    'resting' => 0,
+                    'ratio_reward' => 10,
+                ],
+                'rows' => [],
+            ];
+            if ($health['online']) {
+                $br = admin_bridge_call('dashboard_overview', [], 'GET', $currentUser);
+                if (admin_bridge_is_ok($br)) {
+                    $bridgeOverview = $br['data'];
+                }
+                $brBosses = admin_bridge_call('bosses_list', ['state' => 'all'], 'GET', $currentUser);
+                if (admin_bridge_is_ok($brBosses)) {
+                    $bossesPayload = [
+                        'online' => true,
+                        'stats' => is_array($brBosses['data']['stats'] ?? null)
+                            ? $brBosses['data']['stats']
+                            : ['total' => 0, 'alive_on_map' => 0, 'resting' => 0, 'ratio_reward' => 10],
+                        'rows' => is_array($brBosses['data']['rows'] ?? null)
+                            ? $brBosses['data']['rows']
+                            : [],
+                    ];
+                }
+            }
+
+            $bridgeEventMap = null;
+            $eventsSynced = false;
+            $bridgeEventPath = null;
+            if (is_array($bridgeOverview) && isset($bridgeOverview['events']['events']) && is_array($bridgeOverview['events']['events'])) {
+                $bridgeEventMap = $bridgeOverview['events']['events'];
+                $eventsSynced = true;
+                if (!empty($bridgeOverview['events']['path'])) {
+                    $bridgeEventPath = (string)$bridgeOverview['events']['path'];
+                }
+            }
+            $eventsState = admin_read_events_state($bridgeEventMap, $eventsSynced, $bridgeEventPath);
+
+            $stats = [
+                'accounts' => (int)$pdo->query('SELECT COUNT(*) FROM account')->fetchColumn(),
+                'players' => (int)$pdo->query('SELECT COUNT(*) FROM player')->fetchColumn(),
+                'clans' => (int)$pdo->query('SELECT COUNT(*) FROM clan')->fetchColumn(),
+                'giftcodes' => (int)$pdo->query('SELECT COUNT(*) FROM giftcode')->fetchColumn(),
+                'items' => (int)$pdo->query('SELECT COUNT(*) FROM item_template')->fetchColumn(),
+                'total_nap' => (int)$pdo->query('SELECT COALESCE(SUM(tongnap),0) FROM account')->fetchColumn(),
+                'admins' => (int)$pdo->query('SELECT COUNT(*) FROM account WHERE is_admin = 1')->fetchColumn(),
+                'banned' => (int)$pdo->query('SELECT COUNT(*) FROM account WHERE ban = 1')->fetchColumn(),
+            ];
+
+            $topPlayers = $pdo->query(
+                'SELECT p.id, p.name, p.gender, p.data_point, c.NAME AS clan_name ' .
+                'FROM player p LEFT JOIN clan c ON c.id = p.clan_id AND p.clan_id >= 0 ' .
+                'ORDER BY p.id ASC LIMIT 100'
+            )->fetchAll();
+            $parsedTop = [];
+            foreach ($topPlayers as $tp) {
+                $dp = json_decode((string)$tp['data_point'], true);
+                $parsedTop[] = [
+                    'id' => (int)$tp['id'],
+                    'name' => (string)$tp['name'],
+                    'gender' => (int)$tp['gender'],
+                    'clan_name' => (string)($tp['clan_name'] ?? ''),
+                    'power' => is_array($dp) && isset($dp[1]) ? (int)$dp[1] : 0,
+                ];
+            }
+            usort($parsedTop, static fn($a, $b) => $b['power'] <=> $a['power']);
+            $parsedTop = array_slice($parsedTop, 0, 5);
+
+            admin_json_response([
+                'ok' => true,
+                'bridge' => $health,
+                'server' => $bridgeOverview['server'] ?? null,
+                'stats' => $stats,
+                'top_players' => $parsedTop,
+                'bosses' => $bossesPayload,
+                'events' => $eventsState,
+                'logs' => admin_read_audit_logs(15),
+            ]);
+        }
+
+        case 'lookup_items': {
+            $q = trim((string)($in['q'] ?? ''));
+            $limit = max(1, min(300, (int)($in['limit'] ?? 100)));
+            $offset = max(0, (int)($in['offset'] ?? 0));
+            $cols = 'id, NAME AS name, TYPE AS type, gender, level, icon_id, description, power_require';
+            if ($q === '') {
+                $total = (int)$pdo->query('SELECT COUNT(*) FROM item_template')->fetchColumn();
+                $stmt = $pdo->query("SELECT $cols FROM item_template ORDER BY id ASC LIMIT $limit OFFSET $offset");
+                $rows = $stmt->fetchAll();
+            } elseif (ctype_digit($q)) {
+                $qid = (int)$q;
+                $like = '%' . $q . '%';
+                $cStmt = $pdo->prepare('SELECT COUNT(*) FROM item_template WHERE id = ? OR NAME LIKE ?');
+                $cStmt->execute([$qid, $like]);
+                $total = (int)$cStmt->fetchColumn();
+                $stmt = $pdo->prepare("SELECT $cols FROM item_template WHERE id = ? OR NAME LIKE ? ORDER BY (id = ?) DESC, id ASC LIMIT $limit OFFSET $offset");
+                $stmt->execute([$qid, $like, $qid]);
+                $rows = $stmt->fetchAll();
+            } else {
+                $like = '%' . $q . '%';
+                $cStmt = $pdo->prepare('SELECT COUNT(*) FROM item_template WHERE NAME LIKE ?');
+                $cStmt->execute([$like]);
+                $total = (int)$cStmt->fetchColumn();
+                $stmt = $pdo->prepare("SELECT $cols FROM item_template WHERE NAME LIKE ? ORDER BY id ASC LIMIT $limit OFFSET $offset");
+                $stmt->execute([$like]);
+                $rows = $stmt->fetchAll();
+            }
+            admin_json_response([
+                'ok' => true,
+                'items' => $rows,
+                'total' => $total,
+                'offset' => $offset,
+                'limit' => $limit,
+                'has_more' => ($offset + count($rows)) < $total,
+            ]);
+        }
+
+        case 'item_default_info': {
+            $id = (int)($in['id'] ?? -1);
+            if ($id < 0) {
+                admin_json_response(['ok' => false, 'message' => 'ID vật phẩm không hợp lệ.'], 400);
+            }
+            $stmt = $pdo->prepare(
+                'SELECT id, NAME AS name, TYPE AS type, gender, description, level, icon_id, part, power_require, gold, gem, is_up_to_up ' .
+                'FROM item_template WHERE id = ? LIMIT 1'
+            );
+            $stmt->execute([$id]);
+            $row = $stmt->fetch();
+            if (!$row) {
+                admin_json_response(['ok' => false, 'message' => 'Không tìm thấy vật phẩm #' . $id . '.'], 404);
+            }
+            $resolved = admin_resolve_default_options($pdo, $row);
+            admin_json_response([
+                'ok' => true,
+                'item' => [
+                    'id' => (int)$row['id'],
+                    'name' => (string)$row['name'],
+                    'type' => (int)$row['type'],
+                    'type_name' => admin_item_type_name((int)$row['type']),
+                    'gender' => (int)$row['gender'],
+                    'gender_name' => admin_item_gender_name((int)$row['gender']),
+                    'description' => (string)($row['description'] ?? ''),
+                    'level' => (int)$row['level'],
+                    'icon_id' => (int)$row['icon_id'],
+                    'part' => (int)$row['part'],
+                    'power_require' => (int)$row['power_require'],
+                    'gold' => (int)$row['gold'],
+                    'gem' => (int)$row['gem'],
+                    'is_up_to_up' => (int)$row['is_up_to_up'],
+                ],
+                'source' => $resolved['source'],
+                'source_label' => $resolved['source_label'],
+                'default_options' => $resolved['options'],
+            ]);
+        }
+
+        case 'lookup_options': {
+            $q = trim((string)($in['q'] ?? ''));
+            $limit = 500;
+            if ($q === '') {
+                $total = (int)$pdo->query('SELECT COUNT(*) FROM item_option_template')->fetchColumn();
+                $stmt = $pdo->query("SELECT id, NAME AS name FROM item_option_template ORDER BY id ASC LIMIT $limit");
+                $rows = $stmt->fetchAll();
+            } elseif (ctype_digit($q)) {
+                $qid = (int)$q;
+                $like = '%' . $q . '%';
+                $cStmt = $pdo->prepare('SELECT COUNT(*) FROM item_option_template WHERE id = ? OR NAME LIKE ?');
+                $cStmt->execute([$qid, $like]);
+                $total = (int)$cStmt->fetchColumn();
+                $stmt = $pdo->prepare("SELECT id, NAME AS name FROM item_option_template WHERE id = ? OR NAME LIKE ? ORDER BY (id = ?) DESC, id ASC LIMIT $limit");
+                $stmt->execute([$qid, $like, $qid]);
+                $rows = $stmt->fetchAll();
+            } else {
+                $like = '%' . $q . '%';
+                $cStmt = $pdo->prepare('SELECT COUNT(*) FROM item_option_template WHERE NAME LIKE ?');
+                $cStmt->execute([$like]);
+                $total = (int)$cStmt->fetchColumn();
+                $stmt = $pdo->prepare("SELECT id, NAME AS name FROM item_option_template WHERE NAME LIKE ? ORDER BY id ASC LIMIT $limit");
+                $stmt->execute([$like]);
+                $rows = $stmt->fetchAll();
+            }
+            admin_json_response([
+                'ok' => true,
+                'options' => $rows,
+                'total' => $total,
+            ]);
+        }
+
+        case 'players_list': {
+            $q = trim((string)($in['q'] ?? ''));
+            $limit = max(1, min(100, (int)($in['limit'] ?? 40)));
+
+            $onlineMap = [];
+            $health = admin_bridge_health();
+            if ($health['online']) {
+                $br = admin_bridge_call('dashboard_overview', [], 'GET', $currentUser);
+                if ($br['reachable'] && !empty($br['data']['server']['online_list']) && is_array($br['data']['server']['online_list'])) {
+                    foreach ($br['data']['server']['online_list'] as $op) {
+                        if (isset($op['id'])) {
+                            $onlineMap[(int)$op['id']] = $op;
+                        }
+                    }
+                }
+            }
+
+            $sql = 'SELECT p.id, p.name, p.account_id, p.gender, p.data_inventory, p.data_point, ' .
+                   'p.point_sukien, a.username, a.ban, a.is_admin, c.NAME AS clan_name ' .
+                   'FROM player p ' .
+                   'LEFT JOIN account a ON a.id = p.account_id ' .
+                   'LEFT JOIN clan c ON c.id = p.clan_id AND p.clan_id >= 0 ';
+            $params = [];
+            if ($q !== '') {
+                if (ctype_digit($q)) {
+                    $sql .= 'WHERE p.id = ? OR p.account_id = ? OR p.name LIKE ? OR a.username LIKE ? ';
+                    $params = [(int)$q, (int)$q, '%' . $q . '%', '%' . $q . '%'];
+                } else {
+                    $sql .= 'WHERE p.name LIKE ? OR a.username LIKE ? ';
+                    $params = ['%' . $q . '%', '%' . $q . '%'];
+                }
+            }
+            $sql .= 'ORDER BY p.id DESC LIMIT ' . $limit;
+            $stmt = $pdo->prepare($sql);
+            $stmt->execute($params);
+            $rows = [];
+            foreach ($stmt->fetchAll() as $r) {
+                $pid = (int)$r['id'];
+                $dp = json_decode((string)$r['data_point'], true);
+                $inv = json_decode((string)$r['data_inventory'], true);
+                $rows[] = [
+                    'id' => $pid,
+                    'name' => (string)$r['name'],
+                    'account_id' => (int)$r['account_id'],
+                    'username' => (string)($r['username'] ?? ''),
+                    'gender' => (int)$r['gender'],
+                    'clan_name' => (string)($r['clan_name'] ?? ''),
+                    'power' => is_array($dp) && isset($dp[1]) ? (int)$dp[1] : 0,
+                    'gold' => is_array($inv) && isset($inv[0]) ? (int)$inv[0] : 0,
+                    'gem' => is_array($inv) && isset($inv[1]) ? (int)$inv[1] : 0,
+                    'ruby' => is_array($inv) && isset($inv[2]) ? (int)$inv[2] : 0,
+                    'point_sukien' => (int)$r['point_sukien'],
+                    'ban' => (int)($r['ban'] ?? 0),
+                    'online' => isset($onlineMap[$pid]),
+                    'map_id' => $onlineMap[$pid]['map_id'] ?? null,
+                ];
+            }
+            admin_json_response(['ok' => true, 'players' => $rows, 'bridge_online' => $health['online']]);
+        }
+
+        case 'player_detail': {
+            $pid = (int)($in['id'] ?? 0);
+            if ($pid <= 0) {
+                admin_json_response(['ok' => false, 'message' => 'ID nhân vật không hợp lệ.'], 422);
+            }
+            $stmt = $pdo->prepare(
+                'SELECT p.id, p.name, p.account_id, p.gender, p.data_inventory, p.data_point, ' .
+                'p.items_bag, p.items_box, p.point_sukien, p.point_maydam, a.username, a.vnd, a.vip, c.NAME AS clan_name ' .
+                'FROM player p LEFT JOIN account a ON a.id = p.account_id ' .
+                'LEFT JOIN clan c ON c.id = p.clan_id AND p.clan_id >= 0 WHERE p.id = ? LIMIT 1'
+            );
+            $stmt->execute([$pid]);
+            $p = $stmt->fetch();
+            if (!$p) {
+                admin_json_response(['ok' => false, 'message' => 'Không tìm thấy nhân vật.'], 404);
+            }
+
+            $bag = nro_decode_items($p['items_bag']);
+            $box = nro_decode_items($p['items_box']);
+
+            $itemIds = [];
+            $optIds = [];
+            foreach ([$bag, $box] as $list) {
+                foreach ($list as $slot) {
+                    if ($slot['id'] >= 0) {
+                        $itemIds[$slot['id']] = true;
+                        foreach ($slot['options'] as $o) {
+                            $optIds[$o['id']] = true;
+                        }
+                    }
+                }
+            }
+
+            $itemNames = [];
+            $itemIcons = [];
+            if (!empty($itemIds)) {
+                $idList = implode(',', array_map('intval', array_keys($itemIds)));
+                foreach ($pdo->query("SELECT id, NAME, icon_id FROM item_template WHERE id IN ($idList)")->fetchAll() as $it) {
+                    $itemNames[(int)$it['id']] = (string)$it['NAME'];
+                    $itemIcons[(int)$it['id']] = (int)$it['icon_id'];
+                }
+            }
+            $optNames = [];
+            if (!empty($optIds)) {
+                $oidList = implode(',', array_map('intval', array_keys($optIds)));
+                foreach ($pdo->query("SELECT id, NAME FROM item_option_template WHERE id IN ($oidList)")->fetchAll() as $ot) {
+                    $optNames[(int)$ot['id']] = (string)$ot['NAME'];
+                }
+            }
+
+            $enrich = static function (array $slots) use ($itemNames, $itemIcons, $optNames): array {
+                $out = [];
+                foreach ($slots as $idx => $s) {
+                    if ($s['id'] < 0 || $s['quantity'] <= 0) {
+                        continue;
+                    }
+                    $opts = [];
+                    foreach ($s['options'] as $o) {
+                        $tpl = $optNames[$o['id']] ?? ('Option #' . $o['id']);
+                        $opts[] = [
+                            'id' => $o['id'],
+                            'param' => $o['param'],
+                            'label' => str_replace('#', (string)$o['param'], $tpl),
+                        ];
+                    }
+                    $out[] = [
+                        'slot' => $idx,
+                        'id' => $s['id'],
+                        'name' => $itemNames[$s['id']] ?? ('Item #' . $s['id']),
+                        'icon_id' => $itemIcons[$s['id']] ?? -1,
+                        'quantity' => $s['quantity'],
+                        'options' => $opts,
+                    ];
+                }
+                return $out;
+            };
+
+            $dp = json_decode((string)$p['data_point'], true);
+            $inv = json_decode((string)$p['data_inventory'], true);
+
+            admin_json_response([
+                'ok' => true,
+                'player' => [
+                    'id' => (int)$p['id'],
+                    'name' => (string)$p['name'],
+                    'account_id' => (int)$p['account_id'],
+                    'username' => (string)($p['username'] ?? ''),
+                    'gender' => (int)$p['gender'],
+                    'clan_name' => (string)($p['clan_name'] ?? ''),
+                    'power' => is_array($dp) && isset($dp[1]) ? (int)$dp[1] : 0,
+                    'hp_goc' => is_array($dp) && isset($dp[5]) ? (int)$dp[5] : 0,
+                    'ki_goc' => is_array($dp) && isset($dp[6]) ? (int)$dp[6] : 0,
+                    'dame_goc' => is_array($dp) && isset($dp[7]) ? (int)$dp[7] : 0,
+                    'gold' => is_array($inv) && isset($inv[0]) ? (int)$inv[0] : 0,
+                    'gem' => is_array($inv) && isset($inv[1]) ? (int)$inv[1] : 0,
+                    'ruby' => is_array($inv) && isset($inv[2]) ? (int)$inv[2] : 0,
+                    'bag' => $enrich($bag),
+                    'box' => $enrich($box),
+                ],
+            ]);
+        }
+
+        case 'push_item': {
+            if ($method !== 'POST') {
+                admin_json_response(['ok' => false, 'message' => 'Chỉ hỗ trợ POST.'], 405);
+            }
+            $target = trim((string)($in['target'] ?? ''));
+            $itemId = (int)($in['item_id'] ?? -1);
+            $qty = max(1, min(99999, (int)($in['quantity'] ?? 1)));
+            $targetBag = strtolower(trim((string)($in['target_bag'] ?? 'bag'))) === 'box' ? 'box' : 'bag';
+            $rawOpts = isset($in['options']) && is_array($in['options']) ? $in['options'] : [];
+
+            if ($target === '' || $itemId < 0) {
+                admin_json_response(['ok' => false, 'message' => 'Vui lòng chọn nhân vật và vật phẩm hợp lệ.'], 422);
+            }
+
+            $itStmt = $pdo->prepare('SELECT NAME FROM item_template WHERE id = ? LIMIT 1');
+            $itStmt->execute([$itemId]);
+            $itemName = $itStmt->fetchColumn();
+            if ($itemName === false) {
+                admin_json_response(['ok' => false, 'message' => "Không tồn tại vật phẩm ID #{$itemId}."], 422);
+            }
+
+            $options = [];
+            foreach ($rawOpts as $o) {
+                if (!is_array($o)) {
+                    continue;
+                }
+                $oid = isset($o['id']) ? (int)$o['id'] : -1;
+                $prm = isset($o['param']) ? (int)$o['param'] : 0;
+                if ($oid >= 0) {
+                    $options[] = ['id' => $oid, 'param' => $prm];
+                }
+            }
+
+            $boxLabel = $targetBag === 'box' ? 'Rương đồ' : 'Hành trang';
+
+            // 1. Ưu tiên gọi Java Live Bridge để đẩy đồ trực tiếp vào RAM (không cần reload SV / out game)
+            $bridgePayload = [
+                'target' => $target,
+                'item_id' => $itemId,
+                'quantity' => $qty,
+                'target_bag' => $targetBag,
+                'options' => $options,
+            ];
+            $br = admin_bridge_call('player_buff_item', $bridgePayload, 'POST', $currentUser);
+            if ($br['reachable'] && is_array($br['data'])) {
+                if (!empty($br['data']['ok'])) {
+                    $msg = (string)($br['data']['message'] ?? "Đã push x{$qty} [{$itemName}] vào {$boxLabel}.");
+                    $isLive = stripos($msg, 'trực tiếp') !== false;
+                    admin_audit_log($actor, 'push_item', ($isLive ? '[LIVE ONLINE] ' : '[BRIDGE DB] ') . "x{$qty} {$itemName} (#{$itemId}) -> {$boxLabel} của {$target} | opts=" . json_encode($options));
+                    admin_json_response([
+                        'ok' => true,
+                        'mode' => $isLive ? 'live_online' : 'live_bridge',
+                        'message' => $msg,
+                    ]);
+                }
+                admin_json_response([
+                    'ok' => false,
+                    'mode' => 'live_bridge',
+                    'message' => (string)($br['data']['message'] ?? 'Java Bridge từ chối yêu cầu.'),
+                ], $br['status'] >= 400 ? $br['status'] : 422);
+            }
+
+            // 2. Fallback ghi trực tiếp MySQL chuẩn byte-for-byte WebAdminCodec.encodeItems
+            $col = $targetBag === 'box' ? 'items_box' : 'items_bag';
+            if (ctype_digit($target)) {
+                $pStmt = $pdo->prepare("SELECT id, name, {$col} FROM player WHERE id = ? OR name = ? LIMIT 1");
+                $pStmt->execute([(int)$target, $target]);
+            } else {
+                $pStmt = $pdo->prepare("SELECT id, name, {$col} FROM player WHERE name = ? LIMIT 1");
+                $pStmt->execute([$target]);
+            }
+            $player = $pStmt->fetch();
+            if (!$player) {
+                admin_json_response(['ok' => false, 'message' => "Không tìm thấy nhân vật '{$target}'."], 404);
+            }
+
+            $pid = (int)$player['id'];
+            $pname = (string)$player['name'];
+            $slots = nro_decode_items($player[$col]);
+            $now = (int)round(microtime(true) * 1000);
+            $placed = false;
+            foreach ($slots as &$slot) {
+                if ((int)$slot['id'] < 0) {
+                    $slot = [
+                        'id' => $itemId,
+                        'quantity' => $qty,
+                        'options' => $options,
+                        'create_time' => $now,
+                    ];
+                    $placed = true;
+                    break;
+                }
+            }
+            unset($slot);
+            if (!$placed) {
+                $slots[] = [
+                    'id' => $itemId,
+                    'quantity' => $qty,
+                    'options' => $options,
+                    'create_time' => $now,
+                ];
+            }
+
+            $encoded = nro_encode_items($slots);
+            $up = $pdo->prepare("UPDATE player SET {$col} = ? WHERE id = ?");
+            $up->execute([$encoded, $pid]);
+
+            admin_audit_log($actor, 'push_item', "[DB FALLBACK] x{$qty} {$itemName} (#{$itemId}) -> {$boxLabel} của {$pname} (#{$pid}) | opts=" . json_encode($options));
+            admin_json_response([
+                'ok' => true,
+                'mode' => 'db_offline',
+                'message' => "Đã ghi x{$qty} [{$itemName}] vào {$boxLabel} của {$pname} (#{$pid}) qua DB (Java Live Bridge hiện chưa bật — bật Java Server mới để push Live khi Online).",
+            ]);
+        }
+
+        case 'player_quick_assets': {
+            if ($method !== 'POST') {
+                admin_json_response(['ok' => false, 'message' => 'Chỉ hỗ trợ POST.'], 405);
+            }
+            $pid = (int)($in['id'] ?? 0);
+            $gold = max(0, (int)($in['gold'] ?? 0));
+            $gem = max(0, (int)($in['gem'] ?? 0));
+            $ruby = max(0, (int)($in['ruby'] ?? 0));
+            if ($pid <= 0) {
+                admin_json_response(['ok' => false, 'message' => 'ID nhân vật không hợp lệ.'], 422);
+            }
+
+            $br = admin_bridge_call('player_quick_assets', [
+                'id' => $pid,
+                'gold' => $gold,
+                'gem' => $gem,
+                'ruby' => $ruby,
+            ], 'POST', $currentUser);
+            if ($br['reachable'] && is_array($br['data'])) {
+                if (!empty($br['data']['ok'])) {
+                    admin_audit_log($actor, 'players', "[LIVE] Sửa Vàng/Ngọc/Hồng ngọc cho #{$pid}: {$gold}/{$gem}/{$ruby}");
+                }
+                admin_json_response($br['data'], $br['status']);
+            }
+
+            $ps = $pdo->prepare('SELECT name, data_inventory FROM player WHERE id = ? LIMIT 1');
+            $ps->execute([$pid]);
+            $p = $ps->fetch();
+            if (!$p) {
+                admin_json_response(['ok' => false, 'message' => 'Không tìm thấy nhân vật.'], 404);
+            }
+            $newInv = nro_encode_inventory($gold, $gem, $ruby, $p['data_inventory']);
+            $up = $pdo->prepare('UPDATE player SET data_inventory = ? WHERE id = ?');
+            $up->execute([$newInv, $pid]);
+            admin_audit_log($actor, 'players', "[DB] Sửa Vàng/Ngọc/Hồng ngọc cho {$p['name']} (#{$pid}): {$gold}/{$gem}/{$ruby}");
+            admin_json_response(['ok' => true, 'mode' => 'db_offline', 'message' => "Đã cập nhật Vàng / Ngọc / Hồng ngọc cho {$p['name']} (chế độ DB)."]);
+        }
+
+        case 'server_scan_item': {
+            $itemId = (int)($in['item_id'] ?? -1);
+            if ($itemId < 0) {
+                admin_json_response(['ok' => false, 'message' => 'Vui lòng nhập ID vật phẩm cần quét.'], 422);
+            }
+            $itStmt = $pdo->prepare('SELECT NAME, icon_id FROM item_template WHERE id = ? LIMIT 1');
+            $itStmt->execute([$itemId]);
+            $itRow = $itStmt->fetch();
+            $itemName = $itRow ? (string)$itRow['NAME'] : ('Item #' . $itemId);
+            $itemIcon = $itRow ? (int)$itRow['icon_id'] : -1;
+
+            $rows = $pdo->query('SELECT id, name, items_bag, items_box, items_body FROM player')->fetchAll();
+            $found = [];
+            $grandTotal = 0;
+            foreach ($rows as $r) {
+                $bagCnt = 0;
+                $boxCnt = 0;
+                $bodyCnt = 0;
+                foreach (nro_decode_items($r['items_bag']) as $s) {
+                    if ($s['id'] === $itemId && $s['quantity'] > 0) $bagCnt += $s['quantity'];
+                }
+                foreach (nro_decode_items($r['items_box']) as $s) {
+                    if ($s['id'] === $itemId && $s['quantity'] > 0) $boxCnt += $s['quantity'];
+                }
+                foreach (nro_decode_items($r['items_body']) as $s) {
+                    if ($s['id'] === $itemId && $s['quantity'] > 0) $bodyCnt += $s['quantity'];
+                }
+                $total = $bagCnt + $boxCnt + $bodyCnt;
+                if ($total > 0) {
+                    $grandTotal += $total;
+                    $found[] = [
+                        'player_id' => (int)$r['id'],
+                        'player_name' => (string)$r['name'],
+                        'bag' => $bagCnt,
+                        'box' => $boxCnt,
+                        'body' => $bodyCnt,
+                        'total' => $total,
+                    ];
+                }
+            }
+            usort($found, static fn($a, $b) => $b['total'] <=> $a['total']);
+            admin_json_response([
+                'ok' => true,
+                'item_id' => $itemId,
+                'item_name' => $itemName,
+                'icon_id' => $itemIcon,
+                'grand_total' => $grandTotal,
+                'holders' => $found,
+            ]);
+        }
+
+        case 'server_revoke_item': {
+            if ($method !== 'POST') {
+                admin_json_response(['ok' => false, 'message' => 'Chỉ hỗ trợ POST.'], 405);
+            }
+            $itemId = (int)($in['item_id'] ?? -1);
+            $pid = (int)($in['player_id'] ?? 0);
+            if ($itemId < 0 || $pid <= 0) {
+                admin_json_response(['ok' => false, 'message' => 'Thiếu item_id hoặc player_id.'], 422);
+            }
+
+            $br = admin_bridge_call('server_revoke_item', [
+                'item_id' => $itemId,
+                'player_id' => $pid,
+            ], 'POST', $currentUser);
+            if ($br['reachable'] && is_array($br['data']) && !empty($br['data']['ok'])) {
+                admin_audit_log($actor, 'scan', "[LIVE] Thu hồi item #{$itemId} của player #{$pid}");
+                admin_json_response($br['data'], $br['status']);
+            }
+
+            $ps = $pdo->prepare('SELECT id, name, items_bag, items_box, items_body FROM player WHERE id = ? LIMIT 1');
+            $ps->execute([$pid]);
+            $p = $ps->fetch();
+            if (!$p) {
+                admin_json_response(['ok' => false, 'message' => 'Không tìm thấy nhân vật.'], 404);
+            }
+            $removed = 0;
+            $now = (int)round(microtime(true) * 1000);
+            $cols = [];
+            foreach (['items_bag', 'items_box', 'items_body'] as $col) {
+                $slots = nro_decode_items($p[$col]);
+                foreach ($slots as &$s) {
+                    if ($s['id'] === $itemId && $s['quantity'] > 0) {
+                        $removed += $s['quantity'];
+                        $s = ['id' => -1, 'quantity' => 0, 'options' => [], 'create_time' => $now];
+                    }
+                }
+                unset($s);
+                $cols[$col] = nro_encode_items($slots);
+            }
+            $up = $pdo->prepare('UPDATE player SET items_bag = ?, items_box = ?, items_body = ? WHERE id = ?');
+            $up->execute([$cols['items_bag'], $cols['items_box'], $cols['items_body'], $pid]);
+            admin_audit_log($actor, 'scan', "[DB] Thu hồi x{$removed} item #{$itemId} của {$p['name']} (#{$pid})");
+            admin_json_response(['ok' => true, 'removed' => $removed, 'message' => "Đã thu hồi x{$removed} vật phẩm #{$itemId} từ {$p['name']}."]);
+        }
+
+        case 'accounts_list': {
+            $q = trim((string)($in['q'] ?? ''));
+            $sql = 'SELECT a.id, a.username, a.email, a.vnd, a.tongnap, a.thoi_vang, a.vip, a.ban, a.is_admin, ' .
+                   'a.active, a.last_time_login, p.name AS player_name ' .
+                   'FROM account a LEFT JOIN player p ON p.account_id = a.id ';
+            $params = [];
+            if ($q !== '') {
+                if (ctype_digit($q)) {
+                    $sql .= 'WHERE a.id = ? OR a.username LIKE ? OR p.name LIKE ? ';
+                    $params = [(int)$q, '%' . $q . '%', '%' . $q . '%'];
+                } else {
+                    $sql .= 'WHERE a.username LIKE ? OR a.email LIKE ? OR p.name LIKE ? ';
+                    $params = ['%' . $q . '%', '%' . $q . '%', '%' . $q . '%'];
+                }
+            }
+            $sql .= 'ORDER BY a.id DESC LIMIT 60';
+            $stmt = $pdo->prepare($sql);
+            $stmt->execute($params);
+            admin_json_response(['ok' => true, 'accounts' => $stmt->fetchAll()]);
+        }
+
+        case 'account_update': {
+            if ($method !== 'POST') {
+                admin_json_response(['ok' => false, 'message' => 'Chỉ hỗ trợ POST.'], 405);
+            }
+            $id = (int)($in['id'] ?? 0);
+            if ($id <= 0) {
+                admin_json_response(['ok' => false, 'message' => 'ID tài khoản không hợp lệ.'], 422);
+            }
+            $vnd = max(0, (int)($in['vnd'] ?? 0));
+            $tongnap = max(0, (int)($in['tongnap'] ?? 0));
+            $thoiVang = max(0, (int)($in['thoi_vang'] ?? 0));
+            $vip = max(0, min(20, (int)($in['vip'] ?? 0)));
+            $ban = !empty($in['ban']) ? 1 : 0;
+            $isAdmin = !empty($in['is_admin']) ? 1 : 0;
+
+            if ($id === (int)$currentUser['id'] && ($ban === 1 || $isAdmin === 0)) {
+                admin_json_response(['ok' => false, 'message' => 'Không thể tự khóa hoặc tự gỡ quyền Admin của chính mình.'], 422);
+            }
+
+            $up = $pdo->prepare('UPDATE account SET vnd = ?, tongnap = ?, thoi_vang = ?, vip = ?, ban = ?, is_admin = ? WHERE id = ?');
+            $up->execute([$vnd, $tongnap, $thoiVang, $vip, $ban, $isAdmin, $id]);
+            admin_audit_log($actor, 'accounts', "Cập nhật account #{$id} (vnd={$vnd}, tongnap={$tongnap}, thoi_vang={$thoiVang}, vip={$vip}, ban={$ban}, is_admin={$isAdmin})");
+            admin_json_response(['ok' => true, 'message' => "Đã cập nhật tài khoản #{$id}."]);
+        }
+
+        case 'resolve_items_json': {
+            $raw = trim((string)($in['detail'] ?? ''));
+            if ($raw === '') {
+                admin_json_response(['ok' => true, 'items' => []]);
+            }
+            $parsed = json_decode($raw, true);
+            if (json_last_error() !== JSON_ERROR_NONE || !is_array($parsed)) {
+                admin_json_response(['ok' => false, 'message' => 'JSON không hợp lệ: ' . json_last_error_msg()], 422);
+            }
+            $items = admin_enrich_giftcode_items($pdo, $parsed);
+            admin_json_response(['ok' => true, 'items' => $items]);
+        }
+
+        case 'giftcodes_list': {
+            $rows = $pdo->query('SELECT id, code, count_left, detail, datecreate, expired FROM giftcode ORDER BY id DESC LIMIT 100')->fetchAll();
+            foreach ($rows as &$r) {
+                $parsed = json_decode((string)$r['detail'], true);
+                $r['items_preview'] = is_array($parsed) ? admin_enrich_giftcode_items($pdo, $parsed) : [];
+            }
+            unset($r);
+            admin_json_response(['ok' => true, 'giftcodes' => $rows]);
+        }
+
+        case 'giftcode_save': {
+            if ($method !== 'POST') {
+                admin_json_response(['ok' => false, 'message' => 'Chỉ hỗ trợ POST.'], 405);
+            }
+            $id = (int)($in['id'] ?? 0);
+            $code = trim((string)($in['code'] ?? ''));
+            $countLeft = max(0, (int)($in['count_left'] ?? 100));
+            $detail = trim((string)($in['detail'] ?? '[]'));
+            $expiredRaw = trim((string)($in['expired'] ?? '2037-12-31 17:00:00'));
+
+            if ($code === '') {
+                admin_json_response(['ok' => false, 'message' => 'Mã Giftcode không được để trống.'], 422);
+            }
+            $expired = admin_normalize_datetime($expiredRaw);
+            if ($expired === null) {
+                admin_json_response(['ok' => false, 'message' => 'Ngày hết hạn không hợp lệ. Vui lòng chọn lại trên bộ chọn ngày giờ.'], 422);
+            }
+            $parsedDetail = json_decode($detail, true);
+            if (json_last_error() !== JSON_ERROR_NONE || !is_array($parsedDetail)) {
+                admin_json_response(['ok' => false, 'message' => 'Nội dung JSON detail không hợp lệ.'], 422);
+            }
+            $detailNormalized = json_encode(array_values($parsedDetail), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+            if ($id > 0) {
+                $up = $pdo->prepare('UPDATE giftcode SET code = ?, count_left = ?, detail = ?, expired = ? WHERE id = ?');
+                $up->execute([$code, $countLeft, $detailNormalized, $expired, $id]);
+                admin_audit_log($actor, 'giftcode', "Sửa giftcode #{$id} ({$code}, hạn={$expired})");
+                $msg = "Đã cập nhật giftcode [{$code}] (hết hạn: {$expired}).";
+            } else {
+                $ins = $pdo->prepare('INSERT INTO giftcode (code, count_left, detail, expired) VALUES (?, ?, ?, ?)');
+                $ins->execute([$code, $countLeft, $detailNormalized, $expired]);
+                admin_audit_log($actor, 'giftcode', "Tạo mới giftcode ({$code}, lượt={$countLeft}, hạn={$expired})");
+                $msg = "Đã tạo giftcode [{$code}] (hết hạn: {$expired}).";
+            }
+            // Reload nóng nếu bridge online
+            admin_bridge_call('reload_giftcode', [], 'POST', $currentUser);
+            admin_json_response(['ok' => true, 'expired' => $expired, 'message' => $msg]);
+        }
+
+        case 'giftcode_delete': {
+            if ($method !== 'POST') {
+                admin_json_response(['ok' => false, 'message' => 'Chỉ hỗ trợ POST.'], 405);
+            }
+            $id = (int)($in['id'] ?? 0);
+            if ($id <= 0) {
+                admin_json_response(['ok' => false, 'message' => 'ID giftcode không hợp lệ.'], 422);
+            }
+            $del = $pdo->prepare('DELETE FROM giftcode WHERE id = ?');
+            $del->execute([$id]);
+            admin_audit_log($actor, 'giftcode', "Xóa giftcode #{$id}");
+            admin_bridge_call('reload_giftcode', [], 'POST', $currentUser);
+            admin_json_response(['ok' => true, 'message' => "Đã xóa giftcode #{$id}."]);
+        }
+
+        case 'live_op': {
+            if ($method !== 'POST') {
+                admin_json_response(['ok' => false, 'message' => 'Chỉ hỗ trợ POST.'], 405);
+            }
+            $op = trim((string)($in['op'] ?? ''));
+            $allowed = ['broadcast_notify', 'reload_shop', 'reload_giftcode', 'reload_npc', 'gc_ram', 'start_maintenance'];
+            if (!in_array($op, $allowed, true)) {
+                admin_json_response(['ok' => false, 'message' => 'Lệnh Live Ops không hợp lệ.'], 422);
+            }
+            $payload = [];
+            if ($op === 'broadcast_notify') {
+                $payload['message'] = trim((string)($in['message'] ?? ''));
+                if ($payload['message'] === '') {
+                    admin_json_response(['ok' => false, 'message' => 'Vui lòng nhập nội dung thông báo.'], 422);
+                }
+            }
+            if ($op === 'start_maintenance') {
+                $payload['seconds'] = max(5, min(300, (int)($in['seconds'] ?? 30)));
+            }
+            $br = admin_bridge_call($op, $payload, 'POST', $currentUser);
+            if (!$br['reachable']) {
+                admin_json_response(['ok' => false, 'message' => 'Java Live Bridge hiện chưa chạy. Hãy khởi động bản Server Java đã build lại để dùng Live Ops.'], 503);
+            }
+            admin_audit_log($actor, 'live_ops', "Chạy lệnh {$op}");
+            admin_json_response($br['data'] ?? ['ok' => false, 'message' => 'Bridge không phản hồi.'], $br['status']);
+        }
+
+        case 'topups_list': {
+            $statusFilter = trim((string)($in['status'] ?? ''));
+            $q = trim((string)($in['q'] ?? ''));
+
+            $todayAmount = (int)round((float)$pdo->query(
+                "SELECT COALESCE(SUM(amount), 0) FROM bank_transfers WHERE is_credited = 1 AND DATE(created_at) = CURDATE()"
+            )->fetchColumn());
+            $totalAmount = (int)round((float)$pdo->query(
+                "SELECT COALESCE(SUM(amount), 0) FROM bank_transfers WHERE is_credited = 1"
+            )->fetchColumn());
+            $creditedCount = (int)$pdo->query(
+                "SELECT COUNT(*) FROM bank_transfers WHERE is_credited = 1"
+            )->fetchColumn();
+            $pendingCount = (int)$pdo->query(
+                "SELECT COUNT(*) FROM bank_transfers WHERE is_credited = 0 AND status IN ('pending_manual', 'below_min')"
+            )->fetchColumn();
+
+            $where = [];
+            $params = [];
+            if ($statusFilter === 'credited') {
+                $where[] = 'is_credited = 1';
+            } elseif ($statusFilter === 'pending') {
+                $where[] = "is_credited = 0 AND status IN ('pending_manual', 'below_min')";
+            }
+            if ($q !== '') {
+                $where[] = '(transaction_id LIKE ? OR username LIKE ? OR description LIKE ? OR sender_bank_name LIKE ?)';
+                $like = '%' . $q . '%';
+                $params = [$like, $like, $like, $like];
+            }
+            $sql = 'SELECT id, transaction_id, username, amount, description, status, sender_bank_name, created_at, is_credited ' .
+                   'FROM bank_transfers ';
+            if (!empty($where)) {
+                $sql .= 'WHERE ' . implode(' AND ', $where) . ' ';
+            }
+            $sql .= 'ORDER BY id DESC LIMIT 100';
+            $stmt = $pdo->prepare($sql);
+            $stmt->execute($params);
+            $rows = $stmt->fetchAll();
+
+            admin_json_response([
+                'ok' => true,
+                'env' => APP_ENV,
+                'sandbox_enabled' => (bool)TOPUP_SANDBOX_ENABLED,
+                'promo_multiplier' => (float)TOPUP_PROMO_MULTIPLIER,
+                'syntax_prefix' => (string)TOPUP_SYNTAX_PREFIX,
+                'webhook_url' => rtrim((string)SITE_BASE_URL, '/') . '/api/topup_webhook.php',
+                'stats' => [
+                    'today_amount' => $todayAmount,
+                    'total_amount' => $totalAmount,
+                    'credited_count' => $creditedCount,
+                    'pending_count' => $pendingCount,
+                ],
+                'transfers' => $rows,
+            ]);
+        }
+
+        case 'topup_manual_approve': {
+            if ($method !== 'POST') {
+                admin_json_response(['ok' => false, 'message' => 'Chỉ hỗ trợ POST.'], 405);
+            }
+            $transferId = (int)($in['transfer_id'] ?? 0);
+            $accQuery = trim((string)($in['account_query'] ?? ''));
+            if ($transferId <= 0 || $accQuery === '') {
+                admin_json_response(['ok' => false, 'message' => 'Thiếu ID giao dịch hoặc tài khoản nhận tiền.'], 422);
+            }
+            if (ctype_digit($accQuery)) {
+                $aStmt = $pdo->prepare('SELECT id FROM account WHERE id = ? LIMIT 1');
+                $aStmt->execute([(int)$accQuery]);
+            } else {
+                $aStmt = $pdo->prepare('SELECT id FROM account WHERE LOWER(username) = LOWER(?) LIMIT 1');
+                $aStmt->execute([$accQuery]);
+            }
+            $accId = (int)$aStmt->fetchColumn();
+            if ($accId <= 0) {
+                admin_json_response(['ok' => false, 'message' => 'Không tìm thấy tài khoản: ' . $accQuery], 404);
+            }
+            $res = topup_manual_credit($pdo, $transferId, $accId, $actor);
+            if (!empty($res['ok'])) {
+                admin_audit_log($actor, 'topup', $res['message']);
+            }
+            admin_json_response($res, !empty($res['ok']) ? 200 : 422);
+        }
+
+        case 'topup_sandbox_simulate': {
+            if ($method !== 'POST') {
+                admin_json_response(['ok' => false, 'message' => 'Chỉ hỗ trợ POST.'], 405);
+            }
+            if (!TOPUP_SANDBOX_ENABLED) {
+                admin_json_response(['ok' => false, 'message' => 'Sandbox giả lập Webhook đã bị khóa ở môi trường PROD.'], 403);
+            }
+            $channel = trim((string)($in['channel'] ?? 'sepay'));
+            $txId = trim((string)($in['transaction_id'] ?? ''));
+            if ($txId === '') {
+                $prefix = ($channel === 'momo') ? 'SIM_MOMO_' : 'SIM_SEPAY_';
+                $txId = $prefix . date('YmdHis') . '_' . random_int(100, 999);
+            }
+            $amount = (int)($in['amount'] ?? 0);
+            $description = trim((string)($in['description'] ?? ''));
+
+            if ($channel === 'momo' && $amount <= 0 && $description !== '') {
+                $parsed = topup_parse_momo_text($description);
+                if ($parsed) {
+                    $amount = (int)$parsed['amount'];
+                    $description = (string)$parsed['description'];
+                }
+            }
+            $res = topup_process_incoming($pdo, [
+                'transaction_id' => $txId,
+                'amount' => $amount,
+                'description' => $description,
+                'sender_bank_name' => $channel === 'momo' ? 'MoMo (Sandbox)' : 'SePay / VietQR (Sandbox)',
+            ]);
+            topup_log_webhook(['source' => 'sandbox_' . $channel, 'actor' => $actor, 'result' => $res]);
+            if (!empty($res['credited'])) {
+                admin_audit_log($actor, 'topup_sandbox', $res['message']);
+            }
+            admin_json_response($res, !empty($res['ok']) ? 200 : 422);
+        }
+
+        case 'bosses_list': {
+            $q = trim((string)($in['q'] ?? ''));
+            $state = strtolower(trim((string)($in['state'] ?? 'all')));
+            if (!in_array($state, ['all', 'alive', 'rest'], true)) {
+                $state = 'all';
+            }
+
+            $health = admin_bridge_health();
+            if ($health['online']) {
+                $br = admin_bridge_call('bosses_list', ['q' => $q, 'state' => $state], 'GET', $currentUser);
+                if (admin_bridge_is_ok($br)) {
+                    $onlinePlayers = [];
+                    $ov = admin_bridge_call('dashboard_overview', [], 'GET', $currentUser);
+                    if (admin_bridge_is_ok($ov) && !empty($ov['data']['server']['online_list']) && is_array($ov['data']['server']['online_list'])) {
+                        $onlinePlayers = $ov['data']['server']['online_list'];
+                    }
+                    admin_json_response([
+                        'ok' => true,
+                        'bridge_online' => true,
+                        'stats' => is_array($br['data']['stats'] ?? null)
+                            ? $br['data']['stats']
+                            : ['total' => 0, 'alive_on_map' => 0, 'resting' => 0, 'ratio_reward' => 10],
+                        'spawnable' => is_array($br['data']['spawnable'] ?? null) ? $br['data']['spawnable'] : [],
+                        'rows' => is_array($br['data']['rows'] ?? null) ? $br['data']['rows'] : [],
+                        'online_players' => $onlinePlayers,
+                    ]);
+                }
+            }
+
+            admin_json_response([
+                'ok' => true,
+                'bridge_online' => false,
+                'message' => 'Java Live Bridge đang tắt — khởi động bản Server Java đã build JDK 17 để xem & điều khiển Boss live.',
+                'stats' => [
+                    'total' => 0,
+                    'alive_on_map' => 0,
+                    'resting' => 0,
+                    'ratio_reward' => 10,
+                ],
+                'spawnable' => [],
+                'rows' => [],
+                'online_players' => [],
+            ]);
+        }
+
+        case 'boss_action': {
+            if ($method !== 'POST') {
+                admin_json_response(['ok' => false, 'message' => 'Chỉ hỗ trợ POST.'], 405);
+            }
+            $cmd = strtolower(trim((string)($in['cmd'] ?? '')));
+            $allowedCmds = [
+                'respawn',
+                'heal',
+                'teleport',
+                'leave',
+                'respawn_all_rest',
+                'set_ratio',
+                'spawn',
+                'spawn_new',
+                'pull_player',
+            ];
+            if (!in_array($cmd, $allowedCmds, true)) {
+                admin_json_response(['ok' => false, 'message' => 'Lệnh Boss không hợp lệ: ' . $cmd], 422);
+            }
+
+            $bridgeCmd = ($cmd === 'spawn') ? 'spawn_new' : $cmd;
+            $payload = ['cmd' => $bridgeCmd];
+            $logDetail = $cmd;
+
+            switch ($cmd) {
+                case 'respawn':
+                case 'heal':
+                case 'leave': {
+                    $uid = (int)($in['uid'] ?? 0);
+                    if ($uid === 0) {
+                        admin_json_response(['ok' => false, 'message' => 'Thiếu UID Boss hợp lệ.'], 422);
+                    }
+                    $payload['uid'] = $uid;
+                    $logDetail = "{$cmd} uid={$uid}";
+                    break;
+                }
+                case 'teleport': {
+                    $uid = (int)($in['uid'] ?? 0);
+                    $mapId = isset($in['map_id']) && $in['map_id'] !== '' ? (int)$in['map_id'] : -1;
+                    $zoneId = max(0, (int)($in['zone_id'] ?? 0));
+                    $announce = !array_key_exists('announce', $in) || admin_parse_bool($in['announce'], true);
+                    if ($uid === 0 || $mapId < 0) {
+                        admin_json_response(['ok' => false, 'message' => 'Vui lòng cung cấp UID Boss và Map ID hợp lệ.'], 422);
+                    }
+                    $payload['uid'] = $uid;
+                    $payload['map_id'] = $mapId;
+                    $payload['zone_id'] = $zoneId;
+                    $payload['announce'] = $announce;
+                    $logDetail = "teleport uid={$uid} -> map={$mapId} zone={$zoneId}";
+                    break;
+                }
+                case 'respawn_all_rest': {
+                    $announce = !array_key_exists('announce', $in) || admin_parse_bool($in['announce'], true);
+                    $payload['announce'] = $announce;
+                    $logDetail = 'respawn_all_rest';
+                    break;
+                }
+                case 'set_ratio': {
+                    $ratio = max(0, min(100, (int)($in['ratio_reward'] ?? $in['ratio'] ?? 10)));
+                    $payload['ratio_reward'] = $ratio;
+                    $logDetail = "set_ratio ratio_reward={$ratio}";
+                    break;
+                }
+                case 'spawn':
+                case 'spawn_new': {
+                    if (!isset($in['boss_id']) || $in['boss_id'] === '' || (int)$in['boss_id'] === 0) {
+                        admin_json_response(['ok' => false, 'message' => 'Vui lòng chọn loại Boss cần triệu hồi (boss_id).'], 422);
+                    }
+                    $bossId = (int)$in['boss_id'];
+                    $count = max(1, min(10, (int)($in['count'] ?? 1)));
+                    $payload['boss_id'] = $bossId;
+                    $payload['count'] = $count;
+                    if (isset($in['map_id']) && $in['map_id'] !== '' && $in['map_id'] !== null && (int)$in['map_id'] >= 0) {
+                        $payload['map_id'] = (int)$in['map_id'];
+                        $payload['zone_id'] = max(0, (int)($in['zone_id'] ?? 0));
+                    }
+                    $logDetail = "spawn boss_id={$bossId} x{$count}"
+                        . (isset($payload['map_id']) ? " map={$payload['map_id']} zone={$payload['zone_id']}" : '');
+                    break;
+                }
+                case 'pull_player': {
+                    $uid = (int)($in['uid'] ?? 0);
+                    $pullAll = admin_parse_bool($in['pull_all'] ?? false, false);
+                    $playerTarget = trim((string)($in['player_target'] ?? ''));
+                    if ($uid === 0) {
+                        admin_json_response(['ok' => false, 'message' => 'Thiếu UID Boss hợp lệ.'], 422);
+                    }
+                    if (!$pullAll && $playerTarget === '') {
+                        admin_json_response(['ok' => false, 'message' => 'Vui lòng nhập tên / ID người chơi hoặc chọn kéo tất cả người chơi đang Online.'], 422);
+                    }
+                    $payload['uid'] = $uid;
+                    $payload['pull_all'] = $pullAll;
+                    $payload['player_target'] = $pullAll ? 'all_online' : $playerTarget;
+                    $logDetail = "pull_player uid={$uid} target=" . ($pullAll ? 'ALL_ONLINE' : $playerTarget);
+                    break;
+                }
+            }
+
+            $br = admin_bridge_call('boss_action', $payload, 'POST', $currentUser);
+            if (!$br['reachable']) {
+                admin_json_response([
+                    'ok' => false,
+                    'message' => 'Java Live Bridge hiện đang tắt — không thể thực thi lệnh Boss. Vui lòng khởi động Server Java (JDK 17) có Live Bridge.',
+                ], 503);
+            }
+
+            $resData = is_array($br['data']) ? $br['data'] : ['ok' => false, 'message' => 'Java Bridge không phản hồi hợp lệ.'];
+            $resData['ok'] = admin_bridge_is_ok($br);
+            $resMsg = (string)($resData['message'] ?? '');
+            admin_audit_log($actor, 'bosses', $logDetail . ($resMsg !== '' ? (' | ' . $resMsg) : ''));
+            admin_json_response($resData, $br['status']);
+        }
+
+        case 'events_get': {
+            $health = admin_bridge_health();
+            $bridgeEvents = null;
+            $bridgeSynced = false;
+            $bridgePath = null;
+            if ($health['online']) {
+                $br = admin_bridge_call('events_get', [], 'GET', $currentUser);
+                if (admin_bridge_is_ok($br) && isset($br['data']['config']['events']) && is_array($br['data']['config']['events'])) {
+                    $bridgeEvents = $br['data']['config']['events'];
+                    $bridgeSynced = true;
+                    if (!empty($br['data']['config']['path'])) {
+                        $bridgePath = (string)$br['data']['config']['path'];
+                    }
+                }
+            }
+            $state = admin_read_events_state($bridgeEvents, $bridgeSynced, $bridgePath);
+            admin_json_response(array_merge(['ok' => true], $state));
+        }
+
+        case 'events_save': {
+            if ($method !== 'POST') {
+                admin_json_response(['ok' => false, 'message' => 'Chỉ hỗ trợ POST.'], 405);
+            }
+            $incoming = isset($in['events']) && is_array($in['events']) ? $in['events'] : null;
+            if ($incoming === null) {
+                admin_json_response(['ok' => false, 'message' => 'Thiếu dữ liệu cấu hình sự kiện (events).'], 422);
+            }
+
+            $defs = admin_event_definitions();
+            $currentState = admin_read_events_state();
+            $cleanEvents = [];
+            $changes = [];
+            foreach ($defs as $key => $meta) {
+                $oldVal = !empty($currentState['events'][$key]);
+                $newVal = array_key_exists($key, $incoming) ? admin_parse_bool($incoming[$key], $oldVal) : $oldVal;
+                $cleanEvents[$key] = $newVal;
+                if ($newVal !== $oldVal) {
+                    $changes[] = $meta['label'] . ': ' . ($newVal ? 'BẬT' : 'TẮT');
+                }
+            }
+
+            $path = admin_event_config_path();
+            if (!admin_write_events_file($path, $cleanEvents)) {
+                admin_json_response([
+                    'ok' => false,
+                    'message' => 'Không thể ghi file cấu hình sự kiện: ' . $path,
+                ], 500);
+            }
+
+            $bridgeSynced = false;
+            $health = admin_bridge_health();
+            if ($health['online']) {
+                $br = admin_bridge_call('events_save', ['events' => $cleanEvents], 'POST', $currentUser);
+                if (admin_bridge_is_ok($br)) {
+                    $bridgeSynced = true;
+                }
+            }
+
+            $changeText = !empty($changes)
+                ? (' (' . implode(', ', $changes) . ')')
+                : ' (giữ nguyên trạng thái hiện tại)';
+            $msg = $bridgeSynced
+                ? ('Đã lưu event_config.properties & áp dụng trực tiếp vào Java Runtime' . $changeText . '.')
+                : ('Đã lưu event_config.properties (Java Live Bridge đang tắt — sẽ áp dụng khi khởi động lại Server)' . $changeText . '.');
+
+            admin_audit_log($actor, 'events', ($bridgeSynced ? '[LIVE+FILE] ' : '[FILE] ') . $msg);
+            $newState = admin_read_events_state($cleanEvents, $bridgeSynced, $path);
+            admin_json_response(array_merge([
+                'ok' => true,
+                'message' => $msg,
+                'changes' => $changes,
+            ], $newState));
+        }
+
+        case 'badges_list': {
+            $q = trim((string)($in['q'] ?? ''));
+            $sql = 'SELECT b.id, b.idEffect, b.idItem, b.NAME, b.Options, it.NAME AS item_name, it.icon_id ' .
+                   'FROM data_badges b ' .
+                   'LEFT JOIN item_template it ON it.id = b.idItem ';
+            $params = [];
+            if ($q !== '') {
+                $like = '%' . $q . '%';
+                if (ctype_digit($q)) {
+                    $num = (int)$q;
+                    $sql .= 'WHERE b.NAME LIKE ? OR b.id = ? OR b.idEffect = ? OR b.idItem = ? OR it.NAME LIKE ? ';
+                    $params = [$like, $num, $num, $num, $like];
+                } else {
+                    $sql .= 'WHERE b.NAME LIKE ? OR it.NAME LIKE ? ';
+                    $params = [$like, $like];
+                }
+            }
+            $sql .= 'ORDER BY b.id ASC';
+            $stmt = $pdo->prepare($sql);
+            $stmt->execute($params);
+            $rawRows = $stmt->fetchAll();
+
+            $optIds = [];
+            $decodedOptsByRow = [];
+            foreach ($rawRows as $idx => $r) {
+                $parsed = json_decode((string)($r['Options'] ?? '[]'), true);
+                if (!is_array($parsed)) {
+                    $parsed = [];
+                }
+                $decodedOptsByRow[$idx] = $parsed;
+                foreach ($parsed as $o) {
+                    if (!is_array($o)) {
+                        continue;
+                    }
+                    $oid = isset($o['id']) ? (int)$o['id'] : (isset($o['option_id']) ? (int)$o['option_id'] : -1);
+                    if ($oid >= 0) {
+                        $optIds[$oid] = true;
+                    }
+                }
+            }
+
+            $optMeta = [];
+            if (!empty($optIds)) {
+                $inOids = implode(',', array_map('intval', array_keys($optIds)));
+                foreach ($pdo->query("SELECT id, NAME FROM item_option_template WHERE id IN ($inOids)")->fetchAll() as $or) {
+                    $optMeta[(int)$or['id']] = (string)$or['NAME'];
+                }
+            }
+
+            $rows = [];
+            foreach ($rawRows as $idx => $r) {
+                $optsParsed = [];
+                foreach ($decodedOptsByRow[$idx] as $o) {
+                    if (!is_array($o)) {
+                        continue;
+                    }
+                    $oid = isset($o['id']) ? (int)$o['id'] : (isset($o['option_id']) ? (int)$o['option_id'] : -1);
+                    if ($oid < 0) {
+                        continue;
+                    }
+                    $param = (int)($o['param'] ?? 0);
+                    $tpl = $optMeta[$oid] ?? ('Option #' . $oid);
+                    $label = strpos($tpl, '#') !== false
+                        ? str_replace('#', (string)$param, $tpl)
+                        : ($tpl . ' (' . $param . ')');
+                    $optsParsed[] = [
+                        'id' => $oid,
+                        'param' => $param,
+                        'name' => $tpl,
+                        'tpl_name' => $tpl,
+                        'label' => $label,
+                    ];
+                }
+                $rows[] = [
+                    'id' => (int)$r['id'],
+                    'idEffect' => (int)$r['idEffect'],
+                    'idItem' => (int)$r['idItem'],
+                    'NAME' => (string)$r['NAME'],
+                    'item_name' => $r['item_name'] !== null ? (string)$r['item_name'] : '',
+                    'icon_id' => $r['icon_id'] !== null ? (int)$r['icon_id'] : -1,
+                    'Options' => (string)($r['Options'] ?? '[]'),
+                    'options_parsed' => $optsParsed,
+                ];
+            }
+
+            admin_json_response([
+                'ok' => true,
+                'rows' => $rows,
+                'total' => count($rows),
+            ]);
+        }
+
+        case 'badge_save': {
+            if ($method !== 'POST') {
+                admin_json_response(['ok' => false, 'message' => 'Chỉ hỗ trợ POST.'], 405);
+            }
+            $id = (int)($in['id'] ?? 0);
+            $name = trim((string)($in['NAME'] ?? $in['name'] ?? ''));
+            $idEffect = (int)($in['idEffect'] ?? $in['id_effect'] ?? 0);
+            $idItem = (int)($in['idItem'] ?? $in['id_item'] ?? -1);
+
+            if ($name === '') {
+                admin_json_response(['ok' => false, 'message' => 'Tên danh hiệu không được để trống.'], 422);
+            }
+
+            $rawOpts = $in['options'] ?? ($in['Options'] ?? []);
+            if (is_string($rawOpts)) {
+                $decodedOpts = json_decode($rawOpts, true);
+                if (json_last_error() !== JSON_ERROR_NONE || !is_array($decodedOpts)) {
+                    admin_json_response(['ok' => false, 'message' => 'Định dạng JSON Options không hợp lệ.'], 422);
+                }
+                $rawOpts = $decodedOpts;
+            }
+            if (!is_array($rawOpts)) {
+                $rawOpts = [];
+            }
+
+            $cleanOpts = [];
+            foreach ($rawOpts as $o) {
+                if (!is_array($o)) {
+                    continue;
+                }
+                $oid = isset($o['id']) ? (int)$o['id'] : (isset($o['option_id']) ? (int)$o['option_id'] : -1);
+                if ($oid < 0) {
+                    continue;
+                }
+                $param = (int)($o['param'] ?? 0);
+                $cleanOpts[] = [
+                    'id' => $oid,
+                    'param' => $param,
+                ];
+            }
+            $optJson = json_encode($cleanOpts, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+            if ($id > 0) {
+                $chk = $pdo->prepare('SELECT id FROM data_badges WHERE id = ? LIMIT 1');
+                $chk->execute([$id]);
+                if (!$chk->fetchColumn()) {
+                    admin_json_response(['ok' => false, 'message' => "Không tìm thấy danh hiệu #{$id}."], 404);
+                }
+                $up = $pdo->prepare('UPDATE data_badges SET idEffect = ?, idItem = ?, NAME = ?, Options = ? WHERE id = ?');
+                $up->execute([$idEffect, $idItem, $name, $optJson, $id]);
+                admin_audit_log($actor, 'badges', "Cập nhật Danh hiệu #{$id} ({$name}, idEffect={$idEffect}, idItem={$idItem})");
+                $msg = "Đã cập nhật danh hiệu '{$name}' (#{$id}).";
+            } else {
+                $ins = $pdo->prepare('INSERT INTO data_badges (idEffect, idItem, NAME, Options) VALUES (?, ?, ?, ?)');
+                $ins->execute([$idEffect, $idItem, $name, $optJson]);
+                $id = (int)$pdo->lastInsertId();
+                admin_audit_log($actor, 'badges', "Thêm Danh hiệu mới #{$id} ({$name}, idEffect={$idEffect}, idItem={$idItem})");
+                $msg = "Đã thêm danh hiệu mới '{$name}' (#{$id}).";
+            }
+
+            admin_json_response([
+                'ok' => true,
+                'id' => $id,
+                'message' => $msg,
+            ]);
+        }
+
+        case 'badge_delete': {
+            if ($method !== 'POST') {
+                admin_json_response(['ok' => false, 'message' => 'Chỉ hỗ trợ POST.'], 405);
+            }
+            $id = (int)($in['id'] ?? 0);
+            if ($id <= 0) {
+                admin_json_response(['ok' => false, 'message' => 'ID danh hiệu không hợp lệ.'], 422);
+            }
+            $chk = $pdo->prepare('SELECT NAME FROM data_badges WHERE id = ? LIMIT 1');
+            $chk->execute([$id]);
+            $badgeName = $chk->fetchColumn();
+            if ($badgeName === false) {
+                admin_json_response(['ok' => false, 'message' => "Không tìm thấy danh hiệu #{$id}."], 404);
+            }
+            $del = $pdo->prepare('DELETE FROM data_badges WHERE id = ?');
+            $del->execute([$id]);
+            admin_audit_log($actor, 'badges', "Xóa Danh hiệu #{$id} ({$badgeName})");
+            admin_json_response([
+                'ok' => true,
+                'id' => $id,
+                'message' => "Đã xóa danh hiệu #{$id} ({$badgeName}).",
+            ]);
+        }
+
+        case 'audit_logs': {
+            admin_json_response(['ok' => true, 'logs' => admin_read_audit_logs(100)]);
+        }
+
+        default:
+            admin_json_response(['ok' => false, 'message' => 'Action không tồn tại: ' . $action], 404);
+    }
+} catch (Throwable $e) {
+    error_log('[NRO ADMIN API] ' . $e->getMessage());
+    admin_json_response(['ok' => false, 'message' => 'Lỗi hệ thống: ' . $e->getMessage()], 500);
+}

@@ -1,0 +1,3 @@
+config/config.secret.php
+admin/logs/*.jsonl
+admin/logs/*.log

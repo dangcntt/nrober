@@ -7,196 +7,347 @@ $showHomeBanner = true;
 
 $topPower5 = get_top_power($pdo, 5);
 $topSuper5 = get_top_super_rank($pdo, 5);
+$maxPower = !empty($topPower5) ? max(1, (int)$topPower5[0]['power']) : 1;
 
 require __DIR__ . '/includes/portal_header.php';
 ?>
-        <div class="download">
-          <div class="bg-content text-center">
-            <div id="columns" style="text-align:center">
-              <?php if (LINK_TAI_JAVA !== ''): ?>
-              <figure>
-                <a href="<?= e(safe_url(LINK_TAI_JAVA)) ?>" target="_blank" rel="noopener noreferrer"><img height="35" src="images/jar.png" alt="Tải bản Java <?= e(SERVER_NAME) ?>"></a>
-                <br>
-                <figcaption><span style="color:rgb(209, 9, 50);"><?= e(VERSION_JAVA) ?></span> - <a href="<?= e(safe_url(LINK_TAI_JAVA)) ?>" target="_blank" rel="noopener noreferrer" title="Tải bản Java">JAD</a><br><br></figcaption>
-              </figure>
-              <?php endif; ?>
-              <?php if (LINK_TAI_ANDROID_APK !== ''): ?>
-              <figure>
-                <a href="<?= e(safe_url(LINK_TAI_ANDROID_APK)) ?>" target="_blank" rel="noopener noreferrer" title="Tải Android APK"><img height="35" src="images/android.png" alt="Tải Android APK"></a>
-                <figcaption><span style="color:rgb(209, 9, 50);"><?= e(VERSION_ANDROID_APK) ?></span><br><a href="gioi-thieu.php">Hướng dẫn cài</a></figcaption>
-              </figure>
-              <?php endif; ?>
-              <?php if (LINK_TAI_ANDROID_PLAY !== ''): ?>
-              <figure>
-                <a href="<?= e(safe_url(LINK_TAI_ANDROID_PLAY)) ?>" target="_blank" rel="noopener noreferrer" title="Tải trên Google Play"><img height="35" src="images/play.png" alt="Google Play"></a>
-                <figcaption><span style="color:rgb(209, 9, 50);"><?= e(VERSION_ANDROID_PLAY) ?></span><br><br></figcaption>
-              </figure>
-              <?php endif; ?>
-              <?php if (LINK_TAI_PC !== ''): ?>
-              <figure>
-                <a href="<?= e(safe_url(LINK_TAI_PC)) ?>" target="_blank" rel="noopener noreferrer" title="Tải bản PC"><img height="35" src="images/pc.png" alt="Tải bản PC"></a>
-                <figcaption><span style="color:rgb(209, 9, 50);"><?= e(VERSION_PC) ?></span><br><br></figcaption>
-              </figure>
-              <?php endif; ?>
-              <?php if (LINK_TAI_IOS !== ''): ?>
-              <figure>
-                <a href="<?= e(safe_url(LINK_TAI_IOS)) ?>" target="_blank" rel="noopener noreferrer" title="Tải bản iOS"><img style="margin-bottom:0px" height="35" src="images/ip.png" alt="Tải bản iOS"></a>
-                <figcaption><a href="<?= e(safe_url(LINK_TAI_IOS)) ?>" target="_blank" rel="noopener noreferrer"><?= e(VERSION_IOS) ?></a><br><br></figcaption>
-              </figure>
-              <?php endif; ?>
-              <figure>
-                <a href="<?= e(safe_url(LINK_NAP_NGOC)) ?>" target="_blank" rel="noopener noreferrer" title="Nạp Ngọc <?= e(SERVER_NAME) ?>"><img src="images/napngoc.png" height="35" alt="Nạp ngọc"></a>
-                <figcaption>
-                  <span style="color:rgb(209, 9, 50);"><a href="tai-khoan.php">Tài khoản</a></span><br>
-                  <span style="color:rgb(209, 9, 50);"><a href="bang-xep-hang.php">Xem Top</a></span>
-                </figcaption>
-              </figure>
+      <section class="nro-panel" aria-label="Banner và Tải game <?= e(SERVER_NAME) ?>">
+        <div class="nro-panel-body">
+          <div class="hero-grid">
+            <div class="hero-banner-card">
+              <img class="hero-banner-img" src="images/banerNoelF.png" alt="Banner sự kiện <?= e(SERVER_NAME) ?>">
+              <div class="hero-banner-footer">
+                <div>
+                  <h1 class="hero-title">Đại hội võ thuật <?= e(SERVER_NAME) ?></h1>
+                  <p class="hero-sub">Hóa thân chiến binh 3 hành tinh, săn Boss mỗi ngày và tranh ngôi Siêu Hạng.</p>
+                </div>
+                <div class="hero-cta-group">
+                  <?php if ($currentUser): ?>
+                    <a class="btn btn-gold" href="tai-khoan.php">Tài khoản</a>
+                    <a class="btn btn-primary" href="noel/index.php">Sự kiện Noel</a>
+                  <?php else: ?>
+                    <a class="btn btn-primary" href="dang-ky.php">Đăng ký chơi ngay</a>
+                    <a class="btn btn-gold" href="noel/index.php">Sự kiện Noel</a>
+                  <?php endif; ?>
+                </div>
+              </div>
+            </div>
+
+            <div class="dl-hub">
+              <div>
+                <div class="dl-hub-head">
+                  <h2>Tải Game <?= e(SERVER_NAME) ?></h2>
+                  <a href="gioi-thieu.php" style="font-size:12.5px;font-weight:700;">Hướng dẫn cài</a>
+                </div>
+                <div class="dl-grid" style="margin-top:10px;">
+                  <?php if (LINK_TAI_PC !== ''): ?>
+                    <a class="dl-tile" href="<?= e(safe_url(LINK_TAI_PC)) ?>" target="_blank" rel="noopener noreferrer">
+                      <img src="images/pc.png" alt="PC">
+                      <span class="dl-meta">
+                        <span class="dl-name">Bản PC</span>
+                        <span class="dl-ver">Phiên bản <?= e(VERSION_PC) ?></span>
+                      </span>
+                    </a>
+                  <?php endif; ?>
+                  <?php if (LINK_TAI_ANDROID_APK !== ''): ?>
+                    <a class="dl-tile" href="<?= e(safe_url(LINK_TAI_ANDROID_APK)) ?>" target="_blank" rel="noopener noreferrer">
+                      <img src="images/android.png" alt="Android APK">
+                      <span class="dl-meta">
+                        <span class="dl-name">Android APK</span>
+                        <span class="dl-ver">Phiên bản <?= e(VERSION_ANDROID_APK) ?></span>
+                      </span>
+                    </a>
+                  <?php endif; ?>
+                  <?php if (LINK_TAI_ANDROID_PLAY !== ''): ?>
+                    <a class="dl-tile" href="<?= e(safe_url(LINK_TAI_ANDROID_PLAY)) ?>" target="_blank" rel="noopener noreferrer">
+                      <img src="images/play.png" alt="Google Play">
+                      <span class="dl-meta">
+                        <span class="dl-name">Google Play</span>
+                        <span class="dl-ver">Phiên bản <?= e(VERSION_ANDROID_PLAY) ?></span>
+                      </span>
+                    </a>
+                  <?php endif; ?>
+                  <?php if (LINK_TAI_IOS !== ''): ?>
+                    <a class="dl-tile" href="<?= e(safe_url(LINK_TAI_IOS)) ?>" target="_blank" rel="noopener noreferrer">
+                      <img src="images/ip.png" alt="iOS">
+                      <span class="dl-meta">
+                        <span class="dl-name">Bản iOS</span>
+                        <span class="dl-ver"><?= e(VERSION_IOS) ?></span>
+                      </span>
+                    </a>
+                  <?php endif; ?>
+                  <?php if (LINK_TAI_JAVA !== ''): ?>
+                    <a class="dl-tile" href="<?= e(safe_url(LINK_TAI_JAVA)) ?>" target="_blank" rel="noopener noreferrer">
+                      <img src="images/jar.png" alt="Java">
+                      <span class="dl-meta">
+                        <span class="dl-name">Java / JAD</span>
+                        <span class="dl-ver">Phiên bản <?= e(VERSION_JAVA) ?></span>
+                      </span>
+                    </a>
+                  <?php endif; ?>
+                  <a class="dl-tile is-highlight" href="<?= e(safe_url(LINK_NAP_NGOC)) ?>" target="_blank" rel="noopener noreferrer">
+                    <img src="images/napngoc.png" alt="Nạp Ngọc">
+                    <span class="dl-meta">
+                      <span class="dl-name">Nạp Ngọc</span>
+                      <span class="dl-ver">Cổng nạp chính thức</span>
+                    </span>
+                  </a>
+                </div>
+              </div>
+
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <a class="btn btn-wood" style="flex:1;" href="bang-xep-hang.php">Xem Bảng Xếp Hạng</a>
+                <a class="btn btn-outline" style="flex:1;" href="tai-khoan.php">Quản lý tài khoản</a>
+              </div>
             </div>
           </div>
         </div>
+      </section>
 
-        <div class="bg-content">
-          <div>
-            <div class="title">
-              <h4>Bảng Xếp Hạng <?= e(SERVER_NAME) ?></h4>
-            </div>
-            <div class="content">
-              <?php if (!$serverStats['db_ok']): ?>
-                <div class="nro-alert nro-alert-err">Không thể kết nối cơ sở dữ liệu <code><?= e(DB_NAME) ?></code>. Vui lòng kiểm tra MySQL.</div>
-              <?php else: ?>
-                <p><strong>Top Sức Mạnh</strong> (dữ liệu trực tiếp từ máy chủ <?= e(SERVER_NAME) ?>):</p>
-                <table class="nro-table">
-                  <thead>
-                    <tr>
-                      <th style="width:48px;">Top</th>
-                      <th>Nhân vật</th>
-                      <th>Hành tinh</th>
-                      <th>Sức mạnh</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <?php if (empty($topPower5)): ?>
-                      <tr><td colspan="4">Chưa có dữ liệu nhân vật.</td></tr>
-                    <?php else: ?>
-                      <?php foreach ($topPower5 as $idx => $row): ?>
-                        <?php $rank = $idx + 1; ?>
-                        <tr>
-                          <td><span class="rank-badge <?= $rank <= 3 ? 'rank-' . $rank : '' ?>">#<?= $rank ?></span></td>
-                          <td><strong><?= e($row['name']) ?></strong></td>
-                          <td><?= e(gender_label($row['gender'])) ?></td>
-                          <td><?= e(format_power_short($row['power'])) ?> (<?= format_vn_number($row['power']) ?>)</td>
-                        </tr>
-                      <?php endforeach; ?>
-                    <?php endif; ?>
-                  </tbody>
-                </table>
-
-                <?php if (!empty($topSuper5)): ?>
-                  <p style="margin-top:8px;"><strong>Top Siêu Hạng</strong>:</p>
+      <section class="nro-panel" aria-label="Bảng xếp hạng nhanh">
+        <div class="nro-panel-head">
+          <h2 class="nro-panel-title">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#ffd480" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8 21h8"></path><path d="M12 17v4"></path>
+              <path d="M7 4h10v5a5 5 0 0 1-10 0V4z"></path>
+              <path d="M17 5h3v2a3 3 0 0 1-3 3"></path><path d="M7 5H4v2a3 3 0 0 0 3 3"></path>
+            </svg>
+            Bảng Xếp Hạng <?= e(SERVER_NAME) ?>
+          </h2>
+          <a class="nro-panel-link" href="bang-xep-hang.php">Xem đủ 7 bảng xếp hạng</a>
+        </div>
+        <div class="nro-panel-body">
+          <?php if (!$serverStats['db_ok']): ?>
+            <div class="alert alert-err">Không thể kết nối cơ sở dữ liệu <code><?= e(DB_NAME) ?></code>. Vui lòng kiểm tra MySQL.</div>
+          <?php else: ?>
+            <div class="rankings-split">
+              <div>
+                <div style="font-weight:800;color:var(--wood-dark);margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
+                  <span>Top 5 Sức Mạnh</span>
+                  <a href="bang-xep-hang.php?tab=power" style="font-size:12.5px;">Xem Top 50</a>
+                </div>
+                <div class="nro-table-wrap">
                   <table class="nro-table">
                     <thead>
                       <tr>
-                        <th style="width:48px;">Hạng</th>
-                        <th>Chiến binh</th>
-                        <th>Thắng / Thua</th>
-                        <th>HP / SĐ</th>
+                        <th style="width:62px;">Hạng</th>
+                        <th>Nhân vật</th>
+                        <th>Hành tinh</th>
+                        <th class="col-num" style="width:140px;">Sức mạnh</th>
                       </tr>
                     </thead>
                     <tbody>
-                      <?php foreach ($topSuper5 as $sr): ?>
-                        <tr>
-                          <td><span class="rank-badge <?= $sr['rank'] <= 3 ? 'rank-' . $sr['rank'] : '' ?>">#<?= (int)$sr['rank'] ?></span></td>
-                          <td><strong><?= e($sr['name']) ?></strong></td>
-                          <td><?= (int)$sr['win'] ?> / <?= (int)$sr['lose'] ?></td>
-                          <td><?= e(format_power_short($sr['hp'])) ?> / <?= e(format_power_short($sr['dame'])) ?></td>
-                        </tr>
-                      <?php endforeach; ?>
+                      <?php if (empty($topPower5)): ?>
+                        <tr><td colspan="4" class="empty-cell">Chưa có dữ liệu nhân vật.</td></tr>
+                      <?php else: ?>
+                        <?php foreach ($topPower5 as $idx => $row): $rank = $idx + 1; $pct = min(100, max(8, round(((int)$row['power'] / $maxPower) * 100))); ?>
+                          <tr>
+                            <td><?= nro_dragon_badge($rank) ?></td>
+                            <td><strong><?= e($row['name']) ?></strong></td>
+                            <td><span class="planet-pill <?= e(nro_planet_class((int)$row['gender'])) ?>"><?= e(gender_label($row['gender'])) ?></span></td>
+                            <td class="col-num">
+                              <strong><?= e(format_power_short($row['power'])) ?></strong>
+                              <div class="power-bar-track"><div class="power-bar-fill" style="width:<?= $pct ?>%;"></div></div>
+                            </td>
+                          </tr>
+                        <?php endforeach; ?>
+                      <?php endif; ?>
                     </tbody>
                   </table>
-                <?php endif; ?>
-              <?php endif; ?>
-              <p class="text-center" style="margin-top:8px;">
-                <a class="nro-btn" href="bang-xep-hang.php">Xem đầy đủ Bảng Xếp Hạng</a>
-              </p>
-            </div>
-          </div>
-        </div>
+                </div>
+              </div>
 
-        <div class="bg-content">
-          <div>
-            <div class="title">
-              <h4>Giới Thiệu</h4>
+              <div>
+                <div style="font-weight:800;color:var(--wood-dark);margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
+                  <span>Top 5 Siêu Hạng</span>
+                  <a href="bang-xep-hang.php?tab=super_rank" style="font-size:12.5px;">Xem Top 50</a>
+                </div>
+                <div class="nro-table-wrap">
+                  <table class="nro-table">
+                    <thead>
+                      <tr>
+                        <th style="width:62px;">Hạng</th>
+                        <th>Chiến binh</th>
+                        <th class="col-num">T / B</th>
+                        <th class="col-num">HP / SĐ</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <?php if (empty($topSuper5)): ?>
+                        <tr><td colspan="4" class="empty-cell">Chưa có dữ liệu Siêu Hạng.</td></tr>
+                      <?php else: ?>
+                        <?php foreach ($topSuper5 as $sr): ?>
+                          <tr>
+                            <td><?= nro_dragon_badge((int)$sr['rank']) ?></td>
+                            <td><strong><?= e($sr['name']) ?></strong></td>
+                            <td class="col-num"><?= (int)$sr['win'] ?> / <?= (int)$sr['lose'] ?></td>
+                            <td class="col-num"><?= e(format_power_short($sr['hp'])) ?> / <?= e(format_power_short($sr['dame'])) ?></td>
+                          </tr>
+                        <?php endforeach; ?>
+                      <?php endif; ?>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
-            <div class="content">
-              <p>Ngọc Rồng Online là Trò Chơi Trực Tuyến với cốt truyện xoay quanh bộ truyện tranh 7 viên Ngọc Rồng. Người chơi sẽ hóa thân thành một trong những anh hùng của 3 hành tinh: Trái Đất, Xayda, Namếc. Cùng luyện tập, tăng cường sức mạnh và kỹ năng. Đoàn kết cùng chiến đấu chống lại các thế lực hung ác. Cùng nhau tranh tài.<br>
-                Đặc điểm nổi bật:<br>
-                - Thể loại hành động, nhập vai. Trực tiếp điều khiển nhân vật hành động. Dễ chơi, dễ điều khiển nhân vật. Đồ họa sắc nét. Có phiên bản đồ họa cao cho điện thoại mạnh và phiên bản pixel cho máy cấu hình thấp.<br>
-                - Cốt truyện bám sát nguyên tác. Người chơi sẽ gặp tất cả nhân vật từ Bunma, Quy lão kame, Jacky-chun, Tàu Pảy Pảy... cho đến Fide, Pic, Poc, Xên, Broly, đội Bojack.<br>
-                - Đặc điểm nổi bật nhất: Tham gia đánh doanh trại độc nhãn. Tham gia đại hội võ thuật. Tham gia săn lùng ngọc rồng để mang lại điều ước cho bản thân.<br>
-                - Tương thích tất cả các dòng máy trên thị trường hiện nay: Máy tính PC, Điện thoại di động Nokia Java, Android, iPhone, Windows Phone, và máy tính bảng Android, iPad.</p>
-              <p class="content-p">Cơ Bản</p>
-              <p class="text-center">
-                <img alt="Ma phong ba" src="images/gif/gif_maphongba.gif">&nbsp;
-                <img alt="Saiyain" src="images/gif/gif_gif_Saiyain.gif">&nbsp;
-                <img alt="Super Kame" src="images/gif/gif_supber_kame.gif">&nbsp;
-              </p>
-              <p class="content-p">VIP</p>
-              <p class="text-center">
-                <img alt="Ma phong ba VIP" src="images/gif/gif_maphongba_VIP.gif">&nbsp;
-                <img alt="Saiyain VIP" src="images/gif/gif_gif_Saiyain_VIP.gif">&nbsp;
-                <img alt="Super Kame VIP" src="images/gif/gif_supber_kame_VIP.gif">&nbsp;
-              </p>
-              <p class="text-center">
-                <a href="gioi-thieu.php">Xem thêm</a>
-              </p>
-            </div>
-          </div>
+          <?php endif; ?>
         </div>
+      </section>
 
-        <div class="bg-content">
-          <div>
-            <div class="title">
-              <h4>Hướng Dẫn Tân Thủ</h4>
-            </div>
-            <div class="content">
-              <p><strong>1. Đăng ký tài khoản</strong></p>
-              <p>Ngọc Rồng Online sử dụng Tài Khoản riêng, không chung với bất kỳ Trò Chơi nào khác.<br>
-                Bạn có thể <a href="dang-ky.php"><strong>đăng ký tài khoản miễn phí ngay trên website</strong></a> để đăng nhập vào game.<br>
-                Khi đăng ký, hãy giữ kín mật khẩu và email của bạn. Admin không bao giờ hỏi mật khẩu của bạn.</p>
-              <p><strong>2. Hướng dẫn điều khiển</strong></p>
-              <p>Đối với máy bàn phím: Dùng phím mũi tên, phím số, để điều khiển nhân vật. Phím chọn giữa để tương tác.<br>
-                Đối với máy cảm ứng: Dùng tay chạm vào màn hình cảm ứng để di chuyển. Chạm nhanh 2 lần vào 1 đối tượng để tương tác.<br>
-                Đối với PC: Dùng chuột, click chuột phải để di chuyển, click chuột trái để chọn, click đôi vào đối tượng để tương tác</p>
-              <p><strong>3. Một số thông tin căn bản</strong></p>
-              <p>- Đậu thần dùng để tăng KI và HP ngay lập tức.<br>
-                - Bạn chỉ mang theo người được 10 hạt đậu. Nếu muốn mang nhiều hơn, hãy xin từ bạn bè trong Bang.<br>
-                - Tất cả các sách kỹ năng đều có thể học miễn phí tại Quy Lão Kame, khi bạn có đủ điểm tiềm năng.<br>
-                - Bạn không thể bay, dùng kỹ năng, nếu hết KI.<br>
-                - Tấn công quái vật cùng bạn bè trong Bang sẽ mang lại nhiều điểm tiềm năng hơn đánh một mình.<br>
-                - Tập luyện với bạn bè tại khu vực thích hợp sẽ mang lại nhiều điểm tiềm năng hơn đánh quái vật.<br>
-                - Khi được nâng cấp, đậu thần sẽ phục hồi nhiều HP và KI hơn.<br>
-                - Vào trò chơi đều đặn mỗi ngày để nhận được Ngọc miễn phí.<br>
-                - Đùi gà sẽ phục hồi 100% HP, KI. Cà chua phục hồi 100% KI. Cà rốt phục hồi 100% HP.<br>
-                - Cây đậu thần kết một hạt sau một thời gian, cho dù bạn đang offline.<br>
-                - Sau 3 ngày không tham gia trò chơi, bạn sẽ bị giảm sức mạnh do lười luyện tập.<br>
-                - Bạn sẽ giảm thể lực khi đánh quái, nhưng sẽ tăng lại thể lực khi không đánh nữa.</p>
-            </div>
-          </div>
+      <section class="nro-panel" aria-label="Khám phá 3 hành tinh và kỹ năng">
+        <div class="nro-panel-head">
+          <h2 class="nro-panel-title">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#ffd480" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M3.6 9h16.8"></path><path d="M3.6 15h16.8"></path>
+            </svg>
+            3 Hành Tinh &amp; Kỹ Năng Đặc Trưng
+          </h2>
+          <a class="nro-panel-link" href="gioi-thieu.php">Cẩm nang chi tiết</a>
         </div>
+        <div class="nro-panel-body">
+          <div class="showcase-split">
+            <div class="parchment-box" data-planet-group>
+              <div class="planet-tabs" role="tablist" aria-label="Chọn hành tinh">
+                <button type="button" class="planet-tab is-active" data-planet="earth" role="tab" aria-selected="true">Trái Đất</button>
+                <button type="button" class="planet-tab" data-planet="namek" role="tab" aria-selected="false">Namếc</button>
+                <button type="button" class="planet-tab" data-planet="saiyan" role="tab" aria-selected="false">Xayda</button>
+              </div>
 
-        <div class="bg-content">
-          <div>
-            <div class="title">
-              <h4>Bạn nên tải phiên bản nào?</h4>
+              <div class="planet-panel is-active" data-planet-panel="earth">
+                <div>
+                  <h3 style="color:var(--earth);">Chiến binh Trái Đất</h3>
+                  <p>Mạnh khi chiến đấu theo nhóm, bộ kỹ năng khống chế khó chịu. Đại diện: Gohan, Krillin, Yamcha.</p>
+                  <p style="margin-top:6px;"><strong>Tuyệt kỹ:</strong> Quả cầu kênh khi, Kaioken, Trái dương hạ san, Kamejoko.</p>
+                  <a class="btn btn-sm btn-outline" style="margin-top:10px;" href="bang-xep-hang.php?tab=power&amp;gender=0">Top Trái Đất</a>
+                </div>
+                <div class="planet-panel-img">
+                  <img src="images/screen/4-2.png" alt="Chiêu thức Trái Đất">
+                </div>
+              </div>
+
+              <div class="planet-panel" data-planet-panel="namek">
+                <div>
+                  <h3 style="color:var(--namek);">Chiến binh Namếc</h3>
+                  <p>Tái tạo và hỗ trợ đồng đội vượt trội. Đại diện: Ốc tiêu, Pocollo và Kami.</p>
+                  <p style="margin-top:6px;"><strong>Tuyệt kỹ:</strong> Makankosappo, Đẻ trứng, Trị thương.</p>
+                  <a class="btn btn-sm btn-outline" style="margin-top:10px;" href="bang-xep-hang.php?tab=power&amp;gender=1">Top Namếc</a>
+                </div>
+                <div class="planet-panel-img">
+                  <img src="images/screen/4-3.png" alt="Chiêu thức Namếc">
+                </div>
+              </div>
+
+              <div class="planet-panel" data-planet-panel="saiyan">
+                <div>
+                  <h3 style="color:var(--saiyan);">Chiến binh Xayda</h3>
+                  <p>Sức mạnh bùng nổ khi tác chiến đơn độc. Đại diện: Cađic, Rađic và Kakalot.</p>
+                  <p style="margin-top:6px;"><strong>Tuyệt kỹ:</strong> Biến hình, Tự phát nổ.</p>
+                  <a class="btn btn-sm btn-outline" style="margin-top:10px;" href="bang-xep-hang.php?tab=power&amp;gender=2">Top Xayda</a>
+                </div>
+                <div class="planet-panel-img">
+                  <img src="images/screen/4-1.png" alt="Chiêu thức Xayda">
+                </div>
+              </div>
             </div>
-            <div class="content">
-              <p>Nếu bạn dùng điện thoại Nokia cũ, có bàn phím như Nokia 6300, Nokia E72, Nokia X2, Nokia C2, Hãy tải bản JAVA</p>
-              <p>Nếu bạn dùng máy cảm ứng sử dụng Android như: Samsung Galaxy Y, HTC, LG, Sky, HKPhone. Hãy tải bản Android APK hoặc Android Playstore đều được.</p>
-              <p>Nếu bạn dùng điện thoại cảm ứng của NOKIA Lumia, hoặc các máy HTC chạy Windows Phone, hãy tải bản cho Windows Phone.</p>
-              <p>Nếu bạn dùng máy vi tính cá nhân, laptop chạy Windows XP - Windows 7 trở lên, hãy tải bản PC.</p>
-              <p>Nếu bạn dùng iPhone, iPod, iPad, hãy tải bản iPhone Appstore. Nếu bạn biết chắc rằng máy mình đã jailbreak, có cài AppSync hoặc AppstoreVN, hãy cài từ bản iPhone jailbreak để tốc độ nhanh hơn.</p>
+
+            <div class="parchment-box" data-skill-stage>
+              <div class="skill-stage-head">
+                <strong style="font-size:15.5px;color:var(--wood-dark);">Sân khấu tuyệt kỹ</strong>
+                <div class="segmented" role="group" aria-label="Chọn cấp kỹ năng">
+                  <button type="button" class="seg-btn is-active" data-tier="basic" aria-pressed="true">Cơ Bản</button>
+                  <button type="button" class="seg-btn" data-tier="vip" aria-pressed="false">VIP</button>
+                </div>
+              </div>
+              <div class="skill-grid">
+                <figure class="skill-item">
+                  <img src="images/gif/gif_maphongba.gif" data-src-basic="images/gif/gif_maphongba.gif" data-src-vip="images/gif/gif_maphongba_VIP.gif" alt="Ma Phong Ba">
+                  <figcaption>Ma Phong Ba</figcaption>
+                </figure>
+                <figure class="skill-item">
+                  <img src="images/gif/gif_gif_Saiyain.gif" data-src-basic="images/gif/gif_gif_Saiyain.gif" data-src-vip="images/gif/gif_gif_Saiyain_VIP.gif" alt="Saiyan">
+                  <figcaption>Saiyan</figcaption>
+                </figure>
+                <figure class="skill-item">
+                  <img src="images/gif/gif_supber_kame.gif" data-src-basic="images/gif/gif_supber_kame.gif" data-src-vip="images/gif/gif_supber_kame_VIP.gif" alt="Super Kame">
+                  <figcaption>Super Kame</figcaption>
+                </figure>
+              </div>
+              <p style="margin-top:10px;font-size:12.5px;color:var(--ink-muted);">
+                Chuyển giữa <strong>Cơ Bản</strong> và <strong>VIP</strong> để xem hiệu ứng kỹ năng thực tế trong game.
+              </p>
             </div>
           </div>
         </div>
+      </section>
+
+      <section class="nro-panel" aria-label="Lịch hoạt động hằng ngày">
+        <div class="nro-panel-head">
+          <h2 class="nro-panel-title">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#ffd480" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <polyline points="12 7 12 12 15.5 14"></polyline>
+            </svg>
+            Lịch Hoạt Động Hằng Ngày
+          </h2>
+          <a class="nro-panel-link" href="noel/index.php">Xem Sự Kiện Noel</a>
+        </div>
+        <div class="nro-panel-body">
+          <div class="schedule-grid">
+            <div class="schedule-item">
+              <span class="schedule-time">Mỗi giờ</span>
+              <h3>Đại Hội Võ Thuật</h3>
+              <p>Vách núi Kakarot: giải Nhi Đồng và Siêu Cấp 1–4. Vô địch nhận đá nâng cấp trang bị.</p>
+            </div>
+            <div class="schedule-item">
+              <span class="schedule-time">12:00 &amp; 20:00</span>
+              <h3>Võ Đài Liên Server</h3>
+              <p>Diễn ra 48 phút mỗi trận — giành sống sót cuối cùng mang vinh quang về cho máy chủ.</p>
+            </div>
+            <div class="schedule-item">
+              <span class="schedule-time">19:00 – 23:00</span>
+              <h3>Giải Siêu Hạng</h3>
+              <p>Thách đấu tranh Top 100 toàn server mỗi ngày để nhận hồng ngọc thưởng theo hạng.</p>
+            </div>
+            <div class="schedule-item">
+              <span class="schedule-time">22:00 mỗi tối</span>
+              <h3>Boss Hirudegarn</h3>
+              <p>Thành phố Vegeta cùng Tapion hạ Boss săn trứng đệ tử Mabư sức mạnh khởi điểm 1tr5.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="nro-panel" aria-label="Hướng dẫn tân thủ và chọn phiên bản">
+        <div class="nro-panel-head">
+          <h2 class="nro-panel-title">Hướng Dẫn Tân Thủ &amp; Chọn Phiên Bản</h2>
+          <a class="nro-panel-link" href="gioi-thieu.php">Đọc thêm</a>
+        </div>
+        <div class="nro-panel-body">
+          <div class="guide-list">
+            <div class="guide-card">
+              <h3>Đăng ký tài khoản</h3>
+              <p>Ngọc Rồng Online sử dụng tài khoản riêng. <a href="dang-ky.php"><strong>Đăng ký miễn phí ngay tại đây</strong></a> để vào game. Giữ kín mật khẩu; Admin không bao giờ hỏi mật khẩu của bạn.</p>
+            </div>
+            <div class="guide-card">
+              <h3>Điều khiển cơ bản</h3>
+              <ul class="clean-list">
+                <li><strong>Bàn phím:</strong> Mũi tên/phím số di chuyển, phím giữa tương tác.</li>
+                <li><strong>Cảm ứng:</strong> Chạm để đi, chạm đúp để tương tác.</li>
+                <li><strong>PC:</strong> Chuột phải di chuyển, chuột trái chọn, click đôi tương tác.</li>
+              </ul>
+            </div>
+            <div class="guide-card">
+              <h3>Mẹo luyện tập nhanh</h3>
+              <ul class="clean-list">
+                <li>Đậu thần hồi HP/KI ngay; tối đa mang 10 hạt, xin thêm từ Bang.</li>
+                <li>Học sách kỹ năng miễn phí tại Quy Lão Kame khi đủ tiềm năng.</li>
+                <li>Đánh quái cùng Bang nhận nhiều tiềm năng hơn đánh lẻ.</li>
+                <li>Vào game mỗi ngày nhận Ngọc miễn phí (nghỉ quá 3 ngày giảm sức mạnh).</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
 <?php
 require __DIR__ . '/includes/portal_footer.php';

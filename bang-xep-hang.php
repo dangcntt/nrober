@@ -29,57 +29,137 @@ if ($pdo) {
     };
 }
 
+$maxPower = ($tab === 'power' && !empty($rows)) ? max(1, (int)$rows[0]['power']) : 1;
+
+$podiumItems = [];
+foreach (array_slice($rows, 0, 3) as $idx => $r) {
+    $rankNum = $tab === 'super_rank' ? (int)$r['rank'] : ($idx + 1);
+    $podiumItems[] = match ($tab) {
+        'power' => [
+            'rank' => $rankNum,
+            'name' => (string)$r['name'],
+            'sub' => gender_label((int)$r['gender']) . ($r['clan_name'] !== '' ? ' · ' . $r['clan_name'] : ''),
+            'score' => format_power_short($r['power']),
+        ],
+        'super_rank' => [
+            'rank' => $rankNum,
+            'name' => (string)$r['name'],
+            'sub' => format_vn_number($r['win']) . ' thắng · ' . format_vn_number($r['lose']) . ' thua',
+            'score' => 'Hạng #' . $rankNum,
+        ],
+        'nap' => [
+            'rank' => $rankNum,
+            'name' => (string)$r['display_name'],
+            'sub' => 'VIP ' . (int)$r['vip'],
+            'score' => format_vn_number($r['tongnap']) . 'đ',
+        ],
+        'maydam' => [
+            'rank' => $rankNum,
+            'name' => (string)$r['name'],
+            'sub' => gender_label((int)$r['gender']),
+            'score' => format_vn_number($r['point_maydam']) . ' điểm',
+        ],
+        'whis' => [
+            'rank' => $rankNum,
+            'name' => (string)$r['name'],
+            'sub' => gender_label((int)$r['gender']),
+            'score' => 'Cấp ' . format_vn_number($r['thachdauwhis']),
+        ],
+        'sukien' => [
+            'rank' => $rankNum,
+            'name' => (string)$r['name'],
+            'sub' => gender_label((int)$r['gender']),
+            'score' => format_vn_number($r['point_sukien']) . ' điểm',
+        ],
+        'clan' => [
+            'rank' => $rankNum,
+            'name' => (string)$r['name'],
+            'sub' => 'Lv.' . (int)$r['level'] . ' · ' . (int)$r['member_count'] . '/' . (int)$r['max_member'] . ' TV',
+            'score' => format_vn_number($r['power_point']),
+        ],
+    };
+}
+
 require __DIR__ . '/includes/portal_header.php';
 ?>
-        <div class="bg-content">
-          <div class="title">
-            <h4>Bảng Xếp Hạng Thực Tế - <?= e(SERVER_NAME) ?></h4>
+      <section class="nro-panel">
+        <div class="nro-panel-head">
+          <h1 class="nro-panel-title">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#ffd480" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8 21h8"></path><path d="M12 17v4"></path>
+              <path d="M7 4h10v5a5 5 0 0 1-10 0V4z"></path>
+            </svg>
+            Bảng Xếp Hạng Thực Tế - <?= e(SERVER_NAME) ?>
+          </h1>
+          <span style="font-size:12.5px;color:#ffd480;font-weight:600;">Cập nhật trực tiếp từ DB</span>
+        </div>
+
+        <div class="nro-panel-body">
+          <?php if (!$serverStats['db_ok']): ?>
+            <div class="alert alert-err">Không thể kết nối cơ sở dữ liệu <code><?= e(DB_NAME) ?></code>. Vui lòng bật MySQL và kiểm tra cấu hình.</div>
+          <?php endif; ?>
+
+          <div class="tab-bar" role="tablist" aria-label="Loại bảng xếp hạng">
+            <a class="tab-link<?= $tab === 'power' ? ' is-active' : '' ?>" href="bang-xep-hang.php?tab=power">Sức Mạnh</a>
+            <a class="tab-link<?= $tab === 'super_rank' ? ' is-active' : '' ?>" href="bang-xep-hang.php?tab=super_rank">Siêu Hạng</a>
+            <a class="tab-link<?= $tab === 'nap' ? ' is-active' : '' ?>" href="bang-xep-hang.php?tab=nap">Top Nạp</a>
+            <a class="tab-link<?= $tab === 'maydam' ? ' is-active' : '' ?>" href="bang-xep-hang.php?tab=maydam">Máy Đấm</a>
+            <a class="tab-link<?= $tab === 'whis' ? ' is-active' : '' ?>" href="bang-xep-hang.php?tab=whis">Thách Đấu Whis</a>
+            <a class="tab-link<?= $tab === 'sukien' ? ' is-active' : '' ?>" href="bang-xep-hang.php?tab=sukien">Sự Kiện</a>
+            <a class="tab-link<?= $tab === 'clan' ? ' is-active' : '' ?>" href="bang-xep-hang.php?tab=clan">Bang Hội</a>
           </div>
-          <div class="content">
-            <?php if (!$serverStats['db_ok']): ?>
-              <div class="nro-alert nro-alert-err">Không thể kết nối cơ sở dữ liệu <code><?= e(DB_NAME) ?></code>. Vui lòng bật MySQL và kiểm tra cấu hình.</div>
-            <?php endif; ?>
 
-            <div class="tab-bar">
-              <a class="tab-link <?= $tab === 'power' ? 'active' : '' ?>" href="bang-xep-hang.php?tab=power">Sức Mạnh</a>
-              <a class="tab-link <?= $tab === 'super_rank' ? 'active' : '' ?>" href="bang-xep-hang.php?tab=super_rank">Siêu Hạng</a>
-              <a class="tab-link <?= $tab === 'nap' ? 'active' : '' ?>" href="bang-xep-hang.php?tab=nap">Top Nạp</a>
-              <a class="tab-link <?= $tab === 'maydam' ? 'active' : '' ?>" href="bang-xep-hang.php?tab=maydam">Máy Đấm</a>
-              <a class="tab-link <?= $tab === 'whis' ? 'active' : '' ?>" href="bang-xep-hang.php?tab=whis">Thách Đấu Whis</a>
-              <a class="tab-link <?= $tab === 'sukien' ? 'active' : '' ?>" href="bang-xep-hang.php?tab=sukien">Sự Kiện</a>
-              <a class="tab-link <?= $tab === 'clan' ? 'active' : '' ?>" href="bang-xep-hang.php?tab=clan">Bang Hội</a>
+          <?php if ($tab === 'power'): ?>
+            <div class="tab-bar tab-bar-sub" aria-label="Lọc theo hành tinh">
+              <a class="tab-link<?= $genderFilter === null ? ' is-active' : '' ?>" href="bang-xep-hang.php?tab=power">Tất cả hành tinh</a>
+              <a class="tab-link<?= $genderFilter === 0 ? ' is-active' : '' ?>" href="bang-xep-hang.php?tab=power&amp;gender=0">Trái Đất</a>
+              <a class="tab-link<?= $genderFilter === 1 ? ' is-active' : '' ?>" href="bang-xep-hang.php?tab=power&amp;gender=1">Namếc</a>
+              <a class="tab-link<?= $genderFilter === 2 ? ' is-active' : '' ?>" href="bang-xep-hang.php?tab=power&amp;gender=2">Xayda</a>
             </div>
+          <?php endif; ?>
 
+          <?php if (!empty($podiumItems)): ?>
+            <div class="podium-grid" aria-label="Top 3 nổi bật">
+              <?php foreach ($podiumItems as $pItem): ?>
+                <div class="podium-card is-rank-<?= (int)$pItem['rank'] <= 3 ? (int)$pItem['rank'] : 3 ?>">
+                  <?= nro_dragon_badge((int)$pItem['rank']) ?>
+                  <div class="podium-name"><?= e($pItem['name']) ?></div>
+                  <div class="podium-sub"><?= e($pItem['sub']) ?></div>
+                  <div class="podium-score"><?= e($pItem['score']) ?></div>
+                </div>
+              <?php endforeach; ?>
+            </div>
+          <?php endif; ?>
+
+          <div class="nro-table-wrap">
             <?php if ($tab === 'power'): ?>
-              <div class="tab-bar">
-                <a class="tab-link <?= $genderFilter === null ? 'active' : '' ?>" href="bang-xep-hang.php?tab=power">Tất cả hành tinh</a>
-                <a class="tab-link <?= $genderFilter === 0 ? 'active' : '' ?>" href="bang-xep-hang.php?tab=power&amp;gender=0">Trái Đất</a>
-                <a class="tab-link <?= $genderFilter === 1 ? 'active' : '' ?>" href="bang-xep-hang.php?tab=power&amp;gender=1">Namếc</a>
-                <a class="tab-link <?= $genderFilter === 2 ? 'active' : '' ?>" href="bang-xep-hang.php?tab=power&amp;gender=2">Xayda</a>
-              </div>
               <table class="nro-table">
                 <thead>
                   <tr>
-                    <th style="width:50px;">Hạng</th>
+                    <th style="width:68px;">Hạng</th>
                     <th>Nhân vật</th>
                     <th>Hành tinh</th>
                     <th>Bang hội</th>
-                    <th>Sức mạnh</th>
-                    <th>Tiềm năng</th>
+                    <th class="col-num" style="width:190px;">Sức mạnh</th>
+                    <th class="col-num">Tiềm năng</th>
                   </tr>
                 </thead>
                 <tbody>
                   <?php if (empty($rows)): ?>
-                    <tr><td colspan="6">Chưa có dữ liệu nhân vật.</td></tr>
+                    <tr><td colspan="6" class="empty-cell">Chưa có dữ liệu nhân vật.</td></tr>
                   <?php else: ?>
-                    <?php foreach ($rows as $idx => $r): $rank = $idx + 1; ?>
+                    <?php foreach ($rows as $idx => $r): $rank = $idx + 1; $pct = min(100, max(8, round(((int)$r['power'] / $maxPower) * 100))); ?>
                       <tr>
-                        <td><span class="rank-badge <?= $rank <= 3 ? 'rank-' . $rank : '' ?>">#<?= $rank ?></span></td>
+                        <td><?= nro_dragon_badge($rank) ?></td>
                         <td><strong><?= e($r['name']) ?></strong></td>
-                        <td><?= e(gender_label($r['gender'])) ?></td>
+                        <td><span class="planet-pill <?= e(nro_planet_class((int)$r['gender'])) ?>"><?= e(gender_label($r['gender'])) ?></span></td>
                         <td><?= $r['clan_name'] !== '' ? e($r['clan_name']) : '—' ?></td>
-                        <td><strong><?= e(format_power_short($r['power'])) ?></strong> (<?= format_vn_number($r['power']) ?>)</td>
-                        <td><?= e(format_power_short($r['tiem_nang'])) ?></td>
+                        <td class="col-num">
+                          <strong><?= e(format_power_short($r['power'])) ?></strong>
+                          <span style="color:var(--ink-muted);font-size:11.5px;">(<?= format_vn_number($r['power']) ?>)</span>
+                          <div class="power-bar-track"><div class="power-bar-fill" style="width:<?= $pct ?>%;"></div></div>
+                        </td>
+                        <td class="col-num"><?= e(format_power_short($r['tiem_nang'])) ?></td>
                       </tr>
                     <?php endforeach; ?>
                   <?php endif; ?>
@@ -90,26 +170,26 @@ require __DIR__ . '/includes/portal_header.php';
               <table class="nro-table">
                 <thead>
                   <tr>
-                    <th style="width:55px;">Hạng</th>
+                    <th style="width:68px;">Hạng</th>
                     <th>Tên chiến binh</th>
-                    <th>Thắng</th>
-                    <th>Thua</th>
-                    <th>HP</th>
-                    <th>Sức đánh</th>
+                    <th class="col-num">Thắng</th>
+                    <th class="col-num">Thua</th>
+                    <th class="col-num">HP</th>
+                    <th class="col-num">Sức đánh</th>
                   </tr>
                 </thead>
                 <tbody>
                   <?php if (empty($rows)): ?>
-                    <tr><td colspan="6">Chưa có dữ liệu Siêu Hạng.</td></tr>
+                    <tr><td colspan="6" class="empty-cell">Chưa có dữ liệu Siêu Hạng.</td></tr>
                   <?php else: ?>
                     <?php foreach ($rows as $r): ?>
                       <tr>
-                        <td><span class="rank-badge <?= $r['rank'] <= 3 ? 'rank-' . $r['rank'] : '' ?>">#<?= (int)$r['rank'] ?></span></td>
+                        <td><?= nro_dragon_badge((int)$r['rank']) ?></td>
                         <td><strong><?= e($r['name']) ?></strong></td>
-                        <td><?= format_vn_number($r['win']) ?></td>
-                        <td><?= format_vn_number($r['lose']) ?></td>
-                        <td><?= format_vn_number($r['hp']) ?></td>
-                        <td><?= format_vn_number($r['dame']) ?></td>
+                        <td class="col-num"><?= format_vn_number($r['win']) ?></td>
+                        <td class="col-num"><?= format_vn_number($r['lose']) ?></td>
+                        <td class="col-num"><?= format_vn_number($r['hp']) ?></td>
+                        <td class="col-num"><?= format_vn_number($r['dame']) ?></td>
                       </tr>
                     <?php endforeach; ?>
                   <?php endif; ?>
@@ -120,26 +200,26 @@ require __DIR__ . '/includes/portal_header.php';
               <table class="nro-table">
                 <thead>
                   <tr>
-                    <th style="width:50px;">Hạng</th>
+                    <th style="width:68px;">Hạng</th>
                     <th>Chiến binh</th>
                     <th>VIP</th>
-                    <th>Tổng nạp</th>
-                    <th>VNĐ</th>
-                    <th>Thỏi vàng</th>
+                    <th class="col-num">Tổng nạp</th>
+                    <th class="col-num">VNĐ</th>
+                    <th class="col-num">Thỏi vàng</th>
                   </tr>
                 </thead>
                 <tbody>
                   <?php if (empty($rows)): ?>
-                    <tr><td colspan="6">Chưa có dữ liệu Top Nạp.</td></tr>
+                    <tr><td colspan="6" class="empty-cell">Chưa có dữ liệu Top Nạp.</td></tr>
                   <?php else: ?>
                     <?php foreach ($rows as $idx => $r): $rank = $idx + 1; ?>
                       <tr>
-                        <td><span class="rank-badge <?= $rank <= 3 ? 'rank-' . $rank : '' ?>">#<?= $rank ?></span></td>
+                        <td><?= nro_dragon_badge($rank) ?></td>
                         <td><strong><?= e($r['display_name']) ?></strong></td>
-                        <td>VIP <?= (int)$r['vip'] ?></td>
-                        <td><strong><?= format_vn_number($r['tongnap']) ?></strong></td>
-                        <td><?= format_vn_number($r['vnd']) ?></td>
-                        <td><?= format_vn_number($r['thoi_vang']) ?></td>
+                        <td><span class="rank-badge" style="background:var(--gold-trim);color:var(--wood-dark);">VIP <?= (int)$r['vip'] ?></span></td>
+                        <td class="col-num"><strong><?= format_vn_number($r['tongnap']) ?></strong></td>
+                        <td class="col-num"><?= format_vn_number($r['vnd']) ?></td>
+                        <td class="col-num"><?= format_vn_number($r['thoi_vang']) ?></td>
                       </tr>
                     <?php endforeach; ?>
                   <?php endif; ?>
@@ -150,24 +230,24 @@ require __DIR__ . '/includes/portal_header.php';
               <table class="nro-table">
                 <thead>
                   <tr>
-                    <th style="width:50px;">Hạng</th>
+                    <th style="width:68px;">Hạng</th>
                     <th>Nhân vật</th>
                     <th>Hành tinh</th>
-                    <th>Điểm máy đấm</th>
-                    <th>Tổng sát thương</th>
+                    <th class="col-num">Điểm máy đấm</th>
+                    <th class="col-num">Tổng sát thương</th>
                   </tr>
                 </thead>
                 <tbody>
                   <?php if (empty($rows)): ?>
-                    <tr><td colspan="5">Chưa có dữ liệu Máy Đấm.</td></tr>
+                    <tr><td colspan="5" class="empty-cell">Chưa có dữ liệu Máy Đấm.</td></tr>
                   <?php else: ?>
                     <?php foreach ($rows as $idx => $r): $rank = $idx + 1; ?>
                       <tr>
-                        <td><span class="rank-badge <?= $rank <= 3 ? 'rank-' . $rank : '' ?>">#<?= $rank ?></span></td>
+                        <td><?= nro_dragon_badge($rank) ?></td>
                         <td><strong><?= e($r['name']) ?></strong></td>
-                        <td><?= e(gender_label((int)$r['gender'])) ?></td>
-                        <td><strong><?= format_vn_number($r['point_maydam']) ?></strong></td>
-                        <td><?= format_vn_number($r['total_damage_maydam']) ?></td>
+                        <td><span class="planet-pill <?= e(nro_planet_class((int)$r['gender'])) ?>"><?= e(gender_label((int)$r['gender'])) ?></span></td>
+                        <td class="col-num"><strong><?= format_vn_number($r['point_maydam']) ?></strong></td>
+                        <td class="col-num"><?= format_vn_number($r['total_damage_maydam']) ?></td>
                       </tr>
                     <?php endforeach; ?>
                   <?php endif; ?>
@@ -178,22 +258,22 @@ require __DIR__ . '/includes/portal_header.php';
               <table class="nro-table">
                 <thead>
                   <tr>
-                    <th style="width:50px;">Hạng</th>
+                    <th style="width:68px;">Hạng</th>
                     <th>Nhân vật</th>
                     <th>Hành tinh</th>
-                    <th>Cấp Thách Đấu Whis</th>
+                    <th class="col-num">Cấp Thách Đấu Whis</th>
                   </tr>
                 </thead>
                 <tbody>
                   <?php if (empty($rows)): ?>
-                    <tr><td colspan="4">Chưa có dữ liệu Thách Đấu Whis.</td></tr>
+                    <tr><td colspan="4" class="empty-cell">Chưa có dữ liệu Thách Đấu Whis.</td></tr>
                   <?php else: ?>
                     <?php foreach ($rows as $idx => $r): $rank = $idx + 1; ?>
                       <tr>
-                        <td><span class="rank-badge <?= $rank <= 3 ? 'rank-' . $rank : '' ?>">#<?= $rank ?></span></td>
+                        <td><?= nro_dragon_badge($rank) ?></td>
                         <td><strong><?= e($r['name']) ?></strong></td>
-                        <td><?= e(gender_label((int)$r['gender'])) ?></td>
-                        <td><strong>Cấp <?= format_vn_number($r['thachdauwhis']) ?></strong></td>
+                        <td><span class="planet-pill <?= e(nro_planet_class((int)$r['gender'])) ?>"><?= e(gender_label((int)$r['gender'])) ?></span></td>
+                        <td class="col-num"><strong>Cấp <?= format_vn_number($r['thachdauwhis']) ?></strong></td>
                       </tr>
                     <?php endforeach; ?>
                   <?php endif; ?>
@@ -204,24 +284,24 @@ require __DIR__ . '/includes/portal_header.php';
               <table class="nro-table">
                 <thead>
                   <tr>
-                    <th style="width:50px;">Hạng</th>
+                    <th style="width:68px;">Hạng</th>
                     <th>Nhân vật</th>
                     <th>Hành tinh</th>
-                    <th>Điểm Sự Kiện</th>
-                    <th>SK1 / SK2</th>
+                    <th class="col-num">Điểm Sự Kiện</th>
+                    <th class="col-num">SK1 / SK2</th>
                   </tr>
                 </thead>
                 <tbody>
                   <?php if (empty($rows)): ?>
-                    <tr><td colspan="5">Chưa có dữ liệu Sự Kiện.</td></tr>
+                    <tr><td colspan="5" class="empty-cell">Chưa có dữ liệu Sự Kiện.</td></tr>
                   <?php else: ?>
                     <?php foreach ($rows as $idx => $r): $rank = $idx + 1; ?>
                       <tr>
-                        <td><span class="rank-badge <?= $rank <= 3 ? 'rank-' . $rank : '' ?>">#<?= $rank ?></span></td>
+                        <td><?= nro_dragon_badge($rank) ?></td>
                         <td><strong><?= e($r['name']) ?></strong></td>
-                        <td><?= e(gender_label((int)$r['gender'])) ?></td>
-                        <td><strong><?= format_vn_number($r['point_sukien']) ?></strong></td>
-                        <td><?= format_vn_number($r['point_sukien1']) ?> / <?= format_vn_number($r['point_sukien2']) ?></td>
+                        <td><span class="planet-pill <?= e(nro_planet_class((int)$r['gender'])) ?>"><?= e(gender_label((int)$r['gender'])) ?></span></td>
+                        <td class="col-num"><strong><?= format_vn_number($r['point_sukien']) ?></strong></td>
+                        <td class="col-num"><?= format_vn_number($r['point_sukien1']) ?> / <?= format_vn_number($r['point_sukien2']) ?></td>
                       </tr>
                     <?php endforeach; ?>
                   <?php endif; ?>
@@ -232,24 +312,24 @@ require __DIR__ . '/includes/portal_header.php';
               <table class="nro-table">
                 <thead>
                   <tr>
-                    <th style="width:50px;">Hạng</th>
+                    <th style="width:68px;">Hạng</th>
                     <th>Bang hội</th>
-                    <th>Cấp độ</th>
-                    <th>Thành viên</th>
-                    <th>Điểm sức mạnh</th>
+                    <th class="col-num">Cấp độ</th>
+                    <th class="col-num">Thành viên</th>
+                    <th class="col-num">Điểm sức mạnh</th>
                   </tr>
                 </thead>
                 <tbody>
                   <?php if (empty($rows)): ?>
-                    <tr><td colspan="5">Chưa có dữ liệu Bang Hội.</td></tr>
+                    <tr><td colspan="5" class="empty-cell">Chưa có dữ liệu Bang Hội.</td></tr>
                   <?php else: ?>
                     <?php foreach ($rows as $idx => $r): $rank = $idx + 1; ?>
                       <tr>
-                        <td><span class="rank-badge <?= $rank <= 3 ? 'rank-' . $rank : '' ?>">#<?= $rank ?></span></td>
+                        <td><?= nro_dragon_badge($rank) ?></td>
                         <td><strong><?= e($r['name']) ?></strong></td>
-                        <td>Lv.<?= (int)$r['level'] ?></td>
-                        <td><?= (int)$r['member_count'] ?> / <?= (int)$r['max_member'] ?></td>
-                        <td><strong><?= format_vn_number($r['power_point']) ?></strong></td>
+                        <td class="col-num">Lv.<?= (int)$r['level'] ?></td>
+                        <td class="col-num"><?= (int)$r['member_count'] ?> / <?= (int)$r['max_member'] ?></td>
+                        <td class="col-num"><strong><?= format_vn_number($r['power_point']) ?></strong></td>
                       </tr>
                     <?php endforeach; ?>
                   <?php endif; ?>
@@ -258,5 +338,6 @@ require __DIR__ . '/includes/portal_header.php';
             <?php endif; ?>
           </div>
         </div>
+      </section>
 <?php
 require __DIR__ . '/includes/portal_footer.php';

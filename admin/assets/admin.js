@@ -1,0 +1,2159 @@
+(function () {
+  'use strict';
+
+  var CFG = window.NRO_ADMIN || { csrf: '', adminId: 0, adminUser: 'Admin' };
+  var VIEW_TITLES = {
+    overview: 'Tổng Quan & Live Ops',
+    bosses: 'Quản Lý Boss & Kéo Map',
+    events: 'Sự Kiện & Danh Hiệu',
+    push: 'Push Đồ Live',
+    players: 'Nhân Vật & Túi Đồ',
+    accounts: 'Tài Khoản & Quyền Admin',
+    scan: 'Quét & Thu Hồi Đồ Toàn Server',
+    giftcodes: 'Quản Lý Giftcode',
+    topups: 'Nạp Tiền & Webhook Tự Động',
+    logs: 'Nhật Ký Hoạt Động Admin'
+  };
+
+  var state = {
+    view: 'overview',
+    selectedPlayer: null,
+    selectedItem: null,
+    selectedItemDefaults: [],
+    selectedItemSource: '',
+    itemInfoSeq: 0,
+    gcInfoSeq: 0,
+    options: [],
+    pushDraftOpt: null,
+    pushHistory: [],
+    giftcodes: [],
+    gcSelectedItem: null,
+    gcSelectedItemDefaults: [],
+    gcOptions: [],
+    gcDraftOpt: null,
+    gcEditingIndex: -1,
+    gcPreviewItems: [],
+    ovBosses: { online: false, stats: { total: 0, alive_on_map: 0, resting: 0, ratio_reward: 10 }, rows: [] },
+    onlinePlayers: [],
+    bossesData: { bridge_online: false, stats: { total: 0, alive_on_map: 0, resting: 0, ratio_reward: 10 }, spawnable: [], rows: [] },
+    pullTargetBoss: null,
+    eventsTab: 'server-events',
+    eventsConfig: { definitions: [], events: {}, path: '', updated_at: '', bridge_synced: false },
+    badges: [],
+    badgeOptions: [],
+    badgeDraftOpt: null,
+    badgeSelectedItem: null
+  };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
+  function fmt(n) { return Number(n || 0).toLocaleString('vi-VN'); }
+
+  function iconHtml(iconId, itemId, sizeClass) {
+    var src = (iconId && Number(iconId) > 0)
+      ? 'icon.php?id=' + Number(iconId)
+      : 'icon.php?item_id=' + Number(itemId || 0);
+    return '<img class="item-icon ' + (sizeClass || '') + '" src="' + src + '" alt="" loading="lazy">';
+  }
+
+  function optionLabel(tpl, param) {
+    return String(tpl || 'Option').replace(/#/g, String(param));
+  }
+
+  function planetLabel(g) {
+    if (g === 1) return '<span class="badge badge-ok">Namếc</span>';
+    if (g === 2) return '<span class="badge badge-err">Xayda</span>';
+    return '<span class="badge badge-info">Trái Đất</span>';
+  }
+
+  function toast(msg, type) {
+    var stack = document.getElementById('toastStack');
+    var el = document.createElement('div');
+    el.className = 'toast ' + (type === 'err' ? 'is-err' : 'is-ok');
+    el.textContent = msg;
+    stack.appendChild(el);
+    setTimeout(function () { el.remove(); }, 4400);
+  }
+
+  async function apiGet(action, params) {
+    var qs = new URLSearchParams(Object.assign({ action: action }, params || {}));
+    var res = await fetch('api.php?' + qs.toString(), { credentials: 'same-origin' });
+    return res.json();
+  }
+
+  async function apiPost(action, body) {
+    var res = await fetch('api.php?action=' + encodeURIComponent(action), {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': CFG.csrf
+      },
+      body: JSON.stringify(Object.assign({ action: action }, body || {}))
+    });
+    return res.json();
+  }
+
+  function debounce(fn, ms) {
+    var t;
+    return function () {
+      var args = arguments;
+      clearTimeout(t);
+      t = setTimeout(function () { fn.apply(null, args); }, ms);
+    };
+  }
+
+  function dbDateToInput(dbStr) {
+    var s = String(dbStr || '').trim().replace(' ', 'T');
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)) return s + ':00';
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(s)) return s.slice(0, 19);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s + 'T23:59:59';
+    return '2037-12-31T17:00:00';
+  }
+
+  function inputToDbDate(inpVal) {
+    var s = String(inpVal || '').trim().replace('T', ' ');
+    if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(s)) return s + ':00';
+    if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(s)) return s.slice(0, 19);
+    return s;
+  }
+
+  function formatLocalDatetimeInput(d) {
+    function pad(x) { return String(x).padStart(2, '0'); }
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
+      + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  }
+
+  // Navigation
+  function switchView(view) {
+    state.view = view;
+    document.querySelectorAll('.nav-btn').forEach(function (b) {
+      b.classList.toggle('is-active', b.dataset.view === view);
+    });
+    document.querySelectorAll('.view-panel').forEach(function (p) {
+      p.classList.toggle('is-active', p.id === 'view-' + view);
+    });
+    document.getElementById('topbarTitle').textContent = VIEW_TITLES[view] || view;
+    if (view === 'overview') loadOverview();
+    if (view === 'bosses') loadBosses();
+    if (view === 'events') {
+      if (state.eventsTab === 'badges') loadBadges();
+      else loadEvents();
+    }
+    if (view === 'push') renderPushPreview();
+    if (view === 'players') loadPlayers();
+    if (view === 'accounts') loadAccounts();
+    if (view === 'giftcodes') { loadGiftcodes(); resolveGiftcodeJson(true); }
+    if (view === 'topups') loadTopups();
+    if (view === 'logs') loadLogs();
+  }
+
+  document.querySelectorAll('.nav-btn').forEach(function (b) {
+    b.addEventListener('click', function () { switchView(b.dataset.view); });
+  });
+  document.querySelectorAll('[data-jump-view]').forEach(function (b) {
+    b.addEventListener('click', function () { switchView(b.dataset.jumpView); });
+  });
+  document.getElementById('btnRefreshAll').addEventListener('click', function () { switchView(state.view); });
+
+  function updateBridgeUi(bridge, server) {
+    var pill = document.getElementById('bridgePill');
+    var txt = document.getElementById('bridgePillText');
+    var pushBadge = document.getElementById('pushModeBadge');
+    var meta = document.getElementById('liveServerMeta');
+    if (bridge && bridge.online) {
+      pill.className = 'bridge-pill is-online';
+      txt.textContent = 'Live Bridge Online' + (server ? ' · ' + (server.online_players || 0) + ' online' : '');
+      if (pushBadge) { pushBadge.className = 'badge badge-ok'; pushBadge.textContent = 'Live RAM sẵn sàng'; }
+      if (meta && server) {
+        meta.className = 'badge badge-ok';
+        meta.textContent = 'RAM ' + (server.ram_used_mb || 0) + '/' + (server.ram_max_mb || 0) + 'MB · ' + (server.uptime || '');
+      }
+    } else {
+      pill.className = 'bridge-pill is-offline';
+      txt.textContent = 'DB Mode (Bridge Offline)';
+      if (pushBadge) { pushBadge.className = 'badge badge-warn'; pushBadge.textContent = 'Ghi DB trực tiếp'; }
+      if (meta) { meta.className = 'badge badge-warn'; meta.textContent = 'Java Server chưa bật Bridge'; }
+    }
+  }
+
+  // 1. OVERVIEW
+  async function loadOverview() {
+    var data = await apiGet('overview');
+    if (!data.ok) { toast(data.message || 'Lỗi tải tổng quan', 'err'); return; }
+    updateBridgeUi(data.bridge, data.server);
+    var s = data.stats;
+    document.getElementById('statsGrid').innerHTML = [
+      { label: 'Tổng tài khoản', val: fmt(s.accounts), cls: '' },
+      { label: 'Tổng nhân vật', val: fmt(s.players), cls: 'is-ok' },
+      { label: 'Tổng nạp (VNĐ)', val: fmt(s.total_nap) + 'đ', cls: 'is-accent' },
+      { label: 'Admin / Bị khóa', val: s.admins + ' / ' + s.banned, cls: '' }
+    ].map(function (c) {
+      return '<div class="stat-card"><div class="stat-label">' + esc(c.label) + '</div><div class="stat-value ' + c.cls + '">' + esc(c.val) + '</div></div>';
+    }).join('');
+
+    var topBody = document.getElementById('ovTopPlayers');
+    topBody.innerHTML = (data.top_players || []).length
+      ? data.top_players.map(function (p) {
+          return '<tr><td><strong>' + esc(p.name) + '</strong> <span style="color:var(--ink-muted);font-size:11.5px;">#' + p.id + '</span></td>'
+            + '<td class="col-num">' + fmt(p.power) + '</td>'
+            + '<td class="col-num"><button type="button" class="btn btn-sm btn-primary" data-quick-push="' + p.id + '" data-quick-name="' + esc(p.name) + '">Push Đồ</button></td></tr>';
+        }).join('')
+      : '<tr><td colspan="3" class="empty-row">Chưa có dữ liệu.</td></tr>';
+
+    topBody.querySelectorAll('[data-quick-push]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        selectPlayer({ id: Number(btn.dataset.quickPush), name: btn.dataset.quickName });
+        switchView('push');
+      });
+    });
+
+    var onlineList = (data.server && data.server.online_list) ? data.server.online_list : [];
+    state.onlinePlayers = onlineList;
+    var onlineBody = document.getElementById('ovOnlineList');
+    onlineBody.innerHTML = onlineList.length
+      ? onlineList.map(function (op) {
+          var mapText = op.map_name
+            ? esc(op.map_name)
+            : ('Map ' + (op.map_id != null ? op.map_id : '?'));
+          return '<tr><td class="num">#' + op.id + '</td><td><strong>' + esc(op.name) + '</strong></td>'
+            + '<td class="num">' + mapText + ' (Khu ' + (op.zone_id != null ? op.zone_id : 0) + ')</td>'
+            + '<td><button type="button" class="btn btn-sm btn-primary" data-quick-push="' + op.id + '" data-quick-name="' + esc(op.name) + '">Push Live</button></td></tr>';
+        }).join('')
+      : '<tr><td colspan="4" class="empty-row">Chưa có người chơi online hoặc Java Live Bridge đang tắt.</td></tr>';
+
+    onlineBody.querySelectorAll('[data-quick-push]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        selectPlayer({ id: Number(btn.dataset.quickPush), name: btn.dataset.quickName });
+        switchView('push');
+      });
+    });
+
+    renderOverviewEvents(data.events || null);
+
+    var bossesObj = data.bosses || { online: false, stats: { total: 0, alive_on_map: 0, resting: 0, ratio_reward: 10 }, rows: [] };
+    state.ovBosses = {
+      online: Boolean(bossesObj.online),
+      stats: bossesObj.stats || { total: 0, alive_on_map: 0, resting: 0, ratio_reward: 10 },
+      rows: Array.isArray(bossesObj.rows) ? bossesObj.rows : []
+    };
+    renderOverviewBosses();
+  }
+
+  function formatBossStatusBadge(b) {
+    if (b.is_on_map) {
+      return '<span class="badge badge-ok">ALIVE</span>';
+    }
+    var sec = Number(b.rest_left_sec || 0);
+    if (sec > 0) {
+      return '<span class="badge badge-warn">REST ' + sec + 's</span>';
+    }
+    return '<span class="badge badge-muted">' + esc(b.status || 'REST') + '</span>';
+  }
+
+  function formatBossHpCell(b) {
+    var hp = Number(b.hp || 0);
+    var hpMax = Number(b.hp_max || 0);
+    var pct = hpMax > 0 ? Math.max(0, Math.min(100, Math.round((hp / hpMax) * 100))) : 0;
+    var fillCls = pct <= 20 ? 'is-low' : (pct <= 50 ? 'is-mid' : '');
+    return '<div class="hp-cell">'
+      + '<div class="hp-nums"><span>' + fmt(hp) + ' / ' + fmt(hpMax) + '</span><small>' + pct + '%</small></div>'
+      + '<div class="hp-bar"><div class="hp-bar-fill ' + fillCls + '" style="width:' + pct + '%;"></div></div>'
+      + '</div>';
+  }
+
+  function formatBossNameCell(b) {
+    var lv = Number(b.level || 1);
+    var maxLv = Number(b.max_level || 1);
+    var lvText = maxLv > 1 ? ('Lv ' + lv + '/' + maxLv) : ('Lv ' + lv);
+    return '<div class="boss-name-main"><span>' + esc(b.name || ('Boss #' + b.boss_id)) + '</span>'
+      + '<span class="boss-lv-pill">' + lvText + '</span></div>'
+      + (b.boss_id != null ? '<div class="boss-sub-meta">ID #' + b.boss_id + '</div>' : '');
+  }
+
+  function formatBossLocationCell(b) {
+    if (b.is_on_map && Number(b.map_id) >= 0) {
+      var extra = 'Khu ' + (b.zone_id != null ? b.zone_id : 0);
+      if (b.x != null && b.y != null) extra += ' · (' + b.x + ', ' + b.y + ')';
+      if (Number(b.players_in_zone || 0) > 0) extra += ' · ' + b.players_in_zone + ' người';
+      return '<div><strong>' + esc(b.map_name || ('Map #' + b.map_id)) + '</strong> <span class="num" style="color:var(--ink-muted);font-size:11.5px;">#' + b.map_id + '</span></div>'
+        + '<div class="boss-sub-meta">' + esc(extra) + '</div>';
+    }
+    return '<div style="color:var(--ink-muted);">' + esc(b.map_name || 'Chưa xuất hiện') + '</div>'
+      + (b.default_maps ? '<div class="boss-sub-meta">Map: ' + esc(b.default_maps) + '</div>' : '');
+  }
+
+  function renderOverviewEvents(evData) {
+    var metaEl = document.getElementById('ovEventsSyncMeta');
+    var box = document.getElementById('ovEventsBadges');
+    if (!metaEl || !box) return;
+    if (!evData || !evData.events) {
+      metaEl.className = 'badge badge-muted';
+      metaEl.textContent = 'Không có dữ liệu';
+      box.innerHTML = '<span style="color:var(--ink-muted);font-size:12.5px;">Không đọc được cấu hình sự kiện.</span>';
+      return;
+    }
+    var defs = Array.isArray(evData.definitions) ? evData.definitions : [];
+    var evMap = evData.events || {};
+    var activeCount = Number(evData.active_count != null ? evData.active_count : 0);
+    var totalCount = Number(evData.total_count != null ? evData.total_count : defs.length);
+    if (activeCount > 0) {
+      metaEl.className = 'badge badge-ok';
+      metaEl.textContent = 'Đang bật ' + activeCount + '/' + totalCount + ' sự kiện';
+    } else {
+      metaEl.className = 'badge badge-muted';
+      metaEl.textContent = '0/' + totalCount + ' sự kiện đang bật';
+    }
+    box.innerHTML = defs.map(function (d) {
+      var on = Boolean(evMap[d.key]);
+      return '<span class="event-chip ' + (on ? 'is-on' : 'is-off') + '" title="' + esc(d.desc || d.key) + '">'
+        + '<span class="dot"></span>'
+        + '<span>' + esc(d.label || d.key) + '</span>'
+        + '<span style="font-size:10.5px;opacity:0.85;">(' + (on ? 'BẬT' : 'TẮT') + ')</span>'
+        + '</span>';
+    }).join('');
+  }
+
+  function renderOverviewBosses() {
+    var pillsEl = document.getElementById('ovBossKpiPills');
+    var bannerEl = document.getElementById('ovBossOfflineBanner');
+    var tb = document.getElementById('ovBossTableBody');
+    if (!pillsEl || !tb) return;
+
+    var info = state.ovBosses;
+    var st = info.stats || {};
+    pillsEl.innerHTML = ''
+      + '<span class="kpi-pill">Tổng Boss <strong>' + fmt(st.total) + '</strong></span>'
+      + '<span class="kpi-pill is-alive">Đang trên Map <strong>' + fmt(st.alive_on_map) + '</strong></span>'
+      + '<span class="kpi-pill is-rest">Đang nghỉ <strong>' + fmt(st.resting) + '</strong></span>'
+      + '<span class="kpi-pill is-drop">Drop% <strong>' + fmt(st.ratio_reward != null ? st.ratio_reward : 10) + '%</strong></span>';
+
+    if (bannerEl) {
+      bannerEl.style.display = info.online ? 'none' : 'flex';
+    }
+
+    if (!info.online) {
+      tb.innerHTML = '<tr><td colspan="8" class="empty-row">Java Live Bridge đang tắt — dữ liệu Boss Live sẽ tự hiển thị khi Server Java hoạt động.</td></tr>';
+      return;
+    }
+
+    var q = (document.getElementById('ovBossSearch').value || '').trim().toLowerCase();
+    var stFilter = document.getElementById('ovBossState').value || 'all';
+    var filtered = (info.rows || []).filter(function (b) {
+      if (stFilter === 'alive' && !b.is_on_map) return false;
+      if (stFilter === 'rest' && b.is_on_map) return false;
+      if (q) {
+        var hay = [b.name, b.group, b.map_name, b.target_name, b.boss_id].join(' ').toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+
+    if (!filtered.length) {
+      tb.innerHTML = '<tr><td colspan="8" class="empty-row">Không có Boss nào khớp bộ lọc hiện tại.</td></tr>';
+      return;
+    }
+
+    tb.innerHTML = filtered.map(function (b) {
+      var pullDisabled = b.is_on_map ? '' : ' disabled title="Boss đang nghỉ, chưa ở trên bản đồ"';
+      return '<tr>'
+        + '<td>' + formatBossNameCell(b) + '</td>'
+        + '<td><span class="badge badge-muted">' + esc(b.group || '—') + '</span></td>'
+        + '<td>' + formatBossStatusBadge(b) + '</td>'
+        + '<td>' + formatBossHpCell(b) + '</td>'
+        + '<td class="col-num">' + fmt(b.dame) + '</td>'
+        + '<td>' + formatBossLocationCell(b) + '</td>'
+        + '<td>' + (b.target_name ? '<strong>' + esc(b.target_name) + '</strong>' : '<span style="color:var(--ink-muted);">—</span>') + '</td>'
+        + '<td><button type="button" class="btn btn-sm btn-primary" data-ov-pull="' + b.uid + '"' + pullDisabled + '>Kéo Player</button></td>'
+        + '</tr>';
+    }).join('');
+
+    tb.querySelectorAll('[data-ov-pull]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var uid = Number(btn.dataset.ovPull);
+        var boss = (info.rows || []).find(function (r) { return Number(r.uid) === uid; });
+        if (boss) openPullBossModal(boss);
+      });
+    });
+  }
+
+  document.getElementById('ovBossSearch').addEventListener('input', debounce(renderOverviewBosses, 120));
+  document.getElementById('ovBossState').addEventListener('change', renderOverviewBosses);
+
+  // 1B. BOSSES & PULL MAP
+  async function loadBosses() {
+    var q = (document.getElementById('bossSearchInput').value || '').trim();
+    var stFilter = document.getElementById('bossStateFilter').value || 'all';
+    var data = await apiGet('bosses_list', { q: q, state: stFilter });
+    if (!data.ok) {
+      toast(data.message || 'Lỗi tải danh sách Boss', 'err');
+      return;
+    }
+    var st = data.stats || { total: 0, alive_on_map: 0, resting: 0, ratio_reward: 10 };
+    var rows = Array.isArray(data.rows) ? data.rows : [];
+    var spawnable = Array.isArray(data.spawnable) ? data.spawnable : [];
+    state.bossesData = {
+      bridge_online: Boolean(data.bridge_online),
+      stats: st,
+      spawnable: spawnable,
+      rows: rows
+    };
+    if (Array.isArray(data.online_players)) {
+      state.onlinePlayers = data.online_players;
+    }
+
+    document.getElementById('bossStatsGrid').innerHTML = [
+      { label: 'Tổng Boss', val: fmt(st.total), cls: '' },
+      { label: 'Đang trên Map', val: fmt(st.alive_on_map), cls: 'is-ok' },
+      { label: 'Đang nghỉ', val: fmt(st.resting), cls: 'is-accent' },
+      { label: 'Tỉ lệ Drop%', val: fmt(st.ratio_reward != null ? st.ratio_reward : 10) + '%', cls: '' }
+    ].map(function (c) {
+      return '<div class="stat-card"><div class="stat-label">' + esc(c.label) + '</div><div class="stat-value ' + c.cls + '">' + esc(c.val) + '</div></div>';
+    }).join('');
+
+    var ratioInp = document.getElementById('bossRatioInput');
+    if (ratioInp && st.ratio_reward != null) {
+      ratioInp.value = String(st.ratio_reward);
+    }
+
+    var banner = document.getElementById('bossOfflineBanner');
+    if (banner) {
+      banner.style.display = data.bridge_online ? 'none' : 'flex';
+      if (!data.bridge_online && data.message) {
+        var span = banner.querySelector('span');
+        if (span) span.textContent = data.message;
+      }
+    }
+
+    var spawnSel = document.getElementById('spawnBossSelect');
+    if (spawnSel) {
+      if (spawnable.length) {
+        spawnSel.innerHTML = spawnable.map(function (s) {
+          return '<option value="' + s.boss_id + '">' + esc(s.label) + ' (ID: ' + s.boss_id + ')</option>';
+        }).join('');
+      } else {
+        spawnSel.innerHTML = '<option value="">-- Live Bridge chưa bật (không có danh mục) --</option>';
+      }
+    }
+
+    var tb = document.getElementById('bossesTableBody');
+    if (!data.bridge_online) {
+      tb.innerHTML = '<tr><td colspan="8" class="empty-row">Java Live Bridge đang tắt — hãy khởi động Server Java có Live Bridge để quản lý Boss trực tiếp.</td></tr>';
+      return;
+    }
+    if (!rows.length) {
+      tb.innerHTML = '<tr><td colspan="8" class="empty-row">Không tìm thấy Boss nào phù hợp bộ lọc.</td></tr>';
+      return;
+    }
+
+    tb.innerHTML = rows.map(function (b) {
+      var offDis = b.is_on_map ? '' : ' disabled';
+      return '<tr>'
+        + '<td>' + formatBossNameCell(b) + '</td>'
+        + '<td><span class="badge badge-muted">' + esc(b.group || '—') + '</span></td>'
+        + '<td>' + formatBossStatusBadge(b) + '</td>'
+        + '<td>' + formatBossHpCell(b) + '</td>'
+        + '<td class="col-num">' + fmt(b.dame) + '</td>'
+        + '<td>' + formatBossLocationCell(b) + '</td>'
+        + '<td>' + (b.target_name ? '<strong>' + esc(b.target_name) + '</strong>' : '<span style="color:var(--ink-muted);">—</span>') + '</td>'
+        + '<td><div class="boss-actions">'
+          + '<button type="button" class="btn btn-sm btn-primary" data-boss-pull="' + b.uid + '"' + offDis + '>Kéo Player</button>'
+          + '<button type="button" class="btn btn-sm btn-ok" data-boss-cmd="respawn" data-boss-uid="' + b.uid + '">Hồi sinh</button>'
+          + '<button type="button" class="btn btn-sm" data-boss-cmd="heal" data-boss-uid="' + b.uid + '"' + offDis + '>Full HP</button>'
+          + '<button type="button" class="btn btn-sm" data-boss-tp="' + b.uid + '">Chuyển Map</button>'
+          + '<button type="button" class="btn btn-sm btn-danger" data-boss-cmd="leave" data-boss-uid="' + b.uid + '"' + offDis + '>Thu hồi</button>'
+        + '</div></td>'
+        + '</tr>';
+    }).join('');
+
+    tb.querySelectorAll('[data-boss-pull]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var uid = Number(btn.dataset.bossPull);
+        var boss = rows.find(function (r) { return Number(r.uid) === uid; });
+        if (boss) openPullBossModal(boss);
+      });
+    });
+
+    tb.querySelectorAll('[data-boss-cmd]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        var cmd = btn.dataset.bossCmd;
+        var uid = Number(btn.dataset.bossUid);
+        if (cmd === 'leave' && !confirm('Thu hồi Boss này rời khỏi bản đồ về trạng thái nghỉ?')) return;
+        btn.disabled = true;
+        var res = await apiPost('boss_action', { cmd: cmd, uid: uid });
+        btn.disabled = false;
+        toast(res.message || (res.ok ? 'Thành công!' : 'Thao tác thất bại'), res.ok ? 'ok' : 'err');
+        if (res.ok) loadBosses();
+      });
+    });
+
+    tb.querySelectorAll('[data-boss-tp]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var uid = Number(btn.dataset.bossTp);
+        var boss = rows.find(function (r) { return Number(r.uid) === uid; });
+        if (!boss) return;
+        document.getElementById('tpBossUid').value = String(boss.uid);
+        document.getElementById('tpBossTitle').textContent = 'Chuyển Map Boss: ' + (boss.name || ('#' + boss.boss_id));
+        document.getElementById('tpBossMapId').value = (boss.map_id != null && Number(boss.map_id) >= 0) ? String(boss.map_id) : '';
+        document.getElementById('tpBossZoneId').value = (boss.zone_id != null && Number(boss.zone_id) >= 0) ? String(boss.zone_id) : '0';
+        document.getElementById('tpBossAnnounce').checked = true;
+        document.getElementById('teleportBossModal').classList.add('is-open');
+      });
+    });
+  }
+
+  document.getElementById('btnBossSearch').addEventListener('click', loadBosses);
+  document.getElementById('bossStateFilter').addEventListener('change', loadBosses);
+  document.getElementById('bossSearchInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); loadBosses(); }
+  });
+
+  document.getElementById('btnBossSaveRatio').addEventListener('click', async function () {
+    var ratio = Number(document.getElementById('bossRatioInput').value || 10);
+    if (isNaN(ratio) || ratio < 0 || ratio > 100) {
+      toast('Tỉ lệ Drop% phải nằm trong khoảng 0 - 100.', 'err');
+      return;
+    }
+    var res = await apiPost('boss_action', { cmd: 'set_ratio', ratio_reward: ratio });
+    toast(res.message || (res.ok ? 'Đã lưu Drop%' : 'Lỗi lưu Drop%'), res.ok ? 'ok' : 'err');
+    if (res.ok) loadBosses();
+  });
+
+  document.getElementById('btnBossRespawnAll').addEventListener('click', async function () {
+    if (!confirm('Hồi sinh đồng loạt tất cả Boss Thế Giới đang nghỉ và phát thông báo toàn server?')) return;
+    var btn = this;
+    btn.disabled = true;
+    var res = await apiPost('boss_action', { cmd: 'respawn_all_rest', announce: true });
+    btn.disabled = false;
+    toast(res.message || (res.ok ? 'Đã hồi sinh tất cả Boss' : 'Thất bại'), res.ok ? 'ok' : 'err');
+    if (res.ok) loadBosses();
+  });
+
+  document.getElementById('btnBossOpenSpawn').addEventListener('click', function () {
+    if (!state.bossesData.bridge_online) {
+      toast('Java Live Bridge đang tắt — không thể triệu hồi Boss mới.', 'err');
+      return;
+    }
+    document.getElementById('spawnBossCount').value = '1';
+    document.getElementById('spawnBossMapId').value = '';
+    document.getElementById('spawnBossZoneId').value = '';
+    document.getElementById('spawnBossModal').classList.add('is-open');
+  });
+
+  document.getElementById('spawnBossClose').addEventListener('click', function () {
+    document.getElementById('spawnBossModal').classList.remove('is-open');
+  });
+
+  document.getElementById('btnSpawnBossSubmit').addEventListener('click', async function () {
+    var bossId = Number(document.getElementById('spawnBossSelect').value || 0);
+    var count = Math.max(1, Math.min(10, Number(document.getElementById('spawnBossCount').value || 1)));
+    if (!bossId) {
+      toast('Vui lòng chọn loại Boss cần triệu hồi.', 'err');
+      return;
+    }
+    var payload = { cmd: 'spawn', boss_id: bossId, count: count };
+    var rawMap = document.getElementById('spawnBossMapId').value.trim();
+    var rawZone = document.getElementById('spawnBossZoneId').value.trim();
+    if (rawMap !== '') {
+      payload.map_id = Number(rawMap);
+      payload.zone_id = rawZone !== '' ? Number(rawZone) : 0;
+    }
+    var btn = this;
+    btn.disabled = true;
+    var res = await apiPost('boss_action', payload);
+    btn.disabled = false;
+    toast(res.message || (res.ok ? 'Đã triệu hồi Boss!' : 'Triệu hồi thất bại'), res.ok ? 'ok' : 'err');
+    if (res.ok) {
+      document.getElementById('spawnBossModal').classList.remove('is-open');
+      loadBosses();
+    }
+  });
+
+  document.getElementById('tpBossClose').addEventListener('click', function () {
+    document.getElementById('teleportBossModal').classList.remove('is-open');
+  });
+
+  document.getElementById('btnTpBossSubmit').addEventListener('click', async function () {
+    var uid = Number(document.getElementById('tpBossUid').value || 0);
+    var rawMap = document.getElementById('tpBossMapId').value.trim();
+    var zoneId = Number(document.getElementById('tpBossZoneId').value || 0);
+    var announce = document.getElementById('tpBossAnnounce').checked;
+    if (rawMap === '' || isNaN(Number(rawMap)) || Number(rawMap) < 0) {
+      toast('Vui lòng nhập Map ID đích hợp lệ.', 'err');
+      return;
+    }
+    var btn = this;
+    btn.disabled = true;
+    var res = await apiPost('boss_action', {
+      cmd: 'teleport',
+      uid: uid,
+      map_id: Number(rawMap),
+      zone_id: isNaN(zoneId) ? 0 : zoneId,
+      announce: announce
+    });
+    btn.disabled = false;
+    toast(res.message || (res.ok ? 'Đã chuyển Map Boss!' : 'Chuyển Map thất bại'), res.ok ? 'ok' : 'err');
+    if (res.ok) {
+      document.getElementById('teleportBossModal').classList.remove('is-open');
+      loadBosses();
+    }
+  });
+
+  // Pull Player to Boss Modal (shared by Overview & Bosses view)
+  function openPullBossModal(boss) {
+    state.pullTargetBoss = boss;
+    document.getElementById('pullBossUid').value = String(boss.uid);
+    document.getElementById('pullBossTitle').textContent = 'Kéo Player tới Boss: ' + (boss.name || ('#' + boss.boss_id));
+    var locText = (boss.map_name || ('Map #' + boss.map_id)) + ' (ID #' + boss.map_id + ') · Khu ' + boss.zone_id;
+    if (boss.x != null && boss.y != null) locText += ' · Tọa độ (' + boss.x + ', ' + boss.y + ')';
+    document.getElementById('pullBossSummary').innerHTML = ''
+      + '<strong>' + esc(boss.name || 'Boss') + '</strong>'
+      + '<div class="pull-boss-loc">' + esc(locText) + '</div>';
+
+    var sel = document.getElementById('pullOnlineSelect');
+    var hint = document.getElementById('pullOnlineHint');
+    var list = state.onlinePlayers || [];
+    if (list.length) {
+      sel.innerHTML = '<option value="">-- Chọn người chơi đang Online (' + list.length + ') --</option>'
+        + list.map(function (p) {
+            var m = p.map_name ? p.map_name : ('Map ' + (p.map_id != null ? p.map_id : '?'));
+            return '<option value="' + p.id + '">#' + p.id + ' · ' + esc(p.name) + ' — ' + esc(m) + ' (Khu ' + (p.zone_id != null ? p.zone_id : 0) + ')</option>';
+          }).join('');
+      hint.textContent = 'Đang có ' + list.length + ' người chơi online trong Java Server.';
+    } else {
+      sel.innerHTML = '<option value="">-- Không có danh sách người chơi online --</option>';
+      hint.textContent = 'Bạn vẫn có thể nhập trực tiếp Tên hoặc ID nhân vật ở ô bên dưới.';
+    }
+    document.getElementById('pullPlayerTarget').value = '';
+    document.getElementById('pullAllCheck').checked = false;
+    document.getElementById('pullSingleGroup').classList.remove('is-dimmed');
+    document.getElementById('pullBossModal').classList.add('is-open');
+  }
+
+  document.getElementById('pullBossClose').addEventListener('click', function () {
+    document.getElementById('pullBossModal').classList.remove('is-open');
+  });
+
+  document.getElementById('pullOnlineSelect').addEventListener('change', function () {
+    if (this.value) {
+      document.getElementById('pullPlayerTarget').value = this.value;
+    }
+  });
+
+  document.getElementById('pullAllCheck').addEventListener('change', function () {
+    document.getElementById('pullSingleGroup').classList.toggle('is-dimmed', this.checked);
+  });
+
+  async function submitPullPlayer(pullAll) {
+    var uid = Number(document.getElementById('pullBossUid').value || 0);
+    var boss = state.pullTargetBoss;
+    var bName = boss ? (boss.name || 'Boss') : 'Boss';
+    var bMap = boss ? ((boss.map_name || ('Map #' + boss.map_id)) + ' (Khu ' + boss.zone_id + ')') : '';
+    var target = '';
+
+    if (pullAll) {
+      if (!confirm('Chắc chắn kéo TẤT CẢ người chơi đang Online tới Boss "' + bName + '" tại ' + bMap + '?')) return;
+      target = 'all_online';
+    } else {
+      target = document.getElementById('pullPlayerTarget').value.trim() || document.getElementById('pullOnlineSelect').value.trim();
+      if (!target) {
+        toast('Vui lòng chọn người chơi online hoặc nhập Tên / ID nhân vật.', 'err');
+        return;
+      }
+    }
+
+    var btnSingle = document.getElementById('btnPullSingle');
+    var btnAll = document.getElementById('btnPullAll');
+    btnSingle.disabled = true;
+    btnAll.disabled = true;
+    var res = await apiPost('boss_action', {
+      cmd: 'pull_player',
+      uid: uid,
+      player_target: target,
+      pull_all: Boolean(pullAll)
+    });
+    btnSingle.disabled = false;
+    btnAll.disabled = false;
+
+    toast(res.message || (res.ok ? 'Đã kéo người chơi tới Boss!' : 'Kéo người chơi thất bại'), res.ok ? 'ok' : 'err');
+    if (res.ok) {
+      document.getElementById('pullBossModal').classList.remove('is-open');
+      if (state.view === 'overview') loadOverview();
+      else if (state.view === 'bosses') loadBosses();
+    }
+  }
+
+  document.getElementById('btnPullSingle').addEventListener('click', function () {
+    var isAll = document.getElementById('pullAllCheck').checked;
+    submitPullPlayer(isAll);
+  });
+  document.getElementById('btnPullAll').addEventListener('click', function () {
+    submitPullPlayer(true);
+  });
+
+  // 1C. EVENTS & BADGES
+  function switchEventsTab(tabName) {
+    state.eventsTab = tabName;
+    document.querySelectorAll('[data-ev-tab]').forEach(function (btn) {
+      var active = btn.dataset.evTab === tabName;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    document.getElementById('evTab-server-events').classList.toggle('is-active', tabName === 'server-events');
+    document.getElementById('evTab-badges').classList.toggle('is-active', tabName === 'badges');
+    if (tabName === 'badges') loadBadges();
+    else loadEvents();
+  }
+
+  document.querySelectorAll('[data-ev-tab]').forEach(function (btn) {
+    btn.addEventListener('click', function () { switchEventsTab(btn.dataset.evTab); });
+  });
+
+  function renderEventCards(data) {
+    var defs = Array.isArray(data.definitions) ? data.definitions : [];
+    var evMap = data.events || {};
+    var activeCount = Number(data.active_count != null ? data.active_count : 0);
+    var totalCount = Number(data.total_count != null ? data.total_count : defs.length);
+
+    var metaEl = document.getElementById('eventsMetaBadge');
+    metaEl.className = activeCount > 0 ? 'badge badge-ok' : 'badge badge-muted';
+    metaEl.textContent = 'Đang bật ' + activeCount + '/' + totalCount + (data.updated_at ? ' · ' + data.updated_at : '');
+
+    var syncEl = document.getElementById('eventsSyncBadge');
+    if (data.bridge_synced) {
+      syncEl.className = 'badge badge-ok';
+      syncEl.textContent = 'Đồng bộ Java Runtime';
+    } else {
+      syncEl.className = 'badge badge-warn';
+      syncEl.textContent = 'File Disk (Bridge Offline)';
+    }
+
+    var grid = document.getElementById('eventsCardsGrid');
+    if (!defs.length) {
+      grid.innerHTML = '<div style="color:var(--ink-muted);font-size:13px;">Không có danh sách sự kiện.</div>';
+      return;
+    }
+
+    grid.innerHTML = defs.map(function (d) {
+      var on = Boolean(evMap[d.key]);
+      return '<div class="event-card' + (on ? ' is-enabled' : '') + '" data-ev-card="' + esc(d.key) + '">'
+        + '<div class="event-card-info">'
+          + '<div class="event-card-head">'
+            + '<span class="event-card-title">' + esc(d.label || d.key) + '</span>'
+            + (d.badge ? '<span class="badge badge-info">' + esc(d.badge) + '</span>' : '')
+          + '</div>'
+          + '<div class="event-card-key">' + esc(d.key) + '</div>'
+          + '<div class="event-card-desc">' + esc(d.desc || '') + '</div>'
+        + '</div>'
+        + '<div class="event-card-ctrl">'
+          + '<label class="toggle-switch" title="Bật / tắt ' + esc(d.label || d.key) + '">'
+            + '<input type="checkbox" data-event-key="' + esc(d.key) + '"' + (on ? ' checked' : '') + '>'
+            + '<span class="toggle-track"></span>'
+          + '</label>'
+          + '<span class="badge ' + (on ? 'badge-ok' : 'badge-muted') + '" data-ev-state-label="' + esc(d.key) + '">' + (on ? 'ĐANG BẬT' : 'TẮT') + '</span>'
+        + '</div>'
+        + '</div>';
+    }).join('');
+
+    grid.querySelectorAll('[data-event-key]').forEach(function (chk) {
+      chk.addEventListener('change', function () {
+        var key = chk.dataset.eventKey;
+        var card = grid.querySelector('[data-ev-card="' + key + '"]');
+        var lbl = grid.querySelector('[data-ev-state-label="' + key + '"]');
+        if (card) card.classList.toggle('is-enabled', chk.checked);
+        if (lbl) {
+          lbl.className = 'badge ' + (chk.checked ? 'badge-ok' : 'badge-muted');
+          lbl.textContent = chk.checked ? 'ĐANG BẬT' : 'TẮT';
+        }
+      });
+    });
+  }
+
+  async function loadEvents() {
+    var data = await apiGet('events_get');
+    if (!data.ok) {
+      toast(data.message || 'Lỗi tải cấu hình sự kiện', 'err');
+      return;
+    }
+    state.eventsConfig = data;
+    renderEventCards(data);
+  }
+
+  async function saveEventsPayload(eventsMap) {
+    var btnSave = document.getElementById('btnEventsSave');
+    var btnOff = document.getElementById('btnEventsDisableAll');
+    btnSave.disabled = true;
+    btnOff.disabled = true;
+    var res = await apiPost('events_save', { events: eventsMap });
+    btnSave.disabled = false;
+    btnOff.disabled = false;
+
+    toast(res.message || (res.ok ? 'Đã lưu cấu hình sự kiện!' : 'Lỗi lưu sự kiện'), res.ok ? 'ok' : 'err');
+    if (res.ok) {
+      state.eventsConfig = res;
+      renderEventCards(res);
+      var statusEl = document.getElementById('eventsSaveStatus');
+      statusEl.style.display = 'block';
+      statusEl.className = 'save-status-banner' + (res.bridge_synced ? '' : ' is-warn');
+      var syncText = res.bridge_synced
+        ? 'Đã lưu file event_config.properties VÀ đồng bộ trực tiếp vào Java Runtime ngay lập tức!'
+        : 'Đã lưu file event_config.properties trên đĩa (Java Live Bridge đang tắt — Server sẽ nạp cấu hình mới khi khởi chạy).';
+      statusEl.textContent = syncText + (res.path ? ' [' + res.path + ']' : '');
+    }
+  }
+
+  document.getElementById('btnEventsSave').addEventListener('click', function () {
+    var eventsMap = {};
+    document.querySelectorAll('#eventsCardsGrid [data-event-key]').forEach(function (chk) {
+      eventsMap[chk.dataset.eventKey] = Boolean(chk.checked);
+    });
+    saveEventsPayload(eventsMap);
+  });
+
+  document.getElementById('btnEventsDisableAll').addEventListener('click', function () {
+    if (!confirm('Tắt tất cả 7 sự kiện và lưu áp dụng ngay?')) return;
+    var eventsMap = {};
+    document.querySelectorAll('#eventsCardsGrid [data-event-key]').forEach(function (chk) {
+      chk.checked = false;
+      eventsMap[chk.dataset.eventKey] = false;
+    });
+    saveEventsPayload(eventsMap);
+  });
+
+  // Tab 2: Badges CRUD
+  function renderBadgeOptRows() {
+    renderOptionTable('badgeOptRows', state.badgeOptions);
+  }
+
+  async function loadBadges() {
+    var q = (document.getElementById('badgeSearchInput').value || '').trim();
+    var data = await apiGet('badges_list', { q: q });
+    var tb = document.getElementById('badgesTableBody');
+    if (!data.ok) {
+      toast(data.message || 'Lỗi tải danh sách danh hiệu', 'err');
+      tb.innerHTML = '<tr><td colspan="7" class="empty-row">Không tải được dữ liệu danh hiệu.</td></tr>';
+      return;
+    }
+    var rows = Array.isArray(data.rows) ? data.rows : [];
+    state.badges = rows;
+    if (!rows.length) {
+      tb.innerHTML = '<tr><td colspan="7" class="empty-row">Chưa có danh hiệu nào phù hợp.</td></tr>';
+      return;
+    }
+    tb.innerHTML = rows.map(function (b, idx) {
+      var itemCell = (Number(b.idItem) >= 0)
+        ? '<div style="display:flex;align-items:center;gap:7px;">'
+            + iconHtml(b.icon_id, b.idItem, 'item-icon-sm')
+            + '<span><strong>#' + b.idItem + '</strong> · ' + esc(b.item_name || ('Item #' + b.idItem)) + '</span></div>'
+        : '<span style="color:var(--ink-muted);">— (-1)</span>';
+      var optsHtml = (b.options_parsed || []).length
+        ? '<div class="opt-tags-wrap">' + b.options_parsed.map(function (o) {
+            return '<span class="opt-tag">' + esc(o.label || optionLabel(o.tpl_name || o.name, o.param)) + '</span>';
+          }).join('') + '</div>'
+        : '<span style="color:var(--ink-muted);font-size:12px;">Không có</span>';
+      return '<tr>'
+        + '<td>' + iconHtml(b.icon_id, b.idItem, '') + '</td>'
+        + '<td class="num">#' + b.id + '</td>'
+        + '<td><strong>' + esc(b.NAME) + '</strong></td>'
+        + '<td class="col-num">' + fmt(b.idEffect) + '</td>'
+        + '<td>' + itemCell + '</td>'
+        + '<td>' + optsHtml + '</td>'
+        + '<td><div class="toolbar">'
+          + '<button type="button" class="btn btn-sm" data-badge-edit="' + idx + '">Sửa</button>'
+          + '<button type="button" class="btn btn-sm btn-danger" data-badge-del="' + b.id + '">Xóa</button>'
+        + '</div></td>'
+        + '</tr>';
+    }).join('');
+
+    tb.querySelectorAll('[data-badge-edit]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var b = state.badges[Number(btn.dataset.badgeEdit)];
+        if (b) openBadgeModal(b);
+      });
+    });
+
+    tb.querySelectorAll('[data-badge-del]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        var id = Number(btn.dataset.badgeDel);
+        if (!confirm('Xóa danh hiệu #' + id + ' khỏi bảng data_badges?')) return;
+        var res = await apiPost('badge_delete', { id: id });
+        toast(res.message || (res.ok ? 'Đã xóa danh hiệu' : 'Xóa thất bại'), res.ok ? 'ok' : 'err');
+        if (res.ok) loadBadges();
+      });
+    });
+  }
+
+  document.getElementById('btnBadgeSearch').addEventListener('click', loadBadges);
+  document.getElementById('badgeSearchInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); loadBadges(); }
+  });
+
+  document.querySelectorAll('[data-live-op]').forEach(function (btn) {
+    btn.addEventListener('click', async function () {
+      var op = btn.dataset.liveOp;
+      var payload = { op: op };
+      if (op === 'broadcast_notify') {
+        payload.message = document.getElementById('broadcastMsg').value.trim();
+      }
+      var res = await apiPost('live_op', payload);
+      toast(res.message || (res.ok ? 'Thành công!' : 'Lỗi thao tác'), res.ok ? 'ok' : 'err');
+      if (op === 'broadcast_notify' && res.ok) document.getElementById('broadcastMsg').value = '';
+    });
+  });
+
+  // 2. PUSH ITEM LIVE (with real icons + multi-option + live preview)
+  function renderPushPreview() {
+    var box = document.getElementById('pushLivePreview');
+    if (!box) return;
+    if (!state.selectedItem) {
+      box.innerHTML = '';
+      return;
+    }
+    var it = state.selectedItem;
+    var qty = Number(document.getElementById('pushQty').value || 1);
+    var bagLabel = document.getElementById('pushBag').value === 'box' ? 'Rương đồ' : 'Hành trang';
+    var targetText = state.selectedPlayer ? (state.selectedPlayer.name + ' (#' + state.selectedPlayer.id + ')') : 'Chưa chọn nhân vật';
+    var optsHtml = state.options.length
+      ? state.options.map(function (o) {
+          return '<span class="opt-tag">' + esc(optionLabel(o.name, o.param)) + '</span>';
+        }).join('')
+      : '<span style="font-size:12px;color:var(--ink-muted);">Không có chỉ số phụ (option rỗng)</span>';
+
+    var specPills = [];
+    specPills.push('<span class="spec-pill">ID #' + it.id + '</span>');
+    if (it.type_name) specPills.push('<span class="spec-pill">' + esc(it.type_name) + '</span>');
+    if (it.gender_name) specPills.push('<span class="spec-pill">' + esc(it.gender_name) + '</span>');
+    if (it.level != null && Number(it.level) > 0) specPills.push('<span class="spec-pill">Cấp ' + Number(it.level) + '</span>');
+    if (it.power_require != null && Number(it.power_require) > 0) specPills.push('<span class="spec-pill">YC SM: ' + fmt(it.power_require) + '</span>');
+    if (state.selectedItemSource) specPills.push('<span class="spec-pill is-source">' + esc(state.selectedItemSource) + '</span>');
+
+    var descHtml = (it.description && String(it.description).trim() !== '')
+      ? '<div class="item-preview-desc">' + esc(it.description) + '</div>'
+      : '';
+
+    box.innerHTML = '<div class="item-preview-card">'
+      + iconHtml(it.icon_id, it.id, 'item-icon-lg')
+      + '<div class="item-preview-body">'
+        + '<div class="item-preview-title">' + esc(it.name) + ' <span class="num" style="color:var(--ink-muted);font-size:12px;">×' + fmt(qty) + '</span></div>'
+        + '<div class="item-preview-meta">Icon #' + (it.icon_id || '?') + ' · Gửi vào: ' + bagLabel + ' của ' + esc(targetText) + '</div>'
+        + '<div class="item-spec-row">' + specPills.join('') + '</div>'
+        + descHtml
+        + '<div class="item-preview-opts">' + optsHtml + '</div>'
+      + '</div></div>';
+  }
+
+  function updateDefaultStatusUi(count, loading) {
+    var badge = document.getElementById('pushDefaultStatus');
+    var btn = document.getElementById('btnRestoreDefaultOpts');
+    if (!badge || !btn) return;
+    if (loading) {
+      badge.style.display = 'inline-flex';
+      badge.className = 'badge badge-info';
+      badge.textContent = 'Đang nạp chỉ số mặc định...';
+      btn.style.display = 'none';
+      return;
+    }
+    if (!state.selectedItem) {
+      badge.style.display = 'none';
+      btn.style.display = 'none';
+      return;
+    }
+    badge.style.display = 'inline-flex';
+    if (count > 0) {
+      badge.className = 'badge badge-ok';
+      badge.textContent = 'Tự gắn ' + count + ' chỉ số mặc định';
+      btn.style.display = 'inline-flex';
+    } else {
+      badge.className = 'badge badge-muted';
+      badge.textContent = 'Không có chỉ số mặc định';
+      btn.style.display = 'none';
+    }
+  }
+
+  function selectPlayer(p) {
+    state.selectedPlayer = p;
+    document.getElementById('pushPlayerSearch').value = p.name;
+    document.getElementById('pushPlayerChip').innerHTML =
+      '<span class="selected-chip">Đã chọn: ' + esc(p.name) + ' (#' + p.id + ')</span>';
+    document.getElementById('pushPlayerList').classList.remove('is-open');
+    renderPushPreview();
+  }
+
+  async function selectItem(it) {
+    var mySeq = ++state.itemInfoSeq;
+    state.selectedItem = it;
+    state.selectedItemDefaults = [];
+    state.selectedItemSource = '';
+    document.getElementById('pushItemSearch').value = it.name;
+    document.getElementById('pushItemChip').innerHTML =
+      '<span class="selected-chip">' + iconHtml(it.icon_id, it.id, 'item-icon-sm') + ' #' + it.id + ' · ' + esc(it.name) + '</span>';
+    document.getElementById('pushItemList').classList.remove('is-open');
+    updateDefaultStatusUi(0, true);
+    renderPushPreview();
+
+    try {
+      var res = await apiGet('item_default_info', { id: it.id });
+      if (mySeq !== state.itemInfoSeq) return;
+      if (res && res.ok && res.item) {
+        state.selectedItem = res.item;
+        state.selectedItemDefaults = Array.isArray(res.default_options) ? res.default_options : [];
+        state.selectedItemSource = res.source_label || '';
+        state.options = state.selectedItemDefaults.map(function (o) {
+          return { id: Number(o.id), name: o.name, param: Number(o.param) };
+        });
+        updateDefaultStatusUi(state.selectedItemDefaults.length, false);
+        renderOptRows();
+      } else {
+        updateDefaultStatusUi(0, false);
+        renderPushPreview();
+      }
+    } catch (e) {
+      if (mySeq === state.itemInfoSeq) {
+        updateDefaultStatusUi(0, false);
+        renderPushPreview();
+      }
+    }
+  }
+
+  function formatOptionLivePreview(opt, param) {
+    var tpl = String((opt && opt.name) || ('Option #' + (opt ? opt.id : 0)));
+    var hasHash = tpl.indexOf('#') !== -1;
+    return {
+      hasHash: hasHash,
+      rendered: optionLabel(tpl, param)
+    };
+  }
+
+  function renderOptionTable(containerId, list, onChange) {
+    var box = document.getElementById(containerId);
+    if (!box) return;
+    if (!list.length) {
+      box.innerHTML = '';
+      if (onChange) onChange();
+      return;
+    }
+    var head = '<div class="opt-table-head">'
+      + '<span>Cột 1: Chỉ số (Option) &amp; Xem trước</span>'
+      + '<span>Cột 2: Param (#)</span>'
+      + '<span></span>'
+      + '</div>';
+    box.innerHTML = head + list.map(function (o, i) {
+      var prev = formatOptionLivePreview(o, o.param);
+      var hintHtml = prev.hasHash
+        ? '<div class="opt-row-preview">→ ' + esc(prev.rendered) + '</div>'
+        : '<div class="opt-row-hint">Không có dấu # (thường để 0)</div>';
+      return '<div class="opt-row" data-opt-row="' + i + '">'
+        + '<div class="opt-row-info">'
+          + '<div class="opt-row-name"><small>#' + o.id + '</small>' + esc(o.name) + '</div>'
+          + hintHtml
+        + '</div>'
+        + '<input class="input num" type="number" data-opt-idx="' + i + '" value="' + o.param + '">'
+        + '<button type="button" class="btn btn-sm btn-danger" data-opt-del="' + i + '">Xóa</button>'
+        + '</div>';
+    }).join('');
+    box.querySelectorAll('[data-opt-idx]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        var idx = Number(inp.dataset.optIdx);
+        var val = Number(inp.value || 0);
+        if (isNaN(val)) val = 0;
+        list[idx].param = val;
+        var rowEl = inp.closest('.opt-row');
+        if (rowEl) {
+          var prevEl = rowEl.querySelector('.opt-row-preview');
+          if (prevEl) {
+            prevEl.textContent = '→ ' + formatOptionLivePreview(list[idx], val).rendered;
+          }
+        }
+        if (onChange) onChange();
+      });
+    });
+    box.querySelectorAll('[data-opt-del]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        list.splice(Number(btn.dataset.optDel), 1);
+        renderOptionTable(containerId, list, onChange);
+      });
+    });
+    if (onChange) onChange();
+  }
+
+  function createOptionComposer(cfg) {
+    var searchEl = document.getElementById(cfg.searchId);
+    var listEl = document.getElementById(cfg.listId);
+    var paramEl = document.getElementById(cfg.paramId);
+    var addBtn = document.getElementById(cfg.addBtnId);
+    var previewEl = document.getElementById(cfg.previewId);
+    var searchSeq = 0;
+    var cachedOptions = [];
+
+    function renderDraft() {
+      var draft = cfg.getDraft();
+      if (!draft) {
+        previewEl.style.display = 'none';
+        previewEl.innerHTML = '';
+        return;
+      }
+      var param = Number(paramEl.value || 0);
+      if (isNaN(param)) param = 0;
+      var prev = formatOptionLivePreview(draft, param);
+      var sub = prev.hasHash
+        ? 'Mẫu gốc: ' + esc(draft.name) + ' · Thay <code>#</code> = <strong>' + esc(String(param)) + '</strong>'
+        : 'Option này không có dấu <code>#</code> (thường để Param = 0)';
+      previewEl.style.display = 'block';
+      previewEl.innerHTML = '<div>Xem trước: <strong>#' + draft.id + '</strong> → ' + esc(prev.rendered) + '</div>'
+        + '<div class="opt-draft-sub">' + sub + '</div>';
+    }
+
+    function clearDraft() {
+      cfg.setDraft(null);
+      searchEl.value = '';
+      paramEl.value = '0';
+      listEl.classList.remove('is-open');
+      renderDraft();
+    }
+
+    async function doSearch() {
+      var q = searchEl.value.trim();
+      var mySeq = ++searchSeq;
+      var data = await apiGet('lookup_options', { q: q });
+      if (mySeq !== searchSeq) return;
+      if (!data.ok || !(data.options || []).length) {
+        listEl.classList.remove('is-open');
+        cachedOptions = [];
+        return;
+      }
+      cachedOptions = data.options;
+      var totalOpts = Number(data.total != null ? data.total : data.options.length);
+      listEl.innerHTML = data.options.map(function (o, idx) {
+        return '<button type="button" class="picker-item" data-idx="' + idx + '">'
+          + '<span>' + esc(o.name) + '</span>'
+          + '<span class="muted">#' + o.id + '</span></button>';
+      }).join('') + '<div class="picker-footer"><span>Đang hiện ' + fmt(data.options.length) + ' / ' + fmt(totalOpts) + ' chỉ số</span></div>';
+      listEl.classList.add('is-open');
+      listEl.querySelectorAll('.picker-item').forEach(function (el) {
+        el.addEventListener('click', function () {
+          var picked = cachedOptions[Number(el.dataset.idx)];
+          if (!picked) return;
+          cfg.setDraft({ id: Number(picked.id), name: String(picked.name || ('Option #' + picked.id)) });
+          searchEl.value = '#' + picked.id + ' · ' + picked.name;
+          listEl.classList.remove('is-open');
+          var hasHash = String(picked.name || '').indexOf('#') !== -1;
+          if (!hasHash && (paramEl.value === '' || paramEl.value === '1')) {
+            paramEl.value = '0';
+          }
+          renderDraft();
+          paramEl.focus();
+          paramEl.select();
+        });
+      });
+    }
+
+    async function commitDraft(silentIfEmpty) {
+      var draft = cfg.getDraft();
+      var rawSearch = searchEl.value.trim();
+      var param = Number(paramEl.value || 0);
+      if (isNaN(param)) param = 0;
+
+      if (!draft) {
+        if (rawSearch === '') {
+          if (!silentIfEmpty) toast('Chọn Option ở Cột 1 (hoặc nhập ID option) trước khi thêm.', 'err');
+          return false;
+        }
+        if (/^\d+$/.test(rawSearch)) {
+          var oid = Number(rawSearch);
+          var name = 'Option #' + oid;
+          var data = await apiGet('lookup_options', { q: String(oid) });
+          if (data.ok && data.options) {
+            var found = data.options.find(function (o) { return Number(o.id) === oid; });
+            if (found) name = found.name;
+          }
+          draft = { id: oid, name: name };
+        } else {
+          if (!silentIfEmpty) toast('Vui lòng chọn 1 chỉ số từ danh sách thả xuống hoặc nhập đúng Option ID.', 'err');
+          return false;
+        }
+      }
+
+      cfg.onAdd({ id: Number(draft.id), name: String(draft.name), param: param });
+      clearDraft();
+      return true;
+    }
+
+    var debouncedSearch = debounce(doSearch, 180);
+    searchEl.addEventListener('input', function () {
+      if (cfg.getDraft()) {
+        cfg.setDraft(null);
+        renderDraft();
+      }
+      debouncedSearch();
+    });
+    searchEl.addEventListener('focus', function () {
+      if (!cfg.getDraft()) doSearch();
+    });
+    paramEl.addEventListener('input', renderDraft);
+    paramEl.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commitDraft(false);
+      }
+    });
+    addBtn.addEventListener('click', function () {
+      commitDraft(false);
+    });
+
+    return {
+      clear: clearDraft,
+      commitPendingIfAny: function () {
+        var rawSearch = searchEl.value.trim();
+        if (cfg.getDraft() || /^\d+$/.test(rawSearch)) {
+          return commitDraft(true);
+        }
+        return Promise.resolve(false);
+      }
+    };
+  }
+
+  function renderOptRows() {
+    renderOptionTable('pushOptRows', state.options, renderPushPreview);
+  }
+
+  document.getElementById('pushQty').addEventListener('input', renderPushPreview);
+  document.getElementById('pushBag').addEventListener('change', renderPushPreview);
+
+  var pushOptComposer = createOptionComposer({
+    searchId: 'pushOptSearch',
+    listId: 'pushOptList',
+    paramId: 'pushOptParam',
+    addBtnId: 'btnPushOptAdd',
+    previewId: 'pushOptDraftPreview',
+    getDraft: function () { return state.pushDraftOpt; },
+    setDraft: function (d) { state.pushDraftOpt = d; },
+    onAdd: function (opt) {
+      state.options.push(opt);
+      renderOptRows();
+    }
+  });
+
+  function createPaginatedItemPicker(inputId, listId, onSelect) {
+    var inputEl = document.getElementById(inputId);
+    var listEl = document.getElementById(listId);
+    var PAGE_SIZE = 100;
+    var pager = { q: '', offset: 0, total: 0, hasMore: false, loading: false, items: [], seq: 0 };
+
+    function render() {
+      if (!pager.items.length) {
+        listEl.classList.remove('is-open');
+        listEl.innerHTML = '';
+        return;
+      }
+      var rowsHtml = pager.items.map(function (it, idx) {
+        var desc = (it.description && String(it.description).trim() !== '')
+          ? '<span class="picker-item-desc">' + esc(it.description) + '</span>'
+          : '';
+        return '<button type="button" class="picker-item" data-idx="' + idx + '">'
+          + '<span class="picker-item-left">' + iconHtml(it.icon_id, it.id, '')
+          + '<span class="picker-item-text"><span>' + esc(it.name) + '</span>' + desc + '</span></span>'
+          + '<span class="muted">ID #' + it.id + '</span></button>';
+      }).join('');
+      var moreBtn = pager.hasMore
+        ? '<button type="button" class="picker-more-btn"' + (pager.loading ? ' disabled' : '') + '>'
+          + (pager.loading ? 'Đang tải...' : 'Tải thêm (+' + PAGE_SIZE + ')')
+          + '</button>'
+        : '<span style="color:#6ee7b7;">Đã hiện hết</span>';
+      var footerHtml = '<div class="picker-footer">'
+        + '<span>Đang hiện ' + fmt(pager.items.length) + ' / ' + fmt(pager.total) + ' vật phẩm</span>'
+        + moreBtn
+        + '</div>';
+      listEl.innerHTML = rowsHtml + footerHtml;
+      listEl.classList.add('is-open');
+
+      listEl.querySelectorAll('.picker-item').forEach(function (el) {
+        el.addEventListener('click', function () {
+          var picked = pager.items[Number(el.dataset.idx)];
+          if (picked) {
+            onSelect({
+              id: Number(picked.id),
+              icon_id: Number(picked.icon_id != null ? picked.icon_id : -1),
+              name: String(picked.name || ''),
+              type: Number(picked.type != null ? picked.type : 0),
+              gender: Number(picked.gender != null ? picked.gender : 3),
+              level: Number(picked.level != null ? picked.level : 0),
+              description: String(picked.description || ''),
+              power_require: Number(picked.power_require != null ? picked.power_require : 0)
+            });
+          }
+          listEl.classList.remove('is-open');
+        });
+      });
+      var btn = listEl.querySelector('.picker-more-btn');
+      if (btn) {
+        btn.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          loadPage(false);
+        });
+      }
+    }
+
+    async function loadPage(reset) {
+      var q = inputEl.value.trim();
+      if (!reset && (pager.loading || !pager.hasMore)) return;
+      var mySeq = ++pager.seq;
+      if (reset) {
+        pager.q = q;
+        pager.offset = 0;
+        pager.items = [];
+        pager.hasMore = false;
+      }
+      pager.loading = true;
+      if (!reset) {
+        var curBtn = listEl.querySelector('.picker-more-btn');
+        if (curBtn) { curBtn.disabled = true; curBtn.textContent = 'Đang tải...'; }
+      }
+      try {
+        var data = await apiGet('lookup_items', { q: pager.q, limit: PAGE_SIZE, offset: pager.offset });
+        if (mySeq !== pager.seq) return;
+        pager.loading = false;
+        if (!data.ok) return;
+        var batch = data.items || [];
+        pager.items = reset ? batch : pager.items.concat(batch);
+        pager.total = Number(data.total != null ? data.total : pager.items.length);
+        pager.offset = pager.items.length;
+        pager.hasMore = Boolean(data.has_more);
+        if (reset) listEl.scrollTop = 0;
+        render();
+      } catch (err) {
+        if (mySeq === pager.seq) pager.loading = false;
+      }
+    }
+
+    var onSearch = debounce(function () { loadPage(true); }, 180);
+    inputEl.addEventListener('input', onSearch);
+    inputEl.addEventListener('focus', function () {
+      var q = inputEl.value.trim();
+      if (pager.items.length && pager.q === q) {
+        listEl.classList.add('is-open');
+      } else {
+        loadPage(true);
+      }
+    });
+    listEl.addEventListener('scroll', function () {
+      if (pager.loading || !pager.hasMore) return;
+      if (listEl.scrollHeight - listEl.scrollTop - listEl.clientHeight < 60) {
+        loadPage(false);
+      }
+    });
+  }
+
+  var searchPushPlayers = debounce(async function () {
+    var q = document.getElementById('pushPlayerSearch').value.trim();
+    var data = await apiGet('players_list', { q: q, limit: 50 });
+    var list = document.getElementById('pushPlayerList');
+    if (!data.ok || !(data.players || []).length) { list.classList.remove('is-open'); return; }
+    list.innerHTML = data.players.map(function (p) {
+      return '<button type="button" class="picker-item" data-id="' + p.id + '" data-name="' + esc(p.name) + '">'
+        + '<span><strong>' + esc(p.name) + '</strong> ' + (p.online ? '<span class="badge badge-ok">Online</span>' : '') + '</span>'
+        + '<span class="muted">#' + p.id + ' · ' + esc(p.username) + '</span></button>';
+    }).join('');
+    list.classList.add('is-open');
+    list.querySelectorAll('.picker-item').forEach(function (el) {
+      el.addEventListener('click', function () {
+        selectPlayer({ id: Number(el.dataset.id), name: el.dataset.name });
+      });
+    });
+  }, 180);
+
+  createPaginatedItemPicker('pushItemSearch', 'pushItemList', function (it) {
+    selectItem(it);
+  });
+
+  document.getElementById('pushPlayerSearch').addEventListener('input', searchPushPlayers);
+  document.getElementById('pushPlayerSearch').addEventListener('focus', searchPushPlayers);
+
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('.picker')) {
+      document.querySelectorAll('.picker-list').forEach(function (l) { l.classList.remove('is-open'); });
+    }
+  });
+
+  document.querySelectorAll('[data-opt-preset]').forEach(function (btn) {
+    btn.addEventListener('click', async function () {
+      var parts = btn.dataset.optPreset.split(':');
+      var oid = Number(parts[0]);
+      var param = Number(parts[1]);
+      var label = btn.textContent.replace(/^\+\s*/, '').replace(/\s*\(#\d+\)$/, '');
+      var data = await apiGet('lookup_options', { q: String(oid) });
+      if (data.ok && data.options) {
+        var found = data.options.find(function (o) { return Number(o.id) === oid; });
+        if (found) label = found.name;
+      }
+      state.options.push({ id: oid, name: label, param: param });
+      renderOptRows();
+    });
+  });
+
+  document.getElementById('btnRestoreDefaultOpts').addEventListener('click', function () {
+    if (!state.selectedItem) return;
+    state.options = state.selectedItemDefaults.map(function (o) {
+      return { id: Number(o.id), name: o.name, param: Number(o.param) };
+    });
+    renderOptRows();
+    toast('Đã nạp lại chỉ số mặc định của vật phẩm.', 'ok');
+  });
+
+  document.getElementById('btnClearPush').addEventListener('click', function () {
+    state.itemInfoSeq++;
+    state.selectedPlayer = null;
+    state.selectedItem = null;
+    state.selectedItemDefaults = [];
+    state.selectedItemSource = '';
+    state.options = [];
+    pushOptComposer.clear();
+    document.getElementById('pushPlayerSearch').value = '';
+    document.getElementById('pushItemSearch').value = '';
+    document.getElementById('pushPlayerChip').innerHTML = '';
+    document.getElementById('pushItemChip').innerHTML = '';
+    document.getElementById('pushQty').value = '1';
+    updateDefaultStatusUi(0, false);
+    renderOptRows();
+  });
+
+  document.getElementById('btnSubmitPush').addEventListener('click', async function () {
+    await pushOptComposer.commitPendingIfAny();
+    var target = state.selectedPlayer ? String(state.selectedPlayer.id) : document.getElementById('pushPlayerSearch').value.trim();
+    var itemId = state.selectedItem ? state.selectedItem.id : Number(document.getElementById('pushItemSearch').value.trim());
+    var qty = Number(document.getElementById('pushQty').value || 1);
+    var bag = document.getElementById('pushBag').value;
+    if (!target || isNaN(itemId) || itemId < 0) {
+      toast('Vui lòng chọn nhân vật và vật phẩm hợp lệ.', 'err');
+      return;
+    }
+    var btn = this;
+    btn.disabled = true;
+    var res = await apiPost('push_item', {
+      target: target,
+      item_id: itemId,
+      quantity: qty,
+      target_bag: bag,
+      options: state.options.map(function (o) { return { id: o.id, param: o.param }; })
+    });
+    btn.disabled = false;
+    toast(res.message || (res.ok ? 'Đã push đồ!' : 'Push đồ thất bại.'), res.ok ? 'ok' : 'err');
+    if (res.ok) {
+      var ic = state.selectedItem ? state.selectedItem.icon_id : -1;
+      var iName = state.selectedItem ? state.selectedItem.name : '#' + itemId;
+      state.pushHistory.unshift({
+        time: new Date().toLocaleTimeString('vi-VN'),
+        mode: res.mode || 'db',
+        icon_id: ic,
+        item_id: itemId,
+        optCount: state.options.length,
+        text: 'x' + qty + ' ' + iName + ' → ' + (state.selectedPlayer ? state.selectedPlayer.name : target) + ' (' + (bag === 'box' ? 'Rương' : 'Túi') + ')'
+      });
+      document.getElementById('pushHistoryList').innerHTML = state.pushHistory.slice(0, 12).map(function (h) {
+        var b = h.mode === 'live_online' ? '<span class="badge badge-ok">LIVE</span>' : '<span class="badge badge-warn">DB</span>';
+        return '<div class="log-row"><div class="log-msg" style="display:flex;align-items:center;gap:8px;">'
+          + iconHtml(h.icon_id, h.item_id, 'item-icon-sm') + b + ' <span>' + esc(h.text)
+          + (h.optCount ? ' <small style="color:var(--info);">(' + h.optCount + ' opt)</small>' : '')
+          + '</span></div><div class="log-meta">' + esc(h.time) + '</div></div>';
+      }).join('');
+    }
+  });
+
+  // 3. PLAYERS
+  async function loadPlayers() {
+    var q = document.getElementById('playerSearchInput').value.trim();
+    var data = await apiGet('players_list', { q: q, limit: 50 });
+    var tb = document.getElementById('playersTableBody');
+    if (!data.ok || !(data.players || []).length) {
+      tb.innerHTML = '<tr><td colspan="7" class="empty-row">Không tìm thấy nhân vật nào.</td></tr>';
+      return;
+    }
+    tb.innerHTML = data.players.map(function (p) {
+      var st = p.ban ? '<span class="badge badge-err">Bị khóa</span>' : (p.online ? '<span class="badge badge-ok">Online</span>' : '<span class="badge badge-muted">Offline</span>');
+      return '<tr>'
+        + '<td class="num">#' + p.id + '</td>'
+        + '<td><strong>' + esc(p.name) + '</strong> ' + planetLabel(p.gender) + '</td>'
+        + '<td>' + esc(p.username) + '</td>'
+        + '<td>' + st + '</td>'
+        + '<td class="col-num">' + fmt(p.power) + '</td>'
+        + '<td class="col-num">' + fmt(p.gold) + ' / ' + fmt(p.gem) + ' / ' + fmt(p.ruby) + '</td>'
+        + '<td><div class="toolbar">'
+          + '<button type="button" class="btn btn-sm" data-p-detail="' + p.id + '">Xem túi đồ</button>'
+          + '<button type="button" class="btn btn-sm btn-primary" data-p-push="' + p.id + '" data-p-name="' + esc(p.name) + '">Push Đồ</button>'
+        + '</div></td></tr>';
+    }).join('');
+    tb.querySelectorAll('[data-p-detail]').forEach(function (btn) {
+      btn.addEventListener('click', function () { openPlayerDetail(Number(btn.dataset.pDetail)); });
+    });
+    tb.querySelectorAll('[data-p-push]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        selectPlayer({ id: Number(btn.dataset.pPush), name: btn.dataset.pName });
+        switchView('push');
+      });
+    });
+  }
+  document.getElementById('btnPlayerSearch').addEventListener('click', loadPlayers);
+
+  async function openPlayerDetail(pid) {
+    var data = await apiGet('player_detail', { id: pid });
+    if (!data.ok) { toast(data.message || 'Không tải được nhân vật', 'err'); return; }
+    var p = data.player;
+    document.getElementById('pmTitle').textContent = p.name + ' (#' + p.id + ') — Tài khoản: ' + p.username;
+    function renderItems(list) {
+      if (!list.length) return '<div style="color:var(--ink-muted);font-size:13px;padding:8px 0;">Trống.</div>';
+      return '<div class="inv-grid">' + list.map(function (it) {
+        var opts = (it.options || []).map(function (o) { return esc(o.label); }).join(' · ');
+        return '<div class="inv-card">'
+          + '<div class="inv-card-head">' + iconHtml(it.icon_id, it.id, '') + '<div><strong>' + esc(it.name) + '</strong><div class="inv-meta">ID #' + it.id + ' · SL x' + it.quantity + '</div></div></div>'
+          + '<div class="inv-opts">' + (opts || 'Không có chỉ số') + '</div></div>';
+      }).join('') + '</div>';
+    }
+    document.getElementById('pmBody').innerHTML = ''
+      + '<div class="form-grid" style="margin-bottom:14px;">'
+        + '<div class="form-group"><label>Vàng</label><input id="qaGold" class="input num" type="number" value="' + p.gold + '"></div>'
+        + '<div class="form-group"><label>Ngọc xanh</label><input id="qaGem" class="input num" type="number" value="' + p.gem + '"></div>'
+        + '<div class="form-group"><label>Hồng ngọc</label><input id="qaRuby" class="input num" type="number" value="' + p.ruby + '"></div>'
+        + '<div class="form-group" style="justify-content:flex-end;"><button type="button" id="qaSave" class="btn btn-primary">Lưu Vàng / Ngọc (Live)</button></div>'
+      + '</div>'
+      + '<div class="inv-section"><strong>Hành trang (' + p.bag.length + ' vật phẩm)</strong>' + renderItems(p.bag) + '</div>'
+      + '<div class="inv-section"><strong>Rương đồ (' + p.box.length + ' vật phẩm)</strong>' + renderItems(p.box) + '</div>';
+
+    document.getElementById('playerModal').classList.add('is-open');
+    document.getElementById('qaSave').addEventListener('click', async function () {
+      var res = await apiPost('player_quick_assets', {
+        id: p.id,
+        gold: Number(document.getElementById('qaGold').value || 0),
+        gem: Number(document.getElementById('qaGem').value || 0),
+        ruby: Number(document.getElementById('qaRuby').value || 0)
+      });
+      toast(res.message || 'Đã lưu', res.ok ? 'ok' : 'err');
+      if (res.ok) loadPlayers();
+    });
+  }
+  document.getElementById('pmClose').addEventListener('click', function () {
+    document.getElementById('playerModal').classList.remove('is-open');
+  });
+
+  // 4. ACCOUNTS
+  async function loadAccounts() {
+    var q = document.getElementById('accSearchInput').value.trim();
+    var data = await apiGet('accounts_list', { q: q });
+    var tb = document.getElementById('accountsTableBody');
+    if (!data.ok || !(data.accounts || []).length) {
+      tb.innerHTML = '<tr><td colspan="8" class="empty-row">Không tìm thấy tài khoản.</td></tr>';
+      return;
+    }
+    tb.innerHTML = data.accounts.map(function (a) {
+      var role = Number(a.is_admin) === 1 ? '<span class="badge badge-warn">Admin</span>' : '<span class="badge badge-muted">Member</span>';
+      var st = Number(a.ban) === 1 ? '<span class="badge badge-err">Bị khóa</span>' : '<span class="badge badge-ok">Hoạt động</span>';
+      return '<tr>'
+        + '<td class="num">#' + a.id + '</td>'
+        + '<td><strong>' + esc(a.username) + '</strong></td>'
+        + '<td>' + esc(a.player_name || '—') + '</td>'
+        + '<td class="col-num">' + fmt(a.vnd) + 'đ</td>'
+        + '<td class="col-num">VIP ' + a.vip + '</td>'
+        + '<td>' + role + '</td>'
+        + '<td>' + st + '</td>'
+        + '<td><button type="button" class="btn btn-sm" data-acc-edit=\'' + esc(JSON.stringify(a)) + '\'>Sửa</button></td></tr>';
+    }).join('');
+    tb.querySelectorAll('[data-acc-edit]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var a = JSON.parse(btn.dataset.accEdit);
+        document.getElementById('amId').value = a.id;
+        document.getElementById('amTitle').textContent = 'Chỉnh sửa: ' + a.username + ' (#' + a.id + ')';
+        document.getElementById('amVnd').value = a.vnd;
+        document.getElementById('amTongnap').value = a.tongnap;
+        document.getElementById('amThoivang').value = a.thoi_vang;
+        document.getElementById('amVip').value = a.vip;
+        document.getElementById('amAdmin').checked = Number(a.is_admin) === 1;
+        document.getElementById('amBan').checked = Number(a.ban) === 1;
+        document.getElementById('accModal').classList.add('is-open');
+      });
+    });
+  }
+  document.getElementById('btnAccSearch').addEventListener('click', loadAccounts);
+  document.getElementById('amClose').addEventListener('click', function () {
+    document.getElementById('accModal').classList.remove('is-open');
+  });
+  document.getElementById('amSave').addEventListener('click', async function () {
+    var res = await apiPost('account_update', {
+      id: Number(document.getElementById('amId').value),
+      vnd: Number(document.getElementById('amVnd').value || 0),
+      tongnap: Number(document.getElementById('amTongnap').value || 0),
+      thoi_vang: Number(document.getElementById('amThoivang').value || 0),
+      vip: Number(document.getElementById('amVip').value || 0),
+      is_admin: document.getElementById('amAdmin').checked ? 1 : 0,
+      ban: document.getElementById('amBan').checked ? 1 : 0
+    });
+    toast(res.message || 'Đã lưu', res.ok ? 'ok' : 'err');
+    if (res.ok) {
+      document.getElementById('accModal').classList.remove('is-open');
+      loadAccounts();
+    }
+  });
+
+  // 5. SCAN & REVOKE
+  document.getElementById('btnRunScan').addEventListener('click', async function () {
+    var itemId = Number(document.getElementById('scanItemId').value || -1);
+    if (itemId < 0) { toast('Nhập ID vật phẩm hợp lệ.', 'err'); return; }
+    var data = await apiGet('server_scan_item', { item_id: itemId });
+    if (!data.ok) { toast(data.message || 'Lỗi quét', 'err'); return; }
+    var sum = document.getElementById('scanSummary');
+    sum.style.display = 'block';
+    sum.innerHTML = '<div style="display:flex;align-items:center;gap:10px;">'
+      + iconHtml(data.icon_id, data.item_id, '')
+      + '<span>Vật phẩm: <strong>#' + data.item_id + ' · ' + esc(data.item_name) + '</strong> — Tổng phát hiện: <strong class="num" style="color:var(--accent);">' + fmt(data.grand_total) + '</strong> trên <strong>' + data.holders.length + '</strong> nhân vật.</span></div>';
+    var tb = document.getElementById('scanTableBody');
+    tb.innerHTML = data.holders.length
+      ? data.holders.map(function (h) {
+          return '<tr><td class="num">#' + h.player_id + '</td><td><strong>' + esc(h.player_name) + '</strong></td>'
+            + '<td class="col-num">' + fmt(h.bag) + '</td><td class="col-num">' + fmt(h.box) + '</td><td class="col-num">' + fmt(h.body) + '</td>'
+            + '<td class="col-num"><strong>' + fmt(h.total) + '</strong></td>'
+            + '<td><button type="button" class="btn btn-sm btn-danger" data-revoke-pid="' + h.player_id + '" data-revoke-item="' + data.item_id + '">Thu hồi</button></td></tr>';
+        }).join('')
+      : '<tr><td colspan="7" class="empty-row">Không có nhân vật nào sở hữu vật phẩm này.</td></tr>';
+    tb.querySelectorAll('[data-revoke-pid]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        if (!confirm('Chắc chắn thu hồi toàn bộ vật phẩm #' + btn.dataset.revokeItem + ' của nhân vật #' + btn.dataset.revokePid + '?')) return;
+        var r = await apiPost('server_revoke_item', { item_id: Number(btn.dataset.revokeItem), player_id: Number(btn.dataset.revokePid) });
+        toast(r.message || 'Đã thu hồi', r.ok ? 'ok' : 'err');
+        if (r.ok) document.getElementById('btnRunScan').click();
+      });
+    });
+  });
+
+  // 6. GIFTCODES (Visual JSON Decoder + 2-Column Option/Param Builder + Datetime-local Picker)
+  function renderGcOptRows() {
+    renderOptionTable('gcOptRows', state.gcOptions);
+  }
+
+  function updateGcDefaultStatusUi(count, loading) {
+    var badge = document.getElementById('gcDefaultStatus');
+    var btn = document.getElementById('btnGcRestoreDefault');
+    if (!badge || !btn) return;
+    if (loading) {
+      badge.style.display = 'inline-flex';
+      badge.className = 'badge badge-info';
+      badge.textContent = 'Đang nạp mặc định...';
+      btn.style.display = 'none';
+      return;
+    }
+    if (!state.gcSelectedItem) {
+      badge.style.display = 'none';
+      btn.style.display = 'none';
+      return;
+    }
+    badge.style.display = 'inline-flex';
+    if (count > 0) {
+      badge.className = 'badge badge-ok';
+      badge.textContent = 'Tự gắn ' + count + ' chỉ số mặc định';
+      btn.style.display = 'inline-flex';
+    } else {
+      badge.className = 'badge badge-muted';
+      badge.textContent = 'Không có chỉ số mặc định';
+      btn.style.display = 'none';
+    }
+  }
+
+  var gcOptComposer = createOptionComposer({
+    searchId: 'gcOptSearch',
+    listId: 'gcOptList',
+    paramId: 'gcOptParam',
+    addBtnId: 'btnGcOptAdd',
+    previewId: 'gcOptDraftPreview',
+    getDraft: function () { return state.gcDraftOpt; },
+    setDraft: function (d) { state.gcDraftOpt = d; },
+    onAdd: function (opt) {
+      state.gcOptions.push(opt);
+      renderGcOptRows();
+    }
+  });
+
+  function resetGcBuilder() {
+    state.gcInfoSeq++;
+    state.gcSelectedItem = null;
+    state.gcSelectedItemDefaults = [];
+    state.gcOptions = [];
+    state.gcEditingIndex = -1;
+    gcOptComposer.clear();
+    document.getElementById('gcItemSearch').value = '';
+    document.getElementById('gcItemChip').innerHTML = '';
+    document.getElementById('gcItemQty').value = '1';
+    document.getElementById('gcEditHint').style.display = 'none';
+    document.getElementById('btnGcCancelEdit').style.display = 'none';
+    document.getElementById('btnGcAddItem').textContent = '+ Thêm vật phẩm vào quà';
+    updateGcDefaultStatusUi(0, false);
+    renderGcOptRows();
+  }
+
+  function renderGcVisual(items, errMsg) {
+    var box = document.getElementById('gcVisualPreview');
+    if (!box) return;
+    if (errMsg) {
+      box.innerHTML = '<div class="gc-visual-item is-missing"><div class="gc-visual-info"><div class="gc-visual-title" style="color:#fca5a5;">' + esc(errMsg) + '</div></div></div>';
+      return;
+    }
+    if (!items || !items.length) {
+      box.innerHTML = '<div style="color:var(--ink-muted);font-size:12.5px;padding:6px 0;">Chưa có vật phẩm nào trong JSON quà.</div>';
+      return;
+    }
+    box.innerHTML = items.map(function (it, idx) {
+      var opts = (it.options || []).map(function (o) {
+        return '<span class="opt-tag">' + esc(o.label) + '</span>';
+      }).join('');
+      return '<div class="gc-visual-item' + (it.exists === false ? ' is-missing' : '') + '">'
+        + iconHtml(it.icon_id, it.id, '')
+        + '<div class="gc-visual-info">'
+          + '<div class="gc-visual-title">' + esc(it.name) + ' <span class="num" style="color:var(--accent-hover);">×' + fmt(it.quantity) + '</span></div>'
+          + '<div class="gc-visual-meta">ID #' + it.id + '</div>'
+          + (opts ? '<div class="item-preview-opts" style="margin-top:4px;">' + opts + '</div>' : '')
+        + '</div>'
+        + '<div class="toolbar" style="gap:6px;flex-shrink:0;">'
+          + '<button type="button" class="btn btn-sm" data-gc-edit-idx="' + idx + '">Sửa</button>'
+          + '<button type="button" class="btn btn-sm btn-danger" data-gc-rm-idx="' + idx + '">Xóa</button>'
+        + '</div>'
+        + '</div>';
+    }).join('');
+    box.querySelectorAll('[data-gc-edit-idx]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var idx = Number(btn.dataset.gcEditIdx);
+        var it = items[idx];
+        if (!it) return;
+        state.gcEditingIndex = idx;
+        state.gcSelectedItem = { id: Number(it.id), icon_id: Number(it.icon_id || -1), name: String(it.name || '') };
+        state.gcSelectedItemDefaults = [];
+        state.gcOptions = (it.options || []).map(function (o) {
+          return { id: Number(o.id), name: String(o.name || ('Option #' + o.id)), param: Number(o.param || 0) };
+        });
+        document.getElementById('gcItemSearch').value = it.name;
+        document.getElementById('gcItemQty').value = String(it.quantity || 1);
+        document.getElementById('gcItemChip').innerHTML =
+          '<span class="selected-chip">' + iconHtml(it.icon_id, it.id, 'item-icon-sm') + ' #' + it.id + ' · ' + esc(it.name) + '</span>';
+        gcOptComposer.clear();
+        updateGcDefaultStatusUi(0, false);
+        document.getElementById('gcDefaultStatus').style.display = 'none';
+        document.getElementById('gcEditHint').textContent = 'Đang sửa mục #' + (idx + 1) + ' (' + it.name + ')';
+        document.getElementById('gcEditHint').style.display = 'inline-flex';
+        document.getElementById('btnGcCancelEdit').style.display = 'inline-flex';
+        document.getElementById('btnGcAddItem').textContent = 'Cập nhật vật phẩm';
+        renderGcOptRows();
+        document.getElementById('gcItemSearch').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    });
+    box.querySelectorAll('[data-gc-rm-idx]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var idx = Number(btn.dataset.gcRmIdx);
+        try {
+          var arr = JSON.parse(document.getElementById('gcDetail').value || '[]');
+          if (Array.isArray(arr)) {
+            arr.splice(idx, 1);
+            document.getElementById('gcDetail').value = JSON.stringify(arr);
+            if (state.gcEditingIndex === idx) resetGcBuilder();
+            else if (state.gcEditingIndex > idx) state.gcEditingIndex--;
+            resolveGiftcodeJson(true);
+          }
+        } catch (e) {}
+      });
+    });
+  }
+
+  async function resolveGiftcodeJson(silent) {
+    var raw = document.getElementById('gcDetail').value.trim();
+    var res = await apiPost('resolve_items_json', { detail: raw });
+    if (!res.ok) {
+      renderGcVisual([], res.message || 'JSON không hợp lệ');
+      if (!silent) toast(res.message || 'JSON không hợp lệ', 'err');
+      return;
+    }
+    state.gcPreviewItems = res.items || [];
+    renderGcVisual(state.gcPreviewItems, null);
+    if (!silent) toast('Đã giải mã ' + state.gcPreviewItems.length + ' vật phẩm trong JSON.', 'ok');
+  }
+
+  createPaginatedItemPicker('gcItemSearch', 'gcItemList', async function (it) {
+    var mySeq = ++state.gcInfoSeq;
+    state.gcSelectedItem = it;
+    state.gcSelectedItemDefaults = [];
+    document.getElementById('gcItemSearch').value = it.name;
+    document.getElementById('gcItemChip').innerHTML =
+      '<span class="selected-chip">' + iconHtml(it.icon_id, it.id, 'item-icon-sm') + ' #' + it.id + ' · ' + esc(it.name) + '</span>';
+    updateGcDefaultStatusUi(0, true);
+    try {
+      var res = await apiGet('item_default_info', { id: it.id });
+      if (mySeq !== state.gcInfoSeq) return;
+      if (res && res.ok && res.item) {
+        state.gcSelectedItem = res.item;
+        state.gcSelectedItemDefaults = Array.isArray(res.default_options) ? res.default_options : [];
+        state.gcOptions = state.gcSelectedItemDefaults.map(function (o) {
+          return { id: Number(o.id), name: String(o.name || ('Option #' + o.id)), param: Number(o.param || 0) };
+        });
+        var extra = '';
+        if (res.item.description && String(res.item.description).trim() !== '') {
+          extra += '<div class="item-preview-desc">' + esc(res.item.description) + '</div>';
+        }
+        document.getElementById('gcItemChip').innerHTML =
+          '<span class="selected-chip">' + iconHtml(res.item.icon_id, res.item.id, 'item-icon-sm') + ' #' + res.item.id + ' · ' + esc(res.item.name)
+          + (res.item.type_name ? ' <small style="opacity:0.8;">(' + esc(res.item.type_name) + ')</small>' : '') + '</span>' + extra;
+        updateGcDefaultStatusUi(state.gcSelectedItemDefaults.length, false);
+        renderGcOptRows();
+      } else {
+        updateGcDefaultStatusUi(0, false);
+      }
+    } catch (e) {
+      if (mySeq === state.gcInfoSeq) updateGcDefaultStatusUi(0, false);
+    }
+  });
+
+  document.querySelectorAll('[data-gc-opt-preset]').forEach(function (btn) {
+    btn.addEventListener('click', async function () {
+      var parts = btn.dataset.gcOptPreset.split(':');
+      var oid = Number(parts[0]);
+      var param = Number(parts[1]);
+      var label = btn.textContent.replace(/^\+\s*/, '').replace(/\s*\(#\d+\)$/, '');
+      var data = await apiGet('lookup_options', { q: String(oid) });
+      if (data.ok && data.options) {
+        var found = data.options.find(function (o) { return Number(o.id) === oid; });
+        if (found) label = found.name;
+      }
+      state.gcOptions.push({ id: oid, name: label, param: param });
+      renderGcOptRows();
+    });
+  });
+
+  document.getElementById('btnGcRestoreDefault').addEventListener('click', function () {
+    if (!state.gcSelectedItem) return;
+    state.gcOptions = state.gcSelectedItemDefaults.map(function (o) {
+      return { id: Number(o.id), name: o.name, param: Number(o.param) };
+    });
+    renderGcOptRows();
+    toast('Đã nạp lại chỉ số mặc định của vật phẩm.', 'ok');
+  });
+
+  document.getElementById('btnGcCancelEdit').addEventListener('click', resetGcBuilder);
+  document.getElementById('btnGcCheckJson').addEventListener('click', function () { resolveGiftcodeJson(false); });
+  document.getElementById('gcDetail').addEventListener('input', debounce(function () { resolveGiftcodeJson(true); }, 350));
+
+  document.getElementById('btnGcAddItem').addEventListener('click', async function () {
+    await gcOptComposer.commitPendingIfAny();
+    var itemId = state.gcSelectedItem ? state.gcSelectedItem.id : Number(document.getElementById('gcItemSearch').value.trim());
+    var qty = Math.max(1, Number(document.getElementById('gcItemQty').value || 1));
+    if (isNaN(itemId) || itemId < 0) {
+      toast('Chọn vật phẩm hợp lệ trước khi thêm.', 'err');
+      return;
+    }
+    var entry = {
+      id: itemId,
+      quantity: qty,
+      options: state.gcOptions.map(function (o) { return { id: Number(o.id), param: Number(o.param || 0) }; })
+    };
+    var arr = [];
+    try {
+      var parsed = JSON.parse(document.getElementById('gcDetail').value || '[]');
+      if (Array.isArray(parsed)) arr = parsed;
+    } catch (e) {}
+    var isEdit = state.gcEditingIndex >= 0 && state.gcEditingIndex < arr.length;
+    if (isEdit) {
+      arr[state.gcEditingIndex] = entry;
+    } else {
+      arr.push(entry);
+    }
+    document.getElementById('gcDetail').value = JSON.stringify(arr);
+    resetGcBuilder();
+    resolveGiftcodeJson(true);
+    toast(isEdit ? ('Đã cập nhật vật phẩm #' + itemId + ' trong JSON quà.') : ('Đã thêm vật phẩm #' + itemId + ' vào JSON quà.'), 'ok');
+  });
+
+  document.querySelectorAll('[data-gc-date]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var val = btn.dataset.gcDate;
+      var inp = document.getElementById('gcExpired');
+      if (val === '2037') {
+        inp.value = '2037-12-31T17:00:00';
+      } else {
+        var d = new Date();
+        d.setDate(d.getDate() + Number(val));
+        d.setHours(23, 59, 59, 0);
+        inp.value = formatLocalDatetimeInput(d);
+      }
+    });
+  });
+
+  async function loadGiftcodes() {
+    var data = await apiGet('giftcodes_list');
+    var tb = document.getElementById('giftcodesTableBody');
+    if (!data.ok || !(data.giftcodes || []).length) {
+      tb.innerHTML = '<tr><td colspan="5" class="empty-row">Chưa có giftcode.</td></tr>';
+      return;
+    }
+    state.giftcodes = data.giftcodes;
+    tb.innerHTML = data.giftcodes.map(function (g, i) {
+      var preview = (g.items_preview || []).map(function (it) {
+        return '<span class="gc-table-gift" title="' + esc((it.options || []).map(function (o) { return o.label; }).join(', ')) + '">'
+          + iconHtml(it.icon_id, it.id, 'item-icon-sm')
+          + esc(it.name) + ' <strong class="num" style="color:var(--accent-hover);">x' + it.quantity + '</strong></span>';
+      }).join('');
+      return '<tr>'
+        + '<td><strong>' + esc(g.code) + '</strong></td>'
+        + '<td><div class="gc-table-gifts">' + (preview || '<span style="color:var(--ink-muted);">Trống</span>') + '</div></td>'
+        + '<td class="col-num">' + fmt(g.count_left) + '</td>'
+        + '<td class="num" style="font-size:12px;">' + esc(g.expired) + '</td>'
+        + '<td><div class="toolbar">'
+          + '<button type="button" class="btn btn-sm" data-gc-edit="' + i + '">Sửa</button>'
+          + '<button type="button" class="btn btn-sm btn-danger" data-gc-del="' + g.id + '">Xóa</button>'
+        + '</div></td></tr>';
+    }).join('');
+    tb.querySelectorAll('[data-gc-edit]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var g = state.giftcodes[Number(btn.dataset.gcEdit)];
+        document.getElementById('gcId').value = g.id;
+        document.getElementById('gcCode').value = g.code;
+        document.getElementById('gcCount').value = g.count_left;
+        document.getElementById('gcExpired').value = dbDateToInput(g.expired);
+        document.getElementById('gcDetail').value = g.detail;
+        resolveGiftcodeJson(true);
+      });
+    });
+    tb.querySelectorAll('[data-gc-del]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        if (!confirm('Xóa giftcode #' + btn.dataset.gcDel + '?')) return;
+        var r = await apiPost('giftcode_delete', { id: Number(btn.dataset.gcDel) });
+        toast(r.message || 'Đã xóa', r.ok ? 'ok' : 'err');
+        if (r.ok) loadGiftcodes();
+      });
+    });
+  }
+  document.getElementById('btnGcSave').addEventListener('click', async function () {
+    var r = await apiPost('giftcode_save', {
+      id: Number(document.getElementById('gcId').value || 0),
+      code: document.getElementById('gcCode').value.trim(),
+      count_left: Number(document.getElementById('gcCount').value || 0),
+      expired: inputToDbDate(document.getElementById('gcExpired').value),
+      detail: document.getElementById('gcDetail').value.trim()
+    });
+    toast(r.message || 'Đã lưu', r.ok ? 'ok' : 'err');
+    if (r.ok) { document.getElementById('btnGcReset').click(); loadGiftcodes(); }
+  });
+  document.getElementById('btnGcReset').addEventListener('click', function () {
+    document.getElementById('gcId').value = '0';
+    document.getElementById('gcCode').value = '';
+    document.getElementById('gcCount').value = '100';
+    document.getElementById('gcExpired').value = '2037-12-31T17:00:00';
+    document.getElementById('gcDetail').value = '[{"id":457,"quantity":50,"options":[{"id":30,"param":0}]}]';
+    resetGcBuilder();
+    resolveGiftcodeJson(true);
+  });
+
+  // 7. TOPUPS & WEBHOOK
+  async function loadTopups() {
+    var status = document.getElementById('topupStatusFilter').value;
+    var q = document.getElementById('topupSearchInput').value.trim();
+    var data = await apiGet('topups_list', { status: status, q: q });
+    if (!data.ok) { toast(data.message || 'Lỗi tải giao dịch nạp', 'err'); return; }
+    var whEl = document.getElementById('topupWebhookUrl');
+    if (whEl) whEl.textContent = data.webhook_url || '';
+    var st = data.stats || {};
+    document.getElementById('topupStatsGrid').innerHTML = [
+      { label: 'Doanh thu hôm nay', val: fmt(st.today_amount) + 'đ', cls: 'is-accent' },
+      { label: 'Tổng doanh thu đã cộng', val: fmt(st.total_amount) + 'đ', cls: 'is-ok' },
+      { label: 'Giao dịch đã cộng', val: fmt(st.credited_count), cls: '' },
+      { label: 'Chờ duyệt thủ công', val: fmt(st.pending_count), cls: st.pending_count > 0 ? 'is-accent' : '' }
+    ].map(function (c) {
+      return '<div class="stat-card"><div class="stat-label">' + esc(c.label) + '</div><div class="stat-value ' + c.cls + '">' + esc(c.val) + '</div></div>';
+    }).join('');
+
+    var tb = document.getElementById('topupsTableBody');
+    var list = data.transfers || [];
+    if (!list.length) {
+      tb.innerHTML = '<tr><td colspan="9" class="empty-row">Chưa có giao dịch nạp nào.</td></tr>';
+      return;
+    }
+    tb.innerHTML = list.map(function (t) {
+      var credited = Number(t.is_credited) === 1;
+      var badge = credited
+        ? '<span class="badge badge-ok">' + esc(t.status) + '</span>'
+        : '<span class="badge badge-warn">' + esc(t.status) + '</span>';
+      var action = credited
+        ? '<span style="color:var(--ink-muted);font-size:12px;">Hoàn tất</span>'
+        : '<button type="button" class="btn btn-sm btn-primary" data-tu-approve="' + t.id + '">Duyệt cộng tay</button>';
+      return '<tr>'
+        + '<td class="num">#' + t.id + '</td>'
+        + '<td class="num" style="font-size:12px;">' + esc(t.transaction_id) + '</td>'
+        + '<td>' + esc(t.sender_bank_name || '') + '</td>'
+        + '<td><strong>' + esc(t.username || '—') + '</strong></td>'
+        + '<td class="col-num"><strong>' + fmt(t.amount) + 'đ</strong></td>'
+        + '<td style="max-width:220px;word-break:break-word;">' + esc(t.description || '') + '</td>'
+        + '<td>' + badge + '</td>'
+        + '<td class="num" style="font-size:12px;">' + esc(t.created_at) + '</td>'
+        + '<td>' + action + '</td></tr>';
+    }).join('');
+
+    tb.querySelectorAll('[data-tu-approve]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        var tid = Number(btn.dataset.tuApprove);
+        var accQ = prompt('Nhập Account ID hoặc username cần cộng tiền cho giao dịch #' + tid + ':');
+        if (!accQ || !accQ.trim()) return;
+        var res = await apiPost('topup_manual_approve', { transfer_id: tid, account_query: accQ.trim() });
+        toast(res.message || (res.ok ? 'Đã duyệt' : 'Lỗi duyệt'), res.ok ? 'ok' : 'err');
+        if (res.ok) loadTopups();
+      });
+    });
+  }
+
+  document.getElementById('btnTopupSearch').addEventListener('click', loadTopups);
+  document.getElementById('topupStatusFilter').addEventListener('change', loadTopups);
+
+  var simBtn = document.getElementById('btnSimTopup');
+  if (simBtn) {
+    simBtn.addEventListener('click', async function () {
+      var res = await apiPost('topup_sandbox_simulate', {
+        channel: document.getElementById('simChannel').value,
+        transaction_id: document.getElementById('simTxId').value.trim(),
+        amount: Number(document.getElementById('simAmount').value || 0),
+        description: document.getElementById('simDesc').value.trim()
+      });
+      toast(res.message || (res.ok ? 'Đã xử lý' : 'Lỗi giả lập'), res.ok ? (res.duplicate ? 'ok' : 'ok') : 'err');
+      loadTopups();
+    });
+  }
+
+  // 8. AUDIT LOGS
+  async function loadLogs() {
+    var data = await apiGet('audit_logs');
+    var box = document.getElementById('auditLogList');
+    if (!data.ok || !(data.logs || []).length) {
+      box.innerHTML = '<div style="color:var(--ink-muted);font-size:13px;">Chưa có nhật ký hoạt động nào.</div>';
+      return;
+    }
+    box.innerHTML = data.logs.map(function (l) {
+      return '<div class="log-row"><div class="log-msg"><span class="badge badge-info">' + esc(l.module) + '</span> <strong>' + esc(l.actor) + '</strong>: ' + esc(l.message) + '</div><div class="log-meta">' + esc(l.time) + ' · ' + esc(l.ip || '') + '</div></div>';
+    }).join('');
+  }
+  document.getElementById('btnReloadLogs').addEventListener('click', loadLogs);
+
+  // Badge Modal composer + item picker (initialized after createOptionComposer & createPaginatedItemPicker exist)
+  var badgeOptComposer = createOptionComposer({
+    searchId: 'badgeOptSearch',
+    listId: 'badgeOptList',
+    paramId: 'badgeOptParam',
+    addBtnId: 'btnBadgeOptAdd',
+    previewId: 'badgeOptDraftPreview',
+    getDraft: function () { return state.badgeDraftOpt; },
+    setDraft: function (d) { state.badgeDraftOpt = d; },
+    onAdd: function (opt) {
+      state.badgeOptions.push(opt);
+      renderBadgeOptRows();
+    }
+  });
+
+  createPaginatedItemPicker('badgeItemSearch', 'badgeItemList', function (it) {
+    state.badgeSelectedItem = it;
+    document.getElementById('badgeItemId').value = String(it.id);
+    document.getElementById('badgeItemSearch').value = it.name;
+    document.getElementById('badgeItemChip').innerHTML =
+      '<span class="selected-chip">' + iconHtml(it.icon_id, it.id, 'item-icon-sm') + ' #' + it.id + ' · ' + esc(it.name) + '</span>';
+  });
+
+  document.getElementById('badgeItemId').addEventListener('input', function () {
+    var val = Number(this.value);
+    if (isNaN(val) || val < 0) {
+      state.badgeSelectedItem = null;
+      document.getElementById('badgeItemChip').innerHTML = '';
+    }
+  });
+
+  function openBadgeModal(b) {
+    badgeOptComposer.clear();
+    if (b) {
+      document.getElementById('badgeModalTitle').textContent = 'Sửa Danh Hiệu #' + b.id;
+      document.getElementById('badgeId').value = String(b.id);
+      document.getElementById('badgeName').value = String(b.NAME || '');
+      document.getElementById('badgeEffectId').value = String(b.idEffect != null ? b.idEffect : 0);
+      document.getElementById('badgeItemId').value = String(b.idItem != null ? b.idItem : -1);
+      document.getElementById('badgeItemSearch').value = b.item_name ? String(b.item_name) : '';
+      if (Number(b.idItem) >= 0) {
+        state.badgeSelectedItem = { id: Number(b.idItem), icon_id: Number(b.icon_id || -1), name: String(b.item_name || ('Item #' + b.idItem)) };
+        document.getElementById('badgeItemChip').innerHTML =
+          '<span class="selected-chip">' + iconHtml(b.icon_id, b.idItem, 'item-icon-sm') + ' #' + b.idItem + ' · ' + esc(b.item_name || ('Item #' + b.idItem)) + '</span>';
+      } else {
+        state.badgeSelectedItem = null;
+        document.getElementById('badgeItemChip').innerHTML = '';
+      }
+      state.badgeOptions = (b.options_parsed || []).map(function (o) {
+        return {
+          id: Number(o.id || 0),
+          name: String(o.tpl_name || o.name || ('Option #' + o.id)),
+          param: Number(o.param || 0)
+        };
+      });
+    } else {
+      document.getElementById('badgeModalTitle').textContent = 'Thêm Danh Hiệu Mới';
+      document.getElementById('badgeId').value = '0';
+      document.getElementById('badgeName').value = '';
+      document.getElementById('badgeEffectId').value = '0';
+      document.getElementById('badgeItemId').value = '-1';
+      document.getElementById('badgeItemSearch').value = '';
+      state.badgeSelectedItem = null;
+      document.getElementById('badgeItemChip').innerHTML = '';
+      state.badgeOptions = [];
+    }
+    renderBadgeOptRows();
+    document.getElementById('badgeModal').classList.add('is-open');
+  }
+
+  document.getElementById('btnBadgeNew').addEventListener('click', function () { openBadgeModal(null); });
+  document.getElementById('badgeModalClose').addEventListener('click', function () {
+    document.getElementById('badgeModal').classList.remove('is-open');
+  });
+  document.getElementById('btnBadgeCancel').addEventListener('click', function () {
+    document.getElementById('badgeModal').classList.remove('is-open');
+  });
+
+  document.getElementById('btnBadgeSave').addEventListener('click', async function () {
+    await badgeOptComposer.commitPendingIfAny();
+    var id = Number(document.getElementById('badgeId').value || 0);
+    var name = document.getElementById('badgeName').value.trim();
+    var idEffect = Number(document.getElementById('badgeEffectId').value || 0);
+    var idItem = Number(document.getElementById('badgeItemId').value);
+    if (isNaN(idItem)) idItem = -1;
+    if (!name) {
+      toast('Tên danh hiệu không được để trống.', 'err');
+      return;
+    }
+    var btn = this;
+    btn.disabled = true;
+    var res = await apiPost('badge_save', {
+      id: id,
+      NAME: name,
+      idEffect: isNaN(idEffect) ? 0 : idEffect,
+      idItem: idItem,
+      options: state.badgeOptions.map(function (o) { return { id: Number(o.id), param: Number(o.param || 0) }; })
+    });
+    btn.disabled = false;
+    toast(res.message || (res.ok ? 'Đã lưu danh hiệu!' : 'Lưu danh hiệu thất bại'), res.ok ? 'ok' : 'err');
+    if (res.ok) {
+      document.getElementById('badgeModal').classList.remove('is-open');
+      loadBadges();
+    }
+  });
+
+  // Backdrop click & Escape to close open modals
+  document.querySelectorAll('.modal-backdrop').forEach(function (bd) {
+    bd.addEventListener('click', function (e) {
+      if (e.target === bd) bd.classList.remove('is-open');
+    });
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      document.querySelectorAll('.modal-backdrop.is-open').forEach(function (bd) {
+        bd.classList.remove('is-open');
+      });
+    }
+  });
+
+  // Boot
+  loadOverview();
+})();
