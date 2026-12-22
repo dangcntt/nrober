@@ -1,0 +1,63 @@
+services:
+  build-windows:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.unity-build
+      args:
+        UNITY_IMAGE: unityci/editor:ubuntu-2022.3.62f1-windows-mono-4
+    volumes:
+      - .:/workspace
+      - ./docker/license:/license:ro
+      - unity_library_windows:/workspace/GameProject/DragonBoy/Library
+    env_file:
+      - path: .env.docker
+        required: false
+    environment:
+      BUILD_TARGET: StandaloneWindows64
+      SCRIPTING_BACKEND: Mono2x
+      CUSTOM_BUILD_PATH: /workspace/Builds/Win64/DragonBoy.exe
+      BUILD_VERSION: ${BUILD_VERSION:-1.0.0}
+
+  build-android:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.unity-build
+      args:
+        UNITY_IMAGE: unityci/editor:ubuntu-2022.3.62f1-android-4
+    volumes:
+      - .:/workspace
+      - ./docker/license:/license:ro
+      - unity_library_android:/workspace/GameProject/DragonBoy/Library
+    env_file:
+      - path: .env.docker
+        required: false
+    environment:
+      BUILD_TARGET: Android
+      SCRIPTING_BACKEND: IL2CPP
+      CUSTOM_BUILD_PATH: /workspace/Builds/Android/DragonBoy.apk
+      BUILD_VERSION: ${BUILD_VERSION:-1.0.0}
+      ANDROID_VERSION_CODE: ${ANDROID_VERSION_CODE:-1}
+
+  build-ios:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.unity-build
+      args:
+        UNITY_IMAGE: unityci/editor:ubuntu-2022.3.62f1-ios-4
+    volumes:
+      - .:/workspace
+      - ./docker/license:/license:ro
+      - unity_library_ios:/workspace/GameProject/DragonBoy/Library
+    env_file:
+      - path: .env.docker
+        required: false
+    environment:
+      BUILD_TARGET: iOS
+      SCRIPTING_BACKEND: IL2CPP
+      CUSTOM_BUILD_PATH: /workspace/Builds/iOS
+      BUILD_VERSION: ${BUILD_VERSION:-1.0.0}
+
+volumes:
+  unity_library_windows:
+  unity_library_android:
+  unity_library_ios:

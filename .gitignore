@@ -4,6 +4,11 @@ Build/
 *.apk
 *.aab
 *.ipa
+*.keystore
+
+# Docker secrets & Unity license
+.env.docker
+docker/license/*.ulf
 
 # OS / IDE
 .DS_Store

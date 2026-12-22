@@ -1,0 +1,8 @@
+ARG UNITY_IMAGE=unityci/editor:ubuntu-2022.3.62f1-windows-mono-4
+FROM ${UNITY_IMAGE}
+
+COPY docker/entrypoint.sh /usr/local/bin/unity-build-entrypoint.sh
+RUN chmod +x /usr/local/bin/unity-build-entrypoint.sh
+
+WORKDIR /workspace
+ENTRYPOINT ["/usr/local/bin/unity-build-entrypoint.sh"]

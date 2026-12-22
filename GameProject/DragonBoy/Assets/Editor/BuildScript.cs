@@ -32,9 +32,17 @@ namespace UnityBuilderAction
                 osArchitecture = Enum.Parse<OSArchitecture>(options["architecture"]);
             BuildTargetGroup buildTargetGroup = 0;
 #endif
-            ScriptingImplementation scriptingBackend = 0;
-            if (options.ContainsKey("scriptingBackend"))
-                scriptingBackend = Enum.Parse<ScriptingImplementation>(options["scriptingBackend"]);
+            ScriptingImplementation scriptingBackend;
+            if (options.TryGetValue("scriptingBackend", out string backendStr) && !string.IsNullOrEmpty(backendStr))
+            {
+                scriptingBackend = Enum.Parse<ScriptingImplementation>(backendStr);
+            }
+            else
+            {
+                scriptingBackend = (buildTarget == BuildTarget.iOS || buildTarget == BuildTarget.Android)
+                    ? ScriptingImplementation.IL2CPP
+                    : ScriptingImplementation.Mono2x;
+            }
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.FromBuildTargetGroup(ConvertBuildTarget(buildTarget)), scriptingBackend);
 
             // Apply build target
@@ -42,8 +50,10 @@ namespace UnityBuilderAction
             {
                 case BuildTarget.Android:
                 {
-                    PlayerSettings.bundleVersion = options["buildVersion"];
-                    PlayerSettings.Android.bundleVersionCode = int.Parse(options["androidVersionCode"]);
+                    if (options.TryGetValue("buildVersion", out string buildVersion) && !string.IsNullOrEmpty(buildVersion))
+                        PlayerSettings.bundleVersion = buildVersion;
+                    if (options.TryGetValue("androidVersionCode", out string versionCodeStr) && int.TryParse(versionCodeStr, out int versionCode))
+                        PlayerSettings.Android.bundleVersionCode = versionCode;
                     EditorUserBuildSettings.buildAppBundle = options["customBuildPath"].EndsWith(".aab");
                     if (options.TryGetValue("androidKeystoreName", out string keystoreName) &&
                         !string.IsNullOrEmpty(keystoreName))
@@ -263,6 +273,7 @@ namespace UnityBuilderAction
             switch (buildTarget)
             {
                 case BuildTarget.StandaloneOSX:
+                    return BuildTargetGroup.Standalone;
                 case BuildTarget.iOS:
                     return BuildTargetGroup.iOS;
                 case BuildTarget.StandaloneWindows:
