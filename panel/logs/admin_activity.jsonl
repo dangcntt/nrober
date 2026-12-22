@@ -1,0 +1,22 @@
+{"time":"2026-11-14 12:06:33","actor":"1","module":"auth","message":"Đăng nhập Cổng Quản Trị thành công từ IP 127.0.0.1"}
+{"time":"2026-11-14 12:06:35","actor":"1","module":"dashboard","message":"Đã dọn dẹp JVM Heap RAM (Giải phóng ~0 MB)."}
+{"time":"2026-11-14 12:06:35","actor":"1","module":"events","message":"Đã lưu lại cấu hình sự kiện (giữ nguyên trạng thái)."}
+{"time":"2026-11-14 12:15:48","actor":"1","module":"auth","message":"Đăng nhập Cổng Quản Trị thành công từ IP 0:0:0:0:0:0:0:1"}
+{"time":"2026-11-14 12:37:51","actor":"1","module":"auth","message":"Đăng nhập Cổng Quản Trị thành công từ IP 127.0.0.1"}
+{"time":"2026-11-14 15:18:46","actor":"1","module":"auth","message":"Đăng nhập Cổng Quản Trị thành công từ IP 0:0:0:0:0:0:0:1"}
+{"time":"2026-11-14 15:51:11","actor":"1","module":"auth","message":"Đăng nhập Cổng Quản Trị thành công từ IP 127.0.0.1"}
+{"time":"2026-11-14 15:52:57","actor":"1","module":"auth","message":"Đăng nhập Cổng Quản Trị thành công từ IP 127.0.0.1"}
+{"time":"2026-11-14 15:52:57","actor":"1","module":"bots","message":"Đã tạo & thả trực tiếp 1 Bot (Up Quái (Train Map)) vào máy chủ!"}
+{"time":"2026-11-14 15:52:57","actor":"1","module":"bots","message":"Đã tạo & thả trực tiếp 1 Bot (Thương Nhân (Siêu Thị)) vào máy chủ!"}
+{"time":"2026-11-14 15:52:57","actor":"1","module":"bots","message":"Giải tán 2 Bot khỏi máy chủ"}
+{"time":"2026-11-14 16:08:02","actor":"1","module":"auth","message":"Đăng nhập Cổng Quản Trị thành công từ IP 0:0:0:0:0:0:0:1"}
+{"time":"2026-11-14 16:42:29","actor":"1","module":"auth","message":"Đăng nhập Cổng Quản Trị thành công từ IP 127.0.0.1"}
+{"time":"2026-11-14 16:44:53","actor":"1","module":"auth","message":"Đăng nhập Cổng Quản Trị thành công từ IP 127.0.0.1"}
+{"time":"2026-11-14 16:46:28","actor":"1","module":"auth","message":"Đăng nhập Cổng Quản Trị thành công từ IP 127.0.0.1"}
+{"time":"2026-11-17 17:10:32","actor":"1","module":"auth","message":"Đăng nhập Cổng Quản Trị thành công từ IP 0:0:0:0:0:0:0:1"}
+{"time":"2026-11-17 17:12:38","actor":"1","module":"dashboard","message":"Đã tải lại trực tiếp 1 Giftcode vào bộ nhớ Server."}
+{"time":"2026-11-17 17:13:02","actor":"1","module":"bosses","message":"Gọi hồi sinh ngay Boss: Ở Dơ 42"}
+{"time":"2026-12-22 10:07:05","actor":"Console Admin","module":"dashboard","message":"Đã dọn dẹp JVM Heap RAM (Giải phóng ~16 MB)."}
+{"time":"2026-12-22 10:07:09","actor":"Console Admin","module":"dashboard","message":"Đã tải lại trực tiếp 1 Giftcode vào bộ nhớ Server."}
+{"time":"2026-12-22 10:07:10","actor":"Console Admin","module":"dashboard","message":"Đã tải lại trực tiếp 93 NPC Template vào bộ nhớ Server."}
+{"time":"2026-12-22 10:29:48","actor":"Console Admin","module":"dashboard","message":"Đã dọn dẹp JVM Heap RAM (Giải phóng ~0 MB)."}
