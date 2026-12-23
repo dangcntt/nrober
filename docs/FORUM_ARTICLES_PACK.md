@@ -360,3 +360,180 @@ Giải đấu **Ngọc Rồng Sao Đen** là nơi các Bang hội hàng đầu s
 > [!TIP] Mẹo Tham Gia Hiệu Quả
 > - Luôn để trống ít nhất **1 ô hành trang** trước khi trận đấu kết thúc để nhận thẳng Thỏi vàng.
 > - Phối hợp Buff **Đậu Vàng (+5% SĐ 10s)** hoặc **Rồng Cereal (+50% HP/KI/SĐ 60p)** để lật kèo giao tranh tổng!
+
+---
+<!-- ARTICLE id=113 cat=2 pin=1 likes=142 -->
+# [LỘ TRÌNH 0 → 120 TỶ] Hướng Dẫn Lối Chơi Từ Tân Thủ Tới Cao Thủ Toàn Tập
+
+[GIF:saiyan]
+
+## 🗺️ Từ Chiến Binh Mới Lập Tới Đỉnh Cao 120 Tỷ Sức Mạnh!
+Nếu bạn mới vào **Trả Thù Tuổi Thơ** và chưa biết nên bắt đầu từ đâu, farm bản đồ nào hay ưu tiên lên đồ gì trước — lộ trình 4 giai đoạn dưới đây sẽ dẫn bạn đi thẳng đường nhanh nhất!
+
+## 📈 Bảng Tổng Quan 4 Giai Đoạn Phát Triển
+
+| Giai đoạn | Mốc sức mạnh | Mục tiêu chính | Trang bị & Đệ tử ưu tiên |
+|---|---|---|---|
+| **1. Tân Thủ** | 0 → 150 Triệu | Nhập code `tanthu`, làm chuỗi nhiệm vụ chính tuyến, vào Bang hội | Đồ sao cơ bản, học chiêu tại Quy Lão Kame, nhận Đệ thường hoặc săn Trứng Mabư |
+| **2. Trung Cấp** | 1.5 Tỷ → 40 Tỷ | Mở giới hạn tại Quốc Vương (không chờ 24h), farm đồ Kích Hoạt ở 3 hành tinh đầu | Set Kích Hoạt (SKH), Bông tai Porata cấp 1 → cấp 2, ép Sao Pha Lê |
+| **3. Cao Cấp** | 40 Tỷ → 100 Tỷ | Lên Đệ Black Goku / Uub / Kid Beerus / Kid Jiren, mở giới hạn tại Tổ Sư Kaio | Đồ Thần Linh → Thiên Sứ, Bông tai cấp 3 (2 dòng chỉ số), Sách Tuyệt Kỹ |
+| **4. Siêu Cấp** | 100 Tỷ → 120 Tỷ | Leo tháp Whis Lv 20 & Lv 30 mở 110–120 Tỷ, săn Boss Endgame & Phó bản Bang | Full Set +10 (+5% HP/KI/SĐ), CT Red Ribbon, Danh hiệu Kẻ phá Ngục Tù |
+
+## 🐣 Giai Đoạn 1: Tân Thủ (0 → 150 Triệu)
+- **Việc đầu tiên:** Nhập mã `tanthu`, vào một **Bang hội** hoạt động để nhận Đậu thần, đi phó bản và tăng tiềm năng khi train nhóm.
+- **Luyện tập:** Cày nhiệm vụ chính tuyến để mở các bản đồ Nappa, Tương Lai, Cold; đừng quên nhặt **Viên Capsule kì bí** và **Đá vụn** rơi từ quái.
+- **Kiếm vàng & ngọc đầu game:** Vào game điểm danh mỗi ngày, tham gia Đại Hội Võ Thuật và đánh quái tại các hành tinh cơ bản.
+
+## ⚔️ Giai Đoạn 2: Trung Cấp (1.5 Tỷ → 40 Tỷ)
+- **Lên Set Kích Hoạt (SKH):** Treo quái ở 3 cụm bản đồ đầu (3 map đầu mỗi hành tinh) hoặc khu **Bản đồ Riêng Tư** để săn **Set Kích Hoạt** và **Capsule Vỡ**.
+- **Săn Đệ Mabư:** Đúng **22:00** mỗi tối (hoặc **15:00**), gặp **Tapion** săn **Hirudegarn** để lấy **Trứng Mabư** và **Bình hút năng lượng**.
+- **Hợp thể mạnh lên gấp đôi:** Kiếm **Bông tai Porata cấp 1**, sau đó vào **Tây / Đông / Bắc / Nam Thánh Địa** cày **Mảnh vỡ & Mảnh hồn** lên cấp 2.
+
+## 🔥 Giai Đoạn 3: Cao Cấp (40 Tỷ → 100 Tỷ)
+- **Nâng cấp Đệ tử VIP:**
+  - Mabư ≥ 70 Tỷ + 5 món Thần Linh + 10 Thỏi vàng → tiến hóa **Đệ Black Goku** (khởi điểm 50 Tỷ, 9 ô đồ, 5 skill) tại **Bà Hạt Mít**.
+  - Đủ 3,000 Kilis tại **Sa mạc hoang vu** → mở **Bình hút năng lượng** lấy **Uub / Kid Beerus / Kid Jiren** (hợp thể +35% HP/KI, +25% SĐ).
+- **Chế tạo Đồ Thiên Sứ:** Mặc **Set Hủy Diệt** vào **Hành tinh Ngục Tù** farm **Mảnh Thiên Sứ** rồi ghép tại Bà Hạt Mít (ưu tiên dùng Đá nâng cấp & Đá may mắn cấp cao).
+- **Trang bị Sách Tuyệt Kỹ:** Chat `sach tuyet ky` khi đệ tử đạt 1tr5 sức mạnh để mở khóa sức mạnh tối đa!
+
+## 👑 Giai Đoạn 4: Siêu Cấp Endgame (100 Tỷ → 120 Tỷ)
+- **Lưu ý quan trọng:** Đạt 100 Tỷ không thể ước thêm sức mạnh ở Rồng Thần thường — bắt buộc vượt **Whis Lv 20 (110 Tỷ)** và **Whis Lv 30 (120 Tỷ)** tại **Đại Thiên Sứ (Võ Đài Siêu Cấp)** hoặc **Whis (Hành tinh Bill)**.
+- **Full Set +10:** Đập đủ 5 món chính (Áo, Quần, Găng, Giày, Rađa) lên +10 để kích hoạt thêm **+5% HP · +5% KI · +5% Sức đánh** cho cả sư phụ lẫn đệ tử!
+- **Vòng lặp săn Boss mỗi ngày:**
+  - **Cumber 3 dạng & Boss Fu** (Hành tinh Ngục Tù) → Danh hiệu **Kẻ phá Ngục Tù** (+15% SĐ/HP/KI).
+  - **Quân đoàn Heeters** (Rừng băng giá) → Ngọc Rồng 1–2 sao triệu hồi **Rồng Cereal (+50% HP/KI/SĐ 60 phút)**.
+  - **Baby 3 dạng, Gamma 1–2, Cell Max, Black Fide** → Cải trang Red Ribbon tự cộng thêm tối đa +20% HP/KI/SĐ.
+  - **Janemba (0h/6h/12h/18h) & Dark King Fu** (Rừng Nguyên Thủy) → điểm Hủy Diệt & Đậu Vàng.
+  - **Giải Cứu Mị Nương** (Thứ 7 / Chủ Nhật) → Cải trang Mị Hoàng Kim cực hiếm!
+
+> [!TIP] Combo Bùng Nổ Sát Thương Săn Boss
+> Dùng **Buff Rồng Cereal (+50% HP/KI/SĐ trong 60 phút)** tại Granola + ăn **Đậu Vàng (+5% SĐ trong 10 giây)** tại Bardock + **Full Set +10 (+5%)** trước khi tung chiêu cuối!
+
+---
+<!-- ARTICLE id=114 cat=2 pin=0 likes=118 -->
+# [CẨM NANG LÊN ĐỒ] Bông Tai Cấp 2–3, Thiên Sứ, Tái Tạo SKH & Sách Tuyệt Kỹ
+
+[GIF:kame]
+
+## 🔨 Toàn Bộ Công Thức Lên Đồ Chuẩn Tại Bà Hạt Mít
+Tất cả công thức, nguyên liệu, chi phí vàng/ngọc và tỉ lệ thành công đều lấy trực tiếp từ máy chủ **Trả Thù Tuổi Thơ** để anh em chủ động chuẩn bị trước khi bấm nâng cấp!
+
+## 👂 1. Hệ Thống Bông Tai Porata Cấp 1 → 2 → 3
+
+| Hạng mục | Nguyên liệu & Chi phí | Tỉ lệ | Khi thất bại / Kết quả |
+|---|---|---|---|
+| **Porata Cấp 1 → Cấp 2** | 1 Bông tai cấp 1 + **9,999 Mảnh vỡ bông tai** + 200 Triệu vàng + 1,000 Ngọc | **50%** | Thất bại trừ **99 Mảnh vỡ** |
+| **Porata Cấp 2 → Cấp 3** | 1 Bông tai cấp 2 + **20,000 Mảnh vỡ bông tai cấp 3** + 200 Triệu vàng + 1,000 Ngọc | **50%** | Thất bại trừ **200 Mảnh vỡ cấp 3** |
+| **Mở chỉ số Porata Cấp 3** | 1 Bông tai cấp 3 + **99 Mảnh hồn bông tai** + **1 Đá xanh lam** + 1,000 Ngọc | **30%** | Thành công mở **2 dòng ngẫu nhiên** (+5% đến +15% HP/KI/SĐ/Giáp/CM/Hút) |
+
+> [!TIP] Nơi Farm Nguyên Liệu Bông Tai
+> Treo quái tại **4 bản đồ Thánh Địa** (Tây / Đông / Bắc / Nam Thánh Địa) để rơi **Mảnh vỡ bông tai**, **Mảnh hồn bông tai** và **Đá xanh lam** — mang thêm **Cỏ 4 lá** sẽ tăng đáng kể tỉ lệ rơi cả 3 loại!
+
+## ✨ 2. Chế Tạo Trang Bị Thiên Sứ
+- **Nguyên liệu cần chuẩn bị (đúng 4 món):**
+  1. **1 Công thức VIP** (chọn đúng hành tinh Trái Đất / Namếc / Xayda)
+  2. **999 Mảnh Thiên Sứ** đúng loại muốn ép (Áo / Quần / Găng / Giày / Nhẫn)
+  3. **1 Đá nâng cấp** (cấp 1–5 — tăng tỉ lệ thành công)
+  4. **1 Đá may mắn** (cấp 1–5 — tăng cơ hội nổ dòng ẩn VIP)
+- **Chi phí:** **10 Triệu vàng** mỗi lần chế tạo.
+- **Tỉ lệ thành công gốc:** **90%** (cộng thêm theo cấp Đá nâng cấp).
+- **Cơ hội nổ dòng thưởng VIP:** Có thể ra thêm **1 đến 3 dòng chỉ số thưởng** (HP, KI, SĐ, Giáp, Chí mạng)!
+
+> [!TIP] Kiếm Mảnh Thiên Sứ Ở Đâu?
+> Mặc đủ **Set Hủy Diệt** rồi farm quái tại **Hành tinh Ngục Tù** để rơi đều cả 5 loại Mảnh Thiên Sứ (Áo, Quần, Găng, Giày, Nhẫn) và các nguyên liệu đi kèm!
+
+## ♻️ 3. Phân Rã & Tái Tạo Capsule Kích Hoạt (SKH)
+
+| Công thức | Nguyên liệu & Chi phí | Tỉ lệ | Thành phẩm |
+|---|---|---|---|
+| **Phân rã đồ Kích Hoạt** | 1 món trang bị Kích Hoạt + **2 Tỷ vàng** | **100%** | **1 Khoáng tái chế** |
+| **Tái tạo Capsule Kích Hoạt** | **3 Khoáng tái chế** + **1 Capsule Vỡ** + **2 Tỷ vàng** | **100%** | **1 Capsule Kích Hoạt** (mở ra đồ SKH mới!) |
+
+- **Capsule Vỡ** rơi khi treo quái tại **3 map đầu mỗi hành tinh** hoặc **Bản đồ Riêng Tư** *(mang Cỏ 4 lá tăng tỉ lệ)*.
+
+## 📘 4. Đổi Sách Tuyệt Kỹ 1
+- **Nguyên liệu:** **10 Cuốn sách cũ** + **1 Kìm bấm giấy** *(tùy chọn thêm **1 Con dấu**)*.
+- **Tỉ lệ thường:** **20%**.
+- **Khi dùng thêm Con dấu:** Thành công **100%** và **x5 tỉ lệ ra thêm dòng chỉ số ẩn** cho sách!
+- Có thể kết hợp thêm các tính năng sách tại Bà Hạt Mít: **Giám định sách**, **Tẩy sách**, **Hồi phục sách**, **Nâng cấp sách** và **Phân rã sách**.
+
+## 💎 5. Cường Hóa Đập Đồ Lên +10
+- Các cấp đầu **+1 → +8**: Nâng dần bằng Đá nâng cấp & Vàng.
+- **+8 → +9:** **100 Đá** + **500 Triệu vàng** + bắt buộc **1 Đá bảo vệ** (tỉ lệ **0.2%**).
+- **+9 → +10:** **150 Đá** + **1 Tỷ vàng** + bắt buộc **2 Đá bảo vệ** (tỉ lệ **0.1%**).
+- **Thưởng ẩn khi đủ 5 món chính +10:** Tự động nhận **+5% HP · +5% KI · +5% Sức đánh** cho cả sư phụ và đệ tử!
+
+---
+<!-- ARTICLE id=115 cat=2 pin=0 likes=109 -->
+# [BẢN ĐỒ FARM NGUYÊN LIỆU] Cần Gì Farm Ở Đâu? Phó Bản Bang & Giờ Vàng
+
+## 🧭 Bảng Tra Cứu Nhanh: "Cần Gì — Đi Đâu Kiếm Nhanh Nhất?"
+
+| Vật phẩm / Nguyên liệu | Nơi farm & cách kiếm | Mẹo tăng hiệu suất |
+|---|---|---|
+| **Vàng & Ngọc xanh** | 3 map đầu hành tinh, Nappa, Tương Lai, Cold, Phó bản Bang, điểm danh hằng ngày | Dùng **Cỏ 4 lá** tăng 15% vàng rơi trong phó bản |
+| **Đồ Sao & Set Kích Hoạt** | 3 map đầu mỗi hành tinh & **Bản đồ Riêng Tư** | Mặc đồ tăng tỉ lệ rơi + **Cỏ 4 lá** (tăng 1.5x!) |
+| **Capsule Vỡ** | 3 map đầu mỗi hành tinh & **Bản đồ Riêng Tư** | Giữ lại để tái tạo **Capsule Kích Hoạt** (cần 3 Khoáng) |
+| **Đồ Thần Linh & Thức ăn** | Cụm bản đồ **Cold** (Rừng tuyết / Băng giá) | Tiện farm kèm nguyên liệu sự kiện Giáng Sinh |
+| **Mảnh vỡ / Hồn bông tai & Đá xanh lam** | **4 bản đồ Thánh Địa** (Tây / Đông / Bắc / Nam) | Dùng **Cỏ 4 lá** tăng mạnh tỉ lệ cả 3 loại |
+| **Mảnh Thiên Sứ** | **Hành tinh Ngục Tù** (bắt buộc mặc **Set Hủy Diệt**) | Kết hợp săn **Cumber 3 dạng** & **Boss Fu** |
+| **Kilis (3,000 tích bình đệ)** | **Sa mạc hoang vu** | Bật bùa hỗ trợ x2 Kilis tại Ôsin cho nhanh gấp đôi |
+| **Mảnh Khỉ Oozaru** | Boss **SSJ Broly** tại **Hành tinh Bill** | Hồi sinh mỗi 10 phút, rớt kèm Thỏi vàng |
+| **Bình hút năng lượng & Trứng Mabư** | Boss **Hirudegarn** (gặp **Tapion** lúc **15h** & **22h**) | Đánh xong giữ sẵn để mở đệ VIP |
+| **Thỏi vàng** | **Super Baby**, **SSJ Broly**, **Heeter Elec**, **Cell Max**, **Black Fide**, **Janemba**, **Dark King Fu**, **Giải Sao Đen** | Canh giờ vàng Khe nứt **Janemba** (0h/6h/12h/18h) được x2! |
+| **Ngọc Rồng 1–2 sao (gọi Rồng Cereal)** | Đánh theo lượt **Quân đoàn Heeters** (Rừng băng giá) | Thủ lĩnh Elec rơi thẳng cả viên 1 sao & 2 sao |
+| **Điểm Red Ribbon / Heeters** | **Heeters**, **Gamma 1–2**, **Cell Max**, **Black Fide** | Đổi **CT Xên nhí / Fide vàng** ở **Dr. Brief** (+tối đa 20%) |
+| **Điểm Hủy Diệt (Danh hiệu Ngục Tù)** | **Boss Fu** (Ngục Tù), **Janemba** & **Dark King Fu** (Cây Vũ Trụ) | Đủ 10 điểm + 10 Thỏi vàng đổi ở **Whis** |
+| **Đậu Vàng (+50% HP/KI, +5% SĐ)** | **Bardock** (Khu hang động) | Tự hồi 1 hạt mỗi 15 phút (tích tối đa 25 hạt) |
+| **Cuốn chả giò & nguyên liệu phụ** | **Doanh trại Độc Nhãn** (tỉ lệ **20%** từ quái) | Mang Cỏ 4 lá để farm nhanh hơn |
+
+## 🏰 5 Phó Bản Bang Hội Nên Chạy Đều Mỗi Tuần
+1. **Doanh Trại Độc Nhãn:** Farm vàng, Đá nâng cấp, Cuốn chả giò và rèn phối hợp Bang sớm.
+2. **Bản Đồ Kho Báu:** Cày cấp độ khó tăng dần, ghi danh Top Bang hội & nhận thưởng lớn.
+3. **Con Đường Rắn Độc:** Vượt ải nhanh săn phần thưởng & thành tích Bang.
+4. **Khí Gas Hủy Diệt:** Nguồn nguyên liệu cao cấp & đua Top thành tích Bang hội.
+5. **Giải Cứu Mị Nương (T7 & CN):** Mở tại **Giu-ma Đầu Bò** (tốn 50 Capsule Bang, ≥ 5 thành viên) — vượt 3 tầng Thành Cổ săn **Cải trang Mị Hoàng Kim** & buff cấp 2!
+
+## ⏰ Lịch Giờ Vàng Hằng Ngày (Ghi Nhớ Để Không Bỏ Lỡ!)
+
+| Khung giờ | Hoạt động | Phần thưởng chính |
+|---|---|---|
+| **Mỗi giờ** | **Đại Hội Võ Thuật** | Đá nâng cấp trang bị |
+| **00:00 · 06:00 · 12:00 · 18:00** | **Khe nứt Địa ngục (Super Janemba)** | **x2 Thỏi vàng** & +2 điểm Hủy Diệt |
+| **12:00 & 20:00** | **Võ Đài Liên Server** | Vinh quang & phần thưởng lớn |
+| **15:00 & 22:00** | **Tapion — Boss Hirudegarn** | Bình hút năng lượng & Trứng Mabư |
+| **19:00 – 23:00** | **Giải Siêu Hạng (Top 100)** | Hồng ngọc thưởng theo hạng mỗi ngày |
+| **Tối hằng ngày** | **Giải Ngọc Rồng Sao Đen** | **1 Thỏi vàng** (hoặc 50 Hồng ngọc) cho Bang thắng |
+| **Thứ 7 & Chủ Nhật** | **Giải Cứu Mị Nương** | Cải trang **Mị Nương / Mị Hoàng Kim** & buff cấp 2 |
+
+> [!REWARD] Mẹo Tối Ưu Mỗi Ngày Cho Dân Cày Chay
+> 1. **Điểm danh Bang hội** tại Giu-ma Đầu Bò (+1 Capsule Bang/ngày).
+> 2. **Săn đúng 2 khung giờ 15h & 22h** (Hirudegarn) + **Giải Sao Đen buổi tối**.
+> 3. **Duy trì Cỏ 4 lá** khi treo Thánh Địa, 3 map đầu (SKH) hoặc đi phó bản Bang!
+
+---
+<!-- ARTICLE id=116 cat=3 pin=0 likes=68 -->
+# [SỰ KIỆN TẾT & ĐUA TOP] Cẩm Nang Tết Nguyên Đán, Săn Lân Con & Đua Top
+
+[BANNER:noel]
+
+## 🧧 Không Khí Tết Rộn Ràng Tại Làng Aru!
+Bên cạnh Giáng Sinh, Trung Thu, Halloween, 20/10, Hùng Vương & Black Friday, chuỗi **Sự Kiện Tết Nguyên Đán** và **Đua Top** luôn sẵn sàng khuấy động toàn máy chủ khi được kích hoạt!
+
+## 🦁 1. Sự Kiện Tết Nguyên Đán
+- **NPC sự kiện Tết:** Xuất hiện trực tiếp tại **Làng Aru** để chào đón năm mới, hướng dẫn hoạt động và mở cửa hàng lễ hội.
+- **Boss Lân Con:** Đồng loạt **10 Boss Lân Con** xuất hiện rộn ràng khắp các bản đồ — hạ gục nhận quà Tết và điểm sự kiện!
+- **Cửa hàng Sự kiện:** Mở mua phụ kiện và vật phẩm lễ hội theo mùa.
+
+## 🏆 2. Cơ Chế Đua Top Chạy Song Song
+- **Điểm khác biệt quan trọng:** Trên máy chủ **Trả Thù Tuổi Thơ**, hệ thống **chỉ mở 1 Sự Kiện Chính** tại một thời điểm để tránh loãng hoạt động — nhưng **Đua Top luôn có thể bật SONG SONG** với mọi sự kiện chính!
+- **Theo dõi bảng xếp hạng trực tiếp 24/7 tại mục Bảng Xếp Hạng trên cổng web:**
+  - Top **Sức Mạnh** (lọc riêng Trái Đất / Namếc / Xayda)
+  - Top **Siêu Hạng**
+  - Top **Whis** (cấp độ leo tháp — mở mốc 110 & 120 Tỷ!)
+  - Top **Máy Đấm**
+  - Top **Sự Kiện** & Top **Bang Hội**
+
+> [!TIP] Mẹo Đua Top Bền Vững
+> - Tận dụng **bỏ chờ 24h mở giới hạn**, **Đệ Black Goku / Uub / Kid Beerus / Jiren**, và **Full Set +10** để leo Top Sức Mạnh & Top Whis nhanh nhất!
+> - Luôn kiểm tra mục **Sự Kiện** trên trang chủ để biết sự kiện chính nào đang mở live ngay hôm nay.
