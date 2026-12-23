@@ -73,7 +73,15 @@ namespace Mod.Xmap
                 }
             }
 
-            if (TileMap.mapID == way[way.Count - 1].to && !Char.myCharz().IsCharDead())
+            Char me = Char.myCharz();
+            if (me == null)
+                return;
+            if (indexWay < 0 || indexWay >= way.Count)
+            {
+                finishXmap();
+                return;
+            }
+            if (TileMap.mapID == way[way.Count - 1].to && !me.IsCharDead())
             {
                 MainThreadDispatcher.Dispatch(() =>
                     GameScr.info1.addInfo(Strings.xmapDestinationReached + '!', 0));
@@ -83,7 +91,7 @@ namespace Mod.Xmap
 
             if (TileMap.mapID == way[indexWay].mapStart)
             {
-                if (Char.myCharz().IsCharDead())
+                if (me.IsCharDead())
                 {
                     Service.gI().returnTownFromDead();
                     isNextMapFailed = true;

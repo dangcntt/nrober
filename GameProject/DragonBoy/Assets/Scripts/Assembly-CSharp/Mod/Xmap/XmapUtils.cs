@@ -82,10 +82,14 @@ namespace Mod.Xmap
 
         internal static Waypoint findWaypoint(int idMap)
         {
+            if (TileMap.vGo == null)
+                return null;
             string targetName = GetMapNameById(idMap);
             for (int i = 0; i < TileMap.vGo.size(); i++)
             {
-                Waypoint waypoint = (Waypoint)TileMap.vGo.elementAt(i);
+                Waypoint waypoint = TileMap.vGo.elementAt(i) as Waypoint;
+                if (waypoint == null)
+                    continue;
                 string textPopup = Utils.getTextPopup(waypoint.popup);
                 if (textPopup != null && textPopup.Equals(targetName, StringComparison.OrdinalIgnoreCase))
                     return waypoint;
@@ -164,18 +168,24 @@ namespace Mod.Xmap
 
         internal static bool hasItemCapsuleVip()
         {
-            Item[] items = Char.myCharz().arrItemBag;
+            Char me = Char.myCharz();
+            Item[] items = me != null ? me.arrItemBag : null;
+            if (items == null)
+                return false;
             for (int i = 0; i < items.Length; i++)
-                if (items[i] != null && items[i].template.id == ID_ITEM_CAPSULE_VIP)
+                if (items[i] != null && items[i].template != null && items[i].template.id == ID_ITEM_CAPSULE_VIP)
                     return true;
             return false;
         }
 
         internal static bool hasItemCapsuleNormal()
         {
-            Item[] items = Char.myCharz().arrItemBag;
+            Char me = Char.myCharz();
+            Item[] items = me != null ? me.arrItemBag : null;
+            if (items == null)
+                return false;
             for (int i = 0; i < items.Length; i++)
-                if (items[i] != null && items[i].template.id == ID_ITEM_CAPSULE_NORMAL)
+                if (items[i] != null && items[i].template != null && items[i].template.id == ID_ITEM_CAPSULE_NORMAL)
                     return true;
             return false;
         }

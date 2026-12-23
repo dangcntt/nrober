@@ -46,7 +46,8 @@ namespace Mod.Auto
             if (GameCanvas.currentScreen is not GameScr || !Session_ME.gI().isConnected())
             {
                 lastTimeAttemptLogin = mSystem.currentTimeMillis();
-                GameCanvas.serverScreen.switchToMe();
+                if (GameCanvas.serverScreen != null)
+                    GameCanvas.serverScreen.switchToMe();
                 GameCanvas.startOKDlg(string.Format(Strings.autoLoginReattemptLoginIn, 30) + '!');
                 steps = 1;
             }
@@ -63,7 +64,7 @@ namespace Mod.Auto
             if (mSystem.currentTimeMillis() - lastTimeAttemptLogin < 30000)
                 return;
             lastTimeAttemptLogin = mSystem.currentTimeMillis();
-            if (GameCanvas.currentScreen is LoginScr)
+            if (GameCanvas.currentScreen is LoginScr && GameCanvas.serverScreen != null)
                 GameCanvas.serverScreen.switchToMe();
             Session_ME.gI().close();
             Session_ME2.gI().close();
@@ -71,12 +72,19 @@ namespace Mod.Auto
                 GameCanvas.loginScr = new LoginScr();
             GameCanvas.connect();
             GameCanvas.loginScr.switchToMe();
-            Service.gI().login(Rms.loadRMSString("acc"), Rms.loadRMSString("pass"), GameMidlet.VERSION, 0);
+            string acc = Rms.loadRMSString("acc");
+            string pass = Rms.loadRMSString("pass");
+            if (string.IsNullOrEmpty(acc) || pass == null)
+                return;
+            Service.gI().login(acc, pass, GameMidlet.VERSION, 0);
             GameCanvas.startWaitDlg();
         }
 
         static void GotoLastMapAndZone()
         {
+            Char me = Char.myCharz();
+            if (me == null)
+                return;
             if (TileMap.mapID != lastMapID)
             {
                 if (!XmapController.gI.IsActing)
@@ -84,7 +92,7 @@ namespace Mod.Auto
             }
             else if (TileMap.zoneID != lastZoneID)
                 Service.gI().requestChangeZone(lastZoneID, 0);
-            else if (Utils.Distance(Char.myCharz().cx, Char.myCharz().cy, lastX, lastY) > 15)
+            else if (Utils.Distance(me.cx, me.cy, lastX, lastY) > 15)
                 Utils.TeleportMyChar(lastX, lastY);
             else
             {
@@ -96,14 +104,18 @@ namespace Mod.Auto
 
         internal static void OnGameScrUpdate()
         {
-            if (!isEnabled)
+            if (!isEnabled || Time.timeScale <= 0f)
                 return;
-            if (steps == 0 && GameCanvas.gameTick % (60f * Time.timeScale) == 0f)
+            int interval = Mathf.Max(1, Mathf.RoundToInt(60f * Time.timeScale));
+            if (steps == 0 && GameCanvas.gameTick % interval == 0)
             {
+                Char me = Char.myCharz();
+                if (me == null)
+                    return;
                 lastMapID = TileMap.mapID;
                 lastZoneID = TileMap.zoneID;
-                lastX = Char.myCharz().cx;
-                lastY = Utils.GetYGround(Char.myCharz().cx);
+                lastX = me.cx;
+                lastY = Utils.GetYGround(me.cx);
             }
         }
 

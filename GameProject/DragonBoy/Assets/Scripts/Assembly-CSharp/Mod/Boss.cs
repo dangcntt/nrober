@@ -143,12 +143,17 @@ namespace Mod
 
         private void GetMapId(string name, string map)
         {
+            mapId = ResolveMapId(name, map);
+        }
+
+        private static int ResolveMapId(string name, string map)
+        {
             string m = (map ?? "").Trim();
             string n = (name ?? "").Trim();
             if (m.Equals("Vách núi Aru", StringComparison.OrdinalIgnoreCase))
-                mapId = 42;
+                return 42;
             else if (m.Equals("Vách núi Moori", StringComparison.OrdinalIgnoreCase))
-                mapId = 43;
+                return 43;
             else if (m.Equals("Rừng đá", StringComparison.OrdinalIgnoreCase))
             {
                 if (n.IndexOf("Rambo", StringComparison.OrdinalIgnoreCase) >= 0
@@ -158,35 +163,35 @@ namespace Mod
                     || n.IndexOf("Fide", StringComparison.OrdinalIgnoreCase) >= 0
                     || n.StartsWith("Số ", StringComparison.OrdinalIgnoreCase)
                     || n.StartsWith("Tiểu đội", StringComparison.OrdinalIgnoreCase))
-                    mapId = 77;
+                    return 77;
                 else
-                    mapId = 36;
+                    return 36;
             }
             else if (m.Equals("Trạm tàu vũ trụ", StringComparison.OrdinalIgnoreCase))
             {
                 if (n.IndexOf("Namek", StringComparison.OrdinalIgnoreCase) >= 0
                     || n.StartsWith("Số ", StringComparison.OrdinalIgnoreCase)
                     || n.StartsWith("Tiểu đội", StringComparison.OrdinalIgnoreCase))
-                    mapId = 25;
+                    return 25;
                 else if (n.IndexOf("Bojack", StringComparison.OrdinalIgnoreCase) >= 0
                     || n.StartsWith("Bujin", StringComparison.OrdinalIgnoreCase)
                     || n.StartsWith("Bido", StringComparison.OrdinalIgnoreCase)
                     || n.StartsWith("Zangya", StringComparison.OrdinalIgnoreCase)
                     || n.StartsWith("Kogu", StringComparison.OrdinalIgnoreCase))
-                    mapId = 24;
+                    return 24;
                 else
-                    mapId = 24;
+                    return 24;
             }
             else if (m.Equals("Thành phố Santa", StringComparison.OrdinalIgnoreCase))
-                mapId = 126;
+                return 126;
             else if (m.Equals("Thánh địa Kaio", StringComparison.OrdinalIgnoreCase))
-                mapId = 50;
+                return 50;
             else if (m.Equals("Đại hội võ thuật", StringComparison.OrdinalIgnoreCase))
-                mapId = 52;
+                return 52;
             else if (m.Equals("Ngũ Hành Sơn", StringComparison.OrdinalIgnoreCase))
-                mapId = 122;
+                return 122;
             else
-                mapId = GetMapID(m);
+                return GetMapID(m);
         }
 
         public static void AddBoss(string chatVip)
@@ -261,7 +266,7 @@ namespace Mod
                 Boss boss = null;
                 try
                 {
-                    int mId = GetMapID(mapName);
+                    int mId = ResolveMapId(bossName, mapName);
                     boss = listBosses.Last(b =>
                     {
                         if (new int[] { 79, 82, 83 }.Contains(mId))
@@ -386,10 +391,16 @@ namespace Mod
             int start = 0;
             if (listBosses.Count > MAX_BOSS_DISPLAY)
                 start = listBosses.Count - MAX_BOSS_DISPLAY;
+            offset = Mathf.Clamp(offset, 0, Math.Max(0, listBosses.Count - MAX_BOSS_DISPLAY));
             GUIStyle[] styles = new GUIStyle[MAX_BOSS_DISPLAY];
             for (int i = start - offset; i < listBosses.Count - offset; i++)
             {
-                styles[i - start + offset] = new GUIStyle(GUI.skin.label)
+                if (i < 0 || i >= listBosses.Count)
+                    continue;
+                int slot = i - start + offset;
+                if (slot < 0 || slot >= styles.Length)
+                    continue;
+                styles[slot] = new GUIStyle(GUI.skin.label)
                 {
                     alignment = TextAnchor.UpperRight,
                     fontSize = 6 * mGraphics.zoomLevel,
@@ -397,15 +408,24 @@ namespace Mod
                     richText = true,
                 };
                 Boss boss = listBosses[i];
-                int length = Utils.getWidth(styles[i - start + offset], $"{i + 1}. {boss}");
+                if (boss == null)
+                    continue;
+                int length = Utils.getWidth(styles[slot], $"{i + 1}. {boss}");
                 maxLength = Math.Max(length, maxLength);
             }
             FillBackground(g);
             int xDraw = GameCanvas.w - (x + offsetX) - maxLength;
             for (int i = start - offset; i < listBosses.Count - offset; i++)
             {
-                int yDraw = y + distanceBetweenLines * (i - start + offset);
+                if (i < 0 || i >= listBosses.Count)
+                    continue;
+                int slot = i - start + offset;
+                if (slot < 0 || slot >= styles.Length)
+                    continue;
                 Boss boss = listBosses[i];
+                if (boss == null)
+                    continue;
+                int yDraw = y + distanceBetweenLines * slot;
                 g.setColor(new Color(.2f, .2f, .2f, .4f));
                 if (boss.isDied)
                     g.setColor(new Color(.2f, .2f, .2f, .2f));
@@ -414,7 +434,7 @@ namespace Mod
                 g.fillRect(xDraw, yDraw + 1, maxLength, 7);
                 if (GameCanvas.isMouseFocus(xDraw, yDraw, maxLength, 7))
                     CustomGraphics.fillRect(xDraw + 1, yDraw + 7, (maxLength - 2) * mGraphics.zoomLevel + 2, 1, Color.white);
-                g.drawString($"{i + 1}. {boss.ToString(true)}", -(x + offsetX), mGraphics.zoomLevel - 3 + yDraw, styles[i - start + offset]);
+                g.drawString($"{i + 1}. {boss.ToString(true)}", -(x + offsetX), mGraphics.zoomLevel - 3 + yDraw, styles[slot]);
             }
         }
 
@@ -544,18 +564,21 @@ namespace Mod
             }
             if (TileMap.mapID == b.mapId)
             {
-                for (int j = 0; j < GameScr.vCharInMap.size(); j++)
+                if (GameScr.vCharInMap != null)
                 {
-                    Char ch = GameScr.vCharInMap.elementAt(j) as Char;
-                    if (ch != null && ch.cName == b.name)
+                    for (int j = 0; j < GameScr.vCharInMap.size(); j++)
                     {
-                        Char.myCharz().deFocusNPC();
-                        Char.myCharz().itemFocus = null;
-                        Char.myCharz().mobFocus = null;
-                        Char.myCharz().charFocus = ch;
-                        Utils.TeleportMyChar(ch);
-                        GameScr.info1.addInfo("Đã dịch chuyển tới " + b.name, 0);
-                        return;
+                        Char ch = GameScr.vCharInMap.elementAt(j) as Char;
+                        if (ch != null && ch.cName == b.name)
+                        {
+                            Char.myCharz().deFocusNPC();
+                            Char.myCharz().itemFocus = null;
+                            Char.myCharz().mobFocus = null;
+                            Char.myCharz().charFocus = ch;
+                            Utils.TeleportMyChar(ch);
+                            GameScr.info1.addInfo("Đã dịch chuyển tới " + b.name, 0);
+                            return;
+                        }
                     }
                 }
                 GameScr.info1.addInfo("Boss không có trong khu hiện tại! Hãy đổi khu [M] để tìm.", 0);
@@ -636,38 +659,44 @@ namespace Mod
             int start = 0;
             if (listBosses.Count > MAX_BOSS_DISPLAY)
                 start = listBosses.Count - MAX_BOSS_DISPLAY;
+            offset = Mathf.Clamp(offset, 0, Math.Max(0, listBosses.Count - MAX_BOSS_DISPLAY));
             for (int i = start - offset; i < listBosses.Count - offset; i++)
             {
+                if (i < 0 || i >= listBosses.Count)
+                    continue;
+                Boss bItem = listBosses[i];
+                if (bItem == null)
+                    continue;
                 if (GameCanvas.isPointerHoldIn(GameCanvas.w - (x + offsetX) - maxLength, y + 1 + distanceBetweenLines * (i - start + offset), maxLength, 7))
                 {
                     GameCanvas.isPointerJustDown = false;
                     GameScr.gI().isPointerDowning = false;
                     if (GameCanvas.isPointerClick)
                     {
-                        if (listBosses[i].isDied)
-                            GameScr.info1.addInfo($"Boss đã {(string.IsNullOrEmpty(listBosses[i].killer) ? "chết" : $"bị {listBosses[i].killer} tiêu diệt")}!", 0);
+                        if (bItem.isDied)
+                            GameScr.info1.addInfo($"Boss đã {(string.IsNullOrEmpty(bItem.killer) ? "chết" : $"bị {bItem.killer} tiêu diệt")}!", 0);
                         else
                         {
                             if (lastBoss == i && mSystem.currentTimeMillis() - Utils.GetLastTimePress() <= 200)
                             {
-                                if (TileMap.mapID != listBosses[i].mapId)
+                                if (bItem.mapId >= 0 && TileMap.mapID != bItem.mapId)
                                 {
                                     if (XmapController.gI.IsActing)
                                         XmapController.finishXmap();
-                                    XmapController.start(listBosses[i].mapId);
+                                    XmapController.start(bItem.mapId);
                                     lastBoss = -1;
                                     return;
                                 }
                             }
                             else
                                 lastBoss = i;
-                            if (TileMap.mapID == listBosses[i].mapId)
+                            if (TileMap.mapID == bItem.mapId && GameScr.vCharInMap != null)
                             {
                                 int j = 0;
                                 for (; j < GameScr.vCharInMap.size(); j++)
                                 {
                                     Char ch = GameScr.vCharInMap.elementAt(j) as Char;
-                                    if (ch.cName == listBosses[i].name)
+                                    if (ch != null && ch.cName == bItem.name)
                                     {
                                         Char.myCharz().deFocusNPC();
                                         Char.myCharz().itemFocus = null;
@@ -739,20 +768,20 @@ namespace Mod
             for (int i = listBosses.Count - 1; i >= 0; i--)
             {
                 Boss boss = listBosses[i];
-                if (boss.mapId == TileMap.mapID && !Char.isLoadingMap)
+                if (boss != null && boss.mapId == TileMap.mapID && !Char.isLoadingMap && GameScr.vCharInMap != null)
                 {
                     int j = 0;
                     for (; j < GameScr.vCharInMap.size(); j++)
                     {
                         Char ch = GameScr.vCharInMap.elementAt(j) as Char;
-                        if (ch.cName == boss.name)
+                        if (ch != null && ch.cName == boss.name)
                         {
                             if (boss.zoneId == -1)
                                 boss.zoneId = TileMap.zoneID;
                             if (ch.isDie || ch.cHP == 0)
                                 boss.isDied = true;
                             break;
-                        }   
+                        }
                     }
                     if (boss.zoneId == TileMap.zoneID && j == GameScr.vCharInMap.size())
                         boss.isDied = true;
@@ -840,7 +869,7 @@ namespace Mod
         {
             scrollBarWidth = 9;
             scrollBarHeight = MAX_BOSS_DISPLAY * distanceBetweenLines - 1 - 6 * 2;
-            scrollBarThumbHeight = Mathf.CeilToInt((float)MAX_BOSS_DISPLAY / listBosses.Count * scrollBarHeight);
+            scrollBarThumbHeight = listBosses.Count > 0 ? Mathf.CeilToInt((float)MAX_BOSS_DISPLAY / listBosses.Count * scrollBarHeight) : 0;
         }
 
         static void getCollapseButton(out int collapseButtonX, out int collapseButtonY)

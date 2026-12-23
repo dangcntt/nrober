@@ -136,12 +136,14 @@ namespace Mod.Xmap
 
         internal static bool CanUseCapsuleNormal()
         {
-            return isUseCapsuleNormal && !Char.myCharz().IsCharDead() && XmapUtils.hasItemCapsuleNormal();
+            Char me = Char.myCharz();
+            return isUseCapsuleNormal && me != null && !me.IsCharDead() && XmapUtils.hasItemCapsuleNormal();
         }
 
         internal static bool CanUseCapsuleVip()
         {
-            return isUseCapsuleVip && !Char.myCharz().IsCharDead() && XmapUtils.hasItemCapsuleVip();
+            Char me = Char.myCharz();
+            return isUseCapsuleVip && me != null && !me.IsCharDead() && XmapUtils.hasItemCapsuleVip();
         }
 
         internal static int GetMapIdFromPanelXmap(string mapName)
@@ -189,11 +191,11 @@ namespace Mod.Xmap
             if (npcId == 38)
             {
                 var flag = false;
-                int vNpcSize = GameScr.vNpc.size();
+                int vNpcSize = GameScr.vNpc != null ? GameScr.vNpc.size() : 0;
                 for (int i = 0; i < vNpcSize; i++)
                 {
-                    var npc = (Npc)GameScr.vNpc.elementAt(i);
-                    if (npc.template.npcTemplateId == npcId)
+                    var npc = GameScr.vNpc.elementAt(i) as Npc;
+                    if (npc != null && npc.template != null && npc.template.npcTemplateId == npcId)
                     {
                         flag = true;
                         break;
@@ -211,7 +213,12 @@ namespace Mod.Xmap
                         else
                             waypoint = XmapUtils.findWaypoint(29);
                     }
-
+                    if (waypoint == null)
+                    {
+                        XmapController.finishXmap();
+                        GameScr.info1.addInfo(Strings.xmapCantFindWay + "!", 0);
+                        return;
+                    }
                     ChangeMap(waypoint);
                     return;
                 }

@@ -77,6 +77,12 @@ public class mGraphics
 
 	public static Hashtable cachedTextures = new Hashtable();
 
+	internal static readonly System.Collections.Generic.List<Texture> evictedPending = new System.Collections.Generic.List<Texture>();
+
+	internal static readonly System.Collections.Generic.List<Texture> evictedReady = new System.Collections.Generic.List<Texture>();
+
+	internal static int lastFlushFrame = -1;
+
 	//public static int addYWhenOpenKeyBoard;
 
 	internal int clipTX;
@@ -105,10 +111,20 @@ public class mGraphics
 
 	internal void cache(string key, Texture value)
 	{
+		if (value == null)
+			return;
 		if (cachedTextures.Count > 400)
+		{
+			foreach (object obj in cachedTextures.Values)
+			{
+				Texture tex = obj as Texture;
+				if (tex != null)
+					evictedPending.Add(tex);
+			}
 			cachedTextures.Clear();
+		}
 		if (value.width * value.height < GameCanvas.w * GameCanvas.h)
-			cachedTextures.Add(key, value);
+			cachedTextures[key] = value;
 	}
 
 	public void translate(int tx, int ty)
@@ -895,6 +911,26 @@ public class mGraphics
 		isTranslate = false;
 		translateX = 0;
 		translateY = 0;
+		int frame = Time.frameCount;
+		if (frame != lastFlushFrame)
+		{
+			lastFlushFrame = frame;
+			if (evictedReady.Count > 0)
+			{
+				for (int i = 0; i < evictedReady.Count; i++)
+				{
+					Texture tex = evictedReady[i];
+					if (tex != null)
+						UnityEngine.Object.Destroy(tex);
+				}
+				evictedReady.Clear();
+			}
+			if (evictedPending.Count > 0)
+			{
+				evictedReady.AddRange(evictedPending);
+				evictedPending.Clear();
+			}
+		}
 	}
 
 	public Rect intersectRect(Rect r1, Rect r2)

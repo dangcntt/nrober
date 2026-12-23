@@ -145,15 +145,14 @@ namespace Mod.Graphics
             if (x1 == x2 && y1 == y2)
                 return;
             string key = $"texture_drawline_{color.r}_{color.g}_{color.b}_{color.a}_{thickness}";
-            Texture2D texture2D = cachedTextures[key];
-            if (texture2D == null)
+            if (!cachedTextures.TryGetValue(key, out Texture2D texture2D) || texture2D == null)
             {
                 texture2D = new Texture2D(thickness, thickness);
                 for (int i = 0; i < thickness; i++)
                     for (int j = 0; j < thickness; j++)
                         texture2D.SetPixel(i, j, color);
                 texture2D.Apply();
-                cachedTextures.Add(key, texture2D);
+                cachedTextures[key] = texture2D;
             }
             Vector2 vector = new Vector2(x1, y1);
             Vector2 vector3 = new Vector2(x2, y2) - vector;
