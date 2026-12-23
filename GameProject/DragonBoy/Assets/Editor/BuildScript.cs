@@ -125,9 +125,9 @@ namespace UnityBuilderAction
 
 // Custom build
 #if UNITY_2023
-            Build(buildTarget, buildTargetGroup, buildSubtarget, options["customBuildPath"], isProdBuild);
+            Build(buildTarget, buildTargetGroup, buildSubtarget, options["customBuildPath"], options["customBuildName"], isProdBuild);
 #else
-            Build(buildTarget, buildSubtarget, options["customBuildPath"], isProdBuild);
+            Build(buildTarget, buildSubtarget, options["customBuildPath"], options["customBuildName"], isProdBuild);
 #endif
         }
 
@@ -201,18 +201,42 @@ namespace UnityBuilderAction
                 bool secret = Secrets.Contains(flag);
                 string displayValue = secret ? "*HIDDEN*" : "\"" + value + "\"";
 
-                // Assign
+                // Assign (overwrite on duplicate flags passed by game-ci/Unity)
                 Console.WriteLine($"Found flag \"{flag}\" with value {displayValue}.");
-                providedArguments.Add(flag, value);
+                providedArguments[flag] = value;
             }
         }
 
 #if UNITY_2023
-        private static void Build(BuildTarget buildTarget, BuildTargetGroup buildTargetGroup, int buildSubtarget, string filePath, bool isProdBuild)
+        private static void Build(BuildTarget buildTarget, BuildTargetGroup buildTargetGroup, int buildSubtarget, string filePath, string customBuildName, bool isProdBuild)
 #else 
-        private static void Build(BuildTarget buildTarget, int buildSubtarget, string filePath, bool isProdBuild)
+        private static void Build(BuildTarget buildTarget, int buildSubtarget, string filePath, string customBuildName, bool isProdBuild)
 #endif
         {
+            if (buildTarget == BuildTarget.StandaloneWindows64 || buildTarget == BuildTarget.StandaloneWindows)
+            {
+                if (!filePath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                    filePath = Path.Combine(filePath, customBuildName + ".exe");
+            }
+            else if (buildTarget == BuildTarget.Android)
+            {
+                if (!filePath.EndsWith(".apk", StringComparison.OrdinalIgnoreCase) &&
+                    !filePath.EndsWith(".aab", StringComparison.OrdinalIgnoreCase))
+                    filePath = Path.Combine(filePath, customBuildName + ".apk");
+            }
+
+            if (buildTarget == BuildTarget.iOS)
+            {
+                if (!Directory.Exists(filePath))
+                    Directory.CreateDirectory(filePath);
+            }
+            else
+            {
+                string parentDir = Path.GetDirectoryName(filePath);
+                if (!string.IsNullOrEmpty(parentDir) && !Directory.Exists(parentDir))
+                    Directory.CreateDirectory(parentDir);
+            }
+
             string[] scenes = EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(s => s.path).ToArray();
             var buildPlayerOptions = new BuildPlayerOptions
             {

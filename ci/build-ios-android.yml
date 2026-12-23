@@ -14,6 +14,16 @@ jobs:
         with:
           lfs: true
 
+      - name: Verify Unity license secret
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        run: |
+          if [ -z "$UNITY_LICENSE" ] && [ -z "$UNITY_SERIAL" ]; then
+            echo "::error::Missing UNITY_LICENSE (Personal) or UNITY_SERIAL (Pro/Plus) secret in GitHub repo Settings -> Secrets and variables -> Actions. Run the 'Activate Unity License' workflow first to generate your .ulf license."
+            exit 1
+          fi
+
       - name: Cache Unity Library (StandaloneWindows64)
         uses: actions/cache@v4
         with:
@@ -26,6 +36,7 @@ jobs:
         uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
@@ -39,6 +50,7 @@ jobs:
       - name: Zip Windows x64 Release
         run: |
           set -e
+          test -d build/StandaloneWindows64
           mkdir -p build/Release
           (cd build/StandaloneWindows64 && zip -qry ../Release/TraThuTuoiTho-Win64.zip .)
           ls -lh build/Release/TraThuTuoiTho-Win64.zip
@@ -57,6 +69,16 @@ jobs:
         with:
           lfs: true
 
+      - name: Verify Unity license secret
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        run: |
+          if [ -z "$UNITY_LICENSE" ] && [ -z "$UNITY_SERIAL" ]; then
+            echo "::error::Missing UNITY_LICENSE (Personal) or UNITY_SERIAL (Pro/Plus) secret in GitHub repo Settings -> Secrets and variables -> Actions. Run the 'Activate Unity License' workflow first to generate your .ulf license."
+            exit 1
+          fi
+
       - name: Cache Unity Library (Android)
         uses: actions/cache@v4
         with:
@@ -69,6 +91,7 @@ jobs:
         uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
@@ -84,15 +107,25 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: TraThuTuoiTho-Android-APK
-          path: build/Android/*.apk
+          path: build/Android/**/*.apk
 
-  build-ios:
-    runs-on: macos-latest
+  build-ios-xcode:
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           lfs: true
+
+      - name: Verify Unity license secret
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        run: |
+          if [ -z "$UNITY_LICENSE" ] && [ -z "$UNITY_SERIAL" ]; then
+            echo "::error::Missing UNITY_LICENSE (Personal) or UNITY_SERIAL (Pro/Plus) secret in GitHub repo Settings -> Secrets and variables -> Actions. Run the 'Activate Unity License' workflow first to generate your .ulf license."
+            exit 1
+          fi
 
       - name: Cache Unity Library (iOS)
         uses: actions/cache@v4
@@ -102,10 +135,11 @@ jobs:
           restore-keys: |
             Library-iOS-
 
-      - name: Build iOS Xcode Project (IL2CPP ARM64, Static IL Weaver)
+      - name: Export iOS Xcode Project (Ubuntu Docker)
         uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
@@ -116,10 +150,27 @@ jobs:
           buildName: TraThuTuoiTho
           customParameters: -prodBuild
 
+      - name: Upload iOS Xcode Project
+        uses: actions/upload-artifact@v4
+        with:
+          name: TraThuTuoiTho-iOS-Xcode
+          path: build/iOS
+
+  package-ios-ipa:
+    needs: build-ios-xcode
+    runs-on: macos-latest
+    steps:
+      - name: Download iOS Xcode Project
+        uses: actions/download-artifact@v4
+        with:
+          name: TraThuTuoiTho-iOS-Xcode
+          path: build/iOS
+
       - name: Compile Release .app & Package unsigned .ipa
         run: |
           set -e
-          XCODE_PROJ=$(find build/iOS -maxdepth 3 -name "Unity-iPhone.xcodeproj" | head -n 1)
+          XCODE_PROJ=$(find build/iOS -maxdepth 4 -name "Unity-iPhone.xcodeproj" | head -n 1)
+          test -n "$XCODE_PROJ"
           echo "Using Xcode project: $XCODE_PROJ"
           xcodebuild \
             -project "$XCODE_PROJ" \
@@ -132,6 +183,7 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             build
           APP_PATH=$(find build/iOS/DerivedData/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          test -n "$APP_PATH"
           echo "Found app bundle: $APP_PATH"
           mkdir -p build/iOS/ipa_stage/Payload
           cp -R "$APP_PATH" build/iOS/ipa_stage/Payload/
