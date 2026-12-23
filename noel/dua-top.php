@@ -3,12 +3,17 @@ require_once dirname(__DIR__) . '/includes/bootstrap.php';
 require_once dirname(__DIR__) . '/includes/events_live.php';
 
 $liveEv = web_events_fetch_live($pdo);
+$catalog = $liveEv['catalog'] ?? [];
 $activeMain = $liveEv['active_main'];
+$requestedKey = strtoupper(trim((string)($_GET['event'] ?? '')));
+$selectedEvent = ($requestedKey !== '' && isset($catalog[$requestedKey])) ? $catalog[$requestedKey] : $activeMain;
 $topUpOn = !empty($liveEv['top_up_enabled']);
-$evShortLabel = $activeMain ? (string)$activeMain['short_label'] : 'Sự Kiện';
+$evShortLabel = $selectedEvent ? (string)$selectedEvent['short_label'] : 'Sự Kiện';
 $sourceLabel = $liveEv['bridge_online']
     ? 'Live từ Server'
-    : ($liveEv['source'] === 'config_file' ? 'Từ event_config' : 'Mặc định');
+    : ($liveEv['source'] === 'database'
+        ? 'Đồng bộ DB chính'
+        : ($liveEv['source'] === 'config_file' ? 'Từ event_config' : 'Mặc định'));
 
 $topEvent = get_top_sukien($pdo, 50);
 $isFallbackPower = false;
@@ -40,7 +45,7 @@ if (!empty($topEvent)) {
 
 $maxScore = !empty($contributors) ? max(1, (int)$contributors[0]['score']) : 1;
 
-$rewardTiers = [
+$rewardTiers = ($selectedEvent && !empty($selectedEvent['top_rewards'])) ? $selectedEvent['top_rewards'] : [
     [
         'rank' => 1,
         'title' => 'TOP 1 Toàn Server',
@@ -69,6 +74,7 @@ $rewardTiers = [
         ],
     ],
 ];
+$top4To10 = ($selectedEvent && !empty($selectedEvent['top_4_10'])) ? (string)$selectedEvent['top_4_10'] : '3 Thỏi Vàng + 5 Hộp Cadic + 5 Trứng Rồng';
 
 $pageTitle = 'Đua Top ' . $evShortLabel . ' - ' . SITE_TITLE;
 $activeNav = 'event';
@@ -111,10 +117,14 @@ require dirname(__DIR__) . '/includes/portal_header.php';
               </div>
             <?php endforeach; ?>
           </div>
+          <div class="parchment-box" style="margin-top:12px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:13px;">
+            <div><strong style="color:var(--wood-dark);">Quà TOP 4 – TOP 10:</strong> <?= e($top4To10) ?></div>
+            <span style="font-size:11.5px;color:var(--ink-muted);">(Quà dự kiến — BQT có thể điều chỉnh từng đợt)</span>
+          </div>
         </div>
       </section>
 
-      <section class="nro-panel" aria-label="Bảng xếp hạng Đua Top Noel">
+      <section class="nro-panel" aria-label="Bảng xếp hạng Đua Top <?= e($evShortLabel) ?>">
         <div class="nro-panel-head">
           <h2 class="nro-panel-title">
             <?= $isFallbackPower ? 'Bảng Xếp Hạng Sức Mạnh (Tạm hiển thị khi chưa có điểm sự kiện)' : ('Bảng Xếp Hạng Sự Kiện ' . e($evShortLabel)) ?>

@@ -15,39 +15,77 @@ function web_events_catalog(): array
             'key' => 'LUNNAR_NEW_YEAR',
             'label' => 'Sự Kiện Tết Nguyên Đán',
             'short_label' => 'Tết Nguyên Đán',
-            'subtitle' => 'Săn Lân Con & Thu Thập Pháo Hoa, Bánh Chưng đầu năm',
+            'subtitle' => 'Săn Lân Con, Nồi Bánh Chưng & Hộp Quà Đầu Năm',
             'badge' => 'Sự kiện Tết',
             'parallel' => false,
+            'forum_post_id' => 116,
             'boss_hint' => 'Lân Con (10 Boss toàn máy chủ)',
-            'npc_hint' => 'NPC Sự Kiện Tết tại Đảo Kame',
+            'npc_hint' => 'NPC Sự Kiện Tết & Nồi Bánh tại Làng Aru / Đảo Kame',
             'summary' => 'Đánh Boss Lân Con và quái bản đồ để thu thập nguyên liệu gói Bánh Chưng, Bánh Tét đổi phần thưởng Tết hấp dẫn.',
+            'top_rewards' => [
+                ['rank' => 1, 'title' => 'TOP 1 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5 + CT Tết VIP (Vĩnh viễn)'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '5 Sao Pha Lê Ánh Kim + 20 Thỏi Vàng'],
+                    ['img' => 'assets/aistudio/HopGokuDayVIP.png', 'text' => '10 Hộp Quà Goku Day VIP'],
+                ]],
+                ['rank' => 2, 'title' => 'TOP 2 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5 + CT Tết VIP (90 ngày)'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '3 Sao Pha Lê Ánh Kim + 10 Thỏi Vàng'],
+                    ['img' => 'assets/aistudio/HopGokuDayVIP.png', 'text' => '5 Hộp Quà Goku Day VIP'],
+                ]],
+                ['rank' => 3, 'title' => 'TOP 3 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '1 Sao Pha Lê Ánh Kim + 5 Thỏi Vàng'],
+                    ['img' => 'assets/aistudio/HopGokuDayVIP.png', 'text' => '3 Hộp Quà Goku Day VIP'],
+                ]],
+            ],
+            'top_4_10' => '3 Thỏi Vàng + 2 Hộp Quà Goku Day VIP + 10 Đá Ngũ Sắc',
             'steps' => [
-                ['step' => 'Bước 1', 'title' => 'Tìm NPC Tết', 'desc' => 'Đăng nhập game và gặp NPC Sự Kiện tại Đảo Kame để xem công thức đổi quà.'],
+                ['step' => 'Bước 1', 'title' => 'Tìm NPC Tết', 'desc' => 'Đăng nhập game và gặp NPC Sự Kiện tại Làng Aru / Đảo Kame để xem công thức đổi quà.'],
                 ['step' => 'Bước 2', 'title' => 'Săn Lân Con', 'desc' => 'Canh Boss Lân Con xuất hiện trên các hành tinh để thu thập vật phẩm Tết quý.'],
-                ['step' => 'Bước 3', 'title' => 'Tích Điểm Sự Kiện', 'desc' => 'Đổi hộp quà Tết để tăng điểm cống hiến trên BXH Sự Kiện máy chủ.'],
+                ['step' => 'Bước 3', 'title' => 'Tích Điểm Sự Kiện', 'desc' => 'Nấu bánh và đổi hộp quà Tết để tăng điểm cống hiến trên BXH Sự Kiện máy chủ.'],
                 ['step' => 'Bước 4', 'title' => 'Nhận Thưởng Đua Top', 'desc' => 'Cạnh tranh Top 1–3 nhận phần quà giới hạn cuối mùa Tết.'],
             ],
             'quests' => [
                 ['code' => 'TET-01', 'cat' => 'boss', 'diff' => 'Khó', 'badge' => 'planet-saiyan', 'title' => 'Săn Boss Lân Con Du Xuân', 'location' => 'Rải rác các bản đồ Trái Đất, Namếc, Xayda', 'detail' => 'Hạ Boss Lân Con để nhận vật phẩm lì xì và điểm sự kiện.', 'reward' => 'Điểm Sự Kiện cao', 'limit' => '10 Boss hồi sinh liên tục'],
                 ['code' => 'TET-02', 'cat' => 'monster', 'diff' => 'Dễ', 'badge' => 'planet-namek', 'title' => 'Thu Thập Nguyên Liệu Ngày Tết', 'location' => 'Các bản đồ quái thường & map Cold', 'detail' => 'Đánh quái thu thập nguyên liệu gói bánh đổi hộp quà đầu năm.', 'reward' => 'Nguyên liệu + Quà Tết', 'limit' => 'Không giới hạn'],
-                ['code' => 'TET-03', 'cat' => 'dungeon', 'diff' => 'Trung bình', 'badge' => 'planet-earth', 'title' => 'Đổi Quà Tại Đảo Kame', 'location' => 'Đảo Kame (NPC Sự Kiện Tết)', 'detail' => 'Sử dụng vật phẩm sự kiện để mở quà & đua top máy chủ.', 'reward' => 'Quà hiếm + Điểm BXH', 'limit' => 'Theo lượt sự kiện'],
+                ['code' => 'TET-03', 'cat' => 'dungeon', 'diff' => 'Trung bình', 'badge' => 'planet-earth', 'title' => 'Đổi Quà Tại Đảo Kame', 'location' => 'Làng Aru & Đảo Kame (NPC Sự Kiện Tết)', 'detail' => 'Sử dụng vật phẩm sự kiện để mở quà & đua top máy chủ.', 'reward' => 'Quà hiếm + Điểm BXH', 'limit' => 'Theo lượt sự kiện'],
             ],
         ],
         'INTERNATIONAL_WOMANS_DAY' => [
             'key' => 'INTERNATIONAL_WOMANS_DAY',
-            'label' => 'Sự Kiện Quốc Tế Phụ Nữ 8/3',
+            'label' => 'Sự Kiện Quốc Tế Phụ Nữ 8/3 & 20/10',
             'short_label' => 'Sự Kiện 8/3',
-            'subtitle' => 'Thu thập Hoa Hồng & Hộp Quà 8/3 trao tặng cư dân vũ trụ',
+            'subtitle' => 'Thu thập Hoa Hồng & Hộp Quà trao tặng cư dân vũ trụ',
             'badge' => 'Lễ 8/3',
             'parallel' => false,
-            'boss_hint' => 'Không có Boss riêng — tập trung Hoa Hồng & Hộp Quà 8/3',
+            'forum_post_id' => 112,
+            'boss_hint' => 'Không có Boss riêng — tập trung Hoa Hồng & Hộp Quà',
             'npc_hint' => 'NPC Sự Kiện tại Đảo Kame / Làng khởi đầu',
-            'summary' => 'Thu thập Hoa Hồng và Hộp Quà trong game để đổi phần thưởng giá trị và leo BXH Sự Kiện 8/3.',
+            'summary' => 'Thu thập Hoa Hồng và Hộp Quà trong game để đổi phần thưởng giá trị và leo BXH Sự Kiện.',
+            'top_rewards' => [
+                ['rank' => 1, 'title' => 'TOP 1 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5 + CT VIP 8/3 – 20/10 (Vĩnh viễn)'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '5 Sao Pha Lê Ánh Kim + 15 Thỏi Vàng'],
+                    ['img' => 'assets/aistudio/HopCadic.png', 'text' => '15 Hộp Cadic + 5 Hộp Quà Goku Day VIP'],
+                ]],
+                ['rank' => 2, 'title' => 'TOP 2 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '3 Sao Pha Lê Ánh Kim + 10 Thỏi Vàng'],
+                    ['img' => 'assets/aistudio/HopCadic.png', 'text' => '10 Hộp Cadic + 3 Hộp Quà Goku Day VIP'],
+                ]],
+                ['rank' => 3, 'title' => 'TOP 3 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '1 Sao Pha Lê Ánh Kim + 5 Thỏi Vàng'],
+                    ['img' => 'assets/aistudio/HopCadic.png', 'text' => '5 Hộp Cadic + 2 Hộp Quà Goku Day VIP'],
+                ]],
+            ],
+            'top_4_10' => '2 Thỏi Vàng + 5 Hộp Cadic + 5 Đá Sao Pha Lê',
             'steps' => [
                 ['step' => 'Bước 1', 'title' => 'Đăng Nhập Game', 'desc' => 'Nhận thông báo hoạt động 8/3 trực tiếp trong game.'],
-                ['step' => 'Bước 2', 'title' => 'Sưu Tầm Hoa Hồng', 'desc' => 'Train quái tại các bản đồ để thu thập Hoa Hồng & vật phẩm 8/3.'],
-                ['step' => 'Bước 3', 'title' => 'Mở Hộp Quà 8/3', 'desc' => 'Đổi vật phẩm lấy Hộp Quà 8/3 và tích điểm sự kiện.'],
-                ['step' => 'Bước 4', 'title' => 'Đua Top 8/3', 'desc' => 'Giữ thứ hạng cao trên BXH để nhận quà đặc biệt.'],
+                ['step' => 'Bước 2', 'title' => 'Sưu Tầm Hoa Hồng', 'desc' => 'Train quái tại các bản đồ để thu thập Hoa Hồng & vật phẩm sự kiện.'],
+                ['step' => 'Bước 3', 'title' => 'Mở Hộp Quà', 'desc' => 'Đổi vật phẩm lấy Hộp Quà và tích điểm sự kiện.'],
+                ['step' => 'Bước 4', 'title' => 'Đua Top Sự Kiện', 'desc' => 'Giữ thứ hạng cao trên BXH để nhận quà đặc biệt.'],
             ],
             'quests' => [
                 ['code' => '83-01', 'cat' => 'monster', 'diff' => 'Dễ', 'badge' => 'planet-namek', 'title' => 'Săn Hoa Hồng Khắp Vũ Trụ', 'location' => 'Bản đồ quái 3 hành tinh', 'detail' => 'Hạ quái vật thu thập hoa tươi sự kiện 8/3.', 'reward' => 'Hoa Hồng + Điểm SK', 'limit' => 'Hằng ngày'],
@@ -58,23 +96,42 @@ function web_events_catalog(): array
             'key' => 'CHRISTMAS',
             'label' => 'Sự Kiện Giáng Sinh — Đại Hội Bông Tuyết',
             'short_label' => 'Giáng Sinh',
-            'subtitle' => 'Chung tay đắp Người Tuyết Toàn Server & Săn Ông Già Noel',
+            'subtitle' => 'Cây Thông Noel, Tất Giáng Sinh, Goku Santa, ChiChi Tuần Lộc & Rồng Băng',
             'badge' => 'Noel',
             'parallel' => false,
-            'boss_hint' => 'Ông Già Noel (30 Boss phát quà toàn máy chủ)',
-            'npc_hint' => 'NPC Quy Lão Tiên Sinh (Đảo Kame)',
-            'summary' => 'Thu thập Bông Tuyết giao nộp tại Quy Lão để tăng tiến độ Người Tuyết toàn server và mở khóa quà GiftCode.',
+            'forum_post_id' => 109,
+            'boss_hint' => 'Ông Già Noel (30), Goku Santa & ChiChi Tuần Lộc',
+            'npc_hint' => 'NPC Ông Già Noel & Cây Thông Noel (Đảo Kame / Làng)',
+            'summary' => 'Thu thập Bông Tuyết & Tất Giáng Sinh giao nộp tại Ông Già Noel / Cây Thông Noel để mở khóa quà server và triệu hồi Rồng Băng.',
+            'top_rewards' => [
+                ['rank' => 1, 'title' => 'TOP 1 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5 + Cờ Cây Thông (Vĩnh viễn)'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '5 Sao Pha Lê Ánh Kim'],
+                    ['img' => 'assets/aistudio/splll.png', 'text' => '5 Sao Lê Vàng Lấp Lánh 10% + 20 Thỏi Vàng'],
+                ]],
+                ['rank' => 2, 'title' => 'TOP 2 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5 + Cờ Cây Thông (90 ngày)'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '3 Sao Pha Lê Ánh Kim'],
+                    ['img' => 'assets/aistudio/splll.png', 'text' => '3 Sao Lê Vàng Lấp Lánh 10% + 10 Thỏi Vàng'],
+                ]],
+                ['rank' => 3, 'title' => 'TOP 3 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '1 Sao Pha Lê Ánh Kim'],
+                    ['img' => 'assets/aistudio/splll.png', 'text' => '1 Sao Lê Vàng Lấp Lánh 10% + 5 Thỏi Vàng'],
+                ]],
+            ],
+            'top_4_10' => '3 Thỏi Vàng + 5 Hộp Quà Goku Day VIP + 5 Trứng Rồng',
             'steps' => [
-                ['step' => 'Bước 1', 'title' => 'Nhận nhiệm vụ Bò Mộng', 'desc' => 'Đăng nhập game để nhận nhiệm vụ thu thập Bông Tuyết hằng ngày.'],
-                ['step' => 'Bước 2', 'title' => 'Săn Bông Tuyết & Noel', 'desc' => 'Train quái tuyết và canh Boss Ông Già Noel để nhận túi quà.'],
-                ['step' => 'Bước 3', 'title' => 'Đắp Người Tuyết', 'desc' => 'Mang Bông Tuyết giao nộp tại NPC Quy Lão cộng điểm server.'],
-                ['step' => 'Bước 4', 'title' => 'Nhận Quà & Đua Top', 'desc' => 'Mở khóa 4 mốc GiftCode toàn server và tranh giải Top 1–3.'],
+                ['step' => 'Bước 1', 'title' => 'Gặp Ông Già Noel', 'desc' => 'Đăng nhập game tìm Ông Già Noel & Cây Thông Noel để nhận nhiệm vụ mùa đông.'],
+                ['step' => 'Bước 2', 'title' => 'Săn Tất & Boss Noel', 'desc' => 'Trang bị Tất Giáng Sinh train quái và săn Ông Già Noel, Goku Santa, ChiChi Tuần Lộc.'],
+                ['step' => 'Bước 3', 'title' => 'Trang Trí & Nộp Quà', 'desc' => 'Giao nộp Bông Tuyết / vật phẩm Noel để cộng điểm toàn server.'],
+                ['step' => 'Bước 4', 'title' => 'Rồng Băng & Đua Top', 'desc' => 'Ước Rồng Băng (5 điều ước / 10 phút), mở 4 mốc GiftCode và tranh Top 1–3.'],
             ],
             'quests' => [
-                ['code' => 'NV-01', 'cat' => 'monster', 'diff' => 'Dễ', 'badge' => 'planet-namek', 'title' => 'Tuần Tra Cánh Đồng Tuyết & Hang Băng', 'location' => 'Hang Băng, Thung Lũng Đá, Cánh Đồng Tuyết (Cold)', 'detail' => 'Hạ quái vật mùa đông thu thập Bông Tuyết Tinh Khiết.', 'reward' => 'Bông Tuyết + Điểm SK', 'limit' => 'Hằng ngày'],
-                ['code' => 'NV-02', 'cat' => 'dungeon', 'diff' => 'Trung bình', 'badge' => 'planet-earth', 'title' => 'Giải Cứu Xe Tuần Lộc', 'location' => 'Doanh Trại Độc Nhãn — Rừng Bamboo', 'detail' => 'Hoàn thành phó bản nhận thêm rương Bông Tuyết.', 'reward' => 'Túi Bông Tuyết', 'limit' => '3 lượt / ngày'],
-                ['code' => 'NV-03', 'cat' => 'boss', 'diff' => 'Khó', 'badge' => 'planet-saiyan', 'title' => 'Săn Boss Ông Già Noel', 'location' => 'Các bản đồ 3 hành tinh (30 Boss)', 'detail' => 'Gặp Boss Ông Già Noel nhận quà Noel & điểm cống hiến.', 'reward' => 'Quà Noel + Điểm cao', 'limit' => 'Liên tục trong ngày'],
-                ['code' => 'NV-04', 'cat' => 'dungeon', 'diff' => 'Trung bình', 'badge' => 'planet-earth', 'title' => 'Chinh Phục Bản Đồ Kho Báu Mùa Đông', 'location' => 'Đảo Kame — Gặp NPC Quy Lão Tiên Sinh', 'detail' => 'Vượt ải nhận thêm nguyên liệu sự kiện.', 'reward' => 'Túi Bông Tuyết Lớn', 'limit' => '2 lượt / ngày'],
+                ['code' => 'NV-01', 'cat' => 'monster', 'diff' => 'Dễ', 'badge' => 'planet-namek', 'title' => 'Săn Tất Giáng Sinh & Bông Tuyết', 'location' => 'Các bản đồ quái 3 hành tinh & Cold', 'detail' => 'Hạ quái khi có Tất Giáng Sinh để rơi thêm nguyên liệu mùa đông.', 'reward' => 'Bông Tuyết + Tất + Điểm SK', 'limit' => 'Hằng ngày'],
+                ['code' => 'NV-02', 'cat' => 'dungeon', 'diff' => 'Trung bình', 'badge' => 'planet-earth', 'title' => 'Cây Thông Noel & Đổi Quà', 'location' => 'Ông Già Noel / Cây Thông Noel', 'detail' => 'Đổi nguyên liệu nhận hộp quà Noel & tích điểm cống hiến server.', 'reward' => 'Quà Noel + Điểm BXH', 'limit' => 'Không giới hạn'],
+                ['code' => 'NV-03', 'cat' => 'boss', 'diff' => 'Khó', 'badge' => 'planet-saiyan', 'title' => 'Săn Ông Già Noel, Goku Santa & ChiChi Tuần Lộc', 'location' => 'Các bản đồ 3 hành tinh', 'detail' => 'Hạ Boss Noel nhận quà hiếm, cải trang & điểm cống hiến cao.', 'reward' => 'Quà Noel + Điểm cao', 'limit' => 'Liên tục trong ngày'],
+                ['code' => 'NV-04', 'cat' => 'dungeon', 'diff' => 'Trung bình', 'badge' => 'planet-earth', 'title' => 'Triệu Hồi Rồng Băng Shenron', 'location' => 'Đảo Kame / Bản đồ sự kiện', 'detail' => 'Thu thập Ngọc Rồng Băng ước 5 điều ước giá trị (cooldown 10 phút).', 'reward' => 'Điều ước VIP', 'limit' => 'Mỗi 10 phút'],
             ],
         ],
         'HALLOWEEN' => [
@@ -84,9 +141,28 @@ function web_events_catalog(): array
             'subtitle' => 'Truy lùng Bí Ma, Ma Trơi, Dơi Nhí khắp 3 hành tinh',
             'badge' => 'Halloween',
             'parallel' => false,
+            'forum_post_id' => 112,
             'boss_hint' => 'Bí Ma (10), Ma Trơi (10), Dơi Nhí (10)',
             'npc_hint' => 'Quầy đổi quà sự kiện Halloween',
             'summary' => 'Tiêu diệt bộ ba Boss Halloween để thu thập Kẹo Bí Ngô và vật phẩm hóa trang giới hạn.',
+            'top_rewards' => [
+                ['rank' => 1, 'title' => 'TOP 1 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5 + CT Hóa Trang VIP (Vĩnh viễn)'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '5 Sao Pha Lê Ánh Kim + 20 Thỏi Vàng'],
+                    ['img' => 'assets/aistudio/TrungRong.png', 'text' => '15 Trứng Rồng + 5 Đá Ngũ Sắc'],
+                ]],
+                ['rank' => 2, 'title' => 'TOP 2 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '3 Sao Pha Lê Ánh Kim + 10 Thỏi Vàng'],
+                    ['img' => 'assets/aistudio/TrungRong.png', 'text' => '10 Trứng Rồng + 3 Đá Ngũ Sắc'],
+                ]],
+                ['rank' => 3, 'title' => 'TOP 3 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '1 Sao Pha Lê Ánh Kim + 5 Thỏi Vàng'],
+                    ['img' => 'assets/aistudio/TrungRong.png', 'text' => '5 Trứng Rồng + 2 Đá Ngũ Sắc'],
+                ]],
+            ],
+            'top_4_10' => '3 Thỏi Vàng + 5 Trứng Rồng + 5 Đá Sao Pha Lê',
             'steps' => [
                 ['step' => 'Bước 1', 'title' => 'Vào Game', 'desc' => 'Đăng nhập kiểm tra danh sách Boss Halloween đang hoạt động.'],
                 ['step' => 'Bước 2', 'title' => 'Săn 3 Boss Ma Quái', 'desc' => 'Hạ Bí Ma, Ma Trơi và Dơi Nhí xuất hiện trên nhiều bản đồ.'],
@@ -103,12 +179,31 @@ function web_events_catalog(): array
             'key' => 'HUNG_VUONG',
             'label' => 'Sự Kiện Giỗ Tổ Hùng Vương',
             'short_label' => 'Hùng Vương',
-            'subtitle' => 'Khiêu chiến Boss Thủy Tinh & Dâng Lễ Vật Vua Hùng',
+            'subtitle' => 'Giải cứu Mị Nương, khiêu chiến Thủy Tinh & dâng lễ Vua Hùng',
             'badge' => 'Hùng Vương',
             'parallel' => false,
+            'forum_post_id' => 112,
             'boss_hint' => 'Boss Thủy Tinh (10 Boss toàn máy chủ)',
             'npc_hint' => 'NPC Sự Kiện Hùng Vương / Nồi Bánh Chưng',
             'summary' => 'Thu thập lễ vật Vua Hùng, nấu Bánh Chưng – Bánh Giầy và tiêu diệt Boss Thủy Tinh để tranh giải Top máy chủ.',
+            'top_rewards' => [
+                ['rank' => 1, 'title' => 'TOP 1 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5 + CT Mị Hoàng Kim (Vĩnh viễn)'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '5 Sao Pha Lê Ánh Kim + 20 Thỏi Vàng'],
+                    ['img' => 'assets/aistudio/HopGokuDayVIP.png', 'text' => '5 Hộp Quà Goku Day VIP + 5 Đá Ngũ Sắc'],
+                ]],
+                ['rank' => 2, 'title' => 'TOP 2 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '3 Sao Pha Lê Ánh Kim + 10 Thỏi Vàng'],
+                    ['img' => 'assets/aistudio/HopGokuDayVIP.png', 'text' => '3 Hộp Quà Goku Day VIP + 3 Đá Ngũ Sắc'],
+                ]],
+                ['rank' => 3, 'title' => 'TOP 3 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '1 Sao Pha Lê Ánh Kim + 5 Thỏi Vàng'],
+                    ['img' => 'assets/aistudio/HopGokuDayVIP.png', 'text' => '2 Hộp Quà Goku Day VIP + 2 Đá Ngũ Sắc'],
+                ]],
+            ],
+            'top_4_10' => '3 Thỏi Vàng + 2 Hộp Quà Goku Day VIP + 5 Mảnh Thiên Sứ',
             'steps' => [
                 ['step' => 'Bước 1', 'title' => 'Gặp Nồi Bánh', 'desc' => 'Đăng nhập game tìm NPC / Nồi Bánh để xem nguyên liệu cần dâng lễ.'],
                 ['step' => 'Bước 2', 'title' => 'Săn Thủy Tinh', 'desc' => 'Phối hợp hoặc solo hạ Boss Thủy Tinh kiếm vật phẩm lễ hội.'],
@@ -125,35 +220,77 @@ function web_events_catalog(): array
             'key' => 'TRUNG_THU',
             'label' => 'Sự Kiện Trung Thu — Đêm Hội Trăng Rằm',
             'short_label' => 'Trung Thu',
-            'subtitle' => 'Săn Khỉ Đột, Nguyệt Thần & Làm Bánh Trung Thu',
+            'subtitle' => 'Nồi Bánh, NPC Trung Thu, Thỏ Đại Ca, Nhật/Nguyệt Thần & Kiếm Gỗ',
             'badge' => 'Trung Thu',
             'parallel' => false,
-            'boss_hint' => 'Khỉ Đột (10), Nguyệt Thần (10)',
-            'npc_hint' => 'NPC Sự Kiện Trung Thu',
-            'summary' => 'Tiêu diệt Boss Khỉ Đột & Nguyệt Thần để thu thập nguyên liệu làm Bánh Trung Thu và leo Top máy chủ.',
+            'forum_post_id' => 111,
+            'boss_hint' => 'Nhật Thần, Nguyệt Thần, Khỉ Đột & Thỏ Đại Ca',
+            'npc_hint' => 'Nồi Bánh, NPC Trung Thu (Đảo Kame) & Thỏ Đại Ca (3 Làng)',
+            'summary' => 'Đánh quái gom nguyên liệu nấu bánh tại Nồi Bánh, dùng Kiếm Gỗ hạ Nhật/Nguyệt Thần và đổi Hộp Bánh Trung Thu đặc biệt / Quà VIP.',
+            'top_rewards' => [
+                ['rank' => 1, 'title' => 'TOP 1 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5 + CT Gogeta / Hằng Nga (Vĩnh viễn)'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '5 Sao Pha Lê Ánh Kim + 20 Thỏi Vàng'],
+                    ['img' => 'assets/aistudio/splll.png', 'text' => '5 Sao Lê Vàng Lấp Lánh 10% + 10 Hộp Quà VIP'],
+                ]],
+                ['rank' => 2, 'title' => 'TOP 2 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5 + Lồng Đèn VIP (Vĩnh viễn)'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '3 Sao Pha Lê Ánh Kim + 10 Thỏi Vàng'],
+                    ['img' => 'assets/aistudio/splll.png', 'text' => '3 Sao Lê Vàng Lấp Lánh 10% + 5 Hộp Quà VIP'],
+                ]],
+                ['rank' => 3, 'title' => 'TOP 3 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '1 Sao Pha Lê Ánh Kim + 5 Thỏi Vàng'],
+                    ['img' => 'assets/aistudio/splll.png', 'text' => '1 Sao Lê Vàng Lấp Lánh 10% + 3 Hộp Quà VIP'],
+                ]],
+            ],
+            'top_4_10' => '3 Thỏi Vàng + 3 Hộp Bánh TT Đặc Biệt + 5 Đá Ngũ Sắc',
             'steps' => [
-                ['step' => 'Bước 1', 'title' => 'Vào Game', 'desc' => 'Đăng nhập kiểm tra hoạt động Trung Thu đang mở.'],
-                ['step' => 'Bước 2', 'title' => 'Săn Boss Trung Thu', 'desc' => 'Canh hạ Khỉ Đột và Nguyệt Thần để nhận nguyên liệu quý.'],
-                ['step' => 'Bước 3', 'title' => 'Đổi Bánh Trung Thu', 'desc' => 'Dùng nguyên liệu ghép hộp bánh nhận vật phẩm & điểm sự kiện.'],
-                ['step' => 'Bước 4', 'title' => 'Đua Top Trăng Rằm', 'desc' => 'Cạnh tranh Top 1–3 nhận phần thưởng giới hạn.'],
+                ['step' => 'Bước 1', 'title' => 'Train Nguyên Liệu', 'desc' => 'Đánh quái rơi bột mì, đậu xanh, trứng vịt muối, gà quay, hạt sen, lồng đèn (4%).'],
+                ['step' => 'Bước 2', 'title' => 'Nấu Bánh Trung Thu', 'desc' => 'Gặp Nồi Bánh để nấu Bánh Gà Quay, Thập Cẩm và Hạt Sen (HSD 30 ngày).'],
+                ['step' => 'Bước 3', 'title' => 'Săn Nhật/Nguyệt Thần', 'desc' => 'Dùng Kiếm Gỗ hạ Nhật Thần / Nguyệt Thần và Thỏ Đại Ca tại 3 Làng.'],
+                ['step' => 'Bước 4', 'title' => 'Đổi Hộp Bánh VIP', 'desc' => 'Gặp NPC Trung Thu (Đảo Kame) đổi Hộp bánh đặc biệt, Lồng đèn & Capsule Trung Thu.'],
             ],
             'quests' => [
-                ['code' => 'TT-01', 'cat' => 'boss', 'diff' => 'Khó', 'badge' => 'planet-saiyan', 'title' => 'Săn Boss Khỉ Đột & Nguyệt Thần', 'location' => 'Rải rác các bản đồ 3 hành tinh', 'detail' => 'Hạ 2 Boss Trung Thu thu thập lồng đèn & nguyên liệu bánh.', 'reward' => 'Nguyên liệu hiếm + Điểm', 'limit' => '20 Boss hồi sinh'],
-                ['code' => 'TT-02', 'cat' => 'monster', 'diff' => 'Dễ', 'badge' => 'planet-namek', 'title' => 'Săn Nguyên Liệu Làm Bánh', 'location' => 'Bản đồ quái thường', 'detail' => 'Đánh quái thu thập bột, nhân bánh đổi hộp quà Trung Thu.', 'reward' => 'Nguyên liệu SK', 'limit' => 'Không giới hạn'],
-                ['code' => 'TT-03', 'cat' => 'dungeon', 'diff' => 'Trung bình', 'badge' => 'planet-earth', 'title' => 'Rước Đèn & Mở Hộp Bánh', 'location' => 'Đảo Kame', 'detail' => 'Đổi hộp quà Trung Thu tăng điểm BXH máy chủ.', 'reward' => 'Quà hiếm + Điểm BXH', 'limit' => 'Theo lượt sự kiện'],
+                ['code' => 'TT-01', 'cat' => 'boss', 'diff' => 'Khó', 'badge' => 'planet-saiyan', 'title' => 'Săn Nhật Thần, Nguyệt Thần & Khỉ Đột', 'location' => 'Rải rác các bản đồ 3 hành tinh', 'detail' => 'Trang bị Kiếm Gỗ hạ Boss Trung Thu nhận lồng đèn, đuôi khỉ & nguyên liệu hiếm.', 'reward' => 'Nguyên liệu hiếm + Điểm', 'limit' => 'Hồi sinh liên tục'],
+                ['code' => 'TT-02', 'cat' => 'monster', 'diff' => 'Dễ', 'badge' => 'planet-namek', 'title' => 'Săn Nguyên Liệu Nấu Bánh', 'location' => 'Bản đồ quái toàn server (tỉ lệ 4%)', 'detail' => 'Gom bột mì, đậu xanh, trứng vịt muối, gà quay, hạt sen để nấu bánh tại Nồi Bánh.', 'reward' => 'Bánh TT + Điểm SK', 'limit' => 'Không giới hạn'],
+                ['code' => 'TT-03', 'cat' => 'dungeon', 'diff' => 'Trung bình', 'badge' => 'planet-earth', 'title' => 'Đổi Quà Tại NPC Trung Thu & Thỏ Đại Ca', 'location' => 'Đảo Kame & 3 Làng khởi đầu', 'detail' => 'Đổi Hộp bánh đặc biệt, Lồng đèn (10% vĩnh viễn), Capsule Trung Thu & Quà VIP.', 'reward' => 'Quà VIP + Điểm BXH', 'limit' => 'Theo lượt sự kiện'],
             ],
         ],
         'TOP_UP' => [
             'key' => 'TOP_UP',
-            'label' => 'Đua Top Nạp (Song song)',
+            'label' => 'Đua Top Sự Kiện (Song song)',
             'short_label' => 'Đua Top',
-            'subtitle' => 'Sự kiện đua top tích lũy cống hiến chạy song song với sự kiện chính',
+            'subtitle' => 'Hoạt động đua top tích lũy cống hiến chạy song song với sự kiện chính',
             'badge' => 'Song song',
             'parallel' => true,
+            'forum_post_id' => 116,
             'boss_hint' => 'Không có Boss riêng — tính điểm BXH máy chủ',
             'npc_hint' => 'Tự động cập nhật trên Bảng Xếp Hạng',
             'summary' => 'Hoạt động Đua Top có thể bật song song cùng bất kỳ sự kiện chính nào trên máy chủ.',
-            'steps' => [],
+            'top_rewards' => [
+                ['rank' => 1, 'title' => 'TOP 1 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '5 Sao Pha Lê Ánh Kim + 20 Thỏi Vàng'],
+                    ['img' => 'assets/aistudio/splll.png', 'text' => '5 Sao Lê Vàng Lấp Lánh 10% + 10 Hộp Quà VIP'],
+                ]],
+                ['rank' => 2, 'title' => 'TOP 2 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '3 Sao Pha Lê Ánh Kim + 10 Thỏi Vàng'],
+                    ['img' => 'assets/aistudio/splll.png', 'text' => '3 Sao Lê Vàng Lấp Lánh 10% + 5 Hộp Quà VIP'],
+                ]],
+                ['rank' => 3, 'title' => 'TOP 3 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '1 Sao Pha Lê Ánh Kim + 5 Thỏi Vàng'],
+                    ['img' => 'assets/aistudio/splll.png', 'text' => '1 Sao Lê Vàng Lấp Lánh 10% + 3 Hộp Quà VIP'],
+                ]],
+            ],
+            'top_4_10' => '3 Thỏi Vàng + 5 Hộp Cadic + 5 Trứng Rồng',
+            'steps' => [
+                ['step' => 'Bước 1', 'title' => 'Tham Gia Sự Kiện Chính', 'desc' => 'Săn quái, hạ Boss và đổi quà để tích lũy điểm sự kiện mỗi ngày.'],
+                ['step' => 'Bước 2', 'title' => 'Theo Dõi BXH Live', 'desc' => 'Mở trang Đua Top & Phần Quà để xem thứ hạng Top 1–50 cập nhật từ DB.'],
+                ['step' => 'Bước 3', 'title' => 'Nhận Quà Cuối Mùa', 'desc' => 'Giữ vững vị trí Top 1–3 để nhận Giáp Luyện Tập Cấp 5 & Sao Pha Lê.'],
+            ],
             'quests' => [],
         ],
     ];
@@ -177,6 +314,72 @@ function web_events_parse_bool($raw, bool $default = false): bool
     return $default;
 }
 
+function web_events_ensure_table(PDO $pdo): void
+{
+    static $done = false;
+    if ($done) {
+        return;
+    }
+    $pdo->exec(
+        'CREATE TABLE IF NOT EXISTS `web_event_state` ('
+        . '`id` TINYINT UNSIGNED NOT NULL PRIMARY KEY, '
+        . '`events_json` TEXT NOT NULL, '
+        . '`source` VARCHAR(32) NOT NULL DEFAULT \'admin_panel\', '
+        . '`updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP'
+        . ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+    );
+    $done = true;
+}
+
+function web_events_save_db_state(PDO $pdo, array $events, string $source = 'admin_panel', ?string $updatedAt = null): bool
+{
+    try {
+        web_events_ensure_table($pdo);
+        $catalog = web_events_catalog();
+        $clean = [];
+        foreach ($catalog as $k => $meta) {
+            $clean[$k] = web_events_parse_bool($events[$k] ?? false, false);
+        }
+        $ts = ($updatedAt !== null && trim($updatedAt) !== '') ? trim($updatedAt) : date('Y-m-d H:i:s');
+        $json = json_encode($clean, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $stmt = $pdo->prepare(
+            'INSERT INTO `web_event_state` (`id`, `events_json`, `source`, `updated_at`) '
+            . 'VALUES (1, :json, :source, :updated_at) '
+            . 'ON DUPLICATE KEY UPDATE `events_json` = VALUES(`events_json`), `source` = VALUES(`source`), `updated_at` = VALUES(`updated_at`)'
+        );
+        return $stmt->execute([
+            ':json' => $json,
+            ':source' => substr($source, 0, 32),
+            ':updated_at' => $ts,
+        ]);
+    } catch (Throwable $e) {
+        return false;
+    }
+}
+
+function web_events_load_db_state(PDO $pdo): ?array
+{
+    try {
+        web_events_ensure_table($pdo);
+        $stmt = $pdo->query('SELECT `events_json`, `source`, `updated_at` FROM `web_event_state` WHERE `id` = 1 LIMIT 1');
+        $row = $stmt ? $stmt->fetch(PDO::FETCH_ASSOC) : false;
+        if (!is_array($row) || empty($row['events_json'])) {
+            return null;
+        }
+        $decoded = json_decode((string)$row['events_json'], true);
+        if (!is_array($decoded)) {
+            return null;
+        }
+        return [
+            'events' => $decoded,
+            'source' => (string)($row['source'] ?? 'database'),
+            'updated_at' => !empty($row['updated_at']) ? (string)$row['updated_at'] : null,
+        ];
+    } catch (Throwable $e) {
+        return null;
+    }
+}
+
 function web_events_fetch_live(PDO $pdo): array
 {
     $catalog = web_events_catalog();
@@ -189,10 +392,17 @@ function web_events_fetch_live(PDO $pdo): array
     $updatedAt = null;
     $bridgeOnline = false;
 
-    // 1. Gọi trực tiếp Java Live Bridge (timeout ngắn để không làm chậm trang web)
+    // 1. Gọi trực tiếp Java Live Bridge (đúng chuẩn POST /api + X-Bridge-Secret của WebAdminServer.java)
     if (defined('JAVA_BRIDGE_URL') && defined('JAVA_BRIDGE_SECRET')) {
-        $url = rtrim((string)JAVA_BRIDGE_URL, '/') . '/api/admin?action=events_get';
+        $url = rtrim((string)JAVA_BRIDGE_URL, '/') . '/api';
         $secret = (string)JAVA_BRIDGE_SECRET;
+        $reqBody = json_encode([
+            'method' => 'GET',
+            'action' => 'events_get',
+            'admin_id' => 0,
+            'admin_user' => 'WebPortal',
+            'payload' => (object)[],
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $rawResp = null;
 
         if (function_exists('curl_init')) {
@@ -200,10 +410,13 @@ function web_events_fetch_live(PDO $pdo): array
             if ($ch) {
                 curl_setopt_array($ch, [
                     CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_POST => true,
+                    CURLOPT_POSTFIELDS => $reqBody,
                     CURLOPT_CONNECTTIMEOUT => 1,
                     CURLOPT_TIMEOUT => 2,
                     CURLOPT_HTTPHEADER => [
-                        'X-Admin-Secret: ' . $secret,
+                        'Content-Type: application/json; charset=UTF-8',
+                        'X-Bridge-Secret: ' . $secret,
                         'Accept: application/json',
                     ],
                 ]);
@@ -217,10 +430,11 @@ function web_events_fetch_live(PDO $pdo): array
         } else {
             $ctx = stream_context_create([
                 'http' => [
-                    'method' => 'GET',
+                    'method' => 'POST',
                     'timeout' => 1.5,
                     'ignore_errors' => true,
-                    'header' => "X-Admin-Secret: {$secret}\r\nAccept: application/json\r\n",
+                    'header' => "Content-Type: application/json; charset=UTF-8\r\nX-Bridge-Secret: {$secret}\r\nAccept: application/json\r\nContent-Length: " . strlen($reqBody) . "\r\n",
+                    'content' => $reqBody,
                 ],
             ]);
             $body = @file_get_contents($url, false, $ctx);
@@ -240,13 +454,31 @@ function web_events_fetch_live(PDO $pdo): array
                 }
                 $bridgeOnline = true;
                 $source = 'live_bridge';
-                $updatedAt = !empty($cfg['updated_at']) ? (string)$cfg['updated_at'] : null;
+                $updatedAt = !empty($cfg['updated_at']) ? (string)$cfg['updated_at'] : date('Y-m-d H:i:s');
+                // Đồng bộ snapshot mới nhất xuống DB chính nro
+                web_events_save_db_state($pdo, $events, 'live_bridge', $updatedAt);
             }
         }
     }
 
-    // 2. Fallback đọc file event_config.properties trên đĩa nếu Bridge tắt
+    // 2. Nếu Bridge offline -> đọc từ DB chính (web_event_state trong nro)
+    $dbLoaded = false;
     if (!$bridgeOnline) {
+        $dbState = web_events_load_db_state($pdo);
+        if (is_array($dbState) && is_array($dbState['events'] ?? null)) {
+            foreach ($catalog as $k => $meta) {
+                if (array_key_exists($k, $dbState['events'])) {
+                    $events[$k] = web_events_parse_bool($dbState['events'][$k], false);
+                }
+            }
+            $source = 'database';
+            $updatedAt = $dbState['updated_at'] ?? null;
+            $dbLoaded = true;
+        }
+    }
+
+    // 3. Fallback đọc file event_config.properties trên đĩa nếu cả Bridge tắt lẫn DB chưa có dữ liệu
+    if (!$bridgeOnline && !$dbLoaded) {
         $candidates = [dirname(__DIR__, 2) . '/event_config.properties'];
         if (defined('GAME_ICON_DIR') && is_string(GAME_ICON_DIR) && GAME_ICON_DIR !== '') {
             $candidates[] = dirname(GAME_ICON_DIR, 2) . '/event_config.properties';

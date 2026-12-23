@@ -3,15 +3,29 @@ require_once dirname(__DIR__) . '/includes/bootstrap.php';
 require_once dirname(__DIR__) . '/includes/events_live.php';
 
 $liveEv = web_events_fetch_live($pdo);
+$catalog = $liveEv['catalog'] ?? [];
 $activeMain = $liveEv['active_main'];
 $activeMainKey = $liveEv['active_main_key'];
-$isChristmas = ($activeMainKey === 'CHRISTMAS');
+$requestedKey = strtoupper(trim((string)($_GET['event'] ?? '')));
+$isPreviewMode = false;
+if ($requestedKey !== '' && isset($catalog[$requestedKey])) {
+    $selectedKey = $requestedKey;
+    $selectedEvent = $catalog[$requestedKey];
+    $isPreviewMode = empty($liveEv['events'][$requestedKey]);
+} else {
+    $selectedKey = $activeMainKey;
+    $selectedEvent = $activeMain;
+}
+$selectedEnabled = ($selectedKey !== null && !empty($liveEv['events'][$selectedKey]));
+$isChristmas = ($selectedKey === 'CHRISTMAS');
 $topUpOn = !empty($liveEv['top_up_enabled']);
 $giftcodes = $liveEv['giftcodes'] ?? [];
 $allEvents = $liveEv['all_events'] ?? [];
 $sourceLabel = $liveEv['bridge_online']
     ? 'Live từ Server'
-    : ($liveEv['source'] === 'config_file' ? 'Từ event_config' : 'Mặc định');
+    : ($liveEv['source'] === 'database'
+        ? 'Đồng bộ DB chính'
+        : ($liveEv['source'] === 'config_file' ? 'Từ event_config' : 'Mặc định'));
 
 $topEvent = get_top_sukien($pdo, 10);
 $totalEventPoints = 0;
@@ -27,19 +41,24 @@ $displayPoints = $currentUser && !empty($currentUser['player']) ? (int)$currentU
 $targetSnow = 200000;
 $fillPercent = $targetSnow > 0 ? min(100, max(0, round(($totalEventPoints / $targetSnow) * 100, 1))) : 0;
 
-$eventHeading = $activeMain ? (string)$activeMain['label'] : 'Sự Kiện Máy Chủ — Đang Chờ Mở Mùa Mới';
-$eventSubtitle = $activeMain
-    ? (string)$activeMain['subtitle']
+$eventHeading = $selectedEvent ? (string)$selectedEvent['label'] : 'Sự Kiện Máy Chủ — Đang Chờ Mở Mùa Mới';
+$eventSubtitle = $selectedEvent
+    ? (string)$selectedEvent['subtitle']
     : 'Hiện chưa có sự kiện chính nào được bật trên máy chủ. Theo dõi lịch mở sự kiện và danh sách Giftcode còn lượt ngay bên dưới.';
-$eventBossHint = $activeMain ? (string)$activeMain['boss_hint'] : 'Chưa có Boss sự kiện đặc biệt nào đang hoạt động';
-$eventNpcHint = $activeMain ? (string)$activeMain['npc_hint'] : 'NPC Sự Kiện sẽ xuất hiện khi Admin bật mùa mới';
-$eventSummary = $activeMain
-    ? (string)$activeMain['summary']
+$eventBossHint = $selectedEvent ? (string)$selectedEvent['boss_hint'] : 'Chưa có Boss sự kiện đặc biệt nào đang hoạt động';
+$eventNpcHint = $selectedEvent ? (string)$selectedEvent['npc_hint'] : 'NPC Sự Kiện sẽ xuất hiện khi Admin bật mùa mới';
+$eventSummary = $selectedEvent
+    ? (string)$selectedEvent['summary']
     : 'Bạn vẫn có thể kiểm tra Bảng Xếp Hạng, nhập Giftcode còn hiệu lực và theo dõi trạng thái các sự kiện của máy chủ.';
-$eventSteps = ($activeMain && !empty($activeMain['steps'])) ? $activeMain['steps'] : [];
-$eventQuests = ($activeMain && !empty($activeMain['quests'])) ? $activeMain['quests'] : [];
+$eventSteps = ($selectedEvent && !empty($selectedEvent['steps'])) ? $selectedEvent['steps'] : [];
+$eventQuests = ($selectedEvent && !empty($selectedEvent['quests'])) ? $selectedEvent['quests'] : [];
+$eventForumPostId = ($selectedEvent && !empty($selectedEvent['forum_post_id'])) ? (int)$selectedEvent['forum_post_id'] : 0;
+$selectedShortLabel = $selectedEvent ? (string)$selectedEvent['short_label'] : 'Sự Kiện';
+$eventTopRewards = ($selectedEvent && !empty($selectedEvent['top_rewards'])) ? $selectedEvent['top_rewards'] : [];
+$eventTop4To10 = ($selectedEvent && !empty($selectedEvent['top_4_10'])) ? (string)$selectedEvent['top_4_10'] : '';
+$duaTopHref = ($selectedKey !== null && $selectedKey !== '') ? ('dua-top.php?event=' . urlencode($selectedKey)) : 'dua-top.php';
 
-$pageTitle = ($activeMain ? $activeMain['short_label'] : 'Sự Kiện') . ' - ' . SITE_TITLE;
+$pageTitle = $selectedShortLabel . ' - ' . SITE_TITLE;
 $activeNav = 'event';
 $assetPrefix = '../';
 
@@ -105,20 +124,46 @@ require dirname(__DIR__) . '/includes/portal_header.php';
 
         <div class="nro-panel-body">
           <div class="event-nav-tabs">
-            <a class="tab-link is-active" href="index.php">Sự Kiện Đang Mở</a>
+            <a class="tab-link<?= !$isPreviewMode ? ' is-active' : '' ?>" href="index.php">Sự Kiện Đang Mở</a>
             <a class="tab-link" href="dua-top.php">Đua Top &amp; Phần Quà</a>
             <a class="tab-link" href="../bang-xep-hang.php?tab=sukien">BXH Sự Kiện Server</a>
+            <?php if ($eventForumPostId > 0): ?>
+              <a class="tab-link" href="../bai-viet.php?id=<?= $eventForumPostId ?>">Hướng Dẫn Chi Tiết</a>
+            <?php endif; ?>
           </div>
+
+          <?php if ($selectedEvent && $isPreviewMode): ?>
+            <div class="parchment-box" style="margin-bottom:14px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;border-color:#d97706;background:#fff7ed;">
+              <div style="font-size:13px;color:#9a3412;font-weight:600;">
+                Đang xem trước <strong><?= e($selectedShortLabel) ?></strong> — Sự kiện này hiện <strong>tạm đóng</strong> trên máy chủ.
+              </div>
+              <a class="btn btn-sm btn-gold" href="index.php">← Quay lại sự kiện đang mở</a>
+            </div>
+          <?php endif; ?>
 
           <div class="hero-grid">
             <div class="hero-banner-card">
               <img class="hero-banner-img" src="../images/bannerNoelQ.png" alt="Banner sự kiện <?= e(SERVER_NAME) ?>">
               <div class="hero-banner-footer">
                 <div>
+                  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:4px;">
+                    <span class="planet-pill <?= $selectedEnabled ? 'planet-namek' : 'planet-earth' ?>" style="font-size:11px;">
+                      <?= $selectedEnabled ? 'ĐANG DIỄN RA' : 'Xem trước · Tạm đóng' ?>
+                    </span>
+                  </div>
                   <div style="font-family:var(--font-display);font-size:20px;font-weight:800;color:#fff6e0;"><?= e($eventHeading) ?></div>
                   <p class="hero-sub"><?= e($eventSubtitle) ?></p>
                 </div>
-                <a class="btn btn-gold" href="dua-top.php">Xem BXH Đua Top</a>
+                <div class="hero-cta-group">
+                  <?php if ($selectedKey === 'TOP_UP'): ?>
+                    <a class="btn btn-gold" href="dua-top.php">Xem BXH Đua Top</a>
+                  <?php elseif ($eventForumPostId > 0): ?>
+                    <a class="btn btn-primary" href="../bai-viet.php?id=<?= $eventForumPostId ?>">Xem hướng dẫn chi tiết</a>
+                    <a class="btn btn-gold" href="dua-top.php">Xem BXH Đua Top</a>
+                  <?php else: ?>
+                    <a class="btn btn-gold" href="dua-top.php">Xem BXH Đua Top</a>
+                  <?php endif; ?>
+                </div>
               </div>
             </div>
 
@@ -194,6 +239,37 @@ require dirname(__DIR__) . '/includes/portal_header.php';
           <?php endif; ?>
         </div>
       </section>
+
+      <?php if (!empty($eventTopRewards)): ?>
+      <section class="nro-panel" aria-label="Phần quà Đua Top <?= e($selectedShortLabel) ?>">
+        <div class="nro-panel-head">
+          <h2 class="nro-panel-title">Phần Quà Đua Top <?= e($selectedShortLabel) ?> (Top 1 – Top 10)</h2>
+          <a class="nro-panel-link" href="<?= e($duaTopHref) ?>">Xem BXH Đua Top →</a>
+        </div>
+        <div class="nro-panel-body">
+          <div class="reward-tier-grid" aria-label="Phần quà Top 1 đến Top 3">
+            <?php foreach ($eventTopRewards as $tier): ?>
+              <div class="reward-tier-card is-rank-<?= (int)$tier['rank'] ?>">
+                <div><?= nro_dragon_badge((int)$tier['rank']) ?></div>
+                <h3><?= e($tier['title']) ?></h3>
+                <?php foreach ($tier['items'] as $it): ?>
+                  <div class="gift-row">
+                    <img src="<?= e($it['img']) ?>" alt="">
+                    <span><?= e($it['text']) ?></span>
+                  </div>
+                <?php endforeach; ?>
+              </div>
+            <?php endforeach; ?>
+          </div>
+          <?php if ($eventTop4To10 !== ''): ?>
+            <div class="parchment-box" style="margin-top:12px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:13px;">
+              <div><strong style="color:var(--wood-dark);">Quà TOP 4 – TOP 10:</strong> <?= e($eventTop4To10) ?></div>
+              <span style="font-size:11.5px;color:var(--ink-muted);">(Quà dự kiến — BQT có thể chỉnh lại từng đợt)</span>
+            </div>
+          <?php endif; ?>
+        </div>
+      </section>
+      <?php endif; ?>
 
       <?php if ($isChristmas): ?>
       <section class="nro-panel" aria-label="Hoạt ảnh Đắp Người Tuyết Full Màu">
@@ -283,8 +359,13 @@ require dirname(__DIR__) . '/includes/portal_header.php';
       <?php if (!empty($eventSteps)): ?>
       <section class="nro-panel" aria-label="Hướng dẫn cách chơi">
         <div class="nro-panel-head">
-          <h2 class="nro-panel-title">Hướng Dẫn Tham Gia <?= e($activeMain['short_label']) ?></h2>
-          <a class="nro-panel-link" href="dua-top.php">Xem Quà Đua Top</a>
+          <h2 class="nro-panel-title">Hướng Dẫn Tham Gia <?= e($selectedShortLabel) ?></h2>
+          <div style="display:flex;gap:12px;align-items:center;">
+            <?php if ($eventForumPostId > 0): ?>
+              <a class="nro-panel-link" href="../bai-viet.php?id=<?= $eventForumPostId ?>">Bài viết chi tiết →</a>
+            <?php endif; ?>
+            <a class="nro-panel-link" href="dua-top.php">Xem Quà Đua Top</a>
+          </div>
         </div>
         <div class="nro-panel-body">
           <div class="schedule-grid">
@@ -303,7 +384,7 @@ require dirname(__DIR__) . '/includes/portal_header.php';
       <?php if (!empty($eventQuests)): ?>
       <section class="nro-panel" aria-label="Danh sách nhiệm vụ sự kiện">
         <div class="nro-panel-head">
-          <h2 class="nro-panel-title">Hoạt Động &amp; Nhiệm Vụ <?= e($activeMain['short_label']) ?></h2>
+          <h2 class="nro-panel-title">Hoạt Động &amp; Nhiệm Vụ <?= e($selectedShortLabel) ?></h2>
         </div>
         <div class="nro-panel-body">
           <div class="tab-bar tab-bar-sub" id="questFilterBar" role="tablist">
@@ -338,12 +419,26 @@ require dirname(__DIR__) . '/includes/portal_header.php';
       <section class="nro-panel" aria-label="Trạng thái tất cả sự kiện máy chủ">
         <div class="nro-panel-head">
           <h2 class="nro-panel-title">Trạng Thái Tất Cả Sự Kiện Trên Server</h2>
-          <span style="font-size:12px;color:#ffd480;font-weight:600;">Chỉ bật 1 sự kiện chính mỗi lần · Đua Top song song</span>
+          <span style="font-size:12px;color:#ffd480;font-weight:600;">Bấm vào từng sự kiện để xem chi tiết · Chỉ bật 1 SK chính</span>
         </div>
         <div class="nro-panel-body">
+          <style>
+            .event-card-link { display:flex; flex-direction:column; gap:6px; text-decoration:none; color:inherit; cursor:pointer; transition:transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, opacity 0.16s ease; }
+            .event-card-link:hover { opacity:1 !important; transform:translateY(-2px); border-color:#d97706 !important; box-shadow:0 8px 18px rgba(84,48,16,0.16) !important; }
+            .event-card-link.is-selected { opacity:1 !important; border-color:#b45309 !important; box-shadow:0 0 0 2px rgba(217,119,6,0.32), 0 8px 18px rgba(84,48,16,0.14) !important; }
+            .event-card-cta { margin-top:auto; padding-top:8px; display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:700; color:#b45309; }
+          </style>
           <div class="quest-grid">
-            <?php foreach ($allEvents as $evItem): $on = !empty($evItem['enabled']); ?>
-              <article class="quest-card" style="<?= $on ? 'border-color:#15803d;box-shadow:0 0 0 1px rgba(21,128,61,0.2);' : 'opacity:0.78;' ?>">
+            <?php foreach ($allEvents as $evItem):
+              $evKey = (string)$evItem['key'];
+              $on = !empty($evItem['enabled']);
+              $isSel = ($selectedKey === $evKey);
+              $cardStyle = $on
+                  ? 'border-color:#15803d;box-shadow:0 0 0 1px rgba(21,128,61,0.2);'
+                  : ($isSel ? '' : 'opacity:0.86;');
+              $targetHref = ($evKey === 'TOP_UP') ? 'dua-top.php' : ('index.php?event=' . urlencode($evKey));
+            ?>
+              <a class="quest-card event-card-link<?= $isSel ? ' is-selected' : '' ?>" href="<?= e($targetHref) ?>" style="<?= $cardStyle ?>">
                 <div class="quest-card-head">
                   <span class="rank-badge"><?= e($evItem['badge']) ?></span>
                   <span class="planet-pill <?= $on ? 'planet-namek' : 'planet-earth' ?>">
@@ -353,7 +448,13 @@ require dirname(__DIR__) . '/includes/portal_header.php';
                 <h3><?= e($evItem['short_label']) ?></h3>
                 <p><?= e($evItem['subtitle']) ?></p>
                 <p style="font-size:12px;color:var(--ink-muted);"><strong>Boss:</strong> <?= e($evItem['boss_hint']) ?></p>
-              </article>
+                <div class="event-card-cta">
+                  <span><?= $isSel ? 'Đang xem chi tiết' : ($evKey === 'TOP_UP' ? 'Mở BXH Đua Top →' : 'Bấm để xem chi tiết →') ?></span>
+                  <?php if (!empty($evItem['forum_post_id'])): ?>
+                    <span style="color:#6b4423;font-weight:600;">Bài #<?= (int)$evItem['forum_post_id'] ?></span>
+                  <?php endif; ?>
+                </div>
+              </a>
             <?php endforeach; ?>
           </div>
         </div>

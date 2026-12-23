@@ -1,6 +1,10 @@
 <?php
 require_once __DIR__ . '/includes/bootstrap.php';
 require_once __DIR__ . '/includes/forum_service.php';
+require_once __DIR__ . '/includes/events_live.php';
+
+$homeEv = web_events_fetch_live($pdo);
+$homeEventLabel = $homeEv['active_main'] ? ('Sự kiện ' . $homeEv['active_main']['short_label']) : 'Sự Kiện Server';
 
 $pageTitle = 'Trang Chủ - ' . SITE_TITLE;
 $activeNav = 'home';
@@ -27,10 +31,10 @@ require __DIR__ . '/includes/portal_header.php';
                 <div class="hero-cta-group">
                   <?php if ($currentUser): ?>
                     <a class="btn btn-gold" href="tai-khoan.php">Tài khoản</a>
-                    <a class="btn btn-primary" href="noel/index.php">Sự kiện Noel</a>
+                    <a class="btn btn-primary" href="noel/index.php"><?= e($homeEventLabel) ?></a>
                   <?php else: ?>
                     <a class="btn btn-primary" href="dang-ky.php">Đăng ký chơi ngay</a>
-                    <a class="btn btn-gold" href="noel/index.php">Sự kiện Noel</a>
+                    <a class="btn btn-gold" href="noel/index.php"><?= e($homeEventLabel) ?></a>
                   <?php endif; ?>
                 </div>
               </div>
@@ -318,7 +322,7 @@ require __DIR__ . '/includes/portal_header.php';
             </svg>
             Lịch Hoạt Động Hằng Ngày
           </h2>
-          <a class="nro-panel-link" href="noel/index.php">Xem Sự Kiện Noel</a>
+          <a class="nro-panel-link" href="noel/index.php">Xem <?= e($homeEventLabel) ?></a>
         </div>
         <div class="nro-panel-body">
           <div class="schedule-grid">

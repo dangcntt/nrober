@@ -334,6 +334,7 @@ function forum_format_inline(string $escaped): string
         return '<code class="fx-code" data-copy="' . $val . '" title="Bấm để sao chép">' . $val . '</code>';
     }, $escaped);
     $escaped = preg_replace('/\*\*([^*\n]+)\*\*/', '<strong class="fx-strong">$1</strong>', $escaped);
+    $escaped = preg_replace('/(?<!\*)\*([^*\n]+)\*(?!\*)/', '<em class="fx-em">$1</em>', $escaped);
     return $escaped;
 }
 

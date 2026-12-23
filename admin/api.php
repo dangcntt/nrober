@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/_guard.php';
+require_once dirname(__DIR__) . '/includes/events_live.php';
 if (is_file(__DIR__ . '/api_ops.php')) {
     require_once __DIR__ . '/api_ops.php';
 }
@@ -1649,6 +1650,9 @@ try {
                     if (!empty($br['data']['config']['updated_at'])) {
                         $bridgeUpdatedAt = (string)$br['data']['config']['updated_at'];
                     }
+                    if (function_exists('web_events_save_db_state')) {
+                        web_events_save_db_state($pdo, $bridgeEvents, 'live_bridge', $bridgeUpdatedAt);
+                    }
                 }
             }
             $state = admin_read_events_state($bridgeEvents, $bridgeSynced, $bridgePath);
@@ -1733,6 +1737,10 @@ try {
                     @admin_write_events_file($localPath, $cleanEvents);
                     $fileSaved = true;
                 }
+            }
+
+            if (function_exists('web_events_save_db_state')) {
+                web_events_save_db_state($pdo, $cleanEvents, $bridgeSynced ? 'live_bridge' : 'admin_panel', $bridgeUpdatedAt ?? date('Y-m-d H:i:s'));
             }
 
             $changeText = !empty($changes)
