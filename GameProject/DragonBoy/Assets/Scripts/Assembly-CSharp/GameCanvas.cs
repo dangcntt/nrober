@@ -760,9 +760,16 @@ public class GameCanvas : IActionListener
 		Session_ME2.gI().close();
 		if (Controller.isLoadingData)
 		{
-			instance.resetToLoginScrz();
-			startOK(mResources.pls_restart_game_error, 8885, null);
+			Controller.isLoadingData = false;
+			ServerListScreen.stopDownload = true;
+			ServerListScreen.isGetData = false;
+			ServerListScreen.demPercent = 0;
+			ServerListScreen.percent = 0;
 			Controller.isDisconnected = false;
+			Char.isLoadingMap = false;
+			if (Controller.isMain)
+				ServerListScreen.testConnect = 0;
+			startOK(mResources.maychutathoacmatsong, 8883, null);
 			return;
 		}
 		if (currentScreen != serverScreen)
@@ -813,8 +820,14 @@ public class GameCanvas : IActionListener
 		ServerListScreen.isWait = false;
 		if (Controller.isLoadingData)
 		{
-			startOK(mResources.pls_restart_game_error, 8885, null);
+			Controller.isLoadingData = false;
+			ServerListScreen.stopDownload = true;
+			ServerListScreen.isGetData = false;
+			ServerListScreen.demPercent = 0;
+			ServerListScreen.percent = 0;
 			Controller.isConnectionFail = false;
+			Char.isLoadingMap = false;
+			startOK(mResources.maychutathoacmatsong, 8883, null);
 			return;
 		}
 		isResume = true;
@@ -2889,6 +2902,27 @@ public class GameCanvas : IActionListener
 			currentDialog = null;
 			ServerListScreen.isAutoConect = false;
 			ServerListScreen.countDieConnect = 0;
+			return;
+		case 8883:
+			endDlg();
+			Controller.isLoadingData = false;
+			ServerListScreen.stopDownload = false;
+			ServerListScreen.isGetData = false;
+			ServerListScreen.demPercent = 0;
+			ServerListScreen.percent = 0;
+			ServerListScreen.bigOk = false;
+			ServerListScreen.loadScreen = false;
+			if (serverScreen == null)
+				serverScreen = new ServerListScreen();
+			if (!Session_ME.gI().isConnected())
+			{
+				serverScreen.switchToMe();
+				connect();
+			}
+			else
+			{
+				serverScreen.show2();
+			}
 			return;
 		case 8884:
 			endDlg();

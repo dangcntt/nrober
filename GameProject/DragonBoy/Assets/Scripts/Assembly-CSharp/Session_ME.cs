@@ -19,7 +19,10 @@ public class Session_ME : ISession
 
 		public void AddMessage(Message message)
 		{
-			sendingMessage.Add(message);
+			lock (sendLock)
+			{
+				sendingMessage.Add(message);
+			}
 		}
 
 		public void run()
@@ -30,10 +33,23 @@ public class Session_ME : ISession
 				{
 					if (getKeyComplete)
 					{
-						while (sendingMessage.Count > 0)
+						while (true)
 						{
-							doSendMessage(sendingMessage[0]);
-							sendingMessage.RemoveAt(0);
+							bool hasMessage = false;
+							Message message = null;
+							lock (sendLock)
+							{
+								if (sendingMessage.Count > 0)
+								{
+									message = sendingMessage[0];
+									sendingMessage.RemoveAt(0);
+									hasMessage = true;
+								}
+							}
+							if (!hasMessage)
+								break;
+							if (message != null)
+								doSendMessage(message);
 						}
 					}
 					try
@@ -75,13 +91,16 @@ public class Session_ME : ISession
 					{
 						Cout.println("LOI NHAN  MESS THU 1");
 					}
-					try
+					if (!Controller.isLoadingData)
 					{
-						Thread.Sleep(5);
-					}
-					catch (Exception)
-					{
-						Cout.println("LOI NHAN  MESS THU 2");
+						try
+						{
+							Thread.Sleep(5);
+						}
+						catch (Exception)
+						{
+							Cout.println("LOI NHAN  MESS THU 2");
+						}
 					}
 				}
 			}
@@ -130,14 +149,32 @@ public class Session_ME : ISession
 			}
 		}
 
+		internal static byte[] ReadExact(BinaryReader reader, int length)
+		{
+			if (reader == null || length < 0 || length > 16777215)
+				return null;
+			byte[] buffer = new byte[length];
+			int offset = 0;
+			while (offset < length)
+			{
+				int read = reader.Read(buffer, offset, length - offset);
+				if (read <= 0)
+					return null;
+				offset += read;
+			}
+			return buffer;
+		}
+
 		internal Message readMessage2(sbyte cmd)
 		{
 			int num = readKey(dis.ReadSByte()) + 128;
 			int num2 = readKey(dis.ReadSByte()) + 128;
 			int num3 = ((readKey(dis.ReadSByte()) + 128) * 256 + num2) * 256 + num;
+			byte[] raw = ReadExact(dis, num3);
+			if (raw == null)
+				return null;
 			sbyte[] array = new sbyte[num3];
-			int num4 = 0;
-			Buffer.BlockCopy(dis.ReadBytes(num3), 0, array, 0, num3);
+			Buffer.BlockCopy(raw, 0, array, 0, num3);
 			recvByteCount += 5 + num3;
 			int num5 = recvByteCount + sendByteCount;
 			strRecvByteCount = num5 / 1024 + "." + num5 % 1024 / 102 + "Kb";
@@ -169,10 +206,11 @@ public class Session_ME : ISession
 				}
 				else
 					num = (dis.ReadSByte() & 0xFF00) | (dis.ReadSByte() & 0xFF);
+				byte[] raw = ReadExact(dis, num);
+				if (raw == null)
+					return null;
 				sbyte[] array = new sbyte[num];
-				int num2 = 0;
-				int num3 = 0;
-				Buffer.BlockCopy(dis.ReadBytes(num), 0, array, 0, num);
+				Buffer.BlockCopy(raw, 0, array, 0, num);
 				recvByteCount += 5 + num;
 				int num4 = recvByteCount + sendByteCount;
 				strRecvByteCount = num4 / 1024 + "." + num4 % 1024 / 102 + "Kb";
@@ -249,6 +287,10 @@ public class Session_ME : ISession
 
 	public static MyVector recieveMsg = new MyVector();
 
+	internal static readonly object recvLock = new object();
+
+	internal static readonly object sendLock = new object();
+
 	public Session_ME()
 	{
 		Debug.Log("init Session_ME");
@@ -256,7 +298,10 @@ public class Session_ME : ISession
 
 	public void clearSendingMessage()
 	{
-		sender.sendingMessage.Clear();
+		lock (sendLock)
+		{
+			sender.sendingMessage.Clear();
+		}
 	}
 
 	public static Session_ME gI()
@@ -426,23 +471,45 @@ public class Session_ME : ISession
 		if (Thread.CurrentThread.Name == Main.mainThreadName)
 			messageHandler.onMessage(msg);
 		else
-			recieveMsg.addElement(msg);
+		{
+			lock (recvLock)
+			{
+				recieveMsg.addElement(msg);
+			}
+		}
 	}
 
 	public static void update()
 	{
-		while (recieveMsg.size() > 0)
+		bool loading = Controller.isLoadingData;
+		int maxMessages = loading ? 32 : 64;
+		int startTick = Environment.TickCount;
+		int processed = 0;
+		while (processed < maxMessages)
 		{
-			Message message = (Message)recieveMsg.elementAt(0);
 			if (Controller.isStopReadMessage)
 				break;
-			if (message == null)
-			{
-				recieveMsg.removeElementAt(0);
+			if (loading && processed > 0 && unchecked(Environment.TickCount - startTick) >= 12)
 				break;
+			Message message;
+			lock (recvLock)
+			{
+				if (recieveMsg.size() == 0)
+					break;
+				message = (Message)recieveMsg.elementAt(0);
+				recieveMsg.removeElementAt(0);
 			}
-			messageHandler.onMessage(message);
-			recieveMsg.removeElementAt(0);
+			if (message == null)
+				continue;
+			try
+			{
+				messageHandler.onMessage(message);
+			}
+			catch (Exception ex)
+			{
+				Debug.LogException(ex);
+			}
+			processed++;
 		}
 	}
 

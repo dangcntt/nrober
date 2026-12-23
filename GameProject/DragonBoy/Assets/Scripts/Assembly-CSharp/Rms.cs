@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -12,6 +13,12 @@ public class Rms
 	public static sbyte[] data;
 
 	public static string filename;
+
+	internal static readonly object ioLock = new object();
+
+	internal static readonly object queueLock = new object();
+
+	internal static readonly Queue<KeyValuePair<string, sbyte[]>> pendingSaves = new Queue<KeyValuePair<string, sbyte[]>>();
 
 	internal const int INTERVAL = 5;
 
@@ -81,23 +88,12 @@ public class Rms
 
 	internal static void _saveRMS(string filename, sbyte[] data)
 	{
-		if (status != 0)
-		{
-			Debug.LogError("Cannot save RMS " + filename + " because current is saving " + Rms.filename);
+		if (string.IsNullOrEmpty(filename) || data == null)
 			return;
-		}
-		Rms.filename = filename;
-		Rms.data = data;
-		status = 2;
-		int i;
-		for (i = 0; i < 500; i++)
+		lock (queueLock)
 		{
-			Thread.Sleep(5);
-			if (status == 0)
-				break;
+			pendingSaves.Enqueue(new KeyValuePair<string, sbyte[]>(filename, data));
 		}
-		if (i == 500)
-			Debug.LogError("TOO LONG TO SAVE RMS " + filename);
 	}
 
 	internal static sbyte[] _loadRMS(string filename)
@@ -124,6 +120,17 @@ public class Rms
 
 	public static void update()
 	{
+		while (true)
+		{
+			KeyValuePair<string, sbyte[]> item;
+			lock (queueLock)
+			{
+				if (pendingSaves.Count == 0)
+					break;
+				item = pendingSaves.Dequeue();
+			}
+			__saveRMS(item.Key, item.Value);
+		}
 		if (status == 2)
 		{
 			status = 1;
@@ -163,12 +170,57 @@ public class Rms
 
 	internal static void __saveRMS(string filename, sbyte[] data)
 	{
-		string text = GetiPhoneDocumentsPath() + "/" + filename;
-		FileStream fileStream = new FileStream(text, FileMode.Create);
-		fileStream.Write(ArrayCast.cast(data), 0, data.Length);
-		fileStream.Flush();
-		fileStream.Close();
-		Main.setBackupIcloud(text);
+		if (string.IsNullOrEmpty(filename) || data == null)
+			return;
+		lock (ioLock)
+		{
+			string dir = GetiPhoneDocumentsPath();
+			string text = dir + "/" + filename;
+			string tmpPath = text + ".tmp";
+			try
+			{
+				if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+					Directory.CreateDirectory(dir);
+				string parentDir = Path.GetDirectoryName(text);
+				if (!string.IsNullOrEmpty(parentDir) && !Directory.Exists(parentDir))
+					Directory.CreateDirectory(parentDir);
+				byte[] bytes = ArrayCast.cast(data);
+				using (FileStream fileStream = new FileStream(tmpPath, FileMode.Create, FileAccess.Write, FileShare.None))
+				{
+					fileStream.Write(bytes, 0, bytes.Length);
+					fileStream.Flush();
+				}
+				if (File.Exists(text))
+				{
+					try
+					{
+						File.Replace(tmpPath, text, null);
+					}
+					catch (Exception)
+					{
+						File.Delete(text);
+						File.Move(tmpPath, text);
+					}
+				}
+				else
+				{
+					File.Move(tmpPath, text);
+				}
+				Main.setBackupIcloud(text);
+			}
+			catch (Exception ex)
+			{
+				try
+				{
+					if (File.Exists(tmpPath))
+						File.Delete(tmpPath);
+				}
+				catch (Exception)
+				{
+				}
+				Debug.LogWarning("RMS save failed for " + filename + ": " + ex.Message);
+			}
+		}
 	}
 
 	internal static sbyte[] __loadRMS(string filename)

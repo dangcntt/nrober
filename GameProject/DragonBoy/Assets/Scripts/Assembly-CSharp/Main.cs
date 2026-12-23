@@ -206,7 +206,15 @@ public class Main : MonoBehaviour
 
 	public void doClearRMS()
 	{
-		if (isPC && Rms.loadRMSInt("lastZoomlevel") != mGraphics.zoomLevel)
+		if (!isPC)
+			return;
+		int prevZoom = Rms.loadRMSInt("lastZoomlevel");
+		if (prevZoom == -1)
+		{
+			Rms.saveRMSInt("lastZoomlevel", mGraphics.zoomLevel);
+			Rms.saveRMSInt("levelScreenKN", level);
+		}
+		else if (prevZoom != mGraphics.zoomLevel)
 		{
 			Rms.clearAll();
 			Rms.saveRMSInt("lastZoomlevel", mGraphics.zoomLevel);

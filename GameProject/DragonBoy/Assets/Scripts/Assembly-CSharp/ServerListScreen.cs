@@ -441,7 +441,7 @@ public class ServerListScreen : mScreen, IActionListener
 				cmd[i].isFocus = false;
 		}
 		GameScr.cmx++;
-		if (!loadScreen && (bigOk || percent == 100))
+		if (!loadScreen && bigOk)
 			cmdDownload = null;
 		base.update();
 		if (Char.isLoadingMap || !loadScreen || !isAutoConect || GameCanvas.currentScreen != this || testConnect == 2)
@@ -948,6 +948,8 @@ public class ServerListScreen : mScreen, IActionListener
 		GameScr.cmy = 0;
 		initCommand();
 		loadScreen = false;
+		stopDownload = false;
+		Controller.isLoadingData = false;
 		percent = 0;
 		bigOk = false;
 		isGetData = false;
@@ -958,6 +960,8 @@ public class ServerListScreen : mScreen, IActionListener
 		Char.isLoadingMap = false;
 		init();
 		base.switchToMe();
+		if (!loadScreen && !bigOk)
+			perform(2, null);
 	}
 
 	public void setLinkDefault(sbyte language)
