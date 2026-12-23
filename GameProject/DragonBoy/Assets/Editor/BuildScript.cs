@@ -65,6 +65,10 @@ namespace UnityBuilderAction
                         PlayerSettings.Android.useCustomKeystore = true;
                         PlayerSettings.Android.keystoreName = keystoreName;
                     }
+                    else
+                    {
+                        PlayerSettings.Android.useCustomKeystore = false;
+                    }
                     if (options.TryGetValue("androidKeystorePass", out string keystorePass) &&
                         !string.IsNullOrEmpty(keystorePass))
                         PlayerSettings.Android.keystorePass = keystorePass;
