@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using Assets.src.e;
 using Assets.src.g;
 using Mod;
 using Mod.CharEffect;
+using Mod.Graphics;
 
 public class Char : IMapObject
 {
@@ -25,11 +27,32 @@ public class Char : IMapObject
 
 	public bool isUsePlane;
 
+	public struct AfterimageFrame
+	{
+		public int x;
+
+		public int y;
+
+		public int cdir;
+
+		public int cf;
+
+		public int life;
+
+		public int maxLife;
+
+		public int styleId;
+	}
+
+	private const int MAX_AFTERIMAGES = 5;
+
 	public int shadowX;
 
 	public int shadowY;
 
 	public int shadowLife;
+
+	private readonly List<AfterimageFrame> afterimages = new List<AfterimageFrame>(MAX_AFTERIMAGES);
 
 	public bool isNhapThe;
 
@@ -2120,6 +2143,15 @@ public class Char : IMapObject
 				chatInfo.update();
 			if (shadowLife > 0)
 				shadowLife--;
+			for (int i = afterimages.Count - 1; i >= 0; i--)
+			{
+				AfterimageFrame frame = afterimages[i];
+				frame.life--;
+				if (frame.life <= 0)
+					afterimages.RemoveAt(i);
+				else
+					afterimages[i] = frame;
+			}
 			if (resultTest > 0 && GameCanvas.gameTick % 2 == 0)
 			{
 				resultTest--;
@@ -4738,9 +4770,76 @@ public class Char : IMapObject
 
 	public void createShadow(int x, int y, int life)
 	{
+		createShadow(x, y, life, 0);
+	}
+
+	public void createShadow(int x, int y, int life, int styleId)
+	{
 		shadowX = x;
 		shadowY = y;
 		shadowLife = life;
+		if (life <= 0)
+			return;
+		if (afterimages.Count >= MAX_AFTERIMAGES)
+			afterimages.RemoveAt(0);
+		AfterimageFrame frame = default(AfterimageFrame);
+		frame.x = x;
+		frame.y = y;
+		frame.cdir = cdir;
+		frame.cf = (cf >= 0 && cf < CharInfo.Length) ? cf : 25;
+		frame.life = life;
+		frame.maxLife = life;
+		frame.styleId = (styleId >= 0 && styleId <= 3) ? styleId : 0;
+		afterimages.Add(frame);
+	}
+
+	private void paintAfterimages(mGraphics g)
+	{
+		if (afterimages.Count == 0 || GraphicsReducer.Level >= ReduceGraphicsLevel.Level2)
+			return;
+		for (int i = 0; i < afterimages.Count; i++)
+		{
+			AfterimageFrame frame = afterimages[i];
+			float ratio = (frame.maxLife > 0) ? ((float)frame.life / (float)frame.maxLife) : 0f;
+			float alpha = (ratio > 0.66f) ? 0.42f : ((ratio > 0.33f) ? 0.28f : 0.14f);
+			int primaryColor;
+			int accentColor;
+			switch (frame.styleId)
+			{
+			case 1: // Whis
+				primaryColor = 0x8A5CFF;
+				accentColor = 0x66E5FF;
+				break;
+			case 2: // Halloween
+				primaryColor = 0xFF6B00;
+				accentColor = 0x6A0DAD;
+				break;
+			case 3: // Noel
+				primaryColor = 0x4CE3FF;
+				accentColor = 0xFF3355;
+				break;
+			default: // Sao den / mac dinh
+				primaryColor = 0x222233;
+				accentColor = 0x555577;
+				break;
+			}
+			g.setColor(primaryColor, alpha);
+			g.fillRect(frame.x - 10, frame.y - 34, 20, 34);
+			g.setColor(accentColor, alpha);
+			g.drawLine(frame.x - 10, frame.y - 34, frame.x - 10, frame.y);
+			int drawCf = (frame.cf >= 0 && frame.cf < CharInfo.Length) ? frame.cf : 25;
+			if (frame.styleId == 0)
+			{
+				if (GameCanvas.gameTick % 2 == 0)
+					paintCharBody(g, frame.x, frame.y, frame.cdir, 25, true);
+				else if (frame.life > 5)
+					paintCharBody(g, frame.x, frame.y, frame.cdir, 7, true);
+			}
+			else
+			{
+				paintCharBody(g, frame.x, frame.y, frame.cdir, drawCf, true);
+			}
+		}
 	}
 
 	public void setMabuHold(bool m)
@@ -4786,15 +4885,7 @@ public class Char : IMapObject
 			paintEffBehind(g);
 			paintEff_Lvup_behind(g);
 			paintEff_Pet(g);
-			if (shadowLife > 0)
-			{
-				if (GameCanvas.gameTick % 2 == 0)
-					paintCharBody(g, shadowX, shadowY, cdir, 25, true);
-				else if (shadowLife > 5)
-				{
-					paintCharBody(g, shadowX, shadowY, cdir, 7, true);
-				}
-			}
+			paintAfterimages(g);
 			if (!isPaint() && skillPaint != null && (skillPaint.id < 70 || skillPaint.id > 76) && (skillPaint.id < 77 || skillPaint.id > 83))
 			{
 				if (skillPaint != null)

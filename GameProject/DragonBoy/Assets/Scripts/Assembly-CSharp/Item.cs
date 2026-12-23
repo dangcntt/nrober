@@ -204,13 +204,14 @@ public class Item
 		4199680, 5052928, 3276851, 3932211, 4587571, 5046280, 6684682, 3359744
 	};
 
-	internal int[][] colorBorder = new int[5][]
+	internal int[][] colorBorder = new int[6][]
 	{
 		new int[6] { 18687, 16869, 15052, 13235, 11161, 9344 },
 		new int[6] { 45824, 39168, 32768, 26112, 19712, 13056 },
 		new int[6] { 16744192, 15037184, 13395456, 11753728, 10046464, 8404992 },
 		new int[6] { 13500671, 12058853, 10682572, 9371827, 7995545, 6684800 },
-		new int[6] { 16711705, 15007767, 13369364, 11730962, 10027023, 8388621 }
+		new int[6] { 16711705, 15007767, 13369364, 11730962, 10027023, 8388621 },
+		new int[6] { 16768768, 15063040, 12635136, 45824, 39168, 32768 }
 	};
 
 	internal int[] size = new int[6] { 2, 1, 1, 1, 1, 1 };
@@ -242,7 +243,7 @@ public class Item
 	{
 		int num = GameScr.indexSize - 2;
 		int num2 = 0;
-		int num3 = ((upgrade >= 4) ? ((upgrade < 8) ? 1 : ((upgrade < 12) ? 2 : ((upgrade > 14) ? 4 : 3))) : 0);
+		int num3 = ((upgrade == 10) ? 5 : ((upgrade >= 4) ? ((upgrade < 8) ? 1 : ((upgrade < 12) ? 2 : ((upgrade > 14) ? 4 : 3))) : 0));
 		for (int i = num2; i < size.Length; i++)
 		{
 			int num4 = x - num / 2 + upgradeEffectX(GameCanvas.gameTick - i * 4);
@@ -280,7 +281,7 @@ public class Item
 				g.fillRect(num10 - size[l] / 2, num11 - size[l] / 2, size[l], size[l]);
 			}
 		}
-		if (upgrade != 1 && upgrade != 4 && upgrade != 8 && upgrade != 12 && upgrade != 2 && upgrade != 5 && upgrade != 9 && upgrade != 13 && upgrade != 3 && upgrade != 6 && upgrade != 10 && upgrade != 15)
+		if (upgrade != 1 && upgrade != 4 && upgrade != 8 && upgrade != 12 && upgrade != 2 && upgrade != 5 && upgrade != 9 && upgrade != 13 && upgrade != 3 && upgrade != 6 && upgrade != 15)
 		{
 			for (int m = num2; m < size.Length; m++)
 			{

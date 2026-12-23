@@ -1197,12 +1197,14 @@ public class GameScr : mScreen, IChatable
 		base.switchToMe();
 	}
 
-	public static int getMaxExp(int level)
+	public static long getMaxExp(int level)
 	{
-		int num = 0;
-		for (int i = 0; i <= level; i++)
+		if (exps == null)
+			return 0;
+		long num = 0;
+		for (int i = 0; i <= level && i < exps.Length; i++)
 		{
-			num += (int)exps[i];
+			num += exps[i];
 		}
 		return num;
 	}

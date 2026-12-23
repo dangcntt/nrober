@@ -67,3 +67,19 @@
 # 
 	45 46 3 576 552
 	46 47 3 576 552
+
+# Làng Aru (0) -> Võ Đài Siêu Cấp (145) qua GokuSSJ (NPC 60)
+	0 145 1 60 0
+
+# Vách núi đen (20) <-> Phòng thí nghiệm Myuu (166) qua Dr. Myuu (NPC 83)
+	20 166 1 83 0
+	166 20 1 83 0
+
+# Đảo Kamê (5) -> Lãnh địa Bang Hội (153) qua Quy Lão Kame (NPC 13, menu 0 -> 2)
+	5 153 1 13 0 2
+
+# Lãnh địa Bang Hội (153) -> Thành cổ 1 (183) qua Giữ Ma Đầu Bò (NPC 47, menu 4)
+	153 183 1 47 4
+
+# Đại hội võ thuật (52) -> Sa mạc hoang vu (165) qua Ôsin (NPC 44, menu 1 -> 0)
+	52 165 1 44 1 0
