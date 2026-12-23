@@ -704,30 +704,65 @@ public final class WebAdminCodec {
         Map<String, String[]> defs = eventDefinitions();
 
         boolean vLunar = getBool(incoming, "LUNNAR_NEW_YEAR", EventManager.LUNNAR_NEW_YEAR);
+        boolean vWomen = getBool(incoming, "INTERNATIONAL_WOMANS_DAY", EventManager.INTERNATIONAL_WOMANS_DAY);
+        boolean vNoel = getBool(incoming, "CHRISTMAS", EventManager.CHRISTMAS);
+        boolean vHal = getBool(incoming, "HALLOWEEN", EventManager.HALLOWEEN);
+        boolean vHung = getBool(incoming, "HUNG_VUONG", EventManager.HUNG_VUONG);
+        boolean vMid = getBool(incoming, "TRUNG_THU", EventManager.TRUNG_THU);
+        boolean vTop = getBool(incoming, "TOP_UP", EventManager.TOP_UP);
+
+        // Chỉ cho phép bật tối đa 1 sự kiện chính tại 1 thời điểm (TOP_UP bật song song tự do)
+        String[] mainKeys = {"LUNNAR_NEW_YEAR", "INTERNATIONAL_WOMANS_DAY", "CHRISTMAS", "HALLOWEEN", "HUNG_VUONG", "TRUNG_THU"};
+        boolean[] mainVals = {vLunar, vWomen, vNoel, vHal, vHung, vMid};
+        boolean[] oldMains = {
+            EventManager.LUNNAR_NEW_YEAR, EventManager.INTERNATIONAL_WOMANS_DAY, EventManager.CHRISTMAS,
+            EventManager.HALLOWEEN, EventManager.HUNG_VUONG, EventManager.TRUNG_THU
+        };
+        int chosenIdx = -1;
+        for (int i = 0; i < mainKeys.length; i++) {
+            if (mainVals[i] && !oldMains[i]) {
+                chosenIdx = i;
+                break;
+            }
+        }
+        if (chosenIdx < 0) {
+            for (int i = 0; i < mainKeys.length; i++) {
+                if (mainVals[i]) {
+                    chosenIdx = i;
+                    break;
+                }
+            }
+        }
+        if (chosenIdx >= 0) {
+            for (int i = 0; i < mainKeys.length; i++) {
+                mainVals[i] = (i == chosenIdx);
+            }
+        }
+        vLunar = mainVals[0];
+        vWomen = mainVals[1];
+        vNoel = mainVals[2];
+        vHal = mainVals[3];
+        vHung = mainVals[4];
+        vMid = mainVals[5];
+
         if (vLunar != EventManager.LUNNAR_NEW_YEAR) changes.add(defs.get("LUNNAR_NEW_YEAR")[0] + ": " + (vLunar ? "BẬT" : "TẮT"));
         EventManager.LUNNAR_NEW_YEAR = vLunar;
 
-        boolean vWomen = getBool(incoming, "INTERNATIONAL_WOMANS_DAY", EventManager.INTERNATIONAL_WOMANS_DAY);
         if (vWomen != EventManager.INTERNATIONAL_WOMANS_DAY) changes.add(defs.get("INTERNATIONAL_WOMANS_DAY")[0] + ": " + (vWomen ? "BẬT" : "TẮT"));
         EventManager.INTERNATIONAL_WOMANS_DAY = vWomen;
 
-        boolean vNoel = getBool(incoming, "CHRISTMAS", EventManager.CHRISTMAS);
         if (vNoel != EventManager.CHRISTMAS) changes.add(defs.get("CHRISTMAS")[0] + ": " + (vNoel ? "BẬT" : "TẮT"));
         EventManager.CHRISTMAS = vNoel;
 
-        boolean vHal = getBool(incoming, "HALLOWEEN", EventManager.HALLOWEEN);
         if (vHal != EventManager.HALLOWEEN) changes.add(defs.get("HALLOWEEN")[0] + ": " + (vHal ? "BẬT" : "TẮT"));
         EventManager.HALLOWEEN = vHal;
 
-        boolean vHung = getBool(incoming, "HUNG_VUONG", EventManager.HUNG_VUONG);
         if (vHung != EventManager.HUNG_VUONG) changes.add(defs.get("HUNG_VUONG")[0] + ": " + (vHung ? "BẬT" : "TẮT"));
         EventManager.HUNG_VUONG = vHung;
 
-        boolean vMid = getBool(incoming, "TRUNG_THU", EventManager.TRUNG_THU);
         if (vMid != EventManager.TRUNG_THU) changes.add(defs.get("TRUNG_THU")[0] + ": " + (vMid ? "BẬT" : "TẮT"));
         EventManager.TRUNG_THU = vMid;
 
-        boolean vTop = getBool(incoming, "TOP_UP", EventManager.TOP_UP);
         if (vTop != EventManager.TOP_UP) changes.add(defs.get("TOP_UP")[0] + ": " + (vTop ? "BẬT" : "TẮT"));
         EventManager.TOP_UP = vTop;
 

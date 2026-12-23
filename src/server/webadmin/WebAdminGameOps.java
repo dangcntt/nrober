@@ -1635,11 +1635,45 @@ public final class WebAdminGameOps {
         Manager.SECOND_WAIT_LOGIN = (byte) waitSec;
         Manager.TEST = testMode;
 
+        boolean savedFile = false;
+        try {
+            java.io.File cfgFile = new java.io.File("Config.properties");
+            if (cfgFile.isFile()) {
+                java.util.List<String> lines = java.nio.file.Files.readAllLines(cfgFile.toPath(), java.nio.charset.StandardCharsets.UTF_8);
+                Map<String, String> updates = new LinkedHashMap<>();
+                updates.put("server.expserver", String.valueOf(exp));
+                updates.put("server.maxperip", String.valueOf(maxIp));
+                updates.put("server.maxplayer", String.valueOf(maxPl));
+                updates.put("server.waitlogin", String.valueOf(waitSec));
+                updates.put("server.test", String.valueOf(testMode));
+                Set<String> seen = new LinkedHashSet<>();
+                for (int i = 0; i < lines.size(); i++) {
+                    String t = lines.get(i).trim();
+                    if (t.isEmpty() || t.startsWith("#") || t.startsWith("!")) continue;
+                    int eq = t.indexOf('=');
+                    if (eq <= 0) continue;
+                    String k = t.substring(0, eq).trim();
+                    if (updates.containsKey(k)) {
+                        lines.set(i, k + "=" + updates.get(k));
+                        seen.add(k);
+                    }
+                }
+                for (Map.Entry<String, String> en : updates.entrySet()) {
+                    if (!seen.contains(en.getKey())) {
+                        lines.add(en.getKey() + "=" + en.getValue());
+                    }
+                }
+                java.nio.file.Files.write(cfgFile.toPath(), lines, java.nio.charset.StandardCharsets.UTF_8);
+                savedFile = true;
+            }
+        } catch (Exception ignored) {
+        }
+
         if (WebAdminCodec.getBool(in, "announce", false) && ServerManager.isRunning) {
             ServerNotify.gI().notify("THÔNG BÁO: Máy chủ vừa cập nhật tỉ lệ Tiềm Năng & Sức Mạnh toàn server lên x" + exp + "! Chúc các cư dân luyện tập vui vẻ!");
         }
 
-        String msg = "Đã áp dụng ngay Cấu hình Runtime: EXP x" + exp + ", Max/IP=" + maxIp + ", MaxPlayer=" + maxPl + ", Wait=" + waitSec + "s!";
+        String msg = "Đã áp dụng ngay Cấu hình Runtime" + (savedFile ? " & lưu Config.properties" : "") + ": EXP x" + exp + ", Max/IP=" + maxIp + ", MaxPlayer=" + maxPl + ", Wait=" + waitSec + "s!";
         WebAdminCodec.appendLog(actor, "operations", msg);
         return ok(msg, null, outStatus);
     }

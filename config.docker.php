@@ -14,11 +14,12 @@ define('DB_PASS', getenv('DB_PASS') !== false ? getenv('DB_PASS') : 'nro123456')
 define('DB_CHARSET', 'utf8mb4');
 
 define('SERVER_NAME', 'NROBEAR');
-define('SITE_BASE_URL', getenv('SITE_BASE_URL') ?: 'http://127.0.0.1:8080');
-define('SERVER_PUBLIC_IP', '127.0.0.1');
+define('SITE_DOMAIN', getenv('SITE_DOMAIN') ?: 'trathutuoitho.online');
+define('SITE_BASE_URL', getenv('SITE_BASE_URL') ?: 'https://trathutuoitho.online');
+define('SERVER_PUBLIC_IP', getenv('SERVER_PUBLIC_IP') ?: '163.227.231.243');
 define('SERVER_GAME_PORT', 14445);
 define('SERVER_LIST', [
-    1 => 'NROBEAR - Server 1 (127.0.0.1:14445)',
+    1 => 'NROBEAR - Server 1 (' . SERVER_PUBLIC_IP . ':' . SERVER_GAME_PORT . ')',
 ]);
 
 // Tương thích với server Java (beardev.java & Service.java kiểm tra account.password trực tiếp)
