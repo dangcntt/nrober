@@ -1036,6 +1036,13 @@ public final class Manager {
             String name = String.valueOf(value);
             ServerManager.NAME = name.equals("Local") ? " Local" : name;
         }
+        if ((value = properties.get("server.linkweb")) != null) {
+            String link = String.valueOf(value).trim();
+            if (!link.isEmpty()) {
+                ServerManager.LINK_WEB = link;
+                ServerManager.DOMAIN = link;
+            }
+        }
         if ((value = properties.get("server.port")) != null) {
             ServerManager.PORT = Integer.parseInt(String.valueOf(value));
         }

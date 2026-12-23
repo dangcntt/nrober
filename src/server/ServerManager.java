@@ -6,7 +6,9 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import database.HistoryTransactionDAO;
+import boss.Boss;
 import boss.Boss_Manager.BossManager;
+import map.service.MapService;
 import boss.Boss_Manager.OtherBossManager;
 import boss.Boss_Manager.TreasureUnderSeaManager;
 import boss.Boss_Manager.SnakeWayManager;
@@ -28,7 +30,13 @@ import java.util.concurrent.TimeUnit;
 import matches.giai_dau.The23rdMartialArtCongressManager;
 import matches.giai_dau.DeathOrAliveArenaManager;
 import matches.giai_dau.WorldMartialArtsTournamentManager;
+import network.Message;
 import network.MessageSendCollect;
+import player.Player;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import managers.SuperRankManager;
 import interfaces.ISessionAcceptHandler;
 import boss.Boss_Manager.BrolyManager;
@@ -57,7 +65,8 @@ public class ServerManager {
     public static String timeStart;
     public static final Map<Object, Object> CLIENTS = new java.util.concurrent.ConcurrentHashMap<>();
     public static String NAME_SERVER = "Ngọc Rồng Onlime";
-    public static String DOMAIN = "Server 1";
+    public static volatile String LINK_WEB = "https://trathutuoitho.online";
+    public static String DOMAIN = LINK_WEB;
     public static String NAME = "Ngọc Rồng Online";
     public static String IP = "36.50.135.149";
     public static int PORT = 14445;
@@ -279,6 +288,130 @@ public class ServerManager {
             e.printStackTrace();
         }
         System.exit(0);
+    }
+
+    public static void sendDynamicConfig(MySession session) {
+        if (session == null) {
+            return;
+        }
+        Message msg = null;
+        try {
+            msg = new Message(120);
+            msg.writer().writeByte(1);
+            msg.writer().writeUTF(LINK_WEB == null ? "https://nrobear.vn" : LINK_WEB);
+            msg.writer().writeBoolean(session.isAdmin);
+            session.sendMessage(msg);
+        } catch (Exception ignored) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
+        }
+    }
+
+    public static void sendActiveBosses(MySession session) {
+        if (session == null) {
+            return;
+        }
+        List<Boss> alive = new ArrayList<>();
+        BossManager[] managers = {
+            BossManager.gI(),
+            BrolyManager.gI(),
+            OtherBossManager.gI(),
+            FinalBossManager.gI()
+        };
+        for (BossManager mgr : managers) {
+            if (mgr == null || mgr.getBosses() == null) {
+                continue;
+            }
+            List<Boss> snapshot;
+            try {
+                snapshot = new ArrayList<>(mgr.getBosses());
+            } catch (Exception e) {
+                continue;
+            }
+            for (Boss b : snapshot) {
+                if (b == null || b.isDie() || b.zone == null || b.zone.map == null) {
+                    continue;
+                }
+                int mapId = b.zone.map.mapId;
+                if (mapId == 140 || mapId == 111
+                        || MapService.gI().isMapPhoBan(mapId)
+                        || MapService.gI().isMapMaBu(mapId)
+                        || MapService.gI().isMapBlackBallWar(mapId)) {
+                    continue;
+                }
+                alive.add(b);
+            }
+        }
+        Message msg = null;
+        try {
+            msg = new Message(120);
+            msg.writer().writeByte(3);
+            int count = Math.min(alive.size(), 100);
+            msg.writer().writeShort(count);
+            for (int i = 0; i < count; i++) {
+                Boss b = alive.get(i);
+                msg.writer().writeUTF(b.name == null ? "Boss" : b.name);
+                msg.writer().writeUTF(b.zone.map.mapName == null ? "" : b.zone.map.mapName);
+                msg.writer().writeShort((short) b.zone.map.mapId);
+                msg.writer().writeByte((byte) (session.isAdmin ? b.zone.zoneId : -1));
+            }
+            session.sendMessage(msg);
+        } catch (Exception ignored) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
+        }
+    }
+
+    public static synchronized boolean updateLinkWeb(String rawUrl) {
+        if (rawUrl == null) {
+            return false;
+        }
+        String url = rawUrl.trim();
+        if (url.isEmpty() || url.length() > 200 || url.contains(" ") || url.contains("\n") || url.contains("\r") || url.contains("\t")) {
+            return false;
+        }
+        String lower = url.toLowerCase();
+        if (!lower.startsWith("http://") && !lower.startsWith("https://")) {
+            url = "https://" + url;
+        }
+        if (url.length() > 200) {
+            return false;
+        }
+        LINK_WEB = url;
+        DOMAIN = url;
+        try {
+            Path cfgPath = Paths.get("Config.properties");
+            if (Files.exists(cfgPath)) {
+                List<String> lines = Files.readAllLines(cfgPath, StandardCharsets.UTF_8);
+                boolean replaced = false;
+                for (int i = 0; i < lines.size(); i++) {
+                    if (lines.get(i).trim().startsWith("server.linkweb=")) {
+                        lines.set(i, "server.linkweb=" + url);
+                        replaced = true;
+                        break;
+                    }
+                }
+                if (!replaced) {
+                    lines.add("server.linkweb=" + url);
+                }
+                Files.write(cfgPath, lines, StandardCharsets.UTF_8);
+            }
+        } catch (Exception e) {
+            Logger.error("Lỗi lưu server.linkweb vào Config.properties: " + e.getMessage());
+        }
+        try {
+            for (Player p : Client.gI().getPlayers()) {
+                if (p != null && p.getSession() != null) {
+                    sendDynamicConfig(p.getSession());
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return true;
     }
 
     private static void activeCommandLine() {

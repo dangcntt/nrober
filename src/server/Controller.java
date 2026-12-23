@@ -692,6 +692,26 @@ public class Controller implements IMessageHandler {
                 case -76:
                     AchievementService.gI().confirmAchievement(player, _msg.reader().readByte());
                     break;
+                case 120: {
+                    byte sub = _msg.reader().readByte();
+                    if (sub == 1) {
+                        ServerManager.sendDynamicConfig(_session);
+                    } else if (sub == 2) {
+                        String newUrl = _msg.reader().readUTF();
+                        if (player == null || !player.isAdmin()) {
+                            Service.gI().sendThongBaoOK(_session, "Chỉ tài khoản Admin mới có quyền đổi link!");
+                            break;
+                        }
+                        if (ServerManager.updateLinkWeb(newUrl)) {
+                            Service.gI().sendThongBao(player, "Đã cập nhật link web: " + ServerManager.LINK_WEB);
+                        } else {
+                            Service.gI().sendThongBao(player, "Link không hợp lệ! Ví dụ: https://trathutuoitho.online");
+                        }
+                    } else if (sub == 3) {
+                        ServerManager.sendActiveBosses(_session);
+                    }
+                    break;
+                }
                 default:
                     //Logger.log(Logger.YELLOW, "CMD: " + cmd + "\n");
                     break;
@@ -914,12 +934,14 @@ public class Controller implements IMessageHandler {
     }
 
     public void login2(MySession session, Message msg) {
-        Service.gI().sendThongBaoOK(session, "Truy Cập: " + ServerManager.DOMAIN + "\n Đề Đăng Ký & Tải Game");
+        Service.gI().sendThongBaoOK(session, "Truy Cập: " + ServerManager.LINK_WEB + "\nĐể Đăng Ký & Tải Game");
     }
 
     public void sendInfo(MySession session) {
         try {
             Player player = session.player;
+            ServerManager.sendDynamicConfig(session);
+            ServerManager.sendActiveBosses(session);
             DataGame.sendTileSetInfo(session);
             IntrinsicService.gI().sendInfoIntrinsic(player);
             Service.gI().point(player);
