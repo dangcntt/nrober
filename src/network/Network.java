@@ -125,12 +125,41 @@ public class Network implements INetwork, Runnable {
                     }
 
                     ServerSocketChannel server = (ServerSocketChannel) key.channel();
-                    Socket socket = server.accept().socket();
+                    java.nio.channels.SocketChannel channel = server.accept();
+                    if (channel == null) {
+                        continue;
+                    }
+                    Socket socket = channel.socket();
+                    String remoteIp = "";
+                    try {
+                        if (socket.getRemoteSocketAddress() instanceof InetSocketAddress) {
+                            remoteIp = ((InetSocketAddress) socket.getRemoteSocketAddress()).getAddress().getHostAddress();
+                        }
+                    } catch (Exception ignored) {
+                    }
+                    if (!AntiDdosGuard.gI().allowAccept(remoteIp)) {
+                        try {
+                            channel.close();
+                        } catch (IOException ignored) {
+                        }
+                        continue;
+                    }
                     socket.setTcpNoDelay(true);
 
-                    ISession session = SessionFactory.gI().cloneSession(this.sessionClone, socket);
-                    this.acceptHandler.sessionInit(session);
-                    SessionManager.gI().putSession(session);
+                    try {
+                        ISession session = SessionFactory.gI().cloneSession(this.sessionClone, socket);
+                        this.acceptHandler.sessionInit(session);
+                        if (session.isConnected()) {
+                            SessionManager.gI().putSession(session);
+                        }
+                    } catch (Exception createEx) {
+                        AntiDdosGuard.gI().onConnectionClosed(remoteIp);
+                        try {
+                            channel.close();
+                        } catch (IOException ignored) {
+                        }
+                        throw createEx;
+                    }
                 }
             } catch (IOException ex) {
                 Logger.error("IOException in Network loop: " + ex.getMessage());

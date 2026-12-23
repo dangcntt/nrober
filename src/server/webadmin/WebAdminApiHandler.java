@@ -2858,6 +2858,67 @@ public final class WebAdminApiHandler {
                         return ok("Đã xóa thẻ Radar #" + id + ".");
                     }
 
+                    case "ddos_status": {
+                        return ok("OK", network.AntiDdosGuard.gI().toStatusJson());
+                    }
+
+                    case "ddos_config": {
+                        if (!"POST".equals(method)) return err(405, "Phương thức không hợp lệ.");
+                        network.AntiDdosGuard.gI().updateConfig(in);
+                        WebAdminCodec.appendLog(actor, "ddos", "Cập nhật cấu hình Anti-DDoS Game Server.");
+                        return ok("Đã lưu cấu hình Anti-DDoS nóng.", network.AntiDdosGuard.gI().toStatusJson());
+                    }
+
+                    case "ddos_ban_ip": {
+                        if (!"POST".equals(method)) return err(405, "Phương thức không hợp lệ.");
+                        String ip = network.AntiDdosGuard.normalizeIp(WebAdminCodec.getStr(in, "ip", ""));
+                        if (ip.isEmpty()) return err(422, "Địa chỉ IP không hợp lệ.");
+                        if (network.AntiDdosGuard.gI().isWhitelisted(ip)) {
+                            return err(422, "IP " + ip + " đang nằm trong Whitelist, hãy gỡ khỏi Whitelist trước khi Ban.");
+                        }
+                        int minutes = WebAdminCodec.getInt(in, "minutes", 10);
+                        String reason = WebAdminCodec.getStr(in, "reason", "Ban thủ công từ Web Admin");
+                        boolean banned = network.AntiDdosGuard.gI().banIp(ip, minutes, reason);
+                        if (!banned) return err(422, "Không thể ban IP: " + ip);
+                        WebAdminCodec.appendLog(actor, "ddos", "Ban IP " + ip + (minutes <= 0 ? " (vĩnh viễn)" : " (" + minutes + " phút)") + " - " + reason);
+                        return ok("Đã ban IP " + ip + ".", network.AntiDdosGuard.gI().toStatusJson());
+                    }
+
+                    case "ddos_unban_ip": {
+                        if (!"POST".equals(method)) return err(405, "Phương thức không hợp lệ.");
+                        String ip = network.AntiDdosGuard.normalizeIp(WebAdminCodec.getStr(in, "ip", ""));
+                        if (ip.isEmpty()) return err(422, "Địa chỉ IP không hợp lệ.");
+                        network.AntiDdosGuard.gI().unbanIp(ip);
+                        WebAdminCodec.appendLog(actor, "ddos", "Gỡ ban IP " + ip);
+                        return ok("Đã gỡ ban IP " + ip + ".", network.AntiDdosGuard.gI().toStatusJson());
+                    }
+
+                    case "ddos_whitelist_add": {
+                        if (!"POST".equals(method)) return err(405, "Phương thức không hợp lệ.");
+                        String ip = network.AntiDdosGuard.normalizeIp(WebAdminCodec.getStr(in, "ip", ""));
+                        if (ip.isEmpty()) return err(422, "Địa chỉ IP không hợp lệ.");
+                        network.AntiDdosGuard.gI().addWhitelist(ip);
+                        WebAdminCodec.appendLog(actor, "ddos", "Thêm Whitelist IP " + ip);
+                        return ok("Đã thêm " + ip + " vào Whitelist.", network.AntiDdosGuard.gI().toStatusJson());
+                    }
+
+                    case "ddos_whitelist_remove": {
+                        if (!"POST".equals(method)) return err(405, "Phương thức không hợp lệ.");
+                        String ip = network.AntiDdosGuard.normalizeIp(WebAdminCodec.getStr(in, "ip", ""));
+                        if (ip.isEmpty()) return err(422, "Địa chỉ IP không hợp lệ.");
+                        boolean removed = network.AntiDdosGuard.gI().removeWhitelist(ip);
+                        if (!removed) return err(422, "Không thể xóa IP mặc định (localhost) hoặc IP không có trong Whitelist.");
+                        WebAdminCodec.appendLog(actor, "ddos", "Xóa Whitelist IP " + ip);
+                        return ok("Đã xóa " + ip + " khỏi Whitelist.", network.AntiDdosGuard.gI().toStatusJson());
+                    }
+
+                    case "ddos_clear_bans": {
+                        if (!"POST".equals(method)) return err(405, "Phương thức không hợp lệ.");
+                        int cleared = network.AntiDdosGuard.gI().clearTempBans();
+                        WebAdminCodec.appendLog(actor, "ddos", "Xóa toàn bộ ban tạm (" + cleared + " IP).");
+                        return ok("Đã xóa " + cleared + " IP bị ban tạm.", network.AntiDdosGuard.gI().toStatusJson());
+                    }
+
                     default:
                         return err(400, "Action không hợp lệ: " + action);
                 }

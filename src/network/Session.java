@@ -8,6 +8,7 @@ import interfaces.IKeySessionHandler;
 import interfaces.IMessageHandler;
 import interfaces.IMessageSendCollect;
 import interfaces.ISession;
+import java.util.concurrent.atomic.AtomicBoolean;
 import utils.StringUtil;
 
 public class Session implements ISession {
@@ -21,6 +22,7 @@ public class Session implements ISession {
     private byte[] KEYS = "NRO".getBytes();
     private boolean sentKey;
     private boolean connected;
+    private final AtomicBoolean ddosReleased = new AtomicBoolean(false);
 
     private Sender sender;
     private Collector collector;
@@ -41,8 +43,9 @@ public class Session implements ISession {
         this.connected = true;
 
         try {
-            this.socket.setSendBufferSize(0x100000);
-            this.socket.setReceiveBufferSize(0x100000);
+            this.socket.setSendBufferSize(65536);
+            this.socket.setReceiveBufferSize(65536);
+            this.socket.setSoTimeout(AntiDdosGuard.gI().getHandshakeTimeoutMs());
         } catch (SocketException ignored) {
         }
 
@@ -119,6 +122,12 @@ public class Session implements ISession {
     @Override
     public void setSentKey(boolean sent) {
         this.sentKey = sent;
+        if (sent) {
+            try {
+                this.socket.setSoTimeout(AntiDdosGuard.gI().getIdleTimeoutMs());
+            } catch (SocketException ignored) {
+            }
+        }
     }
 
     @Override
@@ -155,6 +164,9 @@ public class Session implements ISession {
     public void disconnect() {
         this.connected = false;
         this.sentKey = false;
+        if (this.ddosReleased.compareAndSet(false, true)) {
+            AntiDdosGuard.gI().onConnectionClosed(this.ip);
+        }
 
         if (this.sender != null) {
             this.sender.close();

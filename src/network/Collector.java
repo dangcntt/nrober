@@ -33,6 +33,10 @@ public final class Collector
         try {
             while (this.session != null && this.session.isConnected()) {
                 Message msg = this.collect.readMessage(this.session, this.dis);
+                if (!AntiDdosGuard.gI().allowPacket(this.session.getIP(), msg.command)) {
+                    msg.cleanup();
+                    break;
+                }
                 if (msg.command == -27) {
                     this.session.sendKey();
                 } else {

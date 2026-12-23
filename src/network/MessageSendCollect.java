@@ -26,10 +26,18 @@ public class MessageSendCollect implements IMessageSendCollect {
         } else {
             size = dis.readUnsignedShort();
         }
+        int maxBytes = AntiDdosGuard.gI().getMaxPacketBytes();
+        if (size < 0 || size > maxBytes) {
+            AntiDdosGuard.gI().recordMalformedPacket(session.getIP(), "Oversize packet: " + size + "B (cmd=" + cmd + ")");
+            throw new IOException("Packet too large: " + size);
+        }
         byte[] data = new byte[size];
         int len = 0;
-        for (int byteRead = 0; len != -1 && byteRead < size; byteRead += len) {
+        for (int byteRead = 0; byteRead < size; byteRead += len) {
             len = dis.read(data, byteRead, size - byteRead);
+            if (len == -1) {
+                throw new java.io.EOFException("Unexpected EOF while reading packet");
+            }
         }
         if (session.sentKey()) {
             for (int i = 0; i < data.length; ++i) {

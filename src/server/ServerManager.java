@@ -55,7 +55,7 @@ import server.webadmin.WebAdminServer;
 public class ServerManager {
 
     public static String timeStart;
-    public static final Map<Object, Object> CLIENTS = new HashMap<>();
+    public static final Map<Object, Object> CLIENTS = new java.util.concurrent.ConcurrentHashMap<>();
     public static String NAME_SERVER = "Ngọc Rồng Onlime";
     public static String DOMAIN = "Server 1";
     public static String NAME = "Ngọc Rồng Online";
@@ -232,31 +232,12 @@ public class ServerManager {
     }
 
     private boolean canConnectWithIp(String ipAddress) {
-        Object o = CLIENTS.get(ipAddress);
-        if (o == null) {
-            CLIENTS.put(ipAddress, 1);
-            return true;
-        } else {
-            int n = Integer.parseInt(String.valueOf(o));
-            if (n < Manager.MAX_PER_IP) {
-                n++;
-                CLIENTS.put(ipAddress, n);
-                return true;
-            } else {
-                return false;
-            }
-        }
+        return !network.AntiDdosGuard.gI().isBanned(ipAddress);
     }
 
     public void disconnect(MySession session) {
-        Object o = CLIENTS.get(session.getIP());
-        if (o != null) {
-            int n = Integer.parseInt(String.valueOf(o));
-            n--;
-            if (n < 0) {
-                n = 0;
-            }
-            CLIENTS.put(session.getIP(), n);
+        if (session != null && session.getIP() != null) {
+            CLIENTS.remove(session.getIP());
         }
     }
 
