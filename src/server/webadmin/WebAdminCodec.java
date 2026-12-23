@@ -658,13 +658,97 @@ public final class WebAdminCodec {
     // =========================================================================
     public static Map<String, String[]> eventDefinitions() {
         Map<String, String[]> defs = new LinkedHashMap<>();
-        defs.put("LUNNAR_NEW_YEAR", new String[]{"Tết Nguyên Đán", "Sự kiện Tết cổ truyền, bánh chưng bánh tét & lì xì đầu năm", "Mùa Xuân"});
-        defs.put("INTERNATIONAL_WOMANS_DAY", new String[]{"Quốc Tế Phụ Nữ (8/3)", "Sự kiện hoa hồng & hộp quà ngày Quốc tế Phụ nữ 8/3", "Tháng 3"});
-        defs.put("CHRISTMAS", new String[]{"Giáng Sinh (Noel)", "Sự kiện Ông già Noel, tất Giáng sinh & người tuyết", "Tháng 12"});
-        defs.put("HALLOWEEN", new String[]{"Halloween", "Sự kiện Bí ngô ma quái, kẹo Halloween & hóa trang", "Tháng 10"});
-        defs.put("HUNG_VUONG", new String[]{"Giỗ Tổ Hùng Vương", "Sự kiện Dưa hấu Mai An Tiêm, bánh chưng bánh dày dâng lễ", "10/3 ÂL"});
-        defs.put("TRUNG_THU", new String[]{"Trung Thu", "Sự kiện Lồng đèn, bánh Trung thu & Thỏ Ngọc", "Rằm T8"});
-        defs.put("TOP_UP", new String[]{"Đua Top Nạp", "Sự kiện tích lũy nạp thẻ và bảng xếp hạng cống hiến máy chủ", "Đua Top"});
+        // Nhóm 1: Lễ hội & Sự kiện mùa (12: 9 chính + 3 song song)
+        defs.put("LUNNAR_NEW_YEAR", new String[]{
+                "Tết Nguyên Đán",
+                "Spawn NPC Đường Tăng (map 0) & 10 Boss Lân Con, đổi thưởng Lân Con tại Quy Lão Kame",
+                "Mùa Xuân", "SEASONAL"});
+        defs.put("INTERNATIONAL_WOMANS_DAY", new String[]{
+                "Quốc Tế Phụ Nữ (8/3)",
+                "Kích hoạt nạp dữ liệu & buff chỉ số sự kiện 8/3 từ bảng event (EventDAO)",
+                "Tháng 3", "SEASONAL"});
+        defs.put("HUNG_VUONG", new String[]{
+                "Giỗ Tổ Hùng Vương",
+                "10 Boss Thủy Tinh + Sơn Tinh, NPC Vua Hùng & Nồi Bánh (nấu bánh chưng/dầy, trồng dưa hấu)",
+                "10/3 ÂL", "SEASONAL"});
+        defs.put("SUMMER_EVENT", new String[]{
+                "Sự Kiện Hè & Thiếu Nhi",
+                "20 Boss Mặt Trời, NPC Xe Nước Mía & ChiChi, rơi Khúc mía (1612) & đua top Hè",
+                "Mùa Hè", "SEASONAL"});
+        defs.put("VU_LAN_FOOD_EVENT", new String[]{
+                "Sự Kiện Vu Lan / Thức Ăn Thần Bill",
+                "Rơi 5 món thức ăn (1798–1802) toàn map, đổi Phiếu ăn (1805) & Shop SHOP_SU_KIEN_VL tại Bill",
+                "Vu Lan", "SEASONAL"});
+        defs.put("TRUNG_THU", new String[]{
+                "Trung Thu",
+                "Boss Khỉ Đột, Nhật/Nguyệt Thần, Thỏ Đại Ca, Nồi Bánh Trung Thu & đổi quà VIP",
+                "Rằm T8", "SEASONAL"});
+        defs.put("HALLOWEEN", new String[]{
+                "Halloween",
+                "Spawn 10 Bí Ma, 10 Ma Trơi & 10 Dơi rơi Bí ngô Halloween (585)",
+                "Tháng 10", "SEASONAL"});
+        defs.put("CHRISTMAS", new String[]{
+                "Giáng Sinh (Noel)",
+                "Ông Già Noel, Goku Santa, ChiChi Tuần Lộc, Cây Thông Noel & phát Hộp quà (648)",
+                "Tháng 12", "SEASONAL"});
+        defs.put("VALENTINE_EVENT", new String[]{
+                "Valentine / Gói Quà Socola & Hoa Hồng",
+                "Cho phép gói Giấy màu (1505) -> Hộp đựng quà (1506), Socola & Hoa hồng -> Hộp quà 1510/1511",
+                "14/02", "SEASONAL"});
+        defs.put("KOL_QUEST_EVENT", new String[]{
+                "Nhiệm Vụ KOL & Đổi Điểm Sự Kiện",
+                "Menu KOL / KOL VIP & Shop Đổi Điểm tại Quy Lão Kame + rơi Cuốn chả giò (1778) ở Doanh Trại",
+                "KOL", "SEASONAL"});
+        defs.put("FREE_GEM_DAILY_EVENT", new String[]{
+                "Đánh Quái Nhận Ngọc Xanh Hằng Ngày",
+                "Rơi 2 Ngọc xanh khi hạ quái đầu tiên mỗi ngày + thông báo phúc lợi lúc đăng nhập",
+                "Hằng Ngày", "SEASONAL"});
+        defs.put("TOP_UP", new String[]{
+                "Đua Top Nạp",
+                "Sự kiện tích lũy nạp thẻ và bảng xếp hạng cống hiến máy chủ (bật song song)",
+                "Đua Top", "SEASONAL"});
+
+        // Nhóm 2: Sự kiện khung giờ & Hoạt động In-Game (10)
+        defs.put("BLACK_BALL_WAR", new String[]{
+                "Ngọc Rồng Sao Đen (20h–21h)",
+                "Mở/đóng đại chiến Ngọc Rồng Sao Đen tại Rồng Omega",
+                "20h–21h", "ACTIVITY"});
+        defs.put("MABU_12H_EVENT", new String[]{
+                "Đại Chiến Ma Bư 12h (12h–13h)",
+                "Mở/đóng sự kiện đuổi theo Babiday & Ma Bư khung 12h tại NPC Osin",
+                "12h–13h", "ACTIVITY"});
+        defs.put("MABU_14H_EVENT", new String[]{
+                "Ma Bư 14h / Lãnh Địa Ma Bư 2H (14h–15h)",
+                "Mở/đóng sự kiện Ma Bư thoát vỏ bọc khung 14h tại NPC Osin",
+                "14h–15h", "ACTIVITY"});
+        defs.put("GOLDEN_FRIEZA_21H", new String[]{
+                "Fide Vàng 21h (21h–22h)",
+                "Mở/đóng Boss Golden Frieza khung 21h",
+                "21h–22h", "ACTIVITY"});
+        defs.put("HIRUDEGARN_EVENT", new String[]{
+                "Ác Quỷ Hirudegarn (Tapion)",
+                "Mở/đóng dịch chuyển tới map 126 săn BigBoss Hirudegarn (15h & 22h)",
+                "15h / 22h", "ACTIVITY"});
+        defs.put("NGOC_RONG_NAMEC", new String[]{
+                "Ngọc Rồng Namek",
+                "Bật/tắt săn 7 viên Ngọc Rồng Namek (tắt sẽ thu hồi ngọc ngay)",
+                "Namek", "ACTIVITY"});
+        defs.put("SHENRON_EVENT", new String[]{
+                "Triệu Hồi Rồng Băng / Rồng Sự Kiện",
+                "Cho phép triệu hồi Rồng Băng từ bộ Ngọc Rồng Băng 1–7 Sao (925–931)",
+                "Rồng Thần", "ACTIVITY"});
+        defs.put("MARTIAL_ARTS_TOURNAMENT", new String[]{
+                "Đại Hội Võ Thuật Thế Giới",
+                "Bật/tắt đăng ký & mở các giải đấu tại Ghi Danh",
+                "ĐHVT", "ACTIVITY"});
+        defs.put("MINIGAME_LUCKY", new String[]{
+                "Mini-Game Lý Tiểu Nương",
+                "Bật/tắt Kéo Búa Bao, Con Số May Mắn & Chọn Ai Đây tại Lý Tiểu Nương (map 5)",
+                "Mini-Game", "ACTIVITY"});
+        defs.put("MINI_BOSS_EVENT", new String[]{
+                "Boss Mini Sự Kiện (Ăn Trộm / Ở Dơ / Sói)",
+                "Bật/tắt 5 Boss Ăn Trộm, 5 Boss Ở Dơ & 2 Boss Sói Hẹc Quyn",
+                "Boss Mini", "ACTIVITY"});
         return defs;
     }
 
@@ -679,6 +763,22 @@ public final class WebAdminCodec {
         events.addProperty("HUNG_VUONG", EventManager.HUNG_VUONG);
         events.addProperty("TRUNG_THU", EventManager.TRUNG_THU);
         events.addProperty("TOP_UP", EventManager.TOP_UP);
+        events.addProperty("SUMMER_EVENT", EventManager.SUMMER_EVENT);
+        events.addProperty("VU_LAN_FOOD_EVENT", EventManager.VU_LAN_FOOD_EVENT);
+        events.addProperty("VALENTINE_EVENT", EventManager.VALENTINE_EVENT);
+        events.addProperty("KOL_QUEST_EVENT", EventManager.KOL_QUEST_EVENT);
+        events.addProperty("FREE_GEM_DAILY_EVENT", EventManager.FREE_GEM_DAILY_EVENT);
+
+        events.addProperty("BLACK_BALL_WAR", EventManager.BLACK_BALL_WAR);
+        events.addProperty("MABU_12H_EVENT", EventManager.MABU_12H_EVENT);
+        events.addProperty("MABU_14H_EVENT", EventManager.MABU_14H_EVENT);
+        events.addProperty("GOLDEN_FRIEZA_21H", EventManager.GOLDEN_FRIEZA_21H);
+        events.addProperty("HIRUDEGARN_EVENT", EventManager.HIRUDEGARN_EVENT);
+        events.addProperty("NGOC_RONG_NAMEC", EventManager.NGOC_RONG_NAMEC);
+        events.addProperty("SHENRON_EVENT", EventManager.SHENRON_EVENT);
+        events.addProperty("MARTIAL_ARTS_TOURNAMENT", EventManager.MARTIAL_ARTS_TOURNAMENT);
+        events.addProperty("MINIGAME_LUCKY", EventManager.MINIGAME_LUCKY);
+        events.addProperty("MINI_BOSS_EVENT", EventManager.MINI_BOSS_EVENT);
 
         JsonObject defsJson = new JsonObject();
         for (Map.Entry<String, String[]> e : eventDefinitions().entrySet()) {
@@ -686,6 +786,7 @@ public final class WebAdminCodec {
             meta.addProperty("label", e.getValue()[0]);
             meta.addProperty("desc", e.getValue()[1]);
             meta.addProperty("badge", e.getValue()[2]);
+            meta.addProperty("group", e.getValue().length > 3 ? e.getValue()[3] : "SEASONAL");
             defsJson.add(e.getKey(), meta);
         }
 
@@ -703,21 +804,21 @@ public final class WebAdminCodec {
         List<String> changes = new ArrayList<>();
         Map<String, String[]> defs = eventDefinitions();
 
-        boolean vLunar = getBool(incoming, "LUNNAR_NEW_YEAR", EventManager.LUNNAR_NEW_YEAR);
-        boolean vWomen = getBool(incoming, "INTERNATIONAL_WOMANS_DAY", EventManager.INTERNATIONAL_WOMANS_DAY);
-        boolean vNoel = getBool(incoming, "CHRISTMAS", EventManager.CHRISTMAS);
-        boolean vHal = getBool(incoming, "HALLOWEEN", EventManager.HALLOWEEN);
-        boolean vHung = getBool(incoming, "HUNG_VUONG", EventManager.HUNG_VUONG);
-        boolean vMid = getBool(incoming, "TRUNG_THU", EventManager.TRUNG_THU);
-        boolean vTop = getBool(incoming, "TOP_UP", EventManager.TOP_UP);
-
-        // Chỉ cho phép bật tối đa 1 sự kiện chính tại 1 thời điểm (TOP_UP bật song song tự do)
-        String[] mainKeys = {"LUNNAR_NEW_YEAR", "INTERNATIONAL_WOMANS_DAY", "CHRISTMAS", "HALLOWEEN", "HUNG_VUONG", "TRUNG_THU"};
-        boolean[] mainVals = {vLunar, vWomen, vNoel, vHal, vHung, vMid};
+        // Chỉ cho phép bật tối đa 1 sự kiện lễ hội chính (9 lễ hội), các cờ còn lại bật/tắt tự do
+        String[] mainKeys = {
+            "LUNNAR_NEW_YEAR", "INTERNATIONAL_WOMANS_DAY", "CHRISTMAS",
+            "HALLOWEEN", "HUNG_VUONG", "TRUNG_THU",
+            "SUMMER_EVENT", "VU_LAN_FOOD_EVENT", "VALENTINE_EVENT"
+        };
         boolean[] oldMains = {
             EventManager.LUNNAR_NEW_YEAR, EventManager.INTERNATIONAL_WOMANS_DAY, EventManager.CHRISTMAS,
-            EventManager.HALLOWEEN, EventManager.HUNG_VUONG, EventManager.TRUNG_THU
+            EventManager.HALLOWEEN, EventManager.HUNG_VUONG, EventManager.TRUNG_THU,
+            EventManager.SUMMER_EVENT, EventManager.VU_LAN_FOOD_EVENT, EventManager.VALENTINE_EVENT
         };
+        boolean[] mainVals = new boolean[mainKeys.length];
+        for (int i = 0; i < mainKeys.length; i++) {
+            mainVals[i] = getBool(incoming, mainKeys[i], oldMains[i]);
+        }
         int chosenIdx = -1;
         for (int i = 0; i < mainKeys.length; i++) {
             if (mainVals[i] && !oldMains[i]) {
@@ -738,37 +839,50 @@ public final class WebAdminCodec {
                 mainVals[i] = (i == chosenIdx);
             }
         }
-        vLunar = mainVals[0];
-        vWomen = mainVals[1];
-        vNoel = mainVals[2];
-        vHal = mainVals[3];
-        vHung = mainVals[4];
-        vMid = mainVals[5];
 
-        if (vLunar != EventManager.LUNNAR_NEW_YEAR) changes.add(defs.get("LUNNAR_NEW_YEAR")[0] + ": " + (vLunar ? "BẬT" : "TẮT"));
-        EventManager.LUNNAR_NEW_YEAR = vLunar;
+        EventManager.LUNNAR_NEW_YEAR = applyFlagDirect(defs, changes, "LUNNAR_NEW_YEAR", EventManager.LUNNAR_NEW_YEAR, mainVals[0]);
+        EventManager.INTERNATIONAL_WOMANS_DAY = applyFlagDirect(defs, changes, "INTERNATIONAL_WOMANS_DAY", EventManager.INTERNATIONAL_WOMANS_DAY, mainVals[1]);
+        EventManager.CHRISTMAS = applyFlagDirect(defs, changes, "CHRISTMAS", EventManager.CHRISTMAS, mainVals[2]);
+        EventManager.HALLOWEEN = applyFlagDirect(defs, changes, "HALLOWEEN", EventManager.HALLOWEEN, mainVals[3]);
+        EventManager.HUNG_VUONG = applyFlagDirect(defs, changes, "HUNG_VUONG", EventManager.HUNG_VUONG, mainVals[4]);
+        EventManager.TRUNG_THU = applyFlagDirect(defs, changes, "TRUNG_THU", EventManager.TRUNG_THU, mainVals[5]);
+        EventManager.SUMMER_EVENT = applyFlagDirect(defs, changes, "SUMMER_EVENT", EventManager.SUMMER_EVENT, mainVals[6]);
+        EventManager.VU_LAN_FOOD_EVENT = applyFlagDirect(defs, changes, "VU_LAN_FOOD_EVENT", EventManager.VU_LAN_FOOD_EVENT, mainVals[7]);
+        EventManager.VALENTINE_EVENT = applyFlagDirect(defs, changes, "VALENTINE_EVENT", EventManager.VALENTINE_EVENT, mainVals[8]);
 
-        if (vWomen != EventManager.INTERNATIONAL_WOMANS_DAY) changes.add(defs.get("INTERNATIONAL_WOMANS_DAY")[0] + ": " + (vWomen ? "BẬT" : "TẮT"));
-        EventManager.INTERNATIONAL_WOMANS_DAY = vWomen;
+        EventManager.TOP_UP = applyFlag(incoming, defs, changes, "TOP_UP", EventManager.TOP_UP);
+        EventManager.KOL_QUEST_EVENT = applyFlag(incoming, defs, changes, "KOL_QUEST_EVENT", EventManager.KOL_QUEST_EVENT);
+        EventManager.FREE_GEM_DAILY_EVENT = applyFlag(incoming, defs, changes, "FREE_GEM_DAILY_EVENT", EventManager.FREE_GEM_DAILY_EVENT);
 
-        if (vNoel != EventManager.CHRISTMAS) changes.add(defs.get("CHRISTMAS")[0] + ": " + (vNoel ? "BẬT" : "TẮT"));
-        EventManager.CHRISTMAS = vNoel;
-
-        if (vHal != EventManager.HALLOWEEN) changes.add(defs.get("HALLOWEEN")[0] + ": " + (vHal ? "BẬT" : "TẮT"));
-        EventManager.HALLOWEEN = vHal;
-
-        if (vHung != EventManager.HUNG_VUONG) changes.add(defs.get("HUNG_VUONG")[0] + ": " + (vHung ? "BẬT" : "TẮT"));
-        EventManager.HUNG_VUONG = vHung;
-
-        if (vMid != EventManager.TRUNG_THU) changes.add(defs.get("TRUNG_THU")[0] + ": " + (vMid ? "BẬT" : "TẮT"));
-        EventManager.TRUNG_THU = vMid;
-
-        if (vTop != EventManager.TOP_UP) changes.add(defs.get("TOP_UP")[0] + ": " + (vTop ? "BẬT" : "TẮT"));
-        EventManager.TOP_UP = vTop;
+        EventManager.BLACK_BALL_WAR = applyFlag(incoming, defs, changes, "BLACK_BALL_WAR", EventManager.BLACK_BALL_WAR);
+        EventManager.MABU_12H_EVENT = applyFlag(incoming, defs, changes, "MABU_12H_EVENT", EventManager.MABU_12H_EVENT);
+        EventManager.MABU_14H_EVENT = applyFlag(incoming, defs, changes, "MABU_14H_EVENT", EventManager.MABU_14H_EVENT);
+        EventManager.GOLDEN_FRIEZA_21H = applyFlag(incoming, defs, changes, "GOLDEN_FRIEZA_21H", EventManager.GOLDEN_FRIEZA_21H);
+        EventManager.HIRUDEGARN_EVENT = applyFlag(incoming, defs, changes, "HIRUDEGARN_EVENT", EventManager.HIRUDEGARN_EVENT);
+        EventManager.NGOC_RONG_NAMEC = applyFlag(incoming, defs, changes, "NGOC_RONG_NAMEC", EventManager.NGOC_RONG_NAMEC);
+        EventManager.SHENRON_EVENT = applyFlag(incoming, defs, changes, "SHENRON_EVENT", EventManager.SHENRON_EVENT);
+        EventManager.MARTIAL_ARTS_TOURNAMENT = applyFlag(incoming, defs, changes, "MARTIAL_ARTS_TOURNAMENT", EventManager.MARTIAL_ARTS_TOURNAMENT);
+        EventManager.MINIGAME_LUCKY = applyFlag(incoming, defs, changes, "MINIGAME_LUCKY", EventManager.MINIGAME_LUCKY);
+        EventManager.MINI_BOSS_EVENT = applyFlag(incoming, defs, changes, "MINI_BOSS_EVENT", EventManager.MINI_BOSS_EVENT);
 
         EventManager.save();
-        EventManager.gI().ensureActiveEventsInitialized();
+        EventManager.syncRuntime();
         return changes;
+    }
+
+    private static boolean applyFlag(JsonObject incoming, Map<String, String[]> defs, List<String> changes,
+            String key, boolean current) {
+        return applyFlagDirect(defs, changes, key, current, getBool(incoming, key, current));
+    }
+
+    private static boolean applyFlagDirect(Map<String, String[]> defs, List<String> changes,
+            String key, boolean current, boolean next) {
+        if (next != current) {
+            String[] meta = defs.get(key);
+            String label = (meta != null && meta.length > 0) ? meta[0] : key;
+            changes.add(label + ": " + (next ? "BẬT" : "TẮT"));
+        }
+        return next;
     }
 
     // =========================================================================

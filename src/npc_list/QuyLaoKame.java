@@ -94,9 +94,11 @@ public class QuyLaoKame extends Npc {
             ArrayList<String> menu = new ArrayList<>();
             if (!player.canReward) {
                 menu.add("Nói\nchuyện");
-                menu.add("Đổi điểm\nsự kiện\n[" + player.event.getEventPoint() + "]");
-                menu.add("Nhận quà\nKOL");
-                menu.add("Nhận quà\nKOL VIP");
+                if (event.EventManager.KOL_QUEST_EVENT) {
+                    menu.add("Đổi điểm\nsự kiện\n[" + player.event.getEventPoint() + "]");
+                    menu.add("Nhận quà\nKOL");
+                    menu.add("Nhận quà\nKOL VIP");
+                }
                 if (ruacon != null && ruacon.quantity >= 1) {
                     menu.add("Giao\nRùa con");
                 }
@@ -153,6 +155,17 @@ public class QuyLaoKame extends Npc {
     }
 
     private void handleBaseMenu(Player player, int select) {
+        if (!event.EventManager.KOL_QUEST_EVENT) {
+            switch (select) {
+                case 0:
+                    handleTalk(player);
+                    break;
+                case 1:
+                    handleTradeRuacon(player);
+                    break;
+            }
+            return;
+        }
         switch (select) {
             case 0:
                 handleTalk(player);

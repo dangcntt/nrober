@@ -719,6 +719,10 @@ public class UseItem {
                                 UseItem.gI().useItemTime(pl, item);
                                 break;
                             case 1505:
+                                if (!event.EventManager.VALENTINE_EVENT) {
+                                    Service.gI().sendThongBao(pl, "Sự kiện Valentine hiện đang tạm đóng!");
+                                    break;
+                                }
                                 Item gm = null;
                                 if (item.isNotNullItem()) {
                                     if (item.isGiayMau()) {
@@ -727,7 +731,7 @@ public class UseItem {
                                 }
                                 NpcService.gI().createMenuConMeo(pl, ConstNpc.event3, -1,
                                         "|1|Gói Hộp đựng quà\n"
-                                        + "|2|Giấy màu " + gm.quantity + "/99\n"
+                                        + "|2|Giấy màu " + (gm != null ? gm.quantity : 0) + "/99\n"
                                         + "|2|Giá vàng 2.000.000",
                                         "Đồng ý", "Đóng");
 
@@ -736,6 +740,10 @@ public class UseItem {
                             case 1507:
                             case 1508:
                             case 1509:
+                                if (!event.EventManager.VALENTINE_EVENT) {
+                                    Service.gI().sendThongBao(pl, "Sự kiện Valentine hiện đang tạm đóng!");
+                                    break;
+                                }
                                 NpcService.gI().createMenuConMeo(pl, ConstNpc.event3_1, -1,
                                         "Bạn muốn gói loại nào",
                                         "Gói Hộp quà nhẹ nhàng", "Gói Hộp quà chỉnh chu", "Từ chối");
@@ -1519,6 +1527,10 @@ public class UseItem {
     }
 
     private void ThucAnChoThan(Player player, Item item) {
+        if (!event.EventManager.VU_LAN_FOOD_EVENT) {
+            Service.gI().sendThongBao(player, "Sự kiện Vu Lan / Thức ăn Thần hiện đang tạm đóng!");
+            return;
+        }
         if (InventoryService.gI().getCountEmptyBag(player) > 4) {
             Item itemUsed = InventoryService.gI().findItemBag(player, item.template.id);
 
@@ -1528,7 +1540,7 @@ public class UseItem {
             }
 
             int id = itemUsed.template.id;
-            if ((id == 1789 || id == 1799 || id == 1800 || id == 1801 || id == 1802) && itemUsed.quantity >= 99) {
+            if ((id == 1798 || id == 1799 || id == 1800 || id == 1801 || id == 1802) && itemUsed.quantity >= 99) {
 
                 InventoryService.gI().subQuantityItemsBag(player, itemUsed, 99);
 

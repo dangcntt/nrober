@@ -98,6 +98,7 @@ import network.Message;
 import map.service.MapService;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import boss.Baby.Baby;
 import boss.Boss_mini.MatTroi;
 import boss.Broly.SSJBroly;
@@ -136,7 +137,7 @@ public class BossManager implements Runnable {
     }
 
     public BossManager() {
-        this.bosses = new ArrayList<>();
+        this.bosses = new CopyOnWriteArrayList<>();
     }
 
     protected final List<Boss> bosses;
@@ -179,11 +180,8 @@ public class BossManager implements Runnable {
         this.createBoss(BossID.COOLER, 1);
         this.createBoss(BossID.BLACK_GOKU, 2);
         this.createBoss(BossID.GOLDEN_FRIEZA, 1);
-        this.createBoss(BossID.SOI_HEC_QUYN1, 2);
-        this.createBoss(BossID.AN_TROM, 5);
-        this.createBoss(BossID.O_DO1, 5);
         this.createBoss(BossID.BABY, 2);
-        this.createBoss(BossID.MAT_TROI, 20);
+        // Boss MAT_TROI (SUMMER_EVENT) va Mini Boss (MINI_BOSS_EVENT) duoc quan ly boi EventManager.syncRuntime()
 
     }
 
@@ -497,7 +495,8 @@ public class BossManager implements Runnable {
                 for (Boss boss : this.bosses) {
                     boss.update();
                 }
-                Thread.sleep(1500 - (System.currentTimeMillis() - st));
+                long sleep = 1500 - (System.currentTimeMillis() - st);
+                Thread.sleep(Math.max(10L, sleep));
             } catch (Exception ignored) {
             }
         }

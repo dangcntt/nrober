@@ -53,6 +53,26 @@ public class NpcManager {
             else if (npc.tempId == ConstNpc.QUOC_VUONG && player.nPoint.power < 17000000000L) {
                 continue;
             }
+            // Ẩn động NPC sự kiện khi cờ tương ứng đang tắt
+            else if (npc.tempId == ConstNpc.HUNG_VUONG && !event.EventManager.HUNG_VUONG) {
+                continue;
+            }
+            else if (npc.tempId == ConstNpc.NOI_BANH
+                    && !event.EventManager.HUNG_VUONG && !event.EventManager.TRUNG_THU) {
+                continue;
+            }
+            else if ((npc.tempId == ConstNpc.XE_NUOC_MIA || npc.tempId == ConstNpc.CHI_CHI)
+                    && !event.EventManager.SUMMER_EVENT) {
+                continue;
+            }
+            else if (npc.tempId == ConstNpc.DUONG_TANG && player.zone.map.mapId == 0
+                    && !event.EventManager.LUNNAR_NEW_YEAR) {
+                continue;
+            }
+            else if ((npc.tempId == ConstNpc.ONG_GIA_NOEL || npc.tempId == ConstNpc.CAY_THONG_NOEL)
+                    && !event.EventManager.CHRISTMAS) {
+                continue;
+            }
             list.add(npc);
         }
     }

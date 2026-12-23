@@ -19,6 +19,10 @@ public class NoiBanh extends Npc {
 
     @Override
     public void openBaseMenu(Player player) {
+        if (!EventManager.HUNG_VUONG && !EventManager.TRUNG_THU) {
+            Service.gI().sendThongBao(player, "Sự kiện Nồi Bánh hiện đang tạm đóng!");
+            return;
+        }
         createOtherMenu(player, 0, "Xin chào " + player.name + "\nTôi là nồi nấu bánh.\nBạn cần gì?",
                 "Tự nấu\nbánh",
                 "Từ chối");
@@ -27,6 +31,10 @@ public class NoiBanh extends Npc {
     @Override
     public void confirmMenu(Player pl, int select) {
         if (canOpenNpc(pl)) {
+            if (!EventManager.HUNG_VUONG && !EventManager.TRUNG_THU) {
+                Service.gI().sendThongBao(pl, "Sự kiện Nồi Bánh hiện đang tạm đóng!");
+                return;
+            }
             switch (pl.idMark.getIndexMenu()) {
                 case 0 -> {
                     switch (select) {

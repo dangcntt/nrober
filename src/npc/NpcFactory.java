@@ -562,6 +562,10 @@ public class NpcFactory {
                         }
                     }
                     case ConstNpc.event3 -> {
+                        if (!event.EventManager.VALENTINE_EVENT) {
+                            Service.gI().sendThongBaoOK(player, "Sự kiện Valentine hiện đang tạm đóng!");
+                            break;
+                        }
                         Item gm = InventoryService.gI().findItemBag(player, 1505);
                         int giayMauCount = (gm != null) ? gm.quantity : 0;
 
@@ -579,6 +583,10 @@ public class NpcFactory {
                         break;
                     }
                     case ConstNpc.event3_1 -> {
+                        if (!event.EventManager.VALENTINE_EVENT) {
+                            Service.gI().sendThongBaoOK(player, "Sự kiện Valentine hiện đang tạm đóng!");
+                            break;
+                        }
                         Item socola = InventoryService.gI().findItemBag(player, 1507);
                         Item hoahonggiay = InventoryService.gI().findItemBag(player, 1508);
                         Item notrangtri = InventoryService.gI().findItemBag(player, 1509);

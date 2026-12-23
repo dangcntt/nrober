@@ -31,6 +31,10 @@ public class Tapion extends Npc {
             switch (select) {
                 case 0 -> {
                     if (mapId == 19) {
+                        if (!event.EventManager.HIRUDEGARN_EVENT) {
+                            Service.gI().sendThongBao(player, "Sự kiện Ác quỷ Hirudegarn hiện đang tạm đóng!");
+                            return;
+                        }
                         Calendar calendar = Calendar.getInstance();
                         int hour = calendar.get(Calendar.HOUR_OF_DAY);
                         if (hour == 15 || hour == 22) {

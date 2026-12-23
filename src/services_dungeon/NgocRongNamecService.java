@@ -32,9 +32,26 @@ public class NgocRongNamecService implements Runnable {
     public static NgocRongNamecService gI() {
         if (instance == null) {
             instance = new NgocRongNamecService();
-            instance.initNgocRongNamec((byte) 0);
+            if (event.EventManager.NGOC_RONG_NAMEC) {
+                instance.initNgocRongNamec((byte) 0);
+            }
         }
         return instance;
+    }
+
+    public synchronized void syncEventState(boolean enabled) {
+        if (!enabled) {
+            doneDragonNamec();
+            removeStoneNrNamec();
+            for (int i = 0; i < 7; i++) {
+                mapNrNamec[i] = -1;
+                nameNrNamec[i] = "";
+                zoneNrNamec[i] = -1;
+            }
+        } else if (mapNrNamec[0] == -1) {
+            initNgocRongNamec((byte) 0);
+            this.lastTimeReInitNRNM = System.currentTimeMillis();
+        }
     }
 
     public int mapNrNamec[] = {-1, -1, -1, -1, -1, -1, -1};
@@ -129,10 +146,15 @@ public class NgocRongNamecService implements Runnable {
 
     public void removeStoneNrNamec() {
         for (byte i = 0; i < (byte) 7; i++) {
+            if (mapNrNamec[i] < 0 || zoneNrNamec[i] < 0
+                    || mapNrNamec[i] >= Manager.MAPS.size()
+                    || zoneNrNamec[i] >= Manager.MAPS.get(mapNrNamec[i]).zones.size()) {
+                continue;
+            }
             Zone zone = Manager.MAPS.get(mapNrNamec[i]).zones.get(zoneNrNamec[i]);
             int idItem = (int) (i + 353);
             int idItem2 = 362;
-            for (byte j = 0; j < zone.items.size(); j++) {
+            for (int j = zone.items.size() - 1; j >= 0; j--) {
                 if (zone.items.get(j).itemTemplate.id == idItem
                         || zone.items.get(j).itemTemplate.id == idItem2) {
                     ItemMapService.gI().removeItemMapAndSendClient(zone.items.remove(j));
@@ -363,6 +385,10 @@ public class NgocRongNamecService implements Runnable {
     }
 
     public boolean pickNamekBall(Player player, Item item) {
+        if (!event.EventManager.NGOC_RONG_NAMEC) {
+            Service.gI().sendThongBao(player, "Sự kiện Ngọc Rồng Namek hiện đang tạm đóng");
+            return false;
+        }
         try {
             switch (item.template.id) {
                 case 362:
@@ -410,6 +436,10 @@ public class NgocRongNamecService implements Runnable {
     public void run() {
         while (ServerManager.isRunning) {
             try {
+                if (!event.EventManager.NGOC_RONG_NAMEC) {
+                    Thread.sleep(2000);
+                    continue;
+                }
                 if (this.isReinit && this.lastTimeReinit - System.currentTimeMillis() <= 0) {
                     removeStoneNrNamec();
                     initNgocRongNamec((byte) 0);

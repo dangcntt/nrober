@@ -27,6 +27,10 @@ public class ChiChi extends Npc {
     @Override
     public void openBaseMenu(Player player) {
         if (canOpenNpc(player)) {
+            if (!event.EventManager.SUMMER_EVENT) {
+                Service.gI().sendThongBao(player, "Sự kiện Hè & Thiếu Nhi hiện đang tạm đóng!");
+                return;
+            }
             List<String> menu = new ArrayList<>(Arrays.asList(
                     "Top\nHộp quà\nthiếu nhi\n2025",
                     "Top\nNước mía",
@@ -45,6 +49,10 @@ public class ChiChi extends Npc {
     @Override
     public void confirmMenu(Player player, int select) {
         if (canOpenNpc(player)) {
+            if (!event.EventManager.SUMMER_EVENT) {
+                Service.gI().sendThongBao(player, "Sự kiện Hè & Thiếu Nhi hiện đang tạm đóng!");
+                return;
+            }
             int soLuong = 0;
             if (this.mapId == 5) {
                 if (player.idMark.isBaseMenu()) {

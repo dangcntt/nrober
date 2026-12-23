@@ -8,3 +8,6 @@ nbproject/private/
 patch_sources.txt
 build_patch/
 event_config.properties.bak
+
+# Reference copy (contains 628MB zip - never commit)
+New/

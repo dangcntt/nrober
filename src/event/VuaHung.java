@@ -42,6 +42,10 @@ public class VuaHung extends Npc {
 
     @Override
     public void openBaseMenu(Player player) {
+        if (!EventManager.HUNG_VUONG) {
+            Service.gI().sendThongBao(player, "Sự kiện Giỗ Tổ Hùng Vương hiện đang tạm đóng!");
+            return;
+        }
         long now = System.currentTimeMillis();
         long elapsed = now - START_TIME;
         long phaseStartTime = START_TIME + (elapsed / (60 * 60 * 1000)) * (60 * 60 * 1000);
@@ -95,6 +99,10 @@ public class VuaHung extends Npc {
     @Override
     public void confirmMenu(Player pl, int select) {
         if (canOpenNpc(pl)) {
+            if (!EventManager.HUNG_VUONG) {
+                Service.gI().sendThongBao(pl, "Sự kiện Giỗ Tổ Hùng Vương hiện đang tạm đóng!");
+                return;
+            }
             switch (pl.idMark.getIndexMenu()) {
                 case 0 -> {
                     switch (select) {

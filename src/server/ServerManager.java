@@ -40,6 +40,11 @@ import java.nio.file.Paths;
 import managers.SuperRankManager;
 import interfaces.ISessionAcceptHandler;
 import boss.Boss_Manager.BrolyManager;
+import boss.Boss_Manager.ChristmasEventManager;
+import boss.Boss_Manager.HalloweenEventManager;
+import boss.Boss_Manager.HungVuongEventManager;
+import boss.Boss_Manager.LunarNewYearEventManager;
+import boss.Boss_Manager.TrungThuEventManager;
 import event.EventManager;
 import Bot.BotManager;
 import boss.Boss_Manager.FinalBossManager;
@@ -147,6 +152,11 @@ public class ServerManager {
             new Thread(TreasureUnderSeaManager.gI(), "Update treasure under sea boss").start();
             new Thread(SnakeWayManager.gI(), "Update snake way boss").start();
             new Thread(GasDestroyManager.gI(), "Update gas destroy boss").start();
+            new Thread(LunarNewYearEventManager.gI(), "Update lunar new year boss").start();
+            new Thread(TrungThuEventManager.gI(), "Update trung thu boss").start();
+            new Thread(HalloweenEventManager.gI(), "Update halloween boss").start();
+            new Thread(ChristmasEventManager.gI(), "Update christmas boss").start();
+            new Thread(HungVuongEventManager.gI(), "Update hung vuong boss").start();
 
             new Thread(BotManager.gI(), "Thread Bot Game").start();
             new Thread(ChonAiDay_Gem.gI(), "Thread MiniGame").start();

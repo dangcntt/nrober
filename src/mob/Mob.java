@@ -683,7 +683,7 @@ public class Mob {
                 player.monsterKillCountAutoTrain++;
             }
 
-            if (player.event.luotNhanNgocMienPhi == 1) {
+            if (event.EventManager.FREE_GEM_DAILY_EVENT && player.event.luotNhanNgocMienPhi == 1) {
                 ItemMap item1 = new ItemMap(zone, 77, 1, x, yEnd, player.id);
                 ItemMap item2 = new ItemMap(zone, 77, 1, x + 10, yEnd, player.id);
                 list.add(item1);
@@ -692,13 +692,15 @@ public class Mob {
             }
         }
         if (MapService.gI().AllMap(mapid)) {
-            if (Util.isTrue(5, 100)) {
-                ItemMap it = new ItemMap(zone, 1798, 1, x, yEnd, player.id);
-                list.add(it);
-            }
-            if (Util.isTrue(5, 100)) {
-                ItemMap it = new ItemMap(zone, 1799, 1, x, yEnd, player.id);
-                list.add(it);
+            if (event.EventManager.VU_LAN_FOOD_EVENT) {
+                if (Util.isTrue(5, 100)) {
+                    ItemMap it = new ItemMap(zone, 1798, 1, x, yEnd, player.id);
+                    list.add(it);
+                }
+                if (Util.isTrue(5, 100)) {
+                    ItemMap it = new ItemMap(zone, 1799, 1, x, yEnd, player.id);
+                    list.add(it);
+                }
             }
             if (EventManager.TRUNG_THU && Util.isTrue(4, 100)) {
                 int[] ttItems = {886, 887, 888, 889, 1312, 1311};
@@ -720,21 +722,23 @@ public class Mob {
                 int dropId = wdItems[Util.nextInt(0, wdItems.length - 1)];
                 list.add(new ItemMap(zone, dropId, 1, x, yEnd, player.id));
             }
-            if (Util.isTrue(5, 100)) {
-                ItemMap it = new ItemMap(zone, 1800, 1, x, yEnd, player.id);
-                list.add(it);
-            }
-            if (Util.isTrue(5, 100)) {
+            if (event.EventManager.SUMMER_EVENT && Util.isTrue(5, 100)) {
                 ItemMap it = new ItemMap(zone, 1612, 1, x, yEnd, player.id);
                 list.add(it);
             }
-            if (Util.isTrue(1, 100)) {
-                ItemMap it = new ItemMap(zone, 1801, 1, x, yEnd, player.id);
-                list.add(it);
-            }
-            if (Util.isTrue(1, 130)) {
-                ItemMap it = new ItemMap(zone, 1802, 1, x, yEnd, player.id);
-                list.add(it);
+            if (event.EventManager.VU_LAN_FOOD_EVENT) {
+                if (Util.isTrue(5, 100)) {
+                    ItemMap it = new ItemMap(zone, 1800, 1, x, yEnd, player.id);
+                    list.add(it);
+                }
+                if (Util.isTrue(1, 100)) {
+                    ItemMap it = new ItemMap(zone, 1801, 1, x, yEnd, player.id);
+                    list.add(it);
+                }
+                if (Util.isTrue(1, 130)) {
+                    ItemMap it = new ItemMap(zone, 1802, 1, x, yEnd, player.id);
+                    list.add(it);
+                }
             }
         }
 
@@ -793,7 +797,7 @@ public class Mob {
                 list.add(new ItemMap(zone, 1634, soLuong, x, yEnd, player.id));
             }
         }
-        if (MapService.gI().isMapDoanhTrai(mapid)) {
+        if (event.EventManager.KOL_QUEST_EVENT && MapService.gI().isMapDoanhTrai(mapid)) {
             int baseTileDrop = 20;
             int tileDrop = baseTileDrop;
             if (player.itemTime.isUseCoBonLa) {

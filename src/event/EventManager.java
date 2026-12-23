@@ -1,18 +1,41 @@
 package event;
 
+import boss.Boss;
+import boss.BossID;
+import boss.Boss_Manager.BossManager;
+import boss.Boss_Manager.ChristmasEventManager;
+import boss.Boss_Manager.HalloweenEventManager;
+import boss.Boss_Manager.HungVuongEventManager;
+import boss.Boss_Manager.LunarNewYearEventManager;
+import boss.Boss_Manager.TrungThuEventManager;
+import boss.Boss_mini.AnTrom;
+import boss.Boss_mini.MatTroi;
+import boss.Boss_mini.Odo;
+import boss.Boss_mini.SoiHecQuyn;
+import boss.event_noel.ChiChiTuanLoc;
+import boss.event_noel.GokuSanta;
+import boss.event_trung_thu.ThoDaiCa;
+import consts.BossStatus;
+import event_list.Christmas;
+import event_list.Default;
+import event_list.Halloween;
+import event_list.HungVuong;
+import event_list.InternationalWomensDay;
+import event_list.LunarNewYear;
 import event_list.TopUp;
 import event_list.TrungThu;
-import event_list.HungVuong;
-import event_list.Christmas;
-import event_list.Halloween;
-import event_list.LunarNewYear;
-import event_list.Default;
-import event_list.InternationalWomensDay;
+import map.service.ChangeMapService;
+import server.Manager;
+import server.ServerManager;
+import services_dungeon.NgocRongNamecService;
 
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Properties;
+import java.util.function.Predicate;
 
 public class EventManager {
 
@@ -21,21 +44,37 @@ public class EventManager {
     /** File lưu trạng thái bật/tắt sự kiện, đọc lại được mỗi khi server khởi động. */
     public static final String CONFIG_FILE = "event_config.properties";
 
-    public static boolean LUNNAR_NEW_YEAR = true;
+    // =========================================================================
+    // NHÓM 1: SỰ KIỆN LỄ HỘI & THEO MÙA (Seasonal / Holiday Events - 12 cờ)
+    // =========================================================================
+    public static boolean LUNNAR_NEW_YEAR = false;
+    public static boolean INTERNATIONAL_WOMANS_DAY = false;
+    public static boolean CHRISTMAS = false;
+    public static boolean HALLOWEEN = false;
+    public static boolean HUNG_VUONG = false;
+    public static boolean TRUNG_THU = false;
+    public static boolean TOP_UP = false;
+    public static boolean SUMMER_EVENT = false;
+    public static boolean VU_LAN_FOOD_EVENT = false;
+    public static boolean VALENTINE_EVENT = false;
+    public static boolean KOL_QUEST_EVENT = false;
+    public static boolean FREE_GEM_DAILY_EVENT = true;
 
-    public static boolean INTERNATIONAL_WOMANS_DAY = true;
+    // =========================================================================
+    // NHÓM 2: SỰ KIỆN KHUNG GIỜ & HOẠT ĐỘNG IN-GAME (Timed / Server Activities - 10 cờ)
+    // =========================================================================
+    public static boolean BLACK_BALL_WAR = true;
+    public static boolean MABU_12H_EVENT = true;
+    public static boolean MABU_14H_EVENT = true;
+    public static boolean GOLDEN_FRIEZA_21H = true;
+    public static boolean HIRUDEGARN_EVENT = true;
+    public static boolean NGOC_RONG_NAMEC = true;
+    public static boolean SHENRON_EVENT = true;
+    public static boolean MARTIAL_ARTS_TOURNAMENT = true;
+    public static boolean MINIGAME_LUCKY = true;
+    public static boolean MINI_BOSS_EVENT = true;
 
-    public static boolean CHRISTMAS = true;
-
-    public static boolean HALLOWEEN = true;
-
-    public static boolean HUNG_VUONG = true;
-
-    public static boolean TRUNG_THU = true;
-
-    public static boolean TOP_UP = true;
-
-    private final java.util.Set<String> initializedEvents = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static volatile boolean initialized = false;
 
     public static EventManager gI() {
         if (instance == null) {
@@ -47,69 +86,168 @@ public class EventManager {
     public void init() {
         load();
         new Default().init();
-        ensureActiveEventsInitialized();
+        initialized = true;
+        syncRuntime();
+    }
+
+    /** Giữ lại wrapper để tương thích ngược với các caller cũ. */
+    public synchronized void ensureActiveEventsInitialized() {
+        syncRuntime();
     }
 
     /**
-     * Khoi tao live dung 1 lan cho moi su kien dang bat (khong spawn trung Boss/NPC).
+     * Đồng bộ ngay trạng thái tất cả 22 sự kiện vào runtime (spawn/thu hồi Boss sự kiện,
+     * kích hoạt/tắt Ngọc Rồng Namek, nạp NPC sự kiện...). An toàn gọi nhiều lần.
      */
-    public synchronized void ensureActiveEventsInitialized() {
-        if (LUNNAR_NEW_YEAR && initializedEvents.add("LUNNAR_NEW_YEAR")) {
-            try {
+    public static synchronized void syncRuntime() {
+        if (!initialized || !ServerManager.isRunning || Manager.MAPS == null || Manager.MAPS.isEmpty()) {
+            return;
+        }
+
+        // 1. Tết Nguyên Đán (NPC 49 map 0 + 10 Boss Lân Con)
+        if (LUNNAR_NEW_YEAR) {
+            if (LunarNewYearEventManager.gI().getBosses().isEmpty()) {
                 new LunarNewYear().init();
-            } catch (Exception e) {
-                initializedEvents.remove("LUNNAR_NEW_YEAR");
-                e.printStackTrace();
+            } else {
+                new LunarNewYear().npc();
             }
+        } else {
+            dismissManagerBosses(LunarNewYearEventManager.gI());
         }
-        if (INTERNATIONAL_WOMANS_DAY && initializedEvents.add("INTERNATIONAL_WOMANS_DAY")) {
-            try {
-                new InternationalWomensDay().init();
-            } catch (Exception e) {
-                initializedEvents.remove("INTERNATIONAL_WOMANS_DAY");
-                e.printStackTrace();
-            }
+
+        // 2. Quốc Tế Phụ Nữ 8/3
+        if (INTERNATIONAL_WOMANS_DAY) {
+            new InternationalWomensDay().init();
         }
-        if (HALLOWEEN && initializedEvents.add("HALLOWEEN")) {
-            try {
+
+        // 3. Halloween (10 Bí Ma, 10 Ma Trơi, 10 Dơi)
+        if (HALLOWEEN) {
+            if (HalloweenEventManager.gI().getBosses().isEmpty()) {
                 new Halloween().init();
-            } catch (Exception e) {
-                initializedEvents.remove("HALLOWEEN");
-                e.printStackTrace();
             }
+        } else {
+            dismissManagerBosses(HalloweenEventManager.gI());
         }
-        if (CHRISTMAS && initializedEvents.add("CHRISTMAS")) {
-            try {
+
+        // 4. Giáng Sinh / Noel (Ông Già Noel, Goku Santa, ChiChi Tuần Lộc)
+        if (CHRISTMAS) {
+            if (ChristmasEventManager.gI().getBosses().isEmpty()) {
                 new Christmas().init();
-            } catch (Exception e) {
-                initializedEvents.remove("CHRISTMAS");
-                e.printStackTrace();
             }
+        } else {
+            dismissManagerBosses(ChristmasEventManager.gI());
+            dismissMatchingBosses(BossManager.gI(),
+                    b -> b instanceof GokuSanta || b instanceof ChiChiTuanLoc);
         }
-        if (HUNG_VUONG && initializedEvents.add("HUNG_VUONG")) {
-            try {
+
+        // 5. Giỗ Tổ Hùng Vương (10 Thủy Tinh + Sơn Tinh, NPC Vua Hùng & Nồi Bánh)
+        if (HUNG_VUONG) {
+            if (HungVuongEventManager.gI().getBosses().isEmpty()) {
                 new HungVuong().init();
-            } catch (Exception e) {
-                initializedEvents.remove("HUNG_VUONG");
-                e.printStackTrace();
             }
+        } else {
+            dismissManagerBosses(HungVuongEventManager.gI());
         }
-        if (TRUNG_THU && initializedEvents.add("TRUNG_THU")) {
-            try {
+
+        // 6. Trung Thu (Khỉ Đột, Nguyệt Thần, Nhật Thần, Thỏ Đại Ca)
+        if (TRUNG_THU) {
+            if (TrungThuEventManager.gI().getBosses().isEmpty()) {
                 new TrungThu().init();
-            } catch (Exception e) {
-                initializedEvents.remove("TRUNG_THU");
-                e.printStackTrace();
+            }
+        } else {
+            dismissManagerBosses(TrungThuEventManager.gI());
+            dismissMatchingBosses(BossManager.gI(), b -> b instanceof ThoDaiCa);
+        }
+
+        // 7. Đua Top Nạp
+        if (TOP_UP) {
+            new TopUp().init();
+        }
+
+        // 8. Sự Kiện Hè & Thiếu Nhi (20 Boss Mặt Trời + Xe Nước Mía + ChiChi + rơi Khúc mía 1612)
+        if (SUMMER_EVENT) {
+            if (!hasBossMatching(BossManager.gI(), b -> b instanceof MatTroi)) {
+                BossManager.gI().createBoss(BossID.MAT_TROI, 20);
+            }
+        } else {
+            dismissMatchingBosses(BossManager.gI(), b -> b instanceof MatTroi);
+        }
+
+        // 9. Boss Mini Sự Kiện (5 Ăn Trộm, 5 Ở Dơ, 2 Sói Hẹc Quyn)
+        if (MINI_BOSS_EVENT) {
+            if (!hasBossMatching(BossManager.gI(), b -> b instanceof AnTrom)) {
+                BossManager.gI().createBoss(BossID.AN_TROM, 5);
+            }
+            if (!hasBossMatching(BossManager.gI(), b -> b instanceof Odo)) {
+                BossManager.gI().createBoss(BossID.O_DO1, 5);
+            }
+            if (!hasBossMatching(BossManager.gI(), b -> b instanceof SoiHecQuyn)) {
+                BossManager.gI().createBoss(BossID.SOI_HEC_QUYN1, 2);
+            }
+        } else {
+            dismissMatchingBosses(BossManager.gI(),
+                    b -> b instanceof AnTrom || b instanceof Odo || b instanceof SoiHecQuyn);
+        }
+
+        // 10. Ngọc Rồng Namek
+        try {
+            NgocRongNamecService.gI().syncEventState(NGOC_RONG_NAMEC);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static boolean hasBossMatching(BossManager manager, Predicate<Boss> predicate) {
+        for (Boss b : new ArrayList<>(manager.getBosses())) {
+            if (b != null && predicate.test(b)) {
+                return true;
             }
         }
-        if (TOP_UP && initializedEvents.add("TOP_UP")) {
-            try {
-                new TopUp().init();
-            } catch (Exception e) {
-                initializedEvents.remove("TOP_UP");
-                e.printStackTrace();
+        return false;
+    }
+
+    private static void dismissManagerBosses(BossManager manager) {
+        dismissMatchingBosses(manager, b -> true);
+    }
+
+    private static void dismissMatchingBosses(BossManager manager, Predicate<Boss> predicate) {
+        List<Boss> snapshot = new ArrayList<>(manager.getBosses());
+        for (Boss b : snapshot) {
+            if (b == null || !predicate.test(b)) {
+                continue;
+            }
+            dismissSingleBoss(manager, b);
+        }
+    }
+
+    private static void dismissSingleBoss(BossManager manager, Boss boss) {
+        if (boss == null) {
+            return;
+        }
+        if (boss.bossAppearTogether != null) {
+            for (Boss[] group : boss.bossAppearTogether) {
+                if (group == null) {
+                    continue;
+                }
+                for (Boss child : group) {
+                    if (child != null) {
+                        exitAndRemoveBoss(manager, child);
+                    }
+                }
             }
         }
+        exitAndRemoveBoss(manager, boss);
+    }
+
+    private static void exitAndRemoveBoss(BossManager manager, Boss boss) {
+        try {
+            if (boss.zone != null) {
+                ChangeMapService.gI().exitMap(boss);
+            }
+        } catch (Exception ignored) {
+        }
+        boss.zone = null;
+        boss.changeStatus(BossStatus.LEAVE_MAP);
+        manager.removeBoss(boss);
     }
 
     /** Đọc trạng thái bật/tắt sự kiện từ {@link #CONFIG_FILE} (nếu có). */
@@ -128,6 +266,22 @@ public class EventManager {
             HUNG_VUONG = readBool(p, "HUNG_VUONG", HUNG_VUONG);
             TRUNG_THU = readBool(p, "TRUNG_THU", TRUNG_THU);
             TOP_UP = readBool(p, "TOP_UP", TOP_UP);
+            SUMMER_EVENT = readBool(p, "SUMMER_EVENT", SUMMER_EVENT);
+            VU_LAN_FOOD_EVENT = readBool(p, "VU_LAN_FOOD_EVENT", VU_LAN_FOOD_EVENT);
+            VALENTINE_EVENT = readBool(p, "VALENTINE_EVENT", VALENTINE_EVENT);
+            KOL_QUEST_EVENT = readBool(p, "KOL_QUEST_EVENT", KOL_QUEST_EVENT);
+            FREE_GEM_DAILY_EVENT = readBool(p, "FREE_GEM_DAILY_EVENT", FREE_GEM_DAILY_EVENT);
+
+            BLACK_BALL_WAR = readBool(p, "BLACK_BALL_WAR", BLACK_BALL_WAR);
+            MABU_12H_EVENT = readBool(p, "MABU_12H_EVENT", MABU_12H_EVENT);
+            MABU_14H_EVENT = readBool(p, "MABU_14H_EVENT", MABU_14H_EVENT);
+            GOLDEN_FRIEZA_21H = readBool(p, "GOLDEN_FRIEZA_21H", GOLDEN_FRIEZA_21H);
+            HIRUDEGARN_EVENT = readBool(p, "HIRUDEGARN_EVENT", HIRUDEGARN_EVENT);
+            NGOC_RONG_NAMEC = readBool(p, "NGOC_RONG_NAMEC", NGOC_RONG_NAMEC);
+            SHENRON_EVENT = readBool(p, "SHENRON_EVENT", SHENRON_EVENT);
+            MARTIAL_ARTS_TOURNAMENT = readBool(p, "MARTIAL_ARTS_TOURNAMENT", MARTIAL_ARTS_TOURNAMENT);
+            MINIGAME_LUCKY = readBool(p, "MINIGAME_LUCKY", MINIGAME_LUCKY);
+            MINI_BOSS_EVENT = readBool(p, "MINI_BOSS_EVENT", MINI_BOSS_EVENT);
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -143,6 +297,22 @@ public class EventManager {
         p.setProperty("HUNG_VUONG", String.valueOf(HUNG_VUONG));
         p.setProperty("TRUNG_THU", String.valueOf(TRUNG_THU));
         p.setProperty("TOP_UP", String.valueOf(TOP_UP));
+        p.setProperty("SUMMER_EVENT", String.valueOf(SUMMER_EVENT));
+        p.setProperty("VU_LAN_FOOD_EVENT", String.valueOf(VU_LAN_FOOD_EVENT));
+        p.setProperty("VALENTINE_EVENT", String.valueOf(VALENTINE_EVENT));
+        p.setProperty("KOL_QUEST_EVENT", String.valueOf(KOL_QUEST_EVENT));
+        p.setProperty("FREE_GEM_DAILY_EVENT", String.valueOf(FREE_GEM_DAILY_EVENT));
+
+        p.setProperty("BLACK_BALL_WAR", String.valueOf(BLACK_BALL_WAR));
+        p.setProperty("MABU_12H_EVENT", String.valueOf(MABU_12H_EVENT));
+        p.setProperty("MABU_14H_EVENT", String.valueOf(MABU_14H_EVENT));
+        p.setProperty("GOLDEN_FRIEZA_21H", String.valueOf(GOLDEN_FRIEZA_21H));
+        p.setProperty("HIRUDEGARN_EVENT", String.valueOf(HIRUDEGARN_EVENT));
+        p.setProperty("NGOC_RONG_NAMEC", String.valueOf(NGOC_RONG_NAMEC));
+        p.setProperty("SHENRON_EVENT", String.valueOf(SHENRON_EVENT));
+        p.setProperty("MARTIAL_ARTS_TOURNAMENT", String.valueOf(MARTIAL_ARTS_TOURNAMENT));
+        p.setProperty("MINIGAME_LUCKY", String.valueOf(MINIGAME_LUCKY));
+        p.setProperty("MINI_BOSS_EVENT", String.valueOf(MINI_BOSS_EVENT));
         try (FileOutputStream fos = new FileOutputStream(CONFIG_FILE)) {
             p.store(fos, "Cau hinh bat/tat su kien (Event on/off config)");
         } catch (Exception e) {

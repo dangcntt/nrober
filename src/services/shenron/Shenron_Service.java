@@ -38,12 +38,20 @@ public class Shenron_Service {
     }
 
     public void openMenuSummonShenron(Player pl, int type) {
+        if (!event.EventManager.SHENRON_EVENT) {
+            Service.gI().sendThongBao(pl, "Sự kiện Triệu hồi Rồng Băng hiện đang tạm đóng!");
+            return;
+        }
         pl.idMark.setShenronType(type);
         NpcService.gI().createMenuConMeo(pl, ConstNpc.SUMMON_SHENRON_EVENT, -1, "Bạn có muốn gọi Rồng Băng không ?",
                 "Đồng ý", "Từ chối");
     }
 
     public void summonShenron(Player player) {
+        if (!event.EventManager.SHENRON_EVENT) {
+            Service.gI().sendThongBao(player, "Sự kiện Triệu hồi Rồng Băng hiện đang tạm đóng!");
+            return;
+        }
         if (player.zone.map.mapId != 0 && player.zone.map.mapId != 7 && player.zone.map.mapId != 14) {
             if (checkShenronBall(player)) {
                 if (player.isShenronAppear || player.shenronEvent != null) {

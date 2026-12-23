@@ -2734,7 +2734,7 @@ public class Service {
     }
 
     public void sendDanhQuaiNhanNgoc(Player player) {
-        if (player.event.luotNhanNgocMienPhi == 1) {
+        if (event.EventManager.FREE_GEM_DAILY_EVENT && player.event.luotNhanNgocMienPhi == 1) {
             Service.gI().sendThongBao(player, "Hôm nay bạn sẽ nhận được từ 1 đến 2 viên ngọc khi tiêu diệt 1 con quái");
         }
     }

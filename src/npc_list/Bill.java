@@ -40,10 +40,14 @@ public class Bill extends Npc {
                 createOtherMenu(player, ConstNpc.BASE_MENU,
                         "...",
                         "Về\nthánh địa\nKaio", "Từ chối");
-            } else {
+            } else if (event.EventManager.VU_LAN_FOOD_EVENT) {
                 createOtherMenu(player, ConstNpc.BASE_MENU,
                         "Chưa tới giờ thi đấu, xem hướng dẫn để biết thêm chi tiết",
                         "Nói\nchuyện", "Hướng\ndẫn\nthêm", "Đổi thức ăn\nlấy phiếu ăn", "Đổi phiếu ăn\nlấy quà", "Từ chối");
+            } else {
+                createOtherMenu(player, ConstNpc.BASE_MENU,
+                        "Chưa tới giờ thi đấu, xem hướng dẫn để biết thêm chi tiết",
+                        "Nói\nchuyện", "Hướng\ndẫn\nthêm", "Từ chối");
             }
         }
     }
@@ -79,12 +83,18 @@ public class Bill extends Npc {
                             case 1 ->
                                 NpcService.gI().createTutorial(player, tempId, this.avartar, ConstNpc.HUONG_DAN_BILL);
                             case 2 -> {
+                                if (!event.EventManager.VU_LAN_FOOD_EVENT) {
+                                    return;
+                                }
                                 createOtherMenu(player, 10, "Ngươi có muốn đổi thức ăn thành phiếu ăn nhanh không?",
                                         "Đồng ý",
                                         "Từ chối");
                                 player.idMark.setIndexMenu(10);
                             }
                             case 3 -> {
+                                if (!event.EventManager.VU_LAN_FOOD_EVENT) {
+                                    return;
+                                }
                                 ShopService.gI().opendShop(player, "SHOP_SU_KIEN_VL", true);
                             }
                         }

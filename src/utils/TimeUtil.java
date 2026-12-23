@@ -197,18 +197,27 @@ public class TimeUtil {
     }
 
     public static boolean isMabuOpen() {
+        if (!event.EventManager.MABU_12H_EVENT) {
+            return false;
+        }
         Calendar calendar = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"));
         int hour = calendar.get(Calendar.HOUR_OF_DAY);
         return (hour >= 12 && hour < 13);
     }
 
     public static boolean isMabu14HOpen() {
+        if (!event.EventManager.MABU_14H_EVENT) {
+            return false;
+        }
         Calendar calendar = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"));
         int hour = calendar.get(Calendar.HOUR_OF_DAY);
         return (hour >= 14 && hour < 15);
     }
 
     public static boolean is21H() {
+        if (!event.EventManager.GOLDEN_FRIEZA_21H) {
+            return false;
+        }
         Calendar calendar = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"));
         int hour = calendar.get(Calendar.HOUR_OF_DAY);
         return (hour >= 21 && hour < 22);
@@ -222,6 +231,9 @@ public class TimeUtil {
     }
 
     public static boolean isBlackBallWarOpen() {
+        if (!event.EventManager.BLACK_BALL_WAR) {
+            return false;
+        }
         LocalTime currentTime = LocalTime.now(VIETNAM_ZONE);
         LocalTime startTime = LocalTime.of(BlackBallWar.HOUR_OPEN, BlackBallWar.MIN_OPEN, BlackBallWar.SECOND_OPEN);
         LocalTime endTime = LocalTime.of(BlackBallWar.HOUR_CLOSE, BlackBallWar.MIN_CLOSE, BlackBallWar.SECOND_CLOSE);

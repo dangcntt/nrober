@@ -24,6 +24,10 @@ public class XeNuocMia extends Npc {
 
     @Override
     public void openBaseMenu(Player player) {
+        if (!EventManager.SUMMER_EVENT) {
+            Service.gI().sendThongBao(player, "Sự kiện Hè & Thiếu Nhi hiện đang tạm đóng!");
+            return;
+        }
         createOtherMenu(player, 0, "Cậu muốn uống gì nào",
                 "Mua 1 ly\nnước mía",
                 "Mua 10 ly\nnước mía");
@@ -32,6 +36,10 @@ public class XeNuocMia extends Npc {
     @Override
     public void confirmMenu(Player pl, int select) {
         if (canOpenNpc(pl)) {
+            if (!EventManager.SUMMER_EVENT) {
+                Service.gI().sendThongBao(pl, "Sự kiện Hè & Thiếu Nhi hiện đang tạm đóng!");
+                return;
+            }
             switch (pl.idMark.getIndexMenu()) {
                 case 0 -> {
                     switch (select) {

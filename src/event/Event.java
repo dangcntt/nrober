@@ -23,7 +23,19 @@ public abstract class Event implements IEvent {
 
     @Override
     public void createNpc(int mapId, int npcId, int x, int y) {
-        MapService.gI().getMapById(mapId).npcs.add(NpcFactory.createNPC(mapId, 1, x, y, npcId));
+        map.Map m = MapService.gI().getMapById(mapId);
+        if (m == null || m.npcs == null) {
+            return;
+        }
+        for (npc.Npc existing : m.npcs) {
+            if (existing != null && existing.tempId == npcId) {
+                return;
+            }
+        }
+        npc.Npc created = NpcFactory.createNPC(mapId, 1, x, y, npcId);
+        if (created != null) {
+            m.npcs.add(created);
+        }
     }
 
     @Override

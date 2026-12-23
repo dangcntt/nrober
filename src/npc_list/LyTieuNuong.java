@@ -19,6 +19,10 @@ public class LyTieuNuong extends Npc {
     @Override
     public void openBaseMenu(Player player) {
         if (canOpenNpc(player)) {
+            if (!event.EventManager.MINIGAME_LUCKY) {
+                Service.gI().sendThongBao(player, "Mini-game Lý Tiểu Nương hiện đang tạm đóng!");
+                return;
+            }
             createOtherMenu(player, ConstNpc.BASE_MENU, "Mini game.",
                     "Kéo\nBúa\nBao",
                     "Con số\nmay mắn\nthỏi vàng",
@@ -41,6 +45,10 @@ public class LyTieuNuong extends Npc {
         }
 
         if (canOpenNpc(player)) {
+            if (!event.EventManager.MINIGAME_LUCKY) {
+                Service.gI().sendThongBao(player, "Mini-game Lý Tiểu Nương hiện đang tạm đóng!");
+                return;
+            }
             if (this.mapId == 5) {
                 if (player.idMark.isBaseMenu()) {
                     switch (select) {
