@@ -257,6 +257,121 @@ function web_events_catalog(): array
                 ['code' => 'TT-03', 'cat' => 'dungeon', 'diff' => 'Trung bình', 'badge' => 'planet-earth', 'title' => 'Đổi Quà Tại NPC Trung Thu & Thỏ Đại Ca', 'location' => 'Đảo Kame & 3 Làng khởi đầu', 'detail' => 'Đổi Hộp bánh đặc biệt, Lồng đèn (10% vĩnh viễn), Capsule Trung Thu & Quà VIP.', 'reward' => 'Quà VIP + Điểm BXH', 'limit' => 'Theo lượt sự kiện'],
             ],
         ],
+        'SUMMER_EVENT' => [
+            'key' => 'SUMMER_EVENT',
+            'label' => 'Sự Kiện Hè & Thiếu Nhi',
+            'short_label' => 'Sự Kiện Hè',
+            'subtitle' => '20 Boss Mặt Trời, NPC Xe Nước Mía & ChiChi, rơi Khúc mía',
+            'badge' => 'Mùa Hè',
+            'parallel' => false,
+            'forum_post_id' => 112,
+            'boss_hint' => '20 Boss Mặt Trời toàn máy chủ',
+            'npc_hint' => 'NPC Xe Nước Mía & ChiChi (Đảo Kame)',
+            'summary' => 'Đánh quái rơi Khúc mía, chế biến Nước mía tại Xe Nước Mía và săn Boss Mặt Trời đua Top Hè.',
+            'top_rewards' => [
+                ['rank' => 1, 'title' => 'TOP 1 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5 + CT Hè VIP (Vĩnh viễn)'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '5 Sao Pha Lê Ánh Kim + 20 Thỏi Vàng'],
+                    ['img' => 'assets/aistudio/HopGokuDayVIP.png', 'text' => '10 Hộp Quà Goku Day VIP'],
+                ]],
+                ['rank' => 2, 'title' => 'TOP 2 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '3 Sao Pha Lê Ánh Kim + 10 Thỏi Vàng'],
+                    ['img' => 'assets/aistudio/HopGokuDayVIP.png', 'text' => '5 Hộp Quà Goku Day VIP'],
+                ]],
+                ['rank' => 3, 'title' => 'TOP 3 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '1 Sao Pha Lê Ánh Kim + 5 Thỏi Vàng'],
+                    ['img' => 'assets/aistudio/HopGokuDayVIP.png', 'text' => '3 Hộp Quà Goku Day VIP'],
+                ]],
+            ],
+            'top_4_10' => '3 Thỏi Vàng + 5 Hộp Cadic + 5 Trứng Rồng',
+            'steps' => [
+                ['step' => 'Bước 1', 'title' => 'Săn Khúc Mía', 'desc' => 'Đánh quái toàn bản đồ thu thập Khúc mía (5%).'],
+                ['step' => 'Bước 2', 'title' => 'Ép Nước Mía', 'desc' => 'Mang Khúc mía & Nước đá tới NPC Xe Nước Mía đổi quà Hè.'],
+                ['step' => 'Bước 3', 'title' => 'Săn Boss Mặt Trời', 'desc' => 'Hạ 20 Boss Mặt Trời kiếm điểm sự kiện & quà hiếm.'],
+                ['step' => 'Bước 4', 'title' => 'Đua Top ChiChi', 'desc' => 'Nộp điểm & xem thứ hạng Hè tại NPC ChiChi (Đảo Kame).'],
+            ],
+            'quests' => [
+                ['code' => 'HE-01', 'cat' => 'boss', 'diff' => 'Khó', 'badge' => 'planet-saiyan', 'title' => 'Săn 20 Boss Mặt Trời', 'location' => 'Các bản đồ 3 hành tinh', 'detail' => 'Hạ Boss Mặt Trời thu thập quà Hè & điểm sự kiện.', 'reward' => 'Quà Hè + Điểm cao', 'limit' => '20 Boss hồi sinh'],
+                ['code' => 'HE-02', 'cat' => 'monster', 'diff' => 'Dễ', 'badge' => 'planet-namek', 'title' => 'Thu Thập Khúc Mía', 'location' => 'Toàn bộ bản đồ quái', 'detail' => 'Rơi 5% Khúc mía để đổi Nước mía.', 'reward' => 'Nguyên liệu Hè', 'limit' => 'Không giới hạn'],
+            ],
+        ],
+        'VU_LAN_FOOD_EVENT' => [
+            'key' => 'VU_LAN_FOOD_EVENT',
+            'label' => 'Sự Kiện Vu Lan — Thức Ăn Thần Bill',
+            'short_label' => 'Vu Lan',
+            'subtitle' => 'Rơi 5 món thức ăn toàn map, đổi Phiếu ăn & Shop VIP tại Thần Bill',
+            'badge' => 'Vu Lan',
+            'parallel' => false,
+            'forum_post_id' => 112,
+            'boss_hint' => 'Không có Boss riêng — tập trung gom 5 món thức ăn dâng Bill',
+            'npc_hint' => 'NPC Thần Bill (Hành tinh Kaio)',
+            'summary' => 'Thu thập 5 món thức ăn (Tayaki, Kẹo táo, Kem que đôi, Mochi, Ramen) đổi Phiếu ăn và mua quà tại Shop Sự Kiện Bill.',
+            'top_rewards' => [
+                ['rank' => 1, 'title' => 'TOP 1 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5 + CT VIP (Vĩnh viễn)'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '5 Sao Pha Lê Ánh Kim + 15 Thỏi Vàng'],
+                    ['img' => 'assets/aistudio/HopCadic.png', 'text' => '15 Hộp Cadic + 5 Hộp VIP'],
+                ]],
+                ['rank' => 2, 'title' => 'TOP 2 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '3 Sao Pha Lê Ánh Kim + 10 Thỏi Vàng'],
+                    ['img' => 'assets/aistudio/HopCadic.png', 'text' => '10 Hộp Cadic + 3 Hộp VIP'],
+                ]],
+                ['rank' => 3, 'title' => 'TOP 3 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '1 Sao Pha Lê Ánh Kim + 5 Thỏi Vàng'],
+                    ['img' => 'assets/aistudio/HopCadic.png', 'text' => '5 Hộp Cadic + 2 Hộp VIP'],
+                ]],
+            ],
+            'top_4_10' => '2 Thỏi Vàng + 5 Hộp Cadic + 5 Đá Sao Pha Lê',
+            'steps' => [
+                ['step' => 'Bước 1', 'title' => 'Săn Thức Ăn', 'desc' => 'Đánh quái toàn map rơi Tayaki, Kẹo táo, Kem que đôi, Mochi, Ramen.'],
+                ['step' => 'Bước 2', 'title' => 'Đổi Phiếu Ăn', 'desc' => 'Đủ 99 món đổi Phiếu ăn trực tiếp hoặc tại Thần Bill.'],
+                ['step' => 'Bước 3', 'title' => 'Mở Shop Bill', 'desc' => 'Dùng Phiếu ăn đổi quà quý trong Shop Sự Kiện Bill.'],
+            ],
+            'quests' => [
+                ['code' => 'VL-01', 'cat' => 'monster', 'diff' => 'Dễ', 'badge' => 'planet-namek', 'title' => 'Sưu Tầm 5 Món Thức Ăn', 'location' => 'Toàn bộ bản đồ quái', 'detail' => 'Gom đủ 99 món cùng loại để đổi Phiếu ăn dâng Thần Bill.', 'reward' => 'Phiếu ăn + Quà VIP', 'limit' => 'Không giới hạn'],
+            ],
+        ],
+        'VALENTINE_EVENT' => [
+            'key' => 'VALENTINE_EVENT',
+            'label' => 'Sự Kiện Valentine — Gói Quà Socola & Hoa Hồng',
+            'short_label' => 'Valentine',
+            'subtitle' => 'Gói Giấy màu, Socola & Hoa hồng đổi Hộp quà VIP Valentine',
+            'badge' => '14/02',
+            'parallel' => false,
+            'forum_post_id' => 112,
+            'boss_hint' => 'Không có Boss riêng — tập trung gói Hộp quà Valentine',
+            'npc_hint' => 'Sử dụng trực tiếp Giấy màu / Socola / Hoa hồng trong túi',
+            'summary' => 'Thu thập Giấy màu, Socola và Hoa hồng giấy để gói Hộp đựng quà & Hộp quà Valentine nhẹ nhàng / chỉnh chu.',
+            'top_rewards' => [
+                ['rank' => 1, 'title' => 'TOP 1 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5 + CT Đôi VIP (Vĩnh viễn)'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '5 Sao Pha Lê Ánh Kim + 15 Thỏi Vàng'],
+                    ['img' => 'assets/aistudio/TrungRong.png', 'text' => '10 Trứng Rồng + 5 Hộp VIP'],
+                ]],
+                ['rank' => 2, 'title' => 'TOP 2 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '3 Sao Pha Lê Ánh Kim + 10 Thỏi Vàng'],
+                    ['img' => 'assets/aistudio/TrungRong.png', 'text' => '5 Trứng Rồng + 3 Hộp VIP'],
+                ]],
+                ['rank' => 3, 'title' => 'TOP 3 Toàn Server', 'items' => [
+                    ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5'],
+                    ['img' => 'assets/aistudio/splak.png', 'text' => '1 Sao Pha Lê Ánh Kim + 5 Thỏi Vàng'],
+                    ['img' => 'assets/aistudio/TrungRong.png', 'text' => '3 Trứng Rồng + 2 Hộp VIP'],
+                ]],
+            ],
+            'top_4_10' => '2 Thỏi Vàng + 5 Trứng Rồng + 5 Đá Sao Pha Lê',
+            'steps' => [
+                ['step' => 'Bước 1', 'title' => 'Gói Hộp Đựng Quà', 'desc' => 'Dùng 99 Giấy màu + 2 triệu vàng để gói Hộp đựng quà.'],
+                ['step' => 'Bước 2', 'title' => 'Gói Hộp Quà Valentine', 'desc' => 'Kết hợp Socola, Hoa hồng giấy & Nơ trang trí mở Hộp quà VIP.'],
+            ],
+            'quests' => [
+                ['code' => 'VL-02', 'cat' => 'dungeon', 'diff' => 'Trung bình', 'badge' => 'planet-earth', 'title' => 'Gói Hộp Quà Socola & Hoa Hồng', 'location' => 'Mở trực tiếp từ hành trang', 'detail' => 'Chế tạo Hộp quà nhẹ nhàng / chỉnh chu để săn quà Valentine hiếm.', 'reward' => 'Quà Valentine + Điểm SK', 'limit' => 'Trong thời gian sự kiện'],
+            ],
+        ],
         'TOP_UP' => [
             'key' => 'TOP_UP',
             'label' => 'Đua Top Sự Kiện (Song song)',
@@ -331,13 +446,26 @@ function web_events_ensure_table(PDO $pdo): void
     $done = true;
 }
 
+function web_events_all_flag_keys(): array
+{
+    return [
+        'LUNNAR_NEW_YEAR', 'INTERNATIONAL_WOMANS_DAY', 'CHRISTMAS',
+        'HALLOWEEN', 'HUNG_VUONG', 'TRUNG_THU',
+        'SUMMER_EVENT', 'VU_LAN_FOOD_EVENT', 'VALENTINE_EVENT',
+        'KOL_QUEST_EVENT', 'FREE_GEM_DAILY_EVENT', 'TOP_UP',
+        'BLACK_BALL_WAR', 'MABU_12H_EVENT', 'MABU_14H_EVENT',
+        'GOLDEN_FRIEZA_21H', 'HIRUDEGARN_EVENT', 'NGOC_RONG_NAMEC',
+        'SHENRON_EVENT', 'MARTIAL_ARTS_TOURNAMENT', 'MINIGAME_LUCKY',
+        'MINI_BOSS_EVENT',
+    ];
+}
+
 function web_events_save_db_state(PDO $pdo, array $events, string $source = 'admin_panel', ?string $updatedAt = null): bool
 {
     try {
         web_events_ensure_table($pdo);
-        $catalog = web_events_catalog();
         $clean = [];
-        foreach ($catalog as $k => $meta) {
+        foreach (web_events_all_flag_keys() as $k) {
             $clean[$k] = web_events_parse_bool($events[$k] ?? false, false);
         }
         $ts = ($updatedAt !== null && trim($updatedAt) !== '') ? trim($updatedAt) : date('Y-m-d H:i:s');
@@ -383,8 +511,9 @@ function web_events_load_db_state(PDO $pdo): ?array
 function web_events_fetch_live(PDO $pdo): array
 {
     $catalog = web_events_catalog();
+    $allKeys = web_events_all_flag_keys();
     $events = [];
-    foreach ($catalog as $k => $meta) {
+    foreach ($allKeys as $k) {
         $events[$k] = false;
     }
 
@@ -447,7 +576,7 @@ function web_events_fetch_live(PDO $pdo): array
             $json = json_decode($rawResp, true);
             $cfg = is_array($json['config'] ?? null) ? $json['config'] : (is_array($json['data']['config'] ?? null) ? $json['data']['config'] : null);
             if (is_array($cfg) && is_array($cfg['events'] ?? null)) {
-                foreach ($catalog as $k => $meta) {
+                foreach ($allKeys as $k) {
                     if (array_key_exists($k, $cfg['events'])) {
                         $events[$k] = web_events_parse_bool($cfg['events'][$k], false);
                     }
@@ -466,7 +595,7 @@ function web_events_fetch_live(PDO $pdo): array
     if (!$bridgeOnline) {
         $dbState = web_events_load_db_state($pdo);
         if (is_array($dbState) && is_array($dbState['events'] ?? null)) {
-            foreach ($catalog as $k => $meta) {
+            foreach ($allKeys as $k) {
                 if (array_key_exists($k, $dbState['events'])) {
                     $events[$k] = web_events_parse_bool($dbState['events'][$k], false);
                 }
@@ -506,7 +635,7 @@ function web_events_fetch_live(PDO $pdo): array
                 }
                 $key = trim(substr($t, 0, $eq));
                 $val = trim(substr($t, $eq + 1));
-                if (isset($catalog[$key])) {
+                if (in_array($key, $allKeys, true)) {
                     $events[$key] = web_events_parse_bool($val, false);
                 }
             }
