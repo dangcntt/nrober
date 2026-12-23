@@ -66,7 +66,7 @@ require __DIR__ . '/includes/portal_header.php';
                 </li>
                 <li>
                   <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="#ffd480" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                  Máy chủ: <?= e(SERVER_PUBLIC_IP) ?>:<?= (int)SERVER_GAME_PORT ?>
+                  Máy chủ: <?= e(SERVER_NAME) ?> (Server 1)
                 </li>
               </ul>
             </div>

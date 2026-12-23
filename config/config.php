@@ -108,7 +108,7 @@ if (!defined('DB_CHARSET')) {
 
 define('SERVER_NAME', 'Trả Thù Tuổi Thơ');
 define('SERVER_LIST', [
-    1 => 'Trả Thù Tuổi Thơ - Server 1 (' . SERVER_PUBLIC_IP . ':' . SERVER_GAME_PORT . ')',
+    1 => 'Trả Thù Tuổi Thơ - Server 1',
 ]);
 
 // Tương thích với server Java (beardev.java & Service.java kiểm tra account.password trực tiếp)

@@ -95,7 +95,7 @@ require __DIR__ . '/includes/portal_header.php';
                 <div class="parchment-box">
                   <h2 style="font-size:16px;color:var(--wood-dark);margin-bottom:6px;">Nhân vật trong game</h2>
                   <p style="font-size:13.5px;color:var(--ink-muted);">
-                    Tài khoản chưa tạo nhân vật trong game. Hãy đăng nhập vào máy chủ <strong class="num"><?= e(SERVER_PUBLIC_IP) ?>:<?= (int)SERVER_GAME_PORT ?></strong> để khởi tạo nhân vật.
+                    Tài khoản chưa tạo nhân vật trong game. Hãy đăng nhập vào máy chủ <strong><?= e(SERVER_NAME) ?></strong> để khởi tạo nhân vật.
                   </p>
                 </div>
               <?php else: $pl = $currentUser['player']; ?>

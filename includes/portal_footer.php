@@ -12,7 +12,7 @@ $activeCommunity = array_values(array_filter(COMMUNITY_LINKS, static fn($item) =
         <div class="footer-grid">
           <div>
             <div class="footer-brand"><?= e(SITE_TITLE) ?></div>
-            <p>Máy chủ: <strong><?= e(SERVER_NAME) ?></strong> (<span class="num"><?= e(SERVER_PUBLIC_IP) ?>:<?= (int)SERVER_GAME_PORT ?></span>)</p>
+            <p>Máy chủ: <strong><?= e(SERVER_NAME) ?></strong> — <span><?= e(SITE_DOMAIN) ?></span></p>
             <p style="margin-top:4px;color:rgba(255,248,234,0.82);">Chú Bé Rồng Online — Game nhập vai trực tuyến đa nền tảng trên PC, Android, iOS và Java.</p>
           </div>
           <div>
