@@ -1,5 +1,14 @@
 <?php
 require_once dirname(__DIR__) . '/includes/bootstrap.php';
+require_once dirname(__DIR__) . '/includes/events_live.php';
+
+$liveEv = web_events_fetch_live($pdo);
+$activeMain = $liveEv['active_main'];
+$topUpOn = !empty($liveEv['top_up_enabled']);
+$evShortLabel = $activeMain ? (string)$activeMain['short_label'] : 'Sự Kiện';
+$sourceLabel = $liveEv['bridge_online']
+    ? 'Live từ Server'
+    : ($liveEv['source'] === 'config_file' ? 'Từ event_config' : 'Mặc định');
 
 $topEvent = get_top_sukien($pdo, 50);
 $isFallbackPower = false;
@@ -61,21 +70,29 @@ $rewardTiers = [
     ],
 ];
 
-$pageTitle = 'Đua Top Sự Kiện - ' . SITE_TITLE;
+$pageTitle = 'Đua Top ' . $evShortLabel . ' - ' . SITE_TITLE;
 $activeNav = 'event';
 $assetPrefix = '../';
 
 require dirname(__DIR__) . '/includes/portal_header.php';
 ?>
-      <section class="nro-panel" aria-label="Đua Top Sự Kiện Giáng Sinh">
+      <section class="nro-panel" aria-label="Đua Top <?= e($evShortLabel) ?>">
         <div class="nro-panel-head">
-          <h1 class="nro-panel-title">Đua Top Sự Kiện Giáng Sinh - <?= e(SERVER_NAME) ?></h1>
-          <span class="num" style="font-size:12.5px;color:#ffd480;font-weight:700;">19/12/2026 → 17/01/2027</span>
+          <h1 class="nro-panel-title">Đua Top <?= e($evShortLabel) ?> - <?= e(SERVER_NAME) ?></h1>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <span class="planet-pill <?= $liveEv['bridge_online'] ? 'planet-namek' : 'planet-earth' ?>" style="font-size:11.5px;"><?= e($sourceLabel) ?></span>
+            <?php if ($topUpOn): ?>
+              <span class="planet-pill planet-saiyan" style="font-size:11.5px;">Đua Top đang bật</span>
+            <?php endif; ?>
+            <?php if (!empty($liveEv['updated_at'])): ?>
+              <span class="num" style="font-size:11.5px;color:#ffd480;font-weight:700;"><?= e($liveEv['updated_at']) ?></span>
+            <?php endif; ?>
+          </div>
         </div>
 
         <div class="nro-panel-body">
           <div class="event-nav-tabs">
-            <a class="tab-link" href="index.php">Nhiệm Vụ &amp; Người Tuyết</a>
+            <a class="tab-link" href="index.php">Sự Kiện Đang Mở</a>
             <a class="tab-link is-active" href="dua-top.php">Đua Top &amp; Phần Quà</a>
             <a class="tab-link" href="../bang-xep-hang.php?tab=sukien">BXH Sự Kiện Server</a>
           </div>
@@ -100,7 +117,7 @@ require dirname(__DIR__) . '/includes/portal_header.php';
       <section class="nro-panel" aria-label="Bảng xếp hạng Đua Top Noel">
         <div class="nro-panel-head">
           <h2 class="nro-panel-title">
-            <?= $isFallbackPower ? 'Bảng Xếp Hạng Sức Mạnh (Tạm hiển thị khi chưa có điểm sự kiện)' : 'Bảng Xếp Hạng Cống Hiến Bông Tuyết' ?>
+            <?= $isFallbackPower ? 'Bảng Xếp Hạng Sức Mạnh (Tạm hiển thị khi chưa có điểm sự kiện)' : ('Bảng Xếp Hạng Sự Kiện ' . e($evShortLabel)) ?>
           </h2>
           <span style="font-size:12.5px;color:#ffd480;font-weight:600;"><?= count($contributors) ?> chiến binh</span>
         </div>
@@ -133,7 +150,7 @@ require dirname(__DIR__) . '/includes/portal_header.php';
                   <th style="width:68px;">Hạng</th>
                   <th>Chiến binh</th>
                   <th>Hành tinh</th>
-                  <th class="col-num" style="width:200px;"><?= $isFallbackPower ? 'Sức mạnh' : 'Điểm Bông Tuyết' ?></th>
+                  <th class="col-num" style="width:200px;"><?= $isFallbackPower ? 'Sức mạnh' : 'Điểm Sự Kiện' ?></th>
                 </tr>
               </thead>
               <tbody>

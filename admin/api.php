@@ -1637,6 +1637,7 @@ try {
             $bridgeEvents = null;
             $bridgeSynced = false;
             $bridgePath = null;
+            $bridgeUpdatedAt = null;
             if ($health['online']) {
                 $br = admin_bridge_call('events_get', [], 'GET', $currentUser);
                 if (admin_bridge_is_ok($br) && isset($br['data']['config']['events']) && is_array($br['data']['config']['events'])) {
@@ -1645,9 +1646,15 @@ try {
                     if (!empty($br['data']['config']['path'])) {
                         $bridgePath = (string)$br['data']['config']['path'];
                     }
+                    if (!empty($br['data']['config']['updated_at'])) {
+                        $bridgeUpdatedAt = (string)$br['data']['config']['updated_at'];
+                    }
                 }
             }
             $state = admin_read_events_state($bridgeEvents, $bridgeSynced, $bridgePath);
+            if ($bridgeUpdatedAt !== null && ($state['updated_at'] === null || $bridgeSynced)) {
+                $state['updated_at'] = $bridgeUpdatedAt;
+            }
             admin_json_response(array_merge(['ok' => true], $state));
         }
 
@@ -1661,7 +1668,15 @@ try {
             }
 
             $defs = admin_event_definitions();
-            $currentState = admin_read_events_state();
+            $health = admin_bridge_health();
+            $bridgeBefore = null;
+            if ($health['online']) {
+                $brGet = admin_bridge_call('events_get', [], 'GET', $currentUser);
+                if (admin_bridge_is_ok($brGet) && isset($brGet['data']['config']['events']) && is_array($brGet['data']['config']['events'])) {
+                    $bridgeBefore = $brGet['data']['config']['events'];
+                }
+            }
+            $currentState = admin_read_events_state($bridgeBefore, $bridgeBefore !== null);
             $cleanEvents = [];
             $changes = [];
             $enabledMain = [];
@@ -1685,19 +1700,38 @@ try {
             }
 
             $path = admin_event_config_path();
-            if (!admin_write_events_file($path, $cleanEvents)) {
-                admin_json_response([
-                    'ok' => false,
-                    'message' => 'Không thể ghi file cấu hình sự kiện: ' . $path,
-                ], 500);
-            }
-
             $bridgeSynced = false;
-            $health = admin_bridge_health();
+            $bridgeUpdatedAt = null;
+
+            // Uu tien goi Java Live Bridge TRUOC (tranh loi 500 khi XAMPP khong co quyen ghi thu muc Desktop)
             if ($health['online']) {
                 $br = admin_bridge_call('events_save', ['events' => $cleanEvents], 'POST', $currentUser);
                 if (admin_bridge_is_ok($br)) {
                     $bridgeSynced = true;
+                    if (!empty($br['data']['config']['path'])) {
+                        $path = (string)$br['data']['config']['path'];
+                    }
+                    if (!empty($br['data']['config']['updated_at'])) {
+                        $bridgeUpdatedAt = (string)$br['data']['config']['updated_at'];
+                    }
+                }
+            }
+
+            $fileSaved = false;
+            if (!$bridgeSynced) {
+                if (!admin_write_events_file($path, $cleanEvents)) {
+                    admin_json_response([
+                        'ok' => false,
+                        'message' => 'Không thể lưu cấu hình sự kiện (Java Bridge offline và không ghi được file: ' . $path . ').',
+                    ], 500);
+                }
+                $fileSaved = true;
+            } else {
+                // Best-effort dong bo file neu PHP co quyen ghi cung duong dan
+                $localPath = admin_event_config_path();
+                if (is_writable($localPath) || (!is_file($localPath) && is_writable(dirname($localPath)))) {
+                    @admin_write_events_file($localPath, $cleanEvents);
+                    $fileSaved = true;
                 }
             }
 
@@ -1705,15 +1739,19 @@ try {
                 ? (' (' . implode(', ', $changes) . ')')
                 : ' (giữ nguyên trạng thái hiện tại)';
             $msg = $bridgeSynced
-                ? ('Đã lưu event_config.properties & áp dụng trực tiếp vào Java Runtime' . $changeText . '.')
+                ? ('Đã lưu & áp dụng trực tiếp vào Java Runtime' . $changeText . '.')
                 : ('Đã lưu event_config.properties (Java Live Bridge đang tắt — sẽ áp dụng khi khởi động lại Server)' . $changeText . '.');
 
-            admin_audit_log($actor, 'events', ($bridgeSynced ? '[LIVE+FILE] ' : '[FILE] ') . $msg);
+            admin_audit_log($actor, 'events', ($bridgeSynced ? '[LIVE] ' : '[FILE] ') . $msg);
             $newState = admin_read_events_state($cleanEvents, $bridgeSynced, $path);
+            if ($bridgeUpdatedAt !== null) {
+                $newState['updated_at'] = $bridgeUpdatedAt;
+            }
             admin_json_response(array_merge([
                 'ok' => true,
                 'message' => $msg,
                 'changes' => $changes,
+                'file_saved' => $fileSaved,
             ], $newState));
         }
 
