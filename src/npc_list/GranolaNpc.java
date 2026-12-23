@@ -7,6 +7,7 @@ import npc.Npc;
 import player.Player;
 import services.InventoryService;
 import services.Service;
+import services.TaskService;
 import utils.Util;
 
 public class GranolaNpc extends Npc {
@@ -21,6 +22,9 @@ public class GranolaNpc extends Npc {
     @Override
     public void openBaseMenu(Player player) {
         if (canOpenNpc(player)) {
+            if (TaskService.gI().checkDoneTaskTalkNpc(player, this)) {
+                return;
+            }
             this.createOtherMenu(player, MENU_GRANOLA,
                     "Ta là Granola, chiến binh cuối cùng của tộc Cereal.\nQuân đoàn Heeters đang lẩn trốn ở vùng băng giá!\nBạn cần ta giúp gì?",
                     "Triệu hồi\nRồng Cereal",

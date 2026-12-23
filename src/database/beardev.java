@@ -700,6 +700,9 @@ public class beardev {
             dataArray = (JSONArray) JSONValue.parse(rs.getString("data_task"));
             TaskMain taskMain = TaskService.gI().getTaskMainById(player, Byte.parseByte(String.valueOf(dataArray.get(0))));
             taskMain.index = Byte.parseByte(String.valueOf(dataArray.get(1)));
+            if (taskMain.index < 0 || taskMain.index >= taskMain.subTasks.size()) {
+                taskMain.index = 0;
+            }
             taskMain.subTasks.get(taskMain.index).count = Short.parseShort(String.valueOf(dataArray.get(2)));
             if (dataArray.size() > 3) {
                 taskMain.lastTime = Long.parseLong(String.valueOf(dataArray.get(3)));

@@ -18,6 +18,7 @@ import server.Manager;
 import services.OpenPowerService;
 import services.Service;
 import services.SkillService;
+import services.TaskService;
 import services_dungeon.TrainingService;
 import shop.ShopService;
 import skill.Skill;
@@ -41,6 +42,9 @@ public class Whis extends Npc {
     @Override
     public void openBaseMenu(Player player) {
         if (!canOpenNpc(player)) {
+            return;
+        }
+        if (TaskService.gI().checkDoneTaskTalkNpc(player, this)) {
             return;
         }
 

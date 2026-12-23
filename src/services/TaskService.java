@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.net.InetAddress;
 import map.ItemMap;
 import map.Zone;
+import map.service.MapService;
 import mob.Mob;
 import npc.Npc;
 import task.SideTaskTemplate;
@@ -120,6 +121,9 @@ public class TaskService {
         sendTaskMain(player);
         Service.gI().sendThongBao(player, "Nhiệm vụ tiếp theo của bạn là "
                 + player.playerTask.taskMain.subTasks.get(player.playerTask.taskMain.index).name);
+        if (player.nPoint != null) {
+            checkDoneTaskPower(player, player.nPoint.power);
+        }
     }
 
     public void sendUpdateCountSubTask(Player player) {
@@ -147,6 +151,9 @@ public class TaskService {
                 msg.cleanup();
             }
         }
+        if (player.nPoint != null) {
+            checkDoneTaskPower(player, player.nPoint.power);
+        }
     }
 
     public void sendInfoCurrentTask(Player player) {
@@ -171,7 +178,8 @@ public class TaskService {
                         || doneTask(player, ConstTask.TASK_18_5)
                         || doneTask(player, ConstTask.TASK_19_3)
                         || doneTask(player, ConstTask.TASK_20_6)
-                        || doneTask(player, ConstTask.TASK_21_4));
+                        || doneTask(player, ConstTask.TASK_21_4)
+                        || doneTask(player, ConstTask.TASK_29_4));
             }
             case ConstNpc.TRUONG_LAO_GURU -> {
                 return player.gender == ConstPlayer.NAMEC && (doneTask(player, ConstTask.TASK_9_1)
@@ -188,7 +196,8 @@ public class TaskService {
                         || doneTask(player, ConstTask.TASK_18_5)
                         || doneTask(player, ConstTask.TASK_19_3)
                         || doneTask(player, ConstTask.TASK_20_6)
-                        || doneTask(player, ConstTask.TASK_21_4));
+                        || doneTask(player, ConstTask.TASK_21_4)
+                        || doneTask(player, ConstTask.TASK_29_4));
             }
             case ConstNpc.VUA_VEGETA -> {
                 return player.gender == ConstPlayer.XAYDA && (doneTask(player, ConstTask.TASK_9_1)
@@ -205,7 +214,8 @@ public class TaskService {
                         || doneTask(player, ConstTask.TASK_18_5)
                         || doneTask(player, ConstTask.TASK_19_3)
                         || doneTask(player, ConstTask.TASK_20_6)
-                        || doneTask(player, ConstTask.TASK_21_4));
+                        || doneTask(player, ConstTask.TASK_21_4)
+                        || doneTask(player, ConstTask.TASK_29_4));
             }
             case ConstNpc.ONG_GOHAN, ConstNpc.ONG_MOORI, ConstNpc.ONG_PARAGUS -> {
                 return (doneTask(player, ConstTask.TASK_0_2)
@@ -236,7 +246,7 @@ public class TaskService {
                         || doneTask(player, ConstTask.TASK_25_5)
                         || doneTask(player, ConstTask.TASK_26_5)
                         || doneTask(player, ConstTask.TASK_27_5)
-                        || doneTask(player, ConstTask.TASK_28_5));
+                        || doneTask(player, ConstTask.TASK_30_4));
             }
             case ConstNpc.CALICK -> {
                 return doneTask(player, ConstTask.TASK_22_1);
@@ -247,6 +257,19 @@ public class TaskService {
             case ConstNpc.OSIN -> {
                 return doneTask(player, ConstTask.TASK_28_0)
                         || doneTask(player, ConstTask.TASK_28_7);
+            }
+            case ConstNpc.WHIS -> {
+                return doneTask(player, ConstTask.TASK_31_4)
+                        || doneTask(player, ConstTask.TASK_33_5);
+            }
+            case ConstNpc.DR_MYUU -> {
+                return doneTask(player, ConstTask.TASK_32_6);
+            }
+            case ConstNpc.GRANOLA -> {
+                return doneTask(player, ConstTask.TASK_34_6);
+            }
+            case ConstNpc.BARDOCK -> {
+                return doneTask(player, ConstTask.TASK_35_5);
             }
         }
         return false;
@@ -293,6 +316,27 @@ public class TaskService {
             if (power >= 600000L) {
                 doneTask(player, ConstTask.TASK_11_2);
             }
+            if (power >= 20_000_000_000L) {
+                doneTask(player, ConstTask.TASK_29_1);
+            }
+            if (power >= 30_000_000_000L) {
+                doneTask(player, ConstTask.TASK_30_1);
+            }
+            if (power >= 45_000_000_000L) {
+                doneTask(player, ConstTask.TASK_31_1);
+            }
+            if (power >= 60_000_000_000L) {
+                doneTask(player, ConstTask.TASK_32_1);
+            }
+            if (power >= 75_000_000_000L) {
+                doneTask(player, ConstTask.TASK_33_1);
+            }
+            if (power >= 95_000_000_000L) {
+                doneTask(player, ConstTask.TASK_34_0);
+            }
+            if (power >= 110_000_000_000L) {
+                doneTask(player, ConstTask.TASK_35_1);
+            }
         }
     }
 
@@ -337,6 +381,18 @@ public class TaskService {
                     doneTask(player, ConstTask.TASK_26_0);
                 case 103 ->
                     doneTask(player, ConstTask.TASK_27_2);
+                case 105, 106, 107, 108, 109, 110 ->
+                    doneTask(player, ConstTask.TASK_29_0);
+                case 156, 157, 158, 159 ->
+                    doneTask(player, ConstTask.TASK_30_0);
+                case 154 ->
+                    doneTask(player, ConstTask.TASK_31_0);
+                case 166 ->
+                    doneTask(player, ConstTask.TASK_32_0);
+                case 155 ->
+                    doneTask(player, ConstTask.TASK_33_0);
+                case 160, 161, 162, 163 ->
+                    doneTask(player, ConstTask.TASK_35_0);
             }
         }
     }
@@ -368,7 +424,7 @@ public class TaskService {
 
     public void checkDoneTaskNangCS(Player player) {
         if (!player.isBoss && !player.isBot && !player.isPet) {
-            if (player.nPoint.dameg < 35000) {
+            if (player.nPoint.dameg < 10000) {
                 return;
             }
             doneTask(player, ConstTask.TASK_27_0);
@@ -469,6 +525,38 @@ public class TaskService {
                             doneTask(player, ConstTask.TASK_27_4);
                     }
                 }
+                case BossID.COOLER ->
+                    doneTask(player, ConstTask.TASK_29_3);
+                case BossID.BLACK_GOKU ->
+                    doneTask(player, ConstTask.TASK_30_3);
+                case BossID.SSJ_BROLY ->
+                    doneTask(player, ConstTask.TASK_31_3);
+                case BossID.BABY -> {
+                    switch (boss.currentLevel) {
+                        case 0 ->
+                            doneTask(player, ConstTask.TASK_32_3);
+                        case 1 ->
+                            doneTask(player, ConstTask.TASK_32_4);
+                        case 2 ->
+                            doneTask(player, ConstTask.TASK_32_5);
+                    }
+                }
+                case BossID.CUMBER ->
+                    doneTask(player, ConstTask.TASK_33_3);
+                case BossID.FU_NGUC_TU ->
+                    doneTask(player, ConstTask.TASK_33_4);
+                case BossID.HEETER_ELEC ->
+                    doneTask(player, ConstTask.TASK_34_2);
+                case BossID.GAMMA_1, BossID.GAMMA_2 ->
+                    doneTask(player, ConstTask.TASK_34_3);
+                case BossID.CELL_MAX ->
+                    doneTask(player, ConstTask.TASK_34_4);
+                case BossID.BLACK_FIDE ->
+                    doneTask(player, ConstTask.TASK_34_5);
+                case BossID.JANEMBA_BOSS ->
+                    doneTask(player, ConstTask.TASK_35_3);
+                case BossID.DARK_KING_FU ->
+                    doneTask(player, ConstTask.TASK_35_4);
             }
         }
     }
@@ -608,6 +696,32 @@ public class TaskService {
                     doneTask(player, ConstTask.TASK_25_4);
                 case ConstMob.XEN_CON_CAP_8 ->
                     doneTask(player, ConstTask.TASK_26_4);
+            }
+            if (mob.zone != null && mob.zone.map != null) {
+                int mobMapId = mob.zone.map.mapId;
+                if (MapService.gI().isMapCold(mobMapId)) {
+                    doneTask(player, ConstTask.TASK_29_2);
+                    doneTask(player, ConstTask.TASK_31_2);
+                }
+                if (MapService.gI().isMapUpPorata(mobMapId)) {
+                    doneTask(player, ConstTask.TASK_30_2);
+                }
+                if (mobMapId == 164) {
+                    doneTask(player, ConstTask.TASK_31_2);
+                }
+                if (mobMapId == 165) {
+                    doneTask(player, ConstTask.TASK_32_2);
+                    doneTask(player, ConstTask.TASK_34_1);
+                }
+                if (mobMapId == 155) {
+                    doneTask(player, ConstTask.TASK_33_2);
+                }
+                if (mobMapId >= 108 && mobMapId <= 110) {
+                    doneTask(player, ConstTask.TASK_34_1);
+                }
+                if (mobMapId >= 160 && mobMapId <= 163) {
+                    doneTask(player, ConstTask.TASK_35_2);
+                }
             }
         }
     }
@@ -938,9 +1052,8 @@ public class TaskService {
                     break;
                 case ConstTask.TASK_21_4:
                     npcSay(player, ConstTask.NPC_QUY_LAO,
-                            "null\n"
-                            + "null\n"
-                            + "null");
+                            "Xuất sắc! Con đã đánh bại được Fide đại ca rồi!\n"
+                            + "Nhưng nguy hiểm mới đang kéo tới từ tương lai, hãy về nhà nghỉ ngơi rồi tìm gặp Ca Lích nhé!");
                     break;
                 //--------------------------------------------------------------
                 case ConstTask.TASK_22_0:
@@ -1017,7 +1130,7 @@ public class TaskService {
                 //---------------------------------
                 case ConstTask.TASK_27_0:
                     npcSay(player, ConstNpc.THAN_MEO_KARIN,
-                            "Tốt lắm! Bây giờ con hãy tìm cho ta 500 viên capsulue kì bí");
+                            "Tốt lắm! Bây giờ con hãy tìm cho ta 50 viên Capsule kì bí");
                     break;
                 case ConstTask.TASK_27_1:
                     break;
@@ -1053,6 +1166,43 @@ public class TaskService {
                 case ConstTask.TASK_28_6:
                     break;
                 case ConstTask.TASK_28_7:
+                    npcSay(player, ConstNpc.OSIN,
+                            "Tuyệt vời! Cậu đã đẩy lùi thế lực Mabư.\n"
+                            + "Nguồn khí lạnh bất thường đang phát ra từ vùng đất Cold (Cánh đồng tuyết). Hãy tới đó điều tra ngay!");
+                    break;
+                case ConstTask.TASK_29_4:
+                    npcSay(player, ConstTask.NPC_QUY_LAO,
+                            "Con đã hạ gục cả Cooler ở vùng đất lạnh rồi sao!\n"
+                            + "Bây giờ hãy tới 4 bản đồ Thánh Địa rèn luyện và chặn đứng Black Goku đang lộng hành nhé!");
+                    break;
+                case ConstTask.TASK_30_4:
+                    npcSay(player, ConstNpc.BUNMA_TL,
+                            "Cảm ơn cậu đã giải nguy cho tương lai khỏi Black Goku!\n"
+                            + "Whis đang chờ cậu trên Hành tinh Bill để thử thách với Siêu Boss SSJ Broly.");
+                    break;
+                case ConstTask.TASK_31_4:
+                    npcSay(player, ConstNpc.WHIS,
+                            "Khá lắm! Ngươi đã hạ được SSJ Broly rồi đấy.\n"
+                            + "Hãy tới gặp Dr. Myuu và vào Phòng thí nghiệm Myuu dẹp tan Baby 3 dạng!");
+                    break;
+                case ConstTask.TASK_32_6:
+                    npcSay(player, ConstNpc.DR_MYUU,
+                            "Không ngờ ngươi lại khuất phục được cả Super Baby!\n"
+                            + "Mau đến Hành tinh ngục tù đối đầu Cumber và Fu Ngục Tù ngay đi.");
+                    break;
+                case ConstTask.TASK_33_5:
+                    npcSay(player, ConstNpc.WHIS,
+                            "Ấn tượng thật! Cả Cumber lẫn Fu đều đã bại dưới tay ngươi.\n"
+                            + "Quân đoàn Heeters và Căn cứ Red Ribbon đang trỗi dậy — hãy quét sạch chúng rồi báo cho Granola!");
+                    break;
+                case ConstTask.TASK_34_6:
+                    npcSay(player, ConstNpc.GRANOLA,
+                            "Ta thay mặt tộc Cereal cảm ơn ngươi!\n"
+                            + "Thử thách cuối cùng đang chờ ở Khu hang động và Cây Vũ Trụ. Hãy tìm gặp Bardock ngay!");
+                    break;
+                case ConstTask.TASK_35_5:
+                    npcSay(player, ConstNpc.BARDOCK,
+                            "Chiến binh huyền thoại! Ngươi đã hạ gục cả Super Janemba lẫn Dark King Fu và hoàn thành toàn bộ chính tuyến hiện tại!");
                     break;
             }
             InventoryService.gI().sendItemBags(player);
@@ -1113,6 +1263,75 @@ public class TaskService {
             Service.gI().addSMTN(player, (byte) 2, 500L * (player.playerTask.taskMain.id + 1), false);
             player.inventory.gold += (player.playerTask.taskMain.id < 5 && player.playerTask.taskMain.id >= 0) ? 100000 * (player.playerTask.taskMain.id + 1) : 500000;
             Service.gI().sendMoney(player);
+        }
+        int tid = player.playerTask.taskMain.id;
+        long bonusSmtn = 0;
+        int bonusGold = 0;
+        int bonusGem = 0;
+        int bonusThoiVang = 0;
+        switch (tid) {
+            case 25:
+                bonusSmtn = 5_000_000L; bonusGold = 10_000_000; bonusGem = 50;
+                break;
+            case 26:
+                bonusSmtn = 10_000_000L; bonusGold = 20_000_000; bonusGem = 100;
+                break;
+            case 27:
+                bonusSmtn = 20_000_000L; bonusGold = 30_000_000; bonusGem = 150;
+                break;
+            case 28:
+                bonusSmtn = 30_000_000L; bonusGold = 50_000_000; bonusGem = 200; bonusThoiVang = 1;
+                break;
+            case 29:
+                bonusSmtn = 50_000_000L; bonusGold = 100_000_000; bonusGem = 200; bonusThoiVang = 2;
+                break;
+            case 30:
+                bonusSmtn = 100_000_000L; bonusGold = 200_000_000; bonusGem = 300; bonusThoiVang = 3;
+                break;
+            case 31:
+                bonusSmtn = 200_000_000L; bonusGold = 300_000_000; bonusGem = 500; bonusThoiVang = 3;
+                break;
+            case 32:
+                bonusSmtn = 300_000_000L; bonusGold = 500_000_000; bonusGem = 500; bonusThoiVang = 5;
+                break;
+            case 33:
+                bonusSmtn = 500_000_000L; bonusGold = 1_000_000_000; bonusGem = 1_000; bonusThoiVang = 5;
+                break;
+            case 34:
+                bonusSmtn = 1_000_000_000L; bonusGold = 1_000_000_000; bonusGem = 1_500; bonusThoiVang = 8;
+                break;
+            case 35:
+                bonusSmtn = 2_000_000_000L; bonusGold = 2_000_000_000; bonusGem = 2_000; bonusThoiVang = 10;
+                break;
+        }
+        if (bonusSmtn > 0 || bonusGold > 0 || bonusGem > 0 || bonusThoiVang > 0) {
+            if (bonusSmtn > 0) {
+                Service.gI().addSMTN(player, (byte) 2, bonusSmtn, false);
+            }
+            if (bonusGold > 0) {
+                player.inventory.addGold(bonusGold);
+            }
+            if (bonusGem > 0) {
+                player.inventory.gem += bonusGem;
+            }
+            String tvMsg = "";
+            if (bonusThoiVang > 0) {
+                if (InventoryService.gI().getCountEmptyBag(player) > 0) {
+                    Item tv = ItemService.gI().createNewItem((short) 457, bonusThoiVang);
+                    InventoryService.gI().addItemBag(player, tv);
+                    InventoryService.gI().sendItemBags(player);
+                    tvMsg = ", " + bonusThoiVang + " Thỏi vàng";
+                } else {
+                    int fallbackGem = bonusThoiVang * 50;
+                    player.inventory.gem += fallbackGem;
+                    tvMsg = ", +" + fallbackGem + " ngọc (thay Thỏi vàng do đầy hành trang)";
+                }
+            }
+            Service.gI().sendMoney(player);
+            Service.gI().sendThongBao(player, "Thưởng hoàn thành NV " + tid + ": "
+                    + Util.numberToMoney(bonusSmtn) + " SM/TN, "
+                    + Util.numberToMoney(bonusGold) + " vàng, "
+                    + Util.numberToMoney(bonusGem) + " ngọc" + tvMsg);
         }
     }
 
