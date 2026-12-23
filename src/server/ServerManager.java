@@ -298,7 +298,7 @@ public class ServerManager {
         try {
             msg = new Message(120);
             msg.writer().writeByte(1);
-            msg.writer().writeUTF(LINK_WEB == null ? "https://nrobear.vn" : LINK_WEB);
+            msg.writer().writeUTF(LINK_WEB == null ? "https://trathutuoitho.online" : LINK_WEB);
             msg.writer().writeBoolean(session.isAdmin);
             session.sendMessage(msg);
         } catch (Exception ignored) {

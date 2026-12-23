@@ -2890,4 +2890,183 @@ public class BossesData {
             new String[]{"|-1|Không thể nào... Thành cổ của ta..."},
             AppearType.CALL_BY_ANOTHER
     );
+
+    //======================== SPRINT 3 (S2-4): CEREAL / RED RIBBON / CAY VU TRU ========================
+    public static final BossData HEETER_OIL = new BossData(
+            "Heeter Oil",
+            ConstPlayer.XAYDA,
+            new short[]{1479, 1480, 1481, -1, -1, -1},
+            70_000,
+            new int[]{600_000_000},
+            new int[]{108, 109, 110, 152},
+            new int[][]{
+                {Skill.GALICK, 7, 100},
+                {Skill.KAMEJOKO, 7, 1500},
+                {Skill.LIEN_HOAN, 7, 4000}},
+            new String[]{"|-1|Ta là Oil của Quân đoàn Heeters!",
+                "|-1|Khôn hồn thì giao nộp Ngọc Rồng Cereal ra đây!"},
+            new String[]{"|-1|Sức mạnh cơ bắp của ta không thể xem thường!"},
+            new String[]{"|-1|Maki! Lên tiếp đi!"},
+            AppearType.APPEAR_WITH_ANOTHER
+    );
+
+    public static final BossData HEETER_MAKI = new BossData(
+            "Heeter Maki",
+            ConstPlayer.NAMEC,
+            new short[]{1101, 1102, 1103, -1, -1, -1},
+            80_000,
+            new int[]{750_000_000},
+            new int[]{108, 109, 110, 152},
+            new int[][]{
+                {Skill.DRAGON, 7, 100},
+                {Skill.MASENKO, 7, 1500},
+                {Skill.ANTOMIC, 7, 3000}},
+            new String[]{"|-1|Ta là Maki! Ngươi dám đụng vào em trai ta sao?"},
+            new String[]{"|-1|Đừng tưởng thắng được Oil là qua mặt được ta!"},
+            new String[]{"|-1|Gas! Xử lý chúng đi!"},
+            AppearType.APPEAR_WITH_ANOTHER
+    );
+
+    public static final BossData HEETER_GAS = new BossData(
+            "Heeter Gas",
+            ConstPlayer.XAYDA,
+            new short[]{1254, 1255, 1256, -1, -1, -1},
+            110_000,
+            new int[]{1_200_000_000},
+            new int[]{108, 109, 110, 152},
+            new int[][]{
+                {Skill.GALICK, 7, 100},
+                {Skill.KAMEJOKO, 7, 1200},
+                {Skill.TAI_TAO_NANG_LUONG, 7, 30000}},
+            new String[]{"|-1|Ta sẽ trở thành kẻ mạnh nhất vũ trụ!"},
+            new String[]{"|-1|Rồng Cereal sẽ ban sức mạnh cho ta!"},
+            new String[]{"|-1|Anh Elec... xin hãy báo thù cho em..."},
+            AppearType.APPEAR_WITH_ANOTHER
+    );
+
+    public static final BossData HEETER_ELEC = new BossData(
+            "Heeter Elec",
+            ConstPlayer.TRAI_DAT,
+            new short[]{520, 521, 522, -1, -1, -1},
+            125_000,
+            new int[]{1_500_000_000},
+            new int[]{108, 109, 110, 152},
+            new int[][]{
+                {Skill.KAMEJOKO, 7, 1000},
+                {Skill.LIEN_HOAN, 7, 3000},
+                {Skill.THAI_DUONG_HA_SAN, 7, 120000}},
+            new String[]{"|-1|Ta là Elec, thủ lĩnh Quân đoàn Heeters!",
+                "|-1|Mọi tài nguyên của hành tinh Cereal đều thuộc về ta!"},
+            new String[]{"|-1|Lên đi các em! Cho chúng biết tay!"},
+            new String[]{"|-1|Không thể nào... Đế chế Heeters sụp đổ rồi sao..."},
+            REST_15_M,
+            new int[]{BossID.HEETER_OIL, BossID.HEETER_MAKI, BossID.HEETER_GAS}
+    );
+
+    public static final BossData GAMMA_1 = new BossData(
+            "Gamma 1",
+            ConstPlayer.TRAI_DAT,
+            new short[]{876, 877, 878, -1, -1, -1},
+            95_000,
+            new int[]{1_000_000_000},
+            new int[]{166},
+            new int[][]{
+                {Skill.KAMEJOKO, 7, 1200},
+                {Skill.LIEN_HOAN, 7, 2500},
+                {Skill.KHIEN_NANG_LUONG, 7, 180000}},
+            new String[]{"|-1|Ta là Siêu anh hùng Gamma 1 của Căn cứ Red Ribbon!"},
+            new String[]{"|-1|Gamma 2! Phối hợp tấn công!"},
+            new String[]{"|-1|Nhiêm vụ... thất bại..."},
+            REST_15_M,
+            new int[]{BossID.GAMMA_2}
+    );
+
+    public static final BossData GAMMA_2 = new BossData(
+            "Gamma 2",
+            ConstPlayer.TRAI_DAT,
+            new short[]{1485, 1486, 1487, -1, -1, -1},
+            95_000,
+            new int[]{1_000_000_000},
+            new int[]{166},
+            new int[][]{
+                {Skill.GALICK, 7, 100},
+                {Skill.ANTOMIC, 7, 1200},
+                {Skill.THAI_DUONG_HA_SAN, 7, 180000}},
+            new String[]{"|-1|Ta là Siêu anh hùng Gamma 2!"},
+            new String[]{"|-1|Hãy đón nhận công lý Red Ribbon!"},
+            new String[]{"|-1|Xin lỗi... anh Gamma 1..."},
+            AppearType.APPEAR_WITH_ANOTHER
+    );
+
+    public static final BossData CELL_MAX = new BossData(
+            "Cell Max",
+            ConstPlayer.XAYDA,
+            new short[]{1898, 1899, 1900, -1, -1, -1},
+            140_000,
+            new int[]{2_000_000_000},
+            new int[]{151, 165},
+            new int[][]{
+                {Skill.GALICK, 7, 100},
+                {Skill.KAMEJOKO, 7, 1000},
+                {Skill.LIEN_HOAN, 7, 2000},
+                {Skill.KHIEN_NANG_LUONG, 7, 180000}},
+            new String[]{"|-1|GRAAAOO!! CELL MAX TÁI SINH!!"},
+            new String[]{"|-1|Hủy diệt toàn bộ hành tinh này!"},
+            new String[]{"|-1|GRAAAOO..."},
+            REST_15_M
+    );
+
+    public static final BossData BLACK_FIDE = new BossData(
+            "Black Fide",
+            ConstPlayer.XAYDA,
+            new short[]{502, 503, 504, -1, -1, -1},
+            150_000,
+            new int[]{2_000_000_000},
+            new int[]{151, 165},
+            new int[][]{
+                {Skill.GALICK, 7, 100},
+                {Skill.ANTOMIC, 7, 1000},
+                {Skill.LIEN_HOAN, 7, 2000},
+                {Skill.THAI_DUONG_HA_SAN, 7, 180000}},
+            new String[]{"|-1|Ho ho ho! Ta là Black Fide tối thượng!"},
+            new String[]{"|-1|Mười năm khổ luyện chỉ để nghiền nát các ngươi!"},
+            new String[]{"|-1|Không thể nào... lần nữa sao..."},
+            REST_15_M
+    );
+
+    public static final BossData JANEMBA_BOSS = new BossData(
+            "Super Janemba",
+            ConstPlayer.XAYDA,
+            new short[]{1659, 1660, 1661, -1, -1, -1},
+            110_000,
+            new int[]{1_200_000_000},
+            new int[]{161, 162, 163},
+            new int[][]{
+                {Skill.GALICK, 7, 100},
+                {Skill.MASENKO, 7, 1200},
+                {Skill.LIEN_HOAN, 7, 3000}},
+            new String[]{"|-1|Janemba! Janemba! Khe nứt Địa ngục đã mở!"},
+            new String[]{"|-1|Ta sẽ xé toạc không gian Cây Vũ Trụ!"},
+            new String[]{"|-1|Janem...ba..."},
+            REST_15_M
+    );
+
+    public static final BossData DARK_KING_FU = new BossData(
+            "Dark King Fu",
+            ConstPlayer.XAYDA,
+            new short[]{903, 904, 905, -1, -1, -1},
+            160_000,
+            new int[]{2_000_000_000},
+            new int[]{163},
+            new int[][]{
+                {Skill.GALICK, 7, 100},
+                {Skill.KAMEJOKO, 7, 1000},
+                {Skill.LIEN_HOAN, 7, 2000},
+                {Skill.KHIEN_NANG_LUONG, 7, 150000},
+                {Skill.THAI_DUONG_HA_SAN, 7, 180000}},
+            new String[]{"|-1|Ta là Dark King Fu — Vua của Cây Vũ Trụ!"},
+            new String[]{"|-1|Khiên 3 Hành Tinh của ta bất khả xâm phạm!"},
+            new String[]{"|-1|Thí nghiệm... vẫn chưa kết thúc..."},
+            REST_20_M
+    );
 }

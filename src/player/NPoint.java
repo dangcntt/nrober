@@ -916,6 +916,23 @@ public class NPoint {
             hpMax += (hpMax * 5L / 100L);
         }
 
+        // Buff Rồng Cereal (+50% HP trong 60 phút)
+        if (this.player.isPl() && this.player.lastTimeBuffCereal > 0
+                && !Util.canDoWithTime(this.player.lastTimeBuffCereal, 3_600_000L)) {
+            hpMax += (hpMax * 50L / 100L);
+        }
+
+        // Cải trang Red Ribbon (1600 Xên nhí / 629 Fide vàng) mạnh dần theo point_sukien1 (tối đa +20%)
+        if (this.player.isPl() && this.player.inventory != null && this.player.inventory.itemsBody.size() > 5) {
+            Item ct = this.player.inventory.itemsBody.get(5);
+            if (ct != null && ct.isNotNullItem() && (ct.template.id == 1600 || ct.template.id == 629)) {
+                int rrBonus = Math.min(20, Math.max(0, this.player.point_sukien1));
+                if (rrBonus > 0) {
+                    hpMax += (hpMax * rrBonus / 100L);
+                }
+            }
+        }
+
         if (hpMax > 2_147_483_647) {
             hpMax = 2_147_483_647;
         }
@@ -1019,6 +1036,23 @@ public class NPoint {
         // Xử lý full set +10 (áp dụng cho cả sư phụ và đệ tử)
         if (this.player.setClothes != null && this.player.setClothes.isFullPlus10) {
             mpMax += (mpMax * 5L / 100L);
+        }
+
+        // Buff Rồng Cereal (+50% KI trong 60 phút)
+        if (this.player.isPl() && this.player.lastTimeBuffCereal > 0
+                && !Util.canDoWithTime(this.player.lastTimeBuffCereal, 3_600_000L)) {
+            mpMax += (mpMax * 50L / 100L);
+        }
+
+        // Cải trang Red Ribbon (1600 Xên nhí / 629 Fide vàng) mạnh dần theo point_sukien1 (tối đa +20%)
+        if (this.player.isPl() && this.player.inventory != null && this.player.inventory.itemsBody.size() > 5) {
+            Item ct = this.player.inventory.itemsBody.get(5);
+            if (ct != null && ct.isNotNullItem() && (ct.template.id == 1600 || ct.template.id == 629)) {
+                int rrBonus = Math.min(20, Math.max(0, this.player.point_sukien1));
+                if (rrBonus > 0) {
+                    mpMax += (mpMax * rrBonus / 100L);
+                }
+            }
         }
 
         if (mpMax
@@ -1197,6 +1231,29 @@ public class NPoint {
         // Xử lý full set +10 (áp dụng cho cả sư phụ và đệ tử)
         if (this.player.setClothes != null && this.player.setClothes.isFullPlus10) {
             dame += (dame * 5L / 100L);
+        }
+
+        // Buff Rồng Cereal (+50% Sức đánh trong 60 phút)
+        if (this.player.isPl() && this.player.lastTimeBuffCereal > 0
+                && !Util.canDoWithTime(this.player.lastTimeBuffCereal, 3_600_000L)) {
+            dame += (dame * 50L / 100L);
+        }
+
+        // Buff Đậu Vàng (+5% Sức đánh trong 10 giây)
+        if (this.player.isPl() && this.player.lastTimeBuffGoldenPea > 0
+                && !Util.canDoWithTime(this.player.lastTimeBuffGoldenPea, 10_000L)) {
+            dame += (dame * 5L / 100L);
+        }
+
+        // Cải trang Red Ribbon (1600 Xên nhí / 629 Fide vàng) mạnh dần theo point_sukien1 (tối đa +20%)
+        if (this.player.isPl() && this.player.inventory != null && this.player.inventory.itemsBody.size() > 5) {
+            Item ct = this.player.inventory.itemsBody.get(5);
+            if (ct != null && ct.isNotNullItem() && (ct.template.id == 1600 || ct.template.id == 629)) {
+                int rrBonus = Math.min(20, Math.max(0, this.player.point_sukien1));
+                if (rrBonus > 0) {
+                    dame += (dame * rrBonus / 100L);
+                }
+            }
         }
 
         if (dame > 2_147_483_647) {

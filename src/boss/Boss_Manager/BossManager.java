@@ -103,6 +103,16 @@ import boss.Boss_mini.MatTroi;
 import boss.Broly.SSJBroly;
 import boss.cumber.Cumber;
 import boss.cumber.FuNgucTu;
+import boss.cay_vu_tru.BossJanemba;
+import boss.cay_vu_tru.DarkKingFu;
+import boss.heeters.HeeterElec;
+import boss.heeters.HeeterGas;
+import boss.heeters.HeeterMaki;
+import boss.heeters.HeeterOil;
+import boss.red_ribbon.BlackFide;
+import boss.red_ribbon.CellMax;
+import boss.red_ribbon.Gamma1;
+import boss.red_ribbon.Gamma2;
 import boss.event_noel.ChiChiTuanLoc;
 import boss.event_noel.GokuSanta;
 import boss.event_trung_thu.ThoDaiCa;
@@ -160,6 +170,12 @@ public class BossManager implements Runnable {
         this.createBoss(BossID.CUMBER);
         this.createBoss(BossID.SSJ_BROLY, 1);
         this.createBoss(BossID.FU_NGUC_TU, 1);
+        this.createBoss(BossID.HEETER_ELEC, 1);
+        this.createBoss(BossID.GAMMA_1, 1);
+        this.createBoss(BossID.CELL_MAX, 1);
+        this.createBoss(BossID.BLACK_FIDE, 1);
+        this.createBoss(BossID.JANEMBA_BOSS, 1);
+        this.createBoss(BossID.DARK_KING_FU, 1);
         this.createBoss(BossID.COOLER, 1);
         this.createBoss(BossID.BLACK_GOKU, 2);
         this.createBoss(BossID.GOLDEN_FRIEZA, 1);
@@ -366,6 +382,26 @@ public class BossManager implements Runnable {
                     new SSJBroly();
                 case BossID.FU_NGUC_TU ->
                     new FuNgucTu();
+                case BossID.HEETER_ELEC ->
+                    new HeeterElec();
+                case BossID.HEETER_OIL ->
+                    new HeeterOil();
+                case BossID.HEETER_MAKI ->
+                    new HeeterMaki();
+                case BossID.HEETER_GAS ->
+                    new HeeterGas();
+                case BossID.GAMMA_1 ->
+                    new Gamma1();
+                case BossID.GAMMA_2 ->
+                    new Gamma2();
+                case BossID.CELL_MAX ->
+                    new CellMax();
+                case BossID.BLACK_FIDE ->
+                    new BlackFide();
+                case BossID.JANEMBA_BOSS ->
+                    new BossJanemba();
+                case BossID.DARK_KING_FU ->
+                    new DarkKingFu();
                 case BossID.GOKU_SANTA ->
                     new GokuSanta();
                 case BossID.CHI_CHI_TUAN_LOC ->

@@ -6,11 +6,15 @@ import clan.ClanMember;
 import consts.ConstNpc;
 import consts.ConstPlayer;
 import consts.ConstTask;
+import item.Item;
+import item.Item.ItemOption;
 import java.util.ArrayList;
 import npc.Npc;
 import player.Player;
 import server.Client;
 import services.ClanService;
+import services.InventoryService;
+import services.ItemService;
 import map.service.NpcService;
 import services.Service;
 import services.TaskService;
@@ -25,6 +29,8 @@ import utils.Util;
  */
 
 public class DrDrief extends Npc {
+
+    private static final int MENU_RED_RIBBON = 598;
 
     public DrDrief(int mapId, int status, int cx, int cy, int tempId, int avartar) {
         super(mapId, status, cx, cy, tempId, avartar);
@@ -58,7 +64,7 @@ public class DrDrief extends Npc {
                 } else {
                     this.createOtherMenu(pl, ConstNpc.BASE_MENU,
                             "Tàu Vũ Trụ của ta có thể đưa cậu đến hành tinh khác chỉ trong 3 giây. Cậu muốn đi đâu?",
-                            "Đến\nNamếc", "Đến\nXayda", "Siêu thị");
+                            "Đến\nNamếc", "Đến\nXayda", "Siêu thị", "Đổi quà\nRed Ribbon");
                 }
             }
         }
@@ -218,8 +224,57 @@ public class DrDrief extends Npc {
                         ChangeMapService.gI().changeMapBySpaceShip(player, 26, -1, -1);
                     case 2 ->
                         ChangeMapService.gI().changeMapBySpaceShip(player, 84, -1, -1);
+                    case 3 ->
+                        this.createOtherMenu(player, MENU_RED_RIBBON,
+                                "Điểm Red Ribbon / Heeters của bạn: " + player.point_sukien1
+                                + "\nCải trang Xên nhí & Fide vàng tự tăng +1% HP/KI/SĐ mỗi điểm (tối đa +20%).",
+                                "Đổi CT\nXên nhí\n(20 điểm)",
+                                "Đổi CT\nFide vàng\n(20 điểm)",
+                                "2 Thỏi vàng\n(5 điểm)",
+                                "Đóng");
+                }
+            } else if (player.idMark.getIndexMenu() == MENU_RED_RIBBON) {
+                switch (select) {
+                    case 0 -> exchangeRedRibbonCostume(player, (short) 1600, "CT Xên nhí", 20);
+                    case 1 -> exchangeRedRibbonCostume(player, (short) 629, "CT Fide vàng", 20);
+                    case 2 -> {
+                        if (player.point_sukien1 < 5) {
+                            Service.gI().sendThongBao(player, "Cần ít nhất 5 điểm Red Ribbon!");
+                            return;
+                        }
+                        if (InventoryService.gI().getCountEmptyBag(player) <= 0) {
+                            Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống!");
+                            return;
+                        }
+                        player.point_sukien1 -= 5;
+                        Item tv = ItemService.gI().createNewItem((short) 457, 2);
+                        InventoryService.gI().addItemBag(player, tv);
+                        InventoryService.gI().sendItemBags(player);
+                        Service.gI().sendThongBao(player, "Đã đổi 2 Thỏi vàng!");
+                    }
+                    default -> {
+                    }
                 }
             }
         }
+    }
+
+    private void exchangeRedRibbonCostume(Player player, short itemId, String label, int cost) {
+        if (player.point_sukien1 < cost) {
+            Service.gI().sendThongBao(player, "Cần ít nhất " + cost + " điểm Red Ribbon!");
+            return;
+        }
+        if (InventoryService.gI().getCountEmptyBag(player) <= 0) {
+            Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống!");
+            return;
+        }
+        player.point_sukien1 -= cost;
+        Item ct = ItemService.gI().createNewItem(itemId);
+        ct.itemOptions.add(new ItemOption(50, 20));
+        ct.itemOptions.add(new ItemOption(77, 20));
+        ct.itemOptions.add(new ItemOption(103, 20));
+        InventoryService.gI().addItemBag(player, ct);
+        InventoryService.gI().sendItemBags(player);
+        Service.gI().sendThongBao(player, "Đã nhận " + label + " vĩnh viễn!");
     }
 }

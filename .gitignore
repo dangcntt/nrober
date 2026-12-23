@@ -1,0 +1,10 @@
+# NetBeans build output (avoid stale .class conflicts on VPS git pull)
+build/
+nbproject/private/
+
+# Runtime & patch artifacts
+*.log
+*.bak
+patch_sources.txt
+build_patch/
+event_config.properties.bak

@@ -28,6 +28,7 @@ import npc_list.MrPoPo;
 import npc_list.Bill;
 import npc_list.Rong6Sao;
 import npc_list.Bardock;
+import npc_list.GranolaNpc;
 import npc_list.Uron;
 import npc_list.VuaVegeta;
 import npc_list.GokuSSJ;
@@ -241,6 +242,8 @@ public class NpcFactory {
                     new OngGiaNoelNpc(mapId, status, cx, cy, tempId, avatar);
                 case ConstNpc.CAY_THONG_NOEL ->
                     new CayThongNoelNpc(mapId, status, cx, cy, tempId, avatar);
+                case ConstNpc.GRANOLA ->
+                    new GranolaNpc(mapId, status, cx, cy, tempId, avatar);
                 default ->
                     new Npc(mapId, status, cx, cy, tempId, avatar) {
                         @Override

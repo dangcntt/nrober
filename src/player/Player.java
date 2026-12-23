@@ -102,6 +102,10 @@ public class Player implements Runnable {
     public int point_sukien;
     public int point_sukien1;
     public int point_sukien2;
+    public long lastTimeBuffCereal;
+    public long lastTimeBuffGoldenPea;
+    public int goldenPeaCount = 5;
+    public long lastTimeGoldenPea = System.currentTimeMillis();
     public int thachdauwhis = 0;
     public int DuaHau;
     public int point_vuahung;

@@ -205,4 +205,16 @@ public class BossID {
     public static final int THO_DAI_CA_BOSS = -934;
     public static final int TUONG_GIU_THANH = -935;
     public static final int CHUA_TE_THANH_CO = -936;
+
+    //========================SPRINT 3 (S2-4) BOSSES========================
+    public static final int HEETER_ELEC = -940;
+    public static final int HEETER_OIL = -941;
+    public static final int HEETER_MAKI = -942;
+    public static final int HEETER_GAS = -943;
+    public static final int GAMMA_1 = -944;
+    public static final int GAMMA_2 = -945;
+    public static final int CELL_MAX = -946;
+    public static final int BLACK_FIDE = -947;
+    public static final int JANEMBA_BOSS = -948;
+    public static final int DARK_KING_FU = -949;
 }
