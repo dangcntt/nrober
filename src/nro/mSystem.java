@@ -151,7 +151,17 @@ public final class mSystem {
          Session_ME.gI2().c();
          ServerListScreen.isWait = false;
          if (Controller.isLoadingData) {
-            GameCanvas.startOK(mResources.pls_restart_game_error, 8885, (Object)null);
+            Controller.isLoadingData = false;
+            ServerListScreen.stopDownload = true;
+            ServerListScreen.s = false;
+            ServerListScreen.demPercent = 0;
+            ServerListScreen.percent = 0;
+            Char.isLoadingMap = false;
+            if (var0) {
+               ServerListScreen.t = 0;
+            }
+
+            GameCanvas.startOK(mResources.maychutathoacmatsong, 8883, (Object)null);
          } else {
             LoginScr.isContinueToLogin = false;
             if (GameCanvas.loginScr != null) {
@@ -183,8 +193,17 @@ public final class mSystem {
       Session_ME.gI().c();
       Session_ME.gI2().c();
       if (Controller.isLoadingData) {
-         GameCanvas.instance.resetToLoginScrz();
-         GameCanvas.startOK(mResources.pls_restart_game_error, 8885, (Object)null);
+         Controller.isLoadingData = false;
+         ServerListScreen.stopDownload = true;
+         ServerListScreen.s = false;
+         ServerListScreen.demPercent = 0;
+         ServerListScreen.percent = 0;
+         Char.isLoadingMap = false;
+         if (var0) {
+            ServerListScreen.t = 0;
+         }
+
+         GameCanvas.startOK(mResources.maychutathoacmatsong, 8883, (Object)null);
       } else {
          if (GameCanvas.currentScreen != GameCanvas.serverScreen) {
             GameCanvas.startOKDlg(mResources.maychutathoacmatsong);

@@ -730,10 +730,18 @@ public final class Controller implements IMessageHandler {
                }
             case -92:
                mSystem.typeClient = msg.reader().readByte();
-               Rms.clearAll();
-               Rms.saveRMSInt("clienttype", mSystem.typeClient);
-               Rms.saveRMSInt("lastZoomlevel", mGraphics.zoomLevel);
-               GameCanvas.startOK(mResources.plsRestartGame, 8885, (Object)null);
+               int prevClientType = Rms.loadRMSInt("clienttype");
+               String curResVer = Rms.loadRMSString("ResVersion");
+               boolean hasResVer = curResVer != null && !curResVer.equals("");
+               if (hasResVer && prevClientType != -1 && prevClientType != mSystem.typeClient) {
+                  Rms.clearAll();
+                  Rms.saveRMSInt("clienttype", mSystem.typeClient);
+                  Rms.saveRMSInt("lastZoomlevel", mGraphics.zoomLevel);
+                  GameCanvas.startOK(mResources.plsRestartGame, 8885, (Object)null);
+               } else {
+                  Rms.saveRMSInt("clienttype", mSystem.typeClient);
+                  Rms.saveRMSInt("lastZoomlevel", mGraphics.zoomLevel);
+               }
                break;
             case -91:
                mobId3 = msg.reader().readByte();
@@ -1278,7 +1286,14 @@ public final class Controller implements IMessageHandler {
                }
 
                if (var2 == 1) {
+                  ServerListScreen.demPercent = 0;
+                  ServerListScreen.percent = 0;
+                  ServerListScreen.bigOk = false;
+                  isLoadingData = true;
                   ServerListScreen.nBig = msg.reader().readShort();
+                  if (ServerListScreen.nBig < 1) {
+                     ServerListScreen.nBig = 1;
+                  }
                   Service.gI().getResource((byte)2, (MyVector)null);
                }
 
@@ -1288,19 +1303,30 @@ public final class Controller implements IMessageHandler {
                      GameCanvas.endDlg();
                      var4 = Res.a(msg.reader().readUTF(), "/", 0);
                      String var262 = "x" + mGraphics.zoomLevel + var4[var4.length - 1];
-                     byte[] var265 = new byte[var6 = msg.reader().readInt()];
-                     msg.reader().read(var265, 0, var6);
-                     Res.outz("path save= " + var262 + " data save lent= " + var265.length + " === " + ServerListScreen.percent + "% " + ServerListScreen.nBig);
-                     Rms.saveRMS(var262, var265);
-                     ServerListScreen.percent = ++ServerListScreen.demPercent * 100 / ServerListScreen.nBig;
+                     var6 = msg.reader().readInt();
+                     if (var6 < 0) {
+                        Res.outz("CMD -74 invalid len for " + var262 + ": " + var6);
+                     } else {
+                        byte[] var265 = new byte[var6];
+                        msg.reader().read(var265, 0, var6);
+                        Res.outz("path save= " + var262 + " data save lent= " + var265.length + " === " + ServerListScreen.percent + "% " + ServerListScreen.nBig);
+                        Rms.saveRMS(var262, var265);
+                        ++ServerListScreen.demPercent;
+                        if (ServerListScreen.nBig > 0) {
+                           int calcPct = ServerListScreen.demPercent * 100 / ServerListScreen.nBig;
+                           ServerListScreen.percent = calcPct > 99 ? 99 : calcPct;
+                        }
+                     }
                      if (mSystem.typeClient != 5) {
                      }
                   } catch (Exception e) {
-                     GameCanvas.startOK(mResources.pls_restart_game_error, 8885, (Object)null);
+                     Res.outz("CMD -74 file save failed: " + e.toString());
                   }
                }
 
                if (var2 == 3) {
+                  ServerListScreen.percent = 100;
+                  ServerListScreen.bigOk = true;
                   isLoadingData = false;
                   var3 = msg.reader().readInt();
                   Res.outz("last version= " + var3);
@@ -1310,7 +1336,6 @@ public final class Controller implements IMessageHandler {
                   SplashScr.imgLogo = null;
                   SmallImage.loadBigRMS();
                   System.gc();
-                  ServerListScreen.bigOk = true;
                   ServerListScreen.loadScreen = true;
                   GameScr.gI().loadGameScr();
                   if (GameCanvas.currentScreen != GameCanvas.loginScr) {

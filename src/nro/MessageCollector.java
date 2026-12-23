@@ -56,6 +56,10 @@ final class MessageCollector implements Runnable {
                      }
                   }
 
+                  if (var6 < var3) {
+                     break label128;
+                  }
+
                   if (var1.a.j) {
                      for(var7 = 0; var7 < var11.length; ++var7) {
                         var11[var7] = Session_ME.a(var1.a, var11[var7]);
@@ -67,7 +71,12 @@ final class MessageCollector implements Runnable {
                   var1 = this;
                   var3 = Session_ME.a(this.a, this.a.a.readByte()) + 128;
                   int var4 = Session_ME.a(this.a, this.a.a.readByte()) + 128;
-                  var11 = new byte[var3 += (Session_ME.a(this.a, this.a.a.readByte()) + 128 << 8) + var4 << 8];
+                  var3 += (Session_ME.a(this.a, this.a.a.readByte()) + 128 << 8) + var4 << 8;
+                  if (var3 < 0 || var3 > 16777215) {
+                     break label128;
+                  }
+
+                  var11 = new byte[var3];
                   var5 = 0;
                   var6 = 0;
 
@@ -79,6 +88,10 @@ final class MessageCollector implements Runnable {
                         var7 = Session_ME.gI().i + Session_ME.gI().h;
                         var1.a.m = var7 / 1024 + "." + var7 % 1024 / 102 + "Kb";
                      }
+                  }
+
+                  if (var6 < var3) {
+                     break label128;
                   }
 
                   if (var1.a.j) {

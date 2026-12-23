@@ -350,7 +350,7 @@ public final class ServerListScreen extends mScreen implements IActionListener {
       }
 
       ++GameScr.cmx;
-      if (!loadScreen && (bigOk || percent == 100)) {
+      if (!loadScreen && bigOk) {
          I = null;
       }
 
@@ -873,6 +873,8 @@ public final class ServerListScreen extends mScreen implements IActionListener {
       GameScr.cmy = 0;
       this.k();
       loadScreen = false;
+      stopDownload = false;
+      Controller.isLoadingData = false;
       percent = 0;
       bigOk = false;
       s = false;

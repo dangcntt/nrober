@@ -2413,6 +2413,27 @@ public final class GameCanvas extends TCanvas implements IActionListener {
             ServerListScreen.v = false;
             ServerListScreen.k = 0;
             return;
+         case 8883:
+            currentDialog = null;
+            InfoDlg.hide();
+            Controller.isLoadingData = false;
+            ServerListScreen.stopDownload = false;
+            ServerListScreen.s = false;
+            ServerListScreen.demPercent = 0;
+            ServerListScreen.percent = 0;
+            ServerListScreen.bigOk = false;
+            ServerListScreen.loadScreen = false;
+            if (serverScreen == null) {
+               serverScreen = new ServerListScreen();
+            }
+
+            if (!Session_ME.gI().isConnected()) {
+               serverScreen.switchToMe();
+               connect();
+            } else {
+               serverScreen.show2();
+            }
+            return;
          case 8884:
             currentDialog = null;
             InfoDlg.hide();
