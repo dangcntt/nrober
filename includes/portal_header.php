@@ -47,9 +47,16 @@ if (!function_exists('nro_dragon_badge')) {
   <meta name="description"
     content="Website chính thức của Chú Bé Rồng Online - <?= e(SERVER_NAME) ?> – Game nhập vai trực tuyến trên máy tính và điện thoại.">
   <meta name="robots" content="INDEX,FOLLOW">
+  <?php
+    $__reqPath = (string)(parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
+    $__canonicalUrl = rtrim((string)SITE_BASE_URL, '/') . ($__reqPath[0] === '/' ? $__reqPath : ('/' . $__reqPath));
+    $__ogImageUrl = rtrim((string)SITE_BASE_URL, '/') . '/images/banerNoel.png';
+  ?>
+  <link rel="canonical" href="<?= e($__canonicalUrl) ?>">
+  <meta property="og:url" content="<?= e($__canonicalUrl) ?>">
   <meta property="og:title" content="<?= e($pageTitle) ?>">
   <meta property="og:description" content="Game 7 Viên Ngọc Rồng trực tuyến trên PC và điện thoại.">
-  <meta property="og:image" content="<?= $assetPrefix ?>images/banerNoel.png">
+  <meta property="og:image" content="<?= e($__ogImageUrl) ?>">
   <link rel="apple-touch-icon" href="<?= $assetPrefix ?>images/favicon-48x48.ico">
   <link rel="icon" href="<?= $assetPrefix ?>images/favicon-48x48.ico" type="image/x-icon">
   <link rel="shortcut icon" href="<?= $assetPrefix ?>images/favicon-48x48.ico" type="image/x-icon">

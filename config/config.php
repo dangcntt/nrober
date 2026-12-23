@@ -5,11 +5,26 @@ if (!defined('APP_INIT')) {
 }
 
 // =========================================================================
-// CHỈ CẦN ĐỔI 1 BIẾN NÀY: 'local' (máy dev) hoặc 'prod' (VPS thật)
+// CHỈ CẦN ĐỔI 1 BIẾN NÀY: 'auto' (tự nhận diện theo domain), 'local' hoặc 'prod'
 // Hoặc đặt biến môi trường APP_ENV=prod trên VPS / Docker
 // =========================================================================
+$__rawHost = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
+$__hostNoPort = preg_replace('/:\d+$/', '', $__rawHost);
+$__isHttps = (
+    (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ||
+    (!empty($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443) ||
+    strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https' ||
+    str_contains((string)($_SERVER['HTTP_CF_VISITOR'] ?? ''), '"scheme":"https"')
+);
+$__prodHosts = ['trathutuoitho.online', 'www.trathutuoitho.online', '163.227.231.243'];
+
 if (!defined('APP_ENV')) {
-    define('APP_ENV', strtolower(getenv('APP_ENV') ?: 'local'));
+    $__envRaw = strtolower(trim((string)(getenv('APP_ENV') ?: 'auto')));
+    if ($__envRaw === 'auto' || $__envRaw === '') {
+        define('APP_ENV', in_array($__hostNoPort, $__prodHosts, true) ? 'prod' : 'local');
+    } else {
+        define('APP_ENV', $__envRaw);
+    }
 }
 
 // Cho phép ghi đè mật khẩu DB, secret, STK ngân hàng / MoMo ngoài Git
@@ -32,6 +47,8 @@ $__detectProdIconDir = static function (): string {
     return dirname(__DIR__, 2) . '/data/icon';
 };
 
+$__prodScheme = $__isHttps ? 'https' : 'http';
+
 $ENV_PROFILES = [
     'local' => [
         'DB_HOST' => '127.0.0.1',
@@ -39,6 +56,7 @@ $ENV_PROFILES = [
         'DB_NAME' => 'nro',
         'DB_USER' => 'root',
         'DB_PASS' => '',
+        'SITE_DOMAIN' => '127.0.0.1',
         'SITE_BASE_URL' => 'http://127.0.0.1:8080',
         'SERVER_PUBLIC_IP' => '127.0.0.1',
         'SERVER_GAME_PORT' => 14445,
@@ -64,8 +82,9 @@ $ENV_PROFILES = [
         'DB_NAME' => 'nro',
         'DB_USER' => 'root',
         'DB_PASS' => '',
-        'SITE_BASE_URL' => 'https://nrobear.vn',
-        'SERVER_PUBLIC_IP' => '36.50.135.16',
+        'SITE_DOMAIN' => 'trathutuoitho.online',
+        'SITE_BASE_URL' => $__prodScheme . '://trathutuoitho.online',
+        'SERVER_PUBLIC_IP' => '163.227.231.243',
         'SERVER_GAME_PORT' => 14445,
         'JAVA_BRIDGE_URL' => 'http://127.0.0.1:18080',
         'JAVA_BRIDGE_SECRET' => 'NROBEAR_LIVE_BRIDGE_2026_K9X7Q2M4',
@@ -105,7 +124,7 @@ foreach ($__activeProfile as $__key => $__defaultVal) {
         define($__key, $__defaultVal);
     }
 }
-unset($__detectProdIconDir, $ENV_PROFILES, $__activeProfile, $__key, $__defaultVal, $__envVal);
+unset($__rawHost, $__hostNoPort, $__isHttps, $__prodHosts, $__envRaw, $__prodScheme, $__detectProdIconDir, $ENV_PROFILES, $__activeProfile, $__key, $__defaultVal, $__envVal);
 
 if (!defined('DB_CHARSET')) {
     define('DB_CHARSET', 'utf8mb4');

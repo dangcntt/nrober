@@ -30,6 +30,7 @@ $adminId = (int)$currentUser['id'];
       </a>
 
       <nav class="nav-list" aria-label="Phân hệ quản trị">
+        <div class="nav-group-label">Vận Hành</div>
         <button type="button" class="nav-btn is-active" data-view="overview">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
           <span>Tổng Quan &amp; Live Ops</span>
@@ -38,10 +39,16 @@ $adminId = (int)$currentUser['id'];
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>
           <span>Quản Lý Boss &amp; Kéo Map</span>
         </button>
-        <button type="button" class="nav-btn" data-view="events">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-          <span>Sự Kiện &amp; Danh Hiệu</span>
+        <button type="button" class="nav-btn" data-view="bots">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8.01" y2="16"/><line x1="16" y1="16" x2="16.01" y2="16"/></svg>
+          <span>Bot Ảo Live</span>
         </button>
+        <button type="button" class="nav-btn" data-view="ops">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Vận Hành, Tỉ Giá &amp; Bài Viết</span>
+        </button>
+
+        <div class="nav-group-label">Người Chơi &amp; Kinh Tế</div>
         <button type="button" class="nav-btn" data-view="push">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
           <span>Push Đồ Live</span>
@@ -54,17 +61,49 @@ $adminId = (int)$currentUser['id'];
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
           <span>Tài Khoản &amp; Quyền</span>
         </button>
+        <button type="button" class="nav-btn" data-view="clans">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+          <span>Bang Hội</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="market">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+          <span>Chợ Ký Gửi &amp; Log GD</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="topups">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+          <span>Nạp Tiền &amp; Webhook</span>
+        </button>
         <button type="button" class="nav-btn" data-view="scan">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <span>Quét &amp; Thu Hồi Đồ</span>
+        </button>
+
+        <div class="nav-group-label">Sự Kiện &amp; Quà</div>
+        <button type="button" class="nav-btn" data-view="events">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          <span>Sự Kiện &amp; Danh Hiệu</span>
         </button>
         <button type="button" class="nav-btn" data-view="giftcodes">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/></svg>
           <span>Giftcode</span>
         </button>
-        <button type="button" class="nav-btn" data-view="topups">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-          <span>Nạp Tiền &amp; Webhook</span>
+
+        <div class="nav-group-label">Dữ Liệu Game</div>
+        <button type="button" class="nav-btn" data-view="shops">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l2-5h14l2 5"/><path d="M3 9v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9"/><path d="M9 21V13h6v8"/></svg>
+          <span>Cửa Hàng NPC Shop</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="maps">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+          <span>Bản Đồ Map</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="items">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+          <span>Vật Phẩm / Part / Head</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="radars">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><line x1="12" y1="12" x2="19" y2="5"/></svg>
+          <span>Thẻ Radar</span>
         </button>
         <button type="button" class="nav-btn" data-view="logs">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
@@ -182,6 +221,30 @@ $adminId = (int)$currentUser['id'];
                   <button type="button" class="btn" data-live-op="reload_giftcode">Reload Giftcode nóng</button>
                   <button type="button" class="btn" data-live-op="reload_npc">Reload NPC nóng</button>
                   <button type="button" class="btn" data-live-op="gc_ram">Dọn RAM (GC)</button>
+                  <button type="button" id="btnQuickMaintenance" class="btn btn-danger" style="grid-column:1/-1;">Bảo trì (30s)</button>
+                </div>
+                <div class="exp-control-box">
+                  <div class="toolbar" style="justify-content:space-between;gap:8px;">
+                    <label for="ovRateExp" style="font-size:12.5px;font-weight:700;color:#cbd5e1;margin:0;">Tỉ lệ EXP máy chủ (<code>server.expserver</code>)</label>
+                    <span id="ovExpBadge" class="badge badge-warn num">EXP x1</span>
+                  </div>
+                  <div class="toolbar" style="gap:8px;">
+                    <input id="ovRateExp" class="input num" type="number" min="1" max="127" value="1" style="width:92px;">
+                    <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:12.5px;color:#cbd5e1;">
+                      <input type="checkbox" id="ovRateExpAnnounce" checked style="width:14px;height:14px;accent-color:var(--ok);"> Báo toàn SV
+                    </label>
+                    <button type="button" id="btnOvSaveExp" class="btn btn-primary btn-sm" style="margin-left:auto;">Áp dụng EXP</button>
+                  </div>
+                  <div class="preset-chips" style="margin-top:0;">
+                    <button type="button" class="chip-btn" data-ov-exp="1">x1</button>
+                    <button type="button" class="chip-btn" data-ov-exp="2">x2</button>
+                    <button type="button" class="chip-btn" data-ov-exp="3">x3</button>
+                    <button type="button" class="chip-btn" data-ov-exp="5">x5</button>
+                    <button type="button" class="chip-btn" data-ov-exp="10">x10</button>
+                    <button type="button" class="chip-btn" data-ov-exp="20">x20</button>
+                    <button type="button" class="chip-btn" data-ov-exp="50">x50</button>
+                    <button type="button" class="chip-btn" data-ov-exp="100">x100</button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -278,6 +341,9 @@ $adminId = (int)$currentUser['id'];
             <button type="button" id="tabBtnBadges" class="subtab-btn" data-ev-tab="badges" role="tab" aria-selected="false">
               Quản Lý Danh Hiệu
             </button>
+            <button type="button" id="tabBtnEventList" class="subtab-btn" data-ev-tab="list" role="tab" aria-selected="false">
+              Chi Tiết, Nhật Ký &amp; BXH Sự Kiện
+            </button>
           </div>
 
           <!-- Tab 1: Server Events -->
@@ -293,6 +359,9 @@ $adminId = (int)$currentUser['id'];
                 </div>
               </div>
               <div class="card-body" style="display:flex;flex-direction:column;gap:14px;">
+                <div id="evRuleBanner" class="save-status-banner is-warn">
+                  Quy tắc: Chỉ bật tối đa <strong>1 sự kiện chính</strong> tại một thời điểm (chỉ riêng <strong>Đua Top Nạp</strong> được bật song song với sự kiện chính).
+                </div>
                 <div id="eventsCardsGrid" class="events-grid">
                   <div style="color:var(--ink-muted);font-size:13px;">Đang tải cấu hình sự kiện...</div>
                 </div>
@@ -334,6 +403,9 @@ $adminId = (int)$currentUser['id'];
               </div>
             </div>
           </div>
+
+          <!-- Tab 3: Events Detail, Audit Logs & BXH (mounted by admin_ops.js) -->
+          <div id="evTabList" class="subtab-panel"></div>
         </section>
 
         <!-- 2. PUSH ITEM LIVE -->
@@ -469,6 +541,7 @@ $adminId = (int)$currentUser['id'];
               <div class="toolbar">
                 <input id="accSearchInput" class="input" style="width:240px;" placeholder="Tìm username / email / nhân vật...">
                 <button type="button" id="btnAccSearch" class="btn btn-primary">Tìm</button>
+                <button type="button" id="btnAccCreate" class="btn btn-ok">+ Tạo tài khoản</button>
               </div>
             </div>
             <div class="table-wrap">
@@ -724,6 +797,18 @@ $adminId = (int)$currentUser['id'];
             </div>
           </div>
         </section>
+
+        <!-- MODULAR OPS VIEWS (mounted by admin_ops.js) -->
+        <section id="view-bots" class="view-panel"></section>
+        <section id="view-clans" class="view-panel"></section>
+        <section id="view-market" class="view-panel"></section>
+        <section id="view-ops" class="view-panel"></section>
+
+        <!-- MODULAR DATA VIEWS (mounted by admin_data.js) -->
+        <section id="view-shops" class="view-panel"></section>
+        <section id="view-maps" class="view-panel"></section>
+        <section id="view-items" class="view-panel"></section>
+        <section id="view-radars" class="view-panel"></section>
       </main>
     </div>
   </div>
@@ -933,6 +1018,17 @@ $adminId = (int)$currentUser['id'];
     </div>
   </div>
 
+  <!-- Reusable Generic Modal (for admin_ops.js & admin_data.js) -->
+  <div id="dynModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Hộp thoại">
+    <div id="dynModalBox" class="modal">
+      <div class="card-head">
+        <h2 id="dynModalTitle"></h2>
+        <button type="button" id="dynModalClose" class="btn btn-sm">Đóng</button>
+      </div>
+      <div id="dynModalBody" class="card-body"></div>
+    </div>
+  </div>
+
   <div id="toastStack" class="toast-stack"></div>
 
   <script>
@@ -943,5 +1039,7 @@ $adminId = (int)$currentUser['id'];
     };
   </script>
   <script src="assets/admin.js"></script>
+  <script src="assets/admin_ops.js"></script>
+  <script src="assets/admin_data.js"></script>
 </body>
 </html>

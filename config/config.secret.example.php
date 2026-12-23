@@ -19,8 +19,8 @@ if (!defined('APP_INIT')) {
 // define('DB_PASS', 'MAT_KHAU_DB_VPS');
 
 // Đường dẫn Live Bridge & Icon trên VPS
-// define('SITE_BASE_URL', 'https://ten-mien-cua-ban.vn');
-// define('SERVER_PUBLIC_IP', '36.50.135.16');
+// define('SITE_BASE_URL', 'https://trathutuoitho.online');
+// define('SERVER_PUBLIC_IP', '163.227.231.243');
 // define('JAVA_BRIDGE_SECRET', 'THAY_BANG_CHUOI_BI_MAT_RIENG');
 // define('GAME_ICON_DIR', 'C:/Users/Administrator/Desktop/MANAGERGAME/data/icon');
 

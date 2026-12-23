@@ -1023,6 +1023,44 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   gap: 5px;
 }
 
+.entity-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  vertical-align: middle;
+}
+
+.entity-cell > div {
+  min-width: 0;
+}
+
+.icon-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.exp-control-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-input);
+  border: 1px solid rgba(245, 158, 11, 0.32);
+}
+
+.event-card.is-parallel {
+  border-color: rgba(56, 189, 248, 0.38);
+}
+
+.event-card.is-parallel.is-enabled {
+  border-color: rgba(56, 189, 248, 0.7);
+  background: rgba(56, 189, 248, 0.08);
+}
+
 /* Pull Player Modal */
 .pull-boss-banner {
   padding: 12px 14px;
@@ -1259,10 +1297,218 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   max-width: 320px;
 }
 
+/* Sidebar Grouped Navigation */
+.nav-group-label {
+  padding: 10px 10px 4px;
+  margin-top: 4px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #64748b;
+  user-select: none;
+}
+
+.nav-group-label:first-child {
+  margin-top: 0;
+  padding-top: 2px;
+}
+
+/* Reusable Sub-tabs (Ops & Data modules) */
+.sub-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 5px;
+  border-radius: var(--radius-md);
+  background: #0b1019;
+  border: 1px solid var(--border);
+  align-self: flex-start;
+}
+
+.sub-tab-btn {
+  padding: 7px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s var(--ease), color 0.14s var(--ease), border-color 0.14s var(--ease);
+}
+
+.sub-tab-btn:hover {
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.sub-tab-btn.is-active {
+  background: var(--accent-tint);
+  border-color: rgba(245, 158, 11, 0.42);
+  color: var(--accent-hover);
+}
+
+/* Split-Tree 2-Column Layout (Shops / Clans) */
+.split-tree {
+  display: grid;
+  grid-template-columns: 310px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.split-tree-left {
+  max-height: calc(100vh - 150px);
+  overflow-y: auto;
+}
+
+.split-tree-right {
+  min-width: 0;
+}
+
+.tree-node {
+  border-bottom: 1px solid var(--border);
+}
+
+.tree-node:last-child {
+  border-bottom: 0;
+}
+
+.tree-node-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  cursor: pointer;
+  background: rgba(11, 16, 25, 0.45);
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--ink);
+  transition: background 0.14s var(--ease);
+}
+
+.tree-node-head:hover {
+  background: var(--surface-2);
+}
+
+.tree-children {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 8px 8px 16px;
+  gap: 3px;
+}
+
+.tree-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s var(--ease), color 0.14s var(--ease), border-color 0.14s var(--ease);
+}
+
+.tree-item:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.tree-item.is-active {
+  background: var(--accent-tint);
+  border-color: rgba(245, 158, 11, 0.42);
+  color: var(--accent-hover);
+}
+
+/* Code / JSON Editor Textarea */
+.code-editor {
+  width: 100%;
+  min-height: 170px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: #080c14;
+  color: #e2e8f0;
+  font-family: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+  tab-size: 2;
+  resize: vertical;
+}
+
+.code-editor:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.16);
+}
+
+/* Compact KPI Row */
+.kpi-row-compact {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.kpi-row-compact .stat-card {
+  padding: 11px 14px;
+}
+
+.kpi-row-compact .stat-value {
+  font-size: 19px;
+  margin-top: 3px;
+}
+
+/* Pagination Bar */
+.pager-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 16px;
+  border-top: 1px solid var(--border);
+  background: rgba(11, 16, 25, 0.45);
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+.pager-bar strong {
+  color: var(--ink);
+  font-family: var(--font-num);
+}
+
+/* Small Inline Status Dot */
+.status-dot-sm {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.status-dot-sm.is-on { color: #34d399; }
+.status-dot-sm.is-off { color: #64748b; }
+.status-dot-sm.is-warn { color: #fbbf24; }
+.status-dot-sm.is-err { color: #f87171; }
+
 /* Responsive */
 @media (max-width: 1100px) {
   .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .grid-2, .grid-push { grid-template-columns: minmax(0, 1fr); }
+  .grid-2, .grid-push, .split-tree { grid-template-columns: minmax(0, 1fr); }
+  .split-tree-left { max-height: none; }
   .events-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -1270,6 +1516,7 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   .app { grid-template-columns: minmax(0, 1fr); }
   .sidebar { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--border); }
   .nav-list { flex-direction: row; flex-wrap: wrap; }
+  .nav-group-label { width: 100%; padding: 6px 4px 2px; }
   .nav-btn { width: auto; }
   .form-grid, .ops-grid, .opt-composer-grid { grid-template-columns: minmax(0, 1fr); }
   .topbar, .content { padding-left: 14px; padding-right: 14px; }

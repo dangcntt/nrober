@@ -1,6 +1,12 @@
 <?php
 require_once __DIR__ . '/_guard.php';
 require_once dirname(__DIR__) . '/includes/topup_service.php';
+if (is_file(__DIR__ . '/api_ops.php')) {
+    require_once __DIR__ . '/api_ops.php';
+}
+if (is_file(__DIR__ . '/api_data.php')) {
+    require_once __DIR__ . '/api_data.php';
+}
 
 admin_require_api($currentUser);
 
@@ -377,42 +383,49 @@ function admin_event_definitions(): array
             'label' => 'Tết Nguyên Đán',
             'desc' => 'Sự kiện Tết cổ truyền, bánh chưng bánh tét & lì xì đầu năm',
             'badge' => 'Mùa Xuân',
+            'parallel' => false,
         ],
         'INTERNATIONAL_WOMANS_DAY' => [
             'key' => 'INTERNATIONAL_WOMANS_DAY',
             'label' => 'Quốc Tế Phụ Nữ (8/3)',
             'desc' => 'Sự kiện hoa hồng & hộp quà ngày Quốc tế Phụ nữ 8/3',
             'badge' => 'Tháng 3',
+            'parallel' => false,
         ],
         'CHRISTMAS' => [
             'key' => 'CHRISTMAS',
             'label' => 'Giáng Sinh (Noel)',
             'desc' => 'Sự kiện Ông già Noel, tất Giáng sinh & người tuyết',
             'badge' => 'Tháng 12',
+            'parallel' => false,
         ],
         'HALLOWEEN' => [
             'key' => 'HALLOWEEN',
             'label' => 'Halloween',
             'desc' => 'Sự kiện Bí ngô ma quái, kẹo Halloween & hóa trang',
             'badge' => 'Tháng 10',
+            'parallel' => false,
         ],
         'HUNG_VUONG' => [
             'key' => 'HUNG_VUONG',
             'label' => 'Giỗ Tổ Hùng Vương',
             'desc' => 'Sự kiện Dưa hấu Mai An Tiêm, bánh chưng bánh dày dâng lễ',
             'badge' => '10/3 ÂL',
+            'parallel' => false,
         ],
         'TRUNG_THU' => [
             'key' => 'TRUNG_THU',
             'label' => 'Trung Thu',
             'desc' => 'Sự kiện Lồng đèn, bánh Trung thu & Thỏ Ngọc',
             'badge' => 'Rằm T8',
+            'parallel' => false,
         ],
         'TOP_UP' => [
             'key' => 'TOP_UP',
             'label' => 'Đua Top Nạp',
-            'desc' => 'Sự kiện tích lũy nạp thẻ và bảng xếp hạng cống hiến máy chủ',
+            'desc' => 'Sự kiện tích lũy nạp thẻ và bảng xếp hạng cống hiến máy chủ (được bật song song)',
             'badge' => 'Đua Top',
+            'parallel' => true,
         ],
     ];
 }
@@ -501,9 +514,13 @@ function admin_read_events_state(?array $bridgeEvents = null, bool $bridgeSynced
     }
 
     $activeCount = 0;
-    foreach ($events as $v) {
+    $activeMainEvents = [];
+    foreach ($events as $k => $v) {
         if ($v) {
             $activeCount++;
+            if (empty($defs[$k]['parallel'])) {
+                $activeMainEvents[] = $k;
+            }
         }
     }
 
@@ -515,8 +532,149 @@ function admin_read_events_state(?array $bridgeEvents = null, bool $bridgeSynced
         'events' => $events,
         'active_count' => $activeCount,
         'total_count' => count($defs),
+        'active_main_events' => $activeMainEvents,
+        'has_conflict' => count($activeMainEvents) > 1,
         'bridge_synced' => $bridgeSynced,
     ];
+}
+
+function admin_server_config_path(): string
+{
+    $candidates = [
+        dirname(__DIR__, 2) . '/Config.properties',
+    ];
+    if (defined('GAME_ICON_DIR') && is_string(GAME_ICON_DIR) && GAME_ICON_DIR !== '') {
+        $fromIcon = dirname(GAME_ICON_DIR, 2) . '/Config.properties';
+        if (!in_array($fromIcon, $candidates, true)) {
+            $candidates[] = $fromIcon;
+        }
+    }
+    foreach ([
+        'C:/Users/Administrator/Desktop/MANAGERGAME/Config.properties',
+        'C:/MANAGERGAME/Config.properties',
+        'D:/MANAGERGAME/Config.properties',
+    ] as $vpsPath) {
+        if (!in_array($vpsPath, $candidates, true)) {
+            $candidates[] = $vpsPath;
+        }
+    }
+    foreach ($candidates as $path) {
+        if (is_file($path)) {
+            return $path;
+        }
+    }
+    return $candidates[0];
+}
+
+function admin_read_server_rates(): array
+{
+    $path = admin_server_config_path();
+    $rates = [
+        'rate_exp' => 1,
+        'max_per_ip' => 3,
+        'max_player' => 1000,
+        'wait_login_sec' => 0,
+        'test_mode' => false,
+        'notify_loaded_count' => 0,
+        'config_path' => $path,
+        'config_exists' => is_file($path),
+    ];
+    if (!is_file($path)) {
+        return $rates;
+    }
+    $lines = @file($path, FILE_IGNORE_NEW_LINES);
+    if (!is_array($lines)) {
+        return $rates;
+    }
+    foreach ($lines as $line) {
+        $t = trim($line);
+        if ($t === '' || $t[0] === '#' || $t[0] === '!') {
+            continue;
+        }
+        $eq = strpos($t, '=');
+        if ($eq === false) {
+            continue;
+        }
+        $k = trim(substr($t, 0, $eq));
+        $v = trim(substr($t, $eq + 1));
+        if ($k === 'server.expserver') {
+            $rates['rate_exp'] = max(1, min(127, (int)$v));
+        } elseif ($k === 'server.maxperip') {
+            $rates['max_per_ip'] = max(1, min(10000, (int)$v));
+        } elseif ($k === 'server.maxplayer') {
+            $rates['max_player'] = max(10, min(20000, (int)$v));
+        } elseif ($k === 'server.waitlogin') {
+            $rates['wait_login_sec'] = max(0, min(60, (int)$v));
+        } elseif ($k === 'server.test') {
+            $rates['test_mode'] = admin_parse_bool($v, false);
+        }
+    }
+    return $rates;
+}
+
+function admin_write_server_rates(array $rates): bool
+{
+    $path = admin_server_config_path();
+    if (!is_file($path)) {
+        return false;
+    }
+    $raw = @file_get_contents($path);
+    if (!is_string($raw)) {
+        return false;
+    }
+    $eol = str_contains($raw, "\r\n") ? "\r\n" : "\n";
+    $hasTrailingEol = ($raw !== '' && (str_ends_with($raw, "\n") || str_ends_with($raw, "\r")));
+    $lines = preg_split('/\r\n|\r|\n/', $raw);
+    if (!is_array($lines)) {
+        return false;
+    }
+    if ($hasTrailingEol && end($lines) === '') {
+        array_pop($lines);
+    }
+
+    $updates = [];
+    if (array_key_exists('rate_exp', $rates)) {
+        $updates['server.expserver'] = (string)max(1, min(127, (int)$rates['rate_exp']));
+    }
+    if (array_key_exists('max_per_ip', $rates)) {
+        $updates['server.maxperip'] = (string)max(1, min(10000, (int)$rates['max_per_ip']));
+    }
+    if (array_key_exists('max_player', $rates)) {
+        $updates['server.maxplayer'] = (string)max(10, min(20000, (int)$rates['max_player']));
+    }
+    if (array_key_exists('wait_login_sec', $rates)) {
+        $updates['server.waitlogin'] = (string)max(0, min(60, (int)$rates['wait_login_sec']));
+    }
+    if (array_key_exists('test_mode', $rates)) {
+        $updates['server.test'] = !empty($rates['test_mode']) ? 'true' : 'false';
+    }
+    if (empty($updates)) {
+        return true;
+    }
+
+    $seen = [];
+    foreach ($lines as $i => $line) {
+        $t = trim($line);
+        if ($t === '' || $t[0] === '#' || $t[0] === '!') {
+            continue;
+        }
+        $eq = strpos($t, '=');
+        if ($eq === false) {
+            continue;
+        }
+        $k = trim(substr($t, 0, $eq));
+        if (array_key_exists($k, $updates)) {
+            $lines[$i] = $k . '=' . $updates[$k];
+            $seen[$k] = true;
+        }
+    }
+    foreach ($updates as $k => $v) {
+        if (!isset($seen[$k])) {
+            $lines[] = $k . '=' . $v;
+        }
+    }
+    $out = implode($eol, $lines) . ($hasTrailingEol ? $eol : '');
+    return @file_put_contents($path, $out, LOCK_EX) !== false;
 }
 
 function admin_write_events_file(string $path, array $events): bool
@@ -600,7 +758,7 @@ try {
             ];
 
             $topPlayers = $pdo->query(
-                'SELECT p.id, p.name, p.gender, p.data_point, c.NAME AS clan_name ' .
+                'SELECT p.id, p.name, p.head, p.gender, p.data_point, c.NAME AS clan_name ' .
                 'FROM player p LEFT JOIN clan c ON c.id = p.clan_id AND p.clan_id >= 0 ' .
                 'ORDER BY p.id ASC LIMIT 100'
             )->fetchAll();
@@ -610,6 +768,7 @@ try {
                 $parsedTop[] = [
                     'id' => (int)$tp['id'],
                     'name' => (string)$tp['name'],
+                    'head' => (int)$tp['head'],
                     'gender' => (int)$tp['gender'],
                     'clan_name' => (string)($tp['clan_name'] ?? ''),
                     'power' => is_array($dp) && isset($dp[1]) ? (int)$dp[1] : 0,
@@ -618,11 +777,26 @@ try {
             usort($parsedTop, static fn($a, $b) => $b['power'] <=> $a['power']);
             $parsedTop = array_slice($parsedTop, 0, 5);
 
+            $ratesState = admin_read_server_rates();
+            if ($health['online']) {
+                $brRates = admin_bridge_call('ops_overview', [], 'GET', $currentUser);
+                if (admin_bridge_is_ok($brRates) && is_array($brRates['data']['rates'] ?? null)) {
+                    $rr = $brRates['data']['rates'];
+                    $ratesState['rate_exp'] = (int)($rr['rate_exp'] ?? $ratesState['rate_exp']);
+                    $ratesState['max_per_ip'] = (int)($rr['max_per_ip'] ?? $ratesState['max_per_ip']);
+                    $ratesState['max_player'] = (int)($rr['max_player'] ?? $ratesState['max_player']);
+                    $ratesState['wait_login_sec'] = (int)($rr['wait_login_sec'] ?? $ratesState['wait_login_sec']);
+                    $ratesState['test_mode'] = !empty($rr['test_mode']);
+                    $ratesState['notify_loaded_count'] = (int)($rr['notify_loaded_count'] ?? 0);
+                }
+            }
+
             admin_json_response([
                 'ok' => true,
                 'bridge' => $health,
                 'server' => $bridgeOverview['server'] ?? null,
                 'stats' => $stats,
+                'rates' => $ratesState,
                 'top_players' => $parsedTop,
                 'bosses' => $bossesPayload,
                 'events' => $eventsState,
@@ -755,7 +929,7 @@ try {
                 }
             }
 
-            $sql = 'SELECT p.id, p.name, p.account_id, p.gender, p.data_inventory, p.data_point, ' .
+            $sql = 'SELECT p.id, p.name, p.head, p.account_id, p.gender, p.data_inventory, p.data_point, ' .
                    'p.point_sukien, a.username, a.ban, a.is_admin, c.NAME AS clan_name ' .
                    'FROM player p ' .
                    'LEFT JOIN account a ON a.id = p.account_id ' .
@@ -781,6 +955,7 @@ try {
                 $rows[] = [
                     'id' => $pid,
                     'name' => (string)$r['name'],
+                    'head' => (int)$r['head'],
                     'account_id' => (int)$r['account_id'],
                     'username' => (string)($r['username'] ?? ''),
                     'gender' => (int)$r['gender'],
@@ -804,7 +979,7 @@ try {
                 admin_json_response(['ok' => false, 'message' => 'ID nhân vật không hợp lệ.'], 422);
             }
             $stmt = $pdo->prepare(
-                'SELECT p.id, p.name, p.account_id, p.gender, p.data_inventory, p.data_point, ' .
+                'SELECT p.id, p.name, p.head, p.account_id, p.gender, p.data_inventory, p.data_point, ' .
                 'p.items_bag, p.items_box, p.point_sukien, p.point_maydam, a.username, a.vnd, a.vip, c.NAME AS clan_name ' .
                 'FROM player p LEFT JOIN account a ON a.id = p.account_id ' .
                 'LEFT JOIN clan c ON c.id = p.clan_id AND p.clan_id >= 0 WHERE p.id = ? LIMIT 1'
@@ -883,6 +1058,7 @@ try {
                 'player' => [
                     'id' => (int)$p['id'],
                     'name' => (string)$p['name'],
+                    'head' => (int)$p['head'],
                     'account_id' => (int)$p['account_id'],
                     'username' => (string)($p['username'] ?? ''),
                     'gender' => (int)$p['gender'],
@@ -1152,7 +1328,7 @@ try {
         case 'accounts_list': {
             $q = trim((string)($in['q'] ?? ''));
             $sql = 'SELECT a.id, a.username, a.email, a.vnd, a.tongnap, a.thoi_vang, a.vip, a.ban, a.is_admin, ' .
-                   'a.active, a.last_time_login, p.name AS player_name ' .
+                   'a.active, a.last_time_login, p.name AS player_name, p.head AS player_head ' .
                    'FROM account a LEFT JOIN player p ON p.account_id = a.id ';
             $params = [];
             if ($q !== '') {
@@ -1608,13 +1784,24 @@ try {
             $currentState = admin_read_events_state();
             $cleanEvents = [];
             $changes = [];
+            $enabledMain = [];
             foreach ($defs as $key => $meta) {
                 $oldVal = !empty($currentState['events'][$key]);
                 $newVal = array_key_exists($key, $incoming) ? admin_parse_bool($incoming[$key], $oldVal) : $oldVal;
                 $cleanEvents[$key] = $newVal;
+                if ($newVal && empty($meta['parallel'])) {
+                    $enabledMain[] = $meta['label'];
+                }
                 if ($newVal !== $oldVal) {
                     $changes[] = $meta['label'] . ': ' . ($newVal ? 'BẬT' : 'TẮT');
                 }
+            }
+
+            if (count($enabledMain) > 1) {
+                admin_json_response([
+                    'ok' => false,
+                    'message' => 'Chỉ được phép bật tối đa 1 sự kiện chính tại một thời điểm (đang chọn: ' . implode(', ', $enabledMain) . '). Chỉ riêng Đua Top Nạp được bật song song.',
+                ], 422);
             }
 
             $path = admin_event_config_path();
@@ -1838,6 +2025,12 @@ try {
         }
 
         default:
+            if (function_exists('admin_handle_ops_action') && admin_handle_ops_action($action, $method, $in, $pdo, $currentUser, $actor)) {
+                return;
+            }
+            if (function_exists('admin_handle_data_action') && admin_handle_data_action($action, $method, $in, $pdo, $currentUser, $actor)) {
+                return;
+            }
             admin_json_response(['ok' => false, 'message' => 'Action không tồn tại: ' . $action], 404);
     }
 } catch (Throwable $e) {

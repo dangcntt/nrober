@@ -5,15 +5,53 @@
   var VIEW_TITLES = {
     overview: 'Tổng Quan & Live Ops',
     bosses: 'Quản Lý Boss & Kéo Map',
+    bots: 'Bot Ảo Live',
+    ops: 'Vận Hành Server, Tỉ Giá & Bài Viết',
     events: 'Sự Kiện & Danh Hiệu',
     push: 'Push Đồ Live',
     players: 'Nhân Vật & Túi Đồ',
     accounts: 'Tài Khoản & Quyền Admin',
+    clans: 'Quản Lý Bang Hội',
+    market: 'Chợ Ký Gửi & Nhật Ký Giao Dịch',
     scan: 'Quét & Thu Hồi Đồ Toàn Server',
     giftcodes: 'Quản Lý Giftcode',
     topups: 'Nạp Tiền & Webhook Tự Động',
+    shops: 'Cửa Hàng NPC Shop',
+    maps: 'Dữ Liệu Bản Đồ (Map)',
+    items: 'Vật Phẩm, Part & Head Avatar',
+    radars: 'Thẻ Sưu Tầm Radar',
     logs: 'Nhật Ký Hoạt Động Admin'
   };
+
+  var viewLoaders = {};
+
+  function registerViewLoader(view, fn) {
+    if (view && typeof fn === 'function') {
+      viewLoaders[String(view)] = fn;
+    }
+  }
+
+  function openModal(title, html, maxWidth) {
+    var bd = document.getElementById('dynModal');
+    var box = document.getElementById('dynModalBox');
+    var titleEl = document.getElementById('dynModalTitle');
+    var bodyEl = document.getElementById('dynModalBody');
+    if (!bd || !box || !titleEl || !bodyEl) return null;
+    titleEl.textContent = title == null ? '' : String(title);
+    bodyEl.innerHTML = html == null ? '' : String(html);
+    if (maxWidth) {
+      box.style.maxWidth = typeof maxWidth === 'number' ? (maxWidth + 'px') : String(maxWidth);
+    } else {
+      box.style.maxWidth = '780px';
+    }
+    bd.classList.add('is-open');
+    return bodyEl;
+  }
+
+  function closeModal() {
+    var bd = document.getElementById('dynModal');
+    if (bd) bd.classList.remove('is-open');
+  }
 
   var state = {
     view: 'overview',
@@ -58,6 +96,42 @@
       ? 'icon.php?id=' + Number(iconId)
       : 'icon.php?item_id=' + Number(itemId || 0);
     return '<img class="item-icon ' + (sizeClass || '') + '" src="' + src + '" alt="" loading="lazy">';
+  }
+
+  function headIconHtml(headId, sizeClass) {
+    if (headId == null || headId === '' || Number(headId) < 0) return '';
+    return '<img class="item-icon ' + (sizeClass || '') + '" src="icon.php?head=' + Number(headId) + '" alt="" loading="lazy">';
+  }
+
+  function npcIconHtml(npcId, avatarId, headId, sizeClass) {
+    var src = '';
+    if (avatarId != null && Number(avatarId) > 0) {
+      src = 'icon.php?id=' + Number(avatarId);
+    } else if (npcId != null && Number(npcId) >= 0) {
+      src = 'icon.php?npc=' + Number(npcId);
+    } else if (headId != null && Number(headId) >= 0) {
+      src = 'icon.php?head=' + Number(headId);
+    } else {
+      return '';
+    }
+    return '<img class="item-icon ' + (sizeClass || '') + '" src="' + src + '" alt="" loading="lazy">';
+  }
+
+  function flagIconHtml(flagId, flagIconId, sizeClass) {
+    var src = '';
+    if (flagIconId != null && Number(flagIconId) > 0) {
+      src = 'icon.php?id=' + Number(flagIconId);
+    } else if (flagId != null && Number(flagId) >= 0) {
+      src = 'icon.php?flag=' + Number(flagId);
+    } else {
+      return '';
+    }
+    return '<img class="item-icon ' + (sizeClass || '') + '" src="' + src + '" alt="" loading="lazy">';
+  }
+
+  function partIconHtml(partId, sizeClass) {
+    if (partId == null || partId === '' || Number(partId) < 0) return '';
+    return '<img class="item-icon ' + (sizeClass || '') + '" src="icon.php?part=' + Number(partId) + '" alt="" loading="lazy">';
   }
 
   function optionLabel(tpl, param) {
@@ -142,7 +216,9 @@
     if (view === 'bosses') loadBosses();
     if (view === 'events') {
       if (state.eventsTab === 'badges') loadBadges();
-      else loadEvents();
+      else if (state.eventsTab === 'list') {
+        if (typeof viewLoaders['events:list'] === 'function') viewLoaders['events:list']();
+      } else loadEvents();
     }
     if (view === 'push') renderPushPreview();
     if (view === 'players') loadPlayers();
@@ -150,6 +226,9 @@
     if (view === 'giftcodes') { loadGiftcodes(); resolveGiftcodeJson(true); }
     if (view === 'topups') loadTopups();
     if (view === 'logs') loadLogs();
+    if (typeof viewLoaders[view] === 'function') {
+      viewLoaders[view]();
+    }
   }
 
   document.querySelectorAll('.nav-btn').forEach(function (b) {
@@ -199,7 +278,7 @@
     var topBody = document.getElementById('ovTopPlayers');
     topBody.innerHTML = (data.top_players || []).length
       ? data.top_players.map(function (p) {
-          return '<tr><td><strong>' + esc(p.name) + '</strong> <span style="color:var(--ink-muted);font-size:11.5px;">#' + p.id + '</span></td>'
+          return '<tr><td><span class="entity-cell">' + headIconHtml(p.head, 'item-icon-sm') + '<span><strong>' + esc(p.name) + '</strong> <span style="color:var(--ink-muted);font-size:11.5px;">#' + p.id + '</span></span></span></td>'
             + '<td class="col-num">' + fmt(p.power) + '</td>'
             + '<td class="col-num"><button type="button" class="btn btn-sm btn-primary" data-quick-push="' + p.id + '" data-quick-name="' + esc(p.name) + '">Push Đồ</button></td></tr>';
         }).join('')
@@ -220,7 +299,7 @@
           var mapText = op.map_name
             ? esc(op.map_name)
             : ('Map ' + (op.map_id != null ? op.map_id : '?'));
-          return '<tr><td class="num">#' + op.id + '</td><td><strong>' + esc(op.name) + '</strong></td>'
+          return '<tr><td class="num">#' + op.id + '</td><td><span class="entity-cell">' + headIconHtml(op.head, 'item-icon-sm') + '<strong>' + esc(op.name) + '</strong></span></td>'
             + '<td class="num">' + mapText + ' (Khu ' + (op.zone_id != null ? op.zone_id : 0) + ')</td>'
             + '<td><button type="button" class="btn btn-sm btn-primary" data-quick-push="' + op.id + '" data-quick-name="' + esc(op.name) + '">Push Live</button></td></tr>';
         }).join('')
@@ -234,6 +313,13 @@
     });
 
     renderOverviewEvents(data.events || null);
+
+    var rObj = data.rates || {};
+    var ovExp = Math.max(1, Math.min(127, Number(rObj.rate_exp || 1)));
+    var ovExpInp = document.getElementById('ovRateExp');
+    var ovExpBadge = document.getElementById('ovExpBadge');
+    if (ovExpInp) ovExpInp.value = String(ovExp);
+    if (ovExpBadge) ovExpBadge.textContent = 'EXP x' + ovExp;
 
     var bossesObj = data.bosses || { online: false, stats: { total: 0, alive_on_map: 0, resting: 0, ratio_reward: 10 }, rows: [] };
     state.ovBosses = {
@@ -270,9 +356,12 @@
     var lv = Number(b.level || 1);
     var maxLv = Number(b.max_level || 1);
     var lvText = maxLv > 1 ? ('Lv ' + lv + '/' + maxLv) : ('Lv ' + lv);
-    return '<div class="boss-name-main"><span>' + esc(b.name || ('Boss #' + b.boss_id)) + '</span>'
+    return '<div class="entity-cell">'
+      + headIconHtml(b.head, '')
+      + '<div><div class="boss-name-main"><span>' + esc(b.name || ('Boss #' + b.boss_id)) + '</span>'
       + '<span class="boss-lv-pill">' + lvText + '</span></div>'
-      + (b.boss_id != null ? '<div class="boss-sub-meta">ID #' + b.boss_id + '</div>' : '');
+      + (b.boss_id != null ? '<div class="boss-sub-meta">ID #' + b.boss_id + '</div>' : '')
+      + '</div></div>';
   }
 
   function formatBossLocationCell(b) {
@@ -705,8 +794,12 @@
     });
     document.getElementById('evTab-server-events').classList.toggle('is-active', tabName === 'server-events');
     document.getElementById('evTab-badges').classList.toggle('is-active', tabName === 'badges');
+    var listTab = document.getElementById('evTabList');
+    if (listTab) listTab.classList.toggle('is-active', tabName === 'list');
     if (tabName === 'badges') loadBadges();
-    else loadEvents();
+    else if (tabName === 'list') {
+      if (typeof viewLoaders['events:list'] === 'function') viewLoaders['events:list']();
+    } else loadEvents();
   }
 
   document.querySelectorAll('[data-ev-tab]').forEach(function (btn) {
@@ -738,20 +831,41 @@
       return;
     }
 
+    var activeMainKeys = defs.filter(function (d) { return !d.parallel && Boolean(evMap[d.key]); }).map(function (d) { return d.label || d.key; });
+    var ruleBanner = document.getElementById('evRuleBanner');
+    function updateRuleBanner() {
+      if (!ruleBanner) return;
+      var checkedMains = [];
+      grid.querySelectorAll('[data-event-key]').forEach(function (c) {
+        if (c.checked && c.dataset.parallel !== '1') {
+          checkedMains.push(c.dataset.label || c.dataset.eventKey);
+        }
+      });
+      if (checkedMains.length > 1) {
+        ruleBanner.className = 'save-status-banner is-err';
+        ruleBanner.innerHTML = 'Cảnh báo: đang bật <strong>' + checkedMains.length + ' sự kiện chính</strong> (' + esc(checkedMains.join(', ')) + '). Vui lòng chỉ giữ lại 1 sự kiện chính trước khi lưu (chỉ riêng <strong>Đua Top Nạp</strong> được bật song song).';
+      } else {
+        ruleBanner.className = 'save-status-banner is-warn';
+        ruleBanner.innerHTML = 'Quy tắc: Chỉ bật tối đa <strong>1 sự kiện chính</strong> tại một thời điểm (chỉ riêng <strong>Đua Top Nạp</strong> được bật song song).';
+      }
+    }
+
     grid.innerHTML = defs.map(function (d) {
       var on = Boolean(evMap[d.key]);
-      return '<div class="event-card' + (on ? ' is-enabled' : '') + '" data-ev-card="' + esc(d.key) + '">'
+      var isPar = Boolean(d.parallel);
+      return '<div class="event-card' + (isPar ? ' is-parallel' : '') + (on ? ' is-enabled' : '') + '" data-ev-card="' + esc(d.key) + '">'
         + '<div class="event-card-info">'
           + '<div class="event-card-head">'
             + '<span class="event-card-title">' + esc(d.label || d.key) + '</span>'
-            + (d.badge ? '<span class="badge badge-info">' + esc(d.badge) + '</span>' : '')
+            + (isPar ? '<span class="badge badge-info">Song song</span>' : '<span class="badge badge-muted">Sự kiện chính (1/lần)</span>')
+            + (d.badge ? '<span class="badge badge-warn">' + esc(d.badge) + '</span>' : '')
           + '</div>'
           + '<div class="event-card-key">' + esc(d.key) + '</div>'
           + '<div class="event-card-desc">' + esc(d.desc || '') + '</div>'
         + '</div>'
         + '<div class="event-card-ctrl">'
           + '<label class="toggle-switch" title="Bật / tắt ' + esc(d.label || d.key) + '">'
-            + '<input type="checkbox" data-event-key="' + esc(d.key) + '"' + (on ? ' checked' : '') + '>'
+            + '<input type="checkbox" data-event-key="' + esc(d.key) + '" data-parallel="' + (isPar ? '1' : '0') + '" data-label="' + esc(d.label || d.key) + '"' + (on ? ' checked' : '') + '>'
             + '<span class="toggle-track"></span>'
           + '</label>'
           + '<span class="badge ' + (on ? 'badge-ok' : 'badge-muted') + '" data-ev-state-label="' + esc(d.key) + '">' + (on ? 'ĐANG BẬT' : 'TẮT') + '</span>'
@@ -759,18 +873,39 @@
         + '</div>';
     }).join('');
 
+    function syncEventCardVisual(chk) {
+      var key = chk.dataset.eventKey;
+      var card = grid.querySelector('[data-ev-card="' + key + '"]');
+      var lbl = grid.querySelector('[data-ev-state-label="' + key + '"]');
+      if (card) card.classList.toggle('is-enabled', chk.checked);
+      if (lbl) {
+        lbl.className = 'badge ' + (chk.checked ? 'badge-ok' : 'badge-muted');
+        lbl.textContent = chk.checked ? 'ĐANG BẬT' : 'TẮT';
+      }
+    }
+
     grid.querySelectorAll('[data-event-key]').forEach(function (chk) {
       chk.addEventListener('change', function () {
-        var key = chk.dataset.eventKey;
-        var card = grid.querySelector('[data-ev-card="' + key + '"]');
-        var lbl = grid.querySelector('[data-ev-state-label="' + key + '"]');
-        if (card) card.classList.toggle('is-enabled', chk.checked);
-        if (lbl) {
-          lbl.className = 'badge ' + (chk.checked ? 'badge-ok' : 'badge-muted');
-          lbl.textContent = chk.checked ? 'ĐANG BẬT' : 'TẮT';
+        if (chk.checked && chk.dataset.parallel !== '1') {
+          var turnedOff = [];
+          grid.querySelectorAll('[data-event-key]').forEach(function (other) {
+            if (other !== chk && other.dataset.parallel !== '1' && other.checked) {
+              other.checked = false;
+              syncEventCardVisual(other);
+              turnedOff.push(other.dataset.label || other.dataset.eventKey);
+            }
+          });
+          if (turnedOff.length) {
+            toast('Đã tự tắt sự kiện chính cũ (' + turnedOff.join(', ') + ') — chỉ bật 1 sự kiện chính mỗi lần.', 'ok');
+          }
         }
+        syncEventCardVisual(chk);
+        updateRuleBanner();
       });
     });
+
+    if (activeMainKeys.length > 1) updateRuleBanner();
+    else updateRuleBanner();
   }
 
   async function loadEvents() {
@@ -904,6 +1039,18 @@
       if (op === 'broadcast_notify' && res.ok) document.getElementById('broadcastMsg').value = '';
     });
   });
+
+  var btnQuickMaint = document.getElementById('btnQuickMaintenance');
+  if (btnQuickMaint) {
+    btnQuickMaint.addEventListener('click', async function () {
+      if (!confirm('Bắt đầu đếm ngược BẢO TRÌ SERVER trong 30 giây?\nToàn bộ người chơi sẽ nhận thông báo và bị ngắt kết nối khi hết giờ!')) return;
+      if (!confirm('Xác nhận lần 2: Chắc chắn kích hoạt Bảo trì (30s) ngay bây giờ?')) return;
+      btnQuickMaint.disabled = true;
+      var res = await apiPost('server_maintenance', { cmd: 'start_maintenance', seconds: 30 });
+      btnQuickMaint.disabled = false;
+      toast(res.message || (res.ok ? 'Đã kích hoạt bảo trì 30s!' : 'Lỗi kích hoạt bảo trì'), res.ok ? 'ok' : 'err');
+    });
+  }
 
   // 2. PUSH ITEM LIVE (with real icons + multi-option + live preview)
   function renderPushPreview() {
@@ -1355,7 +1502,7 @@
     if (!data.ok || !(data.players || []).length) { list.classList.remove('is-open'); return; }
     list.innerHTML = data.players.map(function (p) {
       return '<button type="button" class="picker-item" data-id="' + p.id + '" data-name="' + esc(p.name) + '">'
-        + '<span><strong>' + esc(p.name) + '</strong> ' + (p.online ? '<span class="badge badge-ok">Online</span>' : '') + '</span>'
+        + '<span class="picker-item-left">' + headIconHtml(p.head, 'item-icon-sm') + '<span><strong>' + esc(p.name) + '</strong> ' + (p.online ? '<span class="badge badge-ok">Online</span>' : '') + '</span></span>'
         + '<span class="muted">#' + p.id + ' · ' + esc(p.username) + '</span></button>';
     }).join('');
     list.classList.add('is-open');
@@ -1476,7 +1623,7 @@
       var st = p.ban ? '<span class="badge badge-err">Bị khóa</span>' : (p.online ? '<span class="badge badge-ok">Online</span>' : '<span class="badge badge-muted">Offline</span>');
       return '<tr>'
         + '<td class="num">#' + p.id + '</td>'
-        + '<td><strong>' + esc(p.name) + '</strong> ' + planetLabel(p.gender) + '</td>'
+        + '<td><span class="entity-cell">' + headIconHtml(p.head, 'item-icon-sm') + '<span><strong>' + esc(p.name) + '</strong> ' + planetLabel(p.gender) + '</span></span></td>'
         + '<td>' + esc(p.username) + '</td>'
         + '<td>' + st + '</td>'
         + '<td class="col-num">' + fmt(p.power) + '</td>'
@@ -1484,6 +1631,7 @@
         + '<td><div class="toolbar">'
           + '<button type="button" class="btn btn-sm" data-p-detail="' + p.id + '">Xem túi đồ</button>'
           + '<button type="button" class="btn btn-sm btn-primary" data-p-push="' + p.id + '" data-p-name="' + esc(p.name) + '">Push Đồ</button>'
+          + '<button type="button" class="btn btn-sm btn-danger" data-p-kick="' + p.id + '" data-p-kname="' + esc(p.name) + '">Kick</button>'
         + '</div></td></tr>';
     }).join('');
     tb.querySelectorAll('[data-p-detail]').forEach(function (btn) {
@@ -1493,6 +1641,18 @@
       btn.addEventListener('click', function () {
         selectPlayer({ id: Number(btn.dataset.pPush), name: btn.dataset.pName });
         switchView('push');
+      });
+    });
+    tb.querySelectorAll('[data-p-kick]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        var pid = Number(btn.dataset.pKick);
+        var pname = btn.dataset.pKname || ('#' + pid);
+        if (!confirm('Kick nhân vật "' + pname + '" (#' + pid + ') ra khỏi Server ngay lập tức?')) return;
+        btn.disabled = true;
+        var res = await apiPost('player_kick', { id: pid });
+        btn.disabled = false;
+        toast(res.message || (res.ok ? 'Đã kick nhân vật!' : 'Không thể kick nhân vật'), res.ok ? 'ok' : 'err');
+        if (res.ok) loadPlayers();
       });
     });
   }
@@ -1550,15 +1710,20 @@
     tb.innerHTML = data.accounts.map(function (a) {
       var role = Number(a.is_admin) === 1 ? '<span class="badge badge-warn">Admin</span>' : '<span class="badge badge-muted">Member</span>';
       var st = Number(a.ban) === 1 ? '<span class="badge badge-err">Bị khóa</span>' : '<span class="badge badge-ok">Hoạt động</span>';
+      var isSelf = Number(a.id) === Number(CFG.adminId);
       return '<tr>'
         + '<td class="num">#' + a.id + '</td>'
         + '<td><strong>' + esc(a.username) + '</strong></td>'
-        + '<td>' + esc(a.player_name || '—') + '</td>'
+        + '<td>' + (a.player_name ? ('<span class="entity-cell">' + headIconHtml(a.player_head, 'item-icon-sm') + '<span>' + esc(a.player_name) + '</span></span>') : '—') + '</td>'
         + '<td class="col-num">' + fmt(a.vnd) + 'đ</td>'
         + '<td class="col-num">VIP ' + a.vip + '</td>'
         + '<td>' + role + '</td>'
         + '<td>' + st + '</td>'
-        + '<td><button type="button" class="btn btn-sm" data-acc-edit=\'' + esc(JSON.stringify(a)) + '\'>Sửa</button></td></tr>';
+        + '<td><div class="toolbar">'
+          + '<button type="button" class="btn btn-sm" data-acc-edit=\'' + esc(JSON.stringify(a)) + '\'>Sửa</button>'
+          + '<button type="button" class="btn btn-sm btn-ok" data-acc-bal=\'' + esc(JSON.stringify({ id: a.id, username: a.username, vnd: a.vnd, tongnap: a.tongnap, thoi_vang: a.thoi_vang })) + '\'>+/- Số dư</button>'
+          + '<button type="button" class="btn btn-sm btn-danger" data-acc-del="' + a.id + '" data-acc-name="' + esc(a.username) + '"' + (isSelf ? ' disabled title="Không thể tự xóa tài khoản đang đăng nhập"' : '') + '>Xóa</button>'
+        + '</div></td></tr>';
     }).join('');
     tb.querySelectorAll('[data-acc-edit]').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -1574,8 +1739,106 @@
         document.getElementById('accModal').classList.add('is-open');
       });
     });
+    tb.querySelectorAll('[data-acc-bal]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var a = JSON.parse(btn.dataset.accBal);
+        var html = '<div style="display:flex;flex-direction:column;gap:12px;">'
+          + '<div style="font-size:12.5px;color:var(--ink-muted);">Hiện tại: VNĐ <strong class="num" style="color:var(--accent-hover);">' + fmt(a.vnd) + 'đ</strong> · Tổng nạp <strong class="num">' + fmt(a.tongnap) + 'đ</strong> · Thỏi vàng <strong class="num">' + fmt(a.thoi_vang) + '</strong></div>'
+          + '<div class="form-group"><label for="qbAddVnd">Cộng / Trừ VNĐ (nhập số âm để trừ)</label><input id="qbAddVnd" class="input num" type="number" value="0"></div>'
+          + '<div class="form-group"><label for="qbAddTongnap">Cộng / Trừ Tổng nạp</label><input id="qbAddTongnap" class="input num" type="number" value="0"></div>'
+          + '<div class="form-group"><label for="qbAddThoiVang">Cộng / Trừ Thỏi vàng web</label><input id="qbAddThoiVang" class="input num" type="number" value="0"></div>'
+          + '<div class="toolbar" style="justify-content:flex-end;padding-top:8px;border-top:1px solid var(--border);">'
+            + '<button type="button" id="qbCancel" class="btn">Hủy</button>'
+            + '<button type="button" id="qbSubmit" class="btn btn-primary">Áp dụng số dư</button>'
+          + '</div></div>';
+        openModal('Cộng / Trừ Số Dư: ' + a.username + ' (#' + a.id + ')', html, 480);
+        document.getElementById('qbCancel').addEventListener('click', closeModal);
+        document.getElementById('qbSubmit').addEventListener('click', async function () {
+          var subBtn = this;
+          var addVnd = Number(document.getElementById('qbAddVnd').value || 0);
+          var addTongnap = Number(document.getElementById('qbAddTongnap').value || 0);
+          var addThoiVang = Number(document.getElementById('qbAddThoiVang').value || 0);
+          if (!addVnd && !addTongnap && !addThoiVang) {
+            toast('Vui lòng nhập ít nhất 1 giá trị khác 0.', 'err');
+            return;
+          }
+          subBtn.disabled = true;
+          var res = await apiPost('account_quick_balance', {
+            id: Number(a.id),
+            add_vnd: addVnd,
+            add_tongnap: addTongnap,
+            add_thoi_vang: addThoiVang
+          });
+          subBtn.disabled = false;
+          toast(res.message || (res.ok ? 'Đã cập nhật số dư!' : 'Lỗi cập nhật số dư'), res.ok ? 'ok' : 'err');
+          if (res.ok) { closeModal(); loadAccounts(); }
+        });
+      });
+    });
+    tb.querySelectorAll('[data-acc-del]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        var aid = Number(btn.dataset.accDel);
+        if (aid === Number(CFG.adminId)) return;
+        var uname = btn.dataset.accName || ('#' + aid);
+        if (!confirm('Xóa vĩnh viễn tài khoản "' + uname + '" (#' + aid + ')? Thao tác không thể hoàn tác!')) return;
+        btn.disabled = true;
+        var res = await apiPost('account_delete', { id: aid });
+        btn.disabled = false;
+        toast(res.message || (res.ok ? 'Đã xóa tài khoản!' : 'Không thể xóa tài khoản'), res.ok ? 'ok' : 'err');
+        if (res.ok) loadAccounts();
+      });
+    });
   }
   document.getElementById('btnAccSearch').addEventListener('click', loadAccounts);
+  var btnAccCreate = document.getElementById('btnAccCreate');
+  if (btnAccCreate) {
+    btnAccCreate.addEventListener('click', function () {
+      var html = '<div style="display:flex;flex-direction:column;gap:12px;">'
+        + '<div class="form-grid">'
+          + '<div class="form-group"><label for="newAccUser">Tên đăng nhập (username)</label><input id="newAccUser" class="input" placeholder="vd: player01" autocomplete="off"></div>'
+          + '<div class="form-group"><label for="newAccPass">Mật khẩu</label><input id="newAccPass" class="input" type="password" placeholder="Nhập mật khẩu..." autocomplete="new-password"></div>'
+        + '</div>'
+        + '<div class="form-grid">'
+          + '<div class="form-group"><label for="newAccEmail">Email (tùy chọn)</label><input id="newAccEmail" class="input" type="email" placeholder="name@example.com"></div>'
+          + '<div class="form-group"><label for="newAccVnd">Số dư VNĐ khởi tạo</label><input id="newAccVnd" class="input num" type="number" min="0" value="0"></div>'
+        + '</div>'
+        + '<div class="toolbar" style="gap:18px;">'
+          + '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="newAccActive" checked> Kích hoạt ngay (<code>active=1</code>)</label>'
+          + '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="newAccAdmin"> Cấp quyền Admin (<code>is_admin=1</code>)</label>'
+        + '</div>'
+        + '<div class="toolbar" style="justify-content:flex-end;padding-top:8px;border-top:1px solid var(--border);">'
+          + '<button type="button" id="newAccCancel" class="btn">Hủy</button>'
+          + '<button type="button" id="newAccSubmit" class="btn btn-primary">Tạo tài khoản</button>'
+        + '</div></div>';
+      openModal('Tạo Tài Khoản Mới', html, 540);
+      document.getElementById('newAccCancel').addEventListener('click', closeModal);
+      document.getElementById('newAccSubmit').addEventListener('click', async function () {
+        var subBtn = this;
+        var username = document.getElementById('newAccUser').value.trim();
+        var password = document.getElementById('newAccPass').value;
+        var email = document.getElementById('newAccEmail').value.trim();
+        var vnd = Number(document.getElementById('newAccVnd').value || 0);
+        var active = document.getElementById('newAccActive').checked ? 1 : 0;
+        var is_admin = document.getElementById('newAccAdmin').checked ? 1 : 0;
+        if (!username || !password) {
+          toast('Vui lòng nhập đầy đủ Tên đăng nhập và Mật khẩu.', 'err');
+          return;
+        }
+        subBtn.disabled = true;
+        var res = await apiPost('account_create', {
+          username: username,
+          password: password,
+          email: email,
+          vnd: vnd,
+          is_admin: is_admin,
+          active: active
+        });
+        subBtn.disabled = false;
+        toast(res.message || (res.ok ? 'Đã tạo tài khoản!' : 'Tạo tài khoản thất bại'), res.ok ? 'ok' : 'err');
+        if (res.ok) { closeModal(); loadAccounts(); }
+      });
+    });
+  }
   document.getElementById('amClose').addEventListener('click', function () {
     document.getElementById('accModal').classList.remove('is-open');
   });
@@ -2140,6 +2403,11 @@
     }
   });
 
+  var dynModalCloseBtn = document.getElementById('dynModalClose');
+  if (dynModalCloseBtn) {
+    dynModalCloseBtn.addEventListener('click', closeModal);
+  }
+
   // Backdrop click & Escape to close open modals
   document.querySelectorAll('.modal-backdrop').forEach(function (bd) {
     bd.addEventListener('click', function (e) {
@@ -2153,6 +2421,56 @@
       });
     }
   });
+
+  // Expose shared Admin Core API for modular extensions (admin_ops.js & admin_data.js)
+  window.NRO_ADMIN_CORE = {
+    apiGet: apiGet,
+    apiPost: apiPost,
+    esc: esc,
+    fmt: fmt,
+    iconHtml: iconHtml,
+    headIconHtml: headIconHtml,
+    npcIconHtml: npcIconHtml,
+    flagIconHtml: flagIconHtml,
+    partIconHtml: partIconHtml,
+    optionLabel: optionLabel,
+    planetLabel: planetLabel,
+    toast: toast,
+    debounce: debounce,
+    createPaginatedItemPicker: createPaginatedItemPicker,
+    createOptionComposer: createOptionComposer,
+    renderOptionTable: renderOptionTable,
+    registerViewLoader: registerViewLoader,
+    switchView: switchView,
+    openModal: openModal,
+    closeModal: closeModal,
+    state: state
+  };
+
+  // Quick EXP control on Overview Dashboard
+  document.querySelectorAll('[data-ov-exp]').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      var inp = document.getElementById('ovRateExp');
+      if (inp) inp.value = chip.dataset.ovExp;
+    });
+  });
+
+  var btnOvSaveExp = document.getElementById('btnOvSaveExp');
+  if (btnOvSaveExp) {
+    btnOvSaveExp.addEventListener('click', async function () {
+      var expVal = Math.max(1, Math.min(127, Number(document.getElementById('ovRateExp').value || 1)));
+      var ann = Boolean(document.getElementById('ovRateExpAnnounce').checked);
+      btnOvSaveExp.disabled = true;
+      var res = await apiPost('ops_update_rates', { rate_exp: expVal, announce: ann });
+      btnOvSaveExp.disabled = false;
+      toast(res.message || (res.ok ? ('Đã cập nhật EXP x' + expVal) : 'Lỗi cập nhật EXP'), res.ok ? 'ok' : 'err');
+      if (res.ok && res.rates) {
+        var badge = document.getElementById('ovExpBadge');
+        if (badge) badge.textContent = 'EXP x' + res.rates.rate_exp;
+        document.getElementById('ovRateExp').value = String(res.rates.rate_exp);
+      }
+    });
+  }
 
   // Boot
   loadOverview();
