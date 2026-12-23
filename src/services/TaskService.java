@@ -726,8 +726,31 @@ public class TaskService {
         }
     }
 
+    private boolean isTaskUnlocked(int taskId) {
+        if (Manager.TASKS == null) {
+            return false;
+        }
+        for (TaskMain tm : Manager.TASKS) {
+            if (tm != null && tm.id == taskId) {
+                return tm.subTasks != null && !tm.subTasks.isEmpty() && tm.subTasks.get(0).maxCount >= 0;
+            }
+        }
+        return false;
+    }
+
     //xong nhiệm vụ nào đó
     private boolean doneTask(Player player, int idTaskCustom) {
+        if (player == null || player.playerTask == null || player.playerTask.taskMain == null
+                || player.playerTask.taskMain.subTasks == null) {
+            return false;
+        }
+        int curIdx = player.playerTask.taskMain.index;
+        if (curIdx < 0 || curIdx >= player.playerTask.taskMain.subTasks.size()) {
+            return false;
+        }
+        if (player.playerTask.taskMain.subTasks.get(curIdx).maxCount < 0) {
+            return false;
+        }
         if (TaskService.gI().isCurrentTask(player, idTaskCustom)) {
             this.addDoneSubTask(player, 1);
             switch (idTaskCustom) {
@@ -1167,38 +1190,45 @@ public class TaskService {
                     break;
                 case ConstTask.TASK_28_7:
                     npcSay(player, ConstNpc.OSIN,
-                            "Tuyệt vời! Cậu đã đẩy lùi thế lực Mabư.\n"
-                            + "Nguồn khí lạnh bất thường đang phát ra từ vùng đất Cold (Cánh đồng tuyết). Hãy tới đó điều tra ngay!");
+                            isTaskUnlocked(29)
+                                    ? "Tuyệt vời! Cậu đã đẩy lùi thế lực Mabư.\nNguồn khí lạnh bất thường đang phát ra từ vùng đất Cold (Cánh đồng tuyết). Hãy tới đó điều tra ngay!"
+                                    : "Tuyệt vời! Cậu đã đẩy lùi thế lực Mabư và hoàn thành toàn bộ nhiệm vụ hiện tại.\nHãy tiếp tục rèn luyện và đón chờ chương mới sắp ra mắt!");
                     break;
                 case ConstTask.TASK_29_4:
                     npcSay(player, ConstTask.NPC_QUY_LAO,
-                            "Con đã hạ gục cả Cooler ở vùng đất lạnh rồi sao!\n"
-                            + "Bây giờ hãy tới 4 bản đồ Thánh Địa rèn luyện và chặn đứng Black Goku đang lộng hành nhé!");
+                            isTaskUnlocked(30)
+                                    ? "Con đã hạ gục cả Cooler ở vùng đất lạnh rồi sao!\nBây giờ hãy tới 4 bản đồ Thánh Địa rèn luyện và chặn đứng Black Goku đang lộng hành nhé!"
+                                    : "Con đã hạ gục cả Cooler ở vùng đất lạnh rồi sao!\nHãy tiếp tục rèn luyện và đón chờ chương nhiệm vụ mới sắp ra mắt!");
                     break;
                 case ConstTask.TASK_30_4:
                     npcSay(player, ConstNpc.BUNMA_TL,
-                            "Cảm ơn cậu đã giải nguy cho tương lai khỏi Black Goku!\n"
-                            + "Whis đang chờ cậu trên Hành tinh Bill để thử thách với Siêu Boss SSJ Broly.");
+                            isTaskUnlocked(31)
+                                    ? "Cảm ơn cậu đã giải nguy cho tương lai khỏi Black Goku!\nWhis đang chờ cậu trên Hành tinh Bill để thử thách với Siêu Boss SSJ Broly."
+                                    : "Cảm ơn cậu đã giải nguy cho tương lai khỏi Black Goku!\nHãy tiếp tục rèn luyện và đón chờ chương nhiệm vụ mới sắp ra mắt!");
                     break;
                 case ConstTask.TASK_31_4:
                     npcSay(player, ConstNpc.WHIS,
-                            "Khá lắm! Ngươi đã hạ được SSJ Broly rồi đấy.\n"
-                            + "Hãy tới gặp Dr. Myuu và vào Phòng thí nghiệm Myuu dẹp tan Baby 3 dạng!");
+                            isTaskUnlocked(32)
+                                    ? "Khá lắm! Ngươi đã hạ được SSJ Broly rồi đấy.\nHãy tới gặp Dr. Myuu và vào Phòng thí nghiệm Myuu dẹp tan Baby 3 dạng!"
+                                    : "Khá lắm! Ngươi đã hạ được SSJ Broly rồi đấy.\nHãy tiếp tục rèn luyện và đón chờ chương nhiệm vụ mới sắp ra mắt!");
                     break;
                 case ConstTask.TASK_32_6:
                     npcSay(player, ConstNpc.DR_MYUU,
-                            "Không ngờ ngươi lại khuất phục được cả Super Baby!\n"
-                            + "Mau đến Hành tinh ngục tù đối đầu Cumber và Fu Ngục Tù ngay đi.");
+                            isTaskUnlocked(33)
+                                    ? "Không ngờ ngươi lại khuất phục được cả Super Baby!\nMau đến Hành tinh ngục tù đối đầu Cumber và Fu Ngục Tù ngay đi."
+                                    : "Không ngờ ngươi lại khuất phục được cả Super Baby!\nHãy tiếp tục rèn luyện và đón chờ chương nhiệm vụ mới sắp ra mắt!");
                     break;
                 case ConstTask.TASK_33_5:
                     npcSay(player, ConstNpc.WHIS,
-                            "Ấn tượng thật! Cả Cumber lẫn Fu đều đã bại dưới tay ngươi.\n"
-                            + "Quân đoàn Heeters và Căn cứ Red Ribbon đang trỗi dậy — hãy quét sạch chúng rồi báo cho Granola!");
+                            isTaskUnlocked(34)
+                                    ? "Ấn tượng thật! Cả Cumber lẫn Fu đều đã bại dưới tay ngươi.\nQuân đoàn Heeters và Căn cứ Red Ribbon đang trỗi dậy — hãy quét sạch chúng rồi báo cho Granola!"
+                                    : "Ấn tượng thật! Cả Cumber lẫn Fu đều đã bại dưới tay ngươi.\nHãy tiếp tục rèn luyện và đón chờ chương nhiệm vụ mới sắp ra mắt!");
                     break;
                 case ConstTask.TASK_34_6:
                     npcSay(player, ConstNpc.GRANOLA,
-                            "Ta thay mặt tộc Cereal cảm ơn ngươi!\n"
-                            + "Thử thách cuối cùng đang chờ ở Khu hang động và Cây Vũ Trụ. Hãy tìm gặp Bardock ngay!");
+                            isTaskUnlocked(35)
+                                    ? "Ta thay mặt tộc Cereal cảm ơn ngươi!\nThử thách cuối cùng đang chờ ở Khu hang động và Cây Vũ Trụ. Hãy tìm gặp Bardock ngay!"
+                                    : "Ta thay mặt tộc Cereal cảm ơn ngươi!\nHãy tiếp tục rèn luyện và đón chờ chương nhiệm vụ mới sắp ra mắt!");
                     break;
                 case ConstTask.TASK_35_5:
                     npcSay(player, ConstNpc.BARDOCK,
