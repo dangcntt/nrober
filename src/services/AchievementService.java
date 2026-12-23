@@ -33,9 +33,10 @@ public class AchievementService {
             msg.writer().writeByte(Manager.ACHIEVEMENT_TEMPLATE.size());
             for (int i = 0; i < Manager.ACHIEVEMENT_TEMPLATE.size(); i++) {
                 AchievementTemplate at = Manager.ACHIEVEMENT_TEMPLATE.get(i);
+                int displayMoney = Math.min(Short.MAX_VALUE, at.money);
                 msg.writer().writeUTF(at.info1); // info 1
                 msg.writer().writeUTF(regex(player, at.info2) + " (" + numberToString(player.achievement.getCompleted(i)) + "/" + numberToString(at.maxCount) + ")"); // info 2
-                msg.writer().writeShort(at.money); // money
+                msg.writer().writeShort(displayMoney); // money (chan tran short)
                 msg.writer().writeBoolean(player.achievement.isFinish(i, at.maxCount));// isFinish
                 msg.writer().writeBoolean(player.achievement.isRecieve(i)); // isRecieve
             }
@@ -52,13 +53,20 @@ public class AchievementService {
         if (player.achievement == null) {
             return;
         }
+        if (select < 0 || select >= Manager.ACHIEVEMENT_TEMPLATE.size()) {
+            return;
+        }
+        if (!player.achievement.canReward(select)) {
+            Service.gI().sendThongBao(player, "Bạn chưa hoàn thành hoặc đã nhận thưởng thành tích này rồi.");
+            return;
+        }
         if (InventoryService.gI().getCountEmptyBag(player) > 0) {
             int money = Manager.ACHIEVEMENT_TEMPLATE.get(select).money;
             player.achievement.reward(select);
             player.inventory.gem += money;
             InventoryService.gI().sendItemBags(player);
             Service.gI().sendMoney(player);
-            Service.gI().sendThongBao(player, "Bạn vừa nhận được " + money + " ngọc.");
+            Service.gI().sendThongBao(player, "Bạn vừa nhận được " + Util.numberToMoney(money) + " ngọc.");
         } else {
             Service.gI().sendThongBao(player, "Cần tối thiểu 1 ô trống hành trang để nhận thưởng");
             return;

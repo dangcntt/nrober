@@ -273,6 +273,18 @@ Khi sự kiện **Giáng Sinh (Noel)** được kích hoạt, toàn bộ quái v
 - **5 Điều ước:** **(1)** Đổi skill 3–4 đệ tử · **(2)** Thay đổi nội tại · **(3)** Cải trang Siêu thần (90 ngày) · **(4)** Cải trang Black Gohan Rose (90 ngày) · **(5) Tăng +10% HP, KI, Sức đánh trong 30 phút**.
 - Đã kích hoạt hoàn chỉnh **Giáp tập luyện cấp 5** (hiệu quả **50%**).
 
+## 🏆 6. Phần Quà Đua Top Giáng Sinh (Top 1 – Top 10)
+
+| Hạng | Phần thưởng dự kiến |
+|---|---|
+| **TOP 1** | Giáp Luyện Tập Cấp 5 + Cờ Cây Thông (Vĩnh viễn) + 5 Sao Pha Lê Ánh Kim + 5 Sao Lê Vàng Lấp Lánh 10% + 20 Thỏi vàng |
+| **TOP 2** | Giáp Luyện Tập Cấp 5 + Cờ Cây Thông (90 ngày) + 3 Sao Pha Lê Ánh Kim + 3 Sao Lê Vàng Lấp Lánh 10% + 10 Thỏi vàng |
+| **TOP 3** | Giáp Luyện Tập Cấp 5 + 1 Sao Pha Lê Ánh Kim + 1 Sao Lê Vàng Lấp Lánh 10% + 5 Thỏi vàng |
+| **TOP 4 – 10** | 3 Thỏi vàng + 5 Hộp Quà Goku Day VIP + 5 Trứng Rồng |
+
+> [!TIP] Lưu ý phần quà Đua Top
+> Cơ cấu quà trên áp dụng theo mùa — BQT có thể cập nhật chi tiết từng đợt trước khi chốt giải.
+
 ---
 <!-- ARTICLE id=111 cat=3 pin=1 likes=94 -->
 # [SỰ KIỆN TRUNG THU] Nấu Bánh, Săn Nhật/Nguyệt Thần, Thỏ Đại Ca & Quà VIP
@@ -314,6 +326,18 @@ Từ khâu đánh quái gom bột mì/hạt sen, nổi lửa nấu bánh tại *
 > - **Hộp bánh Trung Thu đặc biệt:** Ngẫu nhiên Cải trang Gogeta, Cải trang Hằng Nga, Đinh Ba, Mèo đen/trắng đuôi vàng, Lồng đèn, Thỏi vàng, item buff cấp 2.
 > - **Capsule Trung Thu:** Ngẫu nhiên bánh Trung Thu, Lồng đèn, Củ cà rốt và quà sự kiện.
 
+## 🏆 4. Phần Quà Đua Top Trung Thu (Top 1 – Top 10)
+
+| Hạng | Phần thưởng dự kiến |
+|---|---|
+| **TOP 1** | Giáp Luyện Tập Cấp 5 + CT Gogeta / Hằng Nga (Vĩnh viễn) + 5 Sao Pha Lê Ánh Kim + 5 Sao Lê Vàng Lấp Lánh 10% + 20 Thỏi vàng + 10 Hộp Quà VIP |
+| **TOP 2** | Giáp Luyện Tập Cấp 5 + Lồng Đèn VIP (Vĩnh viễn) + 3 Sao Pha Lê Ánh Kim + 3 Sao Lê Vàng Lấp Lánh 10% + 10 Thỏi vàng + 5 Hộp Quà VIP |
+| **TOP 3** | Giáp Luyện Tập Cấp 5 + 1 Sao Pha Lê Ánh Kim + 1 Sao Lê Vàng Lấp Lánh 10% + 5 Thỏi vàng + 3 Hộp Quà VIP |
+| **TOP 4 – 10** | 3 Thỏi vàng + 3 Hộp Bánh Trung Thu Đặc Biệt + 5 Đá ngũ sắc |
+
+> [!TIP] Lưu ý phần quà Đua Top
+> Cơ cấu quà trên áp dụng theo mùa — BQT có thể cập nhật chi tiết từng đợt trước khi chốt giải.
+
 ---
 <!-- ARTICLE id=112 cat=3 pin=0 likes=76 -->
 # [SỰ KIỆN ĐẶC BIỆT] Chi Tiết Halloween, 20/10, Hùng Vương & Black Friday
@@ -343,6 +367,19 @@ Hệ thống bật **1 Sự Kiện Chính** tại một thời điểm (kèm **�
 | **Bánh Chưng** | 99 Cơm nếp + 99 Đậu xanh + 99 Thịt tươi | 30 ngày |
 
 - Kết hợp săn Boss **Sơn Tinh & Thủy Tinh** để gom điểm sự kiện đổi thưởng!
+
+## 🏆 5. Phần Quà Đua Top Sự Kiện (Top 1 – Top 10)
+Tất cả các sự kiện chính (**Halloween, 20/10, 8/3, Hùng Vương, Black Friday**) đều có bảng xếp hạng **Đua Top** chạy song song với cơ cấu quà hấp dẫn:
+
+| Hạng | Halloween | 20/10 & 8/3 | Giỗ Tổ Hùng Vương |
+|---|---|---|---|
+| **TOP 1** | Giáp LT Cấp 5 + CT Hóa Trang VIP (VV) + 5 SPL Ánh Kim + 20 Thỏi vàng + 15 Trứng Rồng | Giáp LT Cấp 5 + CT VIP (VV) + 5 SPL Ánh Kim + 15 Thỏi vàng + 15 Hộp Cadic | Giáp LT Cấp 5 + CT Mị Hoàng Kim (VV) + 5 SPL Ánh Kim + 20 Thỏi vàng + 5 Hộp VIP |
+| **TOP 2** | Giáp LT Cấp 5 + 3 SPL Ánh Kim + 10 Thỏi vàng + 10 Trứng Rồng | Giáp LT Cấp 5 + 3 SPL Ánh Kim + 10 Thỏi vàng + 10 Hộp Cadic | Giáp LT Cấp 5 + 3 SPL Ánh Kim + 10 Thỏi vàng + 3 Hộp VIP |
+| **TOP 3** | Giáp LT Cấp 5 + 1 SPL Ánh Kim + 5 Thỏi vàng + 5 Trứng Rồng | Giáp LT Cấp 5 + 1 SPL Ánh Kim + 5 Thỏi vàng + 5 Hộp Cadic | Giáp LT Cấp 5 + 1 SPL Ánh Kim + 5 Thỏi vàng + 2 Hộp VIP |
+| **TOP 4 – 10** | 3 Thỏi vàng + 5 Trứng Rồng + 5 Đá SPL | 2 Thỏi vàng + 5 Hộp Cadic + 5 Đá SPL | 3 Thỏi vàng + 2 Hộp VIP + 5 Mảnh Thiên Sứ |
+
+> [!TIP] Lưu ý phần quà Đua Top
+> Phần quà dự kiến theo từng sự kiện — BQT có thể linh hoạt điều chỉnh chi tiết trước khi phát giải mỗi mùa.
 
 ---
 <!-- ARTICLE id=110 cat=3 pin=0 likes=62 -->
@@ -533,6 +570,15 @@ Bên cạnh Giáng Sinh, Trung Thu, Halloween, 20/10, Hùng Vương & Black Frid
   - Top **Whis** (cấp độ leo tháp — mở mốc 110 & 120 Tỷ!)
   - Top **Máy Đấm**
   - Top **Sự Kiện** & Top **Bang Hội**
+
+## 🎁 3. Phần Quà Đua Top Tết Nguyên Đán & Đua Top Server (Top 1 – Top 10)
+
+| Hạng | Phần thưởng Tết Nguyên Đán | Phần thưởng Đua Top Song Song |
+|---|---|---|
+| **TOP 1** | Giáp LT Cấp 5 + CT Tết VIP (VV) + 5 SPL Ánh Kim + 20 Thỏi vàng + 10 Hộp Goku Day VIP | Giáp LT Cấp 5 + 5 SPL Ánh Kim + 5 SPL Vàng Lấp Lánh 10% + 20 Thỏi vàng + 10 Hộp VIP |
+| **TOP 2** | Giáp LT Cấp 5 + CT Tết VIP (90 ngày) + 3 SPL Ánh Kim + 10 Thỏi vàng + 5 Hộp Goku Day VIP | Giáp LT Cấp 5 + 3 SPL Ánh Kim + 3 SPL Vàng Lấp Lánh 10% + 10 Thỏi vàng + 5 Hộp VIP |
+| **TOP 3** | Giáp LT Cấp 5 + 1 SPL Ánh Kim + 5 Thỏi vàng + 3 Hộp Goku Day VIP | Giáp LT Cấp 5 + 1 SPL Ánh Kim + 1 SPL Vàng Lấp Lánh 10% + 5 Thỏi vàng + 3 Hộp VIP |
+| **TOP 4 – 10** | 3 Thỏi vàng + 2 Hộp Goku Day VIP + 10 Đá ngũ sắc | 3 Thỏi vàng + 5 Hộp Cadic + 5 Trứng Rồng |
 
 > [!TIP] Mẹo Đua Top Bền Vững
 > - Tận dụng **bỏ chờ 24h mở giới hạn**, **Đệ Black Goku / Uub / Kid Beerus / Jiren**, và **Full Set +10** để leo Top Sức Mạnh & Top Whis nhanh nhất!
