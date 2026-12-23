@@ -35,6 +35,8 @@ public class EventManager {
 
     public static boolean TOP_UP = true;
 
+    private final java.util.Set<String> initializedEvents = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     public static EventManager gI() {
         if (instance == null) {
             instance = new EventManager();
@@ -45,26 +47,68 @@ public class EventManager {
     public void init() {
         load();
         new Default().init();
-        if (LUNNAR_NEW_YEAR) {
-           // new LunarNewYear().init();
+        ensureActiveEventsInitialized();
+    }
+
+    /**
+     * Khoi tao live dung 1 lan cho moi su kien dang bat (khong spawn trung Boss/NPC).
+     */
+    public synchronized void ensureActiveEventsInitialized() {
+        if (LUNNAR_NEW_YEAR && initializedEvents.add("LUNNAR_NEW_YEAR")) {
+            try {
+                new LunarNewYear().init();
+            } catch (Exception e) {
+                initializedEvents.remove("LUNNAR_NEW_YEAR");
+                e.printStackTrace();
+            }
         }
-        if (INTERNATIONAL_WOMANS_DAY) {
-           // new InternationalWomensDay().init();
+        if (INTERNATIONAL_WOMANS_DAY && initializedEvents.add("INTERNATIONAL_WOMANS_DAY")) {
+            try {
+                new InternationalWomensDay().init();
+            } catch (Exception e) {
+                initializedEvents.remove("INTERNATIONAL_WOMANS_DAY");
+                e.printStackTrace();
+            }
         }
-        if (HALLOWEEN) {
-          //  new Halloween().init();
+        if (HALLOWEEN && initializedEvents.add("HALLOWEEN")) {
+            try {
+                new Halloween().init();
+            } catch (Exception e) {
+                initializedEvents.remove("HALLOWEEN");
+                e.printStackTrace();
+            }
         }
-        if (CHRISTMAS) {
-          //  new Christmas().init();
+        if (CHRISTMAS && initializedEvents.add("CHRISTMAS")) {
+            try {
+                new Christmas().init();
+            } catch (Exception e) {
+                initializedEvents.remove("CHRISTMAS");
+                e.printStackTrace();
+            }
         }
-        if (HUNG_VUONG) {
-            new HungVuong().init();
+        if (HUNG_VUONG && initializedEvents.add("HUNG_VUONG")) {
+            try {
+                new HungVuong().init();
+            } catch (Exception e) {
+                initializedEvents.remove("HUNG_VUONG");
+                e.printStackTrace();
+            }
         }
-        if (TRUNG_THU) {
-           // new TrungThu().init();
+        if (TRUNG_THU && initializedEvents.add("TRUNG_THU")) {
+            try {
+                new TrungThu().init();
+            } catch (Exception e) {
+                initializedEvents.remove("TRUNG_THU");
+                e.printStackTrace();
+            }
         }
-        if (TOP_UP) {
-            new TopUp().init();
+        if (TOP_UP && initializedEvents.add("TOP_UP")) {
+            try {
+                new TopUp().init();
+            } catch (Exception e) {
+                initializedEvents.remove("TOP_UP");
+                e.printStackTrace();
+            }
         }
     }
 

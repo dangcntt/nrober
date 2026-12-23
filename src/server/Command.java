@@ -75,6 +75,15 @@ public class Command {
         parameterizedCommands.put("m", (player, text) -> {
             try {
                 int mapId = Integer.parseInt(text.replace("m", "").trim());
+                map.Zone z = map.service.MapService.gI().getMapCanJoin(player, mapId, -1);
+                if (z == null || z.map == null) {
+                    Service.gI().sendThongBao(player, "Không tìm thấy map #" + mapId + "!");
+                    return;
+                }
+                if (z.map.tileMap == null) {
+                    Service.gI().sendThongBao(player, "Map #" + mapId + " (" + z.map.mapName + ") thiếu dữ liệu tile_map_data!");
+                    return;
+                }
                 ChangeMapService.gI().changeMapInYard(player, mapId, -1, -1);
             } catch (NumberFormatException e) {
                 Service.gI().sendThongBao(player, "Sai định dạng map ID!");

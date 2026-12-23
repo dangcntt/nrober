@@ -367,6 +367,9 @@ public class Map implements Runnable {
     //--------------------------------------------------------------------------
     public int yPhysicInTop(int x, int y) {
         try {
+            if (tileMap == null || tileMap.length == 0 || tileMap[0] == null || tileMap[0].length == 0) {
+                return y;
+            }
             int rX = x / SIZE;
             int rY = 0;
 
@@ -419,7 +422,14 @@ public class Map implements Runnable {
 
     public boolean tileTypeAt(int x, int y, int type) {
         try {
-            return (types[y / 24 * tmw + x / 24] & type) == type;
+            if (types == null || tmw <= 0 || x < 0 || y < 0) {
+                return false;
+            }
+            int idx = (y / 24) * tmw + (x / 24);
+            if (idx < 0 || idx >= types.length) {
+                return false;
+            }
+            return (types[idx] & type) == type;
         } catch (Exception e) {
             e.printStackTrace();
             return false;
@@ -429,10 +439,14 @@ public class Map implements Runnable {
     public int[] moveXY(Player player) {
         int xsd = player.location.x / 24;
         int ysd = player.location.y / 24;
+        if (tileMap == null || tileMap.length == 0 || tileMap[0] == null || ysd < 0 || ysd >= tileMap.length || xsd < 0 || xsd >= tileMap[0].length) {
+            return new int[]{player.location.x, player.location.y};
+        }
         int p = this.mapId == 103 ? 4 : 3;
         if (tileMap[ysd][xsd] != 0) {
-            if (tileMap[ysd - p][xsd] != 0) {
-                if (tileMap[LastY(player.location.x, player.location.y - p * 24) / 24][xsd] != 0) {
+            if (ysd - p >= 0 && tileMap[ysd - p][xsd] != 0) {
+                int lastYIdx = LastY(player.location.x, player.location.y - p * 24) / 24;
+                if (lastYIdx >= 0 && lastYIdx < tileMap.length && tileMap[lastYIdx][xsd] != 0) {
                     return new int[]{
                         player.xSend,
                         player.ySend
@@ -462,6 +476,9 @@ public class Map implements Runnable {
     }
 
     private boolean isTileTop(int tileMap) {
+        if (tileTop == null) {
+            return false;
+        }
         for (int i = 0; i < tileTop.length; i++) {
             if (tileTop[i] == tileMap) {
                 return true;

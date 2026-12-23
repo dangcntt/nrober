@@ -767,6 +767,7 @@ public final class WebAdminCodec {
         EventManager.TOP_UP = vTop;
 
         EventManager.save();
+        EventManager.gI().ensureActiveEventsInitialized();
         return changes;
     }
 
