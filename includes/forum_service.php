@@ -1,0 +1,540 @@
+<?php
+if (!defined('APP_INIT')) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
+function forum_categories(): array
+{
+    return [
+        1 => ['label' => 'Thông Báo & Cập Nhật', 'short' => 'Thông Báo', 'icon' => '🔥', 'tone' => 'fire'],
+        2 => ['label' => 'Hướng Dẫn & Boss', 'short' => 'Hướng Dẫn', 'icon' => '⚔️', 'tone' => 'gold'],
+        3 => ['label' => 'Sự Kiện Live', 'short' => 'Sự Kiện', 'icon' => '❄️', 'tone' => 'ice'],
+        0 => ['label' => 'Thảo Luận Cộng Đồng', 'short' => 'Thảo Luận', 'icon' => '💬', 'tone' => 'emerald'],
+    ];
+}
+
+function forum_category_meta(int $cat): array
+{
+    $all = forum_categories();
+    return $all[$cat] ?? $all[0];
+}
+
+function forum_get_stats(?PDO $pdo): array
+{
+    $empty = ['posts' => 0, 'pinned' => 0, 'comments' => 0, 'likes' => 0, 'by_cat' => [1 => 0, 2 => 0, 3 => 0, 0 => 0]];
+    if (!$pdo) {
+        return $empty;
+    }
+    try {
+        $row = $pdo->query(
+            'SELECT COUNT(*) AS posts, COALESCE(SUM(ghimbai = 1), 0) AS pinned, COALESCE(SUM(`like`), 0) AS likes ' .
+            'FROM posts WHERE trangthai = 0'
+        )->fetch(PDO::FETCH_ASSOC);
+        $comments = (int)$pdo->query(
+            'SELECT COUNT(*) FROM comments c INNER JOIN posts p ON p.id = c.post_id WHERE p.trangthai = 0'
+        )->fetchColumn();
+        $catRows = $pdo->query(
+            'SELECT theloai, COUNT(*) AS cnt FROM posts WHERE trangthai = 0 GROUP BY theloai'
+        )->fetchAll(PDO::FETCH_ASSOC);
+        $byCat = [1 => 0, 2 => 0, 3 => 0, 0 => 0];
+        foreach ($catRows as $cr) {
+            $k = (int)$cr['theloai'];
+            if (array_key_exists($k, $byCat)) {
+                $byCat[$k] = (int)$cr['cnt'];
+            }
+        }
+        return [
+            'posts' => (int)($row['posts'] ?? 0),
+            'pinned' => (int)($row['pinned'] ?? 0),
+            'comments' => $comments,
+            'likes' => (int)($row['likes'] ?? 0),
+            'by_cat' => $byCat,
+        ];
+    } catch (Throwable $e) {
+        return $empty;
+    }
+}
+
+function forum_list_posts(?PDO $pdo, ?int $category = null, string $search = '', int $page = 1, int $perPage = 12): array
+{
+    if (!$pdo) {
+        return ['items' => [], 'total' => 0, 'pages' => 1, 'page' => 1];
+    }
+    $page = max(1, $page);
+    $perPage = max(1, min(30, $perPage));
+    $where = ['p.trangthai = 0'];
+    $params = [];
+
+    if ($category !== null && array_key_exists($category, forum_categories())) {
+        $where[] = 'p.theloai = :cat';
+        $params[':cat'] = $category;
+    }
+    $search = trim($search);
+    if ($search !== '') {
+        $where[] = '(p.tieude LIKE :q OR p.noidung LIKE :q OR p.username LIKE :q)';
+        $params[':q'] = '%' . $search . '%';
+    }
+    $whereSql = implode(' AND ', $where);
+
+    try {
+        $countStmt = $pdo->prepare("SELECT COUNT(*) FROM posts p WHERE {$whereSql}");
+        $countStmt->execute($params);
+        $total = (int)$countStmt->fetchColumn();
+        $pages = max(1, (int)ceil($total / $perPage));
+        $page = min($page, $pages);
+        $offset = ($page - 1) * $perPage;
+
+        $sql = "SELECT p.id, p.tieude, p.noidung, p.username, p.created_at, p.theloai, p.ghimbai, p.`like` AS likes, " .
+               "(SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count " .
+               "FROM posts p WHERE {$whereSql} " .
+               "ORDER BY p.ghimbai DESC, p.id DESC LIMIT :lim OFFSET :off";
+        $stmt = $pdo->prepare($sql);
+        foreach ($params as $k => $v) {
+            $stmt->bindValue($k, $v, is_int($v) ? PDO::PARAM_INT : PDO::PARAM_STR);
+        }
+        $stmt->bindValue(':lim', $perPage, PDO::PARAM_INT);
+        $stmt->bindValue(':off', $offset, PDO::PARAM_INT);
+        $stmt->execute();
+        return [
+            'items' => $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [],
+            'total' => $total,
+            'pages' => $pages,
+            'page' => $page,
+        ];
+    } catch (Throwable $e) {
+        return ['items' => [], 'total' => 0, 'pages' => 1, 'page' => 1];
+    }
+}
+
+function forum_get_home_posts(?PDO $pdo, int $limit = 5): array
+{
+    $res = forum_list_posts($pdo, null, '', 1, $limit);
+    return $res['items'];
+}
+
+function forum_get_post(?PDO $pdo, int $id): ?array
+{
+    if (!$pdo || $id <= 0) {
+        return null;
+    }
+    try {
+        $stmt = $pdo->prepare(
+            'SELECT p.id, p.tieude, p.noidung, p.username, p.created_at, p.theloai, p.ghimbai, p.trangthai, p.`like` AS likes, ' .
+            '(SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count ' .
+            'FROM posts p WHERE p.id = :id AND p.trangthai = 0 LIMIT 1'
+        );
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ?: null;
+    } catch (Throwable $e) {
+        return null;
+    }
+}
+
+function forum_get_related_posts(?PDO $pdo, int $excludeId, int $category, int $limit = 4): array
+{
+    if (!$pdo) {
+        return [];
+    }
+    try {
+        $stmt = $pdo->prepare(
+            'SELECT p.id, p.tieude, p.theloai, p.ghimbai, p.`like` AS likes, p.created_at ' .
+            'FROM posts p WHERE p.trangthai = 0 AND p.id <> :ex ' .
+            'ORDER BY (p.theloai = :cat) DESC, p.ghimbai DESC, p.id DESC LIMIT :lim'
+        );
+        $stmt->bindValue(':ex', $excludeId, PDO::PARAM_INT);
+        $stmt->bindValue(':cat', $category, PDO::PARAM_INT);
+        $stmt->bindValue(':lim', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    } catch (Throwable $e) {
+        return [];
+    }
+}
+
+function forum_get_comments(?PDO $pdo, int $postId): array
+{
+    if (!$pdo || $postId <= 0) {
+        return [];
+    }
+    try {
+        $stmt = $pdo->prepare(
+            'SELECT id, post_id, nguoidung, traloi, gender, admin, created_at ' .
+            'FROM comments WHERE post_id = :pid ORDER BY created_at ASC, id ASC'
+        );
+        $stmt->execute([':pid' => $postId]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    } catch (Throwable $e) {
+        return [];
+    }
+}
+
+function forum_create_post(PDO $pdo, array $user, string $title, string $content, int $category, bool $pin = false): array
+{
+    $title = trim($title);
+    $content = trim($content);
+    $isAdmin = !empty($user['is_admin']);
+    $titleLen = mb_strlen($title, 'UTF-8');
+    $contentLen = mb_strlen($content, 'UTF-8');
+
+    if ($titleLen < 5 || $titleLen > 160) {
+        return ['ok' => false, 'error' => 'Tiêu đề cần từ 5 đến 160 ký tự.'];
+    }
+    if ($contentLen < 20 || $contentLen > 15000) {
+        return ['ok' => false, 'error' => 'Nội dung cần từ 20 đến 15.000 ký tự.'];
+    }
+    if (!array_key_exists($category, forum_categories())) {
+        $category = 0;
+    }
+    if ($category === 1 && !$isAdmin) {
+        $category = 0;
+    }
+    $pinVal = ($isAdmin && $pin) ? 1 : 0;
+
+    try {
+        $stmt = $pdo->prepare(
+            'INSERT INTO posts (tieude, noidung, username, theloai, ghimbai, trangthai, `like`) ' .
+            'VALUES (:tieude, :noidung, :username, :theloai, :ghimbai, 0, 0)'
+        );
+        $stmt->execute([
+            ':tieude' => $title,
+            ':noidung' => $content,
+            ':username' => (string)$user['username'],
+            ':theloai' => $category,
+            ':ghimbai' => $pinVal,
+        ]);
+        return ['ok' => true, 'id' => (int)$pdo->lastInsertId()];
+    } catch (Throwable $e) {
+        return ['ok' => false, 'error' => 'Không thể đăng bài lúc này. Vui lòng thử lại sau.'];
+    }
+}
+
+function forum_add_comment(PDO $pdo, array $user, int $postId, string $body): array
+{
+    $body = trim($body);
+    $len = mb_strlen($body, 'UTF-8');
+    if ($len < 2 || $len > 2000) {
+        return ['ok' => false, 'error' => 'Bình luận cần từ 2 đến 2.000 ký tự.'];
+    }
+    if (!forum_get_post($pdo, $postId)) {
+        return ['ok' => false, 'error' => 'Bài viết không tồn tại hoặc đã bị ẩn.'];
+    }
+    try {
+        $stmt = $pdo->prepare(
+            'INSERT INTO comments (post_id, nguoidung, traloi, gender, admin, binhluan, server) ' .
+            'VALUES (:pid, :user, :body, 0, :is_admin, 0, 1)'
+        );
+        $stmt->execute([
+            ':pid' => $postId,
+            ':user' => (string)$user['username'],
+            ':body' => $body,
+            ':is_admin' => !empty($user['is_admin']) ? 1 : 0,
+        ]);
+        return ['ok' => true];
+    } catch (Throwable $e) {
+        return ['ok' => false, 'error' => 'Không thể gửi bình luận lúc này.'];
+    }
+}
+
+function forum_toggle_like(PDO $pdo, int $postId): array
+{
+    if ($postId <= 0) {
+        return ['ok' => false, 'likes' => 0, 'liked' => false];
+    }
+    if (!isset($_SESSION['forum_likes']) || !is_array($_SESSION['forum_likes'])) {
+        $_SESSION['forum_likes'] = [];
+    }
+    $already = !empty($_SESSION['forum_likes'][$postId]);
+    try {
+        if ($already) {
+            $pdo->prepare('UPDATE posts SET `like` = GREATEST(0, `like` - 1) WHERE id = :id AND trangthai = 0')
+                ->execute([':id' => $postId]);
+            unset($_SESSION['forum_likes'][$postId]);
+            $liked = false;
+        } else {
+            $pdo->prepare('UPDATE posts SET `like` = `like` + 1 WHERE id = :id AND trangthai = 0')
+                ->execute([':id' => $postId]);
+            $_SESSION['forum_likes'][$postId] = true;
+            $liked = true;
+        }
+        $stmt = $pdo->prepare('SELECT `like` FROM posts WHERE id = :id LIMIT 1');
+        $stmt->execute([':id' => $postId]);
+        return ['ok' => true, 'likes' => (int)$stmt->fetchColumn(), 'liked' => $liked];
+    } catch (Throwable $e) {
+        return ['ok' => false, 'likes' => 0, 'liked' => $already];
+    }
+}
+
+function forum_has_liked(int $postId): bool
+{
+    return !empty($_SESSION['forum_likes'][$postId]);
+}
+
+function forum_admin_action(PDO $pdo, array $user, int $postId, string $action): array
+{
+    if (empty($user['is_admin'])) {
+        return ['ok' => false, 'error' => 'Chỉ tài khoản Admin mới có quyền thực hiện thao tác này.'];
+    }
+    try {
+        if ($action === 'pin') {
+            $pdo->prepare('UPDATE posts SET ghimbai = 1 WHERE id = :id')->execute([':id' => $postId]);
+            return ['ok' => true, 'message' => 'Đã ghim bài viết lên đầu diễn đàn.'];
+        }
+        if ($action === 'unpin') {
+            $pdo->prepare('UPDATE posts SET ghimbai = 0 WHERE id = :id')->execute([':id' => $postId]);
+            return ['ok' => true, 'message' => 'Đã bỏ ghim bài viết.'];
+        }
+        if ($action === 'hide') {
+            $pdo->prepare('UPDATE posts SET trangthai = 1, ghimbai = 0 WHERE id = :id')->execute([':id' => $postId]);
+            return ['ok' => true, 'message' => 'Đã ẩn bài viết khỏi diễn đàn.'];
+        }
+    } catch (Throwable $e) {
+        return ['ok' => false, 'error' => 'Thao tác thất bại, vui lòng thử lại.'];
+    }
+    return ['ok' => false, 'error' => 'Hành động không hợp lệ.'];
+}
+
+function forum_excerpt(string $raw, int $maxLen = 145): string
+{
+    $lines = preg_split('/\r\n|\r|\n/', $raw) ?: [];
+    $clean = [];
+    foreach ($lines as $line) {
+        $t = trim($line);
+        if ($t === '' || str_starts_with($t, '|') || preg_match('/^\[(GIF|BANNER):/i', $t)) {
+            continue;
+        }
+        $t = preg_replace('/^#{1,3}\s*/', '', $t);
+        $t = preg_replace('/^>\s*(\[![A-Z]+\]\s*)?/', '', $t);
+        $t = preg_replace('/^[-*]\s+/', '', $t);
+        $t = str_replace(['**', '`'], '', $t);
+        $t = trim($t);
+        if ($t !== '') {
+            $clean[] = $t;
+        }
+    }
+    $text = implode(' · ', $clean);
+    if (mb_strlen($text, 'UTF-8') > $maxLen) {
+        return mb_substr($text, 0, $maxLen - 1, 'UTF-8') . '…';
+    }
+    return $text;
+}
+
+function forum_reading_minutes(string $raw): int
+{
+    $words = preg_split('/\s+/u', trim(strip_tags($raw)), -1, PREG_SPLIT_NO_EMPTY);
+    $count = is_array($words) ? count($words) : 0;
+    return max(1, (int)ceil($count / 190));
+}
+
+function forum_format_inline(string $escaped): string
+{
+    $escaped = preg_replace_callback('/`([^`\n]+)`/', static function (array $m): string {
+        $val = $m[1];
+        return '<code class="fx-code" data-copy="' . $val . '" title="Bấm để sao chép">' . $val . '</code>';
+    }, $escaped);
+    $escaped = preg_replace('/\*\*([^*\n]+)\*\*/', '<strong class="fx-strong">$1</strong>', $escaped);
+    return $escaped;
+}
+
+function forum_is_table_sep(string $line): bool
+{
+    return (bool)preg_match('/^\|?[\s:\-|]+\|?$/', $line) && str_contains($line, '-');
+}
+
+function forum_split_table_row(string $line): array
+{
+    $trimmed = trim($line);
+    $trimmed = trim($trimmed, '|');
+    return array_map('trim', explode('|', $trimmed));
+}
+
+function forum_render_rich_content(string $raw): string
+{
+    $safe = htmlspecialchars($raw, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $lines = preg_split('/\r\n|\r|\n/', $safe) ?: [];
+    $mediaMap = [
+        'GIF:kame' => ['src' => 'images/gif/gif_supber_kame_VIP.gif', 'cap' => 'Super Kamehameha VIP'],
+        'GIF:saiyan' => ['src' => 'images/gif/gif_gif_Saiyain_VIP.gif', 'cap' => 'Siêu Xayda Aura VIP'],
+        'GIF:maphongba' => ['src' => 'images/gif/gif_maphongba_VIP.gif', 'cap' => 'Ma Phong Ba VIP'],
+        'BANNER:noel' => ['src' => 'images/banerNoelF.png', 'cap' => 'Chuỗi Sự Kiện Live — Trả Thù Tuổi Thơ'],
+    ];
+
+    $html = [];
+    $n = count($lines);
+    $i = 0;
+
+    while ($i < $n) {
+        $line = trim($lines[$i]);
+        if ($line === '') {
+            $i++;
+            continue;
+        }
+
+        // Media embed [GIF:...] or [BANNER:...]
+        if (preg_match('/^\[(GIF:[a-z0-9_]+|BANNER:[a-z0-9_]+)\]$/i', $line, $mm)) {
+            $key = $mm[1];
+            foreach ($mediaMap as $mk => $info) {
+                if (strcasecmp($mk, $key) === 0) {
+                    $isBanner = str_starts_with($mk, 'BANNER:');
+                    $cls = $isBanner ? 'fx-media fx-media-banner' : 'fx-media fx-media-gif';
+                    $html[] = '<figure class="' . $cls . '"><img src="' . $info['src'] . '" alt="' . $info['cap'] . '" loading="lazy"><figcaption>' . $info['cap'] . '</figcaption></figure>';
+                    break;
+                }
+            }
+            $i++;
+            continue;
+        }
+
+        // Headings
+        if (str_starts_with($line, '## ')) {
+            $title = forum_format_inline(trim(substr($line, 3)));
+            $html[] = '<h2 class="fx-h2"><span class="fx-h2-bar" aria-hidden="true"></span><span>' . $title . '</span></h2>';
+            $i++;
+            continue;
+        }
+        if (str_starts_with($line, '### ')) {
+            $title = forum_format_inline(trim(substr($line, 4)));
+            $html[] = '<h3 class="fx-h3">' . $title . '</h3>';
+            $i++;
+            continue;
+        }
+
+        // Horizontal rule
+        if ($line === '---' || $line === '***') {
+            $html[] = '<hr class="fx-hr">';
+            $i++;
+            continue;
+        }
+
+        // Pipe tables
+        if (str_starts_with($line, '|') && $i + 1 < $n && forum_is_table_sep(trim($lines[$i + 1]))) {
+            $headers = forum_split_table_row($line);
+            $i += 2;
+            $rows = [];
+            while ($i < $n && str_starts_with(trim($lines[$i]), '|')) {
+                $rows[] = forum_split_table_row($lines[$i]);
+                $i++;
+            }
+            $tbl = '<div class="fx-table-wrap"><table class="fx-table"><thead><tr>';
+            foreach ($headers as $h) {
+                $tbl .= '<th>' . forum_format_inline($h) . '</th>';
+            }
+            $tbl .= '</tr></thead><tbody>';
+            foreach ($rows as $row) {
+                $tbl .= '<tr>';
+                foreach ($row as $cell) {
+                    $tbl .= '<td>' . forum_format_inline($cell) . '</td>';
+                }
+                $tbl .= '</tr>';
+            }
+            $tbl .= '</tbody></table></div>';
+            $html[] = $tbl;
+            continue;
+        }
+
+        // Callouts & blockquotes
+        if (str_starts_with($line, '&gt;')) {
+            $quoteLines = [];
+            while ($i < $n && str_starts_with(trim($lines[$i]), '&gt;')) {
+                $ql = trim($lines[$i]);
+                $ql = ltrim(substr($ql, 4), ' ');
+                $quoteLines[] = $ql;
+                $i++;
+            }
+            $first = $quoteLines[0] ?? '';
+            $tone = 'info';
+            $label = '📌 Ghi chú';
+            if (preg_match('/^\[!REWARD\]\s*(.*)$/i', $first, $cm)) {
+                $tone = 'reward';
+                $label = '🏆 Phần thưởng & Mốc VIP';
+                $quoteLines[0] = $cm[1];
+            } elseif (preg_match('/^\[!WARN\]\s*(.*)$/i', $first, $cm)) {
+                $tone = 'warn';
+                $label = '⚠️ Lưu ý quan trọng';
+                $quoteLines[0] = $cm[1];
+            } elseif (preg_match('/^\[!TIP\]\s*(.*)$/i', $first, $cm)) {
+                $tone = 'tip';
+                $label = '💡 Mẹo cao thủ';
+                $quoteLines[0] = $cm[1];
+            }
+            $quoteLines = array_values(array_filter($quoteLines, static fn($x) => trim($x) !== ''));
+            $body = implode('<br>', array_map('forum_format_inline', $quoteLines));
+            $html[] = '<div class="fx-callout fx-callout-' . $tone . '"><div class="fx-callout-title">' . $label . '</div><div class="fx-callout-body">' . $body . '</div></div>';
+            continue;
+        }
+
+        // Unordered list
+        if (preg_match('/^[-*]\s+/', $line)) {
+            $items = [];
+            while ($i < $n && preg_match('/^[-*]\s+(.*)$/', trim($lines[$i]), $lm)) {
+                $items[] = '<li>' . forum_format_inline($lm[1]) . '</li>';
+                $i++;
+            }
+            $html[] = '<ul class="fx-list">' . implode('', $items) . '</ul>';
+            continue;
+        }
+
+        // Ordered list
+        if (preg_match('/^\d+\.\s+/', $line)) {
+            $items = [];
+            while ($i < $n && preg_match('/^\d+\.\s+(.*)$/', trim($lines[$i]), $lm)) {
+                $items[] = '<li>' . forum_format_inline($lm[1]) . '</li>';
+                $i++;
+            }
+            $html[] = '<ol class="fx-ol">' . implode('', $items) . '</ol>';
+            continue;
+        }
+
+        // Paragraph
+        $pLines = [];
+        while ($i < $n) {
+            $cur = trim($lines[$i]);
+            if (
+                $cur === '' ||
+                str_starts_with($cur, '## ') ||
+                str_starts_with($cur, '### ') ||
+                str_starts_with($cur, '|') ||
+                str_starts_with($cur, '&gt;') ||
+                $cur === '---' ||
+                $cur === '***' ||
+                preg_match('/^[-*]\s+/', $cur) ||
+                preg_match('/^\d+\.\s+/', $cur) ||
+                preg_match('/^\[(GIF|BANNER):/i', $cur)
+            ) {
+                break;
+            }
+            $pLines[] = forum_format_inline($cur);
+            $i++;
+        }
+        if (!empty($pLines)) {
+            $html[] = '<p class="fx-p">' . implode('<br>', $pLines) . '</p>';
+        } else {
+            $i++;
+        }
+    }
+
+    return implode("\n", $html);
+}
+
+function forum_time_ago(string $datetime): string
+{
+    $ts = strtotime($datetime);
+    if ($ts === false) {
+        return $datetime;
+    }
+    $diff = time() - $ts;
+    if ($diff < 60 && $diff >= 0) {
+        return 'Vừa xong';
+    }
+    if ($diff < 3600 && $diff >= 0) {
+        return floor($diff / 60) . ' phút trước';
+    }
+    if ($diff < 86400 && $diff >= 0) {
+        return floor($diff / 3600) . ' giờ trước';
+    }
+    if ($diff < 604800 && $diff >= 0) {
+        return floor($diff / 86400) . ' ngày trước';
+    }
+    return date('d/m/Y H:i', $ts);
+}

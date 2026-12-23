@@ -67,6 +67,7 @@ if (!function_exists('nro_dragon_badge')) {
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Bricolage+Grotesque:wght@600;700;800&family=Chakra+Petch:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="<?= $assetPrefix ?>view/static/css/nro-redesign.css">
+  <?php if (!empty($extraHeadHtml)) { echo $extraHeadHtml . "\n"; } ?>
 </head>
 
 <body>
@@ -96,6 +97,7 @@ if (!function_exists('nro_dragon_badge')) {
         <a class="nro-nav-item<?= $activeNav === 'home' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>trang-chu.php">Trang Chủ</a>
         <a class="nro-nav-item<?= $activeNav === 'intro' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>gioi-thieu.php">Giới Thiệu</a>
         <a class="nro-nav-item<?= $activeNav === 'ranking' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>bang-xep-hang.php">Bảng Xếp Hạng</a>
+        <a class="nro-nav-item<?= $activeNav === 'forum' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>dien-dan.php">Diễn Đàn</a>
         <a class="nro-nav-item<?= $activeNav === 'event' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>noel/index.php">Sự Kiện</a>
       </nav>
 
@@ -115,6 +117,7 @@ if (!function_exists('nro_dragon_badge')) {
         <a class="nro-nav-item<?= $activeNav === 'home' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>trang-chu.php">Trang Chủ</a>
         <a class="nro-nav-item<?= $activeNav === 'intro' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>gioi-thieu.php">Giới Thiệu</a>
         <a class="nro-nav-item<?= $activeNav === 'ranking' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>bang-xep-hang.php">Bảng Xếp Hạng</a>
+        <a class="nro-nav-item<?= $activeNav === 'forum' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>dien-dan.php">Diễn Đàn</a>
         <a class="nro-nav-item<?= $activeNav === 'event' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>noel/index.php">Sự Kiện</a>
       </div>
 

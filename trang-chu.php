@@ -1,12 +1,15 @@
 <?php
 require_once __DIR__ . '/includes/bootstrap.php';
+require_once __DIR__ . '/includes/forum_service.php';
 
 $pageTitle = 'Trang Chủ - ' . SITE_TITLE;
 $activeNav = 'home';
 $showHomeBanner = true;
+$extraHeadHtml = '<link rel="stylesheet" href="view/static/css/forum-epic.css?v=2">';
 
 $topPower5 = get_top_power($pdo, 5);
 $topSuper5 = get_top_super_rank($pdo, 5);
+$latestForumPosts = forum_get_home_posts($pdo, 5);
 $maxPower = !empty($topPower5) ? max(1, (int)$topPower5[0]['power']) : 1;
 
 require __DIR__ . '/includes/portal_header.php';
@@ -273,6 +276,38 @@ require __DIR__ . '/includes/portal_header.php';
           </div>
         </div>
       </section>
+
+      <?php if (!empty($latestForumPosts)): ?>
+      <section class="nro-panel" aria-label="Diễn đàn và bản tin mới nhất">
+        <div class="nro-panel-head">
+          <h2 class="nro-panel-title">
+            <span aria-hidden="true">🔥</span>
+            Diễn Đàn &amp; Bản Tin Mới Nhất
+          </h2>
+          <a class="nro-panel-link" href="dien-dan.php">Vào Diễn Đàn →</a>
+        </div>
+        <div class="nro-panel-body">
+          <div class="fx-home-list">
+            <?php foreach ($latestForumPosts as $fp): ?>
+              <?php $fm = forum_category_meta((int)$fp['theloai']); ?>
+              <a class="fx-home-row<?= (int)$fp['ghimbai'] === 1 ? ' is-pinned' : '' ?>" href="bai-viet.php?id=<?= (int)$fp['id'] ?>">
+                <span class="fx-home-row-left">
+                  <?php if ((int)$fp['ghimbai'] === 1): ?>
+                    <span class="fx-badge fx-badge-pin">🔥 GHIM</span>
+                  <?php endif; ?>
+                  <span class="fx-badge fx-badge-<?= e($fm['tone']) ?>"><?= e($fm['icon'] . ' ' . $fm['short']) ?></span>
+                  <span class="fx-home-row-title"><?= e($fp['tieude']) ?></span>
+                </span>
+                <span class="fx-metrics" style="flex-shrink:0;color:#7c3b21;font-size:12px;">
+                  <span>❤️ <?= (int)$fp['likes'] ?></span>
+                  <span>💬 <?= (int)$fp['comment_count'] ?></span>
+                </span>
+              </a>
+            <?php endforeach; ?>
+          </div>
+        </div>
+      </section>
+      <?php endif; ?>
 
       <section class="nro-panel" aria-label="Lịch hoạt động hằng ngày">
         <div class="nro-panel-head">
