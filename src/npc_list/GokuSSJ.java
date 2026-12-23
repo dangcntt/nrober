@@ -21,6 +21,9 @@ public class GokuSSJ extends Npc {
     public void openBaseMenu(Player player) {
         if (canOpenNpc(player)) {
             switch (this.mapId) {
+                case 0 ->
+                    this.createOtherMenu(player, ConstNpc.BASE_MENU, "Chào " + player.name + ", ngươi muốn đến Võ Đài Siêu Cấp gặp Đại Thiên Sứ không?",
+                            "Võ Đài\nSiêu Cấp", "Đóng");
                 case 80 ->
                     this.createOtherMenu(player, ConstNpc.BASE_MENU, "Ta mới hạ Fide, nhưng nó đã kịp đào 1 cái lỗ\nHành tinh này sắp nổ tung rồi\nMau lượn thôi",
                             "Chuồn");
@@ -44,6 +47,10 @@ public class GokuSSJ extends Npc {
                     } else if (this.mapId == 80) {
                         if (select == 0) {
                             ChangeMapService.gI().changeMapBySpaceShip(player, 131, -1, 870);
+                        }
+                    } else if (this.mapId == 0) {
+                        if (select == 0) {
+                            ChangeMapService.gI().changeMapBySpaceShip(player, 145, -1, 400);
                         }
                     }
                 }

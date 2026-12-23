@@ -13,6 +13,7 @@ import java.util.List;
 import map.ItemMap;
 import player.Player;
 import services.EffectSkillService;
+import services.InventoryService;
 import services.PlayerService;
 import services.Service;
 import services.SkillService;
@@ -29,12 +30,21 @@ public class NguyetThan extends Boss {
 
     private long lastTimeReward;
 
+    private long lastTimeNotifyKiemGo;
+
     public NguyetThan() throws Exception {
         super(TRUNGTHU_EVENT, BossID.NGUYETTHAN, true, true, BossesData.NGUYETTHAN);
     }
 
     @Override
     public void reward(Player plKill) {
+        if (plKill != null && plKill.isPl()) {
+            Item kiemGo = InventoryService.gI().findItemBag(plKill, 1304);
+            if (kiemGo != null && kiemGo.quantity > 0) {
+                InventoryService.gI().subQuantityItemsBag(plKill, kiemGo, 1);
+                InventoryService.gI().sendItemBags(plKill);
+            }
+        }
         for (Boss boss : this.bossAppearTogether[this.currentLevel]) {
             boss.playerReward = plKill;
             boss.changeStatus(BossStatus.AFK);
@@ -44,7 +54,7 @@ public class NguyetThan extends Boss {
     @Override
     public void afk() {
         if (playerReward.isPl() && !isReward && this.zone != null) {
-            ItemMap it = new ItemMap(this.zone, 2123, 1, this.location.x, this.zone.map.yPhysicInTop(this.location.x,
+            ItemMap it = new ItemMap(this.zone, 1276, 1, this.location.x, this.zone.map.yPhysicInTop(this.location.x,
                     this.location.y - 24), playerReward.id);
             it.options.add(new Item.ItemOption(77, Util.nextInt(10, 20)));
             it.options.add(new Item.ItemOption(103, Util.nextInt(10, 20)));
@@ -78,6 +88,16 @@ public class NguyetThan extends Boss {
             }
             if (!piercing && damage > 1000000) {
                 damage = Util.nextInt(900000, 1000000);
+            }
+            if (plAtt != null && plAtt.isPl()) {
+                Item kiemGo = InventoryService.gI().findItemBag(plAtt, 1304);
+                if (kiemGo == null || kiemGo.quantity <= 0) {
+                    damage = 1;
+                    if (Util.canDoWithTime(lastTimeNotifyKiemGo, 3000)) {
+                        Service.gI().sendThongBao(plAtt, "Cần có Kiếm Gỗ để gây sát thương lên Nguyệt Thần!");
+                        lastTimeNotifyKiemGo = System.currentTimeMillis();
+                    }
+                }
             }
             this.nPoint.subHP(damage);
             if (isDie()) {

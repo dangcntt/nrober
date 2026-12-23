@@ -18,7 +18,7 @@ public class Tapion extends Npc {
     public void openBaseMenu(Player player) {
         if (canOpenNpc(player)) {
             if (mapId == 19) {
-                this.createOtherMenu(player, 0, "Ác quỷ truyền thuyết Hirudegarn\nđã thoát khỏi phong ấn ngàn năm\nHãy giúp tôi chế ngự nó", "OK", "Từ chối");
+                this.createOtherMenu(player, 0, "Ác quỷ truyền thuyết Hirudegarn\nđã thoát khỏi phong ấn ngàn năm\nHãy giúp tôi chế ngự nó\n(Mở cửa lúc 15h và 22h)", "OK", "Từ chối");
             } else if (mapId == 126) {
                 this.createOtherMenu(player, 0, "Tôi sẽ đưa bạn về", "OK", "Từ chối");
             }
@@ -33,10 +33,10 @@ public class Tapion extends Npc {
                     if (mapId == 19) {
                         Calendar calendar = Calendar.getInstance();
                         int hour = calendar.get(Calendar.HOUR_OF_DAY);
-                        if (hour >= 1 && hour < 23) {
+                        if (hour == 15 || hour == 22) {
                             ChangeMapService.gI().changeMapNonSpaceship(player, 126, 200 + Util.nextInt(-100, 100), 360);
-                        }else{
-                            Service.gI().sendThongBao(player, "Vui lòng quay lại vào lúc 22h");
+                        } else {
+                            Service.gI().sendThongBao(player, "Vui lòng quay lại vào lúc 15h hoặc 22h");
                         }
                     } else if (mapId == 126) {
                         ChangeMapService.gI().changeMapNonSpaceship(player, 19, 1000 + Util.nextInt(-100, 100), 360);

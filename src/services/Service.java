@@ -1630,7 +1630,7 @@ public class Service {
                                 break;
                             case 4:
                                 msg.writer().writeShort(-1);
-                                if (pl.pet.typePet == 2 || pl.pet.typePet == 3 || pl.pet.typePet == 4) {
+                                if (pl.pet.typePet == 2 || pl.pet.typePet == 3 || pl.pet.typePet == 4 || pl.pet.typePet == 5) {
                                     msg.writer().writeUTF("Cần đạt sức mạnh 40tỷ để mở");
                                 } else {
                                     msg.writer().writeUTF("Không thể mở kỹ năng này");

@@ -173,10 +173,8 @@ public class BlackBallWarService {
             player.effectSkin.lastTimeXDame = System.currentTimeMillis();
             player.effectSkin.xDame = x;
             player.nPoint.calPoint();
-            player.nPoint.setHp((int) player.nPoint.hp * x);
-            player.nPoint.setMp((int) player.nPoint.mp * x);
-            PlayerService.gI().sendInfoHpMp(player);
             Service.gI().point(player);
+            Service.gI().sendThongBao(player, "Sức đánh của bạn đã được tăng lên x" + x);
         } else {
             Service.gI().sendThongBao(player, "Không đủ vàng để thực hiện, còn thiếu "
                     + Util.numberToMoney(cost - player.inventory.gold) + " vàng");

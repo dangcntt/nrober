@@ -260,11 +260,18 @@ public class CombineSystem {
                 return 50;
             case 7:
                 return 70;
+            case 8:
+                return 100;
+            case 9:
+                return 150;
         }
         return 0;
     }
 
     public static int getCountDaBaoVe(int level) {
+        if (level == 9) {
+            return 2;
+        }
         return 1;
     }
 
@@ -286,6 +293,10 @@ public class CombineSystem {
                 return 100000000;
             case 7:
                 return 250000000;
+            case 8:
+                return 500000000;
+            case 9:
+                return 1000000000;
         }
         return 0;
     }
@@ -306,18 +317,18 @@ public class CombineSystem {
                 return 5;
             case 6:
                 return 1;
-            case 7: // 7 sao
+            case 7: // +7 -> +8
                 return 0.3;
-            case 8:
-                return 5;
-            case 9:
-                return 1;
-            case 10: // 7 sao
-                return 0.3;
-            case 11: // 7 sao
-                return 0.3;
-            case 12: // 7 sao
-                return 0.3;
+            case 8: // +8 -> +9
+                return 0.2;
+            case 9: // +9 -> +10
+                return 0.1;
+            case 10:
+                return 0.1;
+            case 11:
+                return 0.1;
+            case 12:
+                return 0.1;
         }
         return 0;
     }

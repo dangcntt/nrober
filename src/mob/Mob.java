@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import consts.ConstTaskBadges;
+import event.EventManager;
 import services.AchievementService;
 import services_dungeon.TrainingService;
 import services.ChatGlobalService;
@@ -698,6 +699,26 @@ public class Mob {
             if (Util.isTrue(5, 100)) {
                 ItemMap it = new ItemMap(zone, 1799, 1, x, yEnd, player.id);
                 list.add(it);
+            }
+            if (EventManager.TRUNG_THU && Util.isTrue(4, 100)) {
+                int[] ttItems = {886, 887, 888, 889, 1312, 1311};
+                int dropId = ttItems[Util.nextInt(0, ttItems.length - 1)];
+                list.add(new ItemMap(zone, dropId, 1, x, yEnd, player.id));
+            }
+            if (EventManager.CHRISTMAS && Util.isTrue((mapid >= 105 && mapid <= 107) ? 5 : 2, 100)) {
+                int[] noelItems = {1459, 1460, 1461, 1462, 1463};
+                int dropId = noelItems[Util.nextInt(0, noelItems.length - 1)];
+                list.add(new ItemMap(zone, dropId, 1, x, yEnd, player.id));
+            }
+            if (EventManager.HALLOWEEN && Util.isTrue(4, 100)) {
+                int[] hlItems = {585, 899, 901, 1357};
+                int dropId = hlItems[Util.nextInt(0, hlItems.length - 1)];
+                list.add(new ItemMap(zone, dropId, 1, x, yEnd, player.id));
+            }
+            if (EventManager.INTERNATIONAL_WOMANS_DAY && Util.isTrue(4, 100)) {
+                int[] wdItems = {1093, 1094, 1095, 1096, 1097};
+                int dropId = wdItems[Util.nextInt(0, wdItems.length - 1)];
+                list.add(new ItemMap(zone, dropId, 1, x, yEnd, player.id));
             }
             if (Util.isTrue(5, 100)) {
                 ItemMap it = new ItemMap(zone, 1800, 1, x, yEnd, player.id);

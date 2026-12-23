@@ -910,6 +910,9 @@ public class UseItem {
                                 }
                             }
                             break;
+                            case 1774: // đệ tử Black Goku
+                                usePetBlackGoku(pl, item);
+                                break;
                             case 1795: //đổi đệ tử
                                 changePetRamdom(pl, item);
                                 break;
@@ -1258,6 +1261,33 @@ public class UseItem {
         }
     }
 
+    private boolean isPetBodyEmpty(Player player) {
+        if (player.pet == null || player.pet.inventory == null || player.pet.inventory.itemsBody == null) {
+            return true;
+        }
+        for (Item it : player.pet.inventory.itemsBody) {
+            if (it != null && it.isNotNullItem()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void usePetBlackGoku(Player player, Item item) {
+        if (player.pet == null) {
+            PetService.gI().createBlackPet(player);
+        } else {
+            if (!isPetBodyEmpty(player)) {
+                Service.gI().sendThongBao(player, "Vui lòng tháo hết trang bị của đệ tử trước!");
+                return;
+            }
+            PetService.gI().changeBlackPet(player);
+        }
+        InventoryService.gI().subQuantityItemsBag(player, item, 1);
+        InventoryService.gI().sendItemBags(player);
+        Service.gI().sendThongBao(player, "Bạn đã nhận được Đệ tử Black Goku!");
+    }
+
     private void changePetRamdom(Player player, Item item) {
         if (item.template.id != 1795) {
             Service.gI().sendThongBao(player, "Vật phẩm không hợp lệ!");
@@ -1269,8 +1299,23 @@ public class UseItem {
             return;
         }
 
-        if (player.pet == null || player.pet.typePet != 1 || player.pet.nPoint.power < 40_000_000_000L) {
-            Service.gI().sendThongBao(player, "Cần có đệ Mabư đạt 40 tỷ sức mạnh để thực hiện!");
+        if (player.pet == null) {
+            Service.gI().sendThongBao(player, "Bạn chưa có đệ tử!");
+            return;
+        }
+
+        if (!isPetBodyEmpty(player)) {
+            Service.gI().sendThongBao(player, "Vui lòng tháo hết trang bị của đệ tử trước!");
+            return;
+        }
+
+        long petPower = player.pet.nPoint != null ? player.pet.nPoint.power : 0L;
+        boolean isEligibleMabu = player.pet.typePet == 1 && petPower >= 40_000_000_000L;
+        boolean isEligibleBlack = player.pet.typePet == 5;
+        boolean hasHatchedMabuEgg = player.mabuEgg != null && player.mabuEgg.getSecondDone() == 0;
+        boolean isEligibleNormal = player.pet.typePet == 0 && petPower >= 40_000_000_000L && hasHatchedMabuEgg;
+        if (!isEligibleMabu && !isEligibleBlack && !isEligibleNormal) {
+            Service.gI().sendThongBao(player, "Cần đệ Mabư 40 tỷ, đệ Black, hoặc đệ thường 40 tỷ kèm trứng Mabư đã nở để thực hiện!");
             return;
         }
 
@@ -1278,17 +1323,17 @@ public class UseItem {
         int randomType = petTypes[rand.nextInt(petTypes.length)];
         switch (randomType) {
             case 2:
-                PetService.gI().createUubPet(player);
+                PetService.gI().changeUubPet(player);
                 break;
             case 3:
-                PetService.gI().createKidBeerPet(player);
+                PetService.gI().changeKidBeerPet(player);
                 break;
             case 4:
-                PetService.gI().createJirenPet(player);
+                PetService.gI().changeJirenPet(player);
                 break;
         }
 
-        InventoryService.gI().removeItemBag(player, item);
+        InventoryService.gI().subQuantityItemsBag(player, item, 1);
         InventoryService.gI().sendItemBags(player);
 
         Service.gI().sendThongBao(player, "Bạn đã nhận được đệ tử mới!");
@@ -2196,10 +2241,8 @@ public class UseItem {
             newItem.itemOptions.add(new ItemOption(103, 27));  // Sức đánh
             newItem.itemOptions.add(new ItemOption(210, 4));   // Chỉ số ẩn
 
-            int randomOption = Util.nextInt(0, 30);
-            if (randomOption < 50) {
-                newItem.itemOptions.add(new ItemOption(93, 0));
-            } else {
+            // 10% vĩnh viễn (không gắn option 93), 90% có hạn sử dụng 3 ngày
+            if (!Util.isTrue(10, 100)) {
                 newItem.itemOptions.add(new ItemOption(93, 3));
             }
 
@@ -2381,53 +2424,8 @@ public class UseItem {
                     it.quantity = Util.nextInt(1, 5);
                 } else if (temp[index] >= 381 && temp[index] <= 384) { // da nang cap
                     it.quantity = Util.nextInt(1, 5);
-                } else if (temp[index] >= 1066 && temp[index] <= 1070) { // da nang cap
+                } else if (temp[index] >= 1066 && temp[index] <= 1070) { // manh thien su
                     it.quantity = Util.nextInt(1, 5);
-
-                    /*
-                   # Item Cải Trang
-                     */
-                } else if (temp[index] >= 387 && temp[index] <= 393) { // mu noel do
-                    it.itemOptions.add(new ItemOption(50, Util.nextInt(30, 40)));
-                    it.itemOptions.add(new ItemOption(77, Util.nextInt(30, 40)));
-                    it.itemOptions.add(new ItemOption(103, Util.nextInt(30, 40)));
-                    it.itemOptions.add(new ItemOption(80, Util.nextInt(10, 20)));
-                    it.itemOptions.add(new ItemOption(106, 0));
-                    it.itemOptions.add(new ItemOption(93, Util.nextInt(1, 3)));
-                    it.itemOptions.add(new ItemOption(199, 0));
-                    /*
-                    # Item Pet
-                  # Nếu Muốn Random Item Thì:  } else if (temp[index] == 936 && temp[index] == 936) {
-                     */
-                } else if (temp[index] == 936) { // tuan loc
-                    it.itemOptions.add(new ItemOption(50, Util.nextInt(5, 10)));
-                    it.itemOptions.add(new ItemOption(77, Util.nextInt(5, 10)));
-                    it.itemOptions.add(new ItemOption(103, Util.nextInt(5, 10)));
-                    it.itemOptions.add(new ItemOption(93, Util.nextInt(3, 30)));
-                    /*
-                    # Item Flag
-                    # Nếu Muốn Random Item Thì:  } else if (temp[index] == 822 && temp[index] == 822) {
-                     */
-                } else if (temp[index] == 822) { // cay thong noel
-                    it.itemOptions.add(new ItemOption(50, Util.nextInt(10, 20)));
-                    it.itemOptions.add(new ItemOption(77, Util.nextInt(10, 20)));
-                    it.itemOptions.add(new ItemOption(103, Util.nextInt(10, 20)));
-                    it.itemOptions.add(new ItemOption(93, Util.nextInt(3, 30)));
-                    it.itemOptions.add(new ItemOption(30, 0));
-                    it.itemOptions.add(new ItemOption(74, 0));
-                    /*
-                      # Item VanBay
-                      # Nếu Muốn Random Item Thì:  } else if (temp[index] == 746 && temp[index] == 746) {
-                     */
-                } else if (temp[index] == 746) { // xe truot tuyet
-                    it.itemOptions.add(new ItemOption(74, 0));
-                    it.itemOptions.add(new ItemOption(30, 0));
-                    if (Util.isTrue(99, 100)) {
-                        it.itemOptions.add(new ItemOption(93, Util.nextInt(30, 360)));
-                    }
-
-                } else if (temp[index] == 821) {
-                    it.itemOptions.add(new ItemOption(30, 0));
                 } else {
                     it.itemOptions.add(new ItemOption(73, 0));
                 }

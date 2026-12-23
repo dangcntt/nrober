@@ -380,6 +380,11 @@ public class SummonDragon {
                         PlayerService.gI().sendInfoHpMpMoney(this.playerSummonShenron);
                         break;
                     case 2: //+200 tr smtn
+                        if (this.playerSummonShenron.nPoint.power >= 100_000_000_000L) {
+                            Service.gI().sendThongBao(this.playerSummonShenron, "Sức mạnh đã đạt 100 tỷ, không thể ước thêm sức mạnh!");
+                            reOpenShenronWishes(this.playerSummonShenron);
+                            return;
+                        }
                         Service.gI().addSMTN(this.playerSummonShenron, (byte) 2, 200000000, false);
                         break;
                     case 3: //găng tay đệ lên 1 cấp
@@ -432,6 +437,11 @@ public class SummonDragon {
                         PlayerService.gI().sendInfoHpMpMoney(this.playerSummonShenron);
                         break;
                     case 1: //+20 tr smtn
+                        if (this.playerSummonShenron.nPoint.power >= 100_000_000_000L) {
+                            Service.gI().sendThongBao(this.playerSummonShenron, "Sức mạnh đã đạt 100 tỷ, không thể ước thêm sức mạnh!");
+                            reOpenShenronWishes(this.playerSummonShenron);
+                            return;
+                        }
                         Service.gI().addSMTN(this.playerSummonShenron, (byte) 2, 20000000, false);
                         break;
                     case 2: //2 tr vàng
@@ -451,6 +461,11 @@ public class SummonDragon {
                         PlayerService.gI().sendInfoHpMpMoney(this.playerSummonShenron);
                         break;
                     case 1: //+2 tr smtn
+                        if (this.playerSummonShenron.nPoint.power >= 100_000_000_000L) {
+                            Service.gI().sendThongBao(this.playerSummonShenron, "Sức mạnh đã đạt 100 tỷ, không thể ước thêm sức mạnh!");
+                            reOpenShenronWishes(this.playerSummonShenron);
+                            return;
+                        }
                         Service.gI().addSMTN(this.playerSummonShenron, (byte) 2, 2000000, false);
                         break;
                     case 2: //200k vàng

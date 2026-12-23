@@ -92,7 +92,11 @@ public class NangCapVatPham {
                             + "Cần " + Util.numberToMoney(player.combineNew.goldCombine) + " vàng";
 
                     String daNPC = player.combineNew.itemsCombine.size() == 3 && itemDBV != null ? String.format("\nCần tốn %s đá bảo vệ", player.combineNew.countDaBaoVe) : "";
-                    if ((level == 2 || level == 4 || level == 6) && !(player.combineNew.itemsCombine.size() == 3 && itemDBV != null)) {
+                    if (level >= 8) {
+                        if (itemDBV == null) {
+                            npcSay += "\n|7|Bắt buộc kèm " + player.combineNew.countDaBaoVe + " đá bảo vệ (987) để nâng cấp (+" + (level + 1) + ")";
+                        }
+                    } else if ((level == 2 || level == 4 || level == 6) && !(player.combineNew.itemsCombine.size() == 3 && itemDBV != null)) {
                         npcSay += "\nNếu thất bại sẽ rớt xuống (+" + (level - 1) + ")";
                     }
                     if (player.combineNew.countDaNangCap > itemDNC.quantity) {
@@ -101,6 +105,9 @@ public class NangCapVatPham {
                     } else if (player.combineNew.goldCombine > player.inventory.gold) {
                         CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
                                 npcSay, "Còn thiếu\n" + Util.numberToMoney((player.combineNew.goldCombine - player.inventory.gold)) + " vàng");
+                    } else if (level >= 8 && Objects.isNull(itemDBV)) {
+                        CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
+                                npcSay, "Cần thêm\n" + player.combineNew.countDaBaoVe + " đá bảo vệ");
                     } else if (player.combineNew.itemsCombine.size() == 3 && Objects.nonNull(itemDBV) && itemDBV.quantity < player.combineNew.countDaBaoVe) {
                         CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
                                 npcSay, "Còn thiếu\n" + (player.combineNew.countDaBaoVe - itemDBV.quantity) + " đá bảo vệ");
@@ -181,6 +188,10 @@ public class NangCapVatPham {
                     }
                 }
                 if (level < MAX_LEVEL_ITEM) {
+                    if (level >= 8 && (player.combineNew.itemsCombine.size() != 3 || Objects.isNull(itemDBV) || itemDBV.quantity < countDaBaoVe)) {
+                        Service.gI().sendThongBao(player, "Nâng cấp lên +" + (level + 1) + " bắt buộc cần " + countDaBaoVe + " đá bảo vệ!");
+                        return;
+                    }
                     player.inventory.gold -= gold;
                     Item.ItemOption option = null;
                     Item.ItemOption option2 = null;

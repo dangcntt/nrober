@@ -932,7 +932,7 @@ public class BossesData {
     //========================CUMBER========================
     public static final BossData CUMBER = new BossData(
             "Cumber", //name
-            ConstPlayer.TRAI_DAT, //gender
+            ConstPlayer.XAYDA, //gender
             new short[]{1254, 1255, 1256, -1, -1, -1}, //outfit {head, body, leg, bag, aura, eff}
             50000, //dame
             new int[]{500000000}, //hp
@@ -943,28 +943,51 @@ public class BossesData {
                 {Skill.KHIEN_NANG_LUONG, 7, 300000},
                 {Skill.GALICK, 7, 100},},
             //skill
-            new String[]{"|-1|Ta là Sôn Gô Ku",
-                "|-1|Cơ thể này,sức mạnh này",
-                "|-1|Ta khá thích việc loại bỏ các ngươi",
-                "|-1|Mau chấp nhận số phận đi lũ sâu bọ"
+            new String[]{"|-1|Ta là Cumber, Saiyan ác quỷ bị giam cầm tại Hành tinh Ngục Tù!",
+                "|-1|Cuối cùng xiềng xích cũng đã được phá vỡ!",
+                "|-1|Luồng khí hắc ám của ta sẽ nuốt chửng tất cả các ngươi!",
+                "|-1|Hãy chứng kiến sức mạnh cổ xưa của tộc Saiyan!"
             }, //text chat 1
             new String[]{"|-1|Các ngươi chỉ có vậy thôi sao?",
-                "|-1|Đúng là loài người thấp kém",
-                "|-2|Ngươi nói như thể ngươi không phải con người vậy?",
-                "|-2|Chiếc nhẫn kia lẽ nào ngươi là một Kaioshin?!",
-                "|-1|Các ngươi không nên biết quá nhiều",
-                "|-2|Xem đòn đánh của ta đây !",
-                "|-1|Được thôi, nếu muốn chết đến vậy, ta rất vui lòng!!"
+                "|-1|Đừng nghĩ có thể giam giữ ta thêm lần nữa!",
+                "|-2|Khí của hắn quá tà ác và áp đảo!",
+                "|-2|Hắn thực sự là Saiyan từ Hành tinh Ngục Tù sao?!",
+                "|-1|Kẻ yếu chỉ xứng đáng quỳ gối trước ta!",
+                "|-2|Cẩn thận, đừng để hắc khí của hắn xâm chiếm!",
+                "|-1|Tới đây đi, lũ sâu bọ!"
             }, //text chat 2
-            new String[]{"|-1|Biến hình! Super Saiyan SSJ"}, //text chat 3
+            new String[]{"|-1|Grrr... Ta sẽ nghiền nát tất cả! Hóa thành Khỉ Đột Vàng!!"}, //text chat 3
             REST_5_M //second rest
+    );
+
+    public static final BossData CUMBER_OOZARU = new BossData(
+            "Cumber Khỉ Đột Vàng", //name
+            ConstPlayer.XAYDA, //gender
+            new short[]{1721, 1722, 1723, -1, -1, -1}, //outfit {head, body, leg, bag, aura, eff}
+            80000, //dame
+            new int[]{1_200_000_000}, //hp
+            new int[]{155}, //map join
+            new int[][]{
+                {Skill.GALICK, 7, 100},
+                {Skill.ANTOMIC, 7, 1500},
+                {Skill.KHIEN_NANG_LUONG, 7, 300000},
+                {Skill.TAI_TAO_NANG_LUONG, 7, 300000}},
+            //skill
+            new String[]{"|-1|GAAAAOOOO!! Ta đã thức tỉnh bản năng Khỉ Đột Vàng!",
+                "|-2|Không ổn rồi! Hắn biến thành Khỉ Đột Vàng khổng lồ!"}, //text chat 1
+            new String[]{"|-1|Cả Hành tinh Ngục Tù này sẽ run sợ dưới chân ta!",
+                "|-1|Không kẻ nào chịu nổi cơn thịnh nộ của Cumber!",
+                "|-2|Sức mạnh của hắn đang tăng vọt không ngừng!",
+                "|-1|Chết đi! Hủy diệt tất cả!!"}, //text chat 2
+            new String[]{"|-1|Chưa xong đâu! Ta sẽ giải phóng toàn bộ sức mạnh Super Saiyan!!"}, //text chat 3
+            AppearType.ANOTHER_LEVEL //type appear
     );
 
     public static final BossData SUPER_CUMBER = new BossData(
             "Super Cumber", //name
-            ConstPlayer.TRAI_DAT, //gender
+            ConstPlayer.XAYDA, //gender
             new short[]{1257, 1255, 1256, -1, -1, -1}, //outfit {head, body, leg, bag, aura, eff}
-            100000, //dame
+            120000, //dame
             new int[]{2_000_000_000}, //hp
             new int[]{155}, //map join
             new int[][]{
@@ -974,16 +997,16 @@ public class BossesData {
                 {Skill.KAMEJOKO, 7, 100},
                 {Skill.GALICK, 7, 100}},
             //skill
-            new String[]{}, //text chat 1
-            new String[]{"|-1|Ta chính là người mang thân thể của Songoku",
-                "|-1|Sức mạnh của ta là không có giới hạn",
-                "|-1|Ta sẽ thống trị vũ trụ",
-                "|-1|Để ta nói cho nghe,người Sayan sau khi hồi phục sức mạnh sẽ tăng lên rất nhiều",
-                "|-2|Tại sao ngươi lại lấy thân thể của songoku chứ?"
+            new String[]{"|-1|Đây là dạng tối thượng của Cumber! Super Saiyan hắc ám!"}, //text chat 1
+            new String[]{"|-1|Hành tinh Ngục Tù không thể trói buộc được ta!",
+                "|-1|Sức mạnh Saiyan cổ xưa của ta là vô hạn!",
+                "|-1|Mọi kẻ cản đường ta đều sẽ hóa thành tro bụi!",
+                "|-1|Dưới sức mạnh này, cả vũ trụ sẽ phải khuất phục!",
+                "|-2|Hắn đã kiểm soát được toàn bộ hắc khí! Mau hợp lực lại!"
             }, //text chat 2
 
-            new String[]{"|-1|Chúng ta sẽ gặp lại nhau sớm thôi",
-                "|-2|Ngươi nói gì chứ?"}, //text chat 3
+            new String[]{"|-1|Grrr... Lũ sâu bọ! Ta sẽ trở lại và phá hủy tất cả!",
+                "|-2|Cuối cùng cũng phong ấn được tên quái vật của Hành tinh Ngục Tù!"}, //text chat 3
             AppearType.ANOTHER_LEVEL //type appear
     );
 
@@ -2284,7 +2307,7 @@ public class BossesData {
             new int[][]{
                 {Skill.TAI_TAO_NANG_LUONG, 7, Util.nextInt(5000, 10000)}},
             new String[]{}, //text chat 1
-            new String[]{"|-1|Mé ri chịch mệt",
+            new String[]{"|-1|Giáng Sinh vui vẻ! Ho ho ho!",
                 "|-1|Hô hô hô",
                 "|-1|Giáng sinh vui vẻ!"}, //text chat 2
             new String[]{"|-1|Giáng sinh vui vẻ!"},
@@ -2602,7 +2625,7 @@ public class BossesData {
             new short[]{1715, 1716, 1717, -1, -1, -1},
             200000,
             new int[]{2000000000},
-            new int[]{14},
+            new int[]{166},
             new int[][]{
                 {Skill.GALICK, 7, 100},
                 {Skill.DRAGON, 7, 100},
@@ -2634,16 +2657,16 @@ public class BossesData {
                 "|-1|Lại thêm một tên ngốc nữa chán sống!"
             }, //text chat 2
             new String[]{"|-2|Khốn kiếp, vegeta.. hắn bị baby kí sinh rồi!!"}, //text chat 3
-            REST_15_M
+            REST_10_M
     );
 
     public static final BossData BABY_2 = new BossData(
-            "Baby",
+            "Baby Vegeta",
             ConstPlayer.XAYDA,
             new short[]{1718, 1719, 1720, -1, -1, -1},
             250000,
             new int[]{2000000000},
-            new int[]{14},
+            new int[]{166},
             new int[][]{
                 {Skill.GALICK, 7, 100},
                 {Skill.DRAGON, 7, 100},
@@ -2670,12 +2693,12 @@ public class BossesData {
     );
 
     public static final BossData BABY_3 = new BossData(
-            "Baby",
+            "Super Baby",
             ConstPlayer.XAYDA,
             new short[]{1721, 1722, 1723, -1, -1, -1},
-            30000,
+            300000,
             new int[]{2000000000},
-            new int[]{14},
+            new int[]{166},
             new int[][]{
                 {Skill.GALICK, 7, 100},
                 {Skill.DRAGON, 7, 100},

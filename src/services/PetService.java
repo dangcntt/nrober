@@ -27,7 +27,7 @@ public class PetService {
     public void createNormalPet(Player player, int gender, byte... limitPower) {
         new Thread(() -> {
             try {
-                createNewPet(player, false, false, false, false, (byte) gender);
+                createNewPet(player, false, false, false, false, false, (byte) gender);
                 if (limitPower != null && limitPower.length == 1) {
                     player.pet.nPoint.limitPower = limitPower[0];
                 }
@@ -41,7 +41,7 @@ public class PetService {
     public void createNormalPet(Player player, byte... limitPower) {
         new Thread(() -> {
             try {
-                createNewPet(player, false, false, false, false);
+                createNewPet(player, false, false, false, false, false);
                 if (limitPower != null && limitPower.length == 1) {
                     player.pet.nPoint.limitPower = limitPower[0];
                 }
@@ -55,7 +55,7 @@ public class PetService {
     public void createMabuPet(Player player, int gender, byte... limitPower) {
         new Thread(() -> {
             try {
-                createNewPet(player, true, false, false, false, (byte) gender);
+                createNewPet(player, true, false, false, false, false, (byte) gender);
                 if (limitPower != null && limitPower.length == 1) {
                     player.pet.nPoint.limitPower = limitPower[0];
                 }
@@ -69,7 +69,7 @@ public class PetService {
     public void createMabuPet(Player player, byte... limitPower) {
         new Thread(() -> {
             try {
-                createNewPet(player, true, false, false, false);
+                createNewPet(player, true, false, false, false, false);
                 if (limitPower != null && limitPower.length == 1) {
                     player.pet.nPoint.limitPower = limitPower[0];
                 }
@@ -80,29 +80,81 @@ public class PetService {
         }).start();
     }
 
-    public void createUubPet(Player player, byte... limitPower) {
+    public void createUubPet(Player player, int gender, byte... limitPower) {
         new Thread(() -> {
             try {
-                createNewPet(player, false, true, false, false, (byte) player.gender);
+                createNewPet(player, false, true, false, false, false, (byte) gender);
                 if (limitPower != null && limitPower.length == 1) {
                     player.pet.nPoint.limitPower = limitPower[0];
                 }
                 Thread.sleep(1000);
-                Service.gI().chatJustForMe(player, player.pet, "Xin hãy thu nhận tao làm đệ tử");
+                if (player.pet != null) {
+                    Service.gI().chatJustForMe(player, player.pet, "Xin hãy thu nhận tao làm đệ tử");
+                }
             } catch (Exception e) {
             }
         }).start();
     }
-    
-    public void createJirenPet(Player player, byte... limitPower) {
+
+    public void createUubPet(Player player, byte... limitPower) {
         new Thread(() -> {
             try {
-                createNewPet(player, false, false, false,true, (byte) player.gender);
+                createNewPet(player, false, true, false, false, false, (byte) player.gender);
                 if (limitPower != null && limitPower.length == 1) {
                     player.pet.nPoint.limitPower = limitPower[0];
                 }
                 Thread.sleep(1000);
-                Service.gI().chatJustForMe(player, player.pet, "Xin hãy thu nhận tao làm đệ tử");
+                if (player.pet != null) {
+                    Service.gI().chatJustForMe(player, player.pet, "Xin hãy thu nhận tao làm đệ tử");
+                }
+            } catch (Exception e) {
+            }
+        }).start();
+    }
+
+    public void createJirenPet(Player player, int gender, byte... limitPower) {
+        new Thread(() -> {
+            try {
+                createNewPet(player, false, false, false, true, false, (byte) gender);
+                if (limitPower != null && limitPower.length == 1) {
+                    player.pet.nPoint.limitPower = limitPower[0];
+                }
+                Thread.sleep(1000);
+                if (player.pet != null) {
+                    Service.gI().chatJustForMe(player, player.pet, "Xin hãy thu nhận tao làm đệ tử");
+                }
+            } catch (Exception e) {
+            }
+        }).start();
+    }
+
+    public void createJirenPet(Player player, byte... limitPower) {
+        new Thread(() -> {
+            try {
+                createNewPet(player, false, false, false, true, false, (byte) player.gender);
+                if (limitPower != null && limitPower.length == 1) {
+                    player.pet.nPoint.limitPower = limitPower[0];
+                }
+                Thread.sleep(1000);
+                if (player.pet != null) {
+                    Service.gI().chatJustForMe(player, player.pet, "Xin hãy thu nhận tao làm đệ tử");
+                }
+            } catch (Exception e) {
+            }
+        }).start();
+    }
+
+    public void createKidBeerPet(Player player, int gender, byte... limitPower) {
+        new Thread(() -> {
+            try {
+                createNewPet(player, false, false, true, false, false, (byte) gender);
+                if (limitPower != null && limitPower.length == 1) {
+                    player.pet.nPoint.limitPower = limitPower[0];
+                }
+                Thread.sleep(1000);
+                if (player.pet != null) {
+                    Service.gI().chatJustForMe(player, player.pet, "Hãy hợp tác với ta, Kakarot!");
+                }
             } catch (Exception e) {
             }
         }).start();
@@ -111,12 +163,46 @@ public class PetService {
     public void createKidBeerPet(Player player, byte... limitPower) {
         new Thread(() -> {
             try {
-                createNewPet(player, false, false, true, false, (byte) player.gender);
+                createNewPet(player, false, false, true, false, false, (byte) player.gender);
                 if (limitPower != null && limitPower.length == 1) {
                     player.pet.nPoint.limitPower = limitPower[0];
                 }
                 Thread.sleep(1000);
-                Service.gI().chatJustForMe(player, player.pet, "Hãy hợp tác với ta, Kakarot!");
+                if (player.pet != null) {
+                    Service.gI().chatJustForMe(player, player.pet, "Hãy hợp tác với ta, Kakarot!");
+                }
+            } catch (Exception e) {
+            }
+        }).start();
+    }
+
+    public void createBlackPet(Player player, int gender, byte... limitPower) {
+        new Thread(() -> {
+            try {
+                createNewPet(player, false, false, false, false, true, (byte) gender);
+                if (limitPower != null && limitPower.length == 1) {
+                    player.pet.nPoint.limitPower = limitPower[0];
+                }
+                Thread.sleep(1000);
+                if (player.pet != null) {
+                    Service.gI().chatJustForMe(player, player.pet, "Hãy chiêm ngưỡng vẻ đẹp hoàn hảo của ta!");
+                }
+            } catch (Exception e) {
+            }
+        }).start();
+    }
+
+    public void createBlackPet(Player player, byte... limitPower) {
+        new Thread(() -> {
+            try {
+                createNewPet(player, false, false, false, false, true, (byte) player.gender);
+                if (limitPower != null && limitPower.length == 1) {
+                    player.pet.nPoint.limitPower = limitPower[0];
+                }
+                Thread.sleep(1000);
+                if (player.pet != null) {
+                    Service.gI().chatJustForMe(player, player.pet, "Hãy chiêm ngưỡng vẻ đẹp hoàn hảo của ta!");
+                }
             } catch (Exception e) {
             }
         }).start();
@@ -156,36 +242,111 @@ public class PetService {
     }
 
     public void changeUubPet(Player player) {
+        if (player.pet == null) {
+            return;
+        }
         byte limitPower = player.pet.nPoint.limitPower;
+        int gender = player.pet.gender;
         if (player.fusion.typeFusion != ConstPlayer.NON_FUSION) {
             player.pet.unFusion();
         }
         ChangeMapService.gI().exitMap(player.pet);
         player.pet.dispose();
         player.pet = null;
-        createUubPet(player, player.pet.gender, limitPower);
+        createUubPet(player, gender, limitPower);
     }
 
     public void changeKidBeerPet(Player player) {
+        if (player.pet == null) {
+            return;
+        }
         byte limitPower = player.pet.nPoint.limitPower;
+        int gender = player.pet.gender;
         if (player.fusion.typeFusion != ConstPlayer.NON_FUSION) {
             player.pet.unFusion();
         }
         ChangeMapService.gI().exitMap(player.pet);
         player.pet.dispose();
         player.pet = null;
-        createKidBeerPet(player, player.pet.gender, limitPower);
+        createKidBeerPet(player, gender, limitPower);
     }
-    
+
     public void changeJirenPet(Player player) {
+        if (player.pet == null) {
+            return;
+        }
         byte limitPower = player.pet.nPoint.limitPower;
+        int gender = player.pet.gender;
         if (player.fusion.typeFusion != ConstPlayer.NON_FUSION) {
             player.pet.unFusion();
         }
         ChangeMapService.gI().exitMap(player.pet);
         player.pet.dispose();
         player.pet = null;
-        createKidBeerPet(player, player.pet.gender, limitPower);
+        createJirenPet(player, gender, limitPower);
+    }
+
+    public void changeBlackPet(Player player, int gender) {
+        byte limitPower = 0;
+        if (player.pet != null) {
+            limitPower = player.pet.nPoint.limitPower;
+            if (player.fusion.typeFusion != ConstPlayer.NON_FUSION) {
+                player.pet.unFusion();
+            }
+            ChangeMapService.gI().exitMap(player.pet);
+            player.pet.dispose();
+            player.pet = null;
+        }
+        createBlackPet(player, gender, limitPower);
+    }
+
+    public void changeBlackPet(Player player) {
+        byte limitPower = 0;
+        int gender = player.gender;
+        if (player.pet != null) {
+            limitPower = player.pet.nPoint.limitPower;
+            gender = player.pet.gender;
+            if (player.fusion.typeFusion != ConstPlayer.NON_FUSION) {
+                player.pet.unFusion();
+            }
+            ChangeMapService.gI().exitMap(player.pet);
+            player.pet.dispose();
+            player.pet = null;
+        }
+        createBlackPet(player, gender, limitPower);
+    }
+
+    public void changeBlackPet(Player player, int gender, long startPower) {
+        byte limitPower = 0;
+        if (player.pet != null) {
+            limitPower = player.pet.nPoint.limitPower;
+            if (player.fusion.typeFusion != ConstPlayer.NON_FUSION) {
+                player.pet.unFusion();
+            }
+            ChangeMapService.gI().exitMap(player.pet);
+            player.pet.dispose();
+            player.pet = null;
+        }
+        final byte finalLimitPower = (startPower >= 50_000_000_000L && limitPower < 5) ? (byte) 5 : limitPower;
+        new Thread(() -> {
+            try {
+                createNewPet(player, false, false, false, false, true, (byte) gender);
+                if (player.pet != null) {
+                    player.pet.nPoint.limitPower = finalLimitPower;
+                    if (startPower > 0) {
+                        player.pet.nPoint.power = startPower;
+                        player.pet.nPoint.tiemNang = startPower;
+                    }
+                    player.pet.nPoint.setBasePoint();
+                    player.pet.nPoint.setFullHpMp();
+                }
+                Thread.sleep(1000);
+                if (player.pet != null) {
+                    Service.gI().chatJustForMe(player, player.pet, "Hãy chiêm ngưỡng vẻ đẹp hoàn hảo của ta!");
+                }
+            } catch (Exception e) {
+            }
+        }).start();
     }
 
     public void changeMabuPet(Player player, int gender) {
@@ -248,9 +409,9 @@ public class PetService {
 
     private int[] getDataPetUub() {
         int[] petData = new int[5];
-        petData[0] = 400_000; // hp
-        petData[1] = 400_000; // mp
-        petData[2] = 20_000;  // dame
+        petData[0] = 800_000; // hp
+        petData[1] = 800_000; // mp
+        petData[2] = 30_000;  // dame
         petData[3] = Util.nextInt(9, 50); //def
         petData[4] = Util.nextInt(0, 2); //crit
         return petData;
@@ -258,25 +419,35 @@ public class PetService {
 
     private int[] getDataPetKidBeer() {
         int[] petData = new int[5];
-        petData[0] = 400_000; // hp
-        petData[1] = 400_000; // mp
-        petData[2] = 20_000;  // dame
-        petData[3] = Util.nextInt(9, 50); //def
-        petData[4] = Util.nextInt(0, 2); //crit
-        return petData;
-    }
-    
-    private int[] getDataPetJiren() {
-        int[] petData = new int[5];
-        petData[0] = 400_000; // hp
-        petData[1] = 400_000; // mp
-        petData[2] = 20_000;  // dame
+        petData[0] = 800_000; // hp
+        petData[1] = 800_000; // mp
+        petData[2] = 30_000;  // dame
         petData[3] = Util.nextInt(9, 50); //def
         petData[4] = Util.nextInt(0, 2); //crit
         return petData;
     }
 
-    private void createNewPet(Player player, boolean isMabu, boolean isUub, boolean isKidBeer, boolean isJiren, byte... gender) {
+    private int[] getDataPetJiren() {
+        int[] petData = new int[5];
+        petData[0] = 800_000; // hp
+        petData[1] = 800_000; // mp
+        petData[2] = 30_000;  // dame
+        petData[3] = Util.nextInt(9, 50); //def
+        petData[4] = Util.nextInt(0, 2); //crit
+        return petData;
+    }
+
+    private int[] getDataPetBlack() {
+        int[] petData = new int[5];
+        petData[0] = 500_000; // hp
+        petData[1] = 500_000; // mp
+        petData[2] = 22_000;  // dame
+        petData[3] = Util.nextInt(9, 50); //def
+        petData[4] = Util.nextInt(0, 2); //crit
+        return petData;
+    }
+
+    private void createNewPet(Player player, boolean isMabu, boolean isUub, boolean isKidBeer, boolean isJiren, boolean isBlack, byte... gender) {
         int[] data;
 
         if (isMabu) {
@@ -287,21 +458,23 @@ public class PetService {
             data = getDataPetKidBeer();
         } else if (isJiren) {
             data = getDataPetJiren();
+        } else if (isBlack) {
+            data = getDataPetBlack();
         } else {
             data = getDataPetNormal();
         }
 
         Pet pet = new Pet(player);
 
-        pet.name = "$" + (isMabu ? "Mabư" : isUub ? "Uub" : isKidBeer ? "Kid Beer" : isJiren ? "Kid Jiren" : "Đệ tử");
+        pet.name = "$" + (isMabu ? "Mabư" : isUub ? "Uub" : isKidBeer ? "Kid Beer" : isJiren ? "Kid Jiren" : isBlack ? "Đệ Black Goku" : "Đệ tử");
 
         pet.gender = (gender != null && gender.length != 0) ? gender[0] : (byte) Util.nextInt(0, 2);
 
         pet.id = player.isPl() ? -player.id : -Math.abs(player.id) - 100000;
 
-        pet.nPoint.power = isUub ? 40000000000L : isMabu ? 1500000L : isKidBeer ? 40000000000L : isJiren ? 40000000000L : 2000L;
+        pet.nPoint.power = isUub ? 40000000000L : isMabu ? 1500000L : isKidBeer ? 40000000000L : isJiren ? 40000000000L : isBlack ? 1500000L : 2000L;
 
-        pet.typePet = (byte) (isMabu ? 1 : isUub ? 2 : isKidBeer ? 3 : isJiren ? 4 : 0);
+        pet.typePet = (byte) (isMabu ? 1 : isUub ? 2 : isKidBeer ? 3 : isJiren ? 4 : isBlack ? 5 : 0);
 
         pet.nPoint.stamina = 1000;
         pet.nPoint.maxStamina = 1000;
@@ -312,7 +485,7 @@ public class PetService {
         pet.nPoint.critg = data[4];
 
         int itemBodySize = 7;
-        if (pet.typePet == 2 || pet.typePet == 3 || pet.typePet == 4) {
+        if (pet.typePet == 2 || pet.typePet == 3 || pet.typePet == 4 || pet.typePet == 5) {
             itemBodySize = 9;
         }
         for (int i = 0; i < itemBodySize; i++) {

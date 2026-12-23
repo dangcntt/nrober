@@ -9,6 +9,7 @@ import npc.Npc;
 import player.Player;
 import services.InventoryService;
 import services.ItemService;
+import services.PetService;
 import services.Service;
 import map.service.ChangeMapService;
 import combine.CombineService;
@@ -30,6 +31,8 @@ import utils.Util;
  */
 public class BaHatMit extends Npc {
 
+    private static final int MENU_TIEN_HOA_DE_BLACK = 599;
+
     public BaHatMit(int mapId, int status, int cx, int cy, int tempId, int avartar) {
         super(mapId, status, cx, cy, tempId, avartar);
     }
@@ -45,7 +48,8 @@ public class BaHatMit extends Npc {
                             "Chuyển hóa\nTrang bị",
                             "Võ đài\nSinh tử",
                             "Phân rã\nTrang bị\nKích hoạt",
-                            "Tái tạo\nCapsule\nKích hoạt"
+                            "Tái tạo\nCapsule\nKích hoạt",
+                            "Tiến hóa\nĐệ Black"
                     );
 
                 case 112 -> {
@@ -122,6 +126,9 @@ public class BaHatMit extends Npc {
                         menu.add(0, "Thưởng\nBùa 1h\nngẫu nhiên");
                     }
 
+                    // Thêm mục Tiến hóa Đệ Black ở cuối danh sách (case 8 trong handler)
+                    menu.add("Tiến hóa\nĐệ Black");
+
                     this.createOtherMenu(player, ConstNpc.BASE_MENU, "Ngươi tìm ta có việc gì?", menu.toArray(new String[0]));
                 }
             }
@@ -155,7 +162,11 @@ public class BaHatMit extends Npc {
                                 CombineService.gI().openTabCombine(player, CombineService.PHAN_RA_TRANG_BI_KH);
                             case 4 ->
                                 CombineService.gI().openTabCombine(player, CombineService.TAI_TAO_CAPSULE_KH);
+                            case 5 ->
+                                openMenuTienHoaDeBlack(player);
                         }
+                    } else if (player.idMark.getIndexMenu() == MENU_TIEN_HOA_DE_BLACK) {
+                        handleTienHoaDeBlack(player, select);
                     } else if (player.idMark.getIndexMenu() == 3) {
                         switch (select) {
                             case 0:
@@ -321,6 +332,13 @@ public class BaHatMit extends Npc {
                                 select++;
                             }
                         }
+                        if (!InventoryService.gI().findItemBongTaiCap2(player)
+                                && !InventoryService.gI().findItem(player, 921)
+                                && !InventoryService.gI().findItem(player, 1819)) {
+                            if (select >= 7) {
+                                select++;
+                            }
+                        }
                         switch (select) {
                             case 0:
                                 if (DailyGiftService.checkDailyGift(player, ConstDailyGift.NHAN_BUA_MIEN_PHI)) {
@@ -379,7 +397,12 @@ public class BaHatMit extends Npc {
                                 }
                                 break;
                             }
+                            case 8:
+                                openMenuTienHoaDeBlack(player);
+                                break;
                         }
+                    } else if (player.idMark.getIndexMenu() == MENU_TIEN_HOA_DE_BLACK) {
+                        handleTienHoaDeBlack(player, select);
                     } else if (player.idMark.getIndexMenu() == ConstNpc.MENU_SACH_TUYET_KY) {
                         switch (select) {
                             case 0:
@@ -453,5 +476,69 @@ public class BaHatMit extends Npc {
                 }
             }
         }
+    }
+
+    private void openMenuTienHoaDeBlack(Player player) {
+        this.createOtherMenu(player, MENU_TIEN_HOA_DE_BLACK,
+                "Tiến hóa Đệ Mabư lên Đệ Black Goku (50 tỷ SM):\n"
+                + "- Yêu cầu: Đệ Mabư >= 70 tỷ SM, tháo hết đồ đệ tử\n"
+                + "- Nguyên liệu: 5 trang bị Thần Linh + 10 Thỏi vàng\n"
+                + "Hãy chọn hành tinh cho Đệ Black Goku:",
+                "Trái Đất",
+                "Namếc",
+                "Xayda",
+                "Đóng");
+    }
+
+    private void handleTienHoaDeBlack(Player player, int select) {
+        if (select < 0 || select > 2) {
+            return;
+        }
+        if (player.pet == null || player.pet.typePet != 1) {
+            Service.gI().sendThongBao(player, "Bạn cần có Đệ tử Mabư để tiến hóa!");
+            return;
+        }
+        if (player.pet.nPoint.power < 70_000_000_000L) {
+            Service.gI().sendThongBao(player, "Đệ tử Mabư phải đạt ít nhất 70 tỷ sức mạnh!");
+            return;
+        }
+        if (player.pet.inventory != null && player.pet.inventory.itemsBody != null) {
+            for (Item item : player.pet.inventory.itemsBody) {
+                if (item != null && item.isNotNullItem()) {
+                    Service.gI().sendThongBao(player, "Vui lòng tháo hết trang bị của đệ tử trước!");
+                    return;
+                }
+            }
+        }
+        List<Item> tlItems = new ArrayList<>();
+        int countTL = 0;
+        for (Item item : player.inventory.itemsBag) {
+            if (item != null && item.isNotNullItem() && item.isDTL()) {
+                tlItems.add(item);
+                countTL += item.quantity;
+            }
+        }
+        if (countTL < 5) {
+            Service.gI().sendThongBao(player, "Bạn cần có ít nhất 5 trang bị Thần Linh trong hành trang!");
+            return;
+        }
+        Item thoiVang = InventoryService.gI().findItemBag(player, 457);
+        if (thoiVang == null || !thoiVang.isNotNullItem() || thoiVang.quantity < 10) {
+            Service.gI().sendThongBao(player, "Bạn cần có ít nhất 10 Thỏi vàng trong hành trang!");
+            return;
+        }
+        int remainingTL = 5;
+        for (Item item : tlItems) {
+            if (remainingTL <= 0) {
+                break;
+            }
+            int take = Math.min(item.quantity, remainingTL);
+            InventoryService.gI().subQuantityItemsBag(player, item, take);
+            remainingTL -= take;
+        }
+        InventoryService.gI().subQuantityItemsBag(player, thoiVang, 10);
+        InventoryService.gI().sendItemBags(player);
+        PetService.gI().changeBlackPet(player, select, 50_000_000_000L);
+        Service.gI().sendThongBao(player, "Chúc mừng! Đệ Mabư đã tiến hóa thành Đệ Black Goku (50 tỷ sức mạnh)!");
     }
 }

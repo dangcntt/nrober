@@ -8,9 +8,11 @@ import java.io.IOException;
 import map.service.ChangeMapService;
 import network.Message;
 import npc.Npc;
+import player.NPoint;
 import player.Player;
 import services.InventoryService;
 import server.Manager;
+import services.OpenPowerService;
 import services.Service;
 import services.SkillService;
 import services_dungeon.TrainingService;
@@ -22,6 +24,7 @@ import utils.Util;
 public class Whis extends Npc {
 
     private static final int COST_HD = 50_000_000;
+    private static final int MENU_OPEN_LIMIT_120B = 7;
 
     public Whis(int mapId, int status, int cx, int cy, int tempId, int avatar) {
         super(mapId, status, cx, cy, tempId, avatar);
@@ -37,7 +40,8 @@ public class Whis extends Npc {
             case 154 ->
                 createOtherMenu(player, ConstNpc.BASE_MENU,
                         "Thử đánh với ta xem nào.\nNgươi còn 1 lượt nữa cơ mà.",
-                        "Nói chuyện", "Học\ntuyệt kỹ", "Top 100", "[LV:" + (player.traning.getTop() + 1) + "]");
+                        "Nói chuyện", "Học\ntuyệt kỹ", "Top 100", "[LV:" + (player.traning.getTop() + 1) + "]",
+                        "Mở giới hạn\n110-120 tỷ");
             case 164 ->
                 createOtherMenu(player, ConstNpc.BASE_MENU,
                         "Ta có thể giúp gì cho ngươi?", "Quay về", "Từ chối");
@@ -65,6 +69,8 @@ public class Whis extends Npc {
                 }
                 case 6 ->
                     handleHocTuyetKy(player, select);
+                case MENU_OPEN_LIMIT_120B ->
+                    handleLimitPower120B(player, select);
             }
         }
     }
@@ -88,6 +94,83 @@ public class Whis extends Npc {
                 showSkillLearningMenu(player, biKiepTuyetKy);
             case 3 ->
                 TrainingService.gI().callBoss(player, BossID.WHIS, false);
+            case 4 -> {
+                if (this.mapId == 154) {
+                    openLimitPower120BMenu(player);
+                }
+            }
+        }
+    }
+
+    private void openLimitPower120BMenu(Player player) {
+        int maxWhis = Math.max(player.traning != null ? player.traning.getTop() : 0, player.thachdauwhis);
+        createOtherMenu(player, MENU_OPEN_LIMIT_120B,
+                "Ta có thể giúp ngươi mở giới hạn sức mạnh vượt ngưỡng 100 tỷ.\n"
+                + "Thành tích Whis cao nhất của con: LV " + maxWhis
+                + "\nChi phí mỗi lần mở: " + Util.numberToMoney(OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER) + " vàng",
+                "Mở giới hạn\n110 tỷ (Sư phụ)",
+                "Mở giới hạn\n120 tỷ (Sư phụ)",
+                "Mở giới hạn\nĐệ tử (100-120 tỷ)",
+                "Đóng");
+    }
+
+    private void handleLimitPower120B(Player player, int select) {
+        int maxWhis = Math.max(player.traning != null ? player.traning.getTop() : 0, player.thachdauwhis);
+        switch (select) {
+            case 0 ->
+                handleUnlockMasterLimit(player, (byte) 10, 20, maxWhis, "110 tỷ");
+            case 1 ->
+                handleUnlockMasterLimit(player, (byte) 11, 30, maxWhis, "120 tỷ");
+            case 2 ->
+                handleUnlockPetLimit(player);
+        }
+    }
+
+    private void handleUnlockMasterLimit(Player player, byte requiredLimit, int requiredWhis, int maxWhis, String label) {
+        if (player.nPoint.limitPower < requiredLimit) {
+            Service.gI().sendThongBao(player, "Bạn cần mở giới hạn " + (requiredLimit == 10 ? "100 tỷ" : "110 tỷ") + " trước!");
+            return;
+        }
+        if (player.nPoint.limitPower > requiredLimit) {
+            Service.gI().sendThongBao(player, "Bạn đã mở giới hạn " + label + " rồi!");
+            return;
+        }
+        if (maxWhis < requiredWhis) {
+            Service.gI().sendThongBao(player, "Cần đạt thành tích Whis LV " + requiredWhis + " (hiện tại: LV " + maxWhis + ")!");
+            return;
+        }
+        if (player.inventory.gold < OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER) {
+            Service.gI().sendThongBao(player, "Bạn không đủ vàng để mở, còn thiếu "
+                    + Util.numberToMoney(OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER - player.inventory.gold) + " vàng");
+            return;
+        }
+        if (OpenPowerService.gI().openPowerSpeed(player)) {
+            player.inventory.gold -= OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER;
+            Service.gI().sendMoney(player);
+        }
+    }
+
+    private void handleUnlockPetLimit(Player player) {
+        if (player.pet == null) {
+            Service.gI().sendThongBao(player, "Bạn chưa có đệ tử!");
+            return;
+        }
+        if (player.pet.nPoint.limitPower < 10) {
+            Service.gI().sendThongBao(player, "Đệ tử cần đạt giới hạn 100 tỷ (mở tại Tổ sư Kaio) trước!");
+            return;
+        }
+        if (player.pet.nPoint.limitPower >= NPoint.MAX_LIMIT) {
+            Service.gI().sendThongBao(player, "Giới hạn sức mạnh của đệ tử đã đạt tối đa 120 tỷ!");
+            return;
+        }
+        if (player.inventory.gold < OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER) {
+            Service.gI().sendThongBao(player, "Bạn không đủ vàng để mở, còn thiếu "
+                    + Util.numberToMoney(OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER - player.inventory.gold) + " vàng");
+            return;
+        }
+        if (OpenPowerService.gI().openPowerSpeed(player.pet)) {
+            player.inventory.gold -= OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER;
+            Service.gI().sendMoney(player);
         }
     }
 

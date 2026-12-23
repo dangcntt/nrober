@@ -5,10 +5,15 @@ package map.phoban;
 import utils.Functions;
 import database.beardev;
 import database.PlayerDAO;
+import item.Item;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.Executors;
 import player.Player;
 import map.service.MapService;
+import services.InventoryService;
+import services.ItemService;
 import services.Service;
 import map.service.ChangeMapService;
 import utils.TimeUtil;
@@ -42,6 +47,7 @@ public class BlackBallWar implements Runnable {
     private static final int TIME_WIN = 300000;
 
     private final Zone zone;
+    private boolean bonusRewarded;
 
     public BlackBallWar(Zone zone) {
         this.zone = zone;
@@ -68,6 +74,7 @@ public class BlackBallWar implements Runnable {
     public synchronized void update() {
         if (!TimeUtil.isBlackBallWarOpen()) {
             zone.finishBlackBallWar = false;
+            bonusRewarded = false;
         }
 
         List<Player> players = zone.getPlayers();
@@ -104,6 +111,9 @@ public class BlackBallWar implements Runnable {
     }
 
     private synchronized void win(Player player) {
+        if (player.zone == null || player.zone.finishBlackBallWar) {
+            return;
+        }
         player.zone.finishBlackBallWar = true;
         int star = player.idMark.getTempIdBlackBallHold() - 371;
         player.rewardBlackBall.reward((byte) star);
@@ -123,6 +133,28 @@ public class BlackBallWar implements Runnable {
                     }
                 }
             });
+
+            if (player.zone.map.mapId == 85 && player.zone.zoneId == 0 && !bonusRewarded) {
+                bonusRewarded = true;
+                Set<Long> rewardedIds = new HashSet<>();
+                for (Player pl : player.zone.getPlayers()) {
+                    if (pl != null && pl.isPl() && pl.clan != null && player.clan.equals(pl.clan)
+                            && rewardedIds.add(pl.id)) {
+                        if (InventoryService.gI().getCountEmptyBag(pl) > 0) {
+                            Item thoiVang = ItemService.gI().createNewItem((short) 457, 1);
+                            InventoryService.gI().addItemBag(pl, thoiVang);
+                            InventoryService.gI().sendItemBags(pl);
+                            Service.gI().sendThongBao(pl, "Thưởng bang chiến thắng Map 85 Khu 0: +1 Thỏi vàng!");
+                        } else {
+                            pl.inventory.ruby += 50;
+                            Service.gI().sendMoney(pl);
+                            Service.gI().sendThongBao(pl, "Hành trang đầy! Thưởng bang chiến thắng Map 85 Khu 0: +50 Hồng ngọc!");
+                        }
+                    }
+                }
+                Service.gI().sendThongBaoAllPlayer("Bang [" + player.clan.name
+                        + "] đã chiến thắng Ngọc rồng " + star + " sao đen tại Map 85 Khu 0!");
+            }
         }
 
         kickAllPlayersOutOfMap(player.zone);

@@ -39,6 +39,7 @@ public class SetClothes {
     public byte setDHD;
 
     public boolean godClothes;
+    public boolean isFullPlus10;
     public int ctHaiTac = -1;
 
     public void setup() {
@@ -46,17 +47,30 @@ public class SetClothes {
         setupSKT();
 
         this.godClothes = true;
+        int plus10Count = 0;
         for (int i = 0; i < 5; i++) {
+            if (i >= this.player.inventory.itemsBody.size()) {
+                this.godClothes = false;
+                break;
+            }
             Item item = this.player.inventory.itemsBody.get(i);
-            if (item.isNotNullItem()) {
+            if (item != null && item.isNotNullItem()) {
                 if (item.template.id > 567 || item.template.id < 555) {
                     this.godClothes = false;
-                    break;
+                }
+                if (item.template.type >= 0 && item.template.type <= 4 && item.itemOptions != null) {
+                    for (Item.ItemOption io : item.itemOptions) {
+                        if (io != null && io.optionTemplate != null && io.optionTemplate.id == 72 && io.param >= 10) {
+                            plus10Count++;
+                            break;
+                        }
+                    }
                 }
             } else {
                 this.godClothes = false;
             }
         }
+        this.isFullPlus10 = (plus10Count == 5);
         Item ct = this.player.inventory.itemsBody.get(5);
         if (ct.isNotNullItem()) {
             switch (ct.template.id) {
@@ -198,6 +212,7 @@ public class SetClothes {
         this.setDHD = 0;
         this.worldcup = 0;
         this.godClothes = false;
+        this.isFullPlus10 = false;
         this.ctHaiTac = -1;
     }
 

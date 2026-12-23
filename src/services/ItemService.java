@@ -362,7 +362,7 @@ public class ItemService {
     }
 
     public int getPercentTrainArmor(Item item) {
-        if (item != null) {
+        if (item != null && item.template != null) {
             switch (item.template.id) {
                 case 529:
                 case 534:
@@ -375,6 +375,8 @@ public class ItemService {
                     return 30;
                 case 1716:
                     return 40;
+                case 1869:
+                    return 50;
                 default:
                     return 0;
             }
@@ -393,6 +395,7 @@ public class ItemService {
                 case 531:
                 case 536:
                 case 1716:
+                case 1869:
                     return true;
                 default:
                     return false;

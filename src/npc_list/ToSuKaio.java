@@ -73,12 +73,16 @@ public class ToSuKaio extends Npc {
 
     private void showLimitPowerMyself(Player player) {
         if (player.nPoint.limitPower < NPoint.MAX_LIMIT) {
-            if (player.nPoint.limitPower >= 5 && player.nPoint.limitPower < 9) {
+            if (player.nPoint.limitPower >= 5 && player.nPoint.limitPower < 10) {
                 this.createOtherMenu(player, ConstNpc.OPEN_POWER_MYSEFT,
                         "Ta sẽ truyền năng lượng giúp con mở giới hạn sức mạnh của bản thân lên "
-                        + Util.numberToMoney(player.nPoint.getPowerNextLimit()),
+                        + Util.numberToMoney(player.nPoint.getPowerNextLimit()) + " (mở ngay lập tức)",
                         "Nâng\ngiới hạn\nsức mạnh",
                         "Nâng ngay\n" + Util.numberToMoney(OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER) + " vàng",
+                        "Đóng");
+            } else if (player.nPoint.limitPower >= 10) {
+                this.createOtherMenu(player, ConstNpc.IGNORE_MENU,
+                        "Con đã đạt mốc 100 tỷ! Hãy tìm Đại Thiên Sứ (hoặc Whis tại Hành tinh Bill) để mở giới hạn 110 - 120 tỷ.",
                         "Đóng");
             } else {
                 this.createOtherMenu(player, ConstNpc.IGNORE_MENU,
@@ -92,8 +96,12 @@ public class ToSuKaio extends Npc {
     }
 
     private void handleLimitPowerMyselfOptions(Player player, int select) {
-        if (player.nPoint.limitPower < 5 || player.nPoint.limitPower >= 9) {
-            Service.gI().sendThongBao(player, "Sức mạnh của ngươi không đủ 50 tỷ!");
+        if (player.nPoint.limitPower < 5) {
+            Service.gI().sendThongBao(player, "Sức mạnh của ngươi chưa đạt mốc 50 tỷ!");
+            return;
+        }
+        if (player.nPoint.limitPower >= 10) {
+            Service.gI().sendThongBao(player, "Bạn đã đạt mốc 100 tỷ, hãy đến Đại Thiên Sứ hoặc Whis để mở tiếp!");
             return;
         }
 
@@ -124,9 +132,14 @@ public class ToSuKaio extends Npc {
             return;
         }
 
-        if (player.pet.nPoint.limitPower < 5 || player.pet.nPoint.limitPower >= 9) {
+        if (player.pet.nPoint.limitPower < 5) {
             this.createOtherMenu(player, ConstNpc.IGNORE_MENU,
-                    "Đệ tử của bạn cần đạt 50 tỷ sức mạnh!", "Đóng");
+                    "Đệ tử của bạn cần đạt giới hạn 50 tỷ sức mạnh!", "Đóng");
+            return;
+        }
+        if (player.pet.nPoint.limitPower >= 10) {
+            this.createOtherMenu(player, ConstNpc.IGNORE_MENU,
+                    "Đệ tử đã đạt mốc 100 tỷ! Hãy đến Đại Thiên Sứ hoặc Whis để mở tiếp lên 120 tỷ.", "Đóng");
             return;
         }
 

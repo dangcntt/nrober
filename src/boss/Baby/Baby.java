@@ -35,8 +35,12 @@ public class Baby extends Boss {
         }
         plKill.bossBabyDefeatParticipationCount++;
         if (Util.isTrue(1, 100)) {
-            int[] costumes = {1785, 1786, 1788};
-            int costumeId = costumes[Util.nextInt(costumes.length)];
+            int costumeId;
+            switch (this.currentLevel) {
+                case 1 -> costumeId = 1786;
+                case 2 -> costumeId = 1788;
+                default -> costumeId = 1785;
+            }
 
             ItemMap itemMap = new ItemMap(this.zone, costumeId, 1, x, y, plKill.id);
 
@@ -50,6 +54,10 @@ public class Baby extends Boss {
             itemMap.options.add(new Item.ItemOption(93, Util.nextInt(2, 5)));
 
             Service.gI().dropItemMap(this.zone, itemMap);
+        }
+        if (this.currentLevel == 2 || Util.isTrue(40, 100)) {
+            ItemMap thoiVangMap = new ItemMap(this.zone, 457, Util.nextInt(1, 3), x, y, plKill.id);
+            Service.gI().dropItemMap(this.zone, thoiVangMap);
         }
         ItemMap itemMap = new ItemMap(this.zone, drop, quantity, x, y, plKill.id);
         Item item = ItemService.gI().createNewItem((short) drop);

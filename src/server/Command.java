@@ -297,7 +297,7 @@ public class Command {
                     player.pet.transform();
                 case "sach tuyet ky" -> {
                     int typePet = player.pet.typePet;
-                    if (typePet == 2 || typePet == 3 || typePet == 4) {
+                    if (typePet == 2 || typePet == 3 || typePet == 4 || typePet == 5) {
                         for (int i = 0; i < player.inventory.itemsBag.size(); i++) {
                             Item item = player.inventory.itemsBag.get(i);
                             if (item != null && item.isNotNullItem() && item.template.type == 25) {
@@ -316,7 +316,7 @@ public class Command {
                             }
                         }
                     } else {
-                        Service.gI().sendThongBaoOK(player, "Chỉ đệ tử (Goku vô cực, Kid Beerus, Jiren) mới có thể dùng sách tuyệt kỹ.");
+                        Service.gI().sendThongBaoOK(player, "Chỉ đệ tử (Goku vô cực, Kid Beerus, Jiren, Đệ Black Goku) mới có thể dùng sách tuyệt kỹ.");
                     }
                 }
             }

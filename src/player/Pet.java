@@ -134,6 +134,22 @@ public class Pet extends Player {
                     return "Sức mạnh của ta là không có giới hạn";
             }
         }
+        if (this.typePet == 5) {
+            switch (status) {
+                case FOLLOW:
+                    return "Ta đi cùng ngươi tạm thời thôi, phàm nhân";
+                case PROTECT:
+                    return "Kẻ nào dám động tới ngươi, ta sẽ trừng phạt!";
+                case ATTACK:
+                    return "Hãy chiêm ngưỡng sức mạnh của Super Saiyan Rose!";
+                case GOHOME:
+                    return "Ta về nghỉ ngơi trước đây";
+                case HTVV:
+                    return "Sức mạnh bóng tối không có giới hạn!";
+                default:
+                    return "Cơ thể này thật hoàn hảo!";
+            }
+        }
         switch (status) {
             case FOLLOW:
                 return "Ok con theo sư phụ";
@@ -805,6 +821,8 @@ public class Pet extends Player {
                 return 1422;
             case 4:
                 return 876;
+            case 5:
+                return 550;
             default:
                 return PET_ID[3][this.gender];
         }
@@ -833,6 +851,8 @@ public class Pet extends Player {
             return 1422;
         } else if (this.typePet == 4) {
             return 876;
+        } else if (this.typePet == 5) {
+            return (short) (this.isTransform ? 553 : 550);
         } else if (inventory.itemsBody.get(5).isNotNullItem()) {
             int part = inventory.itemsBody.get(5).template.head;
             if (part != -1) {
@@ -869,6 +889,8 @@ public class Pet extends Player {
             return 1423;
         } else if (this.typePet == 4) {
             return 877;
+        } else if (this.typePet == 5) {
+            return 551;
         } else if (inventory.itemsBody.get(5).isNotNullItem()) {
             int body = inventory.itemsBody.get(5).template.body;
             if (body != -1) {
@@ -908,6 +930,8 @@ public class Pet extends Player {
             return 1424;
         } else if (this.typePet == 4) {
             return 878;
+        } else if (this.typePet == 5) {
+            return 552;
         } else if (inventory.itemsBody.get(5).isNotNullItem()) {
             int leg = inventory.itemsBody.get(5).template.leg;
             if (leg != -1) {
@@ -986,7 +1010,7 @@ public class Pet extends Player {
                     }
                     break;
                 case 4:
-                    if ((this.typePet == 2 || this.typePet == 3 || this.typePet == 4) && this.nPoint.power >= 40000000000L) {
+                    if ((this.typePet == 2 || this.typePet == 3 || this.typePet == 4 || this.typePet == 5) && this.nPoint.power >= 40000000000L) {
                         openSkill5();
                     }
                     break;
@@ -1109,7 +1133,7 @@ public class Pet extends Player {
             Service.gI().Send_Caitrang(this);
             Service.gI().chat(this, "Tao là thần");
         }
-        if (this.typePet == 2) {
+        if (this.typePet == 3) {
             this.isTransform = !this.isTransform;
             Service.gI().Send_Caitrang(this);
             Service.gI().chat(this, "Chúng mày quỳ xuống");
@@ -1119,6 +1143,13 @@ public class Pet extends Player {
             Service.gI().Send_Caitrang(this);
             Service.gI().chat(this, "Hỡi nhân loại thấp kém! Hãy chiêm ngưỡng vẻ đẹp của ta!");
         }
+        if (this.typePet == 5) {
+            this.isTransform = !this.isTransform;
+            Service.gI().Send_Caitrang(this);
+            Service.gI().chat(this, this.isTransform
+                    ? "Super Saiyan Rose! Hãy run sợ trước sắc hồng hủy diệt!"
+                    : "Ta trở về trạng thái ban đầu.");
+        }
     }
 
     public long lastTimeAskAttack;
@@ -1126,7 +1157,7 @@ public class Pet extends Player {
     public boolean canAttack() {
         if (this.master.isPl() && this.master.doesNotAttack && this.master.charms.tdDeTu < System.currentTimeMillis()) {
             if (Util.canDoWithTime(lastTimeAskAttack, 10000)) {
-                Service.gI().chatJustForMe(master, this, this.typePet == 4 ? "Sao ngươi không đánh đi?" : "Sao sư phụ không đánh đi?");
+                Service.gI().chatJustForMe(master, this, (this.typePet == 4 || this.typePet == 5) ? "Sao ngươi không đánh đi?" : "Sao sư phụ không đánh đi?");
                 lastTimeAskAttack = System.currentTimeMillis();
             }
             return false;
@@ -1135,7 +1166,7 @@ public class Pet extends Player {
     }
 
     public void petSay(Player player) {
-        if (this.typePet == 4) {
+        if (this.typePet == 4 || this.typePet == 5) {
             if (Util.canDoWithTime(lastTimeChat, indexChat == 0 ? 15000 : 1500)) {
                 String[] chat = {
                     "Ta chính là thế giới",

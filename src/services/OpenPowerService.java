@@ -30,10 +30,19 @@ public class OpenPowerService {
     public boolean openPowerBasic(Player player) {
         byte curLimit = player.nPoint.limitPower;
         if (curLimit < NPoint.MAX_LIMIT) {
-            if (!player.itemTime.isOpenPower && player.nPoint.canOpenPower()) {
-                player.itemTime.isOpenPower = true;
-                player.itemTime.lastTimeOpenPower = System.currentTimeMillis();
-                ItemTimeService.gI().sendAllItemTime(player);
+            if (player.nPoint.canOpenPower()) {
+                player.nPoint.limitPower++;
+                if (player.nPoint.limitPower > NPoint.MAX_LIMIT) {
+                    player.nPoint.limitPower = NPoint.MAX_LIMIT;
+                }
+                player.itemTime.isOpenPower = false;
+                player.itemTime.lastTimeOpenPower = 0;
+                if (!player.isPet) {
+                    ItemTimeService.gI().sendAllItemTime(player);
+                    Service.gI().sendThongBao(player, "Giới hạn sức mạnh của bạn đã được tăng lên 1 bậc");
+                } else {
+                    Service.gI().sendThongBao(((Pet) player).master, "Giới hạn sức mạnh của đệ tử đã được tăng lên 1 bậc");
+                }
                 return true;
             } else {
                 Service.gI().sendThongBao(player, "Sức mạnh của bạn không đủ để thực hiện");

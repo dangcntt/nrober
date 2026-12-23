@@ -873,6 +873,7 @@ public class beardev {
                     case 2: // Uub
                     case 3: // kid beer
                     case 4: // kid jiren
+                    case 5: // De Black Goku
                         requiredSize = 9;
                         break;
                     default:
@@ -908,7 +909,7 @@ public class beardev {
                 }
 
                 int maxSkillCount = 4;
-                if (pet.typePet == 3 || pet.typePet == 4) {
+                if (pet.typePet == 2 || pet.typePet == 3 || pet.typePet == 4 || pet.typePet == 5) {
                     maxSkillCount = 5;
                 }
                 while (pet.playerSkill.skills.size() < maxSkillCount) {

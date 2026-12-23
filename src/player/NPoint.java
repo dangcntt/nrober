@@ -34,7 +34,7 @@ import utils.TimeUtil;
  */
 public class NPoint {
 
-    public static final byte MAX_LIMIT = 9;
+    public static final byte MAX_LIMIT = 12;
 
     @Setter
     private Player player;
@@ -827,17 +827,15 @@ public class NPoint {
             hpMax += (hpMax * 0 / 100L);
         }
 
-        // Xử lý pet Uub
-        if (this.player.isPet && ((Pet) this.player).typePet == 2 && (((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3)) {
-            hpMax += (hpMax * 20 / 100L);
+        // Xử lý pet Uub, Kid Beer, Kid Jiren
+        if (this.player.isPet && (((Pet) this.player).typePet == 2 || ((Pet) this.player).typePet == 3 || ((Pet) this.player).typePet == 4)
+                && (((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3)) {
+            hpMax += (hpMax * 35L / 100L);
         }
-        // Xử lý pet vageta
-        if (this.player.isPet && ((Pet) this.player).typePet == 3 && (((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3)) {
-            hpMax += (hpMax * 20 / 100L);
-        }
-        // Xử lý pet jiren
-        if (this.player.isPet && ((Pet) this.player).typePet == 4 && (((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3)) {
-            hpMax += (hpMax * 20 / 100L);
+        // Xử lý pet Đệ Black
+        if (this.player.isPet && ((Pet) this.player).typePet == 5
+                && (((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3)) {
+            hpMax += (hpMax * 25L / 100L);
         }
 
         // Xử lý phù
@@ -913,6 +911,11 @@ public class NPoint {
             }
         }
 
+        // Xử lý full set +10 (áp dụng cho cả sư phụ và đệ tử)
+        if (this.player.setClothes != null && this.player.setClothes.isFullPlus10) {
+            hpMax += (hpMax * 5L / 100L);
+        }
+
         if (hpMax > 2_147_483_647) {
             hpMax = 2_147_483_647;
         }
@@ -945,30 +948,25 @@ public class NPoint {
         }
 
         // Xử lý set worldcup
-        if (this.player.setClothes.worldcup
-                == 2) {
+        if (this.player.setClothes.worldcup == 2) {
             mpMax += (this.mpMax * 10 / 100L);
-            // xử lý pet mabu
-            if (this.player.isPet && ((Pet) this.player).typePet == 1
-                    && (((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3)) {
-                mpMax += (this.mpMax * 0 / 100L);
-            }
         }
 
-        // Xử lý pet Uub
-        if (this.player.isPet && ((Pet) this.player).typePet == 2
+        // Xử lý pet mabư
+        if (this.player.isPet && ((Pet) this.player).typePet == 1
                 && (((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3)) {
-            mpMax += (this.mpMax * 20 / 100L);
+            mpMax += (mpMax * 0 / 100L);
         }
-        // xử lý pet beer
-        if (this.player.isPet && ((Pet) this.player).typePet == 3
+
+        // Xử lý pet Uub, Kid Beer, Kid Jiren
+        if (this.player.isPet && (((Pet) this.player).typePet == 2 || ((Pet) this.player).typePet == 3 || ((Pet) this.player).typePet == 4)
                 && (((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3)) {
-            mpMax += (this.mpMax * 20 / 100L);
+            mpMax += (mpMax * 35L / 100L);
         }
-        // Xử lý pet jiren
-        if (this.player.isPet && ((Pet) this.player).typePet == 4
+        // Xử lý pet Đệ Black
+        if (this.player.isPet && ((Pet) this.player).typePet == 5
                 && (((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3)) {
-            mpMax += (this.mpMax * 20 / 100L);
+            mpMax += (mpMax * 25L / 100L);
         }
 
         // Xử lý phù
@@ -1018,6 +1016,11 @@ public class NPoint {
             }
         }
 
+        // Xử lý full set +10 (áp dụng cho cả sư phụ và đệ tử)
+        if (this.player.setClothes != null && this.player.setClothes.isFullPlus10) {
+            mpMax += (mpMax * 5L / 100L);
+        }
+
         if (mpMax
                 > 2_147_483_647) {
             mpMax = 2_147_483_647;
@@ -1064,27 +1067,20 @@ public class NPoint {
                 }
             }
         }
-        // Xử lý pet pic
-        if (this.player.isPet && ((Pet) this.player).typePet == 3 && (((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3)) {
-            dame += (dame * 20 / 100L);
-        }
-
         // Xử lý pet mabư
         if (this.player.isPet && ((Pet) this.player).typePet == 1 && (((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3)) {
             dame += (dame * 0 / 100L);
         }
 
-        // Xử lý pet Uub
-        if (this.player.isPet && ((Pet) this.player).typePet == 2 && (((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3)) {
-            dame += (dame * 20 / 100L);
+        // Xử lý pet Uub, Kid Beer, Kid Jiren
+        if (this.player.isPet && (((Pet) this.player).typePet == 2 || ((Pet) this.player).typePet == 3 || ((Pet) this.player).typePet == 4)
+                && (((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3)) {
+            dame += (dame * 25L / 100L);
         }
-        // Xử lý pet beer
-        if (this.player.isPet && ((Pet) this.player).typePet == 3 && (((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3)) {
-            dame += (dame * 20 / 100L);
-        }
-        // Xử lý pet jiren
-        if (this.player.isPet && ((Pet) this.player).typePet == 4 && (((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3)) {
-            dame += (dame * 20 / 100L);
+        // Xử lý pet Đệ Black
+        if (this.player.isPet && ((Pet) this.player).typePet == 5
+                && (((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3)) {
+            dame += (dame * 20L / 100L);
         }
 
         // Xử lý set tinh ấn
@@ -1196,6 +1192,11 @@ public class NPoint {
         // Xử lý map cold
         if (this.player.zone != null && MapService.gI().isMapCold(this.player.zone.map) && !this.isKhongLanh) {
             dame /= 2;
+        }
+
+        // Xử lý full set +10 (áp dụng cho cả sư phụ và đệ tử)
+        if (this.player.setClothes != null && this.player.setClothes.isFullPlus10) {
+            dame += (dame * 5L / 100L);
         }
 
         if (dame > 2_147_483_647) {
@@ -1720,6 +1721,12 @@ public class NPoint {
                 return 80010000000L;
             case 9:
                 return 90010000000L;
+            case 10:
+                return 100_000_000_000L;
+            case 11:
+                return 110_000_000_000L;
+            case 12:
+                return 120_000_000_000L;
             default:
                 return 0;
         }
@@ -1747,6 +1754,12 @@ public class NPoint {
                 return 80010000000L;
             case 9:
                 return 90010000000L;
+            case 10:
+                return 100_000_000_000L;
+            case 11:
+                return 110_000_000_000L;
+            case 12:
+                return 120_000_000_000L;
             default:
                 return 0;
         }
@@ -1774,6 +1787,12 @@ public class NPoint {
                 return 550000;
             case 9:
                 return 575000;
+            case 10:
+                return 600_000;
+            case 11:
+                return 650_000;
+            case 12:
+                return 700_000;
             default:
                 return 0;
         }
@@ -1801,6 +1820,12 @@ public class NPoint {
                 return 25000;
             case 9:
                 return 26000;
+            case 10:
+                return 26_500;
+            case 11:
+                return 27_000;
+            case 12:
+                return 28_000;
             default:
                 return 0;
         }
@@ -1828,6 +1853,12 @@ public class NPoint {
                 return 1600;
             case 9:
                 return 1800;
+            case 10:
+                return 1800;
+            case 11:
+                return 1850;
+            case 12:
+                return 1900;
             default:
                 return 0;
         }
@@ -1855,6 +1886,12 @@ public class NPoint {
                 return 9;
             case 9:
                 return 10;
+            case 10:
+                return 15;
+            case 11:
+                return 16;
+            case 12:
+                return 17;
             default:
                 return 0;
         }
