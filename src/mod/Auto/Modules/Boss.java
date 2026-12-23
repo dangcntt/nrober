@@ -2,8 +2,10 @@ package mod.Auto.Modules;
 
 import main.GameCanvas;
 import mod.UtilsGame.CollectionsLib;
+import mod.UtilsGame.PathUtils;
 import mod.UtilsGame.StringUtils;
 import mod.Xmap.XmapController;
+import mod.Xmap.XmapUtils;
 import nro.Char;
 import nro.GameScr;
 import nro.TileMap;
@@ -26,9 +28,17 @@ public class Boss {
             throw new IllegalArgumentException("Chat message cannot be null or empty");
          }
 
+         chatVip = chatVip.trim();
+         if (chatVip.startsWith("!")) {
+            chatVip = chatVip.substring(1).trim();
+         }
          chatVip = StringUtils.replaceAll(chatVip, "BOSS ", "");
          chatVip = StringUtils.replaceAll(chatVip, " vừa xuất hiện tại ", "|");
+         chatVip = StringUtils.replaceAll(chatVip, " xuất hiện tại ", "|");
          chatVip = StringUtils.replaceAll(chatVip, " appear at ", "|");
+         chatVip = StringUtils.replaceAll(chatVip, " khu vực ", "|");
+         chatVip = StringUtils.replaceAll(chatVip, " zone ", "|");
+         chatVip = StringUtils.replaceAll(chatVip, " zona ", "|");
          String[] array = StringUtils.split(chatVip, '|');
          if (array.length < 2) {
             throw new IllegalArgumentException("Invalid chat format: " + chatVip);
@@ -53,9 +63,50 @@ public class Boss {
             return -1;
          }
 
-         for(int i = 0; i < TileMap.mapNames.length; ++i) {
-            if (TileMap.mapNames[i] != null && TileMap.mapNames[i].equals(mapName)) {
-               return i;
+         String m = mapName.trim();
+         String n = this.NameBoss != null ? this.NameBoss.trim() : "";
+
+         if (m.equalsIgnoreCase("Vách núi Aru")) {
+            return 42;
+         }
+         if (m.equalsIgnoreCase("Vách núi Moori")) {
+            return 43;
+         }
+         if (m.equalsIgnoreCase("Rừng đá")) {
+            if (n.indexOf("Rambo") >= 0 || n.indexOf("Kuku") >= 0 || n.indexOf("Mập") >= 0
+                    || n.indexOf("Nappa") >= 0 || n.indexOf("Fide") >= 0
+                    || n.startsWith("Số ") || n.startsWith("Tiểu đội")) {
+               return 77;
+            }
+            return 36;
+         }
+         if (m.equalsIgnoreCase("Trạm tàu vũ trụ")) {
+            if (n.indexOf("Namek") >= 0 || n.startsWith("Số ") || n.startsWith("Tiểu đội")) {
+               return 25;
+            }
+            return 24;
+         }
+         if (m.equalsIgnoreCase("Thành phố Santa")) {
+            return 126;
+         }
+         if (m.equalsIgnoreCase("Thánh địa Kaio")) {
+            return 50;
+         }
+         if (m.equalsIgnoreCase("Đại hội võ thuật")) {
+            return 52;
+         }
+         if (m.equalsIgnoreCase("Ngũ Hành Sơn")) {
+            return 122;
+         }
+
+         for (int i = 0; i < TileMap.mapNames.length; ++i) {
+            if (TileMap.mapNames[i] != null && TileMap.mapNames[i].equals(m)) {
+               return XmapUtils.indexToMapId(i);
+            }
+         }
+         for (int i = 0; i < TileMap.mapNames.length; ++i) {
+            if (TileMap.mapNames[i] != null && TileMap.mapNames[i].equalsIgnoreCase(m)) {
+               return XmapUtils.indexToMapId(i);
             }
          }
       } catch (Exception var3) {}
@@ -97,10 +148,42 @@ public class Boss {
          for(int i = 0; i < listBosses.size(); ++i) {
             if (GameCanvas.isPointerHoldIn(GameCanvas.w - 21, yPos, 17, 10) && GameCanvas.isPointerClick && GameCanvas.isPointerJustRelease) {
                Boss selectedBoss = (Boss)listBosses.get(i);
-               if (!XmapController.isNavigating()) {
-                  XmapController.startXmap(selectedBoss.MapId);
-               } else {
-                  XmapController.finishXmap();
+               if (selectedBoss != null) {
+                  if (selectedBoss.MapId < 0 && selectedBoss.MapName != null) {
+                     selectedBoss.MapId = selectedBoss.GetMapID(selectedBoss.MapName);
+                  }
+                  if (selectedBoss.MapId >= 0 && TileMap.mapID != selectedBoss.MapId) {
+                     if (XmapController.isNavigating()) {
+                        XmapController.finishXmap();
+                     }
+                     XmapController.startXmap(selectedBoss.MapId);
+                     GameScr.info1.addInfo("Đang đi tới " + selectedBoss.NameBoss + " (" + selectedBoss.MapName + ")", 0);
+                  } else if (TileMap.mapID == selectedBoss.MapId) {
+                     boolean found = false;
+                     if (GameScr.vCharInMap != null) {
+                        for (int j = 0; j < GameScr.vCharInMap.size(); ++j) {
+                           Object charObj = GameScr.vCharInMap.elementAt(j);
+                           if (charObj instanceof Char) {
+                              Char ch = (Char)charObj;
+                              if (ch.cName != null && ch.cName.equals(selectedBoss.NameBoss)) {
+                                 c.npcFocus = null;
+                                 c.itemFocus = null;
+                                 c.mobFocus = null;
+                                 c.charFocus = ch;
+                                 PathUtils.teleportTo(ch.cx, ch.cy);
+                                 GameScr.info1.addInfo("Đã dịch chuyển tới " + selectedBoss.NameBoss, 0);
+                                 found = true;
+                                 break;
+                              }
+                           }
+                        }
+                     }
+                     if (!found) {
+                        GameScr.info1.addInfo("Boss không có trong khu hiện tại!", 0);
+                     }
+                  } else {
+                     GameScr.info1.addInfo("Chưa xác định được ID map của " + selectedBoss.NameBoss + "!", 0);
+                  }
                }
 
                Char.myCharz().currentMovePoint = null;

@@ -6,6 +6,8 @@ import mod.Auto.Utils.AutoConfig;
 import mod.Auto.Utils.AutoTimerService;
 import mod.UI.Panels.SettingPanel;
 import mod.UtilsGame.StringUtils;
+import mod.Xmap.XmapController;
+import mod.Xmap.XmapUtils;
 import nro.*;
 import javax.microedition.lcdui.Command;
 import javax.microedition.lcdui.CommandListener;
@@ -23,12 +25,15 @@ public class AutoLogin implements IActionListener, CommandListener {
    private long lastTimeUpdate = 0;
    public long timeWait = 0;
    public boolean doikhu = false;
-   public int luukhu;
-   public int idmap;
+   public int luukhu = -1;
+   public int idmap = -1;
+   private int reconnectDelaySec = 10;
+   private boolean returnToMain = false;
    private long lastChangeZoneTime = 0;
+   private long lastReturnMapTime = 0;
    private static final long ZONE_CHANGE_DELAY = 2000;
+   private static final long RETURN_MAP_DELAY = 3000;
    private static final long STEP_DELAY = 750;
-   private static final long LOGIN_ATTEMPT_DELAY = 30000;
    private static final long CONNECT_TIMEOUT = 15000;
    private AutoTimerService timerService = new AutoTimerService();
    public Form text;
@@ -59,8 +64,12 @@ public class AutoLogin implements IActionListener, CommandListener {
 
    private AutoLogin() {
       super();
+      loadLoginConfig();
       initAutoOnOff();
-      dispose();
+   }
+
+   private long getReconnectDelayMs() {
+      return (long)this.reconnectDelaySec * 1000L;
    }
 
    private void initAutoOnOff() {
@@ -76,10 +85,17 @@ public class AutoLogin implements IActionListener, CommandListener {
    }
 
    public void showMenu() {
+      showMenu(this.returnToMain);
+   }
+
+   public void showMenu(boolean fromMain) {
+      this.returnToMain = fromMain;
+      String returnLabel = this.doikhu ? (XmapUtils.getMapNameById(this.idmap) + " K" + this.luukhu) : "Tắt";
       SettingPanel.getInstance().create()
-              .title("Kết nối")
+              .title("Kết nối lại")
               .addAction("Tự kết nối lại", this.isLogin ? "Bật" : "Tắt", 1, null)
-              .addAction("Lưu khu hiện tại", this.doikhu ? "Bật" : "Tắt", 2, null)
+              .addAction("Auto về map & khu", returnLabel, 2, null)
+              .addAction("Delay kết nối lại", this.reconnectDelaySec + "s", 5, null)
               .addAction("Auto OnOFF", this.autoOnOffEnabled ? "Bật" : "Tắt", 3, null)
               .addAction("Time", "Tắt: " + offTime + " Bật: " + onTime, 4, null)
               .addAction("Quay lại", "", 99, null)
@@ -91,17 +107,21 @@ public class AutoLogin implements IActionListener, CommandListener {
       switch (idAction) {
          case 1:
             this.isLogin = !this.isLogin;
+            saveLoginConfig();
             this.showInfo("Tự kết nối lại: " + (this.isLogin ? "Bật" : "Tắt"));
-            this.showMenu();
+            this.showMenu(this.returnToMain);
             break;
          case 2:
             this.doikhu = !this.doikhu;
             if (this.doikhu) {
                this.idmap = TileMap.mapID;
                this.luukhu = TileMap.zoneID;
+               this.showInfo("Đã lưu: " + XmapUtils.getMapNameById(this.idmap) + " - Khu " + this.luukhu);
+            } else {
+               this.showInfo("Auto về map & khu: Tắt");
             }
-            this.showInfo("Lưu khu hiện tại: " + (this.doikhu ? "Bật" : "Tắt"));
-            this.showMenu();
+            saveLoginConfig();
+            this.showMenu(this.returnToMain);
             break;
          case 3:
             this.autoOnOffEnabled = !this.autoOnOffEnabled;
@@ -110,13 +130,31 @@ public class AutoLogin implements IActionListener, CommandListener {
             if (this.autoOnOffEnabled) {
                resetDailyFlags();
             }
-            this.showMenu();
+            this.showMenu(this.returnToMain);
             break;
          case 4:
             openSetupForm();
             break;
+         case 5:
+            if (this.reconnectDelaySec == 5) {
+               this.reconnectDelaySec = 10;
+            } else if (this.reconnectDelaySec == 10) {
+               this.reconnectDelaySec = 15;
+            } else if (this.reconnectDelaySec == 15) {
+               this.reconnectDelaySec = 30;
+            } else {
+               this.reconnectDelaySec = 5;
+            }
+            saveLoginConfig();
+            this.showInfo("Delay kết nối lại: " + this.reconnectDelaySec + "s");
+            this.showMenu(this.returnToMain);
+            break;
          case 99:
-            MainMod.gI().ShowAuto();
+            if (this.returnToMain) {
+               MainMod.gI().ShowMain();
+            } else {
+               MainMod.gI().ShowAuto();
+            }
             break;
       }
    }
@@ -137,7 +175,7 @@ public class AutoLogin implements IActionListener, CommandListener {
             }
 
             Service.gI().login(username, password, "2.3.7", (byte) (LoginScr.isLogin2 ? 1 : 0));
-            timeWait = mSystem.currentTimeMillis() + LOGIN_ATTEMPT_DELAY;
+            timeWait = mSystem.currentTimeMillis() + getReconnectDelayMs();
          }
       }
    }
@@ -145,11 +183,21 @@ public class AutoLogin implements IActionListener, CommandListener {
    public void update() {
       this.timerService.update();
 
-      if (this.doikhu) {
-         long currentTime = mSystem.currentTimeMillis();
-         if (TileMap.zoneID != this.luukhu && TileMap.mapID == this.idmap && currentTime - lastChangeZoneTime >= ZONE_CHANGE_DELAY) {
-            Service.gI().requestChangeZone(this.luukhu);
-            this.lastChangeZoneTime = currentTime;
+      if (this.doikhu && GameCanvas.currentScreen instanceof GameScr && Session_ME.gI().isConnected()) {
+         Char myChar = Char.myCharz();
+         if (myChar != null && !myChar.meDead && myChar.cHP > 0 && myChar.statusMe != 14
+                 && !Char.ischangingMap && !Char.isLoadingMap) {
+            long currentTime = mSystem.currentTimeMillis();
+            if (this.idmap >= 0 && TileMap.mapID != this.idmap) {
+               if (!XmapController.isNavigating() && currentTime - this.lastReturnMapTime >= RETURN_MAP_DELAY) {
+                  XmapController.startXmap(this.idmap);
+                  this.lastReturnMapTime = currentTime;
+               }
+            } else if (this.idmap >= 0 && TileMap.mapID == this.idmap && this.luukhu >= 0
+                    && TileMap.zoneID != this.luukhu && currentTime - this.lastChangeZoneTime >= ZONE_CHANGE_DELAY) {
+               Service.gI().requestChangeZone(this.luukhu);
+               this.lastChangeZoneTime = currentTime;
+            }
          }
       }
 
@@ -157,11 +205,12 @@ public class AutoLogin implements IActionListener, CommandListener {
          return;
       }
 
-      if (GameCanvas.currentScreen instanceof LoginScr) {
-         if (timeWait < mSystem.currentTimeMillis() && !Session_ME.gI().isConnected()) {
-            LoginS();
-            return;
-         }
+      if (GameCanvas.currentScreen instanceof LoginScr && !Session_ME.gI().isConnected() && step == 0) {
+         lastTimeAttemptLogin = mSystem.currentTimeMillis();
+         GameCanvas.serverScreen.switchToMe();
+         GameCanvas.startOKDlg("Thử kết nối lại sau " + reconnectDelaySec + "s!");
+         step = 1;
+         return;
       }
 
       switch (step) {
@@ -212,7 +261,7 @@ public class AutoLogin implements IActionListener, CommandListener {
       if (!Session_ME.gI().isConnected()) {
          lastTimeAttemptLogin = mSystem.currentTimeMillis();
          GameCanvas.serverScreen.switchToMe();
-         GameCanvas.startOKDlg("Đang thử kết nối lại sau 30s!");
+         GameCanvas.startOKDlg("Đang thử kết nối lại sau " + reconnectDelaySec + "s!");
          step = 1;
       }
    }
@@ -223,12 +272,12 @@ public class AutoLogin implements IActionListener, CommandListener {
          return;
       }
 
-      long timeRemaining = (LOGIN_ATTEMPT_DELAY - (mSystem.currentTimeMillis() - lastTimeAttemptLogin)) / 1000;
+      long timeRemaining = (getReconnectDelayMs() - (mSystem.currentTimeMillis() - lastTimeAttemptLogin)) / 1000;
       if (timeRemaining > 0) {
          GameCanvas.startOKDlg("Thử kết nối lại sau " + timeRemaining + "s!");
       }
 
-      if (mSystem.currentTimeMillis() - lastTimeAttemptLogin < LOGIN_ATTEMPT_DELAY) {
+      if (mSystem.currentTimeMillis() - lastTimeAttemptLogin < getReconnectDelayMs()) {
          return;
       }
 
@@ -248,7 +297,7 @@ public class AutoLogin implements IActionListener, CommandListener {
 
       if (Session_ME.gI().isConnected()) {
          Session_ME.gI().close();
-         lastTimeAttemptLogin = mSystem.currentTimeMillis() - LOGIN_ATTEMPT_DELAY + 1500;
+         lastTimeAttemptLogin = mSystem.currentTimeMillis() - getReconnectDelayMs() + 1500;
          step = 1;
          return;
       }
@@ -260,6 +309,14 @@ public class AutoLogin implements IActionListener, CommandListener {
 
       if (GameCanvas.loginScr == null) {
          GameCanvas.loginScr = new LoginScr();
+      }
+
+      if (ServerListScreen.b == null) {
+         ServerListScreen.loadIP();
+      }
+      if (ServerListScreen.b != null && ServerListScreen.ipSelect >= 0 && ServerListScreen.ipSelect < ServerListScreen.b.length) {
+         GameMidlet.IP = ServerListScreen.b[ServerListScreen.ipSelect];
+         GameMidlet.PORT = ServerListScreen.e[ServerListScreen.ipSelect];
       }
 
       GameCanvas.connect();
@@ -444,6 +501,26 @@ public class AutoLogin implements IActionListener, CommandListener {
       }
    }
 
+   private void loadLoginConfig() {
+      this.isLogin = AutoConfig.loadBool("autologin.enabled", false);
+      this.doikhu = AutoConfig.loadBool("autologin.doikhu", false);
+      this.luukhu = AutoConfig.loadInt("autologin.luukhu", -1);
+      this.idmap = AutoConfig.loadInt("autologin.idmap", -1);
+      this.reconnectDelaySec = AutoConfig.loadInt("autologin.delaySec", 10);
+      if (this.reconnectDelaySec != 5 && this.reconnectDelaySec != 10
+              && this.reconnectDelaySec != 15 && this.reconnectDelaySec != 30) {
+         this.reconnectDelaySec = 10;
+      }
+   }
+
+   private void saveLoginConfig() {
+      AutoConfig.saveBool("autologin.enabled", this.isLogin);
+      AutoConfig.saveBool("autologin.doikhu", this.doikhu);
+      AutoConfig.saveInt("autologin.luukhu", this.luukhu);
+      AutoConfig.saveInt("autologin.idmap", this.idmap);
+      AutoConfig.saveInt("autologin.delaySec", this.reconnectDelaySec);
+   }
+
    private void loadAutoOnOffConfig() {
       this.autoOnOffEnabled = AutoConfig.loadBool("autoonoff.enabled", false);
       this.offTime = AutoConfig.loadString("autoonoff.offtime", "3:30");
@@ -460,6 +537,7 @@ public class AutoLogin implements IActionListener, CommandListener {
    }
 
    public void dispose() {
+      saveLoginConfig();
       saveAutoOnOffConfig();
       this.timerService.clear();
    }

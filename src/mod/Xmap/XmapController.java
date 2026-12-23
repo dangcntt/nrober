@@ -230,8 +230,9 @@ public class XmapController extends AutoModule implements IActionListener {
 
       if (isUsingCapsule && !isOpeningPanel) {
          for (int num = path.length - 1; num >= 1; num--) {
+            String targetName = XmapUtils.getMapNameById(path[num]);
             for (int j = 0; j < GameCanvas.panel.mapNames.length; j++) {
-               if (GameCanvas.panel.mapNames[j].indexOf(TileMap.mapNames[path[num]]) >= 0) {
+               if (GameCanvas.panel.mapNames[j] != null && GameCanvas.panel.mapNames[j].indexOf(targetName) >= 0) {
                   isOpeningPanel = true;
                   Service.gI().requestMapSelect(j);
                   return true;
@@ -355,7 +356,7 @@ public class XmapController extends AutoModule implements IActionListener {
          int id = mapIDs[i];
          if ((Char.myCharz().cgender != 0 || (id != 22 && id != 23)) && (Char.myCharz().cgender != 1 || (id != 21 && id != 23)) && (Char.myCharz().cgender != 2 || (id != 21 && id != 22))) {
 
-            String name = (TileMap.mapNames != null && id >= 0 && id < TileMap.mapNames.length && TileMap.mapNames[id] != null) ? TileMap.mapNames[id] : ("Map " + id);
+            String name = XmapUtils.getMapNameById(id);
 
             SettingPanel.getInstance().addAction(name, "", ACTION_MAP_SELECT + mapIndex, new Integer(id));
             validMaps.add(new Integer(id));

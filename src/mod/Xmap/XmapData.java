@@ -16,6 +16,8 @@ public class XmapData {
    public static int[] idMapsThapleo = new int[]{46, 45, 48, 50, 154, 155, 166};
    public static int[] idMapsManhVoBT = new int[]{153, 156, 157, 158, 159};
    public static int[] idMapsKhiGas = new int[]{149, 147, 152, 151, 148};
+   public static int[] idMapsThanHuyDiet = new int[]{154, 155, 145};
+   public static int[] idMapsPhongTN = new int[]{166, 165, 153, 183, 184, 185};
 
    public static class PlanetEntry {
       public String name;
@@ -77,6 +79,7 @@ public class XmapData {
       addLinkMaps(new int[]{139, 140});
       addLinkMaps(new int[]{160, 161, 162, 163});
       addLinkMaps(new int[]{84, 104});
+      addLinkMaps(new int[]{183, 184, 185});
    }
 
    private static void loadNPCLinkMaps() {
@@ -131,6 +134,12 @@ public class XmapData {
       addNPCLinkMap(19, 126, 53, 0, -1, -1, false, -1, -1);
       addNPCLinkMap(52, 181, 44, 1, 0, -1, false, -1, -1);
       addNPCLinkMap(181, 52, 44, 0, -1, -1, false, -1, -1);
+      addNPCLinkMap(0, 145, 60, 0, -1, -1, false, -1, -1);
+      addNPCLinkMap(20, 166, 83, 0, -1, -1, false, -1, -1);
+      addNPCLinkMap(166, 20, 83, 0, -1, -1, false, -1, -1);
+      addNPCLinkMap(5, 153, 13, 0, 2, -1, false, -1, -1);
+      addNPCLinkMap(153, 183, 47, 4, -1, -1, false, -1, -1);
+      addNPCLinkMap(52, 165, 44, 1, 0, -1, false, -1, -1);
 
       Integer key999 = new Integer(999);
       if (linkMaps.containsKey(key999)) {
@@ -154,8 +163,10 @@ public class XmapData {
       planetList.add(new PlanetEntry("Tương lai", idMapsTuongLai));
       planetList.add(new PlanetEntry("Cold", idMapsCold));
       planetList.add(new PlanetEntry("Tháp leo", idMapsThapleo));
-      planetList.add(new PlanetEntry("Khuc vực bang", idMapsManhVoBT));
+      planetList.add(new PlanetEntry("Khu vực bang", idMapsManhVoBT));
       planetList.add(new PlanetEntry("Khi Gas", idMapsKhiGas));
+      planetList.add(new PlanetEntry("Thần Hủy Diệt", idMapsThanHuyDiet));
+      planetList.add(new PlanetEntry("Phòng TN & Bang", idMapsPhongTN));
    }
 
    private static void addLinkMaps(int[] link) {

@@ -8,6 +8,7 @@ import mod.UI.Panels.SettingPanel;
 import mod.UtilsGame.PathUtils;
 import mod.UtilsGame.StringUtils;
 import mod.Xmap.XmapController;
+import mod.Xmap.XmapUtils;
 import nro.*;
 
 public class Goback extends AutoModule implements IActionListener, IChatable {
@@ -25,6 +26,7 @@ public class Goback extends AutoModule implements IActionListener, IChatable {
    private int customX;
    private int customY;
    private int minimumMPPercent = 0;
+   private boolean returnToMain = false;
 
    private Goback() {
       super();
@@ -41,12 +43,16 @@ public class Goback extends AutoModule implements IActionListener, IChatable {
       return getInstance();
    }
 
+   public boolean isEnabled() {
+      return this.isGoBack;
+   }
+
    protected void onInit() {
       this.loadConfig();
 
       this.timerService.addTask(new AutoTimerService.Task(3000L) {
          protected void execute() {
-            if (!isGoBack) {
+            if (!isGoBack || !Session_ME.gI().isConnected() || !(GameCanvas.currentScreen instanceof GameScr)) {
                return;
             }
 
@@ -59,12 +65,13 @@ public class Goback extends AutoModule implements IActionListener, IChatable {
 
       this.timerService.addTask(new AutoTimerService.Task(2000L) {
          protected void execute() {
-            if (!isGoBack && !isGobackCoords) {
+            if ((!isGoBack && !isGobackCoords) || !Session_ME.gI().isConnected() || !(GameCanvas.currentScreen instanceof GameScr)) {
                return;
             }
 
             Char myChar = Char.myCharz();
-            if (myChar == null || TileMap.mapID < 0) {
+            if (myChar == null || TileMap.mapID < 0 || myChar.meDead || myChar.cHP <= 0
+                    || myChar.statusMe == 14 || Char.ischangingMap || Char.isLoadingMap) {
                return;
             }
 
@@ -109,6 +116,11 @@ public class Goback extends AutoModule implements IActionListener, IChatable {
    }
 
    public void showMenu() {
+      showMenu(this.returnToMain);
+   }
+
+   public void showMenu(boolean fromMain) {
+      this.returnToMain = fromMain;
       String gobackLabel = this.isGoBack ? this.getMapName(this.gobackMapID) : "Tắt";
       String coordLabel = (this.isGoBack && this.isGobackCoords) ? "[" + this.gobackX + "-" + this.gobackY + "]" : "Tắt";
       String customLabel = this.hasCustomGoback ? "[" + this.customMapID + " " + this.customZoneID + " " + this.customX + " " + this.customY + "]" : "Tắt";
@@ -125,12 +137,16 @@ public class Goback extends AutoModule implements IActionListener, IChatable {
    }
 
    private void handleGoback(Char myChar) {
+      if (this.gobackMapID < 0) {
+         return;
+      }
+
       if (TileMap.mapID != this.gobackMapID) {
          XmapController.startXmap(this.gobackMapID);
          return;
       }
 
-      if (TileMap.zoneID != this.gobackZoneID) {
+      if (this.gobackZoneID >= 0 && TileMap.zoneID != this.gobackZoneID) {
          Service.gI().requestChangeZone(this.gobackZoneID);
          return;
       }
@@ -164,7 +180,11 @@ public class Goback extends AutoModule implements IActionListener, IChatable {
             this.openChatInput("Nhập %MP về nhà (0-99)", "%MP");
             break;
          case 99:
-            AutoTrain.gI().showMenu();
+            if (this.returnToMain) {
+               MainMod.gI().ShowMain();
+            } else {
+               AutoTrain.gI().showMenu();
+            }
             break;
       }
    }
@@ -320,10 +340,10 @@ public class Goback extends AutoModule implements IActionListener, IChatable {
    }
 
    private String getMapName(int mapId) {
-      if (mapId >= 0 && mapId < TileMap.mapNames.length) {
-         return TileMap.mapNames[mapId];
+      if (mapId < 0) {
+         return "Chưa chọn";
       }
-      return "ID:" + mapId;
+      return XmapUtils.getMapNameById(mapId);
    }
 
    private void loadConfig() {

@@ -256,9 +256,10 @@ public class NextMap {
    }
 
    public Waypoint GetWayPoint() {
+      String targetName = GetMapName();
       for (int i = 0; i < TileMap.vGo.size(); i++) {
          Waypoint waypoint = (Waypoint) TileMap.vGo.elementAt(i);
-         if (GetMapName().equals(GetMapName(waypoint.popup))) {
+         if (waypoint != null && waypoint.popup != null && targetName.equalsIgnoreCase(GetMapName(waypoint.popup))) {
             return waypoint;
          }
       }
@@ -266,7 +267,7 @@ public class NextMap {
    }
 
    public String GetMapName() {
-      return TileMap.mapNames[MapID];
+      return XmapUtils.getMapNameById(MapID);
    }
 
    public String GetMapName(PopUp popup) {

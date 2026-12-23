@@ -199,8 +199,8 @@ public class MainMod extends AutoModule implements IActionListener, IChatable {
          }
 
          Boss.ShowBoss(g);
-         if (!Cpu.isLag && TileMap.mapID >= 0 && TileMap.mapID < TileMap.mapNames.length) {
-            String mapInfo = "[" + TileMap.mapID + "] " + TileMap.mapNames[TileMap.mapID] + " [K" + TileMap.zoneID + "]";
+         if (!Cpu.isLag && TileMap.mapID >= 0) {
+            String mapInfo = "[" + TileMap.mapID + "] " + XmapUtils.getMapNameById(TileMap.mapID) + " [K" + TileMap.zoneID + "]";
             mFont.tahoma_7b_white.drawString(g, mapInfo, 10, 80, 0, mFont.tahoma_7b_dark);
             long currentTime = mSystem.currentTimeMillis();
             long hours = (currentTime / 1000L / 60L / 60L + 7L) % 24L;
@@ -841,6 +841,8 @@ public class MainMod extends AutoModule implements IActionListener, IChatable {
       SettingPanel.getInstance().create()
               .title("Main Mod").addAction("Dịch chuyển", "", 1, null)
               .addAction("Boss", "", 2, null)
+              .addAction("Kết nối lại", AutoLogin.gI().isLogin ? "Bật" : "Tắt", 11, null)
+              .addAction("Goback", Goback.gI().isEnabled() ? "Bật" : "Tắt", 12, null)
               .addAction("Kỹ năng", "", 3, null)
               .addAction("Đậu thần", "", 4, null)
               .addAction("Tự nhặt", "", 5, null)
@@ -880,7 +882,7 @@ public class MainMod extends AutoModule implements IActionListener, IChatable {
               .addAction("Thông tin player", this.isShowCharsInMap ? "Bật" : "Tắt", 39, null)
               .addAction("Thông tin SKH", this.isShowSKH ? "Bật" : "Tắt", 40, null)
               .addAction("Capsule bay", XmapController.useNormalCapsule ? "Bật" : "Tắt", 41, null)
-              .addAction("Ăn đù gà", XmapController.isEatChicken ? "Bật" : "Tắt", 42, null)
+              .addAction("Ăn đùi gà", XmapController.isEatChicken ? "Bật" : "Tắt", 42, null)
               .addAction("Xoá người", this.xoaNguoiChoi ? "Bật" : "Tắt", 43, null)
               .addAction("Key Capcha", "", 44, null)
               .addAction("Quay lại", "", 99, null)
@@ -920,15 +922,21 @@ public class MainMod extends AutoModule implements IActionListener, IChatable {
          case 10:
             this.ShowAuto();
             break;
+         case 11:
+            AutoLogin.gI().showMenu(true);
+            break;
+         case 12:
+            Goback.gI().showMenu(true);
+            break;
          case 20:
-            AutoLogin.gI().showMenu();
+            AutoLogin.gI().showMenu(false);
             break;
          case 21:
             AutoPets.gI().showMenu();
             break;
          case 22:
             this.isKILL = true;
-            this.showInfo("Kill tản thân");
+            this.showInfo("Tự sát");
             break;
          case 23:
             AutoItem.gI().showMenu();
@@ -1006,7 +1014,7 @@ public class MainMod extends AutoModule implements IActionListener, IChatable {
             break;
          case 42:
             XmapController.isEatChicken = !XmapController.isEatChicken;
-            this.showInfo("Ăn đù gà: " + (XmapController.isEatChicken ? "Bật" : "Tắt"));
+            this.showInfo("Ăn đùi gà: " + (XmapController.isEatChicken ? "Bật" : "Tắt"));
             this.saveConfig();
             this.ShowSetting();
             break;
@@ -1189,7 +1197,7 @@ public class MainMod extends AutoModule implements IActionListener, IChatable {
       this.xoaNguoiChoi = AutoConfig.loadBool("MainMod.XoaNguoi", false);
       XmapController.useNormalCapsule = AutoConfig.loadBool("MainMod.UseNormalCapsule", true);
       XmapController.isEatChicken = AutoConfig.loadBool("MainMod.EatChicken", true);
-      Boss.isShowBoss = AutoConfig.loadBool("MainMod.ShowBoss", false);
+      Boss.isShowBoss = AutoConfig.loadBool("MainMod.ShowBoss", true);
       this.isShowSKH = AutoConfig.loadBool("MainMod.ShowSKH", false);
    }
 
