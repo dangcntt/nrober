@@ -57,10 +57,10 @@ namespace Mod
         /// </summary>
         internal static void OnGameStart()
         {
-            Application.targetFrameRate = (int)Screen.currentResolution.refreshRateRatio.value;
-            QualitySettings.vSyncCount = 1;
             if (Utils.IsAndroidBuild())
             {
+                QualitySettings.vSyncCount = 0;
+                Application.targetFrameRate = 60;
                 Screen.sleepTimeout = SleepTimeout.NeverSleep;
                 Screen.fullScreenMode = FullScreenMode.FullScreenWindow;
                 Screen.orientation = ScreenOrientation.AutoRotation;
@@ -68,6 +68,11 @@ namespace Mod
                 Screen.autorotateToLandscapeRight = true;
                 Screen.autorotateToPortrait = false;
                 Screen.autorotateToPortraitUpsideDown = false;
+            }
+            else
+            {
+                Application.targetFrameRate = (int)Screen.currentResolution.refreshRateRatio.value;
+                QualitySettings.vSyncCount = 1;
             }
             OnSetResolution();
             OnCheckZoomLevel(Screen.width, Screen.height);

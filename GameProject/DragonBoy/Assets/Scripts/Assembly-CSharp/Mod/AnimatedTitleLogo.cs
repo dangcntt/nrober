@@ -19,12 +19,25 @@ namespace Mod
         private static List<int> delaysMs = new List<int>();
 
         private static Texture2D liveTexture;
+        private static Texture2D staticFallbackLogo;
         private static int currentFrame = 0;
         private static int uploadedFrame = -1;
         private static float lastFrameTime = 0f;
 
+        private static Texture2D GetStaticLogo()
+        {
+            if (staticFallbackLogo == null)
+                staticFallbackLogo = Resources.Load<Texture2D>("Brand/logo_emblem");
+            return staticFallbackLogo;
+        }
+
         internal static void EnsureStarted()
         {
+            if (Application.isMobilePlatform)
+            {
+                startedFlag = 1;
+                return;
+            }
             if (Interlocked.CompareExchange(ref startedFlag, 1, 0) != 0)
                 return;
 
@@ -143,6 +156,9 @@ namespace Mod
 
         internal static Texture2D GetLiveTexture()
         {
+            if (Application.isMobilePlatform)
+                return GetStaticLogo();
+
             EnsureStarted();
 
             if (!isReady || failed || frames == null || frames.Count == 0)
@@ -169,7 +185,7 @@ namespace Mod
                 lastFrameTime = now;
             }
 
-            if (uploadedFrame != currentFrame)
+            if (uploadedFrame != currentFrame && (Event.current == null || Event.current.type == EventType.Repaint))
             {
                 liveTexture.SetPixels32(frames[currentFrame]);
                 liveTexture.Apply(false, false);
@@ -181,6 +197,9 @@ namespace Mod
 
         internal static void Draw(mGraphics g, float centerXLogical, float bottomOrCenterYLogical, float maxLogicalH, bool alignBottom, Image fallbackImage, int fallbackAnchor)
         {
+            if (Event.current != null && Event.current.type != EventType.Repaint)
+                return;
+
             Texture2D tex = GetLiveTexture();
             if (tex == null)
             {
@@ -188,9 +207,6 @@ namespace Mod
                     g.drawImage(fallbackImage, Mathf.RoundToInt(centerXLogical), Mathf.RoundToInt(bottomOrCenterYLogical), fallbackAnchor);
                 return;
             }
-
-            if (Event.current != null && Event.current.type != EventType.Repaint)
-                return;
 
             float z = Mathf.Max(1, mGraphics.zoomLevel);
             float tx = g != null ? g.getTranslateX() : 0f;

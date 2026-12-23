@@ -54,6 +54,12 @@ namespace UnityBuilderAction
             {
                 case BuildTarget.Android:
                 {
+                    PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+                    PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[]
+                    {
+                        UnityEngine.Rendering.GraphicsDeviceType.OpenGLES3,
+                        UnityEngine.Rendering.GraphicsDeviceType.Vulkan
+                    });
                     if (options.TryGetValue("buildVersion", out string buildVersion) && !string.IsNullOrEmpty(buildVersion))
                         PlayerSettings.bundleVersion = buildVersion;
                     if (options.TryGetValue("androidVersionCode", out string versionCodeStr) && int.TryParse(versionCodeStr, out int versionCode))

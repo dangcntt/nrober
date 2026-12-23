@@ -356,6 +356,79 @@ namespace Mod.ModMenu
         };
 
         private static float smoothFps = 60f;
+        private static float lastUiScale = 1f;
+        private static bool isRepaintFrame = false;
+        private static string cachedFpsText = "60 FPS";
+        private static float nextFpsTextUpdate = 0f;
+        private static int cachedActiveBools = 0;
+        private static float nextActiveBoolsUpdate = 0f;
+        private static bool isPointerDragging = false;
+        private static Vector2 pointerDownUiPos = Vector2.zero;
+        private static Vector2 lastDragUiPos = Vector2.zero;
+
+        // Reusable zero-GC scratch lists
+        private static readonly List<ModMenuItemBoolean> tmpBools = new List<ModMenuItemBoolean>(32);
+        private static readonly List<ModMenuItemValues> tmpValues = new List<ModMenuItemValues>(16);
+        private static readonly List<ModMenuItemFunction> tmpFuncs = new List<ModMenuItemFunction>(16);
+        private static readonly List<HotkeyCommand> tmpHotkeys = new List<HotkeyCommand>(32);
+        private static readonly List<Boss> tmpBosses = new List<Boss>(32);
+        private static readonly List<GuideSection> tmpGuide = new List<GuideSection>(16);
+        private static readonly List<ModMenuItemFunction> tmpDevs = new List<ModMenuItemFunction>(8);
+        private static readonly Dictionary<string, string> truncateCache = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        // Cached guide layout metrics (recomputed only when width or search changes)
+        private static float lastGuideTextW = -1f;
+        private static string lastGuideQuery = null;
+        private static float[] cachedGuideBodyHeights;
+        private static float[] cachedGuideBadgeWidths;
+        private static float cachedGuideTotalH;
+        private static GUIContent[] cachedGuideBodyContents;
+        private static GUIContent[] cachedGuideBadgeContents;
+
+        private static float GetUiScale()
+        {
+            if (Application.isMobilePlatform || Screen.height > 720)
+                return Mathf.Clamp(Mathf.Min(Screen.width / 920f, Screen.height / 520f), 1f, 2.5f);
+            return 1f;
+        }
+
+        private static void DrawLabel(Rect r, string text, GUIStyle st)
+        {
+            if (isRepaintFrame)
+                GUI.Label(r, text, st);
+        }
+
+        private static void DrawTex(Rect r, Texture tex)
+        {
+            if (isRepaintFrame && tex != null)
+                GUI.DrawTexture(r, tex);
+        }
+
+        private static void DrawTexFit(Rect r, Texture tex)
+        {
+            if (isRepaintFrame && tex != null)
+                GUI.DrawTexture(r, tex, ScaleMode.ScaleToFit, true);
+        }
+
+        private static void HandleScrollDrag(Rect viewArea, float maxScrollY)
+        {
+            if (!Application.isMobilePlatform || maxScrollY <= 0f || Event.current == null)
+                return;
+            Event e = Event.current;
+            if (e.type == EventType.MouseDrag && e.button == 0 && viewArea.Contains(e.mousePosition))
+            {
+                if (!isPointerDragging && Vector2.Distance(e.mousePosition, pointerDownUiPos) > 10f)
+                    isPointerDragging = true;
+                if (isPointerDragging)
+                {
+                    float dy = e.mousePosition.y - lastDragUiPos.y;
+                    scrollPos.y = Mathf.Clamp(scrollPos.y - dy, 0f, maxScrollY);
+                    lastDragUiPos = e.mousePosition;
+                    e.Use();
+                }
+            }
+        }
+
         private static readonly string[] TabLabels =
         {
             "Tàn sát",
@@ -476,15 +549,16 @@ namespace Mod.ModMenu
                 return false;
             if (IsOpen)
                 return true;
+            float invScale = lastUiScale > 0.01f ? (1f / lastUiScale) : 1f;
             if (pillVisibleThisFrame)
             {
-                Vector2 guiMouse = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
+                Vector2 guiMouse = new Vector2(Input.mousePosition.x * invScale, (Screen.height - Input.mousePosition.y) * invScale);
                 if (lastPillRect.Contains(guiMouse))
                     return true;
             }
             if (bossHudVisibleThisFrame)
             {
-                Vector2 guiMouse = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
+                Vector2 guiMouse = new Vector2(Input.mousePosition.x * invScale, (Screen.height - Input.mousePosition.y) * invScale);
                 if (lastBossHudRect.Contains(guiMouse))
                     return true;
             }
@@ -513,76 +587,133 @@ namespace Mod.ModMenu
             if (!Main.started)
                 return;
 
-            if (Time.unscaledDeltaTime > 0.0001f)
+            Event ev = Event.current;
+            if (ev == null || ev.type == EventType.Used || ev.type == EventType.Ignore)
+                return;
+
+            isRepaintFrame = (ev.type == EventType.Repaint);
+
+            if (isRepaintFrame)
             {
-                float inst = Mathf.Clamp(1f / Time.unscaledDeltaTime, 1f, 240f);
-                smoothFps = Mathf.Lerp(smoothFps, inst, 0.08f);
+                float dt = Time.unscaledDeltaTime;
+                if (dt > 0.0001f)
+                {
+                    float inst = Mathf.Clamp(1f / dt, 1f, 240f);
+                    smoothFps = Mathf.Lerp(smoothFps, inst, 0.08f);
+                }
+                float now = Time.unscaledTime;
+                if (now >= nextFpsTextUpdate)
+                {
+                    nextFpsTextUpdate = now + 0.25f;
+                    cachedFpsText = Mathf.RoundToInt(smoothFps) + " FPS";
+                }
+                if (now >= nextActiveBoolsUpdate)
+                {
+                    nextActiveBoolsUpdate = now + 0.2f;
+                    cachedActiveBools = ComputeActiveBools();
+                }
             }
 
             EnsureResources();
 
-            // Handle inline numeric Enter/ESC and modal close BEFORE drawing TextFields
-            if (IsOpen && Event.current != null && Event.current.type == EventType.KeyDown)
-            {
-                if (!string.IsNullOrEmpty(editingValueId))
-                {
-                    if (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter)
-                    {
-                        CommitInlineEdit();
-                        Event.current.Use();
-                        return;
-                    }
-                    if (Event.current.keyCode == KeyCode.Escape)
-                    {
-                        CancelInlineEdit();
-                        GUI.FocusControl(null);
-                        Event.current.Use();
-                        return;
-                    }
-                }
-                else
-                {
-                    if (Event.current.keyCode == KeyCode.Escape)
-                    {
-                        Close();
-                        Event.current.Use();
-                        return;
-                    }
-                    if (Event.current.keyCode == KeyCode.X &&
-                        GUI.GetNameOfFocusedControl() != "CyberSearchBox" &&
-                        !HotkeyCommandHandler.IsModifierHeld())
-                    {
-                        Close();
-                        Event.current.Use();
-                        return;
-                    }
-                }
-            }
+            float uiScale = GetUiScale();
+            lastUiScale = uiScale;
+            float uiW = Screen.width / uiScale;
+            float uiH = Screen.height / uiScale;
+            Matrix4x4 prevMatrix = GUI.matrix;
+            if (uiScale > 1.01f)
+                GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(uiScale, uiScale, 1f));
 
-            if (!(GameCanvas.currentScreen is GameScr))
+            try
             {
-                pillVisibleThisFrame = false;
-                bossHudVisibleThisFrame = false;
+                if (ev.type == EventType.MouseDown && ev.button == 0)
+                {
+                    pointerDownUiPos = ev.mousePosition;
+                    lastDragUiPos = ev.mousePosition;
+                    isPointerDragging = false;
+                }
+
+                // Handle inline numeric Enter/ESC and modal close BEFORE drawing TextFields
+                if (IsOpen && ev.type == EventType.KeyDown)
+                {
+                    if (!string.IsNullOrEmpty(editingValueId))
+                    {
+                        if (ev.keyCode == KeyCode.Return || ev.keyCode == KeyCode.KeypadEnter)
+                        {
+                            CommitInlineEdit();
+                            ev.Use();
+                            return;
+                        }
+                        if (ev.keyCode == KeyCode.Escape)
+                        {
+                            CancelInlineEdit();
+                            GUI.FocusControl(null);
+                            ev.Use();
+                            return;
+                        }
+                    }
+                    else
+                    {
+                        if (ev.keyCode == KeyCode.Escape)
+                        {
+                            Close();
+                            ev.Use();
+                            return;
+                        }
+                        if (ev.keyCode == KeyCode.X &&
+                            GUI.GetNameOfFocusedControl() != "CyberSearchBox" &&
+                            !HotkeyCommandHandler.IsModifierHeld())
+                        {
+                            Close();
+                            ev.Use();
+                            return;
+                        }
+                    }
+                }
+
+                if (!(GameCanvas.currentScreen is GameScr))
+                {
+                    pillVisibleThisFrame = false;
+                    bossHudVisibleThisFrame = false;
+                    if (IsOpen)
+                        IsOpen = false;
+                    DrawCornerBrandBadge();
+                    return;
+                }
+
+                pillVisibleThisFrame = CanShowInGamePill();
+                bossHudVisibleThisFrame = Boss.isEnabled && !IsOpen && pillVisibleThisFrame;
+                if (bossHudVisibleThisFrame)
+                    DrawBossOverlay(uiW);
                 if (IsOpen)
-                    IsOpen = false;
-                DrawCornerBrandBadge();
-                return;
-            }
+                    DrawCommandCenterModal(uiW, uiH);
+                if (pillVisibleThisFrame)
+                    DrawTopCenterPill(uiW);
 
-            pillVisibleThisFrame = CanShowInGamePill();
-            bossHudVisibleThisFrame = Boss.isEnabled && !IsOpen && pillVisibleThisFrame;
-            if (bossHudVisibleThisFrame)
-                DrawBossOverlay();
-            if (IsOpen)
-                DrawCommandCenterModal();
-            if (pillVisibleThisFrame)
-                DrawTopCenterPill();
+                if (ev.type == EventType.MouseUp && ev.button == 0)
+                    isPointerDragging = false;
+            }
+            finally
+            {
+                GUI.matrix = prevMatrix;
+            }
         }
 
         private static bool ClickRect(Rect r)
         {
             Event e = Event.current;
-            if (e != null && e.type == EventType.MouseDown && e.button == 0 && r.Contains(e.mousePosition))
+            if (e == null || e.button != 0)
+                return false;
+            if (Application.isMobilePlatform)
+            {
+                if (e.type == EventType.MouseUp && !isPointerDragging && r.Contains(e.mousePosition))
+                {
+                    e.Use();
+                    return true;
+                }
+                return false;
+            }
+            if (e.type == EventType.MouseDown && r.Contains(e.mousePosition))
             {
                 e.Use();
                 return true;
@@ -592,11 +723,11 @@ namespace Mod.ModMenu
 
         private static void DrawBox(Rect r, BoxSpec spec)
         {
-            if (Event.current == null || Event.current.type != EventType.Repaint)
+            if (!isRepaintFrame)
                 return;
             if (spec.fill.a > 0f)
                 GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, spec.fill, 0f, spec.radius);
-            if (spec.topSheen.a > 0f && r.width > spec.radius * 2f + 4f)
+            if (!Application.isMobilePlatform && spec.topSheen.a > 0f && r.width > spec.radius * 2f + 4f)
             {
                 Rect sheen = new Rect(r.x + spec.radius, r.y + 1f, r.width - spec.radius * 2f, 1f);
                 GUI.DrawTexture(sheen, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, spec.topSheen, 0f, 0f);
@@ -605,100 +736,103 @@ namespace Mod.ModMenu
                 GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, spec.border, spec.borderWidth, spec.radius);
         }
 
-        private static Texture2D GetCurrentLogoTex() => AnimatedTitleLogo.GetLiveTexture() ?? texBrandLogo;
+        private static Texture2D GetCurrentLogoTex() => texBrandLogo;
 
         private static void DrawCornerBrandBadge()
         {
-            string fpsTxt = Mathf.RoundToInt(smoothFps) + " FPS";
+            if (!isRepaintFrame)
+                return;
             Rect r = new Rect(10f, 10f, 196f, 26f);
             DrawBox(r, boxFpsBadge);
             float x = r.x + 5f;
             Texture2D logoTex = GetCurrentLogoTex();
             if (logoTex != null)
             {
-                GUI.DrawTexture(new Rect(x, r.y + 3f, 24f, 20f), logoTex, ScaleMode.ScaleToFit, true);
+                DrawTexFit(new Rect(x, r.y + 3f, 24f, 20f), logoTex);
                 x += 28f;
             }
             else
             {
-                GUI.DrawTexture(new Rect(x + 3f, r.y + 9.5f, 7f, 7f), texDotSky);
+                DrawTex(new Rect(x + 3f, r.y + 9.5f, 7f, 7f), texDotSky);
                 x += 15f;
             }
-            GUI.Label(new Rect(x, r.y, 106f, r.height), BRAND_NAME, stLoginBrand);
-            GUI.Label(new Rect(x + 106f, r.y, 8f, r.height), "·", stPillMeta);
-            GUI.Label(new Rect(x + 114f, r.y, 46f, r.height), fpsTxt, stFpsText);
+            DrawLabel(new Rect(x, r.y, 106f, r.height), BRAND_NAME, stLoginBrand);
+            DrawLabel(new Rect(x + 106f, r.y, 8f, r.height), "·", stPillMeta);
+            DrawLabel(new Rect(x + 114f, r.y, 46f, r.height), cachedFpsText, stFpsText);
         }
 
-        private static void DrawTopCenterPill()
+        private static void DrawTopCenterPill(float uiW)
         {
-            int activeCount = CountActiveBools();
+            int activeCount = cachedActiveBools;
             int zoneId = TileMap.zoneID;
-            string fpsTxt = Mathf.RoundToInt(smoothFps) + " FPS";
             string zoneTxt = "K" + zoneId;
             string activeTxt = activeCount + " bật";
 
             float pillW = DynamicLinkManager.IsAdmin ? 308f : 266f;
             float pillH = 30f;
-            Rect pill = new Rect(Mathf.Round((Screen.width - pillW) * 0.5f), 8f, pillW, pillH);
+            Rect pill = new Rect(Mathf.Round((uiW - pillW) * 0.5f), 8f, pillW, pillH);
             lastPillRect = pill;
 
-            Vector2 mp = Event.current != null ? Event.current.mousePosition : Vector2.zero;
-            bool hover = pill.Contains(mp);
-
-            DrawBox(pill, hover ? boxPillHover : boxPill);
-
-            // Brand logo on left
-            float x = pill.x + 7f;
-            Texture2D logoTex = GetCurrentLogoTex();
-            if (logoTex != null)
+            if (isRepaintFrame)
             {
-                GUI.DrawTexture(new Rect(x, pill.y + 5f, 24f, 20f), logoTex, ScaleMode.ScaleToFit, true);
-                x += 29f;
-            }
-            else
-            {
-                GUI.DrawTexture(new Rect(x + 4f, pill.y + 11.5f, 7f, 7f), activeCount > 0 ? texDotGreen : texDotSky);
-                x += 16f;
-            }
+                Vector2 mp = Event.current.mousePosition;
+                bool hover = pill.Contains(mp);
 
-            GUI.Label(new Rect(x, pill.y, 44f, pillH), fpsTxt, stPillFps);
-            x += 43f;
-            GUI.Label(new Rect(x, pill.y, 9f, pillH), "·", stPillMeta);
-            x += 10f;
-            GUI.Label(new Rect(x, pill.y, 24f, pillH), zoneTxt, stPillText);
-            x += 22f;
-            GUI.Label(new Rect(x, pill.y, 9f, pillH), "·", stPillMeta);
-            x += 10f;
-            GUI.Label(new Rect(x, pill.y, 38f, pillH), activeTxt, stPillText);
-            x += 38f;
+                DrawBox(pill, hover ? boxPillHover : boxPill);
 
-            if (DynamicLinkManager.IsAdmin)
-            {
-                Rect admR = new Rect(x, pill.y + 7f, 36f, 16f);
-                DrawBox(admR, boxBadgeAdmin);
-                GUI.Label(admR, "ADM", stBadgeAdmin);
+                // Brand logo on left
+                float x = pill.x + 7f;
+                Texture2D logoTex = GetCurrentLogoTex();
+                if (logoTex != null)
+                {
+                    DrawTexFit(new Rect(x, pill.y + 5f, 24f, 20f), logoTex);
+                    x += 29f;
+                }
+                else
+                {
+                    DrawTex(new Rect(x + 4f, pill.y + 11.5f, 7f, 7f), activeCount > 0 ? texDotGreen : texDotSky);
+                    x += 16f;
+                }
+
+                DrawLabel(new Rect(x, pill.y, 44f, pillH), cachedFpsText, stPillFps);
+                x += 43f;
+                DrawLabel(new Rect(x, pill.y, 9f, pillH), "·", stPillMeta);
+                x += 10f;
+                DrawLabel(new Rect(x, pill.y, 24f, pillH), zoneTxt, stPillText);
+                x += 22f;
+                DrawLabel(new Rect(x, pill.y, 9f, pillH), "·", stPillMeta);
+                x += 10f;
+                DrawLabel(new Rect(x, pill.y, 38f, pillH), activeTxt, stPillText);
+                x += 38f;
+
+                if (DynamicLinkManager.IsAdmin)
+                {
+                    Rect admR = new Rect(x, pill.y + 7f, 36f, 16f);
+                    DrawBox(admR, boxBadgeAdmin);
+                    DrawLabel(admR, "ADM", stBadgeAdmin);
+                }
+
+                float btnW = 76f;
+                Rect btnR = new Rect(pill.xMax - btnW - 4f, pill.y + 4f, btnW, 22f);
+                DrawBox(btnR, IsOpen ? boxBtnAccentHover : boxBtnAccent);
+                DrawLabel(btnR, IsOpen ? "Đóng [X]" : "Menu [X]", stPillBtn);
             }
-
-            float btnW = 76f;
-            Rect btnR = new Rect(pill.xMax - btnW - 4f, pill.y + 4f, btnW, 22f);
-            DrawBox(btnR, IsOpen ? boxBtnAccentHover : boxBtnAccent);
-            GUI.Label(btnR, IsOpen ? "Đóng [X]" : "Menu [X]", stPillBtn);
 
             if (ClickRect(pill))
                 Toggle();
         }
 
-        private static void DrawCommandCenterModal()
+        private static void DrawCommandCenterModal(float uiW, float uiH)
         {
             ModMenuMain.Initialize();
 
             // Smoked backdrop scrim
-            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), texScrim);
+            DrawTex(new Rect(0, 0, uiW, uiH), texScrim);
 
-            float modalW = Mathf.Clamp(Screen.width - 120f, 680f, 820f);
-            float modalH = Mathf.Clamp(Screen.height - 92f, 412f, 496f);
-            float modalX = Mathf.Round((Screen.width - modalW) * 0.5f);
-            float modalY = Mathf.Round((Screen.height - modalH) * 0.5f + 8f);
+            float modalW = Mathf.Clamp(uiW - 120f, 680f, 820f);
+            float modalH = Mathf.Clamp(uiH - 92f, 412f, 496f);
+            float modalX = Mathf.Round((uiW - modalW) * 0.5f);
+            float modalY = Mathf.Round((uiH - modalH) * 0.5f + 8f);
             Rect modal = new Rect(modalX, modalY, modalW, modalH);
 
             if (Event.current != null && Event.current.type == EventType.MouseDown && Event.current.button == 0)
@@ -711,10 +845,9 @@ namespace Mod.ModMenu
                 }
             }
 
-            // Soft 3-layer expanding outer drop shadow for true floating depth
-            DrawBox(new Rect(modal.x - 16f, modal.y - 10f, modal.width + 32f, modal.height + 30f), boxShadow3);
-            DrawBox(new Rect(modal.x - 9f, modal.y - 5f, modal.width + 18f, modal.height + 18f), boxShadow2);
-            DrawBox(new Rect(modal.x - 4f, modal.y - 2f, modal.width + 8f, modal.height + 9f), boxShadow1);
+            // Desktop uses 1 subtle outer drop shadow; mobile skips expanding shadows to cut full-screen overdraw
+            if (!Application.isMobilePlatform)
+                DrawBox(new Rect(modal.x - 4f, modal.y - 2f, modal.width + 8f, modal.height + 9f), boxShadow1);
 
             // Modal outer glass shell
             DrawBox(modal, boxModal);
@@ -724,16 +857,16 @@ namespace Mod.ModMenu
             float sidebarW = 174f;
 
             // Subtle header glass band
-            GUI.DrawTexture(new Rect(modal.x + 1f, modal.y + 1f, modal.width - 2f, headerH - 1f), texHeaderBand);
+            DrawTex(new Rect(modal.x + 1f, modal.y + 1f, modal.width - 2f, headerH - 1f), texHeaderBand);
 
             // Sidebar panel
             Rect sidebar = new Rect(modal.x + 1f, modal.y + headerH, sidebarW, modal.height - headerH - footerH);
-            GUI.DrawTexture(sidebar, texSidebarBg);
+            DrawTex(sidebar, texSidebarBg);
 
             // Hairline dividers
-            GUI.DrawTexture(new Rect(modal.x + 1f, modal.y + headerH - 1f, modal.width - 2f, 1f), texHeaderSep);
-            GUI.DrawTexture(new Rect(modal.x + sidebarW + 1f, modal.y + headerH, 1f, modal.height - headerH - footerH), texHeaderSep);
-            GUI.DrawTexture(new Rect(modal.x + 1f, modal.yMax - footerH, modal.width - 2f, 1f), texHeaderSep);
+            DrawTex(new Rect(modal.x + 1f, modal.y + headerH - 1f, modal.width - 2f, 1f), texHeaderSep);
+            DrawTex(new Rect(modal.x + sidebarW + 1f, modal.y + headerH, 1f, modal.height - headerH - footerH), texHeaderSep);
+            DrawTex(new Rect(modal.x + 1f, modal.yMax - footerH, modal.width - 2f, 1f), texHeaderSep);
 
             DrawHeader(new Rect(modal.x, modal.y, modal.width, headerH));
             DrawSidebar(sidebar);
@@ -746,34 +879,40 @@ namespace Mod.ModMenu
 
         private static void DrawHeader(Rect r)
         {
-            // Framed 44x34 animated brand logo emblem
+            // Framed 44x34 brand logo emblem
             Rect logoFrame = new Rect(r.x + 14f, r.y + 10f, 44f, 34f);
-            DrawBox(logoFrame, boxLogoFrame);
-            Texture2D logoTex = GetCurrentLogoTex();
-            if (logoTex != null)
-                GUI.DrawTexture(new Rect(logoFrame.x + 2f, logoFrame.y + 2f, 40f, 30f), logoTex, ScaleMode.ScaleToFit, true);
-            else
-                GUI.DrawTexture(new Rect(logoFrame.x + 18f, logoFrame.y + 13f, 8f, 8f), texDotSky);
-
-            GUI.Label(new Rect(r.x + 66f, r.y + 10f, 220f, 20f), BRAND_NAME, stTitle);
-
-            if (DynamicLinkManager.IsAdmin)
+            if (isRepaintFrame)
             {
-                Rect admR = new Rect(r.x + 66f, r.y + 31f, 44f, 14f);
-                DrawBox(admR, boxBadgeAdmin);
-                GUI.Label(admR, "ADMIN", stBadgeAdmin);
-                GUI.Label(new Rect(r.x + 116f, r.y + 29f, 120f, 16f), "v" + GameMidlet.VERSION + " · Bảng điều khiển", stBrandSub);
-            }
-            else
-            {
-                GUI.Label(new Rect(r.x + 66f, r.y + 29f, 160f, 16f), "v" + GameMidlet.VERSION + " · Bảng điều khiển", stBrandSub);
+                DrawBox(logoFrame, boxLogoFrame);
+                Texture2D logoTex = GetCurrentLogoTex();
+                if (logoTex != null)
+                    DrawTexFit(new Rect(logoFrame.x + 2f, logoFrame.y + 2f, 40f, 30f), logoTex);
+                else
+                    DrawTex(new Rect(logoFrame.x + 18f, logoFrame.y + 13f, 8f, 8f), texDotSky);
+
+                DrawLabel(new Rect(r.x + 66f, r.y + 10f, 220f, 20f), BRAND_NAME, stTitle);
+
+                if (DynamicLinkManager.IsAdmin)
+                {
+                    Rect admR = new Rect(r.x + 66f, r.y + 31f, 44f, 14f);
+                    DrawBox(admR, boxBadgeAdmin);
+                    DrawLabel(admR, "ADMIN", stBadgeAdmin);
+                    DrawLabel(new Rect(r.x + 116f, r.y + 29f, 120f, 16f), "v" + GameMidlet.VERSION + " · Bảng điều khiển", stBrandSub);
+                }
+                else
+                {
+                    DrawLabel(new Rect(r.x + 66f, r.y + 29f, 160f, 16f), "v" + GameMidlet.VERSION + " · Bảng điều khiển", stBrandSub);
+                }
             }
 
             // Close button
             Rect closeR = new Rect(r.xMax - 42f, r.y + 13f, 28f, 28f);
-            bool closeHover = closeR.Contains(Event.current.mousePosition);
-            DrawBox(closeR, closeHover ? boxBtnCloseHover : boxBtnSubtle);
-            GUI.Label(closeR, "✕", stCloseText);
+            if (isRepaintFrame)
+            {
+                bool closeHover = closeR.Contains(Event.current.mousePosition);
+                DrawBox(closeR, closeHover ? boxBtnCloseHover : boxBtnSubtle);
+                DrawLabel(closeR, "✕", stCloseText);
+            }
             if (ClickRect(closeR))
             {
                 Close();
@@ -785,11 +924,11 @@ namespace Mod.ModMenu
             Rect searchR = new Rect(closeR.x - searchW - 10f, r.y + 13f, searchW, 28f);
             DrawBox(searchR, boxSearch);
 
-            if (texIconSearch != null)
+            if (isRepaintFrame && texIconSearch != null)
             {
                 Color prev = GUI.color;
                 GUI.color = new Color(0.58f, 0.68f, 0.80f, 0.85f);
-                GUI.DrawTexture(new Rect(searchR.x + 8f, searchR.y + 7f, 14f, 14f), texIconSearch, ScaleMode.ScaleToFit, true);
+                DrawTexFit(new Rect(searchR.x + 8f, searchR.y + 7f, 14f, 14f), texIconSearch);
                 GUI.color = prev;
             }
 
@@ -803,12 +942,12 @@ namespace Mod.ModMenu
             }
             if (string.IsNullOrEmpty(searchText))
             {
-                GUI.Label(new Rect(textLeft + 1f, searchR.y + 4f, searchR.width - 38f, 20f), "Tìm mọi tính năng...", stSearchPlaceholder);
+                DrawLabel(new Rect(textLeft + 1f, searchR.y + 4f, searchR.width - 38f, 20f), "Tìm mọi tính năng...", stSearchPlaceholder);
             }
             else
             {
                 Rect clrR = new Rect(searchR.xMax - 24f, searchR.y + 4f, 20f, 20f);
-                GUI.Label(clrR, "×", stCloseText);
+                DrawLabel(clrR, "×", stCloseText);
                 if (ClickRect(clrR))
                 {
                     searchText = "";
@@ -831,46 +970,49 @@ namespace Mod.ModMenu
             for (int i = 0; i < TabLabels.Length; i++)
             {
                 Rect itemR = new Rect(r.x + 8f, y, r.width - 16f, itemH);
-                bool active = (activeTab == i);
-                bool hover = itemR.Contains(Event.current.mousePosition);
-
-                if (active)
+                if (isRepaintFrame)
                 {
-                    DrawBox(itemR, boxTabActive);
-                    GUI.DrawTexture(new Rect(itemR.x, itemR.y + 7f, 3f, itemR.height - 14f), texAccentBar);
-                }
-                else if (hover)
-                {
-                    DrawBox(itemR, boxTabHover);
-                }
+                    bool active = (activeTab == i);
+                    bool hover = itemR.Contains(Event.current.mousePosition);
 
-                // Vector glyph icon
-                float tx = itemR.x + 11f;
-                if (texTabIcons != null && i < texTabIcons.Length && texTabIcons[i] != null)
-                {
-                    Color prev = GUI.color;
-                    GUI.color = active ? new Color(0.45f, 0.85f, 1f, 1f) : new Color(0.64f, 0.72f, 0.82f, 0.88f);
-                    GUI.DrawTexture(new Rect(tx, itemR.y + (itemR.height - 14f) * 0.5f, 14f, 14f), texTabIcons[i], ScaleMode.ScaleToFit, true);
-                    GUI.color = prev;
-                    tx += 21f;
-                }
+                    if (active)
+                    {
+                        DrawBox(itemR, boxTabActive);
+                        DrawTex(new Rect(itemR.x, itemR.y + 7f, 3f, itemR.height - 14f), texAccentBar);
+                    }
+                    else if (hover)
+                    {
+                        DrawBox(itemR, boxTabHover);
+                    }
 
-                GUI.Label(new Rect(tx, itemR.y, itemR.xMax - tx - 30f, itemR.height), TabLabels[i], active ? stTabTextActive : stTabText);
+                    // Vector glyph icon
+                    float tx = itemR.x + 11f;
+                    if (texTabIcons != null && i < texTabIcons.Length && texTabIcons[i] != null)
+                    {
+                        Color prev = GUI.color;
+                        GUI.color = active ? new Color(0.45f, 0.85f, 1f, 1f) : new Color(0.64f, 0.72f, 0.82f, 0.88f);
+                        DrawTexFit(new Rect(tx, itemR.y + (itemR.height - 14f) * 0.5f, 14f, 14f), texTabIcons[i]);
+                        GUI.color = prev;
+                        tx += 21f;
+                    }
 
-                int count = GetTabItemCount(i);
-                bool highlightGreen = false;
-                if (i >= 0 && i <= 3)
-                    highlightGreen = CountCategoryActiveBools(i) > 0;
-                else if (i == 4)
-                    highlightGreen = Boss.isEnabled || Boss.isDrawLine || Boss.isAutoFocus || count > 0;
-                else if (i == 5)
-                    highlightGreen = CountCategoryActiveBools(4) > 0;
+                    DrawLabel(new Rect(tx, itemR.y, itemR.xMax - tx - 30f, itemR.height), TabLabels[i], active ? stTabTextActive : stTabText);
 
-                if (count > 0 || i == 4)
-                {
-                    Rect cntR = new Rect(itemR.xMax - 28f, itemR.y + (itemR.height - 16f) * 0.5f, 22f, 16f);
-                    DrawBox(cntR, highlightGreen ? boxCardOn : boxBadgeMuted);
-                    GUI.Label(cntR, count.ToString(), highlightGreen ? stFpsText : stTabCount);
+                    int count = GetTabItemCount(i);
+                    bool highlightGreen = false;
+                    if (i >= 0 && i <= 3)
+                        highlightGreen = CountCategoryActiveBools(i) > 0;
+                    else if (i == 4)
+                        highlightGreen = Boss.isEnabled || Boss.isDrawLine || Boss.isAutoFocus || count > 0;
+                    else if (i == 5)
+                        highlightGreen = CountCategoryActiveBools(4) > 0;
+
+                    if (count > 0 || i == 4)
+                    {
+                        Rect cntR = new Rect(itemR.xMax - 28f, itemR.y + (itemR.height - 16f) * 0.5f, 22f, 16f);
+                        DrawBox(cntR, highlightGreen ? boxCardOn : boxBadgeMuted);
+                        DrawLabel(cntR, count.ToString(), highlightGreen ? stFpsText : stTabCount);
+                    }
                 }
 
                 if (ClickRect(itemR))
@@ -886,11 +1028,14 @@ namespace Mod.ModMenu
                 y += step;
             }
 
-            DrawBox(statCard, boxCardIdle);
-            int activeBools = CountActiveBools();
-            GUI.DrawTexture(new Rect(statCard.x + 11f, statCard.y + 14.5f, 7f, 7f), activeBools > 0 ? texDotGreen : texDotSky);
-            GUI.Label(new Rect(statCard.x + 23f, statCard.y + 8f, statCard.width - 30f, 18f), activeBools + " tính năng bật", stCardTitle);
-            GUI.Label(new Rect(statCard.x + 11f, statCard.y + 27f, statCard.width - 18f, 18f), "FPS: " + Mathf.RoundToInt(smoothFps) + " · Khu " + TileMap.zoneID, stCardDesc);
+            if (isRepaintFrame)
+            {
+                DrawBox(statCard, boxCardIdle);
+                int activeBools = cachedActiveBools;
+                DrawTex(new Rect(statCard.x + 11f, statCard.y + 14.5f, 7f, 7f), activeBools > 0 ? texDotGreen : texDotSky);
+                DrawLabel(new Rect(statCard.x + 23f, statCard.y + 8f, statCard.width - 30f, 18f), activeBools + " tính năng bật", stCardTitle);
+                DrawLabel(new Rect(statCard.x + 11f, statCard.y + 27f, statCard.width - 18f, 18f), "FPS: " + Mathf.RoundToInt(smoothFps) + " · Khu " + TileMap.zoneID, stCardDesc);
+            }
         }
 
         private static void DrawContent(Rect area)
@@ -933,37 +1078,37 @@ namespace Mod.ModMenu
 
         private static void DrawGlobalSearchResults(Rect area, string q)
         {
-            List<ModMenuItemBoolean> bools = new List<ModMenuItemBoolean>();
+            tmpBools.Clear();
             if (ModMenuMain.modMenuItemBools != null)
                 foreach (var it in ModMenuMain.modMenuItemBools)
                     if (it != null && MatchesSearch(it.Title, it.Description, q))
-                        bools.Add(it);
+                        tmpBools.Add(it);
 
-            List<ModMenuItemValues> values = new List<ModMenuItemValues>();
+            tmpValues.Clear();
             if (ModMenuMain.modMenuItemValues != null)
                 foreach (var it in ModMenuMain.modMenuItemValues)
                     if (it != null && MatchesSearch(it.Title, it.Description, q))
-                        values.Add(it);
+                        tmpValues.Add(it);
 
-            List<ModMenuItemFunction> funcs = new List<ModMenuItemFunction>();
+            tmpFuncs.Clear();
             if (ModMenuMain.modMenuItemFunctions != null)
                 foreach (var it in ModMenuMain.modMenuItemFunctions)
                     if (it != null && MatchesSearch(it.Title, it.Description, q))
-                        funcs.Add(it);
+                        tmpFuncs.Add(it);
 
-            List<HotkeyCommand> hks = new List<HotkeyCommand>();
+            tmpHotkeys.Clear();
             if (HotkeyCommandHandler.hotkeyCommands != null)
                 foreach (var h in HotkeyCommandHandler.hotkeyCommands)
                 {
                     string lbl = GetFriendlyHotkeyName(h.fullCommand);
                     if (MatchesSearch(lbl, h.key.ToString() + " " + h.fullCommand, q))
-                        hks.Add(h);
+                        tmpHotkeys.Add(h);
                 }
 
-            int total = bools.Count + values.Count + funcs.Count + hks.Count;
+            int total = tmpBools.Count + tmpValues.Count + tmpFuncs.Count + tmpHotkeys.Count;
             if (total == 0)
             {
-                GUI.Label(area, "Không tìm thấy tính năng nào khớp \"" + searchText + "\".", stSearchPlaceholder);
+                DrawLabel(area, "Không tìm thấy tính năng nào khớp \"" + searchText + "\".", stSearchPlaceholder);
                 return;
             }
 
@@ -978,33 +1123,36 @@ namespace Mod.ModMenu
 
             float totalH = 0f;
             int sec = 0;
-            if (values.Count > 0)
+            if (tmpValues.Count > 0)
             {
-                totalH += headerH + headerGap + values.Count * 60f + Mathf.Max(0, values.Count - 1) * gap;
+                totalH += headerH + headerGap + tmpValues.Count * 60f + Mathf.Max(0, tmpValues.Count - 1) * gap;
                 sec++;
             }
-            if (bools.Count > 0)
+            if (tmpBools.Count > 0)
             {
                 if (sec > 0) totalH += sectionGap;
-                int rows = Mathf.CeilToInt(bools.Count / (float)cols);
+                int rows = Mathf.CeilToInt(tmpBools.Count / (float)cols);
                 totalH += headerH + headerGap + rows * 62f + Mathf.Max(0, rows - 1) * gap;
                 sec++;
             }
-            if (funcs.Count > 0)
+            if (tmpFuncs.Count > 0)
             {
                 if (sec > 0) totalH += sectionGap;
-                int rows = Mathf.CeilToInt(funcs.Count / (float)cols);
+                int rows = Mathf.CeilToInt(tmpFuncs.Count / (float)cols);
                 totalH += headerH + headerGap + rows * 64f + Mathf.Max(0, rows - 1) * gap;
                 sec++;
             }
-            if (hks.Count > 0)
+            if (tmpHotkeys.Count > 0)
             {
                 if (sec > 0) totalH += sectionGap;
-                int rows = Mathf.CeilToInt(hks.Count / (float)cols);
+                int rows = Mathf.CeilToInt(tmpHotkeys.Count / (float)cols);
                 totalH += headerH + headerGap + rows * 52f + Mathf.Max(0, rows - 1) * gap;
             }
 
             float viewH = Mathf.Max(area.height, totalH + 4f);
+            HandleScrollDrag(area, Mathf.Max(0f, viewH - area.height));
+            float visTop = scrollPos.y - 4f;
+            float visBot = scrollPos.y + area.height + 4f;
             scrollPos = GUI.BeginScrollView(area, scrollPos, new Rect(0, 0, contentW, viewH), false, viewH > area.height, GUIStyle.none, stVScroll);
             Vector2 mp = Event.current != null ? Event.current.mousePosition : Vector2.zero;
 
@@ -1012,63 +1160,78 @@ namespace Mod.ModMenu
             int sIdx = 0;
             Action pendingAction = null;
 
-            if (values.Count > 0)
+            if (tmpValues.Count > 0)
             {
-                GUI.Label(new Rect(2f, y, contentW, headerH), "ĐIỀU CHỈNH (" + values.Count + ")", stSectionHeader);
+                Rect hdr = new Rect(2f, y, contentW, headerH);
+                if (hdr.yMax >= visTop && hdr.y <= visBot)
+                    DrawLabel(hdr, "ĐIỀU CHỈNH (" + tmpValues.Count + ")", stSectionHeader);
                 y += headerH + headerGap;
-                for (int i = 0; i < values.Count; i++)
+                for (int i = 0; i < tmpValues.Count; i++)
                 {
                     Rect card = new Rect(0, y + i * (60f + gap), contentW, 60f);
-                    Action act = DrawValueCard(card, values[i], mp);
+                    if (card.yMax < visTop || card.y > visBot) continue;
+                    Action act = DrawValueCard(card, tmpValues[i], mp);
                     if (act != null && pendingAction == null) pendingAction = act;
                 }
-                y += values.Count * 60f + Mathf.Max(0, values.Count - 1) * gap;
+                y += tmpValues.Count * 60f + Mathf.Max(0, tmpValues.Count - 1) * gap;
                 sIdx++;
             }
-            if (bools.Count > 0)
+            if (tmpBools.Count > 0)
             {
                 if (sIdx > 0) y += sectionGap;
-                GUI.Label(new Rect(2f, y, contentW, headerH), "BẬT / TẮT (" + bools.Count + ")", stSectionHeader);
+                Rect hdr = new Rect(2f, y, contentW, headerH);
+                if (hdr.yMax >= visTop && hdr.y <= visBot)
+                    DrawLabel(hdr, "BẬT / TẮT (" + tmpBools.Count + ")", stSectionHeader);
                 y += headerH + headerGap;
-                int rows = Mathf.CeilToInt(bools.Count / (float)cols);
-                for (int i = 0; i < bools.Count; i++)
+                int rows = Mathf.CeilToInt(tmpBools.Count / (float)cols);
+                for (int i = 0; i < tmpBools.Count; i++)
                 {
                     Rect card = new Rect((i % cols) * (colW + gap), y + (i / cols) * (62f + gap), colW, 62f);
-                    DrawBoolCard(card, bools[i], mp);
+                    if (card.yMax < visTop || card.y > visBot) continue;
+                    DrawBoolCard(card, tmpBools[i], mp);
                 }
                 y += rows * 62f + Mathf.Max(0, rows - 1) * gap;
                 sIdx++;
             }
-            if (funcs.Count > 0)
+            if (tmpFuncs.Count > 0)
             {
                 if (sIdx > 0) y += sectionGap;
-                GUI.Label(new Rect(2f, y, contentW, headerH), "MENU MỞ RỘNG (" + funcs.Count + ")", stSectionHeader);
+                Rect hdr = new Rect(2f, y, contentW, headerH);
+                if (hdr.yMax >= visTop && hdr.y <= visBot)
+                    DrawLabel(hdr, "MENU MỞ RỘNG (" + tmpFuncs.Count + ")", stSectionHeader);
                 y += headerH + headerGap;
-                int rows = Mathf.CeilToInt(funcs.Count / (float)cols);
-                for (int i = 0; i < funcs.Count; i++)
+                int rows = Mathf.CeilToInt(tmpFuncs.Count / (float)cols);
+                for (int i = 0; i < tmpFuncs.Count; i++)
                 {
                     Rect card = new Rect((i % cols) * (colW + gap), y + (i / cols) * (64f + gap), colW, 64f);
-                    Action act = DrawFunctionCard(card, funcs[i], mp);
+                    if (card.yMax < visTop || card.y > visBot) continue;
+                    Action act = DrawFunctionCard(card, tmpFuncs[i], mp);
                     if (act != null && pendingAction == null) pendingAction = act;
                 }
                 y += rows * 64f + Mathf.Max(0, rows - 1) * gap;
                 sIdx++;
             }
-            if (hks.Count > 0)
+            if (tmpHotkeys.Count > 0)
             {
                 if (sIdx > 0) y += sectionGap;
-                GUI.Label(new Rect(2f, y, contentW, headerH), "PHÍM TẮT (" + hks.Count + ")", stSectionHeader);
+                Rect hdr = new Rect(2f, y, contentW, headerH);
+                if (hdr.yMax >= visTop && hdr.y <= visBot)
+                    DrawLabel(hdr, "PHÍM TẮT (" + tmpHotkeys.Count + ")", stSectionHeader);
                 y += headerH + headerGap;
-                for (int i = 0; i < hks.Count; i++)
+                for (int i = 0; i < tmpHotkeys.Count; i++)
                 {
-                    HotkeyCommand hk = hks[i];
+                    HotkeyCommand hk = tmpHotkeys[i];
                     Rect card = new Rect((i % cols) * (colW + gap), y + (i / cols) * (52f + gap), colW, 52f);
-                    DrawBox(card, card.Contains(mp) ? boxCardHover : boxCardIdle);
-                    Rect capR = new Rect(card.x + 10f, card.y + 12f, 34f, 28f);
-                    DrawBox(capR, boxKeycap);
-                    GUI.Label(capR, hk.key.ToString().ToUpperInvariant(), stKeycap);
-                    GUI.Label(new Rect(capR.xMax + 10f, card.y + 8f, card.width - 62f, 20f), Truncate(GetFriendlyHotkeyName(hk.fullCommand), 28), stCardTitle);
-                    GUI.Label(new Rect(capR.xMax + 10f, card.y + 27f, card.width - 62f, 18f), "Nhấn phím hoặc chạm để chạy", stCardDesc);
+                    if (card.yMax < visTop || card.y > visBot) continue;
+                    if (isRepaintFrame)
+                    {
+                        DrawBox(card, card.Contains(mp) ? boxCardHover : boxCardIdle);
+                        Rect capR = new Rect(card.x + 10f, card.y + 12f, 34f, 28f);
+                        DrawBox(capR, boxKeycap);
+                        DrawLabel(capR, hk.key.ToString().ToUpperInvariant(), stKeycap);
+                        DrawLabel(new Rect(capR.xMax + 10f, card.y + 8f, card.width - 62f, 20f), Truncate(GetFriendlyHotkeyName(hk.fullCommand), 28), stCardTitle);
+                        DrawLabel(new Rect(capR.xMax + 10f, card.y + 27f, card.width - 62f, 18f), "Nhấn phím hoặc chạm để chạy", stCardDesc);
+                    }
                     if (ClickRect(card) && pendingAction == null)
                     {
                         HotkeyCommand capHk = hk;
@@ -1119,41 +1282,41 @@ namespace Mod.ModMenu
 
         private static List<ModMenuItemBoolean> CollectBools(string[] ids, string q)
         {
-            List<ModMenuItemBoolean> list = new List<ModMenuItemBoolean>();
-            if (ids == null) return list;
+            tmpBools.Clear();
+            if (ids == null) return tmpBools;
             for (int i = 0; i < ids.Length; i++)
             {
                 ModMenuItemBoolean it = FindBool(ids[i]);
                 if (it != null && MatchesSearch(it.Title, it.Description, q))
-                    list.Add(it);
+                    tmpBools.Add(it);
             }
-            return list;
+            return tmpBools;
         }
 
         private static List<ModMenuItemValues> CollectValues(string[] ids, string q)
         {
-            List<ModMenuItemValues> list = new List<ModMenuItemValues>();
-            if (ids == null) return list;
+            tmpValues.Clear();
+            if (ids == null) return tmpValues;
             for (int i = 0; i < ids.Length; i++)
             {
                 ModMenuItemValues it = FindValue(ids[i]);
                 if (it != null && MatchesSearch(it.Title, it.Description, q))
-                    list.Add(it);
+                    tmpValues.Add(it);
             }
-            return list;
+            return tmpValues;
         }
 
         private static List<ModMenuItemFunction> CollectFunctions(string[] ids, string q)
         {
-            List<ModMenuItemFunction> list = new List<ModMenuItemFunction>();
-            if (ids == null) return list;
+            tmpFuncs.Clear();
+            if (ids == null) return tmpFuncs;
             for (int i = 0; i < ids.Length; i++)
             {
                 ModMenuItemFunction it = FindFunction(ids[i]);
                 if (it != null && MatchesSearch(it.Title, it.Description, q))
-                    list.Add(it);
+                    tmpFuncs.Add(it);
             }
-            return list;
+            return tmpFuncs;
         }
 
         private static int CountAliveBosses()
@@ -1263,6 +1426,9 @@ namespace Mod.ModMenu
             }
 
             float viewH = Mathf.Max(area.height, totalH + 4f);
+            HandleScrollDrag(area, Mathf.Max(0f, viewH - area.height));
+            float visTop = scrollPos.y - 4f;
+            float visBot = scrollPos.y + area.height + 4f;
             scrollPos = GUI.BeginScrollView(area, scrollPos, new Rect(0, 0, contentW, viewH), false, viewH > area.height, GUIStyle.none, stVScroll);
             Vector2 mp = Event.current != null ? Event.current.mousePosition : Vector2.zero;
 
@@ -1278,7 +1444,9 @@ namespace Mod.ModMenu
                     if (sectionIdx > 0) y += sectionGap;
                     if (showHeaders)
                     {
-                        GUI.Label(new Rect(2f, y, contentW, headerH), "BẬT / TẮT", stSectionHeader);
+                        Rect hdr = new Rect(2f, y, contentW, headerH);
+                        if (hdr.yMax >= visTop && hdr.y <= visBot)
+                            DrawLabel(hdr, "BẬT / TẮT", stSectionHeader);
                         y += headerH + headerGap;
                     }
                     int rows = Mathf.CeilToInt(bools.Count / (float)cols);
@@ -1287,6 +1455,7 @@ namespace Mod.ModMenu
                         int col = i % cols;
                         int row = i / cols;
                         Rect card = new Rect(col * (colW + gap), y + row * (62f + gap), colW, 62f);
+                        if (card.yMax < visTop || card.y > visBot) continue;
                         DrawBoolCard(card, bools[i], mp);
                     }
                     y += rows * 62f + Mathf.Max(0, rows - 1) * gap;
@@ -1297,12 +1466,15 @@ namespace Mod.ModMenu
                     if (sectionIdx > 0) y += sectionGap;
                     if (showHeaders)
                     {
-                        GUI.Label(new Rect(2f, y, contentW, headerH), "ĐIỀU CHỈNH", stSectionHeader);
+                        Rect hdr = new Rect(2f, y, contentW, headerH);
+                        if (hdr.yMax >= visTop && hdr.y <= visBot)
+                            DrawLabel(hdr, "ĐIỀU CHỈNH", stSectionHeader);
                         y += headerH + headerGap;
                     }
                     for (int i = 0; i < values.Count; i++)
                     {
                         Rect card = new Rect(0, y + i * (60f + gap), contentW, 60f);
+                        if (card.yMax < visTop || card.y > visBot) continue;
                         Action act = DrawValueCard(card, values[i], mp);
                         if (act != null && pendingAction == null)
                             pendingAction = act;
@@ -1315,7 +1487,9 @@ namespace Mod.ModMenu
                     if (sectionIdx > 0) y += sectionGap;
                     if (showHeaders)
                     {
-                        GUI.Label(new Rect(2f, y, contentW, headerH), "MENU MỞ RỘNG", stSectionHeader);
+                        Rect hdr = new Rect(2f, y, contentW, headerH);
+                        if (hdr.yMax >= visTop && hdr.y <= visBot)
+                            DrawLabel(hdr, "MENU MỞ RỘNG", stSectionHeader);
                         y += headerH + headerGap;
                     }
                     int rows = Mathf.CeilToInt(funcs.Count / (float)cols);
@@ -1324,6 +1498,7 @@ namespace Mod.ModMenu
                         int col = i % cols;
                         int row = i / cols;
                         Rect card = new Rect(col * (colW + gap), y + row * (64f + gap), colW, 64f);
+                        if (card.yMax < visTop || card.y > visBot) continue;
                         Action act = DrawFunctionCard(card, funcs[i], mp);
                         if (act != null && pendingAction == null)
                             pendingAction = act;
@@ -1346,21 +1521,24 @@ namespace Mod.ModMenu
         {
             bool disabled = it.IsDisabled;
             bool isOn = !disabled && it.Value;
-            bool hover = !disabled && card.Contains(mp);
 
-            BoxSpec bg = disabled ? boxCardDisabled : (isOn ? (hover ? boxCardOnHover : boxCardOn) : (hover ? boxCardHover : boxCardIdle));
-            DrawBox(card, bg);
+            if (isRepaintFrame)
+            {
+                bool hover = !disabled && card.Contains(mp);
+                BoxSpec bg = disabled ? boxCardDisabled : (isOn ? (hover ? boxCardOnHover : boxCardOn) : (hover ? boxCardHover : boxCardIdle));
+                DrawBox(card, bg);
 
-            if (isOn)
-                DrawBox(new Rect(card.x + 1f, card.y + 12f, 3f, card.height - 24f), boxOnStripe);
+                if (isOn)
+                    DrawBox(new Rect(card.x + 1f, card.y + 12f, 3f, card.height - 24f), boxOnStripe);
 
-            float textW = card.width - 74f;
-            GUI.Label(new Rect(card.x + 13f, card.y + 10f, textW, 20f), Truncate(it.Title, 28), disabled ? stCardTitleDim : (isOn ? stCardTitleOn : stCardTitle));
-            string boolSub = (disabled && !string.IsNullOrEmpty(it.DisabledReason)) ? it.DisabledReason : it.Description;
-            GUI.Label(new Rect(card.x + 13f, card.y + 31f, textW, 20f), Truncate(boolSub, 40), disabled ? stCardDescDim : stCardDesc);
+                float textW = card.width - 74f;
+                DrawLabel(new Rect(card.x + 13f, card.y + 10f, textW, 20f), Truncate(it.Title, 28), disabled ? stCardTitleDim : (isOn ? stCardTitleOn : stCardTitle));
+                string boolSub = (disabled && !string.IsNullOrEmpty(it.DisabledReason)) ? it.DisabledReason : it.Description;
+                DrawLabel(new Rect(card.x + 13f, card.y + 31f, textW, 20f), Truncate(boolSub, 40), disabled ? stCardDescDim : stCardDesc);
 
-            string animKey = it.ID ?? it.Title;
-            DrawAnimatedToggle(animKey, new Rect(card.xMax - 49f, card.y + 21f, 36f, 20f), isOn, disabled);
+                string animKey = it.ID ?? it.Title;
+                DrawAnimatedToggle(animKey, new Rect(card.xMax - 49f, card.y + 21f, 36f, 20f), isOn, disabled);
+            }
 
             if (ClickRect(card))
             {
@@ -1372,6 +1550,7 @@ namespace Mod.ModMenu
                 else
                 {
                     it.SwitchSelection();
+                    nextActiveBoolsUpdate = 0f;
                     ShowStatus((it.Value ? "✓ Bật " : "○ Tắt ") + it.Title, false);
                 }
             }
@@ -1381,22 +1560,25 @@ namespace Mod.ModMenu
         {
             bool disabled = it.IsDisabled;
             bool isEditing = !disabled && editingValueId == it.ID;
-            bool hover = !disabled && card.Contains(mp);
 
-            DrawBox(card, disabled ? boxCardDisabled : (isEditing ? boxCardOn : (hover ? boxCardHover : boxCardIdle)));
+            if (isRepaintFrame)
+            {
+                bool hover = !disabled && card.Contains(mp);
+                DrawBox(card, disabled ? boxCardDisabled : (isEditing ? boxCardOn : (hover ? boxCardHover : boxCardIdle)));
 
-            float rightControlsW = it.Values != null ? 198f : 204f;
-            float textW = card.width - rightControlsW - 24f;
-            GUI.Label(new Rect(card.x + 13f, card.y + 9f, textW, 20f), it.Title, disabled ? stCardTitleDim : (isEditing ? stCardTitleOn : stCardTitle));
+                float rightControlsW = it.Values != null ? 198f : 204f;
+                float textW = card.width - rightControlsW - 24f;
+                DrawLabel(new Rect(card.x + 13f, card.y + 9f, textW, 20f), it.Title, disabled ? stCardTitleDim : (isEditing ? stCardTitleOn : stCardTitle));
 
-            string sub;
-            if (disabled && !string.IsNullOrEmpty(it.DisabledReason))
-                sub = it.DisabledReason;
-            else if (it.Values != null)
-                sub = it.getSelectedValue();
-            else
-                sub = it.Description + (it.MinValue != it.MaxValue ? $" ({it.MinValue:0.##}–{it.MaxValue:0.##})" : "");
-            GUI.Label(new Rect(card.x + 13f, card.y + 30f, textW, 20f), Truncate(sub, 56), disabled ? stCardDescDim : stCardDesc);
+                string sub;
+                if (disabled && !string.IsNullOrEmpty(it.DisabledReason))
+                    sub = it.DisabledReason;
+                else if (it.Values != null)
+                    sub = it.getSelectedValue();
+                else
+                    sub = it.Description + (it.MinValue != it.MaxValue ? $" ({it.MinValue:0.##}–{it.MaxValue:0.##})" : "");
+                DrawLabel(new Rect(card.x + 13f, card.y + 30f, textW, 20f), Truncate(sub, 56), disabled ? stCardDescDim : stCardDesc);
+            }
 
             if (it.Values != null)
             {
@@ -1404,13 +1586,16 @@ namespace Mod.ModMenu
                 Rect valR = new Rect(prevR.xMax + 4f, card.y + 16f, 124f, 28f);
                 Rect nextR = new Rect(valR.xMax + 4f, card.y + 16f, 26f, 28f);
 
-                DrawBox(prevR, prevR.Contains(mp) && !disabled ? boxBtnSubtleHover : boxBtnSubtle);
-                DrawBox(valR, boxKeycap);
-                DrawBox(nextR, nextR.Contains(mp) && !disabled ? boxBtnSubtleHover : boxBtnSubtle);
+                if (isRepaintFrame)
+                {
+                    DrawBox(prevR, prevR.Contains(mp) && !disabled ? boxBtnSubtleHover : boxBtnSubtle);
+                    DrawBox(valR, boxKeycap);
+                    DrawBox(nextR, nextR.Contains(mp) && !disabled ? boxBtnSubtleHover : boxBtnSubtle);
 
-                GUI.Label(prevR, "◀", stBtnLabel);
-                GUI.Label(valR, Truncate(it.getSelectedValue(), 18), stValueChip);
-                GUI.Label(nextR, "▶", stBtnLabel);
+                    DrawLabel(prevR, "◀", stBtnLabel);
+                    DrawLabel(valR, Truncate(it.getSelectedValue(), 18), stValueChip);
+                    DrawLabel(nextR, "▶", stBtnLabel);
+                }
 
                 if (!disabled && ClickRect(prevR))
                 {
@@ -1435,9 +1620,12 @@ namespace Mod.ModMenu
                 Rect saveR = new Rect(inputR.xMax + 6f, card.y + 16f, 50f, 28f);
                 Rect cancelR = new Rect(saveR.xMax + 4f, card.y + 16f, 26f, 28f);
 
-                DrawBox(inputR, boxSearch);
-                DrawBox(saveR, saveR.Contains(mp) ? boxBtnAccentHover : boxBtnAccent);
-                DrawBox(cancelR, cancelR.Contains(mp) ? boxBtnCloseHover : boxBtnSubtle);
+                if (isRepaintFrame)
+                {
+                    DrawBox(inputR, boxSearch);
+                    DrawBox(saveR, saveR.Contains(mp) ? boxBtnAccentHover : boxBtnAccent);
+                    DrawBox(cancelR, cancelR.Contains(mp) ? boxBtnCloseHover : boxBtnSubtle);
+                }
 
                 GUI.SetNextControlName("CyberInlineValue");
                 editingValueText = GUI.TextField(new Rect(inputR.x + 8f, inputR.y + 4f, inputR.width - 16f, 20f), editingValueText, 12, stSearch);
@@ -1447,8 +1635,8 @@ namespace Mod.ModMenu
                     focusInlineNextFrame = false;
                 }
 
-                GUI.Label(saveR, "Lưu", stBtnAccentLabel);
-                GUI.Label(cancelR, "✕", stBtnLabel);
+                DrawLabel(saveR, "Lưu", stBtnAccentLabel);
+                DrawLabel(cancelR, "✕", stBtnLabel);
 
                 if (ClickRect(saveR))
                     CommitInlineEdit();
@@ -1465,15 +1653,18 @@ namespace Mod.ModMenu
                 Rect plusR = new Rect(valR.xMax + 4f, card.y + 16f, 26f, 28f);
                 Rect editR = new Rect(plusR.xMax + 6f, card.y + 16f, 54f, 28f);
 
-                DrawBox(minusR, minusR.Contains(mp) && !disabled ? boxBtnSubtleHover : boxBtnSubtle);
-                DrawBox(valR, boxKeycap);
-                DrawBox(plusR, plusR.Contains(mp) && !disabled ? boxBtnSubtleHover : boxBtnSubtle);
-                DrawBox(editR, editR.Contains(mp) && !disabled ? boxBtnAccentHover : (disabled ? boxBadgeMuted : boxBtnAccent));
+                if (isRepaintFrame)
+                {
+                    DrawBox(minusR, minusR.Contains(mp) && !disabled ? boxBtnSubtleHover : boxBtnSubtle);
+                    DrawBox(valR, boxKeycap);
+                    DrawBox(plusR, plusR.Contains(mp) && !disabled ? boxBtnSubtleHover : boxBtnSubtle);
+                    DrawBox(editR, editR.Contains(mp) && !disabled ? boxBtnAccentHover : (disabled ? boxBadgeMuted : boxBtnAccent));
 
-                GUI.Label(minusR, "−", stBtnLabel);
-                GUI.Label(valR, it.SelectedValue.ToString(it.IsFloatingPoint ? "0.##" : "0"), stValueChip);
-                GUI.Label(plusR, "+", stBtnLabel);
-                GUI.Label(editR, disabled ? "Khóa" : "Sửa", disabled ? stTabCount : stBtnAccentLabel);
+                    DrawLabel(minusR, "−", stBtnLabel);
+                    DrawLabel(valR, it.SelectedValue.ToString(it.IsFloatingPoint ? "0.##" : "0"), stValueChip);
+                    DrawLabel(plusR, "+", stBtnLabel);
+                    DrawLabel(editR, disabled ? "Khóa" : "Sửa", disabled ? stTabCount : stBtnAccentLabel);
+                }
 
                 if (!disabled)
                 {
@@ -1510,22 +1701,26 @@ namespace Mod.ModMenu
         private static Action DrawFunctionCard(Rect card, ModMenuItemFunction it, Vector2 mp)
         {
             bool disabled = it.IsDisabled;
-            bool hover = !disabled && card.Contains(mp);
-            bool isAdminItem = it.ID == "DynamicLinkWebAdmin";
 
-            BoxSpec bg = disabled ? boxCardDisabled : (hover ? boxCardHover : boxCardIdle);
-            DrawBox(card, bg);
+            if (isRepaintFrame)
+            {
+                bool hover = !disabled && card.Contains(mp);
+                bool isAdminItem = it.ID == "DynamicLinkWebAdmin";
 
-            if (isAdminItem && !disabled)
-                DrawBox(new Rect(card.x + 1f, card.y + 12f, 3f, card.height - 24f), boxOnStripe);
+                BoxSpec bg = disabled ? boxCardDisabled : (hover ? boxCardHover : boxCardIdle);
+                DrawBox(card, bg);
 
-            float textW = card.width - 74f;
-            GUI.Label(new Rect(card.x + 13f, card.y + 11f, textW, 20f), Truncate(it.Title, 28), disabled ? stCardTitleDim : (isAdminItem ? stCardTitleOn : stCardTitle));
-            GUI.Label(new Rect(card.x + 13f, card.y + 32f, textW, 20f), Truncate(it.Description, 38), disabled ? stCardDescDim : stCardDesc);
+                if (isAdminItem && !disabled)
+                    DrawBox(new Rect(card.x + 1f, card.y + 12f, 3f, card.height - 24f), boxOnStripe);
 
-            Rect pillBtn = new Rect(card.xMax - 55f, card.y + 20f, 44f, 24f);
-            DrawBox(pillBtn, disabled ? boxBadgeMuted : (isAdminItem ? boxBtnAccent : (hover ? boxBtnAccentHover : boxBtnSubtle)));
-            GUI.Label(pillBtn, disabled ? "Khóa" : "Mở", disabled ? stTabCount : stBtnAccentLabel);
+                float textW = card.width - 74f;
+                DrawLabel(new Rect(card.x + 13f, card.y + 11f, textW, 20f), Truncate(it.Title, 28), disabled ? stCardTitleDim : (isAdminItem ? stCardTitleOn : stCardTitle));
+                DrawLabel(new Rect(card.x + 13f, card.y + 32f, textW, 20f), Truncate(it.Description, 38), disabled ? stCardDescDim : stCardDesc);
+
+                Rect pillBtn = new Rect(card.xMax - 55f, card.y + 20f, 44f, 24f);
+                DrawBox(pillBtn, disabled ? boxBadgeMuted : (isAdminItem ? boxBtnAccent : (hover ? boxBtnAccentHover : boxBtnSubtle)));
+                DrawLabel(pillBtn, disabled ? "Khóa" : "Mở", disabled ? stTabCount : stBtnAccentLabel);
+            }
 
             if (ClickRect(card))
             {
@@ -1547,13 +1742,13 @@ namespace Mod.ModMenu
             List<HotkeyCommand> list = HotkeyCommandHandler.hotkeyCommands;
             if (list == null) return;
 
-            List<HotkeyCommand> filtered = new List<HotkeyCommand>();
+            tmpHotkeys.Clear();
             foreach (var h in list)
             {
                 string label = GetFriendlyHotkeyName(h.fullCommand);
                 string keyStr = h.key.ToString().ToUpperInvariant();
                 if (MatchesSearch(label, keyStr + " " + h.fullCommand, q))
-                    filtered.Add(h);
+                    tmpHotkeys.Add(h);
             }
 
             float gap = 10f;
@@ -1561,30 +1756,37 @@ namespace Mod.ModMenu
             int cols = area.width >= 440f ? 2 : 1;
             float scrollBarW = 10f;
             float colW = (area.width - scrollBarW - gap * (cols - 1)) / cols;
-            int rows = Mathf.CeilToInt(filtered.Count / (float)cols);
+            int rows = Mathf.CeilToInt(tmpHotkeys.Count / (float)cols);
             float viewH = Mathf.Max(area.height, rows * (cardH + gap));
 
+            HandleScrollDrag(area, Mathf.Max(0f, viewH - area.height));
+            float visTop = scrollPos.y - 4f;
+            float visBot = scrollPos.y + area.height + 4f;
             scrollPos = GUI.BeginScrollView(area, scrollPos, new Rect(0, 0, area.width - scrollBarW, viewH), false, viewH > area.height, GUIStyle.none, stVScroll);
             Vector2 mp = Event.current != null ? Event.current.mousePosition : Vector2.zero;
 
             Action pendingAction = null;
-            for (int i = 0; i < filtered.Count; i++)
+            for (int i = 0; i < tmpHotkeys.Count; i++)
             {
                 int col = i % cols;
                 int row = i / cols;
                 Rect card = new Rect(col * (colW + gap), row * (cardH + gap), colW, cardH);
-                HotkeyCommand hk = filtered[i];
-                bool hover = card.Contains(mp);
+                if (card.yMax < visTop || card.y > visBot) continue;
+                HotkeyCommand hk = tmpHotkeys[i];
 
-                DrawBox(card, hover ? boxCardHover : boxCardIdle);
+                if (isRepaintFrame)
+                {
+                    bool hover = card.Contains(mp);
+                    DrawBox(card, hover ? boxCardHover : boxCardIdle);
 
-                Rect capR = new Rect(card.x + 10f, card.y + 12f, 34f, 28f);
-                DrawBox(capR, boxKeycap);
-                GUI.Label(capR, hk.key.ToString().ToUpperInvariant(), stKeycap);
+                    Rect capR = new Rect(card.x + 10f, card.y + 12f, 34f, 28f);
+                    DrawBox(capR, boxKeycap);
+                    DrawLabel(capR, hk.key.ToString().ToUpperInvariant(), stKeycap);
 
-                string label = GetFriendlyHotkeyName(hk.fullCommand);
-                GUI.Label(new Rect(capR.xMax + 10f, card.y + 8f, card.width - 62f, 20f), Truncate(label, 28), stCardTitle);
-                GUI.Label(new Rect(capR.xMax + 10f, card.y + 27f, card.width - 62f, 18f), "Nhấn phím hoặc chạm để chạy", stCardDesc);
+                    string label = GetFriendlyHotkeyName(hk.fullCommand);
+                    DrawLabel(new Rect(capR.xMax + 10f, card.y + 8f, card.width - 62f, 20f), Truncate(label, 28), stCardTitle);
+                    DrawLabel(new Rect(capR.xMax + 10f, card.y + 27f, card.width - 62f, 18f), "Nhấn phím hoặc chạm để chạy", stCardDesc);
+                }
 
                 if (ClickRect(card) && pendingAction == null)
                 {
@@ -1608,7 +1810,7 @@ namespace Mod.ModMenu
         private static void DrawBossTab(Rect area, string q)
         {
             List<ModMenuItemBoolean> bossBools = CollectBools(BossBoolIds, "");
-            List<Boss> filtered = new List<Boss>();
+            tmpBosses.Clear();
             int aliveCount = 0;
             int totalCount = Boss.listBosses != null ? Boss.listBosses.Count : 0;
             if (Boss.listBosses != null)
@@ -1619,11 +1821,11 @@ namespace Mod.ModMenu
                     if (b == null) continue;
                     if (!b.isDied) aliveCount++;
                     if (MatchesSearch(b.name, (b.map ?? "") + " " + (b.killer ?? ""), q))
-                        filtered.Add(b);
+                        tmpBosses.Add(b);
                 }
             }
             // Sort alive bosses first, newest first within each group
-            filtered.Sort((a, b) =>
+            tmpBosses.Sort((a, b) =>
             {
                 if (a.isDied != b.isDied) return a.isDied ? 1 : -1;
                 return b.AppearTime.CompareTo(a.AppearTime);
@@ -1637,24 +1839,28 @@ namespace Mod.ModMenu
             int boolRows = Mathf.CeilToInt(bossBools.Count / (float)cols);
 
             float totalH = 26f + boolRows * 62f + Mathf.Max(0, boolRows - 1) * gap + 12f + 32f + 12f + 26f;
-            if (filtered.Count == 0)
+            if (tmpBosses.Count == 0)
                 totalH += 64f;
             else
-                totalH += filtered.Count * 58f + Mathf.Max(0, filtered.Count - 1) * gap;
+                totalH += tmpBosses.Count * 58f + Mathf.Max(0, tmpBosses.Count - 1) * gap;
 
             float viewH = Mathf.Max(area.height, totalH + 4f);
+            HandleScrollDrag(area, Mathf.Max(0f, viewH - area.height));
+            float visTop = scrollPos.y - 4f;
+            float visBot = scrollPos.y + area.height + 4f;
             scrollPos = GUI.BeginScrollView(area, scrollPos, new Rect(0, 0, contentW, viewH), false, viewH > area.height, GUIStyle.none, stVScroll);
             Vector2 mp = Event.current != null ? Event.current.mousePosition : Vector2.zero;
 
             float y = 0f;
             Action pendingAction = null;
 
-            GUI.Label(new Rect(2f, y, contentW, 20f), "TÙY CHỈNH SĂN BOSS", stSectionHeader);
+            DrawLabel(new Rect(2f, y, contentW, 20f), "TÙY CHỈNH SĂN BOSS", stSectionHeader);
             y += 26f;
             for (int i = 0; i < bossBools.Count; i++)
             {
                 Rect card = new Rect((i % cols) * (colW + gap), y + (i / cols) * (62f + gap), colW, 62f);
-                DrawBoolCard(card, bossBools[i], mp);
+                if (card.yMax >= visTop && card.y <= visBot)
+                    DrawBoolCard(card, bossBools[i], mp);
             }
             y += boolRows * 62f + Mathf.Max(0, boolRows - 1) * gap + 12f;
 
@@ -1663,16 +1869,19 @@ namespace Mod.ModMenu
             Rect zoneBtn = new Rect(syncBtn.xMax + 8f, y, 92f, 28f);
             Rect clrDeadBtn = new Rect(zoneBtn.xMax + 8f, y, 92f, 28f);
             Rect clrAllBtn = new Rect(clrDeadBtn.xMax + 8f, y, 78f, 28f);
-            DrawBox(syncBtn, syncBtn.Contains(mp) ? boxBtnAccentHover : boxBtnAccent);
-            DrawBox(zoneBtn, zoneBtn.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
-            DrawBox(clrDeadBtn, clrDeadBtn.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
-            DrawBox(clrAllBtn, clrAllBtn.Contains(mp) ? boxBtnCloseHover : boxBtnSubtle);
-            GUI.Label(syncBtn, "Làm mới", stBtnAccentLabel);
-            GUI.Label(zoneBtn, "Đổi khu [M]", stBtnLabel);
-            GUI.Label(clrDeadBtn, "Xóa đã chết", stBtnLabel);
-            GUI.Label(clrAllBtn, "Xóa tất cả", stBtnLabel);
-            GUI.Label(new Rect(clrAllBtn.xMax + 8f, y, contentW - clrAllBtn.xMax - 10f, 28f),
-                aliveCount + " còn sống · " + totalCount + " tổng", stFooterRight);
+            if (isRepaintFrame)
+            {
+                DrawBox(syncBtn, syncBtn.Contains(mp) ? boxBtnAccentHover : boxBtnAccent);
+                DrawBox(zoneBtn, zoneBtn.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
+                DrawBox(clrDeadBtn, clrDeadBtn.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
+                DrawBox(clrAllBtn, clrAllBtn.Contains(mp) ? boxBtnCloseHover : boxBtnSubtle);
+                DrawLabel(syncBtn, "Làm mới", stBtnAccentLabel);
+                DrawLabel(zoneBtn, "Đổi khu [M]", stBtnLabel);
+                DrawLabel(clrDeadBtn, "Xóa đã chết", stBtnLabel);
+                DrawLabel(clrAllBtn, "Xóa tất cả", stBtnLabel);
+                DrawLabel(new Rect(clrAllBtn.xMax + 8f, y, contentW - clrAllBtn.xMax - 10f, 28f),
+                    aliveCount + " còn sống · " + totalCount + " tổng", stFooterRight);
+            }
 
             if (ClickRect(syncBtn))
             {
@@ -1693,14 +1902,14 @@ namespace Mod.ModMenu
             }
             y += 40f;
 
-            GUI.Label(new Rect(2f, y, contentW, 20f), "DANH SÁCH BOSS", stSectionHeader);
+            DrawLabel(new Rect(2f, y, contentW, 20f), "DANH SÁCH BOSS", stSectionHeader);
             y += 26f;
 
-            if (filtered.Count == 0)
+            if (tmpBosses.Count == 0)
             {
                 Rect emptyCard = new Rect(0, y, contentW, 58f);
                 DrawBox(emptyCard, boxCardIdle);
-                GUI.Label(new Rect(14f, y + 10f, contentW - 28f, 38f),
+                DrawLabel(new Rect(14f, y + 10f, contentW - 28f, 38f),
                     string.IsNullOrEmpty(q)
                         ? "Chưa ghi nhận Boss nào. Khi máy chủ thông báo Boss xuất hiện, danh sách sẽ tự cập nhật tại đây."
                         : "Không tìm thấy Boss phù hợp với từ khóa \"" + searchText + "\".",
@@ -1708,41 +1917,49 @@ namespace Mod.ModMenu
             }
             else
             {
-                for (int i = 0; i < filtered.Count; i++)
+                for (int i = 0; i < tmpBosses.Count; i++)
                 {
-                    Boss b = filtered[i];
+                    Boss b = tmpBosses[i];
                     Rect card = new Rect(0, y, contentW, 58f);
-                    bool sameMap = b.mapId >= 0 && TileMap.mapID == b.mapId;
-                    bool hover = !b.isDied && card.Contains(mp);
-                    DrawBox(card, b.isDied ? boxCardDisabled : (sameMap ? (hover ? boxCardOnHover : boxCardOn) : (hover ? boxCardHover : boxCardIdle)));
-
-                    if (!b.isDied && sameMap)
-                        DrawBox(new Rect(card.x + 1f, card.y + 10f, 3f, card.height - 20f), boxOnStripe);
-
-                    float textW = card.width - 114f;
-                    string mapText = string.IsNullOrEmpty(b.map) ? "Chưa rõ map" : (b.map + (b.mapId >= 0 ? $" [{b.mapId}]" : ""));
-                    string subText;
-                    if (b.isDied)
-                        subText = mapText + " · " + (string.IsNullOrEmpty(b.killer) ? "Đã chết" : ("Bị " + b.killer + " tiêu diệt"));
-                    else
-                        subText = mapText + " · " + Boss.FormatElapsed(b);
-
-                    GUI.Label(new Rect(card.x + 13f, card.y + 9f, textW, 20f), Truncate(b.name, 34),
-                        b.isDied ? stCardTitleDim : (sameMap ? stCardTitleOn : stCardTitle));
-                    GUI.Label(new Rect(card.x + 13f, card.y + 30f, textW, 18f), Truncate(subText, 64),
-                        b.isDied ? stCardDescDim : stCardDesc);
-
-                    Rect btnR = new Rect(card.xMax - 92f, card.y + 16f, 80f, 26f);
-                    if (b.isDied)
+                    if (card.yMax >= visTop && card.y <= visBot)
                     {
-                        DrawBox(btnR, boxBadgeMuted);
-                        GUI.Label(btnR, "Đã chết", stTabCount);
-                    }
-                    else
-                    {
-                        DrawBox(btnR, sameMap ? (hover ? boxCardOnHover : boxCardOn) : (hover ? boxBtnAccentHover : boxBtnAccent));
-                        GUI.Label(btnR, sameMap ? "Tìm / Tele" : "Đi tới", stBtnAccentLabel);
-                        if ((ClickRect(btnR) || ClickRect(card)) && pendingAction == null)
+                        bool sameMap = b.mapId >= 0 && TileMap.mapID == b.mapId;
+                        Rect btnR = new Rect(card.xMax - 92f, card.y + 16f, 80f, 26f);
+
+                        if (isRepaintFrame)
+                        {
+                            bool hover = !b.isDied && card.Contains(mp);
+                            DrawBox(card, b.isDied ? boxCardDisabled : (sameMap ? (hover ? boxCardOnHover : boxCardOn) : (hover ? boxCardHover : boxCardIdle)));
+
+                            if (!b.isDied && sameMap)
+                                DrawBox(new Rect(card.x + 1f, card.y + 10f, 3f, card.height - 20f), boxOnStripe);
+
+                            float textW = card.width - 114f;
+                            string mapText = string.IsNullOrEmpty(b.map) ? "Chưa rõ map" : (b.map + (b.mapId >= 0 ? $" [{b.mapId}]" : ""));
+                            string subText;
+                            if (b.isDied)
+                                subText = mapText + " · " + (string.IsNullOrEmpty(b.killer) ? "Đã chết" : ("Bị " + b.killer + " tiêu diệt"));
+                            else
+                                subText = mapText + " · " + Boss.FormatElapsed(b);
+
+                            DrawLabel(new Rect(card.x + 13f, card.y + 9f, textW, 20f), Truncate(b.name, 34),
+                                b.isDied ? stCardTitleDim : (sameMap ? stCardTitleOn : stCardTitle));
+                            DrawLabel(new Rect(card.x + 13f, card.y + 30f, textW, 18f), Truncate(subText, 64),
+                                b.isDied ? stCardDescDim : stCardDesc);
+
+                            if (b.isDied)
+                            {
+                                DrawBox(btnR, boxBadgeMuted);
+                                DrawLabel(btnR, "Đã chết", stTabCount);
+                            }
+                            else
+                            {
+                                DrawBox(btnR, sameMap ? (hover ? boxCardOnHover : boxCardOn) : (hover ? boxBtnAccentHover : boxBtnAccent));
+                                DrawLabel(btnR, sameMap ? "Tìm / Tele" : "Đi tới", stBtnAccentLabel);
+                            }
+                        }
+
+                        if (!b.isDied && (ClickRect(btnR) || ClickRect(card)) && pendingAction == null)
                         {
                             Boss target = b;
                             pendingAction = () => Boss.GoToBoss(target);
@@ -1761,9 +1978,9 @@ namespace Mod.ModMenu
             }
         }
 
-        private static void DrawBossOverlay()
+        private static void DrawBossOverlay(float uiW)
         {
-            List<Boss> list = new List<Boss>();
+            tmpBosses.Clear();
             int aliveCount = 0;
             if (Boss.listBosses != null)
             {
@@ -1772,34 +1989,38 @@ namespace Mod.ModMenu
                     Boss b = Boss.listBosses[i];
                     if (b == null) continue;
                     if (!b.isDied) aliveCount++;
-                    list.Add(b);
+                    tmpBosses.Add(b);
                 }
             }
-            list.Sort((a, b) =>
+            tmpBosses.Sort((a, b) =>
             {
                 if (a.isDied != b.isDied) return a.isDied ? 1 : -1;
                 return b.AppearTime.CompareTo(a.AppearTime);
             });
-            int showCount = Boss.isCollapsed ? 0 : Math.Min(5, list.Count);
-            bool showEmpty = !Boss.isCollapsed && list.Count == 0;
+            int showCount = Boss.isCollapsed ? 0 : Math.Min(5, tmpBosses.Count);
+            bool showEmpty = !Boss.isCollapsed && tmpBosses.Count == 0;
 
             float w = 266f;
             float headerH = 26f;
             float rowH = 38f;
             float h = headerH + (showEmpty ? 32f : (showCount > 0 ? (showCount * (rowH + 4f) + 6f) : 0f));
-            Rect panel = new Rect(Screen.width - w - 10f, 78f, w, h);
+            Rect panel = new Rect(uiW - w - 10f, 78f, w, h);
             lastBossHudRect = panel;
-
-            DrawBox(panel, boxModal);
-            GUI.Label(new Rect(panel.x + 10f, panel.y + 4f, w - 68f, 18f), "SĂN BOSS  ·  " + aliveCount + " sống", stSectionHeader);
 
             Vector2 mp = Event.current != null ? Event.current.mousePosition : Vector2.zero;
             Rect refreshBtn = new Rect(panel.xMax - 54f, panel.y + 3f, 22f, 20f);
             Rect toggleBtn = new Rect(panel.xMax - 28f, panel.y + 3f, 22f, 20f);
-            DrawBox(refreshBtn, refreshBtn.Contains(mp) ? boxBtnAccentHover : boxBtnSubtle);
-            DrawBox(toggleBtn, toggleBtn.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
-            GUI.Label(refreshBtn, "↻", stBtnLabel);
-            GUI.Label(toggleBtn, Boss.isCollapsed ? "+" : "−", stBtnLabel);
+
+            if (isRepaintFrame)
+            {
+                DrawBox(panel, boxModal);
+                DrawLabel(new Rect(panel.x + 10f, panel.y + 4f, w - 68f, 18f), "SĂN BOSS  ·  " + aliveCount + " sống", stSectionHeader);
+                DrawBox(refreshBtn, refreshBtn.Contains(mp) ? boxBtnAccentHover : boxBtnSubtle);
+                DrawBox(toggleBtn, toggleBtn.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
+                DrawLabel(refreshBtn, "↻", stBtnLabel);
+                DrawLabel(toggleBtn, Boss.isCollapsed ? "+" : "−", stBtnLabel);
+            }
+
             if (ClickRect(refreshBtn))
             {
                 DynamicLinkManager.RequestBossSync();
@@ -1814,7 +2035,7 @@ namespace Mod.ModMenu
 
             if (showEmpty)
             {
-                GUI.Label(new Rect(panel.x + 10f, panel.y + headerH + 4f, w - 20f, 22f),
+                DrawLabel(new Rect(panel.x + 10f, panel.y + headerH + 4f, w - 20f, 22f),
                     "Chưa có Boss · Bấm ↻ tải lại", stCardDesc);
                 return;
             }
@@ -1822,17 +2043,20 @@ namespace Mod.ModMenu
             float y = panel.y + headerH + 2f;
             for (int i = 0; i < showCount; i++)
             {
-                Boss b = list[i];
+                Boss b = tmpBosses[i];
                 Rect row = new Rect(panel.x + 6f, y, w - 12f, rowH);
-                bool sameMap = !b.isDied && b.mapId >= 0 && TileMap.mapID == b.mapId;
-                DrawBox(row, b.isDied ? boxCardDisabled : (sameMap ? boxCardOn : (row.Contains(mp) ? boxCardHover : boxCardIdle)));
-                GUI.Label(new Rect(row.x + 8f, row.y + 3f, row.width - 16f, 16f), Truncate(b.name, 28),
-                    b.isDied ? stCardTitleDim : (sameMap ? stCardTitleOn : stCardTitle));
-                string sub = (string.IsNullOrEmpty(b.map) ? "Chưa rõ map" : b.map)
-                    + (b.isDied ? (" · " + (string.IsNullOrEmpty(b.killer) ? "Đã chết" : ("Bị " + b.killer + " giết")))
-                        : (" · " + Boss.FormatElapsed(b)));
-                GUI.Label(new Rect(row.x + 8f, row.y + 20f, row.width - 16f, 15f), Truncate(sub, 38),
-                    b.isDied ? stCardDescDim : stCardDesc);
+                if (isRepaintFrame)
+                {
+                    bool sameMap = !b.isDied && b.mapId >= 0 && TileMap.mapID == b.mapId;
+                    DrawBox(row, b.isDied ? boxCardDisabled : (sameMap ? boxCardOn : (row.Contains(mp) ? boxCardHover : boxCardIdle)));
+                    DrawLabel(new Rect(row.x + 8f, row.y + 3f, row.width - 16f, 16f), Truncate(b.name, 28),
+                        b.isDied ? stCardTitleDim : (sameMap ? stCardTitleOn : stCardTitle));
+                    string sub = (string.IsNullOrEmpty(b.map) ? "Chưa rõ map" : b.map)
+                        + (b.isDied ? (" · " + (string.IsNullOrEmpty(b.killer) ? "Đã chết" : ("Bị " + b.killer + " giết")))
+                            : (" · " + Boss.FormatElapsed(b)));
+                    DrawLabel(new Rect(row.x + 8f, row.y + 20f, row.width - 16f, 15f), Truncate(sub, 38),
+                        b.isDied ? stCardDescDim : stCardDesc);
+                }
                 if (!b.isDied && ClickRect(row))
                 {
                     Boss.GoToBoss(b);
@@ -1847,18 +2071,19 @@ namespace Mod.ModMenu
             float scrollBarW = 10f;
             float w = area.width - scrollBarW;
             ModMenuItemFunction[] devs = ModMenuMain.modMenuItemDeveloperFunctions;
-            List<ModMenuItemFunction> filteredDevs = new List<ModMenuItemFunction>();
+            tmpDevs.Clear();
             if (devs != null)
             {
                 for (int i = 0; i < devs.Length; i++)
                 {
                     if (devs[i] != null && MatchesSearch(devs[i].Title, devs[i].Description, q))
-                        filteredDevs.Add(devs[i]);
+                        tmpDevs.Add(devs[i]);
                 }
             }
 
-            float totalH = 118f + 14f + (filteredDevs.Count > 0 ? (22f + filteredDevs.Count * 66f) : 0f);
+            float totalH = 118f + 14f + (tmpDevs.Count > 0 ? (22f + tmpDevs.Count * 66f) : 0f);
             float viewH = Mathf.Max(area.height, totalH + 4f);
+            HandleScrollDrag(area, Mathf.Max(0f, viewH - area.height));
             scrollPos = GUI.BeginScrollView(area, scrollPos, new Rect(0, 0, w, viewH), false, viewH > area.height, GUIStyle.none, stVScroll);
             Vector2 mp = Event.current != null ? Event.current.mousePosition : Vector2.zero;
 
@@ -1866,53 +2091,62 @@ namespace Mod.ModMenu
             Action pendingAction = null;
 
             Rect infoCard = new Rect(0, y, w, 118f);
-            DrawBox(infoCard, boxCardIdle);
-            GUI.Label(new Rect(14f, 10f, w - 28f, 18f), "THÔNG TIN PHIÊN CHƠI · " + BRAND_NAME.ToUpperInvariant(), stSectionHeader);
-
-            string charName = Char.myCharz() != null ? Char.myCharz().cName : "—";
-            string svName = (ServerListScreen.nameServer != null && ServerListScreen.ipSelect >= 0 && ServerListScreen.ipSelect < ServerListScreen.nameServer.Length)
-                ? ServerListScreen.nameServer[ServerListScreen.ipSelect] : "NgocRong";
-
-            GUI.Label(new Rect(14f, 34f, w * 0.48f, 18f), "Nhân vật: " + charName, stCardTitle);
-            GUI.Label(new Rect(w * 0.52f, 34f, w * 0.45f, 18f), "Máy chủ: " + svName, stCardTitle);
-            GUI.Label(new Rect(14f, 55f, w * 0.48f, 18f), "Map: " + TileMap.mapName + " (ID " + TileMap.mapID + ")", stCardDesc);
-            GUI.Label(new Rect(w * 0.52f, 55f, w * 0.45f, 18f), "Khu: " + TileMap.zoneID + "  ·  FPS: " + Mathf.RoundToInt(smoothFps), stCardDesc);
-            GUI.Label(new Rect(14f, 82f, w - 242f, 20f), Truncate("Link web: " + DynamicLinkManager.CurrentLink, 44), stCardTitleOn);
-
             Rect openWebBtn = new Rect(w - 108f, 79f, 94f, 26f);
-            DrawBox(openWebBtn, openWebBtn.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
-            GUI.Label(openWebBtn, "Mở Web", stBtnLabel);
+            Rect editLinkBtn = new Rect(openWebBtn.x - 110f, 79f, 102f, 26f);
+
+            if (isRepaintFrame)
+            {
+                DrawBox(infoCard, boxCardIdle);
+                DrawLabel(new Rect(14f, 10f, w - 28f, 18f), "THÔNG TIN PHIÊN CHƠI · " + BRAND_NAME.ToUpperInvariant(), stSectionHeader);
+
+                string charName = Char.myCharz() != null ? Char.myCharz().cName : "—";
+                string svName = (ServerListScreen.nameServer != null && ServerListScreen.ipSelect >= 0 && ServerListScreen.ipSelect < ServerListScreen.nameServer.Length)
+                    ? ServerListScreen.nameServer[ServerListScreen.ipSelect] : "NgocRong";
+
+                DrawLabel(new Rect(14f, 34f, w * 0.48f, 18f), "Nhân vật: " + charName, stCardTitle);
+                DrawLabel(new Rect(w * 0.52f, 34f, w * 0.45f, 18f), "Máy chủ: " + svName, stCardTitle);
+                DrawLabel(new Rect(14f, 55f, w * 0.48f, 18f), "Map: " + TileMap.mapName + " (ID " + TileMap.mapID + ")", stCardDesc);
+                DrawLabel(new Rect(w * 0.52f, 55f, w * 0.45f, 18f), "Khu: " + TileMap.zoneID + "  ·  FPS: " + Mathf.RoundToInt(smoothFps), stCardDesc);
+                DrawLabel(new Rect(14f, 82f, w - 242f, 20f), Truncate("Link web: " + DynamicLinkManager.CurrentLink, 44), stCardTitleOn);
+
+                DrawBox(openWebBtn, openWebBtn.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
+                DrawLabel(openWebBtn, "Mở Web", stBtnLabel);
+
+                if (DynamicLinkManager.IsAdmin)
+                {
+                    DrawBox(editLinkBtn, editLinkBtn.Contains(mp) ? boxBtnAccentHover : boxBtnAccent);
+                    DrawLabel(editLinkBtn, "Đổi link (ADM)", stBtnAccentLabel);
+                }
+            }
+
             if (ClickRect(openWebBtn))
             {
                 Application.OpenURL(DynamicLinkManager.CurrentLink);
             }
 
-            if (DynamicLinkManager.IsAdmin)
-            {
-                Rect editLinkBtn = new Rect(openWebBtn.x - 110f, 79f, 102f, 26f);
-                DrawBox(editLinkBtn, editLinkBtn.Contains(mp) ? boxBtnAccentHover : boxBtnAccent);
-                GUI.Label(editLinkBtn, "Đổi link (ADM)", stBtnAccentLabel);
-                if (ClickRect(editLinkBtn) && pendingAction == null)
-                    pendingAction = DynamicLinkManager.OpenEditLinkDialog;
-            }
+            if (DynamicLinkManager.IsAdmin && ClickRect(editLinkBtn) && pendingAction == null)
+                pendingAction = DynamicLinkManager.OpenEditLinkDialog;
 
             y += 132f;
 
-            if (filteredDevs.Count > 0)
+            if (tmpDevs.Count > 0)
             {
-                GUI.Label(new Rect(2f, y, w, 18f), "CÔNG CỤ NHÀ PHÁT TRIỂN", stSectionHeader);
+                DrawLabel(new Rect(2f, y, w, 18f), "CÔNG CỤ NHÀ PHÁT TRIỂN", stSectionHeader);
                 y += 22f;
-                for (int i = 0; i < filteredDevs.Count; i++)
+                for (int i = 0; i < tmpDevs.Count; i++)
                 {
-                    ModMenuItemFunction it = filteredDevs[i];
+                    ModMenuItemFunction it = tmpDevs[i];
                     Rect card = new Rect(0, y, w, 58f);
-                    bool hover = card.Contains(mp);
-                    DrawBox(card, hover ? boxCardHover : boxCardIdle);
-                    GUI.Label(new Rect(13f, y + 9f, w - 80f, 18f), it.Title, stCardTitle);
-                    GUI.Label(new Rect(13f, y + 29f, w - 80f, 18f), Truncate(it.Description, 68), stCardDesc);
-                    Rect btnR = new Rect(w - 58f, y + 17f, 46f, 24f);
-                    DrawBox(btnR, hover ? boxBtnAccentHover : boxBtnSubtle);
-                    GUI.Label(btnR, "Mở", stBtnAccentLabel);
+                    if (isRepaintFrame)
+                    {
+                        bool hover = card.Contains(mp);
+                        DrawBox(card, hover ? boxCardHover : boxCardIdle);
+                        DrawLabel(new Rect(13f, y + 9f, w - 80f, 18f), it.Title, stCardTitle);
+                        DrawLabel(new Rect(13f, y + 29f, w - 80f, 18f), Truncate(it.Description, 68), stCardDesc);
+                        Rect btnR = new Rect(w - 58f, y + 17f, 46f, 24f);
+                        DrawBox(btnR, hover ? boxBtnAccentHover : boxBtnSubtle);
+                        DrawLabel(btnR, "Mở", stBtnAccentLabel);
+                    }
                     if (ClickRect(card) && pendingAction == null)
                         pendingAction = it.Action;
                     y += 66f;
@@ -1930,17 +2164,17 @@ namespace Mod.ModMenu
 
         private static void DrawGuideTab(Rect area, string q)
         {
-            List<GuideSection> filtered = new List<GuideSection>();
+            tmpGuide.Clear();
             for (int i = 0; i < GuideSections.Length; i++)
             {
                 GuideSection sec = GuideSections[i];
                 if (MatchesSearch(sec.title, sec.body + " " + sec.badge, q))
-                    filtered.Add(sec);
+                    tmpGuide.Add(sec);
             }
 
-            if (filtered.Count == 0)
+            if (tmpGuide.Count == 0)
             {
-                GUI.Label(area, "Không tìm thấy mục hướng dẫn phù hợp.", stSearchPlaceholder);
+                DrawLabel(area, "Không tìm thấy mục hướng dẫn phù hợp.", stSearchPlaceholder);
                 return;
             }
 
@@ -1949,61 +2183,87 @@ namespace Mod.ModMenu
             float cardW = area.width - scrollBarW;
             float textW = cardW - 28f;
 
-            float[] bodyHeights = new float[filtered.Count];
-            float totalH = 0f;
-            for (int i = 0; i < filtered.Count; i++)
+            if (Mathf.Abs(lastGuideTextW - textW) > 0.5f || lastGuideQuery != q || cachedGuideBodyHeights == null || cachedGuideBodyHeights.Length != tmpGuide.Count)
             {
-                float bh = stGuideBody.CalcHeight(new GUIContent(filtered[i].body), textW);
-                bodyHeights[i] = Mathf.Ceil(bh) + 4f;
-                totalH += 38f + bodyHeights[i] + 10f + (i < filtered.Count - 1 ? gap : 0f);
+                lastGuideTextW = textW;
+                lastGuideQuery = q;
+                cachedGuideBodyHeights = new float[tmpGuide.Count];
+                cachedGuideBadgeWidths = new float[tmpGuide.Count];
+                cachedGuideBodyContents = new GUIContent[tmpGuide.Count];
+                cachedGuideBadgeContents = new GUIContent[tmpGuide.Count];
+                float total = 0f;
+                for (int i = 0; i < tmpGuide.Count; i++)
+                {
+                    cachedGuideBodyContents[i] = new GUIContent(tmpGuide[i].body);
+                    cachedGuideBadgeContents[i] = new GUIContent(tmpGuide[i].badge);
+                    float bh = stGuideBody.CalcHeight(cachedGuideBodyContents[i], textW);
+                    cachedGuideBodyHeights[i] = Mathf.Ceil(bh) + 4f;
+                    cachedGuideBadgeWidths[i] = Mathf.Max(58f, Mathf.Ceil(stGuideBadge.CalcSize(cachedGuideBadgeContents[i]).x) + 14f);
+                    total += 38f + cachedGuideBodyHeights[i] + 10f + (i < tmpGuide.Count - 1 ? gap : 0f);
+                }
+                cachedGuideTotalH = total;
             }
 
-            float viewH = Mathf.Max(area.height, totalH);
+            float viewH = Mathf.Max(area.height, cachedGuideTotalH);
+            HandleScrollDrag(area, Mathf.Max(0f, viewH - area.height));
+            float visTop = scrollPos.y - 4f;
+            float visBot = scrollPos.y + area.height + 4f;
             scrollPos = GUI.BeginScrollView(area, scrollPos, new Rect(0, 0, cardW, viewH), false, viewH > area.height, GUIStyle.none, stVScroll);
 
-            float y = 0f;
-            for (int i = 0; i < filtered.Count; i++)
+            if (isRepaintFrame)
             {
-                GuideSection sec = filtered[i];
-                float cardH = 38f + bodyHeights[i] + 10f;
-                Rect card = new Rect(0, y, cardW, cardH);
-                DrawBox(card, boxCardIdle);
+                float y = 0f;
+                for (int i = 0; i < tmpGuide.Count; i++)
+                {
+                    GuideSection sec = tmpGuide[i];
+                    float cardH = 38f + cachedGuideBodyHeights[i] + 10f;
+                    Rect card = new Rect(0, y, cardW, cardH);
+                    if (card.yMax >= visTop && card.y <= visBot)
+                    {
+                        DrawBox(card, boxCardIdle);
 
-                float badgeW = Mathf.Max(58f, Mathf.Ceil(stGuideBadge.CalcSize(new GUIContent(sec.badge)).x) + 14f);
-                Rect badgeR = new Rect(card.x + 12f, card.y + 10f, badgeW, 19f);
-                DrawBox(badgeR, boxKeycap);
-                GUI.Label(badgeR, sec.badge, stGuideBadge);
+                        float badgeW = cachedGuideBadgeWidths[i];
+                        Rect badgeR = new Rect(card.x + 12f, card.y + 10f, badgeW, 19f);
+                        DrawBox(badgeR, boxKeycap);
+                        GUI.Label(badgeR, cachedGuideBadgeContents[i], stGuideBadge);
 
-                float titleX = badgeR.xMax + 9f;
-                GUI.Label(new Rect(titleX, card.y + 9f, card.xMax - titleX - 12f, 21f), sec.title, stGuideTitle);
-                GUI.Label(new Rect(card.x + 14f, card.y + 34f, textW, bodyHeights[i]), sec.body, stGuideBody);
-
-                y += cardH + gap;
+                        float titleX = badgeR.xMax + 9f;
+                        DrawLabel(new Rect(titleX, card.y + 9f, card.xMax - titleX - 12f, 21f), sec.title, stGuideTitle);
+                        GUI.Label(new Rect(card.x + 14f, card.y + 34f, textW, cachedGuideBodyHeights[i]), cachedGuideBodyContents[i], stGuideBody);
+                    }
+                    y += cardH + gap;
+                }
             }
             GUI.EndScrollView();
         }
 
         private static void DrawFooter(Rect r)
         {
+            if (!isRepaintFrame)
+                return;
             if (!string.IsNullOrEmpty(statusBannerText) && Time.unscaledTime < statusBannerUntil)
             {
-                GUI.Label(new Rect(r.x + 14f, r.y, r.width - 200f, r.height), statusBannerText, statusBannerIsError ? stFooterErr : stFooterOk);
+                DrawLabel(new Rect(r.x + 14f, r.y, r.width - 200f, r.height), statusBannerText, statusBannerIsError ? stFooterErr : stFooterOk);
             }
             else
             {
                 string left = BRAND_NAME + "  ·  " + TileMap.mapName + "  ·  Khu " + TileMap.zoneID + "  ·  " + DynamicLinkManager.CurrentLink;
-                GUI.Label(new Rect(r.x + 14f, r.y, r.width - 200f, r.height), left, stFooter);
+                DrawLabel(new Rect(r.x + 14f, r.y, r.width - 200f, r.height), left, stFooter);
             }
-            GUI.Label(new Rect(r.xMax - 190f, r.y, 176f, r.height), !string.IsNullOrEmpty(editingValueId) ? "Enter để lưu · ESC hủy" : "Bấm X hoặc ESC để đóng", stFooterRight);
+            DrawLabel(new Rect(r.xMax - 190f, r.y, 176f, r.height), !string.IsNullOrEmpty(editingValueId) ? "Enter để lưu · ESC hủy" : "Bấm X hoặc ESC để đóng", stFooterRight);
         }
 
         private static void DrawAnimatedToggle(string key, Rect r, bool isOn, bool disabled)
         {
+            if (!isRepaintFrame)
+                return;
             float target = isOn ? 1f : 0f;
             if (!toggleAnim.TryGetValue(key, out float t))
                 t = target;
-            else
+            else if (Mathf.Abs(t - target) > 0.001f)
                 t = Mathf.MoveTowards(t, target, Time.unscaledDeltaTime * 9f);
+            else
+                t = target;
             toggleAnim[key] = t;
 
             // Smooth track color lerp
@@ -2012,21 +2272,18 @@ namespace Mod.ModMenu
             Color curFill = Color.Lerp(offTrack, onTrack, t);
             Color curBorder = Color.Lerp(new Color(1f, 1f, 1f, 0.14f), new Color(0.45f, 0.95f, 0.75f, 0.38f), t);
 
-            if (Event.current != null && Event.current.type == EventType.Repaint)
-            {
-                GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, curFill, 0f, 10f);
-                GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, curBorder, 1f, 10f);
-            }
+            GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, curFill, 0f, 10f);
+            GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, curBorder, 1f, 10f);
 
             float knobSize = 16f;
             float knobX = Mathf.Lerp(r.x + 2f, r.xMax - knobSize - 2f, t);
             Color prev = GUI.color;
             if (disabled) GUI.color = new Color(1f, 1f, 1f, 0.45f);
-            GUI.DrawTexture(new Rect(knobX, r.y + 2f, knobSize, knobSize), texKnob);
+            DrawTex(new Rect(knobX, r.y + 2f, knobSize, knobSize), texKnob);
             GUI.color = prev;
         }
 
-        private static int CountActiveBools()
+        private static int ComputeActiveBools()
         {
             if (ModMenuMain.modMenuItemBools == null) return 0;
             int n = 0;
@@ -2058,8 +2315,17 @@ namespace Mod.ModMenu
         private static string Truncate(string s, int maxLen)
         {
             if (string.IsNullOrEmpty(s)) return "";
-            s = s.Replace('\n', ' ').Replace('\r', ' ');
-            return s.Length <= maxLen ? s : s.Substring(0, maxLen - 1) + "…";
+            if (s.Length <= maxLen && s.IndexOf('\n') < 0 && s.IndexOf('\r') < 0)
+                return s;
+            if (truncateCache.Count > 256)
+                truncateCache.Clear();
+            string cacheKey = s.Length > 0 ? (maxLen + ":" + s) : s;
+            if (truncateCache.TryGetValue(cacheKey, out string cached))
+                return cached;
+            string clean = s.Replace('\n', ' ').Replace('\r', ' ');
+            string res = clean.Length <= maxLen ? clean : clean.Substring(0, maxLen - 1) + "…";
+            truncateCache[cacheKey] = res;
+            return res;
         }
 
         private static void EnsureResources()
