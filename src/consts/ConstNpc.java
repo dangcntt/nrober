@@ -149,6 +149,8 @@ public class ConstNpc {
     public static final byte TORIBOT = 74;
     public static final byte CAY_NEU = 72;
     public static final byte EVENT = 75;
+    public static final byte ONG_GIA_NOEL = 78;
+    public static final byte CAY_THONG_NOEL = 79;
     public static final byte CHI_CHI = 81;
     public static final byte RUONG_SUU_TAM = 82;
     public static final byte DR_MYUU = 83;

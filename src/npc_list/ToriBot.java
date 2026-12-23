@@ -8,6 +8,7 @@ import services.InventoryService;
 import services.ItemService;
 import services.PetService;
 import services.Service;
+import shop.ShopService;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Month;
@@ -28,7 +29,7 @@ public class ToriBot extends Npc {
     public void openBaseMenu(Player player) {
         LocalDateTime currentDateTime = LocalDateTime.now();
         if (currentDateTime.isAfter(VIP_SEASON_END_DATE)) {
-            this.createOtherMenu(player, 0, "Ngươi tìm ta có việc gì?", "Đóng");
+            this.createOtherMenu(player, 0, "Ngươi tìm ta có việc gì?", "Shop\nThiên Sứ", "Shop\nOsin", "Đóng");
         } else {
             int currentPurchases = player.vipPurchaseCount;
             String vipInfoMessage = "Lưu ý: nâng cấp VIP chỉ được tối đa 4 lần mỗi mùa (Bạn đã mua: " + currentPurchases + "/4 lần)";
@@ -58,7 +59,7 @@ public class ToriBot extends Npc {
                     + "Thời gian còn lại: " + remainingTimeString + "\n"
                     + // Thêm dòng thời gian còn lại
                     "Tạo nhân vật mới sẽ được X2 Kinh nghiệm toàn mùa\n Nếu nâng cấp VIP sẽ được nhận\n nhiều ưu đãi hơn nữa.\n" + vipInfoMessage,
-                    "Vip 1", "Vip 2", "Vip 3", "Vip 4");
+                    "Vip 1", "Vip 2", "Vip 3", "Vip 4", "Shop\nThiên Sứ", "Shop\nOsin");
         }
     }
 
@@ -69,8 +70,18 @@ public class ToriBot extends Npc {
         }
         LocalDateTime currentDateTime = LocalDateTime.now();
         if (currentDateTime.isAfter(VIP_SEASON_END_DATE)) {
+            if (pl.idMark.getIndexMenu() == 0) {
+                switch (select) {
+                    case 0 ->
+                        ShopService.gI().opendShop(pl, "THIEN_SU", false);
+                    case 1 ->
+                        ShopService.gI().opendShop(pl, "OSIN", false);
+                    default -> {
+                    }
+                }
+                return;
+            }
             Service.gI().sendThongBao(pl, "Mùa VIP đã kết thúc. Bạn không thể mua VIP vào lúc này.");
-           // openBaseMenu(pl);
             return;
         }
         switch (pl.idMark.getIndexMenu()) {
@@ -92,6 +103,10 @@ public class ToriBot extends Npc {
                         createOtherMenu(pl, 4, "Nâng cấp VIP 4 bạn sẽ nhận được\n1000 thỏi vàng, 10 phiếu giảm giá 80%\nX3 Kinh nghiệm toàn mùa\nCải trang hắc mị vĩnh viễn\nTặng 1 đệ tử mabu, 50 viên đá bảo vệ\nTàu ngầm cam 19 vĩnh viễn\nPet rồng nhí vĩnh viễn\n5 viên capsule kích hoạt\n20 thẻ rồng thần",
                                 "200.000\nđiềm mùa [" + pl.getSession().vnd + "]",
                                 "Đóng");
+                    case 4 ->
+                        ShopService.gI().opendShop(pl, "THIEN_SU", false);
+                    case 5 ->
+                        ShopService.gI().opendShop(pl, "OSIN", false);
                 }
             }
 

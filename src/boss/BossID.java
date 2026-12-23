@@ -196,4 +196,13 @@ public class BossID {
     public static final int CADIC_M = -924;
     public static final int BABY = -925;
     public static final int GAU_TUONG_CUOP = -926;
+
+    //========================SPRINT 2 BOSSES========================
+    public static final int SSJ_BROLY = -930;
+    public static final int FU_NGUC_TU = -931;
+    public static final int GOKU_SANTA = -932;
+    public static final int CHI_CHI_TUAN_LOC = -933;
+    public static final int THO_DAI_CA_BOSS = -934;
+    public static final int TUONG_GIU_THANH = -935;
+    public static final int CHUA_TE_THANH_CO = -936;
 }

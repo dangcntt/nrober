@@ -1,8 +1,11 @@
 package map.service;
 
+import event.EventManager;
+import item.Item;
 import map.ItemMap;
 import player.Player;
 import network.Message;
+import services.InventoryService;
 import services.Service;
 import utils.Logger;
 import utils.Util;
@@ -21,7 +24,29 @@ public class ItemMapService {
     public void pickItem(Player player, int itemMapId, boolean isThuHut) {
         if (player != null && player.zone != null && player.idMark != null) {
             if (isThuHut || player.isBot || Util.canDoWithTime(player.idMark.getLastTimePickItem(), 1000)) {
+                ItemMap target = player.zone.getItemMapByItemMapId(itemMapId);
+                boolean isNoelBox = EventManager.CHRISTMAS
+                        && target != null
+                        && target.itemTemplate != null
+                        && target.itemTemplate.id == 648;
+                int beforeTatQty = 0;
+                if (isNoelBox) {
+                    Item tat = InventoryService.gI().findItemBag(player, 649);
+                    if (tat == null || tat.quantity < 1) {
+                        Service.gI().sendThongBao(player, "Cần có Tất (vớ) Giáng Sinh để nhặt Hộp quà!");
+                        return;
+                    }
+                    beforeTatQty = tat.quantity;
+                }
                 player.zone.pickItem(player, itemMapId);
+                if (isNoelBox && player.zone.getItemMapByItemMapId(itemMapId) == null) {
+                    // Zone.pickItem already subtracts 1 x item 649 on pickup; only fallback if it did not.
+                    Item tatAfter = InventoryService.gI().findItemBag(player, 649);
+                    if (tatAfter != null && tatAfter.quantity >= beforeTatQty) {
+                        InventoryService.gI().subQuantityItemsBag(player, tatAfter, 1);
+                        InventoryService.gI().sendItemBags(player);
+                    }
+                }
                 player.idMark.setLastTimePickItem(System.currentTimeMillis());
             }
         }

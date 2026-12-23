@@ -24,6 +24,7 @@ import utils.Logger;
 import utils.TimeUtil;
 
 import java.util.List;
+import map.phoban.GiaiCuuMiNuong;
 import services_dungeon.BlackBallWarService;
 import server.Manager;
 import services.InventoryService;
@@ -478,6 +479,33 @@ public class ChangeMapService {
             }
         }
         if (zoneJoin != null) {
+
+            //Guard & route maps Giai cuu Mi Nuong (183 -> 184 -> 185)
+            int curMapId = player.zone != null ? player.zone.map.mapId : -1;
+            int targetMapId = zoneJoin.map.mapId;
+            if ((curMapId == GiaiCuuMiNuong.MAP_THANH_CO_1 || curMapId == GiaiCuuMiNuong.MAP_THANH_CO_2 || curMapId == GiaiCuuMiNuong.MAP_THANH_CO_3)
+                    && (targetMapId == GiaiCuuMiNuong.MAP_THANH_CO_1 || targetMapId == GiaiCuuMiNuong.MAP_THANH_CO_2 || targetMapId == GiaiCuuMiNuong.MAP_THANH_CO_3)) {
+                GiaiCuuMiNuong dungeon = (player.clan != null) ? player.clan.giaiCuuMiNuong : null;
+                if (dungeon == null || !dungeon.isOpened) {
+                    resetPoint(player);
+                    Service.gI().sendThongBao(player, "Phó bản Giải cứu Mị Nương đã đóng hoặc bạn chưa tham gia!");
+                    return;
+                }
+                if (curMapId == GiaiCuuMiNuong.MAP_THANH_CO_1 && targetMapId == GiaiCuuMiNuong.MAP_THANH_CO_2 && !dungeon.stage1Cleared) {
+                    resetPoint(player);
+                    Service.gI().sendThongBao(player, "Hãy tiêu diệt hết quái vật ở Thành cổ 1 để mở cổng!");
+                    return;
+                }
+                if (curMapId == GiaiCuuMiNuong.MAP_THANH_CO_2 && targetMapId == GiaiCuuMiNuong.MAP_THANH_CO_3 && !dungeon.stage2Cleared) {
+                    resetPoint(player);
+                    Service.gI().sendThongBao(player, "Hãy hạ gục cả 2 Tướng Giữ Thành để mở cổng!");
+                    return;
+                }
+                Zone dungeonZone = dungeon.getMapById(targetMapId);
+                if (dungeonZone != null) {
+                    zoneJoin = dungeonZone;
+                }
+            }
 
             //Change Map Khi Gas
             if (MapService.gI().shouldChangeMap(player.zone.map.mapId, zoneJoin.map.mapId)) {

@@ -86,10 +86,14 @@ import services.SubMenuService;
 import services.shenron.Shenron_Service;
 import java.util.List;
 import event.XeNuocMia;
+import npc_list.CayThongNoelNpc;
 import npc_list.ChiChi;
 import npc_list.DrMyuu;
 import npc_list.DuaHau;
+import npc_list.OngGiaNoelNpc;
+import npc_list.ThoDaiCaNpc;
 import npc_list.ToriBot;
+import npc_list.TrungThuNpc;
 import services.shenron.SummonDragon;
 import static services.shenron.SummonDragon.SHENRON_1_STAR_WISHES_1;
 import static services.shenron.SummonDragon.SHENRON_1_STAR_WISHES_2;
@@ -229,6 +233,14 @@ public class NpcFactory {
                     new XeNuocMia(mapId, status, cx, cy, tempId, avatar);
                 case ConstNpc.BARDOCK ->
                     new Bardock(mapId, status, cx, cy, tempId, avatar);
+                case ConstNpc.TRUNG_THU ->
+                    new TrungThuNpc(mapId, status, cx, cy, tempId, avatar);
+                case ConstNpc.THO_DAI_CA ->
+                    new ThoDaiCaNpc(mapId, status, cx, cy, tempId, avatar);
+                case ConstNpc.ONG_GIA_NOEL ->
+                    new OngGiaNoelNpc(mapId, status, cx, cy, tempId, avatar);
+                case ConstNpc.CAY_THONG_NOEL ->
+                    new CayThongNoelNpc(mapId, status, cx, cy, tempId, avatar);
                 default ->
                     new Npc(mapId, status, cx, cy, tempId, avatar) {
                         @Override

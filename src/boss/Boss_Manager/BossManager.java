@@ -100,7 +100,12 @@ import java.util.ArrayList;
 import java.util.List;
 import boss.Baby.Baby;
 import boss.Boss_mini.MatTroi;
+import boss.Broly.SSJBroly;
 import boss.cumber.Cumber;
+import boss.cumber.FuNgucTu;
+import boss.event_noel.ChiChiTuanLoc;
+import boss.event_noel.GokuSanta;
+import boss.event_trung_thu.ThoDaiCa;
 import map.Zone;
 import mob_bigboss.GauTuongCuop;
 import server.Maintenance;
@@ -153,6 +158,8 @@ public class BossManager implements Runnable {
         this.createBoss(BossID.ANDROID_14);
         this.createBoss(BossID.DR_KORE);
         this.createBoss(BossID.CUMBER);
+        this.createBoss(BossID.SSJ_BROLY, 1);
+        this.createBoss(BossID.FU_NGUC_TU, 1);
         this.createBoss(BossID.COOLER, 1);
         this.createBoss(BossID.BLACK_GOKU, 2);
         this.createBoss(BossID.GOLDEN_FRIEZA, 1);
@@ -355,6 +362,16 @@ public class BossManager implements Runnable {
                     new BlackGoku();
                 case BossID.CUMBER ->
                     new Cumber();
+                case BossID.SSJ_BROLY ->
+                    new SSJBroly();
+                case BossID.FU_NGUC_TU ->
+                    new FuNgucTu();
+                case BossID.GOKU_SANTA ->
+                    new GokuSanta();
+                case BossID.CHI_CHI_TUAN_LOC ->
+                    new ChiChiTuanLoc();
+                case BossID.THO_DAI_CA_BOSS ->
+                    new ThoDaiCa();
                 case BossID.AN_TROM ->
                     new AnTrom();
                 case BossID.RONG_NHI ->

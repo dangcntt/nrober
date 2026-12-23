@@ -10,6 +10,9 @@ import network.Message;
 import npc.Npc;
 import player.NPoint;
 import player.Player;
+import player_badges.BadgesData;
+import player_badges.BadgesService;
+import player_badges.BagesTemplate;
 import services.InventoryService;
 import server.Manager;
 import services.OpenPowerService;
@@ -25,6 +28,11 @@ public class Whis extends Npc {
 
     private static final int COST_HD = 50_000_000;
     private static final int MENU_OPEN_LIMIT_120B = 7;
+    private static final int MENU_BADGE_NGUC_TU = 8;
+    private static final int BADGE_ID_KE_PHA_NGUC_TU = 19;
+    private static final int FALLBACK_EFFECT_KE_PHA_NGUC_TU = 217;
+    private static final int COST_POINT_NGUC_TU = 10;
+    private static final int COST_THOI_VANG_NGUC_TU = 10;
 
     public Whis(int mapId, int status, int cx, int cy, int tempId, int avatar) {
         super(mapId, status, cx, cy, tempId, avatar);
@@ -41,7 +49,8 @@ public class Whis extends Npc {
                 createOtherMenu(player, ConstNpc.BASE_MENU,
                         "Thử đánh với ta xem nào.\nNgươi còn 1 lượt nữa cơ mà.",
                         "Nói chuyện", "Học\ntuyệt kỹ", "Top 100", "[LV:" + (player.traning.getTop() + 1) + "]",
-                        "Mở giới hạn\n110-120 tỷ");
+                        "Mở giới hạn\n110-120 tỷ",
+                        "Danh hiệu\nNgục Tù");
             case 164 ->
                 createOtherMenu(player, ConstNpc.BASE_MENU,
                         "Ta có thể giúp gì cho ngươi?", "Quay về", "Từ chối");
@@ -71,6 +80,8 @@ public class Whis extends Npc {
                     handleHocTuyetKy(player, select);
                 case MENU_OPEN_LIMIT_120B ->
                     handleLimitPower120B(player, select);
+                case MENU_BADGE_NGUC_TU ->
+                    handleBadgeNgucTu(player, select);
             }
         }
     }
@@ -99,7 +110,76 @@ public class Whis extends Npc {
                     openLimitPower120BMenu(player);
                 }
             }
+            case 5 -> {
+                if (this.mapId == 154) {
+                    openBadgeNgucTuMenu(player);
+                }
+            }
         }
+    }
+
+    private void openBadgeNgucTuMenu(Player player) {
+        Item thoiVang = InventoryService.gI().findItemBag(player, 457);
+        int goldBars = thoiVang != null ? thoiVang.quantity : 0;
+        createOtherMenu(player, MENU_BADGE_NGUC_TU,
+                "Đổi Danh hiệu Kẻ phá Ngục Tù (30 ngày)\n"
+                + "Yêu cầu:\n"
+                + "- Điểm Ngục Tù: " + player.point_sukien2 + "/" + COST_POINT_NGUC_TU + "\n"
+                + "- Thỏi vàng: " + goldBars + "/" + COST_THOI_VANG_NGUC_TU,
+                "Đổi ngay", "Đóng");
+    }
+
+    private void handleBadgeNgucTu(Player player, int select) {
+        if (select != 0) {
+            return;
+        }
+        int idEffect = resolveBadgeNgucTuEffect();
+        if (player.dataBadges != null) {
+            for (BadgesData badge : player.dataBadges) {
+                if (badge.idBadGes == idEffect && badge.timeofUseBadges > System.currentTimeMillis()) {
+                    Service.gI().sendThongBao(player, "Bạn đã sở hữu danh hiệu Kẻ phá Ngục Tù rồi!");
+                    return;
+                }
+            }
+        }
+        if (player.point_sukien2 < COST_POINT_NGUC_TU) {
+            Service.gI().sendThongBao(player, "Bạn cần ít nhất " + COST_POINT_NGUC_TU + " điểm Ngục Tù (hiện có: " + player.point_sukien2 + ")!");
+            return;
+        }
+        Item thoiVang = InventoryService.gI().findItemBag(player, 457);
+        if (thoiVang == null || thoiVang.quantity < COST_THOI_VANG_NGUC_TU) {
+            Service.gI().sendThongBao(player, "Bạn cần đủ " + COST_THOI_VANG_NGUC_TU + " Thỏi vàng!");
+            return;
+        }
+        player.point_sukien2 -= COST_POINT_NGUC_TU;
+        InventoryService.gI().subQuantityItemsBag(player, thoiVang, COST_THOI_VANG_NGUC_TU);
+        InventoryService.gI().sendItemBags(player);
+
+        BadgesData existing = null;
+        if (player.dataBadges != null) {
+            for (BadgesData badge : player.dataBadges) {
+                if (badge.idBadGes == idEffect) {
+                    existing = badge;
+                    break;
+                }
+            }
+        }
+        if (existing != null) {
+            existing.timeofUseBadges = System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000L;
+            BadgesService.turnOnBadges(player, idEffect);
+        } else {
+            new BadgesData(player, idEffect, 30);
+        }
+        Service.gI().sendThongBao(player, "Chúc mừng! Bạn đã nhận được danh hiệu Kẻ phá Ngục Tù (30 ngày)!");
+    }
+
+    private int resolveBadgeNgucTuEffect() {
+        for (BagesTemplate template : Manager.BAGES_TEMPLATES) {
+            if (template.id == BADGE_ID_KE_PHA_NGUC_TU) {
+                return template.idEffect;
+            }
+        }
+        return FALLBACK_EFFECT_KE_PHA_NGUC_TU;
     }
 
     private void openLimitPower120BMenu(Player player) {

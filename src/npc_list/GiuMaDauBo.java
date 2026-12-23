@@ -12,6 +12,7 @@ import player.Player;
 import server.Client;
 import services.ClanService;
 import services.Service;
+import services_dungeon.GiaiCuuMiNuongService;
 import shop.ShopService;
 import utils.Util;
 import org.json.simple.JSONArray;
@@ -31,7 +32,7 @@ public class GiuMaDauBo extends Npc {
     public void openBaseMenu(Player player) {
         if (canOpenNpc(player)) {
             this.createOtherMenu(player, ConstNpc.BASE_MENU, "Ngươi đang muốn tìm mảnh vỡ và mảnh hồn bông tai Porata trong truyền thuyết, ta sẽ đưa ngươi đến đó ?",
-                    "Khiêu chiến\nBoss", "Điểm danh\n+1 Capsule\nBang", "OK", "Cửa Hàng\nBang hội","Từ chối");
+                    "Khiêu chiến\nBoss", "Điểm danh\n+1 Capsule\nBang", "OK", "Cửa Hàng\nBang hội", "Giải cứu\nMị Nương", "Từ chối");
         }
     }
 
@@ -130,6 +131,9 @@ public class GiuMaDauBo extends Npc {
                 }
                 case 3 -> {
                     ShopService.gI().opendShop(player, "SHOP_CLAN", false);
+                }
+                case 4 -> {
+                    GiaiCuuMiNuongService.gI().joinOrOpen(player);
                 }
                 default -> {
                 }

@@ -2728,4 +2728,166 @@ public class BossesData {
             }, //text chat 3
             AppearType.ANOTHER_LEVEL
     );
+
+    //========================SPRINT 2 BOSSES========================
+    public static final BossData SSJ_BROLY = new BossData(
+            "SSJ Broly",
+            ConstPlayer.XAYDA,
+            new short[]{1705, 1708, 1709, -1, -1, -1},
+            120_000,
+            new int[]{1_000_000_000},
+            new int[]{154},
+            new int[][]{
+                {Skill.GALICK, 7, 100},
+                {Skill.ANTOMIC, 7, 1500},
+                {Skill.KAMEJOKO, 7, 2000},
+                {Skill.KHIEN_NANG_LUONG, 7, 300000},
+                {Skill.TAI_TAO_NANG_LUONG, 7, 300000}},
+            new String[]{"|-1|Ta là Broly! Hãy cho ta thấy sức mạnh của các ngươi!",
+                "|-2|Nguồn năng lượng khổng lồ đang bùng phát tại Hành tinh Bill!"},
+            new String[]{"|-1|Hừ! Chỉ có vậy thôi sao?",
+                "|-1|Mảnh khỉ Oozaru không dễ rơi vào tay kẻ yếu!",
+                "|-1|Cơn thịnh nộ của ta đang dâng trào!"},
+            new String[]{"|-1|Grrr... Ta sẽ giải phóng dạng tiếp theo!"},
+            REST_10_M
+    );
+
+    public static final BossData SSJ_BROLY_2 = new BossData(
+            "SSJ Broly Cuồng Nộ",
+            ConstPlayer.XAYDA,
+            new short[]{1710, 1713, 1714, -1, -1, -1},
+            200_000,
+            new int[]{2_000_000_000},
+            new int[]{154},
+            new int[][]{
+                {Skill.GALICK, 7, 100},
+                {Skill.KAMEJOKO, 7, 1000},
+                {Skill.LIEN_HOAN, 7, 5000},
+                {Skill.KHIEN_NANG_LUONG, 7, 300000},
+                {Skill.TAI_TAO_NANG_LUONG, 7, 300000}},
+            new String[]{"|-1|GAAAAOOOO!! Ta đã thức tỉnh sức mạnh cuồng nộ!",
+                "|-2|Cẩn thận! Sức mạnh của Broly vừa tăng vọt!"},
+            new String[]{"|-1|Không kẻ nào ngăn cản được ta!",
+                "|-1|Hành tinh Bill sẽ rung chuyển dưới cơn thịnh nộ này!"},
+            new String[]{"|-1|Không thể nào... Ta sẽ trở lại mạnh hơn!"},
+            AppearType.ANOTHER_LEVEL
+    );
+
+    public static final BossData FU_NGUC_TU = new BossData(
+            "Fu Ngục Tù",
+            ConstPlayer.TRAI_DAT,
+            new short[]{903, 904, 905, -1, -1, -1},
+            150_000,
+            new int[]{1_500_000_000},
+            new int[]{155},
+            new int[][]{
+                {Skill.DRAGON, 7, 100},
+                {Skill.MASENKO, 7, 1500},
+                {Skill.KAMEJOKO, 7, 2000},
+                {Skill.KHIEN_NANG_LUONG, 7, 180000},
+                {Skill.THAI_DUONG_HA_SAN, 7, 120000}},
+            new String[]{"|-1|Chào mừng đến thí nghiệm của ta tại Hành tinh Ngục Tù!",
+                "|-2|Hắn là Fu — kẻ đứng sau hỗn loạn trong Ngục Tù!"},
+            new String[]{"|-1|Dữ liệu chiến đấu rất thú vị!",
+                "|-1|Các ngươi nghĩ thoát khỏi bóng tối Ngục Tù dễ vậy sao?",
+                "|-1|Hãy xem sức mạnh khiên năng lượng của ta!"},
+            new String[]{"|-1|Tạm thời rút lui... Thí nghiệm chưa kết thúc đâu!"},
+            REST_15_M
+    );
+
+    public static final BossData GOKU_SANTA = new BossData(
+            "Goku Santa",
+            ConstPlayer.TRAI_DAT,
+            new short[]{1344, 1345, 1346, -1, -1, -1},
+            50_000,
+            new int[]{500_000_000},
+            new int[]{105, 106, 107},
+            new int[][]{
+                {Skill.DRAGON, 7, 100},
+                {Skill.KAMEJOKO, 7, 1500},
+                {Skill.TAI_TAO_NANG_LUONG, 7, 300000}},
+            new String[]{"|-1|Ho ho ho! Chúc mừng Giáng Sinh!",
+                "|-1|Ai đánh bại ta sẽ nhận được quà Noel đặc biệt!"},
+            new String[]{"|-1|Lạnh quá nhưng tinh thần vẫn rực cháy!",
+                "|-1|Tới đây thử sức với Goku Santa nào!"},
+            new String[]{"|-1|Chúc các ngươi mùa Noel vui vẻ!"},
+            REST_10_M
+    );
+
+    public static final BossData CHI_CHI_TUAN_LOC = new BossData(
+            "Chi Chi Tuần Lộc",
+            ConstPlayer.TRAI_DAT,
+            new short[]{1350, 1351, 1352, -1, -1, -1},
+            45_000,
+            new int[]{450_000_000},
+            new int[]{105, 106, 107},
+            new int[][]{
+                {Skill.DRAGON, 7, 100},
+                {Skill.MASENKO, 7, 1500},
+                {Skill.TAI_TAO_NANG_LUONG, 7, 300000}},
+            new String[]{"|-1|Giáng Sinh an lành! Ta mang quà tới đây!",
+                "|-1|Đừng nghĩ tuần lộc dễ bắt nạt nhé!"},
+            new String[]{"|-1|Lấy hết sức ra đi!",
+                "|-1|Quà Noel chỉ dành cho chiến binh xứng đáng!"},
+            new String[]{"|-1|Hẹn gặp lại vào mùa Giáng Sinh năm sau!"},
+            REST_10_M
+    );
+
+    public static final BossData THO_DAI_CA_BOSS = new BossData(
+            "Thỏ Đại Ca",
+            ConstPlayer.TRAI_DAT,
+            new short[]{403, 404, 405, -1, -1, -1},
+            20_000,
+            new int[]{200_000_000},
+            new int[]{0, 5, 7, 14},
+            new int[][]{
+                {Skill.DRAGON, 7, 100},
+                {Skill.GALICK, 7, 500},
+                {Skill.TAI_TAO_NANG_LUONG, 7, 300000}},
+            new String[]{"|-1|Ta là Thỏ Đại Ca! Trung Thu này ta sẽ quậy tưng bừng!",
+                "|-1|Dám động vào củ cà rốt của ta à?"},
+            new String[]{"|-1|Chạy đâu cho thoát khỏi Thỏ Đại Ca!",
+                "|-1|Mau giao bánh Trung Thu ra đây!"},
+            new String[]{"|-1|Ta... ta thua rồi! Trả lại bánh Trung Thu đây!"},
+            REST_10_M
+    );
+
+    public static final BossData TUONG_GIU_THANH = new BossData(
+            "Tướng Giữ Thành",
+            ConstPlayer.XAYDA,
+            new short[]{712, 713, 714, -1, -1, -1},
+            60_000,
+            new int[]{500_000_000},
+            new int[]{184},
+            new int[][]{
+                {Skill.GALICK, 7, 100},
+                {Skill.ANTOMIC, 7, 1500},
+                {Skill.KHIEN_NANG_LUONG, 7, 240000}},
+            new String[]{"|-1|Không kẻ nào được phép vượt qua Thành cổ 2!"},
+            new String[]{"|-1|Ngươi nghĩ có thể giải cứu Mị Nương sao?",
+                "|-1|Chịu thua trước sức mạnh hộ thành đi!"},
+            new String[]{"|-1|Cổng Đấu trường Thành cổ... đã mở..."},
+            AppearType.CALL_BY_ANOTHER
+    );
+
+    public static final BossData CHUA_TE_THANH_CO = new BossData(
+            "Chúa Tể Thành Cổ",
+            ConstPlayer.XAYDA,
+            new short[]{1659, 1660, 1661, -1, -1, -1},
+            120_000,
+            new int[]{1_500_000_000},
+            new int[]{185},
+            new int[][]{
+                {Skill.GALICK, 7, 100},
+                {Skill.KAMEJOKO, 7, 1500},
+                {Skill.LIEN_HOAN, 7, 5000},
+                {Skill.KHIEN_NANG_LUONG, 7, 240000},
+                {Skill.THAI_DUONG_HA_SAN, 7, 180000}},
+            new String[]{"|-1|Ta là Chúa Tể Thành Cổ! Hãy quỳ xuống trước mặt ta!",
+                "|-2|Đứng trên võ đài để tránh nước dâng và tấn công hắn!"},
+            new String[]{"|-1|Dòng nước lũ sẽ nhấn chìm tất cả các ngươi!",
+                "|-1|Mị Nương thuộc về Thành cổ này!"},
+            new String[]{"|-1|Không thể nào... Thành cổ của ta..."},
+            AppearType.CALL_BY_ANOTHER
+    );
 }

@@ -284,6 +284,9 @@ public class UseItem {
                     case 11: //item bag
                         InventoryService.gI().itemBagToBody(pl, indexBag);
                         Service.gI().sendFlagBag(pl);
+                        if (item.template.id == 1100) {
+                            useChauHoaAnThit(pl);
+                        }
                         break;
                     case 25: {
                         InventoryService.gI().itemBagToBody(pl, indexBag);
@@ -841,6 +844,18 @@ public class UseItem {
                                 break;
                             case 648:
                                 UseItem.gI().NoelItemBox(pl, item);
+                                break;
+                            case 1701:
+                                UseItem.gI().openHopBanhTrungThuDacBiet(pl, item);
+                                break;
+                            case 737:
+                                UseItem.gI().openCapsuleTrungThu(pl, item);
+                                break;
+                            case 1747:
+                                UseItem.gI().openHopQuaBlackFriday(pl, item);
+                                break;
+                            case 1099:
+                                UseItem.gI().useChauHoaHongXanh(pl, item);
                                 break;
                             case 1171:
                                 UseItem.gI().ChuLunBox(pl, item);
@@ -2390,6 +2405,158 @@ public class UseItem {
             InventoryService.gI().sendItemBags(pl);
         }
 
+    }
+
+    public void openHopBanhTrungThuDacBiet(Player pl, Item item) {
+        if (InventoryService.gI().getCountEmptyBag(pl) < 1) {
+            Service.gI().sendThongBao(pl, "Hành trang đã đầy");
+            return;
+        }
+        int[] pool = {1697, 1700, 1025, 1188, 1202, Util.nextInt(467, 471), 457, Util.nextInt(1150, 1153)};
+        int rewardId = pool[Util.nextInt(0, pool.length - 1)];
+        Item reward = ItemService.gI().createNewItem((short) rewardId);
+        if (rewardId == 457) {
+            reward.quantity = Util.nextInt(2, 5);
+        } else if (rewardId >= 1150 && rewardId <= 1153) {
+            reward.quantity = Util.nextInt(1, 2);
+        } else if (rewardId == 1697 || rewardId == 1700) {
+            reward.itemOptions.add(new ItemOption(50, Util.nextInt(18, 26)));
+            reward.itemOptions.add(new ItemOption(77, Util.nextInt(18, 26)));
+            reward.itemOptions.add(new ItemOption(103, Util.nextInt(18, 26)));
+            reward.itemOptions.add(new ItemOption(14, Util.nextInt(5, 10)));
+            if (Util.isTrue(85, 100)) {
+                reward.itemOptions.add(new ItemOption(93, Util.nextInt(7, 30)));
+            }
+        } else {
+            reward.itemOptions.add(new ItemOption(50, Util.nextInt(8, 15)));
+            reward.itemOptions.add(new ItemOption(77, Util.nextInt(8, 15)));
+            reward.itemOptions.add(new ItemOption(103, Util.nextInt(8, 15)));
+            if (Util.isTrue(85, 100)) {
+                reward.itemOptions.add(new ItemOption(93, Util.nextInt(7, 15)));
+            }
+        }
+        InventoryService.gI().subQuantityItemsBag(pl, item, 1);
+        InventoryService.gI().addItemBag(pl, reward);
+        InventoryService.gI().sendItemBags(pl);
+        Service.gI().sendThongBao(pl, "Bạn nhận được " + reward.quantity + " " + reward.template.name + "!");
+    }
+
+    public void openCapsuleTrungThu(Player pl, Item item) {
+        if (InventoryService.gI().getCountEmptyBag(pl) < 1) {
+            Service.gI().sendThongBao(pl, "Hành trang đã đầy");
+            return;
+        }
+        int[] pool = {890, 891, 1313, 462, Util.nextInt(467, 471), 892, 893, 1304, 457};
+        int rewardId = pool[Util.nextInt(0, pool.length - 1)];
+        Item reward = ItemService.gI().createNewItem((short) rewardId);
+        if (rewardId == 462) {
+            reward.quantity = Util.nextInt(3, 5);
+        } else if (rewardId == 457) {
+            reward.quantity = Util.nextInt(1, 2);
+        } else if (rewardId == 890 || rewardId == 891 || rewardId == 1313) {
+            reward.quantity = Util.nextInt(1, 3);
+        } else if (rewardId >= 467 && rewardId <= 471) {
+            reward.itemOptions.add(new ItemOption(50, Util.nextInt(5, 10)));
+            reward.itemOptions.add(new ItemOption(77, Util.nextInt(5, 12)));
+            reward.itemOptions.add(new ItemOption(103, Util.nextInt(5, 12)));
+            reward.itemOptions.add(new ItemOption(93, Util.nextInt(3, 7)));
+        }
+        InventoryService.gI().subQuantityItemsBag(pl, item, 1);
+        InventoryService.gI().addItemBag(pl, reward);
+        InventoryService.gI().sendItemBags(pl);
+        Service.gI().sendThongBao(pl, "Bạn nhận được " + reward.quantity + " " + reward.template.name + "!");
+    }
+
+    public void openHopQuaBlackFriday(Player pl, Item item) {
+        if (InventoryService.gI().getCountEmptyBag(pl) < 1) {
+            Service.gI().sendThongBao(pl, "Hành trang đã đầy");
+            return;
+        }
+        int[] pool = {1746, 1748, 1749, 1456, 1457, 674, 457, Util.nextInt(1150, 1153), Util.nextInt(1066, 1070)};
+        int rewardId = pool[Util.nextInt(0, pool.length - 1)];
+        Item reward = ItemService.gI().createNewItem((short) rewardId);
+        if (rewardId == 457) {
+            reward.quantity = Util.nextInt(2, 5);
+        } else if (rewardId == 674) {
+            reward.quantity = 3;
+        } else if (rewardId >= 1066 && rewardId <= 1070) {
+            reward.quantity = Util.nextInt(2, 5);
+        } else if (rewardId >= 1150 && rewardId <= 1153) {
+            reward.quantity = Util.nextInt(1, 3);
+        } else if (rewardId == 1746) {
+            reward.itemOptions.add(new ItemOption(50, Util.nextInt(22, 30)));
+            reward.itemOptions.add(new ItemOption(77, Util.nextInt(22, 30)));
+            reward.itemOptions.add(new ItemOption(103, Util.nextInt(22, 30)));
+            reward.itemOptions.add(new ItemOption(14, Util.nextInt(5, 12)));
+            if (Util.isTrue(90, 100)) {
+                reward.itemOptions.add(new ItemOption(93, Util.nextInt(7, 30)));
+            }
+        } else {
+            reward.itemOptions.add(new ItemOption(50, Util.nextInt(10, 18)));
+            reward.itemOptions.add(new ItemOption(77, Util.nextInt(10, 18)));
+            reward.itemOptions.add(new ItemOption(103, Util.nextInt(10, 18)));
+            if (Util.isTrue(90, 100)) {
+                reward.itemOptions.add(new ItemOption(93, Util.nextInt(7, 15)));
+            }
+        }
+        InventoryService.gI().subQuantityItemsBag(pl, item, 1);
+        InventoryService.gI().addItemBag(pl, reward);
+        InventoryService.gI().sendItemBags(pl);
+        Service.gI().sendThongBao(pl, "Bạn nhận được " + reward.quantity + " " + reward.template.name + "!");
+    }
+
+    public void useChauHoaHongXanh(Player pl, Item item) {
+        if (InventoryService.gI().getCountEmptyBag(pl) < 1) {
+            Service.gI().sendThongBao(pl, "Hành trang đã đầy");
+            return;
+        }
+        int[] pool = {1101, 1102, 1100, 457, Util.nextInt(381, 384), Util.nextInt(1150, 1153), Util.nextInt(441, 447)};
+        int rewardId = pool[Util.nextInt(0, pool.length - 1)];
+        Item reward = ItemService.gI().createNewItem((short) rewardId);
+        if (rewardId == 1101 || (rewardId >= 381 && rewardId <= 384) || (rewardId >= 441 && rewardId <= 447)) {
+            reward.quantity = 2;
+            if (rewardId >= 441 && rewardId <= 443) {
+                reward.itemOptions.add(new ItemOption(rewardId - 346, 5));
+            } else if (rewardId >= 444 && rewardId <= 445) {
+                reward.itemOptions.add(new ItemOption(rewardId - 346, 3));
+            } else if (rewardId >= 446 && rewardId <= 447) {
+                reward.itemOptions.add(new ItemOption(rewardId - 346, 5));
+            }
+        } else if (rewardId == 457) {
+            reward.quantity = Util.nextInt(1, 3);
+        } else if (rewardId == 1100) {
+            reward.itemOptions.add(new ItemOption(50, Util.nextInt(5, 10)));
+            reward.itemOptions.add(new ItemOption(77, Util.nextInt(5, 10)));
+            reward.itemOptions.add(new ItemOption(103, Util.nextInt(5, 10)));
+            reward.itemOptions.add(new ItemOption(93, Util.nextInt(3, 7)));
+        }
+        InventoryService.gI().subQuantityItemsBag(pl, item, 1);
+        InventoryService.gI().addItemBag(pl, reward);
+        InventoryService.gI().sendItemBags(pl);
+        Service.gI().sendThongBao(pl, "Bạn đã mở Chậu hoa hồng xanh và nhận được " + reward.quantity + " " + reward.template.name + "!");
+    }
+
+    public void useChauHoaAnThit(Player pl) {
+        if (pl == null || pl.zone == null) {
+            return;
+        }
+        int bitten = 0;
+        List<Player> playersInZone = new ArrayList<>(pl.zone.players);
+        for (Player other : playersInZone) {
+            if (other != null && other.isPl() && !other.isDie() && other.id != pl.id && other.nPoint != null) {
+                long dmg = Math.max(1L, other.nPoint.hpMax / 20L);
+                if (other.nPoint.hp > 1) {
+                    long actualDmg = Math.min(dmg, other.nPoint.hp - 1);
+                    other.nPoint.subHP(actualDmg);
+                    PlayerService.gI().sendInfoHp(other);
+                    Service.gI().sendThongBao(other, "Bạn bị Chậu hoa ăn thịt của " + pl.name + " cắn mất 5% HP!");
+                    bitten++;
+                }
+            }
+        }
+        Service.gI().sendThongBao(pl, bitten > 0
+                ? "Chậu hoa ăn thịt đã cắn " + bitten + " người xung quanh!"
+                : "Bạn đã trang bị Chậu hoa ăn thịt!");
     }
 
     public void NoelItemBox(Player pl, Item item) {

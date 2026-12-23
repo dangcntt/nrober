@@ -46,14 +46,14 @@ public class Shenron_Event {
     public static final byte DRAGON_EVENT = 1;
 
     public long lastTimeShenronWait;
-    public static int timeResummonShenron = 60000;
+    public static int timeResummonShenron = 600_000;
     public static int timeShenronWait = 60000;
 
     public static final String SHENRONEVENT_SAY
-            = "Ta sẽ ban cho người 1 điều ước, ngươi có 5 phút, hãy chọn đi:\n1) Đổi skill 3, 4 đệ tử (có thể trùng skill trước đó).\n2) Thay đổi nội tại.\n3) Cải trang siêu thần HSD 90 ngày.\n4) Cải trang Black Gohan Rose HSD 90 ngày.";
+            = "Ta sẽ ban cho người 1 điều ước, ngươi có 5 phút, hãy chọn đi:\n1) Đổi skill 3, 4 đệ tử (có thể trùng skill trước đó).\n2) Thay đổi nội tại.\n3) Cải trang siêu thần HSD 90 ngày.\n4) Cải trang Black Gohan Rose HSD 90 ngày.\n5) Tăng 10% HP, KI, Sức đánh trong 30 phút.";
 
     public static final String[] SHENRON_WISHES
-            = new String[]{"Điều ước 1", "Điều ước 2", "Điều ước 3", "Điều ước 4"};
+            = new String[]{"Điều ước 1", "Điều ước 2", "Điều ước 3", "Điều ước 4", "Điều ước 5"};
 
     public boolean shenronLeave;
 
@@ -99,8 +99,14 @@ public class Shenron_Event {
         String wish = null;
         switch (player.idMark.getShenronType()) {
             case 0:
-                wish = SHENRON_WISHES[select];
+                if (select >= 0 && select < SHENRON_WISHES.length) {
+                    wish = SHENRON_WISHES[select];
+                }
                 break;
+        }
+        if (wish == null) {
+            sendBlackGokuhesShenron();
+            return;
         }
         NpcService.gI().createMenuRongThieng(player, ConstNpc.SHENRON_EVENT_CONFIRM, "Ngươi có chắc muốn ước?", wish, "Từ chối");
     }

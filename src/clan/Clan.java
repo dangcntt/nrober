@@ -19,6 +19,7 @@ import managers.TopKhiGasHuyDiet;
 import map.phoban.BanDoKhoBau;
 import map.phoban.SnakeWay;
 import map.phoban.DestronGas;
+import map.phoban.GiaiCuuMiNuong;
 import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
 import server.Manager;
@@ -75,6 +76,10 @@ public class Clan {
     public int timesPerDayKGHD;
     public long thoiGianHoanThanhKhiGas;
     public int levelDoneKhiGas;
+
+    public GiaiCuuMiNuong giaiCuuMiNuong;
+    public long lastTimeOpenGiaiCuuMiNuong;
+    public Player playerOpenGiaiCuuMiNuong;
 
     public long timeUpdateClan;
 

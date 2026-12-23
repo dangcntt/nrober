@@ -54,14 +54,16 @@
 
 ---
 
-## Phần 2 — LÀM ĐƯỢC NGAY TRÊN SERVER (Chờ Bạn Chỉ Đạo, 0 Chạm Client)
+## Phần 2 — TRẠNG THÁI SPRINT 2 (100% Server-side, 0 Chạm Client)
+
+> Tài liệu đối chiếu FE/Client Unity chi tiết: [`docs/FE_CLIENT_UNITY_PLAN.md`](./FE_CLIENT_UNITY_PLAN.md).
 
 | Mã | Hạng mục | Asset / Map sẵn có | Phạm vi công việc chính |
 |---|---|---|---|
-| `[S2-1]` | **Phó bản Giải cứu Mị Nương** | Đủ 100%: map `153, 183–185`, NPC `47` `GiuMaDauBo`, CT `860/1761`, Sơn Tinh/Thủy Tinh `1763/1764` | Tạo `GiaiCuuMiNuong` + `GiaiCuuMiNuongService`, 3 chặng (`183→184→185`), mở T7/CN tốn 50 Capsule Bang (≥5 thành viên), dâng nước 30s trên võ đài, đồng minh Sơn Tinh/Thủy Tinh |
-| `[S2-2]` | **Hoàn thiện sâu các Sự kiện** | Đủ 100% icon: Noel (72/72), Trung Thu (59/59), Black Friday (53/53), Halloween (44/44), 20/10 (26/26), 20/11 (37/37) | - **Noel:** NPC `78/79`, trừ Tất `649` khi nhặt `648`, Rồng Băng 5 điều ước + cooldown 10p, Boss Goku Santa/Chi Chi (map `105–107`), dắt tuần lộc `"ecec"`<br>- **Trung Thu:** NPC `41/69`, Boss Thỏ Đại Ca / Gogeta / Omega, đổi Pet, `UseItem` hộp `1701`/`737`, 2 bảng Top<br>- **Black Friday:** thêm `1747` & Set Goku Black<br>- **20/10 & 20/11:** đổi quà hoa hồng, danh hiệu `Gõ đầu trẻ` |
-| `[S2-3]` | **Boss & Danh hiệu trên Map có sẵn** | Map `154` (Bill), `155` (Ngục Tù), `84` (Siêu Thị), mảnh Oozaru `1791–1793`, `Bojack/Hatchiyack`, `data_badges` | - Boss **`SSJBroly`** (part `1705/1710`, map `154`) rơi mảnh Oozaru `1791–1793`<br>- Boss **`Fu`** gọi bóng `Bojack/Hatchiyack` + Danh hiệu **`Kẻ phá Ngục Tù`** tại `Whis.java` (map `155`)<br>- **`ToriBot.java`**: mở shop `THIEN_SU` / `OSIN` tại Siêu Thị (map `84`) |
-| `[S2-4]` | **Adapt Chuỗi Boss/Cơ chế lên Map sẵn có** | Map băng `108–110/152`, map `160–163/166/185`, mob `96 Janemba`, `SummonDragon` | - **Cereal:** Quân đoàn Heeters 4 boss đánh lượt + Rồng Cereal 2 sao (buff +50% SĐ/HP/KI 60p)<br>- **Red Ribbon:** Gamma 1–2 (`166`), Cell Max (`57/62/185`), Black Fide (`151/165`), CT mạnh dần theo thời gian/boss hạ<br>- **Cây Vũ Trụ:** Khe nứt Địa ngục theo giờ (Boss Janemba), Dark King Fu (khiên 3 hành tinh), Cây Đậu Vàng |
+| `[x] [S2-1]` | **Phó bản Giải cứu Mị Nương** | Đủ 100%: map `153, 183–185`, NPC `47` `GiuMaDauBo`, CT `860/1761`, Sơn Tinh/Thủy Tinh `1763/1764` | Tạo `GiaiCuuMiNuong` + `GiaiCuuMiNuongService`, 3 chặng (`183→184→185`), mở T7/CN tốn 50 Capsule Bang (≥5 thành viên), dâng nước 30s trên võ đài, đồng minh Sơn Tinh/Thủy Tinh |
+| `[x] [S2-2]` | **Hoàn thiện sâu các Sự kiện** | Đủ 100% icon: Noel (72/72), Trung Thu (59/59), Black Friday (53/53), Halloween (44/44), 20/10 (26/26), 20/11 (37/37) | - **Noel:** NPC `78/79`, trừ Tất `649` khi nhặt `648`, Rồng Băng 5 điều ước + cooldown 10p, Boss Goku Santa/Chi Chi (map `105–107`)<br>- **Trung Thu:** NPC `41/69`, Boss Thỏ Đại Ca, `UseItem` hộp `1701`/`737`<br>- **Black Friday:** `UseItem` `1747`<br>- **20/10:** `UseItem` `1099`/`1100` |
+| `[x] [S2-3]` | **Boss & Danh hiệu trên Map có sẵn** | Map `154` (Bill), `155` (Ngục Tù), `84` (Siêu Thị), mảnh Oozaru `1791–1793`, `data_badges` | - Boss **`SSJBroly`** (part `1705/1710`, map `154`, 2 dạng) rơi mảnh Oozaru `1791–1793` + Thỏi vàng `457`<br>- Boss **`FuNgucTu`** (map `155`, khiên giảm 70% sát thương ở <50% HP) + Danh hiệu **`Kẻ phá Ngục Tù`** (`id=19`, `idEffect=217`) tại `Whis.java`<br>- **`ToriBot.java`**: mở shop `THIEN_SU` / `OSIN` tại Siêu Thị (map `84`), dùng được cả ngoài mùa VIP<br>- **`scripts/sprint2_db_patch.sql`**: waypoints `183→184→185`, NPC `74/78/41/79/69`, danh hiệu `19` |
+| `[ ] [S2-4]` | **Adapt Chuỗi Boss/Cơ chế lên Map sẵn có** | Map băng `108–110/152`, map `160–163/166/185`, mob `96 Janemba`, `SummonDragon` | - **Cereal:** Quân đoàn Heeters 4 boss đánh lượt + Rồng Cereal 2 sao (buff +50% SĐ/HP/KI 60p)<br>- **Red Ribbon:** Gamma 1–2 (`166`), Cell Max (`57/62/185`), Black Fide (`151/165`), CT mạnh dần theo thời gian/boss hạ<br>- **Cây Vũ Trụ:** Khe nứt Địa ngục theo giờ (Boss Janemba), Dark King Fu (khiên 3 hành tinh), Cây Đậu Vàng |
 
 ---
 

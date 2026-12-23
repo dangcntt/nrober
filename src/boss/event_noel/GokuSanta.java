@@ -1,0 +1,95 @@
+package boss.event_noel;
+
+import boss.Boss;
+import boss.BossID;
+import boss.BossesData;
+import static consts.BossType.CHRISTMAS_EVENT;
+import item.Item;
+import map.ItemMap;
+import player.Player;
+import services.EffectSkillService;
+import services.Service;
+import utils.Util;
+
+public class GokuSanta extends Boss {
+
+    private long st;
+
+    public GokuSanta() throws Exception {
+        super(CHRISTMAS_EVENT, BossID.GOKU_SANTA, BossesData.GOKU_SANTA);
+    }
+
+    @Override
+    public void reward(Player plKill) {
+        if (plKill == null || this.zone == null) {
+            return;
+        }
+        int yTop = this.zone.map.yPhysicInTop(this.location.x, this.location.y - 24);
+        ItemMap costume = new ItemMap(this.zone, 1424, 1, this.location.x, yTop, plKill.id);
+        costume.options.add(new Item.ItemOption(50, Util.nextInt(20, 28)));
+        costume.options.add(new Item.ItemOption(77, Util.nextInt(20, 28)));
+        costume.options.add(new Item.ItemOption(103, Util.nextInt(20, 28)));
+        costume.options.add(new Item.ItemOption(14, Util.nextInt(5, 10)));
+        if (Util.isTrue(90, 100)) {
+            costume.options.add(new Item.ItemOption(93, Util.nextInt(3, 15)));
+        }
+        Service.gI().dropItemMap(this.zone, costume);
+
+        int boxQty = Util.nextInt(1, 2);
+        ItemMap giftBox = new ItemMap(this.zone, 648, boxQty, this.location.x + 25, yTop, plKill.id);
+        Service.gI().dropItemMap(this.zone, giftBox);
+
+        int decorId = Util.nextInt(1459, 1463);
+        ItemMap decor = new ItemMap(this.zone, decorId, Util.nextInt(1, 2), this.location.x - 25, yTop, plKill.id);
+        Service.gI().dropItemMap(this.zone, decor);
+
+        if (Util.isTrue(50, 100)) {
+            ItemMap goldBar = new ItemMap(this.zone, 457, Util.nextInt(1, 3), this.location.x + 45, yTop, plKill.id);
+            Service.gI().dropItemMap(this.zone, goldBar);
+        }
+    }
+
+    @Override
+    public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
+        if (!this.isDie()) {
+            if (!piercing && Util.isTrue(this.nPoint.tlNeDon, 1000)) {
+                this.chat("Ho ho ho! Hụt rồi!");
+                return 0;
+            }
+            damage = this.nPoint.subDameInjureWithDeff(damage);
+            if (!piercing && effectSkill.isShielding) {
+                if (damage > nPoint.hpMax) {
+                    EffectSkillService.gI().breakShield(this);
+                }
+                damage = damage / 2;
+            }
+            long cap = Math.max(1L, this.nPoint.hpMax / 20);
+            if (!piercing && damage > cap) {
+                damage = cap;
+            }
+            this.nPoint.subHP(damage);
+            if (isDie()) {
+                this.setDie(plAtt);
+                die(plAtt);
+            }
+            return (int) damage;
+        }
+        return 0;
+    }
+
+    @Override
+    public void joinMap() {
+        super.joinMap();
+        st = System.currentTimeMillis();
+    }
+
+    @Override
+    public void autoLeaveMap() {
+        if (Util.canDoWithTime(st, 900000)) {
+            this.leaveMapNew();
+        }
+        if (this.zone != null && this.zone.getNumOfPlayers() > 0) {
+            st = System.currentTimeMillis();
+        }
+    }
+}
