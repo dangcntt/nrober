@@ -2074,6 +2074,271 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
             return true;
         }
 
+        // =====================================================================
+        // MODULE ANTI-DDOS & IP SHIELD (Game Port 14445 + Web L7 HTTP/HTTPS)
+        // =====================================================================
+        case 'ddos_status': {
+            $health = admin_bridge_health();
+            $game = [
+                'online' => !empty($health['online']),
+                'config' => [
+                    'enabled' => true,
+                    'max_per_ip' => 3,
+                    'max_global_connections' => 1500,
+                    'connect_window_sec' => 10,
+                    'max_connects_per_window' => 12,
+                    'max_packets_per_sec' => 120,
+                    'max_packet_bytes' => 16384,
+                    'handshake_timeout_ms' => 15000,
+                    'idle_timeout_ms' => 180000,
+                    'auto_ban_minutes' => 10,
+                    'os_firewall_block' => false,
+                ],
+                'stats' => [
+                    'active_connections' => 0,
+                    'unique_ips' => 0,
+                    'total_accepted' => 0,
+                    'blocked_connects' => 0,
+                    'blocked_packets' => 0,
+                    'malformed_packets' => 0,
+                    'auto_bans' => 0,
+                    'active_bans_count' => 0,
+                    'whitelist_count' => 0,
+                ],
+                'bans' => [],
+                'whitelist' => ['127.0.0.1', '::1'],
+                'top_ips' => [],
+                'recent_events' => [],
+            ];
+
+            if (!empty($health['online'])) {
+                $br = admin_bridge_call('ddos_status', [], 'GET', $currentUser);
+                if (admin_bridge_is_ok($br) && is_array($br['data'] ?? null)) {
+                    $d = $br['data'];
+                    if (is_array($d['config'] ?? null)) $game['config'] = array_merge($game['config'], $d['config']);
+                    if (is_array($d['stats'] ?? null)) $game['stats'] = array_merge($game['stats'], $d['stats']);
+                    if (is_array($d['bans'] ?? null)) $game['bans'] = $d['bans'];
+                    if (is_array($d['whitelist'] ?? null)) $game['whitelist'] = $d['whitelist'];
+                    if (is_array($d['top_ips'] ?? null)) $game['top_ips'] = $d['top_ips'];
+                    if (is_array($d['recent_events'] ?? null)) $game['recent_events'] = $d['recent_events'];
+                } else {
+                    $game['bridge_notice'] = (string)($br['message'] ?? 'Java Bridge chưa có endpoint ddos_status (cần rebuild jar bằng JDK 17).');
+                }
+            }
+
+            $rules = web_ddos_load_rules();
+            $now = time();
+            $webBans = [];
+            foreach ($rules['bans'] as $bip => $entry) {
+                $exp = (int)($entry['expires'] ?? 0);
+                $webBans[] = [
+                    'ip' => (string)$bip,
+                    'reason' => (string)($entry['reason'] ?? 'Flood L7'),
+                    'permanent' => $exp <= 0,
+                    'banned_at' => date('Y-m-d H:i:s', (int)($entry['banned_at'] ?? $now)),
+                    'expires_at' => $exp <= 0 ? 'Vĩnh viễn' : date('Y-m-d H:i:s', $exp),
+                    'remaining_sec' => $exp <= 0 ? -1 : max(0, $exp - $now),
+                ];
+            }
+
+            $webShield = [
+                'enabled' => !empty($rules['enabled']),
+                'get_limit_10s' => (int)$rules['get_limit_10s'],
+                'post_limit_60s' => (int)$rules['post_limit_60s'],
+                'ban_seconds' => (int)$rules['ban_seconds'],
+                'whitelist' => array_values($rules['whitelist']),
+                'bans' => $webBans,
+                'stats' => [
+                    'blocked_429' => (int)($rules['stats']['blocked_429'] ?? 0),
+                    'blocked_ban' => (int)($rules['stats']['blocked_ban'] ?? 0),
+                    'active_bans_count' => count($webBans),
+                ],
+                'recent_events' => $rules['stats']['recent_events'] ?? [],
+            ];
+
+            admin_json_response([
+                'ok' => true,
+                'admin_ip' => get_client_ip(),
+                'bridge' => $health,
+                'game' => $game,
+                'web' => $webShield,
+            ]);
+            return true;
+        }
+
+        case 'ddos_config': {
+            admin_ops_require_post($method);
+
+            // 1. Update Web L7 rules
+            $rules = web_ddos_load_rules();
+            if (array_key_exists('web_enabled', $in)) {
+                $rules['enabled'] = !empty($in['web_enabled']);
+            }
+            if (isset($in['web_get_limit_10s'])) {
+                $rules['get_limit_10s'] = max(5, min(2000, (int)$in['web_get_limit_10s']));
+            }
+            if (isset($in['web_post_limit_60s'])) {
+                $rules['post_limit_60s'] = max(3, min(500, (int)$in['web_post_limit_60s']));
+            }
+            if (isset($in['web_ban_seconds'])) {
+                $rules['ban_seconds'] = max(10, min(86400, (int)$in['web_ban_seconds']));
+            }
+            web_ddos_append_event($rules, 'WEB_CONFIG', get_client_ip(), 'Cap nhat cau hinh Web L7 Shield');
+            web_ddos_save_rules($rules);
+
+            // 2. Update Game Shield via Live Bridge if online
+            $gamePayload = [
+                'enabled' => !empty($in['enabled']),
+                'max_per_ip' => max(1, min(500, (int)($in['max_per_ip'] ?? 3))),
+                'max_global_connections' => max(20, min(50000, (int)($in['max_global_connections'] ?? 1500))),
+                'connect_window_sec' => max(1, min(300, (int)($in['connect_window_sec'] ?? 10))),
+                'max_connects_per_window' => max(2, min(5000, (int)($in['max_connects_per_window'] ?? 12))),
+                'max_packets_per_sec' => max(10, min(5000, (int)($in['max_packets_per_sec'] ?? 120))),
+                'max_packet_bytes' => max(1024, min(131072, (int)($in['max_packet_bytes'] ?? 16384))),
+                'handshake_timeout_ms' => max(3000, min(120000, (int)($in['handshake_timeout_ms'] ?? 15000))),
+                'idle_timeout_ms' => max(30000, min(1800000, (int)($in['idle_timeout_ms'] ?? 180000))),
+                'auto_ban_minutes' => max(1, min(1440, (int)($in['auto_ban_minutes'] ?? 10))),
+                'os_firewall_block' => !empty($in['os_firewall_block']),
+            ];
+
+            $health = admin_bridge_health();
+            $gameMsg = 'Chưa đồng bộ Game (Bridge offline).';
+            if (!empty($health['online'])) {
+                $br = admin_bridge_call('ddos_config', $gamePayload, 'POST', $currentUser);
+                if (admin_bridge_is_ok($br)) {
+                    $gameMsg = 'Đã áp dụng nóng lên Game Server.';
+                } else {
+                    $gameMsg = 'Game Bridge báo: ' . (string)($br['message'] ?? 'Không hỗ trợ.');
+                }
+            }
+
+            admin_audit_log($actor, 'ddos', 'Cập nhật cấu hình Chống DDoS (Web + Game). ' . $gameMsg);
+            admin_json_response([
+                'ok' => true,
+                'message' => 'Đã lưu cấu hình Web L7 Shield. ' . $gameMsg,
+            ]);
+            return true;
+        }
+
+        case 'ddos_ban_ip': {
+            admin_ops_require_post($method);
+            $ip = web_ddos_normalize_ip((string)($in['ip'] ?? ''));
+            if ($ip === '') {
+                admin_json_response(['ok' => false, 'message' => 'Địa chỉ IP không hợp lệ.'], 422);
+            }
+            $minutes = isset($in['minutes']) ? (int)$in['minutes'] : 10;
+            $reason = trim((string)($in['reason'] ?? 'Ban thủ công từ Web Admin'));
+            $scope = strtolower(trim((string)($in['scope'] ?? 'both')));
+            if (!in_array($scope, ['both', 'game', 'web'], true)) {
+                $scope = 'both';
+            }
+
+            $parts = [];
+            if ($scope === 'both' || $scope === 'web') {
+                if (web_ddos_ban_ip($ip, $minutes, $reason)) {
+                    $parts[] = 'Web L7';
+                } else {
+                    $parts[] = 'Web (bị bỏ qua do Whitelist)';
+                }
+            }
+            if ($scope === 'both' || $scope === 'game') {
+                $health = admin_bridge_health();
+                if (!empty($health['online'])) {
+                    $br = admin_bridge_call('ddos_ban_ip', [
+                        'ip' => $ip,
+                        'minutes' => $minutes,
+                        'reason' => $reason,
+                    ], 'POST', $currentUser);
+                    if (admin_bridge_is_ok($br)) {
+                        $parts[] = 'Game Server';
+                    } else {
+                        $parts[] = 'Game (' . (string)($br['message'] ?? 'lỗi') . ')';
+                    }
+                } else {
+                    $parts[] = 'Game (Bridge offline)';
+                }
+            }
+
+            $dur = $minutes <= 0 ? 'vĩnh viễn' : ($minutes . ' phút');
+            $msg = "Đã xử lý ban IP {$ip} ({$dur}): " . implode(' + ', $parts) . '.';
+            admin_audit_log($actor, 'ddos', $msg);
+            admin_json_response(['ok' => true, 'message' => $msg]);
+            return true;
+        }
+
+        case 'ddos_unban_ip': {
+            admin_ops_require_post($method);
+            $ip = web_ddos_normalize_ip((string)($in['ip'] ?? ''));
+            if ($ip === '') {
+                admin_json_response(['ok' => false, 'message' => 'Địa chỉ IP không hợp lệ.'], 422);
+            }
+            $scope = strtolower(trim((string)($in['scope'] ?? 'both')));
+            if ($scope === 'both' || $scope === 'web') {
+                web_ddos_unban_ip($ip);
+            }
+            if ($scope === 'both' || $scope === 'game') {
+                $health = admin_bridge_health();
+                if (!empty($health['online'])) {
+                    admin_bridge_call('ddos_unban_ip', ['ip' => $ip], 'POST', $currentUser);
+                }
+            }
+            $msg = "Đã gỡ ban IP {$ip}.";
+            admin_audit_log($actor, 'ddos', $msg);
+            admin_json_response(['ok' => true, 'message' => $msg]);
+            return true;
+        }
+
+        case 'ddos_whitelist_add': {
+            admin_ops_require_post($method);
+            $ip = web_ddos_normalize_ip((string)($in['ip'] ?? ''));
+            if ($ip === '') {
+                admin_json_response(['ok' => false, 'message' => 'Địa chỉ IP không hợp lệ.'], 422);
+            }
+            web_ddos_whitelist_add($ip);
+            $health = admin_bridge_health();
+            if (!empty($health['online'])) {
+                admin_bridge_call('ddos_whitelist_add', ['ip' => $ip], 'POST', $currentUser);
+            }
+            $msg = "Đã thêm {$ip} vào Whitelist (Web + Game).";
+            admin_audit_log($actor, 'ddos', $msg);
+            admin_json_response(['ok' => true, 'message' => $msg]);
+            return true;
+        }
+
+        case 'ddos_whitelist_remove': {
+            admin_ops_require_post($method);
+            $ip = web_ddos_normalize_ip((string)($in['ip'] ?? ''));
+            if ($ip === '' || $ip === '127.0.0.1' || $ip === '::1') {
+                admin_json_response(['ok' => false, 'message' => 'Không thể xóa IP mặc định (localhost).'], 422);
+            }
+            web_ddos_whitelist_remove($ip);
+            $health = admin_bridge_health();
+            if (!empty($health['online'])) {
+                admin_bridge_call('ddos_whitelist_remove', ['ip' => $ip], 'POST', $currentUser);
+            }
+            $msg = "Đã xóa {$ip} khỏi Whitelist.";
+            admin_audit_log($actor, 'ddos', $msg);
+            admin_json_response(['ok' => true, 'message' => $msg]);
+            return true;
+        }
+
+        case 'ddos_clear_bans': {
+            admin_ops_require_post($method);
+            $webCleared = web_ddos_clear_bans();
+            $gameCleared = 0;
+            $health = admin_bridge_health();
+            if (!empty($health['online'])) {
+                $br = admin_bridge_call('ddos_clear_bans', [], 'POST', $currentUser);
+                if (admin_bridge_is_ok($br)) {
+                    $gameCleared = 1;
+                }
+            }
+            $msg = "Đã xóa {$webCleared} IP ban tạm Web L7" . ($gameCleared ? ' và đã xóa ban tạm trên Game Server.' : '.');
+            admin_audit_log($actor, 'ddos', $msg);
+            admin_json_response(['ok' => true, 'message' => $msg]);
+            return true;
+        }
+
         default:
             return false;
     }

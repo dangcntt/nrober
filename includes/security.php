@@ -127,11 +127,377 @@ function verify_csrf(?string $token): bool
 
 function get_client_ip(): string
 {
-    $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
-    if (strlen($ip) > 45) {
-        $ip = substr($ip, 0, 45);
+    $candidates = [];
+    if (!empty($_SERVER['HTTP_CF_CONNECTING_IP'])) {
+        $candidates[] = trim((string)$_SERVER['HTTP_CF_CONNECTING_IP']);
+    }
+    if (!empty($_SERVER['HTTP_X_REAL_IP'])) {
+        $candidates[] = trim((string)$_SERVER['HTTP_X_REAL_IP']);
+    }
+    if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+        $parts = explode(',', (string)$_SERVER['HTTP_X_FORWARDED_FOR']);
+        if (!empty($parts[0])) {
+            $candidates[] = trim($parts[0]);
+        }
+    }
+    if (!empty($_SERVER['REMOTE_ADDR'])) {
+        $candidates[] = trim((string)$_SERVER['REMOTE_ADDR']);
+    }
+    foreach ($candidates as $cand) {
+        if (filter_var($cand, FILTER_VALIDATE_IP) !== false) {
+            return substr($cand, 0, 45);
+        }
+    }
+    return '127.0.0.1';
+}
+
+function web_ddos_normalize_ip(string $raw): string
+{
+    $ip = trim($raw);
+    if (strpos($ip, '::ffff:') === 0) {
+        $ip = substr($ip, 7);
+    }
+    if ($ip === '' || strlen($ip) > 45 || filter_var($ip, FILTER_VALIDATE_IP) === false) {
+        return '';
     }
     return $ip;
+}
+
+function web_ddos_dir(): string
+{
+    $dir = dirname(__DIR__) . '/admin/logs/ratelimit';
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0700, true);
+    }
+    return $dir;
+}
+
+function web_ddos_rules_file(): string
+{
+    $logDir = dirname(__DIR__) . '/admin/logs';
+    if (!is_dir($logDir)) {
+        @mkdir($logDir, 0700, true);
+    }
+    return $logDir . '/web_ddos_rules.json';
+}
+
+function web_ddos_default_rules(): array
+{
+    return [
+        'enabled' => true,
+        'get_limit_10s' => 60,
+        'post_limit_60s' => 15,
+        'ban_seconds' => 120,
+        'whitelist' => ['127.0.0.1', '::1'],
+        'bans' => [],
+        'stats' => [
+            'blocked_429' => 0,
+            'blocked_ban' => 0,
+            'recent_events' => [],
+        ],
+    ];
+}
+
+function web_ddos_load_rules(): array
+{
+    $defaults = web_ddos_default_rules();
+    $file = web_ddos_rules_file();
+    if (!is_file($file)) {
+        return $defaults;
+    }
+    $raw = @file_get_contents($file);
+    $data = json_decode((string)$raw, true);
+    if (!is_array($data)) {
+        return $defaults;
+    }
+    $rules = array_merge($defaults, $data);
+    $rules['enabled'] = !empty($rules['enabled']);
+    $rules['get_limit_10s'] = max(5, min(2000, (int)($rules['get_limit_10s'] ?? 60)));
+    $rules['post_limit_60s'] = max(3, min(500, (int)($rules['post_limit_60s'] ?? 15)));
+    $rules['ban_seconds'] = max(10, min(86400, (int)($rules['ban_seconds'] ?? 120)));
+
+    $wl = ['127.0.0.1', '::1'];
+    if (is_array($rules['whitelist'] ?? null)) {
+        foreach ($rules['whitelist'] as $wip) {
+            $nip = web_ddos_normalize_ip((string)$wip);
+            if ($nip !== '' && !in_array($nip, $wl, true)) {
+                $wl[] = $nip;
+            }
+        }
+    }
+    sort($wl);
+    $rules['whitelist'] = $wl;
+
+    $now = time();
+    $bans = [];
+    if (is_array($rules['bans'] ?? null)) {
+        foreach ($rules['bans'] as $ip => $entry) {
+            $nip = web_ddos_normalize_ip((string)$ip);
+            if ($nip === '' || in_array($nip, $wl, true) || !is_array($entry)) {
+                continue;
+            }
+            $exp = (int)($entry['expires'] ?? 0);
+            if ($exp > 0 && $now >= $exp) {
+                continue;
+            }
+            $bans[$nip] = [
+                'expires' => $exp,
+                'reason' => (string)($entry['reason'] ?? 'Flood L7'),
+                'banned_at' => (int)($entry['banned_at'] ?? $now),
+            ];
+        }
+    }
+    $rules['bans'] = $bans;
+
+    $stats = is_array($rules['stats'] ?? null) ? $rules['stats'] : [];
+    $rules['stats'] = [
+        'blocked_429' => max(0, (int)($stats['blocked_429'] ?? 0)),
+        'blocked_ban' => max(0, (int)($stats['blocked_ban'] ?? 0)),
+        'recent_events' => is_array($stats['recent_events'] ?? null) ? array_slice($stats['recent_events'], 0, 40) : [],
+    ];
+    return $rules;
+}
+
+function web_ddos_save_rules(array $rules): bool
+{
+    $file = web_ddos_rules_file();
+    $json = json_encode($rules, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+    if ($json === false) {
+        return false;
+    }
+    return @file_put_contents($file, $json, LOCK_EX) !== false;
+}
+
+function web_ddos_append_event(array &$rules, string $type, string $ip, string $detail): void
+{
+    $events = $rules['stats']['recent_events'] ?? [];
+    if (!is_array($events)) {
+        $events = [];
+    }
+    array_unshift($events, [
+        'time' => date('Y-m-d H:i:s'),
+        'type' => $type,
+        'ip' => $ip,
+        'detail' => $detail,
+    ]);
+    $rules['stats']['recent_events'] = array_slice($events, 0, 40);
+}
+
+function web_ddos_ban_ip(string $rawIp, int $minutes = 10, string $reason = 'Manual ban (Web)'): bool
+{
+    $ip = web_ddos_normalize_ip($rawIp);
+    if ($ip === '') {
+        return false;
+    }
+    $rules = web_ddos_load_rules();
+    if (in_array($ip, $rules['whitelist'], true)) {
+        return false;
+    }
+    $now = time();
+    $expires = $minutes <= 0 ? 0 : ($now + ($minutes * 60));
+    $rules['bans'][$ip] = [
+        'expires' => $expires,
+        'reason' => trim($reason) !== '' ? trim($reason) : 'Manual ban (Web)',
+        'banned_at' => $now,
+    ];
+    web_ddos_append_event($rules, $minutes <= 0 ? 'WEB_BAN_PERM' : 'WEB_BAN_TEMP', $ip, $rules['bans'][$ip]['reason']);
+    return web_ddos_save_rules($rules);
+}
+
+function web_ddos_unban_ip(string $rawIp): bool
+{
+    $ip = web_ddos_normalize_ip($rawIp);
+    if ($ip === '') {
+        return false;
+    }
+    $rules = web_ddos_load_rules();
+    $existed = isset($rules['bans'][$ip]);
+    if ($existed) {
+        unset($rules['bans'][$ip]);
+        web_ddos_append_event($rules, 'WEB_UNBAN', $ip, 'Da go ban Web L7');
+        web_ddos_save_rules($rules);
+    }
+    $rlFile = web_ddos_dir() . '/' . hash('sha256', 'wrl|' . $ip) . '.json';
+    if (is_file($rlFile)) {
+        @unlink($rlFile);
+    }
+    return $existed;
+}
+
+function web_ddos_whitelist_add(string $rawIp): bool
+{
+    $ip = web_ddos_normalize_ip($rawIp);
+    if ($ip === '') {
+        return false;
+    }
+    $rules = web_ddos_load_rules();
+    if (!in_array($ip, $rules['whitelist'], true)) {
+        $rules['whitelist'][] = $ip;
+        sort($rules['whitelist']);
+    }
+    if (isset($rules['bans'][$ip])) {
+        unset($rules['bans'][$ip]);
+    }
+    web_ddos_append_event($rules, 'WEB_WL_ADD', $ip, 'Them Whitelist Web L7');
+    return web_ddos_save_rules($rules);
+}
+
+function web_ddos_whitelist_remove(string $rawIp): bool
+{
+    $ip = web_ddos_normalize_ip($rawIp);
+    if ($ip === '' || $ip === '127.0.0.1' || $ip === '::1') {
+        return false;
+    }
+    $rules = web_ddos_load_rules();
+    $idx = array_search($ip, $rules['whitelist'], true);
+    if ($idx === false) {
+        return false;
+    }
+    array_splice($rules['whitelist'], (int)$idx, 1);
+    web_ddos_append_event($rules, 'WEB_WL_DEL', $ip, 'Xoa Whitelist Web L7');
+    return web_ddos_save_rules($rules);
+}
+
+function web_ddos_clear_bans(): int
+{
+    $rules = web_ddos_load_rules();
+    $count = 0;
+    foreach ($rules['bans'] as $ip => $entry) {
+        if ((int)($entry['expires'] ?? 0) > 0) {
+            unset($rules['bans'][$ip]);
+            $count++;
+        }
+    }
+    if ($count > 0) {
+        web_ddos_append_event($rules, 'WEB_CLEAR_BANS', '-', 'Xoa ' . $count . ' ban tam Web L7');
+        web_ddos_save_rules($rules);
+    }
+    return $count;
+}
+
+function web_ddos_respond_429(int $retryAfter, string $reason): void
+{
+    if (!headers_sent()) {
+        http_response_code(429);
+        header('Retry-After: ' . max(1, $retryAfter));
+        header('Cache-Control: no-store, no-cache, must-revalidate');
+    }
+    $uri = (string)($_SERVER['REQUEST_URI'] ?? '');
+    $accept = strtolower((string)($_SERVER['HTTP_ACCEPT'] ?? ''));
+    $isApi = (strpos($uri, 'api') !== false && strpos($uri, '.php') !== false) || strpos($accept, 'application/json') !== false;
+    if ($isApi) {
+        if (!headers_sent()) {
+            header('Content-Type: application/json; charset=UTF-8');
+        }
+        echo json_encode([
+            'ok' => false,
+            'message' => 'Bạn thao tác quá nhanh. Vui lòng thử lại sau ' . max(1, $retryAfter) . ' giây.',
+            'reason' => $reason,
+        ], JSON_UNESCAPED_UNICODE);
+    } else {
+        if (!headers_sent()) {
+            header('Content-Type: text/html; charset=UTF-8');
+        }
+        echo '<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><title>429 - Bảo vệ chống DDoS</title>'
+            . '<style>body{font-family:system-ui,sans-serif;background:#1a1109;color:#fff4dc;display:grid;place-items:center;min-height:100vh;margin:0;padding:20px}'
+            . '.box{max-width:460px;background:#2b1b0e;border:2px solid #f59e0b;border-radius:14px;padding:24px;text-align:center}'
+            . 'h1{color:#fbbf24;margin:0 0 10px;font-size:22px}p{line-height:1.6;margin:6px 0;color:#f3dec0}</style></head>'
+            . '<body><div class="box"><h1>429 — Tạm giới hạn truy cập</h1>'
+            . '<p>Hệ thống chống DDoS phát hiện quá nhiều yêu cầu liên tục từ IP của bạn.</p>'
+            . '<p>Vui lòng chờ <strong>' . max(1, $retryAfter) . ' giây</strong> rồi tải lại trang.</p></div></body></html>';
+    }
+    exit;
+}
+
+/**
+ * Chặn HTTP Flood (Layer 7) TRƯỚC KHI chạm vào MySQL.
+ */
+function web_ddos_guard(?string $overrideIp = null, bool $returnResultInsteadOfExit = false): array
+{
+    if ($overrideIp === null && PHP_SAPI === 'cli') {
+        return ['blocked' => false, 'reason' => 'cli', 'retry_after' => 0];
+    }
+
+    $ip = $overrideIp !== null ? web_ddos_normalize_ip($overrideIp) : get_client_ip();
+    if ($ip === '') {
+        return ['blocked' => false, 'reason' => 'invalid_ip', 'retry_after' => 0];
+    }
+
+    $rules = web_ddos_load_rules();
+    if (empty($rules['enabled'])) {
+        return ['blocked' => false, 'reason' => 'disabled', 'retry_after' => 0];
+    }
+    if (in_array($ip, $rules['whitelist'], true)) {
+        return ['blocked' => false, 'reason' => 'whitelisted', 'retry_after' => 0];
+    }
+
+    $now = time();
+    if (isset($rules['bans'][$ip])) {
+        $exp = (int)($rules['bans'][$ip]['expires'] ?? 0);
+        $retry = $exp > 0 ? max(1, $exp - $now) : 3600;
+        $rules['stats']['blocked_ban'] = (int)($rules['stats']['blocked_ban'] ?? 0) + 1;
+        web_ddos_save_rules($rules);
+        if ($returnResultInsteadOfExit) {
+            return ['blocked' => true, 'reason' => 'banned', 'retry_after' => $retry];
+        }
+        web_ddos_respond_429($retry, 'banned');
+    }
+
+    $method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    $isPost = ($method === 'POST');
+    $rlFile = web_ddos_dir() . '/' . hash('sha256', 'wrl|' . $ip) . '.json';
+
+    $state = ['w10_start' => $now, 'w10_cnt' => 0, 'w60_start' => $now, 'w60_post' => 0];
+    if (is_file($rlFile)) {
+        $loaded = json_decode((string)@file_get_contents($rlFile), true);
+        if (is_array($loaded)) {
+            $state = array_merge($state, $loaded);
+        }
+    }
+
+    if (($now - (int)$state['w10_start']) >= 10) {
+        $state['w10_start'] = $now;
+        $state['w10_cnt'] = 0;
+    }
+    $state['w10_cnt'] = (int)$state['w10_cnt'] + 1;
+
+    if ($isPost) {
+        if (($now - (int)$state['w60_start']) >= 60) {
+            $state['w60_start'] = $now;
+            $state['w60_post'] = 0;
+        }
+        $state['w60_post'] = (int)$state['w60_post'] + 1;
+    }
+
+    @file_put_contents($rlFile, json_encode($state), LOCK_EX);
+
+    $getLimit = (int)$rules['get_limit_10s'];
+    $postLimit = (int)$rules['post_limit_60s'];
+    $banSec = (int)$rules['ban_seconds'];
+
+    $reason = '';
+    if ((int)$state['w10_cnt'] > $getLimit) {
+        $reason = 'GET/HTTP flood (' . (int)$state['w10_cnt'] . '/10s)';
+    } elseif ($isPost && (int)$state['w60_post'] > $postLimit) {
+        $reason = 'POST flood (' . (int)$state['w60_post'] . '/60s)';
+    }
+
+    if ($reason !== '') {
+        $rules['stats']['blocked_429'] = (int)($rules['stats']['blocked_429'] ?? 0) + 1;
+        $rules['bans'][$ip] = [
+            'expires' => $now + $banSec,
+            'reason' => $reason,
+            'banned_at' => $now,
+        ];
+        web_ddos_append_event($rules, 'WEB_AUTO_BAN', $ip, $reason . ' -> block ' . $banSec . 's');
+        web_ddos_save_rules($rules);
+        if ($returnResultInsteadOfExit) {
+            return ['blocked' => true, 'reason' => $reason, 'retry_after' => $banSec];
+        }
+        web_ddos_respond_429($banSec, $reason);
+    }
+
+    return ['blocked' => false, 'reason' => 'ok', 'retry_after' => 0];
 }
 
 function rate_limit_dir(): string

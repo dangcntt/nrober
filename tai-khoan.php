@@ -41,7 +41,6 @@ require __DIR__ . '/includes/portal_header.php';
         <div class="nro-panel-head">
           <h1 class="nro-panel-title">Hồ Sơ Chiến Binh - <?= e($currentUser['username']) ?></h1>
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-            <a class="nro-btn nro-btn-primary" href="nap-tien.php" style="padding:6px 12px;font-size:12.5px;">Nạp Tiền Tự Động (MoMo / VietQR)</a>
             <span class="planet-pill <?= (int)$currentUser['active'] === 1 ? 'planet-namek' : 'planet-saiyan' ?>">
               <?= (int)$currentUser['active'] === 1 ? 'Đã kích hoạt' : 'Chưa kích hoạt' ?>
             </span>

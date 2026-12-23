@@ -7,6 +7,7 @@
     bosses: 'Quản Lý Boss & Kéo Map',
     bots: 'Bot Ảo Live',
     ops: 'Vận Hành Server, Tỉ Giá & Bài Viết',
+    ddos: 'Chống DDoS & IP Shield',
     events: 'Sự Kiện & Danh Hiệu',
     push: 'Push Đồ Live',
     players: 'Nhân Vật & Túi Đồ',
@@ -15,7 +16,6 @@
     market: 'Chợ Ký Gửi & Nhật Ký Giao Dịch',
     scan: 'Quét & Thu Hồi Đồ Toàn Server',
     giftcodes: 'Quản Lý Giftcode',
-    topups: 'Nạp Tiền & Webhook Tự Động',
     shops: 'Cửa Hàng NPC Shop',
     maps: 'Dữ Liệu Bản Đồ (Map)',
     items: 'Vật Phẩm, Part & Head Avatar',
@@ -224,7 +224,6 @@
     if (view === 'players') loadPlayers();
     if (view === 'accounts') loadAccounts();
     if (view === 'giftcodes') { loadGiftcodes(); resolveGiftcodeJson(true); }
-    if (view === 'topups') loadTopups();
     if (view === 'logs') loadLogs();
     if (typeof viewLoaders[view] === 'function') {
       viewLoaders[view]();
@@ -2209,79 +2208,6 @@
     resetGcBuilder();
     resolveGiftcodeJson(true);
   });
-
-  // 7. TOPUPS & WEBHOOK
-  async function loadTopups() {
-    var status = document.getElementById('topupStatusFilter').value;
-    var q = document.getElementById('topupSearchInput').value.trim();
-    var data = await apiGet('topups_list', { status: status, q: q });
-    if (!data.ok) { toast(data.message || 'Lỗi tải giao dịch nạp', 'err'); return; }
-    var whEl = document.getElementById('topupWebhookUrl');
-    if (whEl) whEl.textContent = data.webhook_url || '';
-    var st = data.stats || {};
-    document.getElementById('topupStatsGrid').innerHTML = [
-      { label: 'Doanh thu hôm nay', val: fmt(st.today_amount) + 'đ', cls: 'is-accent' },
-      { label: 'Tổng doanh thu đã cộng', val: fmt(st.total_amount) + 'đ', cls: 'is-ok' },
-      { label: 'Giao dịch đã cộng', val: fmt(st.credited_count), cls: '' },
-      { label: 'Chờ duyệt thủ công', val: fmt(st.pending_count), cls: st.pending_count > 0 ? 'is-accent' : '' }
-    ].map(function (c) {
-      return '<div class="stat-card"><div class="stat-label">' + esc(c.label) + '</div><div class="stat-value ' + c.cls + '">' + esc(c.val) + '</div></div>';
-    }).join('');
-
-    var tb = document.getElementById('topupsTableBody');
-    var list = data.transfers || [];
-    if (!list.length) {
-      tb.innerHTML = '<tr><td colspan="9" class="empty-row">Chưa có giao dịch nạp nào.</td></tr>';
-      return;
-    }
-    tb.innerHTML = list.map(function (t) {
-      var credited = Number(t.is_credited) === 1;
-      var badge = credited
-        ? '<span class="badge badge-ok">' + esc(t.status) + '</span>'
-        : '<span class="badge badge-warn">' + esc(t.status) + '</span>';
-      var action = credited
-        ? '<span style="color:var(--ink-muted);font-size:12px;">Hoàn tất</span>'
-        : '<button type="button" class="btn btn-sm btn-primary" data-tu-approve="' + t.id + '">Duyệt cộng tay</button>';
-      return '<tr>'
-        + '<td class="num">#' + t.id + '</td>'
-        + '<td class="num" style="font-size:12px;">' + esc(t.transaction_id) + '</td>'
-        + '<td>' + esc(t.sender_bank_name || '') + '</td>'
-        + '<td><strong>' + esc(t.username || '—') + '</strong></td>'
-        + '<td class="col-num"><strong>' + fmt(t.amount) + 'đ</strong></td>'
-        + '<td style="max-width:220px;word-break:break-word;">' + esc(t.description || '') + '</td>'
-        + '<td>' + badge + '</td>'
-        + '<td class="num" style="font-size:12px;">' + esc(t.created_at) + '</td>'
-        + '<td>' + action + '</td></tr>';
-    }).join('');
-
-    tb.querySelectorAll('[data-tu-approve]').forEach(function (btn) {
-      btn.addEventListener('click', async function () {
-        var tid = Number(btn.dataset.tuApprove);
-        var accQ = prompt('Nhập Account ID hoặc username cần cộng tiền cho giao dịch #' + tid + ':');
-        if (!accQ || !accQ.trim()) return;
-        var res = await apiPost('topup_manual_approve', { transfer_id: tid, account_query: accQ.trim() });
-        toast(res.message || (res.ok ? 'Đã duyệt' : 'Lỗi duyệt'), res.ok ? 'ok' : 'err');
-        if (res.ok) loadTopups();
-      });
-    });
-  }
-
-  document.getElementById('btnTopupSearch').addEventListener('click', loadTopups);
-  document.getElementById('topupStatusFilter').addEventListener('change', loadTopups);
-
-  var simBtn = document.getElementById('btnSimTopup');
-  if (simBtn) {
-    simBtn.addEventListener('click', async function () {
-      var res = await apiPost('topup_sandbox_simulate', {
-        channel: document.getElementById('simChannel').value,
-        transaction_id: document.getElementById('simTxId').value.trim(),
-        amount: Number(document.getElementById('simAmount').value || 0),
-        description: document.getElementById('simDesc').value.trim()
-      });
-      toast(res.message || (res.ok ? 'Đã xử lý' : 'Lỗi giả lập'), res.ok ? (res.duplicate ? 'ok' : 'ok') : 'err');
-      loadTopups();
-    });
-  }
 
   // 8. AUDIT LOGS
   async function loadLogs() {

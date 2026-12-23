@@ -63,18 +63,6 @@ $ENV_PROFILES = [
         'JAVA_BRIDGE_URL' => 'http://127.0.0.1:18080',
         'JAVA_BRIDGE_SECRET' => 'NROBEAR_LIVE_BRIDGE_2026_K9X7Q2M4',
         'GAME_ICON_DIR' => dirname(__DIR__, 2) . '/data/icon',
-        // Cấu hình nạp tiền (Local cho phép Sandbox giả lập webhook)
-        'TOPUP_SANDBOX_ENABLED' => true,
-        'TOPUP_WEBHOOK_SECRET' => 'LOCAL_DEV_WEBHOOK_SECRET_2026',
-        'TOPUP_SYNTAX_PREFIX' => 'NROBEAR',
-        'TOPUP_MIN_AMOUNT' => 10000,
-        'TOPUP_PROMO_MULTIPLIER' => 1.0,
-        'TOPUP_BANK_ID' => 'MB',
-        'TOPUP_BANK_NAME' => 'MB Bank',
-        'TOPUP_BANK_ACCOUNT' => '0000000000',
-        'TOPUP_BANK_OWNER' => 'NGUYEN MINH DANG',
-        'TOPUP_MOMO_PHONE' => '0900000000',
-        'TOPUP_MOMO_OWNER' => 'NGUYEN MINH DANG',
     ],
     'prod' => [
         'DB_HOST' => '127.0.0.1',
@@ -89,18 +77,6 @@ $ENV_PROFILES = [
         'JAVA_BRIDGE_URL' => 'http://127.0.0.1:18080',
         'JAVA_BRIDGE_SECRET' => 'NROBEAR_LIVE_BRIDGE_2026_K9X7Q2M4',
         'GAME_ICON_DIR' => $__detectProdIconDir(),
-        // Cấu hình nạp tiền (Prod TẮT Sandbox, BẮT BUỘC đặt secret thật trong config.secret.php)
-        'TOPUP_SANDBOX_ENABLED' => false,
-        'TOPUP_WEBHOOK_SECRET' => 'CHANGE_ME_PROD_WEBHOOK_SECRET',
-        'TOPUP_SYNTAX_PREFIX' => 'NROBEAR',
-        'TOPUP_MIN_AMOUNT' => 10000,
-        'TOPUP_PROMO_MULTIPLIER' => 1.0,
-        'TOPUP_BANK_ID' => 'MB',
-        'TOPUP_BANK_NAME' => 'MB Bank',
-        'TOPUP_BANK_ACCOUNT' => '0000000000',
-        'TOPUP_BANK_OWNER' => 'NGUYEN MINH DANG',
-        'TOPUP_MOMO_PHONE' => '0900000000',
-        'TOPUP_MOMO_OWNER' => 'NGUYEN MINH DANG',
     ],
 ];
 
@@ -130,9 +106,9 @@ if (!defined('DB_CHARSET')) {
     define('DB_CHARSET', 'utf8mb4');
 }
 
-define('SERVER_NAME', 'NROBEAR');
+define('SERVER_NAME', 'Trả Thù Tuổi Thơ');
 define('SERVER_LIST', [
-    1 => 'NROBEAR - Server 1 (' . SERVER_PUBLIC_IP . ':' . SERVER_GAME_PORT . ')',
+    1 => 'Trả Thù Tuổi Thơ - Server 1 (' . SERVER_PUBLIC_IP . ':' . SERVER_GAME_PORT . ')',
 ]);
 
 // Tương thích với server Java (beardev.java & Service.java kiểm tra account.password trực tiếp)
@@ -161,8 +137,6 @@ define('VERSION_ANDROID_PLAY', '252');
 
 define('LINK_TAI_JAVA', 'https://wap2.gomobi.vn/game2/jar/116/1');
 define('VERSION_JAVA', '252');
-
-define('LINK_NAP_NGOC', 'nap-tien.php');
 
 // =========================================================================
 // LINK CỘNG ĐỒNG (Để trống '' nếu muốn ẩn nút đó trên web)

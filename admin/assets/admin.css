@@ -93,6 +93,23 @@ html, body {
   font-size: 16px;
 }
 
+.brand-mark-logo {
+  width: 44px;
+  height: 44px;
+  padding: 2px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.brand-mark-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
 .brand-title { font-weight: 800; font-size: 15px; line-height: 1.2; }
 .brand-sub { font-size: 11.5px; color: var(--ink-muted); }
 

@@ -2225,4 +2225,334 @@
   }
 
   CORE.registerViewLoader('ops', loadOps);
+
+  // =========================================================================
+  // 6. MODULE CHONG DDOS & IP SHIELD (Game Port 14445 + Web L7 HTTP/HTTPS)
+  // =========================================================================
+  var ddosState = { data: null };
+
+  function ensureDdosShell() {
+    var root = document.getElementById('view-ddos');
+    if (!root || root.dataset.ddosMounted === '1') return root;
+    root.dataset.ddosMounted = '1';
+    root.innerHTML = ''
+      + '<div id="ddosNotice"></div>'
+      + '<div class="kpi-grid" style="margin-bottom:14px;">'
+      + '  <div class="kpi-card"><div class="kpi-label">Socket Game đang mở</div><div id="ddosKpiActive" class="kpi-val num">0</div><div id="ddosKpiUnique" class="kpi-sub">0 IP duy nhất</div></div>'
+      + '  <div class="kpi-card"><div class="kpi-label">Game đã chặn (Conn / Pkt)</div><div id="ddosKpiGameBlocked" class="kpi-val num">0</div><div id="ddosKpiGameSub" class="kpi-sub">0 conn · 0 pkt · 0 rác</div></div>'
+      + '  <div class="kpi-card"><div class="kpi-label">Web L7 đã chặn (429)</div><div id="ddosKpiWebBlocked" class="kpi-val num">0</div><div id="ddosKpiWebSub" class="kpi-sub">Chặn trước MySQL</div></div>'
+      + '  <div class="kpi-card"><div class="kpi-label">IP đang bị Ban</div><div id="ddosKpiBans" class="kpi-val num">0</div><div id="ddosKpiWl" class="kpi-sub">0 IP Whitelist</div></div>'
+      + '</div>'
+      + '<div class="card" style="margin-bottom:14px;">'
+      + '  <div class="card-head">'
+      + '    <div><h2>Cấu hình Chống DDoS Nóng (Game Port 14445 &amp; Web L7)</h2></div>'
+      + '    <div class="toolbar">'
+      + '      <button type="button" id="btnDdosWlMe" class="btn btn-sm">+ Whitelist IP của tôi</button>'
+      + '      <button type="button" id="btnDdosReload" class="btn btn-sm">Tải lại</button>'
+      + '      <button type="button" id="btnDdosSaveCfg" class="btn btn-primary btn-sm">Lưu cấu hình nóng</button>'
+      + '    </div>'
+      + '  </div>'
+      + '  <div class="card-body">'
+      + '    <div class="split-2" style="gap:16px;">'
+      + '      <div style="border:1px solid var(--border);border-radius:10px;padding:12px;">'
+      + '        <div style="font-weight:700;margin-bottom:10px;">Lớp Game Server (TCP 14445)</div>'
+      + '        <div class="form-grid">'
+      + '          <label class="form-group" style="flex-direction:row;align-items:center;gap:8px;"><input type="checkbox" id="ddosGameEnabled" checked> <span>Bật Game Shield</span></label>'
+      + '          <label class="form-group" style="flex-direction:row;align-items:center;gap:8px;"><input type="checkbox" id="ddosOsFw"> <span>Chặn tầng Windows Firewall</span></label>'
+      + '          <div class="form-group"><label for="ddosMaxPerIp">Max kết nối / IP</label><input id="ddosMaxPerIp" class="input num" type="number" min="1" max="500" value="3"></div>'
+      + '          <div class="form-group"><label for="ddosMaxGlobal">Max tổng socket</label><input id="ddosMaxGlobal" class="input num" type="number" min="20" max="50000" value="1500"></div>'
+      + '          <div class="form-group"><label for="ddosConnWin">Cửa sổ kết nối (giây)</label><input id="ddosConnWin" class="input num" type="number" min="1" max="300" value="10"></div>'
+      + '          <div class="form-group"><label for="ddosMaxConnWin">Max kết nối / cửa sổ</label><input id="ddosMaxConnWin" class="input num" type="number" min="2" max="5000" value="12"></div>'
+      + '          <div class="form-group"><label for="ddosMaxPkt">Max gói tin / giây</label><input id="ddosMaxPkt" class="input num" type="number" min="10" max="5000" value="120"></div>'
+      + '          <div class="form-group"><label for="ddosMaxBytes">Max gói tin (bytes)</label><input id="ddosMaxBytes" class="input num" type="number" min="1024" max="131072" value="16384"></div>'
+      + '          <div class="form-group"><label for="ddosHandshake">Handshake timeout (ms)</label><input id="ddosHandshake" class="input num" type="number" min="3000" max="120000" value="15000"></div>'
+      + '          <div class="form-group"><label for="ddosAutoBanMin">Auto-Ban (phút)</label><input id="ddosAutoBanMin" class="input num" type="number" min="1" max="1440" value="10"></div>'
+      + '        </div>'
+      + '      </div>'
+      + '      <div style="border:1px solid var(--border);border-radius:10px;padding:12px;">'
+      + '        <div style="font-weight:700;margin-bottom:10px;">Lớp Web L7 Shield (HTTP / HTTPS — trước MySQL)</div>'
+      + '        <div class="form-grid">'
+      + '          <label class="form-group" style="flex-direction:row;align-items:center;gap:8px;grid-column:1 / -1;"><input type="checkbox" id="ddosWebEnabled" checked> <span>Bật Web L7 Rate Limit (trả 429 trước MySQL)</span></label>'
+      + '          <div class="form-group"><label for="ddosWebGet10">Max Request / 10 giây / IP</label><input id="ddosWebGet10" class="input num" type="number" min="5" max="2000" value="60"></div>'
+      + '          <div class="form-group"><label for="ddosWebPost60">Max POST / 60 giây / IP</label><input id="ddosWebPost60" class="input num" type="number" min="3" max="500" value="15"></div>'
+      + '          <div class="form-group"><label for="ddosWebBanSec">Thời gian chặn tạm (giây)</label><input id="ddosWebBanSec" class="input num" type="number" min="10" max="86400" value="120"></div>'
+      + '        </div>'
+      + '        <div style="margin-top:12px;font-size:12px;color:var(--muted);line-height:1.5;">'
+      + '          IP thật của bạn: <strong id="ddosMyIp" class="num">-</strong><br>'
+      + '          Tự nhận diện IP khách qua <code>CF-Connecting-IP</code>, <code>X-Real-IP</code>, <code>X-Forwarded-For</code> (tương thích vCloudDNS &amp; Cloudflare).'
+      + '        </div>'
+      + '      </div>'
+      + '    </div>'
+      + '  </div>'
+      + '</div>'
+      + '<div class="split-2" style="gap:14px;margin-bottom:14px;">'
+      + '  <div class="card">'
+      + '    <div class="card-head"><h2>Ban nhanh 1 IP</h2></div>'
+      + '    <div class="card-body">'
+      + '      <div class="form-grid">'
+      + '        <div class="form-group"><label for="ddosBanIp">Địa chỉ IP</label><input id="ddosBanIp" class="input num" placeholder="VD: 1.2.3.4"></div>'
+      + '        <div class="form-group"><label for="ddosBanMin">Thời hạn (phút, 0 = Vĩnh viễn)</label><input id="ddosBanMin" class="input num" type="number" min="0" value="30"></div>'
+      + '        <div class="form-group"><label for="ddosBanScope">Phạm vi</label><select id="ddosBanScope" class="select"><option value="both">Cả Game + Web</option><option value="game">Chỉ Game (14445)</option><option value="web">Chỉ Web (HTTP/HTTPS)</option></select></div>'
+      + '        <div class="form-group"><label for="ddosBanReason">Lý do</label><input id="ddosBanReason" class="input" value="Spam / DDoS"></div>'
+      + '      </div>'
+      + '      <div style="margin-top:10px;display:flex;justify-content:flex-end;">'
+      + '        <button type="button" id="btnDdosBanIp" class="btn btn-danger">Ban IP này</button>'
+      + '      </div>'
+      + '    </div>'
+      + '  </div>'
+      + '  <div class="card">'
+      + '    <div class="card-head"><h2>Whitelist IP được bảo vệ</h2></div>'
+      + '    <div class="card-body">'
+      + '      <div class="toolbar" style="margin-bottom:10px;">'
+      + '        <input id="ddosWlInput" class="input num" style="flex:1;" placeholder="Nhập IP Admin / tin cậy...">'
+      + '        <button type="button" id="btnDdosWlAdd" class="btn btn-ok">+ Thêm</button>'
+      + '      </div>'
+      + '      <div id="ddosWlList" style="display:flex;flex-wrap:wrap;gap:6px;"></div>'
+      + '    </div>'
+      + '  </div>'
+      + '</div>'
+      + '<div class="card" style="margin-bottom:14px;">'
+      + '  <div class="card-head">'
+      + '    <h2>Danh sách IP đang bị Ban</h2>'
+      + '    <button type="button" id="btnDdosClearBans" class="btn btn-sm">Xóa tất cả Ban tạm</button>'
+      + '  </div>'
+      + '  <div class="table-wrap"><table class="table"><thead><tr><th>Lớp</th><th>IP</th><th>Lý do</th><th>Hết hạn</th><th>Thao tác</th></tr></thead><tbody id="ddosBansBody"></tbody></table></div>'
+      + '</div>'
+      + '<div class="split-2" style="gap:14px;">'
+      + '  <div class="card">'
+      + '    <div class="card-head"><h2>Top IP đang kết nối Game</h2></div>'
+      + '    <div class="table-wrap"><table class="table"><thead><tr><th>IP</th><th class="col-num">Socket</th><th>Thao tác</th></tr></thead><tbody id="ddosTopIpsBody"></tbody></table></div>'
+      + '  </div>'
+      + '  <div class="card">'
+      + '    <div class="card-head"><h2>Nhật ký Chống DDoS Realtime</h2></div>'
+      + '    <div class="card-body" style="max-height:320px;overflow:auto;"><div id="ddosEventsList" class="log-list"></div></div>'
+      + '  </div>'
+      + '</div>';
+
+    document.getElementById('btnDdosReload').addEventListener('click', loadDdos);
+    document.getElementById('btnDdosSaveCfg').addEventListener('click', saveDdosConfig);
+    document.getElementById('btnDdosBanIp').addEventListener('click', banDdosIp);
+    document.getElementById('btnDdosWlAdd').addEventListener('click', function () {
+      var ip = (document.getElementById('ddosWlInput').value || '').trim();
+      if (!ip) { toast('Hãy nhập IP cần thêm Whitelist', 'err'); return; }
+      addDdosWhitelist(ip);
+    });
+    document.getElementById('btnDdosWlMe').addEventListener('click', function () {
+      var ip = (ddosState.data && ddosState.data.admin_ip) ? ddosState.data.admin_ip : '';
+      if (!ip) { toast('Chưa xác định được IP của bạn', 'err'); return; }
+      addDdosWhitelist(ip);
+    });
+    document.getElementById('btnDdosClearBans').addEventListener('click', async function () {
+      if (!window.confirm('Xóa toàn bộ các IP đang bị ban tạm (giữ lại ban vĩnh viễn)?')) return;
+      try {
+        var r = await apiPost('ddos_clear_bans', {});
+        toast(r.message || 'Đã xóa ban tạm', r.ok ? 'ok' : 'err');
+        loadDdos();
+      } catch (err) { toast(safeErr(err, 'Lỗi xóa ban tạm'), 'err'); }
+    });
+    return root;
+  }
+
+  async function saveDdosConfig() {
+    var payload = {
+      enabled: document.getElementById('ddosGameEnabled').checked,
+      os_firewall_block: document.getElementById('ddosOsFw').checked,
+      max_per_ip: Number(document.getElementById('ddosMaxPerIp').value || 3),
+      max_global_connections: Number(document.getElementById('ddosMaxGlobal').value || 1500),
+      connect_window_sec: Number(document.getElementById('ddosConnWin').value || 10),
+      max_connects_per_window: Number(document.getElementById('ddosMaxConnWin').value || 12),
+      max_packets_per_sec: Number(document.getElementById('ddosMaxPkt').value || 120),
+      max_packet_bytes: Number(document.getElementById('ddosMaxBytes').value || 16384),
+      handshake_timeout_ms: Number(document.getElementById('ddosHandshake').value || 15000),
+      auto_ban_minutes: Number(document.getElementById('ddosAutoBanMin').value || 10),
+      web_enabled: document.getElementById('ddosWebEnabled').checked,
+      web_get_limit_10s: Number(document.getElementById('ddosWebGet10').value || 60),
+      web_post_limit_60s: Number(document.getElementById('ddosWebPost60').value || 15),
+      web_ban_seconds: Number(document.getElementById('ddosWebBanSec').value || 120)
+    };
+    try {
+      var r = await apiPost('ddos_config', payload);
+      toast(r.message || 'Đã lưu cấu hình Anti-DDoS', r.ok ? 'ok' : 'err');
+      loadDdos();
+    } catch (err) { toast(safeErr(err, 'Lỗi lưu cấu hình Anti-DDoS'), 'err'); }
+  }
+
+  async function banDdosIp(overrideIp, overrideReason) {
+    var ip = (overrideIp !== undefined ? String(overrideIp) : (document.getElementById('ddosBanIp').value || '')).trim();
+    if (!ip) { toast('Hãy nhập IP cần Ban', 'err'); return; }
+    var minutes = Number(document.getElementById('ddosBanMin').value || 30);
+    var scope = document.getElementById('ddosBanScope').value || 'both';
+    var reason = (overrideReason !== undefined ? String(overrideReason) : (document.getElementById('ddosBanReason').value || 'Spam / DDoS')).trim();
+    try {
+      var r = await apiPost('ddos_ban_ip', { ip: ip, minutes: minutes, scope: scope, reason: reason });
+      toast(r.message || 'Đã ban IP', r.ok ? 'ok' : 'err');
+      if (r.ok && overrideIp === undefined) document.getElementById('ddosBanIp').value = '';
+      loadDdos();
+    } catch (err) { toast(safeErr(err, 'Lỗi ban IP'), 'err'); }
+  }
+
+  async function unbanDdosIp(ip, scope) {
+    try {
+      var r = await apiPost('ddos_unban_ip', { ip: ip, scope: scope || 'both' });
+      toast(r.message || 'Đã gỡ ban IP', r.ok ? 'ok' : 'err');
+      loadDdos();
+    } catch (err) { toast(safeErr(err, 'Lỗi gỡ ban IP'), 'err'); }
+  }
+
+  async function addDdosWhitelist(ip) {
+    try {
+      var r = await apiPost('ddos_whitelist_add', { ip: ip });
+      toast(r.message || 'Đã thêm Whitelist', r.ok ? 'ok' : 'err');
+      if (r.ok) document.getElementById('ddosWlInput').value = '';
+      loadDdos();
+    } catch (err) { toast(safeErr(err, 'Lỗi thêm Whitelist'), 'err'); }
+  }
+
+  async function removeDdosWhitelist(ip) {
+    try {
+      var r = await apiPost('ddos_whitelist_remove', { ip: ip });
+      toast(r.message || 'Đã xóa Whitelist', r.ok ? 'ok' : 'err');
+      loadDdos();
+    } catch (err) { toast(safeErr(err, 'Lỗi xóa Whitelist'), 'err'); }
+  }
+
+  async function loadDdos() {
+    ensureDdosShell();
+    try {
+      var data = await apiGet('ddos_status');
+      if (!data.ok) {
+        toast(data.message || 'Không tải được trạng thái Anti-DDoS', 'err');
+        return;
+      }
+      ddosState.data = data;
+      var g = data.game || {};
+      var gc = g.config || {};
+      var gs = g.stats || {};
+      var w = data.web || {};
+      var ws = w.stats || {};
+
+      var notice = document.getElementById('ddosNotice');
+      if (!g.online) {
+        notice.innerHTML = offlineBannerHtml('Java Game Bridge đang Offline', 'Lớp Web L7 Shield vẫn đang hoạt động. Bật Game Server (đã rebuild jar mới) để điều khiển lớp bảo vệ cổng 14445.');
+      } else if (g.bridge_notice) {
+        notice.innerHTML = offlineBannerHtml('Game Server cần cập nhật jar mới', g.bridge_notice);
+      } else {
+        notice.innerHTML = '';
+      }
+
+      document.getElementById('ddosMyIp').textContent = data.admin_ip || '-';
+      document.getElementById('ddosKpiActive').textContent = fmt(gs.active_connections || 0);
+      document.getElementById('ddosKpiUnique').textContent = fmt(gs.unique_ips || 0) + ' IP duy nhất';
+      var gBlocked = (gs.blocked_connects || 0) + (gs.blocked_packets || 0) + (gs.malformed_packets || 0);
+      document.getElementById('ddosKpiGameBlocked').textContent = fmt(gBlocked);
+      document.getElementById('ddosKpiGameSub').textContent = fmt(gs.blocked_connects || 0) + ' conn · ' + fmt(gs.blocked_packets || 0) + ' pkt · ' + fmt(gs.malformed_packets || 0) + ' rác';
+      document.getElementById('ddosKpiWebBlocked').textContent = fmt((ws.blocked_429 || 0) + (ws.blocked_ban || 0));
+      document.getElementById('ddosKpiWebSub').textContent = fmt(ws.blocked_429 || 0) + ' auto-429 · ' + fmt(ws.blocked_ban || 0) + ' từ ban';
+      document.getElementById('ddosKpiBans').textContent = fmt((gs.active_bans_count || 0) + (ws.active_bans_count || 0));
+
+      var mergedWl = [];
+      (w.whitelist || []).concat(g.whitelist || []).forEach(function (ip) {
+        if (mergedWl.indexOf(ip) === -1) mergedWl.push(ip);
+      });
+      mergedWl.sort();
+      document.getElementById('ddosKpiWl').textContent = fmt(mergedWl.length) + ' IP Whitelist';
+
+      // Populate config inputs
+      document.getElementById('ddosGameEnabled').checked = !!gc.enabled;
+      document.getElementById('ddosOsFw').checked = !!gc.os_firewall_block;
+      document.getElementById('ddosMaxPerIp').value = gc.max_per_ip != null ? gc.max_per_ip : 3;
+      document.getElementById('ddosMaxGlobal').value = gc.max_global_connections != null ? gc.max_global_connections : 1500;
+      document.getElementById('ddosConnWin').value = gc.connect_window_sec != null ? gc.connect_window_sec : 10;
+      document.getElementById('ddosMaxConnWin').value = gc.max_connects_per_window != null ? gc.max_connects_per_window : 12;
+      document.getElementById('ddosMaxPkt').value = gc.max_packets_per_sec != null ? gc.max_packets_per_sec : 120;
+      document.getElementById('ddosMaxBytes').value = gc.max_packet_bytes != null ? gc.max_packet_bytes : 16384;
+      document.getElementById('ddosHandshake').value = gc.handshake_timeout_ms != null ? gc.handshake_timeout_ms : 15000;
+      document.getElementById('ddosAutoBanMin').value = gc.auto_ban_minutes != null ? gc.auto_ban_minutes : 10;
+
+      document.getElementById('ddosWebEnabled').checked = !!w.enabled;
+      document.getElementById('ddosWebGet10').value = w.get_limit_10s != null ? w.get_limit_10s : 60;
+      document.getElementById('ddosWebPost60').value = w.post_limit_60s != null ? w.post_limit_60s : 15;
+      document.getElementById('ddosWebBanSec').value = w.ban_seconds != null ? w.ban_seconds : 120;
+
+      // Render Whitelist pills
+      var wlEl = document.getElementById('ddosWlList');
+      wlEl.innerHTML = mergedWl.map(function (ip) {
+        var isLocal = (ip === '127.0.0.1' || ip === '::1' || ip === '0:0:0:0:0:0:0:1');
+        return '<span class="badge" style="display:inline-flex;align-items:center;gap:6px;">'
+          + '<span class="num">' + esc(ip) + '</span>'
+          + (isLocal ? '' : '<button type="button" class="btn btn-sm" data-wl-del="' + esc(ip) + '" style="padding:0 5px;line-height:1.2;">×</button>')
+          + '</span>';
+      }).join('');
+      wlEl.querySelectorAll('[data-wl-del]').forEach(function (btn) {
+        btn.addEventListener('click', function () { removeDdosWhitelist(btn.dataset.wlDel); });
+      });
+
+      // Render bans table
+      var allBans = [];
+      (g.bans || []).forEach(function (b) { allBans.push({ scope: 'game', label: 'Game', data: b }); });
+      (w.bans || []).forEach(function (b) { allBans.push({ scope: 'web', label: 'Web', data: b }); });
+      var bansBody = document.getElementById('ddosBansBody');
+      if (!allBans.length) {
+        bansBody.innerHTML = '<tr><td colspan="5" class="empty-row">Chưa có IP nào đang bị ban.</td></tr>';
+      } else {
+        bansBody.innerHTML = allBans.map(function (row) {
+          var b = row.data;
+          return '<tr>'
+            + '<td><span class="badge">' + esc(row.label) + '</span></td>'
+            + '<td class="num"><strong>' + esc(b.ip) + '</strong></td>'
+            + '<td>' + esc(b.reason || '-') + '</td>'
+            + '<td class="num">' + esc(b.expires_at || '-') + '</td>'
+            + '<td><button type="button" class="btn btn-sm" data-unban-ip="' + esc(b.ip) + '" data-unban-scope="' + esc(row.scope) + '">Gỡ ban</button></td>'
+            + '</tr>';
+        }).join('');
+        bansBody.querySelectorAll('[data-unban-ip]').forEach(function (btn) {
+          btn.addEventListener('click', function () { unbanDdosIp(btn.dataset.unbanIp, btn.dataset.unbanScope); });
+        });
+      }
+
+      // Render Top IPs
+      var topBody = document.getElementById('ddosTopIpsBody');
+      var topIps = g.top_ips || [];
+      if (!topIps.length) {
+        topBody.innerHTML = '<tr><td colspan="3" class="empty-row">Chưa có kết nối Game nào.</td></tr>';
+      } else {
+        topBody.innerHTML = topIps.map(function (r) {
+          return '<tr>'
+            + '<td class="num">' + esc(r.ip) + (r.whitelisted ? ' <span class="badge">WL</span>' : '') + '</td>'
+            + '<td class="col-num num">' + fmt(r.connections || 0) + '</td>'
+            + '<td style="white-space:nowrap;">'
+            + (r.whitelisted ? '' : '<button type="button" class="btn btn-danger btn-sm" data-top-ban="' + esc(r.ip) + '">Ban</button> ')
+            + (r.whitelisted ? '' : '<button type="button" class="btn btn-sm" data-top-wl="' + esc(r.ip) + '">+WL</button>')
+            + '</td></tr>';
+        }).join('');
+        topBody.querySelectorAll('[data-top-ban]').forEach(function (btn) {
+          btn.addEventListener('click', function () { banDdosIp(btn.dataset.topBan, 'Ban từ Top IPs'); });
+        });
+        topBody.querySelectorAll('[data-top-wl]').forEach(function (btn) {
+          btn.addEventListener('click', function () { addDdosWhitelist(btn.dataset.topWl); });
+        });
+      }
+
+      // Render events
+      var evs = [];
+      (g.recent_events || []).forEach(function (e) { evs.push({ src: 'GAME', time: e.time, type: e.type, ip: e.ip, detail: e.detail }); });
+      (w.recent_events || []).forEach(function (e) { evs.push({ src: 'WEB', time: e.time, type: e.type, ip: e.ip, detail: e.detail }); });
+      evs.sort(function (a, b) { return String(b.time || '').localeCompare(String(a.time || '')); });
+      var evBox = document.getElementById('ddosEventsList');
+      if (!evs.length) {
+        evBox.innerHTML = '<div class="empty-row">Chưa có sự kiện chặn nào.</div>';
+      } else {
+        evBox.innerHTML = evs.slice(0, 60).map(function (e) {
+          return '<div class="log-item">'
+            + '<div class="log-meta"><span class="badge">' + esc(e.src) + ' · ' + esc(e.type) + '</span> <span class="num">' + esc(e.ip) + '</span> · ' + esc(e.time) + '</div>'
+            + '<div class="log-msg">' + esc(e.detail) + '</div>'
+            + '</div>';
+        }).join('');
+      }
+    } catch (err) {
+      toast(safeErr(err, 'Lỗi tải trạng thái Anti-DDoS'), 'err');
+    }
+  }
+
+  CORE.registerViewLoader('ddos', loadDdos);
 })();

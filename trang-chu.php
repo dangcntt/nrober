@@ -85,13 +85,6 @@ require __DIR__ . '/includes/portal_header.php';
                       </span>
                     </a>
                   <?php endif; ?>
-                  <a class="dl-tile is-highlight" href="<?= e(safe_url(LINK_NAP_NGOC)) ?>" target="_blank" rel="noopener noreferrer">
-                    <img src="images/napngoc.png" alt="Nạp Ngọc">
-                    <span class="dl-meta">
-                      <span class="dl-name">Nạp Ngọc</span>
-                      <span class="dl-ver">Cổng nạp chính thức</span>
-                    </span>
-                  </a>
                 </div>
               </div>
 

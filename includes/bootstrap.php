@@ -7,6 +7,7 @@ $rootDir = dirname(__DIR__);
 require_once $rootDir . '/config/config.php';
 require_once $rootDir . '/config/db.php';
 require_once $rootDir . '/includes/security.php';
+web_ddos_guard();
 require_once $rootDir . '/includes/auth.php';
 require_once $rootDir . '/includes/rankings.php';
 

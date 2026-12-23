@@ -57,12 +57,12 @@ if (!function_exists('nro_dragon_badge')) {
   <meta property="og:title" content="<?= e($pageTitle) ?>">
   <meta property="og:description" content="Game 7 Viên Ngọc Rồng trực tuyến trên PC và điện thoại.">
   <meta property="og:image" content="<?= e($__ogImageUrl) ?>">
-  <link rel="apple-touch-icon" href="<?= $assetPrefix ?>images/favicon-48x48.ico">
-  <link rel="icon" href="<?= $assetPrefix ?>images/favicon-48x48.ico" type="image/x-icon">
-  <link rel="shortcut icon" href="<?= $assetPrefix ?>images/favicon-48x48.ico" type="image/x-icon">
-  <link rel="icon" type="image/png" href="<?= $assetPrefix ?>images/favicon-32x32.png" sizes="32x32">
-  <link rel="icon" type="image/png" href="<?= $assetPrefix ?>images/favicon-64x64.png" sizes="64x64">
-  <link rel="icon" type="image/png" href="<?= $assetPrefix ?>images/favicon-128x128.png" sizes="128x128">
+  <link rel="apple-touch-icon" href="<?= $assetPrefix ?>images/favicon-128x128.png?v=2">
+  <link rel="icon" href="<?= $assetPrefix ?>images/favicon-48x48.ico?v=2" type="image/x-icon">
+  <link rel="shortcut icon" href="<?= $assetPrefix ?>images/favicon-48x48.ico?v=2" type="image/x-icon">
+  <link rel="icon" type="image/png" href="<?= $assetPrefix ?>images/favicon-32x32.png?v=2" sizes="32x32">
+  <link rel="icon" type="image/png" href="<?= $assetPrefix ?>images/favicon-64x64.png?v=2" sizes="64x64">
+  <link rel="icon" type="image/png" href="<?= $assetPrefix ?>images/favicon-128x128.png?v=2" sizes="128x128">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Bricolage+Grotesque:wght@600;700;800&family=Chakra+Petch:wght@600;700&display=swap" rel="stylesheet">
@@ -87,7 +87,7 @@ if (!function_exists('nro_dragon_badge')) {
   <div class="nro-portal-wrap">
     <div class="nro-logo-crown">
       <a class="nro-logo-link" href="<?= $assetPrefix ?>index.php" title="<?= e(SITE_TITLE) ?>">
-        <img class="nro-logo-img" src="<?= $assetPrefix ?>images/logo-trathutuoitho.gif" alt="<?= e(SITE_TITLE) ?>">
+        <img class="nro-logo-img" src="<?= $assetPrefix ?>images/logo-trathutuoitho.gif?v=2" alt="<?= e(SITE_TITLE) ?>">
       </a>
     </div>
 
@@ -96,7 +96,6 @@ if (!function_exists('nro_dragon_badge')) {
         <a class="nro-nav-item<?= $activeNav === 'home' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>trang-chu.php">Trang Chủ</a>
         <a class="nro-nav-item<?= $activeNav === 'intro' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>gioi-thieu.php">Giới Thiệu</a>
         <a class="nro-nav-item<?= $activeNav === 'ranking' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>bang-xep-hang.php">Bảng Xếp Hạng</a>
-        <a class="nro-nav-item<?= $activeNav === 'topup' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>nap-tien.php">Nạp Tiền</a>
         <a class="nro-nav-item<?= $activeNav === 'event' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>noel/index.php">Sự Kiện</a>
       </nav>
 
@@ -116,7 +115,6 @@ if (!function_exists('nro_dragon_badge')) {
         <a class="nro-nav-item<?= $activeNav === 'home' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>trang-chu.php">Trang Chủ</a>
         <a class="nro-nav-item<?= $activeNav === 'intro' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>gioi-thieu.php">Giới Thiệu</a>
         <a class="nro-nav-item<?= $activeNav === 'ranking' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>bang-xep-hang.php">Bảng Xếp Hạng</a>
-        <a class="nro-nav-item<?= $activeNav === 'topup' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>nap-tien.php">Nạp Tiền</a>
         <a class="nro-nav-item<?= $activeNav === 'event' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>noel/index.php">Sự Kiện</a>
       </div>
 

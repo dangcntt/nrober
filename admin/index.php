@@ -12,7 +12,8 @@ $adminId = (int)$currentUser['id'];
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Admin Control Center - <?= e(SERVER_NAME) ?></title>
-  <link rel="icon" href="../images/favicon-48x48.ico" type="image/x-icon">
+  <link rel="icon" href="../images/favicon-48x48.ico?v=2" type="image/x-icon">
+  <link rel="icon" type="image/png" href="../images/favicon-64x64.png?v=2" sizes="64x64">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Chakra+Petch:wght@600;700&display=swap" rel="stylesheet">
@@ -22,7 +23,7 @@ $adminId = (int)$currentUser['id'];
   <div class="app">
     <aside class="sidebar">
       <a class="brand" href="../trang-chu.php">
-        <div class="brand-mark">NR</div>
+        <div class="brand-mark brand-mark-logo"><img src="../images/logo-trathutuoitho.png?v=2" alt="<?= e(SERVER_NAME) ?>"></div>
         <div>
           <div class="brand-title"><?= e(SERVER_NAME) ?> Admin</div>
           <div class="brand-sub">Web Control Center</div>
@@ -47,6 +48,10 @@ $adminId = (int)$currentUser['id'];
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           <span>Vận Hành, Tỉ Giá &amp; Bài Viết</span>
         </button>
+        <button type="button" class="nav-btn" data-view="ddos">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+          <span>Chống DDoS &amp; IP Shield</span>
+        </button>
 
         <div class="nav-group-label">Người Chơi &amp; Kinh Tế</div>
         <button type="button" class="nav-btn" data-view="push">
@@ -68,10 +73,6 @@ $adminId = (int)$currentUser['id'];
         <button type="button" class="nav-btn" data-view="market">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
           <span>Chợ Ký Gửi &amp; Log GD</span>
-        </button>
-        <button type="button" class="nav-btn" data-view="topups">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-          <span>Nạp Tiền &amp; Webhook</span>
         </button>
         <button type="button" class="nav-btn" data-view="scan">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -693,98 +694,6 @@ $adminId = (int)$currentUser['id'];
           </div>
         </section>
 
-        <!-- 7. TOPUPS & WEBHOOK -->
-        <section id="view-topups" class="view-panel">
-          <div id="topupStatsGrid" class="stats-grid"></div>
-
-          <div class="grid-2">
-            <div class="card">
-              <div class="card-head">
-                <h2>Cấu hình &amp; Hướng dẫn kết nối Webhook</h2>
-                <span id="topupEnvBadge" class="badge badge-info">ENV: <?= strtoupper(e(APP_ENV)) ?></span>
-              </div>
-              <div class="card-body" style="display:flex;flex-direction:column;gap:10px;font-size:13px;">
-                <div><strong>Webhook URL (SePay / Casso / MacroDroid / Gmail):</strong><br><code id="topupWebhookUrl" style="word-break:break-all;color:#fde68a;"></code></div>
-                <div><strong>Header xác thực:</strong> <code>Authorization: Apikey &lt;TOPUP_WEBHOOK_SECRET&gt;</code> hoặc <code>X-Webhook-Secret: &lt;TOPUP_WEBHOOK_SECRET&gt;</code></div>
-                <div style="color:var(--ink-muted);line-height:1.55;">
-                  <strong>• SePay / Casso (VietQR Ngân hàng — Khuyên dùng):</strong> người chơi quét bằng <em>App MoMo hoặc bất kỳ App Ngân hàng nào</em>, hệ thống nhận JSON chuẩn tự bóc <code>NROBEAR&lt;id&gt;</code> và cộng tiền sau 2–5 giây.<br>
-                  <strong>• MoMo cá nhân (MacroDroid Android / Google Apps Script):</strong> gửi JSON <code>{"channel":"momo_macrodroid","raw_text":"&lt;nội dung thông báo MoMo&gt;","secret":"..."}</code>. Server tự lọc tiền vào, tách số tiền &amp; lời nhắn.
-                </div>
-              </div>
-            </div>
-
-            <?php if (TOPUP_SANDBOX_ENABLED): ?>
-            <div class="card">
-              <div class="card-head">
-                <h2>Sandbox Giả Lập Webhook (Chỉ bật ở Local)</h2>
-                <span class="badge badge-warn">Local Test</span>
-              </div>
-              <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
-                <div class="form-grid">
-                  <div class="form-group">
-                    <label for="simChannel">Kênh giả lập</label>
-                    <select id="simChannel" class="select">
-                      <option value="sepay">SePay / VietQR</option>
-                      <option value="momo">MoMo (MacroDroid raw text)</option>
-                    </select>
-                  </div>
-                  <div class="form-group">
-                    <label for="simTxId">Mã giao dịch (để trống tự sinh; nhập trùng để test chống cộng lặp)</label>
-                    <input id="simTxId" class="input num" placeholder="vd: TEST_GD_001">
-                  </div>
-                </div>
-                <div class="form-grid">
-                  <div class="form-group">
-                    <label for="simAmount">Số tiền (VNĐ)</label>
-                    <input id="simAmount" class="input num" type="number" min="0" value="50000">
-                  </div>
-                  <div class="form-group">
-                    <label for="simDesc">Nội dung CK / Thông báo MoMo</label>
-                    <input id="simDesc" class="input" value="NROBEAR<?= $adminId ?>">
-                  </div>
-                </div>
-                <div class="toolbar" style="justify-content:flex-end;">
-                  <button type="button" id="btnSimTopup" class="btn btn-primary">Bắn Webhook Giả Lập</button>
-                </div>
-              </div>
-            </div>
-            <?php endif; ?>
-          </div>
-
-          <div class="card">
-            <div class="card-head">
-              <h2>Lịch sử giao dịch nạp tiền (<code>bank_transfers</code>)</h2>
-              <div class="toolbar">
-                <select id="topupStatusFilter" class="select" style="width:170px;">
-                  <option value="">Tất cả trạng thái</option>
-                  <option value="credited">Đã cộng tiền</option>
-                  <option value="pending">Chờ duyệt tay</option>
-                </select>
-                <input id="topupSearchInput" class="input" style="width:220px;" placeholder="Tìm mã GD, username, ND...">
-                <button type="button" id="btnTopupSearch" class="btn btn-primary btn-sm">Lọc</button>
-              </div>
-            </div>
-            <div class="table-wrap">
-              <table class="table">
-                <thead>
-                  <tr>
-                    <th>ID</th>
-                    <th>Mã giao dịch</th>
-                    <th>Kênh</th>
-                    <th>Tài khoản</th>
-                    <th class="col-num">Số tiền</th>
-                    <th>Nội dung</th>
-                    <th>Trạng thái</th>
-                    <th>Thời gian</th>
-                    <th>Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody id="topupsTableBody"><tr><td colspan="9" class="empty-row">Đang tải...</td></tr></tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-
         <!-- 8. AUDIT LOGS -->
         <section id="view-logs" class="view-panel">
           <div class="card">
@@ -803,6 +712,7 @@ $adminId = (int)$currentUser['id'];
         <section id="view-clans" class="view-panel"></section>
         <section id="view-market" class="view-panel"></section>
         <section id="view-ops" class="view-panel"></section>
+        <section id="view-ddos" class="view-panel"></section>
 
         <!-- MODULAR DATA VIEWS (mounted by admin_data.js) -->
         <section id="view-shops" class="view-panel"></section>
