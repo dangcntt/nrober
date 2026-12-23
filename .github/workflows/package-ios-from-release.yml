@@ -12,30 +12,32 @@ jobs:
   package-ios-ipa:
     runs-on: macos-latest
     steps:
-      - name: Download Xcode project ZIP from GitHub Release
+      - name: Download Xcode project archive chunks from GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
           set -e
-          mkdir -p build/iOS/xcode
+          mkdir -p build/iOS/chunks build/iOS/xcode
           for attempt in 1 2 3 4 5; do
-            if gh release download "$TAG_NAME" --repo "${{ github.repository }}" --pattern "TraThuTuoiTho-iOS-Xcode.zip" --dir build/iOS --clobber; then
-              break
+            if gh release download "$TAG_NAME" --repo "${{ github.repository }}" --pattern "TraThuTuoiTho-iOS-Xcode.tar.gz.part*" --dir build/iOS/chunks --clobber; then
+              if ls build/iOS/chunks/TraThuTuoiTho-iOS-Xcode.tar.gz.part* >/dev/null 2>&1; then
+                break
+              fi
             fi
             echo "Attempt $attempt failed, retrying in 10s..."
             sleep 10
           done
-          test -f build/iOS/TraThuTuoiTho-iOS-Xcode.zip
-          ls -lh build/iOS/TraThuTuoiTho-iOS-Xcode.zip
+          ls -lh build/iOS/chunks/TraThuTuoiTho-iOS-Xcode.tar.gz.part*
 
-      - name: Unzip & prepare Xcode project permissions
+      - name: Extract archive & restore Unix executable permissions
         run: |
           set -e
-          unzip -q build/iOS/TraThuTuoiTho-iOS-Xcode.zip -d build/iOS/xcode
+          cat build/iOS/chunks/TraThuTuoiTho-iOS-Xcode.tar.gz.part* | tar -xzf - -C build/iOS/xcode
           find build/iOS/xcode -name "*.sh" -exec chmod +x {} +
-          if [ -f build/iOS/xcode/MapFileParser.sh ]; then
-            chmod +x build/iOS/xcode/MapFileParser.sh
+          chmod +x build/iOS/xcode/MapFileParser.sh build/iOS/xcode/process_symbols.sh build/iOS/xcode/usymtool build/iOS/xcode/usymtoolarm64 2>/dev/null || true
+          if [ -d build/iOS/xcode/Il2CppOutputProject ]; then
+            find build/iOS/xcode/Il2CppOutputProject -type f \( -name "il2cpp" -o -name "il2cpp-compile" -o -name "bee_backend" -o -name "UnityLinker" -o -name "*.dylib" -o -name "clang*" -o -name "ld*" \) -exec chmod +x {} + 2>/dev/null || true
           fi
           find build/iOS/xcode -maxdepth 3 -name "*.xcodeproj"
 
@@ -59,6 +61,10 @@ jobs:
           APP_PATH=$(find build/iOS/DerivedData/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
           test -n "$APP_PATH"
           echo "Found app bundle: $APP_PATH"
+          APP_NAME=$(basename "$APP_PATH" .app)
+          if [ -f "$APP_PATH/$APP_NAME" ]; then
+            file "$APP_PATH/$APP_NAME"
+          fi
           mkdir -p build/iOS/ipa_stage/Payload
           cp -R "$APP_PATH" build/iOS/ipa_stage/Payload/
           (cd build/iOS/ipa_stage && zip -qry ../TraThuTuoiTho-unsigned.ipa Payload)
