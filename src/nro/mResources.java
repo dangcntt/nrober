@@ -380,17 +380,17 @@ public class mResources {
    public static void a(byte var0) {
       switch (language) {
          case 0:
-            ServerListScreen.j = "http://ngocrongonline.com";
+            ServerListScreen.j = "https://trathutuoitho.online";
             LoginScr.j = mSystem.load("/mainImage/logo1.png");
             T1.load();
             break;
          case 1:
-            ServerListScreen.j = "http://world.teamobi.com";
+            ServerListScreen.j = "https://trathutuoitho.online";
             LoginScr.j = mSystem.load("/mainImage/logo1E.png");
             T2.load();
             break;
          case 2:
-            ServerListScreen.j = "http://dragonball.indonaga.com";
+            ServerListScreen.j = "https://trathutuoitho.online";
             LoginScr.j = mSystem.load("/mainImage/logo1E.png");
             T3.load();
       }

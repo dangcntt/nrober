@@ -1,7 +1,7 @@
 Manifest-Version: 1.0
-MIDlet-Vendor: zFox
+MIDlet-Vendor: Tra Thu Tuoi Tho
 MIDlet-Version: 2.3.7
-MIDlet-1: NRO237_v5,/icon.png,main.GameMidlet
+MIDlet-1: Tra Thu Tuoi Tho,/icon.png,main.GameMidlet
 MicroEdition-Configuration: CLDC-1.1
-MIDlet-Name: NRO237_v5
+MIDlet-Name: Tra Thu Tuoi Tho
 MicroEdition-Profile: MIDP-2.0

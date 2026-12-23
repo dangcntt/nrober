@@ -20,7 +20,7 @@ public final class ServerListScreen extends mScreen implements IActionListener {
    private Command[] x;
    private static Command cmdDeleteRMS;
    private int z;
-   private static String A = "Vũ trụ 1:dragon1.teamobi.com:14445:0,Vũ trụ 2:dragon2.teamobi.com:14445:0,Vũ trụ 3:dragon3.teamobi.com:14445:0,Vũ trụ 4:dragon4.teamobi.com:14445:0,Vũ trụ 5:dragon5.teamobi.com:14445:0,Vũ trụ 6:dragon6.teamobi.com:14445:0,Vũ trụ 7:dragon7.teamobi.com:14445:0,Vũ trụ 8:dragon10.teamobi.com:14446:0,Vũ trụ 9:dragon10.teamobi.com:14447:0,Vũ trụ 10:dragon10.teamobi.com:14445:0,Vũ trụ 11:dragon11.teamobi.com:14445:0,Võ đài liên vũ trụ:dragonwar.teamobi.com:20000:0,Universe 1:dragon.indonaga.com:14445:1,Naga:dragon.indonaga.com:14446:2,0,0";
+   private static String A = "Trả Thù Tuổi Thơ:163.227.231.243:14445:0,0,0";
    private static String B;
    private static String C;
    private static String D;
@@ -199,7 +199,7 @@ public final class ServerListScreen extends mScreen implements IActionListener {
 
             c = c;
             var7.writeByte(c);
-            Rms.saveRMS("NRlink", var6.toByteArray());
+            Rms.saveRMS("NRlinkTTT", var6.toByteArray());
             var7.close();
             SplashScr.e();
          } catch (Exception e) {
@@ -449,7 +449,7 @@ public final class ServerListScreen extends mScreen implements IActionListener {
 
    public static void loadIP() {
       byte[] var0;
-      if ((var0 = Rms.loadRMS("NRlink")) == null) {
+      if ((var0 = Rms.loadRMS("NRlinkTTT")) == null) {
          a(h);
       } else {
          ByteArrayInputStream var4 = new ByteArrayInputStream(var0);
@@ -860,7 +860,7 @@ public final class ServerListScreen extends mScreen implements IActionListener {
 
             var1.writeByte(c);
             var1.close();
-            Rms.saveRMS("NRlink", var0.toByteArray());
+            Rms.saveRMS("NRlinkTTT", var0.toByteArray());
          } catch (Exception var3) {
             var3.printStackTrace();
          }
@@ -911,10 +911,10 @@ public final class ServerListScreen extends mScreen implements IActionListener {
 
    static {
       B = A;
-      C = "Naga:dragon.indonaga.com:14446:2,2,0";
-      D = "Naga:52.74.230.22:14446:2,2,0";
-      E = "Universe 1:dragon.indonaga.com:14445:1,1,0";
-      F = "Universe 1:52.74.230.22:14445:1,1,0";
+      C = A;
+      D = A;
+      E = A;
+      F = A;
       h = B;
       m = new int[3];
       s = false;

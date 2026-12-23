@@ -8,7 +8,7 @@ import nro.SplashScr;
 import nro.TCanvas;
 
 public class GameMidlet extends MIDlet {
-   public static String IP = "112.213.94.23";
+   public static String IP = "163.227.231.243";
    public static int PORT = 14445;
    public static String IP2;
    public static int PORT2;
@@ -23,7 +23,7 @@ public class GameMidlet extends MIDlet {
    }
 
    public static void main(String[] args) {
-      System.out.println("Ngọc Rồng Online!");
+      System.out.println("Trả Thù Tuổi Thơ!");
    }
 
    protected void destroyApp(boolean arg0) {

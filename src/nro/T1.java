@@ -105,7 +105,7 @@ public final class T1 extends mResources {
       email = "Địa chỉ mail";
       acc = "TK";
       pwd = "MK";
-      am = "Để lấy lại mật khẩu, xin vui lòng vào website http://ngocrongonline.com/matkhau";
+      am = "Để lấy lại mật khẩu, xin vui lòng vào website https://trathutuoitho.online/matkhau";
       an = "Ngọc rồng";
       ao = "Nhân vật";
       ap = "Tài khoản";

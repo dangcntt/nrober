@@ -72,15 +72,15 @@ public final class MoneyCharge extends mScreen implements IActionListener {
 
       try {
          if (mResources.language == 0) {
-            GameMidlet.instance.platformRequest("http://ngocrongonline.com/");
+            GameMidlet.instance.platformRequest("https://trathutuoitho.online/");
          }
 
          if (mResources.language == 2) {
-            GameMidlet.instance.platformRequest("http://dragonball.indonaga.com/");
+            GameMidlet.instance.platformRequest("https://trathutuoitho.online/");
          }
 
          if (mResources.language == 1) {
-            GameMidlet.instance.platformRequest("http://world.teamobi.com/games-page-0.html");
+            GameMidlet.instance.platformRequest("https://trathutuoitho.online/");
             return;
          }
       } catch (Exception var2) {

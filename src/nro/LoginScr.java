@@ -495,7 +495,7 @@ public final class LoginScr extends mScreen implements IActionListener {
             return;
          case 1005:
             try {
-               GameMidlet.instance.platformRequest("http://ngocrongonline.com");
+               GameMidlet.instance.platformRequest("https://trathutuoitho.online");
                return;
             } catch (Exception var10) {
                var10.printStackTrace();

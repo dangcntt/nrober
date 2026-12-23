@@ -108,7 +108,7 @@ public final class T3 extends mResources {
       email = "Email";
       acc = "Acc";
       pwd = "Pwd";
-      am = "Untuk me-recover password harap kunjungi website http://ngocrongonline.com/matkhau";
+      am = "Untuk me-recover password harap kunjungi website https://trathutuoitho.online/matkhau";
       an = "Dragon Ball";
       ao = "Karakter";
       ap = "Account";

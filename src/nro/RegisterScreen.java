@@ -404,7 +404,7 @@ public final class RegisterScreen extends mScreen implements IActionListener {
             return;
          case 1005:
             try {
-               GameMidlet.instance.platformRequest("http://ngocrongonline.com");
+               GameMidlet.instance.platformRequest("https://trathutuoitho.online");
                return;
             } catch (Exception var7) {
                var7.printStackTrace();

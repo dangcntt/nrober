@@ -108,7 +108,7 @@ public final class T2 extends mResources {
       email = "Email";
       acc = "Acc";
       pwd = "Pwd";
-      am = "To recover password, please visit website http://ngocrongonline.com/matkhau";
+      am = "To recover password, please visit website https://trathutuoitho.online/matkhau";
       an = "Dragon Ball";
       ao = "Character";
       ap = "Account";

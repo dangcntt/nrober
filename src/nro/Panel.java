@@ -7844,7 +7844,7 @@ public final class Panel implements IActionListener, IChatable {
                break;
             case 4:
                if (mResources.language == 2) {
-                  String var1 = "http://dragonball.indonaga.com/coda/?username=" + GameCanvas.loginScr.tfUser.getText();
+                  String var1 = "https://trathutuoitho.online/";
                   this.hideNow();
 
                   try {

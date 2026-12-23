@@ -1,4 +1,5 @@
 /out/
+/Builds/
 .idea/workspace.xml
 *.log
-sources.txt
+sources*.txt
