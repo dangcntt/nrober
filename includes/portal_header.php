@@ -50,7 +50,7 @@ if (!function_exists('nro_dragon_badge')) {
   <?php
     $__reqPath = (string)(parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
     $__canonicalUrl = rtrim((string)SITE_BASE_URL, '/') . ($__reqPath[0] === '/' ? $__reqPath : ('/' . $__reqPath));
-    $__ogImageUrl = rtrim((string)SITE_BASE_URL, '/') . '/images/banerNoel.png';
+    $__ogImageUrl = rtrim((string)SITE_BASE_URL, '/') . '/images/logo-trathutuoitho.png';
   ?>
   <link rel="canonical" href="<?= e($__canonicalUrl) ?>">
   <meta property="og:url" content="<?= e($__canonicalUrl) ?>">
@@ -87,7 +87,7 @@ if (!function_exists('nro_dragon_badge')) {
   <div class="nro-portal-wrap">
     <div class="nro-logo-crown">
       <a class="nro-logo-link" href="<?= $assetPrefix ?>index.php" title="<?= e(SITE_TITLE) ?>">
-        <img class="nro-logo-img" src="<?= $assetPrefix ?>images/logoNoel.png" alt="<?= e(SITE_TITLE) ?>">
+        <img class="nro-logo-img" src="<?= $assetPrefix ?>images/logo-trathutuoitho.gif" alt="<?= e(SITE_TITLE) ?>">
       </a>
     </div>
 

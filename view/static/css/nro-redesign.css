@@ -251,7 +251,7 @@ body.snow-off .nro-snow-layer {
 /* Logo Crown centered over orange frame */
 .nro-logo-crown {
   text-align: center;
-  margin-bottom: -18px;
+  margin-bottom: -28px;
   position: relative;
   z-index: 20;
 }
@@ -267,8 +267,10 @@ body.snow-off .nro-snow-layer {
 }
 
 .nro-logo-img {
-  height: 92px;
+  height: 190px;
   width: auto;
+  max-width: 92vw;
+  object-fit: contain;
   margin: 0 auto;
   filter: drop-shadow(0 6px 12px rgba(58, 20, 0, 0.35));
 }
@@ -1832,7 +1834,7 @@ body.snow-off .nro-snow-layer {
   }
 
   .nro-logo-img {
-    height: 70px;
+    height: 145px;
   }
 
   .nro-portal-shell {
