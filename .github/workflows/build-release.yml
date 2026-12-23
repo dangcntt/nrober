@@ -2,10 +2,6 @@ name: Build Release (Win64 / Android APK / iOS IPA)
 
 on:
   workflow_dispatch:
-  push:
-    branches: [ client-unity ]
-    paths-ignore:
-      - '.github/workflows/activate-unity-license.yml'
 
 jobs:
   build-win64:

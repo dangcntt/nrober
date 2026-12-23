@@ -70,6 +70,8 @@ public class GameScr : mScreen, IChatable
 
 	public static int cmyLim;
 
+	private static int lastShockTick = -1;
+
 	public static int gssx;
 
 	public static int gssy;
@@ -1782,6 +1784,10 @@ public class GameScr : mScreen, IChatable
 			gssw++;
 		cmxLim = (TileMap.tmw - 1) * TileMap.size - gW;
 		cmyLim = (TileMap.tmh - 1) * TileMap.size - gH;
+		if (cmxLim < 24)
+			cmxLim = 24;
+		if (cmyLim < 0)
+			cmyLim = 0;
 		if (cx == -1 && cy == -1)
 		{
 			cmx = (cmtoX = Char.myCharz().cx - gW2 + gW6 * Char.myCharz().cdir);
@@ -1807,6 +1813,8 @@ public class GameScr : mScreen, IChatable
 		gssy = cmy / TileMap.size;
 		gssxe = gssx + gssw;
 		gssye = gssy + gssh;
+		if (gssxe > TileMap.tmw)
+			gssxe = TileMap.tmw;
 		if (gssy < 0)
 			gssy = 0;
 		if (gssye > TileMap.tmh - 1)
@@ -1954,6 +1962,10 @@ public class GameScr : mScreen, IChatable
 			cmdy += cmvy;
 			cmy += cmdy >> 4;
 			cmdy &= 15;
+			if (cmxLim < 24)
+				cmxLim = 24;
+			if (cmyLim < 0)
+				cmyLim = 0;
 			if (cmx < 24)
 				cmx = 24;
 			if (cmx > cmxLim)
@@ -1966,9 +1978,13 @@ public class GameScr : mScreen, IChatable
 		gssx = cmx / TileMap.size - 1;
 		if (gssx < 0)
 			gssx = 0;
+		if (gssx > TileMap.tmw)
+			gssx = TileMap.tmw;
 		gssy = cmy / TileMap.size;
 		gssxe = gssx + gssw;
 		gssye = gssy + gssh;
+		if (gssxe > TileMap.tmw)
+			gssxe = TileMap.tmw;
 		if (gssy < 0)
 			gssy = 0;
 		if (gssye > TileMap.tmh - 1)
@@ -4497,7 +4513,11 @@ public class GameScr : mScreen, IChatable
 		if (shock_scr > 0)
 		{
 			g.translate(-cmx + shock_x[shock_scr % shock_x.Length], -cmy + shock_y[shock_scr % shock_y.Length]);
-			shock_scr--;
+			if (lastShockTick != GameCanvas.gameTick)
+			{
+				lastShockTick = GameCanvas.gameTick;
+				shock_scr--;
+			}
 		}
 		else
 			g.translate(-cmx, -cmy);

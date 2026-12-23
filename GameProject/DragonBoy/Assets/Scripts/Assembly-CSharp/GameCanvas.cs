@@ -1007,6 +1007,8 @@ public class GameCanvas : IActionListener
 		g.fillRect(x, y - ((detalY != 0) ? (cmy >> detalY) : 0), w, h + ((detalY != 0) ? (cmy >> detalY) : 0));
 	}
 
+	private static int[] lastMoveXTick = new int[5] { -1, -1, -1, -1, -1 };
+
 	public static void paintBackgroundtLayer(mGraphics g, int layer, int deltaY, int color1, int color2)
 	{
 		try
@@ -1028,23 +1030,32 @@ public class GameCanvas : IActionListener
 			{
 				if (imgBG == null || imgBG[num] == null)
 					return;
-				if (moveX[num] != 0)
+				if (moveX[num] != 0 && num < lastMoveXTick.Length && lastMoveXTick[num] != gameTick)
+				{
+					lastMoveXTick[num] = gameTick;
 					moveX[num] += moveXSpeed[num];
+				}
 				int cmy = GameScr.cmy;
 				if (cmy > h)
 					cmy = h;
-				if (layerSpeed[num] != 0)
+				if (bgW[num] > 0)
 				{
-					for (int i = -((GameScr.cmx + moveX[num] >> layerSpeed[num]) % bgW[num]); i < GameScr.gW; i += bgW[num])
+					if (layerSpeed[num] != 0)
 					{
-						g.drawImage(imgBG[num], i, yb[num] - ((deltaY > 0) ? (cmy >> deltaY) : 0), 0);
+						int shift = ((GameScr.cmx + moveX[num]) >> layerSpeed[num]) % bgW[num];
+						if (shift < 0)
+							shift += bgW[num];
+						for (int i = -shift; i < GameScr.gW; i += bgW[num])
+						{
+							g.drawImage(imgBG[num], i, yb[num] - ((deltaY > 0) ? (cmy >> deltaY) : 0), 0);
+						}
 					}
-				}
-				else
-				{
-					for (int j = 0; j < GameScr.gW; j += bgW[num])
+					else
 					{
-						g.drawImage(imgBG[num], j, yb[num] - ((deltaY > 0) ? (cmy >> deltaY) : 0), 0);
+						for (int j = 0; j < GameScr.gW; j += bgW[num])
+						{
+							g.drawImage(imgBG[num], j, yb[num] - ((deltaY > 0) ? (cmy >> deltaY) : 0), 0);
+						}
 					}
 				}
 				if (color1 != -1)
@@ -1143,16 +1154,13 @@ public class GameCanvas : IActionListener
 
 	public static void paintBGGameScr(mGraphics g)
 	{
-		if (!isLoadBGok)
-		{
-			g.setColor(0);
-			g.fillRect(0, 0, w, h);
-		}
+		g.translate(-g.getTranslateX(), -g.getTranslateY());
+		g.setColor(0);
+		g.fillRect(0, 0, w, h);
 		if (Char.isLoadingMap)
 			return;
 		int gW = GameScr.gW;
 		int gH = GameScr.gH;
-		g.translate(-g.getTranslateX(), -g.getTranslateY());
 		try
 		{
 			if (paintBG)

@@ -485,20 +485,27 @@ public class TileMap
 
 	public static void paintTilemap(mGraphics g)
 	{
-		if (Char.isLoadingMap)
+		if (Char.isLoadingMap || maps == null || tmw <= 0 || tmh <= 0)
 			return;
 		GameScr.gI().paintBgItem(g, 1);
 		for (int i = 0; i < GameScr.vItemMap.size(); i++)
 		{
 			((ItemMap)GameScr.vItemMap.elementAt(i)).paintAuraItemEff(g);
 		}
-		for (int j = GameScr.gssx; j < GameScr.gssxe; j++)
+		int sx = GameScr.gssx < 0 ? 0 : GameScr.gssx;
+		int ex = GameScr.gssxe > tmw ? tmw : GameScr.gssxe;
+		int sy = GameScr.gssy < 0 ? 0 : GameScr.gssy;
+		int ey = GameScr.gssye > tmh ? tmh : GameScr.gssye;
+		for (int j = sx; j < ex; j++)
 		{
-			for (int k = GameScr.gssy; k < GameScr.gssye; k++)
+			for (int k = sy; k < ey; k++)
 			{
 				if (j == 0 || j == tmw - 1)
 					continue;
-				int num = maps[k * tmw + j] - 1;
+				int idx = k * tmw + j;
+				if (idx < 0 || idx >= maps.Length)
+					continue;
+				int num = maps[idx] - 1;
 				if ((tileTypeAt(j, k) & 0x100) == 256)
 					continue;
 				if ((tileTypeAt(j, k) & 0x20) == 32)
@@ -541,21 +548,27 @@ public class TileMap
 				}
 			}
 		}
-		if (GameScr.cmx < 24)
+		if (GameScr.cmx < 24 && tmw > 1)
 		{
-			for (int l = GameScr.gssy; l < GameScr.gssye; l++)
+			for (int l = sy; l < ey; l++)
 			{
-				int num2 = maps[l * tmw + 1] - 1;
+				int idx2 = l * tmw + 1;
+				if (idx2 < 0 || idx2 >= maps.Length)
+					continue;
+				int num2 = maps[idx2] - 1;
 				if (num2 != -1)
 					paintTile(g, num2, 0, l);
 			}
 		}
-		if (GameScr.cmx <= GameScr.cmxLim)
+		if (GameScr.cmx <= GameScr.cmxLim || tmw < 2)
 			return;
 		int num3 = tmw - 2;
-		for (int m = GameScr.gssy; m < GameScr.gssye; m++)
+		for (int m = sy; m < ey; m++)
 		{
-			int num4 = maps[m * tmw + num3] - 1;
+			int idx4 = m * tmw + num3;
+			if (idx4 < 0 || idx4 >= maps.Length)
+				continue;
+			int num4 = maps[idx4] - 1;
 			if (num4 != -1)
 				paintTile(g, num4, num3 + 1, m);
 		}
@@ -570,12 +583,16 @@ public class TileMap
 
 	public static void paintOutTilemap(mGraphics g)
 	{
-		if (GameCanvas.lowGraphic)
+		if (GameCanvas.lowGraphic || maps == null || tmw <= 0 || tmh <= 0)
 			return;
 		int num = 0;
-		for (int i = GameScr.gssx; i < GameScr.gssxe; i++)
+		int sx = GameScr.gssx < 0 ? 0 : GameScr.gssx;
+		int ex = GameScr.gssxe > tmw ? tmw : GameScr.gssxe;
+		int sy = GameScr.gssy < 0 ? 0 : GameScr.gssy;
+		int ey = GameScr.gssye > tmh ? tmh : GameScr.gssye;
+		for (int i = sx; i < ex; i++)
 		{
-			for (int j = GameScr.gssy; j < GameScr.gssye; j++)
+			for (int j = sy; j < ey; j++)
 			{
 				num++;
 				if ((tileTypeAt(i, j) & 0x40) != 64)

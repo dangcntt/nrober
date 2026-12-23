@@ -4273,9 +4273,9 @@ public class Controller : IMessageHandler
 		SoundMn.gI().stopAll();
 		if (!GameScr.isLoadAllData && !CreateCharScr.isCreateChar)
 			GameScr.gI().initSelectChar();
-		GameScr.loadCamera(false, (teleport3 != 1) ? (-1) : Char.myCharz().cx, (teleport3 == 0) ? (-1) : 0);
 		TileMap.loadMainTile();
 		TileMap.loadMap(TileMap.tileID);
+		GameScr.loadCamera(false, (teleport3 != 1) ? (-1) : Char.myCharz().cx, (teleport3 == 0) ? (-1) : 0);
 		Res.outz("LOAD GAMESCR 2");
 		Char.myCharz().cvx = 0;
 		Char.myCharz().statusMe = 4;
