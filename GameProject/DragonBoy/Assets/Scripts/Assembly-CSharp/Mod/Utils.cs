@@ -911,7 +911,7 @@ namespace Mod
         internal static string GetRootDataPath()
         {
             string result = Path.Combine(Path.GetDirectoryName(Application.dataPath), "Data");
-            if (IsEditor() || IsAndroidBuild())
+            if (IsEditor() || IsMobile())
                 result = PersistentDataPath;
             return result;
         }

@@ -114,7 +114,7 @@ namespace Mod.Background
 #elif UNITY_ANDROID
                 paths = EHVN.FileChooser.Open(new string[] { "image/*", "video/mp4" });
 #endif
-                if (paths.Length == 0)
+                if (paths == null || paths.Length == 0)
                     return;
                 foreach (string path in paths)
                     customBgs.Add(path, null);

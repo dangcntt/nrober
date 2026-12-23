@@ -103,6 +103,11 @@ namespace UnityBuilderAction
 
                     break;
                 }
+                case BuildTarget.iOS:
+                {
+                    PlayerSettings.iOS.appleEnableAutomaticSigning = false;
+                    break;
+                }
                 case BuildTarget.StandaloneOSX:
                     PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
                     break;
@@ -265,8 +270,38 @@ namespace UnityBuilderAction
                 buildPlayerOptions.targetGroup = buildTargetGroup;
 #endif
             BuildSummary buildSummary = BuildPipeline.BuildPlayer(buildPlayerOptions).summary;
+            if (buildTarget == BuildTarget.iOS && buildSummary.result == BuildResult.Succeeded)
+                PatchIOSInfoPlist(filePath);
             ReportSummary(buildSummary);
             ExitWithResult(buildSummary.result);
+        }
+
+        private static void PatchIOSInfoPlist(string xcodePath)
+        {
+            try
+            {
+                string plistPath = Path.Combine(xcodePath, "Info.plist");
+                if (!File.Exists(plistPath))
+                    return;
+                string text = File.ReadAllText(plistPath);
+                if (text.Contains("NSAppTransportSecurity"))
+                    return;
+                int insertIdx = text.LastIndexOf("</dict>", StringComparison.Ordinal);
+                if (insertIdx < 0)
+                    return;
+                const string atsBlock =
+                    "\t<key>NSAppTransportSecurity</key>\n" +
+                    "\t<dict>\n" +
+                    "\t\t<key>NSAllowsArbitraryLoads</key>\n" +
+                    "\t\t<true/>\n" +
+                    "\t</dict>\n";
+                File.WriteAllText(plistPath, text.Insert(insertIdx, atsBlock));
+                Console.WriteLine("Patched iOS Info.plist with NSAppTransportSecurity.");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Warning: failed to patch Info.plist: {ex.Message}");
+            }
         }
 
         private static void ReportSummary(BuildSummary summary)

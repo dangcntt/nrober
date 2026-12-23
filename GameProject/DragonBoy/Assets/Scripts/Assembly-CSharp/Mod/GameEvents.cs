@@ -57,7 +57,7 @@ namespace Mod
         /// </summary>
         internal static void OnGameStart()
         {
-            if (Utils.IsAndroidBuild())
+            if (Utils.IsMobile())
             {
                 QualitySettings.vSyncCount = 0;
                 Application.targetFrameRate = 60;
@@ -233,7 +233,7 @@ namespace Mod
         /// <returns></returns>
         internal static void OnSetResolution()
         {
-            if (Utils.IsAndroidBuild())
+            if (Utils.IsMobile())
                 return;
             if (Utils.sizeData != null)
             {
@@ -551,7 +551,7 @@ namespace Mod
         {
             //mGraphics.zoomLevel = 3;
             //return true;
-            if (Utils.IsAndroidBuild())
+            if (Utils.IsMobile())
             {
                 if (w * h >= 2073600)
                     mGraphics.zoomLevel = 4;

@@ -1,0 +1,80 @@
+name: Package iOS IPA from Xcode Release
+
+on:
+  push:
+    tags:
+      - 'ios-xcode-*'
+
+permissions:
+  contents: write
+
+jobs:
+  package-ios-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Download Xcode project ZIP from GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          set -e
+          mkdir -p build/iOS/xcode
+          for attempt in 1 2 3 4 5; do
+            if gh release download "$TAG_NAME" --repo "${{ github.repository }}" --pattern "TraThuTuoiTho-iOS-Xcode.zip" --dir build/iOS --clobber; then
+              break
+            fi
+            echo "Attempt $attempt failed, retrying in 10s..."
+            sleep 10
+          done
+          test -f build/iOS/TraThuTuoiTho-iOS-Xcode.zip
+          ls -lh build/iOS/TraThuTuoiTho-iOS-Xcode.zip
+
+      - name: Unzip & prepare Xcode project permissions
+        run: |
+          set -e
+          unzip -q build/iOS/TraThuTuoiTho-iOS-Xcode.zip -d build/iOS/xcode
+          find build/iOS/xcode -name "*.sh" -exec chmod +x {} +
+          if [ -f build/iOS/xcode/MapFileParser.sh ]; then
+            chmod +x build/iOS/xcode/MapFileParser.sh
+          fi
+          find build/iOS/xcode -maxdepth 3 -name "*.xcodeproj"
+
+      - name: Compile Release .app & Package unsigned .ipa
+        run: |
+          set -e
+          XCODE_PROJ=$(find build/iOS/xcode -maxdepth 4 -name "Unity-iPhone.xcodeproj" | head -n 1)
+          test -n "$XCODE_PROJ"
+          echo "Using Xcode project: $XCODE_PROJ"
+          xcodebuild \
+            -project "$XCODE_PROJ" \
+            -scheme Unity-iPhone \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/iOS/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build
+          APP_PATH=$(find build/iOS/DerivedData/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          test -n "$APP_PATH"
+          echo "Found app bundle: $APP_PATH"
+          mkdir -p build/iOS/ipa_stage/Payload
+          cp -R "$APP_PATH" build/iOS/ipa_stage/Payload/
+          (cd build/iOS/ipa_stage && zip -qry ../TraThuTuoiTho-unsigned.ipa Payload)
+          ls -lh build/iOS/TraThuTuoiTho-unsigned.ipa
+          unzip -l build/iOS/TraThuTuoiTho-unsigned.ipa | head -n 30
+
+      - name: Upload unsigned IPA to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          set -e
+          gh release upload "$TAG_NAME" build/iOS/TraThuTuoiTho-unsigned.ipa --repo "${{ github.repository }}" --clobber
+
+      - name: Upload iOS IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TraThuTuoiTho-iOS-IPA
+          path: build/iOS/TraThuTuoiTho-unsigned.ipa
