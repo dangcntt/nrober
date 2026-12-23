@@ -822,6 +822,7 @@ namespace Assets.src.f
 							if (command == 93)
 							{
 								string chatVip = Res.changeString(msg.reader().readUTF());
+								Mod.Boss.AddBoss(chatVip);
 								GameScr.gI().chatVip(chatVip);
 							}
 							return;

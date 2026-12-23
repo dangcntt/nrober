@@ -17,7 +17,11 @@ namespace UnityBuilderAction
         private static readonly string[] Secrets =
             {"androidKeystorePass", "androidKeyaliasName", "androidKeyaliasPass"};
 
-        public static void Build()
+        public static void Build() => BuildInternal(false);
+
+        public static void BuildProd() => BuildInternal(true);
+
+        private static void BuildInternal(bool forceProd)
         {
 #if UNITY_STANDALONE_WIN
             UnityEditor.WindowsStandalone.UserBuildSettings.copyPDBFiles = true;
@@ -116,11 +120,14 @@ namespace UnityBuilderAction
             buildSubtarget = (int)buildSubtargetValue;
 #endif
 
+            bool isProdBuild = forceProd || options.ContainsKey("prodBuild");
+            Console.WriteLine($"Endpoint profile: {(isProdBuild ? "PRODUCTION (PROD_BUILD)" : "LOCAL DEV (127.0.0.1:14445)")}");
+
 // Custom build
 #if UNITY_2023
-            Build(buildTarget, buildTargetGroup, buildSubtarget, options["customBuildPath"]);
+            Build(buildTarget, buildTargetGroup, buildSubtarget, options["customBuildPath"], isProdBuild);
 #else
-            Build(buildTarget, buildSubtarget, options["customBuildPath"]);
+            Build(buildTarget, buildSubtarget, options["customBuildPath"], isProdBuild);
 #endif
         }
 
@@ -201,9 +208,9 @@ namespace UnityBuilderAction
         }
 
 #if UNITY_2023
-        private static void Build(BuildTarget buildTarget, BuildTargetGroup buildTargetGroup, int buildSubtarget, string filePath)
+        private static void Build(BuildTarget buildTarget, BuildTargetGroup buildTargetGroup, int buildSubtarget, string filePath, bool isProdBuild)
 #else 
-        private static void Build(BuildTarget buildTarget, int buildSubtarget, string filePath)
+        private static void Build(BuildTarget buildTarget, int buildSubtarget, string filePath, bool isProdBuild)
 #endif
         {
             string[] scenes = EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(s => s.path).ToArray();
@@ -214,7 +221,8 @@ namespace UnityBuilderAction
                 locationPathName = filePath,
                 //                options = UnityEditor.BuildOptions.Development
 #if UNITY_2021_2_OR_NEWER
-                subtarget = buildSubtarget
+                subtarget = buildSubtarget,
+                extraScriptingDefines = isProdBuild ? new[] { "PROD_BUILD" } : Array.Empty<string>()
 #endif
             };
 #if UNITY_2023

@@ -1,4 +1,4 @@
-﻿using Mod.ModHelper.CommandMod.Chat;
+using Mod.ModHelper.CommandMod.Chat;
 using Mod.ModHelper.CommandMod.Hotkey;
 using Mod.ModHelper.Menu;
 using Mod.R;
@@ -61,7 +61,7 @@ namespace Mod.Xmap
             GameScr.info1.addInfo(Strings.xmapUseNormalCapsule + ": " + Strings.OnOffStatus(isUseCapsuleNormal), 0);
         }
 
-        [ChatCommand("xmp"), HotkeyCommand('x')]
+        [ChatCommand("xmp"), HotkeyCommand('v')]
         internal static void ShowXmapMenu()
         {
             if (XmapController.gI.IsActing)
@@ -174,6 +174,12 @@ namespace Mod.Xmap
         internal static void NextMapAutoWaypoint(MapNext mapNext)
         {
             var waypoint = XmapUtils.findWaypoint(mapNext.to);
+            if (waypoint == null)
+            {
+                XmapController.finishXmap();
+                GameScr.info1.addInfo(Strings.xmapCantFindWay + "!", 0);
+                return;
+            }
             ChangeMap(waypoint);
         }
 

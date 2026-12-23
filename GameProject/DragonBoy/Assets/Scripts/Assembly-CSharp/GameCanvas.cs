@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Runtime.CompilerServices;
 using Assets.src.e;
 using Assets.src.g;
@@ -2306,7 +2306,7 @@ public class GameCanvas : IActionListener
 		resetTrans(g);
 		g.setColor(0);
 		g.fillRect(0, 0, w, h);
-		g.drawImage(LoginScr.imgTitle, w / 2, h / 2 - 24, StaticObj.BOTTOM_HCENTER);
+		Mod.AnimatedTitleLogo.Draw(g, w / 2f, h / 2f - 24f, 86f, true, LoginScr.imgTitle, StaticObj.BOTTOM_HCENTER);
 		paintShukiren(hw, h / 2 + 24, g);
 		mFont.tahoma_7b_white.drawString(g, mResources.PLEASEWAIT + ((LoginScr.timeLogin <= 0) ? empty : (" " + LoginScr.timeLogin + "s")), w / 2, h / 2, 2);
 	}

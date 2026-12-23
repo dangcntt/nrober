@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -11,6 +11,7 @@ using Mod.CharEffect;
 using Mod.CustomPanel;
 using Mod.Graphics;
 using Mod.ModHelper;
+using Mod.ModHelper.CommandMod.Hotkey;
 using Mod.ModMenu;
 using Mod.PickMob;
 using Mod.R;
@@ -77,7 +78,7 @@ namespace Mod
             CharEffectMain.Init();
             Setup.loadFile();
             //ChatCommandHandler.loadDefault();
-            //HotkeyCommandHandler.loadDefault();
+            HotkeyCommandHandler.loadDefault();
             //SocketClient.gI.initSender();
             //CustomLogo.LoadData();
             //CustomCursor.LoadData();
@@ -109,6 +110,8 @@ namespace Mod
         internal static void OnMainStart()
         {
             UIImage.OnStart();
+            DynamicLinkManager.Init();
+            AnimatedTitleLogo.EnsureStarted();
             if (Rms.loadRMSInt("svselect") == -1)
             {
                 ServerListScreen.linkDefault = Strings.DEFAULT_IP_SERVERS;
@@ -163,6 +166,10 @@ namespace Mod
                         GameCanvas.panel2?.chatTFUpdateKey();
                     else
                         GameCanvas.panel2?.updateKey();
+                }
+                else if (!GameCanvas.panel.isShow && GameCanvas.panel2?.chatTField != null && GameCanvas.panel2.chatTField.isShow)
+                {
+                    GameCanvas.panel2.chatTFUpdateKey();
                 }
                 if (!GameCanvas.panel.isShow && GameCanvas.panel2 != null && GameCanvas.panel2.isShow)
                     if (!GameCanvas.isPointer(GameCanvas.panel2.X, GameCanvas.panel2.Y, GameCanvas.panel2.W, GameCanvas.panel2.H) && GameCanvas.isPointerJustRelease && GameCanvas.panel2.isDoneCombine)
@@ -246,7 +253,11 @@ namespace Mod
         /// </summary>
         internal static void OnGameScrPressHotkeysUnassigned()
         {
-            //HotkeyCommandHandler.handleHotkey(GameCanvas.keyAsciiPress);
+            if (HotkeyCommandHandler.handleHotkey(GameCanvas.keyAsciiPress))
+            {
+                GameCanvas.keyAsciiPress = 0;
+                GameCanvas.clearKeyPressed();
+            }
         }
 
         /// <summary>
@@ -469,6 +480,8 @@ namespace Mod
         internal static void OnServerListScreenLoaded(ServerListScreen serverListScreen)
         {
             ModMenuMain.Initialize();
+            DynamicLinkManager.ResetSession();
+            CyberModUI.Close();
 
             //if (GameCanvas.loginScr == null)
             //    GameCanvas.loginScr = new LoginScr();
@@ -555,6 +568,21 @@ namespace Mod
 
         internal static bool OnKeyPressed(int keyCode, bool isFromSync)
         {
+            if (CyberModUI.IsOpen && keyCode == -30)
+            {
+                CyberModUI.Close();
+                return true;
+            }
+            if (ModMenuMain.IsShowingPanel && !ChatTextField.gI().isShow && (GameCanvas.panel2 == null || GameCanvas.panel2.chatTField == null || !GameCanvas.panel2.chatTField.isShow))
+            {
+                if (keyCode == -30 || HotkeyCommandHandler.IsBoundTo(keyCode, "Mod.ModMenu.ModMenuMain.TogglePanel") || HotkeyCommandHandler.IsBoundTo(keyCode, "Mod.ModMenu.ModMenuMain.ShowPanel"))
+                {
+                    ModMenuMain.currentPanel.hide();
+                    GameCanvas.keyAsciiPress = 0;
+                    GameCanvas.clearKeyPressed();
+                    return true;
+                }
+            }
             if (Utils.channelSyncKey != -1 && !isFromSync)
             {
                 //SocketClient.gI.sendMessage(new
@@ -614,6 +642,7 @@ namespace Mod
         {
             ModMenuMain.Paint(g);
             CharEffectMain.Paint(g);
+            Boss.PaintBossLines(g);
             PaintControllerButtons.PaintHelp(g);
             //UIReportersManager.handlePaintGameScr(g);
         }
@@ -735,7 +764,11 @@ namespace Mod
         internal static void OnUpdateTouchPanel(Panel instance)
         {
             if (instance.type == CustomPanelMenu.TYPE_CUSTOM_PANEL_MENU)
+            {
                 instance.updateKeyScrollView();
+                if (instance.waitToPerform > 1)
+                    instance.waitToPerform = 1;
+            }
             SetDo.UpdateTouch(instance);
         }
 
@@ -1265,11 +1298,6 @@ namespace Mod
                         GameCanvas.panel2.chatTField.paint(g);
                 }
             }
-            g.setColor(new Color(0.2f, 0.2f, 0.2f, 0.6f));
-            double fps = Math.Round((double)(1f / Time.smoothDeltaTime * Time.timeScale), 1);
-            string fpsStr = fps.ToString("F1").Replace(',', '.');
-            g.fillRect(0, 0, mFont.tahoma_7b_red.getWidth(fpsStr) + 2, 12);
-            mFont.tahoma_7b_red.drawString(g, fpsStr, 2, 0, 0);
         }
 
         internal static bool OnUpdatePanel(Panel instance)

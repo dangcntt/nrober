@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace Mod.Xmap
@@ -16,7 +16,13 @@ namespace Mod.Xmap
             }
 
             int length = xmapData.links.Length;
+            if (mapStart < 0 || mapStart >= length || mapEnd < 0 || mapEnd >= length)
+                return null;
+            if (mapStart == mapEnd)
+                return new List<MapNext>();
+
             var prev = new MapNext[length];
+            var hasPrev = new bool[length];
             var visited = new bool[length];
             var dist = new int[length];
             for (int i = 0; i < length; i++)
@@ -30,7 +36,7 @@ namespace Mod.Xmap
                     if (!visited[i] && (cmap == -1 || dist[i] < dist[cmap]))
                         cmap = i;
 
-                if (cmap == -1)
+                if (cmap == -1 || dist[cmap] == int.MaxValue)
                     break;
 
                 var neighbors = xmapData.links[cmap];
@@ -47,22 +53,28 @@ namespace Mod.Xmap
                     {
                         dist[mapNext.to] = tentative;
                         prev[mapNext.to] = mapNext;
+                        hasPrev[mapNext.to] = true;
                     }
                 }
 
                 visited[cmap] = true;
             }
 
+            if (!hasPrev[mapEnd])
+                return null;
+
             var way = new List<MapNext>();
             var index = mapEnd;
             while (index != mapStart)
             {
+                if (!hasPrev[index])
+                    return null;
                 way.Add(prev[index]);
                 index = prev[index].mapStart;
             }
             way.Reverse();
 
-            if (way[0].mapStart == mapStart)
+            if (way.Count > 0 && way[0].mapStart == mapStart)
                 return way;
             return null;
         }

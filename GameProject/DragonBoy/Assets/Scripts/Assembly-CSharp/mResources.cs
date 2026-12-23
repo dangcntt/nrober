@@ -1165,21 +1165,21 @@ public class mResources
 				{
 					LoginScr.imgTitle = GameCanvas.loadImage("/mainImage/logo1E.png");
 					T3.load();
-					ServerListScreen.linkweb = "http://dragonball.indonaga.com";
+					Mod.DynamicLinkManager.Init();
 				}
 			}
 			else
 			{
 				LoginScr.imgTitle = GameCanvas.loadImage("/mainImage/logo1E.png");
 				T2.load();
-				ServerListScreen.linkweb = "http://world.teamobi.com";
+				Mod.DynamicLinkManager.Init();
 			}
 		}
 		else
 		{
 			LoginScr.imgTitle = GameCanvas.loadImage("/mainImage/logo1.png");
 			T1.load();
-			ServerListScreen.linkweb = "http://ngocrongonline.com";
+			Mod.DynamicLinkManager.Init();
 		}
 	}
 

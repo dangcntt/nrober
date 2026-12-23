@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace Mod.ModMenu
 {
@@ -28,6 +28,11 @@ namespace Mod.ModMenu
             _config = config;
         }
 
-        internal void SwitchSelection() => SetValueAction(!GetValueFunc());
+        internal void SwitchSelection()
+        {
+            SetValueAction(!GetValueFunc());
+            if (!ModMenuMain.IsLoadingData)
+                ModMenuMain.SaveData();
+        }
     }
 }

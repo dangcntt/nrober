@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Mod.CustomPanel;
 
 namespace Mod.Xmap
@@ -26,7 +26,7 @@ namespace Mod.Xmap
 
         static void PaintTabHeader(Panel panel, mGraphics g)
         {
-            PaintPanelTemplates.PaintTabHeaderTemplate(panel, g, "Xmap by Phucprotein");
+            PaintPanelTemplates.PaintTabHeaderTemplate(panel, g, "Xmap · Trả Thù Tuổi Thơ");
         }
 
         static void SetTab(Panel panel)

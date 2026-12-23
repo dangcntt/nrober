@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Mod.ModHelper.CommandMod.Chat;
@@ -519,7 +519,7 @@ namespace Mod.PickMob
             string menuDesc = string.Empty;
             Mob mobFocus = Char.myCharz().mobFocus;
             ItemMap itemFocus = Char.myCharz().itemFocus;
-            string cpDesc = "PickMobNRO by Phucprotein\n";
+            string cpDesc = "PickMob · Trả Thù Tuổi Thơ\n";
             if (mobFocus != null || itemFocus != null)
             {
                 if (mobFocus != null)

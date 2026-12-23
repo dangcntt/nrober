@@ -15,20 +15,20 @@ namespace Mod.DeveloperFunctions
         internal static void ShowMenu()
         {
             new MenuBuilder()
-                .setChatPopup("Select the data type you want to extract.")
-                .addItem("Maps", new MenuAction(() => WriteJSONToClipboard(GetDataMaps)))
-                .addItem("NPC templates", new MenuAction(() => WriteJSONToClipboard(GetDataNPCTemplates)))
-                .addItem("Monster templates", new MenuAction(() => WriteJSONToClipboard(GetDataMonsterTemplates)))
-                .addItem("Item templates", new MenuAction(() => WriteJSONToClipboard(GetDataItemTemplates)))
-                .addItem("ItemOption templates", new MenuAction(() => WriteJSONToClipboard(GetDataItemOptionTemplates)))
-                .addItem("SkillOption templates", new MenuAction(() => WriteJSONToClipboard(GetDataSkillOptionTemplates)))
-                .addItem("NClasses", new MenuAction(() => WriteJSONToClipboard(GetDataNClasses)))
-                .addItem("Parts", new MenuAction(() => WriteJSONToClipboard(GetDataParts)))
-                .addItem("EffectCharPaints", new MenuAction(() => WriteJSONToClipboard(GetDataEffectCharPaints)))
-                .addItem("Darts", new MenuAction(() => WriteJSONToClipboard(GetDataDarts)))
-                .addItem("ArrowPaints", new MenuAction(() => WriteJSONToClipboard(GetDataArrowPaints)))
-                .addItem("SkillPaints", new MenuAction(() => WriteJSONToClipboard(GetDataSkillPaints)))
-                .addItem("All types", new MenuAction(() => WriteJSONToClipboard(_ =>
+                .setChatPopup("Chọn loại dữ liệu muốn trích xuất (JSON):")
+                .addItem("Danh sách Map", new MenuAction(() => WriteJSONToClipboard(GetDataMaps)))
+                .addItem("Mẫu NPC", new MenuAction(() => WriteJSONToClipboard(GetDataNPCTemplates)))
+                .addItem("Mẫu Quái", new MenuAction(() => WriteJSONToClipboard(GetDataMonsterTemplates)))
+                .addItem("Mẫu Vật phẩm", new MenuAction(() => WriteJSONToClipboard(GetDataItemTemplates)))
+                .addItem("Mẫu Chỉ số (Option)", new MenuAction(() => WriteJSONToClipboard(GetDataItemOptionTemplates)))
+                .addItem("Mẫu Kỹ năng (Option)", new MenuAction(() => WriteJSONToClipboard(GetDataSkillOptionTemplates)))
+                .addItem("Hệ nhân vật (NClass)", new MenuAction(() => WriteJSONToClipboard(GetDataNClasses)))
+                .addItem("Bộ phận hiển thị (Part)", new MenuAction(() => WriteJSONToClipboard(GetDataParts)))
+                .addItem("Hiệu ứng nhân vật", new MenuAction(() => WriteJSONToClipboard(GetDataEffectCharPaints)))
+                .addItem("Đạn / Chiêu bay", new MenuAction(() => WriteJSONToClipboard(GetDataDarts)))
+                .addItem("Mũi tên / Hiệu ứng bắn", new MenuAction(() => WriteJSONToClipboard(GetDataArrowPaints)))
+                .addItem("Hiệu ứng chiêu thức", new MenuAction(() => WriteJSONToClipboard(GetDataSkillPaints)))
+                .addItem("Xuất tất cả", new MenuAction(() => WriteJSONToClipboard(_ =>
                 {
                     Service.gI().updateMap();
                     Thread.Sleep(250);
@@ -65,7 +65,7 @@ namespace Mod.DeveloperFunctions
                 MainThreadDispatcher.Dispatch(() =>
                 {
                     GUIUtility.systemCopyBuffer = JsonConvert.SerializeObject(data, Formatting.Indented);
-                    GameCanvas.startOKDlg("JSON data has been copied to the clipboard!");
+                    GameCanvas.startOKDlg("Đã sao chép dữ liệu JSON vào bộ nhớ tạm (Clipboard)!");
                 });
             })
             { IsBackground = true }.Start();

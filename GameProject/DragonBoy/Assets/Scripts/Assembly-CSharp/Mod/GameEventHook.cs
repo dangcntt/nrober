@@ -180,7 +180,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Service_getMapOffline_original(Service _this)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Service_requestChangeMap_hook(Service _this)
@@ -191,7 +191,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Service_requestChangeMap_original(Service _this)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void GameCanvas_startOKDlg_hook(string info)
@@ -203,7 +203,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void GameCanvas_startOKDlg_original(string info)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void GameScr_openUIZone_hook(GameScr _this, Message message)
@@ -214,7 +214,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void GameScr_openUIZone_original(GameScr _this, Message message)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Panel_doFirePet_hook(Panel _this)
@@ -239,7 +239,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Panel_doFirePet_original(Panel _this)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void SoundMn_getSoundOption_hook(SoundMn _this)
@@ -250,7 +250,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void SoundMn_getSoundOption_original(SoundMn _this)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Panel_doFireTool_hook(Panel _this)
@@ -261,7 +261,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Panel_doFireTool_original(Panel _this)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void ServerListScreen_initCommand_hook(ServerListScreen _this)
@@ -272,7 +272,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void ServerListScreen_initCommand_original(ServerListScreen _this)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void ServerEffect_paint_hook(ServerEffect _this, mGraphics g)
@@ -283,7 +283,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void ServerEffect_paint_original(ServerEffect _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Npc_paint_hook(Npc _this, mGraphics g)
@@ -294,7 +294,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Npc_paint_original(Npc _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void TileMap_paintOutTilemap_hook(mGraphics g)
@@ -305,7 +305,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void TileMap_paintOutTilemap_original(mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void TileMap_paintTilemap_hook(mGraphics g)
@@ -316,7 +316,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void TileMap_paintTilemap_original(mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Mob_paint_hook(Mob _this, mGraphics g)
@@ -327,7 +327,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Mob_paint_original(Mob _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void MagicTree_paint_hook(MagicTree _this, mGraphics g)
@@ -338,7 +338,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void MagicTree_paint_original(MagicTree _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void ItemMap_paint_hook(ItemMap _this, mGraphics g)
@@ -349,7 +349,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void ItemMap_paint_original(ItemMap _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void InfoMe_paint_hook(InfoMe _this, mGraphics g)
@@ -360,7 +360,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void InfoMe_paint_original(InfoMe _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void mGraphics_drawImage_hook(mGraphics g, Image image, int x, int y, int anchor)
@@ -374,7 +374,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void mGraphics_drawImage_original(mGraphics g, Image image, int x, int y, int anchor)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void GameScr_paintBgItem_hook(GameScr _this, mGraphics g, int layer)
@@ -385,7 +385,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void GameScr_paintBgItem_original(GameScr _this, mGraphics g, int layer)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void GameScr_paintEffect_hook(GameScr _this, mGraphics g)
@@ -396,7 +396,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void GameScr_paintEffect_original(GameScr _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Effect_paint_hook(Effect _this, mGraphics g)
@@ -407,7 +407,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Effect_paint_original(Effect _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Char_paintCharBody_hook(Char _this, mGraphics g, int cx, int cy, int cdir, int cf, bool isPaintBag)
@@ -418,7 +418,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Char_paintCharBody_original(Char _this, mGraphics g, int cx, int cy, int cdir, int cf, bool isPaintBag)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Char_paint_map_line_hook(Char _this, mGraphics g)
@@ -429,7 +429,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Char_paint_map_line_original(Char _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Char_paintEffect_hook(Char _this, mGraphics g)
@@ -440,7 +440,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Char_paintEffect_original(Char _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Char_paintEff_Pet_hook(Char _this, mGraphics g)
@@ -451,7 +451,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Char_paintEff_Pet_original(Char _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Char_paintEff_Lvup_front_hook(Char _this, mGraphics g)
@@ -462,7 +462,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Char_paintEff_Lvup_front_original(Char _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Char_paintEff_Lvup_behind_hook(Char _this, mGraphics g)
@@ -473,7 +473,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Char_paintEff_Lvup_behind_original(Char _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Char_paintEffFront_hook(Char _this, mGraphics g)
@@ -484,7 +484,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Char_paintEffFront_original(Char _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Char_paintEffBehind_hook(Char _this, mGraphics g)
@@ -495,7 +495,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Char_paintEffBehind_original(Char _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Char_paintAuraFront_hook(Char _this, mGraphics g)
@@ -506,7 +506,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Char_paintAuraFront_original(Char _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Char_paintAuraBehind_hook(Char _this, mGraphics g)
@@ -517,7 +517,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Char_paintAuraBehind_original(Char _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Char_paintSuperEffFront_hook(Char _this, mGraphics g)
@@ -528,7 +528,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Char_paintSuperEffFront_original(Char _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Char_paintSuperEffBehind_hook(Char _this, mGraphics g)
@@ -539,7 +539,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Char_paintSuperEffBehind_original(Char _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Char_paintMount2_hook(Char _this, mGraphics g)
@@ -550,7 +550,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Char_paintMount2_original(Char _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Char_paintMount1_hook(Char _this, mGraphics g)
@@ -561,7 +561,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Char_paintMount1_original(Char _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Char_paint_hook(Char _this, mGraphics g)
@@ -572,7 +572,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Char_paint_original(Char _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Char_updateSuperEff_hook(Char _this)
@@ -583,7 +583,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Char_updateSuperEff_original(Char _this)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void BgItem_paint_hook(BgItem _this, mGraphics g)
@@ -594,7 +594,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void BgItem_paint_original(BgItem _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void BackgroudEffect_addEffect_hook(int id)
@@ -605,7 +605,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void BackgroudEffect_addEffect_original(int id)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void BackgroudEffect_paintFog_hook(mGraphics g)
@@ -616,7 +616,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void BackgroudEffect_paintFog_original(mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void BackgroudEffect_paintCloud2_hook(mGraphics g)
@@ -627,7 +627,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void BackgroudEffect_paintCloud2_original(mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void BackgroudEffect_updateFog_hook()
@@ -638,7 +638,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void BackgroudEffect_updateFog_original()
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void BackgroudEffect_updateCloud2_hook()
@@ -649,7 +649,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void BackgroudEffect_updateCloud2_original()
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void BackgroudEffect_initCloud_hook()
@@ -660,7 +660,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void BackgroudEffect_initCloud_original()
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Service_chat_hook(Service _this, string text)
@@ -671,7 +671,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Service_chat_original(Service _this, string text)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Rms_saveRMSString_hook(string filename, string data)
@@ -682,7 +682,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Rms_saveRMSString_original(string filename, string data)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static sbyte[] Rms_loadRMS_hook(string filename)
@@ -711,7 +711,7 @@ namespace Mod
                 if ((!ChatTextField.gI().isShow || GameCanvas.keyAsciiPress == 0) && !_this.isLockKey && !GameCanvas.menu.showMenu && !_this.isOpenUI() && !Char.isLockKey && Char.myCharz().skillPaint == null && GameCanvas.keyAsciiPress != 0 && _this.mobCapcha == null && TField.isQwerty)
                 {
                     GameEvents.OnGameScrPressHotkeys();
-                    if (!GameCanvas.keyPressed[1] && !GameCanvas.keyPressed[2] && !GameCanvas.keyPressed[3] && !GameCanvas.keyPressed[4] && !GameCanvas.keyPressed[5] && !GameCanvas.keyPressed[6] && !GameCanvas.keyPressed[7] && !GameCanvas.keyPressed[8] && !GameCanvas.keyPressed[9] && !GameCanvas.keyPressed[0] && GameCanvas.keyAsciiPress != 114 && GameCanvas.keyAsciiPress != 47)
+                    if (GameCanvas.keyAsciiPress != 0 && !GameCanvas.keyPressed[1] && !GameCanvas.keyPressed[2] && !GameCanvas.keyPressed[3] && !GameCanvas.keyPressed[4] && !GameCanvas.keyPressed[5] && !GameCanvas.keyPressed[6] && !GameCanvas.keyPressed[7] && !GameCanvas.keyPressed[8] && !GameCanvas.keyPressed[9] && !GameCanvas.keyPressed[0] && GameCanvas.keyAsciiPress != 114 && GameCanvas.keyAsciiPress != 82 && GameCanvas.keyAsciiPress != 47 && GameCanvas.keyAsciiPress != 32)
                         GameEvents.OnGameScrPressHotkeysUnassigned();
                 }
             }
@@ -720,7 +720,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void GameScr_updateKey_original(GameScr _this)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void ChatTextField_paint_hook(ChatTextField _this, mGraphics g)
@@ -731,7 +731,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void ChatTextField_paint_original(ChatTextField _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void ChatTextField_startChat_hook_1(ChatTextField _this, int firstCharacter, IChatable parentScreen, string to)
@@ -742,7 +742,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void ChatTextField_startChat_original_1(ChatTextField _this, int firstCharacter, IChatable parentScreen, string to)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void ChatTextField_startChat_hook_2(ChatTextField _this, IChatable parentScreen, string to)
@@ -753,7 +753,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void ChatTextField_startChat_original_2(ChatTextField _this, IChatable parentScreen, string to)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static string Rms_GetiPhoneDocumentsPath_hook()
@@ -765,7 +765,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static string Rms_GetiPhoneDocumentsPath_original()
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
             return null;
         }
 
@@ -777,7 +777,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Teleport_update_original(Teleport _this)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void ChatTextField_update_hook(ChatTextField _this)
@@ -789,7 +789,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void ChatTextField_update_original(ChatTextField _this)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Rms_clearAll_hook()
@@ -800,7 +800,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Rms_clearAll_original()
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void GameScr_update_hook(GameScr _this)
@@ -811,7 +811,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void GameScr_update_original(GameScr _this)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Service_login_hook(Service _this, string username, string pass, string version, sbyte type)
@@ -822,7 +822,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Service_login_original(Service _this, string username, string pass, string version, sbyte type)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void ServerListScreen_switchToMe_hook(ServerListScreen _this)
@@ -834,7 +834,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void ServerListScreen_switchToMe_original(ServerListScreen _this)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Session_ME_connect_hook(Session_ME _this, string host, int port)
@@ -845,7 +845,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Session_ME_connect_original(Session_ME _this, string host, int port)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void ServerListScreen_show2_hook(ServerListScreen _this)
@@ -856,7 +856,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void ServerListScreen_show2_original(ServerListScreen _this)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void MotherCanvas_checkZoomLevel_hook(MotherCanvas _this, int w, int h)
@@ -867,7 +867,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void MotherCanvas_checkZoomLevel_original(MotherCanvas _this, int w, int h)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void GameCanvas_keyPressedz_hook(GameCanvas _this, int keyCode)
@@ -878,7 +878,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void GameCanvas_keyPressedz_original(GameCanvas _this, int keyCode)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void GameCanvas_keyReleasedz_hook(GameCanvas _this, int keyCode)
@@ -889,7 +889,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void GameCanvas_keyReleasedz_original(GameCanvas _this, int keyCode)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void ChatPopup_addChatPopupMultiLine_hook(string chat, int howLong, Npc c)
@@ -900,7 +900,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void ChatPopup_addChatPopupMultiLine_original(string chat, int howLong, Npc c)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void ChatPopup_addBigMessage_hook(string chat, int howLong, Npc c)
@@ -911,7 +911,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void ChatPopup_addBigMessage_original(string chat, int howLong, Npc c)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Controller_loadInfoMap_hook(Controller _this, Message msg)
@@ -922,7 +922,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Controller_loadInfoMap_original(Controller _this, Message msg)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void GameScr_paint_hook(GameScr _this, mGraphics g)
@@ -933,7 +933,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void GameScr_paint_original(GameScr _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Char_setSkillPaint_hook(Char _this, SkillPaint skillPaint, int sType)
@@ -944,7 +944,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Char_setSkillPaint_original(Char _this, SkillPaint skillPaint, int sType)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void InfoMe_addInfo_hook(InfoMe _this, string s, int Type)
@@ -955,7 +955,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void InfoMe_addInfo_original(InfoMe _this, string s, int Type)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Panel_updateKey_hook(Panel _this)
@@ -969,7 +969,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Panel_updateKey_original(Panel _this)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void ItemMap_setPoint_hook(ItemMap _this, int xEnd, int yEnd)
@@ -980,7 +980,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void ItemMap_setPoint_original(ItemMap _this, int xEnd, int yEnd)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Menu_startAt_hook(Menu _this, MyVector menuItems, int pos)
@@ -991,7 +991,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Menu_startAt_original(Menu _this, MyVector menuItems, int pos)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Char_addInfo_hook(Char _this, string info)
@@ -1002,7 +1002,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Char_addInfo_original(Char _this, string info)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void GameCanvas_paintBGGameScr_hook(mGraphics g)
@@ -1013,7 +1013,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void GameCanvas_paintBGGameScr_original(mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Mob_startDie_hook(Mob _this)
@@ -1024,7 +1024,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Mob_startDie_original(Mob _this)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Mob_update_hook(Mob _this)
@@ -1035,7 +1035,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Mob_update_original(Mob _this)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static Image Image_createImage_hook(string filename)
@@ -1047,7 +1047,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static Image Image_createImage_original(string filename)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
             return null;
         }
 
@@ -1059,7 +1059,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void GameScr_chatVip_original(GameScr _this, string chatVip)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Panel_updateScroolMouse_hook(Panel _this, int a)
@@ -1070,7 +1070,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Panel_updateScroolMouse_original(Panel _this, int a)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Panel_hide_hook(Panel _this)
@@ -1082,7 +1082,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Panel_hide_original(Panel _this)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Panel_hideNow_hook(Panel _this)
@@ -1094,7 +1094,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Panel_hideNow_original(Panel _this)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void GameScr_paintTouchControl_hook(GameScr _this, mGraphics g)
@@ -1105,7 +1105,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void GameScr_paintTouchControl_original(GameScr _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void GameScr_paintGamePad_hook(GameScr _this, mGraphics g)
@@ -1116,7 +1116,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void GameScr_paintGamePad_original(GameScr _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void SoundMn_getStrOption_hook(SoundMn _this)
@@ -1127,7 +1127,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void SoundMn_getStrOption_original(SoundMn _this)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Panel_doFireOption_hook(Panel _this)
@@ -1138,7 +1138,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Panel_doFireOption_original(Panel _this)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void GamePad_paint_hook(GamePad _this, mGraphics g)
@@ -1149,7 +1149,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void GamePad_paint_original(GamePad _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         internal static void OnGamePadConstructed(GamePad _this)
@@ -1165,7 +1165,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void GameScr_setSkillBarPosition_original()
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void GameScr_paintSelectedSkill_hook(GameScr _this, mGraphics g)
@@ -1179,7 +1179,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void GameScr_paintSelectedSkill_original(GameScr _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Panel_paintToolInfo_hook(Panel _this, mGraphics g)
@@ -1190,7 +1190,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Panel_paintToolInfo_original(Panel _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void mResources_loadLanguague_hook(sbyte newLanguage)
@@ -1201,7 +1201,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void mResources_loadLanguague_original(sbyte newLanguage)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void ServerListScreen_saveIP_hook()
@@ -1224,7 +1224,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void ServerListScreen_getServerList_original(string obj)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void LoginScr_switchToMe_hook(LoginScr _this)
@@ -1236,7 +1236,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void LoginScr_switchToMe_original(LoginScr _this)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Skill_paint_hook(Skill _this, int x, int y, mGraphics g)
@@ -1247,7 +1247,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Skill_paint_original(Skill _this, int x, int y, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Service_gotoPlayer_hook(Service _this, int id)
@@ -1258,7 +1258,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         internal static void Service_gotoPlayer_original(Service _this, int id)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Panel_updateKeyInTabBar_hook(Panel _this)
@@ -1269,7 +1269,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Panel_updateKeyInTabBar_original(Panel _this)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Panel_paint_hook(Panel _this, mGraphics g)
@@ -1292,7 +1292,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Panel_paint_original(Panel _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Panel_update_hook(Panel _this)
@@ -1303,7 +1303,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Panel_update_original(Panel _this)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void GameCanvas_paint_hook(GameCanvas _this, mGraphics g)
@@ -1314,7 +1314,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void GameCanvas_paint_original(GameCanvas _this, mGraphics g)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Char_setHoldMob_hook(Char _this, Mob r)
@@ -1325,7 +1325,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Char_setHoldMob_original(Char _this, Mob r)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Char_setHoldChar_hook(Char _this, Char r)
@@ -1336,7 +1336,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Char_setHoldChar_original(Char _this, Char r)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Char_removeHoleEff_hook(Char _this)
@@ -1347,7 +1347,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Char_removeHoleEff_original(Char _this)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void Char_update_hook(Char _this)
@@ -1358,7 +1358,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void Char_update_original(Char _this)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         static void GameScr_paintImageBar_hook(GameScr _this, mGraphics g, bool isLeft, Char c)
@@ -1369,7 +1369,7 @@ namespace Mod
         [MethodImpl(MethodImplOptions.NoOptimization)]
         static void GameScr_paintImageBar_original(GameScr _this, mGraphics g, bool isLeft, Char c)
         {
-            Debug.LogError("If you see this line of text in your log file, it means your hook is not installed, cannot be installed, or is installed incorrectly!");
+            Debug.LogError("Nếu bạn thấy dòng này trong file log, nghĩa là hook chưa được cài đặt, không thể cài đặt, hoặc bị cài đặt sai!");
         }
 
         internal static void OnPanelConstructed(Panel _this)
@@ -1458,7 +1458,7 @@ namespace Mod
         internal static void InstallAllHooks()
         {
 #if UNITY_EDITOR
-            Debug.Log("Assembly-CSharp location: " + typeof(GameEventHook).Assembly.Location);
+            Debug.Log("Đường dẫn Assembly-CSharp: " + typeof(GameEventHook).Assembly.Location);
             CreateDynamicInstallAllMethod().CreateDelegate(typeof(Action)).DynamicInvoke();
 #endif
         }
@@ -1685,8 +1685,8 @@ namespace Mod
         {
             MethodHook methodHook = HookPool.GetHook(hookTargetMethod);
             if (methodHook != null)
-                throw new Exception($"Hook already installed: [{methodHook.targetMethod}, {methodHook.replacementMethod}, {methodHook.proxyMethod}] >< [{hookTargetMethod}, {hookMethod}, {originalProxyMethod}]");
-            Debug.Log($"Hooking {hookTargetMethod.Name} to {hookMethod.Name}...");
+                throw new Exception($"Hook đã được cài đặt trước đó: [{methodHook.targetMethod}, {methodHook.replacementMethod}, {methodHook.proxyMethod}] >< [{hookTargetMethod}, {hookMethod}, {originalProxyMethod}]");
+            Debug.Log($"Đang gắn hook {hookTargetMethod.Name} vào {hookMethod.Name}...");
             MethodHook hook = new MethodHook(hookTargetMethod, hookMethod, originalProxyMethod);
             hook.Install();
         }

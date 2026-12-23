@@ -4,8 +4,8 @@ namespace Mod.R
 {
     internal static class Strings
     {
-        // TODO: Đổi 127.0.0.1 sang IP VPS (hoặc IP LAN khi test trên điện thoại thật) trước khi build APK/IPA
-        internal static readonly string DEFAULT_IP_SERVERS = "NgocRong:127.0.0.1:14445:0:0:0,0,0";
+        // Endpoint cấu hình tập trung tại Mod/ServerEndpointConfig.cs (-prodBuild để trỏ Production)
+        internal static readonly string DEFAULT_IP_SERVERS = ServerEndpointConfig.SERVER_LIST;
         #region Fields
         internal static string communityMod = "";
         internal static string gameVersion = "";
@@ -328,10 +328,10 @@ namespace Mod.R
             delaySeconds = "Delay:\n{0} giây";
             autoChatContent = "Nội dung Auto Chat";
             inputDelay = "Nhập thời gian delay";
-            gobackTo = "Goback đến map: {0}, khu: {1}, tọa độ: ({2}, {3})";
+            gobackTo = "Quay lại map: {0}, khu: {1}, tọa độ: ({2}, {3})";
             //---------------------------------------------------
             //common strings
-            communityMod = "NRO Mod Cộng đồng";
+            communityMod = "Trả Thù Tuổi Thơ";
             gameVersion = "Phiên bản game";
             registered = "Đã đăng ký";
             inputContent = "Nhập nội dung";
@@ -388,8 +388,8 @@ namespace Mod.R
             inputFPS = "Nhập số khung hình trên giây";
             inputGameSpeed = "Nhập tốc độ game";
             inputGameSpeedHint = "Tốc độ, có thể nhập số thập phân";
-            inputGameDelay = "Nhập thời gian delay";
-            inputGameDelayHint = "Thời gian delay, có thể nhập số thập phân";
+            inputGameDelay = "Nhập độ trễ game";
+            inputGameDelayHint = "Độ trễ (có thể nhập số thập phân)";
             inputMyCharSpeed = "Nhập tốc độ nhân vật";
             inputMyCharSpeedHint = "Tốc độ";
             inputTimeChangeBg = "Nhập thời gian thay đổi hình nền";
@@ -465,7 +465,7 @@ namespace Mod.R
             xmapUseSpecialCapsule = "Sử dụng capsule đặc biệt khi Xmap";
             xmapUseNormalCapsule = "Sử dụng capsule thường khi Xmap";
             xmapCanceled = "Đã huỷ Xmap";
-            xmapChatPopup = "XmapNRO by Phucprotein\nMap hiện tại: {0}, ID: {1}\nVui lòng chọn nơi muốn đến";
+            xmapChatPopup = "Xmap · Trả Thù Tuổi Thơ\nMap hiện tại: {0}, ID: {1}\nVui lòng chọn nơi muốn đến";
             xmapCantFindWay = "Không thể tìm thấy đường đi";
             xmapDestinationReached = "Đã đến nơi";
             xmapTimeout = "Thời gian chờ xmap";
@@ -557,7 +557,7 @@ namespace Mod.R
             skipSpaceshipDescription = "Bỏ qua hoạt ảnh tàu vũ trụ";
             notifyBossTitle = "Thông báo Boss";
             notifyBossDescription = "Hiển thị danh sách thông báo boss";
-            introTitle = "Video intro";
+            introTitle = "Video mở đầu";
             introDescription = "Phát một đoạn video ngắn khi mở game";
             xmapUseNormalCapsuleDescription = "Sử dụng capsule thường khi xmap, không nên bật nếu bạn không muốn tốn capsule thường";
             xmapUseSpecialCapsuleDescription = "Sử dụng capsule đặc biệt khi xmap";
@@ -586,7 +586,7 @@ namespace Mod.R
             setFPSDescription = "Điều chỉnh số lượng khung hình trên giây của game";
             setGameSpeedTitle = "Tốc độ game";
             setGameSpeedDescription = "Điều chỉnh tốc độ game";
-            setGameDelayTitle = "Delay game";
+            setGameDelayTitle = "Độ trễ game";
             setGameDelayDescription = "Điều chỉnh thời gian chờ của game";
             setReduceGraphicsTitle = "Giảm đồ họa";
             setReduceGraphicsChoices = new string[]
@@ -635,21 +635,21 @@ namespace Mod.R
             setXmapTimeoutDescription = "Điều chỉnh thời gian chờ (giây) trước khi chuyển sang chế độ dịch chuyển khi sử dụng xmap chạy bộ";
             setTimeChangeCustomBgTitle = "Thời gian đổi hình nền";
             setTimeChangeCustomBgDescription = "Điều chỉnh thời gian thay đổi hình nền (giây)";
-            setIntroVolumeTitle = "Âm lượng intro";
+            setIntroVolumeTitle = "Âm lượng video mở đầu";
             setIntroVolumeDescription = "Điều chỉnh âm lượng video phát khi mở game";
-            openXmapMenuTitle = "Menu Xmap";
-            openXmapMenuDescription = "Mở menu Xmap (lệnh \"xmp\" hoặc nút \'x\')";
-            openPickMobMenuTitle = "Menu PickMob";
-            openPickMobMenuDescription = "Mở menu PickMob (lệnh \"pickmob\")";
-            openTeleportMenuTitle = "Menu Teleport";
-            openTeleportMenuDescription = "Mở menu dịch chuyển (lệnh \"tele\" hoặc nút \'z\')";
-            openCustomBackgroundMenuTitle = "Menu Custom Background";
+            openXmapMenuTitle = "Menu Xmap (Dẫn đường)";
+            openXmapMenuDescription = "Mở menu Xmap (lệnh \"xmp\" hoặc nút \'v\')";
+            openPickMobMenuTitle = "Menu Tàn sát & Nhặt đồ";
+            openPickMobMenuDescription = "Mở menu tùy chỉnh Tàn sát & Tự động nhặt vật phẩm";
+            openTeleportMenuTitle = "Menu Dịch chuyển";
+            openTeleportMenuDescription = "Mở menu dịch chuyển đến người chơi (phím 'z')";
+            openCustomBackgroundMenuTitle = "Menu Hình nền tùy chỉnh";
             openCustomBackgroundMenuDescription = "Mở menu hình nền tùy chỉnh";
-            openIntroMenuTitle = "Menu Intro";
-            openIntroMenuDescription = "Mở menu intro video";
+            openIntroMenuTitle = "Menu Video mở đầu";
+            openIntroMenuDescription = "Mở menu cài đặt video phát khi mở game";
             introSelectFile = "Chọn tệp video";
             openSetsMenuTitle = "Menu Set đồ";
-            openSetsMenuDescription = "Mở menu set đồ (lệnh \"set\" hoặc nút \'`\')";
+            openSetsMenuDescription = "Mở menu bộ trang bị nhanh (phím '`')";
             openVietnameseInputMenuTitle = "Menu gõ tiếng Việt";
             openVietnameseInputMenuDescription = "Mở menu gõ tiếng Việt, sử dụng khi có vấn đề với trình gõ tiếng Việt bên ngoài (UniKey, VietKey, ...)";
             addUserAoToAccountManagerTitle = "Thêm tài khoản hiện tại vào danh sách";
@@ -669,7 +669,7 @@ namespace Mod.R
             autoChatContent = "Auto Chat contents";
             //---------------------------------------------------
             //common strings
-            communityMod = "DBO Community Mod";
+            communityMod = "Tra Thu Tuoi Tho";
             gameVersion = "Game version";
             registered = "Registered";
             inputContent = "Enter the content";
@@ -804,7 +804,7 @@ namespace Mod.R
             xmapUseSpecialCapsule = "Use special capsule when Xmap";
             xmapUseNormalCapsule = "Use normal capsule when Xmap";
             xmapCanceled = "Xmap canceled";
-            xmapChatPopup = "XmapNRO by Phucprotein\nCurrent map: {0}, ID: {1}\nPlease select the destination";
+            xmapChatPopup = "Xmap · Tra Thu Tuoi Tho\nCurrent map: {0}, ID: {1}\nPlease select the destination";
             xmapCantFindWay = "No possible way was found";
             xmapDestinationReached = "Destination reached";
             xmapTimeout = "Xmap timeout";
@@ -978,7 +978,7 @@ namespace Mod.R
             setIntroVolumeTitle = "Change intro volume";
             setIntroVolumeDescription = "Adjust the volume of the video played when opening the game";
             openXmapMenuTitle = "Xmap menu";
-            openXmapMenuDescription = "Open the Xmap menu (\"xmp\" chat command or \'x\' key)";
+            openXmapMenuDescription = "Open the Xmap menu (\"xmp\" chat command or \'v\' key)";
             openPickMobMenuTitle = "PickMob menu";
             openPickMobMenuDescription = "Open the PickMob menu (\"pickmob\" chat command)";
             openTeleportMenuTitle = "Teleport menu";

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -55,10 +55,10 @@ namespace Mod
                    VietKeyHandler.ConsumeRepeatKey = !VietKeyHandler.ConsumeRepeatKey;
                      GameScr.info1.addInfo(Strings.vnInputConsumeRepeatKey + ": " + Strings.OnOffStatus(VietKeyHandler.ConsumeRepeatKey), 0);
                }))
-               .addItem("Test", new MenuAction(() =>
+               .addItem("Thử gõ tiếng Việt", new MenuAction(() =>
                {
-                   ChatTextField.gI().strChat = "Test";
-                   ChatTextField.gI().tfChat.name = "Test";
+                   ChatTextField.gI().strChat = "Thử gõ tiếng Việt";
+                   ChatTextField.gI().tfChat.name = "Thử gõ tiếng Việt";
                    ChatTextField.gI().startChat2(new VietnameseInputChatable(), string.Empty);
                }));
             menuBuilder.start();

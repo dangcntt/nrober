@@ -1,4 +1,5 @@
-﻿using System.Text;
+using System;
+using System.Text;
 using Mod.R;
 
 namespace Mod.Xmap
@@ -40,38 +41,120 @@ namespace Mod.Xmap
             return 0;
         }
 
+        private static bool HasServerMapGap150()
+        {
+            return TileMap.mapNames != null
+                && TileMap.mapNames.Length > 150
+                && TileMap.mapNames[150] != null
+                && TileMap.mapNames[150].IndexOf("bóng tối", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        internal static string GetMapNameById(int mapId)
+        {
+            if (TileMap.mapNames == null || mapId < 0)
+                return $"Map {mapId}";
+            int idx = mapId;
+            if (HasServerMapGap150())
+            {
+                if (mapId >= 183)
+                    idx = mapId - 17;
+                else if (mapId >= 151)
+                    idx = mapId - 1;
+            }
+            if (idx >= 0 && idx < TileMap.mapNames.Length && !string.IsNullOrEmpty(TileMap.mapNames[idx]))
+                return TileMap.mapNames[idx];
+            return $"Map {mapId}";
+        }
+
+        internal static int IndexToMapId(int index)
+        {
+            if (index < 0)
+                return -1;
+            if (HasServerMapGap150())
+            {
+                if (index >= 166)
+                    return index + 17;
+                if (index >= 150)
+                    return index + 1;
+            }
+            return index;
+        }
+
         internal static Waypoint findWaypoint(int idMap)
         {
-            Waypoint waypoint;
-            string textPopup;
+            string targetName = GetMapNameById(idMap);
             for (int i = 0; i < TileMap.vGo.size(); i++)
             {
-                waypoint = (Waypoint)TileMap.vGo.elementAt(i);
-                textPopup = Utils.getTextPopup(waypoint.popup);
-                if (textPopup.Equals(TileMap.mapNames[idMap]))
+                Waypoint waypoint = (Waypoint)TileMap.vGo.elementAt(i);
+                string textPopup = Utils.getTextPopup(waypoint.popup);
+                if (textPopup != null && textPopup.Equals(targetName, StringComparison.OrdinalIgnoreCase))
                     return waypoint;
             }
             return null;
         }
 
-        internal static int getMapIdFromName(string mapName)
+        internal static int getMapIdFromName(string mapName, string planetName = null)
         {
+            if (string.IsNullOrEmpty(mapName) || TileMap.mapNames == null)
+                return -1;
+            string cleaned = mapName.Trim();
             int offset = Char.myCharz().cgender;
-            if (mapName.Equals(LocalizedString.goHome))
+            if (cleaned.Equals(LocalizedString.goHome))
                 return ID_MAP_HOME_BASE + offset;
-            if (mapName.Equals(LocalizedString.spaceshipStation))
+            if (cleaned.Equals(LocalizedString.spaceshipStation))
                 return ID_MAP_TTVT_BASE + offset;
-            if (LocalizedString.backTo.ContainsReversed(mapName))
+
+            if (cleaned.StartsWith("Về chỗ cũ:", StringComparison.OrdinalIgnoreCase))
             {
-                mapName = LocalizedString.backTo.Replace(mapName, ""); 
-                if (TileMap.mapNames[mapCapsuleReturn].Equals(mapName))
+                cleaned = cleaned.Substring("Về chỗ cũ:".Length).Trim();
+                if (mapCapsuleReturn >= 0 && GetMapNameById(mapCapsuleReturn).Equals(cleaned, StringComparison.OrdinalIgnoreCase))
                     return mapCapsuleReturn;
-                if (mapName == LocalizedString.stoneForest)
+            }
+            else if (LocalizedString.backTo.ContainsReversed(cleaned))
+            {
+                cleaned = LocalizedString.backTo.Replace(cleaned, "").Trim();
+                if (mapCapsuleReturn >= 0 && GetMapNameById(mapCapsuleReturn).Equals(cleaned, StringComparison.OrdinalIgnoreCase))
+                    return mapCapsuleReturn;
+                if (cleaned == LocalizedString.stoneForest)
                     return -1;
             }
+
+            if (cleaned.Equals("Vách núi Aru", StringComparison.OrdinalIgnoreCase))
+                return 42;
+            if (cleaned.Equals("Vách núi Moori", StringComparison.OrdinalIgnoreCase))
+                return 43;
+            if (cleaned.Equals("Rừng đá", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!string.IsNullOrEmpty(planetName) && planetName.IndexOf("Nappa", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return 77;
+                return 36;
+            }
+            if (cleaned.Equals("Trạm tàu vũ trụ", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!string.IsNullOrEmpty(planetName))
+                {
+                    if (planetName.IndexOf("Nam", StringComparison.OrdinalIgnoreCase) >= 0)
+                        return 25;
+                    if (planetName.IndexOf("Xayda", StringComparison.OrdinalIgnoreCase) >= 0
+                        || planetName.IndexOf("Saiya", StringComparison.OrdinalIgnoreCase) >= 0)
+                        return 26;
+                    if (planetName.IndexOf("Trái", StringComparison.OrdinalIgnoreCase) >= 0
+                        || planetName.IndexOf("Earth", StringComparison.OrdinalIgnoreCase) >= 0)
+                        return 24;
+                }
+                return ID_MAP_TTVT_BASE + offset;
+            }
+            if (cleaned.Equals("Thành phố Santa", StringComparison.OrdinalIgnoreCase))
+                return 126;
+            if (cleaned.Equals("Thánh địa Kaio", StringComparison.OrdinalIgnoreCase))
+                return 50;
+
             for (int i = 0; i < TileMap.mapNames.Length; i++)
-                if (mapName.Equals(TileMap.mapNames[i]))
-                    return i;
+                if (TileMap.mapNames[i] != null && cleaned.Equals(TileMap.mapNames[i]))
+                    return IndexToMapId(i);
+            for (int i = 0; i < TileMap.mapNames.Length; i++)
+                if (TileMap.mapNames[i] != null && cleaned.Equals(TileMap.mapNames[i], StringComparison.OrdinalIgnoreCase))
+                    return IndexToMapId(i);
             return -1;
         }
 

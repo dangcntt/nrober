@@ -1,4 +1,4 @@
-﻿# Nơi chứa các liên kết map có thể qua lại bằng tìm kiếm tự động
+# Nơi chứa các liên kết map có thể qua lại bằng tìm kiếm tự động
 # Nhà - Làng tự động được thêm trong code (không cần trong đây)
 
 # Trái đất
@@ -50,3 +50,9 @@
 	
 # Khí Gas
 	149 147 152 151 148
+
+# Siêu Thị - Sân sau siêu thị
+	84 104
+
+# Nguyên thủy
+	160 161 162 163

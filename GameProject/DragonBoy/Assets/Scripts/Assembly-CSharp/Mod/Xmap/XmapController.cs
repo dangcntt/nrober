@@ -1,4 +1,4 @@
-﻿using Mod.ModHelper;
+using Mod.ModHelper;
 using Mod.ModHelper.CommandMod.Chat;
 using Mod.R;
 using Newtonsoft.Json;
@@ -25,7 +25,7 @@ namespace Mod.Xmap
             {
                 if (!isNextMapFailed)
                 {
-                    string mapName = TileMap.mapNames[mapEnd];
+                    string mapName = XmapUtils.GetMapNameById(mapEnd);
                     MainThreadDispatcher.Dispatch(() =>
                         GameScr.info1.addInfo(Strings.goTo + ": " + mapName, 0));
                 }
@@ -35,7 +35,14 @@ namespace Mod.Xmap
                 MainThreadDispatcher.Dispatch(XmapAlgorithm.xmapData.Load);
                 while (!XmapAlgorithm.xmapData.isLoaded)
                     Thread.Sleep(100);
-                XmapAlgorithm.xmapData.LoadLinkMapCapsule();
+                try
+                {
+                    XmapAlgorithm.xmapData.LoadLinkMapCapsule();
+                }
+                catch (Exception ex)
+                {
+                    LogMod.writeLine($"[xmap][err] Lỗi tải danh sách Capsule\n{ex}");
+                }
                 try
                 {
                     way = XmapAlgorithm.findWay(TileMap.mapID, mapEnd);
@@ -48,7 +55,16 @@ namespace Mod.Xmap
                 }
                 indexWay = 0;
 
-                if (way == null)
+                if (way == null || way.Count == 0 || way[0].type != TypeMapNext.Capsule)
+                {
+                    MainThreadDispatcher.Dispatch(() =>
+                    {
+                        if (GameCanvas.panel != null && GameCanvas.panel.isShow)
+                            GameCanvas.panel.hide();
+                    });
+                }
+
+                if (way == null || way.Count == 0)
                 {
                     MainThreadDispatcher.Dispatch(() =>
                         GameScr.info1.addInfo(Strings.xmapCantFindWay + '!', 0));
@@ -97,14 +113,24 @@ namespace Mod.Xmap
         [ChatCommand("xmp")]
         internal static void start(int mapId)
         {
+            if (mapId < 0)
+            {
+                GameScr.info1.addInfo("Chưa xác định được ID map!", 0);
+                return;
+            }
+            if (TileMap.mapID == mapId)
+            {
+                GameScr.info1.addInfo("Bạn đang ở map " + XmapUtils.GetMapNameById(mapId) + "!", 0);
+                return;
+            }
             if (gI.IsActing)
             {
                 finishXmap();
-                LogMod.writeLine($"[xmap][info] Hủy xmap tới {TileMap.mapNames[mapEnd]} để thực hiện xmap mới");
+                LogMod.writeLine($"[xmap][info] Hủy xmap tới {XmapUtils.GetMapNameById(mapEnd)} để thực hiện xmap mới");
             }
             mapEnd = mapId;
             gI.toggle(true);
-            LogMod.writeLine($"[xmap][info] Bắt đầu xmap tới {TileMap.mapNames[mapEnd]}");
+            LogMod.writeLine($"[xmap][info] Bắt đầu xmap tới {XmapUtils.GetMapNameById(mapEnd)}");
         }
 
         internal static void finishXmap()

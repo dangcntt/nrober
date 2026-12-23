@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using System.Globalization;
 using Mod.R;
 
 namespace Mod.ModMenu
@@ -13,6 +14,8 @@ namespace Mod.ModMenu
                 if (value < MinValue || value > MaxValue)
                     return;
                 SetValueAction(value);
+                if (!ModMenuMain.IsLoadingData)
+                    ModMenuMain.SaveData();
             }
         }
 
@@ -75,6 +78,45 @@ namespace Mod.ModMenu
             textField.tfChat.setText(SelectedValue.ToString());
         }
 
+        internal bool TrySetFromString(string rawText, out string errorMsg)
+        {
+            errorMsg = null;
+            if (string.IsNullOrEmpty(rawText))
+            {
+                errorMsg = "Giá trị không được để trống!";
+                return false;
+            }
+            string normalized = rawText.Trim().Replace(',', '.');
+            if (!double.TryParse(normalized, NumberStyles.Float, CultureInfo.InvariantCulture, out double value))
+            {
+                errorMsg = Strings.invalidValue + "!";
+                return false;
+            }
+            if (!IsFloatingPoint)
+            {
+                if (int.TryParse(normalized, NumberStyles.Integer, CultureInfo.InvariantCulture, out int intVal))
+                {
+                    value = intVal;
+                }
+                else if (Math.Abs(value - Math.Round(value)) < 0.0001d)
+                {
+                    value = Math.Round(value);
+                }
+                else
+                {
+                    errorMsg = "Vui lòng nhập số nguyên!";
+                    return false;
+                }
+            }
+            if (MinValue != MaxValue && (value < MinValue || value > MaxValue))
+            {
+                errorMsg = string.Format(Strings.inputNumberOutOfRange, MinValue, MaxValue) + "!";
+                return false;
+            }
+            SelectedValue = value;
+            return true;
+        }
+
         public void onChatFromMe(string text, string to)
         {
             if (string.IsNullOrEmpty(text) || to != TextFieldName)
@@ -82,28 +124,14 @@ namespace Mod.ModMenu
                 onCancelChat();
                 return;
             }
-            text = text.Replace('.', ',');
-            double value = 0;
-            bool isNumber = double.TryParse(text, out value);
-            if (isNumber)
+            if (TrySetFromString(text, out string err))
             {
-                int value2 = 0;
-                isNumber = IsFloatingPoint || int.TryParse(text, out value2);
-                if (!IsFloatingPoint && isNumber)
-                    value = value2;
-            }
-            if (isNumber)
-            {
-                if (MinValue != MaxValue && (value < MinValue || value > MaxValue))
-                    GameCanvas.startOKDlg(string.Format(Strings.inputNumberOutOfRange, MinValue, MaxValue) + '!');
-                else
-                {
-                    SelectedValue = value;
-                    GameScr.info1.addInfo(string.Format(Strings.valueChanged, Title, SelectedValue) + '!', 0);
-                }
+                GameScr.info1.addInfo(string.Format(Strings.valueChanged, Title, SelectedValue) + '!', 0);
             }
             else
-                GameCanvas.startOKDlg(Strings.invalidValue + '!');
+            {
+                GameCanvas.startOKDlg(err);
+            }
             onCancelChat();
         }
 

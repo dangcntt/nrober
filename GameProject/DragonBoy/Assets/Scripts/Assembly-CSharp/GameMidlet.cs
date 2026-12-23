@@ -2,8 +2,8 @@ using UnityEngine;
 
 public class GameMidlet
 {
-	// TODO: Đổi sang IP VPS khi deploy public
-	public static string IP = "127.0.0.1";
+	// Endpoint cấu hình tập trung tại Mod/ServerEndpointConfig.cs (-prodBuild để trỏ Production)
+	public static string IP = Mod.ServerEndpointConfig.DEFAULT_IP;
 
 	public static int PORT = 14445;
 

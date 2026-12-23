@@ -1,0 +1,2742 @@
+using System;
+using System.Collections.Generic;
+using Mod.Graphics;
+using Mod.ModHelper.CommandMod.Hotkey;
+using Mod.R;
+using UnityEngine;
+
+namespace Mod.ModMenu
+{
+    internal static class CyberModUI
+    {
+        internal static bool IsOpen { get; private set; }
+
+        private const string BRAND_NAME = "Trả Thù Tuổi Thơ";
+
+        private static int activeTab = 0; // 0: Tàn sát, 1: Up đệ & Auto, 2: Đậu thần, 3: Xmap & Bay, 4: Săn Boss, 5: Hiển thị & FPS, 6: Phím tắt, 7: Hệ thống, 8: Hướng dẫn
+        private static string searchText = "";
+        private static Vector2 scrollPos = Vector2.zero;
+        private static Rect lastPillRect = Rect.zero;
+        private static bool pillVisibleThisFrame = false;
+        private static Rect lastBossHudRect = Rect.zero;
+        private static bool bossHudVisibleThisFrame = false;
+
+        // Inline numeric editing (edit directly inside CyberModUI without closing the modal)
+        private static string editingValueId = null;
+        private static string editingValueText = "";
+        private static bool focusInlineNextFrame = false;
+
+        // Footer toast status banner
+        private static string statusBannerText = "";
+        private static bool statusBannerIsError = false;
+        private static float statusBannerUntil = 0f;
+
+        // Smooth toggle knob animations
+        private static readonly Dictionary<string, float> toggleAnim = new Dictionary<string, float>(StringComparer.Ordinal);
+
+        // GPU vector rounded box spec (uses Unity's native borderRadius + borderWidth — razor-sharp at any size)
+        private struct BoxSpec
+        {
+            public Color fill;
+            public Color border;
+            public float borderWidth;
+            public float radius;
+            public Color topSheen;
+            public BoxSpec(Color fill, Color border, float radius, float borderWidth = 1f, Color topSheen = default)
+            {
+                this.fill = fill;
+                this.border = border;
+                this.radius = radius;
+                this.borderWidth = borderWidth;
+                this.topSheen = topSheen;
+            }
+        }
+
+        // Cached resources
+        private static bool initialized = false;
+        private static Font fontRegular;
+        private static Font fontSemiBold;
+        private static Font fontMono;
+
+        private static Texture2D texBrandLogo;
+        private static Texture2D texScrim;
+        private static Texture2D texHeaderSep;
+        private static Texture2D texHeaderBand;
+        private static Texture2D texAccentBar;
+        private static Texture2D texSidebarBg;
+        private static Texture2D texKnob;
+        private static Texture2D texDotGreen;
+        private static Texture2D texDotSky;
+        private static Texture2D texScrollThumb;
+        private static Texture2D texIconSearch;
+        private static Texture2D[] texTabIcons;
+
+        private static BoxSpec boxModal;
+        private static BoxSpec boxShadow1;
+        private static BoxSpec boxShadow2;
+        private static BoxSpec boxShadow3;
+        private static BoxSpec boxPill;
+        private static BoxSpec boxPillHover;
+        private static BoxSpec boxFpsBadge;
+        private static BoxSpec boxLogoFrame;
+        private static BoxSpec boxCardIdle;
+        private static BoxSpec boxCardHover;
+        private static BoxSpec boxCardOn;
+        private static BoxSpec boxCardOnHover;
+        private static BoxSpec boxCardDisabled;
+        private static BoxSpec boxTabActive;
+        private static BoxSpec boxTabHover;
+        private static BoxSpec boxSearch;
+        private static BoxSpec boxBtnSubtle;
+        private static BoxSpec boxBtnSubtleHover;
+        private static BoxSpec boxBtnAccent;
+        private static BoxSpec boxBtnAccentHover;
+        private static BoxSpec boxBtnCloseHover;
+        private static BoxSpec boxKeycap;
+        private static BoxSpec boxBadgeAdmin;
+        private static BoxSpec boxBadgeMuted;
+        private static BoxSpec boxToggleOn;
+        private static BoxSpec boxToggleOff;
+        private static BoxSpec boxOnStripe;
+
+        private static GUIStyle stTitle;
+        private static GUIStyle stBrandSub;
+        private static GUIStyle stCardTitle;
+        private static GUIStyle stCardTitleOn;
+        private static GUIStyle stCardTitleDim;
+        private static GUIStyle stCardDesc;
+        private static GUIStyle stCardDescDim;
+        private static GUIStyle stPillText;
+        private static GUIStyle stPillMeta;
+        private static GUIStyle stPillFps;
+        private static GUIStyle stPillBtn;
+        private static GUIStyle stTabText;
+        private static GUIStyle stTabTextActive;
+        private static GUIStyle stTabCount;
+        private static GUIStyle stSearch;
+        private static GUIStyle stSearchPlaceholder;
+        private static GUIStyle stKeycap;
+        private static GUIStyle stBadgeAdmin;
+        private static GUIStyle stBtnLabel;
+        private static GUIStyle stBtnAccentLabel;
+        private static GUIStyle stFooter;
+        private static GUIStyle stFooterOk;
+        private static GUIStyle stFooterErr;
+        private static GUIStyle stFooterRight;
+        private static GUIStyle stValueChip;
+        private static GUIStyle stSectionHeader;
+        private static GUIStyle stVScroll;
+        private static GUIStyle stVThumb;
+        private static GUIStyle stCloseText;
+        private static GUIStyle stFpsText;
+        private static GUIStyle stLoginBrand;
+        private static GUIStyle stGuideTitle;
+        private static GUIStyle stGuideBody;
+        private static GUIStyle stGuideBadge;
+
+        private struct GuideSection
+        {
+            public string badge;
+            public string title;
+            public string body;
+            public GuideSection(string badge, string title, string body)
+            {
+                this.badge = badge;
+                this.title = title;
+                this.body = body;
+            }
+        }
+
+        private static readonly GuideSection[] GuideSections =
+        {
+            new GuideSection(
+                "CƠ BẢN",
+                "Mở Menu & 8 tab chuyên mục",
+                "• Mở / đóng bảng điều khiển: nhấn phím X hoặc bấm vào thanh trạng thái ở đỉnh màn hình.\n" +
+                "• Đóng nhanh: nhấn ESC, phím X (khi không gõ ở ô tìm kiếm) hoặc bấm ra vùng tối bên ngoài.\n" +
+                "• Các chức năng đã được gom theo đúng mục đích: Tàn sát, Up đệ & Auto, Đậu thần, Xmap & Bay, Săn Boss, Hiển thị & FPS, Phím tắt, Hệ thống và Hướng dẫn.\n" +
+                "• Ô tìm kiếm góc trên-phải tìm xuyên TẤT CẢ các nhóm (không cần chọn tab trước). Mọi thao tác trong menu đều chặn xuyên xuống game."
+            ),
+            new GuideSection(
+                "PHÍM TẮT",
+                "17 Phím tắt & Set đồ (hỗ trợ CapsLock)",
+                "• X: Mở / đóng Menu tổng   ·   V: Mở / hủy Xmap dẫn đường   ·   Z: Menu Dịch chuyển\n" +
+                "• M: Đổi khu nhanh   ·   N: Bay tới NPC trong map   ·   G: Gửi giao dịch mục tiêu đang trỏ\n" +
+                "• C: Dùng Capsule bay   ·   F: Bông tai Porata   ·   B: Tự trị thương (Namek)   ·   `: Set đồ (đang khóa)\n" +
+                "• J / K / L: Chuyển map Trái / Giữa (NRSD) / Phải   ·   W / S / A / D: Khinh công / Độn thổ / Dịch nhanh 50px\n" +
+                "• Shift + 1..9: Mặc set đồ bản thân   ·   Ctrl + Shift + 1..9: Mặc set đồ đệ tử\n" +
+                "• Phím game gốc: 0–9 (skill), Space (ăn đậu), Y (đồng ý popup), R (chat). Tự khóa phím tắt khi giữ Ctrl/Alt hoặc mở chat/NPC."
+            ),
+            new GuideSection(
+                "TÀN SÁT",
+                "Đánh quái, tự nhặt & lọc vật phẩm",
+                "• Tàn sát / Tự động nhặt: Phải tắt Tự động up SS. Tự đánh yêu cầu tắt Tàn sát.\n" +
+                "• Hỗ trợ Né siêu quái, Vượt địa hình, Đánh không dùng vũ lực, Không nhặt đồ người khác và Giới hạn lần nhặt.\n" +
+                "• Nút Mở ở cuối tab sẽ mở Menu Tàn sát & Nhặt đồ chi tiết (lọc ID quái, skill, item)."
+            ),
+            new GuideSection(
+                "UP ĐỆ & AUTO",
+                "Up đệ tử, trị thương & tự động treo máy",
+                "• Ô ◀ ... ▶: Bấm mũi tên hoặc ô giữa để chọn chế độ Auto up đệ tử, Đánh khi đệ kêu, Auto trị thương (Namek) & Tự quay lại khi chết.\n" +
+                "• Tự động up SS: Chỉ dành cho tài khoản mới (nhiệm vụ ≤ 11).\n" +
+                "• Tự động bán đồ rác: Hãy cất/dọn sạch đồ quan trọng trước khi bật.\n" +
+                "• Đăng nhập lại khi mất kết nối: Tự chờ 30 giây, đăng nhập lại và quay về map/khu/tọa độ cũ."
+            ),
+            new GuideSection(
+                "ĐẬU & XMAP",
+                "Đậu thần & Dẫn đường liên map",
+                "• Tab Đậu thần: Auto xin đậu & Auto cho đậu yêu cầu đã vào bang hội. Auto vặt đậu không cần bang.\n" +
+                "• Tab Xmap & Bay: Mở nhanh Menu Xmap (V), Menu Dịch chuyển (Z), Bỏ qua tàu vũ trụ, Capsule thường/VIP, chạy bộ A*, thời gian chờ và tốc độ nhân vật."
+            ),
+            new GuideSection(
+                "HIỂN THỊ & FPS",
+                "Tối ưu máy, nền game & gõ tiếng Việt",
+                "• Mẹo mượt máy: Tắt VSync → dùng −/+ hoặc bấm Sửa nhập FPS 30 rồi Enter để lưu ngay → Giảm đồ họa mức 2 hoặc 3.\n" +
+                "• Chỉnh Tốc độ game hỗ trợ cả dấu chấm (1.5) lẫn dấu phẩy (1,5) và lưu ngay khi Enter hoặc bấm Lưu.\n" +
+                "• Chỉnh Tốc độ game, Độ trễ game, Thông tin đối thủ, Ẩn UI, Hình nền tùy chỉnh, Video mở đầu.\n" +
+                "• Mở Menu gõ tiếng Việt (Telex / VNI / Auto) ở cuối tab để tùy chỉnh kiểu bỏ dấu."
+            ),
+            new GuideSection(
+                "SĂN BOSS",
+                "Theo dõi, kẻ đường, tự trỏ & dẫn đường tới Boss",
+                "• Tự ghi nhận thông báo xuất hiện / tiêu diệt Boss trực tiếp từ máy chủ.\n" +
+                "• Bật Thông báo Boss để hiện bảng nổi gọn góc trên-phải; bấm trực tiếp vào Boss để Xmap tới map hoặc dịch chuyển tới Boss (khi đang cùng khu).\n" +
+                "• Hỗ trợ Kẻ đường tới Boss và Tự trỏ mục tiêu Boss khi cùng khu."
+            ),
+            new GuideSection(
+                "COMBO",
+                "3 Cấu hình treo acc gợi ý",
+                "• Treo farm quái qua đêm: Bật Tàn sát + Tự động nhặt + Không nhặt đồ người khác + Auto vặt đậu + Đăng nhập lại + Tự quay lại khi chết (về chỗ cũ).\n" +
+                "• Treo nhiều acc nhẹ máy: Tắt VSync + FPS 30 + Giảm đồ họa mức 2/3 + Bỏ qua tàu vũ trụ.\n" +
+                "• Up đệ tử an toàn: Tắt Tàn sát + Auto up đệ né siêu quái + Đánh khi đệ kêu (quái gần nhất). Namek bật thêm Auto trị thương (chỉ đệ tử bản thân)."
+            ),
+            new GuideSection(
+                "HỆ THỐNG",
+                "Đổi Link Web (Admin) & Trích xuất dữ liệu",
+                "• Xem nhanh Nhân vật, Máy chủ, Map (ID), Khu, FPS, Link web và mở trình duyệt trực tiếp.\n" +
+                "• Đổi Link Web (Admin): Chỉ tài khoản Admin mới đổi được, lưu vào Config.properties và đồng bộ tức thì.\n" +
+                "• Công cụ nhà phát triển: Xuất Map, NPC, Quái, Vật phẩm, Kỹ năng, Option, NClass, Part, Hiệu ứng (JSON) vào Clipboard."
+            )
+        };
+
+        private enum SectionKind
+        {
+            Bools,
+            Values,
+            Functions
+        }
+
+        private struct CategoryDef
+        {
+            public string[] boolIds;
+            public string[] valueIds;
+            public string[] funcIds;
+            public SectionKind[] order;
+        }
+
+        private static readonly CategoryDef[] Categories =
+        {
+            // 0: Tàn sát
+            new CategoryDef
+            {
+                boolIds = new[]
+                {
+                    "PickMob_Toggle",
+                    "PickMob_AutoPickItem_Toggle",
+                    "AutoSendAttack_Toggle",
+                    "PickMob_AvoidSuperMob_Toggle",
+                    "PickMob_VDH_Toggle",
+                    "PickMob_AttackMonsterBySendCommand_Toggle",
+                    "PickMob_PickMyItemOnly_Toggle",
+                    "PickMob_LimitPickTimes_Toggle",
+                },
+                valueIds = new string[0],
+                funcIds = new[]
+                {
+                    "OpenPickMobMenu",
+                },
+                order = new[] { SectionKind.Bools, SectionKind.Functions }
+            },
+            // 1: Up đệ & Auto
+            new CategoryDef
+            {
+                valueIds = new[]
+                {
+                    "Set_AutoTrainPet",
+                    "Set_AutoAttackWhenDiscipleNeed",
+                    "Set_AutoRescue",
+                    "Set_GoBack",
+                },
+                boolIds = new[]
+                {
+                    "AutoTrainForNewbie_Toggle",
+                    "AutoSellTrashItems_Toggle",
+                    "AutoLogin_Toggle",
+                },
+                funcIds = new[]
+                {
+                    "OpenSetsMenu",
+                    "AddUserAoToAccountManager",
+                },
+                order = new[] { SectionKind.Values, SectionKind.Bools, SectionKind.Functions }
+            },
+            // 2: Đậu thần
+            new CategoryDef
+            {
+                boolIds = new[]
+                {
+                    "AutoAskForPeans_Toggle",
+                    "AutoDonatePeans_Toggle",
+                    "AutoHarvestPeans_Toggle",
+                },
+                valueIds = new string[0],
+                funcIds = new string[0],
+                order = new[] { SectionKind.Bools }
+            },
+            // 3: Xmap & Bay
+            new CategoryDef
+            {
+                funcIds = new[]
+                {
+                    "OpenXmapMenu",
+                    "OpenTeleportMenu",
+                },
+                boolIds = new[]
+                {
+                    "SkipSpaceship_Toggle",
+                    "Xmap_UseNormalCapsule_Toggle",
+                    "Xmap_UseCapsuleVIP_Toggle",
+                    "Xmap_UseAStar_Toggle",
+                },
+                valueIds = new[]
+                {
+                    "Set_XmapTimeout",
+                    "Set_MyCharSpeed",
+                },
+                order = new[] { SectionKind.Functions, SectionKind.Bools, SectionKind.Values }
+            },
+            // 4: Hiển thị & FPS
+            new CategoryDef
+            {
+                boolIds = new[]
+                {
+                    "VSync_Toggle",
+                    "ShowTargetInfo_Toggle",
+                    "HideGameUI_Toggle",
+                    "CustomBg_Toggle",
+                    "Intro_Toggle",
+                    "ShowCharList_Toggle",
+                    "ShowPetInCharList_Toggle",
+                },
+                valueIds = new[]
+                {
+                    "Set_FPS",
+                    "Set_GameSpeed",
+                    "Set_GameDelay",
+                    "Set_ReduceGraphics",
+                    "Set_BgScaleMode",
+                    "Set_TimeChangeBg",
+                    "Set_IntroVolume",
+                },
+                funcIds = new[]
+                {
+                    "OpenCustomBackgroundMenu",
+                    "OpenIntroMenu",
+                    "OpenVietnameseInputMenu",
+                },
+                order = new[] { SectionKind.Bools, SectionKind.Values, SectionKind.Functions }
+            },
+        };
+
+        private static readonly string[] BossBoolIds =
+        {
+            "NotifyBoss_Toggle",
+            "Boss_DrawLine_Toggle",
+            "Boss_AutoFocus_Toggle",
+        };
+
+        private static float smoothFps = 60f;
+        private static readonly string[] TabLabels =
+        {
+            "Tàn sát",
+            "Up đệ & Auto",
+            "Đậu thần",
+            "Xmap & Bay",
+            "Săn Boss",
+            "Hiển thị & FPS",
+            "Phím tắt",
+            "Hệ thống",
+            "Hướng dẫn"
+        };
+
+        private static readonly Dictionary<string, string> HotkeyNames = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            { "Mod.Xmap.Pk9rXmap.ShowXmapMenu", "Mở / hủy Xmap dẫn đường" },
+            { "Mod.TeleportMenu.TeleportMenuMain.ShowMenu", "Mở menu dịch chuyển nhanh" },
+            { "Mod.Set.SetDo.ShowMenu", "Mở menu quản lý Set đồ" },
+            { "Mod.Utils.menuZone", "Mở bảng đổi khu vực" },
+            { "Mod.Utils.useCapsule", "Dùng Capsule bay nhanh" },
+            { "Mod.Utils.usePorata", "Dùng bông tai Porata" },
+            { "Mod.Utils.buffMe", "Tự trị thương (Namek)" },
+            { "Mod.Utils.showMenuTeleNpc", "Dịch chuyển tới NPC trong map" },
+            { "Mod.Utils.sendGiaoDichToCharFocusing", "Gửi lời mời giao dịch" },
+            { "Mod.Utils.ChangeMapLeft", "Chuyển map bên Trái" },
+            { "Mod.Utils.ChangeMapMiddle", "Chuyển map ở Giữa / NRSD" },
+            { "Mod.Utils.ChangeMapRight", "Chuyển map bên Phải" },
+            { "Mod.Utils.KhinhCong", "Khinh công lên (+50px)" },
+            { "Mod.Utils.DonTho", "Độn thổ xuống (-50px)" },
+            { "Mod.Utils.DichTrai", "Dịch nhanh sang Trái" },
+            { "Mod.Utils.DichPhai", "Dịch nhanh sang Phải" },
+            { "Mod.ModMenu.ModMenuMain.TogglePanel", "Mở / đóng Menu tổng" },
+            { "Mod.ModMenu.ModMenuMain.ShowPanel", "Mở Menu tổng" },
+        };
+
+        internal static void Open()
+        {
+            ModMenuMain.Initialize();
+            IsOpen = true;
+            GUI.FocusControl(null);
+        }
+
+        internal static void Close()
+        {
+            if (!IsOpen)
+                return;
+            CancelInlineEdit();
+            IsOpen = false;
+            GUI.FocusControl(null);
+        }
+
+        private static void CancelInlineEdit()
+        {
+            editingValueId = null;
+            editingValueText = "";
+            focusInlineNextFrame = false;
+        }
+
+        private static void ShowStatus(string msg, bool isError = false)
+        {
+            statusBannerText = msg ?? "";
+            statusBannerIsError = isError;
+            statusBannerUntil = Time.unscaledTime + 3.2f;
+            if (!string.IsNullOrEmpty(msg))
+                GameScr.info1.addInfo(msg, 0);
+        }
+
+        private static double GetStepForValue(ModMenuItemValues it)
+        {
+            switch (it.ID)
+            {
+                case "Set_GameSpeed": return 0.25d;
+                case "Set_GameDelay": return 0.25d;
+                case "Set_FPS": return 5d;
+                case "Set_MyCharSpeed": return 1d;
+                case "Set_XmapTimeout": return 10d;
+                case "Set_TimeChangeBg": return 5d;
+                case "Set_IntroVolume": return 10d;
+                default: return 1d;
+            }
+        }
+
+        private static void CommitInlineEdit()
+        {
+            if (string.IsNullOrEmpty(editingValueId))
+                return;
+            ModMenuItemValues it = FindValue(editingValueId);
+            if (it == null)
+            {
+                CancelInlineEdit();
+                return;
+            }
+            if (it.TrySetFromString(editingValueText, out string err))
+            {
+                string valStr = it.SelectedValue.ToString(it.IsFloatingPoint ? "0.##" : "0");
+                CancelInlineEdit();
+                GUI.FocusControl(null);
+                ShowStatus("✓ Đã lưu " + it.Title + ": " + valStr, false);
+            }
+            else
+            {
+                ShowStatus(err, true);
+                focusInlineNextFrame = true;
+            }
+        }
+
+        internal static void Toggle()
+        {
+            if (IsOpen)
+                Close();
+            else
+                Open();
+        }
+
+        internal static bool ShouldBlockGameInput()
+        {
+            if (!(GameCanvas.currentScreen is GameScr))
+                return false;
+            if (IsOpen)
+                return true;
+            if (pillVisibleThisFrame)
+            {
+                Vector2 guiMouse = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
+                if (lastPillRect.Contains(guiMouse))
+                    return true;
+            }
+            if (bossHudVisibleThisFrame)
+            {
+                Vector2 guiMouse = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
+                if (lastBossHudRect.Contains(guiMouse))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool CanShowInGamePill()
+        {
+            if (!(GameCanvas.currentScreen is GameScr))
+                return false;
+            if (Char.isLoadingMap)
+                return false;
+            if (HideGameUI.isEnabled)
+                return false;
+            if (ChatTextField.gI().isShow)
+                return false;
+            if (GameCanvas.menu.showMenu)
+                return false;
+            if (GameCanvas.currentDialog != null)
+                return false;
+            return true;
+        }
+
+        internal static void OnGUI()
+        {
+            if (!Main.started)
+                return;
+
+            if (Time.unscaledDeltaTime > 0.0001f)
+            {
+                float inst = Mathf.Clamp(1f / Time.unscaledDeltaTime, 1f, 240f);
+                smoothFps = Mathf.Lerp(smoothFps, inst, 0.08f);
+            }
+
+            EnsureResources();
+
+            // Handle inline numeric Enter/ESC and modal close BEFORE drawing TextFields
+            if (IsOpen && Event.current != null && Event.current.type == EventType.KeyDown)
+            {
+                if (!string.IsNullOrEmpty(editingValueId))
+                {
+                    if (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter)
+                    {
+                        CommitInlineEdit();
+                        Event.current.Use();
+                        return;
+                    }
+                    if (Event.current.keyCode == KeyCode.Escape)
+                    {
+                        CancelInlineEdit();
+                        GUI.FocusControl(null);
+                        Event.current.Use();
+                        return;
+                    }
+                }
+                else
+                {
+                    if (Event.current.keyCode == KeyCode.Escape)
+                    {
+                        Close();
+                        Event.current.Use();
+                        return;
+                    }
+                    if (Event.current.keyCode == KeyCode.X &&
+                        GUI.GetNameOfFocusedControl() != "CyberSearchBox" &&
+                        !HotkeyCommandHandler.IsModifierHeld())
+                    {
+                        Close();
+                        Event.current.Use();
+                        return;
+                    }
+                }
+            }
+
+            if (!(GameCanvas.currentScreen is GameScr))
+            {
+                pillVisibleThisFrame = false;
+                bossHudVisibleThisFrame = false;
+                if (IsOpen)
+                    IsOpen = false;
+                DrawCornerBrandBadge();
+                return;
+            }
+
+            pillVisibleThisFrame = CanShowInGamePill();
+            bossHudVisibleThisFrame = Boss.isEnabled && !IsOpen && pillVisibleThisFrame;
+            if (bossHudVisibleThisFrame)
+                DrawBossOverlay();
+            if (IsOpen)
+                DrawCommandCenterModal();
+            if (pillVisibleThisFrame)
+                DrawTopCenterPill();
+        }
+
+        private static bool ClickRect(Rect r)
+        {
+            Event e = Event.current;
+            if (e != null && e.type == EventType.MouseDown && e.button == 0 && r.Contains(e.mousePosition))
+            {
+                e.Use();
+                return true;
+            }
+            return false;
+        }
+
+        private static void DrawBox(Rect r, BoxSpec spec)
+        {
+            if (Event.current == null || Event.current.type != EventType.Repaint)
+                return;
+            if (spec.fill.a > 0f)
+                GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, spec.fill, 0f, spec.radius);
+            if (spec.topSheen.a > 0f && r.width > spec.radius * 2f + 4f)
+            {
+                Rect sheen = new Rect(r.x + spec.radius, r.y + 1f, r.width - spec.radius * 2f, 1f);
+                GUI.DrawTexture(sheen, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, spec.topSheen, 0f, 0f);
+            }
+            if (spec.border.a > 0f && spec.borderWidth > 0f)
+                GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, spec.border, spec.borderWidth, spec.radius);
+        }
+
+        private static Texture2D GetCurrentLogoTex() => AnimatedTitleLogo.GetLiveTexture() ?? texBrandLogo;
+
+        private static void DrawCornerBrandBadge()
+        {
+            string fpsTxt = Mathf.RoundToInt(smoothFps) + " FPS";
+            Rect r = new Rect(10f, 10f, 196f, 26f);
+            DrawBox(r, boxFpsBadge);
+            float x = r.x + 5f;
+            Texture2D logoTex = GetCurrentLogoTex();
+            if (logoTex != null)
+            {
+                GUI.DrawTexture(new Rect(x, r.y + 3f, 24f, 20f), logoTex, ScaleMode.ScaleToFit, true);
+                x += 28f;
+            }
+            else
+            {
+                GUI.DrawTexture(new Rect(x + 3f, r.y + 9.5f, 7f, 7f), texDotSky);
+                x += 15f;
+            }
+            GUI.Label(new Rect(x, r.y, 106f, r.height), BRAND_NAME, stLoginBrand);
+            GUI.Label(new Rect(x + 106f, r.y, 8f, r.height), "·", stPillMeta);
+            GUI.Label(new Rect(x + 114f, r.y, 46f, r.height), fpsTxt, stFpsText);
+        }
+
+        private static void DrawTopCenterPill()
+        {
+            int activeCount = CountActiveBools();
+            int zoneId = TileMap.zoneID;
+            string fpsTxt = Mathf.RoundToInt(smoothFps) + " FPS";
+            string zoneTxt = "K" + zoneId;
+            string activeTxt = activeCount + " bật";
+
+            float pillW = DynamicLinkManager.IsAdmin ? 308f : 266f;
+            float pillH = 30f;
+            Rect pill = new Rect(Mathf.Round((Screen.width - pillW) * 0.5f), 8f, pillW, pillH);
+            lastPillRect = pill;
+
+            Vector2 mp = Event.current != null ? Event.current.mousePosition : Vector2.zero;
+            bool hover = pill.Contains(mp);
+
+            DrawBox(pill, hover ? boxPillHover : boxPill);
+
+            // Brand logo on left
+            float x = pill.x + 7f;
+            Texture2D logoTex = GetCurrentLogoTex();
+            if (logoTex != null)
+            {
+                GUI.DrawTexture(new Rect(x, pill.y + 5f, 24f, 20f), logoTex, ScaleMode.ScaleToFit, true);
+                x += 29f;
+            }
+            else
+            {
+                GUI.DrawTexture(new Rect(x + 4f, pill.y + 11.5f, 7f, 7f), activeCount > 0 ? texDotGreen : texDotSky);
+                x += 16f;
+            }
+
+            GUI.Label(new Rect(x, pill.y, 44f, pillH), fpsTxt, stPillFps);
+            x += 43f;
+            GUI.Label(new Rect(x, pill.y, 9f, pillH), "·", stPillMeta);
+            x += 10f;
+            GUI.Label(new Rect(x, pill.y, 24f, pillH), zoneTxt, stPillText);
+            x += 22f;
+            GUI.Label(new Rect(x, pill.y, 9f, pillH), "·", stPillMeta);
+            x += 10f;
+            GUI.Label(new Rect(x, pill.y, 38f, pillH), activeTxt, stPillText);
+            x += 38f;
+
+            if (DynamicLinkManager.IsAdmin)
+            {
+                Rect admR = new Rect(x, pill.y + 7f, 36f, 16f);
+                DrawBox(admR, boxBadgeAdmin);
+                GUI.Label(admR, "ADM", stBadgeAdmin);
+            }
+
+            float btnW = 76f;
+            Rect btnR = new Rect(pill.xMax - btnW - 4f, pill.y + 4f, btnW, 22f);
+            DrawBox(btnR, IsOpen ? boxBtnAccentHover : boxBtnAccent);
+            GUI.Label(btnR, IsOpen ? "Đóng [X]" : "Menu [X]", stPillBtn);
+
+            if (ClickRect(pill))
+                Toggle();
+        }
+
+        private static void DrawCommandCenterModal()
+        {
+            ModMenuMain.Initialize();
+
+            // Smoked backdrop scrim
+            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), texScrim);
+
+            float modalW = Mathf.Clamp(Screen.width - 120f, 680f, 820f);
+            float modalH = Mathf.Clamp(Screen.height - 92f, 412f, 496f);
+            float modalX = Mathf.Round((Screen.width - modalW) * 0.5f);
+            float modalY = Mathf.Round((Screen.height - modalH) * 0.5f + 8f);
+            Rect modal = new Rect(modalX, modalY, modalW, modalH);
+
+            if (Event.current != null && Event.current.type == EventType.MouseDown && Event.current.button == 0)
+            {
+                if (!modal.Contains(Event.current.mousePosition) && !lastPillRect.Contains(Event.current.mousePosition))
+                {
+                    Close();
+                    Event.current.Use();
+                    return;
+                }
+            }
+
+            // Soft 3-layer expanding outer drop shadow for true floating depth
+            DrawBox(new Rect(modal.x - 16f, modal.y - 10f, modal.width + 32f, modal.height + 30f), boxShadow3);
+            DrawBox(new Rect(modal.x - 9f, modal.y - 5f, modal.width + 18f, modal.height + 18f), boxShadow2);
+            DrawBox(new Rect(modal.x - 4f, modal.y - 2f, modal.width + 8f, modal.height + 9f), boxShadow1);
+
+            // Modal outer glass shell
+            DrawBox(modal, boxModal);
+
+            float headerH = 54f;
+            float footerH = 30f;
+            float sidebarW = 174f;
+
+            // Subtle header glass band
+            GUI.DrawTexture(new Rect(modal.x + 1f, modal.y + 1f, modal.width - 2f, headerH - 1f), texHeaderBand);
+
+            // Sidebar panel
+            Rect sidebar = new Rect(modal.x + 1f, modal.y + headerH, sidebarW, modal.height - headerH - footerH);
+            GUI.DrawTexture(sidebar, texSidebarBg);
+
+            // Hairline dividers
+            GUI.DrawTexture(new Rect(modal.x + 1f, modal.y + headerH - 1f, modal.width - 2f, 1f), texHeaderSep);
+            GUI.DrawTexture(new Rect(modal.x + sidebarW + 1f, modal.y + headerH, 1f, modal.height - headerH - footerH), texHeaderSep);
+            GUI.DrawTexture(new Rect(modal.x + 1f, modal.yMax - footerH, modal.width - 2f, 1f), texHeaderSep);
+
+            DrawHeader(new Rect(modal.x, modal.y, modal.width, headerH));
+            DrawSidebar(sidebar);
+
+            Rect contentArea = new Rect(modal.x + sidebarW + 2f, modal.y + headerH, modal.width - sidebarW - 3f, modal.height - headerH - footerH);
+            DrawContent(contentArea);
+
+            DrawFooter(new Rect(modal.x, modal.yMax - footerH, modal.width, footerH));
+        }
+
+        private static void DrawHeader(Rect r)
+        {
+            // Framed 44x34 animated brand logo emblem
+            Rect logoFrame = new Rect(r.x + 14f, r.y + 10f, 44f, 34f);
+            DrawBox(logoFrame, boxLogoFrame);
+            Texture2D logoTex = GetCurrentLogoTex();
+            if (logoTex != null)
+                GUI.DrawTexture(new Rect(logoFrame.x + 2f, logoFrame.y + 2f, 40f, 30f), logoTex, ScaleMode.ScaleToFit, true);
+            else
+                GUI.DrawTexture(new Rect(logoFrame.x + 18f, logoFrame.y + 13f, 8f, 8f), texDotSky);
+
+            GUI.Label(new Rect(r.x + 66f, r.y + 10f, 220f, 20f), BRAND_NAME, stTitle);
+
+            if (DynamicLinkManager.IsAdmin)
+            {
+                Rect admR = new Rect(r.x + 66f, r.y + 31f, 44f, 14f);
+                DrawBox(admR, boxBadgeAdmin);
+                GUI.Label(admR, "ADMIN", stBadgeAdmin);
+                GUI.Label(new Rect(r.x + 116f, r.y + 29f, 120f, 16f), "v" + GameMidlet.VERSION + " · Bảng điều khiển", stBrandSub);
+            }
+            else
+            {
+                GUI.Label(new Rect(r.x + 66f, r.y + 29f, 160f, 16f), "v" + GameMidlet.VERSION + " · Bảng điều khiển", stBrandSub);
+            }
+
+            // Close button
+            Rect closeR = new Rect(r.xMax - 42f, r.y + 13f, 28f, 28f);
+            bool closeHover = closeR.Contains(Event.current.mousePosition);
+            DrawBox(closeR, closeHover ? boxBtnCloseHover : boxBtnSubtle);
+            GUI.Label(closeR, "✕", stCloseText);
+            if (ClickRect(closeR))
+            {
+                Close();
+                return;
+            }
+
+            // Search box with crisp magnifier icon
+            float searchW = 216f;
+            Rect searchR = new Rect(closeR.x - searchW - 10f, r.y + 13f, searchW, 28f);
+            DrawBox(searchR, boxSearch);
+
+            if (texIconSearch != null)
+            {
+                Color prev = GUI.color;
+                GUI.color = new Color(0.58f, 0.68f, 0.80f, 0.85f);
+                GUI.DrawTexture(new Rect(searchR.x + 8f, searchR.y + 7f, 14f, 14f), texIconSearch, ScaleMode.ScaleToFit, true);
+                GUI.color = prev;
+            }
+
+            GUI.SetNextControlName("CyberSearchBox");
+            float textLeft = searchR.x + 28f;
+            string newSearch = GUI.TextField(new Rect(textLeft, searchR.y + 4f, searchR.width - (string.IsNullOrEmpty(searchText) ? 36f : 52f), 20f), searchText, 40, stSearch);
+            if (newSearch != searchText)
+            {
+                searchText = newSearch;
+                scrollPos = Vector2.zero;
+            }
+            if (string.IsNullOrEmpty(searchText))
+            {
+                GUI.Label(new Rect(textLeft + 1f, searchR.y + 4f, searchR.width - 38f, 20f), "Tìm mọi tính năng...", stSearchPlaceholder);
+            }
+            else
+            {
+                Rect clrR = new Rect(searchR.xMax - 24f, searchR.y + 4f, 20f, 20f);
+                GUI.Label(clrR, "×", stCloseText);
+                if (ClickRect(clrR))
+                {
+                    searchText = "";
+                    scrollPos = Vector2.zero;
+                    GUI.FocusControl(null);
+                }
+            }
+        }
+
+        private static void DrawSidebar(Rect r)
+        {
+            // Bottom live stats card in sidebar (positioned first so tab step fits dynamically)
+            Rect statCard = new Rect(r.x + 10f, r.yMax - 62f, r.width - 20f, 52f);
+            float startY = r.y + 8f;
+            float availH = (statCard.y - 6f) - startY;
+            float step = Mathf.Min(33f, availH / TabLabels.Length);
+            float itemH = Mathf.Max(25f, step - 3f);
+            float y = startY;
+
+            for (int i = 0; i < TabLabels.Length; i++)
+            {
+                Rect itemR = new Rect(r.x + 8f, y, r.width - 16f, itemH);
+                bool active = (activeTab == i);
+                bool hover = itemR.Contains(Event.current.mousePosition);
+
+                if (active)
+                {
+                    DrawBox(itemR, boxTabActive);
+                    GUI.DrawTexture(new Rect(itemR.x, itemR.y + 7f, 3f, itemR.height - 14f), texAccentBar);
+                }
+                else if (hover)
+                {
+                    DrawBox(itemR, boxTabHover);
+                }
+
+                // Vector glyph icon
+                float tx = itemR.x + 11f;
+                if (texTabIcons != null && i < texTabIcons.Length && texTabIcons[i] != null)
+                {
+                    Color prev = GUI.color;
+                    GUI.color = active ? new Color(0.45f, 0.85f, 1f, 1f) : new Color(0.64f, 0.72f, 0.82f, 0.88f);
+                    GUI.DrawTexture(new Rect(tx, itemR.y + (itemR.height - 14f) * 0.5f, 14f, 14f), texTabIcons[i], ScaleMode.ScaleToFit, true);
+                    GUI.color = prev;
+                    tx += 21f;
+                }
+
+                GUI.Label(new Rect(tx, itemR.y, itemR.xMax - tx - 30f, itemR.height), TabLabels[i], active ? stTabTextActive : stTabText);
+
+                int count = GetTabItemCount(i);
+                bool highlightGreen = false;
+                if (i >= 0 && i <= 3)
+                    highlightGreen = CountCategoryActiveBools(i) > 0;
+                else if (i == 4)
+                    highlightGreen = Boss.isEnabled || Boss.isDrawLine || Boss.isAutoFocus || count > 0;
+                else if (i == 5)
+                    highlightGreen = CountCategoryActiveBools(4) > 0;
+
+                if (count > 0 || i == 4)
+                {
+                    Rect cntR = new Rect(itemR.xMax - 28f, itemR.y + (itemR.height - 16f) * 0.5f, 22f, 16f);
+                    DrawBox(cntR, highlightGreen ? boxCardOn : boxBadgeMuted);
+                    GUI.Label(cntR, count.ToString(), highlightGreen ? stFpsText : stTabCount);
+                }
+
+                if (ClickRect(itemR))
+                {
+                    if (activeTab != i)
+                    {
+                        CancelInlineEdit();
+                        activeTab = i;
+                        scrollPos = Vector2.zero;
+                        GUI.FocusControl(null);
+                    }
+                }
+                y += step;
+            }
+
+            DrawBox(statCard, boxCardIdle);
+            int activeBools = CountActiveBools();
+            GUI.DrawTexture(new Rect(statCard.x + 11f, statCard.y + 14.5f, 7f, 7f), activeBools > 0 ? texDotGreen : texDotSky);
+            GUI.Label(new Rect(statCard.x + 23f, statCard.y + 8f, statCard.width - 30f, 18f), activeBools + " tính năng bật", stCardTitle);
+            GUI.Label(new Rect(statCard.x + 11f, statCard.y + 27f, statCard.width - 18f, 18f), "FPS: " + Mathf.RoundToInt(smoothFps) + " · Khu " + TileMap.zoneID, stCardDesc);
+        }
+
+        private static void DrawContent(Rect area)
+        {
+            float pad = 14f;
+            Rect inner = new Rect(area.x + pad, area.y + pad, area.width - pad * 2f, area.height - pad * 2f);
+            string q = string.IsNullOrEmpty(searchText) ? "" : searchText.Trim().ToLowerInvariant();
+
+            if (!string.IsNullOrEmpty(q) && activeTab != 8)
+            {
+                DrawGlobalSearchResults(inner, q);
+                return;
+            }
+
+            switch (activeTab)
+            {
+                case 0:
+                case 1:
+                case 2:
+                case 3:
+                    DrawCategoryTab(inner, q, Categories[activeTab]);
+                    break;
+                case 4:
+                    DrawBossTab(inner, q);
+                    break;
+                case 5:
+                    DrawCategoryTab(inner, q, Categories[4]);
+                    break;
+                case 6:
+                    DrawHotkeysTab(inner, q);
+                    break;
+                case 7:
+                    DrawSystemTab(inner, q);
+                    break;
+                case 8:
+                    DrawGuideTab(inner, q);
+                    break;
+            }
+        }
+
+        private static void DrawGlobalSearchResults(Rect area, string q)
+        {
+            List<ModMenuItemBoolean> bools = new List<ModMenuItemBoolean>();
+            if (ModMenuMain.modMenuItemBools != null)
+                foreach (var it in ModMenuMain.modMenuItemBools)
+                    if (it != null && MatchesSearch(it.Title, it.Description, q))
+                        bools.Add(it);
+
+            List<ModMenuItemValues> values = new List<ModMenuItemValues>();
+            if (ModMenuMain.modMenuItemValues != null)
+                foreach (var it in ModMenuMain.modMenuItemValues)
+                    if (it != null && MatchesSearch(it.Title, it.Description, q))
+                        values.Add(it);
+
+            List<ModMenuItemFunction> funcs = new List<ModMenuItemFunction>();
+            if (ModMenuMain.modMenuItemFunctions != null)
+                foreach (var it in ModMenuMain.modMenuItemFunctions)
+                    if (it != null && MatchesSearch(it.Title, it.Description, q))
+                        funcs.Add(it);
+
+            List<HotkeyCommand> hks = new List<HotkeyCommand>();
+            if (HotkeyCommandHandler.hotkeyCommands != null)
+                foreach (var h in HotkeyCommandHandler.hotkeyCommands)
+                {
+                    string lbl = GetFriendlyHotkeyName(h.fullCommand);
+                    if (MatchesSearch(lbl, h.key.ToString() + " " + h.fullCommand, q))
+                        hks.Add(h);
+                }
+
+            int total = bools.Count + values.Count + funcs.Count + hks.Count;
+            if (total == 0)
+            {
+                GUI.Label(area, "Không tìm thấy tính năng nào khớp \"" + searchText + "\".", stSearchPlaceholder);
+                return;
+            }
+
+            float gap = 10f;
+            float headerH = 20f;
+            float headerGap = 6f;
+            float sectionGap = 12f;
+            float scrollBarW = 10f;
+            float contentW = area.width - scrollBarW;
+            int cols = contentW >= 440f ? 2 : 1;
+            float colW = (contentW - gap * (cols - 1)) / cols;
+
+            float totalH = 0f;
+            int sec = 0;
+            if (values.Count > 0)
+            {
+                totalH += headerH + headerGap + values.Count * 60f + Mathf.Max(0, values.Count - 1) * gap;
+                sec++;
+            }
+            if (bools.Count > 0)
+            {
+                if (sec > 0) totalH += sectionGap;
+                int rows = Mathf.CeilToInt(bools.Count / (float)cols);
+                totalH += headerH + headerGap + rows * 62f + Mathf.Max(0, rows - 1) * gap;
+                sec++;
+            }
+            if (funcs.Count > 0)
+            {
+                if (sec > 0) totalH += sectionGap;
+                int rows = Mathf.CeilToInt(funcs.Count / (float)cols);
+                totalH += headerH + headerGap + rows * 64f + Mathf.Max(0, rows - 1) * gap;
+                sec++;
+            }
+            if (hks.Count > 0)
+            {
+                if (sec > 0) totalH += sectionGap;
+                int rows = Mathf.CeilToInt(hks.Count / (float)cols);
+                totalH += headerH + headerGap + rows * 52f + Mathf.Max(0, rows - 1) * gap;
+            }
+
+            float viewH = Mathf.Max(area.height, totalH + 4f);
+            scrollPos = GUI.BeginScrollView(area, scrollPos, new Rect(0, 0, contentW, viewH), false, viewH > area.height, GUIStyle.none, stVScroll);
+            Vector2 mp = Event.current != null ? Event.current.mousePosition : Vector2.zero;
+
+            float y = 0f;
+            int sIdx = 0;
+            Action pendingAction = null;
+
+            if (values.Count > 0)
+            {
+                GUI.Label(new Rect(2f, y, contentW, headerH), "ĐIỀU CHỈNH (" + values.Count + ")", stSectionHeader);
+                y += headerH + headerGap;
+                for (int i = 0; i < values.Count; i++)
+                {
+                    Rect card = new Rect(0, y + i * (60f + gap), contentW, 60f);
+                    Action act = DrawValueCard(card, values[i], mp);
+                    if (act != null && pendingAction == null) pendingAction = act;
+                }
+                y += values.Count * 60f + Mathf.Max(0, values.Count - 1) * gap;
+                sIdx++;
+            }
+            if (bools.Count > 0)
+            {
+                if (sIdx > 0) y += sectionGap;
+                GUI.Label(new Rect(2f, y, contentW, headerH), "BẬT / TẮT (" + bools.Count + ")", stSectionHeader);
+                y += headerH + headerGap;
+                int rows = Mathf.CeilToInt(bools.Count / (float)cols);
+                for (int i = 0; i < bools.Count; i++)
+                {
+                    Rect card = new Rect((i % cols) * (colW + gap), y + (i / cols) * (62f + gap), colW, 62f);
+                    DrawBoolCard(card, bools[i], mp);
+                }
+                y += rows * 62f + Mathf.Max(0, rows - 1) * gap;
+                sIdx++;
+            }
+            if (funcs.Count > 0)
+            {
+                if (sIdx > 0) y += sectionGap;
+                GUI.Label(new Rect(2f, y, contentW, headerH), "MENU MỞ RỘNG (" + funcs.Count + ")", stSectionHeader);
+                y += headerH + headerGap;
+                int rows = Mathf.CeilToInt(funcs.Count / (float)cols);
+                for (int i = 0; i < funcs.Count; i++)
+                {
+                    Rect card = new Rect((i % cols) * (colW + gap), y + (i / cols) * (64f + gap), colW, 64f);
+                    Action act = DrawFunctionCard(card, funcs[i], mp);
+                    if (act != null && pendingAction == null) pendingAction = act;
+                }
+                y += rows * 64f + Mathf.Max(0, rows - 1) * gap;
+                sIdx++;
+            }
+            if (hks.Count > 0)
+            {
+                if (sIdx > 0) y += sectionGap;
+                GUI.Label(new Rect(2f, y, contentW, headerH), "PHÍM TẮT (" + hks.Count + ")", stSectionHeader);
+                y += headerH + headerGap;
+                for (int i = 0; i < hks.Count; i++)
+                {
+                    HotkeyCommand hk = hks[i];
+                    Rect card = new Rect((i % cols) * (colW + gap), y + (i / cols) * (52f + gap), colW, 52f);
+                    DrawBox(card, card.Contains(mp) ? boxCardHover : boxCardIdle);
+                    Rect capR = new Rect(card.x + 10f, card.y + 12f, 34f, 28f);
+                    DrawBox(capR, boxKeycap);
+                    GUI.Label(capR, hk.key.ToString().ToUpperInvariant(), stKeycap);
+                    GUI.Label(new Rect(capR.xMax + 10f, card.y + 8f, card.width - 62f, 20f), Truncate(GetFriendlyHotkeyName(hk.fullCommand), 28), stCardTitle);
+                    GUI.Label(new Rect(capR.xMax + 10f, card.y + 27f, card.width - 62f, 18f), "Nhấn phím hoặc chạm để chạy", stCardDesc);
+                    if (ClickRect(card) && pendingAction == null)
+                    {
+                        HotkeyCommand capHk = hk;
+                        pendingAction = () =>
+                        {
+                            try { capHk.execute(); }
+                            catch (Exception ex) { Debug.LogException(ex); }
+                        };
+                    }
+                }
+            }
+
+            GUI.EndScrollView();
+
+            if (pendingAction != null)
+            {
+                Close();
+                pendingAction();
+            }
+        }
+
+        private static ModMenuItemBoolean FindBool(string id)
+        {
+            ModMenuItemBoolean[] arr = ModMenuMain.modMenuItemBools;
+            if (arr == null || string.IsNullOrEmpty(id)) return null;
+            for (int i = 0; i < arr.Length; i++)
+                if (arr[i] != null && arr[i].ID == id) return arr[i];
+            return null;
+        }
+
+        private static ModMenuItemValues FindValue(string id)
+        {
+            ModMenuItemValues[] arr = ModMenuMain.modMenuItemValues;
+            if (arr == null || string.IsNullOrEmpty(id)) return null;
+            for (int i = 0; i < arr.Length; i++)
+                if (arr[i] != null && arr[i].ID == id) return arr[i];
+            return null;
+        }
+
+        private static ModMenuItemFunction FindFunction(string id)
+        {
+            ModMenuItemFunction[] arr = ModMenuMain.modMenuItemFunctions;
+            if (arr == null || string.IsNullOrEmpty(id)) return null;
+            for (int i = 0; i < arr.Length; i++)
+                if (arr[i] != null && arr[i].ID == id) return arr[i];
+            return null;
+        }
+
+        private static List<ModMenuItemBoolean> CollectBools(string[] ids, string q)
+        {
+            List<ModMenuItemBoolean> list = new List<ModMenuItemBoolean>();
+            if (ids == null) return list;
+            for (int i = 0; i < ids.Length; i++)
+            {
+                ModMenuItemBoolean it = FindBool(ids[i]);
+                if (it != null && MatchesSearch(it.Title, it.Description, q))
+                    list.Add(it);
+            }
+            return list;
+        }
+
+        private static List<ModMenuItemValues> CollectValues(string[] ids, string q)
+        {
+            List<ModMenuItemValues> list = new List<ModMenuItemValues>();
+            if (ids == null) return list;
+            for (int i = 0; i < ids.Length; i++)
+            {
+                ModMenuItemValues it = FindValue(ids[i]);
+                if (it != null && MatchesSearch(it.Title, it.Description, q))
+                    list.Add(it);
+            }
+            return list;
+        }
+
+        private static List<ModMenuItemFunction> CollectFunctions(string[] ids, string q)
+        {
+            List<ModMenuItemFunction> list = new List<ModMenuItemFunction>();
+            if (ids == null) return list;
+            for (int i = 0; i < ids.Length; i++)
+            {
+                ModMenuItemFunction it = FindFunction(ids[i]);
+                if (it != null && MatchesSearch(it.Title, it.Description, q))
+                    list.Add(it);
+            }
+            return list;
+        }
+
+        private static int CountAliveBosses()
+        {
+            if (Boss.listBosses == null) return 0;
+            int n = 0;
+            for (int i = 0; i < Boss.listBosses.Count; i++)
+                if (Boss.listBosses[i] != null && !Boss.listBosses[i].isDied) n++;
+            return n;
+        }
+
+        private static int GetTabItemCount(int tabIndex)
+        {
+            int catIdx = -1;
+            if (tabIndex >= 0 && tabIndex <= 3) catIdx = tabIndex;
+            else if (tabIndex == 5) catIdx = 4;
+
+            if (catIdx >= 0 && catIdx < Categories.Length)
+            {
+                CategoryDef cat = Categories[catIdx];
+                int n = 0;
+                if (cat.boolIds != null)
+                    for (int i = 0; i < cat.boolIds.Length; i++)
+                        if (FindBool(cat.boolIds[i]) != null) n++;
+                if (cat.valueIds != null)
+                    for (int i = 0; i < cat.valueIds.Length; i++)
+                        if (FindValue(cat.valueIds[i]) != null) n++;
+                if (cat.funcIds != null)
+                    for (int i = 0; i < cat.funcIds.Length; i++)
+                        if (FindFunction(cat.funcIds[i]) != null) n++;
+                return n;
+            }
+            if (tabIndex == 4)
+                return CountAliveBosses();
+            if (tabIndex == 6)
+                return HotkeyCommandHandler.hotkeyCommands != null ? HotkeyCommandHandler.hotkeyCommands.Count : 0;
+            if (tabIndex == 7)
+                return ModMenuMain.modMenuItemDeveloperFunctions != null ? ModMenuMain.modMenuItemDeveloperFunctions.Length : 0;
+            if (tabIndex == 8)
+                return GuideSections.Length;
+            return 0;
+        }
+
+        private static int CountCategoryActiveBools(int catIndex)
+        {
+            if (catIndex < 0 || catIndex >= Categories.Length) return 0;
+            string[] ids = Categories[catIndex].boolIds;
+            if (ids == null) return 0;
+            int n = 0;
+            for (int i = 0; i < ids.Length; i++)
+            {
+                ModMenuItemBoolean it = FindBool(ids[i]);
+                if (it != null && !it.IsDisabled && it.Value) n++;
+            }
+            return n;
+        }
+
+        private static void DrawCategoryTab(Rect area, string q, CategoryDef cat)
+        {
+            List<ModMenuItemBoolean> bools = CollectBools(cat.boolIds, q);
+            List<ModMenuItemValues> values = CollectValues(cat.valueIds, q);
+            List<ModMenuItemFunction> funcs = CollectFunctions(cat.funcIds, q);
+
+            int visibleSections = (bools.Count > 0 ? 1 : 0) + (values.Count > 0 ? 1 : 0) + (funcs.Count > 0 ? 1 : 0);
+            if (visibleSections == 0)
+            {
+                GUI.Label(area, "Không tìm thấy mục phù hợp trong nhóm này.", stSearchPlaceholder);
+                return;
+            }
+
+            bool showHeaders = visibleSections >= 2;
+            float gap = 10f;
+            float headerH = 20f;
+            float headerGap = 6f;
+            float sectionGap = 12f;
+            float scrollBarW = 10f;
+            float contentW = area.width - scrollBarW;
+            int cols = contentW >= 440f ? 2 : 1;
+            float colW = (contentW - gap * (cols - 1)) / cols;
+
+            float totalH = 0f;
+            int renderedCount = 0;
+            for (int s = 0; s < cat.order.Length; s++)
+            {
+                SectionKind kind = cat.order[s];
+                int itemCount = kind == SectionKind.Bools ? bools.Count : (kind == SectionKind.Values ? values.Count : funcs.Count);
+                if (itemCount == 0) continue;
+
+                if (renderedCount > 0) totalH += sectionGap;
+                if (showHeaders) totalH += headerH + headerGap;
+
+                if (kind == SectionKind.Bools)
+                {
+                    int rows = Mathf.CeilToInt(bools.Count / (float)cols);
+                    totalH += rows * 62f + Mathf.Max(0, rows - 1) * gap;
+                }
+                else if (kind == SectionKind.Values)
+                {
+                    totalH += values.Count * 60f + Mathf.Max(0, values.Count - 1) * gap;
+                }
+                else
+                {
+                    int rows = Mathf.CeilToInt(funcs.Count / (float)cols);
+                    totalH += rows * 64f + Mathf.Max(0, rows - 1) * gap;
+                }
+                renderedCount++;
+            }
+
+            float viewH = Mathf.Max(area.height, totalH + 4f);
+            scrollPos = GUI.BeginScrollView(area, scrollPos, new Rect(0, 0, contentW, viewH), false, viewH > area.height, GUIStyle.none, stVScroll);
+            Vector2 mp = Event.current != null ? Event.current.mousePosition : Vector2.zero;
+
+            float y = 0f;
+            int sectionIdx = 0;
+            Action pendingAction = null;
+
+            for (int s = 0; s < cat.order.Length; s++)
+            {
+                SectionKind kind = cat.order[s];
+                if (kind == SectionKind.Bools && bools.Count > 0)
+                {
+                    if (sectionIdx > 0) y += sectionGap;
+                    if (showHeaders)
+                    {
+                        GUI.Label(new Rect(2f, y, contentW, headerH), "BẬT / TẮT", stSectionHeader);
+                        y += headerH + headerGap;
+                    }
+                    int rows = Mathf.CeilToInt(bools.Count / (float)cols);
+                    for (int i = 0; i < bools.Count; i++)
+                    {
+                        int col = i % cols;
+                        int row = i / cols;
+                        Rect card = new Rect(col * (colW + gap), y + row * (62f + gap), colW, 62f);
+                        DrawBoolCard(card, bools[i], mp);
+                    }
+                    y += rows * 62f + Mathf.Max(0, rows - 1) * gap;
+                    sectionIdx++;
+                }
+                else if (kind == SectionKind.Values && values.Count > 0)
+                {
+                    if (sectionIdx > 0) y += sectionGap;
+                    if (showHeaders)
+                    {
+                        GUI.Label(new Rect(2f, y, contentW, headerH), "ĐIỀU CHỈNH", stSectionHeader);
+                        y += headerH + headerGap;
+                    }
+                    for (int i = 0; i < values.Count; i++)
+                    {
+                        Rect card = new Rect(0, y + i * (60f + gap), contentW, 60f);
+                        Action act = DrawValueCard(card, values[i], mp);
+                        if (act != null && pendingAction == null)
+                            pendingAction = act;
+                    }
+                    y += values.Count * 60f + Mathf.Max(0, values.Count - 1) * gap;
+                    sectionIdx++;
+                }
+                else if (kind == SectionKind.Functions && funcs.Count > 0)
+                {
+                    if (sectionIdx > 0) y += sectionGap;
+                    if (showHeaders)
+                    {
+                        GUI.Label(new Rect(2f, y, contentW, headerH), "MENU MỞ RỘNG", stSectionHeader);
+                        y += headerH + headerGap;
+                    }
+                    int rows = Mathf.CeilToInt(funcs.Count / (float)cols);
+                    for (int i = 0; i < funcs.Count; i++)
+                    {
+                        int col = i % cols;
+                        int row = i / cols;
+                        Rect card = new Rect(col * (colW + gap), y + row * (64f + gap), colW, 64f);
+                        Action act = DrawFunctionCard(card, funcs[i], mp);
+                        if (act != null && pendingAction == null)
+                            pendingAction = act;
+                    }
+                    y += rows * 64f + Mathf.Max(0, rows - 1) * gap;
+                    sectionIdx++;
+                }
+            }
+
+            GUI.EndScrollView();
+
+            if (pendingAction != null)
+            {
+                Close();
+                pendingAction();
+            }
+        }
+
+        private static void DrawBoolCard(Rect card, ModMenuItemBoolean it, Vector2 mp)
+        {
+            bool disabled = it.IsDisabled;
+            bool isOn = !disabled && it.Value;
+            bool hover = !disabled && card.Contains(mp);
+
+            BoxSpec bg = disabled ? boxCardDisabled : (isOn ? (hover ? boxCardOnHover : boxCardOn) : (hover ? boxCardHover : boxCardIdle));
+            DrawBox(card, bg);
+
+            if (isOn)
+                DrawBox(new Rect(card.x + 1f, card.y + 12f, 3f, card.height - 24f), boxOnStripe);
+
+            float textW = card.width - 74f;
+            GUI.Label(new Rect(card.x + 13f, card.y + 10f, textW, 20f), Truncate(it.Title, 28), disabled ? stCardTitleDim : (isOn ? stCardTitleOn : stCardTitle));
+            string boolSub = (disabled && !string.IsNullOrEmpty(it.DisabledReason)) ? it.DisabledReason : it.Description;
+            GUI.Label(new Rect(card.x + 13f, card.y + 31f, textW, 20f), Truncate(boolSub, 40), disabled ? stCardDescDim : stCardDesc);
+
+            string animKey = it.ID ?? it.Title;
+            DrawAnimatedToggle(animKey, new Rect(card.xMax - 49f, card.y + 21f, 36f, 20f), isOn, disabled);
+
+            if (ClickRect(card))
+            {
+                if (disabled)
+                {
+                    if (!string.IsNullOrEmpty(it.DisabledReason))
+                        ShowStatus(it.DisabledReason, true);
+                }
+                else
+                {
+                    it.SwitchSelection();
+                    ShowStatus((it.Value ? "✓ Bật " : "○ Tắt ") + it.Title, false);
+                }
+            }
+        }
+
+        private static Action DrawValueCard(Rect card, ModMenuItemValues it, Vector2 mp)
+        {
+            bool disabled = it.IsDisabled;
+            bool isEditing = !disabled && editingValueId == it.ID;
+            bool hover = !disabled && card.Contains(mp);
+
+            DrawBox(card, disabled ? boxCardDisabled : (isEditing ? boxCardOn : (hover ? boxCardHover : boxCardIdle)));
+
+            float rightControlsW = it.Values != null ? 198f : 204f;
+            float textW = card.width - rightControlsW - 24f;
+            GUI.Label(new Rect(card.x + 13f, card.y + 9f, textW, 20f), it.Title, disabled ? stCardTitleDim : (isEditing ? stCardTitleOn : stCardTitle));
+
+            string sub;
+            if (disabled && !string.IsNullOrEmpty(it.DisabledReason))
+                sub = it.DisabledReason;
+            else if (it.Values != null)
+                sub = it.getSelectedValue();
+            else
+                sub = it.Description + (it.MinValue != it.MaxValue ? $" ({it.MinValue:0.##}–{it.MaxValue:0.##})" : "");
+            GUI.Label(new Rect(card.x + 13f, card.y + 30f, textW, 20f), Truncate(sub, 56), disabled ? stCardDescDim : stCardDesc);
+
+            if (it.Values != null)
+            {
+                Rect prevR = new Rect(card.xMax - 196f, card.y + 16f, 26f, 28f);
+                Rect valR = new Rect(prevR.xMax + 4f, card.y + 16f, 124f, 28f);
+                Rect nextR = new Rect(valR.xMax + 4f, card.y + 16f, 26f, 28f);
+
+                DrawBox(prevR, prevR.Contains(mp) && !disabled ? boxBtnSubtleHover : boxBtnSubtle);
+                DrawBox(valR, boxKeycap);
+                DrawBox(nextR, nextR.Contains(mp) && !disabled ? boxBtnSubtleHover : boxBtnSubtle);
+
+                GUI.Label(prevR, "◀", stBtnLabel);
+                GUI.Label(valR, Truncate(it.getSelectedValue(), 18), stValueChip);
+                GUI.Label(nextR, "▶", stBtnLabel);
+
+                if (!disabled && ClickRect(prevR))
+                {
+                    double idx = it.SelectedValue - 1;
+                    if (idx < 0) idx = it.Values.Length - 1;
+                    it.SelectedValue = idx;
+                    ShowStatus("✓ " + it.Title + ": " + it.getSelectedValue(), false);
+                }
+                else if (!disabled && (ClickRect(nextR) || ClickRect(valR)))
+                {
+                    it.SwitchSelection();
+                    ShowStatus("✓ " + it.Title + ": " + it.getSelectedValue(), false);
+                }
+                else if (disabled && ClickRect(card) && !string.IsNullOrEmpty(it.DisabledReason))
+                {
+                    ShowStatus(it.DisabledReason, true);
+                }
+            }
+            else if (isEditing)
+            {
+                Rect inputR = new Rect(card.xMax - 204f, card.y + 16f, 108f, 28f);
+                Rect saveR = new Rect(inputR.xMax + 6f, card.y + 16f, 50f, 28f);
+                Rect cancelR = new Rect(saveR.xMax + 4f, card.y + 16f, 26f, 28f);
+
+                DrawBox(inputR, boxSearch);
+                DrawBox(saveR, saveR.Contains(mp) ? boxBtnAccentHover : boxBtnAccent);
+                DrawBox(cancelR, cancelR.Contains(mp) ? boxBtnCloseHover : boxBtnSubtle);
+
+                GUI.SetNextControlName("CyberInlineValue");
+                editingValueText = GUI.TextField(new Rect(inputR.x + 8f, inputR.y + 4f, inputR.width - 16f, 20f), editingValueText, 12, stSearch);
+                if (focusInlineNextFrame)
+                {
+                    GUI.FocusControl("CyberInlineValue");
+                    focusInlineNextFrame = false;
+                }
+
+                GUI.Label(saveR, "Lưu", stBtnAccentLabel);
+                GUI.Label(cancelR, "✕", stBtnLabel);
+
+                if (ClickRect(saveR))
+                    CommitInlineEdit();
+                else if (ClickRect(cancelR))
+                {
+                    CancelInlineEdit();
+                    GUI.FocusControl(null);
+                }
+            }
+            else
+            {
+                Rect minusR = new Rect(card.xMax - 204f, card.y + 16f, 26f, 28f);
+                Rect valR = new Rect(minusR.xMax + 4f, card.y + 16f, 64f, 28f);
+                Rect plusR = new Rect(valR.xMax + 4f, card.y + 16f, 26f, 28f);
+                Rect editR = new Rect(plusR.xMax + 6f, card.y + 16f, 54f, 28f);
+
+                DrawBox(minusR, minusR.Contains(mp) && !disabled ? boxBtnSubtleHover : boxBtnSubtle);
+                DrawBox(valR, boxKeycap);
+                DrawBox(plusR, plusR.Contains(mp) && !disabled ? boxBtnSubtleHover : boxBtnSubtle);
+                DrawBox(editR, editR.Contains(mp) && !disabled ? boxBtnAccentHover : (disabled ? boxBadgeMuted : boxBtnAccent));
+
+                GUI.Label(minusR, "−", stBtnLabel);
+                GUI.Label(valR, it.SelectedValue.ToString(it.IsFloatingPoint ? "0.##" : "0"), stValueChip);
+                GUI.Label(plusR, "+", stBtnLabel);
+                GUI.Label(editR, disabled ? "Khóa" : "Sửa", disabled ? stTabCount : stBtnAccentLabel);
+
+                if (!disabled)
+                {
+                    double step = GetStepForValue(it);
+                    if (ClickRect(minusR))
+                    {
+                        double next = Math.Max(it.MinValue, Math.Round(it.SelectedValue - step, 2));
+                        if (!it.IsFloatingPoint) next = Math.Round(next);
+                        it.SelectedValue = next;
+                        ShowStatus("✓ Đã lưu " + it.Title + ": " + it.SelectedValue.ToString(it.IsFloatingPoint ? "0.##" : "0"), false);
+                    }
+                    else if (ClickRect(plusR))
+                    {
+                        double next = Math.Min(it.MaxValue, Math.Round(it.SelectedValue + step, 2));
+                        if (!it.IsFloatingPoint) next = Math.Round(next);
+                        it.SelectedValue = next;
+                        ShowStatus("✓ Đã lưu " + it.Title + ": " + it.SelectedValue.ToString(it.IsFloatingPoint ? "0.##" : "0"), false);
+                    }
+                    else if (ClickRect(editR) || ClickRect(valR))
+                    {
+                        editingValueId = it.ID;
+                        editingValueText = it.SelectedValue.ToString(it.IsFloatingPoint ? "0.##" : "0", System.Globalization.CultureInfo.InvariantCulture);
+                        focusInlineNextFrame = true;
+                    }
+                }
+                else if (ClickRect(card) && !string.IsNullOrEmpty(it.DisabledReason))
+                {
+                    ShowStatus(it.DisabledReason, true);
+                }
+            }
+            return null;
+        }
+
+        private static Action DrawFunctionCard(Rect card, ModMenuItemFunction it, Vector2 mp)
+        {
+            bool disabled = it.IsDisabled;
+            bool hover = !disabled && card.Contains(mp);
+            bool isAdminItem = it.ID == "DynamicLinkWebAdmin";
+
+            BoxSpec bg = disabled ? boxCardDisabled : (hover ? boxCardHover : boxCardIdle);
+            DrawBox(card, bg);
+
+            if (isAdminItem && !disabled)
+                DrawBox(new Rect(card.x + 1f, card.y + 12f, 3f, card.height - 24f), boxOnStripe);
+
+            float textW = card.width - 74f;
+            GUI.Label(new Rect(card.x + 13f, card.y + 11f, textW, 20f), Truncate(it.Title, 28), disabled ? stCardTitleDim : (isAdminItem ? stCardTitleOn : stCardTitle));
+            GUI.Label(new Rect(card.x + 13f, card.y + 32f, textW, 20f), Truncate(it.Description, 38), disabled ? stCardDescDim : stCardDesc);
+
+            Rect pillBtn = new Rect(card.xMax - 55f, card.y + 20f, 44f, 24f);
+            DrawBox(pillBtn, disabled ? boxBadgeMuted : (isAdminItem ? boxBtnAccent : (hover ? boxBtnAccentHover : boxBtnSubtle)));
+            GUI.Label(pillBtn, disabled ? "Khóa" : "Mở", disabled ? stTabCount : stBtnAccentLabel);
+
+            if (ClickRect(card))
+            {
+                if (disabled)
+                {
+                    if (!string.IsNullOrEmpty(it.DisabledReason))
+                        GameScr.info1.addInfo(it.DisabledReason, 0);
+                }
+                else
+                {
+                    return it.Action;
+                }
+            }
+            return null;
+        }
+
+        private static void DrawHotkeysTab(Rect area, string q)
+        {
+            List<HotkeyCommand> list = HotkeyCommandHandler.hotkeyCommands;
+            if (list == null) return;
+
+            List<HotkeyCommand> filtered = new List<HotkeyCommand>();
+            foreach (var h in list)
+            {
+                string label = GetFriendlyHotkeyName(h.fullCommand);
+                string keyStr = h.key.ToString().ToUpperInvariant();
+                if (MatchesSearch(label, keyStr + " " + h.fullCommand, q))
+                    filtered.Add(h);
+            }
+
+            float gap = 10f;
+            float cardH = 52f;
+            int cols = area.width >= 440f ? 2 : 1;
+            float scrollBarW = 10f;
+            float colW = (area.width - scrollBarW - gap * (cols - 1)) / cols;
+            int rows = Mathf.CeilToInt(filtered.Count / (float)cols);
+            float viewH = Mathf.Max(area.height, rows * (cardH + gap));
+
+            scrollPos = GUI.BeginScrollView(area, scrollPos, new Rect(0, 0, area.width - scrollBarW, viewH), false, viewH > area.height, GUIStyle.none, stVScroll);
+            Vector2 mp = Event.current != null ? Event.current.mousePosition : Vector2.zero;
+
+            Action pendingAction = null;
+            for (int i = 0; i < filtered.Count; i++)
+            {
+                int col = i % cols;
+                int row = i / cols;
+                Rect card = new Rect(col * (colW + gap), row * (cardH + gap), colW, cardH);
+                HotkeyCommand hk = filtered[i];
+                bool hover = card.Contains(mp);
+
+                DrawBox(card, hover ? boxCardHover : boxCardIdle);
+
+                Rect capR = new Rect(card.x + 10f, card.y + 12f, 34f, 28f);
+                DrawBox(capR, boxKeycap);
+                GUI.Label(capR, hk.key.ToString().ToUpperInvariant(), stKeycap);
+
+                string label = GetFriendlyHotkeyName(hk.fullCommand);
+                GUI.Label(new Rect(capR.xMax + 10f, card.y + 8f, card.width - 62f, 20f), Truncate(label, 28), stCardTitle);
+                GUI.Label(new Rect(capR.xMax + 10f, card.y + 27f, card.width - 62f, 18f), "Nhấn phím hoặc chạm để chạy", stCardDesc);
+
+                if (ClickRect(card) && pendingAction == null)
+                {
+                    HotkeyCommand capHk = hk;
+                    pendingAction = () =>
+                    {
+                        try { capHk.execute(); }
+                        catch (Exception ex) { Debug.LogException(ex); }
+                    };
+                }
+            }
+            GUI.EndScrollView();
+
+            if (pendingAction != null)
+            {
+                Close();
+                pendingAction();
+            }
+        }
+
+        private static void DrawBossTab(Rect area, string q)
+        {
+            List<ModMenuItemBoolean> bossBools = CollectBools(BossBoolIds, "");
+            List<Boss> filtered = new List<Boss>();
+            int aliveCount = 0;
+            int totalCount = Boss.listBosses != null ? Boss.listBosses.Count : 0;
+            if (Boss.listBosses != null)
+            {
+                for (int i = Boss.listBosses.Count - 1; i >= 0; i--)
+                {
+                    Boss b = Boss.listBosses[i];
+                    if (b == null) continue;
+                    if (!b.isDied) aliveCount++;
+                    if (MatchesSearch(b.name, (b.map ?? "") + " " + (b.killer ?? ""), q))
+                        filtered.Add(b);
+                }
+            }
+            // Sort alive bosses first, newest first within each group
+            filtered.Sort((a, b) =>
+            {
+                if (a.isDied != b.isDied) return a.isDied ? 1 : -1;
+                return b.AppearTime.CompareTo(a.AppearTime);
+            });
+
+            float gap = 10f;
+            float scrollBarW = 10f;
+            float contentW = area.width - scrollBarW;
+            int cols = contentW >= 440f ? 2 : 1;
+            float colW = (contentW - gap * (cols - 1)) / cols;
+            int boolRows = Mathf.CeilToInt(bossBools.Count / (float)cols);
+
+            float totalH = 26f + boolRows * 62f + Mathf.Max(0, boolRows - 1) * gap + 12f + 32f + 12f + 26f;
+            if (filtered.Count == 0)
+                totalH += 64f;
+            else
+                totalH += filtered.Count * 58f + Mathf.Max(0, filtered.Count - 1) * gap;
+
+            float viewH = Mathf.Max(area.height, totalH + 4f);
+            scrollPos = GUI.BeginScrollView(area, scrollPos, new Rect(0, 0, contentW, viewH), false, viewH > area.height, GUIStyle.none, stVScroll);
+            Vector2 mp = Event.current != null ? Event.current.mousePosition : Vector2.zero;
+
+            float y = 0f;
+            Action pendingAction = null;
+
+            GUI.Label(new Rect(2f, y, contentW, 20f), "TÙY CHỈNH SĂN BOSS", stSectionHeader);
+            y += 26f;
+            for (int i = 0; i < bossBools.Count; i++)
+            {
+                Rect card = new Rect((i % cols) * (colW + gap), y + (i / cols) * (62f + gap), colW, 62f);
+                DrawBoolCard(card, bossBools[i], mp);
+            }
+            y += boolRows * 62f + Mathf.Max(0, boolRows - 1) * gap + 12f;
+
+            // Quick action bar
+            Rect syncBtn = new Rect(0, y, 80f, 28f);
+            Rect zoneBtn = new Rect(syncBtn.xMax + 8f, y, 92f, 28f);
+            Rect clrDeadBtn = new Rect(zoneBtn.xMax + 8f, y, 92f, 28f);
+            Rect clrAllBtn = new Rect(clrDeadBtn.xMax + 8f, y, 78f, 28f);
+            DrawBox(syncBtn, syncBtn.Contains(mp) ? boxBtnAccentHover : boxBtnAccent);
+            DrawBox(zoneBtn, zoneBtn.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
+            DrawBox(clrDeadBtn, clrDeadBtn.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
+            DrawBox(clrAllBtn, clrAllBtn.Contains(mp) ? boxBtnCloseHover : boxBtnSubtle);
+            GUI.Label(syncBtn, "Làm mới", stBtnAccentLabel);
+            GUI.Label(zoneBtn, "Đổi khu [M]", stBtnLabel);
+            GUI.Label(clrDeadBtn, "Xóa đã chết", stBtnLabel);
+            GUI.Label(clrAllBtn, "Xóa tất cả", stBtnLabel);
+            GUI.Label(new Rect(clrAllBtn.xMax + 8f, y, contentW - clrAllBtn.xMax - 10f, 28f),
+                aliveCount + " còn sống · " + totalCount + " tổng", stFooterRight);
+
+            if (ClickRect(syncBtn))
+            {
+                DynamicLinkManager.RequestBossSync();
+                ShowStatus("✓ Đã gửi yêu cầu đồng bộ danh sách Boss...", false);
+            }
+            else if (ClickRect(zoneBtn) && pendingAction == null)
+                pendingAction = Utils.menuZone;
+            else if (ClickRect(clrDeadBtn))
+            {
+                Boss.ClearDeadBosses();
+                ShowStatus("✓ Đã xóa các Boss đã chết khỏi danh sách.", false);
+            }
+            else if (ClickRect(clrAllBtn))
+            {
+                Boss.ClearAllBosses();
+                ShowStatus("✓ Đã xóa toàn bộ danh sách Boss.", false);
+            }
+            y += 40f;
+
+            GUI.Label(new Rect(2f, y, contentW, 20f), "DANH SÁCH BOSS", stSectionHeader);
+            y += 26f;
+
+            if (filtered.Count == 0)
+            {
+                Rect emptyCard = new Rect(0, y, contentW, 58f);
+                DrawBox(emptyCard, boxCardIdle);
+                GUI.Label(new Rect(14f, y + 10f, contentW - 28f, 38f),
+                    string.IsNullOrEmpty(q)
+                        ? "Chưa ghi nhận Boss nào. Khi máy chủ thông báo Boss xuất hiện, danh sách sẽ tự cập nhật tại đây."
+                        : "Không tìm thấy Boss phù hợp với từ khóa \"" + searchText + "\".",
+                    stGuideBody);
+            }
+            else
+            {
+                for (int i = 0; i < filtered.Count; i++)
+                {
+                    Boss b = filtered[i];
+                    Rect card = new Rect(0, y, contentW, 58f);
+                    bool sameMap = b.mapId >= 0 && TileMap.mapID == b.mapId;
+                    bool hover = !b.isDied && card.Contains(mp);
+                    DrawBox(card, b.isDied ? boxCardDisabled : (sameMap ? (hover ? boxCardOnHover : boxCardOn) : (hover ? boxCardHover : boxCardIdle)));
+
+                    if (!b.isDied && sameMap)
+                        DrawBox(new Rect(card.x + 1f, card.y + 10f, 3f, card.height - 20f), boxOnStripe);
+
+                    float textW = card.width - 114f;
+                    string mapText = string.IsNullOrEmpty(b.map) ? "Chưa rõ map" : (b.map + (b.mapId >= 0 ? $" [{b.mapId}]" : ""));
+                    string subText;
+                    if (b.isDied)
+                        subText = mapText + " · " + (string.IsNullOrEmpty(b.killer) ? "Đã chết" : ("Bị " + b.killer + " tiêu diệt"));
+                    else
+                        subText = mapText + " · " + Boss.FormatElapsed(b);
+
+                    GUI.Label(new Rect(card.x + 13f, card.y + 9f, textW, 20f), Truncate(b.name, 34),
+                        b.isDied ? stCardTitleDim : (sameMap ? stCardTitleOn : stCardTitle));
+                    GUI.Label(new Rect(card.x + 13f, card.y + 30f, textW, 18f), Truncate(subText, 64),
+                        b.isDied ? stCardDescDim : stCardDesc);
+
+                    Rect btnR = new Rect(card.xMax - 92f, card.y + 16f, 80f, 26f);
+                    if (b.isDied)
+                    {
+                        DrawBox(btnR, boxBadgeMuted);
+                        GUI.Label(btnR, "Đã chết", stTabCount);
+                    }
+                    else
+                    {
+                        DrawBox(btnR, sameMap ? (hover ? boxCardOnHover : boxCardOn) : (hover ? boxBtnAccentHover : boxBtnAccent));
+                        GUI.Label(btnR, sameMap ? "Tìm / Tele" : "Đi tới", stBtnAccentLabel);
+                        if ((ClickRect(btnR) || ClickRect(card)) && pendingAction == null)
+                        {
+                            Boss target = b;
+                            pendingAction = () => Boss.GoToBoss(target);
+                        }
+                    }
+                    y += 58f + gap;
+                }
+            }
+
+            GUI.EndScrollView();
+
+            if (pendingAction != null)
+            {
+                Close();
+                pendingAction();
+            }
+        }
+
+        private static void DrawBossOverlay()
+        {
+            List<Boss> list = new List<Boss>();
+            int aliveCount = 0;
+            if (Boss.listBosses != null)
+            {
+                for (int i = Boss.listBosses.Count - 1; i >= 0; i--)
+                {
+                    Boss b = Boss.listBosses[i];
+                    if (b == null) continue;
+                    if (!b.isDied) aliveCount++;
+                    list.Add(b);
+                }
+            }
+            list.Sort((a, b) =>
+            {
+                if (a.isDied != b.isDied) return a.isDied ? 1 : -1;
+                return b.AppearTime.CompareTo(a.AppearTime);
+            });
+            int showCount = Boss.isCollapsed ? 0 : Math.Min(5, list.Count);
+            bool showEmpty = !Boss.isCollapsed && list.Count == 0;
+
+            float w = 266f;
+            float headerH = 26f;
+            float rowH = 38f;
+            float h = headerH + (showEmpty ? 32f : (showCount > 0 ? (showCount * (rowH + 4f) + 6f) : 0f));
+            Rect panel = new Rect(Screen.width - w - 10f, 78f, w, h);
+            lastBossHudRect = panel;
+
+            DrawBox(panel, boxModal);
+            GUI.Label(new Rect(panel.x + 10f, panel.y + 4f, w - 68f, 18f), "SĂN BOSS  ·  " + aliveCount + " sống", stSectionHeader);
+
+            Vector2 mp = Event.current != null ? Event.current.mousePosition : Vector2.zero;
+            Rect refreshBtn = new Rect(panel.xMax - 54f, panel.y + 3f, 22f, 20f);
+            Rect toggleBtn = new Rect(panel.xMax - 28f, panel.y + 3f, 22f, 20f);
+            DrawBox(refreshBtn, refreshBtn.Contains(mp) ? boxBtnAccentHover : boxBtnSubtle);
+            DrawBox(toggleBtn, toggleBtn.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
+            GUI.Label(refreshBtn, "↻", stBtnLabel);
+            GUI.Label(toggleBtn, Boss.isCollapsed ? "+" : "−", stBtnLabel);
+            if (ClickRect(refreshBtn))
+            {
+                DynamicLinkManager.RequestBossSync();
+                GameScr.info1.addInfo("Đang đồng bộ danh sách Boss...", 0);
+                return;
+            }
+            if (ClickRect(toggleBtn))
+            {
+                Boss.isCollapsed = !Boss.isCollapsed;
+                return;
+            }
+
+            if (showEmpty)
+            {
+                GUI.Label(new Rect(panel.x + 10f, panel.y + headerH + 4f, w - 20f, 22f),
+                    "Chưa có Boss · Bấm ↻ tải lại", stCardDesc);
+                return;
+            }
+
+            float y = panel.y + headerH + 2f;
+            for (int i = 0; i < showCount; i++)
+            {
+                Boss b = list[i];
+                Rect row = new Rect(panel.x + 6f, y, w - 12f, rowH);
+                bool sameMap = !b.isDied && b.mapId >= 0 && TileMap.mapID == b.mapId;
+                DrawBox(row, b.isDied ? boxCardDisabled : (sameMap ? boxCardOn : (row.Contains(mp) ? boxCardHover : boxCardIdle)));
+                GUI.Label(new Rect(row.x + 8f, row.y + 3f, row.width - 16f, 16f), Truncate(b.name, 28),
+                    b.isDied ? stCardTitleDim : (sameMap ? stCardTitleOn : stCardTitle));
+                string sub = (string.IsNullOrEmpty(b.map) ? "Chưa rõ map" : b.map)
+                    + (b.isDied ? (" · " + (string.IsNullOrEmpty(b.killer) ? "Đã chết" : ("Bị " + b.killer + " giết")))
+                        : (" · " + Boss.FormatElapsed(b)));
+                GUI.Label(new Rect(row.x + 8f, row.y + 20f, row.width - 16f, 15f), Truncate(sub, 38),
+                    b.isDied ? stCardDescDim : stCardDesc);
+                if (!b.isDied && ClickRect(row))
+                {
+                    Boss.GoToBoss(b);
+                    return;
+                }
+                y += rowH + 4f;
+            }
+        }
+
+        private static void DrawSystemTab(Rect area, string q)
+        {
+            float scrollBarW = 10f;
+            float w = area.width - scrollBarW;
+            ModMenuItemFunction[] devs = ModMenuMain.modMenuItemDeveloperFunctions;
+            List<ModMenuItemFunction> filteredDevs = new List<ModMenuItemFunction>();
+            if (devs != null)
+            {
+                for (int i = 0; i < devs.Length; i++)
+                {
+                    if (devs[i] != null && MatchesSearch(devs[i].Title, devs[i].Description, q))
+                        filteredDevs.Add(devs[i]);
+                }
+            }
+
+            float totalH = 118f + 14f + (filteredDevs.Count > 0 ? (22f + filteredDevs.Count * 66f) : 0f);
+            float viewH = Mathf.Max(area.height, totalH + 4f);
+            scrollPos = GUI.BeginScrollView(area, scrollPos, new Rect(0, 0, w, viewH), false, viewH > area.height, GUIStyle.none, stVScroll);
+            Vector2 mp = Event.current != null ? Event.current.mousePosition : Vector2.zero;
+
+            float y = 0f;
+            Action pendingAction = null;
+
+            Rect infoCard = new Rect(0, y, w, 118f);
+            DrawBox(infoCard, boxCardIdle);
+            GUI.Label(new Rect(14f, 10f, w - 28f, 18f), "THÔNG TIN PHIÊN CHƠI · " + BRAND_NAME.ToUpperInvariant(), stSectionHeader);
+
+            string charName = Char.myCharz() != null ? Char.myCharz().cName : "—";
+            string svName = (ServerListScreen.nameServer != null && ServerListScreen.ipSelect >= 0 && ServerListScreen.ipSelect < ServerListScreen.nameServer.Length)
+                ? ServerListScreen.nameServer[ServerListScreen.ipSelect] : "NgocRong";
+
+            GUI.Label(new Rect(14f, 34f, w * 0.48f, 18f), "Nhân vật: " + charName, stCardTitle);
+            GUI.Label(new Rect(w * 0.52f, 34f, w * 0.45f, 18f), "Máy chủ: " + svName, stCardTitle);
+            GUI.Label(new Rect(14f, 55f, w * 0.48f, 18f), "Map: " + TileMap.mapName + " (ID " + TileMap.mapID + ")", stCardDesc);
+            GUI.Label(new Rect(w * 0.52f, 55f, w * 0.45f, 18f), "Khu: " + TileMap.zoneID + "  ·  FPS: " + Mathf.RoundToInt(smoothFps), stCardDesc);
+            GUI.Label(new Rect(14f, 82f, w - 242f, 20f), Truncate("Link web: " + DynamicLinkManager.CurrentLink, 44), stCardTitleOn);
+
+            Rect openWebBtn = new Rect(w - 108f, 79f, 94f, 26f);
+            DrawBox(openWebBtn, openWebBtn.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
+            GUI.Label(openWebBtn, "Mở Web", stBtnLabel);
+            if (ClickRect(openWebBtn))
+            {
+                Application.OpenURL(DynamicLinkManager.CurrentLink);
+            }
+
+            if (DynamicLinkManager.IsAdmin)
+            {
+                Rect editLinkBtn = new Rect(openWebBtn.x - 110f, 79f, 102f, 26f);
+                DrawBox(editLinkBtn, editLinkBtn.Contains(mp) ? boxBtnAccentHover : boxBtnAccent);
+                GUI.Label(editLinkBtn, "Đổi link (ADM)", stBtnAccentLabel);
+                if (ClickRect(editLinkBtn) && pendingAction == null)
+                    pendingAction = DynamicLinkManager.OpenEditLinkDialog;
+            }
+
+            y += 132f;
+
+            if (filteredDevs.Count > 0)
+            {
+                GUI.Label(new Rect(2f, y, w, 18f), "CÔNG CỤ NHÀ PHÁT TRIỂN", stSectionHeader);
+                y += 22f;
+                for (int i = 0; i < filteredDevs.Count; i++)
+                {
+                    ModMenuItemFunction it = filteredDevs[i];
+                    Rect card = new Rect(0, y, w, 58f);
+                    bool hover = card.Contains(mp);
+                    DrawBox(card, hover ? boxCardHover : boxCardIdle);
+                    GUI.Label(new Rect(13f, y + 9f, w - 80f, 18f), it.Title, stCardTitle);
+                    GUI.Label(new Rect(13f, y + 29f, w - 80f, 18f), Truncate(it.Description, 68), stCardDesc);
+                    Rect btnR = new Rect(w - 58f, y + 17f, 46f, 24f);
+                    DrawBox(btnR, hover ? boxBtnAccentHover : boxBtnSubtle);
+                    GUI.Label(btnR, "Mở", stBtnAccentLabel);
+                    if (ClickRect(card) && pendingAction == null)
+                        pendingAction = it.Action;
+                    y += 66f;
+                }
+            }
+
+            GUI.EndScrollView();
+
+            if (pendingAction != null)
+            {
+                Close();
+                pendingAction();
+            }
+        }
+
+        private static void DrawGuideTab(Rect area, string q)
+        {
+            List<GuideSection> filtered = new List<GuideSection>();
+            for (int i = 0; i < GuideSections.Length; i++)
+            {
+                GuideSection sec = GuideSections[i];
+                if (MatchesSearch(sec.title, sec.body + " " + sec.badge, q))
+                    filtered.Add(sec);
+            }
+
+            if (filtered.Count == 0)
+            {
+                GUI.Label(area, "Không tìm thấy mục hướng dẫn phù hợp.", stSearchPlaceholder);
+                return;
+            }
+
+            float gap = 10f;
+            float scrollBarW = 10f;
+            float cardW = area.width - scrollBarW;
+            float textW = cardW - 28f;
+
+            float[] bodyHeights = new float[filtered.Count];
+            float totalH = 0f;
+            for (int i = 0; i < filtered.Count; i++)
+            {
+                float bh = stGuideBody.CalcHeight(new GUIContent(filtered[i].body), textW);
+                bodyHeights[i] = Mathf.Ceil(bh) + 4f;
+                totalH += 38f + bodyHeights[i] + 10f + (i < filtered.Count - 1 ? gap : 0f);
+            }
+
+            float viewH = Mathf.Max(area.height, totalH);
+            scrollPos = GUI.BeginScrollView(area, scrollPos, new Rect(0, 0, cardW, viewH), false, viewH > area.height, GUIStyle.none, stVScroll);
+
+            float y = 0f;
+            for (int i = 0; i < filtered.Count; i++)
+            {
+                GuideSection sec = filtered[i];
+                float cardH = 38f + bodyHeights[i] + 10f;
+                Rect card = new Rect(0, y, cardW, cardH);
+                DrawBox(card, boxCardIdle);
+
+                float badgeW = Mathf.Max(58f, Mathf.Ceil(stGuideBadge.CalcSize(new GUIContent(sec.badge)).x) + 14f);
+                Rect badgeR = new Rect(card.x + 12f, card.y + 10f, badgeW, 19f);
+                DrawBox(badgeR, boxKeycap);
+                GUI.Label(badgeR, sec.badge, stGuideBadge);
+
+                float titleX = badgeR.xMax + 9f;
+                GUI.Label(new Rect(titleX, card.y + 9f, card.xMax - titleX - 12f, 21f), sec.title, stGuideTitle);
+                GUI.Label(new Rect(card.x + 14f, card.y + 34f, textW, bodyHeights[i]), sec.body, stGuideBody);
+
+                y += cardH + gap;
+            }
+            GUI.EndScrollView();
+        }
+
+        private static void DrawFooter(Rect r)
+        {
+            if (!string.IsNullOrEmpty(statusBannerText) && Time.unscaledTime < statusBannerUntil)
+            {
+                GUI.Label(new Rect(r.x + 14f, r.y, r.width - 200f, r.height), statusBannerText, statusBannerIsError ? stFooterErr : stFooterOk);
+            }
+            else
+            {
+                string left = BRAND_NAME + "  ·  " + TileMap.mapName + "  ·  Khu " + TileMap.zoneID + "  ·  " + DynamicLinkManager.CurrentLink;
+                GUI.Label(new Rect(r.x + 14f, r.y, r.width - 200f, r.height), left, stFooter);
+            }
+            GUI.Label(new Rect(r.xMax - 190f, r.y, 176f, r.height), !string.IsNullOrEmpty(editingValueId) ? "Enter để lưu · ESC hủy" : "Bấm X hoặc ESC để đóng", stFooterRight);
+        }
+
+        private static void DrawAnimatedToggle(string key, Rect r, bool isOn, bool disabled)
+        {
+            float target = isOn ? 1f : 0f;
+            if (!toggleAnim.TryGetValue(key, out float t))
+                t = target;
+            else
+                t = Mathf.MoveTowards(t, target, Time.unscaledDeltaTime * 9f);
+            toggleAnim[key] = t;
+
+            // Smooth track color lerp
+            Color offTrack = new Color(0.22f, 0.27f, 0.35f, 1f);
+            Color onTrack = new Color(0.063f, 0.725f, 0.506f, 1f);
+            Color curFill = Color.Lerp(offTrack, onTrack, t);
+            Color curBorder = Color.Lerp(new Color(1f, 1f, 1f, 0.14f), new Color(0.45f, 0.95f, 0.75f, 0.38f), t);
+
+            if (Event.current != null && Event.current.type == EventType.Repaint)
+            {
+                GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, curFill, 0f, 10f);
+                GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, curBorder, 1f, 10f);
+            }
+
+            float knobSize = 16f;
+            float knobX = Mathf.Lerp(r.x + 2f, r.xMax - knobSize - 2f, t);
+            Color prev = GUI.color;
+            if (disabled) GUI.color = new Color(1f, 1f, 1f, 0.45f);
+            GUI.DrawTexture(new Rect(knobX, r.y + 2f, knobSize, knobSize), texKnob);
+            GUI.color = prev;
+        }
+
+        private static int CountActiveBools()
+        {
+            if (ModMenuMain.modMenuItemBools == null) return 0;
+            int n = 0;
+            for (int i = 0; i < ModMenuMain.modMenuItemBools.Length; i++)
+            {
+                var it = ModMenuMain.modMenuItemBools[i];
+                if (it != null && !it.IsDisabled && it.Value) n++;
+            }
+            return n;
+        }
+
+        private static bool MatchesSearch(string title, string desc, string q)
+        {
+            if (string.IsNullOrEmpty(q)) return true;
+            if (!string.IsNullOrEmpty(title) && title.ToLowerInvariant().Contains(q)) return true;
+            if (!string.IsNullOrEmpty(desc) && desc.ToLowerInvariant().Contains(q)) return true;
+            return false;
+        }
+
+        private static string GetFriendlyHotkeyName(string fullCommand)
+        {
+            if (!string.IsNullOrEmpty(fullCommand) && HotkeyNames.TryGetValue(fullCommand, out string name))
+                return name;
+            if (string.IsNullOrEmpty(fullCommand)) return "Lệnh phím tắt";
+            int dot = fullCommand.LastIndexOf('.');
+            return dot >= 0 ? fullCommand.Substring(dot + 1) : fullCommand;
+        }
+
+        private static string Truncate(string s, int maxLen)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            s = s.Replace('\n', ' ').Replace('\r', ' ');
+            return s.Length <= maxLen ? s : s.Substring(0, maxLen - 1) + "…";
+        }
+
+        private static void EnsureResources()
+        {
+            if (initialized)
+                return;
+            initialized = true;
+
+            // Load Trả Thù Tuổi Thơ emblem packed under Assets/Resources/Brand/logo_emblem.png
+            texBrandLogo = Resources.Load<Texture2D>("Brand/logo_emblem");
+
+            try
+            {
+                fontRegular = Font.CreateDynamicFontFromOSFont(new[] { "Segoe UI", "Inter", "Tahoma", "Arial" }, 12);
+                fontSemiBold = Font.CreateDynamicFontFromOSFont(new[] { "Segoe UI Semibold", "Segoe UI", "Tahoma", "Arial" }, 13);
+                fontMono = Font.CreateDynamicFontFromOSFont(new[] { "Cascadia Mono", "Consolas", "Courier New" }, 12);
+            }
+            catch
+            {
+                fontRegular = null;
+                fontSemiBold = null;
+                fontMono = null;
+            }
+            if (fontRegular == null)
+                fontRegular = Resources.Load<Font>("FontSys/x2/chelthm");
+            if (fontSemiBold == null)
+                fontSemiBold = fontRegular;
+            if (fontMono == null)
+                fontMono = fontRegular;
+
+            // Procedural crisp monochrome 16x16 UI icons (tinted dynamically via GUI.color)
+            texIconSearch = MakeSearchIcon(24);
+            texTabIcons = new Texture2D[]
+            {
+                MakeTargetIcon(24),
+                MakeBoltIcon(24),
+                MakeBeanIcon(24),
+                MakeCompassIcon(24),
+                MakeBossIcon(24),
+                MakeSlidersIcon(24),
+                MakeKeycapIcon(24),
+                MakeShieldIcon(24),
+                MakeBookIcon(24),
+            };
+
+            texScrim = MakeSolidTex(new Color(0.015f, 0.025f, 0.048f, 0.58f));
+            texHeaderSep = MakeSolidTex(new Color(1f, 1f, 1f, 0.085f));
+            texHeaderBand = MakeSolidTex(new Color(1f, 1f, 1f, 0.022f));
+            texAccentBar = MakeSolidTex(new Color(0.22f, 0.74f, 0.97f, 0.95f));
+            texSidebarBg = MakeSolidTex(new Color(0.031f, 0.043f, 0.071f, 0.80f));
+
+            boxShadow3 = new BoxSpec(new Color(0f, 0f, 0f, 0.14f), Color.clear, 26f, 0f);
+            boxShadow2 = new BoxSpec(new Color(0f, 0f, 0f, 0.22f), Color.clear, 19f, 0f);
+            boxShadow1 = new BoxSpec(new Color(0f, 0f, 0f, 0.30f), Color.clear, 15f, 0f);
+
+            boxModal = new BoxSpec(
+                new Color(0.059f, 0.082f, 0.125f, 0.95f),
+                new Color(0.62f, 0.72f, 0.84f, 0.24f),
+                12f, 1f, new Color(1f, 1f, 1f, 0.14f));
+
+            boxLogoFrame = new BoxSpec(
+                new Color(0.03f, 0.045f, 0.07f, 0.90f),
+                new Color(0.42f, 0.78f, 0.96f, 0.36f),
+                8f, 1f);
+
+            boxPill = new BoxSpec(
+                new Color(0.051f, 0.072f, 0.114f, 0.92f),
+                new Color(0.62f, 0.72f, 0.84f, 0.26f),
+                15f, 1f, new Color(1f, 1f, 1f, 0.10f));
+
+            boxPillHover = new BoxSpec(
+                new Color(0.075f, 0.106f, 0.165f, 0.96f),
+                new Color(0.22f, 0.74f, 0.97f, 0.56f),
+                15f, 1f, new Color(1f, 1f, 1f, 0.16f));
+
+            boxFpsBadge = new BoxSpec(
+                new Color(0.045f, 0.065f, 0.105f, 0.88f),
+                new Color(0.62f, 0.72f, 0.84f, 0.24f),
+                13f, 1f, new Color(1f, 1f, 1f, 0.08f));
+
+            boxCardIdle = new BoxSpec(
+                new Color(0.110f, 0.145f, 0.208f, 0.80f),
+                new Color(1f, 1f, 1f, 0.085f),
+                9f, 1f, new Color(1f, 1f, 1f, 0.05f));
+
+            boxCardHover = new BoxSpec(
+                new Color(0.149f, 0.196f, 0.278f, 0.92f),
+                new Color(0.38f, 0.68f, 0.92f, 0.38f),
+                9f, 1f, new Color(1f, 1f, 1f, 0.10f));
+
+            boxCardOn = new BoxSpec(
+                new Color(0.051f, 0.184f, 0.149f, 0.88f),
+                new Color(0.18f, 0.78f, 0.56f, 0.50f),
+                9f, 1f, new Color(0.55f, 0.96f, 0.80f, 0.11f));
+
+            boxCardOnHover = new BoxSpec(
+                new Color(0.067f, 0.224f, 0.184f, 0.94f),
+                new Color(0.24f, 0.85f, 0.64f, 0.70f),
+                9f, 1f, new Color(0.65f, 0.98f, 0.85f, 0.15f));
+
+            boxCardDisabled = new BoxSpec(
+                new Color(0.075f, 0.094f, 0.133f, 0.44f),
+                new Color(1f, 1f, 1f, 0.05f),
+                9f, 1f);
+
+            boxOnStripe = new BoxSpec(new Color(0.20f, 0.85f, 0.58f, 0.95f), Color.clear, 2f, 0f);
+
+            boxTabActive = new BoxSpec(
+                new Color(0.11f, 0.25f, 0.38f, 0.74f),
+                new Color(0.22f, 0.74f, 0.97f, 0.36f),
+                8f, 1f);
+
+            boxTabHover = new BoxSpec(new Color(1f, 1f, 1f, 0.07f), Color.clear, 8f, 0f);
+
+            boxSearch = new BoxSpec(
+                new Color(0.024f, 0.035f, 0.059f, 0.88f),
+                new Color(1f, 1f, 1f, 0.16f),
+                8f, 1f);
+
+            boxBtnSubtle = new BoxSpec(
+                new Color(0.16f, 0.20f, 0.28f, 0.90f),
+                new Color(1f, 1f, 1f, 0.14f),
+                6f, 1f, new Color(1f, 1f, 1f, 0.06f));
+
+            boxBtnSubtleHover = new BoxSpec(
+                new Color(0.22f, 0.27f, 0.36f, 0.95f),
+                new Color(1f, 1f, 1f, 0.24f),
+                6f, 1f, new Color(1f, 1f, 1f, 0.09f));
+
+            boxBtnAccent = new BoxSpec(
+                new Color(0.10f, 0.50f, 0.74f, 0.95f),
+                new Color(0.42f, 0.82f, 1f, 0.48f),
+                7f, 1f, new Color(1f, 1f, 1f, 0.14f));
+
+            boxBtnAccentHover = new BoxSpec(
+                new Color(0.14f, 0.58f, 0.84f, 0.98f),
+                new Color(0.58f, 0.89f, 1f, 0.70f),
+                7f, 1f, new Color(1f, 1f, 1f, 0.18f));
+
+            boxBtnCloseHover = new BoxSpec(
+                new Color(0.75f, 0.20f, 0.22f, 0.94f),
+                new Color(1f, 0.55f, 0.55f, 0.48f),
+                6f, 1f);
+
+            boxKeycap = new BoxSpec(
+                new Color(0.032f, 0.048f, 0.078f, 0.94f),
+                new Color(0.36f, 0.72f, 0.92f, 0.46f),
+                6f, 1f, new Color(1f, 1f, 1f, 0.08f));
+
+            boxBadgeAdmin = new BoxSpec(
+                new Color(0.72f, 0.44f, 0.06f, 0.40f),
+                new Color(0.96f, 0.70f, 0.24f, 0.65f),
+                5f, 1f);
+
+            boxBadgeMuted = new BoxSpec(new Color(1f, 1f, 1f, 0.10f), Color.clear, 7f, 0f);
+
+            boxToggleOn = new BoxSpec(
+                new Color(0.063f, 0.725f, 0.506f, 1f),
+                new Color(0.45f, 0.95f, 0.75f, 0.35f),
+                10f, 1f);
+
+            boxToggleOff = new BoxSpec(
+                new Color(0.22f, 0.27f, 0.35f, 1f),
+                new Color(1f, 1f, 1f, 0.14f),
+                10f, 1f);
+
+            texKnob = MakeCircleTex(24, new Color(0.97f, 0.98f, 1f, 1f));
+            texDotGreen = MakeCircleTex(14, new Color(0.20f, 0.85f, 0.56f, 1f));
+            texDotSky = MakeCircleTex(14, new Color(0.22f, 0.74f, 0.97f, 1f));
+            texScrollThumb = MakeRoundedTex(10, 24, 5,
+                new Color(0.58f, 0.67f, 0.78f, 0.44f),
+                new Color(0.50f, 0.60f, 0.72f, 0.44f),
+                Color.clear,
+                Color.clear);
+
+            stTitle = new GUIStyle(GUIStyle.none)
+            {
+                font = fontSemiBold,
+                fontSize = 15,
+                alignment = TextAnchor.MiddleLeft,
+                normal = { textColor = new Color(0.95f, 0.97f, 1f, 1f) }
+            };
+            stLoginBrand = new GUIStyle(GUIStyle.none)
+            {
+                font = fontSemiBold,
+                fontSize = 11,
+                alignment = TextAnchor.MiddleLeft,
+                normal = { textColor = new Color(0.92f, 0.95f, 0.99f, 1f) }
+            };
+            stBrandSub = new GUIStyle(GUIStyle.none)
+            {
+                font = fontRegular,
+                fontSize = 11,
+                alignment = TextAnchor.MiddleLeft,
+                normal = { textColor = new Color(0.58f, 0.67f, 0.78f, 1f) }
+            };
+            stCardTitle = new GUIStyle(GUIStyle.none)
+            {
+                font = fontSemiBold,
+                fontSize = 12,
+                alignment = TextAnchor.MiddleLeft,
+                clipping = TextClipping.Clip,
+                normal = { textColor = new Color(0.93f, 0.95f, 0.99f, 1f) }
+            };
+            stCardTitleOn = new GUIStyle(stCardTitle)
+            {
+                normal = { textColor = new Color(0.65f, 0.98f, 0.82f, 1f) }
+            };
+            stCardTitleDim = new GUIStyle(stCardTitle)
+            {
+                normal = { textColor = new Color(0.52f, 0.58f, 0.66f, 0.9f) }
+            };
+            stCardDesc = new GUIStyle(GUIStyle.none)
+            {
+                font = fontRegular,
+                fontSize = 11,
+                alignment = TextAnchor.UpperLeft,
+                clipping = TextClipping.Clip,
+                normal = { textColor = new Color(0.62f, 0.70f, 0.80f, 1f) }
+            };
+            stCardDescDim = new GUIStyle(stCardDesc)
+            {
+                normal = { textColor = new Color(0.45f, 0.50f, 0.58f, 0.8f) }
+            };
+            stPillText = new GUIStyle(GUIStyle.none)
+            {
+                font = fontSemiBold,
+                fontSize = 11,
+                alignment = TextAnchor.MiddleLeft,
+                normal = { textColor = new Color(0.90f, 0.93f, 0.97f, 1f) }
+            };
+            stPillMeta = new GUIStyle(GUIStyle.none)
+            {
+                font = fontRegular,
+                fontSize = 11,
+                alignment = TextAnchor.MiddleCenter,
+                normal = { textColor = new Color(0.45f, 0.53f, 0.64f, 1f) }
+            };
+            stPillFps = new GUIStyle(stPillText)
+            {
+                font = fontMono,
+                fontSize = 11,
+                normal = { textColor = new Color(0.42f, 0.92f, 0.70f, 1f) }
+            };
+            stPillBtn = new GUIStyle(GUIStyle.none)
+            {
+                font = fontSemiBold,
+                fontSize = 11,
+                alignment = TextAnchor.MiddleCenter,
+                normal = { textColor = Color.white }
+            };
+            stTabText = new GUIStyle(GUIStyle.none)
+            {
+                font = fontRegular,
+                fontSize = 12,
+                alignment = TextAnchor.MiddleLeft,
+                normal = { textColor = new Color(0.73f, 0.79f, 0.88f, 1f) }
+            };
+            stTabTextActive = new GUIStyle(GUIStyle.none)
+            {
+                font = fontSemiBold,
+                fontSize = 12,
+                alignment = TextAnchor.MiddleLeft,
+                normal = { textColor = new Color(0.55f, 0.88f, 1f, 1f) }
+            };
+            stTabCount = new GUIStyle(GUIStyle.none)
+            {
+                font = fontRegular,
+                fontSize = 10,
+                alignment = TextAnchor.MiddleCenter,
+                normal = { textColor = new Color(0.72f, 0.79f, 0.88f, 1f) }
+            };
+            stSearch = new GUIStyle(GUIStyle.none)
+            {
+                font = fontRegular,
+                fontSize = 12,
+                alignment = TextAnchor.MiddleLeft,
+                normal = { textColor = new Color(0.95f, 0.97f, 1f, 1f) },
+                focused = { textColor = new Color(0.95f, 0.97f, 1f, 1f) }
+            };
+            stSearchPlaceholder = new GUIStyle(stSearch)
+            {
+                normal = { textColor = new Color(0.50f, 0.58f, 0.69f, 1f) }
+            };
+            stKeycap = new GUIStyle(GUIStyle.none)
+            {
+                font = fontMono,
+                fontSize = 12,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+                normal = { textColor = new Color(0.58f, 0.89f, 1f, 1f) }
+            };
+            stBadgeAdmin = new GUIStyle(GUIStyle.none)
+            {
+                font = fontSemiBold,
+                fontSize = 9,
+                alignment = TextAnchor.MiddleCenter,
+                normal = { textColor = new Color(0.98f, 0.80f, 0.36f, 1f) }
+            };
+            stBtnLabel = new GUIStyle(GUIStyle.none)
+            {
+                font = fontSemiBold,
+                fontSize = 11,
+                alignment = TextAnchor.MiddleCenter,
+                normal = { textColor = new Color(0.88f, 0.92f, 0.97f, 1f) }
+            };
+            stBtnAccentLabel = new GUIStyle(stBtnLabel)
+            {
+                normal = { textColor = Color.white }
+            };
+            stFooter = new GUIStyle(GUIStyle.none)
+            {
+                font = fontRegular,
+                fontSize = 11,
+                alignment = TextAnchor.MiddleLeft,
+                clipping = TextClipping.Clip,
+                normal = { textColor = new Color(0.54f, 0.62f, 0.72f, 1f) }
+            };
+            stFooterOk = new GUIStyle(stFooter)
+            {
+                font = fontSemiBold,
+                normal = { textColor = new Color(0.42f, 0.94f, 0.70f, 1f) }
+            };
+            stFooterErr = new GUIStyle(stFooter)
+            {
+                font = fontSemiBold,
+                normal = { textColor = new Color(0.99f, 0.56f, 0.42f, 1f) }
+            };
+            stFooterRight = new GUIStyle(stFooter)
+            {
+                alignment = TextAnchor.MiddleRight
+            };
+            stValueChip = new GUIStyle(GUIStyle.none)
+            {
+                font = fontMono,
+                fontSize = 11,
+                alignment = TextAnchor.MiddleCenter,
+                normal = { textColor = new Color(0.58f, 0.89f, 1f, 1f) }
+            };
+            stSectionHeader = new GUIStyle(GUIStyle.none)
+            {
+                font = fontSemiBold,
+                fontSize = 10,
+                alignment = TextAnchor.MiddleLeft,
+                normal = { textColor = new Color(0.52f, 0.62f, 0.74f, 1f) }
+            };
+            stCloseText = new GUIStyle(GUIStyle.none)
+            {
+                font = fontSemiBold,
+                fontSize = 13,
+                alignment = TextAnchor.MiddleCenter,
+                normal = { textColor = new Color(0.86f, 0.90f, 0.96f, 1f) }
+            };
+            stFpsText = new GUIStyle(GUIStyle.none)
+            {
+                font = fontMono,
+                fontSize = 10,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+                normal = { textColor = new Color(0.42f, 0.92f, 0.70f, 1f) }
+            };
+            stGuideTitle = new GUIStyle(GUIStyle.none)
+            {
+                font = fontSemiBold,
+                fontSize = 12,
+                alignment = TextAnchor.MiddleLeft,
+                clipping = TextClipping.Clip,
+                normal = { textColor = new Color(0.49f, 0.83f, 0.99f, 1f) }
+            };
+            stGuideBody = new GUIStyle(GUIStyle.none)
+            {
+                font = fontRegular,
+                fontSize = 11,
+                wordWrap = true,
+                richText = false,
+                alignment = TextAnchor.UpperLeft,
+                normal = { textColor = new Color(0.796f, 0.835f, 0.882f, 1f) }
+            };
+            stGuideBadge = new GUIStyle(GUIStyle.none)
+            {
+                font = fontSemiBold,
+                fontSize = 9,
+                alignment = TextAnchor.MiddleCenter,
+                normal = { textColor = new Color(0.58f, 0.89f, 1f, 1f) }
+            };
+            stVScroll = new GUIStyle(GUIStyle.none)
+            {
+                fixedWidth = 6f,
+                normal = { background = null }
+            };
+            stVThumb = new GUIStyle(GUIStyle.none)
+            {
+                fixedWidth = 6f,
+                border = new RectOffset(0, 0, 5, 5),
+                normal = { background = texScrollThumb }
+            };
+            GUI.skin.verticalScrollbarThumb = stVThumb;
+        }
+
+        // ============================================================
+        // Procedural crisp anti-aliased vector icons (white + alpha)
+        // ============================================================
+        private static Texture2D MakeIconCanvas(int size)
+        {
+            Texture2D t = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            Color[] clear = new Color[size * size];
+            t.SetPixels(clear);
+            return t;
+        }
+
+        private static void BlendPx(Texture2D t, int x, int y, float alpha)
+        {
+            if (x < 0 || y < 0 || x >= t.width || y >= t.height || alpha <= 0f) return;
+            Color cur = t.GetPixel(x, y);
+            float a = Mathf.Clamp01(Mathf.Max(cur.a, alpha));
+            t.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+        }
+
+        private static void DrawDisc(Texture2D t, float cx, float cy, float r)
+        {
+            for (int y = 0; y < t.height; y++)
+                for (int x = 0; x < t.width; x++)
+                    BlendPx(t, x, y, r + 0.6f - Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(cx, cy)));
+        }
+
+        private static void DrawRing(Texture2D t, float cx, float cy, float r, float thickness)
+        {
+            for (int y = 0; y < t.height; y++)
+            {
+                for (int x = 0; x < t.width; x++)
+                {
+                    float d = Mathf.Abs(Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(cx, cy)) - r);
+                    BlendPx(t, x, y, thickness * 0.5f + 0.6f - d);
+                }
+            }
+        }
+
+        private static void DrawLine(Texture2D t, float x1, float y1, float x2, float y2, float thickness)
+        {
+            Vector2 a = new Vector2(x1, y1), b = new Vector2(x2, y2), ab = b - a;
+            float lenSq = Mathf.Max(0.0001f, ab.sqrMagnitude);
+            for (int y = 0; y < t.height; y++)
+            {
+                for (int x = 0; x < t.width; x++)
+                {
+                    Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
+                    float u = Mathf.Clamp01(Vector2.Dot(p - a, ab) / lenSq);
+                    float d = Vector2.Distance(p, a + u * ab);
+                    BlendPx(t, x, y, thickness * 0.5f + 0.6f - d);
+                }
+            }
+        }
+
+        private static void DrawRoundedRectOutline(Texture2D t, float cx, float cy, float hw, float hh, float r, float thickness)
+        {
+            for (int y = 0; y < t.height; y++)
+            {
+                for (int x = 0; x < t.width; x++)
+                {
+                    float px = Mathf.Abs((x + 0.5f) - cx) - (hw - r);
+                    float py = Mathf.Abs((y + 0.5f) - cy) - (hh - r);
+                    float sd = Vector2.Distance(new Vector2(Mathf.Max(px, 0f), Mathf.Max(py, 0f)), Vector2.zero) + Mathf.Min(Mathf.Max(px, py), 0f) - r;
+                    BlendPx(t, x, y, thickness * 0.5f + 0.6f - Mathf.Abs(sd));
+                }
+            }
+        }
+
+        private static void DrawRoundedRectFill(Texture2D t, float cx, float cy, float hw, float hh, float r)
+        {
+            for (int y = 0; y < t.height; y++)
+            {
+                for (int x = 0; x < t.width; x++)
+                {
+                    float px = Mathf.Abs((x + 0.5f) - cx) - (hw - r);
+                    float py = Mathf.Abs((y + 0.5f) - cy) - (hh - r);
+                    float sd = Vector2.Distance(new Vector2(Mathf.Max(px, 0f), Mathf.Max(py, 0f)), Vector2.zero) + Mathf.Min(Mathf.Max(px, py), 0f) - r;
+                    BlendPx(t, x, y, 0.6f - sd);
+                }
+            }
+        }
+
+        private static Texture2D MakeToggleIcon(int s)
+        {
+            Texture2D t = MakeIconCanvas(s);
+            DrawRoundedRectOutline(t, s * 0.5f, s * 0.5f, s * 0.40f, s * 0.25f, s * 0.24f, 1.8f);
+            DrawDisc(t, s * 0.64f, s * 0.5f, s * 0.14f);
+            t.Apply();
+            return t;
+        }
+
+        private static Texture2D MakeSlidersIcon(int s)
+        {
+            Texture2D t = MakeIconCanvas(s);
+            DrawLine(t, s * 0.18f, s * 0.34f, s * 0.82f, s * 0.34f, 1.8f);
+            DrawDisc(t, s * 0.38f, s * 0.34f, s * 0.11f);
+            DrawLine(t, s * 0.18f, s * 0.66f, s * 0.82f, s * 0.66f, 1.8f);
+            DrawDisc(t, s * 0.64f, s * 0.66f, s * 0.11f);
+            t.Apply();
+            return t;
+        }
+
+        private static Texture2D MakeGridIcon(int s)
+        {
+            Texture2D t = MakeIconCanvas(s);
+            DrawRoundedRectFill(t, s * 0.32f, s * 0.68f, s * 0.14f, s * 0.14f, 2f);
+            DrawRoundedRectFill(t, s * 0.68f, s * 0.68f, s * 0.14f, s * 0.14f, 2f);
+            DrawRoundedRectFill(t, s * 0.32f, s * 0.32f, s * 0.14f, s * 0.14f, 2f);
+            DrawRoundedRectFill(t, s * 0.68f, s * 0.32f, s * 0.14f, s * 0.14f, 2f);
+            t.Apply();
+            return t;
+        }
+
+        private static Texture2D MakeKeycapIcon(int s)
+        {
+            Texture2D t = MakeIconCanvas(s);
+            DrawRoundedRectOutline(t, s * 0.5f, s * 0.5f, s * 0.36f, s * 0.34f, 3.5f, 1.8f);
+            DrawLine(t, s * 0.36f, s * 0.38f, s * 0.64f, s * 0.62f, 1.6f);
+            DrawLine(t, s * 0.36f, s * 0.62f, s * 0.64f, s * 0.38f, 1.6f);
+            t.Apply();
+            return t;
+        }
+
+        private static Texture2D MakeShieldIcon(int s)
+        {
+            Texture2D t = MakeIconCanvas(s);
+            // Crisp geometric shield (distinct from MakeTargetIcon crosshair)
+            DrawLine(t, s * 0.20f, s * 0.78f, s * 0.80f, s * 0.78f, 1.8f);
+            DrawLine(t, s * 0.20f, s * 0.78f, s * 0.20f, s * 0.44f, 1.8f);
+            DrawLine(t, s * 0.80f, s * 0.78f, s * 0.80f, s * 0.44f, 1.8f);
+            DrawLine(t, s * 0.20f, s * 0.44f, s * 0.50f, s * 0.14f, 1.8f);
+            DrawLine(t, s * 0.80f, s * 0.44f, s * 0.50f, s * 0.14f, 1.8f);
+            DrawDisc(t, s * 0.50f, s * 0.50f, s * 0.08f);
+            t.Apply();
+            return t;
+        }
+
+        private static Texture2D MakeSearchIcon(int s)
+        {
+            Texture2D t = MakeIconCanvas(s);
+            DrawRing(t, s * 0.44f, s * 0.56f, s * 0.24f, 2.0f);
+            DrawLine(t, s * 0.61f, s * 0.39f, s * 0.82f, s * 0.18f, 2.2f);
+            t.Apply();
+            return t;
+        }
+
+        private static Texture2D MakeTargetIcon(int s)
+        {
+            Texture2D t = MakeIconCanvas(s);
+            DrawRing(t, s * 0.5f, s * 0.5f, s * 0.27f, 1.8f);
+            DrawDisc(t, s * 0.5f, s * 0.5f, s * 0.08f);
+            DrawLine(t, s * 0.5f, s * 0.12f, s * 0.5f, s * 0.27f, 1.8f);
+            DrawLine(t, s * 0.5f, s * 0.73f, s * 0.5f, s * 0.88f, 1.8f);
+            DrawLine(t, s * 0.12f, s * 0.5f, s * 0.27f, s * 0.5f, 1.8f);
+            DrawLine(t, s * 0.73f, s * 0.5f, s * 0.88f, s * 0.5f, 1.8f);
+            t.Apply();
+            return t;
+        }
+
+        private static Texture2D MakeBoltIcon(int s)
+        {
+            Texture2D t = MakeIconCanvas(s);
+            DrawLine(t, s * 0.58f, s * 0.86f, s * 0.30f, s * 0.48f, 2.0f);
+            DrawLine(t, s * 0.30f, s * 0.48f, s * 0.70f, s * 0.48f, 2.0f);
+            DrawLine(t, s * 0.70f, s * 0.48f, s * 0.42f, s * 0.14f, 2.0f);
+            t.Apply();
+            return t;
+        }
+
+        private static Texture2D MakeBeanIcon(int s)
+        {
+            Texture2D t = MakeIconCanvas(s);
+            DrawRoundedRectOutline(t, s * 0.5f, s * 0.5f, s * 0.35f, s * 0.35f, s * 0.18f, 1.8f);
+            DrawLine(t, s * 0.5f, s * 0.31f, s * 0.5f, s * 0.69f, 2.0f);
+            DrawLine(t, s * 0.31f, s * 0.5f, s * 0.69f, s * 0.5f, 2.0f);
+            t.Apply();
+            return t;
+        }
+
+        private static Texture2D MakeCompassIcon(int s)
+        {
+            Texture2D t = MakeIconCanvas(s);
+            DrawRing(t, s * 0.5f, s * 0.5f, s * 0.35f, 1.8f);
+            DrawLine(t, s * 0.36f, s * 0.36f, s * 0.64f, s * 0.64f, 1.9f);
+            DrawLine(t, s * 0.64f, s * 0.64f, s * 0.46f, s * 0.60f, 1.8f);
+            DrawLine(t, s * 0.64f, s * 0.64f, s * 0.60f, s * 0.46f, 1.8f);
+            t.Apply();
+            return t;
+        }
+
+        private static Texture2D MakeBossIcon(int s)
+        {
+            Texture2D t = MakeIconCanvas(s);
+            // Crisp 3-point crown icon for Săn Boss tab
+            DrawLine(t, s * 0.16f, s * 0.28f, s * 0.84f, s * 0.28f, 1.8f);
+            DrawLine(t, s * 0.16f, s * 0.28f, s * 0.14f, s * 0.68f, 1.8f);
+            DrawLine(t, s * 0.84f, s * 0.28f, s * 0.86f, s * 0.68f, 1.8f);
+            DrawLine(t, s * 0.14f, s * 0.68f, s * 0.34f, s * 0.48f, 1.8f);
+            DrawLine(t, s * 0.86f, s * 0.68f, s * 0.66f, s * 0.48f, 1.8f);
+            DrawLine(t, s * 0.34f, s * 0.48f, s * 0.50f, s * 0.78f, 1.8f);
+            DrawLine(t, s * 0.66f, s * 0.48f, s * 0.50f, s * 0.78f, 1.8f);
+            t.Apply();
+            return t;
+        }
+
+        private static Texture2D MakeBookIcon(int s)
+        {
+            Texture2D t = MakeIconCanvas(s);
+            DrawRoundedRectOutline(t, s * 0.5f, s * 0.5f, s * 0.33f, s * 0.38f, 2.6f, 1.8f);
+            DrawLine(t, s * 0.34f, s * 0.62f, s * 0.66f, s * 0.62f, 1.6f);
+            DrawLine(t, s * 0.34f, s * 0.44f, s * 0.66f, s * 0.44f, 1.6f);
+            DrawLine(t, s * 0.34f, s * 0.28f, s * 0.54f, s * 0.28f, 1.6f);
+            t.Apply();
+            return t;
+        }
+
+        private static Texture2D MakeSolidTex(Color c)
+        {
+            Texture2D t = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+            t.SetPixel(0, 0, c);
+            t.Apply();
+            return t;
+        }
+
+        private static Texture2D MakeCircleTex(int size, Color c)
+        {
+            Texture2D t = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            float half = size * 0.5f;
+            float r = half - 0.8f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x + 0.5f) - half;
+                    float dy = (y + 0.5f) - half;
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                    float a = Mathf.Clamp01(r + 0.6f - dist);
+                    t.SetPixel(x, y, new Color(c.r, c.g, c.b, c.a * a));
+                }
+            }
+            t.Apply();
+            return t;
+        }
+
+        private static Texture2D MakeRoundedTex(int w, int h, int radius, Color topCol, Color botCol, Color borderCol, Color topHighlight)
+        {
+            Texture2D t = new Texture2D(w, h, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            float hw = w * 0.5f;
+            float hh = h * 0.5f;
+            float r = Mathf.Min(radius, Mathf.Min(hw, hh) - 0.5f);
+
+            for (int y = 0; y < h; y++)
+            {
+                float grad = 1f - (y / (float)(h - 1));
+                Color fill = Color.Lerp(topCol, botCol, grad);
+                for (int x = 0; x < w; x++)
+                {
+                    float px = Mathf.Abs((x + 0.5f) - hw) - (hw - r - 0.5f);
+                    float py = Mathf.Abs((y + 0.5f) - hh) - (hh - r - 0.5f);
+                    float sd = Mathf.Sqrt(Mathf.Max(px, 0f) * Mathf.Max(px, 0f) + Mathf.Max(py, 0f) * Mathf.Max(py, 0f)) + Mathf.Min(Mathf.Max(px, py), 0f) - r;
+                    float fillAlpha = Mathf.Clamp01(0.55f - sd);
+                    t.SetPixel(x, y, new Color(fill.r, fill.g, fill.b, fill.a * fillAlpha));
+                }
+            }
+            t.Apply();
+            return t;
+        }
+    }
+}

@@ -1,8 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using Mod.ModHelper;
 using UnityEngine;
 
 namespace Mod.Xmap
@@ -18,7 +19,8 @@ namespace Mod.Xmap
 
         internal XmapData()
         {
-            links = new List<MapNext>[TileMap.mapNames.Length];
+            int cap = Math.Max(TileMap.mapNames != null ? TileMap.mapNames.Length + 32 : 200, 200);
+            links = new List<MapNext>[cap];
             for (int i = 0; i < links.Length; i++)
                 links[i] = new List<MapNext>();
         }
@@ -136,7 +138,8 @@ namespace Mod.Xmap
                 var lenInfo = data.Length - 3;
                 var info = new int[lenInfo];
                 Array.Copy(data, 3, info, 0, lenInfo);
-                links[mapStart].Add(new MapNext(mapStart, to, typeMapNext, info));
+                if (mapStart >= 0 && mapStart < links.Length && to >= 0 && to < links.Length)
+                    links[mapStart].Add(new MapNext(mapStart, to, typeMapNext, info));
             }
             reader.Dispose();
         }
@@ -168,25 +171,56 @@ namespace Mod.Xmap
 
         internal void LoadLinkMapCapsule()
         {
+            short itemId;
             if (Pk9rXmap.CanUseCapsuleVip())
             {
                 LogMod.writeLine($"[xmap][dbg] Sử dụng capsule đặc biệt");
-                Service.gI().useItem(0, 1, -1, XmapUtils.ID_ITEM_CAPSULE_VIP);
+                itemId = XmapUtils.ID_ITEM_CAPSULE_VIP;
             }
             else if (Pk9rXmap.CanUseCapsuleNormal())
             {
                 LogMod.writeLine($"[xmap][dbg] Sử dụng capsule thường");
-                Service.gI().useItem(0, 1, -1, XmapUtils.ID_ITEM_CAPSULE_NORMAL);
+                itemId = XmapUtils.ID_ITEM_CAPSULE_NORMAL;
             }
             else
                 return;
+
             var mapStart = TileMap.mapID;
-            var mapNames = GameCanvas.panel.mapNames;
+            if (mapStart < 0 || mapStart >= links.Length)
+                return;
+
+            MainThreadDispatcher.Dispatch(() =>
+            {
+                if (GameCanvas.panel != null)
+                {
+                    GameCanvas.panel.mapNames = null;
+                    GameCanvas.panel.planetNames = null;
+                }
+                Service.gI().useItem(0, 1, -1, itemId);
+            });
+
+            int waited = 0;
+            while (waited < 1500 && XmapController.gI.IsActing)
+            {
+                var panelNow = GameCanvas.panel;
+                if (panelNow != null && panelNow.mapNames != null && panelNow.mapNames.Length > 0)
+                    break;
+                Thread.Sleep(50);
+                waited += 50;
+            }
+
+            var panel = GameCanvas.panel;
+            var mapNames = panel != null ? panel.mapNames : null;
+            var planetNames = panel != null ? panel.planetNames : null;
+            if (mapNames == null || mapNames.Length == 0)
+                return;
+
             var length = mapNames.Length;
             for (int select = 0; select < length; select++)
             {
-                var to = XmapUtils.getMapIdFromName(mapNames[select]);
-                if (to != -1)
+                string planet = (planetNames != null && select < planetNames.Length) ? planetNames[select] : null;
+                var to = XmapUtils.getMapIdFromName(mapNames[select], planet);
+                if (to >= 0 && to < links.Length && to != mapStart)
                     links[mapStart].Add(new MapNext(mapStart, to, TypeMapNext.Capsule, info: new int[] { select }));
             }
         }
@@ -207,9 +241,11 @@ namespace Mod.Xmap
                 for (int i = 0; i < length; i++)
                 {
                     var mapStart = data[i];
-                    if (i != 0) 
+                    if (mapStart < 0 || mapStart >= links.Length)
+                        continue;
+                    if (i != 0 && data[i - 1] >= 0 && data[i - 1] < links.Length)
                         links[mapStart].Add(new MapNext(mapStart, to: data[i - 1], TypeMapNext.AutoWaypoint, new int[0]));
-                    if (i != length - 1)
+                    if (i != length - 1 && data[i + 1] >= 0 && data[i + 1] < links.Length)
                         links[mapStart].Add(new MapNext(mapStart, to: data[i + 1], TypeMapNext.AutoWaypoint, new int[0]));
                 }
             }
@@ -268,8 +304,6 @@ namespace Mod.Xmap
 
         void LoadLinkToCold()
         {
-            if (Char.myCharz().taskMaint.taskId <= 30)
-                return;
             const int npcId = 12;
             const int select = 0;
             int[] info = new int[] { npcId, select };

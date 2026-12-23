@@ -1,4 +1,4 @@
-﻿# Chứa các liên kết map không thể tìm kiếm tự động hoặc một chiều
+# Chứa các liên kết map không thể tìm kiếm tự động hoặc một chiều
 # Siêu thị -> Hành tinh tự động được thêm trong code (không cần trong đây)
 # Tpvgt -> Cold tự động được thêm trong code (không cần trong đây)
 
@@ -55,6 +55,11 @@
 #Thánh địa Kaio - Hành tinh Kaio
 	50 48 1 44 0
 	48 50 1 20 3 1
+
+# Thánh địa Kaio - Hành tinh Bill - Hành tinh ngục tù (Ôsin 44)
+	50 154 1 44 1
+	154 155 1 44 0
+	155 154 1 44 0
 	
 # Trái Đất - Khí Gas
 	0 149 1 67 3 0

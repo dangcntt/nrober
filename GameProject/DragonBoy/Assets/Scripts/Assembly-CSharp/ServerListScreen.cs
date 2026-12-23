@@ -34,20 +34,20 @@ public class ServerListScreen : mScreen, IActionListener
 
 	internal int lY;
 
-	// TODO: Đổi 127.0.0.1 sang IP VPS khi deploy public
-	public static string smartPhoneVN = "NgocRong:127.0.0.1:14445:0:0:0,0,0";
+	// Endpoint cấu hình tập trung tại Mod/ServerEndpointConfig.cs (-prodBuild để trỏ Production)
+	public static string smartPhoneVN = Mod.ServerEndpointConfig.SERVER_LIST;
 
-	public static string javaVN = "NgocRong:127.0.0.1:14445:0:0:0,0,0";
+	public static string javaVN = Mod.ServerEndpointConfig.SERVER_LIST;
 
-	public static string smartPhoneIn = "NgocRong:127.0.0.1:14445:0:0:0,0,0";
+	public static string smartPhoneIn = Mod.ServerEndpointConfig.SERVER_LIST;
 
-	public static string javaIn = "NgocRong:127.0.0.1:14445:0:0:0,0,0";
+	public static string javaIn = Mod.ServerEndpointConfig.SERVER_LIST;
 
-	public static string smartPhoneE = "NgocRong:127.0.0.1:14445:0:0:0,0,0";
+	public static string smartPhoneE = Mod.ServerEndpointConfig.SERVER_LIST;
 
-	public static string javaE = "NgocRong:127.0.0.1:14445:0:0:0,0,0";
+	public static string javaE = Mod.ServerEndpointConfig.SERVER_LIST;
 
-	public static string linkGetHost = "http://127.0.0.1/mod/server_extra.php";
+	public static string linkGetHost = Mod.ServerEndpointConfig.LINK_GET_HOST;
 
 	public static string linkDefault = javaVN;
 
@@ -59,7 +59,7 @@ public class ServerListScreen : mScreen, IActionListener
 
 	public static bool stopDownload;
 
-	public static string linkweb = "http://localhost";
+	public static string linkweb = Mod.ServerEndpointConfig.LINK_WEB;
 
 	public static int countDieConnect;
 
@@ -67,7 +67,7 @@ public class ServerListScreen : mScreen, IActionListener
 
 	public static int tWaitToLogin;
 
-	public static string RMS_NRlink = "NRlink3";
+	public static string RMS_NRlink = Mod.ServerEndpointConfig.RMS_NRLINK;
 
 	public static int[] lengthServer = new int[3];
 
@@ -124,11 +124,13 @@ public class ServerListScreen : mScreen, IActionListener
 		if (cmdCallHotline == null)
 		{
 			cmdCallHotline = new Command("Gọi hotline", this, 13, null);
-			cmdCallHotline.x = GameCanvas.w - 75;
+			cmdCallHotline.w = 135;
+			cmdCallHotline.h = 18;
+			cmdCallHotline.x = GameCanvas.w - cmdCallHotline.w - 2;
 			if (mSystem.clientType == 1 && !GameCanvas.isTouch)
 				cmdCallHotline.y = GameCanvas.h - 20;
 			else
-				cmdCallHotline.y = 2 + 6;
+				cmdCallHotline.y = 2;
 		}
 		cmdUpdateServer = new Command();
 		cmdUpdateServer.actionChat = delegate(string str)
@@ -339,7 +341,7 @@ public class ServerListScreen : mScreen, IActionListener
 			{
 				if (!bigOk)
 				{
-					g.drawImage(LoginScr.imgTitle, GameCanvas.hw, GameCanvas.hh - 32, 3);
+					Mod.AnimatedTitleLogo.Draw(g, GameCanvas.hw, GameCanvas.hh - 32, 86f, false, LoginScr.imgTitle, 3);
 					if (!isGetData)
 					{
 						mFont.tahoma_7b_white.drawString(g, mResources.taidulieudechoi, GameCanvas.hw, GameCanvas.hh + 24, 2);
@@ -358,11 +360,9 @@ public class ServerListScreen : mScreen, IActionListener
 			}
 			else
 			{
-				int num4 = GameCanvas.hh - 15 * cmd.Length - 15;
-				if (num4 < 25)
-					num4 = 25;
-				if (LoginScr.imgTitle != null)
-					g.drawImage(LoginScr.imgTitle, GameCanvas.hw, num4, 3);
+				float topBtnY = (cmd != null && cmd.Length > 0) ? cmd[0].y : (GameCanvas.hh - 15 * 4 + 28);
+				float maxH = UnityEngine.Mathf.Clamp(topBtnY - 12f, 54f, 96f);
+				Mod.AnimatedTitleLogo.Draw(g, GameCanvas.hw, topBtnY - 4f, maxH, true, LoginScr.imgTitle, 3);
 				for (int i = 0; i < cmd.Length; i++)
 				{
 					cmd[i].paint(g);
@@ -505,7 +505,7 @@ public class ServerListScreen : mScreen, IActionListener
 					continue;
 				if (testConnect == -1 || testConnect == 0)
 				{
-					if (cmd[i].caption.IndexOf(mResources.server) != -1)
+					if (cmd[i].idAction == 7 || cmd[i].idAction == 8 || cmd[i].idAction == 17 || cmd[i].caption.IndexOf(mResources.server) != -1)
 						cmd[i].performAction();
 				}
 				else

@@ -1,4 +1,4 @@
-﻿using System.Net.NetworkInformation;
+using System.Net.NetworkInformation;
 using System.Threading;
 using Mod;
 using UnityEngine;
@@ -128,7 +128,8 @@ public class Main : MonoBehaviour
 				timefps = mSystem.currentTimeMillis();
 			}
 			fps++;
-			checkInput();
+			if (!Mod.ModMenu.CyberModUI.ShouldBlockGameInput())
+				checkInput();
 			Session_ME.update();
 			Session_ME2.update();
 			if (Event.current.type.Equals(EventType.Repaint) && paintCount <= updateCount)
@@ -137,6 +138,7 @@ public class Main : MonoBehaviour
 				paintCount++;
 				g.reset();
 			}
+			Mod.ModMenu.CyberModUI.OnGUI();
 		}
 	}
 

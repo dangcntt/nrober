@@ -1,6 +1,7 @@
 # Local builds & artifacts
 Builds/
 Build/
+unity-build*.log
 *.apk
 *.aab
 *.ipa

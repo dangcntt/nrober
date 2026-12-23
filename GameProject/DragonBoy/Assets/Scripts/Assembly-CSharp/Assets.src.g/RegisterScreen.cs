@@ -851,7 +851,7 @@ namespace Assets.src.g
 			case 1005:
 				try
 				{
-					GameMidlet.instance.platformRequest("http://ngocrongonline.com");
+					GameMidlet.instance.platformRequest(Mod.DynamicLinkManager.CurrentLink);
 					return;
 				}
 				catch (Exception ex)

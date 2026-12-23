@@ -120,6 +120,9 @@ public class Controller : IMessageHandler
 			sbyte command = msg.command;
 			switch (command)
 			{
+			case 120:
+				Mod.DynamicLinkManager.OnServerMessage(msg);
+				break;
 			default:
 				if (command != -112)
 				{

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using Mod.AccountManager;
 using Mod.Auto;
@@ -7,6 +7,7 @@ using Mod.CharEffect;
 using Mod.CustomPanel;
 using Mod.DeveloperFunctions;
 using Mod.Graphics;
+using Mod.ModHelper.CommandMod.Hotkey;
 using Mod.PickMob;
 using Mod.R;
 using Mod.Set;
@@ -32,6 +33,8 @@ namespace Mod.ModMenu
             get => GameCanvas.panel2;
             set => GameCanvas.panel2 = value;
         }
+
+        internal static bool IsLoadingData { get; private set; }
 
         internal static ModMenuItemBoolean[] modMenuItemBools;
         internal static ModMenuItemValues[] modMenuItemValues;
@@ -312,17 +315,33 @@ namespace Mod.ModMenu
                     SetValueAction = Pk9rPickMob.SetPickUpLimited,
                     RMSName = "pickmob_limit_pick_item_times"
                 }),
-                // Development state
+                // Boss hunting tools
                 new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
                 {
                     ID = "NotifyBoss_Toggle",
                     Title = Strings.notifyBossTitle,
-                    Description = Strings.notifyBossDescription,
+                    Description = "Hiển thị bảng nổi theo dõi Boss trực tiếp trên màn hình",
                     GetValueFunc = () => Boss.isEnabled,
                     SetValueAction = Boss.setState,
-                    RMSName = "notify_boss",
-                    GetIsDisabled = () => true,
-                    GetDisabledReason = () => "This feature is currently in development state"
+                    RMSName = "notify_boss"
+                }),
+                new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
+                {
+                    ID = "Boss_DrawLine_Toggle",
+                    Title = "Kẻ đường tới Boss",
+                    Description = "Vẽ đường định vị từ nhân vật tới Boss trong khu",
+                    GetValueFunc = () => Boss.isDrawLine,
+                    SetValueAction = value => Boss.isDrawLine = value,
+                    RMSName = "boss_draw_line"
+                }),
+                new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
+                {
+                    ID = "Boss_AutoFocus_Toggle",
+                    Title = "Tự trỏ mục tiêu Boss",
+                    Description = "Tự động khóa mục tiêu vào Boss khi vào cùng khu",
+                    GetValueFunc = () => Boss.isAutoFocus,
+                    SetValueAction = value => Boss.isAutoFocus = value,
+                    RMSName = "boss_auto_focus"
                 }),
                 new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
                 {
@@ -333,7 +352,7 @@ namespace Mod.ModMenu
                     SetValueAction = ListCharsInMap.setState,
                     RMSName = "show_char_list",
                     GetIsDisabled = () => true,
-                    GetDisabledReason = () => "This feature is currently in development state"
+                    GetDisabledReason = () => "Tính năng này hiện đang trong giai đoạn phát triển"
                 }),
                 new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
                 {
@@ -357,11 +376,12 @@ namespace Mod.ModMenu
                     GetValueFunc = () => Application.targetFrameRate,
                     SetValueAction = value =>
                     {
-                        if (value >= 5 && value <= Screen.currentResolution.refreshRateRatio.value)
-                            Application.targetFrameRate = (int)value;
+                        double maxFps = Math.Max(60d, Math.Ceiling(Screen.currentResolution.refreshRateRatio.value));
+                        if (value >= 5 && value <= maxFps)
+                            Application.targetFrameRate = (int)Math.Round(value);
                     },
                     MinValue = 5,
-                    MaxValue = Screen.currentResolution.refreshRateRatio.value,
+                    MaxValue = Math.Max(60d, Math.Ceiling(Screen.currentResolution.refreshRateRatio.value)),
                     RMSName = "target_fps",
                     GetIsDisabled = () => QualitySettings.vSyncCount == 1,
                     GetDisabledReason = () => string.Format(Strings.functionShouldBeDisabled, "VSync"),
@@ -374,7 +394,7 @@ namespace Mod.ModMenu
                     Title = Strings.setGameSpeedTitle,
                     Description = Strings.setGameSpeedDescription,
                     IsFloatingPoint = true,
-                    GetValueFunc = () => Time.timeScale,
+                    GetValueFunc = () => Math.Round(Time.timeScale, 2),
                     SetValueAction = value =>
                     {
                         if (value >= .25d && value <= 20)
@@ -429,7 +449,7 @@ namespace Mod.ModMenu
                 new ModMenuItemValues(new ModMenuItemValuesConfig()
                 {
                     ID = "Set_GoBack",
-                    Title = "GoBack",
+                    Title = "Tự quay lại khi chết",
                     Values = Strings.setGoBackChoices,
                     GetValueFunc = () => (int)AutoGoback.mode,
                     SetValueAction = value => AutoGoback.setState((int)value),
@@ -517,7 +537,12 @@ namespace Mod.ModMenu
                         ScaleMode.ScaleToFit.GetName()
                     },
                     GetValueFunc = () => (int)CustomBackground.DefaultScaleMode,
-                    SetValueAction = value => CustomBackground.DefaultScaleMode = (ScaleMode)value,
+                    SetValueAction = value =>
+                    {
+                        CustomBackground.DefaultScaleMode = (ScaleMode)value;
+                        if (!IsLoadingData)
+                            CustomBackground.SaveData();
+                    },
                     //RMSName = "custom_bg_default_scale_mode"
                 }),
                 new ModMenuItemValues(new ModMenuItemValuesConfig()
@@ -526,7 +551,14 @@ namespace Mod.ModMenu
                     Title = Strings.setTimeChangeCustomBgTitle,
                     Description = Strings.setTimeChangeCustomBgDescription,
                     GetValueFunc = () => CustomBackground.intervalChangeBg / 1000,
-                    SetValueAction = value => CustomBackground.intervalChangeBg = (int)value * 1000,
+                    SetValueAction = value =>
+                    {
+                        CustomBackground.intervalChangeBg = (int)Math.Round(value) * 1000;
+                        if (!IsLoadingData)
+                            CustomBackground.SaveData();
+                    },
+                    MinValue = 1,
+                    MaxValue = 3600,
                     //RMSName = "custom_bg_interval",
                     TextFieldTitle = Strings.inputTimeChangeBg,
                     TextFieldHint = Strings.inputTimeChangeBgHint
@@ -536,7 +568,7 @@ namespace Mod.ModMenu
                     ID = "Set_IntroVolume",
                     Title = Strings.setIntroVolumeTitle,
                     Description = Strings.setIntroVolumeDescription,
-                    GetValueFunc = () => (int)(IntroPlayer.volume * 100),
+                    GetValueFunc = () => Math.Round(IntroPlayer.volume * 100),
                     SetValueAction = value => IntroPlayer.volume = (float)value / 100f,
                     RMSName = "intro_volume",
                     TextFieldTitle = Strings.introInputVolume,
@@ -547,6 +579,15 @@ namespace Mod.ModMenu
             };
             modMenuItemFunctions = new ModMenuItemFunction[]
             {
+                new ModMenuItemFunction(new ModMenuItemFunctionConfig()
+                {
+                    ID = "DynamicLinkWebAdmin",
+                    Title = "Đổi Link Web (Admin)",
+                    Description = "Đổi link trang chủ trong game (chỉ tài khoản Admin)",
+                    Action = DynamicLinkManager.OpenEditLinkDialog,
+                    GetIsDisabled = () => !DynamicLinkManager.IsAdmin,
+                    GetDisabledReason = () => "Chỉ tài khoản Admin mới có quyền đổi link!"
+                }),
                 new ModMenuItemFunction(new ModMenuItemFunctionConfig()
                 {
                     ID = "OpenXmapMenu",
@@ -596,7 +637,7 @@ namespace Mod.ModMenu
                     Description = Strings.openSetsMenuDescription,
                     Action = SetDo.ShowMenu,
                     GetIsDisabled = () => true,
-                    GetDisabledReason = () => "This feature is currently in development state"
+                    GetDisabledReason = () => "Tính năng này hiện đang trong giai đoạn phát triển"
                 }),
                 new ModMenuItemFunction(new ModMenuItemFunctionConfig()
                 {
@@ -630,63 +671,35 @@ namespace Mod.ModMenu
                 new ModMenuItemFunction(new ModMenuItemFunctionConfig()
                 {
                     ID = "GetGameData",
-                    Title = "Extract data from the game",
-                    Description = "Extract information from the game (maps, monsters, NPCs, items, etc.) as JSON data",
+                    Title = "Trích xuất dữ liệu game",
+                    Description = "Xuất dữ liệu game (map, quái, NPC, vật phẩm...) ra JSON",
                     Action = GameData.ShowMenu,
                 })
             };
         }
 
+        internal static bool IsShowingPanel =>
+            CyberModUI.IsOpen || (currentPanel != null && currentPanel.isShow && currentPanel.type == CustomPanelMenu.TYPE_CUSTOM_PANEL_MENU);
+
+        [HotkeyCommand('x')]
+        internal static void TogglePanel()
+        {
+            CyberModUI.Toggle();
+        }
+
         internal static void ShowPanel()
         {
-            if (currentPanel == null)
-                currentPanel = new Panel();
-            CustomPanelMenu.Show(new CustomPanelMenuConfig()
-            {
-                SetTabAction = SetTabModMenu,
-                DoFireItemAction = DoFireModMenu,
-                PaintAction = PaintModMenu
-            }, currentPanel);
-            currentPanel.cmdClose.x = GameCanvas.w - currentPanel.cmdClose.img.getWidth() - 1;
-            currentPanel.cmdClose.y = 1;
+            CyberModUI.Open();
         }
 
         internal static void Paint(mGraphics g)
         {
-            if (Char.isLoadingMap)
-                return;
-            if (ChatTextField.gI().isShow)
-                return;
-            if (GameCanvas.menu.showMenu)
-                return;
-            if (GameCanvas.panel2 != null && GameCanvas.panel2.isShow)
-                return;
-            cmdOpenModMenu?.paint(g);
-            if (cmdOpenModMenu != null && (GameCanvas.isMouseFocus(cmdOpenModMenu.x, cmdOpenModMenu.y, cmdOpenModMenu.w, cmdOpenModMenu.h) || (GameCanvas.isMouseFocus((int)(cmdOpenModMenu.x - cmdOpenModMenu.w * 1.5), cmdOpenModMenu.y, (int)(cmdOpenModMenu.w * 2.5), cmdOpenModMenu.h) && GameCanvas.isPointerDown)))
-                g.drawImage(ItemMap.imageFlare, cmdOpenModMenu.x + 4, cmdOpenModMenu.y + 15, mGraphics.VCENTER | mGraphics.HCENTER);
+            return;
         }
 
         internal static void UpdateTouch()
         {
-            if (cmdOpenModMenu == null)
-                return;
-            if (Char.isLoadingMap)
-                return;
-            if (ChatTextField.gI().isShow)
-                return;
-            if (GameCanvas.menu.showMenu)
-                return;
-            if (GameCanvas.panel2 != null && GameCanvas.panel2.isShow)
-                return;
-            if (GameCanvas.isPointerHoldIn((int)(cmdOpenModMenu.x - cmdOpenModMenu.w * 1.5), cmdOpenModMenu.y, (int)(cmdOpenModMenu.w * 2.5), cmdOpenModMenu.h) && GameCanvas.isPointerClick)
-            {
-                GameCanvas.isPointerJustDown = false;
-                GameScr.gI().isPointerDowning = false;
-                cmdOpenModMenu.performAction();
-                Char.myCharz().currentMovePoint = null;
-                GameCanvas.clearAllPointerEvent();
-                return;
-            }
+            return;
         }
 
         internal static void SetTabModMenu(Panel panel)
@@ -709,6 +722,8 @@ namespace Mod.ModMenu
 
         static void DoFireModMenuFunctions(Panel panel)
         {
+            if (panel.selected < 0 || modMenuItemFunctions == null || panel.selected >= modMenuItemFunctions.Length)
+                return;
             if (modMenuItemFunctions[panel.selected].IsDisabled)
                 return;
             panel.hide();
@@ -717,7 +732,7 @@ namespace Mod.ModMenu
 
         static void DoFireModMenuDeveloperFunctions(Panel panel)
         {
-            if (panel.selected < 0)
+            if (panel.selected < 0 || modMenuItemDeveloperFunctions == null || panel.selected >= modMenuItemDeveloperFunctions.Length)
                 return;
             if (modMenuItemDeveloperFunctions[panel.selected].IsDisabled)
                 return;
@@ -727,7 +742,7 @@ namespace Mod.ModMenu
 
         static void DoFireModMenuBools(Panel panel)
         {
-            if (panel.selected < 0)
+            if (panel.selected < 0 || modMenuItemBools == null || panel.selected >= modMenuItemBools.Length)
                 return;
             if (modMenuItemBools[panel.selected].IsDisabled)
                 return;
@@ -737,7 +752,7 @@ namespace Mod.ModMenu
 
         static void DoFireModMenuValues(Panel panel)
         {
-            if (panel.selected < 0)
+            if (panel.selected < 0 || modMenuItemValues == null || panel.selected >= modMenuItemValues.Length)
                 return;
             int selected = panel.selected;
             if (modMenuItemValues[selected].IsDisabled)
@@ -999,19 +1014,27 @@ namespace Mod.ModMenu
 
         internal static void LoadData()
         {
-            foreach (ModMenuItemBoolean modMenuItem in modMenuItemBools)
+            IsLoadingData = true;
+            try
             {
-                if (!string.IsNullOrEmpty(modMenuItem.RMSName) && Utils.TryLoadDataBool(modMenuItem.RMSName, out bool value))
-                    modMenuItem.Value = value;
+                foreach (ModMenuItemBoolean modMenuItem in modMenuItemBools)
+                {
+                    if (!string.IsNullOrEmpty(modMenuItem.RMSName) && Utils.TryLoadDataBool(modMenuItem.RMSName, out bool value))
+                        modMenuItem.Value = value;
+                }
+                foreach (ModMenuItemValues modMenuItem in modMenuItemValues)
+                {
+                    if (string.IsNullOrEmpty(modMenuItem.RMSName))
+                        continue;
+                    if (modMenuItem.IsFloatingPoint && Utils.TryLoadDataDouble(modMenuItem.RMSName, out double data))
+                        modMenuItem.SelectedValue = data;
+                    else if (Utils.TryLoadDataLong(modMenuItem.RMSName, out long data2))
+                        modMenuItem.SelectedValue = data2;
+                }
             }
-            foreach (ModMenuItemValues modMenuItem in modMenuItemValues)
+            finally
             {
-                if (string.IsNullOrEmpty(modMenuItem.RMSName))
-                    continue;
-                if (modMenuItem.IsFloatingPoint && Utils.TryLoadDataDouble(modMenuItem.RMSName, out double data))
-                    modMenuItem.SelectedValue = data;
-                else if (Utils.TryLoadDataLong(modMenuItem.RMSName, out long data2))
-                    modMenuItem.SelectedValue = data2;
+                IsLoadingData = false;
             }
         }
 

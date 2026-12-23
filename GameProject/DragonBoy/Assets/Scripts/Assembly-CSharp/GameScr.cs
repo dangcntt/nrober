@@ -2535,7 +2535,7 @@ public class GameScr : mScreen, IChatable
 				GameCanvas.keyAsciiPress = 0;
 				GameCanvas.clearKeyPressed();
 			}
-			if (GameCanvas.keyAsciiPress != 0 && mobCapcha == null && TField.isQwerty && GameCanvas.keyAsciiPress == 121)
+			if (GameCanvas.keyAsciiPress != 0 && mobCapcha == null && TField.isQwerty && (GameCanvas.keyAsciiPress == 121 || GameCanvas.keyAsciiPress == 89))
 			{
 				if (popUpYesNo != null)
 				{
@@ -2620,7 +2620,7 @@ public class GameScr : mScreen, IChatable
 							if (keySkill[9] != null)
 								doSelectSkill(keySkill[9], true);
 						}
-						else if (GameCanvas.keyAsciiPress == 114)
+						else if (GameCanvas.keyAsciiPress == 114 || GameCanvas.keyAsciiPress == 82)
 						{
 							ChatTextField.gI().startChat(this, string.Empty);
 						}

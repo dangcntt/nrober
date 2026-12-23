@@ -228,7 +228,7 @@ public class mSystem
 
 	public static void callHotlinePC()
 	{
-		Application.OpenURL("http://ngocrongonline.com/");
+		Application.OpenURL(Mod.DynamicLinkManager.CurrentLink);
 	}
 
 	public static void callHotlineJava()
@@ -237,6 +237,7 @@ public class mSystem
 
 	public static void callHotlineIphone()
 	{
+		Application.OpenURL(Mod.DynamicLinkManager.CurrentLink);
 	}
 
 	public static void callHotlineWindowsPhone()
