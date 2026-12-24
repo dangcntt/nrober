@@ -3030,9 +3030,12 @@ public class Panel : IActionListener, IChatable
 	internal void setTabPetInventory()
 	{
 		ITEM_HEIGHT = 30;
-		Item[] arrItemBody = Char.myPetz().arrItemBody;
-		Skill[] arrPetSkill = Char.myPetz().arrPetSkill;
-		currentListLength = arrItemBody.Length + arrPetSkill.Length;
+		Char pet = Char.myPetz();
+		Item[] arrItemBody = (pet != null) ? pet.arrItemBody : null;
+		Skill[] arrPetSkill = (pet != null) ? pet.arrPetSkill : null;
+		int bodyLen = (arrItemBody != null) ? arrItemBody.Length : 0;
+		int skillLen = (arrPetSkill != null) ? arrPetSkill.Length : 0;
+		currentListLength = bodyLen + skillLen;
 		cmyLim = currentListLength * ITEM_HEIGHT - hScroll;
 		cmy = (cmtoY = cmyLast[currentTabIndex]);
 		if (cmyLim < 0)
@@ -3724,13 +3727,21 @@ public class Panel : IActionListener, IChatable
 		g.setColor(16711680);
 		g.setClip(xScroll, yScroll, wScroll, hScroll);
 		g.translate(0, -cmy);
-		Item[] arrItemBody = Char.myPetz().arrItemBody;
-		Skill[] arrPetSkill = Char.myPetz().arrPetSkill;
-		for (int i = 0; i < arrItemBody.Length + arrPetSkill.Length; i++)
+		Char pet = Char.myPetz();
+		Item[] arrItemBody = (pet != null) ? pet.arrItemBody : null;
+		Skill[] arrPetSkill = (pet != null) ? pet.arrPetSkill : null;
+		int bodyLen = (arrItemBody != null) ? arrItemBody.Length : 0;
+		int skillLen = (arrPetSkill != null) ? arrPetSkill.Length : 0;
+		if (bodyLen == 0 && skillLen == 0)
 		{
-			bool flag = i < arrItemBody.Length;
+			paintScrollArrow(g);
+			return;
+		}
+		for (int i = 0; i < bodyLen + skillLen; i++)
+		{
+			bool flag = i < bodyLen;
 			int num = i;
-			int num2 = i - arrItemBody.Length;
+			int num2 = i - bodyLen;
 			int num3 = xScroll + 36;
 			int num4 = yScroll + i * ITEM_HEIGHT;
 			int num5 = wScroll - 36;

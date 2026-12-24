@@ -203,6 +203,8 @@ public class Controller : IMessageHandler
 						Char.myPetz().arrPetSkill[num33].template = null;
 						Char.myPetz().arrPetSkill[num33].moreInfo = msg.reader().readUTF();
 					}
+					if (GameCanvas.panel != null && GameCanvas.panel.isShow && GameCanvas.panel.type == 21 && GameCanvas.panel.currentTabIndex == 0)
+						GameCanvas.panel.setTabPetInventory();
 					//if (GameCanvas.w > 2 * Panel.WIDTH_PANEL)
 					//{
 					//	GameCanvas.panel2 = new Panel();
