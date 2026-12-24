@@ -1,5 +1,6 @@
 package npc_list;
 
+import database.PlayerDAO;
 import item.Item;
 import item.Item.ItemOption;
 import npc.Npc;
@@ -9,17 +10,8 @@ import services.ItemService;
 import services.PetService;
 import services.Service;
 import shop.ShopService;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.Month;
-import java.time.format.DateTimeFormatter;
-import java.time.Duration;
 
 public class ToriBot extends Npc {
-
-    private static final LocalDateTime VIP_SEASON_START_DATE = LocalDateTime.of(LocalDate.now().getYear(), Month.JUNE, 5, 0, 0, 0);
-    private static final LocalDateTime VIP_SEASON_END_DATE = LocalDateTime.of(LocalDate.now().getYear(), Month.DECEMBER, 5, 23, 59, 59);
-    private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm:ss");
 
     public ToriBot(int mapId, int status, int cx, int cy, int tempId, int avartar) {
         super(mapId, status, cx, cy, tempId, avartar);
@@ -27,40 +19,28 @@ public class ToriBot extends Npc {
 
     @Override
     public void openBaseMenu(Player player) {
-        LocalDateTime currentDateTime = LocalDateTime.now();
-        if (currentDateTime.isAfter(VIP_SEASON_END_DATE)) {
-            this.createOtherMenu(player, 0, "Ngươi tìm ta có việc gì?", "Shop\nThiên Sứ", "Shop\nOsin", "Đóng");
-        } else {
-            int currentPurchases = player.vipPurchaseCount;
-            String vipInfoMessage = "Lưu ý: nâng cấp VIP chỉ được tối đa 4 lần mỗi mùa (Bạn đã mua: " + currentPurchases + "/4 lần)";
-            String startDateStr = VIP_SEASON_START_DATE.format(DATE_TIME_FORMATTER);
-            String endDateStr = VIP_SEASON_END_DATE.format(DATE_TIME_FORMATTER);
-            Duration remainingDuration = Duration.between(currentDateTime, VIP_SEASON_END_DATE);
-            long days = remainingDuration.toDays();
-            long hours = remainingDuration.toHours() % 24;
-            long minutes = remainingDuration.toMinutes() % 60;
-            long seconds = remainingDuration.getSeconds() % 60;
-
-            String remainingTimeString;
-            if (remainingDuration.isNegative() || remainingDuration.isZero()) {
-                remainingTimeString = "Mùa VIP sắp kết thúc!";
-            } else if (days == 0 && hours == 0 && minutes == 0) {
-                remainingTimeString = "Còn " + seconds + " giây!";
-            } else if (days == 0 && hours == 0) {
-                remainingTimeString = "Còn " + minutes + " phút " + seconds + " giây!";
-            } else if (days == 0) {
-                remainingTimeString = "Còn " + hours + " giờ " + minutes + " phút " + seconds + " giây!";
-            } else {
-                remainingTimeString = "Còn " + days + " ngày " + hours + " giờ " + minutes + " phút " + seconds + " giây!";
-            }
-
-            this.createOtherMenu(player, 0,
-                    "Trong thời gian mùa VIP diễn ra\n(Từ " + startDateStr + " đến hết " + endDateStr + ")\n"
-                    + "Thời gian còn lại: " + remainingTimeString + "\n"
-                    + // Thêm dòng thời gian còn lại
-                    "Tạo nhân vật mới sẽ được X2 Kinh nghiệm toàn mùa\n Nếu nâng cấp VIP sẽ được nhận\n nhiều ưu đãi hơn nữa.\n" + vipInfoMessage,
-                    "Vip 1", "Vip 2", "Vip 3", "Vip 4", "Shop\nThiên Sứ", "Shop\nOsin");
+        if (!canOpenNpc(player)) {
+            return;
         }
+        int vnd = player.getSession() != null ? player.getSession().vnd : 0;
+        long now = System.currentTimeMillis();
+        String timeVipStr;
+        if (player.timevip > now) {
+            long remSec = (player.timevip - now) / 1000L;
+            long days = remSec / 86400L;
+            long hours = (remSec % 86400L) / 3600L;
+            timeVipStr = "Còn " + days + " ngày " + hours + " giờ (X3 TNSM)";
+        } else {
+            timeVipStr = "Chưa kích hoạt";
+        }
+
+        this.createOtherMenu(player, 0,
+                "Chào mừng đến với Tori-Bot! (Mở toàn bộ tính năng)\n"
+                + "VIP hiện tại: VIP " + player.vip + " | " + timeVipStr + "\n"
+                + "Số lượt mua VIP: " + player.vipPurchaseCount + "/4 | Số dư: " + vnd + " VND\n"
+                + "Chọn gói nâng cấp VIP hoặc cửa hàng bên dưới:",
+                "Vip 1", "Vip 2", "Vip 3", "Vip 4",
+                "Shop\nVIP", "Shop\nThiên Sứ", "Shop\nOsin", "Đóng");
     }
 
     @Override
@@ -68,81 +48,120 @@ public class ToriBot extends Npc {
         if (!canOpenNpc(pl)) {
             return;
         }
-        LocalDateTime currentDateTime = LocalDateTime.now();
-        if (currentDateTime.isAfter(VIP_SEASON_END_DATE)) {
-            if (pl.idMark.getIndexMenu() == 0) {
-                switch (select) {
-                    case 0 ->
-                        ShopService.gI().opendShop(pl, "THIEN_SU", false);
-                    case 1 ->
-                        ShopService.gI().opendShop(pl, "OSIN", false);
-                    default -> {
-                    }
-                }
-                return;
-            }
-            Service.gI().sendThongBao(pl, "Mùa VIP đã kết thúc. Bạn không thể mua VIP vào lúc này.");
-            return;
-        }
+        int vnd = pl.getSession() != null ? pl.getSession().vnd : 0;
         switch (pl.idMark.getIndexMenu()) {
             case 0 -> {
                 switch (select) {
                     case 0 ->
-                        createOtherMenu(pl, 1, "Nâng cấp VIP 1 bạn sẽ nhận được\n200 thỏi vàng, 10 phiếu giảm giá 80%\nX3 Kinh nghiệm toàn mùa\nThú cưỡi ve sầu xên hsd 30 ngày\nTặng 1 đệ tử, 5 viên đá bảo vệ\nPet bọ cánh cứng hsd 30 ngày\nBúa hắc hường hsd 30 ngày",
-                                "50.000\nđiểm mùa [" + pl.getSession().vnd + "]",
+                        createOtherMenu(pl, 1,
+                                "Nâng cấp VIP 1 bạn sẽ nhận được:\n"
+                                + "200 thỏi vàng, 10 phiếu giảm giá 80%\n"
+                                + "X3 Kinh nghiệm trong 30 ngày\n"
+                                + "Thú cưỡi ve sầu xên HSD 30 ngày\n"
+                                + "Tặng 1 đệ tử, 5 viên đá bảo vệ\n"
+                                + "Pet bọ cánh cứng HSD 30 ngày\n"
+                                + "Búa hắc hường HSD 30 ngày",
+                                "50.000 VND\n[" + vnd + "]",
                                 "Đóng");
                     case 1 ->
-                        createOtherMenu(pl, 2, "Nâng cấp VIP 2 bạn sẽ nhận được\n500 thỏi vàng, 10 phiếu giảm giá 80%\nX3 Kinh nghiệm toàn mùa\nThú cưỡi ve sầu xên hsd 30 ngày\nTặng 1 đệ tử, 10 viên đá bảo vệ\nPet bọ cánh cứng hsd 30 ngày\nBúa hắc hường hsd 30 ngày\nCải trang thỏ buma hsd 30 ngày",
-                                "100.000\nđiềm mùa [" + pl.getSession().vnd + "]",
+                        createOtherMenu(pl, 2,
+                                "Nâng cấp VIP 2 bạn sẽ nhận được:\n"
+                                + "500 thỏi vàng, 10 phiếu giảm giá 80%\n"
+                                + "X3 Kinh nghiệm trong 30 ngày\n"
+                                + "Thú cưỡi ve sầu xên HSD 30 ngày\n"
+                                + "Tặng 1 đệ tử, 10 viên đá bảo vệ\n"
+                                + "Pet bọ cánh cứng HSD 30 ngày\n"
+                                + "Búa hắc hường HSD 30 ngày\n"
+                                + "Cải trang thỏ buma HSD 30 ngày",
+                                "100.000 VND\n[" + vnd + "]",
                                 "Đóng");
                     case 2 ->
-                        createOtherMenu(pl, 3, "Nâng cấp VIP 3 bạn sẽ nhận được\n700 thỏi vàng, 10 phiếu giảm giá 80%\nX3 Kinh nghiệm toàn mùa\nThú cưỡi ve sầu xên vĩnh viễn\nTặng 1 đệ tử, 30 viên đá bảo vệ\nPet bọ cánh cứng vĩnh viễn\nBúa hắc hường vĩnh viễn\n2 viên capsule kích hoạt\n10 thẻ đội trưởng vàng\nCải trang thỏ buma vĩnh viễn",
-                                "150.000\nđiềm mùa [" + pl.getSession().vnd + "]",
+                        createOtherMenu(pl, 3,
+                                "Nâng cấp VIP 3 bạn sẽ nhận được:\n"
+                                + "700 thỏi vàng, 10 phiếu giảm giá 80%\n"
+                                + "X3 Kinh nghiệm trong 30 ngày\n"
+                                + "Thú cưỡi ve sầu xên vĩnh viễn\n"
+                                + "Tặng 1 đệ tử, 30 viên đá bảo vệ\n"
+                                + "Pet bọ cánh cứng vĩnh viễn\n"
+                                + "Búa hắc hường vĩnh viễn\n"
+                                + "2 viên capsule kích hoạt\n"
+                                + "10 thẻ đội trưởng vàng\n"
+                                + "Cải trang thỏ buma vĩnh viễn",
+                                "150.000 VND\n[" + vnd + "]",
                                 "Đóng");
                     case 3 ->
-                        createOtherMenu(pl, 4, "Nâng cấp VIP 4 bạn sẽ nhận được\n1000 thỏi vàng, 10 phiếu giảm giá 80%\nX3 Kinh nghiệm toàn mùa\nCải trang hắc mị vĩnh viễn\nTặng 1 đệ tử mabu, 50 viên đá bảo vệ\nTàu ngầm cam 19 vĩnh viễn\nPet rồng nhí vĩnh viễn\n5 viên capsule kích hoạt\n20 thẻ rồng thần",
-                                "200.000\nđiềm mùa [" + pl.getSession().vnd + "]",
+                        createOtherMenu(pl, 4,
+                                "Nâng cấp VIP 4 bạn sẽ nhận được:\n"
+                                + "1000 thỏi vàng, 10 phiếu giảm giá 80%\n"
+                                + "X3 Kinh nghiệm trong 30 ngày\n"
+                                + "Cải trang hắc mị vĩnh viễn\n"
+                                + "Tặng 1 trứng đệ tử Mabu, 50 viên đá bảo vệ\n"
+                                + "Tàu ngầm cam 19 vĩnh viễn\n"
+                                + "Pet rồng nhí vĩnh viễn\n"
+                                + "Búa sơn tinh vĩnh viễn\n"
+                                + "5 viên capsule kích hoạt\n"
+                                + "20 thẻ rồng thần",
+                                "200.000 VND\n[" + vnd + "]",
                                 "Đóng");
                     case 4 ->
-                        ShopService.gI().opendShop(pl, "THIEN_SU", false);
+                        ShopService.gI().opendShop(pl, "SHOP_VIP", false);
                     case 5 ->
+                        ShopService.gI().opendShop(pl, "THIEN_SU", false);
+                    case 6 ->
                         ShopService.gI().opendShop(pl, "OSIN", false);
+                    default -> {
+                    }
                 }
             }
-
-            case 1 ->
-                BuyVip(pl, 1, 50000);
-            case 2 ->
-                BuyVip(pl, 2, 100000);
-            case 3 ->
-                BuyVip(pl, 3, 150000);
-            case 4 ->
-                BuyVip(pl, 4, 200000);
+            case 1 -> {
+                if (select == 0) {
+                    BuyVip(pl, 1, 50000);
+                }
+            }
+            case 2 -> {
+                if (select == 0) {
+                    BuyVip(pl, 2, 100000);
+                }
+            }
+            case 3 -> {
+                if (select == 0) {
+                    BuyVip(pl, 3, 150000);
+                }
+            }
+            case 4 -> {
+                if (select == 0) {
+                    BuyVip(pl, 4, 200000);
+                }
+            }
+            default -> {
+            }
         }
     }
 
     private void BuyVip(Player pl, int vipLevel, int cost) {
-        LocalDateTime currentDateTime = LocalDateTime.now();
-        if (currentDateTime.isAfter(VIP_SEASON_END_DATE)) {
-            Service.gI().sendThongBao(pl, "Mùa VIP đã kết thúc. Bạn không thể mua VIP vào lúc này.");
-            openBaseMenu(pl); // Mở lại menu mặc định
+        if (pl.getSession() == null) {
             return;
         }
-
         if (pl.vipPurchaseCount >= 4) {
-            Service.gI().sendThongBao(pl, "Bạn đã mua tối đa 4 lượt VIP mùa này rồi!");
+            Service.gI().sendThongBao(pl, "Bạn đã mua tối đa 4 lượt VIP!");
             return;
         }
-        if (pl.vip >= vipLevel) {
-            Service.gI().sendThongBao(pl, "Bạn đã có VIP cấp " + pl.vip + ". Bạn vẫn có thể mua gói này để nhận lại phần thưởng.");
+        int requiredSlots = (vipLevel == 1) ? 6 : (vipLevel == 2) ? 7 : (vipLevel == 3) ? 9 : 10;
+        if (InventoryService.gI().getCountEmptyBag(pl) < requiredSlots) {
+            Service.gI().sendThongBao(pl, "Hành trang cần ít nhất " + requiredSlots + " ô trống để nhận trọn bộ quà VIP " + vipLevel + "!");
+            return;
         }
-
         if (pl.getSession().vnd < cost) {
             Service.gI().sendThongBao(pl, "Không đủ tiền (" + (cost / 1000) + "k VND) để mua VIP!");
             return;
         }
-
-        pl.getSession().vnd -= cost;
+        if (!PlayerDAO.subvnd(pl, cost)) {
+            Service.gI().sendThongBao(pl, "Không đủ tiền hoặc lỗi trừ VND, vui lòng thử lại!");
+            return;
+        }
+        if (pl.vip >= vipLevel) {
+            Service.gI().sendThongBao(pl, "Bạn đã có VIP cấp " + pl.vip + ". Bạn nhận lại trọn bộ phần thưởng gói VIP " + vipLevel + "!");
+        }
         if (vipLevel > pl.vip) {
             pl.vip = (byte) vipLevel;
         }
@@ -156,9 +175,11 @@ public class ToriBot extends Npc {
                 VIP3(pl);
             case 4 ->
                 VIP4(pl);
+            default -> {
+            }
         }
 
-        Service.gI().sendThongBao(pl, "Mua VIP " + vipLevel + " thành công! Bạn đã mua " + pl.vipPurchaseCount + "/4 lượt VIP mùa này.");
+        Service.gI().sendThongBao(pl, "Mua VIP " + vipLevel + " thành công! Bạn đã mua " + pl.vipPurchaseCount + "/4 lượt VIP.");
         openBaseMenu(pl);
     }
 
@@ -173,26 +194,25 @@ public class ToriBot extends Npc {
         }
 
         Item gold = ItemService.gI().createNewItem((short) 457, 200);
-
         Item coupon = ItemService.gI().createNewItem((short) 459, 10);
 
         Item mount = ItemService.gI().createNewItem((short) 1252);
         mount.itemOptions.add(new ItemOption(50, 10));
         mount.itemOptions.add(new ItemOption(77, 10));
         mount.itemOptions.add(new ItemOption(103, 10));
-        mount.itemOptions.add(new ItemOption(93, 30)); // HSD 30 ngày
+        mount.itemOptions.add(new ItemOption(93, 30));
 
         Item pet = ItemService.gI().createNewItem((short) 1248);
         pet.itemOptions.add(new ItemOption(50, 10));
         pet.itemOptions.add(new ItemOption(77, 10));
         pet.itemOptions.add(new ItemOption(103, 10));
-        pet.itemOptions.add(new ItemOption(93, 30)); // HSD 30 ngày
+        pet.itemOptions.add(new ItemOption(93, 30));
 
-        Item hammer = ItemService.gI().createNewItem((short) 1256);
+        Item hammer = ItemService.gI().createNewItem((short) 1254); // Búa hắc hường
         hammer.itemOptions.add(new ItemOption(50, 10));
         hammer.itemOptions.add(new ItemOption(77, 10));
         hammer.itemOptions.add(new ItemOption(103, 10));
-        hammer.itemOptions.add(new ItemOption(93, 30)); // HSD 30 ngày
+        hammer.itemOptions.add(new ItemOption(93, 30));
 
         Item protectStone = ItemService.gI().createNewItem((short) 987, 5);
 
@@ -200,7 +220,6 @@ public class ToriBot extends Npc {
             PetService.gI().createNormalPet(pl);
         }
 
-        // Thêm toàn bộ vật phẩm vào túi đồ của người chơi
         InventoryService.gI().addItemBag(pl, gold);
         InventoryService.gI().addItemBag(pl, coupon);
         InventoryService.gI().addItemBag(pl, mount);
@@ -222,37 +241,36 @@ public class ToriBot extends Npc {
         }
 
         Item gold = ItemService.gI().createNewItem((short) 457, 500);
-
         Item coupon = ItemService.gI().createNewItem((short) 459, 10);
 
         Item mount = ItemService.gI().createNewItem((short) 1252);
         mount.itemOptions.add(new ItemOption(50, 12));
         mount.itemOptions.add(new ItemOption(77, 12));
         mount.itemOptions.add(new ItemOption(103, 12));
-        mount.itemOptions.add(new ItemOption(93, 30)); // HSD 30 ngày
+        mount.itemOptions.add(new ItemOption(93, 30));
 
         Item pet = ItemService.gI().createNewItem((short) 1248);
         pet.itemOptions.add(new ItemOption(50, 12));
         pet.itemOptions.add(new ItemOption(77, 12));
         pet.itemOptions.add(new ItemOption(103, 12));
-        pet.itemOptions.add(new ItemOption(93, 30)); // HSD 30 ngày
+        pet.itemOptions.add(new ItemOption(93, 30));
 
         Item hammer = ItemService.gI().createNewItem((short) 1254);
         hammer.itemOptions.add(new ItemOption(50, 12));
         hammer.itemOptions.add(new ItemOption(77, 12));
         hammer.itemOptions.add(new ItemOption(103, 12));
-        hammer.itemOptions.add(new ItemOption(93, 30)); // HSD 30 ngày
+        hammer.itemOptions.add(new ItemOption(93, 30));
 
         Item protectStone = ItemService.gI().createNewItem((short) 987, 10);
 
         if (pl.pet == null) {
             PetService.gI().createNormalPet(pl);
         }
-        Item CaiTrang = ItemService.gI().createNewItem((short) 584);
-        CaiTrang.itemOptions.add(new ItemOption(50, 24));
-        CaiTrang.itemOptions.add(new ItemOption(77, 24));
-        CaiTrang.itemOptions.add(new ItemOption(117, 15));
-        CaiTrang.itemOptions.add(new ItemOption(93, 30)); // HSD 30 ngày
+        Item caiTrang = ItemService.gI().createNewItem((short) 584);
+        caiTrang.itemOptions.add(new ItemOption(50, 24));
+        caiTrang.itemOptions.add(new ItemOption(77, 24));
+        caiTrang.itemOptions.add(new ItemOption(117, 15));
+        caiTrang.itemOptions.add(new ItemOption(93, 30));
 
         InventoryService.gI().addItemBag(pl, gold);
         InventoryService.gI().addItemBag(pl, coupon);
@@ -260,7 +278,7 @@ public class ToriBot extends Npc {
         InventoryService.gI().addItemBag(pl, pet);
         InventoryService.gI().addItemBag(pl, hammer);
         InventoryService.gI().addItemBag(pl, protectStone);
-        InventoryService.gI().addItemBag(pl, CaiTrang);
+        InventoryService.gI().addItemBag(pl, caiTrang);
 
         InventoryService.gI().sendItemBags(pl);
     }
@@ -276,7 +294,6 @@ public class ToriBot extends Npc {
         }
 
         Item gold = ItemService.gI().createNewItem((short) 457, 700);
-
         Item coupon = ItemService.gI().createNewItem((short) 459, 10);
 
         Item mount = ItemService.gI().createNewItem((short) 1252);
@@ -299,14 +316,14 @@ public class ToriBot extends Npc {
         if (pl.pet == null) {
             PetService.gI().createNormalPet(pl);
         }
-        Item CaiTrang = ItemService.gI().createNewItem((short) 584);
-        CaiTrang.itemOptions.add(new ItemOption(50, 24));
-        CaiTrang.itemOptions.add(new ItemOption(77, 24));
-        CaiTrang.itemOptions.add(new ItemOption(117, 15));
+        Item caiTrang = ItemService.gI().createNewItem((short) 584);
+        caiTrang.itemOptions.add(new ItemOption(50, 24));
+        caiTrang.itemOptions.add(new ItemOption(77, 24));
+        caiTrang.itemOptions.add(new ItemOption(117, 15));
 
         Item capsule = ItemService.gI().createNewItem((short) 1655, 2);
         capsule.itemOptions.add(new ItemOption(30, 0));
-        
+
         Item captainCard = ItemService.gI().createNewItem((short) 956, 10);
 
         InventoryService.gI().addItemBag(pl, gold);
@@ -315,7 +332,7 @@ public class ToriBot extends Npc {
         InventoryService.gI().addItemBag(pl, pet);
         InventoryService.gI().addItemBag(pl, hammer);
         InventoryService.gI().addItemBag(pl, protectStone);
-        InventoryService.gI().addItemBag(pl, CaiTrang);
+        InventoryService.gI().addItemBag(pl, caiTrang);
         InventoryService.gI().addItemBag(pl, capsule);
         InventoryService.gI().addItemBag(pl, captainCard);
 
@@ -333,42 +350,39 @@ public class ToriBot extends Npc {
         }
 
         Item gold = ItemService.gI().createNewItem((short) 457, 1000);
-
         Item coupon = ItemService.gI().createNewItem((short) 459, 10);
-
-        Item mabuSidekick = ItemService.gI().createNewItem((short) 568, 1); // Tặng 1 đệ tử mabu
-
+        Item mabuSidekick = ItemService.gI().createNewItem((short) 568, 1);
         Item protectStone = ItemService.gI().createNewItem((short) 987, 50);
 
-        Item submarine = ItemService.gI().createNewItem((short) 1554); // tàu ngầm cam 19 vĩnh viễn
+        Item submarine = ItemService.gI().createNewItem((short) 1554);
         submarine.itemOptions.add(new ItemOption(50, 15));
         submarine.itemOptions.add(new ItemOption(77, 15));
         submarine.itemOptions.add(new ItemOption(103, 15));
         submarine.itemOptions.add(new ItemOption(14, 10));
 
-        Item petDragon = ItemService.gI().createNewItem((short) 1771); // pet rồng nhí vĩnh viễn
+        Item petDragon = ItemService.gI().createNewItem((short) 1771);
         petDragon.itemOptions.add(new ItemOption(50, 18));
         petDragon.itemOptions.add(new ItemOption(77, 18));
-        petDragon.itemOptions.add(new ItemOption(5, 18)); // Chí mạng
-        petDragon.itemOptions.add(new ItemOption(14, 10)); // Sức mạnh
-        petDragon.itemOptions.add(new ItemOption(236, 15)); // Kháng tất cả
+        petDragon.itemOptions.add(new ItemOption(5, 18));
+        petDragon.itemOptions.add(new ItemOption(14, 10));
+        petDragon.itemOptions.add(new ItemOption(236, 15));
 
-        Item hammer = ItemService.gI().createNewItem((short) 1772); // búa vĩnh viễn
+        Item hammer = ItemService.gI().createNewItem((short) 1772);
         hammer.itemOptions.add(new ItemOption(50, 15));
         hammer.itemOptions.add(new ItemOption(77, 15));
         hammer.itemOptions.add(new ItemOption(103, 15));
-        hammer.itemOptions.add(new ItemOption(236, 15)); // Kháng tất cả
+        hammer.itemOptions.add(new ItemOption(236, 15));
 
-        Item CaiTrang = ItemService.gI().createNewItem((short) 1557);
-        CaiTrang.itemOptions.add(new ItemOption(50, 25));
-        CaiTrang.itemOptions.add(new ItemOption(77, 25));
-        CaiTrang.itemOptions.add(new ItemOption(117, 25)); // HP
-        CaiTrang.itemOptions.add(new ItemOption(236, 25)); // Kháng tất cả
+        Item caiTrang = ItemService.gI().createNewItem((short) 1557);
+        caiTrang.itemOptions.add(new ItemOption(50, 25));
+        caiTrang.itemOptions.add(new ItemOption(77, 25));
+        caiTrang.itemOptions.add(new ItemOption(117, 25));
+        caiTrang.itemOptions.add(new ItemOption(236, 25));
 
-        Item capsule = ItemService.gI().createNewItem((short) 1655, 5); // 5 viên capsule kích hoạt
+        Item capsule = ItemService.gI().createNewItem((short) 1655, 5);
         capsule.itemOptions.add(new ItemOption(30, 0));
 
-        Item dragonCard = ItemService.gI().createNewItem((short) 1204, 20); // 20 thẻ rồng thần
+        Item dragonCard = ItemService.gI().createNewItem((short) 1204, 20);
 
         InventoryService.gI().addItemBag(pl, gold);
         InventoryService.gI().addItemBag(pl, coupon);
@@ -377,7 +391,7 @@ public class ToriBot extends Npc {
         InventoryService.gI().addItemBag(pl, submarine);
         InventoryService.gI().addItemBag(pl, petDragon);
         InventoryService.gI().addItemBag(pl, hammer);
-        InventoryService.gI().addItemBag(pl, CaiTrang);
+        InventoryService.gI().addItemBag(pl, caiTrang);
         InventoryService.gI().addItemBag(pl, capsule);
         InventoryService.gI().addItemBag(pl, dragonCard);
 
