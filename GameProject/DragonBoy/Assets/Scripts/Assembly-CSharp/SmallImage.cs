@@ -204,7 +204,7 @@ public class SmallImage
 		}
 		else if (smallImg != null)
 		{
-			if (id >= smallImg.Length || smallImg[id] == null || smallImg[id][1] >= 256 || smallImg[id][3] >= 256 || smallImg[id][2] >= 256 || smallImg[id][4] >= 256)
+			if (id >= smallImg.Length || smallImg[id] == null || smallImg[id][1] >= 256 || smallImg[id][3] >= 256 || smallImg[id][2] >= 256 || smallImg[id][4] >= 256 || smallImg[id][3] <= 0 || smallImg[id][4] <= 0)
 			{
 				Small small2 = imgNew[id];
 				if (small2 == null)
@@ -215,6 +215,14 @@ public class SmallImage
 			else if (smallImg[id][0] >= 0 && smallImg[id][0] < imgbig.Length && imgbig[smallImg[id][0]] != null)
 			{
 				g.drawRegion(imgbig[smallImg[id][0]], smallImg[id][1], smallImg[id][2], smallImg[id][3], smallImg[id][4], transform, x, y, anchor);
+			}
+			else
+			{
+				Small smallFallback = imgNew[id];
+				if (smallFallback == null)
+					createImage(id);
+				else
+					smallFallback.paint(g, transform, x, y, anchor);
 			}
 		}
 		else if (GameCanvas.currentScreen != GameScr.gI())

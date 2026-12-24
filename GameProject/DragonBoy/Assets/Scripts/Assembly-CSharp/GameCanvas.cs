@@ -2403,8 +2403,6 @@ public class GameCanvas : IActionListener
 				if (effect is ChatPopup && !effect.Equals(ChatPopup.currChatPopup) && !effect.Equals(ChatPopup.serverChatPopUp))
 					effect.paint(g);
 			}
-			if (currentDialog != null)
-				currentDialog.paint(g);
 			if (Char.isLoadingMap || LoginScr.isContinueToLogin || ServerListScreen.waitToLogin || ServerListScreen.isWait)
 			{
 				paintChangeMap(g);
