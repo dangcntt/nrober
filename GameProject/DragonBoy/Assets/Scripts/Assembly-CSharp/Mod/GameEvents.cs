@@ -401,9 +401,9 @@ namespace Mod
                 lastTimeRequestPetInfo = mSystem.currentTimeMillis();
                 Service.gI().petInfo();
             }
-            if (mSystem.currentTimeMillis() - lastTimeRequestZoneInfo > delayRequestZoneInfo)
+            if (!Char.isLoadingMap && !Char.ischangingMap && !TileMap.isOfflineMap() && mSystem.currentTimeMillis() - lastTimeRequestZoneInfo > delayRequestZoneInfo)
             {
-                delayRequestZoneInfo = Res.random(200, 300);
+                delayRequestZoneInfo = Res.random(2500, 3500);
                 lastTimeRequestZoneInfo = mSystem.currentTimeMillis();
                 Service.gI().openUIZone();
             }

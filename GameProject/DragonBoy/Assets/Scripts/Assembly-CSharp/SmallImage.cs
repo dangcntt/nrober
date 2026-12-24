@@ -170,7 +170,7 @@ public class SmallImage
 		sbyte[] array = Rms.loadRMS(mGraphics.zoomLevel + "Small" + id);
 		if (array != null)
 		{
-			if (newSmallVersion != null && id < newSmallVersion.Length && array.Length % 127 != newSmallVersion[id])
+			if (newSmallVersion != null && id < newSmallVersion.Length && newSmallVersion[id] != 0 && array.Length % 127 != newSmallVersion[id])
 				flag = true;
 			if (!flag)
 			{

@@ -66,6 +66,8 @@ public class GameScr : mScreen, IChatable
 
 	public static int cmtoY;
 
+	public static int cmxMin = 24;
+
 	public static int cmxLim;
 
 	public static int cmyLim;
@@ -1782,10 +1784,20 @@ public class GameScr : mScreen, IChatable
 		gssh = gH / TileMap.size + 2;
 		if (gW % 24 != 0)
 			gssw++;
-		cmxLim = (TileMap.tmw - 1) * TileMap.size - gW;
+		int mapPxW = TileMap.tmw * TileMap.size;
+		if (mapPxW > 0 && mapPxW <= gW)
+		{
+			cmxMin = 0;
+			cmxLim = 0;
+		}
+		else
+		{
+			cmxMin = 24;
+			cmxLim = (TileMap.tmw - 1) * TileMap.size - gW;
+			if (cmxLim < cmxMin)
+				cmxLim = cmxMin;
+		}
 		cmyLim = TileMap.tmh * TileMap.size - gH;
-		if (cmxLim < 24)
-			cmxLim = 24;
 		if (cmyLim < 0)
 			cmyLim = 0;
 		if (cx == -1 && cy == -1)
@@ -1799,8 +1811,8 @@ public class GameScr : mScreen, IChatable
 			cmy = (cmtoY = cy - gH23);
 		}
 		firstY = cmy;
-		if (cmx < 24)
-			cmx = (cmtoX = 24);
+		if (cmx < cmxMin)
+			cmx = (cmtoX = cmxMin);
 		if (cmx > cmxLim)
 			cmx = (cmtoX = cmxLim);
 		if (cmy < 0)
@@ -1962,12 +1974,12 @@ public class GameScr : mScreen, IChatable
 			cmdy += cmvy;
 			cmy += cmdy >> 4;
 			cmdy &= 15;
-			if (cmxLim < 24)
-				cmxLim = 24;
+			if (cmxLim < cmxMin)
+				cmxLim = cmxMin;
 			if (cmyLim < 0)
 				cmyLim = 0;
-			if (cmx < 24)
-				cmx = 24;
+			if (cmx < cmxMin)
+				cmx = cmxMin;
 			if (cmx > cmxLim)
 				cmx = cmxLim;
 			if (cmy < 0)

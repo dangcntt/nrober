@@ -74,7 +74,8 @@ public class BgItemMn
 				image = mGraphics.blend(img, 0.15f, 0);
 		}
 		byte[] byteArray = getByteArray(image);
-		Rms.saveRMS("x" + mGraphics.zoomLevel + "blend" + idImage + "layer" + layer, ArrayCast.cast(byteArray));
+		if (byteArray != null && byteArray.Length > 0)
+			Rms.saveRMS("x" + mGraphics.zoomLevel + "blend" + idImage + "layer" + layer, ArrayCast.cast(byteArray));
 		return image;
 	}
 

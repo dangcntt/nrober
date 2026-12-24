@@ -53,6 +53,46 @@ public class BgItem
 
 	public static sbyte[] newSmallVersion;
 
+	public static bool isVersionReliable = true;
+
+	public static void UpdateVersionReliability()
+	{
+		if (newSmallVersion == null || newSmallVersion.Length == 0)
+		{
+			isVersionReliable = false;
+			return;
+		}
+		int checkLen = (newSmallVersion.Length < 16) ? newSmallVersion.Length : 16;
+		if (checkLen >= 8)
+		{
+			int seqMatch = 0;
+			int zeroCount = 0;
+			for (int i = 0; i < checkLen; i++)
+			{
+				if (newSmallVersion[i] == (sbyte)i)
+					seqMatch++;
+				if (newSmallVersion[i] == 0)
+					zeroCount++;
+			}
+			if (seqMatch == checkLen || zeroCount == checkLen)
+			{
+				isVersionReliable = false;
+				return;
+			}
+		}
+		isVersionReliable = true;
+	}
+
+	public static bool IsVersionMatch(int idImage, int byteLength)
+	{
+		if (!isVersionReliable || newSmallVersion == null || idImage < 0 || idImage >= newSmallVersion.Length)
+			return true;
+		sbyte expected = newSmallVersion[idImage];
+		if (expected == 0)
+			return true;
+		return (byteLength % 127) == expected;
+	}
+
 	public static void clearHashTable()
 	{
 	}

@@ -1124,6 +1124,7 @@ public class Controller : IMessageHandler
 				{
 					BgItem.newSmallVersion[m] = msg.reader().readByte();
 				}
+				BgItem.UpdateVersionReliability();
 				break;
 			}
 			case -77:
@@ -3150,7 +3151,6 @@ public class Controller : IMessageHandler
 				GameCanvas.endDlg();
 				TileMap.vGo.removeAllElements();
 				PopUp.vPopups.removeAllElements();
-				mSystem.gcc();
 				TileMap.mapID = msg.reader().readUnsignedByte();
 				TileMap.planetID = msg.reader().readByte();
 				TileMap.tileID = msg.reader().readByte();
@@ -4406,8 +4406,6 @@ public class Controller : IMessageHandler
 				if ((TileMap.mapID != 21 && TileMap.mapID != 22 && TileMap.mapID != 23) || waypoint.minX < 0 || waypoint.minX <= 24)
 					;
 			}
-			Resources.UnloadUnusedAssets();
-			GC.Collect();
 			GameCanvas.debug("SA75x5", 2);
 			num = msg.reader().readByte();
 			Mob.newMob.removeAllElements();
@@ -4572,12 +4570,8 @@ public class Controller : IMessageHandler
 								sbyte[] array = Rms.loadRMS(mGraphics.zoomLevel + "bgItem" + bgItem.idImage);
 								if (array != null)
 								{
-									if (BgItem.newSmallVersion != null)
-									{
-										Res.outz("Small  last= " + array.Length % 127 + "new Version= " + BgItem.newSmallVersion[bgItem.idImage]);
-										if (array.Length % 127 != BgItem.newSmallVersion[bgItem.idImage])
-											flag2 = true;
-									}
+									if (!BgItem.IsVersionMatch(bgItem.idImage, array.Length))
+										flag2 = true;
 									if (!flag2)
 									{
 										image = Image.createImage(array, 0, array.Length);
@@ -4610,18 +4604,21 @@ public class Controller : IMessageHandler
 					empty = empty + num7 + ",";
 				}
 				Res.err("item High Graphics: " + empty);
-				for (int n = 0; n < BgItem.vKeysLast.size(); n++)
+				if (BgItem.vKeysLast.size() > 160)
 				{
-					string text = (string)BgItem.vKeysLast.elementAt(n);
-					if (!BgItem.isExistKeyNews(text))
+					for (int n = 0; n < BgItem.vKeysLast.size() && BgItem.vKeysLast.size() > 120; n++)
 					{
-						BgItem.imgNew.remove(text);
-						if (BgItem.imgNew.containsKey(text + "blend" + 1))
-							BgItem.imgNew.remove(text + "blend" + 1);
-						if (BgItem.imgNew.containsKey(text + "blend" + 3))
-							BgItem.imgNew.remove(text + "blend" + 3);
-						BgItem.vKeysLast.removeElementAt(n);
-						n--;
+						string text = (string)BgItem.vKeysLast.elementAt(n);
+						if (!BgItem.isExistKeyNews(text))
+						{
+							BgItem.imgNew.remove(text);
+							if (BgItem.imgNew.containsKey(text + "blend" + 1))
+								BgItem.imgNew.remove(text + "blend" + 1);
+							if (BgItem.imgNew.containsKey(text + "blend" + 3))
+								BgItem.imgNew.remove(text + "blend" + 3);
+							BgItem.vKeysLast.removeElementAt(n);
+							n--;
+						}
 					}
 				}
 				BackgroudEffect.isFog = false;
@@ -4920,6 +4917,8 @@ public class Controller : IMessageHandler
 				createItemNew(msg.reader());
 				break;
 			case 10:
+			{
+				bool switchedFromWait = false;
 				try
 				{
 					Char.isLoadingMap = true;
@@ -4927,7 +4926,6 @@ public class Controller : IMessageHandler
 					GameCanvas.isLoading = true;
 					TileMap.maps = null;
 					TileMap.types = null;
-					mSystem.gcc();
 					GameCanvas.debug("SA99", 2);
 					TileMap.tmw = msg.reader().readUnsignedByte();
 					TileMap.tmh = msg.reader().readUnsignedByte();
@@ -4948,6 +4946,7 @@ public class Controller : IMessageHandler
 						try
 						{
 							loadInfoMap(waitMsg);
+							switchedFromWait = true;
 							try
 							{
 								TileMap.isMapDouble = ((waitMsg.reader().readByte() != 0) ? true : false);
@@ -4956,6 +4955,8 @@ public class Controller : IMessageHandler
 							{
 								Res.err(" 1 LOI TAI CASE REQUEST_MAPTEMPLATE " + ex.ToString());
 							}
+							GameScr.cmx = GameScr.cmtoX;
+							GameScr.cmy = GameScr.cmtoY;
 						}
 						finally
 						{
@@ -4970,8 +4971,10 @@ public class Controller : IMessageHandler
 				msg?.cleanup();
 				messWait?.cleanup();
 				messWait = null;
-				GameScr.gI().switchToMe();
+				if (!switchedFromWait)
+					GameScr.gI().switchToMe();
 				break;
+			}
 			case 12:
 				GameCanvas.debug("SA10", 2);
 				break;

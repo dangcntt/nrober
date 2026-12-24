@@ -93,13 +93,24 @@ public class Session_ME : ISession
 					}
 					if (!Controller.isLoadingData)
 					{
+						bool hasBuffered = false;
 						try
 						{
-							Thread.Sleep(5);
+							hasBuffered = sc != null && sc.Available > 0;
 						}
 						catch (Exception)
 						{
-							Cout.println("LOI NHAN  MESS THU 2");
+						}
+						if (!hasBuffered)
+						{
+							try
+							{
+								Thread.Sleep(5);
+							}
+							catch (Exception)
+							{
+								Cout.println("LOI NHAN  MESS THU 2");
+							}
 						}
 					}
 				}
