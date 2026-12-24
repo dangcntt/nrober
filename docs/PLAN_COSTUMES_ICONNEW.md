@@ -1,7 +1,8 @@
 # Kế Hoạch Lắp Ráp 24 Bộ Cải Trang Mới Từ `IconNew/` (BE + FE Client)
 
 > **Ngày lập:** 24/12/2026  
-> **Trạng thái:** `ĐÃ CHÉP ICON / CHỜ DUYỆT LẮP RÁP DB & SERVER` *(chưa sửa Java, SQL hay Client)*  
+> **Trạng thái:** `ĐÃ LẮP RÁP XONG (BE + SQL + PART)` — xem [sprint4a_costumes_iconnew.sql](file:///d:/Game/SRCGAME/scripts/sprint4a_costumes_iconnew.sql) & [give_24_costumes_acc1.sql](file:///d:/Game/SRCGAME/scripts/give_24_costumes_acc1.sql).  
+> **Cập nhật 24/12/2026:** Tách riêng part đầu cho **Gogeta Super (`2110–2126`)** và **Gogeta Xeno (`2127–2143`)** (tổng **67 part `2099–2165`**, **19 đầu động `52–70`**, **24 `head_avatar`**, **24 cải trang `1871–1894`**), sửa trộn màu UI (trắng `29228–29231`) / Ego (tím `29233–29238`), vá `27509→27507`, bỏ ảnh 256×256 `28185` ở slot 14 chân Ultimate Hearts (`2146`), nâng `MAX_ITEMS_BAG = 120`, tăng `vsData = 11`, `vsItem = 11`.
 > **Cam kết phạm vi:** **0 cần build lại code Client** (Unity `7ed0d75fb` & J2ME `c15f651d3`), **tránh 100%** dải ID của Time Rift (`1901–1910`) & Content Expansion (`1911–1975`).
 
 ---
