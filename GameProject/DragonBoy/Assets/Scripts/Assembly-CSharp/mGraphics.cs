@@ -542,6 +542,96 @@ public class mGraphics
 		drawRegion(arg0, x0, y0, w0, h0, arg5, x, y, arg8);
 	}
 
+	public void drawRegionTinted(Image image, int x0, int y0, int w0, int h0, int transform, int x, int y, int anchor, Color tint)
+	{
+		if (image == null || image.texture == null)
+			return;
+		if (tint.r >= 0.999f && tint.g >= 0.999f && tint.b >= 0.999f && tint.a >= 0.999f)
+		{
+			drawRegion(image, x0, y0, w0, h0, transform, x, y, anchor);
+			return;
+		}
+		x *= zoomLevel;
+		y *= zoomLevel;
+		x0 *= zoomLevel;
+		y0 *= zoomLevel;
+		w0 *= zoomLevel;
+		h0 *= zoomLevel;
+		if (isTranslate)
+		{
+			x += translateX;
+			y += translateY;
+		}
+		float w = w0;
+		float h = h0;
+		float ox = 0f;
+		float oy = 0f;
+		if ((anchor & HCENTER) == HCENTER)
+			ox -= w / 2f;
+		if ((anchor & VCENTER) == VCENTER)
+			oy -= h / 2f;
+		if ((anchor & RIGHT) == RIGHT)
+			ox -= w;
+		if ((anchor & BOTTOM) == BOTTOM)
+			oy -= h;
+		float dx = x + ox;
+		float dy = y + oy;
+		float srcX = x0;
+		float srcY = y0;
+		float cw = w;
+		float ch = h;
+		float cxOff = 0f;
+		float cyOff = 0f;
+		if (isClip)
+		{
+			int cX = clipX;
+			int cY = clipY;
+			if (isTranslate)
+			{
+				cX += clipTX;
+				cY += clipTY;
+			}
+			Rect rect = intersectRect(new Rect(dx, dy, w, h), new Rect(cX, cY, clipW, clipH));
+			if (rect.width <= 0f || rect.height <= 0f)
+				return;
+			cxOff = rect.x - dx;
+			cyOff = rect.y - dy;
+			cw = rect.width;
+			ch = rect.height;
+			dx = rect.x;
+			dy = rect.y;
+		}
+		float tw = image.texture.width;
+		float th = image.texture.height;
+		if (tw <= 0f || th <= 0f)
+			return;
+		float u = (srcX + cxOff) / tw;
+		float v = (th - ch - (srcY + cyOff)) / th;
+		float uw = cw / tw;
+		float vh = ch / th;
+		if (transform == 2)
+		{
+			u = (srcX + (w - cxOff - cw)) / tw + uw;
+			uw = -uw;
+		}
+		else if (transform == 1)
+		{
+			v += vh;
+			vh = -vh;
+		}
+		else if (transform == 3)
+		{
+			u = (srcX + (w - cxOff - cw)) / tw + uw;
+			uw = -uw;
+			v += vh;
+			vh = -vh;
+		}
+		Color prev = GUI.color;
+		GUI.color = tint;
+		GUI.DrawTextureWithTexCoords(new Rect(dx, dy, cw, ch), image.texture, new Rect(u, v, uw, vh), true);
+		GUI.color = prev;
+	}
+
 	public void __drawRegion(Image image, int x0, int y0, int w, int h, int transform, float x, float y, int anchor)
 	{
 		if (image == null)

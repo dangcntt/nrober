@@ -1179,6 +1179,12 @@ public class Char : IMapObject
 
 	public short idEff_Set_Item = -1;
 
+	public short badgeEffectId = -1;
+
+	public int badgeTier;
+
+	private long badgeAppliedStamp;
+
 	internal FrameImage fraHat_behind;
 
 	internal FrameImage fraHat_font;
@@ -1810,16 +1816,17 @@ public class Char : IMapObject
 			}
 			if (danhHieuEff)
 			{
-				if (eDanhHieu == null)
+				string text = (string)GameCanvas.danhHieu.get(charID + string.Empty);
+				if (text != null)
 				{
-					string text = (string)GameCanvas.danhHieu.get(charID + string.Empty);
-					if (text != null)
+					string[] array = Res.split(text.Trim(), ",", 0);
+					if (array.Length >= 2 && short.TryParse(array[0], out short id) && short.TryParse(array[1], out short num2))
 					{
-						string[] array = Res.split(text.Trim(), ",", 0);
-						short id = short.Parse(array[0]);
-						short num2 = short.Parse(array[1]);
-						eDanhHieu = new Effect(id, cx, cH_new + 73, 1, -1, -1);
-						eDanhHieu.timeExist = num2 * 1000 + mSystem.currentTimeMillis();
+						long stamp = 0L;
+						if (array.Length >= 3)
+							long.TryParse(array[2], out stamp);
+						if (eDanhHieu == null || badgeEffectId != id || (stamp != 0L && stamp != badgeAppliedStamp))
+							applyBadgeEffect(id, num2, stamp);
 					}
 				}
 				if (eDanhHieu != null)
@@ -1830,6 +1837,9 @@ public class Char : IMapObject
 					if (eDanhHieu.timeExist <= mSystem.currentTimeMillis())
 					{
 						eDanhHieu = null;
+						badgeEffectId = -1;
+						badgeTier = 0;
+						badgeAppliedStamp = 0L;
 						GameCanvas.danhHieu.remove(charID + string.Empty);
 					}
 				}
@@ -4768,9 +4778,96 @@ public class Char : IMapObject
 		return true;
 	}
 
+	public int resolveAfterimageStyle()
+	{
+		if (arrItemBody != null)
+		{
+			for (int i = 0; i < arrItemBody.Length; i++)
+			{
+				Item item = arrItemBody[i];
+				if (item == null || item.template == null)
+					continue;
+				int tid = item.template.id;
+				if ((tid >= 386 && tid <= 394) || (tid >= 824 && tid <= 827) || (tid >= 922 && tid <= 924) || tid == 937 || (tid >= 1159 && tid <= 1161))
+					return 3; // Noel
+				if ((tid >= 585 && tid <= 588) || tid == 899 || tid == 901 || tid == 1357)
+					return 2; // Halloween
+				string name = item.template.name;
+				if (!string.IsNullOrEmpty(name))
+				{
+					string lower = name.ToLower();
+					if (lower.Contains("noel") || lower.Contains("santa") || lower.Contains("giáng sinh") || lower.Contains("tuần lộc") || lower.Contains("tuyết"))
+						return 3; // Noel
+					if (lower.Contains("halloween") || lower.Contains("bí ngô") || lower.Contains("dracula") || lower.Contains("xác ướp") || lower.Contains("zombie") || lower.Contains("bộ xương"))
+						return 2; // Halloween
+					if (lower.Contains("whis") || lower.Contains("thiên sứ") || lower.Contains("bản năng vô cực") || lower.Contains("ultra instinct") || lower.Contains("goku ui") || lower.Contains("bill") || lower.Contains("beerus"))
+						return 1; // Whis
+				}
+			}
+		}
+		if (TileMap.mapID == 126)
+			return 3; // Thanh pho Santa -> Noel
+		if ((TileMap.mapID == 154 || TileMap.mapID == 145) && (idAuraEff >= 0 || cPower >= 80000000000L))
+			return 1; // Hanh tinh Bill / Vo Dai Sieu Cap -> Whis
+		return 0;
+	}
+
+	public void applyBadgeEffect(short idEffect, int sec, long stamp)
+	{
+		if (idEffect <= 0 || sec <= 0)
+		{
+			eDanhHieu = null;
+			badgeEffectId = -1;
+			badgeTier = 0;
+			badgeAppliedStamp = 0L;
+			GameCanvas.danhHieu.remove(charID + string.Empty);
+			return;
+		}
+		int effectiveSec = (sec < 12) ? 12 : sec;
+		if (eDanhHieu == null || badgeEffectId != idEffect)
+		{
+			eDanhHieu = new Effect(idEffect, cx, cH_new + 73, 1, -1, -1);
+			badgeEffectId = idEffect;
+			badgeTier = resolveBadgeTier(idEffect);
+		}
+		eDanhHieu.timeExist = mSystem.currentTimeMillis() + (long)effectiveSec * 1000L;
+		if (stamp != 0L)
+			badgeAppliedStamp = stamp;
+	}
+
+	private static int resolveBadgeTier(short idEffect)
+	{
+		if (idEffect == 217)
+			return 5;
+		if (idEffect >= 200)
+			return 4;
+		if (idEffect >= 150)
+			return 3;
+		if (idEffect >= 100)
+			return 2;
+		if (idEffect >= 50)
+			return 1;
+		return 0;
+	}
+
+	private void paintBadgeTierRing(mGraphics g)
+	{
+		if (badgeTier <= 0 || GraphicsReducer.Level >= ReduceGraphicsLevel.Level3)
+			return;
+		int colorRgb = (badgeTier >= 5) ? 0xFF5A6E : ((badgeTier == 4) ? 0xFFD95A : ((badgeTier == 3) ? 0xC280FF : ((badgeTier == 2) ? 0x66FFB8 : 0x73E6FF)));
+		int pulse = (GameCanvas.gameTick / 6) % 2;
+		int rw = 24 + badgeTier * 2 + pulse * 2;
+		int rx = cx - rw / 2;
+		int ry = cH_new - 8;
+		g.setColor(colorRgb, 0.30f);
+		g.fillRect(rx, ry, rw, 3);
+		g.setColor(colorRgb, 0.75f);
+		g.drawLine(rx, ry + 1, rx + rw, ry + 1);
+	}
+
 	public void createShadow(int x, int y, int life)
 	{
-		createShadow(x, y, life, 0);
+		createShadow(x, y, life, resolveAfterimageStyle());
 	}
 
 	public void createShadow(int x, int y, int life, int styleId)
@@ -5569,7 +5666,10 @@ public class Char : IMapObject
 		if (eProtect != null)
 			eProtect.paint(g);
 		if (eDanhHieu != null)
+		{
+			paintBadgeTierRing(g);
 			eDanhHieu.paint(g);
+		}
 		paintPKFlag(g);
 	}
 
@@ -6871,12 +6971,53 @@ public class Char : IMapObject
 		return idHead;
 	}
 
+	public int getRadarAuraTier()
+	{
+		int tier = 0;
+		if (me && RadarScr.listUse != null)
+		{
+			for (int i = 0; i < RadarScr.listUse.size(); i++)
+			{
+				Info_RadaScr info = (Info_RadaScr)RadarScr.listUse.elementAt(i);
+				if (info == null || info.isUse != 1)
+					continue;
+				int cardTier = (info.level > 0) ? (int)info.level : (int)info.rank;
+				if (cardTier > tier)
+					tier = cardTier;
+			}
+		}
+		if (tier <= 0 && idEff_Set_Item > 0)
+			tier = Math.Min((int)idEff_Set_Item, 5);
+		return tier;
+	}
+
+	private static UnityEngine.Color getRadarAuraColor(int tier)
+	{
+		if (tier <= 0)
+			return UnityEngine.Color.white;
+		switch (tier)
+		{
+		case 1:
+			return new UnityEngine.Color(0.45f, 0.90f, 1.00f, 1f);
+		case 2:
+			return new UnityEngine.Color(0.40f, 1.00f, 0.72f, 1f);
+		case 3:
+			return new UnityEngine.Color(0.76f, 0.50f, 1.00f, 1f);
+		case 4:
+			return new UnityEngine.Color(1.00f, 0.85f, 0.35f, 1f);
+		default:
+			float t = 0.5f + 0.5f * UnityEngine.Mathf.Sin(UnityEngine.Time.unscaledTime * 4f);
+			return UnityEngine.Color.Lerp(new UnityEngine.Color(1f, 0.35f, 0.45f, 1f), new UnityEngine.Color(1f, 0.90f, 0.45f, 1f), t);
+		}
+	}
+
 	public void paintAuraBehind(mGraphics g)
 	{
 		if ((!me || isPaintAura) && idAuraEff > -1 && (statusMe == 1 || statusMe == 6) && !GameCanvas.panel.isShow && mSystem.currentTimeMillis() - timeBlue > 0)
 		{
 			FrameImage fraImage = mSystem.getFraImage(strEffAura + idAuraEff + "_0");
-			fraImage?.drawFrame(GameCanvas.gameTick / 4 % fraImage.nFrame, cx, cy, (cdir != 1) ? 2 : 0, mGraphics.BOTTOM | mGraphics.HCENTER, g);
+			if (fraImage != null)
+				fraImage.drawFrameTinted(GameCanvas.gameTick / 4 % fraImage.nFrame, cx, cy, (cdir != 1) ? 2 : 0, mGraphics.BOTTOM | mGraphics.HCENTER, g, getRadarAuraColor(getRadarAuraTier()));
 		}
 	}
 
@@ -6908,7 +7049,8 @@ public class Char : IMapObject
 				if (mSystem.currentTimeMillis() - timeBlue > 0)
 				{
 					FrameImage fraImage = mSystem.getFraImage(strEffAura + idAuraEff + "_1");
-					fraImage?.drawFrame(GameCanvas.gameTick / 4 % fraImage.nFrame, cx, cy + 2, (cdir != 1) ? 2 : 0, mGraphics.BOTTOM | mGraphics.HCENTER, g);
+					if (fraImage != null)
+						fraImage.drawFrameTinted(GameCanvas.gameTick / 4 % fraImage.nFrame, cx, cy + 2, (cdir != 1) ? 2 : 0, mGraphics.BOTTOM | mGraphics.HCENTER, g, getRadarAuraColor(getRadarAuraTier()));
 				}
 			}
 		}
@@ -7279,17 +7421,18 @@ public class Char : IMapObject
 
 	public void setDanhHieu(int smallDanhHieu, int frame)
 	{
-		smallDanhHieu = 0;
-		frame = 1;
-		if (mainImg == null)
-			mainImg = ImgByName.getImagePath("banner_" + 0, ImgByName.hashImagePath);
-		if (mainImg.img != null)
+		if (smallDanhHieu < 0)
+			smallDanhHieu = 0;
+		if (frame < 1)
+			frame = 1;
+		mainImg = ImgByName.getImagePath("banner_" + smallDanhHieu, ImgByName.hashImagePath);
+		if (mainImg != null && mainImg.img != null)
 		{
-			int num = mainImg.img.getHeight() / mainImg.nFrame;
+			int div = (mainImg.nFrame > 0) ? mainImg.nFrame : frame;
+			int num = mainImg.img.getHeight() / div;
 			if (num < 1)
 				num = 1;
 			fraDanhHieu = new FrameImage(mainImg.img, mainImg.img.getWidth(), num);
 		}
-		Res.err("===== tim thay DanhHieu ve danh hieu ra");
 	}
 }

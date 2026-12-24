@@ -73,4 +73,23 @@ public class FrameImage
 		{
 		}
 	}
+
+	public void drawFrameTinted(int idx, int x, int y, int trans, int anchor, mGraphics g, UnityEngine.Color tint)
+	{
+		try
+		{
+			if (imgFrame != null)
+			{
+				if (idx > nFrame)
+					idx = nFrame;
+				int num = idx * frameHeight;
+				if (num > frameHeight * (nFrame - 1) || num < 0)
+					num = frameHeight * (nFrame - 1);
+				g.drawRegionTinted(imgFrame, 0, num, frameWidth, frameHeight, trans, x, y, anchor, tint);
+			}
+		}
+		catch (Exception)
+		{
+		}
+	}
 }

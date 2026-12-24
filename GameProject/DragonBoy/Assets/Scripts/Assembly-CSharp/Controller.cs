@@ -5873,9 +5873,19 @@ public class Controller : IMessageHandler
 				int num = msg.reader().readInt();
 				sbyte b2 = msg.reader().readByte();
 				short num2 = msg.reader().readShort();
-				string v = num2 + "," + b2;
-				MainImage imagePath = ImgByName.getImagePath("banner_" + num2, ImgByName.hashImagePath);
-				GameCanvas.danhHieu.put(num + string.Empty, v);
+				long stamp = mSystem.currentTimeMillis();
+				if (num2 <= 0 || b2 <= 0)
+				{
+					GameCanvas.danhHieu.remove(num + string.Empty);
+				}
+				else
+				{
+					string v = num2 + "," + b2 + "," + stamp;
+					GameCanvas.danhHieu.put(num + string.Empty, v);
+				}
+				Char targetBadgeChar = (Char.myCharz() != null && num == Char.myCharz().charID) ? Char.myCharz() : GameScr.findCharInMap(num);
+				if (targetBadgeChar != null)
+					targetBadgeChar.applyBadgeEffect(num2, b2, stamp);
 			}
 			else if (b == 3)
 			{
