@@ -29,7 +29,15 @@ public class VuaHung extends Npc {
     private static final int DUA_HAU = 569;
     private static final int TEM = 1558;
     private static final int THOI_VANG = 457;
-    private static final List<Integer> nguoiDaTrong = new ArrayList<>();
+    private static final java.util.Set<Long> nguoiDaTrong = new java.util.HashSet<>();
+    private static volatile long lastPhaseIndex = -1L;
+
+    private static synchronized void syncPhase(long phaseIndex) {
+        if (phaseIndex != lastPhaseIndex) {
+            nguoiDaTrong.clear();
+            lastPhaseIndex = phaseIndex;
+        }
+    }
     private static final long START_TIME = System.currentTimeMillis();
     private static final long THOI_GIAN_TRONG_CAY_MS = 6 * 60 * 60 * 1000;
     private static final int SO_LUONG_TOI_DA = 10;
@@ -48,41 +56,29 @@ public class VuaHung extends Npc {
         }
         long now = System.currentTimeMillis();
         long elapsed = now - START_TIME;
-        long phaseStartTime = START_TIME + (elapsed / (60 * 60 * 1000)) * (60 * 60 * 1000);
+        long phaseIndex = elapsed / (60L * 60L * 1000L);
+        syncPhase(phaseIndex);
+        long phaseStartTime = START_TIME + phaseIndex * (60L * 60L * 1000L);
         long timeInCurrentPhase = now - phaseStartTime;
 
         boolean isPhaseActive = timeInCurrentPhase < 15 * 60 * 1000;
-        boolean isSlotAvailable = nguoiDaTrong.size() < SO_LUONG_TOI_DA;
+        boolean isSlotAvailable;
+        boolean daTrongTrongPhase;
+        synchronized (nguoiDaTrong) {
+            isSlotAvailable = nguoiDaTrong.size() < SO_LUONG_TOI_DA;
+            daTrongTrongPhase = nguoiDaTrong.contains(player.id);
+        }
 
-        boolean isDangTrong = player.DuaHauEgg != null && (now - player.DuaHauEgg.timeStart < THOI_GIAN_TRONG_CAY_MS);
-        boolean daTrongTrongPhase = nguoiDaTrong.contains(player.id);
+        String info;
         if (player.DuaHauEgg != null) {
             boolean hetThoiGian = (now - player.DuaHauEgg.timeStart >= THOI_GIAN_TRONG_CAY_MS);
-            player.idMark.setIndexMenu(0);
-            List<String> options = new ArrayList<>(List.of(
-                    "Đổi\nDưa hấu",
-                    "Dâng\nsính lễ",
-                    "Dâng\nsính lễ\nxịn",
-                    "Dâng\nbánh dầy",
-                    "Dâng\nbánh chưng"
-            ));
-            String info = hetThoiGian
+            info = hetThoiGian
                     ? "Cây dưa đã sẵn sàng, ngươi muốn đổi quà chăng?"
                     : "Cây dưa đang lớn, quay lại sau để đổi quà!";
-            createOtherMenu(player, 0, info, options.toArray(new String[0]));
-            return;
-        }
-
-        if (isPhaseActive && isSlotAvailable && !daTrongTrongPhase) {
-            player.idMark.setIndexMenu(100);
-            createOtherMenu(player, 100, "Hãy trồng dưa hấu và mang quả đến gặp ta đổi quà?", "Trồng\nDưa Hấu");
-            return;
-        }
-
-        if (isPhaseActive && daTrongTrongPhase) {
-            player.idMark.setIndexMenu(101);
-            createOtherMenu(player, 101, "Bạn đã trồng cây trong phiên này rồi!", "OK");
-            return;
+        } else if (isPhaseActive && isSlotAvailable && !daTrongTrongPhase) {
+            info = "Ngươi muốn dâng sính lễ hay trồng dưa hấu phiên này?";
+        } else {
+            info = "Ngươi muốn dâng sính lễ?";
         }
 
         player.idMark.setIndexMenu(0);
@@ -93,7 +89,10 @@ public class VuaHung extends Npc {
                 "Dâng\nbánh dầy",
                 "Dâng\nbánh chưng"
         ));
-        createOtherMenu(player, 0, "Ngươi muốn dâng sính lễ?", options.toArray(new String[0]));
+        if (player.DuaHauEgg == null && isPhaseActive && isSlotAvailable && !daTrongTrongPhase) {
+            options.add("Trồng\nDưa Hấu");
+        }
+        createOtherMenu(player, 0, info, options.toArray(new String[0]));
     }
 
     @Override
@@ -175,21 +174,12 @@ public class VuaHung extends Npc {
                                 createOtherMenu(pl, 123, sb.toString(), "Từ chối");
                             }
                         }
+                        case 5 -> plantDuaHau(pl);
                     }
                 }
                 case 100 -> {
                     if (select == 0) {
-                        if (pl.DuaHauEgg == null) {
-                            DuaHauEgg.createDuaHauEgg(pl);
-                            if (pl.DuaHauEgg != null) {
-                                pl.DuaHauEgg.sendDuaHauEgg();
-                                nguoiDaTrong.add((int) (pl.id));
-                                openBaseMenu(pl);
-                                Service.gI().sendThongBao(pl, "Bạn đã trồng 1 cây Dưa Hấu!");
-                            }
-                        } else {
-                            Service.gI().sendThongBao(pl, "Bạn đã có cây dưa hấu nên không thể trồng thêm.");
-                        }
+                        plantDuaHau(pl);
                     }
                 }
                 case 10 -> {
@@ -221,7 +211,43 @@ public class VuaHung extends Npc {
         }
     }
 
+    private void plantDuaHau(Player pl) {
+        long now = System.currentTimeMillis();
+        long elapsed = now - START_TIME;
+        long phaseIndex = elapsed / (60L * 60L * 1000L);
+        syncPhase(phaseIndex);
+        long phaseStartTime = START_TIME + phaseIndex * (60L * 60L * 1000L);
+        if (now - phaseStartTime >= 15 * 60 * 1000) {
+            Service.gI().sendThongBao(pl, "Đã hết thời gian trồng dưa hấu của phiên này (15 phút đầu giờ)!");
+            return;
+        }
+        if (pl.DuaHauEgg != null) {
+            Service.gI().sendThongBao(pl, "Bạn đã có cây dưa hấu nên không thể trồng thêm.");
+            return;
+        }
+        synchronized (nguoiDaTrong) {
+            if (nguoiDaTrong.contains(pl.id)) {
+                Service.gI().sendThongBao(pl, "Bạn đã trồng cây trong phiên này rồi!");
+                return;
+            }
+            if (nguoiDaTrong.size() >= SO_LUONG_TOI_DA) {
+                Service.gI().sendThongBao(pl, "Phiên này đã đủ " + SO_LUONG_TOI_DA + " người trồng dưa hấu!");
+                return;
+            }
+            DuaHauEgg.createDuaHauEgg(pl);
+            if (pl.DuaHauEgg != null) {
+                pl.DuaHauEgg.sendDuaHauEgg();
+                nguoiDaTrong.add(pl.id);
+                Service.gI().sendThongBao(pl, "Bạn đã trồng 1 cây Dưa Hấu!");
+            }
+        }
+    }
+
     private void NhanQuaThuong(Player player) {
+        if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+            Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
+            return;
+        }
         Item ngaVoi = InventoryService.gI().findItemBag(player, NGA_VOI);
         Item cuaGa = InventoryService.gI().findItemBag(player, CUA_GA);
         Item hongMao = InventoryService.gI().findItemBag(player, HONG_MAO);
@@ -250,6 +276,10 @@ public class VuaHung extends Npc {
     }
 
     private void NhanQuaVip(Player player) {
+        if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+            Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
+            return;
+        }
         Item ngaVoi = InventoryService.gI().findItemBag(player, NGA_VOI);
         Item cuaGa = InventoryService.gI().findItemBag(player, CUA_GA);
         Item hongMao = InventoryService.gI().findItemBag(player, HONG_MAO);
@@ -278,6 +308,10 @@ public class VuaHung extends Npc {
     }
 
     private void BanhDay(Player player) {
+        if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+            Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
+            return;
+        }
         Item banhDay = InventoryService.gI().findItemBag(player, BANH_DAY);
         if (banhDay != null && banhDay.quantity >= 1) {
             InventoryService.gI().subQuantityItemsBag(player, banhDay, 1);
@@ -298,6 +332,10 @@ public class VuaHung extends Npc {
     }
 
     private void BanhChung(Player player) {
+        if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+            Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
+            return;
+        }
         Item banhChung = InventoryService.gI().findItemBag(player, BANH_CHUNG);
         if (banhChung != null && banhChung.quantity >= 1) {
             InventoryService.gI().subQuantityItemsBag(player, banhChung, 1);

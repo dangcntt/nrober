@@ -712,6 +712,11 @@ public class Mob {
                 int dropId = noelItems[Util.nextInt(0, noelItems.length - 1)];
                 list.add(new ItemMap(zone, dropId, 1, x, yEnd, player.id));
             }
+            if (EventManager.CHRISTMAS && mapid >= 105 && mapid <= 107 && Util.isTrue(2, 100)) {
+                int[] snowmanMats = {1444, 1445, 1446, 1447};
+                int dropId = snowmanMats[Util.nextInt(0, snowmanMats.length - 1)];
+                list.add(new ItemMap(zone, dropId, 1, x, yEnd, player.id));
+            }
             if (EventManager.HALLOWEEN && Util.isTrue(4, 100)) {
                 int[] hlItems = {585, 899, 901, 1357};
                 int dropId = hlItems[Util.nextInt(0, hlItems.length - 1)];

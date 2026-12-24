@@ -127,8 +127,9 @@ public class Bill extends Npc {
 
     private void doiNhanhItem(Player player) {
         int[] itemIds = {1798, 1799, 1800, 1801, 1802};
-        Set<Integer> itemIdSet = Arrays.stream(itemIds).boxed().collect(Collectors.toSet());
         int total1805 = 0;
+        List<Item> pendingSubItems = new ArrayList<>();
+        List<Integer> pendingSubCounts = new ArrayList<>();
 
         for (int id : itemIds) {
             int count = 0;
@@ -146,37 +147,40 @@ public class Bill extends Npc {
 
             if (soLanDoi > 0) {
                 total1805 += soLanDoi;
-
                 int remaining = soLuongTru;
                 for (Item item : itemsToSubtract) {
                     if (remaining <= 0) {
                         break;
                     }
-
                     int toSub = Math.min(remaining, item.quantity);
-                    InventoryService.gI().subQuantityItemsBag(player, item, toSub);
+                    pendingSubItems.add(item);
+                    pendingSubCounts.add(toSub);
                     remaining -= toSub;
                 }
             }
         }
 
-        if (total1805 > 0) {
-            if (InventoryService.gI().getCountEmptyBag(player) < 1) {
-                Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
-                return;
-            }
-            Item item1805 = ItemService.gI().createNewItem((short) 1805);
-            item1805.quantity = total1805;
-            InventoryService.gI().addItemBag(player, item1805);
-            player.point_sukien += total1805 * 2;
-            server.Manager.isTopSukienChanged = true;
-
-            PlayerService.gI().sendInfoHpMpMoney(player);
-            InventoryService.gI().sendItemBags(player);
-            Service.gI().sendThongBao(player, "Bạn đã đổi thành công " + total1805 + " x Phiếu ăn (+" + (total1805 * 2) + " điểm Đua Top)!");
-        } else {
+        if (total1805 <= 0) {
             Service.gI().sendThongBao(player, "Bạn không có đủ 99 phần của bất kỳ vật phẩm nào để đổi.");
+            return;
         }
+        boolean hasTicketStack = InventoryService.gI().findItemBag(player, 1805) != null;
+        if (!hasTicketStack && InventoryService.gI().getCountEmptyBag(player) < 1) {
+            Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
+            return;
+        }
+        for (int i = 0; i < pendingSubItems.size(); i++) {
+            InventoryService.gI().subQuantityItemsBag(player, pendingSubItems.get(i), pendingSubCounts.get(i));
+        }
+        Item item1805 = ItemService.gI().createNewItem((short) 1805);
+        item1805.quantity = total1805;
+        InventoryService.gI().addItemBag(player, item1805);
+        player.point_sukien += total1805 * 2;
+        server.Manager.isTopSukienChanged = true;
+
+        PlayerService.gI().sendInfoHpMpMoney(player);
+        InventoryService.gI().sendItemBags(player);
+        Service.gI().sendThongBao(player, "Bạn đã đổi thành công " + total1805 + " x Phiếu ăn (+" + (total1805 * 2) + " điểm Đua Top)!");
     }
 
 }

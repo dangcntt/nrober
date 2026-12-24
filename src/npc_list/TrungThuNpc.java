@@ -132,7 +132,9 @@ public class TrungThuNpc extends Npc {
         }
         InventoryService.gI().addItemBag(player, lantern);
         InventoryService.gI().sendItemBags(player);
-        Service.gI().sendThongBao(player, "Bạn nhận được " + lantern.template.name + "!");
+        player.point_sukien += 2;
+        server.Manager.isTopSukienChanged = true;
+        Service.gI().sendThongBao(player, "Bạn nhận được " + lantern.template.name + " (+2 điểm Đua Top)!");
     }
 
     private void exchangeMonkeyTail(Player player) {
@@ -150,7 +152,9 @@ public class TrungThuNpc extends Npc {
         capsule.quantity = 1;
         InventoryService.gI().addItemBag(player, capsule);
         InventoryService.gI().sendItemBags(player);
-        Service.gI().sendThongBao(player, "Bạn nhận được 1 Capsule Trung Thu!");
+        player.point_sukien += 2;
+        server.Manager.isTopSukienChanged = true;
+        Service.gI().sendThongBao(player, "Bạn nhận được 1 Capsule Trung Thu (+2 điểm Đua Top)!");
     }
 
     private void exchangeVipGift(Player player) {

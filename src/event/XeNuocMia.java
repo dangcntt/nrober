@@ -96,6 +96,10 @@ public class XeNuocMia extends Npc {
     }
 
     private void MuaNuocMia(Player player) {
+        if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+            Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
+            return;
+        }
         Item khucMia = InventoryService.gI().findItemBag(player, KHUC_MIA);
         Item nuocDa = InventoryService.gI().findItemBag(player, NUOC_DA);
 
@@ -130,6 +134,10 @@ public class XeNuocMia extends Npc {
     }
 
     private void MuaNuocMiaX10(Player player) {
+        if (InventoryService.gI().getCountEmptyBag(player) < 3) {
+            Service.gI().sendThongBao(player, "Hành trang cần ít nhất 3 ô trống!");
+            return;
+        }
         Item khucMia = InventoryService.gI().findItemBag(player, KHUC_MIA);
         Item nuocDa = InventoryService.gI().findItemBag(player, NUOC_DA);
 

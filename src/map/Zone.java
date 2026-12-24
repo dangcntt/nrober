@@ -367,7 +367,10 @@ public class Zone {
                                                         msg.writer().writeUTF("Bạn nhận được " + item.template.name);
                                                     }
                                                     if (item.template.id == 648) {
-                                                        InventoryService.gI().subQuantityItemsBag(player, InventoryService.gI().findItemBag(player, 649), 1);
+                                                        Item tatVo = InventoryService.gI().findItemBag(player, 649);
+                                                        if (tatVo != null) {
+                                                            InventoryService.gI().subQuantityItemsBag(player, tatVo, 1);
+                                                        }
                                                     }
                                                     InventoryService.gI().sendItemBags(player);
                                                 }

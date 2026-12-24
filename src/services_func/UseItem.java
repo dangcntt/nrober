@@ -1401,107 +1401,106 @@ public class UseItem {
     }
 
     private void PhaoBong(Player pl, Item item) {
+        Item removeItem = InventoryService.gI().findItemBag(pl, 1575);
+        if (removeItem == null || removeItem.quantity < 1) {
+            Service.gI().sendThongBao(pl, "Bạn không có pháo bông để đốt!");
+            return;
+        }
+        InventoryService.gI().subQuantityItemsBag(pl, removeItem, 1);
         BadgesTaskService.updateCountBagesTask(pl, ConstTaskBadges.XSMAX, 1);
         int[][] gold = {{5000, 20000}};
-        short[] icon = new short[2];
-        icon[0] = item.template.iconID;
         pl.inventory.gold += Util.nextInt(gold[0][0], gold[0][1]);
         if (pl.inventory.gold > Inventory.LIMIT_GOLD) {
             pl.inventory.gold = Inventory.LIMIT_GOLD;
         }
         Service.gI().LogicEffect(pl, 62, 1, -1, 1, 1, 15000);
         Service.gI().LogicEffect(pl, 63, 1, -1, 1, 1, 5000);
-        Service.gI().LogicEffect(pl, 64, 1, -1, 1, 1, 5000); // eff này live
+        Service.gI().LogicEffect(pl, 64, 1, -1, 1, 1, 5000);
         Service.gI().LogicEffect(pl, 65, 1, -1, 1, 1, 5000);
 
         pl.point_sukien += 1;
         Manager.isTopSukienChanged = true;
-        Item removeItem = InventoryService.gI().findItemBag(pl, 1575);
-        if (removeItem != null) {
-            InventoryService.gI().subQuantityItemsBag(pl, removeItem, 1);
-        }
 
         PlayerService.gI().sendInfoHpMpMoney(pl);
         InventoryService.gI().sendItemBags(pl);
+        Service.gI().sendThongBao(pl, "Đốt Pháo bông rực rỡ (+1 điểm Đua Top)!");
     }
 
     private void PhaoBongVip(Player pl, Item item) {
+        Item removeItem = InventoryService.gI().findItemBag(pl, 1576);
+        if (removeItem == null || removeItem.quantity < 1) {
+            Service.gI().sendThongBao(pl, "Bạn không có pháo bông VIP để đốt!");
+            return;
+        }
+        InventoryService.gI().subQuantityItemsBag(pl, removeItem, 1);
         BadgesTaskService.updateCountBagesTask(pl, ConstTaskBadges.XSMAX, 1);
         int[][] gold = {{500000, 2000000}};
-        short[] icon = new short[2];
-        icon[0] = item.template.iconID;
         pl.inventory.gold += Util.nextInt(gold[0][0], gold[0][1]);
         if (pl.inventory.gold > Inventory.LIMIT_GOLD) {
             pl.inventory.gold = Inventory.LIMIT_GOLD;
         }
         Service.gI().LogicEffect(pl, 62, 1, -1, 1, 1, 15000);
         Service.gI().LogicEffect(pl, 63, 1, -1, 1, 1, 5000);
-        Service.gI().LogicEffect(pl, 64, 1, -1, 1, 1, 5000); // eff này live
-        Service.gI().LogicEffect(pl, 65, 1, -1, 1, 1, 5000);
-        Service.gI().LogicEffect(pl, 65, 1, -1, 1, 1, 5000);
-        Service.gI().LogicEffect(pl, 65, 1, -1, 1, 1, 5000);
-        Service.gI().LogicEffect(pl, 65, 1, -1, 1, 1, 5000);
+        Service.gI().LogicEffect(pl, 64, 1, -1, 1, 1, 5000);
         Service.gI().LogicEffect(pl, 65, 1, -1, 1, 1, 5000);
 
         pl.point_sukien += 3;
         Manager.isTopSukienChanged = true;
-        Item removeItem = InventoryService.gI().findItemBag(pl, 1576);
-        if (removeItem != null) {
-            InventoryService.gI().subQuantityItemsBag(pl, removeItem, 1);
-        }
 
         PlayerService.gI().sendInfoHpMpMoney(pl);
         InventoryService.gI().sendItemBags(pl);
+        Service.gI().sendThongBao(pl, "Đốt Pháo bông VIP rực rỡ (+3 điểm Đua Top)!");
     }
 
     private void KemTraiCay(Player player, Item item) {
-        BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.XSMAX, 1);
-        if (InventoryService.gI().getCountEmptyBag(player) > 4) {
-            Item itemused = InventoryService.gI().findItemBag(player, 1609);
-
-            if (itemused == null || itemused.quantity < 1) {
-                Service.gI().sendThongBao(player, "Bạn không có vật phẩm cần dùng!");
-                return;
-            }
-
-            int[] itemIds = {1804};
-            int randomIndex = (int) (Math.random() * itemIds.length);
-            short randomItemId = (short) itemIds[randomIndex];
-
-            Item newItem = ItemService.gI().createNewItem(randomItemId);
-            RewardService.gI().initChiSoItem(newItem);
-
-            int dame = randomInRange(20, 28);
-            int hp = randomInRange(20, 30);
-            int ki = randomInRange(20, 30);
-            int khongthegiaodich = randomInRange(0, 0);
-
-            newItem.itemOptions.add(new ItemOption(50, dame));
-            newItem.itemOptions.add(new ItemOption(77, hp));
-            newItem.itemOptions.add(new ItemOption(103, ki));
-            newItem.itemOptions.add(new ItemOption(30, khongthegiaodich));
-
-            if (Util.isTrue(90, 100)) {
-                newItem.itemOptions.add(new ItemOption(93, 15));
-            }
-
-            InventoryService.gI().addItemBag(player, newItem);
-            InventoryService.gI().subQuantityItemsBag(player, itemused, 1);
-
-            player.point_sukien2 += 1;
-            if (!Manager.isTopSukien2Changed) {
-                Manager.isTopSukien2Changed = true;
-            }
-            player.point_sukien += 2;
-            Manager.isTopSukienChanged = true;
-
-            PlayerService.gI().sendInfoHpMpMoney(player);
-            InventoryService.gI().sendItemBags(player);
+        if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+            Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
+            return;
         }
+        Item itemused = InventoryService.gI().findItemBag(player, 1609);
+        if (itemused == null || itemused.quantity < 1) {
+            Service.gI().sendThongBao(player, "Bạn không có vật phẩm cần dùng!");
+            return;
+        }
+
+        int[] itemIds = {1804};
+        int randomIndex = (int) (Math.random() * itemIds.length);
+        short randomItemId = (short) itemIds[randomIndex];
+
+        Item newItem = ItemService.gI().createNewItem(randomItemId);
+        RewardService.gI().initChiSoItem(newItem);
+
+        int dame = randomInRange(20, 28);
+        int hp = randomInRange(20, 30);
+        int ki = randomInRange(20, 30);
+        int khongthegiaodich = randomInRange(0, 0);
+
+        newItem.itemOptions.add(new ItemOption(50, dame));
+        newItem.itemOptions.add(new ItemOption(77, hp));
+        newItem.itemOptions.add(new ItemOption(103, ki));
+        newItem.itemOptions.add(new ItemOption(30, khongthegiaodich));
+
+        if (Util.isTrue(90, 100)) {
+            newItem.itemOptions.add(new ItemOption(93, 15));
+        }
+
+        InventoryService.gI().addItemBag(player, newItem);
+        InventoryService.gI().subQuantityItemsBag(player, itemused, 1);
+        BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.XSMAX, 1);
+
+        player.point_sukien2 += 1;
+        if (!Manager.isTopSukien2Changed) {
+            Manager.isTopSukien2Changed = true;
+        }
+        player.point_sukien += 2;
+        Manager.isTopSukienChanged = true;
+
+        PlayerService.gI().sendInfoHpMpMoney(player);
+        InventoryService.gI().sendItemBags(player);
+        Service.gI().sendThongBao(player, "Bạn nhận được " + newItem.template.name + " (+2 điểm Đua Top)!");
     }
 
     private void QuaThieuNhi(Player player, Item item) {
-        BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.XSMAX, 1);
         if (InventoryService.gI().getCountEmptyBag(player) > 0) {
             Item itemused = InventoryService.gI().findItemBag(player, 1608);
             if (itemused == null || itemused.quantity < 1) {
@@ -1537,14 +1536,16 @@ public class UseItem {
 
             InventoryService.gI().addItemBag(player, newItem);
             InventoryService.gI().subQuantityItemsBag(player, itemused, 1);
+            BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.XSMAX, 1);
 
             player.point_sukien += 1;
             Manager.isTopSukienChanged = true;
 
             PlayerService.gI().sendInfoHpMpMoney(player);
             InventoryService.gI().sendItemBags(player);
+            Service.gI().sendThongBao(player, "Bạn nhận được " + newItem.template.name + " (+1 điểm Đua Top)!");
         } else {
-            Service.gI().sendThongBao(player, "Cần ít nhất 5 ô trống trong túi!");
+            Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
         }
     }
 
@@ -1553,7 +1554,7 @@ public class UseItem {
             Service.gI().sendThongBao(player, "Sự kiện Vu Lan / Thức ăn Thần hiện đang tạm đóng!");
             return;
         }
-        if (InventoryService.gI().getCountEmptyBag(player) > 4) {
+        if (InventoryService.gI().getCountEmptyBag(player) >= 1 || InventoryService.gI().findItemBag(player, 1805) != null) {
             Item itemUsed = InventoryService.gI().findItemBag(player, item.template.id);
 
             if (itemUsed == null || itemUsed.quantity < 1) {
@@ -2100,35 +2101,38 @@ public class UseItem {
     }
 
     public void OpenHopQuaThuong(Player player, int itemUseiD) {
-        if (InventoryService.gI().getCountEmptyBag(player) > 1) {
-            Item itemused = InventoryService.gI().findItemBag(player, itemUseiD);
-
-            int[] itemIds = {1772, 1773};
-            int randomIndex = (int) (Math.random() * itemIds.length);
-            short randomItemId = (short) itemIds[randomIndex];
-
-            Item newItem = ItemService.gI().createNewItem(randomItemId);
-            RewardService.gI().initChiSoItem(newItem);
-
-            newItem.itemOptions.add(new ItemOption(50, 10));   // HP
-            newItem.itemOptions.add(new ItemOption(77, 10));   // KI
-            newItem.itemOptions.add(new ItemOption(103, 10)); // Sức đánh
-            newItem.itemOptions.add(new ItemOption(14, 10));  // May mắn
-
-            int randomOption = (int) (Math.random() * 100);
-            if (randomOption < 0.5) {
-                newItem.itemOptions.add(new ItemOption(93, 0));
-            } else {
-                newItem.itemOptions.add(new ItemOption(93, 3));
-            }
-
-            InventoryService.gI().addItemBag(player, newItem);
-            InventoryService.gI().subQuantityItemsBag(player, itemused, 1);
-            InventoryService.gI().sendItemBags(player);
-            Service.gI().sendThongBao(player, "Bạn đã nhận được item ngẫu nhiên");
-        } else {
-            Service.gI().sendThongBao(player, "Yêu cầu có 5 ô trống trong hành trang.");
+        if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+            Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
+            return;
         }
+        Item itemused = InventoryService.gI().findItemBag(player, itemUseiD);
+        if (itemused == null || itemused.quantity < 1) {
+            Service.gI().sendThongBao(player, "Bạn không có vật phẩm cần dùng!");
+            return;
+        }
+
+        int[] itemIds = {1772, 1773};
+        int randomIndex = (int) (Math.random() * itemIds.length);
+        short randomItemId = (short) itemIds[randomIndex];
+
+        Item newItem = ItemService.gI().createNewItem(randomItemId);
+        RewardService.gI().initChiSoItem(newItem);
+
+        newItem.itemOptions.add(new ItemOption(50, 10));
+        newItem.itemOptions.add(new ItemOption(77, 10));
+        newItem.itemOptions.add(new ItemOption(103, 10));
+        newItem.itemOptions.add(new ItemOption(14, 10));
+
+        if (!Util.isTrue(5, 100)) {
+            newItem.itemOptions.add(new ItemOption(93, 7));
+        }
+
+        InventoryService.gI().addItemBag(player, newItem);
+        InventoryService.gI().subQuantityItemsBag(player, itemused, 1);
+        player.point_sukien += 2;
+        Manager.isTopSukienChanged = true;
+        InventoryService.gI().sendItemBags(player);
+        Service.gI().sendThongBao(player, "Bạn đã nhận được " + newItem.template.name + " (+2 điểm Đua Top)!");
     }
 
     public void OpenTrungRongNhi(Player player, int itemUseiD) {
@@ -2175,35 +2179,38 @@ public class UseItem {
     }
 
     public void OpenHopQuaVip(Player player, int itemUseiD) {
-        if (InventoryService.gI().getCountEmptyBag(player) > 1) {
-            Item itemused = InventoryService.gI().findItemBag(player, itemUseiD);
-
-            int[] itemIds = {1761, 1731, 1732};
-            int randomIndex = (int) (Math.random() * itemIds.length);
-            short randomItemId = (short) itemIds[randomIndex];
-
-            Item newItem = ItemService.gI().createNewItem(randomItemId);
-            RewardService.gI().initChiSoItem(newItem);
-
-            newItem.itemOptions.add(new ItemOption(50, 25));   // HP
-            newItem.itemOptions.add(new ItemOption(77, 25));   // KI
-            newItem.itemOptions.add(new ItemOption(103, 25)); // Sức đánh
-            newItem.itemOptions.add(new ItemOption(236, 10));  // May mắn
-
-            int randomOption = (int) (Math.random() * 100);
-            if (randomOption < 0.5) {
-                newItem.itemOptions.add(new ItemOption(93, 0));
-            } else {
-                newItem.itemOptions.add(new ItemOption(93, 3));
-            }
-
-            InventoryService.gI().addItemBag(player, newItem);
-            InventoryService.gI().subQuantityItemsBag(player, itemused, 1);
-            InventoryService.gI().sendItemBags(player);
-            Service.gI().sendThongBao(player, "Bạn đã nhận được item ngẫu nhiên");
-        } else {
-            Service.gI().sendThongBao(player, "Yêu cầu có 5 ô trống trong hành trang.");
+        if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+            Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
+            return;
         }
+        Item itemused = InventoryService.gI().findItemBag(player, itemUseiD);
+        if (itemused == null || itemused.quantity < 1) {
+            Service.gI().sendThongBao(player, "Bạn không có vật phẩm cần dùng!");
+            return;
+        }
+
+        int[] itemIds = {1761, 1731, 1732};
+        int randomIndex = (int) (Math.random() * itemIds.length);
+        short randomItemId = (short) itemIds[randomIndex];
+
+        Item newItem = ItemService.gI().createNewItem(randomItemId);
+        RewardService.gI().initChiSoItem(newItem);
+
+        newItem.itemOptions.add(new ItemOption(50, 25));
+        newItem.itemOptions.add(new ItemOption(77, 25));
+        newItem.itemOptions.add(new ItemOption(103, 25));
+        newItem.itemOptions.add(new ItemOption(236, 10));
+
+        if (!Util.isTrue(10, 100)) {
+            newItem.itemOptions.add(new ItemOption(93, 15));
+        }
+
+        InventoryService.gI().addItemBag(player, newItem);
+        InventoryService.gI().subQuantityItemsBag(player, itemused, 1);
+        player.point_sukien += 5;
+        Manager.isTopSukienChanged = true;
+        InventoryService.gI().sendItemBags(player);
+        Service.gI().sendThongBao(player, "Bạn đã nhận được " + newItem.template.name + " (+5 điểm Đua Top)!");
     }
 
     public void OpenHopQuaGokuDay(Player player, int itemUseiD) {
@@ -2502,7 +2509,9 @@ public class UseItem {
         InventoryService.gI().subQuantityItemsBag(pl, item, 1);
         InventoryService.gI().addItemBag(pl, reward);
         InventoryService.gI().sendItemBags(pl);
-        Service.gI().sendThongBao(pl, "Bạn nhận được " + reward.quantity + " " + reward.template.name + "!");
+        pl.point_sukien += 1;
+        Manager.isTopSukienChanged = true;
+        Service.gI().sendThongBao(pl, "Bạn nhận được " + reward.quantity + " " + reward.template.name + " (+1 điểm Đua Top)!");
     }
 
     public void openHopQuaBlackFriday(Player pl, Item item) {
@@ -2697,7 +2706,7 @@ public class UseItem {
                 pts = 3;
                 break;
             default: // VAL_VIP
-                pool = new int[]{457, 674, 1150, 1151, 1152, 1153, 1456, 1457};
+                pool = new int[]{457, 674, 1150, 1151, 1152, 1153, 1456, 1025};
                 pts = 6;
                 break;
         }
@@ -2714,7 +2723,7 @@ public class UseItem {
         } else if (rid >= 441 && rid <= 443) {
             reward.itemOptions.add(new ItemOption(rid - 346, 5));
             reward.quantity = Util.nextInt(1, 2);
-        } else if (rid == 734 || rid == 920 || rid == 849 || rid == 733 || rid == 743 || rid == 1746 || rid == 1456 || rid == 1457) {
+        } else if (rid == 734 || rid == 920 || rid == 849 || rid == 733 || rid == 743 || rid == 1746 || rid == 1456 || rid == 1025) {
             int stat = isVip ? Util.nextInt(18, 28) : Util.nextInt(10, 16);
             reward.itemOptions.add(new ItemOption(50, stat));
             reward.itemOptions.add(new ItemOption(77, stat));

@@ -47,7 +47,7 @@ public class Shenron_Event {
 
     public long lastTimeShenronWait;
     public static int timeResummonShenron = 600_000;
-    public static int timeShenronWait = 60000;
+    public static int timeShenronWait = 300_000;
 
     public static final String SHENRONEVENT_SAY
             = "Ta sẽ ban cho người 1 điều ước, ngươi có 5 phút, hãy chọn đi:\n1) Đổi skill 3, 4 đệ tử (có thể trùng skill trước đó).\n2) Thay đổi nội tại.\n3) Cải trang siêu thần HSD 90 ngày.\n4) Cải trang Black Gohan Rose HSD 90 ngày.\n5) Tăng 10% HP, KI, Sức đánh trong 30 phút.";
@@ -159,7 +159,7 @@ public class Shenron_Event {
                         }
                         break;
                     case 1:
-                        if (player.getSession().player.nPoint.power >= 10_000_000_000L) {
+                        if (player.nPoint.power >= 10_000_000_000L) {
                         IntrinsicService.gI().doinoitai(player);
                           } else {
                             Service.gI().sendThongBao(player, "10Tỷ Sức Mạnh?");
@@ -217,7 +217,7 @@ public class Shenron_Event {
                         player.itemTime.lastTimeUseRX = System.currentTimeMillis();
                         ItemTimeService.gI().sendItemTime(player, 6581, timeRX);
                         player.nPoint.calPoint();
-                        player.nPoint.setHp((int) player.nPoint.hpMax);
+                        player.nPoint.setHp(player.nPoint.hpMax);
                         player.nPoint.setMp((int) player.nPoint.mpMax);
                         Service.gI().point(player);
                         Service.gI().Send_Info_NV(player);

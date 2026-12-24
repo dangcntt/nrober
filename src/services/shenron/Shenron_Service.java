@@ -74,6 +74,9 @@ public class Shenron_Service {
                     shenron.setZone(player.zone);
                     shenron.activeShenron(true, Shenron_Event.DRAGON_EVENT);
                     shenron.sendBlackGokuhesShenron();
+                    player.point_sukien += 10;
+                    server.Manager.isTopSukienChanged = true;
+                    Service.gI().sendThongBao(player, "Triệu hồi Rồng Băng thành công (+10 điểm Đua Top)!");
                 } else {
                     int timeLeft = (int) ((Shenron_Event.timeResummonShenron - (System.currentTimeMillis() - player.lastTimeShenronAppeared)) / 1000);
                     Service.gI().sendThongBao(player, "Vui lòng đợi " + (timeLeft < 7200 ? timeLeft + " giây" : timeLeft / 60 + " phút") + " nữa");
