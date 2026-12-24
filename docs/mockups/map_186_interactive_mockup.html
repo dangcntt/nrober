@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mockup UI Map Mới — Cánh Rừng Bill (186) & Biển Sâu Ma Giới (197)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen p-4 sm:p-6">
+  <div class="max-w-6xl mx-auto space-y-4">
+    <!-- Header -->
+    <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
+      <div>
+        <h1 class="text-lg sm:text-xl font-bold tracking-tight">Mockup Tương Tác Map Mới — Trả Thù Tuổi Thơ</h1>
+        <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Dựng từ layout &amp; bảng màu asset gốc NRO (`tile_id=29/25`, `bg_id=16/8`) để duyệt trước khi giao BE làm DB &amp; Java.</p>
+      </div>
+      <div class="flex items-center gap-2 overflow-x-auto whitespace-nowrap">
+        <button id="btnMap186" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] transition">
+          Map 186: Cánh Rừng Bill
+        </button>
+        <button id="btnMap197" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:opacity-90 transition">
+          Map 197: Biển Sâu Ma Giới
+        </button>
+      </div>
+    </div>
+
+    <!-- Live P1/P2 Feature Controls -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+      <label class="flex items-center gap-2 text-[var(--muted-foreground)]">
+        Aura Radar
+        <select id="selAura" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-md px-2 py-1 text-xs">
+          <option value="0">Bậc 0 (Gốc)</option>
+          <option value="1">Bậc 1 (Cyan)</option>
+          <option value="2">Bậc 2 (Emerald)</option>
+          <option value="3" selected>Bậc 3 (Violet)</option>
+          <option value="4">Bậc 4 (Solar Gold)</option>
+          <option value="5">Bậc 5 (Crimson-Gold)</option>
+        </select>
+      </label>
+      <label class="flex items-center gap-2 text-[var(--muted-foreground)]">
+        Bóng mờ
+        <select id="selShadow" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-md px-2 py-1 text-xs">
+          <option value="0">0 — Sao đen</option>
+          <option value="1" selected>1 — Whis</option>
+          <option value="2">2 — Halloween</option>
+          <option value="3">3 — Noel</option>
+        </select>
+      </label>
+      <label class="flex items-center gap-1.5 cursor-pointer select-none">
+        <input id="chkScale" type="checkbox" class="accent-[var(--primary)]" />
+        <span>Thu nhỏ 0.72x</span>
+      </label>
+      <label class="flex items-center gap-1.5 cursor-pointer select-none">
+        <input id="chkArrow" type="checkbox" checked class="accent-[var(--primary)]" />
+        <span>Mũi tên chỉ đường</span>
+      </label>
+      <label class="flex items-center gap-1.5 cursor-pointer select-none">
+        <input id="chkSnow" type="checkbox" class="accent-[var(--primary)]" />
+        <span>Tuyết Noel</span>
+      </label>
+      <label class="flex items-center gap-1.5 cursor-pointer select-none">
+        <input id="chkGrid" type="checkbox" class="accent-[var(--primary)]" />
+        <span>Lưới Tile 24px / Tọa độ BE</span>
+      </label>
+      <span class="ml-auto text-[var(--muted-foreground)] hidden md:inline">Di chuyển: <b>WASD / Phím mũi tên</b> hoặc <b>Click/Chạm</b> lên map • Click NPC để mở menu</span>
+    </div>
+
+    <!-- Game Canvas Viewport -->
+    <div class="relative bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden shadow-sm">
+      <canvas id="gameCanvas" width="960" height="500" class="w-full h-auto block cursor-crosshair touch-none"></canvas>
+
+      <!-- Interactive NPC Dialogue Overlay -->
+      <div id="npcDialog" class="hidden absolute left-1/2 -translate-x-1/2 bottom-4 w-[92%] max-w-md bg-[var(--card)] border-2 border-[var(--primary)] rounded-xl p-3 shadow-xl text-xs">
+        <div class="flex items-start justify-between gap-2 mb-2">
+          <div>
+            <div id="npcTitle" class="font-bold text-sm text-[var(--foreground)]">NPC</div>
+            <p id="npcSay" class="text-[var(--muted-foreground)] mt-0.5 leading-relaxed"></p>
+          </div>
+          <button id="btnCloseNpc" class="px-2 py-0.5 rounded border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Đóng</button>
+        </div>
+        <div id="npcChoices" class="flex flex-wrap gap-2"></div>
+      </div>
+    </div>
+
+    <!-- Compact Spec Cards -->
+    <div id="specGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs"></div>
+
+    <!-- Xmap / DB Snippet -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-1.5 text-xs">
+      <div class="font-semibold text-[var(--foreground)]">Ghi chú cấu hình Xmap &amp; BE (từ CONTENT_EXPANSION_PLAN)</div>
+      <pre id="xmapSnippet" class="font-mono text-xs text-[var(--code-foreground)] bg-[var(--background)] border border-[var(--border)] rounded-lg p-2.5 overflow-x-auto"></pre>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const MAPS = {
+      186: {
+        id: 186,
+        name: 'Cánh Rừng Bill',
+        sub: 'Cụm 1 • Vũ Trụ 7 (Mở rộng sau map 154)',
+        tileId: 29,
+        bgId: 16,
+        bgType: 0,
+        tileCols: 80,
+        tileRows: 30,
+        w: 1920,
+        h: 720,
+        zones: '10 khu / 15 người',
+        underwater: false,
+        defaultScale: 1.0,
+        theme: 'bill',
+        platforms: [
+          { x: 0, y: 480, w: 384, h: 240, type: 'solid' },      // Left entry ledge (154)
+          { x: 384, y: 552, w: 456, h: 168, type: 'solid' },    // Lower forest basin
+          { x: 480, y: 312, w: 216, h: 48, type: 'float' },     // Floating sky stone
+          { x: 840, y: 432, w: 504, h: 288, type: 'solid' },    // Elevated Boss Plateau
+          { x: 1344, y: 504, w: 264, h: 216, type: 'solid' },   // Right mid valley
+          { x: 1608, y: 456, w: 312, h: 264, type: 'solid' },   // Right exit ledge (187)
+        ],
+        waypoints: [
+          { x: 48, y: 480, label: '← Hành tinh Bill (154)', color: '#5ad7ff', targetMap: 154 },
+          { x: 1872, y: 456, label: '→ Đỉnh Thần Giới (187)', color: '#82ffaa', targetMap: 187 },
+        ],
+        npcs: [
+          {
+            id: 112, name: 'Fuwa (112)', x: 248, y: 480, color: '#9ee056',
+            say: 'Chào chiến binh! Cánh Rừng Bill dẫn lên Đỉnh Thần Giới và cánh cổng sang Giải Đấu Vũ Trụ 6. Ngươi muốn đi đâu?',
+            choices: ['Về Hành tinh Bill (154)', 'Sang Vũ Trụ 6 (188)', 'Xem điều kiện NV 43'],
+          },
+        ],
+        mobs: [
+          { id: 119, name: 'Thú Rừng Thần', hp: '12M', x: 560, minX: 430, maxX: 780, y: 552, vx: 48, flying: false, color: '#df5c6c' },
+          { id: 119, name: 'Thú Rừng Thần', hp: '12M', x: 1460, minX: 1370, maxX: 1580, y: 504, vx: -42, flying: false, color: '#df5c6c' },
+          { id: 120, name: 'Chim Năng Lượng', hp: '14M', x: 585, minX: 430, maxX: 790, y: 240, vx: 62, flying: true, color: '#5fd2ff' },
+          { id: 120, name: 'Chim Năng Lượng', hp: '14M', x: 1480, minX: 1340, maxX: 1680, y: 310, vx: -58, flying: true, color: '#5fd2ff' },
+        ],
+        boss: { id: -960, name: 'Goku UI Sign', hp: '800M • Cap 3M', x: 1090, y: 432 },
+        specs: [
+          ['Map / Asset gốc', 'ID 186 • tile_id=29 • bg_id=16 • bg_type=0 (0 file mới)'],
+          ['Kích thước & Khu', '80×30 ô (1920×720px) • 10 khu / 15 người'],
+          ['Quái & Boss', 'Thú Rừng Thần (119), Chim NL (120) • Boss Goku UI Sign (-960)'],
+          ['Rơi đồ chính', 'Mảnh Goku UI (1956), Mảnh Jiren (1957), Mảnh Rađa ĐTS (1954)'],
+        ],
+        xmap: `# LinkMapsXmap.bytes\n\t154 186 1 112 0\n\t186 154 1 112 1\n\t186 188 1 112 2\n# AutoLinkMapsWaypoint.bytes\n\t186 187`,
+      },
+      197: {
+        id: 197,
+        name: 'Biển Sâu Ma Giới',
+        sub: 'Cụm 3 • Ma Giới Thế Giới 2 (Oxy HUD + bodyScale 0.72)',
+        tileId: 25,
+        bgId: 8,
+        bgType: 1,
+        tileCols: 90,
+        tileRows: 35,
+        w: 2160,
+        h: 840,
+        zones: '8 khu / 15 người',
+        underwater: true,
+        defaultScale: 0.72,
+        theme: 'abyss',
+        platforms: [
+          { x: 0, y: 552, w: 360, h: 288, type: 'solid' },
+          { x: 360, y: 648, w: 696, h: 192, type: 'solid' },
+          { x: 520, y: 432, w: 240, h: 48, type: 'float' },
+          { x: 1056, y: 576, w: 480, h: 264, type: 'solid' },
+          { x: 1220, y: 360, w: 216, h: 48, type: 'float' },
+          { x: 1536, y: 648, w: 312, h: 192, type: 'solid' },
+          { x: 1848, y: 528, w: 312, h: 312, type: 'solid' },
+        ],
+        waypoints: [
+          { x: 48, y: 552, label: '← Vùng Đất Đá Đỏ (196)', color: '#ff9d72', targetMap: 196 },
+          { x: 2112, y: 528, label: '→ Đền Tamagami (198)', color: '#a5b4ff', targetMap: 198 },
+        ],
+        npcs: [
+          {
+            id: 117, name: 'Thợ Câu Ma Giới (117)', x: 232, y: 552, color: '#6ae4ff',
+            say: 'Nước ở đây rút Oxy 5%/giây! Hãy chạm các cột bong bóng khí hoặc ngoi lên mặt nước để hồi Oxy. Muốn thử Minigame Câu Cá Ma Giới không?',
+            choices: ['Thả cần Câu Cá', 'Mua Bình Oxy (15 phút)', 'Đóng'],
+          },
+        ],
+        mobs: [
+          { id: 130, name: 'Cá Đèn Ma Giới', hp: '26M', x: 640, minX: 400, maxX: 980, y: 540, vx: 55, flying: true, color: '#4de8d0' },
+          { id: 131, name: 'Sứa Điện Biển Sâu', hp: '30M', x: 1280, minX: 1080, maxX: 1510, y: 470, vx: -40, flying: true, color: '#b47cff' },
+          { id: 130, name: 'Cá Đèn Ma Giới', hp: '26M', x: 1690, minX: 1560, maxX: 1830, y: 550, vx: 52, flying: true, color: '#4de8d0' },
+        ],
+        boss: null,
+        bubbles: [
+          { x: 580, baseY: 635 },
+          { x: 1160, baseY: 565 },
+          { x: 1660, baseY: 635 },
+        ],
+        specs: [
+          ['Map / Asset gốc', 'ID 197 (file tile_map_data/197 có sẵn!) • tile_id=25 • bg_id=8 • bg_type=1'],
+          ['Kích thước & Scale', '90×35 ô (2160×840px) • bodyScale=0.72x (char & đệ tử)'],
+          ['Cơ chế Biển Sâu', 'Oxy tụt 5%/s • Hồi 15%/s khi chạm bong bóng khí / mặt nước'],
+          ['Minigame & Rơi đồ', 'NPC Thợ Câu (117) • Nguyên liệu 3 ô trang bị Ma Giới'],
+        ],
+        xmap: `# AutoLinkMapsWaypoint.bytes\n\t194 195 196 197 198 199 200\n# GroupMapsXmap.bytes\nMa Giới|Demon Realm\n\t194 195 196 197 198 199 200`,
+      },
+    };
+
+    const AURA_COLORS = {
+      0: null,
+      1: '#73e6ff',
+      2: '#66ffb8',
+      3: '#c280ff',
+      4: '#ffd95a',
+      5: '#ff5a6e',
+    };
+    const SHADOW_COLORS = {
+      0: ['#222233', '#555577'],
+      1: ['#8a5cff', '#66e5ff'],
+      2: ['#ff6b00', '#6a0dad'],
+      3: ['#4ce3ff', '#ff3355'],
+    };
+
+    let currentMap = MAPS[186];
+    let camX = 0, camY = 0;
+    let tick = 0;
+    let oxy = 100;
+    const keys = {};
+    const player = { x: 300, y: 480, dir: 1, targetX: null, targetY: null, shadows: [] };
+    const snow = Array.from({ length: 65 }, () => ({
+      x: Math.random() * 960,
+      y: Math.random() * 500,
+      vy: 0.7 + Math.random() * 1.4,
+      vx: -0.4 + Math.random() * 0.8,
+      s: Math.random() > 0.5 ? 3 : 2,
+    }));
+
+    const selAura = document.getElementById('selAura');
+    const selShadow = document.getElementById('selShadow');
+    const chkScale = document.getElementById('chkScale');
+    const chkArrow = document.getElementById('chkArrow');
+    const chkSnow = document.getElementById('chkSnow');
+    const chkGrid = document.getElementById('chkGrid');
+    const npcDialog = document.getElementById('npcDialog');
+
+    function setActiveMap(id) {
+      currentMap = MAPS[id];
+      player.x = 290;
+      player.y = currentMap.platforms[0].y;
+      player.dir = 1;
+      player.targetX = null;
+      player.targetY = null;
+      player.shadows = [];
+      oxy = 100;
+      chkScale.checked = currentMap.defaultScale < 1;
+      npcDialog.classList.add('hidden');
+      renderSpecs();
+
+      const b186 = document.getElementById('btnMap186');
+      const b197 = document.getElementById('btnMap197');
+      if (id === 186) {
+        b186.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] transition';
+        b197.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:opacity-90 transition';
+      } else {
+        b197.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] transition';
+        b186.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:opacity-90 transition';
+      }
+    }
+
+    function renderSpecs() {
+      const grid = document.getElementById('specGrid');
+      grid.innerHTML = currentMap.specs.map(([k, v]) => `
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+          <div class="text-[var(--muted-foreground)] font-medium">${k}</div>
+          <div class="text-[var(--foreground)] font-semibold mt-1 leading-snug">${v}</div>
+        </div>
+      `).join('');
+      document.getElementById('xmapSnippet').textContent = currentMap.xmap;
+    }
+
+    function openNpcDialog(npc) {
+      document.getElementById('npcTitle').textContent = npc.name;
+      document.getElementById('npcSay').textContent = npc.say;
+      const box = document.getElementById('npcChoices');
+      box.innerHTML = npc.choices.map((c) => `
+        <button class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-[var(--foreground)] text-xs">${c}</button>
+      `).join('');
+      box.querySelectorAll('button').forEach((btn) => {
+        btn.onclick = () => npcDialog.classList.add('hidden');
+      });
+      npcDialog.classList.remove('hidden');
+    }
+
+    document.getElementById('btnMap186').onclick = () => setActiveMap(186);
+    document.getElementById('btnMap197').onclick = () => setActiveMap(197);
+    document.getElementById('btnCloseNpc').onclick = () => npcDialog.classList.add('hidden');
+
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D'].includes(e.key)) {
+        keys[e.key.toLowerCase()] = true;
+        player.targetX = null;
+        player.targetY = null;
+        e.preventDefault();
+      }
+    });
+    window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const sx = (e.clientX - rect.left) * (canvas.width / rect.width);
+      const sy = (e.clientY - rect.top) * (canvas.height / rect.height);
+      const wx = sx + camX;
+      const wy = sy + camY;
+
+      for (const npc of currentMap.npcs) {
+        if (Math.hypot(wx - npc.x, wy - (npc.y - 30)) < 38) {
+          openNpcDialog(npc);
+          return;
+        }
+      }
+      npcDialog.classList.add('hidden');
+      player.targetX = Math.max(24, Math.min(currentMap.w - 24, wx));
+      player.targetY = Math.max(80, Math.min(currentMap.h - 48, wy));
+      if (Math.hypot(player.targetX - player.x, player.targetY - player.y) > 70) {
+        for (let i = 0; i < 4; i++) {
+          player.shadows.push({
+            x: player.x + (player.targetX - player.x) * (i * 0.16),
+            y: player.y + (player.targetY - player.y) * (i * 0.16),
+            dir: player.targetX >= player.x ? 1 : -1,
+            life: 24 + i * 4,
+            maxLife: 24 + i * 4,
+            style: Number(selShadow.value),
+          });
+        }
+      }
+    });
+
+    function getGroundY(x) {
+      for (const p of currentMap.platforms) {
+        if (p.type === 'solid' && x >= p.x && x <= p.x + p.w) return p.y;
+      }
+      return currentMap.h - 60;
+    }
+
+    function update(dt) {
+      tick++;
+      let dx = 0, dy = 0;
+      const spd = 230;
+      if (keys['arrowleft'] || keys['a']) dx -= 1;
+      if (keys['arrowright'] || keys['d']) dx += 1;
+      if (keys['arrowup'] || keys['w']) dy -= 1;
+      if (keys['arrowdown'] || keys['s']) dy += 1;
+
+      if (dx !== 0 || dy !== 0) {
+        const len = Math.hypot(dx, dy);
+        player.x += (dx / len) * spd * dt;
+        player.y += (dy / len) * spd * dt;
+        if (dx !== 0) player.dir = dx > 0 ? 1 : -1;
+        if (tick % 6 === 0) {
+          player.shadows.push({ x: player.x, y: player.y, dir: player.dir, life: 18, maxLife: 18, style: Number(selShadow.value) });
+        }
+      } else if (player.targetX !== null) {
+        const vx = player.targetX - player.x;
+        const vy = player.targetY - player.y;
+        const dist = Math.hypot(vx, vy);
+        if (dist < 6) {
+          player.targetX = null;
+          player.targetY = null;
+        } else {
+          player.dir = vx >= 0 ? 1 : -1;
+          player.x += (vx / dist) * spd * 1.25 * dt;
+          player.y += (vy / dist) * spd * 1.25 * dt;
+        }
+      }
+
+      player.x = Math.max(24, Math.min(currentMap.w - 24, player.x));
+      const floorY = getGroundY(player.x);
+      player.y = Math.max(70, Math.min(floorY, player.y));
+
+      if (player.shadows.length > 8) player.shadows.splice(0, player.shadows.length - 8);
+      for (let i = player.shadows.length - 1; i >= 0; i--) {
+        player.shadows[i].life -= 1;
+        if (player.shadows[i].life <= 0) player.shadows.splice(i, 1);
+      }
+
+      // Clamp camera matching GameScr.updateCamera logic
+      const tx = Math.max(0, Math.min(currentMap.w - canvas.width, player.x - canvas.width / 2));
+      const ty = Math.max(0, Math.min(currentMap.h - canvas.height, player.y - canvas.height * 0.62));
+      camX += (tx - camX) * 0.14;
+      camY += (ty - camY) * 0.14;
+
+      // Mobs patrol
+      for (const m of currentMap.mobs) {
+        m.x += m.vx * dt;
+        if (m.x < m.minX || m.x > m.maxX) m.vx *= -1;
+      }
+
+      // Underwater Oxy logic
+      if (currentMap.underwater) {
+        let nearBubble = player.y < 140;
+        if (currentMap.bubbles) {
+          for (const b of currentMap.bubbles) {
+            if (Math.abs(player.x - b.x) < 42 && player.y <= b.baseY + 20) nearBubble = true;
+          }
+        }
+        oxy = nearBubble ? Math.min(100, oxy + 18 * dt) : Math.max(0, oxy - 5 * dt);
+      }
+
+      // Snow
+      if (chkSnow.checked) {
+        for (const f of snow) {
+          f.x = (f.x + f.vx + canvas.width) % canvas.width;
+          f.y = (f.y + f.vy) % canvas.height;
+        }
+      }
+    }
+
+    function drawBackground() {
+      const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      if (currentMap.theme === 'bill') {
+        grad.addColorStop(0, '#c27f9d');
+        grad.addColorStop(0.45, '#e8a8bc');
+        grad.addColorStop(1, '#79a8d8');
+      } else {
+        grad.addColorStop(0, '#07223a');
+        grad.addColorStop(0.5, '#0c3e5f');
+        grad.addColorStop(1, '#082538');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Far parallax mountains / pillars
+      const p1 = -camX * 0.18;
+      ctx.fillStyle = currentMap.theme === 'bill' ? '#7ac0d9' : '#0f4c6b';
+      for (let i = -1; i < 9; i++) {
+        const mx = p1 + i * 240;
+        ctx.beginPath();
+        ctx.moveTo(mx, canvas.height);
+        ctx.lineTo(mx + 60, 180 + (i % 2) * 55);
+        ctx.lineTo(mx + 140, 235 - (i % 3) * 28);
+        ctx.lineTo(mx + 220, canvas.height);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Mid parallax clouds / kelp / canopies
+      const p2 = -camX * 0.35;
+      if (currentMap.theme === 'bill') {
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        for (let i = -1; i < 10; i++) {
+          const cx = p2 + i * 210 + Math.sin(tick * 0.008 + i) * 14;
+          ctx.beginPath();
+          ctx.arc(cx, 130 + (i % 3) * 32, 34, 0, Math.PI * 2);
+          ctx.arc(cx + 30, 124 + (i % 3) * 32, 26, 0, Math.PI * 2);
+          ctx.arc(cx - 28, 136 + (i % 3) * 32, 22, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        // Light rays from sea surface
+        ctx.fillStyle = 'rgba(130, 230, 255, 0.08)';
+        for (let i = 0; i < 6; i++) {
+          const rx = (p2 * 0.5 + i * 210) % (canvas.width + 200) - 80;
+          ctx.beginPath();
+          ctx.moveTo(rx, 0);
+          ctx.lineTo(rx + 60, 0);
+          ctx.lineTo(rx + 160, canvas.height);
+          ctx.lineTo(rx - 20, canvas.height);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    }
+
+    function drawTag(x, y, text, border, bg = 'rgba(10,16,28,0.84)', fg = '#ffffff') {
+      ctx.font = 'bold 12px sans-serif';
+      const tw = ctx.measureText(text).width;
+      const bw = tw + 14;
+      const bh = 20;
+      const bx = x - bw / 2;
+      const by = y - bh;
+      ctx.fillStyle = bg;
+      ctx.strokeStyle = border;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = fg;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, x, by + bh / 2 + 0.5);
+    }
+
+    function drawPlatforms() {
+      const grassTop = currentMap.theme === 'bill' ? '#7ecfe8' : '#4cc6e0';
+      const grassEdge = currentMap.theme === 'bill' ? '#4f9bb8' : '#2680a6';
+      const soil = currentMap.theme === 'bill' ? '#9a7199' : '#1b3f5e';
+      const soilDark = currentMap.theme === 'bill' ? '#7c567d' : '#132d45';
+
+      for (const p of currentMap.platforms) {
+        const px = p.x - camX;
+        const py = p.y - camY;
+        if (px + p.w < -40 || px > canvas.width + 40) continue;
+
+        ctx.fillStyle = soil;
+        ctx.fillRect(px, py + 16, p.w, p.h - 16);
+        // Subtle texture blocks
+        ctx.fillStyle = soilDark;
+        for (let tx = 0; tx < p.w; tx += 48) {
+          ctx.fillRect(px + tx + 8, py + 34, 18, 10);
+          if (p.h > 70) ctx.fillRect(px + tx + 24, py + 62, 20, 12);
+        }
+        // Top grass/crystal rim
+        ctx.fillStyle = grassTop;
+        ctx.fillRect(px, py, p.w, 16);
+        ctx.fillStyle = grassEdge;
+        ctx.fillRect(px, py + 14, p.w, 4);
+
+        // Decorative bushes/trees for Bill forest
+        if (currentMap.theme === 'bill' && p.w >= 260) {
+          for (let tx = 40; tx < p.w - 40; tx += 110) {
+            ctx.fillStyle = '#c88fe0';
+            ctx.beginPath();
+            ctx.arc(px + tx, py - 18, 22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#8ad8f0';
+            ctx.beginPath();
+            ctx.arc(px + tx + 16, py - 10, 15, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+    }
+
+    function drawTileGrid() {
+      if (!chkGrid.checked) return;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = 1;
+      const startX = Math.floor(camX / 24) * 24;
+      const startY = Math.floor(camY / 24) * 24;
+      for (let x = startX; x < camX + canvas.width; x += 24) {
+        ctx.beginPath();
+        ctx.moveTo(x - camX, 0);
+        ctx.lineTo(x - camX, canvas.height);
+        ctx.stroke();
+      }
+      for (let y = startY; y < camY + canvas.height; y += 24) {
+        ctx.beginPath();
+        ctx.moveTo(0, y - camY);
+        ctx.lineTo(canvas.width, y - camY);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawEntities() {
+      // Bubbles in underwater map
+      if (currentMap.bubbles) {
+        for (const b of currentMap.bubbles) {
+          const sx = b.x - camX;
+          for (let i = 0; i < 6; i++) {
+            const prog = ((tick * 1.4 + i * 70) % b.baseY) / b.baseY;
+            const by = (b.baseY - prog * b.baseY) - camY;
+            const bx = sx + Math.sin(tick * 0.06 + i * 2) * 14;
+            ctx.strokeStyle = `rgba(140, 240, 255, ${0.7 - prog * 0.4})`;
+            ctx.fillStyle = `rgba(180, 250, 255, ${0.22 - prog * 0.12})`;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(bx, by, 5 + (i % 3) * 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+          drawTag(sx, b.baseY - camY - 22, 'Oxy +15%/s', '#4ce8ff', 'rgba(8,30,48,0.8)', '#b8f7ff');
+        }
+      }
+
+      // Waypoints
+      for (const wp of currentMap.waypoints) {
+        const sx = wp.x - camX;
+        const sy = wp.y - camY;
+        const pulse = 2 + Math.sin(tick * 0.1) * 3;
+        ctx.fillStyle = wp.color + '44';
+        ctx.strokeStyle = wp.color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy - 30, 18 + pulse, 30, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        const clampedX = Math.max(85, Math.min(canvas.width - 85, sx));
+        drawTag(clampedX, sy - 66, wp.label, wp.color, 'rgba(10,16,28,0.88)', '#ffe878');
+      }
+
+      // NPCs
+      for (const npc of currentMap.npcs) {
+        const sx = npc.x - camX;
+        const sy = npc.y - camY;
+        ctx.fillStyle = npc.color;
+        ctx.strokeStyle = '#fff5b0';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(sx - 12, sy - 42, 24, 40, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(sx, sy - 50, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        drawTag(sx, sy - 66, npc.name + ' [Click]', '#ffd250', 'rgba(18,22,12,0.85)', '#fff0a0');
+      }
+
+      // Mobs
+      for (const m of currentMap.mobs) {
+        const sx = m.x - camX;
+        const sy = m.y - camY + (m.flying ? Math.sin(tick * 0.08 + m.id) * 8 : 0);
+        ctx.fillStyle = m.color;
+        ctx.strokeStyle = '#ffffffcc';
+        ctx.lineWidth = 1.5;
+        if (m.flying) {
+          ctx.beginPath();
+          ctx.moveTo(sx - 18, sy);
+          ctx.lineTo(sx, sy - 16);
+          ctx.lineTo(sx + 18, sy);
+          ctx.lineTo(sx, sy + 12);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          drawTag(sx, sy - 22, `${m.name} (${m.hp})`, m.color);
+        } else {
+          ctx.beginPath();
+          ctx.roundRect(sx - 15, sy - 32, 30, 30, 6);
+          ctx.fill();
+          ctx.stroke();
+          drawTag(sx, sy - 38, `${m.name} (${m.hp})`, m.color);
+        }
+      }
+
+      // Boss Goku UI Sign
+      if (currentMap.boss) {
+        const b = currentMap.boss;
+        const sx = b.x - camX;
+        const sy = b.y - camY;
+        const p = Math.sin(tick * 0.09) * 8;
+        const aura = ctx.createRadialGradient(sx, sy - 40, 8, sx, sy - 40, 64 + p);
+        aura.addColorStop(0, 'rgba(235,245,255,0.85)');
+        aura.addColorStop(0.5, 'rgba(165,125,255,0.45)');
+        aura.addColorStop(1, 'rgba(120,90,255,0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(sx, sy - 40, 64 + p, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#1f2540';
+        ctx.strokeStyle = '#dce8ff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(sx - 14, sy - 54, 28, 48, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#eef2ff';
+        ctx.beginPath();
+        ctx.arc(sx, sy - 64, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        drawTag(sx, sy - 82, `BOSS: ${b.name} (${b.id})`, '#c084fc', 'rgba(20,12,38,0.9)', '#f5d0fe');
+        drawTag(sx, sy + 24, b.hp, '#73e6ff', 'rgba(10,16,28,0.82)', '#bae6fd');
+      }
+
+      // Player Afterimages
+      for (const sh of player.shadows) {
+        const [pCol, aCol] = SHADOW_COLORS[sh.style] || SHADOW_COLORS[0];
+        const alpha = (sh.life / sh.maxLife) * 0.45;
+        const sc = chkScale.checked ? 0.72 : 1.0;
+        const sx = sh.x - camX;
+        const sy = sh.y - camY;
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.scale(sc, sc);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = pCol;
+        ctx.strokeStyle = aCol;
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(-10, -46, 20, 44);
+        ctx.strokeRect(-10, -46, 20, 44);
+        ctx.restore();
+      }
+
+      // Player (scaled around feet!)
+      const psx = player.x - camX;
+      const psy = player.y - camY;
+      const sc = chkScale.checked ? 0.72 : 1.0;
+      const auraTier = Number(selAura.value);
+      const auraHex = auraTier === 5
+        ? ((Math.sin(tick * 0.14) > 0) ? '#ff5a6e' : '#ffd95a')
+        : AURA_COLORS[auraTier];
+
+      ctx.save();
+      ctx.translate(psx, psy);
+      ctx.scale(sc, sc);
+
+      if (auraHex) {
+        ctx.fillStyle = auraHex + '44';
+        ctx.strokeStyle = auraHex;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, -28, 24 + Math.sin(tick * 0.15) * 3, 38, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Mini pet follow behind player
+      const petX = -player.dir * 28;
+      const petY = -44 + Math.sin(tick * 0.12) * 4;
+      ctx.fillStyle = '#38bdf8';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(petX, petY, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Player body
+      ctx.fillStyle = '#f97316';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-12, -40, 24, 38, 7);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.arc(0, -49, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      const scaleLabel = chkScale.checked ? ' (0.72x)' : '';
+      drawTag(psx, psy - Math.round(66 * sc), `Bạn${scaleLabel}`, auraHex || '#38bdf8');
+    }
+
+    function drawHUD() {
+      // Top-left map info
+      ctx.fillStyle = 'rgba(10,16,28,0.82)';
+      ctx.strokeStyle = '#5ac8ff';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(12, 12, 278, 56, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = '#ffe066';
+      ctx.font = 'bold 14px sans-serif';
+      ctx.fillText(`Map ${currentMap.id}: ${currentMap.name}`, 24, 21);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '12px sans-serif';
+      ctx.fillText(`tile=${currentMap.tileId} • bg=${currentMap.bgId} • (${Math.round(player.x)}, ${Math.round(player.y)})`, 24, 42);
+
+      // Underwater Oxy bar (matches P2ExpansionHooks)
+      if (currentMap.underwater) {
+        const bw = 180, bh = 12;
+        const bx = (canvas.width - bw) / 2, by = 34;
+        ctx.fillStyle = 'rgba(11,22,34,0.85)';
+        ctx.strokeStyle = '#335577';
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+        ctx.strokeRect(bx - 2, by - 2, bw + 4, bh + 4);
+        const r = oxy / 100;
+        ctx.fillStyle = r > 0.5 ? '#2ce6ff' : (r > 0.25 ? '#ffc845' : ((Math.floor(tick / 8) % 2 === 0) ? '#ff4252' : '#ff8c42'));
+        ctx.fillRect(bx, by, bw * r, bh);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`Oxy: ${Math.round(oxy)}%`, canvas.width / 2, 16);
+      }
+
+      // Blinking Guidance Arrow (matches P2ExpansionHooks)
+      if (chkArrow.checked) {
+        let best = null, bestD = Infinity;
+        for (const wp of currentMap.waypoints) {
+          const d = Math.hypot(wp.x - player.x, wp.y - player.y);
+          if (d < bestD) { bestD = d; best = wp; }
+        }
+        if (best) {
+          const sx = Math.max(40, Math.min(canvas.width - 40, best.x - camX));
+          const sy = Math.max(60, Math.min(canvas.height - 40, best.y - camY - 82 - ((tick / 6) % 4)));
+          const bright = Math.floor(tick / 12) % 2 === 0;
+          ctx.fillStyle = bright ? '#ffd84a' : '#38d9ff';
+          ctx.beginPath();
+          ctx.moveTo(sx - 8, sy - 10);
+          ctx.lineTo(sx + 8, sy - 10);
+          ctx.lineTo(sx, sy);
+          ctx.closePath();
+          ctx.fill();
+          drawTag(sx, sy - 14, `${Math.round(bestD / 24)}m`, bright ? '#ffd84a' : '#38d9ff', 'rgba(10,16,28,0.85)', '#fff7c2');
+        }
+      }
+
+      // Minimap (top-right)
+      const mw = 148, mh = 54;
+      const mx = canvas.width - mw - 12, my = 12;
+      ctx.fillStyle = 'rgba(10,16,28,0.82)';
+      ctx.strokeStyle = 'rgba(148,163,184,0.7)';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(mx, my, mw, mh);
+      ctx.strokeRect(mx, my, mw, mh);
+      const sxm = mw / currentMap.w, sym = mh / currentMap.h;
+      ctx.fillStyle = 'rgba(120,200,230,0.45)';
+      for (const p of currentMap.platforms) {
+        ctx.fillRect(mx + p.x * sxm, my + p.y * sym, p.w * sxm, Math.max(2, p.h * sym));
+      }
+      ctx.strokeStyle = '#ffd84a';
+      ctx.strokeRect(mx + camX * sxm, my + camY * sym, canvas.width * sxm, canvas.height * sym);
+      ctx.fillStyle = '#ff6b6b';
+      ctx.beginPath();
+      ctx.arc(mx + player.x * sxm, my + player.y * sym, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Noel Snow
+      if (chkSnow.checked) {
+        for (const f of snow) {
+          ctx.fillStyle = f.s === 3 ? 'rgba(255,255,255,0.9)' : 'rgba(200,238,255,0.75)';
+          ctx.fillRect(f.x, f.y, f.s, f.s);
+        }
+      }
+    }
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      update(dt);
+      drawBackground();
+      drawPlatforms();
+      drawTileGrid();
+      drawEntities();
+      drawHUD();
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('themechange', () => {
+      drawBackground();
+      drawPlatforms();
+      drawTileGrid();
+      drawEntities();
+      drawHUD();
+    });
+
+    setActiveMap(186);
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
