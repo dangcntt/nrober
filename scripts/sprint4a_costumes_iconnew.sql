@@ -79,9 +79,9 @@ INSERT INTO `part` (`id`, `TYPE`, `DATA`) VALUES
 
 -- 2. Head Avatars (24 rows)
 INSERT INTO `head_avatar` (`head_id`, `avatar_id`) VALUES
-(2099,14787),
-(2102,25948),
-(2105,28193),
+(2099,14794),
+(2102,25947),
+(2105,28192),
 (2110,29247),
 (2111,29248),
 (2112,27542),
@@ -96,13 +96,13 @@ INSERT INTO `head_avatar` (`head_id`, `avatar_id`) VALUES
 (2134,29232),
 (2136,29239),
 (2139,29246),
-(2144,28154),
-(2147,26160),
-(2149,26168),
-(2152,26176),
-(2155,26200),
-(2158,26192),
-(2161,26224)
+(2144,28185),
+(2147,26287),
+(2149,26288),
+(2152,26289),
+(2155,26290),
+(2158,26152),
+(2161,26153)
 ON DUPLICATE KEY UPDATE `avatar_id` = VALUES(`avatar_id`);
 
 -- 3. Animated 2/3-frame Heads (52..70)
@@ -129,30 +129,30 @@ INSERT INTO `array_head_2_frames` (`id`, `data`) VALUES
 ON DUPLICATE KEY UPDATE `data` = VALUES(`data`);
 
 -- 4. Item Templates (1871..1894)
-UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Broly Super Base',`description`='Cải trang Broly Super dạng thường (đầu động 3 frame)',`level`=0,`icon_id`=14794,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2099,`body`=2108,`leg`=2109 WHERE `id`=1871;
-UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Broly Super SSJ1',`description`='Cải trang Broly Super SSJ1 (đầu động 3 frame)',`level`=0,`icon_id`=25947,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2102,`body`=2108,`leg`=2109 WHERE `id`=1872;
-UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Broly Super SSJ3',`description`='Cải trang Broly Super SSJ3 (đầu động 3 frame)',`level`=0,`icon_id`=28192,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2105,`body`=2108,`leg`=2109 WHERE `id`=1873;
-UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Super Base',`description`='Cải trang Gogeta Super dạng thường',`level`=0,`icon_id`=29247,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2110,`body`=2125,`leg`=2126 WHERE `id`=1874;
-UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Super SSJ1',`description`='Cải trang Gogeta Super SSJ1',`level`=0,`icon_id`=29248,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2111,`body`=2125,`leg`=2126 WHERE `id`=1875;
-UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Super SSJ3',`description`='Cải trang Gogeta Super SSJ3 (đầu động 3 frame)',`level`=0,`icon_id`=27542,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2112,`body`=2125,`leg`=2126 WHERE `id`=1876;
-UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Super Blue',`description`='Cải trang Gogeta Super SSJ Blue (đầu động 2 frame)',`level`=0,`icon_id`=29318,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2115,`body`=2125,`leg`=2126 WHERE `id`=1877;
-UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Super UI',`description`='Cải trang Gogeta Super Bản Năng Vô Cực (2 frame)',`level`=0,`icon_id`=29249,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2117,`body`=2125,`leg`=2126 WHERE `id`=1878;
-UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Super Ego',`description`='Cải trang Gogeta Super Bản Ngã Tối Thượng (3 frame)',`level`=0,`icon_id`=29250,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2119,`body`=2125,`leg`=2126 WHERE `id`=1879;
-UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Super UI-Ego',`description`='Cải trang Gogeta Super Hợp Thể UI-Ego (3 frame)',`level`=0,`icon_id`=29251,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2122,`body`=2125,`leg`=2126 WHERE `id`=1880;
-UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Xeno Base',`description`='Cải trang Gogeta Xeno dạng thường',`level`=0,`icon_id`=29212,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2127,`body`=2142,`leg`=2143 WHERE `id`=1881;
-UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Xeno SSJ1',`description`='Cải trang Gogeta Xeno SSJ1',`level`=0,`icon_id`=29215,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2128,`body`=2142,`leg`=2143 WHERE `id`=1882;
-UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Xeno SSJ3',`description`='Cải trang Gogeta Xeno SSJ3 (đầu động 3 frame)',`level`=0,`icon_id`=25683,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2129,`body`=2142,`leg`=2143 WHERE `id`=1883;
-UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Xeno Blue',`description`='Cải trang Gogeta Xeno SSJ Blue (đầu động 2 frame)',`level`=0,`icon_id`=29220,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2132,`body`=2142,`leg`=2143 WHERE `id`=1884;
-UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Xeno UI',`description`='Cải trang Gogeta Xeno Bản Năng Vô Cực (2 frame)',`level`=0,`icon_id`=29232,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2134,`body`=2142,`leg`=2143 WHERE `id`=1885;
-UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Xeno Ego',`description`='Cải trang Gogeta Xeno Bản Ngã Tối Thượng (3 frame)',`level`=0,`icon_id`=29239,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2136,`body`=2142,`leg`=2143 WHERE `id`=1886;
-UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Xeno UI-Ego',`description`='Cải trang Gogeta Xeno Hợp Thể UI-Ego (3 frame)',`level`=0,`icon_id`=29246,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2139,`body`=2142,`leg`=2143 WHERE `id`=1887;
-UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Ultimate Hearts',`description`='Cải trang Ultimate Hearts tối thượng',`level`=0,`icon_id`=28185,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2144,`body`=2145,`leg`=2146 WHERE `id`=1888;
-UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Vegito CC Base',`description`='Cải trang Vegito CC dạng thường (đầu động 2 frame)',`level`=0,`icon_id`=26287,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2147,`body`=2164,`leg`=2165 WHERE `id`=1889;
-UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Vegito CC SSJ',`description`='Cải trang Vegito CC SSJ (đầu động 3 frame)',`level`=0,`icon_id`=26288,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2149,`body`=2164,`leg`=2165 WHERE `id`=1890;
-UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Vegito CC SSJ3',`description`='Cải trang Vegito CC SSJ3 (đầu động 3 frame)',`level`=0,`icon_id`=26289,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2152,`body`=2164,`leg`=2165 WHERE `id`=1891;
-UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Vegito CC God',`description`='Cải trang Vegito CC Super Saiyan God (3 frame)',`level`=0,`icon_id`=26290,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2155,`body`=2164,`leg`=2165 WHERE `id`=1892;
-UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Vegito CC Blue',`description`='Cải trang Vegito CC Super Saiyan Blue (3 frame)',`level`=0,`icon_id`=26152,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2158,`body`=2164,`leg`=2165 WHERE `id`=1893;
-UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Vegito CC Ultra Ego',`description`='Cải trang Vegito CC Bản Ngã Tối Thượng (3 frame)',`level`=0,`icon_id`=26153,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2161,`body`=2164,`leg`=2165 WHERE `id`=1894;
+UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Broly Super Base',`description`='Cải trang Broly Super dạng thường (đầu động 3 frame)',`level`=0,`icon_id`=14787,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2099,`body`=2108,`leg`=2109 WHERE `id`=1871;
+UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Broly Super SSJ1',`description`='Cải trang Broly Super SSJ1 (đầu động 3 frame)',`level`=0,`icon_id`=25948,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2102,`body`=2108,`leg`=2109 WHERE `id`=1872;
+UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Broly Super SSJ3',`description`='Cải trang Broly Super SSJ3 (đầu động 3 frame)',`level`=0,`icon_id`=28193,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2105,`body`=2108,`leg`=2109 WHERE `id`=1873;
+UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Super Base',`description`='Cải trang Gogeta Super dạng thường',`level`=0,`icon_id`=29210,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2110,`body`=2125,`leg`=2126 WHERE `id`=1874;
+UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Super SSJ1',`description`='Cải trang Gogeta Super SSJ1',`level`=0,`icon_id`=29213,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2111,`body`=2125,`leg`=2126 WHERE `id`=1875;
+UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Super SSJ3',`description`='Cải trang Gogeta Super SSJ3 (đầu động 3 frame)',`level`=0,`icon_id`=29319,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2112,`body`=2125,`leg`=2126 WHERE `id`=1876;
+UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Super Blue',`description`='Cải trang Gogeta Super SSJ Blue (đầu động 2 frame)',`level`=0,`icon_id`=29216,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2115,`body`=2125,`leg`=2126 WHERE `id`=1877;
+UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Super UI',`description`='Cải trang Gogeta Super Bản Năng Vô Cực (2 frame)',`level`=0,`icon_id`=29228,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2117,`body`=2125,`leg`=2126 WHERE `id`=1878;
+UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Super Ego',`description`='Cải trang Gogeta Super Bản Ngã Tối Thượng (3 frame)',`level`=0,`icon_id`=29233,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2119,`body`=2125,`leg`=2126 WHERE `id`=1879;
+UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Super UI-Ego',`description`='Cải trang Gogeta Super Hợp Thể UI-Ego (3 frame)',`level`=0,`icon_id`=29240,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2122,`body`=2125,`leg`=2126 WHERE `id`=1880;
+UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Xeno Base',`description`='Cải trang Gogeta Xeno dạng thường',`level`=0,`icon_id`=29210,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2127,`body`=2142,`leg`=2143 WHERE `id`=1881;
+UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Xeno SSJ1',`description`='Cải trang Gogeta Xeno SSJ1',`level`=0,`icon_id`=29213,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2128,`body`=2142,`leg`=2143 WHERE `id`=1882;
+UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Xeno SSJ3',`description`='Cải trang Gogeta Xeno SSJ3 (đầu động 3 frame)',`level`=0,`icon_id`=29319,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2129,`body`=2142,`leg`=2143 WHERE `id`=1883;
+UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Xeno Blue',`description`='Cải trang Gogeta Xeno SSJ Blue (đầu động 2 frame)',`level`=0,`icon_id`=29216,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2132,`body`=2142,`leg`=2143 WHERE `id`=1884;
+UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Xeno UI',`description`='Cải trang Gogeta Xeno Bản Năng Vô Cực (2 frame)',`level`=0,`icon_id`=29228,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2134,`body`=2142,`leg`=2143 WHERE `id`=1885;
+UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Xeno Ego',`description`='Cải trang Gogeta Xeno Bản Ngã Tối Thượng (3 frame)',`level`=0,`icon_id`=29233,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2136,`body`=2142,`leg`=2143 WHERE `id`=1886;
+UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Gogeta Xeno UI-Ego',`description`='Cải trang Gogeta Xeno Hợp Thể UI-Ego (3 frame)',`level`=0,`icon_id`=29240,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2139,`body`=2142,`leg`=2143 WHERE `id`=1887;
+UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Ultimate Hearts',`description`='Cải trang Ultimate Hearts tối thượng',`level`=0,`icon_id`=28154,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2144,`body`=2145,`leg`=2146 WHERE `id`=1888;
+UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Vegito CC Base',`description`='Cải trang Vegito CC dạng thường (đầu động 2 frame)',`level`=0,`icon_id`=26160,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2147,`body`=2164,`leg`=2165 WHERE `id`=1889;
+UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Vegito CC SSJ',`description`='Cải trang Vegito CC SSJ (đầu động 3 frame)',`level`=0,`icon_id`=26168,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2149,`body`=2164,`leg`=2165 WHERE `id`=1890;
+UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Vegito CC SSJ3',`description`='Cải trang Vegito CC SSJ3 (đầu động 3 frame)',`level`=0,`icon_id`=26176,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2152,`body`=2164,`leg`=2165 WHERE `id`=1891;
+UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Vegito CC God',`description`='Cải trang Vegito CC Super Saiyan God (3 frame)',`level`=0,`icon_id`=26200,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2155,`body`=2164,`leg`=2165 WHERE `id`=1892;
+UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Vegito CC Blue',`description`='Cải trang Vegito CC Super Saiyan Blue (3 frame)',`level`=0,`icon_id`=26192,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2158,`body`=2164,`leg`=2165 WHERE `id`=1893;
+UPDATE `item_template` SET `TYPE`=5,`gender`=3,`NAME`='CT Vegito CC Ultra Ego',`description`='Cải trang Vegito CC Bản Ngã Tối Thượng (3 frame)',`level`=0,`icon_id`=26224,`part`=-1,`is_up_to_up`=0,`power_require`=0,`gold`=0,`gem`=0,`head`=2161,`body`=2164,`leg`=2165 WHERE `id`=1894;
 
 -- 5. Verify
 SELECT COUNT(*) AS new_parts FROM `part` WHERE `id` BETWEEN 2099 AND 2165;
