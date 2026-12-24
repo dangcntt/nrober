@@ -241,7 +241,7 @@ public final class Manager {
         Logger.success(Logger.GREEN + "Update maps thread started success!\n");
     }
 
-    private static int expectedPartDetailCount(byte type) {
+    private static int expectedPartDetailCount(int type) {
         if (type == 0) {
             return 3;
         }
