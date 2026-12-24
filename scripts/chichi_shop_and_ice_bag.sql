@@ -5,14 +5,14 @@
 
 SET NAMES utf8mb4;
 
--- 1. Create item 1895: Túi Ngọc Rồng Băng (uses existing icon 8579)
+-- 1. Create item 1895: Túi Ngọc Rồng Băng (custom icon 29320)
 UPDATE `item_template`
 SET `TYPE` = 27,
     `gender` = 3,
     `NAME` = 'Túi Ngọc Rồng Băng',
     `description` = 'Mở nhận trọn bộ 7 viên Ngọc Rồng Băng (1s-7s)',
     `level` = 0,
-    `icon_id` = 10853,
+    `icon_id` = 29320,
     `part` = -1,
     `is_up_to_up` = 1,
     `power_require` = 0,
