@@ -45,7 +45,7 @@
 > 1. **`mob_template > 127`:** cần nâng `DataGame.java:129` (`writeByte`/`writeShort`), `MobTemplate.mobTemplateId` (`sbyte` → `short`/`int`), `Controller.cs:4414`, và J2ME `Controller.java:4031` trước khi thêm quái `119–133` (`134` con).
 > 2. **Map `168`:** đã vá SQL trong `scripts/sprint4a_preflight_patch.sql` *(copy từ `map 129`, khớp 12 boss ĐHVT)*.
 > 3. **Icon `20097`:** đã vá SQL trong `scripts/sprint4a_preflight_patch.sql` *(đổi `1851` Broly Nes → `12272` Broly Base đủ `x1..x4`)*.
-> 4. **Asset P1/P2 chờ BE tạo:** Đá cấp 10, BT4 (3 part), 15 món + 5 mảnh ĐTS, Mảnh & 2 part Jiren trưởng thành *(riêng `data_badges` `19` đã đổi `idEffect 217 → 230`)*.
+> 4. **Asset P1/P2 chờ BE tạo:** BT4 (3 part), 15 món + 5 mảnh ĐTS, Mảnh & 2 part Jiren trưởng thành *(riêng `data_badges` `19` đã đổi `idEffect 217 → 230`; **Đá nâng cấp `+10` `1960`** đã có trên BE + DB kèm công tắc live **`FEATURE_UPGRADE_PLUS_10`**, mặc định `false`)*.
 > 5. **Tối ưu server `DataGame.sendRes`:** đã hoàn tất — chuyển sang `Files.readAllBytes` để giảm ~14× GC churn (`~1.45 GiB → ~100 MB`).
 
 ---

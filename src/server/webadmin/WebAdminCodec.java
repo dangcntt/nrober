@@ -749,6 +749,10 @@ public final class WebAdminCodec {
                 "Boss Mini Sự Kiện (Ăn Trộm / Ở Dơ / Sói)",
                 "Bật/tắt 5 Boss Ăn Trộm, 5 Boss Ở Dơ & 2 Boss Sói Hẹc Quyn",
                 "Boss Mini", "ACTIVITY"});
+        defs.put("FEATURE_UPGRADE_PLUS_10", new String[]{
+                "Nâng Cấp Trang Bị +10 (Đá Cấp 10)",
+                "Mở khóa ép trang bị +9 lên +10 bằng 5 Đá nâng cấp +10 (1960) + 2 Đá bảo vệ và bật rơi Đá +10 ở Boss endgame / map cao",
+                "Tính năng", "FEATURE"});
         return defs;
     }
 
@@ -779,6 +783,8 @@ public final class WebAdminCodec {
         events.addProperty("MARTIAL_ARTS_TOURNAMENT", EventManager.MARTIAL_ARTS_TOURNAMENT);
         events.addProperty("MINIGAME_LUCKY", EventManager.MINIGAME_LUCKY);
         events.addProperty("MINI_BOSS_EVENT", EventManager.MINI_BOSS_EVENT);
+
+        events.addProperty("FEATURE_UPGRADE_PLUS_10", EventManager.FEATURE_UPGRADE_PLUS_10);
 
         JsonObject defsJson = new JsonObject();
         for (Map.Entry<String, String[]> e : eventDefinitions().entrySet()) {
@@ -864,6 +870,8 @@ public final class WebAdminCodec {
         EventManager.MARTIAL_ARTS_TOURNAMENT = applyFlag(incoming, defs, changes, "MARTIAL_ARTS_TOURNAMENT", EventManager.MARTIAL_ARTS_TOURNAMENT);
         EventManager.MINIGAME_LUCKY = applyFlag(incoming, defs, changes, "MINIGAME_LUCKY", EventManager.MINIGAME_LUCKY);
         EventManager.MINI_BOSS_EVENT = applyFlag(incoming, defs, changes, "MINI_BOSS_EVENT", EventManager.MINI_BOSS_EVENT);
+
+        EventManager.FEATURE_UPGRADE_PLUS_10 = applyFlag(incoming, defs, changes, "FEATURE_UPGRADE_PLUS_10", EventManager.FEATURE_UPGRADE_PLUS_10);
 
         EventManager.save();
         EventManager.syncRuntime();

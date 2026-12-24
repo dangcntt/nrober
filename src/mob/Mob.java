@@ -726,6 +726,11 @@ public class Mob {
                 ItemMap it = new ItemMap(zone, 1612, 1, x, yEnd, player.id);
                 list.add(it);
             }
+            if (event.EventManager.FEATURE_UPGRADE_PLUS_10
+                    && (mapid == 145 || mapid == 155 || mapid == 166 || (mapid >= 183 && mapid <= 185))
+                    && Util.isTrue(15, 10000)) {
+                list.add(new ItemMap(zone, combine.CombineSystem.ITEM_DA_NANG_CAP_10, 1, x, yEnd, player.id));
+            }
             if (event.EventManager.VU_LAN_FOOD_EVENT) {
                 if (Util.isTrue(5, 100)) {
                     ItemMap it = new ItemMap(zone, 1800, 1, x, yEnd, player.id);

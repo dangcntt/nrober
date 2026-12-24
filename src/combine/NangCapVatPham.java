@@ -49,6 +49,28 @@ public class NangCapVatPham {
                     }
                 }
             }
+            int curLevelCheck = 0;
+            if (itemDo != null) {
+                for (Item.ItemOption io : itemDo.itemOptions) {
+                    if (io.optionTemplate.id == 72) {
+                        curLevelCheck = io.param;
+                        break;
+                    }
+                }
+            }
+            if (curLevelCheck >= 9 && !event.EventManager.FEATURE_UPGRADE_PLUS_10) {
+                CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
+                        "Tính năng nâng cấp +10 (Đá nâng cấp +10) sắp ra mắt trong bản cập nhật tới!\nHiện tại trang bị tối đa là +9.",
+                        "Đóng");
+                return;
+            }
+            if (curLevelCheck == 9 && event.EventManager.FEATURE_UPGRADE_PLUS_10
+                    && itemDNC != null && itemDNC.template.id != CombineSystem.ITEM_DA_NANG_CAP_10) {
+                CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
+                        "Nâng cấp từ +9 lên +10 bắt buộc dùng Đá nâng cấp +10 và 2 Đá bảo vệ (987)!",
+                        "Đóng");
+                return;
+            }
             if (CombineSystem.isCoupleItemNangCapCheck(itemDo, itemDNC)) {
                 int level = 0;
                 for (Item.ItemOption io : itemDo.itemOptions) {
@@ -157,6 +179,19 @@ public class NangCapVatPham {
                     }
                 }
             }
+            int curLevelCheck = 0;
+            if (itemDo != null) {
+                for (Item.ItemOption io : itemDo.itemOptions) {
+                    if (io.optionTemplate.id == 72) {
+                        curLevelCheck = io.param;
+                        break;
+                    }
+                }
+            }
+            if (curLevelCheck >= 9 && !event.EventManager.FEATURE_UPGRADE_PLUS_10) {
+                Service.gI().sendThongBao(player, "Tính năng nâng cấp +10 chưa mở!");
+                return;
+            }
             if (CombineSystem.isCoupleItemNangCapCheck(itemDo, itemDNC)) {
                 int countDaNangCap = player.combineNew.countDaNangCap;
                 int gold = player.combineNew.goldCombine;
@@ -219,8 +254,8 @@ public class NangCapVatPham {
                         } else {
                             optionLevel.param++;
                         }
-                        if (optionLevel != null && optionLevel.param >= 5) {
-                         //   ChatGlobalService.gI().ThongBaoRoiDo(player, "Chúc mừng " + player.name + " vừa nâng cấp " + "thành công " + itemDo.template.name + " lên +" + optionLevel.param);
+                        if (optionLevel != null && optionLevel.param >= 10) {
+                            ServerNotify.gI().notify("Chúc mừng " + player.name + " đã nâng cấp thành công " + itemDo.template.name + " lên +10!");
                         }
                         CombineService.gI().sendEffectSuccessCombine(player);
                         CombineService.gI().baHatMit.npcChat(player, "Chúc mừng con nhé");

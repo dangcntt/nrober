@@ -134,6 +134,12 @@ public class ChuaTeThanhCo extends Boss {
         }
         this.rewarded = true;
 
+        if (event.EventManager.FEATURE_UPGRADE_PLUS_10 && Util.isTrue(30, 100)) {
+            int dy = this.zone.map.yPhysicInTop(this.location.x, this.location.y - 24);
+            long dropOwner = plKill != null ? plKill.id : -1;
+            Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, combine.CombineSystem.ITEM_DA_NANG_CAP_10, 1, this.location.x, dy, dropOwner));
+        }
+
         List<Player> playersInZone = new ArrayList<>(this.zone.getPlayers());
         for (Player pl : playersInZone) {
             if (pl == null || !pl.isPl()) {

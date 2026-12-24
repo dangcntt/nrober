@@ -74,6 +74,11 @@ public class EventManager {
     public static boolean MINIGAME_LUCKY = true;
     public static boolean MINI_BOSS_EVENT = true;
 
+    // =========================================================================
+    // NHÓM 3: TÍNH NĂNG MỞ RỘNG — CẬP NHẬT TỪNG ĐỢT (Feature Rollout Flags)
+    // =========================================================================
+    public static boolean FEATURE_UPGRADE_PLUS_10 = false;
+
     private static volatile boolean initialized = false;
 
     public static EventManager gI() {
@@ -282,6 +287,8 @@ public class EventManager {
             MARTIAL_ARTS_TOURNAMENT = readBool(p, "MARTIAL_ARTS_TOURNAMENT", MARTIAL_ARTS_TOURNAMENT);
             MINIGAME_LUCKY = readBool(p, "MINIGAME_LUCKY", MINIGAME_LUCKY);
             MINI_BOSS_EVENT = readBool(p, "MINI_BOSS_EVENT", MINI_BOSS_EVENT);
+
+            FEATURE_UPGRADE_PLUS_10 = readBool(p, "FEATURE_UPGRADE_PLUS_10", FEATURE_UPGRADE_PLUS_10);
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -313,6 +320,8 @@ public class EventManager {
         p.setProperty("MARTIAL_ARTS_TOURNAMENT", String.valueOf(MARTIAL_ARTS_TOURNAMENT));
         p.setProperty("MINIGAME_LUCKY", String.valueOf(MINIGAME_LUCKY));
         p.setProperty("MINI_BOSS_EVENT", String.valueOf(MINI_BOSS_EVENT));
+
+        p.setProperty("FEATURE_UPGRADE_PLUS_10", String.valueOf(FEATURE_UPGRADE_PLUS_10));
         try (FileOutputStream fos = new FileOutputStream(CONFIG_FILE)) {
             p.store(fos, "Cau hinh bat/tat su kien (Event on/off config)");
         } catch (Exception e) {

@@ -29,6 +29,9 @@ public class CellMax extends Boss {
         if (Util.isTrue(8, 100)) {
             Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, 1600, 1, x - 15, y, plKill.id));
         }
+        if (event.EventManager.FEATURE_UPGRADE_PLUS_10 && Util.isTrue(20, 100)) {
+            Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, combine.CombineSystem.ITEM_DA_NANG_CAP_10, 1, x, y, plKill.id));
+        }
         plKill.point_sukien1 += 2;
         Service.gI().sendThongBao(plKill, "Hạ Cell Max! +2 điểm Red Ribbon!");
     }

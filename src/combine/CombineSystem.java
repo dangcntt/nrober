@@ -224,8 +224,20 @@ public class CombineSystem {
         return 0;
     }
 
+    public static final int ITEM_DA_NANG_CAP_10 = 1960;
+
     public static boolean isCoupleItemNangCapCheck(Item trangBi, Item daNangCap) {
         if (trangBi != null && daNangCap != null) {
+            int level = 0;
+            for (Item.ItemOption io : trangBi.itemOptions) {
+                if (io.optionTemplate.id == 72) {
+                    level = io.param;
+                    break;
+                }
+            }
+            if (level >= 9) {
+                return trangBi.template.type < 5 && daNangCap.template.id == ITEM_DA_NANG_CAP_10;
+            }
             if (trangBi.template.type == 0 && daNangCap.template.id == 223) {
                 return true;
             } else if (trangBi.template.type == 1 && daNangCap.template.id == 222) {
@@ -263,7 +275,7 @@ public class CombineSystem {
             case 8:
                 return 100;
             case 9:
-                return 150;
+                return 5; // 5 vien Da nang cap +10 (1960)
         }
         return 0;
     }

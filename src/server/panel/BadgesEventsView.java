@@ -188,9 +188,12 @@ public final class BadgesEventsView {
             seasonalGrid.setOpaque(false);
             JPanel activityGrid = new JPanel(new GridLayout(0, 2, 10, 8));
             activityGrid.setOpaque(false);
+            JPanel featureGrid = new JPanel(new GridLayout(0, 2, 10, 8));
+            featureGrid.setOpaque(false);
 
             int seasonalCount = 0;
             int activityCount = 0;
+            int featureCount = 0;
             for (Map.Entry<String, String[]> def : WebAdminCodec.eventDefinitions().entrySet()) {
                 String key = def.getKey();
                 String[] meta = def.getValue();
@@ -215,6 +218,9 @@ public final class BadgesEventsView {
                 if ("ACTIVITY".equals(group)) {
                     activityGrid.add(item);
                     activityCount++;
+                } else if ("FEATURE".equals(group)) {
+                    featureGrid.add(item);
+                    featureCount++;
                 } else {
                     seasonalGrid.add(item);
                     seasonalCount++;
@@ -236,6 +242,13 @@ public final class BadgesEventsView {
             sections.add(Box.createVerticalStrut(6));
             activityGrid.setAlignmentX(Component.LEFT_ALIGNMENT);
             sections.add(activityGrid);
+            if (featureCount > 0) {
+                sections.add(Box.createVerticalStrut(14));
+                sections.add(sectionHeader("TÍNH NĂNG MỞ RỘNG — CẬP NHẬT TỪNG ĐỢT (" + featureCount + ")"));
+                sections.add(Box.createVerticalStrut(6));
+                featureGrid.setAlignmentX(Component.LEFT_ALIGNMENT);
+                sections.add(featureGrid);
+            }
 
             JPanel scrollWrap = new JPanel(new BorderLayout());
             scrollWrap.setBackground(PanelTheme.BG_SURFACE);
