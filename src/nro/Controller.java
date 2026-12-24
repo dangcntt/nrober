@@ -2771,45 +2771,48 @@ public final class Controller implements IMessageHandler {
                GameCanvas.panel.a((byte)var366, var131, var361);
                break;
             case 11:
-               var69 = msg.reader().readByte();
-               Res.outz("====> 2 NEW DATA TEMPLATE  = " + var69);
+               int mobTempId = msg.reader().readUnsignedByte();
+               Res.outz("====> 2 NEW DATA TEMPLATE  = " + mobTempId);
+               if (Mob.arrMobTemplate == null || mobTempId < 0 || mobTempId >= Mob.arrMobTemplate.length || Mob.arrMobTemplate[mobTempId] == null) {
+                  break;
+               }
                if ((var70 = msg.reader().readByte()) != 0) {
-                  Mob.arrMobTemplate[var69].data.a(NinjaUtil.a(msg), var70);
+                  Mob.arrMobTemplate[mobTempId].data.a(NinjaUtil.a(msg), var70);
                } else {
-                  Mob.arrMobTemplate[var69].data.a(NinjaUtil.a(msg));
+                  Mob.arrMobTemplate[mobTempId].data.a(NinjaUtil.a(msg));
                }
 
                for(var71 = 0; var71 < GameScr.vMob.size(); ++var71) {
                   Mob var72;
-                  if ((var72 = (Mob)GameScr.vMob.elementAt(var71)).templateId == var69) {
-                     var72.v = Mob.arrMobTemplate[var69].data.f;
-                     var72.w = Mob.arrMobTemplate[var69].data.g;
+                  if ((var72 = (Mob)GameScr.vMob.elementAt(var71)).templateId == mobTempId) {
+                     var72.v = Mob.arrMobTemplate[mobTempId].data.f;
+                     var72.w = Mob.arrMobTemplate[mobTempId].data.g;
                   }
                }
 
                for(var71 = 0; var71 < GameScr.vCharInMap.size(); ++var71) {
                   Char var322;
-                  if ((var322 = (Char)GameScr.vCharInMap.elementAt(var71)) != null && var322.mobMe != null && var322.mobMe.templateId == var69) {
-                     var322.mobMe.v = Mob.arrMobTemplate[var69].data.f;
-                     var322.mobMe.w = Mob.arrMobTemplate[var69].data.g;
+                  if ((var322 = (Char)GameScr.vCharInMap.elementAt(var71)) != null && var322.mobMe != null && var322.mobMe.templateId == mobTempId) {
+                     var322.mobMe.v = Mob.arrMobTemplate[mobTempId].data.f;
+                     var322.mobMe.w = Mob.arrMobTemplate[mobTempId].data.g;
                   }
                }
 
-               if (Char.myCharz().mobMe != null && Char.myCharz().mobMe.templateId == var69) {
-                  MobTemplate var10001 = Mob.arrMobTemplate[var69];
+               if (Char.myCharz().mobMe != null && Char.myCharz().mobMe.templateId == mobTempId) {
+                  MobTemplate var10001 = Mob.arrMobTemplate[mobTempId];
                   Char.myCharz().mobMe.v = var10001.data.f;
-                  var10001 = Mob.arrMobTemplate[var69];
+                  var10001 = Mob.arrMobTemplate[mobTempId];
                   Char.myCharz().mobMe.w = var10001.data.g;
                }
 
                byte[] var323 = NinjaUtil.a(msg);
                Res.outz("mob image lent= " + var323.length);
                Image var324 = Image.createImage(var323, 0, var323.length);
-               Mob.arrMobTemplate[var69].data.a = var324;
+               Mob.arrMobTemplate[mobTempId].data.a = var324;
                var73 = msg.reader().readByte();
-               Mob.arrMobTemplate[var69].data.e = var73;
+               Mob.arrMobTemplate[mobTempId].data.e = var73;
                if (var73 == 1 || var73 == 2) {
-                  b(msg, var69);
+                  b(msg, mobTempId);
                }
                break;
             case 20:
@@ -4007,9 +4010,9 @@ public final class Controller implements IMessageHandler {
          TileMap.mapNames[var1] = stream.readUTF();
       }
 
-      Npc.npcTemplates = new NpcTemplate[stream.readByte()];
+      Npc.npcTemplates = new NpcTemplate[stream.readUnsignedByte()];
 
-      byte b;
+      int b;
       for(b = 0; b < Npc.npcTemplates.length; ++b) {
          Npc.npcTemplates[b] = new NpcTemplate();
          Npc.npcTemplates[b].npcTemplateId = b;
@@ -4028,16 +4031,16 @@ public final class Controller implements IMessageHandler {
          }
       }
 
-      Mob.arrMobTemplate = new MobTemplate[stream.readByte()];
+      Mob.arrMobTemplate = new MobTemplate[stream.readUnsignedByte()];
 
-      for(b = 0; b < Mob.arrMobTemplate.length; ++b) {
-         Mob.arrMobTemplate[b] = new MobTemplate();
-         Mob.arrMobTemplate[b].type = stream.readByte();
-         Mob.arrMobTemplate[b].name = stream.readUTF();
-         Mob.arrMobTemplate[b].hp = stream.readInt();
-         Mob.arrMobTemplate[b].rangeMove = stream.readByte();
-         Mob.arrMobTemplate[b].speed = stream.readByte();
-         Mob.arrMobTemplate[b].dartType = stream.readByte();
+      for(int mIdx = 0; mIdx < Mob.arrMobTemplate.length; ++mIdx) {
+         Mob.arrMobTemplate[mIdx] = new MobTemplate();
+         Mob.arrMobTemplate[mIdx].type = stream.readByte();
+         Mob.arrMobTemplate[mIdx].name = stream.readUTF();
+         Mob.arrMobTemplate[mIdx].hp = stream.readInt();
+         Mob.arrMobTemplate[mIdx].rangeMove = stream.readByte();
+         Mob.arrMobTemplate[mIdx].speed = stream.readByte();
+         Mob.arrMobTemplate[mIdx].dartType = stream.readByte();
       }
 
    }
@@ -4233,7 +4236,7 @@ public final class Controller implements IMessageHandler {
 
          short var21;
          for(var21 = 0; var21 < var2; var21 = (byte)(var21 + 1)) {
-            Mob var4 = new Mob(var21, msg.reader().readBoolean(), msg.reader().readBoolean(), msg.reader().readBoolean(), msg.reader().readBoolean(), msg.reader().readBoolean(), msg.reader().readByte(), msg.reader().readByte(), msg.reader().readInt(), msg.reader().readByte(), msg.reader().readInt(), msg.reader().readShort(), msg.reader().readShort(), msg.reader().readByte(), msg.reader().readByte());
+            Mob var4 = new Mob(var21, msg.reader().readBoolean(), msg.reader().readBoolean(), msg.reader().readBoolean(), msg.reader().readBoolean(), msg.reader().readBoolean(), msg.reader().readUnsignedByte(), msg.reader().readByte(), msg.reader().readInt(), msg.reader().readByte(), msg.reader().readInt(), msg.reader().readShort(), msg.reader().readShort(), msg.reader().readByte(), msg.reader().readByte());
             var4.xSd = var4.x;
             var4.ySd = var4.y;
             var4.isBoss = msg.reader().readBoolean();
