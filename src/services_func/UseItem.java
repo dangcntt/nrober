@@ -853,6 +853,9 @@ public class UseItem {
                             case 648:
                                 UseItem.gI().NoelItemBox(pl, item);
                                 break;
+                            case 1895:
+                                UseItem.gI().openTuiNgocRongBang(pl, item);
+                                break;
                             case 1701:
                                 UseItem.gI().openHopBanhTrungThuDacBiet(pl, item);
                                 break;
@@ -2658,6 +2661,23 @@ public class UseItem {
         } else {
             Service.gI().sendThongBao(pl, "Hàng trang đã đầy");
         }
+    }
+
+    public void openTuiNgocRongBang(Player pl, Item item) {
+        if (item == null || item.quantity < 1) {
+            return;
+        }
+        if (InventoryService.gI().getCountEmptyBag(pl) < 7) {
+            Service.gI().sendThongBao(pl, "Hành trang cần ít nhất 7 ô trống để mở Túi Ngọc Rồng Băng!");
+            return;
+        }
+        InventoryService.gI().subQuantityItemsBag(pl, item, 1);
+        for (int id = 925; id <= 931; id++) {
+            Item nr = ItemService.gI().createNewItem((short) id, 1);
+            InventoryService.gI().addItemBag(pl, nr);
+        }
+        InventoryService.gI().sendItemBags(pl);
+        Service.gI().sendThongBao(pl, "Bạn đã mở Túi Ngọc Rồng Băng và nhận trọn bộ 7 viên (1 sao - 7 sao)!");
     }
 
     public void useKeoGiangSinh(Player pl, Item item) {
