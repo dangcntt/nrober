@@ -4293,7 +4293,7 @@ public class Controller : IMessageHandler
 		Char.myCharz().currentMovePoint = null;
 		if (TileMap.pxw > 32 && TileMap.pxh > TileMap.size)
 		{
-			Char.myCharz().cx = Mathf.Clamp(Char.myCharz().cx, 16, TileMap.pxw - 16);
+			Char.myCharz().cx = Mathf.Clamp(Char.myCharz().cx, 10, TileMap.pxw - 10);
 			Char.myCharz().cy = Mathf.Clamp(Char.myCharz().cy, 0, TileMap.pxh - TileMap.size);
 		}
 		Char.myCharz().mobFocus = null;
@@ -4369,7 +4369,7 @@ public class Controller : IMessageHandler
 				TileMap.pxw = TileMap.tmw * TileMap.size;
 				TileMap.pxh = TileMap.tmh * TileMap.size;
 				if (TileMap.pxw > 32)
-					spawnX = Mathf.Clamp(spawnX, 16, TileMap.pxw - 16);
+					spawnX = Mathf.Clamp(spawnX, 10, TileMap.pxw - 10);
 				if (TileMap.pxh > TileMap.size)
 					spawnY = Mathf.Clamp(spawnY, 0, TileMap.pxh - TileMap.size);
 			}

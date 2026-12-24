@@ -592,7 +592,7 @@ public class TileMap
 					paintTile(g, num2, 0, l);
 			}
 		}
-		if (GameScr.cmx <= GameScr.cmxLim || tmw < 2)
+		if (tmw < 2 || (GameScr.cmx <= GameScr.cmxLim && GameScr.cmx + GameScr.gW < (tmw - 1) * size))
 			return;
 		int num3 = tmw - 2;
 		for (int m = sy; m < ey; m++)

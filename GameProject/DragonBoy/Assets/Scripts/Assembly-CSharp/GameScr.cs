@@ -1783,7 +1783,7 @@ public class GameScr : mScreen, IChatable
 		if (gW % 24 != 0)
 			gssw++;
 		cmxLim = (TileMap.tmw - 1) * TileMap.size - gW;
-		cmyLim = (TileMap.tmh - 1) * TileMap.size - gH;
+		cmyLim = TileMap.tmh * TileMap.size - gH;
 		if (cmxLim < 24)
 			cmxLim = 24;
 		if (cmyLim < 0)
@@ -1817,8 +1817,8 @@ public class GameScr : mScreen, IChatable
 			gssxe = TileMap.tmw;
 		if (gssy < 0)
 			gssy = 0;
-		if (gssye > TileMap.tmh - 1)
-			gssye = TileMap.tmh - 1;
+		if (gssye > TileMap.tmh)
+			gssye = TileMap.tmh;
 		TileMap.countx = (gssxe - gssx) * 4;
 		if (TileMap.countx > TileMap.tmw)
 			TileMap.countx = TileMap.tmw;
@@ -1987,8 +1987,8 @@ public class GameScr : mScreen, IChatable
 		gssye = gssy + gssh;
 		if (gssxe > TileMap.tmw)
 			gssxe = TileMap.tmw;
-		if (gssye > TileMap.tmh - 1)
-			gssye = TileMap.tmh - 1;
+		if (gssye > TileMap.tmh)
+			gssye = TileMap.tmh;
 		if (gssye < 0)
 			gssye = 0;
 		TileMap.gssx = (Char.myCharz().cx - 2 * gW) / TileMap.size;

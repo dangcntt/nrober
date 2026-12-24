@@ -2591,14 +2591,14 @@ public class Char : IMapObject
 				}
 				if (me && !isLoadingMap && !isTeleport && TileMap.maps != null && TileMap.types != null && TileMap.pxw > 32 && TileMap.pxh > 48)
 				{
-					if (cx < 16)
+					if (cx < 10)
 					{
-						cx = 16;
+						cx = 10;
 						cvx = 0;
 					}
-					else if (cx > TileMap.pxw - 16)
+					else if (cx > TileMap.pxw - 10)
 					{
-						cx = TileMap.pxw - 16;
+						cx = TileMap.pxw - 10;
 						cvx = 0;
 					}
 					if (cy > TileMap.pxh + 48)
@@ -3702,7 +3702,7 @@ public class Char : IMapObject
 		{
 			cy = TileMap.findSafeFloorY(cx, TileMap.pxh - TileMap.size);
 			if (TileMap.pxw > 32)
-				cx = UnityEngine.Mathf.Clamp(cx, 16, TileMap.pxw - 16);
+				cx = UnityEngine.Mathf.Clamp(cx, 10, TileMap.pxw - 10);
 			cyStartFall = 0;
 			delayFall = 0;
 			statusMe = 1;
@@ -3783,14 +3783,14 @@ public class Char : IMapObject
 			cy += cvy;
 		if (TileMap.pxw > 32)
 		{
-			if (cx < 16)
+			if (cx < 10)
 			{
-				cx = 16;
+				cx = 10;
 				cvx = 0;
 			}
-			else if (cx > TileMap.pxw - 16)
+			else if (cx > TileMap.pxw - 10)
 			{
-				cx = TileMap.pxw - 16;
+				cx = TileMap.pxw - 10;
 				cvx = 0;
 			}
 		}

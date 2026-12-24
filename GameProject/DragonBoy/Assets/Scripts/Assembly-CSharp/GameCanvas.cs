@@ -1152,7 +1152,8 @@ public class GameCanvas : IActionListener
 	public static void paintBGGameScr(mGraphics g)
 	{
 		g.translate(-g.getTranslateX(), -g.getTranslateY());
-		g.setColor(0);
+		int clearColor = (paintBG && !Char.isLoadingMap && typeBg >= 0 && typeBg < StaticObj.SKYCOLOR.Length) ? StaticObj.SKYCOLOR[typeBg] : 0;
+		g.setColor(clearColor);
 		g.fillRect(0, 0, w, h);
 		if (Char.isLoadingMap)
 			return;
