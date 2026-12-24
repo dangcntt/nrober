@@ -71,18 +71,15 @@ public class MapService {
     //tilemap for paint
     public int[][] readTileMap(int mapId) {
         int[][] tileMap = null;
-        try {
-            DataInputStream dis = new DataInputStream(new FileInputStream("data/map/tile_map_data/" + mapId));
-            dis.readByte();
-            int w = dis.readByte();
-            int h = dis.readByte();
+        try (DataInputStream dis = new DataInputStream(new FileInputStream("data/map/tile_map_data/" + mapId))) {
+            int w = dis.readUnsignedByte();
+            int h = dis.readUnsignedByte();
             tileMap = new int[h][w];
             for (int i = 0; i < tileMap.length; i++) {
                 for (int j = 0; j < tileMap[i].length; j++) {
-                    tileMap[i][j] = dis.readByte();
+                    tileMap[i][j] = dis.readUnsignedByte();
                 }
             }
-            dis.close();
         } catch (Exception e) {
         }
         return tileMap;
@@ -289,7 +286,7 @@ public class MapService {
     }
     
     public List<Map> getAllMaps() {
-        return this.getAllMaps();
+        return Manager.MAPS;
     }
 
     public Zone getZone(int mapId) {

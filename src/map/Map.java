@@ -490,14 +490,13 @@ public class Map implements Runnable {
     public final void readTileMap(int mapId) {
         try {
             try (DataInputStream dis = new DataInputStream(new FileInputStream("data/map/tile_map_data/" + mapId))) {
-                dis.readByte();
-                tmw = dis.readByte();
-                tmh = dis.readByte();
+                tmw = dis.readUnsignedByte();
+                tmh = dis.readUnsignedByte();
                 pxw = tmw * SIZE;
                 pxh = tmh * SIZE;
                 maps = new int[tmw * tmh];
                 for (int j = 0; j < maps.length; j++) {
-                    maps[j] = dis.readByte();
+                    maps[j] = dis.readUnsignedByte();
                 }
                 types = new int[maps.length];
             }

@@ -34,6 +34,113 @@ public class DataGame {
     public static byte vsItem = 10;
     public static int vsRes = 1;
     public static short maxSmallVersion = 32767;
+    private static volatile byte[][] SMALL_VERSION_BY_ZOOM;
+    private static volatile byte[][] BG_ITEM_VERSION_BY_ZOOM;
+
+    public static synchronized void initAssetVersions() {
+        if (SMALL_VERSION_BY_ZOOM != null && BG_ITEM_VERSION_BY_ZOOM != null) {
+            return;
+        }
+        long st = System.currentTimeMillis();
+
+        byte[][] smallArr = new byte[5][maxSmallVersion];
+        int iconCount = 0;
+        for (int zoom = 1; zoom <= 4; zoom++) {
+            File dir = new File("data/icon/x" + zoom);
+            File[] files = dir.listFiles();
+            if (files == null) {
+                continue;
+            }
+            int zCount = 0;
+            for (File f : files) {
+                if (f == null || !f.isFile()) {
+                    continue;
+                }
+                String name = f.getName();
+                if (!name.endsWith(".png")) {
+                    continue;
+                }
+                try {
+                    int id = Integer.parseInt(name.substring(0, name.length() - 4));
+                    if (id >= 0 && id < maxSmallVersion) {
+                        smallArr[zoom][id] = (byte) (f.length() % 127);
+                        zCount++;
+                    }
+                } catch (NumberFormatException ignored) {
+                }
+            }
+            if (zCount > iconCount) {
+                iconCount = zCount;
+            }
+        }
+
+        int maxIdImage = -1;
+        if (Manager.BG_ITEMS != null) {
+            for (BgItem bgItem : Manager.BG_ITEMS) {
+                if (bgItem != null && bgItem.idImage > maxIdImage) {
+                    maxIdImage = bgItem.idImage;
+                }
+            }
+        }
+        File[][] bgFilesByZoom = new File[5][];
+        for (int zoom = 1; zoom <= 4; zoom++) {
+            File dir = new File("data/item_bg_temp/x" + zoom);
+            File[] files = dir.listFiles();
+            bgFilesByZoom[zoom] = files;
+            if (files == null) {
+                continue;
+            }
+            for (File f : files) {
+                if (f == null || !f.isFile()) {
+                    continue;
+                }
+                String name = f.getName();
+                if (!name.endsWith(".png")) {
+                    continue;
+                }
+                try {
+                    int id = Integer.parseInt(name.substring(0, name.length() - 4));
+                    if (id > maxIdImage) {
+                        maxIdImage = id;
+                    }
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        int bgItemSize = Manager.BG_ITEMS != null ? Manager.BG_ITEMS.size() : 0;
+        int bgLen = Math.min(Short.MAX_VALUE, Math.max(maxIdImage + 1, bgItemSize));
+        if (bgLen <= 0) {
+            bgLen = 1;
+        }
+        byte[][] bgArr = new byte[5][bgLen];
+        for (int zoom = 1; zoom <= 4; zoom++) {
+            File[] files = bgFilesByZoom[zoom];
+            if (files == null) {
+                continue;
+            }
+            for (File f : files) {
+                if (f == null || !f.isFile()) {
+                    continue;
+                }
+                String name = f.getName();
+                if (!name.endsWith(".png")) {
+                    continue;
+                }
+                try {
+                    int id = Integer.parseInt(name.substring(0, name.length() - 4));
+                    if (id >= 0 && id < bgLen) {
+                        bgArr[zoom][id] = (byte) (f.length() % 127);
+                    }
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+
+        SMALL_VERSION_BY_ZOOM = smallArr;
+        BG_ITEM_VERSION_BY_ZOOM = bgArr;
+        Logger.success(Logger.GREEN + "Precomputed asset versions (icons=" + iconCount
+                + ", bgItems=" + bgLen + ") in " + (System.currentTimeMillis() - st) + " ms\n");
+    }
 
     public static File getIconFile(int iconId) {
         String[] zoomLevels = {"x4", "x3", "x2", "x1"};
@@ -254,16 +361,23 @@ public class DataGame {
     }
 
     public static void sendBgItemVersion(MySession session) {
-        Message msg;
+        if (BG_ITEM_VERSION_BY_ZOOM == null) {
+            initAssetVersions();
+        }
+        Message msg = null;
         try {
+            int zoom = (session.zoomLevel >= 1 && session.zoomLevel <= 4) ? session.zoomLevel : 1;
+            byte[] versions = BG_ITEM_VERSION_BY_ZOOM[zoom];
             msg = new Message(-93);
-            msg.writer().writeShort(Manager.BG_ITEMS.size());
-            for (BgItem bgItem : Manager.BG_ITEMS) {
-                msg.writer().writeByte(bgItem.id);
-            }
+            msg.writer().writeShort(versions.length);
+            msg.writer().write(versions);
             session.sendMessage(msg);
         } catch (Exception e) {
             Logger.logException(DataGame.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -325,17 +439,23 @@ public class DataGame {
     }
 
     public static void sendSmallVersion(MySession session) {
-        Message msg;
+        if (SMALL_VERSION_BY_ZOOM == null) {
+            initAssetVersions();
+        }
+        Message msg = null;
         try {
+            int zoom = (session.zoomLevel >= 1 && session.zoomLevel <= 4) ? session.zoomLevel : 1;
+            byte[] versions = SMALL_VERSION_BY_ZOOM[zoom];
             msg = new Message(-77);
-            msg.writer().writeShort(maxSmallVersion);
-            for (int i = 0; i < maxSmallVersion; i++) {
-                msg.writer().writeByte(0);
-            }
+            msg.writer().writeShort(versions.length);
+            msg.writer().write(versions);
             session.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
