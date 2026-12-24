@@ -241,6 +241,51 @@ public final class Manager {
         Logger.success(Logger.GREEN + "Update maps thread started success!\n");
     }
 
+    private static int expectedPartDetailCount(byte type) {
+        if (type == 0) {
+            return 3;
+        }
+        if (type == 1) {
+            return 17;
+        }
+        if (type == 2) {
+            return 14;
+        }
+        if (type == 3) {
+            return 2;
+        }
+        return 2;
+    }
+
+    private static void writePartsToFile(List<Part> parts) throws IOException {
+        try (DataOutputStream dos = new DataOutputStream(new FileOutputStream("data/update_data/part"))) {
+            dos.writeShort(parts.size());
+            for (Part part : parts) {
+                int expected = expectedPartDetailCount(part.type);
+                if (part.partDetails.size() < expected) {
+                    Logger.log(Logger.YELLOW, "[PART GUARD] part id=" + part.id
+                            + " type=" + part.type + " has " + part.partDetails.size()
+                            + "/" + expected + " details -> padding with empty icon 2955\n");
+                    while (part.partDetails.size() < expected) {
+                        part.partDetails.add(new PartDetail((short) 2955, (byte) 0, (byte) 0));
+                    }
+                } else if (part.partDetails.size() > expected) {
+                    Logger.log(Logger.YELLOW, "[PART GUARD] part id=" + part.id
+                            + " type=" + part.type + " has " + part.partDetails.size()
+                            + "/" + expected + " details -> truncating to " + expected + "\n");
+                }
+                dos.writeByte(part.type);
+                for (int j = 0; j < expected; j++) {
+                    PartDetail partDetail = part.partDetails.get(j);
+                    dos.writeShort(partDetail.iconId);
+                    dos.writeByte(partDetail.dx);
+                    dos.writeByte(partDetail.dy);
+                }
+            }
+            dos.flush();
+        }
+    }
+
     public static void loadPart() {
         JSONValue jv = new JSONValue();
         JSONArray dataArray = null;
@@ -267,18 +312,7 @@ public final class Manager {
                 parts.add(part);
                 dataArray.clear();
             }
-            DataOutputStream dos = new DataOutputStream(new FileOutputStream("data/update_data/part"));
-            dos.writeShort(parts.size());
-            for (Part part : parts) {
-                dos.writeByte(part.type);
-                for (PartDetail partDetail : part.partDetails) {
-                    dos.writeShort(partDetail.iconId);
-                    dos.writeByte(partDetail.dx);
-                    dos.writeByte(partDetail.dy);
-                }
-            }
-            dos.flush();
-            dos.close();
+            writePartsToFile(parts);
         } catch (Exception e) {
             System.err.print("\nError at 299\n");
             e.printStackTrace();
@@ -311,17 +345,7 @@ public final class Manager {
                 parts.add(part);
                 dataArray.clear();
             }
-            DataOutputStream dos = new DataOutputStream(new FileOutputStream("data/update_data/part"));
-            dos.writeShort(parts.size());
-            for (Part part : parts) {
-                dos.writeByte(part.type);
-                for (PartDetail partDetail : part.partDetails) {
-                    dos.writeShort(partDetail.iconId);
-                    dos.writeByte(partDetail.dx);
-                    dos.writeByte(partDetail.dy);
-                }
-            }
-            dos.flush();
+            writePartsToFile(parts);
             Logger.success(Logger.GREEN + "Successfully loaded part (" + parts.size() + ")\n");
 
             //load bg item template
