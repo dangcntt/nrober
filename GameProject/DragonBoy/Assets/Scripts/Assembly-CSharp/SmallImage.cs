@@ -94,8 +94,21 @@ public class SmallImage
 	{
 	}
 
+	private static bool EnsureSlot(int id)
+	{
+		if (id < 0 || id >= 32767)
+			return false;
+		if (imgNew == null)
+			imgNew = new Small[Math.Max(id + 64, 1024)];
+		else if (id >= imgNew.Length)
+			Array.Resize(ref imgNew, Math.Min(32767, id + 64));
+		return true;
+	}
+
 	public static void createImage(int id)
 	{
+		if (!EnsureSlot(id))
+			return;
 		Res.outz("is request =" + id + " zoom=" + mGraphics.zoomLevel);
 		if (mGraphics.zoomLevel == 1)
 		{
@@ -119,7 +132,7 @@ public class SmallImage
 		sbyte[] array = Rms.loadRMS(mGraphics.zoomLevel + "Small" + id);
 		if (array != null)
 		{
-			if (newSmallVersion != null && array.Length % 127 != newSmallVersion[id])
+			if (newSmallVersion != null && id < newSmallVersion.Length && array.Length % 127 != newSmallVersion[id])
 				flag = true;
 			if (!flag)
 			{
@@ -141,6 +154,8 @@ public class SmallImage
 
 	public static void drawSmallImage(mGraphics g, int id, int x, int y, int transform, int anchor)
 	{
+		if (!EnsureSlot(id))
+			return;
 		if (imgbig == null)
 		{
 			Small small = imgNew[id];
@@ -151,7 +166,7 @@ public class SmallImage
 		}
 		else if (smallImg != null)
 		{
-			if (id >= smallImg.Length || smallImg[id][1] >= 256 || smallImg[id][3] >= 256 || smallImg[id][2] >= 256 || smallImg[id][4] >= 256)
+			if (id >= smallImg.Length || smallImg[id] == null || smallImg[id][1] >= 256 || smallImg[id][3] >= 256 || smallImg[id][2] >= 256 || smallImg[id][4] >= 256)
 			{
 				Small small2 = imgNew[id];
 				if (small2 == null)
@@ -159,7 +174,7 @@ public class SmallImage
 				else
 					small2.paint(g, transform, x, y, anchor);
 			}
-			else if (imgbig[smallImg[id][0]] != null)
+			else if (smallImg[id][0] >= 0 && smallImg[id][0] < imgbig.Length && imgbig[smallImg[id][0]] != null)
 			{
 				g.drawRegion(imgbig[smallImg[id][0]], smallImg[id][1], smallImg[id][2], smallImg[id][3], smallImg[id][4], transform, x, y, anchor);
 			}
@@ -176,6 +191,8 @@ public class SmallImage
 
 	public static void drawSmallImage(mGraphics g, int id, int f, int x, int y, int w, int h, int transform, int anchor)
 	{
+		if (!EnsureSlot(id))
+			return;
 		if (imgbig == null)
 		{
 			Small small = imgNew[id];
@@ -194,7 +211,7 @@ public class SmallImage
 				else
 					small2.paint(g, transform, f, x, y, w, h, anchor);
 			}
-			else if (smallImg[id][0] != 4 && imgbig[smallImg[id][0]] != null)
+			else if (smallImg[id][0] != 4 && smallImg[id][0] >= 0 && smallImg[id][0] < imgbig.Length && imgbig[smallImg[id][0]] != null)
 			{
 				g.drawRegion(imgbig[smallImg[id][0]], 0, f * w, w, h, transform, x, y, anchor);
 			}

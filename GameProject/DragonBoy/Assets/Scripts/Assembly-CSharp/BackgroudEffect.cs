@@ -1,4 +1,5 @@
 using System;
+using Mod.Graphics;
 
 public class BackgroudEffect
 {
@@ -793,27 +794,41 @@ public class BackgroudEffect
 
 	public void paintLacay1(mGraphics g, Image img)
 	{
-		int num = ((typeEff != 11) ? 4 : 3);
-		num = ((typeEff != 15) ? 4 : 4);
 		if (typeEff == 11)
 			PIXEL = 5;
 		for (int i = 0; i < sum; i++)
 		{
-			if (i % 3 == 0 && x[i] >= GameScr.cmx && x[i] <= GameCanvas.w + GameScr.cmx && y[i] >= GameScr.cmy && y[i] <= GameCanvas.h + GameScr.cmy && img != null)
-				g.drawRegion(img, 0, PIXEL * frame[i], img.getWidth(), PIXEL, 0, x[i], y[i], 0);
+			if (i % 3 == 0 && x[i] >= GameScr.cmx && x[i] <= GameCanvas.w + GameScr.cmx && y[i] >= GameScr.cmy && y[i] <= GameCanvas.h + GameScr.cmy)
+			{
+				if (img != null)
+					g.drawRegion(img, 0, PIXEL * frame[i], img.getWidth(), PIXEL, 0, x[i], y[i], 0);
+				else if (typeEff == TYPE_SNOW)
+				{
+					int sz = (frame[i] >= 2) ? 3 : 2;
+					g.setColor((frame[i] == 0) ? 0xD8F3FF : 0xFFFFFF, 0.9f);
+					g.fillRect(x[i], y[i], sz, sz);
+				}
+			}
 		}
 	}
 
 	public void paintLacay2(mGraphics g, Image img)
 	{
-		int num = ((typeEff != 11) ? 4 : 3);
-		num = ((typeEff != 15) ? 4 : 4);
 		if (typeEff == 11)
 			PIXEL = 5;
 		for (int i = 0; i < sum; i++)
 		{
-			if (i % 3 != 0 && x[i] >= GameScr.cmx && x[i] <= GameCanvas.w + GameScr.cmx && y[i] >= GameScr.cmy && y[i] <= GameCanvas.h + GameScr.cmy && img != null)
-				g.drawRegion(img, 0, PIXEL * frame[i], img.getWidth(), PIXEL, 0, x[i], y[i], 0);
+			if (i % 3 != 0 && x[i] >= GameScr.cmx && x[i] <= GameCanvas.w + GameScr.cmx && y[i] >= GameScr.cmy && y[i] <= GameCanvas.h + GameScr.cmy)
+			{
+				if (img != null)
+					g.drawRegion(img, 0, PIXEL * frame[i], img.getWidth(), PIXEL, 0, x[i], y[i], 0);
+				else if (typeEff == TYPE_SNOW)
+				{
+					int sz = (frame[i] >= 2) ? 3 : 2;
+					g.setColor((frame[i] == 0) ? 0xC8ECFF : 0xFFFFFF, 0.72f);
+					g.fillRect(x[i], y[i], sz, sz);
+				}
+			}
 		}
 	}
 
@@ -919,6 +934,8 @@ public class BackgroudEffect
 
 	public static void paintFrontAll(mGraphics g)
 	{
+		if (GraphicsReducer.Level >= ReduceGraphicsLevel.Level2)
+			return;
 		for (int i = 0; i < vBgEffect.size(); i++)
 		{
 			((BackgroudEffect)vBgEffect.elementAt(i)).paintFront(g);
@@ -927,6 +944,8 @@ public class BackgroudEffect
 
 	public static void paintFarAll(mGraphics g)
 	{
+		if (GraphicsReducer.Level >= ReduceGraphicsLevel.Level2)
+			return;
 		for (int i = 0; i < vBgEffect.size(); i++)
 		{
 			((BackgroudEffect)vBgEffect.elementAt(i)).paintFar(g);
@@ -935,6 +954,8 @@ public class BackgroudEffect
 
 	public static void paintBackAll(mGraphics g)
 	{
+		if (GraphicsReducer.Level >= ReduceGraphicsLevel.Level2)
+			return;
 		for (int i = 0; i < vBgEffect.size(); i++)
 		{
 			((BackgroudEffect)vBgEffect.elementAt(i)).paintBack(g);
@@ -943,6 +964,8 @@ public class BackgroudEffect
 
 	public static void updateEff()
 	{
+		if (GraphicsReducer.Level >= ReduceGraphicsLevel.Level2)
+			return;
 		for (int i = 0; i < vBgEffect.size(); i++)
 		{
 			((BackgroudEffect)vBgEffect.elementAt(i)).update();

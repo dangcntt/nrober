@@ -576,7 +576,24 @@ public class RadarScr : mScreen
 				g.setClip(xUi + 36, yClip - hClip, 7, hClip);
 				g.drawImage(imgBar_1, xUi + 36, yText + 10, 0);
 				GameScr.resetTranslate(g);
-				g.drawImage(imgRank[focus_card.rank], xUi + 39 - 5 + 14, yText + 12, 0);
+				if (imgRank != null && imgRank.Length > 0)
+				{
+					int rankIdx = Mathf.Clamp(focus_card.rank, 0, imgRank.Length - 1);
+					if (imgRank[rankIdx] != null)
+						g.drawImage(imgRank[rankIdx], xUi + 39 - 5 + 14, yText + 12, 0);
+				}
+				int cardTier = (focus_card.level > 0) ? (int)focus_card.level : (int)focus_card.rank;
+				if (cardTier > 0)
+				{
+					int tierRgb = (cardTier >= 5) ? 0xFF5A6E : ((cardTier == 4) ? 0xFFD95A : ((cardTier == 3) ? 0xC280FF : ((cardTier == 2) ? 0x66FFB8 : 0x73E6FF)));
+					int bx = xUi + wUi - 76;
+					int by = yUi + 26;
+					g.setColor(0x0B1622, 0.78f);
+					g.fillRect(bx, by, 48, 12);
+					g.setColor(tierRgb, 0.95f);
+					g.drawRect(bx, by, 47, 11);
+					mFont.tahoma_7_white.drawString(g, "Aura B" + cardTier, bx + 24, by + 1, mFont.CENTER);
+				}
 			}
 			g.setClip(xText, yText, wText + 5, hText + 8);
 			if (focus_card != null)

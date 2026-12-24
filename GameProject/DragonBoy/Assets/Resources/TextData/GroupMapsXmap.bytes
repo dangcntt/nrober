@@ -1,4 +1,4 @@
-﻿# Nơi chứa các nhóm map để hiển thị khi sử dụng Xmap
+# Nơi chứa các nhóm map để hiển thị khi sử dụng Xmap
 # Map names are in Vietnamese, English and Indonesian, separated by "|"
 # Default map name is the last one in the list
 
@@ -26,3 +26,5 @@ Thần Hủy Diệt|God of Destruction
 	154 155 145
 Phòng TN & Bang Hội|Lab & Clan
 	166 165 153 183 184 185
+Sự kiện|Events
+	126

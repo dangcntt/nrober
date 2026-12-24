@@ -176,7 +176,7 @@ namespace Mod
             switch (cmd)
             {
                 case "p2help":
-                    GameScr.info1.addInfo("Test: p2scale 0.65 | p2aura 0..5 | p2shadow 0..3 | p2badge 0..5 | p2breath 0..100 | p2arrow | p2reset", 0);
+                    GameScr.info1.addInfo("Test: p2scale 0.65 | p2aura 0..5 | p2shadow 0..3 | p2badge 0..5 | p2breath 0..100 | p2arrow | p2snow | p2reset", 0);
                     return true;
 
                 case "p2scale":
@@ -245,6 +245,19 @@ namespace Mod
                     GameScr.info1.addInfo("P2 Mũi tên chỉ đường: " + (ForceShowNearestWaypoint ? "BẬT" : "TẮT"), 0);
                     return true;
 
+                case "p2snow":
+                    bool removedSnow = RemoveSnowEffects();
+                    if (!removedSnow)
+                    {
+                        BackgroudEffect.addEffect(BackgroudEffect.TYPE_SNOW);
+                        GameScr.info1.addInfo("P2 Tuyết Noel: BẬT", 0);
+                    }
+                    else
+                    {
+                        GameScr.info1.addInfo("P2 Tuyết Noel: TẮT", 0);
+                    }
+                    return true;
+
                 case "p2reset":
                     if (me != null) me.setBodyScale(1f);
                     if (Char.myPetz() != null) Char.myPetz().setBodyScale(1f);
@@ -253,6 +266,7 @@ namespace Mod
                     Char.debugBadgeTierOverride = -1;
                     SetBreath(0f, 0f);
                     ForceShowNearestWaypoint = false;
+                    RemoveSnowEffects();
                     ClearGuidanceTarget();
                     GameScr.info1.addInfo("Đã reset toàn bộ preview P2 về mặc định.", 0);
                     return true;
@@ -260,6 +274,23 @@ namespace Mod
                 default:
                     return false;
             }
+        }
+
+        private static bool RemoveSnowEffects()
+        {
+            if (BackgroudEffect.vBgEffect == null)
+                return false;
+            bool removed = false;
+            for (int i = BackgroudEffect.vBgEffect.size() - 1; i >= 0; i--)
+            {
+                BackgroudEffect eff = BackgroudEffect.vBgEffect.elementAt(i) as BackgroudEffect;
+                if (eff != null && eff.typeEff == BackgroudEffect.TYPE_SNOW)
+                {
+                    BackgroudEffect.vBgEffect.removeElementAt(i);
+                    removed = true;
+                }
+            }
+            return removed;
         }
     }
 }
