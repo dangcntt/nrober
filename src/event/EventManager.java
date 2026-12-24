@@ -154,10 +154,12 @@ public class EventManager {
             dismissManagerBosses(HalloweenEventManager.gI());
         }
 
-        // 4. Giáng Sinh / Noel (Ông Già Noel, Goku Santa, ChiChi Tuần Lộc)
+        // 4. Giáng Sinh / Noel (Ông Già Noel, Cây Thông Noel, Goku Santa, ChiChi Tuần Lộc)
         if (CHRISTMAS) {
             if (ChristmasEventManager.gI().getBosses().isEmpty()) {
                 new Christmas().init();
+            } else {
+                new Christmas().npc();
             }
         } else {
             dismissManagerBosses(ChristmasEventManager.gI());
