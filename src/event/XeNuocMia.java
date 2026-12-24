@@ -120,8 +120,10 @@ public class XeNuocMia extends Npc {
             if (!Manager.isTopSukien1Changed) {
                 Manager.isTopSukien1Changed = true;
             }
+            player.point_sukien += 1;
+            Manager.isTopSukienChanged = true;
 
-            Service.gI().sendThongBao(player, "Bạn đã nhận được " + itemRandom.template.name + "!");
+            Service.gI().sendThongBao(player, "Bạn đã nhận được " + itemRandom.template.name + " (+1 điểm Đua Top)!");
         } else {
             Service.gI().sendThongBao(player, "Bạn không đủ nguyên liệu hoặc vàng để mua nước mía!");
         }
@@ -164,8 +166,10 @@ public class XeNuocMia extends Npc {
             if (!Manager.isTopSukien1Changed) {
                 Manager.isTopSukien1Changed = true;
             }
+            player.point_sukien += 10;
+            Manager.isTopSukienChanged = true;
 
-            Service.gI().sendThongBao(player, rewardMsg.toString());
+            Service.gI().sendThongBao(player, rewardMsg.toString() + "+10 điểm Đua Top!");
         } else {
             Service.gI().sendThongBao(player, "Bạn không đủ nguyên liệu hoặc vàng để mua nước mía!");
         }

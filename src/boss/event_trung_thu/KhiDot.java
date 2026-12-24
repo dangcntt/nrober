@@ -22,6 +22,11 @@ public class KhiDot extends Boss {
         ItemMap it = new ItemMap(this.zone, 1045, 1, this.location.x, this.zone.map.yPhysicInTop(this.location.x,
                 this.location.y - 24), plKill.id);
         Service.gI().dropItemMap(this.zone, it);
+        if (plKill != null) {
+            plKill.point_sukien += 2;
+            server.Manager.isTopSukienChanged = true;
+            Service.gI().sendThongBao(plKill, "Hạ Khỉ Đột! +2 điểm Đua Top Trung Thu!");
+        }
     }
 
     @Override

@@ -19,13 +19,17 @@ public class TrungThuNpc extends Npc {
     @Override
     public void openBaseMenu(Player player) {
         if (canOpenNpc(player)) {
+            if (!event.EventManager.TRUNG_THU) {
+                Service.gI().sendThongBao(player, "Sự kiện Trung Thu hiện đang tạm đóng!");
+                return;
+            }
             createOtherMenu(player, ConstNpc.BASE_MENU,
-                    "Chúc mừng Tết Trung Thu!\nNgươi muốn đổi quà gì nào?",
+                    "Chúc mừng Tết Trung Thu!\nĐiểm Đua Top hiện tại: " + player.point_sukien + " điểm\nNgươi muốn đổi quà gì nào?",
                     "Đổi Hộp bánh\nTT đặc biệt",
                     "Đổi\nLồng đèn",
                     "Đổi\nĐuôi khỉ",
                     "Đổi\nQuà VIP",
-                    "Cửa hàng\nSự kiện",
+                    "Đổi 10 Lồng\nđèn treo",
                     "Đóng");
         }
     }
@@ -33,6 +37,10 @@ public class TrungThuNpc extends Npc {
     @Override
     public void confirmMenu(Player player, int select) {
         if (!canOpenNpc(player) || !player.idMark.isBaseMenu()) {
+            return;
+        }
+        if (!event.EventManager.TRUNG_THU) {
+            Service.gI().sendThongBao(player, "Sự kiện Trung Thu hiện đang tạm đóng!");
             return;
         }
         switch (select) {
@@ -49,11 +57,30 @@ public class TrungThuNpc extends Npc {
                 exchangeVipGift(player);
                 break;
             case 4:
-                ShopService.gI().opendShop(player, "BULMA_EVENT", false);
+                exchangeHangingLantern(player);
                 break;
             default:
                 break;
         }
+    }
+
+    private void exchangeHangingLantern(Player player) {
+        if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+            Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
+            return;
+        }
+        Item longDen = InventoryService.gI().findItemBag(player, 1311);
+        if (longDen == null || longDen.quantity < 10) {
+            Service.gI().sendThongBao(player, "Cần 10 Lồng đèn treo để đổi 1 Capsule Trung Thu!");
+            return;
+        }
+        InventoryService.gI().subQuantityItemsBag(player, longDen, 10);
+        Item capsule = ItemService.gI().createNewItem((short) 737, 1);
+        InventoryService.gI().addItemBag(player, capsule);
+        InventoryService.gI().sendItemBags(player);
+        player.point_sukien += 2;
+        server.Manager.isTopSukienChanged = true;
+        Service.gI().sendThongBao(player, "Bạn nhận được 1 Capsule Trung Thu (+2 điểm Đua Top)!");
     }
 
     private void exchangeSpecialCakeBox(Player player) {
@@ -77,7 +104,9 @@ public class TrungThuNpc extends Npc {
         box.quantity = 1;
         InventoryService.gI().addItemBag(player, box);
         InventoryService.gI().sendItemBags(player);
-        Service.gI().sendThongBao(player, "Bạn nhận được 1 Hộp bánh Trung Thu đặc biệt!");
+        player.point_sukien += 5;
+        server.Manager.isTopSukienChanged = true;
+        Service.gI().sendThongBao(player, "Bạn nhận được 1 Hộp bánh Trung Thu đặc biệt (+5 điểm Đua Top)!");
     }
 
     private void exchangeLantern(Player player) {
@@ -153,6 +182,8 @@ public class TrungThuNpc extends Npc {
         }
         InventoryService.gI().addItemBag(player, reward);
         InventoryService.gI().sendItemBags(player);
-        Service.gI().sendThongBao(player, "Chúc mừng! Bạn nhận được " + reward.template.name + "!");
+        player.point_sukien += 15;
+        server.Manager.isTopSukienChanged = true;
+        Service.gI().sendThongBao(player, "Chúc mừng! Bạn nhận được " + reward.template.name + " (+15 điểm Đua Top)!");
     }
 }

@@ -101,6 +101,10 @@ public class Bill extends Npc {
                     }
                     case 10 -> {
                         if (select == 0) {
+                            if (!event.EventManager.VU_LAN_FOOD_EVENT) {
+                                Service.gI().sendThongBao(player, "Sự kiện Vu Lan / Thức ăn Thần hiện đang tạm đóng!");
+                                return;
+                            }
                             doiNhanhItem(player);
                         }
                     }
@@ -157,13 +161,19 @@ public class Bill extends Npc {
         }
 
         if (total1805 > 0) {
+            if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+                Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
+                return;
+            }
             Item item1805 = ItemService.gI().createNewItem((short) 1805);
             item1805.quantity = total1805;
             InventoryService.gI().addItemBag(player, item1805);
+            player.point_sukien += total1805 * 2;
+            server.Manager.isTopSukienChanged = true;
 
             PlayerService.gI().sendInfoHpMpMoney(player);
             InventoryService.gI().sendItemBags(player);
-            Service.gI().sendThongBao(player, "Bạn đã đổi thành công " + total1805 + " x Phiếu ăn.");
+            Service.gI().sendThongBao(player, "Bạn đã đổi thành công " + total1805 + " x Phiếu ăn (+" + (total1805 * 2) + " điểm Đua Top)!");
         } else {
             Service.gI().sendThongBao(player, "Bạn không có đủ 99 phần của bất kỳ vật phẩm nào để đổi.");
         }

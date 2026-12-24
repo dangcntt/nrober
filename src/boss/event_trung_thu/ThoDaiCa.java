@@ -41,6 +41,9 @@ public class ThoDaiCa extends Boss {
             ItemMap woodenSword = new ItemMap(this.zone, 1304, 1, this.location.x + 45, yTop, plKill.id);
             Service.gI().dropItemMap(this.zone, woodenSword);
         }
+        plKill.point_sukien += 3;
+        server.Manager.isTopSukienChanged = true;
+        Service.gI().sendThongBao(plKill, "Hạ Thỏ Đại Ca! +3 điểm Đua Top Trung Thu!");
     }
 
     @Override

@@ -36,6 +36,7 @@ public class ChiChi extends Npc {
                     "Top\nNước mía",
                     "Top\nKem trái cây",
                     "Cửa hàng",
+                    "Đổi Hộp quà\nthiếu nhi\n(10 Mía+5M)",
                     "Đóng"));
 
             String[] menus = menu.toArray(new String[0]);
@@ -44,6 +45,32 @@ public class ChiChi extends Npc {
                     "Bạn muốn hỏi chi?", menus);
         }
 
+    }
+
+    private void exchangeSummerBox(Player player) {
+        if (services.InventoryService.gI().getCountEmptyBag(player) < 1) {
+            Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
+            return;
+        }
+        item.Item khucMia = services.InventoryService.gI().findItemBag(player, 1612);
+        if (khucMia == null || khucMia.quantity < 10) {
+            Service.gI().sendThongBao(player, "Cần 10 Khúc mía để đổi Hộp quà thiếu nhi!");
+            return;
+        }
+        long cost = 5_000_000L;
+        if (player.inventory.gold < cost) {
+            Service.gI().sendThongBao(player, "Cần 5.000.000 vàng để đổi Hộp quà thiếu nhi!");
+            return;
+        }
+        services.InventoryService.gI().subQuantityItemsBag(player, khucMia, 10);
+        player.inventory.gold -= cost;
+        item.Item box = services.ItemService.gI().createNewItem((short) 1608, 1);
+        services.InventoryService.gI().addItemBag(player, box);
+        services.InventoryService.gI().sendItemBags(player);
+        Service.gI().sendMoney(player);
+        player.point_sukien += 2;
+        server.Manager.isTopSukienChanged = true;
+        Service.gI().sendThongBao(player, "Nhận 1 Hộp quà thiếu nhi (+2 điểm Đua Top)!");
     }
 
     @Override
@@ -59,6 +86,9 @@ public class ChiChi extends Npc {
                     switch (select) {
                         case 3:
                             ShopService.gI().opendShop(player, "SHOP_CHI_CHI", false);
+                            break;
+                        case 4:
+                            exchangeSummerBox(player);
                             break;
                         case 0:
                             createOtherMenu(player, ConstNpc.PHAO_BONG_VIP,

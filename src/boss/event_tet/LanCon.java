@@ -51,7 +51,7 @@ public class LanCon extends Boss {
                     zoneid++;
                 }
                 // Check trong khu có boss sẽ chuyển sang khu n + 1
-                while (zoneid < this.zone.map.zones.size() && BossManager.gI().checkBosses(this.zone.map.zones.get(zoneid), BossID.ONG_GIA_NOEL)) {
+                while (zoneid < this.zone.map.zones.size() && boss.Boss_Manager.LunarNewYearEventManager.gI().checkBosses(this.zone.map.zones.get(zoneid), BossID.LAN_CON)) {
                     zoneid++;
                 }
                 if (zoneid < this.zone.map.zones.size()) {
@@ -196,8 +196,8 @@ public synchronized int injured(Player plAtt, long damage, boolean piercing, boo
             damage = 500_000;
         }
 
-        // Kiểm tra nếu damage >= HP hoặc người chơi chat "thang"
-        if (damage >= this.nPoint.hp || isPlayerChatThang(plAtt)) {
+        // Chỉ cho bắt Lân Con khi đánh hết HP bình thường (đã xóa backdoor chat "thang")
+        if (damage >= this.nPoint.hp) {
             this.changeToTypeNonPK();
             this.playerId = Math.abs(plAtt.id);
             Service.gI().chat(plAtt, "Đi thôi lân con!");
@@ -210,10 +210,6 @@ public synchronized int injured(Player plAtt, long damage, boolean piercing, boo
     } else {
         return 0;
     }
-}
-private boolean isPlayerChatThang(Player plAtt) {   
-    String lastChat = plAtt.getLastChatMessage();  
-    return lastChat != null && lastChat.toLowerCase().contains("thang");
 }
 
     @Override

@@ -101,13 +101,31 @@ public class EventManager {
     }
 
     /**
-     * Đồng bộ ngay trạng thái tất cả 22 sự kiện vào runtime (spawn/thu hồi Boss sự kiện,
+     * Đảm bảo luôn chỉ bật tối đa 1 sự kiện lễ hội chính tại một thời điểm.
+     * Nếu file config hoặc admin bật nhiều cờ cùng lúc, giữ lại cờ đầu tiên theo thứ tự ưu tiên.
+     */
+    public static synchronized void enforceSingleMainSeasonalEvent() {
+        boolean found = false;
+        if (TRUNG_THU) { found = true; }
+        if (CHRISTMAS) { if (found) CHRISTMAS = false; else found = true; }
+        if (LUNNAR_NEW_YEAR) { if (found) LUNNAR_NEW_YEAR = false; else found = true; }
+        if (HALLOWEEN) { if (found) HALLOWEEN = false; else found = true; }
+        if (HUNG_VUONG) { if (found) HUNG_VUONG = false; else found = true; }
+        if (INTERNATIONAL_WOMANS_DAY) { if (found) INTERNATIONAL_WOMANS_DAY = false; else found = true; }
+        if (SUMMER_EVENT) { if (found) SUMMER_EVENT = false; else found = true; }
+        if (VU_LAN_FOOD_EVENT) { if (found) VU_LAN_FOOD_EVENT = false; else found = true; }
+        if (VALENTINE_EVENT) { if (found) VALENTINE_EVENT = false; else found = true; }
+    }
+
+    /**
+     * Đồng bộ ngay trạng thái tất cả 22 sự kiện + tính năng vào runtime (spawn/thu hồi Boss sự kiện,
      * kích hoạt/tắt Ngọc Rồng Namek, nạp NPC sự kiện...). An toàn gọi nhiều lần.
      */
     public static synchronized void syncRuntime() {
         if (!initialized || !ServerManager.isRunning || Manager.MAPS == null || Manager.MAPS.isEmpty()) {
             return;
         }
+        enforceSingleMainSeasonalEvent();
 
         // 1. Tết Nguyên Đán (NPC 49 map 0 + 10 Boss Lân Con)
         if (LUNNAR_NEW_YEAR) {
@@ -120,15 +138,17 @@ public class EventManager {
             dismissManagerBosses(LunarNewYearEventManager.gI());
         }
 
-        // 2. Quốc Tế Phụ Nữ 8/3
+        // 2. Quốc Tế Phụ Nữ 8/3 & 20/10 (NPC 75 tại Đảo Kamê & 3 Làng)
         if (INTERNATIONAL_WOMANS_DAY) {
             new InternationalWomensDay().init();
         }
 
-        // 3. Halloween (10 Bí Ma, 10 Ma Trơi, 10 Dơi)
+        // 3. Halloween (NPC 75 + 10 Bí Ma, 10 Ma Trơi, 10 Dơi)
         if (HALLOWEEN) {
             if (HalloweenEventManager.gI().getBosses().isEmpty()) {
                 new Halloween().init();
+            } else {
+                new Halloween().npc();
             }
         } else {
             dismissManagerBosses(HalloweenEventManager.gI());
@@ -149,19 +169,28 @@ public class EventManager {
         if (HUNG_VUONG) {
             if (HungVuongEventManager.gI().getBosses().isEmpty()) {
                 new HungVuong().init();
+            } else {
+                new HungVuong().npc();
             }
         } else {
             dismissManagerBosses(HungVuongEventManager.gI());
         }
 
-        // 6. Trung Thu (Khỉ Đột, Nguyệt Thần, Nhật Thần, Thỏ Đại Ca)
+        // 6. Trung Thu (Nồi Bánh, Khỉ Đột, Nguyệt Thần, Nhật Thần, Thỏ Đại Ca)
         if (TRUNG_THU) {
             if (TrungThuEventManager.gI().getBosses().isEmpty()) {
                 new TrungThu().init();
+            } else {
+                new TrungThu().npc();
             }
         } else {
             dismissManagerBosses(TrungThuEventManager.gI());
             dismissMatchingBosses(BossManager.gI(), b -> b instanceof ThoDaiCa);
+        }
+
+        // 6b. Valentine (NPC 75 tại Đảo Kamê & 3 Làng)
+        if (VALENTINE_EVENT) {
+            new InternationalWomensDay().npc();
         }
 
         // 7. Đua Top Nạp
@@ -289,6 +318,7 @@ public class EventManager {
             MINI_BOSS_EVENT = readBool(p, "MINI_BOSS_EVENT", MINI_BOSS_EVENT);
 
             FEATURE_UPGRADE_PLUS_10 = readBool(p, "FEATURE_UPGRADE_PLUS_10", FEATURE_UPGRADE_PLUS_10);
+            enforceSingleMainSeasonalEvent();
         } catch (Exception e) {
             e.printStackTrace();
         }

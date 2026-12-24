@@ -36,7 +36,12 @@ public class ThuyTinh extends Boss {
     public void reward(Player plKill) {
         int diem = 5;
         plKill.event.addEventPoint(diem);
-        Service.gI().sendThongBao(plKill, "+5 Point");
+        plKill.point_sukien += diem;
+        server.Manager.isTopSukienChanged = true;
+        int[] leVat = {1220, 1221, 1222};
+        Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, leVat[Util.nextInt(0, leVat.length - 1)], 1, this.location.x,
+                this.zone.map.yPhysicInTop(this.location.x, this.location.y - 24), plKill.id));
+        Service.gI().sendThongBao(plKill, "+5 điểm Đua Top Hùng Vương!");
         for (Boss boss : this.bossAppearTogether[this.currentLevel]) {
             boss.playerReward = plKill;
             boss.changeStatus(BossStatus.AFK);

@@ -172,6 +172,11 @@ public final class BadgesEventsView {
     // MODULE 12: SỰ KIỆN LIVE (EVENTS - 22 cờ phân nhóm)
     // =========================================================================
     public static final class EventsView extends PanelView {
+        private static final java.util.Set<String> MAIN_SEASONAL_KEYS = new java.util.HashSet<>(java.util.Arrays.asList(
+                "LUNNAR_NEW_YEAR", "INTERNATIONAL_WOMANS_DAY", "CHRISTMAS",
+                "HALLOWEEN", "HUNG_VUONG", "TRUNG_THU",
+                "SUMMER_EVENT", "VU_LAN_FOOD_EVENT", "VALENTINE_EVENT"
+        ));
         private final Map<String, JCheckBox> toggles = new LinkedHashMap<>();
         private final Map<String, String> groupByKey = new LinkedHashMap<>();
         private final JLabel lblCount = PanelTheme.mutedLabel("Đang bật: 0 / 0");
@@ -206,7 +211,16 @@ public final class BadgesEventsView {
 
                 JCheckBox cb = PanelTheme.checkBox(meta[0] + "  [" + meta[2] + "]", false);
                 cb.setFont(PanelTheme.FONT_UI_BOLD);
-                cb.addActionListener(ev -> updateActiveCounter());
+                cb.addActionListener(ev -> {
+                    if (cb.isSelected() && MAIN_SEASONAL_KEYS.contains(key)) {
+                        for (String otherKey : MAIN_SEASONAL_KEYS) {
+                            if (!otherKey.equals(key) && toggles.containsKey(otherKey)) {
+                                toggles.get(otherKey).setSelected(false);
+                            }
+                        }
+                    }
+                    updateActiveCounter();
+                });
                 toggles.put(key, cb);
 
                 JLabel desc = new JLabel("<html><body style='width:360px'>" + escapeHtml(meta[1]) + "</body></html>");
@@ -269,7 +283,21 @@ public final class BadgesEventsView {
             });
 
             bAllOn.addActionListener(e -> {
-                for (JCheckBox cb : toggles.values()) cb.setSelected(true);
+                String keepMain = null;
+                for (String mk : MAIN_SEASONAL_KEYS) {
+                    if (toggles.containsKey(mk) && toggles.get(mk).isSelected()) {
+                        keepMain = mk;
+                        break;
+                    }
+                }
+                if (keepMain == null) keepMain = "TRUNG_THU";
+                for (Map.Entry<String, JCheckBox> en : toggles.entrySet()) {
+                    if (MAIN_SEASONAL_KEYS.contains(en.getKey())) {
+                        en.getValue().setSelected(en.getKey().equals(keepMain));
+                    } else if (!"FEATURE".equals(groupByKey.get(en.getKey()))) {
+                        en.getValue().setSelected(true);
+                    }
+                }
                 updateActiveCounter();
             });
             bOffSeasonal.addActionListener(e -> {

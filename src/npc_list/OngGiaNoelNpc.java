@@ -19,12 +19,16 @@ public class OngGiaNoelNpc extends Npc {
     @Override
     public void openBaseMenu(Player player) {
         if (canOpenNpc(player)) {
+            if (!event.EventManager.CHRISTMAS) {
+                Service.gI().sendThongBao(player, "Sự kiện Giáng Sinh hiện đang tạm đóng!");
+                return;
+            }
             createOtherMenu(player, ConstNpc.BASE_MENU,
-                    "Ho ho ho! Giáng Sinh an lành!\nCon muốn đổi quà gì từ Ông già Noel?",
+                    "Ho ho ho! Giáng Sinh an lành!\nĐiểm Đua Top hiện tại: " + player.point_sukien + " điểm\nCon muốn đổi quà gì từ Ông già Noel?",
                     "Làm\nNgười tuyết",
                     "Làm\nNgười tuyết\nbăng giá",
                     "Đổi quà\nGiáng sinh",
-                    "Cửa hàng\nSự kiện",
+                    "Mua Tất vớ GS\n(10M vàng)",
                     "Đóng");
         }
     }
@@ -32,6 +36,10 @@ public class OngGiaNoelNpc extends Npc {
     @Override
     public void confirmMenu(Player player, int select) {
         if (!canOpenNpc(player) || !player.idMark.isBaseMenu()) {
+            return;
+        }
+        if (!event.EventManager.CHRISTMAS) {
+            Service.gI().sendThongBao(player, "Sự kiện Giáng Sinh hiện đang tạm đóng!");
             return;
         }
         switch (select) {
@@ -45,11 +53,29 @@ public class OngGiaNoelNpc extends Npc {
                 exchangeNoelGift(player);
                 break;
             case 3:
-                ShopService.gI().opendShop(player, "BULMA_EVENT", false);
+                buyChristmasSock(player);
                 break;
             default:
                 break;
         }
+    }
+
+    private void buyChristmasSock(Player player) {
+        if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+            Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
+            return;
+        }
+        long cost = 10_000_000L;
+        if (player.inventory.gold < cost) {
+            Service.gI().sendThongBao(player, "Cần 10.000.000 vàng để mua Tất, vớ giáng sinh!");
+            return;
+        }
+        player.inventory.gold -= cost;
+        Item sock = ItemService.gI().createNewItem((short) 649, 1);
+        InventoryService.gI().addItemBag(player, sock);
+        InventoryService.gI().sendItemBags(player);
+        Service.gI().sendMoney(player);
+        Service.gI().sendThongBao(player, "Con đã mua 1 Tất, vớ giáng sinh!");
     }
 
     private void craftSnowman(Player player) {
@@ -76,7 +102,9 @@ public class OngGiaNoelNpc extends Npc {
         snowman.quantity = 1;
         InventoryService.gI().addItemBag(player, snowman);
         InventoryService.gI().sendItemBags(player);
-        Service.gI().sendThongBao(player, "Chúc mừng! Con đã làm thành công Người tuyết.");
+        player.point_sukien += 3;
+        server.Manager.isTopSukienChanged = true;
+        Service.gI().sendThongBao(player, "Chúc mừng! Con đã làm thành công Người tuyết (+3 điểm Đua Top).");
     }
 
     private void craftIceSnowman(Player player) {
@@ -100,7 +128,9 @@ public class OngGiaNoelNpc extends Npc {
         iceSnowman.quantity = 1;
         InventoryService.gI().addItemBag(player, iceSnowman);
         InventoryService.gI().sendItemBags(player);
-        Service.gI().sendThongBao(player, "Chúc mừng! Con đã làm thành công Người tuyết băng giá.");
+        player.point_sukien += 5;
+        server.Manager.isTopSukienChanged = true;
+        Service.gI().sendThongBao(player, "Chúc mừng! Con đã làm thành công Người tuyết băng giá (+5 điểm Đua Top).");
     }
 
     private void exchangeNoelGift(Player player) {
@@ -137,6 +167,8 @@ public class OngGiaNoelNpc extends Npc {
         InventoryService.gI().subQuantityItemsBag(player, iceSnowman, 1);
         InventoryService.gI().addItemBag(player, reward);
         InventoryService.gI().sendItemBags(player);
-        Service.gI().sendThongBao(player, "Ho ho ho! Con nhận được " + reward.template.name + "!");
+        player.point_sukien += 10;
+        server.Manager.isTopSukienChanged = true;
+        Service.gI().sendThongBao(player, "Ho ho ho! Con nhận được " + reward.template.name + " (+10 điểm Đua Top)!");
     }
 }

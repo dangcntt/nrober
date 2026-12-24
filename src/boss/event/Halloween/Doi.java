@@ -25,6 +25,11 @@ public class Doi extends Boss {
         ItemMap it = new ItemMap(this.zone, 585, 1, this.location.x, this.zone.map.yPhysicInTop(this.location.x,
                 this.location.y - 24), plKill.id);
         Service.gI().dropItemMap(this.zone, it);
+        if (plKill != null) {
+            plKill.point_sukien += 3;
+            server.Manager.isTopSukienChanged = true;
+            Service.gI().sendThongBao(plKill, "Hạ Dơi Nhí! +3 điểm Đua Top Halloween!");
+        }
     }
 
     public void halloween(Player player) {

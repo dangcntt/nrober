@@ -47,6 +47,9 @@ public class GokuSanta extends Boss {
             ItemMap goldBar = new ItemMap(this.zone, 457, Util.nextInt(1, 3), this.location.x + 45, yTop, plKill.id);
             Service.gI().dropItemMap(this.zone, goldBar);
         }
+        plKill.point_sukien += 5;
+        server.Manager.isTopSukienChanged = true;
+        Service.gI().sendThongBao(plKill, "Hạ Goku Santa! +5 điểm Đua Top Noel!");
     }
 
     @Override

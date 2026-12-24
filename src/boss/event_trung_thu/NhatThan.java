@@ -44,6 +44,9 @@ public class NhatThan extends Boss {
                 InventoryService.gI().subQuantityItemsBag(plKill, kiemGo, 1);
                 InventoryService.gI().sendItemBags(plKill);
             }
+            plKill.point_sukien += 3;
+            server.Manager.isTopSukienChanged = true;
+            Service.gI().sendThongBao(plKill, "Hạ Nhật Thần! +3 điểm Đua Top Trung Thu!");
         }
         this.parentBoss.playerReward = plKill;
         this.parentBoss.changeStatus(BossStatus.AFK);

@@ -79,7 +79,9 @@ public class NoiBanh extends Npc {
                                 banh_day.itemOptions.add(new ItemOption(93, 30));
                                 InventoryService.gI().addItemBag(pl, banh_day);
                                 InventoryService.gI().sendItemBags(pl);
-                                Service.gI().sendThongBao(pl, "Bạn nhận được Bánh dày");
+                                pl.point_sukien += 1;
+                                server.Manager.isTopSukienChanged = true;
+                                Service.gI().sendThongBao(pl, "Bạn nhận được Bánh dày (+1 điểm Đua Top)!");
                             } else {
                                 Service.gI().sendThongBao(pl, "Không đủ nguyên liệu");
                             }
@@ -102,7 +104,9 @@ public class NoiBanh extends Npc {
                                 banh_chung.itemOptions.add(new ItemOption(93, 30));
                                 InventoryService.gI().addItemBag(pl, banh_chung);
                                 InventoryService.gI().sendItemBags(pl);
-                                Service.gI().sendThongBao(pl, "Bạn nhận được Bánh chưng");
+                                pl.point_sukien += 1;
+                                server.Manager.isTopSukienChanged = true;
+                                Service.gI().sendThongBao(pl, "Bạn nhận được Bánh chưng (+1 điểm Đua Top)!");
                             } else {
                                 Service.gI().sendThongBao(pl, "Không đủ nguyên liệu");
                             }
@@ -137,7 +141,9 @@ public class NoiBanh extends Npc {
                                     msg += " và 1 Bánh trung thu thập cẩm";
                                 }
                                 InventoryService.gI().sendItemBags(pl);
-                                Service.gI().sendThongBao(pl, msg);
+                                pl.point_sukien += 1;
+                                server.Manager.isTopSukienChanged = true;
+                                Service.gI().sendThongBao(pl, msg + " (+1 điểm Đua Top)!");
                             } else {
                                 Service.gI().sendThongBao(pl, "Cần: 10 Bột mì, 10 Đậu xanh, 10 Trứng vịt muối, 1 Gà quay");
                             }
@@ -163,7 +169,9 @@ public class NoiBanh extends Npc {
                                 banhHatSen.itemOptions.add(new ItemOption(93, 30));
                                 InventoryService.gI().addItemBag(pl, banhHatSen);
                                 InventoryService.gI().sendItemBags(pl);
-                                Service.gI().sendThongBao(pl, "Bạn nhận được Bánh trung thu Hạt sen");
+                                pl.point_sukien += 1;
+                                server.Manager.isTopSukienChanged = true;
+                                Service.gI().sendThongBao(pl, "Bạn nhận được Bánh trung thu Hạt sen (+1 điểm Đua Top)!");
                             } else {
                                 Service.gI().sendThongBao(pl, "Cần: 10 Bột mì, 10 Đậu xanh, 10 Hạt sen");
                             }

@@ -722,6 +722,21 @@ public class Mob {
                 int dropId = wdItems[Util.nextInt(0, wdItems.length - 1)];
                 list.add(new ItemMap(zone, dropId, 1, x, yEnd, player.id));
             }
+            if (EventManager.LUNNAR_NEW_YEAR && Util.isTrue(4, 100)) {
+                int[] tetItems = {399, 752, 753, 1575};
+                int dropId = tetItems[Util.nextInt(0, tetItems.length - 1)];
+                list.add(new ItemMap(zone, dropId, 1, x, yEnd, player.id));
+            }
+            if (EventManager.HUNG_VUONG && Util.isTrue(5, 100)) {
+                int[] hvItems = {1546, 1547, 1545, 1544, 1548, 1549, 1220, 1221, 1222, 1558};
+                int dropId = hvItems[Util.nextInt(0, hvItems.length - 1)];
+                list.add(new ItemMap(zone, dropId, 1, x, yEnd, player.id));
+            }
+            if (EventManager.VALENTINE_EVENT && Util.isTrue(5, 100)) {
+                int[] valItems = {1505, 1507, 1508};
+                int dropId = valItems[Util.nextInt(0, valItems.length - 1)];
+                list.add(new ItemMap(zone, dropId, 1, x, yEnd, player.id));
+            }
             if (event.EventManager.SUMMER_EVENT && Util.isTrue(5, 100)) {
                 ItemMap it = new ItemMap(zone, 1612, 1, x, yEnd, player.id);
                 list.add(it);

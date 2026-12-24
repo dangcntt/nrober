@@ -18,6 +18,10 @@ public class ThoDaiCaNpc extends Npc {
     @Override
     public void openBaseMenu(Player player) {
         if (canOpenNpc(player)) {
+            if (!event.EventManager.TRUNG_THU) {
+                Service.gI().sendThongBao(player, "Sự kiện Trung Thu hiện đang tạm đóng!");
+                return;
+            }
             createOtherMenu(player, ConstNpc.BASE_MENU,
                     "Ta là Thỏ Đại Ca! Ngươi mang củ cà rốt đến đổi quà cho ta chứ?",
                     "Đổi\n10 Củ cà rốt",
@@ -29,6 +33,10 @@ public class ThoDaiCaNpc extends Npc {
     @Override
     public void confirmMenu(Player player, int select) {
         if (!canOpenNpc(player) || !player.idMark.isBaseMenu()) {
+            return;
+        }
+        if (!event.EventManager.TRUNG_THU) {
+            Service.gI().sendThongBao(player, "Sự kiện Trung Thu hiện đang tạm đóng!");
             return;
         }
         switch (select) {
@@ -69,7 +77,9 @@ public class ThoDaiCaNpc extends Npc {
         }
         InventoryService.gI().addItemBag(player, reward);
         InventoryService.gI().sendItemBags(player);
-        Service.gI().sendThongBao(player, "Bạn nhận được " + reward.quantity + " " + reward.template.name + "!");
+        player.point_sukien += 2;
+        server.Manager.isTopSukienChanged = true;
+        Service.gI().sendThongBao(player, "Bạn nhận được " + reward.quantity + " " + reward.template.name + " (+2 điểm Đua Top)!");
     }
 
     private void exchangeRabbits(Player player) {
@@ -89,6 +99,8 @@ public class ThoDaiCaNpc extends Npc {
         box.quantity = 1;
         InventoryService.gI().addItemBag(player, box);
         InventoryService.gI().sendItemBags(player);
-        Service.gI().sendThongBao(player, "Bạn nhận được 1 Hộp bánh Trung Thu đặc biệt!");
+        player.point_sukien += 5;
+        server.Manager.isTopSukienChanged = true;
+        Service.gI().sendThongBao(player, "Bạn nhận được 1 Hộp bánh Trung Thu đặc biệt (+5 điểm Đua Top)!");
     }
 }

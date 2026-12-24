@@ -203,7 +203,9 @@ public class RewardService {
             item.itemOptions.add(new Item.ItemOption(30, 0));
             InventoryService.gI().addItemBag(player, item);
             InventoryService.gI().sendItemBags(player);
-            Service.gI().sendThongBao(player, "Bạn vừa nhận được " + item.template.name);
+            player.point_sukien += 5;
+            server.Manager.isTopSukienChanged = true;
+            Service.gI().sendThongBao(player, "Bạn vừa nhận được " + item.template.name + " (+5 điểm Đua Top)!");
         } else {
             Service.gI().sendThongBao(player, "Cần 1 ô hành trang trống");
         }

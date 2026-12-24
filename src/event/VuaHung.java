@@ -108,11 +108,11 @@ public class VuaHung extends Npc {
                     switch (select) {
                         case 0 ->
                             createOtherMenu(pl, 10, "Muốn đổi ngọc thì mang Dưa Hấu và Tem đến đây?",
-                                    "5 thỏi\n1 Quả\n1 tem",
-                                    "40 thỏi\n10 Quả\n2 tem",
-                                    "120 thỏi\n20 Quả\n3 tem",
-                                    "185 thỏi\n25 Quả\n4 tem",
-                                    "250 thỏi\n30 Quả\n5 tem");
+                                    "5 ngọc\n1 Quả\n1 tem",
+                                    "40 ngọc\n10 Quả\n2 tem",
+                                    "120 ngọc\n20 Quả\n3 tem",
+                                    "185 ngọc\n25 Quả\n4 tem",
+                                    "250 ngọc\n30 Quả\n5 tem");
                         case 1 -> {
                             int q1 = getItemQuantity(pl, NGA_VOI);
                             int q2 = getItemQuantity(pl, CUA_GA);
@@ -240,8 +240,10 @@ public class VuaHung extends Npc {
             Item hopQua = ItemService.gI().createNewItem((short) HOP_QUA_THUONG);
             InventoryService.gI().addItemBag(player, hopQua);
             InventoryService.gI().sendItemBags(player);
+            player.point_sukien += 3;
+            server.Manager.isTopSukienChanged = true;
 
-            Service.gI().sendThongBao(player, "Bạn đã nhận được 1 Hộp Quà Thường!");
+            Service.gI().sendThongBao(player, "Bạn đã nhận được 1 Hộp Quà Thường (+3 điểm Đua Top)!");
         } else {
             Service.gI().sendThongBao(player, "Bạn không đủ nguyên liệu hoặc vàng!");
         }
@@ -266,8 +268,10 @@ public class VuaHung extends Npc {
             Item hopQua = ItemService.gI().createNewItem((short) HOP_QUA_VIP);
             InventoryService.gI().addItemBag(player, hopQua);
             InventoryService.gI().sendItemBags(player);
+            player.point_sukien += 8;
+            server.Manager.isTopSukienChanged = true;
 
-            Service.gI().sendThongBao(player, "Bạn đã nhận được 1 Hộp Quà VIP!");
+            Service.gI().sendThongBao(player, "Bạn đã nhận được 1 Hộp Quà VIP (+8 điểm Đua Top)!");
         } else {
             Service.gI().sendThongBao(player, "Bạn không đủ nguyên liệu hoặc ngọc!");
         }
@@ -284,8 +288,10 @@ public class VuaHung extends Npc {
 
             InventoryService.gI().addItemBag(player, randomItem);
             InventoryService.gI().sendItemBags(player);
+            player.point_sukien += 2;
+            server.Manager.isTopSukienChanged = true;
 
-            Service.gI().sendThongBao(player, "Bạn đã nhận được một món quà ngẫu nhiên từ Bánh Dầy!");
+            Service.gI().sendThongBao(player, "Bạn đã nhận được một món quà ngẫu nhiên từ Bánh Dầy (+2 điểm Đua Top)!");
         } else {
             Service.gI().sendThongBao(player, "Bạn không đủ Bánh Dầy!");
         }
@@ -302,8 +308,10 @@ public class VuaHung extends Npc {
 
             InventoryService.gI().addItemBag(player, randomItem);
             InventoryService.gI().sendItemBags(player);
+            player.point_sukien += 3;
+            server.Manager.isTopSukienChanged = true;
 
-            Service.gI().sendThongBao(player, "Bạn đã nhận được một món quà ngẫu nhiên từ Bánh Chưng!");
+            Service.gI().sendThongBao(player, "Bạn đã nhận được một món quà ngẫu nhiên từ Bánh Chưng (+3 điểm Đua Top)!");
         } else {
             Service.gI().sendThongBao(player, "Bạn không đủ Bánh Chưng!");
         }
@@ -336,9 +344,11 @@ public class VuaHung extends Npc {
             InventoryService.gI().sendItemBags(player);
 
             player.inventory.gem += gems[select];
+            player.point_sukien += 5;
+            server.Manager.isTopSukienChanged = true;
             Service.gI().sendMoney(player);
 
-            Service.gI().sendThongBao(player, "Bạn đã nhận được " + gems[select] + " Ngọc!");
+            Service.gI().sendThongBao(player, "Bạn đã nhận được " + gems[select] + " Ngọc (+5 điểm Đua Top)!");
         } else {
             Service.gI().sendThongBao(player, "Bạn không đủ nguyên liệu để đổi Ngọc!");
         }

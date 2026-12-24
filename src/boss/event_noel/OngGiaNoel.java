@@ -50,7 +50,7 @@ public class OngGiaNoel extends Boss {
                     zoneid++;
                 }
                 // Check trong khu có boss sẽ chuyển sang khu n + 1
-                while (zoneid < this.zone.map.zones.size() && BossManager.gI().checkBosses(this.zone.map.zones.get(zoneid), BossID.ONG_GIA_NOEL)) {
+                while (zoneid < this.zone.map.zones.size() && boss.Boss_Manager.ChristmasEventManager.gI().checkBosses(this.zone.map.zones.get(zoneid), BossID.ONG_GIA_NOEL)) {
                     zoneid++;
                 }
                 if (zoneid < this.zone.map.zones.size()) {

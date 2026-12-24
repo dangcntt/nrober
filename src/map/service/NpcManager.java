@@ -61,16 +61,27 @@ public class NpcManager {
                     && !event.EventManager.HUNG_VUONG && !event.EventManager.TRUNG_THU) {
                 continue;
             }
+            else if ((npc.tempId == ConstNpc.TRUNG_THU || npc.tempId == ConstNpc.THO_DAI_CA)
+                    && !event.EventManager.TRUNG_THU) {
+                continue;
+            }
             else if ((npc.tempId == ConstNpc.XE_NUOC_MIA || npc.tempId == ConstNpc.CHI_CHI)
                     && !event.EventManager.SUMMER_EVENT) {
                 continue;
             }
-            else if (npc.tempId == ConstNpc.DUONG_TANG && player.zone.map.mapId == 0
+            else if (npc.tempId == ConstNpc.DUONG_TANG
+                    && (player.zone.map.mapId == 0 || player.zone.map.mapId == 5)
                     && !event.EventManager.LUNNAR_NEW_YEAR) {
                 continue;
             }
             else if ((npc.tempId == ConstNpc.ONG_GIA_NOEL || npc.tempId == ConstNpc.CAY_THONG_NOEL)
                     && !event.EventManager.CHRISTMAS) {
+                continue;
+            }
+            else if (npc.tempId == ConstNpc.EVENT
+                    && !event.EventManager.HALLOWEEN
+                    && !event.EventManager.INTERNATIONAL_WOMANS_DAY
+                    && !event.EventManager.VALENTINE_EVENT) {
                 continue;
             }
             list.add(npc);

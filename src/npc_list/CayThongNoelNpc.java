@@ -18,8 +18,12 @@ public class CayThongNoelNpc extends Npc {
     @Override
     public void openBaseMenu(Player player) {
         if (canOpenNpc(player)) {
+            if (!event.EventManager.CHRISTMAS) {
+                Service.gI().sendThongBao(player, "Sự kiện Giáng Sinh hiện đang tạm đóng!");
+                return;
+            }
             createOtherMenu(player, ConstNpc.BASE_MENU,
-                    "Cây thông Noel lung linh sắc màu!\nNgươi muốn góp phụ kiện trang trí không?",
+                    "Cây thông Noel lung linh sắc màu!\nĐiểm Đua Top hiện tại: " + player.point_sukien + " điểm\nNgươi muốn góp phụ kiện trang trí không?",
                     "Trang trí\n(x1 mỗi loại)",
                     "Trang trí\nSiêu đẹp\n(x10 mỗi loại)",
                     "Đóng");
@@ -29,6 +33,10 @@ public class CayThongNoelNpc extends Npc {
     @Override
     public void confirmMenu(Player player, int select) {
         if (!canOpenNpc(player) || !player.idMark.isBaseMenu()) {
+            return;
+        }
+        if (!event.EventManager.CHRISTMAS) {
+            Service.gI().sendThongBao(player, "Sự kiện Giáng Sinh hiện đang tạm đóng!");
             return;
         }
         switch (select) {
@@ -82,7 +90,9 @@ public class CayThongNoelNpc extends Npc {
             }
             InventoryService.gI().addItemBag(player, reward);
             InventoryService.gI().sendItemBags(player);
-            Service.gI().sendThongBao(player, "Trang trí thành công! Bạn nhận được " + reward.quantity + " " + reward.template.name + ".");
+            player.point_sukien += 2;
+            server.Manager.isTopSukienChanged = true;
+            Service.gI().sendThongBao(player, "Trang trí thành công! Nhận " + reward.quantity + " " + reward.template.name + " (+2 điểm Đua Top).");
         } else {
             Item iceSnowman = ItemService.gI().createNewItem((short) 1449);
             iceSnowman.quantity = 1;
@@ -119,7 +129,9 @@ public class CayThongNoelNpc extends Npc {
             }
             InventoryService.gI().addItemBag(player, rare);
             InventoryService.gI().sendItemBags(player);
-            Service.gI().sendThongBao(player, "Trang trí siêu đẹp thành công! Nhận Người tuyết băng giá, 2 Thỏi vàng và " + rare.template.name + "!");
+            player.point_sukien += 20;
+            server.Manager.isTopSukienChanged = true;
+            Service.gI().sendThongBao(player, "Trang trí siêu đẹp thành công! Nhận Người tuyết băng giá, 2 Thỏi vàng, " + rare.template.name + " (+20 điểm Đua Top)!");
         }
     }
 }

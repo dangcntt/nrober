@@ -31,7 +31,7 @@ public class MatTroi extends Boss {
     private long st;
 
     public MatTroi() throws Exception {
-        super(BossID.Virut, new BossData(
+        super(BossID.MAT_TROI, new BossData(
                 "Mặt Trời " + Util.nextInt(1, 49),
                 ConstPlayer.TRAI_DAT,
                 new short[]{1501, 1502, 1503, -1, -1, -1},
@@ -55,7 +55,7 @@ public class MatTroi extends Boss {
         long effectEndTime = System.currentTimeMillis() + 30000;
         globalEffectTimers.put(player.id, effectEndTime);
         ItemTimeService.gI().sendItemTime(player, 12953, 60);
-        this.chat("Nóng vãi lồn, " + player.name + " Đã bị bỏng nhiệt ");
+        this.chat("Trời nóng quá đi mất! " + player.name + " đã bị bỏng nhiệt!");
     }
 
     private void checkGlobalEffects() {
@@ -126,6 +126,10 @@ public class MatTroi extends Boss {
         BadgesTaskService.updateCountBagesTask(plKill, ConstTaskBadges.KOL, 1);
         int x = this.location.x;
         int y = this.zone.map.yPhysicInTop(x, this.location.y - 24);
+        Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, 1612, Util.nextInt(1, 2), x + 15, y, plKill.id));
+        plKill.point_sukien += 5;
+        server.Manager.isTopSukienChanged = true;
+        Service.gI().sendThongBao(plKill, "Hạ Mặt Trời! +5 điểm Đua Top Hè!");
         if (Util.isTrue(50, 100)) {
             int[] costumes = {1562};
             int costumeId = costumes[Util.nextInt(costumes.length)];
@@ -164,7 +168,7 @@ public class MatTroi extends Boss {
         }
         if (this.zone != null) {
             try {
-                int zoneid = 0;
+                int zoneid = Util.nextInt(0, Math.max(0, this.zone.map.zones.size() - 1));
                 this.zone = this.zone.map.zones.get(zoneid);
                 ChangeMapService.gI().changeMap(this, this.zone, -1, -1);
 

@@ -106,8 +106,22 @@ public class NpcFactory {
 
     public static final java.util.Map<Long, Object> PLAYERID_OBJECT = new HashMap<>();
 
+    private static int findNpcAvatar(int tempId) {
+        if (Manager.NPC_TEMPLATES != null) {
+            for (player_system.Template.NpcTemplate t : Manager.NPC_TEMPLATES) {
+                if (t != null && t.id == tempId) {
+                    return t.avatar;
+                }
+            }
+            if (tempId >= 0 && tempId < Manager.NPC_TEMPLATES.size() && Manager.NPC_TEMPLATES.get(tempId) != null) {
+                return Manager.NPC_TEMPLATES.get(tempId).avatar;
+            }
+        }
+        return 0;
+    }
+
     public static Npc createNPC(int mapId, int status, int cx, int cy, int tempId) {
-        int avatar = Manager.NPC_TEMPLATES.get(tempId).avatar;
+        int avatar = findNpcAvatar(tempId);
         try {
             return switch (tempId) {
                 case ConstNpc.GHI_DANH ->
@@ -244,6 +258,10 @@ public class NpcFactory {
                     new CayThongNoelNpc(mapId, status, cx, cy, tempId, avatar);
                 case ConstNpc.GRANOLA ->
                     new GranolaNpc(mapId, status, cx, cy, tempId, avatar);
+                case ConstNpc.DUONG_TANG ->
+                    new DuongTangEventNpc(mapId, status, cx, cy, tempId, avatar);
+                case ConstNpc.EVENT ->
+                    new SuKienTongHopNpc(mapId, status, cx, cy, tempId, avatar);
                 default ->
                     new Npc(mapId, status, cx, cy, tempId, avatar) {
                         @Override
@@ -562,8 +580,15 @@ public class NpcFactory {
                         }
                     }
                     case ConstNpc.event3 -> {
+                        if (select != 0) {
+                            break;
+                        }
                         if (!event.EventManager.VALENTINE_EVENT) {
                             Service.gI().sendThongBaoOK(player, "Sự kiện Valentine hiện đang tạm đóng!");
+                            break;
+                        }
+                        if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+                            Service.gI().sendThongBaoOK(player, "Hành trang cần ít nhất 1 ô trống!");
                             break;
                         }
                         Item gm = InventoryService.gI().findItemBag(player, 1505);
@@ -573,18 +598,35 @@ public class NpcFactory {
                             Service.gI().sendThongBaoOK(player, "Bạn chưa có đủ 99 Giấy Màu");
                             break;
                         }
+                        long costGold = 2_000_000L;
+                        if (player.inventory.gold < costGold) {
+                            Service.gI().sendThongBaoOK(player, "Bạn chưa đủ 2.000.000 vàng!");
+                            break;
+                        }
 
                         InventoryService.gI().subQuantityItemsBag(player, gm, 99);
+                        player.inventory.gold -= costGold;
 
                         Item tv = ItemService.gI().createNewItem((short) 1506, 1);
                         InventoryService.gI().addItemBag(player, tv);
                         InventoryService.gI().sendItemBags(player);
+                        Service.gI().sendMoney(player);
+                        player.point_sukien += 1;
+                        server.Manager.isTopSukienChanged = true;
+                        Service.gI().sendThongBao(player, "Gói thành công 1 Hộp đựng quà (+1 điểm Đua Top)!");
 
                         break;
                     }
                     case ConstNpc.event3_1 -> {
+                        if (select != 0 && select != 1) {
+                            break;
+                        }
                         if (!event.EventManager.VALENTINE_EVENT) {
                             Service.gI().sendThongBaoOK(player, "Sự kiện Valentine hiện đang tạm đóng!");
+                            break;
+                        }
+                        if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+                            Service.gI().sendThongBaoOK(player, "Hành trang cần ít nhất 1 ô trống!");
                             break;
                         }
                         Item socola = InventoryService.gI().findItemBag(player, 1507);
@@ -602,11 +644,6 @@ public class NpcFactory {
                             break;
                         }
 
-                        if (notrangtri == null || notrangtri.quantity < 1) {
-                            Service.gI().sendThongBaoOK(player, "Bạn chưa đủ 1 Nơ Trang Trí.");
-                            break;
-                        }
-
                         if (hopdungqua == null || hopdungqua.quantity < 1) {
                             Service.gI().sendThongBaoOK(player, "Bạn chưa đủ 1 Hộp Đựng Quà.");
                             break;
@@ -620,10 +657,16 @@ public class NpcFactory {
                                 InventoryService.gI().subQuantityItemsBag(player, hopdungqua, 1);
                                 InventoryService.gI().addItemBag(player, hopqua_01);
                                 InventoryService.gI().sendItemBags(player);
+                                player.point_sukien += 2;
+                                server.Manager.isTopSukienChanged = true;
 
-                                Service.gI().sendThongBaoOK(player, "Bạn nhận được quà");
+                                Service.gI().sendThongBaoOK(player, "Bạn nhận được Hộp quà nhẹ nhàng (+2 điểm Đua Top)!");
                             }
                             case 1 -> {
+                                if (notrangtri == null || notrangtri.quantity < 1) {
+                                    Service.gI().sendThongBaoOK(player, "Bạn chưa đủ 1 Nơ Trang Trí.");
+                                    break;
+                                }
                                 Item hopqua_02 = ItemService.gI().createNewItem((short) 1511, 1);
                                 InventoryService.gI().subQuantityItemsBag(player, socola, 5);
                                 InventoryService.gI().subQuantityItemsBag(player, hoahonggiay, 30);
@@ -631,8 +674,10 @@ public class NpcFactory {
                                 InventoryService.gI().subQuantityItemsBag(player, notrangtri, 1);
                                 InventoryService.gI().addItemBag(player, hopqua_02);
                                 InventoryService.gI().sendItemBags(player);
+                                player.point_sukien += 4;
+                                server.Manager.isTopSukienChanged = true;
 
-                                Service.gI().sendThongBaoOK(player, "Bạn nhận được quà");
+                                Service.gI().sendThongBaoOK(player, "Bạn nhận được Hộp quà chỉn chu (+4 điểm Đua Top)!");
                             }
 
                         }

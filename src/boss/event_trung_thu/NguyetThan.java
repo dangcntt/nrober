@@ -44,6 +44,9 @@ public class NguyetThan extends Boss {
                 InventoryService.gI().subQuantityItemsBag(plKill, kiemGo, 1);
                 InventoryService.gI().sendItemBags(plKill);
             }
+            plKill.point_sukien += 3;
+            server.Manager.isTopSukienChanged = true;
+            Service.gI().sendThongBao(plKill, "Hạ Nguyệt Thần! +3 điểm Đua Top Trung Thu!");
         }
         for (Boss boss : this.bossAppearTogether[this.currentLevel]) {
             boss.playerReward = plKill;
