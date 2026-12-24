@@ -269,7 +269,7 @@ require dirname(__DIR__) . '/includes/portal_header.php';
       <section class="nro-panel" aria-label="Hoạt ảnh Đắp Người Tuyết Full Màu">
         <div class="nro-panel-head">
           <h2 class="nro-panel-title">Đắp Người Tuyết Full Màu &amp; 4 Mốc Quà Server</h2>
-          <span style="font-size:12.5px;color:#ffd480;font-weight:600;">Nộp tại NPC Quy Lão</span>
+          <span style="font-size:12.5px;color:#ffd480;font-weight:600;">Nộp tại Ông Già Noel / Cây Thông Noel</span>
         </div>
         <div class="nro-panel-body">
           <div class="snowman-grid">
