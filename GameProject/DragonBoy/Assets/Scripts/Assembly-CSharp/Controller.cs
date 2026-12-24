@@ -4124,8 +4124,8 @@ public class Controller : IMessageHandler
 		{
 			TileMap.mapNames[i] = d.readUTF();
 		}
-		Npc.arrNpcTemplate = new NpcTemplate[d.readByte()];
-		for (sbyte b = 0; b < Npc.arrNpcTemplate.Length; b++)
+		Npc.arrNpcTemplate = new NpcTemplate[d.readUnsignedByte()];
+		for (int b = 0; b < Npc.arrNpcTemplate.Length; b++)
 		{
 			Npc.arrNpcTemplate[b] = new NpcTemplate();
 			Npc.arrNpcTemplate[b].npcTemplateId = b;
@@ -4147,7 +4147,7 @@ public class Controller : IMessageHandler
 		for (int b2 = 0; b2 < Mob.arrMobTemplate.Length; b2++)
 		{
 			Mob.arrMobTemplate[b2] = new MobTemplate();
-			Mob.arrMobTemplate[b2].mobTemplateId = (sbyte)b2;
+			Mob.arrMobTemplate[b2].mobTemplateId = b2;
 			Mob.arrMobTemplate[b2].type = d.readByte();
 			Mob.arrMobTemplate[b2].name = d.readUTF();
 			Mob.arrMobTemplate[b2].hp = d.readInt();
@@ -4411,11 +4411,11 @@ public class Controller : IMessageHandler
 			Mob.newMob.removeAllElements();
 			for (sbyte b = 0; b < num; b++)
 			{
-				Mob mob = new Mob(b, msg.reader().readBoolean(), msg.reader().readBoolean(), msg.reader().readBoolean(), msg.reader().readBoolean(), msg.reader().readBoolean(), msg.reader().readByte(), msg.reader().readByte(), msg.reader().readInt(), msg.reader().readByte(), msg.reader().readInt(), msg.reader().readShort(), msg.reader().readShort(), msg.reader().readByte(), msg.reader().readByte());
+				Mob mob = new Mob(b, msg.reader().readBoolean(), msg.reader().readBoolean(), msg.reader().readBoolean(), msg.reader().readBoolean(), msg.reader().readBoolean(), msg.reader().readUnsignedByte(), msg.reader().readByte(), msg.reader().readInt(), msg.reader().readByte(), msg.reader().readInt(), msg.reader().readShort(), msg.reader().readShort(), msg.reader().readByte(), msg.reader().readByte());
 				mob.xSd = mob.x;
 				mob.ySd = mob.y;
 				mob.isBoss = msg.reader().readBoolean();
-				if (Mob.arrMobTemplate[mob.templateId].type != 0)
+				if (Mob.arrMobTemplate != null && mob.templateId >= 0 && mob.templateId < Mob.arrMobTemplate.Length && Mob.arrMobTemplate[mob.templateId] != null && Mob.arrMobTemplate[mob.templateId].type != 0)
 				{
 					if (b % 3 == 0)
 						mob.dir = -1;

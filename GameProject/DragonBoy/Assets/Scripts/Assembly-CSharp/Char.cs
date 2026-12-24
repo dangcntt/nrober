@@ -4886,13 +4886,28 @@ public class Char : IMapObject
 			for (int i = 0; i < arrItemBody.Length; i++)
 			{
 				Item item = arrItemBody[i];
+				if (item != null && item.itemOption != null)
+				{
+					for (int j = 0; j < item.itemOption.Length; j++)
+					{
+						ItemOption opt = item.itemOption[j];
+						if (opt != null && opt.optionTemplate != null && opt.optionTemplate.id == 255 && opt.param >= 0 && opt.param <= 3)
+							return opt.param;
+					}
+				}
+			}
+			for (int i = 0; i < arrItemBody.Length; i++)
+			{
+				Item item = arrItemBody[i];
 				if (item == null || item.template == null)
 					continue;
 				int tid = item.template.id;
-				if ((tid >= 386 && tid <= 394) || (tid >= 824 && tid <= 827) || (tid >= 922 && tid <= 924) || tid == 937 || (tid >= 1159 && tid <= 1161))
+				if ((tid >= 386 && tid <= 394) || (tid >= 824 && tid <= 827) || (tid >= 922 && tid <= 924) || tid == 937 || (tid >= 1159 && tid <= 1161) || tid == 1914 || tid == 1922)
 					return 3; // Noel
-				if ((tid >= 585 && tid <= 588) || tid == 899 || tid == 901 || tid == 1357)
-					return 2; // Halloween
+				if ((tid >= 585 && tid <= 588) || tid == 899 || tid == 901 || tid == 1357 || tid == 1913 || tid == 1921)
+					return 2; // Halloween / Giant Gomah
+				if (tid == 1915 || tid == 1916 || tid == 1920)
+					return 1; // Goku UI / PUI / Gomah 3rd Eye (Whis)
 				string name = item.template.name;
 				if (!string.IsNullOrEmpty(name))
 				{
@@ -4901,7 +4916,7 @@ public class Char : IMapObject
 						return 3; // Noel
 					if (lower.Contains("halloween") || lower.Contains("bí ngô") || lower.Contains("dracula") || lower.Contains("xác ướp") || lower.Contains("zombie") || lower.Contains("bộ xương"))
 						return 2; // Halloween
-					if (lower.Contains("whis") || lower.Contains("thiên sứ") || lower.Contains("bản năng vô cực") || lower.Contains("ultra instinct") || lower.Contains("goku ui") || lower.Contains("bill") || lower.Contains("beerus"))
+					if (lower.Contains("whis") || lower.Contains("thiên sứ") || lower.Contains("bản năng vô cực") || lower.Contains("ultra instinct") || lower.Contains("ultra ego") || lower.Contains("goku ui") || lower.Contains("bill") || lower.Contains("beerus"))
 						return 1; // Whis
 				}
 			}

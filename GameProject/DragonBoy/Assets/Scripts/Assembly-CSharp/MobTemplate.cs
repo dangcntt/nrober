@@ -1,6 +1,6 @@
 public class MobTemplate
 {
-	public sbyte mobTemplateId;
+	public int mobTemplateId;
 
 	public sbyte rangeMove;
 

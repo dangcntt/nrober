@@ -21,6 +21,21 @@ namespace Mod
 
         internal static float BreathCurrent;
         internal static float BreathMax;
+        internal static bool ManualBodyScaleOverride;
+
+        internal static void OnMapLoaded(int mapId)
+        {
+            if (!ManualBodyScaleOverride)
+            {
+                float targetScale = (mapId >= 194 && mapId <= 200) ? 0.72f : 1f;
+                if (Char.myCharz() != null)
+                    Char.myCharz().setBodyScale(targetScale);
+                if (Char.myPetz() != null)
+                    Char.myPetz().setBodyScale(targetScale);
+            }
+            if (mapId != 197 && BreathMax > 0f)
+                SetBreath(0f, 0f);
+        }
 
         internal static void SetGuidanceTarget(int worldX, int worldY, string label)
         {
@@ -182,6 +197,7 @@ namespace Mod
                 case "p2scale":
                     if (parts.Length >= 2 && float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float sc))
                     {
+                        ManualBodyScaleOverride = true;
                         if (me != null) me.setBodyScale(sc);
                         if (Char.myPetz() != null) Char.myPetz().setBodyScale(sc);
                         GameScr.info1.addInfo("P2 bodyScale = " + sc.ToString("0.00", CultureInfo.InvariantCulture), 0);
@@ -259,6 +275,7 @@ namespace Mod
                     return true;
 
                 case "p2reset":
+                    ManualBodyScaleOverride = false;
                     if (me != null) me.setBodyScale(1f);
                     if (Char.myPetz() != null) Char.myPetz().setBodyScale(1f);
                     Char.debugRadarAuraTierOverride = -1;

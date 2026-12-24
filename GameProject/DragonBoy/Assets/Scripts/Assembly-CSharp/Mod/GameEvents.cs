@@ -643,6 +643,7 @@ namespace Mod
         {
             Utils.UpdateWaypointChangeMap();
             GameScr.gI().pts = null;
+            P2ExpansionHooks.OnMapLoaded(TileMap.mapID);
         }
 
         internal static void OnPaintGameScr(mGraphics g)
