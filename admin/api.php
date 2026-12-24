@@ -556,6 +556,14 @@ function admin_event_definitions(): array
             'group' => 'ACTIVITY',
             'parallel' => true,
         ],
+        'FEATURE_UPGRADE_PLUS_10' => [
+            'key' => 'FEATURE_UPGRADE_PLUS_10',
+            'label' => 'Nâng Cấp Trang Bị +10 (Đá Cấp 10)',
+            'desc' => 'Mở khóa ép trang bị +9 lên +10 bằng 5 Đá nâng cấp +10 (1960) + 2 Đá bảo vệ & bật rơi Đá +10 ở Boss endgame / map cao',
+            'badge' => 'Tính năng',
+            'group' => 'FEATURE',
+            'parallel' => true,
+        ],
     ];
 }
 

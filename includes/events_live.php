@@ -457,6 +457,7 @@ function web_events_all_flag_keys(): array
         'GOLDEN_FRIEZA_21H', 'HIRUDEGARN_EVENT', 'NGOC_RONG_NAMEC',
         'SHENRON_EVENT', 'MARTIAL_ARTS_TOURNAMENT', 'MINIGAME_LUCKY',
         'MINI_BOSS_EVENT',
+        'FEATURE_UPGRADE_PLUS_10',
     ];
 }
 
