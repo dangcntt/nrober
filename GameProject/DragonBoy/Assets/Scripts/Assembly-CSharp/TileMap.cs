@@ -334,21 +334,40 @@ public class TileMap
 		pxh = tmh * size;
 		pxw = tmw * size;
 		Res.outz("load tile ID= " + tileID);
+		if (tileType == null || tileType.Length == 0 || tileIndex == null || tileIndex.Length == 0 || maps == null || types == null)
+		{
+			Res.outz("TileMap.loadMap skipped: missing tile metadata for tileId=" + tileId);
+			return;
+		}
 		int num = tileId - 1;
+		if (num < 0 || num >= tileType.Length || num >= tileIndex.Length)
+		{
+			Res.outz("TileMap.loadMap fallback: unknown tileId=" + tileId + " -> 1");
+			num = 0;
+		}
+		int cellCount = System.Math.Min(tmw * tmh, System.Math.Min(maps.Length, types.Length));
+		int[] tTypes = tileType[num];
+		int[][] tIndices = tileIndex[num];
+		if (tTypes == null || tIndices == null)
+		{
+			Res.outz("TileMap.loadMap skipped: null tile table for tileId=" + tileId);
+			return;
+		}
+		int ruleCount = System.Math.Min(tTypes.Length, tIndices.Length);
 		try
 		{
-			for (int i = 0; i < tmw * tmh; i++)
+			for (int i = 0; i < cellCount; i++)
 			{
-				for (int j = 0; j < tileType[num].Length; j++)
+				for (int j = 0; j < ruleCount; j++)
 				{
-					setTile(i, tileIndex[num][j], tileType[num][j]);
+					if (tIndices[j] != null)
+						setTile(i, tIndices[j], tTypes[j]);
 				}
 			}
 		}
-		catch (Exception)
+		catch (Exception ex)
 		{
-			Cout.println("Error Load Map");
-			GameMidlet.instance.exit();
+			Res.outz("TileMap.loadMap error for tileId=" + tileId + ": " + ex.Message);
 		}
 	}
 

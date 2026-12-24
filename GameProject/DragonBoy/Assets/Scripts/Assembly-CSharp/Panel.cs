@@ -4925,7 +4925,7 @@ public class Panel : IActionListener, IChatable
 						flag2 = false;
 						break;
 					}
-					if (j * 5 + k < arrItemBody.Length)
+					if (arrItemBody != null && j * 5 + k >= 0 && j * 5 + k < arrItemBody.Length)
 					{
 						item = arrItemBody[j * 5 + k];
 						flag2 = false;
@@ -4948,7 +4948,8 @@ public class Panel : IActionListener, IChatable
 			{
 				g.setColor(15196114);
 				num3 = 1;
-				nTableItem = 10;
+				int bodySlotCount = (arrItemBody != null) ? arrItemBody.Length : 0;
+				nTableItem = (bodySlotCount > 10) ? bodySlotCount : 10;
 				int num15 = 5;
 				if (eBanner != null)
 				{
@@ -4956,21 +4957,27 @@ public class Panel : IActionListener, IChatable
 					eBanner.x = num5 + 34 + 34;
 					eBanner.y = num6 + num8 - 25;
 				}
-				for (int m = 0; m < 10; m++)
+				for (int m = 0; m < nTableItem; m++)
 				{
-					Item item2 = null;
-					item2 = arrItemBody[m];
+					Item item2 = (arrItemBody != null && m < arrItemBody.Length) ? arrItemBody[m] : null;
 					if (m < 5)
 					{
 						num15 = 0;
 						num5 = xScroll;
 						num6 = yScroll + (m + num3) * ITEM_HEIGHT;
 					}
-					else
+					else if (m < 10)
 					{
 						num15 = 5;
 						num5 = xScroll + 4 * num7;
 						num6 = yScroll + (m - num15 + num3) * ITEM_HEIGHT;
+					}
+					else
+					{
+						// Extra body slots (Ma Gioi / P2: 10, 11, 12...) placed in a clean bottom row
+						int extraIdx = m - 10;
+						num5 = xScroll + (1 + (extraIdx % 3)) * num7;
+						num6 = yScroll + (5 + (extraIdx / 3) + num3) * ITEM_HEIGHT;
 					}
 					g.setColor(15196114);
 					g.drawRect(num5, num6, num7, num8);
@@ -4982,7 +4989,7 @@ public class Panel : IActionListener, IChatable
 					else
 						g.setColor(9993045);
 					g.fillRect(num5 + 2, num6 + 2, num7 - 3, num8 - 3);
-					if (item2 == null)
+					if (item2 == null && m < 10)
 						screenTab6.drawFrame(m, num5 + num7 / 2 - 8, num6 + num8 / 2 - 8, 0, mGraphics.TOP | mGraphics.LEFT, g);
 					if (item2 != null)
 					{
@@ -6484,10 +6491,11 @@ public class Panel : IActionListener, IChatable
 	{
 		if (currentTabIndex == 0)
 		{
-			if (selected == -1 || selected > Char.myPetz().arrItemBody.Length - 1)
+			Item[] petBody = (Char.myPetz() != null) ? Char.myPetz().arrItemBody : null;
+			if (petBody == null || selected < 0 || selected > petBody.Length - 1)
 				return;
 			MyVector myVector = new MyVector(string.Empty);
-			currItem = Char.myPetz().arrItemBody[selected];
+			currItem = petBody[selected];
 			if (currItem != null)
 			{
 				myVector.addElement(new Command(mResources.MOVEOUT, this, 2006, currItem));
@@ -6719,7 +6727,9 @@ public class Panel : IActionListener, IChatable
 				}
 				else
 				{
-					Item item2 = Char.myCharz().arrItemBody[GetInventorySelect_body(selected, newSelected)];
+					int bodyIdx = GetInventorySelect_body(selected, newSelected);
+					Item[] bodyArr = Char.myCharz().arrItemBody;
+					Item item2 = (bodyArr != null && bodyIdx >= 0 && bodyIdx < bodyArr.Length) ? bodyArr[bodyIdx] : null;
 					if (item2 != null)
 						currItem = item2;
 				}
@@ -6839,7 +6849,9 @@ public class Panel : IActionListener, IChatable
 			}
 			else
 			{
-				Item item2 = Char.myCharz().arrItemBody[GetInventorySelect_body(selected, newSelected)];
+				int bodyIdx = GetInventorySelect_body(selected, newSelected);
+				Item[] bodyArr = Char.myCharz().arrItemBody;
+				Item item2 = (bodyArr != null && bodyIdx >= 0 && bodyIdx < bodyArr.Length) ? bodyArr[bodyIdx] : null;
 				if (item2 != null)
 				{
 					currItem = item2;
@@ -7790,7 +7802,9 @@ public class Panel : IActionListener, IChatable
 				}
 				else
 				{
-					Item item3 = Char.myCharz().arrItemBody[GetInventorySelect_body(selected, newSelected)];
+					int bodyIdx = GetInventorySelect_body(selected, newSelected);
+					Item[] bodyArr = Char.myCharz().arrItemBody;
+					Item item3 = (bodyArr != null && bodyIdx >= 0 && bodyIdx < bodyArr.Length) ? bodyArr[bodyIdx] : null;
 					if (item3 != null)
 					{
 						myVector.addElement(new Command(mResources.move_to_chest2, this, 1002, item3));

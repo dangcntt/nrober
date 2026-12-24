@@ -157,6 +157,20 @@ public class mGraphics
 		return translateY / zoomLevel + addYWhenOpenKeyBoard;
 	}
 
+	public Matrix4x4 beginScaleAround(int worldX, int worldY, float scale)
+	{
+		Matrix4x4 prev = GUI.matrix;
+		float px = worldX * zoomLevel + (isTranslate ? translateX : 0);
+		float py = worldY * zoomLevel + (isTranslate ? translateY : 0);
+		GUIUtility.ScaleAroundPivot(new Vector2(scale, scale), new Vector2(px, py));
+		return prev;
+	}
+
+	public void endScale(Matrix4x4 prevMatrix)
+	{
+		GUI.matrix = prevMatrix;
+	}
+
 	public void setClip(int x, int y, int w, int h)
 	{
 		x *= zoomLevel;

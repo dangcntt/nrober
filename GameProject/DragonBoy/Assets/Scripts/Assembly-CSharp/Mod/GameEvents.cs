@@ -104,6 +104,8 @@ namespace Mod
         /// <returns></returns>
         internal static bool OnSendChat(string text)
         {
+            if (P2ExpansionHooks.TryHandleChatCommand(text))
+                return true;
             //HistoryChat.gI.append(text);
             //return ChatCommandHandler.handleChatText(text);
             return false;
@@ -648,6 +650,7 @@ namespace Mod
             ModMenuMain.Paint(g);
             CharEffectMain.Paint(g);
             Boss.PaintBossLines(g);
+            P2ExpansionHooks.Paint(g);
             PaintControllerButtons.PaintHelp(g);
             //UIReportersManager.handlePaintGameScr(g);
         }

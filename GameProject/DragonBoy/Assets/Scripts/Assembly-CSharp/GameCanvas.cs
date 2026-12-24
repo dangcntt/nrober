@@ -1607,7 +1607,7 @@ public class GameCanvas : IActionListener
 				nBg = 4;
 				break;
 			}
-			if (typeBG <= 16)
+			if (typeBG >= 0 && typeBG <= 16 && typeBg >= 0 && typeBg < StaticObj.SKYCOLOR.Length)
 				skyColor = StaticObj.SKYCOLOR[typeBg];
 			else
 				try
@@ -1617,8 +1617,13 @@ public class GameCanvas : IActionListener
 						path = "/bg/b" + typeBg + 3 + "-" + TileMap.bgType + ".png";
 					int[] data = new int[1];
 					Image image = loadImageRMS(path);
-					image.getRGB(ref data, 0, 1, mGraphics.getRealImageWidth(image) / 2, 0, 1, 1);
-					skyColor = data[0];
+					if (image != null)
+					{
+						image.getRGB(ref data, 0, 1, mGraphics.getRealImageWidth(image) / 2, 0, 1, 1);
+						skyColor = data[0];
+					}
+					else
+						skyColor = StaticObj.SKYCOLOR[StaticObj.SKYCOLOR.Length - 1];
 				}
 				catch (Exception)
 				{
@@ -1663,8 +1668,18 @@ public class GameCanvas : IActionListener
 					else if (nBg > 1)
 					{
 						imgBG[j] = loadImageRMS("/bg/b" + typeBg + "0.png");
-						bgW[j] = mGraphics.getImageWidth(imgBG[j]);
-						bgH[j] = mGraphics.getImageHeight(imgBG[j]);
+						if (imgBG[j] == null)
+							imgBG[j] = loadImageRMS("/bg/b00.png");
+						if (imgBG[j] != null)
+						{
+							bgW[j] = mGraphics.getImageWidth(imgBG[j]);
+							bgH[j] = mGraphics.getImageHeight(imgBG[j]);
+						}
+						else
+						{
+							bgW[j] = 0;
+							bgH[j] = 0;
+						}
 					}
 				}
 			}
@@ -1690,8 +1705,18 @@ public class GameCanvas : IActionListener
 					else if (nBg > 1)
 					{
 						imgBG[k] = loadImageRMS("/bg/b" + typeBg + "0.png");
-						bgW[k] = mGraphics.getImageWidth(imgBG[k]);
-						bgH[k] = mGraphics.getImageHeight(imgBG[k]);
+						if (imgBG[k] == null)
+							imgBG[k] = loadImageRMS("/bg/b00.png");
+						if (imgBG[k] != null)
+						{
+							bgW[k] = mGraphics.getImageWidth(imgBG[k]);
+							bgH[k] = mGraphics.getImageHeight(imgBG[k]);
+						}
+						else
+						{
+							bgW[k] = 0;
+							bgH[k] = 0;
+						}
 					}
 				}
 			}

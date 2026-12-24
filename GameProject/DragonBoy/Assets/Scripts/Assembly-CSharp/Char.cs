@@ -1185,6 +1185,23 @@ public class Char : IMapObject
 
 	private long badgeAppliedStamp;
 
+	public float bodyScale = 1f;
+
+	internal static int debugAfterimageStyleOverride = -1;
+
+	internal static int debugRadarAuraTierOverride = -1;
+
+	internal static int debugBadgeTierOverride = -1;
+
+	public void setBodyScale(float scale)
+	{
+		if (scale < 0.45f)
+			scale = 0.45f;
+		if (scale > 1.5f)
+			scale = 1.5f;
+		bodyScale = scale;
+	}
+
 	internal FrameImage fraHat_behind;
 
 	internal FrameImage fraHat_font;
@@ -4780,6 +4797,8 @@ public class Char : IMapObject
 
 	public int resolveAfterimageStyle()
 	{
+		if (debugAfterimageStyleOverride >= 0 && debugAfterimageStyleOverride <= 3)
+			return debugAfterimageStyleOverride;
 		if (arrItemBody != null)
 		{
 			for (int i = 0; i < arrItemBody.Length; i++)
@@ -4852,11 +4871,12 @@ public class Char : IMapObject
 
 	private void paintBadgeTierRing(mGraphics g)
 	{
-		if (badgeTier <= 0 || GraphicsReducer.Level >= ReduceGraphicsLevel.Level3)
+		int activeTier = (me && debugBadgeTierOverride >= 0) ? debugBadgeTierOverride : badgeTier;
+		if (activeTier <= 0 || GraphicsReducer.Level >= ReduceGraphicsLevel.Level3)
 			return;
-		int colorRgb = (badgeTier >= 5) ? 0xFF5A6E : ((badgeTier == 4) ? 0xFFD95A : ((badgeTier == 3) ? 0xC280FF : ((badgeTier == 2) ? 0x66FFB8 : 0x73E6FF)));
+		int colorRgb = (activeTier >= 5) ? 0xFF5A6E : ((activeTier == 4) ? 0xFFD95A : ((activeTier == 3) ? 0xC280FF : ((activeTier == 2) ? 0x66FFB8 : 0x73E6FF)));
 		int pulse = (GameCanvas.gameTick / 6) % 2;
-		int rw = 24 + badgeTier * 2 + pulse * 2;
+		int rw = 24 + activeTier * 2 + pulse * 2;
 		int rx = cx - rw / 2;
 		int ry = cH_new - 8;
 		g.setColor(colorRgb, 0.30f);
@@ -5596,79 +5616,93 @@ public class Char : IMapObject
 		ph = GameScr.parts[head];
 		pl = GameScr.parts[leg];
 		pb = GameScr.parts[body];
-		if (bag >= 0 && statusMe != 14)
+		bool scaled = Math.Abs(bodyScale - 1f) >= 0.01f;
+		UnityEngine.Matrix4x4 prevMatrix = scaled ? g.beginScaleAround(cx, cy, bodyScale) : default(UnityEngine.Matrix4x4);
+		try
 		{
-			if (!ClanImage.idImages.containsKey(bag + string.Empty))
+			if (bag >= 0 && statusMe != 14)
 			{
-				ClanImage.idImages.put(bag + string.Empty, new ClanImage());
-				Service.gI().requestBagImage((sbyte)bag);
+				if (!ClanImage.idImages.containsKey(bag + string.Empty))
+				{
+					ClanImage.idImages.put(bag + string.Empty, new ClanImage());
+					Service.gI().requestBagImage((sbyte)bag);
+				}
+				else
+				{
+					ClanImage clanImage = (ClanImage)ClanImage.idImages.get(bag + string.Empty);
+					if (clanImage.idImage != null && isPaintBag)
+						paintBag(g, clanImage.idImage, cx, cy, cdir, true);
+				}
 			}
-			else
+			int num = 2;
+			int anchor = 24;
+			int anchor2 = StaticObj.TOP_RIGHT;
+			int num2 = -1;
+			if (cdir == 1)
 			{
-				ClanImage clanImage = (ClanImage)ClanImage.idImages.get(bag + string.Empty);
-				if (clanImage.idImage != null && isPaintBag)
-					paintBag(g, clanImage.idImage, cx, cy, cdir, true);
+				num = 0;
+				anchor = 0;
+				anchor2 = 0;
+				num2 = 1;
 			}
-		}
-		int num = 2;
-		int anchor = 24;
-		int anchor2 = StaticObj.TOP_RIGHT;
-		int num2 = -1;
-		if (cdir == 1)
-		{
-			num = 0;
-			anchor = 0;
-			anchor2 = 0;
-			num2 = 1;
-		}
-		if (statusMe == 14)
-		{
-			if (GameCanvas.gameTick % 4 > 0)
-				g.drawImage(ItemMap.imageFlare, cx, cy - ch - 11, mGraphics.HCENTER | mGraphics.VCENTER);
-			int num3 = 0;
-			if (head == 89 || head == 457 || head == 460 || head == 461 || head == 462 || head == 463 || head == 464 || head == 465 || head == 466)
-				num3 = 15;
-			if (head == 1291)
-				num3 = 23;
-			SmallImage.drawSmallImage(g, 834, cx, cy - CharInfo[cf][2][2] + pb.pi[CharInfo[cf][2][0]].dy - 2 + num3, num, StaticObj.TOP_CENTER);
-			SmallImage.drawSmallImage(g, 79, cx, cy - ch - 8, 0, mGraphics.HCENTER | mGraphics.BOTTOM);
-			SmallImage.drawSmallImage(g, ph.pi[CharInfo[cf][0][0]].id, cx + (CharInfo[cf][0][1] + ph.pi[CharInfo[cf][0][0]].dx) * num2, cy - CharInfo[cf][0][2] + ph.pi[CharInfo[cf][0][0]].dy, num, anchor);
-			paintHat_behind(g, cf, cy - CharInfo[cf][2][2] + pb.pi[CharInfo[cf][2][0]].dy);
-			if (isHead_2Fr(head))
+			if (statusMe == 14)
 			{
-				Part part = GameScr.parts[getFHead(head)];
-				SmallImage.drawSmallImage(g, part.pi[CharInfo[cf][0][0]].id, cx + (CharInfo[cf][0][1] + part.pi[CharInfo[cf][0][0]].dx) * num2, cy - CharInfo[cf][0][2] + part.pi[CharInfo[cf][0][0]].dy, num, anchor);
-			}
-			else
+				if (GameCanvas.gameTick % 4 > 0)
+					g.drawImage(ItemMap.imageFlare, cx, cy - ch - 11, mGraphics.HCENTER | mGraphics.VCENTER);
+				int num3 = 0;
+				if (head == 89 || head == 457 || head == 460 || head == 461 || head == 462 || head == 463 || head == 464 || head == 465 || head == 466)
+					num3 = 15;
+				if (head == 1291)
+					num3 = 23;
+				SmallImage.drawSmallImage(g, 834, cx, cy - CharInfo[cf][2][2] + pb.pi[CharInfo[cf][2][0]].dy - 2 + num3, num, StaticObj.TOP_CENTER);
+				SmallImage.drawSmallImage(g, 79, cx, cy - ch - 8, 0, mGraphics.HCENTER | mGraphics.BOTTOM);
 				SmallImage.drawSmallImage(g, ph.pi[CharInfo[cf][0][0]].id, cx + (CharInfo[cf][0][1] + ph.pi[CharInfo[cf][0][0]].dx) * num2, cy - CharInfo[cf][0][2] + ph.pi[CharInfo[cf][0][0]].dy, num, anchor);
-			paintHat_front(g, cf, cy - CharInfo[cf][2][2] + pb.pi[CharInfo[cf][2][0]].dy);
-			paintRedEye(g, cx + (CharInfo[cf][0][1] + ph.pi[CharInfo[cf][0][0]].dx) * num2, cy - CharInfo[cf][0][2] + ph.pi[CharInfo[cf][0][0]].dy, num, anchor);
-		}
-		else
-		{
-			paintHat_behind(g, cf, cy - CharInfo[cf][2][2] + pb.pi[CharInfo[cf][2][0]].dy);
-			if (isHead_2Fr(head))
-			{
-				Part part2 = GameScr.parts[getFHead(head)];
-				SmallImage.drawSmallImage(g, part2.pi[CharInfo[cf][0][0]].id, cx + (CharInfo[cf][0][1] + part2.pi[CharInfo[cf][0][0]].dx) * num2, cy - CharInfo[cf][0][2] + part2.pi[CharInfo[cf][0][0]].dy, num, anchor);
+				paintHat_behind(g, cf, cy - CharInfo[cf][2][2] + pb.pi[CharInfo[cf][2][0]].dy);
+				if (isHead_2Fr(head))
+				{
+					Part part = GameScr.parts[getFHead(head)];
+					SmallImage.drawSmallImage(g, part.pi[CharInfo[cf][0][0]].id, cx + (CharInfo[cf][0][1] + part.pi[CharInfo[cf][0][0]].dx) * num2, cy - CharInfo[cf][0][2] + part.pi[CharInfo[cf][0][0]].dy, num, anchor);
+				}
+				else
+					SmallImage.drawSmallImage(g, ph.pi[CharInfo[cf][0][0]].id, cx + (CharInfo[cf][0][1] + ph.pi[CharInfo[cf][0][0]].dx) * num2, cy - CharInfo[cf][0][2] + ph.pi[CharInfo[cf][0][0]].dy, num, anchor);
+				paintHat_front(g, cf, cy - CharInfo[cf][2][2] + pb.pi[CharInfo[cf][2][0]].dy);
+				paintRedEye(g, cx + (CharInfo[cf][0][1] + ph.pi[CharInfo[cf][0][0]].dx) * num2, cy - CharInfo[cf][0][2] + ph.pi[CharInfo[cf][0][0]].dy, num, anchor);
 			}
 			else
-				SmallImage.drawSmallImage(g, ph.pi[CharInfo[cf][0][0]].id, cx + (CharInfo[cf][0][1] + ph.pi[CharInfo[cf][0][0]].dx) * num2, cy - CharInfo[cf][0][2] + ph.pi[CharInfo[cf][0][0]].dy, num, anchor);
-			SmallImage.drawSmallImage(g, pl.pi[CharInfo[cf][1][0]].id, cx + (CharInfo[cf][1][1] + pl.pi[CharInfo[cf][1][0]].dx) * num2, cy - CharInfo[cf][1][2] + pl.pi[CharInfo[cf][1][0]].dy, num, anchor);
-			SmallImage.drawSmallImage(g, pb.pi[CharInfo[cf][2][0]].id, cx + (CharInfo[cf][2][1] + pb.pi[CharInfo[cf][2][0]].dx) * num2, cy - CharInfo[cf][2][2] + pb.pi[CharInfo[cf][2][0]].dy, num, anchor);
-			paintRedEye(g, cx + (CharInfo[cf][0][1] + ph.pi[CharInfo[cf][0][0]].dx) * num2, cy - CharInfo[cf][0][2] + ph.pi[CharInfo[cf][0][0]].dy, num, anchor);
+			{
+				paintHat_behind(g, cf, cy - CharInfo[cf][2][2] + pb.pi[CharInfo[cf][2][0]].dy);
+				if (isHead_2Fr(head))
+				{
+					Part part2 = GameScr.parts[getFHead(head)];
+					SmallImage.drawSmallImage(g, part2.pi[CharInfo[cf][0][0]].id, cx + (CharInfo[cf][0][1] + part2.pi[CharInfo[cf][0][0]].dx) * num2, cy - CharInfo[cf][0][2] + part2.pi[CharInfo[cf][0][0]].dy, num, anchor);
+				}
+				else
+					SmallImage.drawSmallImage(g, ph.pi[CharInfo[cf][0][0]].id, cx + (CharInfo[cf][0][1] + ph.pi[CharInfo[cf][0][0]].dx) * num2, cy - CharInfo[cf][0][2] + ph.pi[CharInfo[cf][0][0]].dy, num, anchor);
+				SmallImage.drawSmallImage(g, pl.pi[CharInfo[cf][1][0]].id, cx + (CharInfo[cf][1][1] + pl.pi[CharInfo[cf][1][0]].dx) * num2, cy - CharInfo[cf][1][2] + pl.pi[CharInfo[cf][1][0]].dy, num, anchor);
+				SmallImage.drawSmallImage(g, pb.pi[CharInfo[cf][2][0]].id, cx + (CharInfo[cf][2][1] + pb.pi[CharInfo[cf][2][0]].dx) * num2, cy - CharInfo[cf][2][2] + pb.pi[CharInfo[cf][2][0]].dy, num, anchor);
+				paintRedEye(g, cx + (CharInfo[cf][0][1] + ph.pi[CharInfo[cf][0][0]].dx) * num2, cy - CharInfo[cf][0][2] + ph.pi[CharInfo[cf][0][0]].dy, num, anchor);
+			}
+			ch = ((isMonkey != 1 && !isFusion) ? (CharInfo[0][0][2] + ph.pi[CharInfo[0][0][0]].dy + 10) : 60);
+			int num4 = ((Res.abs(ph.pi[CharInfo[cf][0][0]].dy) < 22) ? ph.pi[CharInfo[cf][0][0]].dy : ((ph.pi[CharInfo[cf][0][0]].dy >= 0) ? (ph.pi[CharInfo[cf][0][0]].dy - 5) : (ph.pi[CharInfo[cf][0][0]].dy + 5)));
+			cH_new = cy - CharInfo[cf][0][2] + num4;
+			if (statusMe == 1 && charID > 0 && !isMask && !isUseChargeSkill() && !isWaitMonkey && skillPaint == null && cf != 23 && bag < 0 && ((GameCanvas.gameTick + charID) % 30 == 0 || isFreez))
+				g.drawImage((cgender != 1) ? eyeTraiDat : eyeNamek, cx + -((cgender != 1) ? 2 : 2) * num2, cy - 32 + ((cgender != 1) ? 11 : 10) - cf, anchor2);
 		}
-		ch = ((isMonkey != 1 && !isFusion) ? (CharInfo[0][0][2] + ph.pi[CharInfo[0][0][0]].dy + 10) : 60);
-		int num4 = ((Res.abs(ph.pi[CharInfo[cf][0][0]].dy) < 22) ? ph.pi[CharInfo[cf][0][0]].dy : ((ph.pi[CharInfo[cf][0][0]].dy >= 0) ? (ph.pi[CharInfo[cf][0][0]].dy - 5) : (ph.pi[CharInfo[cf][0][0]].dy + 5)));
-		cH_new = cy - CharInfo[cf][0][2] + num4;
-		if (statusMe == 1 && charID > 0 && !isMask && !isUseChargeSkill() && !isWaitMonkey && skillPaint == null && cf != 23 && bag < 0 && ((GameCanvas.gameTick + charID) % 30 == 0 || isFreez))
-			g.drawImage((cgender != 1) ? eyeTraiDat : eyeNamek, cx + -((cgender != 1) ? 2 : 2) * num2, cy - 32 + ((cgender != 1) ? 11 : 10) - cf, anchor2);
+		finally
+		{
+			if (scaled)
+				g.endScale(prevMatrix);
+		}
 		if (eProtect != null)
 			eProtect.paint(g);
 		if (eDanhHieu != null)
 		{
 			paintBadgeTierRing(g);
 			eDanhHieu.paint(g);
+		}
+		else if (me && debugBadgeTierOverride > 0)
+		{
+			paintBadgeTierRing(g);
 		}
 		paintPKFlag(g);
 	}
@@ -6973,6 +7007,8 @@ public class Char : IMapObject
 
 	public int getRadarAuraTier()
 	{
+		if (me && debugRadarAuraTierOverride >= 0)
+			return debugRadarAuraTierOverride;
 		int tier = 0;
 		if (me && RadarScr.listUse != null)
 		{
