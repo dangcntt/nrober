@@ -257,7 +257,9 @@ public class TileMap
 
 	public static bool isHighterMap()
 	{
-		for (int i = 0; i < offlineId.Length; i++)
+		if (highterId == null)
+			return false;
+		for (int i = 0; i < highterId.Length; i++)
 		{
 			if (mapID == highterId[i])
 				return true;
@@ -275,10 +277,16 @@ public class TileMap
 		return false;
 	}
 
+	private const int MAX_CACHED_TILESETS = 6;
+
+	private static readonly System.Collections.Generic.Dictionary<int, Image[]> tileSetCache = new System.Collections.Generic.Dictionary<int, Image[]>();
+
+	private static readonly System.Collections.Generic.List<int> tileSetLru = new System.Collections.Generic.List<int>();
+
 	public static void freeTilemap()
 	{
 		imgTile = null;
-		mSystem.gcc();
+		lastTileID = -1;
 	}
 
 	public static void loadTileCreatChar()
@@ -314,7 +322,6 @@ public class TileMap
 			imgWaterlowN = GameCanvas.loadImageRMS("/tWater/wtsN.png");
 		if (imgWaterlowN2 == null)
 			imgWaterlowN2 = GameCanvas.loadImageRMS("/tWater/wtsN2.png");
-		mSystem.gcc();
 	}
 
 	public static void setTile(int index, int[] mapsArr, int type)
@@ -387,34 +394,32 @@ public class TileMap
 
 	public static void getTile()
 	{
+		int cacheKey = mGraphics.zoomLevel * 1000 + tileID;
+		if (tileSetCache.TryGetValue(cacheKey, out Image[] cached) && cached != null)
+		{
+			tileSetLru.Remove(cacheKey);
+			tileSetLru.Add(cacheKey);
+			imgTile = cached;
+			return;
+		}
 		if (Main.typeClient == 3 || Main.typeClient == 5)
 		{
 			if (mGraphics.zoomLevel == 1)
 			{
 				imgTile = new Image[1];
 				imgTile[0] = GameCanvas.loadImage("/t/" + tileID + ".png");
-				return;
 			}
-			imgTile = new Image[100];
-			for (int i = 0; i < imgTile.Length; i++)
+			else
 			{
-				imgTile[i] = GameCanvas.loadImage("/t/" + tileID + "/" + (i + 1) + ".png");
+				imgTile = new Image[100];
+				for (int i = 0; i < imgTile.Length; i++)
+				{
+					imgTile[i] = GameCanvas.loadImage("/t/" + tileID + "/" + (i + 1) + ".png");
+				}
 			}
 		}
 		else if (mGraphics.zoomLevel == 1)
 		{
-			if (imgTile != null)
-			{
-				for (int j = 0; j < imgTile.Length; j++)
-				{
-					if (imgTile[j] != null)
-					{
-						imgTile[j].texture = null;
-						imgTile[j] = null;
-					}
-				}
-				mSystem.gcc();
-			}
 			imgTile = new Image[100];
 			string empty = string.Empty;
 			for (int k = 0; k < imgTile.Length; k++)
@@ -423,23 +428,49 @@ public class TileMap
 				imgTile[k] = GameCanvas.loadImage(empty);
 			}
 		}
-		else if (GameCanvas.loadImageRMS("/t/" + tileID + "$1.png") != null)
-		{
-			Rms.DeleteStorage("x" + mGraphics.zoomLevel + "t" + tileID);
-			imgTile = new Image[100];
-			for (int l = 0; l < imgTile.Length; l++)
-			{
-				imgTile[l] = GameCanvas.loadImageRMS("/t/" + tileID + "$" + (l + 1) + ".png");
-			}
-		}
 		else
 		{
-			Image image = GameCanvas.loadImageRMS("/t/" + tileID + ".png");
-			if (image != null)
+			Image firstTile = GameCanvas.loadImageRMS("/t/" + tileID + "$1.png");
+			if (firstTile != null)
 			{
-				Rms.DeleteStorage("$");
-				imgTile = new Image[1];
-				imgTile[0] = image;
+				if (Rms.loadRMS("x" + mGraphics.zoomLevel + "t" + tileID) != null)
+					Rms.DeleteStorage("x" + mGraphics.zoomLevel + "t" + tileID);
+				imgTile = new Image[100];
+				imgTile[0] = firstTile;
+				for (int l = 1; l < imgTile.Length; l++)
+				{
+					imgTile[l] = GameCanvas.loadImageRMS("/t/" + tileID + "$" + (l + 1) + ".png");
+				}
+			}
+			else
+			{
+				Image image = GameCanvas.loadImageRMS("/t/" + tileID + ".png");
+				if (image != null)
+				{
+					Rms.DeleteStorage("$");
+					imgTile = new Image[1];
+					imgTile[0] = image;
+				}
+			}
+		}
+		if (imgTile != null)
+		{
+			tileSetCache[cacheKey] = imgTile;
+			tileSetLru.Remove(cacheKey);
+			tileSetLru.Add(cacheKey);
+			while (tileSetLru.Count > MAX_CACHED_TILESETS)
+			{
+				int evictKey = tileSetLru[0];
+				tileSetLru.RemoveAt(0);
+				if (tileSetCache.TryGetValue(evictKey, out Image[] evicted))
+				{
+					tileSetCache.Remove(evictKey);
+					if (evicted != null && evicted != imgTile)
+					{
+						for (int m = 0; m < evicted.Length; m++)
+							mGraphics.QueueDestroyImage(evicted[m]);
+					}
+				}
 			}
 		}
 	}

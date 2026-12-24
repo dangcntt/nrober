@@ -6208,7 +6208,11 @@ public class Panel : IActionListener, IChatable
 		SoundMn.gI().buttonClose();
 		GameScr.isPaint = true;
 		TileMap.lastPlanetId = -1;
-		imgMap = null;
+		if (imgMap != null)
+		{
+			mGraphics.QueueDestroyImage(imgMap);
+			imgMap = null;
+		}
 		mSystem.gcc();
 		isClanOption = false;
 		isClose = true;
@@ -6249,7 +6253,7 @@ public class Panel : IActionListener, IChatable
 		TileMap.lastPlanetId = -1;
 		if (imgMap != null)
 		{
-			imgMap.texture = null;
+			mGraphics.QueueDestroyImage(imgMap);
 			imgMap = null;
 		}
 		mSystem.gcc();

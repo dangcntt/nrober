@@ -85,6 +85,22 @@ public class mGraphics
 
 	internal static int lastFlushFrame = -1;
 
+	internal static void QueueDestroyTexture(Texture tex)
+	{
+		if (tex != null && tex != Texture2D.whiteTexture && !evictedPending.Contains(tex))
+			evictedPending.Add(tex);
+	}
+
+	internal static void QueueDestroyImage(Image img)
+	{
+		if (img != null && img.texture != null && img != SmallImage.imgEmpty)
+		{
+			if (img.isOwnedRuntimeTexture)
+				QueueDestroyTexture(img.texture);
+			img.texture = null;
+		}
+	}
+
 	internal static Texture2D GetSolidTexture(float cr, float cg, float cb, float ca)
 	{
 		byte br = (byte)Mathf.Clamp(Mathf.RoundToInt(cr * 255f), 0, 255);

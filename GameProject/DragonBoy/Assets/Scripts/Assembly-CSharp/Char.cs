@@ -7077,9 +7077,11 @@ public class Char : IMapObject
 
 	public bool isHead_2Fr(int idHead)
 	{
+		if (Arr_Head_2Fr == null)
+			return false;
 		for (int i = 0; i < Arr_Head_2Fr.Length; i++)
 		{
-			if (Arr_Head_2Fr[i][0] == idHead)
+			if (Arr_Head_2Fr[i] != null && Arr_Head_2Fr[i].Length > 0 && Arr_Head_2Fr[i][0] == idHead)
 				return true;
 		}
 		return false;
@@ -7099,9 +7101,11 @@ public class Char : IMapObject
 
 	internal int getFHead(int idHead)
 	{
+		if (Arr_Head_2Fr == null)
+			return idHead;
 		for (int i = 0; i < Arr_Head_2Fr.Length; i++)
 		{
-			if (Arr_Head_2Fr[i][0] == idHead)
+			if (Arr_Head_2Fr[i] != null && Arr_Head_2Fr[i].Length > 0 && Arr_Head_2Fr[i][0] == idHead)
 				return Arr_Head_2Fr[i][fHead / 4 % Arr_Head_2Fr[i].Length];
 		}
 		return idHead;

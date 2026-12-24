@@ -350,10 +350,17 @@ public class mSystem
 		Debug.Log(str);
 	}
 
+	private static float lastGccRealtime = -999f;
+
 	public static void gcc()
 	{
+		if (GameCanvas.currentScreen == GameScr.gI())
+			return;
+		float now = Time.realtimeSinceStartup;
+		if (now - lastGccRealtime < 120f)
+			return;
+		lastGccRealtime = now;
 		Resources.UnloadUnusedAssets();
-		GC.Collect();
 	}
 
 	public static mSystem gI()

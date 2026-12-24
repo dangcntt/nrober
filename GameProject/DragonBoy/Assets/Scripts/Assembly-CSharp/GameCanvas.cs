@@ -1152,7 +1152,14 @@ public class GameCanvas : IActionListener
 	public static void paintBGGameScr(mGraphics g)
 	{
 		g.translate(-g.getTranslateX(), -g.getTranslateY());
-		int clearColor = (paintBG && !Char.isLoadingMap && typeBg >= 0 && typeBg < StaticObj.SKYCOLOR.Length) ? StaticObj.SKYCOLOR[typeBg] : 0;
+		int clearColor = 0;
+		if (paintBG && !Char.isLoadingMap)
+		{
+			if (typeBg >= 0 && typeBg < StaticObj.SKYCOLOR.Length)
+				clearColor = StaticObj.SKYCOLOR[typeBg];
+			else if (typeBg >= 0)
+				clearColor = skyColor;
+		}
 		g.setColor(clearColor);
 		g.fillRect(0, 0, w, h);
 		if (Char.isLoadingMap)
@@ -1343,12 +1350,23 @@ public class GameCanvas : IActionListener
 				}
 				else
 				{
-					fillRect(g, colorBotton[3], 0, yb[3] + bgH[3], GameScr.gW, yb[2] + bgH[2], 6);
-					paintBackgroundtLayer(g, 4, 6, colorTop[3], colorBotton[3]);
-					drawSun1(g);
-					paintBackgroundtLayer(g, 3, 4, -1, colorBotton[2]);
-					paintBackgroundtLayer(g, 2, 3, -1, colorBotton[1]);
-					paintBackgroundtLayer(g, 1, 2, -1, colorBotton[0]);
+					if (imgBG != null && colorTop != null && colorBotton != null && yb != null && bgH != null && colorBotton.Length >= 4 && colorTop.Length >= 4 && yb.Length >= 4 && bgH.Length >= 4)
+					{
+						fillRect(g, colorBotton[3], 0, yb[3] + bgH[3], GameScr.gW, yb[2] + bgH[2], 6);
+						paintBackgroundtLayer(g, 4, 6, colorTop[3], colorBotton[3]);
+						drawSun1(g);
+						paintBackgroundtLayer(g, 3, 4, -1, colorBotton[2]);
+						paintBackgroundtLayer(g, 2, 3, -1, colorBotton[1]);
+						paintBackgroundtLayer(g, 1, 2, -1, colorBotton[0]);
+					}
+					else if (imgBG != null && colorTop != null && colorBotton != null && yb != null && bgH != null)
+					{
+						int avail = System.Math.Min(nBg, System.Math.Min(imgBG.Length, System.Math.Min(colorTop.Length, System.Math.Min(colorBotton.Length, System.Math.Min(yb.Length, bgH.Length)))));
+						for (int idx = avail - 1; idx >= 0; idx--)
+						{
+							paintBackgroundtLayer(g, idx + 1, (idx + 1) * 2, (idx == avail - 1) ? colorTop[idx] : -1, colorBotton[idx]);
+						}
+					}
 				}
 				return;
 			}
@@ -1520,9 +1538,24 @@ public class GameCanvas : IActionListener
 			typeBg = typeBG;
 			isBoltEff = false;
 			GameScr.firstY = GameScr.cmy;
+			if (imgBG != null)
+			{
+				for (int d = 0; d < imgBG.Length; d++)
+					mGraphics.QueueDestroyImage(imgBG[d]);
+			}
+			mGraphics.QueueDestroyImage(imgSun);
+			mGraphics.QueueDestroyImage(imgSun2);
+			mGraphics.QueueDestroyImage(imgCaycot);
+			if (imgSunSpec != null)
+			{
+				for (int d = 0; d < imgSunSpec.Length; d++)
+					mGraphics.QueueDestroyImage(imgSunSpec[d]);
+			}
 			imgBG = null;
 			imgCloud = null;
 			imgSun = null;
+			imgSun2 = null;
+			imgSunSpec = null;
 			imgCaycot = null;
 			GameScr.firstY = -1;
 			switch (typeBg)
@@ -1615,10 +1648,20 @@ public class GameCanvas : IActionListener
 						path = "/bg/b" + typeBg + 3 + "-" + TileMap.bgType + ".png";
 					int[] data = new int[1];
 					Image image = loadImageRMS(path);
+					if (image == null && TileMap.bgType != 0)
+						image = loadImageRMS("/bg/b" + typeBg + "3.png");
 					if (image != null)
 					{
-						image.getRGB(ref data, 0, 1, mGraphics.getRealImageWidth(image) / 2, 0, 1, 1);
-						skyColor = data[0];
+						int rw = mGraphics.getRealImageWidth(image);
+						int rh = mGraphics.getRealImageHeight(image);
+						if (rw > 0 && rh > 0)
+						{
+							image.getRGB(ref data, 0, 1, rw / 2, 0, 1, 1);
+							skyColor = data[0];
+						}
+						else
+							skyColor = StaticObj.SKYCOLOR[StaticObj.SKYCOLOR.Length - 1];
+						mGraphics.QueueDestroyImage(image);
 					}
 					else
 						skyColor = StaticObj.SKYCOLOR[StaticObj.SKYCOLOR.Length - 1];
@@ -1652,32 +1695,38 @@ public class GameCanvas : IActionListener
 				imgBG[3] = loadImageRMS("/bg/b93.png");
 				for (int j = 0; j < nBg; j++)
 				{
-					if (imgBG[j] != null)
-					{
-						int[] data2 = new int[1];
-						imgBG[j].getRGB(ref data2, 0, 1, mGraphics.getRealImageWidth(imgBG[j]) / 2, 0, 1, 1);
-						colorTop[j] = data2[0];
-						data2 = new int[1];
-						imgBG[j].getRGB(ref data2, 0, 1, mGraphics.getRealImageWidth(imgBG[j]) / 2, mGraphics.getRealImageHeight(imgBG[j]) - 1, 1, 1);
-						colorBotton[j] = data2[0];
-						bgW[j] = mGraphics.getImageWidth(imgBG[j]);
-						bgH[j] = mGraphics.getImageHeight(imgBG[j]);
-					}
-					else if (nBg > 1)
+					if (imgBG[j] == null && nBg > 1)
 					{
 						imgBG[j] = loadImageRMS("/bg/b" + typeBg + "0.png");
 						if (imgBG[j] == null)
 							imgBG[j] = loadImageRMS("/bg/b00.png");
-						if (imgBG[j] != null)
+					}
+					if (imgBG[j] != null)
+					{
+						try
 						{
-							bgW[j] = mGraphics.getImageWidth(imgBG[j]);
-							bgH[j] = mGraphics.getImageHeight(imgBG[j]);
+							int rw = mGraphics.getRealImageWidth(imgBG[j]);
+							int rh = mGraphics.getRealImageHeight(imgBG[j]);
+							if (rw > 0 && rh > 0)
+							{
+								int[] data2 = new int[1];
+								imgBG[j].getRGB(ref data2, 0, 1, rw / 2, 0, 1, 1);
+								colorTop[j] = data2[0];
+								data2 = new int[1];
+								imgBG[j].getRGB(ref data2, 0, 1, rw / 2, rh - 1, 1, 1);
+								colorBotton[j] = data2[0];
+							}
 						}
-						else
+						catch (Exception)
 						{
-							bgW[j] = 0;
-							bgH[j] = 0;
 						}
+						bgW[j] = mGraphics.getImageWidth(imgBG[j]);
+						bgH[j] = mGraphics.getImageHeight(imgBG[j]);
+					}
+					else
+					{
+						bgW[j] = 0;
+						bgH[j] = 0;
 					}
 				}
 			}
@@ -1689,32 +1738,40 @@ public class GameCanvas : IActionListener
 					if (TileMap.bgType != 0)
 						path2 = "/bg/b" + typeBg + k + "-" + TileMap.bgType + ".png";
 					imgBG[k] = loadImageRMS(path2);
-					if (imgBG[k] != null)
-					{
-						int[] data3 = new int[1];
-						imgBG[k].getRGB(ref data3, 0, 1, mGraphics.getRealImageWidth(imgBG[k]) / 2, 0, 1, 1);
-						colorTop[k] = data3[0];
-						data3 = new int[1];
-						imgBG[k].getRGB(ref data3, 0, 1, mGraphics.getRealImageWidth(imgBG[k]) / 2, mGraphics.getRealImageHeight(imgBG[k]) - 1, 1, 1);
-						colorBotton[k] = data3[0];
-						bgW[k] = mGraphics.getImageWidth(imgBG[k]);
-						bgH[k] = mGraphics.getImageHeight(imgBG[k]);
-					}
-					else if (nBg > 1)
+					if (imgBG[k] == null && TileMap.bgType != 0)
+						imgBG[k] = loadImageRMS("/bg/b" + typeBg + k + ".png");
+					if (imgBG[k] == null && nBg > 1)
 					{
 						imgBG[k] = loadImageRMS("/bg/b" + typeBg + "0.png");
 						if (imgBG[k] == null)
 							imgBG[k] = loadImageRMS("/bg/b00.png");
-						if (imgBG[k] != null)
+					}
+					if (imgBG[k] != null)
+					{
+						try
 						{
-							bgW[k] = mGraphics.getImageWidth(imgBG[k]);
-							bgH[k] = mGraphics.getImageHeight(imgBG[k]);
+							int rw = mGraphics.getRealImageWidth(imgBG[k]);
+							int rh = mGraphics.getRealImageHeight(imgBG[k]);
+							if (rw > 0 && rh > 0)
+							{
+								int[] data3 = new int[1];
+								imgBG[k].getRGB(ref data3, 0, 1, rw / 2, 0, 1, 1);
+								colorTop[k] = data3[0];
+								data3 = new int[1];
+								imgBG[k].getRGB(ref data3, 0, 1, rw / 2, rh - 1, 1, 1);
+								colorBotton[k] = data3[0];
+							}
 						}
-						else
+						catch (Exception)
 						{
-							bgW[k] = 0;
-							bgH[k] = 0;
 						}
+						bgW[k] = mGraphics.getImageWidth(imgBG[k]);
+						bgH[k] = mGraphics.getImageHeight(imgBG[k]);
+					}
+					else
+					{
+						bgW[k] = 0;
+						bgH[k] = 0;
 					}
 				}
 			}

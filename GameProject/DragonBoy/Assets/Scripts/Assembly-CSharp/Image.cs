@@ -11,6 +11,8 @@ public class Image
 
 	public Texture2D texture = new Texture2D(1, 1);
 
+	internal bool isOwnedRuntimeTexture = true;
+
 	public static Image imgTemp;
 
 	public static string filenametemp;
@@ -308,6 +310,7 @@ public class Image
 		if (texture2D == null)
 			throw new Exception("NULL POINTER EXCEPTION AT Image __createImage " + filename);
 		image.texture = texture2D;
+		image.isOwnedRuntimeTexture = false;
 		image.w = image.texture.width;
 		image.h = image.texture.height;
 		setTextureQuality(image);

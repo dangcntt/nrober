@@ -296,6 +296,11 @@ public class SmallImage
 		}
 		if (num > 200 && GameCanvas.lowGraphic && maxSmall > 0)
 		{
+			for (int i = 0; i < imgNew.Length; i++)
+			{
+				if (imgNew[i] != null && imgNew[i].img != null && imgNew[i].img != imgEmpty)
+					mGraphics.QueueDestroyImage(imgNew[i].img);
+			}
 			imgNew = new Small[maxSmall];
 			queuedIconIds.Clear();
 		}
