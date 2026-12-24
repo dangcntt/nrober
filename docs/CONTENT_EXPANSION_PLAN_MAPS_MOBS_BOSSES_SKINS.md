@@ -34,19 +34,16 @@ for (int b2 = 0; b2 < Mob.arrMobTemplate.Length; b2++)
     Mob.arrMobTemplate[b2].mobTemplateId = (sbyte)b2; // Lưu ý: nên đổi field sang short/int nếu dùng >127
 ```
 
-- **J2ME Client — `d:\MinhDangDev\nrober-j2me\src\nro\Controller.java:4031`** *(CHƯA vá — BẮT BUỘC sửa trước khi thêm quái `>= 128`)*:
+- **J2ME Client — `d:\MinhDangDev\nrober-j2me\src\nro\Controller.java:4031`** *(ĐÃ vá ở `client-j2me @ 6a6a2bf6b` — rebuild `TraThuTuoiTho.jar` `1,852.2 KB`)*:
 ```java
-// Hiện tại (dòng 4031 — signed byte, tràn âm khi >= 128):
-Mob.arrMobTemplate = new MobTemplate[stream.readByte()];
-
-// Sửa thành (an toàn 0..255, tương thích ngược 100%):
+// Đã sửa ở 6a6a2bf6b (an toàn 0..255, tương thích ngược 100%):
 Mob.arrMobTemplate = new MobTemplate[stream.readUnsignedByte()];
 ```
 
 > **Ghi chú thêm:** Tương tự, `MAP_TEMPLATES.length` (`169 → 184`) tại `DataGame.java:117` cũng đi qua `writeByte(...)` — phải đảm bảo cả Unity & J2ME dùng `readUnsignedByte()` cho số lượng map.
 
 ### ✅ Pre-Flight Cleanup Checklist
-- [ ] **Vá `J2ME Controller.java:4031`** (`readByte()` → `readUnsignedByte()`) và xác nhận `MobTemplate.mobTemplateId` trên Unity (`Controller.cs:4149`) không gây lỗi âm khi `id >= 128`.
+- [x] **Vá `J2ME Controller.java:4031`** (`6a6a2bf6b`: `readUnsignedByte()` cho mob/npc + bounds-guard `case 11`, rebuild `TraThuTuoiTho.jar`) và **Unity `MobTemplate.mobTemplateId` → `int`** (`f21f3f3a6`: `Controller.cs` `readUnsignedByte()` cho cả `createMap` & `loadInfoMap`, `Pk9rPickMob.AddOrRemoveMonsterTypeAutoAttack(int)`).
 - [x] **Bổ sung dòng DB `map_template` cho `map 168`**: đã thêm SQL idempotent tại `scripts/sprint4a_preflight_patch.sql` (copy cấu hình chuẩn *Đại hội võ thuật* từ `map 129`, khớp 12 `BossData` ĐHVT và file `data/map/tile_map_data/168`).
 - [x] **Sửa icon item `1851` (*Broly Nes*)**: chuyển `icon_id` từ `20097` (không tồn tại) → `12272` (*Broly Base*, đủ `x1..x4`) trong `scripts/sprint4a_preflight_patch.sql`.
 - [x] **Tối ưu GC `DataGame.sendRes` (`DataGame.java:465-493`)**: đã thay `ByteBuffer.allocate(1024 * 1024)` + `ByteArrayOutputStream` trong vòng lặp từng file bằng `Files.readAllBytes(fileEntry.toPath())` (kèm guard `!fileEntry.isFile()`), giảm rác heap mỗi lượt tải mới `x4` từ **~1.45 GiB → ~100 MB**.

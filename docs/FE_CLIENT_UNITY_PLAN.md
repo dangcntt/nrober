@@ -1,8 +1,8 @@
 # Kế Hoạch Triển Khai FE / Client Unity (`origin/client-unity` @ `7ed0d75fb`)
 
-> **Phạm vi kiểm toán:** Đã triển khai & đồng bộ **11 commit mới** từ `9617a0244` → **`7ed0d75fb`** (`origin/client-unity`, cập nhật **24/12/2026**), đối chiếu trực tiếp với Java Backend `main` (`442310811`) và thư mục `web/` hiện tại.
+> **Phạm vi kiểm toán:** Đã triển khai & đồng bộ tới **`f21f3f3a6`** (`origin/client-unity`, cập nhật **24/12/2026**), đối chiếu trực tiếp với Java Backend `main` (**`924b104a4`**) và thư mục `web/` hiện tại.
 > - **An toàn merge:** Toàn bộ commit trên `origin/client-unity` chỉ chạm `GameProject/`, `.github/workflows/` và `ci/` — **0 file BE/Web bị sửa**, không gây conflict với `main`.
-> - **Nhánh phụ `origin/client-j2me` @ `c15f651d3`:** Đã harden tải tài nguyên (`CMD -92`/`-74`, retry `8883`, partial TCP read guard `MessageCollector.java`), rebrand Trả Thù Tuổi Thơ (`163.227.231.243:14445`), nâng cấp `AutoLogin`, `Boss`, `Goback`, `Xmap`.
+> - **Nhánh phụ `origin/client-j2me` @ `6a6a2bf6b`:** Đã harden tải tài nguyên (`CMD -92`/`-74`, retry `8883`, partial TCP read guard `MessageCollector.java`), vá `readUnsignedByte()` cho `mob_template`/`npc_template` + bounds-guard `case 11` (`TraThuTuoiTho.jar` `1,852.2 KB`), rebrand Trả Thù Tuổi Thơ (`163.227.231.243:14445`).
 > - **Bản thiết kế mở rộng (mới):** xem [`docs/CONTENT_EXPANSION_PLAN_MAPS_MOBS_BOSSES_SKINS.md`](CONTENT_EXPANSION_PLAN_MAPS_MOBS_BOSSES_SKINS.md) (15 map `186–200`, 15 quái `119–133`, 8 boss `-960..-969`, cải trang/BT4/ĐTS `1911–1971`, đã đối chiếu MySQL `nro` thật).
 > **Mục tiêu:** Theo dõi chính xác tiến độ hoàn thành **P0 / P1 / P2** và các đầu việc phối hợp BE/Asset còn lại.
 
@@ -40,13 +40,16 @@
 | `aa96a04b2` · `c954954f4` | Hooks P2 & `build_ios.ps1` | Chống crash map/background tương lai, `bodyScale`, ô hành trang động `>10`, mũi tên chỉ đường, thanh Oxy, `SmallImage.EnsureSlot`, fix hướng `PetFollow`, tuyết Noel fallback + `GraphicsReducer`, nhóm Xmap `Sự kiện`, script 1 lệnh `ci/build_ios.ps1`. |
 | `7ed0d75fb` | Deep Audit rớt map & frame drop (26 file) | Vá `cyStartFall` rơi xuyên sàn khi qua map, `loadInfoMap` so `pxw`, `TileMap` wrap hàng & fallback đáy, swept 4px floor check, `Main.cs` gate `Repaint`/network, `CustomGraphics` leak `Texture2D`/`RenderTexture`, `mGraphics` `solidTextures`, `SmallImage` dedup 30s, cap `Effect*`, cache `GUIStyle` `Boss.cs`, nâng `Controller.cs:4144` lên `readUnsignedByte()` (`0..255` quái), sửa `AutoGoback`/`AutoTrain*`/`anhat` toggle, xóa sạch 42 dòng exception giả `CommonModData` (`Player.log`: 841 → 40 dòng, **0 exception**). |
 | `client-j2me @ c15f651d3` | Harden J2ME JAR | Vá tải dữ liệu (`CMD -92`/`-74`, retry `8883`), vá lỗi partial TCP read `MessageCollector.java`, rebuild & smoke-test `TraThuTuoiTho.jar` (`1,896,618` B, 0 stderr). |
+| `7503d8660` | Fix giật chuyển map | Chặn bão `CMD -32`/`-67` phía client (`BgItem.IsVersionMatch`, `SmallImage` bỏ qua `0`), giữ LRU `BgItem` RAM, bỏ `UnloadUnusedAssets`/`GC.Collect`/`mSystem.gcc()` đồng bộ, sửa gọi đúp `switchToMe()` (`CMD -39`), throttle `openUIZone`, bỏ `Thread.Sleep` khi còn buffer, `Fixed Timestep` `0.0333333` (`30 Hz`), `cmxMin=0` cho map nhỏ. Đã build release `win64-v2.4.1-prod`. |
+| `f21f3f3a6` · `client-j2me @ 6a6a2bf6b` | Đóng blocker `>127` & hook P2 | Unity: `MobTemplate.mobTemplateId` → `int`, `Controller.cs` `readUnsignedByte()` cho mob/npc + guard, `Char.cs` đọc option `255` Afterimage + ID `1913–1916, 1920–1922` + `"ultra ego"`, `P2ExpansionHooks.OnMapLoaded` tự bật `bodyScale=0.72` (map `194–200`) & tắt Oxy khi rời `197`. J2ME: `readUnsignedByte()` cho mob/npc + bounds-guard `case 11`, rebuild `TraThuTuoiTho.jar` (`1,852.2 KB`). Đã test live với BE `924b104a4` (`NRdataVersion=10`, `NR_part=88,125 B`). |
 
 > **Lưu ý phối hợp BE trước Sprint 4/5 (xem chi tiết tại [`CONTENT_EXPANSION_PLAN_MAPS_MOBS_BOSSES_SKINS.md`](CONTENT_EXPANSION_PLAN_MAPS_MOBS_BOSSES_SKINS.md) Section 0):**
-> 1. **`mob_template > 127`:** cần nâng `DataGame.java:129` (`writeByte`/`writeShort`), `MobTemplate.mobTemplateId` (`sbyte` → `short`/`int`), `Controller.cs:4414`, và J2ME `Controller.java:4031` trước khi thêm quái `119–133` (`134` con).
-> 2. **Map `168`:** đã vá SQL trong `scripts/sprint4a_preflight_patch.sql` *(copy từ `map 129`, khớp 12 boss ĐHVT)*.
-> 3. **Icon `20097`:** đã vá SQL trong `scripts/sprint4a_preflight_patch.sql` *(đổi `1851` Broly Nes → `12272` Broly Base đủ `x1..x4`)*.
-> 4. **Asset P1/P2 chờ BE tạo:** BT4 (3 part), 15 món + 5 mảnh ĐTS, Mảnh & 2 part Jiren trưởng thành *(riêng `data_badges` `19` đã đổi `idEffect 217 → 230`; **Đá nâng cấp `+10` `1960`** đã có trên BE + DB kèm công tắc live **`FEATURE_UPGRADE_PLUS_10`**, mặc định `false`)*.
-> 5. **Tối ưu server `DataGame.sendRes`:** đã hoàn tất — chuyển sang `Files.readAllBytes` để giảm ~14× GC churn (`~1.45 GiB → ~100 MB`).
+> 1. **`mob_template > 127` (`DONE` trên cả Unity & J2ME):** Unity `f21f3f3a6` (`MobTemplate.mobTemplateId` → `int`, `Pk9rPickMob.AddOrRemoveMonsterTypeAutoAttack(int)`, `Controller.cs` dùng `readUnsignedByte()` cho cả `createMap` & `loadInfoMap` kèm bounds-guard) và J2ME `6a6a2bf6b` (`Controller.java` dùng `readUnsignedByte()` + guard `case 11`, rebuild `TraThuTuoiTho.jar`).
+> 2. **Xác minh BE `924b104a4` (`PASS` live):** Đã test live Unity Dev với BE `924b104a4` (`127.0.0.1:14445`) — tự tải `NRdataVersion=10`, `NR_part=88,125 B` (sửa lỗi `part 1999`), tương thích `CMD -93/-77` precomputed (`icons=16767, bgItems=597`), `60 FPS`, `0` lỗi `readPart`/gameplay.
+> 3. **Map `168`:** đã vá SQL trong `scripts/sprint4a_preflight_patch.sql` *(copy từ `map 129`, khớp 12 boss ĐHVT)*.
+> 4. **Icon `20097`:** đã vá SQL trong `scripts/sprint4a_preflight_patch.sql` *(đổi `1851` Broly Nes → `12272` Broly Base đủ `x1..x4`)*.
+> 5. **Asset P1/P2 chờ BE tạo:** BT4 (3 part), 15 món + 5 mảnh ĐTS, Mảnh & 2 part Jiren trưởng thành, lắp ráp SQL 24 bộ cải trang `IconNew/` (`1871–1894`) theo `docs/PLAN_COSTUMES_ICONNEW.md` *(riêng `data_badges` `19` đã đổi `idEffect 217 → 230`; **Đá nâng cấp `+10` `1960`** đã có trên BE + DB kèm công tắc live **`FEATURE_UPGRADE_PLUS_10`**, mặc định `false`)*.
+> 6. **Tối ưu server `DataGame.sendRes`:** đã hoàn tất — chuyển sang `Files.readAllBytes` để giảm ~14× GC churn (`~1.45 GiB → ~100 MB`).
 
 ---
 
