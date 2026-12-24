@@ -15,12 +15,9 @@ import player_system.Template.MobTemplate;
 import player_system.Template.NpcTemplate;
 import player_system.Template.SkillTemplate;
 import interfaces.ISession;
-import java.io.ByteArrayOutputStream;
 import network.Message;
 import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.channels.FileChannel;
-import java.nio.file.StandardOpenOption;
+import java.nio.file.Files;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import server.Manager;
@@ -469,17 +466,12 @@ public class DataGame {
             File[] files = dir.listFiles();
             if (files != null) {
                 for (final File fileEntry : files) {
+                    if (!fileEntry.isFile()) {
+                        continue;
+                    }
                     String original = fileEntry.getName();
-                    try (FileChannel fileChannel = FileChannel.open(fileEntry.toPath(), StandardOpenOption.READ)) {
-                        ByteBuffer buffer = ByteBuffer.allocate(1024 * 1024);
-                        ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
-                        int bytesRead;
-                        while ((bytesRead = fileChannel.read(buffer)) > 0) {
-                            buffer.flip();
-                            byteArrayOutputStream.write(buffer.array(), 0, bytesRead);
-                            buffer.clear();
-                        }
-                        byte[] res = byteArrayOutputStream.toByteArray();
+                    try {
+                        byte[] res = Files.readAllBytes(fileEntry.toPath());
                         msg = new Message(-74);
                         msg.writer().writeByte(2);
                         msg.writer().writeUTF(original);

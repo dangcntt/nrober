@@ -47,9 +47,9 @@ Mob.arrMobTemplate = new MobTemplate[stream.readUnsignedByte()];
 
 ### ✅ Pre-Flight Cleanup Checklist
 - [ ] **Vá `J2ME Controller.java:4031`** (`readByte()` → `readUnsignedByte()`) và xác nhận `MobTemplate.mobTemplateId` trên Unity (`Controller.cs:4149`) không gây lỗi âm khi `id >= 128`.
-- [ ] **Bổ sung dòng DB `map_template` cho `map 168`**: hiện **12 `BossData` ĐHVT** (`O_DO`, `XINBATO`, `CHA_PA`, `PON_PUT`, `CHAN_XU`, `TAU_PAY_PAY`, `YAMCHA`, `POCOLO`, `JACKY_CHUN`, `THIEN_XIN_HANG`, `THIEN_XIN_HANG_CLONE`, `LIU_LIU`) đang trỏ `mapJoin = {168}`; file `data/map/tile_map_data/168` (`1,250 B`) đã có sẵn nhưng thiếu dòng trong DB `nro.map_template`.
-- [ ] **Bổ sung icon `20097.png` (`x1..x4`)** cho item **`1851` (*Broly Nes*)** hoặc đổi `icon_id` về icon hợp lệ (hiện `20097.png` không tồn tại trong `data/icon/x4/`).
-- [ ] **Tối ưu GC `DataGame.sendRes` (`DataGame.java:465-493`)**: thay `ByteBuffer.allocate(1024 * 1024)` + `ByteArrayOutputStream` trong vòng lặp từng file bằng `Files.readAllBytes(fileEntry.toPath())` — giảm rác heap mỗi lượt tải mới `x4` từ **~1.45 GiB → ~100 MB** (**giảm ~14× GC churn**).
+- [x] **Bổ sung dòng DB `map_template` cho `map 168`**: đã thêm SQL idempotent tại `scripts/sprint4a_preflight_patch.sql` (copy cấu hình chuẩn *Đại hội võ thuật* từ `map 129`, khớp 12 `BossData` ĐHVT và file `data/map/tile_map_data/168`).
+- [x] **Sửa icon item `1851` (*Broly Nes*)**: chuyển `icon_id` từ `20097` (không tồn tại) → `12272` (*Broly Base*, đủ `x1..x4`) trong `scripts/sprint4a_preflight_patch.sql`.
+- [x] **Tối ưu GC `DataGame.sendRes` (`DataGame.java:465-493`)**: đã thay `ByteBuffer.allocate(1024 * 1024)` + `ByteArrayOutputStream` trong vòng lặp từng file bằng `Files.readAllBytes(fileEntry.toPath())` (kèm guard `!fileEntry.isFile()`), giảm rác heap mỗi lượt tải mới `x4` từ **~1.45 GiB → ~100 MB**.
 
 ---
 

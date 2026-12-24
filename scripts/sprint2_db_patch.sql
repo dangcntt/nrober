@@ -76,11 +76,11 @@ WHERE id = 14
   AND JSON_VALID(npcs) = 1
   AND npcs NOT LIKE '%[69,%';
 
--- 5. Danh hieu "Ke pha Nguc Tu" (id = 19, su dung idEffect = 217 & idItem = 1288 co san chua dung)
+-- 5. Danh hieu "Ke pha Nguc Tu" (id = 19, su dung idEffect = 230 co du DataEffect_230/ImgEffect_230 & idItem = 1288)
 INSERT IGNORE INTO data_badges (id, idEffect, idItem, NAME, Options)
 VALUES (
     19,
-    217,
+    230,
     1288,
     'Kẻ phá Ngục Tù',
     '[{"param":15,"id":50},{"param":15,"id":77},{"param":15,"id":103},{"param":30,"id":93}]'
