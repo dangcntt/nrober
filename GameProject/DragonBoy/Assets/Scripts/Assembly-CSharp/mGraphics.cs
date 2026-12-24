@@ -77,11 +77,38 @@ public class mGraphics
 
 	public static Hashtable cachedTextures = new Hashtable();
 
+	internal static readonly System.Collections.Generic.Dictionary<int, Texture2D> solidTextures = new System.Collections.Generic.Dictionary<int, Texture2D>();
+
 	internal static readonly System.Collections.Generic.List<Texture> evictedPending = new System.Collections.Generic.List<Texture>();
 
 	internal static readonly System.Collections.Generic.List<Texture> evictedReady = new System.Collections.Generic.List<Texture>();
 
 	internal static int lastFlushFrame = -1;
+
+	internal static Texture2D GetSolidTexture(float cr, float cg, float cb, float ca)
+	{
+		byte br = (byte)Mathf.Clamp(Mathf.RoundToInt(cr * 255f), 0, 255);
+		byte bg = (byte)Mathf.Clamp(Mathf.RoundToInt(cg * 255f), 0, 255);
+		byte bb = (byte)Mathf.Clamp(Mathf.RoundToInt(cb * 255f), 0, 255);
+		byte ba = (byte)Mathf.Clamp(Mathf.RoundToInt(ca * 255f), 0, 255);
+		int key = (br << 24) | (bg << 16) | (bb << 8) | ba;
+		if (solidTextures.TryGetValue(key, out Texture2D tex) && tex != null)
+			return tex;
+		if (solidTextures.Count > 256)
+		{
+			foreach (Texture2D old in solidTextures.Values)
+			{
+				if (old != null)
+					evictedPending.Add(old);
+			}
+			solidTextures.Clear();
+		}
+		tex = new Texture2D(1, 1);
+		tex.SetPixel(0, 0, new Color(br / 255f, bg / 255f, bb / 255f, ba / 255f));
+		tex.Apply();
+		solidTextures[key] = tex;
+		return tex;
+	}
 
 	//public static int addYWhenOpenKeyBoard;
 
@@ -247,15 +274,7 @@ public class mGraphics
 			x2 += translateX;
 			y2 += translateY;
 		}
-		string key = "dl" + r + g + b;
-		Texture2D texture2D = (Texture2D)cachedTextures[key];
-		if (texture2D == null)
-		{
-			texture2D = new Texture2D(1, 1);
-			texture2D.SetPixel(0, 0, new Color(r, g, b));
-			texture2D.Apply();
-			cache(key, texture2D);
-		}
+		Texture2D texture2D = GetSolidTexture(r, g, b, 1f);
 		Vector2 vector = new Vector2(x1, y1);
 		Vector2 vector2 = new Vector2(x2, y2) - vector;
 		float num3 = 57.29578f * Mathf.Atan(vector2.y / vector2.x);
@@ -327,17 +346,7 @@ public class mGraphics
 			x += translateX;
 			y += translateY;
 		}
-		int num = 1;
-		int num2 = 1;
-		string key = "fr" + num + num2 + r + g + b + a;
-		Texture2D texture2D = (Texture2D)cachedTextures[key];
-		if (texture2D == null)
-		{
-			texture2D = new Texture2D(num, num2);
-			texture2D.SetPixel(0, 0, new Color(r, g, b, a));
-			texture2D.Apply();
-			cache(key, texture2D);
-		}
+		Texture2D texture2D = GetSolidTexture(r, g, b, a);
 		int num3 = 0;
 		int num4 = 0;
 		int num5 = 0;
@@ -983,7 +992,7 @@ public class mGraphics
 
 	public void drawImageFog(Image image, int x, int y, int anchor)
 	{
-		if (image != null)
+		if (image != null && image.texture != null)
 			drawRegion(image, 0, 0, image.texture.width, image.texture.height, 0, x, y, anchor);
 	}
 

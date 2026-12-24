@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Assets.src.e;
 
 public class SmallImage
@@ -19,9 +20,46 @@ public class SmallImage
 
 	public static MyVector vt_images_watingDowload = new MyVector();
 
+	private static readonly HashSet<int> queuedIconIds = new HashSet<int>();
+
+	private static readonly Dictionary<int, long> lastIconRequestTime = new Dictionary<int, long>();
+
+	private const long ICON_RETRY_COOLDOWN_MS = 30000L;
+
+	private const int MAX_QUEUED_ICONS = 256;
+
 	public static int smallCount;
 
 	public static short maxSmall;
+
+	internal static void EnqueueIconDownload(Small small)
+	{
+		if (small == null || vt_images_watingDowload.size() >= MAX_QUEUED_ICONS)
+			return;
+		if (!queuedIconIds.Add(small.id))
+			return;
+		long now = mSystem.currentTimeMillis();
+		if (lastIconRequestTime.TryGetValue(small.id, out long lastTs) && now - lastTs < ICON_RETRY_COOLDOWN_MS)
+		{
+			queuedIconIds.Remove(small.id);
+			return;
+		}
+		if (lastIconRequestTime.Count > 2048)
+			lastIconRequestTime.Clear();
+		lastIconRequestTime[small.id] = now;
+		vt_images_watingDowload.addElement(small);
+	}
+
+	internal static Small DequeueIconDownload()
+	{
+		if (vt_images_watingDowload.size() <= 0)
+			return null;
+		Small small = (Small)vt_images_watingDowload.elementAt(0);
+		vt_images_watingDowload.removeElementAt(0);
+		if (small != null)
+			queuedIconIds.Remove(small.id);
+		return small;
+	}
 
 	public SmallImage()
 	{
@@ -119,7 +157,7 @@ public class SmallImage
 				return;
 			}
 			imgNew[id] = new Small(imgEmpty, id);
-			vt_images_watingDowload.addElement(imgNew[id]);
+			EnqueueIconDownload(imgNew[id]);
 			return;
 		}
 		Image image2 = GameCanvas.loadImage("/SmallImage/Small" + id + ".png");
@@ -148,7 +186,7 @@ public class SmallImage
 		if (flag)
 		{
 			imgNew[id] = new Small(imgEmpty, id);
-			vt_images_watingDowload.addElement(imgNew[id]);
+			EnqueueIconDownload(imgNew[id]);
 		}
 	}
 
@@ -237,7 +275,7 @@ public class SmallImage
 	public static void update()
 	{
 		int num = 0;
-		if (GameCanvas.gameTick % 1000 != 0)
+		if (GameCanvas.gameTick % 1000 != 0 || imgNew == null)
 			return;
 		for (int i = 0; i < imgNew.Length; i++)
 		{
@@ -248,7 +286,10 @@ public class SmallImage
 				smallCount++;
 			}
 		}
-		if (num > 200 && GameCanvas.lowGraphic)
+		if (num > 200 && GameCanvas.lowGraphic && maxSmall > 0)
+		{
 			imgNew = new Small[maxSmall];
+			queuedIconIds.Clear();
+		}
 	}
 }

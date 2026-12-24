@@ -446,33 +446,46 @@ public class TileMap
 
 	public static void paintTile(mGraphics g, int frame, int indexX, int indexY)
 	{
-		if (imgTile != null)
+		if (imgTile == null || frame < 0)
+			return;
+		if (imgTile.Length == 1)
 		{
-			if (imgTile.Length == 1)
+			if (imgTile[0] != null)
 				g.drawRegion(imgTile[0], 0, frame * size, size, size, 0, indexX * size, indexY * size, 0);
-			else
-				g.drawImage(imgTile[frame], indexX * size, indexY * size, 0);
 		}
+		else if (frame < imgTile.Length && imgTile[frame] != null)
+			g.drawImage(imgTile[frame], indexX * size, indexY * size, 0);
 	}
 
 	public static void paintTile(mGraphics g, int frame, int x, int y, int w, int h)
 	{
-		if (imgTile != null)
+		if (imgTile == null || frame < 0)
+			return;
+		if (imgTile.Length == 1)
 		{
-			if (imgTile.Length == 1)
+			if (imgTile[0] != null)
 				g.drawRegion(imgTile[0], 0, frame * w, w, w, 0, x, y, 0);
-			else
-				g.drawImage(imgTile[frame], x, y, 0);
 		}
+		else if (frame < imgTile.Length && imgTile[frame] != null)
+			g.drawImage(imgTile[frame], x, y, 0);
 	}
 
 	public static void paintTilemapLOW(mGraphics g)
 	{
-		for (int i = GameScr.gssx; i < GameScr.gssxe; i++)
+		if (Char.isLoadingMap || maps == null || tmw <= 0 || tmh <= 0)
+			return;
+		int sx = GameScr.gssx < 0 ? 0 : GameScr.gssx;
+		int ex = GameScr.gssxe > tmw ? tmw : GameScr.gssxe;
+		int sy = GameScr.gssy < 0 ? 0 : GameScr.gssy;
+		int ey = GameScr.gssye > tmh ? tmh : GameScr.gssye;
+		for (int i = sx; i < ex; i++)
 		{
-			for (int j = GameScr.gssy; j < GameScr.gssye; j++)
+			for (int j = sy; j < ey; j++)
 			{
-				int num = maps[j * tmw + i] - 1;
+				int idx = j * tmw + i;
+				if (idx < 0 || idx >= maps.Length)
+					continue;
+				int num = maps[idx] - 1;
 				if (num != -1)
 					paintTile(g, num, i, j);
 				if ((tileTypeAt(i, j) & 0x20) == 32)
@@ -496,7 +509,7 @@ public class TileMap
 					{
 						paintTile(g, 21, i, j);
 					}
-					paintTile(g, maps[j * tmw + i] - 1, i, j);
+					paintTile(g, maps[idx] - 1, i, j);
 				}
 			}
 		}
@@ -651,79 +664,131 @@ public class TileMap
 
 	public static void loadMapFromResource(int mapID)
 	{
-		DataInputStream dataInputStream = null;
-		dataInputStream = MyStream.readFile("/mymap/" + mapID);
+		DataInputStream dataInputStream = MyStream.readFile("/mymap/" + mapID);
+		if (dataInputStream == null)
+			throw new Exception("Missing map resource: " + mapID);
 		tmw = (ushort)dataInputStream.read();
 		tmh = (ushort)dataInputStream.read();
-		maps = new int[dataInputStream.available()];
-		for (int i = 0; i < tmw * tmh; i++)
+		int avail = dataInputStream.available();
+		int expected = tmw * tmh;
+		maps = new int[System.Math.Max(avail, expected)];
+		for (int i = 0; i < expected && i < avail; i++)
 		{
 			maps[i] = (ushort)dataInputStream.read();
 		}
 		types = new int[maps.Length];
 	}
 
+	public static int findSafeFloorY(int px, int startPy)
+	{
+		if (types == null || tmw <= 0 || tmh <= 0 || size <= 0)
+			return System.Math.Max(size, startPy);
+		int tx = px / size;
+		if (tx < 0)
+			tx = 0;
+		else if (tx >= tmw)
+			tx = tmw - 1;
+		int startTy = startPy / size;
+		if (startTy < 0)
+			startTy = 0;
+		else if (startTy >= tmh)
+			startTy = tmh - 1;
+		for (int ty = startTy; ty < tmh; ty++)
+		{
+			int idx = ty * tmw + tx;
+			if (idx >= 0 && idx < types.Length && (types[idx] & 0x1002) != 0)
+				return ty * size;
+		}
+		for (int ty = startTy - 1; ty >= 0; ty--)
+		{
+			int idx = ty * tmw + tx;
+			if (idx >= 0 && idx < types.Length && (types[idx] & 0x1002) != 0)
+				return ty * size;
+		}
+		return System.Math.Max(size, pxh - size);
+	}
+
 	public static int tileAt(int x, int y)
 	{
-		try
-		{
-			return maps[y * tmw + x];
-		}
-		catch (Exception)
-		{
-			return 1000;
-		}
+		if (maps == null || tmw <= 0 || tmh <= 0 || x < 0 || x >= tmw || y < 0 || y >= tmh)
+			return 0;
+		int idx = y * tmw + x;
+		if (idx < 0 || idx >= maps.Length)
+			return 0;
+		return maps[idx];
 	}
 
 	public static int tileTypeAt(int x, int y)
 	{
-		try
-		{
-			return types[y * tmw + x];
-		}
-		catch (Exception)
-		{
-			return 1000;
-		}
+		if (types == null || tmw <= 0 || tmh <= 0)
+			return T_TOP | T_SOLIDGROUND;
+		if (x < 0)
+			return T_RIGHT;
+		if (x >= tmw)
+			return T_LEFT;
+		if (y < 0)
+			return T_EMPTY;
+		if (y >= tmh)
+			return T_TOP | T_SOLIDGROUND;
+		int idx = y * tmw + x;
+		if (idx < 0 || idx >= types.Length)
+			return T_TOP | T_SOLIDGROUND;
+		return types[idx];
 	}
 
 	public static int tileTypeAtPixel(int px, int py)
 	{
-		try
-		{
-			return types[py / size * tmw + px / size];
-		}
-		catch (Exception)
-		{
-			return 1000;
-		}
+		if (size <= 0 || types == null || tmw <= 0 || tmh <= 0)
+			return T_TOP | T_SOLIDGROUND;
+		if (px < 0)
+			return T_RIGHT;
+		if (py < 0)
+			return T_EMPTY;
+		int tx = px / size;
+		int ty = py / size;
+		return tileTypeAt(tx, ty);
 	}
 
 	public static bool tileTypeAt(int px, int py, int t)
 	{
-		try
-		{
-			return (types[py / size * tmw + px / size] & t) == t;
-		}
-		catch (Exception)
-		{
-			return false;
-		}
+		if (size <= 0 || types == null || tmw <= 0 || tmh <= 0)
+			return (t & (T_TOP | T_SOLIDGROUND)) != 0;
+		return (tileTypeAtPixel(px, py) & t) == t;
 	}
 
 	public static void setTileTypeAtPixel(int px, int py, int t)
 	{
-		types[py / size * tmw + px / size] |= t;
+		if (size <= 0 || types == null || tmw <= 0 || tmh <= 0 || px < 0 || py < 0)
+			return;
+		int tx = px / size;
+		int ty = py / size;
+		if (tx >= tmw || ty >= tmh)
+			return;
+		int idx = ty * tmw + tx;
+		if (idx >= 0 && idx < types.Length)
+			types[idx] |= t;
 	}
 
 	public static void setTileTypeAt(int x, int y, int t)
 	{
-		types[y * tmw + x] = t;
+		if (types == null || tmw <= 0 || tmh <= 0 || x < 0 || x >= tmw || y < 0 || y >= tmh)
+			return;
+		int idx = y * tmw + x;
+		if (idx >= 0 && idx < types.Length)
+			types[idx] = t;
 	}
 
 	public static void killTileTypeAt(int px, int py, int t)
 	{
-		types[py / size * tmw + px / size] &= ~t;
+		if (size <= 0 || types == null || tmw <= 0 || tmh <= 0 || px < 0 || py < 0)
+			return;
+		int tx = px / size;
+		int ty = py / size;
+		if (tx >= tmw || ty >= tmh)
+			return;
+		int idx = ty * tmw + tx;
+		if (idx >= 0 && idx < types.Length)
+			types[idx] &= ~t;
 	}
 
 	public static int tileYofPixel(int py)

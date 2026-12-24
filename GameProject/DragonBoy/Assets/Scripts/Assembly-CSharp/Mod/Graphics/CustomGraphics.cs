@@ -144,16 +144,7 @@ namespace Mod.Graphics
         {
             if (x1 == x2 && y1 == y2)
                 return;
-            string key = $"texture_drawline_{color.r}_{color.g}_{color.b}_{color.a}_{thickness}";
-            if (!cachedTextures.TryGetValue(key, out Texture2D texture2D) || texture2D == null)
-            {
-                texture2D = new Texture2D(thickness, thickness);
-                for (int i = 0; i < thickness; i++)
-                    for (int j = 0; j < thickness; j++)
-                        texture2D.SetPixel(i, j, color);
-                texture2D.Apply();
-                cachedTextures[key] = texture2D;
-            }
+            Texture2D texture2D = mGraphics.GetSolidTexture(color.r, color.g, color.b, color.a);
             Vector2 vector = new Vector2(x1, y1);
             Vector2 vector3 = new Vector2(x2, y2) - vector;
             float angle = Mathf.Rad2Deg * Mathf.Atan(vector3.y / vector3.x);
@@ -332,9 +323,7 @@ namespace Mod.Graphics
             }
             if (w < 0 || h < 0)
                 return;
-            Texture2D texture2D = new Texture2D(1, 1);
-            texture2D.SetPixel(0, 0, color);
-            texture2D.Apply();
+            Texture2D texture2D = mGraphics.GetSolidTexture(color.r, color.g, color.b, color.a);
             GUI.DrawTexture(new Rect(x, y, w, h), texture2D);
         }
 
@@ -477,13 +466,22 @@ namespace Mod.Graphics
 
         internal static Texture2D Resize(Texture2D texture2D, int width, int height)
         {
-            RenderTexture rt = new RenderTexture(width, height, 24);
-            RenderTexture.active = rt;
-            UnityEngine.Graphics.Blit(texture2D, rt);
-            Texture2D result = new Texture2D(width, height);
-            result.ReadPixels(new Rect(0f, 0f, width, height), 0, 0);
-            result.Apply();
-            return result;
+            RenderTexture rt = RenderTexture.GetTemporary(width, height, 24);
+            RenderTexture prev = RenderTexture.active;
+            try
+            {
+                RenderTexture.active = rt;
+                UnityEngine.Graphics.Blit(texture2D, rt);
+                Texture2D result = new Texture2D(width, height);
+                result.ReadPixels(new Rect(0f, 0f, width, height), 0, 0);
+                result.Apply();
+                return result;
+            }
+            finally
+            {
+                RenderTexture.active = prev;
+                RenderTexture.ReleaseTemporary(rt);
+            }
         }
 
         internal static void DrawOutline(Rect r, string t, GUIStyle style, int strength, Color outlineColor)

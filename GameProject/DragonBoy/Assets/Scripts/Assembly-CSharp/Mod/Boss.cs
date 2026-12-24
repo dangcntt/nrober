@@ -54,6 +54,34 @@ namespace Mod
 
         static GUIStyle collapsedStyle;
 
+        static GUIStyle cachedRowStyle;
+
+        static GUIStyle cachedTitleStyle;
+
+        static int cachedStyleZoom = -1;
+
+        static void EnsureBossStyles()
+        {
+            if (cachedRowStyle != null && cachedTitleStyle != null && cachedStyleZoom == mGraphics.zoomLevel)
+                return;
+            cachedStyleZoom = mGraphics.zoomLevel;
+            cachedRowStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.UpperRight,
+                fontSize = 6 * mGraphics.zoomLevel,
+                fontStyle = FontStyle.Bold,
+                richText = true,
+            };
+            cachedTitleStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 7 * mGraphics.zoomLevel,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.UpperRight,
+                richText = true
+            };
+            cachedTitleStyle.normal.textColor = Color.white;
+        }
+
         static int listBossWidth = 0;
 
         static int titleWidth;
@@ -392,25 +420,15 @@ namespace Mod
             if (listBosses.Count > MAX_BOSS_DISPLAY)
                 start = listBosses.Count - MAX_BOSS_DISPLAY;
             offset = Mathf.Clamp(offset, 0, Math.Max(0, listBosses.Count - MAX_BOSS_DISPLAY));
-            GUIStyle[] styles = new GUIStyle[MAX_BOSS_DISPLAY];
+            EnsureBossStyles();
             for (int i = start - offset; i < listBosses.Count - offset; i++)
             {
                 if (i < 0 || i >= listBosses.Count)
                     continue;
-                int slot = i - start + offset;
-                if (slot < 0 || slot >= styles.Length)
-                    continue;
-                styles[slot] = new GUIStyle(GUI.skin.label)
-                {
-                    alignment = TextAnchor.UpperRight,
-                    fontSize = 6 * mGraphics.zoomLevel,
-                    fontStyle = FontStyle.Bold,
-                    richText = true,
-                };
                 Boss boss = listBosses[i];
                 if (boss == null)
                     continue;
-                int length = Utils.getWidth(styles[slot], $"{i + 1}. {boss}");
+                int length = Utils.getWidth(cachedRowStyle, $"{i + 1}. {boss}");
                 maxLength = Math.Max(length, maxLength);
             }
             FillBackground(g);
@@ -420,7 +438,7 @@ namespace Mod
                 if (i < 0 || i >= listBosses.Count)
                     continue;
                 int slot = i - start + offset;
-                if (slot < 0 || slot >= styles.Length)
+                if (slot < 0 || slot >= MAX_BOSS_DISPLAY)
                     continue;
                 Boss boss = listBosses[i];
                 if (boss == null)
@@ -434,7 +452,7 @@ namespace Mod
                 g.fillRect(xDraw, yDraw + 1, maxLength, 7);
                 if (GameCanvas.isMouseFocus(xDraw, yDraw, maxLength, 7))
                     CustomGraphics.fillRect(xDraw + 1, yDraw + 7, (maxLength - 2) * mGraphics.zoomLevel + 2, 1, Color.white);
-                g.drawString($"{i + 1}. {boss.ToString(true)}", -(x + offsetX), mGraphics.zoomLevel - 3 + yDraw, styles[slot]);
+                g.drawString($"{i + 1}. {boss.ToString(true)}", -(x + offsetX), mGraphics.zoomLevel - 3 + yDraw, cachedRowStyle);
             }
         }
 
@@ -464,23 +482,16 @@ namespace Mod
                 scrollBarWidth = 0;
             int w = maxLength + 5 + (scrollBarWidth > 0 ? (scrollBarWidth + 2) : 0);
             int h = distanceBetweenLines * Math.Min(MAX_BOSS_DISPLAY, listBosses.Count) + 7;
-            GUIStyle style = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 7 * mGraphics.zoomLevel,
-                fontStyle = FontStyle.Bold,
-                alignment = TextAnchor.UpperRight,
-                richText = true
-            };
-            style.normal.textColor = Color.white;
-            titleWidth = Utils.getWidth(style, LIST_BOSS);
+            EnsureBossStyles();
+            titleWidth = Utils.getWidth(cachedTitleStyle, LIST_BOSS);
             g.setColor(new Color(.2f, .2f, .2f, .7f));
             g.fillRect(GameCanvas.w - (x + offsetX) - titleWidth + scrollBarWidth, y - distanceBetweenLines, titleWidth, 8);
             if (GameCanvas.isMouseFocus(GameCanvas.w - (x + offsetX) - titleWidth + scrollBarWidth, y - distanceBetweenLines, titleWidth, 8))
             {
-                g.setColor(style.normal.textColor);
+                g.setColor(cachedTitleStyle.normal.textColor);
                 g.fillRect(GameCanvas.w - (x + offsetX) - titleWidth + scrollBarWidth, y - 1, titleWidth - 1, 1);
             }
-            g.drawString(LIST_BOSS, -(x + offsetX) + scrollBarWidth, y - distanceBetweenLines - 2, style);
+            g.drawString(LIST_BOSS, -(x + offsetX) + scrollBarWidth, y - distanceBetweenLines - 2, cachedTitleStyle);
             getCollapseButton(out int collapseButtonX, out int collapseButtonY);
             g.drawRegion(Mob.imgHP, 0, 18, 9, 6, (isCollapsed ? 5 : 4), collapseButtonX, collapseButtonY, 0);
             if (isCollapsed || listBosses.Count <= 0)

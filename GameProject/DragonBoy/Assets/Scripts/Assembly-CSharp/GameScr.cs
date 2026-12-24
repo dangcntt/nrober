@@ -1950,7 +1950,7 @@ public class GameScr : mScreen, IChatable
 
 	internal static void updateCamera()
 	{
-		if (isPaintOther)
+		if (isPaintOther || TileMap.size <= 0 || TileMap.tmw <= 0 || TileMap.tmh <= 0 || Char.myCharz() == null)
 			return;
 		if (cmx != cmtoX || cmy != cmtoY)
 		{
@@ -1981,14 +1981,16 @@ public class GameScr : mScreen, IChatable
 		if (gssx > TileMap.tmw)
 			gssx = TileMap.tmw;
 		gssy = cmy / TileMap.size;
+		if (gssy < 0)
+			gssy = 0;
 		gssxe = gssx + gssw;
 		gssye = gssy + gssh;
 		if (gssxe > TileMap.tmw)
 			gssxe = TileMap.tmw;
-		if (gssy < 0)
-			gssy = 0;
 		if (gssye > TileMap.tmh - 1)
 			gssye = TileMap.tmh - 1;
+		if (gssye < 0)
+			gssye = 0;
 		TileMap.gssx = (Char.myCharz().cx - 2 * gW) / TileMap.size;
 		if (TileMap.gssx < 0)
 			TileMap.gssx = 0;
@@ -1997,6 +1999,8 @@ public class GameScr : mScreen, IChatable
 		{
 			TileMap.gssxe = TileMap.tmw;
 			TileMap.gssx = TileMap.gssxe - TileMap.countx;
+			if (TileMap.gssx < 0)
+				TileMap.gssx = 0;
 		}
 		TileMap.gssy = (Char.myCharz().cy - 2 * gH) / TileMap.size;
 		if (TileMap.gssy < 0)
@@ -2006,6 +2010,8 @@ public class GameScr : mScreen, IChatable
 		{
 			TileMap.gssye = TileMap.tmh;
 			TileMap.gssy = TileMap.gssye - TileMap.county;
+			if (TileMap.gssy < 0)
+				TileMap.gssy = 0;
 		}
 		scrMain.updatecm();
 		scrInfo.updatecm();

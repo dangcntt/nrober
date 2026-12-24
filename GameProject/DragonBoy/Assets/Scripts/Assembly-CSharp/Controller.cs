@@ -2330,8 +2330,10 @@ public class Controller : IMessageHandler
 			case 11:
 			{
 				GameCanvas.debug("SA9", 2);
-				int num10 = msg.reader().readByte();
+				int num10 = msg.reader().readUnsignedByte();
 				sbyte b5 = msg.reader().readByte();
+				if (Mob.arrMobTemplate == null || num10 < 0 || num10 >= Mob.arrMobTemplate.Length || Mob.arrMobTemplate[num10] == null || Mob.arrMobTemplate[num10].data == null)
+					break;
 				if (b5 != 0)
 					Mob.arrMobTemplate[num10].data.readDataNewBoss(NinjaUtil.readByteArray(msg), b5);
 				else
@@ -4141,11 +4143,11 @@ public class Controller : IMessageHandler
 				}
 			}
 		}
-		Mob.arrMobTemplate = new MobTemplate[d.readByte()];
-		for (sbyte b2 = 0; b2 < Mob.arrMobTemplate.Length; b2++)
+		Mob.arrMobTemplate = new MobTemplate[d.readUnsignedByte()];
+		for (int b2 = 0; b2 < Mob.arrMobTemplate.Length; b2++)
 		{
 			Mob.arrMobTemplate[b2] = new MobTemplate();
-			Mob.arrMobTemplate[b2].mobTemplateId = b2;
+			Mob.arrMobTemplate[b2].mobTemplateId = (sbyte)b2;
 			Mob.arrMobTemplate[b2].type = d.readByte();
 			Mob.arrMobTemplate[b2].name = d.readUTF();
 			Mob.arrMobTemplate[b2].hp = d.readInt();
@@ -4280,8 +4282,20 @@ public class Controller : IMessageHandler
 		GameScr.loadCamera(false, (teleport3 != 1) ? (-1) : Char.myCharz().cx, (teleport3 == 0) ? (-1) : 0);
 		Res.outz("LOAD GAMESCR 2");
 		Char.myCharz().cvx = 0;
+		Char.myCharz().cvy = 0;
+		Char.myCharz().cp1 = 0;
+		Char.myCharz().cp2 = 0;
+		Char.myCharz().cp3 = 0;
+		Char.myCharz().delayFall = 0;
+		Char.myCharz().cyStartFall = 0;
+		Char.myCharz().vMovePoints.removeAllElements();
 		Char.myCharz().statusMe = 4;
 		Char.myCharz().currentMovePoint = null;
+		if (TileMap.pxw > 32 && TileMap.pxh > TileMap.size)
+		{
+			Char.myCharz().cx = Mathf.Clamp(Char.myCharz().cx, 16, TileMap.pxw - 16);
+			Char.myCharz().cy = Mathf.Clamp(Char.myCharz().cy, 0, TileMap.pxh - TileMap.size);
+		}
 		Char.myCharz().mobFocus = null;
 		Char.myCharz().charFocus = null;
 		Char.myCharz().npcFocus = null;
@@ -4342,18 +4356,39 @@ public class Controller : IMessageHandler
 
 	public void loadInfoMap(Message msg)
 	{
+		if (msg == null)
+			return;
 		try
 		{
 			if (mGraphics.zoomLevel == 1)
 				SmallImage.clearHastable();
-			Char.myCharz().cx = (Char.myCharz().cxSend = (Char.myCharz().cxFocus = msg.reader().readShort()));
-			Char.myCharz().cy = (Char.myCharz().cySend = (Char.myCharz().cyFocus = msg.reader().readShort()));
+			int spawnX = msg.reader().readShort();
+			int spawnY = msg.reader().readShort();
+			if (TileMap.tmw > 0 && TileMap.tmh > 0 && TileMap.size > 0)
+			{
+				TileMap.pxw = TileMap.tmw * TileMap.size;
+				TileMap.pxh = TileMap.tmh * TileMap.size;
+				if (TileMap.pxw > 32)
+					spawnX = Mathf.Clamp(spawnX, 16, TileMap.pxw - 16);
+				if (TileMap.pxh > TileMap.size)
+					spawnY = Mathf.Clamp(spawnY, 0, TileMap.pxh - TileMap.size);
+			}
+			Char.myCharz().cx = (Char.myCharz().cxSend = (Char.myCharz().cxFocus = spawnX));
+			Char.myCharz().cy = (Char.myCharz().cySend = (Char.myCharz().cyFocus = spawnY));
 			Char.myCharz().xSd = Char.myCharz().cx;
 			Char.myCharz().ySd = Char.myCharz().cy;
+			Char.myCharz().cvx = 0;
+			Char.myCharz().cvy = 0;
+			Char.myCharz().cp1 = 0;
+			Char.myCharz().cp2 = 0;
+			Char.myCharz().delayFall = 0;
+			Char.myCharz().cyStartFall = 0;
+			Char.myCharz().currentMovePoint = null;
+			Char.myCharz().vMovePoints.removeAllElements();
 			Res.outz("head= " + Char.myCharz().head + " body= " + Char.myCharz().body + " left= " + Char.myCharz().leg + " x= " + Char.myCharz().cx + " y= " + Char.myCharz().cy + " chung toc= " + Char.myCharz().cgender);
 			if (Char.myCharz().cx >= 0 && Char.myCharz().cx <= 100)
 				Char.myCharz().cdir = 1;
-			else if (Char.myCharz().cx >= TileMap.tmw - 100 && Char.myCharz().cx <= TileMap.tmw)
+			else if (TileMap.pxw > 0 && Char.myCharz().cx >= TileMap.pxw - 100 && Char.myCharz().cx <= TileMap.pxw)
 			{
 				Char.myCharz().cdir = -1;
 			}
@@ -4894,8 +4929,8 @@ public class Controller : IMessageHandler
 					TileMap.types = null;
 					mSystem.gcc();
 					GameCanvas.debug("SA99", 2);
-					TileMap.tmw = msg.reader().readByte();
-					TileMap.tmh = msg.reader().readByte();
+					TileMap.tmw = msg.reader().readUnsignedByte();
+					TileMap.tmh = msg.reader().readUnsignedByte();
 					TileMap.maps = new int[TileMap.tmw * TileMap.tmh];
 					Res.err("   M apsize= " + TileMap.tmw * TileMap.tmh);
 					for (int i = 0; i < TileMap.maps.Length; i++)
@@ -4906,24 +4941,35 @@ public class Controller : IMessageHandler
 						TileMap.maps[i] = (ushort)num;
 					}
 					TileMap.types = new int[TileMap.maps.Length];
-					msg = messWait;
-					loadInfoMap(msg);
-					try
+					Message waitMsg = messWait;
+					messWait = null;
+					if (waitMsg != null)
 					{
-						TileMap.isMapDouble = ((msg.reader().readByte() != 0) ? true : false);
-					}
-					catch (Exception ex)
-					{
-						Res.err(" 1 LOI TAI CASE REQUEST_MAPTEMPLATE " + ex.ToString());
+						try
+						{
+							loadInfoMap(waitMsg);
+							try
+							{
+								TileMap.isMapDouble = ((waitMsg.reader().readByte() != 0) ? true : false);
+							}
+							catch (Exception ex)
+							{
+								Res.err(" 1 LOI TAI CASE REQUEST_MAPTEMPLATE " + ex.ToString());
+							}
+						}
+						finally
+						{
+							waitMsg.cleanup();
+						}
 					}
 				}
 				catch (Exception ex2)
 				{
 					Res.err("2 LOI TAI CASE REQUEST_MAPTEMPLATE " + ex2.ToString());
 				}
-				msg.cleanup();
-				messWait.cleanup();
-				msg = (messWait = null);
+				msg?.cleanup();
+				messWait?.cleanup();
+				messWait = null;
 				GameScr.gI().switchToMe();
 				break;
 			case 12:

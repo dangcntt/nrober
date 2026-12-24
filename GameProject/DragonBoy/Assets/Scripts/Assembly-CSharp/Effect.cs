@@ -205,7 +205,8 @@ public class Effect
 			addEffData(effectData);
 			if (lastEff.size() > 20)
 			{
-				removeEffData(int.Parse((string)lastEff.elementAt(0)));
+				if (int.TryParse((string)lastEff.elementAt(0), out int oldEffId))
+					removeEffData(oldEffId);
 				lastEff.removeElementAt(0);
 			}
 			lastEff.addElement(effId + string.Empty);
@@ -268,8 +269,9 @@ public class Effect
 
 	public void paintUnderBackground(mGraphics g, int xLayer, int yLayer)
 	{
-		if (isPaintz() && getEffDataById(effId).img != null)
-			getEffDataById(effId).paintFrame(g, currFrame, x + xLayer, y + yLayer, trans, layer);
+		EffectData effData = getEffDataById(effId);
+		if (isPaintz() && effData != null && effData.img != null)
+			effData.paintFrame(g, currFrame, x + xLayer, y + yLayer, trans, layer);
 	}
 
 	public void getFrameKhangia()
@@ -310,12 +312,20 @@ public class Effect
 				getFrameKhangia();
 			else
 			{
-				if (getEffDataById(effId) == null || getEffDataById(effId).img == null)
+				EffectData effData = getEffDataById(effId);
+				if (effData == null || effData.img == null)
 					return;
 				if (typeEff == 5)
-					data = getEffDataById(effId).get(c.statusMe);
+				{
+					if (c == null)
+					{
+						EffecMn.vEff.removeElement(this);
+						return;
+					}
+					data = effData.get(c.statusMe);
+				}
 				else
-					data = getEffDataById(effId).get();
+					data = effData.get();
 				if (data != null)
 				{
 					if (!isGetTime)
@@ -330,6 +340,11 @@ public class Effect
 					switch (typeEff)
 					{
 					case 4:
+						if (c == null)
+						{
+							EffecMn.vEff.removeElement(this);
+							return;
+						}
 						x = c.cx;
 						y = c.cy;
 						if (t < data.Length)

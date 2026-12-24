@@ -169,7 +169,7 @@ namespace Mod.PickMob
         [ChatCommand("anhat")]
         internal static void ToggleAutoPickUpItems()
         {
-            SetAutoPickItems(IsAutoPickItems);
+            SetAutoPickItems(!IsAutoPickItems);
             GameScr.info1.addInfo(Strings.autoPickItemTitle + ": " + Strings.OnOffStatus(IsAutoPickItems), 0);
         }
 

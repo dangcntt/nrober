@@ -244,8 +244,15 @@ namespace Mod.Xmap
 
         internal static void NextMapPosition(MapNext mapNext)
         {
+            if (mapNext.info == null || mapNext.info.Length < 2 || Char.isLoadingMap)
+                return;
             var xPos = mapNext.info[0];
             var yPos = mapNext.info[1];
+            if (TileMap.pxw > 32 && TileMap.pxh > TileMap.size)
+            {
+                xPos = Math.Max(16, Math.Min(xPos, TileMap.pxw - 16));
+                yPos = Math.Max(0, Math.Min(yPos, TileMap.pxh - TileMap.size));
+            }
             MoveMyChar(xPos, yPos);
             if (Utils.Distance(Char.myCharz().cx, Char.myCharz().cy, xPos, yPos) <= TileMap.size)
             {
@@ -263,6 +270,13 @@ namespace Mod.Xmap
 
         static void MoveMyChar(int x, int y)
         {
+            if (Char.isLoadingMap || TileMap.size <= 0)
+                return;
+            if (TileMap.pxw > 32 && TileMap.pxh > TileMap.size)
+            {
+                x = Math.Max(16, Math.Min(x, TileMap.pxw - 16));
+                y = Math.Max(0, Math.Min(y, TileMap.pxh - TileMap.size));
+            }
             if (isXmapAStar)
             {
                 if (isMovingMyChar)
@@ -334,6 +348,8 @@ namespace Mod.Xmap
 
         static void ChangeMap(Waypoint waypoint)
         {
+            if (waypoint == null || Char.isLoadingMap || TileMap.size <= 0)
+                return;
             if (isXmapAStar)
             {
                 if (isChangingMap)

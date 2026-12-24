@@ -32,7 +32,7 @@ namespace Mod.PickMob
 
             Char myChar = Char.myCharz();
 
-            if (myChar.statusMe == 14 || myChar.cHP <= 0)
+            if (myChar == null || Char.isLoadingMap || myChar.statusMe == 14 || myChar.cHP <= 0)
                 return;
 
             //if (myChar.cHP <= myChar.cHPFull * Pk9rPickMob.HpBuff / 100 || myChar.cMP <= myChar.cMPFull * Pk9rPickMob.MpBuff / 100) GameScr.gI().doUseHP();
@@ -43,20 +43,27 @@ namespace Mod.PickMob
             {
                 if (TileMap.mapID == Char.myCharz().cgender + 21)
                 {
-                    if (GameScr.vItemMap.size() > 0)
+                    if (GameScr.vItemMap != null && GameScr.vItemMap.size() > 0)
                     {
-                        Service.gI().pickItem(((ItemMap)GameScr.vItemMap.elementAt(0)).itemMapID);
+                        ItemMap firstItem = (ItemMap)GameScr.vItemMap.elementAt(0);
+                        if (firstItem != null)
+                            Service.gI().pickItem(firstItem.itemMapID);
                         return;
                     }
                 }
                 if (IsPickingItems)
                 {
-                    if (IndexItemPick >= ItemPicks.Count)
+                    if (IndexItemPick < 0 || IndexItemPick >= ItemPicks.Count)
                     {
                         IsPickingItems = false;
                         return;
                     }
                     ItemMap itemMap = ItemPicks[IndexItemPick];
+                    if (itemMap == null || itemMap.template == null)
+                    {
+                        IndexItemPick++;
+                        return;
+                    }
                     switch (GetTpyePickItem(itemMap))
                     {
                         case TypePickItem.PickItemTDLT:
@@ -139,7 +146,7 @@ namespace Mod.PickMob
                                     Service.gI().selectSkill(skill.template.id);
                                     Char.myCharz().myskill = skill;
                                 }
-                                if (mobFocus.getTemplate().type == MonsterType.Fly)
+                                if (mobFocus.getTemplate() != null && mobFocus.getTemplate().type == MonsterType.Fly)
                                 {
                                     if (Math.Abs(Char.myCharz().cx - mobFocus.x) > 70)
                                         Move(mobFocus.x, Utils.GetYGround(mobFocus.x));
@@ -153,7 +160,7 @@ namespace Mod.PickMob
                                 }
                                 else
                                     Move(mobFocus.xFirst, mobFocus.yFirst);
-                                if (Utils.Distance(Char.myCharz(), mobFocus) <= 50 || (mobFocus.getTemplate().type == MonsterType.Fly && Math.Abs(Char.myCharz().cx - mobFocus.x) <= 70))
+                                if (Utils.Distance(Char.myCharz(), mobFocus) <= 50 || (mobFocus.getTemplate() != null && mobFocus.getTemplate().type == MonsterType.Fly && Math.Abs(Char.myCharz().cx - mobFocus.x) <= 70))
                                 {
                                     if (mSystem.currentTimeMillis() - skill.lastTimeUseThisSkill > skill.coolDown + 100L)
                                     {
@@ -238,6 +245,8 @@ namespace Mod.PickMob
 
         private static bool FilterItemPick(ItemMap itemMap)
         {
+            if (itemMap == null || itemMap.template == null)
+                return false;
             if (Pk9rPickMob.IdItemPicks.Count != 0 && !Pk9rPickMob.IdItemPicks.Contains(itemMap.template.id))
                 return false;
 

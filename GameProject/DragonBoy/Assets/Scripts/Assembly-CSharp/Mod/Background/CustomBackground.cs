@@ -328,10 +328,13 @@ namespace Mod.Background
                         overrideScaleMode.Add(data[0], Enum.Parse<ScaleMode>(data[1]));
                     }
                 }
-                foreach (string path in Utils.LoadDataString("custom_bg_paths").Split('|'))
+                if (Utils.TryLoadDataString("custom_bg_paths", out string bgPaths))
                 {
-                    if (!string.IsNullOrEmpty(path))
-                        customBgs.Add(path, null);
+                    foreach (string path in bgPaths.Split('|'))
+                    {
+                        if (!string.IsNullOrEmpty(path))
+                            customBgs.Add(path, null);
+                    }
                 }
                 isAllBgsLoaded = false;
                 Utils.TryLoadDataBool("custom_bg_change", out isChangeBg);

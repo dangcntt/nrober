@@ -13,6 +13,8 @@ namespace Mod.Auto
             var vMob = new MyVector();
             var vChar = new MyVector();
             var myChar = Char.myCharz();
+            if (myChar == null || Char.isLoadingMap)
+                return;
             if (myChar.mobFocus != null)
                 vMob.addElement(myChar.mobFocus);
             else if (myChar.charFocus != null)
@@ -20,6 +22,8 @@ namespace Mod.Auto
             if (vMob.size() > 0 || vChar.size() > 0)
             {
                 var myskill = myChar.myskill;
+                if (myskill == null)
+                    return;
                 long currentTimeMillis = mSystem.currentTimeMillis();
 
                 if (currentTimeMillis - myskill.lastTimeUseThisSkill > myskill.coolDown)

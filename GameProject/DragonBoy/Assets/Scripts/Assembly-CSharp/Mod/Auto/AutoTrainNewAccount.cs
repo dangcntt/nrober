@@ -43,7 +43,7 @@ namespace Mod.Auto
 
         internal static void Update()
         {
-            if (!isEnabled)
+            if (!isEnabled || Char.myCharz() == null || Char.myCharz().taskMaint == null || Char.isLoadingMap || Time.timeScale <= 0f)
                 return;
             try
             {
@@ -122,7 +122,7 @@ namespace Mod.Auto
                     if (GameCanvas.menu.showMenu)
                         GameCanvas.menu.doCloseMenu();
                 }
-                if (!isNhapCodeTanThu && !isHarvestingPean && !isPicking && GameCanvas.gameTick % (30 * (int)Time.timeScale) == 0 && Char.myCharz().cHP > 1 && !GameScr.gI().isBagFull() && Char.myCharz().taskMaint.taskId <= 11)
+                if (!isNhapCodeTanThu && !isHarvestingPean && !isPicking && (int)Time.timeScale > 0 && GameCanvas.gameTick % (30 * (int)Time.timeScale) == 0 && Char.myCharz().cHP > 1 && !GameScr.gI().isBagFull() && Char.myCharz().taskMaint.taskId <= 11)
                     AutoNV();
                 if (Char.myCharz().taskMaint.taskId > 3 && Char.myCharz().taskMaint.taskId <= 11)
                     AutoPoint();
@@ -164,7 +164,7 @@ namespace Mod.Auto
             for (int i = GameScr.vItemMap.size() - 1; i >= 0; i--)
             {
                 ItemMap itemMap = (ItemMap)GameScr.vItemMap.elementAt(i);
-                if (itemMap == null)
+                if (itemMap == null || itemMap.template == null)
                     continue;
                 int distance = Res.distance(Char.myCharz().cx, Char.myCharz().cy, itemMap.x, itemMap.y);
                 if (itemMap.playerId == Char.myCharz().charID || itemMap.playerId == -1 && distance <= 60 || itemMap.template.id == 74)
@@ -208,10 +208,10 @@ namespace Mod.Auto
         static void TanSat()
         {
             Skill mySkill = Char.myCharz().myskill;
-            if (isPicking || mSystem.currentTimeMillis() - mySkill.lastTimeUseThisSkill <= mySkill.coolDown + 100L)
+            if (isPicking || mySkill == null || mSystem.currentTimeMillis() - mySkill.lastTimeUseThisSkill <= mySkill.coolDown + 100L)
                 return;
             Mob mob = ClosestMob();
-            if (mob == null)
+            if (mob == null || mob.getTemplate() == null)
                 return;
             if (mSystem.currentTimeMillis() - lastTimeCheckTN > 3000)
             {

@@ -65,6 +65,8 @@ public class Main : MonoBehaviour
 
 	internal long timeup;
 
+	internal int lastNetUpdateFrame = -1;
+
 	internal bool isRun;
 
 	public static int waitTick;
@@ -119,20 +121,28 @@ public class Main : MonoBehaviour
 	{
 		if (count >= 10)
 		{
-			if (fps == 0)
-				timefps = mSystem.currentTimeMillis();
-			else if (mSystem.currentTimeMillis() - timefps > 1000)
+			bool isRepaint = Event.current != null && Event.current.type == EventType.Repaint;
+			if (isRepaint)
 			{
-				max = fps;
-				fps = 0;
-				timefps = mSystem.currentTimeMillis();
+				if (fps == 0)
+					timefps = mSystem.currentTimeMillis();
+				else if (mSystem.currentTimeMillis() - timefps > 1000)
+				{
+					max = fps;
+					fps = 0;
+					timefps = mSystem.currentTimeMillis();
+				}
+				fps++;
 			}
-			fps++;
 			if (!Mod.ModMenu.CyberModUI.ShouldBlockGameInput())
 				checkInput();
-			Session_ME.update();
-			Session_ME2.update();
-			if (Event.current.type == EventType.Repaint)
+			if (Time.frameCount != lastNetUpdateFrame)
+			{
+				lastNetUpdateFrame = Time.frameCount;
+				Session_ME.update();
+				Session_ME2.update();
+			}
+			if (isRepaint)
 			{
 				GameMidlet.gameCanvas.paint(g);
 				paintCount++;
@@ -265,8 +275,7 @@ public class Main : MonoBehaviour
 
 	internal void Update()
 	{
-		Res.outz("Some dummy code here");
-    }
+	}
 
 	internal void checkInput()
 	{

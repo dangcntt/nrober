@@ -519,12 +519,9 @@ public class GameCanvas : IActionListener
 				if (ServerListScreen.waitToLogin)
 					ServerListScreen.waitToLogin = false;
 			}
-			if (SmallImage.vt_images_watingDowload.size() > 0)
-			{
-				Small small = (Small)SmallImage.vt_images_watingDowload.elementAt(0);
+			Small small = SmallImage.DequeueIconDownload();
+			if (small != null)
 				Service.gI().requestIcon(small.id);
-				SmallImage.vt_images_watingDowload.removeElementAt(0);
-			}
 			if (Effect.dowloadEff.size() <= 0)
 				;
 		}

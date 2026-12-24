@@ -2,15 +2,22 @@ public class EffecMn
 {
 	public static MyVector vEff = new MyVector();
 
+	private const int MAX_ACTIVE_EFFECTS = 120;
+
 	public static void addEff(Effect me)
 	{
+		if (me == null)
+			return;
+		if (vEff.size() >= MAX_ACTIVE_EFFECTS)
+			vEff.removeElementAt(0);
 		vEff.addElement(me);
 	}
 
 	public static void removeEff(int id)
 	{
-		if (getEffById(id) != null)
-			vEff.removeElement(getEffById(id));
+		Effect eff = getEffById(id);
+		if (eff != null)
+			vEff.removeElement(eff);
 	}
 
 	public static Effect getEffById(int id)
@@ -18,7 +25,7 @@ public class EffecMn
 		for (int i = 0; i < vEff.size(); i++)
 		{
 			Effect effect = (Effect)vEff.elementAt(i);
-			if (effect.effId == id)
+			if (effect != null && effect.effId == id)
 				return effect;
 		}
 		return null;
@@ -28,8 +35,9 @@ public class EffecMn
 	{
 		for (int i = 0; i < vEff.size(); i++)
 		{
-			if (((Effect)vEff.elementAt(i)).layer == -layer)
-				((Effect)vEff.elementAt(i)).paintUnderBackground(g, x, y);
+			Effect effect = (Effect)vEff.elementAt(i);
+			if (effect != null && effect.layer == -layer)
+				effect.paintUnderBackground(g, x, y);
 		}
 	}
 
@@ -37,8 +45,9 @@ public class EffecMn
 	{
 		for (int i = 0; i < vEff.size(); i++)
 		{
-			if (((Effect)vEff.elementAt(i)).layer == 1)
-				((Effect)vEff.elementAt(i)).paint(g);
+			Effect effect = (Effect)vEff.elementAt(i);
+			if (effect != null && effect.layer == 1)
+				effect.paint(g);
 		}
 	}
 
@@ -46,8 +55,9 @@ public class EffecMn
 	{
 		for (int i = 0; i < vEff.size(); i++)
 		{
-			if (((Effect)vEff.elementAt(i)).layer == 2)
-				((Effect)vEff.elementAt(i)).paint(g);
+			Effect effect = (Effect)vEff.elementAt(i);
+			if (effect != null && effect.layer == 2)
+				effect.paint(g);
 		}
 	}
 
@@ -55,8 +65,9 @@ public class EffecMn
 	{
 		for (int i = 0; i < vEff.size(); i++)
 		{
-			if (((Effect)vEff.elementAt(i)).layer == 3)
-				((Effect)vEff.elementAt(i)).paint(g);
+			Effect effect = (Effect)vEff.elementAt(i);
+			if (effect != null && effect.layer == 3)
+				effect.paint(g);
 		}
 	}
 
@@ -64,16 +75,23 @@ public class EffecMn
 	{
 		for (int i = 0; i < vEff.size(); i++)
 		{
-			if (((Effect)vEff.elementAt(i)).layer == 4)
-				((Effect)vEff.elementAt(i)).paint(g);
+			Effect effect = (Effect)vEff.elementAt(i);
+			if (effect != null && effect.layer == 4)
+				effect.paint(g);
 		}
 	}
 
 	public static void update()
 	{
-		for (int i = 0; i < vEff.size(); i++)
+		for (int i = vEff.size() - 1; i >= 0; i--)
 		{
-			((Effect)vEff.elementAt(i)).update();
+			if (i >= vEff.size())
+				continue;
+			Effect effect = (Effect)vEff.elementAt(i);
+			if (effect != null)
+				effect.update();
+			else
+				vEff.removeElementAt(i);
 		}
 	}
 }

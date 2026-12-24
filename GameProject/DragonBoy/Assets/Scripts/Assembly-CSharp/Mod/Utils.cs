@@ -508,58 +508,59 @@ namespace Mod
 
         internal static bool IsMeInNRDMap() => TileMap.mapID >= 85 && TileMap.mapID <= 91;
 
+        private static string GetDataFilePath(string name, bool isCommon)
+        {
+            string path = isCommon ? dataPath : Path.Combine(Rms.GetiPhoneDocumentsPath(), "ModData");
+            return Path.Combine(path, name);
+        }
+
         internal static long LoadDataLong(string name, bool isCommon = true)
         {
-            string path = dataPath;
-            if (!isCommon)
-                path = Path.Combine(Rms.GetiPhoneDocumentsPath(), "ModData");
-            FileStream fileStream = new FileStream(Path.Combine(path, name), FileMode.Open);
-            byte[] array = new byte[8];
-            fileStream.Read(array, 0, array.Length);
-            fileStream.Close();
-            return BitConverter.ToInt64(array, 0);
+            using (FileStream fileStream = new FileStream(GetDataFilePath(name, isCommon), FileMode.Open, FileAccess.Read))
+            {
+                byte[] array = new byte[8];
+                fileStream.Read(array, 0, array.Length);
+                return BitConverter.ToInt64(array, 0);
+            }
         }
 
         internal static bool LoadDataBool(string name, bool isCommon = true)
         {
-            string path = dataPath;
-            if (!isCommon)
-                path = Path.Combine(Rms.GetiPhoneDocumentsPath(), "ModData");
-            FileStream fileStream = new FileStream(Path.Combine(path, name), FileMode.Open);
-            byte[] array = new byte[1];
-            fileStream.Read(array, 0, 1);
-            fileStream.Close();
-            return array[0] == 1;
+            using (FileStream fileStream = new FileStream(GetDataFilePath(name, isCommon), FileMode.Open, FileAccess.Read))
+            {
+                byte[] array = new byte[1];
+                fileStream.Read(array, 0, 1);
+                return array[0] == 1;
+            }
         }
 
         internal static string LoadDataString(string name, bool isCommon = true)
         {
-            string path = dataPath;
-            if (!isCommon)
-                path = Path.Combine(Rms.GetiPhoneDocumentsPath(), "ModData");
-            FileStream fileStream = new FileStream(Path.Combine(path, name), FileMode.Open);
-            StreamReader streamReader = new StreamReader(fileStream);
-            string result = streamReader.ReadToEnd();
-            streamReader.Close();
-            fileStream.Close();
-            return result;
+            using (FileStream fileStream = new FileStream(GetDataFilePath(name, isCommon), FileMode.Open, FileAccess.Read))
+            using (StreamReader streamReader = new StreamReader(fileStream))
+            {
+                return streamReader.ReadToEnd();
+            }
         }
 
         internal static double LoadDataDouble(string name, bool isCommon = true)
         {
-            string path = dataPath;
-            if (!isCommon)
-                path = Path.Combine(Rms.GetiPhoneDocumentsPath(), "ModData");
-            FileStream fileStream = new FileStream(Path.Combine(path, name), FileMode.Open);
-            byte[] array = new byte[8];
-            fileStream.Read(array, 0, array.Length);
-            fileStream.Close();
-            return BitConverter.ToDouble(array, 0);
+            using (FileStream fileStream = new FileStream(GetDataFilePath(name, isCommon), FileMode.Open, FileAccess.Read))
+            {
+                byte[] array = new byte[8];
+                fileStream.Read(array, 0, array.Length);
+                return BitConverter.ToDouble(array, 0);
+            }
         }
 
         internal static bool TryLoadDataLong(string name, out long value, bool isCommon = true)
         {
             value = default;
+            if (string.IsNullOrEmpty(name))
+                return false;
+            string fullPath = GetDataFilePath(name, isCommon);
+            if (!File.Exists(fullPath))
+                return false;
             try
             {
                 value = LoadDataLong(name, isCommon);
@@ -572,6 +573,11 @@ namespace Mod
         internal static bool TryLoadDataBool(string name, out bool value, bool isCommon = true)
         {
             value = default;
+            if (string.IsNullOrEmpty(name))
+                return false;
+            string fullPath = GetDataFilePath(name, isCommon);
+            if (!File.Exists(fullPath))
+                return false;
             try
             {
                 value = LoadDataBool(name, isCommon);
@@ -584,6 +590,11 @@ namespace Mod
         internal static bool TryLoadDataString(string name, out string value, bool isCommon = true)
         {
             value = default;
+            if (string.IsNullOrEmpty(name))
+                return false;
+            string fullPath = GetDataFilePath(name, isCommon);
+            if (!File.Exists(fullPath))
+                return false;
             try
             {
                 value = LoadDataString(name, isCommon);
@@ -596,6 +607,11 @@ namespace Mod
         internal static bool TryLoadDataDouble(string name, out double value, bool isCommon = true)
         {
             value = default;
+            if (string.IsNullOrEmpty(name))
+                return false;
+            string fullPath = GetDataFilePath(name, isCommon);
+            if (!File.Exists(fullPath))
+                return false;
             try
             {
                 value = LoadDataDouble(name, isCommon);

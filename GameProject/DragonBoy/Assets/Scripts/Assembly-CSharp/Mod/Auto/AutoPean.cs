@@ -42,7 +42,7 @@ namespace Mod.Auto
 
         internal static void Update()
         {
-            if (GameCanvas.gameTick % (60 * Time.timeScale) != 0)
+            if (Time.timeScale <= 0f || GameCanvas.gameTick % (60 * Time.timeScale) != 0)
                 return;
             HandleSenzuBeans();
         }
@@ -59,8 +59,8 @@ namespace Mod.Auto
 
         internal static void HarvestMagicTree()
         {
-            var magicTree = GameScr.gI().magicTree;
-            if (!Utils.IsMyCharHome() || magicTree.isUpdate || magicTree.isPeasEffect || magicTree.currPeas == 0)
+            var magicTree = GameScr.gI() != null ? GameScr.gI().magicTree : null;
+            if (magicTree == null || !Utils.IsMyCharHome() || magicTree.isUpdate || magicTree.isPeasEffect || magicTree.currPeas == 0)
                 return;
             Service.gI().openMenu(4);
             Service.gI().confirmMenu(4, 0);

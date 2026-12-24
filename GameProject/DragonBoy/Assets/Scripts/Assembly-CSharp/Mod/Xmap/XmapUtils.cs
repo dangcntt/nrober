@@ -17,26 +17,34 @@ namespace Mod.Xmap
 
         internal static int getX(sbyte type)
         {
+            if (TileMap.vGo == null)
+                return 0;
             for (int i = 0; i < TileMap.vGo.size(); i++)
             {
-                Waypoint waypoint = (Waypoint)TileMap.vGo.elementAt(i);
+                Waypoint waypoint = TileMap.vGo.elementAt(i) as Waypoint;
+                if (waypoint == null)
+                    continue;
                 if (waypoint.maxX < 60 && type == 0)
                     return 15;
                 if (waypoint.minX > TileMap.pxw - 60 && type == 2)
-                    return TileMap.pxw - 15;
+                    return Math.Max(15, TileMap.pxw - 15);
             }
             return 0;
         }
 
         internal static int getY(sbyte type)
         {
+            if (TileMap.vGo == null)
+                return 0;
             for (int i = 0; i < TileMap.vGo.size(); i++)
             {
-                Waypoint waypoint = (Waypoint)TileMap.vGo.elementAt(i);
+                Waypoint waypoint = TileMap.vGo.elementAt(i) as Waypoint;
+                if (waypoint == null)
+                    continue;
                 if (waypoint.maxX < 60 && type == 0)
-                    return waypoint.maxY;
+                    return Math.Max(0, Math.Min(waypoint.maxY, Math.Max(0, TileMap.pxh - TileMap.size)));
                 if (waypoint.minX > TileMap.pxw - 60 && type == 2)
-                    return waypoint.maxY;
+                    return Math.Max(0, Math.Min(waypoint.maxY, Math.Max(0, TileMap.pxh - TileMap.size)));
             }
             return 0;
         }

@@ -54,7 +54,7 @@ namespace Mod.Auto
 
         internal static void Update()
         {
-            if (Mode == AutoTrainPetMode.Disabled)
+            if (Mode == AutoTrainPetMode.Disabled || Char.myCharz() == null || Char.myPetz() == null || Char.isLoadingMap || Time.timeScale <= 0f)
                 return;
             if (isFirstTimeCheckPet)
             {
@@ -91,7 +91,10 @@ namespace Mod.Auto
                 {
                     if (GameCanvas.menu.showMenu)
                         GameCanvas.menu.doCloseMenu();
-                    if (GameScr.gI().magicTree.currPeas > 0)
+                    MagicTree tree = GameScr.gI() != null ? GameScr.gI().magicTree : null;
+                    if (tree == null)
+                        return;
+                    if (tree.currPeas > 0)
                     {
                         Service.gI().openMenu(4);
                         Service.gI().confirmMenu(4, 0);
@@ -99,12 +102,12 @@ namespace Mod.Auto
                     }
                     else
                         isMagicTreeOutOfPean = true;
-                    if (GameScr.gI().magicTree.isUpdateTree)
+                    if (tree.isUpdateTree)
                     {
                         lastTimeCheckMagicTree = mSystem.currentTimeMillis();
                         isMagicTreeUpgrading = true;
                     }
-                    if ((GameScr.gI().magicTree.isPeasEffect || GameScr.gI().magicTree.isUpdateTree || GameScr.gI().magicTree.currPeas == 0) && !XmapController.gI.IsActing)
+                    if ((tree.isPeasEffect || tree.isUpdateTree || tree.currPeas == 0) && !XmapController.gI.IsActing)
                         XmapController.start(mapZoneGoBack.Key);
                 }
                 if (TileMap.mapID == mapZoneGoBack.Key && !XmapController.gI.IsActing)
@@ -174,7 +177,7 @@ namespace Mod.Auto
 
         static void TeleToSafePos()
         {
-            if (!isPicking && (Char.myCharz().arrItemBody[5] == null || Char.myCharz().arrItemBody[5].template.id != 449))
+            if (!isPicking && (Char.myCharz().arrItemBody == null || Char.myCharz().arrItemBody.Length <= 5 || Char.myCharz().arrItemBody[5] == null || Char.myCharz().arrItemBody[5].template == null || Char.myCharz().arrItemBody[5].template.id != 449))
             {
                 Char myPet = GameScr.findCharInMap(-Char.myCharz().charID);
                 if (myPet == null)
@@ -204,29 +207,41 @@ namespace Mod.Auto
 
         static void AutoSkill()
         {
+            Char me = Char.myCharz();
+            Char pet = Char.myPetz();
+            if (me == null || pet == null || me.nClass == null || me.nClass.skillTemplates == null || me.nClass.skillTemplates.Length <= 2)
+                return;
             //auto skill 3
-            Skill skill3 = Char.myCharz().getSkill(Char.myCharz().nClass.skillTemplates[2]);
-            Skill skill1 = Char.myCharz().getSkill(Char.myCharz().nClass.skillTemplates[0]);
-            if (skill3 != null)
+            Skill skill3 = me.getSkill(me.nClass.skillTemplates[2]);
+            Skill skill1 = me.getSkill(me.nClass.skillTemplates[0]);
+            if (skill3 != null && skill3.template != null)
             {
                 if (skill3.point > 0 && mSystem.currentTimeMillis() - skill3.lastTimeUseThisSkill > skill3.coolDown)
                 {
-                    if ((Char.myPetz().cHP * 100 / Char.myPetz().cHPFull < 10 || Char.myPetz().cMP * 100 / Char.myPetz().cMPFull < 10 || Char.myCharz().cHP * 100 / Char.myCharz().cHPFull < 10 || Char.myCharz().cMP * 100 / Char.myCharz().cMPFull < 10) && Char.myCharz().cgender == 1 && skill3.manaUse < Char.myCharz().cMP)
+                    bool petLowHp = pet.cHPFull > 0 && pet.cHP * 100 / pet.cHPFull < 10;
+                    bool petLowMp = pet.cMPFull > 0 && pet.cMP * 100 / pet.cMPFull < 10;
+                    bool meLowHp = me.cHPFull > 0 && me.cHP * 100 / me.cHPFull < 10;
+                    bool meLowMp = me.cMPFull > 0 && me.cMP * 100 / me.cMPFull < 10;
+                    if ((petLowHp || petLowMp || meLowHp || meLowMp) && me.cgender == 1 && skill3.manaUse < me.cMP)
                     {
                         if (skill3.point > 1)
                             Utils.buffMe();
                         else
                         {
-                            MyVector vecPet = new MyVector();
-                            vecPet.addElement(GameScr.findCharInMap(-Char.myCharz().charID));
-                            Service.gI().selectSkill(skill3.template.id);
-                            Service.gI().sendPlayerAttack(new MyVector(), vecPet, 2);
-                            Service.gI().selectSkill(skill1.template.id);
+                            Char petInMap = GameScr.findCharInMap(-me.charID);
+                            if (petInMap != null && skill1 != null && skill1.template != null)
+                            {
+                                MyVector vecPet = new MyVector();
+                                vecPet.addElement(petInMap);
+                                Service.gI().selectSkill(skill3.template.id);
+                                Service.gI().sendPlayerAttack(new MyVector(), vecPet, 2);
+                                Service.gI().selectSkill(skill1.template.id);
+                            }
                         }
                         skill3.lastTimeUseThisSkill = mSystem.currentTimeMillis();
                         return;
                     }
-                    if ((Char.myCharz().cHP * 100 / Char.myCharz().cHPFull < 10 || Char.myCharz().cMP * 100 / Char.myCharz().cMPFull < 10) && Char.myCharz().cgender == 2)
+                    if ((meLowHp || meLowMp) && me.cgender == 2)
                     {
                         GameScr.gI().doUseSkillNotFocus(skill3);
                         isTTNL = true;
@@ -234,9 +249,9 @@ namespace Mod.Auto
                         return;
                     }
                 }
-                if (Char.myCharz().cgender == 2 && isTTNL && mSystem.currentTimeMillis() - skill3.lastTimeUseThisSkill > 10000)
+                if (me.cgender == 2 && isTTNL && mSystem.currentTimeMillis() - skill3.lastTimeUseThisSkill > 10000)
                 {
-                    Char.myCharz().myskill = skill1;
+                    me.myskill = skill1;
                     isTTNL = false;
                 }
             }

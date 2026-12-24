@@ -44,6 +44,8 @@ namespace Mod.Auto
             if (mSystem.currentTimeMillis() - lastTimeUpdate < 1000)
                 return;
             lastTimeUpdate = mSystem.currentTimeMillis();
+            if (Char.myCharz() == null || Char.isLoadingMap)
+                return;
             if (Char.myCharz().IsCharDead())
                 HandleDeath();
             else if (isGoingBack)
@@ -56,7 +58,7 @@ namespace Mod.Auto
             {
                 if (Char.myCharz().cHP <= 1)
                 {
-                    if (Char.myCharz().taskMaint.taskId > 2)
+                    if (Char.myCharz().taskMaint != null && Char.myCharz().taskMaint.taskId > 2)
                         Service.gI().pickItem(-1);
                     else
                         GameScr.gI().doUseHP();
@@ -71,7 +73,7 @@ namespace Mod.Auto
                 else 
                 {
                     Char.chatPopup = null;
-                    if (mode != GoBackMode.GoBackToWhereIDied && Char.myCharz().cx != goingBackTo.x || Char.myCharz().cy != goingBackTo.y)
+                    if (mode != GoBackMode.GoBackToWhereIDied && (Char.myCharz().cx != goingBackTo.x || Char.myCharz().cy != goingBackTo.y))
                         Utils.TeleportMyChar(goingBackTo.x, goingBackTo.y);
                     else
                         isGoingBack = false;

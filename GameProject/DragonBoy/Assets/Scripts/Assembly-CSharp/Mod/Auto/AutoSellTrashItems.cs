@@ -21,7 +21,7 @@ namespace Mod.Auto
 
         internal static void Update()
         {
-            if (!isEnabled)
+            if (!isEnabled || Char.myCharz() == null || Char.isLoadingMap || Char.myCharz().arrItemBag == null)
                 return;
             if (mSystem.currentTimeMillis() - lastTimeUpdate <= 750)
                 return;
@@ -93,7 +93,7 @@ namespace Mod.Auto
                 Utils.TeleportMyChar(94, 336);
             else if (Char.myCharz().cgender == 1 && Utils.Distance(Char.myCharz().cx, Char.myCharz().cy, 638, 336) > 15)
                 Utils.TeleportMyChar(638, 336);
-            else if (GameCanvas.panel.hasUse >= Char.myCharz().arrItemBox.Length)
+            else if (Char.myCharz().arrItemBox != null && GameCanvas.panel.hasUse >= Char.myCharz().arrItemBox.Length)
             {
                 GameCanvas.startOKDlg(Strings.autoSellTrashItemsBoxFull + '!');
                 //isEnabled = false;
@@ -261,8 +261,8 @@ namespace Mod.Auto
 
         static void ResumePickMob() => Pk9rPickMob.IsTanSat = lastPickMobState;
 
-        static bool ShouldMoveItemToChest(Item item) => item.IsWearableAndVip() || item.template.type == ItemTemplateType.FlyPlatform || item.template.type == ItemTemplateType.VIPFlyPlatform || item.template.type == ItemTemplateType.Backpack || item.template.type == ItemTemplateType.AvatarAndDisguise || item.template.type == ItemTemplateType.UpgradeStone || item.template.type == ItemTemplateType.DragonBall || item.template.type == ItemTemplateType.ConsumableBuffItem || (item.template.type == ItemTemplateType.Miscellaneous && item.template.id != 521);
-        static bool ShouldKeepItem(Item item) => ShouldMoveItemToChest(item) || item.template.type == ItemTemplateType.SenzuBean || item.template.id == 521;
+        static bool ShouldMoveItemToChest(Item item) => item != null && item.template != null && (item.IsWearableAndVip() || item.template.type == ItemTemplateType.FlyPlatform || item.template.type == ItemTemplateType.VIPFlyPlatform || item.template.type == ItemTemplateType.Backpack || item.template.type == ItemTemplateType.AvatarAndDisguise || item.template.type == ItemTemplateType.UpgradeStone || item.template.type == ItemTemplateType.DragonBall || item.template.type == ItemTemplateType.ConsumableBuffItem || (item.template.type == ItemTemplateType.Miscellaneous && item.template.id != 521));
+        static bool ShouldKeepItem(Item item) => item != null && item.template != null && (ShouldMoveItemToChest(item) || item.template.type == ItemTemplateType.SenzuBean || item.template.id == 521);
 
         internal static void SetState(bool value)
         {

@@ -270,7 +270,7 @@ public class BackgroudEffect
 				imgLacay = GameCanvas.loadImageRMS("/bg/tuyet.png");
 			if (typeEff == 15)
 			{
-				if (SmallImage.imgNew[11120] == null)
+				if (SmallImage.imgNew == null || 11120 >= SmallImage.imgNew.Length || SmallImage.imgNew[11120] == null)
 					SmallImage.createImage(11120);
 				PIXEL = 16;
 			}
@@ -516,7 +516,7 @@ public class BackgroudEffect
 		{
 			g.drawImage((i >= num / 2) ? water1 : water2, x[i], y[i] + yWater, 0);
 		}
-		if (id_water1 != 0 && water3 == null)
+		if (id_water1 != 0 && water3 == null && SmallImage.imgNew != null && id_water1 > 0 && id_water1 < SmallImage.imgNew.Length && SmallImage.imgNew[id_water1] != null)
 			water3 = SmallImage.imgNew[id_water1].img;
 		if (water3 != null)
 		{
@@ -633,11 +633,14 @@ public class BackgroudEffect
 					}
 					if (!activeEff[j])
 					{
-						for (int k = 0; k < Teleport.vTeleport.size(); k++)
+						if (Teleport.vTeleport != null)
 						{
-							Teleport teleport = (Teleport)Teleport.vTeleport.elementAt(k);
-							if (teleport != null && teleport.paintFire && x[j] < teleport.x + 80 && x[j] > teleport.x - 80 && y[j] < teleport.y + 80 && y[j] > teleport.y - 80)
-								x[j] += ((x[j] >= teleport.x) ? 10 : (-10));
+							for (int k = 0; k < Teleport.vTeleport.size(); k++)
+							{
+								Teleport teleport = (Teleport)Teleport.vTeleport.elementAt(k);
+								if (teleport != null && teleport.paintFire && x[j] < teleport.x + 80 && x[j] > teleport.x - 80 && y[j] < teleport.y + 80 && y[j] > teleport.y - 80)
+									x[j] += ((x[j] >= teleport.x) ? 10 : (-10));
+							}
 						}
 						y[j] += vy[j];
 						x[j] += vx[j];
@@ -768,7 +771,7 @@ public class BackgroudEffect
 			case 15:
 				if (typeEff == 15)
 				{
-					if (SmallImage.imgNew[11120] != null && SmallImage.imgNew[11120].img != null)
+					if (SmallImage.imgNew != null && 11120 < SmallImage.imgNew.Length && SmallImage.imgNew[11120] != null && SmallImage.imgNew[11120].img != null)
 						imgLacay = SmallImage.imgNew[11120].img;
 					if (imgLacay == null)
 						break;
@@ -881,7 +884,7 @@ public class BackgroudEffect
 		case 15:
 			if (typeEff == 15)
 			{
-				if (SmallImage.imgNew[11120] != null && SmallImage.imgNew[11120].img != null)
+				if (SmallImage.imgNew != null && 11120 < SmallImage.imgNew.Length && SmallImage.imgNew[11120] != null && SmallImage.imgNew[11120].img != null)
 					imgLacay = SmallImage.imgNew[11120].img;
 				if (imgLacay == null)
 					break;
@@ -903,6 +906,8 @@ public class BackgroudEffect
 	{
 		if (!GameCanvas.lowGraphic)
 		{
+			if (vBgEffect.size() >= 16)
+				return;
 			BackgroudEffect o = new BackgroudEffect(id);
 			vBgEffect.addElement(o);
 		}
