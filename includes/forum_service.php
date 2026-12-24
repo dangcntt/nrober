@@ -4,6 +4,18 @@ if (!defined('APP_INIT')) {
     exit('Forbidden');
 }
 
+require_once __DIR__ . '/events_live.php';
+
+function forum_hidden_event_sql(?PDO $pdo, string $alias = ''): string
+{
+    $ids = web_events_hidden_forum_post_ids($pdo);
+    if (empty($ids)) {
+        return '';
+    }
+    $col = ($alias !== '' ? $alias . '.' : '') . 'id';
+    return ' AND ' . $col . ' NOT IN (' . implode(',', array_map('intval', $ids)) . ')';
+}
+
 function forum_categories(): array
 {
     return [
@@ -26,16 +38,17 @@ function forum_get_stats(?PDO $pdo): array
     if (!$pdo) {
         return $empty;
     }
+    $hideSql = forum_hidden_event_sql($pdo, '');
     try {
         $row = $pdo->query(
             'SELECT COUNT(*) AS posts, COALESCE(SUM(ghimbai = 1), 0) AS pinned, COALESCE(SUM(`like`), 0) AS likes ' .
-            'FROM posts WHERE trangthai = 0'
+            'FROM posts WHERE trangthai = 0' . $hideSql
         )->fetch(PDO::FETCH_ASSOC);
         $comments = (int)$pdo->query(
-            'SELECT COUNT(*) FROM comments c INNER JOIN posts p ON p.id = c.post_id WHERE p.trangthai = 0'
+            'SELECT COUNT(*) FROM comments c INNER JOIN posts p ON p.id = c.post_id WHERE p.trangthai = 0' . forum_hidden_event_sql($pdo, 'p')
         )->fetchColumn();
         $catRows = $pdo->query(
-            'SELECT theloai, COUNT(*) AS cnt FROM posts WHERE trangthai = 0 GROUP BY theloai'
+            'SELECT theloai, COUNT(*) AS cnt FROM posts WHERE trangthai = 0' . $hideSql . ' GROUP BY theloai'
         )->fetchAll(PDO::FETCH_ASSOC);
         $byCat = [1 => 0, 2 => 0, 3 => 0, 0 => 0];
         foreach ($catRows as $cr) {
@@ -75,7 +88,7 @@ function forum_list_posts(?PDO $pdo, ?int $category = null, string $search = '',
         $where[] = '(p.tieude LIKE :q OR p.noidung LIKE :q OR p.username LIKE :q)';
         $params[':q'] = '%' . $search . '%';
     }
-    $whereSql = implode(' AND ', $where);
+    $whereSql = implode(' AND ', $where) . forum_hidden_event_sql($pdo, 'p');
 
     try {
         $countStmt = $pdo->prepare("SELECT COUNT(*) FROM posts p WHERE {$whereSql}");
@@ -118,6 +131,10 @@ function forum_get_post(?PDO $pdo, int $id): ?array
     if (!$pdo || $id <= 0) {
         return null;
     }
+    $hiddenIds = web_events_hidden_forum_post_ids($pdo);
+    if (in_array($id, $hiddenIds, true)) {
+        return null;
+    }
     try {
         $stmt = $pdo->prepare(
             'SELECT p.id, p.tieude, p.noidung, p.username, p.created_at, p.theloai, p.ghimbai, p.trangthai, p.`like` AS likes, ' .
@@ -140,7 +157,7 @@ function forum_get_related_posts(?PDO $pdo, int $excludeId, int $category, int $
     try {
         $stmt = $pdo->prepare(
             'SELECT p.id, p.tieude, p.theloai, p.ghimbai, p.`like` AS likes, p.created_at ' .
-            'FROM posts p WHERE p.trangthai = 0 AND p.id <> :ex ' .
+            'FROM posts p WHERE p.trangthai = 0 AND p.id <> :ex ' . forum_hidden_event_sql($pdo, 'p') . ' ' .
             'ORDER BY (p.theloai = :cat) DESC, p.ghimbai DESC, p.id DESC LIMIT :lim'
         );
         $stmt->bindValue(':ex', $excludeId, PDO::PARAM_INT);

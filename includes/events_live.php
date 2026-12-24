@@ -15,13 +15,13 @@ function web_events_catalog(): array
             'key' => 'LUNNAR_NEW_YEAR',
             'label' => 'Sự Kiện Tết Nguyên Đán',
             'short_label' => 'Tết Nguyên Đán',
-            'subtitle' => 'Săn Lân Con, Nồi Bánh Chưng & Hộp Quà Đầu Năm',
+            'subtitle' => 'Săn Lân Con, Đường Tăng Tết, Hộp Quà Tết & Pháo Bông VIP',
             'badge' => 'Sự kiện Tết',
             'parallel' => false,
             'forum_post_id' => 116,
-            'boss_hint' => 'Lân Con (10 Boss toàn máy chủ)',
-            'npc_hint' => 'NPC Sự Kiện Tết & Nồi Bánh tại Làng Aru / Đảo Kame',
-            'summary' => 'Đánh Boss Lân Con và quái bản đồ để thu thập nguyên liệu gói Bánh Chưng, Bánh Tét đổi phần thưởng Tết hấp dẫn.',
+            'boss_hint' => '10 Boss Lân Con khắp 3 hành tinh (hạ hết HP để bắt giao Quy Lão)',
+            'npc_hint' => 'NPC Đường Tăng (Làng Aru & Đảo Kamê) + Quy Lão Kame (giao Lân Con)',
+            'summary' => 'Đánh quái rơi Thiệp chúc tết, Bánh tét, Bánh chưng & Pháo bông; gặp Đường Tăng đổi Hộp quà Tết / VIP và bắt Boss Lân Con đua Top.',
             'top_rewards' => [
                 ['rank' => 1, 'title' => 'TOP 1 Toàn Server', 'items' => [
                     ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5 + CT Tết VIP (Vĩnh viễn)'],
@@ -55,14 +55,14 @@ function web_events_catalog(): array
         'INTERNATIONAL_WOMANS_DAY' => [
             'key' => 'INTERNATIONAL_WOMANS_DAY',
             'label' => 'Sự Kiện Quốc Tế Phụ Nữ 8/3 & 20/10',
-            'short_label' => 'Sự Kiện 8/3',
-            'subtitle' => 'Thu thập Hoa Hồng & Hộp Quà trao tặng cư dân vũ trụ',
+            'short_label' => 'Sự Kiện 8/3 & 20/10',
+            'subtitle' => 'Săn 5 nguyên liệu trồng Chậu Hoa Hồng Xanh, Lời Chúc & Đua Top',
             'badge' => 'Lễ 8/3',
             'parallel' => false,
-            'forum_post_id' => 112,
-            'boss_hint' => 'Không có Boss riêng — tập trung Hoa Hồng & Hộp Quà',
-            'npc_hint' => 'NPC Sự Kiện tại Đảo Kame / Làng khởi đầu',
-            'summary' => 'Thu thập Hoa Hồng và Hộp Quà trong game để đổi phần thưởng giá trị và leo BXH Sự Kiện.',
+            'forum_post_id' => 118,
+            'boss_hint' => 'Không có Boss riêng — tập trung trồng Chậu Hoa Hồng Xanh',
+            'npc_hint' => 'NPC Sứ Giả Sự Kiện — Thỏ Đỏ (Đảo Kamê & 3 Làng)',
+            'summary' => 'Đánh quái rơi 5 nguyên liệu trồng cây, gặp Sứ Giả Sự Kiện ghép Chậu Hoa Hồng Xanh (1099), mở lấy Lời Chúc / Lời Chúc VIP & leo BXH Đua Top.',
             'top_rewards' => [
                 ['rank' => 1, 'title' => 'TOP 1 Toàn Server', 'items' => [
                     ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5 + CT VIP 8/3 – 20/10 (Vĩnh viễn)'],
@@ -138,13 +138,13 @@ function web_events_catalog(): array
             'key' => 'HALLOWEEN',
             'label' => 'Sự Kiện Halloween — Lễ Hội Ma Quái',
             'short_label' => 'Halloween',
-            'subtitle' => 'Truy lùng Bí Ma, Ma Trơi, Dơi Nhí khắp 3 hành tinh',
+            'subtitle' => 'Truy lùng Bí Ma, Ma Trơi, Dơi Nhí & đổi Capsule / Hòm VIP',
             'badge' => 'Halloween',
             'parallel' => false,
-            'forum_post_id' => 112,
+            'forum_post_id' => 117,
             'boss_hint' => 'Bí Ma (10), Ma Trơi (10), Dơi Nhí (10)',
-            'npc_hint' => 'Quầy đổi quà sự kiện Halloween',
-            'summary' => 'Tiêu diệt bộ ba Boss Halloween để thu thập Kẹo Bí Ngô và vật phẩm hóa trang giới hạn.',
+            'npc_hint' => 'NPC Sứ Giả Sự Kiện — Thỏ Đỏ (Đảo Kamê & 3 Làng)',
+            'summary' => 'Đánh Boss Halloween & quái bản đồ rơi Bí ngô + 3 loại Kẹo, gặp Sứ Giả Sự Kiện đổi Capsule Halloween (818) & Hòm Halloween VIP (1116) đua Top.',
             'top_rewards' => [
                 ['rank' => 1, 'title' => 'TOP 1 Toàn Server', 'items' => [
                     ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5 + CT Hóa Trang VIP (Vĩnh viễn)'],
@@ -179,13 +179,13 @@ function web_events_catalog(): array
             'key' => 'HUNG_VUONG',
             'label' => 'Sự Kiện Giỗ Tổ Hùng Vương',
             'short_label' => 'Hùng Vương',
-            'subtitle' => 'Giải cứu Mị Nương, khiêu chiến Thủy Tinh & dâng lễ Vua Hùng',
+            'subtitle' => 'Vua Hùng (Đảo Kamê), Nồi Bánh, Sơn Tinh & Thủy Tinh',
             'badge' => 'Hùng Vương',
             'parallel' => false,
-            'forum_post_id' => 112,
-            'boss_hint' => 'Boss Thủy Tinh (10 Boss toàn máy chủ)',
-            'npc_hint' => 'NPC Sự Kiện Hùng Vương / Nồi Bánh Chưng',
-            'summary' => 'Thu thập lễ vật Vua Hùng, nấu Bánh Chưng – Bánh Giầy và tiêu diệt Boss Thủy Tinh để tranh giải Top máy chủ.',
+            'forum_post_id' => 119,
+            'boss_hint' => '10 cặp Boss Sơn Tinh & Thủy Tinh (rơi thêm lễ vật)',
+            'npc_hint' => 'NPC Vua Hùng (Đảo Kamê) & Nồi Bánh (Đảo Kamê + 3 Làng)',
+            'summary' => 'Đánh quái rơi đủ 10 nguyên liệu bánh & lễ vật, nấu Bánh Chưng/Bánh Dầy tại Nồi Bánh, dâng lễ tại Vua Hùng đổi Hộp Quà & Ngọc xanh đua Top.',
             'top_rewards' => [
                 ['rank' => 1, 'title' => 'TOP 1 Toàn Server', 'items' => [
                     ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5 + CT Mị Hoàng Kim (Vĩnh viễn)'],
@@ -261,13 +261,13 @@ function web_events_catalog(): array
             'key' => 'SUMMER_EVENT',
             'label' => 'Sự Kiện Hè & Thiếu Nhi',
             'short_label' => 'Sự Kiện Hè',
-            'subtitle' => '20 Boss Mặt Trời, NPC Xe Nước Mía & ChiChi, rơi Khúc mía',
+            'subtitle' => '20 Boss Mặt Trời, Xe Nước Mía, ChiChi & Hộp Quà Thiếu Nhi',
             'badge' => 'Mùa Hè',
             'parallel' => false,
-            'forum_post_id' => 112,
-            'boss_hint' => '20 Boss Mặt Trời toàn máy chủ',
-            'npc_hint' => 'NPC Xe Nước Mía & ChiChi (Đảo Kame)',
-            'summary' => 'Đánh quái rơi Khúc mía, chế biến Nước mía tại Xe Nước Mía và săn Boss Mặt Trời đua Top Hè.',
+            'forum_post_id' => 120,
+            'boss_hint' => '20 Boss Mặt Trời rải đều các khu 3 hành tinh',
+            'npc_hint' => 'NPC Xe Nước Mía (3 Làng) & ChiChi (Đảo Kamê)',
+            'summary' => 'Đánh quái & Boss Mặt Trời rơi Khúc mía, ép Nước mía tại Xe Nước Mía, đổi Hộp quà thiếu nhi (10 Mía + 5M vàng) tại ChiChi & đua Top Hè.',
             'top_rewards' => [
                 ['rank' => 1, 'title' => 'TOP 1 Toàn Server', 'items' => [
                     ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5 + CT Hè VIP (Vĩnh viễn)'],
@@ -304,9 +304,9 @@ function web_events_catalog(): array
             'subtitle' => 'Rơi 5 món thức ăn toàn map, đổi Phiếu ăn & Shop VIP tại Thần Bill',
             'badge' => 'Vu Lan',
             'parallel' => false,
-            'forum_post_id' => 112,
+            'forum_post_id' => 121,
             'boss_hint' => 'Không có Boss riêng — tập trung gom 5 món thức ăn dâng Bill',
-            'npc_hint' => 'NPC Thần Bill (Hành tinh Kaio)',
+            'npc_hint' => 'NPC Thần Bill (Hành tinh Kaio — map 48)',
             'summary' => 'Thu thập 5 món thức ăn (Tayaki, Kẹo táo, Kem que đôi, Mochi, Ramen) đổi Phiếu ăn và mua quà tại Shop Sự Kiện Bill.',
             'top_rewards' => [
                 ['rank' => 1, 'title' => 'TOP 1 Toàn Server', 'items' => [
@@ -339,13 +339,13 @@ function web_events_catalog(): array
             'key' => 'VALENTINE_EVENT',
             'label' => 'Sự Kiện Valentine — Gói Quà Socola & Hoa Hồng',
             'short_label' => 'Valentine',
-            'subtitle' => 'Gói Giấy màu, Socola & Hoa hồng đổi Hộp quà VIP Valentine',
+            'subtitle' => 'Săn Giấy màu, Socola, Hoa hồng giấy & mở Hộp quà VIP Valentine',
             'badge' => '14/02',
             'parallel' => false,
-            'forum_post_id' => 112,
-            'boss_hint' => 'Không có Boss riêng — tập trung gói Hộp quà Valentine',
-            'npc_hint' => 'Sử dụng trực tiếp Giấy màu / Socola / Hoa hồng trong túi',
-            'summary' => 'Thu thập Giấy màu, Socola và Hoa hồng giấy để gói Hộp đựng quà & Hộp quà Valentine nhẹ nhàng / chỉnh chu.',
+            'forum_post_id' => 122,
+            'boss_hint' => 'Không có Boss riêng — tập trung gói & mở Hộp quà Valentine',
+            'npc_hint' => 'NPC Sứ Giả Sự Kiện — Thỏ Đỏ (Đảo Kamê & 3 Làng)',
+            'summary' => 'Đánh quái rơi Giấy màu, Socola, Hoa hồng giấy; mua Nơ trang trí (5M vàng) tại Sứ Giả Sự Kiện, gói & mở Hộp quà nhẹ nhàng / chỉn chu đua Top.',
             'top_rewards' => [
                 ['rank' => 1, 'title' => 'TOP 1 Toàn Server', 'items' => [
                     ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5 + CT Đôi VIP (Vĩnh viễn)'],
@@ -461,6 +461,75 @@ function web_events_all_flag_keys(): array
     ];
 }
 
+function web_events_forum_post_map(): array
+{
+    return [
+        'CHRISTMAS' => 109,
+        'TRUNG_THU' => 111,
+        'LUNNAR_NEW_YEAR' => 116,
+        'HALLOWEEN' => 117,
+        'INTERNATIONAL_WOMANS_DAY' => 118,
+        'HUNG_VUONG' => 119,
+        'SUMMER_EVENT' => 120,
+        'VU_LAN_FOOD_EVENT' => 121,
+        'VALENTINE_EVENT' => 122,
+    ];
+}
+
+function web_events_sync_forum_visibility(PDO $pdo, array $events): void
+{
+    try {
+        $map = web_events_forum_post_map();
+        $activeKey = null;
+        foreach ($map as $key => $pid) {
+            if (!empty($events[$key])) {
+                $activeKey = $key;
+                break;
+            }
+        }
+        $hideIds = [112]; // Luôn ẩn bài gộp cũ #112
+        $showId = null;
+        foreach ($map as $key => $pid) {
+            if ($key === $activeKey) {
+                $showId = (int)$pid;
+            } else {
+                $hideIds[] = (int)$pid;
+            }
+        }
+        if ($showId !== null) {
+            $st = $pdo->prepare('UPDATE posts SET trangthai = 0 WHERE id = :id');
+            $st->execute([':id' => $showId]);
+        }
+        if (!empty($hideIds)) {
+            $in = implode(',', array_map('intval', $hideIds));
+            $pdo->exec("UPDATE posts SET trangthai = 1, ghimbai = 0 WHERE id IN ({$in})");
+        }
+    } catch (Throwable $e) {
+    }
+}
+
+function web_events_hidden_forum_post_ids(?PDO $pdo): array
+{
+    static $cache = null;
+    if ($cache !== null) {
+        return $cache;
+    }
+    $hidden = [112]; // Bài gộp sự kiện cũ luôn ẩn
+    if (!$pdo) {
+        $cache = $hidden;
+        return $cache;
+    }
+    $live = web_events_fetch_live($pdo);
+    $activeKey = $live['active_main_key'] ?? null;
+    foreach (web_events_forum_post_map() as $evKey => $postId) {
+        if ($evKey !== $activeKey) {
+            $hidden[] = (int)$postId;
+        }
+    }
+    $cache = array_values(array_unique($hidden));
+    return $cache;
+}
+
 function web_events_save_db_state(PDO $pdo, array $events, string $source = 'admin_panel', ?string $updatedAt = null): bool
 {
     try {
@@ -469,6 +538,17 @@ function web_events_save_db_state(PDO $pdo, array $events, string $source = 'adm
         foreach (web_events_all_flag_keys() as $k) {
             $clean[$k] = web_events_parse_bool($events[$k] ?? false, false);
         }
+        // Khóa cứng chỉ giữ duy nhất 1 sự kiện lễ hội chính
+        $foundMain = false;
+        foreach (array_keys(web_events_forum_post_map()) as $mk) {
+            if (!empty($clean[$mk])) {
+                if ($foundMain) {
+                    $clean[$mk] = false;
+                } else {
+                    $foundMain = true;
+                }
+            }
+        }
         $ts = ($updatedAt !== null && trim($updatedAt) !== '') ? trim($updatedAt) : date('Y-m-d H:i:s');
         $json = json_encode($clean, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $stmt = $pdo->prepare(
@@ -476,11 +556,15 @@ function web_events_save_db_state(PDO $pdo, array $events, string $source = 'adm
             . 'VALUES (1, :json, :source, :updated_at) '
             . 'ON DUPLICATE KEY UPDATE `events_json` = VALUES(`events_json`), `source` = VALUES(`source`), `updated_at` = VALUES(`updated_at`)'
         );
-        return $stmt->execute([
+        $ok = $stmt->execute([
             ':json' => $json,
             ':source' => substr($source, 0, 32),
             ':updated_at' => $ts,
         ]);
+        if ($ok) {
+            web_events_sync_forum_visibility($pdo, $clean);
+        }
+        return $ok;
     } catch (Throwable $e) {
         return false;
     }

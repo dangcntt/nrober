@@ -5,8 +5,7 @@ require_once dirname(__DIR__) . '/includes/events_live.php';
 $liveEv = web_events_fetch_live($pdo);
 $catalog = $liveEv['catalog'] ?? [];
 $activeMain = $liveEv['active_main'];
-$requestedKey = strtoupper(trim((string)($_GET['event'] ?? '')));
-$selectedEvent = ($requestedKey !== '' && isset($catalog[$requestedKey])) ? $catalog[$requestedKey] : $activeMain;
+$selectedEvent = $activeMain;
 $topUpOn = !empty($liveEv['top_up_enabled']);
 $evShortLabel = $selectedEvent ? (string)$selectedEvent['short_label'] : 'Sự Kiện';
 $sourceLabel = $liveEv['bridge_online']

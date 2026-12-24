@@ -6,21 +6,15 @@ $liveEv = web_events_fetch_live($pdo);
 $catalog = $liveEv['catalog'] ?? [];
 $activeMain = $liveEv['active_main'];
 $activeMainKey = $liveEv['active_main_key'];
-$requestedKey = strtoupper(trim((string)($_GET['event'] ?? '')));
+// Chỉ hiển thị duy nhất 1 sự kiện lễ hội chính đang BẬT trên server (không cho preview sự kiện đã tắt)
+$selectedKey = $activeMainKey;
+$selectedEvent = $activeMain;
 $isPreviewMode = false;
-if ($requestedKey !== '' && isset($catalog[$requestedKey])) {
-    $selectedKey = $requestedKey;
-    $selectedEvent = $catalog[$requestedKey];
-    $isPreviewMode = empty($liveEv['events'][$requestedKey]);
-} else {
-    $selectedKey = $activeMainKey;
-    $selectedEvent = $activeMain;
-}
 $selectedEnabled = ($selectedKey !== null && !empty($liveEv['events'][$selectedKey]));
 $isChristmas = ($selectedKey === 'CHRISTMAS');
 $topUpOn = !empty($liveEv['top_up_enabled']);
 $giftcodes = $liveEv['giftcodes'] ?? [];
-$allEvents = $liveEv['all_events'] ?? [];
+$allEvents = [];
 $sourceLabel = $liveEv['bridge_online']
     ? 'Live từ Server'
     : ($liveEv['source'] === 'database'
@@ -415,50 +409,6 @@ require dirname(__DIR__) . '/includes/portal_header.php';
         </div>
       </section>
       <?php endif; ?>
-
-      <section class="nro-panel" aria-label="Trạng thái tất cả sự kiện máy chủ">
-        <div class="nro-panel-head">
-          <h2 class="nro-panel-title">Trạng Thái Tất Cả Sự Kiện Trên Server</h2>
-          <span style="font-size:12px;color:#ffd480;font-weight:600;">Bấm vào từng sự kiện để xem chi tiết · Chỉ bật 1 SK chính</span>
-        </div>
-        <div class="nro-panel-body">
-          <style>
-            .event-card-link { display:flex; flex-direction:column; gap:6px; text-decoration:none; color:inherit; cursor:pointer; transition:transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, opacity 0.16s ease; }
-            .event-card-link:hover { opacity:1 !important; transform:translateY(-2px); border-color:#d97706 !important; box-shadow:0 8px 18px rgba(84,48,16,0.16) !important; }
-            .event-card-link.is-selected { opacity:1 !important; border-color:#b45309 !important; box-shadow:0 0 0 2px rgba(217,119,6,0.32), 0 8px 18px rgba(84,48,16,0.14) !important; }
-            .event-card-cta { margin-top:auto; padding-top:8px; display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:700; color:#b45309; }
-          </style>
-          <div class="quest-grid">
-            <?php foreach ($allEvents as $evItem):
-              $evKey = (string)$evItem['key'];
-              $on = !empty($evItem['enabled']);
-              $isSel = ($selectedKey === $evKey);
-              $cardStyle = $on
-                  ? 'border-color:#15803d;box-shadow:0 0 0 1px rgba(21,128,61,0.2);'
-                  : ($isSel ? '' : 'opacity:0.86;');
-              $targetHref = ($evKey === 'TOP_UP') ? 'dua-top.php' : ('index.php?event=' . urlencode($evKey));
-            ?>
-              <a class="quest-card event-card-link<?= $isSel ? ' is-selected' : '' ?>" href="<?= e($targetHref) ?>" style="<?= $cardStyle ?>">
-                <div class="quest-card-head">
-                  <span class="rank-badge"><?= e($evItem['badge']) ?></span>
-                  <span class="planet-pill <?= $on ? 'planet-namek' : 'planet-earth' ?>">
-                    <?= $on ? 'ĐANG DIỄN RA' : 'Tạm đóng' ?>
-                  </span>
-                </div>
-                <h3><?= e($evItem['short_label']) ?></h3>
-                <p><?= e($evItem['subtitle']) ?></p>
-                <p style="font-size:12px;color:var(--ink-muted);"><strong>Boss:</strong> <?= e($evItem['boss_hint']) ?></p>
-                <div class="event-card-cta">
-                  <span><?= $isSel ? 'Đang xem chi tiết' : ($evKey === 'TOP_UP' ? 'Mở BXH Đua Top →' : 'Bấm để xem chi tiết →') ?></span>
-                  <?php if (!empty($evItem['forum_post_id'])): ?>
-                    <span style="color:#6b4423;font-weight:600;">Bài #<?= (int)$evItem['forum_post_id'] ?></span>
-                  <?php endif; ?>
-                </div>
-              </a>
-            <?php endforeach; ?>
-          </div>
-        </div>
-      </section>
 
       <script>
         (function () {
