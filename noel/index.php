@@ -6,15 +6,13 @@ $liveEv = web_events_fetch_live($pdo);
 $catalog = $liveEv['catalog'] ?? [];
 $activeMain = $liveEv['active_main'];
 $activeMainKey = $liveEv['active_main_key'];
-// Chỉ hiển thị duy nhất 1 sự kiện lễ hội chính đang BẬT trên server (không cho preview sự kiện đã tắt)
+// Chỉ hiển thị duy nhất 1 sự kiện lễ hội chính đang BẬT trên server
 $selectedKey = $activeMainKey;
 $selectedEvent = $activeMain;
-$isPreviewMode = false;
 $selectedEnabled = ($selectedKey !== null && !empty($liveEv['events'][$selectedKey]));
 $isChristmas = ($selectedKey === 'CHRISTMAS');
 $topUpOn = !empty($liveEv['top_up_enabled']);
 $giftcodes = $liveEv['giftcodes'] ?? [];
-$allEvents = [];
 $sourceLabel = $liveEv['bridge_online']
     ? 'Live từ Server'
     : ($liveEv['source'] === 'database'
@@ -45,12 +43,16 @@ $eventSummary = $selectedEvent
     ? (string)$selectedEvent['summary']
     : 'Bạn vẫn có thể kiểm tra Bảng Xếp Hạng, nhập Giftcode còn hiệu lực và theo dõi trạng thái các sự kiện của máy chủ.';
 $eventSteps = ($selectedEvent && !empty($selectedEvent['steps'])) ? $selectedEvent['steps'] : [];
+$eventRecipes = ($selectedEvent && !empty($selectedEvent['recipes'])) ? $selectedEvent['recipes'] : [];
+$eventPointRules = ($selectedEvent && !empty($selectedEvent['point_rules'])) ? $selectedEvent['point_rules'] : [];
+$eventNotes = ($selectedEvent && !empty($selectedEvent['notes'])) ? $selectedEvent['notes'] : [];
+$eventWishes = ($selectedEvent && !empty($selectedEvent['wishes'])) ? $selectedEvent['wishes'] : [];
 $eventQuests = ($selectedEvent && !empty($selectedEvent['quests'])) ? $selectedEvent['quests'] : [];
 $eventForumPostId = ($selectedEvent && !empty($selectedEvent['forum_post_id'])) ? (int)$selectedEvent['forum_post_id'] : 0;
 $selectedShortLabel = $selectedEvent ? (string)$selectedEvent['short_label'] : 'Sự Kiện';
 $eventTopRewards = ($selectedEvent && !empty($selectedEvent['top_rewards'])) ? $selectedEvent['top_rewards'] : [];
 $eventTop4To10 = ($selectedEvent && !empty($selectedEvent['top_4_10'])) ? (string)$selectedEvent['top_4_10'] : '';
-$duaTopHref = ($selectedKey !== null && $selectedKey !== '') ? ('dua-top.php?event=' . urlencode($selectedKey)) : 'dua-top.php';
+$duaTopHref = 'dua-top.php';
 
 $pageTitle = $selectedShortLabel . ' - ' . SITE_TITLE;
 $activeNav = 'event';
@@ -118,22 +120,13 @@ require dirname(__DIR__) . '/includes/portal_header.php';
 
         <div class="nro-panel-body">
           <div class="event-nav-tabs">
-            <a class="tab-link<?= !$isPreviewMode ? ' is-active' : '' ?>" href="index.php">Sự Kiện Đang Mở</a>
+            <a class="tab-link is-active" href="index.php">Sự Kiện Đang Mở</a>
             <a class="tab-link" href="dua-top.php">Đua Top &amp; Phần Quà</a>
             <a class="tab-link" href="../bang-xep-hang.php?tab=sukien">BXH Sự Kiện Server</a>
             <?php if ($eventForumPostId > 0): ?>
               <a class="tab-link" href="../bai-viet.php?id=<?= $eventForumPostId ?>">Hướng Dẫn Chi Tiết</a>
             <?php endif; ?>
           </div>
-
-          <?php if ($selectedEvent && $isPreviewMode): ?>
-            <div class="parchment-box" style="margin-bottom:14px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;border-color:#d97706;background:#fff7ed;">
-              <div style="font-size:13px;color:#9a3412;font-weight:600;">
-                Đang xem trước <strong><?= e($selectedShortLabel) ?></strong> — Sự kiện này hiện <strong>tạm đóng</strong> trên máy chủ.
-              </div>
-              <a class="btn btn-sm btn-gold" href="index.php">← Quay lại sự kiện đang mở</a>
-            </div>
-          <?php endif; ?>
 
           <div class="hero-grid">
             <div class="hero-banner-card">
@@ -142,7 +135,7 @@ require dirname(__DIR__) . '/includes/portal_header.php';
                 <div>
                   <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:4px;">
                     <span class="planet-pill <?= $selectedEnabled ? 'planet-namek' : 'planet-earth' ?>" style="font-size:11px;">
-                      <?= $selectedEnabled ? 'ĐANG DIỄN RA' : 'Xem trước · Tạm đóng' ?>
+                      <?= $selectedEnabled ? 'ĐANG DIỄN RA' : 'Đang chờ mở mùa mới' ?>
                     </span>
                   </div>
                   <div style="font-family:var(--font-display);font-size:20px;font-weight:800;color:#fff6e0;"><?= e($eventHeading) ?></div>
@@ -371,6 +364,95 @@ require dirname(__DIR__) . '/includes/portal_header.php';
               </div>
             <?php endforeach; ?>
           </div>
+        </div>
+      </section>
+      <?php endif; ?>
+
+      <?php if (!empty($eventRecipes)): ?>
+      <section class="nro-panel" aria-label="Bảng Công Thức Đổi Quà <?= e($selectedShortLabel) ?>">
+        <div class="nro-panel-head">
+          <h2 class="nro-panel-title">Bảng Công Thức Đổi Quà &amp; Nguyên Liệu — <?= e($selectedShortLabel) ?></h2>
+          <span style="font-size:12.5px;color:#ffd480;font-weight:600;">Khớp 100% cơ chế Server</span>
+        </div>
+        <div class="nro-panel-body">
+          <div class="nro-table-wrap">
+            <table class="nro-table">
+              <thead>
+                <tr>
+                  <th style="width:190px;">NPC / Nơi thực hiện</th>
+                  <th>Nguyên liệu yêu cầu</th>
+                  <th>Phần thưởng nhận được</th>
+                  <th class="col-num" style="width:130px;">Điểm Đua Top</th>
+                </tr>
+              </thead>
+              <tbody>
+                <?php foreach ($eventRecipes as $rc): ?>
+                  <tr>
+                    <td><strong><?= e($rc['npc']) ?></strong></td>
+                    <td><?= e($rc['inputs']) ?></td>
+                    <td><?= e($rc['outputs']) ?></td>
+                    <td class="col-num"><strong style="color:var(--cta);"><?= e($rc['points']) ?></strong></td>
+                  </tr>
+                <?php endforeach; ?>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      <?php endif; ?>
+
+      <?php if (!empty($eventPointRules) || !empty($eventNotes) || ($isChristmas && !empty($eventWishes))): ?>
+      <section class="nro-panel" aria-label="Cách Tính Điểm Đua Top và Lưu Ý">
+        <div class="nro-panel-head">
+          <h2 class="nro-panel-title">Cách Tính Điểm Đua Top &amp; Lưu Ý Quan Trọng</h2>
+          <a class="nro-panel-link" href="dua-top.php">Xem BXH Đua Top →</a>
+        </div>
+        <div class="nro-panel-body">
+          <?php if (!empty($eventPointRules)): ?>
+            <div class="nro-table-wrap" style="margin-bottom:14px;">
+              <table class="nro-table">
+                <thead>
+                  <tr>
+                    <th>Hoạt động cộng điểm Đua Top</th>
+                    <th class="col-num" style="width:160px;">Điểm cộng</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <?php foreach ($eventPointRules as $pr): ?>
+                    <tr>
+                      <td><?= e($pr['action']) ?></td>
+                      <td class="col-num"><strong style="color:var(--cta);"><?= e($pr['points']) ?></strong></td>
+                    </tr>
+                  <?php endforeach; ?>
+                </tbody>
+              </table>
+            </div>
+          <?php endif; ?>
+
+          <?php if ($isChristmas && !empty($eventWishes)): ?>
+            <div class="parchment-box" style="margin-bottom:14px;border-color:#0284c7;background:#f0f9ff;">
+              <h3 style="font-size:15.5px;color:#0c4a6e;margin-bottom:8px;">5 Điều Ước Rồng Băng (Ngọc Rồng Băng 1–7 Sao: 925–931)</h3>
+              <ul style="margin:0;padding-left:18px;font-size:13.5px;color:#0f172a;line-height:1.68;">
+                <?php foreach ($eventWishes as $w): ?>
+                  <li><?= e($w) ?></li>
+                <?php endforeach; ?>
+              </ul>
+              <div style="margin-top:8px;font-size:12.5px;color:#0369a1;font-weight:600;">
+                Điều kiện: Gọi tại map ngoài 3 Làng (0, 7, 14) · 5 phút chọn điều ước · Hồi chiêu 10 phút · +10 điểm Đua Top mỗi lần triệu hồi.
+              </div>
+            </div>
+          <?php endif; ?>
+
+          <?php if (!empty($eventNotes)): ?>
+            <div class="parchment-box">
+              <h3 style="font-size:15px;color:var(--wood-dark);margin-bottom:6px;">Lưu ý quan trọng khi tham gia</h3>
+              <ul style="margin:0;padding-left:18px;font-size:13.5px;color:var(--ink-muted);line-height:1.68;">
+                <?php foreach ($eventNotes as $nt): ?>
+                  <li><?= e($nt) ?></li>
+                <?php endforeach; ?>
+              </ul>
+            </div>
+          <?php endif; ?>
         </div>
       </section>
       <?php endif; ?>
