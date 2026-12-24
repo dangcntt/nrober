@@ -18,7 +18,7 @@ import task.BadgesTaskService;
 public class Inventory {
 
     public static final long LIMIT_GOLD = 200_000_000_000L;
-    public static final int MAX_ITEMS_BAG = 80;
+    public static final int MAX_ITEMS_BAG = 120;
     public static final int MAX_ITEMS_BOX = 100;
     public Item trainArmor;
     public List<String> giftCode;

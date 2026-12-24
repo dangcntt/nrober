@@ -900,18 +900,24 @@ public final class WebAdminCodec {
         File f = new File("maintenanceConfig.txt");
         int h = 4, m = 30, s = 0;
         boolean auto = PanelQuanLy.REQUEST_AUTO_RESTART;
+        boolean enabled = false;
         if (f.isFile()) {
             try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8))) {
                 String l0 = br.readLine();
                 String l1 = br.readLine();
                 String l2 = br.readLine();
                 String l3 = br.readLine();
+                String l4 = br.readLine();
                 if (l0 != null) h = Math.max(0, Math.min(23, Integer.parseInt(l0.trim())));
                 if (l1 != null) m = Math.max(0, Math.min(59, Integer.parseInt(l1.trim())));
                 if (l2 != null) s = Math.max(0, Math.min(59, Integer.parseInt(l2.trim())));
                 if (l3 != null) {
                     String v = l3.trim().toLowerCase();
                     auto = "true".equals(v) || "1".equals(v);
+                }
+                if (l4 != null) {
+                    String v = l4.trim().toLowerCase();
+                    enabled = "true".equals(v) || "1".equals(v);
                 }
             } catch (Exception ignored) {
             }
@@ -921,20 +927,26 @@ public final class WebAdminCodec {
         out.addProperty("minute", m);
         out.addProperty("second", s);
         out.addProperty("auto_restart", auto);
+        out.addProperty("enabled", enabled);
         out.addProperty("path", f.getAbsolutePath());
         out.addProperty("exists", f.isFile());
         return out;
     }
 
     public static boolean writeMaintenanceConfig(int hour, int minute, int second, boolean autoRestart) {
+        return writeMaintenanceConfig(hour, minute, second, autoRestart, false);
+    }
+
+    public static boolean writeMaintenanceConfig(int hour, int minute, int second, boolean autoRestart, boolean enabled) {
         int h = Math.max(0, Math.min(23, hour));
         int m = Math.max(0, Math.min(59, minute));
         int s = Math.max(0, Math.min(59, second));
         PanelQuanLy.REQUEST_AUTO_RESTART = autoRestart;
+        PanelQuanLy.MAINTENANCE_SCHEDULE_ENABLED = enabled;
         File f = new File("maintenanceConfig.txt");
         try (BufferedWriter bw = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(f, false), StandardCharsets.UTF_8))) {
-            bw.write(h + "\n" + m + "\n" + s + "\n" + autoRestart + "\n");
-            PanelQuanLy.rescheduleMaintenance(h, m, s, autoRestart);
+            bw.write(h + "\n" + m + "\n" + s + "\n" + autoRestart + "\n" + enabled + "\n");
+            PanelQuanLy.rescheduleMaintenance(h, m, s, autoRestart, enabled);
             return true;
         } catch (Exception e) {
             return false;

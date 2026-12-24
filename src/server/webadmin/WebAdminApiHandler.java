@@ -496,10 +496,11 @@ public final class WebAdminApiHandler {
                 int m = Math.max(0, Math.min(59, WebAdminCodec.getInt(in, "minute", 30)));
                 int s = Math.max(0, Math.min(59, WebAdminCodec.getInt(in, "second", 0)));
                 boolean auto = WebAdminCodec.getBool(in, "auto_restart", false);
-                if (!WebAdminCodec.writeMaintenanceConfig(h, m, s, auto)) {
+                boolean enabled = WebAdminCodec.getBool(in, "enabled", false);
+                if (!WebAdminCodec.writeMaintenanceConfig(h, m, s, auto, enabled)) {
                     return err(500, "Không thể ghi file maintenanceConfig.txt.");
                 }
-                String msg = String.format("Cập nhật lịch bảo trì: %02d:%02d:%02d (AutoRestart: %s)", h, m, s, auto ? "BẬT" : "TẮT");
+                String msg = String.format("Cập nhật lịch bảo trì: %02d:%02d:%02d (Lịch tự động: %s | AutoRestart: %s)", h, m, s, enabled ? "BẬT" : "TẮT", auto ? "BẬT" : "TẮT");
                 WebAdminCodec.appendLog(actor, "dashboard", msg);
                 JsonObject extra = new JsonObject();
                 extra.add("maintenance", WebAdminCodec.readMaintenanceConfig());

@@ -93,6 +93,7 @@ import java.util.function.Supplier;
 public final class PanelQuanLy extends JFrame {
 
     public static volatile boolean REQUEST_AUTO_RESTART = false;
+    public static volatile boolean MAINTENANCE_SCHEDULE_ENABLED = false;
 
     private static final Object LOCK = new Object();
     private static final AtomicBoolean SHUTDOWN_HOOK_ADDED = new AtomicBoolean(false);
@@ -720,21 +721,32 @@ public final class PanelQuanLy extends JFrame {
             String l1 = br.readLine();
             String l2 = br.readLine();
             String l3 = br.readLine();
+            String l4 = br.readLine();
             if (l0 == null || l1 == null || l2 == null) return;
             int h = Math.max(0, Math.min(23, Integer.parseInt(l0.trim())));
             int m = Math.max(0, Math.min(59, Integer.parseInt(l1.trim())));
             int s = Math.max(0, Math.min(59, Integer.parseInt(l2.trim())));
             boolean auto = l3 != null && ("true".equalsIgnoreCase(l3.trim()) || "1".equals(l3.trim()));
-            rescheduleMaintenance(h, m, s, auto);
+            boolean enabled = l4 != null && ("true".equalsIgnoreCase(l4.trim()) || "1".equals(l4.trim()));
+            rescheduleMaintenance(h, m, s, auto, enabled);
         } catch (Exception ignored) {
         }
     }
 
     public static synchronized void rescheduleMaintenance(int h, int m, int s, boolean autoRestart) {
+        rescheduleMaintenance(h, m, s, autoRestart, false);
+    }
+
+    public static synchronized void rescheduleMaintenance(int h, int m, int s, boolean autoRestart, boolean enabled) {
         REQUEST_AUTO_RESTART = autoRestart;
+        MAINTENANCE_SCHEDULE_ENABLED = enabled;
         if (activeMaintenanceJob != null) {
             activeMaintenanceJob.cancel(false);
             activeMaintenanceJob = null;
+        }
+        if (!enabled) {
+            Logger.log(Logger.YELLOW, "[Maintenance] Lịch bảo trì tự động đang TẮT.\n");
+            return;
         }
         long delaySec = computeDelaySeconds(h, m, s);
         activeMaintenanceJob = MAINTENANCE_SCHEDULER.schedule(() -> {

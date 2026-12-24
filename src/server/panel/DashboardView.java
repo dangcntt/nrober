@@ -38,6 +38,7 @@ public final class DashboardView extends PanelView {
     private final JTextField tfHour = PanelTheme.textField("4", 3);
     private final JTextField tfMinute = PanelTheme.textField("30", 3);
     private final JTextField tfSecond = PanelTheme.textField("0", 3);
+    private final JCheckBox chkMaintEnabled = PanelTheme.checkBox("Bật hẹn giờ bảo trì", false);
     private final JCheckBox chkAutoRestart = PanelTheme.checkBox("Tự động khởi động lại sau bảo trì", false);
     private final JTextField tfNotifyText = PanelTheme.textField("", 28);
     private final JTextField tfMaintSec = PanelTheme.textField("60", 5);
@@ -137,6 +138,7 @@ public final class DashboardView extends PanelView {
             p.addProperty("minute", PanelTheme.parseIntSafe(tfMinute.getText(), 30));
             p.addProperty("second", PanelTheme.parseIntSafe(tfSecond.getText(), 0));
             p.addProperty("auto_restart", chkAutoRestart.isSelected());
+            p.addProperty("enabled", chkMaintEnabled.isSelected());
             apiPost("maintenance_save", p, res -> refreshData());
         });
 
@@ -153,7 +155,7 @@ public final class DashboardView extends PanelView {
         JPanel maintForm = new JPanel(new GridLayout(3, 1, 0, 4));
         maintForm.setOpaque(false);
         maintForm.add(schedRow);
-        maintForm.add(PanelTheme.flowLeft(chkAutoRestart, bSaveMaint));
+        maintForm.add(PanelTheme.flowLeft(chkMaintEnabled, chkAutoRestart, bSaveMaint));
         maintForm.add(PanelTheme.flowLeft(PanelTheme.label("Đếm ngược (giây):"), tfMaintSec, bStartMaint));
         maintInner.add(maintForm, BorderLayout.CENTER);
 
@@ -288,6 +290,7 @@ public final class DashboardView extends PanelView {
                 tfMinute.setText(String.valueOf(WebAdminCodec.getInt(m, "minute", 30)));
                 tfSecond.setText(String.valueOf(WebAdminCodec.getInt(m, "second", 0)));
                 chkAutoRestart.setSelected(WebAdminCodec.getBool(m, "auto_restart", false));
+                chkMaintEnabled.setSelected(WebAdminCodec.getBool(m, "enabled", false));
             }
 
             // Tables
