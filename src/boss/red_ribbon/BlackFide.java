@@ -3,6 +3,7 @@ package boss.red_ribbon;
 import boss.Boss;
 import boss.BossID;
 import boss.BossesData;
+import event.EventManager;
 import map.ItemMap;
 import player.Player;
 import services.Service;
@@ -30,7 +31,7 @@ public class BlackFide extends Boss {
         if (Util.isTrue(8, 100)) {
             Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, 1599, 1, x + 15, y, plKill.id));
         }
-        if (event.EventManager.FEATURE_UPGRADE_PLUS_10 && Util.isTrue(25, 100)) {
+        if (EventManager.FEATURE_UPGRADE_PLUS_10 && Util.isTrue(25, 100)) {
             Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, combine.CombineSystem.ITEM_DA_NANG_CAP_10, 1, x, y, plKill.id));
         }
         plKill.point_sukien1 += 2;

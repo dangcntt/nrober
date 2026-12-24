@@ -3,6 +3,7 @@ package boss.heeters;
 import boss.Boss;
 import boss.BossID;
 import boss.BossesData;
+import event.EventManager;
 import consts.BossStatus;
 import map.ItemMap;
 import player.Player;
@@ -49,7 +50,7 @@ public class HeeterGas extends Boss {
         int y = this.zone.map.yPhysicInTop(x, this.location.y - 24);
         Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, Util.isTrue(40, 100) ? 14 : 15, 1, x, y, plKill.id));
         Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, 457, 1, x + 15, y, plKill.id));
-        if (event.EventManager.FEATURE_UPGRADE_PLUS_10 && Util.isTrue(15, 100)) {
+        if (EventManager.FEATURE_UPGRADE_PLUS_10 && Util.isTrue(15, 100)) {
             Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, combine.CombineSystem.ITEM_DA_NANG_CAP_10, 1, x - 15, y, plKill.id));
         }
         plKill.point_sukien1 += 1;

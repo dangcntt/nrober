@@ -3,6 +3,7 @@ package boss.cay_vu_tru;
 import boss.Boss;
 import boss.BossID;
 import boss.BossesData;
+import event.EventManager;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import map.ItemMap;
@@ -86,7 +87,7 @@ public class DarkKingFu extends Boss {
         int y = this.zone.map.yPhysicInTop(x, this.location.y - 24);
         long ownerId = plKill != null ? plKill.id : -1;
         Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, 457, Util.nextInt(2, 3), x, y, ownerId));
-        if (event.EventManager.FEATURE_UPGRADE_PLUS_10 && Util.isTrue(35, 100)) {
+        if (EventManager.FEATURE_UPGRADE_PLUS_10 && Util.isTrue(35, 100)) {
             Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, combine.CombineSystem.ITEM_DA_NANG_CAP_10, Util.nextInt(1, 2), x + 15, y, ownerId));
         }
 
