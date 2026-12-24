@@ -65,8 +65,7 @@ public class NpcManager {
                     && !event.EventManager.TRUNG_THU) {
                 continue;
             }
-            else if ((npc.tempId == ConstNpc.XE_NUOC_MIA || npc.tempId == ConstNpc.CHI_CHI)
-                    && !event.EventManager.SUMMER_EVENT) {
+            else if (npc.tempId == ConstNpc.XE_NUOC_MIA && !event.EventManager.SUMMER_EVENT) {
                 continue;
             }
             else if (npc.tempId == ConstNpc.DUONG_TANG
