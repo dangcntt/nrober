@@ -1,0 +1,470 @@
+{
+  "meta": {
+    "generated_at": "2026-12-24",
+    "based_on_be_commit": "306dd438c",
+    "asset_policy": "100% REAL existing files on disk (data/res/x4, data/mob/x4, data/icon/x4, scripts/sprint4a_costumes_iconnew.sql) — 0 new art required!",
+    "status": "MOCK DATA FOR REVIEW (not executed on DB/Java)"
+  },
+  "maps": [
+    {
+      "id": 193,
+      "name": "Lõi Hủy Diệt U6 (Đêm Sao)",
+      "theme": "Vũ Trụ 6 — Cosmic Midnight Core",
+      "bg_mode": "normal",
+      "tile_id": 29,
+      "tile_top": 8,
+      "tile_fill": 15,
+      "bg_id": 22,
+      "bg_layers": [
+        "b220",
+        "b221",
+        "b222",
+        "b223"
+      ],
+      "bg_type": 0,
+      "tile_file_source": "Clone map 154 hoặc map mới 70×28",
+      "tmw": 70,
+      "tmh": 28,
+      "pxw": 1680,
+      "pxh": 672,
+      "zones": 8,
+      "max_player": 15,
+      "waypoints": [
+        {
+          "name": "Thành Phố Cổ U6",
+          "goMap": 192,
+          "minX": 0,
+          "maxX": 24,
+          "y": 528
+        },
+        {
+          "name": "Vực Băng Ma Giới",
+          "goMap": 197,
+          "minX": 1656,
+          "maxX": 1680,
+          "y": 528
+        }
+      ],
+      "mobs": [
+        {
+          "mobId": 92,
+          "name": "Godzila Hủy Diệt",
+          "type": 1,
+          "hp": 32000000,
+          "dame_pct": 12,
+          "tnsm": 92000,
+          "sprite": "data/mob/x4/92",
+          "status": "UNUSED (mapRefs=0)",
+          "x": 230
+        },
+        {
+          "mobId": 99,
+          "name": "Lõi Đỏ",
+          "type": 0,
+          "hp": 18000000,
+          "dame_pct": 6,
+          "tnsm": 60000,
+          "sprite": "data/mob/x4/99",
+          "status": "UNUSED (mapRefs=0)",
+          "x": 420
+        },
+        {
+          "mobId": 104,
+          "name": "Phù Thủy Hắc Ám",
+          "type": 4,
+          "hp": 38000000,
+          "dame_pct": 13,
+          "tnsm": 105000,
+          "sprite": "data/mob/x4/104",
+          "status": "UNUSED (mapRefs=0)",
+          "x": 600
+        }
+      ],
+      "bosses": [
+        {
+          "bossId": -963,
+          "name": "Ultimate Hearts",
+          "sprite_key": "hearts",
+          "hp": 1800000000,
+          "damage_cap": 4000000,
+          "respawn_min": 60,
+          "part": {
+            "head": 2144,
+            "body": 2145,
+            "leg": 2146
+          },
+          "avatar_icon": 28185,
+          "head_icon": 28154,
+          "item_ref": 1888,
+          "mechanic": "Trọng lực U6 kéo về tâm mỗi 25s; <30% HP bật khiên Lập Phương (vỡ sau 40 đòn).",
+          "drops": [
+            {
+              "itemId": 1888,
+              "name": "CT Ultimate Hearts (5% VV)",
+              "iconId": 28154
+            },
+            {
+              "itemId": 1932,
+              "name": "Khóa Chỉ Số BT4",
+              "iconId": 28185
+            },
+            {
+              "itemId": 457,
+              "name": "Thỏi Vàng (x10)",
+              "iconId": 4028
+            }
+          ],
+          "x": 910
+        }
+      ],
+      "accent": "#9b7cff"
+    },
+    {
+      "id": 197,
+      "name": "Vực Băng & Biển Sâu Ma Giới",
+      "theme": "Ma Giới — Frozen Abyss (reuses real tile_map_data/197)",
+      "bg_mode": "normal",
+      "tile_id": 25,
+      "tile_top": 9,
+      "tile_fill": 1,
+      "bg_id": 25,
+      "bg_layers": [
+        "b250",
+        "b251",
+        "b252",
+        "b253"
+      ],
+      "bg_type": 5,
+      "tile_file_source": "Có sẵn data/map/tile_map_data/197 (2,658B, 83×32) + item_bg_map_data/197",
+      "tmw": 83,
+      "tmh": 32,
+      "pxw": 1992,
+      "pxh": 768,
+      "zones": 8,
+      "max_player": 15,
+      "special_mechanic": "bodyScale = 0.72 + Thanh Oxy P2ExpansionHooks (-5%/s, hồi +15%/s tại mặt băng) + Tuyết rơi (bg_type=5)",
+      "waypoints": [
+        {
+          "name": "Lõi Hủy Diệt U6",
+          "goMap": 193,
+          "minX": 0,
+          "maxX": 24,
+          "y": 528
+        },
+        {
+          "name": "Cung Điện Tối Thượng",
+          "goMap": 200,
+          "minX": 1968,
+          "maxX": 1992,
+          "y": 528
+        }
+      ],
+      "mobs": [
+        {
+          "mobId": 107,
+          "name": "Khủng Long Băng",
+          "type": 1,
+          "hp": 36000000,
+          "dame_pct": 12,
+          "tnsm": 98000,
+          "sprite": "data/mob/x4/107",
+          "status": "UNUSED (mapRefs=0)",
+          "x": 215
+        },
+        {
+          "mobId": 108,
+          "name": "Rắn Độc Ma Giới",
+          "type": 1,
+          "hp": 34000000,
+          "dame_pct": 12,
+          "tnsm": 95000,
+          "sprite": "data/mob/x4/108",
+          "status": "UNUSED (mapRefs=0)",
+          "x": 425
+        },
+        {
+          "mobId": 101,
+          "name": "Lõi Băng Xanh",
+          "type": 0,
+          "hp": 20000000,
+          "dame_pct": 7,
+          "tnsm": 65000,
+          "sprite": "data/mob/x4/101",
+          "status": "UNUSED (mapRefs=0)",
+          "x": 610
+        }
+      ],
+      "bosses": [
+        {
+          "bossId": -960,
+          "name": "Broly Super (3 Pha)",
+          "sprite_key": "broly_ssj3",
+          "phases": [
+            {
+              "phase": 1,
+              "name": "Broly Super Base",
+              "hp": 900000000,
+              "part_head": 2099,
+              "avatar": 14794
+            },
+            {
+              "phase": 2,
+              "name": "Broly Super SSJ1",
+              "hp": 1400000000,
+              "part_head": 2102,
+              "avatar": 25947
+            },
+            {
+              "phase": 3,
+              "name": "Broly Super SSJ3",
+              "hp": 2100000000,
+              "part_head": 2105,
+              "avatar": 28192
+            }
+          ],
+          "hp": 2100000000,
+          "damage_cap": 3500000,
+          "respawn_min": 45,
+          "part": {
+            "head": 2105,
+            "body": 2108,
+            "leg": 2109
+          },
+          "avatar_icon": 28192,
+          "head_icon": 28193,
+          "item_ref": 1873,
+          "mechanic": "3 pha liên hoàn (Base→SSJ1→SSJ3, đầu động 3 frame); <40% HP mỗi pha bùng bão tuyết giảm 15% Oxy & đẩy lùi.",
+          "drops": [
+            {
+              "itemId": 1871,
+              "name": "CT Broly Super Base",
+              "iconId": 14787
+            },
+            {
+              "itemId": 1872,
+              "name": "CT Broly Super SSJ1",
+              "iconId": 25948
+            },
+            {
+              "itemId": 1873,
+              "name": "CT Broly Super SSJ3",
+              "iconId": 28193
+            }
+          ],
+          "x": 910
+        }
+      ],
+      "accent": "#46d8ff"
+    },
+    {
+      "id": 200,
+      "name": "Cung Điện Tối Thượng (Thần Giới)",
+      "theme": "Cloud Sanctuary — Dual Fusion Bosses (reuses real tile_map_data/200)",
+      "bg_mode": "sky_cloud",
+      "tile_id": 42,
+      "tile_top": 1,
+      "tile_fill": 10,
+      "bg_id": 33,
+      "bg_layers": [
+        "b330",
+        "b331",
+        "b332",
+        "b333"
+      ],
+      "bg_type": 0,
+      "tile_file_source": "Có sẵn data/map/tile_map_data/200 (3,502B, 100×35) + item_bg_map_data/200",
+      "tmw": 100,
+      "tmh": 35,
+      "pxw": 2400,
+      "pxh": 840,
+      "zones": 6,
+      "max_player": 15,
+      "waypoints": [
+        {
+          "name": "Vực Băng Ma Giới",
+          "goMap": 197,
+          "minX": 0,
+          "maxX": 24,
+          "y": 528
+        }
+      ],
+      "mobs": [
+        {
+          "mobId": 88,
+          "name": "Hộ Vệ Quỷ Đỏ",
+          "type": 1,
+          "hp": 45000000,
+          "dame_pct": 14,
+          "tnsm": 120000,
+          "sprite": "data/mob/x4/88",
+          "status": "UNUSED (mapRefs=0)",
+          "x": 205
+        },
+        {
+          "mobId": 89,
+          "name": "Hộ Vệ Quỷ Xanh",
+          "type": 1,
+          "hp": 45000000,
+          "dame_pct": 14,
+          "tnsm": 120000,
+          "sprite": "data/mob/x4/89",
+          "status": "UNUSED (mapRefs=0)",
+          "x": 380
+        },
+        {
+          "mobId": 100,
+          "name": "Thánh Thạch Vàng",
+          "type": 0,
+          "hp": 25000000,
+          "dame_pct": 8,
+          "tnsm": 75000,
+          "sprite": "data/mob/x4/100",
+          "status": "UNUSED (mapRefs=0)",
+          "x": 545
+        }
+      ],
+      "bosses": [
+        {
+          "bossId": -961,
+          "name": "Gogeta UI-Ego",
+          "sprite_key": "gogeta_uie",
+          "hp": 2600000000,
+          "damage_cap": 4500000,
+          "respawn_min": 90,
+          "part": {
+            "head": 2122,
+            "body": 2125,
+            "leg": 2126
+          },
+          "avatar_icon": 29246,
+          "head_icon": 29240,
+          "item_ref": 1880,
+          "mechanic": "Afterimage Whis (styleId=1); luân phiên né 25% (UI) và phản đòn +20% (Ego) mỗi 20s.",
+          "drops": [
+            {
+              "itemId": 1880,
+              "name": "CT Gogeta Super UI-Ego",
+              "iconId": 29240
+            },
+            {
+              "itemId": 1879,
+              "name": "CT Gogeta Super Ego",
+              "iconId": 29233
+            }
+          ],
+          "x": 745
+        },
+        {
+          "bossId": -962,
+          "name": "Vegito Ultra Ego",
+          "sprite_key": "vegito_ego",
+          "hp": 2800000000,
+          "damage_cap": 4500000,
+          "respawn_min": 90,
+          "part": {
+            "head": 2161,
+            "body": 2164,
+            "leg": 2165
+          },
+          "avatar_icon": 26153,
+          "head_icon": 26224,
+          "item_ref": 1894,
+          "mechanic": "Song đấu cùng Gogeta; khi HP <35% bật Khiên Tím tăng sát thương đòn chí mạng.",
+          "drops": [
+            {
+              "itemId": 1894,
+              "name": "CT Vegito CC Ultra Ego",
+              "iconId": 26224
+            },
+            {
+              "itemId": 1893,
+              "name": "CT Vegito CC Blue",
+              "iconId": 26192
+            }
+          ],
+          "x": 935
+        }
+      ],
+      "accent": "#ffc95c"
+    }
+  ],
+  "extra_unused_asset_packs": [
+    {
+      "theme": "Địa Ngục / Dung Nham Đỏ (map 195 đề xuất)",
+      "bg_id": 21,
+      "bg_layers": [
+        "b210",
+        "b211",
+        "b212",
+        "b213"
+      ],
+      "tile_id": 33,
+      "unused_mobs": [
+        {
+          "mobId": 94,
+          "name": "Toppo (skeletal)",
+          "sprite": "data/mob/x4/94"
+        },
+        {
+          "mobId": 96,
+          "name": "Janemba (skeletal)",
+          "sprite": "data/mob/x4/96"
+        },
+        {
+          "mobId": 105,
+          "name": "Frostbite (skeletal)",
+          "sprite": "data/mob/x4/105"
+        },
+        {
+          "mobId": 106,
+          "name": "Snowy Tangerine (skeletal)",
+          "sprite": "data/mob/x4/106"
+        }
+      ]
+    },
+    {
+      "theme": "Lâu Đài Halloween (map sự kiện)",
+      "bg_id": 26,
+      "bg_layers": [
+        "b260",
+        "b261",
+        "b262",
+        "b263"
+      ],
+      "tile_id": 32,
+      "unused_mobs": [
+        {
+          "mobId": 102,
+          "name": "Thây ma",
+          "sprite": "data/mob/x4/102"
+        },
+        {
+          "mobId": 97,
+          "name": "MEZ",
+          "sprite": "data/mob/x4/97"
+        },
+        {
+          "mobId": 98,
+          "name": "GOZ",
+          "sprite": "data/mob/x4/98"
+        }
+      ]
+    },
+    {
+      "theme": "Cụm Icon Cải Trang Ẩn Chưa Gắn DB (0 refs SQL)",
+      "sets": [
+        {
+          "name": "Vegeta / Saiyan Giáp Đen (body + leg)",
+          "icon_range": "18972–19008",
+          "count": 37
+        },
+        {
+          "name": "Future Gohan SSJ2 Gi Xanh-Cam (head + body + leg + portrait 300×265)",
+          "icon_range": "31831–31862",
+          "count": 32,
+          "portrait": 31862
+        }
+      ]
+    }
+  ]
+}
