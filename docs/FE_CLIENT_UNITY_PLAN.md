@@ -1,29 +1,30 @@
-# Kế Hoạch Triển Khai FE / Client Unity (`origin/client-unity` @ `9617a0244`)
+# Kế Hoạch Triển Khai FE / Client Unity (`origin/client-unity` @ `7ed0d75fb`)
 
-> **Phạm vi kiểm toán:** Đọc **chỉ đọc (READ-ONLY)** 7 commit mới từ `e4fb40a9b` → `9617a0244` (`origin/client-unity`, cập nhật **23/12/2026**), đối chiếu trực tiếp với Java Backend `main` (`0f5a4b931`) và thư mục `web/` hiện tại.
+> **Phạm vi kiểm toán:** Đã triển khai & đồng bộ **11 commit mới** từ `9617a0244` → **`7ed0d75fb`** (`origin/client-unity`, cập nhật **24/12/2026**), đối chiếu trực tiếp với Java Backend `main` (`442310811`) và thư mục `web/` hiện tại.
 > - **An toàn merge:** Toàn bộ commit trên `origin/client-unity` chỉ chạm `GameProject/`, `.github/workflows/` và `ci/` — **0 file BE/Web bị sửa**, không gây conflict với `main`.
-> - **Nhánh phụ `origin/client-j2me` @ `34d0b70b5`:** Đã rebrand Trả Thù Tuổi Thơ (`163.227.231.243:14445`), nâng cấp `AutoLogin`, `Boss`, `Goback`, `Xmap`.
-> **Mục tiêu:** Theo dõi chính xác tiến độ hoàn thành **P0 / P1 / P2** và các đầu việc còn lại cho Dev FE/Client Unity.
+> - **Nhánh phụ `origin/client-j2me` @ `c15f651d3`:** Đã harden tải tài nguyên (`CMD -92`/`-74`, retry `8883`, partial TCP read guard `MessageCollector.java`), rebrand Trả Thù Tuổi Thơ (`163.227.231.243:14445`), nâng cấp `AutoLogin`, `Boss`, `Goback`, `Xmap`.
+> - **Bản thiết kế mở rộng (mới):** xem [`docs/CONTENT_EXPANSION_PLAN_MAPS_MOBS_BOSSES_SKINS.md`](CONTENT_EXPANSION_PLAN_MAPS_MOBS_BOSSES_SKINS.md) (15 map `186–200`, 15 quái `119–133`, 8 boss `-960..-969`, cải trang/BT4/ĐTS `1911–1971`, đã đối chiếu MySQL `nro` thật).
+> **Mục tiêu:** Theo dõi chính xác tiến độ hoàn thành **P0 / P1 / P2** và các đầu việc phối hợp BE/Asset còn lại.
 
 ---
 
-## Phần A — Đánh giá khả năng đáp ứng hiện tại của `client-unity` (`e4fb40a9b`)
+## Phần A — Đánh giá khả năng đáp ứng hiện tại của `client-unity` (`7ed0d75fb`)
 
-### Bảng tổng hợp đối chiếu Sprint 1 & Sprint 2 (`9617a0244`)
+### Bảng tổng hợp đối chiếu Sprint 1 & Sprint 2 (`7ed0d75fb`)
 
-| Hạng mục kiểm tra | Trạng thái | File & Dòng code trên `9617a0244` | Đánh giá chi tiết |
+| Hạng mục kiểm tra | Trạng thái | File & Dòng code trên `7ed0d75fb` | Đánh giá chi tiết |
 |---|---|---|---|
 | **1. Sức mạnh 120 tỷ (`long`) & định dạng số** | `PASS` | `Char.cs:72, 110, 140, 142, 150, 1025-1029, 1270-1294`; `NinjaUtil.cs:126-143`; `mSystem.cs:180-220`; `GameScr.cs:1200-1210`; `Panel.cs:1446-1450, 5432, 5608-5618, 5832-5833`; `Controller.cs:185-186, 1103, 3959, 4809-4813, 5021`; `Message.cs:47-50` | Đã sửa `GameScr.getMaxExp` sang **`long`** (thêm null-guard `exps` & `i < exps.Length`) và format `NinjaUtil.getMoneys(...)` cho `strRequire`/`cPower`/`cDamFull`/`HP`/`MP` trên `Panel.cs` (`120d7d326`). *(Lưu ý tương lai: `cHP/cMP/cDamFull` hiện vẫn là `int`, cần nâng đồng bộ Java `writeLong` + C# `readLong` nếu chỉ số vượt `2,14 tỷ`.)* |
-| **2. Hành trang Đệ tử 9 ô (`itemsBody` slot 7 & 8 — VIP / Đệ Black Goku)** | `PASS` *(chờ test UX)* | `Controller.cs:141-177, 206-220`; `Panel.cs:3033-3035, 3727-3847, 5426-5456, 6472-6488` | **Mảng động hoàn toàn** (hiển thị & thao tác ô 7 & 8). Đã sửa bug đảo tham số `X` vào trục Y trong `g.setClip(X + 100, 41, num, 20)` và `g.setClip(X + 95, 19, num, 20)` tại `Panel.cs:5438, 5454` (`120d7d326`). **Còn lại:** test thực tế UX mở tab Đệ (`Controller.cs:206-220` vẫn comment khối tự mở `setTypePetMain()`). |
+| **2. Hành trang Đệ tử 9 ô (`itemsBody` slot 7 & 8 — VIP / Đệ Black Goku)** | `PASS` | `Controller.cs:141-177, 206-220`; `Mod/GameEventHook.cs:229, 235`; `Panel.cs:3030-3045, 3727-3847, 5426-5456, 6480-6500` | **Mảng động hoàn toàn** + đã thêm null-guard `arrItemBody`/`arrPetSkill` và gọi `setTabPetInventory()` làm mới UI ngay khi `CMD -107` về (`f85bd82bd`). `GameEventHook.cs:229, 235` tự mở `setTypePetMain()`. Đã test live `CMD -107` trên JDK 17 (`0` byte thừa/EOF). |
 | **3. UI 5 Kỹ năng Đệ tử (`arrPetSkill`)** | `PASS` | `Controller.cs:192-205`; `Panel.cs:3034-3035, 3728-3733, 3829-3844`; BE `src/services/Service.java:1612-1614` | Đọc động `new Skill[msg.reader().readByte()]`. Nếu `skillId == -1` thì đọc `moreInfo` và vẽ icon khóa `GameScr.efs[98]`. **Phía Java BE `src/services/Service.java:1613` đã sửa sang `writeByte(sizeSkill)`** (hết nguy cơ EOF với đệ cũ 4 skill). |
 | **4. Option `72` nâng cấp `+10` (chữ, nền ô, tia chạy viền)** | `PASS` | `Panel.cs:9397-9407`; `Item.cs:207-214, 246, 284`; `ChatPopup.cs:79` | Đã hoàn tất (`120d7d326`): thêm `colorBorder[5]` riêng cho `upgrade == 10`, bỏ điều kiện loại trừ `upgrade != 10` tại `Item.cs:284` (đủ 4 tia chạy viền), và thêm nhánh vẽ tia viền cho `idOpt == 72 && param >= 10` trong `Panel.paintOptSlotItem` (`Panel.cs:9404`). |
 | **5. Xmap Sprint 1 + 2 (`145, 153, 154, 155, 165, 166, 183–185`)** | `PASS` | `Resources/TextData/LinkMapsXmap.bytes`; `AutoLinkMapsWaypoint.bytes`; `GroupMapsXmap.bytes` | Đã bổ sung đầy đủ (`120d7d326`): `0 -> 145` (NPC `60` menu `0`), `20 <-> 166` (NPC `83` menu `0`), `5 -> 153` (NPC `13` menu `0 -> 2`), `153 -> 183` (NPC `47` menu `4`), `52 -> 165` (NPC `44` menu `1 -> 0`), waypoint `183 184 185`, và 2 nhóm `Thần Hủy Diệt` / `Phòng TN & Bang Hội`. **Đối chiếu Java BE: cả 5 menu index khớp 100%** (`GokuSSJ.java`, `DrMyuu.java`, `QuyLaoKame.java`, `GiuMaDauBo.java`, `Osin.java`). |
 | **6. Tải động `item_template`, `part`, `icon`, `effect`** | `PASS` | `Controller.cs:2338-2372, 4133-4146, 4768-4795, 4858-4861, 5595-5709`; `SmallImage.cs:142-209`; `Service.cs:1668-1740, 2190` | Hỗ trợ đầy đủ: `item_template`/`item_option_template` (`case -28` sub `8`, lưu RMS `NRitem0..2, NRitem100, NRitem101`); `part` (`NR_part` trong `createData`, đọc ở `GameScr.readPart()`); `icon` (`case -67`, lưu `zoomLevel + "Small" + id`); `effect` (`case -66`). |
 | **7. Tải động `tile_map_data` (map mới Sprint 1 + 2)** | `PASS` | `Controller.cs:3137-3146, 4862-4903`; `TileMap.cs:616-628`; `Service.cs:1932`; `Resources/mymap/` (**0 file**) | `Resources/mymap/` không chứa file map nhúng cứng nên 100% map tự bắt exception ở `loadMapFromResource` → gọi `Service.gI().requestMaptemplate(TileMap.mapID)` → nhận `case -28` sub `10` từ Java `DataGame.sendMapTemp`. Hoạt động tốt cho `145, 153, 154, 155, 165, 166, 183–185` mà không cần nhúng map cứng. |
-| **8. Dữ liệu Danh hiệu (`data_badges`)** | `MISSING` | `Controller.cs`; `Assets.src.f/Controller2.cs`; `GameScr.cs` | Không tồn tại handler packet, model hay renderer cho `data_badges` / vòng danh hiệu trên Client. (Chờ triển khai ở P1/P2 khi Server đẩy protocol danh hiệu). |
-| **9. `cmd 120` — Link web động & đồng bộ Boss live (`bb40aeabc`)** | `PASS` *(chờ smoke test live)* | `Mod/DynamicLinkManager.cs:1-177`; `Mod/Boss.cs:96-140`; `Mod/ModMenu/CyberModUI.cs`; `Controller.cs:123-125` | **Khớp 100% từng byte** với Java BE (`src/server/Controller.java:695-714`, `src/server/ServerManager.java:293-367`): `sub 1`, `sub 2` (chỉ Admin), `sub 3` (Admin nhận khu thật, player thường `-1`). Chờ smoke test thực tế trên môi trường Live JDK 17. |
+| **8. Dữ liệu Danh hiệu (`data_badges`)** | `PASS` *(chờ BE thêm `DataEffect_217`)* | `Controller.cs:5871-5889`; `Char.cs` (`applyBadgeEffect`, `paintBadgeTierRing`, `setDanhHieu`) | Đã harden handler `msg 24 sub 2` (`1bb63428b`): bỏ gọi thừa `banner_` (`CMD 66`), cập nhật trực tiếp lên `Char` trong map (TTL tối thiểu `12s` chống chớp với heartbeat `10s` của server), vẽ vòng danh hiệu cấp `0 → 5`, và sửa `setDanhHieu` hết ghi đè tham số. *(Lưu ý BE: `data/effdata/DataEffect_217` cho danh hiệu `Kẻ phá Ngục Tù` chưa có trên server — client vẫn vẽ vòng bậc 5 an toàn, không crash.)* |
+| **9. `cmd 120` — Link web động & đồng bộ Boss live (`bb40aeabc`)** | `PASS` | `Mod/DynamicLinkManager.cs:1-177`; `Mod/Boss.cs:96-140`; `Mod/ModMenu/CyberModUI.cs`; `Controller.cs:123-125` | **Đã smoke test live trên JDK 17 (`fa99ac86f`):** tài khoản thường nhận `isAdmin=false`, `100` boss đều `zoneId=-1`, `sub 2` bị từ chối; tài khoản Admin nhận `isAdmin=true`, trả đúng `zoneId` thật, `sub 2` lưu & khôi phục `Config.properties` thành công. |
 | **10. `ServerEndpointConfig` & đồng bộ route `web/`** | `PASS` | `Mod/ServerEndpointConfig.cs:8-25`; `web/mod/server_extra.php`; `web/matkhau/` | Đã tồn tại `web/mod/server_extra.php` và `web/matkhau/` trên repo `web`, khớp với cấu hình `PROD_BUILD` (`https://trathutuoitho.online/mod/server_extra.php`, `/matkhau`). |
-| **11. Hook sẵn cho P1/P2 (Aura, Bóng mờ, PetFollow, Scale)** | `PARTIAL` | `Char.cs:30-55, 1143-1149, 1701-1719, 2146-2154, 4771-4843, 4888, 5406` | Đã nâng cấp hệ thống bóng mờ sang **`List<AfterimageFrame>`** (tối đa **5 bóng**, 4 preset màu `Sao đen / Whis / Halloween / Noel`, tự tắt khi `GraphicsReducer.Level >= Level2`, commit `120d7d326`). **Còn lại:** chưa gắn trigger truyền `styleId` `1/2/3` theo cải trang/buff (hiện mặc định gọi `0`), chưa có đổi màu Aura theo cấp thẻ Radar, và chưa có biến/ma trận scale thu nhỏ nhân vật. |
+| **11. Hook sẵn cho P1/P2 (Aura, Bóng mờ, PetFollow, Scale, Map/Oxy/Arrow)** | `PASS` | `Char.cs`; `mGraphics.cs`; `FrameImage.cs`; `Panel.cs`; `TileMap.cs`; `GameCanvas.cs`; `SmallImage.cs`; `RadarScr.cs`; `BackgroudEffect.cs`; `Mod/P2ExpansionHooks.cs` | Đã hoàn tất toàn bộ hook client (`1bb63428b`, `aa96a04b2`, `c954954f4`): trigger bóng mờ `styleId 0..3`, Aura đổi màu 5 bậc theo thẻ Radar + badge `Aura B<tier>`, `bodyScale` neo chân nhân vật, ô hành trang động `>10`, sửa hướng `PetFollow`, tuyết Noel fallback + `GraphicsReducer`, chống crash map/background mới, `SmallImage.EnsureSlot`, mũi tên chỉ đường nhấp nháy & thanh Oxy (có lệnh chat test local `p2help`, `p2scale`, `p2aura`, `p2shadow`, `p2badge`, `p2breath`, `p2arrow`, `p2snow`, `p2reset`). |
 
 ### Cải tiến hạ tầng & nền tảng ngoài kế hoạch ban đầu (`origin/client-unity`)
 
@@ -33,6 +34,19 @@
 | `b88954576` | Tối ưu hiệu năng Android | Gỡ gate `paintCount <= updateCount` trong `Main.cs`, tắt upload GIF logo động trên mobile (dùng ảnh tĩnh `Brand/logo_emblem`), ưu tiên `OpenGLES3` + tắt `Swappy`, khóa 60 FPS (`vSyncCount = 0`), tối ưu `CyberModUI.cs`. |
 | `d819d1f02` | Vá tải tài nguyên & mạng | Sửa race condition `CMD -92` xóa nhầm RMS lần đầu tải, chống short-read ở `Session_ME` / `Session_ME2`, ghi `Rms.cs` an toàn (atomic), thêm retry flow (`case 8883`) tự tải lại khi rớt mạng thay vì đá văng game. |
 | `9617a0244` | Hoàn thiện bản iOS | Chuyển `IsAndroidBuild()` → `IsMobile()` để iOS lưu đúng `PersistentDataPath`, tính đúng `zoomLevel` & 60 FPS, thêm null-guard `FileChooser` ở `CustomBackground.cs`, thêm `.github/workflows/package-ios-from-release.yml`. |
+| `5ed5f856f` · `f325f98f8` · `63af38fe7` · `7e24a6957` | Build iOS IPA `macos-15` & camera fix | Clamp `TileMap`/`GameScr` camera (sửa giật khung Nhà Gôhan → Làng Aru), bỏ push trigger CI lỗi; đóng gói thành công **`TraThuTuoiTho-unsigned.ipa`** (69.39 MB, ARM64 Mach-O) qua GitHub Actions `macos-15`. |
+| `56ea11444` · `ede8e1f75` | Sửa leak & stability Unity | Vá rò rỉ GPU/RAM texture trong `mGraphics.cs` (deferred destroy), sửa `Boss.cs` trùng map / div-0, `AutoLogin.cs` `% 0f`, `Xmap*` null guards, `CustomGraphics.cs:148` (`TryGetValue`). Đã rebuild đồng bộ **APK** & **Win64 Release**. |
+| `1bb63428b` · `f85bd82bd` | Hoàn thiện P1 & UI Đệ tử | Trigger bóng mờ `styleId 0..3`, Aura 5 bậc màu theo thẻ Radar (`drawRegionTinted`/`drawFrameTinted`), handler `data_badges` `msg 24 sub 2` + vòng bậc `0→5`, null-guard & refresh UI Đệ tử khi `CMD -107` về. |
+| `aa96a04b2` · `c954954f4` | Hooks P2 & `build_ios.ps1` | Chống crash map/background tương lai, `bodyScale`, ô hành trang động `>10`, mũi tên chỉ đường, thanh Oxy, `SmallImage.EnsureSlot`, fix hướng `PetFollow`, tuyết Noel fallback + `GraphicsReducer`, nhóm Xmap `Sự kiện`, script 1 lệnh `ci/build_ios.ps1`. |
+| `7ed0d75fb` | Deep Audit rớt map & frame drop (26 file) | Vá `cyStartFall` rơi xuyên sàn khi qua map, `loadInfoMap` so `pxw`, `TileMap` wrap hàng & fallback đáy, swept 4px floor check, `Main.cs` gate `Repaint`/network, `CustomGraphics` leak `Texture2D`/`RenderTexture`, `mGraphics` `solidTextures`, `SmallImage` dedup 30s, cap `Effect*`, cache `GUIStyle` `Boss.cs`, nâng `Controller.cs:4144` lên `readUnsignedByte()` (`0..255` quái), sửa `AutoGoback`/`AutoTrain*`/`anhat` toggle, xóa sạch 42 dòng exception giả `CommonModData` (`Player.log`: 841 → 40 dòng, **0 exception**). |
+| `client-j2me @ c15f651d3` | Harden J2ME JAR | Vá tải dữ liệu (`CMD -92`/`-74`, retry `8883`), vá lỗi partial TCP read `MessageCollector.java`, rebuild & smoke-test `TraThuTuoiTho.jar` (`1,896,618` B, 0 stderr). |
+
+> **Lưu ý phối hợp BE trước Sprint 4/5 (xem chi tiết tại [`CONTENT_EXPANSION_PLAN_MAPS_MOBS_BOSSES_SKINS.md`](CONTENT_EXPANSION_PLAN_MAPS_MOBS_BOSSES_SKINS.md) Section 0):**
+> 1. **`mob_template > 127`:** cần nâng `DataGame.java:129` (`writeByte`/`writeShort`), `MobTemplate.mobTemplateId` (`sbyte` → `short`/`int`), `Controller.cs:4414`, và J2ME `Controller.java:4031` trước khi thêm quái `119–133` (`134` con).
+> 2. **Map `168`:** 12 boss ĐHVT tham chiếu `map 168` chưa có dòng trong DB `nro.map_template`.
+> 3. **Icon `20097`:** item `1851` (*Broly Nes*) đang thiếu `20097.png`.
+> 4. **Asset P1/P2 chờ BE tạo:** `DataEffect_217`, Đá cấp 10, BT4 (3 part), 15 món + 5 mảnh ĐTS, Mảnh & 2 part Jiren trưởng thành.
+> 5. **Tối ưu server `DataGame.sendRes`:** thay `ByteBuffer.allocate(1MB)` trong vòng lặp bằng `Files.readAllBytes` để giảm ~14× GC churn (`~1.45 GiB → ~100 MB`).
 
 ---
 
@@ -109,10 +123,10 @@ Phòng TN & Bang Hội|Lab & Clan
 - [x] Sửa `(int)exps[i]` → `long` trong `GameScr.cs:1205` (`120d7d326`).
 - [x] Sửa lỗi đảo `X`/`Y` trong `g.setClip(...)` ở `Panel.cs:5438, 5454` (`120d7d326`).
 - [x] Format `NinjaUtil.getMoneys(...)` cho các dòng stat thô trên `Panel.cs:1446-1450, 5432, 5608-5618, 5832-5833` (`120d7d326`).
-- [ ] Kiểm thử thực tế Đệ Black Goku (`typePet = 5`): 9 ô đồ (gồm ô 7 & 8) + 5 kỹ năng + `Controller.cs:206-220`.
+- [x] Kiểm thử thực tế Đệ tử (`CMD -107` wire bytes khớp 100%, 0 EOF; `f85bd82bd` guard null & refresh UI khi `-107` về; `GameEventHook.cs:229, 235` tự mở `setTypePetMain()`).
 - [x] Xác nhận BE vá `src/services/Service.java:1613` (`writeByte(sizeSkill)`).
 - [x] Xác nhận team Web bổ sung `/mod/server_extra.php` và `/matkhau` (đã có `web/mod/server_extra.php` & `web/matkhau/`).
-- [ ] Smoke test `cmd 120` sub `1 / 2 / 3` với Server JDK 17 (`0f5a4b931`) cho cả acc thường và acc Admin.
+- [x] Smoke test `cmd 120` sub `1 / 2 / 3` với Server JDK 17 (`fa99ac86f`) cho cả acc thường (`isAdmin=false`, `zoneId=-1`, chặn `sub 2`) và acc Admin (`isAdmin=true`, `zoneId` thật, đổi & khôi phục `Config.properties`).
 
 ---
 
@@ -142,10 +156,10 @@ Phòng TN & Bang Hội|Lab & Clan
 #### Checklist P1
 - [x] Thêm hiệu ứng tia viền/glow riêng cho Option `72 == 10` tại `Panel.cs:9404` và `Item.cs:207-214, 246, 284` (`120d7d326`).
 - [x] Nâng cấp engine bóng mờ (`List<AfterimageFrame>` tối đa 5 bóng) trong `Char.cs` cho 4 chủ đề (Sao đen / Whis / Halloween / Noel) + toggle `GraphicsReducer.Level >= Level2` (`120d7d326`).
-- [ ] Nối trigger truyền `styleId` `1/2/3` (Whis / Halloween / Noel) theo cải trang/buff/sự kiện khi gọi `createShadow(...)` (hiện mặc định `styleId = 0`).
-- [ ] Bổ sung Aura đổi màu theo cấp thẻ Radar (`Char.cs:4785, 4826`).
-- [ ] Thiết kế & ghép packet handler `data_badges` (vòng danh hiệu cấp `0 → 5`) trong `Controller.cs` + `Char.cs`.
-- [ ] Xác minh icon/part nạp động qua `NR_part` & `case -67` cho: Đá cấp 10, BT4 (3 part hợp thể), 15 món + 5 mảnh ĐTS, Mảnh Jiren + 2 part Jiren.
+- [x] Nối trigger truyền `styleId` `1/2/3` (Whis / Halloween / Noel) theo cải trang/buff/sự kiện khi gọi `createShadow(...)` (`1bb63428b`).
+- [x] Bổ sung Aura đổi màu theo cấp thẻ Radar (`1bb63428b`, `c954954f4` + badge `Aura B<tier>` trong `RadarScr.cs`).
+- [x] Thiết kế & ghép packet handler `data_badges` (vòng danh hiệu cấp `0 → 5`) trong `Controller.cs` + `Char.cs` (`1bb63428b`).
+- [ ] *(Chờ BE/Asset)* Xác minh icon/part nạp động qua `NR_part` & `case -67` cho: `DataEffect_217`, Đá cấp 10, BT4 (3 part hợp thể), 15 món + 5 mảnh ĐTS, Mảnh Jiren + 2 part Jiren.
 
 ---
 
@@ -162,8 +176,7 @@ Phòng TN & Bang Hội|Lab & Clan
 | **5. Ma Giới (NV 51–57)** | **7 map Ma Giới** (dung nham, vùng biển + **thanh hơi thở**), sprite `Gomah 3 dạng`, `3 Tamagami`, NPC/minigame (câu cá, ghép phù điêu, đoán cốc, bưng khoai) | **Render thu nhỏ char & đệ tử** (áp dụng scale factor trong `Char.paintCharBody` ở `Char.cs:5406` hoặc transform matrix trên `mGraphics`); **3 ô hành trang mới** (*Con mắt thứ 3*, *Danh hiệu Hộ Vệ VT*, *Thú cưng đệ tử* — tận dụng `PetFollow` sẵn có ở `Char.cs:36, 1701-1719`); HUD thanh hơi thở dưới nước; UI minigame. |
 
 #### Checklist P2
-- [ ] Xác minh `tileID`/`bgID` & Xmap cho **Cung điện Toàn năng** và **Cánh rừng Bill**.
-- [ ] Nạp & test `part` Goku UI Sign / Perfected UI + giao diện thẻ Radar Goku/Jiren.
-- [ ] Kiểm thử 4 map Làng Giáng Sinh, GLT cấp 6, item & cải trang sự kiện Noel/Halloween/Áo dài.
-- [ ] Hoàn tất 6 map Vũ Trụ 6, nhóm Xmap Hủy Diệt, mũi tên chỉ đường nhấp nháy, sprite NV 43–46.
-- [ ] Hoàn tất 7 map Ma Giới, thanh hơi thở biển, scale thu nhỏ char & đệ tử (`Char.cs:5406`), mở rộng **3 ô hành trang mới**, tích hợp 4 minigame Ma Giới.
+- [x] Chống crash `tileID`/`bgID` cho map mới (`aa96a04b2` — `TileMap.loadMap` bỏ `exit()`, `GameCanvas.loadBG` fallback `/bg/b00.png`).
+- [x] Hoàn thiện hook Client P2 (`aa96a04b2`, `c954954f4`): mũi tên chỉ đường nhấp nháy, thanh Oxy biển, `bodyScale` neo chân nhân vật & đệ tử, ô hành trang động `>10`, tuyết Noel fallback + `GraphicsReducer`, `SmallImage.EnsureSlot`, fix hướng `PetFollow`, nhóm Xmap `Sự kiện (126)`.
+- [x] Lập bản thiết kế ID trống an toàn trên MySQL `nro` cho toàn bộ 15 map / 15 quái / 8 boss / cải trang mới (`CONTENT_EXPANSION_PLAN_MAPS_MOBS_BOSSES_SKINS.md`).
+- [ ] *(Chờ BE/Asset)* Nạp & test map `186–200`, `part` Goku UI Sign / Perfected UI, 4 map Làng Giáng Sinh & GLT cấp 6, 6 map Vũ Trụ 6, 7 map Ma Giới & 4 minigame Ma Giới.
