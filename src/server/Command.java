@@ -279,6 +279,10 @@ public class Command {
             }
         }
 
+        if (FeatureTestCommands.handle(player, text)) {
+            return true;
+        }
+
         if (text.startsWith("ten con la ")) {
             PetService.gI().changeNamePet(player, text.replace("ten con la ", ""));
         }

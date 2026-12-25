@@ -142,6 +142,27 @@ public class ServerManager {
             BossManager.gI().loadBoss();
             Manager.MAPS.forEach(map.Map::initBoss);
             EventManager.gI().init();
+            try {
+                if (EventManager.FEATURE_FLAG_SCHEDULER) {
+                    FeatureFlagScheduler.startScheduler();
+                }
+            } catch (Exception ex) {
+                Logger.logException(ServerManager.class, ex);
+            }
+            try {
+                if (EventManager.FEATURE_NEWBIE_7DAY || EventManager.FEATURE_MENTOR_SYSTEM) {
+                    services.NewbieMentorService.gI().startSchedulers();
+                }
+            } catch (Exception ex) {
+                Logger.logException(ServerManager.class, ex);
+            }
+            try {
+                if (EventManager.FEATURE_TELEMETRY_BI) {
+                    TelemetryBiService.gI().startSchedulers();
+                }
+            } catch (Exception ex) {
+                Logger.logException(ServerManager.class, ex);
+            }
 
             new Thread(BossManager.gI(), "Update boss").start();
             new Thread(YardartManager.gI(), "Update yardart boss").start();
