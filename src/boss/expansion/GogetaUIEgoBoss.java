@@ -122,7 +122,8 @@ public class GogetaUIEgoBoss extends Boss {
         if (temporary) {
             it.options.add(new Item.ItemOption(93, 7));
         }
-        it.options.add(new Item.ItemOption(255, 1));
+        // Client readUnsignedByte() giới hạn iOptionTemplates tối đa 255 mục (ID 0..254)
+        // it.options.add(new Item.ItemOption(255, 1));
         Service.gI().dropItemMap(this.zone, it);
     }
 

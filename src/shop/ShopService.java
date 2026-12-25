@@ -200,10 +200,10 @@ public class ShopService {
                         msg.writer().writeByte(itemShop.options.size());
                         for (Item.ItemOption option : itemShop.options) {
                             msg.writer().writeByte(option.optionTemplate.id);
-                            msg.writer().writeShort(option.param);
+                            msg.writer().writeShort(Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, option.param)));
                         }
                         msg.writer().writeByte(itemShop.isNew ? 1 : 0);
-                        if (itemShop.temp.type == 5) {
+                        if (itemShop.temp.type == 5 && itemShop.temp.head != -1) {
                             msg.writer().writeByte(1);
                             msg.writer().writeShort(itemShop.temp.head);
                             msg.writer().writeShort(itemShop.temp.body);
@@ -255,10 +255,10 @@ public class ShopService {
                         msg.writer().writeByte(itemShop.options.size());
                         for (Item.ItemOption option : itemShop.options) {
                             msg.writer().writeByte(option.optionTemplate.id);
-                            msg.writer().writeShort(option.param);
+                            msg.writer().writeShort(Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, option.param)));
                         }
                         msg.writer().writeByte(itemShop.isNew ? 1 : 0);
-                        if (itemShop.temp.type == 5) {
+                        if (itemShop.temp.type == 5 && itemShop.temp.head != -1) {
                             msg.writer().writeByte(1);
                             msg.writer().writeShort(itemShop.temp.head);
                             msg.writer().writeShort(itemShop.temp.body);
@@ -347,10 +347,10 @@ public class ShopService {
                         msg.writer().writeByte(itemShop.options.size());
                         for (Item.ItemOption option : itemShop.options) {
                             msg.writer().writeByte(option.optionTemplate.id);
-                            msg.writer().writeShort(option.param);
+                            msg.writer().writeShort(Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, option.param)));
                         }
                         msg.writer().writeByte(itemShop.isNew ? 1 : 0);
-                        if (itemShop.temp.type == 5) {
+                        if (itemShop.temp.type == 5 && itemShop.temp.head != -1) {
                             msg.writer().writeByte(1);
                             msg.writer().writeShort(itemShop.temp.head);
                             msg.writer().writeShort(itemShop.temp.body);

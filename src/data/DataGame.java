@@ -31,7 +31,7 @@ public class DataGame {
     public static byte vsData = 14;
     public static byte vsMap = 6;
     public static byte vsSkill = 1;
-    public static byte vsItem = 18;
+    public static byte vsItem = 19;
     public static int vsRes = 1;
     public static short maxSmallVersion = 32767;
     private static volatile byte[][] SMALL_VERSION_BY_ZOOM;
@@ -218,20 +218,26 @@ public class DataGame {
         try {
             msg = Service.gI().messageNotMap((byte) 6);
             msg.writer().writeByte(vsMap);
-            msg.writer().writeByte(Manager.MAP_TEMPLATES.length);
-            for (MapTemplate temp : Manager.MAP_TEMPLATES) {
+            int mapCount = Math.min(255, Manager.MAP_TEMPLATES.length);
+            msg.writer().writeByte(mapCount);
+            for (int i = 0; i < mapCount; i++) {
+                MapTemplate temp = Manager.MAP_TEMPLATES[i];
                 msg.writer().writeUTF(temp.name);
             }
-            msg.writer().writeByte(Manager.NPC_TEMPLATES.size());
-            for (NpcTemplate temp : Manager.NPC_TEMPLATES) {
+            int npcCount = Math.min(255, Manager.NPC_TEMPLATES.size());
+            msg.writer().writeByte(npcCount);
+            for (int i = 0; i < npcCount; i++) {
+                NpcTemplate temp = Manager.NPC_TEMPLATES.get(i);
                 msg.writer().writeUTF(temp.name);
                 msg.writer().writeShort(temp.head);
                 msg.writer().writeShort(temp.body);
                 msg.writer().writeShort(temp.leg);
                 msg.writer().writeByte(0);
             }
-            msg.writer().writeByte(Manager.MOB_TEMPLATES.size());
-            for (MobTemplate temp : Manager.MOB_TEMPLATES) {
+            int mobCount = Math.min(255, Manager.MOB_TEMPLATES.size());
+            msg.writer().writeByte(mobCount);
+            for (int i = 0; i < mobCount; i++) {
+                MobTemplate temp = Manager.MOB_TEMPLATES.get(i);
                 msg.writer().writeByte(temp.type);
                 msg.writer().writeUTF(temp.name);
                 msg.writer().writeInt(temp.hp);

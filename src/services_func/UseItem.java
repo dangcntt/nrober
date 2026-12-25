@@ -2654,7 +2654,7 @@ public class UseItem {
             if (randomOption <= 50) {
                 newItem.itemOptions.add(new ItemOption(93, 1));
             } else {
-                newItem.itemOptions.add(new ItemOption(93, 3));
+                newItem.itemOptions.add(new ItemOption(93, 30));
             }
 
             if (!InventoryService.gI().addItemBag(player, newItem)) {
@@ -2815,7 +2815,7 @@ public class UseItem {
                     break;
                 case 1749:
                     newItem.itemOptions.add(new ItemOption(77, 20));
-                    newItem.itemOptions.add(new ItemOption(6, Util.nextInt(5000, 50000)));
+                    newItem.itemOptions.add(new ItemOption(6, Util.nextInt(5000, 30000)));
                     if (Util.nextInt(1, 100) <= 99) {
                         newItem.itemOptions.add(new ItemOption(93, Util.nextInt(1, 15)));
                     }
@@ -2829,7 +2829,7 @@ public class UseItem {
                     break;
                 case 1452:
                     newItem.itemOptions.add(new ItemOption(103, 40));
-                    newItem.itemOptions.add(new ItemOption(7, Util.nextInt(5000, 50000)));
+                    newItem.itemOptions.add(new ItemOption(7, Util.nextInt(5000, 30000)));
                     if (Util.nextInt(1, 100) <= 99) {
                         newItem.itemOptions.add(new ItemOption(93, Util.nextInt(1, 15)));
                     }
@@ -2887,8 +2887,8 @@ public class UseItem {
                 return;
             }
             InventoryService.gI().subQuantityItemsBag(player, itemUsed, 1);
-            player.point_sukien += 2;
-            server.Manager.isTopSukienChanged = true;
+            player.point_sukien1 += 2;
+            server.Manager.isTopSukien1Changed = true;
             InventoryService.gI().sendItemBags(player);
 
             Service.gI().sendThongBao(player,
@@ -2901,8 +2901,8 @@ public class UseItem {
                     break;
                 }
             }
-            // Chỉ thông báo toàn server khi không có option 93/30
-            if (!NoHSD) {
+            // Chỉ thông báo toàn server khi không có option 93/30 và không phải capsule tiêu hao 1901
+            if (!NoHSD && randomItemId != 1901) {
                 ChatGlobalService.gI().ThongBaoRoiDo(player,
                         player.name + " vừa mở được "
                         + newItem.template.name + " vĩnh viễn!");
