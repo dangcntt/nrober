@@ -12,6 +12,11 @@
  * - Module 02 & 03 Extras (`player_kick`, `account_create`, `account_quick_balance`, `account_delete`)
  */
 
+if (!defined('APP_INIT')) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
 function admin_ops_require_post(string $method): void
 {
     if ($method !== 'POST') {

@@ -10,6 +10,11 @@
  * Called from api.php via admin_handle_data_action(...).
  */
 
+if (!defined('APP_INIT')) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
 function admin_data_is_digits(string $s): bool
 {
     return preg_match('/^\d+$/', $s) === 1;

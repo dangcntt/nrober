@@ -1,4 +1,7 @@
 <?php
+if (!defined('APP_INIT')) {
+    define('APP_INIT', true);
+}
 require_once __DIR__ . '/_guard.php';
 require_once dirname(__DIR__) . '/includes/events_live.php';
 if (is_file(__DIR__ . '/api_ops.php')) {
