@@ -63,6 +63,21 @@ public class Client implements Runnable {
         if (!players.contains(player)) {
             this.players.add(player);
         }
+        try {
+            if (!player.isBot && !player.isPet && !player.isBoss) {
+                services.ComebackBoostService.gI().onPlayerLogin(player);
+                services.CodexService.gI().loadPlayerCache(player);
+                services.NewbieMentorService.gI().ensureProgress(player);
+                if (player.getSession() != null) {
+                    int pending = database.RewardInboxDAO.countPending(player.getSession().userId, player.id);
+                    if (pending > 0) {
+                        services.Service.gI().sendThongBao(player,
+                                "Bạn có " + pending + " phần quà đang chờ trong Hộp Thư (gặp Santa -> Hoạt động & Quà mới)!");
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
 
     }
 
@@ -87,6 +102,15 @@ public class Client implements Runnable {
         this.players_name.remove(player.name);
         this.players_userId.remove(player.getSession().userId);
         this.players.remove(player);
+        try {
+            if (!player.isBot && !player.isPet && !player.isBoss) {
+                services.CodexService.gI().evictPlayerCache(player.id);
+                if (player.getSession() != null) {
+                    services.ComebackBoostService.gI().evictCache(player.getSession().userId);
+                }
+            }
+        } catch (Exception ignored) {
+        }
         if (!player.beforeDispose) {
             player.beforeDispose = true;
             player.mapIdBeforeLogout = player.zone.map.mapId;

@@ -37,6 +37,7 @@ public class Santa extends Npc {
             if (soLuong >= 1) {
                 menu.add(1, "Giảm giá\n80%");
             }
+            menu.add("Hoạt động\n& Quà mới");
 
             String[] menus = menu.toArray(new String[0]);
 
@@ -100,7 +101,12 @@ public class Santa extends Npc {
                             if (soLuong >= 1) {
                                 ShopService.gI().opendShop(player, "SANTA_DANH_HIEU", false);
                             } else {
-                                ShopService.gI().opendShop(player, "SHOP_VIP", false);
+                                services.ActivitiesHubService.gI().openMainHub(player);
+                            }
+                            break;
+                        case 7:
+                            if (soLuong >= 1) {
+                                services.ActivitiesHubService.gI().openMainHub(player);
                             }
                             break;
                     }

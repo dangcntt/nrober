@@ -178,7 +178,10 @@ public class ItemService {
         int[] selectedItemIds = itemIds[gender][select];
         int itemId = selectedItemIds[Util.nextInt(selectedItemIds.length)];
         int optionRandom;
-        if (Util.isTrue(12, 100)) {
+        boolean hitThd = SkhPityService.gI().isEnabled()
+                ? SkhPityService.gI().rollSkhOption251(player, "THAN_HUY_DIET")
+                : Util.isTrue(12, 100);
+        if (hitThd) {
             optionRandom = 251;
         } else {
             int[] possibleOptions = optionIds[gender];
@@ -246,7 +249,10 @@ public class ItemService {
         int[] selectedItemIds = itemIds[gender][select];
         int itemId = selectedItemIds[Util.nextInt(selectedItemIds.length)];
         int optionRandom;
-        if (Util.isTrue(12, 100)) {
+        boolean hitThd = SkhPityService.gI().isEnabled()
+                ? SkhPityService.gI().rollSkhOption251(player, "THAN_HUY_DIET")
+                : Util.isTrue(12, 100);
+        if (hitThd) {
             optionRandom = 251;
         } else {
             int[] possibleOptions = optionIds[gender];

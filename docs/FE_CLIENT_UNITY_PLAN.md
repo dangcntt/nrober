@@ -271,3 +271,7 @@ Phòng TN & Bang Hội|Lab & Clan
 > **Lưu ý Bug BE phát hiện khi compile & migrate local `61b1cf9fb` (25/12/2026):**
 > 1. ~~`src/database/HistoryTransactionDAO.java:87`~~ — **ĐÃ VÁ (`7d7e24cdf`)**: đổi `3L * 24 * 60 * 60 * 1000` → `3 * 24 * 60 * 60 * 1000` (`int`).
 > 2. **Thứ tự SQL trên DB chưa có `web_event_state`:** phải chạy `scripts/event_npc_and_guides_patch.sql` trước `scripts/phase0_db_repair.sql` (nếu không báo `ERROR 1146: Table 'nro.web_event_state' doesn't exist` ở dòng `199`).
+>
+> **Cập nhật đồng bộ BE (25/12/2026 — Nối dây 16 hoạt động Bài `#131` & phản hồi `5a51b237c`):**
+> 1. **Menu NPC mới (0 dịch chuyển index Xmap):** BE đã nối toàn bộ hoạt động Sprint 6–9 vào `src/services/ActivitiesHubService.java` (menu ID riêng `9600..9649` qua `CON_MEO`) và gắn 3 lối vào ở **cuối cùng** của menu gốc: **Santa** (`"Hoạt động & Quà mới"`), **Bà Hạt Mít Map 5** (`"Rèn nhanh & SKH"`), **Quy Lão Kame Map 5** (`"Câu cá & Hoạt động"`). Xem đầy đủ ma trận & kế hoạch BE/FE tại [`ACTIVITIES_WIRING_AND_HANDOFF_PLAN.md`](ACTIVITIES_WIRING_AND_HANDOFF_PLAN.md).
+> 2. **Phản hồi báo cáo `5a51b237c` (`ItemData.java:26` `optCount=255`):** Giao thức NRO gốc ghi số option bằng `writeByte(optCount)` (1 byte, max `255`); nếu gửi `256` sẽ tràn về `0` khiến client mất toàn bộ option. Vì vậy BE giữ clamp `Math.min(255, ...)` (`0..254`, option `255` Afterimage đã comment trên Boss mở rộng) cho tới khi BE + Unity + J2ME cùng nâng đồng thời lên `writeShort / readShort`.

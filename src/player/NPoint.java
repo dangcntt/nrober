@@ -464,6 +464,7 @@ public class NPoint {
             }
         }
         setDameTrainArmor();
+        applySprintSystemsBonuses();
         setBasePoint();
         setOutfitFusion();
         setSpeed();
@@ -699,6 +700,70 @@ public class NPoint {
             } catch (Exception e) {
                 Logger.error("Lỗi get giáp tập luyện " + this.player.name + "\n" + e + "\n");
             }
+        }
+    }
+
+    private void applySprintSystemsBonuses() {
+        if (this.player == null || this.player.isBot || this.player.isBoss) {
+            return;
+        }
+        try {
+            if (!this.player.isPet) {
+                boolean isPvp = this.player.zone != null && this.player.zone.map != null
+                        && services.SeasonalPvpService.isSeasonalPvpMap(this.player.zone.map.mapId);
+                if (services.CodexService.gI().isEnabled()) {
+                    services.CodexService.gI().applyPassiveBonus(this.player, this, isPvp);
+                }
+                if (services.AscensionService.gI().isEnabled()) {
+                    services.AscensionService.AscensionBonuses ab = services.AscensionService.gI().computeBonuses(this.player.id);
+                    if (ab != null) {
+                        if (ab.hpPct > 0) {
+                            this.tlHp.add(ab.hpPct);
+                        }
+                        if (ab.critBonus > 0) {
+                            this.critAdd += ab.critBonus;
+                        }
+                        if (ab.critDmgPct > 0) {
+                            this.tlDameCrit.add(ab.critDmgPct);
+                            this.tlSDCM += ab.critDmgPct;
+                        }
+                        if (ab.tnsmBonusPct > 0) {
+                            this.tlTNSM.add(ab.tnsmBonusPct);
+                        }
+                        if (ab.tlGoldBonus > 0) {
+                            this.tlGold += ab.tlGoldBonus;
+                        }
+                        if (ab.regenPct > 0) {
+                            this.tlHpHoi += ab.regenPct;
+                        }
+                        if (ab.baseCapBonusPct > 0) {
+                            this.tlDame.add(ab.baseCapBonusPct);
+                        }
+                    }
+                }
+                if (services_dungeon.WorldBossCoopService.gI().isHeroicAuraActive(this.player)) {
+                    this.tlHp.add(services_dungeon.WorldBossCoopService.gI().getHeroicMaxHpBonusPct(this.player));
+                }
+                int cwExp = services_dungeon.ClanWarService.gI().getTerritoryExpBonusPct(this.player);
+                if (cwExp > 0) {
+                    this.tlTNSM.add(cwExp);
+                }
+            } else {
+                player.Player master = ((player.Pet) this.player).master;
+                if (master != null && services.PetEvolutionService.gI().isEnabled()) {
+                    services.PetEvolutionService.PetEvolutionState st = services.PetEvolutionService.gI().getOrLoad(master.id);
+                    if (st != null) {
+                        int evoPct = st.evoTier > 0 ? services.PetEvolutionService.getEvoSpec(st.evoTier).statBonusPct : 0;
+                        int pct = evoPct + st.bondLevel;
+                        if (pct > 0) {
+                            this.tlHp.add(pct);
+                            this.tlMp.add(pct);
+                            this.tlDame.add(pct);
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {
         }
     }
 
@@ -1717,6 +1782,12 @@ public class NPoint {
             }
             tiemNang *= Manager.RATE_EXP_SERVER;
             tiemNang = calSubTNSM(tiemNang);
+            try {
+                if (services.ComebackBoostService.gI().isEnabled()) {
+                    tiemNang = services.ComebackBoostService.gI().applyTnsmBoost(this.player, tiemNang);
+                }
+            } catch (Exception ignored) {
+            }
             if (tiemNang <= 0) {
                 tiemNang = 1;
             }

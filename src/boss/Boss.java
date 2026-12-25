@@ -19,6 +19,7 @@ import consts.AppearType;
 import consts.BossStatus;
 import consts.BossType;
 import consts.ConstPlayer;
+import event.EventManager;
 import static consts.BossStatus.ACTIVE;
 import static consts.BossStatus.AFK;
 import static consts.BossStatus.CHAT_E;
@@ -652,6 +653,29 @@ public class Boss extends Player implements IBoss {
     @Override
     public void reward(Player plKill) {
         TaskService.gI().checkDoneTaskKillBoss(plKill, this);
+        try {
+            if (plKill != null && !plKill.isPet && !plKill.isBot && !plKill.isNewPet) {
+                if (services.BattlePassService.gI().isEnabled()) {
+                    services.BattlePassService.gI().addXpAsync(plKill, services.BattlePassService.SRC_BOSS_ENDGAME, 50, "boss-" + this.id);
+                }
+                if (services.DailyRetentionService.gI().isAnyRetentionEnabled() && plKill.getSession() != null) {
+                    services.DailyRetentionService.gI().incrementQuestProgressAsync(plKill.getSession().userId, "W_BOSS_1", 1);
+                }
+                if (services.CodexService.gI().isEnabled()) {
+                    services.CodexService.gI().onBossKill(plKill, (int) this.id);
+                }
+                if (EventManager.FEATURE_NEWBIE_7DAY) {
+                    services.NewbieMentorService.gI().recordExtraBossKill(plKill);
+                }
+                if (this.zone != null && this.zone.map != null && services_dungeon.EndlessTowerService.isTowerArenaMap(this.zone.map.mapId)) {
+                    services_dungeon.EndlessTowerService.gI().completeCurrentFloor(plKill);
+                    if (services.DailyRetentionService.gI().isAnyRetentionEnabled() && plKill.getSession() != null) {
+                        services.DailyRetentionService.gI().incrementQuestProgressAsync(plKill.getSession().userId, "D_DUNGEON_1", 1);
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     @Override

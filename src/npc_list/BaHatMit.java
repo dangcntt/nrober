@@ -50,7 +50,8 @@ public class BaHatMit extends Npc {
                             "Võ đài\nSinh tử",
                             "Phân rã\nTrang bị\nKích hoạt",
                             "Tái tạo\nCapsule\nKích hoạt",
-                            "Tiến hóa\nĐệ Black"
+                            "Tiến hóa\nĐệ Black",
+                            "Rèn nhanh\n& SKH"
                     );
 
                 case 112 -> {
@@ -173,6 +174,8 @@ public class BaHatMit extends Npc {
                                 CombineService.gI().openTabCombine(player, CombineService.TAI_TAO_CAPSULE_KH);
                             case 5 ->
                                 openMenuTienHoaDeBlack(player);
+                            case 6 ->
+                                services.ActivitiesHubService.gI().openCraftingAndSkhMenu(player);
                         }
                     } else if (player.idMark.getIndexMenu() == MENU_TIEN_HOA_DE_BLACK) {
                         handleTienHoaDeBlack(player, select);

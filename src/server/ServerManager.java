@@ -163,6 +163,34 @@ public class ServerManager {
             } catch (Exception ex) {
                 Logger.logException(ServerManager.class, ex);
             }
+            try {
+                java.util.concurrent.ScheduledExecutorService worldSched =
+                        java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+                            Thread t = new Thread(r, "sprint-events-scheduler");
+                            t.setDaemon(true);
+                            return t;
+                        });
+                worldSched.scheduleAtFixedRate(() -> {
+                    try {
+                        services_dungeon.WorldBossCoopService wb = services_dungeon.WorldBossCoopService.gI();
+                        if (wb.isEnabled() && wb.isScheduledWindowNow() && !wb.isActive()) {
+                            wb.startEvent(Math.max(1, Client.gI().getPlayers().size()));
+                        }
+                    } catch (Exception ignored) {
+                    }
+                    try {
+                        if (services_dungeon.ClanWarService.isEnabled()
+                                && services_dungeon.ClanWarService.isWarWindowActive()) {
+                            for (int t = 0; t < 3; t++) {
+                                services_dungeon.ClanWarService.gI().startRoundIfNeeded(t);
+                            }
+                        }
+                    } catch (Exception ignored) {
+                    }
+                }, 30L, 60L, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (Exception ex) {
+                Logger.logException(ServerManager.class, ex);
+            }
 
             new Thread(BossManager.gI(), "Update boss").start();
             new Thread(YardartManager.gI(), "Update yardart boss").start();

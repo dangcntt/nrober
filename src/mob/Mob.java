@@ -549,6 +549,38 @@ public class Mob {
             Service.gI().sendMessAllPlayerInMap(this.zone, msg);
             msg.cleanup();
             hutItem(plKill, items);
+            try {
+                if (plKill != null && !plKill.isPet && !plKill.isBot && !plKill.isNewPet) {
+                    if (services.BattlePassService.gI().isEnabled()) {
+                        services.BattlePassService.gI().addXpAsync(plKill, services.BattlePassService.SRC_MOB_DAILY, 2, "mob-" + this.tempId);
+                    }
+                    if (services.DailyRetentionService.gI().isAnyRetentionEnabled() && plKill.getSession() != null) {
+                        services.DailyRetentionService.gI().incrementQuestProgressAsync(plKill.getSession().userId, "D_MOB_500", 1);
+                    }
+                    if (services.CodexService.gI().isEnabled()) {
+                        services.CodexService.gI().onMobKill(plKill, this.tempId);
+                    }
+                    if (event.EventManager.FEATURE_NEWBIE_7DAY) {
+                        services.NewbieMentorService.gI().recordActiveAction(plKill);
+                    }
+                    if (this.zone != null && this.zone.map != null && services_dungeon.EndlessTowerService.isTowerArenaMap(this.zone.map.mapId)) {
+                        boolean allDead = true;
+                        for (Mob m : this.zone.mobs) {
+                            if (m != null && !m.isDie()) {
+                                allDead = false;
+                                break;
+                            }
+                        }
+                        if (allDead) {
+                            services_dungeon.EndlessTowerService.gI().completeCurrentFloor(plKill);
+                            if (services.DailyRetentionService.gI().isAnyRetentionEnabled() && plKill.getSession() != null) {
+                                services.DailyRetentionService.gI().incrementQuestProgressAsync(plKill.getSession().userId, "D_DUNGEON_1", 1);
+                            }
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
         } catch (Exception e) {
             e.printStackTrace();
         }

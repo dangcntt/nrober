@@ -805,6 +805,7 @@ public class NpcFactory {
                             ChangeMapService.gI().changeMap(player, player.zone.map.mapIdNextMabu((short) player.zone.map.mapId), -1, -1, 100);
                         }
                     }
+                    default -> services.ActivitiesHubService.gI().handleMenuConMeo(player, player.idMark.getIndexMenu(), select);
                 }
             }
         };

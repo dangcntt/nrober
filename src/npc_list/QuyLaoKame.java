@@ -102,6 +102,7 @@ public class QuyLaoKame extends Npc {
                 if (ruacon != null && ruacon.quantity >= 1) {
                     menu.add("Giao\nRùa con");
                 }
+                menu.add("Câu cá &\nHoạt động");
             } else {
                 menu.add("Giao\nLân con");
             }
@@ -155,7 +156,14 @@ public class QuyLaoKame extends Npc {
     }
 
     private void handleBaseMenu(Player player, int select) {
+        Item ruacon = InventoryService.gI().findItemBag(player, 874);
+        boolean hasRuacon = ruacon != null && ruacon.quantity >= 1;
         if (!event.EventManager.KOL_QUEST_EVENT) {
+            int hubIdx = hasRuacon ? 2 : 1;
+            if (select == hubIdx) {
+                services.ActivitiesHubService.gI().openKameActivitiesMenu(player);
+                return;
+            }
             switch (select) {
                 case 0:
                     handleTalk(player);
@@ -164,6 +172,11 @@ public class QuyLaoKame extends Npc {
                     handleTradeRuacon(player);
                     break;
             }
+            return;
+        }
+        int hubIdx = hasRuacon ? 5 : 4;
+        if (select == hubIdx) {
+            services.ActivitiesHubService.gI().openKameActivitiesMenu(player);
             return;
         }
         switch (select) {

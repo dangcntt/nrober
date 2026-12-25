@@ -30,14 +30,14 @@ public class GiftCodeService {
     public void giftCode(Player player, String code) {
         GiftCode giftcode = GiftCodeManager.gI().checkUseGiftCode(player, code);
         if (giftcode == null) {
-//            int itemId = 190;
-//            Item item = ItemService.gI().createNewItem(((short) itemId));
-//            ItemShop it = new Shop().getItemShop(itemId);
-//            if (it != null && !it.options.isEmpty()) {
-//                item.itemOptions.addAll(it.options);
-//            }
-//            InventoryService.gI().addItemBag(player, item);
-//            InventoryService.gI().sendItemBags(player);
+            if (event.EventManager.FEATURE_GIFTCODE_CAMPAIGN) {
+                try {
+                    GiftCodeCampaignService.RedeemResult res = GiftCodeCampaignService.gI().redeemCode(player, code, "IN_GAME");
+                    Service.gI().sendThongBaoOK(player, res.message);
+                    return;
+                } catch (Exception ignored) {
+                }
+            }
             Service.gI().sendThongBao(player, "Code không chính xác!");
         } else if (giftcode.timeCode()) {
             Service.gI().sendThongBao(player, "Code đã hết hạn");

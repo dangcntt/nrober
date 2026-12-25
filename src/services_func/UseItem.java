@@ -749,6 +749,14 @@ public class UseItem {
                             case 1902:
                                 UseItem.gI().OpenHopThienSu(pl, item.template.id);
                                 break;
+                            case 1997:
+                                services.BattlePassService.gI().useXpCard(pl, 1997);
+                                break;
+                            case 1994:
+                            case 1995:
+                            case 1996:
+                                UseItem.gI().openBattlePassChest(pl, item);
+                                break;
                             case 1821:
                                 UseItem.gI().OpenTrungRongNhi(pl, item.template.id);
                                 break;
@@ -3841,6 +3849,55 @@ public class UseItem {
         } else {
             Service.gI().sendThongBao(pl, "Hàng trang đã đầy");
         }
+    }
+
+    private void openBattlePassChest(Player pl, Item item) {
+        if (pl == null || item == null || item.template == null) {
+            return;
+        }
+        if (InventoryService.gI().getCountEmptyBag(pl) < 1) {
+            Service.gI().sendThongBao(pl, "Hành trang cần ít nhất 1 ô trống!");
+            return;
+        }
+        int id = item.template.id;
+        long goldBonus;
+        int gemBonus;
+        int shardQty;
+        String label;
+        switch (id) {
+            case 1995 -> {
+                goldBonus = 30_000_000L;
+                gemBonus = 150;
+                shardQty = 2;
+                label = "Rương Hộ Chiếu II";
+            }
+            case 1996 -> {
+                goldBonus = 80_000_000L;
+                gemBonus = 400;
+                shardQty = 5;
+                label = "Rương Hộ Chiếu VIP";
+            }
+            default -> {
+                goldBonus = 10_000_000L;
+                gemBonus = 50;
+                shardQty = 1;
+                label = "Rương Hộ Chiếu I";
+            }
+        }
+        InventoryService.gI().subQuantityItemsBag(pl, item, 1);
+        pl.inventory.gold = Math.min(pl.inventory.gold + goldBonus, 2_000_000_000L);
+        pl.inventory.gem = (int) Math.min((long) pl.inventory.gem + gemBonus, 200_000_000L);
+        try {
+            services.SkhPityService.gI().grantShards(pl.id, "THAN_HUY_DIET", shardQty);
+        } catch (Exception ignored) {
+        }
+        InventoryService.gI().sendItemBags(pl);
+        Service.gI().sendMoney(pl);
+        Service.gI().sendThongBaoOK(pl,
+                "Mở " + label + " thành công!\n"
+                + "- Vàng: +" + Util.numberToMoney(goldBonus) + "\n"
+                + "- Ngọc: +" + gemBonus + "\n"
+                + "- Mảnh SKH Thần Hủy Diệt: +" + shardQty);
     }
 
 }

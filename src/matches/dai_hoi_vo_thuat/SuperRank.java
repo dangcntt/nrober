@@ -217,6 +217,21 @@ public final class SuperRank implements Runnable {
         SuperRankDAO.updatePlayer(winner);
         SuperRankDAO.updatePlayer(loser);
 
+        try {
+            if (services.SeasonalPvpService.isEnabled()) {
+                services.SeasonalPvpService.gI().recordMatchResult(winner, loser, 60_000L, 1_000_000L);
+            }
+            if (services.DailyRetentionService.gI().isAnyRetentionEnabled()) {
+                if (winner.getSession() != null) {
+                    services.DailyRetentionService.gI().incrementQuestProgressAsync(winner.getSession().userId, "W_PVP_5", 1);
+                }
+                if (loser.getSession() != null) {
+                    services.DailyRetentionService.gI().incrementQuestProgressAsync(loser.getSession().userId, "W_PVP_5", 1);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+
         if (playerWon) {
             if (rankWin <= 10) {
                 ServerNotify.gI().notify(ConstSuperRank.TEXT_TOP_10.replaceAll("%1", winner.name).replaceAll("%2", rankWin + ""));
