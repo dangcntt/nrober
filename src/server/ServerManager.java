@@ -69,6 +69,7 @@ public class ServerManager {
 
     public static String timeStart;
     public static final Map<Object, Object> CLIENTS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.concurrent.ConcurrentHashMap<Long, Integer> CMD120_CAP_BITS = new java.util.concurrent.ConcurrentHashMap<>();
     public static String NAME_SERVER = "Ngọc Rồng Onlime";
     public static volatile String LINK_WEB = "https://trathutuoitho.online";
     public static String DOMAIN = LINK_WEB;
@@ -255,8 +256,12 @@ public class ServerManager {
     }
 
     public void disconnect(MySession session) {
-        if (session != null && session.getIP() != null) {
-            CLIENTS.remove(session.getIP());
+        if (session != null) {
+            clearCmd120CapBits(session);
+            CommandRateLimiter.gI().clearSession(session.getID());
+            if (session.getIP() != null) {
+                CLIENTS.remove(session.getIP());
+            }
         }
     }
 
@@ -368,6 +373,197 @@ public class ServerManager {
                 msg.writer().writeByte((byte) (session.isAdmin ? b.zone.zoneId : -1));
             }
             session.sendMessage(msg);
+        } catch (Exception ignored) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
+        }
+    }
+
+    public static void setCmd120CapBits(MySession session, int capBits) {
+        if (session == null) {
+            return;
+        }
+        CMD120_CAP_BITS.put(session.getID(), capBits & 0x1F);
+    }
+
+    public static int getCmd120CapBits(MySession session) {
+        if (session == null) {
+            return 0;
+        }
+        Integer bits = CMD120_CAP_BITS.get(session.getID());
+        return bits == null ? 0 : bits;
+    }
+
+    public static void clearCmd120CapBits(MySession session) {
+        if (session == null) {
+            return;
+        }
+        CMD120_CAP_BITS.remove(session.getID());
+    }
+
+    public static void handleCmd120Sub4(MySession session, Player player, Message msg) {
+        if (!EventManager.FEATURE_CMD120_EXT || session == null || player == null) {
+            return;
+        }
+        try {
+            int bits = getCmd120CapBits(session);
+            if (msg != null && msg.reader().available() >= 4) {
+                bits |= (msg.reader().readInt() & 0x1F);
+            }
+            bits |= 0x01;
+            setCmd120CapBits(session, bits);
+
+            boolean active = EventManager.FEATURE_MAP_197_OXY
+                    && player.zone != null && player.zone.map != null && player.zone.map.mapId == 197;
+            long now = System.currentTimeMillis();
+            int buffTtlSec = (player.oxyBuffUntil > now)
+                    ? (int) Math.min(Integer.MAX_VALUE, (player.oxyBuffUntil - now) / 1000L)
+                    : 0;
+            byte flags = 0;
+            if (player.location != null && player.location.y <= 384) {
+                flags |= 0x01;
+            }
+            if (player.oxyLevel <= 0) {
+                flags |= 0x02;
+            }
+            if (buffTtlSec > 0) {
+                flags |= 0x04;
+            }
+            sendOxyHud(player, active, player.oxyLevel, buffTtlSec, flags);
+        } catch (Exception ignored) {
+        }
+    }
+
+    public static void handleCmd120Sub5(MySession session, Player player, Message msg) {
+        if (!EventManager.FEATURE_CMD120_EXT || session == null || player == null) {
+            return;
+        }
+        try {
+            int bits = getCmd120CapBits(session);
+            if (msg != null && msg.reader().available() >= 4) {
+                bits |= (msg.reader().readInt() & 0x1F);
+            }
+            bits |= 0x02;
+            setCmd120CapBits(session, bits);
+            // Gửi snapshot mặc định an toàn; BattlePass/Quest service đẩy dữ liệu thực qua sendBpQuestNotice().
+            sendBpQuestNotice(player, (byte) 0, 0, 0, 0, 0, 0, 1000, false, "", "", -1);
+        } catch (Exception ignored) {
+        }
+    }
+
+    public static void handleCmd120Sub6(MySession session, Player player, Message msg) {
+        if (!EventManager.FEATURE_CMD120_EXT || session == null || player == null) {
+            return;
+        }
+        try {
+            int bits = getCmd120CapBits(session);
+            if (msg != null && msg.reader().available() >= 4) {
+                bits |= (msg.reader().readInt() & 0x1F);
+            }
+            bits |= 0x04;
+            setCmd120CapBits(session, bits);
+            // Gửi snapshot mặc định an toàn; EndlessTowerService đẩy trạng thái chạy thực qua sendEndlessTowerHud().
+            sendEndlessTowerHud(player, false, 0, 0, -1, null, null, (byte) 0);
+        } catch (Exception ignored) {
+        }
+    }
+
+    /**
+     * cmd 120 sub 4 (S->C): Đồng bộ Thanh Oxy Map 197.
+     * Yêu cầu EventManager.FEATURE_CMD120_EXT == true và capBits bit0 (0x01).
+     */
+    public static void sendOxyHud(Player pl, boolean active, int oxyPct, int buffTtlSec, byte flags) {
+        if (!EventManager.FEATURE_CMD120_EXT || pl == null || pl.session == null
+                || (getCmd120CapBits(pl.session) & 0x01) == 0) {
+            return;
+        }
+        Message msg = null;
+        try {
+            msg = new Message(120);
+            msg.writer().writeByte(4);
+            msg.writer().writeByte(1); // schemaVer
+            msg.writer().writeBoolean(active);
+            msg.writer().writeByte(Math.max(0, Math.min(100, oxyPct)));
+            msg.writer().writeInt(Math.max(0, buffTtlSec));
+            msg.writer().writeByte(flags & 0xFF);
+            pl.sendMessage(msg);
+        } catch (Exception ignored) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
+        }
+    }
+
+    /**
+     * cmd 120 sub 5 (S->C): Battle Pass / Daily Quest Toast & Badge Counter.
+     * Yêu cầu EventManager.FEATURE_CMD120_EXT == true và capBits bit1 (0x02).
+     */
+    public static void sendBpQuestNotice(Player pl, byte eventType, int claimableTotal, int bpUnclaimed,
+            int dailyUnclaimed, int bpLevel, int bpXp, int bpXpNext, boolean vipActive,
+            String toastTitle, String toastBody, int iconId) {
+        if (!EventManager.FEATURE_CMD120_EXT || pl == null || pl.session == null
+                || (getCmd120CapBits(pl.session) & 0x02) == 0) {
+            return;
+        }
+        Message msg = null;
+        try {
+            msg = new Message(120);
+            msg.writer().writeByte(5);
+            msg.writer().writeByte(1); // schemaVer
+            msg.writer().writeByte(eventType & 0xFF);
+            msg.writer().writeShort(Math.max(0, Math.min(Short.MAX_VALUE, claimableTotal)));
+            msg.writer().writeShort(Math.max(0, Math.min(Short.MAX_VALUE, bpUnclaimed)));
+            msg.writer().writeShort(Math.max(0, Math.min(Short.MAX_VALUE, dailyUnclaimed)));
+            msg.writer().writeShort(Math.max(0, Math.min(Short.MAX_VALUE, bpLevel)));
+            msg.writer().writeInt(Math.max(0, bpXp));
+            msg.writer().writeInt(Math.max(0, bpXpNext));
+            msg.writer().writeBoolean(vipActive);
+            boolean isToast = (eventType == 1);
+            msg.writer().writeUTF(isToast && toastTitle != null ? toastTitle : "");
+            msg.writer().writeUTF(isToast && toastBody != null ? toastBody : "");
+            msg.writer().writeShort(isToast ? Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, iconId)) : -1);
+            pl.sendMessage(msg);
+        } catch (Exception ignored) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
+        }
+    }
+
+    /**
+     * cmd 120 sub 6 (S->C): Endless Tower Floor / Modifier / Timer HUD.
+     * Yêu cầu EventManager.FEATURE_CMD120_EXT == true và capBits bit2 (0x04).
+     */
+    public static void sendEndlessTowerHud(Player pl, boolean active, int floor, int timerRemainSec,
+            int bossHpPct, int[] modIds, int[] modParams, byte flags) {
+        if (!EventManager.FEATURE_CMD120_EXT || pl == null || pl.session == null
+                || (getCmd120CapBits(pl.session) & 0x04) == 0) {
+            return;
+        }
+        Message msg = null;
+        try {
+            msg = new Message(120);
+            msg.writer().writeByte(6);
+            msg.writer().writeByte(1); // schemaVer
+            msg.writer().writeBoolean(active);
+            msg.writer().writeShort(Math.max(0, Math.min(Short.MAX_VALUE, floor)));
+            msg.writer().writeShort(Math.max(0, Math.min(Short.MAX_VALUE, timerRemainSec)));
+            msg.writer().writeShort(Math.max(-1, Math.min(100, bossHpPct)));
+            int modCount = 0;
+            if (modIds != null && modParams != null) {
+                modCount = Math.min(5, Math.min(modIds.length, modParams.length));
+            }
+            msg.writer().writeByte(modCount);
+            for (int i = 0; i < modCount; i++) {
+                msg.writer().writeByte(modIds[i] & 0xFF);
+                msg.writer().writeShort(Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, modParams[i])));
+            }
+            msg.writer().writeByte(flags & 0xFF);
+            pl.sendMessage(msg);
         } catch (Exception ignored) {
         } finally {
             if (msg != null) {

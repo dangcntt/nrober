@@ -51,6 +51,7 @@ import services_func.TransactionService;
 import skill.Skill;
 import utils.Logger;
 import data.LocalResultSet;
+import event.EventManager;
 import shop_ky_gui.ConsignShopService;
 
 /**
@@ -698,6 +699,9 @@ public class Controller implements IMessageHandler {
                     }
                     break;
                 case 120: {
+                    if (_msg.reader().available() < 1) {
+                        break;
+                    }
                     byte sub = _msg.reader().readByte();
                     if (sub == 1) {
                         ServerManager.sendDynamicConfig(_session);
@@ -714,6 +718,16 @@ public class Controller implements IMessageHandler {
                         }
                     } else if (sub == 3) {
                         ServerManager.sendActiveBosses(_session);
+                    } else if (EventManager.FEATURE_CMD120_EXT && (sub == 4 || sub == 5 || sub == 6)) {
+                        if (CommandRateLimiter.gI().allow(_session.getID(), 120, sub)) {
+                            if (sub == 4) {
+                                ServerManager.handleCmd120Sub4(_session, player, _msg);
+                            } else if (sub == 5) {
+                                ServerManager.handleCmd120Sub5(_session, player, _msg);
+                            } else if (sub == 6) {
+                                ServerManager.handleCmd120Sub6(_session, player, _msg);
+                            }
+                        }
                     }
                     break;
                 }

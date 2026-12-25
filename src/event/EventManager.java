@@ -87,6 +87,16 @@ public class EventManager {
     public static boolean FEATURE_MAPS_195_196 = true;
     public static boolean FEATURE_BT4 = false;
     public static boolean FEATURE_DAI_THIEN_SU = false;
+    // Sprint 6 Feature Rollout Flags (all default false)
+    public static boolean FEATURE_BATTLE_PASS = false;
+    public static boolean FEATURE_BOSS_RADAR = false;
+    public static boolean FEATURE_CMD120_EXT = false;
+    public static boolean FEATURE_DAILY_CHECKIN = false;
+    public static boolean FEATURE_ENDLESS_TOWER = false;
+    public static boolean FEATURE_FLAG_SCHEDULER = false;
+    public static boolean FEATURE_LUCKY_WHEEL = false;
+    public static boolean FEATURE_OPS_WEBHOOK = false;
+    public static boolean FEATURE_RETENTION_HUB = false;
     public static int MAX_ACTIVE_MAIN_TASK = 35;
 
     private static volatile boolean initialized = false;
@@ -355,6 +365,15 @@ public class EventManager {
             FEATURE_MAPS_195_196 = readBool(p, "FEATURE_MAPS_195_196", FEATURE_MAPS_195_196);
             FEATURE_BT4 = readBool(p, "FEATURE_BT4", FEATURE_BT4);
             FEATURE_DAI_THIEN_SU = readBool(p, "FEATURE_DAI_THIEN_SU", FEATURE_DAI_THIEN_SU);
+            FEATURE_BATTLE_PASS = readBool(p, "FEATURE_BATTLE_PASS", FEATURE_BATTLE_PASS);
+            FEATURE_BOSS_RADAR = readBool(p, "FEATURE_BOSS_RADAR", FEATURE_BOSS_RADAR);
+            FEATURE_CMD120_EXT = readBool(p, "FEATURE_CMD120_EXT", FEATURE_CMD120_EXT);
+            FEATURE_DAILY_CHECKIN = readBool(p, "FEATURE_DAILY_CHECKIN", FEATURE_DAILY_CHECKIN);
+            FEATURE_ENDLESS_TOWER = readBool(p, "FEATURE_ENDLESS_TOWER", FEATURE_ENDLESS_TOWER);
+            FEATURE_FLAG_SCHEDULER = readBool(p, "FEATURE_FLAG_SCHEDULER", FEATURE_FLAG_SCHEDULER);
+            FEATURE_LUCKY_WHEEL = readBool(p, "FEATURE_LUCKY_WHEEL", FEATURE_LUCKY_WHEEL);
+            FEATURE_OPS_WEBHOOK = readBool(p, "FEATURE_OPS_WEBHOOK", FEATURE_OPS_WEBHOOK);
+            FEATURE_RETENTION_HUB = readBool(p, "FEATURE_RETENTION_HUB", FEATURE_RETENTION_HUB);
             MAX_ACTIVE_MAIN_TASK = Math.max(28, Math.min(35, readInt(p, "MAX_ACTIVE_MAIN_TASK", MAX_ACTIVE_MAIN_TASK)));
             enforceSingleMainSeasonalEvent();
         } catch (Exception e) {
@@ -395,6 +414,15 @@ public class EventManager {
         p.setProperty("FEATURE_MAPS_195_196", String.valueOf(FEATURE_MAPS_195_196));
         p.setProperty("FEATURE_BT4", String.valueOf(FEATURE_BT4));
         p.setProperty("FEATURE_DAI_THIEN_SU", String.valueOf(FEATURE_DAI_THIEN_SU));
+        p.setProperty("FEATURE_BATTLE_PASS", String.valueOf(FEATURE_BATTLE_PASS));
+        p.setProperty("FEATURE_BOSS_RADAR", String.valueOf(FEATURE_BOSS_RADAR));
+        p.setProperty("FEATURE_CMD120_EXT", String.valueOf(FEATURE_CMD120_EXT));
+        p.setProperty("FEATURE_DAILY_CHECKIN", String.valueOf(FEATURE_DAILY_CHECKIN));
+        p.setProperty("FEATURE_ENDLESS_TOWER", String.valueOf(FEATURE_ENDLESS_TOWER));
+        p.setProperty("FEATURE_FLAG_SCHEDULER", String.valueOf(FEATURE_FLAG_SCHEDULER));
+        p.setProperty("FEATURE_LUCKY_WHEEL", String.valueOf(FEATURE_LUCKY_WHEEL));
+        p.setProperty("FEATURE_OPS_WEBHOOK", String.valueOf(FEATURE_OPS_WEBHOOK));
+        p.setProperty("FEATURE_RETENTION_HUB", String.valueOf(FEATURE_RETENTION_HUB));
         p.setProperty("MAX_ACTIVE_MAIN_TASK", String.valueOf(Math.max(28, Math.min(35, MAX_ACTIVE_MAIN_TASK))));
         try (FileOutputStream fos = new FileOutputStream(CONFIG_FILE)) {
             p.store(fos, "Cau hinh bat/tat su kien (Event on/off config)");

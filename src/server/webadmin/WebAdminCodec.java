@@ -773,6 +773,42 @@ public final class WebAdminCodec {
                 "Trang Bị Đại Thiên Sứ (1940–1954)",
                 "Mở chế tạo 15 món ĐTS (+15% chỉ số Thiên Sứ) tại Whis và bật rơi Mảnh ĐTS (1955–1959) tại Map 200",
                 "Tính năng", "FEATURE"});
+        defs.put("FEATURE_BATTLE_PASS", new String[]{
+                "Hộ Chiếu Chiến Binh (Battle Pass 30 Ngày)",
+                "Mở mùa Battle Pass 30 mốc (FREE/VIP bằng vé 1835) và đồng bộ XP/phần thưởng qua hộp thư hợp nhất",
+                "Sprint 6", "FEATURE"});
+        defs.put("FEATURE_BOSS_RADAR", new String[]{
+                "Radar Săn Boss Trực Tuyến",
+                "Mở trang Web/API theo dõi trạng thái Boss theo thời gian thực",
+                "Sprint 6", "FEATURE"});
+        defs.put("FEATURE_CMD120_EXT", new String[]{
+                "Mở Rộng Giao Thức CMD 120 (Sub 4–6)",
+                "Bật các gói mở rộng cmd 120 sub 4–6 cho tính năng mới (tắt khi client chưa đồng bộ)",
+                "Sprint 6", "FEATURE"});
+        defs.put("FEATURE_DAILY_CHECKIN", new String[]{
+                "Điểm Danh 30 Ngày",
+                "Bật điểm danh hàng ngày/chuỗi thưởng 7–30 ngày đồng bộ Web & Game",
+                "Sprint 6", "FEATURE"});
+        defs.put("FEATURE_ENDLESS_TOWER", new String[]{
+                "Tháp Vô Tận 100 Tầng (Solo/Party)",
+                "Mở sảnh chờ map 167, tầng thường 169–172 và đài Boss 173 (BXH tuần & huy hiệu #20/#21)",
+                "Sprint 6", "FEATURE"});
+        defs.put("FEATURE_FLAG_SCHEDULER", new String[]{
+                "Lập Lịch Bật/Tắt Cờ Tự Động",
+                "Cho phép scheduler tự động đổi cờ từ bảng feature_flag_schedule theo thời gian thực",
+                "Sprint 6", "FEATURE"});
+        defs.put("FEATURE_LUCKY_WHEEL", new String[]{
+                "Vòng Quay May Mắn Minh Bạch",
+                "Mở vòng quay CSPRNG trên Web Portal kèm bảo hiểm Pity lượt 50",
+                "Sprint 6", "FEATURE"});
+        defs.put("FEATURE_OPS_WEBHOOK", new String[]{
+                "Cảnh Báo Vận Hành (Ops Webhook)",
+                "Bật gửi cảnh báo bất thường/bảo mật qua webhook nền (daemon)",
+                "Sprint 6", "FEATURE"});
+        defs.put("FEATURE_RETENTION_HUB", new String[]{
+                "Trung Tâm Retention & Bảo Hiểm SKH",
+                "Bật Hub nhiệm vụ ngày/tuần, mời bạn bè và theo dõi Pity rương SKH",
+                "Sprint 6", "FEATURE"});
         return defs;
     }
 
@@ -810,6 +846,15 @@ public final class WebAdminCodec {
         events.addProperty("FEATURE_MAPS_195_196", EventManager.FEATURE_MAPS_195_196);
         events.addProperty("FEATURE_BT4", EventManager.FEATURE_BT4);
         events.addProperty("FEATURE_DAI_THIEN_SU", EventManager.FEATURE_DAI_THIEN_SU);
+        events.addProperty("FEATURE_BATTLE_PASS", EventManager.FEATURE_BATTLE_PASS);
+        events.addProperty("FEATURE_BOSS_RADAR", EventManager.FEATURE_BOSS_RADAR);
+        events.addProperty("FEATURE_CMD120_EXT", EventManager.FEATURE_CMD120_EXT);
+        events.addProperty("FEATURE_DAILY_CHECKIN", EventManager.FEATURE_DAILY_CHECKIN);
+        events.addProperty("FEATURE_ENDLESS_TOWER", EventManager.FEATURE_ENDLESS_TOWER);
+        events.addProperty("FEATURE_FLAG_SCHEDULER", EventManager.FEATURE_FLAG_SCHEDULER);
+        events.addProperty("FEATURE_LUCKY_WHEEL", EventManager.FEATURE_LUCKY_WHEEL);
+        events.addProperty("FEATURE_OPS_WEBHOOK", EventManager.FEATURE_OPS_WEBHOOK);
+        events.addProperty("FEATURE_RETENTION_HUB", EventManager.FEATURE_RETENTION_HUB);
         events.addProperty("MAX_ACTIVE_MAIN_TASK", EventManager.MAX_ACTIVE_MAIN_TASK);
 
         JsonObject defsJson = new JsonObject();
@@ -903,6 +948,15 @@ public final class WebAdminCodec {
         EventManager.FEATURE_MAPS_195_196 = applyFlag(incoming, defs, changes, "FEATURE_MAPS_195_196", EventManager.FEATURE_MAPS_195_196);
         EventManager.FEATURE_BT4 = applyFlag(incoming, defs, changes, "FEATURE_BT4", EventManager.FEATURE_BT4);
         EventManager.FEATURE_DAI_THIEN_SU = applyFlag(incoming, defs, changes, "FEATURE_DAI_THIEN_SU", EventManager.FEATURE_DAI_THIEN_SU);
+        EventManager.FEATURE_BATTLE_PASS = applyFlag(incoming, defs, changes, "FEATURE_BATTLE_PASS", EventManager.FEATURE_BATTLE_PASS);
+        EventManager.FEATURE_BOSS_RADAR = applyFlag(incoming, defs, changes, "FEATURE_BOSS_RADAR", EventManager.FEATURE_BOSS_RADAR);
+        EventManager.FEATURE_CMD120_EXT = applyFlag(incoming, defs, changes, "FEATURE_CMD120_EXT", EventManager.FEATURE_CMD120_EXT);
+        EventManager.FEATURE_DAILY_CHECKIN = applyFlag(incoming, defs, changes, "FEATURE_DAILY_CHECKIN", EventManager.FEATURE_DAILY_CHECKIN);
+        EventManager.FEATURE_ENDLESS_TOWER = applyFlag(incoming, defs, changes, "FEATURE_ENDLESS_TOWER", EventManager.FEATURE_ENDLESS_TOWER);
+        EventManager.FEATURE_FLAG_SCHEDULER = applyFlag(incoming, defs, changes, "FEATURE_FLAG_SCHEDULER", EventManager.FEATURE_FLAG_SCHEDULER);
+        EventManager.FEATURE_LUCKY_WHEEL = applyFlag(incoming, defs, changes, "FEATURE_LUCKY_WHEEL", EventManager.FEATURE_LUCKY_WHEEL);
+        EventManager.FEATURE_OPS_WEBHOOK = applyFlag(incoming, defs, changes, "FEATURE_OPS_WEBHOOK", EventManager.FEATURE_OPS_WEBHOOK);
+        EventManager.FEATURE_RETENTION_HUB = applyFlag(incoming, defs, changes, "FEATURE_RETENTION_HUB", EventManager.FEATURE_RETENTION_HUB);
         if (incoming != null && incoming.has("MAX_ACTIVE_MAIN_TASK")) {
             int nextTaskCap = Math.max(28, Math.min(35, getInt(incoming, "MAX_ACTIVE_MAIN_TASK", EventManager.MAX_ACTIVE_MAIN_TASK)));
             if (nextTaskCap != EventManager.MAX_ACTIVE_MAIN_TASK) {
