@@ -1,19 +1,66 @@
 package data;
 
+import java.nio.charset.StandardCharsets;
 import player_system.Template.ArrHead2Frames;
 import player_system.Template.ItemOptionTemplate;
 import server.Manager;
 import network.Message;
 import network.MySession;
 import player_system.Template;
+import utils.Logger;
 
 public class ItemData {
+
+    private static final int SAFE_CHUNK_WARN_BYTES = 65000;
 
     public static void updateItem(MySession session) {
         updateItemOptionItemplate(session);
         updateItemArrHead2FTemplate(session);
-        updateItemTemplate(session, 750);
-        updateItemTemplate(session, 750, Manager.ITEM_TEMPLATES.size());
+        int total = Manager.ITEM_TEMPLATES.size();
+        if (total <= 1) {
+            updateItemTemplate(session, total);
+            return;
+        }
+        int split = computeBalancedSplitIndex(total);
+        updateItemTemplate(session, split);
+        updateItemTemplate(session, split, total);
+    }
+
+    private static int estimateItemBytes(Template.ItemTemplate itemTemplate) {
+        if (itemTemplate == null) {
+            return 16;
+        }
+        int nameBytes = itemTemplate.name == null ? 0 : itemTemplate.name.getBytes(StandardCharsets.UTF_8).length;
+        int descBytes = itemTemplate.description == null ? 0 : itemTemplate.description.getBytes(StandardCharsets.UTF_8).length;
+        return 16 + nameBytes + descBytes;
+    }
+
+    private static int computeBalancedSplitIndex(int total) {
+        long totalBytes = 0;
+        for (int i = 0; i < total; i++) {
+            totalBytes += estimateItemBytes(Manager.ITEM_TEMPLATES.get(i));
+        }
+        long half = totalBytes / 2;
+        long running = 0;
+        int split = 1;
+        for (int i = 0; i < total; i++) {
+            long next = running + estimateItemBytes(Manager.ITEM_TEMPLATES.get(i));
+            if (next >= half) {
+                split = (Math.abs(half - running) <= Math.abs(next - half)) ? i : i + 1;
+                running = (split == i) ? running : next;
+                break;
+            }
+            running = next;
+            split = i + 1;
+        }
+        split = Math.max(1, Math.min(total - 1, split));
+        long chunk1 = running + 10;
+        long chunk2 = (totalBytes - running) + 10;
+        if (chunk1 > SAFE_CHUNK_WARN_BYTES || chunk2 > SAFE_CHUNK_WARN_BYTES) {
+            Logger.warning("ItemData chunk exceeds 65000B: split=" + split
+                    + ", chunk1=" + chunk1 + "B, chunk2=" + chunk2 + "B, total=" + total + "\n");
+        }
+        return split;
     }
 
     private static void updateItemOptionItemplate(MySession session) {
