@@ -753,6 +753,10 @@ public final class WebAdminCodec {
                 "Nâng Cấp Trang Bị +10 (Đá Cấp 10)",
                 "Mở khóa ép trang bị +9 lên +10 bằng 5 Đá nâng cấp +10 (1960) + 2 Đá bảo vệ và bật rơi Đá +10 ở Boss endgame / map cao",
                 "Tính năng", "FEATURE"});
+        defs.put("FEATURE_NEW_MAPS_193_200", new String[]{
+                "3 Bản Đồ Mới (193/197/200) & 4 Siêu Boss",
+                "Mở khóa cổng Vũ Trụ 6 (map 193/197/200) tại Goku SSJ/Whis (yêu cầu 15 tỷ SM) và spawn 4 Siêu Boss (bài #123)",
+                "Tính năng", "FEATURE"});
         return defs;
     }
 
@@ -785,6 +789,7 @@ public final class WebAdminCodec {
         events.addProperty("MINI_BOSS_EVENT", EventManager.MINI_BOSS_EVENT);
 
         events.addProperty("FEATURE_UPGRADE_PLUS_10", EventManager.FEATURE_UPGRADE_PLUS_10);
+        events.addProperty("FEATURE_NEW_MAPS_193_200", EventManager.FEATURE_NEW_MAPS_193_200);
 
         JsonObject defsJson = new JsonObject();
         for (Map.Entry<String, String[]> e : eventDefinitions().entrySet()) {
@@ -872,6 +877,7 @@ public final class WebAdminCodec {
         EventManager.MINI_BOSS_EVENT = applyFlag(incoming, defs, changes, "MINI_BOSS_EVENT", EventManager.MINI_BOSS_EVENT);
 
         EventManager.FEATURE_UPGRADE_PLUS_10 = applyFlag(incoming, defs, changes, "FEATURE_UPGRADE_PLUS_10", EventManager.FEATURE_UPGRADE_PLUS_10);
+        EventManager.FEATURE_NEW_MAPS_193_200 = applyFlag(incoming, defs, changes, "FEATURE_NEW_MAPS_193_200", EventManager.FEATURE_NEW_MAPS_193_200);
 
         EventManager.save();
         EventManager.syncRuntime();

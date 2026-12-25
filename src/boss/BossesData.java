@@ -29,6 +29,8 @@ public class BossesData {
     private static final int REST_15_M = 900;
     private static final int REST_20_M = 1200;
     private static final int REST_30_M = 1800;
+    private static final int REST_45_M = 2700;
+    private static final int REST_60_M = 3600;
     private static final int REST_24_H = 86400000;
 
     //************************************************************************** Boss nappa
@@ -3069,5 +3071,117 @@ public class BossesData {
             new String[]{"|-1|Khiên 3 Hành Tinh của ta bất khả xâm phạm!"},
             new String[]{"|-1|Thí nghiệm... vẫn chưa kết thúc..."},
             REST_20_M
+    );
+
+    //************************************************************************** Sprint 4B Expansion Bosses (Maps 193/197/200)
+    public static final BossData ULTIMATE_HEARTS = new BossData(
+            "Ultimate Hearts",
+            ConstPlayer.XAYDA,
+            new short[]{2144, 2145, 2146, -1, -1, -1},
+            150_000,
+            new int[]{1_800_000_000},
+            new int[]{193},
+            new int[][]{
+                {Skill.GALICK, 7, 100},
+                {Skill.KAMEJOKO, 7, 1000},
+                {Skill.LIEN_HOAN, 7, 2000},
+                {Skill.KHIEN_NANG_LUONG, 7, 150000},
+                {Skill.THAI_DUONG_HA_SAN, 7, 180000}},
+            new String[]{"|-1|Ta là Ultimate Hearts — Kẻ phá vỡ trật tự chư thần!"},
+            new String[]{"|-1|Hãy chứng kiến sức mạnh của Khối Lập Phương Trọng Lực!"},
+            new String[]{"|-1|Khối Lập Phương... đã vỡ rồi sao..."},
+            REST_30_M
+    );
+
+    public static final BossData BROLY_SUPER_BASE = new BossData(
+            "Broly Super",
+            ConstPlayer.XAYDA,
+            new short[]{2099, 2108, 2109, -1, -1, -1},
+            120_000,
+            new int[]{900_000_000},
+            new int[]{197},
+            new int[][]{
+                {Skill.GALICK, 7, 100},
+                {Skill.ANTOMIC, 7, 1200},
+                {Skill.LIEN_HOAN, 7, 2200}},
+            new String[]{"|-1|GRAAA! Vùng đất băng giá này là lãnh địa của ta!"},
+            new String[]{"|-1|Các ngươi làm ta nổi giận rồi đấy!"},
+            new String[]{"|-1|Khí tức của ta đang bùng nổ..."},
+            REST_30_M
+    );
+
+    public static final BossData BROLY_SUPER_SSJ1 = new BossData(
+            "Broly Super SSJ1",
+            ConstPlayer.XAYDA,
+            new short[]{2102, 2108, 2109, -1, -1, -1},
+            155_000,
+            new int[]{1_400_000_000},
+            new int[]{197},
+            new int[][]{
+                {Skill.GALICK, 7, 100},
+                {Skill.ANTOMIC, 7, 1000},
+                {Skill.LIEN_HOAN, 7, 2000},
+                {Skill.KHIEN_NANG_LUONG, 7, 150000}},
+            new String[]{"|-1|HAAAA!! Siêu Saiyan cuồng nộ thức tỉnh!"},
+            new String[]{"|-1|Bão tuyết sẽ chôn vùi tất cả các ngươi!"},
+            new String[]{"|-1|Chưa đủ... Ta vẫn còn mạnh hơn nữa!"},
+            AppearType.ANOTHER_LEVEL
+    );
+
+    public static final BossData BROLY_SUPER_SSJ3 = new BossData(
+            "Broly Super SSJ3",
+            ConstPlayer.XAYDA,
+            new short[]{2105, 2108, 2109, -1, -1, -1},
+            190_000,
+            new int[]{1_900_000_000},
+            new int[]{197},
+            new int[][]{
+                {Skill.GALICK, 7, 100},
+                {Skill.ANTOMIC, 7, 900},
+                {Skill.KAMEJOKO, 7, 1200},
+                {Skill.LIEN_HOAN, 7, 1800},
+                {Skill.THAI_DUONG_HA_SAN, 7, 180000}},
+            new String[]{"|-1|GRAAAAOO!! BROLY SUPER SSJ3 — SỨC MẠNH VÔ HẠN!!"},
+            new String[]{"|-1|Không gì có thể chặn được cơn thịnh nộ này!"},
+            new String[]{"|-1|Raaa... cơn giận... đã tan biến..."},
+            AppearType.ANOTHER_LEVEL
+    );
+
+    public static final BossData GOGETA_UI_EGO = new BossData(
+            "Gogeta UI-Ego",
+            ConstPlayer.TRAI_DAT,
+            new short[]{2122, 2125, 2126, -1, -1, -1},
+            200_000,
+            new int[]{2_000_000_000},
+            new int[]{200},
+            new int[][]{
+                {Skill.GALICK, 7, 100},
+                {Skill.KAMEJOKO, 7, 900},
+                {Skill.LIEN_HOAN, 7, 1800},
+                {Skill.THAI_DUONG_HA_SAN, 7, 160000},
+                {Skill.KHIEN_NANG_LUONG, 7, 180000}},
+            new String[]{"|-1|Bản Năng Vô Cực và Bản Ngã Tối Thượng hợp nhất!"},
+            new String[]{"|-1|Gogeta UI-Ego sẽ thử sức giới hạn của các ngươi!"},
+            new String[]{"|-1|Đáng khen... các ngươi đã vượt qua giới hạn..."},
+            REST_45_M
+    );
+
+    public static final BossData VEGITO_ULTRA_EGO = new BossData(
+            "Vegito Ultra Ego",
+            ConstPlayer.XAYDA,
+            new short[]{2161, 2164, 2165, -1, -1, -1},
+            210_000,
+            new int[]{2_100_000_000},
+            new int[]{200},
+            new int[][]{
+                {Skill.GALICK, 7, 100},
+                {Skill.ANTOMIC, 7, 900},
+                {Skill.KAMEJOKO, 7, 1100},
+                {Skill.LIEN_HOAN, 7, 1800},
+                {Skill.KHIEN_NANG_LUONG, 7, 150000}},
+            new String[]{"|-1|Hãy gọi ta là Vegito CC Ultra Ego!"},
+            new String[]{"|-1|Càng bị đánh, Bản Ngã Tối Thượng của ta càng bùng cháy!"},
+            new String[]{"|-1|Tạm thời... công nhận sức mạnh của các ngươi..."},
+            REST_45_M
     );
 }

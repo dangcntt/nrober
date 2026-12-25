@@ -106,6 +106,10 @@ import boss.cumber.Cumber;
 import boss.cumber.FuNgucTu;
 import boss.cay_vu_tru.BossJanemba;
 import boss.cay_vu_tru.DarkKingFu;
+import boss.expansion.BrolySuperBoss;
+import boss.expansion.GogetaUIEgoBoss;
+import boss.expansion.UltimateHearts;
+import boss.expansion.VegitoUltraEgoBoss;
 import boss.heeters.HeeterElec;
 import boss.heeters.HeeterGas;
 import boss.heeters.HeeterMaki;
@@ -182,6 +186,7 @@ public class BossManager implements Runnable {
         this.createBoss(BossID.GOLDEN_FRIEZA, 1);
         this.createBoss(BossID.BABY, 2);
         // Boss MAT_TROI (SUMMER_EVENT) va Mini Boss (MINI_BOSS_EVENT) duoc quan ly boi EventManager.syncRuntime()
+        // Boss Maps 193/197/200 (FEATURE_NEW_MAPS_193_200) duoc quan ly boi EventManager.syncRuntime()
 
     }
 
@@ -400,6 +405,14 @@ public class BossManager implements Runnable {
                     new BossJanemba();
                 case BossID.DARK_KING_FU ->
                     new DarkKingFu();
+                case BossID.ULTIMATE_HEARTS ->
+                    new UltimateHearts();
+                case BossID.BROLY_SUPER_BOSS ->
+                    new BrolySuperBoss();
+                case BossID.GOGETA_UI_EGO ->
+                    new GogetaUIEgoBoss();
+                case BossID.VEGITO_ULTRA_EGO ->
+                    new VegitoUltraEgoBoss();
                 case BossID.GOKU_SANTA ->
                     new GokuSanta();
                 case BossID.CHI_CHI_TUAN_LOC ->

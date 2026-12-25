@@ -15,6 +15,10 @@ import boss.Boss_mini.SoiHecQuyn;
 import boss.event_noel.ChiChiTuanLoc;
 import boss.event_noel.GokuSanta;
 import boss.event_trung_thu.ThoDaiCa;
+import boss.expansion.BrolySuperBoss;
+import boss.expansion.GogetaUIEgoBoss;
+import boss.expansion.UltimateHearts;
+import boss.expansion.VegitoUltraEgoBoss;
 import consts.BossStatus;
 import event_list.Christmas;
 import event_list.Default;
@@ -78,6 +82,7 @@ public class EventManager {
     // NHÓM 3: TÍNH NĂNG MỞ RỘNG — CẬP NHẬT TỪNG ĐỢT (Feature Rollout Flags)
     // =========================================================================
     public static boolean FEATURE_UPGRADE_PLUS_10 = false;
+    public static boolean FEATURE_NEW_MAPS_193_200 = true;
 
     private static volatile boolean initialized = false;
 
@@ -230,6 +235,26 @@ public class EventManager {
             NgocRongNamecService.gI().syncEventState(NGOC_RONG_NAMEC);
         } catch (Exception ignored) {
         }
+
+        // 11. 3 Bản Đồ Endgame Mới (193 / 197 / 200) & 4 Siêu Boss
+        if (FEATURE_NEW_MAPS_193_200) {
+            if (!hasBossMatching(BossManager.gI(), b -> b instanceof UltimateHearts)) {
+                BossManager.gI().createBoss(BossID.ULTIMATE_HEARTS, 1);
+            }
+            if (!hasBossMatching(BossManager.gI(), b -> b instanceof BrolySuperBoss)) {
+                BossManager.gI().createBoss(BossID.BROLY_SUPER_BOSS, 1);
+            }
+            if (!hasBossMatching(BossManager.gI(), b -> b instanceof GogetaUIEgoBoss)) {
+                BossManager.gI().createBoss(BossID.GOGETA_UI_EGO, 1);
+            }
+            if (!hasBossMatching(BossManager.gI(), b -> b instanceof VegitoUltraEgoBoss)) {
+                BossManager.gI().createBoss(BossID.VEGITO_ULTRA_EGO, 1);
+            }
+        } else {
+            dismissMatchingBosses(BossManager.gI(),
+                    b -> b instanceof UltimateHearts || b instanceof BrolySuperBoss
+                            || b instanceof GogetaUIEgoBoss || b instanceof VegitoUltraEgoBoss);
+        }
     }
 
     private static boolean hasBossMatching(BossManager manager, Predicate<Boss> predicate) {
@@ -320,6 +345,7 @@ public class EventManager {
             MINI_BOSS_EVENT = readBool(p, "MINI_BOSS_EVENT", MINI_BOSS_EVENT);
 
             FEATURE_UPGRADE_PLUS_10 = readBool(p, "FEATURE_UPGRADE_PLUS_10", FEATURE_UPGRADE_PLUS_10);
+            FEATURE_NEW_MAPS_193_200 = readBool(p, "FEATURE_NEW_MAPS_193_200", FEATURE_NEW_MAPS_193_200);
             enforceSingleMainSeasonalEvent();
         } catch (Exception e) {
             e.printStackTrace();
@@ -354,6 +380,7 @@ public class EventManager {
         p.setProperty("MINI_BOSS_EVENT", String.valueOf(MINI_BOSS_EVENT));
 
         p.setProperty("FEATURE_UPGRADE_PLUS_10", String.valueOf(FEATURE_UPGRADE_PLUS_10));
+        p.setProperty("FEATURE_NEW_MAPS_193_200", String.valueOf(FEATURE_NEW_MAPS_193_200));
         try (FileOutputStream fos = new FileOutputStream(CONFIG_FILE)) {
             p.store(fos, "Cau hinh bat/tat su kien (Event on/off config)");
         } catch (Exception e) {

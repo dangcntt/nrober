@@ -3,6 +3,7 @@ package npc_list;
 import boss.BossID;
 import combine.CombineService;
 import consts.ConstNpc;
+import event.EventManager;
 import item.Item;
 import java.io.IOException;
 import map.service.ChangeMapService;
@@ -49,12 +50,22 @@ public class Whis extends Npc {
         }
 
         switch (this.mapId) {
-            case 154 ->
-                createOtherMenu(player, ConstNpc.BASE_MENU,
-                        "Thử đánh với ta xem nào.\nNgươi còn 1 lượt nữa cơ mà.",
-                        "Nói chuyện", "Học\ntuyệt kỹ", "Top 100", "[LV:" + (player.traning.getTop() + 1) + "]",
-                        "Mở giới hạn\n110-120 tỷ",
-                        "Danh hiệu\nNgục Tù");
+            case 154 -> {
+                if (EventManager.FEATURE_NEW_MAPS_193_200) {
+                    createOtherMenu(player, ConstNpc.BASE_MENU,
+                            "Thử đánh với ta xem nào.\nNgươi còn 1 lượt nữa cơ mà.",
+                            "Nói chuyện", "Học\ntuyệt kỹ", "Top 100", "[LV:" + (player.traning.getTop() + 1) + "]",
+                            "Mở giới hạn\n110-120 tỷ",
+                            "Danh hiệu\nNgục Tù",
+                            "Vũ Trụ 6\n(Map 193)");
+                } else {
+                    createOtherMenu(player, ConstNpc.BASE_MENU,
+                            "Thử đánh với ta xem nào.\nNgươi còn 1 lượt nữa cơ mà.",
+                            "Nói chuyện", "Học\ntuyệt kỹ", "Top 100", "[LV:" + (player.traning.getTop() + 1) + "]",
+                            "Mở giới hạn\n110-120 tỷ",
+                            "Danh hiệu\nNgục Tù");
+                }
+            }
             case 164 ->
                 createOtherMenu(player, ConstNpc.BASE_MENU,
                         "Ta có thể giúp gì cho ngươi?", "Quay về", "Từ chối");
@@ -117,6 +128,15 @@ public class Whis extends Npc {
             case 5 -> {
                 if (this.mapId == 154) {
                     openBadgeNgucTuMenu(player);
+                }
+            }
+            case 6 -> {
+                if (this.mapId == 154 && EventManager.FEATURE_NEW_MAPS_193_200) {
+                    if (!player.isAdmin() && (player.nPoint == null || player.nPoint.power < 15_000_000_000L)) {
+                        Service.gI().sendThongBao(player, "Cần đạt ít nhất 15 Tỷ sức mạnh để tiến vào Lõi Hủy Diệt U6!");
+                        return;
+                    }
+                    ChangeMapService.gI().changeMapBySpaceShip(player, 193, -1, 160);
                 }
             }
         }

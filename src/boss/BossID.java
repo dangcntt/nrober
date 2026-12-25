@@ -217,4 +217,10 @@ public class BossID {
     public static final int BLACK_FIDE = -947;
     public static final int JANEMBA_BOSS = -948;
     public static final int DARK_KING_FU = -949;
+
+    //========================SPRINT 4B EXPANSION BOSSES (MAPS 193/197/200)========================
+    public static final int BROLY_SUPER_BOSS = -960;
+    public static final int GOGETA_UI_EGO = -961;
+    public static final int VEGITO_ULTRA_EGO = -962;
+    public static final int ULTIMATE_HEARTS = -963;
 }
