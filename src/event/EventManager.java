@@ -81,45 +81,45 @@ public class EventManager {
     // =========================================================================
     // NHÓM 3: TÍNH NĂNG MỞ RỘNG — CẬP NHẬT TỪNG ĐỢT (Feature Rollout Flags)
     // =========================================================================
-    public static boolean FEATURE_UPGRADE_PLUS_10 = false;
+    public static boolean FEATURE_UPGRADE_PLUS_10 = true;
     public static boolean FEATURE_NEW_MAPS_193_200 = true;
     public static boolean FEATURE_MAP_197_OXY = true;
     public static boolean FEATURE_MAPS_195_196 = true;
-    public static boolean FEATURE_BT4 = false;
-    public static boolean FEATURE_DAI_THIEN_SU = false;
-    // Sprint 6 Feature Rollout Flags (all default false)
-    public static boolean FEATURE_BATTLE_PASS = false;
-    public static boolean FEATURE_BOSS_RADAR = false;
-    public static boolean FEATURE_CMD120_EXT = false;
-    public static boolean FEATURE_DAILY_CHECKIN = false;
-    public static boolean FEATURE_ENDLESS_TOWER = false;
-    public static boolean FEATURE_FLAG_SCHEDULER = false;
-    public static boolean FEATURE_LUCKY_WHEEL = false;
-    public static boolean FEATURE_OPS_WEBHOOK = false;
-    public static boolean FEATURE_RETENTION_HUB = false;
-    // Sprint 7 Feature Rollout Flags (all default false)
-    public static boolean FEATURE_CLAN_WAR = false;
-    public static boolean FEATURE_CODEX = false;
-    public static boolean FEATURE_GUILD_BOSS = false;
-    public static boolean FEATURE_SEASONAL_PVP = false;
-    public static boolean FEATURE_WORLD_BOSS_COOP = false;
-    public static boolean FEATURE_COMEBACK_BOOST = false;
-    public static boolean FEATURE_TRIVIA_EVENT = false;
-    public static boolean FEATURE_EVENT_ENGINE_V2 = false;
-    public static boolean FEATURE_WEEKLY_MINI_EVENTS = false;
-    public static boolean FEATURE_EVENT_AUTO_POSTS = false;
-    // Sprint 8 Feature Rollout Flags (all default false)
-    public static boolean FEATURE_BLACK_MARKET = false;
-    public static boolean FEATURE_ASCENSION = false;
-    public static boolean FEATURE_PET_2_0 = false;
-    // Sprint 9 Feature Rollout Flags (all default false)
-    public static boolean FEATURE_NEWBIE_7DAY = false;
-    public static boolean FEATURE_MENTOR_SYSTEM = false;
-    public static boolean FEATURE_VIP_MILESTONES = false;
-    public static boolean FEATURE_GIFTCODE_CAMPAIGN = false;
-    public static boolean FEATURE_CRAFTING_2_0 = false;
-    public static boolean FEATURE_TELEMETRY_BI = false;
-    public static int MAX_ACTIVE_MAIN_TASK = 35;
+    public static boolean FEATURE_BT4 = true;
+    public static boolean FEATURE_DAI_THIEN_SU = true;
+    // Sprint 6 Feature Rollout Flags (all enabled for live testing)
+    public static boolean FEATURE_BATTLE_PASS = true;
+    public static boolean FEATURE_BOSS_RADAR = true;
+    public static boolean FEATURE_CMD120_EXT = true;
+    public static boolean FEATURE_DAILY_CHECKIN = true;
+    public static boolean FEATURE_ENDLESS_TOWER = true;
+    public static boolean FEATURE_FLAG_SCHEDULER = true;
+    public static boolean FEATURE_LUCKY_WHEEL = true;
+    public static boolean FEATURE_OPS_WEBHOOK = true;
+    public static boolean FEATURE_RETENTION_HUB = true;
+    // Sprint 7 Feature Rollout Flags (all enabled for live testing)
+    public static boolean FEATURE_CLAN_WAR = true;
+    public static boolean FEATURE_CODEX = true;
+    public static boolean FEATURE_GUILD_BOSS = true;
+    public static boolean FEATURE_SEASONAL_PVP = true;
+    public static boolean FEATURE_WORLD_BOSS_COOP = true;
+    public static boolean FEATURE_COMEBACK_BOOST = true;
+    public static boolean FEATURE_TRIVIA_EVENT = true;
+    public static boolean FEATURE_EVENT_ENGINE_V2 = true;
+    public static boolean FEATURE_WEEKLY_MINI_EVENTS = true;
+    public static boolean FEATURE_EVENT_AUTO_POSTS = true;
+    // Sprint 8 Feature Rollout Flags (all enabled for live testing)
+    public static boolean FEATURE_BLACK_MARKET = true;
+    public static boolean FEATURE_ASCENSION = true;
+    public static boolean FEATURE_PET_2_0 = true;
+    // Sprint 9 Feature Rollout Flags (all enabled for live testing)
+    public static boolean FEATURE_NEWBIE_7DAY = true;
+    public static boolean FEATURE_MENTOR_SYSTEM = true;
+    public static boolean FEATURE_VIP_MILESTONES = true;
+    public static boolean FEATURE_GIFTCODE_CAMPAIGN = true;
+    public static boolean FEATURE_CRAFTING_2_0 = true;
+    public static boolean FEATURE_TELEMETRY_BI = true;
+    public static int MAX_ACTIVE_MAIN_TASK = 45;
 
     private static volatile boolean initialized = false;
 
