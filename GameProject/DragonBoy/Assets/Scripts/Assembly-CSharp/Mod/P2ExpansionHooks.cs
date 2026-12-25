@@ -192,10 +192,10 @@ namespace Mod
                 buffRemainSec = Math.Max(0, _oxyBuffTtlSec - (int)elapsedSec);
             }
 
-            int barW = 132;
+            int barW = 148;
             int barH = 11;
             int bx = (GameCanvas.w - barW) / 2;
-            int by = 50;
+            int by = GameCanvas.h - 68;
 
             bool hasBuff = _oxyServerDriven && _oxyBuff1898 && buffRemainSec > 0;
             int borderRgb = hasBuff ? 0x22C55E : 0x335577;
@@ -250,7 +250,7 @@ namespace Mod
             int pillW = 192;
             int pillH = (_towerBossHpPct >= 0) ? 30 : 22;
             int px = (GameCanvas.w - pillW) / 2;
-            int py = 30;
+            int py = 44;
 
             bool isLowTime = remainSec <= 30;
             bool isBoss = (_towerFlags & 0x04) != 0 || _towerBossHpPct >= 0;

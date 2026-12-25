@@ -223,6 +223,47 @@ namespace Mod.Xmap
                     return;
                 }
             }
+            // Dynamic label-scanning fallback for GokuSSJ (60) / Whis (56) -> Map 193 / 195
+            // so Xmap stays accurate even if BE toggles FEATURE_NEW_MAPS_193_200 off.
+            if ((npcId == 60 || npcId == 56) && (mapNext.to == 193 || mapNext.to == 195))
+            {
+                string targetTag = "(map " + mapNext.to + ")";
+                if (GameCanvas.menu != null && GameCanvas.menu.showMenu && GameCanvas.menu.menuItems != null)
+                {
+                    for (int i = 0; i < GameCanvas.menu.menuItems.size(); i++)
+                    {
+                        Command cmd = GameCanvas.menu.menuItems.elementAt(i) as Command;
+                        if (cmd == null || string.IsNullOrEmpty(cmd.caption))
+                            continue;
+                        string norm = cmd.caption.Replace("\n", " ").Replace("\r", " ").ToLowerInvariant();
+                        if (norm.Contains(targetTag))
+                        {
+                            Service.gI().confirmMenu((short)npcId, (sbyte)i);
+                            GameCanvas.menu.doCloseMenu();
+                            Char.chatPopup = null;
+                            pendingLabelNpcId = -1;
+                            pendingLabelMapTo = -1;
+                            pendingLabelOpenedAtMs = 0L;
+                            return;
+                        }
+                    }
+                }
+                long nowMs = mSystem.currentTimeMillis();
+                bool waitingThis = pendingLabelNpcId == npcId && pendingLabelMapTo == mapNext.to;
+                if (!waitingThis || nowMs - pendingLabelOpenedAtMs > 1500L)
+                {
+                    pendingLabelNpcId = npcId;
+                    pendingLabelMapTo = mapNext.to;
+                    pendingLabelOpenedAtMs = nowMs;
+                    Service.gI().openMenu(npcId);
+                    return;
+                }
+                if (nowMs - pendingLabelOpenedAtMs < 1200L)
+                    return;
+                pendingLabelNpcId = -1;
+                pendingLabelMapTo = -1;
+                pendingLabelOpenedAtMs = 0L;
+            }
             Service.gI().openMenu(npcId);
             for (int i = 1; i < mapNext.info.Length; i++)
             {
@@ -231,6 +272,10 @@ namespace Mod.Xmap
             }
             Char.chatPopup = null;
         }
+
+        private static int pendingLabelNpcId = -1;
+        private static int pendingLabelMapTo = -1;
+        private static long pendingLabelOpenedAtMs = 0L;
 
         internal static void NextMapNpcPanel(MapNext mapNext)
         {

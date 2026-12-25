@@ -12,6 +12,7 @@ namespace Mod.ModMenu
         internal static bool IsOpen { get; private set; }
 
         private const string BRAND_NAME = "Trả Thù Tuổi Thơ";
+        private const string DISPLAY_VERSION = "2.4.2";
 
         private static int activeTab = 0; // 0: Tàn sát, 1: Up đệ & Auto, 2: Đậu thần, 3: Xmap & Bay, 4: Săn Boss, 5: Hiển thị & FPS, 6: Phím tắt, 7: Hệ thống, 8: Hướng dẫn
         private static string searchText = "";
@@ -897,11 +898,11 @@ namespace Mod.ModMenu
                     Rect admR = new Rect(r.x + 66f, r.y + 31f, 44f, 14f);
                     DrawBox(admR, boxBadgeAdmin);
                     DrawLabel(admR, "ADMIN", stBadgeAdmin);
-                    DrawLabel(new Rect(r.x + 116f, r.y + 29f, 120f, 16f), "v" + GameMidlet.VERSION + " · Bảng điều khiển", stBrandSub);
+                    DrawLabel(new Rect(r.x + 116f, r.y + 29f, 120f, 16f), "v" + DISPLAY_VERSION + " · Bảng điều khiển", stBrandSub);
                 }
                 else
                 {
-                    DrawLabel(new Rect(r.x + 66f, r.y + 29f, 160f, 16f), "v" + GameMidlet.VERSION + " · Bảng điều khiển", stBrandSub);
+                    DrawLabel(new Rect(r.x + 66f, r.y + 29f, 160f, 16f), "v" + DISPLAY_VERSION + " · Bảng điều khiển", stBrandSub);
                 }
             }
 
