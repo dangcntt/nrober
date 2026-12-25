@@ -176,6 +176,9 @@ public class Controller implements IMessageHandler {
                                 player.idMark.setGoToBDKB(false);
                             }
                         } else if (player.type == 2 && player.maxTime == 5) {
+                            if (player.zone == null || player.zone.map == null) {
+                                break;
+                            }
                             if (MapService.gI().isMapHanhTinhThucVat(player.zone.map.mapId)) {
                                 ChangeMapService.gI().changeMap(player, 80, -1, -1, 5);
                             } else {
@@ -638,7 +641,7 @@ public class Controller implements IMessageHandler {
                     messageSubCommand(_session, _msg);
                     break;
                 case -15: // về nhà
-                    if (player != null) {
+                    if (player != null && player.zone != null && player.zone.map != null) {
                         int mapId = MapService.gI().isMapMaBu(player.zone.map.mapId) ? 114 : player.gender + 21;
                         ChangeMapService.gI().changeMapBySpaceShip(player, mapId, 0, -1);
                     }
@@ -690,7 +693,9 @@ public class Controller implements IMessageHandler {
 //                    short menuid
                     break;
                 case -76:
-                    AchievementService.gI().confirmAchievement(player, _msg.reader().readByte());
+                    if (player != null) {
+                        AchievementService.gI().confirmAchievement(player, _msg.reader().readByte());
+                    }
                     break;
                 case 120: {
                     byte sub = _msg.reader().readByte();
@@ -826,7 +831,9 @@ public class Controller implements IMessageHandler {
                             if (player.inventory.itemsBody.get(10).isNotNullItem()) {
                                 Service.gI().sendChibi(player);
                             }
-                            player.zone.mapInfo(player);
+                            if (player.zone != null) {
+                                player.zone.mapInfo(player);
+                            }
                             if (player.getSession().version >= 220) {
                                 for (Skill skill : player.playerSkill.skills) {
                                     if (skill.currLevel <= 0 || skill.template.type != 4) {
@@ -896,24 +903,25 @@ public class Controller implements IMessageHandler {
                 String name = msg.reader().readUTF();
                 int gender = msg.reader().readByte();
                 int hair = msg.reader().readByte();
-                if (name.length() >= 5 && name.length() <= 10) {
-                    rs = LocalManager.executeQuery("select * from player where name = ?", name);
+                String normName = name == null ? "" : name.trim().toLowerCase(java.util.Locale.ROOT);
+                if (normName.length() >= 5 && normName.length() <= 10) {
+                    rs = LocalManager.executeQuery("select * from player where name = ?", normName);
                     if (rs.first()) {
                         Service.gI().sendThongBaoOK(session, "Tên nhân vật đã tồn tại");
                     } else {
-                        if (Util.haveSpecialCharacter(name)) {
+                        if (Util.haveSpecialCharacter(normName)) {
                             Service.gI().sendThongBaoOK(session, "Tên nhân vật không được chứa ký tự đặc biệt");
                         } else {
                             boolean isNotIgnoreName = true;
                             for (String n : ConstIgnoreName.IGNORE_NAME) {
-                                if (name.equals(n)) {
+                                if (normName.equalsIgnoreCase(n)) {
                                     Service.gI().sendThongBaoOK(session, "Tên nhân vật đã tồn tại");
                                     isNotIgnoreName = false;
                                     break;
                                 }
                             }
                             if (isNotIgnoreName) {
-                                created = PlayerDAO.createNewPlayer(session.userId, name.toLowerCase(), (byte) gender, hair);
+                                created = PlayerDAO.createNewPlayer(session.userId, normName, (byte) gender, hair);
                             }
                         }
                     }

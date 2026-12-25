@@ -46,6 +46,8 @@ public class Trade {
     private int goldTrade2;
 
     public byte accept;
+    private boolean locked1;
+    private boolean locked2;
     private boolean accept1;
     private boolean accept2;
     private boolean finished;
@@ -92,33 +94,41 @@ public class Trade {
         }
     }
 
-    public void addItemTrade(Player pl, byte index, int quantity) {
+    public synchronized void addItemTrade(Player pl, byte index, int quantity) {
         if (this.finished || this.player1 == null || this.player2 == null) {
             return;
         }
-        if (pl.getSession().actived) {
+        boolean isP1 = pl.equals(this.player1);
+        if ((isP1 && this.locked1) || (!isP1 && this.locked2) || this.accept1 || this.accept2) {
+            return;
+        }
+        if (pl.getSession() != null && pl.getSession().actived) {
             if (index == -1) { // Giao dịch vàng
-                if (quantity > MAX_GOLD_TRADE_PER_TIME || quantity < 0) {
-                    Service.gI().sendThongBao(pl, "Số vàng giao dịch không được vượt quá " + MAX_GOLD_TRADE_PER_TIME + " vàng.");
+                if (quantity > MAX_GOLD_TRADE_PER_TIME || quantity < 0 || quantity > pl.inventory.gold) {
+                    Service.gI().sendThongBao(pl, "Số vàng giao dịch không hợp lệ (tối đa " + MAX_GOLD_TRADE_PER_TIME + ").");
                     sendUpdateGoldTrade(pl); // Cập nhật lại số vàng hiển thị về 0 hoặc giá trị hợp lệ
                     return;
                 }
-                if (pl.equals(this.player1)) {
+                if (isP1) {
                     goldTrade1 = quantity;
                 } else {
                     goldTrade2 = quantity;
                 }
             } else { // Giao dịch vật phẩm
-                Item item = null;
-                if (pl.equals(this.player1)) {
-                    item = itemsBag1.get(index);
-                } else {
-                    item = itemsBag2.get(index);
+                List<Item> bag = isP1 ? itemsBag1 : itemsBag2;
+                if (index < 0 || index >= bag.size()) {
+                    return;
+                }
+                Item item = bag.get(index);
+                if (item == null || !item.isNotNullItem()) {
+                    return;
                 }
                 if (item.template.id == 570) {
                     Service.gI().sendThongBao(pl, "Không thể giao dịch Rương Gỗ");
+                    removeItemTrade(pl, index);
+                    return;
                 }
-                if (quantity > item.quantity || quantity < 0) {
+                if (quantity > item.quantity || quantity <= 0) {
                     return;
                 }
                 if (isItemCannotTran(item)) {
@@ -131,7 +141,7 @@ public class Trade {
                             Item itemTrade = ItemService.gI().copyItem(item);
                             itemTrade.quantity = 99;
                             itemTrade.quantityGD = itemTrade.quantity;
-                            if (pl.equals(this.player1)) {
+                            if (isP1) {
                                 InventoryService.gI().subQuantityItem(itemsBag1, item, itemTrade.quantity);
                                 itemsTrade1.add(itemTrade);
                             } else {
@@ -143,7 +153,7 @@ public class Trade {
                             Item itemTrade = ItemService.gI().copyItem(item);
                             itemTrade.quantity = left;
                             itemTrade.quantityGD = itemTrade.quantity;
-                            if (pl.equals(this.player1)) {
+                            if (isP1) {
                                 InventoryService.gI().subQuantityItem(itemsBag1, item, itemTrade.quantity);
                                 itemsTrade1.add(itemTrade);
                             } else {
@@ -153,9 +163,9 @@ public class Trade {
                         }
                     } else {
                         Item itemTrade = ItemService.gI().copyItem(item);
-                        itemTrade.quantity = quantity != 0 ? quantity : 1;
+                        itemTrade.quantity = quantity;
                         itemTrade.quantityGD = itemTrade.quantity;
-                        if (pl.equals(this.player1)) {
+                        if (isP1) {
                             InventoryService.gI().subQuantityItem(itemsBag1, item, itemTrade.quantity);
                             itemsTrade1.add(itemTrade);
                         } else {
@@ -311,14 +321,23 @@ public class Trade {
         }
         this.player1 = null;
         this.player2 = null;
+        this.bag1Before = null;
+        this.bag2Before = null;
         this.itemsBag1 = null;
         this.itemsBag2 = null;
         this.itemsTrade1 = null;
         this.itemsTrade2 = null;
     }
 
-    public void lockTran(Player pl) {
+    public synchronized void lockTran(Player pl) {
         if (this.finished || this.player1 == null || this.player2 == null) {
+            return;
+        }
+        if (pl.equals(this.player1)) {
+            this.locked1 = true;
+        } else if (pl.equals(this.player2)) {
+            this.locked2 = true;
+        } else {
             return;
         }
         Message msg = null;
@@ -326,11 +345,12 @@ public class Trade {
             msg = new Message(-86);
             msg.writer().writeByte(6);
             if (pl.equals(player1)) {
+                boolean legacyRecipient = player2.getSession() != null && player2.getSession().version < 222;
                 msg.writer().writeInt(goldTrade1);
                 msg.writer().writeByte(itemsTrade1.size());
                 for (Item item : itemsTrade1) {
                     msg.writer().writeShort(item.template.id);
-                    if (player1.getSession().version < 222) {
+                    if (legacyRecipient) {
                         msg.writer().writeByte(item.quantity > Byte.MAX_VALUE ? Byte.MAX_VALUE : item.quantity);
                     } else {
                         msg.writer().writeInt(item.quantity);
@@ -343,11 +363,12 @@ public class Trade {
                 }
                 player2.sendMessage(msg);
             } else {
+                boolean legacyRecipient = player1.getSession() != null && player1.getSession().version < 222;
                 msg.writer().writeInt(goldTrade2);
                 msg.writer().writeByte(itemsTrade2.size());
                 for (Item item : itemsTrade2) {
                     msg.writer().writeShort(item.template.id);
-                    if (player2.getSession().version < 222) {
+                    if (legacyRecipient) {
                         msg.writer().writeByte(item.quantity > Byte.MAX_VALUE ? Byte.MAX_VALUE : item.quantity);
                     } else {
                         msg.writer().writeInt(item.quantity);
@@ -366,10 +387,10 @@ public class Trade {
             if (msg != null) {
                 msg.cleanup();
             }
-            if (player2.isBot) {
-                if (pl.equals(player1)) {
-                    ((Bot) player2).shop.CheckTraDe(itemsTrade1);
-                }
+            Player p1 = this.player1;
+            Player p2 = this.player2;
+            if (p2 != null && p2.isBot && p1 != null && pl.equals(p1)) {
+                ((Bot) p2).shop.CheckTraDe(itemsTrade1);
             }
         }
     }
@@ -429,7 +450,17 @@ public class Trade {
         if (this.finished || !this.accept1 || !this.accept2) {
             return;
         }
+        if (!this.locked1 || !this.locked2) {
+            return;
+        }
         if (!isTradeValid()) {
+            cancelTrade();
+            return;
+        }
+        if (!isBagSnapshotEqual(player1.inventory.itemsBag, bag1Before)
+                || !isBagSnapshotEqual(player2.inventory.itemsBag, bag2Before)) {
+            Service.gI().sendThongBao(player1, "Hành trang đã thay đổi, giao dịch bị hủy.");
+            Service.gI().sendThongBao(player2, "Hành trang đã thay đổi, giao dịch bị hủy.");
             cancelTrade();
             return;
         }
@@ -455,7 +486,7 @@ public class Trade {
                 sendNotifyTrade(tradeStatus);
             } else {
                 for (Item item : itemsTrade2) {
-                    if (!player2.isBot) {
+                    if (!player1.isBot) {
                         if (!InventoryService.gI().addItemList(itemsBag1, item)) {
                             tradeStatus = FAIL_NOT_ENOUGH_BAG_P2;
                             break;
@@ -483,6 +514,25 @@ public class Trade {
             }
         }
 
+    }
+
+    private static boolean isBagSnapshotEqual(List<Item> live, List<Item> snap) {
+        if (live == null || snap == null || live.size() != snap.size()) {
+            return false;
+        }
+        for (int i = 0; i < live.size(); i++) {
+            Item a = live.get(i);
+            Item b = snap.get(i);
+            boolean aNull = (a == null || !a.isNotNullItem());
+            boolean bNull = (b == null || !b.isNotNullItem());
+            if (aNull != bNull) {
+                return false;
+            }
+            if (!aNull && (a.template.id != b.template.id || a.quantity != b.quantity)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static final byte SUCCESS = 0;

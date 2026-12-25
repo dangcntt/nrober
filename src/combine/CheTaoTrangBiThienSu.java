@@ -6,6 +6,7 @@ import item.Item;
 import item.Item.ItemOption;
 import java.util.ArrayList;
 import java.util.Arrays;
+import player.Inventory;
 import player.Player;
 import services.ItemService;
 import services.Service;
@@ -69,9 +70,14 @@ public class CheTaoTrangBiThienSu {
                     }
 
                     if (Util.nextInt(0, 100) < tilemacdinh) {
-                        Item itemCtVip = player.combineNew.itemsCombine.stream().filter(item -> item.isNotNullItem() && item.isCongThucVip()).findFirst().get();
+                        Item itemCtVip = player.combineNew.itemsCombine.stream().filter(item -> item.isNotNullItem() && item.isCongThucVip()).findFirst().orElse(null);
 
-                        Item itemManh = player.combineNew.itemsCombine.stream().filter(item -> item.isNotNullItem() && item.isManhTS() && item.quantity >= 999).findFirst().get();
+                        Item itemManh = player.combineNew.itemsCombine.stream().filter(item -> item.isNotNullItem() && item.isManhTS() && item.quantity >= 999).findFirst().orElse(null);
+                        if (itemCtVip == null || itemManh == null) {
+                            Service.gI().sendThongBao(player, "Thiếu Công Thức Vip hoặc Mảnh Thiên Sứ");
+                            player.inventory.gold = Math.min(player.inventory.gold + 10000000L, Inventory.LIMIT_GOLD);
+                            return;
+                        }
 
                         tilemacdinh = 100;
                         short[][] itemIds = {{1048, 1051, 1054, 1057, 1060}, {1049, 1052, 1055, 1058, 1061}, {1050, 1053, 1056, 1059, 1062}}; // thứ tự td - 0,nm - 1, xd - 2
@@ -109,21 +115,16 @@ public class CheTaoTrangBiThienSu {
                     } else {
                         CombineService.gI().sendEffectFailCombine(player);
                     }
-                    if (mTS != null && daMM != null && daNC != null && CtVip != null) {
+                    if (CtVip != null) {
                         InventoryService.gI().subQuantityItemsBag(player, CtVip, 1);
+                    }
+                    if (mTS != null) {
+                        InventoryService.gI().subQuantityItemsBag(player, mTS, 999);
+                    }
+                    if (daNC != null) {
                         InventoryService.gI().subQuantityItemsBag(player, daNC, 1);
-                        InventoryService.gI().subQuantityItemsBag(player, mTS, 999);
-                        InventoryService.gI().subQuantityItemsBag(player, daMM, 1);
-                    } else if (CtVip != null && mTS != null) {
-                        InventoryService.gI().subQuantityItemsBag(player, CtVip, 1);
-                        InventoryService.gI().subQuantityItemsBag(player, mTS, 999);
-                    } else if (CtVip != null && mTS != null && daNC != null) {
-                        InventoryService.gI().subQuantityItemsBag(player, CtVip, 1);
-                        InventoryService.gI().subQuantityItemsBag(player, mTS, 999);
-                        InventoryService.gI().subQuantityItemsBag(player, daNC, 1);
-                    } else if (CtVip != null && mTS != null && daMM != null) {
-                        InventoryService.gI().subQuantityItemsBag(player, CtVip, 1);
-                        InventoryService.gI().subQuantityItemsBag(player, mTS, 999);
+                    }
+                    if (daMM != null) {
                         InventoryService.gI().subQuantityItemsBag(player, daMM, 1);
                     }
 
@@ -150,15 +151,24 @@ public class CheTaoTrangBiThienSu {
             Service.gI().sendThongBao(player, "Bạn phải có ít nhất 1 ô trống hành trang");
             return;
         }
-        Item itemTL = player.combineNew.itemsCombine.stream().filter(item -> item.isNotNullItem() && item.isDHD()).findFirst().get();
-        Item itemManh = player.combineNew.itemsCombine.stream().filter(item -> item.isNotNullItem() && item.isManhTS() && item.quantity >= 5).findFirst().get();
+        Item itemTL = player.combineNew.itemsCombine.stream()
+                .filter(item -> item.isNotNullItem() && item.isDHD()).findFirst().orElse(null);
+        Item itemManh = player.combineNew.itemsCombine.stream()
+                .filter(item -> item.isNotNullItem() && item.isManhTS() && item.quantity >= 99).findFirst().orElse(null);
+        if (itemTL == null || itemManh == null) {
+            Service.gI().sendThongBao(player, "Cần 1 trang bị Hủy Diệt và đủ 99 mảnh Thiên Sứ");
+            return;
+        }
 
-        player.inventory.gold -= 500_000_000;
-          CombineService.gI().sendEffectSuccessCombine(player);
         short[][] itemIds = {{1048, 1051, 1054, 1057, 1060}, {1049, 1052, 1055, 1058, 1061}, {1050, 1053, 1056, 1059, 1062}}; // thứ tự td - 0,nm - 1, xd - 2
 
         Item itemTS = ItemService.gI().DoThienSu(itemIds[itemTL.template.gender > 2 ? player.gender : itemTL.template.gender][itemManh.typeIdManh()], itemTL.template.gender);
-        InventoryService.gI().addItemBag(player, itemTS);
+        if (!InventoryService.gI().addItemBag(player, itemTS)) {
+            Service.gI().sendThongBao(player, "Hành trang đã đầy");
+            return;
+        }
+        player.inventory.gold -= 500_000_000;
+        CombineService.gI().sendEffectSuccessCombine(player);
 
         InventoryService.gI().subQuantityItemsBag(player, itemTL, 1);
         InventoryService.gI().subQuantityItemsBag(player, itemManh, 99);

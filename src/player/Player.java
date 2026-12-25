@@ -474,7 +474,9 @@ public class Player implements Runnable {
     }
 
     public void start() {
-        Executors.newSingleThreadExecutor().submit(this, "Update player " + this.name);
+        Thread t = new Thread(this, "Update player " + this.name);
+        t.setDaemon(true);
+        t.start();
     }
 
     public void update() {

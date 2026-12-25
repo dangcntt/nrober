@@ -1411,9 +1411,12 @@ public final class WebAdminApiHandler {
                                         liveItem.itemOptions.add(new ItemOption(oid, prm));
                                     }
                                 }
-                                boolean added = toBox
-                                        ? InventoryService.gI().addItemBox(onlinePl, liveItem)
-                                        : InventoryService.gI().addItemBag(onlinePl, liveItem);
+                                boolean added;
+                                synchronized (onlinePl.inventory) {
+                                    added = toBox
+                                            ? InventoryService.gI().addItemBox(onlinePl, liveItem)
+                                            : InventoryService.gI().addItemBag(onlinePl, liveItem);
+                                }
                                 if (!added) {
                                     return err(422, boxLabel + " của nhân vật " + pname + " (đang Online) đã đầy, không còn ô trống!");
                                 }
@@ -1427,7 +1430,7 @@ public final class WebAdminApiHandler {
                                 WebAdminCodec.appendLog(actor, "players", "Buff Live Online x" + qty + " " + itemName + " (#" + itemId + ") vào " + boxLabel + " của " + pname + " (#" + pid + ")");
                                 return ok("Đã trao trực tiếp x" + qty + " [" + itemName + "] vào " + boxLabel + " của " + pname + " ngay trong game!");
                             } catch (Exception liveEx) {
-                                // Fallback to DB write below if live creation fails
+                                return err(500, "Lỗi trao vật phẩm Live Online (đã hủy để tránh ghi đè DB): " + liveEx.getMessage());
                             }
                         }
 

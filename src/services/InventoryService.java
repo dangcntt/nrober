@@ -199,7 +199,7 @@ public class InventoryService {
     }
 
     public void subQuantityItem(List<Item> items, Item item, int quantity) {
-        if (item != null) {
+        if (item != null && quantity > 0) {
             for (Item it : items) {
                 if (item.equals(it)) {
                     it.quantity -= quantity;
@@ -459,6 +459,11 @@ public class InventoryService {
     }
 
     public void itemPetBodyToBag(Player player, int index) {
+        if (player == null || player.pet == null || player.pet.inventory == null
+                || index < 0 || index >= player.pet.inventory.itemsBody.size()) {
+            Service.gI().sendThongBao(player, "Không thể thực hiện");
+            return;
+        }
         Item item = player.pet.inventory.itemsBody.get(index);
         if (item.isNotNullItem()) {
             player.pet.inventory.itemsBody.set(index, putItemBag(player, item));
@@ -472,7 +477,8 @@ public class InventoryService {
     }
 
     public void itemBoxToBodyOrBag(Player player, int index) {
-        if (index < 0) {
+        if (player == null || player.inventory == null
+                || index < 0 || index >= player.inventory.itemsBox.size()) {
             Service.gI().sendThongBao(player, "Không thể thực hiện");
             return;
         }
@@ -750,11 +756,12 @@ public class InventoryService {
         //gold, gem, ruby
         switch (item.template.type) {
             case 9:
-                if (player.inventory.gold + item.quantity <= Inventory.LIMIT_GOLD) {
-                    if (player.effectSkill.isChibi && player.typeChibi == 0) {
-                        player.inventory.gold += item.quantity;
-                    }
-                    player.inventory.gold += item.quantity;
+                long gain = item.quantity;
+                if (player.effectSkill != null && player.effectSkill.isChibi && player.typeChibi == 0) {
+                    gain *= 2L;
+                }
+                if (player.inventory.gold + gain <= Inventory.LIMIT_GOLD) {
+                    player.inventory.gold += gain;
                     Service.gI().sendMoney(player);
                     return true;
                 } else {

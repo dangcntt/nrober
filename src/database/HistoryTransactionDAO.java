@@ -2,6 +2,7 @@ package database;
 import data.LocalManager;
 import item.Item;
 import player.Player;
+import utils.Logger;
 import utils.TimeUtil;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -83,18 +84,13 @@ public class HistoryTransactionDAO {
     }
 
     public static void deleteHistory() {
-        PreparedStatement ps = null;
-        try (Connection con = LocalManager.getConnection();) {
-            ps = con.prepareStatement("delete from history_transaction where time_tran < '"
-                    + TimeUtil.getTimeBeforeCurrent(3 * 24 * 60 * 60 * 1000, "yyyy-MM-dd") + "'");
+        String cutoff = TimeUtil.getTimeBeforeCurrent(3L * 24 * 60 * 60 * 1000, "yyyy-MM-dd");
+        try (Connection con = LocalManager.getConnection();
+             PreparedStatement ps = con.prepareStatement("DELETE FROM history_transaction WHERE time_tran < ?")) {
+            ps.setString(1, cutoff);
             ps.executeUpdate();
-            ps.close();
         } catch (Exception e) {
-        } finally {
-            try {
-                ps.close();
-            } catch (SQLException ex) {
-            }
+            Logger.logException(HistoryTransactionDAO.class, e);
         }
     }
 

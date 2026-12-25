@@ -721,17 +721,18 @@ public class ItemService {
     public int randTempItemKichHoat(int gender) {
         int[][][] items = {{{0, 33}, {1, 41}, {2, 49}}, {{6, 35}, {7, 43}, {8, 51}}, {{27, 30}, {28, 47}, {29, 55}}, {{21, 24}, {22, 46}, {23, 53}}, {{12, 57}, {12, 57}, {12, 57}}};
 
+        int rand = Util.nextInt(100);
         int type;
-        if (Util.isTrue(10, 100)) {
-            type = 4; // rada
-        } else if (Util.isTrue(23, 100)) {
-            type = 3; // gang
-        } else if (Util.isTrue(23, 100)) {
-            type = 1; // quan
-        } else if (Util.isTrue(23, 100)) {
-            type = 0; // ao
+        if (rand < 10) {
+            type = 4; // rada  (10%)
+        } else if (rand < 32) {
+            type = 0; // ao    (22%)
+        } else if (rand < 55) {
+            type = 1; // quan  (23%)
+        } else if (rand < 77) {
+            type = 3; // gang  (22%)
         } else {
-            type = 2; // giay
+            type = 2; // giay  (23%)
         }
 
         return items[type][gender][Util.nextInt(2)];

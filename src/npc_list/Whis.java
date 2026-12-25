@@ -32,7 +32,7 @@ public class Whis extends Npc {
     private static final int MENU_OPEN_LIMIT_120B = 7;
     private static final int MENU_BADGE_NGUC_TU = 8;
     private static final int BADGE_ID_KE_PHA_NGUC_TU = 19;
-    private static final int FALLBACK_EFFECT_KE_PHA_NGUC_TU = 217;
+    private static final int FALLBACK_EFFECT_KE_PHA_NGUC_TU = 230;
     private static final int COST_POINT_NGUC_TU = 10;
     private static final int COST_THOI_VANG_NGUC_TU = 10;
 

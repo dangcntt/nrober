@@ -171,8 +171,9 @@ public class Mabu extends Boss {
         long currentTimeMillis = System.currentTimeMillis();
         long elapsedTime = currentTimeMillis - lastTimeRest;
 
-        this.percent = (int) (elapsedTime * 100 / ((secondsRest - 3) * 1000));
-        if (percent <= 100) {
+        long denom = Math.max(1000L, (long) (secondsRest - 3) * 1000L);
+        this.percent = (int) Math.max(0L, Math.min(100L, (elapsedTime * 100L) / denom));
+        if (this.zoneFinal != null) {
             Service.gI().SendMabu(this.zoneFinal, this.percent);
         }
     }
@@ -185,7 +186,7 @@ public class Mabu extends Boss {
                 return 0;
             }
 
-            if (plAtt.isPl() && Util.isTrue(1, 5)) {
+            if (plAtt != null && plAtt.isPl() && Util.isTrue(1, 5)) {
                 plAtt.fightMabu.changePercentPoint((byte) 1);
             }
             if (damage >= 50000000) {

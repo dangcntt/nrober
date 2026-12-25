@@ -1907,9 +1907,20 @@ public class UseItem {
         }
     }
 
+    private static final java.util.concurrent.ScheduledExecutorService USEITEM_SCHED =
+            java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "UseItem-Delay-Sched");
+                t.setDaemon(true);
+                return t;
+            });
+
     private void usePorata4(Player pl) {
         if (!event.EventManager.FEATURE_BT4) {
             Service.gI().sendThongBao(pl, "Tính năng Bông tai Porata cấp 4 đang tạm đóng.");
+            return;
+        }
+        if (pl == null || pl.pet == null || pl.fusion == null) {
+            Service.gI().sendThongBao(pl, "Không thể thực hiện");
             return;
         }
         usePorata3(pl);
@@ -2454,14 +2465,16 @@ public class UseItem {
                             }
                         }
 
-                        try {
-                            Thread.sleep(5000);
-                        } catch (Exception e) {
-                            e.printStackTrace();
-                        }
-
-                        ItemMapService.gI().removeItemMapAndSendClient(itemMap);
-                        ((SoiHecQuyn) soihecQuyn).leaveMapNew();
+                        final ItemMap itemMapFinal = itemMap;
+                        final Boss soiFinal = soihecQuyn;
+                        USEITEM_SCHED.schedule(() -> {
+                            try {
+                                ItemMapService.gI().removeItemMapAndSendClient(itemMapFinal);
+                                ((SoiHecQuyn) soiFinal).leaveMapNew();
+                            } catch (Exception e) {
+                                e.printStackTrace();
+                            }
+                        }, 5000, java.util.concurrent.TimeUnit.MILLISECONDS);
                     }
 
                 }

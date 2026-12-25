@@ -2393,30 +2393,53 @@ public class Service {
         }
     }
 
+    private static final java.util.concurrent.ScheduledExecutorService MABU_EAT_SCHED =
+            java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "Service-MabuEat-Sched");
+                t.setDaemon(true);
+                return t;
+            });
+
     public void sendMabuEat(Player player, Player plTarget) {
+        if (player == null || player.zone == null || plTarget == null) {
+            return;
+        }
         if (plTarget.isPl() && plTarget.maBuHold == null) {
-            MaBuHold mabuHold = player.zone.getMaBuHold();
+            final MaBuHold mabuHold = player.zone.getMaBuHold();
             if (mabuHold != null) {
-                Executors.newSingleThreadExecutor().submit(() -> {
-                    int zoneId = player.zone.zoneId;
-                    player.zone.setMaBuHold(mabuHold.slot, zoneId, plTarget);
-                    sendEffMabuEat(player, plTarget);
-                    Functions.sleep(3000);
-                    if (player.zone == null || player.zone.map.mapId != 127) {
-                        return;
-                    }
-                    Zone zone = MapService.gI().getMapById(128).zones.get(zoneId);
-                    ChangeMapService.gI().changeMap(plTarget, zone, -1, 336);
-                    Functions.sleep(500);
-                    plTarget.isMabuHold = false;
-                    if (plTarget.effectSkill != null && !plTarget.effectSkill.isShielding) {
-                        EffectSkillService.gI().setMabuHold(plTarget, mabuHold);
-                        Functions.sleep(1500);
-                        if (plTarget.fusion != null && plTarget.pet != null && plTarget.fusion.typeFusion != ConstPlayer.NON_FUSION) {
-                            plTarget.pet.unFusion();
+                final int zoneId = player.zone.zoneId;
+                player.zone.setMaBuHold(mabuHold.slot, zoneId, plTarget);
+                sendEffMabuEat(player, plTarget);
+                MABU_EAT_SCHED.schedule(() -> {
+                    try {
+                        if (player.zone == null || player.zone.map == null || player.zone.map.mapId != 127) {
+                            return;
                         }
+                        Zone zone = MapService.gI().getMapById(128).zones.get(zoneId);
+                        ChangeMapService.gI().changeMap(plTarget, zone, -1, 336);
+                        MABU_EAT_SCHED.schedule(() -> {
+                            try {
+                                plTarget.isMabuHold = false;
+                                if (plTarget.effectSkill != null && !plTarget.effectSkill.isShielding) {
+                                    EffectSkillService.gI().setMabuHold(plTarget, mabuHold);
+                                    MABU_EAT_SCHED.schedule(() -> {
+                                        try {
+                                            if (plTarget.fusion != null && plTarget.pet != null && plTarget.fusion.typeFusion != ConstPlayer.NON_FUSION) {
+                                                plTarget.pet.unFusion();
+                                            }
+                                        } catch (Exception e) {
+                                            Logger.logException(Service.class, e);
+                                        }
+                                    }, 1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+                                }
+                            } catch (Exception e) {
+                                Logger.logException(Service.class, e);
+                            }
+                        }, 500, java.util.concurrent.TimeUnit.MILLISECONDS);
+                    } catch (Exception e) {
+                        Logger.logException(Service.class, e);
                     }
-                });
+                }, 3000, java.util.concurrent.TimeUnit.MILLISECONDS);
             }
         }
     }

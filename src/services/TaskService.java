@@ -612,9 +612,9 @@ public class TaskService {
                 case ConstMob.OC_MUON_HON, ConstMob.OC_SEN, ConstMob.HEO_XAYDA_ME ->
                     doneTask(player, ConstTask.TASK_10_1);
                 case ConstMob.HEO_RUNG, ConstMob.HEO_DA_XANH, ConstMob.HEO_XAYDA -> {
-                    if (player.clan != null) {
+                    if (player.clan != null && player.zone != null) {
                         List<Player> list = new ArrayList<>();
-                        List<Player> playersMap = player.zone.getPlayers();
+                        List<Player> playersMap = new ArrayList<>(player.zone.getPlayers());
                         for (Player pl : playersMap) {
                             if (pl != null && pl.isPl() && pl.clan != null && pl.clan.equals(player.clan)) {
                                 list.add(pl);
@@ -649,9 +649,9 @@ public class TaskService {
                     }
                 }
                 case ConstMob.BULON, ConstMob.UKULELE, ConstMob.QUY_MAP -> {
-                    if (player.clan != null) {
+                    if (player.clan != null && player.zone != null) {
                         List<Player> list = new ArrayList<>();
-                        List<Player> playersMap = player.zone.getPlayers();
+                        List<Player> playersMap = new ArrayList<>(player.zone.getPlayers());
                         for (Player pl : playersMap) {
                             if (pl != null && pl.isPl() && pl.clan != null && pl.clan.equals(player.clan)) {
                                 list.add(pl);

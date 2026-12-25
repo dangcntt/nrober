@@ -12,6 +12,8 @@ import boss.luyen_tap_tu_dong.Whis;
 import boss.luyen_tap_tu_dong.Yajiro;
 import consts.ConstNpc;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import map.Zone;
 import player.Player;
 import map.service.MapService;
@@ -30,6 +32,12 @@ import utils.Util;
 public class TrainingService {
 
     private static TrainingService instance;
+
+    private static final ScheduledExecutorService TRAIN_SCHED = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "TrainingService-Sched");
+        t.setDaemon(true);
+        return t;
+    });
 
     public static TrainingService gI() {
         if (instance == null) {
@@ -142,6 +150,9 @@ public class TrainingService {
     }
 
     public void tnsmLuyenTapUp(Player player) {
+        if (player == null || player.zone == null || player.zone.map == null) {
+            return;
+        }
         long tnsm;
         int time = (int) ((System.currentTimeMillis() - player.lastTimeOffline) / 1000);
         if (time > 60) {
@@ -150,25 +161,27 @@ public class TrainingService {
                 NpcService.gI().createTutorial(player, -1, "Bạn tăng được " + Util.numberToMoney(tnsm) + " sức mạnh trong thời gian " + (time / 60) + " phút tập luyện Offline");
                 Service.gI().addSMTN(player, (byte) 2, tnsm, false);
             } else if (player.dangKyTapTuDong && time > 1800) {
-                if (player.inventory.getGem() > 1) {
-                    Executors.newSingleThreadExecutor().submit(() -> {
+                if (player.inventory.getGem() >= 1) {
+                    player.inventory.subGem(1);
+                    Service.gI().sendMoney(player);
+                    final long gainTnsm = tnsm;
+                    final int mins = time / 60;
+                    TRAIN_SCHED.schedule(() -> {
                         try {
-                            player.inventory.subGem(1);
-                            Thread.sleep(1000);
-                            if (player.zone == null) {
+                            if (player.zone == null || player.zone.map == null || player.beforeDispose) {
                                 return;
                             }
                             player.lastMapOffline = player.zone.map.mapId;
                             player.lastZoneOffline = player.zone.zoneId;
                             player.lastXOffline = player.location.x;
-                            Service.gI().addSMTN(player, (byte) 2, tnsm, false);
+                            Service.gI().addSMTN(player, (byte) 2, gainTnsm, false);
                             player.teleTapTuDong = true;
-                            player.thongBaoTapTuDong = "Bạn tăng được " + Util.numberToMoney(tnsm) + " sức mạnh trong thời gian " + (time / 60) + " phút tập luyện Offline, -1 ngọc (phí đăng ký tập tự động)";
+                            player.thongBaoTapTuDong = "Bạn tăng được " + Util.numberToMoney(gainTnsm) + " sức mạnh trong thời gian " + mins + " phút tập luyện Offline, -1 ngọc (phí đăng ký tập tự động)";
                             ChangeMapService.gI().changeMapBySpaceShip(player, player.mapIdDangTapTuDong, 0, Util.nextInt(200, 400));
-                            Service.gI().sendMoney(player);
-                        } catch (InterruptedException e) {
+                        } catch (Exception e) {
+                            Logger.logException(TrainingService.class, e);
                         }
-                    }, "Luyện Tập");
+                    }, 1, TimeUnit.SECONDS);
                 } else {
                     player.dangKyTapTuDong = false;
                     Service.gI().sendThongBao(player, "Bạn không đủ ngọc, đăng ký luyện tập tự động đã bị hủy");

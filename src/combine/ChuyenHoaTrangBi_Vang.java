@@ -22,7 +22,10 @@ public class ChuyenHoaTrangBi_Vang {
 
         Item trangBiGoc = player.combineNew.itemsCombine.get(0);
         Item trangBiCanChuyenHoa = player.combineNew.itemsCombine.get(1);
-        int goldChuyenHoa = 2_000_000_000;
+        if (trangBiGoc == null || trangBiCanChuyenHoa == null || trangBiCanChuyenHoa.itemOptions.isEmpty()) {
+            Service.gI().sendThongBaoOK(player, "Trang bị không hợp lệ");
+            return;
+        }
 
         int levelTrangBi = 0;
         int soLanRotCap = 0;
@@ -62,8 +65,8 @@ public class ChuyenHoaTrangBi_Vang {
             return;
         }
 
-        int chisogoc = trangBiCanChuyenHoa.itemOptions.get(0).param;
-        chisogoc = (int) (chisogoc * Math.pow(1.1, levelTrangBi) * Math.pow(0.9, soLanRotCap));
+        long rawChiSo = Math.round(trangBiCanChuyenHoa.itemOptions.get(0).param * Math.pow(1.1, levelTrangBi) * Math.pow(0.9, soLanRotCap));
+        int chisogoc = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, rawChiSo));
 
         StringBuilder npcSay = new StringBuilder("|2|Hiện tại " + trangBiCanChuyenHoa.getName() + "\n");
         for (ItemOption io : trangBiCanChuyenHoa.itemOptions) {
@@ -96,9 +99,21 @@ public class ChuyenHoaTrangBi_Vang {
     }
 
     public static void thucHienChuyenHoa(Player player) {
+        final long goldChuyenHoa = 2_000_000_000L;
+        if (player.combineNew.itemsCombine.size() != 2 || InventoryService.gI().getCountEmptyBag(player) < 1) {
+            Service.gI().sendThongBao(player, "Cần đúng 2 trang bị và ít nhất 1 ô trống hành trang");
+            return;
+        }
+        if (player.inventory.gold < goldChuyenHoa) {
+            Service.gI().sendThongBao(player, "Không đủ 2 tỷ vàng để chuyển hóa");
+            return;
+        }
         Item trangBiGoc = player.combineNew.itemsCombine.get(0);
         Item trangBiCanChuyenHoa = player.combineNew.itemsCombine.get(1);
-        int goldChuyenHoa = 2_000_000_000;
+        if (trangBiGoc == null || trangBiCanChuyenHoa == null || trangBiCanChuyenHoa.itemOptions.isEmpty()) {
+            Service.gI().sendThongBao(player, "Trang bị không hợp lệ");
+            return;
+        }
 
         int levelTrangBi = 0;
         int soLanRotCap = 0;
@@ -111,8 +126,8 @@ public class ChuyenHoaTrangBi_Vang {
             }
         }
 
-        int chisogoc = trangBiCanChuyenHoa.itemOptions.get(0).param;
-        chisogoc = (int) (chisogoc * Math.pow(1.1, levelTrangBi) * Math.pow(0.9, soLanRotCap));
+        long rawChiSo = Math.round(trangBiCanChuyenHoa.itemOptions.get(0).param * Math.pow(1.1, levelTrangBi) * Math.pow(0.9, soLanRotCap));
+        int chisogoc = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, rawChiSo));
         Item newItem = ItemService.gI().createNewItem(trangBiCanChuyenHoa.template.id);
         for (ItemOption io : trangBiCanChuyenHoa.itemOptions) {
             int id = io.optionTemplate.id;
@@ -125,19 +140,18 @@ public class ChuyenHoaTrangBi_Vang {
         for (ItemOption io : trangBiGoc.itemOptions) {
             int id = io.optionTemplate.id;
             if (!isIgnoredOption(id) && !isBaseStatOption(id)) {
-                if (id == 72) {
-                    newItem.itemOptions.add(new ItemOption(io.optionTemplate, io.param));
-                } else {
-                    newItem.itemOptions.add(new ItemOption(io.optionTemplate, io.param));
-                }
+                newItem.itemOptions.add(new ItemOption(io.optionTemplate, io.param));
             }
         }
 
+        if (!InventoryService.gI().addItemBag(player, newItem)) {
+            Service.gI().sendThongBao(player, "Hành trang đã đầy");
+            return;
+        }
         player.inventory.gold -= goldChuyenHoa;
-        Service.gI().sendMoney(player);
-        InventoryService.gI().addItemBag(player, newItem);
         InventoryService.gI().subQuantityItemsBag(player, trangBiGoc, 1);
         InventoryService.gI().subQuantityItemsBag(player, trangBiCanChuyenHoa, 1);
+        Service.gI().sendMoney(player);
         InventoryService.gI().sendItemBags(player);
         CombineService.gI().reOpenItemCombine(player);
         CombineService.gI().sendEffectSuccessCombine(player);

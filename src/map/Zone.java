@@ -249,9 +249,16 @@ public class Zone {
 
     private void udPlayer() {
         for (int i = this.notBosses.size() - 1; i >= 0; i--) {
-            Player pl = this.notBosses.get(i);
-            if (!pl.isPet && !pl.isBot && !pl.isNewPet) {
-                this.notBosses.get(i).update();
+            if (i >= this.notBosses.size()) {
+                continue;
+            }
+            try {
+                Player pl = this.notBosses.get(i);
+                if (pl != null && !pl.isPet && !pl.isBot && !pl.isNewPet) {
+                    pl.update();
+                }
+            } catch (Exception e) {
+                Logger.logException(Zone.class, e, "Lỗi update player in zone");
             }
         }
     }
@@ -334,7 +341,6 @@ public class Zone {
                         int playerId = Math.abs(itemMap.playerId > 100_000_000 ? 1_000_000_000 - (int) itemMap.playerId : (int) itemMap.playerId);
                         if (playerId == player.id || itemMap.playerId == player.id || itemMap.playerId == -1) {
                             Item item = ItemService.gI().createItemFromItemMap(itemMap);
-                            boolean picked = false;  // Variable to track if the item was successfully picked
 
                             if (item.template.id == 648) {
                                 if (!InventoryService.gI().findItemTatVoGiangSinh(player)) {
@@ -344,8 +350,11 @@ public class Zone {
                             }
 
                             if (InventoryService.gI().addItemBag(player, item)) {
+                                if (itemMap.itemTemplate.id != 74 && itemMap.itemTemplate.id != 78) {
+                                    itemMap.isPickedUp = true;
+                                }
                                 int itemType = item.template.type;
-                                Message msg;
+                                Message msg = null;
                                 try {
                                     msg = new Message(-20);
                                     msg.writer().writeShort(itemMapId);
@@ -379,15 +388,7 @@ public class Zone {
                                     }
                                     msg.writer().writeShort(item.quantity > Short.MAX_VALUE ? 9999 : item.quantity);
                                     player.sendMessage(msg);
-                                    msg.cleanup();
                                     Service.gI().sendToAntherMePickItem(player, itemMapId);
-
-                                    // Mark item as picked up unless the item ID is 74
-                                    if (picked) {
-                                        if (itemMap.itemTemplate.id != 74) {
-                                            itemMap.isPickedUp = true;
-                                        }
-                                    }
 
                                     if (!(this.map.mapId >= 21 && this.map.mapId <= 23
                                             && itemMap.itemTemplate != null && itemMap.itemTemplate.id == 74
@@ -397,6 +398,10 @@ public class Zone {
                                     }
                                 } catch (Exception e) {
                                     Logger.logException(Zone.class, e);
+                                } finally {
+                                    if (msg != null) {
+                                        msg.cleanup();
+                                    }
                                 }
                             } else {
                                 if (!ItemMapService.gI().isBlackBall(item.template.id) && !ItemMapService.gI().isNamecBall(item.template.id) && !ItemMapService.gI().isNamecBallStone(item.template.id)) {
@@ -405,8 +410,6 @@ public class Zone {
                                     return;
                                 }
                             }
-
-                            picked = true;  // Mark the item as picked up if the condition is satisfied
                         } else {
                             Service.gI().sendThongBao(player, "Không thể nhặt vật phẩm của người khác");
                             return;

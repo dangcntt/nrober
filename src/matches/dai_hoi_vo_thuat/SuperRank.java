@@ -31,7 +31,14 @@ public final class SuperRank implements Runnable {
     private boolean isCompeting, win;
     private int timeUp = 0, timeDown = 180, error = 0;
     private int rankWin, rankLose;
-    private static final ExecutorService threadPool = Executors.newFixedThreadPool(1);
+    private static final ExecutorService threadPool = Executors.newFixedThreadPool(
+            Math.max(4, Runtime.getRuntime().availableProcessors()),
+            r -> {
+                Thread t = new Thread(r, "SuperRank-Worker");
+                t.setDaemon(true);
+                return t;
+            }
+    );
 
     public SuperRank(Player player, long rivalId, Zone zone) {
         try {
@@ -172,19 +179,33 @@ public final class SuperRank implements Runnable {
     }
 
     private void updateResults(boolean playerWon) {
-        Player winner = SuperRankService.gI().loadPlayer(playerWon ? playerId : rivalId);
-        Player loser = SuperRankService.gI().loadPlayer(playerWon ? rivalId : playerId);
+        long winnerId = playerWon ? playerId : rivalId;
+        long loserId = playerWon ? rivalId : playerId;
+        Player winner = server.Client.gI().getPlayer(winnerId);
+        if (winner == null) {
+            winner = SuperRankService.gI().loadPlayer(winnerId);
+        }
+        Player loser = server.Client.gI().getPlayer(loserId);
+        if (loser == null) {
+            loser = SuperRankService.gI().loadPlayer(loserId);
+        }
+        if (winner == null || loser == null) {
+            return;
+        }
 
         winner.superRank.win++;
         loser.superRank.lose++;
 
-        if (!playerWon && loser.superRank.ticket > 0) {
-            loser.superRank.ticket--;
-        } else if (!playerWon && loser.inventory.getGem() > 0) {
-            loser.inventory.subGem(3);
-            Service.gI().sendMoney(loser);
-        } else if (playerWon && winner.superRank.ticket == 0 && winner.inventory.getGem() > 0) {
+        if (!playerWon) {
+            if (loser.superRank.ticket > 0) {
+                loser.superRank.ticket--;
+            } else if (loser.inventory.getGem() >= 3) {
+                loser.inventory.subGem(3);
+                Service.gI().sendMoney(loser);
+            }
+        } else if (winner.superRank.ticket == 0 && winner.inventory.getGem() >= 2) {
             winner.inventory.subGem(2);
+            Service.gI().sendMoney(winner);
         }
 
         winner.superRank.rank = rankWin;

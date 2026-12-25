@@ -41,7 +41,8 @@ public final class WebAdminServer {
     private boolean bridgeEnable = true;
     private String bridgeHost = "127.0.0.1";
     private int bridgePort = 18080;
-    private String bridgeSecret = "NROBEAR_LIVE_BRIDGE_2026_K9X7Q2M4";
+    private static final String DEFAULT_BRIDGE_SECRET = "NROBEAR_LIVE_BRIDGE_2026_K9X7Q2M4";
+    private String bridgeSecret = DEFAULT_BRIDGE_SECRET;
     private HttpServer bridgeServer;
 
     private volatile long loadedIconEpoch = 0L;
@@ -103,10 +104,22 @@ public final class WebAdminServer {
             if (p.getProperty("webadmin.bridge.port") != null && !p.getProperty("webadmin.bridge.port").trim().isEmpty()) {
                 bridgePort = Integer.parseInt(p.getProperty("webadmin.bridge.port").trim());
             }
-            if (p.getProperty("webadmin.bridge.secret") != null && !p.getProperty("webadmin.bridge.secret").trim().isEmpty()) {
-                bridgeSecret = p.getProperty("webadmin.bridge.secret").trim();
+            String propSecret = p.getProperty("webadmin.bridge.secret");
+            if (propSecret == null || propSecret.trim().isEmpty()) {
+                propSecret = p.getProperty("JAVA_BRIDGE_SECRET");
+            }
+            if (propSecret != null && !propSecret.trim().isEmpty()) {
+                bridgeSecret = propSecret.trim();
+            } else {
+                String envSecret = System.getenv("JAVA_BRIDGE_SECRET");
+                if (envSecret != null && !envSecret.trim().isEmpty()) {
+                    bridgeSecret = envSecret.trim();
+                }
             }
         } catch (Exception ignored) {
+        }
+        if (DEFAULT_BRIDGE_SECRET.equals(bridgeSecret)) {
+            Logger.warning("[WebAdminServer] Using default JAVA_BRIDGE_SECRET; set webadmin.bridge.secret in Config.properties or env JAVA_BRIDGE_SECRET when rotating.\n");
         }
     }
 

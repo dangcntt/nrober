@@ -94,27 +94,34 @@ public class Pet extends Player {
         }
     }
 
+    private static final java.util.concurrent.ScheduledExecutorService PET_HOME_SCHED =
+            java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "Pet-GoHome-Sched");
+                t.setDaemon(true);
+                return t;
+            });
+
     public void goHome() {
-        if (this.status == GOHOME) {
+        if (this.status == GOHOME || goingHome) {
             return;
         }
         goingHome = true;
-        new Thread(() -> {
+        Pet.this.status = Pet.ATTACK;
+        PET_HOME_SCHED.schedule(() -> {
             try {
-                Pet.this.status = Pet.ATTACK;
-                Thread.sleep(2000);
-            } catch (Exception e) {
-            }
-            if (master != null) {
-                try {
+                if (master != null && !this.beforeDispose) {
                     ChangeMapService.gI().goToMap(this, MapService.gI().getMapCanJoin(this, master.gender + 21, -1));
-                } catch (Exception e) {
+                    if (this.zone != null) {
+                        this.zone.load_Me_To_Another(this);
+                    }
+                    Pet.this.status = Pet.GOHOME;
                 }
-                this.zone.load_Me_To_Another(this);
-                Pet.this.status = Pet.GOHOME;
+            } catch (Exception e) {
+                e.printStackTrace();
+            } finally {
                 goingHome = false;
             }
-        }).start();
+        }, 2000, java.util.concurrent.TimeUnit.MILLISECONDS);
     }
 
     private String getTextStatus(byte status) {
@@ -374,9 +381,16 @@ public class Pet extends Player {
 
                         playerAttack = findPlayerAttack();
                         if (playerAttack != null) {
+                            int disToPlayer = Util.getDistance(this, playerAttack);
                             if ((this.typePet == 2 || this.typePet == 4 || this.typePet == 5)
-                                    && Util.isTrue(1, 5)
-                                    && playerAttack.nPoint.hp < 1_000_000_000
+                                    && disToPlayer <= ARANGE_ATT_SKILL1
+                                    && playerAttack.zone == this.zone
+                                    && !playerAttack.isDie()
+                                    && canAttack()
+                                    && SkillService.gI().canUseSkillWithCooldown(this)
+                                    && SkillService.gI().canUseSkillWithMana(this)
+                                    && Util.isTrue(1, 20)
+                                    && playerAttack.nPoint.hp < playerAttack.nPoint.hpMax / 5
                                     && !playerAttack.nPoint.islinhthuydanhbac
                                     && !playerAttack.isBoss) {
                                 playerAttack.setDie(this);
@@ -386,7 +400,6 @@ public class Pet extends Player {
                                 petSay(playerAttack);
                             }
 
-                            int disToPlayer = Util.getDistance(this, playerAttack);
                             if (disToPlayer <= ARANGE_ATT_SKILL1) {
                                 this.playerSkill.skillSelect = getSkill(1);
                                 if (SkillService.gI().canUseSkillWithCooldown(this) && canAttack()) {

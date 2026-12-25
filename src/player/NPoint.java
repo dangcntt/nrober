@@ -965,8 +965,8 @@ public class NPoint {
         }
 
         // Xử lý set worldcup
-        if (this.player.setClothes.worldcup == 2) {
-            mpMax += (this.mpMax * 10 / 100L);
+        if (this.player.setClothes != null && this.player.setClothes.worldcup == 2) {
+            mpMax += (mpMax * 10L / 100L);
         }
 
         // Xử lý pet mabư
@@ -1225,9 +1225,7 @@ public class NPoint {
             }
         }
 
-        dame += (dame * tlSexyDame / 100L);
-
-        //Sức đánh đẹp
+        // Sức đánh đẹp
         dame += (dame * tlSexyDame / 100L);
 
         // Xử lý giảm dame

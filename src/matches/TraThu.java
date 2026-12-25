@@ -1,5 +1,7 @@
 package matches;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import matches.PVP;
 import matches.TYPE_LOSE_PVP;
 import matches.TYPE_PVP;
@@ -11,12 +13,21 @@ import utils.Util;
 
 public class TraThu extends PVP {
 
+    private static final ScheduledExecutorService TRATHU_SCHED = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "TraThu-Sched");
+        t.setDaemon(true);
+        return t;
+    });
+
     public TraThu(Player p1, Player p2) {
         super(TYPE_PVP.TRA_THU, p1, p2);
     }
 
     @Override
     public void start() {
+        if (p1 == null || p2 == null || p1.zone == null || p2.zone == null) {
+            return;
+        }
         if (!p1.zone.equals(p2.zone)) {
             p1.changeMapVIP = true;
             ChangeMapService.gI().changeMap(p1,
@@ -25,13 +36,13 @@ public class TraThu extends PVP {
         }
         Service.gI().sendThongBao(p2, "Có người đang đến tìm bạn để trả thù");
         Service.gI().chat(p1, "Mày tới số rồi con ạ!");
-        Executors.newSingleThreadExecutor().submit(() -> {
+        TRATHU_SCHED.schedule(() -> {
             try {
-                Thread.sleep(3000);
-            } catch (InterruptedException e) {
+                super.start();
+            } catch (Exception e) {
+                e.printStackTrace();
             }
-            super.start();
-        });
+        }, 3, TimeUnit.SECONDS);
     }
 
     @Override

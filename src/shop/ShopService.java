@@ -37,6 +37,8 @@ import utils.TimeUtil;
  */
 public class ShopService {
 
+    public static final long GOLD_PER_THOI_VANG = 37_000_000L;
+
     private static final byte COST_GOLD = 0;
     private static final byte COST_GEM = 1;
     private static final byte COST_RUBY = 3;
@@ -516,8 +518,8 @@ public class ShopService {
         } else if (player.inventory.gem < gem) {
             Service.gI().sendThongBao(player, "Bạn không có đủ ngọc");
             return false;
-        } else if (player.inventory.gem < ruby) {
-            Service.gI().sendThongBao(player, "Bạn không có đủ ngọc");
+        } else if (player.inventory.ruby < ruby) {
+            Service.gI().sendThongBao(player, "Bạn không có đủ hồng ngọc");
             return false;
         } else if (player.inventory.coupon < coupon) {
             Service.gI().sendThongBao(player, "Bạn không có đủ điểm");
@@ -1010,38 +1012,33 @@ public class ShopService {
 
     public void showConfirmSellItem(Player pl, int where, int index) {
         Item item = null;
-        if (where == 0) {
-            if (index < 0) {
-                Service.gI().sendThongBao(pl, "Không thể thực hiện");
-                return;
-            }
-            item = pl.inventory.itemsBody.get(index);
-        } else {
-            if (pl.getSession().version < 220) {
-                index -= (pl.inventory.itemsBody.size() - 7);
-            }
-            item = pl.inventory.itemsBag.get(index);
+        List<Item> src = (where == 0) ? pl.inventory.itemsBody : pl.inventory.itemsBag;
+        if (where != 0 && pl.getSession().version < 220) {
+            index -= (pl.inventory.itemsBody.size() - 7);
         }
+        if (index < 0 || index >= src.size()) {
+            Service.gI().sendThongBao(pl, "Không thể thực hiện");
+            return;
+        }
+        item = src.get(index);
         if (item != null && item.isNotNullItem()) {
             if (item.template.id == 570) {
                 Service.gI().sendThongBao(pl, "Bạn không thể bán vật phẩm này");
                 return;
             }
-            int quantity = item.quantity;
-            int cost = item.template.gold;
+            int quantity = Math.max(0, item.quantity);
+            long unitCost;
             if (item.template.id == 457) {
                 if (quantity >= 1) {
                     Input.gI().createFormBanSLL(pl);
                     return;
                 }
                 quantity = 1;
+                unitCost = GOLD_PER_THOI_VANG;
             } else {
-                cost /= 4;
+                unitCost = Math.max(1L, item.template.gold / 4L);
             }
-            if (cost == 0) {
-                cost = 1;
-            }
-            cost *= quantity;
+            long cost = unitCost * quantity;
 
             String text = "Bạn có muốn bán\nx" + quantity
                     + " " + item.template.name + "\nvới giá là " + Util.numberToMoney(cost) + " vàng?";
@@ -1067,17 +1064,13 @@ public class ShopService {
             Service.gI().sendThongBao(pl, "Không thể thực hiện");
             return;
         }
-        if (index < 0) {
+        List<Item> src = (where == 0) ? pl.inventory.itemsBody : pl.inventory.itemsBag;
+        if (index < 0 || index >= src.size()) {
             Service.gI().sendThongBao(pl, "Không thể thực hiện");
             return;
         }
-        Item item = null;
-        if (where == 0) {
-            item = pl.inventory.itemsBody.get(index);
-        } else {
-            item = pl.inventory.itemsBag.get(index);
-        }
-        if (item != null) {
+        Item item = src.get(index);
+        if (item != null && item.isNotNullItem()) {
             if (item.template.id == 570) {
                 Service.gI().sendThongBao(pl, "Bạn không thể bán vật phẩm này");
                 return;
@@ -1086,17 +1079,15 @@ public class ShopService {
                 Service.gI().sendThongBao(pl, "Bạn không thể bán vật phẩm có hạn sử dụng");
                 return;
             }
-            int quantity = item.quantity;
-            int cost = item.template.gold;
+            int quantity = Math.max(0, item.quantity);
+            long unitCost;
             if (item.template.id == 457) {
                 quantity = 1;
+                unitCost = GOLD_PER_THOI_VANG;
             } else {
-                cost /= 4;
+                unitCost = Math.max(1L, item.template.gold / 4L);
             }
-            if (cost == 0) {
-                cost = 1;
-            }
-            cost *= quantity;
+            long cost = unitCost * quantity;
 
             if (pl.inventory.gold + cost > Inventory.LIMIT_GOLD) {
                 Service.gI().sendThongBao(pl, "Vàng sau khi bán vượt quá giới hạn");

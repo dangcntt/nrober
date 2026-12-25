@@ -3,6 +3,9 @@ package services_func;
 import clan.Clan;
 import clan.ClanMember;
 import data.LocalManager;
+import data.LocalResultSet;
+import java.util.Locale;
+import shop.ShopService;
 import consts.ConstNpc;
 import database.PlayerDAO;
 import item.Item;
@@ -296,11 +299,23 @@ public class Input {
                 }
 
                 case SEND_ITEM_OP -> {
-                    if (player.isAdmin()) {
-                        int idItemBuff = Integer.parseInt(text[1]);
-                        int idOptionBuff = Integer.parseInt(text[2]);
-                        int slOptionBuff = Integer.parseInt(text[3]);
-                        int slItemBuff = Integer.parseInt(text[4]);
+                    if (!player.isAdmin()) {
+                        Service.gI().sendThongBao(player, "Không đủ quyền hạn!");
+                        break;
+                    }
+                    if (text.length < 5) {
+                        Service.gI().sendThongBao(player, "Dữ liệu nhập không hợp lệ!");
+                        break;
+                    }
+                    try {
+                        int idItemBuff = Integer.parseInt(text[1].trim());
+                        int idOptionBuff = Integer.parseInt(text[2].trim());
+                        int slOptionBuff = Integer.parseInt(text[3].trim());
+                        int slItemBuff = Integer.parseInt(text[4].trim());
+                        if (slItemBuff <= 0 || (idItemBuff >= 0 && slItemBuff > 99999)) {
+                            Service.gI().sendThongBao(player, "Số lượng không hợp lệ!");
+                            break;
+                        }
                         Player pBuffItem = Client.gI().getPlayer(text[0]);
 
                         if (pBuffItem != null) {
@@ -314,13 +329,13 @@ public class Input {
                                     ServerLog.logAdmin(pBuffItem.name, slItemBuff);
                                     break;
                                 case -2:
-                                    pBuffItem.inventory.gem = Math.min(pBuffItem.inventory.gem + slItemBuff, 2000000000);
+                                    pBuffItem.inventory.gem = (int) Math.min((long) pBuffItem.inventory.gem + slItemBuff, 2000000000L);
                                     txtBuff += slItemBuff + " ngọc\b";
                                     Service.gI().sendMoney(pBuffItem);
                                     ServerLog.logAdmin(pBuffItem.name, slItemBuff);
                                     break;
                                 case -3:
-                                    pBuffItem.inventory.ruby = Math.min(pBuffItem.inventory.ruby + slItemBuff, 2000000000);
+                                    pBuffItem.inventory.ruby = (int) Math.min((long) pBuffItem.inventory.ruby + slItemBuff, 2000000000L);
                                     txtBuff += slItemBuff + " ngọc khóa\b";
                                     Service.gI().sendMoney(pBuffItem);
                                     ServerLog.logAdmin(pBuffItem.name, slItemBuff);
@@ -348,8 +363,10 @@ public class Input {
                         } else {
                             Service.gI().sendThongBao(player, "Player không online");
                         }
-                        break;
+                    } catch (NumberFormatException e) {
+                        Service.gI().sendThongBao(player, "Dữ liệu số không hợp lệ!");
                     }
+                    break;
                 }
                 case CON_SO_MAY_MAN_NGOC -> {
                     int CSMM2 = Integer.parseInt(text[0]);
@@ -404,11 +421,23 @@ public class Input {
                     }
                 }
                 case GET_IT -> {
-                    int id = Integer.parseInt(text[0]);
-                    int op = Integer.parseInt(text[1]);
-                    int pr = Integer.parseInt(text[2]);
-                    int q = Integer.parseInt(text[3]);
-                    if (player.isAdmin()) {
+                    if (!player.isAdmin()) {
+                        Service.gI().sendThongBao(player, "Không đủ quyền hạn!");
+                        break;
+                    }
+                    if (text.length < 4) {
+                        Service.gI().sendThongBao(player, "Dữ liệu nhập không hợp lệ!");
+                        break;
+                    }
+                    try {
+                        int id = Integer.parseInt(text[0].trim());
+                        int op = Integer.parseInt(text[1].trim());
+                        int pr = Integer.parseInt(text[2].trim());
+                        int q = Integer.parseInt(text[3].trim());
+                        if (q <= 0 || q > 99999) {
+                            Service.gI().sendThongBao(player, "Số lượng không hợp lệ!");
+                            break;
+                        }
                         Item item = ItemService.gI().createNewItem(((short) id));
                         List<Item.ItemOption> ops = ItemService.gI().getListOptionItemShop((short) id);
                         if (!ops.isEmpty()) {
@@ -419,9 +448,8 @@ public class Input {
                         InventoryService.gI().addItemBag(player, item);
                         InventoryService.gI().sendItemBags(player);
                         Service.gI().sendThongBao(player, "Nhận " + item.template.name + " !");
-
-                    } else {
-                        Service.gI().sendThongBao(player, "Không đủ quyền hạn!");
+                    } catch (NumberFormatException e) {
+                        Service.gI().sendThongBao(player, "Dữ liệu số không hợp lệ!");
                     }
                 }
                 case CHANGE_PASSWORD ->
@@ -451,17 +479,21 @@ public class Input {
                 case FIND_PLAYER_GIFT_RUBY -> {
                     Player target = player.menuPlayer;
                     if (target != null) {
+                        if (target.id == player.id) {
+                            Service.gI().sendThongBao(player, "Không thể tự tặng ngọc cho chính mình");
+                            return;
+                        }
                         try {
-                            int soGem = Integer.parseInt(text[0]);
-                            if (soGem <= 0) {
-                                Service.gI().sendThongBao(player, "Số ngọc xanh không hợp lệ");
+                            int soGem = Integer.parseInt(text[0].trim());
+                            if (soGem <= 0 || soGem > 1_000_000) {
+                                Service.gI().sendThongBao(player, "Số ngọc xanh không hợp lệ (1 - 1.000.000)");
                                 return;
                             }
 
-                            int phi = (int) (soGem * 0.1); // Tính phí 10%
-                            int tongGem = soGem + phi;     // Tổng cần trừ
+                            long phi = Math.max(1L, soGem / 10L); // Tính phí 10%
+                            long tongGem = (long) soGem + phi;     // Tổng cần trừ (chặn tràn int)
 
-                            if (player.inventory.gem < tongGem) {
+                            if ((long) player.inventory.gem < tongGem) {
                                 Service.gI().sendThongBao(player, "Bạn cần " + tongGem + " ngọc xanh để tặng (bao gồm phí 10%)");
                                 return;
                             }
@@ -472,20 +504,19 @@ public class Input {
                                 return;
                             }
 
-                            player.inventory.gem -= tongGem;
+                            player.inventory.subGem((int) tongGem);
                             InventoryService.gI().subQuantityItemsBag(player, item718, 1);
                             InventoryService.gI().sendItemBags(player);
 
-                            int gemNhan = soGem;
-                            int gemThucNhan = (int) (gemNhan * 0.9);
-                            target.inventory.gem += gemThucNhan;
+                            int gemThucNhan = (int) ((long) soGem - phi);
+                            target.inventory.gem = (int) Math.min((long) Integer.MAX_VALUE, (long) target.inventory.gem + gemThucNhan);
 
                             Service.gI().sendMoney(player);
                             Service.gI().sendMoney(target);
 
                             Service.gI().sendThongBao(player, "Bạn đã tặng " + gemThucNhan + " ngọc xanh cho " + target.name + " (đã trừ phí " + phi + ")");
                             Service.gI().sendThongBao(target, player.name + " vừa tặng bạn " + gemThucNhan + " ngọc xanh");
-                        } catch (Exception e) {
+                        } catch (NumberFormatException e) {
                             Service.gI().sendThongBao(player, "Lỗi định dạng số lượng ngọc xanh");
                         }
                     } else {
@@ -493,26 +524,57 @@ public class Input {
                     }
                 }
                 case CHANGE_NAME -> {
+                    if (!player.isAdmin()) {
+                        Service.gI().sendThongBao(player, "Bạn không có quyền thực hiện thao tác này");
+                        return;
+                    }
+                    if (text.length < 1 || text[0] == null || !text[0].matches("[a-zA-Z0-9]{5,10}")) {
+                        Service.gI().sendThongBao(player, "Tên chỉ gồm a-z, 0-9 và dài 5–10 ký tự");
+                        return;
+                    }
                     Player plChanged = (Player) PLAYER_ID_OBJECT.get((int) player.id);
-                    if (plChanged != null) {
-                        if (LocalManager.executeQuery("select * from player where name = ?", text[0]).next()) {
-                            Service.gI().sendThongBao(player, "Tên nhân vật đã tồn tại");
-                        } else {
-                            plChanged.name = text[0];
-                            LocalManager.executeUpdate("update player set name = ? where id = ?", plChanged.name, plChanged.id);
-                            Service.gI().player(plChanged);
-                            Service.gI().Send_Caitrang(plChanged);
-                            Service.gI().sendFlagBag(plChanged);
-                            Zone zone = plChanged.zone;
-                            ChangeMapService.gI().changeMap(plChanged, zone, plChanged.location.x, plChanged.location.y);
-                            Service.gI().sendThongBao(plChanged, "Chúc mừng bạn đã có cái tên mới đẹp đẽ hơn tên ban đầu");
-                            Service.gI().sendThongBao(player, "Đổi tên người chơi thành công");
+                    if (plChanged == null) {
+                        return;
+                    }
+                    boolean exists = false;
+                    LocalResultSet rs = null;
+                    try {
+                        rs = LocalManager.executeQuery("SELECT id FROM player WHERE name = ? LIMIT 1", text[0]);
+                        exists = rs != null && rs.first();
+                    } finally {
+                        if (rs != null) {
+                            rs.dispose();
                         }
+                    }
+                    if (exists) {
+                        Service.gI().sendThongBao(player, "Tên nhân vật đã tồn tại");
+                    } else {
+                        plChanged.name = text[0].toLowerCase(Locale.ROOT);
+                        LocalManager.executeUpdate("UPDATE player SET name = ? WHERE id = ?", plChanged.name, plChanged.id);
+                        Service.gI().player(plChanged);
+                        Service.gI().Send_Caitrang(plChanged);
+                        Service.gI().sendFlagBag(plChanged);
+                        Zone zone = plChanged.zone;
+                        if (zone != null) {
+                            ChangeMapService.gI().changeMap(plChanged, zone, plChanged.location.x, plChanged.location.y);
+                        }
+                        Service.gI().sendThongBao(plChanged, "Chúc mừng bạn đã có cái tên mới đẹp đẽ hơn tên ban đầu");
+                        Service.gI().sendThongBao(player, "Đổi tên người chơi thành công");
                     }
                 }
                 case CHANGE_NAME_BY_ITEM -> {
-                    if (player != null) {
-                        if (LocalManager.executeQuery("select * from player where name = ?", text[0]).next()) {
+                    if (player != null && text.length >= 1 && text[0] != null) {
+                        boolean exists = false;
+                        LocalResultSet rs = null;
+                        try {
+                            rs = LocalManager.executeQuery("SELECT id FROM player WHERE name = ? LIMIT 1", text[0]);
+                            exists = rs != null && rs.first();
+                        } finally {
+                            if (rs != null) {
+                                rs.dispose();
+                            }
+                        }
+                        if (exists) {
                             Service.gI().sendThongBao(player, "Tên nhân vật đã tồn tại");
                             createFormChangeNameByItem(player);
                         } else if (Util.haveSpecialCharacter(text[0])) {
@@ -527,13 +589,15 @@ public class Input {
                                 Service.gI().sendThongBao(player, "Không tìm thấy thẻ đổi tên");
                             } else {
                                 InventoryService.gI().subQuantityItemsBag(player, theDoiTen, 1);
-                                player.name = text[0].toLowerCase();
-                                LocalManager.executeUpdate("update player set name = ? where id = ?", player.name, player.id);
+                                player.name = text[0].toLowerCase(Locale.ROOT);
+                                LocalManager.executeUpdate("UPDATE player SET name = ? WHERE id = ?", player.name, player.id);
                                 Service.gI().player(player);
                                 Service.gI().Send_Caitrang(player);
                                 Service.gI().sendFlagBag(player);
                                 Zone zone = player.zone;
-                                ChangeMapService.gI().changeMap(player, zone, player.location.x, player.location.y);
+                                if (zone != null) {
+                                    ChangeMapService.gI().changeMap(player, zone, player.location.x, player.location.y);
+                                }
                                 Service.gI().sendThongBao(player, "Chúc mừng bạn đã có cái tên mới đẹp đẽ hơn tên ban đầu");
                             }
                         }
@@ -592,15 +656,29 @@ public class Input {
                     }
                 }
                 case BANSLL -> {
-                    int sltv = Math.abs(Integer.parseInt(text[0]));
-                    long cost = (long) sltv * 37000000;
+                    if (text.length < 1 || text[0] == null) {
+                        Service.gI().sendThongBao(player, "Số lượng không hợp lệ");
+                        return;
+                    }
+                    int sltv;
+                    try {
+                        sltv = Integer.parseInt(text[0].trim());
+                    } catch (NumberFormatException e) {
+                        Service.gI().sendThongBao(player, "Số lượng không hợp lệ");
+                        return;
+                    }
+                    if (sltv <= 0 || sltv > 1000) {
+                        Service.gI().sendThongBao(player, "Số lượng trong khoảng 1 tới 1000");
+                        return;
+                    }
+                    long cost = (long) sltv * ShopService.GOLD_PER_THOI_VANG;
                     Item ThoiVang = InventoryService.gI().findItemBag(player, 457);
                     if (ThoiVang != null) {
                         if (ThoiVang.quantity < sltv) {
                             Service.gI().sendThongBao(player, "Bạn chỉ có " + ThoiVang.quantity + " Thỏi vàng");
                         } else {
                             if (player.inventory.gold + cost > Inventory.LIMIT_GOLD) {
-                                int slban = (int) ((Inventory.LIMIT_GOLD - player.inventory.gold) / 37000000);
+                                int slban = (int) ((Inventory.LIMIT_GOLD - player.inventory.gold) / ShopService.GOLD_PER_THOI_VANG);
                                 if (slban < 1) {
                                     Service.gI().sendThongBao(player, "Vàng sau khi bán vượt quá giới hạn");
                                 } else if (slban < 2) {
@@ -619,26 +697,40 @@ public class Input {
                     }
                 }
                 case TANG_NGOC_HONG -> {
-                    Player pl = Client.gI().getPlayer(text[0]);
-                    int numruby = Integer.parseInt((text[1]));
-                    if (pl != null) {
-                        if (numruby > 0 && player.inventory.ruby >= numruby) {
-                            Item item = InventoryService.gI().findItemBag(player, 2002);
-                            player.inventory.subGem(numruby);
-                            PlayerService.gI().sendInfoHpMpMoney(player);
-                            pl.inventory.ruby += numruby;
-                            PlayerService.gI().sendInfoHpMpMoney(pl);
-                            Service.gI().sendThongBao(player, "Tặng ngọc thành công");
-                            Service.gI().sendThongBao(pl,
-                                    "Bạn được " + player.name + " tặng " + numruby + " ngọc xanh");
-                            InventoryService.gI().subQuantityItemsBag(player, item, 1);
-                            InventoryService.gI().sendItemBags(player);
-                        } else {
-                            Service.gI().sendThongBao(player, "Không đủ ngọc xanh để tặng");
-                        }
-                    } else {
-                        Service.gI().sendThongBao(player, "Người chơi không tồn tại hoặc đang offline");
+                    if (text.length < 2 || text[0] == null || text[1] == null) {
+                        Service.gI().sendThongBao(player, "Dữ liệu không hợp lệ");
+                        return;
                     }
+                    Player pl = Client.gI().getPlayer(text[0]);
+                    int numruby;
+                    try {
+                        numruby = Integer.parseInt(text[1].trim());
+                    } catch (NumberFormatException e) {
+                        Service.gI().sendThongBao(player, "Số lượng hồng ngọc không hợp lệ");
+                        return;
+                    }
+                    if (pl == null || pl.id == player.id) {
+                        Service.gI().sendThongBao(player, "Người chơi không tồn tại, offline hoặc không hợp lệ");
+                        return;
+                    }
+                    if (numruby <= 0 || numruby > 1_000_000 || player.inventory.ruby < numruby) {
+                        Service.gI().sendThongBao(player, "Không đủ hồng ngọc để tặng hoặc số lượng vượt giới hạn");
+                        return;
+                    }
+                    Item item2002 = InventoryService.gI().findItemBag(player, 2002);
+                    if (item2002 == null || item2002.quantity < 1) {
+                        Service.gI().sendThongBao(player, "Bạn cần có 1 vật phẩm tặng hồng ngọc (#2002)");
+                        return;
+                    }
+                    player.inventory.subRuby(numruby);
+                    pl.inventory.ruby = (int) Math.min((long) Integer.MAX_VALUE, (long) pl.inventory.ruby + numruby);
+                    InventoryService.gI().subQuantityItemsBag(player, item2002, 1);
+                    InventoryService.gI().sendItemBags(player);
+                    PlayerService.gI().sendInfoHpMpMoney(player);
+                    PlayerService.gI().sendInfoHpMpMoney(pl);
+                    Service.gI().sendThongBao(player, "Tặng hồng ngọc thành công");
+                    Service.gI().sendThongBao(pl,
+                            "Bạn được " + player.name + " tặng " + numruby + " hồng ngọc");
                 }
                 case BANGHOI -> {
                     Clan clan = player.clan;

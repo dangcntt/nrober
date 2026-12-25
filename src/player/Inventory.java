@@ -67,14 +67,30 @@ public class Inventory {
     }
 
     public void subGem(int num) {
-        this.gem -= num;
+        if (num <= 0) {
+            return;
+        }
+        this.gem = Math.max(0, this.gem - num);
+    }
+
+    public void subRuby(int num) {
+        if (num <= 0) {
+            return;
+        }
+        this.ruby = Math.max(0, this.ruby - num);
     }
 
     public void subGold(int num) {
-        this.gold -= num;
+        if (num <= 0) {
+            return;
+        }
+        this.gold = Math.max(0L, this.gold - num);
     }
 
     public void addGold(int gold) {
+        if (gold <= 0) {
+            return;
+        }
         this.gold += gold;
         if (this.gold > LIMIT_GOLD) {
             this.gold = LIMIT_GOLD;

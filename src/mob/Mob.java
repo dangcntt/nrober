@@ -146,7 +146,8 @@ public class Mob {
                 }
             }
             if (!dieWhenHpFull && !isBigBoss() && !MapService.gI().isMapPhoBan(this.zone.map.mapId) && this.lvMob > 0 && plAtt != null && plAtt.charms.tdOaiHung < System.currentTimeMillis()) {
-                damage = (int) ((this.point.maxHp <= 20_000_000 ? this.point.maxHp * 1 : 2) * (10.0 / 100));
+                long baseCap = Math.min(this.point.maxHp, 20_000_000L);
+                damage = (int) Math.max(1L, baseCap / 10L);
                 this.mobAttackPlayer(plAtt);
             }
             if (plAtt != null && plAtt.isBoss && this.tempId > 0 && Util.isTrue(1, 2) && Util.canDoWithTime(lastTimeAttackPlayer, 2500)) {
@@ -184,13 +185,11 @@ public class Mob {
                 if (plAtt.isPl() && plAtt.satellite != null && plAtt.satellite.isDefend) {
                     plAtt.satellite.isDefend = false;
                 }
-                Service.gI().addSMTN(plAtt, (byte) 2, getTiemNangForPlayer(plAtt, damage), true);
-                TrainingService.gI().tangTnsmLuyenTap(plAtt, getTiemNangForPlayer(plAtt, damage));
+                long tn = getTiemNangForPlayer(plAtt, damage);
+                Service.gI().addSMTN(plAtt, (byte) 2, tn, true);
+                TrainingService.gI().tangTnsmLuyenTap(plAtt, tn);
                 plAtt.total_damage_maydam += damage;
                 Service.gI().updatePlayerTotalDamage(plAtt);
-                long realDamage = this.point.hp / 100 > 0 ? this.point.hp / 100 : 1;
-
-                damage = this.point.hp / 100 > 0 ? this.point.hp / 100 : 1;
             }
         }
         if (MapService.gI().isMapCadic(this.zone.map.mapId) && plAtt != null) {
@@ -244,7 +243,7 @@ public class Mob {
             tiemNang = 1;
         }
         if (pl.nPoint != null) {
-            tiemNang = (int) pl.nPoint.calSucManhTiemNang(tiemNang);
+            tiemNang = pl.nPoint.calSucManhTiemNang(tiemNang);
         } else {
             return 0;
         }
@@ -657,6 +656,8 @@ public class Mob {
         if (MapService.gI().isMap3Planets(mapid)) {
             if (Util.isTrue(1, 20)) {
                 int vang = Util.nextInt(500, 3000);
+                int bonusGoldPct = (player.nPoint != null) ? Math.max(0, player.nPoint.tlGold) : 0;
+                vang = (int) Math.min(2_000_000_000L, (long) vang * (100L + bonusGoldPct) / 100L);
                 if (vang < 1000) {
                     list.add(new ItemMap(zone, 76, vang, x, yEnd, player.id));
                 } else if (vang < 2000) {
@@ -669,6 +670,8 @@ public class Mob {
         if (MapService.gI().isMapNappa(mapid)) {
             if (Util.isTrue(1, 100)) {
                 int vang = Util.nextInt(2000, 6000);
+                int bonusGoldPct = (player.nPoint != null) ? Math.max(0, player.nPoint.tlGold) : 0;
+                vang = (int) Math.min(2_000_000_000L, (long) vang * (100L + bonusGoldPct) / 100L);
                 if (vang < 3000) {
                     list.add(new ItemMap(zone, 188, vang, x, yEnd, player.id));
                 } else if (vang < 5000) {
@@ -811,39 +814,21 @@ public class Mob {
             list.add(new ItemMap(zone, 77, ngoc, x, yEnd, player.id));
         }
         if (MapService.gI().isMapUpSKH(mapid)) {
-            int baseTileDrop = 1;
-            int tileDrop = baseTileDrop;
-            if (player.itemTime.isUseCoBonLa) {
-                tileDrop = (int) (baseTileDrop * 1.15);
-            }
-
-            if (Util.isTrue(tileDrop, 9999)) {
-                int soLuong = 1;
-                list.add(new ItemMap(zone, 1634, soLuong, x, yEnd, player.id));
+            int num = (player.itemTime != null && player.itemTime.isUseCoBonLa) ? 115 : 100;
+            if (Util.isTrue(num, 9999 * 100)) {
+                list.add(new ItemMap(zone, 1634, 1, x, yEnd, player.id));
             }
         }
         if (event.EventManager.KOL_QUEST_EVENT && MapService.gI().isMapDoanhTrai(mapid)) {
-            int baseTileDrop = 20;
-            int tileDrop = baseTileDrop;
-            if (player.itemTime.isUseCoBonLa) {
-                tileDrop = (int) (baseTileDrop * 1.15);
-            }
-
-            if (Util.isTrue(tileDrop, 100)) {
-                int soLuong = 1;
-                list.add(new ItemMap(zone, 1778, soLuong, x, yEnd, player.id));
+            int num = (player.itemTime != null && player.itemTime.isUseCoBonLa) ? 20 * 115 : 20 * 100;
+            if (Util.isTrue(num, 100 * 100)) {
+                list.add(new ItemMap(zone, 1778, 1, x, yEnd, player.id));
             }
         }
         if (MapService.gI().isMapRiengTu(mapid)) {
-            int baseTileDrop = 1;
-            int tileDrop = baseTileDrop;
-            if (player.itemTime.isUseCoBonLa) {
-                tileDrop = (int) (baseTileDrop * 1.15);
-            }
-
-            if (Util.isTrue(tileDrop, 19999)) {
-                int soLuong = 1;
-                list.add(new ItemMap(zone, 1634, soLuong, x, yEnd, player.id));
+            int num = (player.itemTime != null && player.itemTime.isUseCoBonLa) ? 115 : 100;
+            if (Util.isTrue(num, 19999 * 100)) {
+                list.add(new ItemMap(zone, 1634, 1, x, yEnd, player.id));
             }
         }
         if (MapService.gI().isMapRiengTu(mapid)) {
@@ -876,7 +861,7 @@ public class Mob {
             }
 
             // Check rơi đồ kích hoạt
-            if (Util.isTrue((int) tileDrop, 9999)) {
+            if (Util.isTrue((int) Math.round(tileDrop * 100), 9999 * 100)) {
                 short itTemp = (short) ItemService.gI().randTempItemKichHoat(player.gender);
                 ItemMap it = new ItemMap(zone, itTemp, 1, x, yEnd, player.id);
                 List<Item.ItemOption> ops = ItemService.gI().getListOptionItemShop(itTemp);
@@ -926,7 +911,7 @@ public class Mob {
             }
 
             // Check rơi đồ kích hoạt
-            if (Util.isTrue((int) tileDrop, 9999)) {
+            if (Util.isTrue((int) Math.round(tileDrop * 100), 9999 * 100)) {
                 short itTemp = (short) ItemService.gI().randTempItemKichHoat(player.gender);
                 ItemMap it = new ItemMap(zone, itTemp, 1, x, yEnd, player.id);
                 List<Item.ItemOption> ops = ItemService.gI().getListOptionItemShop(itTemp);
@@ -949,14 +934,8 @@ public class Mob {
 
         //========================Đồ Sao Khác Vải Thô========================
         if (((Util.isTrue(1, 8000))) && MapService.gI().isMapUpSKH(mapid)) {
-            int baseDropRate = 1;
-            if (player.itemTime.isUseCoBonLa) {
-                baseDropRate = 1;
-                int coBonLaBonus = 15;
-                baseDropRate = (int) (baseDropRate * (1 + coBonLaBonus / 100.0));
-            }
-
-            if (Util.isTrue(baseDropRate, 19999)) {
+            int num = (player.itemTime != null && player.itemTime.isUseCoBonLa) ? 115 : 100;
+            if (Util.isTrue(num, 19999 * 100)) {
                 short itTemp = (short) ItemService.gI().randTempItemDoSao(player.gender);
                 ItemMap it = new ItemMap(zone, itTemp, 1, x, yEnd, player.id);
                 List<Item.ItemOption> ops = ItemService.gI().getListOptionItemShop(itTemp);
@@ -1033,22 +1012,14 @@ public class Mob {
             if (player.isPet) {
                 player = ((Pet) player).master;
             }
-            int rate = 1;
-            if (player.itemTime.isUseCoBonLa) {
-                rate = (int) (rate * 0.85);
-            }
             if (Util.isTrue(1, 50000)) {
                 ItemMap it = ItemService.gI().randDoTL(this.zone, 1, x, yEnd, player.id);
                 list.add(it);
                 //   ChatGlobalService.gI().ThongBaoRoiDo(player, "[ Hệ Thống ] " + player.name + " vừa nhặt được " + it.itemTemplate.name + " tại " + this.zone.map.mapName + " khu " + this.zone.zoneId);
             }
         }
-        int rate1 = 100;
-        if (player.itemTime.isUseCoBonLa) {
-            rate1 = (int) (rate1 * 1.15);
-        }
         if (Util.isTrue(3, 333)) {
-            if (player.setClothes.checkSetGod()) {
+            if (player.setClothes != null && player.setClothes.checkSetGod()) {
                 ItemMap it = new ItemMap(zone, Util.nextInt(663, 667), 1, x, yEnd, player.id);
                 list.add(it);
             }
@@ -1076,23 +1047,19 @@ public class Mob {
         }
 
         if (MapService.gI().isMap3Planets(mapid) || MapService.gI().isMapNappa(mapid) || MapService.gI().isMapTuongLai(mapid) || MapService.gI().isMapCold(mapid)) {
-            int dropRate = 10;
-            if (player.itemTime.isUseCoBonLa) {
-                dropRate = (int) (dropRate * 1.15);
-            }
-
-            if (Util.isTrue(dropRate, 200) || (player.isActive() && Util.isTrue(1, 100))) {
+            int num = (player.itemTime != null && player.itemTime.isUseCoBonLa) ? 1150 : 1000;
+            if (Util.isTrue(num, 200 * 100) || (player.isActive() && Util.isTrue(1, 100))) {
                 int rand = Util.nextInt(0, 1);
                 ItemMap it = new ItemMap(zone, 19 + rand, 1, x, yEnd, player.id);
                 list.add(it);
             }
         }
-        if (player.setClothes.checkSetDes() && MapService.gI().isMapNgucTu(mapid)) {
+        if (player.setClothes != null && player.setClothes.checkSetDes() && MapService.gI().isMapNgucTu(mapid)) {
             if ((player.isActive() && Util.isTrue(2, 555)) || Util.isTrue(10, 100)) {
                 list.add(new ItemMap(zone, Util.nextInt(1066, 1070), 1, x, yEnd, player.id));
             }
         }
-        if ((Util.isTrue(10, 100) || (player.isActive() && player.setClothes.checkSetDes() && Util.isTrue(20, 100))) && MapService.gI().isMapNgucTu(mapid)) {
+        if ((Util.isTrue(10, 100) || (player.isActive() && player.setClothes != null && player.setClothes.checkSetDes() && Util.isTrue(20, 100))) && MapService.gI().isMapNgucTu(mapid)) {
             list.add(new ItemMap(zone, 1229, 1, x, yEnd, player.id));
         }
 
@@ -1101,23 +1068,15 @@ public class Mob {
         }
 
         if (this.zone.map.mapId >= 0) {
-            int dropRate = 1;
-            if (player.itemTime.isUseCoBonLa) {
-                dropRate = (int) (dropRate * 1.15);
-            }
-
-            if (Util.isTrue(dropRate, 100)) { // nro
+            int num = (player.itemTime != null && player.itemTime.isUseCoBonLa) ? 115 : 100;
+            if (Util.isTrue(num, 100 * 100)) { // nro
                 list.add(new ItemMap(zone, Util.nextInt(17, 20), 1, x, this.location.y, player.id));
             }
         }
 
         if (this.zone.map.mapId >= 0) {
-            int dropRate = 10;
-            if (player.itemTime.isUseCoBonLa) {
-                dropRate = (int) (dropRate * 1.15);
-            }
-
-            if (Util.isTrue(dropRate, 100)) { // spl
+            int num = (player.itemTime != null && player.itemTime.isUseCoBonLa) ? 1150 : 1000;
+            if (Util.isTrue(num, 100 * 100)) { // spl
                 list.add(new ItemMap(Util.spl(zone, Util.nextInt(441, 447), 1, x, this.location.y, player.id)));
             }
         }

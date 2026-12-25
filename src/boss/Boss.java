@@ -630,11 +630,12 @@ public class Boss extends Player implements IBoss {
 
     @Override
     public void die(Player plKill) {
-
+        int mapId = (this.zone != null && this.zone.map != null) ? this.zone.map.mapId : -1;
         if (plKill != null
-                && (this.zone.map.mapId != 140 || !MapService.gI().isMapMaBu(this.zone.map.mapId)
-                || !MapService.gI().isMapDoanhTrai(this.zone.map.mapId)
-                || !MapService.gI().isMapBanDoKhoBau(this.zone.map.mapId))) {
+                && mapId != 140
+                && !MapService.gI().isMapMaBu(mapId)
+                && !MapService.gI().isMapDoanhTrai(mapId)
+                && !MapService.gI().isMapBanDoKhoBau(mapId)) {
             if (!plKill.isBot) {
                 reward(plKill);
             }
@@ -876,13 +877,20 @@ public class Boss extends Player implements IBoss {
         }
     }
 
+    private static final java.util.concurrent.ScheduledExecutorService BOM_SCHED =
+            java.util.concurrent.Executors.newScheduledThreadPool(2, r -> {
+                Thread t = new Thread(r, "Boss-Bom-Sched");
+                t.setDaemon(true);
+                return t;
+            });
+
     @Override
     public void setBom(Player plAtt) {
         try {
             if (!prepareBom) {
                 prepareBom = true;
                 this.nPoint.hp = 1;
-                long lastTime = System.currentTimeMillis();
+                final Player plAttFinal = plAtt;
                 //gồng tự sát
                 Service.gI().chat(Boss.this, "Rồi, rồi, mày xong rồi!");
                 Message msg;
@@ -897,29 +905,39 @@ public class Boss extends Player implements IBoss {
                 } catch (IOException e) {
                     e.printStackTrace();
                 }
-                while (prepareBom) {
-                    if (Util.canDoWithTime(lastTime, 2500)) {
-                        setDie(this);
-                        die(plAtt);
-                        long dame = Boss.this.nPoint.hpMax;
-                        for (Mob mob : Boss.this.zone.mobs) {
-                            mob.injured(Boss.this, dame, true);
+                BOM_SCHED.schedule(() -> {
+                    try {
+                        if (!prepareBom) {
+                            return;
                         }
-                        List<Player> playersMap = Boss.this.zone.getNotBosses();
-                        if (!MapService.gI().isMapOffline(Boss.this.zone.map.mapId)) {
-                            //Sử dụng vòng for lặp ngược để hạn chế lỗi đồng bộ
-                            for (int i = playersMap.size() - 1; i >= 0; i--) {
-                                Player pl = playersMap.get(i);
-                                if (!Boss.this.equals(pl)) {
-                                    pl.injured(Boss.this, dame, false, false);
-                                    PlayerService.gI().sendInfoHpMpMoney(pl);
-                                    Service.gI().Send_Info_NV(pl);
+                        Zone z = Boss.this.zone;
+                        setDie(Boss.this);
+                        die(plAttFinal);
+                        if (z != null && z.map != null) {
+                            long dame = Boss.this.nPoint.hpMax;
+                            for (Mob mob : new java.util.ArrayList<>(z.mobs)) {
+                                if (mob != null && !mob.isDie()) {
+                                    mob.injured(Boss.this, dame, true);
+                                }
+                            }
+                            if (!MapService.gI().isMapOffline(z.map.mapId)) {
+                                List<Player> playersMap = new java.util.ArrayList<>(z.getNotBosses());
+                                for (int i = playersMap.size() - 1; i >= 0; i--) {
+                                    Player pl = playersMap.get(i);
+                                    if (pl != null && !Boss.this.equals(pl)) {
+                                        pl.injured(Boss.this, dame, false, false);
+                                        PlayerService.gI().sendInfoHpMpMoney(pl);
+                                        Service.gI().Send_Info_NV(pl);
+                                    }
                                 }
                             }
                         }
+                    } catch (Exception e) {
+                        Logger.logException(Boss.class, e);
+                    } finally {
                         prepareBom = false;
                     }
-                }
+                }, 2500, java.util.concurrent.TimeUnit.MILLISECONDS);
             }
         } catch (Exception e) {
             if (prepareBom) {

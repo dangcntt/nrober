@@ -526,13 +526,23 @@ public class DataGame {
     }
 
     public static void sendImageByName(MySession session, String imgName) {
-        Message msg;
+        if (session == null || imgName == null
+                || !imgName.matches("[A-Za-z0-9_.-]{1,64}") || imgName.contains("..")) {
+            return;
+        }
+        int zoom = Math.max(1, Math.min(4, session.zoomLevel));
+        java.nio.file.Path base = java.nio.file.Paths.get("data", "img_by_name", "x" + zoom).toAbsolutePath().normalize();
+        java.nio.file.Path target = base.resolve(imgName + ".png").normalize();
+        if (!target.startsWith(base)) {
+            return;
+        }
+        Message msg = null;
         try {
             msg = new Message(66);
             msg.writer().writeUTF(imgName);
             msg.writer().writeByte(Manager.getNFrameImageByName(imgName));
 
-            final byte[] data = FileIO.readFile("data/img_by_name/x" + session.zoomLevel + "/" + imgName + ".png");
+            final byte[] data = FileIO.readFile(target.toString());
 
             if (data == null) {
                 msg.writer().writeInt(0);
@@ -542,9 +552,12 @@ public class DataGame {
             }
 
             session.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 

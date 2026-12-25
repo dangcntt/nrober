@@ -25,24 +25,25 @@ private int time;
         return instance;
     }
 
-    public void startCountdown() {
+    public synchronized void startCountdown() {
         if (!isRunning) {
             isRunning = true;
             this.timeInSeconds = 60;
             this.start();
         }
     }
- public void start(int min) {
+    public synchronized void start(int min) {
         if (!isRunning) {
             isRunning = true;
-            this.time = min;
+            this.time = Math.max(0, min);
+            this.timeInSeconds = Math.max(10, min * 60);
             this.start();
         }
     }
-    public void startSeconds(int seconds) {
+    public synchronized void startSeconds(int seconds) {
         if (!isRunning) {
             isRunning = true;
-            this.timeInSeconds = seconds;
+            this.timeInSeconds = Math.max(1, seconds);
             this.start();
         }
     }
@@ -57,7 +58,7 @@ private int time;
 
     @Override
     public void run() {
-        Logger.log(Logger.YELLOW, "Bắt đầu đếm ngược 60s bảo trì");
+        Logger.log(Logger.YELLOW, "Bắt đầu đếm ngược " + timeInSeconds + "s bảo trì");
 
         while (timeInSeconds > 0) {
             try {
