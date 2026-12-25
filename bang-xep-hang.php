@@ -5,7 +5,7 @@ $pageTitle = 'Bảng Xếp Hạng - ' . SITE_TITLE;
 $activeNav = 'ranking';
 $showHomeBanner = false;
 
-$validTabs = ['power', 'super_rank', 'nap', 'maydam', 'whis', 'sukien', 'clan'];
+$validTabs = ['power', 'super_rank', 'boss_endgame', 'nap', 'maydam', 'whis', 'sukien', 'clan'];
 $tab = (string)($_GET['tab'] ?? 'power');
 if (!in_array($tab, $validTabs, true)) {
     $tab = 'power';
@@ -17,16 +17,36 @@ if (isset($_GET['gender']) && in_array($_GET['gender'], ['0', '1', '2'], true)) 
 }
 
 $rows = [];
+$recentBossDrops = [];
 if ($pdo) {
-    $rows = match ($tab) {
-        'power' => get_top_power($pdo, 50, $genderFilter),
-        'super_rank' => get_top_super_rank($pdo, 50),
-        'nap' => get_top_nap($pdo, 50),
-        'maydam' => get_top_maydam($pdo, 50),
-        'whis' => get_top_whis($pdo, 50),
-        'sukien' => get_top_sukien($pdo, 50),
-        'clan' => get_top_clan($pdo, 50),
-    };
+    if ($tab === 'boss_endgame') {
+        try {
+            $rows = $pdo->query(
+                "SELECT player_id, MAX(player_name) AS name, COUNT(*) AS kills, " .
+                "SUM(rare_drop <> '') AS rare_count, MAX(killed_at) AS last_kill " .
+                "FROM boss_endgame_logs GROUP BY player_id " .
+                "ORDER BY kills DESC, rare_count DESC, last_kill DESC LIMIT 50"
+            )->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            $recentBossDrops = $pdo->query(
+                "SELECT player_name, boss_name, map_id, rare_drop, killed_at " .
+                "FROM boss_endgame_logs WHERE rare_drop <> '' " .
+                "ORDER BY id DESC LIMIT 20"
+            )->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        } catch (Throwable $e) {
+            $rows = [];
+            $recentBossDrops = [];
+        }
+    } else {
+        $rows = match ($tab) {
+            'power' => get_top_power($pdo, 50, $genderFilter),
+            'super_rank' => get_top_super_rank($pdo, 50),
+            'nap' => get_top_nap($pdo, 50),
+            'maydam' => get_top_maydam($pdo, 50),
+            'whis' => get_top_whis($pdo, 50),
+            'sukien' => get_top_sukien($pdo, 50),
+            'clan' => get_top_clan($pdo, 50),
+        };
+    }
 }
 
 $maxPower = ($tab === 'power' && !empty($rows)) ? max(1, (int)$rows[0]['power']) : 1;
@@ -46,6 +66,12 @@ foreach (array_slice($rows, 0, 3) as $idx => $r) {
             'name' => (string)$r['name'],
             'sub' => format_vn_number($r['win']) . ' thắng · ' . format_vn_number($r['lose']) . ' thua',
             'score' => 'Hạng #' . $rankNum,
+        ],
+        'boss_endgame' => [
+            'rank' => $rankNum,
+            'name' => (string)$r['name'],
+            'sub' => format_vn_number($r['rare_count']) . ' lần rơi đồ hiếm',
+            'score' => format_vn_number($r['kills']) . ' lần hạ',
         ],
         'nap' => [
             'rank' => $rankNum,
@@ -102,6 +128,7 @@ require __DIR__ . '/includes/portal_header.php';
           <div class="tab-bar" role="tablist" aria-label="Loại bảng xếp hạng">
             <a class="tab-link<?= $tab === 'power' ? ' is-active' : '' ?>" href="bang-xep-hang.php?tab=power">Sức Mạnh</a>
             <a class="tab-link<?= $tab === 'super_rank' ? ' is-active' : '' ?>" href="bang-xep-hang.php?tab=super_rank">Siêu Hạng</a>
+            <a class="tab-link<?= $tab === 'boss_endgame' ? ' is-active' : '' ?>" href="bang-xep-hang.php?tab=boss_endgame">Siêu Boss Endgame</a>
             <a class="tab-link<?= $tab === 'nap' ? ' is-active' : '' ?>" href="bang-xep-hang.php?tab=nap">Top Nạp</a>
             <a class="tab-link<?= $tab === 'maydam' ? ' is-active' : '' ?>" href="bang-xep-hang.php?tab=maydam">Máy Đấm</a>
             <a class="tab-link<?= $tab === 'whis' ? ' is-active' : '' ?>" href="bang-xep-hang.php?tab=whis">Thách Đấu Whis</a>
@@ -307,6 +334,60 @@ require __DIR__ . '/includes/portal_header.php';
                   <?php endif; ?>
                 </tbody>
               </table>
+
+            <?php elseif ($tab === 'boss_endgame'): ?>
+              <table class="nro-table">
+                <thead>
+                  <tr>
+                    <th style="width:68px;">Hạng</th>
+                    <th>Thợ săn Boss</th>
+                    <th class="col-num">Số lần hạ Siêu Boss</th>
+                    <th class="col-num">Số lần rơi đồ hiếm</th>
+                    <th>Lần hạ gần nhất</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <?php if (empty($rows)): ?>
+                    <tr><td colspan="5" class="empty-cell">Chưa có lịch sử hạ Siêu Boss Endgame (193 · 197 · 200).</td></tr>
+                  <?php else: ?>
+                    <?php foreach ($rows as $idx => $r): $rank = $idx + 1; ?>
+                      <tr>
+                        <td><?= nro_dragon_badge($rank) ?></td>
+                        <td><strong><?= e($r['name']) ?></strong></td>
+                        <td class="col-num"><strong><?= format_vn_number($r['kills']) ?></strong></td>
+                        <td class="col-num"><?= format_vn_number($r['rare_count']) ?></td>
+                        <td><?= e((string)($r['last_kill'] ?? '')) ?></td>
+                      </tr>
+                    <?php endforeach; ?>
+                  <?php endif; ?>
+                </tbody>
+              </table>
+
+              <?php if (!empty($recentBossDrops)): ?>
+                <h3 style="margin:18px 0 10px;color:#561d00;font-size:15px;">Nhật Ký Rơi Đồ Hiếm Gần Nhất</h3>
+                <table class="nro-table">
+                  <thead>
+                    <tr>
+                      <th>Người chơi</th>
+                      <th>Siêu Boss</th>
+                      <th>Map</th>
+                      <th>Vật phẩm hiếm</th>
+                      <th>Thời gian</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <?php foreach ($recentBossDrops as $d): ?>
+                      <tr>
+                        <td><strong><?= e($d['player_name']) ?></strong></td>
+                        <td><?= e($d['boss_name']) ?></td>
+                        <td class="col-num">#<?= (int)$d['map_id'] ?></td>
+                        <td><strong style="color:#b45309;"><?= e($d['rare_drop']) ?></strong></td>
+                        <td><?= e((string)$d['killed_at']) ?></td>
+                      </tr>
+                    <?php endforeach; ?>
+                  </tbody>
+                </table>
+              <?php endif; ?>
 
             <?php elseif ($tab === 'clan'): ?>
               <table class="nro-table">

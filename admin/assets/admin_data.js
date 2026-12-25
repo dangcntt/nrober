@@ -2863,11 +2863,21 @@
         + '<td><input type="number" min="0" class="input num" data-nl-x="' + idx + '" value="' + Number(r.cx) + '" style="padding:5px 6px;width:78px;"></td>'
         + '<td><input type="number" min="0" class="input num" data-nl-y="' + idx + '" value="' + Number(r.cy) + '" style="padding:5px 6px;width:78px;"><div style="font-size:10.5px;color:var(--ink-muted);">đất: ' + Number(r.ground_y) + '</div></td>'
         + '<td><div style="display:flex;gap:5px;flex-wrap:wrap;">'
+          + '<button type="button" class="btn btn-sm" data-nl-pick="' + idx + '" title="Chọn tọa độ trực tiếp trên ảnh Map">Ảnh Map</button>'
           + '<button type="button" class="btn btn-sm" data-nl-snap="' + idx + '" title="Ép Y sát mặt đất">Sát đất</button>'
           + '<button type="button" class="btn btn-sm btn-primary" data-nl-save="' + idx + '">Lưu Nóng</button>'
         + '</div></td>'
       + '</tr>';
     }).join('');
+
+    tb.querySelectorAll('[data-nl-pick]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var idx = Number(btn.dataset.nlPick);
+        var r = npcLiveState.rows[idx];
+        if (!r) return;
+        openNpcVisualPicker(idx, r);
+      });
+    });
 
     tb.querySelectorAll('[data-nl-snap]').forEach(function (btn) {
       btn.addEventListener('click', async function () {
@@ -2908,6 +2918,84 @@
     if (res.ok) {
       loadNpcsLive();
     }
+  }
+
+  async function openNpcVisualPicker(idx, r) {
+    var bundle = await apiGet('map_render_data', { id: Number(r.map_id) });
+    if (!bundle || !bundle.ok || !bundle.preview_url) {
+      toast((bundle && bundle.message) ? bundle.message : 'Cần bật Java Live Bridge để tải ảnh Map trực quan!', 'err');
+      return;
+    }
+    var pxw = Math.max(1, Number(bundle.pxw || r.pxw || 1200));
+    var pxh = Math.max(1, Number(bundle.pxh || r.pxh || 600));
+    var curX = Number(r.cx || 100);
+    var curY = Number(r.cy || 300);
+    var wpHtml = (Array.isArray(bundle.waypoints) ? bundle.waypoints : []).map(function (w) {
+      var left = (Number(w.min_x || 0) / pxw * 100).toFixed(2);
+      var top = (Number(w.min_y || 0) / pxh * 100).toFixed(2);
+      var width = (Math.max(16, Number(w.max_x || 24) - Number(w.min_x || 0)) / pxw * 100).toFixed(2);
+      var height = (Math.max(24, Number(w.max_y || 24) - Number(w.min_y || 0)) / pxh * 100).toFixed(2);
+      return '<div title="Cổng: ' + esc(w.name || '') + '" style="position:absolute;left:' + left + '%;top:' + top + '%;width:' + width + '%;height:' + height + '%;border:2px dashed #38bdf8;background:rgba(56,189,248,0.18);pointer-events:none;"></div>';
+    }).join('');
+
+    var html = ''
+      + '<div style="font-size:12.5px;color:var(--ink-muted);margin-bottom:8px;">'
+        + 'Bấm vào vị trí bất kỳ trên ảnh <strong>Map #' + Number(r.map_id) + ' ' + esc(r.map_name || '') + '</strong> (' + pxw + '×' + pxh + 'px) để đặt <strong>' + esc(r.npc_name || '') + '</strong>. Khung xanh nét đứt là cổng chuyển map (nên đặt cách xa!).'
+      + '</div>'
+      + '<div style="overflow:auto;max-height:60vh;border:1px solid var(--border);border-radius:8px;background:#0f172a;">'
+        + '<div id="npcPickerStage" style="position:relative;display:inline-block;cursor:crosshair;line-height:0;min-width:100%;">'
+          + '<img id="npcPickerImg" src="' + esc(bundle.preview_url) + '" alt="Map Preview" style="display:block;width:100%;height:auto;user-select:none;" draggable="false">'
+          + wpHtml
+          + '<div id="npcPickerPin" style="position:absolute;left:' + (curX / pxw * 100).toFixed(2) + '%;top:' + (curY / pxh * 100).toFixed(2) + '%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#f59e0b;border:2px solid #fff;box-shadow:0 0 0 3px rgba(245,158,11,0.45);pointer-events:none;"></div>'
+        + '</div>'
+      + '</div>'
+      + '<div class="toolbar" style="justify-content:space-between;margin-top:12px;flex-wrap:wrap;gap:8px;">'
+        + '<div class="toolbar" style="gap:8px;">'
+          + '<span>X: <input id="npPickX" type="number" class="input num" style="width:82px;padding:4px 7px;" value="' + curX + '"></span>'
+          + '<span>Y: <input id="npPickY" type="number" class="input num" style="width:82px;padding:4px 7px;" value="' + curY + '"></span>'
+        + '</div>'
+        + '<div class="toolbar" style="gap:8px;">'
+          + '<button type="button" class="btn" id="npPickCancel">Đóng</button>'
+          + '<button type="button" class="btn btn-primary" id="npPickApply">Dời Nóng &amp; Sát Đất</button>'
+        + '</div>'
+      + '</div>';
+
+    var body = openModal('Đặt Tọa Độ Trực Quan — #' + Number(r.temp_id) + ' ' + (r.npc_name || ''), html, '980px');
+    var stage = body.querySelector('#npcPickerStage');
+    var pin = body.querySelector('#npcPickerPin');
+    var xIn = body.querySelector('#npPickX');
+    var yIn = body.querySelector('#npPickY');
+
+    stage.addEventListener('click', function (ev) {
+      var rect = stage.getBoundingClientRect();
+      var nx = Math.max(24, Math.min(pxw - 24, Math.round((ev.clientX - rect.left) / rect.width * pxw)));
+      var ny = Math.max(24, Math.min(pxh - 24, Math.round((ev.clientY - rect.top) / rect.height * pxh)));
+      xIn.value = nx;
+      yIn.value = ny;
+      pin.style.left = (nx / pxw * 100).toFixed(2) + '%';
+      pin.style.top = (ny / pxh * 100).toFixed(2) + '%';
+    });
+
+    body.querySelector('#npPickCancel').addEventListener('click', closeModal);
+    body.querySelector('#npPickApply').addEventListener('click', async function () {
+      var btn = this;
+      btn.disabled = true;
+      var res = await apiPost('npc_move_live', {
+        map_id: Number(r.map_id),
+        temp_id: Number(r.temp_id),
+        new_map_id: Number(r.map_id),
+        cx: Number(xIn.value || curX),
+        cy: Number(yIn.value || curY),
+        snap_ground: true,
+        persist_db: true
+      });
+      btn.disabled = false;
+      toast(res.message || (res.ok ? 'Đã dời nóng NPC!' : 'Lỗi dời NPC'), res.ok ? 'ok' : 'err');
+      if (res.ok) {
+        closeModal();
+        loadNpcsLive();
+      }
+    });
   }
 
   /* =========================================================================

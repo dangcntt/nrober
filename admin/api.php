@@ -575,6 +575,38 @@ function admin_event_definitions(): array
             'group' => 'FEATURE',
             'parallel' => true,
         ],
+        'FEATURE_MAP_197_OXY' => [
+            'key' => 'FEATURE_MAP_197_OXY',
+            'label' => 'Cơ Chế Oxy Map 197 (Vực Băng Ma Giới)',
+            'desc' => 'Trừ Oxy mỗi 3s dưới vực, hồi khi bay lên bệ cao (y<=384) hoặc dùng Bình Oxy Ma Giới (1898)',
+            'badge' => 'Tính năng',
+            'group' => 'FEATURE',
+            'parallel' => true,
+        ],
+        'FEATURE_MAPS_195_196' => [
+            'key' => 'FEATURE_MAPS_195_196',
+            'label' => '2 Bản Đồ Mở Rộng (195 / 196)',
+            'desc' => 'Mở cổng Goku SSJ / Whis tới Địa Ngục Dung Nham (195) & Lâu Đài Ma Vương (196)',
+            'badge' => 'Tính năng',
+            'group' => 'FEATURE',
+            'parallel' => true,
+        ],
+        'FEATURE_BT4' => [
+            'key' => 'FEATURE_BT4',
+            'label' => 'Bông Tai Porata Cấp 4 (1930) & Khóa Chỉ Số (1932)',
+            'desc' => 'Mở nâng cấp BT3->BT4 tại Bà Hạt Mít & rơi Mảnh vỡ BT4 / Khóa chỉ số tại Song Boss Map 200',
+            'badge' => 'Tính năng',
+            'group' => 'FEATURE',
+            'parallel' => true,
+        ],
+        'FEATURE_DAI_THIEN_SU' => [
+            'key' => 'FEATURE_DAI_THIEN_SU',
+            'label' => 'Trang Bị Đại Thiên Sứ (1940–1954)',
+            'desc' => 'Mở chế tạo 15 món ĐTS (+15% chỉ số Thiên Sứ) tại Whis & rơi Mảnh ĐTS (1955–1959) tại Map 200',
+            'badge' => 'Tính năng',
+            'group' => 'FEATURE',
+            'parallel' => true,
+        ],
     ];
 }
 

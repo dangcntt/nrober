@@ -645,6 +645,10 @@ function web_events_all_flag_keys(): array
         'MINI_BOSS_EVENT',
         'FEATURE_UPGRADE_PLUS_10',
         'FEATURE_NEW_MAPS_193_200',
+        'FEATURE_MAP_197_OXY',
+        'FEATURE_MAPS_195_196',
+        'FEATURE_BT4',
+        'FEATURE_DAI_THIEN_SU',
     ];
 }
 
