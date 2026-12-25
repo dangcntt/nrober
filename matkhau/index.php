@@ -1,19 +1,14 @@
 <?php
-define('APP_INIT', true);
-require_once dirname(__DIR__) . '/config/config.php';
+define('NO_CACHE_PAGE', true);
+require_once dirname(__DIR__) . '/includes/bootstrap.php';
 
-if (session_status() === PHP_SESSION_NONE) {
-    @session_start();
-}
-
-if (!empty($_SESSION['user_id'])) {
-    header('Location: /tai-khoan.php');
+if ($currentUser) {
+    header('Location: ../tai-khoan.php');
     exit;
 }
 
 header('Content-Type: text/html; charset=UTF-8');
 header('X-Robots-Tag: noindex, nofollow');
-header('Cache-Control: no-store, no-cache, must-revalidate');
 
 $activeCommunity = array_values(array_filter(
     defined('COMMUNITY_LINKS') ? COMMUNITY_LINKS : [],
@@ -24,7 +19,7 @@ $siteName = defined('SERVER_NAME') ? SERVER_NAME : 'Trả Thù Tuổi Thơ';
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="robots" content="noindex, nofollow">
     <title>Khôi phục mật khẩu - <?= htmlspecialchars($siteName, ENT_QUOTES, 'UTF-8') ?></title>
     <style>
@@ -146,8 +141,8 @@ $siteName = defined('SERVER_NAME') ? SERVER_NAME : 'Trả Thù Tuổi Thơ';
         <?php if (!empty($activeCommunity)): ?>
             <div class="links">
                 <?php foreach ($activeCommunity as $link): ?>
-                    <a href="<?= htmlspecialchars((string)$link['url'], ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer">
-                        <?= htmlspecialchars((string)$link['label'], ENT_QUOTES, 'UTF-8') ?>
+                    <a href="<?= e(safe_url((string)$link['url'], '#')) ?>" target="_blank" rel="noopener noreferrer">
+                        <?= e((string)$link['label']) ?>
                     </a>
                 <?php endforeach; ?>
             </div>

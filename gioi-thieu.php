@@ -72,7 +72,7 @@ require __DIR__ . '/includes/portal_header.php';
                     <p><strong>Chiêu thức điển hình:</strong> Quả cầu kênh khi, Kaioken, Trái dương hạ san, Kamejoko.</p>
                   </div>
                   <div class="planet-panel-img">
-                    <img src="images/screen/4-2.png" alt="Chiêu thức Trái Đất">
+                    <img src="images/screen/4-2.png" alt="Chiêu thức Trái Đất" loading="lazy" decoding="async">
                   </div>
                 </div>
 
@@ -83,7 +83,7 @@ require __DIR__ . '/includes/portal_header.php';
                     <p><strong>Chiêu thức điển hình:</strong> Makankosappo, Đẻ trứng, Trị thương.</p>
                   </div>
                   <div class="planet-panel-img">
-                    <img src="images/screen/4-3.png" alt="Chiêu thức Namếc">
+                    <img src="images/screen/4-3.png" alt="Chiêu thức Namếc" loading="lazy" decoding="async">
                   </div>
                 </div>
 
@@ -94,14 +94,14 @@ require __DIR__ . '/includes/portal_header.php';
                     <p><strong>Chiêu thức điển hình:</strong> Biến hình, Tự phát nổ.</p>
                   </div>
                   <div class="planet-panel-img">
-                    <img src="images/screen/4-1.png" alt="Chiêu thức Xayda">
+                    <img src="images/screen/4-1.png" alt="Chiêu thức Xayda" loading="lazy" decoding="async">
                   </div>
                 </div>
               </section>
 
               <section id="he-thong-nha" class="doc-section">
                 <h2>Hệ thống nhà</h2>
-                <div class="doc-img"><img src="images/screen/2-10.png" alt="Hệ thống nhà"></div>
+                <div class="doc-img"><img src="images/screen/2-10.png" alt="Hệ thống nhà" loading="lazy" decoding="async"></div>
                 <ul class="clean-list">
                   <li>Nguồn hồi phục KI và HP chính đến từ cây đậu thần. Nâng cấp đậu thần bằng vàng để tăng lượng hồi phục.</li>
                   <li>Rương đồ dùng để cất giữ tài sản quý giá không tiện mang theo người.</li>
@@ -114,13 +114,13 @@ require __DIR__ . '/includes/portal_header.php';
                 <div class="gallery" data-gallery>
                   <div class="gallery-stage">
                     <?php for ($i = 1; $i <= 8; $i++): ?>
-                      <img class="gallery-slide<?= $i === 1 ? ' is-active' : '' ?>" src="images/screen/2-<?= $i ?>.png" alt="Bản đồ và NPC <?= $i ?>">
+                      <img class="gallery-slide<?= $i === 1 ? ' is-active' : '' ?>" src="images/screen/2-<?= $i ?>.png" alt="Bản đồ và NPC <?= $i ?>" loading="lazy" decoding="async">
                     <?php endfor; ?>
                   </div>
                   <div class="gallery-controls">
                     <div class="gallery-dots">
                       <?php for ($i = 1; $i <= 8; $i++): ?>
-                        <button type="button" class="gallery-dot<?= $i === 1 ? ' is-active' : '' ?>" aria-pressed="<?= $i === 1 ? 'true' : 'false' ?>"><?= $i ?></button>
+                        <button type="button" class="gallery-dot<?= $i === 1 ? ' is-active' : '' ?>" aria-label="Xem ảnh <?= $i ?>" aria-pressed="<?= $i === 1 ? 'true' : 'false' ?>"><?= $i ?></button>
                       <?php endfor; ?>
                     </div>
                     <div class="gallery-nav">
@@ -135,48 +135,48 @@ require __DIR__ . '/includes/portal_header.php';
                 <h2>Hệ thống chiêu thức &amp; chiến đấu</h2>
                 <p>Mỗi hành tinh sở hữu bộ chiêu thức riêng. Cân bằng hài hòa giữa chỉ số bản thân và nâng cấp chiêu thức là chìa khóa để trở thành chiến binh huyền thoại.</p>
                 <h3>Xayda — Biến hình, Tự phát nổ</h3>
-                <div class="doc-img"><img src="images/screen/4-1.png" alt="Chiêu thức Xayda"></div>
+                <div class="doc-img"><img src="images/screen/4-1.png" alt="Chiêu thức Xayda" loading="lazy" decoding="async"></div>
                 <h3>Trái Đất — Quả cầu kênh khi, Kaioken, Trái dương hạ san, Kamejoko</h3>
-                <div class="doc-img"><img src="images/screen/4-2.png" alt="Chiêu thức Trái Đất"></div>
+                <div class="doc-img"><img src="images/screen/4-2.png" alt="Chiêu thức Trái Đất" loading="lazy" decoding="async"></div>
                 <h3>Namếc — Makankosappo, Đẻ trứng, Trị thương</h3>
-                <div class="doc-img"><img src="images/screen/4-3.png" alt="Chiêu thức Namếc"></div>
+                <div class="doc-img"><img src="images/screen/4-3.png" alt="Chiêu thức Namếc" loading="lazy" decoding="async"></div>
               </section>
 
               <section id="nhiem-vu" class="doc-section">
                 <h2>Nhiệm vụ chính tuyến &amp; thành tích</h2>
                 <p>Nhiệm vụ chính tuyến tiêu diệt quái, đạt sức mạnh, hạ boss bám sát cốt truyện giúp rèn luyện nhân vật.</p>
-                <div class="doc-img"><img src="images/screen/5-1.png" alt="Nhiệm vụ chính tuyến"></div>
+                <div class="doc-img"><img src="images/screen/5-1.png" alt="Nhiệm vụ chính tuyến" loading="lazy" decoding="async"></div>
                 <p>Nhiệm vụ hàng ngày từ dễ đến khó giúp tích lũy thêm sức mạnh và tiềm năng.</p>
-                <div class="doc-img"><img src="images/screen/5-2.png" alt="Nhiệm vụ hàng ngày"></div>
+                <div class="doc-img"><img src="images/screen/5-2.png" alt="Nhiệm vụ hàng ngày" loading="lazy" decoding="async"></div>
                 <p>Hoạt động thành tựu thưởng hồng ngọc thông qua các mốc đạt sức mạnh, đánh quái, online chăm chỉ.</p>
-                <div class="doc-img"><img src="images/screen/5-3.png" alt="Hoạt động thành tựu"></div>
+                <div class="doc-img"><img src="images/screen/5-3.png" alt="Hoạt động thành tựu" loading="lazy" decoding="async"></div>
               </section>
 
               <section id="vat-pham" class="doc-section">
                 <h2>Vật phẩm &amp; thú bay</h2>
                 <p>Trang bị kiếm từ vàng, đánh quái hoặc hạ Boss. Có thể mua sách kỹ năng nâng cấp chiêu thức và cải trang để tạo phong cách riêng.</p>
-                <div class="doc-img"><img src="images/screen/6-1.png" alt="Trang bị"></div>
-                <div class="doc-img"><img src="images/screen/6-2.png" alt="Sách kỹ năng và cải trang"></div>
-                <div class="doc-img"><img src="images/screen/6-3.png" alt="Vật phẩm đặc biệt"></div>
+                <div class="doc-img"><img src="images/screen/6-1.png" alt="Trang bị" loading="lazy" decoding="async"></div>
+                <div class="doc-img"><img src="images/screen/6-2.png" alt="Sách kỹ năng và cải trang" loading="lazy" decoding="async"></div>
+                <div class="doc-img"><img src="images/screen/6-3.png" alt="Vật phẩm đặc biệt" loading="lazy" decoding="async"></div>
                 <h3>Vật phẩm bay</h3>
                 <p>Thú cưỡi giúp phục hồi KI khi bay; các vật phẩm bay đặc biệt cộng thêm chỉ số HP/KI từ cửa hàng hoặc vòng quay Thượng Đế.</p>
-                <div class="doc-img"><img src="images/screen/7-1.png" alt="Vật phẩm bay"></div>
+                <div class="doc-img"><img src="images/screen/7-1.png" alt="Vật phẩm bay" loading="lazy" decoding="async"></div>
               </section>
 
               <section id="de-tu" class="doc-section">
                 <h2>Hệ thống Đệ tử</h2>
                 <p><strong>Đệ tử Broly:</strong> Boss Broly ban đầu yếu, đánh càng lâu càng biến thành Super Broly và dắt theo đệ tử. Hạ Super Broly để nhận đệ tử.</p>
-                <div class="doc-img"><img src="images/screen/8-2.png" alt="Super Broly"></div>
+                <div class="doc-img"><img src="images/screen/8-2.png" alt="Super Broly" loading="lazy" decoding="async"></div>
                 <p><strong>Đệ tử Mabư:</strong> 22h hàng ngày tại Thành phố Vegeta, đi theo Tapion hạ Boss Hirudegarn để có cơ hội nhận Quả trứng.</p>
-                <div class="doc-img"><img src="images/screen/8-3.png" alt="Boss Hirudegarn"></div>
+                <div class="doc-img"><img src="images/screen/8-3.png" alt="Boss Hirudegarn" loading="lazy" decoding="async"></div>
                 <p>Trứng xuất hiện trong nhà; làm nhiệm vụ khó/siêu khó tại Bò Mộng để rút ngắn thời gian nở. Mở trứng nhận đệ tử Mabư (sức mạnh sẵn 1tr5).</p>
-                <div class="doc-img"><img src="images/screen/8-4.png" alt="Mở trứng Mabư"></div>
+                <div class="doc-img"><img src="images/screen/8-4.png" alt="Mở trứng Mabư" loading="lazy" decoding="async"></div>
               </section>
 
               <section id="vo-dai" class="doc-section">
                 <h2>Hệ thống Võ Đài</h2>
                 <h3>Đại Hội Võ Thuật (Vách núi Kakarot)</h3>
-                <div class="doc-img"><img src="images/screen/9-1.png" alt="Đại Hội Võ Thuật"></div>
+                <div class="doc-img"><img src="images/screen/9-1.png" alt="Đại Hội Võ Thuật" loading="lazy" decoding="async"></div>
                 <p>Tổ chức mỗi giờ theo từng giải; nhà vô địch nhận đá nâng cấp:</p>
                 <ul class="clean-list">
                   <li>Giải Nhi Đồng: 8h, 14h, 18h</li>
@@ -185,24 +185,24 @@ require __DIR__ . '/includes/portal_header.php';
                   <li>Giải Siêu cấp 3: 11h, 16h, 21h</li>
                   <li>Giải Siêu cấp 4: 12h, 17h, 22h, 23h</li>
                 </ul>
-                <div class="doc-img"><img src="images/screen/9-2.png" alt="Vách núi Kakarot"></div>
+                <div class="doc-img"><img src="images/screen/9-2.png" alt="Vách núi Kakarot" loading="lazy" decoding="async"></div>
 
                 <h3>Võ đài Bà Hạt Mít (Đảo Kame)</h3>
                 <p>Dành cho nhân vật dưới 150 triệu sức mạnh (miễn phí lần đầu). Đối đầu Dracula, Người vô hình, Bông băng, Vua quỷ, Thỏ đầu bạc để nhận bùa 1h hoặc vệ tinh; khán giả có thể bình chọn.</p>
-                <div class="doc-img"><img src="images/screen/9-3.png" alt="Võ đài Bà Hạt Mít"></div>
+                <div class="doc-img"><img src="images/screen/9-3.png" alt="Võ đài Bà Hạt Mít" loading="lazy" decoding="async"></div>
 
                 <h3>Võ đài lần thứ 23</h3>
                 <p>Lần lượt đánh bại Sói héc quyn, Ở dơ, Xinbato, Tàu pảy pảy để nhận rương gỗ tương ứng cấp độ.</p>
-                <div class="doc-img"><img src="images/screen/9-4.png" alt="Võ đài lần thứ 23"></div>
+                <div class="doc-img"><img src="images/screen/9-4.png" alt="Võ đài lần thứ 23" loading="lazy" decoding="async"></div>
 
                 <h3>Giải Siêu Hạng &amp; Võ đài liên server</h3>
                 <p>Giải Siêu Hạng (19h–23h) trao hồng ngọc cho Top 100. Võ đài liên server diễn ra 12h trưa và 20h tối hàng ngày (48 phút).</p>
-                <div class="doc-img"><img src="images/screen/9-5.png" alt="Giải Siêu Hạng"></div>
+                <div class="doc-img"><img src="images/screen/9-5.png" alt="Giải Siêu Hạng" loading="lazy" decoding="async"></div>
               </section>
 
               <section id="hop-the" class="doc-section">
                 <h2>Chiêu thức Lưỡng Long Nhất Thể</h2>
-                <div class="doc-img"><img src="images/screen/10-1.png" alt="Lưỡng Long Nhất Thể"></div>
+                <div class="doc-img"><img src="images/screen/10-1.png" alt="Lưỡng Long Nhất Thể" loading="lazy" decoding="async"></div>
                 <ul class="clean-list">
                   <li><strong>Lưỡng long nhất thể:</strong> Giữ trạng thái biến hình 10 phút, hồi chiêu 10 phút (Trái Đất &amp; Xayda).</li>
                   <li><strong>Bông tai Porata:</strong> Bán tại NPC Urôn, dùng vĩnh viễn, bật/tắt hợp thể tùy ý (Trái Đất &amp; Xayda).</li>
@@ -214,11 +214,11 @@ require __DIR__ . '/includes/portal_header.php';
               <section id="pha-le" class="doc-section">
                 <h2>Trang bị Pha Lê</h2>
                 <p><strong>Nâng cấp:</strong> 5 loại đá nâng cấp (Lục bảo – rada, Saphia – giày, Ruby – quần, Titan – áo, Thạch anh tím – găng tay) kèm Đá bảo vệ chống rớt cấp.</p>
-                <div class="doc-img"><img src="images/screen/11-2.png" alt="Nâng cấp trang bị"></div>
+                <div class="doc-img"><img src="images/screen/11-2.png" alt="Nâng cấp trang bị" loading="lazy" decoding="async"></div>
                 <p><strong>Pha lê hóa:</strong> Gặp Bà Hạt Mít tại Đảo Kame để đục sao xám và ép 9 loại pha lê màu sắc, hiệu ứng khác nhau.</p>
-                <div class="doc-img"><img src="images/screen/11-3.png" alt="Pha lê hóa"></div>
+                <div class="doc-img"><img src="images/screen/11-3.png" alt="Pha lê hóa" loading="lazy" decoding="async"></div>
                 <p><strong>Chuyển hóa trang bị:</strong> Dùng vàng hoặc ngọc chuyển hóa trang bị cấp 12 (Lưỡng long, Zealot, Jean Calic +4) cùng trang bị thần linh.</p>
-                <div class="doc-img"><img src="images/screen/11-4.png" alt="Chuyển hóa trang bị"></div>
+                <div class="doc-img"><img src="images/screen/11-4.png" alt="Chuyển hóa trang bị" loading="lazy" decoding="async"></div>
               </section>
 
               <section id="pho-ban" class="doc-section">
@@ -227,13 +227,13 @@ require __DIR__ . '/includes/portal_header.php';
                 <div class="gallery" data-gallery>
                   <div class="gallery-stage">
                     <?php for ($i = 1; $i <= 7; $i++): ?>
-                      <img class="gallery-slide<?= $i === 1 ? ' is-active' : '' ?>" src="images/screen/12-<?= $i ?>.png" alt="Phó bản <?= $i ?>">
+                      <img class="gallery-slide<?= $i === 1 ? ' is-active' : '' ?>" src="images/screen/12-<?= $i ?>.png" alt="Phó bản <?= $i ?>" loading="lazy" decoding="async">
                     <?php endfor; ?>
                   </div>
                   <div class="gallery-controls">
                     <div class="gallery-dots">
                       <?php for ($i = 1; $i <= 7; $i++): ?>
-                        <button type="button" class="gallery-dot<?= $i === 1 ? ' is-active' : '' ?>" aria-pressed="<?= $i === 1 ? 'true' : 'false' ?>"><?= $i ?></button>
+                        <button type="button" class="gallery-dot<?= $i === 1 ? ' is-active' : '' ?>" aria-label="Xem ảnh <?= $i ?>" aria-pressed="<?= $i === 1 ? 'true' : 'false' ?>"><?= $i ?></button>
                       <?php endfor; ?>
                     </div>
                     <div class="gallery-nav">
@@ -250,13 +250,13 @@ require __DIR__ . '/includes/portal_header.php';
                 <div class="gallery" data-gallery>
                   <div class="gallery-stage">
                     <?php for ($i = 1; $i <= 8; $i++): ?>
-                      <img class="gallery-slide<?= $i === 1 ? ' is-active' : '' ?>" src="images/screen/14-<?= $i ?>.png" alt="Boss <?= $i ?>">
+                      <img class="gallery-slide<?= $i === 1 ? ' is-active' : '' ?>" src="images/screen/14-<?= $i ?>.png" alt="Boss <?= $i ?>" loading="lazy" decoding="async">
                     <?php endfor; ?>
                   </div>
                   <div class="gallery-controls">
                     <div class="gallery-dots">
                       <?php for ($i = 1; $i <= 8; $i++): ?>
-                        <button type="button" class="gallery-dot<?= $i === 1 ? ' is-active' : '' ?>" aria-pressed="<?= $i === 1 ? 'true' : 'false' ?>"><?= $i ?></button>
+                        <button type="button" class="gallery-dot<?= $i === 1 ? ' is-active' : '' ?>" aria-label="Xem ảnh <?= $i ?>" aria-pressed="<?= $i === 1 ? 'true' : 'false' ?>"><?= $i ?></button>
                       <?php endfor; ?>
                     </div>
                     <div class="gallery-nav">
@@ -271,7 +271,7 @@ require __DIR__ . '/includes/portal_header.php';
                 <section id="map-boss-moi" class="doc-section">
                   <h2>3 Bản Đồ Mới (193 · 197 · 200) &amp; 4 Siêu Boss Thần Giới</h2>
                   <p>Gặp <strong>Goku SSJ</strong> (Làng Aru, Map 0) hoặc <strong>Whis</strong> (Hành tinh Bill, Map 154) khi đạt từ <strong>15 Tỷ sức mạnh</strong> trở lên để tiến vào chuỗi bản đồ endgame mới:</p>
-                  <div class="doc-img"><img src="images/banner_maps_193_197_200.png" alt="3 Bản đồ mới 193, 197, 200 và 4 Siêu Boss"></div>
+                  <div class="doc-img"><img src="images/banner_maps_193_197_200.png" alt="3 Bản đồ mới 193, 197, 200 và 4 Siêu Boss" loading="lazy" decoding="async"></div>
                   <ul class="clean-list">
                     <li><strong>Map 193 — Lõi Hủy Diệt U6:</strong> Quái <em>Godzila Hủy Diệt, Lõi Đỏ, Phù Thủy Hắc Ám</em> · Boss <strong>Ultimate Hearts</strong> (1.8B HP, Khiên Lập Phương 40 đòn).</li>
                     <li><strong>Map 197 — Vực Băng &amp; Biển Sâu Ma Giới:</strong> Hiệu ứng tuyết rơi &amp; thanh Oxy · Quái <em>Khủng Long Băng, Rắn Độc Ma Giới, Lõi Băng Xanh</em> · Boss <strong>Broly Super 3 Pha</strong> (Base 900M → SSJ1 1.4B → SSJ3 1.9B HP).</li>

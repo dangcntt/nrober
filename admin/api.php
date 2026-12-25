@@ -1637,17 +1637,17 @@ try {
             if (!in_array($op, $allowed, true)) {
                 admin_json_response(['ok' => false, 'message' => 'Lệnh Live Ops không hợp lệ.'], 422);
             }
-            $payload = [];
+            $payload = ['cmd' => $op];
             if ($op === 'broadcast_notify') {
-                $payload['message'] = trim((string)($in['message'] ?? ''));
-                if ($payload['message'] === '') {
+                $payload['text'] = trim((string)($in['message'] ?? ''));
+                if ($payload['text'] === '') {
                     admin_json_response(['ok' => false, 'message' => 'Vui lòng nhập nội dung thông báo.'], 422);
                 }
             }
             if ($op === 'start_maintenance') {
-                $payload['seconds'] = max(5, min(300, (int)($in['seconds'] ?? 30)));
+                $payload['seconds'] = max(10, min(3600, (int)($in['seconds'] ?? 60)));
             }
-            $br = admin_bridge_call($op, $payload, 'POST', $currentUser);
+            $br = admin_bridge_call('server_runtime_action', $payload, 'POST', $currentUser);
             if (!$br['reachable']) {
                 admin_json_response(['ok' => false, 'message' => 'Java Live Bridge hiện chưa chạy. Hãy khởi động bản Server Java đã build lại để dùng Live Ops.'], 503);
             }

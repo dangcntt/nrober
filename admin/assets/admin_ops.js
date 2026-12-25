@@ -2054,11 +2054,13 @@
 
   function openPostModal(post) {
     var isEdit = Boolean(post && post.id);
+    var curType = isEdit && post.theloai != null ? Number(post.theloai) : 0;
+    var curStatus = isEdit && Number(post.trangthai) === 1 ? 1 : 0;
     var html = ''
       + '<div style="display:flex;flex-direction:column;gap:12px;">'
       + '  <div class="form-group">'
-      + '    <label for="opsPostTitle">Tiêu đề bài viết (tối đa 75 ký tự)</label>'
-      + '    <input id="opsPostTitle" class="input" maxlength="75" value="' + esc(isEdit ? (post.tieude || '') : '') + '" placeholder="Nhập tiêu đề thông báo...">'
+      + '    <label for="opsPostTitle">Tiêu đề bài viết (tối đa 160 ký tự)</label>'
+      + '    <input id="opsPostTitle" class="input" maxlength="160" value="' + esc(isEdit ? (post.tieude || '') : '') + '" placeholder="Nhập tiêu đề thông báo...">'
       + '  </div>'
       + '  <div class="form-grid">'
       + '    <div class="form-group">'
@@ -2067,7 +2069,12 @@
       + '    </div>'
       + '    <div class="form-group">'
       + '      <label for="opsPostType">Thể loại (theloai)</label>'
-      + '      <input id="opsPostType" class="input num" type="number" value="' + esc(isEdit && post.theloai != null ? post.theloai : 0) + '">'
+      + '      <select id="opsPostType" class="select">'
+      + '        <option value="0"' + (curType === 0 ? ' selected' : '') + '>0 — Thảo Luận</option>'
+      + '        <option value="1"' + (curType === 1 ? ' selected' : '') + '>1 — Thông Báo</option>'
+      + '        <option value="2"' + (curType === 2 ? ' selected' : '') + '>2 — Hướng Dẫn</option>'
+      + '        <option value="3"' + (curType === 3 ? ' selected' : '') + '>3 — Sự Kiện</option>'
+      + '      </select>'
       + '    </div>'
       + '  </div>'
       + '  <div class="form-grid">'
@@ -2075,11 +2082,18 @@
       + '      <label for="opsPostImage">Ảnh đính kèm (URL hoặc tên file — tùy chọn)</label>'
       + '      <input id="opsPostImage" class="input" value="' + esc(isEdit ? (post.image || '') : '') + '" placeholder="https://...">'
       + '    </div>'
-      + '    <div class="form-group" style="justify-content:flex-end;">'
-      + '      <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;padding:9px 11px;border-radius:var(--radius-sm);background:var(--surface-input);border:1px solid var(--border-strong);">'
-      + '        <input id="opsPostPinned" type="checkbox"' + (isEdit && Number(post.ghimbai) === 1 ? ' checked' : '') + ' style="width:15px;height:15px;accent-color:var(--accent);"> Ghim bài viết lên đầu (ghimbai)'
-      + '      </label>'
+      + '    <div class="form-group">'
+      + '      <label for="opsPostStatus">Trạng thái hiển thị (trangthai)</label>'
+      + '      <select id="opsPostStatus" class="select">'
+      + '        <option value="0"' + (curStatus === 0 ? ' selected' : '') + '>0 — Hiển thị công khai</option>'
+      + '        <option value="1"' + (curStatus === 1 ? ' selected' : '') + '>1 — Đang ẩn khỏi diễn đàn</option>'
+      + '      </select>'
       + '    </div>'
+      + '  </div>'
+      + '  <div class="form-group">'
+      + '    <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;padding:9px 11px;border-radius:var(--radius-sm);background:var(--surface-input);border:1px solid var(--border-strong);">'
+      + '      <input id="opsPostPinned" type="checkbox"' + (isEdit && Number(post.ghimbai) === 1 ? ' checked' : '') + ' style="width:15px;height:15px;accent-color:var(--accent);"> Ghim bài viết lên đầu (ghimbai)'
+      + '    </label>'
       + '  </div>'
       + '  <div class="form-group">'
       + '    <label for="opsPostContent">Nội dung bài viết (noidung)</label>'
@@ -2096,8 +2110,8 @@
     body.querySelector('#opsPostSave').addEventListener('click', async function () {
       var title = body.querySelector('#opsPostTitle').value.trim();
       var content = body.querySelector('#opsPostContent').value.trim();
-      if (!title || title.length > 75) {
-        toast('Tiêu đề phải từ 1 đến 75 ký tự.', 'err');
+      if (!title || title.length > 160) {
+        toast('Tiêu đề phải từ 1 đến 160 ký tự.', 'err');
         return;
       }
       if (!content) {
@@ -2108,6 +2122,7 @@
         tieude: title,
         noidung: content,
         theloai: Number(body.querySelector('#opsPostType').value || 0),
+        trangthai: Number(body.querySelector('#opsPostStatus').value || 0) === 1 ? 1 : 0,
         ghimbai: body.querySelector('#opsPostPinned').checked ? 1 : 0,
         image: body.querySelector('#opsPostImage').value.trim()
       };
@@ -2139,20 +2154,28 @@
       tb.innerHTML = '<tr><td colspan="7" class="empty-row">Chưa có bài viết nào phù hợp.</td></tr>';
       return;
     }
+    var catNames = { 0: 'Thảo Luận', 1: 'Thông Báo', 2: 'Hướng Dẫn', 3: 'Sự Kiện' };
     tb.innerHTML = opsState.posts.map(function (p, idx) {
       var pinned = Number(p.ghimbai) === 1;
+      var isHidden = Number(p.trangthai) === 1;
+      var statusBadge = isHidden
+        ? '<span class="badge badge-err">Đang ẩn</span>'
+        : '<span class="badge badge-ok">Hiển thị</span>';
+      var catId = p.theloai != null ? Number(p.theloai) : 0;
+      var catLabel = catNames[catId] || ('Loại ' + catId);
       var preview = String(p.noidung || '').replace(/\s+/g, ' ').slice(0, 90);
       return '<tr>'
         + '<td class="num">#' + esc(p.id) + '</td>'
         + '<td style="max-width:340px;">'
         + '  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">'
+        + statusBadge
         + (pinned ? '<span class="badge badge-warn">Ghim</span>' : '')
-        + '    <strong>' + esc(p.tieude || '') + '</strong>'
+        + '    <a href="../bai-viet.php?id=' + encodeURIComponent(p.id) + '" target="_blank" rel="noopener noreferrer"><strong>' + esc(p.tieude || '') + '</strong></a>'
         + '  </div>'
         + '  <div class="boss-sub-meta">' + esc(preview) + (String(p.noidung || '').length > 90 ? '…' : '') + '</div>'
         + '</td>'
         + '<td><strong>' + esc(p.username || '—') + '</strong></td>'
-        + '<td><span class="badge badge-info num">' + esc(p.theloai != null ? p.theloai : 0) + '</span></td>'
+        + '<td><span class="badge badge-info">' + esc(catLabel) + '</span></td>'
         + '<td class="col-num" style="font-size:12px;">' + fmt(p.like || 0) + ' / ' + fmt(p.comments_count || 0) + '</td>'
         + '<td class="num" style="font-size:12px;white-space:nowrap;">' + esc(p.created_at || '') + '</td>'
         + '<td><div class="toolbar" style="gap:5px;">'

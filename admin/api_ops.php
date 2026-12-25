@@ -1508,9 +1508,9 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
                         $pdo->rollBack();
                         admin_json_response(['ok' => false, 'message' => "Không tìm thấy đơn thẻ #{$id}."], 404);
                     }
-                    if ((int)$card['status'] === 1) {
+                    if ((int)$card['status'] !== 0) {
                         $pdo->rollBack();
-                        admin_json_response(['ok' => false, 'message' => "Đơn thẻ #{$id} đã được duyệt trước đó."], 422);
+                        admin_json_response(['ok' => false, 'message' => "Chỉ có thể duyệt đơn thẻ #{$id} ở trạng thái chờ duyệt (status=0)."], 422);
                     }
 
                     $username = (string)$card['user_nap'];
@@ -1737,29 +1737,36 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
                 $image = admin_ops_substr($image, 0, 255);
             }
 
-            if ($title === '' || admin_ops_strlen($title) > 75) {
-                admin_json_response(['ok' => false, 'message' => 'Tiêu đề bài viết phải từ 1–75 ký tự.'], 422);
+            $hasTrangThai = array_key_exists('trangthai', $in);
+            $trangthai = $hasTrangThai ? ((int)$in['trangthai'] === 1 ? 1 : 0) : 0;
+
+            if ($title === '' || admin_ops_strlen($title) > 160) {
+                admin_json_response(['ok' => false, 'message' => 'Tiêu đề bài viết phải từ 1–160 ký tự.'], 422);
             }
             if ($body === '') {
                 admin_json_response(['ok' => false, 'message' => 'Nội dung bài viết không được để trống.'], 422);
             }
 
             if ($id > 0) {
-                $chk = $pdo->prepare('SELECT id FROM posts WHERE id = ? LIMIT 1');
+                $chk = $pdo->prepare('SELECT id, trangthai FROM posts WHERE id = ? LIMIT 1');
                 $chk->execute([$id]);
-                if ($chk->fetchColumn() === false) {
+                $existingPost = $chk->fetch();
+                if (!$existingPost) {
                     admin_json_response(['ok' => false, 'message' => "Không tìm thấy bài viết #{$id}."], 404);
                 }
-                $up = $pdo->prepare('UPDATE posts SET tieude = ?, noidung = ?, username = ?, ghimbai = ?, theloai = ?, image = ? WHERE id = ?');
-                $up->execute([$title, $body, $author, $pin, $theloai, $image, $id]);
+                if (!$hasTrangThai) {
+                    $trangthai = (int)$existingPost['trangthai'] === 1 ? 1 : 0;
+                }
+                $up = $pdo->prepare('UPDATE posts SET tieude = ?, noidung = ?, username = ?, ghimbai = ?, theloai = ?, image = ?, trangthai = ? WHERE id = ?');
+                $up->execute([$title, $body, $author, $pin, $theloai, $image, $trangthai, $id]);
                 $msg = "Đã cập nhật bài viết #{$id}: {$title}.";
                 admin_audit_log($actor, 'posts', $msg);
             } else {
                 $ins = $pdo->prepare(
                     'INSERT INTO posts (tieude, noidung, username, created_at, theloai, ghimbai, image, trangthai, tinhtrang, `like`) '
-                    . 'VALUES (?, ?, ?, NOW(), ?, ?, ?, 0, 0, 0)'
+                    . 'VALUES (?, ?, ?, NOW(), ?, ?, ?, ?, 0, 0)'
                 );
-                $ins->execute([$title, $body, $author, $theloai, $pin, $image]);
+                $ins->execute([$title, $body, $author, $theloai, $pin, $image, $trangthai]);
                 $id = (int)$pdo->lastInsertId();
                 $msg = "Đã đăng bài viết mới #{$id}: {$title}.";
                 admin_audit_log($actor, 'posts', $msg);

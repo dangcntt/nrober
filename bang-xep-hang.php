@@ -126,14 +126,14 @@ require __DIR__ . '/includes/portal_header.php';
           <?php endif; ?>
 
           <div class="tab-bar" role="tablist" aria-label="Loại bảng xếp hạng">
-            <a class="tab-link<?= $tab === 'power' ? ' is-active' : '' ?>" href="bang-xep-hang.php?tab=power">Sức Mạnh</a>
-            <a class="tab-link<?= $tab === 'super_rank' ? ' is-active' : '' ?>" href="bang-xep-hang.php?tab=super_rank">Siêu Hạng</a>
-            <a class="tab-link<?= $tab === 'boss_endgame' ? ' is-active' : '' ?>" href="bang-xep-hang.php?tab=boss_endgame">Siêu Boss Endgame</a>
-            <a class="tab-link<?= $tab === 'nap' ? ' is-active' : '' ?>" href="bang-xep-hang.php?tab=nap">Top Nạp</a>
-            <a class="tab-link<?= $tab === 'maydam' ? ' is-active' : '' ?>" href="bang-xep-hang.php?tab=maydam">Máy Đấm</a>
-            <a class="tab-link<?= $tab === 'whis' ? ' is-active' : '' ?>" href="bang-xep-hang.php?tab=whis">Thách Đấu Whis</a>
-            <a class="tab-link<?= $tab === 'sukien' ? ' is-active' : '' ?>" href="bang-xep-hang.php?tab=sukien">Sự Kiện</a>
-            <a class="tab-link<?= $tab === 'clan' ? ' is-active' : '' ?>" href="bang-xep-hang.php?tab=clan">Bang Hội</a>
+            <a class="tab-link<?= $tab === 'power' ? ' is-active' : '' ?>" role="tab" aria-selected="<?= $tab === 'power' ? 'true' : 'false' ?>" href="bang-xep-hang.php?tab=power">Sức Mạnh</a>
+            <a class="tab-link<?= $tab === 'super_rank' ? ' is-active' : '' ?>" role="tab" aria-selected="<?= $tab === 'super_rank' ? 'true' : 'false' ?>" href="bang-xep-hang.php?tab=super_rank">Siêu Hạng</a>
+            <a class="tab-link<?= $tab === 'boss_endgame' ? ' is-active' : '' ?>" role="tab" aria-selected="<?= $tab === 'boss_endgame' ? 'true' : 'false' ?>" href="bang-xep-hang.php?tab=boss_endgame">Siêu Boss Endgame</a>
+            <a class="tab-link<?= $tab === 'nap' ? ' is-active' : '' ?>" role="tab" aria-selected="<?= $tab === 'nap' ? 'true' : 'false' ?>" href="bang-xep-hang.php?tab=nap">Top Nạp</a>
+            <a class="tab-link<?= $tab === 'maydam' ? ' is-active' : '' ?>" role="tab" aria-selected="<?= $tab === 'maydam' ? 'true' : 'false' ?>" href="bang-xep-hang.php?tab=maydam">Máy Đấm</a>
+            <a class="tab-link<?= $tab === 'whis' ? ' is-active' : '' ?>" role="tab" aria-selected="<?= $tab === 'whis' ? 'true' : 'false' ?>" href="bang-xep-hang.php?tab=whis">Thách Đấu Whis</a>
+            <a class="tab-link<?= $tab === 'sukien' ? ' is-active' : '' ?>" role="tab" aria-selected="<?= $tab === 'sukien' ? 'true' : 'false' ?>" href="bang-xep-hang.php?tab=sukien">Sự Kiện</a>
+            <a class="tab-link<?= $tab === 'clan' ? ' is-active' : '' ?>" role="tab" aria-selected="<?= $tab === 'clan' ? 'true' : 'false' ?>" href="bang-xep-hang.php?tab=clan">Bang Hội</a>
           </div>
 
           <?php if ($tab === 'power'): ?>
@@ -364,7 +364,7 @@ require __DIR__ . '/includes/portal_header.php';
               </table>
 
               <?php if (!empty($recentBossDrops)): ?>
-                <h3 style="margin:18px 0 10px;color:#561d00;font-size:15px;">Nhật Ký Rơi Đồ Hiếm Gần Nhất</h3>
+                <h2 style="margin:18px 0 10px;color:#561d00;font-size:15px;">Nhật Ký Rơi Đồ Hiếm Gần Nhất</h2>
                 <table class="nro-table">
                   <thead>
                     <tr>

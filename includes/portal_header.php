@@ -40,22 +40,29 @@ if (!function_exists('nro_dragon_badge')) {
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title><?= e($pageTitle) ?></title>
+  <?php
+    $__baseUrl = rtrim((string)SITE_BASE_URL, '/');
+    $__reqPath = (string)(parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
+    $__defaultCanonical = $__baseUrl . ($__reqPath[0] === '/' ? $__reqPath : ('/' . $__reqPath));
+    $__canonicalUrl = $canonicalUrl ?? $__defaultCanonical;
+    $__metaDesc = $metaDescription ?? ('Website chính thức của Chú Bé Rồng Online - ' . SERVER_NAME . ' – Game nhập vai trực tuyến trên máy tính và điện thoại.');
+    $__metaRobots = $metaRobots ?? 'INDEX,FOLLOW';
+    $__ogType = $ogType ?? 'website';
+    $__ogImageUrl = $ogImage ?? ($__baseUrl . '/images/logo-trathutuoitho.png');
+  ?>
   <meta name="keywords"
     content="Chú Bé Rồng Online, Ngọc Rồng Online, <?= e(SERVER_NAME) ?>, Dragon Ball Online, game ngoc rong">
-  <meta name="description"
-    content="Website chính thức của Chú Bé Rồng Online - <?= e(SERVER_NAME) ?> – Game nhập vai trực tuyến trên máy tính và điện thoại.">
-  <meta name="robots" content="INDEX,FOLLOW">
-  <?php
-    $__reqPath = (string)(parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
-    $__canonicalUrl = rtrim((string)SITE_BASE_URL, '/') . ($__reqPath[0] === '/' ? $__reqPath : ('/' . $__reqPath));
-    $__ogImageUrl = rtrim((string)SITE_BASE_URL, '/') . '/images/logo-trathutuoitho.png';
-  ?>
+  <meta name="description" content="<?= e($__metaDesc) ?>">
+  <meta name="robots" content="<?= e($__metaRobots) ?>">
   <link rel="canonical" href="<?= e($__canonicalUrl) ?>">
+  <meta property="og:locale" content="vi_VN">
+  <meta property="og:type" content="<?= e($__ogType) ?>">
+  <meta property="og:site_name" content="<?= e(SITE_TITLE) ?>">
   <meta property="og:url" content="<?= e($__canonicalUrl) ?>">
   <meta property="og:title" content="<?= e($pageTitle) ?>">
-  <meta property="og:description" content="Game 7 Viên Ngọc Rồng trực tuyến trên PC và điện thoại.">
+  <meta property="og:description" content="<?= e($__metaDesc) ?>">
   <meta property="og:image" content="<?= e($__ogImageUrl) ?>">
   <link rel="apple-touch-icon" href="<?= $assetPrefix ?>images/favicon-128x128.png?v=2">
   <link rel="icon" href="<?= $assetPrefix ?>images/favicon-48x48.ico?v=2" type="image/x-icon">
@@ -63,9 +70,7 @@ if (!function_exists('nro_dragon_badge')) {
   <link rel="icon" type="image/png" href="<?= $assetPrefix ?>images/favicon-32x32.png?v=2" sizes="32x32">
   <link rel="icon" type="image/png" href="<?= $assetPrefix ?>images/favicon-64x64.png?v=2" sizes="64x64">
   <link rel="icon" type="image/png" href="<?= $assetPrefix ?>images/favicon-128x128.png?v=2" sizes="128x128">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Bricolage+Grotesque:wght@600;700;800&family=Chakra+Petch:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="<?= $assetPrefix ?>external/fonts.googleapis.com/fonts_8f68c328f2.css?v=1">
   <link rel="stylesheet" href="<?= $assetPrefix ?>view/static/css/nro-redesign.css">
   <?php if (!empty($extraHeadHtml)) { echo $extraHeadHtml . "\n"; } ?>
 </head>
@@ -76,7 +81,7 @@ if (!function_exists('nro_dragon_badge')) {
   <div class="compliance-bar">
     <div class="compliance-inner">
       <div class="compliance-left">
-        <img src="<?= $assetPrefix ?>18-1.png" alt="18+">
+        <img src="<?= $assetPrefix ?>18-1.png" alt="18+" width="16" height="16">
         <span>Chơi quá 180 phút một ngày sẽ ảnh hưởng xấu đến sức khỏe.</span>
       </div>
       <div class="compliance-right">
@@ -88,7 +93,7 @@ if (!function_exists('nro_dragon_badge')) {
   <div class="nro-portal-wrap">
     <div class="nro-logo-crown">
       <a class="nro-logo-link" href="<?= $assetPrefix ?>index.php" title="<?= e(SITE_TITLE) ?>">
-        <img class="nro-logo-img" src="<?= $assetPrefix ?>images/logo-trathutuoitho.gif?v=2" alt="<?= e(SITE_TITLE) ?>">
+        <img class="nro-logo-img" src="<?= $assetPrefix ?>images/logo-trathutuoitho.gif?v=2" alt="<?= e(SITE_TITLE) ?>" fetchpriority="high" decoding="async">
       </a>
     </div>
 

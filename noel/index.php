@@ -158,7 +158,7 @@ require dirname(__DIR__) . '/includes/portal_header.php';
               <div class="event-player-strip" style="border-width:1.5px;">
                 <div class="event-player-info">
                   <div class="event-avatar">
-                    <img src="../external/forum.ngocrongonline.com/avatar/small3897.png" alt="<?= e($displayName) ?>">
+                    <img src="../external/forum.ngocrongonline.com/avatar/small3897.png" alt="<?= e($displayName) ?>" loading="lazy" decoding="async">
                   </div>
                   <div style="min-width:0;">
                     <div style="font-size:12px;color:var(--ink-muted);font-weight:600;">
@@ -241,7 +241,7 @@ require dirname(__DIR__) . '/includes/portal_header.php';
                 <h3><?= e($tier['title']) ?></h3>
                 <?php foreach ($tier['items'] as $it): ?>
                   <div class="gift-row">
-                    <img src="<?= e($it['img']) ?>" alt="">
+                    <img src="<?= e($it['img']) ?>" alt="" loading="lazy" decoding="async">
                     <span><?= e($it['text']) ?></span>
                   </div>
                 <?php endforeach; ?>
@@ -282,8 +282,8 @@ require dirname(__DIR__) . '/includes/portal_header.php';
 
               <div class="snowman-stage-wrap">
                 <div class="snowman-frame">
-                  <img class="snowman-img-base" src="assets/aistudio/Small16436_320x4201.png?v2" alt="">
-                  <img id="smFillImg" class="snowman-img-fill" src="assets/aistudio/Small16436_320x4201.png?v2" alt="Người Tuyết Ngọc Rồng" style="clip-path: inset(<?= max(0, 100 - $fillPercent) ?>% 0% 0% 0%);">
+                  <img class="snowman-img-base" src="assets/aistudio/Small16436_320x4201.png?v=2" alt="" loading="lazy" decoding="async">
+                  <img id="smFillImg" class="snowman-img-fill" src="assets/aistudio/Small16436_320x4201.png?v=2" alt="Người Tuyết Ngọc Rồng" loading="lazy" decoding="async" style="clip-path: inset(<?= max(0, 100 - $fillPercent) ?>% 0% 0% 0%);">
                   <div id="smLine" class="snowman-line" style="bottom:<?= $fillPercent ?>%;">
                     <span id="smLineText"><?= $fillPercent ?>%</span>
                   </div>
@@ -329,7 +329,7 @@ require dirname(__DIR__) . '/includes/portal_header.php';
                     <h3><?= e($m['title']) ?></h3>
                     <?php foreach ($m['gifts'] as $g): ?>
                       <div class="gift-row">
-                        <img src="<?= e($g['img']) ?>" alt="">
+                        <img src="<?= e($g['img']) ?>" alt="" loading="lazy" decoding="async">
                         <span><?= e($g['text']) ?></span>
                       </div>
                     <?php endforeach; ?>

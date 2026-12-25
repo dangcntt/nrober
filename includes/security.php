@@ -35,6 +35,9 @@ function send_security_headers(bool $noCache = false): void
     header('Referrer-Policy: strict-origin-when-cross-origin');
     header('X-XSS-Protection: 1; mode=block');
     header("Permissions-Policy: geolocation=(), microphone=(), camera=()");
+    if (is_https_request()) {
+        header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+    }
     header(
         "Content-Security-Policy: default-src 'self'; " .
         "script-src 'self' 'unsafe-inline' 'unsafe-eval'; " .
@@ -127,28 +130,34 @@ function verify_csrf(?string $token): bool
 
 function get_client_ip(): string
 {
-    $candidates = [];
-    if (!empty($_SERVER['HTTP_CF_CONNECTING_IP'])) {
-        $candidates[] = trim((string)$_SERVER['HTTP_CF_CONNECTING_IP']);
-    }
-    if (!empty($_SERVER['HTTP_X_REAL_IP'])) {
-        $candidates[] = trim((string)$_SERVER['HTTP_X_REAL_IP']);
-    }
-    if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-        $parts = explode(',', (string)$_SERVER['HTTP_X_FORWARDED_FOR']);
-        if (!empty($parts[0])) {
-            $candidates[] = trim($parts[0]);
+    $remote = trim((string)($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'));
+    $trustedProxies = defined('TRUSTED_PROXY_IPS') && is_array(TRUSTED_PROXY_IPS)
+        ? TRUSTED_PROXY_IPS
+        : ['127.0.0.1', '::1'];
+    if (in_array($remote, $trustedProxies, true)) {
+        $proxyCandidates = [];
+        if (!empty($_SERVER['HTTP_CF_CONNECTING_IP'])) {
+            $proxyCandidates[] = trim((string)$_SERVER['HTTP_CF_CONNECTING_IP']);
+        }
+        if (!empty($_SERVER['HTTP_X_REAL_IP'])) {
+            $proxyCandidates[] = trim((string)$_SERVER['HTTP_X_REAL_IP']);
+        }
+        if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+            $parts = array_reverse(array_map('trim', explode(',', (string)$_SERVER['HTTP_X_FORWARDED_FOR'])));
+            foreach ($parts as $hop) {
+                if ($hop !== '' && !in_array($hop, $trustedProxies, true)) {
+                    $proxyCandidates[] = $hop;
+                    break;
+                }
+            }
+        }
+        foreach ($proxyCandidates as $cand) {
+            if (filter_var($cand, FILTER_VALIDATE_IP) !== false) {
+                return substr($cand, 0, 45);
+            }
         }
     }
-    if (!empty($_SERVER['REMOTE_ADDR'])) {
-        $candidates[] = trim((string)$_SERVER['REMOTE_ADDR']);
-    }
-    foreach ($candidates as $cand) {
-        if (filter_var($cand, FILTER_VALIDATE_IP) !== false) {
-            return substr($cand, 0, 45);
-        }
-    }
-    return '127.0.0.1';
+    return filter_var($remote, FILTER_VALIDATE_IP) !== false ? substr($remote, 0, 45) : '127.0.0.1';
 }
 
 function web_ddos_normalize_ip(string $raw): string
@@ -448,28 +457,58 @@ function web_ddos_guard(?string $overrideIp = null, bool $returnResultInsteadOfE
     $rlFile = web_ddos_dir() . '/' . hash('sha256', 'wrl|' . $ip) . '.json';
 
     $state = ['w10_start' => $now, 'w10_cnt' => 0, 'w60_start' => $now, 'w60_post' => 0];
-    if (is_file($rlFile)) {
-        $loaded = json_decode((string)@file_get_contents($rlFile), true);
+    $fp = @fopen($rlFile, 'c+');
+    if ($fp && @flock($fp, LOCK_EX)) {
+        $raw = stream_get_contents($fp);
+        $loaded = json_decode($raw !== false && $raw !== '' ? $raw : '{}', true);
         if (is_array($loaded)) {
             $state = array_merge($state, $loaded);
         }
-    }
 
-    if (($now - (int)$state['w10_start']) >= 10) {
-        $state['w10_start'] = $now;
-        $state['w10_cnt'] = 0;
-    }
-    $state['w10_cnt'] = (int)$state['w10_cnt'] + 1;
-
-    if ($isPost) {
-        if (($now - (int)$state['w60_start']) >= 60) {
-            $state['w60_start'] = $now;
-            $state['w60_post'] = 0;
+        if (($now - (int)$state['w10_start']) >= 10) {
+            $state['w10_start'] = $now;
+            $state['w10_cnt'] = 0;
         }
-        $state['w60_post'] = (int)$state['w60_post'] + 1;
-    }
+        $state['w10_cnt'] = (int)$state['w10_cnt'] + 1;
 
-    @file_put_contents($rlFile, json_encode($state), LOCK_EX);
+        if ($isPost) {
+            if (($now - (int)$state['w60_start']) >= 60) {
+                $state['w60_start'] = $now;
+                $state['w60_post'] = 0;
+            }
+            $state['w60_post'] = (int)$state['w60_post'] + 1;
+        }
+
+        @ftruncate($fp, 0);
+        @rewind($fp);
+        @fwrite($fp, (string)json_encode($state));
+        @fflush($fp);
+        @flock($fp, LOCK_UN);
+        @fclose($fp);
+    } else {
+        if ($fp) {
+            @fclose($fp);
+        }
+        if (is_file($rlFile)) {
+            $loaded = json_decode((string)@file_get_contents($rlFile), true);
+            if (is_array($loaded)) {
+                $state = array_merge($state, $loaded);
+            }
+        }
+        if (($now - (int)$state['w10_start']) >= 10) {
+            $state['w10_start'] = $now;
+            $state['w10_cnt'] = 0;
+        }
+        $state['w10_cnt'] = (int)$state['w10_cnt'] + 1;
+        if ($isPost) {
+            if (($now - (int)$state['w60_start']) >= 60) {
+                $state['w60_start'] = $now;
+                $state['w60_post'] = 0;
+            }
+            $state['w60_post'] = (int)$state['w60_post'] + 1;
+        }
+        @file_put_contents($rlFile, json_encode($state), LOCK_EX);
+    }
 
     $getLimit = (int)$rules['get_limit_10s'];
     $postLimit = (int)$rules['post_limit_60s'];
@@ -543,6 +582,29 @@ function rate_limit_hit(string $action, string $identifier = ''): void
 {
     $file = rate_limit_file($action, $identifier);
     $now = time();
+    $fp = @fopen($file, 'c+');
+    if ($fp && @flock($fp, LOCK_EX)) {
+        $raw = stream_get_contents($fp);
+        $data = json_decode($raw !== false && $raw !== '' ? $raw : '{}', true);
+        $attempts = [];
+        if (is_array($data) && is_array($data['attempts'] ?? null)) {
+            $attempts = array_values(array_filter(
+                $data['attempts'],
+                static fn($ts) => is_int($ts) && ($now - $ts) < RATE_LIMIT_WINDOW
+            ));
+        }
+        $attempts[] = $now;
+        @ftruncate($fp, 0);
+        @rewind($fp);
+        @fwrite($fp, (string)json_encode(['attempts' => $attempts]));
+        @fflush($fp);
+        @flock($fp, LOCK_UN);
+        @fclose($fp);
+        return;
+    }
+    if ($fp) {
+        @fclose($fp);
+    }
     $attempts = [];
     if (is_file($file)) {
         $data = json_decode((string)@file_get_contents($file), true);

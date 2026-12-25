@@ -64,6 +64,15 @@ function get_top_power(?PDO $pdo, int $limit = 50, ?int $gender = null): array
         return [];
     }
     $limit = max(1, min(100, $limit));
+    $genderKey = ($gender !== null && in_array($gender, [0, 1, 2], true)) ? (string)$gender : 'all';
+    $cacheDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'nrobear_cache';
+    $cacheFile = $cacheDir . DIRECTORY_SEPARATOR . 'top_power_' . $genderKey . '_' . $limit . '.json';
+    if (is_file($cacheFile) && (time() - (int)@filemtime($cacheFile)) < 45) {
+        $cached = json_decode((string)@file_get_contents($cacheFile), true);
+        if (is_array($cached)) {
+            return $cached;
+        }
+    }
     try {
         $sql = 'SELECT p.id, p.name, p.gender, p.head, p.clan_id, p.data_point, p.data_inventory, c.NAME AS clan_name ' .
                'FROM player p ' .
@@ -79,7 +88,7 @@ function get_top_power(?PDO $pdo, int $limit = 50, ?int $gender = null): array
         $stmt->execute($params);
 
         $rows = [];
-        while ($r = $stmt->fetch()) {
+        while ($r = $stmt->fetch(PDO::FETCH_ASSOC)) {
             $dp = json_decode((string)$r['data_point'], true);
             $inv = json_decode((string)$r['data_inventory'], true);
             $power = is_array($dp) && isset($dp[1]) ? (int)$dp[1] : 0;
@@ -94,6 +103,7 @@ function get_top_power(?PDO $pdo, int $limit = 50, ?int $gender = null): array
                 'gold' => is_array($inv) && isset($inv[0]) ? (int)$inv[0] : 0,
             ];
         }
+        $stmt->closeCursor();
 
         usort($rows, static function ($a, $b) {
             if ($a['power'] !== $b['power']) {
@@ -102,7 +112,14 @@ function get_top_power(?PDO $pdo, int $limit = 50, ?int $gender = null): array
             return $b['tiem_nang'] <=> $a['tiem_nang'];
         });
 
-        return array_slice($rows, 0, $limit);
+        $result = array_slice($rows, 0, $limit);
+        if (!is_dir($cacheDir)) {
+            @mkdir($cacheDir, 0700, true);
+        }
+        if (is_dir($cacheDir)) {
+            @file_put_contents($cacheFile, (string)json_encode($result, JSON_UNESCAPED_UNICODE), LOCK_EX);
+        }
+        return $result;
     } catch (Throwable $e) {
         error_log('[NROWEB TOP POWER ERROR] ' . $e->getMessage());
         return [];

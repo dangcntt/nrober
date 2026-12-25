@@ -7,7 +7,7 @@ DirectoryIndex index.php trang-chu.php
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
 </IfModule>
 
-<FilesMatch "\.(sql|log|ini|bak|env|properties|py)$">
+<FilesMatch "\.(sql|log|jsonl|ini|bak|env|properties|py|sh|bat|md)$">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>

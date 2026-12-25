@@ -33,7 +33,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $pdo && $post) {
             $errorMsg = 'Vui lòng đăng nhập để bình luận.';
         } else {
             $rl = rate_limit_check('forum_comment', (string)$currentUser['id']);
-            if (!$rl['allowed']) {
+            if (!empty($rl['blocked'])) {
                 $errorMsg = 'Bạn bình luận hơi nhanh! Chờ ' . max(1, (int)$rl['retry_after']) . ' giây nhé.';
             } else {
                 $res = forum_add_comment($pdo, $currentUser, $postId, (string)($_POST['traloi'] ?? ''));
@@ -87,6 +87,9 @@ if (!empty($_GET['created'])) {
 $pageTitle = (string)$post['tieude'] . ' - Diễn Đàn ' . SERVER_NAME;
 $activeNav = 'forum';
 $showHomeBanner = false;
+$canonicalUrl = rtrim((string)SITE_BASE_URL, '/') . '/bai-viet.php?id=' . $postId;
+$metaDescription = forum_excerpt((string)$post['noidung'], 155);
+$ogType = 'article';
 $extraHeadHtml = '<link rel="stylesheet" href="view/static/css/forum-epic.css?v=2">';
 
 require __DIR__ . '/includes/portal_header.php';

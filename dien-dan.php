@@ -20,7 +20,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($_POST['action'] ?? '')
         $flashError = 'Không thể kết nối cơ sở dữ liệu.';
     } else {
         $rl = rate_limit_check('forum_post', (string)$currentUser['id']);
-        if (!$rl['allowed']) {
+        if (!empty($rl['blocked'])) {
             $flashError = 'Bạn đăng bài hơi nhanh! Vui lòng chờ ' . max(1, (int)$rl['retry_after']) . ' giây.';
         } else {
             $res = forum_create_post(
