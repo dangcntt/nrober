@@ -392,6 +392,8 @@ public class ItemService {
                     return 40;
                 case 1869:
                     return 50;
+                case 1904:
+                    return 60;
                 default:
                     return 0;
             }
@@ -411,6 +413,7 @@ public class ItemService {
                 case 536:
                 case 1716:
                 case 1869:
+                case 1904:
                     return true;
                 default:
                     return false;
