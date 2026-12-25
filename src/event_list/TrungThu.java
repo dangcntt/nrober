@@ -8,14 +8,14 @@ public class TrungThu extends Event {
 
     @Override
     public void npc() {
-        createNpc(5, ConstNpc.NOI_BANH, 720, 408);
-        createNpc(0, ConstNpc.NOI_BANH, 860, 432);
-        createNpc(7, ConstNpc.NOI_BANH, 790, 432);
-        createNpc(14, ConstNpc.NOI_BANH, 820, 408);
-        createNpc(5, ConstNpc.TRUNG_THU, 780, 408);
-        createNpc(0, ConstNpc.THO_DAI_CA, 800, 432);
-        createNpc(7, ConstNpc.THO_DAI_CA, 730, 432);
-        createNpc(14, ConstNpc.THO_DAI_CA, 760, 408);
+        createNpc(5, ConstNpc.NOI_BANH, 660, 456);
+        createNpc(0, ConstNpc.NOI_BANH, 880, 432);
+        createNpc(7, ConstNpc.NOI_BANH, 940, 432);
+        createNpc(14, ConstNpc.NOI_BANH, 850, 408);
+        createNpc(5, ConstNpc.TRUNG_THU, 1530, 408);
+        createNpc(0, ConstNpc.THO_DAI_CA, 820, 432);
+        createNpc(7, ConstNpc.THO_DAI_CA, 750, 432);
+        createNpc(14, ConstNpc.THO_DAI_CA, 780, 408);
     }
 
     @Override

@@ -23,6 +23,12 @@ public abstract class Event implements IEvent {
 
     @Override
     public void createNpc(int mapId, int npcId, int x, int y) {
+        int[] ov = npc.NpcCoordOverrideManager.getOverride(mapId, npcId);
+        if (ov != null) {
+            mapId = ov[0];
+            x = ov[1];
+            y = ov[2];
+        }
         map.Map m = MapService.gI().getMapById(mapId);
         if (m == null || m.npcs == null) {
             return;

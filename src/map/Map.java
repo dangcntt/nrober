@@ -169,7 +169,14 @@ public class Map implements Runnable {
 
     public void initNpc(byte[] npcId, short[] npcX, short[] npcY) {
         for (int i = 0; i < npcId.length; i++) {
-            this.npcs.add(NpcFactory.createNPC(this.mapId, 1, npcX[i], npcY[i], npcId[i]));
+            int cx = npcX[i];
+            int cy = npcY[i];
+            int[] ov = npc.NpcCoordOverrideManager.getOverride(this.mapId, npcId[i]);
+            if (ov != null && ov[0] == this.mapId) {
+                cx = ov[1];
+                cy = ov[2];
+            }
+            this.npcs.add(NpcFactory.createNPC(this.mapId, 1, cx, cy, npcId[i]));
         }
     }
 

@@ -29,7 +29,7 @@ import player_system.Template.BgItem;
 public class DataGame {
 
     public static byte vsData = 12;
-    public static byte vsMap = 3;
+    public static byte vsMap = 4;
     public static byte vsSkill = 1;
     public static byte vsItem = 15;
     public static int vsRes = 1;

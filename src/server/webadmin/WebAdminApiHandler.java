@@ -7,10 +7,17 @@ import com.google.gson.JsonObject;
 import data.LocalManager;
 import database.PlayerDAO;
 import database.ShopDAO;
+import consts.ConstNpc;
+import event.EventManager;
 import item.Item;
 import item.Item.ItemOption;
 import managers.GiftCodeManager;
+import map.WayPoint;
+import map.Zone;
+import map.service.MapService;
 import network.SessionManager;
+import npc.Npc;
+import npc.NpcCoordOverrideManager;
 import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
 import org.json.simple.JSONValue;
@@ -2372,6 +2379,245 @@ public final class WebAdminApiHandler {
                     }
 
                     // =========================================================
+                    // 8B. DANH SÁCH VỊ TRÍ NPC & CHỈNH NÓNG TỌA ĐỘ LIVE
+                    // =========================================================
+                    case "npcs_live_list": {
+                        String q = WebAdminCodec.getStr(in, "q", "").trim().toLowerCase();
+                        String mapFilterStr = WebAdminCodec.getStr(in, "map_id", "").trim();
+                        Integer mapFilter = (!mapFilterStr.isEmpty() && isIntString(mapFilterStr))
+                                ? Integer.parseInt(mapFilterStr) : null;
+                        boolean onlyWarnings = WebAdminCodec.getBool(in, "only_warnings", false);
+
+                        Map<Integer, String> npcNames = new HashMap<>();
+                        if (Manager.NPC_TEMPLATES != null) {
+                            for (NpcTemplate nt : new ArrayList<>(Manager.NPC_TEMPLATES)) {
+                                if (nt != null) {
+                                    npcNames.put((int) nt.id, nt.name != null ? nt.name : ("NPC #" + nt.id));
+                                }
+                            }
+                        }
+
+                        JsonArray rows = new JsonArray();
+                        JsonArray mapsLookup = new JsonArray();
+                        int warningCount = 0;
+
+                        if (Manager.MAPS != null) {
+                            List<map.Map> mapSnap = new ArrayList<>(Manager.MAPS);
+                            mapSnap.sort(Comparator.comparingInt(mm -> mm != null ? mm.mapId : Integer.MAX_VALUE));
+                            for (map.Map m : mapSnap) {
+                                if (m == null) continue;
+                                JsonObject ml = new JsonObject();
+                                ml.addProperty("id", m.mapId);
+                                ml.addProperty("name", m.mapName != null ? m.mapName : ("Map #" + m.mapId));
+                                ml.addProperty("pxw", m.mapWidth);
+                                ml.addProperty("pxh", m.mapHeight);
+                                mapsLookup.add(ml);
+
+                                if (mapFilter != null && m.mapId != mapFilter) continue;
+
+                                int playersInMap = 0;
+                                if (m.zones != null) {
+                                    for (Zone z : new ArrayList<>(m.zones)) {
+                                        if (z != null && z.players != null) {
+                                            playersInMap += z.players.size();
+                                        }
+                                    }
+                                }
+
+                                List<Npc> npcSnap = m.npcs != null ? new ArrayList<>(m.npcs) : new ArrayList<>();
+                                List<WayPoint> wpSnap = m.wayPoints != null ? new ArrayList<>(m.wayPoints) : new ArrayList<>();
+                                for (Npc npc : npcSnap) {
+                                    if (npc == null) continue;
+                                    int tempId = npc.tempId;
+                                    String npcName = npcNames.getOrDefault(tempId, "NPC #" + tempId);
+                                    String mapName = m.mapName != null ? m.mapName : ("Map #" + m.mapId);
+
+                                    if (!q.isEmpty()) {
+                                        boolean match = String.valueOf(tempId).equals(q)
+                                                || String.valueOf(m.mapId).equals(q)
+                                                || npcName.toLowerCase().contains(q)
+                                                || mapName.toLowerCase().contains(q);
+                                        if (!match) continue;
+                                    }
+
+                                    int groundY = npc.cy;
+                                    try {
+                                        groundY = m.yPhysicInTop(npc.cx, Math.max(0, npc.cy - 24));
+                                    } catch (Exception ignored) {
+                                    }
+
+                                    String nearestWpName = "";
+                                    int nearestWpDx = Integer.MAX_VALUE;
+                                    for (WayPoint wp : wpSnap) {
+                                        if (wp == null) continue;
+                                        if (Math.abs(npc.cy - wp.maxY) < 120) {
+                                            int dx;
+                                            if (npc.cx >= wp.minX && npc.cx <= wp.maxX) {
+                                                dx = 0;
+                                            } else {
+                                                dx = Math.min(Math.abs(npc.cx - wp.minX), Math.abs(npc.cx - wp.maxX));
+                                            }
+                                            if (dx < nearestWpDx) {
+                                                nearestWpDx = dx;
+                                                nearestWpName = wp.name != null ? wp.name : "";
+                                            }
+                                        }
+                                    }
+
+                                    boolean isEvent = isEventNpcId(tempId, m.mapId);
+                                    boolean visibleNow = isEventNpcVisible(tempId, m.mapId);
+                                    String warning = "";
+                                    if (nearestWpDx < 75) {
+                                        warning = "BLOCKING_WAYPOINT";
+                                    } else if (groundY > 0 && Math.abs(npc.cy - groundY) >= 24) {
+                                        warning = "FLOATING";
+                                    }
+                                    if (!warning.isEmpty()) {
+                                        warningCount++;
+                                    }
+                                    if (onlyWarnings && warning.isEmpty()) {
+                                        continue;
+                                    }
+
+                                    JsonObject row = new JsonObject();
+                                    row.addProperty("map_id", m.mapId);
+                                    row.addProperty("map_name", mapName);
+                                    row.addProperty("pxw", m.mapWidth);
+                                    row.addProperty("pxh", m.mapHeight);
+                                    row.addProperty("players_in_map", playersInMap);
+                                    row.addProperty("temp_id", tempId);
+                                    row.addProperty("npc_name", npcName);
+                                    row.addProperty("cx", npc.cx);
+                                    row.addProperty("cy", npc.cy);
+                                    row.addProperty("ground_y", groundY);
+                                    row.addProperty("nearest_wp_name", nearestWpName);
+                                    row.addProperty("nearest_wp_dx", nearestWpDx == Integer.MAX_VALUE ? -1 : nearestWpDx);
+                                    row.addProperty("is_event", isEvent);
+                                    row.addProperty("visible_now", visibleNow);
+                                    row.addProperty("warning", warning);
+                                    rows.add(row);
+                                }
+                            }
+                        }
+
+                        JsonObject extra = new JsonObject();
+                        extra.add("rows", rows);
+                        extra.add("maps_lookup", mapsLookup);
+                        extra.addProperty("total", rows.size());
+                        extra.addProperty("warning_count", warningCount);
+                        extra.addProperty("bridge_online", true);
+                        extra.addProperty("source", "live_bridge");
+                        return ok("OK", extra);
+                    }
+
+                    case "npc_move_live": {
+                        if (!"POST".equals(method)) return err(405, "Phương thức không hợp lệ.");
+                        int mapId = WebAdminCodec.getInt(in, "map_id", -1);
+                        int tempId = WebAdminCodec.getInt(in, "temp_id", -1);
+                        int newMapId = WebAdminCodec.getInt(in, "new_map_id", mapId);
+                        int cx = WebAdminCodec.getInt(in, "cx", 100);
+                        int cy = WebAdminCodec.getInt(in, "cy", 300);
+                        boolean snapGround = WebAdminCodec.getBool(in, "snap_ground", false);
+                        boolean persistDb = WebAdminCodec.getBool(in, "persist_db", true);
+
+                        map.Map oldMap = MapService.gI().getMapById(mapId);
+                        map.Map targetMap = MapService.gI().getMapById(newMapId);
+                        if (oldMap == null) return err(404, "Không tìm thấy Map nguồn #" + mapId + ".");
+                        if (targetMap == null) return err(404, "Không tìm thấy Map đích #" + newMapId + ".");
+
+                        Npc foundNpc = null;
+                        if (oldMap.npcs != null) {
+                            for (Npc n : new ArrayList<>(oldMap.npcs)) {
+                                if (n != null && n.tempId == tempId) {
+                                    foundNpc = n;
+                                    break;
+                                }
+                            }
+                        }
+                        if (foundNpc == null) {
+                            return err(404, "Không tìm thấy NPC #" + tempId + " trên Map #" + mapId + ".");
+                        }
+
+                        int maxX = Math.max(24, targetMap.mapWidth - 24);
+                        int maxY = Math.max(24, targetMap.mapHeight - 24);
+                        cx = Math.max(24, Math.min(maxX, cx));
+                        cy = Math.max(24, Math.min(maxY, cy));
+
+                        int groundY = cy;
+                        try {
+                            groundY = targetMap.yPhysicInTop(cx, Math.max(0, cy - 24));
+                        } catch (Exception ignored) {
+                        }
+                        if (snapGround && groundY > 0) {
+                            cy = Math.min(maxY, groundY);
+                        }
+
+                        foundNpc.cx = cx;
+                        foundNpc.cy = cy;
+                        if (newMapId != mapId) {
+                            oldMap.npcs.remove(foundNpc);
+                            foundNpc.mapId = newMapId;
+                            foundNpc.map = targetMap;
+                            boolean existsOnTarget = false;
+                            for (Npc ex : new ArrayList<>(targetMap.npcs)) {
+                                if (ex != null && ex.tempId == tempId) {
+                                    ex.cx = cx;
+                                    ex.cy = cy;
+                                    existsOnTarget = true;
+                                    break;
+                                }
+                            }
+                            if (!existsOnTarget) {
+                                targetMap.npcs.add(foundNpc);
+                            }
+                        }
+
+                        int refreshed = 0;
+                        Set<Integer> affectedMapIds = new LinkedHashSet<>();
+                        affectedMapIds.add(mapId);
+                        affectedMapIds.add(newMapId);
+                        for (int mid : affectedMapIds) {
+                            map.Map am = MapService.gI().getMapById(mid);
+                            if (am == null || am.zones == null) continue;
+                            for (Zone z : new ArrayList<>(am.zones)) {
+                                if (z == null || z.players == null) continue;
+                                for (Player pl : new ArrayList<>(z.players)) {
+                                    if (pl != null && pl.isPl() && pl.session != null) {
+                                        try {
+                                            z.mapInfo(pl);
+                                            refreshed++;
+                                        } catch (Exception ignored) {
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        NpcCoordOverrideManager.saveOverride(mapId, tempId, newMapId, cx, cy);
+                        boolean persistedDb = false;
+                        if (persistDb) {
+                            persistedDb = persistNpcCoordsToDb(con, mapId, tempId, newMapId, cx, cy);
+                        }
+                        WebAdminMapRenderer.invalidateMapPreview(mapId);
+                        if (newMapId != mapId) {
+                            WebAdminMapRenderer.invalidateMapPreview(newMapId);
+                        }
+                        String logMsg = "Chỉnh nóng NPC #" + tempId + ": Map #" + mapId + " -> Map #" + newMapId
+                                + " (" + cx + ", " + cy + "), refresh=" + refreshed + " người chơi, db=" + persistedDb;
+                        WebAdminCodec.appendLog(actor, "npcs", logMsg);
+
+                        JsonObject extra = new JsonObject();
+                        extra.addProperty("map_id", newMapId);
+                        extra.addProperty("temp_id", tempId);
+                        extra.addProperty("cx", cx);
+                        extra.addProperty("cy", cy);
+                        extra.addProperty("ground_y", groundY);
+                        extra.addProperty("players_refreshed", refreshed);
+                        extra.addProperty("persisted_db", persistedDb);
+                        return ok("Đã dời nóng NPC #" + tempId + " đến Map #" + newMapId + " (" + cx + ", " + cy + ") — làm mới " + refreshed + " người chơi!", extra);
+                    }
+
+                    // =========================================================
                     // 9. DỮ LIỆU VẬT PHẨM (ITEM_TEMPLATE + PART + HEAD + FRAMES)
                     // =========================================================
                     case "items_list": {
@@ -2951,5 +3197,135 @@ public final class WebAdminApiHandler {
             }
         }
         return new String[]{changed ? "1" : "0", changed ? WebAdminCodec.encodeItems(slots) : raw};
+    }
+
+    private static boolean isEventNpcId(int tempId, int mapId) {
+        if (tempId == ConstNpc.DUONG_TANG) {
+            return mapId == 0 || mapId == 5;
+        }
+        return tempId == ConstNpc.TRUNG_THU
+                || tempId == ConstNpc.HUNG_VUONG
+                || tempId == ConstNpc.NOI_BANH
+                || tempId == ConstNpc.THO_DAI_CA
+                || tempId == ConstNpc.EVENT
+                || tempId == ConstNpc.ONG_GIA_NOEL
+                || tempId == ConstNpc.CAY_THONG_NOEL
+                || tempId == ConstNpc.XE_NUOC_MIA;
+    }
+
+    private static boolean isEventNpcVisible(int tempId, int mapId) {
+        if (tempId == ConstNpc.HUNG_VUONG) return EventManager.HUNG_VUONG;
+        if (tempId == ConstNpc.NOI_BANH) return EventManager.HUNG_VUONG || EventManager.TRUNG_THU;
+        if (tempId == ConstNpc.TRUNG_THU || tempId == ConstNpc.THO_DAI_CA) return EventManager.TRUNG_THU;
+        if (tempId == ConstNpc.XE_NUOC_MIA) return EventManager.SUMMER_EVENT;
+        if (tempId == ConstNpc.DUONG_TANG && (mapId == 0 || mapId == 5)) return EventManager.LUNNAR_NEW_YEAR;
+        if (tempId == ConstNpc.ONG_GIA_NOEL || tempId == ConstNpc.CAY_THONG_NOEL) return EventManager.CHRISTMAS;
+        if (tempId == ConstNpc.EVENT) {
+            return EventManager.HALLOWEEN || EventManager.INTERNATIONAL_WOMANS_DAY || EventManager.VALENTINE_EVENT;
+        }
+        return true;
+    }
+
+    private static boolean persistNpcCoordsToDb(Connection con, int oldMapId, int tempId, int newMapId, int cx, int cy) {
+        try {
+            if (oldMapId == newMapId) {
+                JsonArray found = queryArray(con, "SELECT npcs FROM map_template WHERE id = ? LIMIT 1", oldMapId);
+                if (found.size() == 0) return false;
+                String raw = WebAdminCodec.getStr(found.get(0).getAsJsonObject(), "npcs", "[]");
+                JsonArray parsed = WebAdminMapRenderer.parseNpcs(raw);
+                boolean updated = false;
+                JsonArray out = new JsonArray();
+                for (int i = 0; i < parsed.size(); i++) {
+                    JsonObject n = parsed.get(i).getAsJsonObject();
+                    int nid = WebAdminCodec.getInt(n, "npc_id", -1);
+                    int nx = WebAdminCodec.getInt(n, "x", 0);
+                    int ny = WebAdminCodec.getInt(n, "y", 0);
+                    if (nid == tempId && !updated) {
+                        nx = cx;
+                        ny = cy;
+                        updated = true;
+                    }
+                    JsonArray row = new JsonArray();
+                    row.add(nid);
+                    row.add(nx);
+                    row.add(ny);
+                    out.add(row);
+                }
+                if (updated) {
+                    try (PreparedStatement ps = con.prepareStatement("UPDATE map_template SET npcs = ? WHERE id = ?")) {
+                        ps.setString(1, WebAdminCodec.GSON.toJson(out));
+                        ps.setInt(2, oldMapId);
+                        ps.executeUpdate();
+                    }
+                    return true;
+                }
+                return false;
+            } else {
+                boolean changedOld = false;
+                JsonArray oldFound = queryArray(con, "SELECT npcs FROM map_template WHERE id = ? LIMIT 1", oldMapId);
+                if (oldFound.size() > 0) {
+                    JsonArray parsed = WebAdminMapRenderer.parseNpcs(WebAdminCodec.getStr(oldFound.get(0).getAsJsonObject(), "npcs", "[]"));
+                    JsonArray out = new JsonArray();
+                    for (int i = 0; i < parsed.size(); i++) {
+                        JsonObject n = parsed.get(i).getAsJsonObject();
+                        int nid = WebAdminCodec.getInt(n, "npc_id", -1);
+                        if (nid == tempId && !changedOld) {
+                            changedOld = true;
+                            continue;
+                        }
+                        JsonArray row = new JsonArray();
+                        row.add(nid);
+                        row.add(WebAdminCodec.getInt(n, "x", 0));
+                        row.add(WebAdminCodec.getInt(n, "y", 0));
+                        out.add(row);
+                    }
+                    if (changedOld) {
+                        try (PreparedStatement ps = con.prepareStatement("UPDATE map_template SET npcs = ? WHERE id = ?")) {
+                            ps.setString(1, WebAdminCodec.GSON.toJson(out));
+                            ps.setInt(2, oldMapId);
+                            ps.executeUpdate();
+                        }
+                    }
+                }
+                JsonArray newFound = queryArray(con, "SELECT npcs FROM map_template WHERE id = ? LIMIT 1", newMapId);
+                if (newFound.size() > 0) {
+                    JsonArray parsed = WebAdminMapRenderer.parseNpcs(WebAdminCodec.getStr(newFound.get(0).getAsJsonObject(), "npcs", "[]"));
+                    JsonArray out = new JsonArray();
+                    boolean replaced = false;
+                    for (int i = 0; i < parsed.size(); i++) {
+                        JsonObject n = parsed.get(i).getAsJsonObject();
+                        int nid = WebAdminCodec.getInt(n, "npc_id", -1);
+                        int nx = WebAdminCodec.getInt(n, "x", 0);
+                        int ny = WebAdminCodec.getInt(n, "y", 0);
+                        if (nid == tempId && !replaced) {
+                            nx = cx;
+                            ny = cy;
+                            replaced = true;
+                        }
+                        JsonArray row = new JsonArray();
+                        row.add(nid);
+                        row.add(nx);
+                        row.add(ny);
+                        out.add(row);
+                    }
+                    if (!replaced) {
+                        JsonArray row = new JsonArray();
+                        row.add(tempId);
+                        row.add(cx);
+                        row.add(cy);
+                        out.add(row);
+                    }
+                    try (PreparedStatement ps = con.prepareStatement("UPDATE map_template SET npcs = ? WHERE id = ?")) {
+                        ps.setString(1, WebAdminCodec.GSON.toJson(out));
+                        ps.setInt(2, newMapId);
+                        ps.executeUpdate();
+                    }
+                    return true;
+                }
+                return changedOld;
+            }
+        } catch (Exception e) {
+            return false;
+        }
     }
 }

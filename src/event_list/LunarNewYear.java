@@ -8,8 +8,8 @@ public class LunarNewYear extends Event {
 
     @Override
     public void npc() {
-        createNpc(0, ConstNpc.DUONG_TANG, 850, 432);
-        createNpc(5, ConstNpc.DUONG_TANG, 730, 408);
+        createNpc(0, ConstNpc.DUONG_TANG, 1090, 432);
+        createNpc(5, ConstNpc.DUONG_TANG, 1290, 408);
     }
 
     @Override

@@ -7,9 +7,9 @@ public class InternationalWomensDay extends Event {
 
     @Override
     public void npc() {
-        createNpc(5, ConstNpc.EVENT, 760, 408);
-        createNpc(0, ConstNpc.EVENT, 740, 432);
-        createNpc(7, ConstNpc.EVENT, 670, 432);
-        createNpc(14, ConstNpc.EVENT, 700, 408);
+        createNpc(5, ConstNpc.EVENT, 550, 384);
+        createNpc(0, ConstNpc.EVENT, 1030, 432);
+        createNpc(7, ConstNpc.EVENT, 690, 432);
+        createNpc(14, ConstNpc.EVENT, 710, 408);
     }
 }
