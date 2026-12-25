@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Mod.R;
@@ -22,6 +22,40 @@ namespace Mod
         static bool isCollapsed;
         static int titleWidth;
         static int offsetX;
+
+        static int lastStyleZoom = -1;
+        static GUIStyle cachedCharStyle;
+        static GUIStyle cachedFlagStyle;
+        static GUIStyle cachedTitleStyle;
+
+        static void EnsureStyles()
+        {
+            int zl = Math.Max(1, mGraphics.zoomLevel);
+            if (cachedCharStyle != null && lastStyleZoom == zl)
+                return;
+            lastStyleZoom = zl;
+            cachedCharStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 6 * zl,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.UpperRight,
+                richText = true
+            };
+            cachedFlagStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.UpperCenter,
+                fontSize = 6 * zl
+            };
+            cachedFlagStyle.normal.textColor = Color.white;
+            cachedTitleStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 7 * zl,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.UpperRight,
+                richText = true
+            };
+            cachedTitleStyle.normal.textColor = Color.white;
+        }
 
         internal static void Update()
         {
@@ -104,16 +138,17 @@ namespace Mod
         {
             int hp = ch.cHP;
             int hpFull = ch.cHPFull;
-            float ratio = hp / (float)hpFull;
+            float ratio = hpFull > 0 ? Mathf.Clamp01(hp / (float)hpFull) : 0f;
             Color color = new Color(Mathf.Clamp(2 - ratio * 2, 0, 1), Mathf.Clamp(ratio * 2, 0, 1), 0);
             string hexColor = $"#{(int)(color.r * 255):x2}{(int)(color.g * 255):x2}{(int)(color.b * 255):x2}{(int)(color.a * 255):x2}";
-            if (hp == 0)
+            if (hp <= 0)
                 hexColor = "black";
             return $"<color=white>[<color={hexColor}>{NinjaUtil.getMoneys(ch.cHP)}</color>/<color=lime>{NinjaUtil.getMoneys(ch.cHPFull)}</color>]</color>";
         }
 
         static void PaintListChars(mGraphics g)
         {
+            EnsureStyles();
             int skippedCharCount = 0;
             List<KeyValuePair<string, GUIStyle>> charDescriptions = new List<KeyValuePair<string, GUIStyle>>();
             int start = 0;
@@ -121,13 +156,7 @@ namespace Mod
                 start = listChars.Count - MAX_CHAR;
             for (int i = start - offset; i < listChars.Count - offset; i++)
             {
-                GUIStyle style = new GUIStyle(GUI.skin.label)
-                {
-                    fontSize = 6 * mGraphics.zoomLevel,
-                    fontStyle = FontStyle.Bold,
-                    alignment = TextAnchor.UpperRight,
-                    richText = true
-                };
+                GUIStyle style = cachedCharStyle;
                 #region Format
                 Char ch = listChars[i];
                 string charDesc = $"<color=orange>{ch.GetClanTag()}</color>{ch.GetNameWithoutClanTag(true)} {formatHP(ch)}";
@@ -175,12 +204,7 @@ namespace Mod
                     offsetPaint = distanceBetweenLines + 1;
                     if (ch.cFlag == 9 || ch.cFlag == 10)
                     {
-                        GUIStyle flagStyle = new GUIStyle(GUI.skin.label)
-                        {
-                            alignment = TextAnchor.UpperCenter,
-                            fontSize = 6 * mGraphics.zoomLevel
-                        };
-                        flagStyle.normal.textColor = Color.white;
+                        GUIStyle flagStyle = cachedFlagStyle;
                         if (ch.cFlag == 9)
                             g.drawString("K", -(x + offsetX), mGraphics.zoomLevel - 3 + y + distanceBetweenLines * (i - start + offset), flagStyle);
                         if (ch.cFlag == 10)
@@ -208,7 +232,7 @@ namespace Mod
                     g.fillRect(GameCanvas.w - (x + offsetX) - length - offsetPaint + 1, y + distanceBetweenLines * (i - start + offset) + 7, length - 2, 1);
                     int hp = ch.cHP;
                     int hpFull = ch.cHPFull;
-                    float ratio = hp / (float)hpFull;
+                    float ratio = hpFull > 0 ? Mathf.Clamp01(hp / (float)hpFull) : 0f;
                     Color color = new Color(Mathf.Clamp(2 - ratio * 2, 0, 1), Mathf.Clamp(ratio * 2, 0, 1), 0);
                     g.setColor(color);
                     g.fillRect(GameCanvas.w - (x + offsetX) - length - offsetPaint + 1, y + distanceBetweenLines * (i - start + offset) + 7, (int)(ratio * (length - 2)), 1);
@@ -255,24 +279,22 @@ namespace Mod
 
         static void PaintRect(mGraphics g)
         {
+            EnsureStyles();
             getScrollBar(out int scrollBarWidth, out _, out _);
             if (listChars.Count <= MAX_CHAR)
                 scrollBarWidth = 0;
             int w = maxLength + 5 + (scrollBarWidth > 0 ? (scrollBarWidth + 2) : 0);
             int h = distanceBetweenLines * Math.Min(MAX_CHAR, listChars.Count) + 7;
             int count = listChars.Where(c => c.IsNormalChar()).Count();
-            float ratio = count / (float)GameScr.gI().maxPlayer[TileMap.zoneID];
+            int maxPl = (GameScr.gI().maxPlayer != null && TileMap.zoneID >= 0 && TileMap.zoneID < GameScr.gI().maxPlayer.Length)
+                ? GameScr.gI().maxPlayer[TileMap.zoneID]
+                : 0;
+            float ratio = maxPl > 0 ? Mathf.Clamp01(count / (float)maxPl) : 0f;
             Color color = new Color(Mathf.Clamp(ratio * 2, 0, 1), Mathf.Clamp(2 - ratio * 2, 0, 1), 0);
             string hexColor = $"#{(int)(color.r * 255):x2}{(int)(color.g * 255):x2}{(int)(color.b * 255):x2}{(int)(color.a * 255):x2}";
-            string str = $"<color=yellow>{TileMap.mapName}</color> {Strings.zone} <color=yellow>{TileMap.zoneID}</color> [<color={hexColor}>{count}</color>/<color=red>{GameScr.gI().maxPlayer[TileMap.zoneID]}</color>]";
-            GUIStyle style = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 7 * mGraphics.zoomLevel,
-                fontStyle = FontStyle.Bold,
-                alignment = TextAnchor.UpperRight,
-                richText = true
-            };
-            style.normal.textColor = Color.white;
+            string maxPlText = maxPl > 0 ? maxPl.ToString() : "?";
+            string str = $"<color=yellow>{TileMap.mapName}</color> {Strings.zone} <color=yellow>{TileMap.zoneID}</color> [<color={hexColor}>{count}</color>/<color=red>{maxPlText}</color>]";
+            GUIStyle style = cachedTitleStyle;
             titleWidth = Utils.getWidth(style, str);
             g.setColor(new Color(.2f, .2f, .2f, .7f));
             g.fillRect(GameCanvas.w - (x + offsetX) - titleWidth + scrollBarWidth, y - distanceBetweenLines, titleWidth, 8);
@@ -395,7 +417,9 @@ namespace Mod
         {
             scrollBarWidth = 9;
             scrollBarHeight = MAX_CHAR * distanceBetweenLines - 1 - 6 * 2;
-            scrollBarThumbHeight = Mathf.CeilToInt((float)MAX_CHAR / listChars.Count * scrollBarHeight);
+            scrollBarThumbHeight = listChars.Count > 0
+                ? Mathf.CeilToInt((float)MAX_CHAR / listChars.Count * scrollBarHeight)
+                : scrollBarHeight;
         }
 
         static void getCollapseButton(out int collapseButtonX, out int collapseButtonY)

@@ -412,7 +412,7 @@ namespace Mod
 
             CharEffectMain.Update();
             TeleportMenuMain.Update();
-            //ListCharsInMap.Update();
+            ListCharsInMap.Update();
             AutoGoback.Update();
             if (!AutoSellTrashItems.IsRunning)
                 AutoTrainNewAccount.Update();
@@ -652,6 +652,7 @@ namespace Mod
             CharEffectMain.Paint(g);
             Boss.PaintBossLines(g);
             P2ExpansionHooks.Paint(g);
+            ListCharsInMap.Paint(Boss.isEnabled ? 132 : 52, g);
             PaintControllerButtons.PaintHelp(g);
             //UIReportersManager.handlePaintGameScr(g);
         }
@@ -675,6 +676,8 @@ namespace Mod
         internal static bool OnUpdateTouchGameScr(GameScr instance)
         {
             ModMenuMain.UpdateTouch();
+            P2ExpansionHooks.UpdateTouch();
+            ListCharsInMap.updateTouch();
             if (GameCanvas.isTouchControl)
             {
                 if (!TileMap.isOfflineMap())
@@ -766,7 +769,6 @@ namespace Mod
                     }
                 }
             }
-            //ListCharsInMap.updateTouch();
             return false;
         }
 

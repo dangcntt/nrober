@@ -174,6 +174,37 @@ namespace Mod
             PaintGuidanceArrow(g);
         }
 
+        internal static void UpdateTouch()
+        {
+            if (GameCanvas.currentScreen != GameScr.instance || ChatTextField.gI().isShow || GameCanvas.menu.showMenu || !GameCanvas.isPointerClick)
+                return;
+            bool hasBadge = Cmd120ExtHandler.BpClaimableTotal > 0;
+            bool clicked = false;
+            if (hasBadge)
+            {
+                int bw = 54, bh = 16;
+                int bx = GameCanvas.w - bw - 8, by = 68;
+                if (GameCanvas.isPointerHoldIn(bx, by, bw, bh))
+                    clicked = true;
+            }
+            if (!clicked && _hasActiveToast)
+            {
+                int tw = 176, th = 36;
+                int tx = GameCanvas.w - tw - 8;
+                int ty = hasBadge ? 88 : 68;
+                if (GameCanvas.isPointerHoldIn(tx, ty, tw, th))
+                    clicked = true;
+            }
+            if (clicked)
+            {
+                string url = DynamicLinkManager.CurrentLink.TrimEnd('/') + "/ho-chieu.php";
+                Application.OpenURL(url);
+                GameCanvas.isPointerJustDown = false;
+                GameScr.gI().isPointerDowning = false;
+                GameCanvas.clearAllPointerEvent();
+            }
+        }
+
         private static void PaintUnderwaterBreath(mGraphics g)
         {
             if (_oxyServerDriven && !_oxyActive)

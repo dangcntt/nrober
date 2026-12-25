@@ -350,9 +350,7 @@ namespace Mod.ModMenu
                     Description = Strings.showCharListDescription,
                     GetValueFunc =  () => ListCharsInMap.isEnabled,
                     SetValueAction = ListCharsInMap.setState,
-                    RMSName = "show_char_list",
-                    GetIsDisabled = () => true,
-                    GetDisabledReason = () => "Tính năng này hiện đang trong giai đoạn phát triển"
+                    RMSName = "show_char_list"
                 }),
                 new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
                 {
