@@ -1,6 +1,6 @@
 # Kế Hoạch Triển Khai FE / Client Unity (`origin/client-unity` @ `7ed0d75fb`)
 
-> **Phạm vi kiểm toán:** Đã triển khai & đồng bộ tới **`8dc59cbaa`** (`origin/client-unity`, cập nhật **25/12/2026**), đối chiếu trực tiếp với Java Backend **`main @ b862dce9a`** và **`web @ 7969433`** *(xem thêm **Phần C** bên dưới cho bàn giao Phase 0 + SKH Thần Hủy Diệt + Sprints 6–9)*.
+> **Phạm vi kiểm toán:** Đã triển khai & đồng bộ tới **`8dc59cbaa`** (`origin/client-unity`, cập nhật **25/12/2026**), đối chiếu trực tiếp với Java Backend **`main @ 43c476071`** và **`web @ 9541d1b`** *(xem thêm **Phần C** bên dưới cho bàn giao Phase 0 + SKH Thần Hủy Diệt + Sprints 6–9 + fix `vsItem=19` & `SHOP_CHI_CHI`)*.
 > - **An toàn merge:** Toàn bộ commit trên `origin/client-unity` chỉ chạm `GameProject/`, `.github/workflows/` và `ci/` — **0 file BE/Web bị sửa**, không gây conflict với `main`.
 > - **Nhánh phụ `origin/client-j2me` @ `6a6a2bf6b`:** Đã harden tải tài nguyên (`CMD -92`/`-74`, retry `8883`, partial TCP read guard `MessageCollector.java`), vá `readUnsignedByte()` cho `mob_template`/`npc_template` + bounds-guard `case 11` (`TraThuTuoiTho.jar` `1,852.2 KB`), rebrand Trả Thù Tuổi Thơ (`163.227.231.243:14445`).
 > - **Bản thiết kế mở rộng & hướng dẫn FE chi tiết:**
@@ -194,20 +194,26 @@ Phòng TN & Bang Hội|Lab & Clan
 
 ---
 
-## Phần C — Bàn Giao FE: Đồng Bộ Phase 0, SKH Thần Hủy Diệt & Sprints 6–9 (`main @ a74fd1d6f` · `web @ 7969433`)
+## Phần C — Bàn Giao FE: Đồng Bộ Phase 0, SKH Thần Hủy Diệt & Sprints 6–9 (`main @ 43c476071` · `web @ 9541d1b`)
 
-> **Trạng thái BE (25/12/2026):** Toàn bộ **M1–M4** (`ee0d9fd0c` → `072dbd954` → `41b548103` → `a74fd1d6f`) và Web (`d799f13` → `b1be254` → `7969433`) đã push. **Tất cả 28 cờ mới Sprint 6–9 mặc định `false`** nên Client cũ vẫn chạy bình thường. Chi tiết code mẫu copy-paste xem [`docs/research/13_FE_UNITY_J2ME_IMPLEMENTATION_GUIDE.md`](research/13_FE_UNITY_J2ME_IMPLEMENTATION_GUIDE.md).
+> **Trạng thái BE (25/12/2026):** Toàn bộ **M1–M4** (`ee0d9fd0c` → `a74fd1d6f`), gộp VPS (`b862dce9a`), và vá **`SHOP_CHI_CHI` / 8 hộp quà VPS / `ItemData` `0..254` / `vsItem=19`** (`43c476071`) đã push. **Tất cả 28 cờ mới Sprint 6–9 mặc định `false`** nên Client cũ vẫn chạy bình thường. Chi tiết code mẫu copy-paste xem [`docs/research/13_FE_UNITY_J2ME_IMPLEMENTATION_GUIDE.md`](research/13_FE_UNITY_J2ME_IMPLEMENTATION_GUIDE.md).
 
 ### C1. Hạng mục bắt buộc làm ngay (P0 Sprint 5–9)
 
-1. **Auto-reload RMS theo `DataGame` mới (`a74fd1d6f`):**
-   - Server đã nâng phiên bản: **`vsData = 14`**, **`vsMap = 6`**, **`vsItem = 18`** (`vsSkill = 1`, `vsRes = 1`).
-   - Đảm bảo Unity & J2ME xóa/tải lại sạch `NRitem*`, `NRdata*`, `NRmap*` khi version tăng, không bị dính cache cũ.
-   - *(BE đã vá xong các blocker cũ: `Whis.java:35` `217 → 230`, đồng bộ `New/data/map/tile_map_data/{193,195,196}`, sửa Map `143` double-escape.)*
-2. **Set Thần Hủy Diệt (`item_option_template 251–254`, 3 hành tinh) & trần Option `0..255`:**
+1. **Auto-reload RMS theo `DataGame` mới (`43c476071`):**
+   - Server đã nâng phiên bản: **`vsData = 14`**, **`vsMap = 6`**, **`vsItem = 19`** (`vsSkill = 1`, `vsRes = 1`).
+   - Đảm bảo Unity & J2ME xóa/tải lại sạch `NRitem*`, `NRdata*`, `NRmap*` khi version tăng, không bị dính cache cũ (nhất là `NRitem0` cũ ở `vsItem = 18`).
+   - *(BE đã vá xong các blocker cũ: `Whis.java:35` `217 → 230`, đồng bộ `New/data/map/tile_map_data/{193,195,196}`, sửa Map `143` double-escape, `HistoryTransactionDAO.java:87` `3L → 3`.)*
+2. **Set Thần Hủy Diệt (`item_option_template 251–254`, 3 hành tinh) & trần Option THỰC `0..254` (tối đa `255` mục!):**
    - Option mới đã live từ `fe60c5e3f` (`[2]` +5% CM/+15% SDCM; `[4]` +25% SDCM & bỏ qua né Boss; `[5]` +35% sát thương Boss, xuyên 50% khiên & phá khiên x2).
-   - **HARD CEILING `0..255`:** toàn bộ BE đang dùng `writeByte(optionTemplate.id)` (18 call site). Option `256–259` bị khóa comment — **FE tuyệt đối không hardcode option > 255**.
-3. **Hợp thể Porata 4 (`BT4`):**
+   - **CẢNH BÁO QUAN TRỌNG — HARD CEILING `0..254` (`255` phần tử):** `Controller.cs:5689` đọc số lượng `iOptionTemplates` bằng `d.readUnsignedByte()` (tối đa `255`). Trước đó DB có `256` dòng (`0..255`) làm `ItemData.java:26` gửi `writeByte(256)` tràn về **`0`** → client cấp phát `new ItemOptionTemplate[0]` và crash/treo **`"Xin chờ"`**! BE (`43c476071`) đã chặn `Math.min(255, ...)` (`0..254`, giữ nguyên `251–254`) và **tạm tắt `option 255` (*Dư ảnh*)** trên 4 Boss expansion.
+   - **Yêu cầu FE làm ngay:**
+     - (a) Thêm guard an toàn `optionId >= 0 && optionId < GameScr.gI().iOptionTemplates.Length` khi đọc option vật phẩm trên cả **Unity & J2ME**.
+     - (b) Nếu muốn bật lại `option 255` (và các option `> 254` sau này), phối hợp BE nâng giao thức `NRitem0` + option ID từ `readUnsignedByte()` → **`readShort()`** (có gate theo phiên bản client / bit năng lực `cmd 120`).
+3. **Shop Chi Chi (`SHOP_CHI_CHI` — `43c476071`) & 8 hộp quà VPS:**
+   - Shop Chi Chi hiện gộp sạch **21 món** (12 món VPS + 9 món Noel khôi phục); `1710` (`CT Android 21 Tiến Sĩ` có `head=-1`) nay BE gửi `writeByte(0)` để hiện icon thay vì khung trống `-1,-1,-1`; `1869` Giáp cấp 5 sửa thành `47:20000` & `9:60`; `1903` Thỏi Vàng NRJ đổi `TYPE 25 → 27`.
+   - `ShopService.java` đã clamp `option.param` trong `[-32768..32767]` ở cả 3 hàm mở shop.
+4. **Hợp thể Porata 4 (`BT4`):**
    - BE đã chốt **`ConstPlayer.HOP_THE_PORATA4 = 11`** (tuyệt đối **KHÔNG** dùng `10`, vì `10` là `HOP_THE_GOGETA`!).
    - FE kiểm tra lại mọi chỗ switch/hiển thị `typeFusion == 11` cho BT4 và giữ nguyên `10` cho Gogeta.
 4. **Cập nhật Xmap Sprint 5 (`195 ↔ 196`)** trong `GameProject/DragonBoy/Assets/Resources/TextData/`:
@@ -242,17 +248,19 @@ Phòng TN & Bang Hội|Lab & Clan
 | Loại | Dải ID / Route | Ghi chú |
 |---|---|---|
 | `item_template` | **`1896–1904` (LIVE VPS — giữ nguyên: `1896–1898` Hộp VIP Day, `1899` Ngôi sao tinh tú, `1900` Ghost Rider, `1901` Capsule CT VIP, `1902` Hộp Quà Thiên Sứ, `1903` Thỏi Vàng NRJ, `1904` Giáp tập luyện cấp 6)**, `1905–1920` (BP/Retention/Badges), `1921–1929` (Chợ Đen/Pet 2.0), `1930–1932` (BT4), `1940–1959` (ĐTS), `1960` (Đá `+10`), `1964–1979` (Codex/Pity/WB/Trivia), `1980–1983` (Newbie/Mentor), `1984–1989` (VIP/GiftCode), **`1990, 1991, 1993` (S5 remapped từ `1896–1898`: CT Future Gohan, CT Vegeta Giáp Đen, Bình Oxy)**, **`1994–1997` (S6 remapped từ `1901–1904`: Rương Hộ Chiếu I/II/VIP, Thẻ +250 XP Hộ Chiếu)** *(giữ nguyên `1992`, `1999`)* | Tất cả `power_require` của ĐTS `1940–1954` đã clamp `2_000_000_000` (an toàn `int32`). |
-| `item_option_template` | `251–254` (Set THD), `255` (Afterimage), `39 / 172 / 188–190` (Pet 2.0 / Ascension) | Trần cứng `0..255`. |
+| `item_option_template` | `251–254` (Set THD), **`255` (Afterimage — tạm tắt trên BE do trần `readUnsignedByte()` `255` phần tử `0..254`)**, `39 / 172 / 188–190` (Pet 2.0 / Ascension) | **Trần thực `0..254` (255 dòng)** cho tới khi nâng `readShort()`. |
 | `data_badges` | `#10–11, #20–24` (S6, eff `231–237`), `#25–27, #29` (PvP/Clan, eff `238,239,241,244`), `#28` (CS5, eff `245`), `#30–34` (Codex, eff `246,248,249,252,254`), `#35–36` (Newbie/Mentor, eff `250–251`), `#37–40` (VIP, eff `201,202,204,205`) | Hiển thị qua `msg 24 sub 2` sẵn có. |
 | `map_template` | `167, 169–173` (Tháp Vô Tận — đã có file đĩa), `186–188` (Bang Chiến — chưa có file đĩa, giữ commented trong Xmap) | `tile_map_data/{193,195,196}` đã đồng bộ. |
 | `BossID` | `-970..-979` (Tháp), `-980..-986` (Guild Boss), `-987` (War Guardian), `-988..-992` (World Boss Co-Op) | Không đụng `-960..-963` cũ. |
 | `task_main_template` | `36–46` (`task_sub_template 166–218`) | BE giữ mặc định `MAX_ACTIVE_MAIN_TASK = 35` (clamp `28..45`). |
-| Route Web mới (`web @ 7969433`) | `/ho-chieu.php`, `/retention.php`, `/bang-hoi.php`, `/radar-boss.php`, `/admin/api_bi.php` | Đều tự ẩn trên navbar khi cờ `FEATURE_* = false`. |
+| Route Web mới (`web @ 9541d1b`) | `/ho-chieu.php`, `/retention.php`, `/bang-hoi.php`, `/radar-boss.php`, `/admin/api_bi.php` | Đều tự ẩn trên navbar khi cờ `FEATURE_* = false`. |
 
 ### C4. Checklist Nghiệm Thu FE (Unity & J2ME)
 
-- [ ] Verify Unity & J2ME tự tải lại dữ liệu sạch với **`vsData=14, vsMap=6, vsItem=18`** (`0` crash `readPart`/`readItem`). *(Cần đăng nhập live full để xác nhận tải RMS — BE local đã boot `183` map / `256` option / `39` badge sạch.)*
-- [ ] Verify hiển thị **Set Thần Hủy Diệt (`251–254`)**, không có hardcode option `> 255`.
+- [ ] Verify Unity & J2ME tự tải lại dữ liệu sạch với **`vsData=14, vsMap=6, vsItem=19`** (`NRitem0` nạp đủ **`255` option `0..254`**, `0` crash `readPart`/`readItem`/treo `"Xin chờ"`).
+- [ ] Thêm guard `optionId >= 0 && optionId < iOptionTemplates.Length` trên **Unity & J2ME**; lên kế hoạch nâng `readShort()` nếu muốn mở lại `option 255` (*Dư ảnh*).
+- [ ] Verify mở **`SHOP_CHI_CHI`** (21 món: `1710` hiện icon thay vì khung trống, `1869` Giáp cấp 5 hiện `Giáp+20000` & `60 phút`, `1903` là `TYPE=27`).
+- [ ] Verify hiển thị **Set Thần Hủy Diệt (`251–254`)**, không có hardcode option `> 254`.
 - [x] Verify hợp thể **BT4 dùng `typeFusion == 11`** (`Char.cs`, `567bc7578`, giữ nguyên `10` cho Gogeta).
 - [x] Cập nhật Xmap Sprint 5 (`195 ↔ 196` + nhóm `Tháp Vô Tận 167, 169–173`, `567bc7578`). *(Fallback nhãn `"(Map 195)"` trong `XmapController.cs` sẽ làm thêm nếu Admin cần tắt `FEATURE_NEW_MAPS_193_200`.)*
 - [x] Viết `Mod/Cmd120ExtHandler.cs` trên Unity theo **đúng luồng đăng ký `sub 4/5/6`** ở mục C2; nối `P2ExpansionHooks` (Oxy HUD, BP/Quest badge + toast, Endless Tower HUD `240s`) (`567bc7578`).
@@ -260,5 +268,5 @@ Phòng TN & Bang Hội|Lab & Clan
 - [ ] Build & smoke test Win64 / Android / iOS / J2ME (`0` exception trong `Player.log`) trước khi bật lần lượt từng cờ trên VPS. *(Đã pass Win64 Dev `567bc7578`, `UNITY_EXIT=0`, `0` lỗi `Player.log`.)*
 
 > **Lưu ý Bug BE phát hiện khi compile & migrate local `61b1cf9fb` (25/12/2026):**
-> 1. **`src/database/HistoryTransactionDAO.java:87`** lỗi compile duy nhất trên JDK 17: truyền `3L * 24 * 60 * 60 * 1000` (`long`) vào `TimeUtil.getTimeBeforeCurrent(int, String)` → cần sửa **`3L` → `3`** (hoặc đổi tham số `TimeUtil` sang `long`).
+> 1. ~~`src/database/HistoryTransactionDAO.java:87`~~ — **ĐÃ VÁ (`7d7e24cdf`)**: đổi `3L * 24 * 60 * 60 * 1000` → `3 * 24 * 60 * 60 * 1000` (`int`).
 > 2. **Thứ tự SQL trên DB chưa có `web_event_state`:** phải chạy `scripts/event_npc_and_guides_patch.sql` trước `scripts/phase0_db_repair.sql` (nếu không báo `ERROR 1146: Table 'nro.web_event_state' doesn't exist` ở dòng `199`).

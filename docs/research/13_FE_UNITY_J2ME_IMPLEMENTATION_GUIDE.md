@@ -1,8 +1,8 @@
 # 13 — Cẩm Nang Triển Khai FE (`origin/client-unity` & `origin/client-j2me`) — Sprints 6–9
 
-> **Phiên bản:** 25/12/2026 (đã đồng bộ full rollout M1–M4) · **Base nhánh FE:** `origin/client-unity @ e4b0f75c3+` · `origin/client-j2me @ 6a6a2bf6b+`
-> **Khớp BE `main @ a74fd1d6f` & `web @ 7969433`:** `DataGame.java` (**`vsData=14`, `vsMap=6`, `vsSkill=1`, `vsItem=18`, `vsRes=1`**) · `ConstPlayer.HOP_THE_PORATA4 = 11` · `Whis.java:35` (`230`) · `src/server/Controller.java:700-733` · `src/server/ServerManager.java:404-556` · `src/server/Manager.java:244-288`
-> **Trạng thái Backend:** Phase 0 hotfixes (`ee0d9fd0c`), Sprint 6 (`072dbd954`), Sprint 7 (`41b548103`), Sprint 8–9 + Telemetry BI (`a74fd1d6f`) **đã merge đủ trên `origin/main`**. Toàn bộ **28 cờ mới `FEATURE_*` Sprint 6–9 mặc định `false`**; toàn bộ 6 SQL script đã nằm trong `scripts/`.
+> **Phiên bản:** 25/12/2026 (đã đồng bộ full rollout M1–M4 + gộp VPS + fix `SHOP_CHI_CHI` / `vsItem=19`) · **Base nhánh FE:** `origin/client-unity @ 8dc59cbaa+` · `origin/client-j2me @ 6a6a2bf6b+`
+> **Khớp BE `main @ 43c476071` & `web @ 9541d1b`:** `DataGame.java` (**`vsData=14`, `vsMap=6`, `vsSkill=1`, `vsItem=19`, `vsRes=1`**) · `ItemData.java:26` (**cap `255` mục = ID `0..254`**) · `ConstPlayer.HOP_THE_PORATA4 = 11` · `Whis.java:35` (`230`) · `src/server/Controller.java:700-733` · `src/server/ServerManager.java:404-556` · `src/server/Manager.java:244-288`
+> **Trạng thái Backend:** Phase 0 hotfixes (`ee0d9fd0c`), Sprint 6 (`072dbd954`), Sprint 7 (`41b548103`), Sprint 8–9 + Telemetry BI (`a74fd1d6f`), gộp VPS + dời ID `1990/1991/1993–1997` (`b862dce9a`), và vá `SHOP_CHI_CHI` / 8 hộp quà VPS / `ItemData` `0..254` / `vsItem=19` (`43c476071`) **đã merge đủ trên `origin/main`**. Toàn bộ **28 cờ mới `FEATURE_*` Sprint 6–9 mặc định `false`**; toàn bộ SQL script đã nằm trong `scripts/`.
 > **Phạm vi:** Hướng dẫn copy-paste cho lập trình viên FE triển khai Sprints 6–9 mà không làm gãy tương thích ngược với Client cũ (`capBits = 0`). Mọi tài liệu gốc: [`00_MASTER_FEATURE_ROADMAP_2026.md`](00_MASTER_FEATURE_ROADMAP_2026.md), [`01_`](01_ENDGAME_CLAN_TOWER_PVP_SPEC.md), [`04_`](04_WEB_LIVEOPS_BATTLEPASS_PROTOCOL_SPEC.md), [`05_`](05_COMPETITIVE_RETENTION_AND_CODEX_SPEC.md), [`08_`](08_PROTOCOL_CMD120_LONG_ANTICHEAT_SPEC.md), [`FE_CLIENT_UNITY_PLAN.md`](../FE_CLIENT_UNITY_PLAN.md), [`FE_SYNC_SPRINT5_PLAN.md`](../FE_SYNC_SPRINT5_PLAN.md).
 
 ---
@@ -12,13 +12,13 @@
 | Hạng mục | Unity `e4b0f75c3` | J2ME `6a6a2bf6b` | Ghi chú kiểm chứng (đồng bộ `main @ a74fd1d6f`) |
 |---|---|---|---|
 | `readUnsignedByte()` mob/npc/map | ✅ (`f21f3f3a6`) | ✅ (`6a6a2bf6b`) | Trần BE **`DataGame.java` = `<= 255`** (`writeByte`) |
-| `Option 255` Afterimage (`0/1/2/3`) | ✅ (`8a28795f0+`) | Không (skip để tiết kiệm RAM) | Tự hoạt động ngay trên `1990–1991` (remapped từ `1896–1897`) & cải trang rơi Boss |
+| `Option 255` Afterimage (`0/1/2/3`) | ✅ (`8a28795f0+`) | Không (skip để tiết kiệm RAM) | ⚠️ **BE tạm tắt trên 4 Boss expansion (`43c476071`)** — do `readUnsignedByte()` giới hạn `iOptionTemplates` tối đa `255` mục (**`0..254`**); cần nâng `readShort()` đồng bộ BE/FE nếu muốn bật lại |
 | `Option 72 == 10` viền phát sáng `+10` | ✅ (`120d7d326`) | Màu mặc định | Đá `+10` = item `1960` (`FEATURE_UPGRADE_PLUS_10`) |
 | `data_badges` `msg 24 sub 2` | ✅ (`1bb63428b`) | ✅ cơ bản | ✅ **BE ĐÃ vá `Whis.java:35`: `217 → 230` (`ee0d9fd0c`)** |
 | `tile_map_data/{193,195,196}` trên `New/` | ✅ | ✅ | ✅ **BE ĐÃ đồng bộ SHA-256 trùng khớp (`ee0d9fd0c`)** |
-| `Set Thần Hủy Diệt` (`opt 251–254`) | Cần kiểm thử hiển thị | Cần kiểm thử hiển thị | ✅ **BE live (`fe60c5e3f`); trần cứng `0..255` (KHÔNG dùng `256–259`)** |
-| Porata 4 (`HOP_THE_PORATA4`) | **Phải dùng `11`** | **Phải dùng `11`** | ✅ **BE chốt `ConstPlayer.HOP_THE_PORATA4 = 11` (`10` là `HOP_THE_GOGETA`!)** |
-| `DataGame` version bump (`14 / 6 / 18`) | Kiểm tra auto-reload RMS | Kiểm tra auto-reload RMS | ✅ **BE đã bump `vsData=14, vsMap=6, vsItem=18` (`a74fd1d6f`)** |
+| `Set Thần Hủy Diệt` (`opt 251–254`) | Cần kiểm thử hiển thị | Cần kiểm thử hiển thị | ✅ **BE live (`fe60c5e3f`); trần THỰC `0..254` (tối đa `255` dòng `ItemOptionTemplate`!)** |
+| Porata 4 (`HOP_THE_PORATA4`) | ✅ (`567bc7578`) | **Phải dùng `11`** | ✅ **BE chốt `ConstPlayer.HOP_THE_PORATA4 = 11` (`10` là `HOP_THE_GOGETA`!)** |
+| `DataGame` version bump (`14 / 6 / 19`) | Kiểm tra auto-reload RMS | Kiểm tra auto-reload RMS | ✅ **BE đã bump `vsData=14, vsMap=6, vsItem=19` (`43c476071`) + cap `ItemData.java:26` `<=255`** |
 | `P2ExpansionHooks` (Oxy local, `bodyScale=0.72` map `194–200`, arrow) | ✅ (`aa96a04b2`, `f21f3f3a6`) | Không | Sprints 6–9 nối sync server qua `cmd 120 sub 4` (BE đã LIVE sau cờ `FEATURE_CMD120_EXT=false`) |
 | Xmap `193 / 197 / 200` (`e4b0f75c3`) | ✅ (`minCap=256`) | N/A | Cần bổ sung **`195 ↔ 196`**, **`167, 169–173`**, **`186–188`** |
 | Bug Map `143` double-escape | BE đã vá | BE đã vá | Đã sửa tại `fix_maps_166_and_npc_positions.sql` & `nro_dev_latest.sql` |
