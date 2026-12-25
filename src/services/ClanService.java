@@ -887,14 +887,17 @@ public class ClanService {
     private void removeClanPlayer(int plId) {
         PreparedStatement ps = null;
         try (Connection con = LocalManager.getConnection();) {
-            ps = con.prepareStatement("update player set clan_id = -1 where id = " + plId);
+            ps = con.prepareStatement("update player set clan_id = -1 where id = ?");
+            ps.setInt(1, plId);
             ps.executeUpdate();
             ps.close();
         } catch (Exception ex) {
-            removeClanPlayer(plId);
+            Logger.logException(ClanService.class, ex, "removeClanPlayer");
         } finally {
             try {
-                ps.close();
+                if (ps != null) {
+                    ps.close();
+                }
             } catch (Exception e) {
             }
         }

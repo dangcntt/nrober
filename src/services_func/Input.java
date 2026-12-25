@@ -102,31 +102,76 @@ public class Input {
             }
             switch (player.idMark.getTypeInput()) {
                 case BOTITEM -> {
-                    int slot = Integer.parseInt(text[0]);
-                    int idBan = Integer.parseInt(text[1]);
-                    int idTraoDoi = Integer.parseInt(text[2]);
-                    int slot_TraoDoi = Integer.parseInt(text[3]);
-                    BotGiaoDich bs = new BotGiaoDich(idBan, idTraoDoi, slot_TraoDoi);
-                    new Thread(() -> {
-                        NewBot.gI().runBot(1, bs, slot);
-                    }).start();
+                    if (!player.isAdmin()) {
+                        Service.gI().sendThongBao(player, "Không có quyền thực hiện!");
+                        break;
+                    }
+                    if (text.length < 4) {
+                        Service.gI().sendThongBao(player, "Dữ liệu nhập không hợp lệ!");
+                        break;
+                    }
+                    try {
+                        int slot = Math.max(1, Math.min(Integer.parseInt(text[0]), 50));
+                        int idBan = Integer.parseInt(text[1]);
+                        int idTraoDoi = Integer.parseInt(text[2]);
+                        int slot_TraoDoi = Integer.parseInt(text[3]);
+                        BotGiaoDich bs = new BotGiaoDich(idBan, idTraoDoi, slot_TraoDoi);
+                        new Thread(() -> {
+                            NewBot.gI().runBot(1, bs, slot);
+                        }).start();
+                    } catch (NumberFormatException e) {
+                        Service.gI().sendThongBao(player, "Số lượng không hợp lệ!");
+                    }
                 }
                 case BOTBOSS -> {
-                    int slot = Integer.parseInt(text[0]);
-                    new Thread(() -> {
-                        NewBot.gI().runBot(2, null, slot);
-                    }).start();
+                    if (!player.isAdmin()) {
+                        Service.gI().sendThongBao(player, "Không có quyền thực hiện!");
+                        break;
+                    }
+                    if (text.length < 1) {
+                        Service.gI().sendThongBao(player, "Dữ liệu nhập không hợp lệ!");
+                        break;
+                    }
+                    try {
+                        int slot = Math.max(1, Math.min(Integer.parseInt(text[0]), 50));
+                        new Thread(() -> {
+                            NewBot.gI().runBot(2, null, slot);
+                        }).start();
+                    } catch (NumberFormatException e) {
+                        Service.gI().sendThongBao(player, "Số lượng không hợp lệ!");
+                    }
                 }
                 case BOTQUAI -> {
-                    int slot = Integer.parseInt(text[0]);
-                    new Thread(() -> {
-                        NewBot.gI().runBot(0, null, slot);
-                    }).start();
+                    if (!player.isAdmin()) {
+                        Service.gI().sendThongBao(player, "Không có quyền thực hiện!");
+                        break;
+                    }
+                    if (text.length < 1) {
+                        Service.gI().sendThongBao(player, "Dữ liệu nhập không hợp lệ!");
+                        break;
+                    }
+                    try {
+                        int slot = Math.max(1, Math.min(Integer.parseInt(text[0]), 50));
+                        new Thread(() -> {
+                            NewBot.gI().runBot(0, null, slot);
+                        }).start();
+                    } catch (NumberFormatException e) {
+                        Service.gI().sendThongBao(player, "Số lượng không hợp lệ!");
+                    }
                 }
                 case BOTATTACKPLAYER -> {
+                    if (!player.isAdmin()) {
+                        Service.gI().sendThongBao(player, "Không có quyền thực hiện!");
+                        break;
+                    }
+                    if (text.length < 1) {
+                        Service.gI().sendThongBao(player, "Dữ liệu nhập không hợp lệ!");
+                        break;
+                    }
                     try {
                         int slot = Integer.parseInt(text[0]);
-                        if (slot >= 0 && slot < BotManager.gI().bot.size()) {
+                        int maxBot = Math.min(BotManager.gI().bot.size(), 50);
+                        if (slot >= 0 && slot < maxBot) {
                             Bot bot = BotManager.gI().bot.get(slot);
                             if (bot instanceof BotAttackplayer) {
                                 // Nếu muốn chạy trong thread riêng (không bắt buộc)
@@ -137,14 +182,27 @@ public class Input {
                                     }
                                 }).start();
                             }
+                        } else {
+                            Service.gI().sendThongBao(player, "Vị trí bot không hợp lệ!");
                         }
                     } catch (NumberFormatException e) {
+                        Service.gI().sendThongBao(player, "Số lượng không hợp lệ!");
                     }
                 }
 
                 case TRADE_GOLD -> {
-                    int cuantity1 = Integer.parseInt(text[0]);
-                    if (!player.getSession().actived) {
+                    if (text.length < 1) {
+                        Service.gI().sendThongBao(player, "Dữ liệu nhập không hợp lệ!");
+                        break;
+                    }
+                    int cuantity1;
+                    try {
+                        cuantity1 = Integer.parseInt(text[0]);
+                    } catch (NumberFormatException e) {
+                        Service.gI().sendThongBao(player, "Số tiền không hợp lệ!");
+                        break;
+                    }
+                    if (player.getSession() == null || !player.getSession().actived) {
                         Service.gI().sendThongBao(player, "Vui lòng kích hoạt tài khoản!");
                         break;
                     }
@@ -152,10 +210,17 @@ public class Input {
                         Service.gI().sendThongBao(player, "Tối thiểu 10.000Đ và tối đa 5.000.000Đ");
                         break;
                     }
+                    if (InventoryService.gI().getCountEmptyBag(player) < 2) {
+                        Service.gI().sendThongBao(player, "Hành trang cần ít nhất 2 ô trống!");
+                        break;
+                    }
                     if (player.getSession().vnd < cuantity1) {
                         Service.gI().sendThongBao(player, "Số dư không đủ, vui lòng nạp thêm");
                     } else {
-                        PlayerDAO.subvnd(player, cuantity1);
+                        if (!PlayerDAO.subvnd(player, cuantity1)) {
+                            Service.gI().sendThongBao(player, "Trừ số dư thất bại, vui lòng thử lại!");
+                            break;
+                        }
 
                         int soLuongThoiVang = (cuantity1 / 1000) * 4;
                         Item item457 = ItemService.gI().createNewItem((short) 457, soLuongThoiVang);
@@ -179,17 +244,38 @@ public class Input {
                 }
 
                 case TRADE_GEM -> {
-                    int quantity = Integer.parseInt(text[0]);
+                    if (text.length < 1) {
+                        Service.gI().sendThongBao(player, "Dữ liệu nhập không hợp lệ!");
+                        break;
+                    }
+                    int quantity;
+                    try {
+                        quantity = Integer.parseInt(text[0]);
+                    } catch (NumberFormatException e) {
+                        Service.gI().sendThongBao(player, "Số tiền không hợp lệ!");
+                        break;
+                    }
+                    if (player.getSession() == null || !player.getSession().actived) {
+                        Service.gI().sendThongBao(player, "Vui lòng kích hoạt tài khoản!");
+                        break;
+                    }
                     if (quantity < 10000 || quantity > 5_000_000) {
                         Service.gI().sendThongBao(player, "Tối thiểu 10.000Đ và tối đa 5.000.000Đ");
+                        break;
+                    }
+                    if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+                        Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
                         break;
                     }
                     if (player.getSession().vnd < quantity) {
                         Service.gI().sendThongBao(player, "Số dư không đủ, vui lòng nạp thêm");
                     } else {
-                        PlayerDAO.subvnd(player, quantity);
+                        if (!PlayerDAO.subvnd(player, quantity)) {
+                            Service.gI().sendThongBao(player, "Trừ số dư thất bại, vui lòng thử lại!");
+                            break;
+                        }
 
-                        player.inventory.gem += quantity;
+                        player.inventory.gem = (int) Math.min((long) player.inventory.gem + quantity, (long) Integer.MAX_VALUE);
                         Service.gI().sendMoney(player);
 
                         int soLuongVe = (quantity / 10000) * 10;
@@ -282,26 +368,39 @@ public class Input {
                     }
                 }
                 case GIVE_IT -> {
-                    String name = text[0];
-                    int id = Integer.parseInt(text[1]);
-                    int op = Integer.parseInt(text[2]);
-                    int pr = Integer.parseInt(text[3]);
-                    int q = Integer.parseInt(text[4]);
+                    if (!player.isAdmin()) {
+                        Service.gI().sendThongBao(player, "Không có quyền thực hiện!");
+                        break;
+                    }
+                    if (text.length < 5) {
+                        Service.gI().sendThongBao(player, "Dữ liệu nhập không hợp lệ!");
+                        break;
+                    }
+                    try {
+                        String name = text[0];
+                        int id = Integer.parseInt(text[1]);
+                        int op = Integer.parseInt(text[2]);
+                        int pr = Integer.parseInt(text[3]);
+                        int q = Integer.parseInt(text[4]);
 
-                    if (Client.gI().getPlayer(name) != null) {
-                        Item item = ItemService.gI().createNewItem(((short) id));
-                        List<Item.ItemOption> ops = ItemService.gI().getListOptionItemShop((short) id);
-                        if (!ops.isEmpty()) {
-                            item.itemOptions = ops;
+                        Player target = Client.gI().getPlayer(name);
+                        if (target != null) {
+                            Item item = ItemService.gI().createNewItem(((short) id));
+                            List<Item.ItemOption> ops = ItemService.gI().getListOptionItemShop((short) id);
+                            if (!ops.isEmpty()) {
+                                item.itemOptions = ops;
+                            }
+                            item.quantity = q;
+                            item.itemOptions.add(new Item.ItemOption(op, pr));
+                            InventoryService.gI().addItemBag(target, item);
+                            InventoryService.gI().sendItemBags(target);
+                            Service.gI().sendThongBao(target, "Nhận " + item.template.name + " từ " + player.name);
+
+                        } else {
+                            Service.gI().sendThongBao(player, "Không online");
                         }
-                        item.quantity = q;
-                        item.itemOptions.add(new Item.ItemOption(op, pr));
-                        InventoryService.gI().addItemBag(Client.gI().getPlayer(name), item);
-                        InventoryService.gI().sendItemBags(Client.gI().getPlayer(name));
-                        Service.gI().sendThongBao(Client.gI().getPlayer(name), "Nhận " + item.template.name + " từ " + player.name);
-
-                    } else {
-                        Service.gI().sendThongBao(player, "Không online");
+                    } catch (NumberFormatException e) {
+                        Service.gI().sendThongBao(player, "Dữ liệu số không hợp lệ!");
                     }
                 }
                 case GET_IT -> {

@@ -2233,9 +2233,7 @@ public class UseItem {
             newItem.itemOptions.add(new ItemOption(210, 4));  // May mắn
 
             int randomOption = (int) (Math.random() * 100);
-            if (randomOption < 0.5) {
-                newItem.itemOptions.add(new ItemOption(93, 0));
-            } else {
+            if (randomOption >= 0.5) {
                 newItem.itemOptions.add(new ItemOption(93, 3));
             }
 
@@ -2265,9 +2263,7 @@ public class UseItem {
             newItem.itemOptions.add(new ItemOption(210, 2));  // May mắn
 
             int randomOption = (int) (Math.random() * 100);
-            if (randomOption < 0.5) {
-                newItem.itemOptions.add(new ItemOption(93, 0));
-            } else {
+            if (randomOption >= 0.5) {
                 newItem.itemOptions.add(new ItemOption(93, 3));
             }
 
@@ -2335,9 +2331,7 @@ public class UseItem {
             newItem.itemOptions.add(new ItemOption(210, 4));  // May mắn
 
             int randomOption = (int) (Math.random() * 100);
-            if (randomOption < 0.5) {
-                newItem.itemOptions.add(new ItemOption(93, 0));
-            } else {
+            if (randomOption >= 0.5) {
                 newItem.itemOptions.add(new ItemOption(93, 3));
             }
 

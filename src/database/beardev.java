@@ -123,7 +123,7 @@ public class beardev {
                                 player.point_maydam = rs.getInt("point_maydam");
                                 player.total_damage_maydam = rs.getLong("total_damage_maydam");
                                 player.isNewMember = !Util.isTimeDifferenceGreaterThanNDays(createTime, 35);
-                                LocalManager.executeUpdate("update account set last_time_login = '" + new Timestamp(System.currentTimeMillis()) + "', ip_address = '" + session.ipAddress + "' where id = " + session.userId);
+                                LocalManager.executeUpdate("update account set last_time_login = ?, ip_address = ? where id = ?", new Timestamp(System.currentTimeMillis()), session.ipAddress, session.userId);
                             }
                         }
                     }

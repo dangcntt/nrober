@@ -3,6 +3,7 @@ package services;
 import managers.GiftCodeManager;
 import player_system.GiftCode;
 import item.Item;
+import java.util.ArrayList;
 import java.util.Set;
 import player.Player;
 import map.service.NpcService;
@@ -70,12 +71,12 @@ public class GiftCodeService {
                                 if (itemGift.template.id == 457) {
                                     itemGift.itemOptions.add(new Item.ItemOption(30, 0));
                                 } else {
-                                    itemGift.itemOptions = giftcode.option.get(key);
+                                    itemGift.itemOptions = cloneOptions(giftcode.option.get(key));
                                     itemGift.quantity = quantity;
                                     InventoryService.gI().addItemBag(player, itemGift);
                                 }
                             } else {
-                                itemGift.itemOptions = giftcode.option.get(key);
+                                itemGift.itemOptions = cloneOptions(giftcode.option.get(key));
                                 itemGift.quantity = quantity;
                                 InventoryService.gI().addItemBag(player, itemGift);
                             }
@@ -87,6 +88,18 @@ public class GiftCodeService {
             InventoryService.gI().sendItemBags(player);
             NpcService.gI().createTutorial(player, 1139, textGift);
         }
+    }
+
+    private ArrayList<Item.ItemOption> cloneOptions(ArrayList<Item.ItemOption> source) {
+        ArrayList<Item.ItemOption> cloned = new ArrayList<>();
+        if (source != null) {
+            for (Item.ItemOption opt : source) {
+                if (opt != null && opt.optionTemplate != null) {
+                    cloned.add(new Item.ItemOption(opt.optionTemplate.id, opt.param));
+                }
+            }
+        }
+        return cloned;
     }
 
 }

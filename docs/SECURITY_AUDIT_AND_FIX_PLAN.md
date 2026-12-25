@@ -2,7 +2,7 @@
 
 > **Ngày quét:** 24/12/2026  
 > **Phạm vi:** `599` file Java (`src/`) + `32` file PHP (`web/`) — **đối chiếu trên `origin/main` @ `be9f179dd` & `origin/web` @ `2fab06a`**  
-> **Trạng thái:** `BACKLOG / CHỜ DUYỆT VÁ` *(chỉ ghi nhận báo cáo & kế hoạch — chưa sửa code nguồn)*  
+> **Trạng thái:** `ĐÃ VÁ XONG (CHỜ PUSH & BUILD VPS)` *(đã vá xong 16 file Java + 3 file PHP; chờ review/push & build kiểm thử trên VPS)*  
 > **Cam kết phạm vi:** Toàn bộ các mục dưới đây chỉ nằm ở BE Java & Web PHP (**0 chạm `Client/`**).
 
 ---
@@ -23,7 +23,7 @@
 
 | # | File & Dòng code | Mô tả lỗi | Hướng vá đề xuất |
 |---|---|---|---|
-| **P1-1** | `src/services_func/UseItem.java:2234, 2266, 2336` | 3 hàm `OpenHopQuaGokuDay`, `OpenHopQuaGokuDayVangNgoc`, `OpenHopQuaCadic` khi trúng tỉ lệ vĩnh viễn (`randomOption < 0.5`) lại gắn **`ItemOption(93, 0)`** → vật phẩm hết hạn **0 ngày** (tự biến mất ngay lập tức). | Bỏ hẳn `option 93` khi trúng vĩnh viễn (ví dụ `!Util.isTrue(5, 100)` mới thêm `ItemOption(93, 3)`). |
+| **P1-1** | `src/services_func/UseItem.java:2236, 2266, 2334` *(sau vá)* | 3 hàm `OpenHopQuaGokuDay`, `OpenHopQuaGokuDayVangNgoc`, `OpenHopQuaCadic` khi trúng tỉ lệ vĩnh viễn (`randomOption < 0.5`) lại gắn **`ItemOption(93, 0)`** → vật phẩm hết hạn **0 ngày** (tự biến mất ngay lập tức). | Đã bỏ hẳn `option 93` khi trúng vĩnh viễn (`if (randomOption >= 0.5)` mới thêm `ItemOption(93, 3)`). Quét đệ quy toàn bộ `src/` xác nhận `0` còn sót `ItemOption(93, 0)` / `(93, 0)`. |
 | **P1-2** | `src/npc_list/Osin.java:225-226`<br>`src/services/EffectSkillService.java:450`<br>`src/models/ShenronEvent.java:176-177`<br>`src/boss_con_duong_ran_doc/CADICH.java:165`<br>`src/services/SkillService.java:678-709, 815` | Ép kiểu **`(int)`** lên `hpMax` / `mpMax` / `hp` khi gọi `setHp(...)`, `setMp(...)` hoặc tính hồi máu / Trị thương. Khi nhân vật/Boss có HP/KI vượt `2.147.483.647`, giá trị bị **tràn âm** gây chết oan hoặc tự trừ máu khi bơm máu. | Bỏ `(int)` trên các lời gọi `setHp`/`setMp` (vì `NPoint.setHp(long)` đã nhận `long`); tính toán phần trăm hồi máu trên `long` trước khi gán. |
 
 ---
@@ -32,7 +32,7 @@
 
 | # | File & Dòng code | Mô tả | Hướng vá đề xuất |
 |---|---|---|---|
-| **P2-1** | `web/admin/api_data.php`<br>`web/admin/api_ops.php` | 2 file module được `require` từ `api.php` nhưng chưa có guard chặn gọi trực tiếp qua HTTP. | Thêm `if (!defined('APP_INIT')) { http_response_code(403); exit('Forbidden'); }` ở đầu file (đảm bảo `api.php` đã `define('APP_INIT', true)` trước khi `require`). |
+| **P2-1** | `web/admin/api.php`<br>`web/admin/api_data.php`<br>`web/admin/api_ops.php` | 2 file module được `require` từ `api.php` nhưng chưa có guard chặn gọi trực tiếp qua HTTP. | Đã đảm bảo `api.php` `define('APP_INIT', true)` trước khi `require_once` và thêm guard `if (!defined('APP_INIT')) { http_response_code(403); exit('Forbidden'); }` ở đầu `api_data.php` & `api_ops.php`. |
 | **P2-2** | `src/database/beardev.java:126`<br>`src/database/SuperRankDAO.java:158, 190`<br>`src/services/ClanService.java:890` | Còn 4 chỗ nối chuỗi SQL trực tiếp bằng toán tử `+` thay vì tham số `?`. | Chuyển sang `PreparedStatement` tham số `?` đồng bộ chuẩn repo. |
 
 ---
@@ -49,18 +49,18 @@
 
 ---
 
-## 5. Checklist Kế Hoạch Vá (11 File Java + 2 File PHP)
+## 5. Checklist Kế Hoạch Vá (16 File Java + 3 File PHP)
 
 ### Đợt 1 — P0 (Ưu tiên vá ngay trước khi mở rộng người chơi)
-- [ ] `src/services_func/Input.java` — Khóa `isAdmin()` cho `GIVE_IT` + `BOT*`; kiểm tra `subvnd`, `actived`, ô trống & trần `gem` ở `TRADE_GOLD` / `TRADE_GEM`.
-- [ ] `src/services_func/Trade.java` — Thêm `accept1`/`accept2`, `synchronized`, cờ `finished`, re-validate vàng/online/zone.
-- [ ] `src/shop_ky_gui/ConsignShopService.java` — `synchronized` lock chung cho mua/hủy/đăng ký gửi + check ô trống trước khi trừ tiền.
-- [ ] `src/managers/GiftCodeManager.java` & `src/services/GiftCodeService.java` — `synchronized` `checkUseGiftCode`, clone `ItemOption`, guard `listGiftCode.isEmpty()`.
+- [x] `src/services_func/Input.java` — Khóa `isAdmin()` cho `GIVE_IT` + `BOT*` (kèm clamp `slot` 1..50, guard `text.length`/`NumberFormatException`); kiểm tra `subvnd`, `actived`, ô trống & trần `gem` ở `TRADE_GOLD` / `TRADE_GEM`.
+- [x] `src/services_func/Trade.java` (+ 2 file caller `src/services_func/TransactionService.java:163`, `src/Bot/BotGiaoDich.java:89`) — Thêm `accept1`/`accept2`, `synchronized`, cờ `finished`, re-validate vàng/online/zone; cập nhật cả 2 caller sang `acceptTrade(Player)`.
+- [x] `src/shop_ky_gui/ConsignShopService.java` — `synchronized (ConsignShopManager.gI())` cho mua/hủy/đăng ký gửi + check ô trống trước khi trừ tiền + remove-before-grant & trần `gem`.
+- [x] `src/managers/GiftCodeManager.java` & `src/services/GiftCodeService.java` — `synchronized` `checkUseGiftCode` & `checkInfomationGiftCode`, clone `ItemOption` (null-safe), guard `listGiftCode.isEmpty()`.
 
 ### Đợt 2 — P1 (Chống hỏng đồ & tràn số)
-- [ ] `src/services_func/UseItem.java` — Fix 3 dòng `ItemOption(93, 0)` ở `OpenHopQuaGokuDay`, `OpenHopQuaGokuDayVangNgoc`, `OpenHopQuaCadic`.
-- [ ] `src/npc_list/Osin.java`, `src/services/EffectSkillService.java`, `src/models/ShenronEvent.java`, `src/boss_con_duong_ran_doc/CADICH.java`, `src/services/SkillService.java` — Bỏ ép `(int)` trên `hpMax`/`mpMax`/`setHp`/`setMp`.
+- [x] `src/services_func/UseItem.java` — Fix 3 chỗ `ItemOption(93, 0)` ở `OpenHopQuaGokuDay`, `OpenHopQuaGokuDayVangNgoc`, `OpenHopQuaCadic` (0 còn sót toàn `src/`).
+- [x] `src/npc_list/Osin.java`, `src/services/EffectSkillService.java` *(gồm cả `L234`)*, `src/models/ShenronEvent.java`, `src/boss_con_duong_ran_doc/CADICH.java`, `src/services/SkillService.java` — Bỏ ép `(int)` trên `hpMax`/`mpMax`/`setHp`/`setMp` và nâng phép tính HP/KI lên `long`.
 
 ### Đợt 3 — P2 (Gia cố & chuẩn hóa)
-- [ ] `web/admin/api_data.php` & `web/admin/api_ops.php` — Guard `APP_INIT` 403.
-- [ ] `src/database/beardev.java`, `src/database/SuperRankDAO.java`, `src/services/ClanService.java` — Tham số hóa `?` cho 4 câu SQL.
+- [x] `web/admin/api.php`, `web/admin/api_data.php` & `web/admin/api_ops.php` — `api.php` define `APP_INIT` trước `require_once`; `api_data.php` & `api_ops.php` guard `APP_INIT` trả 403.
+- [x] `src/database/beardev.java`, `src/database/SuperRankDAO.java`, `src/services/ClanService.java` — Tham số hóa `?` cho 4 câu SQL.

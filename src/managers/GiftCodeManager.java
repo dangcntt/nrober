@@ -21,7 +21,7 @@ public class GiftCodeManager {
         return instance;
     }
 
-    public GiftCode checkUseGiftCode(Player player, String code) {
+    public synchronized GiftCode checkUseGiftCode(Player player, String code) {
         for (GiftCode giftCode : listGiftCode) {
             if (giftCode.code.equals(code)) {
                 if (giftCode.countLeft <= 0) {
@@ -52,7 +52,11 @@ public class GiftCodeManager {
         }
     }
 
-    public void checkInfomationGiftCode(Player p) {
+    public synchronized void checkInfomationGiftCode(Player p) {
+        if (listGiftCode.isEmpty()) {
+            NpcService.gI().createTutorial(p, 5073, "Hiện chưa có Giftcode nào.");
+            return;
+        }
         StringBuilder sb = new StringBuilder();
         for (GiftCode giftCode : listGiftCode) {
             sb.append("Code: ").append(giftCode.code).append(", Số lượng còn lại: ").append(giftCode.countLeft).append("\b")

@@ -154,8 +154,9 @@ public class SuperRankDAO {
     }
 
     public static void loadData(Player player) {
+        LocalResultSet rs = null;
         try {
-            LocalResultSet rs = LocalManager.executeQuery("SELECT * FROM super_rank WHERE player_id = " + player.id);
+            rs = LocalManager.executeQuery("SELECT * FROM super_rank WHERE player_id = ?", player.id);
             if (rs.first()) {
                 player.superRank.rank = rs.getInt("rank");
                 player.superRank.lastPKTime = rs.getLong("last_pk_time");
@@ -182,28 +183,42 @@ public class SuperRankDAO {
                 player.superRank.lastPKTime = System.currentTimeMillis();
             }
         } catch (Exception e) {
+        } finally {
+            if (rs != null) {
+                rs.dispose();
+            }
         }
     }
 
     public static int getRank(int playerId) {
+        LocalResultSet rs = null;
         try {
-            LocalResultSet rs = LocalManager.executeQuery("SELECT rank FROM super_rank WHERE player_id = " + playerId);
+            rs = LocalManager.executeQuery("SELECT rank FROM super_rank WHERE player_id = ?", playerId);
             if (rs.first()) {
                 return rs.getInt("rank");
             }
         } catch (Exception e) {
+        } finally {
+            if (rs != null) {
+                rs.dispose();
+            }
         }
         return getCurrentHighestRank() + 1;
     }
 
     public static int getCurrentHighestRank() {
+        LocalResultSet rs = null;
         try {
-            LocalResultSet rs = LocalManager.executeQuery("SELECT rank FROM super_rank ORDER BY rank DESC LIMIT 1");
+            rs = LocalManager.executeQuery("SELECT rank FROM super_rank ORDER BY rank DESC LIMIT 1");
             if (rs.first()) {
                 return rs.getInt("rank");
             }
         } catch (Exception e) {
             Logger.logException(SuperRankDAO.class, e);
+        } finally {
+            if (rs != null) {
+                rs.dispose();
+            }
         }
         return 0;
     }
