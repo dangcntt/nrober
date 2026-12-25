@@ -121,7 +121,7 @@ public class Controller : IMessageHandler
 			switch (command)
 			{
 			case 120:
-				Mod.DynamicLinkManager.OnServerMessage(msg);
+				Mod.Cmd120ExtHandler.HandleMessage(msg);
 				break;
 			default:
 				if (command != -112)

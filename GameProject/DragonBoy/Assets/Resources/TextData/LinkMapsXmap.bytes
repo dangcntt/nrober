@@ -91,3 +91,9 @@
 	154 193 1 56 6
 # Lõi Hủy Diệt U6 (193) -> Hành tinh Bill (154) qua waypoint trái
 	193 154 0
+
+# Sprint 5: Địa Ngục & Lâu Đài Ma Vương (195 <-> 196)
+# Khi FEATURE_NEW_MAPS_193_200=true & FEATURE_MAPS_195_196=true:
+	0 195 1 60 2
+	154 195 1 56 7
+	195 154 0

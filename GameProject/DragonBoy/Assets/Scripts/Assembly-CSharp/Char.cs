@@ -6904,7 +6904,7 @@ public class Char : IMapObject
 				Service.gI().funsion(fusion);
 			EffecMn.addEff(new Effect(34, cx, cy + 12, 2, 1, -1));
 		}
-		if (fusion == 6)
+		if (fusion == 6 || fusion == 11)
 			EffecMn.addEff(new Effect(38, cx, cy + 12, 2, 1, -1));
 		if (me)
 		{

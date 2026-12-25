@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using Mod.Xmap;
 using UnityEngine;
@@ -6,13 +7,23 @@ using UnityEngine;
 namespace Mod
 {
     /// <summary>
-    /// Hooks cho giai đoạn P2 (Vũ Trụ 6 & Ma Giới):
+    /// Hooks cho giai đoạn P2 (Vũ Trụ 6 & Ma Giới) và cmd 120 sub 4/5/6 (Oxy, BP/Quest Toast & Badge, Tháp Vô Tận):
     /// - Mũi tên chỉ đường nhấp nháy tới Waypoint / mục tiêu.
-    /// - Thanh hơi thở (Oxy) dưới biển.
+    /// - Thanh hơi thở (Oxy) dưới biển (local preview hoặc server-driven qua sub 4).
+    /// - Pill HUD Tháp Vô Tận (sub 6) và Toast/Badge Hộ Chiếu - Nhiệm vụ ngày (sub 5).
     /// - Lệnh chat test nhanh trên local (p2scale, p2aura, p2shadow, p2badge, p2breath, p2arrow, p2reset, p2help).
     /// </summary>
     internal static class P2ExpansionHooks
     {
+        private struct HudToast
+        {
+            public string Title;
+            public string Body;
+            public short IconId;
+            public long ExpireAtMs;
+            public int DurationMs;
+        }
+
         internal static bool ForceShowNearestWaypoint;
         internal static bool ExplicitTargetActive;
         internal static int ExplicitTargetX;
@@ -22,6 +33,95 @@ namespace Mod
         internal static float BreathCurrent;
         internal static float BreathMax;
         internal static bool ManualBodyScaleOverride;
+
+        // Server-driven Oxy HUD (cmd 120 sub 4)
+        private static bool _oxyServerDriven;
+        private static bool _oxyActive;
+        private static int _oxyPct = 100;
+        private static int _oxyBuffTtlSec;
+        private static long _oxyBuffSyncAtMs;
+        private static bool _oxySafePlatform;
+        private static bool _oxySuffocating;
+        private static bool _oxyBuff1898;
+
+        // Server-driven Endless Tower HUD (cmd 120 sub 6)
+        private static bool _towerActive;
+        private static int _towerFloor;
+        private static int _towerTimerSec;
+        private static long _towerTimerSyncMs;
+        private static int _towerBossHpPct = -1;
+        private static byte _towerFlags;
+
+        // Server-driven BP / Quest Toast Queue (cmd 120 sub 5)
+        private static readonly Queue<HudToast> _toastQueue = new Queue<HudToast>(4);
+        private static bool _hasActiveToast;
+        private static HudToast _activeToast;
+
+        internal static void ResetServerHudState()
+        {
+            _oxyServerDriven = false;
+            _oxyActive = false;
+            _oxyPct = 100;
+            _oxyBuffTtlSec = 0;
+            _oxySafePlatform = false;
+            _oxySuffocating = false;
+            _oxyBuff1898 = false;
+
+            _towerActive = false;
+            _towerFloor = 0;
+            _towerTimerSec = 0;
+            _towerBossHpPct = -1;
+            _towerFlags = 0;
+
+            _toastQueue.Clear();
+            _hasActiveToast = false;
+        }
+
+        internal static void SyncOxyFromServer(bool active, int oxyPct, int buffTtlSec, byte flags)
+        {
+            _oxyServerDriven = true;
+            _oxyActive = active;
+            _oxyPct = Mathf.Clamp(oxyPct, 0, 100);
+            _oxyBuffTtlSec = Math.Max(0, buffTtlSec);
+            _oxyBuffSyncAtMs = mSystem.currentTimeMillis();
+            _oxySafePlatform = (flags & 0x01) != 0;
+            _oxySuffocating = (flags & 0x02) != 0;
+            _oxyBuff1898 = (flags & 0x04) != 0;
+            if (active)
+            {
+                BreathMax = 100f;
+                BreathCurrent = _oxyPct;
+            }
+            else
+            {
+                BreathMax = 0f;
+                BreathCurrent = 0f;
+            }
+        }
+
+        internal static void SyncTowerHud(bool active, int floor, int timerSec, int bossHpPct, byte flags)
+        {
+            _towerActive = active;
+            _towerFloor = Math.Max(0, floor);
+            _towerTimerSec = Math.Max(0, timerSec);
+            _towerTimerSyncMs = mSystem.currentTimeMillis();
+            _towerBossHpPct = bossHpPct;
+            _towerFlags = flags;
+        }
+
+        internal static void EnqueueToast(string title, string body, short iconId, int durationMs)
+        {
+            if (_toastQueue.Count >= 3)
+                _toastQueue.Dequeue();
+            _toastQueue.Enqueue(new HudToast
+            {
+                Title = title ?? string.Empty,
+                Body = body ?? string.Empty,
+                IconId = iconId,
+                DurationMs = durationMs > 500 ? durationMs : 3500,
+                ExpireAtMs = 0L
+            });
+        }
 
         internal static void OnMapLoaded(int mapId)
         {
@@ -33,8 +133,16 @@ namespace Mod
                 if (Char.myPetz() != null)
                     Char.myPetz().setBodyScale(targetScale);
             }
-            if (mapId != 197 && BreathMax > 0f)
-                SetBreath(0f, 0f);
+            if (mapId != 197)
+            {
+                _oxyActive = false;
+                if (BreathMax > 0f)
+                    SetBreath(0f, 0f);
+            }
+            if (mapId != 167 && (mapId < 169 || mapId > 173))
+                _towerActive = false;
+
+            Cmd120ExtHandler.OnMapLoaded(mapId);
         }
 
         internal static void SetGuidanceTarget(int worldX, int worldY, string label)
@@ -60,41 +168,185 @@ namespace Mod
         {
             if (g == null || GameCanvas.currentScreen != GameScr.instance)
                 return;
+            PaintTowerHud(g);
             PaintUnderwaterBreath(g);
+            PaintToastsAndBadge(g);
             PaintGuidanceArrow(g);
         }
 
         private static void PaintUnderwaterBreath(mGraphics g)
         {
-            if (BreathMax <= 0f)
+            if (_oxyServerDriven && !_oxyActive)
                 return;
-            float ratio = Mathf.Clamp01(BreathCurrent / BreathMax);
-            int barW = 110;
-            int barH = 10;
-            int bx = (GameCanvas.w - barW) / 2;
-            int by = 48;
+            if (BreathMax <= 0f && !_oxyServerDriven)
+                return;
 
-            g.setColor(0x0B1622, 0.78f);
+            float ratio = _oxyServerDriven
+                ? Mathf.Clamp01(_oxyPct / 100f)
+                : Mathf.Clamp01(BreathCurrent / Math.Max(1f, BreathMax));
+
+            int buffRemainSec = 0;
+            if (_oxyServerDriven && _oxyBuff1898 && _oxyBuffTtlSec > 0)
+            {
+                long elapsedSec = Math.Max(0L, (mSystem.currentTimeMillis() - _oxyBuffSyncAtMs) / 1000L);
+                buffRemainSec = Math.Max(0, _oxyBuffTtlSec - (int)elapsedSec);
+            }
+
+            int barW = 132;
+            int barH = 11;
+            int bx = (GameCanvas.w - barW) / 2;
+            int by = 50;
+
+            bool hasBuff = _oxyServerDriven && _oxyBuff1898 && buffRemainSec > 0;
+            int borderRgb = hasBuff ? 0x22C55E : 0x335577;
+
+            g.setColor(0x0B1622, 0.80f);
             g.fillRect(bx - 2, by - 2, barW + 4, barH + 4);
-            g.setColor(0x335577, 0.9f);
+            g.setColor(borderRgb, 0.95f);
             g.drawRect(bx - 2, by - 2, barW + 3, barH + 3);
 
             int fillRgb;
-            if (ratio > 0.5f)
-                fillRgb = 0x2CE6FF; // Cyan
-            else if (ratio > 0.25f)
-                fillRgb = 0xFFC845; // Amber
+            if (hasBuff)
+                fillRgb = 0x22C55E;
+            else if ((_oxyServerDriven && _oxySuffocating) || ratio < 0.2f)
+                fillRgb = ((GameCanvas.gameTick / 5) % 2 == 0) ? 0xEF4444 : 0xFF8C42;
+            else if (ratio <= 0.4f)
+                fillRgb = 0xFBBF24;
             else
-                fillRgb = ((GameCanvas.gameTick / 6) % 2 == 0) ? 0xFF4252 : 0xFF8C42; // Pulsing red
+                fillRgb = 0x38BDF8;
 
-            int fillW = (int)(barW * ratio);
+            int fillW = hasBuff ? barW : (int)(barW * ratio);
             if (fillW > 0)
             {
                 g.setColor(fillRgb, 0.95f);
                 g.fillRect(bx, by, fillW, barH);
             }
-            string txt = "Oxy: " + (int)Math.Round(ratio * 100f) + "%";
+
+            string txt;
+            if (hasBuff)
+            {
+                int mm = buffRemainSec / 60;
+                int ss = buffRemainSec % 60;
+                txt = "OXY ∞ " + mm + ":" + (ss < 10 ? "0" : "") + ss;
+            }
+            else
+            {
+                int pct = (int)Math.Round(ratio * 100f);
+                txt = (_oxyServerDriven && _oxySafePlatform) ? ("▲ Oxy: " + pct + "%") : ("Oxy: " + pct + "%");
+            }
             mFont.tahoma_7b_white.drawString(g, txt, bx + barW / 2, by - 11, mFont.CENTER);
+        }
+
+        private static void PaintTowerHud(mGraphics g)
+        {
+            if (!_towerActive)
+                return;
+
+            long elapsedSec = Math.Max(0L, (mSystem.currentTimeMillis() - _towerTimerSyncMs) / 1000L);
+            int remainSec = (_towerFlags & 0x02) != 0 ? _towerTimerSec : Math.Max(0, _towerTimerSec - (int)elapsedSec);
+            int mm = remainSec / 60;
+            int ss = remainSec % 60;
+
+            int pillW = 192;
+            int pillH = (_towerBossHpPct >= 0) ? 30 : 22;
+            int px = (GameCanvas.w - pillW) / 2;
+            int py = 30;
+
+            bool isLowTime = remainSec <= 30;
+            bool isBoss = (_towerFlags & 0x04) != 0 || _towerBossHpPct >= 0;
+
+            g.setColor(0x0B1622, 0.82f);
+            g.fillRect(px, py, pillW, pillH);
+            g.setColor(isLowTime ? 0xEF4444 : (isBoss ? 0xF59E0B : 0x38BDF8), 0.92f);
+            g.drawRect(px, py, pillW - 1, pillH - 1);
+
+            string title = "Tháp T" + _towerFloor + " · " + mm + ":" + (ss < 10 ? "0" : "") + ss;
+            if ((_towerFlags & 0x08) != 0)
+                title += " ✓";
+            else if (isBoss && _towerBossHpPct >= 0)
+                title += " · Boss " + _towerBossHpPct + "%";
+
+            mFont font = isLowTime ? mFont.tahoma_7b_yellow : mFont.tahoma_7b_white;
+            font.drawString(g, title, px + pillW / 2, py + 4, mFont.CENTER);
+
+            if (_towerBossHpPct >= 0)
+            {
+                int hpW = pillW - 16;
+                int hpX = px + 8;
+                int hpY = py + 20;
+                g.setColor(0x2A1215, 0.95f);
+                g.fillRect(hpX, hpY, hpW, 5);
+                int fw = (int)(hpW * Mathf.Clamp01(_towerBossHpPct / 100f));
+                if (fw > 0)
+                {
+                    g.setColor(0xEF4444, 0.95f);
+                    g.fillRect(hpX, hpY, fw, 5);
+                }
+            }
+
+            if (Cmd120ExtHandler.TowerModCount > 0)
+            {
+                int chipW = 30;
+                int totalW = Cmd120ExtHandler.TowerModCount * (chipW + 3) - 3;
+                int cx = px + (pillW - totalW) / 2;
+                int cy = py + pillH + 2;
+                for (int i = 0; i < Cmd120ExtHandler.TowerModCount; i++)
+                {
+                    g.setColor(0x1E293B, 0.85f);
+                    g.fillRect(cx, cy, chipW, 11);
+                    g.setColor(0x64748B, 0.8f);
+                    g.drawRect(cx, cy, chipW - 1, 10);
+                    mFont.tahoma_7_white.drawString(g, "M" + Cmd120ExtHandler.TowerModIds[i], cx + chipW / 2, cy, mFont.CENTER);
+                    cx += chipW + 3;
+                }
+            }
+        }
+
+        private static void PaintToastsAndBadge(mGraphics g)
+        {
+            long now = mSystem.currentTimeMillis();
+
+            // Claimable BP / Daily Quest badge (Top-Right)
+            if (Cmd120ExtHandler.BpClaimableTotal > 0)
+            {
+                string badgeTxt = Cmd120ExtHandler.BpClaimableTotal > 99 ? "Quà: 99+" : ("Quà: " + Cmd120ExtHandler.BpClaimableTotal);
+                int bw = 54;
+                int bh = 16;
+                int bx = GameCanvas.w - bw - 8;
+                int by = 68;
+                g.setColor(0x991B1B, 0.90f);
+                g.fillRect(bx, by, bw, bh);
+                g.setColor(0xF87171, 0.95f);
+                g.drawRect(bx, by, bw - 1, bh - 1);
+                mFont.tahoma_7b_white.drawString(g, badgeTxt, bx + bw / 2, by + 2, mFont.CENTER);
+            }
+
+            if (_hasActiveToast && now >= _activeToast.ExpireAtMs)
+                _hasActiveToast = false;
+            if (!_hasActiveToast && _toastQueue.Count > 0)
+            {
+                _activeToast = _toastQueue.Dequeue();
+                _activeToast.ExpireAtMs = now + _activeToast.DurationMs;
+                _hasActiveToast = true;
+            }
+            if (!_hasActiveToast)
+                return;
+
+            int tw = 176;
+            int th = 36;
+            int tx = GameCanvas.w - tw - 8;
+            int ty = (Cmd120ExtHandler.BpClaimableTotal > 0) ? 88 : 68;
+
+            g.setColor(0x0F172A, 0.88f);
+            g.fillRect(tx, ty, tw, th);
+            g.setColor(0xF59E0B, 0.95f);
+            g.drawRect(tx, ty, tw - 1, th - 1);
+            g.fillRect(tx, ty, 3, th);
+
+            if (!string.IsNullOrEmpty(_activeToast.Title))
+                mFont.tahoma_7b_yellow.drawString(g, _activeToast.Title, tx + 8, ty + 4, mFont.LEFT);
+            if (!string.IsNullOrEmpty(_activeToast.Body))
+                mFont.tahoma_7_white.drawString(g, _activeToast.Body, tx + 8, ty + 18, mFont.LEFT);
         }
 
         private static void PaintGuidanceArrow(mGraphics g)
@@ -246,6 +498,7 @@ namespace Mod
                 case "p2breath":
                     if (parts.Length >= 2 && float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float br))
                     {
+                        _oxyServerDriven = false;
                         if (br <= 0f)
                             SetBreath(0f, 0f);
                         else

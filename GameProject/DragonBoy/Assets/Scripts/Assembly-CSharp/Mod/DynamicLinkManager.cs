@@ -27,6 +27,7 @@ namespace Mod
         internal static void ResetSession()
         {
             IsAdmin = false;
+            Cmd120ExtHandler.ResetSession();
         }
 
         internal static void ApplyLink(string url, bool saveRms)
@@ -56,34 +57,43 @@ namespace Mod
 
         internal static void OnServerMessage(Message msg)
         {
+            Cmd120ExtHandler.HandleMessage(msg);
+        }
+
+        internal static void ReadConfigPayload(Message msg)
+        {
             try
             {
-                sbyte sub = msg.reader().readByte();
-                if (sub == 1)
-                {
-                    string url = msg.reader().readUTF();
-                    bool isAdmin = msg.reader().readBoolean();
-                    IsAdmin = isAdmin;
-                    ApplyLink(url, true);
-                }
-                else if (sub == 3)
-                {
-                    short count = msg.reader().readShort();
-                    var list = new System.Collections.Generic.List<Boss>(Math.Max(0, (int)count));
-                    for (int i = 0; i < count; i++)
-                    {
-                        string name = msg.reader().readUTF();
-                        string mapName = msg.reader().readUTF();
-                        int mapId = msg.reader().readShort();
-                        msg.reader().readByte();
-                        list.Add(new Boss(name, mapName, mapId, -1));
-                    }
-                    Boss.SyncFromServer(list);
-                }
+                string url = msg.reader().readUTF();
+                bool isAdmin = msg.reader().readBoolean();
+                IsAdmin = isAdmin;
+                ApplyLink(url, true);
             }
             catch (Exception ex)
             {
                 Debug.LogWarning($"Lỗi đọc gói cấu hình link động: {ex.Message}");
+            }
+        }
+
+        internal static void ReadActiveBossesPayload(Message msg)
+        {
+            try
+            {
+                short count = msg.reader().readShort();
+                var list = new System.Collections.Generic.List<Boss>(Math.Max(0, (int)count));
+                for (int i = 0; i < count; i++)
+                {
+                    string name = msg.reader().readUTF();
+                    string mapName = msg.reader().readUTF();
+                    int mapId = msg.reader().readShort();
+                    msg.reader().readByte();
+                    list.Add(new Boss(name, mapName, mapId, -1));
+                }
+                Boss.SyncFromServer(list);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"Lỗi đọc gói danh sách Boss: {ex.Message}");
             }
         }
 
