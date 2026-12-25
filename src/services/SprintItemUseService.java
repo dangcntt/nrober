@@ -244,8 +244,7 @@ public final class SprintItemUseService {
                 SkhPityService.gI().grantShards(pl.id, "THAN_HUY_DIET", skhShards);
             } catch (Exception ignored) {
             }
-            addItemIfTemplateExists(pl, ITEM_SHARD_SKH, skhShards);
-            sb.append("- Mảnh Bảo Hiểm SKH: +").append(skhShards).append("\n");
+            sb.append("- Mảnh SKH Thần Hủy Diệt (tích lũy đổi Rương): +").append(skhShards).append("\n");
         }
         if (bt4Shards > 0) {
             addItemIfTemplateExists(pl, ITEM_SHARD_BT4, bt4Shards);

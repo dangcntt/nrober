@@ -68,7 +68,7 @@ public class BrolySuperBoss extends Boss {
         int y = this.zone.map.yPhysicInTop(x, this.location.y - 24);
         long ownerId = plKill != null ? plKill.id : -1L;
 
-        Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, 457, Util.nextInt(4, 6), x, y, ownerId));
+        Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, 457, Util.nextInt(2, 4), x, y, ownerId));
         if (Util.isTrue(50, 100)) {
             Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, ITEM_TUI_NGOC_RONG_BANG, 1, x - 20, y, ownerId));
         }

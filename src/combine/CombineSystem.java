@@ -174,15 +174,15 @@ public class CombineSystem {
             case 5:
                 return 1f;
             case 6:
-                return 1f;
+                return 1.5f;
             case 7:
-                return 0.5f;
+                return 0.8f;
             case 8:
-                return 0.3f;
+                return 0.4f;
             case 9:
-                return 0.5f;
+                return 0.25f;
             case 10:
-                return 0.2f;
+                return 0.15f;
             case 11:
                 return 0.1f;
             case 12:
@@ -304,11 +304,11 @@ public class CombineSystem {
             case 6:
                 return 100000000;
             case 7:
-                return 250000000;
+                return 200000000;
             case 8:
-                return 500000000;
+                return 350000000;
             case 9:
-                return 1000000000;
+                return 500000000;
         }
         return 0;
     }
@@ -328,13 +328,13 @@ public class CombineSystem {
             case 5:
                 return 5;
             case 6:
-                return 1;
+                return 3;
             case 7: // +7 -> +8
-                return 0.3;
+                return 2;
             case 8: // +8 -> +9
-                return 0.2;
+                return 1.5;
             case 9: // +9 -> +10
-                return 0.1;
+                return 1;
             case 10:
                 return 0.1;
             case 11:

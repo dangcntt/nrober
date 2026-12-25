@@ -798,8 +798,8 @@ public class Mob {
                 list.add(it);
             }
             if (event.EventManager.FEATURE_UPGRADE_PLUS_10
-                    && (mapid == 145 || mapid == 155 || mapid == 166 || (mapid >= 183 && mapid <= 185))
-                    && Util.isTrue(15, 10000)) {
+                    && (mapid == 145 || mapid == 155 || mapid == 166 || (mapid >= 183 && mapid <= 185) || (mapid >= 193 && mapid <= 200))
+                    && Util.isTrue(8, 10000)) {
                 list.add(new ItemMap(zone, combine.CombineSystem.ITEM_DA_NANG_CAP_10, 1, x, yEnd, player.id));
             }
             if (event.EventManager.VU_LAN_FOOD_EVENT) {
@@ -857,13 +857,13 @@ public class Mob {
                 }
             }
         }
-        if (Util.isTrue(1, 1000000)) {
-            int ngoc = Util.nextInt(1, 1);
+        if (Util.isTrue(1, 2000)) {
+            int ngoc = Util.nextInt(1, 2);
             list.add(new ItemMap(zone, 77, ngoc, x, yEnd, player.id));
         }
         if (MapService.gI().isMapUpSKH(mapid)) {
             int num = (player.itemTime != null && player.itemTime.isUseCoBonLa) ? 115 : 100;
-            if (Util.isTrue(num, 9999 * 100)) {
+            if (Util.isTrue(num, 6000 * 100)) {
                 list.add(new ItemMap(zone, 1634, 1, x, yEnd, player.id));
             }
         }
@@ -875,12 +875,12 @@ public class Mob {
         }
         if (MapService.gI().isMapRiengTu(mapid)) {
             int num = (player.itemTime != null && player.itemTime.isUseCoBonLa) ? 115 : 100;
-            if (Util.isTrue(num, 19999 * 100)) {
+            if (Util.isTrue(num, 4000 * 100)) {
                 list.add(new ItemMap(zone, 1634, 1, x, yEnd, player.id));
             }
         }
         if (MapService.gI().isMapRiengTu(mapid)) {
-            int baseTileDrop = 2;
+            int baseTileDrop = 5;
             double tileDrop = baseTileDrop;
 
             int totalOption236Param = 0;
@@ -930,7 +930,7 @@ public class Mob {
             }
         }
         if (MapService.gI().isMapUpSKH(mapid)) {
-            int baseTileDrop = 2;
+            int baseTileDrop = 3;
             double tileDrop = baseTileDrop;
 
             int totalOption236Param = 0;
@@ -981,9 +981,9 @@ public class Mob {
         }
 
         //========================Đồ Sao Khác Vải Thô========================
-        if (((Util.isTrue(1, 8000))) && MapService.gI().isMapUpSKH(mapid)) {
+        if (MapService.gI().isMapUpSKH(mapid)) {
             int num = (player.itemTime != null && player.itemTime.isUseCoBonLa) ? 115 : 100;
-            if (Util.isTrue(num, 19999 * 100)) {
+            if (Util.isTrue(num, 4000 * 100)) {
                 short itTemp = (short) ItemService.gI().randTempItemDoSao(player.gender);
                 ItemMap it = new ItemMap(zone, itTemp, 1, x, yEnd, player.id);
                 List<Item.ItemOption> ops = ItemService.gI().getListOptionItemShop(itTemp);
@@ -1060,7 +1060,7 @@ public class Mob {
             if (player.isPet) {
                 player = ((Pet) player).master;
             }
-            if (Util.isTrue(1, 50000)) {
+            if (Util.isTrue(1, 12000)) {
                 ItemMap it = ItemService.gI().randDoTL(this.zone, 1, x, yEnd, player.id);
                 list.add(it);
                 //   ChatGlobalService.gI().ThongBaoRoiDo(player, "[ Hệ Thống ] " + player.name + " vừa nhặt được " + it.itemTemplate.name + " tại " + this.zone.map.mapName + " khu " + this.zone.zoneId);

@@ -89,7 +89,7 @@ public class UltimateHearts extends Boss {
         int y = this.zone.map.yPhysicInTop(x, this.location.y - 24);
         long ownerId = plKill != null ? plKill.id : -1L;
 
-        Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, 457, Util.nextInt(3, 5), x, y, ownerId));
+        Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, 457, Util.nextInt(2, 3), x, y, ownerId));
         if (Util.isTrue(35, 100)) {
             Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, ITEM_TUI_NGOC_RONG_BANG, 1, x - 20, y, ownerId));
         }
