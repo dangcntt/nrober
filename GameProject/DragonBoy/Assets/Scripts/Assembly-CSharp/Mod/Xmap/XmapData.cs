@@ -19,7 +19,7 @@ namespace Mod.Xmap
 
         internal XmapData()
         {
-            int cap = Math.Max(TileMap.mapNames != null ? TileMap.mapNames.Length + 32 : 200, 200);
+            int cap = Math.Max(TileMap.mapNames != null ? TileMap.mapNames.Length + 32 : 256, 256);
             links = new List<MapNext>[cap];
             for (int i = 0; i < links.Length; i++)
                 links[i] = new List<MapNext>();
