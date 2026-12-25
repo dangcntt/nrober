@@ -1,5 +1,16 @@
 <?php
 require_once __DIR__ . '/includes/bootstrap.php';
+require_once __DIR__ . '/includes/events_live.php';
+
+$showNewMapsGuide = true;
+if ($pdo) {
+    $liveMapsState = web_events_fetch_live($pdo);
+    if (is_array($liveMapsState['events'] ?? null)
+        && array_key_exists('FEATURE_NEW_MAPS_193_200', $liveMapsState['events'])
+        && $liveMapsState['events']['FEATURE_NEW_MAPS_193_200'] === false) {
+        $showNewMapsGuide = false;
+    }
+}
 
 $pageTitle = 'Giới Thiệu - ' . SITE_TITLE;
 $activeNav = 'intro';
@@ -30,6 +41,9 @@ require __DIR__ . '/includes/portal_header.php';
                 <li><a href="#pha-le">Trang bị Pha Lê</a></li>
                 <li><a href="#pho-ban">Phó bản hàng ngày</a></li>
                 <li><a href="#he-thong-boss">Hệ thống Boss</a></li>
+                <?php if ($showNewMapsGuide): ?>
+                  <li><a href="#map-boss-moi">3 Map Mới &amp; 4 Siêu Boss</a></li>
+                <?php endif; ?>
               </ul>
             </aside>
 
@@ -252,6 +266,23 @@ require __DIR__ . '/includes/portal_header.php';
                   </div>
                 </div>
               </section>
+
+              <?php if ($showNewMapsGuide): ?>
+                <section id="map-boss-moi" class="doc-section">
+                  <h2>3 Bản Đồ Mới (193 · 197 · 200) &amp; 4 Siêu Boss Thần Giới</h2>
+                  <p>Gặp <strong>Goku SSJ</strong> (Làng Aru, Map 0) hoặc <strong>Whis</strong> (Hành tinh Bill, Map 154) khi đạt từ <strong>15 Tỷ sức mạnh</strong> trở lên để tiến vào chuỗi bản đồ endgame mới:</p>
+                  <div class="doc-img"><img src="images/banner_maps_193_197_200.png" alt="3 Bản đồ mới 193, 197, 200 và 4 Siêu Boss"></div>
+                  <ul class="clean-list">
+                    <li><strong>Map 193 — Lõi Hủy Diệt U6:</strong> Quái <em>Godzila Hủy Diệt, Lõi Đỏ, Phù Thủy Hắc Ám</em> · Boss <strong>Ultimate Hearts</strong> (1.8B HP, Khiên Lập Phương 40 đòn).</li>
+                    <li><strong>Map 197 — Vực Băng &amp; Biển Sâu Ma Giới:</strong> Hiệu ứng tuyết rơi &amp; thanh Oxy · Quái <em>Khủng Long Băng, Rắn Độc Ma Giới, Lõi Băng Xanh</em> · Boss <strong>Broly Super 3 Pha</strong> (Base 900M → SSJ1 1.4B → SSJ3 1.9B HP).</li>
+                    <li><strong>Map 200 — Cung Điện Tối Thượng:</strong> Quái <em>Hộ Vệ Quỷ Đỏ, Hộ Vệ Quỷ Xanh, Thánh Thạch Vàng</em> · Song đấu <strong>Gogeta Super UI-Ego</strong> (2.0B HP, né 25%) &amp; <strong>Vegito CC Ultra Ego</strong> (2.1B HP, Khiên Tím 35 đòn).</li>
+                    <li><strong>Quà rơi hiếm:</strong> Thỏi vàng (457), <strong>Túi Ngọc Rồng Băng (1895 — mở nhận trọn bộ 7 viên)</strong>, bộ Cải trang mới (<em>SĐ/HP/KI +35%, CM +20%</em>) và Đá nâng cấp +10 khi bật tính năng.</li>
+                  </ul>
+                  <p style="margin-top:12px;">
+                    <a class="btn btn-primary" href="bai-viet.php?id=123">Xem Cẩm Nang Chi Tiết (Bài #123) →</a>
+                  </p>
+                </section>
+              <?php endif; ?>
             </article>
           </div>
         </div>
