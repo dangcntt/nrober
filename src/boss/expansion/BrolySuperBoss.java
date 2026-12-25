@@ -5,6 +5,7 @@ import boss.BossID;
 import boss.BossesData;
 import combine.CombineSystem;
 import consts.ConstTaskBadges;
+import database.BossEndgameLogDAO;
 import event.EventManager;
 import item.Item;
 import java.util.List;
@@ -81,6 +82,14 @@ public class BrolySuperBoss extends Boss {
         if (EventManager.FEATURE_UPGRADE_PLUS_10 && Util.isTrue(35, 100)) {
             Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, CombineSystem.ITEM_DA_NANG_CAP_10, 1, x + 35, y, ownerId));
         }
+        String rareDrop = "";
+        if (roll <= 6) rareDrop = "CT Broly Super #" + costumeId + " (VV)";
+        else if (roll <= 24) rareDrop = "CT Broly Super #" + costumeId + " (7d)";
+        else if (Util.isTrue(8, 100)) {
+            dropCostume(1897, x - 45, y, ownerId, true);
+            rareDrop = "CT Vegeta Giáp Đen (7d)";
+        }
+        BossEndgameLogDAO.logKill(plKill, BossID.BROLY_SUPER_BOSS, "Broly Super SSJ3", 197, rareDrop);
     }
 
     private void dropCostume(int itemId, int x, int y, long ownerId, boolean temporary) {
@@ -99,6 +108,7 @@ public class BrolySuperBoss extends Boss {
         if (temporary) {
             it.options.add(new Item.ItemOption(93, 7));
         }
+        it.options.add(new Item.ItemOption(255, 3));
         Service.gI().dropItemMap(this.zone, it);
     }
 

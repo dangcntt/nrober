@@ -28,10 +28,10 @@ import player_system.Template.BgItem;
 
 public class DataGame {
 
-    public static byte vsData = 12;
-    public static byte vsMap = 4;
+    public static byte vsData = 13;
+    public static byte vsMap = 5;
     public static byte vsSkill = 1;
-    public static byte vsItem = 15;
+    public static byte vsItem = 16;
     public static int vsRes = 1;
     public static short maxSmallVersion = 32767;
     private static volatile byte[][] SMALL_VERSION_BY_ZOOM;

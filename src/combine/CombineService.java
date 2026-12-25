@@ -56,6 +56,9 @@ public class CombineService {
     public static final int NANG_CHI_SO_BONG_TAI = 517;
     public static final int NANG_CAP_BONG_TAI3 = 455;
     public static final int NANG_CHI_SO_BONG_TAI3 = 457;
+    public static final int NANG_CAP_BONG_TAI4 = 458;
+    public static final int NANG_CHI_SO_BONG_TAI4 = 459;
+    public static final int CHE_TAO_TRANG_BI_DAI_THIEN_SU = 460;
     private static CombineService instance;
     
     public final Npc baHatMit;
@@ -125,6 +128,15 @@ public class CombineService {
                 break;
             case NANG_CHI_SO_BONG_TAI3:
                 NangChiSoBongTai3.showInfoCombine(player);
+                break;
+            case NANG_CAP_BONG_TAI4:
+                NangCapBongTai4.showInfoCombine(player);
+                break;
+            case NANG_CHI_SO_BONG_TAI4:
+                NangChiSoBongTai4.showInfoCombine(player);
+                break;
+            case CHE_TAO_TRANG_BI_DAI_THIEN_SU:
+                CheTaoTrangBiDaiThienSu.showInfoCombine(player);
                 break;    
             case NANG_CAP_SAO_PHA_LE:
                 NangCapSaoPhaLe.showInfoCombine(player);
@@ -207,6 +219,15 @@ public class CombineService {
                 break;
             case NANG_CHI_SO_BONG_TAI3:
                 NangChiSoBongTai3.nangChiSoBongTai(player);
+                break;
+            case NANG_CAP_BONG_TAI4:
+                NangCapBongTai4.nangCapBongTai(player);
+                break;
+            case NANG_CHI_SO_BONG_TAI4:
+                NangChiSoBongTai4.nangChiSoBongTai(player);
+                break;
+            case CHE_TAO_TRANG_BI_DAI_THIEN_SU:
+                CheTaoTrangBiDaiThienSu.cheTao(player);
                 break;
             case NANG_CAP_SAO_PHA_LE:
                 NangCapSaoPhaLe.nangCapSaoPhaLe(player);
@@ -630,7 +651,13 @@ public class CombineService {
             case NANG_CAP_BONG_TAI3:
                 return "Ta sẽ phù phép\ncho bông tai Porata của ngươi\nthành cấp 3";
             case NANG_CHI_SO_BONG_TAI3:
-                return "Ta sẽ phù phép\ncho bông tai Porata cấp 3 của ngươi\ncó 2 chỉ số ngẫu nhiên";    
+                return "Ta sẽ phù phép\ncho bông tai Porata cấp 3 của ngươi\ncó 2 chỉ số ngẫu nhiên";
+            case NANG_CAP_BONG_TAI4:
+                return "Nâng cấp\nBông tai Porata cấp 4";
+            case NANG_CHI_SO_BONG_TAI4:
+                return "Mở chỉ số\nBông tai Porata cấp 4";
+            case CHE_TAO_TRANG_BI_DAI_THIEN_SU:
+                return "Chế tạo\nTrang bị Đại Thiên Sứ";    
             case NANG_CAP_SAO_PHA_LE:
                 return "Ta sẽ phù phép\nnâng cấp Sao Pha Lê\nthành cấp 2";
             case DANH_BONG_SAO_PHA_LE:
@@ -701,7 +728,13 @@ public class CombineService {
                         + "\nSau đó chọn 'Nâng cấp'";
             case NANG_CHI_SO_BONG_TAI3:
                 return "Vào hành trang\nChọn bông tai Porata Cấp 3\nChọn mảnh hồn porata số lượng 199"
-                        + "\ncái và đá xanh lam để nâng cấp.\nSau đó chọn 'Nâng cấp chỉ số'";    
+                        + "\ncái và đá xanh lam để nâng cấp.\nSau đó chọn 'Nâng cấp chỉ số'";
+            case NANG_CAP_BONG_TAI4:
+                return "Chọn 1 Bông tai Porata cấp 3\nvà Mảnh vỡ BT4 (30.000 mảnh)";
+            case NANG_CHI_SO_BONG_TAI4:
+                return "Chọn 1 Bông tai Porata cấp 4,\n99 Hồn BT, 2 Đá xanh lam\n(tùy chọn +1 Khóa Chỉ Số BT4)";
+            case CHE_TAO_TRANG_BI_DAI_THIEN_SU:
+                return "Chọn 1 Trang bị Thiên Sứ,\n999 Mảnh ĐTS cùng loại và 10 Thỏi vàng";    
             case NANG_CAP_SAO_PHA_LE:
                 return "Vào hành trang\nChọn đá Hematite\nChọn loại sao pha lê (cấp 1)\nSau đó chọn 'Nâng cấp'";
             case DANH_BONG_SAO_PHA_LE:

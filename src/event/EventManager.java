@@ -83,6 +83,11 @@ public class EventManager {
     // =========================================================================
     public static boolean FEATURE_UPGRADE_PLUS_10 = false;
     public static boolean FEATURE_NEW_MAPS_193_200 = true;
+    public static boolean FEATURE_MAP_197_OXY = true;
+    public static boolean FEATURE_MAPS_195_196 = true;
+    public static boolean FEATURE_BT4 = false;
+    public static boolean FEATURE_DAI_THIEN_SU = false;
+    public static int MAX_ACTIVE_MAIN_TASK = 35;
 
     private static volatile boolean initialized = false;
 
@@ -346,6 +351,11 @@ public class EventManager {
 
             FEATURE_UPGRADE_PLUS_10 = readBool(p, "FEATURE_UPGRADE_PLUS_10", FEATURE_UPGRADE_PLUS_10);
             FEATURE_NEW_MAPS_193_200 = readBool(p, "FEATURE_NEW_MAPS_193_200", FEATURE_NEW_MAPS_193_200);
+            FEATURE_MAP_197_OXY = readBool(p, "FEATURE_MAP_197_OXY", FEATURE_MAP_197_OXY);
+            FEATURE_MAPS_195_196 = readBool(p, "FEATURE_MAPS_195_196", FEATURE_MAPS_195_196);
+            FEATURE_BT4 = readBool(p, "FEATURE_BT4", FEATURE_BT4);
+            FEATURE_DAI_THIEN_SU = readBool(p, "FEATURE_DAI_THIEN_SU", FEATURE_DAI_THIEN_SU);
+            MAX_ACTIVE_MAIN_TASK = Math.max(28, Math.min(35, readInt(p, "MAX_ACTIVE_MAIN_TASK", MAX_ACTIVE_MAIN_TASK)));
             enforceSingleMainSeasonalEvent();
         } catch (Exception e) {
             e.printStackTrace();
@@ -381,6 +391,11 @@ public class EventManager {
 
         p.setProperty("FEATURE_UPGRADE_PLUS_10", String.valueOf(FEATURE_UPGRADE_PLUS_10));
         p.setProperty("FEATURE_NEW_MAPS_193_200", String.valueOf(FEATURE_NEW_MAPS_193_200));
+        p.setProperty("FEATURE_MAP_197_OXY", String.valueOf(FEATURE_MAP_197_OXY));
+        p.setProperty("FEATURE_MAPS_195_196", String.valueOf(FEATURE_MAPS_195_196));
+        p.setProperty("FEATURE_BT4", String.valueOf(FEATURE_BT4));
+        p.setProperty("FEATURE_DAI_THIEN_SU", String.valueOf(FEATURE_DAI_THIEN_SU));
+        p.setProperty("MAX_ACTIVE_MAIN_TASK", String.valueOf(Math.max(28, Math.min(35, MAX_ACTIVE_MAIN_TASK))));
         try (FileOutputStream fos = new FileOutputStream(CONFIG_FILE)) {
             p.store(fos, "Cau hinh bat/tat su kien (Event on/off config)");
         } catch (Exception e) {
@@ -391,5 +406,17 @@ public class EventManager {
     private static boolean readBool(Properties p, String key, boolean def) {
         String v = p.getProperty(key);
         return v == null ? def : Boolean.parseBoolean(v.trim());
+    }
+
+    private static int readInt(Properties p, String key, int def) {
+        String v = p.getProperty(key);
+        if (v == null || v.trim().isEmpty()) {
+            return def;
+        }
+        try {
+            return Integer.parseInt(v.trim());
+        } catch (NumberFormatException e) {
+            return def;
+        }
     }
 }

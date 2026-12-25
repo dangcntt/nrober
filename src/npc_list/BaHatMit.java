@@ -18,6 +18,7 @@ import combine.DoiSachTuyetKy;
 import combine.NangCapVatPham;
 import consts.ConstDailyGift;
 import daily_Giftcode.DailyGiftService;
+import event.EventManager;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -128,6 +129,14 @@ public class BaHatMit extends Npc {
 
                     // Thêm mục Tiến hóa Đệ Black ở cuối danh sách (case 8 trong handler)
                     menu.add("Tiến hóa\nĐệ Black");
+
+                    // Thêm mục BT4 ở cuối cùng (khi bật cờ FEATURE_BT4)
+                    final boolean hasBt4 = InventoryService.gI().findItem(player, 1930);
+                    if (EventManager.FEATURE_BT4 && (hasBt3 || hasBt4)) {
+                        menu.add(hasBt4
+                                ? "Mở chỉ số\nBông tai\nPorata cấp\n4"
+                                : "Nâng cấp\nBông tai\nPorata cấp\n4");
+                    }
 
                     this.createOtherMenu(player, ConstNpc.BASE_MENU, "Ngươi tìm ta có việc gì?", menu.toArray(new String[0]));
                 }
@@ -399,6 +408,19 @@ public class BaHatMit extends Npc {
                             }
                             case 8:
                                 openMenuTienHoaDeBlack(player);
+                                break;
+                            case 9:
+                                if (EventManager.FEATURE_BT4) {
+                                    boolean hasBt4 = InventoryService.gI().findItem(player, 1930);
+                                    boolean hasBt3Only = InventoryService.gI().findItem(player, 1819);
+                                    if (hasBt4) {
+                                        CombineService.gI().openTabCombine(player, CombineService.NANG_CHI_SO_BONG_TAI4);
+                                    } else if (hasBt3Only) {
+                                        CombineService.gI().openTabCombine(player, CombineService.NANG_CAP_BONG_TAI4);
+                                    } else {
+                                        Service.gI().sendThongBao(player, "Cần có Bông tai Porata cấp 3 hoặc 4.");
+                                    }
+                                }
                                 break;
                         }
                     } else if (player.idMark.getIndexMenu() == MENU_TIEN_HOA_DE_BLACK) {

@@ -5,6 +5,7 @@ import boss.BossID;
 import boss.BossesData;
 import combine.CombineSystem;
 import consts.ConstTaskBadges;
+import database.BossEndgameLogDAO;
 import event.EventManager;
 import item.Item;
 import java.util.List;
@@ -92,6 +93,24 @@ public class VegitoUltraEgoBoss extends Boss {
         if (EventManager.FEATURE_UPGRADE_PLUS_10 && Util.isTrue(40, 100)) {
             Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, CombineSystem.ITEM_DA_NANG_CAP_10, 1, x + 35, y, ownerId));
         }
+        if (EventManager.FEATURE_BT4) {
+            if (Util.isTrue(40, 100)) {
+                ItemMap mbt = new ItemMap(this.zone, 1931, Util.nextInt(5, 15), x - 35, y, ownerId);
+                mbt.options.add(new Item.ItemOption(31, mbt.quantity));
+                Service.gI().dropItemMap(this.zone, mbt);
+            }
+            if (Util.isTrue(15, 100)) {
+                Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, 1932, 1, x + 50, y, ownerId));
+            }
+        }
+        if (EventManager.FEATURE_DAI_THIEN_SU && Util.isTrue(35, 100)) {
+            int manhId = Util.nextInt(1955, 1959);
+            Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, manhId, Util.nextInt(1, 3), x - 50, y, ownerId));
+        }
+        String rareDrop = "";
+        if (roll <= 5) rareDrop = "CT Vegito #" + costumeId + " (VV)";
+        else if (roll <= 20) rareDrop = "CT Vegito #" + costumeId + " (7d)";
+        BossEndgameLogDAO.logKill(plKill, BossID.VEGITO_ULTRA_EGO, "Vegito Ultra Ego", 200, rareDrop);
     }
 
     private void dropCostume(int itemId, int x, int y, long ownerId, boolean temporary) {
@@ -110,6 +129,7 @@ public class VegitoUltraEgoBoss extends Boss {
         if (temporary) {
             it.options.add(new Item.ItemOption(93, 7));
         }
+        it.options.add(new Item.ItemOption(255, 1));
         Service.gI().dropItemMap(this.zone, it);
     }
 

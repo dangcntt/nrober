@@ -39,6 +39,7 @@ import services.TaskService;
 import map.service.ChangeMapService;
 import combine.Combine;
 import consts.ConstDailyGift;
+import event.EventManager;
 import utils.Logger;
 import utils.Util;
 import java.util.ArrayList;
@@ -163,6 +164,44 @@ public class Player implements Runnable {
     public long lastTimePlayerNotAttack;
     public int timeNotAttack = 1800000;
 
+    private void updateMap197Oxy() {
+        if (!this.isPl() || this.isDie() || this.zone == null || this.zone.map == null) {
+            return;
+        }
+        if (this.zone.map.mapId != 197 || !EventManager.FEATURE_MAP_197_OXY || this.isAdmin()) {
+            if (this.oxyLevel < 100) {
+                this.oxyLevel = 100;
+            }
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now - this.lastTimeOxyTick < 3_000L) {
+            return;
+        }
+        this.lastTimeOxyTick = now;
+        if (now < this.oxyBuffUntil) {
+            this.oxyLevel = 100;
+            return;
+        }
+        if (this.location.y <= 384) {
+            this.oxyLevel = Math.min(100, this.oxyLevel + 20);
+            return;
+        }
+        this.oxyLevel = Math.max(0, this.oxyLevel - 8);
+        if (this.oxyLevel == 20 || this.oxyLevel == 12) {
+            Service.gI().sendThongBao(this, "Oxy sắp cạn (" + this.oxyLevel + "%)! Hãy bay lên bệ cao hoặc dùng Bình Oxy Ma Giới!");
+        }
+        if (this.oxyLevel <= 0 && this.nPoint != null) {
+            long dmg = Math.max(1L, (long) this.nPoint.hpMax / 20L);
+            this.nPoint.subHP((int) Math.min(Integer.MAX_VALUE, dmg));
+            PlayerService.gI().sendInfoHp(this);
+            Service.gI().sendThongBao(this, "Ngạt thở dưới Vực Băng! Hãy bay lên bệ cao hoặc dùng Bình Oxy Ma Giới!");
+            if (this.nPoint.hp <= 0) {
+                setDie();
+            }
+        }
+    }
+
     public boolean isPet;
     public boolean isNewPet;
     public boolean isNewPet1;
@@ -245,6 +284,11 @@ public class Player implements Runnable {
     public int xSend;
     public int ySend;
     public boolean isFly;
+
+    // Oxy system for Map 197 (Vực Băng & Biển Sâu Ma Giới)
+    public int oxyLevel = 100;
+    public long lastTimeOxyTick;
+    public long oxyBuffUntil;
 
     // shenron event
     public long lastTimeShenronAppeared;
@@ -560,6 +604,7 @@ public class Player implements Runnable {
 
                     if (this.isPl() && this.zone != null) {
                         fixBlackBallWar();
+                        updateMap197Oxy();
                     }
 
                     if (this.zone != null && this.zone.map.mapId == (21 + this.gender)) {

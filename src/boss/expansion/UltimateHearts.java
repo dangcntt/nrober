@@ -5,6 +5,7 @@ import boss.BossID;
 import boss.BossesData;
 import combine.CombineSystem;
 import consts.ConstTaskBadges;
+import database.BossEndgameLogDAO;
 import event.EventManager;
 import item.Item;
 import java.util.List;
@@ -104,6 +105,14 @@ public class UltimateHearts extends Boss {
         if (EventManager.FEATURE_UPGRADE_PLUS_10 && Util.isTrue(30, 100)) {
             Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, CombineSystem.ITEM_DA_NANG_CAP_10, 1, x + 35, y, ownerId));
         }
+        String rareDrop = "";
+        if (roll <= 5) rareDrop = "CT Ultimate Hearts (VV)";
+        else if (roll <= 20) rareDrop = "CT Ultimate Hearts (7d)";
+        else if (Util.isTrue(8, 100)) {
+            dropCostume(1896, x - 45, y, ownerId, true);
+            rareDrop = "CT Future Gohan SSJ2 (7d)";
+        }
+        BossEndgameLogDAO.logKill(plKill, BossID.ULTIMATE_HEARTS, "Ultimate Hearts", 193, rareDrop);
     }
 
     private void dropCostume(int itemId, int x, int y, long ownerId, boolean temporary) {
@@ -122,6 +131,7 @@ public class UltimateHearts extends Boss {
         if (temporary) {
             it.options.add(new Item.ItemOption(93, 7));
         }
+        it.options.add(new Item.ItemOption(255, 0));
         Service.gI().dropItemMap(this.zone, it);
     }
 

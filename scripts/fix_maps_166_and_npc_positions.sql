@@ -10,6 +10,6 @@ UPDATE `map_template` SET `npcs` = '[[39, 984, 408], [13, 1068, 408], [21, 1205,
 UPDATE `map_template` SET `npcs` = '[[6, 564, 432], [8, 300, 432], [74, 607, 432], [84, 853, 432], [79, 210, 432], [69, 750, 432], [66, 940, 432], [75, 690, 432]]' WHERE `id` = 7;
 UPDATE `map_template` SET `npcs` = '[[9, 396, 408], [6, 252, 408], [74, 286, 408], [84, 953, 408], [79, 155, 408], [69, 780, 408], [66, 850, 408], [75, 710, 408]]' WHERE `id` = 14;
 UPDATE `map_template` SET `npcs` = '[[76, 300, 552]]' WHERE `id` = 108;
-UPDATE `map_template` SET `waypoints` = '["[\\"Con đường rắn độc\\",0,312,24,336,0,0,142,1140,336]"]' WHERE `id` = 143;
+UPDATE `map_template` SET `waypoints` = '[["Con đường rắn độc",0,312,24,336,0,0,142,1140,336]]' WHERE `id` = 143;
 UPDATE `map_template` SET `npcs` = '[[76, 360, 432]]' WHERE `id` = 152;
 UPDATE `map_template` SET `npcs` = '[[83, 240, 480]]' WHERE `id` = 166;

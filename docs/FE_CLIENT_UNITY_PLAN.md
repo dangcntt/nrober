@@ -4,6 +4,7 @@
 > - **An toàn merge:** Toàn bộ commit trên `origin/client-unity` chỉ chạm `GameProject/`, `.github/workflows/` và `ci/` — **0 file BE/Web bị sửa**, không gây conflict với `main`.
 > - **Nhánh phụ `origin/client-j2me` @ `6a6a2bf6b`:** Đã harden tải tài nguyên (`CMD -92`/`-74`, retry `8883`, partial TCP read guard `MessageCollector.java`), vá `readUnsignedByte()` cho `mob_template`/`npc_template` + bounds-guard `case 11` (`TraThuTuoiTho.jar` `1,852.2 KB`), rebrand Trả Thù Tuổi Thơ (`163.227.231.243:14445`).
 > - **Bản thiết kế mở rộng (mới):** xem [`docs/CONTENT_EXPANSION_PLAN_MAPS_MOBS_BOSSES_SKINS.md`](CONTENT_EXPANSION_PLAN_MAPS_MOBS_BOSSES_SKINS.md) (15 map `186–200`, 15 quái `119–133`, 8 boss `-960..-969`, cải trang/BT4/ĐTS `1911–1971`, đã đối chiếu MySQL `nro` thật).
+> - **Đồng bộ Sprint 5 (25/12/2026):** xem [`docs/FE_SYNC_SPRINT5_PLAN.md`](FE_SYNC_SPRINT5_PLAN.md) (đã vá bug Map `143` double-escape, kích hoạt Option `255`, Oxy `197`, Maps `195/196`, BT4/ĐTS & checklist Xmap `195/196`).
 > **Mục tiêu:** Theo dõi chính xác tiến độ hoàn thành **P0 / P1 / P2** và các đầu việc phối hợp BE/Asset còn lại.
 
 ---

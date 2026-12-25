@@ -51,20 +51,19 @@ public class Whis extends Npc {
 
         switch (this.mapId) {
             case 154 -> {
+                java.util.List<String> opts = new java.util.ArrayList<>(java.util.Arrays.asList(
+                        "Nói chuyện", "Học\ntuyệt kỹ", "Top 100", "[LV:" + (player.traning.getTop() + 1) + "]",
+                        "Mở giới hạn\n110-120 tỷ",
+                        "Danh hiệu\nNgục Tù"));
                 if (EventManager.FEATURE_NEW_MAPS_193_200) {
-                    createOtherMenu(player, ConstNpc.BASE_MENU,
-                            "Thử đánh với ta xem nào.\nNgươi còn 1 lượt nữa cơ mà.",
-                            "Nói chuyện", "Học\ntuyệt kỹ", "Top 100", "[LV:" + (player.traning.getTop() + 1) + "]",
-                            "Mở giới hạn\n110-120 tỷ",
-                            "Danh hiệu\nNgục Tù",
-                            "Vũ Trụ 6\n(Map 193)");
-                } else {
-                    createOtherMenu(player, ConstNpc.BASE_MENU,
-                            "Thử đánh với ta xem nào.\nNgươi còn 1 lượt nữa cơ mà.",
-                            "Nói chuyện", "Học\ntuyệt kỹ", "Top 100", "[LV:" + (player.traning.getTop() + 1) + "]",
-                            "Mở giới hạn\n110-120 tỷ",
-                            "Danh hiệu\nNgục Tù");
+                    opts.add("Vũ Trụ 6\n(Map 193)");
                 }
+                if (EventManager.FEATURE_MAPS_195_196) {
+                    opts.add("Địa Ngục\n(Map 195)");
+                }
+                createOtherMenu(player, ConstNpc.BASE_MENU,
+                        "Thử đánh với ta xem nào.\nNgươi còn 1 lượt nữa cơ mà.",
+                        opts.toArray(new String[0]));
             }
             case 164 ->
                 createOtherMenu(player, ConstNpc.BASE_MENU,
@@ -86,7 +85,8 @@ public class Whis extends Npc {
             switch (player.idMark.getIndexMenu()) {
                 case 5 ->
                     handleCheTaoTrangBiThienSu(player, select);
-                case CombineService.CHE_TAO_TRANG_BI_THIEN_SU -> {
+                case CombineService.CHE_TAO_TRANG_BI_THIEN_SU,
+                        CombineService.CHE_TAO_TRANG_BI_DAI_THIEN_SU -> {
                     if (select == 0) {
                         CombineService.gI().startCombine(player);
                     }
@@ -107,9 +107,15 @@ public class Whis extends Npc {
         switch (select) {
             case 0 -> {
                 if (this.mapId == 154) {
-                    createOtherMenu(player, 5,
-                            "Ta sẽ giúp ngươi chế tạo trang bị thiên sứ",
-                            "Shop thiên sứ", "Chế tạo", "Từ chối");
+                    if (EventManager.FEATURE_DAI_THIEN_SU) {
+                        createOtherMenu(player, 5,
+                                "Ta sẽ giúp ngươi chế tạo trang bị Thiên Sứ / Đại Thiên Sứ",
+                                "Shop thiên sứ", "Chế tạo", "Chế tạo\nĐại Thiên Sứ", "Từ chối");
+                    } else {
+                        createOtherMenu(player, 5,
+                                "Ta sẽ giúp ngươi chế tạo trang bị thiên sứ",
+                                "Shop thiên sứ", "Chế tạo", "Từ chối");
+                    }
                 } else if (this.mapId == 164) {
                     ChangeMapService.gI().changeMapInYard(player, 154, -1, 758);
                 }
@@ -130,13 +136,24 @@ public class Whis extends Npc {
                     openBadgeNgucTuMenu(player);
                 }
             }
-            case 6 -> {
-                if (this.mapId == 154 && EventManager.FEATURE_NEW_MAPS_193_200) {
-                    if (!player.isAdmin() && (player.nPoint == null || player.nPoint.power < 15_000_000_000L)) {
-                        Service.gI().sendThongBao(player, "Cần đạt ít nhất 15 Tỷ sức mạnh để tiến vào Lõi Hủy Diệt U6!");
+            case 6, 7 -> {
+                if (this.mapId == 154) {
+                    int idx = 6;
+                    if (EventManager.FEATURE_NEW_MAPS_193_200 && select == idx++) {
+                        if (!player.isAdmin() && (player.nPoint == null || player.nPoint.power < 15_000_000_000L)) {
+                            Service.gI().sendThongBao(player, "Cần đạt ít nhất 15 Tỷ sức mạnh để tiến vào Lõi Hủy Diệt U6!");
+                            return;
+                        }
+                        ChangeMapService.gI().changeMapBySpaceShip(player, 193, -1, 160);
                         return;
                     }
-                    ChangeMapService.gI().changeMapBySpaceShip(player, 193, -1, 160);
+                    if (EventManager.FEATURE_MAPS_195_196 && select == idx) {
+                        if (!player.isAdmin() && (player.nPoint == null || player.nPoint.power < 15_000_000_000L)) {
+                            Service.gI().sendThongBao(player, "Cần đạt ít nhất 15 Tỷ sức mạnh để tiến vào Địa Ngục Dung Nham!");
+                            return;
+                        }
+                        ChangeMapService.gI().changeMapBySpaceShip(player, 195, -1, 160);
+                    }
                 }
             }
         }
@@ -288,6 +305,11 @@ public class Whis extends Npc {
                             "Ngươi hãy trang bị đủ 5 món trang bị Hủy Diệt rồi ta nói chuyện tiếp.", "OK");
                 } else {
                     CombineService.gI().openTabCombine(player, CombineService.CHE_TAO_TRANG_BI_THIEN_SU);
+                }
+            }
+            case 2 -> {
+                if (EventManager.FEATURE_DAI_THIEN_SU) {
+                    CombineService.gI().openTabCombine(player, CombineService.CHE_TAO_TRANG_BI_DAI_THIEN_SU);
                 }
             }
         }

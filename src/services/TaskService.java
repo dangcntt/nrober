@@ -10,6 +10,7 @@ import boss.BossID;
 import clan.ClanMember;
 import consts.ConstAchievement;
 import consts.ConstTaskBadges;
+import event.EventManager;
 import item.Item;
 import java.io.IOException;
 import java.net.InetAddress;
@@ -104,20 +105,32 @@ public class TaskService {
     }
 
     public void sendNextTaskMain(Player player) {
-        rewardDoneTask(player);
-        switch (player.playerTask.taskMain.id) {
+        if (player == null || player.playerTask == null || player.playerTask.taskMain == null) {
+            return;
+        }
+        int curId = player.playerTask.taskMain.id;
+        int nextId;
+        switch (curId) {
             case 3:
-                player.playerTask.taskMain = TaskService.gI().getTaskMainById(player, player.gender + 4);
+                nextId = player.gender + 4;
                 break;
             case 4:
             case 5:
             case 6:
-                player.playerTask.taskMain = TaskService.gI().getTaskMainById(player, 7);
+                nextId = 7;
                 break;
             default:
-                player.playerTask.taskMain = TaskService.gI().getTaskMainById(player, player.playerTask.taskMain.id + 1);
+                nextId = curId + 1;
                 break;
         }
+        if (!player.isAdmin() && curId >= EventManager.MAX_ACTIVE_MAIN_TASK && nextId > EventManager.MAX_ACTIVE_MAIN_TASK) {
+            Service.gI().sendThongBao(player,
+                    "Bạn đã hoàn thành tối đa mốc nhiệm vụ hiện mở (NV #" + EventManager.MAX_ACTIVE_MAIN_TASK
+                    + "). Các nhiệm vụ tiếp theo sẽ mở trong đợt cập nhật sắp tới!");
+            return;
+        }
+        rewardDoneTask(player);
+        player.playerTask.taskMain = TaskService.gI().getTaskMainById(player, nextId);
         sendTaskMain(player);
         Service.gI().sendThongBao(player, "Nhiệm vụ tiếp theo của bạn là "
                 + player.playerTask.taskMain.subTasks.get(player.playerTask.taskMain.index).name);

@@ -757,6 +757,22 @@ public final class WebAdminCodec {
                 "3 Bản Đồ Mới (193/197/200) & 4 Siêu Boss",
                 "Mở khóa cổng Vũ Trụ 6 (map 193/197/200) tại Goku SSJ/Whis (yêu cầu 15 tỷ SM) và spawn 4 Siêu Boss (bài #123)",
                 "Tính năng", "FEATURE"});
+        defs.put("FEATURE_MAP_197_OXY", new String[]{
+                "Cơ Chế Oxy Map 197 (Vực Băng Ma Giới)",
+                "Trừ Oxy mỗi 3s dưới vực, hồi khi bay lên bệ cao hoặc dùng Bình Oxy Ma Giới (1898)",
+                "Tính năng", "FEATURE"});
+        defs.put("FEATURE_MAPS_195_196", new String[]{
+                "2 Bản Đồ Mở Rộng (195/196) — Địa Ngục & Lâu Đài Ma Vương",
+                "Mở cổng Goku SSJ / Whis sang Map 195 (Toppo, Janemba, Frostbite, Snowy) và Map 196 (Thây ma, MEZ, GOZ)",
+                "Tính năng", "FEATURE"});
+        defs.put("FEATURE_BT4", new String[]{
+                "Bông Tai Porata Cấp 4 (1930) & Khóa Chỉ Số (1932)",
+                "Mở nâng cấp BT3->BT4 tại Bà Hạt Mít và bật rơi Mảnh vỡ BT4 / Khóa chỉ số tại Song Boss Map 200",
+                "Tính năng", "FEATURE"});
+        defs.put("FEATURE_DAI_THIEN_SU", new String[]{
+                "Trang Bị Đại Thiên Sứ (1940–1954)",
+                "Mở chế tạo 15 món ĐTS (+15% chỉ số Thiên Sứ) tại Whis và bật rơi Mảnh ĐTS (1955–1959) tại Map 200",
+                "Tính năng", "FEATURE"});
         return defs;
     }
 
@@ -790,6 +806,11 @@ public final class WebAdminCodec {
 
         events.addProperty("FEATURE_UPGRADE_PLUS_10", EventManager.FEATURE_UPGRADE_PLUS_10);
         events.addProperty("FEATURE_NEW_MAPS_193_200", EventManager.FEATURE_NEW_MAPS_193_200);
+        events.addProperty("FEATURE_MAP_197_OXY", EventManager.FEATURE_MAP_197_OXY);
+        events.addProperty("FEATURE_MAPS_195_196", EventManager.FEATURE_MAPS_195_196);
+        events.addProperty("FEATURE_BT4", EventManager.FEATURE_BT4);
+        events.addProperty("FEATURE_DAI_THIEN_SU", EventManager.FEATURE_DAI_THIEN_SU);
+        events.addProperty("MAX_ACTIVE_MAIN_TASK", EventManager.MAX_ACTIVE_MAIN_TASK);
 
         JsonObject defsJson = new JsonObject();
         for (Map.Entry<String, String[]> e : eventDefinitions().entrySet()) {
@@ -878,6 +899,17 @@ public final class WebAdminCodec {
 
         EventManager.FEATURE_UPGRADE_PLUS_10 = applyFlag(incoming, defs, changes, "FEATURE_UPGRADE_PLUS_10", EventManager.FEATURE_UPGRADE_PLUS_10);
         EventManager.FEATURE_NEW_MAPS_193_200 = applyFlag(incoming, defs, changes, "FEATURE_NEW_MAPS_193_200", EventManager.FEATURE_NEW_MAPS_193_200);
+        EventManager.FEATURE_MAP_197_OXY = applyFlag(incoming, defs, changes, "FEATURE_MAP_197_OXY", EventManager.FEATURE_MAP_197_OXY);
+        EventManager.FEATURE_MAPS_195_196 = applyFlag(incoming, defs, changes, "FEATURE_MAPS_195_196", EventManager.FEATURE_MAPS_195_196);
+        EventManager.FEATURE_BT4 = applyFlag(incoming, defs, changes, "FEATURE_BT4", EventManager.FEATURE_BT4);
+        EventManager.FEATURE_DAI_THIEN_SU = applyFlag(incoming, defs, changes, "FEATURE_DAI_THIEN_SU", EventManager.FEATURE_DAI_THIEN_SU);
+        if (incoming != null && incoming.has("MAX_ACTIVE_MAIN_TASK")) {
+            int nextTaskCap = Math.max(28, Math.min(35, getInt(incoming, "MAX_ACTIVE_MAIN_TASK", EventManager.MAX_ACTIVE_MAIN_TASK)));
+            if (nextTaskCap != EventManager.MAX_ACTIVE_MAIN_TASK) {
+                changes.add("MAX_ACTIVE_MAIN_TASK: " + EventManager.MAX_ACTIVE_MAIN_TASK + " -> " + nextTaskCap);
+                EventManager.MAX_ACTIVE_MAIN_TASK = nextTaskCap;
+            }
+        }
 
         EventManager.save();
         EventManager.syncRuntime();

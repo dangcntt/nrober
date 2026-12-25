@@ -825,6 +825,9 @@ public class UseItem {
                                 case 1819: //bông tai
                                 UseItem.gI().usePorata3(pl);
                                 break;
+                            case 1930: //bông tai cấp 4
+                                UseItem.gI().usePorata4(pl);
+                                break;
                             case 193: //gói 10 viên capsule
                                 openCapsuleUI(pl);
                                 InventoryService.gI().subQuantityItemsBag(pl, item, 1);
@@ -855,6 +858,9 @@ public class UseItem {
                                 break;
                             case 1895:
                                 UseItem.gI().openTuiNgocRongBang(pl, item);
+                                break;
+                            case 1898:
+                                UseItem.gI().useBinhOxyMaGioi(pl, item);
                                 break;
                             case 1701:
                                 UseItem.gI().openHopBanhTrungThuDacBiet(pl, item);
@@ -1899,6 +1905,25 @@ public class UseItem {
                 pl.pet.unFusion();
             }
         }
+    }
+
+    private void usePorata4(Player pl) {
+        if (!event.EventManager.FEATURE_BT4) {
+            Service.gI().sendThongBao(pl, "Tính năng Bông tai Porata cấp 4 đang tạm đóng.");
+            return;
+        }
+        usePorata3(pl);
+    }
+
+    public void useBinhOxyMaGioi(Player pl, Item item) {
+        if (item == null || item.quantity < 1) {
+            return;
+        }
+        InventoryService.gI().subQuantityItemsBag(pl, item, 1);
+        InventoryService.gI().sendItemBags(pl);
+        pl.oxyLevel = 100;
+        pl.oxyBuffUntil = System.currentTimeMillis() + 300_000L;
+        Service.gI().sendThongBao(pl, "Đã dùng Bình Oxy Ma Giới — miễn nhiễm mất Oxy trong 5 phút!");
     }
 
     private void usePorata(Player pl) {
