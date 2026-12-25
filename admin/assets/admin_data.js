@@ -2719,11 +2719,204 @@
   }
 
   /* =========================================================================
-   * REGISTER ALL 4 DATA VIEWS WITH NRO_ADMIN_CORE
+   * MODULE 13B — VỊ TRÍ NPC & CHỈNH NÓNG TỌA ĐỘ (#view-npcs)
+   * ========================================================================= */
+
+  var npcLiveState = {
+    mounted: false,
+    q: '',
+    map_id: '',
+    only_warnings: false,
+    rows: [],
+    maps_lookup: []
+  };
+
+  function ensureNpcsLiveView() {
+    var root = document.getElementById('view-npcs');
+    if (!root || npcLiveState.mounted) return;
+    npcLiveState.mounted = true;
+
+    root.innerHTML = ''
+      + '<div class="card">'
+        + '<div class="card-head">'
+          + '<div class="toolbar" style="gap:10px;flex-wrap:wrap;">'
+            + '<h2>Danh Sách Vị Trí NPC &amp; Chỉnh Nóng</h2>'
+            + '<span id="npcLiveSourceBadge" class="badge badge-muted">Đang tải...</span>'
+            + '<span id="npcLiveWarnBadge" class="badge badge-muted">0 cảnh báo</span>'
+          + '</div>'
+          + '<div class="toolbar" style="flex-wrap:wrap;">'
+            + '<input id="npcLiveSearch" class="input" style="width:210px;" placeholder="Tìm tên/ID NPC hoặc Map...">'
+            + '<select id="npcLiveMapFilter" class="select" style="width:190px;"><option value="">Tất cả Map</option></select>'
+            + '<label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;white-space:nowrap;">'
+              + '<input type="checkbox" id="npcLiveOnlyWarn"> Chỉ hiện cảnh báo'
+            + '</label>'
+            + '<button type="button" id="btnNpcLiveReload" class="btn">Tải lại</button>'
+          + '</div>'
+        + '</div>'
+        + '<div class="table-wrap">'
+          + '<table class="table">'
+            + '<thead><tr>'
+              + '<th>Map (kích thước · người)</th>'
+              + '<th>NPC</th>'
+              + '<th>Trạng thái vị trí</th>'
+              + '<th style="width:92px;">Map đích</th>'
+              + '<th style="width:92px;">Tọa độ X</th>'
+              + '<th style="width:105px;">Tọa độ Y</th>'
+              + '<th style="width:175px;">Chỉnh Nóng</th>'
+            + '</tr></thead>'
+            + '<tbody id="npcLiveTableBody">'
+              + '<tr><td colspan="7" class="empty-row">Đang tải vị trí NPC...</td></tr>'
+            + '</tbody>'
+          + '</table>'
+        + '</div>'
+      + '</div>';
+
+    document.getElementById('npcLiveSearch').addEventListener('input', debounce(function (e) {
+      npcLiveState.q = (e.target.value || '').trim();
+      loadNpcsLive();
+    }, 220));
+
+    document.getElementById('npcLiveMapFilter').addEventListener('change', function (e) {
+      npcLiveState.map_id = e.target.value;
+      loadNpcsLive();
+    });
+
+    document.getElementById('npcLiveOnlyWarn').addEventListener('change', function (e) {
+      npcLiveState.only_warnings = Boolean(e.target.checked);
+      loadNpcsLive();
+    });
+
+    document.getElementById('btnNpcLiveReload').addEventListener('click', loadNpcsLive);
+  }
+
+  async function loadNpcsLive() {
+    ensureNpcsLiveView();
+    var tb = document.getElementById('npcLiveTableBody');
+    var params = { q: npcLiveState.q };
+    if (npcLiveState.map_id !== '') params.map_id = npcLiveState.map_id;
+    if (npcLiveState.only_warnings) params.only_warnings = 1;
+
+    var data = await apiGet('npcs_live_list', params);
+    if (!data.ok) {
+      toast(data.message || 'Lỗi tải danh sách NPC', 'err');
+      if (tb) tb.innerHTML = '<tr><td colspan="7" class="empty-row">Lỗi tải dữ liệu vị trí NPC.</td></tr>';
+      return;
+    }
+
+    npcLiveState.rows = Array.isArray(data.rows) ? data.rows : [];
+    var srcBadge = document.getElementById('npcLiveSourceBadge');
+    if (srcBadge) {
+      if (data.bridge_online) {
+        srcBadge.className = 'badge badge-ok';
+        srcBadge.textContent = 'LIVE RAM BRIDGE (' + Number(data.total || npcLiveState.rows.length) + ' NPC)';
+      } else {
+        srcBadge.className = 'badge badge-warn';
+        srcBadge.textContent = 'DB FALLBACK (' + Number(data.total || npcLiveState.rows.length) + ' NPC)';
+      }
+    }
+
+    var warnBadge = document.getElementById('npcLiveWarnBadge');
+    var wCount = Number(data.warning_count || 0);
+    if (warnBadge) {
+      warnBadge.className = wCount > 0 ? 'badge badge-err' : 'badge badge-ok';
+      warnBadge.textContent = wCount > 0 ? (wCount + ' cảnh báo') : '0 cảnh báo';
+    }
+
+    var mapSel = document.getElementById('npcLiveMapFilter');
+    if (mapSel && Array.isArray(data.maps_lookup) && data.maps_lookup.length && mapSel.options.length <= 1) {
+      npcLiveState.maps_lookup = data.maps_lookup;
+      var cur = npcLiveState.map_id;
+      mapSel.innerHTML = '<option value="">Tất cả Map (' + data.maps_lookup.length + ')</option>'
+        + data.maps_lookup.map(function (m) {
+          return '<option value="' + m.id + '"' + (String(m.id) === String(cur) ? ' selected' : '') + '>#' + m.id + ' ' + esc(m.name || '') + '</option>';
+        }).join('');
+    }
+
+    if (!npcLiveState.rows.length) {
+      tb.innerHTML = '<tr><td colspan="7" class="empty-row">Không có NPC nào khớp bộ lọc.</td></tr>';
+      return;
+    }
+
+    tb.innerHTML = npcLiveState.rows.map(function (r, idx) {
+      var stBadge = '<span class="badge badge-ok">An toàn</span>';
+      if (r.warning === 'BLOCKING_WAYPOINT') {
+        stBadge = '<span class="badge badge-err">Chắn cổng ' + esc(r.nearest_wp_name || '') + ' (dx=' + Number(r.nearest_wp_dx) + ')</span>';
+      } else if (r.warning === 'FLOATING') {
+        stBadge = '<span class="badge badge-warn">Lơ lửng (đất y=' + Number(r.ground_y) + ')</span>';
+      } else if (Number(r.nearest_wp_dx) >= 0) {
+        stBadge += ' <span style="font-size:11px;color:var(--ink-muted);">cách ' + esc(r.nearest_wp_name || 'cổng') + ' ' + Number(r.nearest_wp_dx) + 'px</span>';
+      }
+
+      var typeBadge = r.is_event
+        ? '<span class="badge badge-warn" style="font-size:10px;">Sự kiện</span>'
+        : '<span class="badge badge-muted" style="font-size:10px;">Cố định</span>';
+      var visBadge = r.visible_now
+        ? '<span class="badge badge-ok" style="font-size:10px;">Đang hiện</span>'
+        : '<span class="badge badge-muted" style="font-size:10px;">Đang ẩn</span>';
+      var sizeHint = (Number(r.pxw) > 0) ? (Number(r.pxw) + '×' + Number(r.pxh) + 'px · ' + Number(r.players_in_map || 0) + ' người') : 'DB mode';
+
+      return '<tr data-npc-row="' + idx + '">'
+        + '<td><strong>#' + Number(r.map_id) + ' ' + esc(r.map_name || '') + '</strong><div style="font-size:11px;color:var(--ink-muted);">' + esc(sizeHint) + '</div></td>'
+        + '<td><strong>#' + Number(r.temp_id) + ' ' + esc(r.npc_name || '') + '</strong><div style="margin-top:2px;display:flex;gap:4px;flex-wrap:wrap;">' + typeBadge + visBadge + '</div></td>'
+        + '<td>' + stBadge + '</td>'
+        + '<td><input type="number" min="0" class="input num" data-nl-map="' + idx + '" value="' + Number(r.map_id) + '" style="padding:5px 6px;width:78px;"></td>'
+        + '<td><input type="number" min="0" class="input num" data-nl-x="' + idx + '" value="' + Number(r.cx) + '" style="padding:5px 6px;width:78px;"></td>'
+        + '<td><input type="number" min="0" class="input num" data-nl-y="' + idx + '" value="' + Number(r.cy) + '" style="padding:5px 6px;width:78px;"><div style="font-size:10.5px;color:var(--ink-muted);">đất: ' + Number(r.ground_y) + '</div></td>'
+        + '<td><div style="display:flex;gap:5px;flex-wrap:wrap;">'
+          + '<button type="button" class="btn btn-sm" data-nl-snap="' + idx + '" title="Ép Y sát mặt đất">Sát đất</button>'
+          + '<button type="button" class="btn btn-sm btn-primary" data-nl-save="' + idx + '">Lưu Nóng</button>'
+        + '</div></td>'
+      + '</tr>';
+    }).join('');
+
+    tb.querySelectorAll('[data-nl-snap]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        var idx = Number(btn.dataset.nlSnap);
+        var r = npcLiveState.rows[idx];
+        if (!r) return;
+        await saveNpcMoveLive(idx, r, true, btn);
+      });
+    });
+
+    tb.querySelectorAll('[data-nl-save]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        var idx = Number(btn.dataset.nlSave);
+        var r = npcLiveState.rows[idx];
+        if (!r) return;
+        await saveNpcMoveLive(idx, r, false, btn);
+      });
+    });
+  }
+
+  async function saveNpcMoveLive(idx, r, snapGround, btn) {
+    var mapEl = document.querySelector('[data-nl-map="' + idx + '"]');
+    var xEl = document.querySelector('[data-nl-x="' + idx + '"]');
+    var yEl = document.querySelector('[data-nl-y="' + idx + '"]');
+    var payload = {
+      map_id: Number(r.map_id),
+      temp_id: Number(r.temp_id),
+      new_map_id: Number(mapEl ? mapEl.value : r.map_id),
+      cx: Number(xEl ? xEl.value : r.cx),
+      cy: Number(yEl ? yEl.value : r.cy),
+      snap_ground: Boolean(snapGround),
+      persist_db: true
+    };
+    if (btn) btn.disabled = true;
+    var res = await apiPost('npc_move_live', payload);
+    if (btn) btn.disabled = false;
+    toast(res.message || (res.ok ? 'Đã dời nóng NPC!' : 'Lỗi cập nhật tọa độ NPC'), res.ok ? 'ok' : 'err');
+    if (res.ok) {
+      loadNpcsLive();
+    }
+  }
+
+  /* =========================================================================
+   * REGISTER ALL 5 DATA VIEWS WITH NRO_ADMIN_CORE
    * ========================================================================= */
 
   CORE.registerViewLoader('shops', function () { loadShopsTree(true); });
   CORE.registerViewLoader('maps', loadMaps);
+  CORE.registerViewLoader('npcs', loadNpcsLive);
   CORE.registerViewLoader('items', loadItemsView);
   CORE.registerViewLoader('radars', loadRadars);
 })();

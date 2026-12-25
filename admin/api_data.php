@@ -1288,6 +1288,247 @@ function admin_handle_data_action(string $action, string $method, array $in, PDO
         }
 
         // =================================================================
+        // 13B. DANH SÁCH VỊ TRÍ NPC & CHỈNH NÓNG TỌA ĐỘ LIVE
+        // =================================================================
+        case 'npcs_live_list': {
+            $q = trim((string)($_GET['q'] ?? $in['q'] ?? ''));
+            $mapIdRaw = trim((string)($_GET['map_id'] ?? $in['map_id'] ?? ''));
+            $onlyWarnings = admin_data_parse_bool($_GET['only_warnings'] ?? $in['only_warnings'] ?? false, false);
+
+            $brParams = [];
+            if ($q !== '') {
+                $brParams['q'] = $q;
+            }
+            if ($mapIdRaw !== '' && admin_data_is_int_string($mapIdRaw)) {
+                $brParams['map_id'] = (int)$mapIdRaw;
+            }
+            if ($onlyWarnings) {
+                $brParams['only_warnings'] = true;
+            }
+
+            if (function_exists('admin_bridge_call') && function_exists('admin_bridge_is_ok')) {
+                $br = admin_bridge_call('npcs_live_list', $brParams, 'GET', $currentUser);
+                if (admin_bridge_is_ok($br) && is_array($br['data'] ?? null)) {
+                    $payload = $br['data'];
+                    $payload['ok'] = true;
+                    $payload['bridge_online'] = true;
+                    $payload['source'] = 'live_bridge';
+                    admin_json_response($payload);
+                    return true;
+                }
+            }
+
+            // Fallback: đọc từ MySQL map_template + npc_template khi Live Bridge offline
+            $npcMap = [];
+            try {
+                foreach ($pdo->query('SELECT id, NAME FROM npc_template')->fetchAll(PDO::FETCH_ASSOC) as $nt) {
+                    $npcMap[(int)$nt['id']] = (string)($nt['NAME'] ?? ('NPC #' . (int)$nt['id']));
+                }
+            } catch (Throwable $e) {
+            }
+
+            $qLower = mb_strtolower($q, 'UTF-8');
+            $mapFilter = ($mapIdRaw !== '' && admin_data_is_int_string($mapIdRaw)) ? (int)$mapIdRaw : null;
+            $rows = [];
+            $mapsLookup = [];
+            $warningCount = 0;
+            $eventIds = [41, 52, 66, 69, 75, 78, 79, 84];
+
+            $allMaps = $pdo->query('SELECT id, NAME, waypoints, npcs FROM map_template ORDER BY id ASC')->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($allMaps as $mr) {
+                $mid = (int)$mr['id'];
+                $mname = (string)($mr['NAME'] ?? ('Map #' . $mid));
+                $mapsLookup[] = ['id' => $mid, 'name' => $mname, 'pxw' => 0, 'pxh' => 0];
+                if ($mapFilter !== null && $mid !== $mapFilter) {
+                    continue;
+                }
+                $parsedNpcs = admin_data_parse_npcs((string)($mr['npcs'] ?? '[]'), $npcMap);
+                $parsedWps = admin_data_parse_waypoints((string)($mr['waypoints'] ?? '[]'), []);
+                foreach ($parsedNpcs as $n) {
+                    $tid = (int)($n['npc_id'] ?? -1);
+                    $nname = $npcMap[$tid] ?? ('NPC #' . $tid);
+                    $cx = (int)($n['x'] ?? 0);
+                    $cy = (int)($n['y'] ?? 0);
+
+                    if ($qLower !== '') {
+                        $matched = ((string)$tid === $qLower)
+                            || ((string)$mid === $qLower)
+                            || (mb_stripos($nname, $qLower, 0, 'UTF-8') !== false)
+                            || (mb_stripos($mname, $qLower, 0, 'UTF-8') !== false);
+                        if (!$matched) {
+                            continue;
+                        }
+                    }
+
+                    $nearestWpName = '';
+                    $nearestWpDx = PHP_INT_MAX;
+                    foreach ($parsedWps as $wp) {
+                        $wminX = (int)($wp['min_x'] ?? $wp['minX'] ?? 0);
+                        $wmaxX = (int)($wp['max_x'] ?? $wp['maxX'] ?? 0);
+                        $wmaxY = (int)($wp['max_y'] ?? $wp['maxY'] ?? 0);
+                        if (abs($cy - $wmaxY) < 120) {
+                            $dx = ($cx >= $wminX && $cx <= $wmaxX) ? 0 : min(abs($cx - $wminX), abs($cx - $wmaxX));
+                            if ($dx < $nearestWpDx) {
+                                $nearestWpDx = $dx;
+                                $nearestWpName = (string)($wp['name'] ?? '');
+                            }
+                        }
+                    }
+                    $warning = ($nearestWpDx < 75) ? 'BLOCKING_WAYPOINT' : '';
+                    if ($warning !== '') {
+                        $warningCount++;
+                    }
+                    if ($onlyWarnings && $warning === '') {
+                        continue;
+                    }
+                    $isEvent = in_array($tid, $eventIds, true) || ($tid === 49 && ($mid === 0 || $mid === 5));
+                    $rows[] = [
+                        'map_id' => $mid,
+                        'map_name' => $mname,
+                        'pxw' => 0,
+                        'pxh' => 0,
+                        'players_in_map' => 0,
+                        'temp_id' => $tid,
+                        'npc_name' => $nname,
+                        'cx' => $cx,
+                        'cy' => $cy,
+                        'ground_y' => $cy,
+                        'nearest_wp_name' => $nearestWpName,
+                        'nearest_wp_dx' => $nearestWpDx === PHP_INT_MAX ? -1 : $nearestWpDx,
+                        'is_event' => $isEvent,
+                        'visible_now' => true,
+                        'warning' => $warning,
+                    ];
+                }
+            }
+
+            admin_json_response([
+                'ok' => true,
+                'rows' => $rows,
+                'maps_lookup' => $mapsLookup,
+                'total' => count($rows),
+                'warning_count' => $warningCount,
+                'bridge_online' => false,
+                'source' => 'db_fallback',
+                'message' => 'Đang đọc từ Database (Live Bridge đang tắt — bật server để chỉnh nóng RAM).',
+            ]);
+            return true;
+        }
+
+        case 'npc_move_live': {
+            if ($method !== 'POST') {
+                admin_json_response(['ok' => false, 'message' => 'Chỉ hỗ trợ POST.'], 405);
+            }
+            $mapId = isset($in['map_id']) ? (int)$in['map_id'] : -1;
+            $tempId = isset($in['temp_id']) ? (int)$in['temp_id'] : -1;
+            $newMapId = isset($in['new_map_id']) ? (int)$in['new_map_id'] : $mapId;
+            $cx = isset($in['cx']) ? (int)$in['cx'] : -1;
+            $cy = isset($in['cy']) ? (int)$in['cy'] : -1;
+            $snapGround = admin_data_parse_bool($in['snap_ground'] ?? false, false);
+            $persistDb = admin_data_parse_bool($in['persist_db'] ?? true, true);
+
+            if ($mapId < 0 || $tempId < 0 || $newMapId < 0 || $cx < 0 || $cy < 0) {
+                admin_json_response(['ok' => false, 'message' => 'Thông số map_id / temp_id / tọa độ không hợp lệ.'], 422);
+            }
+
+            $payload = [
+                'map_id' => $mapId,
+                'temp_id' => $tempId,
+                'new_map_id' => $newMapId,
+                'cx' => $cx,
+                'cy' => $cy,
+                'snap_ground' => $snapGround,
+                'persist_db' => $persistDb,
+            ];
+
+            if (function_exists('admin_bridge_call') && function_exists('admin_bridge_is_ok')) {
+                $br = admin_bridge_call('npc_move_live', $payload, 'POST', $currentUser);
+                if (admin_bridge_is_ok($br) && is_array($br['data'] ?? null)) {
+                    $out = $br['data'];
+                    $out['ok'] = true;
+                    $out['bridge_online'] = true;
+                    $out['message'] = (string)($br['message'] ?? $out['message'] ?? 'Đã dời nóng NPC thành công!');
+                    admin_audit_log($actor, 'npcs', "Chỉnh nóng NPC #{$tempId}: Map #{$mapId} -> #{$newMapId} ({$cx}, {$cy})");
+                    admin_json_response($out);
+                    return true;
+                }
+            }
+
+            // Fallback: cập nhật trực tiếp map_template.npcs trong MySQL
+            $npcMap = [];
+            $chk = $pdo->prepare('SELECT npcs FROM map_template WHERE id = ? LIMIT 1');
+            $chk->execute([$mapId]);
+            $oldRaw = $chk->fetchColumn();
+            if ($oldRaw === false) {
+                admin_json_response(['ok' => false, 'message' => "Không tìm thấy Map #{$mapId}."], 404);
+            }
+            $oldList = admin_data_parse_npcs((string)$oldRaw, $npcMap);
+            $found = false;
+            if ($newMapId === $mapId) {
+                foreach ($oldList as &$item) {
+                    if ((int)($item['npc_id'] ?? -1) === $tempId && !$found) {
+                        $item['x'] = $cx;
+                        $item['y'] = $cy;
+                        $found = true;
+                    }
+                }
+                unset($item);
+                if (!$found) {
+                    admin_json_response(['ok' => false, 'message' => "Không tìm thấy NPC #{$tempId} trong DB Map #{$mapId}."], 404);
+                }
+                $pdo->prepare('UPDATE map_template SET npcs = ? WHERE id = ?')
+                    ->execute([admin_data_serialize_npcs($oldList), $mapId]);
+            } else {
+                $filtered = [];
+                foreach ($oldList as $item) {
+                    if ((int)($item['npc_id'] ?? -1) === $tempId && !$found) {
+                        $found = true;
+                        continue;
+                    }
+                    $filtered[] = $item;
+                }
+                $chkNew = $pdo->prepare('SELECT npcs FROM map_template WHERE id = ? LIMIT 1');
+                $chkNew->execute([$newMapId]);
+                $newRaw = $chkNew->fetchColumn();
+                if ($newRaw === false) {
+                    admin_json_response(['ok' => false, 'message' => "Không tìm thấy Map đích #{$newMapId}."], 404);
+                }
+                $newList = admin_data_parse_npcs((string)$newRaw, $npcMap);
+                $replaced = false;
+                foreach ($newList as &$item) {
+                    if ((int)($item['npc_id'] ?? -1) === $tempId && !$replaced) {
+                        $item['x'] = $cx;
+                        $item['y'] = $cy;
+                        $replaced = true;
+                    }
+                }
+                unset($item);
+                if (!$replaced) {
+                    $newList[] = ['npc_id' => $tempId, 'x' => $cx, 'y' => $cy];
+                }
+                $pdo->prepare('UPDATE map_template SET npcs = ? WHERE id = ?')
+                    ->execute([admin_data_serialize_npcs($filtered), $mapId]);
+                $pdo->prepare('UPDATE map_template SET npcs = ? WHERE id = ?')
+                    ->execute([admin_data_serialize_npcs($newList), $newMapId]);
+            }
+
+            admin_audit_log($actor, 'npcs', "Cập nhật DB NPC #{$tempId}: Map #{$mapId} -> #{$newMapId} ({$cx}, {$cy}) [bridge offline]");
+            admin_json_response([
+                'ok' => true,
+                'bridge_online' => false,
+                'map_id' => $newMapId,
+                'temp_id' => $tempId,
+                'cx' => $cx,
+                'cy' => $cy,
+                'ground_y' => $cy,
+                'players_refreshed' => 0,
+                'persisted_db' => true,
+                'message' => "Đã lưu DB NPC #{$tempId} tại Map #{$newMapId} ({$cx}, {$cy}). Live Bridge đang tắt nên RAM sẽ cập nhật khi khởi động lại server.",
+            ]);
+            return true;
+        }
+
+        // =================================================================
         // MODULE 14: ITEMS, PART, HEAD AVATAR, HEAD 2 FRAMES
         // =================================================================
         case 'items_list': {

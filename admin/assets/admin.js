@@ -18,6 +18,7 @@
     giftcodes: 'Quản Lý Giftcode',
     shops: 'Cửa Hàng NPC Shop',
     maps: 'Dữ Liệu Bản Đồ (Map)',
+    npcs: 'Vị Trí NPC & Chỉnh Nóng Tọa Độ',
     items: 'Vật Phẩm, Part & Head Avatar',
     radars: 'Thẻ Sưu Tầm Radar',
     logs: 'Nhật Ký Hoạt Động Admin'
