@@ -2165,10 +2165,16 @@ public class Service {
         }
         if (pl.activeEquipAuraId > 0) {
             removeEffPlayer(pl, pl.activeEquipAuraId);
+            if (pl.activeEquipAuraId >= 285 && pl.activeEquipAuraId <= 294) {
+                removeEffPlayer(pl, pl.activeEquipAuraId + 10);
+            }
         }
         pl.activeEquipAuraId = nextAura;
         if (nextAura > 0) {
             sendEffAllPlayer(pl, nextAura, 0, -1, 1);
+            if (nextAura >= 285 && nextAura <= 294) {
+                sendEffAllPlayer(pl, nextAura + 10, 1, -1, 1);
+            }
         }
     }
 

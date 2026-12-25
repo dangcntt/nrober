@@ -403,8 +403,14 @@ public final class FeatureTestCommands {
         }
         player.activeEquipAuraId = effId;
         Service.gI().removeEffAllPlayer(player);
-        Service.gI().sendEffAllPlayer(player, effId, layer, -1, 1);
-        Service.gI().sendThongBao(player, "Đã bật hào quang #" + effId + " (layer " + layer + "). Gõ 'aura off' để tắt.");
+        if (isNewAura && parts.length < 3) {
+            Service.gI().sendEffAllPlayer(player, effId, 0, -1, 1);
+            Service.gI().sendEffAllPlayer(player, effId + 10, 1, -1, 1);
+            Service.gI().sendThongBao(player, "Đã bật hào quang kép #" + effId + " (sau) + #" + (effId + 10) + " (trước). Gõ 'aura off' để tắt.");
+        } else {
+            Service.gI().sendEffAllPlayer(player, effId, layer, -1, 1);
+            Service.gI().sendThongBao(player, "Đã bật hào quang #" + effId + " (layer " + layer + "). Gõ 'aura off' để tắt.");
+        }
     }
 
     private static Item findFirstGearForPhaLe(Player player) {
