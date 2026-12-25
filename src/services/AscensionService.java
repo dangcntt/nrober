@@ -130,8 +130,13 @@ public class AscensionService {
     }
 
     private final ConcurrentHashMap<Long, Object> playerLocks = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Long, AscensionState> stateCache = new ConcurrentHashMap<>();
 
     private AscensionService() {
+    }
+
+    public void evictCache(long playerId) {
+        stateCache.remove(playerId);
     }
 
     private Object lockForPlayer(long playerId) {
@@ -290,6 +295,10 @@ public class AscensionService {
         if (playerId <= 0) {
             return new AscensionState(playerId, 0, 0, Collections.emptyMap(), 0L, 0L);
         }
+        AscensionState cached = stateCache.get(playerId);
+        if (cached != null) {
+            return cached;
+        }
         final String sql = "SELECT rebirth_level, talent_points, talent_json, last_rebirth_at, last_respec_at "
                 + "FROM player_ascension WHERE player_id = ?";
         try (Connection con = DBConnecter.getConnectionServer();
@@ -297,7 +306,7 @@ public class AscensionService {
             ps.setLong(1, playerId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    return new AscensionState(
+                    AscensionState loaded = new AscensionState(
                             playerId,
                             rs.getInt("rebirth_level"),
                             rs.getInt("talent_points"),
@@ -305,12 +314,16 @@ public class AscensionService {
                             rs.getLong("last_rebirth_at"),
                             rs.getLong("last_respec_at")
                     );
+                    stateCache.put(playerId, loaded);
+                    return loaded;
                 }
             }
         } catch (Exception e) {
             Logger.logException(AscensionService.class, e, "getOrLoad failed for player " + playerId);
         }
-        return new AscensionState(playerId, 0, 0, Collections.emptyMap(), 0L, 0L);
+        AscensionState empty = new AscensionState(playerId, 0, 0, Collections.emptyMap(), 0L, 0L);
+        stateCache.put(playerId, empty);
+        return empty;
     }
 
     public AscensionBonuses computeBonuses(long playerId) {
@@ -452,6 +465,7 @@ public class AscensionService {
                 String okMsg = "Đột phá thành công " + nextSpec.title
                         + "! Nhận +" + nextSpec.talentPointsGain + " điểm Thiên Phú.";
                 Service.gI().sendThongBao(player, okMsg);
+                stateCache.put(player.id, updated);
                 return new ActionResult(true, okMsg, updated);
             } catch (Exception e) {
                 safeRollback(con);
@@ -529,6 +543,7 @@ public class AscensionService {
                 String okMsg = "Đã cộng +" + pointsToAdd + " điểm vào " + def.key
                         + " (còn " + remainingPts + " điểm).";
                 Service.gI().sendThongBao(player, okMsg);
+                stateCache.put(player.id, updated);
                 return new ActionResult(true, okMsg, updated);
             } catch (Exception e) {
                 safeRollback(con);
@@ -602,6 +617,7 @@ public class AscensionService {
                         current.lastRebirthAt, now);
                 String okMsg = "Tẩy điểm Thiên Phú thành công! Hoàn lại " + refundedPts + " điểm.";
                 Service.gI().sendThongBao(player, okMsg);
+                stateCache.put(player.id, updated);
                 return new ActionResult(true, okMsg, updated);
             } catch (Exception e) {
                 safeRollback(con);

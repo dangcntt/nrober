@@ -288,6 +288,10 @@ public class Mob {
                 case ConstMap.MAP_TAY_KARIN:
                     break;
                 default:
+                    if (this.zone != null && this.zone.map != null
+                            && services_dungeon.EndlessTowerService.isTowerArenaMap(this.zone.map.mapId)) {
+                        break;
+                    }
                     if (this.zone.isGoldenFriezaAlive && TimeUtil.is21H()) {
                         return;
                     }
@@ -552,7 +556,7 @@ public class Mob {
             try {
                 if (plKill != null && plKill.isPet && ((Pet) plKill).master != null
                         && services.PetEvolutionService.gI().isEnabled()) {
-                    services.PetEvolutionService.gI().addBondExp(((Pet) plKill).master, 5);
+                    services.PetEvolutionService.gI().addBondExpAsync(((Pet) plKill).master, 5);
                 }
                 if (plKill != null && !plKill.isPet && !plKill.isBot && !plKill.isNewPet) {
                     if (services.BattlePassService.gI().isEnabled()) {
@@ -568,7 +572,7 @@ public class Mob {
                         services.NewbieMentorService.gI().recordActiveAction(plKill);
                     }
                     if (services.PetEvolutionService.gI().isEnabled() && plKill.pet != null && plKill.pet.zone == this.zone) {
-                        services.PetEvolutionService.gI().addBondExp(plKill, 3);
+                        services.PetEvolutionService.gI().addBondExpAsync(plKill, 3);
                     }
                     if (this.zone != null && this.zone.map != null && services_dungeon.EndlessTowerService.isTowerArenaMap(this.zone.map.mapId)) {
                         boolean allDead = true;

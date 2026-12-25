@@ -102,8 +102,35 @@ public class PetEvolutionService {
     private static final int[] AWAKE_SUCCESS_RATES = new int[]{100, 80, 60, 45, 30};
 
     private final ConcurrentHashMap<Long, Object> playerLocks = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Long, PetEvolutionState> stateCache = new ConcurrentHashMap<>();
+    private static final java.util.concurrent.ExecutorService BOND_ASYNC =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "pet2-bond-writer");
+                t.setDaemon(true);
+                return t;
+            });
 
     private PetEvolutionService() {
+    }
+
+    public void evictCache(long playerId) {
+        stateCache.remove(playerId);
+    }
+
+    public void addBondExpAsync(Player master, int rawAmount) {
+        if (!isEnabled() || !isRealPlayer(master) || master.pet == null || rawAmount <= 0) {
+            return;
+        }
+        PetEvolutionState cached = stateCache.get(master.id);
+        if (cached != null && cached.dailyResetYmd == todayYmd() && cached.dailyBondExp >= DAILY_BOND_EXP_CAP) {
+            return;
+        }
+        BOND_ASYNC.submit(() -> {
+            try {
+                addBondExp(master, rawAmount);
+            } catch (Exception ignored) {
+            }
+        });
     }
 
     private Object lockForPlayer(long playerId) {
@@ -315,6 +342,10 @@ public class PetEvolutionService {
         if (playerId <= 0) {
             return new PetEvolutionState(playerId, 0, 0, 1, AWAKE_SKILL_INDEX, 0, 0, todayYmd());
         }
+        PetEvolutionState cached = stateCache.get(playerId);
+        if (cached != null) {
+            return cached;
+        }
         final String sql = "SELECT evo_tier, bond_exp, bond_level, awake_skill_idx, awake_level, "
                 + "daily_bond_exp, daily_reset_ymd FROM pet_evolution WHERE player_id = ?";
         try (Connection con = DBConnecter.getConnectionServer();
@@ -322,7 +353,7 @@ public class PetEvolutionService {
             ps.setLong(1, playerId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    return new PetEvolutionState(
+                    PetEvolutionState loaded = new PetEvolutionState(
                             playerId,
                             rs.getInt("evo_tier"),
                             rs.getInt("bond_exp"),
@@ -332,12 +363,16 @@ public class PetEvolutionService {
                             rs.getInt("daily_bond_exp"),
                             rs.getInt("daily_reset_ymd")
                     );
+                    stateCache.put(playerId, loaded);
+                    return loaded;
                 }
             }
         } catch (Exception e) {
             Logger.logException(PetEvolutionService.class, e, "getOrLoad failed for player " + playerId);
         }
-        return new PetEvolutionState(playerId, 0, 0, 1, AWAKE_SKILL_INDEX, 0, 0, todayYmd());
+        PetEvolutionState empty = new PetEvolutionState(playerId, 0, 0, 1, AWAKE_SKILL_INDEX, 0, 0, todayYmd());
+        stateCache.put(playerId, empty);
+        return empty;
     }
 
     // =========================================================================
@@ -432,6 +467,7 @@ public class PetEvolutionService {
                 String okMsg = "Tiến hóa Đệ Tử lên Tier " + nextSpec.tier
                         + " thành công! (+" + nextSpec.statBonusPct + "% HP/KI/SĐ)";
                 Service.gI().sendThongBao(master, okMsg);
+                stateCache.put(master.id, updated);
                 return new ActionResult(true, okMsg, updated);
             } catch (Exception e) {
                 safeRollback(con);
@@ -497,6 +533,7 @@ public class PetEvolutionService {
                 if (nextLevel > current.bondLevel) {
                     Service.gI().sendThongBao(master, "Duyên phận Đệ Tử tăng lên cấp " + nextLevel + "!");
                 }
+                stateCache.put(master.id, updated);
                 return new ActionResult(true, "+" + gained + " EXP Duyên phận.", updated);
             } catch (Exception e) {
                 safeRollback(con);
@@ -603,6 +640,7 @@ public class PetEvolutionService {
                     String msg = "Thức tỉnh chiêu 5 thành công lên Lv" + nextAwakeLevel
                             + "! (-" + (nextAwakeLevel * 6) + "% hồi chiêu, +" + (nextAwakeLevel * 5) + "% ST)";
                     Service.gI().sendThongBao(master, msg);
+                    stateCache.put(master.id, updated);
                     return new ActionResult(true, msg, updated);
                 }
                 String failMsg = "Thức tỉnh thất bại (tỉ lệ " + rate + "%), kỹ năng chiêu 5 được bảo toàn nguyên vẹn.";

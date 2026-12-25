@@ -637,6 +637,7 @@ public class EndlessTowerService {
         }
         if (inst != null && inst.lockedPartyIds.size() == 1) {
             inst.finished = true;
+            clearTowerBossesForInstance(inst);
         }
         if (isEnabled() && player.zone != null && isTowerArenaMap(player.zone.map.mapId)) {
             enterLobby(player);
@@ -718,10 +719,38 @@ public class EndlessTowerService {
         }
     }
 
+    private void clearTowerBossesInZone(Zone zone) {
+        if (zone == null) {
+            return;
+        }
+        try {
+            for (Player p : new ArrayList<>(zone.getBosses())) {
+                if (p instanceof boss.SprintEventBoss seb) {
+                    seb.despawnCleanly();
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void clearTowerBossesForInstance(TowerInstance inst) {
+        if (inst == null) {
+            return;
+        }
+        try {
+            Map m = MapService.gI().getMapById(inst.currentMapId);
+            if (m != null && inst.currentZoneId >= 0 && inst.currentZoneId < m.zones.size()) {
+                clearTowerBossesInZone(m.zones.get(inst.currentZoneId));
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
     private void spawnTowerBossIfNeeded(Zone zone, FloorConfig cfg) {
         if (zone == null || cfg == null || !cfg.bossFloor) {
             return;
         }
+        clearTowerBossesInZone(zone);
         try {
             int hp = (int) Math.max(50_000L, Math.min(Integer.MAX_VALUE, cfg.bossHp));
             int dame = (int) Math.max(1_000L, Math.min(Integer.MAX_VALUE, cfg.mobDame * 3L));
@@ -1196,6 +1225,7 @@ public class EndlessTowerService {
 
     private void failAndExitInstance(TowerInstance inst, String message) {
         inst.finished = true;
+        clearTowerBossesForInstance(inst);
         for (Long memberId : inst.lockedPartyIds) {
             activeByPlayer.remove(memberId);
             Player member = Client.gI().getPlayer(memberId);

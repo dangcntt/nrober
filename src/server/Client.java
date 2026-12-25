@@ -105,6 +105,8 @@ public class Client implements Runnable {
         try {
             if (!player.isBot && !player.isPet && !player.isBoss) {
                 services.CodexService.gI().evictPlayerCache(player.id);
+                services.AscensionService.gI().evictCache(player.id);
+                services.PetEvolutionService.gI().evictCache(player.id);
                 if (player.getSession() != null) {
                     services.ComebackBoostService.gI().evictCache(player.getSession().userId);
                 }

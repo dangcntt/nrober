@@ -244,11 +244,6 @@ public class SprintEventBoss extends Boss {
                 }
             } catch (Exception ignored) {
             }
-        } else if (this.mode == Mode.ENDLESS_TOWER && plKill != null && !plKill.isBot) {
-            try {
-                EndlessTowerService.gI().completeCurrentFloor(plKill);
-            } catch (Exception ignored) {
-            }
         }
         try {
             reward(plKill);

@@ -382,7 +382,8 @@ public class GuildBossService {
             map.Zone targetZone = player.zone;
             map.Map clanMap = map.service.MapService.gI().getMapById(153);
             if (clanMap != null && clanMap.zones != null && !clanMap.zones.isEmpty()) {
-                targetZone = clanMap.zones.get(0);
+                int zIdx = Math.floorMod(clanId, clanMap.zones.size());
+                targetZone = clanMap.zones.get(zIdx);
                 if (player.zone != targetZone) {
                     int sy = targetZone.map.yPhysicInTop(220, 280);
                     map.service.ChangeMapService.gI().changeMapYardrat(player, targetZone, 220, sy > 0 ? sy : 336);

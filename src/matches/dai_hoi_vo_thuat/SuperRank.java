@@ -33,6 +33,7 @@ public final class SuperRank implements Runnable {
     private int rankWin, rankLose;
     private long matchStartMs;
     private long rivalInitialHp;
+    private long playerInitialHp;
     private static final ExecutorService threadPool = Executors.newFixedThreadPool(
             Math.max(4, Runtime.getRuntime().availableProcessors()),
             r -> {
@@ -123,6 +124,7 @@ public final class SuperRank implements Runnable {
             case 0 -> {
                 matchStartMs = System.currentTimeMillis();
                 rivalInitialHp = (rival != null && rival.nPoint != null) ? rival.nPoint.hpMax : 0L;
+                playerInitialHp = (player != null && player.nPoint != null) ? player.nPoint.hpMax : 0L;
                 Service.gI().sendThongBao(player, "Trận đấu bắt đầu");
                 Service.gI().setPos0(player, 334, 264);
                 Service.gI().setPos0(rival, 434, 264);
@@ -224,9 +226,16 @@ public final class SuperRank implements Runnable {
         try {
             if (services.SeasonalPvpService.isEnabled()) {
                 long durationMs = matchStartMs > 0L ? Math.max(1000L, System.currentTimeMillis() - matchStartMs) : 60_000L;
-                long loserDmg = (rival != null && rival.nPoint != null && rivalInitialHp > 0L)
-                        ? Math.max(1L, rivalInitialHp - Math.max(0L, rival.nPoint.hp))
-                        : 1_000_000L;
+                long loserDmg;
+                if (playerWon) {
+                    loserDmg = (player != null && player.nPoint != null && playerInitialHp > 0L)
+                            ? Math.max(1L, playerInitialHp - Math.max(0L, player.nPoint.hp))
+                            : 1L;
+                } else {
+                    loserDmg = (rival != null && rival.nPoint != null && rivalInitialHp > 0L)
+                            ? Math.max(1L, rivalInitialHp - Math.max(0L, rival.nPoint.hp))
+                            : 1L;
+                }
                 services.SeasonalPvpService.gI().recordMatchResult(winner, loser, durationMs, loserDmg);
             }
             if (services.DailyRetentionService.gI().isAnyRetentionEnabled()) {

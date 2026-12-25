@@ -53,6 +53,7 @@ public final class ActivitiesHubService {
     public static final int MENU_ASC_WAR = 9641;
     public static final int MENU_ASC_DEF = 9642;
     public static final int MENU_ASC_ECO = 9643;
+    public static final int MENU_TRIVIA_EXCHANGE = 9644;
 
     private static volatile ActivitiesHubService instance;
 
@@ -375,6 +376,15 @@ public final class ActivitiesHubService {
                 "Quay lại");
     }
 
+    private void openTriviaExchangeMenu(Player player) {
+        NpcService.gI().createMenuConMeo(player, MENU_TRIVIA_EXCHANGE, -1,
+                "|2|ĐỔI VÉ HỌC GIẢ VŨ TRỤ\n|0|Chọn gói quà muốn đổi:",
+                "5 Vé ->\n10 Xu Codex",
+                "10 Vé ->\n1 Vé Nội Tại",
+                "3 Vé ->\n30 Ngọc",
+                "Quay lại");
+    }
+
     private void openEndgameMenu(Player player) {
         NpcService.gI().createMenuConMeo(player, MENU_ENDGAME, -1,
                 "|2|SỨC MẠNH ĐỈNH CAO\n|0|Đột phá Chuyển Sinh Vũ Trụ, tiến hóa Đệ Tử 2.0 và mở khóa Bách Khoa Toàn Thư:",
@@ -646,9 +656,19 @@ public final class ActivitiesHubService {
                             Service.gI().sendThongBao(player, "Chưa có câu hỏi đang mở hoặc bạn đã trả lời rồi.");
                         }
                     } else if (select == 4) {
-                        TriviaEventService.gI().exchangeScholarTickets(player, 0);
+                        openTriviaExchangeMenu(player);
                     } else if (select == 5) {
                         openArenaAndFunMenu(player);
+                    }
+                }
+                case MENU_TRIVIA_EXCHANGE -> {
+                    switch (select) {
+                        case 0 -> TriviaEventService.gI().exchangeScholarTickets(player, 1);
+                        case 1 -> TriviaEventService.gI().exchangeScholarTickets(player, 2);
+                        case 2 -> TriviaEventService.gI().exchangeScholarTickets(player, 3);
+                        case 3 -> openTriviaMenu(player);
+                        default -> {
+                        }
                     }
                 }
                 case MENU_ENDGAME -> {
