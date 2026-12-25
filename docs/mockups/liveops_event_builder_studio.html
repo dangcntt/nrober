@@ -1,0 +1,2499 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NRO 2027 — LiveOps Event Builder &amp; Calendar Studio</title>
+<style>
+  :root {
+    --bg: #070a10;
+    --bg-2: #0a0f18;
+    --panel: #0e131c;
+    --card: #131a26;
+    --card-hover: #182132;
+    --surface: #1b2435;
+    --surface-2: #222d42;
+    --border: rgba(245, 185, 66, 0.16);
+    --border-strong: rgba(245, 185, 66, 0.38);
+    --border-soft: #222e43;
+    --text: #f3f6fb;
+    --text-muted: #98a6bc;
+    --text-dim: #66758c;
+    --gold: #f5b942;
+    --gold-bright: #ffd36e;
+    --amber: #ff9f1c;
+    --amber-deep: #b45309;
+    --cyan: #22d3ee;
+    --emerald: #34d399;
+    --violet: #a78bfa;
+    --rose: #f43f5e;
+    --sky: #38bdf8;
+    --pink: #f472b6;
+    --mono: 'Cascadia Code', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    --shadow: 0 14px 36px rgba(0, 0, 0, 0.48);
+    --shadow-gold: 0 0 24px rgba(245, 185, 66, 0.16);
+    --radius: 12px;
+    --radius-lg: 16px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13.5px;
+    line-height: 1.5;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 58% 42% at 12% -6%, rgba(245, 185, 66, 0.13), transparent 62%),
+      radial-gradient(ellipse 46% 36% at 90% 2%, rgba(255, 159, 28, 0.08), transparent 58%),
+      radial-gradient(ellipse 42% 38% at 78% 95%, rgba(34, 211, 238, 0.05), transparent 60%),
+      radial-gradient(ellipse 38% 30% at 18% 92%, rgba(167, 139, 250, 0.05), transparent 60%);
+    z-index: 0;
+  }
+  ::selection { background: rgba(245, 185, 66, 0.28); color: #fff; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: #0a0e16; }
+  ::-webkit-scrollbar-thumb { background: #263247; border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:hover { background: #36455f; }
+
+  .app { position: relative; z-index: 1; max-width: 1500px; margin: 0 auto; padding: 18px 20px 56px; }
+
+  /* Topbar */
+  .topbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 16px 22px; margin-bottom: 16px;
+    background: linear-gradient(135deg, rgba(19, 26, 38, 0.96), rgba(11, 16, 24, 0.98));
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow), var(--shadow-gold);
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .orb {
+    width: 48px; height: 48px; border-radius: 50%; flex-shrink: 0;
+    background: radial-gradient(circle at 30% 28%, #fff1b8, #f5b942 42%, #ff8c00 72%, #92400e 100%);
+    box-shadow: 0 0 24px rgba(245, 185, 66, 0.48), inset 0 -5px 10px rgba(0, 0, 0, 0.35);
+    display: grid; place-items: center; position: relative;
+  }
+  .orb svg { width: 24px; height: 24px; fill: #7c1d05; filter: drop-shadow(0 1px 0 rgba(255,240,180,0.4)); }
+  .brand h1 { font-size: 19px; font-weight: 800; letter-spacing: -0.015em; color: #fff; }
+  .brand h1 span { color: var(--gold); }
+  .brand p { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .top-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+    font-family: var(--mono); border: 1px solid var(--border-soft);
+    background: var(--surface); color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .badge .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+  .badge-emerald { color: var(--emerald); background: rgba(52, 211, 153, 0.1); border-color: rgba(52, 211, 153, 0.3); }
+  .badge-gold { color: var(--gold-bright); background: rgba(245, 185, 66, 0.12); border-color: rgba(245, 185, 66, 0.35); }
+  .badge-rose { color: #fda4af; background: rgba(244, 63, 94, 0.12); border-color: rgba(244, 63, 94, 0.35); }
+  .badge-cyan { color: var(--cyan); background: rgba(34, 211, 238, 0.1); border-color: rgba(34, 211, 238, 0.3); }
+  .badge-violet { color: var(--violet); background: rgba(167, 139, 250, 0.12); border-color: rgba(167, 139, 250, 0.32); }
+  .badge-pink { color: var(--pink); background: rgba(244, 114, 182, 0.12); border-color: rgba(244, 114, 182, 0.32); }
+  .badge-sky { color: var(--sky); background: rgba(56, 189, 248, 0.1); border-color: rgba(56, 189, 248, 0.3); }
+
+  /* Tabs */
+  .tabs {
+    display: flex; flex-wrap: wrap; gap: 8px; padding: 6px; margin-bottom: 18px;
+    background: var(--panel); border: 1px solid var(--border-soft); border-radius: 14px;
+  }
+  .tab-btn {
+    flex: 1 1 250px; display: flex; align-items: center; gap: 11px;
+    padding: 12px 16px; border: 1px solid transparent; border-radius: 10px;
+    background: transparent; color: var(--text-muted); cursor: pointer;
+    text-align: left; transition: all 0.18s ease; font-family: var(--sans);
+  }
+  .tab-btn:hover { background: var(--card); color: var(--text); }
+  .tab-btn.active {
+    background: linear-gradient(135deg, rgba(245, 185, 66, 0.16), rgba(255, 159, 28, 0.08));
+    border-color: var(--border-strong); color: #fff;
+    box-shadow: inset 0 1px 0 rgba(255, 211, 110, 0.18), 0 6px 20px rgba(0, 0, 0, 0.25);
+  }
+  .tab-num {
+    width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
+    background: var(--surface); color: var(--text-muted); font-family: var(--mono);
+    font-weight: 700; font-size: 12px; flex-shrink: 0; border: 1px solid var(--border-soft);
+  }
+  .tab-btn.active .tab-num {
+    background: linear-gradient(135deg, var(--gold), var(--amber));
+    color: #1a1103; border-color: transparent;
+  }
+  .tab-title { font-weight: 700; font-size: 13.5px; display: block; }
+  .tab-sub { font-size: 11px; color: var(--text-dim); display: block; margin-top: 1px; }
+  .tab-btn.active .tab-sub { color: #d8c293; }
+
+  .tab-panel { display: none; animation: fadeIn 0.2s ease; }
+  .tab-panel.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Generic Cards & Controls */
+  .card {
+    background: linear-gradient(180deg, rgba(19, 26, 38, 0.96), rgba(14, 19, 28, 0.98));
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    box-shadow: var(--shadow);
+  }
+  .card-gold { border-color: var(--border); }
+  .card-head {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; margin-bottom: 13px; padding-bottom: 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .card-head h2 { font-size: 14.5px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px; }
+  .card-head h2 .accent { color: var(--gold); }
+  .card-head small { color: var(--text-muted); font-size: 11.5px; }
+
+  .kpi-row {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; margin-bottom: 16px;
+  }
+  .kpi {
+    background: var(--card); border: 1px solid var(--border-soft); border-radius: var(--radius);
+    padding: 13px 15px; position: relative; overflow: hidden;
+  }
+  .kpi::after {
+    content: ""; position: absolute; left: 0; top: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--gold), transparent);
+    opacity: 0.7;
+  }
+  .kpi.k-emerald::after { background: linear-gradient(90deg, var(--emerald), transparent); }
+  .kpi.k-cyan::after { background: linear-gradient(90deg, var(--cyan), transparent); }
+  .kpi.k-violet::after { background: linear-gradient(90deg, var(--violet), transparent); }
+  .kpi.k-rose::after { background: linear-gradient(90deg, var(--rose), transparent); }
+  .kpi-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
+  .kpi-val { font-size: 21px; font-weight: 800; font-family: var(--mono); color: #fff; margin: 4px 0 2px; letter-spacing: -0.02em; }
+  .kpi-val.gold { color: var(--gold-bright); }
+  .kpi-val.emerald { color: var(--emerald); }
+  .kpi-val.cyan { color: var(--cyan); }
+  .kpi-val.rose { color: #fb7185; }
+  .kpi-val.violet { color: var(--violet); }
+  .kpi-note { font-size: 11px; color: var(--text-dim); }
+
+  .btn {
+    cursor: pointer; border: 1px solid var(--border-soft); background: var(--surface);
+    color: var(--text); padding: 8px 13px; border-radius: 9px; font-size: 12px; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s ease; font-family: var(--sans);
+  }
+  .btn:hover:not(:disabled) { background: var(--surface-2); border-color: #3a4a66; }
+  .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+  .btn-gold {
+    background: linear-gradient(135deg, #f5b942, #e08600);
+    color: #170e02; border-color: #ffd36e; font-weight: 700;
+  }
+  .btn-gold:hover:not(:disabled) { filter: brightness(1.08); background: linear-gradient(135deg, #ffd36e, #f59e0b); }
+  .btn-danger {
+    background: rgba(244, 63, 94, 0.14); border-color: rgba(244, 63, 94, 0.42); color: #fda4af;
+  }
+  .btn-danger:hover:not(:disabled) { background: rgba(244, 63, 94, 0.24); }
+  .btn-emerald {
+    background: rgba(52, 211, 153, 0.14); border-color: rgba(52, 211, 153, 0.42); color: var(--emerald);
+  }
+  .btn-emerald:hover:not(:disabled) { background: rgba(52, 211, 153, 0.24); }
+  .btn-sm { padding: 5px 9px; font-size: 11px; border-radius: 7px; }
+  .btn-icon { width: 28px; height: 28px; padding: 0; display: grid; place-items: center; }
+
+  input, select, textarea {
+    background: #0a0f17; border: 1px solid var(--border-soft); color: var(--text);
+    border-radius: 8px; padding: 7px 10px; font-size: 12.5px; font-family: var(--sans);
+    outline: none; transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--gold); box-shadow: 0 0 0 2px rgba(245, 185, 66, 0.16);
+  }
+  input[type="number"], .mono { font-family: var(--mono); }
+  input[type="range"] { padding: 0; accent-color: var(--gold); cursor: pointer; background: transparent; border: none; }
+  label.fld { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 600; color: var(--text-muted); }
+  label.fld > span.req { color: var(--rose); }
+  .switch-line {
+    display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text);
+    cursor: pointer; user-select: none; padding: 6px 10px; border-radius: 8px;
+    background: #0a0f17; border: 1px solid var(--border-soft);
+  }
+  .switch-line input[type="checkbox"] { accent-color: var(--gold); width: 15px; height: 15px; cursor: pointer; }
+
+  /* Filter Toolbar */
+  .toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 14px;
+  }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill {
+    cursor: pointer; padding: 6px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+    background: var(--card); border: 1px solid var(--border-soft); color: var(--text-muted);
+    transition: all 0.14s ease; font-family: var(--sans);
+  }
+  .pill:hover { border-color: var(--border-strong); color: var(--text); }
+  .pill.active {
+    background: rgba(245, 185, 66, 0.18); border-color: var(--gold); color: var(--gold-bright);
+  }
+  .search-input { min-width: 220px; }
+
+  /* ==================== TAB 1: CALENDAR ==================== */
+  .cal-layout {
+    display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 16px; align-items: start;
+  }
+  @media (max-width: 1180px) { .cal-layout { grid-template-columns: 1fr; } }
+
+  .month-jump { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .cal-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 10px;
+  }
+  .week-card {
+    background: var(--card); border: 1px solid var(--border-soft); border-radius: 12px;
+    padding: 11px 12px; cursor: pointer; transition: all 0.16s ease;
+    display: flex; flex-direction: column; gap: 7px; position: relative; overflow: hidden;
+  }
+  .week-card:hover { background: var(--card-hover); border-color: var(--border-strong); transform: translateY(-1px); }
+  .week-card.selected {
+    border-color: var(--gold);
+    background: linear-gradient(180deg, rgba(245, 185, 66, 0.14), rgba(19, 26, 38, 0.98));
+    box-shadow: 0 0 0 1px rgba(245, 185, 66, 0.35), 0 10px 24px rgba(0, 0, 0, 0.4);
+  }
+  .week-card.dimmed { opacity: 0.25; }
+  .week-card::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: #2c384e;
+  }
+  .week-card.has-seasonal::before { background: linear-gradient(180deg, var(--gold), var(--amber)); }
+  .week-card.has-valentine::before { background: linear-gradient(180deg, var(--gold), var(--pink)); }
+  .week-card.has-preview::before { background: linear-gradient(180deg, var(--violet), var(--cyan)); }
+  .week-card.has-sink::before { background: linear-gradient(180deg, var(--emerald), #059669); }
+
+  .wk-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .wk-code { font-family: var(--mono); font-weight: 800; font-size: 12.5px; color: var(--gold-bright); }
+  .wk-date { font-family: var(--mono); font-size: 10.5px; color: var(--text-dim); }
+  .wk-tag {
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 6px;
+    font-size: 10.5px; font-weight: 700; line-height: 1.3; width: fit-content; max-width: 100%;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .wk-seasonal { background: rgba(245, 185, 66, 0.16); color: var(--gold-bright); border: 1px solid rgba(245, 185, 66, 0.35); }
+  .wk-parallel { background: rgba(244, 114, 182, 0.14); color: #f9a8d4; border: 1px solid rgba(244, 114, 182, 0.32); }
+  .wk-idle { background: rgba(148, 163, 184, 0.1); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.2); }
+  .wk-mini { font-size: 11px; color: #cbd5e1; display: flex; align-items: center; gap: 5px; }
+  .wk-mini .mdot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .wk-flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; }
+  .wk-chip {
+    font-family: var(--mono); font-size: 9.5px; padding: 2px 5px; border-radius: 4px;
+    background: rgba(34, 211, 238, 0.09); color: var(--cyan); border: 1px solid rgba(34, 211, 238, 0.2);
+  }
+  .wk-chip.post { background: rgba(167, 139, 250, 0.14); color: var(--violet); border-color: rgba(167, 139, 250, 0.3); }
+  .wk-chip.holiday { background: rgba(244, 114, 182, 0.16); color: #f9a8d4; border-color: rgba(244, 114, 182, 0.32); }
+  .wk-chip.sink { background: rgba(52, 211, 153, 0.12); color: var(--emerald); border-color: rgba(52, 211, 153, 0.28); }
+  .wk-chip.faucet { background: rgba(251, 146, 60, 0.14); color: #fdba74; border-color: rgba(251, 146, 60, 0.32); }
+
+  /* Inspector */
+  .inspector { position: sticky; top: 14px; }
+  .insp-section {
+    padding: 11px 12px; border-radius: 10px; background: #0a0f18;
+    border: 1px solid var(--border-soft); margin-bottom: 10px;
+  }
+  .insp-section h4 {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em;
+    color: var(--gold); margin-bottom: 6px; font-weight: 700;
+  }
+  .insp-kv { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; padding: 3px 0; border-bottom: 1px dashed rgba(255,255,255,0.05); }
+  .insp-kv:last-child { border-bottom: none; }
+  .insp-kv span:first-child { color: var(--text-muted); }
+  .insp-kv strong { font-family: var(--mono); color: #fff; text-align: right; }
+  .list-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+
+  .legend-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-top: 12px; }
+  .legend-item {
+    display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--text-muted);
+    background: #0a0f18; border: 1px solid var(--border-soft); padding: 7px 10px; border-radius: 8px;
+  }
+  .legend-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+
+  /* ==================== TAB 2: EVENT BUILDER ==================== */
+  .builder-layout {
+    display: grid; grid-template-columns: minmax(0, 1.38fr) minmax(350px, 0.92fr); gap: 16px; align-items: start;
+  }
+  @media (max-width: 1180px) { .builder-layout { grid-template-columns: 1fr; } }
+
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .form-grid .span-2 { grid-column: span 2; }
+  @media (max-width: 640px) { .form-grid .span-2 { grid-column: span 1; } }
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border-soft); border-radius: 10px; background: #0a0f17; }
+  table.edit-tbl { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  table.edit-tbl th {
+    background: #121a28; color: var(--gold-bright); font-weight: 700; text-align: left;
+    padding: 8px 8px; border-bottom: 1px solid var(--border-soft); white-space: nowrap; font-size: 10.5px;
+    text-transform: uppercase; letter-spacing: 0.03em;
+  }
+  table.edit-tbl td { padding: 6px 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); vertical-align: middle; }
+  table.edit-tbl tr:last-child td { border-bottom: none; }
+  table.edit-tbl tr.row-err { background: rgba(244, 63, 94, 0.09); }
+  table.edit-tbl tr.row-warn { background: rgba(245, 185, 66, 0.07); }
+  table.edit-tbl input, table.edit-tbl select {
+    padding: 5px 6px; font-size: 11.5px; width: 100%; min-width: 58px; border-radius: 6px;
+  }
+  .item-hint { font-size: 10px; color: var(--text-dim); margin-top: 2px; max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item-hint.bad { color: #fb7185; font-weight: 700; }
+
+  .validator-banner {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 12px 14px; border-radius: 11px; margin-bottom: 12px;
+    border: 1px solid rgba(52, 211, 153, 0.4); background: rgba(52, 211, 153, 0.1);
+  }
+  .validator-banner.blocked {
+    border-color: rgba(244, 63, 94, 0.55); background: rgba(244, 63, 94, 0.13);
+  }
+  .validator-banner.warn {
+    border-color: rgba(245, 185, 66, 0.5); background: rgba(245, 185, 66, 0.12);
+  }
+  .vb-title { font-weight: 800; font-size: 13.5px; color: #fff; }
+  .vb-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 1px; }
+
+  .issue-list { display: flex; flex-direction: column; gap: 7px; max-height: 290px; overflow-y: auto; }
+  .issue-item {
+    padding: 9px 11px; border-radius: 9px; font-size: 11.5px; line-height: 1.4;
+    border-left: 3px solid var(--rose); background: rgba(244, 63, 94, 0.08);
+  }
+  .issue-item.warning { border-left-color: var(--gold); background: rgba(245, 185, 66, 0.08); }
+  .issue-item.ok { border-left-color: var(--emerald); background: rgba(52, 211, 153, 0.08); }
+  .issue-code { font-family: var(--mono); font-weight: 800; font-size: 10.5px; color: #fda4af; }
+  .issue-item.warning .issue-code { color: var(--gold-bright); }
+  .issue-item.ok .issue-code { color: var(--emerald); }
+
+  .map-bars { display: flex; flex-direction: column; gap: 7px; margin-top: 8px; }
+  .map-bar-row { display: grid; grid-template-columns: 78px 1fr 82px; gap: 8px; align-items: center; font-size: 11px; }
+  .bar-track { height: 9px; background: #0a0f17; border: 1px solid var(--border-soft); border-radius: 99px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--emerald), var(--gold)); transition: width 0.25s ease; }
+  .bar-fill.over { background: linear-gradient(90deg, #f43f5e, #fb7185); }
+  .bar-fill.high { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+
+  pre.json-out {
+    background: #06090f; border: 1px solid var(--border-soft); border-radius: 10px;
+    padding: 12px; font-family: var(--mono); font-size: 11.2px; line-height: 1.5;
+    color: #dbeafe; max-height: 360px; overflow: auto; white-space: pre; tab-size: 2;
+  }
+
+  /* ==================== TAB 3: BATTLE PASS & WHEEL ==================== */
+  .bp-top-grid { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 16px; margin-bottom: 16px; align-items: start; }
+  @media (max-width: 1120px) { .bp-top-grid { grid-template-columns: 1fr; } }
+
+  .slider-row {
+    display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
+    background: #0a0f17; border: 1px solid var(--border-soft); border-radius: 9px; margin-bottom: 8px;
+  }
+  .slider-row .sr-head { display: flex; justify-content: space-between; font-size: 11.5px; }
+  .slider-row .sr-head strong { font-family: var(--mono); color: var(--gold-bright); }
+
+  .bp-progress-shell {
+    background: #0a0f17; border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 12px;
+  }
+  .bp-bar-outer {
+    position: relative; height: 22px; background: #141c2b; border-radius: 99px; overflow: hidden;
+    border: 1px solid var(--border-soft); margin: 10px 0 8px;
+  }
+  .bp-bar-inner {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #b45309, #f5b942 55%, #ffe08a);
+    box-shadow: 0 0 16px rgba(245, 185, 66, 0.45);
+    transition: width 0.3s ease;
+  }
+  .bp-bar-ticks {
+    display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10px; color: var(--text-dim);
+  }
+  .bp-track-scroll {
+    overflow-x: auto; padding-bottom: 8px;
+  }
+  .bp-track-grid {
+    display: grid; grid-template-columns: 88px repeat(30, 122px); gap: 6px; min-width: max-content;
+  }
+  .bp-row-label {
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    padding: 8px 6px; border-radius: 9px; font-weight: 800; font-size: 11px; letter-spacing: 0.04em;
+    position: sticky; left: 0; z-index: 3; border: 1px solid var(--border-soft);
+  }
+  .bp-row-label.lbl-lv { background: #121a28; color: var(--text-muted); }
+  .bp-row-label.lbl-free { background: #10202e; color: var(--cyan); border-color: rgba(34, 211, 238, 0.3); }
+  .bp-row-label.lbl-vip { background: #261b0b; color: var(--gold-bright); border-color: rgba(245, 185, 66, 0.4); }
+  .bp-lv-cell {
+    text-align: center; font-family: var(--mono); font-size: 11.5px; font-weight: 800;
+    padding: 5px; border-radius: 7px; background: #0d131f; color: var(--text-dim);
+    border: 1px solid var(--border-soft);
+  }
+  .bp-lv-cell.unlocked { background: rgba(245, 185, 66, 0.16); color: var(--gold-bright); border-color: rgba(245, 185, 66, 0.4); }
+  .bp-lv-cell.milestone { box-shadow: inset 0 -2px 0 var(--gold); }
+  .bp-reward-cell {
+    padding: 8px 8px; border-radius: 9px; background: #0b1019; border: 1px solid var(--border-soft);
+    font-size: 11px; line-height: 1.32; display: flex; flex-direction: column; justify-content: space-between;
+    gap: 5px; min-height: 76px; cursor: pointer; transition: all 0.14s ease;
+  }
+  .bp-reward-cell:hover { border-color: #3f5070; }
+  .bp-reward-cell.free.unlocked { background: rgba(34, 211, 238, 0.08); border-color: rgba(34, 211, 238, 0.35); }
+  .bp-reward-cell.vip.unlocked { background: rgba(245, 185, 66, 0.11); border-color: rgba(245, 185, 66, 0.42); }
+  .bp-reward-cell.vip.locked-vip { opacity: 0.55; border-style: dashed; }
+  .bp-reward-cell.claimed {
+    background: rgba(52, 211, 153, 0.12) !important; border-color: rgba(52, 211, 153, 0.5) !important;
+  }
+  .bp-reward-cell .rw-tag { font-family: var(--mono); font-size: 9.5px; color: var(--text-dim); }
+  .bp-reward-cell.claimed .rw-tag { color: var(--emerald); font-weight: 700; }
+
+  /* Wheel */
+  .wheel-grid { display: grid; grid-template-columns: minmax(320px, 430px) minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (max-width: 1120px) { .wheel-grid { grid-template-columns: 1fr; } }
+
+  .wheel-stage {
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+    background: radial-gradient(circle at 50% 42%, rgba(245, 185, 66, 0.1), #0a0f18 68%);
+    border: 1px solid var(--border); border-radius: 14px; padding: 16px;
+  }
+  .wheel-svg-wrap { position: relative; width: 310px; height: 310px; max-width: 100%; }
+  .wheel-rotor { width: 100%; height: 100%; transition: transform 1.05s cubic-bezier(0.16, 0.88, 0.22, 1); }
+  .wheel-pointer {
+    position: absolute; top: -8px; left: 50%; transform: translateX(-50%);
+    width: 0; height: 0; border-left: 13px solid transparent; border-right: 13px solid transparent;
+    border-top: 24px solid var(--gold-bright); filter: drop-shadow(0 3px 6px rgba(0,0,0,0.65)); z-index: 4;
+  }
+  .pity-box {
+    width: 100%; background: #0c121c; border: 1px solid var(--border-soft); border-radius: 10px; padding: 10px 12px;
+  }
+  .pity-bar { height: 12px; background: #161f30; border-radius: 99px; overflow: hidden; margin: 6px 0; border: 1px solid var(--border-soft); }
+  .pity-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--violet), var(--gold), var(--rose)); transition: width 0.25s ease; }
+
+  .odds-charts { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 14px; align-items: center; margin-bottom: 14px; }
+  @media (max-width: 720px) { .odds-charts { grid-template-columns: 1fr; } }
+
+  .spin-log {
+    max-height: 205px; overflow-y: auto; border: 1px solid var(--border-soft); border-radius: 10px;
+    background: #080c13; padding: 6px 10px; font-family: var(--mono); font-size: 11px;
+  }
+  .spin-entry {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 5px 0; border-bottom: 1px dashed rgba(255,255,255,0.06);
+  }
+  .spin-entry:last-child { border-bottom: none; }
+  .spin-entry.grand { color: var(--gold-bright); font-weight: 700; }
+  .spin-entry.pity { color: var(--pink); font-weight: 700; }
+
+  /* Toast & Note */
+  .callout {
+    padding: 10px 13px; border-radius: 10px; font-size: 12px; line-height: 1.48;
+    border: 1px solid rgba(245, 185, 66, 0.3); background: rgba(245, 185, 66, 0.08); color: #fde68a;
+  }
+  .callout.info { border-color: rgba(34, 211, 238, 0.28); background: rgba(34, 211, 238, 0.07); color: #a5f3fc; }
+  .toast {
+    position: fixed; bottom: 20px; right: 20px; z-index: 999;
+    padding: 11px 16px; border-radius: 10px; font-size: 12.5px; font-weight: 600;
+    background: #141d2d; border: 1px solid var(--gold); color: #fff;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+    opacity: 0; transform: translateY(12px); pointer-events: none; transition: all 0.22s ease;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.err { border-color: var(--rose); background: #261019; color: #fecdd3; }
+  .toast.ok { border-color: var(--emerald); background: #0d231c; color: #a7f3d0; }
+
+  .flex-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .spacer { flex: 1; }
+  .mt-12 { margin-top: 12px; }
+  .mb-12 { margin-bottom: 12px; }
+  .mb-16 { margin-bottom: 16px; }
+  .muted { color: var(--text-muted); }
+  .dim { color: var(--text-dim); }
+  .svg-chart { width: 100%; display: block; }
+  .footer-note {
+    margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--border-soft);
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+    font-size: 11.5px; color: var(--text-dim); font-family: var(--mono);
+  }
+  .hl-row { cursor: pointer; transition: background 0.14s ease; }
+  .hl-row:hover { background: rgba(245, 185, 66, 0.08); }
+  .hl-row.active { background: rgba(245, 185, 66, 0.14); }
+
+  /* === Research Portal Quick-Switcher Bar === */
+  .portal-switcher {
+    position: relative;
+    z-index: 40;
+    height: 36px;
+    background: rgba(7, 10, 16, 0.94);
+    border-bottom: 1px solid rgba(245, 185, 66, 0.22);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  .portal-switcher-inner {
+    max-width: 1520px;
+    height: 100%;
+    margin: 0 auto;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+  }
+  .portal-switcher-inner::-webkit-scrollbar { display: none; }
+  .portal-switcher-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #f5b942;
+    padding-right: 10px;
+    margin-right: 4px;
+    border-right: 1px solid rgba(245, 185, 66, 0.24);
+    flex-shrink: 0;
+    user-select: none;
+  }
+  .portal-switcher-brand .ps-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #ffd166, #ff9f1c);
+    box-shadow: 0 0 8px rgba(255, 159, 28, 0.65);
+    flex-shrink: 0;
+  }
+  .portal-switcher a.ps-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    color: #9aa7bf;
+    text-decoration: none;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1;
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    flex-shrink: 0;
+  }
+  .portal-switcher a.ps-link:hover {
+    color: #f1f5fb;
+    background: rgba(245, 185, 66, 0.10);
+    border-color: rgba(245, 185, 66, 0.28);
+  }
+  .portal-switcher a.ps-link.active {
+    color: #161002;
+    background: linear-gradient(135deg, #ffd166, #f5b942);
+    border-color: rgba(255, 209, 102, 0.85);
+    box-shadow: 0 0 10px rgba(245, 185, 66, 0.35);
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+<nav class="portal-switcher" aria-label="NRO 2026 Research Portal Quick-Switcher">
+  <div class="portal-switcher-inner">
+    <span class="portal-switcher-brand"><span class="ps-dot"></span>NRO 2026 Suite</span>
+    <a class="ps-link" href="research_hub_portal.html"><span>🏠</span><span>Hub</span></a>
+    <a class="ps-link" href="feature_roadmap_studio.html"><span>🗺️</span><span>Roadmap Studio</span></a>
+    <a class="ps-link" href="economy_tower_balancer.html"><span>⚡</span><span>Economy &amp; Tower</span></a>
+    <a class="ps-link" href="combat_skh_dps_simulator.html"><span>⚔</span><span>Combat DPS</span></a>
+    <a class="ps-link active" href="liveops_event_builder_studio.html" aria-current="page"><span>📅</span><span>LiveOps Events</span></a>
+    <a class="ps-link" href="hotfix_security_command_center.html"><span>🛡️</span><span>Hotfix &amp; Security</span></a>
+    <a class="ps-link" href="world_map_boss_codex_atlas.html"><span>🌍</span><span>World Map &amp; Boss</span></a>
+    <a class="ps-link" href="admin_bi_telemetry_dashboard.html"><span>📊</span><span>Admin BI</span></a>
+  </div>
+</nav>
+<div class="app">
+
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="orb" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 2.4l2.7 5.65 6.23.86-4.54 4.35 1.11 6.2L12 16.5l-5.5 2.96 1.11-6.2L3.07 8.91l6.23-.86L12 2.4z"/></svg>
+      </div>
+      <div>
+        <h1>NRO 2027 · <span>LiveOps Event Builder Studio</span></h1>
+        <p>Event Engine 2.0 (Config-Driven) · Lịch 26 Tuần (01–06/2027) · Battle Pass 30 Ngày &amp; Vòng Quay Minh Bạch</p>
+      </div>
+    </div>
+    <div class="top-badges">
+      <span class="badge badge-emerald"><span class="dot"></span>Zero-Rebuild 100%</span>
+      <span class="badge badge-gold">S2b Guard Active</span>
+      <span class="badge badge-cyan">Offline · No CDN</span>
+      <span class="badge badge-violet">posts #129–#140</span>
+    </div>
+  </header>
+
+  <!-- TABS -->
+  <nav class="tabs" role="tablist">
+    <button class="tab-btn active" data-tab="calendar" role="tab" aria-selected="true">
+      <span class="tab-num">01</span>
+      <span>
+        <span class="tab-title">Lịch LiveOps 6 Tháng (26 Tuần)</span>
+        <span class="tab-sub">Tết Đinh Mùi · 8/3 · Giỗ Tổ · 30/4 · Hè · Vu Lan Preview</span>
+      </span>
+    </button>
+    <button class="tab-btn" data-tab="builder" role="tab" aria-selected="false">
+      <span class="tab-num">02</span>
+      <span>
+        <span class="tab-title">Live Event Builder &amp; Rate-Cap Validator</span>
+        <span class="tab-sub">Event Engine 2.0 · Chốt chặn cứng 457 / rate_bp / opt 30</span>
+      </span>
+    </button>
+    <button class="tab-btn" data-tab="retention" role="tab" aria-selected="false">
+      <span class="tab-num">03</span>
+      <span>
+        <span class="tab-title">Battle Pass 30 Ngày &amp; Vòng Quay Minh Bạch</span>
+        <span class="tab-sub">XP/Ngày FREE vs VIP (1835) · Tỷ lệ SVG &amp; Pity 50</span>
+      </span>
+    </button>
+  </nav>
+
+  <!-- ==================== TAB 1: LIVEOPS 6-MONTH CALENDAR ==================== -->
+  <section id="tab-calendar" class="tab-panel active">
+    <div class="kpi-row">
+      <div class="kpi">
+        <div class="kpi-label">Retention D1 / D7 / D30 (Q2)</div>
+        <div class="kpi-val gold">48% / 26% / 13%</div>
+        <div class="kpi-note">Baseline: 32% / 14% / 5% · Q1: 42% / 22% / 10%</div>
+      </div>
+      <div class="kpi k-emerald">
+        <div class="kpi-label">Kinh Tế D90/D15 (Chuẩn S2b)</div>
+        <div class="kpi-val emerald">1.41x / 1.87x / 1.34x</div>
+        <div class="kpi-note">Gold / TV / Gem · Liq37M ~1.54x (an toàn)</div>
+      </div>
+      <div class="kpi k-cyan">
+        <div class="kpi-label">Thời Gian Mở Sự Kiện Mới</div>
+        <div class="kpi-val cyan">≤ 10 phút</div>
+        <div class="kpi-note">Thay thế 2–4 giờ sửa 226 chỗ EventManager + restart</div>
+      </div>
+      <div class="kpi k-violet">
+        <div class="kpi-label">Lịch &amp; Tự Động Bài Viết</div>
+        <div class="kpi-val violet">26 Tuần · 12 Bài</div>
+        <div class="kpi-note">posts #129–#140 (bảo toàn #124–#128)</div>
+      </div>
+      <div class="kpi k-rose">
+        <div class="kpi-label">Lỗi Tỷ Lệ Drop Lọt Live</div>
+        <div class="kpi-val rose">0</div>
+        <div class="kpi-note">100% chặn bởi EventConfigValidator server-side</div>
+      </div>
+    </div>
+
+    <!-- Trajectory SVG Strip -->
+    <div class="card card-gold mb-16">
+      <div class="card-head">
+        <h2><span class="accent">◆</span> Đường Mục Tiêu KPI H1/2027 &amp; Phân Bố Mùa Lễ Hội (04/01 – 04/07/2027)</h2>
+        <small>Nhấn vào bất kỳ tuần W01–W26 bên dưới để xem KPI, cân bằng S2b &amp; bài Forum #129–#140</small>
+      </div>
+      <div id="kpi-chart-container"></div>
+      <div class="callout mt-12">
+        <strong>Cảnh báo kiểm toán trước khi bật <code>FEATURE_EVENT_AUTO_POSTS</code>:</strong>
+        Trong <code>web/includes/events_live.php:687-692</code> đang dùng <code>trangthai = 0</code> = HIỂN THỊ, ngược với ghi chú draft của <code>sql_drafts/README.md</code> (#126–#128). Bắt buộc xác minh lại <code>WHERE trangthai = ?</code> trong <code>web/dien-dan.php</code> trước W09.
+        <strong>Lưu ý 14/02 &amp; Vu Lan 2027:</strong> Mùng 1 Tết rơi đúng T7 <code>06/02</code> (W05) nên Valentine <code>14/02</code> chạy gói quà/code song song nhẹ trong W06 (không bật chồng 2 cờ <code>SEASONAL_MAIN</code>); Vu Lan 2027 (Rằm T7 ÂL) rơi T8/2027 nên W26 chạy <strong>Tiền Trạm Vu Lan (Preview)</strong>.
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="pills" id="cal-filters">
+        <button class="pill active" data-filter="all">Tất cả (26)</button>
+        <button class="pill" data-filter="seasonal">Lễ hội chính</button>
+        <button class="pill" data-filter="feature">Có mở FEATURE_*</button>
+        <button class="pill" data-filter="post">Có Post #129–#140</button>
+        <button class="pill" data-filter="sink">Trọng tâm SINK S2b</button>
+        <button class="pill" data-filter="mini-worldboss">World Boss</button>
+        <button class="pill" data-filter="mini-blackmarket">Chợ Đen</button>
+        <button class="pill" data-filter="mini-tower">Đua Tháp</button>
+        <button class="pill" data-filter="mini-clan">Bang Chiến</button>
+      </div>
+      <input type="search" id="cal-search" class="search-input" placeholder="Tìm tuần, lễ, FEATURE_*, #130...">
+    </div>
+
+    <div class="month-jump" id="cal-months">
+      <button class="pill active" data-month="0">Cả 6 tháng</button>
+      <button class="pill" data-month="1">Tháng 1 (W01–W04)</button>
+      <button class="pill" data-month="2">Tháng 2 (W05–W08)</button>
+      <button class="pill" data-month="3">Tháng 3 (W09–W13)</button>
+      <button class="pill" data-month="4">Tháng 4 (W14–W17)</button>
+      <button class="pill" data-month="5">Tháng 5 (W18–W21)</button>
+      <button class="pill" data-month="6">Tháng 6 (W22–W26)</button>
+    </div>
+
+    <div class="cal-layout">
+      <div>
+        <div class="cal-grid" id="cal-grid"></div>
+        <div class="card mt-12">
+          <div class="card-head">
+            <h2><span class="accent">↻</span> 7 Mini-Event Xoay Vòng Hàng Tuần (<code>event_mini_schedule</code>)</h2>
+            <small>Cao điểm T6 18:00 → CN 23:59 (UTC+7) · Không chạm cờ lễ hội chính</small>
+          </div>
+          <div class="legend-grid" id="mini-legend"></div>
+        </div>
+      </div>
+
+      <!-- INSPECTOR DRAWER -->
+      <aside class="card card-gold inspector" id="week-inspector">
+        <div class="card-head">
+          <h2 id="insp-title">Chi tiết W05</h2>
+          <span class="badge badge-gold" id="insp-date">01/02–07/02/2027</span>
+        </div>
+        <div id="insp-body"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 2: LIVE EVENT BUILDER ==================== -->
+  <section id="tab-builder" class="tab-panel">
+    <div class="builder-layout">
+      <!-- LEFT: FORM + RULES -->
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        <div class="card card-gold">
+          <div class="card-head">
+            <h2><span class="accent">⚙</span> Cấu Hình Sự Kiện (Event Engine 2.0 Draft)</h2>
+            <div class="flex-row">
+              <button class="btn btn-sm" data-preset="CHRISTMAS">Mẫu Noel</button>
+              <button class="btn btn-sm" data-preset="LUNNAR_NEW_YEAR">Mẫu Tết</button>
+              <button class="btn btn-sm" data-preset="SUMMER_EVENT">Mẫu Hè</button>
+              <button class="btn btn-sm" data-preset="VU_LAN_FOOD_EVENT">Vu Lan</button>
+              <button class="btn btn-sm btn-danger" data-preset="ILLEGAL_DEMO">Test Chặn Lỗi</button>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <label class="fld">
+              <span>event_key <span class="req">*</span></span>
+              <input id="ev-key" type="text" class="mono" value="LUNNAR_NEW_YEAR" placeholder="VD: SUMMER_EVENT">
+            </label>
+            <label class="fld">
+              <span>event_type</span>
+              <select id="ev-type">
+                <option value="SEASONAL_MAIN">SEASONAL_MAIN (Lễ hội chính)</option>
+                <option value="SEASONAL_PARALLEL">SEASONAL_PARALLEL (Song song nhẹ)</option>
+                <option value="MINI_WEEKLY">MINI_WEEKLY (Mini hàng tuần)</option>
+                <option value="ACTIVITY_TIMED">ACTIVITY_TIMED (Giờ vàng)</option>
+              </select>
+            </label>
+            <label class="fld">
+              <span>legacy_flag_key</span>
+              <input id="ev-legacy" type="text" class="mono" value="LUNNAR_NEW_YEAR">
+            </label>
+            <label class="fld span-2">
+              <span>Tiêu đề sự kiện (title)</span>
+              <input id="ev-title" type="text" value="Tết Đinh Mùi 2027 — Khai Hội Mùa Xuân">
+            </label>
+            <label class="fld">
+              <span>forum_post_id</span>
+              <input id="ev-post" type="number" value="130" min="1">
+            </label>
+            <label class="fld">
+              <span>start_at (UTC+7)</span>
+              <input id="ev-start" type="datetime-local" value="2027-01-29T00:00">
+            </label>
+            <label class="fld">
+              <span>end_at (UTC+7)</span>
+              <input id="ev-end" type="datetime-local" value="2027-02-14T23:59">
+            </label>
+            <label class="fld">
+              <span>server_target_points</span>
+              <input id="ev-target" type="number" value="250000" min="0" step="10000">
+            </label>
+          </div>
+
+          <div class="flex-row mb-12">
+            <label class="switch-line">
+              <input type="checkbox" id="ev-single-seasonal" checked>
+              <span><code>single_seasonal</code> (chỉ 1 SEASONAL_MAIN tại 1 thời điểm)</span>
+            </label>
+            <label class="switch-line">
+              <input type="checkbox" id="ev-force-replace">
+              <span><code>force_replace_active</code> (ghi đè có alert WARN)</span>
+            </label>
+          </div>
+
+          <div class="form-grid" style="margin-bottom:0;padding-top:10px;border-top:1px dashed rgba(255,255,255,0.08);">
+            <label class="fld">
+              <span>Hệ số TNSM Mini (≤ 3.0)</span>
+              <input id="ev-tnsm" type="number" step="0.1" min="1" max="5" value="1.5">
+            </label>
+            <label class="fld">
+              <span>Hệ số Drop BP (≤ 1.5)</span>
+              <input id="ev-drop-mult" type="number" step="0.05" min="1" max="3" value="1.0">
+            </label>
+            <label class="fld">
+              <span>Hệ số Gold Cap (≤ 1.5)</span>
+              <input id="ev-gold-mult" type="number" step="0.05" min="1" max="3" value="1.0">
+            </label>
+            <label class="fld">
+              <span>Active Main giả lập trên Live</span>
+              <select id="ev-live-main">
+                <option value="CHRISTMAS|2026-12-20|2027-01-10">CHRISTMAS (20/12–10/01)</option>
+                <option value="LUNNAR_NEW_YEAR|2027-01-29|2027-02-14">LUNNAR_NEW_YEAR (29/01–14/02)</option>
+                <option value="HUNG_VUONG|2027-04-12|2027-04-25">HUNG_VUONG (12/04–25/04)</option>
+                <option value="NONE||">Không có sự kiện đang chạy</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <!-- DROP RULES TABLE -->
+        <div class="card">
+          <div class="card-head">
+            <h2><span class="accent">◈</span> Bảng Luật Rơi Đồ (<code>event_drop_rules</code>)</h2>
+            <div class="flex-row">
+              <small class="dim">100 bp = 1.00% · Cấm 457 ở MOB · Trần 500/rule · 1500/map</small>
+              <button class="btn btn-sm btn-gold" id="btn-add-drop">+ Thêm rule</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="edit-tbl" id="drop-table">
+              <thead>
+                <tr>
+                  <th>Nguồn</th>
+                  <th>Map IDs</th>
+                  <th>Item ID</th>
+                  <th>SL Min</th>
+                  <th>SL Max</th>
+                  <th>rate_bp (1–10000)</th>
+                  <th>Cỏ 4 lá</th>
+                  <th>opt 30</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="drop-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SHOP OFFERS TABLE -->
+        <div class="card">
+          <div class="card-head">
+            <h2><span class="accent">◈</span> Cửa Hàng &amp; Công Thức Đổi Quà (<code>event_shop_offers</code>)</h2>
+            <div class="flex-row">
+              <small class="dim">SHOP_GOLD 457 ≥ 37M · Bắt buộc opt 30 cho quà sự kiện</small>
+              <button class="btn btn-sm btn-gold" id="btn-add-offer">+ Thêm offer</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="edit-tbl" id="offer-table">
+              <thead>
+                <tr>
+                  <th>offer_code</th>
+                  <th>Loại</th>
+                  <th>Giá Gold</th>
+                  <th>Giá Gem</th>
+                  <th>Cost Items</th>
+                  <th>Reward ID</th>
+                  <th>SL</th>
+                  <th>HSD (ngày)</th>
+                  <th>opt 30</th>
+                  <th>Stock/Ngày</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="offer-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: LIVE VALIDATOR & DRY-RUN JSON -->
+      <div style="display:flex;flex-direction:column;gap:14px;position:sticky;top:14px;">
+        <div class="card card-gold">
+          <div class="card-head">
+            <h2><span class="accent">🛡</span> Server-Side Mirror Validator</h2>
+            <span class="badge badge-mono" id="val-status-pill">CHECKING</span>
+          </div>
+
+          <div class="validator-banner" id="val-banner">
+            <div>
+              <div class="vb-title" id="val-title">Hợp lệ — Sẵn sàng Publish</div>
+              <div class="vb-sub" id="val-sub">0 BLOCKER · 0 WARNING</div>
+            </div>
+            <button class="btn btn-gold" id="btn-publish-sim">Publish (Dry-Run)</button>
+          </div>
+
+          <div class="issue-list" id="val-issues"></div>
+
+          <div style="margin-top:12px;padding-top:10px;border-top:1px dashed rgba(255,255,255,0.08);">
+            <div class="flex-row" style="justify-content:space-between;margin-bottom:6px;">
+              <strong style="font-size:11.5px;color:var(--gold-bright);">Tải Drop Rule Theo Map (Trần 1500 bp = 15%)</strong>
+              <button class="btn btn-sm btn-emerald" id="btn-mc-sim">Mô phỏng 10,000 kills</button>
+            </div>
+            <div class="map-bars" id="map-cap-bars"></div>
+            <div class="kpi-row" style="margin:12px 0 0;grid-template-columns:repeat(3,1fr);gap:8px;">
+              <div class="kpi" style="padding:9px 10px;">
+                <div class="kpi-label" style="font-size:9.5px;">Gold / giờ (ước)</div>
+                <div class="kpi-val" style="font-size:14.5px;" id="sim-gold-hr">0M</div>
+              </div>
+              <div class="kpi k-cyan" style="padding:9px 10px;">
+                <div class="kpi-label" style="font-size:9.5px;">TV 457 / giờ</div>
+                <div class="kpi-val cyan" style="font-size:14.5px;" id="sim-tv-hr">0.00</div>
+              </div>
+              <div class="kpi k-violet" style="padding:9px 10px;">
+                <div class="kpi-label" style="font-size:9.5px;">Payload JSON</div>
+                <div class="kpi-val violet" style="font-size:14.5px;" id="sim-size">0 KB</div>
+              </div>
+            </div>
+            <div id="mc-result" class="callout info mt-12" style="display:none;"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2><span class="accent">{ }</span> Dry-Run JSON Output</h2>
+            <div class="flex-row">
+              <button class="btn btn-sm btn-gold" id="btn-copy-json">Sao chép JSON</button>
+              <button class="btn btn-sm" id="btn-dl-json">Tải .json</button>
+            </div>
+          </div>
+          <pre class="json-out" id="json-preview"></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 3: BATTLE PASS & LUCKY WHEEL ==================== -->
+  <section id="tab-retention" class="tab-panel">
+    <!-- BATTLE PASS 30 DAYS -->
+    <div class="card card-gold mb-16">
+      <div class="card-head">
+        <h2><span class="accent">★</span> Battle Pass 30 Ngày — Hộ Chiếu Chiến Binh (<code>FEATURE_BATTLE_PASS</code> · Vé VIP <code>item 1835</code>)</h2>
+        <div class="flex-row">
+          <label class="switch-line">
+            <input type="checkbox" id="bp-vip-toggle" checked>
+            <span>Mở khóa nhánh <strong style="color:var(--gold-bright);">VIP</strong> (<code>item 1835</code> / 100.000đ)</span>
+          </label>
+          <button class="btn btn-sm" id="bp-claim-all">Nhận toàn bộ mốc đủ ĐK</button>
+          <button class="btn btn-sm" id="bp-reset-claims">Đặt lại đã nhận</button>
+        </div>
+      </div>
+
+      <div class="bp-top-grid">
+        <div>
+          <div class="slider-row">
+            <div class="sr-head"><span>Số ngày chơi trong mùa (1–30)</span><strong id="bp-v-days">26 ngày</strong></div>
+            <input type="range" id="bp-days" min="1" max="30" value="26">
+          </div>
+          <div class="slider-row">
+            <div class="sr-head"><span>Nhiệm vụ ngày (<code>+100 XP</code> × 0–3)</span><strong id="bp-v-daily">3 / ngày (300 XP)</strong></div>
+            <input type="range" id="bp-daily" min="0" max="3" value="3">
+          </div>
+          <div class="slider-row">
+            <div class="sr-head"><span>Nhiệm vụ tuần (<code>+500 XP</code> × 0–3)</span><strong id="bp-v-weekly">3 / tuần (1,500 XP)</strong></div>
+            <input type="range" id="bp-weekly" min="0" max="3" value="3">
+          </div>
+          <div class="slider-row">
+            <div class="sr-head"><span>Siêu Boss Endgame (<code>+250 XP</code>, cap 500/ngày)</span><strong id="bp-v-boss">1 / ngày (250 XP)</strong></div>
+            <input type="range" id="bp-boss" min="0" max="2" value="1">
+          </div>
+          <div class="slider-row">
+            <div class="sr-head"><span>Cày quái chăm (<code>daily_mob_xp_cap</code> 400)</span><strong id="bp-v-mob">150 XP / ngày</strong></div>
+            <input type="range" id="bp-mob" min="0" max="400" step="10" value="150">
+          </div>
+          <div class="flex-row mt-12">
+            <label class="switch-line" style="flex:1;"><input type="checkbox" id="bp-checkin" checked><span>Điểm danh (+150/ngày)</span></label>
+            <label class="switch-line" style="flex:1;"><input type="checkbox" id="bp-firstmob" checked><span>Quái đầu ngày (+150)</span></label>
+          </div>
+        </div>
+
+        <div>
+          <div class="kpi-row" style="grid-template-columns:repeat(auto-fit,minmax(145px,1fr));margin-bottom:12px;">
+            <div class="kpi"><div class="kpi-label">Tổng XP Mùa</div><div class="kpi-val gold" id="bp-kpi-xp">0</div><div class="kpi-note">Mục tiêu Lv30: 30,000 XP</div></div>
+            <div class="kpi k-cyan"><div class="kpi-label">Cấp Đạt Được</div><div class="kpi-val cyan" id="bp-kpi-lv">Lv 0 / 30</div><div class="kpi-note" id="bp-kpi-day30">Đạt Lv30: —</div></div>
+            <div class="kpi k-emerald"><div class="kpi-label">TB XP / Ngày</div><div class="kpi-val emerald" id="bp-kpi-rate">0</div><div class="kpi-note">Mốc F2P chuẩn: 1,000–1,200</div></div>
+            <div class="kpi k-violet"><div class="kpi-label">Vé Quay Tích Lũy</div><div class="kpi-val violet" id="bp-kpi-spin">0</div><div class="kpi-note" id="bp-kpi-claimed">Đã nhận: 0 mốc</div></div>
+          </div>
+
+          <div class="bp-progress-shell">
+            <div class="flex-row" style="justify-content:space-between;">
+              <strong style="font-size:12.5px;color:#fff;">Thanh Tiến Độ Mùa 1 (<code>BP-2027-01</code> · 1,000 XP / cấp)</strong>
+              <span class="mono" style="font-size:12px;color:var(--gold-bright);" id="bp-pct-label">0.0%</span>
+            </div>
+            <div class="bp-bar-outer"><div class="bp-bar-inner" id="bp-bar-fill"></div></div>
+            <div class="bp-bar-ticks"><span>Lv 0</span><span>Lv 5</span><span>Lv 10</span><span>Lv 15</span><span>Lv 20</span><span>Lv 25</span><span>Lv 30 (30,000 XP)</span></div>
+          </div>
+
+          <div id="bp-chart-wrap"></div>
+        </div>
+      </div>
+
+      <div class="flex-row" style="justify-content:space-between;margin-bottom:8px;">
+        <strong style="font-size:12.5px;color:#fff;">Đường Thưởng 30 Mốc — Nhánh <span style="color:var(--cyan);">FREE</span> vs <span style="color:var(--gold-bright);">VIP (<code>item 1835</code>)</span></strong>
+        <small class="dim">Nhấn vào từng ô đã mở để mô phỏng claim ACID qua <code>player_reward_inbox</code> (chống double-claim)</small>
+      </div>
+      <div class="bp-track-scroll">
+        <div class="bp-track-grid" id="bp-track"></div>
+      </div>
+    </div>
+
+    <!-- LUCKY WHEEL TRANSPARENT -->
+    <div class="card card-gold">
+      <div class="card-head">
+        <h2><span class="accent">◎</span> Vòng Quay May Mắn Minh Bạch (<code>account.luotquay</code> · <code>weight_sum = 10,000</code> · Pity 50)</h2>
+        <div class="flex-row">
+          <label class="switch-line">
+            <input type="checkbox" id="wheel-out-of-stock">
+            <span>Giả lập hết kho Grand (#8: 10/10)</span>
+          </label>
+          <button class="btn btn-sm" id="wheel-reset">Đặt lại mô phỏng</button>
+        </div>
+      </div>
+
+      <div class="wheel-grid">
+        <div class="wheel-stage">
+          <div class="wheel-svg-wrap">
+            <div class="wheel-pointer"></div>
+            <svg id="wheel-svg" class="wheel-rotor" viewBox="0 0 320 320" aria-label="Vòng quay may mắn"></svg>
+          </div>
+          <div class="flex-row" style="justify-content:center;width:100%;">
+            <button class="btn btn-gold" id="btn-spin-1">Quay thử ×1</button>
+            <button class="btn btn-gold" id="btn-spin-10">Quay thử ×10</button>
+            <button class="btn btn-sm" id="btn-spin-pity">Tới Pity 50</button>
+          </div>
+          <div class="pity-box">
+            <div class="flex-row" style="justify-content:space-between;font-size:12px;">
+              <span>Bộ đếm <strong>Hard Pity #8 (SKH THD)</strong></span>
+              <strong class="mono" style="color:var(--gold-bright);" id="pity-counter">0 / 50</strong>
+            </div>
+            <div class="pity-bar"><div class="pity-fill" id="pity-fill"></div></div>
+            <div class="flex-row" style="justify-content:space-between;font-size:11px;color:var(--text-dim);">
+              <span id="wheel-total-spins">Tổng quay: 0 / 100 ngày</span>
+              <span id="wheel-grand-stock">Kho #8 hôm nay: 10 / 10</span>
+            </div>
+            <div class="flex-row" style="justify-content:space-between;font-size:11px;color:var(--cyan);margin-top:5px;">
+              <span id="wheel-last-result">Nhấn "Quay thử" để bắt đầu mô phỏng RNG</span>
+              <span id="wheel-codex-xp" class="mono">Xu Codex (1977): 0</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="odds-charts">
+            <div style="text-align:center;">
+              <svg id="donut-svg" viewBox="0 0 240 240" width="228" height="228"></svg>
+              <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">Biểu đồ Donut tỷ lệ công bố (100%)</div>
+            </div>
+            <div>
+              <div style="font-size:12px;font-weight:700;color:#fff;margin-bottom:6px;">So sánh Tỷ Lệ Công Bố (%) vs Thực Tế Mô Phỏng</div>
+              <svg id="odds-bar-svg" class="svg-chart" viewBox="0 0 540 230"></svg>
+            </div>
+          </div>
+
+          <div class="table-wrap mb-12">
+            <table class="edit-tbl" id="wheel-table">
+              <thead>
+                <tr>
+                  <th>Ô</th>
+                  <th>Phần thưởng</th>
+                  <th>Weight</th>
+                  <th>Công bố</th>
+                  <th>Giới hạn/ngày</th>
+                  <th>Trúng (Demo)</th>
+                  <th>Thực tế %</th>
+                </tr>
+              </thead>
+              <tbody id="wheel-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="flex-row" style="justify-content:space-between;margin-bottom:6px;">
+            <strong style="font-size:11.5px;color:var(--gold-bright);">Nhật ký quay gần nhất (<code>lucky_wheel_log</code> — CSPRNG 1..10000)</strong>
+            <small class="dim">Fallback #8 hết kho → Ô #6 + hoàn 50% Pity (25 lượt)</small>
+          </div>
+          <div class="spin-log" id="spin-log">
+            <div class="dim" style="padding:8px 0;">Chưa có lượt quay demo nào.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer-note">
+    <span>NRO SRCGAME · docs/mockups/liveops_event_builder_studio.html · Offline Standalone (0 External CDN)</span>
+    <span>Nguồn dữ liệu: 04_WEB_LIVEOPS_BATTLEPASS_PROTOCOL_SPEC · 05_COMPETITIVE_RETENTION_AND_CODEX_SPEC · 07_EVENT_ENGINE_2_AND_6MONTH_CALENDAR</span>
+  </footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ==================== UTIL ==================== */
+  const $ = (sel) => document.querySelector(sel);
+  const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+  const esc = (s) => String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const fmtInt = (n) => Math.round(Number(n) || 0).toLocaleString("vi-VN");
+  const fmtGoldShort = (n) => {
+    const v = Number(n) || 0;
+    if (v >= 1e9) return (v / 1e9).toFixed(2).replace(/\.00$/, "") + "B";
+    if (v >= 1e6) return (v / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+    if (v >= 1e3) return (v / 1e3).toFixed(1).replace(/\.0$/, "") + "K";
+    return String(Math.round(v));
+  };
+  let toastTimer = null;
+  function showToast(msg, kind) {
+    const el = $("#toast");
+    el.textContent = msg;
+    el.className = "toast show" + (kind ? " " + kind : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.className = "toast"; }, 2800);
+  }
+
+  /* ==================== TAB SWITCHING ==================== */
+  $$(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.tab;
+      $$(".tab-btn").forEach((b) => {
+        const on = b === btn;
+        b.classList.toggle("active", on);
+        b.setAttribute("aria-selected", on ? "true" : "false");
+      });
+      $$(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === "tab-" + target));
+    });
+  });
+
+  function switchTab(name) {
+    const b = $(`.tab-btn[data-tab="${name}"]`);
+    if (b) b.click();
+  }
+
+  /* ==================== TAB 1 DATA: 26 WEEKS (04/01–04/07/2027) ==================== */
+  const MINI_TYPES = {
+    x2tnsm:     { code: "MINI_X2_TNSM_WKND",  name: "x2 TNSM Cuối Tuần",     color: "#22d3ee", desc: "tnsm=2.0 kéo tân thủ & giờ chơi cuối tuần" },
+    tower:      { code: "MINI_TOWER_RACE",    name: "Đua Top Tháp Vô Tận",   color: "#a78bfa", desc: "F1–F100, timer Boss 240s, Xu Vinh Dự" },
+    clan:       { code: "MINI_CLAN_WAR",      name: "Bang Chiến Liên Kênh",  color: "#f43f5e", desc: "3 lãnh địa map 186–188, điểm bang" },
+    blackmarket:{ code: "MINI_BLACK_MARKET",  name: "Chợ Đen Cuối Tuần",     color: "#34d399", desc: "SINK vàng & Ruby, stock server, opt 30" },
+    worldboss:  { code: "MINI_WORLD_BOSS",    name: "Đại Chiến World Boss",  color: "#ff9f1c", desc: "BossID -988..-992, Rương 1968–1971" },
+    trivia:     { code: "MINI_TRIVIA",        name: "Đố Vui Vũ Trụ",         color: "#38bdf8", desc: "Vé Học Giả 1975 · 0 lạm phát vàng" },
+    coop:       { code: "MINI_COOP_TREASURE", name: "Săn Kho Báu Co-Op",     color: "#f472b6", desc: "Đội 2–5 người · Bản Đồ 1976 & Codex" }
+  };
+
+  const WEEKS = [
+    { w:"W01", m:1, date:"04/01–10/01", seasonal:null, seasonalLabel:"Hậu Noel (Chờ mùa)", mini:"x2tnsm", miniText:"Hotfix P0 + x2 TNSM Tân Niên", features:["Phase 0 Hotfix","sprint5_expansion_all.sql"], econType:"neutral", econ:"Bịt exploit S3 (302.7T), đồng bộ giá Thỏi vàng 457", post:"#129", legacy:null, kpi:{d1:"33%",d7:"15%",d30:"6%",ev:"24%"}, preset:null },
+    { w:"W02", m:1, date:"11/01–17/01", seasonal:null, seasonalLabel:"Chuẩn bị Tết", mini:"worldboss", miniText:"Đại Chiến World Boss (shadow test)", features:["FEATURE_CMD120_EXT","FEATURE_EVENT_ENGINE_V2"], econType:"neutral", econ:"Trung tính (0 thêm faucet, chạy M0/M1 shadow diff)", post:null, legacy:null, kpi:{d1:"34%",d7:"16%",d30:"6%",ev:"28%"}, preset:null },
+    { w:"W03", m:1, date:"18/01–24/01", seasonal:null, seasonalLabel:"Chuẩn bị Tết", mini:"blackmarket", miniText:"Chợ Đen Cuối Tuần (mở thử 48h)", features:["FEATURE_BLACK_MARKET","FEATURE_FLAG_SCHEDULER"], econType:"sink", econ:"SINK vàng dư & Ruby đầu tiên (stock server giới hạn)", post:null, legacy:null, kpi:{d1:"35%",d7:"17%",d30:"7%",ev:"32%"}, preset:null },
+    { w:"W04", m:1, date:"25/01–31/01", seasonal:"LUNNAR_NEW_YEAR", seasonalLabel:"Tết Đinh Mùi (Mở 29/01)", mini:"x2tnsm", miniText:"x2 TNSM Cuối Tuần", features:["FEATURE_DAILY_CHECKIN","NV Ngày/Tuần + Referral"], econType:"faucet", econ:"Faucet nguyên liệu 4%, kiểm soát Hộp 397/398 (max 2/5 TV)", post:"#130", legacy:"#116", kpi:{d1:"39%",d7:"19%",d30:"8%",ev:"46%"}, preset:"LUNNAR_NEW_YEAR" },
+    { w:"W05", m:2, date:"01/02–07/02", seasonal:"LUNNAR_NEW_YEAR", seasonalLabel:"Tết Đinh Mùi · Mùng 1 (06/02)", mini:"worldboss", miniText:"Đại Chiến Lân Con & Lì Xì Giờ Vàng", features:["Fix SKH Skew 20%","SKH Pity 15 / 25:1"], econType:"sink", econ:"Cân bằng pháo bông (sink 10M lên VIP 398)", post:null, legacy:"#116", kpi:{d1:"44%",d7:"22%",d30:"9%",ev:"58%"}, preset:"LUNNAR_NEW_YEAR" },
+    { w:"W06", m:2, date:"08/02–14/02", seasonal:"LUNNAR_NEW_YEAR", seasonalLabel:"Kết thúc Tết + Valentine 14/02", holiday:"14/02", mini:"blackmarket", miniText:"Chợ Đen Cuối Tuần (phiên Xuân)", features:["FEATURE_WEEKLY_MINI_EVENTS"], econType:"sink", econ:"SINK hậu Tết, thu hồi TV dư · Code 14/02 song song nhẹ", post:"#131", legacy:"#122", kpi:{d1:"42%",d7:"22%",d30:"9%",ev:"54%"}, preset:"LUNNAR_NEW_YEAR" },
+    { w:"W07", m:2, date:"15/02–21/02", seasonal:null, seasonalLabel:"Hậu Tết · BP Mùa 1", mini:"trivia", miniText:"Đố Vui Vũ Trụ (Tình Bạn/Valentine)", features:["FEATURE_BATTLE_PASS"], econType:"sink", econ:"Bắt đầu vòng lặp BP 30 ngày (item 1835, S2b safe)", post:null, legacy:"#126", kpi:{d1:"40%",d7:"21%",d30:"9%",ev:"44%"}, preset:null },
+    { w:"W08", m:2, date:"22/02–28/02", seasonal:null, seasonalLabel:"Chuẩn bị 8/3", mini:"coop", miniText:"Săn Kho Báu Co-Op", features:["FEATURE_LUCKY_WHEEL"], econType:"sink", econ:"Sink lượt quay (cap 100/ngày) + vật phẩm khóa opt 30", post:null, legacy:null, kpi:{d1:"40%",d7:"21%",d30:"9%",ev:"43%"}, preset:null },
+    { w:"W09", m:3, date:"01/03–07/03", seasonal:"INTERNATIONAL_WOMANS_DAY", seasonalLabel:"8/3 (Mở sớm 05/03)", mini:"x2tnsm", miniText:"x2 TNSM Cuối Tuần", features:["FEATURE_EVENT_AUTO_POSTS"], econType:"faucet", econ:"Nguyên liệu hoa 4% (5 loại), 457 trong chậu cap chặt", post:"#132", legacy:"#118", kpi:{d1:"41%",d7:"21%",d30:"10%",ev:"47%"}, preset:null },
+    { w:"W10", m:3, date:"08/03–14/03", seasonal:"INTERNATIONAL_WOMANS_DAY", seasonalLabel:"Quốc tế Phụ nữ 8/3", mini:"trivia", miniText:"Đố Vui Vũ Trụ (Phụ nữ Dragon Ball)", features:["FEATURE_SEASONAL_PVP"], econType:"neutral", econ:"Kiểm soát TV đổi từ 1102, cân bằng sink ELO (cap SKH 50%)", post:null, legacy:"#118", kpi:{d1:"42%",d7:"22%",d30:"10%",ev:"49%"}, preset:null },
+    { w:"W11", m:3, date:"15/03–21/03", seasonal:null, seasonalLabel:"Tổng kết 8/3", mini:"blackmarket", miniText:"Chợ Đen Cuối Tuần", features:["FEATURE_GUILD_BOSS"], econType:"sink", econ:"SINK vàng + thưởng bang hội không tràn 457", post:null, legacy:null, kpi:{d1:"41%",d7:"21%",d30:"10%",ev:"42%"}, preset:null },
+    { w:"W12", m:3, date:"22/03–28/03", seasonal:null, seasonalLabel:"Chờ Giỗ Tổ", mini:"worldboss", miniText:"Đại Chiến World Boss (Liên Khu)", features:["FEATURE_ENDLESS_TOWER"], econType:"neutral", econ:"Tháp 100 tầng timer 240s (≤ 1.06B Gold/clear full)", post:null, legacy:null, kpi:{d1:"42%",d7:"22%",d30:"10%",ev:"45%"}, preset:null },
+    { w:"W13", m:3, date:"29/03–04/04", seasonal:null, seasonalLabel:"Chốt Q1 · Mở Chuyển Sinh", mini:"tower", miniText:"Đua Top Tháp Vô Tận (Tuần 1)", features:["FEATURE_ASCENSION"], econType:"sink", econ:"SINK LỚN Q1: CS1–CS5 (5B/12B/25B) rút vàng thô", post:"#133", legacy:null, kpi:{d1:"42%",d7:"22%",d30:"10%",ev:"48%"}, preset:null },
+    { w:"W14", m:4, date:"05/04–11/04", seasonal:null, seasonalLabel:"Chuẩn bị Giỗ Tổ", mini:"coop", miniText:"Săn Kho Báu Co-Op", features:["FEATURE_PET_2_0"], econType:"sink", econ:"SINK TV đúng cỡ S2b (BT4=11, Evo 40/100/200 TV)", post:null, legacy:null, kpi:{d1:"43%",d7:"23%",d30:"11%",ev:"46%"}, preset:null },
+    { w:"W15", m:4, date:"12/04–18/04", seasonal:"HUNG_VUONG", seasonalLabel:"Giỗ Tổ Hùng Vương (16/04)", mini:"x2tnsm", miniText:"x2 TNSM Cuối Tuần", features:["FEATURE_CODEX"], econType:"faucet", econ:"Nguyên liệu 5%, Dưa Hấu đổi Ngọc (cap 10 suất/h)", post:"#134", legacy:"#119", kpi:{d1:"45%",d7:"24%",d30:"11%",ev:"53%"}, preset:null },
+    { w:"W16", m:4, date:"19/04–25/04", seasonal:"HUNG_VUONG", seasonalLabel:"Giỗ Tổ (Tuần kết thúc)", mini:"tower", miniText:"Đua Top Tháp Vô Tận (Tuần 2)", features:["FEATURE_COMEBACK_BOOST"], econType:"sink", econ:"Sink 1M vàng/Hộp 1776, giảm tốc faucet Gem", post:null, legacy:"#119", kpi:{d1:"44%",d7:"24%",d30:"11%",ev:"50%"}, preset:null },
+    { w:"W17", m:4, date:"26/04–02/05", seasonal:"TOP_UP", seasonalLabel:"Đại Lễ 30/4–1/5 (Song song)", holiday:"30/4–1/5", mini:"worldboss", miniText:"World Boss + x2 TNSM (4 ngày lễ)", features:["FEATURE_CLAN_WAR"], econType:"sink", econ:"Mở rộng SINK Chợ Đen đặc biệt 30/4 hấp thụ vàng lễ", post:"#135", legacy:null, kpi:{d1:"47%",d7:"25%",d30:"12%",ev:"58%"}, preset:null },
+    { w:"W18", m:5, date:"03/05–09/05", seasonal:null, seasonalLabel:"Hậu Đại Lễ", mini:"blackmarket", miniText:"Chợ Đen Cuối Tuần", features:["FEATURE_PITY_EXCHANGE"], econType:"sink", econ:"Cân bằng lạm phát sau 4 ngày x2 TNSM (tái chế ĐTS/BT4)", post:null, legacy:null, kpi:{d1:"45%",d7:"24%",d30:"12%",ev:"46%"}, preset:null },
+    { w:"W19", m:5, date:"10/05–16/05", seasonal:null, seasonalLabel:"Mùa Bang Hội", mini:"clan", miniText:"Bang Chiến Liên Kênh (Vòng loại)", features:["FEATURE_WORLD_BOSS_COOP"], econType:"neutral", econ:"Thưởng Rương 1968–1971 khóa opt 30", post:null, legacy:null, kpi:{d1:"45%",d7:"25%",d30:"12%",ev:"49%"}, preset:null },
+    { w:"W20", m:5, date:"17/05–23/05", seasonal:null, seasonalLabel:"Mùa Bang Hội", mini:"trivia", miniText:"Đố Vui Vũ Trụ", features:["FEATURE_TRIVIA_EVENT","FEATURE_STATUE_FLEX"], econType:"neutral", econ:"Vé Học Giả 1975 (0 vàng lạm phát)", post:"#136", legacy:null, kpi:{d1:"46%",d7:"25%",d30:"12%",ev:"50%"}, preset:null },
+    { w:"W21", m:5, date:"24/05–30/05", seasonal:null, seasonalLabel:"Chuẩn bị Mùa Hè", mini:"coop", miniText:"Săn Kho Báu Co-Op", features:["FEATURE_UPGRADE_PLUS_10"], econType:"sink", econ:"SINK cực mạnh whale/endgame (+9→+10, theo S2b)", post:null, legacy:null, kpi:{d1:"46%",d7:"25%",d30:"12%",ev:"51%"}, preset:null },
+    { w:"W22", m:6, date:"31/05–06/06", seasonal:"SUMMER_EVENT", seasonalLabel:"Khai Mạc Hè & 1/6", holiday:"1/6", mini:"x2tnsm", miniText:"x2 TNSM Cuối Tuần", features:["FEATURE_BT4"], econType:"sink", econ:"Sink 5M–50M vàng/lượt ép Nước mía (Xe Nước Mía)", post:"#137", legacy:"#120", kpi:{d1:"48%",d7:"26%",d30:"13%",ev:"56%"}, preset:"SUMMER_EVENT" },
+    { w:"W23", m:6, date:"07/06–13/06", seasonal:"SUMMER_EVENT", seasonalLabel:"Mùa Hè (Giữa mùa)", mini:"tower", miniText:"Đua Top Tháp Vô Tận (Tuần 3)", features:["FEATURE_DAI_THIEN_SU"], econType:"neutral", econ:"Theo dõi chênh giá 457 & tỷ lệ tiêu vàng 1608/1609", post:null, legacy:"#120", kpi:{d1:"48%",d7:"26%",d30:"13%",ev:"55%"}, preset:"SUMMER_EVENT" },
+    { w:"W24", m:6, date:"14/06–20/06", seasonal:"SUMMER_EVENT", seasonalLabel:"Mùa Hè · Chung Kết M1", mini:"clan", miniText:"Bang Chiến Liên Kênh (Chung kết M1)", features:["FEATURE_SEASON_PRESTIGE"], econType:"neutral", econ:"Kiểm toán giữa năm Day 180 so với chuẩn S2b", post:"#138", legacy:"#120", kpi:{d1:"48%",d7:"26%",d30:"13%",ev:"57%"}, preset:"SUMMER_EVENT" },
+    { w:"W25", m:6, date:"21/06–27/06", seasonal:"SUMMER_EVENT", seasonalLabel:"Kết Thúc Mùa Hè", mini:"blackmarket", miniText:"Chợ Đen Cuối Tuần (Xả Kho Hè)", features:[], econType:"sink", econ:"Đóng băng feature 1 tuần ổn định · SINK mạnh cuối Hè", post:"#139", legacy:"#120", kpi:{d1:"47%",d7:"26%",d30:"13%",ev:"54%"}, preset:"SUMMER_EVENT" },
+    { w:"W26", m:6, date:"28/06–04/07", seasonal:"VU_LAN_FOOD_EVENT", seasonalLabel:"Vu Lan Preview (Ẩm Thực Bill)", preview:true, mini:"worldboss", miniText:"Đại Chiến World Boss", features:["Audit H1 + Plan H2/2027"], econType:"neutral", econ:"5 món ăn 0.77%–5% đổi Phiếu 1805 · 0 TV trực tiếp", post:"#140", legacy:"#121", kpi:{d1:"48%",d7:"26%",d30:"13%",ev:"55%"}, preset:"VU_LAN_FOOD_EVENT" }
+  ];
+
+  let activeFilter = "all";
+  let activeMonth = 0;
+  let searchQuery = "";
+  let selectedWeek = "W05";
+
+  function renderKpiChart() {
+    const svg = `
+    <svg class="svg-chart" viewBox="0 0 920 138" role="img" aria-label="Biểu đồ KPI H1 2027">
+      <defs>
+        <linearGradient id="gGoldArea" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#f5b942" stop-opacity="0.34"/>
+          <stop offset="100%" stop-color="#f5b942" stop-opacity="0.0"/>
+        </linearGradient>
+        <linearGradient id="gCyanArea" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.24"/>
+          <stop offset="100%" stop-color="#22d3ee" stop-opacity="0.0"/>
+        </linearGradient>
+      </defs>
+      <g stroke="#1f2a3e" stroke-dasharray="3 4">
+        <line x1="56" y1="22" x2="890" y2="22"/>
+        <line x1="56" y1="54" x2="890" y2="54"/>
+        <line x1="56" y1="86" x2="890" y2="86"/>
+        <line x1="56" y1="112" x2="890" y2="112"/>
+      </g>
+      <g fill="#64748b" font-family="Consolas,monospace" font-size="10">
+        <text x="12" y="26">60%</text><text x="12" y="58">40%</text><text x="12" y="90">20%</text><text x="18" y="116">0%</text>
+        <text x="56" y="130">W01</text><text x="220" y="130">W05 Tết</text><text x="380" y="130">W10 8/3</text>
+        <text x="480" y="130">W13 Q1</text><text x="560" y="130">W15 Giỗ Tổ</text><text x="655" y="130">W17 30/4</text>
+        <text x="770" y="130">W22 Hè</text><text x="860" y="130">W26</text>
+      </g>
+      <!-- Participation Area -->
+      <path d="M56,74 L188,28 L254,30 L386,38 L474,40 L562,32 L630,26 L770,28 L890,29 L890,112 L56,112 Z" fill="url(#gGoldArea)"/>
+      <polyline fill="none" stroke="#f5b942" stroke-width="2.4" points="56,74 122,64 188,28 254,30 320,46 386,38 474,40 562,32 630,26 700,40 770,28 830,30 890,29"/>
+      <!-- D1 -->
+      <path d="M56,64 L188,46 L386,49 L474,49 L630,41 L770,40 L890,40 L890,112 L56,112 Z" fill="url(#gCyanArea)"/>
+      <polyline fill="none" stroke="#22d3ee" stroke-width="2" points="56,64 188,46 386,49 474,49 562,44 630,41 770,40 890,40"/>
+      <!-- D7 -->
+      <polyline fill="none" stroke="#34d399" stroke-width="2" points="56,90 188,78 386,78 474,78 562,75 630,73 770,72 890,72"/>
+      <!-- D30 -->
+      <polyline fill="none" stroke="#a78bfa" stroke-width="2" points="56,104 188,99 386,97 474,97 562,95 630,94 770,92 890,92"/>
+      <!-- Legend -->
+      <g font-family="Segoe UI,sans-serif" font-size="11" font-weight="600">
+        <rect x="570" y="3" width="10" height="4" rx="2" fill="#f5b942"/><text x="585" y="9" fill="#f1f5f9">Tham gia SK</text>
+        <rect x="665" y="3" width="10" height="4" rx="2" fill="#22d3ee"/><text x="680" y="9" fill="#f1f5f9">D1</text>
+        <rect x="710" y="3" width="10" height="4" rx="2" fill="#34d399"/><text x="725" y="9" fill="#f1f5f9">D7</text>
+        <rect x="755" y="3" width="10" height="4" rx="2" fill="#a78bfa"/><text x="770" y="9" fill="#f1f5f9">D30</text>
+        <text x="806" y="9" fill="#94a3b8">(mục tiêu H1)</text>
+      </g>
+    </svg>`;
+    $("#kpi-chart-container").innerHTML = svg;
+  }
+
+  function renderMiniLegend() {
+    $("#mini-legend").innerHTML = Object.values(MINI_TYPES).map((m) =>
+      `<div class="legend-item">
+        <span class="legend-dot" style="background:${m.color};box-shadow:0 0 8px ${m.color};"></span>
+        <div><strong style="color:#fff;display:block;font-size:11.5px;">${esc(m.name)}</strong><span class="dim" style="font-size:10.5px;">${esc(m.desc)}</span></div>
+      </div>`
+    ).join("");
+  }
+
+  function weekMatches(w) {
+    if (activeMonth && w.m !== activeMonth) return false;
+    if (activeFilter === "seasonal" && !w.seasonal) return false;
+    if (activeFilter === "feature" && w.features.length === 0) return false;
+    if (activeFilter === "post" && !w.post) return false;
+    if (activeFilter === "sink" && w.econType !== "sink") return false;
+    if (activeFilter === "mini-worldboss" && w.mini !== "worldboss") return false;
+    if (activeFilter === "mini-blackmarket" && w.mini !== "blackmarket") return false;
+    if (activeFilter === "mini-tower" && w.mini !== "tower") return false;
+    if (activeFilter === "mini-clan" && w.mini !== "clan") return false;
+    if (searchQuery) {
+      const hay = (w.w + " " + w.date + " " + (w.seasonal || "") + " " + w.seasonalLabel + " " + w.miniText + " " + w.features.join(" ") + " " + w.econ + " " + (w.post || "") + " " + (w.holiday || "")).toLowerCase();
+      if (!hay.includes(searchQuery)) return false;
+    }
+    return true;
+  }
+
+  function renderCalendar() {
+    const grid = $("#cal-grid");
+    grid.innerHTML = WEEKS.map((w) => {
+      const mt = MINI_TYPES[w.mini];
+      const match = weekMatches(w);
+      const cls = ["week-card"];
+      if (w.w === selectedWeek) cls.push("selected");
+      if (!match) cls.push("dimmed");
+      if (w.holiday === "14/02") cls.push("has-valentine");
+      else if (w.preview) cls.push("has-preview");
+      else if (w.seasonal) cls.push("has-seasonal");
+      else if (w.econType === "sink") cls.push("has-sink");
+
+      const tagCls = w.seasonal === "TOP_UP" || w.holiday === "14/02" ? "wk-parallel" : (w.seasonal ? "wk-seasonal" : "wk-idle");
+      const chips = [];
+      if (w.post) chips.push(`<span class="wk-chip post">Post ${esc(w.post)}</span>`);
+      if (w.holiday) chips.push(`<span class="wk-chip holiday">${esc(w.holiday)}</span>`);
+      if (w.econType === "sink") chips.push(`<span class="wk-chip sink">SINK</span>`);
+      if (w.econType === "faucet") chips.push(`<span class="wk-chip faucet">FAUCET</span>`);
+      if (w.features.length) chips.push(`<span class="wk-chip">${w.features.length} flag</span>`);
+
+      return `<div class="${cls.join(" ")}" data-week="${w.w}">
+        <div class="wk-top">
+          <span class="wk-code">${w.w} · T${w.m}</span>
+          <span class="wk-date">${w.date}</span>
+        </div>
+        <span class="wk-tag ${tagCls}" title="${esc(w.seasonalLabel)}">${esc(w.seasonalLabel)}</span>
+        <div class="wk-mini"><span class="mdot" style="background:${mt.color}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(w.miniText)}</span></div>
+        <div class="wk-flags">${chips.join("")}</div>
+      </div>`;
+    }).join("");
+
+    $$("#cal-grid .week-card").forEach((el) => {
+      el.addEventListener("click", () => {
+        selectedWeek = el.dataset.week;
+        renderCalendar();
+        renderInspector();
+      });
+    });
+  }
+
+  function renderInspector() {
+    const w = WEEKS.find((x) => x.w === selectedWeek) || WEEKS[0];
+    const mt = MINI_TYPES[w.mini];
+    $("#insp-title").innerHTML = `<span class="accent">${w.w}</span> · Tháng ${w.m}/2027`;
+    $("#insp-date").textContent = `${w.date}/2027`;
+
+    const econBadge = w.econType === "sink"
+      ? `<span class="badge badge-emerald" style="padding:2px 8px;font-size:10.5px;">SINK S2b</span>`
+      : (w.econType === "faucet"
+        ? `<span class="badge badge-gold" style="padding:2px 8px;font-size:10.5px;">FAUCET kiểm soát</span>`
+        : `<span class="badge badge-cyan" style="padding:2px 8px;font-size:10.5px;">TRUNG TÍNH</span>`);
+
+    const featureHtml = w.features.length
+      ? w.features.map((f) => `<span class="wk-chip" style="font-size:10.5px;padding:3px 7px;">${esc(f)}</span>`).join("")
+      : `<span class="dim" style="font-size:11.5px;">Đóng băng tính năng mới (ổn định máy chủ)</span>`;
+
+    const postHtml = w.post
+      ? `<div><strong class="mono" style="color:var(--violet);">posts ${esc(w.post)}</strong> — Tự động kích hoạt khi <code>FEATURE_EVENT_AUTO_POSTS=true</code>${w.legacy ? ` (liên kết bài gốc <span class="mono">${esc(w.legacy)}</span>)` : ""}.</div>`
+      : (w.legacy
+        ? `<div>Duy trì ghim bài cẩm nang hiện có: <strong class="mono" style="color:var(--gold-bright);">posts ${esc(w.legacy)}</strong>.</div>`
+        : `<div class="dim">Không phát sinh bài viết tự động mới trong tuần này.</div>`);
+
+    const loadBtn = w.preset
+      ? `<button class="btn btn-gold" style="width:100%;justify-content:center;" id="btn-jump-builder">Nạp cấu hình ${esc(w.preset)} vào Builder →</button>`
+      : `<button class="btn" style="width:100%;justify-content:center;" id="btn-jump-builder">Mở Event Builder (Event Engine 2.0) →</button>`;
+
+    $("#insp-body").innerHTML = `
+      <div class="insp-section">
+        <h4>Sự kiện chính &amp; Mini-Event</h4>
+        <div class="insp-kv"><span>SEASONAL_MAIN</span><strong>${esc(w.seasonal || "Không bật")}</strong></div>
+        <div class="insp-kv"><span>Chủ đề tuần</span><strong style="color:var(--gold-bright);">${esc(w.seasonalLabel)}</strong></div>
+        <div class="insp-kv"><span>Mini-Event</span><strong style="color:${mt.color};">${esc(w.miniText)}</strong></div>
+        <div class="insp-kv"><span>Mã lịch</span><strong>${esc(mt.code)}</strong></div>
+      </div>
+      <div class="insp-section">
+        <h4>KPI Mục Tiêu Tuần</h4>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;">
+          <div style="background:#111927;padding:7px 4px;border-radius:7px;"><div class="dim" style="font-size:10px;">D1</div><strong class="mono" style="color:var(--cyan);font-size:13px;">${w.kpi.d1}</strong></div>
+          <div style="background:#111927;padding:7px 4px;border-radius:7px;"><div class="dim" style="font-size:10px;">D7</div><strong class="mono" style="color:var(--emerald);font-size:13px;">${w.kpi.d7}</strong></div>
+          <div style="background:#111927;padding:7px 4px;border-radius:7px;"><div class="dim" style="font-size:10px;">D30</div><strong class="mono" style="color:var(--violet);font-size:13px;">${w.kpi.d30}</strong></div>
+          <div style="background:#111927;padding:7px 4px;border-radius:7px;"><div class="dim" style="font-size:10px;">DAU SK</div><strong class="mono" style="color:var(--gold-bright);font-size:13px;">${w.kpi.ev}</strong></div>
+        </div>
+      </div>
+      <div class="insp-section">
+        <div class="flex-row" style="justify-content:space-between;margin-bottom:6px;">
+          <h4 style="margin:0;">Cân bằng Kinh Tế S2b</h4>${econBadge}
+        </div>
+        <p style="font-size:12px;color:#dbeafe;line-height:1.45;">${esc(w.econ)}</p>
+      </div>
+      <div class="insp-section">
+        <h4>Mở Khóa Cờ FEATURE_*</h4>
+        <div class="list-chips">${featureHtml}</div>
+      </div>
+      <div class="insp-section">
+        <h4>Forum Post Trigger (#129–#140)</h4>
+        <div style="font-size:12px;line-height:1.45;">${postHtml}</div>
+      </div>
+      ${loadBtn}
+    `;
+    const jb = $("#btn-jump-builder");
+    if (jb) {
+      jb.addEventListener("click", () => {
+        if (w.preset) loadPreset(w.preset);
+        switchTab("builder");
+      });
+    }
+  }
+
+  $$("#cal-filters .pill").forEach((p) => {
+    p.addEventListener("click", () => {
+      activeFilter = p.dataset.filter;
+      $$("#cal-filters .pill").forEach((x) => x.classList.toggle("active", x === p));
+      renderCalendar();
+    });
+  });
+  $$("#cal-months .pill").forEach((p) => {
+    p.addEventListener("click", () => {
+      activeMonth = Number(p.dataset.month);
+      $$("#cal-months .pill").forEach((x) => x.classList.toggle("active", x === p));
+      renderCalendar();
+    });
+  });
+  $("#cal-search").addEventListener("input", (e) => {
+    searchQuery = e.target.value.trim().toLowerCase();
+    renderCalendar();
+  });
+
+  /* ==================== TAB 2: EVENT ENGINE 2.0 BUILDER ==================== */
+  const ITEM_NAMES = {
+    457: "Thỏi vàng",
+    397: "Hộp quà Tết thường",
+    398: "Hộp quà Tết VIP",
+    987: "Đá bảo vệ",
+    1102: "Chậu hoa 8/3",
+    1449: "Cải trang Noel",
+    1459: "Bông tuyết #1",
+    1460: "Bông tuyết #2",
+    1461: "Bông tuyết #3",
+    1608: "Nguyên liệu Hè A",
+    1609: "Nguyên liệu Hè B",
+    1776: "Hộp thường Hùng Vương",
+    1798: "Thức ăn Vu Lan #1",
+    1805: "Phiếu Vu Lan",
+    1835: "Vé nhiệm vụ tháng Vip",
+    1930: "BT4 Porata",
+    1931: "Mảnh BT4",
+    1932: "Khóa chỉ số BT4",
+    1940: "Trang bị Đại Thiên Sứ",
+    1955: "Mảnh ĐTS",
+    1960: "Đá nâng cấp +10",
+    1964: "Mảnh BH SKH",
+    1965: "Mảnh BH BT4",
+    1966: "Mảnh Tinh Luyện +10",
+    1967: "Mảnh ĐTS Tái Chế",
+    1968: "Rương Đại Chiến (Đồng)",
+    1971: "Rương Đại Chiến (Huyền Thoại)",
+    1975: "Vé Học Giả Vũ Trụ",
+    1976: "Bản Đồ Kho Báu Co-Op",
+    1977: "Xu Sưu Tập Codex",
+    1978: "Lệnh Bài Tiền Bối"
+  };
+  const ENDGAME_ITEMS = new Set([1930, 1931, 1932, 1940, 1941, 1942, 1943, 1944, 1945, 1955, 1956, 1957, 1958, 1959, 1960]);
+  const HIGH_VALUE_BIND_ITEMS = new Set([457, 398, 1835, 1930, 1932, 1940, 1960, 1964, 1965, 1966, 1967, 1971, 1978]);
+  const DENSE_MAPS = new Set([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,105,106,107]);
+
+  const PRESETS = {
+    CHRISTMAS: {
+      event_key: "CHRISTMAS", legacy_flag_key: "CHRISTMAS", event_type: "SEASONAL_MAIN",
+      title: "Sự Kiện Giáng Sinh — Đại Hội Bông Tuyết", forum_post_id: 109,
+      start_at: "2026-12-20T00:00", end_at: "2027-01-10T23:59", server_target_points: 200000,
+      single_seasonal: true, force_replace_active: false, tnsm: 1.0, drop_mult: 1.0, gold_mult: 1.0,
+      live_main: "NONE||",
+      drops: [
+        { source_type:"MOB", maps:"105,106,107", item_id:1459, qty_min:1, qty_max:1, rate_bp:350, clover:true, bind:true },
+        { source_type:"BOSS", maps:"105,106,107", item_id:1449, qty_min:1, qty_max:1, rate_bp:1500, clover:false, bind:true }
+      ],
+      offers: [
+        { code:"NOEL_GIFT_01", type:"EXCHANGE", cost_gold:5000000, cost_gem:0, cost_items:"1459:10", reward_id:1449, qty:1, expire:30, bind:true, stock:0 },
+        { code:"NOEL_GOLD_457", type:"SHOP_GOLD", cost_gold:50000000, cost_gem:0, cost_items:"", reward_id:457, qty:1, expire:0, bind:true, stock:20 }
+      ]
+    },
+    LUNNAR_NEW_YEAR: {
+      event_key: "LUNNAR_NEW_YEAR", legacy_flag_key: "LUNNAR_NEW_YEAR", event_type: "SEASONAL_MAIN",
+      title: "Tết Đinh Mùi 2027 — Khai Hội Mùa Xuân", forum_post_id: 130,
+      start_at: "2027-01-29T00:00", end_at: "2027-02-14T23:59", server_target_points: 250000,
+      single_seasonal: true, force_replace_active: false, tnsm: 1.5, drop_mult: 1.0, gold_mult: 1.0,
+      live_main: "CHRISTMAS|2026-12-20|2027-01-10",
+      drops: [
+        { source_type:"MOB", maps:"105,106,107", item_id:397, qty_min:1, qty_max:1, rate_bp:400, clover:true, bind:true },
+        { source_type:"BOSS", maps:"105,106,107", item_id:1964, qty_min:1, qty_max:2, rate_bp:2500, clover:false, bind:true }
+      ],
+      offers: [
+        { code:"TET_UP_VIP_398", type:"CRAFT", cost_gold:10000000, cost_gem:0, cost_items:"397:3", reward_id:398, qty:1, expire:14, bind:true, stock:50 },
+        { code:"TET_BUY_457", type:"SHOP_GOLD", cost_gold:48000000, cost_gem:0, cost_items:"", reward_id:457, qty:1, expire:0, bind:true, stock:30 }
+      ]
+    },
+    SUMMER_EVENT: {
+      event_key: "SUMMER_EVENT", legacy_flag_key: "SUMMER_EVENT", event_type: "SEASONAL_MAIN",
+      title: "Khai Mạc Hè 2027 — Xe Nước Mía & Quà 1/6", forum_post_id: 137,
+      start_at: "2027-05-31T00:00", end_at: "2027-06-27T23:59", server_target_points: 300000,
+      single_seasonal: true, force_replace_active: false, tnsm: 1.5, drop_mult: 1.1, gold_mult: 1.0,
+      live_main: "NONE||",
+      drops: [
+        { source_type:"MOB", maps:"0,7,14,105", item_id:1608, qty_min:1, qty_max:1, rate_bp:350, clover:true, bind:true },
+        { source_type:"MOB", maps:"105,106,107", item_id:1609, qty_min:1, qty_max:1, rate_bp:300, clover:true, bind:true },
+        { source_type:"BOSS", maps:"105,106,107", item_id:1960, qty_min:1, qty_max:1, rate_bp:2000, clover:false, bind:true }
+      ],
+      offers: [
+        { code:"HE_NUOC_MIA", type:"EXCHANGE", cost_gold:15000000, cost_gem:0, cost_items:"1608:5,1609:5", reward_id:1964, qty:2, expire:0, bind:true, stock:100 },
+        { code:"HE_MILESTONE_M1", type:"MILESTONE", cost_gold:0, cost_gem:0, cost_items:"", reward_id:457, qty:2, expire:0, bind:true, stock:10 }
+      ]
+    },
+    VU_LAN_FOOD_EVENT: {
+      event_key: "VU_LAN_FOOD_EVENT", legacy_flag_key: "VU_LAN_FOOD_EVENT", event_type: "SEASONAL_MAIN",
+      title: "Tiền Trạm Vu Lan 2027 — Lễ Hội Ẩm Thực Thần Bill", forum_post_id: 140,
+      start_at: "2027-06-28T00:00", end_at: "2027-07-04T23:59", server_target_points: 120000,
+      single_seasonal: true, force_replace_active: false, tnsm: 1.0, drop_mult: 1.0, gold_mult: 1.0,
+      live_main: "NONE||",
+      drops: [
+        { source_type:"MOB", maps:"105,106,107", item_id:1798, qty_min:1, qty_max:1, rate_bp:300, clover:true, bind:true }
+      ],
+      offers: [
+        { code:"VULAN_PHIEU_1805", type:"EXCHANGE", cost_gold:2000000, cost_gem:0, cost_items:"1798:5", reward_id:1805, qty:1, expire:14, bind:true, stock:0 }
+      ]
+    },
+    ILLEGAL_DEMO: {
+      event_key: "DANGEROUS_TEST", legacy_flag_key: "", event_type: "SEASONAL_MAIN",
+      title: "Mẫu Kiểm Thử — Chặn Lỗi Rate-Cap & Kinh Tế", forum_post_id: 130,
+      start_at: "2027-02-01T00:00", end_at: "2027-02-12T23:59", server_target_points: 100000,
+      single_seasonal: true, force_replace_active: false, tnsm: 4.0, drop_mult: 1.8, gold_mult: 1.0,
+      live_main: "LUNNAR_NEW_YEAR|2027-01-29|2027-02-14",
+      drops: [
+        { source_type:"MOB", maps:"105,106", item_id:457, qty_min:1, qty_max:2, rate_bp:1200, clover:false, bind:false },
+        { source_type:"MOB", maps:"105,106", item_id:1459, qty_min:1, qty_max:1, rate_bp:480, clover:true, bind:true },
+        { source_type:"BOX", maps:"", item_id:457, qty_min:1, qty_max:10, rate_bp:1000, clover:false, bind:false }
+      ],
+      offers: [
+        { code:"ARBITRAGE_457", type:"SHOP_GOLD", cost_gold:10000000, cost_gem:0, cost_items:"", reward_id:457, qty:1, expire:0, bind:false, stock:0 },
+        { code:"EMPTY_EX", type:"EXCHANGE", cost_gold:0, cost_gem:0, cost_items:"", reward_id:1960, qty:1, expire:0, bind:false, stock:0 }
+      ]
+    }
+  };
+
+  let builderDrops = [];
+  let builderOffers = [];
+
+  function loadPreset(key) {
+    const p = PRESETS[key];
+    if (!p) return;
+    $("#ev-key").value = p.event_key;
+    $("#ev-legacy").value = p.legacy_flag_key;
+    $("#ev-type").value = p.event_type;
+    $("#ev-title").value = p.title;
+    $("#ev-post").value = p.forum_post_id;
+    $("#ev-start").value = p.start_at;
+    $("#ev-end").value = p.end_at;
+    $("#ev-target").value = p.server_target_points;
+    $("#ev-single-seasonal").checked = p.single_seasonal;
+    $("#ev-force-replace").checked = p.force_replace_active;
+    $("#ev-tnsm").value = p.tnsm;
+    $("#ev-drop-mult").value = p.drop_mult;
+    $("#ev-gold-mult").value = p.gold_mult;
+    $("#ev-live-main").value = p.live_main;
+    builderDrops = p.drops.map((d) => Object.assign({}, d));
+    builderOffers = p.offers.map((o) => Object.assign({}, o));
+    renderDropTable();
+    renderOfferTable();
+    runValidation();
+    if (key === "ILLEGAL_DEMO") showToast("Đã nạp cấu hình lỗi để kiểm chứng Validator chặn cứng!", "err");
+    else showToast(`Đã nạp mẫu ${key}`, "ok");
+  }
+
+  function renderDropTable() {
+    $("#drop-tbody").innerHTML = builderDrops.map((d, i) => {
+      const nm = ITEM_NAMES[Number(d.item_id)] || "Item #" + d.item_id;
+      const pct = ((Number(d.rate_bp) || 0) / 100).toFixed(2) + "%";
+      return `<tr data-didx="${i}">
+        <td><select data-df="source_type">
+          <option value="MOB"${d.source_type==="MOB"?" selected":""}>MOB</option>
+          <option value="BOSS"${d.source_type==="BOSS"?" selected":""}>BOSS</option>
+          <option value="DUNGEON"${d.source_type==="DUNGEON"?" selected":""}>DUNGEON</option>
+          <option value="BOX"${d.source_type==="BOX"?" selected":""}>BOX</option>
+        </select></td>
+        <td><input data-df="maps" type="text" class="mono" style="min-width:86px;" value="${esc(d.maps)}" placeholder="105,106"></td>
+        <td>
+          <input data-df="item_id" type="number" style="min-width:66px;" value="${d.item_id}">
+          <div class="item-hint" data-dhint="${i}">${esc(nm)}</div>
+        </td>
+        <td><input data-df="qty_min" type="number" min="1" max="999" style="min-width:48px;" value="${d.qty_min}"></td>
+        <td><input data-df="qty_max" type="number" min="1" max="999" style="min-width:48px;" value="${d.qty_max}"></td>
+        <td>
+          <input data-df="rate_bp" type="number" min="0" max="10000" style="min-width:68px;" value="${d.rate_bp}">
+          <div class="item-hint mono" data-dpct="${i}">${pct}</div>
+        </td>
+        <td style="text-align:center;"><input data-df="clover" type="checkbox" style="width:15px;min-width:15px;"${d.clover?" checked":""}></td>
+        <td style="text-align:center;"><input data-df="bind" type="checkbox" style="width:15px;min-width:15px;"${d.bind?" checked":""}></td>
+        <td><button class="btn btn-sm btn-danger btn-icon" data-ddel="${i}" title="Xóa rule">×</button></td>
+      </tr>`;
+    }).join("");
+
+    $$("#drop-tbody input, #drop-tbody select").forEach((el) => {
+      el.addEventListener("input", onDropInput);
+      el.addEventListener("change", onDropInput);
+    });
+    $$("#drop-tbody [data-ddel]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        builderDrops.splice(Number(btn.dataset.ddel), 1);
+        renderDropTable();
+        runValidation();
+      });
+    });
+  }
+
+  function onDropInput(e) {
+    const tr = e.target.closest("tr");
+    const i = Number(tr.dataset.didx);
+    const f = e.target.dataset.df;
+    if (e.target.type === "checkbox") builderDrops[i][f] = e.target.checked;
+    else if (["item_id","qty_min","qty_max","rate_bp"].includes(f)) builderDrops[i][f] = Number(e.target.value);
+    else builderDrops[i][f] = e.target.value;
+    if (f === "item_id") {
+      const h = $(`[data-dhint="${i}"]`);
+      if (h) h.textContent = ITEM_NAMES[builderDrops[i].item_id] || ("Item #" + builderDrops[i].item_id);
+    }
+    if (f === "rate_bp") {
+      const p = $(`[data-dpct="${i}"]`);
+      if (p) p.textContent = ((Number(builderDrops[i].rate_bp) || 0) / 100).toFixed(2) + "%";
+    }
+    runValidation();
+  }
+
+  function renderOfferTable() {
+    $("#offer-tbody").innerHTML = builderOffers.map((o, i) => {
+      const nm = ITEM_NAMES[Number(o.reward_id)] || "Item #" + o.reward_id;
+      return `<tr data-oidx="${i}">
+        <td><input data-of="code" type="text" class="mono" style="min-width:105px;" value="${esc(o.code)}"></td>
+        <td><select data-of="type" style="min-width:96px;">
+          ${["EXCHANGE","CRAFT","SHOP_GOLD","SHOP_GEM","SHOP_RUBY","MILESTONE","SHOP_FREE"].map((t) =>
+            `<option value="${t}"${o.type===t?" selected":""}>${t}</option>`
+          ).join("")}
+        </select></td>
+        <td><input data-of="cost_gold" type="number" min="0" step="1000000" style="min-width:90px;" value="${o.cost_gold}"></td>
+        <td><input data-of="cost_gem" type="number" min="0" style="min-width:56px;" value="${o.cost_gem}"></td>
+        <td><input data-of="cost_items" type="text" class="mono" style="min-width:86px;" value="${esc(o.cost_items)}" placeholder="1459:10"></td>
+        <td>
+          <input data-of="reward_id" type="number" style="min-width:62px;" value="${o.reward_id}">
+          <div class="item-hint" data-ohint="${i}">${esc(nm)}</div>
+        </td>
+        <td><input data-of="qty" type="number" min="1" max="999" style="min-width:46px;" value="${o.qty}"></td>
+        <td><input data-of="expire" type="number" min="0" style="min-width:48px;" value="${o.expire}"></td>
+        <td style="text-align:center;"><input data-of="bind" type="checkbox" style="width:15px;min-width:15px;"${o.bind?" checked":""}></td>
+        <td><input data-of="stock" type="number" min="0" style="min-width:52px;" value="${o.stock}"></td>
+        <td><button class="btn btn-sm btn-danger btn-icon" data-odel="${i}" title="Xóa offer">×</button></td>
+      </tr>`;
+    }).join("");
+
+    $$("#offer-tbody input, #offer-tbody select").forEach((el) => {
+      el.addEventListener("input", onOfferInput);
+      el.addEventListener("change", onOfferInput);
+    });
+    $$("#offer-tbody [data-odel]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        builderOffers.splice(Number(btn.dataset.odel), 1);
+        renderOfferTable();
+        runValidation();
+      });
+    });
+  }
+
+  function onOfferInput(e) {
+    const tr = e.target.closest("tr");
+    const i = Number(tr.dataset.oidx);
+    const f = e.target.dataset.of;
+    if (e.target.type === "checkbox") builderOffers[i][f] = e.target.checked;
+    else if (["cost_gold","cost_gem","reward_id","qty","expire","stock"].includes(f)) builderOffers[i][f] = Number(e.target.value);
+    else builderOffers[i][f] = e.target.value;
+    if (f === "reward_id") {
+      const h = $(`[data-ohint="${i}"]`);
+      if (h) h.textContent = ITEM_NAMES[builderOffers[i].reward_id] || ("Item #" + builderOffers[i].reward_id);
+    }
+    runValidation();
+  }
+
+  function parseMaps(str) {
+    return String(str || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter((s) => s !== "" && !Number.isNaN(Number(s)))
+      .map((s) => Number(s));
+  }
+
+  function parseCostItems(str) {
+    return String(str || "")
+      .split(",")
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .map((p) => {
+        const [id, q] = p.split(":");
+        return { item_id: Number(id), qty: Math.max(1, Number(q) || 1) };
+      })
+      .filter((x) => Number.isFinite(x.item_id) && x.item_id > 0);
+  }
+
+  let lastPayload = null;
+  let lastBlockers = [];
+
+  function runValidation() {
+    const eventKey = $("#ev-key").value.trim().toUpperCase();
+    const legacyKey = $("#ev-legacy").value.trim().toUpperCase();
+    const eventType = $("#ev-type").value;
+    const title = $("#ev-title").value.trim();
+    const postId = Number($("#ev-post").value) || null;
+    const startAt = $("#ev-start").value;
+    const endAt = $("#ev-end").value;
+    const targetPts = Math.max(0, Number($("#ev-target").value) || 0);
+    const singleSeasonal = $("#ev-single-seasonal").checked;
+    const forceReplace = $("#ev-force-replace").checked;
+    const tnsm = Number($("#ev-tnsm").value) || 1;
+    const dropMult = Number($("#ev-drop-mult").value) || 1;
+    const goldMult = Number($("#ev-gold-mult").value) || 1;
+    const liveRaw = ($("#ev-live-main").value || "NONE||").split("|");
+
+    const blockers = [];
+    const warnings = [];
+    const badDropRows = new Set();
+    const warnDropRows = new Set();
+    const badOfferRows = new Set();
+    const warnOfferRows = new Set();
+
+    if (!/^[A-Z0-9_]{3,64}$/.test(eventKey)) {
+      blockers.push({ code:"ERR_INVALID_EVENT_KEY", msg:"event_key phải từ 3–64 ký tự [A-Z0-9_]." });
+    }
+    if (!title) {
+      blockers.push({ code:"ERR_EMPTY_TITLE", msg:"Tiêu đề sự kiện không được để trống." });
+    }
+    if (startAt && endAt && new Date(endAt) <= new Date(startAt)) {
+      blockers.push({ code:"ERR_INVALID_DATES", msg:"end_at phải sau start_at." });
+    }
+
+    // Single-active-seasonal-event overlap check
+    if (eventType === "SEASONAL_MAIN" && singleSeasonal && liveRaw[0] !== "NONE" && liveRaw[0] !== eventKey && startAt && endAt) {
+      const s1 = new Date(startAt), e1 = new Date(endAt);
+      const s2 = new Date(liveRaw[1] + "T00:00"), e2 = new Date(liveRaw[2] + "T23:59");
+      if (s1 <= e2 && s2 <= e1) {
+        if (forceReplace) {
+          warnings.push({ code:"WARN_FORCE_REPLACE_MAIN", msg:`Ghi đè lễ hội chính ${liveRaw[0]} (${liveRaw[1]}→${liveRaw[2]}) — sẽ bắn alert WARN qua OpsAlertNotifier.` });
+        } else {
+          blockers.push({ code:"ERR_CONFLICT_MAIN_EVENT", msg:`Trùng lịch SEASONAL_MAIN với ${liveRaw[0]} (${liveRaw[1]}→${liveRaw[2]}). Tắt chồng lấp hoặc bật force_replace_active.` });
+        }
+      }
+    }
+
+    // Mini-event multipliers
+    if (tnsm > 3.0) blockers.push({ code:"ERR_MINI_TNSM_CAP", msg:`Hệ số TNSM (${tnsm}x) vượt trần cứng 3.0x.` });
+    else if (tnsm > 2.0) warnings.push({ code:"WARN_MINI_TNSM_HIGH", msg:`Hệ số TNSM (${tnsm}x) > 2.0x — theo dõi đường cong tiến độ.` });
+    if (dropMult > 1.5) blockers.push({ code:"ERR_MINI_DROP_MULT_CAP", msg:`Hệ số Drop BP (${dropMult}x) vượt trần cứng 1.5x.` });
+    if (goldMult > 1.5) blockers.push({ code:"ERR_MINI_GOLD_CAP", msg:`Hệ số Gold Cap (${goldMult}x) vượt trần cứng 1.5x.` });
+
+    // Drop Rules
+    const mapTotals = new Map();
+    let estTvHr = 0;
+    let estGoldHr = 0;
+
+    builderDrops.forEach((d, idx) => {
+      const maps = parseMaps(d.maps);
+      const id = Number(d.item_id);
+      const qMin = Number(d.qty_min);
+      const qMax = Number(d.qty_max);
+      const bp = Number(d.rate_bp);
+
+      if (!Number.isFinite(id) || id <= 0) {
+        blockers.push({ code:"ERR_INVALID_ITEM_ID", msg:`Drop #${idx+1}: item_id không hợp lệ.` });
+        badDropRows.add(idx);
+      }
+      if (qMin < 1 || qMax < qMin || qMax > 999) {
+        blockers.push({ code:"ERR_INVALID_QTY", msg:`Drop #${idx+1}: qty_min/qty_max phải thỏa 1 ≤ min ≤ max ≤ 999.` });
+        badDropRows.add(idx);
+      }
+      if (!Number.isInteger(bp) || bp < 1 || bp > 10000) {
+        blockers.push({ code:"ERR_INVALID_RATE_BP", msg:`Drop #${idx+1}: rate_bp (${bp}) phải là số nguyên 1..10000.` });
+        badDropRows.add(idx);
+      }
+      if (d.source_type === "MOB") {
+        if (id === 457) {
+          blockers.push({ code:"ERR_MOB_ITEM_457_FORBIDDEN", msg:`Drop #${idx+1}: CẤM TUYỆT ĐỐI thả Thỏi vàng (457) trực tiếp từ MOB (chống lạm phát S3 302.7T)!` });
+          badDropRows.add(idx);
+        }
+        if (bp > 500) {
+          blockers.push({ code:"ERR_MOB_RATE_CAP_RULE", msg:`Drop #${idx+1}: rate_bp MOB = ${bp} (${(bp/100).toFixed(2)}%) vượt trần cứng 500 bp (5.00%).` });
+          badDropRows.add(idx);
+        } else if (bp > 400 && maps.some((m) => DENSE_MAPS.has(m))) {
+          warnings.push({ code:"WARN_MOB_DENSE_MAP", msg:`Drop #${idx+1}: rate_bp ${bp} (>400 bp) trên map quái đông (${maps.filter(m=>DENSE_MAPS.has(m)).join(",")}).` });
+          warnDropRows.add(idx);
+        }
+        if (ENDGAME_ITEMS.has(id) && bp > 50) {
+          blockers.push({ code:"ERR_ENDGAME_MOB_CAP", msg:`Drop #${idx+1}: Vật phẩm Endgame #${id} từ MOB vượt trần 50 bp (0.50%).` });
+          badDropRows.add(idx);
+        }
+        const effMaps = maps.length ? maps : [-1];
+        effMaps.forEach((m) => {
+          mapTotals.set(m, (mapTotals.get(m) || 0) + Math.max(0, bp));
+        });
+        estGoldHr += (bp / 10000) * 1800 * ((qMin + qMax) / 2) * (id === 457 ? 37e6 : 25000);
+      } else if (d.source_type === "BOSS") {
+        if (ENDGAME_ITEMS.has(id) && bp > 4500) {
+          blockers.push({ code:"ERR_ENDGAME_BOSS_CAP", msg:`Drop #${idx+1}: Vật phẩm Endgame #${id} từ BOSS (${bp} bp) vượt trần 4500 bp (45%).` });
+          badDropRows.add(idx);
+        } else if (ENDGAME_ITEMS.has(id) && bp > 3500) {
+          warnings.push({ code:"WARN_ENDGAME_BOSS_HIGH", msg:`Drop #${idx+1}: BOSS drop Endgame #${id} ở mức ${bp/100}% (>35%).` });
+          warnDropRows.add(idx);
+        }
+      } else if (d.source_type === "BOX") {
+        if (id === 457 && qMax > 5) {
+          blockers.push({ code:"ERR_BOX_457_CAP", msg:`Drop #${idx+1}: BOX chứa 457 với qty_max=${qMax} (>5).` });
+          badDropRows.add(idx);
+        } else if (id === 457 && qMax >= 3) {
+          warnings.push({ code:"WARN_BOX_457_QTY", msg:`Drop #${idx+1}: BOX có qty_max=${qMax} Thỏi vàng (≥3).` });
+          warnDropRows.add(idx);
+        }
+        if (id === 457) estTvHr += (bp / 10000) * ((qMin + qMax) / 2) * 1.2;
+      }
+      if (!d.bind && (HIGH_VALUE_BIND_ITEMS.has(id) || d.source_type === "BOX" && id === 457)) {
+        blockers.push({ code:"ERR_MISSING_BIND_OPT30", msg:`Drop #${idx+1}: Vật phẩm giá trị cao #${id} thiếu khóa giao dịch opt 30 (bind_opt30=1).` });
+        badDropRows.add(idx);
+      }
+    });
+
+    // Map total rate_bp cap check (>1500 bp)
+    mapTotals.forEach((sum, mapId) => {
+      if (sum > 1500) {
+        const label = mapId === -1 ? "Toàn map" : "Map " + mapId;
+        blockers.push({ code:"ERR_MAP_RATE_CAP_TOTAL", msg:`${label}: tổng tỷ lệ rơi MOB = ${sum} bp (${(sum/100).toFixed(2)}%) vượt trần cứng 1500 bp (15.00%).` });
+      }
+    });
+
+    // Offers validation
+    builderOffers.forEach((o, idx) => {
+      const code = String(o.code || "").trim();
+      const rid = Number(o.reward_id);
+      const costGold = Number(o.cost_gold) || 0;
+      const qty = Number(o.qty) || 0;
+      const cItems = parseCostItems(o.cost_items);
+      if (!code) {
+        blockers.push({ code:"ERR_EMPTY_OFFER_CODE", msg:`Offer #${idx+1}: offer_code không được trống.` });
+        badOfferRows.add(idx);
+      }
+      if (qty < 1 || qty > 999) {
+        blockers.push({ code:"ERR_INVALID_OFFER_QTY", msg:`Offer ${code || "#"+(idx+1)}: số lượng thưởng không hợp lệ.` });
+        badOfferRows.add(idx);
+      }
+      if ((o.type === "EXCHANGE" || o.type === "CRAFT") && cItems.length === 0) {
+        blockers.push({ code:"ERR_EMPTY_EXCHANGE_COST", msg:`Offer ${code || "#"+(idx+1)} (${o.type}): cost_items_json đang trống!` });
+        badOfferRows.add(idx);
+      }
+      if (o.type === "SHOP_GOLD" && rid === 457) {
+        if (costGold < 37000000) {
+          blockers.push({ code:"ERR_ARBITRAGE_457_GOLD", msg:`Offer ${code}: SHOP_GOLD bán Thỏi vàng (457) giá ${fmtGoldShort(costGold)} < 37M (nguy cơ arbitrage 37M↔500M)!` });
+          badOfferRows.add(idx);
+        } else if (costGold < 44400000) {
+          warnings.push({ code:"WARN_457_LOW_MARGIN", msg:`Offer ${code}: Giá bán 457 (${fmtGoldShort(costGold)}) < 1.2× 37M (44.4M).` });
+          warnOfferRows.add(idx);
+        }
+      }
+      if (o.type === "MILESTONE" || o.type === "SHOP_FREE" || HIGH_VALUE_BIND_ITEMS.has(rid)) {
+        if (!o.bind) {
+          blockers.push({ code:"ERR_MISSING_BIND_OPT30", msg:`Offer ${code || "#"+(idx+1)}: Quà sự kiện / item #${rid} bắt buộc bật khóa giao dịch opt 30!` });
+          badOfferRows.add(idx);
+        }
+      }
+      if (o.expire === 0 && (o.type === "MILESTONE" || o.type === "SHOP_FREE") && rid !== 457 && rid !== 1964) {
+        warnings.push({ code:"WARN_PERMANENT_FREE_REWARD", msg:`Offer ${code}: Phần thưởng miễn phí/mốc để HSD=0 (vĩnh viễn) — kiểm tra rủi ro clone.` });
+        warnOfferRows.add(idx);
+      }
+    });
+
+    // Apply row highlights
+    $$("#drop-tbody tr").forEach((tr) => {
+      const i = Number(tr.dataset.didx);
+      tr.classList.toggle("row-err", badDropRows.has(i));
+      tr.classList.toggle("row-warn", !badDropRows.has(i) && warnDropRows.has(i));
+    });
+    $$("#offer-tbody tr").forEach((tr) => {
+      const i = Number(tr.dataset.oidx);
+      tr.classList.toggle("row-err", badOfferRows.has(i));
+      tr.classList.toggle("row-warn", !badOfferRows.has(i) && warnOfferRows.has(i));
+    });
+
+    // Build payload JSON
+    const payload = {
+      event_key: eventKey,
+      legacy_flag_key: legacyKey || null,
+      event_type: eventType,
+      title,
+      forum_post_id: postId,
+      single_seasonal: singleSeasonal,
+      force_replace_active: forceReplace,
+      start_at: startAt ? startAt.replace("T", " ") + ":00" : null,
+      end_at: endAt ? endAt.replace("T", " ") + ":00" : null,
+      server_target_points: targetPts,
+      multiplier_json: { tnsm, event_drop_bp_mult: dropMult, gold_cap_mult: goldMult },
+      drop_rules: builderDrops.map((d) => ({
+        source_type: d.source_type,
+        source_filter_json: { map_ids: parseMaps(d.maps) },
+        rate_bp: Number(d.rate_bp),
+        apply_clover_bonus: Boolean(d.clover),
+        drop_pool_json: [{
+          item_id: Number(d.item_id),
+          qty_min: Number(d.qty_min),
+          qty_max: Number(d.qty_max),
+          weight: 100,
+          bind_opt30: d.bind ? 1 : 0
+        }]
+      })),
+      shop_offers: builderOffers.map((o) => ({
+        offer_code: o.code,
+        offer_type: o.type,
+        cost_gold: Number(o.cost_gold) || 0,
+        cost_gem: Number(o.cost_gem) || 0,
+        cost_items_json: parseCostItems(o.cost_items),
+        reward_items_json: [{
+          item_id: Number(o.reward_id),
+          qty_min: Number(o.qty) || 1,
+          qty_max: Number(o.qty) || 1,
+          expire_days: Number(o.expire) || 0,
+          bind_opt30: o.bind ? 1 : 0,
+          options: o.bind ? [[30, 1]] : []
+        }],
+        limit_server_stock: Number(o.stock) || 0
+      }))
+    };
+
+    const jsonStr = JSON.stringify(payload, null, 2);
+    const bytes = new Blob([jsonStr]).size;
+    if (bytes > 262144) blockers.push({ code:"ERR_PAYLOAD_TOO_LARGE", msg:"JSON vượt giới hạn 256 KB." });
+
+    lastPayload = jsonStr;
+    lastBlockers = blockers;
+    $("#json-preview").textContent = jsonStr;
+    $("#sim-size").textContent = (bytes / 1024).toFixed(2) + " KB";
+    $("#sim-gold-hr").textContent = fmtGoldShort(estGoldHr * dropMult);
+    $("#sim-tv-hr").textContent = (estTvHr * dropMult).toFixed(2);
+
+    // Status banner
+    const banner = $("#val-banner");
+    const pill = $("#val-status-pill");
+    const pubBtn = $("#btn-publish-sim");
+    if (blockers.length > 0) {
+      banner.className = "validator-banner blocked";
+      pill.className = "badge badge-rose";
+      pill.textContent = "HARD-BLOCKED";
+      $("#val-title").textContent = `CHẶN PUBLISH — Phát hiện ${blockers.length} vi phạm cứng`;
+      $("#val-sub").textContent = `${blockers.length} BLOCKER · ${warnings.length} WARNING (sửa hết BLOCKER để mở khóa)`;
+      pubBtn.disabled = true;
+      pubBtn.textContent = "Bị khóa (" + blockers.length + ")";
+    } else if (warnings.length > 0) {
+      banner.className = "validator-banner warn";
+      pill.className = "badge badge-gold";
+      pill.textContent = "WARN · XÁC NHẬN";
+      $("#val-title").textContent = `Cảnh báo nhẹ — ${warnings.length} lưu ý cần xác nhận`;
+      $("#val-sub").textContent = `0 BLOCKER · ${warnings.length} WARNING (yêu cầu ack_warnings=true)`;
+      pubBtn.disabled = false;
+      pubBtn.textContent = "Publish (ACK)";
+    } else {
+      banner.className = "validator-banner";
+      pill.className = "badge badge-emerald";
+      pill.textContent = "PASS · S2b SAFE";
+      $("#val-title").textContent = "Hợp lệ 100% — Sẵn sàng Publish";
+      $("#val-sub").textContent = "0 BLOCKER · 0 WARNING · Khớp EventConfigValidator";
+      pubBtn.disabled = false;
+      pubBtn.textContent = "Publish (Dry-Run)";
+    }
+
+    // Issues list
+    const items = [];
+    blockers.forEach((b) => items.push(`<div class="issue-item"><div class="issue-code">[BLOCKER] ${esc(b.code)}</div><div>${esc(b.msg)}</div></div>`));
+    warnings.forEach((w) => items.push(`<div class="issue-item warning"><div class="issue-code">[WARNING] ${esc(w.code)}</div><div>${esc(w.msg)}</div></div>`));
+    if (!items.length) {
+      items.push(`<div class="issue-item ok"><div class="issue-code">[OK] RATE_CAP_GUARD_PASSED</div><div>Không có item 457 ở MOB, mọi rule ≤ 500 bp, tổng map ≤ 1500 bp, giá 457 ≥ 37M, quà sự kiện đã khóa opt 30.</div></div>`);
+    }
+    $("#val-issues").innerHTML = items.join("");
+
+    // Map bars
+    if (mapTotals.size === 0) {
+      $("#map-cap-bars").innerHTML = `<div class="dim" style="font-size:11px;">Chưa có rule MOB nào được cấu hình.</div>`;
+    } else {
+      const rows = Array.from(mapTotals.entries()).sort((a,b) => b[1]-a[1]).map(([m, sum]) => {
+        const pct = Math.min(100, (sum / 1500) * 100);
+        const cls = sum > 1500 ? "over" : (sum >= 1100 ? "high" : "");
+        const lbl = m === -1 ? "Mọi map" : `Map ${m}`;
+        return `<div class="map-bar-row">
+          <span class="mono">${lbl}</span>
+          <div class="bar-track"><div class="bar-fill ${cls}" style="width:${pct}%"></div></div>
+          <span class="mono" style="text-align:right;color:${sum>1500?"#fb7185":"#cbd5e1"};">${sum}/1500 bp</span>
+        </div>`;
+      });
+      $("#map-cap-bars").innerHTML = rows.join("");
+    }
+  }
+
+  ["#ev-key","#ev-legacy","#ev-type","#ev-title","#ev-post","#ev-start","#ev-end","#ev-target","#ev-single-seasonal","#ev-force-replace","#ev-tnsm","#ev-drop-mult","#ev-gold-mult","#ev-live-main"].forEach((sel) => {
+    const el = $(sel);
+    el.addEventListener("input", runValidation);
+    el.addEventListener("change", runValidation);
+  });
+
+  $$("[data-preset]").forEach((b) => b.addEventListener("click", () => loadPreset(b.dataset.preset)));
+
+  $("#btn-add-drop").addEventListener("click", () => {
+    builderDrops.push({ source_type:"MOB", maps:"105,106,107", item_id:1459, qty_min:1, qty_max:1, rate_bp:250, clover:true, bind:true });
+    renderDropTable();
+    runValidation();
+  });
+  $("#btn-add-offer").addEventListener("click", () => {
+    builderOffers.push({ code:"OFFER_" + (builderOffers.length + 1), type:"EXCHANGE", cost_gold:5000000, cost_gem:0, cost_items:"1459:5", reward_id:1964, qty:1, expire:0, bind:true, stock:50 });
+    renderOfferTable();
+    runValidation();
+  });
+  $("#btn-copy-json").addEventListener("click", () => {
+    if (!lastPayload) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(lastPayload).then(() => showToast("Đã sao chép JSON Event Engine 2.0!", "ok"), () => fallbackCopy(lastPayload));
+    } else fallbackCopy(lastPayload);
+  });
+  function fallbackCopy(text) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); showToast("Đã sao chép JSON!", "ok"); }
+    catch (_) { showToast("Không thể sao chép tự động — hãy chọn trong khung JSON.", "err"); }
+    document.body.removeChild(ta);
+  }
+  $("#btn-dl-json").addEventListener("click", () => {
+    const key = ($("#ev-key").value.trim() || "event_draft").toLowerCase();
+    const blob = new Blob([lastPayload || "{}"], { type:"application/json;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = key + "_ee2.json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast(`Đã tải ${key}_ee2.json`, "ok");
+  });
+  $("#btn-publish-sim").addEventListener("click", () => {
+    if (lastBlockers.length > 0) {
+      showToast("ERR_RATE_CAP_VIOLATION — Đã chặn Publish!", "err");
+      return;
+    }
+    showToast("Dry-Run Publish thành công! Đã đồng bộ snapshot giả lập & web_event_state.", "ok");
+  });
+  $("#btn-mc-sim").addEventListener("click", () => {
+    const mobRules = builderDrops.filter((d) => d.source_type === "MOB");
+    const box = $("#mc-result");
+    if (!mobRules.length) {
+      box.style.display = "block";
+      box.innerHTML = "Không có rule <code>MOB</code> để mô phỏng 10,000 kills.";
+      return;
+    }
+    const mult = Number($("#ev-drop-mult").value) || 1;
+    const summary = mobRules.map((d) => {
+      const effBp = Math.min(10000, Math.round((Number(d.rate_bp) || 0) * mult * (d.clover ? 1.15 : 1)));
+      let hits = 0, qtySum = 0;
+      const qMin = Math.max(1, Number(d.qty_min) || 1);
+      const qMax = Math.max(qMin, Number(d.qty_max) || qMin);
+      for (let k = 0; k < 10000; k++) {
+        if (Math.random() * 10000 < effBp) {
+          hits++;
+          qtySum += qMin + Math.floor(Math.random() * (qMax - qMin + 1));
+        }
+      }
+      const nm = ITEM_NAMES[d.item_id] || "#" + d.item_id;
+      return `<strong>${esc(nm)}</strong> (${d.item_id}): <code>${hits}/10,000</code> kills (${(hits/100).toFixed(2)}%, tổng <strong>${fmtInt(qtySum)}</strong> cái)`;
+    });
+    box.style.display = "block";
+    box.innerHTML = `<div><strong>Kết quả Monte-Carlo (10,000 kills${mult>1?" × "+mult+"x BP":""}):</strong></div>` + summary.map((s) => `<div>• ${s}</div>`).join("");
+  });
+
+  /* ==================== TAB 3A: BATTLE PASS 30 DAYS ==================== */
+  const BP_REWARDS = Array.from({ length: 30 }, (_, i) => {
+    const lv = i + 1;
+    let free = "", vip = "", freeSpin = 0, vipSpin = 0;
+    if (lv === 30) {
+      free = "Danh hiệu HC + 3 Vé quay + 150 Ngọc"; freeSpin = 3;
+      vip = "Cải trang/Danh hiệu Độc quyền VV (opt 30) + 5 Vé + Hộp SKH"; vipSpin = 5;
+    } else if (lv === 25) {
+      free = "5 Mảnh SKH (1901–1920) + 100 Ngọc";
+      vip = "10 Mảnh SKH + Hộp BT4 / Đá +10 (1960)";
+    } else if (lv === 20) {
+      free = "Cải trang 7 ngày (khóa)";
+      vip = "Cải trang mùa 30 ngày + 3 Vé + Mảnh ĐTS"; vipSpin = 3;
+    } else if (lv === 5 || lv === 10 || lv === 15) {
+      const gem = lv === 5 ? 20 : (lv === 10 ? 35 : 50);
+      free = `1 Vé quay + ${gem} Ngọc xanh`; freeSpin = 1;
+      vip = `${lv===15?3:2} Vé quay + ĐBV / 457 (opt 30)`; vipSpin = lv === 15 ? 3 : 2;
+    } else if (lv % 2 === 0) {
+      free = `${2 + Math.floor(lv/6)} Đá nâng cấp cơ bản`;
+      vip = `${2 + Math.floor(lv/10)} Mảnh ĐTS + 1 Vé quay`; vipSpin = 1;
+    } else {
+      const g = 50 + Math.min(100, lv * 4);
+      free = `${g}M Vàng (khóa trần)`;
+      vip = `${2 + Math.floor(lv/10)} Mảnh SKH + 1 Vé quay`; vipSpin = 1;
+    }
+    return { lv, free, vip, freeSpin, vipSpin, milestone: [5,10,15,20,25,30].includes(lv) };
+  });
+
+  const bpClaimed = new Set();
+
+  function getBpState() {
+    const days = Number($("#bp-days").value);
+    const dailyCnt = Number($("#bp-daily").value);
+    const weeklyCnt = Number($("#bp-weekly").value);
+    const bossCnt = Number($("#bp-boss").value);
+    const mobXp = Number($("#bp-mob").value);
+    const chk = $("#bp-checkin").checked ? 150 : 0;
+    const fmob = $("#bp-firstmob").checked ? 150 : 0;
+    const vip = $("#bp-vip-toggle").checked;
+
+    const xpPerDayNoWeek = chk + fmob + dailyCnt * 100 + Math.min(500, bossCnt * 250) + Math.min(400, mobXp);
+    const weekBonus = Math.min(1500, weeklyCnt * 500);
+
+    // Day-by-day cumulative (weekly quests credit on day 7, 14, 21, 28)
+    const series = [];
+    let cum = 0;
+    let dayHit30 = null;
+    for (let d = 1; d <= 30; d++) {
+      cum += xpPerDayNoWeek;
+      if (d % 7 === 0) cum += weekBonus;
+      if (d <= days) series.push(cum);
+      if (dayHit30 === null && cum >= 30000) dayHit30 = d;
+    }
+    const totalXp = series[series.length - 1] || 0;
+    const level = Math.min(30, Math.floor(totalXp / 1000));
+    const avgDay = days > 0 ? Math.round(totalXp / days) : 0;
+    return { days, dailyCnt, weeklyCnt, bossCnt, mobXp, vip, xpPerDayNoWeek, weekBonus, totalXp, level, avgDay, dayHit30, series };
+  }
+
+  function renderBpChart(st) {
+    const W = 680, H = 132, padL = 48, padR = 16, padT = 16, padB = 26;
+    const maxY = Math.max(32000, st.totalXp * 1.06);
+    const xOf = (d) => padL + ((d - 1) / 29) * (W - padL - padR);
+    const yOf = (v) => padT + (1 - Math.min(v, maxY) / maxY) * (H - padT - padB);
+
+    const pts = st.series.map((v, i) => `${xOf(i+1).toFixed(1)},${yOf(v).toFixed(1)}`).join(" ");
+    const area = `M${xOf(1).toFixed(1)},${yOf(0).toFixed(1)} ` + st.series.map((v, i) => `L${xOf(i+1).toFixed(1)},${yOf(v).toFixed(1)}`).join(" ") + ` L${xOf(st.days).toFixed(1)},${yOf(0).toFixed(1)} Z`;
+    const y30k = yOf(30000).toFixed(1);
+
+    $("#bp-chart-wrap").innerHTML = `
+      <svg class="svg-chart" viewBox="0 0 ${W} ${H}">
+        <defs>
+          <linearGradient id="gBp" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#f5b942" stop-opacity="0.32"/>
+            <stop offset="100%" stop-color="#f5b942" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <line x1="${padL}" y1="${y30k}" x2="${W-padR}" y2="${y30k}" stroke="#34d399" stroke-dasharray="4 4"/>
+        <text x="${padL+4}" y="${Number(y30k)-4}" fill="#34d399" font-family="Consolas,monospace" font-size="9.5">Mục tiêu Lv30 (30,000 XP)</text>
+        <line x1="${padL}" y1="${yOf(0)}" x2="${W-padR}" y2="${yOf(0)}" stroke="#222e43"/>
+        <g fill="#64748b" font-family="Consolas,monospace" font-size="9.5">
+          <text x="4" y="${yOf(30000)+3}">30k</text><text x="4" y="${yOf(15000)+3}">15k</text><text x="14" y="${yOf(0)+3}">0</text>
+          <text x="${xOf(1)-6}" y="${H-6}">N1</text><text x="${xOf(7)-6}" y="${H-6}">N7</text><text x="${xOf(14)-8}" y="${H-6}">N14</text>
+          <text x="${xOf(21)-8}" y="${H-6}">N21</text><text x="${xOf(28)-8}" y="${H-6}">N28</text><text x="${xOf(30)-10}" y="${H-6}">N30</text>
+        </g>
+        <path d="${area}" fill="url(#gBp)"/>
+        <polyline fill="none" stroke="#f5b942" stroke-width="2.4" points="${pts}"/>
+      </svg>`;
+  }
+
+  function renderBattlePass() {
+    const st = getBpState();
+    $("#bp-v-days").textContent = `${st.days} ngày`;
+    $("#bp-v-daily").textContent = `${st.dailyCnt} / ngày (${st.dailyCnt * 100} XP)`;
+    $("#bp-v-weekly").textContent = `${st.weeklyCnt} / tuần (${fmtInt(st.weekBonus)} XP)`;
+    $("#bp-v-boss").textContent = `${st.bossCnt} / ngày (${Math.min(500, st.bossCnt * 250)} XP)`;
+    $("#bp-v-mob").textContent = `${st.mobXp} XP / ngày`;
+
+    const pct = Math.min(100, (st.totalXp / 30000) * 100);
+    $("#bp-kpi-xp").textContent = fmtInt(st.totalXp);
+    $("#bp-kpi-lv").textContent = `Lv ${st.level} / 30`;
+    $("#bp-kpi-day30").textContent = st.dayHit30 ? `Đạt Lv30 ở Ngày ${st.dayHit30}` : `Thiếu ${fmtInt(30000 - st.totalXp)} XP`;
+    $("#bp-kpi-rate").textContent = fmtInt(st.avgDay) + "/ngày";
+    $("#bp-pct-label").textContent = `${pct.toFixed(1)}%`;
+    $("#bp-bar-fill").style.width = `${pct}%`;
+
+    let totalSpin = 0;
+    BP_REWARDS.forEach((r) => {
+      if (r.lv <= st.level) {
+        totalSpin += r.freeSpin + (st.vip ? r.vipSpin : 0);
+      }
+    });
+    $("#bp-kpi-spin").textContent = totalSpin + " vé";
+    $("#bp-kpi-claimed").textContent = `Đã nhận: ${bpClaimed.size} mốc`;
+
+    renderBpChart(st);
+
+    const cells = [];
+    // Row 1: Level headers
+    cells.push(`<div class="bp-row-label lbl-lv">CẤP<br><span class="dim" style="font-size:9.5px;">1,000 XP</span></div>`);
+    BP_REWARDS.forEach((r) => {
+      const u = r.lv <= st.level;
+      cells.push(`<div class="bp-lv-cell${u?" unlocked":""}${r.milestone?" milestone":""}">Lv ${r.lv}</div>`);
+    });
+    // Row 2: FREE track
+    cells.push(`<div class="bp-row-label lbl-free">FREE<br><span style="font-size:9.5px;opacity:.8;">Mọi người</span></div>`);
+    BP_REWARDS.forEach((r) => {
+      const u = r.lv <= st.level;
+      const key = `F-${r.lv}`;
+      const c = bpClaimed.has(key);
+      cells.push(`<div class="bp-reward-cell free${u?" unlocked":""}${c?" claimed":""}" data-bpc="${key}" data-lv="${r.lv}" data-trk="FREE">
+        <div>${esc(r.free)}</div>
+        <span class="rw-tag">${c ? "✓ ĐÃ NHẬN (INBOX)" : (u ? "Nhấn để nhận" : "Khóa XP")}</span>
+      </div>`);
+    });
+    // Row 3: VIP track
+    cells.push(`<div class="bp-row-label lbl-vip">VIP<br><span style="font-size:9.5px;opacity:.85;">item 1835</span></div>`);
+    BP_REWARDS.forEach((r) => {
+      const u = r.lv <= st.level && st.vip;
+      const key = `V-${r.lv}`;
+      const c = bpClaimed.has(key);
+      cells.push(`<div class="bp-reward-cell vip${u?" unlocked":""}${!st.vip?" locked-vip":""}${c?" claimed":""}" data-bpc="${key}" data-lv="${r.lv}" data-trk="VIP">
+        <div>${esc(r.vip)}</div>
+        <span class="rw-tag">${c ? "✓ ĐÃ NHẬN (INBOX)" : (!st.vip ? "Cần vé 1835" : (u ? "Nhấn để nhận" : "Khóa XP"))}</span>
+      </div>`);
+    });
+    $("#bp-track").innerHTML = cells.join("");
+
+    $$("#bp-track [data-bpc]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const key = el.dataset.bpc;
+        const lv = Number(el.dataset.lv);
+        const trk = el.dataset.trk;
+        const cur = getBpState();
+        if (trk === "VIP" && !cur.vip) return showToast("Cần kích hoạt VIP (item 1835) để nhận nhánh VIP!", "err");
+        if (lv > cur.level) return showToast(`Chưa đủ XP mở Lv ${lv}.`, "err");
+        if (bpClaimed.has(key)) return showToast(`409 Conflict — Mốc ${trk} Lv ${lv} đã nhận rồi!`, "err");
+        bpClaimed.add(key);
+        renderBattlePass();
+        showToast(`Đã đẩy quà ${trk} Lv ${lv} vào player_reward_inbox!`, "ok");
+      });
+    });
+  }
+
+  ["#bp-days","#bp-daily","#bp-weekly","#bp-boss","#bp-mob","#bp-checkin","#bp-firstmob","#bp-vip-toggle"].forEach((s) => {
+    $(s).addEventListener("input", renderBattlePass);
+    $(s).addEventListener("change", renderBattlePass);
+  });
+  $("#bp-claim-all").addEventListener("click", () => {
+    const st = getBpState();
+    let added = 0;
+    for (let lv = 1; lv <= st.level; lv++) {
+      if (!bpClaimed.has(`F-${lv}`)) { bpClaimed.add(`F-${lv}`); added++; }
+      if (st.vip && !bpClaimed.has(`V-${lv}`)) { bpClaimed.add(`V-${lv}`); added++; }
+    }
+    renderBattlePass();
+    showToast(added ? `Đã claim ${added} mốc vào player_reward_inbox!` : "Không còn mốc mới để nhận.", added ? "ok" : "");
+  });
+  $("#bp-reset-claims").addEventListener("click", () => {
+    bpClaimed.clear();
+    renderBattlePass();
+    showToast("Đã đặt lại trạng thái nhận thưởng BP.", "");
+  });
+
+  /* ==================== TAB 3B: TRANSPARENT LUCKY WHEEL ==================== */
+  const WHEEL_POOL = [
+    { slot:1, label:"10M Vàng (LIMIT_GOLD)",         short:"10M Vàng",    weight:2800, cap:null, color:"#475569", grand:false },
+    { slot:2, label:"15 Ngọc xanh",                  short:"15 Ngọc",     weight:2400, cap:null, color:"#38bdf8", grand:false },
+    { slot:3, label:"1 Vé buff / Bùa ngắn hạn",      short:"1 Vé Bùa",    weight:1800, cap:null, color:"#22d3ee", grand:false },
+    { slot:4, label:"3 Đá nâng cấp cơ bản",          short:"3 Đá NC",     weight:1200, cap:null, color:"#34d399", grand:false },
+    { slot:5, label:"1 Đá bảo vệ (khóa)",            short:"1 ĐBV",       weight:800,  cap:200,  color:"#a78bfa", grand:false },
+    { slot:6, label:"1 Mảnh Set Thần Hủy Diệt",      short:"Mảnh THD",    weight:650,  cap:150,  color:"#fb923c", grand:false },
+    { slot:7, label:"1 Thỏi vàng 457 (khóa opt 30)",  short:"1 TV 457",    weight:250,  cap:50,   color:"#f5b942", grand:false },
+    { slot:8, label:"Rương Chọn SKH THD (GRAND)",    short:"SKH THD ★",   weight:100,  cap:10,   color:"#f43f5e", grand:true  }
+  ];
+  const WEIGHT_SUM = 10000;
+
+  let wheelState = {
+    spinsSinceGrand: 0,
+    totalSpins: 0,
+    codexCoins: 0,
+    grandStockLeft: 10,
+    hits: [0,0,0,0,0,0,0,0],
+    logs: [],
+    rotation: 0,
+    activeSlot: null
+  };
+
+  function polarToCartesian(cx, cy, r, deg) {
+    const rad = (deg - 90) * Math.PI / 180;
+    return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+  }
+  function arcPath(cx, cy, rOuter, rInner, startDeg, endDeg) {
+    const o1 = polarToCartesian(cx, cy, rOuter, startDeg);
+    const o2 = polarToCartesian(cx, cy, rOuter, endDeg);
+    const i1 = polarToCartesian(cx, cy, rInner, endDeg);
+    const i2 = polarToCartesian(cx, cy, rInner, startDeg);
+    const lg = endDeg - startDeg > 180 ? 1 : 0;
+    return `M ${o1.x} ${o1.y} A ${rOuter} ${rOuter} 0 ${lg} 1 ${o2.x} ${o2.y} L ${i1.x} ${i1.y} A ${rInner} ${rInner} 0 ${lg} 0 ${i2.x} ${i2.y} Z`;
+  }
+
+  function renderWheelVisual() {
+    const n = WHEEL_POOL.length;
+    const step = 360 / n;
+    let out = `<circle cx="160" cy="160" r="154" fill="#0b1019" stroke="#f5b942" stroke-width="4"/>`;
+    WHEEL_POOL.forEach((p, idx) => {
+      const a0 = idx * step;
+      const a1 = (idx + 1) * step;
+      const mid = a0 + step / 2;
+      const lp = polarToCartesian(160, 160, 102, mid);
+      const isAct = wheelState.activeSlot === p.slot;
+      out += `<path d="${arcPath(160,160,147,36,a0,a1)}" fill="${p.color}" fill-opacity="${isAct?1:0.84}" stroke="#070a10" stroke-width="2"/>`;
+      out += `<g transform="translate(${lp.x.toFixed(1)},${lp.y.toFixed(1)}) rotate(${mid})">
+        <text text-anchor="middle" y="-2" fill="#080b11" font-size="10.5" font-weight="800" font-family="Segoe UI,sans-serif">${esc(p.short)}</text>
+        <text text-anchor="middle" y="10" fill="#080b11" font-size="9" font-weight="700" font-family="Consolas,monospace">${(p.weight/100).toFixed(1)}%</text>
+      </g>`;
+    });
+    out += `<circle cx="160" cy="160" r="34" fill="#131a26" stroke="#ffd36e" stroke-width="3"/>`;
+    out += `<text x="160" y="157" text-anchor="middle" fill="#ffd36e" font-size="10" font-weight="800" font-family="Consolas,monospace">PITY</text>`;
+    out += `<text x="160" y="172" text-anchor="middle" fill="#fff" font-size="13" font-weight="800" font-family="Consolas,monospace">${wheelState.spinsSinceGrand}/50</text>`;
+    $("#wheel-svg").innerHTML = out;
+  }
+
+  function renderDonutAndBars() {
+    let angle = 0;
+    let donut = "";
+    WHEEL_POOL.forEach((p) => {
+      const span = (p.weight / WEIGHT_SUM) * 360;
+      const a0 = angle;
+      const a1 = angle + Math.max(span, 0.8);
+      const isAct = wheelState.activeSlot === p.slot;
+      donut += `<path d="${arcPath(120,120,104,58,a0,a1)}" fill="${p.color}" fill-opacity="${isAct?1:0.86}" stroke="#070a10" stroke-width="1.6" data-dslot="${p.slot}" style="cursor:pointer;"><title>#${p.slot} ${esc(p.label)} — ${(p.weight/100).toFixed(2)}%</title></path>`;
+      angle += span;
+    });
+    const active = WHEEL_POOL.find((x) => x.slot === wheelState.activeSlot);
+    donut += `<circle cx="120" cy="120" r="54" fill="#0b1019"/>`;
+    donut += active
+      ? `<text x="120" y="113" text-anchor="middle" fill="${active.color}" font-size="12" font-weight="800">#${active.slot} ${esc(active.short)}</text>
+         <text x="120" y="131" text-anchor="middle" fill="#fff" font-family="Consolas,monospace" font-size="15" font-weight="800">${(active.weight/100).toFixed(2)}%</text>`
+      : `<text x="120" y="114" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-weight="700">TỔNG WEIGHT</text>
+         <text x="120" y="133" text-anchor="middle" fill="#ffd36e" font-family="Consolas,monospace" font-size="16" font-weight="800">10,000</text>`;
+    $("#donut-svg").innerHTML = donut;
+    $$("#donut-svg [data-dslot]").forEach((el) => {
+      el.addEventListener("mouseenter", () => {
+        wheelState.activeSlot = Number(el.dataset.dslot);
+        renderDonutAndBars();
+      });
+    });
+
+    // Horizontal SVG bar chart
+    const maxPct = 32;
+    let bars = "";
+    WHEEL_POOL.forEach((p, idx) => {
+      const y = 8 + idx * 27;
+      const theo = (p.weight / WEIGHT_SUM) * 100;
+      const emp = wheelState.totalSpins > 0 ? (wheelState.hits[idx] / wheelState.totalSpins) * 100 : 0;
+      const wTheo = (theo / maxPct) * 320;
+      const wEmp = Math.min(320, (emp / maxPct) * 320);
+      bars += `<text x="4" y="${y+13}" fill="#cbd5e1" font-size="10.5" font-family="Segoe UI,sans-serif">#${p.slot} ${esc(p.short)}</text>
+        <rect x="115" y="${y+2}" width="320" height="8" rx="4" fill="#131a26"/>
+        <rect x="115" y="${y+2}" width="${wTheo.toFixed(1)}" height="8" rx="4" fill="${p.color}" fill-opacity="0.9"/>
+        <rect x="115" y="${y+12}" width="320" height="6" rx="3" fill="#0d131f"/>
+        <rect x="115" y="${y+12}" width="${wEmp.toFixed(1)}" height="6" rx="3" fill="#ffd36e"/>
+        <text x="444" y="${y+10}" fill="${p.color}" font-size="10" font-family="Consolas,monospace" font-weight="700">${theo.toFixed(2)}%</text>
+        <text x="444" y="${y+19}" fill="#94a3b8" font-size="9.5" font-family="Consolas,monospace">${wheelState.totalSpins?emp.toFixed(1)+"%":"—"}</text>`;
+    });
+    $("#odds-bar-svg").innerHTML = bars;
+
+    // Table
+    $("#wheel-tbody").innerHTML = WHEEL_POOL.map((p, idx) => {
+      const theo = (p.weight / WEIGHT_SUM) * 100;
+      const emp = wheelState.totalSpins > 0 ? ((wheelState.hits[idx] / wheelState.totalSpins) * 100).toFixed(2) + "%" : "—";
+      return `<tr class="hl-row${wheelState.activeSlot===p.slot?" active":""}" data-tslot="${p.slot}">
+        <td class="mono" style="color:${p.color};font-weight:800;">#${p.slot}</td>
+        <td>${esc(p.label)}</td>
+        <td class="mono">${p.weight}</td>
+        <td class="mono" style="color:${p.color};font-weight:700;">${theo.toFixed(2)}%</td>
+        <td class="dim">${p.cap ? p.cap + "/ngày" : "Không GH"}</td>
+        <td class="mono">${wheelState.hits[idx]}</td>
+        <td class="mono">${emp}</td>
+      </tr>`;
+    }).join("");
+    $$("#wheel-tbody [data-tslot]").forEach((tr) => {
+      tr.addEventListener("mouseenter", () => {
+        wheelState.activeSlot = Number(tr.dataset.tslot);
+        renderDonutAndBars();
+      });
+    });
+  }
+
+  function renderWheelHud() {
+    $("#pity-counter").textContent = `${wheelState.spinsSinceGrand} / 50`;
+    $("#pity-fill").style.width = `${Math.min(100, (wheelState.spinsSinceGrand / 50) * 100)}%`;
+    const stockShown = $("#wheel-out-of-stock").checked ? 0 : wheelState.grandStockLeft;
+    $("#wheel-total-spins").textContent = `Tổng quay: ${wheelState.totalSpins} / 100 ngày`;
+    $("#wheel-grand-stock").textContent = `Kho #8 hôm nay: ${stockShown} / 10`;
+    $("#wheel-codex-xp").textContent = `Xu Codex (1977): ${wheelState.codexCoins}`;
+
+    if (wheelState.logs.length) {
+      $("#spin-log").innerHTML = wheelState.logs.slice(0, 20).map((l) =>
+        `<div class="spin-entry${l.pity?" pity":(l.grand?" grand":"")}">
+          <span>#${l.n} · <strong>${esc(l.label)}</strong>${l.fallback?" [Hết kho→#6 + hoàn 50% pity]":""}${l.pity?" [PITY 50!]":""}</span>
+          <span class="dim">roll ${l.roll}/10000</span>
+        </div>`
+      ).join("");
+    } else {
+      $("#spin-log").innerHTML = `<div class="dim" style="padding:8px 0;">Chưa có lượt quay demo nào.</div>`;
+    }
+  }
+
+  function performSpin(silent) {
+    const outOfStock = $("#wheel-out-of-stock").checked || wheelState.grandStockLeft <= 0;
+    const roll = 1 + Math.floor(Math.random() * WEIGHT_SUM);
+    let chosenIdx = 0;
+    let pityTriggered = false;
+    let fallbackUsed = false;
+
+    if (wheelState.spinsSinceGrand >= 49) {
+      if (!outOfStock) {
+        chosenIdx = 7; // Slot 8
+        pityTriggered = true;
+      } else {
+        chosenIdx = 5; // Fallback to Slot 6 (Mảnh THD) + refund 50% pity!
+        fallbackUsed = true;
+      }
+    } else {
+      let acc = 0;
+      for (let i = 0; i < WHEEL_POOL.length; i++) {
+        acc += WHEEL_POOL[i].weight;
+        if (roll <= acc) { chosenIdx = i; break; }
+      }
+      if (chosenIdx === 7 && outOfStock) {
+        chosenIdx = 5;
+        fallbackUsed = true;
+      }
+    }
+
+    const prize = WHEEL_POOL[chosenIdx];
+    wheelState.totalSpins++;
+    wheelState.hits[chosenIdx]++;
+    wheelState.activeSlot = prize.slot;
+
+    if (prize.grand) {
+      wheelState.spinsSinceGrand = 0;
+      wheelState.grandStockLeft = Math.max(0, wheelState.grandStockLeft - 1);
+    } else if (fallbackUsed) {
+      wheelState.spinsSinceGrand = Math.floor(wheelState.spinsSinceGrand * 0.5);
+      wheelState.codexCoins++;
+    } else {
+      wheelState.spinsSinceGrand++;
+      wheelState.codexCoins++;
+    }
+
+    wheelState.logs.unshift({
+      n: wheelState.totalSpins,
+      label: prize.label,
+      roll,
+      grand: prize.grand,
+      pity: pityTriggered,
+      fallback: fallbackUsed
+    });
+    if (wheelState.logs.length > 60) wheelState.logs.pop();
+
+    if (!silent) {
+      const targetAngle = 360 - ((chosenIdx * 45) + 22.5);
+      wheelState.rotation = Math.ceil(wheelState.rotation / 360) * 360 + 1080 + targetAngle;
+      $("#wheel-svg").style.transform = `rotate(${wheelState.rotation}deg)`;
+    }
+    $("#wheel-last-result").textContent = `Trúng #${prize.slot}: ${prize.short}${pityTriggered?" (PITY 50!)":(fallbackUsed?" (Hết kho #8)":"")}`;
+    return prize;
+  }
+
+  function spinBatch(count) {
+    let last = null;
+    for (let i = 0; i < count; i++) last = performSpin(i < count - 1);
+    renderWheelVisual();
+    renderDonutAndBars();
+    renderWheelHud();
+    if (last && count === 1) {
+      showToast(`Trúng ô #${last.slot}: ${last.label}`, last.grand ? "ok" : "");
+    } else {
+      showToast(`Đã quay thử ${count} lượt! Kiểm tra tỷ lệ thực tế & Pity.`, "ok");
+    }
+  }
+
+  $("#btn-spin-1").addEventListener("click", () => spinBatch(1));
+  $("#btn-spin-10").addEventListener("click", () => spinBatch(10));
+  $("#btn-spin-pity").addEventListener("click", () => {
+    const need = Math.max(1, 50 - wheelState.spinsSinceGrand);
+    spinBatch(need);
+  });
+  $("#wheel-out-of-stock").addEventListener("change", renderWheelHud);
+  $("#wheel-reset").addEventListener("click", () => {
+    wheelState = {
+      spinsSinceGrand: 0, totalSpins: 0, codexCoins: 0, grandStockLeft: 10,
+      hits: [0,0,0,0,0,0,0,0], logs: [], rotation: 0, activeSlot: null
+    };
+    $("#wheel-svg").style.transform = "rotate(0deg)";
+    $("#wheel-last-result").textContent = "Đã đặt lại mô phỏng.";
+    renderWheelVisual();
+    renderDonutAndBars();
+    renderWheelHud();
+  });
+
+  /* ==================== INIT ==================== */
+  renderKpiChart();
+  renderMiniLegend();
+  renderCalendar();
+  renderInspector();
+  loadPreset("LUNNAR_NEW_YEAR");
+  renderBattlePass();
+  renderWheelVisual();
+  renderDonutAndBars();
+  renderWheelHud();
+})();
+</script>
+</body>
+</html>

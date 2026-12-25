@@ -1,0 +1,1490 @@
+{
+  "meta": {
+    "generated_at": "2026-12-25 13:29:35",
+    "seed": 20261225,
+    "repo": "d:/Game/SRCGAME (read-only)",
+    "int_max_safe_bar_hp": 2000000000,
+    "grounded_in": [
+      "src/boss/Boss.java:697-725",
+      "src/player/NPoint.java:1582-1587",
+      "docs/research/01_ENDGAME_CLAN_TOWER_PVP_SPEC.md §5.2-5.4",
+      "docs/research/05_COMPETITIVE_RETENTION_AND_CODEX_SPEC.md §3",
+      "docs/research/17_SMART_BOTS_AND_NEXTGEN_BOSS_AI_SPEC.md §7"
+    ]
+  },
+  "guild_bosses_weekly": {
+    "boss_catalog_7_stages": [
+      {
+        "stage": 1,
+        "boss_id": -980,
+        "name": "Vua Bach Tuoc Bien Sau",
+        "bars": 1,
+        "bar_hp": 1000000000,
+        "total_hp_atomic_long": 1000000000,
+        "def_mit_pct": 10.0,
+        "raw_cap": null,
+        "shield_hits_per_bar": 15,
+        "dodge_pct": 0.0,
+        "broken_vuln_mult": 1.0,
+        "reward_clan_exp": 500,
+        "reward_honor_per_mem": 100,
+        "reward_gem_per_mem": 0,
+        "reward_tv_457": 0
+      },
+      {
+        "stage": 2,
+        "boss_id": -981,
+        "name": "Son Vuong Than Thu",
+        "bars": 2,
+        "bar_hp": 1000000000,
+        "total_hp_atomic_long": 2000000000,
+        "def_mit_pct": 15.0,
+        "raw_cap": null,
+        "shield_hits_per_bar": 15,
+        "dodge_pct": 0.0,
+        "broken_vuln_mult": 1.0,
+        "reward_clan_exp": 750,
+        "reward_honor_per_mem": 150,
+        "reward_gem_per_mem": 0,
+        "reward_tv_457": 0
+      },
+      {
+        "stage": 3,
+        "boss_id": -982,
+        "name": "Gau Tuong Thiet Phao",
+        "bars": 2,
+        "bar_hp": 1500000000,
+        "total_hp_atomic_long": 3000000000,
+        "def_mit_pct": 20.0,
+        "raw_cap": 6000000,
+        "shield_hits_per_bar": 20,
+        "dodge_pct": 0.0,
+        "broken_vuln_mult": 1.0,
+        "reward_clan_exp": 1000,
+        "reward_honor_per_mem": 200,
+        "reward_gem_per_mem": 15,
+        "reward_tv_457": 0
+      },
+      {
+        "stage": 4,
+        "boss_id": -983,
+        "name": "Thanh Thanh Co Hac Am",
+        "bars": 3,
+        "bar_hp": 1500000000,
+        "total_hp_atomic_long": 4500000000,
+        "def_mit_pct": 25.0,
+        "raw_cap": 6000000,
+        "shield_hits_per_bar": 20,
+        "dodge_pct": 0.0,
+        "broken_vuln_mult": 1.75,
+        "reward_clan_exp": 1400,
+        "reward_honor_per_mem": 280,
+        "reward_gem_per_mem": 25,
+        "reward_tv_457": 0
+      },
+      {
+        "stage": 5,
+        "boss_id": -984,
+        "name": "Bao Chua Hoang Kim",
+        "bars": 4,
+        "bar_hp": 1500000000,
+        "total_hp_atomic_long": 6000000000,
+        "def_mit_pct": 30.0,
+        "raw_cap": 6000000,
+        "shield_hits_per_bar": 25,
+        "dodge_pct": 0.0,
+        "broken_vuln_mult": 1.0,
+        "reward_clan_exp": 1900,
+        "reward_honor_per_mem": 360,
+        "reward_gem_per_mem": 40,
+        "reward_tv_457": 0
+      },
+      {
+        "stage": 6,
+        "boss_id": -985,
+        "name": "Hop The Bong Dem",
+        "bars": 6,
+        "bar_hp": 1750000000,
+        "total_hp_atomic_long": 10500000000,
+        "def_mit_pct": 35.0,
+        "raw_cap": 6000000,
+        "shield_hits_per_bar": 25,
+        "dodge_pct": 20.0,
+        "broken_vuln_mult": 2.0,
+        "reward_clan_exp": 2500,
+        "reward_honor_per_mem": 500,
+        "reward_gem_per_mem": 60,
+        "reward_tv_457": 0
+      },
+      {
+        "stage": 7,
+        "boss_id": -986,
+        "name": "Dai Ma De Huy Diet",
+        "bars": 10,
+        "bar_hp": 2000000000,
+        "total_hp_atomic_long": 20000000000,
+        "def_mit_pct": 40.0,
+        "raw_cap": 6000000,
+        "shield_hits_per_bar": 25,
+        "dodge_pct": 25.0,
+        "broken_vuln_mult": 1.5,
+        "reward_clan_exp": 3500,
+        "reward_honor_per_mem": 800,
+        "reward_gem_per_mem": 100,
+        "reward_tv_457": 0
+      }
+    ],
+    "cumulative_7_stage_hp_b": 47.0,
+    "rules": {
+      "runs_per_member_per_day": 2,
+      "run_duration_sec": 120,
+      "eligibility_dmg_pct_or_flat": ">= 1% total clan dmg OR >= 50M dmg",
+      "eligibility_min_join_days": 2,
+      "int_max_safe_bar_hp": 2000000000
+    },
+    "per_run_benchmarks_120s": {
+      "stage_1_-980": {
+        "A_Classic_SKH_NonCrit": {
+          "expected_120s_run_dmg_m": 222.1,
+          "expected_dps_m": 1.85,
+          "shield_hits_to_break": 15
+        },
+        "B_MidLate_Kaio_Nail_CadicM": {
+          "expected_120s_run_dmg_m": 778.4,
+          "expected_dps_m": 6.49,
+          "shield_hits_to_break": 15
+        },
+        "C_Endgame_THD_4p": {
+          "expected_120s_run_dmg_m": 1388.0,
+          "expected_dps_m": 11.57,
+          "shield_hits_to_break": 15
+        },
+        "D_Endgame_THD_5p": {
+          "expected_120s_run_dmg_m": 1936.7,
+          "expected_dps_m": 16.14,
+          "shield_hits_to_break": 8
+        }
+      },
+      "stage_4_-983": {
+        "A_Classic_SKH_NonCrit": {
+          "expected_120s_run_dmg_m": 182.3,
+          "expected_dps_m": 1.52,
+          "shield_hits_to_break": 20
+        },
+        "B_MidLate_Kaio_Nail_CadicM": {
+          "expected_120s_run_dmg_m": 638.8,
+          "expected_dps_m": 5.32,
+          "shield_hits_to_break": 20
+        },
+        "C_Endgame_THD_4p": {
+          "expected_120s_run_dmg_m": 1139.0,
+          "expected_dps_m": 9.49,
+          "shield_hits_to_break": 20
+        },
+        "D_Endgame_THD_5p": {
+          "expected_120s_run_dmg_m": 1609.1,
+          "expected_dps_m": 13.41,
+          "shield_hits_to_break": 10
+        }
+      },
+      "stage_7_-986": {
+        "A_Classic_SKH_NonCrit": {
+          "expected_120s_run_dmg_m": 142.7,
+          "expected_dps_m": 1.19,
+          "shield_hits_to_break": 25
+        },
+        "B_MidLate_Kaio_Nail_CadicM": {
+          "expected_120s_run_dmg_m": 500.3,
+          "expected_dps_m": 4.17,
+          "shield_hits_to_break": 25
+        },
+        "C_Endgame_THD_4p": {
+          "expected_120s_run_dmg_m": 892.1,
+          "expected_dps_m": 7.43,
+          "shield_hits_to_break": 25
+        },
+        "D_Endgame_THD_5p": {
+          "expected_120s_run_dmg_m": 1279.8,
+          "expected_dps_m": 10.67,
+          "shield_hits_to_break": 13
+        }
+      }
+    },
+    "clan_week_scenarios": [
+      {
+        "clan_size": 10,
+        "mix": "standard_active_clan",
+        "stages_cleared_count": 7,
+        "highest_stage_cleared": 7,
+        "all_7_cleared": true,
+        "total_dmg_dealt_b": 47.0,
+        "max_bar_hp_seen": 2000000000,
+        "int_safe_verified": true,
+        "shield_phases_broken": 28,
+        "stages_cleared": [
+          {
+            "stage": 1,
+            "boss_id": -980,
+            "name": "Vua Bach Tuoc Bien Sau",
+            "total_hp": 1000000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 2
+          },
+          {
+            "stage": 2,
+            "boss_id": -981,
+            "name": "Son Vuong Than Thu",
+            "total_hp": 2000000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 2
+          },
+          {
+            "stage": 3,
+            "boss_id": -982,
+            "name": "Gau Tuong Thiet Phao",
+            "total_hp": 3000000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 3
+          },
+          {
+            "stage": 4,
+            "boss_id": -983,
+            "name": "Thanh Thanh Co Hac Am",
+            "total_hp": 4500000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 7
+          },
+          {
+            "stage": 5,
+            "boss_id": -984,
+            "name": "Bao Chua Hoang Kim",
+            "total_hp": 6000000000,
+            "cleared_day": 2,
+            "member_runs_spent_on_stage": 13
+          },
+          {
+            "stage": 6,
+            "boss_id": -985,
+            "name": "Hop The Bong Dem",
+            "total_hp": 10500000000,
+            "cleared_day": 3,
+            "member_runs_spent_on_stage": 16
+          },
+          {
+            "stage": 7,
+            "boss_id": -986,
+            "name": "Dai Ma De Huy Diet",
+            "total_hp": 20000000000,
+            "cleared_day": 5,
+            "member_runs_spent_on_stage": 40
+          }
+        ],
+        "unfinished_stage": null,
+        "eligibility": {
+          "eligible_members": 9,
+          "blocked_afk_or_low_dmg": 0,
+          "blocked_guild_hopper_lt2d": 1
+        },
+        "rewards_s2b_audit": {
+          "clan_exp_total": 11550,
+          "honor_per_eligible_member": 2390,
+          "gem_per_eligible_member": 240,
+          "clan_treasury_gold_total": 335000000,
+          "raw_tv_457_issued": 0,
+          "s2b_safe": true
+        },
+        "build_contribution_shares": {
+          "A_Classic_SKH_NonCrit": {
+            "members": 3,
+            "roster_pct": 30.0,
+            "dmg_share_pct": 8.6,
+            "avg_dmg_per_member_b": 1.347
+          },
+          "B_MidLate_Kaio_Nail_CadicM": {
+            "members": 4,
+            "roster_pct": 40.0,
+            "dmg_share_pct": 34.1,
+            "avg_dmg_per_member_b": 4.011
+          },
+          "C_Endgame_THD_4p": {
+            "members": 2,
+            "roster_pct": 20.0,
+            "dmg_share_pct": 30.2,
+            "avg_dmg_per_member_b": 7.098
+          },
+          "D_Endgame_THD_5p": {
+            "members": 1,
+            "roster_pct": 10.0,
+            "dmg_share_pct": 27.1,
+            "avg_dmg_per_member_b": 12.72
+          }
+        },
+        "mc_avg_stages_cleared": 7.0,
+        "mc_avg_total_dmg_b": 47.0,
+        "mc_all_7_clear_rate_pct": 100.0
+      },
+      {
+        "clan_size": 20,
+        "mix": "standard_active_clan",
+        "stages_cleared_count": 7,
+        "highest_stage_cleared": 7,
+        "all_7_cleared": true,
+        "total_dmg_dealt_b": 47.0,
+        "max_bar_hp_seen": 2000000000,
+        "int_safe_verified": true,
+        "shield_phases_broken": 28,
+        "stages_cleared": [
+          {
+            "stage": 1,
+            "boss_id": -980,
+            "name": "Vua Bach Tuoc Bien Sau",
+            "total_hp": 1000000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 2
+          },
+          {
+            "stage": 2,
+            "boss_id": -981,
+            "name": "Son Vuong Than Thu",
+            "total_hp": 2000000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 3
+          },
+          {
+            "stage": 3,
+            "boss_id": -982,
+            "name": "Gau Tuong Thiet Phao",
+            "total_hp": 3000000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 4
+          },
+          {
+            "stage": 4,
+            "boss_id": -983,
+            "name": "Thanh Thanh Co Hac Am",
+            "total_hp": 4500000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 7
+          },
+          {
+            "stage": 5,
+            "boss_id": -984,
+            "name": "Bao Chua Hoang Kim",
+            "total_hp": 6000000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 8
+          },
+          {
+            "stage": 6,
+            "boss_id": -985,
+            "name": "Hop The Bong Dem",
+            "total_hp": 10500000000,
+            "cleared_day": 2,
+            "member_runs_spent_on_stage": 23
+          },
+          {
+            "stage": 7,
+            "boss_id": -986,
+            "name": "Dai Ma De Huy Diet",
+            "total_hp": 20000000000,
+            "cleared_day": 3,
+            "member_runs_spent_on_stage": 30
+          }
+        ],
+        "unfinished_stage": null,
+        "eligibility": {
+          "eligible_members": 18,
+          "blocked_afk_or_low_dmg": 1,
+          "blocked_guild_hopper_lt2d": 1
+        },
+        "rewards_s2b_audit": {
+          "clan_exp_total": 11550,
+          "honor_per_eligible_member": 2390,
+          "gem_per_eligible_member": 240,
+          "clan_treasury_gold_total": 335000000,
+          "raw_tv_457_issued": 0,
+          "s2b_safe": true
+        },
+        "build_contribution_shares": {
+          "A_Classic_SKH_NonCrit": {
+            "members": 6,
+            "roster_pct": 30.0,
+            "dmg_share_pct": 8.9,
+            "avg_dmg_per_member_b": 0.699
+          },
+          "B_MidLate_Kaio_Nail_CadicM": {
+            "members": 8,
+            "roster_pct": 40.0,
+            "dmg_share_pct": 37.6,
+            "avg_dmg_per_member_b": 2.212
+          },
+          "C_Endgame_THD_4p": {
+            "members": 4,
+            "roster_pct": 20.0,
+            "dmg_share_pct": 42.0,
+            "avg_dmg_per_member_b": 4.934
+          },
+          "D_Endgame_THD_5p": {
+            "members": 2,
+            "roster_pct": 10.0,
+            "dmg_share_pct": 11.4,
+            "avg_dmg_per_member_b": 2.687
+          }
+        },
+        "mc_avg_stages_cleared": 7.0,
+        "mc_avg_total_dmg_b": 47.0,
+        "mc_all_7_clear_rate_pct": 100.0
+      },
+      {
+        "clan_size": 35,
+        "mix": "standard_active_clan",
+        "stages_cleared_count": 7,
+        "highest_stage_cleared": 7,
+        "all_7_cleared": true,
+        "total_dmg_dealt_b": 47.0,
+        "max_bar_hp_seen": 2000000000,
+        "int_safe_verified": true,
+        "shield_phases_broken": 28,
+        "stages_cleared": [
+          {
+            "stage": 1,
+            "boss_id": -980,
+            "name": "Vua Bach Tuoc Bien Sau",
+            "total_hp": 1000000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 2
+          },
+          {
+            "stage": 2,
+            "boss_id": -981,
+            "name": "Son Vuong Than Thu",
+            "total_hp": 2000000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 2
+          },
+          {
+            "stage": 3,
+            "boss_id": -982,
+            "name": "Gau Tuong Thiet Phao",
+            "total_hp": 3000000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 5
+          },
+          {
+            "stage": 4,
+            "boss_id": -983,
+            "name": "Thanh Thanh Co Hac Am",
+            "total_hp": 4500000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 6
+          },
+          {
+            "stage": 5,
+            "boss_id": -984,
+            "name": "Bao Chua Hoang Kim",
+            "total_hp": 6000000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 5
+          },
+          {
+            "stage": 6,
+            "boss_id": -985,
+            "name": "Hop The Bong Dem",
+            "total_hp": 10500000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 19
+          },
+          {
+            "stage": 7,
+            "boss_id": -986,
+            "name": "Dai Ma De Huy Diet",
+            "total_hp": 20000000000,
+            "cleared_day": 2,
+            "member_runs_spent_on_stage": 55
+          }
+        ],
+        "unfinished_stage": null,
+        "eligibility": {
+          "eligible_members": 33,
+          "blocked_afk_or_low_dmg": 1,
+          "blocked_guild_hopper_lt2d": 1
+        },
+        "rewards_s2b_audit": {
+          "clan_exp_total": 11550,
+          "honor_per_eligible_member": 2390,
+          "gem_per_eligible_member": 240,
+          "clan_treasury_gold_total": 335000000,
+          "raw_tv_457_issued": 0,
+          "s2b_safe": true
+        },
+        "build_contribution_shares": {
+          "A_Classic_SKH_NonCrit": {
+            "members": 11,
+            "roster_pct": 31.4,
+            "dmg_share_pct": 11.4,
+            "avg_dmg_per_member_b": 0.486
+          },
+          "B_MidLate_Kaio_Nail_CadicM": {
+            "members": 14,
+            "roster_pct": 40.0,
+            "dmg_share_pct": 40.3,
+            "avg_dmg_per_member_b": 1.352
+          },
+          "C_Endgame_THD_4p": {
+            "members": 7,
+            "roster_pct": 20.0,
+            "dmg_share_pct": 35.5,
+            "avg_dmg_per_member_b": 2.381
+          },
+          "D_Endgame_THD_5p": {
+            "members": 3,
+            "roster_pct": 8.6,
+            "dmg_share_pct": 12.9,
+            "avg_dmg_per_member_b": 2.019
+          }
+        },
+        "mc_avg_stages_cleared": 7.0,
+        "mc_avg_total_dmg_b": 47.0,
+        "mc_all_7_clear_rate_pct": 100.0
+      },
+      {
+        "clan_size": 10,
+        "mix": "endgame_hardcore_clan",
+        "stages_cleared_count": 7,
+        "highest_stage_cleared": 7,
+        "all_7_cleared": true,
+        "total_dmg_dealt_b": 47.0,
+        "max_bar_hp_seen": 2000000000,
+        "int_safe_verified": true,
+        "shield_phases_broken": 28,
+        "stages_cleared": [
+          {
+            "stage": 1,
+            "boss_id": -980,
+            "name": "Vua Bach Tuoc Bien Sau",
+            "total_hp": 1000000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 2
+          },
+          {
+            "stage": 2,
+            "boss_id": -981,
+            "name": "Son Vuong Than Thu",
+            "total_hp": 2000000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 1
+          },
+          {
+            "stage": 3,
+            "boss_id": -982,
+            "name": "Gau Tuong Thiet Phao",
+            "total_hp": 3000000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 1
+          },
+          {
+            "stage": 4,
+            "boss_id": -983,
+            "name": "Thanh Thanh Co Hac Am",
+            "total_hp": 4500000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 6
+          },
+          {
+            "stage": 5,
+            "boss_id": -984,
+            "name": "Bao Chua Hoang Kim",
+            "total_hp": 6000000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 6
+          },
+          {
+            "stage": 6,
+            "boss_id": -985,
+            "name": "Hop The Bong Dem",
+            "total_hp": 10500000000,
+            "cleared_day": 2,
+            "member_runs_spent_on_stage": 10
+          },
+          {
+            "stage": 7,
+            "boss_id": -986,
+            "name": "Dai Ma De Huy Diet",
+            "total_hp": 20000000000,
+            "cleared_day": 3,
+            "member_runs_spent_on_stage": 24
+          }
+        ],
+        "unfinished_stage": null,
+        "eligibility": {
+          "eligible_members": 10,
+          "blocked_afk_or_low_dmg": 0,
+          "blocked_guild_hopper_lt2d": 0
+        },
+        "rewards_s2b_audit": {
+          "clan_exp_total": 11550,
+          "honor_per_eligible_member": 2390,
+          "gem_per_eligible_member": 240,
+          "clan_treasury_gold_total": 335000000,
+          "raw_tv_457_issued": 0,
+          "s2b_safe": true
+        },
+        "build_contribution_shares": {
+          "A_Classic_SKH_NonCrit": {
+            "members": 1,
+            "roster_pct": 10.0,
+            "dmg_share_pct": 1.4,
+            "avg_dmg_per_member_b": 0.662
+          },
+          "B_MidLate_Kaio_Nail_CadicM": {
+            "members": 3,
+            "roster_pct": 30.0,
+            "dmg_share_pct": 16.7,
+            "avg_dmg_per_member_b": 2.614
+          },
+          "C_Endgame_THD_4p": {
+            "members": 3,
+            "roster_pct": 30.0,
+            "dmg_share_pct": 31.7,
+            "avg_dmg_per_member_b": 4.973
+          },
+          "D_Endgame_THD_5p": {
+            "members": 3,
+            "roster_pct": 30.0,
+            "dmg_share_pct": 50.2,
+            "avg_dmg_per_member_b": 7.859
+          }
+        },
+        "mc_avg_stages_cleared": 7.0,
+        "mc_avg_total_dmg_b": 47.0,
+        "mc_all_7_clear_rate_pct": 100.0
+      },
+      {
+        "clan_size": 20,
+        "mix": "endgame_hardcore_clan",
+        "stages_cleared_count": 7,
+        "highest_stage_cleared": 7,
+        "all_7_cleared": true,
+        "total_dmg_dealt_b": 47.0,
+        "max_bar_hp_seen": 2000000000,
+        "int_safe_verified": true,
+        "shield_phases_broken": 28,
+        "stages_cleared": [
+          {
+            "stage": 1,
+            "boss_id": -980,
+            "name": "Vua Bach Tuoc Bien Sau",
+            "total_hp": 1000000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 1
+          },
+          {
+            "stage": 2,
+            "boss_id": -981,
+            "name": "Son Vuong Than Thu",
+            "total_hp": 2000000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 2
+          },
+          {
+            "stage": 3,
+            "boss_id": -982,
+            "name": "Gau Tuong Thiet Phao",
+            "total_hp": 3000000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 3
+          },
+          {
+            "stage": 4,
+            "boss_id": -983,
+            "name": "Thanh Thanh Co Hac Am",
+            "total_hp": 4500000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 3
+          },
+          {
+            "stage": 5,
+            "boss_id": -984,
+            "name": "Bao Chua Hoang Kim",
+            "total_hp": 6000000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 8
+          },
+          {
+            "stage": 6,
+            "boss_id": -985,
+            "name": "Hop The Bong Dem",
+            "total_hp": 10500000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 11
+          },
+          {
+            "stage": 7,
+            "boss_id": -986,
+            "name": "Dai Ma De Huy Diet",
+            "total_hp": 20000000000,
+            "cleared_day": 2,
+            "member_runs_spent_on_stage": 18
+          }
+        ],
+        "unfinished_stage": null,
+        "eligibility": {
+          "eligible_members": 17,
+          "blocked_afk_or_low_dmg": 3,
+          "blocked_guild_hopper_lt2d": 0
+        },
+        "rewards_s2b_audit": {
+          "clan_exp_total": 11550,
+          "honor_per_eligible_member": 2390,
+          "gem_per_eligible_member": 240,
+          "clan_treasury_gold_total": 335000000,
+          "raw_tv_457_issued": 0,
+          "s2b_safe": true
+        },
+        "build_contribution_shares": {
+          "A_Classic_SKH_NonCrit": {
+            "members": 2,
+            "roster_pct": 10.0,
+            "dmg_share_pct": 1.4,
+            "avg_dmg_per_member_b": 0.338
+          },
+          "B_MidLate_Kaio_Nail_CadicM": {
+            "members": 5,
+            "roster_pct": 25.0,
+            "dmg_share_pct": 10.8,
+            "avg_dmg_per_member_b": 1.019
+          },
+          "C_Endgame_THD_4p": {
+            "members": 7,
+            "roster_pct": 35.0,
+            "dmg_share_pct": 44.6,
+            "avg_dmg_per_member_b": 2.996
+          },
+          "D_Endgame_THD_5p": {
+            "members": 6,
+            "roster_pct": 30.0,
+            "dmg_share_pct": 43.1,
+            "avg_dmg_per_member_b": 3.377
+          }
+        },
+        "mc_avg_stages_cleared": 7.0,
+        "mc_avg_total_dmg_b": 47.0,
+        "mc_all_7_clear_rate_pct": 100.0
+      },
+      {
+        "clan_size": 35,
+        "mix": "endgame_hardcore_clan",
+        "stages_cleared_count": 7,
+        "highest_stage_cleared": 7,
+        "all_7_cleared": true,
+        "total_dmg_dealt_b": 47.0,
+        "max_bar_hp_seen": 2000000000,
+        "int_safe_verified": true,
+        "shield_phases_broken": 28,
+        "stages_cleared": [
+          {
+            "stage": 1,
+            "boss_id": -980,
+            "name": "Vua Bach Tuoc Bien Sau",
+            "total_hp": 1000000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 5
+          },
+          {
+            "stage": 2,
+            "boss_id": -981,
+            "name": "Son Vuong Than Thu",
+            "total_hp": 2000000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 1
+          },
+          {
+            "stage": 3,
+            "boss_id": -982,
+            "name": "Gau Tuong Thiet Phao",
+            "total_hp": 3000000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 4
+          },
+          {
+            "stage": 4,
+            "boss_id": -983,
+            "name": "Thanh Thanh Co Hac Am",
+            "total_hp": 4500000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 4
+          },
+          {
+            "stage": 5,
+            "boss_id": -984,
+            "name": "Bao Chua Hoang Kim",
+            "total_hp": 6000000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 7
+          },
+          {
+            "stage": 6,
+            "boss_id": -985,
+            "name": "Hop The Bong Dem",
+            "total_hp": 10500000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 9
+          },
+          {
+            "stage": 7,
+            "boss_id": -986,
+            "name": "Dai Ma De Huy Diet",
+            "total_hp": 20000000000,
+            "cleared_day": 1,
+            "member_runs_spent_on_stage": 24
+          }
+        ],
+        "unfinished_stage": null,
+        "eligibility": {
+          "eligible_members": 27,
+          "blocked_afk_or_low_dmg": 7,
+          "blocked_guild_hopper_lt2d": 1
+        },
+        "rewards_s2b_audit": {
+          "clan_exp_total": 11550,
+          "honor_per_eligible_member": 2390,
+          "gem_per_eligible_member": 240,
+          "clan_treasury_gold_total": 335000000,
+          "raw_tv_457_issued": 0,
+          "s2b_safe": true
+        },
+        "build_contribution_shares": {
+          "A_Classic_SKH_NonCrit": {
+            "members": 4,
+            "roster_pct": 11.4,
+            "dmg_share_pct": 3.0,
+            "avg_dmg_per_member_b": 0.357
+          },
+          "B_MidLate_Kaio_Nail_CadicM": {
+            "members": 9,
+            "roster_pct": 25.7,
+            "dmg_share_pct": 15.6,
+            "avg_dmg_per_member_b": 0.816
+          },
+          "C_Endgame_THD_4p": {
+            "members": 12,
+            "roster_pct": 34.3,
+            "dmg_share_pct": 50.2,
+            "avg_dmg_per_member_b": 1.966
+          },
+          "D_Endgame_THD_5p": {
+            "members": 10,
+            "roster_pct": 28.6,
+            "dmg_share_pct": 31.1,
+            "avg_dmg_per_member_b": 1.463
+          }
+        },
+        "mc_avg_stages_cleared": 7.0,
+        "mc_avg_total_dmg_b": 47.0,
+        "mc_all_7_clear_rate_pct": 100.0
+      }
+    ]
+  },
+  "world_boss_coop": {
+    "world_boss_catalog": [
+      {
+        "boss_id": -988,
+        "name": "Hac Than Broly",
+        "def_mit_pct": 25.0,
+        "dodge_pct": 10.0
+      },
+      {
+        "boss_id": -989,
+        "name": "Quy Vuong Janemba Lien Khu",
+        "def_mit_pct": 28.0,
+        "dodge_pct": 15.0
+      },
+      {
+        "boss_id": -990,
+        "name": "Zamasu Hop The",
+        "def_mit_pct": 30.0,
+        "dodge_pct": 15.0
+      },
+      {
+        "boss_id": -991,
+        "name": "Omega Shenron",
+        "def_mit_pct": 32.0,
+        "dodge_pct": 15.0
+      },
+      {
+        "boss_id": -992,
+        "name": "Cell Max Lien Khu",
+        "def_mit_pct": 35.0,
+        "dodge_pct": 20.0
+      }
+    ],
+    "tiers": {
+      "0": {
+        "name": "Khong Dat / AFK",
+        "chest": null,
+        "codex_coin": 0,
+        "gold": 0,
+        "gem": 0,
+        "skh_shard": 0,
+        "bt4_shard": 0,
+        "tv_457": 0,
+        "badge_pt": 0
+      },
+      "1": {
+        "name": "Tier 1 (Dong)",
+        "chest": 1968,
+        "codex_coin": 50,
+        "gold": 20000000,
+        "gem": 0,
+        "skh_shard": 0,
+        "bt4_shard": 0,
+        "tv_457": 0,
+        "badge_pt": 0
+      },
+      "2": {
+        "name": "Tier 2 (Bac)",
+        "chest": 1969,
+        "codex_coin": 50,
+        "gold": 50000000,
+        "gem": 0,
+        "skh_shard": 1,
+        "bt4_shard": 0,
+        "tv_457": 0,
+        "badge_pt": 0
+      },
+      "3": {
+        "name": "Tier 3 (Vang)",
+        "chest": 1970,
+        "codex_coin": 50,
+        "gold": 50000000,
+        "gem": 100,
+        "skh_shard": 2,
+        "bt4_shard": 0,
+        "tv_457": 0,
+        "badge_pt": 0
+      },
+      "4": {
+        "name": "Tier 4 (Huyen Thoai / Top 10)",
+        "chest": 1971,
+        "codex_coin": 50,
+        "gold": 50000000,
+        "gem": 250,
+        "skh_shard": 2,
+        "bt4_shard": 1,
+        "tv_457": 0,
+        "badge_pt": 1
+      }
+    },
+    "last_hit_bonus_gem": 20,
+    "trials_per_cell": 5,
+    "population_mix": {
+      "Newbie_HeroicAura": 0.1,
+      "A_Classic_SKH_NonCrit": 0.42,
+      "B_MidLate_Kaio_Nail_CadicM": 0.26,
+      "C_Endgame_THD_4p": 0.12,
+      "D_Endgame_THD_5p": 0.1
+    },
+    "combat_uptime": {
+      "Newbie_HeroicAura": 0.45,
+      "A_Classic_SKH_NonCrit": 0.5,
+      "B_MidLate_Kaio_Nail_CadicM": 0.55,
+      "C_Endgame_THD_4p": 0.62,
+      "D_Endgame_THD_5p": 0.65
+    },
+    "spec_05_audit_finding": "05_§3.2 states expectedDpsPerPlayer=1.5M/s & targetDuration=900s (product=1.35B/player), but writes 180M/player capped at 300 players -> actual clear time is 1.2-1.7 min (0% in 12-25 min)! calibrated_coop fixes this to 2.0B/online player (no 300-player clamp; BAR_HP still <=2.0B int-safe) + 9 global phase shields at 90%..10% HP (25*N hits each) -> squarely inside 12-25 min at 50/150/500 online.",
+    "matrix": [
+      {
+        "formula": "spec_05_raw",
+        "n_online": 50,
+        "n_zones": 2,
+        "total_hp_target_b": 9.0,
+        "total_bars": 5,
+        "bar_hp_int_safe": true,
+        "duration_min_mean": 1.55,
+        "duration_min_range": [
+          1.22,
+          2.08
+        ],
+        "defeat_rate_pct": 100.0,
+        "in_target_12_25_min_pct": 0.0,
+        "avg_tier_distribution": {
+          "tier_0": 8.8,
+          "tier_1": 17.8,
+          "tier_2": 0.0,
+          "tier_3": 13.4,
+          "tier_4": 10.0
+        },
+        "avg_afk_block_rate_pct": 100.0,
+        "avg_newbie_tier1_plus": "0.8/6.0",
+        "avg_last_hit_gem_share_pct": 0.52,
+        "avg_total_gold_b": 1.526,
+        "avg_total_gems": 3860.0,
+        "raw_tv_457_issued": 0,
+        "s2b_safe": true,
+        "sample_run": {
+          "boss_id": -988,
+          "boss_name": "Hac Than Broly",
+          "formula": "spec_05_raw",
+          "n_online": 50,
+          "n_zones": 2,
+          "total_hp_target_b": 9.0,
+          "total_bars": 5,
+          "bar_hp_max_synced": 1958099470,
+          "int_safe_verified": true,
+          "defeated": true,
+          "duration_sec": 87,
+          "duration_min": 1.45,
+          "in_target_12_to_25_min": false,
+          "bars_broken": 4,
+          "pct_hp_remaining_on_end": 0.0,
+          "tier_distribution": {
+            "tier_0": 10,
+            "tier_1": 18,
+            "tier_2": 0,
+            "tier_3": 12,
+            "tier_4": 10
+          },
+          "anti_afk": {
+            "afk_players_spawned": 2,
+            "afk_players_blocked_tier0": 2,
+            "afk_block_rate_pct": 100.0
+          },
+          "newbie_heroic_aura": {
+            "non_afk_newbies": 8,
+            "reached_tier1_plus": 0
+          },
+          "anti_last_hit_steal": {
+            "top1_player_dmg_share_pct": 8.08,
+            "last_hit_winner_tier": 4,
+            "last_hit_winner_dmg_share_pct": 7.7,
+            "last_hit_bonus_gem": 20,
+            "last_hit_share_of_total_gems_pct": 0.54
+          },
+          "rewards_s2b_audit": {
+            "total_gold_b": 1.46,
+            "avg_gold_per_player_m": 29.2,
+            "max_gold_per_player_m": 50.0,
+            "weekly_3_events_amortized_gold_per_day_m": 12.51,
+            "total_gems": 3720,
+            "avg_gems_per_player": 74.4,
+            "total_skh_shards": 44,
+            "total_bt4_shards": 10,
+            "total_codex_coins": 2000,
+            "raw_tv_457_issued": 0,
+            "s2b_safe": true
+          }
+        }
+      },
+      {
+        "formula": "spec_05_raw",
+        "n_online": 150,
+        "n_zones": 6,
+        "total_hp_target_b": 27.0,
+        "total_bars": 14,
+        "bar_hp_int_safe": true,
+        "duration_min_mean": 1.69,
+        "duration_min_range": [
+          1.48,
+          1.83
+        ],
+        "defeat_rate_pct": 100.0,
+        "in_target_12_25_min_pct": 0.0,
+        "avg_tier_distribution": {
+          "tier_0": 26.0,
+          "tier_1": 58.8,
+          "tier_2": 0.0,
+          "tier_3": 55.2,
+          "tier_4": 10.0
+        },
+        "avg_afk_block_rate_pct": 100.0,
+        "avg_newbie_tier1_plus": "1.6/15.6",
+        "avg_last_hit_gem_share_pct": 0.2,
+        "avg_total_gold_b": 4.436,
+        "avg_total_gems": 8036.0,
+        "raw_tv_457_issued": 0,
+        "s2b_safe": true,
+        "sample_run": {
+          "boss_id": -988,
+          "boss_name": "Hac Than Broly",
+          "formula": "spec_05_raw",
+          "n_online": 150,
+          "n_zones": 6,
+          "total_hp_target_b": 27.0,
+          "total_bars": 14,
+          "bar_hp_max_synced": 1963261961,
+          "int_safe_verified": true,
+          "defeated": true,
+          "duration_sec": 110,
+          "duration_min": 1.83,
+          "in_target_12_to_25_min": false,
+          "bars_broken": 13,
+          "pct_hp_remaining_on_end": 0.0,
+          "tier_distribution": {
+            "tier_0": 23,
+            "tier_1": 66,
+            "tier_2": 0,
+            "tier_3": 51,
+            "tier_4": 10
+          },
+          "anti_afk": {
+            "afk_players_spawned": 12,
+            "afk_players_blocked_tier0": 12,
+            "afk_block_rate_pct": 100.0
+          },
+          "newbie_heroic_aura": {
+            "non_afk_newbies": 16,
+            "reached_tier1_plus": 5
+          },
+          "anti_last_hit_steal": {
+            "top1_player_dmg_share_pct": 3.19,
+            "last_hit_winner_tier": 3,
+            "last_hit_winner_dmg_share_pct": 1.08,
+            "last_hit_bonus_gem": 20,
+            "last_hit_share_of_total_gems_pct": 0.26
+          },
+          "rewards_s2b_audit": {
+            "total_gold_b": 4.37,
+            "avg_gold_per_player_m": 29.13,
+            "max_gold_per_player_m": 50.0,
+            "weekly_3_events_amortized_gold_per_day_m": 12.49,
+            "total_gems": 7620,
+            "avg_gems_per_player": 50.8,
+            "total_skh_shards": 122,
+            "total_bt4_shards": 10,
+            "total_codex_coins": 6350,
+            "raw_tv_457_issued": 0,
+            "s2b_safe": true
+          }
+        }
+      },
+      {
+        "formula": "spec_05_raw",
+        "n_online": 500,
+        "n_zones": 20,
+        "total_hp_target_b": 54.0,
+        "total_bars": 27,
+        "bar_hp_int_safe": true,
+        "duration_min_mean": 1.2,
+        "duration_min_range": [
+          1.15,
+          1.32
+        ],
+        "defeat_rate_pct": 100.0,
+        "in_target_12_25_min_pct": 0.0,
+        "avg_tier_distribution": {
+          "tier_0": 94.8,
+          "tier_1": 213.8,
+          "tier_2": 0.0,
+          "tier_3": 181.4,
+          "tier_4": 10.0
+        },
+        "avg_afk_block_rate_pct": 100.0,
+        "avg_newbie_tier1_plus": "0.0/47.4",
+        "avg_last_hit_gem_share_pct": 0.1,
+        "avg_total_gold_b": 13.846,
+        "avg_total_gems": 20660.0,
+        "raw_tv_457_issued": 0,
+        "s2b_safe": true,
+        "sample_run": {
+          "boss_id": -988,
+          "boss_name": "Hac Than Broly",
+          "formula": "spec_05_raw",
+          "n_online": 500,
+          "n_zones": 20,
+          "total_hp_target_b": 54.0,
+          "total_bars": 27,
+          "bar_hp_max_synced": 2000000000,
+          "int_safe_verified": true,
+          "defeated": true,
+          "duration_sec": 70,
+          "duration_min": 1.17,
+          "in_target_12_to_25_min": false,
+          "bars_broken": 26,
+          "pct_hp_remaining_on_end": 0.0,
+          "tier_distribution": {
+            "tier_0": 87,
+            "tier_1": 213,
+            "tier_2": 0,
+            "tier_3": 190,
+            "tier_4": 10
+          },
+          "anti_afk": {
+            "afk_players_spawned": 44,
+            "afk_players_blocked_tier0": 44,
+            "afk_block_rate_pct": 100.0
+          },
+          "newbie_heroic_aura": {
+            "non_afk_newbies": 43,
+            "reached_tier1_plus": 0
+          },
+          "anti_last_hit_steal": {
+            "top1_player_dmg_share_pct": 1.11,
+            "last_hit_winner_tier": 1,
+            "last_hit_winner_dmg_share_pct": 0.09,
+            "last_hit_bonus_gem": 20,
+            "last_hit_share_of_total_gems_pct": 0.09
+          },
+          "rewards_s2b_audit": {
+            "total_gold_b": 14.26,
+            "avg_gold_per_player_m": 28.52,
+            "max_gold_per_player_m": 50.0,
+            "weekly_3_events_amortized_gold_per_day_m": 12.22,
+            "total_gems": 21520,
+            "avg_gems_per_player": 43.0,
+            "total_skh_shards": 400,
+            "total_bt4_shards": 10,
+            "total_codex_coins": 20650,
+            "raw_tv_457_issued": 0,
+            "s2b_safe": true
+          }
+        }
+      },
+      {
+        "formula": "calibrated_coop",
+        "n_online": 50,
+        "n_zones": 2,
+        "total_hp_target_b": 100.0,
+        "total_bars": 50,
+        "bar_hp_int_safe": true,
+        "duration_min_mean": 16.53,
+        "duration_min_range": [
+          15.1,
+          18.88
+        ],
+        "defeat_rate_pct": 100.0,
+        "in_target_12_25_min_pct": 100.0,
+        "avg_tier_distribution": {
+          "tier_0": 3.2,
+          "tier_1": 0.8,
+          "tier_2": 4.2,
+          "tier_3": 31.8,
+          "tier_4": 10.0
+        },
+        "avg_afk_block_rate_pct": 100.0,
+        "avg_newbie_tier1_plus": "5.0/5.0",
+        "avg_last_hit_gem_share_pct": 0.35,
+        "avg_total_gold_b": 2.316,
+        "avg_total_gems": 5700.0,
+        "raw_tv_457_issued": 0,
+        "s2b_safe": true,
+        "sample_run": {
+          "boss_id": -988,
+          "boss_name": "Hac Than Broly",
+          "formula": "calibrated_coop",
+          "n_online": 50,
+          "n_zones": 2,
+          "total_hp_target_b": 100.0,
+          "total_bars": 50,
+          "bar_hp_max_synced": 2000000000,
+          "int_safe_verified": true,
+          "defeated": true,
+          "duration_sec": 906,
+          "duration_min": 15.1,
+          "in_target_12_to_25_min": true,
+          "bars_broken": 49,
+          "pct_hp_remaining_on_end": 0.0,
+          "tier_distribution": {
+            "tier_0": 2,
+            "tier_1": 2,
+            "tier_2": 4,
+            "tier_3": 32,
+            "tier_4": 10
+          },
+          "anti_afk": {
+            "afk_players_spawned": 2,
+            "afk_players_blocked_tier0": 2,
+            "afk_block_rate_pct": 100.0
+          },
+          "newbie_heroic_aura": {
+            "non_afk_newbies": 6,
+            "reached_tier1_plus": 6
+          },
+          "anti_last_hit_steal": {
+            "top1_player_dmg_share_pct": 7.4,
+            "last_hit_winner_tier": 3,
+            "last_hit_winner_dmg_share_pct": 0.61,
+            "last_hit_bonus_gem": 20,
+            "last_hit_share_of_total_gems_pct": 0.35
+          },
+          "rewards_s2b_audit": {
+            "total_gold_b": 2.34,
+            "avg_gold_per_player_m": 46.8,
+            "max_gold_per_player_m": 50.0,
+            "weekly_3_events_amortized_gold_per_day_m": 20.06,
+            "total_gems": 5720,
+            "avg_gems_per_player": 114.4,
+            "total_skh_shards": 88,
+            "total_bt4_shards": 10,
+            "total_codex_coins": 2400,
+            "raw_tv_457_issued": 0,
+            "s2b_safe": true
+          }
+        }
+      },
+      {
+        "formula": "calibrated_coop",
+        "n_online": 150,
+        "n_zones": 6,
+        "total_hp_target_b": 300.0,
+        "total_bars": 150,
+        "bar_hp_int_safe": true,
+        "duration_min_mean": 18.77,
+        "duration_min_range": [
+          16.85,
+          21.7
+        ],
+        "defeat_rate_pct": 100.0,
+        "in_target_12_25_min_pct": 100.0,
+        "avg_tier_distribution": {
+          "tier_0": 10.8,
+          "tier_1": 0.2,
+          "tier_2": 16.8,
+          "tier_3": 112.2,
+          "tier_4": 10.0
+        },
+        "avg_afk_block_rate_pct": 100.0,
+        "avg_newbie_tier1_plus": "17.0/17.0",
+        "avg_last_hit_gem_share_pct": 0.15,
+        "avg_total_gold_b": 6.954,
+        "avg_total_gems": 13740.0,
+        "raw_tv_457_issued": 0,
+        "s2b_safe": true,
+        "sample_run": {
+          "boss_id": -988,
+          "boss_name": "Hac Than Broly",
+          "formula": "calibrated_coop",
+          "n_online": 150,
+          "n_zones": 6,
+          "total_hp_target_b": 300.0,
+          "total_bars": 150,
+          "bar_hp_max_synced": 2000000000,
+          "int_safe_verified": true,
+          "defeated": true,
+          "duration_sec": 1125,
+          "duration_min": 18.75,
+          "in_target_12_to_25_min": true,
+          "bars_broken": 149,
+          "pct_hp_remaining_on_end": 0.0,
+          "tier_distribution": {
+            "tier_0": 10,
+            "tier_1": 0,
+            "tier_2": 19,
+            "tier_3": 111,
+            "tier_4": 10
+          },
+          "anti_afk": {
+            "afk_players_spawned": 10,
+            "afk_players_blocked_tier0": 10,
+            "afk_block_rate_pct": 100.0
+          },
+          "newbie_heroic_aura": {
+            "non_afk_newbies": 19,
+            "reached_tier1_plus": 19
+          },
+          "anti_last_hit_steal": {
+            "top1_player_dmg_share_pct": 3.14,
+            "last_hit_winner_tier": 3,
+            "last_hit_winner_dmg_share_pct": 0.2,
+            "last_hit_bonus_gem": 20,
+            "last_hit_share_of_total_gems_pct": 0.15
+          },
+          "rewards_s2b_audit": {
+            "total_gold_b": 7.0,
+            "avg_gold_per_player_m": 46.67,
+            "max_gold_per_player_m": 50.0,
+            "weekly_3_events_amortized_gold_per_day_m": 20.0,
+            "total_gems": 13620,
+            "avg_gems_per_player": 90.8,
+            "total_skh_shards": 261,
+            "total_bt4_shards": 10,
+            "total_codex_coins": 7000,
+            "raw_tv_457_issued": 0,
+            "s2b_safe": true
+          }
+        }
+      },
+      {
+        "formula": "calibrated_coop",
+        "n_online": 500,
+        "n_zones": 20,
+        "total_hp_target_b": 1000.0,
+        "total_bars": 500,
+        "bar_hp_int_safe": true,
+        "duration_min_mean": 18.3,
+        "duration_min_range": [
+          16.77,
+          19.62
+        ],
+        "defeat_rate_pct": 100.0,
+        "in_target_12_25_min_pct": 100.0,
+        "avg_tier_distribution": {
+          "tier_0": 44.2,
+          "tier_1": 1.8,
+          "tier_2": 48.2,
+          "tier_3": 395.8,
+          "tier_4": 10.0
+        },
+        "avg_afk_block_rate_pct": 100.0,
+        "avg_newbie_tier1_plus": "50.0/50.0",
+        "avg_last_hit_gem_share_pct": 0.05,
+        "avg_total_gold_b": 22.736,
+        "avg_total_gems": 42100.0,
+        "raw_tv_457_issued": 0,
+        "s2b_safe": true,
+        "sample_run": {
+          "boss_id": -988,
+          "boss_name": "Hac Than Broly",
+          "formula": "calibrated_coop",
+          "n_online": 500,
+          "n_zones": 20,
+          "total_hp_target_b": 1000.0,
+          "total_bars": 500,
+          "bar_hp_max_synced": 2000000000,
+          "int_safe_verified": true,
+          "defeated": true,
+          "duration_sec": 1006,
+          "duration_min": 16.77,
+          "in_target_12_to_25_min": true,
+          "bars_broken": 499,
+          "pct_hp_remaining_on_end": 0.0,
+          "tier_distribution": {
+            "tier_0": 48,
+            "tier_1": 2,
+            "tier_2": 55,
+            "tier_3": 385,
+            "tier_4": 10
+          },
+          "anti_afk": {
+            "afk_players_spawned": 48,
+            "afk_players_blocked_tier0": 48,
+            "afk_block_rate_pct": 100.0
+          },
+          "newbie_heroic_aura": {
+            "non_afk_newbies": 57,
+            "reached_tier1_plus": 57
+          },
+          "anti_last_hit_steal": {
+            "top1_player_dmg_share_pct": 0.85,
+            "last_hit_winner_tier": 3,
+            "last_hit_winner_dmg_share_pct": 0.21,
+            "last_hit_bonus_gem": 20,
+            "last_hit_share_of_total_gems_pct": 0.05
+          },
+          "rewards_s2b_audit": {
+            "total_gold_b": 22.54,
+            "avg_gold_per_player_m": 45.08,
+            "max_gold_per_player_m": 50.0,
+            "weekly_3_events_amortized_gold_per_day_m": 19.32,
+            "total_gems": 41020,
+            "avg_gems_per_player": 82.0,
+            "total_skh_shards": 845,
+            "total_bt4_shards": 10,
+            "total_codex_coins": 22600,
+            "raw_tv_457_issued": 0,
+            "s2b_safe": true
+          }
+        }
+      }
+    ]
+  }
+}

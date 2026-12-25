@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NRO 2026 — Combat &amp; SKH DPS / Boss-Kill Simulator</title>
+<style>
+  :root {
+    --bg: #080b11;
+    --panel: #0e131c;
+    --card: #131a26;
+    --card-hover: #182131;
+    --surface: #1b2434;
+    --border: rgba(245, 185, 66, 0.15);
+    --border-soft: #222d40;
+    --text: #f1f5f9;
+    --text-muted: #94a3b8;
+    --text-dim: #64748b;
+    --gold: #f5b942;
+    --gold-bright: #ffd166;
+    --amber: #ff9f1c;
+    --cyan: #22d3ee;
+    --emerald: #34d399;
+    --violet: #a78bfa;
+    --rose: #f43f5e;
+    --sky: #38bdf8;
+    --mono: 'Cascadia Code', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--bg); color: var(--text); font-family: var(--sans);
+    font-size: 14px; line-height: 1.5; min-height: 100vh; overflow-x: hidden;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(ellipse 60% 45% at 15% -5%, rgba(245,185,66,0.12), transparent 60%),
+      radial-gradient(ellipse 50% 40% at 88% 4%, rgba(167,139,250,0.09), transparent 60%),
+      radial-gradient(ellipse 40% 35% at 50% 100%, rgba(34,211,238,0.05), transparent 60%);
+  }
+  .app { position: relative; z-index: 1; max-width: 1480px; margin: 0 auto; padding: 20px 20px 54px; }
+
+  .topbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+    padding: 18px 22px; margin-bottom: 18px;
+    background: linear-gradient(135deg, rgba(19,26,38,0.94), rgba(14,19,28,0.96));
+    border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow);
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .orb {
+    width: 46px; height: 46px; border-radius: 50%; flex-shrink: 0;
+    background: radial-gradient(circle at 32% 30%, #ffe699, #ff9f1c 58%, #b45309 100%);
+    box-shadow: 0 0 22px rgba(255,159,28,0.45), inset 0 -4px 8px rgba(0,0,0,0.28);
+    display: grid; place-items: center; color: #781e06; font-weight: 900; font-size: 20px;
+  }
+  .brand h1 { font-size: 19px; font-weight: 700; color: #fff; }
+  .brand h1 span { color: var(--gold); }
+  .brand p { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .header-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .btn {
+    cursor: pointer; border: 1px solid var(--border-soft); background: var(--surface);
+    color: var(--text); padding: 7px 12px; border-radius: 9px; font-size: 12px; font-weight: 600;
+    text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: 0.15s;
+  }
+  .btn:hover { background: #243045; border-color: rgba(245,185,66,0.4); }
+
+  /* Tabs */
+  .tabs {
+    display: flex; flex-wrap: wrap; gap: 6px; padding: 6px;
+    background: var(--panel); border: 1px solid var(--border-soft); border-radius: 12px; margin-bottom: 16px;
+  }
+  .tab {
+    cursor: pointer; border: 1px solid transparent; background: transparent; color: var(--text-muted);
+    padding: 9px 15px; border-radius: 8px; font-size: 13px; font-weight: 600; transition: 0.15s;
+  }
+  .tab:hover { color: #fff; background: rgba(255,255,255,0.04); }
+  .tab.active {
+    background: linear-gradient(135deg, rgba(245,185,66,0.18), rgba(255,159,28,0.1));
+    color: var(--gold-bright); border-color: rgba(245,185,66,0.4);
+  }
+  .panel { display: none; }
+  .panel.active { display: block; animation: fadeIn 0.2s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* KPI Strip */
+  .kpi-grid { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 11px; margin-bottom: 16px; }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--border-soft); border-radius: var(--radius);
+    padding: 13px 15px; position: relative; overflow: hidden;
+  }
+  .kpi::after { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--accent, var(--gold)); }
+  .kpi-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .kpi-value { font-size: 21px; font-weight: 800; font-family: var(--mono); color: #fff; margin: 4px 0 2px; }
+  .kpi-sub { font-size: 11.5px; color: var(--text-dim); }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--border-soft); border-radius: var(--radius);
+    padding: 16px 18px; margin-bottom: 14px;
+  }
+  .card-head {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; margin-bottom: 12px;
+  }
+  .card-title { font-size: 14.5px; font-weight: 700; color: #fff; }
+  .card-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .seg {
+    display: inline-flex; flex-wrap: wrap; background: var(--bg); border: 1px solid var(--border-soft);
+    border-radius: 8px; padding: 2px; gap: 2px;
+  }
+  .seg button {
+    cursor: pointer; border: none; background: transparent; color: var(--text-muted);
+    padding: 5px 10px; border-radius: 6px; font-size: 11.5px; font-weight: 600; transition: 0.14s;
+  }
+  .seg button.active { background: rgba(245,185,66,0.22); color: var(--gold-bright); }
+
+  /* Main Sim Layout */
+  .sim-layout { display: grid; grid-template-columns: 355px minmax(0,1fr); gap: 14px; align-items: start; }
+  .field { margin-bottom: 11px; }
+  .field:last-child { margin-bottom: 0; }
+  .field label { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--text-muted); font-weight: 600; margin-bottom: 4px; }
+  .field label strong { font-family: var(--mono); color: var(--gold-bright); }
+  input[type="range"] { width: 100%; accent-color: var(--gold); cursor: pointer; }
+  select {
+    width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-soft);
+    background: var(--bg); color: var(--text); font-size: 12.5px; font-weight: 600; outline: none;
+  }
+  select:focus { border-color: var(--gold); }
+
+  .boss-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .bpill {
+    cursor: pointer; padding: 6px 11px; border-radius: 8px; border: 1px solid var(--border-soft);
+    background: var(--card); color: var(--text-muted); font-size: 12px; font-weight: 600; transition: 0.15s;
+  }
+  .bpill:hover { color: #fff; border-color: #3a4a66; }
+  .bpill.active { background: rgba(245,185,66,0.18); border-color: var(--gold); color: var(--gold-bright); }
+
+  .chart-wrap { background: #0a0f18; border: 1px solid #1b2434; border-radius: 10px; padding: 10px; overflow-x: auto; }
+  .chart-wrap svg { width: 100%; height: auto; display: block; min-width: 640px; }
+
+  /* Set Pills Grid */
+  .sets-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; }
+  .scard {
+    background: var(--card); border: 1px solid var(--border-soft); border-radius: 10px;
+    padding: 11px 12px; cursor: pointer; transition: 0.15s; display: flex; flex-direction: column; gap: 6px;
+  }
+  .scard:hover { background: var(--card-hover); border-color: rgba(245,185,66,0.35); }
+  .scard.active { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(245,185,66,0.35); background: rgba(245,185,66,0.06); }
+  .scard-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .scard-name { font-size: 12.5px; font-weight: 700; color: #fff; }
+  .scard-bonus { font-size: 11px; color: var(--text-muted); line-height: 1.4; }
+  .badge {
+    font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 5px;
+    font-family: var(--mono); white-space: nowrap;
+  }
+  .p-3p { background: rgba(245,185,66,0.16); color: var(--gold-bright); border: 1px solid rgba(245,185,66,0.38); }
+  .p-earth { background: rgba(56,189,248,0.14); color: var(--sky); border: 1px solid rgba(56,189,248,0.32); }
+  .p-namek { background: rgba(52,211,153,0.14); color: var(--emerald); border: 1px solid rgba(52,211,153,0.32); }
+  .p-saiyan { background: rgba(244,63,94,0.15); color: #fda4af; border: 1px solid rgba(244,63,94,0.34); }
+  .p-fix { background: rgba(167,139,250,0.16); color: #c4b5fd; border: 1px solid rgba(167,139,250,0.38); }
+  .p-warn { background: rgba(255,159,28,0.15); color: #fdba74; border: 1px solid rgba(255,159,28,0.35); }
+
+  /* Pipeline breakdown */
+  .pipe-grid { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 8px; }
+  .pstep {
+    background: var(--card); border: 1px solid var(--border-soft); border-radius: 9px; padding: 9px 10px;
+  }
+  .pstep .lbl { font-size: 10px; color: var(--text-dim); text-transform: uppercase; }
+  .pstep .val { font-size: 14px; font-weight: 800; font-family: var(--mono); color: #fff; margin-top: 2px; }
+  .pstep .sub { font-size: 10.5px; color: var(--text-muted); margin-top: 1px; }
+
+  .alert {
+    padding: 10px 14px; border-radius: 9px; font-size: 12.5px; margin-top: 10px;
+    background: rgba(245,185,66,0.08); border: 1px solid rgba(245,185,66,0.28); color: #fde68a;
+  }
+  .alert.danger { background: rgba(244,63,94,0.1); border-color: rgba(244,63,94,0.35); color: #fecdd3; }
+  .alert.good { background: rgba(52,211,153,0.09); border-color: rgba(52,211,153,0.32); color: #a7f3d0; }
+
+  .tbl-wrap { overflow-x: auto; border: 1px solid #1d2738; border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; min-width: 720px; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #1a2333; font-size: 12.5px; }
+  th { font-size: 11px; text-transform: uppercase; color: var(--gold); background: rgba(245,185,66,0.05); letter-spacing: 0.04em; }
+  td.num, th.num { text-align: right; font-family: var(--mono); }
+  .mono { font-family: var(--mono); }
+  .good-txt { color: var(--emerald); font-weight: 700; }
+  .bad-txt { color: #fda4af; font-weight: 700; }
+  .warn-txt { color: var(--gold-bright); font-weight: 700; }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
+  .tooltip {
+    position: fixed; z-index: 99; pointer-events: none; display: none;
+    background: rgba(11,16,26,0.96); border: 1px solid rgba(245,185,66,0.45);
+    border-radius: 10px; padding: 9px 12px; font-size: 12px; color: #fff;
+    box-shadow: var(--shadow); max-width: 300px; line-height: 1.5;
+  }
+  .tooltip .tt-title { font-weight: 700; color: var(--gold-bright); margin-bottom: 3px; font-family: var(--mono); }
+
+  @media (max-width: 1180px) {
+    .sim-layout { grid-template-columns: 1fr; }
+    .kpi-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
+    .sets-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .pipe-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
+    .grid-2 { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 680px) {
+    .kpi-grid, .sets-grid, .pipe-grid { grid-template-columns: 1fr; }
+  }
+
+  /* === Research Portal Quick-Switcher Bar === */
+  .portal-switcher {
+    position: relative;
+    z-index: 40;
+    height: 36px;
+    background: rgba(7, 10, 16, 0.94);
+    border-bottom: 1px solid rgba(245, 185, 66, 0.22);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  .portal-switcher-inner {
+    max-width: 1520px;
+    height: 100%;
+    margin: 0 auto;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+  }
+  .portal-switcher-inner::-webkit-scrollbar { display: none; }
+  .portal-switcher-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #f5b942;
+    padding-right: 10px;
+    margin-right: 4px;
+    border-right: 1px solid rgba(245, 185, 66, 0.24);
+    flex-shrink: 0;
+    user-select: none;
+  }
+  .portal-switcher-brand .ps-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #ffd166, #ff9f1c);
+    box-shadow: 0 0 8px rgba(255, 159, 28, 0.65);
+    flex-shrink: 0;
+  }
+  .portal-switcher a.ps-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    color: #9aa7bf;
+    text-decoration: none;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1;
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    flex-shrink: 0;
+  }
+  .portal-switcher a.ps-link:hover {
+    color: #f1f5fb;
+    background: rgba(245, 185, 66, 0.10);
+    border-color: rgba(245, 185, 66, 0.28);
+  }
+  .portal-switcher a.ps-link.active {
+    color: #161002;
+    background: linear-gradient(135deg, #ffd166, #f5b942);
+    border-color: rgba(255, 209, 102, 0.85);
+    box-shadow: 0 0 10px rgba(245, 185, 66, 0.35);
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+<nav class="portal-switcher" aria-label="NRO 2026 Research Portal Quick-Switcher">
+  <div class="portal-switcher-inner">
+    <span class="portal-switcher-brand"><span class="ps-dot"></span>NRO 2026 Suite</span>
+    <a class="ps-link" href="research_hub_portal.html"><span>🏠</span><span>Hub</span></a>
+    <a class="ps-link" href="feature_roadmap_studio.html"><span>🗺️</span><span>Roadmap Studio</span></a>
+    <a class="ps-link" href="economy_tower_balancer.html"><span>⚡</span><span>Economy &amp; Tower</span></a>
+    <a class="ps-link active" href="combat_skh_dps_simulator.html" aria-current="page"><span>⚔</span><span>Combat DPS</span></a>
+    <a class="ps-link" href="liveops_event_builder_studio.html"><span>📅</span><span>LiveOps Events</span></a>
+    <a class="ps-link" href="hotfix_security_command_center.html"><span>🛡️</span><span>Hotfix &amp; Security</span></a>
+    <a class="ps-link" href="world_map_boss_codex_atlas.html"><span>🌍</span><span>World Map &amp; Boss</span></a>
+    <a class="ps-link" href="admin_bi_telemetry_dashboard.html"><span>📊</span><span>Admin BI</span></a>
+  </div>
+</nav>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="orb">⚔</div>
+      <div>
+        <h1>NRO 2026 — <span>Combat &amp; SKH DPS</span> / Boss-Kill Simulator</h1>
+        <p>Công thức Java thật: <code>NPoint.java</code> · <code>SetClothes.java</code> · <code>Boss.java:697-725</code> · <code>SkillService.java</code> · 4 Endgame Boss + Tower F100</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <a class="btn" href="feature_roadmap_studio.html">🗺️ Roadmap Studio</a>
+      <a class="btn" href="economy_tower_balancer.html">📊 Economy &amp; Tower Balancer</a>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="dps">⚔️ So sánh 14 Bộ SKH &amp; Boss-Kill</button>
+    <button class="tab" data-tab="fixes">🔧 Trước vs Sau khi Vá 5 Lỗi SKH</button>
+    <button class="tab" data-tab="pvp">🏆 Xem trước Cân bằng PvP (Siêu Hạng 2.0)</button>
+  </nav>
+
+  <!-- ===================== TAB 1: DPS & BOSS-KILL ===================== -->
+  <section id="panel-dps" class="panel active">
+    <div class="kpi-grid">
+      <div class="kpi" style="--accent:var(--gold)">
+        <div class="kpi-label">Set đang chọn — DPS Hiệu dụng</div>
+        <div class="kpi-value" id="kpiSelDps">-</div>
+        <div class="kpi-sub" id="kpiSelName">-</div>
+      </div>
+      <div class="kpi" style="--accent:var(--emerald)">
+        <div class="kpi-label">Time-To-Kill (TTK)</div>
+        <div class="kpi-value" id="kpiSelTtk">-</div>
+        <div class="kpi-sub" id="kpiSelTimer">-</div>
+      </div>
+      <div class="kpi" style="--accent:var(--cyan)">
+        <div class="kpi-label">Phá Khiên (Shield-Break)</div>
+        <div class="kpi-value" id="kpiSelShield">-</div>
+        <div class="kpi-sub" id="kpiSelShieldSub">-</div>
+      </div>
+      <div class="kpi" style="--accent:var(--violet)">
+        <div class="kpi-label">Lợi thế THD 5p vs Set chọn</div>
+        <div class="kpi-value" id="kpiThdAdv">-</div>
+        <div class="kpi-sub" id="kpiThdAdvSub">×1.35 sau cap + phá 2 tầng khiên</div>
+      </div>
+      <div class="kpi" style="--accent:var(--rose)">
+        <div class="kpi-label">Trạng thái Raw Cap Boss</div>
+        <div class="kpi-value" id="kpiCapStatus" style="font-size:16px">-</div>
+        <div class="kpi-sub" id="kpiCapSub">-</div>
+      </div>
+    </div>
+
+    <div class="sim-layout">
+      <!-- Left Build Panel -->
+      <aside class="card" style="margin-bottom:0;">
+        <div class="card-head" style="margin-bottom:10px;">
+          <div>
+            <div class="card-title">Cấu Hình Nhân Vật (Live)</div>
+            <div class="card-sub">Áp dụng đồng thời lên cả 14 bộ SKH.</div>
+          </div>
+          <button class="btn" style="padding:4px 9px;font-size:11px;" id="resetBuildBtn">Reset</button>
+        </div>
+
+        <div class="field">
+          <label><span>Chế độ Mục tiêu</span></label>
+          <div class="seg" id="modeSeg" style="width:100%;">
+            <button class="active" data-mode="solo" style="flex:1">Solo (1×)</button>
+            <button data-mode="party4" style="flex:1">Party 4 (3.2× hit/s, HP ×2.05)</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label><span>Base Hit DMG (trước crit/set)</span><strong id="lblBaseDmg">2.20M</strong></label>
+          <input id="slBaseDmg" type="range" min="100000" max="10000000" step="100000" value="2200000">
+        </div>
+        <div class="field">
+          <label><span>Crit% nền</span><strong id="lblCrit">40%</strong></label>
+          <input id="slCrit" type="range" min="0" max="100" step="1" value="40">
+        </div>
+        <div class="field">
+          <label><span>Extra SDCM% (tlSDCM ngoài set)</span><strong id="lblSdcm">20%</strong></label>
+          <input id="slSdcm" type="range" min="0" max="100" step="1" value="20">
+        </div>
+        <div class="field">
+          <label><span>Tốc độ đánh (hits/giây)</span><strong id="lblHps">2.0/s</strong></label>
+          <input id="slHps" type="range" min="1.0" max="5.0" step="0.2" value="2.0">
+        </div>
+        <div class="field">
+          <label><span>Chuyển Sinh (Ascension CS0–CS5)</span><strong id="lblAsc">CS0 (+0%)</strong></label>
+          <input id="slAsc" type="range" min="0" max="5" step="1" value="0">
+        </div>
+        <div class="field">
+          <label><span>Codex Bonus (Boss DMG)</span><strong id="lblCodex">+0%</strong></label>
+          <input id="slCodex" type="range" min="0" max="10" step="1" value="0">
+        </div>
+        <div class="field">
+          <label><span>Đệ Tử 2.0 Bond Bonus</span><strong id="lblPet">+0%</strong></label>
+          <input id="slPet" type="range" min="0" max="10" step="1" value="0">
+        </div>
+        <div class="field">
+          <label><span>Bộ SKH đang inspect</span></label>
+          <select id="selSetDropdown"></select>
+        </div>
+      </aside>
+
+      <!-- Right Boss + Chart Panel -->
+      <div>
+        <div class="card">
+          <div class="card-head" style="margin-bottom:8px;">
+            <div>
+              <div class="card-title">So Sánh Đồng Thời Tất Cả 14 Bộ SKH (16 Cấu Hình)</div>
+              <div class="card-sub" id="bossMetaLine">-</div>
+            </div>
+            <div class="seg" id="chartMetricSeg">
+              <button class="active" data-cm="dps">Effective DPS</button>
+              <button data-cm="ttk">TTK (giây)</button>
+            </div>
+          </div>
+          <div class="boss-pills" id="bossPills"></div>
+          <div class="chart-wrap" id="dpsBarChart"></div>
+          <div id="capWarnBox"></div>
+        </div>
+
+        <div class="card" style="margin-bottom:0;">
+          <div class="card-head" style="margin-bottom:8px;">
+            <div>
+              <div class="card-title">Pipeline Tính Sát Thương Thực Tế — <span id="pipeSetName" style="color:var(--gold)">-</span></div>
+              <div class="card-sub" id="pipeSourceLine">-</div>
+            </div>
+          </div>
+          <div class="pipe-grid" id="pipeGrid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- All 14 SKH Set Cards -->
+    <div class="card" style="margin-top:14px;">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Danh Mục Đầy Đủ 14 Bộ SKH (Post-Fix) — Bấm chọn để Inspect</div>
+          <div class="card-sub">3 Hành Tinh (THD 2p/4p/5p, Gohan 5p) · Trái Đất (4 bộ) · Namek (4 bộ) · Xayda (4 bộ)</div>
+        </div>
+        <div class="seg" id="planetFilterSeg">
+          <button class="active" data-pl="ALL">Tất cả (16)</button>
+          <button data-pl="3P">3 Hành Tinh</button>
+          <button data-pl="Earth">Trái Đất</button>
+          <button data-pl="Namek">Namek</button>
+          <button data-pl="Saiyan">Xayda</button>
+        </div>
+      </div>
+      <div class="sets-grid" id="setsGrid"></div>
+    </div>
+  </section>
+
+  <!-- ===================== TAB 2: BEFORE VS AFTER FIX ===================== -->
+  <section id="panel-fixes" class="panel">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">So Sánh Trước vs Sau khi Vá 5 Lỗi SKH Lớn</div>
+          <div class="card-sub">Đối chiếu trực tiếp code cũ bị lỗi với hành vi chuẩn sau khi vá trong <code>NPoint.java</code>, <code>SkillService.java</code>, <code>Mob.java</code>.</div>
+        </div>
+        <div class="seg" id="fixModeSeg">
+          <button class="active" data-fm="after">Hiển thị: So sánh Trước ↔ Sau</button>
+          <button data-fm="gain">Chỉ xem % Tăng Trưởng</button>
+        </div>
+      </div>
+      <div class="chart-wrap" id="fixChart"></div>
+      <div class="tbl-wrap" style="margin-top:14px;">
+        <table id="fixTable"></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TAB 3: PVP BALANCE PREVIEW ===================== -->
+  <section id="panel-pvp" class="panel">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Xem Trước Cân Bằng PvP — Siêu Hạng 2.0</div>
+          <div class="card-sub">So sánh sát thương bùng nổ Open World vs luật Siêu Hạng 2.0: <strong>Cap 50% Crit-DMG THD</strong>, <strong>Trần 25% hpMax / hit</strong>, <strong>Đậu thần (eatPea) hồi 10s</strong>.</div>
+        </div>
+        <div class="seg" id="pvpToggleSeg">
+          <button class="active" data-pvp="compare">So sánh Đôi</button>
+          <button data-pvp="open">Open World</button>
+          <button data-pvp="s2">Siêu Hạng 2.0</button>
+        </div>
+      </div>
+      <div class="grid-2" style="margin-bottom:14px;">
+        <div style="background:var(--card);border:1px solid var(--border-soft);border-radius:10px;padding:12px 14px;">
+          <div class="field"><label><span>HP Max Đối Thủ PvP</span><strong id="lblPvpHp">4.00M HP</strong></label><input id="slPvpHp" type="range" min="500000" max="20000000" step="250000" value="4000000"></div>
+          <div class="field"><label><span>Tỷ lệ Hồi Đậu (eatPea)</span><strong class="mono" style="color:var(--emerald)">CD 10s (Open World: spam)</strong></label></div>
+        </div>
+        <div class="alert good" style="margin-top:0;display:flex;align-items:center;">
+          <div>
+            <strong>Tác động cân bằng:</strong> Trong Open World, set burst như <code>THD 5p</code> hoặc <code>Songoku</code> có thể 1-shot đối thủ. Với luật Siêu Hạng 2.0 (<strong>trần 25% hpMax/hit = <span id="pvpHitCapLbl" class="mono">1.00M</span></strong>), mọi trận đấu kéo tối thiểu <strong>4 hit</strong> → nâng cao giá trị kỹ năng &amp; chiến thuật!
+          </div>
+        </div>
+      </div>
+      <div class="chart-wrap" id="pvpChart"></div>
+      <div class="tbl-wrap" style="margin-top:14px;">
+        <table id="pvpTable"></table>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const $ = id => document.getElementById(id);
+  const NS = "http://www.w3.org/2000/svg";
+  const fmtInt = n => Math.round(n).toLocaleString("en-US");
+  const fmtB = v => {
+    const a = Math.abs(v);
+    if (a >= 1e9) return (v / 1e9).toFixed(2) + "B";
+    if (a >= 1e6) return (v / 1e6).toFixed(2) + "M";
+    if (a >= 1e3) return (v / 1e3).toFixed(1) + "K";
+    return v.toFixed(0);
+  };
+  function el(tag, attrs, parent) {
+    const n = document.createElementNS(NS, tag);
+    if (attrs) Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v));
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  const tip = $("tooltip");
+  function showTip(evt, title, lines) {
+    tip.innerHTML = `<div class="tt-title">${title}</div>${lines.join("<br>")}`;
+    tip.style.display = "block";
+    moveTip(evt);
+  }
+  function moveTip(evt) {
+    let x = evt.clientX + 14, y = evt.clientY + 14;
+    if (x + 300 > window.innerWidth) x = evt.clientX - 300;
+    if (y + 200 > window.innerHeight) y = evt.clientY - 160;
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+  }
+  function hideTip() { tip.style.display = "none"; }
+
+  // ==================== VERIFIED BOSS DATA ====================
+  const BOSSES = [
+    {
+      id: "DarkKingFu", name: "DarkKingFu", hp: 2_000_000_000, defPct: 0, dodgePct: 0,
+      shieldStages: 3, shieldHitsPerStage: 30, shieldPassPct: 20, brokenVulnMult: 2.0, brokenVulnSec: 10,
+      rawCap: null, timerSec: null, uiHalfDodge: false,
+      src: "DarkKingFu.java:42-79 · 3×30 khiên (75%/50%/25% HP), 20% xuyên khiên, vỡ ×2 trong 10s"
+    },
+    {
+      id: "UltimateHearts", name: "UltimateHearts", hp: 1_800_000_000, defPct: 0, dodgePct: 0,
+      shieldStages: 1, shieldHitsPerStage: 40, shieldPassPct: 25, brokenVulnMult: 1.5, brokenVulnSec: 10,
+      rawCap: 4_000_000, timerSec: null, uiHalfDodge: false,
+      src: "UltimateHearts.java:21-75 · 40 khiên @30% HP, 25% xuyên khiên, vỡ ×1.5 trong 10s, cap 4.0M"
+    },
+    {
+      id: "VegitoUltraEgoBoss", name: "VegitoUltraEgoBoss", hp: 2_100_000_000, defPct: 0, dodgePct: 0,
+      shieldStages: 1, shieldHitsPerStage: 35, shieldPassPct: 30, brokenVulnMult: 1.0, brokenVulnSec: 0,
+      rawCap: 4_500_000, timerSec: null, uiHalfDodge: false,
+      src: "VegitoUltraEgoBoss.java:21-67 · 35 khiên @35% HP, 30% xuyên khiên, cap 4.5M"
+    },
+    {
+      id: "GogetaUIEgoBoss", name: "GogetaUIEgoBoss", hp: 2_000_000_000, defPct: 0, dodgePct: 12.5,
+      shieldStages: 0, shieldHitsPerStage: 0, shieldPassPct: 100, brokenVulnMult: 1.0, brokenVulnSec: 0,
+      rawCap: 4_500_000, timerSec: null, uiHalfDodge: true,
+      src: "GogetaUIEgoBoss.java:21-61 · 25% né khi bật UI Stance (50% thời gian = 12.5% TB), cap 4.5M"
+    },
+    {
+      id: "TowerF100", name: "Tower F100 Boss", hp: 2_050_000_000, defPct: 45, dodgePct: 25,
+      shieldStages: 2, shieldHitsPerStage: 35, shieldPassPct: 25, brokenVulnMult: 1.0, brokenVulnSec: 0,
+      rawCap: 6_000_000, timerSec: 240, uiHalfDodge: false,
+      src: "sim_results.json #125 · F100: 2.05B HP, DEF 45%, Né 25%, 70 khiên (2×35), cap 6.0M, timer 240s"
+    }
+  ];
+
+  // ==================== ALL 14 SKH SETS (16 CONFIGS) ====================
+  // Verified directly from SetClothes.java, NPoint.java, SkillService.java, Boss.java
+  const SKH_SETS = [
+    {
+      id: "thd_5p", name: "Thần Hủy Diệt (5p)", planet: "3P", planetLbl: "3 Hành Tinh",
+      bonus: "+5% Crit · +25% tlDameCrit & SDCM · Bỏ qua né · Phá 2 khiên/hit & xuyên 50% · ×1.35 sau Cap",
+      addCrit: 5, addTlDameCrit: 25, addSdcm: 25, skillMultPct: 0, ignoreDodge: true,
+      finalMult: 1.35, shieldStacksPerHit: 2, shieldPierceHalf: true, color: "#f5b942",
+      fixTag: null, src: "NPoint.java:1138,1308 · Boss.java:697-725"
+    },
+    {
+      id: "thd_4p", name: "Thần Hủy Diệt (4p)", planet: "3P", planetLbl: "3 Hành Tinh",
+      bonus: "+5% Crit · +25% tlDameCrit & SDCM · Bỏ qua né boss / UI Stance",
+      addCrit: 5, addTlDameCrit: 25, addSdcm: 25, skillMultPct: 0, ignoreDodge: true,
+      finalMult: 1.0, shieldStacksPerHit: 1, shieldPierceHalf: false, color: "#a78bfa",
+      fixTag: null, src: "NPoint.java:1138,1308 · Boss.java:712"
+    },
+    {
+      id: "thd_2p", name: "Thần Hủy Diệt (2p)", planet: "3P", planetLbl: "3 Hành Tinh",
+      bonus: "+5% Crit · +15% tlDameCrit & +15% tlSDCM",
+      addCrit: 5, addTlDameCrit: 15, addSdcm: 15, skillMultPct: 0, ignoreDodge: false,
+      finalMult: 1.0, shieldStacksPerHit: 1, shieldPierceHalf: false, color: "#c084fc",
+      fixTag: null, src: "NPoint.java:1141,1308"
+    },
+    {
+      id: "gohan_5p", name: "Set Gohan (5p)", planet: "3P", planetLbl: "3 Hành Tinh",
+      bonus: "+30% tlGold · +50% tỷ lệ rơi SKH (sau vá float Mob.java:930)",
+      addCrit: 0, addTlDameCrit: 0, addSdcm: 0, skillMultPct: 0, ignoreDodge: false,
+      finalMult: 1.0, shieldStacksPerHit: 1, shieldPierceHalf: false, color: "#fbbf24",
+      fixTag: "FIX: +50% float SKH", src: "NPoint.java:1145-1147 · Mob.java:930"
+    },
+    {
+      id: "txh_5p", name: "Thên Xin Hăng (5p)", planet: "Earth", planetLbl: "Trái Đất",
+      bonus: "×2 thời gian choáng Thái Dương Hạ San (uptime DPS an toàn hơn)",
+      addCrit: 0, addTlDameCrit: 0, addSdcm: 0, skillMultPct: 5, ignoreDodge: false,
+      finalMult: 1.0, shieldStacksPerHit: 1, shieldPierceHalf: false, color: "#38bdf8",
+      fixTag: "FIX swap w/ Kirin", src: "SkillService.java:605-607"
+    },
+    {
+      id: "kirin_5p", name: "Kirin (5p)", planet: "Earth", planetLbl: "Trái Đất",
+      bonus: "×2 sát thương Quả Cầu Kênh Khi (+35% eff rotation DPS ước tính)",
+      addCrit: 0, addTlDameCrit: 0, addSdcm: 0, skillMultPct: 35, ignoreDodge: false,
+      finalMult: 1.0, shieldStacksPerHit: 1, shieldPierceHalf: false, color: "#0ea5e9",
+      fixTag: "FIX swap w/ TXH", src: "NPoint.java:1536-1538"
+    },
+    {
+      id: "songoku_5p", name: "Songoku (5p)", planet: "Earth", planetLbl: "Trái Đất",
+      bonus: "+100% sát thương Kamejoko (quy đổi +45% rotation DPS)",
+      addCrit: 0, addTlDameCrit: 0, addSdcm: 0, skillMultPct: 45, ignoreDodge: false,
+      finalMult: 1.0, shieldStacksPerHit: 1, shieldPierceHalf: false, color: "#60a5fa",
+      fixTag: null, src: "NPoint.java:1445-1447"
+    },
+    {
+      id: "kaio_5p", name: "Thần Vũ Trụ Kaio (5p)", planet: "Earth", planetLbl: "Trái Đất",
+      bonus: "2p +15% Crit · 4p Kaioken 5% HP · 5p Kaioken 3% HP & +30% DMG",
+      addCrit: 15, addTlDameCrit: 0, addSdcm: 0, skillMultPct: 30, ignoreDodge: false,
+      finalMult: 1.0, shieldStacksPerHit: 1, shieldPierceHalf: false, color: "#22d3ee",
+      fixTag: "FIX 10/100 → +15% crit", src: "NPoint.java:1305,1500 · SkillService.java:401-405"
+    },
+    {
+      id: "picolo_5p", name: "Picolo (5p)", planet: "Namek", planetLbl: "Namek",
+      bonus: "×2 sát thương Makankosappo (quy đổi +40% rotation DPS)",
+      addCrit: 0, addTlDameCrit: 0, addSdcm: 0, skillMultPct: 40, ignoreDodge: false,
+      finalMult: 1.0, shieldStacksPerHit: 1, shieldPierceHalf: false, color: "#34d399",
+      fixTag: "FIX 3/2 → 2×", src: "NPoint.java:1513-1515"
+    },
+    {
+      id: "octieu_5p", name: "Ốc Tiêu (5p)", planet: "Namek", planetLbl: "Namek",
+      bonus: "+100% sát thương Liên Hoàn (quy đổi +42% rotation DPS)",
+      addCrit: 0, addTlDameCrit: 0, addSdcm: 0, skillMultPct: 42, ignoreDodge: false,
+      finalMult: 1.0, shieldStacksPerHit: 1, shieldPierceHalf: false, color: "#10b981",
+      fixTag: null, src: "NPoint.java:1494-1496"
+    },
+    {
+      id: "pikkoro_5p", name: "Pikkoro Daimao (5p)", planet: "Namek", planetLbl: "Namek",
+      bonus: "×4 sát thương Đẻ Trứng (quy đổi +32% eff pet/skill DPS)",
+      addCrit: 0, addTlDameCrit: 0, addSdcm: 0, skillMultPct: 32, ignoreDodge: false,
+      finalMult: 1.0, shieldStacksPerHit: 1, shieldPierceHalf: false, color: "#2dd4bf",
+      fixTag: null, src: "NPoint.java:1546-1548"
+    },
+    {
+      id: "nail_5p", name: "Nail (5p)", planet: "Namek", planetLbl: "Namek",
+      bonus: "2p +10% tlDameCrit · 4p -20% CD Masenko · 5p -50% CD & +80% DMG Masenko",
+      addCrit: 0, addTlDameCrit: 10, addSdcm: 0, skillMultPct: 48, ignoreDodge: false,
+      finalMult: 1.0, shieldStacksPerHit: 1, shieldPierceHalf: false, color: "#4ade80",
+      fixTag: null, src: "NPoint.java:1135,1482 · SkillService.java:1175-1181"
+    },
+    {
+      id: "kakarot_5p", name: "Kakarot (5p)", planet: "Saiyan", planetLbl: "Xayda",
+      bonus: "+100% sát thương Galick (quy đổi +46% rotation DPS)",
+      addCrit: 0, addTlDameCrit: 0, addSdcm: 0, skillMultPct: 46, ignoreDodge: false,
+      finalMult: 1.0, shieldStacksPerHit: 1, shieldPierceHalf: false, color: "#f43f5e",
+      fixTag: null, src: "NPoint.java:1454-1456"
+    },
+    {
+      id: "cadic_5p", name: "Cađic (5p)", planet: "Saiyan", planetLbl: "Xayda",
+      bonus: "Kéo dài / cường hóa trạng thái Biến Khỉ (+25% eff DPS quy đổi)",
+      addCrit: 0, addTlDameCrit: 0, addSdcm: 0, skillMultPct: 25, ignoreDodge: false,
+      finalMult: 1.0, shieldStacksPerHit: 1, shieldPierceHalf: false, color: "#fb7185",
+      fixTag: null, src: "SetClothes.java:142-145 (khỉ)"
+    },
+    {
+      id: "nappa_5p", name: "Nappa (5p)", planet: "Saiyan", planetLbl: "Xayda",
+      bonus: "+80% HP Max (set chống sốc / sinh tồn; +0% trực tiếp SĐ)",
+      addCrit: 0, addTlDameCrit: 0, addSdcm: 0, skillMultPct: 0, ignoreDodge: false,
+      finalMult: 1.0, shieldStacksPerHit: 1, shieldPierceHalf: false, color: "#f97316",
+      fixTag: null, src: "NPoint.java:790-792"
+    },
+    {
+      id: "cadicm_5p", name: "Cađic M (5p)", planet: "Saiyan", planetLbl: "Xayda",
+      bonus: ">=2p +20% HP Max & +200 tầm bom · 4p +20% · 5p +50% Tự Sát",
+      addCrit: 0, addTlDameCrit: 0, addSdcm: 0, skillMultPct: 38, ignoreDodge: false,
+      finalMult: 1.0, shieldStacksPerHit: 1, shieldPierceHalf: false, color: "#fb923c",
+      fixTag: "FIX ==2 → >=2", src: "NPoint.java:794,1466-1468 · SkillService.java:745-752"
+    }
+  ];
+
+  // State
+  let selectedBossId = "DarkKingFu";
+  let selectedSetId = "thd_5p";
+  let targetMode = "solo";
+  let chartMetric = "dps";
+  let planetFilter = "ALL";
+  let fixMode = "after";
+  let pvpMode = "compare";
+
+  function readBuild() {
+    return {
+      baseDmg: Number($("slBaseDmg").value),
+      critPct: Number($("slCrit").value),
+      sdcmPct: Number($("slSdcm").value),
+      hps: Number($("slHps").value),
+      ascTier: Number($("slAsc").value),
+      codexPct: Number($("slCodex").value),
+      petPct: Number($("slPet").value),
+      mode: targetMode
+    };
+  }
+
+  function simulate(setObj, boss, bld) {
+    const totalCrit = Math.min(100, bld.critPct + setObj.addCrit);
+    const totalSdcm = bld.sdcmPct + setObj.addSdcm;
+    const totalTlDameCrit = setObj.addTlDameCrit;
+    // NRO 2x crit model matching sim_results.json (#125)
+    const critMult = (1 - totalCrit / 100) + (totalCrit / 100) * 2 * (1 + (totalSdcm + totalTlDameCrit) / 100);
+    const globalBossMult = (1 + bld.ascTier * 0.02) * (1 + bld.codexPct / 100) * (1 + bld.petPct / 100);
+    const rawPreDef = bld.baseDmg * critMult * (1 + setObj.skillMultPct / 100) * globalBossMult;
+    const postDef = rawPreDef * (1 - boss.defPct / 100);
+    const saturated = !!(boss.rawCap && postDef > boss.rawCap);
+    const postCap = boss.rawCap ? Math.min(postDef, boss.rawCap) : postDef;
+
+    // THD 5p ×1.35 runs AFTER MAX_RAW_DAMAGE in Boss.java:721-723
+    const normalHitFinal = postCap * setObj.finalMult;
+
+    // Effective hit rate incl. party & boss dodge
+    const hpTarget = bld.mode === "party4" ? boss.hp * 2.05 : boss.hp;
+    const effHps = bld.hps * (bld.mode === "party4" ? 3.2 : 1.0);
+    const effDodge = setObj.ignoreDodge ? 0 : boss.dodgePct;
+    const landedHps = effHps * (1 - effDodge / 100);
+
+    // Shield-break & damage dealt during shield phase
+    const totalShieldHits = boss.shieldStages * boss.shieldHitsPerStage;
+    let shieldDmgDealt = 0;
+    let shieldSec = 0;
+    if (totalShieldHits > 0) {
+      const hitsToBreak = totalShieldHits / setObj.shieldStacksPerHit;
+      shieldSec = hitsToBreak / landedHps;
+      const baseShieldHit = postCap * (boss.shieldPassPct / 100);
+      const afterPierce = setObj.shieldPierceHalf ? (baseShieldHit + (postCap - baseShieldHit) * 0.5) : baseShieldHit;
+      shieldDmgDealt = Math.min(hpTarget, hitsToBreak * afterPierce * setObj.finalMult);
+    }
+
+    // Broken vulnerability window after each shield stage
+    let vulnSecTotal = 0;
+    let vulnDmgDealt = 0;
+    if (boss.brokenVulnMult > 1 && boss.shieldStages > 0 && shieldDmgDealt < hpTarget) {
+      const maxVulnSec = boss.shieldStages * boss.brokenVulnSec;
+      const vulnHit = Math.min(2_147_483_647, normalHitFinal * boss.brokenVulnMult);
+      const vulnDps = vulnHit * landedHps;
+      const remainAfterShield = hpTarget - shieldDmgDealt;
+      if (maxVulnSec * vulnDps >= remainAfterShield) {
+        vulnSecTotal = remainAfterShield / vulnDps;
+        vulnDmgDealt = remainAfterShield;
+      } else {
+        vulnSecTotal = maxVulnSec;
+        vulnDmgDealt = maxVulnSec * vulnDps;
+      }
+    }
+
+    const remainNormal = Math.max(0, hpTarget - shieldDmgDealt - vulnDmgDealt);
+    const normalSec = remainNormal / Math.max(1, normalHitFinal * landedHps);
+    const ttk = shieldSec + vulnSecTotal + normalSec;
+    const effDps = hpTarget / Math.max(0.1, ttk);
+
+    return {
+      totalCrit, totalSdcm, totalTlDameCrit, critMult, globalBossMult,
+      rawPreDef, postDef, postCap, saturated, normalHitFinal,
+      effDodge, landedHps, totalShieldHits, shieldSec, ttk, effDps, hpTarget
+    };
+  }
+
+  function populateDropdownAndBosses() {
+    $("selSetDropdown").innerHTML = SKH_SETS.map(s => `<option value="${s.id}">${s.name} (${s.planetLbl})</option>`).join("");
+    $("selSetDropdown").value = selectedSetId;
+    $("bossPills").innerHTML = BOSSES.map(b =>
+      `<button class="bpill ${b.id === selectedBossId ? "active" : ""}" data-bid="${b.id}">${b.name}</button>`
+    ).join("");
+    $("bossPills").querySelectorAll("button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        selectedBossId = btn.dataset.bid;
+        $("bossPills").querySelectorAll("button").forEach(x => x.classList.remove("active"));
+        btn.classList.add("active");
+        renderAllDps();
+      });
+    });
+  }
+
+  function planetClass(p) {
+    if (p === "3P") return "p-3p";
+    if (p === "Earth") return "p-earth";
+    if (p === "Namek") return "p-namek";
+    return "p-saiyan";
+  }
+
+  function renderSetsGrid(resultsMap) {
+    const filtered = SKH_SETS.filter(s => planetFilter === "ALL" || s.planet === planetFilter);
+    $("setsGrid").innerHTML = filtered.map(s => {
+      const r = resultsMap[s.id];
+      return `
+        <div class="scard ${s.id === selectedSetId ? "active" : ""}" data-sid="${s.id}">
+          <div class="scard-top">
+            <span class="scard-name">${s.name}</span>
+            <span class="badge ${planetClass(s.planet)}">${s.planetLbl}</span>
+          </div>
+          <div class="scard-bonus">${s.bonus}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:auto;padding-top:4px;border-top:1px solid rgba(255,255,255,.05);">
+            <span class="mono" style="font-size:11.5px;color:var(--gold-bright);font-weight:700;">${fmtB(r.effDps)}/s · ${r.ttk.toFixed(1)}s</span>
+            ${s.fixTag ? `<span class="badge p-fix">${s.fixTag}</span>` : `<span class="mono" style="font-size:10px;color:var(--text-dim)">${r.saturated ? "CAP!" : "OK"}</span>`}
+          </div>
+        </div>`;
+    }).join("");
+    $("setsGrid").querySelectorAll(".scard").forEach(c => {
+      c.addEventListener("click", () => {
+        selectedSetId = c.dataset.sid;
+        $("selSetDropdown").value = selectedSetId;
+        renderAllDps();
+      });
+    });
+  }
+
+  function renderDpsChart(boss, resultsList) {
+    const wrap = $("dpsBarChart");
+    wrap.innerHTML = "";
+    const W = 940, H = 370, m = { l: 162, r: 68, t: 18, b: 30 };
+    const pw = W - m.l - m.r, ph = H - m.t - m.b;
+    const sorted = [...resultsList].sort((a, b) => chartMetric === "dps" ? b.res.effDps - a.res.effDps : a.res.ttk - b.res.ttk);
+    const maxV = Math.max(...sorted.map(x => chartMetric === "dps" ? x.res.effDps : x.res.ttk), boss.timerSec && chartMetric === "ttk" ? boss.timerSec * 1.15 : 1) * 1.08;
+    const xOf = v => m.l + (v / maxV) * pw;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, wrap);
+
+    // Gridlines
+    for (let i = 0; i <= 4; i++) {
+      const val = (maxV / 4) * i;
+      const x = xOf(val);
+      el("line", { x1: x, y1: m.t, x2: x, y2: m.t + ph, stroke: "#1b2434", "stroke-width": 1 }, svg);
+      const tx = el("text", { x, y: H - 10, fill: "#64748b", "font-size": 10.5, "text-anchor": "middle", "font-family": "var(--mono)" }, svg);
+      tx.textContent = chartMetric === "dps" ? fmtB(val) : Math.round(val) + "s";
+    }
+
+    // Timer line for Tower F100 TTK
+    if (chartMetric === "ttk" && boss.timerSec) {
+      const tx = xOf(boss.timerSec);
+      el("line", { x1: tx, y1: m.t, x2: tx, y2: m.t + ph, stroke: "#f43f5e", "stroke-width": 1.6, "stroke-dasharray": "5 4" }, svg);
+      const tl = el("text", { x: tx + 4, y: m.t + 10, fill: "#fda4af", "font-size": 10.5, "font-weight": 700, "font-family": "var(--mono)" }, svg);
+      tl.textContent = `Timer ${boss.timerSec}s`;
+    }
+
+    const rowH = ph / sorted.length;
+    sorted.forEach(({ set, res }, i) => {
+      const y = m.t + i * rowH + 2;
+      const bh = Math.max(10, rowH - 5);
+      const val = chartMetric === "dps" ? res.effDps : res.ttk;
+      const bw = Math.max(4, xOf(val) - m.l);
+      const isSel = set.id === selectedSetId;
+      const lbl = el("text", {
+        x: m.l - 8, y: y + bh / 2 + 4, fill: isSel ? "#ffd166" : "#cbd5e1",
+        "font-size": 11.2, "text-anchor": "end", "font-weight": isSel ? 800 : 500, style: "cursor:pointer"
+      }, svg);
+      lbl.textContent = set.name;
+      const bar = el("rect", {
+        x: m.l, y, width: bw, height: bh, rx: 3.5,
+        fill: set.color, opacity: isSel ? 1 : 0.78,
+        stroke: isSel ? "#fff" : "none", "stroke-width": 1.3, style: "cursor:pointer"
+      }, svg);
+      const vt = el("text", {
+        x: m.l + bw + 6, y: y + bh / 2 + 4, fill: isSel ? "#fff" : "#94a3b8",
+        "font-size": 10.5, "font-family": "var(--mono)", "font-weight": isSel ? 700 : 500
+      }, svg);
+      vt.textContent = chartMetric === "dps" ? `${fmtB(val)}/s` : `${val.toFixed(1)}s`;
+
+      const handler = e => showTip(e, `${set.name} vs ${boss.name}`, [
+        `Eff DPS: <strong>${fmtB(res.effDps)}/s</strong>`,
+        `TTK: <strong>${res.ttk.toFixed(1)}s</strong>${boss.timerSec ? (res.ttk <= boss.timerSec ? " (PASS)" : " (FAIL)") : ""}`,
+        `Phá khiên: ${res.shieldSec.toFixed(1)}s (${res.totalShieldHits} tầng)`,
+        `Hit cuối: ${fmtB(res.normalHitFinal)}${res.saturated ? " · <span style='color:#fda4af'>CAP!</span>" : ""}`
+      ]);
+      [bar, lbl].forEach(node => {
+        node.addEventListener("mouseenter", handler);
+        node.addEventListener("mousemove", moveTip);
+        node.addEventListener("mouseleave", hideTip);
+        node.addEventListener("click", () => {
+          selectedSetId = set.id;
+          $("selSetDropdown").value = selectedSetId;
+          renderAllDps();
+        });
+      });
+    });
+  }
+
+  function renderAllDps() {
+    const bld = readBuild();
+    $("lblBaseDmg").textContent = fmtB(bld.baseDmg);
+    $("lblCrit").textContent = bld.critPct + "%";
+    $("lblSdcm").textContent = bld.sdcmPct + "%";
+    $("lblHps").textContent = bld.hps.toFixed(1) + "/s";
+    $("lblAsc").textContent = `CS${bld.ascTier} (+${bld.ascTier * 2}%)`;
+    $("lblCodex").textContent = `+${bld.codexPct}%`;
+    $("lblPet").textContent = `+${bld.petPct}%`;
+
+    const boss = BOSSES.find(b => b.id === selectedBossId);
+    const resultsList = SKH_SETS.map(set => ({ set, res: simulate(set, boss, bld) }));
+    const resultsMap = {};
+    resultsList.forEach(x => { resultsMap[x.set.id] = x.res; });
+
+    const selSet = SKH_SETS.find(s => s.id === selectedSetId);
+    const selRes = resultsMap[selectedSetId];
+    const thd5Res = resultsMap["thd_5p"];
+    const advPct = ((thd5Res.effDps / selRes.effDps) - 1) * 100;
+
+    $("bossMetaLine").textContent = boss.src;
+    $("kpiSelDps").textContent = fmtB(selRes.effDps) + "/s";
+    $("kpiSelName").textContent = `${selSet.name} · ${bld.mode === "party4" ? "Party 4" : "Solo"}`;
+    $("kpiSelTtk").textContent = selRes.ttk.toFixed(1) + "s";
+    $("kpiSelTimer").textContent = boss.timerSec ? (selRes.ttk <= boss.timerSec ? `PASS timer ${boss.timerSec}s` : `FAIL timer ${boss.timerSec}s!`) : `HP: ${fmtB(selRes.hpTarget)}`;
+    $("kpiSelShield").textContent = selRes.totalShieldHits > 0 ? selRes.shieldSec.toFixed(1) + "s" : "Không khiên";
+    $("kpiSelShieldSub").textContent = selRes.totalShieldHits > 0 ? `${selRes.totalShieldHits} tầng · ${selSet.shieldStacksPerHit} tầng/hit` : (boss.uiHalfDodge ? "Gogeta dùng UI Dodge" : "Chỉ HP thuần");
+    $("kpiThdAdv").textContent = selectedSetId === "thd_5p" ? "Đỉnh #1" : `+${advPct.toFixed(1)}%`;
+    $("kpiThdAdvSub").textContent = selectedSetId === "thd_5p" ? `Nhanh hơn 4p +${(((thd5Res.effDps / resultsMap["thd_4p"].effDps) - 1) * 100).toFixed(1)}%` : `THD 5p: ${thd5Res.ttk.toFixed(1)}s vs ${selRes.ttk.toFixed(1)}s`;
+    $("kpiCapStatus").textContent = selRes.saturated ? "SATURATED!" : (boss.rawCap ? "Dưới Cap" : "Không Cap");
+    $("kpiCapStatus").style.color = selRes.saturated ? "#fda4af" : "var(--emerald)";
+    $("kpiCapSub").textContent = boss.rawCap ? `Cap ${fmtB(boss.rawCap)} · Pre-cap ${fmtB(selRes.postDef)}` : "Boss không giới hạn hit";
+
+    const capBox = $("capWarnBox");
+    if (selRes.saturated) {
+      capBox.innerHTML = `<div class="alert danger"><strong>⚠ Cảnh báo Raw Cap Saturation:</strong> Sát thương sau DEF (${fmtB(selRes.postDef)}) vượt trần <code>MAX_RAW_DAMAGE = ${fmtB(boss.rawCap)}</code> của ${boss.name}. <strong>Chỉ <code>THD 5p (×1.35)</code> vượt được trần này!</strong></div>`;
+    } else if (boss.timerSec && selRes.ttk > boss.timerSec) {
+      capBox.innerHTML = `<div class="alert danger"><strong>⚠ Vượt Timer ${boss.timerSec}s:</strong> ${selSet.name} cần <strong>${selRes.ttk.toFixed(1)}s</strong> để hạ ${boss.name} (chế độ ${bld.mode}). Hãy nâng hits/s, bật Party 4, hoặc chuyển sang <code>THD 5p</code>.</div>`;
+    } else {
+      capBox.innerHTML = "";
+    }
+
+    // Pipeline Breakdown
+    $("pipeSetName").textContent = selSet.name;
+    $("pipeSourceLine").textContent = `Nguồn: ${selSet.src} · Boss: ${boss.name}`;
+    $("pipeGrid").innerHTML = [
+      ["1. Base Hit", fmtB(bld.baseDmg), `Crit ${selRes.totalCrit}% · SDCM ${selRes.totalSdcm + selRes.totalTlDameCrit}%`],
+      ["2. × Crit/Set", fmtB(selRes.rawPreDef), `×${selRes.critMult.toFixed(2)} crit · +${selSet.skillMultPct}% skill`],
+      ["3. Sau Boss DEF", fmtB(selRes.postDef), `DEF -${boss.defPct}% · Né -${selRes.effDodge}%`],
+      ["4. Sau Raw Cap", fmtB(selRes.postCap), selRes.saturated ? `Bị cắt ở ${fmtB(boss.rawCap)}` : "Không bị cắt"],
+      ["5. × THD 5p", fmtB(selRes.normalHitFinal), selSet.finalMult > 1 ? "×1.35 sau Cap!" : "×1.00"],
+      ["6. Eff DPS / TTK", fmtB(selRes.effDps) + "/s", `${selRes.ttk.toFixed(1)}s (${selRes.landedHps.toFixed(2)} hit/s)`]
+    ].map(([l, v, s]) => `<div class="pstep"><div class="lbl">${l}</div><div class="val">${v}</div><div class="sub">${s}</div></div>`).join("");
+
+    renderDpsChart(boss, resultsList);
+    renderSetsGrid(resultsMap);
+  }
+
+  // ==================== TAB 2: BEFORE VS AFTER FIXES ====================
+  const SKH_FIXES = [
+    { name: "Picolo (5p) — Makankosappo", oldVal: 1.50, newVal: 2.00, unit: "×", detail: "Sửa công thức cũ nhân 3/2 (1.5×) → 2× chuẩn mô tả.", src: "NPoint.java:1513-1515" },
+    { name: "Thần Vũ Trụ Kaio (2p) — Crit", oldVal: 10.0, newVal: 15.0, unit: "%", detail: "Sửa lỗi 10/100 cũ → cộng thẳng +15% tỷ lệ chí mạng.", src: "NPoint.java:1305-1307" },
+    { name: "Cađic M (3–5p) — HP Max & Tầm bom", oldVal: 0.0, newVal: 20.0, unit: "%", detail: "Sửa điều kiện == 2 thành >= 2 để không mất buff khi mặc 3–5 món.", src: "NPoint.java:794 · SkillService.java:745" },
+    { name: "Gohan (5p) — Tỷ lệ rơi SKH (float)", oldVal: 4.0, newVal: 4.5, unit: "/10K", detail: "Vá (int) truncation ở Mob.java:930 (Cỏ 4 lá + Gohan 5p: 4 → 4.5, +12.5% drop!).", src: "Mob.java:930 · NPoint.java:1145" },
+    { name: "Thên Xin Hăng / Kirin — Hết đảo nhầm", oldVal: 1.0, newVal: 2.0, unit: "×", detail: "Đúng thiết kế: TXH 5p = 2× TDHS choáng; Kirin 5p = 2× Quả Cầu Kênh Khi.", src: "SkillService.java:605 · NPoint.java:1536" }
+  ];
+
+  function renderFixes() {
+    const wrap = $("fixChart");
+    wrap.innerHTML = "";
+    const W = 1040, H = 260, m = { l: 215, r: 70, t: 20, b: 30 };
+    const pw = W - m.l - m.r, ph = H - m.t - m.b;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, wrap);
+    const rowH = ph / SKH_FIXES.length;
+
+    SKH_FIXES.forEach((f, i) => {
+      const y = m.t + i * rowH + 6;
+      const gainPct = f.oldVal === 0 ? 100 : ((f.newVal - f.oldVal) / f.oldVal) * 100;
+      const lbl = el("text", { x: m.l - 10, y: y + 17, fill: "#e2e8f0", "font-size": 12, "text-anchor": "end", "font-weight": 600 }, svg);
+      lbl.textContent = f.name;
+      if (fixMode === "gain") {
+        const bw = (Math.min(gainPct, 120) / 120) * pw;
+        el("rect", { x: m.l, y: y + 4, width: bw, height: 18, rx: 4, fill: "#34d399" }, svg);
+        const vt = el("text", { x: m.l + bw + 8, y: y + 17, fill: "#6ee7b7", "font-size": 11.5, "font-family": "var(--mono)", "font-weight": 700 }, svg);
+        vt.textContent = f.oldVal === 0 ? "Mở khóa mới (+20% HP)" : `+${gainPct.toFixed(1)}%`;
+      } else {
+        const maxR = Math.max(f.oldVal, f.newVal, 0.1) * 1.15;
+        const wOld = (f.oldVal / maxR) * pw;
+        const wNew = (f.newVal / maxR) * pw;
+        el("rect", { x: m.l, y, width: Math.max(3, wOld), height: 11, rx: 3, fill: "#f43f5e", opacity: 0.8 }, svg);
+        el("rect", { x: m.l, y: y + 13, width: Math.max(3, wNew), height: 11, rx: 3, fill: "#34d399" }, svg);
+        const v1 = el("text", { x: m.l + wOld + 6, y: y + 9, fill: "#fda4af", "font-size": 10.2, "font-family": "var(--mono)" }, svg);
+        v1.textContent = `Cũ: ${f.oldVal}${f.unit}`;
+        const v2 = el("text", { x: m.l + wNew + 6, y: y + 22, fill: "#6ee7b7", "font-size": 10.2, "font-family": "var(--mono)", "font-weight": 700 }, svg);
+        v2.textContent = `Mới: ${f.newVal}${f.unit}`;
+      }
+    });
+
+    $("fixTable").innerHTML = `
+      <thead><tr><th>Bộ SKH &amp; Lỗi</th><th class="num">Trước vá</th><th class="num">Sau vá</th><th class="num">Chênh lệch</th><th>Chi tiết &amp; Dòng code</th></tr></thead>
+      <tbody>${SKH_FIXES.map(f => {
+        const g = f.oldVal === 0 ? "Khôi phục" : `+${(((f.newVal - f.oldVal) / f.oldVal) * 100).toFixed(1)}%`;
+        return `<tr>
+          <td><strong>${f.name}</strong></td>
+          <td class="num bad-txt">${f.oldVal}${f.unit}</td>
+          <td class="num good-txt">${f.newVal}${f.unit}</td>
+          <td class="num warn-txt">${g}</td>
+          <td>${f.detail} <span class="mono" style="color:var(--sky);font-size:11px;">(${f.src})</span></td>
+        </tr>`;
+      }).join("")}</tbody>`;
+  }
+
+  // ==================== TAB 3: PVP BALANCE PREVIEW ====================
+  function renderPvp() {
+    const enemyHp = Number($("slPvpHp").value);
+    const pvpHitCap = enemyHp * 0.25;
+    $("lblPvpHp").textContent = fmtB(enemyHp) + " HP";
+    $("pvpHitCapLbl").textContent = fmtB(pvpHitCap);
+
+    const bld = readBuild();
+    const sets = SKH_SETS.filter(s => ["thd_5p", "thd_4p", "kakarot_5p", "songoku_5p", "nail_5p", "octieu_5p", "picolo_5p", "kaio_5p"].includes(s.id));
+
+    const rows = sets.map(s => {
+      // Open World single crit burst hit
+      const owCritDmg = bld.baseDmg * 2 * (1 + (bld.sdcmPct + s.addSdcm + s.addTlDameCrit) / 100) * (1 + s.skillMultPct / 100) * s.finalMult;
+      // Siêu Hạng 2.0: 50% cap on THD crit-dmg bonus & 25% hpMax single-hit cap
+      const pvpCritBonus = Math.min(s.addSdcm + s.addTlDameCrit, s.id.startsWith("thd_") ? 25 : 999); // 50% of THD bonus
+      const pvpRaw = bld.baseDmg * 2 * (1 + (bld.sdcmPct + pvpCritBonus) / 100) * (1 + s.skillMultPct / 100) * (s.finalMult > 1 ? 1.175 : 1.0);
+      const pvpCapped = Math.min(pvpRaw, pvpHitCap);
+      return {
+        set: s,
+        owHit: owCritDmg,
+        owHtk: Math.ceil(enemyHp / Math.max(1, owCritDmg)),
+        pvpHit: pvpCapped,
+        pvpHtk: Math.ceil(enemyHp / Math.max(1, pvpCapped)),
+        capped: pvpRaw > pvpHitCap
+      };
+    });
+
+    const wrap = $("pvpChart");
+    wrap.innerHTML = "";
+    const W = 1040, H = 290, m = { l: 162, r: 66, t: 20, b: 30 };
+    const pw = W - m.l - m.r, ph = H - m.t - m.b;
+    const maxV = Math.max(...rows.map(r => pvpMode === "s2" ? r.pvpHit : Math.max(r.owHit, r.pvpHit)), pvpHitCap * 1.1) * 1.06;
+    const xOf = v => m.l + (v / maxV) * pw;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, wrap);
+
+    const cx = xOf(pvpHitCap);
+    el("line", { x1: cx, y1: m.t, x2: cx, y2: m.t + ph, stroke: "#34d399", "stroke-width": 1.6, "stroke-dasharray": "5 4" }, svg);
+    const cl = el("text", { x: cx + 4, y: m.t + 10, fill: "#6ee7b7", "font-size": 10, "font-weight": 700, "font-family": "var(--mono)" }, svg);
+    cl.textContent = `Cap 25% HP = ${fmtB(pvpHitCap)}`;
+
+    const rowH = ph / rows.length;
+    rows.forEach((r, i) => {
+      const y = m.t + i * rowH + 4;
+      const lbl = el("text", { x: m.l - 8, y: y + 14, fill: "#e2e8f0", "font-size": 11.5, "text-anchor": "end", "font-weight": 600 }, svg);
+      lbl.textContent = r.set.name;
+      if (pvpMode === "compare") {
+        const w1 = xOf(r.owHit) - m.l;
+        const w2 = xOf(r.pvpHit) - m.l;
+        el("rect", { x: m.l, y, width: w1, height: 10, rx: 3, fill: "#f43f5e", opacity: 0.78 }, svg);
+        el("rect", { x: m.l, y: y + 12, width: w2, height: 10, rx: 3, fill: "#34d399" }, svg);
+        const t1 = el("text", { x: m.l + w1 + 5, y: y + 8.5, fill: "#fda4af", "font-size": 9.8, "font-family": "var(--mono)" }, svg);
+        t1.textContent = `${fmtB(r.owHit)} (${r.owHtk} hit)`;
+        const t2 = el("text", { x: m.l + w2 + 5, y: y + 20.5, fill: "#6ee7b7", "font-size": 9.8, "font-family": "var(--mono)", "font-weight": 700 }, svg);
+        t2.textContent = `${fmtB(r.pvpHit)} (${r.pvpHtk} hit)`;
+      } else {
+        const val = pvpMode === "open" ? r.owHit : r.pvpHit;
+        const htk = pvpMode === "open" ? r.owHtk : r.pvpHtk;
+        const col = pvpMode === "open" ? "#f43f5e" : "#34d399";
+        const w = xOf(val) - m.l;
+        el("rect", { x: m.l, y: y + 3, width: w, height: 16, rx: 3.5, fill: col }, svg);
+        const t = el("text", { x: m.l + w + 6, y: y + 15, fill: "#fff", "font-size": 10.5, "font-family": "var(--mono)" }, svg);
+        t.textContent = `${fmtB(val)} (${htk} hit)`;
+      }
+    });
+
+    $("pvpTable").innerHTML = `
+      <thead><tr><th>Bộ SKH (Crit Burst)</th><th class="num">Open World / hit</th><th class="num">Số hit KO</th><th class="num">Siêu Hạng 2.0 / hit</th><th class="num">Số hit KO (SH 2.0)</th><th class="num">Trạng thái</th></tr></thead>
+      <tbody>${rows.map(r => `<tr>
+        <td><strong>${r.set.name}</strong></td>
+        <td class="num bad-txt">${fmtB(r.owHit)}</td>
+        <td class="num">${r.owHtk} hit</td>
+        <td class="num good-txt">${fmtB(r.pvpHit)}</td>
+        <td class="num">${r.pvpHtk} hit</td>
+        <td class="num">${r.capped ? `<span class="badge p-warn">CAP 25% HP</span>` : `<span class="badge p-namek">Trong trần</span>`}</td>
+      </tr>`).join("")}</tbody>`;
+  }
+
+  // ==================== WIRE EVENTS ====================
+  document.querySelectorAll(".tab").forEach(tab => {
+    tab.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+      document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+      tab.classList.add("active");
+      $("panel-" + tab.dataset.tab).classList.add("active");
+      if (tab.dataset.tab === "fixes") renderFixes();
+      if (tab.dataset.tab === "pvp") renderPvp();
+    });
+  });
+
+  ["slBaseDmg","slCrit","slSdcm","slHps","slAsc","slCodex","slPet"].forEach(id => {
+    $(id).addEventListener("input", () => { renderAllDps(); renderPvp(); });
+  });
+  $("selSetDropdown").addEventListener("change", e => { selectedSetId = e.target.value; renderAllDps(); });
+  $("modeSeg").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    $("modeSeg").querySelectorAll("button").forEach(x => x.classList.remove("active"));
+    b.classList.add("active"); targetMode = b.dataset.mode; renderAllDps();
+  }));
+  $("chartMetricSeg").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    $("chartMetricSeg").querySelectorAll("button").forEach(x => x.classList.remove("active"));
+    b.classList.add("active"); chartMetric = b.dataset.cm; renderAllDps();
+  }));
+  $("planetFilterSeg").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    $("planetFilterSeg").querySelectorAll("button").forEach(x => x.classList.remove("active"));
+    b.classList.add("active"); planetFilter = b.dataset.pl; renderAllDps();
+  }));
+  $("resetBuildBtn").addEventListener("click", () => {
+    $("slBaseDmg").value = 2200000; $("slCrit").value = 40; $("slSdcm").value = 20;
+    $("slHps").value = 2.0; $("slAsc").value = 0; $("slCodex").value = 0; $("slPet").value = 0;
+    renderAllDps(); renderPvp();
+  });
+  $("fixModeSeg").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    $("fixModeSeg").querySelectorAll("button").forEach(x => x.classList.remove("active"));
+    b.classList.add("active"); fixMode = b.dataset.fm; renderFixes();
+  }));
+  $("pvpToggleSeg").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    $("pvpToggleSeg").querySelectorAll("button").forEach(x => x.classList.remove("active"));
+    b.classList.add("active"); pvpMode = b.dataset.pvp; renderPvp();
+  }));
+  $("slPvpHp").addEventListener("input", renderPvp);
+
+  // Init
+  populateDropdownAndBosses();
+  renderAllDps();
+  renderFixes();
+  renderPvp();
+})();
+</script>
+</body>
+</html>

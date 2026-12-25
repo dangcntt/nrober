@@ -849,6 +849,42 @@ public final class WebAdminCodec {
                 "Tự Động Đồng Bộ Bài Viết Sự Kiện",
                 "Cho phép EventEngineV2 tự ẩn/hiện & ghim bài hướng dẫn từ event_definitions.forum_post_id (bảo vệ #123–#128)",
                 "Sprint 7", "FEATURE"});
+        defs.put("FEATURE_BLACK_MARKET", new String[]{
+                "Chợ Đen Cuối Tuần (Black Market)",
+                "Mở cửa Thứ 6 (18:00) → Chủ Nhật (23:59) với tồn kho giới hạn, hỗ trợ Vàng thô, Thỏi vàng, Ngọc xanh & Hồng ngọc (opt 30)",
+                "Sprint 8", "FEATURE"});
+        defs.put("FEATURE_ASCENSION", new String[]{
+                "Chuyển Sinh CS1–CS5 & Bảng Thiên Phú",
+                "Cho phép người chơi đạt 120B SM chuyển sinh CS1–CS5 theo lịch S2b (5/12/25/45/75B vàng thô), nhận 20 điểm Thiên Phú & huy hiệu #28",
+                "Sprint 8", "FEATURE"});
+        defs.put("FEATURE_PET_2_0", new String[]{
+                "Đệ Tử 2.0 (Tiến Hóa, Duyên Phận & Ô 7–8)",
+                "Mở 3 bậc tiến hóa (40/100/200 TV), mở ô trang bị 7–8 (1924–1929), duyên phận Lv1–10 (cap 500/ngày) & thức tỉnh chiêu 5",
+                "Sprint 8", "FEATURE"});
+        defs.put("FEATURE_NEWBIE_7DAY", new String[]{
+                "Hành Trình Tân Thủ 7 Ngày",
+                "Mở chuỗi điểm danh & mốc sức mạnh D1–D7 đến 15B SM (0 TV 457, khóa opt 30, giới hạn 3 acc/IP/30 ngày, huy hiệu #35)",
+                "Sprint 9", "FEATURE"});
+        defs.put("FEATURE_MENTOR_SYSTEM", new String[]{
+                "Hệ Thống Sư Đồ",
+                "Sư phụ >= 15B SM dẫn dắt đệ tử < 1.5B SM, nhiệm vụ tuần & thưởng tốt nghiệp (1982–1983, huy hiệu #36, chống tự nhận đệ tử)",
+                "Sprint 9", "FEATURE"});
+        defs.put("FEATURE_VIP_MILESTONES", new String[]{
+                "Mốc VIP Hào Quang Phi-P2W",
+                "Mở 6 mốc tích lũy 100K → 5M VND tập trung ngoại trang, mở túi (<=120 ô) & tự nhặt (1984–1988, huy hiệu #37–#40, 0 TV)",
+                "Sprint 9", "FEATURE"});
+        defs.put("FEATURE_GIFTCODE_CAMPAIGN", new String[]{
+                "GiftCode Chiến Dịch & Cohort",
+                "Kích hoạt hệ thống giftcode theo chiến dịch, nhóm đối tượng (NEWBIE/COMEBACK/EVENT/KOL), giới hạn IP & kiểm duyệt S2b",
+                "Sprint 9", "FEATURE"});
+        defs.put("FEATURE_CRAFTING_2_0", new String[]{
+                "Chế Tạo 2.0 (Bảo Hiểm & Nâng Cấp)",
+                "Mở tính năng chế tạo nâng cao có bảo hiểm pity & công thức kiểm soát nguyên liệu endgame cân bằng S2b",
+                "Sprint 9", "FEATURE"});
+        defs.put("FEATURE_TELEMETRY_BI", new String[]{
+                "Telemetry & Admin BI Rollup",
+                "Bật thu thập snapshot rollup bất đồng bộ vào 7 bảng BI (kinh tế, giữ chân, Boss theo giờ, adoption tính năng & cảnh báo)",
+                "Sprint 9", "FEATURE"});
         return defs;
     }
 
@@ -905,6 +941,15 @@ public final class WebAdminCodec {
         events.addProperty("FEATURE_EVENT_ENGINE_V2", EventManager.FEATURE_EVENT_ENGINE_V2);
         events.addProperty("FEATURE_WEEKLY_MINI_EVENTS", EventManager.FEATURE_WEEKLY_MINI_EVENTS);
         events.addProperty("FEATURE_EVENT_AUTO_POSTS", EventManager.FEATURE_EVENT_AUTO_POSTS);
+        events.addProperty("FEATURE_BLACK_MARKET", EventManager.FEATURE_BLACK_MARKET);
+        events.addProperty("FEATURE_ASCENSION", EventManager.FEATURE_ASCENSION);
+        events.addProperty("FEATURE_PET_2_0", EventManager.FEATURE_PET_2_0);
+        events.addProperty("FEATURE_NEWBIE_7DAY", EventManager.FEATURE_NEWBIE_7DAY);
+        events.addProperty("FEATURE_MENTOR_SYSTEM", EventManager.FEATURE_MENTOR_SYSTEM);
+        events.addProperty("FEATURE_VIP_MILESTONES", EventManager.FEATURE_VIP_MILESTONES);
+        events.addProperty("FEATURE_GIFTCODE_CAMPAIGN", EventManager.FEATURE_GIFTCODE_CAMPAIGN);
+        events.addProperty("FEATURE_CRAFTING_2_0", EventManager.FEATURE_CRAFTING_2_0);
+        events.addProperty("FEATURE_TELEMETRY_BI", EventManager.FEATURE_TELEMETRY_BI);
         events.addProperty("MAX_ACTIVE_MAIN_TASK", EventManager.MAX_ACTIVE_MAIN_TASK);
 
         JsonObject defsJson = new JsonObject();
@@ -1017,8 +1062,17 @@ public final class WebAdminCodec {
         EventManager.FEATURE_EVENT_ENGINE_V2 = applyFlag(incoming, defs, changes, "FEATURE_EVENT_ENGINE_V2", EventManager.FEATURE_EVENT_ENGINE_V2);
         EventManager.FEATURE_WEEKLY_MINI_EVENTS = applyFlag(incoming, defs, changes, "FEATURE_WEEKLY_MINI_EVENTS", EventManager.FEATURE_WEEKLY_MINI_EVENTS);
         EventManager.FEATURE_EVENT_AUTO_POSTS = applyFlag(incoming, defs, changes, "FEATURE_EVENT_AUTO_POSTS", EventManager.FEATURE_EVENT_AUTO_POSTS);
+        EventManager.FEATURE_BLACK_MARKET = applyFlag(incoming, defs, changes, "FEATURE_BLACK_MARKET", EventManager.FEATURE_BLACK_MARKET);
+        EventManager.FEATURE_ASCENSION = applyFlag(incoming, defs, changes, "FEATURE_ASCENSION", EventManager.FEATURE_ASCENSION);
+        EventManager.FEATURE_PET_2_0 = applyFlag(incoming, defs, changes, "FEATURE_PET_2_0", EventManager.FEATURE_PET_2_0);
+        EventManager.FEATURE_NEWBIE_7DAY = applyFlag(incoming, defs, changes, "FEATURE_NEWBIE_7DAY", EventManager.FEATURE_NEWBIE_7DAY);
+        EventManager.FEATURE_MENTOR_SYSTEM = applyFlag(incoming, defs, changes, "FEATURE_MENTOR_SYSTEM", EventManager.FEATURE_MENTOR_SYSTEM);
+        EventManager.FEATURE_VIP_MILESTONES = applyFlag(incoming, defs, changes, "FEATURE_VIP_MILESTONES", EventManager.FEATURE_VIP_MILESTONES);
+        EventManager.FEATURE_GIFTCODE_CAMPAIGN = applyFlag(incoming, defs, changes, "FEATURE_GIFTCODE_CAMPAIGN", EventManager.FEATURE_GIFTCODE_CAMPAIGN);
+        EventManager.FEATURE_CRAFTING_2_0 = applyFlag(incoming, defs, changes, "FEATURE_CRAFTING_2_0", EventManager.FEATURE_CRAFTING_2_0);
+        EventManager.FEATURE_TELEMETRY_BI = applyFlag(incoming, defs, changes, "FEATURE_TELEMETRY_BI", EventManager.FEATURE_TELEMETRY_BI);
         if (incoming != null && incoming.has("MAX_ACTIVE_MAIN_TASK")) {
-            int nextTaskCap = Math.max(28, Math.min(35, getInt(incoming, "MAX_ACTIVE_MAIN_TASK", EventManager.MAX_ACTIVE_MAIN_TASK)));
+            int nextTaskCap = Math.max(28, Math.min(45, getInt(incoming, "MAX_ACTIVE_MAIN_TASK", EventManager.MAX_ACTIVE_MAIN_TASK)));
             if (nextTaskCap != EventManager.MAX_ACTIVE_MAIN_TASK) {
                 changes.add("MAX_ACTIVE_MAIN_TASK: " + EventManager.MAX_ACTIVE_MAIN_TASK + " -> " + nextTaskCap);
                 EventManager.MAX_ACTIVE_MAIN_TASK = nextTaskCap;

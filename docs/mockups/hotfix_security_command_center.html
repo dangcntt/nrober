@@ -1,0 +1,1933 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NRO 2026 — Trung Tâm Chỉ Huy Bảo Mật &amp; Hotfix Phase 0</title>
+<style>
+  :root {
+    --bg: #070a10;
+    --panel: #0d121b;
+    --card: #121925;
+    --card-hover: #182131;
+    --surface: #1b2434;
+    --border: rgba(245, 185, 66, 0.16);
+    --border-soft: #222d40;
+    --text: #f1f5f9;
+    --text-muted: #94a3b8;
+    --text-dim: #64748b;
+    --gold: #f5b942;
+    --gold-bright: #ffd166;
+    --amber: #ff9f1c;
+    --crit: #f43f5e;
+    --high: #fb923c;
+    --med: #facc15;
+    --low: #38bdf8;
+    --ok: #34d399;
+    --violet: #a78bfa;
+    --cyan: #22d3ee;
+    --mono: 'Cascadia Code', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    --shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13.5px;
+    line-height: 1.5;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 65% 42% at 12% -6%, rgba(245, 185, 66, 0.11), transparent 62%),
+      radial-gradient(ellipse 48% 36% at 92% 4%, rgba(244, 63, 94, 0.08), transparent 58%),
+      radial-gradient(ellipse 42% 35% at 52% 102%, rgba(34, 211, 238, 0.05), transparent 60%);
+    z-index: 0;
+  }
+  .app { position: relative; z-index: 1; max-width: 1500px; margin: 0 auto; padding: 18px 20px 56px; }
+
+  /* Topbar */
+  .topbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 14px; padding: 16px 20px; margin-bottom: 16px;
+    background: linear-gradient(135deg, rgba(18, 25, 37, 0.96), rgba(13, 18, 27, 0.97));
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .orb {
+    width: 46px; height: 46px; border-radius: 50%; flex-shrink: 0;
+    background: radial-gradient(circle at 32% 28%, #ffe8a3, #f59e0b 58%, #9a3412 100%);
+    box-shadow: 0 0 24px rgba(245, 158, 11, 0.42), inset 0 -4px 8px rgba(0, 0, 0, 0.35);
+    display: grid; place-items: center; color: #3b0a02; font-weight: 900; font-size: 18px;
+  }
+  .brand h1 { font-size: 18.5px; font-weight: 800; letter-spacing: -0.015em; color: #fff; }
+  .brand h1 span { color: var(--gold); }
+  .brand p { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .top-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+  .btn {
+    cursor: pointer; border: 1px solid var(--border-soft); background: var(--surface);
+    color: var(--text); padding: 7px 12px; border-radius: 9px; font-size: 12px; font-weight: 600;
+    transition: all 0.15s ease; display: inline-flex; align-items: center; gap: 6px;
+    font-family: var(--sans);
+  }
+  .btn:hover { background: #243045; border-color: rgba(245, 185, 66, 0.45); }
+  .btn-gold {
+    background: linear-gradient(135deg, var(--gold), var(--amber));
+    color: #090c12; border-color: transparent;
+  }
+  .btn-gold:hover { filter: brightness(1.08); }
+  .btn-danger { background: rgba(244, 63, 94, 0.14); border-color: rgba(244, 63, 94, 0.36); color: #fda4af; }
+  .btn-danger:hover { background: rgba(244, 63, 94, 0.24); }
+  .btn-sm { padding: 5px 9px; font-size: 11.5px; }
+
+  /* KPI Strip */
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px; margin-bottom: 16px;
+  }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--border-soft);
+    border-radius: var(--radius); padding: 13px 15px; position: relative; overflow: hidden;
+  }
+  .kpi::after {
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: var(--accent, var(--gold));
+  }
+  .kpi-label { font-size: 10.5px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
+  .kpi-value { font-size: 24px; font-weight: 800; font-family: var(--mono); margin: 3px 0 2px; color: #fff; }
+  .kpi-sub { font-size: 11px; color: var(--text-dim); }
+  .progress-track {
+    width: 100%; height: 6px; background: #1a2333; border-radius: 99px; overflow: hidden; margin-top: 7px;
+  }
+  .progress-fill {
+    height: 100%; background: linear-gradient(90deg, var(--gold), var(--ok));
+    border-radius: 99px; transition: width 0.25s ease;
+  }
+
+  /* Overview Grid (Chart + Batch Gates) */
+  .overview-grid {
+    display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; margin-bottom: 16px;
+  }
+  .panel-card {
+    background: var(--panel); border: 1px solid var(--border-soft);
+    border-radius: var(--radius); padding: 15px 17px;
+  }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px;
+  }
+  .panel-title { font-size: 13px; font-weight: 700; color: var(--gold-bright); letter-spacing: 0.02em; text-transform: uppercase; }
+  .panel-sub { font-size: 11.5px; color: var(--text-dim); }
+  .chart-wrap { width: 100%; position: relative; }
+  .chart-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; font-size: 11.5px; color: var(--text-muted); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-right: 5px; vertical-align: -1px; }
+
+  /* Gate Cards */
+  .gate-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .gate-card {
+    background: var(--card); border: 1px solid var(--border-soft);
+    border-radius: 10px; padding: 11px 12px; cursor: pointer; transition: all 0.15s ease;
+  }
+  .gate-card:hover { background: var(--card-hover); border-color: rgba(245, 185, 66, 0.45); }
+  .gate-card.active { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(245, 185, 66, 0.35); }
+  .gate-card.gate-backlog { grid-column: span 2; }
+  .gate-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+  .gate-name { font-weight: 700; font-size: 13px; color: #fff; font-family: var(--mono); }
+  .gate-badge {
+    font-family: var(--mono); font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
+    letter-spacing: 0.04em;
+  }
+  .gate-pass { background: rgba(52, 211, 153, 0.16); color: var(--ok); border: 1px solid rgba(52, 211, 153, 0.45); }
+  .gate-locked { background: rgba(244, 63, 94, 0.15); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.4); }
+  .gate-info { background: rgba(167, 139, 250, 0.15); color: #c4b5fd; border: 1px solid rgba(167, 139, 250, 0.4); }
+  .gate-meta { font-size: 11px; color: var(--text-muted); display: flex; justify-content: space-between; }
+
+  /* Filter Bar */
+  .filter-bar {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px 14px; margin-bottom: 14px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  }
+  .filter-group { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .filter-label { font-size: 10.5px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; margin-right: 2px; }
+  select, input[type="search"], textarea {
+    background: var(--card); color: var(--text); border: 1px solid var(--border-soft);
+    border-radius: 8px; padding: 6px 10px; font-size: 12px; font-family: var(--sans);
+    outline: none; transition: border-color 0.15s;
+  }
+  select:focus, input[type="search"]:focus, textarea:focus { border-color: var(--gold); }
+  .search-wrap { flex: 1; min-width: 220px; }
+  .search-wrap input { width: 100%; }
+  .sev-pill {
+    cursor: pointer; border: 1px solid var(--border-soft); background: var(--card);
+    color: var(--text-muted); padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    transition: all 0.15s; font-family: var(--mono);
+  }
+  .sev-pill:hover { border-color: rgba(245, 185, 66, 0.4); color: #fff; }
+  .sev-pill.active { color: #090c12; border-color: transparent; background: var(--gold); }
+  .sev-pill[data-sev="CRITICAL"].active { background: var(--crit); color: #fff; }
+  .sev-pill[data-sev="HIGH"].active { background: var(--high); color: #090c12; }
+  .sev-pill[data-sev="MEDIUM"].active { background: var(--med); color: #090c12; }
+  .sev-pill[data-sev="LOW"].active { background: var(--low); color: #090c12; }
+
+  /* Table */
+  .table-panel {
+    background: var(--panel); border: 1px solid var(--border-soft);
+    border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow);
+  }
+  .table-bar {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    padding: 10px 14px; border-bottom: 1px solid var(--border-soft); background: rgba(18, 25, 37, 0.65);
+  }
+  .table-scroll { overflow-x: auto; max-height: 68vh; }
+  table { width: 100%; border-collapse: collapse; min-width: 980px; }
+  thead th {
+    position: sticky; top: 0; z-index: 2;
+    background: #101723; color: var(--gold-bright); font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.04em; text-align: left;
+    padding: 10px 11px; border-bottom: 1px solid var(--border); cursor: pointer; user-select: none;
+    white-space: nowrap;
+  }
+  thead th:hover { background: #162030; }
+  tbody tr {
+    border-bottom: 1px solid rgba(34, 45, 64, 0.72);
+    transition: background 0.12s; cursor: pointer;
+  }
+  tbody tr:hover { background: rgba(245, 185, 66, 0.06); }
+  tbody tr.is-fixed { opacity: 0.56; background: rgba(52, 211, 153, 0.04); }
+  tbody tr.is-fixed .row-summary { text-decoration: line-through; color: var(--text-muted); }
+  tbody tr.is-selected { background: rgba(245, 185, 66, 0.12); box-shadow: inset 3px 0 0 var(--gold); }
+  td { padding: 9px 11px; vertical-align: top; }
+  .mono { font-family: var(--mono); }
+  .bug-id { font-family: var(--mono); font-weight: 800; font-size: 12px; color: var(--gold-bright); white-space: nowrap; }
+  .badge {
+    display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 6px;
+    font-family: var(--mono); font-size: 10.5px; font-weight: 700; white-space: nowrap;
+  }
+  .b-CRITICAL { background: rgba(244, 63, 94, 0.16); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.4); }
+  .b-HIGH { background: rgba(251, 146, 60, 0.16); color: #fdba74; border: 1px solid rgba(251, 146, 60, 0.4); }
+  .b-MEDIUM { background: rgba(250, 204, 21, 0.14); color: #fde047; border: 1px solid rgba(250, 204, 21, 0.35); }
+  .b-LOW { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
+  .b-batch { background: rgba(245, 185, 66, 0.12); color: var(--gold); border: 1px solid rgba(245, 185, 66, 0.3); }
+  .b-layer { background: rgba(167, 139, 250, 0.13); color: #c4b5fd; border: 1px solid rgba(167, 139, 250, 0.3); }
+  .b-src { background: rgba(34, 211, 238, 0.1); color: #67e8f9; border: 1px solid rgba(34, 211, 238, 0.25); }
+  .file-loc { font-family: var(--mono); font-size: 11px; color: #cbd5e1; word-break: break-word; max-width: 260px; }
+  .row-summary { font-size: 12.5px; color: var(--text); max-width: 420px; }
+  .row-cat { font-size: 10.5px; color: var(--text-dim); margin-top: 2px; }
+  .chk {
+    width: 17px; height: 17px; accent-color: var(--ok); cursor: pointer; vertical-align: middle;
+  }
+
+  /* Inspector Drawer */
+  .drawer-backdrop {
+    position: fixed; inset: 0; background: rgba(3, 6, 12, 0.68); backdrop-filter: blur(2px);
+    z-index: 90; opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+  }
+  .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
+  .drawer {
+    position: fixed; top: 0; right: 0; bottom: 0; width: min(620px, 95vw);
+    background: #0c111a; border-left: 1px solid var(--border);
+    box-shadow: -16px 0 48px rgba(0, 0, 0, 0.72);
+    z-index: 100; transform: translateX(100%); transition: transform 0.22s ease;
+    display: flex; flex-direction: column;
+  }
+  .drawer.open { transform: translateX(0); }
+  .drawer-head {
+    padding: 16px 20px; border-bottom: 1px solid var(--border-soft);
+    background: linear-gradient(135deg, #131b29, #0e141f);
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  }
+  .drawer-id { font-family: var(--mono); font-size: 18px; font-weight: 800; color: var(--gold); }
+  .drawer-title { font-size: 14px; font-weight: 600; color: #fff; margin-top: 4px; }
+  .drawer-body { padding: 18px 20px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 14px; }
+  .drawer-section {
+    background: var(--card); border: 1px solid var(--border-soft); border-radius: 10px; padding: 12px 14px;
+  }
+  .drawer-section h4 {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--gold-bright);
+    margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;
+  }
+  .drawer-section p { font-size: 12.5px; color: #e2e8f0; line-height: 1.55; }
+  pre.code {
+    background: #06090f; border: 1px solid #1f2a3d; border-radius: 8px;
+    padding: 11px 12px; font-family: var(--mono); font-size: 11.5px; color: #d1fae5;
+    overflow-x: auto; white-space: pre-wrap; word-break: break-word; line-height: 1.48;
+  }
+  .drawer-foot {
+    padding: 13px 20px; border-top: 1px solid var(--border-soft); background: #0e141f;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  }
+  .toggle-fix {
+    display: inline-flex; align-items: center; gap: 9px; cursor: pointer;
+    font-size: 13px; font-weight: 700; color: #fff;
+  }
+  .nav-group { display: flex; gap: 6px; }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(16px);
+    background: #141e2e; border: 1px solid var(--gold); color: #fff;
+    padding: 9px 16px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+    box-shadow: var(--shadow); z-index: 200; opacity: 0; pointer-events: none;
+    transition: all 0.2s ease;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Tooltip */
+  .svg-tip {
+    position: fixed; pointer-events: none; z-index: 150;
+    background: #0b1019; border: 1px solid var(--gold); border-radius: 8px;
+    padding: 7px 10px; font-size: 11.5px; color: #fff; box-shadow: var(--shadow);
+    display: none; font-family: var(--mono);
+  }
+
+  .empty-state { padding: 40px 20px; text-align: center; color: var(--text-muted); }
+  .footer-note { margin-top: 14px; font-size: 11.5px; color: var(--text-dim); text-align: center; }
+
+  @media (max-width: 1180px) {
+    .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .overview-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 680px) {
+    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .gate-grid { grid-template-columns: 1fr; }
+    .gate-card.gate-backlog { grid-column: span 1; }
+  }
+
+  /* === Research Portal Quick-Switcher Bar === */
+  .portal-switcher {
+    position: relative;
+    z-index: 40;
+    height: 36px;
+    background: rgba(7, 10, 16, 0.94);
+    border-bottom: 1px solid rgba(245, 185, 66, 0.22);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  .portal-switcher-inner {
+    max-width: 1520px;
+    height: 100%;
+    margin: 0 auto;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+  }
+  .portal-switcher-inner::-webkit-scrollbar { display: none; }
+  .portal-switcher-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #f5b942;
+    padding-right: 10px;
+    margin-right: 4px;
+    border-right: 1px solid rgba(245, 185, 66, 0.24);
+    flex-shrink: 0;
+    user-select: none;
+  }
+  .portal-switcher-brand .ps-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #ffd166, #ff9f1c);
+    box-shadow: 0 0 8px rgba(255, 159, 28, 0.65);
+    flex-shrink: 0;
+  }
+  .portal-switcher a.ps-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    color: #9aa7bf;
+    text-decoration: none;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1;
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    flex-shrink: 0;
+  }
+  .portal-switcher a.ps-link:hover {
+    color: #f1f5fb;
+    background: rgba(245, 185, 66, 0.10);
+    border-color: rgba(245, 185, 66, 0.28);
+  }
+  .portal-switcher a.ps-link.active {
+    color: #161002;
+    background: linear-gradient(135deg, #ffd166, #f5b942);
+    border-color: rgba(255, 209, 102, 0.85);
+    box-shadow: 0 0 10px rgba(245, 185, 66, 0.35);
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+<nav class="portal-switcher" aria-label="NRO 2026 Research Portal Quick-Switcher">
+  <div class="portal-switcher-inner">
+    <span class="portal-switcher-brand"><span class="ps-dot"></span>NRO 2026 Suite</span>
+    <a class="ps-link" href="research_hub_portal.html"><span>🏠</span><span>Hub</span></a>
+    <a class="ps-link" href="feature_roadmap_studio.html"><span>🗺️</span><span>Roadmap Studio</span></a>
+    <a class="ps-link" href="economy_tower_balancer.html"><span>⚡</span><span>Economy &amp; Tower</span></a>
+    <a class="ps-link" href="combat_skh_dps_simulator.html"><span>⚔</span><span>Combat DPS</span></a>
+    <a class="ps-link" href="liveops_event_builder_studio.html"><span>📅</span><span>LiveOps Events</span></a>
+    <a class="ps-link active" href="hotfix_security_command_center.html" aria-current="page"><span>🛡️</span><span>Hotfix &amp; Security</span></a>
+    <a class="ps-link" href="world_map_boss_codex_atlas.html"><span>🌍</span><span>World Map &amp; Boss</span></a>
+    <a class="ps-link" href="admin_bi_telemetry_dashboard.html"><span>📊</span><span>Admin BI</span></a>
+  </div>
+</nav>
+<div class="app">
+  <!-- Header -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="orb">0P</div>
+      <div>
+        <h1>NRO 2026 — <span>Trung Tâm Chỉ Huy Bảo Mật</span> &amp; Hotfix Phase 0</h1>
+        <p>Danh mục kiểm toán đầy đủ: TD-01..40 · SEC-01..30 · W12 (12) · PERF-01..11 · Waves 8–14 (DATA/BAL/MON/OPS/WIRE/WEB-UX: 17) — 110 mục, 100% Offline</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn" id="btnExportMd" type="button">⬇ Xuất Markdown (Còn lại)</button>
+      <button class="btn" id="btnExportJson" type="button">⬇ Xuất JSON</button>
+      <button class="btn btn-danger" id="btnReset" type="button">↺ Đặt lại tiến độ</button>
+    </div>
+  </header>
+
+  <!-- Live KPI Strip -->
+  <section class="kpi-grid" aria-label="Chỉ số tổng quan">
+    <div class="kpi" style="--accent: var(--gold);">
+      <div class="kpi-label">Tổng mục kiểm toán</div>
+      <div class="kpi-value" id="kpiTotal">0</div>
+      <div class="kpi-sub" id="kpiBreakdown">Đang tính...</div>
+    </div>
+    <div class="kpi" style="--accent: var(--crit);">
+      <div class="kpi-label">CRITICAL (Còn / Tổng)</div>
+      <div class="kpi-value" id="kpiCrit" style="color:#fda4af;">0</div>
+      <div class="kpi-sub">Blocker tiền tệ / bảo mật / sập server</div>
+    </div>
+    <div class="kpi" style="--accent: var(--high);">
+      <div class="kpi-label">HIGH (Còn / Tổng)</div>
+      <div class="kpi-value" id="kpiHigh" style="color:#fdba74;">0</div>
+      <div class="kpi-sub">Race, leak JDBC, desync &amp; tràn số</div>
+    </div>
+    <div class="kpi" style="--accent: var(--med);">
+      <div class="kpi-label">MEDIUM (Còn / Tổng)</div>
+      <div class="kpi-value" id="kpiMed" style="color:#fde047;">0</div>
+      <div class="kpi-sub">Logic, tooltip, bounds &amp; GC</div>
+    </div>
+    <div class="kpi" style="--accent: var(--low);">
+      <div class="kpi-label">LOW (Còn / Tổng)</div>
+      <div class="kpi-value" id="kpiLow" style="color:#7dd3fc;">0</div>
+      <div class="kpi-sub">Tech debt, hygiene &amp; thứ tự packet</div>
+    </div>
+    <div class="kpi" style="--accent: var(--ok);">
+      <div class="kpi-label">Tiến độ đã vá</div>
+      <div class="kpi-value" id="kpiPct" style="color:var(--ok);">0%</div>
+      <div class="kpi-sub" id="kpiPatchedCount">0 / 0 đã hoàn tất</div>
+      <div class="progress-track"><div class="progress-fill" id="kpiBar" style="width:0%"></div></div>
+    </div>
+  </section>
+
+  <!-- Overview: SVG Stacked Bar + Batch Readiness Gates -->
+  <section class="overview-grid">
+    <div class="panel-card">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">Phân Bố Mức Độ Theo Batch (SVG Trực Tiếp)</div>
+          <div class="panel-sub">Nhấn vào cột Batch để lọc bảng bên dưới</div>
+        </div>
+        <div class="filter-group">
+          <button class="btn btn-sm" id="btnChartMode" type="button">Chế độ: Còn lại</button>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <svg id="batchChart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 230" width="100%" height="230" role="img" aria-label="Biểu đồ cột chồng mức độ lỗi theo Batch"></svg>
+      </div>
+      <div class="chart-legend">
+        <span><i class="legend-dot" style="background:var(--crit)"></i>CRITICAL</span>
+        <span><i class="legend-dot" style="background:var(--high)"></i>HIGH</span>
+        <span><i class="legend-dot" style="background:var(--med)"></i>MEDIUM</span>
+        <span><i class="legend-dot" style="background:var(--low)"></i>LOW</span>
+        <span style="margin-left:auto;color:var(--text-dim);">Cổng Phase 0 = Batch 0A + 0B + 0C + 0D PASS</span>
+      </div>
+    </div>
+
+    <div class="panel-card">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">Cổng Sẵn Sàng Batch (Readiness Gate)</div>
+          <div class="panel-sub">Tự động mở PASS khi 100% mục trong Batch đã vá</div>
+        </div>
+        <span class="gate-badge gate-locked" id="overallPhaseGate">PHASE 0: LOCKED</span>
+      </div>
+      <div class="gate-grid" id="gateGrid"></div>
+    </div>
+  </section>
+
+  <!-- Multi-Filter Bar -->
+  <section class="filter-bar" aria-label="Bộ lọc lỗi">
+    <div class="filter-group">
+      <span class="filter-label">Mức độ</span>
+      <button class="sev-pill active" data-sev="ALL" type="button">Tất cả</button>
+      <button class="sev-pill" data-sev="CRITICAL" type="button">CRITICAL</button>
+      <button class="sev-pill" data-sev="HIGH" type="button">HIGH</button>
+      <button class="sev-pill" data-sev="MEDIUM" type="button">MEDIUM</button>
+      <button class="sev-pill" data-sev="LOW" type="button">LOW</button>
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">Batch</span>
+      <select id="fBatch" aria-label="Lọc theo Batch">
+        <option value="ALL">Tất cả Batch</option>
+        <option value="0A">Batch 0A — Dupe/Exploit</option>
+        <option value="0B">Batch 0B — Stability/Auth</option>
+        <option value="0C">Batch 0C — Web/Bridge/Forum</option>
+        <option value="0D">Batch 0D — Math/DB/Asset</option>
+        <option value="Backlog">Backlog — S6+ / Perf</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">Tầng</span>
+      <select id="fLayer" aria-label="Lọc theo tầng kỹ thuật">
+        <option value="ALL">Tất cả Tầng</option>
+        <option value="Java">Java</option>
+        <option value="Web PHP">Web PHP</option>
+        <option value="SQL">SQL</option>
+        <option value="Config">Config</option>
+        <option value="Perf">Perf</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">Nguồn</span>
+      <select id="fSource" aria-label="Lọc theo nguồn audit">
+        <option value="ALL">Tất cả nguồn</option>
+        <option value="TD">TD-01..40 (06_)</option>
+        <option value="SEC">SEC-01..30 (09_)</option>
+        <option value="W12">Wave 1/2 P0 (#124)</option>
+        <option value="PERF">PERF-01..11 (11_)</option>
+        <option value="DATA">DATA-01..05 (19_ / DB)</option>
+        <option value="BAL">BAL-01..03 (15_ / Balance)</option>
+        <option value="MON">MON-01..04 (16_ / VIP-Pay)</option>
+        <option value="OPS">OPS-01..02 (14_/23_ / Ops)</option>
+        <option value="WIRE">WIRE-01 (18_ / 0–255)</option>
+        <option value="WEB">WEB-UX-01..02 (25_ / Web)</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <select id="fStatus" aria-label="Lọc theo trạng thái">
+        <option value="ALL">Mọi trạng thái</option>
+        <option value="OPEN">Chưa vá</option>
+        <option value="FIXED">Đã vá</option>
+      </select>
+    </div>
+    <div class="search-wrap">
+      <input type="search" id="fSearch" placeholder="Tìm theo ID, file, dòng, lỗi, danh mục (vd: Consign, 457, SEC-05, thread)..." aria-label="Tìm kiếm lỗi">
+    </div>
+    <button class="btn btn-sm" id="btnClear" type="button">Xóa lọc</button>
+  </section>
+
+  <!-- Data Table -->
+  <section class="table-panel">
+    <div class="table-bar">
+      <div style="font-size:12px;color:var(--text-muted);">
+        Đang hiển thị <strong id="visibleCount" style="color:var(--gold-bright);">0</strong> / <strong id="totalCount">0</strong> mục
+        · <span style="color:var(--text-dim);">Nhấn vào dòng để mở Inspector &amp; Blueprint vá lỗi</span>
+      </div>
+      <div class="filter-group">
+        <button class="btn btn-sm" id="btnMarkFiltered" type="button">✓ Đánh dấu lọc là đã vá</button>
+        <button class="btn btn-sm" id="btnUnmarkFiltered" type="button">○ Bỏ đánh dấu lọc</button>
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:40px;cursor:default;">Vá</th>
+            <th data-sort="id" style="width:94px;">ID ⇅</th>
+            <th data-sort="sevRank" style="width:96px;">Mức độ ⇅</th>
+            <th data-sort="batch" style="width:86px;">Batch ⇅</th>
+            <th data-sort="layer" style="width:94px;">Tầng ⇅</th>
+            <th data-sort="file" style="width:240px;">File : Line ⇅</th>
+            <th data-sort="summary">Tóm tắt &amp; Danh mục</th>
+            <th data-sort="source" style="width:74px;">Nguồn ⇅</th>
+          </tr>
+        </thead>
+        <tbody id="bugTbody"></tbody>
+      </table>
+      <div id="emptyState" class="empty-state" style="display:none;">Không tìm thấy lỗi nào phù hợp bộ lọc hiện tại.</div>
+    </div>
+  </section>
+
+  <p class="footer-note">
+    Nguồn đối chiếu: <code>06_</code> · <code>09_</code> · <code>10_</code> · <code>11_</code> · <code>14_</code> · <code>15_</code> · <code>16_</code> · <code>18_</code> · <code>19_</code> · <code>23_</code> · <code>24_</code> · <code>25_</code> · Kiểm toán chéo <code>#124/#125</code> &amp; Waves 8–14 (110 mục, trừ trùng). Dữ liệu chỉ đọc trên mã nguồn, không phụ thuộc CDN.
+  </p>
+</div>
+
+<!-- Inspector Drawer -->
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<aside class="drawer" id="drawer" aria-label="Chi tiết lỗi và Blueprint sửa">
+  <div class="drawer-head">
+    <div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span class="drawer-id" id="dId">TD-01</span>
+        <span class="badge" id="dSev">CRITICAL</span>
+        <span class="badge b-batch" id="dBatch">0A</span>
+        <span class="badge b-layer" id="dLayer">Java</span>
+        <span class="badge b-src" id="dSource">06_</span>
+      </div>
+      <div class="drawer-title" id="dSummary">...</div>
+      <div class="mono" style="font-size:11.5px;color:#93c5fd;margin-top:5px;" id="dFile">...</div>
+    </div>
+    <button class="btn btn-sm" id="btnCloseDrawer" type="button" aria-label="Đóng">✕</button>
+  </div>
+  <div class="drawer-body">
+    <div class="drawer-section">
+      <h4><span>Nguyên nhân gốc (Root Cause / Vulnerability)</span><span id="dCat" style="color:var(--text-dim);"></span></h4>
+      <p id="dCause"></p>
+    </div>
+    <div class="drawer-section">
+      <h4>Tác động Exploit / Hỏng hóc (Impact)</h4>
+      <p id="dImpact" style="color:#fecdd3;"></p>
+    </div>
+    <div class="drawer-section">
+      <h4>
+        <span>Copy-Paste Fix Blueprint</span>
+        <button class="btn btn-sm btn-gold" id="btnCopyFix" type="button">⧉ Sao chép code</button>
+      </h4>
+      <pre class="code" id="dFix"></pre>
+    </div>
+    <div class="drawer-section">
+      <h4>Smoke Test &amp; Xác minh sau vá</h4>
+      <p id="dSmoke" style="color:#bbf7d0;"></p>
+    </div>
+    <div class="drawer-section">
+      <h4>Ghi chú vận hành / Commit SHA (lưu localStorage)</h4>
+      <textarea id="dNote" rows="2" style="width:100%;" placeholder="VD: Đã vá trong PR-0A commit abc1234, smoke-test OK..."></textarea>
+    </div>
+  </div>
+  <div class="drawer-foot">
+    <label class="toggle-fix">
+      <input type="checkbox" class="chk" id="dFixed">
+      <span>Đánh dấu đã vá hoàn tất</span>
+    </label>
+    <div class="nav-group">
+      <button class="btn btn-sm" id="btnPrev" type="button">← Trước</button>
+      <button class="btn btn-sm" id="btnNext" type="button">Sau →</button>
+    </div>
+  </div>
+</aside>
+
+<div class="toast" id="toast"></div>
+<div class="svg-tip" id="svgTip"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  const STORAGE_KEY = "nro_hotfix_command_center_v1";
+  const SEV_RANK = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
+  const SEV_COLOR = { CRITICAL: "#f43f5e", HIGH: "#fb923c", MEDIUM: "#facc15", LOW: "#38bdf8" };
+  const BATCH_META = [
+    { key: "0A", title: "Batch 0A", desc: "Chặn dupe tiền/ngọc/item & exploit vô hạn (3.5–4.5h)", isPhase0: true },
+    { key: "0B", title: "Batch 0B", desc: "Ổn định server, leak thread, CPU spin & path traversal (3–4h)", isPhase0: true },
+    { key: "0C", title: "Batch 0C", desc: "Web PHP, Bridge secret, IP spoof & cứu Forum 100% (2–3h)", isPhase0: true },
+    { key: "0D", title: "Batch 0D", desc: "Parity toán combat/SKH/drop & đồng bộ DB/asset (2.5–3h)", isPhase0: true },
+    { key: "Backlog", title: "Backlog (S6+ / Perf)", desc: "BCrypt Phase 2, Concurrency, JDBC leaks & PERF-01..11", isPhase0: false }
+  ];
+
+  // =========================================================================
+  // FULL VERIFIED DATASET: TD(40) + SEC(30) + W12(12) + PERF(11) + W8-14(17) = 110
+  // =========================================================================
+  const BUGS = [
+    // --- TD-01..TD-40 (docs/research/06_DEEP_BUG_AND_TECH_DEBT_AUDIT.md) ---
+    { id: "TD-01", sev: "CRITICAL", batch: "0A", layer: "Java", source: "TD", cat: "Currency / Guard",
+      file: "src/combine/ChuyenHoaTrangBi_Ngoc.java:91,101,114,136",
+      summary: "Menu ghi 5.000 ngọc, code trừ 2B vàng không kiểm số dư/túi/options",
+      cause: "Copy-paste từ ChuyenHoaTrangBi_Vang nhưng không đổi sang trừ ngọc và thiếu validate size/empty bag/itemOptions trong thucHienChuyenHoa().",
+      impact: "Người chơi chuyển hóa với 0 vàng vẫn được, số dư tụt âm (-2B, -4B...); ném IOOBE khi list rỗng.",
+      fix: "if (player.combineNew.itemsCombine.size() != 2 || InventoryService.gI().getCountEmptyBag(player) < 1) return;\nif (player.inventory.getGem() < 5000) { Service.gI().sendThongBao(player, \"Không đủ 5000 ngọc\"); return; }\nif (trangBiCanChuyenHoa.itemOptions.isEmpty()) return;\nif (!InventoryService.gI().addItemBag(player, newItem)) return;\nplayer.inventory.subGem(5000);",
+      smoke: "Thử chuyển hóa ngọc khi 0 vàng/5000 ngọc và khi 0 ngọc → từ chối khi thiếu ngọc, trừ đúng 5000 ngọc khi đủ." },
+    { id: "TD-02", sev: "CRITICAL", batch: "0A", layer: "Java", source: "TD", cat: "Currency / Guard",
+      file: "src/combine/ChuyenHoaTrangBi_Vang.java:98-142",
+      summary: "Thiếu kiểm gold, ô trống, size==2 và empty options (vàng âm vô hạn)",
+      cause: "Hàm thucHienChuyenHoa() không tái kiểm tra điều kiện từ showInfoCombine() trước khi trừ vàng và addItemBag.",
+      impact: "Chuyển hóa miễn phí khi 0 vàng, mất đồ khi túi đầy, crash IOOBE trên danh sách rỗng.",
+      fix: "final long goldChuyenHoa = 2_000_000_000L;\nif (player.combineNew.itemsCombine.size() != 2 || InventoryService.gI().getCountEmptyBag(player) < 1) return;\nif (player.inventory.gold < goldChuyenHoa) return;\nif (trangBiCanChuyenHoa.itemOptions.isEmpty()) return;\nif (!InventoryService.gI().addItemBag(player, newItem)) return;\nplayer.inventory.gold -= goldChuyenHoa;",
+      smoke: "Thử chuyển hóa khi gold=0 hoặc túi đầy → bị chặn, không tạo số dư âm." },
+    { id: "TD-03", sev: "CRITICAL", batch: "0A", layer: "Java", source: "TD", cat: "Exploit / Dead Code",
+      file: "src/combine/CheTaoTrangBiThienSu.java:112-128",
+      summary: "Nhánh else if chết cho phép tái sử dụng daNC/daMM vô hạn không mất đá",
+      cause: "Điều kiện yếu hơn (CtVip != null && mTS != null) đặt trước 2 nhánh 3 vật phẩm chứa daNC / daMM.",
+      impact: "Bỏ riêng đá nâng cấp hoặc đá may mắn luôn được cộng full hiệu quả mà không bao giờ bị trừ đá.",
+      fix: "if (CtVip != null) InventoryService.gI().subQuantityItemsBag(player, CtVip, 1);\nif (mTS != null)   InventoryService.gI().subQuantityItemsBag(player, mTS, 999);\nif (daNC != null)  InventoryService.gI().subQuantityItemsBag(player, daNC, 1);\nif (daMM != null)  InventoryService.gI().subQuantityItemsBag(player, daMM, 1);",
+      smoke: "Đưa CtVip + 999 mảnh + 1 daNC (không daMM) → daNC phải bị trừ đúng 1." },
+    { id: "TD-04", sev: "CRITICAL", batch: "0B", layer: "Java", source: "TD", cat: "Thread Leak",
+      file: "src/services_dungeon/TrainingService.java:154-169",
+      summary: "newSingleThreadExecutor() không shutdown → rò rỉ OS thread mỗi login auto-train",
+      cause: "Tạo ExecutorService mới cho từng lần gọi tnsmLuyenTapUp() mà không gọi shutdown(), trừ gem trước check player.zone.",
+      impact: "Rò rỉ vĩnh viễn 1 OS thread mỗi lượt đăng nhập cho tới khi JVM OOM unable to create native thread.",
+      fix: "private static final ScheduledExecutorService TRAIN_SCHED = Executors.newSingleThreadScheduledExecutor(r -> { Thread t = new Thread(r, \"TrainingService-Sched\"); t.setDaemon(true); return t; });\nif (player.zone == null || player.inventory.getGem() < 1) return;\nplayer.inventory.subGem(1);\nTRAIN_SCHED.schedule(() -> applyOfflineTrain(player, gainTnsm, mins), 1, TimeUnit.SECONDS);",
+      smoke: "Kích hoạt 10 lần auto-train, kiểm jstack → số thread giữ phẳng." },
+    { id: "TD-05", sev: "CRITICAL", batch: "0B", layer: "Java", source: "TD", cat: "Thread Leak",
+      file: "src/matches/TraThu.java:20,28-34",
+      summary: "newSingleThreadExecutor() không shutdown + thiếu null check p1.zone/p2.zone",
+      cause: "Mỗi trận trả thù cấp phát một executor mới không bao giờ đóng; dòng 20 gọi p1.zone.equals(p2.zone) trần.",
+      impact: "Rò rỉ OS thread vĩnh viễn sau mỗi kèo trả thù và NPE nếu zone null.",
+      fix: "private static final ScheduledExecutorService TRATHU_SCHED = Executors.newSingleThreadScheduledExecutor(r -> { Thread t = new Thread(r, \"TraThu-Sched\"); t.setDaemon(true); return t; });\nif (p1 == null || p2 == null || p1.zone == null || p2.zone == null) return;\nTRATHU_SCHED.schedule(() -> super.start(), 3, TimeUnit.SECONDS);",
+      smoke: "Mở 10 kèo trả thù → chỉ có đúng 1 thread TraThu-Sched." },
+    { id: "TD-06", sev: "CRITICAL", batch: "0B", layer: "Java", source: "TD", cat: "CPU / Freeze",
+      file: "src/boss/Boss.java:900-922",
+      summary: "while (prepareBom) busy-wait đốt 100% CPU suốt 2.5s không sleep",
+      cause: "Vòng lặp chờ nổ tự sát quay liên tục kiểm tra Util.canDoWithTime(lastTime, 2500) trên luồng gọi.",
+      impact: "Đóng băng thread BossManager/combat 2.5s và ghim 100% 1 lõi CPU mỗi lần boss tự sát.",
+      fix: "private static final ScheduledExecutorService BOM_SCHED = Executors.newScheduledThreadPool(2, r -> { Thread t = new Thread(r, \"Boss-Bom-Sched\"); t.setDaemon(true); return t; });\nBOM_SCHED.schedule(() -> { try { explodeBom(plAtt); } finally { prepareBom = false; } }, 2500, TimeUnit.MILLISECONDS);",
+      smoke: "Cho boss tự sát → CPU không spike 100% 2.5s, boss nổ đúng hẹn." },
+    { id: "TD-07", sev: "CRITICAL", batch: "0B", layer: "Java", source: "TD", cat: "Combat Exploit",
+      file: "src/player/Pet.java:377-385",
+      summary: "Pet PROTECT dùng HAKAI kết liễu người <1B HP xuyên map bỏ qua range/PK/CD",
+      cause: "Khối setDie(this) đặt trước các kiểm tra khoảng cách, cooldown, KI, PK và isDie().",
+      impact: "Đệ tử typePet 2/4/5 chế độ PROTECT có 20%/tick giết tức thì người chơi <1B HP xuyên toàn map.",
+      fix: "int dis = Util.getDistance(this, playerAttack);\nif ((this.typePet == 2 || this.typePet == 4 || this.typePet == 5) && dis <= ARANGE_ATT_SKILL1\n    && playerAttack.zone == this.zone && !playerAttack.isDie() && canAttack()\n    && SkillService.gI().canUseSkillWithCooldown(this) && SkillService.gI().canUseSkillWithMana(this)\n    && Util.isTrue(1, 20) && playerAttack.nPoint.hp < playerAttack.nPoint.hpMax / 5) { /* Hakai */ }",
+      smoke: "Đứng xa > ARANGE_ATT_SKILL1 với pet PROTECT → không còn bị Hakai xuyên map." },
+    { id: "TD-08", sev: "CRITICAL", batch: "0B", layer: "Java", source: "TD", cat: "Concurrency / Data Loss",
+      file: "src/shop_ky_gui/ConsignShopManager.java:31,34-46",
+      summary: "CME trên listItem ngay sau TRUNCATE + không transaction + leak Statement + SQLi",
+      cause: "listItem là ArrayList không đồng bộ, save() chạy TRUNCATE rồi String.format() từng dòng không trong transaction, Statement không đóng.",
+      impact: "Chỉ cần 1 người mua/đăng bán đúng lúc save() là CME xóa trắng toàn bộ shop_ky_gui trong MySQL.",
+      fix: "List<ConsignItem> snap; synchronized (this.listItem) { snap = new ArrayList<>(this.listItem); }\ntry (Connection con = LocalManager.getConnection()) {\n  con.setAutoCommit(false);\n  try (Statement del = con.createStatement(); PreparedStatement ps = con.prepareStatement(INSERT_SQL)) {\n    del.executeUpdate(\"DELETE FROM shop_ky_gui\");\n    for (ConsignItem it : snap) { /* set params */ ps.addBatch(); }\n    ps.executeBatch(); con.commit();\n  } catch (Exception ex) { con.rollback(); throw ex; }\n}",
+      smoke: "Đăng/mua liên tục đồng thời gọi save() → không CME, không mất bản ghi." },
+    { id: "TD-09", sev: "CRITICAL", batch: "0A", layer: "Java", source: "TD", cat: "Dupe / Race",
+      file: "src/map/Zone.java:334,364-370,391",
+      summary: "Biến picked luôn false khi kiểm tra → isPickedUp không bao giờ bật (dupe đồ rơi)",
+      cause: "Dòng picked = true nằm sau khối if (picked) và ngoài synchronized (itemMap).",
+      impact: "2 luồng đồng thời giữ reference itemMap có thể nhặt trùng nhân đôi vật phẩm (nhất là item 74/78).",
+      fix: "if (InventoryService.gI().addItemBag(player, item)) {\n  if (itemMap.itemTemplate.id != 74 && itemMap.itemTemplate.id != 78) {\n    itemMap.isPickedUp = true;\n  }\n  /* gửi msg -20 & removeItemMap */\n}",
+      smoke: "2 người chơi spam nhặt cùng 1 itemMapId → chỉ đúng 1 người nhận được." },
+    { id: "TD-10", sev: "HIGH", batch: "Backlog", layer: "Java", source: "TD", cat: "Logic / Stats",
+      file: "src/services_dungeon/SuperDivineWaterService.java:78-91",
+      summary: "Hoán đổi nhầm mob.point.dame = totalHp và mob.point.maxHp = totalDamage",
+      cause: "Copy nhầm 2 biến trong cả 3 nhánh switch (case 25, 26, default).",
+      impact: "Quái Nước Thánh đánh 1 hit chết người (dame = hpMax/2) nhưng lại bị 1 hit chết (hp = dame/2).",
+      fix: "mob.point.maxHp = (int) Math.min(totalHp * 150L / 100L, 2_147_483_647L);\nmob.point.dame  = (int) Math.min(totalDamage * 150L / 100L, 2_147_483_647L);",
+      smoke: "Vào map Nước Thánh kiểm chỉ số HP/Dame quái khớp thiết kế." },
+    { id: "TD-11", sev: "HIGH", batch: "0D", layer: "Java", source: "TD", cat: "Int Truncation",
+      file: "src/mob/Mob.java:149",
+      summary: "Super-mob (lvMob>0) có maxHp>20M bị giới hạn sát thương thành 0",
+      cause: "Typo ternary fallback ghi số 2 thay vì 20_000_000 → (int)(2 * 0.1) == 0.",
+      impact: "Người chơi không bùa tdOaiHung đánh quái lvMob>0 máu >20M luôn gây 0 damage.",
+      fix: "long baseCap = Math.min(this.point.maxHp, 20_000_000L);\ndamage = (int) Math.max(1L, baseCap / 10L);",
+      smoke: "Đánh mob lvMob>0 maxHp=50M không bùa → gây 2.000.000 dmg/hit." },
+    { id: "TD-12", sev: "HIGH", batch: "0A", layer: "Java", source: "TD", cat: "Bag Guard",
+      file: "src/combine/TaiTaoCapsuleKichHoat.java:96-116",
+      summary: "Trừ 2B vàng + nguyên liệu mà không kiểm tra ô trống hành trang",
+      cause: "Không gọi getCountEmptyBag() và bỏ qua giá trị boolean trả về của addItemBag(). Stack >3 Khoáng không giải phóng ô.",
+      impact: "Túi đầy khi tái tạo bị mất trắng 2B vàng và nguyên liệu.",
+      fix: "if (InventoryService.gI().getCountEmptyBag(player) < 1) {\n  Service.gI().sendThongBao(player, \"Cần ít nhất 1 ô trống hành trang!\");\n  return;\n}",
+      smoke: "Tái tạo Capsule khi túi đầy và nguyên liệu xếp chồng → bị chặn an toàn." },
+    { id: "TD-13", sev: "HIGH", batch: "Backlog", layer: "Java", source: "TD", cat: "NPE / Overflow",
+      file: "src/combine/NangCapVatPham.java:248,250,267,269,271",
+      summary: "Thiếu null check option/optionLevel sau khi trừ vàng + tràn int param*10",
+      cause: "option không được kiểm null (khác option2); phép nhân option.param * 10 chạy trong kiểu int.",
+      impact: "NPE sau khi đã trừ tiền; tràn âm nếu param > 214.748.364.",
+      fix: "if (option == null) { Service.gI().sendThongBao(player, \"Vật phẩm không hợp lệ!\"); return; }\nlong delta = Math.max(1L, (long) option.param * 10L / 100L);\noption.param = (int) Math.min(Integer.MAX_VALUE, (long) option.param + delta);",
+      smoke: "Nâng cấp vật phẩm không có opt {0,6,7,14,22,23,47} → báo không hợp lệ trước khi trừ vàng." },
+    { id: "TD-14", sev: "HIGH", batch: "Backlog", layer: "Java", source: "TD", cat: "Int Overflow",
+      file: "src/boss/vo_dai_hat_mit/DeathOrAliveArena.java:97",
+      summary: "Tràn số nguyên int khi tính hpMax boss Võ Đài ở hpMax >= 1.867B",
+      cause: "hpMax / 100 * (100 + |id| - 82) tính hoàn toàn bằng int với hệ số tới 115.",
+      impact: "HP boss Võ Đài quay vòng thành số âm với nhân vật endgame HP cao.",
+      fix: "long mult = 100L + (Math.abs(this.id) - 82L);\nthis.nPoint.hpMax = (int) Math.min(2_147_483_647L, (long) playerAtt.nPoint.hpMax * mult / 100L);",
+      smoke: "Vào Võ Đài với nhân vật 2B HP → boss giữ <= 2.147B dương." },
+    { id: "TD-15", sev: "HIGH", batch: "0B", layer: "Java", source: "TD", cat: "Div-by-Zero / NPE",
+      file: "src/boss/MajinBuu_12h/Mabu.java:174,188",
+      summary: "Chia 0 khi secondsRest==3 và thiếu null check zoneFinal/plAtt",
+      cause: "Mẫu số (secondsRest - 3) * 1000 không chặn tối thiểu > 0; plAtt và zoneFinal dereference trực tiếp.",
+      impact: "Crash ArithmeticException hoặc NPE khi nhận damage môi trường/DoT.",
+      fix: "long denom = Math.max(1000L, (long) (secondsRest - 3) * 1000L);\nthis.percent = (int) Math.max(0L, Math.min(100L, (elapsedTime * 100L) / denom));\nif (this.zoneFinal != null) Service.gI().SendMabu(this.zoneFinal, this.percent);\nif (plAtt != null && plAtt.isPl() && Util.isTrue(1, 5)) { /* ... */ }",
+      smoke: "Đặt secondsRest=3 và đánh với plAtt=null → không phát sinh exception." },
+    { id: "TD-16", sev: "HIGH", batch: "Backlog", layer: "Java", source: "TD", cat: "Logic Tautology",
+      file: "src/boss/Boss.java:635-637",
+      summary: "Lỗi De Morgan (dùng || thay &&) làm bộ lọc map thông báo boss luôn true",
+      cause: "Các phủ định (!isMapMaBu || !isMapDoanhTrai || !isMapBanDoKhoBau) dùng phép OR.",
+      impact: "Spam thông báo giết boss toàn server cả trong phó bản/MaBu/map 140.",
+      fix: "int mapId = this.zone != null && this.zone.map != null ? this.zone.map.mapId : -1;\nif (plKill != null && mapId != 140 && !MapService.gI().isMapMaBu(mapId)\n    && !MapService.gI().isMapDoanhTrai(mapId) && !MapService.gI().isMapBanDoKhoBau(mapId)) { /* notify */ }",
+      smoke: "Hạ boss trong MaBu/map 140 → không còn phát thông báo global." },
+    { id: "TD-17", sev: "HIGH", batch: "Backlog", layer: "Java", source: "TD", cat: "Loop / Packet",
+      file: "src/boss/Boss_Manager/BossManager.java:458-460,507-513",
+      summary: "try bọc ngoài vòng for bỏ qua toàn bộ boss sau 1 lỗi; lệch count packet -96",
+      cause: "1 boss ném exception làm ngắt cả danh sách update(); showListBoss() đếm và gửi qua 2 lượt đọc tách rời.",
+      impact: "Đóng băng boss âm thầm & hỏng packet -96 khi boss spawn/despawn đồng thời.",
+      fix: "for (Boss boss : this.bosses) {\n  try { boss.update(); } catch (Exception e) { Logger.logException(BossManager.class, e); }\n}\n// showListBoss: List<Boss> vis = bosses.stream().filter(...).toList(); msg.writer().writeByte(vis.size());",
+      smoke: "Ép 1 boss lỗi trong update() → các boss khác vẫn hoạt động bình thường." },
+    { id: "TD-18", sev: "HIGH", batch: "0D", layer: "Java", source: "TD", cat: "Invalid JSON / Leak",
+      file: "src/clan/Clan.java:343,348-375,402,407-432,437-444,495",
+      summary: "thongTinLeader thiếu ngoặc kép name (JSON hỏng); double ps.close(); leak deleteDB",
+      cause: "Ghép chuỗi JSON thủ công không quote name; khối finally gọi ps.close() không null check.",
+      impact: "Lỗi parse JSON bang hội; rò rỉ statement DB; NPE ở finally che mất lỗi SQL gốc.",
+      fix: "JSONArray arr = new JSONArray();\narr.add(l.id); arr.add(l.name); arr.add(l.head); arr.add(l.body); arr.add(l.leg);\nString thongTinLeader = arr.toJSONString();\ntry (Connection con = LocalManager.getConnection(); PreparedStatement ps = con.prepareStatement(SQL)) { /* ... */ }",
+      smoke: "Lưu bang và parse JSON cột thongTinLeader → JSON hợp lệ." },
+    { id: "TD-19", sev: "HIGH", batch: "Backlog", layer: "Java", source: "TD", cat: "Concurrency",
+      file: "src/clan/Clan.java:31,185,193-198,214,224,232,240-265,303,318,383",
+      summary: "ArrayList bang hội không thread-safe + NEXT_ID++ không atomic",
+      cause: "members/membersInGame/clanMessages đều là ArrayList bị đọc/ghi đa luồng; NEXT_ID kiểu int thường.",
+      impact: "CME/IOOBE khi chat/vào/rời bang; trùng ID bang khi tạo đồng thời.",
+      fix: "public static final AtomicInteger NEXT_ID = new AtomicInteger(0);\nthis.members = new CopyOnWriteArrayList<>();\nthis.membersInGame = new CopyOnWriteArrayList<>();\nthis.clanMessages = Collections.synchronizedList(new ArrayList<>());",
+      smoke: "Stress test join/leave/chat bang song song → 0 CME." },
+    { id: "TD-20", sev: "HIGH", batch: "Backlog", layer: "Java", source: "TD", cat: "Concurrency / Tick",
+      file: "src/map/Zone.java:222-267",
+      summary: "6 list Zone không đồng bộ; udPlayer() thiếu try-catch và bounds guard",
+      cause: "addPlayer()/removePlayer() sửa 6 ArrayList trong khi udPlayer() truy cập theo index i lặp 2 lần.",
+      impact: "Logout giữa tick gây IOOBE, làm treo update toàn bộ người chơi & NPC còn lại trong zone.",
+      fix: "for (Player pl : new ArrayList<>(this.notBosses)) {\n  if (pl != null && !pl.isPet && !pl.isBot && !pl.isNewPet) {\n    try { pl.update(); } catch (Exception e) { Logger.logException(Zone.class, e); }\n  }\n}",
+      smoke: "Relogin liên tục trong zone đông người → 0 IOOBE trong log." },
+    { id: "TD-21", sev: "HIGH", batch: "Backlog", layer: "Java", source: "TD", cat: "Concurrency / IOOBE",
+      file: "src/matches/giai_dau/WorldMartialArtsTournamentManager.java:23-25,45,100,118,161-165,213,248-255",
+      summary: "ArrayList ĐHVT không đồng bộ, chatText.clear() race, tournamentNames[-1]",
+      cause: "listReg/listWait/listChamp không khóa; không kiểm null z/p1/p2; không bounds getTournament().",
+      impact: "Crash CME, NPE khi zone đầy, ArrayIndexOutOfBoundsException lúc phát thưởng cuối giải.",
+      fix: "if (p1 == null || p2 == null || z == null) continue;\nint idx = WorldMartialArtsTournamentService.getTournament();\nString name = (idx >= 0 && idx < ConstTournament.tournamentNames.length) ? ConstTournament.tournamentNames[idx] : \"\";\n// Đổi list sang CopyOnWriteArrayList",
+      smoke: "Chạy giải ĐHVT 10 trận đồng thời → không crash IOOBE/CME." },
+    { id: "TD-22", sev: "MEDIUM", batch: "Backlog", layer: "Java", source: "TD", cat: "Thread / Tick",
+      file: "src/map/Map.java:57-59,187-196",
+      summary: "ScheduledExecutorService chết trên mỗi Map (~175 pool), lệch 5000ms vs comment 1s",
+      cause: "Mỗi Map instance tự newScheduledThreadPool(1) và không bao giờ shutdown; list bots/players không đồng bộ.",
+      impact: "Lãng phí bộ nhớ/pool nếu run() được gọi trên ~175 map.",
+      fix: "// Xóa field scheduler riêng trên từng Map; dùng 1 shared ScheduledExecutorService chung từ Manager và shutdownNow() khi tắt server.",
+      smoke: "Kiểm jstack sau startup → không có 175 pool-map nhàn rỗi." },
+    { id: "TD-23", sev: "MEDIUM", batch: "Backlog", layer: "Java", source: "TD", cat: "Concurrency / NPE",
+      file: "src/matches/giai_dau/DeathOrAliveArenaManager.java:15,39-44,57 & The23rdMartialArtCongressManager.java:17,41-46,61,69",
+      summary: "Static ArrayList không đồng bộ + NPE mc.getPlayer() trong plCheck()",
+      cause: "Thao tác thêm/xóa arena từ luồng player song song luồng manager; thiếu check mc.getPlayer() != null.",
+      impact: "CME khi vào/rời đấu trường, NPE trong plCheck().",
+      fix: "// Đổi ArrayList -> CopyOnWriteArrayList\nif (mc != null && mc.getPlayer() != null && mc.getPlayer().id == player.id) return mc;",
+      smoke: "Nhiều người vào/rời Võ Đài 23 đồng thời → 0 CME/NPE." },
+    { id: "TD-24", sev: "MEDIUM", batch: "Backlog", layer: "Java", source: "TD", cat: "Threads / NPE",
+      file: "src/matches/dai_hoi_vo_thuat/WorldMartialArtsTournament.java:47 & The23rdMartialArtCongressService.java:48,71-74",
+      summary: "new Thread() thô mỗi trận + dereference null getMapWithRandZone()",
+      cause: "Không dùng bounded pool; không kiểm map != null trước map.getNumOfBosses().",
+      impact: "Tăng đột biến số thread khi đông giải; NPE nếu map 129 hết zone.",
+      fix: "Zone map = MapService.gI().getMapWithRandZone(mapId);\nif (map != null && map.getNumOfBosses() < 1) { return map; }\n// Chuyển match timeout sang GameScheduler",
+      smoke: "Kiểm tra gọi khi zone đầy → trả về thông báo an toàn." },
+    { id: "TD-25", sev: "MEDIUM", batch: "Backlog", layer: "Java", source: "TD", cat: "Thread / NPE",
+      file: "src/player/Pet.java:102-116",
+      summary: "new Thread() khi goHome() + NPE this.zone sau sleep 2s (kẹt goingHome=true)",
+      cause: "Khởi tạo thread thô và không đặt goingHome = false trong khối finally.",
+      impact: "Rò rỉ luồng khi pet về nhà liên tục; pet có thể kẹt trạng thái goingHome vĩnh viễn.",
+      fix: "SCHED.schedule(() -> { try { if (this.zone != null) this.zone.load_Me_To_Another(this); } finally { goingHome = false; } }, 2, TimeUnit.SECONDS);",
+      smoke: "Gọi goHome() đồng thời đổi map → goingHome luôn reset về false." },
+    { id: "TD-26", sev: "MEDIUM", batch: "0D", layer: "Java", source: "TD", cat: "Int Truncation",
+      file: "src/mob/Mob.java:841,956,1081,1106,1117",
+      summary: "5 phép (int)(base * 1.15) cắt cụt mất sạch bonus Cỏ 4 lá (0% / +10%)",
+      cause: "Ép kiểu (int) sớm khiến 1*1.15 → 1 (0% bonus) và 10*1.15 → 11 (+10% thay vì +15%).",
+      impact: "Bùa Cỏ 4 lá không có tác dụng trên 3 bảng drop (1634, Đồ Sao, NRO 17-20) và hụt 5% trên 2 bảng còn lại.",
+      fix: "// Nhân tử và mẫu nguyên thay vì ép (int):\nif (Util.isTrue(player.itemTime.isUseCoBonLa ? 115 : 100, denom * 100)) { /* drop */ }\n// Với base=10: Util.isTrue(isUseCoBonLa ? 1150 : 1000, denom * 100)",
+      smoke: "Mô phỏng 100k lần drop có vs không Cỏ 4 lá → đúng +15% trên cả 5 vị trí." },
+    { id: "TD-27", sev: "MEDIUM", batch: "0D", layer: "Java", source: "TD", cat: "Dead Code / NPE",
+      file: "src/mob/Mob.java:1038-1052,1046,1083",
+      summary: "Biến rate=0/rate1=115 chết + thiếu null check player.setClothes",
+      cause: "Refactor dở dang bỏ lại biến thừa; :1046/:1083 gọi player.setClothes.checkSetGod()/checkSetDes() trần.",
+      impact: "Dễ nhầm logic drop; nguy cơ NPE nếu player.setClothes null.",
+      fix: "// Xóa rate/rate1 chết và thêm guard:\nif (player.setClothes != null && player.setClothes.checkSetGod()) { /* ... */ }",
+      smoke: "Build sạch, kiểm nhánh drop với setClothes == null." },
+    { id: "TD-28", sev: "MEDIUM", batch: "Backlog", layer: "Java", source: "TD", cat: "Overflow / Perf",
+      file: "src/mob/Mob.java:192-194,240,246",
+      summary: "Gọi getTiemNangForPlayer() 2 lần, realDamage chết & ép (int) TNSM long",
+      cause: "Lặp lời gọi tính EXP mỗi hit và thu hẹp long→int ở dòng 246.",
+      impact: "Âm EXP nếu 1 đòn > 2.147B TNSM và tốn CPU thừa.",
+      fix: "long tn = getTiemNangForPlayer(plAtt, damage);\n// Xóa dòng 192-194 chết và bỏ ép kiểu (int) ở :246",
+      smoke: "Đánh quái TNSM cao > 2.1B → không bị quay âm." },
+    { id: "TD-29", sev: "MEDIUM", batch: "Backlog", layer: "Java", source: "TD", cat: "Int Truncation",
+      file: "src/boss/khi_gas/DrLychee.java:63 & Hatchiyack.java:62",
+      summary: "Chia nguyên trước nhân gây 0% DR ở level thấp & hồi máu boss nếu level cao",
+      cause: "damage -= damage / 100 * (level / 10) không chặn trần DR tối đa.",
+      impact: "Sai DR ở level < 10 và nguy cơ sát thương âm nếu mở cap level cao.",
+      fix: "long drPct = Math.min(80L, Math.max(0L, this.level / 10L));\ndamage = Math.max(1L, damage * (100L - drPct) / 100L);",
+      smoke: "Test Khí Gas level 5 và level 150 → DR nằm trong [0%, 80%]." },
+    { id: "TD-30", sev: "MEDIUM", batch: "Backlog", layer: "Java", source: "TD", cat: "Int Division / NPE",
+      file: "src/boss/Tau_PayPay/TaoPaiPai.java:36,41",
+      summary: "damage <= 100 chia Util.nextInt(500,1000) luôn bằng 0 + thiếu check plAtt",
+      cause: "Chia nguyên số nhỏ hơn mẫu khiến dame TaoPaiPai luôn về 0 sau mỗi hit.",
+      impact: "Boss Tàu Pảy Pảy mất sạch sát thương; NPE nếu plAtt == null.",
+      fix: "this.nPoint.dame = Math.max(1, (int) damage);\nif (plAtt != null && plAtt.nPoint != null && plAtt.nPoint.power >= 1_500_000) { /* ... */ }",
+      smoke: "Đánh Tàu Pảy Pảy → dame boss không tụt về 0." },
+    { id: "TD-31", sev: "MEDIUM", batch: "0D", layer: "Java", source: "TD", cat: "Wrong Option / Crash",
+      file: "src/combine/CheTaoTrangBiThienSu.java:70-72,78-86,97,153-154",
+      summary: "Hardcode tilemacdinh=100, add opt 15 thay vì 41 & Optional.get() trần",
+      cause: "Giá trị debug tilemacdinh=100 đè bonus daNC; nhầm option ID 15 (dead) thay 41 (Chỉ số thưởng).",
+      impact: "Mọi đồ Thiên Sứ đều bị nhân đôi chỉ số bất kể đá, hiển thị opt chết, crash NoSuchElementException.",
+      fix: "Item itemTL = player.combineNew.itemsCombine.stream().filter(...).findFirst().orElse(null);\n// Đổi opt 15 -> 41:\nitemTS.itemOptions.add(new ItemOption(41, tileLucky));\n// Clamp long -> Integer.MAX_VALUE khi cộng param",
+      smoke: "Chế tạo đồ Thiên Sứ → hiển thị đúng opt 41 và đúng % bonus đá." },
+    { id: "TD-32", sev: "MEDIUM", batch: "Backlog", layer: "Java", source: "TD", cat: "Desync / Tooltip",
+      file: "src/combine/DoiSachTuyetKy.java:43,91-118,136-148 & CheTaoCuonSachCu.java:86-109",
+      summary: "Thiếu sendItemBags() sau chế tạo + tooltip X5 tỷ lệ lệch code (13.33% vs 0%)",
+      cause: "sendEffSuccessVip/FailVip không đồng bộ túi; random 1..3 nhưng giá trị 1 không thêm dòng.",
+      impact: "Túi hiển thị cũ tới khi relog; người chơi hiểu sai tỷ lệ con dấu.",
+      fix: "InventoryService.gI().sendItemBags(player); // cuối processSuccess() và processFailure()\n// Khi roll EXTRA_OPTION_CHANCE trúng: dùng Util.nextInt(2, 3)",
+      smoke: "Đổi sách tuyệt kỹ xong thấy cập nhật túi ngay lập tức." },
+    { id: "TD-33", sev: "MEDIUM", batch: "Backlog", layer: "Java", source: "TD", cat: "Desync / NPE",
+      file: "src/combine/HocTuyetKy.java:84-90",
+      summary: "Thiếu sendMoney() sau khi trừ 99 gem & 10M gold + unchecked findSkillTemplate",
+      cause: "Chỉ gọi sendItemBags() mà quên gọi sendMoney().",
+      impact: "UI vàng/ngọc bị cũ tới khi giao dịch khác; NPE nếu skill template null.",
+      fix: "if (skillTemplate == null) return;\n// ... trừ 99 gem, 10M gold ...\nService.gI().sendMoney(player);",
+      smoke: "Học tuyệt kỹ → số vàng & ngọc cập nhật ngay trên client." },
+    { id: "TD-34", sev: "MEDIUM", batch: "Backlog", layer: "Java", source: "TD", cat: "Dead Item Options",
+      file: "src/boss/Baby/Baby.java:52, ItemService.java:876+, CheTaoTrangBiThienSu.java:97",
+      summary: "Option 204, 206, 207 và 15 đang drop live nhưng có 0 nơi đọc hiệu ứng",
+      cause: "Tạo option trên vật phẩm nhưng chưa nối công thức trong Boss.injured()/Mob drop/NPoint.",
+      impact: "Người chơi mặc trang bị ghi +% dame boss / +% rơi đồ hiếm nhưng hiệu lực thực tế = 0%.",
+      fix: "// Nối opt 204 vào Boss.injured(), opt 206/207 vào hệ số double drop Mob/Boss, và đổi opt 15 -> 41 (TD-31).",
+      smoke: "Đo dame Boss khi mặc/tháo opt 204 → tăng đúng %." },
+    { id: "TD-35", sev: "MEDIUM", batch: "Backlog", layer: "Java", source: "TD", cat: "Concurrency / NPE",
+      file: "src/services/TaskService.java:617,654",
+      summary: "Duyệt trực tiếp player.zone.getPlayers() không check null zone khi giết mob",
+      cause: "List Zone.players chưa đồng bộ trong nhánh nhiệm vụ HEO_RUNG và BULON.",
+      impact: "CME khi người khác vào/rời khu đúng lúc hạ quái, NPE nếu đổi map.",
+      fix: "if (player.zone == null) break;\nfor (Player pl : new ArrayList<>(player.zone.getPlayers())) { /* ... */ }",
+      smoke: "Đánh nhiệm vụ nhóm đông người vào/ra map → 0 CME." },
+    { id: "TD-36", sev: "LOW", batch: "Backlog", layer: "Java", source: "TD", cat: "Bag Guard",
+      file: "src/combine/CheTaoTrangBiDaiThienSu.java:101-104",
+      summary: "Chưa kiểm tường minh getCountEmptyBag() / return boolean của addItemBag()",
+      cause: "Dựa vào giả định tsItem giải phóng 1 ô nhưng không phòng thủ trường hợp túi biến đổi song song.",
+      impact: "Rủi ro hiếm khi mất item Đại Thiên Sứ nếu túi đầy.",
+      fix: "if (!InventoryService.gI().addItemBag(player, dts)) { Service.gI().sendThongBao(player, \"Hành trang đầy!\"); return; }\n// Sau đó mới trừ nguyên liệu.",
+      smoke: "Thử chế tạo ĐTS khi túi 0 ô trống với edge case → không mất nguyên liệu." },
+    { id: "TD-37", sev: "LOW", batch: "Backlog", layer: "Java", source: "TD", cat: "Packet Order",
+      file: "src/boss/Boss_mini/Odo.java:94-96",
+      summary: "Gửi sendInfoHpMpMoney(pl) TRƯỚC khi trừ máu pl.injured()",
+      cause: "Đảo thứ tự 2 dòng lệnh 95 và 96.",
+      impact: "Client hiển thị thanh HP cũ trước khi nhận sát thương độc Odo.",
+      fix: "pl.injured(null, subHp, true, false);\nPlayerService.gI().sendInfoHpMpMoney(pl);",
+      smoke: "Đứng gần boss Odo → thanh HP giảm khớp ngay lập tức." },
+    { id: "TD-38", sev: "LOW", batch: "Backlog", layer: "Java", source: "TD", cat: "NPE Guard",
+      file: "src/boss/Boss_Manager/BossManager.java:496",
+      summary: "findBossClone() gọi player.zone.getBosses() không null-check player.zone",
+      cause: "Thiếu guard đầu hàm.",
+      impact: "NPE nếu gọi khi player đang chuyển map hoặc disconnect.",
+      fix: "if (player == null || player.zone == null) return null;",
+      smoke: "Gọi findBossClone khi player.zone=null → trả về null sạch." },
+    { id: "TD-39", sev: "LOW", batch: "Backlog", layer: "Java", source: "TD", cat: "NPE / Shared Msg",
+      file: "src/clan/Clan.java:148-159,185-188",
+      summary: "addSMTNClan() thiếu plOri.zone!=null; sendMessageClan() dùng chung 1 Message",
+      cause: "Reuse cùng một đối tượng Message giữa nhiều player (cộng hưởng SEC-09 in-place XOR).",
+      impact: "NPE khi plOri.zone null; hỏng gói tin chat bang khi gửi cho người thứ 2+.",
+      fix: "if (plOri == null || plOri.zone == null) return;\n// Clone hoặc sửa MessageSendCollect.doSendMessage() không XOR in-place (SEC-09).",
+      smoke: "3 thành viên online nhận thông báo bang → không garble text." },
+    { id: "TD-40", sev: "LOW", batch: "Backlog", layer: "Java", source: "TD", cat: "Tech Debt / Clamp",
+      file: "ChuyenHoaTrangBi_*.java:66,115,128-133 · Zone.java:169 · SuperDivineWaterService.java:101 · TrainingService.java:149",
+      summary: "Ép (int) Math.pow(1.1,lv) thiếu clamp, System.err trong tick, nhánh id==72 trùng",
+      cause: "Nợ kỹ thuật dọn dẹp tích tụ trong các file combine/map/dungeon.",
+      impact: "Nhiễu console lock (System.err trong udItem) và rủi ro tràn chỉ số khi chuyển hóa đồ cấp cao.",
+      fix: "int chisogoc = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, Math.round(base * Math.pow(1.1, lv) * Math.pow(0.9, drop))));\n// Xóa System.err.println trong Zone.udItem() và guard player.zone != null",
+      smoke: "Log console sạch, không còn spam 'Remove item i'." },
+
+    // --- SEC-01..SEC-30 (docs/research/09_REMAINING_CORE_AND_WEB_SECURITY_AUDIT.md) ---
+    { id: "SEC-01", sev: "CRITICAL", batch: "0A", layer: "Java", source: "SEC", cat: "Economy / Overflow",
+      file: "src/services_func/Input.java:461-481",
+      summary: "FIND_PLAYER_GIFT_RUBY tràn int soGem + phi → tạo ngọc xanh vô hạn",
+      cause: "Không có trần soGem và không chặn target == player. soGem lớn làm tongGem = soGem + phi tràn âm, vượt guard gem < tongGem.",
+      impact: "player.inventory.gem -= tongGem biến thành CỘNG tỷ ngọc cho cả người gửi lẫn người nhận.",
+      fix: "if (target.id == player.id || soGem <= 0 || soGem > 1_000_000) return;\nlong phi = Math.max(1L, soGem / 10L);\nlong tongGem = (long) soGem + phi;\nif ((long) player.inventory.gem < tongGem) return;\nplayer.inventory.gem -= (int) tongGem;\ntarget.inventory.gem = (int) Math.min(Integer.MAX_VALUE, (long) target.inventory.gem + (soGem - phi));",
+      smoke: "Gửi soGem=2000000000 → bị chặn 'Số ngọc xanh không hợp lệ (1 - 1.000.000)'." },
+    { id: "SEC-02", sev: "CRITICAL", batch: "0B", layer: "Java", source: "SEC", cat: "Path Traversal",
+      file: "src/server/Controller.java:424-426 · src/data/DataGame.java:528-545",
+      summary: "cmd 66 không auth, truyền thẳng imgName & zoomLevel vào FileIO.readFile (.png tùy ý)",
+      cause: "Không kiểm tra regex whitelist, không normalize canonical path, không clamp zoomLevel [1..4].",
+      impact: "Client chưa đăng nhập có thể đọc bất kỳ file .png nào mà OS user của server có quyền truy cập.",
+      fix: "if (session == null || imgName == null || !imgName.matches(\"[A-Za-z0-9_.-]{1,64}\") || imgName.contains(\"..\")) return;\nint zoom = Math.max(1, Math.min(4, session.zoomLevel));\nPath base = Paths.get(\"data\",\"img_by_name\",\"x\" + zoom).toAbsolutePath().normalize();\nPath target = base.resolve(imgName + \".png\").normalize();\nif (!target.startsWith(base)) return;",
+      smoke: "Gửi TCP cmd 66 với imgName='../../../../etc/passwd' → server bỏ qua an toàn." },
+    { id: "SEC-03", sev: "CRITICAL", batch: "0B", layer: "Java", source: "SEC", cat: "Missing AuthZ / Leak",
+      file: "src/services_func/Input.java:495-505,515",
+      summary: "CHANGE_NAME thiếu player.isAdmin(), thiếu regex tên & leak LocalResultSet",
+      cause: "Nhánh CHANGE_NAME quên check quyền Admin và validation; cả :498 lẫn :515 gọi .next() trên rs chưa dispose().",
+      impact: "Bất kỳ tài khoản nào cũng đổi tên tùy ý (giả mạo/XSS render) và làm cạn kết nối HikariCP.",
+      fix: "if (!player.isAdmin() || text.length < 1 || !text[0].matches(\"[a-zA-Z0-9]{5,10}\")) return;\nLocalResultSet rs = null;\ntry {\n  rs = LocalManager.executeQuery(\"SELECT id FROM player WHERE name = ? LIMIT 1\", text[0]);\n  exists = rs != null && rs.first();\n} finally { if (rs != null) rs.dispose(); }",
+      smoke: "Acc thường gửi CHANGE_NAME → bị từ chối quyền hạn; 0 leak connection." },
+    { id: "SEC-04", sev: "CRITICAL", batch: "0A", layer: "SQL", source: "SEC", cat: "Race / Balance Guard",
+      file: "src/database/PlayerDAO.java:1091-1128",
+      summary: "subvnd() & MuaThanhVien() thiếu SQL AND vnd >= ?, thiếu num > 0 & leak ps",
+      cause: "Chỉ kiểm RAM session.vnd cũ, không ràng buộc atomic trong WHERE; số âm biến thành cộng VND; ps không đóng.",
+      impact: "Đua gói song song rút âm account.vnd trong DB; rò rỉ server-side PreparedStatement.",
+      fix: "if (num <= 0 || player == null || player.getSession() == null) return false;\ntry (Connection con = LocalManager.getConnection();\n     PreparedStatement ps = con.prepareStatement(\"UPDATE account SET vnd = vnd - ? WHERE id = ? AND vnd >= ?\")) {\n  ps.setInt(1, num); ps.setInt(2, player.getSession().userId); ps.setInt(3, num);\n  if (ps.executeUpdate() != 1) return false;\n  player.getSession().vnd -= num; return true;\n}",
+      smoke: "Gửi 2 lệnh mua song song khi vnd đúng bằng giá 1 lần → chỉ 1 lệnh thành công, vnd >= 0." },
+    { id: "SEC-05", sev: "CRITICAL", batch: "0C", layer: "Web PHP", source: "SEC", cat: "Broken Core Flow",
+      file: "web/bai-viet.php:35-37 · web/dien-dan.php:22-24",
+      summary: "Check !$rl['allowed'] nhưng rate_limit_check() trả 'blocked' → CHẾT 100% Forum!",
+      cause: "Sai tên khóa mảng PHP: !null === true làm mọi request (kể cả Admin) luôn bị chặn rate-limit giả.",
+      impact: "100% người chơi không thể đăng bài mới trên diễn đàn hoặc bình luận bài viết.",
+      fix: "$rl = rate_limit_check('forum_comment', (string)$currentUser['id']); // hoặc 'forum_post'\nif (!empty($rl['blocked'])) {\n    $errorMsg = 'Bạn thao tác hơi nhanh! Chờ ' . max(1, (int)$rl['retry_after']) . ' giây nhé.';\n}",
+      smoke: "Đăng nhập web, tạo bài viết ở dien-dan.php & bình luận ở bai-viet.php → thành công 100%." },
+    { id: "SEC-06", sev: "CRITICAL", batch: "0A", layer: "Java", source: "SEC", cat: "Trade Dupe / Race",
+      file: "src/services_func/Trade.java:63-64,106-119,124-164,470-471",
+      summary: "Ghi đè túi bằng snapshot cũ (dupe đồ), thiếu lock/reset accept, 570 thiếu return",
+      cause: "addItemTrade() không synchronized/không kiểm locked; startTrade() đè player.inventory.itemsBag = itemsBag1 chụp lúc mở trade.",
+      impact: "Dùng/vứt đồ trong lúc mở trade 180s rồi accept sẽ nhân đôi vật phẩm; đổi vàng phút chót (bait-and-switch).",
+      fix: "public synchronized void addItemTrade(Player pl, byte index, int quantity) {\n  if (this.finished || isLocked(pl) || this.accept1 || this.accept2) return;\n  if (index != -1 && (index < 0 || index >= bag.size())) return;\n  if (index != -1 && bag.get(index).template.id == 570) { removeItemTrade(pl, index); return; }\n}\n// Trong startTrade(): bắt buộc isBagSnapshotEqual(live, snapBefore) trước khi commit!",
+      smoke: "Vứt 1 item lúc mở trade rồi accept → hủy 'Hành trang đã thay đổi'; 570 tự loại bỏ." },
+    { id: "SEC-07", sev: "CRITICAL", batch: "0C", layer: "Web PHP", source: "SEC", cat: "IP Spoofing / Bypass",
+      file: "web/includes/security.php:129-147",
+      summary: "get_client_ip() tin CF-Connecting-IP/X-Real-IP/XFF trước REMOTE_ADDR không allowlist",
+      cause: "Không kiểm tra REMOTE_ADDR có thuộc danh sách Trusted Proxy hay không.",
+      impact: "Kẻ tấn công xoay header giả để né rate_limit_check(), qua mặt web_ddos_guard(), ban oan IP người khác.",
+      fix: "$remote = trim((string)($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'));\n$trusted = defined('TRUSTED_PROXY_IPS') ? TRUSTED_PROXY_IPS : ['127.0.0.1', '::1'];\nif (in_array($remote, $trusted, true)) { /* chỉ khi đó mới đọc CF/X-Real-IP/right-most XFF */ }\nreturn filter_var($remote, FILTER_VALIDATE_IP) ? $remote : '127.0.0.1';",
+      smoke: "curl -H 'CF-Connecting-IP: 1.2.3.4' trực tiếp vào origin → rate-limit vẫn bám REMOTE_ADDR." },
+    { id: "SEC-08", sev: "CRITICAL", batch: "Backlog", layer: "Config", source: "SEC", cat: "Weak Auth / Crypto",
+      file: "src/database/beardev.java:65 · Service.java:1795-1802 · MySession.java:122-123 · web/config/config.php:116",
+      summary: "Lưu/so sánh mật khẩu plaintext toàn stack & giữ session.pp trong RAM (BCrypt 2 pha)",
+      cause: "GAME_COMPAT_PLAINTEXT_PASSWORD = true để tương thích Java. Phải nâng Java dual-read BCrypt trước khi tắt trên Web!",
+      impact: "Lộ backup/DB = lộ sạch 100% mật khẩu người chơi & Admin.",
+      fix: "// Phase 1 (Java PR riêng 0C-auth): thêm jBCrypt, SELECT * FROM account WHERE username=? LIMIT 1,\n// BCrypt.checkpw() + auto-upgrade row plaintext khi login + session.pp = null ngay sau auth.\n// Phase 2 (sau 48h): đặt GAME_COMPAT_PLAINTEXT_PASSWORD = false trên PHP + batch-hash DB.",
+      smoke: "Đăng nhập acc cũ → password trong DB tự đổi sang $2a$..., login lại vẫn OK." },
+    { id: "SEC-09", sev: "HIGH", batch: "Backlog", layer: "Java", source: "SEC", cat: "Packet Corruption",
+      file: "src/network/MessageSendCollect.java:86-90 · Trade.java:279-289",
+      summary: "doSendMessage() XOR đè trực tiếp mảng byte msg.getData() làm hỏng broadcast",
+      cause: "Không tạo bản copy byte[] mới trước vòng lặp writeKey().",
+      impact: "Khi gửi chung 1 Message cho 2+ player (Trade/Clan), người thứ 2 nhận bytes bị XOR chồng 2 khóa → lỗi UI/disconnect.",
+      fix: "byte[] out = data;\nif (session.sentKey()) {\n  out = new byte[data.length];\n  for (int i = 0; i < data.length; ++i) out[i] = this.writeKey(session, data[i]);\n}\ndos.write(out);",
+      smoke: "Broadcast 1 Message tới 3 session khác khóa → cả 3 giải mã chính xác." },
+    { id: "SEC-10", sev: "HIGH", batch: "Backlog", layer: "Java", source: "SEC", cat: "DoS / OOM / Race",
+      file: "src/network/Sender.java:31,70-76 · Session.java:23-24 · MySession.java:29",
+      summary: "Hàng đợi gửi vô hạn (slow-client OOM), thiếu volatile & MySession.sentKey che bóng",
+      cause: "LinkedBlockingDeque không giới hạn; connected/sentKey không volatile; MySession khai báo trùng sentKey.",
+      impact: "Client treo TCP khiến heap JVM phình tràn OOM; race visibility giữa thread I/O.",
+      fix: "this.messages = new LinkedBlockingDeque<>(2048);\n// sendMessage: if (!messages.offer(msg)) { msg.cleanup(); session.disconnect(); }\n// Thêm volatile cho Session.connected/sentKey; xóa field trùng MySession.sentKey.",
+      smoke: "Chặn đọc TCP client trong stress test → server tự ngắt khi đầy 2048 gói, không OOM." },
+    { id: "SEC-11", sev: "HIGH", batch: "Backlog", layer: "Java", source: "SEC", cat: "Concurrency / Leaks",
+      file: "src/services_func/TransactionService.java:31,45-50,75,149-160 · MySession.java:25 · Session.java:17-19",
+      summary: "HashMap PLAYER_TRADE/ANTILOGIN không sync, NPE maintenance, ID_INIT++ không atomic",
+      cause: "Concurrent access trên HashMap thường, ANTILOGIN không bao giờ dọn TTL IP cũ, LOCK_TRADE/ACCEPT quên check trade!=null.",
+      impact: "CME, rò rỉ RAM theo số IP độc nhất, NPE khi bảo trì.",
+      fix: "static final Map<Player, Trade> PLAYER_TRADE = new ConcurrentHashMap<>();\nprivate static final Map<String, AntiLogin> ANTILOGIN = new ConcurrentHashMap<>(); // + TTL eviction\nprivate static final AtomicInteger ID_INIT = new AtomicInteger(1);\nif (trade != null) trade.cancelTrade();",
+      smoke: "Bật bảo trì và gửi packet LOCK_TRADE khi không có trade → không NPE." },
+    { id: "SEC-12", sev: "HIGH", batch: "0A", layer: "Java", source: "SEC", cat: "Negative Qty Bypass",
+      file: "src/services/InventoryService.java:201-213 · src/services_func/Input.java:595-614",
+      summary: "subQuantityItem() nhận số âm; BANSLL Math.abs(Integer.MIN_VALUE) vẫn là số âm",
+      cause: "Trong số bù 2 của Java, Math.abs(-2147483648) == -2147483648 → cost âm vượt check giới hạn.",
+      impact: "Lọt kiểm tra số lượng/LIMIT_GOLD khi bán Thỏi vàng số lượng lớn và làm hỏng stack item.",
+      fix: "// InventoryService.subQuantityItem:\nif (item == null || quantity <= 0) return;\n// Input.BANSLL:\nint sltv = Integer.parseInt(text[0].trim());\nif (sltv <= 0 || sltv > 1000) return;",
+      smoke: "Gửi -2147483648 qua form BANSLL → bị chặn 'Số lượng trong khoảng 1 tới 1000'." },
+    { id: "SEC-13", sev: "HIGH", batch: "0A", layer: "Java", source: "SEC", cat: "Lost Item / Desync",
+      file: "src/services/GiftCodeService.java:53-86",
+      summary: "Nhánh item 457 bỏ qua addItemBag(); thiếu check túi trống, sendMoney() & quantity>0",
+      cause: "Gán option 30 cho Thỏi vàng nhưng quên gọi addItemBag(), không kiểm ô trống trước khi đánh dấu code đã dùng.",
+      impact: "Người chơi nhận giftcode mất trắng item khi đầy túi hoặc rơi nhánh 457; vàng/ngọc không cập nhật UI.",
+      fix: "if (quantity <= 0) continue;\n// Kiểm getCountEmptyBag(player) >= nonCurrencyCount trước khi consume code!\nInventoryService.gI().addItemBag(player, itemGift);\nService.gI().sendMoney(player); InventoryService.gI().sendItemBags(player);",
+      smoke: "Nhập giftcode khi túi đầy → báo thiếu chỗ trống, không tiêu mất mã." },
+    { id: "SEC-14", sev: "HIGH", batch: "0C", layer: "Config", source: "SEC", cat: "Default Credentials",
+      file: "web/config/config.php:57-58,71-72",
+      summary: "Profile prod mặc định DB_USER='root' & DB_PASS='' nếu thiếu config.secret.php",
+      cause: "Không fail-closed khi triển khai production thiếu biến môi trường hoặc file secret.",
+      impact: "Web portal chạy quyền MySQL superuser không mật khẩu trên production nếu quên cấu hình.",
+      fix: "'prod' => [ 'DB_USER' => '', 'DB_PASS' => '' ],\nif (APP_ENV === 'prod' && (DB_USER === '' || DB_USER === 'root' || DB_PASS === '')) {\n  http_response_code(500); exit('Database credentials must be configured.');\n}",
+      smoke: "Chạy APP_ENV=prod không có config.secret.php → trả HTTP 500 từ chối khởi chạy." },
+    { id: "SEC-15", sev: "HIGH", batch: "Backlog", layer: "SQL", source: "SEC", cat: "JDBC Resource Leaks",
+      file: "beardev.java:65,104 · SuperRankDAO.java:25,34,48,56 · ShopDAO.java:23-127 · Manager.java:328-695",
+      summary: "Ghi đè rs mỗi lượt login, 4 leak SuperRankDAO, 32 ps= vs 4 close trong Manager",
+      cause: "Không đóng LocalResultSet/PreparedStatement trong finally hoặc try-with-resources.",
+      impact: "Rò rỉ cursor/prepared statement liên tục, dễ chạm trần max_prepared_stmt_count=16382.",
+      fix: "// Đóng rs trước khi reassign trong beardev.login()\n// Bọc toàn bộ SuperRankDAO: try { rs = ...; } finally { if (rs != null) rs.dispose(); }\n// ShopDAO & Manager: try (PreparedStatement ps = ...; ResultSet rs = ps.executeQuery())",
+      smoke: "Bật leakDetectionThreshold=10000ms và đăng nhập 50 lượt → 0 cảnh báo leak." },
+    { id: "SEC-16", sev: "HIGH", batch: "Backlog", layer: "Web PHP", source: "SEC", cat: "Race Condition",
+      file: "web/includes/security.php:435-490,546-556",
+      summary: "Read-modify-write JSON không flock() trong web_ddos_guard() & rate_limit_hit()",
+      cause: "file_get_contents() không lock, ghi đè bằng file_put_contents(..., LOCK_EX) tách rời.",
+      impact: "Request song song ghi đè lẫn nhau, làm mất bộ đếm brute-force và mất lệnh ban.",
+      fix: "$fp = @fopen($file, 'c+');\nif ($fp && flock($fp, LOCK_EX)) {\n  $data = json_decode(stream_get_contents($fp) ?: '[]', true) ?: [];\n  /* mutate */ ftruncate($fp, 0); rewind($fp); fwrite($fp, json_encode($data));\n  flock($fp, LOCK_UN); fclose($fp);\n}",
+      smoke: "Bắn 20 POST login song song → bộ đếm ghi nhận đủ 20 lượt." },
+    { id: "SEC-17", sev: "HIGH", batch: "Backlog", layer: "Java", source: "SEC", cat: "Unauth NPE / Guards",
+      file: "src/server/Controller.java:179,642,692-693,829",
+      summary: "cmd -76 thiếu player!=null; :179, :642, :829 thiếu check player.zone!=null",
+      cause: "Handler gọi confirmAchievement() trước login; 3 nhánh đọc player.zone.map trần (:431 case -66 đã check).",
+      impact: "NPE khi gửi packet trước đăng nhập hoặc lúc đang chuyển map.",
+      fix: "case -76: if (player != null) AchievementService.gI().confirmAchievement(player, _msg.reader().readByte()); break;\n// Guard :179, :642, :829 với if (player.zone == null || player.zone.map == null) break;",
+      smoke: "Gửi cmd -76 chưa login → bỏ qua không NPE." },
+    { id: "SEC-18", sev: "HIGH", batch: "Backlog", layer: "Java", source: "SEC", cat: "Thread Leak / Freeze",
+      file: "src/services/Service.java:2400 · src/services_func/UseItem.java:2458",
+      summary: "newSingleThreadExecutor() mỗi lần Mabư ăn; Thread.sleep(5000) khóa luồng Collector",
+      cause: "Không shutdown executor ở sendMabuEat(); ngủ đồng bộ 5s ngay trên socket reader thread.",
+      impact: "Rò rỉ OS thread mỗi sự kiện Mabư và đóng băng toàn bộ gói tin của player trong 5s.",
+      fix: "DELAY_SCHED.schedule(() -> { /* callback */ }, delayMs, TimeUnit.MILLISECONDS);",
+      smoke: "Dùng vật phẩm liên quan → player vẫn di chuyển/chat bình thường trong lúc chờ 5s." },
+    { id: "SEC-19", sev: "MEDIUM", batch: "Backlog", layer: "SQL", source: "SEC", cat: "Broken Persistence",
+      file: "src/database/SuperRankDAO.java:119,171,234-238,267-271",
+      summary: "Double-encode JSON history gây ClassCastException im lặng + sai timestamp insertData()",
+      cause: "Gọi historyList.add(history.toJSONString()) thay vì lưu JSONObject; lưu lastPKTime thay lastTime.get(i).",
+      impact: "Mỗi lần load lại Siêu Hạng là lịch sử trận đấu bị xóa sạch do catch rỗng.",
+      fix: "history.put(\"event\", player.superRank.history.get(i));\nhistory.put(\"timestamp\", player.superRank.lastTime.get(i));\nhistoryList.add(history);",
+      smoke: "Đấu Siêu Hạng → relog vẫn thấy lịch sử đấu đúng mốc thời gian." },
+    { id: "SEC-20", sev: "MEDIUM", batch: "Backlog", layer: "Web PHP", source: "SEC", cat: "State Machine Gap",
+      file: "web/admin/api_ops.php:1511-1534",
+      summary: "ops_napthe_action duyệt chỉ chặn status===1, cho phép duyệt lại thẻ đã từ chối (status=2)",
+      cause: "Đã có SELECT ... FOR UPDATE nhưng thiếu điều kiện chỉ chấp nhận trạng thái chờ duyệt (status === 0).",
+      impact: "Vi phạm trạng thái kết thúc của thẻ đã reject, rủi ro cộng tiền sai quy trình.",
+      fix: "if ((int)$card['status'] !== 0) {\n  $pdo->rollBack();\n  admin_json_response(['ok' => false, 'message' => 'Chỉ duyệt đơn chờ (status=0).'], 422);\n}",
+      smoke: "Gọi approve lên thẻ status=2 → trả HTTP 422." },
+    { id: "SEC-21", sev: "MEDIUM", batch: "Backlog", layer: "Web PHP", source: "SEC", cat: "Perf / Memory DoS",
+      file: "web/includes/rankings.php:66-105",
+      summary: "get_top_power() kéo TOÀN BỘ bảng player (35 cột TEXT) vào RAM PHP không LIMIT",
+      cause: "Không có cột power_cached/index SQL nên phải json_decode() + usort() tất cả row trên mỗi request.",
+      impact: "Dễ sập OOM PHP-FPM & spike I/O MySQL khi số tài khoản lên 10K+.",
+      fix: "SELECT p.id, p.name, p.gender, p.power_cached, c.NAME AS clan_name FROM player p ... ORDER BY p.power_cached DESC LIMIT ?;\n// Kèm cache APCu/file 30–60s.",
+      smoke: "EXPLAIN bảng xếp hạng không còn type=ALL." },
+    { id: "SEC-22", sev: "MEDIUM", batch: "Backlog", layer: "Web PHP", source: "SEC", cat: "Weak CSP Header",
+      file: "web/includes/security.php:37-46",
+      summary: "CSP cho phép 'unsafe-inline' 'unsafe-eval' (162 innerHTML sinks ở admin*.js)",
+      cause: "Thiếu nonce/external scripts để siết chặt defense-in-depth chống XSS.",
+      impact: "Bất kỳ lỗi escape nào trong trang quản trị đều nâng cấp thẳng thành chiếm quyền Admin.",
+      fix: "$nonce = base64_encode(random_bytes(16));\nheader(\"Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-{$nonce}'; object-src 'none'; base-uri 'self';\");",
+      smoke: "DevTools console không báo lỗi CSP sau khi gắn nonce." },
+    { id: "SEC-23", sev: "MEDIUM", batch: "0A", layer: "Java", source: "SEC", cat: "Protocol Desync / NPE",
+      file: "src/services_func/Trade.java:333,350,369",
+      summary: "lockTran() kiểm version người gửi thay người nhận; finally NPE nếu player2 null",
+      cause: "Gửi itemsTrade1 cho player2 nhưng check player1.getSession().version < 222; :369 gọi player2.isBot trần.",
+      impact: "Lệch đọc byte/int với client hỗn hợp (<222 vs >=222); NPE khi dispose() chạy song song.",
+      fix: "boolean legacy = recipient != null && recipient.getSession() != null && recipient.getSession().version < 222;\n// finally: Player p1 = this.player1, p2 = this.player2; if (p2 != null && p2.isBot && ...) {}",
+      smoke: "Test trade giữa client v221 và v230 → số lượng hiển thị khớp." },
+    { id: "SEC-24", sev: "MEDIUM", batch: "Backlog", layer: "Java", source: "SEC", cat: "Validation Bypass",
+      file: "src/server/Controller.java:896-916",
+      summary: "createChar() kiểm DB & IGNORE_NAME phân biệt hoa/thường trước khi toLowerCase()",
+      cause: "Áp dụng .toLowerCase() ở :916 sau khi đã so khớp name.equals(n) ở :909.",
+      impact: "Lách bộ lọc tên cấm bằng chữ hoa/thường lẫn lộn.",
+      fix: "String normName = name.trim().toLowerCase(Locale.ROOT);\n// Dùng normName cho cả query kiểm trùng, IGNORE_NAME và createNewPlayer().",
+      smoke: "Thử tạo tên cấm viết hoa 'AdMiN' → bị chặn." },
+    { id: "SEC-25", sev: "MEDIUM", batch: "Backlog", layer: "Java", source: "SEC", cat: "Input Bounds",
+      file: "src/services_func/Input.java:299-350,371-425",
+      summary: "SEND_ITEM_OP/GIVE_IT/GET_IT thiếu bounds/try-catch; GET_IT parse trước check isAdmin()",
+      cause: "Thiếu kiểm text.length, NumberFormatException và số lượng dương.",
+      impact: "Crash input handler khi nhập sai; user thường kích hoạt parse exception trước check quyền.",
+      fix: "if (!player.isAdmin()) { Service.gI().sendThongBao(player, \"Không đủ quyền!\"); break; }\nif (text.length < 5) break;\ntry { /* parse & enforce 1 <= qty <= 99999 */ } catch (NumberFormatException e) { break; }",
+      smoke: "User thường gửi GET_IT với text='abc' → chặn quyền trước khi parse." },
+    { id: "SEC-26", sev: "MEDIUM", batch: "Backlog", layer: "Java", source: "SEC", cat: "Bounds / NPE",
+      file: "src/services/InventoryService.java:461-462,474-478",
+      summary: "itemPetBodyToBag() thiếu null pet & bounds; itemBoxToBodyOrBag() thiếu upper bound",
+      cause: "Truy cập thẳng .get(index) mà không kiểm >= size().",
+      impact: "Gói tin slot sai gây IOOBE hoặc NPE.",
+      fix: "if (player == null || player.pet == null || index < 0 || index >= player.pet.inventory.itemsBody.size()) return;\nif (index < 0 || index >= player.inventory.itemsBox.size()) return;",
+      smoke: "Gửi index=99 hoặc khi chưa có pet → bỏ qua sạch." },
+    { id: "SEC-27", sev: "LOW", batch: "Backlog", layer: "Web PHP", source: "SEC", cat: "Session Key Mismatch",
+      file: "web/matkhau/index.php:9 vs web/includes/auth.php:101",
+      summary: "Kiểm $_SESSION['user_id'] thay vì $_SESSION['account_id'] (không redirect khi đã login)",
+      cause: "Không tái sử dụng bootstrap.php và lệch tên session key.",
+      impact: "Người dùng đã đăng nhập vẫn thấy trang quên mật khẩu thay vì chuyển về /tai-khoan.php.",
+      fix: "if (!empty($_SESSION['account_id'])) { header('Location: /tai-khoan.php'); exit; }",
+      smoke: "Đã login mở /matkhau/ → tự redirect sang /tai-khoan.php." },
+    { id: "SEC-28", sev: "LOW", batch: "Backlog", layer: "Java", source: "SEC", cat: "Crypto / Socket Hygiene",
+      file: "src/network/Session.java:22,117 · MessageSendCollect.java:97",
+      summary: "Khóa XOR pre-handshake hardcode \"NRO\"; nuốt IOException để socket chết treo",
+      cause: "Tĩnh hóa chuỗi khóa mặc định và catch (IOException) rỗng khi gửi gói.",
+      impact: "Socket half-open tồn tại tới khi idle timeout (lưu ý đổi handshake cần đồng bộ client).",
+      fix: "// Trong doSendMessage() catch (IOException e): gọi session.disconnect();\n// Lộ trình nâng cấp: SecureRandom key khi đồng bộ client.",
+      smoke: "Ngắt mạng đột ngột → socket đóng ngay trong log." },
+    { id: "SEC-29", sev: "LOW", batch: "Backlog", layer: "Config", source: "SEC", cat: "Web Config Hygiene",
+      file: "web/.htaccess:10",
+      summary: "FilesMatch chặn .sql/.log/.env/.py nhưng thiếu jsonl, sh, bat, md, .git*",
+      cause: "Phòng thủ theo chiều sâu chưa bao phủ đủ phần mở rộng phụ.",
+      impact: "Giảm rủi ro nếu file log/script nháp vô tình đặt dưới webroot.",
+      fix: "<FilesMatch \"\\.(sql|log|jsonl|ini|bak|env|properties|py|sh|bat|md|git.*)$\">\n  Require all denied\n</FilesMatch>",
+      smoke: "Truy cập HTTP tới file .md/.jsonl giả định → 403 Forbidden." },
+    { id: "SEC-30", sev: "LOW", batch: "Backlog", layer: "Java", source: "SEC", cat: "Thread / Exec / Null",
+      file: "Input.java:119,137,155,178 · ServerManager.java:296,453 · beardev.java:70-85",
+      summary: "Spawn bot dùng new Thread(), restart_server.bat đường dẫn tương đối, getTimestamp() trần",
+      cause: "Chưa giới hạn pool bot, phụ thuộc cwd khi restart, đọc Timestamp null trong login.",
+      impact: "Lỗi NPE nếu cột thời gian null; khó restart nếu khác thư mục gốc.",
+      fix: "// Dùng bounded ExecutorService cho bot; resolve absolute Path restart_server.bat;\n// Helper: long safeTime(Timestamp ts) { return ts != null ? ts.getTime() : 0L; }",
+      smoke: "Login với last_time_logout=NULL → mặc định 0L không crash." },
+
+    // --- WAVE 1/2 P0 CROSS-AUDIT (#124 / #125 / 10_PLAYBOOK) ---
+    { id: "W12-01", sev: "CRITICAL", batch: "0A", layer: "Java", source: "W12", cat: "Economy Dupe (#120/#124)",
+      file: "src/shop_ky_gui/ConsignShopService.java:37-48,137-146,198,249-254,321-325,347,395-415,478,506",
+      summary: "Ký gửi mua trừ vàng thường nhưng người bán nhận Thỏi vàng 457; trừ phí trước validate; (byte)(page*20)",
+      cause: "Lệch đơn vị tiền tệ mua vs nhận, up-top ghi 5 Ngọc nhưng trừ 2 TV, dùng bag index làm ID giả.",
+      impact: "Biến vàng thường thành núi Thỏi vàng 457; mất phí oan khi index lỗi; tràn âm trang >= 7.",
+      fix: "// Đồng nhất mua & nhận đều bằng Thỏi vàng 457 (SubThoiVang), validate toàn bộ trước khi SubThoiVang(pl,1),\n// Đổi byte page*20 -> int, dùng itk.tab==4 phân biệt túi vs đang đăng bán, up-top trừ đúng 5 Ngọc.",
+      smoke: "Đăng bán giá 100 TV → người mua -100 TV, người bán +90 TV; index 999 không mất phí." },
+    { id: "W12-02", sev: "CRITICAL", batch: "0A", layer: "Java", source: "W12", cat: "Currency / Price (#120/#124)",
+      file: "src/shop/ShopService.java:519,1019-1046,1076-1102",
+      summary: "Check gem thay ruby (:519); lệch giá bán TV 37M (BANSLL) vs 500M (sellItem) + tràn int",
+      cause: "Sai ví tiền hồng ngọc, thiếu hằng số giá TV dùng chung, thiếu bounds index.",
+      impact: "Mua đồ Ruby bị chặn sai; chênh lệch arbitrage 13.5x khi bán Thỏi vàng 457.",
+      fix: "public static final long GOLD_PER_THOI_VANG = 37_000_000L;\n// :519 đổi player.inventory.gem < ruby -> player.inventory.ruby < ruby\n// Dùng long unitCost * quantity & kiểm index < src.size() cả 2 hàm.",
+      smoke: "gem=0, ruby=100 mua đồ ruby OK; bán 1 TV cả 2 nơi đúng 37M." },
+    { id: "W12-03", sev: "CRITICAL", batch: "0A", layer: "Java", source: "W12", cat: "Wallet / Null (#120/#124)",
+      file: "src/services_func/Input.java:622-641 · InventoryService.java:753-759",
+      summary: "TANG_NGOC_HONG check ruby nhưng gọi subGem() + null item 2002; Chibi x2 gold vượt trần",
+      cause: "Trừ nhầm ví Ngọc Xanh khi tặng Hồng Ngọc; không kiểm item2002!=null; Chibi nhân 2 sau khi check LIMIT_GOLD.",
+      impact: "Tặng free hồng ngọc không tốn #2002 và không trừ ruby; tràn LIMIT_GOLD khi bật Chibi.",
+      fix: "if (item2002 == null || item2002.quantity < 1) return;\nplayer.inventory.ruby -= numruby; // không gọi subGem!\n// Chibi: long gain = isChibi ? item.quantity * 2L : item.quantity; check gold + gain <= LIMIT_GOLD.",
+      smoke: "ruby=100, gem=0 có #2002 → trừ đúng ruby và #2002." },
+    { id: "W12-04", sev: "CRITICAL", batch: "0A", layer: "Java", source: "W12", cat: "Double Deduct (#118/#124)",
+      file: "src/matches/ThachDau.java:25-26,48,61-65",
+      summary: "Thách đấu trừ vàng 2 lần (start + sendResult) & goldThachDau/100*80 mất phần lẻ",
+      cause: "Đặt trừ tiền cả lúc bắt đầu lẫn lúc thua; chia trước nhân bằng int.",
+      impact: "Người thắng -0.2x, người thua mất gấp đôi -2x.",
+      fix: "this.goldReward = ((long) this.goldThachDau * 2L * 90L) / 100L;\n// Xóa 2 dòng inventory.gold -= goldThachDau trong sendResult()!\n// Check LIMIT_GOLD khi reward().",
+      smoke: "Cược 10M vàng, P1 thắng → P1 lãi +8M, P2 lỗ đúng -10M." },
+    { id: "W12-05", sev: "CRITICAL", batch: "0B", layer: "Java", source: "W12", cat: "Auth / Ban Bug (#119/#124)",
+      file: "src/services/PlayerService.java:253-263",
+      summary: "banPlayer() chạy UPDATE account SET ban = 0 (mở khóa thay vì khóa tài khoản!)",
+      cause: "Sai polarity cờ ban trong câu SQL.",
+      impact: "Mọi thao tác ban tự động/admin đều vô hiệu hóa khóa tài khoản.",
+      fix: "LocalManager.executeUpdate(\"UPDATE account SET ban = 1 WHERE id = ? AND username = ?\", session.userId, session.uu);",
+      smoke: "Ban 1 acc test → DB account.ban = 1." },
+    { id: "W12-06", sev: "HIGH", batch: "0B", layer: "Java", source: "W12", cat: "Pool / Gem Negative (#118/#124)",
+      file: "src/matches/dai_hoi_vo_thuat/SuperRank.java:34,174-196 · SuperRankService.java:63-67",
+      summary: "SuperRank FixedThreadPool(1) nghẽn 1 trận/lần, getGem()>0 trước subGem(3/2), lệch RAM/DB",
+      cause: "Pool kích thước 1 chặn mọi trận khác; kiểm >0 nhưng trừ 2 hoặc 3; load bản sao offline dù đang online.",
+      impact: "Nghẽn toàn đấu trường Siêu Hạng và làm ngọc âm khi chỉ có 1–2 ngọc.",
+      fix: "Executors.newFixedThreadPool(Math.max(4, Runtime.getRuntime().availableProcessors()), ...);\nif (loser.inventory.getGem() >= 3) { loser.inventory.subGem(3); sendMoney(loser); }\nelse if (winner.superRank.ticket == 0 && winner.inventory.getGem() >= 2) { winner.inventory.subGem(2); sendMoney(winner); }",
+      smoke: "2 cặp đấu chạy song song; đấu khi gem=1 không bị trừ âm." },
+    { id: "W12-07", sev: "HIGH", batch: "0C", layer: "Web PHP", source: "W12", cat: "Bridge Mismatch (#117/#124)",
+      file: "web/admin/api.php:1631-1656",
+      summary: "live_op gọi action không khớp WebAdminApiHandler (server_runtime_action/cmd/text)",
+      cause: "Tên endpoint và payload message/cmd lệch giữa PHP Admin và Java Bridge.",
+      impact: "Các lệnh live broadcast_notify, start_maintenance, reload_shop từ Web Admin thất bại.",
+      fix: "$payload = ['cmd' => $op];\nif ($op === 'broadcast_notify') { $payload['text'] = trim((string)($in['message'] ?? '')); }\n$br = admin_bridge_call('server_runtime_action', $payload, 'POST', $currentUser);",
+      smoke: "Trên Web Admin gửi broadcast_notify → hiện thông báo trong game & HTTP 200." },
+    { id: "W12-08", sev: "HIGH", batch: "0C", layer: "Java", source: "W12", cat: "Race / Stale DB (#117/#124)",
+      file: "src/server/webadmin/WebAdminApiHandler.java:1399-1434",
+      summary: "player_buff_item sửa túi onlinePl không lock & catch fallback ghi đè DB stale",
+      cause: "Không synchronize(onlinePl.inventory); khối catch tự rơi xuống ghi trực tiếp DB khi player đang online.",
+      impact: "Race item bag và nguy cơ rollback/dupe toàn bộ túi khi phát lỗi tạo item online.",
+      fix: "synchronized (onlinePl.inventory) { added = toBox ? addItemBox(...) : addItemBag(...); }\n} catch (Exception liveEx) {\n  return err(500, \"Lỗi trao vật phẩm Live Online (đã hủy để tránh ghi đè DB)\");\n}",
+      smoke: "Ép lỗi itemId=99999 cho player online → trả HTTP 500, không đụng DB." },
+    { id: "W12-09", sev: "CRITICAL", batch: "0C", layer: "Config", source: "W12", cat: "Hardcoded Secret (#117/#124)",
+      file: "web/config/config.php:64,78 · src/server/webadmin/WebAdminServer.java:44",
+      summary: "Hardcode JAVA_BRIDGE_SECRET ('NROBEAR_LIVE_BRIDGE_2026_K9X7Q2M4') trên cả 2 đầu",
+      cause: "Bí mật xác thực bridge nội bộ bị commit thẳng trong source code.",
+      impact: "Ai đọc repo hoặc dò port 18080 đều giả mạo được lệnh Admin toàn quyền.",
+      fix: "// Sinh secret 32-byte random, đặt vào web/config/config.secret.php & data/config/config.properties (ngoài Git).\n// WebAdminServer.java:44: đọc System.getenv(\"JAVA_BRIDGE_SECRET\") mặc định \"\" (fail-closed).",
+      smoke: "Gọi /health bằng secret cũ → 403; secret mới → 200 OK." },
+    { id: "W12-10", sev: "HIGH", batch: "0D", layer: "Java", source: "W12", cat: "SKH Math / Stat (#125/#124)",
+      file: "src/services/ItemService.java:721-737 · NPoint.java:968,1227-1231 · Whis.java:35",
+      summary: "SKH lệch xác suất 4.11×; tlSexyDame cộng 2 lần; setMpMax dùng cũ; Whis fallback 217→230",
+      cause: "if/else if độc lập làm Giày 41.1% vs Áo 12.3%; NPoint lặp dòng; Whis chưa khớp data_badges #19=230.",
+      impact: "Drop SKH méo mó, sát thương đẹp bị buff kép, sai effect badge khi chưa load DB.",
+      fix: "int r = Util.nextInt(100); // <10 rada, <32 ao, <55 quan, <77 gang, else giay\n// NPoint: bỏ 1 dòng tlSexyDame, dùng mpMax cục bộ\n// Whis.java:35: FALLBACK_EFFECT_KE_PHA_NGUC_TU = 230;",
+      smoke: "Roll 100k SKH → 10/22/23/22/23%; Whis fallback hiện 230." },
+    { id: "W12-11", sev: "HIGH", batch: "0D", layer: "SQL", source: "W12", cat: "SQL / Overflow (#118/#119/#124)",
+      file: "src/clan/Clan.java:408-420,494-496 · DestronGas.java:84 · HistoryTransactionDAO.java:88-95",
+      summary: "Clan tops='cc' & ghi nhầm thanhTichBDKB; DestronGas tràn int lv>=144; History nối SQL",
+      cause: "Lỗi tên cột updateThongTinLeader(); 15000000*level kiểu int; nối chuỗi date SQL & ps.close() trần.",
+      impact: "Ghi đè hỏng dữ liệu bang, âm máu boss Khí Gas lv>=144, crash NPE/SQL lỗi khi dọn lịch sử.",
+      fix: "// Clan: bỏ tops='cc', sửa UPDATE clan SET thongTinLeader = ?\n// DestronGas: long bossMaxHealth = 15_000_000L * level;\n// HistoryTransactionDAO: DELETE FROM history_transaction WHERE time_tran < ? (PreparedStatement + try-with-resources).",
+      smoke: "Mở Khí Gas lv 150 → 2.0B dương; đổi leader bang không đụng thanhTichBDKB." },
+    { id: "W12-12", sev: "HIGH", batch: "0D", layer: "SQL", source: "W12", cat: "DB/Asset Drift (#124)",
+      file: "scripts/sprint5_expansion_all.sql:22-48 · New/data/map/tile_map_data/{193,195,196}",
+      summary: "26 item_template Sprint 5 rỗng trong dump gốc; thiếu tile 193,195,196 ở thư mục New/",
+      cause: "nro_dev_latest.sql dump khi chưa áp đầy đủ Section 3 và thiếu copy đồng bộ 3 file tile sang New/.",
+      impact: "Item 1896-1898, 1930-1932, 1940-1959 mất tên/icon; lệch bản gương New/data/map.",
+      fix: "# Chạy lại Section 3 scripts/sprint5_expansion_all.sql (idempotent ON DUPLICATE KEY UPDATE)\nCopy-Item data\\map\\tile_map_data\\193,data\\map\\tile_map_data\\195,data\\map\\tile_map_data\\196 -Destination New\\data\\map\\tile_map_data\\ -Force",
+      smoke: "SELECT COUNT(*) ... → cnt = 26; 3× Test-Path = True." },
+
+    // --- PERF-01..PERF-11 SUMMARY HOOKS (docs/research/11_SERVER_PERFORMANCE_GC_MYSQL_AUDIT.md) ---
+    { id: "PERF-01", sev: "CRITICAL", batch: "Backlog", layer: "Perf", source: "PERF", cat: "JDBC Bottleneck (11_)",
+      file: "src/mob/Mob.java:190 · Service.java:2710-2735 · MayDoSucManh.java:87,91",
+      summary: "Chạy UPDATE player đồng bộ trên MỌI đòn đánh quái + leak PreparedStatement (sập <100 CCU)",
+      cause: "Pool HikariCP chỉ max=10 nhưng hứng tới 2.250+ UPDATE/s khi 1.500 CCU đánh quái.",
+      impact: "Nghẽn toàn bộ login/trade/save, cạn cursor DB.",
+      fix: "// Gom sát thương vào ConcurrentHashMap<Long, LongAdder> và flush batch mỗi 15–30s bằng try-with-resources.",
+      smoke: "Tải 100 người đánh quái → JDBC pool không cạn." },
+    { id: "PERF-02", sev: "CRITICAL", batch: "Backlog", layer: "Perf", source: "PERF", cat: "Thread Leak (11_)",
+      file: "src/player/Player.java:476-478 · Controller.java:968",
+      summary: "Mỗi lượt login gọi Executors.newSingleThreadExecutor() không bao giờ shutdown()",
+      cause: "Không giữ reference future/executor khi logout; chuỗi tên bị hiểu nhầm là return value.",
+      impact: "Tăng vô hạn OS thread theo lượt relogin cho đến khi OOM native thread.",
+      fix: "// Xóa hẳn executor riêng trên mỗi Player; chuyển player.update() vào duy nhất Zone.update() (shard scheduler 4–8 thread).",
+      smoke: "Relogin 50 lần → số thread JVM không tăng tuyến tính." },
+    { id: "PERF-03", sev: "CRITICAL", batch: "Backlog", layer: "Perf", source: "PERF", cat: "CPU Wakeup Storm (11_)",
+      file: "src/network/Sender.java:31,49-60",
+      summary: "Sender busy-poll sleep(10ms) → 150.000 wakeup/s ở 1.500 CCU + queue vô hạn",
+      cause: "Dùng while(!empty) + sleep(10) thay vì BlockingQueue.take().",
+      impact: "Tốn CPU nền cực lớn ngay cả khi server vắng, cộng hưởng SEC-10 OOM.",
+      fix: "Message msg = this.messages.take(); // 0% CPU khi rảnh, kết hợp LinkedBlockingDeque<>(2048).",
+      smoke: "Idle CPU JVM giảm mạnh ở 200+ session kết nối rỗng." },
+    { id: "PERF-04", sev: "HIGH", batch: "Backlog", layer: "Perf", source: "PERF", cat: "Blocking I/O Threads (11_)",
+      file: "src/network/Session.java:57-58 · Network.java:47-146",
+      summary: "2 thread blocking (tSender+tCollector)/socket → 3.000+ thread (~3GB stack) ở 1.500 CCU",
+      cause: "NIO chỉ dùng cho OP_ACCEPT, phần read/write tách thread riêng từng kết nối.",
+      impact: "Chiếm GB RAM stack; dài hạn cần chuyển sang Netty/Selector pool.",
+      fix: "// Ngắn hạn: thêm -Xss512k giảm 50% stack RAM.\n// Dài hạn (Wave W3): Netty / NIO Selector pool 4–8 I/O thread.",
+      smoke: "Đo RAM RSS trên 500 kết nối với -Xss512k." },
+    { id: "PERF-05", sev: "HIGH", batch: "Backlog", layer: "Perf", source: "PERF", cat: "CPU Spin Ref (11_)",
+      file: "src/boss/Boss.java:900-922",
+      summary: "Hook đồng bộ TD-06: setBom() spin 100% CPU 2.5s làm stall cả batch zone",
+      cause: "Kết hợp cùng Manager.java:199-239 completionService.take(), 1 boss spin kéo đứng tick.",
+      impact: "Spike latency toàn server khi boss tự sát lúc đông người.",
+      fix: "// Đã đóng gói fix ở TD-06 (Batch 0B) — chuyển sang BOM_SCHED hoặc state timestamp.",
+      smoke: "Xác minh qua TD-06 smoke-test." },
+    { id: "PERF-06", sev: "HIGH", batch: "Backlog", layer: "Perf", source: "PERF", cat: "Double-Tick Race (11_)",
+      file: "src/server/Manager.java:199-239 · Zone.java:186-191,252-259 · Player.java:467-481",
+      summary: "player.update() chạy kép 2 luồng (Player thread + Zone.udPlayer) trên ArrayList trần",
+      cause: "Chưa tách single-owner tick loop giữa Player và Zone.",
+      impact: "Tăng gấp đôi tốc độ đếm buff/cooldown & gây CME ở tải cao.",
+      fix: "// Sau khi bỏ PERF-02, chỉ gọi player.update() từ Zone.update() + snapshot list thread-safe.",
+      smoke: "Log timestamp 10 tick liên tiếp mỗi player đúng 1000ms±." },
+    { id: "PERF-07", sev: "HIGH", batch: "Backlog", layer: "Perf", source: "PERF", cat: "Dead Executors (11_)",
+      file: "src/map/Map.java:57,187-196 · Manager.java:83 · PlayerDAO.java:33 · Mob.java:257-360",
+      summary: "3 executor chết thừa (175 Map pools!) + tick mob vô ích trên toàn bộ zone rỗng",
+      cause: "Khởi tạo ScheduledExecutorService nhưng không submit task; udMob chạy ngay cả khi players.isEmpty().",
+      impact: "Lãng phí RAM thread pool & CPU quét mob rỗng mỗi giây.",
+      fix: "// Xóa 3 field executor chết; skip udMob()/udItem() khi zone không có player/bot/boss.",
+      smoke: "Đếm CPU zone idle giảm >60%." },
+    { id: "PERF-08", sev: "HIGH", batch: "Backlog", layer: "Perf", source: "PERF", cat: "Dup Services (11_)",
+      file: "src/server/ServerManager.java:131-165",
+      summary: "AutoMaintenance.start() chạy 2 lần (:136,:138) + 15 thread BossManager riêng poll 150ms",
+      cause: "Gọi kép AutoMaintenance và tách 15 thread riêng ngay cả khi không có boss alive.",
+      impact: "Nguy cơ 2 luồng cùng trigger bảo trì & tốn ~27 thread nền.",
+      fix: "// Xóa dòng 136; gom BossManager rảnh vào 1–2 scheduler chung.",
+      smoke: "Startup chỉ còn 1 luồng AutoMaintenance." },
+    { id: "PERF-09", sev: "HIGH", batch: "Backlog", layer: "Perf", source: "PERF", cat: "Dungeon Leaks (11_)",
+      file: "BanDoKhoBau:210 · BlackBallWar:58 · DestronGas:194 · MajinBuu14H:29 · RedRibbonHQ:209 · SnakeWay:199 · SieuBoHung:28",
+      summary: "7 phó bản/sự kiện gọi newSingleThreadExecutor() không shutdown + SieuBoHung pool 10",
+      cause: "Mỗi lượt mở phó bản rò rỉ thêm thread zombie tương tự TD-04/TD-05.",
+      impact: "Tích tụ hàng trăm thread zombie sau 1 ngày mở nhiều phó bản.",
+      fix: "// Gom tất cả về 1 GameScheduler (4–8 daemon thread) dùng chung toàn server.",
+      smoke: "Mở 20 lượt phó bản → thread count ổn định." },
+    { id: "PERF-10", sev: "HIGH", batch: "Backlog", layer: "Perf", source: "PERF", cat: "Unsync Client Maps (11_)",
+      file: "src/server/Client.java:36-40,43,56,59,175",
+      summary: "players_id/userId/name là HashMap thường; getPlayerByID() O(N); containsValue() O(N)",
+      cause: "Không dùng ConcurrentHashMap và tra cứu tuyến tính trên ArrayList players.",
+      impact: "CME khi login/logout đồng thời ở 500–1.500 CCU.",
+      fix: "// Đổi sang ConcurrentHashMap + CopyOnWriteArrayList; getPlayerByID(id) trả players_id.get((long)id) O(1).",
+      smoke: "Login/logout đồng thời 100 bot → 0 CME." },
+    { id: "PERF-11", sev: "MEDIUM", batch: "Backlog", layer: "Perf", source: "PERF", cat: "GC Churn + Missing Index (11_)",
+      file: "src/player/Player.java:547 · ServerManager.java:173-220 · sql/nro_dev_latest.sql (31/43 bảng)",
+      summary: "Calendar.getInstance() chết mỗi giây/player + 31/43 bảng thiếu secondary index (topUpdater 3s)",
+      cause: "Khối if dùng Calendar đã bị comment out; 5 query top ORDER BY mỗi 3s chạy full-table scan.",
+      impact: "1.500 alloc/s rác Young GC + spike CPU MySQL mỗi 3 giây.",
+      fix: "// Xóa Player.java:547-552; giãn topUpdater 3s -> 30–60s; áp 24 index idempotent mục 3.4 trong 11_.",
+      smoke: "EXPLAIN top queries → type index/range thay vì ALL + filesort." },
+
+    // --- WAVES 8–14 NET-NEW VERIFIED BUGS (17 entries, deduped vs 93 above) ---
+    { id: "DATA-01", sev: "CRITICAL", batch: "0A", layer: "SQL", source: "DATA", cat: "Live Shop Arbitrage (19_)",
+      file: "sql/nro_dev_latest.sql (item_shop id=515, tab 20) · 5 orphan rows (tab 24/26)",
+      summary: "item 379 (Máy dò Capsule) mua 5M vàng bán lại 25M (+20M/click, +400% ROI) + 5 orphan arbitrage",
+      cause: "item_shop.id=515 đặt cost=5,000,000 nhưng item_template.gold=100,000,000 nên sellItem() trả gold/4 = 25,000,000. 5 dòng orphan tab_id 24/26 (id=537,570,571,573,574) lãi +42.5M..+125M nếu kích hoạt lại.",
+      impact: "Vòng lặp in vàng vô hạn (+20M vàng mỗi lượt mua-bán) phá vỡ hoàn toàn kinh tế server.",
+      fix: "UPDATE item_shop SET cost = 25000000 WHERE id = 515 AND tab_id = 20 AND temp_id = 379 AND type_sell = 0 AND cost < 25000000;\nUPDATE item_shop SET is_sell = 0 WHERE type_sell = 0 AND id IN (537,570,571,573,574); -- Xem draft_phase0_db_repair.sql",
+      smoke: "Chạy verify_sql_dump_health.py → item_shop_arbitrage không còn dòng live nào." },
+    { id: "DATA-02", sev: "CRITICAL", batch: "0A", layer: "Java", source: "DATA", cat: "Missing Gem Deduct (19_)",
+      file: "src/shop/ShopService.java:987-994",
+      summary: "case 77 (mua đồ iconSpec Ngọc xanh) kiểm tra gem >= buySpec nhưng QUÊN trừ ngọc!",
+      cause: "Khối case 77 chỉ gán isBuy = true mà không gọi pl.inventory.gem -= buySpec (khác nhánh gold case 76/188/189/190 có trừ vàng đầy đủ).",
+      impact: "Mọi vật phẩm bán bằng đơn vị đặc biệt item 77 (Ngọc xanh) đều mua MIỄN PHÍ vô hạn miễn số dư >= giá 1 món.",
+      fix: "case 77:\n  if (pl.inventory.gem >= buySpec) {\n    pl.inventory.gem -= buySpec;\n    Service.gI().sendMoney(pl);\n    isBuy = true;\n  } else {\n    Service.gI().sendThongBao(pl, \"Bạn Không Đủ Ngọc Để Mua Vật Phẩm\");\n    isBuy = false;\n  }\n  break;",
+      smoke: "Mua item có iconSpec=77 khi gem=500, buySpec=100 → gem còn đúng 400." },
+    { id: "DATA-03", sev: "CRITICAL", batch: "0D", layer: "SQL", source: "DATA", cat: "SQL Dump Corruption (19_)",
+      file: "sql/nro_dev_latest.sql:607 (item_shop_option)",
+      summary: "11 tuple cuối bảng item_shop_option thiếu cột id (chỉ có 3 cột thay vì 4)",
+      cause: "Parse 1.431 tuple tại dòng 607 phát hiện 11 tuple (#1421–#1431, từ (1008,50,10) đến (1010,108,5)) thiếu khóa chính id.",
+      impact: "Import fresh từ sql/nro_dev_latest.sql thất bại cứng ngay tại dòng 607 (Column count doesn't match value count).",
+      fix: "-- Bổ sung cột id tuần tự (hoặc chuyển sang danh sách cột tường minh + AUTO_INCREMENT) cho 11 tuple cuối dòng 607.\n-- Xem checklist mục 5 trong draft_phase0_db_repair.sql.",
+      smoke: "Chạy verify_sql_dump_health.py → item_shop_option_cols PASS (0 tuple lệch cột)." },
+    { id: "DATA-04", sev: "CRITICAL", batch: "0D", layer: "SQL", source: "DATA", cat: "SQL Dump Corruption (19_)",
+      file: "sql/nro_dev_latest.sql:1075 (posts #109 / #124)",
+      summary: "post #109 bị cắt cụt chuỗi và dính liền vào tuple (124,'[CẬP NHẬT SPRINT 5]... (5 vs 11 cột)",
+      cause: "Nội dung post #109 ngắt ngay sau 'chiêu 3,' không đóng nháy đơn hay ngoặc, nối thẳng sang tuple #124 → parser đọc chỉ 5 cột thay vì 11.",
+      impact: "Mất dữ liệu bài viết #109/#124 và làm gãy quá trình khôi phục dump mới.",
+      fix: "-- Khôi phục đầy đủ nội dung & dấu nháy đóng cho #109, tách riêng tuple #124 đủ 11 cột (đồng thời nâng utf8mb3→utf8mb4 cho emoji).\n-- Xem scripts/forum_seed_posts.sql và verify_sql_dump_health.py.",
+      smoke: "Chạy verify_sql_dump_health.py → posts_splicing_quotes PASS." },
+    { id: "DATA-05", sev: "HIGH", batch: "Backlog", layer: "Java", source: "DATA", cat: "Dead Branch / Map Bug (19_)",
+      file: "src/bot/Bot.java:66-73",
+      summary: "3 nhánh else if đều kiểm power < 100000000 → map 62–76, 91–93, 95–99, 103–104 không thể tới",
+      cause: "Copy-paste cùng ngưỡng sức mạnh 100M ở cả dòng 56, 64 và 66 làm 2 nhánh giữa (bao gồm cụm map 95+random(5)) thành dead code vĩnh viễn.",
+      impact: "Bot phân bổ sai hoàn toàn bản đồ mid-game (mọi bot <100M dồn vào map tân thủ, >=100M nhảy thẳng 104–109).",
+      fix: "if (power < 1_500_000L) { /* map tân thủ */ }\nelse if (power < 100_000_000L) { mapId = 62 + random.nextInt(15); }\nelse if (power < 1_500_000_000L) { /* 91–93 / 95–99 / 103–104 */ }\nelse { if (Util.isTrue(30, 100)) mapId = 104 + random.nextInt(6); }",
+      smoke: "Test MapToPow() với 4 mốc 500K / 20M / 500M / 5B → trả đủ các cụm map." },
+    { id: "BAL-01", sev: "HIGH", batch: "0D", layer: "SQL", source: "BAL", cat: "DB Duplicate / Gold Waste (15_)",
+      file: "sql/nro_dev_latest.sql (bảng intrinsic)",
+      summary: "Bảng intrinsic trùng lặp 8× (208 dòng / 26 ID duy nhất) gây lỗ 1,287.4M vàng/100 lượt roll",
+      cause: "Nạp trùng 8 lần không có PRIMARY KEY trên cột id; 26 nội tại (0..25) bị nhân 8× và bản sao id=0 chiếm 7/87 tỷ trọng.",
+      impact: "Người chơi roll nội tại chịu xác suất sai lệch và lãng phí kỳ vọng 1.287B vàng mỗi 100 lượt.",
+      fix: "-- Bước 1: CREATE TABLE intrinsic_backup_20261225 AS SELECT * FROM intrinsic;\n-- Bước 2: Dedup về 26 dòng duy nhất & thêm PRIMARY KEY (id).\n-- Đã soạn sẵn idempotent trong draft_phase0_db_repair.sql & draft_sprint9.",
+      smoke: "SELECT COUNT(*), COUNT(DISTINCT id) FROM intrinsic → (26, 26)." },
+    { id: "BAL-02", sev: "HIGH", batch: "0D", layer: "Java", source: "BAL", cat: "Combat Balance (15_)",
+      file: "src/services/Service.java:1531",
+      summary: "releaseCooldownSkill() hồi MIỄN PHÍ 100% mpMax mỗi lần reset hồi chiêu",
+      cause: "Dòng 1531 gọi pl.nPoint.setMp(pl.nPoint.mpMax) vô điều kiện khi gửi gói -94 giải tỏa cooldown kỹ năng.",
+      impact: "Phá vỡ hoàn toàn quản lý tài nguyên KI/Đậu thần trong PvP và boss fight.",
+      fix: "// Xóa dòng 1531: pl.nPoint.setMp(pl.nPoint.mpMax);\n// Nếu có vật phẩm/mode riêng cần hồi KI thì truyền cờ boolean refillMp có kiểm soát.",
+      smoke: "Xả hết KI rồi trigger releaseCooldownSkill → KI không còn tự đầy 100%." },
+    { id: "BAL-03", sev: "CRITICAL", batch: "0D", layer: "Java", source: "BAL", cat: "DPS Double-Dip (15_)",
+      file: "src/player/NPoint.java:1480-1486",
+      summary: "MASENKO cộng dồn percentXDame trực tiếp vào percentDameSkill (double-dip tới 33.09M/s!)",
+      cause: "Khác DEMON/LIEN_HOAN/KAIOKEN, case Skill.MASENKO vừa cộng intrinsic.param1 + nail(80) vào percentXDame vừa ghi percentDameSkill = skillSelect.damage + percentXDame rồi lại nhân thêm hệ số percentXDame ở ngoài.",
+      impact: "Gây bùng nổ DPS lý thuyết từ ~7.95M/s vọt lên 33.09M/s (+4.16×), làm lệch toàn bộ meta 3 hành tinh.",
+      fix: "case Skill.MASENKO:\n  if (intrinsic != null && intrinsic.id == 9) {\n    percentDameIntrinsic = intrinsic.param1;\n  }\n  if (this.player.setClothes.nail == 5) {\n    percentXDame += 80;\n  }\n  percentDameSkill = skillSelect.damage; // Bỏ + percentXDame!\n  break;",
+      smoke: "Kiểm lại bằng sim_class_balance.py → DPS MASENKO hạ từ 33.09M về ~7.95M." },
+    { id: "MON-01", sev: "CRITICAL", batch: "0A", layer: "Java", source: "MON", cat: "P2W Hyperinflation (16_)",
+      file: "src/npc_list/ToriBot.java:145,196,243,296,352",
+      summary: "Gói VIP xả trực tiếp 2.400–4.000 Thỏi vàng 457 (VIP1=200, VIP2=500, VIP3=700, VIP4=1000)",
+      cause: "Tặng thẳng 457 không khóa giao dịch và cho phép mua lặp tới vipPurchaseCount < 4 (mua VIP4 × 4 = 4.000 TV = ~148B vàng thanh khoản/người chơi!).",
+      impact: "Phá hủy kinh tế server ngay ngày mở nạp & khiến F2P không thể cạnh tranh.",
+      fix: "// Chuyển toàn bộ mốc VIP sang QoL / mỹ phẩm / vật phẩm khóa (opt 30), đặt 0 TV 457 raw.\n// Chặn mua lặp cùng cấp VIP hoặc tách thưởng 1 lần/mùa.",
+      smoke: "Rà ToriBot.java → 0 lời gọi createNewItem((short) 457, ...) không khóa." },
+    { id: "MON-02", sev: "HIGH", batch: "0D", layer: "Java", source: "MON", cat: "VIP Reset Bug (16_)",
+      file: "src/services/PlayerService.java:337-347",
+      summary: "dailyLogin() xóa trắng vip, timevip, vipPurchaseCount MỖI NGÀY sau 05/07!",
+      cause: "Điều kiện currentDate.isAfter(LocalDate.of(year, JULY, 5)) luôn đúng từ 06/07 tới 31/12 khiến mọi người mua VIP trong nửa cuối năm bị reset sạch ngay ngày hôm sau.",
+      impact: "Mất quyền lợi VIP thật của người chơi đã nạp tiền sau ngày 05/07 (khủng hoảng niềm tin/CSKH).",
+      fix: "// Bỏ reset theo ngày cứng JULY 5; chỉ thu hồi quyền lợi theo hạn thực tế:\nif (player.timevip > 0L && System.currentTimeMillis() > player.timevip) {\n  player.vip = 0; player.timevip = 0L;\n}",
+      smoke: "Đặt system date 06/07, đăng nhập với timevip=+30d → VIP giữ nguyên." },
+    { id: "MON-03", sev: "HIGH", batch: "0A", layer: "Java", source: "MON", cat: "Inverted Expiry (16_)",
+      file: "src/models/GiftCode.java:24-25 · src/player_system/GiftCode.java:29-30",
+      summary: "timeCode() so sánh datecreate > dateexpired thay vì now > dateexpired (cả 2 class!)",
+      cause: "Không lấy thời gian hiện tại System.currentTimeMillis() nên mã đã quá hạn vẫn có hiệu lực vĩnh viễn miễn ngày tạo <= ngày hết hạn.",
+      impact: "Người chơi tái sử dụng/nhập lại toàn bộ giftcode sự kiện đã kết thúc (rò rỉ thưởng vô hạn).",
+      fix: "public boolean timeCode() {\n  long now = System.currentTimeMillis();\n  if (this.datecreate == null || this.dateexpired == null) return true;\n  return now < this.datecreate.getTime() || now > this.dateexpired.getTime();\n}",
+      smoke: "Tạo GiftCode dateexpired = hôm qua → GiftCodeService từ chối mã hết hạn." },
+    { id: "MON-04", sev: "CRITICAL", batch: "0C", layer: "Java", source: "MON", cat: "Non-Tx Payment Approve (16_)",
+      file: "src/server/webadmin/WebAdminGameOps.java:1720-1828",
+      summary: "Java approve_card / approve_bank không transaction, không FOR UPDATE, cho duyệt lại đơn rejected (2)",
+      cause: "Độc lập với SEC-20 (PHP api_ops.php): phía Java đọc status không khóa hàng, chỉ chặn status == 1 (lọt status == 2) và chạy UPDATE account + napthe/bank_transfers tách rời với autoCommit=true.",
+      impact: "Race condition cộng tiền 2 lần khi admin double-click hoặc lỗi mạng giữa chừng; cộng tiền sai cho đơn đã từ chối.",
+      fix: "con.setAutoCommit(false);\ntry {\n  // SELECT user_nap, amount, status FROM napthe WHERE id = ? FOR UPDATE\n  // if (status != 0) { con.rollback(); return err(422, ...); }\n  // UPDATE account SET vnd=vnd+? ... + UPDATE napthe SET status=1 WHERE id=? AND status=0\n  // Ghi wallet_ledger rồi con.commit();\n} catch (Exception ex) { con.rollback(); throw ex; }",
+      smoke: "Gọi 2 POST approve_card song song cùng id → đúng 1 lần HTTP 200, 1 lần HTTP 422." },
+    { id: "OPS-01", sev: "CRITICAL", batch: "0B", layer: "Java", source: "OPS", cat: "Zero-Sec Shutdown (14_/23_)",
+      file: "src/server/Maintenance.java:35-41",
+      summary: "start(int min) gán this.time = min nhưng run() chỉ đếm timeInSeconds (0) → TẮT SERVER NGAY 0s!",
+      cause: "Hai trường riêng biệt (time vs timeInSeconds); vòng while (timeInSeconds > 0) trong run() bỏ qua ngay khi gọi start(min).",
+      impact: "Lệnh bảo trì theo phút sập server lập tức không cảnh báo đếm ngược, gây mất dữ liệu đang giao dịch của người chơi.",
+      fix: "public void start(int min) {\n  if (!isRunning) {\n    isRunning = true;\n    this.time = min;\n    this.timeInSeconds = Math.max(0, min * 60);\n    this.start();\n  }\n}",
+      smoke: "Gọi Maintenance.gI().start(1) trên staging → đếm ngược đủ 60s trước khi close()." },
+    { id: "OPS-02", sev: "CRITICAL", batch: "0B", layer: "Java", source: "OPS", cat: "Hardcoded IP Killswitch (14_)",
+      file: "src/services/TaskService.java:1264-1275",
+      summary: "loadTask() hardcode IP '36.50.135.149' và gọi System.exit(1) nếu host khác IP!",
+      cause: "Mã kiểm tra IP máy chủ cũ còn sót trong TaskService.loadTask(); nếu VPS/Docker/staging đổi IP hoặc ném exception mạng sẽ tự sát tiến trình.",
+      impact: "Không thể chạy staging/CI/VPS mới hoặc Docker container (sập ngay exit 1 khi được gọi).",
+      fix: "// Xóa hoàn toàn đoạn kiểm IP cứng + System.exit(1) trong loadTask().\n// Nếu cần ràng buộc môi trường, dùng biến env/config opt-in và chỉ log WARN.",
+      smoke: "Chạy trên localhost / IP khác 36.50.135.149 → không bị System.exit(1)." },
+    { id: "WIRE-01", sev: "HIGH", batch: "0D", layer: "Java", source: "WIRE", cat: "Protocol 0–255 Ceiling (18_)",
+      file: "InventoryService.java (3) · Service.java (4) · Trade.java (2) · ShopService.java (6) · ConsignShopService.java (3)",
+      summary: "18 điểm gọi writeByte(optionTemplate.id) khóa cứng option ID ở 0–255 (chặn opt 256–259!)",
+      cause: "Gói tin item option trên giao thức hiện hành mã hóa optionId bằng 1 byte không dấu (0–255); ghi 256–259 sẽ tràn vòng về 0–3 (phá hiển thị/hiệu ứng đồ trên client cũ).",
+      impact: "Tạo option ID > 255 làm sai toàn bộ chỉ số trên Unity/J2ME hiện tại (bắt buộc tái dùng slot sạch 39, 66, 172 hoặc chờ FE nâng writeShort).",
+      fix: "// Ngắn hạn (Zero-Rebuild): GIỮ mọi item_option_template active <= 255 (dùng placeholder sạch 39/66/172).\n// Kiểm bằng pre_deploy_gate.py (check writebyte_option_ceiling).\n// Dài hạn (S9+): đàm phán capBits & nâng đồng bộ Java/Unity/J2ME -> writeShort().",
+      smoke: "Chạy pre_deploy_gate.py → 0 active item_option_template > 255." },
+    { id: "WEB-UX-01", sev: "HIGH", batch: "0C", layer: "Web PHP", source: "WEB", cat: "Perf LCP / Admin Truncate (25_)",
+      file: "web/images/logo-trathutuoitho.gif (6.78 MB) · web/admin/assets/admin_ops.js:2060,2099 · web/admin/api_ops.php:1740",
+      summary: "Logo GIF nặng 6.78 MB above-the-fold mọi trang + Admin cắt tiêu đề 75 ký tự làm hỏng bài #123–#125",
+      cause: "Ảnh logo chưa nén WebP/AVIF (6,940,834 B); form/API admin giới hạn maxlength=75 trong khi forum_service.php cho phép 160 ký tự (#123=94ch, #124=96ch, #125=79ch).",
+      impact: "Phá hủy LCP trên 4G/iOS Safari (lại thêm 1/58 img dùng loading='lazy'); Admin không thể sửa và lưu lại 3 bài viết #123–#125.",
+      fix: "// 1. Đổi logo GIF 6.78MB -> logo WebP/PNG <=120KB + loading='lazy' cho ảnh gallery.\n// 2. Nâng giới hạn tiêu đề Admin: maxlength=\"160\" (admin_ops.js:2060,2099) & <=160 (api_ops.php:1740).",
+      smoke: "Mở sửa bài #124 (96ch) trong Admin → lưu OK không bị cắt; LCP logo < 150KB." },
+    { id: "WEB-UX-02", sev: "HIGH", batch: "0C", layer: "Web PHP", source: "WEB", cat: "Session Name / Headers (25_)",
+      file: "web/matkhau/index.php:5-17,148",
+      summary: "matkhau/index.php gọi session_start() thô (PHPSESSID thay vì NROBEAR_SESSID), thiếu CSP & safe_url()",
+      cause: "Bổ sung cho SEC-27 (sai key user_id vs account_id): file này không nạp bootstrap.php nên tách hẳn cookie session riêng, bỏ qua send_security_headers() và không lọc link bằng safe_url().",
+      impact: "Không bao giờ nhận diện được phiên đăng nhập thật từ portal chính và mở rộng bề mặt XSS/clickjacking trên luồng đổi mật khẩu.",
+      fix: "<?php\nrequire_once dirname(__DIR__) . '/includes/bootstrap.php';\nif (!empty($_SESSION['account_id'])) { header('Location: /tai-khoan.php'); exit; }\n// Dùng safe_url() cho mọi liên kết chuyển hướng động trong trang.",
+      smoke: "curl -I /matkhau/ thấy đủ header bảo mật & cookie NROBEAR_SESSID đồng nhất." }
+  ];
+
+  // State
+  let state = { fixed: {}, notes: {} };
+  let filters = { sev: "ALL", batch: "ALL", layer: "ALL", source: "ALL", status: "ALL", search: "" };
+  let sort = { key: "sevRank", dir: 1 };
+  let chartMode = "remaining"; // "remaining" | "all"
+  let activeId = null;
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          state.fixed = parsed.fixed || {};
+          state.notes = parsed.notes || {};
+        }
+      }
+    } catch (e) { /* ignore storage errors */ }
+  }
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+  }
+
+  function isFixed(id) { return !!state.fixed[id]; }
+
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(showToast._tm);
+    showToast._tm = setTimeout(() => t.classList.remove("show"), 2100);
+  }
+
+  function getFiltered() {
+    const q = filters.search.trim().toLowerCase();
+    return BUGS.filter(b => {
+      if (filters.sev !== "ALL" && b.sev !== filters.sev) return false;
+      if (filters.batch !== "ALL" && b.batch !== filters.batch) return false;
+      if (filters.layer !== "ALL" && b.layer !== filters.layer) return false;
+      if (filters.source !== "ALL" && b.source !== filters.source) return false;
+      if (filters.status === "OPEN" && isFixed(b.id)) return false;
+      if (filters.status === "FIXED" && !isFixed(b.id)) return false;
+      if (q) {
+        const hay = (b.id + " " + b.sev + " " + b.batch + " " + b.layer + " " + b.cat + " " + b.file + " " + b.summary + " " + b.cause + " " + b.impact).toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    }).sort((a, b) => {
+      let va, vb;
+      if (sort.key === "sevRank") { va = SEV_RANK[a.sev]; vb = SEV_RANK[b.sev]; }
+      else { va = String(a[sort.key] || ""); vb = String(b[sort.key] || ""); }
+      if (va < vb) return -1 * sort.dir;
+      if (va > vb) return 1 * sort.dir;
+      return a.id.localeCompare(b.id);
+    });
+  }
+
+  function escHtml(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function renderKPIs() {
+    const total = BUGS.length;
+    const fixedCnt = BUGS.filter(b => isFixed(b.id)).length;
+    const countSev = (s) => {
+      const all = BUGS.filter(b => b.sev === s).length;
+      const open = BUGS.filter(b => b.sev === s && !isFixed(b.id)).length;
+      return open + " / " + all;
+    };
+    document.getElementById("kpiTotal").textContent = total;
+    const bySrc = {};
+    BUGS.forEach(b => { bySrc[b.source] = (bySrc[b.source] || 0) + 1; });
+    const w814 = (bySrc.DATA || 0) + (bySrc.BAL || 0) + (bySrc.MON || 0) + (bySrc.OPS || 0) + (bySrc.WIRE || 0) + (bySrc.WEB || 0);
+    document.getElementById("kpiBreakdown").textContent =
+      "TD: " + (bySrc.TD || 0) + " · SEC: " + (bySrc.SEC || 0) + " · W1/2: " + (bySrc.W12 || 0) +
+      " · PERF: " + (bySrc.PERF || 0) + " · W8–14: " + w814;
+    document.getElementById("kpiCrit").textContent = countSev("CRITICAL");
+    document.getElementById("kpiHigh").textContent = countSev("HIGH");
+    document.getElementById("kpiMed").textContent = countSev("MEDIUM");
+    document.getElementById("kpiLow").textContent = countSev("LOW");
+    const pct = total ? Math.round((fixedCnt / total) * 100) : 0;
+    document.getElementById("kpiPct").textContent = pct + "%";
+    document.getElementById("kpiPatchedCount").textContent = fixedCnt + " / " + total + " đã hoàn tất";
+    document.getElementById("kpiBar").style.width = pct + "%";
+    document.getElementById("totalCount").textContent = total;
+  }
+
+  function renderGates() {
+    const grid = document.getElementById("gateGrid");
+    let phase0Pass = true;
+    grid.innerHTML = BATCH_META.map(bm => {
+      const list = BUGS.filter(b => b.batch === bm.key);
+      const done = list.filter(b => isFixed(b.id)).length;
+      const allDone = done === list.length && list.length > 0;
+      if (bm.isPhase0 && !allDone) phase0Pass = false;
+      const pct = list.length ? Math.round((done / list.length) * 100) : 0;
+      const badgeCls = allDone ? "gate-pass" : (bm.isPhase0 ? "gate-locked" : "gate-info");
+      const badgeTxt = allDone ? "PASS" : (bm.isPhase0 ? "LOCKED" : "PLANNED");
+      const activeCls = filters.batch === bm.key ? " active" : "";
+      const wideCls = bm.key === "Backlog" ? " gate-backlog" : "";
+      return '<div class="gate-card' + activeCls + wideCls + '" data-gate="' + bm.key + '">' +
+        '<div class="gate-top"><span class="gate-name">' + escHtml(bm.title) + '</span><span class="gate-badge ' + badgeCls + '">' + badgeTxt + '</span></div>' +
+        '<div style="font-size:11px;color:var(--text-dim);margin-bottom:6px;">' + escHtml(bm.desc) + '</div>' +
+        '<div class="gate-meta"><span class="mono">' + done + '/' + list.length + ' đã vá</span><span class="mono" style="color:var(--gold-bright);">' + pct + '%</span></div>' +
+        '<div class="progress-track" style="height:4px;margin-top:4px;"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
+      '</div>';
+    }).join("");
+
+    const overall = document.getElementById("overallPhaseGate");
+    if (phase0Pass) {
+      overall.className = "gate-badge gate-pass";
+      overall.textContent = "PHASE 0: PASS";
+    } else {
+      overall.className = "gate-badge gate-locked";
+      overall.textContent = "PHASE 0: LOCKED";
+    }
+
+    grid.querySelectorAll(".gate-card").forEach(card => {
+      card.addEventListener("click", () => {
+        const k = card.getAttribute("data-gate");
+        filters.batch = (filters.batch === k) ? "ALL" : k;
+        document.getElementById("fBatch").value = filters.batch;
+        renderAll();
+      });
+    });
+  }
+
+  function renderChart() {
+    const svg = document.getElementById("batchChart");
+    const ns = "http://www.w3.org/2000/svg";
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    const el = (tag, attrs) => {
+      const n = document.createElementNS(ns, tag);
+      Object.keys(attrs).forEach(k => n.setAttribute(k, attrs[k]));
+      return n;
+    };
+
+    const sevs = ["CRITICAL", "HIGH", "MEDIUM", "LOW"];
+    const data = BATCH_META.map(bm => {
+      const items = BUGS.filter(b => b.batch === bm.key && (chartMode === "all" || !isFixed(b.id)));
+      const counts = {};
+      sevs.forEach(s => { counts[s] = items.filter(x => x.sev === s).length; });
+      const total = items.length;
+      return { key: bm.key, label: bm.key === "Backlog" ? "Backlog" : bm.key, counts, total };
+    });
+
+    const maxVal = Math.max(5, ...data.map(d => d.total));
+    const padL = 42, padR = 18, padT = 18, padB = 38;
+    const W = 680, H = 230;
+    const innerW = W - padL - padR;
+    const innerH = H - padT - padB;
+
+    // Grid lines
+    const steps = 4;
+    for (let i = 0; i <= steps; i++) {
+      const v = Math.round((maxVal * i) / steps);
+      const y = padT + innerH - (innerH * i) / steps;
+      svg.appendChild(el("line", { x1: padL, y1: y, x2: W - padR, y2: y, stroke: "#1f2a3d", "stroke-dasharray": i === 0 ? "" : "3,4" }));
+      const txt = el("text", { x: padL - 8, y: y + 4, "text-anchor": "end", fill: "#64748b", "font-size": "10.5", "font-family": "Consolas, monospace" });
+      txt.textContent = v;
+      svg.appendChild(txt);
+    }
+
+    const colW = innerW / data.length;
+    const barW = Math.min(72, colW * 0.56);
+    const tip = document.getElementById("svgTip");
+
+    data.forEach((d, idx) => {
+      const cx = padL + colW * idx + colW / 2;
+      const x = cx - barW / 2;
+      let curY = padT + innerH;
+
+      const g = el("g", { style: "cursor:pointer;" });
+      sevs.forEach(s => {
+        const c = d.counts[s];
+        if (!c) return;
+        const h = (c / maxVal) * innerH;
+        curY -= h;
+        const rect = el("rect", {
+          x: x, y: curY, width: barW, height: Math.max(2, h),
+          rx: 2, fill: SEV_COLOR[s], opacity: filters.batch === "ALL" || filters.batch === d.key ? "0.92" : "0.35"
+        });
+        g.appendChild(rect);
+      });
+
+      // Invisible hit target covering column for easy click/hover
+      const hit = el("rect", { x: x - 6, y: padT, width: barW + 12, height: innerH + 4, fill: "transparent" });
+      g.appendChild(hit);
+
+      // Total label
+      const totLbl = el("text", {
+        x: cx, y: Math.max(12, curY - 6), "text-anchor": "middle",
+        fill: "#ffd166", "font-size": "11.5", "font-weight": "700", "font-family": "Consolas, monospace"
+      });
+      totLbl.textContent = d.total;
+      g.appendChild(totLbl);
+
+      // X label
+      const xLbl = el("text", {
+        x: cx, y: H - 14, "text-anchor": "middle",
+        fill: filters.batch === d.key ? "#f5b942" : "#cbd5e1",
+        "font-size": "11.5", "font-weight": "700", "font-family": "Consolas, monospace"
+      });
+      xLbl.textContent = d.label;
+      g.appendChild(xLbl);
+
+      g.addEventListener("mouseenter", (ev) => {
+        tip.style.display = "block";
+        tip.innerHTML = "<strong style='color:#f5b942'>" + escHtml(d.label) + "</strong> (" + d.total + " " + (chartMode === "all" ? "tổng" : "còn lại") + ")<br>" +
+          "CRIT: " + d.counts.CRITICAL + " | HIGH: " + d.counts.HIGH + "<br>MED: " + d.counts.MEDIUM + " | LOW: " + d.counts.LOW;
+        moveTip(ev);
+      });
+      g.addEventListener("mousemove", moveTip);
+      g.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+      g.addEventListener("click", () => {
+        filters.batch = (filters.batch === d.key) ? "ALL" : d.key;
+        document.getElementById("fBatch").value = filters.batch;
+        renderAll();
+      });
+
+      svg.appendChild(g);
+    });
+  }
+
+  function moveTip(ev) {
+    const tip = document.getElementById("svgTip");
+    tip.style.left = Math.min(window.innerWidth - 190, ev.clientX + 14) + "px";
+    tip.style.top = Math.max(10, ev.clientY - 56) + "px";
+  }
+
+  function renderTable() {
+    const rows = getFiltered();
+    document.getElementById("visibleCount").textContent = rows.length;
+    const tbody = document.getElementById("bugTbody");
+    const empty = document.getElementById("emptyState");
+
+    if (!rows.length) {
+      tbody.innerHTML = "";
+      empty.style.display = "block";
+      return;
+    }
+    empty.style.display = "none";
+
+    tbody.innerHTML = rows.map(b => {
+      const fx = isFixed(b.id);
+      const sel = activeId === b.id;
+      return '<tr data-id="' + escHtml(b.id) + '" class="' + (fx ? "is-fixed " : "") + (sel ? "is-selected" : "") + '">' +
+        '<td class="chk-cell"><input type="checkbox" class="chk row-chk" data-id="' + escHtml(b.id) + '"' + (fx ? " checked" : "") + ' aria-label="Đánh dấu ' + escHtml(b.id) + '"></td>' +
+        '<td><span class="bug-id">' + escHtml(b.id) + '</span></td>' +
+        '<td><span class="badge b-' + escHtml(b.sev) + '">' + escHtml(b.sev) + '</span></td>' +
+        '<td><span class="badge b-batch">' + escHtml(b.batch) + '</span></td>' +
+        '<td><span class="badge b-layer">' + escHtml(b.layer) + '</span></td>' +
+        '<td><div class="file-loc">' + escHtml(b.file) + '</div></td>' +
+        '<td><div class="row-summary">' + escHtml(b.summary) + '</div><div class="row-cat">' + escHtml(b.cat) + (state.notes[b.id] ? ' · <span style="color:var(--gold);">📝 Có ghi chú</span>' : '') + '</div></td>' +
+        '<td><span class="badge b-src">' + escHtml(b.source) + '</span></td>' +
+      '</tr>';
+    }).join("");
+
+    tbody.querySelectorAll(".row-chk").forEach(chk => {
+      chk.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const id = chk.getAttribute("data-id");
+        state.fixed[id] = chk.checked;
+        if (!chk.checked) delete state.fixed[id];
+        saveState();
+        renderAll();
+        if (activeId === id) document.getElementById("dFixed").checked = chk.checked;
+      });
+    });
+
+    tbody.querySelectorAll("tr").forEach(tr => {
+      tr.addEventListener("click", () => openDrawer(tr.getAttribute("data-id")));
+    });
+  }
+
+  function openDrawer(id) {
+    const b = BUGS.find(x => x.id === id);
+    if (!b) return;
+    activeId = id;
+    document.getElementById("dId").textContent = b.id;
+    const sevEl = document.getElementById("dSev");
+    sevEl.textContent = b.sev;
+    sevEl.className = "badge b-" + b.sev;
+    document.getElementById("dBatch").textContent = b.batch;
+    document.getElementById("dLayer").textContent = b.layer;
+    const SRC_LABELS = {
+      TD: "06_ Audit", SEC: "09_ Audit", PERF: "11_ Perf", W12: "Wave 1/2 #124",
+      DATA: "19_ DB/Shop", BAL: "15_ Balance", MON: "16_ Monetize",
+      OPS: "14_/23_ Ops", WIRE: "18_ Wire 0–255", WEB: "25_ Web UX"
+    };
+    document.getElementById("dSource").textContent = SRC_LABELS[b.source] || b.source;
+    document.getElementById("dSummary").textContent = b.summary;
+    document.getElementById("dFile").textContent = b.file;
+    document.getElementById("dCat").textContent = b.cat;
+    document.getElementById("dCause").textContent = b.cause;
+    document.getElementById("dImpact").textContent = b.impact;
+    document.getElementById("dFix").textContent = b.fix;
+    document.getElementById("dSmoke").textContent = b.smoke;
+    document.getElementById("dFixed").checked = isFixed(id);
+    document.getElementById("dNote").value = state.notes[id] || "";
+
+    document.getElementById("drawer").classList.add("open");
+    document.getElementById("drawerBackdrop").classList.add("open");
+    renderTable();
+  }
+
+  function closeDrawer() {
+    document.getElementById("drawer").classList.remove("open");
+    document.getElementById("drawerBackdrop").classList.remove("open");
+    activeId = null;
+    renderTable();
+  }
+
+  function stepDrawer(delta) {
+    const list = getFiltered();
+    if (!list.length || !activeId) return;
+    const idx = list.findIndex(x => x.id === activeId);
+    if (idx === -1) return;
+    const next = list[(idx + delta + list.length) % list.length];
+    openDrawer(next.id);
+  }
+
+  function copyText(txt, msg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => showToast(msg)).catch(() => fallbackCopy(txt, msg));
+    } else {
+      fallbackCopy(txt, msg);
+    }
+  }
+  function fallbackCopy(txt, msg) {
+    const ta = document.createElement("textarea");
+    ta.value = txt;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); showToast(msg); } catch (e) { showToast("Không thể sao chép tự động"); }
+    document.body.removeChild(ta);
+  }
+
+  function downloadFile(name, content, mime) {
+    const blob = new Blob([content], { type: mime + ";charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function exportRemainingMd() {
+    const open = BUGS.filter(b => !isFixed(b.id));
+    const lines = [
+      "# Báo Cáo Lỗi Chưa Vá — NRO Phase 0 Security Command Center",
+      "",
+      "> Ngày xuất: " + new Date().toISOString() + " · Còn lại: **" + open.length + " / " + BUGS.length + "** mục",
+      "",
+      "| ID | Mức độ | Batch | Tầng | File:Line | Tóm tắt |",
+      "|---|---|---|---|---|---|"
+    ];
+    open.forEach(b => {
+      lines.push("| `" + b.id + "` | **" + b.sev + "** | " + b.batch + " | " + b.layer + " | `" + b.file + "` | " + b.summary.replace(/\|/g, "\\|") + " |");
+    });
+    downloadFile("nro_remaining_bugs.md", lines.join("\n"), "text/markdown");
+    showToast("Đã xuất " + open.length + " lỗi còn lại (Markdown)");
+  }
+
+  function exportRemainingJson() {
+    const open = BUGS.filter(b => !isFixed(b.id)).map(b => Object.assign({}, b, { note: state.notes[b.id] || "" }));
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      totalCataloged: BUGS.length,
+      fixedCount: BUGS.length - open.length,
+      remainingCount: open.length,
+      remaining: open
+    };
+    downloadFile("nro_remaining_bugs.json", JSON.stringify(payload, null, 2), "application/json");
+    showToast("Đã xuất " + open.length + " lỗi còn lại (JSON)");
+  }
+
+  function renderAll() {
+    renderKPIs();
+    renderGates();
+    renderChart();
+    renderTable();
+  }
+
+  // Wire events
+  loadState();
+  document.querySelectorAll(".sev-pill").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".sev-pill").forEach(x => x.classList.remove("active"));
+      btn.classList.add("active");
+      filters.sev = btn.getAttribute("data-sev");
+      renderAll();
+    });
+  });
+  document.getElementById("fBatch").addEventListener("change", e => { filters.batch = e.target.value; renderAll(); });
+  document.getElementById("fLayer").addEventListener("change", e => { filters.layer = e.target.value; renderAll(); });
+  document.getElementById("fSource").addEventListener("change", e => { filters.source = e.target.value; renderAll(); });
+  document.getElementById("fStatus").addEventListener("change", e => { filters.status = e.target.value; renderAll(); });
+  document.getElementById("fSearch").addEventListener("input", e => { filters.search = e.target.value; renderTable(); });
+
+  document.getElementById("btnClear").addEventListener("click", () => {
+    filters = { sev: "ALL", batch: "ALL", layer: "ALL", source: "ALL", status: "ALL", search: "" };
+    document.querySelectorAll(".sev-pill").forEach(x => x.classList.toggle("active", x.getAttribute("data-sev") === "ALL"));
+    document.getElementById("fBatch").value = "ALL";
+    document.getElementById("fLayer").value = "ALL";
+    document.getElementById("fSource").value = "ALL";
+    document.getElementById("fStatus").value = "ALL";
+    document.getElementById("fSearch").value = "";
+    renderAll();
+  });
+
+  document.getElementById("btnChartMode").addEventListener("click", (e) => {
+    chartMode = chartMode === "remaining" ? "all" : "remaining";
+    e.target.textContent = "Chế độ: " + (chartMode === "remaining" ? "Còn lại" : "Tổng số");
+    renderChart();
+  });
+
+  document.querySelectorAll("thead th[data-sort]").forEach(th => {
+    th.addEventListener("click", () => {
+      const k = th.getAttribute("data-sort");
+      if (sort.key === k) sort.dir *= -1;
+      else { sort.key = k; sort.dir = 1; }
+      renderTable();
+    });
+  });
+
+  document.getElementById("btnMarkFiltered").addEventListener("click", () => {
+    const rows = getFiltered();
+    rows.forEach(b => { state.fixed[b.id] = true; });
+    saveState();
+    renderAll();
+    showToast("Đã đánh dấu " + rows.length + " mục là đã vá");
+  });
+  document.getElementById("btnUnmarkFiltered").addEventListener("click", () => {
+    const rows = getFiltered();
+    rows.forEach(b => { delete state.fixed[b.id]; });
+    saveState();
+    renderAll();
+    showToast("Đã bỏ đánh dấu " + rows.length + " mục");
+  });
+
+  document.getElementById("btnExportMd").addEventListener("click", exportRemainingMd);
+  document.getElementById("btnExportJson").addEventListener("click", exportRemainingJson);
+  document.getElementById("btnReset").addEventListener("click", () => {
+    if (confirm("Xóa toàn bộ trạng thái đã vá và ghi chú trong localStorage?")) {
+      state = { fixed: {}, notes: {} };
+      saveState();
+      if (activeId) { document.getElementById("dFixed").checked = false; document.getElementById("dNote").value = ""; }
+      renderAll();
+      showToast("Đã đặt lại toàn bộ tiến độ");
+    }
+  });
+
+  document.getElementById("btnCloseDrawer").addEventListener("click", closeDrawer);
+  document.getElementById("drawerBackdrop").addEventListener("click", closeDrawer);
+  document.getElementById("dFixed").addEventListener("change", (e) => {
+    if (!activeId) return;
+    if (e.target.checked) state.fixed[activeId] = true;
+    else delete state.fixed[activeId];
+    saveState();
+    renderAll();
+  });
+  document.getElementById("dNote").addEventListener("input", (e) => {
+    if (!activeId) return;
+    const v = e.target.value.trim();
+    if (v) state.notes[activeId] = v;
+    else delete state.notes[activeId];
+    saveState();
+  });
+  document.getElementById("btnCopyFix").addEventListener("click", () => {
+    copyText(document.getElementById("dFix").textContent, "Đã sao chép Blueprint vá lỗi!");
+  });
+  document.getElementById("btnPrev").addEventListener("click", () => stepDrawer(-1));
+  document.getElementById("btnNext").addEventListener("click", () => stepDrawer(1));
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && activeId) closeDrawer();
+    if (activeId && e.target.tagName !== "TEXTAREA" && e.target.tagName !== "INPUT") {
+      if (e.key === "ArrowLeft") stepDrawer(-1);
+      if (e.key === "ArrowRight") stepDrawer(1);
+    }
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

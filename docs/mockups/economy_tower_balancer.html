@@ -1,0 +1,1385 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NRO 2026 — Endless Tower &amp; 90-Day Economy Balancer</title>
+<style>
+  :root {
+    --bg: #080b11;
+    --panel: #0e131c;
+    --card: #131a26;
+    --card-hover: #182131;
+    --surface: #1b2434;
+    --border: rgba(245, 185, 66, 0.15);
+    --border-soft: #222d40;
+    --text: #f1f5f9;
+    --text-muted: #94a3b8;
+    --text-dim: #64748b;
+    --gold: #f5b942;
+    --gold-bright: #ffd166;
+    --amber: #ff9f1c;
+    --cyan: #22d3ee;
+    --emerald: #34d399;
+    --violet: #a78bfa;
+    --rose: #f43f5e;
+    --sky: #38bdf8;
+    --mono: 'Cascadia Code', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--bg); color: var(--text); font-family: var(--sans);
+    font-size: 14px; line-height: 1.5; min-height: 100vh; overflow-x: hidden;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(ellipse 60% 45% at 12% -5%, rgba(245,185,66,0.11), transparent 60%),
+      radial-gradient(ellipse 50% 40% at 88% 5%, rgba(34,211,238,0.08), transparent 60%),
+      radial-gradient(ellipse 45% 40% at 50% 100%, rgba(244,63,94,0.05), transparent 60%);
+  }
+  .app { position: relative; z-index: 1; max-width: 1460px; margin: 0 auto; padding: 20px 20px 52px; }
+
+  .topbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+    padding: 18px 22px; margin-bottom: 18px;
+    background: linear-gradient(135deg, rgba(19,26,38,0.94), rgba(14,19,28,0.96));
+    border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow);
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .orb {
+    width: 46px; height: 46px; border-radius: 50%; flex-shrink: 0;
+    background: radial-gradient(circle at 32% 30%, #ffe699, #ff9f1c 58%, #b45309 100%);
+    box-shadow: 0 0 22px rgba(255,159,28,0.45), inset 0 -4px 8px rgba(0,0,0,0.28);
+    display: grid; place-items: center; color: #781e06; font-weight: 900; font-size: 20px;
+  }
+  .brand h1 { font-size: 19px; font-weight: 700; color: #fff; }
+  .brand h1 span { color: var(--gold); }
+  .brand p { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .btn {
+    cursor: pointer; border: 1px solid var(--border-soft); background: var(--surface);
+    color: var(--text); padding: 8px 13px; border-radius: 9px; font-size: 12.5px; font-weight: 600;
+    transition: all 0.16s ease; display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
+  }
+  .btn:hover { background: #243045; border-color: rgba(245,185,66,0.38); }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+  .chip-meta {
+    padding: 6px 11px; border-radius: 999px; font-family: var(--mono); font-size: 11.5px;
+    background: rgba(34,211,238,0.09); border: 1px solid rgba(34,211,238,0.28); color: var(--cyan);
+  }
+
+  /* KPIs */
+  .kpi-grid { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 12px; margin-bottom: 18px; }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--border-soft); border-radius: var(--radius);
+    padding: 13px 15px; position: relative; overflow: hidden;
+  }
+  .kpi::after { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--accent, var(--gold)); }
+  .kpi-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .kpi-value { font-size: 22px; font-weight: 800; font-family: var(--mono); margin: 4px 0 2px; color: #fff; }
+  .kpi-sub { font-size: 11.5px; color: var(--text-dim); }
+
+  /* Tabs */
+  .tabs {
+    display: flex; flex-wrap: wrap; gap: 6px; padding: 6px;
+    background: var(--panel); border: 1px solid var(--border-soft); border-radius: 12px; margin-bottom: 18px;
+  }
+  .tab {
+    cursor: pointer; border: 1px solid transparent; background: transparent; color: var(--text-muted);
+    padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; transition: 0.15s;
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+  .tab:hover { color: #fff; background: rgba(255,255,255,0.04); }
+  .tab.active {
+    background: linear-gradient(135deg, rgba(245,185,66,0.18), rgba(255,159,28,0.1));
+    color: var(--gold-bright); border-color: rgba(245,185,66,0.4);
+  }
+  .panel { display: none; }
+  .panel.active { display: block; animation: fadeIn 0.2s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Cards & Layout */
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; margin-bottom: 14px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; margin-bottom: 14px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border-soft); border-radius: var(--radius);
+    padding: 16px 18px; margin-bottom: 14px;
+  }
+  .card-head {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; margin-bottom: 12px;
+  }
+  .card-title { font-size: 14.5px; font-weight: 700; color: #fff; }
+  .card-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .controls-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .seg {
+    display: inline-flex; background: var(--bg); border: 1px solid var(--border-soft);
+    border-radius: 8px; padding: 2px; gap: 2px;
+  }
+  .seg button {
+    cursor: pointer; border: none; background: transparent; color: var(--text-muted);
+    padding: 5px 10px; border-radius: 6px; font-size: 11.5px; font-weight: 600; transition: 0.14s;
+  }
+  .seg button.active { background: rgba(245,185,66,0.2); color: var(--gold-bright); }
+  .chk-pill {
+    display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+    padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border-soft);
+    background: var(--card); font-size: 12px; font-weight: 600; color: var(--text-muted);
+    user-select: none;
+  }
+  .chk-pill input { accent-color: var(--gold); cursor: pointer; }
+  .chk-pill.on { border-color: rgba(245,185,66,0.45); color: #fff; background: rgba(245,185,66,0.08); }
+  .chk-pill.danger.on { border-color: rgba(244,63,94,0.5); color: #fda4af; background: rgba(244,63,94,0.1); }
+
+  /* Simulator Bar */
+  .sim-panel {
+    background: linear-gradient(135deg, rgba(19,26,38,0.95), rgba(14,19,28,0.98));
+    border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; margin-bottom: 14px;
+  }
+  .sim-controls {
+    display: grid; grid-template-columns: 1.5fr 1fr 1fr 0.9fr; gap: 14px; align-items: end; margin-bottom: 14px;
+  }
+  .field label { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--text-muted); margin-bottom: 6px; font-weight: 600; }
+  .field label strong { font-family: var(--mono); color: var(--gold-bright); }
+  input[type="range"] { width: 100%; accent-color: var(--gold); cursor: pointer; }
+  select {
+    width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-soft);
+    background: var(--bg); color: var(--text); font-size: 12.5px; font-weight: 600; outline: none;
+  }
+  select:focus { border-color: var(--gold); }
+  .sim-results {
+    display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 10px;
+  }
+  .stat-box {
+    background: var(--card); border: 1px solid var(--border-soft); border-radius: 10px; padding: 11px 13px;
+  }
+  .stat-box .lbl { font-size: 11px; color: var(--text-dim); }
+  .stat-box .val { font-size: 17px; font-weight: 800; font-family: var(--mono); color: #fff; margin-top: 2px; }
+  .stat-box .sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+  .badge-pass {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+    font-family: var(--mono); font-size: 12px; font-weight: 800;
+    background: rgba(52,211,153,0.16); border: 1px solid rgba(52,211,153,0.4); color: var(--emerald);
+  }
+  .badge-fail {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+    font-family: var(--mono); font-size: 12px; font-weight: 800;
+    background: rgba(244,63,94,0.16); border: 1px solid rgba(244,63,94,0.42); color: #fda4af;
+  }
+  .badge-warn {
+    display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 6px;
+    font-family: var(--mono); font-size: 11px; font-weight: 700;
+    background: rgba(245,185,66,0.14); border: 1px solid rgba(245,185,66,0.35); color: var(--gold-bright);
+  }
+
+  /* Charts */
+  .chart-wrap { position: relative; width: 100%; background: #0a0f18; border: 1px solid #1b2434; border-radius: 10px; padding: 8px; }
+  .chart-wrap svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; font-size: 11.5px; color: var(--text-muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 12px; height: 3px; border-radius: 2px; display: inline-block; }
+  .legend i.dot { width: 9px; height: 9px; border-radius: 50%; }
+
+  /* Tooltip */
+  .tooltip {
+    position: fixed; z-index: 99; pointer-events: none; display: none;
+    background: rgba(11, 16, 26, 0.96); border: 1px solid rgba(245,185,66,0.45);
+    border-radius: 10px; padding: 9px 12px; font-size: 12px; color: #fff;
+    box-shadow: var(--shadow); max-width: 290px; line-height: 1.5;
+  }
+  .tooltip .tt-title { font-weight: 700; color: var(--gold-bright); margin-bottom: 3px; font-family: var(--mono); }
+
+  /* Tables */
+  .tbl-wrap { overflow-x: auto; border: 1px solid #1d2738; border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; min-width: 720px; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #1a2333; font-size: 12.5px; }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--gold); background: rgba(245,185,66,0.05); }
+  td.num, th.num { text-align: right; font-family: var(--mono); }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+  .ratio-ok { color: var(--emerald); font-weight: 700; }
+  .ratio-warn { color: var(--gold-bright); font-weight: 700; }
+  .ratio-bad { color: #fda4af; font-weight: 700; }
+
+  /* Boss Cards */
+  .boss-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; }
+  .bcard { background: var(--card); border: 1px solid var(--border-soft); border-radius: 10px; padding: 13px; display: flex; flex-direction: column; gap: 8px; }
+  .bcard h4 { font-size: 13.5px; color: #fff; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .bbar-row { display: grid; grid-template-columns: 52px 1fr 48px; align-items: center; gap: 7px; font-size: 11px; font-family: var(--mono); }
+  .btrack { height: 7px; background: #1e283b; border-radius: 999px; overflow: hidden; }
+  .bfill { height: 100%; border-radius: 999px; }
+
+  .alert-note {
+    padding: 11px 14px; border-radius: 10px; font-size: 12.5px; margin-bottom: 12px;
+    background: rgba(245,185,66,0.08); border: 1px solid rgba(245,185,66,0.28); color: #fde68a;
+  }
+  .alert-note.good { background: rgba(52,211,153,0.08); border-color: rgba(52,211,153,0.3); color: #a7f3d0; }
+  .alert-note.bad { background: rgba(244,63,94,0.09); border-color: rgba(244,63,94,0.32); color: #fecdd3; }
+  .mono { font-family: var(--mono); }
+
+  /* Sliders grid in Sim 2 */
+  .sliders-4 { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px; margin-top: 8px; }
+  .slider-box { background: var(--card); border: 1px solid var(--border-soft); border-radius: 10px; padding: 11px 13px; }
+
+  @media (max-width: 1150px) {
+    .kpi-grid, .sim-results { grid-template-columns: repeat(3, minmax(0,1fr)); }
+    .boss-grid, .sliders-4 { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .grid-2 { grid-template-columns: 1fr; }
+    .sim-controls { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  }
+  @media (max-width: 680px) {
+    .kpi-grid, .sim-results, .boss-grid, .sliders-4, .grid-3, .sim-controls { grid-template-columns: 1fr; }
+  }
+
+  /* === Research Portal Quick-Switcher Bar === */
+  .portal-switcher {
+    position: relative;
+    z-index: 40;
+    height: 36px;
+    background: rgba(7, 10, 16, 0.94);
+    border-bottom: 1px solid rgba(245, 185, 66, 0.22);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  .portal-switcher-inner {
+    max-width: 1520px;
+    height: 100%;
+    margin: 0 auto;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+  }
+  .portal-switcher-inner::-webkit-scrollbar { display: none; }
+  .portal-switcher-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #f5b942;
+    padding-right: 10px;
+    margin-right: 4px;
+    border-right: 1px solid rgba(245, 185, 66, 0.24);
+    flex-shrink: 0;
+    user-select: none;
+  }
+  .portal-switcher-brand .ps-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #ffd166, #ff9f1c);
+    box-shadow: 0 0 8px rgba(255, 159, 28, 0.65);
+    flex-shrink: 0;
+  }
+  .portal-switcher a.ps-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    color: #9aa7bf;
+    text-decoration: none;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1;
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    flex-shrink: 0;
+  }
+  .portal-switcher a.ps-link:hover {
+    color: #f1f5fb;
+    background: rgba(245, 185, 66, 0.10);
+    border-color: rgba(245, 185, 66, 0.28);
+  }
+  .portal-switcher a.ps-link.active {
+    color: #161002;
+    background: linear-gradient(135deg, #ffd166, #f5b942);
+    border-color: rgba(255, 209, 102, 0.85);
+    box-shadow: 0 0 10px rgba(245, 185, 66, 0.35);
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+<nav class="portal-switcher" aria-label="NRO 2026 Research Portal Quick-Switcher">
+  <div class="portal-switcher-inner">
+    <span class="portal-switcher-brand"><span class="ps-dot"></span>NRO 2026 Suite</span>
+    <a class="ps-link" href="research_hub_portal.html"><span>🏠</span><span>Hub</span></a>
+    <a class="ps-link" href="feature_roadmap_studio.html"><span>🗺️</span><span>Roadmap Studio</span></a>
+    <a class="ps-link active" href="economy_tower_balancer.html" aria-current="page"><span>⚡</span><span>Economy &amp; Tower</span></a>
+    <a class="ps-link" href="combat_skh_dps_simulator.html"><span>⚔</span><span>Combat DPS</span></a>
+    <a class="ps-link" href="liveops_event_builder_studio.html"><span>📅</span><span>LiveOps Events</span></a>
+    <a class="ps-link" href="hotfix_security_command_center.html"><span>🛡️</span><span>Hotfix &amp; Security</span></a>
+    <a class="ps-link" href="world_map_boss_codex_atlas.html"><span>🌍</span><span>World Map &amp; Boss</span></a>
+    <a class="ps-link" href="admin_bi_telemetry_dashboard.html"><span>📊</span><span>Admin BI</span></a>
+  </div>
+</nav>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="orb">⚡</div>
+      <div>
+        <h1>NRO 2026 — <span>Economy &amp; Tower</span> Balancer Studio</h1>
+        <p>Dữ liệu mô phỏng thật từ <code>sim_results.json</code> (<code>sim-economy #125</code> · seed <span id="metaSeed">-</span> · <span id="metaTime">-</span>)</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span class="chip-meta">int-safe cap: 2.10B</span>
+      <a class="btn" href="feature_roadmap_studio.html">🗺️ Mở Feature Roadmap Studio</a>
+    </div>
+  </header>
+
+  <!-- Global KPI Strip -->
+  <section class="kpi-grid">
+    <div class="kpi" style="--accent:var(--gold)">
+      <div class="kpi-label">Tháp Vô Tận</div>
+      <div class="kpi-value">100 Tầng</div>
+      <div class="kpi-sub">Boss F100: 2.05B HP · Timer 240s</div>
+    </div>
+    <div class="kpi" style="--accent:var(--emerald)">
+      <div class="kpi-label">S2b Mục Tiêu (D90 Liq@37M)</div>
+      <div class="kpi-value" id="kpiS2bLiq">0.805T</div>
+      <div class="kpi-sub" id="kpiS2bRatio">D90/D15 = 1.54× (ổn định)</div>
+    </div>
+    <div class="kpi" style="--accent:var(--rose)">
+      <div class="kpi-label">S3 Chưa Vá (1 loop/ngày)</div>
+      <div class="kpi-value" id="kpiS3Liq">302.7T</div>
+      <div class="kpi-sub">TV 8.12M · Siêu lạm phát 5.97×</div>
+    </div>
+    <div class="kpi" style="--accent:var(--violet)">
+      <div class="kpi-label">SKH Rương Pity 15 + 25:1</div>
+      <div class="kpi-value" id="kpiSkhMean">30.94</div>
+      <div class="kpi-sub">rương TB (vs 41.85 không pity)</div>
+    </div>
+    <div class="kpi" style="--accent:var(--cyan)">
+      <div class="kpi-label">Lệch Slot SKH Hiện Tại</div>
+      <div class="kpi-value">4.11×</div>
+      <div class="kpi-sub">Giày 41.09% vs Rada 10.00%</div>
+    </div>
+  </section>
+
+  <!-- Tabs -->
+  <nav class="tabs">
+    <button class="tab active" data-tab="tower">🗼 Endless Tower 100F &amp; Boss</button>
+    <button class="tab" data-tab="econ">💰 90-Day Economy Simulator</button>
+    <button class="tab" data-tab="skh">🎲 SKH &amp; Pity Monte-Carlo (N=20K)</button>
+  </nav>
+
+  <!-- ===================== TAB 1: TOWER ===================== -->
+  <section id="panel-tower" class="panel active">
+    <div class="sim-panel">
+      <div class="card-head" style="margin-bottom:10px;">
+        <div>
+          <div class="card-title">Trình Mô Phỏng Tầng Tháp Trực Tiếp (F1–F100)</div>
+          <div class="card-sub">Kéo thanh trượt để kiểm tra HP quái/boss, sát thương thực nhận, khiên, và trạng thái PASS/FAIL theo timer.</div>
+        </div>
+        <div id="towerPassBadge" class="badge-pass">PASS</div>
+      </div>
+      <div class="sim-controls">
+        <div class="field">
+          <label><span>Tầng Tháp</span><strong id="floorValLabel">F100 (BOSS)</strong></label>
+          <input id="floorSlider" type="range" min="1" max="100" value="100">
+        </div>
+        <div class="field">
+          <label><span>Build Nhân Vật</span><span id="buildDetail" class="mono" style="color:var(--cyan)"></span></label>
+          <select id="buildSelect">
+            <option value="A_Classic_SKH_NonCrit">Build A — Classic SKH (non-crit)</option>
+            <option value="B_MidLate_Kaio_Nail_CadicM">Build B — Kaio / Nail / Cadic M</option>
+            <option value="C_Endgame_THD_4p">Build C — Thần Hủy Diệt 4p</option>
+            <option value="D_Endgame_THD_5p" selected>Build D — Thần Hủy Diệt 5p</option>
+          </select>
+        </div>
+        <div class="field">
+          <label><span>Tốc độ đánh (hits/giây)</span><strong id="hpsValLabel">2.0/s</strong></label>
+          <input id="hpsSlider" type="range" min="1.0" max="4.0" step="0.2" value="2.0">
+        </div>
+        <div class="field">
+          <label><span>Chế độ &amp; Timer</span></label>
+          <div style="display:flex;gap:6px;">
+            <div class="seg" id="partySeg">
+              <button class="active" data-party="solo">Solo</button>
+              <button data-party="party4">P4</button>
+            </div>
+            <div class="seg" id="timerSeg">
+              <button data-timer="180">180s</button>
+              <button class="active" data-timer="240">240s</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="sim-results" id="towerSimResults"></div>
+      <div style="margin-top:10px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:12px;color:var(--text-muted);border-top:1px solid #1e283a;padding-top:10px;">
+        <span>🎁 <strong>Clear trọn F1–F100/tuần:</strong> <span class="mono" style="color:var(--gold-bright)" id="weeklyRewardsLine">-</span></span>
+        <span>⚠ <strong>Phát hiện cân bằng:</strong> F100 Build D (solo 2.0/s) TTK = <strong class="mono" style="color:#fda4af">204.5s</strong> → vượt timer 180s gốc, <strong>khuyến nghị 240s</strong>.</span>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card" style="margin-bottom:0;">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Boss HP (F10–F100) vs Trần <code>int</code>-Safe 2.10B</div>
+            <div class="card-sub">Đường nét đứt đỏ = giới hạn 2,100,000,000 HP (tránh tràn int32).</div>
+          </div>
+          <div class="seg" id="hpScaleSeg">
+            <button class="active" data-scale="linear">Linear</button>
+            <button data-scale="log">Log</button>
+          </div>
+        </div>
+        <div class="chart-wrap" id="bossHpChart"></div>
+        <div class="legend">
+          <span><i style="background:var(--gold)"></i>Boss HP (F10–F100)</span>
+          <span><i style="background:var(--rose);border-top:2px dashed var(--rose);height:0"></i>Trần int-safe 2.10B</span>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:0;">
+        <div class="card-head">
+          <div>
+            <div class="card-title">TTK theo Build (A / B / C / D — Solo 2.0 hits/s)</div>
+            <div class="card-sub">Đường ngang nét đứt: Timer 180s (gốc) &amp; 240s (khuyến nghị).</div>
+          </div>
+          <div class="seg" id="ttkScaleSeg">
+            <button class="active" data-scale="log">Log</button>
+            <button data-scale="linear">Linear</button>
+          </div>
+        </div>
+        <div class="chart-wrap" id="towerTtkChart"></div>
+        <div class="legend">
+          <span><i style="background:var(--sky)"></i>Build A (Classic)</span>
+          <span><i style="background:var(--cyan)"></i>Build B (Kaio/Nail)</span>
+          <span><i style="background:var(--violet)"></i>Build C (THD 4p)</span>
+          <span><i style="background:var(--gold)"></i>Build D (THD 5p)</span>
+          <span><i style="background:var(--rose)"></i>180s / 240s</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px;">
+      <div class="card-head">
+        <div>
+          <div class="card-title">So Sánh 4 Siêu Boss Endgame Có Sẵn</div>
+          <div class="card-sub">THD 5p nhân <code>*135/100</code> SAU <code>MAX_RAW_DAMAGE</code> → nhanh hơn 4p từ <strong>25.8%–37.3%</strong>.</div>
+        </div>
+        <div class="seg" id="bossModeSeg">
+          <button class="active" data-mode="apples_to_apples_ttk">Apples-to-Apples (Base 2.2M)</button>
+          <button data-mode="tier_progression_ttk">Tier Progression</button>
+        </div>
+      </div>
+      <div class="boss-grid" id="endgameBossGrid"></div>
+    </div>
+  </section>
+
+  <!-- ===================== TAB 2: ECONOMY ===================== -->
+  <section id="panel-econ" class="panel">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Quỹ Đạo Kinh Tế 90 Ngày (100 người chơi: 70 F2P / 25 Dolphin / 5 Whale)</div>
+          <div class="card-sub">Bật <code>Log</code> khi xem kèm <code>S3 Unpatched Exploit</code> để không làm bẹp đường S1/S2b!</div>
+        </div>
+        <div class="controls-row">
+          <div class="seg" id="econMetricSeg">
+            <button class="active" data-metric="server_liquid_gold_eq_37m">Liq@37M</button>
+            <button data-metric="server_gold">Gold</button>
+            <button data-metric="server_tv">Thỏi Vàng (457)</button>
+            <button data-metric="server_gem">Gem</button>
+          </div>
+          <div class="seg" id="econScaleSeg">
+            <button class="active" data-scale="linear">Linear</button>
+            <button data-scale="log">Log</button>
+          </div>
+          <label class="chk-pill danger" id="toggleS3Pill"><input type="checkbox" id="toggleS3"> Hiện S3 Exploit (302.7T)</label>
+        </div>
+      </div>
+      <div class="chart-wrap" id="econChart"></div>
+      <div class="legend">
+        <span><i style="background:var(--sky)"></i>S1 Patched Baseline</span>
+        <span><i style="background:var(--violet)"></i>S2 Raw #120 (quá đắt)</span>
+        <span><i style="background:var(--emerald)"></i>S2b Calibrated Target</span>
+        <span><i style="background:var(--gold);border-top:2px dashed var(--gold);height:0"></i>S2b-Custom (từ slider)</span>
+        <span id="legendS3" style="display:none"><i style="background:var(--rose)"></i>S3 Unpatched Exploit</span>
+      </div>
+
+      <div style="margin-top:14px;border-top:1px solid #1e283a;padding-top:12px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
+          <strong style="font-size:13px;color:var(--gold);">Mô phỏng Hệ số Sink Động (<code>S2b-Custom</code>)</strong>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span id="customD90Summary" class="mono" style="font-size:12px;color:var(--emerald)"></span>
+            <button class="btn btn-sm" id="resetEconSliders">Đặt lại 1.0×</button>
+          </div>
+        </div>
+        <div class="sliders-4">
+          <div class="slider-box">
+            <div class="field"><label><span>Gold Sink (Ascension/Chợ)</span><strong id="lblGoldSink">1.00×</strong></label><input id="slGoldSink" type="range" min="0.4" max="2.5" step="0.05" value="1.0"></div>
+          </div>
+          <div class="slider-box">
+            <div class="field"><label><span>TV Sink (Pet Evo/Shop)</span><strong id="lblTvSink">1.00×</strong></label><input id="slTvSink" type="range" min="0.4" max="2.5" step="0.05" value="1.0"></div>
+          </div>
+          <div class="slider-box">
+            <div class="field"><label><span>Gem Sink (Lucky/BP)</span><strong id="lblGemSink">1.00×</strong></label><input id="slGemSink" type="range" min="0.4" max="2.5" step="0.05" value="1.0"></div>
+          </div>
+          <div class="slider-box">
+            <div class="field"><label><span>tlGold Mob Boost</span><strong id="lblTlGold">1.00×</strong></label><input id="slTlGold" type="range" min="0.0" max="2.0" step="0.1" value="1.0"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">So Sánh 4 Kịch Bản &amp; Phân Tách Cohort Ngày 90 (F2P / Dolphin / Whale)</div>
+          <div class="card-sub">Bản nháp S2 thô làm Dolphin/Whale cạn sạch TV/Gem (<code>0.028× / 0.000×</code>). Cấu hình S2b giữ mọi cohort dương!</div>
+        </div>
+      </div>
+      <div class="tbl-wrap" style="margin-bottom:14px;">
+        <table id="econScenarioTable"></table>
+      </div>
+      <div class="tbl-wrap">
+        <table id="econCohortTable"></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TAB 3: SKH MONTE-CARLO ===================== -->
+  <section id="panel-skh" class="panel">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Monte-Carlo Rương Hoàn Thành 5p Set Thần Hủy Diệt (N = 20,000)</div>
+          <div class="card-sub">So sánh Mean / P50 / P90 / P99 từ không pity <code>(a)</code> → khuyến nghị <code>d2</code> (Pity 15 + Đổi mảnh 25:1).</div>
+        </div>
+        <div class="seg" id="skhFilterSeg">
+          <button class="active" data-grp="key">6 Kịch bản Chính</button>
+          <button data-grp="all">Tất cả 9 Kịch bản</button>
+        </div>
+      </div>
+      <div class="chart-wrap" id="skhChestChart"></div>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--gold)"></i>Mean (TB)</span>
+        <span><i class="dot" style="background:var(--cyan)"></i>P50 (Median)</span>
+        <span><i class="dot" style="background:var(--violet)"></i>P90</span>
+        <span><i class="dot" style="background:var(--rose)"></i>P99 (xui nhất 1%)</span>
+      </div>
+      <div class="alert-note good" style="margin-top:12px;margin-bottom:0;">
+        <strong>Khuyến nghị <code>d2</code> (Selectable 12% + Pity 15 + Đổi mảnh 25:1):</strong> TB <strong>30.94 rương</strong> (P50=29, P90=41, P99=52, max=53) — giảm mạnh đuôi xui so với hiện tại (TB 41.85, P99=93), không bị quá nhanh như <code>d1</code> 10:1 (trần cứng 32).
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card" style="margin-bottom:0;">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Lệch Slot <code>randTempItemKichHoat</code> (4.11×)</div>
+            <div class="card-sub">Giày chiếm 41.09% trong khi Rada chỉ 10.00% (mục tiêu đều 20.0%).</div>
+          </div>
+          <span class="badge-warn">ItemService.java:721-737</span>
+        </div>
+        <div class="chart-wrap" id="skewChart"></div>
+        <div class="legend">
+          <span><i style="background:var(--rose)"></i>&lt; 15% (hiếm bất thường)</span>
+          <span><i style="background:var(--emerald)"></i>~20% (cân bằng)</span>
+          <span><i style="background:var(--amber)"></i>&gt; 30% (quá thừa)</span>
+          <span><i style="background:var(--cyan);border-top:2px dashed var(--cyan);height:0"></i>Mục tiêu đều 20%</span>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:0;">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Máy Tính Giờ Cày Quái <code>isMapUpSKH</code></div>
+            <div class="card-sub">Mô phỏng lỗi cắt <code>(int)</code> ở <code>Mob.java:930</code> &amp; lệch slot 4.11×.</div>
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:12px;">
+          <label><span>Tốc độ farm (kills/giờ)</span><strong id="kphLabel">2,000 kills/h</strong></label>
+          <input id="kphSlider" type="range" min="600" max="4000" step="100" value="2000">
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px;">
+          <label class="chk-pill on" id="pillCobl"><input type="checkbox" id="chkCobl" checked> Cỏ 4 lá (×1.5)</label>
+          <label class="chk-pill on" id="pillGohan"><input type="checkbox" id="chkGohan" checked> Gohan 5p (×1.5)</label>
+          <label class="chk-pill" id="pillOpt236"><input type="checkbox" id="chkOpt236"> Opt 236 (×1.2)</label>
+          <label class="chk-pill" id="pillFixSkh"><input type="checkbox" id="chkFixSkh"> Vá Mob.java + Skew 20%</label>
+        </div>
+        <div id="farmCalcOutput" class="grid-3" style="margin-bottom:10px;"></div>
+        <div id="farmCalcNote" class="alert-note bad" style="margin-bottom:0;"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px;">
+      <div class="card-head">
+        <div>
+          <div class="card-title">Bảng Tham Chiếu <code>mob_farm_hours_isMapUpSKH</code> (từ <code>sim_results.json</code>)</div>
+          <div class="card-sub">So sánh trực tiếp giờ cày full 5p THD ở 2,000 kills/h (lệch 4.11× hiện tại vs nếu chuẩn hóa 20%).</div>
+        </div>
+      </div>
+      <div class="tbl-wrap"><table id="mobFarmTable"></table></div>
+    </div>
+  </section>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+(() => {
+  "use strict";
+  const DATA = {"meta":{"generated_at":"2026-12-25 12:36:06","repo":"d:/Game/SRCGAME (read-only)","seed":20261225},"sim1":{"assumptions":{"hits_per_sec":2.0,"tower_timer_sec":180,"tower_raw_cap_f70_plus":6000000,"int_max_safe":2100000000,"max_boss_hp_verified":2050000000,"tower_builds":{"A_Classic_SKH_NonCrit":{"label":"Early/Mid Classic SKH (non-crit)","base_dame":850000,"crit_pct":10.0,"tl_sdcm":0.0,"percent_x_dame":15.0,"thd_pieces":0,"hits_per_sec":2.0},"B_MidLate_Kaio_Nail_CadicM":{"label":"Mid/Late Kaio/Nail/Cadic M","base_dame":1850000,"crit_pct":35.0,"tl_sdcm":15.0,"percent_x_dame":40.0,"thd_pieces":0,"hits_per_sec":2.0},"C_Endgame_THD_4p":{"label":"Endgame Than Huy Diet 4p","base_dame":2800000,"crit_pct":50.0,"tl_sdcm":50.0,"percent_x_dame":20.0,"thd_pieces":4,"hits_per_sec":2.0},"D_Endgame_THD_5p":{"label":"Endgame Than Huy Diet 5p","base_dame":2800000,"crit_pct":50.0,"tl_sdcm":50.0,"percent_x_dame":20.0,"thd_pieces":5,"hits_per_sec":2.0}},"apples_to_apples_builds":{"A_Classic_SKH_NonCrit":{"label":"Equal Base + Classic SKH (non-crit)","base_dame":2200000,"crit_pct":10.0,"tl_sdcm":0.0,"percent_x_dame":15.0,"thd_pieces":0,"hits_per_sec":2.0},"B_MidLate_Kaio_Nail_CadicM":{"label":"Equal Base + Kaio/Nail/Cadic M","base_dame":2200000,"crit_pct":55.0,"tl_sdcm":20.0,"percent_x_dame":40.0,"thd_pieces":0,"hits_per_sec":2.0},"C_Endgame_THD_4p":{"label":"Equal Base + Than Huy Diet 4p","base_dame":2200000,"crit_pct":45.0,"tl_sdcm":45.0,"percent_x_dame":15.0,"thd_pieces":4,"hits_per_sec":2.0},"D_Endgame_THD_5p":{"label":"Equal Base + Than Huy Diet 5p","base_dame":2200000,"crit_pct":45.0,"tl_sdcm":45.0,"percent_x_dame":15.0,"thd_pieces":5,"hits_per_sec":2.0}}},"weekly_full_clear_rewards":{"honor_coins":11500,"gems":1120,"shards":284,"gold":1060000000},"tower_boss_ttk":[{"floor":10,"boss_hp":25000000,"boss_def_pct":9.0,"boss_dodge_pct":0.0,"shield_hits_total":0,"raw_cap":null,"builds":{"A_Classic_SKH_NonCrit":{"ttk_sec":13.0,"cleared_within_cap":true,"eff_dps":1923077.0,"raw_hit_pre_cap":978478.0,"hit_after_cap_and_5p":978478.0,"cap_saturated":false,"clears_180s_timer":true},"B_MidLate_Kaio_Nail_CadicM":{"ttk_sec":4.0,"cleared_within_cap":true,"eff_dps":6250000.0,"raw_hit_pre_cap":3429289.0,"hit_after_cap_and_5p":3429289.0,"cap_saturated":false,"clears_180s_timer":true},"C_Endgame_THD_4p":{"ttk_sec":2.5,"cleared_within_cap":true,"eff_dps":10000000.0,"raw_hit_pre_cap":6115200.0,"hit_after_cap_and_5p":6115200.0,"cap_saturated":false,"clears_180s_timer":true},"D_Endgame_THD_5p":{"ttk_sec":2.0,"cleared_within_cap":true,"eff_dps":12500000.0,"raw_hit_pre_cap":6115200.0,"hit_after_cap_and_5p":8255520.0,"cap_saturated":false,"clears_180s_timer":true}}},{"floor":20,"boss_hp":60000000,"boss_def_pct":13.0,"boss_dodge_pct":0.0,"shield_hits_total":0,"raw_cap":null,"builds":{"A_Classic_SKH_NonCrit":{"ttk_sec":32.5,"cleared_within_cap":true,"eff_dps":1846154.0,"raw_hit_pre_cap":935468.0,"hit_after_cap_and_5p":935468.0,"cap_saturated":false,"clears_180s_timer":true},"B_MidLate_Kaio_Nail_CadicM":{"ttk_sec":9.5,"cleared_within_cap":true,"eff_dps":6315789.0,"raw_hit_pre_cap":3278551.0,"hit_after_cap_and_5p":3278551.0,"cap_saturated":false,"clears_180s_timer":true},"C_Endgame_THD_4p":{"ttk_sec":5.5,"cleared_within_cap":true,"eff_dps":10909091.0,"raw_hit_pre_cap":5846400.0,"hit_after_cap_and_5p":5846400.0,"cap_saturated":false,"clears_180s_timer":true},"D_Endgame_THD_5p":{"ttk_sec":4.0,"cleared_within_cap":true,"eff_dps":15000000.0,"raw_hit_pre_cap":5846400.0,"hit_after_cap_and_5p":7892640.0,"cap_saturated":false,"clears_180s_timer":true}}},{"floor":30,"boss_hp":120000000,"boss_def_pct":17.0,"boss_dodge_pct":0.0,"shield_hits_total":0,"raw_cap":null,"builds":{"A_Classic_SKH_NonCrit":{"ttk_sec":67.5,"cleared_within_cap":true,"eff_dps":1777778.0,"raw_hit_pre_cap":892458.0,"hit_after_cap_and_5p":892458.0,"cap_saturated":false,"clears_180s_timer":true},"B_MidLate_Kaio_Nail_CadicM":{"ttk_sec":19.5,"cleared_within_cap":true,"eff_dps":6153846.0,"raw_hit_pre_cap":3127813.0,"hit_after_cap_and_5p":3127813.0,"cap_saturated":false,"clears_180s_timer":true},"C_Endgame_THD_4p":{"ttk_sec":11.0,"cleared_within_cap":true,"eff_dps":10909091.0,"raw_hit_pre_cap":5577600.0,"hit_after_cap_and_5p":5577600.0,"cap_saturated":false,"clears_180s_timer":true},"D_Endgame_THD_5p":{"ttk_sec":8.0,"cleared_within_cap":true,"eff_dps":15000000.0,"raw_hit_pre_cap":5577600.0,"hit_after_cap_and_5p":7529760.0,"cap_saturated":false,"clears_180s_timer":true}}},{"floor":40,"boss_hp":220000000,"boss_def_pct":21.0,"boss_dodge_pct":0.0,"shield_hits_total":0,"raw_cap":null,"builds":{"A_Classic_SKH_NonCrit":{"ttk_sec":129.5,"cleared_within_cap":true,"eff_dps":1698842.0,"raw_hit_pre_cap":849448.0,"hit_after_cap_and_5p":849448.0,"cap_saturated":false,"clears_180s_timer":true},"B_MidLate_Kaio_Nail_CadicM":{"ttk_sec":37.0,"cleared_within_cap":true,"eff_dps":5945946.0,"raw_hit_pre_cap":2977075.0,"hit_after_cap_and_5p":2977075.0,"cap_saturated":false,"clears_180s_timer":true},"C_Endgame_THD_4p":{"ttk_sec":21.0,"cleared_within_cap":true,"eff_dps":10476190.0,"raw_hit_pre_cap":5308800.0,"hit_after_cap_and_5p":5308800.0,"cap_saturated":false,"clears_180s_timer":true},"D_Endgame_THD_5p":{"ttk_sec":15.5,"cleared_within_cap":true,"eff_dps":14193548.0,"raw_hit_pre_cap":5308800.0,"hit_after_cap_and_5p":7166880.0,"cap_saturated":false,"clears_180s_timer":true}}},{"floor":50,"boss_hp":380000000,"boss_def_pct":25.0,"boss_dodge_pct":15.0,"shield_hits_total":15,"raw_cap":null,"builds":{"A_Classic_SKH_NonCrit":{"ttk_sec":282.5,"cleared_within_cap":true,"eff_dps":1345133.0,"raw_hit_pre_cap":806438.0,"hit_after_cap_and_5p":806438.0,"cap_saturated":false,"clears_180s_timer":false},"B_MidLate_Kaio_Nail_CadicM":{"ttk_sec":84.5,"cleared_within_cap":true,"eff_dps":4497041.0,"raw_hit_pre_cap":2826337.0,"hit_after_cap_and_5p":2826337.0,"cap_saturated":false,"clears_180s_timer":true},"C_Endgame_THD_4p":{"ttk_sec":43.0,"cleared_within_cap":true,"eff_dps":8837209.0,"raw_hit_pre_cap":5040000.0,"hit_after_cap_and_5p":5040000.0,"cap_saturated":false,"clears_180s_timer":true},"D_Endgame_THD_5p":{"ttk_sec":29.5,"cleared_within_cap":true,"eff_dps":12881356.0,"raw_hit_pre_cap":5040000.0,"hit_after_cap_and_5p":6804000.0,"cap_saturated":false,"clears_180s_timer":true}}},{"floor":60,"boss_hp":600000000,"boss_def_pct":29.0,"boss_dodge_pct":15.0,"shield_hits_total":20,"raw_cap":null,"builds":{"A_Classic_SKH_NonCrit":{"ttk_sec":469.5,"cleared_within_cap":true,"eff_dps":1277955.0,"raw_hit_pre_cap":763428.0,"hit_after_cap_and_5p":763428.0,"cap_saturated":false,"clears_180s_timer":false},"B_MidLate_Kaio_Nail_CadicM":{"ttk_sec":139.0,"cleared_within_cap":true,"eff_dps":4316547.0,"raw_hit_pre_cap":2675599.0,"hit_after_cap_and_5p":2675599.0,"cap_saturated":false,"clears_180s_timer":true},"C_Endgame_THD_4p":{"ttk_sec":70.0,"cleared_within_cap":true,"eff_dps":8571429.0,"raw_hit_pre_cap":4771200.0,"hit_after_cap_and_5p":4771200.0,"cap_saturated":false,"clears_180s_timer":true},"D_Endgame_THD_5p":{"ttk_sec":48.5,"cleared_within_cap":true,"eff_dps":12371134.0,"raw_hit_pre_cap":4771200.0,"hit_after_cap_and_5p":6441120.0,"cap_saturated":false,"clears_180s_timer":true}}},{"floor":70,"boss_hp":900000000,"boss_def_pct":33.0,"boss_dodge_pct":15.0,"shield_hits_total":25,"raw_cap":6000000,"builds":{"A_Classic_SKH_NonCrit":{"ttk_sec":744.0,"cleared_within_cap":true,"eff_dps":1209677.0,"raw_hit_pre_cap":720417.0,"hit_after_cap_and_5p":720417.0,"cap_saturated":false,"clears_180s_timer":false},"B_MidLate_Kaio_Nail_CadicM":{"ttk_sec":218.5,"cleared_within_cap":true,"eff_dps":4118993.0,"raw_hit_pre_cap":2524861.0,"hit_after_cap_and_5p":2524861.0,"cap_saturated":false,"clears_180s_timer":false},"C_Endgame_THD_4p":{"ttk_sec":109.0,"cleared_within_cap":true,"eff_dps":8256881.0,"raw_hit_pre_cap":4502400.0,"hit_after_cap_and_5p":4502400.0,"cap_saturated":false,"clears_180s_timer":true},"D_Endgame_THD_5p":{"ttk_sec":76.5,"cleared_within_cap":true,"eff_dps":11764706.0,"raw_hit_pre_cap":4502400.0,"hit_after_cap_and_5p":6078240.0,"cap_saturated":false,"clears_180s_timer":true}}},{"floor":80,"boss_hp":1250000000,"boss_def_pct":37.0,"boss_dodge_pct":25.0,"shield_hits_total":50,"raw_cap":6000000,"builds":{"A_Classic_SKH_NonCrit":{"ttk_sec":1240.5,"cleared_within_cap":true,"eff_dps":1007658.0,"raw_hit_pre_cap":677408.0,"hit_after_cap_and_5p":677408.0,"cap_saturated":false,"clears_180s_timer":false},"B_MidLate_Kaio_Nail_CadicM":{"ttk_sec":361.5,"cleared_within_cap":true,"eff_dps":3457815.0,"raw_hit_pre_cap":2374123.0,"hit_after_cap_and_5p":2374123.0,"cap_saturated":false,"clears_180s_timer":false},"C_Endgame_THD_4p":{"ttk_sec":158.0,"cleared_within_cap":true,"eff_dps":7911392.0,"raw_hit_pre_cap":4233600.0,"hit_after_cap_and_5p":4233600.0,"cap_saturated":false,"clears_180s_timer":true},"D_Endgame_THD_5p":{"ttk_sec":106.5,"cleared_within_cap":true,"eff_dps":11737089.0,"raw_hit_pre_cap":4233600.0,"hit_after_cap_and_5p":5715360.0,"cap_saturated":false,"clears_180s_timer":true}}},{"floor":90,"boss_hp":1650000000,"boss_def_pct":41.0,"boss_dodge_pct":25.0,"shield_hits_total":60,"raw_cap":6000000,"builds":{"A_Classic_SKH_NonCrit":{"ttk_sec":1747.5,"cleared_within_cap":true,"eff_dps":944206.0,"raw_hit_pre_cap":634398.0,"hit_after_cap_and_5p":634398.0,"cap_saturated":false,"clears_180s_timer":false},"B_MidLate_Kaio_Nail_CadicM":{"ttk_sec":508.5,"cleared_within_cap":true,"eff_dps":3244838.0,"raw_hit_pre_cap":2223386.0,"hit_after_cap_and_5p":2223386.0,"cap_saturated":false,"clears_180s_timer":false},"C_Endgame_THD_4p":{"ttk_sec":222.0,"cleared_within_cap":true,"eff_dps":7432432.0,"raw_hit_pre_cap":3964800.0,"hit_after_cap_and_5p":3964800.0,"cap_saturated":false,"clears_180s_timer":false},"D_Endgame_THD_5p":{"ttk_sec":152.0,"cleared_within_cap":true,"eff_dps":10855263.0,"raw_hit_pre_cap":3964800.0,"hit_after_cap_and_5p":5352480.0,"cap_saturated":false,"clears_180s_timer":true}}},{"floor":100,"boss_hp":2050000000,"boss_def_pct":45.0,"boss_dodge_pct":25.0,"shield_hits_total":70,"raw_cap":6000000,"builds":{"A_Classic_SKH_NonCrit":{"ttk_sec":2328.0,"cleared_within_cap":true,"eff_dps":880584.0,"raw_hit_pre_cap":591388.0,"hit_after_cap_and_5p":591388.0,"cap_saturated":false,"clears_180s_timer":false},"B_MidLate_Kaio_Nail_CadicM":{"ttk_sec":676.5,"cleared_within_cap":true,"eff_dps":3030303.0,"raw_hit_pre_cap":2072648.0,"hit_after_cap_and_5p":2072648.0,"cap_saturated":false,"clears_180s_timer":false},"C_Endgame_THD_4p":{"ttk_sec":294.5,"cleared_within_cap":true,"eff_dps":6960951.0,"raw_hit_pre_cap":3696000.0,"hit_after_cap_and_5p":3696000.0,"cap_saturated":false,"clears_180s_timer":false},"D_Endgame_THD_5p":{"ttk_sec":204.5,"cleared_within_cap":true,"eff_dps":10024450.0,"raw_hit_pre_cap":3696000.0,"hit_after_cap_and_5p":4989600.0,"cap_saturated":false,"clears_180s_timer":false}}}],"endgame_bosses":{"DarkKingFu":{"spec":{"hp_max":2000000000,"def_mit_pct":0.0,"dodge_pct":0.0,"raw_cap":null,"shields":[[75,30,0.2],[50,30,0.2],[25,30,0.2]],"broken_vuln_mult":2.0,"broken_vuln_sec":10.0,"ui_stance_dodge":false,"source":"src/boss/cay_vu_tru/DarkKingFu.java:42-79 & BossesData.java:3057-3062"},"tier_progression_ttk":{"A_Classic_SKH_NonCrit":{"ttk_sec":938.0,"cleared_within_cap":true,"eff_dps":2132196.0,"raw_hit_pre_cap":1075250.0,"hit_after_cap_and_5p":1075250.0,"cap_saturated":false},"B_MidLate_Kaio_Nail_CadicM":{"ttk_sec":273.0,"cleared_within_cap":true,"eff_dps":7326007.0,"raw_hit_pre_cap":3768450.0,"hit_after_cap_and_5p":3768450.0,"cap_saturated":false},"C_Endgame_THD_4p":{"ttk_sec":156.5,"cleared_within_cap":true,"eff_dps":12779553.0,"raw_hit_pre_cap":6720000.0,"hit_after_cap_and_5p":6720000.0,"cap_saturated":false},"D_Endgame_THD_5p":{"ttk_sec":91.0,"cleared_within_cap":true,"eff_dps":21978022.0,"raw_hit_pre_cap":6720000.0,"hit_after_cap_and_5p":9072000.0,"cap_saturated":false}},"apples_to_apples_ttk":{"A_Classic_SKH_NonCrit":{"ttk_sec":367.0,"cleared_within_cap":true,"eff_dps":5449591.0,"raw_hit_pre_cap":2783000.0,"hit_after_cap_and_5p":2783000.0,"cap_saturated":false},"B_MidLate_Kaio_Nail_CadicM":{"ttk_sec":191.0,"cleared_within_cap":true,"eff_dps":10471204.0,"raw_hit_pre_cap":5451600.0,"hit_after_cap_and_5p":5451600.0,"cap_saturated":false},"C_Endgame_THD_4p":{"ttk_sec":221.0,"cleared_within_cap":true,"eff_dps":9049774.0,"raw_hit_pre_cap":4693150.0,"hit_after_cap_and_5p":4693150.0,"cap_saturated":false},"D_Endgame_THD_5p":{"ttk_sec":138.5,"cleared_within_cap":true,"eff_dps":14440433.0,"raw_hit_pre_cap":4693150.0,"hit_after_cap_and_5p":6335752.0,"cap_saturated":false}},"thd5p_speedup_vs_4p_pct":37.3,"thd5p_speedup_vs_midlate_pct":27.5},"UltimateHearts":{"spec":{"hp_max":1800000000,"def_mit_pct":0.0,"dodge_pct":0.0,"raw_cap":4000000,"shields":[[30,40,0.25]],"broken_vuln_mult":1.5,"broken_vuln_sec":10.0,"ui_stance_dodge":false,"source":"src/boss/expansion/UltimateHearts.java:21-75 & BossesData.java:3077-3082"},"tier_progression_ttk":{"A_Classic_SKH_NonCrit":{"ttk_sec":847.5,"cleared_within_cap":true,"eff_dps":2123894.0,"raw_hit_pre_cap":1075250.0,"hit_after_cap_and_5p":1075250.0,"cap_saturated":false},"B_MidLate_Kaio_Nail_CadicM":{"ttk_sec":249.5,"cleared_within_cap":true,"eff_dps":7214429.0,"raw_hit_pre_cap":3768450.0,"hit_after_cap_and_5p":3768450.0,"cap_saturated":false},"C_Endgame_THD_4p":{"ttk_sec":235.5,"cleared_within_cap":true,"eff_dps":7643312.0,"raw_hit_pre_cap":6720000.0,"hit_after_cap_and_5p":4000000.0,"cap_saturated":true},"D_Endgame_THD_5p":{"ttk_sec":166.0,"cleared_within_cap":true,"eff_dps":10843373.0,"raw_hit_pre_cap":6720000.0,"hit_after_cap_and_5p":5400000.0,"cap_saturated":true}},"apples_to_apples_ttk":{"A_Classic_SKH_NonCrit":{"ttk_sec":334.0,"cleared_within_cap":true,"eff_dps":5389222.0,"raw_hit_pre_cap":2783000.0,"hit_after_cap_and_5p":2783000.0,"cap_saturated":false},"B_MidLate_Kaio_Nail_CadicM":{"ttk_sec":235.5,"cleared_within_cap":true,"eff_dps":7643312.0,"raw_hit_pre_cap":5451600.0,"hit_after_cap_and_5p":4000000.0,"cap_saturated":true},"C_Endgame_THD_4p":{"ttk_sec":235.5,"cleared_within_cap":true,"eff_dps":7643312.0,"raw_hit_pre_cap":4693150.0,"hit_after_cap_and_5p":4000000.0,"cap_saturated":true},"D_Endgame_THD_5p":{"ttk_sec":166.0,"cleared_within_cap":true,"eff_dps":10843373.0,"raw_hit_pre_cap":4693150.0,"hit_after_cap_and_5p":5400000.0,"cap_saturated":true}},"thd5p_speedup_vs_4p_pct":29.5,"thd5p_speedup_vs_midlate_pct":29.5},"VegitoUltraEgoBoss":{"spec":{"hp_max":2100000000,"def_mit_pct":0.0,"dodge_pct":0.0,"raw_cap":4500000,"shields":[[35,35,0.3]],"broken_vuln_mult":1.0,"broken_vuln_sec":0.0,"ui_stance_dodge":false,"source":"src/boss/expansion/VegitoUltraEgoBoss.java:21-67 & BossesData.java:3169-3174"},"tier_progression_ttk":{"A_Classic_SKH_NonCrit":{"ttk_sec":989.0,"cleared_within_cap":true,"eff_dps":2123357.0,"raw_hit_pre_cap":1075250.0,"hit_after_cap_and_5p":1075250.0,"cap_saturated":false},"B_MidLate_Kaio_Nail_CadicM":{"ttk_sec":291.0,"cleared_within_cap":true,"eff_dps":7216495.0,"raw_hit_pre_cap":3768450.0,"hit_after_cap_and_5p":3768450.0,"cap_saturated":false},"C_Endgame_THD_4p":{"ttk_sec":246.0,"cleared_within_cap":true,"eff_dps":8536585.0,"raw_hit_pre_cap":6720000.0,"hit_after_cap_and_5p":4500000.0,"cap_saturated":true},"D_Endgame_THD_5p":{"ttk_sec":176.0,"cleared_within_cap":true,"eff_dps":11931818.0,"raw_hit_pre_cap":6720000.0,"hit_after_cap_and_5p":6075000.0,"cap_saturated":true}},"apples_to_apples_ttk":{"A_Classic_SKH_NonCrit":{"ttk_sec":390.0,"cleared_within_cap":true,"eff_dps":5384615.0,"raw_hit_pre_cap":2783000.0,"hit_after_cap_and_5p":2783000.0,"cap_saturated":false},"B_MidLate_Kaio_Nail_CadicM":{"ttk_sec":246.0,"cleared_within_cap":true,"eff_dps":8536585.0,"raw_hit_pre_cap":5451600.0,"hit_after_cap_and_5p":4500000.0,"cap_saturated":true},"C_Endgame_THD_4p":{"ttk_sec":246.0,"cleared_within_cap":true,"eff_dps":8536585.0,"raw_hit_pre_cap":4693150.0,"hit_after_cap_and_5p":4500000.0,"cap_saturated":true},"D_Endgame_THD_5p":{"ttk_sec":176.0,"cleared_within_cap":true,"eff_dps":11931818.0,"raw_hit_pre_cap":4693150.0,"hit_after_cap_and_5p":6075000.0,"cap_saturated":true}},"thd5p_speedup_vs_4p_pct":28.5,"thd5p_speedup_vs_midlate_pct":28.5},"GogetaUIEgoBoss":{"spec":{"hp_max":2000000000,"def_mit_pct":0.0,"dodge_pct":0.0,"raw_cap":4500000,"shields":[],"broken_vuln_mult":1.0,"broken_vuln_sec":0.0,"ui_stance_dodge":true,"source":"src/boss/expansion/GogetaUIEgoBoss.java:21-61 & BossesData.java:3150-3155"},"tier_progression_ttk":{"A_Classic_SKH_NonCrit":{"ttk_sec":1065.5,"cleared_within_cap":true,"eff_dps":1877053.0,"raw_hit_pre_cap":1075250.0,"hit_after_cap_and_5p":1075250.0,"cap_saturated":false},"B_MidLate_Kaio_Nail_CadicM":{"ttk_sec":305.5,"cleared_within_cap":true,"eff_dps":6546645.0,"raw_hit_pre_cap":3768450.0,"hit_after_cap_and_5p":3768450.0,"cap_saturated":false},"C_Endgame_THD_4p":{"ttk_sec":222.5,"cleared_within_cap":true,"eff_dps":8988764.0,"raw_hit_pre_cap":6720000.0,"hit_after_cap_and_5p":4500000.0,"cap_saturated":true},"D_Endgame_THD_5p":{"ttk_sec":165.0,"cleared_within_cap":true,"eff_dps":12121212.0,"raw_hit_pre_cap":6720000.0,"hit_after_cap_and_5p":6075000.0,"cap_saturated":true}},"apples_to_apples_ttk":{"A_Classic_SKH_NonCrit":{"ttk_sec":412.5,"cleared_within_cap":true,"eff_dps":4848485.0,"raw_hit_pre_cap":2783000.0,"hit_after_cap_and_5p":2783000.0,"cap_saturated":false},"B_MidLate_Kaio_Nail_CadicM":{"ttk_sec":256.5,"cleared_within_cap":true,"eff_dps":7797271.0,"raw_hit_pre_cap":5451600.0,"hit_after_cap_and_5p":4500000.0,"cap_saturated":true},"C_Endgame_THD_4p":{"ttk_sec":222.5,"cleared_within_cap":true,"eff_dps":8988764.0,"raw_hit_pre_cap":4693150.0,"hit_after_cap_and_5p":4500000.0,"cap_saturated":true},"D_Endgame_THD_5p":{"ttk_sec":165.0,"cleared_within_cap":true,"eff_dps":12121212.0,"raw_hit_pre_cap":4693150.0,"hit_after_cap_and_5p":6075000.0,"cap_saturated":true}},"thd5p_speedup_vs_4p_pct":25.8,"thd5p_speedup_vs_midlate_pct":35.7}},"floors":[{"floor":1,"is_boss":false,"mob_hp_solo":250000,"mob_hp_party4":512499,"mob_dame":15000,"mob_def_pct":0.3,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":12,"reward_gems":0,"reward_shards":1,"reward_gold":200000},{"floor":2,"is_boss":false,"mob_hp_solo":500000,"mob_hp_party4":1024999,"mob_dame":30000,"mob_def_pct":0.7,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":14,"reward_gems":0,"reward_shards":1,"reward_gold":400000},{"floor":3,"is_boss":false,"mob_hp_solo":750000,"mob_hp_party4":1537499,"mob_dame":45000,"mob_def_pct":1.0,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":16,"reward_gems":0,"reward_shards":1,"reward_gold":600000},{"floor":4,"is_boss":false,"mob_hp_solo":1000000,"mob_hp_party4":2049999,"mob_dame":60000,"mob_def_pct":1.4,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":18,"reward_gems":0,"reward_shards":1,"reward_gold":800000},{"floor":5,"is_boss":false,"mob_hp_solo":1250000,"mob_hp_party4":2562500,"mob_dame":75000,"mob_def_pct":1.8,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":20,"reward_gems":1,"reward_shards":1,"reward_gold":1000000},{"floor":6,"is_boss":false,"mob_hp_solo":1500000,"mob_hp_party4":3074999,"mob_dame":90000,"mob_def_pct":2.1,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":22,"reward_gems":1,"reward_shards":1,"reward_gold":1200000},{"floor":7,"is_boss":false,"mob_hp_solo":1750000,"mob_hp_party4":3587499,"mob_dame":105000,"mob_def_pct":2.4,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":24,"reward_gems":1,"reward_shards":1,"reward_gold":1400000},{"floor":8,"is_boss":false,"mob_hp_solo":2000000,"mob_hp_party4":4099999,"mob_dame":120000,"mob_def_pct":2.8,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":26,"reward_gems":1,"reward_shards":1,"reward_gold":1600000},{"floor":9,"is_boss":false,"mob_hp_solo":2250000,"mob_hp_party4":4612500,"mob_dame":135000,"mob_def_pct":3.1,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":28,"reward_gems":1,"reward_shards":1,"reward_gold":1800000},{"floor":10,"is_boss":true,"mob_hp_solo":2500000,"mob_hp_party4":5125000,"mob_dame":150000,"mob_def_pct":3.5,"boss_hp":25000000,"boss_dame":96000,"boss_def_pct":9.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":70,"reward_gems":17,"reward_shards":4,"reward_gold":7000000},{"floor":11,"is_boss":false,"mob_hp_solo":2750000,"mob_hp_party4":5637499,"mob_dame":165000,"mob_def_pct":3.8,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":32,"reward_gems":2,"reward_shards":1,"reward_gold":2200000},{"floor":12,"is_boss":false,"mob_hp_solo":3000000,"mob_hp_party4":6149999,"mob_dame":180000,"mob_def_pct":4.2,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":34,"reward_gems":2,"reward_shards":1,"reward_gold":2400000},{"floor":13,"is_boss":false,"mob_hp_solo":3250000,"mob_hp_party4":6662499,"mob_dame":195000,"mob_def_pct":4.5,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":36,"reward_gems":2,"reward_shards":1,"reward_gold":2600000},{"floor":14,"is_boss":false,"mob_hp_solo":3500000,"mob_hp_party4":7174999,"mob_dame":210000,"mob_def_pct":4.9,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":38,"reward_gems":2,"reward_shards":1,"reward_gold":2800000},{"floor":15,"is_boss":false,"mob_hp_solo":3750000,"mob_hp_party4":7687499,"mob_dame":225000,"mob_def_pct":5.2,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":40,"reward_gems":3,"reward_shards":1,"reward_gold":3000000},{"floor":16,"is_boss":false,"mob_hp_solo":4000000,"mob_hp_party4":8199999,"mob_dame":240000,"mob_def_pct":5.6,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":42,"reward_gems":3,"reward_shards":1,"reward_gold":3200000},{"floor":17,"is_boss":false,"mob_hp_solo":4250000,"mob_hp_party4":8712500,"mob_dame":255000,"mob_def_pct":5.9,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":44,"reward_gems":3,"reward_shards":1,"reward_gold":3400000},{"floor":18,"is_boss":false,"mob_hp_solo":4500000,"mob_hp_party4":9225000,"mob_dame":270000,"mob_def_pct":6.3,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":46,"reward_gems":3,"reward_shards":1,"reward_gold":3600000},{"floor":19,"is_boss":false,"mob_hp_solo":4750000,"mob_hp_party4":9737500,"mob_dame":285000,"mob_def_pct":6.6,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":48,"reward_gems":3,"reward_shards":1,"reward_gold":3800000},{"floor":20,"is_boss":true,"mob_hp_solo":10000000,"mob_hp_party4":20500000,"mob_dame":300000,"mob_def_pct":7.0,"boss_hp":60000000,"boss_dame":224000,"boss_def_pct":13.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":90,"reward_gems":19,"reward_shards":4,"reward_gold":9000000},{"floor":21,"is_boss":false,"mob_hp_solo":10500000,"mob_hp_party4":21524999,"mob_dame":315000,"mob_def_pct":7.3,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":52,"reward_gems":4,"reward_shards":1,"reward_gold":4200000},{"floor":22,"is_boss":false,"mob_hp_solo":11000000,"mob_hp_party4":22549999,"mob_dame":330000,"mob_def_pct":7.7,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":54,"reward_gems":4,"reward_shards":1,"reward_gold":4400000},{"floor":23,"is_boss":false,"mob_hp_solo":11500000,"mob_hp_party4":23574999,"mob_dame":345000,"mob_def_pct":8.0,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":56,"reward_gems":4,"reward_shards":1,"reward_gold":4600000},{"floor":24,"is_boss":false,"mob_hp_solo":12000000,"mob_hp_party4":24599999,"mob_dame":360000,"mob_def_pct":8.4,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":58,"reward_gems":4,"reward_shards":1,"reward_gold":4800000},{"floor":25,"is_boss":false,"mob_hp_solo":12500000,"mob_hp_party4":25624999,"mob_dame":750000,"mob_def_pct":8.8,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":60,"reward_gems":5,"reward_shards":2,"reward_gold":5000000},{"floor":26,"is_boss":false,"mob_hp_solo":13000000,"mob_hp_party4":26649999,"mob_dame":780000,"mob_def_pct":9.1,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":62,"reward_gems":5,"reward_shards":2,"reward_gold":5200000},{"floor":27,"is_boss":false,"mob_hp_solo":13500000,"mob_hp_party4":27674999,"mob_dame":810000,"mob_def_pct":9.4,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":64,"reward_gems":5,"reward_shards":2,"reward_gold":5400000},{"floor":28,"is_boss":false,"mob_hp_solo":14000000,"mob_hp_party4":28699999,"mob_dame":840000,"mob_def_pct":9.8,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":66,"reward_gems":5,"reward_shards":2,"reward_gold":5600000},{"floor":29,"is_boss":false,"mob_hp_solo":14500000,"mob_hp_party4":29724999,"mob_dame":870000,"mob_def_pct":10.1,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":68,"reward_gems":5,"reward_shards":2,"reward_gold":5800000},{"floor":30,"is_boss":true,"mob_hp_solo":15000000,"mob_hp_party4":30749999,"mob_dame":900000,"mob_def_pct":10.5,"boss_hp":120000000,"boss_dame":384000,"boss_def_pct":17.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":110,"reward_gems":21,"reward_shards":5,"reward_gold":11000000},{"floor":31,"is_boss":false,"mob_hp_solo":15500000,"mob_hp_party4":31774999,"mob_dame":930000,"mob_def_pct":10.8,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":72,"reward_gems":6,"reward_shards":2,"reward_gold":6200000},{"floor":32,"is_boss":false,"mob_hp_solo":16000000,"mob_hp_party4":32799999,"mob_dame":960000,"mob_def_pct":11.2,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":74,"reward_gems":6,"reward_shards":2,"reward_gold":6400000},{"floor":33,"is_boss":false,"mob_hp_solo":16500000,"mob_hp_party4":33825000,"mob_dame":990000,"mob_def_pct":11.5,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":76,"reward_gems":6,"reward_shards":2,"reward_gold":6600000},{"floor":34,"is_boss":false,"mob_hp_solo":17000000,"mob_hp_party4":34850000,"mob_dame":1020000,"mob_def_pct":11.9,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":78,"reward_gems":6,"reward_shards":2,"reward_gold":6800000},{"floor":35,"is_boss":false,"mob_hp_solo":17500000,"mob_hp_party4":35875000,"mob_dame":1050000,"mob_def_pct":12.2,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":80,"reward_gems":7,"reward_shards":2,"reward_gold":7000000},{"floor":36,"is_boss":false,"mob_hp_solo":18000000,"mob_hp_party4":36900000,"mob_dame":1080000,"mob_def_pct":12.6,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":82,"reward_gems":7,"reward_shards":2,"reward_gold":7200000},{"floor":37,"is_boss":false,"mob_hp_solo":18500000,"mob_hp_party4":37925000,"mob_dame":1110000,"mob_def_pct":12.9,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":84,"reward_gems":7,"reward_shards":2,"reward_gold":7400000},{"floor":38,"is_boss":false,"mob_hp_solo":19000000,"mob_hp_party4":38950000,"mob_dame":1140000,"mob_def_pct":13.3,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":86,"reward_gems":7,"reward_shards":2,"reward_gold":7600000},{"floor":39,"is_boss":false,"mob_hp_solo":19500000,"mob_hp_party4":39975000,"mob_dame":1170000,"mob_def_pct":13.6,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":88,"reward_gems":7,"reward_shards":2,"reward_gold":7800000},{"floor":40,"is_boss":true,"mob_hp_solo":30000000,"mob_hp_party4":61499999,"mob_dame":1200000,"mob_def_pct":14.0,"boss_hp":220000000,"boss_dame":576000,"boss_def_pct":21.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":130,"reward_gems":23,"reward_shards":5,"reward_gold":13000000},{"floor":41,"is_boss":false,"mob_hp_solo":30750000,"mob_hp_party4":63037499,"mob_dame":1230000,"mob_def_pct":14.3,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":92,"reward_gems":8,"reward_shards":2,"reward_gold":8200000},{"floor":42,"is_boss":false,"mob_hp_solo":31500000,"mob_hp_party4":64574999,"mob_dame":1260000,"mob_def_pct":14.7,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":94,"reward_gems":8,"reward_shards":2,"reward_gold":8400000},{"floor":43,"is_boss":false,"mob_hp_solo":32250000,"mob_hp_party4":66112499,"mob_dame":1290000,"mob_def_pct":15.0,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":96,"reward_gems":8,"reward_shards":2,"reward_gold":8600000},{"floor":44,"is_boss":false,"mob_hp_solo":33000000,"mob_hp_party4":67650000,"mob_dame":1320000,"mob_def_pct":15.4,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":98,"reward_gems":8,"reward_shards":2,"reward_gold":8800000},{"floor":45,"is_boss":false,"mob_hp_solo":33750000,"mob_hp_party4":69187500,"mob_dame":1350000,"mob_def_pct":15.7,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":100,"reward_gems":9,"reward_shards":2,"reward_gold":9000000},{"floor":46,"is_boss":false,"mob_hp_solo":34500000,"mob_hp_party4":70725000,"mob_dame":1380000,"mob_def_pct":16.1,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":102,"reward_gems":9,"reward_shards":2,"reward_gold":9200000},{"floor":47,"is_boss":false,"mob_hp_solo":35250000,"mob_hp_party4":72262500,"mob_dame":1410000,"mob_def_pct":16.4,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":104,"reward_gems":9,"reward_shards":2,"reward_gold":9400000},{"floor":48,"is_boss":false,"mob_hp_solo":36000000,"mob_hp_party4":73800000,"mob_dame":1440000,"mob_def_pct":16.8,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":106,"reward_gems":9,"reward_shards":2,"reward_gold":9600000},{"floor":49,"is_boss":false,"mob_hp_solo":36750000,"mob_hp_party4":75337500,"mob_dame":1470000,"mob_def_pct":17.1,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":0.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":108,"reward_gems":9,"reward_shards":2,"reward_gold":9800000},{"floor":50,"is_boss":true,"mob_hp_solo":37500000,"mob_hp_party4":76875000,"mob_dame":2250000,"mob_def_pct":17.5,"boss_hp":380000000,"boss_dame":800000,"boss_def_pct":25.0,"boss_dodge_pct":15.0,"boss_shield_stages":1,"boss_shield_hits_total":15,"reward_honor_coins":150,"reward_gems":25,"reward_shards":6,"reward_gold":15000000},{"floor":51,"is_boss":false,"mob_hp_solo":38250000,"mob_hp_party4":78412500,"mob_dame":2295000,"mob_def_pct":17.8,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":15.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":112,"reward_gems":10,"reward_shards":3,"reward_gold":10200000},{"floor":52,"is_boss":false,"mob_hp_solo":39000000,"mob_hp_party4":79950000,"mob_dame":2340000,"mob_def_pct":18.2,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":15.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":114,"reward_gems":10,"reward_shards":3,"reward_gold":10400000},{"floor":53,"is_boss":false,"mob_hp_solo":39750000,"mob_hp_party4":81487500,"mob_dame":2385000,"mob_def_pct":18.5,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":15.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":116,"reward_gems":10,"reward_shards":3,"reward_gold":10600000},{"floor":54,"is_boss":false,"mob_hp_solo":40500000,"mob_hp_party4":83025000,"mob_dame":2430000,"mob_def_pct":18.9,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":15.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":118,"reward_gems":10,"reward_shards":3,"reward_gold":10800000},{"floor":55,"is_boss":false,"mob_hp_solo":41250000,"mob_hp_party4":84562500,"mob_dame":2475000,"mob_def_pct":19.2,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":15.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":120,"reward_gems":11,"reward_shards":3,"reward_gold":11000000},{"floor":56,"is_boss":false,"mob_hp_solo":42000000,"mob_hp_party4":86099999,"mob_dame":2520000,"mob_def_pct":19.6,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":15.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":122,"reward_gems":11,"reward_shards":3,"reward_gold":11200000},{"floor":57,"is_boss":false,"mob_hp_solo":42750000,"mob_hp_party4":87637499,"mob_dame":2565000,"mob_def_pct":19.9,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":15.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":124,"reward_gems":11,"reward_shards":3,"reward_gold":11400000},{"floor":58,"is_boss":false,"mob_hp_solo":43500000,"mob_hp_party4":89174999,"mob_dame":2610000,"mob_def_pct":20.3,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":15.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":126,"reward_gems":11,"reward_shards":3,"reward_gold":11600000},{"floor":59,"is_boss":false,"mob_hp_solo":44250000,"mob_hp_party4":90712499,"mob_dame":2655000,"mob_def_pct":20.6,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":15.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":128,"reward_gems":11,"reward_shards":3,"reward_gold":11800000},{"floor":60,"is_boss":true,"mob_hp_solo":60000000,"mob_hp_party4":122999999,"mob_dame":2700000,"mob_def_pct":21.0,"boss_hp":600000000,"boss_dame":1056000,"boss_def_pct":29.0,"boss_dodge_pct":15.0,"boss_shield_stages":1,"boss_shield_hits_total":20,"reward_honor_coins":170,"reward_gems":27,"reward_shards":6,"reward_gold":17000000},{"floor":61,"is_boss":false,"mob_hp_solo":61000000,"mob_hp_party4":125049999,"mob_dame":2745000,"mob_def_pct":21.3,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":15.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":132,"reward_gems":12,"reward_shards":3,"reward_gold":12200000},{"floor":62,"is_boss":false,"mob_hp_solo":62000000,"mob_hp_party4":127099999,"mob_dame":2790000,"mob_def_pct":21.7,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":15.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":134,"reward_gems":12,"reward_shards":3,"reward_gold":12400000},{"floor":63,"is_boss":false,"mob_hp_solo":63000000,"mob_hp_party4":129149999,"mob_dame":2835000,"mob_def_pct":22.0,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":15.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":136,"reward_gems":12,"reward_shards":3,"reward_gold":12600000},{"floor":64,"is_boss":false,"mob_hp_solo":64000000,"mob_hp_party4":131199999,"mob_dame":2880000,"mob_def_pct":22.4,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":15.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":138,"reward_gems":12,"reward_shards":3,"reward_gold":12800000},{"floor":65,"is_boss":false,"mob_hp_solo":65000000,"mob_hp_party4":133249999,"mob_dame":2925000,"mob_def_pct":22.8,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":15.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":140,"reward_gems":13,"reward_shards":3,"reward_gold":13000000},{"floor":66,"is_boss":false,"mob_hp_solo":66000000,"mob_hp_party4":135300000,"mob_dame":2970000,"mob_def_pct":23.1,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":15.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":142,"reward_gems":13,"reward_shards":3,"reward_gold":13200000},{"floor":67,"is_boss":false,"mob_hp_solo":67000000,"mob_hp_party4":137350000,"mob_dame":3015000,"mob_def_pct":23.4,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":15.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":144,"reward_gems":13,"reward_shards":3,"reward_gold":13400000},{"floor":68,"is_boss":false,"mob_hp_solo":68000000,"mob_hp_party4":139400000,"mob_dame":3060000,"mob_def_pct":23.8,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":15.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":146,"reward_gems":13,"reward_shards":3,"reward_gold":13600000},{"floor":69,"is_boss":false,"mob_hp_solo":69000000,"mob_hp_party4":141450000,"mob_dame":3105000,"mob_def_pct":24.1,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":15.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":148,"reward_gems":13,"reward_shards":3,"reward_gold":13800000},{"floor":70,"is_boss":true,"mob_hp_solo":70000000,"mob_hp_party4":143500000,"mob_dame":3150000,"mob_def_pct":24.5,"boss_hp":900000000,"boss_dame":1344000,"boss_def_pct":33.0,"boss_dodge_pct":15.0,"boss_shield_stages":1,"boss_shield_hits_total":25,"reward_honor_coins":190,"reward_gems":29,"reward_shards":6,"reward_gold":19000000},{"floor":71,"is_boss":false,"mob_hp_solo":71000000,"mob_hp_party4":145550000,"mob_dame":3195000,"mob_def_pct":24.8,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":15.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":152,"reward_gems":14,"reward_shards":3,"reward_gold":14200000},{"floor":72,"is_boss":false,"mob_hp_solo":72000000,"mob_hp_party4":147600000,"mob_dame":3240000,"mob_def_pct":25.2,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":15.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":154,"reward_gems":14,"reward_shards":3,"reward_gold":14400000},{"floor":73,"is_boss":false,"mob_hp_solo":73000000,"mob_hp_party4":149650000,"mob_dame":3285000,"mob_def_pct":25.5,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":15.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":156,"reward_gems":14,"reward_shards":3,"reward_gold":14600000},{"floor":74,"is_boss":false,"mob_hp_solo":74000000,"mob_hp_party4":151700000,"mob_dame":3330000,"mob_def_pct":25.9,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":15.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":158,"reward_gems":14,"reward_shards":3,"reward_gold":14800000},{"floor":75,"is_boss":false,"mob_hp_solo":75000000,"mob_hp_party4":153750000,"mob_dame":4500000,"mob_def_pct":26.2,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":15.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":160,"reward_gems":15,"reward_shards":4,"reward_gold":15000000},{"floor":76,"is_boss":false,"mob_hp_solo":76000000,"mob_hp_party4":155800000,"mob_dame":4560000,"mob_def_pct":26.6,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":15.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":162,"reward_gems":15,"reward_shards":4,"reward_gold":15200000},{"floor":77,"is_boss":false,"mob_hp_solo":77000000,"mob_hp_party4":157850000,"mob_dame":4620000,"mob_def_pct":26.9,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":15.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":164,"reward_gems":15,"reward_shards":4,"reward_gold":15400000},{"floor":78,"is_boss":false,"mob_hp_solo":78000000,"mob_hp_party4":159900000,"mob_dame":4680000,"mob_def_pct":27.3,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":15.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":166,"reward_gems":15,"reward_shards":4,"reward_gold":15600000},{"floor":79,"is_boss":false,"mob_hp_solo":79000000,"mob_hp_party4":161950000,"mob_dame":4740000,"mob_def_pct":27.6,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":15.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":168,"reward_gems":15,"reward_shards":4,"reward_gold":15800000},{"floor":80,"is_boss":true,"mob_hp_solo":100000000,"mob_hp_party4":204999999,"mob_dame":4800000,"mob_def_pct":28.0,"boss_hp":1250000000,"boss_dame":1664000,"boss_def_pct":37.0,"boss_dodge_pct":25.0,"boss_shield_stages":2,"boss_shield_hits_total":50,"reward_honor_coins":210,"reward_gems":31,"reward_shards":7,"reward_gold":21000000},{"floor":81,"is_boss":false,"mob_hp_solo":101250000,"mob_hp_party4":207562499,"mob_dame":4860000,"mob_def_pct":28.3,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":25.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":172,"reward_gems":16,"reward_shards":4,"reward_gold":16200000},{"floor":82,"is_boss":false,"mob_hp_solo":102500000,"mob_hp_party4":210124999,"mob_dame":4920000,"mob_def_pct":28.7,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":25.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":174,"reward_gems":16,"reward_shards":4,"reward_gold":16400000},{"floor":83,"is_boss":false,"mob_hp_solo":103750000,"mob_hp_party4":212687499,"mob_dame":4980000,"mob_def_pct":29.0,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":25.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":176,"reward_gems":16,"reward_shards":4,"reward_gold":16600000},{"floor":84,"is_boss":false,"mob_hp_solo":105000000,"mob_hp_party4":215249999,"mob_dame":5040000,"mob_def_pct":29.4,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":25.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":178,"reward_gems":16,"reward_shards":4,"reward_gold":16800000},{"floor":85,"is_boss":false,"mob_hp_solo":106250000,"mob_hp_party4":217812499,"mob_dame":5100000,"mob_def_pct":29.7,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":25.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":180,"reward_gems":17,"reward_shards":4,"reward_gold":17000000},{"floor":86,"is_boss":false,"mob_hp_solo":107500000,"mob_hp_party4":220374999,"mob_dame":5160000,"mob_def_pct":30.1,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":25.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":182,"reward_gems":17,"reward_shards":4,"reward_gold":17200000},{"floor":87,"is_boss":false,"mob_hp_solo":108750000,"mob_hp_party4":222937499,"mob_dame":5220000,"mob_def_pct":30.4,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":25.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":184,"reward_gems":17,"reward_shards":4,"reward_gold":17400000},{"floor":88,"is_boss":false,"mob_hp_solo":110000000,"mob_hp_party4":225499999,"mob_dame":5280000,"mob_def_pct":30.8,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":25.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":186,"reward_gems":17,"reward_shards":4,"reward_gold":17600000},{"floor":89,"is_boss":false,"mob_hp_solo":111250000,"mob_hp_party4":228062499,"mob_dame":5340000,"mob_def_pct":31.1,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":25.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":188,"reward_gems":17,"reward_shards":4,"reward_gold":17800000},{"floor":90,"is_boss":true,"mob_hp_solo":112500000,"mob_hp_party4":230624999,"mob_dame":5400000,"mob_def_pct":31.5,"boss_hp":1650000000,"boss_dame":2015999,"boss_def_pct":41.0,"boss_dodge_pct":25.0,"boss_shield_stages":2,"boss_shield_hits_total":60,"reward_honor_coins":230,"reward_gems":33,"reward_shards":7,"reward_gold":23000000},{"floor":91,"is_boss":false,"mob_hp_solo":113750000,"mob_hp_party4":233187499,"mob_dame":5460000,"mob_def_pct":31.8,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":25.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":192,"reward_gems":18,"reward_shards":4,"reward_gold":18200000},{"floor":92,"is_boss":false,"mob_hp_solo":115000000,"mob_hp_party4":235749999,"mob_dame":5520000,"mob_def_pct":32.2,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":25.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":194,"reward_gems":18,"reward_shards":4,"reward_gold":18400000},{"floor":93,"is_boss":false,"mob_hp_solo":116250000,"mob_hp_party4":238312499,"mob_dame":5580000,"mob_def_pct":32.5,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":25.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":196,"reward_gems":18,"reward_shards":4,"reward_gold":18600000},{"floor":94,"is_boss":false,"mob_hp_solo":117500000,"mob_hp_party4":240874999,"mob_dame":5640000,"mob_def_pct":32.9,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":25.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":198,"reward_gems":18,"reward_shards":4,"reward_gold":18800000},{"floor":95,"is_boss":false,"mob_hp_solo":118750000,"mob_hp_party4":243437499,"mob_dame":5700000,"mob_def_pct":33.2,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":25.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":200,"reward_gems":19,"reward_shards":4,"reward_gold":19000000},{"floor":96,"is_boss":false,"mob_hp_solo":120000000,"mob_hp_party4":245999999,"mob_dame":5760000,"mob_def_pct":33.6,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":25.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":202,"reward_gems":19,"reward_shards":4,"reward_gold":19200000},{"floor":97,"is_boss":false,"mob_hp_solo":121250000,"mob_hp_party4":248562499,"mob_dame":5820000,"mob_def_pct":33.9,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":25.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":204,"reward_gems":19,"reward_shards":4,"reward_gold":19400000},{"floor":98,"is_boss":false,"mob_hp_solo":122500000,"mob_hp_party4":251124999,"mob_dame":5880000,"mob_def_pct":34.3,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":25.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":206,"reward_gems":19,"reward_shards":4,"reward_gold":19600000},{"floor":99,"is_boss":false,"mob_hp_solo":123750000,"mob_hp_party4":253687499,"mob_dame":5940000,"mob_def_pct":34.6,"boss_hp":0,"boss_dame":0,"boss_def_pct":0.0,"boss_dodge_pct":25.0,"boss_shield_stages":0,"boss_shield_hits_total":0,"reward_honor_coins":208,"reward_gems":19,"reward_shards":4,"reward_gold":19800000},{"floor":100,"is_boss":true,"mob_hp_solo":150000000,"mob_hp_party4":307500000,"mob_dame":7500000,"mob_def_pct":35.0,"boss_hp":2050000000,"boss_dame":2400000,"boss_def_pct":45.0,"boss_dodge_pct":25.0,"boss_shield_stages":2,"boss_shield_hits_total":70,"reward_honor_coins":250,"reward_gems":35,"reward_shards":8,"reward_gold":25000000}]},"sim2":{"assumptions":{"total_players":100,"cohorts":{"F2P":{"count":70,"init_gold":500000000,"init_tv":5,"init_gem":300},"Dolphin":{"count":25,"init_gold":3000000000,"init_tv":40,"init_gem":2500},"Whale":{"count":5,"init_gold":25000000000,"init_tv":250,"init_gem":15000}},"daily_faucets":{"F2P":{"mob_gold":120000000,"other_gold":30000000,"tv":1.5,"gem":45},"Dolphin":{"mob_gold":280000000,"other_gold":80000000,"tv":5.5,"gem":180},"Whale":{"mob_gold":450000000,"other_gold":200000000,"tv":18.0,"gem":750}},"baseline_sinks":{"F2P":{"gold":65000000,"tv":0.4,"gem":20},"Dolphin":{"gold":160000000,"tv":1.5,"gem":80},"Whale":{"gold":350000000,"tv":4.0,"gem":300}},"tlgold_mob_boost_in_s2":{"F2P":0.15,"Dolphin":0.35,"Whale":0.6},"consign_tax_rate_s2":0.125,"tv_sell_input_gold":37000000,"tv_sell_direct_gold":500000000,"s3_exploit_assumptions":{"arbitrage_pct_of_daily_tv":5.0,"daily_server_tv_farmed":332.5,"consign_exploit_loops_per_day_server_wide":1,"bars_minted_per_loop":90000,"raw_gold_paid_per_loop":100000}},"scenarios":{"S1_Patched_Baseline":{"inflation_ratio_d90_over_d15":{"gold":3.214,"tv":3.938,"gem":2.904,"liquid_gold_eq_37m":3.472},"cohort_d90_over_d15_tv":{"F2P":4.837,"Dolphin":4.0,"Whale":3.283},"cohort_d90_over_d15_gem":{"F2P":3.778,"Dolphin":2.875,"Whale":2.552},"d15":{"day":15,"server_gold":421750000000.0,"server_tv":6305.0,"server_gem":256000.0,"server_liquid_gold_eq_37m":655035000000.0,"server_liquid_gold_eq_500m":655035000000.0,"per_capita":{"F2P":{"gold":1775000000.0,"tv":21.5,"gem":675.0},"Dolphin":{"gold":6000000000.0,"tv":100.0,"gem":4000.0},"Whale":{"gold":29500000000.0,"tv":460.0,"gem":21750.0}}},"d90":{"day":90,"server_gold":1355500000000.0,"server_tv":24830.0,"server_gem":743500.0,"server_liquid_gold_eq_37m":2274210000000.0,"server_liquid_gold_eq_500m":2274210000000.0,"per_capita":{"F2P":{"gold":8150000000.0,"tv":104.0,"gem":2550.0},"Dolphin":{"gold":21000000000.0,"tv":400.0,"gem":11500.0},"Whale":{"gold":52000000000.0,"tv":1510.0,"gem":55500.0}}},"series_5d":[{"day":0,"server_gold":235000000000.0,"server_tv":2600.0,"server_gem":158500.0,"server_liquid_gold_eq_37m":331200000000.0,"server_liquid_gold_eq_500m":331200000000.0,"per_capita":{"F2P":{"gold":500000000.0,"tv":5.0,"gem":300.0},"Dolphin":{"gold":3000000000.0,"tv":40.0,"gem":2500.0},"Whale":{"gold":25000000000.0,"tv":250.0,"gem":15000.0}}},{"day":5,"server_gold":297250000000.0,"server_tv":3835.0,"server_gem":191000.0,"server_liquid_gold_eq_37m":439145000000.0,"server_liquid_gold_eq_500m":439145000000.0,"per_capita":{"F2P":{"gold":925000000.0,"tv":10.5,"gem":425.0},"Dolphin":{"gold":4000000000.0,"tv":60.0,"gem":3000.0},"Whale":{"gold":26500000000.0,"tv":320.0,"gem":17250.0}}},{"day":10,"server_gold":359500000000.0,"server_tv":5070.0,"server_gem":223500.0,"server_liquid_gold_eq_37m":547090000000.0,"server_liquid_gold_eq_500m":547090000000.0,"per_capita":{"F2P":{"gold":1350000000.0,"tv":16.0,"gem":550.0},"Dolphin":{"gold":5000000000.0,"tv":80.0,"gem":3500.0},"Whale":{"gold":28000000000.0,"tv":390.0,"gem":19500.0}}},{"day":15,"server_gold":421750000000.0,"server_tv":6305.0,"server_gem":256000.0,"server_liquid_gold_eq_37m":655035000000.0,"server_liquid_gold_eq_500m":655035000000.0,"per_capita":{"F2P":{"gold":1775000000.0,"tv":21.5,"gem":675.0},"Dolphin":{"gold":6000000000.0,"tv":100.0,"gem":4000.0},"Whale":{"gold":29500000000.0,"tv":460.0,"gem":21750.0}}},{"day":20,"server_gold":484000000000.0,"server_tv":7540.0,"server_gem":288500.0,"server_liquid_gold_eq_37m":762980000000.0,"server_liquid_gold_eq_500m":762980000000.0,"per_capita":{"F2P":{"gold":2200000000.0,"tv":27.0,"gem":800.0},"Dolphin":{"gold":7000000000.0,"tv":120.0,"gem":4500.0},"Whale":{"gold":31000000000.0,"tv":530.0,"gem":24000.0}}},{"day":25,"server_gold":546250000000.0,"server_tv":8775.0,"server_gem":321000.0,"server_liquid_gold_eq_37m":870925000000.0,"server_liquid_gold_eq_500m":870925000000.0,"per_capita":{"F2P":{"gold":2625000000.0,"tv":32.5,"gem":925.0},"Dolphin":{"gold":8000000000.0,"tv":140.0,"gem":5000.0},"Whale":{"gold":32500000000.0,"tv":600.0,"gem":26250.0}}},{"day":30,"server_gold":608500000000.0,"server_tv":10010.0,"server_gem":353500.0,"server_liquid_gold_eq_37m":978870000000.0,"server_liquid_gold_eq_500m":978870000000.0,"per_capita":{"F2P":{"gold":3050000000.0,"tv":38.0,"gem":1050.0},"Dolphin":{"gold":9000000000.0,"tv":160.0,"gem":5500.0},"Whale":{"gold":34000000000.0,"tv":670.0,"gem":28500.0}}},{"day":35,"server_gold":670750000000.0,"server_tv":11245.0,"server_gem":386000.0,"server_liquid_gold_eq_37m":1086815000000.0,"server_liquid_gold_eq_500m":1086815000000.0,"per_capita":{"F2P":{"gold":3475000000.0,"tv":43.5,"gem":1175.0},"Dolphin":{"gold":10000000000.0,"tv":180.0,"gem":6000.0},"Whale":{"gold":35500000000.0,"tv":740.0,"gem":30750.0}}},{"day":40,"server_gold":733000000000.0,"server_tv":12480.0,"server_gem":418500.0,"server_liquid_gold_eq_37m":1194760000000.0,"server_liquid_gold_eq_500m":1194760000000.0,"per_capita":{"F2P":{"gold":3900000000.0,"tv":49.0,"gem":1300.0},"Dolphin":{"gold":11000000000.0,"tv":200.0,"gem":6500.0},"Whale":{"gold":37000000000.0,"tv":810.0,"gem":33000.0}}},{"day":45,"server_gold":795250000000.0,"server_tv":13715.0,"server_gem":451000.0,"server_liquid_gold_eq_37m":1302705000000.0,"server_liquid_gold_eq_500m":1302705000000.0,"per_capita":{"F2P":{"gold":4325000000.0,"tv":54.5,"gem":1425.0},"Dolphin":{"gold":12000000000.0,"tv":220.0,"gem":7000.0},"Whale":{"gold":38500000000.0,"tv":880.0,"gem":35250.0}}},{"day":50,"server_gold":857500000000.0,"server_tv":14950.0,"server_gem":483500.0,"server_liquid_gold_eq_37m":1410650000000.0,"server_liquid_gold_eq_500m":1410650000000.0,"per_capita":{"F2P":{"gold":4750000000.0,"tv":60.0,"gem":1550.0},"Dolphin":{"gold":13000000000.0,"tv":240.0,"gem":7500.0},"Whale":{"gold":40000000000.0,"tv":950.0,"gem":37500.0}}},{"day":55,"server_gold":919750000000.0,"server_tv":16185.0,"server_gem":516000.0,"server_liquid_gold_eq_37m":1518595000000.0,"server_liquid_gold_eq_500m":1518595000000.0,"per_capita":{"F2P":{"gold":5175000000.0,"tv":65.5,"gem":1675.0},"Dolphin":{"gold":14000000000.0,"tv":260.0,"gem":8000.0},"Whale":{"gold":41500000000.0,"tv":1020.0,"gem":39750.0}}},{"day":60,"server_gold":982000000000.0,"server_tv":17420.0,"server_gem":548500.0,"server_liquid_gold_eq_37m":1626540000000.0,"server_liquid_gold_eq_500m":1626540000000.0,"per_capita":{"F2P":{"gold":5600000000.0,"tv":71.0,"gem":1800.0},"Dolphin":{"gold":15000000000.0,"tv":280.0,"gem":8500.0},"Whale":{"gold":43000000000.0,"tv":1090.0,"gem":42000.0}}},{"day":65,"server_gold":1044250000000.0,"server_tv":18655.0,"server_gem":581000.0,"server_liquid_gold_eq_37m":1734485000000.0,"server_liquid_gold_eq_500m":1734485000000.0,"per_capita":{"F2P":{"gold":6025000000.0,"tv":76.5,"gem":1925.0},"Dolphin":{"gold":16000000000.0,"tv":300.0,"gem":9000.0},"Whale":{"gold":44500000000.0,"tv":1160.0,"gem":44250.0}}},{"day":70,"server_gold":1106500000000.0,"server_tv":19890.0,"server_gem":613500.0,"server_liquid_gold_eq_37m":1842430000000.0,"server_liquid_gold_eq_500m":1842430000000.0,"per_capita":{"F2P":{"gold":6450000000.0,"tv":82.0,"gem":2050.0},"Dolphin":{"gold":17000000000.0,"tv":320.0,"gem":9500.0},"Whale":{"gold":46000000000.0,"tv":1230.0,"gem":46500.0}}},{"day":75,"server_gold":1168750000000.0,"server_tv":21125.0,"server_gem":646000.0,"server_liquid_gold_eq_37m":1950375000000.0,"server_liquid_gold_eq_500m":1950375000000.0,"per_capita":{"F2P":{"gold":6875000000.0,"tv":87.5,"gem":2175.0},"Dolphin":{"gold":18000000000.0,"tv":340.0,"gem":10000.0},"Whale":{"gold":47500000000.0,"tv":1300.0,"gem":48750.0}}},{"day":80,"server_gold":1231000000000.0,"server_tv":22360.0,"server_gem":678500.0,"server_liquid_gold_eq_37m":2058320000000.0,"server_liquid_gold_eq_500m":2058320000000.0,"per_capita":{"F2P":{"gold":7300000000.0,"tv":93.0,"gem":2300.0},"Dolphin":{"gold":19000000000.0,"tv":360.0,"gem":10500.0},"Whale":{"gold":49000000000.0,"tv":1370.0,"gem":51000.0}}},{"day":85,"server_gold":1293250000000.0,"server_tv":23595.0,"server_gem":711000.0,"server_liquid_gold_eq_37m":2166265000000.0,"server_liquid_gold_eq_500m":2166265000000.0,"per_capita":{"F2P":{"gold":7725000000.0,"tv":98.5,"gem":2425.0},"Dolphin":{"gold":20000000000.0,"tv":380.0,"gem":11000.0},"Whale":{"gold":50500000000.0,"tv":1440.0,"gem":53250.0}}},{"day":90,"server_gold":1355500000000.0,"server_tv":24830.0,"server_gem":743500.0,"server_liquid_gold_eq_37m":2274210000000.0,"server_liquid_gold_eq_500m":2274210000000.0,"per_capita":{"F2P":{"gold":8150000000.0,"tv":104.0,"gem":2550.0},"Dolphin":{"gold":21000000000.0,"tv":400.0,"gem":11500.0},"Whale":{"gold":52000000000.0,"tv":1510.0,"gem":55500.0}}}]},"S2_Proposed_Sinks":{"inflation_ratio_d90_over_d15":{"gold":2.876,"tv":0.315,"gem":0.153,"liquid_gold_eq_37m":2.383},"cohort_d90_over_d15_tv":{"F2P":0.799,"Dolphin":0.028,"Whale":0.0},"cohort_d90_over_d15_gem":{"F2P":0.824,"Dolphin":0.0,"Whale":0.0},"d15":{"day":15,"server_gold":385700000000.0,"server_tv":2480.4,"server_gem":160625.0,"server_liquid_gold_eq_37m":477473875000.0,"server_liquid_gold_eq_500m":477473875000.0,"per_capita":{"F2P":{"gold":1660000000.0,"tv":13.4,"gem":425.0},"Dolphin":{"gold":5570000000.0,"tv":43.6,"gem":2445.0},"Whale":{"gold":26050000000.0,"tv":90.0,"gem":13950.0}}},"d90":{"day":90,"server_gold":1109100000000.0,"server_tv":780.3,"server_gem":24500.0,"server_liquid_gold_eq_37m":1137969250000.0,"server_liquid_gold_eq_500m":1137969250000.0,"per_capita":{"F2P":{"gold":7380000000.0,"tv":10.7,"gem":350.0},"Dolphin":{"gold":17920000000.0,"tv":1.2,"gem":0.0},"Whale":{"gold":28900000000.0,"tv":0.0,"gem":0.0}}},"series_5d":[{"day":0,"server_gold":235000000000.0,"server_tv":2600.0,"server_gem":158500.0,"server_liquid_gold_eq_37m":331200000000.0,"server_liquid_gold_eq_500m":331200000000.0,"per_capita":{"F2P":{"gold":500000000.0,"tv":5.0,"gem":300.0},"Dolphin":{"gold":3000000000.0,"tv":40.0,"gem":2500.0},"Whale":{"gold":25000000000.0,"tv":250.0,"gem":15000.0}}},{"day":5,"server_gold":290250000000.0,"server_tv":2887.1,"server_gem":165125.0,"server_liquid_gold_eq_37m":397073625000.0,"server_liquid_gold_eq_500m":397073625000.0,"per_capita":{"F2P":{"gold":900000000.0,"tv":8.1,"gem":350.0},"Dolphin":{"gold":3940000000.0,"tv":43.9,"gem":2555.0},"Whale":{"gold":25750000000.0,"tv":245.0,"gem":15350.0}}},{"day":10,"server_gold":345500000000.0,"server_tv":3174.2,"server_gem":171750.0,"server_liquid_gold_eq_37m":462947250000.0,"server_liquid_gold_eq_500m":462947250000.0,"per_capita":{"F2P":{"gold":1300000000.0,"tv":11.2,"gem":400.0},"Dolphin":{"gold":4880000000.0,"tv":47.8,"gem":2610.0},"Whale":{"gold":26500000000.0,"tv":240.0,"gem":15700.0}}},{"day":15,"server_gold":385700000000.0,"server_tv":2480.4,"server_gem":160625.0,"server_liquid_gold_eq_37m":477473875000.0,"server_liquid_gold_eq_500m":477473875000.0,"per_capita":{"F2P":{"gold":1660000000.0,"tv":13.4,"gem":425.0},"Dolphin":{"gold":5570000000.0,"tv":43.6,"gem":2445.0},"Whale":{"gold":26050000000.0,"tv":90.0,"gem":13950.0}}},{"day":20,"server_gold":425900000000.0,"server_tv":2086.5,"server_gem":144500.0,"server_liquid_gold_eq_37m":503100500000.0,"server_liquid_gold_eq_500m":503100500000.0,"per_capita":{"F2P":{"gold":2020000000.0,"tv":15.7,"gem":450.0},"Dolphin":{"gold":6260000000.0,"tv":39.5,"gem":2280.0},"Whale":{"gold":25600000000.0,"tv":0.0,"gem":11200.0}}},{"day":25,"server_gold":496200000000.0,"server_tv":1570.2,"server_gem":147625.0,"server_liquid_gold_eq_37m":554299250000.0,"server_liquid_gold_eq_500m":554299250000.0,"per_capita":{"F2P":{"gold":2460000000.0,"tv":19.6,"gem":525.0},"Dolphin":{"gold":7450000000.0,"tv":0.0,"gem":1905.0},"Whale":{"gold":27550000000.0,"tv":40.0,"gem":12650.0}}},{"day":30,"server_gold":536400000000.0,"server_tv":1827.6,"server_gem":141500.0,"server_liquid_gold_eq_37m":604022125000.0,"server_liquid_gold_eq_500m":604022125000.0,"per_capita":{"F2P":{"gold":2820000000.0,"tv":21.8,"gem":550.0},"Dolphin":{"gold":8140000000.0,"tv":7.1,"gem":1740.0},"Whale":{"gold":27100000000.0,"tv":24.0,"gem":11900.0}}},{"day":35,"server_gold":576600000000.0,"server_tv":1728.7,"server_gem":92875.0,"server_liquid_gold_eq_37m":640563750000.0,"server_liquid_gold_eq_500m":640563750000.0,"per_capita":{"F2P":{"gold":3180000000.0,"tv":24.1,"gem":575.0},"Dolphin":{"gold":8830000000.0,"tv":0.0,"gem":475.0},"Whale":{"gold":26650000000.0,"tv":8.0,"gem":8150.0}}},{"day":40,"server_gold":631850000000.0,"server_tv":2000.9,"server_gem":74500.0,"server_liquid_gold_eq_37m":705882375000.0,"server_liquid_gold_eq_500m":705882375000.0,"per_capita":{"F2P":{"gold":3580000000.0,"tv":27.2,"gem":625.0},"Dolphin":{"gold":9770000000.0,"tv":3.9,"gem":530.0},"Whale":{"gold":27400000000.0,"tv":0.0,"gem":3500.0}}},{"day":45,"server_gold":687100000000.0,"server_tv":2516.7,"server_gem":81125.0,"server_liquid_gold_eq_37m":780219750000.0,"server_liquid_gold_eq_500m":780219750000.0,"per_capita":{"F2P":{"gold":3980000000.0,"tv":30.3,"gem":675.0},"Dolphin":{"gold":10710000000.0,"tv":9.5,"gem":585.0},"Whale":{"gold":28150000000.0,"tv":32.0,"gem":3850.0}}},{"day":50,"server_gold":727300000000.0,"server_tv":2492.9,"server_gem":75000.0,"server_liquid_gold_eq_37m":819536375000.0,"server_liquid_gold_eq_500m":819536375000.0,"per_capita":{"F2P":{"gold":4340000000.0,"tv":32.5,"gem":700.0},"Dolphin":{"gold":11400000000.0,"tv":5.4,"gem":420.0},"Whale":{"gold":27700000000.0,"tv":16.0,"gem":3100.0}}},{"day":55,"server_gold":767500000000.0,"server_tv":719.0,"server_gem":51375.0,"server_liquid_gold_eq_37m":794103000000.0,"server_liquid_gold_eq_500m":794103000000.0,"per_capita":{"F2P":{"gold":4700000000.0,"tv":9.8,"gem":475.0},"Dolphin":{"gold":12090000000.0,"tv":1.2,"gem":255.0},"Whale":{"gold":27250000000.0,"tv":0.0,"gem":2350.0}}},{"day":60,"server_gold":837800000000.0,"server_tv":1287.1,"server_gem":51750.0,"server_liquid_gold_eq_37m":885423625000.0,"server_liquid_gold_eq_500m":885423625000.0,"per_capita":{"F2P":{"gold":5140000000.0,"tv":13.7,"gem":550.0},"Dolphin":{"gold":13280000000.0,"tv":13.1,"gem":530.0},"Whale":{"gold":29200000000.0,"tv":0.0,"gem":0.0}}},{"day":65,"server_gold":878000000000.0,"server_tv":1416.4,"server_gem":48725.0,"server_liquid_gold_eq_37m":930405875000.0,"server_liquid_gold_eq_500m":930405875000.0,"per_capita":{"F2P":{"gold":5500000000.0,"tv":16.0,"gem":575.0},"Dolphin":{"gold":13970000000.0,"tv":7.1,"gem":165.0},"Whale":{"gold":28750000000.0,"tv":24.0,"gem":870.0}}},{"day":70,"server_gold":918200000000.0,"server_tv":115.0,"server_gem":16825.0,"server_liquid_gold_eq_37m":922455000000.0,"server_liquid_gold_eq_500m":922455000000.0,"per_capita":{"F2P":{"gold":5860000000.0,"tv":0.0,"gem":200.0},"Dolphin":{"gold":14660000000.0,"tv":3.0,"gem":55.0},"Whale":{"gold":28300000000.0,"tv":8.0,"gem":290.0}}},{"day":75,"server_gold":973450000000.0,"server_tv":230.2,"server_gem":20700.0,"server_liquid_gold_eq_37m":981969250000.0,"server_liquid_gold_eq_500m":981969250000.0,"per_capita":{"F2P":{"gold":6260000000.0,"tv":3.1,"gem":250.0},"Dolphin":{"gold":15600000000.0,"tv":0.0,"gem":0.0},"Whale":{"gold":29050000000.0,"tv":3.0,"gem":640.0}}},{"day":80,"server_gold":1028700000000.0,"server_tv":828.0,"server_gem":32300.0,"server_liquid_gold_eq_37m":1059336000000.0,"server_liquid_gold_eq_500m":1059336000000.0,"per_capita":{"F2P":{"gold":6660000000.0,"tv":6.2,"gem":300.0},"Dolphin":{"gold":16540000000.0,"tv":9.5,"gem":220.0},"Whale":{"gold":29800000000.0,"tv":32.0,"gem":1160.0}}},{"day":85,"server_gold":1068900000000.0,"server_tv":804.1,"server_gem":28400.0,"server_liquid_gold_eq_37m":1098652625000.0,"server_liquid_gold_eq_500m":1098652625000.0,"per_capita":{"F2P":{"gold":7020000000.0,"tv":8.4,"gem":325.0},"Dolphin":{"gold":17230000000.0,"tv":5.4,"gem":110.0},"Whale":{"gold":29350000000.0,"tv":16.0,"gem":580.0}}},{"day":90,"server_gold":1109100000000.0,"server_tv":780.3,"server_gem":24500.0,"server_liquid_gold_eq_37m":1137969250000.0,"server_liquid_gold_eq_500m":1137969250000.0,"per_capita":{"F2P":{"gold":7380000000.0,"tv":10.7,"gem":350.0},"Dolphin":{"gold":17920000000.0,"tv":1.2,"gem":0.0},"Whale":{"gold":28900000000.0,"tv":0.0,"gem":0.0}}}]},"S2b_Calibrated_Target":{"inflation_ratio_d90_over_d15":{"gold":1.405,"tv":1.874,"gem":1.344,"liquid_gold_eq_37m":1.541},"cohort_d90_over_d15_tv":{"F2P":3.486,"Dolphin":1.466,"Whale":1.232},"cohort_d90_over_d15_gem":{"F2P":2.384,"Dolphin":1.067,"Whale":1.175},"d15":{"day":15,"server_gold":371700000000.0,"server_tv":4080.0,"server_gem":198775.0,"server_liquid_gold_eq_37m":522660000000.0,"server_liquid_gold_eq_500m":522660000000.0,"per_capita":{"F2P":{"gold":1360000000.0,"tv":14.2,"gem":495.0},"Dolphin":{"gold":5250000000.0,"tv":65.5,"gem":3075.0},"Whale":{"gold":29050000000.0,"tv":289.0,"gem":17450.0}}},"d90":{"day":90,"server_gold":522350000000.0,"server_tv":7645.0,"server_gem":267100.0,"server_liquid_gold_eq_37m":805215000000.0,"server_liquid_gold_eq_500m":805215000000.0,"per_capita":{"F2P":{"gold":4580000000.0,"tv":49.5,"gem":1180.0},"Dolphin":{"gold":6790000000.0,"tv":96.0,"gem":3280.0},"Whale":{"gold":6400000000.0,"tv":356.0,"gem":20500.0}}},"series_5d":[{"day":0,"server_gold":235000000000.0,"server_tv":2600.0,"server_gem":158500.0,"server_liquid_gold_eq_37m":331200000000.0,"server_liquid_gold_eq_500m":331200000000.0,"per_capita":{"F2P":{"gold":500000000.0,"tv":5.0,"gem":300.0},"Dolphin":{"gold":3000000000.0,"tv":40.0,"gem":2500.0},"Whale":{"gold":25000000000.0,"tv":250.0,"gem":15000.0}}},{"day":5,"server_gold":283750000000.0,"server_tv":3220.0,"server_gem":174525.0,"server_liquid_gold_eq_37m":402890000000.0,"server_liquid_gold_eq_500m":402890000000.0,"per_capita":{"F2P":{"gold":800000000.0,"tv":8.2,"gem":370.0},"Dolphin":{"gold":3810000000.0,"tv":49.5,"gem":2725.0},"Whale":{"gold":26500000000.0,"tv":281.0,"gem":16100.0}}},{"day":10,"server_gold":332500000000.0,"server_tv":3840.0,"server_gem":190550.0,"server_liquid_gold_eq_37m":474580000000.0,"server_liquid_gold_eq_500m":474580000000.0,"per_capita":{"F2P":{"gold":1100000000.0,"tv":11.5,"gem":440.0},"Dolphin":{"gold":4620000000.0,"tv":59.0,"gem":2950.0},"Whale":{"gold":28000000000.0,"tv":312.0,"gem":17200.0}}},{"day":15,"server_gold":371700000000.0,"server_tv":4080.0,"server_gem":198775.0,"server_liquid_gold_eq_37m":522660000000.0,"server_liquid_gold_eq_500m":522660000000.0,"per_capita":{"F2P":{"gold":1360000000.0,"tv":14.2,"gem":495.0},"Dolphin":{"gold":5250000000.0,"tv":65.5,"gem":3075.0},"Whale":{"gold":29050000000.0,"tv":289.0,"gem":17450.0}}},{"day":20,"server_gold":385900000000.0,"server_tv":4520.0,"server_gem":205000.0,"server_liquid_gold_eq_37m":553140000000.0,"server_liquid_gold_eq_500m":553140000000.0,"per_capita":{"F2P":{"gold":1620000000.0,"tv":17.0,"gem":550.0},"Dolphin":{"gold":5880000000.0,"tv":72.0,"gem":3200.0},"Whale":{"gold":25100000000.0,"tv":306.0,"gem":17300.0}}},{"day":25,"server_gold":444200000000.0,"server_tv":4670.0,"server_gem":220325.0,"server_liquid_gold_eq_37m":616990000000.0,"server_liquid_gold_eq_500m":616990000000.0,"per_capita":{"F2P":{"gold":1960000000.0,"tv":20.8,"gem":635.0},"Dolphin":{"gold":6870000000.0,"tv":58.5,"gem":3265.0},"Whale":{"gold":27050000000.0,"tv":351.0,"gem":18850.0}}},{"day":30,"server_gold":483400000000.0,"server_tv":5110.0,"server_gem":230550.0,"server_liquid_gold_eq_37m":672470000000.0,"server_liquid_gold_eq_500m":672470000000.0,"per_capita":{"F2P":{"gold":2220000000.0,"tv":23.5,"gem":690.0},"Dolphin":{"gold":7500000000.0,"tv":65.0,"gem":3390.0},"Whale":{"gold":28100000000.0,"tv":368.0,"gem":19500.0}}},{"day":35,"server_gold":522600000000.0,"server_tv":5550.0,"server_gem":240775.0,"server_liquid_gold_eq_37m":727950000000.0,"server_liquid_gold_eq_500m":727950000000.0,"per_capita":{"F2P":{"gold":2480000000.0,"tv":26.2,"gem":745.0},"Dolphin":{"gold":8130000000.0,"tv":71.5,"gem":3515.0},"Whale":{"gold":29150000000.0,"tv":385.0,"gem":20150.0}}},{"day":40,"server_gold":502600000000.0,"server_tv":5670.0,"server_gem":239800.0,"server_liquid_gold_eq_37m":712390000000.0,"server_liquid_gold_eq_500m":712390000000.0,"per_capita":{"F2P":{"gold":2780000000.0,"tv":29.5,"gem":815.0},"Dolphin":{"gold":6190000000.0,"tv":81.0,"gem":3300.0},"Whale":{"gold":30650000000.0,"tv":316.0,"gem":20050.0}}},{"day":45,"server_gold":491350000000.0,"server_tv":6290.0,"server_gem":246825.0,"server_liquid_gold_eq_37m":724080000000.0,"server_liquid_gold_eq_500m":724080000000.0,"per_capita":{"F2P":{"gold":3080000000.0,"tv":32.8,"gem":885.0},"Dolphin":{"gold":7000000000.0,"tv":90.5,"gem":3525.0},"Whale":{"gold":20150000000.0,"tv":347.0,"gem":19350.0}}},{"day":50,"server_gold":530550000000.0,"server_tv":6730.0,"server_gem":257050.0,"server_liquid_gold_eq_37m":779560000000.0,"server_liquid_gold_eq_500m":779560000000.0,"per_capita":{"F2P":{"gold":3340000000.0,"tv":35.5,"gem":940.0},"Dolphin":{"gold":7630000000.0,"tv":97.0,"gem":3650.0},"Whale":{"gold":21200000000.0,"tv":364.0,"gem":20000.0}}},{"day":55,"server_gold":569750000000.0,"server_tv":6470.0,"server_gem":260275.0,"server_liquid_gold_eq_37m":809140000000.0,"server_liquid_gold_eq_500m":809140000000.0,"per_capita":{"F2P":{"gold":3600000000.0,"tv":28.2,"gem":895.0},"Dolphin":{"gold":8260000000.0,"tv":103.5,"gem":3775.0},"Whale":{"gold":22250000000.0,"tv":381.0,"gem":20650.0}}},{"day":60,"server_gold":628050000000.0,"server_tv":7270.0,"server_gem":282100.0,"server_liquid_gold_eq_37m":897040000000.0,"server_liquid_gold_eq_500m":897040000000.0,"per_capita":{"F2P":{"gold":3940000000.0,"tv":32.0,"gem":980.0},"Dolphin":{"gold":9250000000.0,"tv":116.0,"gem":4100.0},"Whale":{"gold":24200000000.0,"tv":426.0,"gem":22200.0}}},{"day":65,"server_gold":667250000000.0,"server_tv":6085.0,"server_gem":272825.0,"server_liquid_gold_eq_37m":892395000000.0,"server_liquid_gold_eq_500m":892395000000.0,"per_capita":{"F2P":{"gold":4200000000.0,"tv":34.8,"gem":1035.0},"Dolphin":{"gold":9880000000.0,"tv":57.5,"gem":3445.0},"Whale":{"gold":25250000000.0,"tv":443.0,"gem":22850.0}}},{"day":70,"server_gold":636450000000.0,"server_tv":5525.0,"server_gem":259350.0,"server_liquid_gold_eq_37m":840875000000.0,"server_liquid_gold_eq_500m":840875000000.0,"per_capita":{"F2P":{"gold":3460000000.0,"tv":37.5,"gem":930.0},"Dolphin":{"gold":10510000000.0,"tv":64.0,"gem":3570.0},"Whale":{"gold":26300000000.0,"tv":260.0,"gem":21000.0}}},{"day":75,"server_gold":560200000000.0,"server_tv":6145.0,"server_gem":255375.0,"server_liquid_gold_eq_37m":787565000000.0,"server_liquid_gold_eq_500m":787565000000.0,"per_capita":{"F2P":{"gold":3760000000.0,"tv":40.8,"gem":1000.0},"Dolphin":{"gold":11320000000.0,"tv":73.5,"gem":3795.0},"Whale":{"gold":2800000000.0,"tv":291.0,"gem":18100.0}}},{"day":80,"server_gold":443950000000.0,"server_tv":6765.0,"server_gem":246650.0,"server_liquid_gold_eq_37m":694255000000.0,"server_liquid_gold_eq_500m":694255000000.0,"per_capita":{"F2P":{"gold":4060000000.0,"tv":44.0,"gem":1070.0},"Dolphin":{"gold":5530000000.0,"tv":83.0,"gem":3030.0},"Whale":{"gold":4300000000.0,"tv":322.0,"gem":19200.0}}},{"day":85,"server_gold":483150000000.0,"server_tv":7205.0,"server_gem":256875.0,"server_liquid_gold_eq_37m":749735000000.0,"server_liquid_gold_eq_500m":749735000000.0,"per_capita":{"F2P":{"gold":4320000000.0,"tv":46.8,"gem":1125.0},"Dolphin":{"gold":6160000000.0,"tv":89.5,"gem":3155.0},"Whale":{"gold":5350000000.0,"tv":339.0,"gem":19850.0}}},{"day":90,"server_gold":522350000000.0,"server_tv":7645.0,"server_gem":267100.0,"server_liquid_gold_eq_37m":805215000000.0,"server_liquid_gold_eq_500m":805215000000.0,"per_capita":{"F2P":{"gold":4580000000.0,"tv":49.5,"gem":1180.0},"Dolphin":{"gold":6790000000.0,"tv":96.0,"gem":3280.0},"Whale":{"gold":6400000000.0,"tv":356.0,"gem":20500.0}}}]},"S3_Unpatched_Exploit":{"inflation_ratio_d90_over_d15":{"gold":3.214,"tv":5.99,"gem":2.904,"liquid_gold_eq_37m":5.967},"cohort_d90_over_d15_tv":{"F2P":4.837,"Dolphin":4.0,"Whale":3.283},"cohort_d90_over_d15_gem":{"F2P":3.778,"Dolphin":2.875,"Whale":2.552},"d15":{"day":15,"server_gold":421750000000.0,"server_tv":1356305.0,"server_gem":256000.0,"server_liquid_gold_eq_37m":50720495625000.0,"server_liquid_gold_eq_500m":675770495625000.0,"per_capita":{"F2P":{"gold":1775000000.0,"tv":21.5,"gem":675.0},"Dolphin":{"gold":6000000000.0,"tv":100.0,"gem":4000.0},"Whale":{"gold":29500000000.0,"tv":460.0,"gem":21750.0}}},"d90":{"day":90,"server_gold":1355500000000.0,"server_tv":8124830.0,"server_gem":743500.0,"server_liquid_gold_eq_37m":302666973750000.0,"server_liquid_gold_eq_500m":4052966973750000.0,"per_capita":{"F2P":{"gold":8150000000.0,"tv":104.0,"gem":2550.0},"Dolphin":{"gold":21000000000.0,"tv":400.0,"gem":11500.0},"Whale":{"gold":52000000000.0,"tv":1510.0,"gem":55500.0}}},"series_5d":[{"day":0,"server_gold":235000000000.0,"server_tv":2600.0,"server_gem":158500.0,"server_liquid_gold_eq_37m":331200000000.0,"server_liquid_gold_eq_500m":331200000000.0,"per_capita":{"F2P":{"gold":500000000.0,"tv":5.0,"gem":300.0},"Dolphin":{"gold":3000000000.0,"tv":40.0,"gem":2500.0},"Whale":{"gold":25000000000.0,"tv":250.0,"gem":15000.0}}},{"day":5,"server_gold":297250000000.0,"server_tv":453835.0,"server_gem":191000.0,"server_liquid_gold_eq_37m":17127631875000.0,"server_liquid_gold_eq_500m":225477631875000.0,"per_capita":{"F2P":{"gold":925000000.0,"tv":10.5,"gem":425.0},"Dolphin":{"gold":4000000000.0,"tv":60.0,"gem":3000.0},"Whale":{"gold":26500000000.0,"tv":320.0,"gem":17250.0}}},{"day":10,"server_gold":359500000000.0,"server_tv":905070.0,"server_gem":223500.0,"server_liquid_gold_eq_37m":33924063750000.0,"server_liquid_gold_eq_500m":450624063750000.0,"per_capita":{"F2P":{"gold":1350000000.0,"tv":16.0,"gem":550.0},"Dolphin":{"gold":5000000000.0,"tv":80.0,"gem":3500.0},"Whale":{"gold":28000000000.0,"tv":390.0,"gem":19500.0}}},{"day":15,"server_gold":421750000000.0,"server_tv":1356305.0,"server_gem":256000.0,"server_liquid_gold_eq_37m":50720495625000.0,"server_liquid_gold_eq_500m":675770495625000.0,"per_capita":{"F2P":{"gold":1775000000.0,"tv":21.5,"gem":675.0},"Dolphin":{"gold":6000000000.0,"tv":100.0,"gem":4000.0},"Whale":{"gold":29500000000.0,"tv":460.0,"gem":21750.0}}},{"day":20,"server_gold":484000000000.0,"server_tv":1807540.0,"server_gem":288500.0,"server_liquid_gold_eq_37m":67516927500000.0,"server_liquid_gold_eq_500m":900916927500000.0,"per_capita":{"F2P":{"gold":2200000000.0,"tv":27.0,"gem":800.0},"Dolphin":{"gold":7000000000.0,"tv":120.0,"gem":4500.0},"Whale":{"gold":31000000000.0,"tv":530.0,"gem":24000.0}}},{"day":25,"server_gold":546250000000.0,"server_tv":2258775.0,"server_gem":321000.0,"server_liquid_gold_eq_37m":84313359375000.0,"server_liquid_gold_eq_500m":1126063359375000.0,"per_capita":{"F2P":{"gold":2625000000.0,"tv":32.5,"gem":925.0},"Dolphin":{"gold":8000000000.0,"tv":140.0,"gem":5000.0},"Whale":{"gold":32500000000.0,"tv":600.0,"gem":26250.0}}},{"day":30,"server_gold":608500000000.0,"server_tv":2710010.0,"server_gem":353500.0,"server_liquid_gold_eq_37m":101109791250000.0,"server_liquid_gold_eq_500m":1351209791250000.0,"per_capita":{"F2P":{"gold":3050000000.0,"tv":38.0,"gem":1050.0},"Dolphin":{"gold":9000000000.0,"tv":160.0,"gem":5500.0},"Whale":{"gold":34000000000.0,"tv":670.0,"gem":28500.0}}},{"day":35,"server_gold":670750000000.0,"server_tv":3161245.0,"server_gem":386000.0,"server_liquid_gold_eq_37m":117906223125000.0,"server_liquid_gold_eq_500m":1576356223125000.0,"per_capita":{"F2P":{"gold":3475000000.0,"tv":43.5,"gem":1175.0},"Dolphin":{"gold":10000000000.0,"tv":180.0,"gem":6000.0},"Whale":{"gold":35500000000.0,"tv":740.0,"gem":30750.0}}},{"day":40,"server_gold":733000000000.0,"server_tv":3612480.0,"server_gem":418500.0,"server_liquid_gold_eq_37m":134702655000000.0,"server_liquid_gold_eq_500m":1801502655000000.0,"per_capita":{"F2P":{"gold":3900000000.0,"tv":49.0,"gem":1300.0},"Dolphin":{"gold":11000000000.0,"tv":200.0,"gem":6500.0},"Whale":{"gold":37000000000.0,"tv":810.0,"gem":33000.0}}},{"day":45,"server_gold":795250000000.0,"server_tv":4063715.0,"server_gem":451000.0,"server_liquid_gold_eq_37m":151499086875000.0,"server_liquid_gold_eq_500m":2026649086875000.0,"per_capita":{"F2P":{"gold":4325000000.0,"tv":54.5,"gem":1425.0},"Dolphin":{"gold":12000000000.0,"tv":220.0,"gem":7000.0},"Whale":{"gold":38500000000.0,"tv":880.0,"gem":35250.0}}},{"day":50,"server_gold":857500000000.0,"server_tv":4514950.0,"server_gem":483500.0,"server_liquid_gold_eq_37m":168295518750000.0,"server_liquid_gold_eq_500m":2251795518750000.0,"per_capita":{"F2P":{"gold":4750000000.0,"tv":60.0,"gem":1550.0},"Dolphin":{"gold":13000000000.0,"tv":240.0,"gem":7500.0},"Whale":{"gold":40000000000.0,"tv":950.0,"gem":37500.0}}},{"day":55,"server_gold":919750000000.0,"server_tv":4966185.0,"server_gem":516000.0,"server_liquid_gold_eq_37m":185091950625000.0,"server_liquid_gold_eq_500m":2476941950625000.0,"per_capita":{"F2P":{"gold":5175000000.0,"tv":65.5,"gem":1675.0},"Dolphin":{"gold":14000000000.0,"tv":260.0,"gem":8000.0},"Whale":{"gold":41500000000.0,"tv":1020.0,"gem":39750.0}}},{"day":60,"server_gold":982000000000.0,"server_tv":5417420.0,"server_gem":548500.0,"server_liquid_gold_eq_37m":201888382500000.0,"server_liquid_gold_eq_500m":2702088382500000.0,"per_capita":{"F2P":{"gold":5600000000.0,"tv":71.0,"gem":1800.0},"Dolphin":{"gold":15000000000.0,"tv":280.0,"gem":8500.0},"Whale":{"gold":43000000000.0,"tv":1090.0,"gem":42000.0}}},{"day":65,"server_gold":1044250000000.0,"server_tv":5868655.0,"server_gem":581000.0,"server_liquid_gold_eq_37m":218684814375000.0,"server_liquid_gold_eq_500m":2927234814375000.0,"per_capita":{"F2P":{"gold":6025000000.0,"tv":76.5,"gem":1925.0},"Dolphin":{"gold":16000000000.0,"tv":300.0,"gem":9000.0},"Whale":{"gold":44500000000.0,"tv":1160.0,"gem":44250.0}}},{"day":70,"server_gold":1106500000000.0,"server_tv":6319890.0,"server_gem":613500.0,"server_liquid_gold_eq_37m":235481246250000.0,"server_liquid_gold_eq_500m":3152381246250000.0,"per_capita":{"F2P":{"gold":6450000000.0,"tv":82.0,"gem":2050.0},"Dolphin":{"gold":17000000000.0,"tv":320.0,"gem":9500.0},"Whale":{"gold":46000000000.0,"tv":1230.0,"gem":46500.0}}},{"day":75,"server_gold":1168750000000.0,"server_tv":6771125.0,"server_gem":646000.0,"server_liquid_gold_eq_37m":252277678125000.0,"server_liquid_gold_eq_500m":3377527678125000.0,"per_capita":{"F2P":{"gold":6875000000.0,"tv":87.5,"gem":2175.0},"Dolphin":{"gold":18000000000.0,"tv":340.0,"gem":10000.0},"Whale":{"gold":47500000000.0,"tv":1300.0,"gem":48750.0}}},{"day":80,"server_gold":1231000000000.0,"server_tv":7222360.0,"server_gem":678500.0,"server_liquid_gold_eq_37m":269074110000000.0,"server_liquid_gold_eq_500m":3602674110000000.0,"per_capita":{"F2P":{"gold":7300000000.0,"tv":93.0,"gem":2300.0},"Dolphin":{"gold":19000000000.0,"tv":360.0,"gem":10500.0},"Whale":{"gold":49000000000.0,"tv":1370.0,"gem":51000.0}}},{"day":85,"server_gold":1293250000000.0,"server_tv":7673595.0,"server_gem":711000.0,"server_liquid_gold_eq_37m":285870541875000.0,"server_liquid_gold_eq_500m":3827820541875000.0,"per_capita":{"F2P":{"gold":7725000000.0,"tv":98.5,"gem":2425.0},"Dolphin":{"gold":20000000000.0,"tv":380.0,"gem":11000.0},"Whale":{"gold":50500000000.0,"tv":1440.0,"gem":53250.0}}},{"day":90,"server_gold":1355500000000.0,"server_tv":8124830.0,"server_gem":743500.0,"server_liquid_gold_eq_37m":302666973750000.0,"server_liquid_gold_eq_500m":4052966973750000.0,"per_capita":{"F2P":{"gold":8150000000.0,"tv":104.0,"gem":2550.0},"Dolphin":{"gold":21000000000.0,"tv":400.0,"gem":11500.0},"Whale":{"gold":52000000000.0,"tv":1510.0,"gem":55500.0}}}]}}},"sim3":{"trials":20000,"verified_rates":{"OpenSKH_and_OpenVeTangNgoc_thd_rate":0.12,"randomSKHId_and_randOptionItemKichHoat_thd_rate":0.1,"randTempItemKichHoat_actual_slot_probs":{"ao":0.12273,"quan":0.15939,"giay":0.41088,"gang":0.207,"rada":0.1},"rada_vs_giay_skew_ratio":4.11,"mob_1634_cobl_bug":"Mob.java:817 casts (int)(1 * 1.15) == 1, so CoBonLa gives 0% bonus to item 1634!","mob_skh_truncation_bug":"Mob.java:930 casts (int) tileDrop: CoBonLa+Gohan5p 4.5 -> 4 (-11.1% loss); +Opt236 max 5.4 -> 5 (-7.4% loss)!"},"chest_scenarios_to_5p_thd":{"a_random_uniform_12pct_nopity":{"mean":95.05,"p50_median":85.0,"p90":160.0,"p99":254.0,"min":8.0,"max":619.0},"a_random_skewed_12pct_nopity":{"mean":132.61,"p50_median":114.0,"p90":236.0,"p99":411.0,"min":10.0,"max":899.0},"a_random_skewed_10pct_nopity":{"mean":160.13,"p50_median":137.0,"p90":286.0,"p99":501.0,"min":12.0,"max":983.0},"b_selectable_12pct_nopity":{"mean":41.85,"p50_median":39.0,"p90":65.0,"p99":93.0,"min":5.0,"max":150.0},"c_selectable_12pct_pity25":{"mean":39.81,"p50_median":38.0,"p90":60.0,"p99":79.0,"min":5.0,"max":103.0},"d_selectable_12pct_pity15_no_shard":{"mean":35.62,"p50_median":35.0,"p90":50.0,"p99":62.0,"min":6.0,"max":75.0},"d_selectable_12pct_pity15_shard10_all_non_thd":{"mean":23.66,"p50_median":23.0,"p90":32.0,"p99":32.0,"min":6.0,"max":32.0},"d_selectable_12pct_pity15_shard25_all_non_thd":{"mean":30.94,"p50_median":29.0,"p90":41.0,"p99":52.0,"min":6.0,"max":53.0},"d_random_uniform_12pct_pity15_dupshard10":{"mean":73.71,"p50_median":72.0,"p90":109.0,"p99":137.0,"min":8.0,"max":222.0}},"analytic_checks":{"a_uniform_12pct_exact_mean":95.14,"a_uniform_10pct_exact_mean":114.17,"b_selectable_12pct_exact_mean":41.67},"mob_farm_hours_isMapUpSKH":[{"buff_config":"No_Buff","tile_drop_float":2.0,"tile_drop_int_truncated":2,"truncation_loss_pct":0.0,"drop_rate_pct":0.02,"expected_kills_per_skh_drop":4999.5,"expected_kills_full_5p_skewed":800594.0,"hours_by_kill_rate":{"1200_kph":{"hrs_per_1_skh_drop":4.17,"hrs_per_1_thd_piece":41.66,"hrs_full_5p_thd_actual_skewed":667.2,"hrs_full_5p_thd_if_uniform":475.6},"2000_kph":{"hrs_per_1_skh_drop":2.5,"hrs_per_1_thd_piece":25.0,"hrs_full_5p_thd_actual_skewed":400.3,"hrs_full_5p_thd_if_uniform":285.4},"3000_kph":{"hrs_per_1_skh_drop":1.67,"hrs_per_1_thd_piece":16.66,"hrs_full_5p_thd_actual_skewed":266.9,"hrs_full_5p_thd_if_uniform":190.3}}},{"buff_config":"CoBonLa_1.5x","tile_drop_float":3.0,"tile_drop_int_truncated":3,"truncation_loss_pct":0.0,"drop_rate_pct":0.03,"expected_kills_per_skh_drop":3333.0,"expected_kills_full_5p_skewed":533729.0,"hours_by_kill_rate":{"1200_kph":{"hrs_per_1_skh_drop":2.78,"hrs_per_1_thd_piece":27.77,"hrs_full_5p_thd_actual_skewed":444.8,"hrs_full_5p_thd_if_uniform":317.1},"2000_kph":{"hrs_per_1_skh_drop":1.67,"hrs_per_1_thd_piece":16.66,"hrs_full_5p_thd_actual_skewed":266.9,"hrs_full_5p_thd_if_uniform":190.3},"3000_kph":{"hrs_per_1_skh_drop":1.11,"hrs_per_1_thd_piece":11.11,"hrs_full_5p_thd_actual_skewed":177.9,"hrs_full_5p_thd_if_uniform":126.8}}},{"buff_config":"Gohan5p_1.5x","tile_drop_float":3.0,"tile_drop_int_truncated":3,"truncation_loss_pct":0.0,"drop_rate_pct":0.03,"expected_kills_per_skh_drop":3333.0,"expected_kills_full_5p_skewed":533729.0,"hours_by_kill_rate":{"1200_kph":{"hrs_per_1_skh_drop":2.78,"hrs_per_1_thd_piece":27.77,"hrs_full_5p_thd_actual_skewed":444.8,"hrs_full_5p_thd_if_uniform":317.1},"2000_kph":{"hrs_per_1_skh_drop":1.67,"hrs_per_1_thd_piece":16.66,"hrs_full_5p_thd_actual_skewed":266.9,"hrs_full_5p_thd_if_uniform":190.3},"3000_kph":{"hrs_per_1_skh_drop":1.11,"hrs_per_1_thd_piece":11.11,"hrs_full_5p_thd_actual_skewed":177.9,"hrs_full_5p_thd_if_uniform":126.8}}},{"buff_config":"CoBonLa_plus_Gohan5p_2.25x","tile_drop_float":4.5,"tile_drop_int_truncated":4,"truncation_loss_pct":11.11,"drop_rate_pct":0.04,"expected_kills_per_skh_drop":2499.8,"expected_kills_full_5p_skewed":400297.0,"hours_by_kill_rate":{"1200_kph":{"hrs_per_1_skh_drop":2.08,"hrs_per_1_thd_piece":20.83,"hrs_full_5p_thd_actual_skewed":333.6,"hrs_full_5p_thd_if_uniform":237.8},"2000_kph":{"hrs_per_1_skh_drop":1.25,"hrs_per_1_thd_piece":12.5,"hrs_full_5p_thd_actual_skewed":200.1,"hrs_full_5p_thd_if_uniform":142.7},"3000_kph":{"hrs_per_1_skh_drop":0.83,"hrs_per_1_thd_piece":8.33,"hrs_full_5p_thd_actual_skewed":133.4,"hrs_full_5p_thd_if_uniform":95.1}}},{"buff_config":"CoBonLa_Gohan5p_Opt236Max_2.7x","tile_drop_float":5.4,"tile_drop_int_truncated":5,"truncation_loss_pct":7.41,"drop_rate_pct":0.05001,"expected_kills_per_skh_drop":1999.8,"expected_kills_full_5p_skewed":320237.0,"hours_by_kill_rate":{"1200_kph":{"hrs_per_1_skh_drop":1.67,"hrs_per_1_thd_piece":16.66,"hrs_full_5p_thd_actual_skewed":266.9,"hrs_full_5p_thd_if_uniform":190.3},"2000_kph":{"hrs_per_1_skh_drop":1.0,"hrs_per_1_thd_piece":10.0,"hrs_full_5p_thd_actual_skewed":160.1,"hrs_full_5p_thd_if_uniform":114.2},"3000_kph":{"hrs_per_1_skh_drop":0.67,"hrs_per_1_thd_piece":6.67,"hrs_full_5p_thd_actual_skewed":106.7,"hrs_full_5p_thd_if_uniform":76.1}}}]}};
+
+  const $ = id => document.getElementById(id);
+  const NS = "http://www.w3.org/2000/svg";
+  const fmtInt = n => Math.round(n).toLocaleString("en-US");
+  const fmtB = v => {
+    const a = Math.abs(v);
+    if (a >= 1e12) return (v / 1e12).toFixed(2) + "T";
+    if (a >= 1e9) return (v / 1e9).toFixed(2) + "B";
+    if (a >= 1e6) return (v / 1e6).toFixed(1) + "M";
+    if (a >= 1e3) return (v / 1e3).toFixed(1) + "K";
+    return v.toFixed(0);
+  };
+  const fmtMetric = (v, metric) => {
+    if (metric === "server_tv" || metric === "server_gem") return fmtB(v);
+    return fmtB(v);
+  };
+  function el(tag, attrs, parent) {
+    const node = document.createElementNS(NS, tag);
+    if (attrs) Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, v));
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+
+  const tip = $("tooltip");
+  function showTip(evt, title, lines) {
+    tip.innerHTML = `<div class="tt-title">${title}</div>${lines.join("<br>")}`;
+    tip.style.display = "block";
+    moveTip(evt);
+  }
+  function moveTip(evt) {
+    const pad = 14;
+    let x = evt.clientX + pad, y = evt.clientY + pad;
+    if (x + 290 > window.innerWidth) x = evt.clientX - 290;
+    if (y + 180 > window.innerHeight) y = evt.clientY - 140;
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+  }
+  function hideTip() { tip.style.display = "none"; }
+
+  // Header Meta
+  $("metaSeed").textContent = DATA.meta.seed;
+  $("metaTime").textContent = DATA.meta.generated_at;
+  const s2b = DATA.sim2.scenarios.S2b_Calibrated_Target;
+  const s3 = DATA.sim2.scenarios.S3_Unpatched_Exploit;
+  $("kpiS2bLiq").textContent = fmtB(s2b.d90.server_liquid_gold_eq_37m);
+  $("kpiS2bRatio").textContent = `D90/D15 = ${s2b.inflation_ratio_d90_over_d15.liquid_gold_eq_37m.toFixed(2)}× (ổn định)`;
+  $("kpiS3Liq").textContent = fmtB(s3.d90.server_liquid_gold_eq_37m);
+  $("kpiSkhMean").textContent = DATA.sim3.chest_scenarios_to_5p_thd.d_selectable_12pct_pity15_shard25_all_non_thd.mean.toFixed(2);
+  const wk = DATA.sim1.weekly_full_clear_rewards;
+  $("weeklyRewardsLine").textContent = `${fmtInt(wk.honor_coins)} Honor · ${fmtInt(wk.gems)} Gem · ${fmtInt(wk.shards)} Mảnh · ${fmtB(wk.gold)} Gold`;
+
+  // Tab switch
+  document.querySelectorAll(".tab").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      $("panel-" + btn.dataset.tab).classList.add("active");
+    });
+  });
+
+  // ==================== TAB 1: TOWER ====================
+  let towerParty = "solo";
+  let towerTimer = 240;
+  let hpScale = "linear";
+  let ttkScale = "log";
+  let bossMode = "apples_to_apples_ttk";
+
+  function calcEffectiveHit(buildKey, defPct, rawCap) {
+    const b = DATA.sim1.assumptions.tower_builds[buildKey];
+    const critMult = (1 - b.crit_pct / 100) + (b.crit_pct / 100) * 2 * (1 + b.tl_sdcm / 100);
+    const baseHit = b.base_dame * critMult * (1 + b.percent_x_dame / 100);
+    let postDef = baseHit * (1 - defPct / 100);
+    const preCap = postDef;
+    let saturated = false;
+    if (rawCap && postDef > rawCap) {
+      postDef = rawCap;
+      saturated = true;
+    }
+    const after5p = b.thd_pieces >= 5 ? postDef * 1.35 : postDef;
+    return { preCap, after5p, saturated, b };
+  }
+
+  function updateTowerSim() {
+    const floorNum = Number($("floorSlider").value);
+    const buildKey = $("buildSelect").value;
+    const hps = Number($("hpsSlider").value);
+    const f = DATA.sim1.floors[floorNum - 1];
+    const isBoss = f.is_boss;
+    const bossRow = isBoss ? DATA.sim1.tower_boss_ttk.find(x => x.floor === floorNum) : null;
+    const bInfo = DATA.sim1.assumptions.tower_builds[buildKey];
+    $("floorValLabel").textContent = `F${floorNum}${isBoss ? " (BOSS)" : " (Mob)"}`;
+    $("hpsValLabel").textContent = hps.toFixed(1) + "/s";
+    $("buildDetail").textContent = `base ${fmtB(bInfo.base_dame)} · crit ${bInfo.crit_pct}%`;
+
+    const hpTarget = isBoss
+      ? (towerParty === "party4" ? Math.round(f.boss_hp * 2.05) : f.boss_hp)
+      : (towerParty === "party4" ? f.mob_hp_party4 : f.mob_hp_solo);
+    const defPct = isBoss ? f.boss_def_pct : f.mob_def_pct;
+    const dodgePct = isBoss ? f.boss_dodge_pct : 0;
+    const shieldHits = isBoss ? f.boss_shield_hits_total : 0;
+    const rawCap = isBoss && bossRow ? bossRow.raw_cap : null;
+    const effHps = hps * (towerParty === "party4" ? 3.2 : 1.0); // party synergy multiplier
+
+    const hit = calcEffectiveHit(buildKey, defPct, rawCap);
+    let totalTtk, effDps, shieldSec;
+    if (isBoss && bossRow) {
+      // Exact verified sim-economy #125 TTK scaled by party HP ratio and hits/sec ratio
+      const ref = bossRow.builds[buildKey];
+      const hpRatio = hpTarget / f.boss_hp;
+      const hpsRatio = effHps / 2.0;
+      totalTtk = ref.ttk_sec * hpRatio / hpsRatio;
+      effDps = hpTarget / Math.max(totalTtk, 0.1);
+      shieldSec = shieldHits / Math.max(effHps, 0.1);
+    } else {
+      shieldSec = 0;
+      totalTtk = hpTarget / (hit.after5p * effHps);
+      effDps = hit.after5p * effHps;
+    }
+    const pass = totalTtk <= towerTimer;
+
+    const badge = $("towerPassBadge");
+    badge.className = pass ? "badge-pass" : "badge-fail";
+    badge.textContent = `${pass ? "PASS" : "FAIL"} · ${totalTtk.toFixed(1)}s / ${towerTimer}s`;
+
+    const capNote = hit.saturated ? `Chạm trần ${fmtB(rawCap)}` : (rawCap ? `Dưới trần ${fmtB(rawCap)}` : "Không trần");
+    $("towerSimResults").innerHTML = `
+      <div class="stat-box">
+        <div class="lbl">HP mục tiêu (${towerParty === "party4" ? "Party 4" : "Solo"})</div>
+        <div class="val" style="color:var(--gold)">${fmtB(hpTarget)}</div>
+        <div class="sub">Def ${defPct}% · Dodge ${dodgePct}%</div>
+      </div>
+      <div class="stat-box">
+        <div class="lbl">TTK dự kiến (${effHps.toFixed(1)} hit/s)</div>
+        <div class="val" style="color:${pass ? "var(--emerald)" : "var(--rose)"}">${totalTtk.toFixed(1)}s</div>
+        <div class="sub">Khiên: ${shieldHits} hit (~${shieldSec.toFixed(1)}s)</div>
+      </div>
+      <div class="stat-box">
+        <div class="lbl">Sát thương / hit thực tế</div>
+        <div class="val" style="color:var(--cyan)">${fmtB(hit.after5p)}</div>
+        <div class="sub">${capNote}${bInfo.thd_pieces >= 5 ? " · THD5p ×1.35" : ""}</div>
+      </div>
+      <div class="stat-box">
+        <div class="lbl">DPS hiệu dụng</div>
+        <div class="val" style="color:var(--violet)">${fmtB(effDps)}</div>
+        <div class="sub">Timer: ${towerTimer}s · ${isBoss ? "Boss tầng" : "Wave quái"}</div>
+      </div>
+      <div class="stat-box">
+        <div class="lbl">Thưởng tầng F${floorNum}</div>
+        <div class="val" style="color:var(--emerald);font-size:14.5px">${fmtInt(f.reward_honor_coins)} Honor · ${fmtInt(f.reward_gems)} Gem</div>
+        <div class="sub">${fmtInt(f.reward_shards)} Mảnh · ${fmtB(f.reward_gold)} Gold</div>
+      </div>
+    `;
+  }
+
+  function renderBossHpChart() {
+    const wrap = $("bossHpChart");
+    wrap.innerHTML = "";
+    const W = 620, H = 260, m = { l: 58, r: 20, t: 18, b: 32 };
+    const pw = W - m.l - m.r, ph = H - m.t - m.b;
+    const rows = DATA.sim1.tower_boss_ttk;
+    const ceiling = DATA.sim1.assumptions.int_max_safe;
+    const minY = hpScale === "log" ? 1e7 : 0;
+    const maxY = 2.3e9;
+    const xOf = i => m.l + (i / (rows.length - 1)) * pw;
+    const yOf = v => {
+      if (hpScale === "log") {
+        const l0 = Math.log10(minY), l1 = Math.log10(maxY);
+        return m.t + ph - ((Math.log10(Math.max(v, minY)) - l0) / (l1 - l0)) * ph;
+      }
+      return m.t + ph - (v / maxY) * ph;
+    };
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, wrap);
+    const ticks = hpScale === "log" ? [1e7, 5e7, 2e8, 5e8, 1e9, 2.1e9] : [0, 5e8, 1e9, 1.5e9, 2.1e9];
+    ticks.forEach(t => {
+      const y = yOf(t);
+      el("line", { x1: m.l, y1: y, x2: W - m.r, y2: y, stroke: "#1c2638", "stroke-width": 1 }, svg);
+      const txt = el("text", { x: m.l - 7, y: y + 4, fill: "#64748b", "font-size": 10.5, "text-anchor": "end", "font-family": "var(--mono)" }, svg);
+      txt.textContent = fmtB(t);
+    });
+    // 2.10B ceiling line
+    const cy = yOf(ceiling);
+    el("line", { x1: m.l, y1: cy, x2: W - m.r, y2: cy, stroke: "#f43f5e", "stroke-width": 1.6, "stroke-dasharray": "6 4" }, svg);
+    const cl = el("text", { x: m.l + 6, y: cy - 5, fill: "#fda4af", "font-size": 10.5, "font-weight": 700, "font-family": "var(--mono)" }, svg);
+    cl.textContent = "int-safe ceiling 2.10B";
+
+    // Area + line
+    let d = "";
+    rows.forEach((r, i) => { d += `${i === 0 ? "M" : "L"}${xOf(i).toFixed(1)},${yOf(r.boss_hp).toFixed(1)} `; });
+    const gradId = "hpGrad_" + hpScale;
+    const defs = el("defs", {}, svg);
+    const lg = el("linearGradient", { id: gradId, x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+    el("stop", { offset: "0%", "stop-color": "#f5b942", "stop-opacity": 0.32 }, lg);
+    el("stop", { offset: "100%", "stop-color": "#f5b942", "stop-opacity": 0.01 }, lg);
+    el("path", { d: d + `L${xOf(rows.length - 1).toFixed(1)},${m.t + ph} L${xOf(0).toFixed(1)},${m.t + ph} Z`, fill: `url(#${gradId})` }, svg);
+    el("path", { d, fill: "none", stroke: "#f5b942", "stroke-width": 2.6 }, svg);
+
+    rows.forEach((r, i) => {
+      const x = xOf(i), y = yOf(r.boss_hp);
+      const tx = el("text", { x, y: H - 10, fill: "#64748b", "font-size": 10.5, "text-anchor": "middle", "font-family": "var(--mono)" }, svg);
+      tx.textContent = "F" + r.floor;
+      const dot = el("circle", { cx: x, cy: y, r: 4.5, fill: "#f5b942", stroke: "#080b11", "stroke-width": 1.6, style: "cursor:pointer" }, svg);
+      dot.addEventListener("mouseenter", e => showTip(e, `Tầng F${r.floor} Boss`, [
+        `HP: <strong>${fmtInt(r.boss_hp)}</strong> (${fmtB(r.boss_hp)})`,
+        `Def: ${r.boss_def_pct}% · Dodge: ${r.boss_dodge_pct}%`,
+        `Shield: ${r.shield_hits_total} hits`,
+        `Raw Cap: ${r.raw_cap ? fmtB(r.raw_cap) : "Không"}`
+      ]));
+      dot.addEventListener("mousemove", moveTip);
+      dot.addEventListener("mouseleave", hideTip);
+    });
+  }
+
+  function renderTowerTtkChart() {
+    const wrap = $("towerTtkChart");
+    wrap.innerHTML = "";
+    const W = 620, H = 260, m = { l: 54, r: 20, t: 18, b: 32 };
+    const pw = W - m.l - m.r, ph = H - m.t - m.b;
+    const rows = DATA.sim1.tower_boss_ttk;
+    const series = [
+      { k: "A_Classic_SKH_NonCrit", name: "Build A (Classic)", color: "#38bdf8" },
+      { k: "B_MidLate_Kaio_Nail_CadicM", name: "Build B (Kaio/Nail)", color: "#22d3ee" },
+      { k: "C_Endgame_THD_4p", name: "Build C (THD 4p)", color: "#a78bfa" },
+      { k: "D_Endgame_THD_5p", name: "Build D (THD 5p)", color: "#f5b942" }
+    ];
+    const minY = ttkScale === "log" ? 1 : 0;
+    const maxY = ttkScale === "log" ? 3000 : 2500;
+    const xOf = i => m.l + (i / (rows.length - 1)) * pw;
+    const yOf = v => {
+      if (ttkScale === "log") {
+        const l0 = Math.log10(minY), l1 = Math.log10(maxY);
+        return m.t + ph - ((Math.log10(Math.max(v, minY)) - l0) / (l1 - l0)) * ph;
+      }
+      return m.t + ph - (Math.min(v, maxY) / maxY) * ph;
+    };
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, wrap);
+    const ticks = ttkScale === "log" ? [2, 10, 50, 180, 500, 2000] : [0, 500, 1000, 1500, 2000, 2500];
+    ticks.forEach(t => {
+      const y = yOf(t);
+      el("line", { x1: m.l, y1: y, x2: W - m.r, y2: y, stroke: "#1c2638", "stroke-width": 1 }, svg);
+      const txt = el("text", { x: m.l - 7, y: y + 4, fill: "#64748b", "font-size": 10.5, "text-anchor": "end", "font-family": "var(--mono)" }, svg);
+      txt.textContent = t + "s";
+    });
+    // 180s and 240s lines
+    [[180, "#f43f5e", "180s"], [240, "#34d399", "240s"]].forEach(([sec, col, lbl]) => {
+      const y = yOf(sec);
+      el("line", { x1: m.l, y1: y, x2: W - m.r, y2: y, stroke: col, "stroke-width": 1.3, "stroke-dasharray": "5 4" }, svg);
+      const tx = el("text", { x: W - m.r - 2, y: y - 4, fill: col, "font-size": 10, "text-anchor": "end", "font-family": "var(--mono)", "font-weight": 700 }, svg);
+      tx.textContent = lbl;
+    });
+
+    series.forEach(s => {
+      let d = "";
+      rows.forEach((r, i) => { d += `${i === 0 ? "M" : "L"}${xOf(i).toFixed(1)},${yOf(r.builds[s.k].ttk_sec).toFixed(1)} `; });
+      el("path", { d, fill: "none", stroke: s.color, "stroke-width": 2.2 }, svg);
+      rows.forEach((r, i) => {
+        const val = r.builds[s.k].ttk_sec;
+        const dot = el("circle", { cx: xOf(i), cy: yOf(val), r: 3.4, fill: s.color, style: "cursor:pointer" }, svg);
+        dot.addEventListener("mouseenter", e => showTip(e, `${s.name} · F${r.floor}`, [
+          `TTK: <strong>${val.toFixed(1)}s</strong> (${val <= 180 ? "PASS 180s" : val <= 240 ? "PASS 240s" : "FAIL 240s"})`,
+          `DPS hiệu dụng: ${fmtB(r.builds[s.k].eff_dps)}`,
+          `Hit sau cap/5p: ${fmtB(r.builds[s.k].hit_after_cap_and_5p)}`
+        ]));
+        dot.addEventListener("mousemove", moveTip);
+        dot.addEventListener("mouseleave", hideTip);
+      });
+    });
+    rows.forEach((r, i) => {
+      const tx = el("text", { x: xOf(i), y: H - 10, fill: "#64748b", "font-size": 10.5, "text-anchor": "middle", "font-family": "var(--mono)" }, svg);
+      tx.textContent = "F" + r.floor;
+    });
+  }
+
+  function renderEndgameBosses() {
+    const names = ["DarkKingFu", "UltimateHearts", "VegitoUltraEgoBoss", "GogetaUIEgoBoss"];
+    const bList = [
+      ["A_Classic_SKH_NonCrit", "A", "#38bdf8"],
+      ["B_MidLate_Kaio_Nail_CadicM", "B", "#22d3ee"],
+      ["C_Endgame_THD_4p", "C·4p", "#a78bfa"],
+      ["D_Endgame_THD_5p", "D·5p", "#f5b942"]
+    ];
+    $("endgameBossGrid").innerHTML = names.map(name => {
+      const b = DATA.sim1.endgame_bosses[name];
+      const sp = b.spec;
+      const ttkObj = b[bossMode];
+      const maxT = Math.max(...bList.map(([k]) => ttkObj[k].ttk_sec));
+      return `
+        <div class="bcard">
+          <h4><span>${name}</span><span class="badge-pass" style="font-size:10.5px;padding:2px 7px;">5p +${b.thd5p_speedup_vs_4p_pct}%</span></h4>
+          <div class="mono" style="font-size:11px;color:var(--text-muted);">
+            HP: <strong style="color:var(--gold)">${fmtB(sp.hp_max)}</strong> · Cap: ${sp.raw_cap ? fmtB(sp.raw_cap) : "Không"}
+            ${sp.ui_stance_dodge ? " · UI Dodge" : ""}
+          </div>
+          <div style="display:flex;flex-direction:column;gap:5px;margin-top:2px;">
+            ${bList.map(([k, lbl, col]) => {
+              const t = ttkObj[k].ttk_sec;
+              return `
+                <div class="bbar-row">
+                  <span style="color:var(--text-muted)">${lbl}</span>
+                  <div class="btrack"><div class="bfill" style="width:${(t/maxT*100).toFixed(1)}%;background:${col}"></div></div>
+                  <span style="text-align:right;color:${k.startsWith("D_") ? "var(--gold-bright)" : "var(--text)"}">${t.toFixed(1)}s</span>
+                </div>`;
+            }).join("")}
+          </div>
+        </div>`;
+    }).join("");
+  }
+
+  // ==================== TAB 2: ECONOMY ====================
+  let econMetric = "server_liquid_gold_eq_37m";
+  let econScale = "linear";
+  let showS3 = false;
+
+  // Approximate S2b-Custom series from exact S2b baseline delta & slider multipliers
+  function computeCustomS2b() {
+    const base = DATA.sim2.scenarios.S2b_Calibrated_Target.series_5d;
+    const s1 = DATA.sim2.scenarios.S1_Patched_Baseline.series_5d;
+    const a = DATA.sim2.assumptions;
+    const mGoldSink = Number($("slGoldSink").value);
+    const mTvSink = Number($("slTvSink").value);
+    const mGemSink = Number($("slGemSink").value);
+    const mTlGold = Number($("slTlGold").value);
+
+    // Exact baseline daily faucet / sink sums across 100 players
+    const cohKeys = ["F2P", "Dolphin", "Whale"];
+    const baseMobGoldDay = cohKeys.reduce((s, c) => s + a.cohorts[c].count * a.daily_faucets[c].mob_gold, 0);
+    const tlBoostDay0 = cohKeys.reduce((s, c) => s + a.cohorts[c].count * a.daily_faucets[c].mob_gold * a.tlgold_mob_boost_in_s2[c], 0);
+    const baseSinkGoldDay = (s1[1].server_gold - base[1].server_gold + tlBoostDay0 * 5) / 5;
+    const baseSinkTvDay = (s1[1].server_tv - base[1].server_tv) / 5;
+    const baseSinkGemDay = (s1[1].server_gem - base[1].server_gem) / 5;
+
+    const out = base.map((pt, idx) => {
+      const day = pt.day;
+      // Compute extra delta relative to S2b calibration (m=1.0 reproduces exact S2b!)
+      const dGold = ((mTlGold - 1) * tlBoostDay0 - (mGoldSink - 1) * baseSinkGoldDay) * day;
+      const dTv = (-(mTvSink - 1) * baseSinkTvDay) * day;
+      const dGem = (-(mGemSink - 1) * baseSinkGemDay) * day;
+      const g = Math.max(0, pt.server_gold + dGold);
+      const tv = Math.max(0, pt.server_tv + dTv);
+      const gem = Math.max(0, pt.server_gem + dGem);
+      return {
+        day,
+        server_gold: g,
+        server_tv: tv,
+        server_gem: gem,
+        server_liquid_gold_eq_37m: g + tv * a.tv_sell_input_gold
+      };
+    });
+    return out;
+  }
+
+  function renderEconChart() {
+    const wrap = $("econChart");
+    wrap.innerHTML = "";
+    const W = 1120, H = 310, m = { l: 68, r: 24, t: 20, b: 36 };
+    const pw = W - m.l - m.r, ph = H - m.t - m.b;
+
+    const customSeries = computeCustomS2b();
+    const sList = [
+      { name: "S1 Baseline", color: "#38bdf8", data: DATA.sim2.scenarios.S1_Patched_Baseline.series_5d, dash: "" },
+      { name: "S2 Raw #120", color: "#a78bfa", data: DATA.sim2.scenarios.S2_Proposed_Sinks.series_5d, dash: "" },
+      { name: "S2b Target", color: "#34d399", data: DATA.sim2.scenarios.S2b_Calibrated_Target.series_5d, dash: "" },
+      { name: "S2b-Custom", color: "#f5b942", data: customSeries, dash: "6 4" }
+    ];
+    if (showS3) sList.push({ name: "S3 Exploit", color: "#f43f5e", data: DATA.sim2.scenarios.S3_Unpatched_Exploit.series_5d, dash: "" });
+
+    let maxV = 0, minPos = Infinity;
+    sList.forEach(s => s.data.forEach(p => {
+      const v = p[econMetric];
+      if (v > maxV) maxV = v;
+      if (v > 0 && v < minPos) minPos = v;
+    }));
+    maxV = Math.max(maxV * 1.08, 100);
+    const logMin = Math.max(minPos * 0.6, 1);
+
+    const xOf = day => m.l + (day / 90) * pw;
+    const yOf = v => {
+      if (econScale === "log") {
+        const l0 = Math.log10(logMin), l1 = Math.log10(maxV);
+        const clamped = Math.max(v, logMin);
+        return m.t + ph - ((Math.log10(clamped) - l0) / (l1 - l0)) * ph;
+      }
+      return m.t + ph - (Math.max(v, 0) / maxV) * ph;
+    };
+
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, wrap);
+    const yTicks = econScale === "log"
+      ? (() => {
+          const p0 = Math.floor(Math.log10(logMin)), p1 = Math.ceil(Math.log10(maxV));
+          const arr = [];
+          for (let p = p0; p <= p1; p++) arr.push(Math.pow(10, p));
+          return arr.filter(x => x >= logMin * 0.9 && x <= maxV * 1.05);
+        })()
+      : [0, 0.25, 0.5, 0.75, 1].map(r => r * maxV);
+
+    yTicks.forEach(t => {
+      const y = yOf(t);
+      el("line", { x1: m.l, y1: y, x2: W - m.r, y2: y, stroke: "#1c2638", "stroke-width": 1 }, svg);
+      const tx = el("text", { x: m.l - 8, y: y + 4, fill: "#64748b", "font-size": 10.5, "text-anchor": "end", "font-family": "var(--mono)" }, svg);
+      tx.textContent = fmtMetric(t, econMetric);
+    });
+    [0, 15, 30, 45, 60, 75, 90].forEach(d => {
+      const x = xOf(d);
+      el("line", { x1: x, y1: m.t, x2: x, y2: m.t + ph, stroke: "#151e2d", "stroke-width": 1 }, svg);
+      const tx = el("text", { x, y: H - 12, fill: "#64748b", "font-size": 10.5, "text-anchor": "middle", "font-family": "var(--mono)" }, svg);
+      tx.textContent = "D" + d;
+    });
+
+    sList.forEach(s => {
+      let path = "";
+      s.data.forEach((p, i) => { path += `${i === 0 ? "M" : "L"}${xOf(p.day).toFixed(1)},${yOf(p[econMetric]).toFixed(1)} `; });
+      const attrs = { d: path, fill: "none", stroke: s.color, "stroke-width": s.dash ? 2.4 : 2.3 };
+      if (s.dash) attrs["stroke-dasharray"] = s.dash;
+      el("path", attrs, svg);
+    });
+
+    // Hover columns per 5d point
+    customSeries.forEach((p, i) => {
+      const x = xOf(p.day);
+      const hit = el("rect", { x: x - 14, y: m.t, width: 28, height: ph, fill: "transparent", style: "cursor:crosshair" }, svg);
+      hit.addEventListener("mouseenter", e => {
+        const lines = sList.map(s => `<span style="color:${s.color}">●</span> ${s.name}: <strong>${fmtMetric(s.data[i][econMetric], econMetric)}</strong>`);
+        showTip(e, `Ngày ${p.day} (${econMetric.replace("server_","")})`, lines);
+      });
+      hit.addEventListener("mousemove", moveTip);
+      hit.addEventListener("mouseleave", hideTip);
+    });
+
+    const d15c = customSeries.find(p => p.day === 15)[econMetric];
+    const d90c = customSeries.find(p => p.day === 90)[econMetric];
+    const ratio = d15c > 0 ? d90c / d15c : 0;
+    const sumEl = $("customD90Summary");
+    sumEl.textContent = `Custom D90: ${fmtMetric(d90c, econMetric)} (D90/D15 = ${ratio.toFixed(2)}×)`;
+    sumEl.style.color = ratio > 2.4 ? "#fda4af" : ratio < 0.9 ? "var(--gold-bright)" : "var(--emerald)";
+  }
+
+  function renderEconTables() {
+    const names = [
+      ["S1_Patched_Baseline", "S1 Baseline đã vá", "#38bdf8"],
+      ["S2_Proposed_Sinks", "S2 Nháp #120 (QUÁ ĐẮT)", "#a78bfa"],
+      ["S2b_Calibrated_Target", "S2b ĐÃ HIỆU CHỈNH (MỤC TIÊU)", "#34d399"],
+      ["S3_Unpatched_Exploit", "S3 CHƯA VÁ EXPLOIT", "#f43f5e"]
+    ];
+    const rc = r => r >= 0.95 && r <= 2.2 ? "ratio-ok" : (r < 0.5 || r > 4.0) ? "ratio-bad" : "ratio-warn";
+    $("econScenarioTable").innerHTML = `
+      <thead><tr>
+        <th>Kịch bản</th><th class="num">D15 Liq@37M</th><th class="num">D90 Gold</th><th class="num">D90 TV (457)</th><th class="num">D90 Gem</th><th class="num">D90 Liq@37M</th><th class="num">D90/D15 (G / TV / Gem / Liq)</th>
+      </tr></thead>
+      <tbody>${names.map(([k, lbl, col]) => {
+        const s = DATA.sim2.scenarios[k];
+        const ir = s.inflation_ratio_d90_over_d15;
+        return `<tr>
+          <td><span style="color:${col};font-weight:700">●</span> <strong>${lbl}</strong></td>
+          <td class="num">${fmtB(s.d15.server_liquid_gold_eq_37m)}</td>
+          <td class="num">${fmtB(s.d90.server_gold)}</td>
+          <td class="num">${fmtInt(s.d90.server_tv)}</td>
+          <td class="num">${fmtInt(s.d90.server_gem)}</td>
+          <td class="num" style="font-weight:700;color:#fff">${fmtB(s.d90.server_liquid_gold_eq_37m)}</td>
+          <td class="num">
+            <span class="${rc(ir.gold)}">${ir.gold.toFixed(2)}×</span> /
+            <span class="${rc(ir.tv)}">${ir.tv.toFixed(2)}×</span> /
+            <span class="${rc(ir.gem)}">${ir.gem.toFixed(2)}×</span> /
+            <span class="${rc(ir.liquid_gold_eq_37m)}">${ir.liquid_gold_eq_37m.toFixed(2)}×</span>
+          </td>
+        </tr>`;
+      }).join("")}</tbody>`;
+
+    const cohorts = ["F2P", "Dolphin", "Whale"];
+    $("econCohortTable").innerHTML = `
+      <thead><tr>
+        <th>Cohort (Ngày 90 / người)</th><th class="num">SL</th>
+        <th class="num">S1 Gold / TV / Gem</th>
+        <th class="num">S2 TV / Gem (D90/D15)</th>
+        <th class="num">S2b Gold / TV / Gem</th>
+        <th class="num">S2b TV·Gem Ratio</th>
+      </tr></thead>
+      <tbody>${cohorts.map(c => {
+        const cnt = DATA.sim2.assumptions.cohorts[c].count;
+        const p1 = DATA.sim2.scenarios.S1_Patched_Baseline.d90.per_capita[c];
+        const s2 = DATA.sim2.scenarios.S2_Proposed_Sinks;
+        const sb = DATA.sim2.scenarios.S2b_Calibrated_Target;
+        const p2 = s2.d90.per_capita[c];
+        const pb = sb.d90.per_capita[c];
+        return `<tr>
+          <td><strong style="color:var(--gold)">${c}</strong></td>
+          <td class="num">${cnt}</td>
+          <td class="num">${fmtB(p1.gold)} / ${p1.tv.toFixed(0)} / ${p1.gem.toFixed(0)}</td>
+          <td class="num"><span class="${rc(s2.cohort_d90_over_d15_tv[c])}">${p2.tv.toFixed(1)} (${s2.cohort_d90_over_d15_tv[c].toFixed(2)}×)</span> / <span class="${rc(s2.cohort_d90_over_d15_gem[c])}">${p2.gem.toFixed(0)} (${s2.cohort_d90_over_d15_gem[c].toFixed(2)}×)</span></td>
+          <td class="num" style="color:var(--emerald)">${fmtB(pb.gold)} / ${pb.tv.toFixed(1)} / ${pb.gem.toFixed(0)}</td>
+          <td class="num"><span class="${rc(sb.cohort_d90_over_d15_tv[c])}">${sb.cohort_d90_over_d15_tv[c].toFixed(2)}×</span> · <span class="${rc(sb.cohort_d90_over_d15_gem[c])}">${sb.cohort_d90_over_d15_gem[c].toFixed(2)}×</span></td>
+        </tr>`;
+      }).join("")}</tbody>`;
+  }
+
+  // ==================== TAB 3: SKH MONTE-CARLO ====================
+  let skhGrp = "key";
+  const SKH_LABELS = [
+    ["a_random_skewed_10pct_nopity", "(a) Skew 10% NoPity", false],
+    ["a_random_skewed_12pct_nopity", "(a) Skew 12% NoPity", true],
+    ["a_random_uniform_12pct_nopity", "(a) Uniform 12%", false],
+    ["b_selectable_12pct_nopity", "(b) Select 12% NoPity", true],
+    ["c_selectable_12pct_pity25", "(c) Select Pity 25", true],
+    ["d_selectable_12pct_pity15_no_shard", "(d0) Pity 15 NoShard", true],
+    ["d_selectable_12pct_pity15_shard25_all_non_thd", "(d2) Pity15 + 25:1 ★", true],
+    ["d_selectable_12pct_pity15_shard10_all_non_thd", "(d1) Pity15 + 10:1", true],
+    ["d_random_uniform_12pct_pity15_dupshard10", "(d3) Rand P15 Dup10", false]
+  ];
+
+  function renderSkhChestChart() {
+    const wrap = $("skhChestChart");
+    wrap.innerHTML = "";
+    const rows = SKH_LABELS.filter(x => skhGrp === "all" || x[2]);
+    const W = 1120, H = 300, m = { l: 52, r: 22, t: 20, b: 56 };
+    const pw = W - m.l - m.r, ph = H - m.t - m.b;
+    const maxV = Math.max(...rows.map(([k]) => DATA.sim3.chest_scenarios_to_5p_thd[k].p99)) * 1.08;
+    const yOf = v => m.t + ph - (v / maxV) * ph;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, wrap);
+
+    const step = maxV > 300 ? 100 : 25;
+    for (let t = 0; t <= maxV; t += step) {
+      const y = yOf(t);
+      el("line", { x1: m.l, y1: y, x2: W - m.r, y2: y, stroke: "#1c2638", "stroke-width": 1 }, svg);
+      const tx = el("text", { x: m.l - 7, y: y + 4, fill: "#64748b", "font-size": 10.5, "text-anchor": "end", "font-family": "var(--mono)" }, svg);
+      tx.textContent = t;
+    }
+
+    const gw = pw / rows.length;
+    const barW = Math.min(18, gw * 0.19);
+    const metrics = [
+      ["mean", "Mean", "#f5b942"],
+      ["p50_median", "P50", "#22d3ee"],
+      ["p90", "P90", "#a78bfa"],
+      ["p99", "P99", "#f43f5e"]
+    ];
+
+    rows.forEach(([key, label], i) => {
+      const d = DATA.sim3.chest_scenarios_to_5p_thd[key];
+      const cx = m.l + i * gw + gw / 2;
+      if (key === "d_selectable_12pct_pity15_shard25_all_non_thd") {
+        el("rect", { x: m.l + i * gw + 4, y: m.t, width: gw - 8, height: ph, rx: 6, fill: "rgba(52,211,153,0.08)", stroke: "rgba(52,211,153,0.35)", "stroke-dasharray": "4 3" }, svg);
+      }
+      metrics.forEach(([mk, ml, col], mi) => {
+        const bx = cx - (metrics.length * barW) / 2 + mi * barW + 1;
+        const val = d[mk];
+        const by = yOf(val);
+        const r = el("rect", { x: bx, y: by, width: barW - 2, height: Math.max(2, m.t + ph - by), rx: 3, fill: col, style: "cursor:pointer" }, svg);
+        r.addEventListener("mouseenter", e => showTip(e, label, [
+          `Mean: <strong>${d.mean.toFixed(2)}</strong> rương`,
+          `P50: ${d.p50_median.toFixed(0)} · P90: ${d.p90.toFixed(0)} · P99: ${d.p99.toFixed(0)}`,
+          `Min/Max: ${d.min.toFixed(0)} / ${d.max.toFixed(0)}`
+        ]));
+        r.addEventListener("mousemove", moveTip);
+        r.addEventListener("mouseleave", hideTip);
+      });
+      const tx = el("text", { x: cx, y: H - 24, fill: key.includes("shard25") ? "#6ee7b7" : "#94a3b8", "font-size": 10.5, "text-anchor": "middle", "font-weight": key.includes("shard25") ? 700 : 500 }, svg);
+      tx.textContent = label;
+    });
+  }
+
+  function renderSkewChart() {
+    const wrap = $("skewChart");
+    wrap.innerHTML = "";
+    const probs = DATA.sim3.verified_rates.randTempItemKichHoat_actual_slot_probs;
+    const items = [
+      ["Áo", probs.ao * 100],
+      ["Quần", probs.quan * 100],
+      ["Găng", probs.gang * 100],
+      ["Giày", probs.giay * 100],
+      ["Rada", probs.rada * 100]
+    ];
+    const W = 540, H = 250, m = { l: 46, r: 20, t: 18, b: 36 };
+    const pw = W - m.l - m.r, ph = H - m.t - m.b;
+    const maxY = 48;
+    const yOf = v => m.t + ph - (v / maxY) * ph;
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}` }, wrap);
+
+    [0, 10, 20, 30, 40].forEach(t => {
+      const y = yOf(t);
+      el("line", { x1: m.l, y1: y, x2: W - m.r, y2: y, stroke: "#1c2638", "stroke-width": 1 }, svg);
+      const tx = el("text", { x: m.l - 6, y: y + 4, fill: "#64748b", "font-size": 10.5, "text-anchor": "end", "font-family": "var(--mono)" }, svg);
+      tx.textContent = t + "%";
+    });
+    const ty = yOf(20);
+    el("line", { x1: m.l, y1: ty, x2: W - m.r, y2: ty, stroke: "#22d3ee", "stroke-width": 1.6, "stroke-dasharray": "6 4" }, svg);
+    const tl = el("text", { x: W - m.r - 4, y: ty - 5, fill: "#22d3ee", "font-size": 10.5, "text-anchor": "end", "font-weight": 700, "font-family": "var(--mono)" }, svg);
+    tl.textContent = "Mục tiêu 20.0%";
+
+    const gw = pw / items.length;
+    items.forEach(([name, pct], i) => {
+      const col = pct < 15 ? "#f43f5e" : pct > 30 ? "#ff9f1c" : "#34d399";
+      const bw = Math.min(54, gw * 0.62);
+      const bx = m.l + i * gw + (gw - bw) / 2;
+      const by = yOf(pct);
+      const bar = el("rect", { x: bx, y: by, width: bw, height: m.t + ph - by, rx: 5, fill: col, style: "cursor:pointer" }, svg);
+      bar.addEventListener("mouseenter", e => showTip(e, `Slot ${name}`, [
+        `Tỷ lệ thực tế: <strong>${pct.toFixed(2)}%</strong>`,
+        `So với chuẩn 20%: ${(pct - 20 >= 0 ? "+" : "") + (pct - 20).toFixed(2)}%`
+      ]));
+      bar.addEventListener("mousemove", moveTip);
+      bar.addEventListener("mouseleave", hideTip);
+      const vt = el("text", { x: bx + bw / 2, y: by - 6, fill: "#fff", "font-size": 11, "text-anchor": "middle", "font-family": "var(--mono)", "font-weight": 700 }, svg);
+      vt.textContent = pct.toFixed(1) + "%";
+      const lt = el("text", { x: bx + bw / 2, y: H - 14, fill: "#94a3b8", "font-size": 12, "text-anchor": "middle", "font-weight": 600 }, svg);
+      lt.textContent = name;
+    });
+  }
+
+  function updateFarmCalc() {
+    const kph = Number($("kphSlider").value);
+    const hasCobl = $("chkCobl").checked;
+    const hasGohan = $("chkGohan").checked;
+    const has236 = $("chkOpt236").checked;
+    const fixed = $("chkFixSkh").checked;
+
+    $("kphLabel").textContent = `${fmtInt(kph)} kills/h`;
+    ["pillCobl","pillGohan","pillOpt236","pillFixSkh"].forEach((pid, idx) => {
+      const on = [hasCobl, hasGohan, has236, fixed][idx];
+      $(pid).classList.toggle("on", on);
+    });
+
+    // Exact Mob.java:930 float formula (base 2.0 / 10000)
+    const rawTile = 2.0 * (hasCobl ? 1.5 : 1.0) * (hasGohan ? 1.5 : 1.0) * (has236 ? 1.2 : 1.0);
+    const effTile = fixed ? rawTile : Math.floor(rawTile);
+    const lossPct = rawTile > 0 ? ((rawTile - effTile) / rawTile) * 100 : 0;
+    const dropProb = effTile / 10000;
+    const killsPerSkh = 1 / dropProb;
+    const killsPerThd = killsPerSkh / 0.10; // 10% THD from mob SKH drop
+
+    // Coupon collector multiplier: exact ratio from sim_results.json (800594 / (5000*10*11.4167))
+    // Skewed = 16.0135 THD pieces; Uniform = 11.4167 THD pieces
+    const thdPiecesNeeded = fixed ? 11.4167 : 16.0135;
+    const hrsSkh = killsPerSkh / kph;
+    const hrsThdPiece = killsPerThd / kph;
+    const hrsFull5p = (killsPerThd * thdPiecesNeeded) / kph;
+
+    $("farmCalcOutput").innerHTML = `
+      <div class="stat-box"><div class="lbl">Tỷ lệ /10,000</div><div class="val" style="color:${fixed ? "var(--emerald)" : "var(--gold)"}">${effTile.toFixed(2)}</div><div class="sub">Gốc float: ${rawTile.toFixed(2)} (${lossPct > 0 ? `mất -${lossPct.toFixed(1)}%` : "0% mất"})</div></div>
+      <div class="stat-box"><div class="lbl">Giờ / 1 món THD</div><div class="val" style="color:var(--cyan)">${hrsThdPiece.toFixed(1)}h</div><div class="sub">1 SKH / ${hrsSkh.toFixed(2)}h</div></div>
+      <div class="stat-box"><div class="lbl">Giờ full 5p THD</div><div class="val" style="color:${fixed ? "var(--emerald)" : "#fda4af"}">${hrsFull5p.toFixed(1)}h</div><div class="sub">TB ${thdPiecesNeeded.toFixed(2)} món THD</div></div>
+    `;
+    const note = $("farmCalcNote");
+    if (fixed) {
+      note.className = "alert-note good";
+      note.innerHTML = `<strong>✓ Sau khi vá:</strong> Dùng xác suất float chính xác (<code>${rawTile.toFixed(2)}/10,000</code>) + phân bố đều 20%/slot → tiết kiệm gần <strong>~30%–40%</strong> giờ cày so với hiện tại!`;
+    } else {
+      note.className = "alert-note bad";
+      note.innerHTML = `<strong>⚠ Lỗi thực tế đang chạy:</strong> <code>Mob.java:930</code> ép <code>(int) ${rawTile.toFixed(2)} → ${effTile}</code>${lossPct > 0 ? ` (mất <strong>-${lossPct.toFixed(1)}%</strong>)` : ""}, kết hợp lệch slot <code>4.11×</code>. Cỏ 4 lá (<code>1634</code>) cũng bị <code>(int)(1*1.15)==1</code> → <strong>0% bonus!</strong>`;
+    }
+  }
+
+  function renderMobFarmTable() {
+    const rows = DATA.sim3.mob_farm_hours_isMapUpSKH;
+    $("mobFarmTable").innerHTML = `
+      <thead><tr>
+        <th>Cấu hình Buff</th><th class="num">Float</th><th class="num">(int) Trunc</th><th class="num">Mất %</th>
+        <th class="num">Giờ/SKH (2K/h)</th><th class="num">Giờ/1 THD (2K/h)</th><th class="num">Full 5p Skewed (2K/h)</th><th class="num">Full 5p Uniform (2K/h)</th>
+      </tr></thead>
+      <tbody>${rows.map(r => {
+        const k = r.hours_by_kill_rate["2000_kph"];
+        return `<tr>
+          <td><strong>${r.buff_config}</strong></td>
+          <td class="num">${r.tile_drop_float.toFixed(2)}</td>
+          <td class="num">${r.tile_drop_int_truncated}</td>
+          <td class="num ${r.truncation_loss_pct > 0 ? "ratio-bad" : "ratio-ok"}">${r.truncation_loss_pct.toFixed(1)}%</td>
+          <td class="num">${k.hrs_per_1_skh_drop.toFixed(2)}h</td>
+          <td class="num">${k.hrs_per_1_thd_piece.toFixed(2)}h</td>
+          <td class="num" style="color:#fda4af;font-weight:700">${k.hrs_full_5p_thd_actual_skewed.toFixed(1)}h</td>
+          <td class="num" style="color:var(--emerald);font-weight:700">${k.hrs_full_5p_thd_if_uniform.toFixed(1)}h</td>
+        </tr>`;
+      }).join("")}</tbody>`;
+  }
+
+  // ==================== WIRE EVENTS ====================
+  $("floorSlider").addEventListener("input", updateTowerSim);
+  $("buildSelect").addEventListener("change", updateTowerSim);
+  $("hpsSlider").addEventListener("input", updateTowerSim);
+  $("partySeg").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    $("partySeg").querySelectorAll("button").forEach(x => x.classList.remove("active"));
+    b.classList.add("active"); towerParty = b.dataset.party; updateTowerSim();
+  }));
+  $("timerSeg").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    $("timerSeg").querySelectorAll("button").forEach(x => x.classList.remove("active"));
+    b.classList.add("active"); towerTimer = Number(b.dataset.timer); updateTowerSim();
+  }));
+  $("hpScaleSeg").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    $("hpScaleSeg").querySelectorAll("button").forEach(x => x.classList.remove("active"));
+    b.classList.add("active"); hpScale = b.dataset.scale; renderBossHpChart();
+  }));
+  $("ttkScaleSeg").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    $("ttkScaleSeg").querySelectorAll("button").forEach(x => x.classList.remove("active"));
+    b.classList.add("active"); ttkScale = b.dataset.scale; renderTowerTtkChart();
+  }));
+  $("bossModeSeg").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    $("bossModeSeg").querySelectorAll("button").forEach(x => x.classList.remove("active"));
+    b.classList.add("active"); bossMode = b.dataset.mode; renderEndgameBosses();
+  }));
+
+  $("econMetricSeg").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    $("econMetricSeg").querySelectorAll("button").forEach(x => x.classList.remove("active"));
+    b.classList.add("active"); econMetric = b.dataset.metric; renderEconChart();
+  }));
+  $("econScaleSeg").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    $("econScaleSeg").querySelectorAll("button").forEach(x => x.classList.remove("active"));
+    b.classList.add("active"); econScale = b.dataset.scale; renderEconChart();
+  }));
+  $("toggleS3").addEventListener("change", e => {
+    showS3 = e.target.checked;
+    $("toggleS3Pill").classList.toggle("on", showS3);
+    $("legendS3").style.display = showS3 ? "inline-flex" : "none";
+    renderEconChart();
+  });
+  [["slGoldSink","lblGoldSink"],["slTvSink","lblTvSink"],["slGemSink","lblGemSink"],["slTlGold","lblTlGold"]].forEach(([sid, lid]) => {
+    $(sid).addEventListener("input", () => {
+      $(lid).textContent = Number($(sid).value).toFixed(2) + "×";
+      renderEconChart();
+    });
+  });
+  $("resetEconSliders").addEventListener("click", () => {
+    [["slGoldSink","lblGoldSink"],["slTvSink","lblTvSink"],["slGemSink","lblGemSink"],["slTlGold","lblTlGold"]].forEach(([sid, lid]) => {
+      $(sid).value = 1.0; $(lid).textContent = "1.00×";
+    });
+    renderEconChart();
+  });
+
+  $("skhFilterSeg").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    $("skhFilterSeg").querySelectorAll("button").forEach(x => x.classList.remove("active"));
+    b.classList.add("active"); skhGrp = b.dataset.grp; renderSkhChestChart();
+  }));
+  $("kphSlider").addEventListener("input", updateFarmCalc);
+  ["chkCobl","chkGohan","chkOpt236","chkFixSkh"].forEach(id => $(id).addEventListener("change", updateFarmCalc));
+
+  // Init all views
+  updateTowerSim();
+  renderBossHpChart();
+  renderTowerTtkChart();
+  renderEndgameBosses();
+  renderEconChart();
+  renderEconTables();
+  renderSkhChestChart();
+  renderSkewChart();
+  updateFarmCalc();
+  renderMobFarmTable();
+})();
+</script>
+</body>
+</html>

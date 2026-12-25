@@ -1,0 +1,2617 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NRO 2026 — Unified Research Hub Portal &amp; Knowledge Base</title>
+<style>
+  :root {
+    --bg: #080b11;
+    --bg-deep: #05070c;
+    --panel: #0e131c;
+    --card: #131a26;
+    --card-hover: #182233;
+    --surface: #1b2434;
+    --border: rgba(245, 185, 66, 0.16);
+    --border-strong: rgba(245, 185, 66, 0.36);
+    --border-soft: #222d40;
+    --text: #f1f5f9;
+    --text-muted: #94a3b8;
+    --text-dim: #64748b;
+    --gold: #f5b942;
+    --gold-bright: #ffd166;
+    --amber: #ff9f1c;
+    --cyan: #22d3ee;
+    --emerald: #34d399;
+    --violet: #a78bfa;
+    --rose: #f43f5e;
+    --sky: #38bdf8;
+    --orange: #fb923c;
+    --mono: 'Cascadia Code', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    --shadow: 0 14px 36px rgba(0, 0, 0, 0.48);
+    --shadow-sm: 0 6px 18px rgba(0, 0, 0, 0.32);
+    --radius: 14px;
+    --radius-sm: 10px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.52;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 68% 48% at 12% -6%, rgba(245, 185, 66, 0.13), transparent 62%),
+      radial-gradient(ellipse 52% 40% at 88% 2%, rgba(34, 211, 238, 0.09), transparent 60%),
+      radial-gradient(ellipse 45% 40% at 52% 102%, rgba(167, 139, 250, 0.07), transparent 62%);
+    z-index: 0;
+  }
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.03;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.4) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.4) 1px, transparent 1px);
+    background-size: 42px 42px;
+    z-index: 0;
+  }
+
+  /* === Research Portal Quick-Switcher Bar (Matches all 7 Studios) === */
+  .portal-switcher {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    height: 36px;
+    background: rgba(7, 10, 16, 0.94);
+    border-bottom: 1px solid rgba(245, 185, 66, 0.22);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  .portal-switcher-inner {
+    max-width: 1520px;
+    height: 100%;
+    margin: 0 auto;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+  }
+  .portal-switcher-inner::-webkit-scrollbar { display: none; }
+  .portal-switcher-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #f5b942;
+    padding-right: 10px;
+    margin-right: 4px;
+    border-right: 1px solid rgba(245, 185, 66, 0.24);
+    flex-shrink: 0;
+    user-select: none;
+  }
+  .portal-switcher-brand .ps-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #ffd166, #ff9f1c);
+    box-shadow: 0 0 8px rgba(255, 159, 28, 0.65);
+    flex-shrink: 0;
+  }
+  .portal-switcher a.ps-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    color: #9aa7bf;
+    text-decoration: none;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1;
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    flex-shrink: 0;
+  }
+  .portal-switcher a.ps-link:hover {
+    color: #f1f5fb;
+    background: rgba(245, 185, 66, 0.10);
+    border-color: rgba(245, 185, 66, 0.28);
+  }
+  .portal-switcher a.ps-link.active {
+    color: #161002;
+    background: linear-gradient(135deg, #ffd166, #f5b942);
+    border-color: rgba(255, 209, 102, 0.85);
+    box-shadow: 0 0 10px rgba(245, 185, 66, 0.35);
+    font-weight: 700;
+  }
+
+  /* Layout */
+  .app {
+    position: relative;
+    z-index: 1;
+    max-width: 1480px;
+    margin: 0 auto;
+    padding: 22px 20px 60px;
+  }
+
+  /* Buttons */
+  .btn {
+    cursor: pointer;
+    border: 1px solid var(--border-soft);
+    background: var(--surface);
+    color: var(--text);
+    padding: 9px 14px;
+    border-radius: 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    transition: all 0.16s ease;
+    font-family: inherit;
+    white-space: nowrap;
+  }
+  .btn:hover {
+    background: #233046;
+    border-color: var(--border-strong);
+    transform: translateY(-1px);
+  }
+  .btn-gold {
+    background: linear-gradient(135deg, #ffd166, #f5b942 60%, #ff9f1c);
+    color: #130e02;
+    border-color: rgba(255, 209, 102, 0.65);
+    box-shadow: 0 4px 16px rgba(245, 185, 66, 0.25);
+    font-weight: 700;
+  }
+  .btn-gold:hover {
+    filter: brightness(1.07);
+    color: #0b0801;
+    border-color: #ffe08a;
+  }
+  .btn-cyan {
+    background: rgba(34, 211, 238, 0.12);
+    border-color: rgba(34, 211, 238, 0.35);
+    color: #67e8f9;
+  }
+  .btn-cyan:hover {
+    background: rgba(34, 211, 238, 0.2);
+    border-color: var(--cyan);
+  }
+  .btn-sm { padding: 6px 10px; font-size: 11.5px; border-radius: 8px; }
+  .btn-xs { padding: 4px 8px; font-size: 11px; border-radius: 7px; }
+
+  /* Executive Hero */
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.72fr);
+    gap: 20px;
+    padding: 26px 28px;
+    margin-bottom: 18px;
+    border-radius: 18px;
+    background:
+      linear-gradient(135deg, rgba(19, 26, 38, 0.96), rgba(11, 16, 25, 0.97)),
+      var(--panel);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: "";
+    position: absolute;
+    top: -90px;
+    right: -60px;
+    width: 340px;
+    height: 340px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(245, 185, 66, 0.14), transparent 68%);
+    pointer-events: none;
+  }
+  .hero-main { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+  .hero-eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .badge-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    font-family: var(--mono);
+    border: 1px solid transparent;
+  }
+  .bp-gold { background: rgba(245, 185, 66, 0.14); border-color: rgba(245, 185, 66, 0.36); color: var(--gold-bright); }
+  .bp-emerald { background: rgba(52, 211, 153, 0.12); border-color: rgba(52, 211, 153, 0.32); color: var(--emerald); }
+  .bp-cyan { background: rgba(34, 211, 238, 0.12); border-color: rgba(34, 211, 238, 0.32); color: #67e8f9; }
+  .bp-rose { background: rgba(244, 63, 94, 0.13); border-color: rgba(244, 63, 94, 0.36); color: #fda4af; }
+  .bp-violet { background: rgba(167, 139, 250, 0.14); border-color: rgba(167, 139, 250, 0.35); color: #c4b5fd; }
+  .bp-amber { background: rgba(251, 146, 60, 0.14); border-color: rgba(251, 146, 60, 0.36); color: #fdba74; }
+  .bp-slate { background: rgba(148, 163, 184, 0.12); border-color: rgba(148, 163, 184, 0.25); color: #cbd5e1; }
+  .dot-live {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--emerald);
+    box-shadow: 0 0 8px var(--emerald);
+  }
+  .hero h1 {
+    font-size: clamp(24px, 2.7vw, 34px);
+    font-weight: 800;
+    line-height: 1.18;
+    letter-spacing: -0.02em;
+    color: #fff;
+  }
+  .hero h1 .gold-grad {
+    background: linear-gradient(95deg, #ffe294, #f5b942 52%, #ff9f1c);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .hero-desc {
+    color: var(--text-muted);
+    font-size: 13.8px;
+    max-width: 760px;
+  }
+  .hero-desc strong { color: #e2e8f0; }
+  .hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding-top: 2px;
+  }
+  .hero-visual {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+    background: rgba(8, 12, 20, 0.72);
+    border: 1px solid rgba(245, 185, 66, 0.18);
+    border-radius: 14px;
+    padding: 16px;
+  }
+  .emblem-wrap {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .emblem-svg {
+    width: 76px;
+    height: 76px;
+    flex-shrink: 0;
+    filter: drop-shadow(0 0 18px rgba(255, 159, 28, 0.35));
+  }
+  .emblem-meta h2 { font-size: 14px; font-weight: 700; color: var(--gold-bright); }
+  .emblem-meta p { font-size: 11.8px; color: var(--text-muted); margin-top: 2px; }
+  .guard-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .guard-item {
+    background: rgba(19, 26, 38, 0.9);
+    border: 1px solid var(--border-soft);
+    border-radius: 9px;
+    padding: 8px 10px;
+  }
+  .guard-item .g-k { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-dim); font-family: var(--mono); }
+  .guard-item .g-v { font-size: 12px; font-weight: 700; color: #f8fafc; margin-top: 2px; font-family: var(--mono); }
+  .guard-item .g-v.ok { color: var(--emerald); }
+  .guard-item .g-v.warn { color: var(--gold-bright); }
+
+  /* KPI Strip */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .kpi {
+    background: linear-gradient(180deg, rgba(19, 26, 38, 0.92), rgba(14, 19, 28, 0.96));
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius);
+    padding: 15px 16px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.16s ease, border-color 0.16s ease;
+  }
+  .kpi:hover { transform: translateY(-2px); border-color: rgba(245, 185, 66, 0.34); }
+  .kpi::after {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--accent, var(--gold));
+    opacity: 0.9;
+  }
+  .kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .kpi-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; }
+  .kpi-icon { font-size: 15px; opacity: 0.9; }
+  .kpi-value {
+    font-size: 27px;
+    font-weight: 800;
+    font-family: var(--mono);
+    margin: 5px 0 3px;
+    color: #fff;
+    letter-spacing: -0.02em;
+  }
+  .kpi-sub { font-size: 11.5px; color: var(--text-dim); line-height: 1.35; }
+  .kpi-sub b { color: var(--text-muted); font-weight: 600; }
+
+  /* Section Headers */
+  .section { margin-bottom: 28px; scroll-margin-top: 52px; }
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .section-title-group h2 {
+    font-size: 19px;
+    font-weight: 800;
+    color: #fff;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .section-title-group h2 .sec-num {
+    display: inline-grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-family: var(--mono);
+    background: rgba(245, 185, 66, 0.16);
+    border: 1px solid rgba(245, 185, 66, 0.36);
+    color: var(--gold-bright);
+  }
+  .section-title-group p { font-size: 12.6px; color: var(--text-muted); margin-top: 3px; }
+  .section-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+  /* 7 Studio Launcher Cards */
+  .studio-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .studio-card {
+    background: linear-gradient(160deg, rgba(20, 28, 41, 0.96), rgba(12, 17, 26, 0.98));
+    border: 1px solid var(--border-soft);
+    border-radius: 15px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+  .studio-card::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 3px;
+    background: var(--s-accent, var(--gold));
+    opacity: 0.85;
+  }
+  .studio-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--s-accent, var(--gold));
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45);
+  }
+  .studio-card.featured {
+    grid-column: span 2;
+    background:
+      radial-gradient(ellipse 65% 80% at 100% 0%, rgba(245, 185, 66, 0.11), transparent 60%),
+      linear-gradient(160deg, rgba(22, 31, 46, 0.98), rgba(12, 17, 26, 0.99));
+    border-color: rgba(245, 185, 66, 0.28);
+  }
+  .studio-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .studio-svg-box {
+    width: 58px;
+    height: 46px;
+    border-radius: 10px;
+    background: rgba(8, 12, 20, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .studio-badges { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
+  .studio-card h3 { font-size: 15.5px; font-weight: 700; color: #fff; line-height: 1.28; }
+  .studio-card p.s-desc { font-size: 12.4px; color: var(--text-muted); line-height: 1.48; flex: 1; }
+  .pill-row { display: flex; flex-wrap: wrap; gap: 5px; }
+  .m-pill {
+    font-family: var(--mono);
+    font-size: 10.6px;
+    padding: 3px 7px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #cbd5e1;
+  }
+  .studio-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px dashed rgba(255, 255, 255, 0.08);
+    margin-top: auto;
+  }
+  .studio-doc-ref {
+    font-size: 11px;
+    color: var(--text-dim);
+    text-decoration: none;
+    font-family: var(--mono);
+  }
+  .studio-doc-ref:hover { color: var(--gold-bright); text-decoration: underline; }
+
+  .legacy-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 12px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: rgba(14, 19, 28, 0.85);
+    border: 1px solid var(--border-soft);
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .legacy-links { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  /* Quick-Start Execution Wizard */
+  .wizard-shell {
+    background: linear-gradient(155deg, rgba(16, 22, 34, 0.96), rgba(11, 15, 23, 0.98));
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: var(--shadow);
+  }
+  .stepper {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+  .step-btn {
+    cursor: pointer;
+    text-align: left;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--card);
+    border: 1px solid var(--border-soft);
+    color: var(--text-muted);
+    transition: all 0.16s ease;
+    font-family: inherit;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .step-btn:hover { border-color: rgba(245, 185, 66, 0.32); color: #fff; }
+  .step-btn.active {
+    background: linear-gradient(135deg, rgba(245, 185, 66, 0.18), rgba(255, 159, 28, 0.08));
+    border-color: var(--gold);
+    color: #fff;
+  }
+  .step-btn.done { border-color: rgba(52, 211, 153, 0.42); }
+  .step-circle {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-weight: 800;
+    background: var(--surface);
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+  .step-btn.active .step-circle { background: var(--gold); color: #120d02; }
+  .step-btn.done .step-circle { background: rgba(52, 211, 153, 0.22); color: var(--emerald); }
+  .step-text strong { display: block; font-size: 12px; line-height: 1.2; }
+  .step-text span { display: block; font-size: 10.6px; color: var(--text-dim); margin-top: 2px; }
+
+  .wizard-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+    gap: 18px;
+    align-items: start;
+  }
+  .wizard-pane {
+    background: rgba(8, 12, 20, 0.65);
+    border: 1px solid var(--border-soft);
+    border-radius: 13px;
+    padding: 16px;
+  }
+  .wizard-pane h3 {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 4px;
+  }
+  .wizard-pane .w-sub { font-size: 12px; color: var(--text-muted); margin-bottom: 14px; }
+  .wiz-step-content { display: none; }
+  .wiz-step-content.active { display: block; animation: fadeIn 0.18s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  .choice-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .choice-grid.single { grid-template-columns: 1fr; }
+  .choice-card {
+    cursor: pointer;
+    text-align: left;
+    padding: 12px 13px;
+    border-radius: 11px;
+    background: var(--card);
+    border: 1px solid var(--border-soft);
+    color: var(--text);
+    transition: all 0.15s ease;
+    font-family: inherit;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .choice-card:hover { background: var(--card-hover); border-color: rgba(245, 185, 66, 0.35); }
+  .choice-card.selected {
+    background: linear-gradient(135deg, rgba(245, 185, 66, 0.16), rgba(255, 159, 28, 0.06));
+    border-color: var(--gold);
+    box-shadow: 0 0 0 1px rgba(245, 185, 66, 0.25) inset;
+  }
+  .choice-card .c-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .choice-card .c-title { font-size: 13px; font-weight: 700; color: #fff; }
+  .choice-card .c-tag { font-family: var(--mono); font-size: 10px; padding: 2px 6px; border-radius: 999px; background: rgba(255,255,255,0.08); color: var(--gold-bright); }
+  .choice-card .c-desc { font-size: 11.6px; color: var(--text-muted); }
+
+  .checklist { display: flex; flex-direction: column; gap: 8px; }
+  .chk-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 9px 11px;
+    border-radius: 9px;
+    background: var(--card);
+    border: 1px solid var(--border-soft);
+    cursor: pointer;
+    transition: border-color 0.14s ease;
+  }
+  .chk-row:hover { border-color: rgba(245, 185, 66, 0.35); }
+  .chk-row input { margin-top: 3px; accent-color: var(--gold); width: 15px; height: 15px; flex-shrink: 0; }
+  .chk-row span { font-size: 12.2px; color: #e2e8f0; }
+  .chk-row small { display: block; color: var(--text-dim); font-size: 11px; margin-top: 1px; }
+
+  .wiz-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-soft);
+  }
+
+  .readiness-bar {
+    height: 7px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+    margin: 8px 0 12px;
+  }
+  .readiness-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--gold), var(--emerald));
+    transition: width 0.25s ease;
+    width: 0%;
+  }
+
+  .result-box {
+    background: linear-gradient(155deg, rgba(19, 27, 40, 0.96), rgba(12, 18, 28, 0.98));
+    border: 1px solid rgba(245, 185, 66, 0.28);
+    border-radius: 13px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .result-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .result-header h3 { font-size: 15.5px; color: var(--gold-bright); }
+  .result-block {
+    background: rgba(8, 12, 20, 0.72);
+    border: 1px solid var(--border-soft);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .result-block .rb-label {
+    font-size: 10.5px;
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+  }
+  .res-links { display: flex; flex-wrap: wrap; gap: 6px; }
+  .res-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 9px;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border-soft);
+    color: #e2e8f0;
+    text-decoration: none;
+    font-size: 11.5px;
+    font-family: var(--mono);
+    transition: all 0.14s ease;
+  }
+  .res-link:hover { border-color: var(--gold); color: var(--gold-bright); }
+  .res-link.studio { background: rgba(245, 185, 66, 0.12); border-color: rgba(245, 185, 66, 0.35); color: var(--gold-bright); }
+  .approval-code {
+    background: #06090f;
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    border-radius: 9px;
+    padding: 10px 12px;
+    font-family: var(--mono);
+    font-size: 11.8px;
+    color: #a7f3d0;
+    line-height: 1.5;
+    word-break: break-word;
+  }
+
+  /* Knowledge-Base Catalog */
+  .kb-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    background: var(--panel);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius);
+    margin-bottom: 14px;
+  }
+  .kb-top-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .search-wrap {
+    position: relative;
+    flex: 1;
+    min-width: 260px;
+  }
+  .search-wrap input {
+    width: 100%;
+    background: #090d14;
+    border: 1px solid var(--border-soft);
+    border-radius: 10px;
+    color: #fff;
+    padding: 9px 36px 9px 36px;
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .search-wrap input:focus {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px rgba(245, 185, 66, 0.14);
+  }
+  .search-icon {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-dim);
+    pointer-events: none;
+    font-size: 14px;
+  }
+  .search-kbd {
+    position: absolute;
+    right: 9px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: var(--text-dim);
+    pointer-events: none;
+  }
+  .select-ctrl {
+    background: #090d14;
+    border: 1px solid var(--border-soft);
+    color: var(--text);
+    border-radius: 9px;
+    padding: 8px 11px;
+    font-size: 12.3px;
+    font-family: inherit;
+    cursor: pointer;
+    outline: none;
+  }
+  .select-ctrl:focus { border-color: var(--gold); }
+  .view-toggle {
+    display: inline-flex;
+    background: #090d14;
+    border: 1px solid var(--border-soft);
+    border-radius: 9px;
+    padding: 2px;
+  }
+  .vt-btn {
+    cursor: pointer;
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    padding: 6px 10px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    font-family: inherit;
+  }
+  .vt-btn.active { background: rgba(245, 185, 66, 0.18); color: var(--gold-bright); }
+
+  .cat-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .cpill {
+    cursor: pointer;
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border-soft);
+    background: var(--card);
+    color: var(--text-muted);
+    font-size: 11.8px;
+    font-weight: 600;
+    transition: all 0.14s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: inherit;
+  }
+  .cpill:hover { color: #fff; border-color: #3a4a66; }
+  .cpill.active {
+    background: rgba(245, 185, 66, 0.18);
+    border-color: var(--gold);
+    color: var(--gold-bright);
+  }
+  .cpill .c-cnt {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.08);
+  }
+  .kb-meta-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .kb-meta-bar strong { color: var(--gold-bright); font-family: var(--mono); }
+
+  /* Doc Cards Grid */
+  .kb-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 13px;
+  }
+  .doc-card {
+    background: var(--card);
+    border: 1px solid var(--border-soft);
+    border-radius: 13px;
+    padding: 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    position: relative;
+    transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  }
+  .doc-card:hover {
+    transform: translateY(-2px);
+    background: var(--card-hover);
+    border-color: rgba(245, 185, 66, 0.36);
+  }
+  .doc-card.is-sql { border-left: 3px solid var(--emerald); }
+  .doc-card.is-p0 { border-left: 3px solid var(--rose); }
+  .doc-card.is-alongside { border-style: dashed; border-color: rgba(167, 139, 250, 0.45); }
+  .doc-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .doc-code {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: rgba(245, 185, 66, 0.14);
+    color: var(--gold-bright);
+    border: 1px solid rgba(245, 185, 66, 0.28);
+  }
+  .doc-code.sql { background: rgba(52, 211, 153, 0.14); color: var(--emerald); border-color: rgba(52, 211, 153, 0.3); }
+  .doc-size { font-family: var(--mono); font-size: 10.6px; color: var(--text-dim); }
+  .doc-title { font-size: 14px; font-weight: 700; color: #fff; line-height: 1.32; }
+  .doc-file {
+    font-family: var(--mono);
+    font-size: 10.7px;
+    color: var(--cyan);
+    word-break: break-all;
+  }
+  .doc-summary { font-size: 12.1px; color: var(--text-muted); line-height: 1.46; flex: 1; }
+  .doc-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 9px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    margin-top: auto;
+  }
+  .doc-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  /* Doc card prototype style */
+  .doc-card.is-proto { border-left: 3px solid var(--cyan); }
+  .doc-code.proto { background: rgba(34, 211, 238, 0.14); color: #67e8f9; border-color: rgba(34, 211, 238, 0.3); }
+
+  /* Doc Table View */
+  .kb-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border-soft);
+    border-radius: 13px;
+    background: var(--panel);
+  }
+  table.kb-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.3px;
+    min-width: 920px;
+  }
+  table.kb-table th {
+    text-align: left;
+    padding: 10px 12px;
+    background: #0b1018;
+    color: var(--text-muted);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border-bottom: 1px solid var(--border-soft);
+    white-space: nowrap;
+  }
+  table.kb-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.045);
+    vertical-align: top;
+  }
+  table.kb-table tr:hover td { background: rgba(245, 185, 66, 0.04); }
+  table.kb-table td.mono { font-family: var(--mono); font-size: 11.4px; white-space: nowrap; }
+
+  .empty-state {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 36px 20px;
+    background: var(--panel);
+    border: 1px dashed var(--border-soft);
+    border-radius: 14px;
+    color: var(--text-muted);
+  }
+
+  /* Architecture Guardrails Band */
+  .arch-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 13px;
+  }
+  .arch-card {
+    background: var(--panel);
+    border: 1px solid var(--border-soft);
+    border-radius: 13px;
+    padding: 15px 16px;
+  }
+  .arch-card h3 { font-size: 13.5px; color: var(--gold-bright); margin-bottom: 6px; display: flex; align-items: center; gap: 7px; }
+  .arch-card p { font-size: 12.2px; color: var(--text-muted); line-height: 1.5; }
+  .arch-card code {
+    font-family: var(--mono);
+    font-size: 11px;
+    background: rgba(255,255,255,0.06);
+    padding: 1px 5px;
+    border-radius: 5px;
+    color: #e2e8f0;
+  }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    background: rgba(3, 5, 9, 0.78);
+    backdrop-filter: blur(5px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: min(680px, 100%);
+    max-height: 88vh;
+    overflow-y: auto;
+    background: linear-gradient(160deg, #141c2a, #0d131d);
+    border: 1px solid var(--border-strong);
+    border-radius: 16px;
+    padding: 22px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  }
+  .modal-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .modal-head h3 { font-size: 17px; color: #fff; margin-top: 6px; line-height: 1.3; }
+  .modal-close {
+    cursor: pointer;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid var(--border-soft);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+  .modal-close:hover { border-color: var(--gold); color: var(--gold-bright); }
+  .modal-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 9px;
+    margin: 12px 0;
+  }
+  .mg-box {
+    background: rgba(8, 12, 20, 0.72);
+    border: 1px solid var(--border-soft);
+    border-radius: 9px;
+    padding: 9px 10px;
+  }
+  .mg-box .k { font-size: 10px; color: var(--text-dim); text-transform: uppercase; font-family: var(--mono); }
+  .mg-box .v { font-size: 12.5px; color: #fff; font-weight: 700; font-family: var(--mono); margin-top: 2px; }
+  .modal-body p { font-size: 13px; color: #cbd5e1; line-height: 1.56; margin-bottom: 12px; }
+  .modal-foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-soft);
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 100;
+    background: #0f1724;
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    color: #a7f3d0;
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    box-shadow: var(--shadow);
+    opacity: 0;
+    transform: translateY(10px);
+    pointer-events: none;
+    transition: all 0.2s ease;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  footer {
+    margin-top: 32px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border-soft);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+  footer code { font-family: var(--mono); color: var(--text-muted); font-size: 11px; }
+
+  @media (max-width: 1220px) {
+    .studio-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .studio-card.featured { grid-column: span 2; }
+    .kb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .stepper { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 900px) {
+    .hero { grid-template-columns: 1fr; }
+    .wizard-grid { grid-template-columns: 1fr; }
+    .arch-grid { grid-template-columns: 1fr; }
+    .choice-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    .app { padding: 14px 12px 44px; }
+    .hero { padding: 18px; }
+    .studio-grid, .kb-grid, .kpi-grid, .stepper, .modal-grid { grid-template-columns: 1fr; }
+    .studio-card.featured { grid-column: span 1; }
+    .guard-list { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<nav class="portal-switcher" aria-label="NRO 2026 Research Portal Quick-Switcher">
+  <div class="portal-switcher-inner">
+    <span class="portal-switcher-brand"><span class="ps-dot"></span>NRO 2026 Suite</span>
+    <a class="ps-link active" href="research_hub_portal.html" aria-current="page"><span>🏛️</span><span>Portal Hub</span></a>
+    <a class="ps-link" href="feature_roadmap_studio.html"><span>🗺️</span><span>Roadmap Studio</span></a>
+    <a class="ps-link" href="economy_tower_balancer.html"><span>⚡</span><span>Economy &amp; Tower</span></a>
+    <a class="ps-link" href="combat_skh_dps_simulator.html"><span>⚔</span><span>Combat DPS</span></a>
+    <a class="ps-link" href="liveops_event_builder_studio.html"><span>📅</span><span>LiveOps Events</span></a>
+    <a class="ps-link" href="hotfix_security_command_center.html"><span>🛡️</span><span>Hotfix &amp; Security</span></a>
+    <a class="ps-link" href="world_map_boss_codex_atlas.html"><span>🌍</span><span>World Map &amp; Boss</span></a>
+    <a class="ps-link" href="admin_bi_telemetry_dashboard.html"><span>📊</span><span>Admin BI</span></a>
+  </div>
+</nav>
+
+<div class="app">
+  <!-- EXECUTIVE HERO -->
+  <header class="hero">
+    <div class="hero-main">
+      <div class="hero-eyebrow">
+        <span class="badge-pill bp-gold">★ NGỌC RỒNG ONLINE · SRCGAME</span>
+        <span class="badge-pill bp-emerald"><span class="dot-live"></span>READ-ONLY RESEARCH SUITE</span>
+        <span class="badge-pill bp-cyan">0 EXTERNAL CDN · UTF-8 NO BOM</span>
+        <span class="badge-pill bp-slate">25/12/2026</span>
+      </div>
+      <h1>Trung Tâm Nghiên Cứu Hợp Nhất<br><span class="gold-grad">NRO 2026 Research Hub Portal</span></h1>
+      <p class="hero-desc">
+        Điểm truy cập duy nhất cho toàn bộ gói nghiên cứu &amp; thiết kế <strong>Sprints 6–9</strong>:
+        <strong>26 tài liệu đặc tả &amp; kiểm toán</strong> (<code>00_</code>–<code>25_</code>),
+        <strong>6 bản SQL nháp đã kiểm chứng</strong> (<code>47</code> bảng mới, <code>0</code> xung đột ID),
+        <strong>6 script Python thực thi read-only</strong> (QA gates &amp; 3 mô phỏng),
+        và <strong>8 HTML Studios</strong> (7 chuyên sâu + 1 Hub Portal, offline 100%, không CDN).
+        Mọi thay đổi production đều chờ lệnh phê duyệt rõ ràng trước khi thực thi.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-gold" href="#wizard">🧭 Quick-Start Wizard (5 bước)</a>
+        <a class="btn" href="#studios">🚀 Mở 7 Studio Tương Tác</a>
+        <a class="btn" href="#catalog">📚 Kho Tài Liệu, SQL &amp; Python (42 mục)</a>
+        <a class="btn btn-cyan" href="../research/21_EXECUTIVE_DECISION_SUMMARY.md">⚡ Tóm Tắt Điều Hành (21_)</a>
+      </div>
+    </div>
+
+    <aside class="hero-visual" aria-label="Snapshot trạng thái kiểm chứng">
+      <div class="emblem-wrap">
+        <svg class="emblem-svg" viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ngọc Rồng 4 Sao Research Hub">
+          <defs>
+            <radialGradient id="dbOrb" cx="34%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="#fff0b3"/>
+              <stop offset="48%" stop-color="#ffaa22"/>
+              <stop offset="88%" stop-color="#b45309"/>
+              <stop offset="100%" stop-color="#6b2104"/>
+            </radialGradient>
+            <linearGradient id="dbRing" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#ffd166" stop-opacity="0.9"/>
+              <stop offset="50%" stop-color="#22d3ee" stop-opacity="0.55"/>
+              <stop offset="100%" stop-color="#f5b942" stop-opacity="0.8"/>
+            </linearGradient>
+          </defs>
+          <circle cx="40" cy="40" r="37" fill="none" stroke="url(#dbRing)" stroke-width="1.5" stroke-dasharray="5 4"/>
+          <circle cx="40" cy="40" r="30" fill="url(#dbOrb)" stroke="#ffd166" stroke-opacity="0.5" stroke-width="1"/>
+          <ellipse cx="30" cy="25" rx="9" ry="5" transform="rotate(-26 30 25)" fill="#ffffff" fill-opacity="0.34"/>
+          <polygon points="34,26 35.4,30 39.5,30 36.2,32.5 37.5,36.5 34,34 30.5,36.5 31.8,32.5 28.5,30 32.6,30" fill="#a81d1d"/>
+          <polygon points="48,29 49.4,33 53.5,33 50.2,35.5 51.5,39.5 48,37 44.5,39.5 45.8,35.5 42.5,33 46.6,33" fill="#a81d1d"/>
+          <polygon points="32,43 33.4,47 37.5,47 34.2,49.5 35.5,53.5 32,51 28.5,53.5 29.8,49.5 26.5,47 30.6,47" fill="#a81d1d"/>
+          <polygon points="46,45 47.4,49 51.5,49 48.2,51.5 49.5,55.5 46,53 42.5,55.5 43.8,51.5 40.5,49 44.6,49" fill="#a81d1d"/>
+        </svg>
+        <div class="emblem-meta">
+          <h2>Single Source of Truth</h2>
+          <p>Đồng bộ chéo tài liệu, SQL drafts, kiểm toán <code>file:line</code> và 7 studio mô phỏng.</p>
+        </div>
+      </div>
+      <div class="guard-list">
+        <div class="guard-item">
+          <div class="g-k">Client Mode</div>
+          <div class="g-v ok">Zero-Rebuild 100%</div>
+        </div>
+        <div class="guard-item">
+          <div class="g-k">Stats / Wire</div>
+          <div class="g-v warn">int-safe · byte ≤255</div>
+        </div>
+        <div class="guard-item">
+          <div class="g-k">Economy Spec</div>
+          <div class="g-v ok">S2b Calibrated</div>
+        </div>
+        <div class="guard-item">
+          <div class="g-k">posts.trangthai</div>
+          <div class="g-v warn">0=HIỆN · 1=ẨN</div>
+        </div>
+      </div>
+    </aside>
+  </header>
+
+  <!-- KPI STRIP -->
+  <section class="kpi-grid" aria-label="Chỉ số tổng quan bộ nghiên cứu">
+    <div class="kpi" style="--accent: var(--gold);">
+      <div class="kpi-top"><span class="kpi-label">Tài liệu 00–25</span><span class="kpi-icon">📄</span></div>
+      <div class="kpi-value">26</div>
+      <div class="kpi-sub"><b>26 Tài liệu 00–25</b> · đặc tả, kiểm toán &amp; UX/SEO · <code>sql_drafts/README.md</code></div>
+    </div>
+    <div class="kpi" style="--accent: var(--emerald);">
+      <div class="kpi-top"><span class="kpi-label">SQL Drafts</span><span class="kpi-icon">🗄️</span></div>
+      <div class="kpi-value">6</div>
+      <div class="kpi-sub"><b>6 SQL Drafts</b> · <b>47 bảng mới</b> · Phase 0 + S6–S9 · <code>147.0 KB</code></div>
+    </div>
+    <div class="kpi" style="--accent: var(--cyan);">
+      <div class="kpi-top"><span class="kpi-label">HTML Studios</span><span class="kpi-icon">🎛️</span></div>
+      <div class="kpi-value">8</div>
+      <div class="kpi-sub"><b>8 HTML Studios</b> · 7 chuyên sâu + Hub này (0 CDN, 0 BOM)</div>
+    </div>
+    <div class="kpi" style="--accent: var(--violet);">
+      <div class="kpi-top"><span class="kpi-label">Python Prototypes</span><span class="kpi-icon">🐍</span></div>
+      <div class="kpi-value">6</div>
+      <div class="kpi-sub"><b>6 Script Python thực thi</b> · 3 QA/TCP gates + 3 mô phỏng</div>
+    </div>
+    <div class="kpi" style="--accent: var(--rose);">
+      <div class="kpi-top"><span class="kpi-label">Bug đã xác minh</span><span class="kpi-icon">🛡️</span></div>
+      <div class="kpi-value">108+</div>
+      <div class="kpi-sub"><b>110 mục</b> định danh (40 TD · 30 SEC · 12 W12 · 11 PERF · 17 W8–14) · <b>0</b> chạm prod</div>
+    </div>
+  </section>
+
+  <!-- 7 STUDIO LAUNCHER CARDS -->
+  <section class="section" id="studios">
+    <div class="section-head">
+      <div class="section-title-group">
+        <h2><span class="sec-num">01</span> 7 Studio Tương Tác Chuyên Sâu</h2>
+        <p>Mỗi studio chạy độc lập offline (0 CDN), tích hợp sẵn thanh <code>.portal-switcher</code> để chuyển đổi 1 chạm giữa toàn bộ bộ công cụ.</p>
+      </div>
+      <div class="section-tools">
+        <span class="badge-pill bp-emerald">7/7 node --check OK</span>
+        <span class="badge-pill bp-gold">Dark Obsidian · Gold-Amber</span>
+      </div>
+    </div>
+
+    <div class="studio-grid">
+      <!-- Card 1: Featured Roadmap Studio -->
+      <article class="studio-card featured" style="--s-accent: var(--gold);">
+        <div class="studio-top">
+          <div class="studio-svg-box">
+            <svg width="42" height="32" viewBox="0 0 42 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M4 25 L13 15 L22 19 L31 8 L38 11" fill="none" stroke="#f5b942" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="4" cy="25" r="2.8" fill="#ffd166"/>
+              <circle cx="13" cy="15" r="2.8" fill="#22d3ee"/>
+              <circle cx="22" cy="19" r="2.8" fill="#a78bfa"/>
+              <circle cx="31" cy="8" r="3.2" fill="#34d399"/>
+              <circle cx="38" cy="11" r="2.5" fill="#ffd166"/>
+              <line x1="2" y1="29" x2="40" y2="29" stroke="#334155" stroke-width="1"/>
+            </svg>
+          </div>
+          <div class="studio-badges">
+            <span class="badge-pill bp-gold">STRATEGIC HUB</span>
+            <span class="badge-pill bp-slate">Sprints 6–9</span>
+          </div>
+        </div>
+        <h3>Feature Roadmap &amp; Live Rollout Studio</h3>
+        <p class="s-desc">Quản trị toàn bộ <strong>24 tính năng</strong> (<code>#1–#24</code>) qua <strong>18 cờ <code>FEATURE_*</code></strong>, bảng cấp phát ID độc quyền (<code>item 1901–1989</code>, <code>badges #10–40</code>, <code>task 36–46</code>), ma trận phụ thuộc Wave 1–12 và cảnh báo trần <code>writeByte 0–255</code>.</p>
+        <div class="pill-row">
+          <span class="m-pill">24 Features</span>
+          <span class="m-pill">18 FEATURE_* Flags</span>
+          <span class="m-pill">Reserved ID Matrix</span>
+          <span class="m-pill">85.8 KB</span>
+        </div>
+        <div class="studio-foot">
+          <a class="studio-doc-ref" href="../research/00_MASTER_FEATURE_ROADMAP_2026.md">📄 00_ · 21_</a>
+          <a class="btn btn-gold btn-sm" href="feature_roadmap_studio.html">Mở Studio →</a>
+        </div>
+      </article>
+
+      <!-- Card 2: Economy & Tower Balancer -->
+      <article class="studio-card" style="--s-accent: var(--emerald);">
+        <div class="studio-top">
+          <div class="studio-svg-box">
+            <svg width="42" height="32" viewBox="0 0 42 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <rect x="4" y="18" width="6" height="10" rx="1.5" fill="#34d399" fill-opacity="0.55"/>
+              <rect x="13" y="12" width="6" height="16" rx="1.5" fill="#34d399" fill-opacity="0.8"/>
+              <rect x="22" y="7" width="6" height="21" rx="1.5" fill="#f5b942"/>
+              <rect x="31" y="15" width="6" height="13" rx="1.5" fill="#22d3ee" fill-opacity="0.8"/>
+              <path d="M5 14 L16 9 L25 4 L35 11" fill="none" stroke="#ffd166" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="studio-badges">
+            <span class="badge-pill bp-emerald">ECONOMY</span>
+          </div>
+        </div>
+        <h3>Economy &amp; Endless Tower Balancer</h3>
+        <p class="s-desc">Mô phỏng lạm phát vàng/TV <code>457</code>, đường cong sink <code>S2b</code> (Chuyển Sinh 5–75B, Pet Evo 40/100/200 TV), Battle Pass 30 ngày &amp; Tháp Vô Tận 100 tầng (timer <code>240s</code>).</p>
+        <div class="pill-row">
+          <span class="m-pill">S2b Sink</span>
+          <span class="m-pill">100F · 240s</span>
+          <span class="m-pill">155.8 KB</span>
+        </div>
+        <div class="studio-foot">
+          <a class="studio-doc-ref" href="../research/02_ECONOMY_REBIRTH_PET2_SPEC.md">📄 01_ · 02_</a>
+          <a class="btn btn-sm" href="economy_tower_balancer.html">Mở →</a>
+        </div>
+      </article>
+
+      <!-- Card 3: Combat SKH DPS Simulator -->
+      <article class="studio-card" style="--s-accent: var(--orange);">
+        <div class="studio-top">
+          <div class="studio-svg-box">
+            <svg width="42" height="32" viewBox="0 0 42 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M7 25 L26 6 L31 4 L29 9 L10 28 Z" fill="#fb923c" fill-opacity="0.9"/>
+              <path d="M35 25 L16 6 L11 4 L13 9 L32 28 Z" fill="#f5b942" fill-opacity="0.75"/>
+              <circle cx="21" cy="16" r="4" fill="#fff0b3" fill-opacity="0.9"/>
+            </svg>
+          </div>
+          <div class="studio-badges">
+            <span class="badge-pill bp-amber">BALANCE</span>
+          </div>
+        </div>
+        <h3>Combat &amp; SKH DPS Simulator</h3>
+        <p class="s-desc">So sánh DPS Trái Đất / Namek / Xayda, phát hiện double-dip <code>MASENKO 33.09M/s</code>, mô phỏng PvP 1v1, nội tại 3 bậc &amp; Crafting 2.0 (BT4/Pha Lê Hóa).</p>
+        <div class="pill-row">
+          <span class="m-pill">3 Hành Tinh</span>
+          <span class="m-pill">SKH &amp; THD</span>
+          <span class="m-pill">59.0 KB</span>
+        </div>
+        <div class="studio-foot">
+          <a class="studio-doc-ref" href="../research/15_THREE_PLANETS_CLASS_SKILL_BALANCE_SPEC.md">📄 15_ · 18_</a>
+          <a class="btn btn-sm" href="combat_skh_dps_simulator.html">Mở →</a>
+        </div>
+      </article>
+
+      <!-- Card 4: LiveOps Event Builder Studio -->
+      <article class="studio-card" style="--s-accent: var(--violet);">
+        <div class="studio-top">
+          <div class="studio-svg-box">
+            <svg width="42" height="32" viewBox="0 0 42 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <rect x="5" y="6" width="32" height="22" rx="3" fill="none" stroke="#a78bfa" stroke-width="1.8"/>
+              <line x1="5" y1="12" x2="37" y2="12" stroke="#a78bfa" stroke-width="1.6"/>
+              <rect x="10" y="16" width="6" height="4" rx="1" fill="#ffd166"/>
+              <rect x="18" y="16" width="6" height="4" rx="1" fill="#22d3ee"/>
+              <rect x="26" y="16" width="6" height="4" rx="1" fill="#a78bfa"/>
+              <rect x="10" y="22" width="14" height="3.5" rx="1" fill="#34d399" fill-opacity="0.8"/>
+            </svg>
+          </div>
+          <div class="studio-badges">
+            <span class="badge-pill bp-violet">LIVEOPS</span>
+          </div>
+        </div>
+        <h3>LiveOps Event Builder Studio</h3>
+        <p class="s-desc">Thiết kế cấu hình Event Engine 2.0 (drop basis points <code>1..10000</code>), lịch vận hành 26 tuần (01–06/2027), 7 mini-event hàng tuần &amp; trình kiểm tra JSON an toàn.</p>
+        <div class="pill-row">
+          <span class="m-pill">26 Tuần</span>
+          <span class="m-pill">Event v2 JSON</span>
+          <span class="m-pill">135.4 KB</span>
+        </div>
+        <div class="studio-foot">
+          <a class="studio-doc-ref" href="../research/07_EVENT_ENGINE_2_AND_6MONTH_CALENDAR.md">📄 04_ · 07_</a>
+          <a class="btn btn-sm" href="liveops_event_builder_studio.html">Mở →</a>
+        </div>
+      </article>
+
+      <!-- Card 5: Hotfix & Security Command Center -->
+      <article class="studio-card" style="--s-accent: var(--rose);">
+        <div class="studio-top">
+          <div class="studio-svg-box">
+            <svg width="42" height="32" viewBox="0 0 42 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M21 3 L34 8 L32 20 C30 25 25 28 21 30 C17 28 12 25 10 20 L8 8 Z" fill="rgba(244,63,94,0.22)" stroke="#f43f5e" stroke-width="1.9" stroke-linejoin="round"/>
+              <path d="M16 16 L20 20 L27 12" fill="none" stroke="#ffd166" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="studio-badges">
+            <span class="badge-pill bp-rose">PHASE 0 · P0</span>
+          </div>
+        </div>
+        <h3>Hotfix &amp; Security Command Center</h3>
+        <p class="s-desc">Bảng điều phối vá khẩn Batch <code>0A–0D</code>: dupe Ký gửi, arbitrage <code>379/457</code>, <code>subvnd</code>, <code>ban=0→1</code>, <code>cmd 66</code>, lỗi diễn đàn, <code>Maintenance 0s</code>, <code>Mob:190</code> &amp; checklist QA.</p>
+        <div class="pill-row">
+          <span class="m-pill">Batch 0A–0D</span>
+          <span class="m-pill">110 Issues</span>
+          <span class="m-pill">Waves 8–14</span>
+        </div>
+        <div class="studio-foot">
+          <a class="studio-doc-ref" href="../research/10_PHASE0_CRITICAL_HOTFIX_PLAYBOOK.md">📄 06_ · 09_ · 10_</a>
+          <a class="btn btn-sm" href="hotfix_security_command_center.html">Mở →</a>
+        </div>
+      </article>
+
+      <!-- Card 6: World Map & Boss Codex Atlas -->
+      <article class="studio-card" style="--s-accent: var(--cyan);">
+        <div class="studio-top">
+          <div class="studio-svg-box">
+            <svg width="42" height="32" viewBox="0 0 42 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <circle cx="21" cy="16" r="12" fill="rgba(34,211,238,0.12)" stroke="#22d3ee" stroke-width="1.7"/>
+              <ellipse cx="21" cy="16" rx="5.5" ry="12" fill="none" stroke="#22d3ee" stroke-width="1.2" stroke-opacity="0.75"/>
+              <line x1="9" y1="16" x2="33" y2="16" stroke="#22d3ee" stroke-width="1.2" stroke-opacity="0.75"/>
+              <circle cx="26" cy="11" r="2.2" fill="#ffd166"/>
+              <circle cx="15" cy="20" r="2" fill="#f43f5e"/>
+            </svg>
+          </div>
+          <div class="studio-badges">
+            <span class="badge-pill bp-cyan">WORLD ATLAS</span>
+          </div>
+        </div>
+        <h3>World Map, Boss &amp; Codex Atlas</h3>
+        <p class="s-desc">Bản đồ tương tác lãnh địa Bang Chiến (<code>186–188</code>), Tháp Vô Tận (<code>167,169–173</code>), Boss Bang/World Boss (<code>-970..-992</code>), Smart Bots &amp; Sổ Sưu Tập Codex.</p>
+        <div class="pill-row">
+          <span class="m-pill">Map &amp; Tile</span>
+          <span class="m-pill">Boss AI V2</span>
+          <span class="m-pill">76.1 KB</span>
+        </div>
+        <div class="studio-foot">
+          <a class="studio-doc-ref" href="../research/05_COMPETITIVE_RETENTION_AND_CODEX_SPEC.md">📄 05_ · 17_ · 19_</a>
+          <a class="btn btn-sm" href="world_map_boss_codex_atlas.html">Mở →</a>
+        </div>
+      </article>
+
+      <!-- Card 7: Admin BI Telemetry Dashboard -->
+      <article class="studio-card" style="--s-accent: var(--sky);">
+        <div class="studio-top">
+          <div class="studio-svg-box">
+            <svg width="42" height="32" viewBox="0 0 42 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <rect x="4" y="5" width="34" height="22" rx="3" fill="rgba(56,189,248,0.12)" stroke="#38bdf8" stroke-width="1.6"/>
+              <path d="M9 21 L15 16 L21 18 L27 11 L33 13" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="27" cy="11" r="2.2" fill="#34d399"/>
+              <line x1="9" y1="24" x2="33" y2="24" stroke="#334155" stroke-width="1"/>
+            </svg>
+          </div>
+          <div class="studio-badges">
+            <span class="badge-pill bp-cyan">BI &amp; OPS</span>
+          </div>
+        </div>
+        <h3>Admin BI Telemetry Dashboard</h3>
+        <p class="s-desc">Bảng điều khiển chỉ số CCU, phễu Tân Thủ D1/D7/D30, cảnh báo kinh tế bất thường, webhook Discord/Telegram &amp; giám sát <code>100/500/1500 CCU</code>.</p>
+        <div class="pill-row">
+          <span class="m-pill">Retention BI</span>
+          <span class="m-pill">CCU / GC</span>
+          <span class="m-pill">96.0 KB</span>
+        </div>
+        <div class="studio-foot">
+          <a class="studio-doc-ref" href="../research/20_PLAYER_TELEMETRY_AND_ADMIN_BI_SPEC.md">📄 11_ · 14_ · 20_</a>
+          <a class="btn btn-sm" href="admin_bi_telemetry_dashboard.html">Mở →</a>
+        </div>
+      </article>
+    </div>
+
+    <div class="legacy-strip">
+      <span>🗺️ <strong>Mockup bản đồ có sẵn trước đó</strong> (giữ nguyên, không sửa đổi):</span>
+      <div class="legacy-links">
+        <a class="res-link" href="map_186_interactive_mockup.html">map_186_interactive_mockup.html</a>
+        <a class="res-link" href="new_maps_real_assets_interactive.html">new_maps_real_assets_interactive.html</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- QUICK-START EXECUTION WIZARD -->
+  <section class="section" id="wizard">
+    <div class="section-head">
+      <div class="section-title-group">
+        <h2><span class="sec-num">02</span> Quick-Start Execution Wizard — Hôm nay bạn muốn làm gì?</h2>
+        <p>Chọn mục tiêu theo 5 bước ngắn để nhận đúng <strong>tài liệu</strong> + <strong>HTML Studio</strong> + <strong>SQL Draft</strong> + <strong>câu lệnh duyệt mẫu</strong>.</p>
+      </div>
+      <div class="section-tools">
+        <span class="badge-pill bp-gold">Phím tắt: 1–5 chọn nhanh mục tiêu</span>
+      </div>
+    </div>
+
+    <div class="wizard-shell">
+      <div class="stepper" role="tablist" aria-label="Các bước Quick-Start Wizard">
+        <button type="button" class="step-btn active" data-step="1"><span class="step-circle">1</span><span class="step-text"><strong>Mục tiêu hôm nay</strong><span>5 kịch bản chính</span></span></button>
+        <button type="button" class="step-btn" data-step="2"><span class="step-circle">2</span><span class="step-text"><strong>Môi trường</strong><span>Dev / Prod / Review</span></span></button>
+        <button type="button" class="step-btn" data-step="3"><span class="step-circle">3</span><span class="step-text"><strong>Phạm vi Client</strong><span>Zero-Rebuild / FE</span></span></button>
+        <button type="button" class="step-btn" data-step="4"><span class="step-circle">4</span><span class="step-text"><strong>Kiểm tra an toàn</strong><span>Checklist trước chạy</span></span></button>
+        <button type="button" class="step-btn" data-step="5"><span class="step-circle">5</span><span class="step-text"><strong>Gói thực thi</strong><span>Doc + Studio + Lệnh duyệt</span></span></button>
+      </div>
+
+      <div class="wizard-grid">
+        <div class="wizard-pane">
+          <!-- Step 1 -->
+          <div class="wiz-step-content active" data-step-panel="1">
+            <h3>Bước 1: Chọn mục tiêu ưu tiên hôm nay</h3>
+            <p class="w-sub">Gợi ý: Nếu chưa vá Phase 0, hãy chọn <strong>Fix Bugs &amp; Security</strong> đầu tiên.</p>
+            <div class="choice-grid" id="goalChoices"></div>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="wiz-step-content" data-step-panel="2">
+            <h3>Bước 2: Chọn chế độ triển khai &amp; mức rủi ro</h3>
+            <p class="w-sub">Quyết định cách chạy kiểm thử, cửa sổ bảo trì và bước rollback bắt buộc.</p>
+            <div class="choice-grid single" id="envChoices"></div>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="wiz-step-content" data-step-panel="3">
+            <h3>Bước 3: Chọn phạm vi tương thích Client</h3>
+            <p class="w-sub">90%+ tính năng S6–S8 chạy <strong>Zero-Rebuild 100%</strong> với Unity &amp; J2ME hiện tại.</p>
+            <div class="choice-grid single" id="scopeChoices"></div>
+          </div>
+
+          <!-- Step 4 -->
+          <div class="wiz-step-content" data-step-panel="4">
+            <h3>Bước 4: Rà soát điều kiện tiên quyết (Pre-flight Checklist)</h3>
+            <p class="w-sub">Đánh dấu các bước đã sẵn sàng để cập nhật chỉ số an toàn trước khi duyệt.</p>
+            <div class="checklist" id="wizChecklist"></div>
+          </div>
+
+          <!-- Step 5 -->
+          <div class="wiz-step-content" data-step-panel="5">
+            <h3>Bước 5: Xác nhận &amp; sao chép lệnh duyệt</h3>
+            <p class="w-sub">Kế hoạch thực thi của bạn đã sẵn sàng ở khung bên phải. Bạn chỉ cần copy lệnh duyệt gửi lại cho Agent chính (Giai đoạn 2).</p>
+            <div class="result-block">
+              <div class="rb-label">Trình tự khuyến nghị</div>
+              <ol id="wizSequence" style="padding-left:18px;font-size:12.4px;color:#cbd5e1;display:flex;flex-direction:column;gap:6px;"></ol>
+            </div>
+          </div>
+
+          <div class="wiz-nav">
+            <button type="button" class="btn btn-sm" id="wizPrev">← Quay lại</button>
+            <span id="wizStepIndicator" style="font-family:var(--mono);font-size:11.5px;color:var(--text-dim);">Bước 1 / 5</span>
+            <button type="button" class="btn btn-gold btn-sm" id="wizNext">Tiếp theo →</button>
+          </div>
+        </div>
+
+        <!-- Live Execution Output Panel -->
+        <aside class="result-box" aria-live="polite">
+          <div class="result-header">
+            <div>
+              <span class="badge-pill bp-gold" id="resBadge">BƯỚC KHUYẾN NGHỊ</span>
+              <h3 id="resTitle" style="margin-top:6px;">Vá khẩn Phase 0: Bảo mật &amp; Kinh tế</h3>
+            </div>
+            <span class="badge-pill bp-emerald" id="resEta">1–2 ngày</span>
+          </div>
+
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--text-muted);">
+              <span>Mức sẵn sàng Pre-flight</span>
+              <span id="readinessLabel" style="font-family:var(--mono);color:var(--gold-bright);">0 / 4 mục (0%)</span>
+            </div>
+            <div class="readiness-bar"><div class="readiness-fill" id="readinessFill"></div></div>
+          </div>
+
+          <div class="result-block">
+            <div class="rb-label">HTML Studio mở ngay</div>
+            <div class="res-links" id="resStudioLinks"></div>
+          </div>
+
+          <div class="result-block">
+            <div class="rb-label">Tài liệu đặc tả / SQL draft tương ứng</div>
+            <div class="res-links" id="resDocLinks"></div>
+          </div>
+
+          <div class="result-block">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+              <div class="rb-label" style="margin:0;">Câu lệnh duyệt mẫu (Copy-Paste)</div>
+              <button type="button" class="btn btn-gold btn-xs" id="copyApprovalBtn">📋 Copy lệnh duyệt</button>
+            </div>
+            <div class="approval-code" id="resApproval"></div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- SEARCHABLE KNOWLEDGE-BASE CATALOG -->
+  <section class="section" id="catalog">
+    <div class="section-head">
+      <div class="section-title-group">
+        <h2><span class="sec-num">03</span> Kho Tri Thức Hợp Nhất — <code>00_–25_</code>, <code>sql_drafts/</code> &amp; <code>prototypes/</code></h2>
+        <p>Tìm kiếm tức thời theo mã số, tính năng, cờ <code>FEATURE_*</code>, tên bảng SQL, script Python hoặc nhóm chủ đề. Mở trực tiếp bằng link tương đối <code>../research/...</code>.</p>
+      </div>
+      <div class="section-tools">
+        <span class="badge-pill bp-cyan" id="catalogTotalBadge">42 mục</span>
+      </div>
+    </div>
+
+    <div class="kb-controls">
+      <div class="kb-top-row">
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="search" id="kbSearch" placeholder="Tìm theo tên, mã (00_–25_), SQL, Python (MASENKO, 457, S2b, writeByte, pre_deploy_gate, sim_...)" aria-label="Tìm kiếm tài liệu, SQL drafts và Python prototypes">
+          <span class="search-kbd">/</span>
+        </div>
+        <select class="select-ctrl" id="kbSort" aria-label="Sắp xếp danh sách">
+          <option value="order">Sắp xếp: Thứ tự mã số (00_ → SQL → PY)</option>
+          <option value="priority">Sắp xếp: Ưu tiên triển khai</option>
+          <option value="size_desc">Sắp xếp: Dung lượng lớn nhất</option>
+        </select>
+        <div class="view-toggle" role="group" aria-label="Chế độ hiển thị">
+          <button type="button" class="vt-btn active" data-view="grid">⊞ Lưới</button>
+          <button type="button" class="vt-btn" data-view="table">☰ Bảng</button>
+        </div>
+      </div>
+      <div class="cat-pills" id="catPills" role="tablist" aria-label="Lọc theo danh mục"></div>
+    </div>
+
+    <div class="kb-meta-bar">
+      <span>Hiển thị <strong id="shownCount">42</strong> / <strong id="totalCount">42</strong> tài liệu, SQL draft &amp; Python prototypes</span>
+      <button type="button" class="btn btn-xs" id="clearFiltersBtn" style="display:none;">✕ Xóa bộ lọc</button>
+    </div>
+
+    <div class="kb-grid" id="kbGrid"></div>
+    <div class="kb-table-wrap" id="kbTableWrap" style="display:none;">
+      <table class="kb-table">
+        <thead>
+          <tr>
+            <th>Mã</th>
+            <th>Tài liệu / Tệp</th>
+            <th>Danh mục</th>
+            <th>Sprint / Ưu tiên</th>
+            <th>Chỉ số chính</th>
+            <th>Dung lượng</th>
+            <th>Mở</th>
+          </tr>
+        </thead>
+        <tbody id="kbTableBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ARCHITECTURE GUARDRAILS -->
+  <section class="section" aria-label="Quyết định kiến trúc đã khóa">
+    <div class="section-head">
+      <div class="section-title-group">
+        <h2><span class="sec-num">04</span> 3 Quyết Định Kiến Trúc &amp; Chốt An Toàn Đã Khóa</h2>
+        <p>Tóm lược các quy tắc bắt buộc áp dụng xuyên suốt khi chuyển từ nghiên cứu sang thực thi code/SQL.</p>
+      </div>
+    </div>
+    <div class="arch-grid">
+      <div class="arch-card">
+        <h3>⚙️ Option A (<code>int</code>-safe) &amp; Wire <code>0–255</code></h3>
+        <p>Giữ nguyên giao thức <code>int ≤ 2.05B</code> cho Sprints 6–8 (không phá Unity/J2ME). Phát hiện <strong>18 call site</strong> gọi <code>writeByte(optionTemplate.id)</code> — tạm giữ trần <code>≤255</code>, tái dùng 3 placeholder chết sạch <code>39, 66, 172</code> thay vì ghi <code>256–259</code>.</p>
+      </div>
+      <div class="arch-card">
+        <h3>💎 Chuẩn Kinh Tế <code>S2b</code> &amp; <code>BT4 = 11</code></h3>
+        <p>Áp dụng <code>S2b</code>: Chuyển Sinh CS1–CS5 <code>5B/12B/25B/45B/75B</code> vàng, Pet Evo <code>40/100/200</code> TV (bỏ nháp cũ <code>520B</code>). Khai báo <code>ConstPlayer.HOP_THE_PORATA4 = 11</code> — tuyệt đối <strong>không dùng <code>10</code></strong> (đang là <code>HOP_THE_GOGETA</code>).</p>
+      </div>
+      <div class="arch-card">
+        <h3>📰 <code>posts.trangthai</code> &amp; Drift Sprint 5</h3>
+        <p>Theo <code>events_live.php:687-695</code>: <code>0 = HIỆN</code>, <code>1 = ẨN (Draft)</code>. Cả 5 bài nháp <code>#126–#130</code> đều đặt <code>trangthai = 1</code>. Trước go-live cần sửa 2 lỗi cú pháp <code>nro_dev_latest.sql</code> (<code>line 607</code> &amp; <code>post #109</code>) và chạy lại mục 3 <code>sprint5_expansion_all.sql</code>.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>© NRO 2026 Research Suite · <code>docs/mockups/research_hub_portal.html</code> · 100% Offline, 0 External CDN, UTF-8 No BOM</span>
+    <span>Phím tắt: <code>/</code> tìm tài liệu · <code>1–5</code> chọn mục tiêu Wizard · <code>Esc</code> đóng xem nhanh</span>
+  </footer>
+</div>
+
+<!-- DETAIL PREVIEW MODAL -->
+<div class="modal-backdrop" id="docModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <div id="modalBadges" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+        <h3 id="modalTitle">Chi tiết tài liệu</h3>
+      </div>
+      <button type="button" class="modal-close" id="modalClose" aria-label="Đóng">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="doc-file" id="modalPath" style="margin-bottom:10px;"></div>
+      <div class="modal-grid" id="modalStats"></div>
+      <p id="modalSummary"></p>
+      <div class="pill-row" id="modalPills" style="margin-bottom:12px;"></div>
+      <div class="result-block" id="modalStudioWrap" style="display:none;">
+        <div class="rb-label">Studio HTML đồng hành</div>
+        <div class="res-links" id="modalStudioLink"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-sm" id="modalCopyPath">📋 Copy đường dẫn</button>
+      <a class="btn btn-gold btn-sm" id="modalOpenFile" href="#">Mở tệp gốc →</a>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite">Đã sao chép!</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const CATEGORIES = [
+    'Tất cả',
+    'Chiến lược & Lộ trình',
+    'Hệ thống Game',
+    'Kinh tế & Cân bằng',
+    'Bảo mật & Audit',
+    'Hạ tầng & DevOps',
+    'FE & Protocol',
+    'SQL Drafts',
+    'Prototypes & Sims',
+    'Nội dung & Lore'
+  ];
+
+  const DOCS = [
+    {
+      code: '00_', title: 'Master Feature Roadmap 2026 (Sprints 6–9)',
+      file: '../research/00_MASTER_FEATURE_ROADMAP_2026.md',
+      category: 'Chiến lược & Lộ trình', sprint: 'S6–S9', priority: 1, sizeBytes: 24137, lines: 143,
+      summary: 'Single Source of Truth cho toàn bộ 21+ đặc tả, ma trận ưu tiên 20 hạng mục, bảng cấp phát ID độc quyền (0 xung đột) và tổng hợp blocker Phase 0.',
+      pills: ['20 Rank Items', 'ID Matrix', 'FEATURE_*', 'Zero-Rebuild'],
+      studio: { label: 'Feature Roadmap Studio', href: 'feature_roadmap_studio.html' }
+    },
+    {
+      code: '01_', title: 'Endgame: Tháp Vô Tận, Boss Bang, Bang Chiến & Siêu Hạng 2.0',
+      file: '../research/01_ENDGAME_CLAN_TOWER_PVP_SPEC.md',
+      category: 'Hệ thống Game', sprint: 'S8–S9', priority: 6, sizeBytes: 39901, lines: 423,
+      summary: 'Thiết kế Tháp Vô Tận 100 tầng (map 167, 169–173, timer 240s), 7 Boss Bang tuần (-980..-986), Bang Chiến 3 lãnh địa (186–188) và Rank mùa giải ELO.',
+      pills: ['100F · 240s', 'Clan War 186–188', 'ELO PvP', '7 Guild Boss'],
+      studio: { label: 'Economy & Tower Balancer', href: 'economy_tower_balancer.html' }
+    },
+    {
+      code: '02_', title: 'Kinh Tế, Chợ Đen Cuối Tuần, Chuyển Sinh & Đệ Tử 2.0',
+      file: '../research/02_ECONOMY_REBIRTH_PET2_SPEC.md',
+      category: 'Kinh tế & Cân bằng', sprint: 'S6–S9', priority: 4, sizeBytes: 32045, lines: 300,
+      summary: 'Mô hình sink chống lạm phát chuẩn S2b: vá tlGold, phí ký gửi động, Chợ Đen tiêu Hồng ngọc, Chuyển Sinh CS1–CS5 (5B–75B) và Đệ Tử 2.0 (BT4=11).',
+      pills: ['S2b Calibrated', 'CS1–CS5', 'Pet Evo 40/100/200', 'Black Market'],
+      studio: { label: 'Economy & Tower Balancer', href: 'economy_tower_balancer.html' }
+    },
+    {
+      code: '03_', title: 'Danh Mục Tài Nguyên Ẩn & Tính Năng Zero-Rebuild',
+      file: '../research/03_ZERO_REBUILD_HIDDEN_ASSETS_CATALOG.md',
+      category: 'Chiến lược & Lộ trình', sprint: 'S6', priority: 5, sizeBytes: 22857, lines: 179,
+      summary: 'Kiểm kê icon/effect/map/mob dư trong client & đĩa New/, mở rộng Radar từ 21→60+ thẻ, kích hoạt danh hiệu 10–11, 20–24 không cần rebuild client.',
+      pills: ['55/55 Icons x1+x4', '23 DataEffect', '13 Mob dư', 'Radar 60+'],
+      studio: { label: 'World Map & Boss Atlas', href: 'world_map_boss_codex_atlas.html' }
+    },
+    {
+      code: '04_', title: 'Web + LiveOps, Battle Pass 30 Ngày & Giao Thức cmd 120',
+      file: '../research/04_WEB_LIVEOPS_BATTLEPASS_PROTOCOL_SPEC.md',
+      category: 'FE & Protocol', sprint: 'S6–S7', priority: 5, sizeBytes: 49793, lines: 645,
+      summary: 'Đặc tả Battle Pass 30d (item 1835), Điểm danh 30d, Vòng quay Pity 50, Web Guild Hub, Boss Radar cache 10s, Webhook và đồng bộ cmd 120.',
+      pills: ['Battle Pass S1', 'Pity 50', 'Boss Radar 10s', 'Web Guild Hub'],
+      studio: { label: 'LiveOps Event Builder', href: 'liveops_event_builder_studio.html' }
+    },
+    {
+      code: '05_', title: 'Giữ Chân Cạnh Tranh, Sổ Sưu Tập Codex, Pity & Minigame',
+      file: '../research/05_COMPETITIVE_RETENTION_AND_CODEX_SPEC.md',
+      category: 'Hệ thống Game', sprint: 'S7–S8', priority: 7, sizeBytes: 47646, lines: 485,
+      summary: 'SKH Pity 15 & đổi mảnh 25:1 (item 1964), Codex sưu tập modular, World Boss liên khu (-988..-992), Comeback Boost, Trivia, Câu Cá & Tượng Đảo Kamê.',
+      pills: ['SKH Pity 15', 'Codex', 'WB -988..-992', 'Comeback Boost'],
+      studio: { label: 'World Map & Boss Atlas', href: 'world_map_boss_codex_atlas.html' }
+    },
+    {
+      code: '06_', title: 'Deep Bug, Overflow, Concurrency & Tech Debt Audit',
+      file: '../research/06_DEEP_BUG_AND_TECH_DEBT_AUDIT.md',
+      category: 'Bảo mật & Audit', sprint: 'Phase 0', priority: 2, sizeBytes: 45955, lines: 640,
+      summary: '40 lỗi mới (9C/12H/14M/5L): ChuyenHoa âm vàng, CheTaoTrangBiThienSu tái dùng đá vô hạn, thread leak, busy-wait Boss, CME ConsignShopManager, Zone item-dupe.',
+      pills: ['40 Bugs', '9 CRITICAL', '12 HIGH', 'Concurrency'],
+      isP0: true,
+      studio: { label: 'Hotfix & Security Center', href: 'hotfix_security_command_center.html' }
+    },
+    {
+      code: '07_', title: 'Event Engine 2.0 (Config-Driven) & Lịch LiveOps 6 Tháng',
+      file: '../research/07_EVENT_ENGINE_2_AND_6MONTH_CALENDAR.md',
+      category: 'Nội dung & Lore', sprint: 'S7', priority: 6, sizeBytes: 57521, lines: 535,
+      summary: 'Kiến trúc Event Engine 2.0 điều khiển bằng JSON/DB (basis points 1..10000), EventConfigValidator chặn 457/opt 30, 7 mini-event & lịch 26 tuần (01–06/2027).',
+      pills: ['26 Tuần', '1..10000 bp', 'Auto Posts', '7 Mini-Events'],
+      studio: { label: 'LiveOps Event Builder', href: 'liveops_event_builder_studio.html' }
+    },
+    {
+      code: '08_', title: 'Giao Thức cmd 120, Di Trú long Stats & Anti-Cheat Lõi',
+      file: '../research/08_PROTOCOL_CMD120_LONG_ANTICHEAT_SPEC.md',
+      category: 'FE & Protocol', sprint: 'S6 / S9+', priority: 4, sizeBytes: 28948, lines: 377,
+      summary: 'Mở rộng cmd 120 sub 4–7 (Oxy, BP, Tower, Heartbeat) + capBits, lộ trình Option A int-safe vs long stats, token-bucket & player_reward_inbox.',
+      pills: ['cmd 120 sub 4–7', 'Anti-Cheat', 'Token-Bucket', 'Option A int-safe'],
+      studio: { label: 'Feature Roadmap Studio', href: 'feature_roadmap_studio.html' }
+    },
+    {
+      code: '09_', title: 'Remaining Core Java & Web PHP Security Audit',
+      file: '../research/09_REMAINING_CORE_AND_WEB_SECURITY_AUDIT.md',
+      category: 'Bảo mật & Audit', sprint: 'Phase 0', priority: 2, sizeBytes: 47989, lines: 651,
+      summary: '30 lỗ hổng mới (8C/10H/8M/4L): tràn int GIFT_RUBY, cmd 66 path traversal, CHANGE_NAME thiếu isAdmin(), subvnd thiếu điều kiện, lỗi forum chặn 100% bài viết.',
+      pills: ['30 Sec Issues', '8 CRITICAL', 'PHP Forum Bug', 'cmd 66 LFI'],
+      isP0: true,
+      studio: { label: 'Hotfix & Security Center', href: 'hotfix_security_command_center.html' }
+    },
+    {
+      code: '10_', title: 'Phase 0 Critical Hotfix Playbook (Batch 0A–0D)',
+      file: '../research/10_PHASE0_CRITICAL_HOTFIX_PLAYBOOK.md',
+      category: 'Bảo mật & Audit', sprint: 'Phase 0', priority: 1, sizeBytes: 96673, lines: 2127,
+      summary: 'Sổ tay vá khẩn đầy đủ nhất (2.127 dòng) kèm patch Java/PHP/SQL cụ thể, kiểm thử hồi quy và kế hoạch rollback theo từng Batch 0A–0D trước khi mở S6–S8.',
+      pills: ['2.127 dòng', 'Patch Ready', 'Batch 0A–0D', 'Rollback Plan'],
+      isP0: true,
+      studio: { label: 'Hotfix & Security Center', href: 'hotfix_security_command_center.html' }
+    },
+    {
+      code: '11_', title: 'Kiểm Toán Hiệu Năng Java, JVM/GC & MySQL (100/500/1500 CCU)',
+      file: '../research/11_SERVER_PERFORMANCE_GC_MYSQL_AUDIT.md',
+      category: 'Hạ tầng & DevOps', sprint: 'S6', priority: 3, sizeBytes: 57377, lines: 539,
+      summary: '11 nút thắt hiệu năng (PERF-01..11): Mob.java:190 ghi DB đồng bộ mỗi đòn, Player:477 leak thread, rankings.php không LIMIT, 31/43 bảng thiếu secondary index.',
+      pills: ['PERF-01..11', '24 Indexes', '1500 CCU', 'HikariCP & GC'],
+      isP0: true,
+      studio: { label: 'Admin BI Dashboard', href: 'admin_bi_telemetry_dashboard.html' }
+    },
+    {
+      code: '12_', title: 'Phễu Tân Thủ, 7 Ngày, Sư Đồ & Chính Tuyến 36–45',
+      file: '../research/12_NEWBIE_ONBOARDING_QUEST_FUNNEL_SPEC.md',
+      category: 'Hệ thống Game', sprint: 'S7–S9', priority: 7, sizeBytes: 57813, lines: 454,
+      summary: 'Thiết kế Tân Thủ 7 Ngày (0 TV 457, opt 30), hệ thống Sư Đồ, hotfix NV 35 (ducvupro 164→163) & mở rộng cốt truyện Task 36–46 (53 dòng ducvupro 166–218).',
+      pills: ['Newbie 7D', 'Mentor', 'Task 36–46', 'item 1980–1983'],
+      studio: { label: 'Feature Roadmap Studio', href: 'feature_roadmap_studio.html' }
+    },
+    {
+      code: '13_', title: 'Cẩm Nang Triển Khai FE (Unity & J2ME) Sprints 6–9',
+      file: '../research/13_FE_UNITY_J2ME_IMPLEMENTATION_GUIDE.md',
+      category: 'FE & Protocol', sprint: 'S9+', priority: 9, sizeBytes: 36321, lines: 651,
+      summary: 'Hướng dẫn đồng bộ mã nguồn client-unity & client-j2me: Xmap 195–196, đọc cmd 120 sub 4–7, capBits, 3 ô Ma Giới (1961–1963) & lộ trình nâng writeShort.',
+      pills: ['Unity + J2ME', 'Xmap 195–196', 'capBits', 'writeShort Plan'],
+      studio: { label: 'Feature Roadmap Studio', href: 'feature_roadmap_studio.html' }
+    },
+    {
+      code: '14_', title: 'QA Automation, Deploy & Windows VPS DevOps Blueprint',
+      file: '../research/14_QA_AUTOMATION_AND_VPS_DEVOPS_BLUEPRINT.md',
+      category: 'Hạ tầng & DevOps', sprint: 'S6', priority: 3, sizeBytes: 91864, lines: 1635,
+      summary: '10 phát hiện F1–F10 (Maintenance tắt 0s, restart_server.bat, docker dump cũ, lộ mật khẩu backup) cùng script pre_deploy_gate.py, tcp_smoke_test.py & backup 3-2-1.',
+      pills: ['1.635 dòng', 'F1–F10', 'Backup 3-2-1', 'QA Gate'],
+      isP0: true,
+      studio: { label: 'Admin BI Dashboard', href: 'admin_bi_telemetry_dashboard.html' }
+    },
+    {
+      code: '15_', title: 'Cân Bằng 3 Hành Tinh: Kỹ Năng, SKH, Boss, PvP & Nội Tại',
+      file: '../research/15_THREE_PLANETS_CLASS_SKILL_BALANCE_SPEC.md',
+      category: 'Kinh tế & Cân bằng', sprint: 'S6–S7', priority: 5, sizeBytes: 42126, lines: 360,
+      summary: '9 lỗi cân bằng BAL-01..09: dedup bảng intrinsic 8× (208→26), bỏ refill 100% MP free (Service:1531), fix MASENKO double-dip 33.09M/s & thiết kế lại nội tại 3 bậc.',
+      pills: ['BAL-01..09', 'intrinsic 208→26', 'MASENKO Fix', 'PvP 1v1'],
+      studio: { label: 'Combat DPS Simulator', href: 'combat_skh_dps_simulator.html' }
+    },
+    {
+      code: '16_', title: 'Kiếm Tiền Đạo Đức, Mốc VIP Phi-P2W, GiftCode & Sổ Cái',
+      file: '../research/16_ETHICAL_MONETIZATION_VIP_GIFTING_SPEC.md',
+      category: 'Kinh tế & Cân bằng', sprint: 'S7–S8', priority: 6, sizeBytes: 60031, lines: 583,
+      summary: '15 phát hiện MON-01..15 (ToriBot xả 2.400–4.000 TV, GiftCode đảo ngược ngày, VIP reset 5/7), kiến trúc wallet_ledger append-only & VIP QoL 0 TV 457.',
+      pills: ['MON-01..15', 'wallet_ledger', 'VIP 0 TV 457', 'GiftCode Fix'],
+      studio: { label: 'Economy & Tower Balancer', href: 'economy_tower_balancer.html' }
+    },
+    {
+      code: '17_', title: 'Smart Bots ("Thế Giới Sống") & Boss AI Thế Hệ Mới',
+      file: '../research/17_SMART_BOTS_AND_NEXTGEN_BOSS_AI_SPEC.md',
+      category: 'Hệ thống Game', sprint: 'S8–S9', priority: 8, sizeBytes: 43820, lines: 327,
+      summary: 'Kiến trúc bot CCU auto-scale, Party-Fill chống exploit isBot, state machine Boss AI V2 (pha khiên, break THD 5p, telegraphs) hoàn toàn Zero-Rebuild.',
+      pills: ['CCU Auto-Scale', 'Anti-isBot', 'Boss AI V2', 'Zero-Rebuild'],
+      studio: { label: 'World Map & Boss Atlas', href: 'world_map_boss_codex_atlas.html' }
+    },
+    {
+      code: '18_', title: 'Bậc Thang Trang Bị Endgame, Crafting UX 2.0 & Options 0–255',
+      file: '../research/18_ENDGAME_GEAR_CRAFTING_AND_OPTIONS_SPEC.md',
+      category: 'Kinh tế & Cân bằng', sprint: 'S8', priority: 6, sizeBytes: 43648, lines: 341,
+      summary: 'Kiểm toán 256 options & 35 công thức combine: cảnh báo 18 call site writeByte 0–255 (dùng placeholder sạch 39/66/172), 4 lỗi BT4 & lệch tỉ lệ Pha Lê Hóa 10–20×.',
+      pills: ['writeByte ≤255', 'Slots 39/66/172', 'BT4 4 Bugs', 'Batch Pha Lê'],
+      studio: { label: 'Combat DPS Simulator', href: 'combat_skh_dps_simulator.html' }
+    },
+    {
+      code: '19_', title: 'Kiểm Toán Toàn Diện DB, Map, Shop, Skill & Kho New/',
+      file: '../research/19_FULL_DB_MAP_SHOP_SKILL_DATA_AUDIT.md',
+      category: 'Bảo mật & Audit', sprint: 'Phase 0', priority: 2, sizeBytes: 33421, lines: 294,
+      summary: 'Phát hiện arbitrage item 379 (5M→25M, +400% ROI), ShopService:980 case 77 quên trừ ngọc, 2 lỗi cú pháp SQL (dòng 607 & post #109), Bot.java:70 map 95 & 17 icon thiếu.',
+      pills: ['item 379 +400%', 'SQL Syntax Bug', 'case 77 Free', 'Bot map 95'],
+      isP0: true,
+      studio: { label: 'World Map & Boss Atlas', href: 'world_map_boss_codex_atlas.html' }
+    },
+    {
+      code: '20_', title: 'Telemetry Người Chơi, Rollup BI & Web Admin Analytics',
+      file: '../research/20_PLAYER_TELEMETRY_AND_ADMIN_BI_SPEC.md',
+      category: 'Hạ tầng & DevOps', sprint: 'S6', priority: 5, sizeBytes: 43318, lines: 768,
+      summary: 'Kiến trúc thu thập sự kiện nhẹ không chặn game loop, bảng rollup theo giờ/ngày, cảnh báo kinh tế bất thường và API chuẩn hóa cho Admin BI Dashboard.',
+      pills: ['768 dòng', 'Rollup BI', 'Economy Alerts', 'Admin API'],
+      studio: { label: 'Admin BI Dashboard', href: 'admin_bi_telemetry_dashboard.html' }
+    },
+    {
+      code: '21_', title: 'Tóm Tắt Điều Hành & Quyết Định Triển Khai (1–2 trang)',
+      file: '../research/21_EXECUTIVE_DECISION_SUMMARY.md',
+      category: 'Chiến lược & Lộ trình', sprint: 'Executive', priority: 1, sizeBytes: 7896, lines: 57,
+      summary: 'Bản quyết định cô đọng bằng tiếng Việt: Top 10 P0 hotfix kèm ROI, bảng so sánh Sprint 6–9, 3 quyết định kiến trúc đã chốt và các lệnh duyệt copy-paste.',
+      pills: ['Top 10 P0', 'Sprint 6–9 ROI', '3 Quyết định', 'Lệnh Duyệt'],
+      studio: { label: 'Feature Roadmap Studio', href: 'feature_roadmap_studio.html' }
+    },
+    {
+      code: '22_', title: 'Dragon Ball Lore, Dialogue, Event Copy & Item Flavor Pack',
+      file: '../research/22_DRAGON_BALL_LORE_EVENT_COPY_PACK.md',
+      category: 'Nội dung & Lore', sprint: 'S7–S9', priority: 8, sizeBytes: 64883, lines: 641,
+      summary: 'Bộ nội dung Việt hóa sẵn copy-paste: thoại Tháp 100F, 7 Boss Bang, 50+ câu chat Smart Bots tự nhiên, thoại Task 36–45, Battle Pass S1, Webhook JSON & mô tả item 1901–1989.',
+      pills: ['641 dòng', '50+ Bot Lines', 'Boss Dialogues', 'varchar-safe'],
+      studio: { label: 'LiveOps Event Builder', href: 'liveops_event_builder_studio.html' }
+    },
+    {
+      code: '23_', title: 'Kiến Trúc Đa Máy Chủ (S1+S2), Redis Pub/Sub & Runbook Gộp Server',
+      file: '../research/23_MULTI_CHANNEL_AND_DISASTER_SCALING_SPEC.md',
+      category: 'Hạ tầng & DevOps', sprint: 'S9+ / Scale', priority: 5, sizeBytes: 65931, lines: 723,
+      summary: 'Kiểm toán 16 singleton chặn mở rộng ngang (Client, ConsignShop TRUNCATE, clan.id không AUTO_INCREMENT, Maintenance 0s), thiết kế Redis Pub/Sub + Shared Login & Runbook gộp S2→S1.',
+      pills: ['16 Singletons', 'Redis Pub/Sub', 'Merge S2→S1', 'Cross-Server'],
+      studio: { label: 'Admin BI Dashboard', href: 'admin_bi_telemetry_dashboard.html' }
+    },
+    {
+      code: '24_', title: 'Khung Kiểm Thử Tự Động, Tái Hiện Exploit & Hồi Quy (43 Tests)',
+      file: '../research/24_EXPLOIT_REPRO_AND_UNIT_TEST_HARNESS_SPEC.md',
+      category: 'Bảo mật & Audit', sprint: 'Phase 0', priority: 2, sizeBytes: 53138, lines: 947,
+      summary: 'Blueprint 43 test case chạy 100% offline không cần client live: 28 Java (JT-01..28, JUnit 5/TestMain), 8 Python (PY-01..08), 7 PHP CLI (PH-01..07) + checklist CI/VPS PowerShell 5.1.',
+      pills: ['43 Tests', '28 Java JT', '8 Python PY', '7 PHP CLI'],
+      isP0: true,
+      studio: { label: 'Hotfix & Security Center', href: 'hotfix_security_command_center.html' }
+    },
+    {
+      code: '25_', title: 'Kiểm Toán UX, Mobile / iOS Safari, Hiệu Năng, A11y & SEO Web',
+      file: '../research/25_WEB_PORTAL_UX_SEO_MOBILE_AUDIT.md',
+      category: 'FE & Protocol', sprint: 'Phase 0 / Web', priority: 3, sizeBytes: 46085, lines: 598,
+      summary: '48 phát hiện (7 P0 / 20 P1 / 21 P2): logo GIF 6.78 MB above-the-fold, Admin cắt tiêu đề 75 ký tự (#123–#125), CSP chặn Google Fonts, trangthai vô hình, matkhau lệch PHPSESSID & 1/58 img lazy.',
+      pills: ['48 Findings', '7 P0 Web', 'GIF 6.78 MB', 'Title 75ch Bug'],
+      isP0: true,
+      studio: { label: 'Hotfix & Security Center', href: 'hotfix_security_command_center.html' }
+    },
+    {
+      code: 'SQL-DOC', title: 'README — Hướng Dẫn Áp Dụng, ID Matrix & Báo Cáo Kiểm Chứng',
+      file: '../research/sql_drafts/README.md',
+      category: 'SQL Drafts', sprint: 'Phase 0 / S6–S9', priority: 3, sizeBytes: 21007, lines: 121,
+      summary: 'Thứ tự áp dụng Staging→Prod (bắt đầu từ draft_phase0_db_repair.sql), ma trận chống xung đột ID/icon/effect, trần writeByte 0–255, posts.trangthai=1 (ẩn) & báo cáo verifier 6/6 PASS.',
+      pills: ['6/6 PASS', '47 New Tables', 'writeByte Safe', 'Rollback Guide'],
+      isSql: true,
+      studio: { label: 'Feature Roadmap Studio', href: 'feature_roadmap_studio.html' }
+    },
+    {
+      code: 'SQL-P0', title: 'draft_phase0_db_repair.sql (Vá DB Phase 0 trước Sprint 6)',
+      file: '../research/sql_drafts/draft_phase0_db_repair.sql',
+      category: 'SQL Drafts', sprint: 'Phase 0', priority: 1, sizeBytes: 16727, lines: 310,
+      summary: 'Idempotent non-destructive repair: vá live arbitrage item 379 (5M→25M), vô hiệu 5 dòng orphan tab 24/26, dedup intrinsic 8× có backup intrinsic_backup_20261225 & checklist sửa dump.',
+      pills: ['item 379 Fix', '5 Orphan Rows', 'intrinsic 208→26', 'Idempotent'],
+      isSql: true,
+      isP0: true,
+      studio: { label: 'Hotfix & Security Center', href: 'hotfix_security_command_center.html' }
+    },
+    {
+      code: 'SQL-S6', title: 'draft_sprint6_tower_battlepass.sql (16 bảng mới)',
+      file: '../research/sql_drafts/draft_sprint6_tower_battlepass.sql',
+      category: 'SQL Drafts', sprint: 'S6', priority: 4, sizeBytes: 31181, lines: 565,
+      summary: 'Backfill cờ web_event_state, player_reward_inbox, security_audit_logs, Battle Pass S1 (1835 + 1901–1920), Retention & Tháp Vô Tận (map 167, 169–173).',
+      pills: ['16 Bảng', '96 Seed Rows', 'post #126 (ẩn)', 'badges #10–24'],
+      isSql: true,
+      studio: { label: 'Economy & Tower Balancer', href: 'economy_tower_balancer.html' }
+    },
+    {
+      code: 'SQL-S7', title: 'draft_sprint7_clanwar_codex.sql (8 bảng mới)',
+      file: '../research/sql_drafts/draft_sprint7_clanwar_codex.sql',
+      category: 'SQL Drafts', sprint: 'S7', priority: 6, sizeBytes: 15245, lines: 292,
+      summary: 'Clan War & Guild Boss (clan_territory, clan_boss_state, draft map 186–188), Seasonal PvP ELO, Collection Codex modular & data_badges #25–27, #29.',
+      pills: ['8 Bảng', '16 Seed Rows', 'post #127 (ẩn)', 'map 186–188*'],
+      isSql: true,
+      studio: { label: 'World Map & Boss Atlas', href: 'world_map_boss_codex_atlas.html' }
+    },
+    {
+      code: 'SQL-S7B', title: 'draft_sprint7b_event_engine_v2.sql (8 bảng mới)',
+      file: '../research/sql_drafts/draft_sprint7b_event_engine_v2.sql',
+      category: 'SQL Drafts', sprint: 'S7B', priority: 6, sizeBytes: 18741, lines: 311,
+      summary: 'Event Engine 2.0 (8 bảng cấu hình JSON/bp), mẫu NOEL_2027_DRAFT, 3 cờ web_event_state, vật phẩm tách biệt 05_ (item 1964–1979, badges #30–34).',
+      pills: ['8 Bảng', '23 Seed Rows', 'post #129 (ẩn)', 'item 1964–1979'],
+      isSql: true,
+      studio: { label: 'LiveOps Event Builder', href: 'liveops_event_builder_studio.html' }
+    },
+    {
+      code: 'SQL-S8', title: 'draft_sprint8_rebirth_pet2.sql (4 bảng mới)',
+      file: '../research/sql_drafts/draft_sprint8_rebirth_pet2.sql',
+      category: 'SQL Drafts', sprint: 'S8', priority: 7, sizeBytes: 16041, lines: 246,
+      summary: 'Black Market (item 1921–1929), Ascension CS1–CS5 & Pet 2.0 chuẩn S2b (BT4=11). Đã xử lý an toàn trần writeByte 0–255 trên item_option_template.',
+      pills: ['4 Bảng', 'S2b Costs', 'post #128 (ẩn)', 'writeByte ≤255'],
+      isSql: true,
+      studio: { label: 'Economy & Tower Balancer', href: 'economy_tower_balancer.html' }
+    },
+    {
+      code: 'SQL-S9', title: 'draft_sprint9_perf_newbie_monetize.sql (11 bảng mới)',
+      file: '../research/sql_drafts/draft_sprint9_perf_newbie_monetize.sql',
+      category: 'SQL Drafts', sprint: 'S9', priority: 5, sizeBytes: 52579, lines: 745,
+      summary: '24 chỉ mục hiệu năng, dedup intrinsic 208→26 (+PK), Tân Thủ 7D, Sư Đồ, Task 36–45 (53 dòng), wallet_ledger, VIP phi-P2W (0 TV 457) & GiftCode DRAFT.',
+      pills: ['11 Bảng', '24 Indexes', 'post #130 (ẩn)', 'intrinsic 208→26'],
+      isSql: true,
+      studio: { label: 'Admin BI Dashboard', href: 'admin_bi_telemetry_dashboard.html' }
+    },
+    {
+      code: 'PY-DOC', title: 'prototypes/README.md — Hướng Dẫn 3 Script QA/Ops Read-Only',
+      file: '../research/prototypes/README.md',
+      category: 'Prototypes & Sims', sprint: 'QA / Ops', priority: 3, sizeBytes: 4899, lines: 63,
+      summary: 'Tài liệu chạy 3 công cụ Python 3.12 stdlib (pre_deploy_gate, verify_sql_dump_health, tcp_smoke_test_client) cùng bảng exit code CI/CD chuẩn Windows PowerShell 5.1.',
+      pills: ['Pure Stdlib', 'Read-Only', 'PS 5.1 Safe', 'Exit Codes'],
+      isProto: true,
+      studio: { label: 'Admin BI Dashboard', href: 'admin_bi_telemetry_dashboard.html' }
+    },
+    {
+      code: 'PY-GATE', title: 'pre_deploy_gate.py — Cổng QA Tĩnh Trước Deploy',
+      file: '../research/prototypes/pre_deploy_gate.py',
+      category: 'Prototypes & Sims', sprint: 'Phase 0 / CI', priority: 2, sizeBytes: 27963, lines: 789,
+      summary: 'Quét 734 file UTF-8/no-BOM, 608 file Java delimiters, event shadowing, 18-site writeByte ≤255, node --check 15/15 JS, parity tile 193/195/196, DataGame versions & redact secrets.',
+      pills: ['9 Checks', 'EXIT=0 WARN', '18 writeByte', 'Secret Redact'],
+      isProto: true,
+      isP0: true,
+      studio: { label: 'Hotfix & Security Center', href: 'hotfix_security_command_center.html' }
+    },
+    {
+      code: 'PY-SQL', title: 'verify_sql_dump_health.py — Kiểm Toán Dump & Draft SQL',
+      file: '../research/prototypes/verify_sql_dump_health.py',
+      category: 'Prototypes & Sims', sprint: 'Phase 0 / CI', priority: 2, sizeBytes: 24759, lines: 659,
+      summary: 'Xác thực sql/nro_dev_latest.sql, 17 scripts/*.sql và 6/6 draft SQL (--strict-drafts EXIT=0): bắt line 607, posts #109/#124, intrinsic 8×, arbitrage item 379 & utf8mb3/emoji.',
+      pills: ['6/6 Drafts OK', 'Full EXIT=1', 'item_shop Check', 'utf8mb3 Trap'],
+      isProto: true,
+      isP0: true,
+      studio: { label: 'Hotfix & Security Center', href: 'hotfix_security_command_center.html' }
+    },
+    {
+      code: 'PY-TCP', title: 'tcp_smoke_test_client.py — Headless NRO TCP Client',
+      file: '../research/prototypes/tcp_smoke_test_client.py',
+      category: 'Prototypes & Sims', sprint: 'QA / Live', priority: 3, sizeBytes: 20877, lines: 574,
+      summary: 'Khớp byte-for-byte MessageSendCollect.java (XOR curR/curW, 2B BE / 3B LE cho 7 extended cmds, cap 16,384 B). --self-test 7/7 PASS (gồm loopback TCP -27 → 120 sub 1-3).',
+      pills: ['7/7 Self-Test', 'XOR Rolling', 'cmd -27 & 120', 'Live Ready'],
+      isProto: true,
+      studio: { label: 'Admin BI Dashboard', href: 'admin_bi_telemetry_dashboard.html' }
+    },
+    {
+      code: 'GATE-RPT', title: 'PRE_DEPLOY_GATE_BASELINE_REPORT.md — Báo Cáo Baseline 25/12/2026',
+      file: '../research/prototypes/PRE_DEPLOY_GATE_BASELINE_REPORT.md',
+      category: 'Prototypes & Sims', sprint: 'Baseline', priority: 2, sizeBytes: 8530, lines: 74,
+      summary: 'Kết quả chạy thật trên d:\\Game\\SRCGAME: pre_deploy_gate WARN (0 FAIL), sql full FAIL=5 (kỳ vọng trước vá), --strict-drafts 6/6 PASS & tcp_smoke_test 7/7 PASSED.',
+      pills: ['25/12/2026', 'WARN=3 FAIL=0', '6/6 Draft OK', '7/7 TCP PASS'],
+      isProto: true,
+      studio: { label: 'Hotfix & Security Center', href: 'hotfix_security_command_center.html' }
+    },
+    {
+      code: 'SIM-DOC', title: 'simulations/README.md — Gói 3 Mô Phỏng Tái Lập (Seed 20261225)',
+      file: '../research/prototypes/simulations/README.md',
+      category: 'Prototypes & Sims', sprint: 'Simulations', priority: 4, sizeBytes: 7158, lines: 61,
+      summary: 'Tổng hợp kết quả khóa seed=20261225: Tháp F100 (204.5s vs 294.5s), kinh tế S2b (1.405x Gold / 1.874x TV), PvP one-shot 87.9%→0%, MASENKO 33.09M & World Boss calibrated 16.5–18.8m.',
+      pills: ['Seed 20261225', '3 JSON Outputs', 'S2b Validated', 'WB Calibrated'],
+      isProto: true,
+      studio: { label: 'Economy & Tower Balancer', href: 'economy_tower_balancer.html' }
+    },
+    {
+      code: 'SIM-ECO', title: 'sim_tower_economy_skh.py — Tháp F100, Kinh Tế 90d & SKH Monte-Carlo',
+      file: '../research/prototypes/simulations/sim_tower_economy_skh.py',
+      category: 'Prototypes & Sims', sprint: 'Simulations', priority: 4, sizeBytes: 47969, lines: 1042,
+      summary: 'Mô phỏng numpy Tháp Vô Tận F1–F100 + 4 Boss Endgame, 100 players × 90 ngày (S1/S2/S2b/S3) & Monte-Carlo N=20,000 SKH/THD (132.61 → 23.66 rương với pity 15).',
+      pills: ['numpy', 'N=20,000 MC', 'S1/S2/S2b/S3', 'sim_results.json'],
+      isProto: true,
+      studio: { label: 'Economy & Tower Balancer', href: 'economy_tower_balancer.html' }
+    },
+    {
+      code: 'SIM-BAL', title: 'sim_class_balance.py — PvE, 5 Boss, PvP 3×3 & Nội Tại 8×',
+      file: '../research/prototypes/simulations/sim_class_balance.py',
+      category: 'Prototypes & Sims', sprint: 'Simulations', priority: 4, sizeBytes: 43056, lines: 964,
+      summary: 'Stdlib Python mô phỏng PvE 300s, 5 Boss × 11 builds, PvP 3×3 × 4 mode (1,000 trận/cell): lộ bug MASENKO 33.09M/s & lãng phí 1,287.4M vàng/100 lượt roll intrinsic.',
+      pills: ['Pure Stdlib', 'PvP 1,000/cell', 'MASENKO 33.09M', '1,287M Waste'],
+      isProto: true,
+      studio: { label: 'Combat DPS Simulator', href: 'combat_skh_dps_simulator.html' }
+    },
+    {
+      code: 'SIM-WB', title: 'sim_guild_world_boss.py — 7 Boss Bang & World Boss Liên Khu',
+      file: '../research/prototypes/simulations/sim_guild_world_boss.py',
+      category: 'Prototypes & Sims', sprint: 'Simulations', priority: 5, sizeBytes: 44882, lines: 1019,
+      summary: 'Mô phỏng numpy 7 Boss Bang (-980..-986, 47B HP) & World Boss (-988..-992, 50/150/500 online): sửa spec 05_ từ 1.2–1.7m lên 16.5–18.8m (100% newbie đạt Tier 1+, 0 TV 457).',
+      pills: ['numpy', '7 Guild Boss', 'WB 50/150/500', '0 TV 457'],
+      isProto: true,
+      studio: { label: 'World Map & Boss Atlas', href: 'world_map_boss_codex_atlas.html' }
+    }
+  ];
+
+  const GOALS = [
+    {
+      id: 'fix', key: '1', icon: '🛡️', title: 'Fix Bugs & Security (Phase 0)',
+      tag: 'KHUYẾN NGHỊ #1', eta: '1.5–2 ngày', badge: 'BATCH 0A + 0B + 0C',
+      desc: 'Đóng toàn bộ lỗ hổng dupe 457/379, Ruby, subvnd, ban=0, diễn đàn, Maintenance 0s, Mob:190 & lỗi cú pháp SQL.',
+      studios: [
+        { label: 'Hotfix & Security Command Center', href: 'hotfix_security_command_center.html' },
+        { label: 'Admin BI Dashboard', href: 'admin_bi_telemetry_dashboard.html' }
+      ],
+      docs: [
+        { label: '10_ Hotfix Playbook', href: '../research/10_PHASE0_CRITICAL_HOTFIX_PLAYBOOK.md' },
+        { label: '06_ Tech Debt (40)', href: '../research/06_DEEP_BUG_AND_TECH_DEBT_AUDIT.md' },
+        { label: '09_ Web & Core Sec (30)', href: '../research/09_REMAINING_CORE_AND_WEB_SECURITY_AUDIT.md' },
+        { label: '19_ DB/Shop Audit', href: '../research/19_FULL_DB_MAP_SHOP_SKILL_DATA_AUDIT.md' }
+      ],
+      approvalBase: 'Duyệt Batch 0A+0B theo 10_PHASE0_CRITICAL_HOTFIX_PLAYBOOK.md (vá Ký gửi, 457/379, Ruby/subvnd, ban=1, cmd 66, Trade, ConsignShopManager, Maintenance 0s, Mob:190, Player:477)',
+      steps: [
+        'Mở Hotfix & Security Command Center để rà danh sách patch Batch 0A–0B.',
+        'Sao lưu DB gốc và sửa 2 lỗi cú pháp trong nro_dev_latest.sql (dòng 607 & post #109).',
+        'Áp dụng patch Java/PHP cho các lỗi dupe, auth, forum & thread leak.',
+        'Chạy compile/smoke test rồi mới sang Batch 0C (balance & intrinsic dedup).'
+      ]
+    },
+    {
+      id: 'devops', key: '2', icon: '⚙️', title: 'Deploy QA & VPS DevOps',
+      tag: 'INFRA & PERF', eta: '0.5–1 ngày', badge: 'QA AUTOMATION',
+      desc: 'Thiết lập cổng kiểm thử tự động, backup 3-2-1 an toàn mật khẩu, watchdog & 24 index hiệu năng MySQL.',
+      studios: [
+        { label: 'Admin BI Telemetry Dashboard', href: 'admin_bi_telemetry_dashboard.html' },
+        { label: 'Hotfix & Security Center', href: 'hotfix_security_command_center.html' }
+      ],
+      docs: [
+        { label: '14_ QA & DevOps Blueprint', href: '../research/14_QA_AUTOMATION_AND_VPS_DEVOPS_BLUEPRINT.md' },
+        { label: '11_ Perf & MySQL Audit', href: '../research/11_SERVER_PERFORMANCE_GC_MYSQL_AUDIT.md' },
+        { label: '20_ Telemetry & BI Spec', href: '../research/20_PLAYER_TELEMETRY_AND_ADMIN_BI_SPEC.md' },
+        { label: 'draft_sprint9 (24 idx)', href: '../research/sql_drafts/draft_sprint9_perf_newbie_monetize.sql' }
+      ],
+      approvalBase: 'Duyệt triển khai QA/DevOps theo 14_ (pre_deploy_gate.py, tcp_smoke_test.py, auto_backup_nro.ps1 3-2-1, watchdog_nro.ps1) và 24 chỉ mục hiệu năng từ 11_',
+      steps: [
+        'Sửa Maintenance.java:32-37 & tách AutoMaintenance khỏi PanelQuanLy.',
+        'Triển khai auto_backup_nro.ps1 (3-2-1, bỏ lộ -p$DbPassword) & watchdog_nro.ps1.',
+        'Áp dụng 24 chỉ mục INFORMATION_SCHEMA-guarded & kiểm tra EXPLAIN rankings.php.',
+        'Chạy pre_deploy_gate.py + tcp_smoke_test.py trên staging trước mỗi lần restart.'
+      ]
+    },
+    {
+      id: 'sprint6', key: '3', icon: '🚀', title: 'Launch Sprint 6 (Zero-Rebuild)',
+      tag: 'QUICK WIN ROI', eta: '3–5 ngày', badge: 'SPRINT 6 GO-LIVE',
+      desc: 'Bật player_reward_inbox, Battle Pass 30d (1835), Tháp Vô Tận 100F (240s), Chợ Đen & Boss Radar sau cờ FEATURE_*.',
+      studios: [
+        { label: 'Feature Roadmap Studio', href: 'feature_roadmap_studio.html' },
+        { label: 'Economy & Tower Balancer', href: 'economy_tower_balancer.html' }
+      ],
+      docs: [
+        { label: '00_ Master Roadmap', href: '../research/00_MASTER_FEATURE_ROADMAP_2026.md' },
+        { label: '21_ Executive Summary', href: '../research/21_EXECUTIVE_DECISION_SUMMARY.md' },
+        { label: 'draft_sprint6.sql', href: '../research/sql_drafts/draft_sprint6_tower_battlepass.sql' },
+        { label: 'sql_drafts/README.md', href: '../research/sql_drafts/README.md' }
+      ],
+      approvalBase: 'Duyệt Sprint 6: player_reward_inbox + Battle Pass 30d (item 1835) + Tháp Vô Tận 100 tầng (timer 240s, map 167/169-173) + Chợ Đen Cuối Tuần + Boss Radar & Ops Webhook',
+      steps: [
+        'Xác nhận đã đóng Batch 0A+0B và chạy lại mục 3 scripts/sprint5_expansion_all.sql.',
+        'Chạy draft_sprint6_tower_battlepass.sql trên Staging (giữ post #126 trangthai=1).',
+        'Rà 18 cờ FEATURE_* mặc định false trong Feature Roadmap Studio.',
+        'Bật thử từng cờ theo thứ tự: Boss Radar → Chợ Đen → Battle Pass → Tháp Vô Tận.'
+      ]
+    },
+    {
+      id: 'balance', key: '4', icon: '⚖️', title: 'Balance SKH & Economy',
+      tag: 'META & SINK', eta: '1–2 ngày', badge: 'BALANCE PATCH',
+      desc: 'Sửa MASENKO double-dip, bỏ MP refill free, dedup intrinsic 208→26, khóa trần writeByte ≤255 & tinh chỉnh sink S2b.',
+      studios: [
+        { label: 'Combat & SKH DPS Simulator', href: 'combat_skh_dps_simulator.html' },
+        { label: 'Economy & Tower Balancer', href: 'economy_tower_balancer.html' }
+      ],
+      docs: [
+        { label: '15_ 3-Planet Balance', href: '../research/15_THREE_PLANETS_CLASS_SKILL_BALANCE_SPEC.md' },
+        { label: '18_ Gear & Options 0–255', href: '../research/18_ENDGAME_GEAR_CRAFTING_AND_OPTIONS_SPEC.md' },
+        { label: '02_ Economy S2b Spec', href: '../research/02_ECONOMY_REBIRTH_PET2_SPEC.md' },
+        { label: 'draft_sprint8.sql', href: '../research/sql_drafts/draft_sprint8_rebirth_pet2.sql' }
+      ],
+      approvalBase: 'Duyệt Balance Patch theo 15_ & 18_: dedup intrinsic 208→26 (+PK), vá MASENKO double-dip & Service:1531 MP refill, khóa BT4/Pha Lê Hóa & dùng opt 39/66/172 (<=255) thay 256–259',
+      steps: [
+        'Mô phỏng lại DPS 3 hành tinh trong Combat DPS Simulator sau khi bỏ double-dip.',
+        'Kiểm tra đường cong sink Chuyển Sinh CS1–CS5 & Pet Evo chuẩn S2b.',
+        'Đảm bảo mọi item_option_template active có ID <= 255 (tái dùng 39, 66, 172).',
+        'Sao lưu intrinsic_backup_20261225 trước khi dedup 208→26.'
+      ]
+    },
+    {
+      id: 'liveops', key: '5', icon: '📅', title: 'Plan LiveOps & Content',
+      tag: 'SPRINT 7–7B', eta: '2–3 ngày', badge: 'EVENTS & LORE',
+      desc: 'Lên lịch 26 tuần Event Engine 2.0, 7 mini-event, Newbie 7D, VIP sạch (0 TV 457), thoại NPC & bài đăng tự động.',
+      studios: [
+        { label: 'LiveOps Event Builder Studio', href: 'liveops_event_builder_studio.html' },
+        { label: 'World Map & Boss Atlas', href: 'world_map_boss_codex_atlas.html' }
+      ],
+      docs: [
+        { label: '07_ Event Engine 2.0', href: '../research/07_EVENT_ENGINE_2_AND_6MONTH_CALENDAR.md' },
+        { label: '16_ Ethical VIP & GiftCode', href: '../research/16_ETHICAL_MONETIZATION_VIP_GIFTING_SPEC.md' },
+        { label: '22_ Lore & Event Copy Pack', href: '../research/22_DRAGON_BALL_LORE_EVENT_COPY_PACK.md' },
+        { label: 'draft_sprint7b.sql', href: '../research/sql_drafts/draft_sprint7b_event_engine_v2.sql' }
+      ],
+      approvalBase: 'Duyệt kế hoạch LiveOps Sprint 7/7B theo 07_ & 16_: Event Engine 2.0 (bp 1..10000, chặn 457), 7 mini-event tuần, VIP Milestones 0 TV 457 & GiftCode Campaign DRAFT',
+      steps: [
+        'Cấu hình & kiểm tra JSON mẫu NOEL_2027_DRAFT trong LiveOps Event Builder Studio.',
+        'Xác nhận EventConfigValidator chặn 457 rơi từ quái thường & khóa opt 30.',
+        'Lấy lời thoại Việt hóa sẵn từ 22_DRAGON_BALL_LORE_EVENT_COPY_PACK.md.',
+        'Chỉ đổi posts.trangthai từ 1 → 0 đúng thời điểm mở sự kiện.'
+      ]
+    }
+  ];
+
+  const ENVS = [
+    { id: 'staging', title: 'Staging / Local Test', tag: 'AN TOÀN', desc: 'Áp dụng thử SQL drafts, chạy smoke test & kiểm chứng chỉ số trước khi chạm production.' },
+    { id: 'prod', title: 'Production Maintenance Window', tag: 'CAO CẤP', desc: 'Bắt buộc backup 3-2-1, thông báo bảo trì, bật từng cờ FEATURE_* riêng lẻ và có kế hoạch rollback.' },
+    { id: 'review', title: 'Review / Design Only', tag: 'READ-ONLY', desc: 'Chỉ mở HTML Studio & đối chiếu spec với đội ngũ, chưa sửa code hoặc DB.' }
+  ];
+
+  const SCOPES = [
+    { id: 'zero', title: 'Zero-Rebuild 100% (Khuyến nghị)', tag: 'NO FE UPDATE', desc: 'Giữ nguyên Unity e4b0f75c3 & J2ME 6a6a2bf6b; chỉ sửa Java BE, Web PHP & DB.' },
+    { id: 'beweb', title: 'BE + Web PHP + Ops', tag: 'FULL SERVER', desc: 'Đồng bộ thêm trang diễn đàn, BXH LIMIT, Guild Hub, Boss Radar & Webhook.' },
+    { id: 'fe', title: 'BE + Đồng bộ FE (Unity / J2ME)', tag: 'SPRINT 9+', desc: 'Mở rộng cmd 120 sub 4–7, Xmap 195–196 & chuẩn bị nâng writeByte → writeShort.' }
+  ];
+
+  const CHECKLIST_ITEMS = [
+    { id: 'chk_backup', label: 'Đã sao lưu đầy đủ DB gốc (mysqldump --single-transaction)', sub: 'Điều kiện bắt buộc trước khi sửa dữ liệu hoặc import SQL draft.' },
+    { id: 'chk_s5', label: 'Đã đồng bộ drift Sprint 5 & sửa 2 lỗi cú pháp nro_dev_latest.sql', sub: 'Khôi phục 26 item S5, sửa line 607 & post #109, copy tile 193/195/196 sang New/.' },
+    { id: 'chk_flags', label: 'Xác nhận cờ FEATURE_* mặc định false & posts #126–#130 trangthai=1', sub: 'Đảm bảo triển khai an toàn không lộ nội dung nháp trước giờ mở.' },
+    { id: 'chk_wire', label: 'Tuân thủ Option A (int-safe), S2b & trần writeByte option ≤ 255', sub: 'Không cấp phát opt 256–259 cho client cũ; giữ HOP_THE_PORATA4 = 11.' }
+  ];
+
+  const state = {
+    step: 1,
+    goalId: 'fix',
+    envId: 'staging',
+    scopeId: 'zero',
+    checks: { chk_backup: false, chk_s5: false, chk_flags: false, chk_wire: false },
+    category: 'Tất cả',
+    search: '',
+    sort: 'order',
+    view: 'grid'
+  };
+
+  function el(tag, attrs, children) {
+    const node = document.createElement(tag);
+    if (attrs) {
+      Object.entries(attrs).forEach(([k, v]) => {
+        if (k === 'class') node.className = v;
+        else if (k === 'text') node.textContent = v;
+        else if (k === 'html') node.innerHTML = v;
+        else if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2), v);
+        else node.setAttribute(k, v);
+      });
+    }
+    if (children) {
+      (Array.isArray(children) ? children : [children]).forEach((c) => {
+        if (c == null) return;
+        node.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+      });
+    }
+    return node;
+  }
+
+  function fmtSize(bytes) {
+    if (!bytes) return 'Wave 12*';
+    return (bytes / 1024).toFixed(1) + ' KB';
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  function copyText(text, msg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => showToast(msg)).catch(() => fallbackCopy(text, msg));
+    } else {
+      fallbackCopy(text, msg);
+    }
+  }
+
+  function fallbackCopy(text, msg) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); showToast(msg); } catch (e) { showToast('Không thể copy tự động — hãy bôi đen thủ công.'); }
+    document.body.removeChild(ta);
+  }
+
+  /* === WIZARD === */
+  function renderWizardChoices() {
+    const goalWrap = document.getElementById('goalChoices');
+    goalWrap.innerHTML = '';
+    GOALS.forEach((g) => {
+      const btn = el('button', {
+        type: 'button',
+        class: 'choice-card' + (state.goalId === g.id ? ' selected' : ''),
+        onclick: () => { state.goalId = g.id; renderWizardChoices(); renderWizardResult(); }
+      }, [
+        el('div', { class: 'c-head' }, [
+          el('span', { class: 'c-title', text: `${g.icon} ${g.key}. ${g.title}` }),
+          el('span', { class: 'c-tag', text: g.tag })
+        ]),
+        el('span', { class: 'c-desc', text: g.desc })
+      ]);
+      goalWrap.appendChild(btn);
+    });
+
+    const envWrap = document.getElementById('envChoices');
+    envWrap.innerHTML = '';
+    ENVS.forEach((ev) => {
+      const btn = el('button', {
+        type: 'button',
+        class: 'choice-card' + (state.envId === ev.id ? ' selected' : ''),
+        onclick: () => { state.envId = ev.id; renderWizardChoices(); renderWizardResult(); }
+      }, [
+        el('div', { class: 'c-head' }, [
+          el('span', { class: 'c-title', text: ev.title }),
+          el('span', { class: 'c-tag', text: ev.tag })
+        ]),
+        el('span', { class: 'c-desc', text: ev.desc })
+      ]);
+      envWrap.appendChild(btn);
+    });
+
+    const scopeWrap = document.getElementById('scopeChoices');
+    scopeWrap.innerHTML = '';
+    SCOPES.forEach((sc) => {
+      const btn = el('button', {
+        type: 'button',
+        class: 'choice-card' + (state.scopeId === sc.id ? ' selected' : ''),
+        onclick: () => { state.scopeId = sc.id; renderWizardChoices(); renderWizardResult(); }
+      }, [
+        el('div', { class: 'c-head' }, [
+          el('span', { class: 'c-title', text: sc.title }),
+          el('span', { class: 'c-tag', text: sc.tag })
+        ]),
+        el('span', { class: 'c-desc', text: sc.desc })
+      ]);
+      scopeWrap.appendChild(btn);
+    });
+
+    const chkWrap = document.getElementById('wizChecklist');
+    chkWrap.innerHTML = '';
+    CHECKLIST_ITEMS.forEach((item) => {
+      const input = el('input', { type: 'checkbox', id: item.id });
+      input.checked = !!state.checks[item.id];
+      input.addEventListener('change', () => {
+        state.checks[item.id] = input.checked;
+        renderWizardResult();
+      });
+      chkWrap.appendChild(el('label', { class: 'chk-row', for: item.id }, [
+        input,
+        el('span', {}, [item.label, el('small', { text: item.sub })])
+      ]));
+    });
+  }
+
+  function renderWizardResult() {
+    const goal = GOALS.find((g) => g.id === state.goalId) || GOALS[0];
+    const env = ENVS.find((e) => e.id === state.envId) || ENVS[0];
+    const scope = SCOPES.find((s) => s.id === state.scopeId) || SCOPES[0];
+
+    document.getElementById('resBadge').textContent = goal.badge;
+    document.getElementById('resTitle').textContent = `${goal.icon} ${goal.title}`;
+    document.getElementById('resEta').textContent = goal.eta;
+
+    const doneCount = Object.values(state.checks).filter(Boolean).length;
+    const totalChecks = CHECKLIST_ITEMS.length;
+    const pct = Math.round((doneCount / totalChecks) * 100);
+    document.getElementById('readinessLabel').textContent = `${doneCount} / ${totalChecks} mục (${pct}%)`;
+    document.getElementById('readinessFill').style.width = pct + '%';
+
+    const sWrap = document.getElementById('resStudioLinks');
+    sWrap.innerHTML = '';
+    goal.studios.forEach((st) => {
+      sWrap.appendChild(el('a', { class: 'res-link studio', href: st.href, text: '🎛️ ' + st.label + ' →' }));
+    });
+
+    const dWrap = document.getElementById('resDocLinks');
+    dWrap.innerHTML = '';
+    goal.docs.forEach((d) => {
+      dWrap.appendChild(el('a', { class: 'res-link', href: d.href, text: '📄 ' + d.label }));
+    });
+
+    const seq = document.getElementById('wizSequence');
+    seq.innerHTML = '';
+    goal.steps.forEach((s) => seq.appendChild(el('li', { text: s })));
+
+    const suffix = ` | Môi trường: ${env.title} | Phạm vi: ${scope.title}`;
+    const approvalText = state.envId === 'review'
+      ? `Chỉ rà soát & đối chiếu tài liệu cho [${goal.title}]${suffix} — chưa sửa code hoặc DB.`
+      : `${goal.approvalBase}${suffix}`;
+    document.getElementById('resApproval').textContent = approvalText;
+  }
+
+  function setStep(step) {
+    state.step = Math.max(1, Math.min(5, step));
+    document.querySelectorAll('.step-btn').forEach((btn) => {
+      const n = Number(btn.getAttribute('data-step'));
+      btn.classList.toggle('active', n === state.step);
+      btn.classList.toggle('done', n < state.step);
+    });
+    document.querySelectorAll('.wiz-step-content').forEach((p) => {
+      p.classList.toggle('active', Number(p.getAttribute('data-step-panel')) === state.step);
+    });
+    document.getElementById('wizStepIndicator').textContent = `Bước ${state.step} / 5`;
+    document.getElementById('wizPrev').disabled = state.step === 1;
+    document.getElementById('wizNext').textContent = state.step === 5 ? '↺ Chọn lại từ đầu' : 'Tiếp theo →';
+  }
+
+  document.querySelectorAll('.step-btn').forEach((btn) => {
+    btn.addEventListener('click', () => setStep(Number(btn.getAttribute('data-step'))));
+  });
+  document.getElementById('wizPrev').addEventListener('click', () => setStep(state.step - 1));
+  document.getElementById('wizNext').addEventListener('click', () => setStep(state.step === 5 ? 1 : state.step + 1));
+  document.getElementById('copyApprovalBtn').addEventListener('click', () => {
+    copyText(document.getElementById('resApproval').textContent, 'Đã copy lệnh duyệt mẫu!');
+  });
+
+  /* === KNOWLEDGE-BASE CATALOG === */
+  function renderCategoryPills() {
+    const wrap = document.getElementById('catPills');
+    wrap.innerHTML = '';
+    CATEGORIES.forEach((cat) => {
+      const count = cat === 'Tất cả' ? DOCS.length : DOCS.filter((d) => d.category === cat).length;
+      const btn = el('button', {
+        type: 'button',
+        class: 'cpill' + (state.category === cat ? ' active' : ''),
+        onclick: () => { state.category = cat; renderCategoryPills(); renderCatalog(); }
+      }, [cat, el('span', { class: 'c-cnt', text: String(count) })]);
+      wrap.appendChild(btn);
+    });
+  }
+
+  function getFilteredDocs() {
+    const q = state.search.trim().toLowerCase();
+    let list = DOCS.filter((d) => {
+      if (state.category !== 'Tất cả' && d.category !== state.category) return false;
+      if (!q) return true;
+      const hay = [d.code, d.title, d.file, d.category, d.sprint, d.summary, d.pills.join(' '), d.studio ? d.studio.label : ''].join(' ').toLowerCase();
+      return hay.includes(q);
+    });
+    if (state.sort === 'priority') {
+      list = list.slice().sort((a, b) => a.priority - b.priority || a.code.localeCompare(b.code));
+    } else if (state.sort === 'size_desc') {
+      list = list.slice().sort((a, b) => b.sizeBytes - a.sizeBytes);
+    }
+    return list;
+  }
+
+  function openDocModal(doc) {
+    const badgeWrap = document.getElementById('modalBadges');
+    badgeWrap.innerHTML = '';
+    badgeWrap.appendChild(el('span', { class: 'badge-pill ' + (doc.isSql ? 'bp-emerald' : doc.isProto ? 'bp-cyan' : 'bp-gold'), text: doc.code }));
+    badgeWrap.appendChild(el('span', { class: 'badge-pill bp-slate', text: doc.category }));
+    badgeWrap.appendChild(el('span', { class: 'badge-pill ' + (doc.isP0 ? 'bp-rose' : 'bp-cyan'), text: doc.sprint }));
+    if (doc.alongside) badgeWrap.appendChild(el('span', { class: 'badge-pill bp-violet', text: 'Hoàn thiện song song Wave 12' }));
+
+    document.getElementById('modalTitle').textContent = doc.title;
+    document.getElementById('modalPath').textContent = doc.file;
+    document.getElementById('modalSummary').textContent = doc.summary;
+
+    const stats = document.getElementById('modalStats');
+    stats.innerHTML = '';
+    [
+      ['Dung lượng', doc.sizeBytes ? `${doc.sizeBytes.toLocaleString('en-US')} B` : 'Đang ghi (Wave 12)'],
+      ['Số dòng', doc.lines ? `${doc.lines.toLocaleString('en-US')} dòng` : 'Đang cập nhật'],
+      ['Ưu tiên', `P${doc.priority}`]
+    ].forEach(([k, v]) => {
+      stats.appendChild(el('div', { class: 'mg-box' }, [
+        el('div', { class: 'k', text: k }),
+        el('div', { class: 'v', text: v })
+      ]));
+    });
+
+    const pills = document.getElementById('modalPills');
+    pills.innerHTML = '';
+    doc.pills.forEach((p) => pills.appendChild(el('span', { class: 'm-pill', text: p })));
+
+    const sWrap = document.getElementById('modalStudioWrap');
+    const sLink = document.getElementById('modalStudioLink');
+    if (doc.studio) {
+      sWrap.style.display = 'block';
+      sLink.innerHTML = '';
+      sLink.appendChild(el('a', { class: 'res-link studio', href: doc.studio.href, text: '🎛️ ' + doc.studio.label + ' →' }));
+    } else {
+      sWrap.style.display = 'none';
+    }
+
+    const openBtn = document.getElementById('modalOpenFile');
+    openBtn.href = doc.file;
+    document.getElementById('modalCopyPath').onclick = () => copyText(doc.file, 'Đã copy đường dẫn tương đối!');
+    document.getElementById('docModal').classList.add('open');
+  }
+
+  function closeDocModal() {
+    document.getElementById('docModal').classList.remove('open');
+  }
+
+  function renderCatalog() {
+    const list = getFilteredDocs();
+    document.getElementById('shownCount').textContent = String(list.length);
+    document.getElementById('totalCount').textContent = String(DOCS.length);
+    document.getElementById('catalogTotalBadge').textContent = `${list.length} / ${DOCS.length} mục`;
+    document.getElementById('clearFiltersBtn').style.display = (state.category !== 'Tất cả' || state.search.trim()) ? 'inline-flex' : 'none';
+
+    const grid = document.getElementById('kbGrid');
+    const tWrap = document.getElementById('kbTableWrap');
+    const tbody = document.getElementById('kbTableBody');
+
+    if (state.view === 'grid') {
+      grid.style.display = 'grid';
+      tWrap.style.display = 'none';
+      grid.innerHTML = '';
+      if (!list.length) {
+        grid.appendChild(el('div', { class: 'empty-state' }, [
+          el('p', { text: 'Không tìm thấy tài liệu nào khớp từ khóa hiện tại.' }),
+          el('button', { type: 'button', class: 'btn btn-gold btn-sm', style: 'margin-top:10px;', text: 'Xóa bộ lọc', onclick: resetFilters })
+        ]));
+        return;
+      }
+      list.forEach((d) => {
+        const cls = 'doc-card' + (d.isSql ? ' is-sql' : '') + (d.isProto ? ' is-proto' : '') + (d.isP0 ? ' is-p0' : '') + (d.alongside ? ' is-alongside' : '');
+        const headBadges = el('div', { style: 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;' }, [
+          el('span', { class: 'doc-code' + (d.isSql ? ' sql' : d.isProto ? ' proto' : ''), text: d.code }),
+          el('span', { class: 'badge-pill ' + (d.isP0 ? 'bp-rose' : d.alongside ? 'bp-violet' : 'bp-slate'), text: d.sprint })
+        ]);
+        const card = el('article', { class: cls }, [
+          el('div', { class: 'doc-head' }, [
+            headBadges,
+            el('span', { class: 'doc-size', text: fmtSize(d.sizeBytes) })
+          ]),
+          el('div', { class: 'doc-title', text: d.title }),
+          el('div', { class: 'doc-file', text: d.file }),
+          el('p', { class: 'doc-summary', text: d.summary }),
+          el('div', { class: 'pill-row' }, d.pills.map((p) => el('span', { class: 'm-pill', text: p }))),
+          el('div', { class: 'doc-foot' }, [
+            el('span', { style: 'font-size:11px;color:var(--text-dim);', text: d.category }),
+            el('div', { class: 'doc-actions' }, [
+              el('button', { type: 'button', class: 'btn btn-xs', text: 'Xem nhanh', onclick: () => openDocModal(d) }),
+              el('a', { class: 'btn btn-gold btn-xs', href: d.file, text: 'Mở →' })
+            ])
+          ])
+        ]);
+        grid.appendChild(card);
+      });
+    } else {
+      grid.style.display = 'none';
+      tWrap.style.display = 'block';
+      tbody.innerHTML = '';
+      if (!list.length) {
+        tbody.appendChild(el('tr', {}, [
+          el('td', { colspan: '7', style: 'text-align:center;padding:24px;color:var(--text-muted);', text: 'Không có tài liệu nào khớp bộ lọc.' })
+        ]));
+        return;
+      }
+      list.forEach((d) => {
+        const tr = el('tr', {}, [
+          el('td', { class: 'mono' }, [el('span', { class: 'doc-code' + (d.isSql ? ' sql' : d.isProto ? ' proto' : ''), text: d.code })]),
+          el('td', {}, [
+            el('div', { style: 'font-weight:700;color:#fff;', text: d.title }),
+            el('div', { class: 'doc-file', text: d.file })
+          ]),
+          el('td', { text: d.category }),
+          el('td', { class: 'mono' }, [el('span', { class: 'badge-pill ' + (d.isP0 ? 'bp-rose' : d.alongside ? 'bp-violet' : 'bp-slate'), text: d.sprint })]),
+          el('td', {}, [el('div', { class: 'pill-row' }, d.pills.slice(0, 3).map((p) => el('span', { class: 'm-pill', text: p })))]),
+          el('td', { class: 'mono', text: fmtSize(d.sizeBytes) }),
+          el('td', {}, [
+            el('div', { style: 'display:flex;gap:5px;' }, [
+              el('button', { type: 'button', class: 'btn btn-xs', text: 'Chi tiết', onclick: () => openDocModal(d) }),
+              el('a', { class: 'btn btn-gold btn-xs', href: d.file, text: 'Mở' })
+            ])
+          ])
+        ]);
+        tbody.appendChild(tr);
+      });
+    }
+  }
+
+  function resetFilters() {
+    state.category = 'Tất cả';
+    state.search = '';
+    document.getElementById('kbSearch').value = '';
+    renderCategoryPills();
+    renderCatalog();
+  }
+
+  document.getElementById('kbSearch').addEventListener('input', (e) => {
+    state.search = e.target.value;
+    renderCatalog();
+  });
+  document.getElementById('kbSort').addEventListener('change', (e) => {
+    state.sort = e.target.value;
+    renderCatalog();
+  });
+  document.getElementById('clearFiltersBtn').addEventListener('click', resetFilters);
+  document.querySelectorAll('.vt-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.view = btn.getAttribute('data-view');
+      document.querySelectorAll('.vt-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      renderCatalog();
+    });
+  });
+
+  document.getElementById('modalClose').addEventListener('click', closeDocModal);
+  document.getElementById('docModal').addEventListener('click', (e) => {
+    if (e.target.id === 'docModal') closeDocModal();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
+    if (e.key === 'Escape') {
+      closeDocModal();
+      return;
+    }
+    if (e.key === '/' && !typing) {
+      e.preventDefault();
+      document.getElementById('kbSearch').focus();
+      document.getElementById('catalog').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    if (!typing && ['1', '2', '3', '4', '5'].includes(e.key)) {
+      const idx = Number(e.key) - 1;
+      if (GOALS[idx]) {
+        state.goalId = GOALS[idx].id;
+        renderWizardChoices();
+        renderWizardResult();
+        showToast('Đã chọn mục tiêu: ' + GOALS[idx].title);
+      }
+    }
+  });
+
+  /* Initial render */
+  renderWizardChoices();
+  renderWizardResult();
+  setStep(1);
+  renderCategoryPills();
+  renderCatalog();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1862 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NRO 2026 — Admin BI &amp; Player Telemetry Dashboard (DEMO DATA — S2b Target)</title>
+<style>
+  :root {
+    --bg: #080b11;
+    --panel: #0e131c;
+    --card: #131a26;
+    --card-hover: #182131;
+    --surface: #1b2434;
+    --border: rgba(245, 185, 66, 0.16);
+    --border-soft: #222d40;
+    --text: #f1f5f9;
+    --text-muted: #94a3b8;
+    --text-dim: #64748b;
+    --gold: #f5b942;
+    --gold-bright: #ffd166;
+    --amber: #ff9f1c;
+    --cyan: #22d3ee;
+    --emerald: #34d399;
+    --violet: #a78bfa;
+    --rose: #f43f5e;
+    --sky: #38bdf8;
+    --mono: 'Cascadia Code', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.50);
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--bg); color: var(--text); font-family: var(--sans);
+    font-size: 14px; line-height: 1.5; min-height: 100vh; overflow-x: hidden;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(ellipse 62% 45% at 10% -6%, rgba(245,185,66,0.12), transparent 60%),
+      radial-gradient(ellipse 52% 40% at 90% 4%, rgba(34,211,238,0.08), transparent 60%),
+      radial-gradient(ellipse 46% 38% at 50% 102%, rgba(244,63,94,0.05), transparent 60%);
+  }
+  .app { position: relative; z-index: 1; max-width: 1480px; margin: 0 auto; padding: 18px 20px 54px; }
+
+  /* Topbar */
+  .topbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+    padding: 16px 22px; margin-bottom: 16px;
+    background: linear-gradient(135deg, rgba(19,26,38,0.95), rgba(14,19,28,0.97));
+    border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow);
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .orb {
+    width: 46px; height: 46px; border-radius: 50%; flex-shrink: 0;
+    background: radial-gradient(circle at 30% 28%, #ffe699, #ff9f1c 58%, #9a3412 100%);
+    box-shadow: 0 0 22px rgba(255,159,28,0.45), inset 0 -4px 8px rgba(0,0,0,0.3);
+    display: grid; place-items: center; color: #541404; font-weight: 900; font-size: 16px; letter-spacing: 0.5px;
+  }
+  .brand h1 { font-size: 18.5px; font-weight: 700; color: #fff; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .brand h1 span.accent { color: var(--gold); }
+  .brand p { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .demo-pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px;
+    border-radius: 999px; font-size: 11px; font-weight: 700; font-family: var(--mono);
+    background: rgba(245,185,66,0.14); border: 1px solid rgba(245,185,66,0.42); color: var(--gold-bright);
+    letter-spacing: 0.3px;
+  }
+  .demo-pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .select-ctrl {
+    background: var(--surface); border: 1px solid var(--border-soft); color: var(--text);
+    padding: 7px 11px; border-radius: 9px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    outline: none;
+  }
+  .select-ctrl:hover, .select-ctrl:focus { border-color: rgba(245,185,66,0.45); }
+  .btn {
+    cursor: pointer; border: 1px solid var(--border-soft); background: var(--surface);
+    color: var(--text); padding: 7px 12px; border-radius: 9px; font-size: 12.5px; font-weight: 600;
+    transition: all 0.16s ease; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:hover { background: #243045; border-color: rgba(245,185,66,0.4); }
+  .btn-gold {
+    background: linear-gradient(135deg, #f5b942, #ff9f1c); color: #160c02;
+    border-color: rgba(255,209,102,0.5); font-weight: 700;
+  }
+  .btn-gold:hover { filter: brightness(1.06); }
+  .btn-sm { padding: 4px 10px; font-size: 11.5px; border-radius: 8px; }
+  .btn.is-on { background: rgba(245,185,66,0.16); border-color: var(--gold); color: var(--gold-bright); }
+
+  /* KPI Strip */
+  .kpi-grid { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 12px; margin-bottom: 16px; }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--border-soft); border-radius: var(--radius);
+    padding: 13px 15px; position: relative; overflow: hidden; transition: border-color 0.18s ease;
+  }
+  .kpi:hover { border-color: rgba(245,185,66,0.34); }
+  .kpi::after {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+    background: var(--accent-color, var(--gold));
+  }
+  .kpi-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; }
+  .kpi-val { font-size: 22px; font-weight: 800; font-family: var(--mono); color: #fff; margin: 4px 0 3px; }
+  .kpi-sub { font-size: 11.5px; color: var(--text-muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; font-family: var(--mono); border: 1px solid transparent; white-space: nowrap;
+  }
+  .b-green { background: rgba(52,211,153,0.13); color: var(--emerald); border-color: rgba(52,211,153,0.32); }
+  .b-amber { background: rgba(245,185,66,0.14); color: var(--gold-bright); border-color: rgba(245,185,66,0.35); }
+  .b-red { background: rgba(244,63,94,0.14); color: #fda4af; border-color: rgba(244,63,94,0.36); }
+  .b-cyan { background: rgba(34,211,238,0.12); color: var(--cyan); border-color: rgba(34,211,238,0.32); }
+  .b-violet { background: rgba(167,139,250,0.14); color: var(--violet); border-color: rgba(167,139,250,0.35); }
+  .b-muted { background: rgba(100,116,139,0.18); color: #cbd5e1; border-color: rgba(100,116,139,0.3); }
+
+  /* Tabs */
+  .tabs {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px;
+    padding: 6px; background: var(--panel); border: 1px solid var(--border-soft); border-radius: 12px;
+  }
+  .tab-btn {
+    flex: 1 1 220px; cursor: pointer; border: 1px solid transparent; background: transparent;
+    color: var(--text-muted); padding: 10px 14px; border-radius: 9px; font-size: 13px; font-weight: 700;
+    transition: all 0.16s ease; display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .tab-btn:hover { background: var(--card); color: var(--text); }
+  .tab-btn.is-active {
+    background: linear-gradient(135deg, rgba(245,185,66,0.18), rgba(255,159,28,0.08));
+    border-color: rgba(245,185,66,0.42); color: var(--gold-bright);
+    box-shadow: 0 4px 16px rgba(245,185,66,0.12);
+  }
+  .tab-panel { display: none; }
+  .tab-panel.is-active { display: block; animation: fadeUp 0.2s ease; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Layout Grids & Cards */
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; margin-bottom: 14px; }
+  .grid-12 { display: grid; grid-template-columns: 1.45fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .grid-21 { display: grid; grid-template-columns: 1fr 1.45fr; gap: 14px; margin-bottom: 14px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; margin-bottom: 14px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; margin-bottom: 14px; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border-soft); border-radius: var(--radius);
+    overflow: hidden; box-shadow: 0 6px 20px rgba(0,0,0,0.28);
+  }
+  .card-head {
+    padding: 13px 16px; border-bottom: 1px solid var(--border-soft);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    background: rgba(14,19,28,0.55);
+  }
+  .card-head h2 { font-size: 14.5px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px; }
+  .card-head .sub { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+  .card-body { padding: 15px 16px; }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+  /* SVG Chart wrappers */
+  .chart-box { position: relative; width: 100%; }
+  .chart-box svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; font-size: 12px; color: var(--text-muted); }
+  .legend-item { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+  .legend-item.is-off { opacity: 0.35; }
+  .swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+
+  /* Tables */
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--border-soft); text-align: left; }
+  th { color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.45px; font-weight: 700; background: rgba(14,19,28,0.65); }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+  td.num, th.num { text-align: right; font-family: var(--mono); }
+  .mono { font-family: var(--mono); }
+
+  /* Cohort Heatmap */
+  .hm-cell {
+    text-align: center; font-family: var(--mono); font-weight: 700; font-size: 12px;
+    border-radius: 6px; padding: 7px 6px; color: #fff; cursor: default;
+    border: 1px solid rgba(255,255,255,0.06);
+  }
+  .hm-empty { background: rgba(30,41,59,0.35); color: var(--text-dim); font-weight: 500; }
+
+  /* Funnel bars */
+  .funnel-row { margin-bottom: 11px; }
+  .funnel-row:last-child { margin-bottom: 0; }
+  .funnel-meta { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; margin-bottom: 4px; gap: 8px; }
+  .funnel-meta strong { color: #fff; }
+  .funnel-track { width: 100%; height: 22px; background: #0b1019; border-radius: 7px; overflow: hidden; border: 1px solid var(--border-soft); position: relative; }
+  .funnel-fill {
+    height: 100%; border-radius: 6px; transition: width 0.35s ease;
+    display: flex; align-items: center; padding-left: 9px; font-family: var(--mono); font-size: 11px; font-weight: 700; color: #061018;
+    white-space: nowrap;
+  }
+
+  /* Alert Feed */
+  .alert-list { display: flex; flex-direction: column; gap: 9px; max-height: 310px; overflow-y: auto; padding-right: 4px; }
+  .alert-item {
+    background: var(--panel); border: 1px solid var(--border-soft); border-left-width: 3px;
+    border-radius: 9px; padding: 10px 12px; font-size: 12.5px;
+  }
+  .alert-item.sev-RED { border-left-color: var(--rose); }
+  .alert-item.sev-AMBER { border-left-color: var(--amber); }
+  .alert-item.sev-INFO { border-left-color: var(--cyan); }
+  .alert-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .alert-title { font-weight: 700; color: #fff; }
+  .alert-desc { color: var(--text-muted); font-size: 12px; }
+  .alert-action { margin-top: 4px; font-size: 11.5px; color: var(--gold-bright); font-family: var(--mono); }
+
+  /* Feature cards */
+  .feat-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 11px; }
+  .feat-card {
+    background: var(--panel); border: 1px solid var(--border-soft); border-radius: 10px;
+    padding: 12px 13px; display: flex; flex-direction: column; gap: 8px; transition: border-color 0.16s ease;
+  }
+  .feat-card.is-enabled { border-color: rgba(52,211,153,0.34); }
+  .feat-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .feat-key { font-family: var(--mono); font-size: 11px; color: var(--gold-bright); font-weight: 700; word-break: break-word; }
+  .feat-name { font-size: 13px; font-weight: 700; color: #fff; }
+  .feat-bar { height: 7px; background: #0a0f18; border-radius: 99px; overflow: hidden; }
+  .feat-bar > span { display: block; height: 100%; background: linear-gradient(90deg, var(--gold), var(--emerald)); border-radius: 99px; }
+  .feat-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; font-size: 11.5px; color: var(--text-muted); }
+  .feat-stats b { color: #fff; font-family: var(--mono); display: block; font-size: 12.5px; }
+
+  /* Sliders */
+  .tuner-row { margin-bottom: 13px; }
+  .tuner-row label { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 4px; color: var(--text); }
+  .tuner-row label span.val { font-family: var(--mono); color: var(--gold-bright); font-weight: 700; }
+  input[type="range"] {
+    width: 100%; accent-color: var(--gold); height: 6px; cursor: pointer;
+    background: #1f293b; border-radius: 99px;
+  }
+
+  /* Discord / Telegram preview */
+  .msg-preview {
+    background: #0b0f17; border: 1px solid var(--border-soft); border-radius: 10px;
+    padding: 13px 15px; font-size: 12.5px;
+  }
+  .discord-embed {
+    border-left: 4px solid var(--emerald); background: #141b28; border-radius: 6px;
+    padding: 12px 14px;
+  }
+  .discord-embed.sev-AMBER { border-left-color: var(--amber); }
+  .discord-embed.sev-RED { border-left-color: var(--rose); }
+  .tg-box {
+    font-family: var(--mono); font-size: 12px; white-space: pre-wrap; color: #dbeafe;
+    background: #0f1b2d; border: 1px solid rgba(56,189,248,0.28); border-radius: 8px; padding: 12px;
+    line-height: 1.55;
+  }
+  .embed-fields { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; margin: 9px 0; }
+  .embed-field { background: rgba(0,0,0,0.25); border-radius: 6px; padding: 7px 9px; font-size: 11.5px; }
+  .embed-field small { display: block; color: var(--text-muted); font-size: 10.5px; margin-bottom: 2px; }
+
+  /* Floating tooltip & toast */
+  .tooltip {
+    position: fixed; z-index: 9999; pointer-events: none; display: none;
+    background: rgba(11,15,24,0.96); border: 1px solid rgba(245,185,66,0.45);
+    border-radius: 9px; padding: 8px 11px; font-size: 12px; color: #fff;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.55); max-width: 280px;
+  }
+  .toast-wrap { position: fixed; right: 18px; bottom: 18px; z-index: 9998; display: flex; flex-direction: column; gap: 8px; }
+  .toast {
+    background: #131c2b; border: 1px solid rgba(52,211,153,0.45); border-left: 4px solid var(--emerald);
+    color: #fff; padding: 10px 14px; border-radius: 9px; font-size: 12.5px; box-shadow: var(--shadow);
+    max-width: 340px; animation: fadeUp 0.2s ease;
+  }
+  .toast.warn { border-color: rgba(245,185,66,0.48); border-left-color: var(--amber); }
+
+  /* Switch */
+  .switch { position: relative; display: inline-block; width: 34px; height: 19px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider-sw {
+    position: absolute; cursor: pointer; inset: 0; background: #263145; border-radius: 99px; transition: 0.18s;
+  }
+  .slider-sw::before {
+    content: ""; position: absolute; height: 13px; width: 13px; left: 3px; bottom: 3px;
+    background: #cbd5e1; border-radius: 50%; transition: 0.18s;
+  }
+  .switch input:checked + .slider-sw { background: rgba(52,211,153,0.32); border: 1px solid var(--emerald); }
+  .switch input:checked + .slider-sw::before { transform: translateX(15px); background: var(--emerald); }
+
+  .footnote {
+    margin-top: 18px; padding: 12px 16px; border-radius: 10px; font-size: 12px; color: var(--text-muted);
+    background: rgba(14,19,28,0.82); border: 1px solid var(--border-soft);
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+  }
+
+  /* Responsive */
+  @media (max-width: 1180px) {
+    .kpi-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
+    .feat-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .grid-12, .grid-21 { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 820px) {
+    .kpi-grid, .grid-2, .grid-3, .grid-4, .embed-fields { grid-template-columns: 1fr; }
+    .feat-grid { grid-template-columns: 1fr; }
+  }
+
+  /* === Research Portal Quick-Switcher Bar === */
+  .portal-switcher {
+    position: relative;
+    z-index: 40;
+    height: 36px;
+    background: rgba(7, 10, 16, 0.94);
+    border-bottom: 1px solid rgba(245, 185, 66, 0.22);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  .portal-switcher-inner {
+    max-width: 1520px;
+    height: 100%;
+    margin: 0 auto;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+  }
+  .portal-switcher-inner::-webkit-scrollbar { display: none; }
+  .portal-switcher-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #f5b942;
+    padding-right: 10px;
+    margin-right: 4px;
+    border-right: 1px solid rgba(245, 185, 66, 0.24);
+    flex-shrink: 0;
+    user-select: none;
+  }
+  .portal-switcher-brand .ps-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #ffd166, #ff9f1c);
+    box-shadow: 0 0 8px rgba(255, 159, 28, 0.65);
+    flex-shrink: 0;
+  }
+  .portal-switcher a.ps-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    color: #9aa7bf;
+    text-decoration: none;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1;
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    flex-shrink: 0;
+  }
+  .portal-switcher a.ps-link:hover {
+    color: #f1f5fb;
+    background: rgba(245, 185, 66, 0.10);
+    border-color: rgba(245, 185, 66, 0.28);
+  }
+  .portal-switcher a.ps-link.active {
+    color: #161002;
+    background: linear-gradient(135deg, #ffd166, #f5b942);
+    border-color: rgba(255, 209, 102, 0.85);
+    box-shadow: 0 0 10px rgba(245, 185, 66, 0.35);
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+<nav class="portal-switcher" aria-label="NRO 2026 Research Portal Quick-Switcher">
+  <div class="portal-switcher-inner">
+    <span class="portal-switcher-brand"><span class="ps-dot"></span>NRO 2026 Suite</span>
+    <a class="ps-link" href="research_hub_portal.html"><span>🏠</span><span>Hub</span></a>
+    <a class="ps-link" href="feature_roadmap_studio.html"><span>🗺️</span><span>Roadmap Studio</span></a>
+    <a class="ps-link" href="economy_tower_balancer.html"><span>⚡</span><span>Economy &amp; Tower</span></a>
+    <a class="ps-link" href="combat_skh_dps_simulator.html"><span>⚔</span><span>Combat DPS</span></a>
+    <a class="ps-link" href="liveops_event_builder_studio.html"><span>📅</span><span>LiveOps Events</span></a>
+    <a class="ps-link" href="hotfix_security_command_center.html"><span>🛡️</span><span>Hotfix &amp; Security</span></a>
+    <a class="ps-link" href="world_map_boss_codex_atlas.html"><span>🌍</span><span>World Map &amp; Boss</span></a>
+    <a class="ps-link active" href="admin_bi_telemetry_dashboard.html" aria-current="page"><span>📊</span><span>Admin BI</span></a>
+  </div>
+</nav>
+<div class="app">
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="orb">BI</div>
+      <div>
+        <h1>
+          NRO 2026 — <span class="accent">Admin BI &amp; Player Telemetry</span>
+          <span class="demo-pill"><span class="dot"></span>DEMO DATA (S2b Target)</span>
+        </h1>
+        <p>Mô phỏng Dashboard read-only theo đặc tả <strong>20_PLAYER_TELEMETRY_AND_ADMIN_BI_SPEC.md</strong> · Số liệu kinh tế, Boss TTK &amp; SKH trích từ <strong>#125 sim_results.json</strong> · Zero-External-CDN</p>
+      </div>
+    </div>
+    <div class="controls">
+      <select id="rangeSel" class="select-ctrl" aria-label="Khoảng thời gian">
+        <option value="30">30 ngày gần nhất</option>
+        <option value="60">60 ngày gần nhất</option>
+        <option value="90" selected>90 ngày (Mùa S2b)</option>
+      </select>
+      <select id="cohortSel" class="select-ctrl" aria-label="Nhóm người chơi">
+        <option value="ALL" selected>Cohort: Tất cả (100%)</option>
+        <option value="F2P">Cohort: F2P (70%)</option>
+        <option value="DOLPHIN">Cohort: Dolphin (25%)</option>
+        <option value="WHALE">Cohort: Whale (5%)</option>
+      </select>
+      <button type="button" id="btnExportJson" class="btn btn-gold">Xuất Snapshot JSON</button>
+    </div>
+  </header>
+
+  <!-- KPI STRIP -->
+  <section id="kpiStrip" class="kpi-grid"></section>
+
+  <!-- TABS -->
+  <nav class="tabs" role="tablist" aria-label="Phân hệ BI Telemetry">
+    <button type="button" class="tab-btn is-active" data-tab="kpi" role="tab" aria-selected="true">
+      1. KPI Điều Hành &amp; Giữ Chân (DAU/Cohort/Funnel)
+    </button>
+    <button type="button" class="tab-btn" data-tab="economy" role="tab" aria-selected="false">
+      2. Kinh Tế &amp; Giám Sát Lạm Phát (S2b Gauge)
+    </button>
+    <button type="button" class="tab-btn" data-tab="ops" role="tab" aria-selected="false">
+      3. Tính Năng FEATURE_*, Boss &amp; Cảnh Báo Churn
+    </button>
+  </nav>
+
+  <!-- TAB 1: EXECUTIVE KPIs & RETENTION -->
+  <section id="tab-kpi" class="tab-panel is-active">
+    <div class="grid-12">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Xu Hướng DAU / WAU / MAU &amp; Stickiness</h2>
+            <div class="sub">Nguồn mục tiêu: <code>player_retention_daily</code> (Read-only rollup 03:15 UTC+7) · Dữ liệu minh họa</div>
+          </div>
+          <div id="mauLegend" class="toolbar"></div>
+        </div>
+        <div class="card-body">
+          <div id="dauChartBox" class="chart-box"></div>
+          <div id="dauSummaryRow" class="legend" style="margin-top:12px;"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Doanh Thu Đạo Đức (ARPU / ARPPU)</h2>
+            <div class="sub">Chuẩn <code>16_ETHICAL_MONETIZATION</code> · Nguồn: <code>wallet_ledger</code> · <strong>0% TV 457</strong></div>
+          </div>
+          <span class="badge b-green">Ethical VIP</span>
+        </div>
+        <div class="card-body">
+          <div id="revBreakdownBox"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Ma Trận Heatmap Giữ Chân Cohort (D1 → D30)</h2>
+            <div class="sub">Nguồn mục tiêu: <code>cohort_retention_summary</code> · Rê chuột xem số tài khoản chi tiết</div>
+          </div>
+          <span id="cohortTierTag" class="badge b-amber">ALL</span>
+        </div>
+        <div class="card-body">
+          <div class="tbl-wrap" id="cohortHeatmapBox"></div>
+          <div class="legend" style="margin-top:10px;">
+            <span class="legend-item"><span class="swatch" style="background:#065f46"></span>Cao (≥ 40%)</span>
+            <span class="legend-item"><span class="swatch" style="background:#0f766e"></span>Tốt (25–39%)</span>
+            <span class="legend-item"><span class="swatch" style="background:#b45309"></span>Trung bình (15–24%)</span>
+            <span class="legend-item"><span class="swatch" style="background:#9f1239"></span>Thấp (&lt; 15%)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Phễu Tân Thủ (0 → 15 Tỷ SM) — Tham chiếu <code>12_</code></h2>
+            <div class="sub">Đánh dấu 5 Quit Cliffs · So sánh trước/sau <code>FEATURE_NEWBIE_7DAY</code></div>
+          </div>
+          <div class="toolbar">
+            <button type="button" id="btnFunnelAfter" class="btn btn-sm is-on">Sau Fix (N7D)</button>
+            <button type="button" id="btnFunnelBefore" class="btn btn-sm">Trước Fix (Legacy)</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="funnelBox"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: ECONOMY HEALTH & INFLATION MONITOR -->
+  <section id="tab-economy" class="tab-panel">
+    <div class="card" style="margin-bottom:14px;">
+      <div class="card-head">
+        <div>
+          <h2>Bộ Chọn Kịch Bản Mô Phỏng 90 Ngày (<code>#125 sim_results.json</code>)</h2>
+          <div class="sub">Quy đổi thanh khoản: <code>Liq37M = Gold + TV(457) × 37,000,000</code> · Quần thể 100 người chơi (70 F2P / 25 Dolphin / 5 Whale)</div>
+        </div>
+        <div class="toolbar" id="scenarioBar">
+          <button type="button" class="btn btn-sm is-on" data-scen="S2b">S2b Calibrated Target</button>
+          <button type="button" class="btn btn-sm" data-scen="S1">S1 Patched Baseline</button>
+          <button type="button" class="btn btn-sm" data-scen="S2">S2 Over-Sink Draft</button>
+          <button type="button" class="btn btn-sm" data-scen="S3">S3 Unpatched Exploit</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-12">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Faucet vs Sink Hàng Ngày &amp; Đường Cung Tiền</h2>
+            <div class="sub">Nguồn mục tiêu: <code>economy_daily_snapshot</code> · 19 điểm 5-ngày của <code>S2b</code> trích trực tiếp từ <code>#125</code></div>
+          </div>
+          <div class="toolbar" id="econMetricBar">
+            <button type="button" class="btn btn-sm is-on" data-em="gold">Gold (B)</button>
+            <button type="button" class="btn btn-sm" data-em="tv">Thỏi vàng 457</button>
+            <button type="button" class="btn btn-sm" data-em="gem">Ngọc (Gem)</button>
+            <button type="button" class="btn btn-sm" data-em="liq">Liq37M (B)</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="faucetSinkBox" class="chart-box"></div>
+          <div class="legend">
+            <span class="legend-item"><span class="swatch" style="background:#34d399"></span>Faucet (Bơm vào/ngày)</span>
+            <span class="legend-item"><span class="swatch" style="background:#f43f5e"></span>Sink (Rút ra/ngày)</span>
+            <span class="legend-item"><span class="swatch" style="background:#f5b942"></span>Đường tổng cung lũy kế (S2b thực)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Đồng Hồ Sức Khỏe <code>D90 / D15</code> Ratio</h2>
+            <div class="sub">Xanh: <code>1.2–1.9x</code> · Vàng: <code>1.9–2.5x</code> · Đỏ: <code>&gt;2.5x</code> hoặc <code>&lt;0.8x</code></div>
+          </div>
+          <span id="gaugeStatusBadge" class="badge b-green">GREEN</span>
+        </div>
+        <div class="card-body" style="text-align:center;">
+          <div id="gaugeSvgBox" class="chart-box" style="max-width:390px;margin:0 auto;"></div>
+          <div id="ratioMiniGrid" class="grid-4" style="margin-top:12px;margin-bottom:0;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Phân Vị Tài Sản Theo Cohort (Ngày 90)</h2>
+            <div class="sub">Giá trị bình quân/người của <code>S2b</code> lấy từ <code>#125</code>; cột <code>P50/P90/P99</code> là mô phỏng phân tán</div>
+          </div>
+          <span class="badge b-cyan">S2b D90</span>
+        </div>
+        <div class="card-body tbl-wrap" id="wealthPctBox"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Dòng Cảnh Báo Kinh Tế &amp; Bất Thường</h2>
+            <div class="sub">Tự động liên kết trạng thái kịch bản &amp; <code>bi_alert_history</code></div>
+          </div>
+          <div class="toolbar" id="alertFilterBar">
+            <button type="button" class="btn btn-sm is-on" data-sev="ALL">Tất cả</button>
+            <button type="button" class="btn btn-sm" data-sev="RED">RED</button>
+            <button type="button" class="btn btn-sm" data-sev="AMBER">AMBER</button>
+            <button type="button" class="btn btn-sm" data-sev="INFO">INFO</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="econAlertFeed" class="alert-list"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: FEATURE ADOPTION, BOSSES & CHURN ALERTS -->
+  <section id="tab-ops" class="tab-panel">
+    <div class="card" style="margin-bottom:14px;">
+      <div class="card-head">
+        <div>
+          <h2>Thẻ Tác Động Cờ Tính Năng <code>FEATURE_*</code> (Live Toggle Preview)</h2>
+          <div class="sub">Nguồn mục tiêu: <code>feature_usage_daily</code> · Bật/tắt để xem tác động dự kiến đến Sink &amp; D7 Lift</div>
+        </div>
+        <span id="featActiveCount" class="badge b-green">0/8 đang bật</span>
+      </div>
+      <div class="card-body">
+        <div id="featureCardsGrid" class="feat-grid"></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Nhịp Hạ 4 Boss Endgame &amp; Thị Phần <code>THD 5p</code></h2>
+            <div class="sub">Nguồn mục tiêu: <code>boss_activity_hourly</code> · TTK so sánh ngang trích từ <code>#125</code> (Base hit 2.2M, crit 40%)</div>
+          </div>
+          <span class="badge b-amber">7 ngày DEMO</span>
+        </div>
+        <div class="card-body">
+          <div id="bossChartBox" class="chart-box" style="margin-bottom:12px;"></div>
+          <div class="tbl-wrap" id="bossTableBox"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>SKH / Set Thần Hủy Diệt (<code>#125</code> Monte-Carlo <code>N=20,000</code>)</h2>
+            <div class="sub">Số rương SKH trung bình hoàn thành đủ 5 món <code>opt 251</code> (từ <code>sim_results.json</code>)</div>
+          </div>
+          <span class="badge b-violet">Fairness Audit</span>
+        </div>
+        <div class="card-body">
+          <div id="skhMcBox" class="chart-box" style="margin-bottom:12px;"></div>
+          <div id="skhAdoptionSummary" class="grid-3" style="margin-bottom:0;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-21">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Bộ Chỉnh Ngưỡng Cảnh Báo (<code>bi_alert_rules</code>)</h2>
+            <div class="sub">Kéo thanh trượt để mô phỏng đánh giá ngưỡng trực tiếp</div>
+          </div>
+          <button type="button" id="btnResetThresholds" class="btn btn-sm">Mặc định</button>
+        </div>
+        <div class="card-body">
+          <div class="tuner-row">
+            <label>Ngưỡng Amber `D90/D15 Liq37M` <span id="lblAmbRatio" class="val">1.90x</span></label>
+            <input id="rngAmbRatio" type="range" min="1.4" max="2.4" step="0.05" value="1.90">
+          </div>
+          <div class="tuner-row">
+            <label>Ngưỡng Red `D90/D15 Liq37M` <span id="lblRedRatio" class="val">2.50x</span></label>
+            <input id="rngRedRatio" type="range" min="2.0" max="4.0" step="0.1" value="2.50">
+          </div>
+          <div class="tuner-row">
+            <label>Đột biến đúc TV `457` (vs MA7) <span id="lblTvSpike" class="val">+150%</span></label>
+            <input id="rngTvSpike" type="range" min="30" max="300" step="10" value="150">
+          </div>
+          <div class="tuner-row">
+            <label>Sàn cảnh báo `D1 Retention` <span id="lblD1Min" class="val">35%</span></label>
+            <input id="rngD1Min" type="range" min="20" max="55" step="1" value="35">
+          </div>
+          <div class="tuner-row">
+            <label>Số ngày nghỉ cảnh báo `Whale Churn` <span id="lblWhaleIdle" class="val">5 ngày</span></label>
+            <input id="rngWhaleIdle" type="range" min="2" max="14" step="1" value="5">
+          </div>
+          <div class="tuner-row">
+            <label>Trần thị phần `THD 5p` hạ Boss <span id="lblThdShare" class="val">70%</span></label>
+            <input id="rngThdShare" type="range" min="35" max="90" step="5" value="70">
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+            <button type="button" id="btnSimSend" class="btn btn-gold" style="flex:1;justify-content:center;">Gửi Mô Phỏng Cảnh Báo Ops</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Xem Trước Thông Báo <code>OpsAlertNotifier</code> (Discord / Telegram)</h2>
+            <div class="sub">Mô phỏng payload thời gian thực (không gửi mạng thật trong HTML mockup)</div>
+          </div>
+          <div class="toolbar">
+            <button type="button" id="btnChDiscord" class="btn btn-sm is-on">Discord Embed</button>
+            <button type="button" id="btnChTelegram" class="btn btn-sm">Telegram MarkdownV2</button>
+            <select id="simMetricSel" class="select-ctrl" style="padding:4px 8px;font-size:11.5px;">
+              <option value="ECON_RATIO">Sự kiện: D90/D15 Liq37M</option>
+              <option value="TV_SPIKE">Sự kiện: Đột biến TV 457</option>
+              <option value="D1_DROP">Sự kiện: D1 Retention giảm</option>
+              <option value="WHALE_CHURN">Sự kiện: Whale có nguy cơ Churn</option>
+              <option value="THD_SHARE">Sự kiện: Độc quyền THD 5p</option>
+            </select>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="opsPreviewBox" class="msg-preview"></div>
+          <div style="margin-top:12px;">
+            <div style="font-size:12px;font-weight:700;color:#fff;margin-bottom:6px;">Danh sách tài khoản có nguy cơ rời bỏ (DEMO Churn Queue)</div>
+            <div class="tbl-wrap" id="churnTableBox"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footnote">
+    <div><strong>NRO 2026 BI &amp; Telemetry Mockup (#7 Standalone Studio)</strong> · Dark-Obsidian &amp; Gold-Amber · Zero External CDN · UTF-8 (No BOM)</div>
+    <div>Chú thích: Chỉ số kinh tế <code>S1/S2/S2b/S3</code>, <code>S2b 19-point series</code>, TTK Boss &amp; SKH Monte-Carlo lấy từ <code>#125 sim_results.json</code>; DAU/Retention/Churn là <strong>DEMO DATA</strong> minh họa.</div>
+  </footer>
+</div>
+
+<div id="tooltip" class="tooltip"></div>
+<div id="toastWrap" class="toast-wrap"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  const SVG_NS = "http://www.w3.org/2000/svg";
+
+  /* ------------------------------------------------------------------
+   * 1. DATASET (Cited #125 sim_results.json + illustrative DEMO DATA)
+   * ------------------------------------------------------------------ */
+  const S2B_SERIES_5D = [
+    { day: 0,  gold: 235.00, tv: 2600.0, gem: 158500, liq: 331.20 },
+    { day: 5,  gold: 283.75, tv: 3220.0, gem: 174525, liq: 402.89 },
+    { day: 10, gold: 332.50, tv: 3840.0, gem: 190550, liq: 474.58 },
+    { day: 15, gold: 371.70, tv: 4080.0, gem: 198775, liq: 522.66 },
+    { day: 20, gold: 385.90, tv: 4520.0, gem: 205000, liq: 553.14 },
+    { day: 25, gold: 444.20, tv: 4670.0, gem: 220325, liq: 616.99 },
+    { day: 30, gold: 483.40, tv: 5110.0, gem: 230550, liq: 672.47 },
+    { day: 35, gold: 522.60, tv: 5550.0, gem: 240775, liq: 727.95 },
+    { day: 40, gold: 502.60, tv: 5670.0, gem: 239800, liq: 712.39 },
+    { day: 45, gold: 491.35, tv: 6290.0, gem: 246825, liq: 724.08 },
+    { day: 50, gold: 530.55, tv: 6730.0, gem: 257050, liq: 779.56 },
+    { day: 55, gold: 569.75, tv: 6470.0, gem: 260275, liq: 809.14 },
+    { day: 60, gold: 628.05, tv: 7270.0, gem: 282100, liq: 897.04 },
+    { day: 65, gold: 667.25, tv: 6085.0, gem: 272825, liq: 892.39 },
+    { day: 70, gold: 636.45, tv: 5525.0, gem: 259350, liq: 840.88 },
+    { day: 75, gold: 560.20, tv: 6145.0, gem: 255375, liq: 787.57 },
+    { day: 80, gold: 443.95, tv: 6765.0, gem: 246650, liq: 694.25 },
+    { day: 85, gold: 483.15, tv: 7205.0, gem: 256875, liq: 749.74 },
+    { day: 90, gold: 522.35, tv: 7645.0, gem: 267100, liq: 805.22 }
+  ];
+
+  // Exact D90/D15 ratios and checkpoints from #125 sim_results.json
+  const ECON_SCENARIOS = {
+    S2b: {
+      name: "S2b Calibrated Target",
+      desc: "Mục tiêu chính thức (#125): CS1–CS3 vàng thô (5/12/25B), Pet Evo 40/100/200 TV, Chợ Đen cuối tuần.",
+      d15LiqB: 522.66, d90LiqB: 805.22,
+      ratios: { gold: 1.405, tv: 1.874, gem: 1.344, liq: 1.541 },
+      netDaily: { goldB: 3.19, tv: 56.1, gem: 1207, liqB: 5.27 },
+      faucetFactor: 1.0, sinkFactor: 1.0, tvSpikePct: 18,
+      perCapitaD90: [
+        { tier: "F2P",     share: "70%", avgGoldB: 4.58, avgTv: 49.5, avgGem: 1180, p50B: 5.10, p90B: 9.80,  p99B: 14.20 },
+        { tier: "Dolphin", share: "25%", avgGoldB: 6.79, avgTv: 96.0, avgGem: 3280, p50B: 9.40, p90B: 15.60, p99B: 23.40 },
+        { tier: "Whale",   share: "5%",  avgGoldB: 6.40, avgTv: 356.0, avgGem: 20500, p50B: 17.80, p90B: 28.50, p99B: 41.20 }
+      ]
+    },
+    S1: {
+      name: "S1 Patched Baseline",
+      desc: "Đã vá bug P0 nhưng chưa bật Chuyển sinh / Pet 2.0 / Chợ Đen → lạm phát tích lũy mạnh.",
+      d15LiqB: 655.04, d90LiqB: 2274.21,
+      ratios: { gold: 3.214, tv: 3.938, gem: 2.904, liq: 3.472 },
+      netDaily: { goldB: 12.45, tv: 247.0, gem: 6500, liqB: 21.59 },
+      faucetFactor: 1.25, sinkFactor: 0.35, tvSpikePct: 72,
+      perCapitaD90: [
+        { tier: "F2P",     share: "70%", avgGoldB: 8.65,  avgTv: 115.0, avgGem: 2840, p50B: 10.90, p90B: 19.20, p99B: 26.80 },
+        { tier: "Dolphin", share: "25%", avgGoldB: 20.40, avgTv: 410.0, avgGem: 12400, p50B: 31.20, p90B: 49.50, p99B: 68.10 },
+        { tier: "Whale",   share: "5%",  avgGoldB: 48.00, avgTv: 1306.0, avgGem: 46940, p50B: 88.00, p90B: 124.0, p99B: 162.0 }
+      ]
+    },
+    S2: {
+      name: "S2 Raw #120 Over-Sink",
+      desc: "Draft #120 chưa hiệu chỉnh (CS 520B + Pet 850 TV) → TV/Gem giảm phát sụp đổ (<0.8x) trong khi Gold vẫn phình.",
+      d15LiqB: 477.47, d90LiqB: 1137.97,
+      ratios: { gold: 2.876, tv: 0.315, gem: 0.153, liq: 2.383 },
+      netDaily: { goldB: 9.71, tv: -20.2, gem: -1489, liqB: 8.96 },
+      faucetFactor: 1.0, sinkFactor: 1.68, tvSpikePct: -34,
+      perCapitaD90: [
+        { tier: "F2P",     share: "70%", avgGoldB: 7.42, avgTv: 0.0,  avgGem: 0,    p50B: 6.10, p90B: 12.20, p99B: 18.00 },
+        { tier: "Dolphin", share: "25%", avgGoldB: 16.50, avgTv: 2.1, avgGem: 140,  p50B: 14.80, p90B: 24.40, p99B: 34.50 },
+        { tier: "Whale",   share: "5%",  avgGoldB: 35.40, avgTv: 145.6, avgGem: 4200, p50B: 38.20, p90B: 52.00, p99B: 68.50 }
+      ]
+    },
+    S3: {
+      name: "S3 Unpatched Exploit",
+      desc: "Không vá P0-1/P0-4 (1 vòng ký gửi 100K→90K TV/ngày + 5% arbitrage 500M) → sập kinh tế 302.7T @37M!",
+      d15LiqB: 50720.50, d90LiqB: 302666.97,
+      ratios: { gold: 3.214, tv: 5.990, gem: 2.904, liq: 5.967 },
+      netDaily: { goldB: 12.45, tv: 90247.0, gem: 6500, liqB: 3359.29 },
+      faucetFactor: 4.5, sinkFactor: 0.15, tvSpikePct: 285,
+      perCapitaD90: [
+        { tier: "F2P",     share: "70%", avgGoldB: 8.65, avgTv: 115.0,    avgGem: 2840, p50B: 11.2, p90B: 21.0, p99B: 38.0 },
+        { tier: "Dolphin", share: "25%", avgGoldB: 20.40, avgTv: 24400.0, avgGem: 12400, p50B: 720, p90B: 2150, p99B: 4800 },
+        { tier: "Whale",   share: "5%",  avgGoldB: 48.00, avgTv: 1502000.0, avgGem: 46940, p50B: 42000, p90B: 78000, p99B: 118000 }
+      ]
+    }
+  };
+
+  // Illustrative DEMO DAU/WAU/MAU 90 days (deterministic wave)
+  const RETENTION_SERIES_90 = (function () {
+    const arr = [];
+    for (let i = 1; i <= 90; i++) {
+      const weekend = ((i + 2) % 7 === 0 || (i + 2) % 7 === 6) ? 1.14 : 1.0;
+      const growth = 1 + (i / 90) * 0.42;
+      const wave = 1 + Math.sin(i * 0.45) * 0.06;
+      const dau = Math.round(620 * growth * weekend * wave);
+      const wau = Math.round(dau * (2.38 - (i / 90) * 0.16));
+      const mau = Math.round(dau * (4.15 - (i / 90) * 0.35));
+      arr.push({ day: i, dau, wau, mau });
+    }
+    return arr;
+  })();
+
+  const COHORT_MATRIX = {
+    ALL: [
+      { week: "T-08 (19/10)", size: 420, d1: 42.1, d3: 31.4, d7: 20.5, d14: 15.0, d30: 11.2 },
+      { week: "T-07 (26/10)", size: 465, d1: 43.4, d3: 32.0, d7: 21.3, d14: 15.8, d30: 11.8 },
+      { week: "T-06 (02/11)", size: 510, d1: 44.7, d3: 33.1, d7: 22.1, d14: 16.5, d30: 12.4 },
+      { week: "T-05 (09/11)", size: 538, d1: 46.2, d3: 34.8, d7: 23.4, d14: 17.6, d30: 13.1 },
+      { week: "T-04 (16/11)", size: 590, d1: 48.0, d3: 36.2, d7: 24.9, d14: 18.8, d30: null },
+      { week: "T-03 (23/11)", size: 612, d1: 49.5, d3: 37.9, d7: 25.8, d14: 19.4, d30: null },
+      { week: "T-02 (30/11)", size: 645, d1: 50.8, d3: 38.6, d7: 26.4, d14: null, d30: null },
+      { week: "T-01 (07/12)", size: 682, d1: 52.1, d3: 39.4, d7: null, d14: null, d30: null }
+    ],
+    F2P:     { mult: 0.90, d1Boost: -2.6, d7Boost: -3.2 },
+    DOLPHIN: { mult: 1.00, d1Boost: 11.4, d7Boost: 14.5 },
+    WHALE:   { mult: 1.00, d1Boost: 24.0, d7Boost: 29.8 }
+  };
+
+  const FUNNEL_DATA = {
+    after: [
+      { stage: "D0: Tạo tài khoản (0 SM)", count: 1000, cliff: "", color: "#22d3ee" },
+      { stage: "D0: NV 8 (40K SM)", count: 842, cliff: "Cliff #1 đã giảm (-15.8%)", color: "#38bdf8" },
+      { stage: "D1: NV 12 (600K SM + Bang)", count: 655, cliff: "Cliff #2 đã sửa thoại (-22.2%)", color: "#34d399" },
+      { stage: "D2–D3: NV 21 (2 Tỷ SM, Fide)", count: 478, cliff: "Cliff #3 Rookie Boost (-27.0%)", color: "#f5b942" },
+      { stage: "D4–D5: NV 28 (Mabư 12h)", count: 356, cliff: "Cliff #4 mở linh hoạt (-25.5%)", color: "#ff9f1c" },
+      { stage: "D6–D7: Cổng 15 Tỷ SM (Map 193/195)", count: 274, cliff: "Cliff #5 HUD nhắc mốc (-23.0%)", color: "#a78bfa" }
+    ],
+    before: [
+      { stage: "D0: Tạo tài khoản (0 SM)", count: 1000, cliff: "", color: "#64748b" },
+      { stage: "D0: NV 8 (40K SM)", count: 690, cliff: "Cliff #1 OngGohan quảng cáo nạp (-31.0%)", color: "#94a3b8" },
+      { stage: "D1: NV 12 (600K SM + Bang)", count: 392, cliff: "Cliff #2 mâu thuẫn 2/3/5 tv (-43.2%)", color: "#f43f5e" },
+      { stage: "D2–D3: NV 21 (2 Tỷ SM, Fide)", count: 218, cliff: "Cliff #3 tường XP 3.333× (-44.4%)", color: "#f43f5e" },
+      { stage: "D4–D5: NV 28 (Mabư 12h)", count: 126, cliff: "Cliff #4 khóa cứng 12h trưa (-42.2%)", color: "#fb7185" },
+      { stage: "D6–D7: Cổng 15 Tỷ SM (Map 193/195)", count: 68, cliff: "Cliff #5 0 cảnh báo + NV35 sai map (-46.0%)", color: "#e11d48" }
+    ]
+  };
+
+  const FEATURES = [
+    { key: "FEATURE_NEWBIE_7DAY",  name: "Tân Thủ 7 Ngày",       on: true,  adopt: 88.4, eligible: 410, goldSinkB: 0.0,  tvSink: 0,    d7Lift: 9.8 },
+    { key: "FEATURE_BATTLE_PASS",  name: "Battle Pass 30d",      on: true,  adopt: 64.2, eligible: 1840, goldSinkB: 14.2, tvSink: 0,   d7Lift: 6.4 },
+    { key: "FEATURE_BLACK_MARKET", name: "Chợ Đen Cuối Tuần",    on: true,  adopt: 47.8, eligible: 1120, goldSinkB: 48.6, tvSink: 620, d7Lift: 4.1 },
+    { key: "FEATURE_ASCENSION",    name: "Chuyển Sinh CS1–CS3",  on: true,  adopt: 28.5, eligible: 680,  goldSinkB: 142.0, tvSink: 0,  d7Lift: 5.5 },
+    { key: "FEATURE_PET_2_0",      name: "Đệ Tử 2.0 (S2b)",      on: true,  adopt: 52.1, eligible: 1320, goldSinkB: 18.4, tvSink: 890, d7Lift: 5.9 },
+    { key: "FEATURE_VIP_MILESTONES", name: "Mốc VIP Đạo Đức",    on: true,  adopt: 31.0, eligible: 520,  goldSinkB: 0.0,  tvSink: 0,   d7Lift: 3.8 },
+    { key: "FEATURE_TOWER_100",    name: "Tháp Vô Tận 100T",     on: false, adopt: 36.7, eligible: 840,  goldSinkB: 6.5,  tvSink: 0,   d7Lift: 4.6 },
+    { key: "FEATURE_BOSS_RADAR",   name: "Live Boss Radar Web",  on: true,  adopt: 71.5, eligible: 1840, goldSinkB: 0.0,  tvSink: 0,   d7Lift: 2.9 }
+  ];
+
+  // Exact Boss specs & apples-to-apples TTK from #125 sim_results.json
+  const ENDGAME_BOSSES = [
+    { name: "DarkKingFu",         hp: "2.0B", cap: "None", ttkA: 367.0, ttkB: 191.0, ttkC: 221.0, ttkD: 138.5, kills7d: 86, classic: 9,  mid: 22, thd4: 18, thd5: 37 },
+    { name: "UltimateHearts",     hp: "1.8B", cap: "4.0M", ttkA: 334.0, ttkB: 235.5, ttkC: 235.5, ttkD: 166.0, kills7d: 72, classic: 6,  mid: 17, thd4: 14, thd5: 35 },
+    { name: "VegitoUltraEgoBoss", hp: "2.1B", cap: "4.5M", ttkA: 390.0, ttkB: 246.0, ttkC: 246.0, ttkD: 176.0, kills7d: 64, classic: 4,  mid: 12, thd4: 11, thd5: 37 },
+    { name: "GogetaUIEgoBoss",    hp: "2.0B", cap: "4.5M", ttkA: 412.5, ttkB: 256.5, ttkC: 222.5, ttkD: 165.0, kills7d: 58, classic: 3,  mid: 9,  thd4: 10, thd5: 36 }
+  ];
+
+  // Exact SKH Monte-Carlo means from #125 sim_results.json
+  const SKH_SCENARIOS = [
+    { label: "(a'') Lệch cũ 10%", mean: 160.13, p99: 501, color: "#f43f5e" },
+    { label: "(a') Lệch cũ 12%",  mean: 132.61, p99: 411, color: "#fb7185" },
+    { label: "(a) Đều 20%, 12%",  mean: 95.05,  p99: 254, color: "#ff9f1c" },
+    { label: "(b) Chọn món 12%",  mean: 41.85,  p99: 93,  color: "#f5b942" },
+    { label: "(c) Pity 25",       mean: 39.81,  p99: 79,  color: "#38bdf8" },
+    { label: "(d2) P15+Mảnh 25:1",mean: 30.94,  p99: 52,  color: "#34d399" }
+  ];
+
+  const CHURN_QUEUE = [
+    { acc: "Acc #1842 (demo_w1)", tier: "WHALE",   idle: 6, power: "128.4B", thd: "5/5", reason: "Hạ xong F100 / ít hoạt động tuần" },
+    { acc: "Acc #2291 (demo_w2)", tier: "WHALE",   idle: 4, power: "114.2B", thd: "5/5", reason: "Chưa mở Chợ Đen cuối tuần" },
+    { acc: "Acc #0914 (demo_d1)", tier: "DOLPHIN", idle: 7, power: "62.8B",  thd: "4/5", reason: "Chạm kẹt Boss cap MAX_RAW" },
+    { acc: "Acc #3108 (demo_d2)", tier: "DOLPHIN", idle: 5, power: "38.5B",  thd: "2/5", reason: "Mở 38 rương SKH chưa đủ 5p" },
+    { acc: "Acc #4412 (demo_f1)", tier: "F2P",     idle: 9, power: "16.1B",  thd: "1/5", reason: "Vừa qua cổng 15B SM, thiếu hướng dẫn" }
+  ];
+
+  /* ------------------------------------------------------------------
+   * 2. STATE & HELPERS
+   * ------------------------------------------------------------------ */
+  const state = {
+    rangeDays: 90,
+    cohort: "ALL",
+    activeTab: "kpi",
+    seriesVisible: { dau: true, wau: true, mau: true },
+    funnelMode: "after",
+    scenario: "S2b",
+    econMetric: "gold",
+    alertFilter: "ALL",
+    channel: "discord",
+    simMetric: "ECON_RATIO",
+    thresholds: { ambRatio: 1.90, redRatio: 2.50, tvSpike: 150, d1Min: 35, whaleIdle: 5, thdShare: 70 }
+  };
+
+  function el(id) { return document.getElementById(id); }
+  function svgEl(tag, attrs) {
+    const node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) { node.setAttribute(k, String(attrs[k])); });
+    }
+    return node;
+  }
+  function fmtNum(n) { return Math.round(n).toLocaleString("vi-VN"); }
+  function fmtVnd(n) { return Math.round(n).toLocaleString("vi-VN") + "đ"; }
+
+  const tooltip = el("tooltip");
+  function showTip(ev, html) {
+    tooltip.innerHTML = html;
+    tooltip.style.display = "block";
+    const x = Math.min(window.innerWidth - 295, ev.clientX + 14);
+    const y = Math.max(12, ev.clientY - 18);
+    tooltip.style.left = x + "px";
+    tooltip.style.top = y + "px";
+  }
+  function hideTip() { tooltip.style.display = "none"; }
+
+  function toast(msg, warn) {
+    const wrap = el("toastWrap");
+    const t = document.createElement("div");
+    t.className = "toast" + (warn ? " warn" : "");
+    t.textContent = msg;
+    wrap.appendChild(t);
+    setTimeout(function () { t.remove(); }, 3400);
+  }
+
+  function getCohortMult() {
+    if (state.cohort === "F2P") return 0.70;
+    if (state.cohort === "DOLPHIN") return 0.25;
+    if (state.cohort === "WHALE") return 0.05;
+    return 1.0;
+  }
+
+  function getRatioStatus(val, amb, red) {
+    if (val > red || val < 0.80) return { label: "RED", cls: "b-red", color: "#f43f5e" };
+    if (val > amb || val < 1.20) return { label: "AMBER", cls: "b-amber", color: "#f5b942" };
+    return { label: "GREEN", cls: "b-green", color: "#34d399" };
+  }
+
+  function getWeightedThd5pShare() {
+    let total = 0, thd5 = 0;
+    ENDGAME_BOSSES.forEach(function (b) { total += b.kills7d; thd5 += b.thd5; });
+    return total ? (thd5 * 100 / total) : 0;
+  }
+
+  /* ------------------------------------------------------------------
+   * 3. RENDER KPI STRIP
+   * ------------------------------------------------------------------ */
+  function renderKpiStrip() {
+    const slice = RETENTION_SERIES_90.slice(-state.rangeDays);
+    const last = slice[slice.length - 1];
+    const mult = getCohortMult();
+    const dau = Math.max(1, Math.round(last.dau * mult));
+    const wau = Math.max(1, Math.round(last.wau * mult));
+    const mau = Math.max(1, Math.round(last.mau * mult));
+    const stickiness = (dau * 100 / mau).toFixed(1);
+
+    const sc = ECON_SCENARIOS[state.scenario];
+    const rStatus = getRatioStatus(sc.ratios.liq, state.thresholds.ambRatio, state.thresholds.redRatio);
+    const thdShare = getWeightedThd5pShare().toFixed(1);
+
+    const cm = COHORT_MATRIX[state.cohort];
+    const d1 = state.cohort === "ALL" ? 48.2 : Math.min(92, (48.2 + cm.d1Boost)).toFixed(1);
+    const d7 = state.cohort === "ALL" ? 24.4 : Math.min(78, (24.4 + cm.d7Boost)).toFixed(1);
+    const d30 = state.cohort === "ALL" ? 12.1 : Math.min(54, (12.1 + cm.d7Boost * 0.55)).toFixed(1);
+
+    const cards = [
+      {
+        label: "DAU / WAU / MAU (DEMO)", val: fmtNum(dau),
+        accent: "#22d3ee",
+        sub: `<span>WAU ${fmtNum(wau)} · MAU ${fmtNum(mau)}</span><span class="badge b-cyan">Stick ${stickiness}%</span>`
+      },
+      {
+        label: "Cohort Retention D1 / D7 / D30", val: `${d1}%`,
+        accent: "#34d399",
+        sub: `<span>D7: <b>${d7}%</b> · D30: <b>${d30}%</b></span><span class="badge ${Number(d1) >= state.thresholds.d1Min ? "b-green" : "b-amber"}">${Number(d1) >= state.thresholds.d1Min ? "Ổn định" : "Dưới sàn"}</span>`
+      },
+      {
+        label: "ARPU / ARPPU (Ethical VIP)", val: "14.200đ",
+        accent: "#a78bfa",
+        sub: `<span>ARPPU: <b>168.000đ</b> · Conv 8.4%</span><span class="badge b-green">0% TV 457</span>`
+      },
+      {
+        label: `D90/D15 Liq37M (${state.scenario})`, val: `${sc.ratios.liq.toFixed(2)}x`,
+        accent: rStatus.color,
+        sub: `<span>Gold ${sc.ratios.gold.toFixed(2)}x · TV ${sc.ratios.tv.toFixed(2)}x</span><span class="badge ${rStatus.cls}">${rStatus.label}</span>`
+      },
+      {
+        label: "THD 5p Share (Boss Endgame)", val: `${thdShare}%`,
+        accent: "#f5b942",
+        sub: `<span>Adopting ≥15B: <b>38.4%</b></span><span class="badge ${Number(thdShare) > state.thresholds.thdShare ? "b-amber" : "b-green"}">${Number(thdShare) > state.thresholds.thdShare ? "Cảnh báo" : "Cân bằng"}</span>`
+      }
+    ];
+
+    el("kpiStrip").innerHTML = cards.map(function (c) {
+      return `<div class="kpi" style="--accent-color:${c.accent}">
+        <div class="kpi-label">${c.label}</div>
+        <div class="kpi-val">${c.val}</div>
+        <div class="kpi-sub">${c.sub}</div>
+      </div>`;
+    }).join("");
+  }
+
+  /* ------------------------------------------------------------------
+   * 4. TAB 1 — DAU/WAU/MAU SVG, ETHICAL REV, HEATMAP, FUNNEL
+   * ------------------------------------------------------------------ */
+  function renderDauChart() {
+    const data = RETENTION_SERIES_90.slice(-state.rangeDays);
+    const mult = getCohortMult();
+    const W = 720, H = 265, pad = { t: 18, r: 18, b: 30, l: 50 };
+    const innerW = W - pad.l - pad.r, innerH = H - pad.t - pad.b;
+
+    const activeKeys = ["mau", "wau", "dau"].filter(function (k) { return state.seriesVisible[k]; });
+    let maxVal = 100;
+    data.forEach(function (d) {
+      activeKeys.forEach(function (k) { maxVal = Math.max(maxVal, d[k] * mult); });
+    });
+    maxVal = Math.ceil(maxVal * 1.12 / 100) * 100;
+
+    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}` });
+    for (let g = 0; g <= 4; g++) {
+      const y = pad.t + (innerH * g) / 4;
+      const val = Math.round(maxVal * (1 - g / 4));
+      svg.appendChild(svgEl("line", { x1: pad.l, y1: y, x2: W - pad.r, y2: y, stroke: "#1f2a3d", "stroke-dasharray": g === 4 ? "" : "4 4" }));
+      const txt = svgEl("text", { x: pad.l - 8, y: y + 4, fill: "#64748b", "font-size": 10.5, "text-anchor": "end", "font-family": "var(--mono)" });
+      txt.textContent = fmtNum(val);
+      svg.appendChild(txt);
+    }
+
+    const xOf = function (i) { return pad.l + (data.length <= 1 ? 0 : (i / (data.length - 1)) * innerW); };
+    const yOf = function (v) { return pad.t + innerH - (v / maxVal) * innerH; };
+
+    const styles = {
+      mau: { color: "#a78bfa", label: "MAU (30d)" },
+      wau: { color: "#22d3ee", label: "WAU (7d)" },
+      dau: { color: "#f5b942", label: "DAU (Ngày)" }
+    };
+
+    ["mau", "wau", "dau"].forEach(function (key) {
+      if (!state.seriesVisible[key]) return;
+      const pts = data.map(function (d, i) { return `${xOf(i).toFixed(1)},${yOf(d[key] * mult).toFixed(1)}`; });
+      if (key === "dau") {
+        const areaD = `M ${xOf(0).toFixed(1)},${(pad.t + innerH).toFixed(1)} L ${pts.join(" L ")} L ${xOf(data.length - 1).toFixed(1)},${(pad.t + innerH).toFixed(1)} Z`;
+        svg.appendChild(svgEl("path", { d: areaD, fill: "rgba(245,185,66,0.12)" }));
+      }
+      svg.appendChild(svgEl("polyline", { points: pts.join(" "), fill: "none", stroke: styles[key].color, "stroke-width": key === "dau" ? 2.4 : 1.8, "stroke-linejoin": "round" }));
+    });
+
+    // X ticks + interactive hover columns
+    const step = Math.max(1, Math.floor(data.length / 7));
+    data.forEach(function (d, i) {
+      const cx = xOf(i);
+      if (i % step === 0 || i === data.length - 1) {
+        const lbl = svgEl("text", { x: cx, y: H - 9, fill: "#64748b", "font-size": 10.5, "text-anchor": "middle", "font-family": "var(--mono)" });
+        lbl.textContent = `D${d.day}`;
+        svg.appendChild(lbl);
+      }
+      const hitW = innerW / Math.max(1, data.length - 1);
+      const rect = svgEl("rect", { x: cx - hitW / 2, y: pad.t, width: Math.max(6, hitW), height: innerH, fill: "transparent", style: "cursor:crosshair" });
+      rect.addEventListener("mousemove", function (ev) {
+        showTip(ev, `<strong>Ngày ${d.day} (DEMO ${state.cohort})</strong><br/>DAU: <b style="color:#f5b942">${fmtNum(d.dau * mult)}</b><br/>WAU: <b style="color:#22d3ee">${fmtNum(d.wau * mult)}</b><br/>MAU: <b style="color:#a78bfa">${fmtNum(d.mau * mult)}</b><br/>Stickiness: <b>${(d.dau * 100 / d.mau).toFixed(1)}%</b>`);
+      });
+      rect.addEventListener("mouseleave", hideTip);
+      svg.appendChild(rect);
+    });
+
+    const box = el("dauChartBox");
+    box.innerHTML = "";
+    box.appendChild(svg);
+
+    const legHtml = ["dau", "wau", "mau"].map(function (k) {
+      return `<button type="button" class="btn btn-sm ${state.seriesVisible[k] ? "is-on" : ""}" data-skey="${k}"><span class="swatch" style="background:${styles[k].color}"></span>${styles[k].label}</button>`;
+    }).join("");
+    el("mauLegend").innerHTML = legHtml;
+    el("mauLegend").querySelectorAll("button").forEach(function (b) {
+      b.addEventListener("click", function () {
+        const k = b.getAttribute("data-skey");
+        state.seriesVisible[k] = !state.seriesVisible[k];
+        renderDauChart();
+      });
+    });
+
+    const avgDau = Math.round(data.reduce(function (a, x) { return a + x.dau * mult; }, 0) / data.length);
+    const peak = data.reduce(function (m, x) { return x.dau > m.dau ? x : m; }, data[0]);
+    el("dauSummaryRow").innerHTML =
+      `<span class="legend-item">DAU TB (${state.rangeDays}d): <b style="color:#fff">${fmtNum(avgDau)}</b></span>` +
+      `<span class="legend-item">Đỉnh DAU: <b style="color:#f5b942">${fmtNum(peak.dau * mult)} (Ngày ${peak.day})</b></span>` +
+      `<span class="legend-item">Tỷ lệ rớt DB sync trong combat: <b style="color:#34d399">0 query/hit</b></span>`;
+  }
+
+  function renderRevBreakdown() {
+    const items = [
+      { name: "Battle Pass Mùa (item 1835)", pct: 46, vnd: "142.6Mđ", color: "#f5b942" },
+      { name: "Cosmetic / Hào quang VIP (1984–1986)", pct: 28, vnd: "86.8Mđ", color: "#a78bfa" },
+      { name: "Tiện ích QoL (Túi +10 / Tự nhặt)", pct: 20, vnd: "62.0Mđ", color: "#22d3ee" },
+      { name: "Đổi tên / Khung Vinh Danh", pct: 6, vnd: "18.6Mđ", color: "#34d399" },
+      { name: "Bán trực tiếp Thỏi vàng (457)", pct: 0, vnd: "0đ (ĐÃ CHẶN)", color: "#f43f5e" }
+    ];
+    el("revBreakdownBox").innerHTML =
+      `<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px;">
+        <div><div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;">Doanh thu thuần tháng (DEMO)</div>
+        <div style="font-size:24px;font-weight:800;font-family:var(--mono);color:#fff;">310.000.000đ</div></div>
+        <div style="text-align:right;"><div style="font-size:11px;color:var(--text-muted);">Chargeback / Hoàn tiền</div>
+        <div class="badge b-green">0.24% (An toàn)</div></div>
+      </div>` +
+      items.map(function (it) {
+        return `<div class="funnel-row">
+          <div class="funnel-meta"><span>${it.name}</span><strong class="mono">${it.pct}% · ${it.vnd}</strong></div>
+          <div class="funnel-track" style="height:14px;">
+            <div class="funnel-fill" style="width:${it.pct}%;background:${it.color};color:#050b12;"></div>
+          </div>
+        </div>`;
+      }).join("") +
+      `<div style="margin-top:12px;padding:9px 11px;border-radius:8px;background:rgba(52,211,153,0.08);border:1px solid rgba(52,211,153,0.28);font-size:11.5px;color:#cbd5e1;">
+        Tất cả giao dịch đối soát qua <code>wallet_ledger</code> (khóa <code>idempotency_key</code>), loại bỏ bonus &amp; quà Admin khi tính ARPU/ARPPU.
+      </div>`;
+  }
+
+  function heatColor(v) {
+    if (v === null || v === undefined) return "";
+    if (v >= 40) return "#065f46";
+    if (v >= 25) return "#0f766e";
+    if (v >= 15) return "#b45309";
+    return "#9f1239";
+  }
+
+  function renderCohortHeatmap() {
+    el("cohortTierTag").textContent = state.cohort;
+    const mod = state.cohort === "ALL" ? { mult: 1, d1Boost: 0, d7Boost: 0 } : COHORT_MATRIX[state.cohort];
+    const rows = COHORT_MATRIX.ALL.map(function (r) {
+      const sz = Math.max(8, Math.round(r.size * (state.cohort === "F2P" ? 0.70 : state.cohort === "DOLPHIN" ? 0.25 : state.cohort === "WHALE" ? 0.05 : 1)));
+      const adj = function (v, f) { return v === null ? null : Math.max(2, Math.min(95, Number((v + f).toFixed(1)))); };
+      return {
+        week: r.week, size: sz,
+        d1: adj(r.d1, mod.d1Boost), d3: adj(r.d3, mod.d1Boost * 0.9),
+        d7: adj(r.d7, mod.d7Boost), d14: adj(r.d14, mod.d7Boost * 0.75), d30: adj(r.d30, mod.d7Boost * 0.55)
+      };
+    });
+
+    const cell = function (val, label, size, wk) {
+      if (val === null) return `<td><div class="hm-cell hm-empty">—</div></td>`;
+      const kept = Math.round(size * val / 100);
+      return `<td><div class="hm-cell" style="background:${heatColor(val)}" data-tip="<strong>${wk} · ${label}</strong><br/>Giữ lại: <b>${val.toFixed(1)}%</b> (${fmtNum(kept)}/${fmtNum(size)} acc)">${val.toFixed(1)}%</div></td>`;
+    };
+
+    el("cohortHeatmapBox").innerHTML = `<table>
+      <thead><tr><th>Tuần Tạo Acc</th><th class="num">Quy mô</th><th style="text-align:center">D1</th><th style="text-align:center">D3</th><th style="text-align:center">D7</th><th style="text-align:center">D14</th><th style="text-align:center">D30</th></tr></thead>
+      <tbody>${rows.map(function (r) {
+        return `<tr><td class="mono" style="white-space:nowrap">${r.week}</td><td class="num">${fmtNum(r.size)}</td>${cell(r.d1,"D1",r.size,r.week)}${cell(r.d3,"D3",r.size,r.week)}${cell(r.d7,"D7",r.size,r.week)}${cell(r.d14,"D14",r.size,r.week)}${cell(r.d30,"D30",r.size,r.week)}</tr>`;
+      }).join("")}</tbody></table>`;
+
+    el("cohortHeatmapBox").querySelectorAll(".hm-cell[data-tip]").forEach(function (c) {
+      c.addEventListener("mousemove", function (ev) { showTip(ev, c.getAttribute("data-tip")); });
+      c.addEventListener("mouseleave", hideTip);
+    });
+  }
+
+  function renderFunnel() {
+    const arr = FUNNEL_DATA[state.funnelMode];
+    const base = arr[0].count;
+    el("funnelBox").innerHTML = arr.map(function (s, idx) {
+      const pct = (s.count * 100 / base).toFixed(1);
+      const dropBadge = s.cliff ? `<span class="badge ${state.funnelMode === "before" ? "b-red" : "b-green"}">${s.cliff}</span>` : `<span class="badge b-cyan">100.0%</span>`;
+      return `<div class="funnel-row">
+        <div class="funnel-meta"><strong>${s.stage}</strong>${dropBadge}</div>
+        <div class="funnel-track">
+          <div class="funnel-fill" style="width:${pct}%;background:${s.color};">${pct}% · ${fmtNum(s.count)}</div>
+        </div>
+      </div>`;
+    }).join("") + `<div style="margin-top:11px;font-size:11.5px;color:var(--text-muted);">
+      ${state.funnelMode === "after"
+        ? "Mục tiêu <code>FEATURE_NEWBIE_7DAY</code>: nâng tỉ lệ chạm cổng Endgame <strong>15 Tỷ SM</strong> sau 7 ngày từ <strong>6.8% → 27.4%</strong> (+4.0×) với <strong>0 Thỏi vàng 457</strong>."
+        : "Trạng thái cũ (Legacy): 5 Quit Cliffs làm mất <strong>93.2%</strong> người chơi mới trước cổng <strong>15 Tỷ SM</strong> (<code>12_NEWBIE_ONBOARDING_QUEST_FUNNEL_SPEC.md</code>)."}
+    </div>`;
+  }
+
+  /* ------------------------------------------------------------------
+   * 5. TAB 2 — ECONOMY FAUCET/SINK, D90/D15 GAUGE, PERCENTILES, ALERTS
+   * ------------------------------------------------------------------ */
+  function renderFaucetSinkChart() {
+    const sc = ECON_SCENARIOS[state.scenario];
+    const em = state.econMetric;
+    const W = 720, H = 280, pad = { t: 22, r: 58, b: 32, l: 56 };
+    const innerW = W - pad.l - pad.r, innerH = H - pad.t - pad.b;
+
+    const unitLabel = em === "gold" ? "B Gold" : em === "tv" ? "TV 457" : em === "gem" ? "Gem" : "B Liq37M";
+    // Compute base daily faucet/sink for S2b then scale by selected scenario
+    const baseFlows = S2B_SERIES_5D.map(function (pt, idx) {
+      const fBase = em === "gold" ? 11.2 : em === "tv" ? 210 : em === "gem" ? 4900 : 19.0;
+      const sBase = em === "gold" ? 8.0  : em === "tv" ? 154 : em === "gem" ? 3693 : 13.7;
+      const wkBoost = (idx % 3 === 0) ? 1.18 : 1.0; // weekend Black Market
+      const f = fBase * sc.faucetFactor * (0.94 + Math.sin(idx * 0.8) * 0.08);
+      const s = sBase * sc.sinkFactor * wkBoost * (0.96 + Math.cos(idx * 0.65) * 0.10);
+      return { day: pt.day, faucet: f, sink: s, supply: pt[em] };
+    });
+
+    let maxBar = 1;
+    let maxSup = 1;
+    baseFlows.forEach(function (d) {
+      maxBar = Math.max(maxBar, d.faucet, d.sink);
+      maxSup = Math.max(maxSup, d.supply);
+    });
+    maxBar *= 1.25;
+    maxSup *= 1.12;
+
+    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}` });
+    for (let g = 0; g <= 4; g++) {
+      const y = pad.t + (innerH * g) / 4;
+      svg.appendChild(svgEl("line", { x1: pad.l, y1: y, x2: W - pad.r, y2: y, stroke: "#1f2a3d", "stroke-dasharray": g === 4 ? "" : "4 4" }));
+      const tl = svgEl("text", { x: pad.l - 7, y: y + 4, fill: "#64748b", "font-size": 10, "text-anchor": "end", "font-family": "var(--mono)" });
+      tl.textContent = (maxBar * (1 - g / 4)).toFixed(em === "gold" || em === "liq" ? 1 : 0);
+      svg.appendChild(tl);
+      const tr = svgEl("text", { x: W - pad.r + 7, y: y + 4, fill: "#f5b942", "font-size": 10, "text-anchor": "start", "font-family": "var(--mono)" });
+      tr.textContent = fmtNum(maxSup * (1 - g / 4));
+      svg.appendChild(tr);
+    }
+
+    const barGroupW = innerW / baseFlows.length;
+    const bw = Math.max(4, barGroupW * 0.34);
+    const linePts = [];
+
+    baseFlows.forEach(function (d, i) {
+      const gx = pad.l + i * barGroupW + barGroupW / 2;
+      const fh = (d.faucet / maxBar) * innerH;
+      const sh = (d.sink / maxBar) * innerH;
+      const rf = svgEl("rect", { x: gx - bw - 1, y: pad.t + innerH - fh, width: bw, height: fh, rx: 2, fill: "#34d399", opacity: "0.82" });
+      const rs = svgEl("rect", { x: gx + 1, y: pad.t + innerH - sh, width: bw, height: sh, rx: 2, fill: "#f43f5e", opacity: "0.82" });
+      const tip = `<strong>Ngày ${d.day} (${state.scenario} · ${unitLabel})</strong><br/>Faucet: <b style="color:#34d399">+${d.faucet.toFixed(1)}</b><br/>Sink: <b style="color:#f43f5e">-${d.sink.toFixed(1)}</b><br/>Cung S2b thực: <b style="color:#f5b942">${fmtNum(d.supply)}</b>`;
+      [rf, rs].forEach(function (r) {
+        r.addEventListener("mousemove", function (ev) { showTip(ev, tip); });
+        r.addEventListener("mouseleave", hideTip);
+      });
+      svg.appendChild(rf);
+      svg.appendChild(rs);
+
+      const ly = pad.t + innerH - (d.supply / maxSup) * innerH;
+      linePts.push(`${gx.toFixed(1)},${ly.toFixed(1)}`);
+
+      if (i % 2 === 0 || i === baseFlows.length - 1) {
+        const tx = svgEl("text", { x: gx, y: H - 10, fill: "#64748b", "font-size": 10, "text-anchor": "middle", "font-family": "var(--mono)" });
+        tx.textContent = `D${d.day}`;
+        svg.appendChild(tx);
+      }
+    });
+
+    svg.appendChild(svgEl("polyline", { points: linePts.join(" "), fill: "none", stroke: "#f5b942", "stroke-width": 2.4, "stroke-linejoin": "round" }));
+
+    const lblL = svgEl("text", { x: pad.l, y: 12, fill: "#94a3b8", "font-size": 10.5, "font-family": "var(--mono)" });
+    lblL.textContent = `Faucet/Sink (${unitLabel}/ngày)`;
+    svg.appendChild(lblL);
+    const lblR = svgEl("text", { x: W - pad.r, y: 12, fill: "#f5b942", "font-size": 10.5, "text-anchor": "end", "font-family": "var(--mono)" });
+    lblR.textContent = `Cung S2b (#125)`;
+    svg.appendChild(lblR);
+
+    const box = el("faucetSinkBox");
+    box.innerHTML = "";
+    box.appendChild(svg);
+  }
+
+  function renderGauge() {
+    const sc = ECON_SCENARIOS[state.scenario];
+    const ratio = sc.ratios.liq;
+    const st = getRatioStatus(ratio, state.thresholds.ambRatio, state.thresholds.redRatio);
+    el("gaugeStatusBadge").textContent = st.label;
+    el("gaugeStatusBadge").className = "badge " + st.cls;
+
+    const W = 380, H = 215, cx = 190, cy = 180, R = 132;
+    const minR = 0, maxR = 4.0;
+    const clamped = Math.max(minR, Math.min(maxR, ratio));
+    const angOf = function (v) { return Math.PI * (1 - (v - minR) / (maxR - minR)); };
+    const ptOf = function (v, rad) {
+      const a = angOf(v);
+      return [cx + Math.cos(a) * rad, cy - Math.sin(a) * rad];
+    };
+    const arcD = function (v1, v2) {
+      const p1 = ptOf(v1, R), p2 = ptOf(v2, R);
+      return `M ${p1[0].toFixed(1)} ${p1[1].toFixed(1)} A ${R} ${R} 0 0 1 ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+    };
+
+    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}` });
+    const amb = state.thresholds.ambRatio, red = state.thresholds.redRatio;
+    const segs = [
+      { v1: 0, v2: 0.8, c: "#f43f5e" },
+      { v1: 0.8, v2: 1.2, c: "#f5b942" },
+      { v1: 1.2, v2: Math.min(amb, 3.8), c: "#34d399" },
+      { v1: Math.min(amb, 3.8), v2: Math.min(red, 4.0), c: "#f5b942" },
+      { v1: Math.min(red, 4.0), v2: 4.0, c: "#f43f5e" }
+    ];
+    segs.forEach(function (s) {
+      if (s.v2 <= s.v1) return;
+      svg.appendChild(svgEl("path", { d: arcD(s.v1, s.v2), fill: "none", stroke: s.c, "stroke-width": 22, opacity: "0.86" }));
+    });
+
+    // Needle
+    const tip = ptOf(clamped, R - 18);
+    svg.appendChild(svgEl("line", { x1: cx, y1: cy, x2: tip[0].toFixed(1), y2: tip[1].toFixed(1), stroke: "#ffffff", "stroke-width": 4, "stroke-linecap": "round" }));
+    svg.appendChild(svgEl("circle", { cx: cx, cy: cy, r: 9, fill: st.color, stroke: "#0b0f17", "stroke-width": 3 }));
+
+    [0, 0.8, 1.2, amb, red, 4.0].forEach(function (tk) {
+      const tp = ptOf(Math.min(4.0, tk), R + 22);
+      const t = svgEl("text", { x: tp[0].toFixed(1), y: tp[1].toFixed(1), fill: "#94a3b8", "font-size": 10, "text-anchor": "middle", "font-family": "var(--mono)" });
+      t.textContent = tk.toFixed(1) + "x";
+      svg.appendChild(t);
+    });
+
+    const valTxt = svgEl("text", { x: cx, y: cy - 36, fill: "#fff", "font-size": 30, "font-weight": "800", "text-anchor": "middle", "font-family": "var(--mono)" });
+    valTxt.textContent = ratio.toFixed(2) + "x";
+    svg.appendChild(valTxt);
+    const subTxt = svgEl("text", { x: cx, y: cy - 16, fill: st.color, "font-size": 12, "font-weight": "700", "text-anchor": "middle" });
+    subTxt.textContent = `${sc.name}${ratio > 4.0 ? " (vượt thang 4.0x)" : ""}`;
+    svg.appendChild(subTxt);
+
+    const box = el("gaugeSvgBox");
+    box.innerHTML = "";
+    box.appendChild(svg);
+
+    const items = [
+      { l: "Gold", v: sc.ratios.gold },
+      { l: "TV 457", v: sc.ratios.tv },
+      { l: "Gem", v: sc.ratios.gem },
+      { l: "Liq37M", v: sc.ratios.liq }
+    ];
+    el("ratioMiniGrid").innerHTML = items.map(function (it) {
+      const s = getRatioStatus(it.v, amb, red);
+      return `<div style="background:var(--panel);border:1px solid var(--border-soft);border-radius:9px;padding:8px;">
+        <div style="font-size:10.5px;color:var(--text-muted);">${it.l}</div>
+        <div class="mono" style="font-size:15px;font-weight:800;color:${s.color};">${it.v.toFixed(2)}x</div>
+      </div>`;
+    }).join("");
+  }
+
+  function renderWealthPercentiles() {
+    const sc = ECON_SCENARIOS[state.scenario];
+    el("wealthPctBox").innerHTML = `<table>
+      <thead><tr><th>Cohort</th><th>Tỉ trọng</th><th class="num">TB Gold</th><th class="num">TB TV 457</th><th class="num">TB Gem</th><th class="num">P50 Liq</th><th class="num">P90 Liq</th><th class="num">P99 Liq</th></tr></thead>
+      <tbody>${sc.perCapitaD90.map(function (r) {
+        return `<tr>
+          <td><strong style="color:${r.tier === "Whale" ? "#f5b942" : r.tier === "Dolphin" ? "#22d3ee" : "#34d399"}">${r.tier}</strong></td>
+          <td class="mono">${r.share}</td>
+          <td class="num">${r.avgGoldB.toFixed(2)}B</td>
+          <td class="num">${fmtNum(r.avgTv)}</td>
+          <td class="num">${fmtNum(r.avgGem)}</td>
+          <td class="num">${r.p50B.toFixed(1)}B</td>
+          <td class="num">${r.p90B.toFixed(1)}B</td>
+          <td class="num">${r.p99B.toFixed(1)}B</td>
+        </tr>`;
+      }).join("")}</tbody></table>
+      <div style="margin-top:9px;font-size:11.5px;color:var(--text-muted);">${sc.desc}</div>`;
+  }
+
+  function buildEconAlerts() {
+    const sc = ECON_SCENARIOS[state.scenario];
+    const alerts = [];
+    if (state.scenario === "S3") {
+      alerts.push({ sev: "RED", time: "5p trước", title: "Phát hiện đúc TV 457 đột biến (+285% vs MA7)", desc: "tv_faucet_suspicious = 90,247 TV/ngày. Nghi vòng lặp ký gửi P0-1 (100K→90K TV) hoặc arbitrage 500M P0-4.", action: "Khóa shop_ky_gui & kiểm tra ConstItem.THOI_VANG_SELL_GOLD" });
+      alerts.push({ sev: "RED", time: "12p trước", title: "D90/D15 Liq37M vượt trần nghiêm trọng (5.97x)", desc: "Thanh khoản 90 ngày ước tính 302.67T @37M (>133× S1 Baseline).", action: "Chặn P0-1..P0-5 trước khi mở bất kỳ tính năng mới nào" });
+    } else if (state.scenario === "S2") {
+      alerts.push({ sev: "RED", time: "18p trước", title: "Giảm phát cực đoan TV (0.32x) & Gem (0.15x)", desc: "Chi phí CS 520B + Pet 850 TV hút cạn Dolphin/Whale về 0 TV/Gem.", action: "Hiệu chỉnh về thông số S2b (CS1-3 vàng thô, Pet 40/100/200 TV)" });
+      alerts.push({ sev: "AMBER", time: "1g trước", title: "D90/D15 Liq37M ở vùng cảnh báo (2.38x)", desc: "Gold thô vẫn phình 2.88x dù TV/Gem cạn kiệt.", action: "Chuyển sink Chuyển sinh sang rút vàng thô trực tiếp" });
+    } else if (state.scenario === "S1") {
+      alerts.push({ sev: "RED", time: "22p trước", title: "Lạm phát dài hạn S1 Baseline (3.47x Liq37M)", desc: "Thiếu sink Chuyển sinh, Đệ tử 2.0 và Chợ Đen khiến cung tiền gấp 3.47× sau 75 ngày.", action: "Bật FEATURE_BLACK_MARKET & FEATURE_ASCENSION (cỡ S2b)" });
+      alerts.push({ sev: "AMBER", time: "2g trước", title: "TV 457 tăng nhanh (+72% vs MA7)", desc: "Boss Endgame rơi TV vượt tốc độ tiêu hủy.", action: "Áp thuế ký gửi động 8%–22% + sink Pet 2.0" });
+    } else {
+      alerts.push({ sev: "INFO", time: "10p trước", title: "S2b duy trì hoàn hảo vùng Xanh (1.54x Liq37M)", desc: "Gold 1.41x · TV 1.87x · Gem 1.34x — cả 3 cohort dương tài nguyên ở Ngày 90.", action: "Tiếp tục giám sát hàng đêm 03:15 UTC+7" });
+      alerts.push({ sev: "AMBER", time: "3g trước", title: "Phiên Chợ Đen Cuối Tuần hết tồn kho sau 41 phút", desc: "Lô Hộp Mảnh ĐTS (1921) opt 30 bán hết sớm tối Thứ 6.", action: "Theo dõi nhu cầu, KHÔNG tăng trần vượt ngân sách S2b" });
+    }
+    alerts.push({ sev: "INFO", time: "Hôm nay", title: "Telemetry Flush hoàn tất (0 query combat sync)", desc: "60s batch upsert chạy trung bình 4.2ms/lô; droppedSnapshots = 0.", action: "Hiệu năng ổn định" });
+    return alerts;
+  }
+
+  function renderEconAlerts() {
+    const list = buildEconAlerts().filter(function (a) {
+      return state.alertFilter === "ALL" || a.sev === state.alertFilter;
+    });
+    el("econAlertFeed").innerHTML = list.length ? list.map(function (a) {
+      const bCls = a.sev === "RED" ? "b-red" : a.sev === "AMBER" ? "b-amber" : "b-cyan";
+      return `<div class="alert-item sev-${a.sev}">
+        <div class="alert-top">
+          <span class="alert-title">${a.title}</span>
+          <span style="display:flex;align-items:center;gap:6px;"><span class="badge ${bCls}">${a.sev}</span><span class="mono" style="font-size:10.5px;color:var(--text-dim);">${a.time}</span></span>
+        </div>
+        <div class="alert-desc">${a.desc}</div>
+        <div class="alert-action">→ ${a.action}</div>
+      </div>`;
+    }).join("") : `<div style="color:var(--text-muted);font-size:12.5px;padding:10px 0;">Không có cảnh báo ở mức lọc <strong>${state.alertFilter}</strong>.</div>`;
+  }
+
+  /* ------------------------------------------------------------------
+   * 6. TAB 3 — FEATURE_*, BOSSES, SKH MONTE-CARLO, ALERT TUNER
+   * ------------------------------------------------------------------ */
+  function renderFeatureCards() {
+    const onCnt = FEATURES.filter(function (f) { return f.on; }).length;
+    el("featActiveCount").textContent = `${onCnt}/${FEATURES.length} đang bật`;
+    el("featureCardsGrid").innerHTML = FEATURES.map(function (f, i) {
+      return `<div class="feat-card ${f.on ? "is-enabled" : ""}">
+        <div class="feat-top">
+          <div>
+            <div class="feat-key">${f.key}</div>
+            <div class="feat-name">${f.name}</div>
+          </div>
+          <label class="switch" title="Mô phỏng bật/tắt cờ">
+            <input type="checkbox" data-fidx="${i}" ${f.on ? "checked" : ""}>
+            <span class="slider-sw"></span>
+          </label>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-bottom:4px;">
+            <span>Adoption</span><strong class="mono" style="color:${f.on ? "#34d399" : "#64748b"};">${f.on ? f.adopt.toFixed(1) + "%" : "TẮT (0%)"}</strong>
+          </div>
+          <div class="feat-bar"><span style="width:${f.on ? f.adopt : 0}%;"></span></div>
+        </div>
+        <div class="feat-stats">
+          <div>Sink/ngày<b>${f.on ? (f.goldSinkB > 0 ? f.goldSinkB.toFixed(1) + "B" : f.tvSink > 0 ? f.tvSink + " TV" : "0 (QoL)") : "—"}</b></div>
+          <div>D7 Lift<b style="color:${f.on ? "#34d399" : "#64748b"};">${f.on ? "+" + f.d7Lift.toFixed(1) + " pp" : "—"}</b></div>
+        </div>
+      </div>`;
+    }).join("");
+
+    el("featureCardsGrid").querySelectorAll("input[data-fidx]").forEach(function (chk) {
+      chk.addEventListener("change", function () {
+        const idx = Number(chk.getAttribute("data-fidx"));
+        FEATURES[idx].on = chk.checked;
+        renderFeatureCards();
+        toast(`${FEATURES[idx].key} → ${chk.checked ? "BẬT (mô phỏng)" : "TẮT (mô phỏng)"}`, !chk.checked);
+      });
+    });
+  }
+
+  function renderBossSection() {
+    const W = 580, H = 200, pad = { t: 18, r: 16, b: 24, l: 138 };
+    const innerW = W - pad.l - pad.r, innerH = H - pad.t - pad.b;
+    const rowH = innerH / ENDGAME_BOSSES.length;
+    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}` });
+
+    const segDefs = [
+      { k: "classic", c: "#64748b", n: "Classic (A)" },
+      { k: "mid",     c: "#38bdf8", n: "Mid-Late (B)" },
+      { k: "thd4",    c: "#f5b942", n: "THD 4p (C)" },
+      { k: "thd5",    c: "#f43f5e", n: "THD 5p (D)" }
+    ];
+
+    ENDGAME_BOSSES.forEach(function (b, idx) {
+      const y = pad.t + idx * rowH + 6;
+      const bh = Math.max(18, rowH - 14);
+      const lbl = svgEl("text", { x: pad.l - 10, y: y + bh / 2 + 4, fill: "#f1f5f9", "font-size": 11.5, "text-anchor": "end", "font-weight": "600" });
+      lbl.textContent = b.name;
+      svg.appendChild(lbl);
+
+      let accX = pad.l;
+      segDefs.forEach(function (sd) {
+        const w = (b[sd.k] / b.kills7d) * innerW;
+        const pct = (b[sd.k] * 100 / b.kills7d).toFixed(1);
+        const r = svgEl("rect", { x: accX, y: y, width: Math.max(0, w), height: bh, fill: sd.c });
+        r.addEventListener("mousemove", function (ev) {
+          showTip(ev, `<strong>${b.name}</strong> · ${sd.n}<br/>Số lượt hạ: <b>${b[sd.k]}/${b.kills7d}</b> (${pct}%)`);
+        });
+        r.addEventListener("mouseleave", hideTip);
+        svg.appendChild(r);
+        if (w > 34) {
+          const t = svgEl("text", { x: accX + w / 2, y: y + bh / 2 + 4, fill: "#071019", "font-size": 10, "font-weight": "700", "text-anchor": "middle", "font-family": "var(--mono)" });
+          t.textContent = pct + "%";
+          svg.appendChild(t);
+        }
+        accX += w;
+      });
+    });
+
+    const legY = H - 6;
+    let lx = pad.l;
+    segDefs.forEach(function (sd) {
+      svg.appendChild(svgEl("rect", { x: lx, y: legY - 8, width: 10, height: 10, rx: 2, fill: sd.c }));
+      const t = svgEl("text", { x: lx + 14, y: legY, fill: "#94a3b8", "font-size": 10 });
+      t.textContent = sd.n;
+      svg.appendChild(t);
+      lx += 96;
+    });
+
+    const cbox = el("bossChartBox");
+    cbox.innerHTML = "";
+    cbox.appendChild(svg);
+
+    el("bossTableBox").innerHTML = `<table>
+      <thead><tr><th>Boss Endgame</th><th>HP / Cap</th><th class="num">TTK B</th><th class="num">TTK C (4p)</th><th class="num">TTK D (5p)</th><th class="num">THD 5p%</th></tr></thead>
+      <tbody>${ENDGAME_BOSSES.map(function (b) {
+        const sh = (b.thd5 * 100 / b.kills7d).toFixed(1);
+        return `<tr>
+          <td><strong>${b.name}</strong></td>
+          <td class="mono">${b.hp} / ${b.cap}</td>
+          <td class="num">${b.ttkB}s</td>
+          <td class="num">${b.ttkC}s</td>
+          <td class="num" style="color:#34d399;font-weight:700;">${b.ttkD}s</td>
+          <td class="num"><span class="badge ${Number(sh) > state.thresholds.thdShare ? "b-red" : "b-amber"}">${sh}%</span></td>
+        </tr>`;
+      }).join("")}</tbody></table>`;
+  }
+
+  function renderSkhMonteCarlo() {
+    const W = 560, H = 200, pad = { t: 18, r: 22, b: 36, l: 42 };
+    const innerW = W - pad.l - pad.r, innerH = H - pad.t - pad.b;
+    const maxV = 180;
+    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}` });
+    for (let g = 0; g <= 3; g++) {
+      const y = pad.t + (innerH * g) / 3;
+      svg.appendChild(svgEl("line", { x1: pad.l, y1: y, x2: W - pad.r, y2: y, stroke: "#1f2a3d", "stroke-dasharray": g === 3 ? "" : "4 4" }));
+      const t = svgEl("text", { x: pad.l - 7, y: y + 4, fill: "#64748b", "font-size": 10, "text-anchor": "end", "font-family": "var(--mono)" });
+      t.textContent = String(Math.round(maxV * (1 - g / 3)));
+      svg.appendChild(t);
+    }
+
+    const slotW = innerW / SKH_SCENARIOS.length;
+    const bw = Math.min(48, slotW * 0.6);
+    SKH_SCENARIOS.forEach(function (s, i) {
+      const cx = pad.l + i * slotW + slotW / 2;
+      const h = (s.mean / maxV) * innerH;
+      const r = svgEl("rect", { x: cx - bw / 2, y: pad.t + innerH - h, width: bw, height: h, rx: 4, fill: s.color, opacity: "0.88" });
+      r.addEventListener("mousemove", function (ev) {
+        showTip(ev, `<strong>${s.label}</strong><br/>Mean: <b>${s.mean}</b> rương<br/>P99: <b>${s.p99}</b> rương (N=20,000)`);
+      });
+      r.addEventListener("mouseleave", hideTip);
+      svg.appendChild(r);
+      const val = svgEl("text", { x: cx, y: pad.t + innerH - h - 5, fill: "#fff", "font-size": 10.5, "font-weight": "700", "text-anchor": "middle", "font-family": "var(--mono)" });
+      val.textContent = s.mean.toFixed(1);
+      svg.appendChild(val);
+      const lb = svgEl("text", { x: cx, y: H - 14, fill: "#94a3b8", "font-size": 9.3, "text-anchor": "middle" });
+      lb.textContent = s.label;
+      svg.appendChild(lb);
+    });
+
+    const box = el("skhMcBox");
+    box.innerHTML = "";
+    box.appendChild(svg);
+
+    el("skhAdoptionSummary").innerHTML = `
+      <div style="background:var(--panel);border:1px solid var(--border-soft);border-radius:9px;padding:10px;">
+        <div style="font-size:11px;color:var(--text-muted);">≥15B sở hữu ≥1 món</div>
+        <div class="mono" style="font-size:18px;font-weight:800;color:#f5b942;">61.2%</div>
+        <div style="font-size:11px;color:var(--text-dim);">DEMO target</div>
+      </div>
+      <div style="background:var(--panel);border:1px solid var(--border-soft);border-radius:9px;padding:10px;">
+        <div style="font-size:11px;color:var(--text-muted);">Đủ 4 món THD</div>
+        <div class="mono" style="font-size:18px;font-weight:800;color:#22d3ee;">24.7%</div>
+        <div style="font-size:11px;color:var(--text-dim);">DEMO target</div>
+      </div>
+      <div style="background:var(--panel);border:1px solid var(--border-soft);border-radius:9px;padding:10px;">
+        <div style="font-size:11px;color:var(--text-muted);">Full 5 món THD</div>
+        <div class="mono" style="font-size:18px;font-weight:800;color:#34d399;">38.4%</div>
+        <div style="font-size:11px;color:var(--text-dim);">Sau Pity 25 / P15+25:1</div>
+      </div>`;
+  }
+
+  function evaluateSimAlert() {
+    const t = state.thresholds;
+    const sc = ECON_SCENARIOS[state.scenario];
+    const thdShare = getWeightedThd5pShare();
+    const curD1 = 48.2;
+    const maxWhaleIdle = 6;
+    const m = state.simMetric;
+
+    if (m === "ECON_RATIO") {
+      const s = getRatioStatus(sc.ratios.liq, t.ambRatio, t.redRatio);
+      return {
+        sev: s.label, key: "ECON_D90_D15_LIQ37M",
+        title: `[${s.label}] Sức khỏe Kinh tế D90/D15 (${state.scenario})`,
+        val: `${sc.ratios.liq.toFixed(2)}x`,
+        thr: `Amber >${t.ambRatio.toFixed(2)}x | Red >${t.redRatio.toFixed(2)}x`,
+        root: sc.desc,
+        act: s.label === "GREEN" ? "Giữ nguyên cấu hình S2b, theo dõi định kỳ." : "Rà soát faucet/sink, Chợ Đen cuối tuần hoặc chi phí CS/Pet 2.0."
+      };
+    }
+    if (m === "TV_SPIKE") {
+      const obs = sc.tvSpikePct;
+      const sev = obs > t.tvSpike ? "RED" : obs > t.tvSpike * 0.5 ? "AMBER" : "GREEN";
+      return {
+        sev, key: "ECON_TV_MINT_SPIKE_PCT",
+        title: `[${sev}] Đột biến đúc Thỏi vàng (457)`,
+        val: `${obs >= 0 ? "+" : ""}${obs}% vs MA7`,
+        thr: `Red > +${t.tvSpike}%`,
+        root: obs > t.tvSpike ? "Phát hiện nghi vấn vòng lặp ký gửi (P0-1) hoặc arbitrage bán 500M (P0-4)." : "Nguồn cung TV nằm trong biên độ an toàn.",
+        act: sev === "RED" ? "Tạm khóa shop_ky_gui & kiểm tra security_audit_logs ngay!" : "Không cần can thiệp."
+      };
+    }
+    if (m === "D1_DROP") {
+      const sev = curD1 < t.d1Min - 10 ? "RED" : curD1 < t.d1Min ? "AMBER" : "GREEN";
+      return {
+        sev, key: "RETENTION_D1_PCT",
+        title: `[${sev}] Tỉ lệ giữ chân Tân thủ D1`,
+        val: `${curD1.toFixed(1)}%`,
+        thr: `Sàn Amber < ${t.d1Min}%`,
+        root: sev === "GREEN" ? "Chương trình FEATURE_NEWBIE_7DAY đang giữ tân thủ vượt ngưỡng mục tiêu." : "Cảnh báo tụt D1, kiểm tra lag đăng nhập hoặc Cliff #1/#2.",
+        act: sev === "GREEN" ? "Duy trì quà D1–D7 (0 TV 457)." : "Kiểm tra thoại OngGohan & nhiệm vụ NV 0–12."
+      };
+    }
+    if (m === "WHALE_CHURN") {
+      const cnt = CHURN_QUEUE.filter(function (c) { return c.tier === "WHALE" && c.idle >= t.whaleIdle; }).length;
+      const sev = cnt >= 2 ? "RED" : cnt >= 1 ? "AMBER" : "GREEN";
+      return {
+        sev, key: "CHURN_WHALE_IDLE_DAYS",
+        title: `[${sev}] Cảnh báo Whale có nguy cơ Churn`,
+        val: `${cnt} Whale nghỉ ≥ ${t.whaleIdle}d`,
+        thr: `Amber ≥1 | Red ≥2 (idle ≥${t.whaleIdle}d)`,
+        root: `Whale cao nhất hiện nghỉ ${maxWhaleIdle} ngày (đã hoàn thành F100).`,
+        act: sev === "GREEN" ? "Không có rủi ro churn đáng kể." : "Kiểm tra ticket CSKH / mở event cuối tuần / FEATURE_COMEBACK_BOOST."
+      };
+    }
+    const sev = thdShare > t.thdShare + 10 ? "RED" : thdShare > t.thdShare ? "AMBER" : "GREEN";
+    return {
+      sev, key: "BOSS_THD5P_SHARE_PCT",
+      title: `[${sev}] Thị phần THD 5p hạ Boss Endgame`,
+      val: `${thdShare.toFixed(1)}%`,
+      thr: `Trần Amber > ${t.thdShare}%`,
+      root: "5p THD vượt cap MAX_RAW_DAMAGE (Boss.injured() nhân *135/100 sau cap — #125).",
+      act: sev === "GREEN" ? "Đa dạng build trong ngưỡng chấp nhận được." : "Cân nhắc tinh chỉnh cơ chế boss hoặc đa dạng hóa set khắc chế."
+    };
+  }
+
+  function renderOpsPreview() {
+    const a = evaluateSimAlert();
+    const box = el("opsPreviewBox");
+    if (state.channel === "discord") {
+      const bCls = a.sev === "RED" ? "b-red" : a.sev === "AMBER" ? "b-amber" : "b-green";
+      box.innerHTML = `<div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;">Webhook: <code>NRO Ops Telemetry</code> · Cooldown 60s–3600s</div>
+        <div class="discord-embed sev-${a.sev}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong style="color:#fff;font-size:13.5px;">${a.title}</strong>
+            <span class="badge ${bCls}">${a.sev}</span>
+          </div>
+          <div class="embed-fields">
+            <div class="embed-field"><small>Chỉ số</small><code>${a.key}</code></div>
+            <div class="embed-field"><small>Giá trị hiện tại</small><strong>${a.val}</strong></div>
+            <div class="embed-field"><small>Ngưỡng</small><span>${a.thr}</span></div>
+          </div>
+          <div style="font-size:12px;color:#cbd5e1;margin-bottom:4px;"><strong>Phân tích:</strong> ${a.root}</div>
+          <div style="font-size:12px;color:var(--gold-bright);"><strong>Hành động:</strong> ${a.act}</div>
+        </div>`;
+    } else {
+      box.innerHTML = `<div class="tg-box">*${a.title}*
+Chỉ số: \`${a.key}\`
+Giá trị: *${a.val}*
+Ngưỡng: ${a.thr}
+Phân tích: ${a.root}
+Đề xuất: ${a.act}
+_NRO BI Telemetry • Read-Only Rollup_</div>`;
+    }
+  }
+
+  function renderChurnTable() {
+    const idleLimit = state.thresholds.whaleIdle;
+    el("churnTableBox").innerHTML = `<table>
+      <thead><tr><th>Tài khoản (DEMO)</th><th>Cohort</th><th class="num">Idle</th><th class="num">Sức mạnh</th><th>THD</th><th>Lý do nghi vấn</th></tr></thead>
+      <tbody>${CHURN_QUEUE.map(function (c) {
+        const risk = (c.tier === "WHALE" && c.idle >= idleLimit) ? "b-red" : (c.idle >= idleLimit ? "b-amber" : "b-muted");
+        return `<tr>
+          <td class="mono">${c.acc}</td>
+          <td><span class="badge ${c.tier === "WHALE" ? "b-amber" : c.tier === "DOLPHIN" ? "b-cyan" : "b-green"}">${c.tier}</span></td>
+          <td class="num"><span class="badge ${risk}">${c.idle}d</span></td>
+          <td class="num">${c.power}</td>
+          <td class="mono">${c.thd}</td>
+          <td style="font-size:11.5px;color:var(--text-muted);">${c.reason}</td>
+        </tr>`;
+      }).join("")}</tbody></table>`;
+  }
+
+  /* ------------------------------------------------------------------
+   * 7. EVENTS & FULL RENDER
+   * ------------------------------------------------------------------ */
+  function renderAll() {
+    renderKpiStrip();
+    renderDauChart();
+    renderRevBreakdown();
+    renderCohortHeatmap();
+    renderFunnel();
+    renderFaucetSinkChart();
+    renderGauge();
+    renderWealthPercentiles();
+    renderEconAlerts();
+    renderFeatureCards();
+    renderBossSection();
+    renderSkhMonteCarlo();
+    renderOpsPreview();
+    renderChurnTable();
+  }
+
+  // Tabs
+  document.querySelectorAll(".tab-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const tab = btn.getAttribute("data-tab");
+      state.activeTab = tab;
+      document.querySelectorAll(".tab-btn").forEach(function (b) {
+        b.classList.toggle("is-active", b === btn);
+        b.setAttribute("aria-selected", b === btn ? "true" : "false");
+      });
+      document.querySelectorAll(".tab-panel").forEach(function (p) {
+        p.classList.toggle("is-active", p.id === "tab-" + tab);
+      });
+    });
+  });
+
+  // Global selectors
+  el("rangeSel").addEventListener("change", function (e) {
+    state.rangeDays = Number(e.target.value);
+    renderKpiStrip();
+    renderDauChart();
+  });
+  el("cohortSel").addEventListener("change", function (e) {
+    state.cohort = e.target.value;
+    renderKpiStrip();
+    renderDauChart();
+    renderCohortHeatmap();
+  });
+
+  // Funnel toggle
+  el("btnFunnelAfter").addEventListener("click", function () {
+    state.funnelMode = "after";
+    el("btnFunnelAfter").classList.add("is-on");
+    el("btnFunnelBefore").classList.remove("is-on");
+    renderFunnel();
+  });
+  el("btnFunnelBefore").addEventListener("click", function () {
+    state.funnelMode = "before";
+    el("btnFunnelBefore").classList.add("is-on");
+    el("btnFunnelAfter").classList.remove("is-on");
+    renderFunnel();
+  });
+
+  // Scenario bar
+  el("scenarioBar").querySelectorAll("button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      state.scenario = b.getAttribute("data-scen");
+      el("scenarioBar").querySelectorAll("button").forEach(function (x) { x.classList.toggle("is-on", x === b); });
+      renderKpiStrip();
+      renderFaucetSinkChart();
+      renderGauge();
+      renderWealthPercentiles();
+      renderEconAlerts();
+      renderOpsPreview();
+    });
+  });
+
+  // Econ metric bar
+  el("econMetricBar").querySelectorAll("button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      state.econMetric = b.getAttribute("data-em");
+      el("econMetricBar").querySelectorAll("button").forEach(function (x) { x.classList.toggle("is-on", x === b); });
+      renderFaucetSinkChart();
+    });
+  });
+
+  // Alert filter bar
+  el("alertFilterBar").querySelectorAll("button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      state.alertFilter = b.getAttribute("data-sev");
+      el("alertFilterBar").querySelectorAll("button").forEach(function (x) { x.classList.toggle("is-on", x === b); });
+      renderEconAlerts();
+    });
+  });
+
+  // Threshold sliders
+  function syncSliders() {
+    el("lblAmbRatio").textContent = state.thresholds.ambRatio.toFixed(2) + "x";
+    el("lblRedRatio").textContent = state.thresholds.redRatio.toFixed(2) + "x";
+    el("lblTvSpike").textContent = "+" + state.thresholds.tvSpike + "%";
+    el("lblD1Min").textContent = state.thresholds.d1Min + "%";
+    el("lblWhaleIdle").textContent = state.thresholds.whaleIdle + " ngày";
+    el("lblThdShare").textContent = state.thresholds.thdShare + "%";
+    renderKpiStrip();
+    renderGauge();
+    renderBossSection();
+    renderOpsPreview();
+    renderChurnTable();
+  }
+  el("rngAmbRatio").addEventListener("input", function (e) {
+    state.thresholds.ambRatio = Number(e.target.value);
+    if (state.thresholds.redRatio <= state.thresholds.ambRatio + 0.1) {
+      state.thresholds.redRatio = Number((state.thresholds.ambRatio + 0.2).toFixed(1));
+      el("rngRedRatio").value = String(state.thresholds.redRatio);
+    }
+    syncSliders();
+  });
+  el("rngRedRatio").addEventListener("input", function (e) {
+    state.thresholds.redRatio = Math.max(state.thresholds.ambRatio + 0.1, Number(e.target.value));
+    el("rngRedRatio").value = String(state.thresholds.redRatio);
+    syncSliders();
+  });
+  el("rngTvSpike").addEventListener("input", function (e) { state.thresholds.tvSpike = Number(e.target.value); syncSliders(); });
+  el("rngD1Min").addEventListener("input", function (e) { state.thresholds.d1Min = Number(e.target.value); syncSliders(); });
+  el("rngWhaleIdle").addEventListener("input", function (e) { state.thresholds.whaleIdle = Number(e.target.value); syncSliders(); });
+  el("rngThdShare").addEventListener("input", function (e) { state.thresholds.thdShare = Number(e.target.value); syncSliders(); });
+
+  el("btnResetThresholds").addEventListener("click", function () {
+    state.thresholds = { ambRatio: 1.90, redRatio: 2.50, tvSpike: 150, d1Min: 35, whaleIdle: 5, thdShare: 70 };
+    el("rngAmbRatio").value = "1.90";
+    el("rngRedRatio").value = "2.50";
+    el("rngTvSpike").value = "150";
+    el("rngD1Min").value = "35";
+    el("rngWhaleIdle").value = "5";
+    el("rngThdShare").value = "70";
+    syncSliders();
+    toast("Đã khôi phục ngưỡng cảnh báo mặc định S2b.");
+  });
+
+  // Channel switch + test notification
+  el("btnChDiscord").addEventListener("click", function () {
+    state.channel = "discord";
+    el("btnChDiscord").classList.add("is-on");
+    el("btnChTelegram").classList.remove("is-on");
+    renderOpsPreview();
+  });
+  el("btnChTelegram").addEventListener("click", function () {
+    state.channel = "telegram";
+    el("btnChTelegram").classList.add("is-on");
+    el("btnChDiscord").classList.remove("is-on");
+    renderOpsPreview();
+  });
+  el("simMetricSel").addEventListener("change", function (e) {
+    state.simMetric = e.target.value;
+    renderOpsPreview();
+  });
+  el("btnSimSend").addEventListener("click", function () {
+    const a = evaluateSimAlert();
+    toast(`[MÔ PHỎNG → ${state.channel.toUpperCase()}] Đã tạo payload ${a.key} (${a.sev}). Không gửi mạng thật.`, a.sev !== "GREEN");
+  });
+
+  // Export JSON snapshot (pure client-side Blob)
+  el("btnExportJson").addEventListener("click", function () {
+    const snapshot = {
+      meta: { badge: "DEMO DATA (S2b Target)", source_sim: "#125 sim_results.json", exported_at: new Date().toISOString() },
+      scenario: state.scenario,
+      cohort: state.cohort,
+      rangeDays: state.rangeDays,
+      thresholds: state.thresholds,
+      economy_ratios: ECON_SCENARIOS[state.scenario].ratios,
+      features: FEATURES.map(function (f) { return { key: f.key, enabled: f.on, adopt_pct: f.adopt, d7_lift_pp: f.d7Lift }; }),
+      alert_preview: evaluateSimAlert()
+    };
+    const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `nro_bi_demo_snapshot_${state.scenario}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast("Đã xuất file JSON snapshot (client-side).");
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

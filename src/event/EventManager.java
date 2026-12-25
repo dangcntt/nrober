@@ -108,6 +108,17 @@ public class EventManager {
     public static boolean FEATURE_EVENT_ENGINE_V2 = false;
     public static boolean FEATURE_WEEKLY_MINI_EVENTS = false;
     public static boolean FEATURE_EVENT_AUTO_POSTS = false;
+    // Sprint 8 Feature Rollout Flags (all default false)
+    public static boolean FEATURE_BLACK_MARKET = false;
+    public static boolean FEATURE_ASCENSION = false;
+    public static boolean FEATURE_PET_2_0 = false;
+    // Sprint 9 Feature Rollout Flags (all default false)
+    public static boolean FEATURE_NEWBIE_7DAY = false;
+    public static boolean FEATURE_MENTOR_SYSTEM = false;
+    public static boolean FEATURE_VIP_MILESTONES = false;
+    public static boolean FEATURE_GIFTCODE_CAMPAIGN = false;
+    public static boolean FEATURE_CRAFTING_2_0 = false;
+    public static boolean FEATURE_TELEMETRY_BI = false;
     public static int MAX_ACTIVE_MAIN_TASK = 35;
 
     private static volatile boolean initialized = false;
@@ -395,7 +406,16 @@ public class EventManager {
             FEATURE_EVENT_ENGINE_V2 = readBool(p, "FEATURE_EVENT_ENGINE_V2", FEATURE_EVENT_ENGINE_V2);
             FEATURE_WEEKLY_MINI_EVENTS = readBool(p, "FEATURE_WEEKLY_MINI_EVENTS", FEATURE_WEEKLY_MINI_EVENTS);
             FEATURE_EVENT_AUTO_POSTS = readBool(p, "FEATURE_EVENT_AUTO_POSTS", FEATURE_EVENT_AUTO_POSTS);
-            MAX_ACTIVE_MAIN_TASK = Math.max(28, Math.min(35, readInt(p, "MAX_ACTIVE_MAIN_TASK", MAX_ACTIVE_MAIN_TASK)));
+            FEATURE_BLACK_MARKET = readBool(p, "FEATURE_BLACK_MARKET", FEATURE_BLACK_MARKET);
+            FEATURE_ASCENSION = readBool(p, "FEATURE_ASCENSION", FEATURE_ASCENSION);
+            FEATURE_PET_2_0 = readBool(p, "FEATURE_PET_2_0", FEATURE_PET_2_0);
+            FEATURE_NEWBIE_7DAY = readBool(p, "FEATURE_NEWBIE_7DAY", FEATURE_NEWBIE_7DAY);
+            FEATURE_MENTOR_SYSTEM = readBool(p, "FEATURE_MENTOR_SYSTEM", FEATURE_MENTOR_SYSTEM);
+            FEATURE_VIP_MILESTONES = readBool(p, "FEATURE_VIP_MILESTONES", FEATURE_VIP_MILESTONES);
+            FEATURE_GIFTCODE_CAMPAIGN = readBool(p, "FEATURE_GIFTCODE_CAMPAIGN", FEATURE_GIFTCODE_CAMPAIGN);
+            FEATURE_CRAFTING_2_0 = readBool(p, "FEATURE_CRAFTING_2_0", FEATURE_CRAFTING_2_0);
+            FEATURE_TELEMETRY_BI = readBool(p, "FEATURE_TELEMETRY_BI", FEATURE_TELEMETRY_BI);
+            MAX_ACTIVE_MAIN_TASK = Math.max(28, Math.min(45, readInt(p, "MAX_ACTIVE_MAIN_TASK", MAX_ACTIVE_MAIN_TASK)));
             enforceSingleMainSeasonalEvent();
         } catch (Exception e) {
             e.printStackTrace();
@@ -454,7 +474,16 @@ public class EventManager {
         p.setProperty("FEATURE_EVENT_ENGINE_V2", String.valueOf(FEATURE_EVENT_ENGINE_V2));
         p.setProperty("FEATURE_WEEKLY_MINI_EVENTS", String.valueOf(FEATURE_WEEKLY_MINI_EVENTS));
         p.setProperty("FEATURE_EVENT_AUTO_POSTS", String.valueOf(FEATURE_EVENT_AUTO_POSTS));
-        p.setProperty("MAX_ACTIVE_MAIN_TASK", String.valueOf(Math.max(28, Math.min(35, MAX_ACTIVE_MAIN_TASK))));
+        p.setProperty("FEATURE_BLACK_MARKET", String.valueOf(FEATURE_BLACK_MARKET));
+        p.setProperty("FEATURE_ASCENSION", String.valueOf(FEATURE_ASCENSION));
+        p.setProperty("FEATURE_PET_2_0", String.valueOf(FEATURE_PET_2_0));
+        p.setProperty("FEATURE_NEWBIE_7DAY", String.valueOf(FEATURE_NEWBIE_7DAY));
+        p.setProperty("FEATURE_MENTOR_SYSTEM", String.valueOf(FEATURE_MENTOR_SYSTEM));
+        p.setProperty("FEATURE_VIP_MILESTONES", String.valueOf(FEATURE_VIP_MILESTONES));
+        p.setProperty("FEATURE_GIFTCODE_CAMPAIGN", String.valueOf(FEATURE_GIFTCODE_CAMPAIGN));
+        p.setProperty("FEATURE_CRAFTING_2_0", String.valueOf(FEATURE_CRAFTING_2_0));
+        p.setProperty("FEATURE_TELEMETRY_BI", String.valueOf(FEATURE_TELEMETRY_BI));
+        p.setProperty("MAX_ACTIVE_MAIN_TASK", String.valueOf(Math.max(28, Math.min(45, MAX_ACTIVE_MAIN_TASK))));
         try (FileOutputStream fos = new FileOutputStream(CONFIG_FILE)) {
             p.store(fos, "Cau hinh bat/tat su kien (Event on/off config)");
         } catch (Exception e) {

@@ -1,0 +1,1528 @@
+{
+  "meta": {
+    "seed": 20261225,
+    "version": "1.0",
+    "pvp_duels_per_cell": 1000,
+    "boss_runs_per_cell": 50
+  },
+  "pve_farming": {
+    "Thap (200K - Tuong Lai)": [
+      {
+        "planet": "Trái Đất",
+        "build": "TD Base (Kamejoko L7)",
+        "skill": "Kamejoko",
+        "kills_per_min": 121.0,
+        "effective_dps": 403333.0,
+        "one_shot_pct": 100.0,
+        "overkill_pct": 58.6,
+        "mp_spent_per_s": 383.0,
+        "net_mp_per_s": 41617.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 1815000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Trái Đất",
+        "build": "TD Songoku 5p (Kame x2)",
+        "skill": "Kamejoko",
+        "kills_per_min": 121.0,
+        "effective_dps": 403333.0,
+        "one_shot_pct": 100.0,
+        "overkill_pct": 66.1,
+        "mp_spent_per_s": 383.0,
+        "net_mp_per_s": 41617.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 1815000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Trái Đất",
+        "build": "TD Kirin 5p (QCKK x2)",
+        "skill": "QCKK",
+        "kills_per_min": 108.8,
+        "effective_dps": 362667.0,
+        "one_shot_pct": 100.0,
+        "overkill_pct": 56.1,
+        "mp_spent_per_s": 2792.0,
+        "net_mp_per_s": 34741.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 1632000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Trái Đất",
+        "build": "TD Gohan 5p (Farm Vang/SKH)",
+        "skill": "Kamejoko",
+        "kills_per_min": 121.0,
+        "effective_dps": 403333.0,
+        "one_shot_pct": 100.0,
+        "overkill_pct": 58.0,
+        "mp_spent_per_s": 383.0,
+        "net_mp_per_s": 41617.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 2359500.0,
+        "luck_mult": 1.5
+      },
+      {
+        "planet": "Trái Đất",
+        "build": "TD Kaio 5p (Kaioken - KI goc)",
+        "skill": "Kaioken",
+        "kills_per_min": 108.8,
+        "effective_dps": 362667.0,
+        "one_shot_pct": 100.0,
+        "overkill_pct": 77.2,
+        "mp_spent_per_s": 48960.0,
+        "net_mp_per_s": -11027.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 17,
+        "gold_per_min": 1632000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Trái Đất",
+        "build": "TD Kaio 5p (Fixed KI -50%)",
+        "skill": "Kaioken",
+        "kills_per_min": 108.8,
+        "effective_dps": 362667.0,
+        "one_shot_pct": 100.0,
+        "overkill_pct": 77.4,
+        "mp_spent_per_s": 24480.0,
+        "net_mp_per_s": 13453.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 17,
+        "gold_per_min": 1632000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Base (Lien Hoan L7)",
+        "skill": "Liên Hoàn",
+        "kills_per_min": 171.6,
+        "effective_dps": 572000.0,
+        "one_shot_pct": 100.0,
+        "overkill_pct": 59.0,
+        "mp_spent_per_s": 2002.0,
+        "net_mp_per_s": 56865.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 2574000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Oc Tieu 5p (LH x2)",
+        "skill": "Liên Hoàn",
+        "kills_per_min": 171.6,
+        "effective_dps": 572000.0,
+        "one_shot_pct": 100.0,
+        "overkill_pct": 79.6,
+        "mp_spent_per_s": 2002.0,
+        "net_mp_per_s": 56865.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 2574000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Nail 5p (HIEN TAI - BUG)",
+        "skill": "Masenko",
+        "kills_per_min": 150.0,
+        "effective_dps": 500000.0,
+        "one_shot_pct": 100.0,
+        "overkill_pct": 82.1,
+        "mp_spent_per_s": 1280.0,
+        "net_mp_per_s": 50387.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 2250000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Nail 5p (FIXED, +10% SDCM)",
+        "skill": "Masenko",
+        "kills_per_min": 120.0,
+        "effective_dps": 400000.0,
+        "one_shot_pct": 100.0,
+        "overkill_pct": 72.7,
+        "mp_spent_per_s": 1024.0,
+        "net_mp_per_s": 40643.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 1800000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Pikkoro 5p (De Trung x4)",
+        "skill": "Liên Hoàn",
+        "kills_per_min": 180.0,
+        "effective_dps": 600000.0,
+        "one_shot_pct": 50.0,
+        "overkill_pct": 65.5,
+        "mp_spent_per_s": 1050.0,
+        "net_mp_per_s": 30617.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 2700000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Picolo 5p (Laze x2 + LH)",
+        "skill": "Liên Hoàn",
+        "kills_per_min": 170.0,
+        "effective_dps": 566667.0,
+        "one_shot_pct": 100.0,
+        "overkill_pct": 60.3,
+        "mp_spent_per_s": 5314.0,
+        "net_mp_per_s": 52952.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 2550000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD Base (Galick L7)",
+        "skill": "Galick",
+        "kills_per_min": 109.2,
+        "effective_dps": 364000.0,
+        "one_shot_pct": 100.0,
+        "overkill_pct": 54.1,
+        "mp_spent_per_s": 127.0,
+        "net_mp_per_s": 37939.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 1638000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD Kakarot 5p (Galick x2)",
+        "skill": "Galick",
+        "kills_per_min": 109.2,
+        "effective_dps": 364000.0,
+        "one_shot_pct": 100.0,
+        "overkill_pct": 76.8,
+        "mp_spent_per_s": 127.0,
+        "net_mp_per_s": 37939.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 1638000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD Ca Dic 5p (Khi x5 + Galick)",
+        "skill": "Galick",
+        "kills_per_min": 109.2,
+        "effective_dps": 364000.0,
+        "one_shot_pct": 100.0,
+        "overkill_pct": 78.8,
+        "mp_spent_per_s": 127.0,
+        "net_mp_per_s": 37939.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 1638000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD Nappa 5p (+80% HP + Bom)",
+        "skill": "Galick",
+        "kills_per_min": 109.0,
+        "effective_dps": 363333.0,
+        "one_shot_pct": 100.0,
+        "overkill_pct": 55.0,
+        "mp_spent_per_s": 1793.0,
+        "net_mp_per_s": 35874.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 1,
+        "gold_per_min": 1635000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD CadicM 5p (Bom 1.5x + Galick)",
+        "skill": "Galick",
+        "kills_per_min": 109.2,
+        "effective_dps": 364000.0,
+        "one_shot_pct": 100.0,
+        "overkill_pct": 56.9,
+        "mp_spent_per_s": 1793.0,
+        "net_mp_per_s": 35874.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 1,
+        "gold_per_min": 1638000.0,
+        "luck_mult": 1.0
+      }
+    ],
+    "Trung (800K - Cold/Mabu)": [
+      {
+        "planet": "Trái Đất",
+        "build": "TD Base (Kamejoko L7)",
+        "skill": "Kamejoko",
+        "kills_per_min": 54.2,
+        "effective_dps": 724520.0,
+        "one_shot_pct": 21.4,
+        "overkill_pct": 26.7,
+        "mp_spent_per_s": 383.0,
+        "net_mp_per_s": 73735.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 1897000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Trái Đất",
+        "build": "TD Songoku 5p (Kame x2)",
+        "skill": "Kamejoko",
+        "kills_per_min": 55.2,
+        "effective_dps": 738923.0,
+        "one_shot_pct": 25.0,
+        "overkill_pct": 40.1,
+        "mp_spent_per_s": 383.0,
+        "net_mp_per_s": 75175.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 1932000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Trái Đất",
+        "build": "TD Kirin 5p (QCKK x2)",
+        "skill": "QCKK",
+        "kills_per_min": 46.6,
+        "effective_dps": 621333.0,
+        "one_shot_pct": 18.9,
+        "overkill_pct": 26.9,
+        "mp_spent_per_s": 2792.0,
+        "net_mp_per_s": 59407.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 1631000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Trái Đất",
+        "build": "TD Gohan 5p (Farm Vang/SKH)",
+        "skill": "Kamejoko",
+        "kills_per_min": 52.8,
+        "effective_dps": 706803.0,
+        "one_shot_pct": 19.3,
+        "overkill_pct": 30.6,
+        "mp_spent_per_s": 383.0,
+        "net_mp_per_s": 71963.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 2402400.0,
+        "luck_mult": 1.5
+      },
+      {
+        "planet": "Trái Đất",
+        "build": "TD Kaio 5p (Kaioken - KI goc)",
+        "skill": "Kaioken",
+        "kills_per_min": 67.0,
+        "effective_dps": 893333.0,
+        "one_shot_pct": 37.6,
+        "overkill_pct": 44.4,
+        "mp_spent_per_s": 48960.0,
+        "net_mp_per_s": 42039.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 17,
+        "gold_per_min": 2345000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Trái Đất",
+        "build": "TD Kaio 5p (Fixed KI -50%)",
+        "skill": "Kaioken",
+        "kills_per_min": 68.2,
+        "effective_dps": 911103.0,
+        "one_shot_pct": 40.8,
+        "overkill_pct": 43.8,
+        "mp_spent_per_s": 24480.0,
+        "net_mp_per_s": 68296.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 17,
+        "gold_per_min": 2387000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Base (Lien Hoan L7)",
+        "skill": "Liên Hoàn",
+        "kills_per_min": 71.4,
+        "effective_dps": 959949.0,
+        "one_shot_pct": 21.3,
+        "overkill_pct": 30.2,
+        "mp_spent_per_s": 2002.0,
+        "net_mp_per_s": 95658.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 2499000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Oc Tieu 5p (LH x2)",
+        "skill": "Liên Hoàn",
+        "kills_per_min": 99.6,
+        "effective_dps": 1330204.0,
+        "one_shot_pct": 27.9,
+        "overkill_pct": 54.2,
+        "mp_spent_per_s": 2002.0,
+        "net_mp_per_s": 132684.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 3486000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Nail 5p (HIEN TAI - BUG)",
+        "skill": "Masenko",
+        "kills_per_min": 92.6,
+        "effective_dps": 1237289.0,
+        "one_shot_pct": 38.2,
+        "overkill_pct": 55.1,
+        "mp_spent_per_s": 1280.0,
+        "net_mp_per_s": 124136.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 3241000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Nail 5p (FIXED, +10% SDCM)",
+        "skill": "Masenko",
+        "kills_per_min": 67.4,
+        "effective_dps": 900417.0,
+        "one_shot_pct": 22.3,
+        "overkill_pct": 39.6,
+        "mp_spent_per_s": 1024.0,
+        "net_mp_per_s": 90684.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 2359000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Pikkoro 5p (De Trung x4)",
+        "skill": "Liên Hoàn",
+        "kills_per_min": 171.6,
+        "effective_dps": 2288000.0,
+        "one_shot_pct": 24.5,
+        "overkill_pct": 18.6,
+        "mp_spent_per_s": 2002.0,
+        "net_mp_per_s": 129114.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 6006000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Picolo 5p (Laze x2 + LH)",
+        "skill": "Liên Hoàn",
+        "kills_per_min": 73.8,
+        "effective_dps": 988646.0,
+        "one_shot_pct": 26.6,
+        "overkill_pct": 30.0,
+        "mp_spent_per_s": 5314.0,
+        "net_mp_per_s": 94949.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 2583000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD Base (Galick L7)",
+        "skill": "Galick",
+        "kills_per_min": 48.8,
+        "effective_dps": 654762.0,
+        "one_shot_pct": 27.9,
+        "overkill_pct": 22.0,
+        "mp_spent_per_s": 127.0,
+        "net_mp_per_s": 67015.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 1708000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD Kakarot 5p (Galick x2)",
+        "skill": "Galick",
+        "kills_per_min": 62.4,
+        "effective_dps": 836059.0,
+        "one_shot_pct": 25.6,
+        "overkill_pct": 48.7,
+        "mp_spent_per_s": 127.0,
+        "net_mp_per_s": 85144.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 2184000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD Ca Dic 5p (Khi x5 + Galick)",
+        "skill": "Galick",
+        "kills_per_min": 109.2,
+        "effective_dps": 1456000.0,
+        "one_shot_pct": 100.0,
+        "overkill_pct": 15.0,
+        "mp_spent_per_s": 127.0,
+        "net_mp_per_s": 147139.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 3822000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD Nappa 5p (+80% HP + Bom)",
+        "skill": "Galick",
+        "kills_per_min": 48.8,
+        "effective_dps": 654703.0,
+        "one_shot_pct": 31.1,
+        "overkill_pct": 27.5,
+        "mp_spent_per_s": 5124.0,
+        "net_mp_per_s": 58210.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 3,
+        "gold_per_min": 1708000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD CadicM 5p (Bom 1.5x + Galick)",
+        "skill": "Galick",
+        "kills_per_min": 50.0,
+        "effective_dps": 672892.0,
+        "one_shot_pct": 31.2,
+        "overkill_pct": 27.7,
+        "mp_spent_per_s": 5124.0,
+        "net_mp_per_s": 60478.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 3,
+        "gold_per_min": 1750000.0,
+        "luck_mult": 1.0
+      }
+    ],
+    "Cao (2.5M - Nguc Tu/195-196)": [
+      {
+        "planet": "Trái Đất",
+        "build": "TD Base (Kamejoko L7)",
+        "skill": "Kamejoko",
+        "kills_per_min": 19.4,
+        "effective_dps": 818164.0,
+        "one_shot_pct": 0.0,
+        "overkill_pct": 18.0,
+        "mp_spent_per_s": 383.0,
+        "net_mp_per_s": 83099.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 1455000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Trái Đất",
+        "build": "TD Songoku 5p (Kame x2)",
+        "skill": "Kamejoko",
+        "kills_per_min": 20.8,
+        "effective_dps": 877871.0,
+        "one_shot_pct": 3.8,
+        "overkill_pct": 27.6,
+        "mp_spent_per_s": 383.0,
+        "net_mp_per_s": 89070.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 1560000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Trái Đất",
+        "build": "TD Kirin 5p (QCKK x2)",
+        "skill": "QCKK",
+        "kills_per_min": 17.4,
+        "effective_dps": 732192.0,
+        "one_shot_pct": 6.9,
+        "overkill_pct": 16.5,
+        "mp_spent_per_s": 2792.0,
+        "net_mp_per_s": 67093.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 1305000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Trái Đất",
+        "build": "TD Gohan 5p (Farm Vang/SKH)",
+        "skill": "Kamejoko",
+        "kills_per_min": 20.0,
+        "effective_dps": 845438.0,
+        "one_shot_pct": 0.0,
+        "overkill_pct": 16.7,
+        "mp_spent_per_s": 383.0,
+        "net_mp_per_s": 85826.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 1950000.0,
+        "luck_mult": 1.5
+      },
+      {
+        "planet": "Trái Đất",
+        "build": "TD Kaio 5p (Kaioken - KI goc)",
+        "skill": "Kaioken",
+        "kills_per_min": 31.6,
+        "effective_dps": 1325220.0,
+        "one_shot_pct": 0.0,
+        "overkill_pct": 17.6,
+        "mp_spent_per_s": 48960.0,
+        "net_mp_per_s": 85228.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 17,
+        "gold_per_min": 2370000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Trái Đất",
+        "build": "TD Kaio 5p (Fixed KI -50%)",
+        "skill": "Kaioken",
+        "kills_per_min": 31.2,
+        "effective_dps": 1307024.0,
+        "one_shot_pct": 0.0,
+        "overkill_pct": 19.6,
+        "mp_spent_per_s": 24480.0,
+        "net_mp_per_s": 107888.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 17,
+        "gold_per_min": 2340000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Base (Lien Hoan L7)",
+        "skill": "Liên Hoàn",
+        "kills_per_min": 30.2,
+        "effective_dps": 1266064.0,
+        "one_shot_pct": 0.0,
+        "overkill_pct": 11.0,
+        "mp_spent_per_s": 2002.0,
+        "net_mp_per_s": 126270.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 2265000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Oc Tieu 5p (LH x2)",
+        "skill": "Liên Hoàn",
+        "kills_per_min": 57.0,
+        "effective_dps": 2382011.0,
+        "one_shot_pct": 0.0,
+        "overkill_pct": 17.7,
+        "mp_spent_per_s": 2002.0,
+        "net_mp_per_s": 237864.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 4275000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Nail 5p (HIEN TAI - BUG)",
+        "skill": "Masenko",
+        "kills_per_min": 50.0,
+        "effective_dps": 2090514.0,
+        "one_shot_pct": 0.0,
+        "overkill_pct": 26.6,
+        "mp_spent_per_s": 1280.0,
+        "net_mp_per_s": 209437.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 3750000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Nail 5p (FIXED, +10% SDCM)",
+        "skill": "Masenko",
+        "kills_per_min": 32.0,
+        "effective_dps": 1340444.0,
+        "one_shot_pct": 0.0,
+        "overkill_pct": 11.9,
+        "mp_spent_per_s": 1024.0,
+        "net_mp_per_s": 134686.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 2400000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Pikkoro 5p (De Trung x4)",
+        "skill": "Liên Hoàn",
+        "kills_per_min": 70.6,
+        "effective_dps": 2950404.0,
+        "one_shot_pct": 0.0,
+        "overkill_pct": 9.9,
+        "mp_spent_per_s": 2002.0,
+        "net_mp_per_s": 134815.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 5295000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Picolo 5p (Laze x2 + LH)",
+        "skill": "Liên Hoàn",
+        "kills_per_min": 29.4,
+        "effective_dps": 1241035.0,
+        "one_shot_pct": 0.7,
+        "overkill_pct": 11.3,
+        "mp_spent_per_s": 5314.0,
+        "net_mp_per_s": 119621.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 2205000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD Base (Galick L7)",
+        "skill": "Galick",
+        "kills_per_min": 17.0,
+        "effective_dps": 720132.0,
+        "one_shot_pct": 0.0,
+        "overkill_pct": 10.7,
+        "mp_spent_per_s": 127.0,
+        "net_mp_per_s": 73552.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 1275000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD Kakarot 5p (Galick x2)",
+        "skill": "Galick",
+        "kills_per_min": 29.6,
+        "effective_dps": 1253639.0,
+        "one_shot_pct": 0.0,
+        "overkill_pct": 21.7,
+        "mp_spent_per_s": 127.0,
+        "net_mp_per_s": 126902.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 2220000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD Ca Dic 5p (Khi x5 + Galick)",
+        "skill": "Galick",
+        "kills_per_min": 36.4,
+        "effective_dps": 1516667.0,
+        "one_shot_pct": 0.0,
+        "overkill_pct": 11.5,
+        "mp_spent_per_s": 127.0,
+        "net_mp_per_s": 153205.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 0,
+        "gold_per_min": 2730000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD Nappa 5p (+80% HP + Bom)",
+        "skill": "Galick",
+        "kills_per_min": 18.0,
+        "effective_dps": 773351.0,
+        "one_shot_pct": 0.0,
+        "overkill_pct": 13.6,
+        "mp_spent_per_s": 5124.0,
+        "net_mp_per_s": 67004.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 3,
+        "gold_per_min": 1350000.0,
+        "luck_mult": 1.0
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD CadicM 5p (Bom 1.5x + Galick)",
+        "skill": "Galick",
+        "kills_per_min": 17.4,
+        "effective_dps": 751585.0,
+        "one_shot_pct": 0.0,
+        "overkill_pct": 12.8,
+        "mp_spent_per_s": 5124.0,
+        "net_mp_per_s": 63534.0,
+        "mp_starved_pct": 0.0,
+        "self_recovery_or_deaths": 3,
+        "gold_per_min": 1305000.0,
+        "luck_mult": 1.0
+      }
+    ]
+  },
+  "endgame_bosses": {
+    "DarkKingFu": [
+      {
+        "planet": "Trái Đất",
+        "build": "TD Songoku 5p (Kame+Dragon)",
+        "hits_per_s": 2.0,
+        "ttk_s": 360.6,
+        "dps_m": 5.55,
+        "capped_pct": 0.0,
+        "vs_best_thd_pct": 148.0
+      },
+      {
+        "planet": "Trái Đất",
+        "build": "TD Kaio 5p (Kaioken)",
+        "hits_per_s": 2.0,
+        "ttk_s": 251.3,
+        "dps_m": 7.97,
+        "capped_pct": 0.0,
+        "vs_best_thd_pct": 72.8
+      },
+      {
+        "planet": "Trái Đất",
+        "build": "TD THD 5p (Kaioken)",
+        "hits_per_s": 2.0,
+        "ttk_s": 215.6,
+        "dps_m": 9.29,
+        "capped_pct": 0.0,
+        "vs_best_thd_pct": 48.3
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Oc Tieu 5p (Lien Hoan)",
+        "hits_per_s": 3.0,
+        "ttk_s": 138.6,
+        "dps_m": 14.45,
+        "capped_pct": 0.0,
+        "vs_best_thd_pct": -4.7
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Nail 5p (BUG double-dip)",
+        "hits_per_s": 2.85,
+        "ttk_s": 129.7,
+        "dps_m": 15.44,
+        "capped_pct": 0.0,
+        "vs_best_thd_pct": -10.8
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Nail 5p (FIXED)",
+        "hits_per_s": 2.22,
+        "ttk_s": 249.0,
+        "dps_m": 8.04,
+        "capped_pct": 0.0,
+        "vs_best_thd_pct": 71.3
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Picolo 5p (Laze+LH)",
+        "hits_per_s": 3.0,
+        "ttk_s": 282.0,
+        "dps_m": 7.09,
+        "capped_pct": 0.0,
+        "vs_best_thd_pct": 93.9
+      },
+      {
+        "planet": "Namek",
+        "build": "NM THD 5p (Lien Hoan)",
+        "hits_per_s": 3.0,
+        "ttk_s": 158.5,
+        "dps_m": 12.63,
+        "capped_pct": 0.0,
+        "vs_best_thd_pct": 9.0
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD Kakarot 5p (Galick+Khi)",
+        "hits_per_s": 2.0,
+        "ttk_s": 136.3,
+        "dps_m": 14.67,
+        "capped_pct": 0.0,
+        "vs_best_thd_pct": -6.3
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD CadicM 5p (Galick+Bom)",
+        "hits_per_s": 2.0,
+        "ttk_s": 488.1,
+        "dps_m": 4.1,
+        "capped_pct": 0.0,
+        "vs_best_thd_pct": 235.7
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD THD 5p (Galick+Khi)",
+        "hits_per_s": 2.0,
+        "ttk_s": 145.4,
+        "dps_m": 13.76,
+        "capped_pct": 0.0,
+        "vs_best_thd_pct": 0.0
+      }
+    ],
+    "UltimateHearts": [
+      {
+        "planet": "Trái Đất",
+        "build": "TD Songoku 5p (Kame+Dragon)",
+        "hits_per_s": 2.0,
+        "ttk_s": 426.9,
+        "dps_m": 4.22,
+        "capped_pct": 10.1,
+        "vs_best_thd_pct": 157.2
+      },
+      {
+        "planet": "Trái Đất",
+        "build": "TD Kaio 5p (Kaioken)",
+        "hits_per_s": 2.0,
+        "ttk_s": 308.0,
+        "dps_m": 5.85,
+        "capped_pct": 54.5,
+        "vs_best_thd_pct": 85.5
+      },
+      {
+        "planet": "Trái Đất",
+        "build": "TD THD 5p (Kaioken)",
+        "hits_per_s": 2.0,
+        "ttk_s": 257.9,
+        "dps_m": 6.98,
+        "capped_pct": 44.7,
+        "vs_best_thd_pct": 55.4
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Oc Tieu 5p (Lien Hoan)",
+        "hits_per_s": 3.0,
+        "ttk_s": 199.7,
+        "dps_m": 9.01,
+        "capped_pct": 40.2,
+        "vs_best_thd_pct": 20.3
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Nail 5p (BUG double-dip)",
+        "hits_per_s": 2.85,
+        "ttk_s": 198.4,
+        "dps_m": 9.07,
+        "capped_pct": 39.5,
+        "vs_best_thd_pct": 19.5
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Nail 5p (FIXED)",
+        "hits_per_s": 2.22,
+        "ttk_s": 307.0,
+        "dps_m": 5.86,
+        "capped_pct": 39.9,
+        "vs_best_thd_pct": 84.9
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Picolo 5p (Laze+LH)",
+        "hits_per_s": 3.0,
+        "ttk_s": 266.6,
+        "dps_m": 6.75,
+        "capped_pct": 14.8,
+        "vs_best_thd_pct": 60.6
+      },
+      {
+        "planet": "Namek",
+        "build": "NM THD 5p (Lien Hoan)",
+        "hits_per_s": 3.0,
+        "ttk_s": 177.3,
+        "dps_m": 10.16,
+        "capped_pct": 45.0,
+        "vs_best_thd_pct": 6.8
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD Kakarot 5p (Galick+Khi)",
+        "hits_per_s": 2.0,
+        "ttk_s": 235.5,
+        "dps_m": 7.64,
+        "capped_pct": 100.0,
+        "vs_best_thd_pct": 41.9
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD CadicM 5p (Galick+Bom)",
+        "hits_per_s": 2.0,
+        "ttk_s": 442.6,
+        "dps_m": 4.07,
+        "capped_pct": 0.0,
+        "vs_best_thd_pct": 166.6
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD THD 5p (Galick+Khi)",
+        "hits_per_s": 2.0,
+        "ttk_s": 166.0,
+        "dps_m": 10.84,
+        "capped_pct": 100.0,
+        "vs_best_thd_pct": 0.0
+      }
+    ],
+    "VegitoUltraEgoBoss": [
+      {
+        "planet": "Trái Đất",
+        "build": "TD Songoku 5p (Kame+Dragon)",
+        "hits_per_s": 2.0,
+        "ttk_s": 489.3,
+        "dps_m": 4.29,
+        "capped_pct": 10.1,
+        "vs_best_thd_pct": 174.1
+      },
+      {
+        "planet": "Trái Đất",
+        "build": "TD Kaio 5p (Kaioken)",
+        "hits_per_s": 2.0,
+        "ttk_s": 330.6,
+        "dps_m": 6.35,
+        "capped_pct": 54.7,
+        "vs_best_thd_pct": 85.2
+      },
+      {
+        "planet": "Trái Đất",
+        "build": "TD THD 5p (Kaioken)",
+        "hits_per_s": 2.0,
+        "ttk_s": 280.2,
+        "dps_m": 7.5,
+        "capped_pct": 45.0,
+        "vs_best_thd_pct": 57.0
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Oc Tieu 5p (Lien Hoan)",
+        "hits_per_s": 3.0,
+        "ttk_s": 221.5,
+        "dps_m": 9.48,
+        "capped_pct": 40.1,
+        "vs_best_thd_pct": 24.1
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Nail 5p (BUG double-dip)",
+        "hits_per_s": 2.85,
+        "ttk_s": 220.3,
+        "dps_m": 9.53,
+        "capped_pct": 40.0,
+        "vs_best_thd_pct": 23.4
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Nail 5p (FIXED)",
+        "hits_per_s": 2.22,
+        "ttk_s": 333.9,
+        "dps_m": 6.29,
+        "capped_pct": 40.3,
+        "vs_best_thd_pct": 87.1
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Picolo 5p (Laze+LH)",
+        "hits_per_s": 3.0,
+        "ttk_s": 308.4,
+        "dps_m": 6.81,
+        "capped_pct": 0.2,
+        "vs_best_thd_pct": 72.8
+      },
+      {
+        "planet": "Namek",
+        "build": "NM THD 5p (Lien Hoan)",
+        "hits_per_s": 3.0,
+        "ttk_s": 195.6,
+        "dps_m": 10.74,
+        "capped_pct": 29.1,
+        "vs_best_thd_pct": 9.6
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD Kakarot 5p (Galick+Khi)",
+        "hits_per_s": 2.0,
+        "ttk_s": 246.0,
+        "dps_m": 8.54,
+        "capped_pct": 100.0,
+        "vs_best_thd_pct": 37.8
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD CadicM 5p (Galick+Bom)",
+        "hits_per_s": 2.0,
+        "ttk_s": 516.1,
+        "dps_m": 4.07,
+        "capped_pct": 0.0,
+        "vs_best_thd_pct": 189.1
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD THD 5p (Galick+Khi)",
+        "hits_per_s": 2.0,
+        "ttk_s": 178.5,
+        "dps_m": 11.77,
+        "capped_pct": 49.7,
+        "vs_best_thd_pct": 0.0
+      }
+    ],
+    "GogetaUIEgoBoss": [
+      {
+        "planet": "Trái Đất",
+        "build": "TD Songoku 5p (Kame+Dragon)",
+        "hits_per_s": 2.0,
+        "ttk_s": 512.7,
+        "dps_m": 3.9,
+        "capped_pct": 11.4,
+        "vs_best_thd_pct": 207.0
+      },
+      {
+        "planet": "Trái Đất",
+        "build": "TD Kaio 5p (Kaioken)",
+        "hits_per_s": 2.0,
+        "ttk_s": 346.8,
+        "dps_m": 5.77,
+        "capped_pct": 55.3,
+        "vs_best_thd_pct": 107.7
+      },
+      {
+        "planet": "Trái Đất",
+        "build": "TD THD 5p (Kaioken)",
+        "hits_per_s": 2.0,
+        "ttk_s": 263.7,
+        "dps_m": 7.59,
+        "capped_pct": 45.1,
+        "vs_best_thd_pct": 57.9
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Oc Tieu 5p (Lien Hoan)",
+        "hits_per_s": 3.0,
+        "ttk_s": 233.6,
+        "dps_m": 8.56,
+        "capped_pct": 40.0,
+        "vs_best_thd_pct": 39.9
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Nail 5p (BUG double-dip)",
+        "hits_per_s": 2.85,
+        "ttk_s": 231.2,
+        "dps_m": 8.65,
+        "capped_pct": 40.0,
+        "vs_best_thd_pct": 38.4
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Nail 5p (FIXED)",
+        "hits_per_s": 2.22,
+        "ttk_s": 351.8,
+        "dps_m": 5.69,
+        "capped_pct": 40.5,
+        "vs_best_thd_pct": 110.7
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Picolo 5p (Laze+LH)",
+        "hits_per_s": 3.0,
+        "ttk_s": 328.3,
+        "dps_m": 6.1,
+        "capped_pct": 0.2,
+        "vs_best_thd_pct": 96.6
+      },
+      {
+        "planet": "Namek",
+        "build": "NM THD 5p (Lien Hoan)",
+        "hits_per_s": 3.0,
+        "ttk_s": 183.6,
+        "dps_m": 10.9,
+        "capped_pct": 29.3,
+        "vs_best_thd_pct": 9.9
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD Kakarot 5p (Galick+Khi)",
+        "hits_per_s": 2.0,
+        "ttk_s": 255.8,
+        "dps_m": 7.82,
+        "capped_pct": 100.0,
+        "vs_best_thd_pct": 53.2
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD CadicM 5p (Galick+Bom)",
+        "hits_per_s": 2.0,
+        "ttk_s": 551.6,
+        "dps_m": 3.63,
+        "capped_pct": 0.0,
+        "vs_best_thd_pct": 230.3
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD THD 5p (Galick+Khi)",
+        "hits_per_s": 2.0,
+        "ttk_s": 167.0,
+        "dps_m": 11.98,
+        "capped_pct": 49.2,
+        "vs_best_thd_pct": 0.0
+      }
+    ],
+    "Tower F100": [
+      {
+        "planet": "Trái Đất",
+        "build": "TD Songoku 5p (Kame+Dragon)",
+        "hits_per_s": 2.0,
+        "ttk_s": 1039.8,
+        "dps_m": 1.97,
+        "capped_pct": 7.0,
+        "vs_best_thd_pct": 231.1
+      },
+      {
+        "planet": "Trái Đất",
+        "build": "TD Kaio 5p (Kaioken)",
+        "hits_per_s": 2.0,
+        "ttk_s": 644.5,
+        "dps_m": 3.18,
+        "capped_pct": 22.8,
+        "vs_best_thd_pct": 105.3
+      },
+      {
+        "planet": "Trái Đất",
+        "build": "TD THD 5p (Kaioken)",
+        "hits_per_s": 2.0,
+        "ttk_s": 445.0,
+        "dps_m": 4.61,
+        "capped_pct": 0.0,
+        "vs_best_thd_pct": 41.7
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Oc Tieu 5p (Lien Hoan)",
+        "hits_per_s": 3.0,
+        "ttk_s": 450.6,
+        "dps_m": 4.55,
+        "capped_pct": 40.2,
+        "vs_best_thd_pct": 43.5
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Nail 5p (BUG double-dip)",
+        "hits_per_s": 2.85,
+        "ttk_s": 452.0,
+        "dps_m": 4.54,
+        "capped_pct": 40.1,
+        "vs_best_thd_pct": 43.9
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Nail 5p (FIXED)",
+        "hits_per_s": 2.22,
+        "ttk_s": 666.5,
+        "dps_m": 3.08,
+        "capped_pct": 40.2,
+        "vs_best_thd_pct": 112.3
+      },
+      {
+        "planet": "Namek",
+        "build": "NM Picolo 5p (Laze+LH)",
+        "hits_per_s": 3.0,
+        "ttk_s": 734.5,
+        "dps_m": 2.79,
+        "capped_pct": 0.2,
+        "vs_best_thd_pct": 133.9
+      },
+      {
+        "planet": "Namek",
+        "build": "NM THD 5p (Lien Hoan)",
+        "hits_per_s": 3.0,
+        "ttk_s": 341.0,
+        "dps_m": 6.01,
+        "capped_pct": 0.0,
+        "vs_best_thd_pct": 8.6
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD Kakarot 5p (Galick+Khi)",
+        "hits_per_s": 2.0,
+        "ttk_s": 448.7,
+        "dps_m": 4.57,
+        "capped_pct": 100.0,
+        "vs_best_thd_pct": 42.9
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD CadicM 5p (Galick+Bom)",
+        "hits_per_s": 2.0,
+        "ttk_s": 1218.0,
+        "dps_m": 1.68,
+        "capped_pct": 0.0,
+        "vs_best_thd_pct": 287.9
+      },
+      {
+        "planet": "Xayda",
+        "build": "XD THD 5p (Galick+Khi)",
+        "hits_per_s": 2.0,
+        "ttk_s": 314.0,
+        "dps_m": 6.53,
+        "capped_pct": 0.0,
+        "vs_best_thd_pct": 0.0
+      }
+    ]
+  },
+  "pvp_matrix": {
+    "signature_skh__open_world": {
+      "TD": {
+        "TD": {
+          "win_pct": 48.8,
+          "avg_ttk_s": 0.54,
+          "oneshot_pct": 86.8
+        },
+        "NM": {
+          "win_pct": 99.8,
+          "avg_ttk_s": 0.57,
+          "oneshot_pct": 87.9
+        },
+        "XD": {
+          "win_pct": 99.1,
+          "avg_ttk_s": 0.76,
+          "oneshot_pct": 85.8
+        }
+      },
+      "NM": {
+        "TD": {
+          "win_pct": 0.3,
+          "avg_ttk_s": 0.58,
+          "oneshot_pct": 87.5
+        },
+        "NM": {
+          "win_pct": 47.9,
+          "avg_ttk_s": 0.78,
+          "oneshot_pct": 48.4
+        },
+        "XD": {
+          "win_pct": 99.1,
+          "avg_ttk_s": 1.05,
+          "oneshot_pct": 40.7
+        }
+      },
+      "XD": {
+        "TD": {
+          "win_pct": 1.2,
+          "avg_ttk_s": 0.81,
+          "oneshot_pct": 83.5
+        },
+        "NM": {
+          "win_pct": 1.6,
+          "avg_ttk_s": 1.12,
+          "oneshot_pct": 38.2
+        },
+        "XD": {
+          "win_pct": 52.1,
+          "avg_ttk_s": 17.2,
+          "oneshot_pct": 0.4
+        }
+      }
+    },
+    "signature_skh__sieu_hang_2": {
+      "TD": {
+        "TD": {
+          "win_pct": 50.1,
+          "avg_ttk_s": 4.72,
+          "oneshot_pct": 0.0
+        },
+        "NM": {
+          "win_pct": 79.6,
+          "avg_ttk_s": 5.62,
+          "oneshot_pct": 0.0
+        },
+        "XD": {
+          "win_pct": 88.6,
+          "avg_ttk_s": 8.52,
+          "oneshot_pct": 0.0
+        }
+      },
+      "NM": {
+        "TD": {
+          "win_pct": 21.5,
+          "avg_ttk_s": 5.66,
+          "oneshot_pct": 0.0
+        },
+        "NM": {
+          "win_pct": 50.9,
+          "avg_ttk_s": 7.66,
+          "oneshot_pct": 0.0
+        },
+        "XD": {
+          "win_pct": 48.7,
+          "avg_ttk_s": 18.61,
+          "oneshot_pct": 0.0
+        }
+      },
+      "XD": {
+        "TD": {
+          "win_pct": 12.0,
+          "avg_ttk_s": 8.91,
+          "oneshot_pct": 0.0
+        },
+        "NM": {
+          "win_pct": 50.6,
+          "avg_ttk_s": 18.61,
+          "oneshot_pct": 0.0
+        },
+        "XD": {
+          "win_pct": 47.1,
+          "avg_ttk_s": 18.99,
+          "oneshot_pct": 0.0
+        }
+      }
+    },
+    "thd_5p_meta__open_world": {
+      "TD": {
+        "TD": {
+          "win_pct": 52.8,
+          "avg_ttk_s": 0.61,
+          "oneshot_pct": 85.6
+        },
+        "NM": {
+          "win_pct": 99.8,
+          "avg_ttk_s": 0.79,
+          "oneshot_pct": 84.5
+        },
+        "XD": {
+          "win_pct": 99.1,
+          "avg_ttk_s": 0.8,
+          "oneshot_pct": 84.8
+        }
+      },
+      "NM": {
+        "TD": {
+          "win_pct": 0.1,
+          "avg_ttk_s": 0.79,
+          "oneshot_pct": 84.5
+        },
+        "NM": {
+          "win_pct": 50.0,
+          "avg_ttk_s": 1.54,
+          "oneshot_pct": 0.0
+        },
+        "XD": {
+          "win_pct": 67.3,
+          "avg_ttk_s": 7.16,
+          "oneshot_pct": 19.3
+        }
+      },
+      "XD": {
+        "TD": {
+          "win_pct": 1.4,
+          "avg_ttk_s": 0.9,
+          "oneshot_pct": 85.5
+        },
+        "NM": {
+          "win_pct": 31.3,
+          "avg_ttk_s": 7.0,
+          "oneshot_pct": 17.9
+        },
+        "XD": {
+          "win_pct": 50.5,
+          "avg_ttk_s": 16.94,
+          "oneshot_pct": 0.0
+        }
+      }
+    },
+    "thd_5p_meta__sieu_hang_2": {
+      "TD": {
+        "TD": {
+          "win_pct": 52.3,
+          "avg_ttk_s": 6.05,
+          "oneshot_pct": 0.0
+        },
+        "NM": {
+          "win_pct": 73.2,
+          "avg_ttk_s": 8.89,
+          "oneshot_pct": 0.0
+        },
+        "XD": {
+          "win_pct": 69.8,
+          "avg_ttk_s": 9.61,
+          "oneshot_pct": 0.0
+        }
+      },
+      "NM": {
+        "TD": {
+          "win_pct": 26.6,
+          "avg_ttk_s": 8.76,
+          "oneshot_pct": 0.0
+        },
+        "NM": {
+          "win_pct": 50.4,
+          "avg_ttk_s": 17.81,
+          "oneshot_pct": 0.0
+        },
+        "XD": {
+          "win_pct": 26.3,
+          "avg_ttk_s": 18.96,
+          "oneshot_pct": 0.0
+        }
+      },
+      "XD": {
+        "TD": {
+          "win_pct": 28.6,
+          "avg_ttk_s": 9.32,
+          "oneshot_pct": 0.0
+        },
+        "NM": {
+          "win_pct": 76.0,
+          "avg_ttk_s": 18.99,
+          "oneshot_pct": 0.0
+        },
+        "XD": {
+          "win_pct": 50.0,
+          "avg_ttk_s": 18.45,
+          "oneshot_pct": 0.0
+        }
+      }
+    }
+  },
+  "intrinsic_overhaul": {
+    "before_dps_m": {
+      "TD_Dragon_I1_avg": 3.92,
+      "TD_Kame_I2_avg": 1.1,
+      "TD_Dead_I23_gold": 4.69,
+      "NM_Masenko_I9_max_BUG": 33.09,
+      "NM_LienHoan_I13_avg": 7.06,
+      "XD_Galick_I16_avg": 4.17,
+      "XD_Monkey_I18_avg": 6.61
+    },
+    "after_dps_m": {
+      "TD_T3_Kaioken": 7.83,
+      "NM_T3_Masenko_Fixed": 7.95,
+      "NM_T3_LienHoan": 7.24,
+      "XD_T3_Galick_Monkey": 6.61
+    },
+    "dead_roll_math": {
+      "sql_total_rows": 208,
+      "sql_unique_ids": 26,
+      "duplication_factor": 8,
+      "per_race_list_size": 88,
+      "id0_copies_reachable": 7,
+      "id0_roll_prob_pct": 8.05,
+      "gold_wasted_expected_per_100_rolls_m": 1287.4
+    }
+  }
+}

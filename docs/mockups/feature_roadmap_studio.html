@@ -1,0 +1,1439 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NRO 2026 — Feature Roadmap &amp; Live Rollout Studio</title>
+<style>
+  :root {
+    --bg: #080b11;
+    --panel: #0e131c;
+    --card: #131a26;
+    --card-hover: #182131;
+    --surface: #1b2434;
+    --border: rgba(245, 185, 66, 0.14);
+    --border-soft: #222d40;
+    --text: #f1f5f9;
+    --text-muted: #94a3b8;
+    --text-dim: #64748b;
+    --gold: #f5b942;
+    --gold-bright: #ffd166;
+    --amber: #ff9f1c;
+    --cyan: #22d3ee;
+    --emerald: #34d399;
+    --violet: #a78bfa;
+    --rose: #f43f5e;
+    --sky: #38bdf8;
+    --mono: 'Cascadia Code', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.5;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 60% 45% at 15% -5%, rgba(245,185,66,0.11), transparent 60%),
+      radial-gradient(ellipse 50% 40% at 88% 4%, rgba(34,211,238,0.08), transparent 60%),
+      radial-gradient(ellipse 40% 35% at 50% 100%, rgba(167,139,250,0.05), transparent 60%);
+    z-index: 0;
+  }
+  .app { position: relative; z-index: 1; max-width: 1460px; margin: 0 auto; padding: 20px 20px 48px; }
+
+  /* Header */
+  .topbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 16px; padding: 18px 22px; margin-bottom: 18px;
+    background: linear-gradient(135deg, rgba(19,26,38,0.94), rgba(14,19,28,0.96));
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .orb {
+    width: 46px; height: 46px; border-radius: 50%;
+    background: radial-gradient(circle at 32% 30%, #ffe699, #ff9f1c 58%, #b45309 100%);
+    box-shadow: 0 0 22px rgba(255,159,28,0.45), inset 0 -4px 8px rgba(0,0,0,0.28);
+    display: grid; place-items: center; flex-shrink: 0;
+    color: #781e06; font-weight: 900; font-size: 20px;
+  }
+  .brand h1 { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; color: #fff; }
+  .brand h1 span { color: var(--gold); }
+  .brand p { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .pill-status {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 7px 12px; border-radius: 999px;
+    background: rgba(52,211,153,0.1); border: 1px solid rgba(52,211,153,0.3);
+    font-size: 12px; font-weight: 600; color: var(--emerald);
+    font-family: var(--mono);
+  }
+  .pill-status .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+  .pill-warn {
+    background: rgba(244,63,94,0.12); border-color: rgba(244,63,94,0.35); color: #fda4af;
+  }
+  .pill-warn .dot { background: var(--rose); box-shadow: 0 0 8px var(--rose); }
+  .btn {
+    cursor: pointer; border: 1px solid var(--border-soft); background: var(--surface);
+    color: var(--text); padding: 8px 13px; border-radius: 9px; font-size: 12.5px; font-weight: 600;
+    transition: all 0.16s ease; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:hover { background: #243045; border-color: rgba(245,185,66,0.38); }
+  .btn-gold {
+    background: linear-gradient(135deg, #f5b942, #ff9f1c);
+    color: #0b0d12; border-color: transparent;
+  }
+  .btn-gold:hover { filter: brightness(1.08); }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+  /* KPI Strip */
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px; margin-bottom: 18px;
+  }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--border-soft);
+    border-radius: var(--radius); padding: 14px 16px; position: relative; overflow: hidden;
+  }
+  .kpi::after {
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: var(--accent, var(--gold)); opacity: 0.75;
+  }
+  .kpi-label { font-size: 11.5px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .kpi-value { font-size: 24px; font-weight: 800; font-family: var(--mono); margin: 4px 0 2px; color: #fff; }
+  .kpi-sub { font-size: 11.5px; color: var(--text-dim); }
+
+  /* Tabs */
+  .tabs {
+    display: flex; flex-wrap: wrap; gap: 6px; padding: 6px;
+    background: var(--panel); border: 1px solid var(--border-soft);
+    border-radius: 12px; margin-bottom: 18px;
+  }
+  .tab {
+    cursor: pointer; border: 1px solid transparent; background: transparent;
+    color: var(--text-muted); padding: 9px 15px; border-radius: 8px;
+    font-size: 13px; font-weight: 600; transition: all 0.16s ease;
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+  .tab:hover { color: #fff; background: rgba(255,255,255,0.04); }
+  .tab.active {
+    background: linear-gradient(135deg, rgba(245,185,66,0.18), rgba(255,159,28,0.1));
+    color: var(--gold-bright); border-color: rgba(245,185,66,0.4);
+  }
+  .tab .cnt {
+    font-family: var(--mono); font-size: 11px; padding: 1px 6px; border-radius: 999px;
+    background: rgba(255,255,255,0.08); color: var(--text);
+  }
+  .tab.active .cnt { background: rgba(245,185,66,0.22); color: var(--gold-bright); }
+  .panel { display: none; }
+  .panel.active { display: block; animation: fadeIn 0.2s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Filter Bar */
+  .filter-bar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    padding: 12px 14px; background: var(--panel);
+    border: 1px solid var(--border-soft); border-radius: var(--radius);
+    margin-bottom: 16px;
+  }
+  .pill-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .pill-sep { width: 1px; height: 22px; background: var(--border-soft); margin: 0 2px; }
+  .fpill {
+    cursor: pointer; padding: 5px 11px; border-radius: 999px;
+    border: 1px solid var(--border-soft); background: var(--card);
+    color: var(--text-muted); font-size: 12px; font-weight: 600; transition: all 0.14s ease;
+  }
+  .fpill:hover { color: #fff; border-color: #3a4a66; }
+  .fpill.active { background: rgba(245,185,66,0.18); border-color: var(--gold); color: var(--gold-bright); }
+  .search-wrap { margin-left: auto; position: relative; min-width: 240px; flex: 1; max-width: 340px; }
+  .search-wrap input {
+    width: 100%; padding: 8px 12px 8px 34px; border-radius: 9px;
+    border: 1px solid var(--border-soft); background: var(--bg); color: var(--text);
+    font-size: 12.5px; outline: none;
+  }
+  .search-wrap input:focus { border-color: var(--gold); }
+  .search-wrap svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); opacity: 0.5; }
+
+  /* Feature Cards Grid */
+  .cards-grid {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 13px;
+  }
+  .fcard {
+    background: var(--card); border: 1px solid var(--border-soft);
+    border-radius: var(--radius); padding: 15px 16px; cursor: pointer;
+    transition: all 0.16s ease; display: flex; flex-direction: column; gap: 10px;
+    position: relative;
+  }
+  .fcard:hover { background: var(--card-hover); border-color: rgba(245,185,66,0.38); transform: translateY(-1px); }
+  .fcard.selected { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(245,185,66,0.35), var(--shadow); }
+  .fcard.disabled-sim { opacity: 0.62; }
+  .fcard-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .rank-badge {
+    font-family: var(--mono); font-size: 11px; font-weight: 700;
+    padding: 2px 7px; border-radius: 6px;
+    background: rgba(245,185,66,0.14); color: var(--gold); border: 1px solid rgba(245,185,66,0.28);
+  }
+  .fcard-title { font-size: 14.5px; font-weight: 700; color: #fff; line-height: 1.35; }
+  .badges-row { display: flex; flex-wrap: wrap; gap: 5px; }
+  .badge {
+    font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 5px;
+    font-family: var(--mono); letter-spacing: 0.02em; white-space: nowrap;
+  }
+  .b-zero { background: rgba(52,211,153,0.13); color: var(--emerald); border: 1px solid rgba(52,211,153,0.3); }
+  .b-text { background: rgba(56,189,248,0.13); color: var(--sky); border: 1px solid rgba(56,189,248,0.3); }
+  .b-fe { background: rgba(167,139,250,0.14); color: var(--violet); border: 1px solid rgba(167,139,250,0.32); }
+  .b-sprint { background: rgba(255,255,255,0.06); color: var(--text-muted); border: 1px solid #2b384f; }
+  .b-crit { background: rgba(244,63,94,0.16); color: #fda4af; border: 1px solid rgba(244,63,94,0.35); }
+  .b-high { background: rgba(255,159,28,0.16); color: #fdba74; border: 1px solid rgba(255,159,28,0.35); }
+  .b-med { background: rgba(250,204,21,0.13); color: #fde047; border: 1px solid rgba(250,204,21,0.3); }
+  .b-pre { background: rgba(56,189,248,0.14); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.3); }
+
+  .flag-line {
+    font-family: var(--mono); font-size: 11px; color: var(--cyan);
+    background: rgba(34,211,238,0.07); border: 1px solid rgba(34,211,238,0.18);
+    padding: 4px 8px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; gap: 6px;
+  }
+  .fcard-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-top: 4px; border-top: 1px solid rgba(255,255,255,0.05); }
+  .mcell { display: flex; flex-direction: column; gap: 3px; }
+  .mcell span { font-size: 10.5px; color: var(--text-dim); }
+  .mcell strong { font-size: 12px; font-family: var(--mono); color: var(--text); }
+  .dots { display: flex; gap: 2px; }
+  .dots i { width: 8px; height: 4px; border-radius: 2px; background: #263248; display: block; }
+  .dots i.on { background: var(--gold); }
+  .dots i.on-rev { background: var(--emerald); }
+
+  /* Toggle Switch */
+  .switch { position: relative; display: inline-block; width: 38px; height: 21px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0; cursor: pointer;
+    background: #273244; border: 1px solid #38465e; border-radius: 999px; transition: 0.18s;
+  }
+  .slider::before {
+    content: ""; position: absolute; width: 15px; height: 15px; left: 2px; top: 2px;
+    background: #94a3b8; border-radius: 50%; transition: 0.18s;
+  }
+  .switch input:checked + .slider { background: rgba(52,211,153,0.28); border-color: var(--emerald); }
+  .switch input:checked + .slider::before { transform: translateX(17px); background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+
+  /* Inspector Drawer */
+  .drawer-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.58); z-index: 50;
+    opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+  }
+  .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
+  .drawer {
+    position: fixed; top: 0; right: 0; bottom: 0; width: min(500px, 94vw);
+    background: #0d121b; border-left: 1px solid var(--border);
+    box-shadow: -16px 0 40px rgba(0,0,0,0.65); z-index: 60;
+    transform: translateX(100%); transition: transform 0.22s cubic-bezier(0.22,1,0.36,1);
+    display: flex; flex-direction: column;
+  }
+  .drawer.open { transform: translateX(0); }
+  .drawer-head {
+    padding: 18px 20px; border-bottom: 1px solid var(--border-soft);
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+  }
+  .drawer-head h2 { font-size: 16.5px; color: #fff; line-height: 1.35; }
+  .drawer-body { padding: 18px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; flex: 1; }
+  .dsec { background: var(--card); border: 1px solid var(--border-soft); border-radius: 10px; padding: 13px 14px; }
+  .dsec h4 { font-size: 11.5px; color: var(--gold); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+  .dlist { list-style: none; display: flex; flex-direction: column; gap: 5px; }
+  .dlist li { font-size: 12.5px; color: var(--text-muted); font-family: var(--mono); word-break: break-word; }
+  .dlist li strong { color: var(--text); font-family: var(--sans); }
+  .score-bar-row { display: grid; grid-template-columns: 95px 1fr 38px; align-items: center; gap: 10px; margin-bottom: 7px; font-size: 12.5px; }
+  .score-bar-row:last-child { margin-bottom: 0; }
+  .bar-track { height: 7px; background: #1e283a; border-radius: 999px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; }
+
+  /* Timeline */
+  .timeline-controls {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 14px 16px; background: var(--panel);
+    border: 1px solid var(--border-soft); border-radius: var(--radius); margin-bottom: 16px;
+  }
+  .timeline-grid {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px;
+  }
+  .week-card {
+    background: var(--card); border: 1px solid var(--border-soft);
+    border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 9px;
+    transition: border-color 0.16s ease, background 0.16s ease;
+  }
+  .week-card.active-wk { border-color: rgba(52,211,153,0.45); background: linear-gradient(180deg, rgba(52,211,153,0.06), var(--card)); }
+  .week-card.locked-wk { border-color: rgba(244,63,94,0.4); }
+  .wk-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .wk-num { font-family: var(--mono); font-size: 12px; font-weight: 800; color: var(--gold); background: rgba(245,185,66,0.12); padding: 3px 8px; border-radius: 6px; }
+  .wk-title { font-size: 13.5px; font-weight: 700; color: #fff; line-height: 1.35; }
+  .wk-flag { font-family: var(--mono); font-size: 11px; color: var(--cyan); }
+  .wk-note { font-size: 12px; color: var(--text-muted); line-height: 1.45; }
+  .export-box {
+    background: #0a0e16; border: 1px solid var(--border-soft); border-radius: var(--radius);
+    padding: 14px 16px;
+  }
+  .export-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .export-box pre {
+    font-family: var(--mono); font-size: 12px; color: #a7f3d0; overflow-x: auto; line-height: 1.6;
+  }
+
+  /* Checklist */
+  .progress-wrap {
+    background: var(--panel); border: 1px solid var(--border-soft);
+    border-radius: var(--radius); padding: 14px 18px; margin-bottom: 14px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 16px; justify-content: space-between;
+  }
+  .prog-bar-outer { flex: 1; min-width: 220px; height: 10px; background: #1c2638; border-radius: 999px; overflow: hidden; }
+  .prog-bar-inner { height: 100%; background: linear-gradient(90deg, var(--amber), var(--emerald)); transition: width 0.25s ease; }
+  .hotfix-list { display: flex; flex-direction: column; gap: 8px; }
+  .hrow {
+    display: grid; grid-template-columns: 32px 76px 1fr; gap: 12px; align-items: flex-start;
+    padding: 13px 15px; background: var(--card); border: 1px solid var(--border-soft);
+    border-radius: 10px; transition: all 0.14s ease;
+  }
+  .hrow:hover { border-color: rgba(245,185,66,0.3); }
+  .hrow.done { opacity: 0.58; background: #0f151e; border-color: rgba(52,211,153,0.25); }
+  .hrow.done .htitle { text-decoration: line-through; color: var(--text-muted); }
+  .chk {
+    width: 20px; height: 20px; accent-color: var(--emerald); cursor: pointer; margin-top: 2px;
+  }
+  .hfile { font-family: var(--mono); font-size: 11px; color: var(--sky); margin-bottom: 3px; word-break: break-all; }
+  .htitle { font-size: 13px; color: var(--text); font-weight: 600; }
+  .hfix { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+  .hfix b { color: var(--emerald); font-weight: 600; }
+
+  /* ID Allocation */
+  .id-table-wrap {
+    background: var(--panel); border: 1px solid var(--border-soft);
+    border-radius: var(--radius); overflow-x: auto;
+  }
+  table { width: 100%; border-collapse: collapse; min-width: 820px; }
+  th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid #1b2434; vertical-align: top; }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--gold); background: rgba(245,185,66,0.05); }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+  .mono { font-family: var(--mono); font-size: 12px; }
+  .chip-taken {
+    display: inline-block; margin: 2px 3px 2px 0; padding: 2px 7px; border-radius: 5px;
+    background: rgba(244,63,94,0.12); border: 1px solid rgba(244,63,94,0.28); color: #fda4af;
+    font-family: var(--mono); font-size: 11px;
+  }
+  .chip-free {
+    display: inline-block; margin: 2px 3px 2px 0; padding: 2px 7px; border-radius: 5px;
+    background: rgba(52,211,153,0.12); border: 1px solid rgba(52,211,153,0.28); color: #6ee7b7;
+    font-family: var(--mono); font-size: 11px;
+  }
+  .chip-warn {
+    display: inline-block; margin: 2px 3px 2px 0; padding: 2px 7px; border-radius: 5px;
+    background: rgba(245,185,66,0.12); border: 1px solid rgba(245,185,66,0.3); color: #fde68a;
+    font-family: var(--mono); font-size: 11px;
+  }
+  .alert-box {
+    padding: 12px 15px; border-radius: 10px; margin-bottom: 14px; font-size: 12.5px;
+    background: rgba(245,185,66,0.08); border: 1px solid rgba(245,185,66,0.28); color: #fde68a;
+  }
+  .alert-box.danger {
+    background: rgba(244,63,94,0.09); border-color: rgba(244,63,94,0.32); color: #fecdd3;
+  }
+  .svg-bar-box { margin-top: 8px; }
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: #13222e; border: 1px solid var(--emerald); color: var(--emerald);
+    padding: 9px 16px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+    opacity: 0; pointer-events: none; transition: all 0.2s ease; z-index: 99;
+    box-shadow: var(--shadow);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 1150px) {
+    .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .timeline-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 720px) {
+    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cards-grid, .timeline-grid { grid-template-columns: 1fr; }
+    .hrow { grid-template-columns: 28px 1fr; }
+    .hrow > .badge { grid-column: 2; justify-self: start; }
+    .search-wrap { margin-left: 0; max-width: 100%; }
+  }
+
+  /* === Research Portal Quick-Switcher Bar === */
+  .portal-switcher {
+    position: relative;
+    z-index: 40;
+    height: 36px;
+    background: rgba(7, 10, 16, 0.94);
+    border-bottom: 1px solid rgba(245, 185, 66, 0.22);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  .portal-switcher-inner {
+    max-width: 1520px;
+    height: 100%;
+    margin: 0 auto;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+  }
+  .portal-switcher-inner::-webkit-scrollbar { display: none; }
+  .portal-switcher-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #f5b942;
+    padding-right: 10px;
+    margin-right: 4px;
+    border-right: 1px solid rgba(245, 185, 66, 0.24);
+    flex-shrink: 0;
+    user-select: none;
+  }
+  .portal-switcher-brand .ps-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #ffd166, #ff9f1c);
+    box-shadow: 0 0 8px rgba(255, 159, 28, 0.65);
+    flex-shrink: 0;
+  }
+  .portal-switcher a.ps-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    color: #9aa7bf;
+    text-decoration: none;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1;
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    flex-shrink: 0;
+  }
+  .portal-switcher a.ps-link:hover {
+    color: #f1f5fb;
+    background: rgba(245, 185, 66, 0.10);
+    border-color: rgba(245, 185, 66, 0.28);
+  }
+  .portal-switcher a.ps-link.active {
+    color: #161002;
+    background: linear-gradient(135deg, #ffd166, #f5b942);
+    border-color: rgba(255, 209, 102, 0.85);
+    box-shadow: 0 0 10px rgba(245, 185, 66, 0.35);
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+<nav class="portal-switcher" aria-label="NRO 2026 Research Portal Quick-Switcher">
+  <div class="portal-switcher-inner">
+    <span class="portal-switcher-brand"><span class="ps-dot"></span>NRO 2026 Suite</span>
+    <a class="ps-link" href="research_hub_portal.html"><span>🏠</span><span>Hub</span></a>
+    <a class="ps-link active" href="feature_roadmap_studio.html" aria-current="page"><span>🗺️</span><span>Roadmap Studio</span></a>
+    <a class="ps-link" href="economy_tower_balancer.html"><span>⚡</span><span>Economy &amp; Tower</span></a>
+    <a class="ps-link" href="combat_skh_dps_simulator.html"><span>⚔</span><span>Combat DPS</span></a>
+    <a class="ps-link" href="liveops_event_builder_studio.html"><span>📅</span><span>LiveOps Events</span></a>
+    <a class="ps-link" href="hotfix_security_command_center.html"><span>🛡️</span><span>Hotfix &amp; Security</span></a>
+    <a class="ps-link" href="world_map_boss_codex_atlas.html"><span>🌍</span><span>World Map &amp; Boss</span></a>
+    <a class="ps-link" href="admin_bi_telemetry_dashboard.html"><span>📊</span><span>Admin BI</span></a>
+  </div>
+</nav>
+<div class="app">
+  <!-- Header -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="orb">★</div>
+      <div>
+        <h1>NRO 2026 — <span>Feature Roadmap</span> &amp; Live Rollout Studio</h1>
+        <p>Đồng bộ 100% từ <code>00_MASTER_FEATURE_ROADMAP_2026.md</code> &amp; kiểm định chéo <code>#124</code> · Zero-Rebuild First · Unity <code>e4b0f75c3</code> / J2ME <code>6a6a2bf6b</code></p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <div id="gatePill" class="pill-status pill-warn"><span class="dot"></span><span id="gateText">Phase 0: 0/16 Hotfix</span></div>
+      <div class="pill-status"><span class="dot"></span><span id="activeFlagsTop">Active Flags: 0/18</span></div>
+      <a class="btn" href="economy_tower_balancer.html" style="text-decoration:none;">📊 Mở Economy &amp; Tower Balancer</a>
+    </div>
+  </header>
+
+  <!-- KPI Strip -->
+  <section class="kpi-grid">
+    <div class="kpi" style="--accent:var(--gold)">
+      <div class="kpi-label">Tổng Tính Năng (S6–S9+)</div>
+      <div class="kpi-value" id="kpiTotal">24</div>
+      <div class="kpi-sub">Xếp hạng ưu tiên theo giữ chân &amp; DT</div>
+    </div>
+    <div class="kpi" style="--accent:var(--emerald)">
+      <div class="kpi-label">Tỷ Lệ Zero-Rebuild</div>
+      <div class="kpi-value" id="kpiZeroPct">--%</div>
+      <div class="kpi-sub" id="kpiZeroSub">--/-- tính năng không cần build FE</div>
+    </div>
+    <div class="kpi" style="--accent:var(--rose)">
+      <div class="kpi-label">Hotfix P0 Bắt Buộc</div>
+      <div class="kpi-value" id="kpiHotfix">16</div>
+      <div class="kpi-sub" id="kpiHotfixSub">7 CRITICAL · 7 HIGH · 1 MED · 1 PREREQ</div>
+    </div>
+    <div class="kpi" style="--accent:var(--cyan)">
+      <div class="kpi-label">Lộ Trình Mở Dần</div>
+      <div class="kpi-value">12 Tuần</div>
+      <div class="kpi-sub" id="kpiRolloutSub">-- cờ đang bật giả lập</div>
+    </div>
+    <div class="kpi" style="--accent:var(--violet)">
+      <div class="kpi-label">Trần Boss HP (int-safe)</div>
+      <div class="kpi-value">2.10B</div>
+      <div class="kpi-sub">max verified: 2.05B · Option A S6–S8</div>
+    </div>
+  </section>
+
+  <!-- Tabs -->
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="roadmap">🗺️ Lộ trình Tính năng <span class="cnt" id="tabCntRoadmap">24</span></button>
+    <button class="tab" data-tab="timeline">🚀 Mở khóa 12 Tuần (<code>FEATURE_*</code>) <span class="cnt" id="tabCntTimeline">12</span></button>
+    <button class="tab" data-tab="hotfix">🛡️ Hotfix P0 Checklist <span class="cnt" id="tabCntHotfix">0/16</span></button>
+    <button class="tab" data-tab="ids">🔑 Cấp phát ID Độc quyền <span class="cnt">11 bảng</span></button>
+  </nav>
+
+  <!-- TAB 1: FEATURE ROADMAP -->
+  <section id="panel-roadmap" class="panel active">
+    <div class="filter-bar">
+      <div class="pill-group" id="typeFilters">
+        <button class="fpill active" data-type="ALL">Tất cả (24)</button>
+        <button class="fpill" data-type="Zero-Rebuild">Zero-Rebuild</button>
+        <button class="fpill" data-type="TextData">TextData</button>
+        <button class="fpill" data-type="FE-Enhanced">FE-Enhanced</button>
+      </div>
+      <div class="pill-sep"></div>
+      <div class="pill-group" id="sprintFilters">
+        <button class="fpill active" data-sprint="ALL">Mọi Sprint</button>
+        <button class="fpill" data-sprint="S6">S6</button>
+        <button class="fpill" data-sprint="S7">S7</button>
+        <button class="fpill" data-sprint="S8">S8</button>
+        <button class="fpill" data-sprint="S9">S9</button>
+        <button class="fpill" data-sprint="S9+">S9+</button>
+      </div>
+      <div class="search-wrap">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="featureSearch" type="text" placeholder="Tìm tính năng, cờ FEATURE_*, ID, bảng DB...">
+      </div>
+    </div>
+    <div id="featureCountNote" style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">Hiển thị 24 / 24 tính năng · Bấm vào thẻ để mở Inspector chi tiết.</div>
+    <div class="cards-grid" id="cardsGrid"></div>
+  </section>
+
+  <!-- TAB 2: 12-WEEK ROLLOUT -->
+  <section id="panel-timeline" class="panel">
+    <div class="timeline-controls">
+      <div>
+        <strong style="color:#fff;font-size:14.5px;">Giả lập Bật / Tắt Cờ <code>FEATURE_*</code> theo tuần (W1–W12)</strong>
+        <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">Đồng bộ nóng với <code>web_event_state</code> &amp; <code>event_config.properties</code>. Thay đổi sẽ cập nhật cả thẻ ở Tab Lộ trình.</div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button class="btn btn-sm" id="presetPhase0">Chỉ Phase 0 (W1)</button>
+        <button class="btn btn-sm" id="presetMid">Mốc Tuần 6 (BP)</button>
+        <button class="btn btn-sm" id="presetWeek10">Mốc Tuần 10 (Tower)</button>
+        <button class="btn btn-sm btn-gold" id="presetAll">Bật toàn bộ W1–W12</button>
+      </div>
+    </div>
+    <div id="rolloutRiskBox" class="alert-box danger"></div>
+    <div class="timeline-grid" id="timelineGrid"></div>
+    <div class="export-box">
+      <div class="export-head">
+        <span style="font-size:12.5px;font-weight:700;color:var(--gold);">Xem trước cấu hình <code>event_config.properties</code> (trực tiếp từ công tắc bên trên)</span>
+        <button class="btn btn-sm" id="copyPropsBtn">📋 Copy Config</button>
+      </div>
+      <pre id="propsPreview"></pre>
+    </div>
+  </section>
+
+  <!-- TAB 3: HOTFIX P0 CHECKLIST -->
+  <section id="panel-hotfix" class="panel">
+    <div class="alert-box danger">
+      <strong>Cảnh báo đỏ:</strong> Không mở Battle Pass, Chợ Đen, Tháp Vô Tận hoặc Rank Mùa Giải trước khi hoàn tất đủ các mục <strong>CRITICAL</strong> (đặc biệt lỗi ký gửi <code>302.7T</code> ở S3, <code>ban = 0</code>, lệch <code>live_op</code> và race condition <code>player_buff_item</code>).
+    </div>
+    <div class="progress-wrap">
+      <div style="min-width:170px;">
+        <div style="font-size:12px;color:var(--text-muted);">Tiến độ Phase 0 (lưu <code>localStorage</code>)</div>
+        <div style="font-size:20px;font-weight:800;font-family:var(--mono);color:#fff;" id="hotfixProgLabel">0 / 16 (0%)</div>
+      </div>
+      <div class="prog-bar-outer"><div class="prog-bar-inner" id="hotfixProgBar" style="width:0%"></div></div>
+      <div class="pill-group" id="sevFilters">
+        <button class="fpill active" data-sev="ALL">Tất cả (16)</button>
+        <button class="fpill" data-sev="CRITICAL">CRITICAL (7)</button>
+        <button class="fpill" data-sev="HIGH">HIGH (7)</button>
+        <button class="fpill" data-sev="MED">MED (1)</button>
+        <button class="fpill" data-sev="PREREQ">PREREQ (1)</button>
+      </div>
+      <button class="btn btn-sm" id="resetHotfixBtn">Đặt lại</button>
+    </div>
+    <div class="hotfix-list" id="hotfixList"></div>
+  </section>
+
+  <!-- TAB 4: RESERVED ID EXPLORER -->
+  <section id="panel-ids" class="panel">
+    <div class="alert-box">
+      <strong>Đã kiểm định chéo <code>#124</code> &amp; Waves 8–11:</strong> Dải <code>item_template 1930–1960</code> đã chiếm dụng; Sprint 9 cấp thêm <code>1980–1989</code>, <code>data_badges #35–40</code>, <code>task 36–46</code> &amp; <code>posts #126–#130</code> (<strong><code>trangthai=1</code> là ẨN</strong>!). <strong>CẢNH BÁO PROTOCOL:</strong> mọi packet ghi <code>optionTemplate.id</code> bằng <strong><code>writeByte()</code> (trần <code>0–255</code>)</strong> — <strong><code>opt 256–259</code></strong> sẽ bị tràn/wrap về <code>0–3</code> trên wire nếu chưa đổi slot trống <code>0–255</code> hoặc nâng <code>writeShort()</code>! <code>HOP_THE_PORATA4 = 11</code>.
+    </div>
+    <div class="filter-bar">
+      <div style="font-size:12.5px;color:var(--text-muted);">Tra cứu nhanh dải ID độc quyền (Single Source of Truth)</div>
+      <div class="search-wrap">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="idSearch" type="text" placeholder="Tìm item_template, 1930, BossID, cmd 120...">
+      </div>
+    </div>
+    <div class="id-table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:185px;">Tài nguyên / Bảng</th>
+            <th style="width:270px;">Đã chiếm dụng (CẤM ĐÈ)</th>
+            <th style="width:290px;">Dải cấp phát mới (AN TOÀN)</th>
+            <th>Ghi chú kỹ thuật bắt buộc</th>
+          </tr>
+        </thead>
+        <tbody id="idTableBody"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- Inspector Drawer -->
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <div class="drawer-head">
+    <div>
+      <div id="drawerBadges" class="badges-row" style="margin-bottom:6px;"></div>
+      <h2 id="drawerTitle">Inspector</h2>
+    </div>
+    <button class="btn btn-sm" id="closeDrawerBtn">✕ Đóng</button>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+</aside>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const FEATURES = [
+    {
+      rank: 1, name: "Phase 0: Hotfix Bảo mật, Kinh tế & Sync DB", sprint: "S6", type: "Zero-Rebuild",
+      flag: null, week: 1, retention: 5, revenue: 5, effort: "M",
+      spec: "00_MASTER_FEATURE_ROADMAP_2026.md §1",
+      ids: ["item_template 1896–1898, 1930–1932, 1940–1959 (re-apply S5 SQL)", "ConstPlayer.HOP_THE_PORATA4 = 11", "Whis.java fallback effect = 230"],
+      tables: ["web_event_state (backfill 5 flags)", "item_template (26 dòng S5)", "shop_ky_gui (backup + tx DELETE)"],
+      hooks: ["ConsignShopService.java:137-139,321-323,425", "ConsignShopManager.java:36-40", "ShopService.java:519,1032-1099", "PlayerService.java:254", "WebAdminApiHandler.java:517-576,1399-1424", "web/admin/api.php:1631-1656"],
+      blockers: ["Phải xong 100% trước khi bật bất kỳ tính năng mới nào"],
+      summary: "Bịt lỗ hổng nhân tiền 302.7T (S3), khóa nhầm ban=0, lệch API live_op, race condition player_buff_item, xoay JAVA_BRIDGE_SECRET và đồng bộ DB/disk."
+    },
+    {
+      rank: 2, name: "Chống Gian Lận Lõi + Token-Bucket + player_reward_inbox", sprint: "S6", type: "Zero-Rebuild",
+      flag: "FEATURE_CMD120_EXT", week: 2, retention: 4, revenue: 5, effort: "M",
+      spec: "04_WEB_LIVEOPS_BATTLEPASS_PROTOCOL_SPEC.md",
+      ids: ["cmd 120 sub 1–3 (giữ nguyên)", "capBits optional int trên C→S sub 1"],
+      tables: ["player_reward_inbox (atomic claim)", "security_audit_logs", "player_suspicion_scores"],
+      hooks: ["AntiDdosGuard.java", "QueueHandler.java (gắn limiter)", "CommandRateLimiter (token-bucket)", "PlayerService.playerMove (snapback mềm)", "BossEndgameLogDAO.java (mẫu async log)"],
+      blockers: ["Hotfix #6 (loại bỏ player_buff_item)", "Hotfix #7 (xoay secret)"],
+      summary: "Lớp bảo vệ 4 tầng chống spam gói tin (-7: 20/s, 54/-60/-45: 12/s, 120: 1/2s), kiểm tra tốc độ di chuyển và hộp thư nhận thưởng atomic thay thế trực tiếp mutation onlinePl."
+    },
+    {
+      rank: 3, name: "Fix tlGold + Phí Ký Gửi Động + Chợ Đen Cuối Tuần", sprint: "S6", type: "Zero-Rebuild",
+      flag: "FEATURE_BLACK_MARKET", week: 3, retention: 4, revenue: 5, effort: "S",
+      spec: "02_ECONOMY_REBIRTH_PET2_SPEC.md",
+      ids: ["item_template 1921–1929 (dùng chung Chợ Đen/Pet 2.0)", "Tồn kho giới hạn theo S2b"],
+      tables: ["shop_ky_gui (tax động 12.5%)", "black_market_stock / purchase_log"],
+      hooks: ["NPoint.java:145,360,399 (nối tlGold có trần)", "ConsignShopService.java (phí ký gửi động)", "Mob.java (gold drop)"],
+      blockers: ["Hotfix #1, #2, #3 (ký gửi + thống nhất giá 457)", "Hotfix #14 (tlGold)"],
+      summary: "Hút vàng thô dư thừa có kiểm soát vào T7–CN, giám sát giá Thỏi Vàng 457 trong 48h đầu. Phí ký gửi động 12.5% giúp ổn định thanh khoản theo kịch bản S2b."
+    },
+    {
+      rank: 4, name: "Web Guild Hub + Boss Radar (cache 10s) + Discord/Telegram Alert", sprint: "S6", type: "Zero-Rebuild",
+      flag: null, week: 2, retention: 4, revenue: 3, effort: "S",
+      spec: "04_WEB_LIVEOPS_BATTLEPASS_PROTOCOL_SPEC.md",
+      ids: ["Public read-only API (0 ID game mới)"],
+      tables: ["clan (read-only)", "boss_endgame_log", "web_event_state"],
+      hooks: ["WebAdminApiHandler.java (snapshot cache 10s)", "web/ (Guild Hub + Boss Radar UI)", "Webhook Discord/Telegram khi boss spawn"],
+      blockers: ["Hotfix #7, #9 (bridge secret & live_op)"],
+      summary: "Tăng minh bạch & gắn kết cộng đồng mà 0 thay đổi cân bằng kinh tế. Cung cấp radar boss thời gian thực và bảng xếp hạng bang hội trên Web."
+    },
+    {
+      rank: 5, name: "Fix Danh Hiệu 10–11, 20–24 + Mở rộng Radar 21→60+ thẻ", sprint: "S6", type: "Zero-Rebuild",
+      flag: null, week: 2, retention: 4, revenue: 3, effort: "S",
+      spec: "03_ZERO_REBUILD_HIDDEN_ASSETS_CATALOG.md",
+      ids: ["data_badges 10–11, 20–24 (ghi rõ id!)", "Sửa Whis.java:35 effect 217 → 230"],
+      tables: ["data_badges (AUTO_INCREMENT=223)", "radar (mở rộng 21→60+ thẻ)"],
+      hooks: ["Whis.java:35", "RadarService / BadgesService", "Tái dùng 889 icon x1 chưa sử dụng"],
+      blockers: ["Hotfix #15 (Whis fallback effect 230)"],
+      summary: "Khai thác ngay kho tài sản ẩn (icon, effect) có sẵn trên client để tạo bộ sưu tập danh hiệu & thẻ radar phong phú mà không cần build lại FE."
+    },
+    {
+      rank: 6, name: "Live Feature-Flag Scheduler (feature_flag_schedule)", sprint: "S7", type: "Zero-Rebuild",
+      flag: null, week: 4, retention: 3, revenue: 4, effort: "S",
+      spec: "04_WEB_LIVEOPS_BATTLEPASS_PROTOCOL_SPEC.md",
+      ids: ["Đồng bộ 5 cờ S4B/S5 + 9 cờ S6–S9"],
+      tables: ["feature_flag_schedule", "web_event_state"],
+      hooks: ["EventManager.java:85-89", "web/admin/events_live.php:648-653", "WebAdminApiHandler.java"],
+      blockers: ["Hotfix #9 (sync live_op)", "Hotfix #16 (backfill 5 flags)"],
+      summary: "Lên lịch tự động bật/tắt sự kiện, Chợ Đen cuối tuần, x2 cuối tuần mà không cần SSH restart server."
+    },
+    {
+      rank: 7, name: "Điểm Danh 30 Ngày + Nhiệm Vụ Ngày/Tuần + Referral", sprint: "S7", type: "Zero-Rebuild",
+      flag: "FEATURE_DAILY_CHECKIN", week: 4, retention: 5, revenue: 4, effort: "M",
+      spec: "04_WEB_LIVEOPS_BATTLEPASS_PROTOCOL_SPEC.md",
+      ids: ["item_template 1901–1920 (chung BP/Retention)"],
+      tables: ["account.gioithieu (có sẵn)", "account.xacnhan_gioitheu (có sẵn)", "player_reward_inbox"],
+      hooks: ["Web Portal + NPC nhận quà", "Claim atomic qua player_reward_inbox"],
+      blockers: ["Hotfix #6 (hộp thư atomic)", "FEATURE_CMD120_EXT"],
+      summary: "Tạo vòng lặp đăng nhập hàng ngày 30 mốc thưởng và kênh kéo người chơi mới tận dụng cột referral sẵn có trong DB."
+    },
+    {
+      rank: 8, name: "SKH Pity 15 + Đổi Mảnh 25:1 & Fix Skew 20%", sprint: "S7", type: "Zero-Rebuild",
+      flag: null, week: 5, retention: 5, revenue: 4, effort: "S",
+      spec: "02_ECONOMY_REBIRTH_PET2_SPEC.md & §5C",
+      ids: ["Mảnh đổi SKH (trong dải 1901–1920)", "Đảm bảo 5 slot = 20%/món"],
+      tables: ["player_skh_pity (lưu counter)", "item_template"],
+      hooks: ["ItemService.java:721-737 (fix 4.11× skew)", "Mob.java:817,930 (fix (int) truncation)", "OpenSKH / OpenVeTangNgoc"],
+      blockers: ["Hotfix #13 (SKH skew + truncation)"],
+      summary: "Khuyến nghị d2 từ Monte-Carlo (N=20,000): TB 30.94 rương (P90=41, P99=52) thay vì 41.85 rương không pity. Cỏ 4 lá + Gohan 5p hết bị cắt cụt xác suất."
+    },
+    {
+      rank: 9, name: "Battle Pass 30 Ngày (Hộ Chiếu Chiến Binh — Free/VIP)", sprint: "S7", type: "Zero-Rebuild",
+      flag: "FEATURE_BATTLE_PASS", week: 6, retention: 5, revenue: 5, effort: "M",
+      spec: "04_WEB_LIVEOPS_BATTLEPASS_PROTOCOL_SPEC.md",
+      ids: ["item 1835 (Vé nhiệm vụ tháng VIP có sẵn)", "item_template 1901–1920", "cmd 120 sub 5 (khi FE bật)"],
+      tables: ["battle_pass_season", "battle_pass_progress", "player_reward_inbox"],
+      hooks: ["Web + NPC claim", "Enhanced badge via cmd 120 sub 5 (capBits bit1)"],
+      blockers: ["Phase 0 đầy đủ", "player_reward_inbox (Rank #2)", "SKH Pity (Rank #8)"],
+      summary: "Đòn bẩy doanh thu & giữ chân chủ lực Mùa 1 (30 ngày). Tương thích hoàn toàn với client cũ qua Web/NPC và nâng cấp toast/badge khi FE hỗ trợ sub 5."
+    },
+    {
+      rank: 10, name: "Vòng Quay May Mắn Minh Bạch (Pity + Công bố tỷ lệ)", sprint: "S7", type: "Zero-Rebuild",
+      flag: "FEATURE_LUCKY_WHEEL", week: 7, retention: 4, revenue: 5, effort: "S",
+      spec: "04_WEB_LIVEOPS_BATTLEPASS_PROTOCOL_SPEC.md",
+      ids: ["item_template 1901–1920 (vé quay/thưởng)"],
+      tables: ["account.luotquay (có sẵn)", "lucky_wheel_logs", "player_reward_inbox"],
+      hooks: ["Web Portal API", "IP & account rate-limit (cap 100 lượt/ngày)"],
+      blockers: ["Hotfix #6, #7", "CommandRateLimiter / IP cap"],
+      summary: "Tận dụng cột account.luotquay sẵn có. Công bố minh bạch xác suất rơi, tích lũy pity, giới hạn 100 lượt/ngày tránh lạm phát tài nguyên."
+    },
+    {
+      rank: 11, name: "Đấu Trường Rank Mùa Giải / Siêu Hạng 2.0 (ELO + SKH Split)", sprint: "S8", type: "Zero-Rebuild",
+      flag: "FEATURE_SEASONAL_PVP", week: 8, retention: 5, revenue: 4, effort: "M",
+      spec: "01_ENDGAME_CLAN_TOWER_PVP_SPEC.md",
+      ids: ["map 168 (ĐHVT có sẵn) / 113", "data_badges 25–27 (Rank PvP)", "Cap SKH PvP 50%"],
+      tables: ["super_rank / seasonal_pvp_elo", "player_reward_inbox"],
+      hooks: ["matches/dai_hoi_vo_thuat/SuperRank.java:34,174-196", "SuperRankService.java:63-67", "boss/sieu_hang/SuperRank.java:114-126"],
+      blockers: ["Hotfix #11 (pool, clone rival, gem âm, loadData trước check vé)"],
+      summary: "PvP ELO công bằng, reset mềm hàng tháng, chống win-trading, giới hạn hiệu ứng SKH 50% trong đấu trường để build chiến thuật đa dạng hơn."
+    },
+    {
+      rank: 12, name: "Boss Bang Hội 7 Ngày (Weekly Guild Boss)", sprint: "S8", type: "Zero-Rebuild",
+      flag: "FEATURE_GUILD_BOSS", week: 9, retention: 5, revenue: 4, effort: "M",
+      spec: "01_ENDGAME_CLAN_TOWER_PVP_SPEC.md",
+      ids: ["BossID -980..-986", "data_badges 28–29 (chung CS5/Bang)", "HP int-safe <= 2.05B"],
+      tables: ["clan (sau sửa SQL)", "guild_boss_damage_log", "player_reward_inbox"],
+      hooks: ["Clan.java:408-420,494-496", "Manager.java:419-423", "ClanService.java:173-206"],
+      blockers: ["Hotfix #12 (Clan SQL + deep-copy itemOptions)"],
+      summary: "Kéo tinh thần đồng đội bang hội mỗi tuần trước khi mở Bang Chiến. Chia thưởng theo % đóng góp sát thương qua hộp thư atomic."
+    },
+    {
+      rank: 13, name: "Tháp Vô Tận 100 Tầng (Solo & Party, map 167,169–173)", sprint: "S8", type: "Zero-Rebuild",
+      flag: "FEATURE_ENDLESS_TOWER", week: 10, retention: 5, revenue: 4, effort: "L",
+      spec: "01_ENDGAME_CLAN_TOWER_PVP_SPEC.md",
+      ids: ["map_template 167, 169–173 (đủ tile+bg!)", "BossID -970..-979", "cmd 120 sub 6 (FE enhanced)", "Timer Boss khuyến nghị 240s"],
+      tables: ["endless_tower_progress", "endless_tower_leaderboard"],
+      hooks: ["Tái dùng 13 mob sprite x1 bỏ hoang", "Boss HP <= 2.05B (F100)", "Enhanced HUD via cmd 120 sub 6 (capBits bit2)"],
+      blockers: ["Hotfix Phase 0", "Chỉnh timer Boss 180s → 240s (F100 THD 5p = 204.5s)"],
+      summary: "Đỉnh cao PvE 100 tầng Solo/Party 4. Clear trọn bộ F1–F100/tuần thưởng 11,500 Honor Coins, 1,120 Gem, 284 Mảnh, 1.06B Gold (cap 30M/tầng boss)."
+    },
+    {
+      rank: 14, name: "Chuyển Sinh CS1–CS5 + Bảng Thiên Phú Nội Tại (S2b)", sprint: "S8", type: "Zero-Rebuild",
+      flag: "FEATURE_ASCENSION", week: 11, retention: 5, revenue: 5, effort: "M",
+      spec: "02_ECONOMY_REBIRTH_PET2_SPEC.md",
+      ids: ["item_option_template 256–259 (chung Pet/FE)", "data_badges 28–29 (CS5)"],
+      tables: ["player_ascension", "player_talent_points (20 điểm)"],
+      hooks: ["NPoint.java", "Giá S2b: CS1–CS3 = 5B / 12B / 25B vàng thô (KHÔNG dùng S2 thô!)"],
+      blockers: ["Cấu hình S2b đã hiệu chỉnh (S2 làm cạn TV/Gem 0.32×/0.15×)"],
+      summary: "Sink vàng dài hạn cho người chơi 120 Tỷ SM. Giữ thanh khoản Ngày 90 ở mức khỏe mạnh 0.805T (D90/D15 = 1.54×) với mọi cohort đều dương."
+    },
+    {
+      rank: 15, name: "Đệ Tử 2.0 (Evo 0→3, Duyên Phận, BT4 =11, Skill Awake)", sprint: "S9", type: "Zero-Rebuild",
+      flag: "FEATURE_PET_2_0", week: 12, retention: 5, revenue: 5, effort: "L",
+      spec: "02_ECONOMY_REBIRTH_PET2_SPEC.md",
+      ids: ["ConstPlayer.HOP_THE_PORATA4 = 11", "item_template 1930–1932 (BT4 có sẵn)", "item_template 1921–1929", "item_option_template 256–259"],
+      tables: ["pet_evo_state", "player_pet_bonds"],
+      hooks: ["UseItem.java:1910-1916 (tách usePorata4 khỏi usePorata3)", "NangCapBongTai4.java:23-24", "NangChiSoBongTai4.java:21,24"],
+      blockers: ["Hotfix #14 (HOP_THE_PORATA4 = 11)", "Hotfix #16 (re-apply 1930–1932)"],
+      summary: "Chốt quý với hệ thống tiến hóa đệ tử 3 bậc (giá S2b: 40 / 100 / 200 TV), Duyên Phận kích hoạt bộ, đánh thức kỹ năng và hợp thể Porata 4."
+    },
+    {
+      rank: 16, name: "Bang Chiến Liên Kênh (Clan Territory War — 3 lãnh địa)", sprint: "S9", type: "Zero-Rebuild",
+      flag: "FEATURE_CLAN_WAR", week: 12, retention: 5, revenue: 4, effort: "L",
+      spec: "01_ENDGAME_CLAN_TOWER_PVP_SPEC.md",
+      ids: ["map_template 186–188 (3 lãnh địa)", "BossID -987 (War Guardian)", "data_badges 28–29"],
+      tables: ["clan_war_territory", "clan_war_season"],
+      hooks: ["Clan.java (sau Hotfix #12)", "Chiếm trụ liên kênh + buff bang"],
+      blockers: ["Boss Bang Hội (Rank #12)", "Hotfix #12 (Clan SQL)"],
+      summary: "Đấu trường Bang Hội cao nhất chiếm giữ 3 lãnh địa liên kênh, mở rộng cộng đồng lâu dài sau khi hoàn thiện Boss Bang 7 ngày."
+    },
+    {
+      rank: 17, name: "Xmap 195↔196 + Đồng bộ cmd 120 sub 4–7", sprint: "S9", type: "TextData",
+      flag: "FEATURE_CMD120_EXT", week: 12, retention: 4, revenue: 3, effort: "M",
+      spec: "04_WEB_LIVEOPS_BATTLEPASS_PROTOCOL_SPEC.md",
+      ids: ["cmd 120 sub 4 (Oxy)", "sub 5 (BP/Quest)", "sub 6 (Tower)", "sub 7 (Heartbeat HMAC-SHA256)"],
+      tables: ["web_event_state", "tile_map_data/{193,195,196} synced"],
+      hooks: ["Controller.java:695-715", "ServerManager.java:303-379", "capBits: bit0=sub4, bit1=sub5, bit2=sub6, bit3=sub7, bit4=longStats"],
+      blockers: ["Hotfix #16 (sync tile_map_data/{193,195,196} sang New/)"],
+      summary: "Mở rộng giao thức tương thích ngược tuyệt đối: client cũ gửi capBits=0 nên không bao giờ nhận gói tin lạ. Hỗ trợ Xmap 195↔196 bằng TextData."
+    },
+    {
+      rank: 18, name: "Ma Giới FE (3 ô 1961–1963 + Minigame UI + Art BT4/ĐTS)", sprint: "S9+", type: "FE-Enhanced",
+      flag: "FEATURE_NEW_MAPS_193_200", week: 12, retention: 5, revenue: 5, effort: "L",
+      spec: "CONTENT_EXPANSION_PLAN_MAPS_MOBS_BOSSES_SKINS.md",
+      ids: ["item_template 1961–1963 (3 ô FE Ma Giới)", "part 2172+, head_avatar 2172+", "mob 119+ (>255 cần writeShort)", "posts #126+"],
+      tables: ["item_template (1961–1963)", "part / head_avatar", "map_template 193,195–197,200"],
+      hooks: ["Unity & J2ME client build mới", "Dual-mode long stats Option B (capBits bit4 / v230+)"],
+      blockers: ["Hoàn thành toàn bộ Sprint 6–9 Zero-Rebuild", "Chuẩn bị pipeline art PNG riêng"],
+      summary: "Bản cập nhật lớn cần build lại Client: thêm 3 ô trang bị Ma Giới, UI minigame mới, art PNG riêng cho BT4/ĐTS và sẵn sàng nâng cấp long HP/MP/Dame."
+    },
+    {
+      rank: 19, name: "Tân Thủ 7 Ngày (Newbie Onboarding Funnel)", sprint: "S9", type: "Zero-Rebuild",
+      flag: "FEATURE_NEWBIE_7DAY", week: 12, retention: 5, revenue: 4, effort: "M",
+      spec: "12_NEWBIE_ONBOARDING_QUEST_FUNNEL_SPEC.md",
+      ids: ["item_template 1980–1981 (Rương Tân Thủ N1, Tốt Nghiệp 15B)", "icon_id 14457–14458 (x1+x4)", "data_badges #35 (idEffect 250)"],
+      tables: ["newbie_7day_rewards (14 seed rows)", "newbie_7day_progress", "player_reward_inbox"],
+      hooks: ["draft_sprint9_perf_newbie_monetize.sql (§4–§5)", "0 Thỏi vàng 457 · 100% opt 30 khóa GD", "EventManager.FEATURE_NEWBIE_7DAY = false"],
+      blockers: ["Hotfix #6 (player_reward_inbox)", "Sửa nhảy cóc NV 11 & clamp EventManager = 35 tới khi nối NV 36–46"],
+      summary: "Phễu giữ chân người mới 7 ngày đầu (7.6M vàng, 1,230 ngọc, 0 TV 457, khóa GD opt 30) giúp kéo D1/D7 retention mà không gây lạm phát kinh tế."
+    },
+    {
+      rank: 20, name: "Hệ Thống Sư Đồ (Mentor–Apprentice)", sprint: "S9", type: "Zero-Rebuild",
+      flag: "FEATURE_MENTOR_SYSTEM", week: 12, retention: 5, revenue: 3, effort: "M",
+      spec: "12_NEWBIE_ONBOARDING_QUEST_FUNNEL_SPEC.md",
+      ids: ["item_template 1982–1983 (Lệnh Bài Ân Sư, Rương Đệ Tử Xuất Sư)", "icon_id 14459–14460 (x1+x4)", "data_badges #36 (idEffect 251)"],
+      tables: ["mentor_relations", "mentor_weekly_log", "player_reward_inbox"],
+      hooks: ["draft_sprint9_perf_newbie_monetize.sql (§6)", "Đệ tử <1.5B tốt nghiệp mốc 15B SM", "Bonus EXP khi cùng map/khu với Sư Phụ"],
+      blockers: ["FEATURE_NEWBIE_7DAY", "Hotfix #12 (Clan/Party safety)"],
+      summary: "Kết nối người chơi kỳ cựu kèm tân thủ qua nhiệm vụ tuần & mốc tốt nghiệp 15 Tỷ SM, trao Điểm Ân Sư và danh hiệu #36 Ân Sư Vũ Trụ."
+    },
+    {
+      rank: 21, name: "Cột Mốc VIP Phi-P2W (VIP Milestones 100K–5M)", sprint: "S9", type: "Zero-Rebuild",
+      flag: "FEATURE_VIP_MILESTONES", week: 12, retention: 4, revenue: 5, effort: "M",
+      spec: "16_ETHICAL_MONETIZATION_VIP_GIFTING_SPEC.md",
+      ids: ["item_template 1984–1988 (Rương VIP I–III, Mở Túi +10, Auto Nhặt 30d)", "icon_id 14461–14465 (x1+x4)", "data_badges #37–40 (idEffect 201, 202, 204, 205)"],
+      tables: ["vip_milestone_config", "vip_milestone_claims", "wallet_ledger", "payment_webhook_events", "chargeback_cases"],
+      hooks: ["draft_sprint9_perf_newbie_monetize.sql (§9)", "0 TV 457 · 100% opt 30 · 3,450 Ngọc QoL/Ngoại trang", "PlayerService.java:337-347 (chống reset VIP)"],
+      blockers: ["Vá webhook idempotency & chargeback ledger", "Hotfix #6 (player_reward_inbox)"],
+      summary: "Lộ trình tri ân nạp tích lũy minh bạch, phi-P2W (ngoại trang, mở rộng túi đồ, tự động nhặt, hào quang) kèm sổ cái đối soát chargeback."
+    },
+    {
+      rank: 22, name: "Chiến Dịch GiftCode (GiftCode Campaign Engine)", sprint: "S9", type: "Zero-Rebuild",
+      flag: "FEATURE_GIFTCODE_CAMPAIGN", week: 12, retention: 5, revenue: 4, effort: "S",
+      spec: "16_ETHICAL_MONETIZATION_VIP_GIFTING_SPEC.md",
+      ids: ["item_template 1989 (Hộp GiftCode Chiến Dịch)", "icon_id 14466 (x1+x4)", "posts #130 (trangthai=1 draft ẩn)"],
+      tables: ["giftcode_campaigns", "giftcode_redemptions", "player_reward_inbox"],
+      hooks: ["GiftCode.timeCode():29-31 (kiểm tra hết hạn)", "draft_sprint9_perf_newbie_monetize.sql (§9: TANTHU2027_DRAFT, COMEBACK14_DRAFT)"],
+      blockers: ["Giữ status='DRAFT' cho mẫu chiến dịch", "Rate-limit nhập code theo IP/tài khoản"],
+      summary: "Quản lý phát hành GiftCode theo chiến dịch (Newbie, Comeback, Livestream), chống trùng lặp đổi thưởng & cấp quà khóa GD qua hộp thư atomic."
+    },
+    {
+      rank: 23, name: "Smart Bots & Boss AI V2", sprint: "S9", type: "Zero-Rebuild",
+      flag: "FEATURE_SMART_BOTS", week: 12, retention: 4, revenue: 3, effort: "L",
+      spec: "17_SMART_BOTS_AND_NEXTGEN_BOSS_AI_SPEC.md",
+      ids: ["BossID -970..-986 (NextGenBossBase / MultiBarGuildBoss)", "Cờ phụ: FEATURE_BOT_PARTY_FILL, FEATURE_BOSS_AI_V2"],
+      tables: ["boss_endgame_log", "Zone runtime AI"],
+      hooks: ["BOT_MAX_AMBIENT=10 (auto-scale về 0 khi CCU tăng)", "Vá isBot: Trade, ConsignShop, ClanService, Zone, Mob, ItemMapService"],
+      blockers: ["Vá toàn bộ lỗ hổng isBot trước khi bật", "Boss HP int-safe <= 2.05B"],
+      summary: "Nâng cấp AI Boss đa thanh máu/cơ chế né đòn và bổ sung bot giữ nhịp thế giới giờ thấp điểm (tự rút về 0 khi người chơi thật đông)."
+    },
+    {
+      rank: 24, name: "Crafting 2.0 & Trần Protocol writeByte (0–255)", sprint: "S9", type: "Zero-Rebuild",
+      flag: "FEATURE_CRAFTING_2_0", week: 12, retention: 5, revenue: 5, effort: "M",
+      spec: "18_ENDGAME_GEAR_CRAFTING_AND_OPTIONS_SPEC.md",
+      ids: ["CombineService 510 (+10 đá 1960), 458–459 (BT4), 460 (ĐTS)", "Trần cứng optionTemplate.id 0–255 (writeByte!)"],
+      tables: ["crafting_receipt_log", "crafting_pity_state", "item_option_template (<=255)"],
+      hooks: ["7 bước an toàn src/combine/", "Batch Pha Lê Hóa auto-stop + Bùa Bảo Vệ +7..+10", "Service.java:866,886,906,1592 · Trade.java:340,357 · ShopService.java:199,254,308,346,389 · ConsignShopService.java:225"],
+      blockers: ["CẤM cấp item_option_template >= 256 khi chưa nâng writeShort!", "Sửa TD-01..03, CheTaoTS, NangChiSoBongTai4"],
+      summary: "Chuẩn hóa UX cường hóa/pha lê hóa (+7..+10 có pity & biên lai), đồng thời khóa chặt cảnh báo writeByte(optionTemplate.id) 0–255 để giữ Zero-Rebuild 100%."
+    }
+  ];
+
+  const ROLLOUT_WEEKS = [
+    { week: 1, title: "Phase 0 Hotfix + Sync DB & Secret", flag: null, alwaysOn: true, note: "Bịt lỗ hổng 302.7T, ban=0, live_op, player_buff_item; chạy sprint5_expansion_all.sql & xoay JAVA_BRIDGE_SECRET." },
+    { week: 2, title: "Limiter + Web Guild Hub + Boss Radar + Danh hiệu", flag: "FEATURE_CMD120_EXT", note: "Tăng minh bạch cộng đồng, cache radar 10s, mở rộng radar 21→60+ thẻ, 0 thay đổi kinh tế." },
+    { week: 3, title: "Fix tlGold + Phí động + Chợ Đen T7–CN", flag: "FEATURE_BLACK_MARKET", note: "Bắt đầu hút vàng dư thừa có kiểm soát; theo dõi sát giá Thỏi Vàng 457 trong 48h." },
+    { week: 4, title: "Scheduler + Điểm Danh 30d + Quest + Referral", flag: "FEATURE_DAILY_CHECKIN", note: "Tạo vòng lặp đăng nhập hàng ngày & kênh kéo bạn mới qua account.gioithieu." },
+    { week: 5, title: "Fix Skew SKH 20% + Pity 15 + Đổi Mảnh 25:1", flag: null, alwaysOn: true, note: "Balance patch: xóa cắt phần nguyên Mob.java:817,930; cải thiện cảm nhận cày cuốc F2P." },
+    { week: 6, title: "Battle Pass Mùa 1 (30 ngày, item 1835)", flag: "FEATURE_BATTLE_PASS", note: "Đòn bẩy giữ chân & doanh thu chính, nhận quà 100% atomic qua player_reward_inbox." },
+    { week: 7, title: "Vòng Quay May Mắn Minh Bạch", flag: "FEATURE_LUCKY_WHEEL", note: "Tận dụng account.luotquay, công bố tỷ lệ, có pity, giới hạn 100 lượt/ngày." },
+    { week: 8, title: "Đấu Trường Rank Mùa Giải (Siêu Hạng 2.0)", flag: "FEATURE_SEASONAL_PVP", note: "ELO công bằng, cap SKH PvP 50%, chống win-trading & reset mềm hàng tháng." },
+    { week: 9, title: "Boss Bang Hội 7 Ngày", flag: "FEATURE_GUILD_BOSS", note: "Kéo hoạt động bang hội trước khi mở Bang Chiến; chia thưởng theo % đóng góp." },
+    { week: 10, title: "Tháp Vô Tận 100 Tầng (Timer 240s)", flag: "FEATURE_ENDLESS_TOWER", note: "Map 167,169–173 đủ tile+bg; phát huy trọn vẹn Set Thần Hủy Diệt 5 món." },
+    { week: 11, title: "Chuyển Sinh CS1–CS5 (Cấu hình S2b)", flag: "FEATURE_ASCENSION", note: "Sink dài hạn cho 120 Tỷ SM (5B/12B/25B vàng thô); mở 20 điểm Thiên Phú." },
+    { week: 12, title: "Đệ Tử 2.0 (BT4=11) + Waves 8–11 (S9) / Bang Chiến / FE", flag: "FEATURE_PET_2_0", extraFlags: ["FEATURE_CLAN_WAR", "FEATURE_NEW_MAPS_193_200", "FEATURE_NEWBIE_7DAY", "FEATURE_MENTOR_SYSTEM", "FEATURE_VIP_MILESTONES", "FEATURE_GIFTCODE_CAMPAIGN", "FEATURE_SMART_BOTS", "FEATURE_CRAFTING_2_0"], note: "Chốt quý với Evo 40/100/200 TV, chuẩn bị Bang Chiến 3 lãnh địa, FE cmd 120 sub 4–7 & toàn bộ 6 cờ Sprint 9 Waves 8–11 (mặc định tắt)." }
+  ];
+
+  const ALL_FLAGS = [
+    "FEATURE_CMD120_EXT",
+    "FEATURE_BLACK_MARKET",
+    "FEATURE_DAILY_CHECKIN",
+    "FEATURE_BATTLE_PASS",
+    "FEATURE_LUCKY_WHEEL",
+    "FEATURE_SEASONAL_PVP",
+    "FEATURE_GUILD_BOSS",
+    "FEATURE_ENDLESS_TOWER",
+    "FEATURE_ASCENSION",
+    "FEATURE_PET_2_0",
+    "FEATURE_CLAN_WAR",
+    "FEATURE_NEW_MAPS_193_200",
+    "FEATURE_NEWBIE_7DAY",
+    "FEATURE_MENTOR_SYSTEM",
+    "FEATURE_VIP_MILESTONES",
+    "FEATURE_GIFTCODE_CAMPAIGN",
+    "FEATURE_SMART_BOTS",
+    "FEATURE_CRAFTING_2_0"
+  ];
+
+  const HOTFIXES = [
+    { id: 1, sev: "CRITICAL", file: "src/shop_ky_gui/ConsignShopService.java:137-139,321-323,425", title: "Nhân tiền vô hạn Gold → Thỏi vàng (457) + tràn (byte) phân trang", fix: "Đồng bộ đơn vị tiền tệ mua/bán, validate trước khi trừ phí (:395), bounds check (:400), sửa prompt 5 Ngọc Xanh vs 2 TV (:249/:254), dùng int trang (:196,495) & ID thật (:461-463)." },
+    { id: 2, sev: "CRITICAL", file: "src/shop_ky_gui/ConsignShopManager.java:36-40", title: "TRUNCATE shop_ky_gui + SQLi nối chuỗi JSON options", fix: "Đổi sang transaction DELETE + PreparedStatement batch insert & backup snapshot trước ghi." },
+    { id: 3, sev: "CRITICAL", file: "src/shop/ShopService.java:519,1032-1099 · Input.java:596", title: "Chênh lệch bán 457 gấp 13.5× (37M vs 500M) + tràn int cost*=qty", fix: "Thống nhất 1 hằng số giá bán 457, dùng long cho phép nhân tiền, đổi :519 sang player.inventory.ruby < ruby." },
+    { id: 4, sev: "CRITICAL", file: "src/services_func/Input.java:623-630", title: "TANG_NGOC_HONG kiểm ruby nhưng trừ gem rồi cộng ruby", fix: "Đổi subGem → subRuby trong kiểm tra >= 0 và thêm null-check item 2002." },
+    { id: 5, sev: "CRITICAL", file: "src/services/PlayerService.java:254", title: "banPlayer() chạy UPDATE account SET ban = 0 (mở khóa thay vì khóa!)", fix: "Đổi ngay ban = 0 → ban = 1 (khớp beardev.java:86 đọc getBoolean(\"ban\"))." },
+    { id: 6, sev: "CRITICAL", file: "src/server/webadmin/WebAdminApiHandler.java:1399-1424", title: "player_buff_item sửa onlinePl không lock + catch đè DB gây double-grant", fix: "Chuyển toàn bộ claim Web/Battle Pass sang hộp thư DB player_reward_inbox (atomic claim)." },
+    { id: 7, sev: "CRITICAL", file: "web/config/config.php:63,75 · WebAdminServer.java:43", title: "JAVA_BRIDGE_SECRET hardcode mặc định ở cả PHP & Java", fix: "Xoay vòng secret mới, chuyển vào config.secret.php + Config.properties (không commit Git)." },
+    { id: 8, sev: "HIGH", file: "src/matches/ThachDau.java:25-26,48,61-65", title: "Trừ vàng đúp (thắng lỗ -0.2×, thua mất -2×)", fix: "Giữ ký quỹ 1 lần ở start(), hoàn đúng tỷ lệ trên long và chặn trần LIMIT_GOLD." },
+    { id: 9, sev: "HIGH", file: "web/admin/api.php:1631-1656 ↔ WebAdminApiHandler.java:517-576", title: "Lệch payload Bridge live_op (broadcast_notify/message vs server_runtime_action/cmd/text)", fix: "Đồng bộ thống nhất schema JSON giữa api.php và WebAdminApiHandler.java." },
+    { id: 10, sev: "HIGH", file: "src/services_func/Trade.java:456", title: "Copy-paste kiểm !player2.isBot thay vì !player1.isBot khi nhận đồ", fix: "Sửa thành !player1.isBot + gắn txNonce log kiểm toán giao dịch." },
+    { id: 11, sev: "HIGH", file: "SuperRank.java:34,174-196 · SuperRankService.java:63-67 · boss/sieu_hang/SuperRank.java:114-126", title: "FixedThreadPool(1) nghẽn toàn server, gem âm, alias đối thủ, check vé trước loadData", fix: "Bounded pool/scheduler, gọi loadData() trước check vé, clone snapshot rival, sửa subGem + sendMoney(), cap 10 dòng history." },
+    { id: 12, sev: "HIGH", file: "src/clan/Clan.java:408-420,494-496 · Manager.java:419-423 · ClanService.java:173-206", title: "Clan.update ghi cứng tops=\"cc\", nhầm cột thanhTichBDKB, share ref itemOptions", fix: "Sửa SQL UPDATE/SELECT đủ cột, deep-copy ItemOption, khóa donate theo player online/inbox." },
+    { id: 13, sev: "HIGH", file: "src/services/ItemService.java:721-737 · src/mob/Mob.java:817,930", title: "randTempItemKichHoat lệch 4.11× & Cỏ 4 lá (1634) bị cắt về 0% do ép (int)", fix: "Chuẩn hóa đều 20%/món, đổi (int) truncation sang phép thử xác suất double/10000." },
+    { id: 14, sev: "HIGH", file: "NPoint.java:145,360,399,586,628,1146,1341,1227-1230,961 · UseItem.java:1910-1916", title: "tlGold write-only, tlSexyDame ×2, setMpMax sai biến, thiếu HOP_THE_PORATA4", fix: "Nối tlGold có trần, xóa cộng trùng tlSexyDame, sửa biến cục bộ mpMax, thêm ConstPlayer.HOP_THE_PORATA4 = 11 (không dùng 10)." },
+    { id: 15, sev: "MED", file: "HistoryTransactionDAO.java:88-89,95 · Whis.java:35 · DestronGas.java:84", title: "SQL concat + ps.close() unguarded, Whis effect cũ 217, DestronGas tràn int level>=144", fix: "PreparedStatement + try-with-resources, Whis.java:35 → 230, DestronGas → 15_000_000L * level. (RedRibbonHQ đã clamp an toàn.)" },
+    { id: 16, sev: "PREREQ", file: "scripts/sprint5_expansion_all.sql · sql/nro_dev_latest.sql:1436 · tile_map_data/{193,195,196}", title: "Drift DB/Disk: thiếu 26 item_template S5, 5 cờ web_event_state, 3 file tile map", fix: "Re-apply mục 3 sprint5_expansion_all.sql, backfill 5 cờ vào web_event_state, sync tile_map_data/{193,195,196} sang New/." }
+  ];
+
+  const ID_ROWS = [
+    {
+      res: "item_template",
+      taken: ["1835 (VIP pass)", "1871–1895", "1896–1898 (S5)", "1900 (Ghost Rider)", "1930–1932 (BT4)", "1940–1959 (ĐTS)", "1960 (Đá +10)"],
+      free: ["1899 (dự phòng)", "1901–1920 (S6: BP/Retention)", "1921–1929 (S8: Chợ Đen/Pet 2.0)", "1961–1963 (FE Ma Giới)", "1964–1979 (7B: 05_/07_)", "1980–1989 (S9: Tân Thủ/Sư Đồ/VIP/GiftCode)", "1990–1999 (dự phòng)"],
+      warn: "1930–1960 ĐÃ CHIẾM — KHÔNG ĐÈ!",
+      note: "Re-apply mục 3 scripts/sprint5_expansion_all.sql. Sprint 9 (1980–1989) dùng icon_id 14457–14466 (đủ x1+x4), 0 Thỏi vàng 457 & 100% opt 30 khóa GD."
+    },
+    {
+      res: "item_option_template",
+      taken: ["0–250", "251–254 (Set Thần Hủy Diệt)", "255 (Dư ảnh cấp #)"],
+      free: ["Ưu tiên tái dùng slot trống trong 0–255 (vd 39, 66)", "256–259 (CHỈ draft — KHÔNG chạy Zero-Rebuild!)"],
+      warn: "Trần cứng 0–255 (writeByte)!",
+      note: "Service.java:866,886,906,1592 · Trade.java:340,357 · ShopService.java:199,254,308,346,389 · ConsignShopService.java:225 đều gọi writeByte(optionTemplate.id). opt 256–259 trong draft_sprint8_rebirth_pet2.sql sẽ TRÀN/WRAP về 0–3 trên wire nếu chưa chuyển về slot 0–255 hoặc nâng writeShort()!"
+    },
+    {
+      res: "part / head_avatar",
+      taken: ["part 0–2171 (gồm 2166–2171 cho 1896–1897)", "head_avatar 2166, 2169"],
+      free: ["part 2172+", "head_avatar 2172+"],
+      warn: null,
+      note: "head_avatar.id bắt buộc khớp part.id (type=0). Đừng tái dùng part 2166–2171 cho 1961–1962."
+    },
+    {
+      res: "map_template",
+      taken: ["168 (ĐHVT)", "183–185", "193, 195–197, 200"],
+      free: ["167, 169–173 (Tháp Vô Tận)", "186–188 (Bang Chiến 3 lãnh địa)", "174–182, 189–192, 194, 198–199, 201+"],
+      warn: "Sync 193,195,196 sang New/",
+      note: "167, 169–173 có đủ tile_map_data & item_bg_map_data thật trên đĩa — tối ưu nhất cho Tháp Vô Tận."
+    },
+    {
+      res: "mob_template",
+      taken: ["0–118 (13 con chưa đặt map có x1: 28–30,71,77,82–87,93,103)"],
+      free: ["Tái dùng 13 con có sẵn trước", "Mới: 119+"],
+      warn: "Trần cứng 255 (writeByte)",
+      note: "Không vượt 255 nếu chưa nâng writeShort (Unity/J2ME đã readUnsignedByte())."
+    },
+    {
+      res: "BossID (BossID.java)",
+      taken: ["-960..-963 (S4B)", "4 mã đụng sẵn: -77, -78, -79, -613"],
+      free: ["-970..-979 (Tháp Vô Tận)", "-980..-986 (Boss Bang 7d)", "-987 (War Guardian)", "-964..-969, -988..-999, -950..-959"],
+      warn: "Cấm copy -77,-78,-79,-613",
+      note: "171 const / 167 unique hiện tại."
+    },
+    {
+      res: "data_badges",
+      taken: ["1–9", "12–19 (#19 idEffect=230)"],
+      free: ["10–11, 20–24 (S6: Thành tựu/Fix)", "25–27, 29 (S7: PvP/Bang)", "28 (S8: CS5)", "30–34 (7B: 05_)", "35–40 (S9: #35 Tân Thủ, #36 Ân Sư, #37–40 VIP)", "41+ (dự phòng)"],
+      warn: "BẮT BUỘC ghi rõ id!",
+      note: "AUTO_INCREMENT=223 nên nếu bỏ trống id sẽ nhảy lên 223+. #35–40 dùng idEffect 250–251, 201–202, 204–205 (đủ DataEffect + x1+x4). NAME là utf8mb3 (không emoji 4-byte). Sửa Whis.java:35 từ 217 → 230."
+    },
+    {
+      res: "task_main / task_sub",
+      taken: ["task_main 0–35 (sentinel 36)", "task_sub 1–165 (sentinel 166)"],
+      free: ["task_main 36–46 (NV 36–45 + sentinel 46)", "task_sub 166–218 (53 dòng ducvupro liên tiếp)"],
+      warn: "Giữ clamp = 35 tới khi nối hook!",
+      note: "Hotfix ducvupro=164 → map 163; sửa thoại NV 11/23; vô hiệu hóa hardcode IP + System.exit(1) tại TaskService.java:1264."
+    },
+    {
+      res: "posts",
+      taken: ["...120–125 (#123 S4B, #124 S5, #125 SKH)"],
+      free: ["#126 (S6)", "#127 (S7)", "#128 (S8)", "#129 (7B)", "#130 (S9)", "131+ (AUTO_INCREMENT=126)"],
+      warn: "trangthai=1 là ẨN (Draft)!",
+      note: "Xác minh events_live.php:687-692: trangthai=0 HIỂN THỊ, trangthai=1 ẨN. Toàn bộ draft posts #126–#130 đặt sẵn trangthai=1; đổi về 0 khi mở live!"
+    },
+    {
+      res: "ConstPlayer fusion",
+      taken: ["4, 6, 8, 9", "10 (HOP_THE_GOGETA)"],
+      free: ["HOP_THE_PORATA4 = 11"],
+      warn: "ĐỪNG DÙNG 10!",
+      note: "ConstPlayer.java:23 đã giữ 10 cho HOP_THE_GOGETA (Pet.java:176, Player.java:874,928,988)."
+    },
+    {
+      res: "cmd 120 sub",
+      taken: ["1 (Config)", "2 (Set URL)", "3 (Active Bosses)"],
+      free: ["4 (Oxy)", "5 (BP/Quest)", "6 (Tower)", "7 (Heartbeat HMAC-SHA256)"],
+      warn: "Cổng capBits ở sub 1 C→S",
+      note: "Client cũ gửi capBits=0 nên server tuyệt đối không gửi sub 4–7."
+    }
+  ];
+
+  // State
+  const LS_HOTFIX = "nro2026_phase0_hotfix_v1";
+  const LS_FLAGS = "nro2026_feature_flags_v1";
+  let hotfixDone = {};
+  let flagState = {};
+  try {
+    hotfixDone = JSON.parse(localStorage.getItem(LS_HOTFIX) || "{}");
+  } catch (e) { hotfixDone = {}; }
+  try {
+    const savedFlags = JSON.parse(localStorage.getItem(LS_FLAGS) || "null");
+    if (savedFlags && typeof savedFlags === "object") {
+      ALL_FLAGS.forEach(f => { flagState[f] = !!savedFlags[f]; });
+    } else {
+      // Default rollout: W1-W6 enabled
+      ALL_FLAGS.forEach(f => {
+        flagState[f] = ["FEATURE_CMD120_EXT", "FEATURE_BLACK_MARKET", "FEATURE_DAILY_CHECKIN", "FEATURE_BATTLE_PASS"].includes(f);
+      });
+    }
+  } catch (e) {
+    ALL_FLAGS.forEach(f => { flagState[f] = false; });
+  }
+
+  let currentType = "ALL";
+  let currentSprint = "ALL";
+  let currentSearch = "";
+  let currentSev = "ALL";
+  let selectedRank = null;
+
+  const $ = id => document.getElementById(id);
+  function esc(s) {
+    return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+  function showToast(msg) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(showToast._tid);
+    showToast._tid = setTimeout(() => t.classList.remove("show"), 2000);
+  }
+  function saveHotfix() {
+    try { localStorage.setItem(LS_HOTFIX, JSON.stringify(hotfixDone)); } catch (e) {}
+  }
+  function saveFlags() {
+    try { localStorage.setItem(LS_FLAGS, JSON.stringify(flagState)); } catch (e) {}
+  }
+
+  function typeBadge(t) {
+    if (t === "Zero-Rebuild") return '<span class="badge b-zero">ZERO-REBUILD</span>';
+    if (t === "TextData") return '<span class="badge b-text">TEXTDATA</span>';
+    return '<span class="badge b-fe">FE-ENHANCED</span>';
+  }
+  function sevBadge(s) {
+    if (s === "CRITICAL") return '<span class="badge b-crit">CRITICAL</span>';
+    if (s === "HIGH") return '<span class="badge b-high">HIGH</span>';
+    if (s === "MED") return '<span class="badge b-med">MED</span>';
+    return '<span class="badge b-pre">PREREQ</span>';
+  }
+  function dotsHTML(n, cls) {
+    let h = '<div class="dots">';
+    for (let i = 1; i <= 5; i++) h += `<i class="${i <= n ? cls : ""}"></i>`;
+    return h + "</div>";
+  }
+
+  function updateKPIs() {
+    $("kpiTotal").textContent = FEATURES.length;
+    $("tabCntRoadmap").textContent = FEATURES.length;
+    const zeroCount = FEATURES.filter(f => f.type === "Zero-Rebuild").length;
+    const pct = Math.round((zeroCount / FEATURES.length) * 1000) / 10;
+    $("kpiZeroPct").textContent = pct + "%";
+    $("kpiZeroSub").textContent = `${zeroCount}/${FEATURES.length} tính năng không cần build FE`;
+
+    const doneCount = HOTFIXES.filter(h => !!hotfixDone[h.id]).length;
+    const critDone = HOTFIXES.filter(h => h.sev === "CRITICAL" && !!hotfixDone[h.id]).length;
+    const critTotal = HOTFIXES.filter(h => h.sev === "CRITICAL").length;
+    const hPct = Math.round((doneCount / HOTFIXES.length) * 100);
+    $("hotfixProgLabel").textContent = `${doneCount} / ${HOTFIXES.length} (${hPct}%)`;
+    $("hotfixProgBar").style.width = hPct + "%";
+    $("tabCntHotfix").textContent = `${doneCount}/${HOTFIXES.length}`;
+    $("gateText").textContent = `Phase 0: ${doneCount}/${HOTFIXES.length} Hotfix`;
+    const gatePill = $("gatePill");
+    if (critDone === critTotal && doneCount === HOTFIXES.length) {
+      gatePill.classList.remove("pill-warn");
+    } else {
+      gatePill.classList.add("pill-warn");
+    }
+
+    const activeFlags = ALL_FLAGS.filter(f => !!flagState[f]).length;
+    $("activeFlagsTop").textContent = `Active Flags: ${activeFlags}/${ALL_FLAGS.length}`;
+    $("kpiRolloutSub").textContent = `${activeFlags}/${ALL_FLAGS.length} cờ FEATURE_* đang bật`;
+    const riskBox = $("rolloutRiskBox");
+    if (activeFlags > 0 && critDone < critTotal) {
+      riskBox.className = "alert-box danger";
+      riskBox.innerHTML = `<strong>⚠️ Cổng an toàn Phase 0 CHƯA ĐẠT:</strong> Đang bật giả lập <strong>${activeFlags}</strong> cờ nhưng mới tick <strong>${critDone}/${critTotal}</strong> hotfix CRITICAL. Chưa được phép bật trên VPS thật cho tới khi xong Hotfix #1–#7!`;
+    } else if (activeFlags === 0) {
+      riskBox.className = "alert-box";
+      riskBox.innerHTML = `<strong>Trạng thái An toàn (Phase 0 only):</strong> Tất cả ${ALL_FLAGS.length} cờ tính năng mới đều tắt. Hệ thống chỉ chạy lõi ổn định sau khi vá lỗi.`;
+    } else {
+      riskBox.className = "alert-box";
+      riskBox.style.background = "rgba(52,211,153,0.09)";
+      riskBox.style.borderColor = "rgba(52,211,153,0.35)";
+      riskBox.style.color = "#a7f3d0";
+      riskBox.innerHTML = `<strong>✓ Đủ điều kiện mở khóa:</strong> Tất cả ${critTotal} hotfix CRITICAL đã hoàn tất. Đang giả lập bật <strong>${activeFlags}/${ALL_FLAGS.length}</strong> cờ FEATURE_*.`;
+    }
+  }
+
+  function renderCards() {
+    const q = currentSearch.trim().toLowerCase();
+    const list = FEATURES.filter(f => {
+      if (currentType !== "ALL" && f.type !== currentType) return false;
+      if (currentSprint !== "ALL" && f.sprint !== currentSprint) return false;
+      if (q) {
+        const hay = [f.name, f.sprint, f.type, f.flag || "", f.summary, f.ids.join(" "), f.tables.join(" "), f.hooks.join(" ")].join(" ").toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    $("featureCountNote").textContent = `Hiển thị ${list.length} / ${FEATURES.length} tính năng · Bấm vào thẻ để mở Inspector chi tiết.`;
+    const grid = $("cardsGrid");
+    if (!list.length) {
+      grid.innerHTML = `<div style="grid-column:1/-1;padding:32px;text-align:center;color:var(--text-muted);background:var(--card);border:1px dashed var(--border-soft);border-radius:12px;">Không tìm thấy tính năng nào khớp bộ lọc.</div>`;
+      return;
+    }
+    grid.innerHTML = list.map(f => {
+      const hasFlag = !!f.flag;
+      const isOn = hasFlag ? !!flagState[f.flag] : true;
+      return `
+        <article class="fcard ${selectedRank === f.rank ? "selected" : ""} ${hasFlag && !isOn ? "disabled-sim" : ""}" data-rank="${f.rank}">
+          <div class="fcard-top">
+            <div class="badges-row">
+              <span class="rank-badge">#${f.rank}</span>
+              <span class="badge b-sprint">${f.sprint} · W${f.week}</span>
+              ${typeBadge(f.type)}
+            </div>
+            ${hasFlag ? `<label class="switch" title="Bật/tắt giả lập ${f.flag}" onclick="event.stopPropagation()"><input type="checkbox" data-card-flag="${f.flag}" ${isOn ? "checked" : ""}><span class="slider"></span></label>` : `<span class="badge b-zero" style="opacity:.7">ALWAYS-ON</span>`}
+          </div>
+          <div class="fcard-title">${esc(f.name)}</div>
+          <div style="font-size:12px;color:var(--text-muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${esc(f.summary)}</div>
+          ${hasFlag ? `<div class="flag-line"><span>${f.flag}</span><span style="color:${isOn ? "var(--emerald)" : "var(--text-dim)"};font-weight:700">${isOn ? "ON" : "OFF"}</span></div>` : `<div class="flag-line" style="color:var(--text-muted);background:rgba(255,255,255,.03);border-color:#263248"><span>Không cần cờ (nền lõi)</span><span>CORE</span></div>`}
+          <div class="fcard-metrics">
+            <div class="mcell"><span>Giữ chân</span>${dotsHTML(f.retention, "on")}</div>
+            <div class="mcell"><span>KT / Doanh thu</span>${dotsHTML(f.revenue, "on-rev")}</div>
+            <div class="mcell"><span>Effort</span><strong>${f.effort}</strong></div>
+          </div>
+        </article>`;
+    }).join("");
+
+    grid.querySelectorAll(".fcard").forEach(el => {
+      el.addEventListener("click", () => openInspector(Number(el.dataset.rank)));
+    });
+    grid.querySelectorAll("input[data-card-flag]").forEach(inp => {
+      inp.addEventListener("change", () => {
+        flagState[inp.dataset.cardFlag] = inp.checked;
+        saveFlags();
+        updateKPIs();
+        renderCards();
+        renderTimeline();
+        if (selectedRank !== null) renderInspectorContent(FEATURES.find(x => x.rank === selectedRank));
+        showToast(`${inp.dataset.cardFlag} = ${inp.checked ? "true" : "false"}`);
+      });
+    });
+  }
+
+  function renderInspectorContent(f) {
+    if (!f) return;
+    $("drawerBadges").innerHTML = `<span class="rank-badge">#${f.rank}</span><span class="badge b-sprint">${f.sprint} · Tuần ${f.week}</span>${typeBadge(f.type)}`;
+    $("drawerTitle").textContent = f.name;
+    const isOn = f.flag ? !!flagState[f.flag] : true;
+    const effortScore = f.effort === "S" ? 30 : f.effort === "M" ? 62 : 92;
+    const effortColor = f.effort === "S" ? "var(--emerald)" : f.effort === "M" ? "var(--gold)" : "var(--rose)";
+    $("drawerBody").innerHTML = `
+      <div class="dsec">
+        <h4>Mô tả &amp; Tài liệu Spec</h4>
+        <p style="font-size:13px;color:var(--text);margin-bottom:8px;">${esc(f.summary)}</p>
+        <div class="mono" style="font-size:11.5px;color:var(--gold);">📄 docs/research/${esc(f.spec)}</div>
+      </div>
+
+      <div class="dsec">
+        <h4>Giả lập Cờ <code>FEATURE_*</code></h4>
+        ${f.flag ? `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+            <div>
+              <div class="mono" style="color:var(--cyan);font-size:13px;font-weight:700;">${f.flag}</div>
+              <div style="font-size:12px;color:var(--text-muted);">Trạng thái hiện tại: <strong style="color:${isOn ? "var(--emerald)" : "#fda4af"}">${isOn ? "ĐANG BẬT (true)" : "ĐANG TẮT (false)"}</strong></div>
+            </div>
+            <label class="switch"><input type="checkbox" id="drawerFlagToggle" ${isOn ? "checked" : ""}><span class="slider"></span></label>
+          </div>` : `<div style="font-size:12.5px;color:var(--emerald);">Tính năng nền luôn bật (Always-On / Balance Patch) — không cần cờ FEATURE_*.</div>`}
+      </div>
+
+      <div class="dsec">
+        <h4>Đánh giá Tác động &amp; Nguồn lực</h4>
+        <div class="score-bar-row"><span>Giữ chân</span><div class="bar-track"><div class="bar-fill" style="width:${f.retention*20}%;background:var(--gold)"></div></div><strong class="mono">${f.retention}/5</strong></div>
+        <div class="score-bar-row"><span>Kinh tế / DT</span><div class="bar-track"><div class="bar-fill" style="width:${f.revenue*20}%;background:var(--emerald)"></div></div><strong class="mono">${f.revenue}/5</strong></div>
+        <div class="score-bar-row"><span>Effort (${f.effort})</span><div class="bar-track"><div class="bar-fill" style="width:${effortScore}%;background:${effortColor}"></div></div><strong class="mono">${f.effort}</strong></div>
+      </div>
+
+      <div class="dsec">
+        <h4>ID Độc quyền &amp; Giới hạn</h4>
+        <ul class="dlist">${f.ids.map(x => `<li>• ${esc(x)}</li>`).join("")}</ul>
+      </div>
+
+      <div class="dsec">
+        <h4>Bảng DB liên quan</h4>
+        <ul class="dlist">${f.tables.map(x => `<li>• ${esc(x)}</li>`).join("")}</ul>
+      </div>
+
+      <div class="dsec">
+        <h4>Java / PHP Hooks</h4>
+        <ul class="dlist">${f.hooks.map(x => `<li>• ${esc(x)}</li>`).join("")}</ul>
+      </div>
+
+      <div class="dsec" style="border-color:rgba(244,63,94,0.3);">
+        <h4 style="color:#fda4af;">Phase 0 Blockers / Điều kiện tiên quyết</h4>
+        <ul class="dlist">${f.blockers.map(x => `<li style="color:#fecdd3;">⚠ ${esc(x)}</li>`).join("")}</ul>
+      </div>
+    `;
+    const tog = $("drawerFlagToggle");
+    if (tog && f.flag) {
+      tog.addEventListener("change", () => {
+        flagState[f.flag] = tog.checked;
+        saveFlags();
+        updateKPIs();
+        renderCards();
+        renderTimeline();
+        renderInspectorContent(f);
+        showToast(`${f.flag} = ${tog.checked ? "true" : "false"}`);
+      });
+    }
+  }
+
+  function openInspector(rank) {
+    const f = FEATURES.find(x => x.rank === rank);
+    if (!f) return;
+    selectedRank = rank;
+    renderCards();
+    renderInspectorContent(f);
+    $("drawerBackdrop").classList.add("open");
+    $("drawer").classList.add("open");
+    $("drawer").setAttribute("aria-hidden", "false");
+  }
+  function closeInspector() {
+    selectedRank = null;
+    $("drawerBackdrop").classList.remove("open");
+    $("drawer").classList.remove("open");
+    $("drawer").setAttribute("aria-hidden", "true");
+    renderCards();
+  }
+
+  function renderTimeline() {
+    const grid = $("timelineGrid");
+    grid.innerHTML = ROLLOUT_WEEKS.map(w => {
+      const isOn = w.alwaysOn ? true : !!flagState[w.flag];
+      const extras = w.extraFlags || [];
+      return `
+        <div class="week-card ${isOn ? "active-wk" : ""}">
+          <div class="wk-head">
+            <span class="wk-num">TUẦN ${w.week}</span>
+            ${w.alwaysOn
+              ? `<span class="badge b-zero">CORE</span>`
+              : `<label class="switch"><input type="checkbox" data-wk-flag="${w.flag}" ${isOn ? "checked" : ""}><span class="slider"></span></label>`}
+          </div>
+          <div class="wk-title">${esc(w.title)}</div>
+          <div class="wk-flag">${w.flag ? w.flag : "always-on / balance patch"}</div>
+          <div class="wk-note">${esc(w.note)}</div>
+          ${extras.length ? `<div style="border-top:1px solid #1f2a3c;padding-top:8px;display:flex;flex-direction:column;gap:5px;">
+            ${extras.map(ef => `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                <span class="mono" style="font-size:10.5px;color:var(--violet)">${ef}</span>
+                <label class="switch" style="transform:scale(0.85);transform-origin:right;"><input type="checkbox" data-wk-flag="${ef}" ${flagState[ef] ? "checked" : ""}><span class="slider"></span></label>
+              </div>`).join("")}
+          </div>` : ""}
+        </div>`;
+    }).join("");
+
+    grid.querySelectorAll("input[data-wk-flag]").forEach(inp => {
+      inp.addEventListener("change", () => {
+        flagState[inp.dataset.wkFlag] = inp.checked;
+        saveFlags();
+        updateKPIs();
+        renderCards();
+        renderTimeline();
+        showToast(`${inp.dataset.wkFlag} = ${inp.checked ? "true" : "false"}`);
+      });
+    });
+
+    const lines = [
+      "# Generated by NRO 2026 Feature Roadmap Studio",
+      "# Đồng bộ với web_event_state & EventManager.java",
+      ...ALL_FLAGS.map(f => `${f}=${flagState[f] ? "true" : "false"}`)
+    ];
+    $("propsPreview").textContent = lines.join("\n");
+  }
+
+  function renderHotfixes() {
+    const list = HOTFIXES.filter(h => currentSev === "ALL" || h.sev === currentSev);
+    $("hotfixList").innerHTML = list.map(h => {
+      const done = !!hotfixDone[h.id];
+      return `
+        <div class="hrow ${done ? "done" : ""}">
+          <input class="chk" type="checkbox" data-hid="${h.id}" ${done ? "checked" : ""}>
+          ${sevBadge(h.sev)}
+          <div>
+            <div class="hfile">#${h.id} · ${esc(h.file)}</div>
+            <div class="htitle">${esc(h.title)}</div>
+            <div class="hfix"><b>Cách vá:</b> ${esc(h.fix)}</div>
+          </div>
+        </div>`;
+    }).join("");
+
+    $("hotfixList").querySelectorAll("input[data-hid]").forEach(chk => {
+      chk.addEventListener("change", () => {
+        hotfixDone[chk.dataset.hid] = chk.checked;
+        saveHotfix();
+        updateKPIs();
+        renderHotfixes();
+      });
+    });
+  }
+
+  function renderIdTable(query = "") {
+    const q = query.trim().toLowerCase();
+    const rows = ID_ROWS.filter(r => {
+      if (!q) return true;
+      return [r.res, r.taken.join(" "), r.free.join(" "), r.warn || "", r.note].join(" ").toLowerCase().includes(q);
+    });
+    $("idTableBody").innerHTML = rows.map(r => `
+      <tr>
+        <td>
+          <div class="mono" style="color:var(--gold);font-weight:700;">${esc(r.res)}</div>
+          ${r.warn ? `<div class="chip-warn" style="margin-top:5px;">⚠ ${esc(r.warn)}</div>` : ""}
+        </td>
+        <td>${r.taken.map(t => `<span class="chip-taken">${esc(t)}</span>`).join("")}</td>
+        <td>${r.free.map(fr => `<span class="chip-free">${esc(fr)}</span>`).join("")}</td>
+        <td style="font-size:12.5px;color:var(--text-muted);">${esc(r.note)}</td>
+      </tr>`).join("");
+  }
+
+  // Wire up tabs
+  document.querySelectorAll(".tab").forEach(tab => {
+    tab.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+      document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+      tab.classList.add("active");
+      $("panel-" + tab.dataset.tab).classList.add("active");
+    });
+  });
+
+  // Filters
+  $("typeFilters").querySelectorAll(".fpill").forEach(b => {
+    b.addEventListener("click", () => {
+      $("typeFilters").querySelectorAll(".fpill").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+      currentType = b.dataset.type;
+      renderCards();
+    });
+  });
+  $("sprintFilters").querySelectorAll(".fpill").forEach(b => {
+    b.addEventListener("click", () => {
+      $("sprintFilters").querySelectorAll(".fpill").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+      currentSprint = b.dataset.sprint;
+      renderCards();
+    });
+  });
+  $("featureSearch").addEventListener("input", e => {
+    currentSearch = e.target.value;
+    renderCards();
+  });
+  $("sevFilters").querySelectorAll(".fpill").forEach(b => {
+    b.addEventListener("click", () => {
+      $("sevFilters").querySelectorAll(".fpill").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+      currentSev = b.dataset.sev;
+      renderHotfixes();
+    });
+  });
+  $("idSearch").addEventListener("input", e => renderIdTable(e.target.value));
+
+  // Drawer close
+  $("closeDrawerBtn").addEventListener("click", closeInspector);
+  $("drawerBackdrop").addEventListener("click", closeInspector);
+  document.addEventListener("keydown", e => { if (e.key === "Escape") closeInspector(); });
+
+  // Presets
+  function applyPreset(onList, label) {
+    ALL_FLAGS.forEach(f => { flagState[f] = onList.includes(f); });
+    saveFlags(); updateKPIs(); renderCards(); renderTimeline();
+    showToast(label);
+  }
+  $("presetPhase0").addEventListener("click", () => applyPreset([], "Đã áp dụng: Chỉ Phase 0 (tắt 12 cờ)"));
+  $("presetMid").addEventListener("click", () => applyPreset(["FEATURE_CMD120_EXT","FEATURE_BLACK_MARKET","FEATURE_DAILY_CHECKIN","FEATURE_BATTLE_PASS"], "Đã áp dụng: Mốc Tuần 6 (Battle Pass)"));
+  $("presetWeek10").addEventListener("click", () => applyPreset(["FEATURE_CMD120_EXT","FEATURE_BLACK_MARKET","FEATURE_DAILY_CHECKIN","FEATURE_BATTLE_PASS","FEATURE_LUCKY_WHEEL","FEATURE_SEASONAL_PVP","FEATURE_GUILD_BOSS","FEATURE_ENDLESS_TOWER"], "Đã áp dụng: Mốc Tuần 10 (Endless Tower)"));
+  $("presetAll").addEventListener("click", () => applyPreset(ALL_FLAGS, "Đã bật toàn bộ 12 cờ FEATURE_*"));
+
+  $("copyPropsBtn").addEventListener("click", () => {
+    const text = $("propsPreview").textContent;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => showToast("Đã copy event_config.properties!"));
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      document.execCommand("copy"); document.body.removeChild(ta);
+      showToast("Đã copy event_config.properties!");
+    }
+  });
+
+  $("resetHotfixBtn").addEventListener("click", () => {
+    hotfixDone = {};
+    saveHotfix(); updateKPIs(); renderHotfixes();
+    showToast("Đã đặt lại checklist Phase 0");
+  });
+
+  // Init
+  updateKPIs();
+  renderCards();
+  renderTimeline();
+  renderHotfixes();
+  renderIdTable();
+})();
+</script>
+</body>
+</html>
