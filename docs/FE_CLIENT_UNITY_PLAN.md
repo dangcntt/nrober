@@ -1,6 +1,6 @@
 # Kế Hoạch Triển Khai FE / Client Unity (`origin/client-unity` @ `7ed0d75fb`)
 
-> **Phạm vi kiểm toán:** Đã triển khai & đồng bộ tới **`ed9f2ac9e`** (`origin/client-unity`, cập nhật **25/12/2026**), đối chiếu trực tiếp với Java Backend **`main @ 68f883f57`** (`vsItem=20`, bật đủ 34 cờ, ClanWar tiles `186–188`, icon `29321`) và **`web @ 9541d1b`** *(xem thêm **Phần C** bên dưới cho bàn giao Phase 0 + SKH Thần Hủy Diệt + Sprints 6–9)*.
+> **Phạm vi kiểm toán:** Đã triển khai & đồng bộ tới **`ed9f2ac9e`** (`origin/client-unity`, cập nhật **25/12/2026**), đối chiếu trực tiếp với Java Backend **`main @ c635536f3`** (`vsMap=7, vsItem=21`, bật đủ 34 cờ, ClanWar tiles `186–188`, `74/74` icon `x1–x4` đầy đủ gồm `29320` & `29321`, nối dây đủ 16 hoạt động Bài `#131`) và **`web @ 9541d1b`** *(xem thêm **Phần C** và **C5** bên dưới cho bàn giao Phase 0 + SKH Thần Hủy Diệt + Sprints 6–9)*.
 > - **An toàn merge:** Toàn bộ commit trên `origin/client-unity` chỉ chạm `GameProject/`, `.github/workflows/` và `ci/` — **0 file BE/Web bị sửa**, không gây conflict với `main`.
 > - **Nhánh phụ `origin/client-j2me` @ `6a6a2bf6b`:** Đã harden tải tài nguyên (`CMD -92`/`-74`, retry `8883`, partial TCP read guard `MessageCollector.java`), vá `readUnsignedByte()` cho `mob_template`/`npc_template` + bounds-guard `case 11` (`TraThuTuoiTho.jar` `1,852.2 KB`), rebrand Trả Thù Tuổi Thơ (`163.227.231.243:14445`).
 > - **Bản thiết kế mở rộng & hướng dẫn FE chi tiết:**
@@ -275,3 +275,33 @@ Phòng TN & Bang Hội|Lab & Clan
 > **Cập nhật đồng bộ BE (25/12/2026 — Nối dây 16 hoạt động Bài `#131` & phản hồi `5a51b237c`):**
 > 1. **Menu NPC mới (0 dịch chuyển index Xmap):** BE đã nối toàn bộ hoạt động Sprint 6–9 vào `src/services/ActivitiesHubService.java` (menu ID riêng `9600..9649` qua `CON_MEO`) và gắn 3 lối vào ở **cuối cùng** của menu gốc: **Santa** (`"Hoạt động & Quà mới"`), **Bà Hạt Mít Map 5** (`"Rèn nhanh & SKH"`), **Quy Lão Kame Map 5** (`"Câu cá & Hoạt động"`). Xem đầy đủ ma trận & kế hoạch BE/FE tại [`ACTIVITIES_WIRING_AND_HANDOFF_PLAN.md`](ACTIVITIES_WIRING_AND_HANDOFF_PLAN.md).
 > 2. **Phản hồi báo cáo `5a51b237c` (`ItemData.java:26` `optCount=255`):** Giao thức NRO gốc ghi số option bằng `writeByte(optCount)` (1 byte, max `255`); nếu gửi `256` sẽ tràn về `0` khiến client mất toàn bộ option. Vì vậy BE giữ clamp `Math.min(255, ...)` (`0..254`, option `255` Afterimage đã comment trên Boss mở rộng) cho tới khi BE + Unity + J2ME cùng nâng đồng thời lên `writeShort / readShort`.
+
+---
+
+### C5. Kế Hoạch Triển Khai FE Cho 16 Hoạt Động Bài `#131` & Kiểm Toán Đủ Bộ Icon (`x1 / x2 / x3 / x4`)
+
+#### 1. Kiểm toán đầy đủ bộ Icon & Map (Xác nhận `0` file thiếu)
+- **`74/74` icon duy nhất trên toàn bộ 27 file SQL đã đủ 4/4 độ phân giải (`x1 / x2 / x3 / x4`)** trong git `HEAD:data/icon/` và trên đĩa `New/data/icon/` (**`0` thiếu**).
+- **2 Custom Icon thiết kế mới:**
+  - **`29320`** (*Túi Ngọc Rồng Băng* `#1895`): `x1=1,304 B`, `x2=4,540 B`, `x3=8,993 B`, `x4=15,526 B` (**ĐỦ 4/4**).
+  - **`29321`** (*Giáp Tập Luyện Cấp 6* `#1904` — diện mạo mới): `x1=1,406 B (22×22)`, `x2=4,372 B (44×44)`, `x3=8,463 B (66×66)`, `x4=13,688 B (88×88)` RGBA nền trong suốt (**ĐỦ 4/4**).
+- **56/56 vật phẩm mới Sprint 6–9** (`1905–1929`, `1964–1989`, `1994–1997`) + Sprint 5 (`1930–1932`, `1940–1960`, `1990–1993`): **ĐỦ 4/4** độ phân giải.
+- **Data versions:** `vsData=14, vsMap=7, vsSkill=1, vsItem=21, vsRes=1`.
+- **Tile map Bang Chiến `186, 187, 188`:** đã đồng bộ đủ trên `data/map/tile_map_data/` & `New/data/map/tile_map_data/` (`185/185` parity).
+
+#### 2. Checklist Thực Thi FE (P0 → P2)
+- **P0 — Data, Icon & Menu Compatibility:**
+  - [ ] Tải sạch `vsMap=7, vsItem=21` (xác nhận không còn treo `"Xin chờ"` sau bản vá `computeBalancedSplitIndex()` ~59.7 KB/chunk).
+  - [ ] Verify icon `29320` (*Túi NR Băng*) và `29321` (*Giáp Tập Luyện Cấp 6*) hiển thị sắc nét trên `x1..x4` (túi đồ + khi mặc).
+  - [ ] Verify 3 nút NPC mới ở **cuối cùng** (0 lệch Xmap cũ): **Santa** (`"Hoạt động\n& Quà mới"`), **Bà Hạt Mít Map 5** (`"Rèn nhanh\n& SKH"`), **Quy Lão Kame Map 5** (`"Câu cá &\nHoạt động"`) và submenu `CON_MEO` (`9600..9649`).
+  - [ ] *(Tùy chọn)* Mở khóa nhóm Xmap `Bang Chiến (186–188)` — tile map đã đủ.
+  - [ ] Giữ guard `optionId >= 0 && optionId < iOptionTemplates.Length` (phản hồi `optCount=255` từ `5a51b237c`).
+- **P1 — UI / HUD Hoạt động:**
+  - [ ] Đồng bộ badge/toast Hộp Thư (`cmd 120 sub 5`, click mở `/ho-chieu.php` hoặc `/retention.php`).
+  - [ ] Đồng bộ HUD Tháp Vô Tận (`cmd 120 sub 6`).
+  - [ ] *(Tùy chọn)* Nút nhanh Mod Menu cho Đố Vui (`A/B/C/D`), Thả/Giật Cần Câu Cá, lịch Boss TG (`20:30` T3/T5/CN) & Bang Chiến (`21:15` T3/T5/CN).
+  - [ ] Xác nhận hiển thị chỉ số **Chuyển Sinh `CS1–CS5`**, **Đệ Tử 2.0**, và hợp thể **BT4 (`typeFusion == 11`)**.
+- **P2 — Build & Smoke Test:**
+  - [ ] Build Win64 / Android / iOS / J2ME (`capBits=0`), đi hết các menu **Santa / Bà Hạt Mít / Quy Lão Kame** với **`0` lỗi `Player.log`**.
+
+> *(Chi tiết đầy đủ ma trận 16 hoạt động & đầu việc BE tùy chọn: xem [`ACTIVITIES_WIRING_AND_HANDOFF_PLAN.md`](ACTIVITIES_WIRING_AND_HANDOFF_PLAN.md).)*
