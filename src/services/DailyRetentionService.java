@@ -61,7 +61,7 @@ public class DailyRetentionService {
 
     public static final short ITEM_GOLD_BAR_457 = 457;
     public static final short ITEM_PROTECTION_STONE = 987;
-    public static final short ITEM_BP_CHEST_1 = 1901;
+    public static final short ITEM_BP_CHEST_1 = 1994;
     public static final short ITEM_CHECKIN_7D = 1907;
     public static final short ITEM_CHECKIN_30D = 1908;
     public static final short ITEM_SHARD_HD = 1909;

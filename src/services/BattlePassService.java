@@ -54,7 +54,7 @@ public class BattlePassService {
 
     // Item XP & Vé VIP đã cấp phát
     public static final short ITEM_VIP_TICKET_DEFAULT = 1835;
-    public static final short ITEM_XP_250 = 1904;
+    public static final short ITEM_XP_250 = 1997;
     public static final short ITEM_XP_1000 = 1905;
 
     public static final int DAILY_QUEST_XP_CAP = 300;
@@ -344,7 +344,7 @@ public class BattlePassService {
     }
 
     /**
-     * Dùng Thẻ +250 XP (1904) hoặc +1000 XP (1905).
+     * Dùng Thẻ +250 XP (1997) hoặc +1000 XP (1905).
      */
     public boolean useXpCard(Player player, int itemId) {
         if (!isEnabled()) {

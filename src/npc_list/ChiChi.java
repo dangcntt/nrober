@@ -27,6 +27,16 @@ public class ChiChi extends Npc {
     @Override
     public void openBaseMenu(Player player) {
         if (canOpenNpc(player)) {
+            if (event.EventManager.CHRISTMAS) {
+                List<String> menu = new ArrayList<>(Arrays.asList(
+                        "Top\nNgôi sao\nTinh Tú",
+                        "Top\nHộp Diêm\nThống Nhất",
+                        "Cửa hàng",
+                        "Đóng"));
+                createOtherMenu(player, ConstNpc.BASE_MENU,
+                        "Bạn muốn hỏi chi?", menu.toArray(new String[0]));
+                return;
+            }
             List<String> menu = new ArrayList<>(Arrays.asList(
                     "Top\nHộp quà\nthiếu nhi\n2025",
                     "Top\nNước mía",
@@ -76,6 +86,56 @@ public class ChiChi extends Npc {
     @Override
     public void confirmMenu(Player player, int select) {
         if (canOpenNpc(player)) {
+            if (this.mapId == 5 && event.EventManager.CHRISTMAS) {
+                if (player.idMark.isBaseMenu()) {
+                    switch (select) {
+                        case 0:
+                            createOtherMenu(player, ConstNpc.PHAO_BONG_VIP,
+                                    "Sự kiện đua Top Ngôi sao tinh tú nhận quà khủng\n"
+                                    + "Kết thúc và trao giải sau: (1 ngày 12 giờ nữa)\n"
+                                    + "Hạn chót nhận giải: (8 ngày nữa)\n"
+                                    + "Đến gặp Chi Chi để nhận giải nhé\n"
+                                    + "Chi tiết xem tại diễn đàn, fanpage.",
+                                    "Top 100\nNgôi sao tinh tú",
+                                    "Xem điểm",
+                                    "Đóng");
+                            break;
+                        case 1:
+                            createOtherMenu(player, ConstNpc.PHAO_BONG,
+                                    "Sự kiện đua Top Hộp Diêm thống nhất nhận quà khủng\n"
+                                    + "Kết thúc và trao giải sau: (1 ngày 12 giờ nữa)\n"
+                                    + "Hạn chót nhận giải: (8 ngày nữa)\n"
+                                    + "Đến gặp Chi Chi để nhận giải nhé\n"
+                                    + "Chi tiết xem tại diễn đàn, fanpage.",
+                                    "Top 100\nHộp Diêm\nthống nhất",
+                                    "Xem điểm",
+                                    "Đóng");
+                            break;
+                        case 2:
+                            ShopService.gI().opendShop(player, "SHOP_CHI_CHI", false);
+                            break;
+                    }
+                } else if (player.idMark.getIndexMenu() == ConstNpc.PHAO_BONG_VIP) {
+                    switch (select) {
+                        case 0:
+                            Service.gI().showListTop(player, Manager.Topsukien1);
+                            break;
+                        case 1:
+                            Service.gI().sendThongBao(player, "Bạn có " + player.point_sukien1 + " điểm Ngôi sao tinh tú.");
+                            break;
+                    }
+                } else if (player.idMark.getIndexMenu() == ConstNpc.PHAO_BONG) {
+                    switch (select) {
+                        case 0:
+                            Service.gI().showListTop(player, Manager.Topsukien);
+                            break;
+                        case 1:
+                            Service.gI().sendThongBao(player, "Bạn có " + player.point_sukien + " điểm Hộp Diêm thống nhất.");
+                            break;
+                    }
+                }
+                return;
+            }
             int soLuong = 0;
             if (this.mapId == 5) {
                 if (player.idMark.isBaseMenu()) {

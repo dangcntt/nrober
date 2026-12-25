@@ -59,14 +59,17 @@ public class CombineService {
     public static final int NANG_CAP_BONG_TAI4 = 458;
     public static final int NANG_CHI_SO_BONG_TAI4 = 459;
     public static final int CHE_TAO_TRANG_BI_DAI_THIEN_SU = 460;
+    public static final int NANG_GIAP_CAP_6 = 666;
     private static CombineService instance;
     
     public final Npc baHatMit;
     public final Npc whis;
+    public final Npc BulmaTuonglai;
     
     private CombineService() {
         this.baHatMit = NpcManager.getNpc(ConstNpc.BA_HAT_MIT);
         this.whis = NpcManager.getNpc(ConstNpc.WHIS);
+        this.BulmaTuonglai = NpcManager.getNpc(ConstNpc.BUNMA_TL);
     }
     
     public static CombineService gI() {
@@ -174,6 +177,9 @@ public class CombineService {
             case DA_MAI:
                 TaoDaMai.showInfoCombine(player);
                 break;
+            case NANG_GIAP_CAP_6:
+                NangGiapCap6.showInfoCombine(player);
+                break;
         }
     }
 
@@ -264,6 +270,9 @@ public class CombineService {
                 break;
             case DA_MAI:
                 TaoDaMai.CheTaoDuiDuc(player);
+                break;
+            case NANG_GIAP_CAP_6:
+                NangGiapCap6.nangGiapCap6(player);
                 break;
         }
         
@@ -660,6 +669,8 @@ public class CombineService {
                 return "Chế tạo\nTrang bị Đại Thiên Sứ";    
             case NANG_CAP_SAO_PHA_LE:
                 return "Ta sẽ phù phép\nnâng cấp Sao Pha Lê\nthành cấp 2";
+            case NANG_GIAP_CAP_6:
+                return "Chế tạo giáp luyện tập cấp 6 cần:\n3 Giáp luyện tập cấp 5\n10k ngọc\nTỉ lệ 50%, thất bại sẽ mất hết nguyên liệu";
             case DANH_BONG_SAO_PHA_LE:
                 return "Đánh bóng\nSao pha lê cấp 2";
             case CUONG_HOA_LO_SAO_PHA_LE:
@@ -737,6 +748,8 @@ public class CombineService {
                 return "Chọn 1 Trang bị Thiên Sứ,\n999 Mảnh ĐTS cùng loại và 10 Thỏi vàng";    
             case NANG_CAP_SAO_PHA_LE:
                 return "Vào hành trang\nChọn đá Hematite\nChọn loại sao pha lê (cấp 1)\nSau đó chọn 'Nâng cấp'";
+            case NANG_GIAP_CAP_6:
+                return "Vào hành trang\nChọn 3 Giáp luyện tập cấp 5\nSau đó chọn 'Nâng cấp'";
             case DANH_BONG_SAO_PHA_LE:
                 return "Vào hành trang\nChọn loại sao pha lê cấp 2 có từ 2 viên trở lên\nChọn 1 đá mài\nSau đó chọn 'Đánh bóng'";
             case CUONG_HOA_LO_SAO_PHA_LE:

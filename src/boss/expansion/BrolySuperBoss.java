@@ -86,7 +86,7 @@ public class BrolySuperBoss extends Boss {
         if (roll <= 6) rareDrop = "CT Broly Super #" + costumeId + " (VV)";
         else if (roll <= 24) rareDrop = "CT Broly Super #" + costumeId + " (7d)";
         else if (Util.isTrue(8, 100)) {
-            dropCostume(1897, x - 45, y, ownerId, true);
+            dropCostume(1991, x - 45, y, ownerId, true);
             rareDrop = "CT Vegeta Giáp Đen (7d)";
         }
         BossEndgameLogDAO.logKill(plKill, BossID.BROLY_SUPER_BOSS, "Broly Super SSJ3", 197, rareDrop);

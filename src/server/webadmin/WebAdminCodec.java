@@ -759,7 +759,7 @@ public final class WebAdminCodec {
                 "Tính năng", "FEATURE"});
         defs.put("FEATURE_MAP_197_OXY", new String[]{
                 "Cơ Chế Oxy Map 197 (Vực Băng Ma Giới)",
-                "Trừ Oxy mỗi 3s dưới vực, hồi khi bay lên bệ cao hoặc dùng Bình Oxy Ma Giới (1898)",
+                "Trừ Oxy mỗi 3s dưới vực, hồi khi bay lên bệ cao hoặc dùng Bình Oxy Ma Giới (1993)",
                 "Tính năng", "FEATURE"});
         defs.put("FEATURE_MAPS_195_196", new String[]{
                 "2 Bản Đồ Mở Rộng (195/196) — Địa Ngục & Lâu Đài Ma Vương",

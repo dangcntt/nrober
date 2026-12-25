@@ -7,13 +7,13 @@
 -- PREREQUISITES:
 --   1. Backup live DB (full mysqldump).
 --   2. Re-apply `scripts/sprint5_expansion_all.sql` (section 3) FIRST so
---      Sprint 5 items 1896-1898, 1930-1932 (BT4), 1940-1959 (DTS) are intact.
+--      Sprint 5 items 1990, 1991, 1993, 1930-1932 (BT4), 1940-1959 (DTS) are intact.
 --   3. Complete Phase 0 Java/PHP hotfixes (see docs/research/00_* section 1).
 --   4. Copy `data/map/tile_map_data/{193,195,196}` to `New/data/map/tile_map_data/`.
 -- ID ALLOCATION (ZERO COLLISION):
---   - item_template: 1901-1920 (currently empty type=75 placeholders in dump)
+--   - item_template: 1905-1920, 1994-1997 (currently empty type=75 placeholders in dump)
 --                    Reuses existing item 1835 (Ve nhiem vu thang Vip) for BP VIP.
---                    NEVER touches 1896-1898, 1900, 1930-1932, 1940-1959, 1960.
+--                    NEVER touches 1896-1904 (live VPS items), 1930-1932, 1940-1959, 1960.
 --   - icons used:    15623-15642 (verified present in New/data/icon/x1 & x4, 0 DB refs)
 --   - map_template:  167, 169-173 (tile_map_data & item_bg_map_data verified on disk)
 --   - data_badges:   10, 11, 20, 21, 22, 23, 24 (EXPLICIT PK; AUTO_INCREMENT=223!)
@@ -176,16 +176,17 @@ CREATE TABLE IF NOT EXISTS `player_suspicion_scores` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================================
--- SECTION 3: RESERVED `item_template` 1901-1920 (BP / RETENTION / TOWER / BADGES)
--- Existing dump rows 1901-1929 are empty placeholders (TYPE=75, NAME='', icon_id=0).
+-- SECTION 3: RESERVED `item_template` 1905-1920, 1994-1997 (BP / RETENTION / TOWER / BADGES)
+-- Existing dump rows 1905-1929 and 1994-1997 are empty placeholders (TYPE=75, NAME='', icon_id=0).
+-- Live VPS items 1896-1904 are NEVER touched by this script.
 -- Icons 15623-15642 verified present in BOTH New/data/icon/x1 and x4 (0 DB refs).
 -- Note: description column is varchar(75).
 -- ============================================================================
 INSERT INTO `item_template` (`id`,`TYPE`,`gender`,`NAME`,`description`,`level`,`icon_id`,`part`,`is_up_to_up`,`power_require`,`gold`,`gem`,`head`,`body`,`leg`) VALUES
-  (1901,27,3,'Rương Hộ Chiếu I','Mở nhận nguyên liệu Battle Pass cơ bản (khóa)',0,15623,-1,1,0,0,0,-1,-1,-1),
-  (1902,27,3,'Rương Hộ Chiếu II','Mở nhận mảnh nâng cấp Battle Pass hiếm (khóa)',0,15624,-1,1,0,0,0,-1,-1,-1),
-  (1903,27,3,'Rương Hộ Chiếu VIP','Rương mốc đặc biệt nhánh VIP mùa 1 (khóa)',0,15625,-1,1,0,0,0,-1,-1,-1),
-  (1904,27,3,'Thẻ +250 XP Hộ Chiếu','Dùng cộng 250 XP Battle Pass mùa hiện tại',0,15626,-1,1,0,0,0,-1,-1,-1),
+  (1994,27,3,'Rương Hộ Chiếu I','Mở nhận nguyên liệu Battle Pass cơ bản (khóa)',0,15623,-1,1,0,0,0,-1,-1,-1),
+  (1995,27,3,'Rương Hộ Chiếu II','Mở nhận mảnh nâng cấp Battle Pass hiếm (khóa)',0,15624,-1,1,0,0,0,-1,-1,-1),
+  (1996,27,3,'Rương Hộ Chiếu VIP','Rương mốc đặc biệt nhánh VIP mùa 1 (khóa)',0,15625,-1,1,0,0,0,-1,-1,-1),
+  (1997,27,3,'Thẻ +250 XP Hộ Chiếu','Dùng cộng 250 XP Battle Pass mùa hiện tại',0,15626,-1,1,0,0,0,-1,-1,-1),
   (1905,27,3,'Thẻ +1000 XP Hộ Chiếu','Dùng cộng 1000 XP Battle Pass mùa hiện tại',0,15627,-1,1,0,0,0,-1,-1,-1),
   (1906,27,3,'Vé Vòng Quay Minh Bạch','Dùng quy đổi +1 lượt quay trên Web Portal',0,15628,-1,1,0,0,0,-1,-1,-1),
   (1907,27,3,'Rương Điểm Danh 7 Ngày','Thưởng tích lũy điểm danh tuần (khóa)',0,15629,-1,1,0,0,0,-1,-1,-1),
@@ -314,7 +315,7 @@ ON DUPLICATE KEY UPDATE
 -- Seed Season 1 FREE & VIP 30-level track (S2b calibrated — non-tradable opt 30 where applicable)
 INSERT INTO `bp_reward_config` (`season_id`,`level`,`track`,`label`,`item_id`,`qty`,`options_json`,`reward_gold`,`reward_gem`,`reward_ruby`,`reward_spin`,`icon_id`) VALUES
   (1, 1,'FREE','50M Vàng',-1,0,NULL,50000000,0,0,0,-1),
-  (1, 1,'VIP','Rương Hộ Chiếu I x1',1901,1,'[[30,1]]',0,0,0,0,15623),
+  (1, 1,'VIP','Rương Hộ Chiếu I x1',1994,1,'[[30,1]]',0,0,0,0,15623),
   (1, 2,'FREE','10 Ngọc xanh',-1,0,NULL,0,10,0,0,-1),
   (1, 2,'VIP','Mảnh Set Hủy Diệt x2',1909,2,'[[30,1]]',0,0,0,0,15631),
   (1, 3,'FREE','60M Vàng',-1,0,NULL,60000000,0,0,0,-1),
@@ -322,7 +323,7 @@ INSERT INTO `bp_reward_config` (`season_id`,`level`,`track`,`label`,`item_id`,`q
   (1, 4,'FREE','15 Ngọc xanh',-1,0,NULL,0,15,0,0,-1),
   (1, 4,'VIP','Mảnh Set Hủy Diệt x2',1909,2,'[[30,1]]',0,0,0,0,15631),
   (1, 5,'FREE','20 Ngọc + 1 Lượt quay',-1,0,NULL,0,20,0,1,-1),
-  (1, 5,'VIP','Rương Hộ Chiếu II x1 + 2 Lượt quay',1902,1,'[[30,1]]',0,0,0,2,15624),
+  (1, 5,'VIP','Rương Hộ Chiếu II x1 + 2 Lượt quay',1995,1,'[[30,1]]',0,0,0,2,15624),
   (1, 6,'FREE','70M Vàng',-1,0,NULL,70000000,0,0,0,-1),
   (1, 6,'VIP','Mảnh Set Hủy Diệt x2',1909,2,'[[30,1]]',0,0,0,0,15631),
   (1, 7,'FREE','15 Ngọc xanh',-1,0,NULL,0,15,0,0,-1),
@@ -330,7 +331,7 @@ INSERT INTO `bp_reward_config` (`season_id`,`level`,`track`,`label`,`item_id`,`q
   (1, 8,'FREE','80M Vàng',-1,0,NULL,80000000,0,0,0,-1),
   (1, 8,'VIP','Mảnh Set Hủy Diệt x3',1909,3,'[[30,1]]',0,0,0,0,15631),
   (1, 9,'FREE','20 Ngọc xanh',-1,0,NULL,0,20,0,0,-1),
-  (1, 9,'VIP','Rương Hộ Chiếu I x2',1901,2,'[[30,1]]',0,0,0,0,15623),
+  (1, 9,'VIP','Rương Hộ Chiếu I x2',1994,2,'[[30,1]]',0,0,0,0,15623),
   (1,10,'FREE','30 Ngọc + 1 Lượt quay',-1,0,NULL,0,30,0,1,-1),
   (1,10,'VIP','Thỏi vàng khóa x1 + 2 Lượt quay',457,1,'[[30,1]]',0,0,0,2,-1),
   (1,11,'FREE','90M Vàng',-1,0,NULL,90000000,0,0,0,-1),
@@ -340,9 +341,9 @@ INSERT INTO `bp_reward_config` (`season_id`,`level`,`track`,`label`,`item_id`,`q
   (1,13,'FREE','100M Vàng',-1,0,NULL,100000000,0,0,0,-1),
   (1,13,'VIP','Mảnh Set Hủy Diệt x3',1909,3,'[[30,1]]',0,0,0,0,15631),
   (1,14,'FREE','25 Ngọc xanh',-1,0,NULL,0,25,0,0,-1),
-  (1,14,'VIP','Rương Hộ Chiếu II x1',1902,1,'[[30,1]]',0,0,0,0,15624),
+  (1,14,'VIP','Rương Hộ Chiếu II x1',1995,1,'[[30,1]]',0,0,0,0,15624),
   (1,15,'FREE','50 Ngọc + 1 Lượt quay',-1,0,NULL,0,50,0,1,-1),
-  (1,15,'VIP','Rương Hộ Chiếu VIP x1 + 3 Lượt quay',1903,1,'[[30,1]]',0,0,0,3,15625),
+  (1,15,'VIP','Rương Hộ Chiếu VIP x1 + 3 Lượt quay',1996,1,'[[30,1]]',0,0,0,3,15625),
   (1,16,'FREE','110M Vàng',-1,0,NULL,110000000,0,0,0,-1),
   (1,16,'VIP','Mảnh Set Hủy Diệt x3',1909,3,'[[30,1]]',0,0,0,0,15631),
   (1,17,'FREE','25 Ngọc xanh',-1,0,NULL,0,25,0,0,-1),
@@ -350,9 +351,9 @@ INSERT INTO `bp_reward_config` (`season_id`,`level`,`track`,`label`,`item_id`,`q
   (1,18,'FREE','120M Vàng',-1,0,NULL,120000000,0,0,0,-1),
   (1,18,'VIP','Mảnh Set Hủy Diệt x4',1909,4,'[[30,1]]',0,0,0,0,15631),
   (1,19,'FREE','30 Ngọc xanh',-1,0,NULL,0,30,0,0,-1),
-  (1,19,'VIP','Rương Hộ Chiếu II x1',1902,1,'[[30,1]]',0,0,0,0,15624),
-  (1,20,'FREE','Rương Hộ Chiếu I x1 + 1 Lượt quay',1901,1,'[[30,1]]',0,0,0,1,15623),
-  (1,20,'VIP','Rương Hộ Chiếu VIP x1 + 3 Lượt quay',1903,1,'[[30,1]]',0,0,0,3,15625),
+  (1,19,'VIP','Rương Hộ Chiếu II x1',1995,1,'[[30,1]]',0,0,0,0,15624),
+  (1,20,'FREE','Rương Hộ Chiếu I x1 + 1 Lượt quay',1994,1,'[[30,1]]',0,0,0,1,15623),
+  (1,20,'VIP','Rương Hộ Chiếu VIP x1 + 3 Lượt quay',1996,1,'[[30,1]]',0,0,0,3,15625),
   (1,21,'FREE','130M Vàng',-1,0,NULL,130000000,0,0,0,-1),
   (1,21,'VIP','Mảnh Set Hủy Diệt x4',1909,4,'[[30,1]]',0,0,0,0,15631),
   (1,22,'FREE','35 Ngọc xanh',-1,0,NULL,0,35,0,0,-1),
@@ -360,7 +361,7 @@ INSERT INTO `bp_reward_config` (`season_id`,`level`,`track`,`label`,`item_id`,`q
   (1,23,'FREE','140M Vàng',-1,0,NULL,140000000,0,0,0,-1),
   (1,23,'VIP','Mảnh Set Hủy Diệt x4',1909,4,'[[30,1]]',0,0,0,0,15631),
   (1,24,'FREE','40 Ngọc xanh',-1,0,NULL,0,40,0,0,-1),
-  (1,24,'VIP','Rương Hộ Chiếu II x2',1902,2,'[[30,1]]',0,0,0,0,15624),
+  (1,24,'VIP','Rương Hộ Chiếu II x2',1995,2,'[[30,1]]',0,0,0,0,15624),
   (1,25,'FREE','Mảnh Set Hủy Diệt x5 + 100 Ngọc',1909,5,'[[30,1]]',0,100,0,0,15631),
   (1,25,'VIP','Mảnh Set Hủy Diệt x10 + Đá +10 x1',1960,1,'[[30,1]]',0,0,0,2,10195),
   (1,26,'FREE','150M Vàng',-1,0,NULL,150000000,0,0,0,-1),
@@ -370,7 +371,7 @@ INSERT INTO `bp_reward_config` (`season_id`,`level`,`track`,`label`,`item_id`,`q
   (1,28,'FREE','150M Vàng',-1,0,NULL,150000000,0,0,0,-1),
   (1,28,'VIP','Thỏi vàng khóa x2',457,2,'[[30,1]]',0,0,0,0,-1),
   (1,29,'FREE','50 Ngọc xanh',-1,0,NULL,0,50,0,0,-1),
-  (1,29,'VIP','Rương Hộ Chiếu VIP x1',1903,1,'[[30,1]]',0,0,0,0,15625),
+  (1,29,'VIP','Rương Hộ Chiếu VIP x1',1996,1,'[[30,1]]',0,0,0,0,15625),
   (1,30,'FREE','Huy Hiệu Hộ Chiếu S1 + 150 Ngọc + 3 Quay',1919,1,'[[30,1],[93,30]]',0,150,0,3,15641),
   (1,30,'VIP','Rương Chọn SKH Hủy Diệt x1 + 5 Quay',1910,1,'[[30,1]]',0,200,0,5,15632)
 ON DUPLICATE KEY UPDATE

@@ -6,9 +6,9 @@
 -- COMPATIBILITY: MySQL 8.0+ / MariaDB 10.3+ | UTF-8 (no BOM) | Idempotent
 -- PREREQUISITES:
 --   1. Full mysqldump backup BEFORE applying on staging or production.
---   2. `scripts/sprint5_expansion_all.sql` (items 1896-1898, 1930-1932, 1940-1959)
+--   2. `scripts/sprint5_expansion_all.sql` (items 1990, 1991, 1993, 1930-1932, 1940-1959)
 --      and `draft_sprint6_tower_battlepass.sql` (`web_event_state`, `player_reward_inbox`,
---      items 1901-1920) applied first.
+--      items 1905-1920, 1994-1997) applied first.
 --   3. `draft_sprint7b_event_engine_v2.sql` recommended before turning on
 --      `FEATURE_NEWBIE_7DAY` / `FEATURE_MENTOR_SYSTEM` (rewards reference item 1977).
 --   4. Phase 0 hotfixes complete (GiftCodeService.java:71-73, PlayerDAO.java:40,
@@ -318,9 +318,9 @@ VALUES
   (3,'MILESTONE','Trải nghiệm Porata (10M SM)',0,-1,10000000,'',0,0,'[{"id":454,"qty":1,"opts":[[30,0],[93,7]]},{"id":522,"qty":1,"opts":[[30,0],[93,1]]}]',-1,0),
   (4,'LOGIN','Điểm danh Ngày 4',1800,-1,0,'BOSS_1',0,120,'[{"id":299,"qty":1,"opts":[[30,0]]}]',-1,0),
   (4,'MILESTONE','Chiến binh 200M SM (NV 19)',0,19,200000000,'',2000000,0,'[{"id":671,"qty":1,"opts":[[30,0],[93,1]]},{"id":1977,"qty":10,"opts":[[30,0]]}]',-1,0),
-  (5,'LOGIN','Điểm danh Ngày 5',1800,21,0,'',0,150,'[{"id":1901,"qty":1,"opts":[[30,0]]}]',-1,0),
+  (5,'LOGIN','Điểm danh Ngày 5',1800,21,0,'',0,150,'[{"id":1994,"qty":1,"opts":[[30,0]]}]',-1,0),
   (5,'MILESTONE','Mở cửa Tương Lai (2B SM)',0,-1,2000000000,'',0,0,'[{"id":194,"qty":1,"opts":[[30,0],[93,7]]},{"id":1913,"qty":1,"opts":[[30,0]]}]',-1,0),
-  (6,'LOGIN','Điểm danh Ngày 6',1800,-1,0,'SIDE_TASK_3',0,180,'[{"id":1898,"qty":1,"opts":[[30,0]]}]',-1,0),
+  (6,'LOGIN','Điểm danh Ngày 6',1800,-1,0,'SIDE_TASK_3',0,180,'[{"id":1993,"qty":1,"opts":[[30,0]]}]',-1,0),
   (6,'MILESTONE','Chạy nước rút 8B SM',0,-1,8000000000,'',5000000,0,'[{"id":672,"qty":1,"opts":[[30,0],[93,1]]}]',-1,0),
   (7,'LOGIN','Điểm danh Ngày 7',1800,-1,0,'MS_COUNT_5',0,250,'[{"id":1981,"qty":1,"opts":[[30,0]]}]',-1,0),
   (7,'MILESTONE','Tốt nghiệp 15 Tỷ SM',0,-1,15000000000,'REACH_15B',0,300,'[{"id":1906,"qty":1,"opts":[[30,0]]}]',35,30)
@@ -437,7 +437,7 @@ INSERT INTO `task_main_template` (`id`, `NAME`, `detail`) VALUES
   (39, 'Khối Lập Phương Trọng Lực',    'Quay lại Lõi Hủy Diệt U6 (map 193)\nPhá khiên và hạ Ultimate Hearts (-963)\nThu thập 1 Mảnh Set Hủy Diệt\nHạ thêm 1 lần Ultimate Hearts (Tổ đội)\nBáo cáo với Whis\n- Thưởng: 500 Ngọc, 3 Mảnh Hủy Diệt, 1 Bình Oxy (opt 30)'),
   (40, 'Địa Ngục Dung Nham',           'Đến Địa Ngục Dung Nham (map 195)\nHạ 1.000 Toppo/Janemba, 1.000 Frostbite, 1.000 Snowy Tangerine\nBáo cáo với Goku SSJ\n- Thưởng: 400 Ngọc, 2 Mảnh Hủy Diệt, 200 Xu Tháp (opt 30)'),
   (41, 'Lâu Đài Ma Vương & Hủy Diệt',  'Tiến vào Lâu Đài Ma Vương (map 196)\nHạ 1.500 Thây ma Ma Giới, 1.500 MEZ/GOZ\nKích hoạt 2 món Set Thần Hủy Diệt (opt 251-252)\nBáo cáo với Whis\n- Thưởng: 500 Ngọc, 4 Mảnh Hủy Diệt, 1 Vé Đổi Nội Tại (opt 30)'),
-  (42, 'Vực Băng & Biển Sâu Ma Giới',  'Tiến vào Vực Băng (map 197, dùng Bình Oxy 1898)\nHạ 1.500 Khủng Long Băng/Rắn Độc, 1.500 Lõi Băng Xanh\nHạ Broly Super Base/SSJ1 và SSJ3 (-960)\nBáo cáo với Whis\n- Thưởng: 600 Ngọc, 5 Mảnh Hủy Diệt, 2 Bình Oxy (opt 30)'),
+  (42, 'Vực Băng & Biển Sâu Ma Giới',  'Tiến vào Vực Băng (map 197, dùng Bình Oxy 1993)\nHạ 1.500 Khủng Long Băng/Rắn Độc, 1.500 Lõi Băng Xanh\nHạ Broly Super Base/SSJ1 và SSJ3 (-960)\nBáo cáo với Whis\n- Thưởng: 600 Ngọc, 5 Mảnh Hủy Diệt, 2 Bình Oxy (opt 30)'),
   (43, 'Cung Điện Tối Thượng — Vô Cực','Tiến vào Cung Điện Tối Thượng (map 200)\nĐạt 118 tỷ sức mạnh\nHạ 2.000 Hộ Vệ Quỷ Đỏ/Xanh\nHạ Gogeta UI-Ego (-961)\nBáo cáo với Whis\n- Thưởng: 700 Ngọc, 5 Mảnh Hủy Diệt, 300 Xu Tháp (opt 30)'),
   (44, 'Bản Ngã Tối Thượng',           'Đạt 120 tỷ sức mạnh\nKích hoạt 4 món Set Thần Hủy Diệt (opt 253)\nVượt Tầng 50 Tháp Vô Tận\nTiêu diệt Vegito Ultra Ego (-962)\nBáo cáo với Whis\n- Thưởng: 800 Ngọc, 6 Mảnh Hủy Diệt, 1 Hộp Đá +10 khi bật cờ'),
   (45, 'Hồi Kết Kỷ Nguyên Vũ Trụ',     'Kích hoạt 5 món Set Thần Hủy Diệt (opt 254)\nVượt Tầng 100 Tháp Vô Tận\nTái chiến Dark King Fu (map 163)\nHạ lại Ultimate Hearts hoặc Vegito\nGhi danh Bảng Vinh Danh / Chuyển Sinh & báo Whis\n- Thưởng: 1.500 Ngọc, 1 Rương Chọn SKH Hủy Diệt (1910), 500 Xu Tháp'),
@@ -476,8 +476,8 @@ INSERT INTO `task_sub_template` (`task_main_id`, `NAME`, `max_count`, `notify`, 
   (41, 'Hạ 1.500 Thây ma Ma Giới',                            1500, 'Tiêu diệt mob 102 tại map 196',                           -1,  196, 192),
   (41, 'Hạ 1.500 MEZ hoặc GOZ',                               1500, 'Tiêu diệt mob 97 hoặc 98 tại map 196',                    -1,  196, 193),
   (41, 'Kích hoạt hiệu ứng 2 món Set Thần Hủy Diệt',          1,    'Mặc tối thiểu 2 món Set THD mang opt 251 (kích 252)',       -1,  -1,  194),
-  (41, 'Báo cáo với Whis',                                    1,    'Nhận gợi ý dùng Bình Oxy (1898) vào map 197',             56,  154, 195),
-  (42, 'Tiến vào Vực Băng & Biển Sâu (Map 197)',              1,    'Đi từ cổng đông map 193 (mang Bình Oxy 1898)',            -1,  197, 196),
+  (41, 'Báo cáo với Whis',                                    1,    'Nhận gợi ý dùng Bình Oxy (1993) vào map 197',             56,  154, 195),
+  (42, 'Tiến vào Vực Băng & Biển Sâu (Map 197)',              1,    'Đi từ cổng đông map 193 (mang Bình Oxy 1993)',            -1,  197, 196),
   (42, 'Hạ 1.500 Khủng Long Băng / Rắn Độc Ma Giới',          1500, 'Tiêu diệt mob 107 hoặc 108 tại map 197',                  -1,  197, 197),
   (42, 'Hạ 1.500 Lõi Băng Xanh',                              1500, 'Tiêu diệt mob 101 tại map 197',                           -1,  197, 198),
   (42, 'Hạ Broly Super (Dạng Base & SSJ1)',                   1,    'Đánh bại Boss Broly Super (-960, pha 1)',                 -1,  197, 199),

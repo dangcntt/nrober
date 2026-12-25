@@ -1,5 +1,6 @@
 package npc_list;
 
+import combine.CombineService;
 import consts.ConstNpc;
 import item.Item;
 import npc.Npc;
@@ -32,7 +33,7 @@ public class BulmaTuongLai extends Npc {
                 }
             } else if (this.mapId == 102) {
                 if (!TaskService.gI().checkDoneTaskTalkNpc(player, this)) {
-                    this.createOtherMenu(player, ConstNpc.BASE_MENU, "learn", "Cửa hàng");
+                    this.createOtherMenu(player, ConstNpc.BASE_MENU, "learn", "Cửa hàng", "Nâng cấp\nGiáp cấp 6", "Đóng");
                 }
             }
         }
@@ -52,11 +53,14 @@ public class BulmaTuongLai extends Npc {
                     switch (select) {
                         case 0 ->
                             ShopService.gI().opendShop(player, "BUNMA_FUTURE", true);
-                      
+                        case 1 ->
+                            CombineService.gI().openTabCombine(player, CombineService.NANG_GIAP_CAP_6);
                     }
-                            }
-                        
-                
+                } else if (player.idMark.getIndexMenu() == ConstNpc.MENU_START_COMBINE) {
+                    if (select == 0) {
+                        CombineService.gI().startCombine(player);
+                    }
+                }
             }
         }
     }

@@ -252,6 +252,19 @@ public class UseItem {
         }
     }
 
+    private boolean kiemTraCaiTrangDe(Player nguoiMac, Item item) {
+        if (item == null || item.template == null || nguoiMac == null) {
+            return false;
+        }
+        if ((item.template.id == 1381 || item.template.id == 1436)
+                && !nguoiMac.isPet) {
+            Service.gI().sendThongBao(nguoiMac,
+                    "Cải trang này chỉ dành cho đệ!");
+            return false;
+        }
+        return true;
+    }
+
     private void useItem(Player pl, Item item, int indexBag) {
         if (item != null && item.isNotNullItem()) {
 
@@ -712,6 +725,30 @@ public class UseItem {
                             case 1757:
                                 UseItem.gI().OpenHopQuaCadic(pl, item.template.id);
                                 break;
+                            case 1896:
+                                UseItem.gI().OpenHopQuaGGTSUPERDayVip(pl, item.template.id);
+                                break;
+                            case 1897:
+                                UseItem.gI().OpenHopQuaGGTXENODayVip(pl, item.template.id);
+                                break;
+                            case 1898:
+                                UseItem.gI().OpenHopQuaVGTCCDayVip(pl, item.template.id);
+                                break;
+                            case 1899:
+                                UseItem.gI().OpenHopQuaNgoiSaoTinhTu(pl, item.template.id);
+                                break;
+                            case 1901:
+                                UseItem.gI().OpenCapsulecaitrangVIP(pl, item.template.id);
+                                break;
+                            case 1453:
+                                UseItem.gI().OpenRuongSPLVIP(pl, item.template.id);
+                                break;
+                            case 1173:
+                                UseItem.gI().OpenRuongMTS(pl, item.template.id);
+                                break;
+                            case 1902:
+                                UseItem.gI().OpenHopThienSu(pl, item.template.id);
+                                break;
                             case 1821:
                                 UseItem.gI().OpenTrungRongNhi(pl, item.template.id);
                                 break;
@@ -859,7 +896,7 @@ public class UseItem {
                             case 1895:
                                 UseItem.gI().openTuiNgocRongBang(pl, item);
                                 break;
-                            case 1898:
+                            case 1993:
                                 UseItem.gI().useBinhOxyMaGioi(pl, item);
                                 break;
                             case 1701:
@@ -2377,6 +2414,633 @@ public class UseItem {
             Service.gI().sendThongBao(player, "Bạn đã nhận được item ngẫu nhiên");
         } else {
             Service.gI().sendThongBao(player, "Yêu cầu có 5 ô trống trong hành trang.");
+        }
+    }
+
+    public void OpenHopQuaGGTSUPERDayVip(Player player, int itemUseId) {
+        if (InventoryService.gI().getCountEmptyBag(player) >= 1) {
+            Item itemUsed = InventoryService.gI().findItemBag(player, itemUseId);
+
+            if (itemUsed == null) {
+                Service.gI().sendThongBao(player, "Bạn không có vật phẩm cần sử dụng.");
+                return;
+            }
+
+            int[] itemIds = {1874, 1875, 1876, 1877, 1878, 1879, 1880};
+            int randomIndex = Util.nextInt(0, itemIds.length - 1);
+            short randomItemId = (short) itemIds[randomIndex];
+
+            Item newItem = ItemService.gI().createNewItem(randomItemId);
+            if (newItem == null || newItem.template == null) {
+                Service.gI().sendThongBao(player, "Không thể tạo vật phẩm thưởng.");
+                return;
+            }
+            RewardService.gI().initChiSoItem(newItem);
+
+            switch (randomItemId) {
+                case 1874:
+                    newItem.itemOptions.add(new ItemOption(50, 24));
+                    newItem.itemOptions.add(new ItemOption(77, 24));
+                    newItem.itemOptions.add(new ItemOption(103, 24));
+                    newItem.itemOptions.add(new ItemOption(210, 1));
+                    break;
+                case 1875:
+                    newItem.itemOptions.add(new ItemOption(50, 25));
+                    newItem.itemOptions.add(new ItemOption(77, 25));
+                    newItem.itemOptions.add(new ItemOption(103, 25));
+                    newItem.itemOptions.add(new ItemOption(210, 1));
+                    break;
+                case 1876:
+                    newItem.itemOptions.add(new ItemOption(50, 26));
+                    newItem.itemOptions.add(new ItemOption(77, 26));
+                    newItem.itemOptions.add(new ItemOption(103, 26));
+                    newItem.itemOptions.add(new ItemOption(210, 2));
+                    break;
+                case 1877:
+                    newItem.itemOptions.add(new ItemOption(50, 27));
+                    newItem.itemOptions.add(new ItemOption(77, 27));
+                    newItem.itemOptions.add(new ItemOption(103, 27));
+                    newItem.itemOptions.add(new ItemOption(210, 3));
+                    break;
+                case 1878:
+                    newItem.itemOptions.add(new ItemOption(50, 28));
+                    newItem.itemOptions.add(new ItemOption(77, 28));
+                    newItem.itemOptions.add(new ItemOption(103, 28));
+                    newItem.itemOptions.add(new ItemOption(210, 4));
+                    break;
+                case 1879:
+                    newItem.itemOptions.add(new ItemOption(50, 29));
+                    newItem.itemOptions.add(new ItemOption(77, 29));
+                    newItem.itemOptions.add(new ItemOption(103, 29));
+                    newItem.itemOptions.add(new ItemOption(210, 5));
+                    break;
+                case 1880:
+                    newItem.itemOptions.add(new ItemOption(50, 30));
+                    newItem.itemOptions.add(new ItemOption(77, 30));
+                    newItem.itemOptions.add(new ItemOption(103, 30));
+                    newItem.itemOptions.add(new ItemOption(210, 5));
+                    break;
+            }
+
+            int randomOption = Util.nextInt(1, 100);
+            if (randomOption <= 50) {
+                newItem.itemOptions.add(new ItemOption(93, 1));
+            } else {
+                newItem.itemOptions.add(new ItemOption(93, 30));
+            }
+
+            if (!InventoryService.gI().addItemBag(player, newItem)) {
+                Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống.");
+                return;
+            }
+            InventoryService.gI().subQuantityItemsBag(player, itemUsed, 1);
+            InventoryService.gI().sendItemBags(player);
+
+            Service.gI().sendThongBao(player,
+                    "Bạn đã nhận được " + newItem.template.name + "!");
+        } else {
+            Service.gI().sendThongBao(player,
+                    "Yêu cầu có ít nhất 1 ô trống trong hành trang.");
+        }
+    }
+
+    public void OpenHopQuaGGTXENODayVip(Player player, int itemUseId) {
+        if (InventoryService.gI().getCountEmptyBag(player) >= 1) {
+            Item itemUsed = InventoryService.gI().findItemBag(player, itemUseId);
+
+            if (itemUsed == null) {
+                Service.gI().sendThongBao(player, "Bạn không có vật phẩm cần sử dụng.");
+                return;
+            }
+
+            int[] itemIds = {1881, 1882, 1883, 1884, 1885, 1886, 1887};
+            int randomIndex = Util.nextInt(0, itemIds.length - 1);
+            short randomItemId = (short) itemIds[randomIndex];
+
+            Item newItem = ItemService.gI().createNewItem(randomItemId);
+            if (newItem == null || newItem.template == null) {
+                Service.gI().sendThongBao(player, "Không thể tạo vật phẩm thưởng.");
+                return;
+            }
+            RewardService.gI().initChiSoItem(newItem);
+
+            switch (randomItemId) {
+                case 1881:
+                    newItem.itemOptions.add(new ItemOption(50, 24));
+                    newItem.itemOptions.add(new ItemOption(77, 24));
+                    newItem.itemOptions.add(new ItemOption(103, 24));
+                    newItem.itemOptions.add(new ItemOption(210, 1));
+                    break;
+                case 1882:
+                    newItem.itemOptions.add(new ItemOption(50, 25));
+                    newItem.itemOptions.add(new ItemOption(77, 25));
+                    newItem.itemOptions.add(new ItemOption(103, 25));
+                    newItem.itemOptions.add(new ItemOption(210, 1));
+                    break;
+                case 1883:
+                    newItem.itemOptions.add(new ItemOption(50, 26));
+                    newItem.itemOptions.add(new ItemOption(77, 26));
+                    newItem.itemOptions.add(new ItemOption(103, 26));
+                    newItem.itemOptions.add(new ItemOption(210, 2));
+                    break;
+                case 1884:
+                    newItem.itemOptions.add(new ItemOption(50, 27));
+                    newItem.itemOptions.add(new ItemOption(77, 27));
+                    newItem.itemOptions.add(new ItemOption(103, 27));
+                    newItem.itemOptions.add(new ItemOption(210, 3));
+                    break;
+                case 1885:
+                    newItem.itemOptions.add(new ItemOption(50, 28));
+                    newItem.itemOptions.add(new ItemOption(77, 28));
+                    newItem.itemOptions.add(new ItemOption(103, 28));
+                    newItem.itemOptions.add(new ItemOption(210, 4));
+                    break;
+                case 1886:
+                    newItem.itemOptions.add(new ItemOption(50, 29));
+                    newItem.itemOptions.add(new ItemOption(77, 29));
+                    newItem.itemOptions.add(new ItemOption(103, 29));
+                    newItem.itemOptions.add(new ItemOption(210, 5));
+                    break;
+                case 1887:
+                    newItem.itemOptions.add(new ItemOption(50, 30));
+                    newItem.itemOptions.add(new ItemOption(77, 30));
+                    newItem.itemOptions.add(new ItemOption(103, 30));
+                    newItem.itemOptions.add(new ItemOption(210, 5));
+                    break;
+            }
+
+            int randomOption = Util.nextInt(1, 100);
+            if (randomOption <= 50) {
+                newItem.itemOptions.add(new ItemOption(93, 1));
+            } else {
+                newItem.itemOptions.add(new ItemOption(93, 30));
+            }
+
+            if (!InventoryService.gI().addItemBag(player, newItem)) {
+                Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống.");
+                return;
+            }
+            InventoryService.gI().subQuantityItemsBag(player, itemUsed, 1);
+            InventoryService.gI().sendItemBags(player);
+
+            Service.gI().sendThongBao(player,
+                    "Bạn đã nhận được " + newItem.template.name + "!");
+        } else {
+            Service.gI().sendThongBao(player,
+                    "Yêu cầu có ít nhất 1 ô trống trong hành trang.");
+        }
+    }
+
+    public void OpenHopQuaVGTCCDayVip(Player player, int itemUseId) {
+        if (InventoryService.gI().getCountEmptyBag(player) >= 1) {
+            Item itemUsed = InventoryService.gI().findItemBag(player, itemUseId);
+
+            if (itemUsed == null) {
+                Service.gI().sendThongBao(player, "Bạn không có vật phẩm cần sử dụng.");
+                return;
+            }
+
+            int[] itemIds = {1889, 1890, 1891, 1892, 1893, 1894};
+            int randomIndex = Util.nextInt(0, itemIds.length - 1);
+            short randomItemId = (short) itemIds[randomIndex];
+
+            Item newItem = ItemService.gI().createNewItem(randomItemId);
+            if (newItem == null || newItem.template == null) {
+                Service.gI().sendThongBao(player, "Không thể tạo vật phẩm thưởng.");
+                return;
+            }
+            RewardService.gI().initChiSoItem(newItem);
+
+            switch (randomItemId) {
+                case 1889:
+                    newItem.itemOptions.add(new ItemOption(50, 24));
+                    newItem.itemOptions.add(new ItemOption(77, 24));
+                    newItem.itemOptions.add(new ItemOption(103, 24));
+                    newItem.itemOptions.add(new ItemOption(210, 1));
+                    break;
+                case 1890:
+                    newItem.itemOptions.add(new ItemOption(50, 25));
+                    newItem.itemOptions.add(new ItemOption(77, 25));
+                    newItem.itemOptions.add(new ItemOption(103, 25));
+                    newItem.itemOptions.add(new ItemOption(210, 1));
+                    break;
+                case 1891:
+                    newItem.itemOptions.add(new ItemOption(50, 26));
+                    newItem.itemOptions.add(new ItemOption(77, 26));
+                    newItem.itemOptions.add(new ItemOption(103, 26));
+                    newItem.itemOptions.add(new ItemOption(210, 2));
+                    break;
+                case 1892:
+                    newItem.itemOptions.add(new ItemOption(50, 27));
+                    newItem.itemOptions.add(new ItemOption(77, 27));
+                    newItem.itemOptions.add(new ItemOption(103, 27));
+                    newItem.itemOptions.add(new ItemOption(210, 3));
+                    break;
+                case 1893:
+                    newItem.itemOptions.add(new ItemOption(50, 28));
+                    newItem.itemOptions.add(new ItemOption(77, 28));
+                    newItem.itemOptions.add(new ItemOption(103, 28));
+                    newItem.itemOptions.add(new ItemOption(210, 4));
+                    break;
+                case 1894:
+                    newItem.itemOptions.add(new ItemOption(50, 29));
+                    newItem.itemOptions.add(new ItemOption(77, 29));
+                    newItem.itemOptions.add(new ItemOption(103, 29));
+                    newItem.itemOptions.add(new ItemOption(210, 5));
+                    break;
+            }
+
+            int randomOption = Util.nextInt(1, 100);
+            if (randomOption <= 50) {
+                newItem.itemOptions.add(new ItemOption(93, 1));
+            } else {
+                newItem.itemOptions.add(new ItemOption(93, 3));
+            }
+
+            if (!InventoryService.gI().addItemBag(player, newItem)) {
+                Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống.");
+                return;
+            }
+            InventoryService.gI().subQuantityItemsBag(player, itemUsed, 1);
+            InventoryService.gI().sendItemBags(player);
+
+            Service.gI().sendThongBao(player,
+                    "Bạn đã nhận được " + newItem.template.name + "!");
+        } else {
+            Service.gI().sendThongBao(player,
+                    "Yêu cầu có ít nhất 1 ô trống trong hành trang.");
+        }
+    }
+
+    public void OpenCapsulecaitrangVIP(Player player, int itemUseId) {
+        if (InventoryService.gI().getCountEmptyBag(player) >= 1) {
+            Item itemUsed = InventoryService.gI().findItemBag(player, itemUseId);
+
+            if (itemUsed == null) {
+                Service.gI().sendThongBao(player, "Bạn không có vật phẩm cần sử dụng.");
+                return;
+            }
+
+            int[] itemIds = {1858, 1859, 1779, 860, 1309, 1567, 1201, 1684};
+            int randomIndex = Util.nextInt(0, itemIds.length - 1);
+            short randomItemId = (short) itemIds[randomIndex];
+
+            Item newItem = ItemService.gI().createNewItem(randomItemId);
+            if (newItem == null || newItem.template == null) {
+                Service.gI().sendThongBao(player, "Không thể tạo vật phẩm thưởng.");
+                return;
+            }
+            RewardService.gI().initChiSoItem(newItem);
+
+            switch (randomItemId) {
+                case 1858:
+                    newItem.itemOptions.add(new ItemOption(95, 14));
+                    newItem.itemOptions.add(new ItemOption(236, 100));
+                    newItem.itemOptions.add(new ItemOption(30, 0));
+                    break;
+                case 1859:
+                    newItem.itemOptions.add(new ItemOption(50, 24));
+                    newItem.itemOptions.add(new ItemOption(77, 23));
+                    newItem.itemOptions.add(new ItemOption(103, 29));
+                    newItem.itemOptions.add(new ItemOption(117, 21));
+                    newItem.itemOptions.add(new ItemOption(14, 7));
+                    newItem.itemOptions.add(new ItemOption(30, 0));
+                    break;
+                case 1779:
+                    newItem.itemOptions.add(new ItemOption(50, 24));
+                    newItem.itemOptions.add(new ItemOption(77, 23));
+                    newItem.itemOptions.add(new ItemOption(108, 23));
+                    newItem.itemOptions.add(new ItemOption(5, 12));
+                    newItem.itemOptions.add(new ItemOption(95, 10));
+                    newItem.itemOptions.add(new ItemOption(160, 30));
+                    newItem.itemOptions.add(new ItemOption(30, 0));
+                    break;
+                case 860:
+                    newItem.itemOptions.add(new ItemOption(50, 24));
+                    newItem.itemOptions.add(new ItemOption(117, 20));
+                    newItem.itemOptions.add(new ItemOption(114, 25));
+                    newItem.itemOptions.add(new ItemOption(77, 24));
+                    newItem.itemOptions.add(new ItemOption(154, 0));
+                    break;
+                case 1309:
+                    newItem.itemOptions.add(new ItemOption(50, 24));
+                    newItem.itemOptions.add(new ItemOption(77, 24));
+                    newItem.itemOptions.add(new ItemOption(103, 24));
+                    newItem.itemOptions.add(new ItemOption(117, 19));
+                    newItem.itemOptions.add(new ItemOption(30, 0));
+                    break;
+                case 1567:
+                    newItem.itemOptions.add(new ItemOption(50, 23));
+                    newItem.itemOptions.add(new ItemOption(77, 20));
+                    newItem.itemOptions.add(new ItemOption(103, 20));
+                    newItem.itemOptions.add(new ItemOption(5, 20));
+                    newItem.itemOptions.add(new ItemOption(27, 5));
+                    newItem.itemOptions.add(new ItemOption(117, 17));
+                    newItem.itemOptions.add(new ItemOption(30, 0));
+                    break;
+                case 1201:
+                    newItem.itemOptions.add(new ItemOption(50, 25));
+                    newItem.itemOptions.add(new ItemOption(77, 20));
+                    newItem.itemOptions.add(new ItemOption(103, 20));
+                    newItem.itemOptions.add(new ItemOption(101, 150));
+                    newItem.itemOptions.add(new ItemOption(30, 0));
+                    break;
+                case 1684:
+                    newItem.itemOptions.add(new ItemOption(50, 25));
+                    newItem.itemOptions.add(new ItemOption(14, 10));
+                    newItem.itemOptions.add(new ItemOption(95, 20));
+                    newItem.itemOptions.add(new ItemOption(117, 15));
+                    newItem.itemOptions.add(new ItemOption(100, 20));
+                    newItem.itemOptions.add(new ItemOption(30, 0));
+                    break;
+            }
+
+            if (!InventoryService.gI().addItemBag(player, newItem)) {
+                Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống.");
+                return;
+            }
+            InventoryService.gI().subQuantityItemsBag(player, itemUsed, 1);
+            InventoryService.gI().sendItemBags(player);
+
+            Service.gI().sendThongBao(player,
+                    "Bạn đã nhận được " + newItem.template.name + "!");
+
+            ChatGlobalService.gI().ThongBaoRoiDo(player,
+                    player.name + " vừa mở được " + newItem.template.name + " vĩnh viễn!");
+        } else {
+            Service.gI().sendThongBao(player,
+                    "Yêu cầu có ít nhất 1 ô trống trong hành trang.");
+        }
+    }
+
+    public void OpenHopQuaNgoiSaoTinhTu(Player player, int itemUseId) {
+        if (InventoryService.gI().getCountEmptyBag(player) >= 1) {
+            Item itemUsed = InventoryService.gI().findItemBag(player, itemUseId);
+
+            if (itemUsed == null) {
+                Service.gI().sendThongBao(player, "Bạn không có vật phẩm cần sử dụng.");
+                return;
+            }
+
+            short randomItemId;
+
+            if (Util.nextInt(1, 100) <= 10) {
+                randomItemId = 1901; // 10% ra viên 1901
+            } else {
+                int[] itemIds = {1852, 1749, 1751, 1452, 1383, 1381, 1385, 1436, 1453, 1902, 987, 1173};
+                randomItemId = (short) itemIds[Util.nextInt(0, itemIds.length - 1)];
+            }
+
+            Item newItem = ItemService.gI().createNewItem(randomItemId);
+            if (newItem == null || newItem.template == null) {
+                Service.gI().sendThongBao(player, "Không thể tạo vật phẩm thưởng.");
+                return;
+            }
+
+            if (randomItemId != 1901) {
+                RewardService.gI().initChiSoItem(newItem);
+            }
+
+            switch (randomItemId) {
+                case 1852:
+                    newItem.itemOptions.add(new ItemOption(50, 24));
+                    newItem.itemOptions.add(new ItemOption(77, 24));
+                    newItem.itemOptions.add(new ItemOption(103, 24));
+                    newItem.itemOptions.add(new ItemOption(117, 18));
+                    newItem.itemOptions.add(new ItemOption(106, 0));
+                    newItem.itemOptions.add(new ItemOption(154, 0));
+                    if (Util.nextInt(1, 100) <= 99) {
+                        newItem.itemOptions.add(new ItemOption(93, Util.nextInt(1, 15)));
+                    }
+                    break;
+                case 1749:
+                    newItem.itemOptions.add(new ItemOption(77, 20));
+                    newItem.itemOptions.add(new ItemOption(6, Util.nextInt(5000, 50000)));
+                    if (Util.nextInt(1, 100) <= 99) {
+                        newItem.itemOptions.add(new ItemOption(93, Util.nextInt(1, 15)));
+                    }
+                    break;
+                case 1751:
+                    newItem.itemOptions.add(new ItemOption(50, 30));
+                    newItem.itemOptions.add(new ItemOption(0, Util.nextInt(5000, 25000)));
+                    if (Util.nextInt(1, 100) <= 99) {
+                        newItem.itemOptions.add(new ItemOption(93, Util.nextInt(1, 15)));
+                    }
+                    break;
+                case 1452:
+                    newItem.itemOptions.add(new ItemOption(103, 40));
+                    newItem.itemOptions.add(new ItemOption(7, Util.nextInt(5000, 50000)));
+                    if (Util.nextInt(1, 100) <= 99) {
+                        newItem.itemOptions.add(new ItemOption(93, Util.nextInt(1, 15)));
+                    }
+                    break;
+                case 1383:
+                    newItem.itemOptions.add(new ItemOption(50, 22));
+                    newItem.itemOptions.add(new ItemOption(77, 23));
+                    newItem.itemOptions.add(new ItemOption(103, 22));
+                    newItem.itemOptions.add(new ItemOption(97, 10));
+                    newItem.itemOptions.add(new ItemOption(108, 10));
+                    newItem.itemOptions.add(new ItemOption(160, 25));
+                    if (Util.nextInt(1, 100) <= 70) {
+                        newItem.itemOptions.add(new ItemOption(93, Util.nextInt(1, 15)));
+                    }
+                    break;
+                case 1381:
+                    newItem.itemOptions.add(new ItemOption(50, 24));
+                    newItem.itemOptions.add(new ItemOption(77, 25));
+                    newItem.itemOptions.add(new ItemOption(103, 25));
+                    newItem.itemOptions.add(new ItemOption(106, 0));
+                    newItem.itemOptions.add(new ItemOption(95, 30));
+                    if (Util.nextInt(1, 100) <= 95) {
+                        newItem.itemOptions.add(new ItemOption(93, Util.nextInt(1, 15)));
+                    }
+                    break;
+                case 1385:
+                    newItem.itemOptions.add(new ItemOption(50, 24));
+                    newItem.itemOptions.add(new ItemOption(77, 23));
+                    newItem.itemOptions.add(new ItemOption(103, 23));
+                    newItem.itemOptions.add(new ItemOption(101, 25));
+                    if (Util.nextInt(1, 100) <= 70) {
+                        newItem.itemOptions.add(new ItemOption(93, Util.nextInt(1, 15)));
+                    }
+                    break;
+                case 1436:
+                    newItem.itemOptions.add(new ItemOption(50, Util.nextInt(15, 25)));
+                    newItem.itemOptions.add(new ItemOption(77, Util.nextInt(15, 30)));
+                    newItem.itemOptions.add(new ItemOption(103, Util.nextInt(15, 30)));
+                    newItem.itemOptions.add(new ItemOption(0, Util.nextInt(1000, 10000)));
+                    newItem.itemOptions.add(new ItemOption(106, 0));
+                    if (Util.nextInt(1, 100) <= 99) {
+                        newItem.itemOptions.add(new ItemOption(93, Util.nextInt(1, 15)));
+                    }
+                    break;
+                case 1453:
+                case 987:
+                case 1902:
+                case 1173:
+                    newItem.itemOptions.add(new ItemOption(30, 0));
+                    break;
+            }
+
+            if (!InventoryService.gI().addItemBag(player, newItem)) {
+                Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống.");
+                return;
+            }
+            InventoryService.gI().subQuantityItemsBag(player, itemUsed, 1);
+            player.point_sukien += 2;
+            server.Manager.isTopSukienChanged = true;
+            InventoryService.gI().sendItemBags(player);
+
+            Service.gI().sendThongBao(player,
+                    "Bạn đã nhận được " + newItem.template.name + "!");
+
+            boolean NoHSD = false;
+            for (Item.ItemOption opt : newItem.itemOptions) {
+                if (opt.optionTemplate != null && (opt.optionTemplate.id == 93 || opt.optionTemplate.id == 30)) {
+                    NoHSD = true;
+                    break;
+                }
+            }
+            // Chỉ thông báo toàn server khi không có option 93/30
+            if (!NoHSD) {
+                ChatGlobalService.gI().ThongBaoRoiDo(player,
+                        player.name + " vừa mở được "
+                        + newItem.template.name + " vĩnh viễn!");
+            }
+        } else {
+            Service.gI().sendThongBao(player,
+                    "Yêu cầu có ít nhất 1 ô trống trong hành trang.");
+        }
+    }
+
+    public void OpenRuongSPLVIP(Player player, int itemUseId) {
+        if (InventoryService.gI().getCountEmptyBag(player) >= 1) {
+            Item itemUsed = InventoryService.gI().findItemBag(player, itemUseId);
+
+            if (itemUsed == null) {
+                Service.gI().sendThongBao(player, "Bạn không có vật phẩm cần sử dụng.");
+                return;
+            }
+
+            int[] itemIds = {1416, 1417, 1418, 1419, 1420, 1421, 1422};
+            int randomIndex = Util.nextInt(0, itemIds.length - 1);
+            short randomItemId = (short) itemIds[randomIndex];
+
+            Item newItem = ItemService.gI().createNewItem(randomItemId);
+            if (newItem == null || newItem.template == null) {
+                Service.gI().sendThongBao(player, "Không thể tạo vật phẩm thưởng.");
+                return;
+            }
+            RewardService.gI().initChiSoItem(newItem);
+            switch (randomItemId) {
+                case 1416:
+                    newItem.itemOptions.add(new ItemOption(95, Util.nextInt(5, 10)));
+                    newItem.itemOptions.add(new ItemOption(30, 0));
+                    break;
+                case 1417:
+                    newItem.itemOptions.add(new ItemOption(96, Util.nextInt(5, 10)));
+                    newItem.itemOptions.add(new ItemOption(30, 0));
+                    break;
+                case 1418:
+                    newItem.itemOptions.add(new ItemOption(97, Util.nextInt(5, 10)));
+                    newItem.itemOptions.add(new ItemOption(30, 0));
+                    break;
+                case 1419:
+                    newItem.itemOptions.add(new ItemOption(98, Util.nextInt(5, 10)));
+                    newItem.itemOptions.add(new ItemOption(30, 0));
+                    break;
+                case 1420:
+                    newItem.itemOptions.add(new ItemOption(99, Util.nextInt(5, 10)));
+                    newItem.itemOptions.add(new ItemOption(30, 0));
+                    break;
+                case 1421:
+                    newItem.itemOptions.add(new ItemOption(100, Util.nextInt(5, 10)));
+                    newItem.itemOptions.add(new ItemOption(30, 0));
+                    break;
+                case 1422:
+                    newItem.itemOptions.add(new ItemOption(101, Util.nextInt(5, 10)));
+                    newItem.itemOptions.add(new ItemOption(30, 0));
+                    break;
+            }
+
+            if (!InventoryService.gI().addItemBag(player, newItem)) {
+                Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống.");
+                return;
+            }
+            InventoryService.gI().subQuantityItemsBag(player, itemUsed, 1);
+            InventoryService.gI().sendItemBags(player);
+
+            Service.gI().sendThongBao(player,
+                    "Bạn đã nhận được " + newItem.template.name + "!");
+        } else {
+            Service.gI().sendThongBao(player,
+                    "Yêu cầu có ít nhất 1 ô trống trong hành trang.");
+        }
+    }
+
+    public void OpenRuongMTS(Player player, int itemUseId) {
+        if (InventoryService.gI().getCountEmptyBag(player) >= 1) {
+            Item itemUsed = InventoryService.gI().findItemBag(player, itemUseId);
+
+            if (itemUsed == null) {
+                Service.gI().sendThongBao(player, "Bạn không có vật phẩm cần sử dụng.");
+                return;
+            }
+
+            int[] itemIds = {1066, 1067, 1068, 1069, 1070};
+            short randomItemId = (short) itemIds[Util.nextInt(0, itemIds.length - 1)];
+
+            Item newItem = ItemService.gI().createNewItem(randomItemId);
+            if (newItem == null || newItem.template == null) {
+                Service.gI().sendThongBao(player, "Không thể tạo vật phẩm thưởng.");
+                return;
+            }
+
+            if (!InventoryService.gI().addItemBag(player, newItem)) {
+                Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống.");
+                return;
+            }
+            InventoryService.gI().subQuantityItemsBag(player, itemUsed, 1);
+            InventoryService.gI().sendItemBags(player);
+
+            Service.gI().sendThongBao(player,
+                    "Bạn đã nhận được " + newItem.template.name + "!");
+        } else {
+            Service.gI().sendThongBao(player,
+                    "Yêu cầu có ít nhất 1 ô trống trong hành trang.");
+        }
+    }
+
+    public void OpenHopThienSu(Player player, int itemUseId) {
+        if (InventoryService.gI().getCountEmptyBag(player) >= 1) {
+            Item itemUsed = InventoryService.gI().findItemBag(player, itemUseId);
+
+            if (itemUsed == null) {
+                Service.gI().sendThongBao(player, "Bạn không có vật phẩm cần sử dụng.");
+                return;
+            }
+
+            int[] itemIds = {1071, 1072, 1073, 1074, 1075, 1076, 1077, 1078, 1079, 1080, 1081, 1082, 1083, 1084, 1085, 1086};
+            short randomItemId = (short) itemIds[Util.nextInt(0, itemIds.length - 1)];
+
+            Item newItem = ItemService.gI().createNewItem(randomItemId);
+            if (newItem == null || newItem.template == null) {
+                Service.gI().sendThongBao(player, "Không thể tạo vật phẩm thưởng.");
+                return;
+            }
+
+            if (!InventoryService.gI().addItemBag(player, newItem)) {
+                Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống.");
+                return;
+            }
+            InventoryService.gI().subQuantityItemsBag(player, itemUsed, 1);
+            InventoryService.gI().sendItemBags(player);
+
+            Service.gI().sendThongBao(player,
+                    "Bạn đã nhận được " + newItem.template.name + "!");
+        } else {
+            Service.gI().sendThongBao(player,
+                    "Yêu cầu có ít nhất 1 ô trống trong hành trang.");
         }
     }
 

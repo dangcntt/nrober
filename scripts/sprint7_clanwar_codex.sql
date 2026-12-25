@@ -210,7 +210,7 @@ CREATE TABLE IF NOT EXISTS `pvp_match_log` (
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS `codex_entry_template` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `entry_code` VARCHAR(48) NOT NULL COMMENT 'Ex: MOB_71, BOSS_970, COSTUME_1896, RADAR_828',
+  `entry_code` VARCHAR(48) NOT NULL COMMENT 'Ex: MOB_71, BOSS_970, COSTUME_1990, RADAR_828',
   `category` ENUM('MOB','BOSS','COSTUME','RADAR','MAP','ACHIEVEMENT') NOT NULL,
   `target_ref_id` INT NOT NULL DEFAULT -1 COMMENT 'mob/boss/item/map ID for auto-tracking',
   `title` VARCHAR(120) NOT NULL,
@@ -242,8 +242,8 @@ INSERT INTO `codex_entry_template` (`entry_code`,`category`,`target_ref_id`,`tit
   ('MOB_71_OCTOPUS','MOB',71,'Vua Bạch Tuộc','Hạ Vua Bạch Tuộc (Tháp Vô Tận / Sự kiện)',10,15,'[[77,1]]','RARE',0),
   ('MOB_77_BEAR','MOB',77,'Gấu Tướng Cướp','Hạ Gấu Tướng Cướp',10,15,'[[103,1]]','RARE',0),
   ('BOSS_TOWER_100','BOSS',-979,'Chinh Phục Tầng 100','Hạ Boss tầng 100 Tháp Vô Tận',1,100,'[[50,2]]','LEGENDARY',0),
-  ('COSTUME_1896_GOHAN','COSTUME',1896,'CT Future Gohan SSJ2','Sở hữu cải trang Future Gohan SSJ2 (1896)',1,50,'[[50,1]]','EPIC',0),
-  ('COSTUME_1897_VEGETA','COSTUME',1897,'CT Vegeta Giáp Đen','Sở hữu cải trang Vegeta Giáp Đen (1897)',1,50,'[[77,1]]','EPIC',0)
+  ('COSTUME_1990_GOHAN','COSTUME',1990,'CT Future Gohan SSJ2','Sở hữu cải trang Future Gohan SSJ2 (1990)',1,50,'[[50,1]]','EPIC',0),
+  ('COSTUME_1991_VEGETA','COSTUME',1991,'CT Vegeta Giáp Đen','Sở hữu cải trang Vegeta Giáp Đen (1991)',1,50,'[[77,1]]','EPIC',0)
 ON DUPLICATE KEY UPDATE
   `title` = VALUES(`title`),
   `description` = VALUES(`description`),

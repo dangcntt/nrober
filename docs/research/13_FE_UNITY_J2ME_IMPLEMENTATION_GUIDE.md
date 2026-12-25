@@ -12,7 +12,7 @@
 | Hạng mục | Unity `e4b0f75c3` | J2ME `6a6a2bf6b` | Ghi chú kiểm chứng (đồng bộ `main @ a74fd1d6f`) |
 |---|---|---|---|
 | `readUnsignedByte()` mob/npc/map | ✅ (`f21f3f3a6`) | ✅ (`6a6a2bf6b`) | Trần BE **`DataGame.java` = `<= 255`** (`writeByte`) |
-| `Option 255` Afterimage (`0/1/2/3`) | ✅ (`8a28795f0+`) | Không (skip để tiết kiệm RAM) | Tự hoạt động ngay trên `1896–1897` & cải trang rơi Boss |
+| `Option 255` Afterimage (`0/1/2/3`) | ✅ (`8a28795f0+`) | Không (skip để tiết kiệm RAM) | Tự hoạt động ngay trên `1990–1991` (remapped từ `1896–1897`) & cải trang rơi Boss |
 | `Option 72 == 10` viền phát sáng `+10` | ✅ (`120d7d326`) | Màu mặc định | Đá `+10` = item `1960` (`FEATURE_UPGRADE_PLUS_10`) |
 | `data_badges` `msg 24 sub 2` | ✅ (`1bb63428b`) | ✅ cơ bản | ✅ **BE ĐÃ vá `Whis.java:35`: `217 → 230` (`ee0d9fd0c`)** |
 | `tile_map_data/{193,195,196}` trên `New/` | ✅ | ✅ | ✅ **BE ĐÃ đồng bộ SHA-256 trùng khớp (`ee0d9fd0c`)** |
@@ -141,7 +141,7 @@ Bang Chiến|Clan War
 | **`2`** | C→S | — | `[UTF newUrl]` *(admin-only, max 200 chars)* |
 | **`3`** | C→S / S→C | — | S→C: `[short count<=100] × {[UTF bossName][UTF mapName][short mapId][byte zoneId (-1 nếu !isAdmin)]}` |
 | **`4`** | C→S | `0x01` (`bit0`) | *(LIVE BE `Controller.java:721-731` + `ServerManager.java:404`, sau `FEATURE_CMD120_EXT`)* *(optional)* `[int capBits]` — BE tự bật bit `0x01` và trả snapshot Oxy ngay |
-| **`4`** | S→C | `0x01` (`bit0`) | `[byte ver=1][bool active][byte oxyPct 0..100][int buffTtlSec][byte flags]` *(f0=safe `y<=384`, f1=ngạt, f2=buff `1898`)* |
+| **`4`** | S→C | `0x01` (`bit0`) | `[byte ver=1][bool active][byte oxyPct 0..100][int buffTtlSec][byte flags]` *(f0=safe `y<=384`, f1=ngạt, f2=buff `1993`)* |
 | **`5`** | C→S | `0x02` (`bit1`) | *(LIVE BE `ServerManager.java:436`)* *(optional)* `[int capBits]` — BE tự bật bit `0x02` và trả snapshot BP/Quest ngay |
 | **`5`** | S→C | `0x02` (`bit1`) | `[byte ver=1][byte eventType (0=snap,1=toast,2=badge)][short claimableTotal][short bpUnclaimed][short dailyUnclaimed][short bpLevel][int bpXp][int bpXpNext][bool vipActive][UTF title][UTF body][short iconId]` |
 | **`6`** | C→S | `0x04` (`bit2`) | *(LIVE BE `ServerManager.java:452`)* *(optional)* `[int capBits]` — BE tự bật bit `0x04` và trả snapshot Tower ngay |
@@ -262,7 +262,7 @@ public static class Cmd120ExtHandler
         }
     }
 
-    // --- sub 4: Live Oxy HUD Map 197 + Item 1898 TTL ---
+    // --- sub 4: Live Oxy HUD Map 197 + Item 1993 TTL ---
     private static void ReadOxyHud(myReader r)
     {
         if (r.available() < 8) { DrainRemaining(r); return; } // 1+1+1+4+1 = 8B
@@ -641,7 +641,7 @@ public static void EnqueueToast(string title, string body, short iconId, int dur
   - `type 1` (**body**) → **`17`** phần tử
   - `type 2` (**leg**) → **`14`** phần tử
   - `type 3` (**other/accessory**) → **`2`** phần tử
-- [ ] Nếu thiếu, `[PART GUARD]` tự đệm icon rỗng `2955` (`dx=0, dy=0`); nếu thừa sẽ bị cắt cụt (gây lệch sprite!). Sau khi thêm `part`, kiểm tra log server không xuất hiện `[PART GUARD]`, và không đụng `part 2166–2171` (`1896–1897` Sprint 5).
+- [ ] Nếu thiếu, `[PART GUARD]` tự đệm icon rỗng `2955` (`dx=0, dy=0`); nếu thừa sẽ bị cắt cụt (gây lệch sprite!). Sau khi thêm `part`, kiểm tra log server không xuất hiện `[PART GUARD]`, và không đụng `part 2166–2171` (`1990–1991` Sprint 5, remapped từ `1896–1897`). *(Lưu ý: `1896–1904` là item live VPS — `1896–1898` Hộp VIP Day, `1899` Ngôi sao tinh tú, `1900` Ghost Rider, `1901` Capsule CT VIP, `1902` Hộp Quà Thiên Sứ, `1903` Thỏi Vàng NRJ, `1904` Giáp cấp 6; S6 `1901–1904` đã chuyển sang `1994–1997`.)*
 
 ### 4.3 Kiểm Tra An Toàn `DataEffect_*` (`data/effdata/` + `New/data/effect/x1 & x4`)
 - [ ] Mọi danh hiệu/aura mới **bắt buộc tồn tại đồng thời** `data/effdata/DataEffect_<id>` **AND** `New/data/effect/x1/ImgEffect_<id>.png` **AND** `New/data/effect/x4/ImgEffect_<id>.png`.
@@ -663,7 +663,7 @@ public static void EnqueueToast(string title, string body, short iconId, int dur
   - Chỉ bật test `186–188` sau khi có đủ `tile_map_data/{186..188}` & `item_bg_map_data/{186..188}`.
 - [ ] **Smoke test tương thích ngược `cmd 120`:**
   1. Chạy **Client cũ (`e4b0f75c3` / `6a6a2bf6b`, `capBits=0`)** → vào Map `197`, mở BP, chạy `60s`: xác nhận **0 gói `sub 4/5/6/7` gửi xuống**, `0` exception socket, `Player.log` `0` lỗi.
-  2. Chạy **Client mới (`capBits = 0x0F`)** → xác nhận `sub 4` khớp % Oxy & `buffTtlSec` khi dùng bình `1898` và khi bay `y <= 384`; `sub 5` hiện đúng badge/toast; `sub 6` đếm ngược đúng `240s` ở tầng Boss Tháp; `sub 7` trả lời đúng HMAC trong `10s`.
+  2. Chạy **Client mới (`capBits = 0x0F`)** → xác nhận `sub 4` khớp % Oxy & `buffTtlSec` khi dùng bình `1993` và khi bay `y <= 384`; `sub 5` hiện đúng badge/toast; `sub 6` đếm ngược đúng `240s` ở tầng Boss Tháp; `sub 7` trả lời đúng HMAC trong `10s`.
   3. Kiểm tra xóa RMS cache (`NRitem*`, `NRdataVersion`, `x*Small*`) rồi đăng nhập lại từ đầu → không dính retry loop `8883` hay màn đen `GameCanvas.loadBG`.
 
 ### 4.6 Guard RAM Thấp Cho J2ME (`TraThuTuoiTho.jar` `1,852.2 KB`)

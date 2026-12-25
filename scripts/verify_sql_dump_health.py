@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 SPRINT5_DRIFT_IDS = (
-    list(range(1896, 1899))
+    [1990, 1991, 1993]
     + list(range(1930, 1933))
     + list(range(1940, 1960))
 )
@@ -419,7 +419,7 @@ def check_item_template_sprint5_drift(lines: list[str]) -> CheckResult:
         name="item_template_sprint5_drift",
         status=status,
         summary=(
-            f"Checked {len(SPRINT5_DRIFT_IDS)} Sprint 5 item IDs (1896-1898,1930-1932,1940-1959): "
+            f"Checked {len(SPRINT5_DRIFT_IDS)} Sprint 5 item IDs (1990,1991,1993,1930-1932,1940-1959): "
             f"{len(blanks)} blank (name='' or icon_id=0), {len(missing)} missing"
         ),
         errors=errors,

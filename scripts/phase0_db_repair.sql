@@ -14,7 +14,7 @@
 --   2. Repair `sql/nro_dev_latest.sql` dump corruption FIRST if importing from
 --      scratch (see Section 5 Manual Dump-Repair Checklist below).
 --   3. Re-apply `scripts/sprint5_expansion_all.sql` (Sections 3–5) to restore
---      26 blank Sprint 5 `item_template` rows (1896–1898, 1930–1932, 1940–1959).
+--      26 blank Sprint 5 `item_template` rows (1990, 1991, 1993, 1930–1932, 1940–1959).
 -- SOURCES (Disk-Verified):
 --   - docs/research/19_FULL_DB_MAP_SHOP_SKILL_DATA_AUDIT.md
 --   - docs/research/12_NEWBIE_ONBOARDING_QUEST_FUNNEL_SPEC.md
@@ -263,7 +263,7 @@ ON DUPLICATE KEY UPDATE
 -- [ ] CHECKLIST 3 — `scripts/sprint5_expansion_all.sql` §3–§5 RE-APPLY
 --     Problem : All 26 Sprint 5 `item_template` rows are currently BLANK
 --               (`TYPE=75, NAME='', icon_id=0`) in `sql/nro_dev_latest.sql`:
---                 - 1896–1898 (3 rows: map 197 / Bình Oxy Ma Giới)
+--                 - 1990, 1991, 1993 (3 rows: S5 CT/Bình Oxy Ma Giới; live VPS 1896–1904 untouched)
 --                 - 1930–1932 (3 rows: Bông Tai Porata cấp 4 / BT4)
 --                 - 1940–1959 (20 rows: Set Đại Thiên Sứ / ĐTS)
 --     Manual action:
@@ -271,7 +271,7 @@ ON DUPLICATE KEY UPDATE
 --          to restore the 26 items, Chi Chi shop entry (`tab_id=58`), and maps 195/196.
 --          (Skip re-inserting #124 if already restored in Checklist 2.)
 --       2. Copy `data/map/tile_map_data/{193,195,196}` into `New/data/map/tile_map_data/`.
---       3. Confirm `item_template` 1896–1898, 1930–1932, 1940–1959 now have non-empty `NAME`.
+--       3. Confirm `item_template` 1990, 1991, 1993, 1930–1932, 1940–1959 now have non-empty `NAME`.
 --
 -- [ ] CHECKLIST 4 — COMPANION NON-SQL P0 HOTFIXES (REQUIRED BEFORE GO-LIVE)
 --     - `ShopService.java`: line 519 (`ruby < ruby`), line 987 (`case 77` deduct gem),

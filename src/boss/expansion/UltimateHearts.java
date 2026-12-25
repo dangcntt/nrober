@@ -110,7 +110,7 @@ public class UltimateHearts extends Boss {
         if (roll <= 5) rareDrop = "CT Ultimate Hearts (VV)";
         else if (roll <= 20) rareDrop = "CT Ultimate Hearts (7d)";
         else if (Util.isTrue(8, 100)) {
-            dropCostume(1896, x - 45, y, ownerId, true);
+            dropCostume(1990, x - 45, y, ownerId, true);
             rareDrop = "CT Future Gohan SSJ2 (7d)";
         }
         BossEndgameLogDAO.logKill(plKill, BossID.ULTIMATE_HEARTS, "Ultimate Hearts", 193, rareDrop);

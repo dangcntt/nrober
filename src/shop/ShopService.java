@@ -38,6 +38,7 @@ import utils.TimeUtil;
 public class ShopService {
 
     public static final long GOLD_PER_THOI_VANG = 37_000_000L;
+    public static final long GOLD_PER_THOI_VANG_NRJ = 195_000_000L;
 
     private static final byte COST_GOLD = 0;
     private static final byte COST_GEM = 1;
@@ -1030,11 +1031,18 @@ public class ShopService {
             long unitCost;
             if (item.template.id == 457) {
                 if (quantity >= 1) {
-                    Input.gI().createFormBanSLL(pl);
+                    Input.gI().createFormBanSLL(pl, 457);
                     return;
                 }
                 quantity = 1;
                 unitCost = GOLD_PER_THOI_VANG;
+            } else if (item.template.id == 1903) {
+                if (quantity >= 1) {
+                    Input.gI().createFormBanSLL(pl, 1903);
+                    return;
+                }
+                quantity = 1;
+                unitCost = GOLD_PER_THOI_VANG_NRJ;
             } else {
                 unitCost = Math.max(1L, item.template.gold / 4L);
             }
@@ -1084,6 +1092,9 @@ public class ShopService {
             if (item.template.id == 457) {
                 quantity = 1;
                 unitCost = GOLD_PER_THOI_VANG;
+            } else if (item.template.id == 1903) {
+                quantity = 1;
+                unitCost = GOLD_PER_THOI_VANG_NRJ;
             } else {
                 unitCost = Math.max(1L, item.template.gold / 4L);
             }
@@ -1099,7 +1110,7 @@ public class ShopService {
                     + " thu được " + Util.numberToMoney(cost) + " vàng");
 
             //Add vật phẩm đã bán
-            if (item.template.id != 457) {
+            if (item.template.id != 457 && item.template.id != 1903) {
                 BuyBackService.gI().addItem(pl, item);
             }
             if (where == 0) {

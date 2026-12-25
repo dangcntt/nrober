@@ -131,6 +131,11 @@ public class Item {
         return template.id;
     }
 
+    public boolean isItemTemplateToPet() {
+        return this.template != null && (this.template.id == 547 || this.template.id == 548 || this.template.id == 932 || this.template.id == 1302 || this.template.id == 1371
+                || this.template.id == 1380 || this.template.id == 1381 || this.template.id == 1436);
+    }
+
     public byte getType() {
         return template.type;
     }

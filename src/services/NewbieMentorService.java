@@ -56,10 +56,10 @@ public final class NewbieMentorService {
     public static final int ITEM_MANH_HUY_DIET = 1909;
     public static final int ITEM_VE_VONG_QUAY = 1906;
     public static final int ITEM_VE_DOI_NOI_TAI = 1913;
-    public static final int ITEM_BINH_OXY = 1898;
+    public static final int ITEM_BINH_OXY = 1993;
     public static final int ITEM_BUA_TRI_TUE = 213;
     public static final int ITEM_GOI_DAU_7 = 299;
-    public static final int ITEM_RUONG_BP_1 = 1901;
+    public static final int ITEM_RUONG_BP_1 = 1994;
     public static final int ITEM_XU_THAP = 1911;
 
     public static final int BADGE_TAN_THU_KIEN_TAO = 35;

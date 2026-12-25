@@ -48,6 +48,7 @@ import utils.Util;
 public class Input {
 
     private static final Map<Integer, Object> PLAYER_ID_OBJECT = new HashMap<>();
+    private static final Map<Long, Integer> PLAYER_BANSLL_ITEM = new java.util.concurrent.ConcurrentHashMap<>();
 
     public static final int CHANGE_PASSWORD = 500;
     public static final int GIFT_CODE = 501;
@@ -671,29 +672,36 @@ public class Input {
                         Service.gI().sendThongBao(player, "Số lượng trong khoảng 1 tới 1000");
                         return;
                     }
-                    long cost = (long) sltv * ShopService.GOLD_PER_THOI_VANG;
-                    Item ThoiVang = InventoryService.gI().findItemBag(player, 457);
-                    if (ThoiVang != null) {
-                        if (ThoiVang.quantity < sltv) {
-                            Service.gI().sendThongBao(player, "Bạn chỉ có " + ThoiVang.quantity + " Thỏi vàng");
+                    Integer selectedItemId = PLAYER_BANSLL_ITEM.remove(player.id);
+                    int targetId = (selectedItemId != null && selectedItemId == 1903) ? 1903 : 457;
+                    long unitCost = (targetId == 1903) ? ShopService.GOLD_PER_THOI_VANG_NRJ : ShopService.GOLD_PER_THOI_VANG;
+                    String label = (targetId == 1903) ? "Thỏi vàng NRJ" : "Thỏi vàng";
+                    long cost = (long) sltv * unitCost;
+                    Item itemBan = InventoryService.gI().findItemBag(player, targetId);
+                    if (itemBan != null) {
+                        if (itemBan.quantity < sltv) {
+                            Service.gI().sendThongBao(player, "Bạn chỉ có " + itemBan.quantity + " " + label);
                         } else {
-                            if (player.inventory.gold + cost > Inventory.LIMIT_GOLD) {
-                                int slban = (int) ((Inventory.LIMIT_GOLD - player.inventory.gold) / ShopService.GOLD_PER_THOI_VANG);
+                            long maxAddGold = Inventory.LIMIT_GOLD - player.inventory.gold;
+                            if (maxAddGold < cost) {
+                                int slban = (int) (Math.max(0L, maxAddGold) / unitCost);
                                 if (slban < 1) {
                                     Service.gI().sendThongBao(player, "Vàng sau khi bán vượt quá giới hạn");
                                 } else if (slban < 2) {
-                                    Service.gI().sendThongBao(player, "Bạn chỉ có thể bán 1 Thỏi vàng");
+                                    Service.gI().sendThongBao(player, "Bạn chỉ có thể bán 1 " + label);
                                 } else {
                                     Service.gI().sendThongBao(player, "Số lượng trong khoảng 1 tới " + slban);
                                 }
                             } else {
-                                InventoryService.gI().subQuantityItemsBag(player, ThoiVang, sltv);
+                                InventoryService.gI().subQuantityItemsBag(player, itemBan, sltv);
                                 InventoryService.gI().sendItemBags(player);
                                 player.inventory.gold += cost;
                                 Service.gI().sendMoney(player);
-                                Service.gI().sendThongBao(player, "Đã bán " + sltv + " Thỏi vàng thu được " + Util.numberToMoney(cost) + " vàng");
+                                Service.gI().sendThongBao(player, "Đã bán " + sltv + " " + label + " thu được " + Util.numberToMoney(cost) + " vàng");
                             }
                         }
+                    } else {
+                        Service.gI().sendThongBao(player, "Bạn không có " + label + " để bán");
                     }
                 }
                 case TANG_NGOC_HONG -> {
@@ -894,7 +902,14 @@ public class Input {
     }
 
     public void createFormBanSLL(Player pl) {
-        createForm(pl, BANSLL, "Bạn muốn bán bao nhiêu [Thỏi vàng] ?", new SubInput("Số lượng", NUMERIC));
+        createFormBanSLL(pl, 457);
+    }
+
+    public void createFormBanSLL(Player pl, int itemId) {
+        int targetId = (itemId == 1903) ? 1903 : 457;
+        PLAYER_BANSLL_ITEM.put(pl.id, targetId);
+        String label = (targetId == 1903) ? "Thỏi vàng NRJ" : "Thỏi vàng";
+        createForm(pl, BANSLL, "Bạn muốn bán bao nhiêu [" + label + "] ?", new SubInput("Số lượng", NUMERIC));
     }
 
     public void createFormGiaiTanBangHoi(Player pl) {
