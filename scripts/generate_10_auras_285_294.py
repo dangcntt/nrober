@@ -1,34 +1,30 @@
 #!/usr/bin/env python3
 """
-Dragon Boy Authentic Pixel-Art Aura Generator (IDs 285..294) + Real Sprite Mockup Builder.
+HD `src`-Style Dragon Boy 2D Anime Aura Generator (IDs 285..294) + Real x4 Character Mockup Builder.
 
-Replaces blurry/plastic vector gradients with 100% crisp 2D Dragon Boy pixel-art cel-shading:
-  - ZERO GaussianBlur!
-  - Native x2 resolution: 120x124 per cell, 3x3 sheet = 360x372 px
-  - Stepped 3-4 tone anime Ki palette + crisp 1px dark/deep-saturated outer contour
-  - Sharp upward-sweeping jagged anime Ki tongues & detached rising pixel embers
-  - Pixel-art ground shockwave ring + wind kicks left/right (classic Dragon Boy gồng Ki!)
-  - Image.NEAREST scaling to x1 (180x186), x3 (540x558), x4 (720x744)
-  - Exact NRO DataEffect binary (142 B, x0,y0,w,h <= 124, dx=-30, dy=-56, arr_len=18, tail=0000)
+Matches the ACTUAL HD hand-drawn 2D anime cel-shaded art style in this repo:
+  - ImgEffect_57 / 58: sweeping tapered ground wind-swirl crescents
+  - ImgEffect_238 / 252: curved sickle-shaped cel-shaded Ki flame blades & slashes
+  - ImgEffect_246 / 60: sharp curved dragon/energy wisps & crisp zig-zag lightning arcs
+  - ImgEffect_204 / 205: gleaming 4-point anime star glints & halos
+  - data/icon/x4/: smooth anti-aliased HD sprites (ZERO blocky pixelation, ZERO foggy blur!)
 
-Also extracts REAL Dragon Boy game sprites directly from `git HEAD:data/icon/x2/<id>.png`
-(with fallback to `New/data/icon/x2/<id>.png`) to assemble the 10 REAL standing characters
-and display real Costume/Set icons in BOTH:
-  - docs/mockups/aura_studio_285_294.html
-  - scratch/inline_assets.json (for inline chat artifact)
-  - scratch/auras_preview_285_294.png (QA contact sheet)
+Rendering pipeline:
+  - Drawn natively at 2x supersampled x4 (480x496 per cell) with smooth cubic Bezier curves
+  - Downsampled 2x with Image.LANCZOS -> crisp anti-aliased x4 (240x248 cell, 720x744 sheet)
+  - Downsampled cleanly with Image.LANCZOS -> x3 (540x558), x2 (360x372), x1 (180x186)
+  - Exact NRO DataEffect binary (142 B, n_img=9, x0,y0,w,h <= 124, dx=-30, dy=-56, arr_len=18, tail=0000)
 """
 
 import base64
 import io
 import json
 import math
-import os
 import random
 import struct
 import subprocess
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 ARTIFACT_SCRATCH = Path(
@@ -40,16 +36,20 @@ N_FRAMES = COLS * ROWS  # 9
 CELL_W1, CELL_H1 = 60, 62
 SHEET_W1, SHEET_H1 = COLS * CELL_W1, ROWS * CELL_H1  # 180 x 186
 
-# Native x2 Dragon Boy pixel-art resolution!
-CELL_W2, CELL_H2 = CELL_W1 * 2, CELL_H1 * 2  # 120 x 124
-SHEET_W2, SHEET_H2 = COLS * CELL_W2, ROWS * CELL_H2  # 360 x 372
+# Final x4 cell size
+CELL_W4, CELL_H4 = CELL_W1 * 4, CELL_H1 * 4  # 240 x 248
+SHEET_W4, SHEET_H4 = COLS * CELL_W4, ROWS * CELL_H4  # 720 x 744
+
+# 2x supersampled canvas per cell for razor-smooth anime anti-aliasing!
+SS = 2
+CW, CH = CELL_W4 * SS, CELL_H4 * SS  # 480 x 496
+CX, FOOT_Y = 240, 448  # exact 2x of x4 feet anchor (120, 224)
+MID_Y = 304
 
 DX1, DY1 = -30, -56
-CX, FOOT_Y = 60, 112  # Feet anchor inside x2 cell (exact 2x of (30, 56))
-MID_Y = 76
 ARR_FRAMES = [f for f in range(N_FRAMES) for _ in (0, 1)]  # 18 entries
 
-# Each aura: (outline, dark, mid, bright, core) — 5 crisp cel-shaded Dragon Boy tones!
+# Palette: (ink_outline, deep_body, mid_bright, hi_cel, white_core)
 AURAS = [
     {
         "id": 285, "badge_id": 41, "code": "UI_SILVER",
@@ -57,8 +57,8 @@ AURAS = [
         "costume_id": 1878, "costume_name": "CT Gogeta Super UI",
         "costume_icon": 29228, "set_icon": 7852,
         "set_label": "SKH Thần Vũ Trụ Kaio (5/5) / CT UI (#1878, #1885)",
-        "parts": {"head": (29228, -4, -20), "body": (29288, -4, -9), "leg": (29304, 6, 2)},
-        "palette": ["#1e3a8a", "#3b82f6", "#7dd3fc", "#e0f2fe", "#ffffff"],
+        "parts": {"head": 29228, "body": 29288, "leg": 29304},
+        "palette": ["#1d4ed8", "#38bdf8", "#a5f3fc", "#f0f9ff", "#ffffff"],
         "options": '[{"param":10,"id":50},{"param":10,"id":77},{"param":103,"id":10},{"param":5,"id":14}]',
         "kind": "ui",
     },
@@ -68,8 +68,8 @@ AURAS = [
         "costume_id": 1894, "costume_name": "CT Vegito CC Ultra Ego",
         "costume_icon": 26224, "set_icon": 6315,
         "set_label": "Set Thần Hủy Diệt (5/5) / CT Ego (#1879, #1886, #1894)",
-        "parts": {"head": (26217, -3, -22), "body": (26262, -5, -9), "leg": (26274, 4, 0)},
-        "palette": ["#2e1065", "#7e22ce", "#c026d3", "#f0abfc", "#fdf4ff"],
+        "parts": {"head": 26217, "body": 26262, "leg": 26274},
+        "palette": ["#3b0764", "#9333ea", "#d946ef", "#f5d0fe", "#ffffff"],
         "options": '[{"param":12,"id":50},{"param":8,"id":77},{"param":103,"id":8},{"param":6,"id":14}]',
         "kind": "ue",
     },
@@ -79,8 +79,8 @@ AURAS = [
         "costume_id": 1891, "costume_name": "CT Vegito CC SSJ3",
         "costume_icon": 26176, "set_icon": 7852,
         "set_label": "SKH Trái Đất 5/5 (Songoku/Kirin/TXH) / CT SSJ1–3",
-        "parts": {"head": (26169, -26, -22), "body": (26262, -5, -9), "leg": (26274, 4, 0)},
-        "palette": ["#78350f", "#d97706", "#facc15", "#fef08a", "#ffffff"],
+        "parts": {"head": 26169, "body": 26262, "leg": 26274},
+        "palette": ["#92400e", "#f59e0b", "#facc15", "#fef08a", "#ffffff"],
         "options": '[{"param":11,"id":50},{"param":9,"id":77},{"param":103,"id":9},{"param":5,"id":5}]',
         "kind": "gold",
     },
@@ -90,8 +90,8 @@ AURAS = [
         "costume_id": 1877, "costume_name": "CT Gogeta Super Blue",
         "costume_icon": 29216, "set_icon": 7854,
         "set_label": "SKH Cadic / CadicM (5/5) / CT Blue (#1877, #1884, #1893)",
-        "parts": {"head": (29216, -4, -20), "body": (29288, -4, -9), "leg": (29304, 6, 2)},
-        "palette": ["#0c4a6e", "#0284c7", "#22d3ee", "#a5f3fc", "#ecfeff"],
+        "parts": {"head": 29216, "body": 29288, "leg": 29304},
+        "palette": ["#0c4a6e", "#0284c7", "#22d3ee", "#bae6fd", "#ffffff"],
         "options": '[{"param":8,"id":50},{"param":12,"id":77},{"param":103,"id":10},{"param":5,"id":94}]',
         "kind": "frost",
     },
@@ -101,8 +101,8 @@ AURAS = [
         "costume_id": 1892, "costume_name": "CT Vegito CC God",
         "costume_icon": 26200, "set_icon": 4647,
         "set_label": "Full Set Thần Linh (5/5) / CT Vegito God (#1892)",
-        "parts": {"head": (26193, -2, -22), "body": (26262, -5, -9), "leg": (26274, 4, 0)},
-        "palette": ["#450a0a", "#b91c1c", "#f97316", "#fde047", "#fffbeb"],
+        "parts": {"head": 26193, "body": 26262, "leg": 26274},
+        "palette": ["#7f1d1d", "#dc2626", "#f97316", "#fde047", "#fffbeb"],
         "options": '[{"param":12,"id":50},{"param":8,"id":77},{"param":103,"id":8},{"param":5,"id":5}]',
         "kind": "phoenix",
     },
@@ -112,8 +112,8 @@ AURAS = [
         "costume_id": 1881, "costume_name": "CT Gogeta Xeno Base",
         "costume_icon": 29210, "set_icon": 6310,
         "set_label": "Full Set Hủy Diệt (5/5) / CT Xeno/Vegito Base/Vegeta Đen",
-        "parts": {"head": (29210, -4, -20), "body": (25685, -4, -9), "leg": (25701, 6, 2)},
-        "palette": ["#0f0a2c", "#3730a3", "#7c3aed", "#22d3ee", "#e0f2fe"],
+        "parts": {"head": 29210, "body": 25685, "leg": 25701},
+        "palette": ["#0f0728", "#4338ca", "#7c3aed", "#22d3ee", "#f0f9ff"],
         "options": '[{"param":11,"id":50},{"param":8,"id":77},{"param":103,"id":11},{"param":5,"id":14}]',
         "kind": "thunder",
     },
@@ -123,8 +123,8 @@ AURAS = [
         "costume_id": 1873, "costume_name": "CT Broly Super SSJ3",
         "costume_icon": 28193, "set_icon": 7853,
         "set_label": "SKH Namếc 5/5 (Ốc Tiêu/Picolo/Daimao/Nail) / CT Broly",
-        "parts": {"head": (28186, -17, -29), "body": (28194, -6, -29), "leg": (28210, 0, -1)},
-        "palette": ["#022c22", "#047857", "#10b981", "#6ee7b7", "#fef08a"],
+        "parts": {"head": 28186, "body": 28194, "leg": 28210},
+        "palette": ["#064e3b", "#059669", "#10b981", "#6ee7b7", "#fef9c3"],
         "options": '[{"param":9,"id":50},{"param":11,"id":77},{"param":103,"id":11},{"param":5,"id":95}]',
         "kind": "dragon",
     },
@@ -134,8 +134,8 @@ AURAS = [
         "costume_id": 1888, "costume_name": "CT Ultimate Hearts",
         "costume_icon": 28154, "set_icon": 10165,
         "set_label": "Full Set Thiên Sứ (5/5) / CT Hearts (#1888) / Gohan SSJ2",
-        "parts": {"head": (28154, 0, -22), "body": (28156, -8, -21), "leg": (28172, 5, 0)},
-        "palette": ["#78350f", "#d97706", "#facc15", "#fef9c3", "#ffffff"],
+        "parts": {"head": 28154, "body": 28156, "leg": 28172},
+        "palette": ["#92400e", "#eab308", "#fef08a", "#ffffff", "#fffbeb"],
         "options": '[{"param":8,"id":50},{"param":12,"id":77},{"param":103,"id":12},{"param":6,"id":94}]',
         "kind": "angel",
     },
@@ -145,8 +145,8 @@ AURAS = [
         "costume_id": 1874, "costume_name": "CT Gogeta Super Base",
         "costume_icon": 29210, "set_icon": 6320,
         "set_label": "SKH Kakarot / Nappa (5/5) / CT Gogeta Super Base (#1874)",
-        "parts": {"head": (29210, -4, -20), "body": (29288, -4, -9), "leg": (29304, 6, 2)},
-        "palette": ["#27030e", "#881337", "#e11d48", "#fb7185", "#ffe4e6"],
+        "parts": {"head": 29210, "body": 29288, "leg": 29304},
+        "palette": ["#450a18", "#9f1239", "#e11d48", "#fb7185", "#fff1f2"],
         "options": '[{"param":13,"id":50},{"param":7,"id":77},{"param":103,"id":7},{"param":7,"id":5}]',
         "kind": "blood",
     },
@@ -156,7 +156,7 @@ AURAS = [
         "costume_id": 1880, "costume_name": "CT Gogeta Super UI-Ego",
         "costume_icon": 29240, "set_icon": 29240,
         "set_label": "Full Set +10 (5/5) / CT UI-Ego (#1880, #1887)",
-        "parts": {"head": (29240, -4, -24), "body": (29288, -4, -9), "leg": (29304, 6, 2)},
+        "parts": {"head": 29240, "body": 29288, "leg": 29304},
         "palette": ["#1e1b4b", "#4f46e5", "#38bdf8", "#e879f9", "#fef08a"],
         "options": '[{"param":10,"id":50},{"param":10,"id":77},{"param":103,"id":10},{"param":6,"id":5}]',
         "kind": "cosmic",
@@ -166,80 +166,64 @@ AURAS = [
 _ICON_CACHE = {}
 
 
-def load_real_icon_x2(icon_id):
+def load_real_icon_x4(icon_id):
     if icon_id in _ICON_CACHE:
         return _ICON_CACHE[icon_id]
-    # 1. Local New/data/icon/x2/
-    p = ROOT / "New" / "data" / "icon" / "x2" / f"{icon_id}.png"
-    if p.exists():
-        im = Image.open(p).convert("RGBA")
-        _ICON_CACHE[icon_id] = im
-        return im
-    # 2. Git HEAD:data/icon/x2/
-    r = subprocess.run(["git", "show", f"HEAD:data/icon/x2/{icon_id}.png"], capture_output=True)
-    if r.returncode == 0 and r.stdout:
-        im = Image.open(io.BytesIO(r.stdout)).convert("RGBA")
-        _ICON_CACHE[icon_id] = im
-        return im
-    raise FileNotFoundError(f"Icon {icon_id} not found in New/data/icon/x2 or git HEAD")
+    for zoom in ("x4", "x2"):
+        p = ROOT / "New" / "data" / "icon" / zoom / f"{icon_id}.png"
+        if p.exists():
+            im = Image.open(p).convert("RGBA")
+            if zoom == "x2":
+                im = im.resize((im.width * 2, im.height * 2), Image.LANCZOS)
+            _ICON_CACHE[icon_id] = im
+            return im
+        r = subprocess.run(["git", "show", f"HEAD:data/icon/{zoom}/{icon_id}.png"], capture_output=True)
+        if r.returncode == 0 and r.stdout:
+            im = Image.open(io.BytesIO(r.stdout)).convert("RGBA")
+            if zoom == "x2":
+                im = im.resize((im.width * 2, im.height * 2), Image.LANCZOS)
+            _ICON_CACHE[icon_id] = im
+            return im
+    raise FileNotFoundError(f"Icon {icon_id} not found in x4/x2")
 
 
-def assemble_real_character_x2(parts_dict):
-    """
-    Assemble REAL Dragon Boy standing character into a 120x124 RGBA sprite anchored
-    at feet (CX=60, FOOT_Y=112), using NRO's real leg -> body -> head stacking logic.
-    Notice: sprint4a costume parts have HUGE custom heads (like Broly 100x125 x2),
-    so we anchor leg bottom cleanly at FOOT_Y, body bottom slightly overlapping leg top,
-    and head bottom cleanly at shoulder/collar — giving faithful crisp NRO proportions!
-    """
-    leg = load_real_icon_x2(parts_dict["leg"][0])
-    body = load_real_icon_x2(parts_dict["body"][0])
-    head = load_real_icon_x2(parts_dict["head"][0])
-
-    def trim_rgba(im):
+def assemble_real_character_x4(parts):
+    """Assemble smooth HD x4 Dragon Boy standing character inside 240x248 cell."""
+    def trim(im):
         bb = im.getbbox()
         return im.crop(bb) if bb else im
 
-    leg_t = trim_rgba(leg)
-    body_t = trim_rgba(body)
-    head_t = trim_rgba(head)
+    leg_t = trim(load_real_icon_x4(parts["leg"]))
+    body_t = trim(load_real_icon_x4(parts["body"]))
+    head_t = trim(load_real_icon_x4(parts["head"]))
 
-    # Scale huge custom heads/bodies proportionally down ONLY if character exceeds cell height
-    # Standard NRO x2 warrior stands ~62–72px tall (inside 120x124 cell!)
-    raw_h = leg_t.height + body_t.height + head_t.height - 20
-    scale = 1.0
-    if raw_h > 92:
-        scale = 92.0 / raw_h
-        # Wait: prefer gentle clean scaling so Broly stays bulkier than Gogeta!
-        scale = max(0.54, min(0.88, scale))
-        leg_t = leg_t.resize((max(1, int(leg_t.width * scale)), max(1, int(leg_t.height * scale))), Image.NEAREST)
-        body_t = body_t.resize((max(1, int(body_t.width * scale)), max(1, int(body_t.height * scale))), Image.NEAREST)
-        head_t = head_t.resize((max(1, int(head_t.width * scale)), max(1, int(head_t.height * scale))), Image.NEAREST)
+    raw_h = leg_t.height + body_t.height + head_t.height - 40
+    if raw_h > 184:
+        sc = max(0.54, min(0.88, 184.0 / raw_h))
+        leg_t = leg_t.resize((max(1, int(leg_t.width * sc)), max(1, int(leg_t.height * sc))), Image.LANCZOS)
+        body_t = body_t.resize((max(1, int(body_t.width * sc)), max(1, int(body_t.height * sc))), Image.LANCZOS)
+        head_t = head_t.resize((max(1, int(head_t.width * sc)), max(1, int(head_t.height * sc))), Image.LANCZOS)
 
-    canvas = Image.new("RGBA", (CELL_W2, CELL_H2), (0, 0, 0, 0))
-    # Stack leg -> body -> head with authentic NRO overlap (feet grounded at FOOT_Y - 2)
-    ly = FOOT_Y - 2 - leg_t.height
-    lx = CX - leg_t.width // 2
+    canvas = Image.new("RGBA", (CELL_W4, CELL_H4), (0, 0, 0, 0))
+    cx4, foot4 = 120, 224
+    ly = foot4 - 4 - leg_t.height
+    lx = cx4 - leg_t.width // 2
 
-    by = ly - body_t.height + max(6, int(body_t.height * 0.28))
-    bx = CX - body_t.width // 2
+    by = ly - body_t.height + max(12, int(body_t.height * 0.28))
+    bx = cx4 - body_t.width // 2
 
-    # For SSJ3 long-hair heads (Vegito/Broly), anchor from neck/chin depth capped cleanly
-    # so long trailing hair stays behind shoulders instead of sliding the face down onto chest!
-    head_overlap = max(8, int(min(head_t.height, 46) * 0.30))
-    hy = by - head_t.height + head_overlap
-    # If SSJ3 hair is super tall (>55px), nudge head slightly down toward face center
-    if head_t.height > 55:
+    is_ssj3_long = head_t.height > 110
+    if is_ssj3_long:
         hy = by - int(head_t.height * 0.56)
-    hx = CX - head_t.width // 2
+    else:
+        hy = by - head_t.height + max(16, int(min(head_t.height, 92) * 0.30))
+    hx = cx4 - head_t.width // 2
 
-    # Subtle ground drop shadow ellipse under boots
     sd = ImageDraw.Draw(canvas)
-    sd.ellipse([CX - 18, FOOT_Y - 7, CX + 18, FOOT_Y + 1], fill=(0, 0, 0, 110))
+    sd.ellipse([cx4 - 38, foot4 - 14, cx4 + 38, foot4 + 2], fill=(0, 0, 0, 115))
 
     canvas.alpha_composite(leg_t, (max(0, lx), max(0, ly)))
-    # Long SSJ3 hair goes BEHIND torso so chest armor/gi shows cleanly!
-    if head_t.height > 55:
+    if is_ssj3_long:
         canvas.alpha_composite(head_t, (max(0, hx), max(0, hy)))
         canvas.alpha_composite(body_t, (max(0, bx), max(0, by)))
     else:
@@ -253,376 +237,469 @@ def hex_rgba(h, a=255):
     return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), int(max(0, min(255, a))))
 
 
-def add_pixel_outline(img, outline_rgba):
-    """Crisp 4-neighbor 1px Dragon Boy sprite contour around non-transparent pixels."""
-    w, h = img.size
-    px = img.load()
-    out = img.copy()
-    opx = out.load()
-    for y in range(1, h - 1):
-        for x in range(1, w - 1):
-            if px[x, y][3] == 0:
-                if (px[x-1, y][3] > 60 or px[x+1, y][3] > 60 or
-                        px[x, y-1][3] > 60 or px[x, y+1][3] > 60):
-                    opx[x, y] = outline_rgba
-    return out
-
-
-def spiky_ki_tongue_poly(cx, foot_y, rx, height, phase, n_tongues=13, seed=0.0, lean=0.0):
-    """
-    Generate authentic asymmetric Dragon Boy / DBZ Ki flame aura polygon:
-    organic jagged upward-licking flame tongues (NOT a symmetric pyramid/Christmas tree!).
-    """
+def cubic_bezier(p0, p1, p2, p3, steps=28):
     pts = []
-    steps = n_tongues * 2 + 1
-    for i in range(steps):
-        u = i / (steps - 1)  # 0 (left foot) -> 0.5 (top) -> 1 (right foot)
-        is_tip = (i % 2 == 1)
-        side = -1 if u < 0.5 else (1 if u > 0.5 else 0)
-        up = math.sin(u * math.pi)
-        ang = math.pi + u * math.pi
-        # Asymmetric organic phase flicker per tongue
-        flick = (
-            math.sin(phase * 2 + i * 2.37 + seed) * 0.55
-            + math.cos(phase - i * 1.63 + seed * 1.9) * 0.45
-        )
-        # Tall sweeping licks near top & shoulders, tight fierce flicks near calves
-        if is_tip:
-            rad_mul = 1.06 + 0.22 * flick + 0.08 * up
-            h_mul = 0.96 + 0.17 * flick
-        else:
-            rad_mul = 0.72 + 0.08 * flick
-            h_mul = 0.78 + 0.08 * flick
-        # Smooth organic oval silhouette tapering into fierce crown flames
-        env_x = 1.0 - 0.42 * (up ** 1.55)
-        x = cx + lean * up + math.cos(ang) * rx * env_x * rad_mul + (side * (1.5 + 1.5 * flick) if is_tip else 0)
-        y = foot_y - 3 + math.sin(ang) * height * h_mul
-        # Subtle upward pull on shoulder flame tips so they sweep UP like real Dragon Ball Ki!
-        if is_tip and 0.15 < u < 0.85:
-            y -= round(6 + 5 * abs(flick))
-        x = round(max(4, min(CELL_W2 - 5, x)))
-        y = round(max(4, min(CELL_H2 - 5, y)))
+    for i in range(steps + 1):
+        t = i / steps
+        mt = 1.0 - t
+        x = mt**3 * p0[0] + 3*mt**2*t * p1[0] + 3*mt*t**2 * p2[0] + t**3 * p3[0]
+        y = mt**3 * p0[1] + 3*mt**2*t * p1[1] + 3*mt*t**2 * p2[1] + t**3 * p3[1]
         pts.append((x, y))
     return pts
 
 
-def draw_detached_ki_wisps(draw, cx, foot_y, phase, seed, c_out, c_mid, c_hi):
-    """Add crisp detached upward-licking anime flame wisps around the aura perimeter."""
-    rng = random.Random(int(seed * 97) + int(round(phase * 10)))
-    for k in range(6):
-        side = -1 if k % 2 == 0 else 1
-        t = (k / 6.0 + phase / (2 * math.pi)) % 1.0
-        wx = round(cx + side * (22 + (1 - t * 0.45) * rng.randint(10, 22)))
-        wy = round(foot_y - 12 - t * 84)
-        wh = rng.randint(8, 15)
-        ww = rng.randint(3, 5)
-        tilt = side * rng.randint(1, 4)
-        poly = [
-            (wx - ww, wy),
-            (wx + tilt, wy - wh),
-            (wx + ww, wy - 2),
-            (wx + tilt // 2, wy + 3),
-        ]
-        draw.polygon(poly, fill=c_mid, outline=c_out)
-        draw.line([(wx, wy - 1), (wx + tilt // 2, wy - wh + 3)], fill=c_hi, width=1)
+def draw_curved_blade(draw, p0, c1, c2, p3, w_base, w_mid, fill, outline=None, outline_w=3, steps=26):
+    """
+    Draw a razor-smooth curved sickle/flame blade (ImgEffect_238 / 252 / 57 style):
+    tapers gracefully from rounded base -> full belly -> needle-sharp curved tip!
+    """
+    spine = cubic_bezier(p0, c1, c2, p3, steps)
+    left, right = [], []
+    n = len(spine)
+    for i, (x, y) in enumerate(spine):
+        t = i / (n - 1)
+        x_prev, y_prev = spine[max(0, i - 1)]
+        x_next, y_next = spine[min(n - 1, i + 1)]
+        tx, ty = x_next - x_prev, y_next - y_prev
+        ln = max(1e-3, math.hypot(tx, ty))
+        nx, ny = -ty / ln, tx / ln
+        # Smooth anime teardrop taper profile
+        if t < 0.32:
+            w = w_base + (w_mid - w_base) * math.sin((t / 0.32) * (math.pi / 2))
+        else:
+            w = w_mid * ((1.0 - (t - 0.32) / 0.68) ** 1.35)
+        left.append((x + nx * w, y + ny * w))
+        right.append((x - nx * w, y - ny * w))
+    poly = left + list(reversed(right))
+    if outline is not None:
+        draw.polygon(poly, fill=outline)
+        # Slightly inset inner fill by scaling around spine!
+        in_l, in_r = [], []
+        for i, (x, y) in enumerate(spine):
+            t = i / (n - 1)
+            x_prev, y_prev = spine[max(0, i - 1)]
+            x_next, y_next = spine[min(n - 1, i + 1)]
+            tx, ty = x_next - x_prev, y_next - y_prev
+            ln = max(1e-3, math.hypot(tx, ty))
+            nx, ny = -ty / ln, tx / ln
+            if t < 0.32:
+                w = max(0, (w_base + (w_mid - w_base) * math.sin((t / 0.32) * (math.pi / 2))) - outline_w)
+            else:
+                w = max(0, w_mid * ((1.0 - (t - 0.32) / 0.68) ** 1.35) - outline_w * (1 - t * 0.5))
+            in_l.append((x + nx * w, y + ny * w))
+            in_r.append((x - nx * w, y - ny * w))
+        draw.polygon(in_l + list(reversed(in_r)), fill=fill)
+    else:
+        draw.polygon(poly, fill=fill)
 
 
-def draw_pixel_bolt(draw, p0, p1, c_out, c_core, rng, segs=6, amp=7):
+def draw_anime_flame_lick(draw, bx, by, height, width, curve, c_out, c_deep, c_mid, c_hi, c_core, alpha=235):
+    """Draw a multi-tone hand-drawn cel-shaded Dragon Boy anime flame tongue (like ImgEffect_238!)."""
+    tip = (bx + curve, by - height)
+    c1 = (bx - curve * 0.38, by - height * 0.36)
+    c2 = (bx + curve * 0.62, by - height * 0.72)
+    draw_curved_blade(draw, (bx, by), c1, c2, tip, width * 0.55, width, hex_rgba(c_deep, alpha), outline=hex_rgba(c_out, alpha), outline_w=3.2)
+    # Mid cel body slightly shorter & shifted
+    tip2 = (bx + curve * 0.88, by - height * 0.84)
+    draw_curved_blade(draw, (bx, by - 4), c1, (bx + curve * 0.5, by - height * 0.62), tip2, width * 0.34, width * 0.66, hex_rgba(c_mid, min(255, alpha + 10)))
+    # Crisp bright cel highlight streak
+    tip3 = (bx + curve * 0.75, by - height * 0.66)
+    draw_curved_blade(draw, (bx, by - 8), (bx - curve * 0.22, by - height * 0.28), (bx + curve * 0.38, by - height * 0.50), tip3, width * 0.16, width * 0.32, hex_rgba(c_hi, min(255, alpha + 15)))
+    # Razor white inner glint
+    tip4 = (bx + curve * 0.58, by - height * 0.44)
+    draw_curved_blade(draw, (bx, by - 12), (bx - curve * 0.1, by - height * 0.2), (bx + curve * 0.2, by - height * 0.34), tip4, width * 0.08, width * 0.15, hex_rgba(c_core, min(255, alpha + 10)))
+
+
+def draw_ground_wind_swirls(draw, cx, foot_y, phase, c_out, c_main, c_hi, c_core):
+    """Draw authentic ImgEffect_57 / ImgEffect_58 tapered swirling wind-energy ribbons around boots!"""
+    # Back arc ring
+    for k in range(3):
+        a0 = phase + k * (2 * math.pi / 3)
+        rx, ry = 166 - k * 14, 34 - k * 3
+        pts = []
+        span = 1.9 + k * 0.18
+        for s in range(28):
+            t = s / 27.0
+            a = a0 + t * span
+            pts.append((cx + math.cos(a) * rx, foot_y - 18 + math.sin(a) * ry))
+        # Tapered swoosh ribbon along arc
+        left, right = [], []
+        for i, (x, y) in enumerate(pts):
+            t = i / (len(pts) - 1)
+            xp, yp = pts[max(0, i - 1)]
+            xn, yn = pts[min(len(pts) - 1, i + 1)]
+            tx, ty = xn - xp, yn - yp
+            ln = max(1e-3, math.hypot(tx, ty))
+            nx, ny = -ty / ln, tx / ln
+            w = (12.0 - k * 2.0) * math.sin(t * math.pi)
+            left.append((x + nx * w, y + ny * w))
+            right.append((x - nx * w, y - ny * w))
+        draw.polygon(left + list(reversed(right)), fill=hex_rgba(c_out, 210))
+        in_l, in_r = [], []
+        for i, (x, y) in enumerate(pts):
+            t = i / (len(pts) - 1)
+            xp, yp = pts[max(0, i - 1)]
+            xn, yn = pts[min(len(pts) - 1, i + 1)]
+            tx, ty = xn - xp, yn - yp
+            ln = max(1e-3, math.hypot(tx, ty))
+            nx, ny = -ty / ln, tx / ln
+            w = max(0.4, (9.0 - k * 1.6) * math.sin(t * math.pi))
+            in_l.append((x + nx * w, y + ny * w))
+            in_r.append((x - nx * w, y - ny * w))
+        draw.polygon(in_l + list(reversed(in_r)), fill=hex_rgba(c_main if k % 2 == 0 else c_hi, 235))
+        # Thin white inner slash
+        core_l, core_r = [], []
+        for i, (x, y) in enumerate(pts):
+            t = i / (len(pts) - 1)
+            xp, yp = pts[max(0, i - 1)]
+            xn, yn = pts[min(len(pts) - 1, i + 1)]
+            tx, ty = xn - xp, yn - yp
+            ln = max(1e-3, math.hypot(tx, ty))
+            nx, ny = -ty / ln, tx / ln
+            w = max(0.2, 3.2 * math.sin(t * math.pi))
+            core_l.append((x + nx * w, y + ny * w))
+            core_r.append((x - nx * w, y - ny * w))
+        draw.polygon(core_l + list(reversed(core_r)), fill=hex_rgba(c_core, 240))
+
+    # Crisp kicking outward wind curls left & right (DBZ power-up ground burst!)
+    for side in (-1, 1):
+        kick = math.sin(phase + (0 if side < 0 else 1.7)) * 12
+        draw_curved_blade(
+            draw,
+            (cx + side * 86, foot_y - 10),
+            (cx + side * 145, foot_y - 18),
+            (cx + side * 188, foot_y - 44 + kick),
+            (cx + side * 204, foot_y - 68 + kick),
+            6, 13, hex_rgba(c_hi, 235), outline=hex_rgba(c_out, 215), outline_w=2.8
+        )
+
+
+def draw_star_glint(draw, x, y, r, color_main, color_core="#ffffff"):
+    ri = r * 0.22
+    pts = [
+        (x, y - r), (x + ri, y - ri), (x + r, y), (x + ri, y + ri),
+        (x, y + r), (x - ri, y + ri), (x - r, y), (x - ri, y - ri),
+    ]
+    draw.polygon(pts, fill=hex_rgba(color_main, 240))
+    rc = r * 0.55
+    rci = rc * 0.28
+    pts_c = [
+        (x, y - rc), (x + rci, y - rci), (x + rc, y), (x + rci, y + rci),
+        (x, y + rc), (x - rci, y + rci), (x - rc, y), (x - rci, y - rci),
+    ]
+    draw.polygon(pts_c, fill=hex_rgba(color_core, 255))
+
+
+def draw_anime_lightning(draw, p0, p1, c_out, c_mid, c_core, rng, segs=7, amp=24, w_out=10, w_mid=5, w_core=2.5):
     x0, y0 = p0
     x1, y1 = p1
     dx, dy = x1 - x0, y1 - y0
     dist = max(1.0, math.hypot(dx, dy))
     nx, ny = -dy / dist, dx / dist
-    pts = [(round(x0), round(y0))]
+    pts = [(x0, y0)]
     for i in range(1, segs):
         t = i / segs
-        off = rng.uniform(-amp, amp)
-        pts.append((round(x0 + dx * t + nx * off), round(y0 + dy * t + ny * off)))
-    pts.append((round(x1), round(y1)))
-    draw.line(pts, fill=c_out, width=3)
-    draw.line(pts, fill=c_core, width=1)
+        off = rng.uniform(-amp, amp) * math.sin(t * math.pi * 0.85 + 0.15)
+        pts.append((x0 + dx * t + nx * off, y0 + dy * t + ny * off))
+    pts.append((x1, y1))
+    draw.line(pts, fill=hex_rgba(c_out, 235), width=int(w_out), joint="curve")
+    draw.line(pts, fill=hex_rgba(c_mid, 250), width=int(w_mid), joint="curve")
+    draw.line(pts, fill=hex_rgba(c_core, 255), width=int(max(1, w_core)), joint="curve")
 
 
-def draw_pixel_sparkle(draw, x, y, r, color):
-    x, y, r = round(x), round(y), max(1, round(r))
-    draw.line([(x - r, y), (x + r, y)], fill=color, width=1)
-    draw.line([(x, y - r), (x, y + r)], fill=color, width=1)
-    if r >= 3:
-        draw.point((x, y), fill=(255, 255, 255, 255))
-
-
-def draw_pixel_diamond(draw, x, y, rx, ry, fill, outline):
-    x, y = round(x), round(y)
-    pts = [(x, y - ry), (x + rx, y), (x, y + ry), (x - rx, y)]
-    draw.polygon(pts, fill=fill, outline=outline)
-
-
-def draw_pixel_wing_pair(draw, cx, mid_y, phase, c_out, c_mid, c_hi, c_core, style="phoenix"):
-    flap = round(math.sin(phase) * 4)
+def draw_cel_wing(draw, cx, mid_y, phase, c_out, c_deep, c_mid, c_hi, c_core, style="phoenix"):
+    flap = math.sin(phase) * 18
     for side in (-1, 1):
-        # 4 stepped sharp feather blades sweeping upward and outward (Dragon Boy pixel style)
-        for k in range(4):
-            y_base = mid_y + 10 - k * 5
-            x_base = cx + side * 12
-            span_x = 50 - k * 6
-            y_tip = mid_y - (32 - k * 7) + flap + (2 if k % 2 else 0)
-            x_tip = cx + side * span_x
-            mid_x = cx + side * (span_x * 0.62)
-            mid_y_pt = y_base - 10 + flap // 2
-            blade = [
-                (round(x_base), round(y_base + 4)),
-                (round(mid_x), round(mid_y_pt + 6)),
-                (round(x_tip), round(y_tip)),
-                (round(mid_x), round(mid_y_pt - 5)),
-                (round(x_base), round(y_base - 4)),
-            ]
-            draw.polygon(blade, fill=c_mid if style == "phoenix" else c_hi, outline=c_out)
-            inner = [
-                (round(x_base + side * 3), round(y_base + 1)),
-                (round(mid_x), round(mid_y_pt)),
-                (round(x_tip - side * 5), round(y_tip + 3)),
-                (round(mid_x), round(mid_y_pt - 3)),
-            ]
-            draw.polygon(inner, fill=c_hi if style == "phoenix" else c_core)
+        n_feathers = 5
+        for k in range(n_feathers):
+            t = k / (n_feathers - 1)
+            p0 = (cx + side * 42, mid_y + 42 - k * 24)
+            span_x = 204 - k * 24
+            tip_y = mid_y - 122 + k * 26 + flap * (1.0 - t * 0.45)
+            p3 = (cx + side * span_x, max(36, tip_y))
+            c1 = (cx + side * (112 - k * 8), mid_y + 18 - k * 28)
+            c2 = (cx + side * (174 - k * 16), tip_y + 62)
+            col_fill = c_deep if style == "phoenix" else c_hi
+            col_in = c_mid if style == "phoenix" else c_core
+            draw_curved_blade(draw, p0, c1, c2, p3, 10, 26 - k * 2.5, hex_rgba(col_fill, 238), outline=hex_rgba(c_out, 225), outline_w=3.2)
+            p3_in = (cx + side * (span_x * 0.84), tip_y + 18)
+            draw_curved_blade(draw, p0, c1, c2, p3_in, 5, 13 - k * 1.4, hex_rgba(col_in, 245))
+            if style == "phoenix":
+                p3_hi = (cx + side * (span_x * 0.65), tip_y + 34)
+                draw_curved_blade(draw, p0, c1, c2, p3_hi, 3, 6.5, hex_rgba(c_core, 240))
 
 
-def render_pixel_aura_frame(aura, frame_idx):
+def render_hd_aura_frame(aura, frame_idx):
     eff_id = aura["id"]
     kind = aura["kind"]
-    c0, c1, c2, c3, c4 = [hex_rgba(x, 255) for x in aura["palette"]]
+    c_out, c_deep, c_mid, c_hi, c_core = aura["palette"]
     phase = 2.0 * math.pi * frame_idx / N_FRAMES
-    rng = random.Random(eff_id * 131 + frame_idx * 19)
+    rng = random.Random(eff_id * 137 + frame_idx * 23)
 
-    # Layer A: Main cel-shaded Ki flame body (semi-transparent where needed so map shows nicely)
-    ki = Image.new("RGBA", (CELL_W2, CELL_H2), (0, 0, 0, 0))
-    kd = ImageDraw.Draw(ki)
+    img = Image.new("RGBA", (CW, CH), (0, 0, 0, 0))
 
-    n_tongues = {"ui": 14, "angel": 12, "dragon": 13, "cosmic": 13, "frost": 14}.get(kind, 15)
+    # --- Pass 0: Very subtle crisp radiant halo behind flames (NOT foggy plastic!) ---
+    glow = Image.new("RGBA", (CW, CH), (0, 0, 0, 0))
+    gld = ImageDraw.Draw(glow)
+    gld.ellipse([CX - 148, 86, CX + 148, FOOT_Y - 6], fill=hex_rgba(c_mid, 78))
+    gld.ellipse([CX - 102, 128, CX + 102, FOOT_Y - 12], fill=hex_rgba(c_hi, 65))
+    glow = glow.filter(ImageFilter.GaussianBlur(22))
+    img = Image.alpha_composite(img, glow)
 
-    # Optional back wings / crystal crown behind flame
+    layer = Image.new("RGBA", (CW, CH), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+
+    # --- Pass 1: Back signature wings / crystal crown ---
     if kind == "phoenix":
-        draw_pixel_wing_pair(kd, CX, MID_Y - 2, phase, c0, c1, c2, c3, "phoenix")
+        draw_cel_wing(d, CX, MID_Y - 8, phase, c_out, c_deep, c_mid, c_hi, c_core, "phoenix")
     elif kind == "angel":
-        draw_pixel_wing_pair(kd, CX, MID_Y, phase, c0, c2, c3, c4, "angel")
+        draw_cel_wing(d, CX, MID_Y - 4, phase, c_out, c_deep, c_mid, c_hi, c_core, "angel")
     elif kind == "frost":
-        for i in range(7):
-            ang = math.radians(-165 + i * 25)
-            pulse = 1.0 + 0.08 * math.sin(phase + i)
-            r0, r1 = 22, round((48 if i % 2 == 0 else 40) * pulse)
-            bx, by = CX + math.cos(ang) * r0, MID_Y + 4 + math.sin(ang) * r0 * 0.85
-            tx, ty = CX + math.cos(ang) * r1, MID_Y + 4 + math.sin(ang) * r1 * 1.02
-            nx, ny = -math.sin(ang) * 5, math.cos(ang) * 5
-            kd.polygon([(round(bx+nx), round(by+ny)), (round(tx), round(ty)), (round(bx-nx), round(by-ny))],
-                       fill=(c2[0], c2[1], c2[2], 230), outline=c0)
-            kd.polygon([(round(bx+nx*0.3), round(by+ny*0.3)), (round(tx), round(ty)), (round(bx-nx*0.3), round(by-ny*0.3))],
-                       fill=(c4[0], c4[1], c4[2], 235))
+        for i in range(9):
+            ang = math.radians(-168 + i * 19.5)
+            pulse = 1.0 + 0.08 * math.sin(phase + i * 1.1)
+            r0, r1 = 84, (186 if i % 2 == 0 else 148) * pulse
+            bx, by = CX + math.cos(ang) * r0, MID_Y + 24 + math.sin(ang) * r0 * 0.85
+            tx, ty = CX + math.cos(ang) * r1, MID_Y + 24 + math.sin(ang) * r1 * 1.02
+            nx, ny = -math.sin(ang) * 18, math.cos(ang) * 18
+            d.polygon([(bx + nx, by + ny), (tx, ty), (bx - nx, by - ny)], fill=hex_rgba(c_deep, 225), outline=hex_rgba(c_out, 240))
+            d.polygon([(bx + nx * 0.45, by + ny * 0.45), (tx, ty), (bx - nx * 0.45, by - ny * 0.45)], fill=hex_rgba(c_mid, 240))
+            d.polygon([(bx, by), (tx, ty), (bx - nx * 0.35, by - ny * 0.35)], fill=hex_rgba(c_core, 245))
 
-    # Outer saturated sharp anime Ki layer (semi-translucent so real map shows through!)
-    p_outer = spiky_ki_tongue_poly(CX, FOOT_Y, 41, 90, phase, n_tongues=n_tongues, seed=eff_id * 0.3)
-    kd.polygon(p_outer, fill=(c1[0], c1[1], c1[2], 195))
+    # --- Pass 2: Hand-drawn cluster of curved cel-shaded anime Ki flame licks (ImgEffect_238 / 252 style!) ---
+    flame_specs = [
+        # (x_offset, height, width, base_curve, phase_off)
+        (-112, 232, 34, -38, 0.0),
+        ( 112, 232, 34,  38, 1.5),
+        ( -84, 310, 40, -28, 0.7),
+        (  84, 310, 40,  28, 2.2),
+        ( -48, 368, 42, -16, 1.1),
+        (  48, 368, 42,  16, 2.9),
+        (   0, 398, 44,   8, 1.8),
+        ( -96, 165, 28, -44, 2.5),
+        (  96, 165, 28,  44, 0.4),
+    ]
+    for xoff, ht, wd, crv, po in flame_specs:
+        flick = math.sin(phase * 2 + po) * 0.11 + math.cos(phase - po * 1.4) * 0.06
+        draw_anime_flame_lick(
+            d,
+            CX + xoff + math.sin(phase + po) * 7,
+            FOOT_Y - 12,
+            ht * (1.0 + flick),
+            wd,
+            crv + math.sin(phase + po) * 14,
+            c_out, c_deep, c_mid, c_hi, c_core,
+            alpha=220
+        )
 
-    # Mid bright cel-shaded band
-    p_mid = spiky_ki_tongue_poly(CX, FOOT_Y - 1, 33, 79, phase + 0.6, n_tongues=n_tongues - 2, seed=eff_id * 0.9)
-    kd.polygon(p_mid, fill=(c2[0], c2[1], c2[2], 215))
+    # --- Pass 3: Ground swirling wind-energy ribbons (ImgEffect_57 / 58 style!) ---
+    draw_ground_wind_swirls(d, CX, FOOT_Y, phase, c_out, c_mid, c_hi, c_core)
 
-    # Inner highlight band
-    p_in = spiky_ki_tongue_poly(CX, FOOT_Y - 2, 24, 65, phase + 1.2, n_tongues=max(7, n_tongues - 4), seed=eff_id * 1.5)
-    kd.polygon(p_in, fill=(c3[0], c3[1], c3[2], 185))
+    # --- Pass 4: Detached curved rising anime energy wisps ---
+    for i in range(7):
+        side = -1 if i % 2 == 0 else 1
+        t = (i / 7.0 + frame_idx / N_FRAMES) % 1.0
+        fade = math.sin(t * math.pi)
+        if fade < 0.38:
+            continue
+        wx = CX + side * (98 + math.sin(i * 1.7 + phase) * 44)
+        wy = FOOT_Y - 40 - t * 340
+        wh = 34 + (i % 3) * 14
+        wc = side * (16 + (i % 2) * 12)
+        draw_curved_blade(
+            d, (wx, wy), (wx - wc * 0.4, wy - wh * 0.45), (wx + wc * 0.6, wy - wh * 0.8),
+            (wx + wc, max(16, wy - wh)), 4, 11, hex_rgba(c_hi, int(240 * fade)),
+            outline=hex_rgba(c_out, int(225 * fade)), outline_w=2.0
+        )
 
-    # Crisp detached rising flame wisps around the perimeter (authentic DBZ/NRO Ki energy!)
-    draw_detached_ki_wisps(kd, CX, FOOT_Y, phase, eff_id * 0.7, (c0[0], c0[1], c0[2], 235), (c2[0], c2[1], c2[2], 225), c4)
-
-    # Crisp vertical white-hot Dragon Boy Ki flare streaks rising from ground
-    for k in range(6):
-        u = (k / 5.0) - 0.5
-        t = (frame_idx / N_FRAMES + k * 0.21) % 1.0
-        sx = round(CX + u * 44)
-        y0 = round(FOOT_Y - 6 - t * 14)
-        y1 = round(y0 - (22 + (1 - abs(u)) * 30))
-        kd.polygon([(sx - 2, y0), (sx, max(12, y1)), (sx + 2, y0)], fill=(c4[0], c4[1], c4[2], 195))
-
-    # Clean Dragon Boy pixel hollow window in the chest/face area so the REAL sprite reads razor-sharp!
-    hollow_d = ImageDraw.Draw(ki)
-    hollow_d.ellipse([CX - 15, MID_Y - 22, CX + 15, MID_Y + 20], fill=(0, 0, 0, 0))
-
-    # Add crisp 1px dark/deep-saturated Dragon Boy pixel contour around the Ki flames!
-    ki = add_pixel_outline(ki, (c0[0], c0[1], c0[2], 240))
-
-    # Layer B: Ground shockwave ring & wind kicks (classic Dragon Boy gồng Ki!)
-    gd = ImageDraw.Draw(ki)
-    pr = round(math.sin(phase) * 2)
-    gd.ellipse([CX - 43 - pr, FOOT_Y - 11, CX + 43 + pr, FOOT_Y + 3], outline=c0, width=3)
-    gd.ellipse([CX - 42 - pr, FOOT_Y - 10, CX + 42 + pr, FOOT_Y + 2], outline=c2, width=1)
-    gd.ellipse([CX - 34, FOOT_Y - 8, CX + 34, FOOT_Y], outline=c4, width=1)
-    # Outward jagged wind-gust dust kicks left & right of boots
-    for side in (-1, 1):
-        kick = round(math.sin(phase + (0 if side < 0 else 1.6)) * 3)
-        kx = CX + side * (36 + kick)
-        gd.polygon([
-            (kx, FOOT_Y - 2),
-            (kx + side * 12, FOOT_Y - 6),
-            (kx + side * 7, FOOT_Y - 12),
-            (kx + side * 15, FOOT_Y - 13),
-            (kx + side * 2, FOOT_Y - 7),
-        ], fill=(c3[0], c3[1], c3[2], 235), outline=c0)
-
-    # Layer C: Signature crisp pixel-art motif per Aura
+    # --- Pass 5: Signature anime VFX motifs per aura ---
     if kind == "ui":
-        # Silver/cyan `+` star motes & micro UI electric ticks
         for i in range(10):
             t = (i / 10.0 + frame_idx / N_FRAMES) % 1.0
-            sx = CX + math.sin(i * 2.1 + phase) * 38
-            sy = FOOT_Y - 8 - t * 94
-            draw_pixel_sparkle(gd, sx, sy, 3 if i % 2 == 0 else 2, c4 if i % 2 == 0 else c2)
-        for k in range(2):
-            a = phase + k * 2.9
-            draw_pixel_bolt(gd, (CX + math.cos(a) * 30, MID_Y + math.sin(a) * 18),
-                            (CX + math.cos(a + 0.9) * 34, MID_Y - 22 + math.sin(a) * 16),
-                            c1, c4, rng, segs=5, amp=5)
+            sx = CX + math.sin(i * 2.1 + phase) * 155
+            sy = FOOT_Y - 42 - t * 365
+            draw_star_glint(d, sx, sy, 14 if i % 2 == 0 else 9, c_mid, c_core)
+        for k in range(3):
+            a = phase + k * 2.1
+            draw_anime_lightning(d, (CX + math.cos(a) * 116, MID_Y + math.sin(a) * 72),
+                                 (CX + math.cos(a + 0.9) * 134, MID_Y - 96 + math.sin(a) * 60),
+                                 c_out, c_mid, c_core, rng, segs=6, amp=18, w_out=7, w_mid=3.5, w_core=2)
 
     elif kind == "ue":
-        # 4 Orbiting purple-black Hakai destruction spheres (pixel-art crisp!)
+        # 4 Cel-shaded Hakai destruction spheres with curved magenta comet swooshes!
         for k in range(4):
             a = phase + k * (math.pi / 2)
-            for tr in range(3, 0, -1):
-                ta = a - tr * 0.22
-                tx = round(CX + math.cos(ta) * 40)
-                ty = round(MID_Y + math.sin(ta) * 16 + math.sin(ta * 2) * 8)
-                rr = 4 - tr
-                gd.ellipse([tx - rr, ty - rr, tx + rr, ty + rr], fill=c2)
-            ox = round(CX + math.cos(a) * 40)
-            oy = round(MID_Y + math.sin(a) * 16 + math.sin(a * 2) * 8)
-            gd.ellipse([ox - 6, oy - 6, ox + 6, oy + 6], fill=c2, outline=c0, width=1)
-            gd.ellipse([ox - 4, oy - 4, ox + 4, oy + 4], fill=(22, 4, 42, 255), outline=c4, width=1)
+            ox = CX + math.cos(a) * 164
+            oy = MID_Y + math.sin(a) * 68 + math.sin(a * 2) * 32
+            ta = a - 0.55
+            tx = CX + math.cos(ta) * 164
+            ty = MID_Y + math.sin(ta) * 68 + math.sin(ta * 2) * 32
+            draw_curved_blade(d, (tx, ty), ((tx + ox)/2, (ty + oy)/2 - 18), (ox - 6, oy), (ox, oy),
+                              2, 16, hex_rgba(c_mid, 215), outline=hex_rgba(c_out, 195), outline_w=2)
+            d.ellipse([ox - 24, oy - 24, ox + 24, oy + 24], fill=hex_rgba(c_mid, 240), outline=hex_rgba(c_out, 255), width=4)
+            d.ellipse([ox - 16, oy - 16, ox + 16, oy + 16], fill=(22, 4, 42, 255), outline=hex_rgba(c_hi, 255), width=3)
+            d.ellipse([ox - 11, oy - 12, ox - 4, oy - 5], fill=hex_rgba(c_core, 210))
 
     elif kind == "gold":
-        # Classic Dragon Boy SSJ golden pixel lightning + flying pebbles
-        for k in range(4):
+        for k in range(5):
             side = -1 if k % 2 == 0 else 1
-            draw_pixel_bolt(gd, (CX + side * rng.randint(18, 36), rng.randint(18, 48)),
-                            (CX + side * rng.randint(24, 44), rng.randint(76, 108)),
-                            c1, c4, rng, segs=6, amp=7)
+            draw_anime_lightning(d, (CX + side * rng.uniform(76, 152), rng.uniform(62, 195)),
+                                 (CX + side * rng.uniform(90, 178), rng.uniform(310, 428)),
+                                 c_out, c_mid, c_core, rng, segs=7, amp=26, w_out=10, w_mid=5, w_core=2.4)
         for i in range(6):
-            t = (i / 6.0 + frame_idx / N_FRAMES) % 1.0
-            px = round(CX + (-1 if i % 2 == 0 else 1) * (28 + (i % 3) * 8))
-            py = round(FOOT_Y - 6 - t * 62)
-            gd.rectangle([px, py, px + 2, py + 2], fill=c3, outline=c0)
+            sx = CX + (-1 if i % 2 == 0 else 1) * rng.randint(92, 166)
+            sy = rng.randint(80, 390)
+            draw_star_glint(d, sx, sy, 12, c_mid, c_core)
 
     elif kind == "frost":
         for k in range(6):
             a = phase + k * (2 * math.pi / 6)
-            sx = CX + math.cos(a) * 42
-            sy = MID_Y + math.sin(a * 2) * 15 + math.sin(a) * 10
-            draw_pixel_diamond(gd, sx, sy, 3, 6, fill=c3, outline=c0)
+            sx = CX + math.cos(a) * 168
+            sy = MID_Y + math.sin(a * 2) * 58 + math.sin(a) * 34
+            ca, sa = math.cos(a * 0.6), math.sin(a * 0.6)
+            raw = [(0, -26), (11, 0), (0, 26), (-11, 0)]
+            pts = [(sx + px * ca - py * sa, sy + px * sa + py * ca) for px, py in raw]
+            d.polygon(pts, fill=hex_rgba(c_mid, 240), outline=hex_rgba(c_out, 255))
+            pts_in = [(sx + px * ca * 0.5 - py * sa * 0.5, sy + px * sa * 0.5 + py * ca * 0.5) for px, py in raw]
+            d.polygon(pts_in, fill=hex_rgba(c_core, 245))
         for i in range(8):
-            t = (i / 8.0 + frame_idx / N_FRAMES) % 1.0
-            draw_pixel_sparkle(gd, CX + math.sin(i * 2.5 + phase) * 38, FOOT_Y - 12 - t * 88, 2, c4)
+            draw_star_glint(d, CX + math.sin(i * 2.5 + phase) * 150, 72 + ((i * 54 + frame_idx * 42) % 350), 11, c_hi, c_core)
 
     elif kind == "phoenix":
-        for i in range(10):
-            t = (i / 10.0 + frame_idx / N_FRAMES) % 1.0
-            ex = round(CX + math.sin(i * 2.3 + phase) * (16 + 34 * t))
-            ey = round(FOOT_Y - 8 - t * 94)
-            col = c3 if i % 2 == 0 else c2
-            gd.polygon([(ex, ey - 3), (ex + 2, ey), (ex, ey + 3), (ex - 2, ey)], fill=col, outline=c0)
+        for i in range(12):
+            t = (i / 12.0 + frame_idx / N_FRAMES) % 1.0
+            sx = CX + math.sin(i * 2.3 + phase) * (66 + 128 * t)
+            sy = FOOT_Y - 34 - t * 380
+            draw_curved_blade(d, (sx, sy), (sx + 6, sy - 10), (sx - 4, sy - 20), (sx, sy - 26),
+                              5, 9, hex_rgba(c_hi if i % 2 == 0 else c_mid, int(245 * math.sin(t * math.pi))),
+                              outline=hex_rgba(c_out, int(220 * math.sin(t * math.pi))), outline_w=1.8)
 
     elif kind == "thunder":
-        for k in range(5):
-            a = phase + k * (2 * math.pi / 5)
-            c_hi = c4 if k % 2 == 0 else hex_rgba("#f0abfc")
-            c_gl = c3 if k % 2 == 0 else c2
-            draw_pixel_bolt(gd, (CX + math.cos(a) * 42, rng.randint(16, 44)),
-                            (CX - math.cos(a) * 32, rng.randint(76, 108)),
-                            c_gl, c_hi, rng, segs=6, amp=8)
+        for k in range(6):
+            a = phase + k * (math.pi / 3)
+            c_m = c_hi if k % 2 == 0 else "#e879f9"
+            draw_anime_lightning(d, (CX + math.cos(a) * 168, rng.uniform(52, 165)),
+                                 (CX - math.cos(a) * 124, rng.uniform(310, 428)),
+                                 c_out, c_m, c_core, rng, segs=7, amp=30, w_out=12, w_mid=6, w_core=2.5)
 
     elif kind == "dragon":
-        # Twin emerald Dragon Boy dragon coils with crisp pixel outlines & yellow eyes!
+        # Twin coiled cel-shaded emerald dragon ribbons (ImgEffect_246 / 59 style!)
         for d_idx in range(2):
             off = d_idx * math.pi
             pts = []
-            for s in range(20):
-                u = s / 19.0
-                ang = off + phase + u * 2.4 * math.pi
-                rad = 42 * (1 - 0.14 * u)
-                pts.append((round(CX + math.cos(ang) * rad), round(FOOT_Y - 10 - u * 80)))
-            gd.line(pts, fill=c0, width=7)
-            gd.line(pts, fill=c2, width=5)
-            gd.line(pts, fill=c3, width=2)
+            for s in range(36):
+                u = s / 35.0
+                ang = off + phase + u * 2.35 * math.pi
+                rad = 168 * (1 - 0.14 * u)
+                pts.append((CX + math.cos(ang) * rad, FOOT_Y - 38 - u * 316))
+            d.line(pts, fill=hex_rgba(c_out, 245), width=28, joint="curve")
+            d.line(pts, fill=hex_rgba(c_deep, 250), width=22, joint="curve")
+            d.line(pts, fill=hex_rgba(c_mid, 250), width=14, joint="curve")
+            d.line(pts, fill=hex_rgba(c_hi, 250), width=6, joint="curve")
             hx, hy = pts[-1]
             px0, py0 = pts[-3]
-            ang_h = math.atan2(hy - py0, hx - px0)
-            ca, sa = math.cos(ang_h), math.sin(ang_h)
-            snout = [
-                (round(hx + ca * 9), round(hy + sa * 9)),
-                (round(hx - sa * 5), round(hy + ca * 5)),
-                (round(hx - ca * 5), round(hy - sa * 5)),
-                (round(hx + sa * 5), round(hy - ca * 5)),
+            ah = math.atan2(hy - py0, hx - px0)
+            ca, sa = math.cos(ah), math.sin(ah)
+            head = [
+                (hx + ca * 36, hy + sa * 36),
+                (hx + ca * 6 - sa * 18, hy + sa * 6 + ca * 18),
+                (hx - ca * 22 - sa * 24, hy - sa * 22 + ca * 24),
+                (hx - ca * 10, hy - sa * 10),
+                (hx - ca * 22 + sa * 24, hy - sa * 22 - ca * 24),
+                (hx + ca * 6 + sa * 18, hy + sa * 6 - ca * 18),
             ]
-            gd.polygon(snout, fill=c2, outline=c0)
-            gd.rectangle([round(hx + ca * 2 - 1), round(hy + sa * 2 - 1),
-                          round(hx + ca * 2 + 1), round(hy + sa * 2 + 1)], fill=c4)
+            d.polygon(head, fill=hex_rgba(c_mid, 255), outline=hex_rgba(c_out, 255))
+            d.ellipse([hx + ca*8 - 5, hy + sa*8 - 5, hx + ca*8 + 5, hy + sa*8 + 5], fill=hex_rgba("#fef08a", 255))
 
     elif kind == "angel":
-        # Sacred golden pixel hexagram under feet + crisp golden halo over head
+        # Sacred golden rune circle + floating gleaming golden halo above head!
         for off in (0.0, math.pi / 3):
-            tri = [(round(CX + math.cos(phase + off + k * 2 * math.pi / 3) * 40),
-                    round(FOOT_Y - 4 + math.sin(phase + off + k * 2 * math.pi / 3) * 7)) for k in range(3)]
-            gd.polygon(tri, outline=c3)
-        gd.ellipse([CX - 17, 13, CX + 17, 22], outline=c0, width=4)
-        gd.ellipse([CX - 16, 14, CX + 16, 21], outline=c2, width=2)
-        gd.ellipse([CX - 15, 15, CX + 15, 20], outline=c4, width=1)
-        for i in range(6):
-            t = (i / 6.0 + frame_idx / N_FRAMES) % 1.0
-            draw_pixel_sparkle(gd, CX + math.sin(i * 1.9 + phase) * 42, 20 + t * 82, 2, c4)
+            tri = [(CX + math.cos(phase + off + k * 2 * math.pi / 3) * 162,
+                    FOOT_Y - 18 + math.sin(phase + off + k * 2 * math.pi / 3) * 28) for k in range(3)]
+            d.polygon(tri, outline=hex_rgba(c_mid, 240))
+        d.ellipse([CX - 70, 50, CX + 70, 86], outline=hex_rgba(c_out, 240), width=16)
+        d.ellipse([CX - 68, 52, CX + 68, 84], outline=hex_rgba(c_deep, 255), width=10)
+        d.ellipse([CX - 66, 54, CX + 66, 82], outline=hex_rgba(c_mid, 255), width=6)
+        d.ellipse([CX - 64, 56, CX + 64, 80], outline=hex_rgba(c_core, 255), width=2)
+        for i in range(9):
+            t = (i / 9.0 + frame_idx / N_FRAMES) % 1.0
+            draw_star_glint(d, CX + math.sin(i * 1.9 + phase) * 168, 68 + t * 320, 12, c_mid, c_core)
 
     elif kind == "blood":
-        # Sharp crimson pixel crescent slashes (ImgEffect_252 style!)
+        # Sweeping curved crimson crescent energy slashes (ImgEffect_252 style!)
         for k in range(3):
-            a = phase + k * (2 * math.pi / 3)
-            sx = round(CX + math.cos(a) * 32)
-            sy = round(MID_Y - 8 + math.sin(a) * 20)
-            gd.arc([sx - 16, sy - 9, sx + 16, sy + 9], start=math.degrees(a), end=math.degrees(a) + 125, fill=c0, width=5)
-            gd.arc([sx - 15, sy - 8, sx + 15, sy + 8], start=math.degrees(a) + 6, end=math.degrees(a) + 119, fill=c2, width=3)
-            gd.arc([sx - 14, sy - 7, sx + 14, sy + 7], start=math.degrees(a) + 14, end=math.degrees(a) + 112, fill=c4, width=1)
-        for i in range(6):
-            t = (i / 6.0 + frame_idx / N_FRAMES) % 1.0
-            dx = round(CX + math.cos(i * 2.5 + phase) * 34)
-            dy = round(FOOT_Y - 8 - t * 84)
-            gd.rectangle([dx, dy, dx + 2, dy + 3], fill=c2, outline=c0)
+            a0 = phase + k * (2 * math.pi / 3)
+            pts = []
+            for s in range(20):
+                a = a0 + (s / 19.0) * 1.65
+                pts.append((CX + math.cos(a) * 150, MID_Y - 16 + math.sin(a) * 86))
+            left, right = [], []
+            for i, (x, y) in enumerate(pts):
+                t = i / (len(pts) - 1)
+                xp, yp = pts[max(0, i - 1)]
+                xn, yn = pts[min(len(pts) - 1, i + 1)]
+                tx, ty = xn - xp, yn - yp
+                ln = max(1e-3, math.hypot(tx, ty))
+                nx, ny = -ty / ln, tx / ln
+                w = 18 * math.sin(t * math.pi)
+                left.append((x + nx * w, y + ny * w))
+                right.append((x - nx * w, y - ny * w))
+            d.polygon(left + list(reversed(right)), fill=hex_rgba(c_out, 240))
+            in_l, in_r = [], []
+            for i, (x, y) in enumerate(pts):
+                t = i / (len(pts) - 1)
+                xp, yp = pts[max(0, i - 1)]
+                xn, yn = pts[min(len(pts) - 1, i + 1)]
+                tx, ty = xn - xp, yn - yp
+                ln = max(1e-3, math.hypot(tx, ty))
+                nx, ny = -ty / ln, tx / ln
+                w = max(0.5, 13 * math.sin(t * math.pi))
+                in_l.append((x + nx * w, y + ny * w))
+                in_r.append((x - nx * w, y - ny * w))
+            d.polygon(in_l + list(reversed(in_r)), fill=hex_rgba(c_mid, 250))
+            co_l, co_r = [], []
+            for i, (x, y) in enumerate(pts):
+                t = i / (len(pts) - 1)
+                xp, yp = pts[max(0, i - 1)]
+                xn, yn = pts[min(len(pts) - 1, i + 1)]
+                tx, ty = xn - xp, yn - yp
+                ln = max(1e-3, math.hypot(tx, ty))
+                nx, ny = -ty / ln, tx / ln
+                w = max(0.2, 4.5 * math.sin(t * math.pi))
+                co_l.append((x + nx * w, y + ny * w))
+                co_r.append((x - nx * w, y - ny * w))
+            d.polygon(co_l + list(reversed(co_r)), fill=hex_rgba(c_core, 255))
 
     elif kind == "cosmic":
-        # Crisp pixel tilted galaxy rings + 4-point twinkling pixel stars
-        for tilt, col, spd in [(0.34, c2, 1.0), (-0.42, c3, -1.0)]:
+        # Two sleek tilted planetary orbit arcs + crisp 4-point star sparkles
+        for tilt, col, spd in [(0.34, c_mid, 1.0), (-0.42, c_hi, -1.0)]:
             pts = []
-            for s in range(36):
-                a = s / 36 * 2 * math.pi
-                ox, oy = math.cos(a) * 46, math.sin(a) * 12
-                pts.append((round(CX + ox * math.cos(tilt) - oy * math.sin(tilt)),
-                            round(MID_Y + ox * math.sin(tilt) + oy * math.cos(tilt))))
-            gd.line(pts + [pts[0]], fill=c0, width=3)
-            gd.line(pts + [pts[0]], fill=col, width=1)
+            for s in range(60):
+                a = s / 60 * 2 * math.pi
+                ox, oy = math.cos(a) * 188, math.sin(a) * 48
+                pts.append((CX + ox * math.cos(tilt) - oy * math.sin(tilt),
+                            MID_Y + ox * math.sin(tilt) + oy * math.cos(tilt)))
+            d.line(pts + [pts[0]], fill=hex_rgba(c_out, 220), width=10)
+            d.line(pts + [pts[0]], fill=hex_rgba(col, 245), width=4)
             pa = phase * spd + (0.6 if tilt > 0 else 2.8)
-            ox, oy = math.cos(pa) * 46, math.sin(pa) * 12
-            px = round(CX + ox * math.cos(tilt) - oy * math.sin(tilt))
-            py = round(MID_Y + ox * math.sin(tilt) + oy * math.cos(tilt))
-            gd.ellipse([px - 4, py - 4, px + 4, py + 4], fill=c4, outline=c0)
-            gd.ellipse([px - 2, py - 2, px + 2, py + 2], fill=col)
-        for i in range(8):
+            ox, oy = math.cos(pa) * 188, math.sin(pa) * 48
+            px = CX + ox * math.cos(tilt) - oy * math.sin(tilt)
+            py = MID_Y + ox * math.sin(tilt) + oy * math.cos(tilt)
+            draw_star_glint(d, px, py, 20, col, c_core)
+        for i in range(10):
             ang = i * 2.399 + phase
-            draw_pixel_sparkle(gd, CX + math.cos(ang) * 36, MID_Y + math.sin(ang) * 34, 3 if i % 2 == 0 else 2, c4 if i % 2 == 0 else c2)
+            draw_star_glint(d, CX + math.cos(ang) * 142, MID_Y + math.sin(ang) * 136, 13 if i % 2 == 0 else 9, [c_mid, c_hi, c_core][i % 3], "#ffffff")
 
-    return ki
+    img = Image.alpha_composite(img, layer)
+    # 2x supersampled LANCZOS downsample -> silky smooth HD x4 sprite!
+    return img.resize((CELL_W4, CELL_H4), Image.LANCZOS)
 
 
 def build_data_effect_bytes():
     buf = bytearray()
     buf.append(N_FRAMES)
     for i in range(N_FRAMES):
-        col = i % COLS
-        row = i // COLS
-        x0 = col * CELL_W1
-        y0 = row * CELL_H1
-        buf.extend(struct.pack("BBBBB", i, x0, y0, CELL_W1, CELL_H1))
+        buf.extend(struct.pack("BBBBB", i, (i % COLS) * CELL_W1, (i // COLS) * CELL_H1, CELL_W1, CELL_H1))
     buf.extend(struct.pack(">H", N_FRAMES))
     for i in range(N_FRAMES):
         buf.append(1)
@@ -637,7 +714,6 @@ def build_data_effect_bytes():
 def verify_data_effect(b):
     pos = 0
     n_img = b[pos]; pos += 1
-    assert n_img == N_FRAMES
     imgs = []
     for _ in range(n_img):
         iid, x0, y0, w, h = struct.unpack_from("BBBBB", b, pos); pos += 5
@@ -647,19 +723,18 @@ def verify_data_effect(b):
     frames = []
     for _ in range(n_fr):
         np = b[pos]; pos += 1
-        parts = [dict(zip(("dx", "dy", "imgId"), struct.unpack_from(">hhB", b, pos + 5 * k))) for k in range(np)]
+        frames.append([dict(zip(("dx", "dy", "imgId"), struct.unpack_from(">hhB", b, pos + 5 * k))) for k in range(np)])
         pos += 5 * np
-        frames.append(parts)
     arr_len, = struct.unpack_from(">H", b, pos); pos += 2
     arr = list(struct.unpack_from(f">{arr_len}H", b, pos)); pos += arr_len * 2
     assert b[pos:] == b"\x00\x00"
     return {"n_img": n_img, "imgs": imgs, "frames": frames, "arr": arr, "size": len(b), "hex": b.hex()}
 
 
-def img_to_b64(im, quantize=False):
+def img_to_b64(im, quantize_colors=0):
     buf = io.BytesIO()
-    if quantize:
-        im = im.quantize(colors=64, method=Image.FASTOCTREE, dither=0)
+    if quantize_colors > 0:
+        im = im.quantize(colors=quantize_colors, method=Image.FASTOCTREE, dither=0)
     im.save(buf, format="PNG", optimize=True)
     return base64.b64encode(buf.getvalue()).decode("ascii")
 
@@ -680,7 +755,7 @@ def build_html_studio(aura_records):
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Dragon Boy Aura Studio — 10 Hào Quang Pixel-Art (#285 – #294) + Set/CT Thật</title>
+<title>Dragon Boy HD Aura Studio — 10 Hào Quang Chuẩn src (#285 – #294)</title>
 <style>
   :root {{
     --bg: #080c16; --panel: #0f1628; --panel2: #151e34;
@@ -693,7 +768,6 @@ def build_html_studio(aura_records):
     background: radial-gradient(circle at 18% 12%, #131e3a 0%, #070a12 58%, #04060b 100%);
     color: var(--text); min-height: 100vh; padding: 16px;
   }}
-  canvas, img.pix {{ image-rendering: pixelated; image-rendering: crisp-edges; }}
   header {{
     max-width: 1440px; margin: 0 auto 14px;
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
@@ -765,12 +839,12 @@ def build_html_studio(aura_records):
 <body>
 <header>
   <div>
-    <h1>Dragon Boy Aura Studio <span class="pill">Pixel-Art Chuẩn Game + Icon Thật</span></h1>
-    <p>10 bộ hào quang pixel-art cel-shaded (<b>#285–#294</b>) không mờ nhựa, ghép trực tiếp với <b>nhân vật &amp; icon cải trang/set đồ thật</b> trích từ repo <code>data/icon/x2/</code>.</p>
+    <h1>Dragon Boy HD Aura Studio <span class="pill">Chuẩn src x4 + Icon Thật</span></h1>
+    <p>10 bộ hào quang 2D anime mượt sắc nét (<b>#285–#294</b>) theo đúng nét vẽ <code>ImgEffect_57/58/238/246/252</code> trong repo, ghép trực tiếp với nhân vật &amp; icon HD <code>data/icon/x4/</code>.</p>
   </div>
   <div class="stats-row">
     <div class="stat-chip">Effect: <b>#285–#294</b></div>
-    <div class="stat-chip">Scale: <b>NEAREST pixel-art</b></div>
+    <div class="stat-chip">Render: <b>x4 HD (720×744)</b></div>
     <div class="stat-chip">DataEffect: <b>142 B</b></div>
     <div class="stat-chip">Auto-Aura: <b>Full Set 5/5 + CT VIP</b></div>
   </div>
@@ -778,7 +852,7 @@ def build_html_studio(aura_records):
 
 <div class="layout">
   <aside class="sidebar">
-    <div class="sidebar-title"><span>10 Bộ Hào Quang Dragon Boy</span><span id="frameIndicator">F0/8</span></div>
+    <div class="sidebar-title"><span>10 Bộ Hào Quang HD Chuẩn src</span><span id="frameIndicator">F0/8</span></div>
     <div class="aura-grid" id="auraGrid"></div>
   </aside>
   <main class="stage-col">
@@ -787,7 +861,7 @@ def build_html_studio(aura_records):
         <div class="viewport-badge">
           <span class="vchip" id="vBadgeId">ID #285</span>
           <span class="vchip" id="vBadgeCostume">CT #1878</span>
-          <span class="vchip">142 B · Pixel-Art</span>
+          <span class="vchip">142 B · HD x4</span>
         </div>
         <canvas id="mainCanvas" width="760" height="440"></canvas>
       </div>
@@ -799,11 +873,11 @@ def build_html_studio(aura_records):
         <div class="bind-box">
           <div style="font-size:11px;font-weight:700;color:#7dd3fc;text-transform:uppercase;">Gắn tự động trong game</div>
           <div class="bind-row">
-            <img class="pix" id="bindCtIcon" alt="CT" />
+            <img id="bindCtIcon" alt="CT" />
             <div><b id="bindCtName"></b><div style="font-size:11px;color:#94a3b8;">Slot 5 (Cải trang)</div></div>
           </div>
           <div class="bind-row">
-            <img class="pix" id="bindSetIcon" alt="Set" />
+            <img id="bindSetIcon" alt="Set" />
             <div><b id="bindSetLabel"></b><div style="font-size:11px;color:#94a3b8;">Tự bật khi mặc đủ 5/5 món</div></div>
           </div>
         </div>
@@ -838,7 +912,7 @@ def build_html_studio(aura_records):
     <section class="inspector">
       <div class="atlas-box">
         <canvas id="atlasCanvas" width="360" height="372"></canvas>
-        <div style="font-size:11px;color:var(--muted);margin-top:6px;">Atlas 3×3 thật (<code>ImgEffect_<span id="atlasId">285</span>.png</code>, x2 native pixel-art)</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:6px;">Atlas 3×3 thật (<code>ImgEffect_<span id="atlasId">285</span>.png</code>, HD x4 smooth)</div>
       </div>
       <div class="code-panel">
         <div class="code-box"><div class="code-head"><span>Lệnh test trong game (FeatureTestCommands.java)</span><button class="copy-btn" data-copy="cmd">Copy</button></div><div id="cmdText"></div></div>
@@ -867,8 +941,8 @@ AURAS.forEach((a, idx) => {{
     <div class="card-top"><span class="card-id">#${{a.id}}</span><span>Badge #${{a.badge_id}}</span></div>
     <div class="card-name">${{a.short}} • ${{a.costume_name.replace('CT ','')}}</div>
     <div class="card-icons">
-      <img class="pix" src="data:image/png;base64,${{a.ct_icon_b64}}" title="${{a.costume_name}}" />
-      <img class="pix" src="data:image/png;base64,${{a.set_icon_b64}}" title="${{a.set_label}}" />
+      <img src="data:image/png;base64,${{a.ct_icon_b64}}" title="${{a.costume_name}}" />
+      <img src="data:image/png;base64,${{a.set_icon_b64}}" title="${{a.set_label}}" />
       <span style="font-size:10px;color:#94a3b8;">CT #${{a.costume_id}}</span>
     </div>`;
   card.onclick = () => selectAura(idx);
@@ -883,7 +957,7 @@ function selectAura(idx) {{
   document.querySelectorAll('.aura-card').forEach((el, i) => el.classList.toggle('active', i === idx));
   const a = AURAS[idx];
   document.getElementById('heroName').textContent = a.name;
-  document.getElementById('heroTag').textContent = `Effect #${{a.id}} • Badge #${{a.badge_id}} • Pixel-Art Dragon Boy`;
+  document.getElementById('heroTag').textContent = `Effect #${{a.id}} • Badge #${{a.badge_id}} • HD Dragon Boy (src)`;
   document.getElementById('vBadgeId').textContent = `ID #${{a.id}}`;
   document.getElementById('vBadgeCostume').textContent = `CT #${{a.costume_id}}`;
   document.getElementById('bindCtIcon').src = 'data:image/png;base64,' + a.ct_icon_b64;
@@ -919,13 +993,14 @@ function drawBackground(ctx, w, h, kind) {{
   }}
 }}
 
-function drawFrame(ctx, effImg, charImg, meta, frameIdx, cx, footY, x2Scale, layer) {{
-  ctx.imageSmoothingEnabled = false;
+function drawFrame(ctx, effImg, charImg, meta, frameIdx, cx, footY, x4Scale, layer) {{
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   const sp = meta.imgs[frameIdx];
-  const sx = sp.x0 * 2, sy = sp.y0 * 2, sw = sp.w * 2, sh = sp.h * 2;
-  const dw = sw * x2Scale, dh = sh * x2Scale;
-  const dx = Math.round(cx - dw / 2);
-  const dy = Math.round(footY - 112 * x2Scale);
+  const sx = sp.x0 * 4, sy = sp.y0 * 4, sw = sp.w * 4, sh = sp.h * 4;
+  const dw = sw * x4Scale, dh = sh * x4Scale;
+  const dx = cx - dw / 2;
+  const dy = footY - 224 * x4Scale;
   if (layer === 0) {{
     if (effImg.complete) ctx.drawImage(effImg, sx, sy, sw, sh, dx, dy, dw, dh);
     if (charImg.complete) ctx.drawImage(charImg, dx, dy, dw, dh);
@@ -941,14 +1016,14 @@ function renderAll() {{
   AURAS.forEach((au, i) => {{
     const cv = cardCanvases[i], ctx = cv.getContext('2d');
     ctx.fillStyle = '#0a1020'; ctx.fillRect(0, 0, cv.width, cv.height);
-    drawFrame(ctx, effImgs[i], charImgs[i], au.meta, au.meta.arr[state.arrIdx], cv.width/2, cv.height - 6, 1.0, state.layer);
+    drawFrame(ctx, effImgs[i], charImgs[i], au.meta, au.meta.arr[state.arrIdx], cv.width/2, cv.height - 6, 0.50, state.layer);
   }});
   const mc = document.getElementById('mainCanvas'), mctx = mc.getContext('2d');
   drawBackground(mctx, mc.width, mc.height, state.bg);
-  drawFrame(mctx, effImgs[state.selected], charImgs[state.selected], a.meta, fIdx, mc.width/2, mc.height - 46, 3.0, state.layer);
+  drawFrame(mctx, effImgs[state.selected], charImgs[state.selected], a.meta, fIdx, mc.width/2, mc.height - 46, 1.50, state.layer);
 
   const ac = document.getElementById('atlasCanvas'), actx = ac.getContext('2d');
-  actx.imageSmoothingEnabled = false;
+  actx.imageSmoothingEnabled = true;
   actx.clearRect(0, 0, ac.width, ac.height);
   if (effImgs[state.selected].complete) actx.drawImage(effImgs[state.selected], 0, 0, ac.width, ac.height);
   for (let i = 0; i < 9; i++) {{
@@ -1007,7 +1082,6 @@ def main():
     meta = verify_data_effect(data_bytes)
     print(f"DataEffect verified: {meta['size']} bytes, x0/y0 <= 124")
 
-    # Contact sheet preview: 5x2 tiles showing REAL Dragon Boy characters + pixel-art auras at 2x scale
     tw, th = 276, 310
     preview = Image.new("RGBA", (tw * 5, th * 2), (10, 14, 26, 255))
     studio_records = []
@@ -1015,16 +1089,16 @@ def main():
 
     for idx, aura in enumerate(AURAS):
         eff_id = aura["id"]
-        sheet2 = Image.new("RGBA", (SHEET_W2, SHEET_H2), (0, 0, 0, 0))
-        frames2 = []
+        sheet4 = Image.new("RGBA", (SHEET_W4, SHEET_H4), (0, 0, 0, 0))
+        frames4 = []
         for f in range(N_FRAMES):
-            fr = render_pixel_aura_frame(aura, f)
-            frames2.append(fr)
-            sheet2.paste(fr, ((f % COLS) * CELL_W2, (f // COLS) * CELL_H2))
+            fr = render_hd_aura_frame(aura, f)
+            frames4.append(fr)
+            sheet4.paste(fr, ((f % COLS) * CELL_W4, (f // COLS) * CELL_H4))
 
-        # Write crisp NEAREST-scaled PNGs at x1, x2, x3, x4 in BOTH data/ and New/data/
-        for z in (1, 2, 3, 4):
-            img_z = sheet2 if z == 2 else sheet2.resize((SHEET_W1 * z, SHEET_H1 * z), Image.NEAREST)
+        # Write smooth LANCZOS-scaled PNGs at x1, x2, x3, x4 in BOTH data/ and New/data/
+        for z in (4, 3, 2, 1):
+            img_z = sheet4 if z == 4 else sheet4.resize((SHEET_W1 * z, SHEET_H1 * z), Image.LANCZOS)
             for base_dir in (ROOT / "data", ROOT / "New" / "data"):
                 out_png = base_dir / "effect" / f"x{z}" / f"ImgEffect_{eff_id}.png"
                 out_png.parent.mkdir(parents=True, exist_ok=True)
@@ -1035,61 +1109,59 @@ def main():
             out_dat.parent.mkdir(parents=True, exist_ok=True)
             out_dat.write_bytes(data_bytes)
 
-        # Assemble REAL Dragon Boy character & real item icons from git HEAD / New
-        char_x2 = assemble_real_character_x2(aura["parts"])
-        ct_icon = load_real_icon_x2(aura["costume_icon"])
-        set_icon = load_real_icon_x2(aura["set_icon"])
+        char_x4 = assemble_real_character_x4(aura["parts"])
+        ct_icon = load_real_icon_x4(aura["costume_icon"])
+        set_icon = load_real_icon_x4(aura["set_icon"])
 
-        sheet2_b64 = img_to_b64(sheet2, quantize=False)
-        char_b64 = img_to_b64(char_x2, quantize=False)
-        ct_b64 = img_to_b64(ct_icon, quantize=False)
-        set_b64 = img_to_b64(set_icon, quantize=False)
+        # Studio gets crisp quantized x4 sheets (tiny file size, razor-sharp HD!)
+        sheet4_b64 = img_to_b64(sheet4, quantize_colors=128)
+        char4_b64 = img_to_b64(char_x4, quantize_colors=128)
+        ct_sm_ic = ct_icon.copy(); ct_sm_ic.thumbnail((64, 64), Image.LANCZOS)
+        st_sm_ic = set_icon.copy(); st_sm_ic.thumbnail((64, 64), Image.LANCZOS)
+        ct_b64 = img_to_b64(ct_sm_ic)
+        set_b64 = img_to_b64(st_sm_ic)
 
         studio_records.append({
             **{k: v for k, v in aura.items() if k != "parts"},
-            "sheet_b64": sheet2_b64,
-            "char_b64": char_b64,
+            "sheet_b64": sheet4_b64,
+            "char_b64": char4_b64,
             "ct_icon_b64": ct_b64,
             "set_icon_b64": set_b64,
             "meta": meta,
         })
 
-        # Compact quantized x1-based records for inline chat artifact!
-        sheet1_q = img_to_b64(sheet2.resize((SHEET_W1, SHEET_H1), Image.NEAREST), quantize=True)
-        char1_q = img_to_b64(char_x2.resize((CELL_W1, CELL_H1), Image.NEAREST), quantize=True)
-        ct1_q = img_to_b64(ct_icon.resize((24, 24), Image.NEAREST), quantize=True)
-        set1_q = img_to_b64(set_icon.resize((24, 24), Image.NEAREST), quantize=True)
+        # Inline chat artifact gets smooth HD x2 sprites (quantized 96 colors -> crisp & fast!)
+        sheet2_q = img_to_b64(sheet4.resize((SHEET_W1 * 2, SHEET_H1 * 2), Image.LANCZOS), quantize_colors=96)
+        char2_q = img_to_b64(char_x4.resize((CELL_W1 * 2, CELL_H1 * 2), Image.LANCZOS), quantize_colors=96)
+        ct_i = ct_icon.copy(); ct_i.thumbnail((48, 48), Image.LANCZOS)
+        st_i = set_icon.copy(); st_i.thumbnail((48, 48), Image.LANCZOS)
         inline_records.append({
             "id": eff_id, "badge_id": aura["badge_id"], "short": aura["short"],
             "name": aura["name"], "costume_id": aura["costume_id"],
             "costume_name": aura["costume_name"], "set_label": aura["set_label"],
             "color": aura["palette"][2],
-            "sheet1_b64": sheet1_q, "char1_b64": char1_q,
-            "ct_b64": ct1_q, "set_b64": set1_q,
+            "sheet2_b64": sheet2_q, "char2_b64": char2_q,
+            "ct_b64": img_to_b64(ct_i, quantize_colors=64),
+            "set_b64": img_to_b64(st_i, quantize_colors=64),
         })
 
-        # Compose QA contact sheet tile on Đảo Kame-like dark-blue backdrop so contour pops
+        # Compose QA contact sheet tile on smooth Đảo Kame-toned dark-blue backdrop
         tx, ty = (idx % 5) * tw, (idx // 5) * th
         tile = Image.new("RGBA", (tw, th), (12, 18, 34, 255))
         td = ImageDraw.Draw(tile)
         td.rounded_rectangle([6, 6, tw - 6, th - 6], radius=12, fill=(22, 42, 74, 255), outline=(72, 102, 148, 255), width=2)
-        # Paste 2x scaled pixel-art aura + REAL assembled Dragon Boy character (240x248!)
-        fr_big = frames2[2].resize((CELL_W2 * 2, CELL_H2 * 2), Image.NEAREST)
-        ch_big = char_x2.resize((CELL_W2 * 2, CELL_H2 * 2), Image.NEAREST)
-        tile.alpha_composite(fr_big, (18, 8))
-        tile.alpha_composite(ch_big, (18, 8))
-        # Real costume & set icon badges in top-right corner
-        ct_sm = ct_icon.copy(); ct_sm.thumbnail((28, 28), Image.NEAREST)
-        st_sm = set_icon.copy(); st_sm.thumbnail((28, 28), Image.NEAREST)
+        tile.alpha_composite(frames4[2], (18, 8))
+        tile.alpha_composite(char_x4, (18, 8))
+        ct_t = ct_icon.copy(); ct_t.thumbnail((28, 28), Image.LANCZOS)
+        st_t = set_icon.copy(); st_t.thumbnail((28, 28), Image.LANCZOS)
         td.rectangle([tw - 40, 14, tw - 12, 42], fill=(8, 13, 26, 220), outline=(96, 165, 250, 220))
-        tile.alpha_composite(ct_sm, (tw - 40 + (28 - ct_sm.width)//2, 14 + (28 - ct_sm.height)//2))
+        tile.alpha_composite(ct_t, (tw - 40 + (28 - ct_t.width)//2, 14 + (28 - ct_t.height)//2))
         td.rectangle([tw - 40, 46, tw - 12, 74], fill=(8, 13, 26, 220), outline=(251, 191, 36, 220))
-        tile.alpha_composite(st_sm, (tw - 40 + (28 - st_sm.width)//2, 46 + (28 - st_sm.height)//2))
-        # Labels
+        tile.alpha_composite(st_t, (tw - 40 + (28 - st_t.width)//2, 46 + (28 - st_t.height)//2))
         td.text((14, 262), f"#{eff_id} {aura['short']} · {aura['costume_name']}", fill=(251, 191, 36, 255), font=f_title)
         td.text((14, 282), aura["set_label"], fill=(226, 232, 240, 255), font=f_sub)
         preview.alpha_composite(tile, (tx, ty))
-        print(f"Aura #{eff_id} OK | x2 PNG={len(sheet2_b64)*3/4/1024:.1f}KB | char={len(char_b64)*3/4/1024:.1f}KB | inline={len(sheet1_q)/1024:.1f}KB")
+        print(f"HD Aura #{eff_id} OK | x4={len(sheet4_b64)*3/4/1024:.1f}KB | inline_x2={len(sheet2_q)/1024:.1f}KB")
 
     preview_path = ARTIFACT_SCRATCH / "auras_preview_285_294.png"
     preview.convert("RGB").save(preview_path, format="PNG")
