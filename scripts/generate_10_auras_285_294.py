@@ -263,10 +263,10 @@ def bilinear_sample(arr, sx, sy):
     return top * (1.0 - fy) + bot * fy
 
 
-def black_key_and_fit(raw_path, open_bottom=True):
+def black_key_and_fit(raw_path, open_bottom=True, kind=""):
     """
     Exact additive black-keying + auto-crop + smooth open-bottom inverted-U arch (∩)
-    shaping matching original `aura_25_0` & `aura_5_0`!
+    + pointed upward flame-spire crown shaping matching original `aura_25_0` & `aura_5_0`!
     """
     rgb = np.asarray(Image.open(raw_path).convert("RGB"), dtype=np.float32) / 255.0
     max_rgb = np.max(rgb, axis=2)
@@ -295,19 +295,81 @@ def black_key_and_fit(raw_path, open_bottom=True):
     rgba_crop = np.concatenate([rgb_un * 255.0, (alpha * 255.0)[..., None]], axis=-1).astype(np.uint8)
     im_crop = Image.fromarray(rgba_crop, mode="RGBA")
 
-    # Fit centered into x4 cell (248x252) leaving comfortable margins for upward flame travel!
-    fit_w, fit_h = int(CELL_W4 * 0.90), int(CELL_H4 * 0.88)
+    # Fit centered into x4 cell (248x252) with extra top headroom for sharp pointed flame spires!
+    fit_w, fit_h = int(CELL_W4 * 0.88), int(CELL_H4 * 0.78)
     im_crop.thumbnail((fit_w, fit_h), Image.LANCZOS)
 
     canvas = Image.new("RGBA", (CELL_W4, CELL_H4), (0, 0, 0, 0))
     px = (CELL_W4 - im_crop.width) // 2
     py = FOOT_Y4 - im_crop.height - 2
-    canvas.alpha_composite(im_crop, (px, max(12, py)))
+    canvas.alpha_composite(im_crop, (px, max(28, py)))
 
     arr = np.asarray(canvas, dtype=np.float32) / 255.0
     yy, xx = np.mgrid[0:CELL_H4, 0:CELL_W4].astype(np.float32)
     nx = (xx - FOOT_X4) / (CELL_W4 * 0.5)  # [-1, 1]
-    ny = (FOOT_Y4 - yy) / (CELL_H4 * 0.88)  # 0 at feet, 1 near crown
+    ny = (FOOT_Y4 - yy) / (CELL_H4 * 0.86)  # 0 at feet, ~1 near crown
+
+    # Measure actual top luminous row so pointed flame spires stay tall & NEVER clip!
+    lit_rows = np.where(arr[..., 3].max(axis=1) > 0.14)[0]
+    top_lit = float(lit_rows[0]) if len(lit_rows) else 38.0
+    headroom = max(12.0, top_lit - 8.0)
+
+    # Smooth Dragon Boy flame silhouette: broad heroic shoulders + jagged multi-spire crown (`^ ^ ^`).
+    # Keep #289 (phoenix wings) & #292 (angel wings/halo) wide and clean with NO artificial center tent!
+    asym_map = {
+        "ui": 0.025, "ue": -0.025, "gold": 0.03, "frost": -0.03,
+        "phoenix": 0.0, "thunder": -0.02, "dragon": 0.025,
+        "angel": 0.0, "blood": 0.03, "cosmic": -0.015,
+    }
+    asym = asym_map.get(kind, 0.0)
+    if kind in ("angel", "phoenix"):
+        # Preserve native soaring wings & halo cleanly; only give wingtips a subtle natural upward flame lift!
+        taper = 0.05 if kind == "angel" else 0.08
+        u_taper = smoothstep(0.62, 1.05, ny)
+        inv_scale = np.maximum(0.80, 1.0 - taper * np.power(u_taper, 1.35))
+        sx = FOOT_X4 + (xx - FOOT_X4) / inv_scale
+        wing_peaks = np.exp(-np.power(np.abs(np.abs(nx) - 0.42) / 0.16, 1.30))
+        spire = wing_peaks * smoothstep(0.55, 0.90, ny)
+        spire_px = min(10.0 if kind == "angel" else 14.0, headroom * 0.60)
+        sy = yy + spire * spire_px
+        valley = np.zeros_like(nx)
+    else:
+        # Broad shoulders up to ny=0.56, then brisk inward flame sweep into 5 sharp jagged spires!
+        taper = 0.24
+        u_taper = smoothstep(0.56, 1.04, ny)
+        inv_scale = np.maximum(0.60, 1.0 - taper * np.power(u_taper, 1.32))
+        sx = FOOT_X4 + (xx - FOOT_X4) / inv_scale
+
+        # Sharp cusp peaks (power 1.25 -> razor-pointed anime flame tongues, NOT rounded domes or 1 cone!)
+        peak_c = np.exp(-np.power(np.abs(nx - asym) / 0.105, 1.25))
+        peak_l = 0.72 * np.exp(-np.power(np.abs(nx + 0.285 + asym * 0.3) / 0.080, 1.25))
+        peak_r = 0.68 * np.exp(-np.power(np.abs(nx - 0.295 + asym * 0.3) / 0.080, 1.25))
+        peak_fl = 0.45 * np.exp(-np.power(np.abs(np.abs(nx) - 0.49) / 0.070, 1.25))
+        # Crisp notched valleys between central, shoulder, and outer flame tongues
+        valley_in = np.maximum(
+            np.exp(-np.power(np.abs(nx + 0.155) / 0.050, 2.0)),
+            np.exp(-np.power(np.abs(nx - 0.165) / 0.050, 2.0)),
+        )
+        valley_out = np.maximum(
+            np.exp(-np.power(np.abs(nx + 0.395) / 0.048, 2.0)),
+            np.exp(-np.power(np.abs(nx - 0.400) / 0.048, 2.0)),
+        )
+        valley = np.maximum(valley_in, 0.70 * valley_out)
+        spire_profile = np.clip(peak_c + peak_l + peak_r + peak_fl - 0.30 * valley, 0.0, 1.12)
+        spire = spire_profile * smoothstep(0.46, 0.84, ny)
+        spire_px = min(30.0, headroom * 0.94)
+        sy = yy + spire * spire_px
+
+    # Sample warped RGBA with transparent out-of-bounds fallback (no stretched edge streaks!)
+    in_bounds = (sx >= 0.0) & (sx <= CELL_W4 - 1.0) & (sy >= 0.0) & (sy <= CELL_H4 - 1.0)
+    arr_warped = bilinear_sample(arr, sx, sy)
+    arr_warped[..., 3] *= in_bounds.astype(np.float32)
+
+    # Extra crisp separation right inside the crown valleys so flame tongues read as distinct blazing tips
+    if kind not in ("angel", "phoenix"):
+        tip_carve = 1.0 - 0.38 * valley * smoothstep(0.66, 0.96, ny)
+        arr_warped[..., 3] *= np.clip(tip_carve, 0.40, 1.0)
+    arr = arr_warped
 
     # Optional smooth inverted-U arch opening for paintings that had a closed bottom hoop
     if open_bottom:
@@ -323,9 +385,9 @@ def black_key_and_fit(raw_path, open_bottom=True):
     torso_keep = 0.58 + 0.42 * smoothstep(0.45, 1.05, torso_dist)
     arr[..., 3] *= torso_keep
 
-    # Feather outer 4% border cleanly to alpha=0 (guarantees ZERO edge clipping during advection!)
-    edge_x = smoothstep(0.0, 0.05, xx / CELL_W4) * smoothstep(0.0, 0.05, 1.0 - xx / CELL_W4)
-    edge_y = smoothstep(0.0, 0.05, yy / CELL_H4) * smoothstep(0.0, 0.05, 1.0 - yy / CELL_H4)
+    # Feather outer border cleanly to alpha=0 (tighter top 3% keeps pointed tips crisp & unclipped!)
+    edge_x = smoothstep(0.0, 0.045, xx / CELL_W4) * smoothstep(0.0, 0.045, 1.0 - xx / CELL_W4)
+    edge_y = smoothstep(0.0, 0.03, yy / CELL_H4) * smoothstep(0.0, 0.045, 1.0 - yy / CELL_H4)
     arr[..., 3] *= edge_x * edge_y
 
     return arr  # float32 [0..1] RGBA
@@ -344,12 +406,18 @@ def render_upward_back_frames(base_rgba, aura):
     ny = np.clip((FOOT_Y4 - yy) / (h * 0.88), 0.0, 1.2)
 
     # Strictly upward velocity field (negative y in image coords = UPWARD!).
-    # Strongest surge along flame flanks & crown; subtle inward taper near top peak.
-    up_speed = 38.0 + 18.0 * smoothstep(0.15, 0.90, ny)
+    # Strongest surge along flame flanks & crown spires; sharper inward tip convergence near top peak.
+    up_speed = 38.0 + 20.0 * smoothstep(0.15, 0.90, ny)
     # Slight organic variation per vertical flame column (static spatial bias, NO sideways wobble!)
     col_bias = 0.88 + 0.22 * np.sin(nx * 14.0 + aura["id"] * 0.7)
-    vy = -up_speed * col_bias
-    vx = -nx * 7.5 * smoothstep(0.35, 1.05, ny)  # gentle inward flame-tip convergence only
+    spire_zone = (
+        np.exp(-np.power(np.abs(nx) / 0.15, 1.4))
+        + 0.65 * np.exp(-np.power(np.abs(np.abs(nx) - 0.25) / 0.10, 1.4))
+    ) * smoothstep(0.42, 0.90, ny)
+    vy = -up_speed * col_bias * (1.0 + 0.30 * spire_zone)
+    # Slightly stronger inward convergence right at the crown so rising tips stay razor-pointed!
+    conv = 8.0 + (4.5 if aura["kind"] in ("angel", "phoenix") else 9.5) * smoothstep(0.72, 1.02, ny)
+    vx = -nx * conv * smoothstep(0.35, 1.05, ny)
 
     accent_rgb = np.array(hex_rgb(aura["accent"]), dtype=np.float32) / 255.0
     spark_rgb = np.array(hex_rgb(aura["spark"]), dtype=np.float32) / 255.0
@@ -408,9 +476,9 @@ def render_upward_back_frames(base_rgba, aura):
             keep = np.maximum(smoothstep(0.16, 0.38, np.abs(nx)), smoothstep(0.08, 0.30, ny))
             a_mix *= keep
 
-        # Re-feather outer 4% border so zero frame-edge clipping!
+        # Re-feather outer border so zero frame-edge clipping (tighter top keeps flame points sharp!)
         edge_x = smoothstep(0.0, 0.04, xx / w) * smoothstep(0.0, 0.04, 1.0 - xx / w)
-        edge_y = smoothstep(0.0, 0.04, yy / h) * smoothstep(0.0, 0.04, 1.0 - yy / h)
+        edge_y = smoothstep(0.0, 0.025, yy / h) * smoothstep(0.0, 0.04, 1.0 - yy / h)
         a_mix *= edge_x * edge_y
 
         rgba = np.concatenate([rgb_out * 255.0, (a_mix * 255.0)[..., None]], axis=-1)
@@ -425,9 +493,11 @@ def render_upward_back_frames(base_rgba, aura):
         for idx_s, (sx0, sy0, rise, rad, ph0) in enumerate(sparks):
             u = (ph0 + t) % 1.0  # 0 -> 1 moving straight UP!
             sy = sy0 - u * rise
-            if sy < 10 or sy > h - 10:
+            if sy < 14 or sy > h - 14:
                 continue
             sx = sx0 + math.sin(u * math.pi * 2.0 + idx_s) * 4.5
+            if sx < 14 or sx > w - 14:
+                continue
             fade = math.sin(u * math.pi)
             if fade < 0.15:
                 continue
@@ -439,7 +509,13 @@ def render_upward_back_frames(base_rgba, aura):
         gl = gl.filter(ImageFilter.GaussianBlur(2.0))
         im = Image.alpha_composite(im, gl)
         im = Image.alpha_composite(im, cr)
-        frames.append(im)
+        # Strictly zero outer 1-2px border AFTER ember blur so cell_edge_max == 0 always!
+        out_arr = np.asarray(im, dtype=np.uint8).copy()
+        out_arr[:2, :, 3] = 0
+        out_arr[-2:, :, 3] = 0
+        out_arr[:, :2, 3] = 0
+        out_arr[:, -2:, 3] = 0
+        frames.append(Image.fromarray(out_arr, mode="RGBA"))
 
     return frames
 
@@ -973,7 +1049,7 @@ def main():
         raw_path = ARTIFACT_SCRATCH / f"aura_raw_{eff_id}.png"
         assert raw_path.exists(), f"Missing {raw_path}"
 
-        base_rgba = black_key_and_fit(raw_path, open_bottom=aura["open_bottom"])
+        base_rgba = black_key_and_fit(raw_path, open_bottom=aura["open_bottom"], kind=aura["kind"])
         back_frames = render_upward_back_frames(base_rgba, aura)
         front_frames = render_upward_front_frames(aura)
 
