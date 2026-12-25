@@ -304,4 +304,11 @@ Phòng TN & Bang Hội|Lab & Clan
 - **P2 — Build & Smoke Test:**
   - [ ] Build Win64 / Android / iOS / J2ME (`capBits=0`), đi hết các menu **Santa / Bà Hạt Mít / Quy Lão Kame** với **`0` lỗi `Player.log`**.
 
-> *(Chi tiết đầy đủ ma trận 16 hoạt động & đầu việc BE tùy chọn: xem [`ACTIVITIES_WIRING_AND_HANDOFF_PLAN.md`](ACTIVITIES_WIRING_AND_HANDOFF_PLAN.md).)*
+> *(Chi tiết đầy đủ ma trận 16 hoạt động & đầu việc BE đã hoàn tất: xem [`ACTIVITIES_WIRING_AND_HANDOFF_PLAN.md`](ACTIVITIES_WIRING_AND_HANDOFF_PLAN.md).)*
+>
+> **Cập nhật BE Hoàn Tất Đợt 1 + 2 + 3 (25/12/2026 — Sẵn sàng cho FE Thứ 3 kéo về làm Mod tiếp):**
+> - Đã thêm `src/boss/SprintEventBoss.java` (spawn thực thể vật lý cho **Tháp Vô Tận 100T**, **Boss Thế Giới**, **Boss Bang Hội 7T**, **Hộ Vệ Bang Chiến** `186–188`).
+> - Đã thêm `EndlessTowerService.tickActiveTowers()` đẩy `cmd 120 sub 6` mỗi `5s` + wave 5 quái tầng thường.
+> - Đã mở đủ **12 node Thiên Phú** (`9641–9643`), nối **Pet Bond EXP** (`Mob.java`), **Codex `onMapVisited`** (`ChangeMapService.java`), **PvP `recordKill` Bang Chiến** (`Player.java`), **SuperRank ELO duration thực**, và **scheduler tự mở Đố Vui** (`ServerManager.java`).
+> - Đã xuất bản 2 bài hướng dẫn người chơi **`#133`** (`post_133_thap_vo_tan_boss_the_gioi_bang_chien.sql`) & **`#134`** (`post_134_chuyen_sinh_detu2_codex.sql`).
+> - **Cam kết `0` phá vỡ FE:** `vsData=14, vsMap=7, vsItem=21`, `optCount <= 255`, `0` dịch chuyển index Xmap cũ, `74/74` icon `x1–x4` đầy đủ.

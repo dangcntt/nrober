@@ -165,11 +165,13 @@ public class ServerManager {
             }
             try {
                 java.util.concurrent.ScheduledExecutorService worldSched =
-                        java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+                        java.util.concurrent.Executors.newScheduledThreadPool(2, r -> {
                             Thread t = new Thread(r, "sprint-events-scheduler");
                             t.setDaemon(true);
                             return t;
                         });
+                final java.util.concurrent.atomic.AtomicReference<String> lastTriviaKey =
+                        new java.util.concurrent.atomic.AtomicReference<>("");
                 worldSched.scheduleAtFixedRate(() -> {
                     try {
                         services_dungeon.WorldBossCoopService wb = services_dungeon.WorldBossCoopService.gI();
@@ -187,7 +189,38 @@ public class ServerManager {
                         }
                     } catch (Exception ignored) {
                     }
+                    try {
+                        services.TriviaEventService tv = services.TriviaEventService.gI();
+                        if (tv.isEnabled() && !tv.isSessionActive()) {
+                            java.time.ZonedDateTime now = java.time.ZonedDateTime.now(utils.TimeUtil.VIETNAM_ZONE);
+                            java.time.DayOfWeek dow = now.getDayOfWeek();
+                            int h = now.getHour();
+                            int m = now.getMinute();
+                            String mode = null;
+                            if ((dow == java.time.DayOfWeek.MONDAY
+                                    || dow == java.time.DayOfWeek.WEDNESDAY
+                                    || dow == java.time.DayOfWeek.FRIDAY) && h == 19 && m == 30) {
+                                mode = "SOLO";
+                            } else if (dow == java.time.DayOfWeek.SATURDAY && h == 20 && m == 0) {
+                                mode = "CLAN";
+                            }
+                            if (mode != null) {
+                                String key = now.toLocalDate() + "-" + h + "-" + m + "-" + mode;
+                                if (!key.equals(lastTriviaKey.get())) {
+                                    lastTriviaKey.set(key);
+                                    tv.startQuizSession(mode);
+                                }
+                            }
+                        }
+                    } catch (Exception ignored) {
+                    }
                 }, 30L, 60L, java.util.concurrent.TimeUnit.SECONDS);
+                worldSched.scheduleAtFixedRate(() -> {
+                    try {
+                        services_dungeon.EndlessTowerService.gI().tickActiveTowers();
+                    } catch (Exception ignored) {
+                    }
+                }, 10L, 5L, java.util.concurrent.TimeUnit.SECONDS);
             } catch (Exception ex) {
                 Logger.logException(ServerManager.class, ex);
             }

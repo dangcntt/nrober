@@ -1286,6 +1286,14 @@ public class Player implements Runnable {
     }
 
     protected void setDie(Player plAtt) {
+        try {
+            if (plAtt != null && plAtt.isPl() && this.isPl() && this.zone != null && this.zone.map != null
+                    && services_dungeon.ClanWarService.isClanWarMap(this.zone.map.mapId)) {
+                int tid = services_dungeon.ClanWarService.getTerritoryIdByMap(this.zone.map.mapId);
+                services_dungeon.ClanWarService.gI().recordKill(tid, plAtt, this);
+            }
+        } catch (Exception ignored) {
+        }
         if (this.isPl()) {
             long vangtru = this.nPoint.power / 1000000;
             if (vangtru > 32000) {

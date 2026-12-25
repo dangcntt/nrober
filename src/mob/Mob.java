@@ -550,6 +550,10 @@ public class Mob {
             msg.cleanup();
             hutItem(plKill, items);
             try {
+                if (plKill != null && plKill.isPet && ((Pet) plKill).master != null
+                        && services.PetEvolutionService.gI().isEnabled()) {
+                    services.PetEvolutionService.gI().addBondExp(((Pet) plKill).master, 5);
+                }
                 if (plKill != null && !plKill.isPet && !plKill.isBot && !plKill.isNewPet) {
                     if (services.BattlePassService.gI().isEnabled()) {
                         services.BattlePassService.gI().addXpAsync(plKill, services.BattlePassService.SRC_MOB_DAILY, 2, "mob-" + this.tempId);
@@ -562,6 +566,9 @@ public class Mob {
                     }
                     if (event.EventManager.FEATURE_NEWBIE_7DAY) {
                         services.NewbieMentorService.gI().recordActiveAction(plKill);
+                    }
+                    if (services.PetEvolutionService.gI().isEnabled() && plKill.pet != null && plKill.pet.zone == this.zone) {
+                        services.PetEvolutionService.gI().addBondExp(plKill, 3);
                     }
                     if (this.zone != null && this.zone.map != null && services_dungeon.EndlessTowerService.isTowerArenaMap(this.zone.map.mapId)) {
                         boolean allDead = true;

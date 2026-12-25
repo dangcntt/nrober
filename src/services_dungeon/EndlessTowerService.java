@@ -526,11 +526,14 @@ public class EndlessTowerService {
                     + " | Biến số: " + getModifierName(cfg.modifierId)
                     + " | Thời gian: " + cfg.timerSeconds + "s";
 
+            prepareTowerZoneMobs(targetZone, cfg);
             for (Player p : validated) {
                 ChangeMapService.gI().changeMapYardrat(p, targetZone, 200, finalY);
                 sendTimerFallback(p, cfg.floor, cfg.timerSeconds);
                 Service.gI().sendThongBao(p, intro);
             }
+            spawnTowerBossIfNeeded(targetZone, cfg);
+            pushTowerHud(inst);
             return true;
         }
     }
@@ -608,6 +611,7 @@ public class EndlessTowerService {
                     + " | Biến số: " + getModifierName(nextCfg.modifierId)
                     + " (" + nextCfg.timerSeconds + "s)";
 
+            prepareTowerZoneMobs(nextZone, nextCfg);
             for (Long memberId : inst.lockedPartyIds) {
                 Player member = Client.gI().getPlayer(memberId);
                 if (member != null && member.isPl() && !member.isDie()) {
@@ -616,6 +620,8 @@ public class EndlessTowerService {
                     Service.gI().sendThongBao(member, msg);
                 }
             }
+            spawnTowerBossIfNeeded(nextZone, nextCfg);
+            pushTowerHud(inst);
             return true;
         }
     }
@@ -676,6 +682,121 @@ public class EndlessTowerService {
             }
         }
         return false;
+    }
+
+    private void prepareTowerZoneMobs(Zone zone, FloorConfig cfg) {
+        if (zone == null || cfg == null) {
+            return;
+        }
+        try {
+            zone.mobs.clear();
+            if (!cfg.bossFloor) {
+                int[] mobTemps = {1, 2, 3, 4, 5};
+                int hp = (int) Math.max(5_000L, Math.min(Integer.MAX_VALUE, cfg.mobHp));
+                for (int i = 0; i < 5; i++) {
+                    mob.Mob m = new mob.Mob();
+                    m.id = i;
+                    m.tempId = mobTemps[i % mobTemps.length];
+                    m.level = (byte) Math.min(100, 10 + cfg.floor);
+                    m.point.setHpFull(hp);
+                    m.point.sethp(hp);
+                    m.pDame = 5;
+                    m.pTiemNang = 5;
+                    m.type = 1;
+                    m.status = 5;
+                    m.zone = zone;
+                    int mx = Math.min(Math.max(220, zone.map.mapWidth - 120), 260 + i * 95);
+                    int my = zone.map.yPhysicInTop(mx, 280);
+                    m.location.x = mx;
+                    m.location.y = my > 0 ? my : 336;
+                    m.setTiemNang();
+                    zone.mobs.add(m);
+                }
+            }
+        } catch (Exception e) {
+            Logger.error("EndlessTowerService.prepareTowerZoneMobs error: " + e.getMessage() + "\n");
+        }
+    }
+
+    private void spawnTowerBossIfNeeded(Zone zone, FloorConfig cfg) {
+        if (zone == null || cfg == null || !cfg.bossFloor) {
+            return;
+        }
+        try {
+            int hp = (int) Math.max(50_000L, Math.min(Integer.MAX_VALUE, cfg.bossHp));
+            int dame = (int) Math.max(1_000L, Math.min(Integer.MAX_VALUE, cfg.mobDame * 3L));
+            new boss.SprintEventBoss(
+                    boss.SprintEventBoss.Mode.ENDLESS_TOWER,
+                    cfg.bossId,
+                    "Hộ Vệ Tháp T" + cfg.floor,
+                    zone,
+                    hp,
+                    dame,
+                    cfg.bossDefPct,
+                    cfg.bossDodgePct,
+                    cfg.bossShieldHits,
+                    cfg.bossRawHitCap,
+                    -1
+            );
+        } catch (Exception e) {
+            Logger.error("EndlessTowerService.spawnTowerBossIfNeeded error: " + e.getMessage() + "\n");
+        }
+    }
+
+    public void tickActiveTowers() {
+        if (!isEnabled() || activeByPlayer.isEmpty()) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        Set<TowerInstance> seen = new HashSet<>(activeByPlayer.values());
+        for (TowerInstance inst : seen) {
+            if (inst == null || inst.finished) {
+                continue;
+            }
+            if (inst.getRemainSeconds(now) <= 0) {
+                failAndExitInstance(inst, "Hết thời gian vượt tầng " + inst.currentFloor + "!");
+            } else {
+                pushTowerHud(inst);
+            }
+        }
+    }
+
+    private void pushTowerHud(TowerInstance inst) {
+        if (inst == null || inst.finished) {
+            return;
+        }
+        int remain = inst.getRemainSeconds(System.currentTimeMillis());
+        boolean isBoss = isBossFloor(inst.currentFloor);
+        int bossHpPct = -1;
+        if (isBoss) {
+            try {
+                Map m = MapService.gI().getMapById(inst.currentMapId);
+                if (m != null && inst.currentZoneId >= 0 && inst.currentZoneId < m.zones.size()) {
+                    for (Player p : m.zones.get(inst.currentZoneId).getBosses()) {
+                        if (p instanceof boss.SprintEventBoss seb) {
+                            bossHpPct = seb.getHpPercent();
+                            break;
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        byte flags = 0;
+        if (inst.lockedPartyIds.size() > 1) {
+            flags |= 0x01;
+        }
+        if (isBoss) {
+            flags |= 0x04;
+        }
+        int[] modIds = inst.modifierId > 0 ? new int[]{inst.modifierId} : null;
+        int[] modParams = inst.modifierId > 0 ? new int[]{0} : null;
+        for (Long memberId : inst.lockedPartyIds) {
+            Player member = Client.gI().getPlayer(memberId);
+            if (member != null && member.isPl()) {
+                server.ServerManager.sendEndlessTowerHud(member, true, inst.currentFloor, remain, bossHpPct, modIds, modParams, flags);
+            }
+        }
     }
 
     // =========================================================================

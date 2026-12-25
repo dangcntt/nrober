@@ -71,7 +71,21 @@
 
 ---
 
-## 4. Hạng Mục Bổ Sung Phía BE (Tùy Chọn Sau Khi FE Smoke Test)
+## 4. Trạng Thái Hoàn Thiện Phía BE (Đã Xong Toàn Bộ Đợt 1 + Đợt 2 + Đợt 3!)
 
-1. **P1 — Spawn thực thể vật lý cho 3 phó bản Co-Op/PvP:** wave quái/Boss Tháp Vô Tận (`169–173`) + tick `sendEndlessTowerHud` 1s; Boss vật lý `WorldBossCoopService` (`105–110`) & `GuildBossService`; Hộ Vệ & PvP kill hook cho `ClanWarService` (`186–188`).
-2. **P2 — Tinh chỉnh chi tiết End-game:** truyền `durationMs`/`loserDamageDealt` thực từ `SuperRank.java`; gọi `addBondExp` khi đệ tử đánh quái; gọi `onMapVisited` / `onCostumeAcquired` cho Codex; mở submenu 12 node Thiên Phú `MENU_ASCENSION`; thêm lịch tự mở Đố Vui (`19:30` T2/4/6, `20:00` T7).
+- **Đợt 1 — Thực thể chiến đấu vật lý (`src/boss/SprintEventBoss.java`):** **XONG 100%**
+  - `EndlessTowerService`: tự spawn 5 quái wave (`169–172`) & Boss mốc 10 tầng (`173`) kèm giáp/né/khiên THD 4–5p + `tickActiveTowers()` đẩy `sendEndlessTowerHud` mỗi `5s`.
+  - `WorldBossCoopService`: spawn Boss vật lý lên tối đa 5 khu (`105–110`) khi `startEvent()`, móc thẳng `injured()` vào `recordDamage()` & despawn sạch khi kết thúc.
+  - `GuildBossService`: spawn Boss Bang Hội vật lý ở map `153` (fallback map hiện tại), móc thẳng `injured()` vào `recordHit()`.
+  - `ClanWarService`: spawn **Hộ Vệ Lãnh Địa** (`186–188`), móc `Player.setDie(plAtt)` vào `recordKill()`, `ChangeMapService.finishLoadMap` vào `setAltarHolder()`.
+- **Đợt 2 — Chiều sâu End-game & Tự động hóa:** **XONG 100%**
+  - Đủ **12 node Thiên Phú (`CS1–CS5`)** chia 3 nhánh (`MENU_ASC_WAR=9641`, `MENU_ASC_DEF=9642`, `MENU_ASC_ECO=9643`) trong `ActivitiesHubService.java`.
+  - **Đệ Tử Gắn Kết (`addBondExp`)**: `+3 EXP` khi chủ hạ quái cùng khu, `+5 EXP` khi đệ tử tự kết liễu (`Mob.java`).
+  - **Codex `onMapVisited`**: tự ghi nhận khi đổi map (`ChangeMapService.java`).
+  - **Siêu Hạng Mùa Giải (`SuperRank.java`)**: truyền `durationMs` và `loserDmg` thực tế vào `SeasonalPvpService.recordMatchResult()`.
+  - **Lịch tự động Đố Vui (`ServerManager.java`)**: tự mở `SOLO` lúc `19:30` T2/4/6 và `CLAN` lúc `20:00` T7 (GMT+7).
+- **Đợt 3 — Bài viết hướng dẫn người chơi (Web Live):** **XONG 100%**
+  - **`scripts/post_133_thap_vo_tan_boss_the_gioi_bang_chien.sql`** (`posts.id = 133`, `trangthai=0`).
+  - **`scripts/post_134_chuyen_sinh_detu2_codex.sql`** (`posts.id = 134`, `trangthai=0`).
+
+> *Thứ 3 bạn FE sửa máy xong chỉ cần `git fetch origin main` kéo toàn bộ thay đổi + làm tiếp phần Mod/HUD bóng bẩy ở Mục 3 mà không bị vướng bất kỳ thay đổi giao thức nào.*

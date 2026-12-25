@@ -282,6 +282,8 @@ public class WorldBossCoopService {
         this.currentRunId.set(runId);
         this.active.set(true);
 
+        spawnWorldBossEntities(boss, mapId, zones);
+
         ServerNotify.gI().notify("[ĐẠI CHIẾN LIÊN KHU] " + boss.name + " đã xuất hiện tại Map " + mapId
                 + " (" + bars + " thanh máu, " + zones + " khu)! Thời gian: 30 phút.");
         return true;
@@ -499,6 +501,7 @@ public class WorldBossCoopService {
         updateRunFinished(runId, rem, safeStatus, "DEFEATED".equals(safeStatus) && lastHitTier > 0 ? winnerLastHit : -1L);
 
         String bossName = boss != null ? boss.name : "World Boss";
+        despawnWorldBossEntities();
         if ("DEFEATED".equals(safeStatus)) {
             ServerNotify.gI().notify("[ĐẠI CHIẾN LIÊN KHU] Đã hạ gục " + bossName
                     + "! Phần thưởng đóng góp đã gửi vào Hộp Thư của các chiến binh đạt Tier.");
@@ -699,7 +702,52 @@ public class WorldBossCoopService {
         }
     }
 
+    private final java.util.List<boss.SprintEventBoss> spawnedEntities = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    private void spawnWorldBossEntities(WorldBossTemplate boss, int mapId, int zoneCount) {
+        despawnWorldBossEntities();
+        try {
+            map.Map m = map.service.MapService.gI().getMapById(mapId);
+            if (m == null || m.zones == null || m.zones.isEmpty()) {
+                return;
+            }
+            int limit = Math.max(1, Math.min(zoneCount, Math.min(m.zones.size(), 5)));
+            for (int i = 0; i < limit; i++) {
+                map.Zone z = m.zones.get(i);
+                boss.SprintEventBoss entity = new boss.SprintEventBoss(
+                        boss.SprintEventBoss.Mode.WORLD_BOSS,
+                        boss.bossId,
+                        boss.name,
+                        z,
+                        BAR_HP,
+                        150_000,
+                        (int) Math.round(boss.defMitPct),
+                        (int) Math.round(boss.dodgePct),
+                        0,
+                        RAW_DAMAGE_CAP,
+                        -1
+                );
+                spawnedEntities.add(entity);
+            }
+        } catch (Exception e) {
+            Logger.error("WorldBossCoopService.spawnWorldBossEntities error: " + e.getMessage() + "\n");
+        }
+    }
+
+    private void despawnWorldBossEntities() {
+        for (boss.SprintEventBoss e : spawnedEntities) {
+            try {
+                if (e != null) {
+                    e.despawnCleanly();
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        spawnedEntities.clear();
+    }
+
     public void shutdown() {
+        despawnWorldBossEntities();
         scheduler.shutdownNow();
     }
 }

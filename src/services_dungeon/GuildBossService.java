@@ -361,10 +361,53 @@ public class GuildBossService {
         activeRuns.put(playerId, run);
 
         StageConfig cfg = getStageConfig(state.stage);
+        ensureGuildBossSpawned(player, clanId, cfg);
         ItemTimeService.gI().sendTextTime(player, TEXT_TIME_GUILD_BOSS_ID,
                 "Boss Bang T" + cfg.stage + ": " + cfg.name, RUN_DURATION_SEC);
         notifyPlayer(player, "Bắt đầu lượt đánh " + cfg.name + " (Stage " + cfg.stage + "/" + MAX_STAGE + ", " + RUN_DURATION_SEC + "s).");
         return true;
+    }
+
+    private final ConcurrentHashMap<Integer, boss.SprintEventBoss> activeClanBosses = new ConcurrentHashMap<>();
+
+    private void ensureGuildBossSpawned(Player player, int clanId, StageConfig cfg) {
+        try {
+            boss.SprintEventBoss existing = activeClanBosses.get(clanId);
+            if (existing != null && !existing.isDespawned() && !existing.isDie()) {
+                if (player.zone != existing.zone && existing.zone != null) {
+                    map.service.ChangeMapService.gI().changeMapYardrat(player, existing.zone, 200, 336);
+                }
+                return;
+            }
+            map.Zone targetZone = player.zone;
+            map.Map clanMap = map.service.MapService.gI().getMapById(153);
+            if (clanMap != null && clanMap.zones != null && !clanMap.zones.isEmpty()) {
+                targetZone = clanMap.zones.get(0);
+                if (player.zone != targetZone) {
+                    int sy = targetZone.map.yPhysicInTop(220, 280);
+                    map.service.ChangeMapService.gI().changeMapYardrat(player, targetZone, 220, sy > 0 ? sy : 336);
+                }
+            }
+            if (targetZone == null) {
+                return;
+            }
+            boss.SprintEventBoss entity = new boss.SprintEventBoss(
+                    boss.SprintEventBoss.Mode.GUILD_BOSS,
+                    cfg.bossId,
+                    cfg.name,
+                    targetZone,
+                    Math.max(1_000_000, cfg.barHp),
+                    80_000 + cfg.stage * 20_000,
+                    cfg.defMitPct,
+                    cfg.dodgePct,
+                    cfg.shieldHitsPerBar,
+                    cfg.rawCap > 0 ? cfg.rawCap : 2_147_483_647L,
+                    -1
+            );
+            activeClanBosses.put(clanId, entity);
+        } catch (Exception e) {
+            Logger.error("GuildBossService.ensureGuildBossSpawned error: " + e.getMessage() + "\n");
+        }
     }
 
     public void endRun(Player player, String reason) {

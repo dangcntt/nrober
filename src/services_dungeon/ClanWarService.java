@@ -305,6 +305,8 @@ public class ClanWarService {
     // =========================================================================
     // Điều khiển vòng đấu & Tick điểm Tế Đàn (5s/tick)
     // =========================================================================
+    private final java.util.concurrent.ConcurrentHashMap<Integer, boss.SprintEventBoss> guardians = new java.util.concurrent.ConcurrentHashMap<>();
+
     public synchronized void startRoundIfNeeded(int territoryId) {
         if (!isEnabled() || !isValidTerritory(territoryId)) {
             return;
@@ -317,7 +319,38 @@ public class ClanWarService {
             round.seasonKey = getCurrentSeasonKey(territoryId);
             round.active = true;
             ensureSchedulerStarted();
+            spawnGuardian(territoryId);
             Logger.log("ClanWarService: opened territory " + territoryId + " (" + round.seasonKey + ")\n");
+        }
+    }
+
+    private void spawnGuardian(int territoryId) {
+        try {
+            boss.SprintEventBoss old = guardians.remove(territoryId);
+            if (old != null) {
+                old.despawnCleanly();
+            }
+            int mapId = getMapIdByTerritory(territoryId);
+            map.Map m = map.service.MapService.gI().getMapById(mapId);
+            if (m == null || m.zones == null || m.zones.isEmpty()) {
+                return;
+            }
+            boss.SprintEventBoss g = new boss.SprintEventBoss(
+                    boss.SprintEventBoss.Mode.CLAN_WAR_GUARDIAN,
+                    -987 - territoryId,
+                    "Hộ Vệ Lãnh Địa " + (territoryId + 1),
+                    m.zones.get(0),
+                    500_000_000,
+                    120_000,
+                    20,
+                    5,
+                    0,
+                    5_000_000L,
+                    territoryId
+            );
+            guardians.put(territoryId, g);
+        } catch (Exception e) {
+            Logger.error("ClanWarService.spawnGuardian error: " + e.getMessage() + "\n");
         }
     }
 
@@ -488,6 +521,10 @@ public class ClanWarService {
                                 + " với " + bestScore + " điểm!");
             }
 
+            boss.SprintEventBoss g = guardians.remove(territoryId);
+            if (g != null) {
+                g.despawnCleanly();
+            }
             round.active = false;
             round.altarHolderClanId = -1;
             round.scores.clear();

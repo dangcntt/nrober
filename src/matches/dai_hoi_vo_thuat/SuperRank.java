@@ -31,6 +31,8 @@ public final class SuperRank implements Runnable {
     private boolean isCompeting, win;
     private int timeUp = 0, timeDown = 180, error = 0;
     private int rankWin, rankLose;
+    private long matchStartMs;
+    private long rivalInitialHp;
     private static final ExecutorService threadPool = Executors.newFixedThreadPool(
             Math.max(4, Runtime.getRuntime().availableProcessors()),
             r -> {
@@ -119,6 +121,8 @@ public final class SuperRank implements Runnable {
     private void handleMatchStart() {
         switch (timeUp++) {
             case 0 -> {
+                matchStartMs = System.currentTimeMillis();
+                rivalInitialHp = (rival != null && rival.nPoint != null) ? rival.nPoint.hpMax : 0L;
                 Service.gI().sendThongBao(player, "Trận đấu bắt đầu");
                 Service.gI().setPos0(player, 334, 264);
                 Service.gI().setPos0(rival, 434, 264);
@@ -219,7 +223,11 @@ public final class SuperRank implements Runnable {
 
         try {
             if (services.SeasonalPvpService.isEnabled()) {
-                services.SeasonalPvpService.gI().recordMatchResult(winner, loser, 60_000L, 1_000_000L);
+                long durationMs = matchStartMs > 0L ? Math.max(1000L, System.currentTimeMillis() - matchStartMs) : 60_000L;
+                long loserDmg = (rival != null && rival.nPoint != null && rivalInitialHp > 0L)
+                        ? Math.max(1L, rivalInitialHp - Math.max(0L, rival.nPoint.hp))
+                        : 1_000_000L;
+                services.SeasonalPvpService.gI().recordMatchResult(winner, loser, durationMs, loserDmg);
             }
             if (services.DailyRetentionService.gI().isAnyRetentionEnabled()) {
                 if (winner.getSession() != null) {

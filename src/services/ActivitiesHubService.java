@@ -50,6 +50,9 @@ public final class ActivitiesHubService {
 
     public static final int MENU_CRAFT_SKH = 9635;
     public static final int MENU_KAME_ACTIVITIES = 9640;
+    public static final int MENU_ASC_WAR = 9641;
+    public static final int MENU_ASC_DEF = 9642;
+    public static final int MENU_ASC_ECO = 9643;
 
     private static volatile ActivitiesHubService instance;
 
@@ -391,11 +394,19 @@ public final class ActivitiesHubService {
                 + "Đột phá giữ nguyên 100% đồ, kỹ năng, đệ tử, Bang hội!";
         NpcService.gI().createMenuConMeo(player, MENU_ASCENSION, -1, msg,
                 "Đột Phá\nChuyển Sinh",
-                "+1 Chiến Tranh\n(ST Boss)",
-                "+1 Phòng Thủ\n(HP%)",
-                "+1 Kinh Tế\n(TNSM%)",
+                "Nhánh\nChiến Tranh (4)",
+                "Nhánh\nPhòng Thủ (4)",
+                "Nhánh\nKinh Tế (4)",
                 "Tẩy Điểm\nThiên Phú",
                 "Quay lại");
+    }
+
+    private void openAscBranchMenu(Player player, int menuId, String title, String[] labels) {
+        AscensionService.AscensionState st = AscensionService.gI().getOrLoad(player.id);
+        int pts = st != null ? st.talentPoints : 0;
+        NpcService.gI().createMenuConMeo(player, menuId, -1,
+                "|2|" + title + "\n|0|Điểm Thiên Phú còn trống: " + pts + "\nChọn node muốn cộng (+1 điểm):",
+                labels);
     }
 
     private void openCodexMenu(Player player) {
@@ -654,11 +665,50 @@ public final class ActivitiesHubService {
                     AscensionService asc = AscensionService.gI();
                     switch (select) {
                         case 0 -> Service.gI().sendThongBaoOK(player, asc.ascend(player).message);
-                        case 1 -> Service.gI().sendThongBaoOK(player, asc.allocateTalent(player, AscensionService.TALENT_WAR_BOSS_DMG, 1).message);
-                        case 2 -> Service.gI().sendThongBaoOK(player, asc.allocateTalent(player, AscensionService.TALENT_DEF_HP_PCT, 1).message);
-                        case 3 -> Service.gI().sendThongBaoOK(player, asc.allocateTalent(player, AscensionService.TALENT_ECO_TNSM, 1).message);
+                        case 1 -> openAscBranchMenu(player, MENU_ASC_WAR, "THIÊN PHÚ CHIẾN TRANH", new String[]{
+                            "+1 ST Boss", "+1 Xuyên Giáp", "+1 ST Chí Mạng", "+1 Kết Liễu T4", "Quay lại"});
+                        case 2 -> openAscBranchMenu(player, MENU_ASC_DEF, "THIÊN PHÚ PHÒNG THỦ", new String[]{
+                            "+1 HP%", "+1 Giảm ST%", "+1 Hồi HP%", "+1 Bất Tử T4", "Quay lại"});
+                        case 3 -> openAscBranchMenu(player, MENU_ASC_ECO, "THIÊN PHÚ KINH TẾ", new String[]{
+                            "+1 Vàng%", "+1 TNSM%", "+1 Tiết Oxy", "+1 Tiết Đậu T4", "Quay lại"});
                         case 4 -> Service.gI().sendThongBaoOK(player, asc.respecTalents(player).message);
                         case 5 -> openEndgameMenu(player);
+                        default -> {
+                        }
+                    }
+                }
+                case MENU_ASC_WAR -> {
+                    AscensionService asc = AscensionService.gI();
+                    switch (select) {
+                        case 0 -> Service.gI().sendThongBaoOK(player, asc.allocateTalent(player, AscensionService.TALENT_WAR_BOSS_DMG, 1).message);
+                        case 1 -> Service.gI().sendThongBaoOK(player, asc.allocateTalent(player, AscensionService.TALENT_WAR_ARMOR_PEN, 1).message);
+                        case 2 -> Service.gI().sendThongBaoOK(player, asc.allocateTalent(player, AscensionService.TALENT_WAR_CRIT_DMG, 1).message);
+                        case 3 -> Service.gI().sendThongBaoOK(player, asc.allocateTalent(player, AscensionService.TALENT_WAR_EXEC_T4, 1).message);
+                        case 4 -> openAscensionMenu(player);
+                        default -> {
+                        }
+                    }
+                }
+                case MENU_ASC_DEF -> {
+                    AscensionService asc = AscensionService.gI();
+                    switch (select) {
+                        case 0 -> Service.gI().sendThongBaoOK(player, asc.allocateTalent(player, AscensionService.TALENT_DEF_HP_PCT, 1).message);
+                        case 1 -> Service.gI().sendThongBaoOK(player, asc.allocateTalent(player, AscensionService.TALENT_DEF_DMG_RED, 1).message);
+                        case 2 -> Service.gI().sendThongBaoOK(player, asc.allocateTalent(player, AscensionService.TALENT_DEF_REGEN_PCT, 1).message);
+                        case 3 -> Service.gI().sendThongBaoOK(player, asc.allocateTalent(player, AscensionService.TALENT_DEF_CHEAT_DEATH_T4, 1).message);
+                        case 4 -> openAscensionMenu(player);
+                        default -> {
+                        }
+                    }
+                }
+                case MENU_ASC_ECO -> {
+                    AscensionService asc = AscensionService.gI();
+                    switch (select) {
+                        case 0 -> Service.gI().sendThongBaoOK(player, asc.allocateTalent(player, AscensionService.TALENT_ECO_TLGOLD, 1).message);
+                        case 1 -> Service.gI().sendThongBaoOK(player, asc.allocateTalent(player, AscensionService.TALENT_ECO_TNSM, 1).message);
+                        case 2 -> Service.gI().sendThongBaoOK(player, asc.allocateTalent(player, AscensionService.TALENT_ECO_OXY_SAVE, 1).message);
+                        case 3 -> Service.gI().sendThongBaoOK(player, asc.allocateTalent(player, AscensionService.TALENT_ECO_BEAN_SAVE_T4, 1).message);
+                        case 4 -> openAscensionMenu(player);
                         default -> {
                         }
                     }

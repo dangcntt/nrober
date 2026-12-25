@@ -565,6 +565,20 @@ public class ChangeMapService {
             EffectSkillService.gI().removeMabuHold(player);
         }
         TaskService.gI().checkDoneTaskGoToMap(player, player.zone);
+        try {
+            if (player != null && !player.isBot && !player.isPet && !player.isBoss
+                    && player.zone != null && player.zone.map != null) {
+                int visitedMapId = player.zone.map.mapId;
+                if (services.CodexService.gI().isEnabled()) {
+                    services.CodexService.gI().onMapVisited(player, visitedMapId);
+                }
+                if (services_dungeon.ClanWarService.isClanWarMap(visitedMapId) && player.clan != null) {
+                    services_dungeon.ClanWarService.gI().setAltarHolder(
+                            services_dungeon.ClanWarService.getTerritoryIdByMap(visitedMapId), player);
+                }
+            }
+        } catch (Exception ignored) {
+        }
         if (player.fightMabu.pointMabu >= player.fightMabu.POINT_MAX && MapService.gI().isMapMaBu(player.zone.map.mapId)) {
             MajinBuuService.gI().xuongTangDuoi(player);
         }
