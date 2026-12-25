@@ -255,6 +255,23 @@ public class SetClothes {
         return true;
     }
 
+    public boolean checkSetThienSu() {
+        for (int i = 0; i < 5; i++) {
+            if (i >= this.player.inventory.itemsBody.size()) {
+                return false;
+            }
+            Item item = this.player.inventory.itemsBody.get(i);
+            if (item == null || !item.isNotNullItem()) {
+                return false;
+            }
+            int id = item.template.id;
+            if (id < 1048 || id > 1062) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public void dispose() {
         this.player = null;
     }

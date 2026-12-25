@@ -2062,26 +2062,118 @@ public class Service {
         }
     }
 
-    public void sendEffPlayer(Player pl) {
-        if (pl.isPl()) {
-            if (pl.setClothes.songoku >= 5
-                    || pl.setClothes.kaioken >= 5
-                    || pl.setClothes.kirin >= 5
-                    || pl.setClothes.thienXinHang >= 5) {
-                Service.gI().sendEffAllPlayer(pl, 1200, 1, -1, 1);
-            } else if (pl.setClothes.ocTieu >= 5
-                    || pl.setClothes.pikkoroDaimao >= 5
-                    || pl.setClothes.picolo >= 5) {
-                Service.gI().sendEffAllPlayer(pl, 10277, 1, -1, 1);
-            } else if (pl.setClothes.thanVuTruKaio >= 5) {
-                Service.gI().sendEffAllPlayer(pl, 10277, 1, -1, 1);
-                Service.gI().sendEffAllPlayer(pl, 5017, 1, -1, 1);
-            } else if (pl.setClothes.kakarot >= 5
-                    || pl.setClothes.nappa >= 5
-                    || pl.setClothes.cadic >= 5) {
-                Service.gI().sendEffAllPlayer(pl, 1202, 1, -1, 1);
+    public int resolveEquipmentAuraId(Player pl) {
+        if (pl == null || !pl.isPl() || pl.inventory == null || pl.inventory.itemsBody == null) {
+            return -1;
+        }
+        // 1. Ưu tiên Cải Trang VIP (slot 5)
+        if (pl.inventory.itemsBody.size() > 5) {
+            Item ct = pl.inventory.itemsBody.get(5);
+            if (ct != null && ct.isNotNullItem() && ct.template != null) {
+                switch (ct.template.id) {
+                    case 1878: // Gogeta Super UI
+                    case 1885: // Gogeta Xeno UI
+                        return 285;
+                    case 1879: // Gogeta Super Ego
+                    case 1886: // Gogeta Xeno Ego
+                    case 1894: // Vegito CC Ultra Ego
+                        return 286;
+                    case 1875: // Gogeta Super SSJ1
+                    case 1876: // Gogeta Super SSJ3
+                    case 1882: // Gogeta Xeno SSJ1
+                    case 1883: // Gogeta Xeno SSJ3
+                    case 1890: // Vegito CC SSJ
+                    case 1891: // Vegito CC SSJ3
+                        return 287;
+                    case 1877: // Gogeta Super Blue
+                    case 1884: // Gogeta Xeno Blue
+                    case 1893: // Vegito CC Blue
+                        return 288;
+                    case 1892: // Vegito CC God
+                        return 289;
+                    case 1881: // Gogeta Xeno Base
+                    case 1889: // Vegito CC Base
+                    case 1991: // Vegeta Giáp Đen
+                        return 290;
+                    case 1871: // Broly Super Base
+                    case 1872: // Broly Super SSJ1
+                    case 1873: // Broly Super SSJ3
+                        return 291;
+                    case 1888: // Ultimate Hearts
+                    case 1990: // Future Gohan SSJ2
+                        return 292;
+                    case 1874: // Gogeta Super Base
+                        return 293;
+                    case 1880: // Gogeta Super UI-Ego
+                    case 1887: // Gogeta Xeno UI-Ego
+                        return 294;
+                    default:
+                        break;
+                }
             }
         }
+        // 2. Full Set Kích Hoạt / Trang Bị 5/5
+        if (pl.setClothes == null) {
+            return -1;
+        }
+        if (pl.setClothes.thanHuyDiet >= 5) {
+            return 286; // Set Thần Hủy Diệt -> Bản Năng Hủy Diệt
+        }
+        if (pl.setClothes.isFullPlus10) {
+            return 294; // Full Set +10 -> Tinh Tú Vũ Trụ
+        }
+        if (pl.setClothes.checkSetThienSu()) {
+            return 292; // Full Set Thiên Sứ -> Thiên Sứ Thánh Quang
+        }
+        if (pl.setClothes.checkSetDes()) {
+            return 290; // Full Set Hủy Diệt -> Lôi Thần Hắc Ám
+        }
+        if (pl.setClothes.thanVuTruKaio >= 5) {
+            return 285; // Set SKH Thần Vũ Trụ Kaio -> Bản Năng Vô Cực
+        }
+        if (pl.setClothes.godClothes || pl.setClothes.checkSetGod()) {
+            return 289; // Full Set Thần Linh -> Phượng Hoàng Lửa
+        }
+        if (pl.setClothes.songoku >= 5
+                || pl.setClothes.kaioken >= 5
+                || pl.setClothes.kirin >= 5
+                || pl.setClothes.thienXinHang >= 5) {
+            return 287; // Set SKH Trái Đất -> Siêu Xayda Thần Long
+        }
+        if (pl.setClothes.ocTieu >= 5
+                || pl.setClothes.pikkoroDaimao >= 5
+                || pl.setClothes.picolo >= 5
+                || pl.setClothes.nail >= 5) {
+            return 291; // Set SKH Namếc -> Long Hồn Ngọc Lục Bảo
+        }
+        if (pl.setClothes.cadic >= 5 || pl.setClothes.cadicM >= 5) {
+            return 288; // Set SKH Cadic / CadicM -> Thần Kiếm Băng Giá
+        }
+        if (pl.setClothes.kakarot >= 5 || pl.setClothes.nappa >= 5) {
+            return 293; // Set SKH Kakarot / Nappa -> Huyết Ma Chiến Thần
+        }
+        return -1;
+    }
+
+    public void refreshEquipmentAura(Player pl, boolean forceResend) {
+        if (pl == null || !pl.isPl() || pl.zone == null) {
+            return;
+        }
+        int nextAura = resolveEquipmentAuraId(pl);
+        if (!forceResend && nextAura == pl.activeEquipAuraId) {
+            return;
+        }
+        if (pl.activeEquipAuraId > 0) {
+            removeEffPlayer(pl, pl.activeEquipAuraId);
+        }
+        pl.activeEquipAuraId = nextAura;
+        if (nextAura > 0) {
+            sendEffAllPlayer(pl, nextAura, 0, -1, 1);
+        }
+    }
+
+    public void sendEffPlayer(Player pl) {
+        refreshEquipmentAura(pl, true);
     }
 
     public void sendEffAllPlayerMapToMe(Player pl) {

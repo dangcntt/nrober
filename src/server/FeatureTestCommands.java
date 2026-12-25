@@ -382,6 +382,7 @@ public final class FeatureTestCommands {
             return;
         }
         if ("off".equalsIgnoreCase(parts[1]) || "tat".equalsIgnoreCase(parts[1])) {
+            player.activeEquipAuraId = -1;
             Service.gI().removeEffAllPlayer(player);
             Service.gI().sendThongBao(player, "Đã tắt hào quang trên nhân vật.");
             return;
@@ -400,6 +401,7 @@ public final class FeatureTestCommands {
         if (parts.length >= 3) {
             layer = "1".equals(parts[2]) ? 1 : 0;
         }
+        player.activeEquipAuraId = effId;
         Service.gI().removeEffAllPlayer(player);
         Service.gI().sendEffAllPlayer(player, effId, layer, -1, 1);
         Service.gI().sendThongBao(player, "Đã bật hào quang #" + effId + " (layer " + layer + "). Gõ 'aura off' để tắt.");

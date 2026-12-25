@@ -406,6 +406,7 @@ public class InventoryService {
             sendItemBody(player);
             Service.gI().point(player);
             Service.gI().Send_Caitrang(player);
+            Service.gI().refreshEquipmentAura(player, false);
         }
     }
 
@@ -431,6 +432,7 @@ public class InventoryService {
             Service.gI().Send_Caitrang(player);
             Service.gI().sendFlagBag(player);
             Service.gI().point(player);
+            Service.gI().refreshEquipmentAura(player, false);
         }
     }
 

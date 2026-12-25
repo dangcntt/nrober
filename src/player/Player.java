@@ -361,6 +361,7 @@ public class Player implements Runnable {
     public boolean checkTopReward3;
     private String lastChatMessage;
     public List<BadgesData> dataBadges = new ArrayList<>();
+    public int activeEquipAuraId = -1;
     public List<BadgesTask> dataTaskBadges = new ArrayList<>();
     public long lastTimeChangeBadges;
     public int autoTrainState = 0;
