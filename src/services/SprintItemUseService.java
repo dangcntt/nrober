@@ -46,6 +46,10 @@ public final class SprintItemUseService {
                 ActivitiesHubService.gI().openSelectSkh1910Menu(pl);
                 return true;
             }
+            case 1961, 1962, 1963 -> {
+                ActivitiesHubService.gI().openSkhFullBoxMenu(pl, id);
+                return true;
+            }
             case 1913, 1979 -> {
                 if (IntrinsicService.gI().openFreeByTicket(pl)) {
                     InventoryService.gI().subQuantityItemsBag(pl, item, 1);
@@ -199,6 +203,90 @@ public final class SprintItemUseService {
         InventoryService.gI().addItemBag(pl, reward);
         InventoryService.gI().sendItemBags(pl);
         Service.gI().sendThongBaoOK(pl, "Nhận thành công " + reward.template.name + " (Set Thần Hủy Diệt)!");
+    }
+
+    public static void grantFullStarSkhSetC5C12(Player pl, int boxItemId, int planetGender, int skhOptId, String setLabel) {
+        if (pl == null || planetGender < 0 || planetGender > 2) {
+            return;
+        }
+        if (InventoryService.gI().getCountEmptyBag(pl) < 5) {
+            Service.gI().sendThongBaoOK(pl, "Hành trang cần ít nhất 5 ô trống để nhận trọn bộ 5 món!");
+            return;
+        }
+        Item box = InventoryService.gI().findItemBag(pl, boxItemId);
+        if (box == null) {
+            Service.gI().sendThongBao(pl, "Bạn không có hộp SKH tương ứng trong hành trang!");
+            return;
+        }
+        int[][][] pools = {
+            {
+                {136, 137, 138, 139, 230, 231, 232, 233}, // Áo TĐ C5-C12
+                {140, 141, 142, 143, 242, 243, 244, 245}, // Quần TĐ C5-C12
+                {144, 145, 146, 147, 254, 255, 256, 257}, // Găng TĐ C5-C12
+                {148, 149, 150, 151, 266, 267, 268, 269}, // Giày TĐ C5-C12
+                {184, 185, 186, 187, 278, 279, 280, 281}  // Rada C5-C12
+            },
+            {
+                {152, 153, 154, 155, 234, 235, 236, 237}, // Áo NM C5-C12
+                {156, 157, 158, 159, 246, 247, 248, 249}, // Quần NM C5-C12
+                {160, 161, 162, 163, 258, 259, 260, 261}, // Găng NM C5-C12
+                {164, 165, 166, 167, 270, 271, 272, 273}, // Giày NM C5-C12
+                {184, 185, 186, 187, 278, 279, 280, 281}  // Rada C5-C12
+            },
+            {
+                {168, 169, 170, 171, 238, 239, 240, 241}, // Áo XD C5-C12
+                {172, 173, 174, 175, 250, 251, 252, 253}, // Quần XD C5-C12
+                {176, 177, 178, 179, 262, 263, 264, 265}, // Găng XD C5-C12
+                {180, 181, 182, 183, 274, 275, 276, 277}, // Giày XD C5-C12
+                {184, 185, 186, 187, 278, 279, 280, 281}  // Rada C5-C12
+            }
+        };
+
+        InventoryService.gI().subQuantityItemsBag(pl, box, 1);
+        int maxStars = combine.CombineService.MAX_STAR_ITEM;
+        StringBuilder sb = new StringBuilder("Nhận thành công ").append(setLabel)
+                .append(" (Full ").append(maxStars).append(" sao pha lê):\n");
+
+        for (int slot = 0; slot < 5; slot++) {
+            int tierIdx = Util.nextInt(0, 7);
+            int pickedId = pools[planetGender][slot][tierIdx];
+            Item gear = ItemService.gI().createNewItem((short) pickedId);
+            if (gear == null || gear.template == null) {
+                continue;
+            }
+            gear.itemOptions.clear();
+            java.util.List<Item.ItemOption> shopOps = ItemService.gI().getListOptionItemShop((short) pickedId);
+            if (shopOps == null || shopOps.isEmpty()) {
+                RewardService.gI().initBaseOptionClothes(gear, pickedId, slot, gear.itemOptions);
+                shopOps = new java.util.ArrayList<>(gear.itemOptions);
+                gear.itemOptions.clear();
+            }
+            int lastPct = 100;
+            for (Item.ItemOption op : shopOps) {
+                if (op == null || op.optionTemplate == null) {
+                    continue;
+                }
+                int oid = op.optionTemplate.id;
+                int param = op.param;
+                if (oid != 21 && oid != 30 && oid != 72 && oid != 107) {
+                    lastPct = Util.nextInt(80, 120);
+                    param = Math.max(1, (int) Math.round(param * (lastPct / 100.0)));
+                }
+                gear.itemOptions.add(new Item.ItemOption(oid, param));
+            }
+            gear.itemOptions.add(new Item.ItemOption(107, maxStars));
+            gear.itemOptions.add(new Item.ItemOption(skhOptId, 1));
+            for (int subId : ItemService.gI().getOptionIdsBySKH(skhOptId)) {
+                gear.itemOptions.add(new Item.ItemOption(subId, 1));
+            }
+            InventoryService.gI().addItemBag(pl, gear);
+            sb.append("- ").append(gear.template.name)
+                    .append(" [C").append(5 + tierIdx).append(" | ")
+                    .append(lastPct >= 100 ? "+" : "").append(lastPct - 100).append("% | ")
+                    .append(maxStars).append(" sao]\n");
+        }
+        InventoryService.gI().sendItemBags(pl);
+        Service.gI().sendThongBaoOK(pl, sb.toString());
     }
 
     private static void useBagExpandCard(Player pl, Item card, int addSlots) {

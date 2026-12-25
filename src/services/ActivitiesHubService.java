@@ -56,6 +56,9 @@ public final class ActivitiesHubService {
     public static final int MENU_TRIVIA_EXCHANGE = 9644;
     public static final int MENU_SELECT_SKH_1910 = 9645;
     public static final int MENU_MENTOR = 9646;
+    public static final int MENU_SKH_FULL_TD = 9647;
+    public static final int MENU_SKH_FULL_NM = 9648;
+    public static final int MENU_SKH_FULL_XD = 9649;
 
     private static volatile ActivitiesHubService instance;
 
@@ -120,6 +123,25 @@ public final class ActivitiesHubService {
                 "PLH Nhanh\nx100 Lần",
                 "Đổi 25 Mảnh\nRương SKH",
                 "Đóng");
+    }
+
+    public void openSkhFullBoxMenu(Player player, int boxItemId) {
+        if (!isRealPlayer(player)) {
+            return;
+        }
+        switch (boxItemId) {
+            case 1961 -> NpcService.gI().createMenuConMeo(player, MENU_SKH_FULL_TD, -1,
+                    "|2|HỘP SKH TRÁI ĐẤT FULL SAO\n|0|Chọn 1 trong 3 Set Kích Hoạt (5 món C5–C12, full sao, ±20% chỉ số shop):",
+                    "Set Thiên\nXin Hăng", "Set Kirin", "Set Songoku", "Đóng");
+            case 1962 -> NpcService.gI().createMenuConMeo(player, MENU_SKH_FULL_NM, -1,
+                    "|2|HỘP SKH NAMEK FULL SAO\n|0|Chọn 1 trong 3 Set Kích Hoạt (5 món C5–C12, full sao, ±20% chỉ số shop):",
+                    "Set Picolo", "Set Ốc Tiêu", "Set Pikkoro\nDaimao", "Đóng");
+            case 1963 -> NpcService.gI().createMenuConMeo(player, MENU_SKH_FULL_XD, -1,
+                    "|2|HỘP SKH XAYDA FULL SAO\n|0|Chọn 1 trong 3 Set Kích Hoạt (5 món C5–C12, full sao, ±20% chỉ số shop):",
+                    "Set Kakarot", "Set Ca Đíc", "Set Nappa", "Đóng");
+            default -> {
+            }
+        }
     }
 
     public void openSelectSkh1910Menu(Player player) {
@@ -759,6 +781,33 @@ public final class ActivitiesHubService {
                 case MENU_SELECT_SKH_1910 -> {
                     if (select >= 0 && select <= 4) {
                         SprintItemUseService.grantSelectedSkhThd(player, select);
+                    }
+                }
+                case MENU_SKH_FULL_TD -> {
+                    switch (select) {
+                        case 0 -> SprintItemUseService.grantFullStarSkhSetC5C12(player, 1961, 0, 127, "Set Thiên Xin Hăng");
+                        case 1 -> SprintItemUseService.grantFullStarSkhSetC5C12(player, 1961, 0, 128, "Set Kirin");
+                        case 2 -> SprintItemUseService.grantFullStarSkhSetC5C12(player, 1961, 0, 129, "Set Songoku");
+                        default -> {
+                        }
+                    }
+                }
+                case MENU_SKH_FULL_NM -> {
+                    switch (select) {
+                        case 0 -> SprintItemUseService.grantFullStarSkhSetC5C12(player, 1962, 1, 130, "Set Picolo");
+                        case 1 -> SprintItemUseService.grantFullStarSkhSetC5C12(player, 1962, 1, 131, "Set Ốc Tiêu");
+                        case 2 -> SprintItemUseService.grantFullStarSkhSetC5C12(player, 1962, 1, 132, "Set Pikkoro Daimao");
+                        default -> {
+                        }
+                    }
+                }
+                case MENU_SKH_FULL_XD -> {
+                    switch (select) {
+                        case 0 -> SprintItemUseService.grantFullStarSkhSetC5C12(player, 1963, 2, 133, "Set Kakarot");
+                        case 1 -> SprintItemUseService.grantFullStarSkhSetC5C12(player, 1963, 2, 134, "Set Ca Đíc");
+                        case 2 -> SprintItemUseService.grantFullStarSkhSetC5C12(player, 1963, 2, 135, "Set Nappa");
+                        default -> {
+                        }
                     }
                 }
                 case MENU_ENDGAME -> {
