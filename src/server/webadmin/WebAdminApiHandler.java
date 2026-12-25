@@ -577,6 +577,63 @@ public final class WebAdminApiHandler {
                         }, "ControlPanel-Shutdown").start();
                         return ok(msg);
                     }
+                    case "start_world_boss": {
+                        int online = Math.max(1, Client.gI().getPlayers().size());
+                        boolean started = services_dungeon.WorldBossCoopService.gI().startEvent(online);
+                        String msg = started
+                                ? "Đã khởi động Boss Thế Giới Co-Op (online=" + online + ")!"
+                                : "Không thể khởi động (đang chạy hoặc cờ đang tắt).";
+                        WebAdminCodec.appendLog(actor, "events", msg);
+                        return ok(msg);
+                    }
+                    case "stop_world_boss": {
+                        services_dungeon.WorldBossCoopService.gI().finishEvent("TIMEOUT");
+                        String msg = "Đã kết thúc Boss Thế Giới Co-Op và chốt quà Hộp Thư.";
+                        WebAdminCodec.appendLog(actor, "events", msg);
+                        return ok(msg);
+                    }
+                    case "start_trivia_solo": {
+                        boolean started = services.TriviaEventService.gI().startQuizSession("SOLO");
+                        String msg = started ? "Đã mở phiên Đố Vui Cá Nhân!" : "Đang có phiên Đố Vui chạy sẵn hoặc cờ tắt.";
+                        WebAdminCodec.appendLog(actor, "events", msg);
+                        return ok(msg);
+                    }
+                    case "start_trivia_clan": {
+                        boolean started = services.TriviaEventService.gI().startQuizSession("CLAN");
+                        String msg = started ? "Đã mở phiên Đố Vui Bang Hội!" : "Đang có phiên Đố Vui chạy sẵn hoặc cờ tắt.";
+                        WebAdminCodec.appendLog(actor, "events", msg);
+                        return ok(msg);
+                    }
+                    case "start_clan_war": {
+                        for (int t = 0; t < 3; t++) {
+                            services_dungeon.ClanWarService.gI().startRoundIfNeeded(t);
+                        }
+                        String msg = "Đã mở Bang Chiến cả 3 Lãnh Địa (Map 186–188)!";
+                        WebAdminCodec.appendLog(actor, "events", msg);
+                        return ok(msg);
+                    }
+                    case "conclude_clan_war": {
+                        StringBuilder res = new StringBuilder();
+                        for (int t = 0; t < 3; t++) {
+                            int w = services_dungeon.ClanWarService.gI().concludeWar(t);
+                            res.append("LD").append(t + 1).append("=").append(w > 0 ? ("Bang#" + w) : "Không").append(" ");
+                        }
+                        String msg = "Đã chốt Bang Chiến: " + res.toString().trim();
+                        WebAdminCodec.appendLog(actor, "events", msg);
+                        return ok(msg);
+                    }
+                    case "flush_bi": {
+                        server.TelemetryBiService.gI().flushAllNow();
+                        String msg = "Đã flush Telemetry BI: " + server.TelemetryBiService.gI().getHealthStats();
+                        WebAdminCodec.appendLog(actor, "bi", msg);
+                        return ok(msg);
+                    }
+                    case "expire_inbox": {
+                        int expired = database.RewardInboxDAO.expireOldEntries();
+                        String msg = "Đã dọn " + expired + " bản ghi Hộp Thư quá hạn.";
+                        WebAdminCodec.appendLog(actor, "dashboard", msg);
+                        return ok(msg);
+                    }
                     default:
                         return err(400, "Lệnh runtime không hợp lệ: " + cmd);
                 }

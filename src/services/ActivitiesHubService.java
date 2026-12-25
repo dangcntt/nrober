@@ -188,6 +188,8 @@ public final class ActivitiesHubService {
         NpcService.gI().createMenuConMeo(player, MENU_MENTOR, -1,
                 "|2|HỆ THỐNG SƯ ĐỒ\n|0|Trạng thái: " + role + "\nCùng luyện chung khu vực nhận +25% EXP!",
                 "Nhận Đệ Tử\nCùng Khu",
+                "Chấp Nhận\nSư Phụ",
+                "Nhận Quà\nTuần Sư Đồ",
                 "Tốt Nghiệp\nSư Đồ",
                 "Quay lại");
     }
@@ -564,10 +566,18 @@ public final class ActivitiesHubService {
                             Service.gI().sendThongBaoOK(player, cr.message);
                         }
                         case 1 -> {
+                            NewbieMentorService.ClaimResult ac = NewbieMentorService.gI().acceptLatestPendingMentorship(player);
+                            Service.gI().sendThongBaoOK(player, ac.message);
+                        }
+                        case 2 -> {
+                            NewbieMentorService.ClaimResult wc = NewbieMentorService.gI().claimAllWeeklyQuests(player);
+                            Service.gI().sendThongBaoOK(player, wc.message);
+                        }
+                        case 3 -> {
                             NewbieMentorService.ClaimResult gr = NewbieMentorService.gI().graduateApprentice(player);
                             Service.gI().sendThongBaoOK(player, gr.message);
                         }
-                        case 2 -> openNewbieMenu(player);
+                        case 4 -> openNewbieMenu(player);
                         default -> {
                         }
                     }

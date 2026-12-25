@@ -760,6 +760,16 @@ public class InventoryService {
                 if (player.effectSkill != null && player.effectSkill.isChibi && player.typeChibi == 0) {
                     gain *= 2L;
                 }
+                try {
+                    if (services.ComebackBoostService.gI().isEnabled()) {
+                        gain = services.ComebackBoostService.gI().applyComebackGoldBonus(player, gain);
+                    }
+                    int cwGoldPct = services_dungeon.ClanWarService.gI().getTerritoryGoldBonusPct(player);
+                    if (cwGoldPct > 0) {
+                        gain += (gain * cwGoldPct / 100L);
+                    }
+                } catch (Exception ignored) {
+                }
                 if (player.inventory.gold + gain <= Inventory.LIMIT_GOLD) {
                     player.inventory.gold += gain;
                     Service.gI().sendMoney(player);
@@ -819,7 +829,17 @@ public class InventoryService {
                 BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.ME_RONG, 1);
             }
         }
-        return addItemList(player.inventory.itemsBag, item);
+        boolean added = addItemList(player.inventory.itemsBag, item);
+        if (added && item.template != null && item.template.type == 5
+                && !player.isBot && !player.isPet && !player.isBoss) {
+            try {
+                if (services.CodexService.gI().isEnabled()) {
+                    services.CodexService.gI().onCostumeAcquired(player, item.template.id);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return added;
     }
 
     public boolean addItemBox(Player player, Item item) {

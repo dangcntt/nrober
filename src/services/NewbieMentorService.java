@@ -708,6 +708,73 @@ public final class NewbieMentorService {
         }
     }
 
+    public ClaimResult acceptLatestPendingMentorship(Player apprentice) {
+        if (!EventManager.FEATURE_MENTOR_SYSTEM || !isValidRealPlayer(apprentice)) {
+            return new ClaimResult(false, "Hệ thống Sư Đồ hiện đang tạm đóng.");
+        }
+        int apprenticePid = safePlayerId(apprentice.id);
+        long relId = 0L;
+        final String sql = "SELECT id FROM mentor_relations "
+                + "WHERE apprentice_player_id = ? AND status = 'PENDING' ORDER BY id DESC LIMIT 1";
+        try (Connection con = DBConnecter.getConnectionServer();
+                PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, apprenticePid);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    relId = rs.getLong(1);
+                }
+            }
+        } catch (Exception e) {
+            Logger.error("[NewbieMentorService] acceptLatestPendingMentorship error: " + e.getMessage() + "\n");
+            return new ClaimResult(false, "Không đọc được lời mời Sư Đồ lúc này.");
+        }
+        if (relId <= 0L) {
+            return new ClaimResult(false, "Bạn chưa có lời mời nhận Sư Phụ nào đang chờ.");
+        }
+        return acceptMentorship(apprentice, relId);
+    }
+
+    public ClaimResult claimAllWeeklyQuests(Player player) {
+        if (!EventManager.FEATURE_MENTOR_SYSTEM || !isValidRealPlayer(player)) {
+            return new ClaimResult(false, "Hệ thống Sư Đồ hiện đang tạm đóng.");
+        }
+        int pid = safePlayerId(player.id);
+        List<Long> relIds = new ArrayList<>();
+        final String sql = "SELECT id FROM mentor_relations "
+                + "WHERE (mentor_player_id = ? OR apprentice_player_id = ?) AND status = 'ACTIVE'";
+        try (Connection con = DBConnecter.getConnectionServer();
+                PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, pid);
+            ps.setInt(2, pid);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    relIds.add(rs.getLong(1));
+                }
+            }
+        } catch (Exception e) {
+            Logger.error("[NewbieMentorService] claimAllWeeklyQuests error: " + e.getMessage() + "\n");
+            return new ClaimResult(false, "Không tải được danh sách nhiệm vụ Sư Đồ.");
+        }
+        if (relIds.isEmpty()) {
+            return new ClaimResult(false, "Bạn chưa có quan hệ Sư Đồ nào đang hoạt động.");
+        }
+        int claimed = 0;
+        String lastMsg = "Chưa có nhiệm vụ tuần Sư Đồ nào đủ điều kiện nhận.";
+        for (Long relId : relIds) {
+            for (int q = 1; q <= 3; q++) {
+                ClaimResult cr = claimWeeklyQuest(player, relId, q);
+                if (cr.ok) {
+                    claimed++;
+                } else {
+                    lastMsg = cr.message;
+                }
+            }
+        }
+        return claimed > 0
+                ? new ClaimResult(true, "Đã nhận thành công " + claimed + " phần quà tuần Sư Đồ!")
+                : new ClaimResult(false, lastMsg);
+    }
+
     public ClaimResult acceptMentorship(Player apprentice, long relationId) {
         if (!EventManager.FEATURE_MENTOR_SYSTEM) {
             return new ClaimResult(false, "Hệ thống Sư Đồ hiện chưa mở.");

@@ -172,7 +172,10 @@ public class ServerManager {
                         });
                 final java.util.concurrent.atomic.AtomicReference<String> lastTriviaKey =
                         new java.util.concurrent.atomic.AtomicReference<>("");
+                final java.util.concurrent.atomic.AtomicReference<String> lastDailyMaintDate =
+                        new java.util.concurrent.atomic.AtomicReference<>("");
                 worldSched.scheduleAtFixedRate(() -> {
+                    java.time.ZonedDateTime now = java.time.ZonedDateTime.now(utils.TimeUtil.VIETNAM_ZONE);
                     try {
                         services_dungeon.WorldBossCoopService wb = services_dungeon.WorldBossCoopService.gI();
                         if (wb.isEnabled() && wb.isScheduledWindowNow() && !wb.isActive()) {
@@ -181,10 +184,17 @@ public class ServerManager {
                     } catch (Exception ignored) {
                     }
                     try {
-                        if (services_dungeon.ClanWarService.isEnabled()
-                                && services_dungeon.ClanWarService.isWarWindowActive()) {
-                            for (int t = 0; t < 3; t++) {
-                                services_dungeon.ClanWarService.gI().startRoundIfNeeded(t);
+                        if (services_dungeon.ClanWarService.isEnabled()) {
+                            if (services_dungeon.ClanWarService.isWarWindowActive()) {
+                                for (int t = 0; t < 3; t++) {
+                                    services_dungeon.ClanWarService.gI().startRoundIfNeeded(t);
+                                }
+                            } else {
+                                for (int t = 0; t < 3; t++) {
+                                    if (services_dungeon.ClanWarService.gI().isWarOpen(t)) {
+                                        services_dungeon.ClanWarService.gI().concludeWar(t);
+                                    }
+                                }
                             }
                         }
                     } catch (Exception ignored) {
@@ -192,7 +202,6 @@ public class ServerManager {
                     try {
                         services.TriviaEventService tv = services.TriviaEventService.gI();
                         if (tv.isEnabled() && !tv.isSessionActive()) {
-                            java.time.ZonedDateTime now = java.time.ZonedDateTime.now(utils.TimeUtil.VIETNAM_ZONE);
                             java.time.DayOfWeek dow = now.getDayOfWeek();
                             int h = now.getHour();
                             int m = now.getMinute();
@@ -210,6 +219,19 @@ public class ServerManager {
                                     lastTriviaKey.set(key);
                                     tv.startQuizSession(mode);
                                 }
+                            }
+                        }
+                    } catch (Exception ignored) {
+                    }
+                    try {
+                        if (now.getHour() == 0 && now.getMinute() >= 5) {
+                            String todayKey = now.toLocalDate().toString();
+                            if (!todayKey.equals(lastDailyMaintDate.get())) {
+                                lastDailyMaintDate.set(todayKey);
+                                if (services_dungeon.ClanWarService.isEnabled()) {
+                                    services_dungeon.ClanWarService.gI().accrueDailyTerritoryTax();
+                                }
+                                database.RewardInboxDAO.expireOldEntries();
                             }
                         }
                     } catch (Exception ignored) {
