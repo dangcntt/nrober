@@ -64,6 +64,7 @@ public final class FeatureTestCommands {
                             + "vip [nhan id]\n"
                             + "code <MA> (thử: code TESTVIP2026)\n"
                             + "plhnhanh [soLan]\n"
+                            + "aura [285..294|off|list] [0|1]\n"
                             + "bi (Admin): Flush & xem sức khỏe BI");
                     return true;
 
@@ -243,6 +244,10 @@ public final class FeatureTestCommands {
                     return true;
                 }
 
+                case "aura":
+                    handleAura(player, parts);
+                    return true;
+
                 case "bi":
                     if (!player.isAdmin()) {
                         return false;
@@ -362,6 +367,42 @@ public final class FeatureTestCommands {
                 + "\n- Chiêu 5: Lv " + st.awakeLevel + "/5"
                 + "\n- Porata 4 fusion: " + PetEvolutionService.isPorata4Fusion(player)
                 + "\n- Lệnh: detu2 tienhoa | detu2 thuctinh");
+    }
+
+    private static void handleAura(Player player, String[] parts) {
+        if (parts.length < 2 || "list".equalsIgnoreCase(parts[1])) {
+            Service.gI().sendThongBaoOK(player,
+                    "=== 10 BỘ HÀO QUANG MỚI (285–294) ===\n"
+                    + "285: Bản Năng Vô Cực | 286: Bản Năng Hủy Diệt\n"
+                    + "287: Siêu Xayda Thần Long | 288: Thần Kiếm Băng Giá\n"
+                    + "289: Phượng Hoàng Lửa | 290: Lôi Thần Hắc Ám\n"
+                    + "291: Long Hồn Ngọc Lục Bảo | 292: Thiên Sứ Thánh Quang\n"
+                    + "293: Huyết Ma Chiến Thần | 294: Tinh Tú Vũ Trụ\n"
+                    + "Dùng: aura <id> [0=sau|1=trước] | aura off");
+            return;
+        }
+        if ("off".equalsIgnoreCase(parts[1]) || "tat".equalsIgnoreCase(parts[1])) {
+            Service.gI().removeEffAllPlayer(player);
+            Service.gI().sendThongBao(player, "Đã tắt hào quang trên nhân vật.");
+            return;
+        }
+        int effId = Integer.parseInt(parts[1]);
+        boolean isNewAura = effId >= 285 && effId <= 294;
+        if (!isNewAura && !player.isAdmin()) {
+            Service.gI().sendThongBao(player, "Người chơi chỉ thử được ID hào quang 285–294.");
+            return;
+        }
+        if (effId < 1) {
+            Service.gI().sendThongBao(player, "ID hào quang không hợp lệ.");
+            return;
+        }
+        int layer = 0;
+        if (parts.length >= 3) {
+            layer = "1".equals(parts[2]) ? 1 : 0;
+        }
+        Service.gI().removeEffAllPlayer(player);
+        Service.gI().sendEffAllPlayer(player, effId, layer, -1, 1);
+        Service.gI().sendThongBao(player, "Đã bật hào quang #" + effId + " (layer " + layer + "). Gõ 'aura off' để tắt.");
     }
 
     private static Item findFirstGearForPhaLe(Player player) {
