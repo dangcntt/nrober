@@ -97,6 +97,17 @@ public class EventManager {
     public static boolean FEATURE_LUCKY_WHEEL = false;
     public static boolean FEATURE_OPS_WEBHOOK = false;
     public static boolean FEATURE_RETENTION_HUB = false;
+    // Sprint 7 Feature Rollout Flags (all default false)
+    public static boolean FEATURE_CLAN_WAR = false;
+    public static boolean FEATURE_CODEX = false;
+    public static boolean FEATURE_GUILD_BOSS = false;
+    public static boolean FEATURE_SEASONAL_PVP = false;
+    public static boolean FEATURE_WORLD_BOSS_COOP = false;
+    public static boolean FEATURE_COMEBACK_BOOST = false;
+    public static boolean FEATURE_TRIVIA_EVENT = false;
+    public static boolean FEATURE_EVENT_ENGINE_V2 = false;
+    public static boolean FEATURE_WEEKLY_MINI_EVENTS = false;
+    public static boolean FEATURE_EVENT_AUTO_POSTS = false;
     public static int MAX_ACTIVE_MAIN_TASK = 35;
 
     private static volatile boolean initialized = false;
@@ -374,6 +385,16 @@ public class EventManager {
             FEATURE_LUCKY_WHEEL = readBool(p, "FEATURE_LUCKY_WHEEL", FEATURE_LUCKY_WHEEL);
             FEATURE_OPS_WEBHOOK = readBool(p, "FEATURE_OPS_WEBHOOK", FEATURE_OPS_WEBHOOK);
             FEATURE_RETENTION_HUB = readBool(p, "FEATURE_RETENTION_HUB", FEATURE_RETENTION_HUB);
+            FEATURE_CLAN_WAR = readBool(p, "FEATURE_CLAN_WAR", FEATURE_CLAN_WAR);
+            FEATURE_CODEX = readBool(p, "FEATURE_CODEX", FEATURE_CODEX);
+            FEATURE_GUILD_BOSS = readBool(p, "FEATURE_GUILD_BOSS", FEATURE_GUILD_BOSS);
+            FEATURE_SEASONAL_PVP = readBool(p, "FEATURE_SEASONAL_PVP", FEATURE_SEASONAL_PVP);
+            FEATURE_WORLD_BOSS_COOP = readBool(p, "FEATURE_WORLD_BOSS_COOP", FEATURE_WORLD_BOSS_COOP);
+            FEATURE_COMEBACK_BOOST = readBool(p, "FEATURE_COMEBACK_BOOST", FEATURE_COMEBACK_BOOST);
+            FEATURE_TRIVIA_EVENT = readBool(p, "FEATURE_TRIVIA_EVENT", FEATURE_TRIVIA_EVENT);
+            FEATURE_EVENT_ENGINE_V2 = readBool(p, "FEATURE_EVENT_ENGINE_V2", FEATURE_EVENT_ENGINE_V2);
+            FEATURE_WEEKLY_MINI_EVENTS = readBool(p, "FEATURE_WEEKLY_MINI_EVENTS", FEATURE_WEEKLY_MINI_EVENTS);
+            FEATURE_EVENT_AUTO_POSTS = readBool(p, "FEATURE_EVENT_AUTO_POSTS", FEATURE_EVENT_AUTO_POSTS);
             MAX_ACTIVE_MAIN_TASK = Math.max(28, Math.min(35, readInt(p, "MAX_ACTIVE_MAIN_TASK", MAX_ACTIVE_MAIN_TASK)));
             enforceSingleMainSeasonalEvent();
         } catch (Exception e) {
@@ -423,6 +444,16 @@ public class EventManager {
         p.setProperty("FEATURE_LUCKY_WHEEL", String.valueOf(FEATURE_LUCKY_WHEEL));
         p.setProperty("FEATURE_OPS_WEBHOOK", String.valueOf(FEATURE_OPS_WEBHOOK));
         p.setProperty("FEATURE_RETENTION_HUB", String.valueOf(FEATURE_RETENTION_HUB));
+        p.setProperty("FEATURE_CLAN_WAR", String.valueOf(FEATURE_CLAN_WAR));
+        p.setProperty("FEATURE_CODEX", String.valueOf(FEATURE_CODEX));
+        p.setProperty("FEATURE_GUILD_BOSS", String.valueOf(FEATURE_GUILD_BOSS));
+        p.setProperty("FEATURE_SEASONAL_PVP", String.valueOf(FEATURE_SEASONAL_PVP));
+        p.setProperty("FEATURE_WORLD_BOSS_COOP", String.valueOf(FEATURE_WORLD_BOSS_COOP));
+        p.setProperty("FEATURE_COMEBACK_BOOST", String.valueOf(FEATURE_COMEBACK_BOOST));
+        p.setProperty("FEATURE_TRIVIA_EVENT", String.valueOf(FEATURE_TRIVIA_EVENT));
+        p.setProperty("FEATURE_EVENT_ENGINE_V2", String.valueOf(FEATURE_EVENT_ENGINE_V2));
+        p.setProperty("FEATURE_WEEKLY_MINI_EVENTS", String.valueOf(FEATURE_WEEKLY_MINI_EVENTS));
+        p.setProperty("FEATURE_EVENT_AUTO_POSTS", String.valueOf(FEATURE_EVENT_AUTO_POSTS));
         p.setProperty("MAX_ACTIVE_MAIN_TASK", String.valueOf(Math.max(28, Math.min(35, MAX_ACTIVE_MAIN_TASK))));
         try (FileOutputStream fos = new FileOutputStream(CONFIG_FILE)) {
             p.store(fos, "Cau hinh bat/tat su kien (Event on/off config)");

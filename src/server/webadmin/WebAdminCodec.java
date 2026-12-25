@@ -809,6 +809,46 @@ public final class WebAdminCodec {
                 "Trung Tâm Retention & Bảo Hiểm SKH",
                 "Bật Hub nhiệm vụ ngày/tuần, mời bạn bè và theo dõi Pity rương SKH",
                 "Sprint 6", "FEATURE"});
+        defs.put("FEATURE_CLAN_WAR", new String[]{
+                "Bang Chiến Liên Kênh (Maps 186–188)",
+                "Tranh đoạt 3 lãnh địa Trái Đất/Namếc/Xayda và Thủ Vệ Lãnh Địa (-987); cần đủ tile_map_data trước khi bật",
+                "Sprint 7", "FEATURE"});
+        defs.put("FEATURE_CODEX", new String[]{
+                "Sổ Tay Sưu Tầm (Codex)",
+                "Mở khóa theo dõi sưu tầm quái/boss/cải trang/radar và đổi thưởng mốc Xu Sưu Tập (1977)",
+                "Sprint 7", "FEATURE"});
+        defs.put("FEATURE_GUILD_BOSS", new String[]{
+                "Boss Bang Hội 7 Ngày",
+                "Mở Boss Bang 7 giai đoạn (BossID -980..-986) máu nhiều thanh BIGINT và thưởng đóng góp tuần",
+                "Sprint 7", "FEATURE"});
+        defs.put("FEATURE_SEASONAL_PVP", new String[]{
+                "Siêu Hạng 2.0 (PvP ELO Mùa Giải)",
+                "Bật tính điểm ELO mùa giải, cân bằng PvP riêng (giảm 50% crit SKH, trần 25% HP) và huy hiệu #25–#27",
+                "Sprint 7", "FEATURE"});
+        defs.put("FEATURE_WORLD_BOSS_COOP", new String[]{
+                "Đại Chiến World Boss Liên Khu",
+                "Mở sự kiện World Boss Co-Op scale theo số người online (2.0B/player, 9 khiên pha) thưởng rương 1968–1971",
+                "Sprint 7", "FEATURE"});
+        defs.put("FEATURE_COMEBACK_BOOST", new String[]{
+                "Phúc Lợi Chiến Binh Trở Về (Comeback)",
+                "Tự động tặng Hộp Trở Về (1972/1973, khóa opt 30) cho người chơi nghỉ >= 7 hoặc >= 14 ngày",
+                "Sprint 7", "FEATURE"});
+        defs.put("FEATURE_TRIVIA_EVENT", new String[]{
+                "Đố Vui Vũ Trụ (Trivia Event)",
+                "Mở minigame câu hỏi kiến thức Dragon Ball phi lạm phát, thưởng Vé Học Giả (1975) và huy hiệu #33",
+                "Sprint 7", "FEATURE"});
+        defs.put("FEATURE_EVENT_ENGINE_V2", new String[]{
+                "Event Engine 2.0 (Config-Driven DB)",
+                "Chuyển đọc sự kiện, luật rơi đồ basis-point, NPC override, cửa hàng & mốc thưởng sang 8 bảng động",
+                "Sprint 7", "FEATURE"});
+        defs.put("FEATURE_WEEKLY_MINI_EVENTS", new String[]{
+                "Mini-Event Xoay Vòng Hàng Tuần",
+                "Bật lịch xoay vòng 7 mini-event (x2 TNSM, Đua Tháp, Bang Chiến, Chợ Đen, World Boss, Trivia, Co-Op)",
+                "Sprint 7", "FEATURE"});
+        defs.put("FEATURE_EVENT_AUTO_POSTS", new String[]{
+                "Tự Động Đồng Bộ Bài Viết Sự Kiện",
+                "Cho phép EventEngineV2 tự ẩn/hiện & ghim bài hướng dẫn từ event_definitions.forum_post_id (bảo vệ #123–#128)",
+                "Sprint 7", "FEATURE"});
         return defs;
     }
 
@@ -855,6 +895,16 @@ public final class WebAdminCodec {
         events.addProperty("FEATURE_LUCKY_WHEEL", EventManager.FEATURE_LUCKY_WHEEL);
         events.addProperty("FEATURE_OPS_WEBHOOK", EventManager.FEATURE_OPS_WEBHOOK);
         events.addProperty("FEATURE_RETENTION_HUB", EventManager.FEATURE_RETENTION_HUB);
+        events.addProperty("FEATURE_CLAN_WAR", EventManager.FEATURE_CLAN_WAR);
+        events.addProperty("FEATURE_CODEX", EventManager.FEATURE_CODEX);
+        events.addProperty("FEATURE_GUILD_BOSS", EventManager.FEATURE_GUILD_BOSS);
+        events.addProperty("FEATURE_SEASONAL_PVP", EventManager.FEATURE_SEASONAL_PVP);
+        events.addProperty("FEATURE_WORLD_BOSS_COOP", EventManager.FEATURE_WORLD_BOSS_COOP);
+        events.addProperty("FEATURE_COMEBACK_BOOST", EventManager.FEATURE_COMEBACK_BOOST);
+        events.addProperty("FEATURE_TRIVIA_EVENT", EventManager.FEATURE_TRIVIA_EVENT);
+        events.addProperty("FEATURE_EVENT_ENGINE_V2", EventManager.FEATURE_EVENT_ENGINE_V2);
+        events.addProperty("FEATURE_WEEKLY_MINI_EVENTS", EventManager.FEATURE_WEEKLY_MINI_EVENTS);
+        events.addProperty("FEATURE_EVENT_AUTO_POSTS", EventManager.FEATURE_EVENT_AUTO_POSTS);
         events.addProperty("MAX_ACTIVE_MAIN_TASK", EventManager.MAX_ACTIVE_MAIN_TASK);
 
         JsonObject defsJson = new JsonObject();
@@ -957,6 +1007,16 @@ public final class WebAdminCodec {
         EventManager.FEATURE_LUCKY_WHEEL = applyFlag(incoming, defs, changes, "FEATURE_LUCKY_WHEEL", EventManager.FEATURE_LUCKY_WHEEL);
         EventManager.FEATURE_OPS_WEBHOOK = applyFlag(incoming, defs, changes, "FEATURE_OPS_WEBHOOK", EventManager.FEATURE_OPS_WEBHOOK);
         EventManager.FEATURE_RETENTION_HUB = applyFlag(incoming, defs, changes, "FEATURE_RETENTION_HUB", EventManager.FEATURE_RETENTION_HUB);
+        EventManager.FEATURE_CLAN_WAR = applyFlag(incoming, defs, changes, "FEATURE_CLAN_WAR", EventManager.FEATURE_CLAN_WAR);
+        EventManager.FEATURE_CODEX = applyFlag(incoming, defs, changes, "FEATURE_CODEX", EventManager.FEATURE_CODEX);
+        EventManager.FEATURE_GUILD_BOSS = applyFlag(incoming, defs, changes, "FEATURE_GUILD_BOSS", EventManager.FEATURE_GUILD_BOSS);
+        EventManager.FEATURE_SEASONAL_PVP = applyFlag(incoming, defs, changes, "FEATURE_SEASONAL_PVP", EventManager.FEATURE_SEASONAL_PVP);
+        EventManager.FEATURE_WORLD_BOSS_COOP = applyFlag(incoming, defs, changes, "FEATURE_WORLD_BOSS_COOP", EventManager.FEATURE_WORLD_BOSS_COOP);
+        EventManager.FEATURE_COMEBACK_BOOST = applyFlag(incoming, defs, changes, "FEATURE_COMEBACK_BOOST", EventManager.FEATURE_COMEBACK_BOOST);
+        EventManager.FEATURE_TRIVIA_EVENT = applyFlag(incoming, defs, changes, "FEATURE_TRIVIA_EVENT", EventManager.FEATURE_TRIVIA_EVENT);
+        EventManager.FEATURE_EVENT_ENGINE_V2 = applyFlag(incoming, defs, changes, "FEATURE_EVENT_ENGINE_V2", EventManager.FEATURE_EVENT_ENGINE_V2);
+        EventManager.FEATURE_WEEKLY_MINI_EVENTS = applyFlag(incoming, defs, changes, "FEATURE_WEEKLY_MINI_EVENTS", EventManager.FEATURE_WEEKLY_MINI_EVENTS);
+        EventManager.FEATURE_EVENT_AUTO_POSTS = applyFlag(incoming, defs, changes, "FEATURE_EVENT_AUTO_POSTS", EventManager.FEATURE_EVENT_AUTO_POSTS);
         if (incoming != null && incoming.has("MAX_ACTIVE_MAIN_TASK")) {
             int nextTaskCap = Math.max(28, Math.min(35, getInt(incoming, "MAX_ACTIVE_MAIN_TASK", EventManager.MAX_ACTIVE_MAIN_TASK)));
             if (nextTaskCap != EventManager.MAX_ACTIVE_MAIN_TASK) {
