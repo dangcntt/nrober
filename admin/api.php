@@ -578,7 +578,7 @@ function admin_event_definitions(): array
         'FEATURE_MAP_197_OXY' => [
             'key' => 'FEATURE_MAP_197_OXY',
             'label' => 'Cơ Chế Oxy Map 197 (Vực Băng Ma Giới)',
-            'desc' => 'Trừ Oxy mỗi 3s dưới vực, hồi khi bay lên bệ cao (y<=384) hoặc dùng Bình Oxy Ma Giới (1898)',
+            'desc' => 'Trừ Oxy mỗi 3s dưới vực, hồi khi bay lên bệ cao (y<=384) hoặc dùng Bình Oxy Ma Giới (1993)',
             'badge' => 'Tính năng',
             'group' => 'FEATURE',
             'parallel' => true,

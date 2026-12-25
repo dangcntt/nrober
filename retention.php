@@ -58,8 +58,8 @@ $maskUser = static function (string $name): string {
 $wheelPool = [
     ['slot' => 1, 'label' => '10M Vàng', 'weight' => 2800, 'daily_cap' => -1, 'grand' => false, 'item_id' => -1, 'qty' => 0, 'opts' => null, 'gold' => 10000000, 'gem' => 0],
     ['slot' => 2, 'label' => '15 Ngọc xanh', 'weight' => 2400, 'daily_cap' => -1, 'grand' => false, 'item_id' => -1, 'qty' => 0, 'opts' => null, 'gold' => 0, 'gem' => 15],
-    ['slot' => 3, 'label' => 'Rương Hộ Chiếu I x1', 'weight' => 1800, 'daily_cap' => -1, 'grand' => false, 'item_id' => 1901, 'qty' => 1, 'opts' => '[[30,1]]', 'gold' => 0, 'gem' => 0],
-    ['slot' => 4, 'label' => 'Thẻ +250 XP Hộ Chiếu', 'weight' => 1200, 'daily_cap' => -1, 'grand' => false, 'item_id' => 1904, 'qty' => 1, 'opts' => '[[30,1]]', 'gold' => 0, 'gem' => 0],
+    ['slot' => 3, 'label' => 'Rương Hộ Chiếu I x1', 'weight' => 1800, 'daily_cap' => -1, 'grand' => false, 'item_id' => 1994, 'qty' => 1, 'opts' => '[[30,1]]', 'gold' => 0, 'gem' => 0],
+    ['slot' => 4, 'label' => 'Thẻ +250 XP Hộ Chiếu', 'weight' => 1200, 'daily_cap' => -1, 'grand' => false, 'item_id' => 1997, 'qty' => 1, 'opts' => '[[30,1]]', 'gold' => 0, 'gem' => 0],
     ['slot' => 5, 'label' => 'Vé Đổi Nội Tại (khóa)', 'weight' => 800, 'daily_cap' => 200, 'grand' => false, 'item_id' => 1913, 'qty' => 1, 'opts' => '[[30,1]]', 'gold' => 0, 'gem' => 0],
     ['slot' => 6, 'label' => 'Mảnh Set Hủy Diệt x1', 'weight' => 650, 'daily_cap' => 150, 'grand' => false, 'item_id' => 1909, 'qty' => 1, 'opts' => '[[30,1]]', 'gold' => 0, 'gem' => 0],
     ['slot' => 7, 'label' => 'Thỏi vàng khóa x1', 'weight' => 250, 'daily_cap' => 50, 'grand' => false, 'item_id' => 457, 'qty' => 1, 'opts' => '[[30,1]]', 'gold' => 0, 'gem' => 0],
@@ -68,11 +68,11 @@ $wheelPool = [
 
 $questDefs = [
     ['code' => 'D_CHECKIN', 'scope' => 'DAILY', 'title' => 'Điểm danh hôm nay trên Web Portal', 'target' => 1, 'reward_label' => '15 Ngọc xanh', 'item_id' => -1, 'qty' => 0, 'gem' => 15, 'spin' => 0],
-    ['code' => 'D_MOB_500', 'scope' => 'DAILY', 'title' => 'Hạ 500 quái hợp lệ trong game', 'target' => 500, 'reward_label' => '1 Rương Hộ Chiếu I', 'item_id' => 1901, 'qty' => 1, 'gem' => 0, 'spin' => 0],
+    ['code' => 'D_MOB_500', 'scope' => 'DAILY', 'title' => 'Hạ 500 quái hợp lệ trong game', 'target' => 500, 'reward_label' => '1 Rương Hộ Chiếu I', 'item_id' => 1994, 'qty' => 1, 'gem' => 0, 'spin' => 0],
     ['code' => 'D_SIDE_TASK', 'scope' => 'DAILY', 'title' => 'Hoàn thành 1 nhiệm vụ hàng ngày', 'target' => 1, 'reward_label' => '1 Lượt quay', 'item_id' => -1, 'qty' => 0, 'gem' => 0, 'spin' => 1],
     ['code' => 'W_BOSS_1', 'scope' => 'WEEKLY', 'title' => 'Hạ 1 Siêu Boss Endgame trong tuần', 'target' => 1, 'reward_label' => '2 Mảnh Set Hủy Diệt', 'item_id' => 1909, 'qty' => 2, 'gem' => 0, 'spin' => 0],
     ['code' => 'W_PVP_5', 'scope' => 'WEEKLY', 'title' => 'Thắng 5 trận Siêu Hạng', 'target' => 5, 'reward_label' => '2 Lượt quay', 'item_id' => -1, 'qty' => 0, 'gem' => 0, 'spin' => 2],
-    ['code' => 'W_CHECKIN_3', 'scope' => 'WEEKLY', 'title' => 'Điểm danh đủ 3 ngày trong tuần', 'target' => 3, 'reward_label' => '1 Rương Hộ Chiếu II', 'item_id' => 1902, 'qty' => 1, 'gem' => 0, 'spin' => 0],
+    ['code' => 'W_CHECKIN_3', 'scope' => 'WEEKLY', 'title' => 'Điểm danh đủ 3 ngày trong tuần', 'target' => 3, 'reward_label' => '1 Rương Hộ Chiếu II', 'item_id' => 1995, 'qty' => 1, 'gem' => 0, 'spin' => 0],
 ];
 
 $validTabs = ['checkin', 'quests', 'wheel', 'referral'];
@@ -158,7 +158,7 @@ if ($anyFeatureOn && $pdo instanceof PDO && (($_SERVER['REQUEST_METHOD'] ?? 'GET
                                 $rItem = 1907; $rQty = 1; $rOpts = '[[30,1]]'; $rSpin = 1;
                                 $title = 'Mốc điểm danh 7 ngày tháng ' . date('m');
                             } elseif ($totalMonthDays === 14) {
-                                $rItem = 1902; $rQty = 1; $rOpts = '[[30,1]]'; $rSpin = 2;
+                                $rItem = 1995; $rQty = 1; $rOpts = '[[30,1]]'; $rSpin = 2;
                                 $title = 'Mốc điểm danh 14 ngày tháng ' . date('m');
                             } elseif ($totalMonthDays === 21) {
                                 $rItem = 1909; $rQty = 2; $rOpts = '[[30,1]]'; $rSpin = 2;
