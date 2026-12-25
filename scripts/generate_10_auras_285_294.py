@@ -1,23 +1,24 @@
 #!/usr/bin/env python3
 """
-Organic Fluid-Turbulence & Radial-Burst Dragon Boy Aura Generator (IDs 285..294).
+Nano Banana HD Dragon Boy Aura Asset Pipeline (IDs 285..294).
 
-Directly modeled on the REAL original NRO auras inspected in `data/img_by_name/x4/`:
-  - aura_5 / aura_25  : hollow horseshoe curling plasma flame wisps + fine dust
-  - aura_18           : silky vertical flowing updraft Ki streams
-  - aura_22 / aura_12 : domain-warped turbulent fBm fire/plasma with white-hot core
-  - aura_20           : swirling violet-blue plasma cloud + electric outer filaments
-  - aura_7 / aura_30 / aura_35 / aura_86 / aura_93 : fierce 60+ needle radial spiky Ki bursts
+Converts 10 Nano Banana 2D anime VFX aura paintings (`scratch/aura_raw_{285..294}.png`)
+into production-ready Dragon Boy (NRO) DataEffect assets with silky-smooth seamless
+9-frame fluid animation synthesized via pure numpy vectorized bilinear coordinate remap.
 
-ZERO hard black ink outlines. ZERO stiff geometric ground ovals. ZERO polygon stickers!
-Pure numpy vectorized multi-octave domain-warped periodic field synthesis + emissive
-blackbody color ramps + crisp white-core electric lightning + soft glowing ember motes.
-
-Outputs:
-  - data/effdata/DataEffect_{285..294}  + New/data/effdata/DataEffect_{285..294} (142 B)
-  - data/effect/x{1..4}/ImgEffect_*.png + New/data/effect/x{1..4}/ImgEffect_*.png
-  - docs/mockups/aura_studio_285_294.html (real x4 characters + icons + smooth Atlas)
-  - scratch/auras_preview_285_294.png & scratch/inline_assets.json
+Features:
+  1. Corner-calibrated additive black-keying + un-premultiplied luminous RGB (ZERO black box
+     or dirty dark halo on both dark Vũ Trụ and bright Đảo Kame / Làng Aru backgrounds).
+  2. Tight auto-crop with ~6% transparent padding, centered horizontally & feet-anchored
+     inside HD `320 x 336` px x4 cells (`80 x 84` px x1, `240 x 252` x1 sheet <= 255 uint8).
+  3. Subtle 4% border feather + gentle center-torso alpha softening so real Dragon Boy
+     character sprites read crisply inside every aura.
+  4. Seamless circular-time (cos θ, sin θ) pure-numpy bilinear warp + breathing pulse
+     (0.985..1.03) + shimmer + per-aura animated embers/stardust/electric sparks.
+  5. Writes 100/100 assets (DataEffect 142 B + x1..x4 PNGs) to both `data/` and `New/data/`.
+  6. Builds `docs/mockups/aura_studio_285_294.html`, `scratch/inline_assets.json`,
+     `scratch/auras_preview_285_294.png` (dark|bright split QA sheet), and
+     `scratch/aura_motion_check.png` (Frames 0, 3, 6 for #285, #289, #291).
 """
 
 import base64
@@ -28,6 +29,7 @@ import random
 import struct
 import subprocess
 from pathlib import Path
+
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
@@ -38,15 +40,19 @@ ARTIFACT_SCRATCH = Path(
 
 COLS, ROWS = 3, 3
 N_FRAMES = COLS * ROWS  # 9
-CELL_W1, CELL_H1 = 60, 62
-SHEET_W1, SHEET_H1 = COLS * CELL_W1, ROWS * CELL_H1  # 180 x 186
 
-# Native x4 resolution (smooth emissive numpy fields!)
-CELL_W4, CELL_H4 = CELL_W1 * 4, CELL_H1 * 4  # 240 x 248
-SHEET_W4, SHEET_H4 = COLS * CELL_W4, ROWS * CELL_H4  # 720 x 744
+# HD uint8-safe NRO DataEffect grid (<= 255x255 at x1, matching live DataEffect_205)
+CELL_W1, CELL_H1 = 80, 84
+SHEET_W1, SHEET_H1 = COLS * CELL_W1, ROWS * CELL_H1  # 240 x 252
 
-DX1, DY1 = -30, -56
-ARR_FRAMES = [f for f in range(N_FRAMES) for _ in (0, 1)]
+# Native x4 cell & sheet resolution
+CELL_W4, CELL_H4 = CELL_W1 * 4, CELL_H1 * 4  # 320 x 336
+SHEET_W4, SHEET_H4 = COLS * CELL_W4, ROWS * CELL_H4  # 960 x 1008
+
+# Foot anchor: (-40, -76) at x1 => (160, 304) inside 320 x 336 at x4
+DX1, DY1 = -40, -76
+CX4, FOOT4 = -DX1 * 4, -DY1 * 4  # 160, 304
+ARR_FRAMES = [f for f in range(N_FRAMES) for _ in (0, 1)]  # length 18
 
 AURAS = [
     {
@@ -161,22 +167,41 @@ AURAS = [
     },
 ]
 
-# Precomputed coordinate grid for native x4 cell (240 x 248)
-_YY, _XX = np.mgrid[0:CELL_H4, 0:CELL_W4].astype(np.float32)
-# Normalized coordinates: X in [-1, 1], Y in [0 (feet bottom) .. 1 (top)]
-NX = (_XX - 120.0) / 100.0
-NY = (224.0 - _YY) / 206.0
-# Center-body polar coordinates centered around warrior's waist/chest
-PY_C = (146.0 - _YY) / 106.0  # -0.9 at feet, 0 at waist, +1.3 above head
-R_BODY = np.sqrt((NX * 1.12) ** 2 + (PY_C * 0.78) ** 2)
-ANG = np.arctan2(PY_C, NX)  # [-pi, pi]
+# Per-aura fluid motion & secondary VFX profiles
+# (Nano Banana art already paints crisp anime lightning — avoid flat zigzag lines over art/characters!)
+MOTION_CFG = {
+    "ui":      {"wx": 6.8, "wy": 5.4, "pulse": 0.020, "spark_n": 0, "spark_c": "#60a5fa", "spark_core": "#ffffff", "ember_n": 24, "ember_c": "#bae6fd", "ember_core": "#ffffff", "upward": True,  "sparkle": True},
+    "ue":      {"wx": 8.4, "wy": 6.8, "pulse": 0.024, "spark_n": 0, "spark_c": "#e879f9", "spark_core": "#ffffff", "ember_n": 22, "ember_c": "#d946ef", "ember_core": "#f5d0fe", "upward": True,  "sparkle": True},
+    "gold":    {"wx": 8.0, "wy": 6.8, "pulse": 0.023, "spark_n": 0, "spark_c": "#fde047", "spark_core": "#ffffff", "ember_n": 22, "ember_c": "#facc15", "ember_core": "#fef9c3", "upward": True,  "sparkle": True},
+    "frost":   {"wx": 6.2, "wy": 5.4, "pulse": 0.018, "spark_n": 0, "spark_c": "#38bdf8", "spark_core": "#f0f9ff", "ember_n": 24, "ember_c": "#67e8f9", "ember_core": "#ffffff", "upward": True,  "sparkle": True},
+    "phoenix": {"wx": 8.8, "wy": 7.6, "pulse": 0.024, "spark_n": 0, "spark_c": "#fb923c", "spark_core": "#fef08a", "ember_n": 28, "ember_c": "#fb923c", "ember_core": "#fef08a", "upward": True,  "sparkle": False},
+    "thunder": {"wx": 8.0, "wy": 6.4, "pulse": 0.023, "spark_n": 0, "spark_c": "#22d3ee", "spark_core": "#ffffff", "ember_n": 20, "ember_c": "#67e8f9", "ember_core": "#f5d0fe", "upward": True,  "sparkle": True},
+    "dragon":  {"wx": 8.4, "wy": 7.0, "pulse": 0.023, "spark_n": 0, "spark_c": "#a3e635", "spark_core": "#ffffff", "ember_n": 26, "ember_c": "#4ade80", "ember_core": "#f7fee7", "upward": True,  "sparkle": False},
+    "angel":   {"wx": 5.6, "wy": 4.6, "pulse": 0.017, "spark_n": 0, "spark_c": "#fde047", "spark_core": "#ffffff", "ember_n": 24, "ember_c": "#fde047", "ember_core": "#ffffff", "upward": False, "sparkle": True},
+    "blood":   {"wx": 8.6, "wy": 7.2, "pulse": 0.024, "spark_n": 0, "spark_c": "#fb7185", "spark_core": "#fff1f2", "ember_n": 26, "ember_c": "#f43f5e", "ember_core": "#ffe4e6", "upward": True,  "sparkle": False},
+    "cosmic":  {"wx": 7.6, "wy": 6.0, "pulse": 0.022, "spark_n": 0, "spark_c": "#38bdf8", "spark_core": "#ffffff", "ember_n": 28, "ember_c": "#f0abfc", "ember_core": "#ffffff", "upward": True,  "sparkle": True},
+}
 
+_YY, _XX = np.mgrid[0:CELL_H4, 0:CELL_W4].astype(np.float32)
 _ICON_CACHE = {}
 
 
-def hex_arr(h):
-    h = h.lstrip("#")
-    return np.array([int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)], dtype=np.float32) / 255.0
+def smoothstep(edge0, edge1, x):
+    t = np.clip((x - edge0) / (edge1 - edge0 + 1e-6), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def make_border_feather_mask(h, w, frac=0.04):
+    """Smoothly taper outer 4% border on all 4 sides to exact alpha=0."""
+    mx = max(2.0, w * frac)
+    my = max(2.0, h * frac)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    fx = smoothstep(0.0, mx, xx) * smoothstep(0.0, mx, (w - 1.0) - xx)
+    fy = smoothstep(0.0, my, yy) * smoothstep(0.0, my, (h - 1.0) - yy)
+    return fx * fy
+
+
+BORDER_MASK4 = make_border_feather_mask(CELL_H4, CELL_W4, frac=0.04)
 
 
 def load_real_icon_x4(icon_id):
@@ -201,6 +226,7 @@ def load_real_icon_x4(icon_id):
 
 
 def assemble_real_character_x4(parts):
+    """Assemble real HD x4 Dragon Boy character aligned to (CX4=160, FOOT4=304)."""
     def trim(im):
         bb = im.getbbox()
         return im.crop(bb) if bb else im
@@ -210,24 +236,28 @@ def assemble_real_character_x4(parts):
     head_t = trim(load_real_icon_x4(parts["head"]))
 
     raw_h = leg_t.height + body_t.height + head_t.height - 40
-    if raw_h > 184:
-        sc = max(0.54, min(0.88, 184.0 / raw_h))
+    target_h = 192.0  # crisp real NRO x4 warrior proportion inside 320x336 aura
+    if raw_h > target_h:
+        sc = max(0.56, min(0.92, target_h / raw_h))
         leg_t = leg_t.resize((max(1, int(leg_t.width * sc)), max(1, int(leg_t.height * sc))), Image.LANCZOS)
         body_t = body_t.resize((max(1, int(body_t.width * sc)), max(1, int(body_t.height * sc))), Image.LANCZOS)
         head_t = head_t.resize((max(1, int(head_t.width * sc)), max(1, int(head_t.height * sc))), Image.LANCZOS)
 
     canvas = Image.new("RGBA", (CELL_W4, CELL_H4), (0, 0, 0, 0))
-    cx4, foot4 = 120, 224
-    ly = foot4 - 4 - leg_t.height
-    lx = cx4 - leg_t.width // 2
+    ly = FOOT4 - 4 - leg_t.height
+    lx = CX4 - leg_t.width // 2
     by = ly - body_t.height + max(12, int(body_t.height * 0.28))
-    bx = cx4 - body_t.width // 2
+    bx = CX4 - body_t.width // 2
     is_ssj3_long = head_t.height > 110
-    hy = (by - int(head_t.height * 0.56)) if is_ssj3_long else (by - head_t.height + max(16, int(min(head_t.height, 92) * 0.30)))
-    hx = cx4 - head_t.width // 2
+    hy = (
+        (by - int(head_t.height * 0.56))
+        if is_ssj3_long
+        else (by - head_t.height + max(16, int(min(head_t.height, 92) * 0.30)))
+    )
+    hx = CX4 - head_t.width // 2
 
     sd = ImageDraw.Draw(canvas)
-    sd.ellipse([cx4 - 38, foot4 - 14, cx4 + 38, foot4 + 2], fill=(0, 0, 0, 115))
+    sd.ellipse([CX4 - 42, FOOT4 - 13, CX4 + 42, FOOT4 + 4], fill=(0, 0, 0, 120))
     canvas.alpha_composite(leg_t, (max(0, lx), max(0, ly)))
     if is_ssj3_long:
         canvas.alpha_composite(head_t, (max(0, hx), max(0, hy)))
@@ -238,356 +268,295 @@ def assemble_real_character_x4(parts):
     return canvas
 
 
-def smoothstep(edge0, edge1, x):
-    t = np.clip((x - edge0) / (edge1 - edge0 + 1e-6), 0.0, 1.0)
-    return t * t * (3.0 - 2.0 * t)
-
-
-def trig_fbm(x, y, phase, octaves=5, seed=0, flow_y=2.0, freq0=2.6):
+def key_and_fit_raw_aura(raw_path):
     """
-    Smooth seamless periodic multi-octave pseudo-fBm field using randomly oriented
-    plane waves whose time phases advance by exact integer multiples of `phase`
-    so frame 0..8 wraps 100% seamlessly like silk!
+    Additive black-keying + tight crop + un-premultiplied luminous RGB fit into 320x336 x4.
+    Returns (base_rgba_float[H,W,4] in [0..1], stats_dict).
     """
-    rng = random.Random(seed)
-    val = np.zeros_like(x, dtype=np.float32)
-    amp = 0.52
-    norm = 0.0
-    freq = freq0
-    for o in range(octaves):
-        # Sum 3 rotated waves per octave for rich organic isotropy (no grid artifacts!)
-        acc = np.zeros_like(x, dtype=np.float32)
-        for w_i in range(3):
-            theta = rng.uniform(0, 2 * math.pi)
-            kx = math.cos(theta) * freq
-            ky = math.sin(theta) * freq
-            ph0 = rng.uniform(0, 2 * math.pi)
-            # Integer temporal cycle ensures exact seamless loop
-            k_t = rng.choice((-2, -1, 1, 2))
-            adv = flow_y * (o + 1) * 0.45 * phase
-            acc += np.sin(kx * x + ky * y - adv + k_t * phase + ph0)
-        val += amp * (acc / 3.0)
-        norm += amp
-        amp *= 0.52
-        freq *= 1.92
-    return (val / norm) * 0.5 + 0.5  # [0..1]
+    raw_im = Image.open(raw_path).convert("RGB")
+    rgb = np.asarray(raw_im, dtype=np.float32) / 255.0
+    rh, rw = rgb.shape[:2]
+    max_rgb = rgb.max(axis=-1)
+
+    # 1. Detect dark background floor from the 4 outer corner bands
+    cw = max(12, int(rw * 0.10))
+    ch = max(12, int(rh * 0.08))
+    corners = np.concatenate([
+        max_rgb[:ch, :cw].ravel(),
+        max_rgb[:ch, -cw:].ravel(),
+        max_rgb[-ch:, :cw].ravel(),
+        max_rgb[-ch:, -cw:].ravel(),
+    ])
+    raw_floor = float(np.percentile(corners, 95))
+    floor = float(np.clip(raw_floor, 0.02, 0.10))
+
+    # 2. Smooth luminous alpha + un-premultiply RGB so bright/dark maps both glow cleanly
+    norm_rgb = np.clip((max_rgb - floor) / (1.0 - floor), 0.0, 1.0)
+    alpha = np.clip(np.power(norm_rgb, 0.85) * 1.22, 0.0, 1.0)
+    # Softly remove negligible haze just above floor to prevent faint rectangular tint on bright sky
+    alpha *= smoothstep(0.0, 0.075, alpha)
+    rgb_un = np.clip(rgb / np.maximum(alpha[..., None], 0.08), 0.0, 1.0)
+    rgb_un = np.where(alpha[..., None] > 0.002, rgb_un, 0.0)
+
+    # 3. Tight bounding box of visible aura pixels (ignore isolated 1-2 px dust)
+    bright_mask = alpha > 0.10
+    row_cnt = bright_mask.sum(axis=1)
+    col_cnt = bright_mask.sum(axis=0)
+    ys = np.where(row_cnt >= 3)[0]
+    xs = np.where(col_cnt >= 3)[0]
+    if len(ys) == 0 or len(xs) == 0:
+        ys = np.where(alpha.max(axis=1) > 0.02)[0]
+        xs = np.where(alpha.max(axis=0) > 0.02)[0]
+
+    y_min, y_max = int(ys[0]), int(ys[-1])
+    x_min, x_max = int(xs[0]), int(xs[-1])
+    bw = x_max - x_min + 1
+    bh = y_max - y_min + 1
+
+    # Add ~6% transparent padding (padded with zero if extending outside raw frame)
+    pad_x = max(8, int(round(bw * 0.06)))
+    pad_y = max(8, int(round(bh * 0.06)))
+    cx0, cy0 = x_min - pad_x, y_min - pad_y
+    cx1, cy1 = x_max + 1 + pad_x, y_max + 1 + pad_y
+    cw_crop, ch_crop = cx1 - cx0, cy1 - cy0
+
+    rgba_full = np.concatenate([rgb_un, alpha[..., None]], axis=-1)
+    cropped = np.zeros((ch_crop, cw_crop, 4), dtype=np.float32)
+
+    sx0, sy0 = max(0, cx0), max(0, cy0)
+    sx1, sy1 = min(rw, cx1), min(rh, cy1)
+    dx0, dy0 = sx0 - cx0, sy0 - cy0
+    cropped[dy0:dy0 + (sy1 - sy0), dx0:dx0 + (sx1 - sx0)] = rgba_full[sy0:sy1, sx0:sx1]
+
+    # 4. Resize premultiplied RGBA cleanly via LANCZOS into usable region inside 320x336
+    # Reserve ~4.5% top margin & ~4.5% bottom margin so crown and base never clip
+    usable_w = int(round(CELL_W4 * 0.90))   # 288
+    usable_h = int(round(CELL_H4 * 0.90))   # 302
+    scale = min(usable_w / cw_crop, usable_h / ch_crop)
+    new_w = max(1, int(round(cw_crop * scale)))
+    new_h = max(1, int(round(ch_crop * scale)))
+
+    # Premultiply before Pillow LANCZOS resampling to eliminate dark edge bleed
+    pm = np.empty_like(cropped)
+    pm[..., :3] = cropped[..., :3] * cropped[..., 3:4]
+    pm[..., 3] = cropped[..., 3]
+    pm_im = Image.fromarray(np.clip(pm * 255.0, 0, 255).astype(np.uint8), mode="RGBA")
+    pm_rs = np.asarray(pm_im.resize((new_w, new_h), Image.LANCZOS), dtype=np.float32) / 255.0
+
+    # Place horizontally centered, vertically anchored so aura base sits cleanly near bottom
+    canvas_pm = np.zeros((CELL_H4, CELL_W4, 4), dtype=np.float32)
+    paste_x = (CELL_W4 - new_w) // 2
+    bottom_anchor = CELL_H4 - 14  # y=322 (14px margin above bottom edge, feet at y=304)
+    paste_y = max(12, bottom_anchor - new_h)
+    if paste_y + new_h > CELL_H4 - 10:
+        paste_y = max(10, (CELL_H4 - new_h) // 2)
+    canvas_pm[paste_y:paste_y + new_h, paste_x:paste_x + new_w] = pm_rs
+
+    # Un-premultiply back to straight RGBA float
+    a_out = canvas_pm[..., 3]
+    rgb_out = np.clip(canvas_pm[..., :3] / np.maximum(a_out[..., None], 1e-4), 0.0, 1.0)
+
+    # 5. Softly dial down center torso alpha ONLY if overly solid, keeping outer flames fiery!
+    torso_d = np.sqrt(((_XX - CX4) / 48.0) ** 2 + ((_YY - (FOOT4 - 92.0)) / 78.0) ** 2)
+    torso_mask = smoothstep(1.05, 0.25, torso_d)
+    excess = smoothstep(0.42, 0.90, a_out)
+    a_out = a_out * (1.0 - 0.28 * torso_mask * excess)
+
+    # 6. Gently feather outer 4% border to exact alpha=0
+    a_out = a_out * BORDER_MASK4
+    rgb_out = np.where(a_out[..., None] > 0.002, rgb_out, 0.0)
+
+    out = np.concatenate([rgb_out, a_out[..., None]], axis=-1)
+    edge_max = float(max(a_out[0, :].max(), a_out[-1, :].max(), a_out[:, 0].max(), a_out[:, -1].max()))
+    stats = {
+        "raw_wh": (rw, rh),
+        "raw_floor": raw_floor,
+        "floor": floor,
+        "bbox": (x_min, y_min, bw, bh),
+        "fit_wh": (new_w, new_h),
+        "edge_max": edge_max,
+    }
+    return out, stats
 
 
-def warped_flame_field(x, y, phase, seed, warp=1.35, flow=1.8, freq=2.8):
-    """Domain-warped turbulent flame field — identical organic curling look to aura_5 / 22 / 25!"""
-    qx = trig_fbm(x, y, phase, octaves=4, seed=seed + 11, flow_y=flow, freq0=freq) - 0.5
-    qy = trig_fbm(x + 2.3, y - 1.7, phase, octaves=4, seed=seed + 29, flow_y=flow * 1.15, freq0=freq) - 0.5
-    rx = trig_fbm(x + warp * qx, y + warp * qy, phase, octaves=4, seed=seed + 47, flow_y=flow * 0.9, freq0=freq * 1.18) - 0.5
-    ry = trig_fbm(x + warp * qy + 1.4, y + warp * qx - 0.9, phase, octaves=4, seed=seed + 61, flow_y=flow * 1.2, freq0=freq * 1.18) - 0.5
-    f = trig_fbm(x + warp * 0.95 * rx, y + warp * 0.95 * ry, phase, octaves=5, seed=seed + 83, flow_y=flow * 1.35, freq0=freq * 1.35)
-    # Sharpen wisps subtly like anime fire tongues
-    return np.clip(f * 1.18 - 0.09, 0.0, 1.0)
+def bilinear_sample_premul(pm, src_x, src_y):
+    """Pure-numpy vectorized bilinear sampler on premultiplied RGBA float array [H, W, 4]."""
+    h, w = pm.shape[:2]
+    x0 = np.floor(src_x).astype(np.int32)
+    y0 = np.floor(src_y).astype(np.int32)
+    fx = (src_x - x0)[..., None]
+    fy = (src_y - y0)[..., None]
+
+    x0c = np.clip(x0, 0, w - 1)
+    x1c = np.clip(x0 + 1, 0, w - 1)
+    y0c = np.clip(y0, 0, h - 1)
+    y1c = np.clip(y0 + 1, 0, h - 1)
+
+    valid = ((src_x >= 0.0) & (src_x <= w - 1.0) & (src_y >= 0.0) & (src_y <= h - 1.0))[..., None].astype(np.float32)
+    c00 = pm[y0c, x0c]
+    c10 = pm[y0c, x1c]
+    c01 = pm[y1c, x0c]
+    c11 = pm[y1c, x1c]
+
+    top = c00 * (1.0 - fx) + c10 * fx
+    bot = c01 * (1.0 - fx) + c11 * fx
+    return (top * (1.0 - fy) + bot * fy) * valid
 
 
-def radial_burst_field(x, y, phase, seed, n_spikes=32, inner_r=0.22, outer_r=0.92, sharpness=1.6):
-    """
-    Upward-sweeping fiery spiky Ki burst modeled directly on aura_7 / aura_30 / aura_35 / aura_86 / aura_93!
-    Anchor sits below boots so ALL spikes sweep UPWARD & slightly outward (flame crown, NOT bicycle spokes!),
-    domain-warped by smooth turbulence so every spike bends organically like real Dragon Ball fire!
-    """
-    # Anchor BELOW feet (y = -0.25) so spikes fan UPWARD like real aura_30 / aura_35 / aura_86 / aura_93!
-    px = x * (1.12 + 0.32 * np.clip(y, 0.0, 1.0))
-    py = (y + 0.24) * 0.72
-    r = np.sqrt(px * px + py * py)
-    ang = np.arctan2(py, px)
-
-    # Organic domain warp bends every spike into curling fiery tongues (no straight ruler spokes!)
-    turb = trig_fbm(x * 2.1, y * 2.1, phase, octaves=4, seed=seed + 19, flow_y=1.8, freq0=2.8)
-    ang_w = ang + 0.14 * (turb - 0.5)
-
-    # Narrow flame fan centered upward (around +pi/2)
-    fan = np.exp(-(((ang - math.pi * 0.5) / 0.85) ** 2))
-    bot_cut = smoothstep(-0.08, 0.12, y)
-
-    rng = random.Random(seed)
-    ray = np.zeros_like(ang)
-    for k in range(3):
-        f = n_spikes * (0.55 + k * 0.45)
-        ph0 = rng.uniform(0, 2 * math.pi)
-        kt = rng.choice((-2, -1, 1, 2))
-        w = 0.55 if k == 0 else (0.30 if k == 1 else 0.18)
-        ray += w * (0.5 + 0.5 * np.cos(ang_w * f + kt * phase + ph0))
-    ray = np.power(np.clip(ray, 0.0, 1.0), min(1.85, sharpness * 0.72))
-
-    # Height profile: dense roaring body at torso/shoulders, fierce jagged spikes rising above head!
-    max_r = (0.48 + 0.58 * ray + 0.22 * (turb - 0.5)) * (0.62 + 0.44 * fan)
-    body = smoothstep(max_r + 0.04, max_r - 0.20, r)
-    # Thick inner fiery flame base + glowing edge needles
-    core_shell = smoothstep(0.68, 0.24, np.sqrt((x * 1.45) ** 2 + ((y - 0.36) * 0.92) ** 2)) * (0.55 + 0.65 * turb)
-    halo = np.exp(-np.maximum(0, r - max_r * 0.78) ** 2 / 0.045) * 0.34
-    return np.clip((body * (0.55 + 0.65 * ray) + core_shell * 0.52 + halo) * bot_cut, 0.0, 1.0)
-
-
-def updraft_stream_field(x, y, phase, seed, width=0.58, height=1.0):
-    """
-    Silky vertical flowing plasma updraft streaks modeled directly on aura_18!
-    Curves gently around feet and streams upward into soft luminous tips.
-    """
-    # Pinch slightly toward bottom center and top tip (teardrop/flame silhouette)
-    env_w = width * (0.58 + 0.55 * np.sin(np.clip(y / height, 0, 1) * math.pi * 0.92 + 0.08))
-    dx = x / np.maximum(0.18, env_w)
-    shell = np.exp(-(dx ** 2) * 1.65)
-    # Organic vertical streaks drifting upward
-    warp = (trig_fbm(x * 1.8, y * 1.4, phase, octaves=3, seed=seed + 7, flow_y=1.6, freq0=2.8) - 0.5) * 0.34
-    s1 = 0.5 + 0.5 * np.sin((dx + warp) * 15.0 + 0.6 * np.sin(y * 5.0 - phase * 2))
-    s2 = 0.5 + 0.5 * np.sin((dx - warp * 0.8) * 26.0 + 0.8 * np.cos(y * 6.5 - phase * 3))
-    streaks = np.power(s1, 2.2) * 0.65 + np.power(s2, 3.0) * 0.45
-    # Vertical envelope: bright at bottom, wispy dissolving tips at top
-    v_env = smoothstep(-0.04, 0.08, y) * smoothstep(height + 0.05, height * 0.36, y)
-    # Jagged top flicker
-    tip_n = trig_fbm(x * 3.0, y * 2.0, phase, octaves=3, seed=seed + 31, flow_y=2.2, freq0=3.2)
-    top_cut = smoothstep(height * (0.72 + 0.34 * tip_n), height * 0.42, y)
-    return np.clip(shell * (0.34 + 0.92 * streaks) * v_env * top_cut, 0.0, 1.0)
-
-
-def horseshoe_mask(x, y, phase, seed, inner_rx=0.34, inner_ry=0.38, outer_rx=0.76, outer_ry=0.66):
-    """
-    Open-center horseshoe mask modeled directly on aura_5 & aura_25 so the warrior
-    stands cleanly inside curling energy flame wisps!
-    """
-    ex = x / outer_rx
-    ey = (y - 0.40) / outer_ry
-    outer_d = np.sqrt(ex * ex + ey * ey)
-    # Flame rises taller at top crown
-    top_stretch = 0.88 + 0.28 * smoothstep(0.35, 0.95, y)
-    outer_env = smoothstep(1.08 * top_stretch, 0.52, outer_d)
-
-    ix = x / inner_rx
-    iy = (y - 0.34) / inner_ry
-    inner_d = np.sqrt(ix * ix + iy * iy)
-    inner_hole = smoothstep(0.55, 1.05, inner_d)
-
-    # Bottom cutoff at feet
-    bot = smoothstep(-0.04, 0.08, y)
-    return np.clip(outer_env * inner_hole * bot, 0.0, 1.0)
-
-
-def color_ramp(intensity, hex_stops, alpha_pow=0.92, alpha_gain=1.18):
-    """
-    Smooth emissive anime/blackbody color ramp:
-      stops = [0.00, 0.25, 0.52, 0.78, 1.00] -> palette colors [0..4]
-    """
-    d = np.clip(intensity, 0.0, 1.0)
-    cols = [hex_arr(h) for h in hex_stops]
-    pts = [0.0, 0.26, 0.54, 0.80, 1.0]
-    rgb = np.zeros(d.shape + (3,), dtype=np.float32)
-    for i in range(4):
-        p0, p1 = pts[i], pts[i + 1]
-        m = (d >= p0) & (d <= p1) if i < 3 else (d >= p0)
-        t = np.clip((d - p0) / (p1 - p0 + 1e-6), 0.0, 1.0)
-        t = t * t * (3.0 - 2.0 * t)
-        for c in range(3):
-            rgb[..., c] = np.where(m, cols[i][c] * (1.0 - t) + cols[i + 1][c] * t, rgb[..., c])
-    alpha = np.clip(np.power(d, alpha_pow) * alpha_gain, 0.0, 1.0)
-    rgba = np.concatenate([rgb * 255.0, (alpha * 255.0)[..., None]], axis=-1)
-    return Image.fromarray(np.clip(rgba, 0, 255).astype(np.uint8), mode="RGBA")
-
-
-def add_glowing_lightning(img, rng, count, color_glow, color_core="#ffffff", r_min=46, r_max=98, width_glow=5, width_core=1.6, tight=True):
-    """Delicate crackling electric lightning matching aura_20 / aura_30 / aura_35."""
+def add_electric_sparks(img, rng, count, glow_hex, core_hex):
+    if count <= 0:
+        return img
     glow_l = Image.new("RGBA", img.size, (0, 0, 0, 0))
     core_l = Image.new("RGBA", img.size, (0, 0, 0, 0))
     gd = ImageDraw.Draw(glow_l)
     cd = ImageDraw.Draw(core_l)
-    gc = tuple(int(color_glow.lstrip("#")[i:i+2], 16) for i in (0, 2, 4)) + (210,)
-    cc = tuple(int(color_core.lstrip("#")[i:i+2], 16) for i in (0, 2, 4)) + (255,)
-    cx, cy = 120, 146
+    gc = tuple(int(glow_hex.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)) + (215,)
+    cc = tuple(int(core_hex.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)) + (255,)
+    cy = 188
     for _ in range(count):
         a0 = rng.uniform(0, 2 * math.pi)
-        da = rng.uniform(0.7, 1.6) * rng.choice((-1, 1)) if tight else rng.uniform(1.8, 3.0)
-        r0 = rng.uniform(r_min, r_max)
-        r1 = rng.uniform(r_min, r_max)
-        p0 = (cx + math.cos(a0) * r0 * 0.85, cy + math.sin(a0) * r0 * 1.1)
-        p1 = (cx + math.cos(a0 + da) * r1 * 0.85, cy + math.sin(a0 + da) * r1 * 1.1)
-        segs = rng.randint(6, 9)
+        da = rng.uniform(0.55, 1.35) * rng.choice((-1, 1))
+        r0 = rng.uniform(68, 128)
+        r1 = rng.uniform(72, 132)
+        p0 = (CX4 + math.cos(a0) * r0 * 0.85, cy + math.sin(a0) * r0 * 1.05)
+        p1 = (CX4 + math.cos(a0 + da) * r1 * 0.85, cy + math.sin(a0 + da) * r1 * 1.05)
+        segs = rng.randint(5, 8)
         dx, dy = p1[0] - p0[0], p1[1] - p0[1]
         dist = max(1.0, math.hypot(dx, dy))
         nx, ny = -dy / dist, dx / dist
         pts = [p0]
         for s in range(1, segs):
             t = s / segs
-            off = rng.uniform(-14, 14) * math.sin(t * math.pi)
+            off = rng.uniform(-16, 16) * math.sin(t * math.pi)
             pts.append((p0[0] + dx * t + nx * off, p0[1] + dy * t + ny * off))
         pts.append(p1)
-        gd.line(pts, fill=gc, width=int(width_glow), joint="curve")
-        cd.line(pts, fill=cc, width=max(1, int(round(width_core))), joint="curve")
+        gd.line(pts, fill=gc, width=5, joint="curve")
+        cd.line(pts, fill=cc, width=2, joint="curve")
     glow_l = glow_l.filter(ImageFilter.GaussianBlur(2.6))
-    out = Image.alpha_composite(img, glow_l)
-    return Image.alpha_composite(out, core_l)
+    return Image.alpha_composite(Image.alpha_composite(img, glow_l), core_l)
 
 
-def add_soft_embers(img, rng, count, hex_col, core_hex="#ffffff", frame_idx=0, upward=True, sparkle=False):
+def add_floating_embers(img, rng_const, count, hex_col, core_hex, frame_idx, upward=True, sparkle=False):
+    if count <= 0:
+        return img
     glow_l = Image.new("RGBA", img.size, (0, 0, 0, 0))
     core_l = Image.new("RGBA", img.size, (0, 0, 0, 0))
     gd = ImageDraw.Draw(glow_l)
     cd = ImageDraw.Draw(core_l)
-    rgb = tuple(int(hex_col.lstrip("#")[i:i+2], 16) for i in (0, 2, 4))
-    crgb = tuple(int(core_hex.lstrip("#")[i:i+2], 16) for i in (0, 2, 4))
+    rgb = tuple(int(hex_col.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))
+    crgb = tuple(int(core_hex.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))
+    t_frac = frame_idx / float(N_FRAMES)
+    theta = 2.0 * math.pi * t_frac
+    span_y = 266.0
+    top_y = 28.0
     for i in range(count):
-        base_x = rng.uniform(34, 206)
-        base_y = rng.uniform(30, 214)
-        shift = (frame_idx / N_FRAMES) * 185.0
-        y = (base_y - shift) % 192 + 24 if upward else (base_y + shift * 0.6) % 192 + 24
-        x = base_x + math.sin(i * 1.9 + 2 * math.pi * frame_idx / N_FRAMES) * 10
-        r = rng.uniform(1.8, 4.2)
-        fade = math.sin(((y - 24) / 192.0) * math.pi)
-        a_g = int(215 * fade)
-        a_c = int(255 * fade)
+        base_x = rng_const.uniform(34, CELL_W4 - 34)
+        base_y = rng_const.uniform(top_y, top_y + span_y)
+        speed = 1 if i % 3 != 0 else 2
+        shift = t_frac * span_y * (0.65 if not upward else 1.0) * (1.0 if speed == 1 else 0.5)
+        y = (base_y - shift - top_y) % span_y + top_y if upward else (base_y + shift - top_y) % span_y + top_y
+        x = base_x + math.sin(i * 2.1 + theta) * 11.0
+        r = rng_const.uniform(1.9, 4.4)
+        fade = math.sin(((y - top_y) / span_y) * math.pi)
+        twinkle = 0.68 + 0.32 * math.sin(theta * 2.0 + i * 1.37)
+        a_g = int(np.clip(215 * fade * twinkle, 0, 255))
+        a_c = int(np.clip(255 * fade * twinkle, 0, 255))
         if sparkle and i % 2 == 0:
-            sr = r * 2.3
-            ri = sr * 0.25
-            pts = [(x, y-sr),(x+ri,y-ri),(x+sr,y),(x+ri,y+ri),(x,y+sr),(x-ri,y+ri),(x-sr,y),(x-ri,y-ri)]
+            sr = r * 2.4
+            ri = sr * 0.24
+            pts = [
+                (x, y - sr), (x + ri, y - ri), (x + sr, y), (x + ri, y + ri),
+                (x, y + sr), (x - ri, y + ri), (x - sr, y), (x - ri, y - ri),
+            ]
             gd.polygon(pts, fill=rgb + (a_g,))
-            cd.ellipse([x - r*0.5, y - r*0.5, x + r*0.5, y + r*0.5], fill=crgb + (a_c,))
+            cd.ellipse([x - r * 0.52, y - r * 0.52, x + r * 0.52, y + r * 0.52], fill=crgb + (a_c,))
         else:
-            gd.ellipse([x - r*1.7, y - r*1.7, x + r*1.7, y + r*1.7], fill=rgb + (a_g,))
-            cd.ellipse([x - r*0.65, y - r*0.65, x + r*0.65, y + r*0.65], fill=crgb + (a_c,))
-    glow_l = glow_l.filter(ImageFilter.GaussianBlur(2.4))
-    out = Image.alpha_composite(img, glow_l)
-    return Image.alpha_composite(out, core_l)
+            gd.ellipse([x - r * 1.85, y - r * 1.85, x + r * 1.85, y + r * 1.85], fill=rgb + (a_g,))
+            cd.ellipse([x - r * 0.65, y - r * 0.65, x + r * 0.65, y + r * 0.65], fill=crgb + (a_c,))
+    glow_l = glow_l.filter(ImageFilter.GaussianBlur(2.3))
+    return Image.alpha_composite(Image.alpha_composite(img, glow_l), core_l)
 
 
-def render_organic_aura_frame(aura, frame_idx):
-    eff_id = aura["id"]
-    kind = aura["kind"]
-    pal = aura["palette"]
-    phase = 2.0 * math.pi * frame_idx / N_FRAMES
-    rng = random.Random(eff_id * 53 + frame_idx * 17)
-    rng_const = random.Random(eff_id * 71)  # consistent particle positions across loop
+def synthesize_animated_frame(base_rgba, aura, frame_idx):
+    """
+    Pure-numpy seamless circular-time fluid turbulence warp + breathing pulse (0.985..1.03)
+    + gentle shimmer + animated embers/stardust/sparks.
+    """
+    cfg = MOTION_CFG[aura["kind"]]
+    theta = 2.0 * math.pi * frame_idx / float(N_FRAMES)
+    phase_seed = aura["id"] * 0.73
 
-    if kind == "ui":
-        # aura_5 + aura_18: hollow horseshoe silver-white curling flame wisps + silky cyan updraft
-        turb = warped_flame_field(NX, NY, phase, seed=285, warp=1.45, flow=2.1, freq=3.1)
-        hs = horseshoe_mask(NX, NY, phase, seed=285, inner_rx=0.31, inner_ry=0.36, outer_rx=0.78, outer_ry=0.68)
-        up = updraft_stream_field(NX, NY, phase, seed=285, width=0.56, height=0.98)
-        dens = np.clip(hs * np.power(turb, 0.92) * 1.48 + up * 0.42, 0.0, 1.0)
-        img = color_ramp(dens, pal, alpha_pow=0.86, alpha_gain=1.22)
-        img = add_soft_embers(img, rng_const, 22, "#bae6fd", "#ffffff", frame_idx, upward=True, sparkle=True)
-        img = add_glowing_lightning(img, rng, 2, "#60a5fa", "#ffffff", r_min=44, r_max=88, width_glow=4, width_core=1.3)
+    # Normalized height: 0 near feet, 1 near flame crown tips
+    h_norm = np.clip((312.0 - _YY) / 292.0, 0.0, 1.0)
+    # Calm anchor near feet, lively curling wave motion toward upper flame tips
+    flow_env = 0.14 + 0.86 * smoothstep(0.03, 0.82, h_norm)
+    # Subtle radial emphasis so inner hollow contour stays graceful & clean
+    rad_env = 0.45 + 0.55 * smoothstep(18.0, 118.0, np.abs(_XX - CX4))
+    env = flow_env * rad_env
 
-    elif kind == "ue":
-        # aura_30 + aura_20: royal-purple/magenta spiky burst + turbulent Hakai plasma + Hakai orbs
-        burst = radial_burst_field(NX, NY, phase, seed=286, n_spikes=58, inner_r=0.22, outer_r=0.92, sharpness=2.4)
-        turb = warped_flame_field(NX, NY, phase, seed=286, warp=1.55, flow=1.9, freq=3.2)
-        hs = horseshoe_mask(NX, NY, phase, seed=286, inner_rx=0.22, inner_ry=0.28, outer_rx=0.82, outer_ry=0.70)
-        dens = np.clip(burst * 0.85 + hs * turb * 0.95, 0.0, 1.0)
-        img = color_ramp(dens, pal, alpha_pow=0.82, alpha_gain=1.28)
-        img = add_glowing_lightning(img, rng, 4, "#e879f9", "#ffffff", r_min=46, r_max=96, width_glow=5, width_core=1.5)
-        # 4 glowing dark-core Hakai energy orbs
-        ol = Image.new("RGBA", img.size, (0, 0, 0, 0))
-        od = ImageDraw.Draw(ol)
-        for k in range(4):
-            a = phase + k * (math.pi / 2)
-            ox = 120 + math.cos(a) * 82
-            oy = 148 + math.sin(a) * 34 + math.sin(a * 2) * 16
-            od.ellipse([ox - 12, oy - 12, ox + 12, oy + 12], fill=(217, 70, 239, 175))
-        ol = ol.filter(ImageFilter.GaussianBlur(4.0))
-        img = Image.alpha_composite(img, ol)
-        od2 = ImageDraw.Draw(img)
-        for k in range(4):
-            a = phase + k * (math.pi / 2)
-            ox = 120 + math.cos(a) * 82
-            oy = 148 + math.sin(a) * 34 + math.sin(a * 2) * 16
-            od2.ellipse([ox - 6.5, oy - 6.5, ox + 6.5, oy + 6.5], fill=(22, 4, 42, 245), outline=(245, 208, 254, 245), width=2)
+    # Periodic breathing pulse in [0.985 .. 1.030] centered on 1.0075
+    amp_p = cfg["pulse"]
+    pulse = 1.0075 + amp_p * math.sin(theta)
+    inv_scale = 1.0 / pulse
 
-    elif kind == "gold":
-        # aura_7 + aura_30: classic blazing golden DBZ radial spiky Ki burst + SSJ2 lightning
-        burst = radial_burst_field(NX, NY, phase, seed=287, n_spikes=64, inner_r=0.20, outer_r=0.94, sharpness=2.5)
-        up = updraft_stream_field(NX, NY, phase, seed=287, width=0.52, height=0.96)
-        dens = np.clip(burst * 1.05 + up * 0.35, 0.0, 1.0)
-        img = color_ramp(dens, pal, alpha_pow=0.80, alpha_gain=1.30)
-        img = add_glowing_lightning(img, rng, 5, "#fde047", "#ffffff", r_min=44, r_max=96, width_glow=5.5, width_core=1.7)
-        img = add_soft_embers(img, rng_const, 14, "#facc15", "#ffffff", frame_idx, upward=True)
+    # Source coordinates before turbulence (anchored at feet CX4, FOOT4)
+    sx = CX4 + (_XX - CX4) * inv_scale
+    sy = FOOT4 + (_YY - FOOT4) * inv_scale
 
-    elif kind == "frost":
-        # aura_18 + aura_25: silky cyan-cobalt flowing updraft Ki streams + icy turquoise wisps
-        up = updraft_stream_field(NX, NY, phase, seed=288, width=0.62, height=1.0)
-        turb = warped_flame_field(NX, NY, phase, seed=288, warp=1.35, flow=2.2, freq=3.3)
-        hs = horseshoe_mask(NX, NY, phase, seed=288, inner_rx=0.28, inner_ry=0.34, outer_rx=0.78, outer_ry=0.68)
-        dens = np.clip(up * 1.02 + hs * np.power(turb, 1.1) * 0.85, 0.0, 1.0)
-        img = color_ramp(dens, pal, alpha_pow=0.84, alpha_gain=1.24)
-        img = add_soft_embers(img, rng_const, 18, "#67e8f9", "#ffffff", frame_idx, upward=True, sparkle=True)
+    # Periodic circular-time upward curl & wave turbulence displacement
+    dx_w = (
+        np.sin(_YY * 0.034 + theta + phase_seed) * cfg["wx"]
+        + np.cos(_YY * 0.068 - 2.0 * theta + _XX * 0.021 + phase_seed) * (cfg["wx"] * 0.48)
+    ) * env
+    # Vertical component includes upward travelling wave phase (sin(k*y + theta) travels UP)
+    dy_w = (
+        np.cos(_XX * 0.036 + theta - phase_seed) * (cfg["wy"] * 0.55)
+        + np.sin(_YY * 0.052 + theta + _XX * 0.015 + phase_seed) * cfg["wy"]
+    ) * env
 
-    elif kind == "phoenix":
-        # aura_22 + aura_86: rich organic turbulent crimson-orange-gold fire + rising embers
-        turb = warped_flame_field(NX, NY, phase, seed=289, warp=1.75, flow=2.5, freq=3.0)
-        # Slightly wider fiery teardrop envelope with flickering rising tongues
-        w_env = 0.68 * (0.62 + 0.50 * np.sin(np.clip(NY, 0, 1) * math.pi * 0.90))
-        d_env = np.exp(-((NX / np.maximum(0.2, w_env)) ** 2) * 1.45)
-        v_env = smoothstep(-0.04, 0.08, NY) * smoothstep(1.06, 0.30, NY)
-        # Outer flare wing boost left & right
-        wings = np.exp(-(((np.abs(NX) - 0.52) / 0.24) ** 2 + ((NY - 0.52) / 0.34) ** 2)) * 0.42
-        dens = np.clip((d_env * v_env + wings) * (0.45 + 1.05 * turb), 0.0, 1.0)
-        img = color_ramp(dens, pal, alpha_pow=0.78, alpha_gain=1.32)
-        img = add_soft_embers(img, rng_const, 24, "#fb923c", "#fef08a", frame_idx, upward=True)
+    src_x = sx + dx_w
+    src_y = sy + dy_w
 
-    elif kind == "thunder":
-        # aura_25 + aura_20: deep violet-obsidian plasma wisps + bold electric cyan/violet lightning
-        turb = warped_flame_field(NX, NY, phase, seed=290, warp=1.65, flow=2.0, freq=3.4)
-        hs = horseshoe_mask(NX, NY, phase, seed=290, inner_rx=0.25, inner_ry=0.30, outer_rx=0.80, outer_ry=0.68)
-        up = updraft_stream_field(NX, NY, phase, seed=290, width=0.58, height=0.95)
-        dens = np.clip(hs * turb * 1.25 + up * 0.42, 0.0, 1.0)
-        img = color_ramp(dens, pal, alpha_pow=0.80, alpha_gain=1.28)
-        img = add_glowing_lightning(img, rng, 5, "#22d3ee", "#ffffff", r_min=40, r_max=98, width_glow=6.0, width_core=1.8, tight=False)
-        img = add_glowing_lightning(img, rng, 3, "#c084fc", "#f5d0fe", r_min=48, r_max=94, width_glow=4.5, width_core=1.3)
+    # Premultiply before bilinear remap to keep luminous edges clean
+    pm = np.empty_like(base_rgba)
+    pm[..., :3] = base_rgba[..., :3] * base_rgba[..., 3:4]
+    pm[..., 3] = base_rgba[..., 3]
 
-    elif kind == "dragon":
-        # aura_93 + aura_86: blazing neon-emerald Broly spiky Ki burst + glowing lime energy droplets
-        burst = radial_burst_field(NX, NY, phase, seed=291, n_spikes=52, inner_r=0.26, outer_r=0.96, sharpness=2.2)
-        turb = warped_flame_field(NX, NY, phase, seed=291, warp=1.40, flow=1.9, freq=3.0)
-        dens = np.clip(burst * 0.96 + (1 - smoothstep(0.6, 0.95, R_BODY)) * turb * 0.45, 0.0, 1.0)
-        img = color_ramp(dens, pal, alpha_pow=0.80, alpha_gain=1.28)
-        img = add_soft_embers(img, rng_const, 18, "#86efac", "#f7fee7", frame_idx, upward=True)
-        img = add_glowing_lightning(img, rng, 2, "#bef264", "#ffffff", r_min=48, r_max=92, width_glow=4.0, width_core=1.3)
+    warped_pm = bilinear_sample_premul(pm, src_x, src_y)
 
-    elif kind == "angel":
-        # aura_5 + aura_18: radiant golden-white updraft Ki streams + soft gleaming angelic halo
-        up = updraft_stream_field(NX, NY, phase, seed=292, width=0.60, height=0.98)
-        turb = warped_flame_field(NX, NY, phase, seed=292, warp=1.15, flow=1.6, freq=2.8)
-        hs = horseshoe_mask(NX, NY, phase, seed=292, inner_rx=0.28, inner_ry=0.35, outer_rx=0.76, outer_ry=0.66)
-        dens = np.clip(up * 0.85 + hs * turb * 0.72, 0.0, 1.0)
-        img = color_ramp(dens, pal, alpha_pow=0.86, alpha_gain=1.20)
-        # Soft luminous golden angelic halo glowing smoothly above head
-        hl = Image.new("RGBA", img.size, (0, 0, 0, 0))
-        hd = ImageDraw.Draw(hl)
-        hd.ellipse([86, 28, 154, 46], outline=(253, 224, 71, 225), width=6)
-        hl_glow = hl.filter(ImageFilter.GaussianBlur(4.2))
-        hd.ellipse([88, 30, 152, 44], outline=(255, 255, 255, 245), width=2)
-        img = Image.alpha_composite(img, hl_glow)
-        img = Image.alpha_composite(img, hl)
-        img = add_soft_embers(img, rng_const, 20, "#fde047", "#ffffff", frame_idx, upward=False, sparkle=True)
+    # Travelling luminous shimmer wave rising from base to tips
+    shimmer = 1.0 + (0.075 * np.sin(_YY * 0.042 + theta * 2.0 + _XX * 0.018 + phase_seed)) * flow_env
+    warped_pm[..., :3] = np.clip(warped_pm[..., :3] * shimmer[..., None], 0.0, 1.0)
+    warped_pm[..., 3] = np.clip(warped_pm[..., 3] * (0.96 + 0.06 * math.cos(theta)), 0.0, 1.0)
 
-    elif kind == "blood":
-        # aura_12 + aura_35: dual-layer fierce crimson outer turbulent fire + razor-sharp scarlet spikes
-        burst = radial_burst_field(NX, NY, phase, seed=293, n_spikes=60, inner_r=0.22, outer_r=0.90, sharpness=2.6)
-        turb = warped_flame_field(NX, NY, phase, seed=293, warp=1.65, flow=2.3, freq=3.2)
-        hs = horseshoe_mask(NX, NY, phase, seed=293, inner_rx=0.24, inner_ry=0.30, outer_rx=0.80, outer_ry=0.68)
-        dens = np.clip(burst * 0.88 + hs * turb * 1.05, 0.0, 1.0)
-        img = color_ramp(dens, pal, alpha_pow=0.78, alpha_gain=1.32)
-        img = add_glowing_lightning(img, rng, 3, "#fb7185", "#fff1f2", r_min=44, r_max=92, width_glow=4.5, width_core=1.4)
-        img = add_soft_embers(img, rng_const, 18, "#f43f5e", "#ffe4e6", frame_idx, upward=True)
+    # Un-premultiply back to straight RGBA
+    a_w = warped_pm[..., 3] * BORDER_MASK4
+    rgb_w = np.clip(warped_pm[..., :3] / np.maximum(warped_pm[..., 3:4], 1e-4), 0.0, 1.0)
+    rgb_w = np.where(a_w[..., None] > 0.002, rgb_w, 0.0)
 
-    elif kind == "cosmic":
-        # aura_12 + aura_20: dual-polarity UI silver-cyan (left) & Ultra Ego violet-magenta (right) swirling plasma!
-        turb_l = warped_flame_field(NX, NY, phase, seed=294, warp=1.55, flow=2.1, freq=3.2)
-        turb_r = warped_flame_field(NX + 1.8, NY - 0.6, phase, seed=394, warp=1.55, flow=2.1, freq=3.2)
-        hs = horseshoe_mask(NX, NY, phase, seed=294, inner_rx=0.24, inner_ry=0.30, outer_rx=0.82, outer_ry=0.70)
-        burst = radial_burst_field(NX, NY, phase, seed=294, n_spikes=48, inner_r=0.22, outer_r=0.88, sharpness=2.3)
-        dl = np.clip(hs * turb_l * 1.25 + burst * 0.50, 0.0, 1.0) * smoothstep(0.28, -0.35, NX)
-        dr = np.clip(hs * turb_r * 1.25 + burst * 0.50, 0.0, 1.0) * smoothstep(-0.28, 0.35, NX)
-        img_l = color_ramp(dl, ["#0c4a6e", "#0284c7", "#38bdf8", "#bae6fd", "#ffffff"], alpha_pow=0.82, alpha_gain=1.25)
-        img_r = color_ramp(dr, ["#3b0764", "#9333ea", "#e879f9", "#f5d0fe", "#ffffff"], alpha_pow=0.82, alpha_gain=1.25)
-        img = Image.alpha_composite(img_l, img_r)
-        img = add_glowing_lightning(img, rng, 3, "#38bdf8", "#ffffff", r_min=44, r_max=92, width_glow=4.5, width_core=1.4)
-        img = add_glowing_lightning(img, rng, 3, "#e879f9", "#ffffff", r_min=44, r_max=92, width_glow=4.5, width_core=1.4)
-        img = add_soft_embers(img, rng_const, 20, "#f0abfc", "#ffffff", frame_idx, upward=True, sparkle=True)
+    rgba_u8 = np.concatenate([rgb_w * 255.0, (a_w * 255.0)[..., None]], axis=-1)
+    frame_im = Image.fromarray(np.clip(rgba_u8, 0, 255).astype(np.uint8), mode="RGBA")
 
-    return img
+    # Add crisp living particles & flickering sparks per aura kind
+    rng_const = random.Random(aura["id"] * 131 + 17)
+    rng_frame = random.Random(aura["id"] * 53 + frame_idx * 97)
+    frame_im = add_floating_embers(
+        frame_im, rng_const, cfg["ember_n"], cfg["ember_c"], cfg["ember_core"],
+        frame_idx, upward=cfg["upward"], sparkle=cfg["sparkle"],
+    )
+    if cfg["spark_n"] > 0:
+        spark_hex = cfg["spark_c"]
+        if aura["kind"] == "cosmic":
+            # Dual polarity: cyan & magenta sparks
+            frame_im = add_electric_sparks(frame_im, rng_frame, 2, "#38bdf8", "#ffffff")
+            frame_im = add_electric_sparks(frame_im, rng_frame, 2, "#e879f9", "#ffffff")
+        else:
+            frame_im = add_electric_sparks(frame_im, rng_frame, cfg["spark_n"], spark_hex, cfg["spark_core"])
+
+    # Re-apply outer 4% border feather so zero particle ever clips cell edge
+    arr_f = np.asarray(frame_im, dtype=np.float32)
+    arr_f[..., 3] *= BORDER_MASK4
+    return Image.fromarray(np.clip(arr_f, 0, 255).astype(np.uint8), mode="RGBA")
 
 
 def build_data_effect_bytes():
@@ -607,22 +576,27 @@ def build_data_effect_bytes():
 
 
 def verify_data_effect(b):
+    assert len(b) == 142, f"Expected 142 bytes, got {len(b)}"
     pos = 0
     n_img = b[pos]; pos += 1
+    assert n_img == N_FRAMES
     imgs = []
     for _ in range(n_img):
         iid, x0, y0, w, h = struct.unpack_from("BBBBB", b, pos); pos += 5
-        assert x0 <= 127 and y0 <= 127 and w <= 127 and h <= 127
+        assert 0 <= x0 <= 255 and 0 <= y0 <= 255 and 0 < w <= 255 and 0 < h <= 255
+        assert x0 + w <= SHEET_W1 and y0 + h <= SHEET_H1
         imgs.append({"id": iid, "x0": x0, "y0": y0, "w": w, "h": h})
     n_fr, = struct.unpack_from(">H", b, pos); pos += 2
+    assert n_fr == N_FRAMES
     frames = []
     for _ in range(n_fr):
         np_ = b[pos]; pos += 1
         frames.append([dict(zip(("dx", "dy", "imgId"), struct.unpack_from(">hhB", b, pos + 5 * k))) for k in range(np_)])
         pos += 5 * np_
     arr_len, = struct.unpack_from(">H", b, pos); pos += 2
+    assert arr_len == len(ARR_FRAMES)
     arr = list(struct.unpack_from(f">{arr_len}H", b, pos)); pos += arr_len * 2
-    assert b[pos:] == b"\x00\x00"
+    assert b[pos:] == b"\x00\x00", f"Bad trailing bytes: {b[pos:].hex()}"
     return {"n_img": n_img, "imgs": imgs, "frames": frames, "arr": arr, "size": len(b), "hex": b.hex()}
 
 
@@ -643,6 +617,42 @@ def load_vn_font(size):
     return ImageFont.load_default()
 
 
+def make_split_qa_tile(w, h):
+    """Left half: deep space Vũ Trụ. Right half: bright Đảo Kame sky + sea + beach."""
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    t = yy / max(1.0, h - 1.0)
+    rgb = np.zeros((h, w, 3), dtype=np.float32)
+
+    # Dark Vũ Trụ left
+    dark_top = np.array([7.0, 12.0, 28.0])
+    dark_bot = np.array([24.0, 22.0, 62.0])
+    dark_grad = dark_top[None, None, :] * (1.0 - t[:, :, None]) + dark_bot[None, None, :] * t[:, :, None]
+
+    # Bright Đảo Kame right (sky -> ocean -> sand)
+    sky = np.array([56.0, 189.0, 248.0])[None, None, :] * (1.0 - t[:, :, None]) + np.array([186.0, 230.0, 253.0])[None, None, :] * t[:, :, None]
+    sea = np.array([2.0, 132.0, 199.0])[None, None, :]
+    sand = np.array([243.0, 207.0, 134.0])[None, None, :]
+    bright = np.where(t[:, :, None] < 0.62, sky, np.where(t[:, :, None] < 0.77, sea, sand))
+
+    left_mask = (xx < w * 0.5)[:, :, None]
+    rgb = np.where(left_mask, dark_grad, bright)
+    tile = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), mode="RGB").convert("RGBA")
+
+    td = ImageDraw.Draw(tile)
+    # Subtle stars on dark side
+    rng = random.Random(42)
+    for _ in range(18):
+        sx = rng.randint(12, w // 2 - 12)
+        sy = rng.randint(12, int(h * 0.68))
+        td.ellipse([sx, sy, sx + 2, sy + 2], fill=(255, 255, 255, 190))
+    # Subtle split divider line
+    td.line([(w // 2, 0), (w // 2, h - 52)], fill=(255, 255, 255, 90), width=1)
+    # Bottom dark caption bar
+    td.rectangle([0, h - 52, w, h], fill=(8, 12, 22, 235))
+    td.line([(0, h - 52), (w, h - 52)], fill=(71, 85, 105, 255), width=1)
+    return tile
+
+
 def build_html_studio(aura_records):
     data_json = json.dumps(aura_records, ensure_ascii=False)
     html = f"""<!DOCTYPE html>
@@ -650,7 +660,7 @@ def build_html_studio(aura_records):
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Dragon Boy Original-Style Aura Studio (#285 – #294)</title>
+<title>Dragon Boy HD Aura Studio (#285 – #294 · Nano Banana 320×336)</title>
 <style>
   :root {{
     --bg: #080c16; --panel: #0f1628; --panel2: #151e34;
@@ -664,7 +674,7 @@ def build_html_studio(aura_records):
     color: var(--text); min-height: 100vh; padding: 16px;
   }}
   header {{
-    max-width: 1440px; margin: 0 auto 14px;
+    max-width: 1460px; margin: 0 auto 14px;
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
     background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 20px;
   }}
@@ -674,7 +684,7 @@ def build_html_studio(aura_records):
   .stats-row {{ display: flex; gap: 8px; flex-wrap: wrap; }}
   .stat-chip {{ font-size: 11.5px; padding: 5px 10px; border-radius: 8px; background: rgba(255,255,255,0.04); border: 1px solid var(--border); color: #cbd5e1; }}
   .stat-chip b {{ color: var(--gold); }}
-  .layout {{ max-width: 1440px; margin: 0 auto; display: grid; grid-template-columns: 390px 1fr; gap: 14px; }}
+  .layout {{ max-width: 1460px; margin: 0 auto; display: grid; grid-template-columns: 396px 1fr; gap: 14px; }}
   @media (max-width: 1020px) {{ .layout {{ grid-template-columns: 1fr; }} }}
   .sidebar {{
     background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
@@ -688,7 +698,7 @@ def build_html_studio(aura_records):
   }}
   .aura-card:hover {{ border-color: rgba(56,189,248,0.55); }}
   .aura-card.active {{ border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: #162444; }}
-  .aura-card canvas {{ width: 100%; height: 118px; display: block; border-radius: 8px; background: #0a1020; }}
+  .aura-card canvas {{ width: 100%; height: 128px; display: block; border-radius: 8px; background: #0a1020; }}
   .card-top {{ display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-top: 5px; }}
   .card-id {{ font-weight: 800; color: var(--gold); }}
   .card-name {{ font-size: 11.5px; font-weight: 700; margin-top: 2px; line-height: 1.25; }}
@@ -700,7 +710,7 @@ def build_html_studio(aura_records):
   .viewport-wrap {{ position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: #060910; display: flex; align-items: center; justify-content: center; }}
   .viewport-badge {{ position: absolute; top: 10px; left: 10px; display: flex; gap: 6px; z-index: 2; }}
   .vchip {{ font-size: 11px; padding: 4px 8px; border-radius: 6px; background: rgba(6,9,18,0.82); border: 1px solid rgba(255,255,255,0.15); }}
-  #mainCanvas {{ width: 100%; height: 440px; display: block; }}
+  #mainCanvas {{ width: 100%; height: 460px; display: block; }}
   .controls {{ display: flex; flex-direction: column; gap: 10px; }}
   .hero-name {{ font-size: 17px; font-weight: 800; line-height: 1.25; }}
   .hero-tag {{ font-size: 12px; color: var(--accent); font-weight: 700; margin-top: 2px; }}
@@ -719,7 +729,7 @@ def build_html_studio(aura_records):
   }}
   button.ctrl-btn.active {{ background: #0284c7; border-color: #38bdf8; color: #fff; }}
   input[type=range] {{ width: 100%; accent-color: #38bdf8; cursor: pointer; }}
-  .inspector {{ background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; display: grid; grid-template-columns: 280px 1fr; gap: 16px; }}
+  .inspector {{ background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; display: grid; grid-template-columns: 288px 1fr; gap: 16px; }}
   @media (max-width: 960px) {{ .inspector {{ grid-template-columns: 1fr; }} }}
   .atlas-box {{ background: #060910; border: 1px solid var(--border); border-radius: 10px; padding: 8px; text-align: center; }}
   .atlas-box canvas {{ width: 100%; height: auto; border-radius: 6px; background: repeating-conic-gradient(#121826 0% 25%, #0c101b 0% 50%) 50% / 14px 14px; }}
@@ -734,20 +744,20 @@ def build_html_studio(aura_records):
 <body>
 <header>
   <div>
-    <h1>Dragon Boy Organic Aura Studio <span class="pill">Chuẩn aura_5/7/12/18/22/30/93</span></h1>
-    <p>10 bộ hào quang <b>mượt tự nhiên bằng fBm nhiễu xoáy &amp; tia Ki phóng xạ</b> (không viền cứng, không nhựa), ghép trực tiếp với nhân vật &amp; icon HD <code>data/icon/x4/</code>.</p>
+    <h1>Dragon Boy HD Aura Studio <span class="pill">Nano Banana VFX · 320×336 x4</span></h1>
+    <p>10 bộ hào quang <b>anime VFX độ nét cao (80×84 x1 → 320×336 x4, dx=-40, dy=-76)</b> tách nền cộng sáng không viền đen, ghép trực tiếp nhân vật &amp; icon HD <code>data/icon/x4/</code>.</p>
   </div>
   <div class="stats-row">
     <div class="stat-chip">Effect: <b>#285–#294</b></div>
-    <div class="stat-chip">Render: <b>x4 Fluid (720×744)</b></div>
-    <div class="stat-chip">DataEffect: <b>142 B</b></div>
-    <div class="stat-chip">Auto-Aura: <b>Full Set 5/5 + CT VIP</b></div>
+    <div class="stat-chip">Sheet x1: <b>240×252</b></div>
+    <div class="stat-chip">Sheet x4: <b>960×1008</b></div>
+    <div class="stat-chip">DataEffect: <b>142 B (dx=-40, dy=-76)</b></div>
   </div>
 </header>
 
 <div class="layout">
   <aside class="sidebar">
-    <div class="sidebar-title"><span>10 Bộ Hào Quang Mượt Chuẩn Gốc</span><span id="frameIndicator">F0/8</span></div>
+    <div class="sidebar-title"><span>10 Bộ Hào Quang HD Nano Banana</span><span id="frameIndicator">F0/8</span></div>
     <div class="aura-grid" id="auraGrid"></div>
   </aside>
   <main class="stage-col">
@@ -756,9 +766,9 @@ def build_html_studio(aura_records):
         <div class="viewport-badge">
           <span class="vchip" id="vBadgeId">ID #285</span>
           <span class="vchip" id="vBadgeCostume">CT #1878</span>
-          <span class="vchip">142 B · Fluid HD</span>
+          <span class="vchip">142 B · 80×84 x1 / 320×336 x4</span>
         </div>
-        <canvas id="mainCanvas" width="760" height="440"></canvas>
+        <canvas id="mainCanvas" width="760" height="460"></canvas>
       </div>
       <div class="controls">
         <div>
@@ -806,13 +816,13 @@ def build_html_studio(aura_records):
     </section>
     <section class="inspector">
       <div class="atlas-box">
-        <canvas id="atlasCanvas" width="360" height="372"></canvas>
-        <div style="font-size:11px;color:var(--muted);margin-top:6px;">Atlas 3×3 thật (<code>ImgEffect_<span id="atlasId">285</span>.png</code>, fluid x4)</div>
+        <canvas id="atlasCanvas" width="360" height="378"></canvas>
+        <div style="font-size:11px;color:var(--muted);margin-top:6px;">Atlas 3×3 HD (<code>ImgEffect_<span id="atlasId">285</span>.png</code>, 960×1008 x4)</div>
       </div>
       <div class="code-panel">
         <div class="code-box"><div class="code-head"><span>Lệnh test trong game (FeatureTestCommands.java)</span><button class="copy-btn" data-copy="cmd">Copy</button></div><div id="cmdText"></div></div>
         <div class="code-box"><div class="code-head"><span>SQL data_badges (Badge #<span id="sqlBadgeId"></span>)</span><button class="copy-btn" data-copy="sql">Copy</button></div><div id="sqlText"></div></div>
-        <div class="code-box"><div class="code-head"><span>Binary Hex — DataEffect_<span id="hexId"></span> (142 B, tail=0000)</span><button class="copy-btn" data-copy="hex">Copy</button></div><div id="hexText" style="color:#a7f3d0;"></div></div>
+        <div class="code-box"><div class="code-head"><span>Binary Hex — DataEffect_<span id="hexId"></span> (142 B, tail=0000, dx=-40, dy=-76)</span><button class="copy-btn" data-copy="hex">Copy</button></div><div id="hexText" style="color:#a7f3d0;"></div></div>
       </div>
     </section>
   </main>
@@ -832,7 +842,7 @@ AURAS.forEach((a, idx) => {{
   const card = document.createElement('div');
   card.className = 'aura-card' + (idx === 0 ? ' active' : '');
   card.innerHTML = `
-    <canvas width="160" height="118"></canvas>
+    <canvas width="160" height="128"></canvas>
     <div class="card-top"><span class="card-id">#${{a.id}}</span><span>Badge #${{a.badge_id}}</span></div>
     <div class="card-name">${{a.short}} • ${{a.costume_name.replace('CT ','')}}</div>
     <div class="card-icons">
@@ -852,7 +862,7 @@ function selectAura(idx) {{
   document.querySelectorAll('.aura-card').forEach((el, i) => el.classList.toggle('active', i === idx));
   const a = AURAS[idx];
   document.getElementById('heroName').textContent = a.name;
-  document.getElementById('heroTag').textContent = `Effect #${{a.id}} • Badge #${{a.badge_id}} • Organic Fluid (aura_5/7/12/18/22/30/93)`;
+  document.getElementById('heroTag').textContent = `Effect #${{a.id}} • Badge #${{a.badge_id}} • HD 80×84 x1 / 320×336 x4`;
   document.getElementById('vBadgeId').textContent = `ID #${{a.id}}`;
   document.getElementById('vBadgeCostume').textContent = `CT #${{a.costume_id}}`;
   document.getElementById('bindCtIcon').src = 'data:image/png;base64,' + a.ct_icon_b64;
@@ -895,7 +905,7 @@ function drawFrame(ctx, effImg, charImg, meta, frameIdx, cx, footY, x4Scale, lay
   const sx = sp.x0 * 4, sy = sp.y0 * 4, sw = sp.w * 4, sh = sp.h * 4;
   const dw = sw * x4Scale, dh = sh * x4Scale;
   const dx = cx - dw / 2;
-  const dy = footY - 224 * x4Scale;
+  const dy = footY - {FOOT4} * x4Scale;
   if (layer === 0) {{
     if (effImg.complete) ctx.drawImage(effImg, sx, sy, sw, sh, dx, dy, dw, dh);
     if (charImg.complete) ctx.drawImage(charImg, dx, dy, dw, dh);
@@ -911,11 +921,11 @@ function renderAll() {{
   AURAS.forEach((au, i) => {{
     const cv = cardCanvases[i], ctx = cv.getContext('2d');
     ctx.fillStyle = '#080c18'; ctx.fillRect(0, 0, cv.width, cv.height);
-    drawFrame(ctx, effImgs[i], charImgs[i], au.meta, au.meta.arr[state.arrIdx], cv.width/2, cv.height - 6, 0.50, state.layer);
+    drawFrame(ctx, effImgs[i], charImgs[i], au.meta, au.meta.arr[state.arrIdx], cv.width/2, cv.height - 10, 0.365, state.layer);
   }});
   const mc = document.getElementById('mainCanvas'), mctx = mc.getContext('2d');
   drawBackground(mctx, mc.width, mc.height, state.bg);
-  drawFrame(mctx, effImgs[state.selected], charImgs[state.selected], a.meta, fIdx, mc.width/2, mc.height - 46, 1.50, state.layer);
+  drawFrame(mctx, effImgs[state.selected], charImgs[state.selected], a.meta, fIdx, mc.width/2, mc.height - 44, 1.18, state.layer);
 
   const ac = document.getElementById('atlasCanvas'), actx = ac.getContext('2d');
   actx.imageSmoothingEnabled = true;
@@ -923,7 +933,7 @@ function renderAll() {{
   if (effImgs[state.selected].complete) actx.drawImage(effImgs[state.selected], 0, 0, ac.width, ac.height);
   for (let i = 0; i < 9; i++) {{
     const sp = a.meta.imgs[i];
-    const x = sp.x0 * 2, y = sp.y0 * 2, w = sp.w * 2, h = sp.h * 2;
+    const x = sp.x0 * 1.5, y = sp.y0 * 1.5, w = sp.w * 1.5, h = sp.h * 1.5;
     actx.strokeStyle = i === fIdx ? '#fbbf24' : 'rgba(255,255,255,0.22)';
     actx.lineWidth = i === fIdx ? 3 : 1;
     actx.strokeRect(x, y, w, h);
@@ -970,28 +980,37 @@ requestAnimationFrame(tick);
 
 def main():
     ARTIFACT_SCRATCH.mkdir(parents=True, exist_ok=True)
+    missing = [a["id"] for a in AURAS if not (ARTIFACT_SCRATCH / f"aura_raw_{a['id']}.png").exists()]
+    if missing:
+        raise FileNotFoundError(f"Missing raw Nano Banana PNGs: {missing}")
+
     f_title = load_vn_font(13)
     f_sub = load_vn_font(11)
+    f_badge = load_vn_font(10)
 
     data_bytes = build_data_effect_bytes()
     meta = verify_data_effect(data_bytes)
-    print(f"DataEffect verified: {meta['size']} bytes, x0/y0 <= 124")
+    print(f"DataEffect verified: {meta['size']} bytes | x1 sheet {SHEET_W1}x{SHEET_H1} | x4 sheet {SHEET_W4}x{SHEET_H4} | dx={DX1}, dy={DY1}")
 
-    tw, th = 276, 310
-    preview = Image.new("RGBA", (tw * 5, th * 2), (10, 14, 24, 255))
+    tw, th = 340, 392
+    preview = Image.new("RGBA", (tw * 5, th * 2), (8, 12, 22, 255))
     studio_records = []
     inline_records = []
+    motion_frames = {}  # id -> (frames4, char_x4)
 
     for idx, aura in enumerate(AURAS):
         eff_id = aura["id"]
+        raw_path = ARTIFACT_SCRATCH / f"aura_raw_{eff_id}.png"
+        base_rgba, stats = key_and_fit_raw_aura(raw_path)
+
         sheet4 = Image.new("RGBA", (SHEET_W4, SHEET_H4), (0, 0, 0, 0))
         frames4 = []
         for f in range(N_FRAMES):
-            fr = render_organic_aura_frame(aura, f)
+            fr = synthesize_animated_frame(base_rgba, aura, f)
             frames4.append(fr)
             sheet4.paste(fr, ((f % COLS) * CELL_W4, (f // COLS) * CELL_H4))
 
-        # Write crisp smooth LANCZOS PNGs to x1..x4 in BOTH data/ and New/data/
+        # Write crisp full-32bit RGBA LANCZOS PNGs to x1..x4 in BOTH data/ and New/data/
         for z in (4, 3, 2, 1):
             img_z = sheet4 if z == 4 else sheet4.resize((SHEET_W1 * z, SHEET_H1 * z), Image.LANCZOS)
             for base_dir in (ROOT / "data", ROOT / "New" / "data"):
@@ -1008,20 +1027,26 @@ def main():
         ct_icon = load_real_icon_x4(aura["costume_icon"])
         set_icon = load_real_icon_x4(aura["set_icon"])
 
-        # Quantize lightly ONLY for embedded HTML viewers (real PNGs on disk remain full 32-bit RGBA!)
+        if eff_id in (285, 289, 291):
+            motion_frames[eff_id] = (frames4, char_x4)
+
+        # Quantize lightly ONLY for embedded HTML viewer & inline JSON (disk PNGs stay full 32-bit RGBA!)
         sheet4_b64 = img_to_b64(sheet4, quantize_colors=128)
         char4_b64 = img_to_b64(char_x4, quantize_colors=128)
         ct_sm_ic = ct_icon.copy(); ct_sm_ic.thumbnail((64, 64), Image.LANCZOS)
         st_sm_ic = set_icon.copy(); st_sm_ic.thumbnail((64, 64), Image.LANCZOS)
         studio_records.append({
             **{k: v for k, v in aura.items() if k != "parts"},
-            "sheet_b64": sheet4_b64, "char_b64": char4_b64,
-            "ct_icon_b64": img_to_b64(ct_sm_ic), "set_icon_b64": img_to_b64(st_sm_ic),
+            "sheet_b64": sheet4_b64,
+            "char_b64": char4_b64,
+            "ct_icon_b64": img_to_b64(ct_sm_ic),
+            "set_icon_b64": img_to_b64(st_sm_ic),
             "meta": meta,
         })
 
-        sheet2_q = img_to_b64(sheet4.resize((SHEET_W1 * 2, SHEET_H1 * 2), Image.LANCZOS), quantize_colors=96)
-        char2_q = img_to_b64(char_x4.resize((CELL_W1 * 2, CELL_H1 * 2), Image.LANCZOS), quantize_colors=96)
+        # Keep inline_assets.json lean (~500–900 KB) with quantized x2 (480x504 sheet, 160x168 cell)
+        sheet2_q = img_to_b64(sheet4.resize((SHEET_W1 * 2, SHEET_H1 * 2), Image.LANCZOS), quantize_colors=48)
+        char2_q = img_to_b64(char_x4.resize((CELL_W1 * 2, CELL_H1 * 2), Image.LANCZOS), quantize_colors=64)
         ct_i = ct_icon.copy(); ct_i.thumbnail((48, 48), Image.LANCZOS)
         st_i = set_icon.copy(); st_i.thumbnail((48, 48), Image.LANCZOS)
         inline_records.append({
@@ -1030,33 +1055,73 @@ def main():
             "costume_name": aura["costume_name"], "set_label": aura["set_label"],
             "color": aura["palette"][2],
             "sheet2_b64": sheet2_q, "char2_b64": char2_q,
-            "ct_b64": img_to_b64(ct_i, quantize_colors=64),
-            "set_b64": img_to_b64(st_i, quantize_colors=64),
+            "ct_b64": img_to_b64(ct_i, quantize_colors=48),
+            "set_b64": img_to_b64(st_i, quantize_colors=48),
         })
 
+        # Render 5x2 split Dark (Vũ Trụ) | Bright (Đảo Kame) QA preview tile
         tx, ty = (idx % 5) * tw, (idx // 5) * th
-        tile = Image.new("RGBA", (tw, th), (12, 16, 26, 255))
+        tile = make_split_qa_tile(tw, th)
         td = ImageDraw.Draw(tile)
-        td.rounded_rectangle([6, 6, tw - 6, th - 6], radius=12, fill=(14, 20, 34, 255), outline=(62, 82, 118, 255), width=2)
-        tile.alpha_composite(frames4[2], (18, 8))
-        tile.alpha_composite(char_x4, (18, 8))
+        ox = (tw - CELL_W4) // 2
+        oy = 4
+        tile.alpha_composite(frames4[2], (ox, oy))
+        tile.alpha_composite(char_x4, (ox, oy))
+
+        # Background badges
+        td.rounded_rectangle([8, 8, 58, 24], radius=4, fill=(6, 10, 22, 195))
+        td.text((13, 10), "Vũ Trụ", fill=(203, 213, 225, 255), font=f_badge)
+        td.rounded_rectangle([tw - 66, 8, tw - 8, 24], radius=4, fill=(6, 10, 22, 185))
+        td.text((tw - 61, 10), "Đảo Kame", fill=(186, 230, 253, 255), font=f_badge)
+
+        # Costume & Set icon swatches (top-left below badge)
         ct_t = ct_icon.copy(); ct_t.thumbnail((28, 28), Image.LANCZOS)
         st_t = set_icon.copy(); st_t.thumbnail((28, 28), Image.LANCZOS)
-        td.rectangle([tw - 40, 14, tw - 12, 42], fill=(8, 13, 26, 220), outline=(96, 165, 250, 220))
-        tile.alpha_composite(ct_t, (tw - 40 + (28 - ct_t.width)//2, 14 + (28 - ct_t.height)//2))
-        td.rectangle([tw - 40, 46, tw - 12, 74], fill=(8, 13, 26, 220), outline=(251, 191, 36, 220))
-        tile.alpha_composite(st_t, (tw - 40 + (28 - st_t.width)//2, 46 + (28 - st_t.height)//2))
-        td.text((14, 262), f"#{eff_id} {aura['short']} · {aura['costume_name']}", fill=(251, 191, 36, 255), font=f_title)
-        td.text((14, 282), aura["set_label"], fill=(226, 232, 240, 255), font=f_sub)
-        preview.alpha_composite(tile, (tx, ty))
-        print(f"Organic Aura #{eff_id} OK | x4={len(sheet4_b64)*3/4/1024:.1f}KB | inline_x2={len(sheet2_q)/1024:.1f}KB")
+        td.rectangle([8, 30, 38, 60], fill=(8, 13, 26, 220), outline=(96, 165, 250, 220))
+        tile.alpha_composite(ct_t, (8 + (30 - ct_t.width) // 2, 30 + (30 - ct_t.height) // 2))
+        td.rectangle([8, 64, 38, 94], fill=(8, 13, 26, 220), outline=(251, 191, 36, 220))
+        tile.alpha_composite(st_t, (8 + (30 - st_t.width) // 2, 64 + (30 - st_t.height) // 2))
 
+        td.text((10, th - 45), f"#{eff_id} {aura['short']} · {aura['costume_name']}", fill=(251, 191, 36, 255), font=f_title)
+        td.text((10, th - 24), aura["set_label"], fill=(226, 232, 240, 255), font=f_sub)
+        td.rectangle([0, 0, tw - 1, th - 1], outline=(51, 65, 85, 255), width=1)
+        preview.alpha_composite(tile, (tx, ty))
+
+        print(
+            f"Aura #{eff_id} OK | raw={stats['raw_wh'][0]}x{stats['raw_wh'][1]} floor={stats['floor']:.3f} "
+            f"fit={stats['fit_wh'][0]}x{stats['fit_wh'][1]} edge={stats['edge_max']:.4f} | "
+            f"x4_b64={len(sheet4_b64)/1024:.1f}KB inline_x2_b64={len(sheet2_q)/1024:.1f}KB"
+        )
+
+    # Save 5x2 preview contact sheet
     preview_path = ARTIFACT_SCRATCH / "auras_preview_285_294.png"
     preview.convert("RGB").save(preview_path, format="PNG")
+
+    # Save 3x3 motion verification strip: Frames 0, 3, 6 for #285, #289, #291
+    mw, mh = CELL_W4 + 16, CELL_H4 + 34
+    motion_sheet = Image.new("RGBA", (mw * 3, mh * 3), (8, 12, 22, 255))
+    md = ImageDraw.Draw(motion_sheet)
+    for row_i, eff_id in enumerate((285, 289, 291)):
+        frames4, char_x4 = motion_frames[eff_id]
+        aura_name = next(a["short"] for a in AURAS if a["id"] == eff_id)
+        for col_i, f_idx in enumerate((0, 3, 6)):
+            x0, y0 = col_i * mw, row_i * mh
+            md.rounded_rectangle([x0 + 4, y0 + 4, x0 + mw - 4, y0 + mh - 4], radius=10, fill=(10, 16, 30, 255), outline=(56, 78, 114, 255), width=1)
+            motion_sheet.alpha_composite(frames4[f_idx], (x0 + 8, y0 + 26))
+            motion_sheet.alpha_composite(char_x4, (x0 + 8, y0 + 26))
+            md.text((x0 + 12, y0 + 8), f"#{eff_id} {aura_name} · Frame {f_idx}", fill=(251, 191, 36, 255), font=f_title)
+    motion_path = ARTIFACT_SCRATCH / "aura_motion_check.png"
+    motion_sheet.convert("RGB").save(motion_path, format="PNG")
+
+    # Save inline_assets.json & check size
     inline_path = ARTIFACT_SCRATCH / "inline_assets.json"
     inline_path.write_text(json.dumps(inline_records, ensure_ascii=False), encoding="utf-8")
+
+    # Save HTML Studio
     html_path = build_html_studio(studio_records)
-    print(f"Preview PNG: {preview_path}")
+
+    print(f"Preview PNG: {preview_path} ({preview_path.stat().st_size/1024:.1f} KB)")
+    print(f"Motion  PNG: {motion_path} ({motion_path.stat().st_size/1024:.1f} KB)")
     print(f"Inline JSON: {inline_path} ({inline_path.stat().st_size/1024:.1f} KB)")
     print(f"HTML Studio: {html_path} ({html_path.stat().st_size/1024:.1f} KB)")
 
