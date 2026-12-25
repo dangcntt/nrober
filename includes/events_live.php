@@ -644,6 +644,7 @@ function web_events_all_flag_keys(): array
         'SHENRON_EVENT', 'MARTIAL_ARTS_TOURNAMENT', 'MINIGAME_LUCKY',
         'MINI_BOSS_EVENT',
         'FEATURE_UPGRADE_PLUS_10',
+        'FEATURE_NEW_MAPS_193_200',
     ];
 }
 
@@ -711,6 +712,10 @@ function web_events_hidden_forum_post_ids(?PDO $pdo): array
         if ($evKey !== $activeKey) {
             $hidden[] = (int)$postId;
         }
+    }
+    $liveEvents = $live['events'] ?? [];
+    if (is_array($liveEvents) && array_key_exists('FEATURE_NEW_MAPS_193_200', $liveEvents) && $liveEvents['FEATURE_NEW_MAPS_193_200'] === false) {
+        $hidden[] = 123;
     }
     $cache = array_values(array_unique($hidden));
     return $cache;

@@ -376,6 +376,7 @@ function forum_render_rich_content(string $raw): string
         'GIF:saiyan' => ['src' => 'images/gif/gif_gif_Saiyain_VIP.gif', 'cap' => 'Siêu Xayda Aura VIP'],
         'GIF:maphongba' => ['src' => 'images/gif/gif_maphongba_VIP.gif', 'cap' => 'Ma Phong Ba VIP'],
         'BANNER:noel' => ['src' => 'images/banerNoelF.png', 'cap' => 'Chuỗi Sự Kiện Live — Trả Thù Tuổi Thơ'],
+        'BANNER:maps_expansion' => ['src' => 'images/banner_maps_193_197_200.png', 'cap' => '3 Bản Đồ Mới (193 · 197 · 200) & 4 Siêu Boss Thần Giới'],
     ];
 
     $html = [];

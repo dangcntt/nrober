@@ -567,6 +567,14 @@ function admin_event_definitions(): array
             'group' => 'FEATURE',
             'parallel' => true,
         ],
+        'FEATURE_NEW_MAPS_193_200' => [
+            'key' => 'FEATURE_NEW_MAPS_193_200',
+            'label' => '3 Bản Đồ Mới (193 · 197 · 200) & 4 Siêu Boss',
+            'desc' => 'Bật/tắt 3 bản đồ mới (193, 197, 200), 4 Siêu Boss Thần Giới và tự động ẩn/hiện bài hướng dẫn #123 trên diễn đàn',
+            'badge' => 'Tính năng',
+            'group' => 'FEATURE',
+            'parallel' => true,
+        ],
     ];
 }
 
