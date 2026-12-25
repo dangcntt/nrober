@@ -11,6 +11,46 @@ $assetPrefix = $assetPrefix ?? '';
 $serverStats = $serverStats ?? get_server_stats($pdo);
 $activeCommunity = array_values(array_filter(COMMUNITY_LINKS, static fn($item) => !empty($item['url'])));
 
+$__s6Flags = [];
+if (isset($pdo) && $pdo instanceof PDO) {
+    try {
+        if (function_exists('web_events_load_db_state')) {
+            $__evState = web_events_load_db_state($pdo);
+            if (is_array($__evState['events'] ?? null)) {
+                $__s6Flags = $__evState['events'];
+            }
+        } else {
+            $__stFlags = $pdo->query('SELECT `events_json` FROM `web_event_state` WHERE `id` = 1 LIMIT 1');
+            $__rawFlags = $__stFlags ? $__stFlags->fetchColumn() : false;
+            if (is_string($__rawFlags) && $__rawFlags !== '') {
+                $__decodedFlags = json_decode($__rawFlags, true);
+                if (is_array($__decodedFlags)) {
+                    $__s6Flags = $__decodedFlags;
+                }
+            }
+        }
+    } catch (Throwable $e) {
+        $__s6Flags = [];
+    }
+}
+$__s6FlagOn = static function (string $key) use ($__s6Flags): bool {
+    if (!array_key_exists($key, $__s6Flags)) {
+        return false;
+    }
+    $v = $__s6Flags[$key];
+    if (is_bool($v)) {
+        return $v;
+    }
+    if (is_int($v) || is_float($v)) {
+        return ((int)$v) !== 0;
+    }
+    return in_array(strtolower(trim((string)$v)), ['1', 'true', 'yes', 'on'], true);
+};
+$__navShowBp = $__s6FlagOn('FEATURE_BATTLE_PASS');
+$__navShowRetention = $__s6FlagOn('FEATURE_RETENTION_HUB') || $__s6FlagOn('FEATURE_DAILY_CHECKIN') || $__s6FlagOn('FEATURE_LUCKY_WHEEL');
+$__navShowClan = $__s6FlagOn('FEATURE_CLAN_HUB') || $__s6FlagOn('FEATURE_CLAN_WAR') || $__s6FlagOn('FEATURE_GUILD_BOSS');
+$__navShowRadar = $__s6FlagOn('FEATURE_BOSS_RADAR');
+
 if (!function_exists('nro_planet_class')) {
     function nro_planet_class(int $gender): string
     {
@@ -104,6 +144,18 @@ if (!function_exists('nro_dragon_badge')) {
         <a class="nro-nav-item<?= $activeNav === 'ranking' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>bang-xep-hang.php">Bảng Xếp Hạng</a>
         <a class="nro-nav-item<?= $activeNav === 'forum' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>dien-dan.php">Diễn Đàn</a>
         <a class="nro-nav-item<?= $activeNav === 'event' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>noel/index.php">Sự Kiện</a>
+        <?php if ($__navShowBp): ?>
+          <a class="nro-nav-item<?= $activeNav === 'battlepass' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>ho-chieu.php">Hộ Chiếu</a>
+        <?php endif; ?>
+        <?php if ($__navShowRetention): ?>
+          <a class="nro-nav-item<?= $activeNav === 'retention' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>retention.php">Điểm Danh</a>
+        <?php endif; ?>
+        <?php if ($__navShowClan): ?>
+          <a class="nro-nav-item<?= $activeNav === 'clan' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>bang-hoi.php">Bang Hội</a>
+        <?php endif; ?>
+        <?php if ($__navShowRadar): ?>
+          <a class="nro-nav-item<?= $activeNav === 'radar' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>radar-boss.php">Radar Boss</a>
+        <?php endif; ?>
       </nav>
 
       <div class="mobile-nav-row">
@@ -124,6 +176,18 @@ if (!function_exists('nro_dragon_badge')) {
         <a class="nro-nav-item<?= $activeNav === 'ranking' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>bang-xep-hang.php">Bảng Xếp Hạng</a>
         <a class="nro-nav-item<?= $activeNav === 'forum' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>dien-dan.php">Diễn Đàn</a>
         <a class="nro-nav-item<?= $activeNav === 'event' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>noel/index.php">Sự Kiện</a>
+        <?php if ($__navShowBp): ?>
+          <a class="nro-nav-item<?= $activeNav === 'battlepass' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>ho-chieu.php">Hộ Chiếu</a>
+        <?php endif; ?>
+        <?php if ($__navShowRetention): ?>
+          <a class="nro-nav-item<?= $activeNav === 'retention' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>retention.php">Điểm Danh</a>
+        <?php endif; ?>
+        <?php if ($__navShowClan): ?>
+          <a class="nro-nav-item<?= $activeNav === 'clan' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>bang-hoi.php">Bang Hội</a>
+        <?php endif; ?>
+        <?php if ($__navShowRadar): ?>
+          <a class="nro-nav-item<?= $activeNav === 'radar' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>radar-boss.php">Radar Boss</a>
+        <?php endif; ?>
       </div>
 
       <div class="auth-bar">
