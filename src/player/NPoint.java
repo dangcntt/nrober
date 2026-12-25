@@ -1200,12 +1200,17 @@ public class NPoint {
         if (this.player.setClothes.nail >= 2) {
             this.tlDameCrit.add(10);
         }
-        if (this.player.setClothes.thanHuyDiet >= 4) {
-            this.tlDameCrit.add(25);
-            this.tlSDCM += 25;
-        } else if (this.player.setClothes.thanHuyDiet >= 2) {
-            this.tlDameCrit.add(15);
-            this.tlSDCM += 15;
+        if (this.player.setClothes.thanHuyDiet >= 2) {
+            boolean inSeasonalPvp = services.SeasonalPvpService.isEnabled()
+                    && this.player.zone != null && this.player.zone.map != null
+                    && services.SeasonalPvpService.isSeasonalPvpMap(this.player.zone.map.mapId);
+            int thdCritBonus = inSeasonalPvp
+                    ? services.SeasonalPvpService.getPvpAdjustedThdCritBonusPct(this.player.setClothes.thanHuyDiet)
+                    : (this.player.setClothes.thanHuyDiet >= 4 ? 25 : 15);
+            if (thdCritBonus > 0) {
+                this.tlDameCrit.add(thdCritBonus);
+                this.tlSDCM += thdCritBonus;
+            }
         }
         if (this.player.setClothes.gohan == 5) {
             this.tlGold += 30;

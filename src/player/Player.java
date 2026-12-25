@@ -1233,6 +1233,15 @@ public class Player implements Runnable {
                 }
             }
             damage = Math.min(damage, 2_147_483_647);
+            try {
+                if (!isMobAttack && plAtt != null && plAtt.isPl() && this.isPl()
+                        && this.zone != null && this.zone.map != null
+                        && services.SeasonalPvpService.isEnabled()
+                        && services.SeasonalPvpService.isSeasonalPvpMap(this.zone.map.mapId)) {
+                    damage = services.SeasonalPvpService.clampPvpHitDamage(damage, this.nPoint.hpMax);
+                }
+            } catch (Exception ignored) {
+            }
             if (isMobAttack && this.charms.tdBatTu > System.currentTimeMillis() && damage >= this.nPoint.hp) {
                 damage = this.nPoint.hp - 1;
             }

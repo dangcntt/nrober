@@ -2034,6 +2034,9 @@ public class UseItem {
         if (!Util.canDoWithTime(player.lastTimeEatPea, 1000)) {
             return;
         }
+        if (!services.SeasonalPvpService.tryConsumePvpPeaCooldown(player)) {
+            return;
+        }
         player.lastTimeEatPea = System.currentTimeMillis();
         Item pea = null;
         for (Item item : player.inventory.itemsBag) {
@@ -3799,6 +3802,12 @@ public class UseItem {
                     card.Level++;
                 }
                 Service.gI().point(pl);
+                try {
+                    if (services.CodexService.gI().isEnabled()) {
+                        services.CodexService.gI().onRadarCardUpdated(pl, card.Id, card.Level);
+                    }
+                } catch (Exception ignored) {
+                }
             }
             RadarService.gI().RadarSetAmount(pl, card.Id, card.Amount, card.MaxAmount);
             RadarService.gI().RadarSetLevel(pl, card.Id, card.Level);

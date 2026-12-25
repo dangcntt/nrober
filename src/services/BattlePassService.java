@@ -316,6 +316,7 @@ public class BattlePassService {
 
                     long maxXp = (long) season.maxLevel * (long) Math.max(1, season.xpPerLevel);
                     long newXp = Math.min(maxXp, Math.max(0L, currentXp + granted));
+                    int oldLevel = (int) Math.min((long) season.maxLevel, currentXp / Math.max(1L, season.xpPerLevel));
                     int newLevel = (int) Math.min((long) season.maxLevel, newXp / Math.max(1L, season.xpPerLevel));
 
                     try (PreparedStatement up = con.prepareStatement(
@@ -329,6 +330,20 @@ public class BattlePassService {
                     }
 
                     con.commit();
+                    if (newLevel > oldLevel && playerId > 0L) {
+                        try {
+                            Player onlinePl = server.Client.gI().getPlayer(playerId);
+                            if (onlinePl != null && !onlinePl.isBot) {
+                                server.ServerManager.sendBpQuestNotice(onlinePl, (byte) 1, 1, 1, 0,
+                                        newLevel, (int) Math.min(Integer.MAX_VALUE, newXp), season.xpPerLevel,
+                                        false, "Hộ Chiếu Cấp " + newLevel + "!",
+                                        "Đã mở quà mới — bấm để nhận!", 0);
+                                Service.gI().sendThongBao(onlinePl,
+                                        "Chúc mừng Hộ Chiếu đạt Cấp " + newLevel + "! Gặp Santa hoặc mở Web để nhận quà.");
+                            }
+                        } catch (Exception ignored) {
+                        }
+                    }
                     return true;
                 } catch (Exception ex) {
                     con.rollback();

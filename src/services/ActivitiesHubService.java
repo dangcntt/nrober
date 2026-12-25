@@ -55,6 +55,7 @@ public final class ActivitiesHubService {
     public static final int MENU_ASC_ECO = 9643;
     public static final int MENU_TRIVIA_EXCHANGE = 9644;
     public static final int MENU_SELECT_SKH_1910 = 9645;
+    public static final int MENU_MENTOR = 9646;
 
     private static volatile ActivitiesHubService instance;
 
@@ -174,6 +175,19 @@ public final class ActivitiesHubService {
         NpcService.gI().createMenuConMeo(player, MENU_NEWBIE_7DAY, -1,
                 "|2|QUÀ TÂN THỦ 7 NGÀY & SƯ ĐỒ\n|0|" + info,
                 "Nhận Quà\nTất Cả Ngày",
+                "Hệ Thống\nSư Đồ",
+                "Quay lại");
+    }
+
+    private void openMentorMenu(Player player) {
+        String role = player.nPoint != null && player.nPoint.power >= 15_000_000_000L
+                ? "Đủ điều kiện làm Sư Phụ (>= 15 tỷ SM)"
+                : (player.nPoint != null && player.nPoint.power < 1_500_000_000L
+                        ? "Có thể nhận Sư Phụ (< 1.5 tỷ SM)"
+                        : "Đang giai đoạn tự luyện");
+        NpcService.gI().createMenuConMeo(player, MENU_MENTOR, -1,
+                "|2|HỆ THỐNG SƯ ĐỒ\n|0|Trạng thái: " + role + "\nCùng luyện chung khu vực nhận +25% EXP!",
+                "Nhận Đệ Tử\nCùng Khu",
                 "Tốt Nghiệp\nSư Đồ",
                 "Quay lại");
     }
@@ -292,7 +306,8 @@ public final class ActivitiesHubService {
         NpcService.gI().createMenuConMeo(player, MENU_TOWER, -1,
                 "|2|THÁP VÔ TẬN 100 TẦNG\n|0|" + info,
                 "Vào Sảnh\nTháp (167)",
-                "Bắt Đầu\nLeo Tầng",
+                "Leo Tháp\nĐơn",
+                "Leo Tháp\nTổ Đội (2-4)",
                 "Xem Top\nTuần",
                 "Rời Tháp",
                 "Quay lại");
@@ -517,11 +532,42 @@ public final class ActivitiesHubService {
                                     ? "Đã nhận thành công " + okCount + " mốc Quà Tân Thủ!"
                                     : lastMsg);
                         }
+                        case 1 -> openMentorMenu(player);
+                        case 2 -> openGiftsAndRetentionMenu(player);
+                        default -> {
+                        }
+                    }
+                }
+                case MENU_MENTOR -> {
+                    switch (select) {
+                        case 0 -> {
+                            if (player.nPoint == null || player.nPoint.power < 15_000_000_000L) {
+                                Service.gI().sendThongBaoOK(player, "Cần đạt từ 15 tỷ Sức mạnh trở lên để nhận Đệ tử!");
+                                return true;
+                            }
+                            Player target = null;
+                            if (player.zone != null && player.zone.players != null) {
+                                for (Player p : player.zone.players) {
+                                    if (isRealPlayer(p) && p.id != player.id && p.nPoint != null
+                                            && p.nPoint.power < 1_500_000_000L) {
+                                        target = p;
+                                        break;
+                                    }
+                                }
+                            }
+                            if (target == null) {
+                                Service.gI().sendThongBaoOK(player, "Không tìm thấy tân thủ (< 1.5 tỷ SM) nào đang đứng cùng khu vực!");
+                                return true;
+                            }
+                            NewbieMentorService.ClaimResult cr = NewbieMentorService.gI()
+                                    .requestMentorship(player, target, "in-game-" + player.id, "in-game-" + target.id);
+                            Service.gI().sendThongBaoOK(player, cr.message);
+                        }
                         case 1 -> {
                             NewbieMentorService.ClaimResult gr = NewbieMentorService.gI().graduateApprentice(player);
                             Service.gI().sendThongBaoOK(player, gr.message);
                         }
-                        case 2 -> openGiftsAndRetentionMenu(player);
+                        case 2 -> openNewbieMenu(player);
                         default -> {
                         }
                     }
@@ -608,9 +654,28 @@ public final class ActivitiesHubService {
                             int startFloor = prog != null ? EndlessTowerService.getCheckpointStartFloor(prog.soloMaxFloor) : 1;
                             tower.startRun(player, Collections.singletonList(player), startFloor);
                         }
-                        case 2 -> showTowerTop(player);
-                        case 3 -> tower.leaveTower(player, "Người chơi chủ động rời Tháp.");
-                        case 4 -> openDungeonsAndBossMenu(player);
+                        case 2 -> {
+                            List<Player> party = new ArrayList<>();
+                            party.add(player);
+                            if (player.zone != null && player.zone.players != null) {
+                                for (Player p : player.zone.players) {
+                                    if (isRealPlayer(p) && p.id != player.id && party.size() < 4) {
+                                        party.add(p);
+                                    }
+                                }
+                            }
+                            if (party.size() < 2) {
+                                Service.gI().sendThongBaoOK(player, "Cần ít nhất 2 người chơi đứng cùng khu để đi Tháp Tổ Đội!");
+                                return true;
+                            }
+                            String week = EndlessTowerService.getCurrentWeekKey();
+                            EndlessTowerService.TowerProgress prog = tower.loadOrCreateProgress(player.id, week);
+                            int startFloor = prog != null ? EndlessTowerService.getCheckpointStartFloor(prog.partyMaxFloor) : 1;
+                            tower.startRun(player, party, startFloor);
+                        }
+                        case 3 -> showTowerTop(player);
+                        case 4 -> tower.leaveTower(player, "Người chơi chủ động rời Tháp.");
+                        case 5 -> openDungeonsAndBossMenu(player);
                         default -> {
                         }
                     }

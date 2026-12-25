@@ -220,6 +220,28 @@ public class SeasonalPvpService {
         return false;
     }
 
+    private static final java.util.concurrent.ConcurrentHashMap<Long, Long> LAST_PVP_PEA_MS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final long PVP_PEA_COOLDOWN_MS = 10_000L;
+
+    /** Giới hạn hồi chiêu Đậu thần 10s trong các map Đấu Trường Mùa Giải / Bang Chiến. */
+    public static boolean tryConsumePvpPeaCooldown(Player player) {
+        if (!isEnabled() || player == null || player.isBot || player.isPet
+                || player.zone == null || player.zone.map == null
+                || !isSeasonalPvpMap(player.zone.map.mapId)) {
+            return true;
+        }
+        long now = System.currentTimeMillis();
+        Long last = LAST_PVP_PEA_MS.get(player.id);
+        if (last != null && now - last < PVP_PEA_COOLDOWN_MS) {
+            long remainSec = Math.max(1L, (PVP_PEA_COOLDOWN_MS - (now - last) + 999L) / 1000L);
+            Service.gI().sendThongBao(player, "Đậu thần trong Đấu Trường đang hồi chiêu (" + remainSec + "s)!");
+            return false;
+        }
+        LAST_PVP_PEA_MS.put(player.id, now);
+        return true;
+    }
+
     /** Giảm 50% hiệu quả crit bonus Set Thần Hủy Diệt trong môi trường PvP. */
     public static int getPvpAdjustedThdCritBonusPct(byte thanHuyDietPieces) {
         if (thanHuyDietPieces >= 4) {
