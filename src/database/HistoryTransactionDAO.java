@@ -84,7 +84,7 @@ public class HistoryTransactionDAO {
     }
 
     public static void deleteHistory() {
-        String cutoff = TimeUtil.getTimeBeforeCurrent(3L * 24 * 60 * 60 * 1000, "yyyy-MM-dd");
+        String cutoff = TimeUtil.getTimeBeforeCurrent(3 * 24 * 60 * 60 * 1000, "yyyy-MM-dd");
         try (Connection con = LocalManager.getConnection();
              PreparedStatement ps = con.prepareStatement("DELETE FROM history_transaction WHERE time_tran < ?")) {
             ps.setString(1, cutoff);
