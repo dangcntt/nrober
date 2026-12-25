@@ -871,6 +871,9 @@ public class Mob {
             if (player.itemTime.isUseCoBonLa) {
                 tileDrop *= 1.5;
             }
+            if (player.setClothes != null && player.setClothes.gohan == 5) {
+                tileDrop *= 1.50;
+            }
 
             // Check rơi đồ kích hoạt
             if (Util.isTrue((int) tileDrop, 9999)) {
@@ -917,6 +920,9 @@ public class Mob {
 
             if (player.itemTime.isUseCoBonLa) {
                 tileDrop *= 1.5;
+            }
+            if (player.setClothes != null && player.setClothes.gohan == 5) {
+                tileDrop *= 1.50;
             }
 
             // Check rơi đồ kích hoạt

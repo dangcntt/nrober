@@ -42,7 +42,8 @@ public class GogetaUIEgoBoss extends Boss {
         }
         long now = System.currentTimeMillis();
         boolean uiStance = (now / 20_000L) % 2 == 0;
-        if (uiStance) {
+        boolean ignoreUiDodge = plAtt != null && plAtt.setClothes != null && plAtt.setClothes.thanHuyDiet >= 4;
+        if (uiStance && !ignoreUiDodge) {
             if (Util.isTrue(25, 100)) {
                 if (now - this.lastStanceChatTime >= 4_000L) {
                     this.lastStanceChatTime = now;

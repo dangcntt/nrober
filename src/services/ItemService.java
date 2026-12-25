@@ -177,8 +177,13 @@ public class ItemService {
 
         int[] selectedItemIds = itemIds[gender][select];
         int itemId = selectedItemIds[Util.nextInt(selectedItemIds.length)];
-        int[] possibleOptions = optionIds[gender];
-        int optionRandom = possibleOptions[Util.nextInt(possibleOptions.length)];
+        int optionRandom;
+        if (Util.isTrue(12, 100)) {
+            optionRandom = 251;
+        } else {
+            int[] possibleOptions = optionIds[gender];
+            optionRandom = possibleOptions[Util.nextInt(possibleOptions.length)];
+        }
 
         Item item = createItemSKH(itemId, optionRandom);
         if (item != null) {
@@ -240,8 +245,13 @@ public class ItemService {
 
         int[] selectedItemIds = itemIds[gender][select];
         int itemId = selectedItemIds[Util.nextInt(selectedItemIds.length)];
-        int[] possibleOptions = optionIds[gender];
-        int optionRandom = possibleOptions[Util.nextInt(possibleOptions.length)];
+        int optionRandom;
+        if (Util.isTrue(12, 100)) {
+            optionRandom = 251;
+        } else {
+            int[] possibleOptions = optionIds[gender];
+            optionRandom = possibleOptions[Util.nextInt(possibleOptions.length)];
+        }
 
         Item item = createItemSKH(itemId, optionRandom);
         if (item != null) {
@@ -297,9 +307,9 @@ public class ItemService {
     public int[] getOptionIdsBySKH(int skhId) {
         switch (skhId) {
             case 127:
-                return new int[]{140};
-            case 128:
                 return new int[]{139};
+            case 128:
+                return new int[]{140};
             case 129:
                 return new int[]{141};
             case 130:
@@ -322,6 +332,8 @@ public class ItemService {
                 return new int[]{242, 243, 244};
             case 245:
                 return new int[]{246, 247, 248};
+            case 251:
+                return new int[]{252, 253, 254};
             default:
                 return new int[]{};
         }
@@ -330,6 +342,9 @@ public class ItemService {
     public int randomSKHId(byte gender) {
         if (gender == 3) {
             gender = 2;
+        }
+        if (Util.isTrue(10, 100)) {
+            return 251;
         }
         int[][] options = {{128, 129, 127, 233, 245}, {130, 131, 132, 233, 237}, {133, 135, 134, 233, 241}};
         int skhv1 = 25;
@@ -754,6 +769,9 @@ public class ItemService {
         int op2 = -1;
         int op3 = -1;
         int op4 = -1;
+        if (Util.isTrue(10, 100)) {
+            return new int[]{251, 252, 253, 254};
+        }
         if (Util.isTrue(30, 100)) {
             switch (gender) {
                 case 0 -> { // td

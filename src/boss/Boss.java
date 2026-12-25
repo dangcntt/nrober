@@ -694,16 +694,32 @@ public class Boss extends Player implements IBoss {
         this.wakeupAnotherBossWhenDisappear();
     }
 
+    public static boolean hasFullThanHuyDiet(Player plAtt) {
+        return plAtt != null && plAtt.setClothes != null && plAtt.setClothes.thanHuyDiet >= 5;
+    }
+
+    public static long applyThanHuyDietShieldBreak(Player plAtt, long rawDamage, long shieldedDamage) {
+        if (!hasFullThanHuyDiet(plAtt) || rawDamage <= shieldedDamage) {
+            return shieldedDamage;
+        }
+        long pierced = shieldedDamage + (rawDamage - shieldedDamage) / 2L;
+        return Math.max(1L, Math.min(2_147_483_647L, pierced));
+    }
+
     @Override
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
         if (!this.isDie()) {
-            if (!piercing && Util.isTrue(this.nPoint.tlNeDon, 1000)) {
+            boolean ignoreDodge = plAtt != null && plAtt.setClothes != null && plAtt.setClothes.thanHuyDiet >= 4;
+            if (!piercing && !ignoreDodge && Util.isTrue(this.nPoint.tlNeDon, 1000)) {
                 this.chat("Xí hụt");
                 return 0;
             }
 
             if (plAtt != null && plAtt.idNRNM != -1) {
                 return 1;
+            }
+            if (hasFullThanHuyDiet(plAtt) && damage > 0) {
+                damage = Math.min(2_147_483_647L, damage * 135L / 100L);
             }
             this.nPoint.subHP(damage);
 

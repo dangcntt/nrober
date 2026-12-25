@@ -40,8 +40,9 @@ public class DarkKingFu extends Boss {
         long now = System.currentTimeMillis();
         long adjusted = damage;
         if (this.shieldHitsLeft > 0) {
-            adjusted = Math.max(1L, damage * 20L / 100L);
-            this.shieldHitsLeft--;
+            long shielded = Math.max(1L, damage * 20L / 100L);
+            adjusted = Boss.applyThanHuyDietShieldBreak(plAtt, damage, shielded);
+            this.shieldHitsLeft = Math.max(0, this.shieldHitsLeft - (Boss.hasFullThanHuyDiet(plAtt) ? 2 : 1));
             if (this.shieldHitsLeft == 0) {
                 this.brokenUntil = now + 10_000L;
                 if (this.zone != null) {

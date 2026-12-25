@@ -21,7 +21,7 @@ public class PhanRaTrangBiKichHoat {
         private static final int GOLD_PHAN_RA = 2_000_000_000;  // Lượng vàng cần thiết
         private static final int RATIO_PHAN_RA = 100;  // Tỉ lệ thành công
         private static final int[][] optionIds = {
-            {128, 129, 127, 233, 245, 130, 131, 132, 233, 237, 133, 135, 134, 233, 241}};
+            {128, 129, 127, 233, 245, 130, 131, 132, 233, 237, 133, 135, 134, 233, 241, 251}};
 
         public static void showInfoCombine(Player player) {
             if (player.combineNew.itemsCombine.size() != 1) {

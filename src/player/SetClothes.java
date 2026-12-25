@@ -34,6 +34,8 @@ public class SetClothes {
     public byte nappa;
     public byte giamSatThuong;
     public byte cadicM;
+    public byte gohan;
+    public byte thanHuyDiet;
 
     public byte worldcup;
     public byte setDHD;
@@ -94,10 +96,15 @@ public class SetClothes {
     private void setupSKT() {
         for (int i = 0; i < 5; i++) {
             Item item = this.player.inventory.itemsBody.get(i);
+            if (item == null || item.itemOptions == null) {
+                continue;
+            }
 
-            // Loại bỏ điều kiện kiểm tra isNotNullItem
             boolean isActSet = false;
             for (Item.ItemOption io : item.itemOptions) {
+                if (io == null || io.optionTemplate == null) {
+                    continue;
+                }
                 switch (io.optionTemplate.id) {
                     case 129:
                     case 141:
@@ -144,24 +151,22 @@ public class SetClothes {
                         isActSet = true;
                         cadic++;
                         break;
-                    case 253:
-                        isActSet = true;
-                        kaioken++;
-                        break;
-                    case 250:
-                        isActSet = true;
-                        lienHoan++;
-                        break;
-                    case 252:
-                    case 255:
-                        isActSet = true;
-                        giamSatThuong++;
-                        break;
-
                     case 21:
                         if (io.param == 80) {
                             setDHD++;
                         }
+                        break;
+                    case 233:
+                    case 234:
+                        isActSet = true;
+                        gohan++;
+                        break;
+                    case 251:
+                    case 252:
+                    case 253:
+                    case 254:
+                        isActSet = true;
+                        thanHuyDiet++;
                         break;
                     case 245:
                     case 246:
@@ -209,6 +214,8 @@ public class SetClothes {
         this.thanVuTruKaio = 0;
         this.nail = 0;
         this.cadicM = 0;
+        this.gohan = 0;
+        this.thanHuyDiet = 0;
         this.setDHD = 0;
         this.worldcup = 0;
         this.godClothes = false;

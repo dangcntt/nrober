@@ -1135,6 +1135,16 @@ public class NPoint {
         if (this.player.setClothes.nail >= 2) {
             this.tlDameCrit.add(10);
         }
+        if (this.player.setClothes.thanHuyDiet >= 4) {
+            this.tlDameCrit.add(25);
+            this.tlSDCM += 25;
+        } else if (this.player.setClothes.thanHuyDiet >= 2) {
+            this.tlDameCrit.add(15);
+            this.tlSDCM += 15;
+        }
+        if (this.player.setClothes.gohan == 5) {
+            this.tlGold += 30;
+        }
         // Xử lý thức ăn 2
         if (this.player.itemTime != null && this.player.itemTime.isEatMeal2 && this.player.itemTime.iconMeal2 == 8061) {
             this.tlDameCrit.add(5);
@@ -1292,8 +1302,11 @@ public class NPoint {
             this.crit += 10;
         }
 
-        if (player.setClothes.thanVuTruKaio >= 1) {
-            this.crit += 10 / 100;
+        if (player.setClothes.thanVuTruKaio >= 2) {
+            this.crit += 15;
+        }
+        if (player.setClothes.thanHuyDiet >= 2) {
+            this.crit += 5;
         }
     }
 
@@ -1498,7 +1511,7 @@ public class NPoint {
                 percentDameSkill = skillSelect.damage;
                 int dameSkill = (int) Math.min(2_147_483_647L, (long) this.mpMax * percentDameSkill / 100);
                 if (this.player.setClothes.picolo == 5) {
-                    dameSkill *= 3 / 2;
+                    dameSkill = (int) Math.min(2_147_483_647L, (long) dameSkill * 2L);
                 }
                 return dameSkill;
             case Skill.QUA_CAU_KENH_KHI:

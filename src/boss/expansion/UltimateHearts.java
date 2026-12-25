@@ -48,8 +48,9 @@ public class UltimateHearts extends Boss {
         long now = System.currentTimeMillis();
         long adjusted = Math.min(Math.max(0L, damage), MAX_RAW_DAMAGE);
         if (this.shieldHitsLeft > 0) {
-            adjusted = Math.max(1L, adjusted * 25L / 100L);
-            this.shieldHitsLeft--;
+            long shielded = Math.max(1L, adjusted * 25L / 100L);
+            adjusted = Boss.applyThanHuyDietShieldBreak(plAtt, adjusted, shielded);
+            this.shieldHitsLeft = Math.max(0, this.shieldHitsLeft - (Boss.hasFullThanHuyDiet(plAtt) ? 2 : 1));
             if (this.shieldHitsLeft == 0) {
                 this.brokenUntil = now + 10_000L;
                 if (this.zone != null) {
