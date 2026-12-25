@@ -601,15 +601,20 @@ public class Mob {
         BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.ONG_THAN_VE_CHAI, 1);
 
         if (!player.isPet && !player.isBot && !player.isNewPet) {
-            if (player.charms.tdThuHut > System.currentTimeMillis()) {
+            boolean autoPick = player.charms.tdThuHut > System.currentTimeMillis()
+                    || (player.getSession() != null && services.VipMilestoneService.gI().hasAutoPickup(player.getSession().userId));
+            if (autoPick) {
                 for (ItemMap item : items) {
                     ItemMapService.gI().pickItem(player, item.itemMapId, true);
                 }
             }
         } else if (player.isPet) {
-            if (((Pet) player).master.charms.tdThuHut > System.currentTimeMillis()) {
+            Player master = ((Pet) player).master;
+            boolean autoPick = master != null && (master.charms.tdThuHut > System.currentTimeMillis()
+                    || (master.getSession() != null && services.VipMilestoneService.gI().hasAutoPickup(master.getSession().userId)));
+            if (autoPick) {
                 for (ItemMap item : items) {
-                    ItemMapService.gI().pickItem(((Pet) player).master, item.itemMapId, true);
+                    ItemMapService.gI().pickItem(master, item.itemMapId, true);
                 }
             }
         } else if (player.isBot) {

@@ -142,6 +142,18 @@ public class IntrinsicService {
         }
     }
 
+    public boolean openFreeByTicket(Player player) {
+        if (player == null || player.playerIntrinsic == null) {
+            return false;
+        }
+        if (player.nPoint.power < 10_000_000_000L) {
+            Service.gI().sendThongBao(player, "Yêu cầu sức mạnh tối thiểu 10 tỷ để đổi Nội Tại!");
+            return false;
+        }
+        changeIntrinsic(player);
+        return true;
+    }
+
     public void openVip(Player player) {
         if (player.nPoint.power >= 10000000000L) {
             int gemRequire = 100;

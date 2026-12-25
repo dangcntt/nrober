@@ -99,10 +99,12 @@ public class NangChiSoBongTai4 {
                     }
                 }
             }
-            InventoryService.gI().subQuantityItemsBag(player, khoa, 1);
         }
 
         if (Util.isTrue(RATIO_NANG_CAP, 100)) {
+            if (khoa != null) {
+                InventoryService.gI().subQuantityItemsBag(player, khoa, 1);
+            }
             bongTai.itemOptions.clear();
             bongTai.itemOptions.add(new ItemOption(72, 4));
             int totalRolls = Util.isTrue(35, 100) ? 3 : 2;

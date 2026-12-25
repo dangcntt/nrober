@@ -244,7 +244,10 @@ public class NangCapVatPham {
                             option2 = io;
                         }
                     }
-                    if (Util.isTrue(player.combineNew.ratioCombine, 100)) {
+                    boolean upgraded = (event.EventManager.FEATURE_CRAFTING_2_0 && level >= 6 && level <= 9)
+                            ? services.CraftingBatchService.gI().rollUpgradeWithPity(player, level)
+                            : Util.isTrue(player.combineNew.ratioCombine, 100);
+                    if (upgraded) {
                         option.param += (option.param * 10 / 100) < 1 ? 1 : (option.param * 10 / 100);
                         if (option2 != null) {
                             option2.param += (option2.param * 10 / 100) < 1 ? 1 : (option2.param * 10 / 100);

@@ -54,6 +54,7 @@ public final class ActivitiesHubService {
     public static final int MENU_ASC_DEF = 9642;
     public static final int MENU_ASC_ECO = 9643;
     public static final int MENU_TRIVIA_EXCHANGE = 9644;
+    public static final int MENU_SELECT_SKH_1910 = 9645;
 
     private static volatile ActivitiesHubService instance;
 
@@ -118,6 +119,15 @@ public final class ActivitiesHubService {
                 "PLH Nhanh\nx100 Lần",
                 "Đổi 25 Mảnh\nRương SKH",
                 "Đóng");
+    }
+
+    public void openSelectSkh1910Menu(Player player) {
+        if (!isRealPlayer(player)) {
+            return;
+        }
+        NpcService.gI().createMenuConMeo(player, MENU_SELECT_SKH_1910, -1,
+                "|2|RƯƠNG CHỌN SKH THẦN HỦY DIỆT\n|0|Chọn loại trang bị muốn nhận (100% Set Thần Hủy Diệt):",
+                "Áo", "Quần", "Găng", "Giày", "Rada", "Đóng");
     }
 
     public void openKameActivitiesMenu(Player player) {
@@ -669,6 +679,11 @@ public final class ActivitiesHubService {
                         case 3 -> openTriviaMenu(player);
                         default -> {
                         }
+                    }
+                }
+                case MENU_SELECT_SKH_1910 -> {
+                    if (select >= 0 && select <= 4) {
+                        SprintItemUseService.grantSelectedSkhThd(player, select);
                     }
                 }
                 case MENU_ENDGAME -> {
