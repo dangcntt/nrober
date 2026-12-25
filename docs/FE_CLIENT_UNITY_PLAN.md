@@ -1,10 +1,13 @@
 # Kế Hoạch Triển Khai FE / Client Unity (`origin/client-unity` @ `7ed0d75fb`)
 
-> **Phạm vi kiểm toán:** Đã triển khai & đồng bộ tới **`e4b0f75c3`** (`origin/client-unity`, cập nhật **25/12/2026**), đối chiếu trực tiếp với Java Backend `main` (**`4aba5aadf`**) và thư mục `web/` hiện tại.
+> **Phạm vi kiểm toán:** Đã triển khai & đồng bộ tới **`e4b0f75c3`** (`origin/client-unity`, cập nhật **25/12/2026**), đối chiếu trực tiếp với Java Backend **`main @ a74fd1d6f`** và **`web @ 7969433`** *(xem thêm **Phần C** bên dưới cho bàn giao Phase 0 + SKH Thần Hủy Diệt + Sprints 6–9)*.
 > - **An toàn merge:** Toàn bộ commit trên `origin/client-unity` chỉ chạm `GameProject/`, `.github/workflows/` và `ci/` — **0 file BE/Web bị sửa**, không gây conflict với `main`.
 > - **Nhánh phụ `origin/client-j2me` @ `6a6a2bf6b`:** Đã harden tải tài nguyên (`CMD -92`/`-74`, retry `8883`, partial TCP read guard `MessageCollector.java`), vá `readUnsignedByte()` cho `mob_template`/`npc_template` + bounds-guard `case 11` (`TraThuTuoiTho.jar` `1,852.2 KB`), rebrand Trả Thù Tuổi Thơ (`163.227.231.243:14445`).
-> - **Bản thiết kế mở rộng (mới):** xem [`docs/CONTENT_EXPANSION_PLAN_MAPS_MOBS_BOSSES_SKINS.md`](CONTENT_EXPANSION_PLAN_MAPS_MOBS_BOSSES_SKINS.md) (15 map `186–200`, 15 quái `119–133`, 8 boss `-960..-969`, cải trang/BT4/ĐTS `1911–1971`, đã đối chiếu MySQL `nro` thật).
-> - **Đồng bộ Sprint 5 (25/12/2026):** xem [`docs/FE_SYNC_SPRINT5_PLAN.md`](FE_SYNC_SPRINT5_PLAN.md) (đã vá bug Map `143` double-escape, kích hoạt Option `255`, Oxy `197`, Maps `195/196`, BT4/ĐTS & checklist Xmap `195/196`).
+> - **Bản thiết kế mở rộng & hướng dẫn FE chi tiết:**
+>   - [`docs/research/13_FE_UNITY_J2ME_IMPLEMENTATION_GUIDE.md`](research/13_FE_UNITY_J2ME_IMPLEMENTATION_GUIDE.md) — **Cẩm nang copy-paste chính cho FE (Unity & J2ME)**
+>   - [`docs/research/08_PROTOCOL_CMD120_LONG_ANTICHEAT_SPEC.md`](research/08_PROTOCOL_CMD120_LONG_ANTICHEAT_SPEC.md) — Đặc tả giao thức `cmd 120`
+>   - [`docs/research/00_MASTER_FEATURE_ROADMAP_2026.md`](research/00_MASTER_FEATURE_ROADMAP_2026.md) — Bản đồ tổng thể Sprints 6–9
+>   - [`docs/CONTENT_EXPANSION_PLAN_MAPS_MOBS_BOSSES_SKINS.md`](CONTENT_EXPANSION_PLAN_MAPS_MOBS_BOSSES_SKINS.md) & [`docs/FE_SYNC_SPRINT5_PLAN.md`](FE_SYNC_SPRINT5_PLAN.md)
 > **Mục tiêu:** Theo dõi chính xác tiến độ hoàn thành **P0 / P1 / P2** và các đầu việc phối hợp BE/Asset còn lại.
 
 ---
@@ -186,3 +189,70 @@ Phòng TN & Bang Hội|Lab & Clan
 - [x] Hoàn thiện hook Client P2 (`aa96a04b2`, `c954954f4`): mũi tên chỉ đường nhấp nháy, thanh Oxy biển, `bodyScale` neo chân nhân vật & đệ tử, ô hành trang động `>10`, tuyết Noel fallback + `GraphicsReducer`, `SmallImage.EnsureSlot`, fix hướng `PetFollow`, nhóm Xmap `Sự kiện (126)`.
 - [x] Lập bản thiết kế ID trống an toàn trên MySQL `nro` cho toàn bộ 15 map / 15 quái / 8 boss / cải trang mới (`CONTENT_EXPANSION_PLAN_MAPS_MOBS_BOSSES_SKINS.md`).
 - [ ] *(Chờ BE/Asset)* Nạp & test map `186–200`, `part` Goku UI Sign / Perfected UI, 4 map Làng Giáng Sinh & GLT cấp 6, 6 map Vũ Trụ 6, 7 map Ma Giới & 4 minigame Ma Giới.
+
+---
+
+## Phần C — Bàn Giao FE: Đồng Bộ Phase 0, SKH Thần Hủy Diệt & Sprints 6–9 (`main @ a74fd1d6f` · `web @ 7969433`)
+
+> **Trạng thái BE (25/12/2026):** Toàn bộ **M1–M4** (`ee0d9fd0c` → `072dbd954` → `41b548103` → `a74fd1d6f`) và Web (`d799f13` → `b1be254` → `7969433`) đã push. **Tất cả 28 cờ mới Sprint 6–9 mặc định `false`** nên Client cũ vẫn chạy bình thường. Chi tiết code mẫu copy-paste xem [`docs/research/13_FE_UNITY_J2ME_IMPLEMENTATION_GUIDE.md`](research/13_FE_UNITY_J2ME_IMPLEMENTATION_GUIDE.md).
+
+### C1. Hạng mục bắt buộc làm ngay (P0 Sprint 5–9)
+
+1. **Auto-reload RMS theo `DataGame` mới (`a74fd1d6f`):**
+   - Server đã nâng phiên bản: **`vsData = 14`**, **`vsMap = 6`**, **`vsItem = 18`** (`vsSkill = 1`, `vsRes = 1`).
+   - Đảm bảo Unity & J2ME xóa/tải lại sạch `NRitem*`, `NRdata*`, `NRmap*` khi version tăng, không bị dính cache cũ.
+   - *(BE đã vá xong các blocker cũ: `Whis.java:35` `217 → 230`, đồng bộ `New/data/map/tile_map_data/{193,195,196}`, sửa Map `143` double-escape.)*
+2. **Set Thần Hủy Diệt (`item_option_template 251–254`, 3 hành tinh) & trần Option `0..255`:**
+   - Option mới đã live từ `fe60c5e3f` (`[2]` +5% CM/+15% SDCM; `[4]` +25% SDCM & bỏ qua né Boss; `[5]` +35% sát thương Boss, xuyên 50% khiên & phá khiên x2).
+   - **HARD CEILING `0..255`:** toàn bộ BE đang dùng `writeByte(optionTemplate.id)` (18 call site). Option `256–259` bị khóa comment — **FE tuyệt đối không hardcode option > 255**.
+3. **Hợp thể Porata 4 (`BT4`):**
+   - BE đã chốt **`ConstPlayer.HOP_THE_PORATA4 = 11`** (tuyệt đối **KHÔNG** dùng `10`, vì `10` là `HOP_THE_GOGETA`!).
+   - FE kiểm tra lại mọi chỗ switch/hiển thị `typeFusion == 11` cho BT4 và giữ nguyên `10` cho Gogeta.
+4. **Cập nhật Xmap Sprint 5 (`195 ↔ 196`)** trong `GameProject/DragonBoy/Assets/Resources/TextData/`:
+   - `LinkMapsXmap.bytes`:
+     ```text
+     0 195 1 60 2
+     154 195 1 56 7
+     195 154 0 0
+     ```
+     *(Khuyến nghị thêm fallback trong `XmapController.cs` quét nhãn menu chứa `"(Map 195)"` / `"(Map 193)"` để không lệch index nếu Admin tắt `FEATURE_NEW_MAPS_193_200`.)*
+   - `AutoLinkMapsWaypoint.bytes`: thêm `195 196`.
+   - `GroupMapsXmap.bytes`: bổ sung `195 196` vào nhóm `Vũ Trụ 6 & Ma Giới|U6 & Demon Realm`.
+
+### C2. Giao thức `cmd 120` Sub `4, 5, 6` (`FEATURE_CMD120_EXT`, mặc định `false`)
+
+> Khớp **100% byte-for-byte** với `src/server/Controller.java:700-733` và `src/server/ServerManager.java:404-556`.
+> **Lưu ý quan trọng:** `sub 1` **KHÔNG** đọc `capBits`! Để đăng ký nhận `sub 4/5/6`, FE gửi thẳng `[byte 4|5|6]` kèm optional `[int capBits]`; BE tự bật bit tương ứng (`0x01` / `0x02` / `0x04`) và gửi ngay snapshot đầu tiên. **J2ME giữ `capBits = 0` để tiết kiệm RAM.**
+
+| `sub` | Hướng | Payload chính xác (sau `[byte sub]`) | Gắn UI trên Unity |
+|:---:|:---:|---|---|
+| **`4`** | C→S | *(optional)* `[int capBits]` — BE tự bật `0x01` | Gửi khi vào Map `197` / đăng nhập |
+| **`4`** | S→C | `[byte ver=1][bool active][byte oxyPct 0..100][int buffTtlSec][byte flags]` (`bit0=safe y<=384`, `bit1=ngạt`, `bit2=buff 1898`) | `P2ExpansionHooks.SyncOxyFromServer(...)` |
+| **`5`** | C→S | *(optional)* `[int capBits]` — BE tự bật `0x02` | Gửi sau khi đăng nhập |
+| **`5`** | S→C | `[byte ver=1][byte eventType (0=snap,1=toast,2=badge)][short claimableTotal][short bpUnclaimed][short dailyUnclaimed][short bpLevel][int bpXp][int bpXpNext][bool vipActive][UTF toastTitle][UTF toastBody][short iconId]` | Chấm đỏ Hộ chiếu/NV ngày + Toast (`eventType == 1`) |
+| **`6`** | C→S | *(optional)* `[int capBits]` — BE tự bật `0x04` | Gửi khi vào sảnh `167` / đăng nhập |
+| **`6`** | S→C | `[byte ver=1][bool active][short floor][short timerRemainSec][short bossHpPct (-1 nếu thường)][byte modCount] × {[byte modId][short modParam]}[byte flags]` (`bit0=party`, `bit1=pause`, `bit2=bossFloor`, `bit3=cleared`) | HUD Tháp Vô Tận (F100 Boss timer `240s`) |
+
+*(Bit `0x08` / `sub 7` heartbeat và bit `0x10` `long` HP/MP/Dame **chưa bật trên BE** — FE chưa gửi/chưa dùng.)*
+
+### C3. Registry ID & Route Web đã chốt (Zero-Collision)
+
+| Loại | Dải ID / Route | Ghi chú |
+|---|---|---|
+| `item_template` | `1896–1898` (S5), `1901–1920` (BP/Retention), `1921–1929` (Chợ Đen/Pet 2.0), `1930–1932` (BT4), `1940–1959` (ĐTS), `1960` (Đá `+10`), `1964–1979` (Codex/Pity/WB/Trivia), `1980–1983` (Newbie/Mentor), `1984–1989` (VIP/GiftCode) | Tất cả `power_require` của ĐTS `1940–1954` đã clamp `2_000_000_000` (an toàn `int32`). |
+| `item_option_template` | `251–254` (Set THD), `255` (Afterimage), `39 / 172 / 188–190` (Pet 2.0 / Ascension) | Trần cứng `0..255`. |
+| `data_badges` | `#10–11, #20–24` (S6, eff `231–237`), `#25–27, #29` (PvP/Clan, eff `238,239,241,244`), `#28` (CS5, eff `245`), `#30–34` (Codex, eff `246,248,249,252,254`), `#35–36` (Newbie/Mentor, eff `250–251`), `#37–40` (VIP, eff `201,202,204,205`) | Hiển thị qua `msg 24 sub 2` sẵn có. |
+| `map_template` | `167, 169–173` (Tháp Vô Tận — đã có file đĩa), `186–188` (Bang Chiến — chưa có file đĩa, giữ commented trong Xmap) | `tile_map_data/{193,195,196}` đã đồng bộ. |
+| `BossID` | `-970..-979` (Tháp), `-980..-986` (Guild Boss), `-987` (War Guardian), `-988..-992` (World Boss Co-Op) | Không đụng `-960..-963` cũ. |
+| `task_main_template` | `36–46` (`task_sub_template 166–218`) | BE giữ mặc định `MAX_ACTIVE_MAIN_TASK = 35` (clamp `28..45`). |
+| Route Web mới (`web @ 7969433`) | `/ho-chieu.php`, `/retention.php`, `/bang-hoi.php`, `/radar-boss.php`, `/admin/api_bi.php` | Đều tự ẩn trên navbar khi cờ `FEATURE_* = false`. |
+
+### C4. Checklist Nghiệm Thu FE (Unity & J2ME)
+
+- [ ] Verify Unity & J2ME tự tải lại dữ liệu sạch với **`vsData=14, vsMap=6, vsItem=18`** (`0` crash `readPart`/`readItem`).
+- [ ] Verify hiển thị **Set Thần Hủy Diệt (`251–254`)**, không có hardcode option `> 255`.
+- [ ] Verify hợp thể **BT4 dùng `typeFusion == 11`** (giữ nguyên `10` cho Gogeta).
+- [ ] Cập nhật Xmap Sprint 5 (`195 ↔ 196` + fallback nhãn `"(Map 195)"`).
+- [ ] Viết `Mod/Cmd120ExtHandler.cs` trên Unity theo **đúng luồng đăng ký `sub 4/5/6`** ở mục C2; nối `P2ExpansionHooks` (Oxy HUD, BP/Quest badge + toast, Endless Tower HUD `240s`).
+- [ ] Giữ `capBits = 0` trên J2ME; xác nhận tương thích ngược khi `FEATURE_CMD120_EXT = false` và khi `= true`.
+- [ ] Build & smoke test Win64 / Android / iOS / J2ME (`0` exception trong `Player.log`) trước khi bật lần lượt từng cờ trên VPS.

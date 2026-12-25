@@ -1,20 +1,25 @@
 # 13 — Cẩm Nang Triển Khai FE (`origin/client-unity` & `origin/client-j2me`) — Sprints 6–9
 
-> **Phiên bản:** 25/12/2026 · **Base nhánh FE:** `origin/client-unity @ e4b0f75c3+` · `origin/client-j2me @ 6a6a2bf6b+`
-> **Khớp BE `main`:** `DataGame.java:31-35` (`vsData=13`, `vsMap=5`, `vsSkill=1`, `vsItem=17`, `vsRes=1`) · `src/npc_list/GokuSSJ.java` · `src/npc_list/Whis.java` · `src/server/Controller.java:695-715` · `src/server/ServerManager.java:303-379` · `src/server/Manager.java:244-288`
+> **Phiên bản:** 25/12/2026 (đã đồng bộ full rollout M1–M4) · **Base nhánh FE:** `origin/client-unity @ e4b0f75c3+` · `origin/client-j2me @ 6a6a2bf6b+`
+> **Khớp BE `main @ a74fd1d6f` & `web @ 7969433`:** `DataGame.java` (**`vsData=14`, `vsMap=6`, `vsSkill=1`, `vsItem=18`, `vsRes=1`**) · `ConstPlayer.HOP_THE_PORATA4 = 11` · `Whis.java:35` (`230`) · `src/server/Controller.java:700-733` · `src/server/ServerManager.java:404-556` · `src/server/Manager.java:244-288`
+> **Trạng thái Backend:** Phase 0 hotfixes (`ee0d9fd0c`), Sprint 6 (`072dbd954`), Sprint 7 (`41b548103`), Sprint 8–9 + Telemetry BI (`a74fd1d6f`) **đã merge đủ trên `origin/main`**. Toàn bộ **28 cờ mới `FEATURE_*` Sprint 6–9 mặc định `false`**; toàn bộ 6 SQL script đã nằm trong `scripts/`.
 > **Phạm vi:** Hướng dẫn copy-paste cho lập trình viên FE triển khai Sprints 6–9 mà không làm gãy tương thích ngược với Client cũ (`capBits = 0`). Mọi tài liệu gốc: [`00_MASTER_FEATURE_ROADMAP_2026.md`](00_MASTER_FEATURE_ROADMAP_2026.md), [`01_`](01_ENDGAME_CLAN_TOWER_PVP_SPEC.md), [`04_`](04_WEB_LIVEOPS_BATTLEPASS_PROTOCOL_SPEC.md), [`05_`](05_COMPETITIVE_RETENTION_AND_CODEX_SPEC.md), [`08_`](08_PROTOCOL_CMD120_LONG_ANTICHEAT_SPEC.md), [`FE_CLIENT_UNITY_PLAN.md`](../FE_CLIENT_UNITY_PLAN.md), [`FE_SYNC_SPRINT5_PLAN.md`](../FE_SYNC_SPRINT5_PLAN.md).
 
 ---
 
 ## 0. Điều Kiện Tiên Quyết & Trạng Thái Sẵn Có
 
-| Hạng mục | Unity `e4b0f75c3` | J2ME `6a6a2bf6b` | Ghi chú kiểm chứng |
+| Hạng mục | Unity `e4b0f75c3` | J2ME `6a6a2bf6b` | Ghi chú kiểm chứng (đồng bộ `main @ a74fd1d6f`) |
 |---|---|---|---|
-| `readUnsignedByte()` mob/npc/map | ✅ (`f21f3f3a6`) | ✅ (`6a6a2bf6b`) | Trần BE **`DataGame.java:220,224,234` = `<= 255`** (`writeByte`) |
+| `readUnsignedByte()` mob/npc/map | ✅ (`f21f3f3a6`) | ✅ (`6a6a2bf6b`) | Trần BE **`DataGame.java` = `<= 255`** (`writeByte`) |
 | `Option 255` Afterimage (`0/1/2/3`) | ✅ (`8a28795f0+`) | Không (skip để tiết kiệm RAM) | Tự hoạt động ngay trên `1896–1897` & cải trang rơi Boss |
 | `Option 72 == 10` viền phát sáng `+10` | ✅ (`120d7d326`) | Màu mặc định | Đá `+10` = item `1960` (`FEATURE_UPGRADE_PLUS_10`) |
-| `data_badges` `msg 24 sub 2` | ✅ (`1bb63428b`) | ✅ cơ bản | **BE cần sửa `Whis.java:35`: `217 → 230`** |
-| `P2ExpansionHooks` (Oxy local, `bodyScale=0.72` map `194–200`, arrow) | ✅ (`aa96a04b2`, `f21f3f3a6`) | Không | Sprints 6–9 nối sync server qua `cmd 120 sub 4` |
+| `data_badges` `msg 24 sub 2` | ✅ (`1bb63428b`) | ✅ cơ bản | ✅ **BE ĐÃ vá `Whis.java:35`: `217 → 230` (`ee0d9fd0c`)** |
+| `tile_map_data/{193,195,196}` trên `New/` | ✅ | ✅ | ✅ **BE ĐÃ đồng bộ SHA-256 trùng khớp (`ee0d9fd0c`)** |
+| `Set Thần Hủy Diệt` (`opt 251–254`) | Cần kiểm thử hiển thị | Cần kiểm thử hiển thị | ✅ **BE live (`fe60c5e3f`); trần cứng `0..255` (KHÔNG dùng `256–259`)** |
+| Porata 4 (`HOP_THE_PORATA4`) | **Phải dùng `11`** | **Phải dùng `11`** | ✅ **BE chốt `ConstPlayer.HOP_THE_PORATA4 = 11` (`10` là `HOP_THE_GOGETA`!)** |
+| `DataGame` version bump (`14 / 6 / 18`) | Kiểm tra auto-reload RMS | Kiểm tra auto-reload RMS | ✅ **BE đã bump `vsData=14, vsMap=6, vsItem=18` (`a74fd1d6f`)** |
+| `P2ExpansionHooks` (Oxy local, `bodyScale=0.72` map `194–200`, arrow) | ✅ (`aa96a04b2`, `f21f3f3a6`) | Không | Sprints 6–9 nối sync server qua `cmd 120 sub 4` (BE đã LIVE sau cờ `FEATURE_CMD120_EXT=false`) |
 | Xmap `193 / 197 / 200` (`e4b0f75c3`) | ✅ (`minCap=256`) | N/A | Cần bổ sung **`195 ↔ 196`**, **`167, 169–173`**, **`186–188`** |
 | Bug Map `143` double-escape | BE đã vá | BE đã vá | Đã sửa tại `fix_maps_166_and_npc_positions.sql` & `nro_dev_latest.sql` |
 
@@ -44,7 +49,7 @@ Code BE khởi tạo 6 mục cố định (`0..5`), rồi nối động:
 | **`2`** | `Top 100` | `Manager.Topwhis` | Giữ nguyên | — |
 | **`3`** | `[LV:x]` | Gọi Boss Whis luyện tập | Giữ nguyên | — |
 | **`4`** | `Mở giới hạn\n110-120 tỷ` | Submenu `7` | Giữ nguyên | Whis LV `20/30` |
-| **`5`** | `Danh hiệu\nNgục Tù` | Submenu `8` | Giữ nguyên | **`FALLBACK_EFFECT_KE_PHA_NGUC_TU=217` (`Whis.java:35`)** → BE phải đổi `230` |
+| **`5`** | `Danh hiệu\nNgục Tù` | Submenu `8` | Giữ nguyên | ✅ **`FALLBACK_EFFECT_KE_PHA_NGUC_TU = 230` (đã sửa ở `ee0d9fd0c`)** |
 | **`6`** | *(Động)* | `Vũ Trụ 6\n(Map 193)` → Map **`193`** | **`Địa Ngục\n(Map 195)` → Map `195`** *(dịch từ `7→6`!)* | `power >= 15B` (trừ Admin) |
 | **`7`** | *(Động)* | **`Địa Ngục\n(Map 195)` → Map `195`** | *(không tồn tại)* | `power >= 15B` (trừ Admin) |
 
@@ -54,7 +59,7 @@ Code BE khởi tạo 6 mục cố định (`0..5`), rồi nối động:
 
 > [!NOTE]
 > **Trạng thái Map `195–196`, `167/169–173`, `186–188` trên đĩa hiện tại:**
-> - **`195, 196`**: Đã có waypoint thật trong `scripts/sprint5_expansion_all.sql:55-56` (`195` wp `0` → `154`, wp `1` → `196`; `196` wp `0` → `195`). **BE còn thiếu** bản copy `data/map/tile_map_data/{193,195,196}` sang `New/data/map/tile_map_data/`.
+> - **`195, 196`**: Đã có waypoint thật trong `scripts/sprint5_expansion_all.sql:55-56` (`195` wp `0` → `154`, wp `1` → `196`; `196` wp `0` → `195`). **BE ĐÃ copy đủ `data/map/tile_map_data/{193,195,196}` sang `New/data/map/tile_map_data/` (`ee0d9fd0c`, SHA-256 match).**
 > - **`167, 169–173`** (Endless Tower): Đã có đủ cả `data/map/tile_map_data/*`, `New/data/map/tile_map_data/*`, và `data/map/item_bg_map_data/*`. **Chưa nối NPC menu trong `Whis.java`** (draft SQL Sprint 6).
 > - **`186–188`** (Clan War 3 Lãnh Địa): **CHƯA có `tile_map_data` / `item_bg_map_data` trên đĩa** (`draft_sprint7_clanwar_codex.sql:12-13`). Giữ dạng commented cho đến khi BE nạp map & menu NPC.
 
@@ -131,17 +136,21 @@ Bang Chiến|Clan War
 
 | `sub` | Hướng | `capBits` | Payload sau `[byte sub]` *(sub 4–7 bắt đầu bằng `[byte schemaVer=1]`)* |
 |:---:|:---:|:---:|---|
-| **`1`** | C→S | — | *(optional)* `[int capBits]` — Client cũ gửi 0 byte phụ → BE mặc định `0` |
+| **`1`** | C→S | — | *(không đọc thêm byte)* — BE gọi `sendDynamicConfig(_session)` (giữ nguyên tương thích ngược) |
 | **`1`** | S→C | — | `[UTF linkWeb][bool isAdmin]` *(bất biến)* |
 | **`2`** | C→S | — | `[UTF newUrl]` *(admin-only, max 200 chars)* |
 | **`3`** | C→S / S→C | — | S→C: `[short count<=100] × {[UTF bossName][UTF mapName][short mapId][byte zoneId (-1 nếu !isAdmin)]}` |
+| **`4`** | C→S | `0x01` (`bit0`) | *(LIVE BE `Controller.java:721-731` + `ServerManager.java:404`, sau `FEATURE_CMD120_EXT`)* *(optional)* `[int capBits]` — BE tự bật bit `0x01` và trả snapshot Oxy ngay |
 | **`4`** | S→C | `0x01` (`bit0`) | `[byte ver=1][bool active][byte oxyPct 0..100][int buffTtlSec][byte flags]` *(f0=safe `y<=384`, f1=ngạt, f2=buff `1898`)* |
+| **`5`** | C→S | `0x02` (`bit1`) | *(LIVE BE `ServerManager.java:436`)* *(optional)* `[int capBits]` — BE tự bật bit `0x02` và trả snapshot BP/Quest ngay |
 | **`5`** | S→C | `0x02` (`bit1`) | `[byte ver=1][byte eventType (0=snap,1=toast,2=badge)][short claimableTotal][short bpUnclaimed][short dailyUnclaimed][short bpLevel][int bpXp][int bpXpNext][bool vipActive][UTF title][UTF body][short iconId]` |
+| **`6`** | C→S | `0x04` (`bit2`) | *(LIVE BE `ServerManager.java:452`)* *(optional)* `[int capBits]` — BE tự bật bit `0x04` và trả snapshot Tower ngay |
 | **`6`** | S→C | `0x04` (`bit2`) | `[byte ver=1][bool active][short floor 1..100][short timerRemainSec][short bossHpPct (-1 nếu không boss)][byte modCount] × {[byte modId][short modParam]}[byte flags]` *(f0=party, f1=pause, f2=bossFloor, f3=cleared)* |
-| **`7`** | S→C | `0x08` (`bit3`) | `[byte ver=1][int seq][long serverTsMs][int nonce][byte reqFlags]` *(req0=digest, req1=speedProbe)* |
-| **`7`** | C→S | `0x08` (`bit3`) | `[byte ver=1][int seq][long clientTsMs][int clientVersion][byte platform (0=win64,1=and,2=ios,3=j2me)][UTF clientHashShort<=64][int activeModFlags][byte[16] hmacTag]` |
+| **`7`** | S→C / C→S | `0x08` (`bit3`) | *(DỰ PHÒNG — BE chưa wire handler `sub 7`, hiện bị `default`/bỏ qua an toàn)* S→C: `[byte ver=1][int seq][long serverTsMs][int nonce][byte reqFlags]` |
 
-> **Bit `0x10` (`bit4`):** Dự phòng cho Option B (`long` HP/MP/Dame wire). **Sprints 6–8 giữ Option A (`int`-safe `<= 2.05B`) — KHÔNG bật `0x10`!**
+> **QUAN TRỌNG — Khớp BE thật (`Controller.java:700-733` & `ServerManager.java:404-465`):**
+> `sub 1` **KHÔNG** đọc `capBits`! Để đăng ký nhận `sub 4/5/6` trên bản BE hiện tại (`a74fd1d6f`), Client gửi trực tiếp **`[byte 4|5|6]`** (kèm optional **`[int capBits]`**). BE sẽ tự OR thêm bit tương ứng (`0x01`/`0x02`/`0x04`) và gửi ngay snapshot đầu tiên. Toàn bộ `sub 4–6` bị chặn bởi `EventManager.FEATURE_CMD120_EXT` (mặc định `false`) + `CommandRateLimiter`.
+> **Bit `0x10` (`bit4`):** Dự phòng cho Option B (`long` HP/MP/Dame wire). **Sprints 6–9 giữ Option A (`int`-safe `<= 2.05B`) — KHÔNG bật `0x10`!**
 > **Đảm bảo tương thích ngược TCP:** `MessageSendCollect.readMessage` (`L29-46`) luôn nạp trọn `size` byte của frame `cmd 120` vào buffer riêng trước khi gọi handler. Tuy vậy, vẫn **bắt buộc** bọc `try/catch` từng `sub`, kiểm tra `schemaVer > 1` để bỏ qua phần mở rộng tương lai, và gọi `msg.cleanup()` trong `finally`.
 
 ### 2.2 Unity C# Skeleton (`Mod/Cmd120ExtHandler.cs` — gọi từ `Controller.cs` `case 120`)
@@ -183,7 +192,7 @@ public static class Cmd120ExtHandler
             _clientHashShort = buildDigestShort.Length > 64 ? buildDigestShort.Substring(0, 64) : buildDigestShort;
     }
 
-    // --- C->S: sub 1 opt-in negotiation ---
+    // --- C->S: sub 1 giu nguyen; dang ky sub 4/5/6 bang cach gui thang sub + capBits (khop Controller.java:700-733) ---
     public static void SendConfigRequest()
     {
         Message msg = null;
@@ -191,6 +200,19 @@ public static class Cmd120ExtHandler
         {
             msg = new Message(120);
             msg.writer().writeByte(1);
+            Session_ME.gI().sendMessage(msg);
+        }
+        catch (Exception) { }
+        finally { msg?.cleanup(); }
+    }
+
+    public static void SendExtSubscribe(byte sub) // sub = 4 (Oxy), 5 (BP/Quest), 6 (Tower)
+    {
+        Message msg = null;
+        try
+        {
+            msg = new Message(120);
+            msg.writer().writeByte(sub);
             msg.writer().writeInt(CLIENT_CAP_BITS);
             Session_ME.gI().sendMessage(msg);
         }
