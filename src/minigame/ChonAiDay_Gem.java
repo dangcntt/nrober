@@ -2,7 +2,9 @@ package minigame;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import player.Player;
 import services.ChatGlobalService;
@@ -55,15 +57,29 @@ public class ChonAiDay_Gem implements Runnable {
         while (true) {
             try {
                 if ((lastTimeEnd - System.currentTimeMillis()) / 1000 <= 0) {
-                    List<Player> normarSnap;
-                    List<Player> vipSnap;
+                    Map<Player, Integer> normarBets = new LinkedHashMap<>();
+                    Map<Player, Integer> vipBets = new LinkedHashMap<>();
                     int gemNormarSnap;
                     int gemVipSnap;
                     synchronized (this) {
                         gemNormarSnap = gemNormar;
                         gemVipSnap = gemVip;
-                        normarSnap = new ArrayList<>(PlayersNormar);
-                        vipSnap = new ArrayList<>(PlayersVIP);
+                        for (Player p : PlayersNormar) {
+                            if (p != null) {
+                                if (p.gemNormar > 0) {
+                                    normarBets.put(p, p.gemNormar);
+                                }
+                                p.gemNormar = 0;
+                            }
+                        }
+                        for (Player p : PlayersVIP) {
+                            if (p != null) {
+                                if (p.gemVIP > 0) {
+                                    vipBets.put(p, p.gemVIP);
+                                }
+                                p.gemVIP = 0;
+                            }
+                        }
                         PlayersNormar.clear();
                         PlayersVIP.clear();
                         gemNormar = 0;
@@ -71,18 +87,20 @@ public class ChonAiDay_Gem implements Runnable {
                         lastTimeEnd = System.currentTimeMillis() + TIME_CHONAIDAY;
                     }
 
-                    List<Player> listN = new ArrayList<>();
+                    List<Map.Entry<Player, Integer>> listN = new ArrayList<>();
                     if (gemNormarSnap > 0) {
-                        normarSnap.stream().filter(p -> p != null && p.gemNormar > 0)
-                                .sorted(Comparator.comparing(p -> Math.ceil(((double) p.gemNormar / gemNormarSnap) * 100), Comparator.reverseOrder()))
+                        normarBets.entrySet().stream()
+                                .filter(e -> e.getKey() != null && e.getValue() > 0)
+                                .sorted(Comparator.comparing(e -> Math.ceil(((double) e.getValue() / gemNormarSnap) * 100), Comparator.reverseOrder()))
                                 .forEach(listN::add);
                     }
 
                     if (!listN.isEmpty()) {
                         if (listN.size() == 1) {
-                            Player pl = listN.get(0);
+                            Map.Entry<Player, Integer> winner = listN.get(0);
+                            Player pl = winner.getKey();
                             if (pl != null && pl.inventory != null) {
-                                long refund = (long) pl.gemNormar * 90L / 100L;
+                                long refund = (long) winner.getValue() * 90L / 100L;
                                 int credited;
                                 synchronized (pl.inventory) {
                                     long newGem = (long) pl.inventory.gem + refund;
@@ -95,7 +113,7 @@ public class ChonAiDay_Gem implements Runnable {
                             }
                         } else {
                             int numWinners = Math.min(listN.size(), 5);
-                            Player pl = listN.get(Util.nextInt(0, numWinners - 1));
+                            Player pl = listN.get(Util.nextInt(0, numWinners - 1)).getKey();
                             if (pl != null && pl.inventory != null) {
                                 String chatMessage = pl.name + " đã chiến thắng Chọn ai đây giải thường";
                                 long gemReward = (long) gemNormarSnap * 80L / 100L;
@@ -115,16 +133,18 @@ public class ChonAiDay_Gem implements Runnable {
 
                     listN.clear();
                     if (gemVipSnap > 0) {
-                        vipSnap.stream().filter(p -> p != null && p.gemVIP > 0)
-                                .sorted(Comparator.comparing(p -> Math.ceil(((double) p.gemVIP / gemVipSnap) * 100), Comparator.reverseOrder()))
+                        vipBets.entrySet().stream()
+                                .filter(e -> e.getKey() != null && e.getValue() > 0)
+                                .sorted(Comparator.comparing(e -> Math.ceil(((double) e.getValue() / gemVipSnap) * 100), Comparator.reverseOrder()))
                                 .forEach(listN::add);
                     }
 
                     if (!listN.isEmpty()) {
                         if (listN.size() == 1) {
-                            Player pl = listN.get(0);
+                            Map.Entry<Player, Integer> winner = listN.get(0);
+                            Player pl = winner.getKey();
                             if (pl != null && pl.inventory != null) {
-                                long refund = (long) pl.gemVIP * 90L / 100L;
+                                long refund = (long) winner.getValue() * 90L / 100L;
                                 int credited;
                                 synchronized (pl.inventory) {
                                     long newGem = (long) pl.inventory.gem + refund;
@@ -137,7 +157,7 @@ public class ChonAiDay_Gem implements Runnable {
                             }
                         } else {
                             int numWinners = Math.min(listN.size(), 5);
-                            Player pl = listN.get(Util.nextInt(0, numWinners - 1));
+                            Player pl = listN.get(Util.nextInt(0, numWinners - 1)).getKey();
                             if (pl != null && pl.inventory != null) {
                                 String chatMessage = pl.name + " đã chiến thắng Chọn Ai Đây ngọc xanh giải VIP";
                                 long gemReward = (long) gemVipSnap * 90L / 100L;
@@ -154,26 +174,11 @@ public class ChonAiDay_Gem implements Runnable {
                             }
                         }
                     }
-
-                    resetPlayers(normarSnap, vipSnap);
                 }
 
                 Thread.sleep(1000);
             } catch (Exception e) {
                 e.printStackTrace();
-            }
-        }
-    }
-
-    private void resetPlayers(List<Player> normarPlayers, List<Player> vipPlayers) {
-        for (Player player : normarPlayers) {
-            if (player != null) {
-                player.gemNormar = 0;
-            }
-        }
-        for (Player player : vipPlayers) {
-            if (player != null) {
-                player.gemVIP = 0;
             }
         }
     }

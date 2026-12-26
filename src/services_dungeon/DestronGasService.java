@@ -51,35 +51,37 @@ public class DestronGasService {
                 if (clan.members.size() < DestronGas.N_PLAYER_CLAN) {
                     return;
                 }
-                if (player.clan.KhiGasHuyDiet == null) {
-                    if (level >= 1 && level <= 110) {
-                        if (clan.isLeader(player)) {
-                            DestronGas khiGasHuyDiet = null;
-                            for (DestronGas kghd : this.khiGasHuyDiets) {
-                                if (!kghd.isOpened) {
-                                    khiGasHuyDiet = kghd;
-                                    break;
-                                }
-                            }
-                            if (khiGasHuyDiet != null) {
-                                if (Util.isAfterMidnight(player.clan.lastTimeOpenKhiGasHuyDiet)) {
-                                    player.clan.timesPerDayKGHD = 1;
-                                } else {
-                                    player.clan.timesPerDayKGHD++;
-                                    if (player.clan.timesPerDayKGHD > 3) {
-                                        Service.gI().sendThongBao(player, "Hãy chờ đến ngày mai");
-                                        return;
+                synchronized (clan) {
+                    if (clan.KhiGasHuyDiet == null) {
+                        if (level >= 1 && level <= 110) {
+                            if (clan.isLeader(player)) {
+                                DestronGas khiGasHuyDiet = null;
+                                for (DestronGas kghd : this.khiGasHuyDiets) {
+                                    if (!kghd.isOpened) {
+                                        khiGasHuyDiet = kghd;
+                                        break;
                                     }
                                 }
-                                khiGasHuyDiet.openKhiGasHuyDiet(player, player.clan, level);
-                            } else {
-                                Service.gI().sendThongBao(player, "Destron Gas đã đầy, hãy quay lại sau 30 phút");
-                                return;
+                                if (khiGasHuyDiet != null) {
+                                    if (Util.isAfterMidnight(clan.lastTimeOpenKhiGasHuyDiet)) {
+                                        clan.timesPerDayKGHD = 1;
+                                    } else {
+                                        if (clan.timesPerDayKGHD >= 3) {
+                                            Service.gI().sendThongBao(player, "Hãy chờ đến ngày mai");
+                                            return;
+                                        }
+                                        clan.timesPerDayKGHD++;
+                                    }
+                                    khiGasHuyDiet.openKhiGasHuyDiet(player, clan, level);
+                                } else {
+                                    Service.gI().sendThongBao(player, "Destron Gas đã đầy, hãy quay lại sau 30 phút");
+                                    return;
+                                }
                             }
+                        } else {
+                            Service.gI().sendThongBao(player, "Không thể thực hiện");
+                            return;
                         }
-                    } else {
-                        Service.gI().sendThongBao(player, "Không thể thực hiện");
-                        return;
                     }
                 }
                 if (player.clan.KhiGasHuyDiet != null && !player.idMark.isGoToKGHD()) {

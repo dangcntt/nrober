@@ -328,17 +328,31 @@ public class LyTieuNuong extends Npc {
 
     private void xửLýThuong1TrieuVang(Player player) {
         try {
-            String time = ((ChonAiDay_Gold.gI().lastTimeEnd - System.currentTimeMillis()) / 1000) + " giây";
-            if (((ChonAiDay_Gold.gI().lastTimeEnd - System.currentTimeMillis()) / 1000) < 0) {
-                ChonAiDay_Gold.gI().lastTimeEnd = System.currentTimeMillis() + 300000;
+            if (player == null || player.inventory == null) {
+                return;
             }
-            if (player.inventory.gold >= 1_000_000) {
-                player.inventory.gold -= 1_000_000;
+            boolean placed = false;
+            String menuText = null;
+            synchronized (ChonAiDay_Gold.gI()) {
+                long remain = (ChonAiDay_Gold.gI().lastTimeEnd - System.currentTimeMillis()) / 1000;
+                if (remain < 0) {
+                    ChonAiDay_Gold.gI().lastTimeEnd = System.currentTimeMillis() + 300000;
+                }
+                String time = remain + " giây";
+                synchronized (player.inventory) {
+                    if (player.inventory.gold >= 1_000_000) {
+                        player.inventory.gold -= 1_000_000;
+                        player.goldNormar += 1_000_000;
+                        ChonAiDay_Gold.gI().goldNormar += 1_000_000;
+                        ChonAiDay_Gold.gI().addPlayerNormar(player);
+                        menuText = "Tổng giải thường: " + Util.numberToMoney(ChonAiDay_Gold.gI().goldNormar) + " vàng, cơ hội trúng của bạn là: " + player.percentGold(0) + "%\nTổng giải VIP: " + Util.numberToMoney(ChonAiDay_Gold.gI().goldVip) + " vàng, cơ hội trúng của bạn là: " + player.percentGold(1) + "%\n Thời gian còn lại: " + time;
+                        placed = true;
+                    }
+                }
+            }
+            if (placed) {
                 Service.gI().sendMoney(player);
-                player.goldNormar += 1_000_000;
-                ChonAiDay_Gold.gI().goldNormar += 1_000_000;
-                ChonAiDay_Gold.gI().addPlayerNormar(player);
-                createOtherMenu(player, ConstNpc.CHON_AI_DAY_VANG, "Tổng giải thường: " + Util.numberToMoney(ChonAiDay_Gold.gI().goldNormar) + " vàng, cơ hội trúng của bạn là: " + player.percentGold(0) + "%\nTổng giải VIP: " + Util.numberToMoney(ChonAiDay_Gold.gI().goldVip) + " vàng, cơ hội trúng của bạn là: " + player.percentGold(1) + "%\n Thời gian còn lại: " + time, "Cập nhật", "Thường\n1 triệu\nvàng", "VIP\n10 triệu\nvàng", "Đóng");
+                createOtherMenu(player, ConstNpc.CHON_AI_DAY_VANG, menuText, "Cập nhật", "Thường\n1 triệu\nvàng", "VIP\n10 triệu\nvàng", "Đóng");
             } else {
                 Service.gI().sendThongBao(player, "Bạn không đủ vàng");
             }
@@ -348,17 +362,31 @@ public class LyTieuNuong extends Npc {
 
     private void xửLýVIP10TrieuVang(Player player) {
         try {
-            String time = ((ChonAiDay_Gold.gI().lastTimeEnd - System.currentTimeMillis()) / 1000) + " giây";
-            if (((ChonAiDay_Gold.gI().lastTimeEnd - System.currentTimeMillis()) / 1000) < 0) {
-                ChonAiDay_Gold.gI().lastTimeEnd = System.currentTimeMillis() + 300000;
+            if (player == null || player.inventory == null) {
+                return;
             }
-            if (player.inventory.gold >= 10_000_000) {
-                player.inventory.gold -= 10_000_000;
+            boolean placed = false;
+            String menuText = null;
+            synchronized (ChonAiDay_Gold.gI()) {
+                long remain = (ChonAiDay_Gold.gI().lastTimeEnd - System.currentTimeMillis()) / 1000;
+                if (remain < 0) {
+                    ChonAiDay_Gold.gI().lastTimeEnd = System.currentTimeMillis() + 300000;
+                }
+                String time = remain + " giây";
+                synchronized (player.inventory) {
+                    if (player.inventory.gold >= 10_000_000) {
+                        player.inventory.gold -= 10_000_000;
+                        player.goldVIP += 10_000_000;
+                        ChonAiDay_Gold.gI().goldVip += 10_000_000;
+                        ChonAiDay_Gold.gI().addPlayerVIP(player);
+                        menuText = "Tổng giải thường: " + Util.numberToMoney(ChonAiDay_Gold.gI().goldNormar) + " vàng, cơ hội trúng của bạn là: " + player.percentGold(0) + "%\nTổng giải VIP: " + Util.numberToMoney(ChonAiDay_Gold.gI().goldVip) + " vàng, cơ hội trúng của bạn là: " + player.percentGold(1) + "%\n Thời gian còn lại: " + time;
+                        placed = true;
+                    }
+                }
+            }
+            if (placed) {
                 Service.gI().sendMoney(player);
-                player.goldVIP += 10_000_000;
-                ChonAiDay_Gold.gI().goldVip += 10_000_000;
-                ChonAiDay_Gold.gI().addPlayerVIP(player);
-                createOtherMenu(player, ConstNpc.CHON_AI_DAY_VANG, "Tổng giải thường: " + Util.numberToMoney(ChonAiDay_Gold.gI().goldNormar) + " vàng, cơ hội trúng của bạn là: " + player.percentGold(0) + "%\nTổng giải VIP: " + Util.numberToMoney(ChonAiDay_Gold.gI().goldVip) + " vàng, cơ hội trúng của bạn là: " + player.percentGold(1) + "%\n Thời gian còn lại: " + time, "Cập nhật", "Thường\n1 triệu\nvàng", "VIP\n10 triệu\nvàng", "Đóng");
+                createOtherMenu(player, ConstNpc.CHON_AI_DAY_VANG, menuText, "Cập nhật", "Thường\n1 triệu\nvàng", "VIP\n10 triệu\nvàng", "Đóng");
             } else {
                 Service.gI().sendThongBao(player, "Bạn không đủ vàng");
             }
@@ -368,17 +396,31 @@ public class LyTieuNuong extends Npc {
 
     private void xửLýThuong10NgocXanh(Player player) {
         try {
-            String time = ((ChonAiDay_Gem.gI().lastTimeEnd - System.currentTimeMillis()) / 1000) + " giây";
-            if (((ChonAiDay_Gem.gI().lastTimeEnd - System.currentTimeMillis()) / 1000) < 0) {
-                ChonAiDay_Gem.gI().lastTimeEnd = System.currentTimeMillis() + 300000;
+            if (player == null || player.inventory == null) {
+                return;
             }
-            if (player.inventory.gem >= 10) {
-                player.inventory.gem -= 10;
+            boolean placed = false;
+            String menuText = null;
+            synchronized (ChonAiDay_Gem.gI()) {
+                long remain = (ChonAiDay_Gem.gI().lastTimeEnd - System.currentTimeMillis()) / 1000;
+                if (remain < 0) {
+                    ChonAiDay_Gem.gI().lastTimeEnd = System.currentTimeMillis() + 300000;
+                }
+                String time = remain + " giây";
+                synchronized (player.inventory) {
+                    if (player.inventory.gem >= 10) {
+                        player.inventory.gem -= 10;
+                        player.gemNormar += 10;
+                        ChonAiDay_Gem.gI().gemNormar += 10;
+                        ChonAiDay_Gem.gI().addPlayerNormar(player);
+                        menuText = "Tổng giải thường: " + Util.numberToMoney(ChonAiDay_Gem.gI().gemNormar) + " hồng ngọc, cơ hội trúng của bạn là: " + player.percentGem(0) + "%\nTổng giải VIP: " + Util.numberToMoney(ChonAiDay_Gem.gI().gemVip) + " hồng ngọc, cơ hội trúng của bạn là: " + player.percentGem(1) + "%\n Thời gian còn lại: " + time;
+                        placed = true;
+                    }
+                }
+            }
+            if (placed) {
                 Service.gI().sendMoney(player);
-                player.gemNormar += 10;
-                ChonAiDay_Gem.gI().gemNormar += 10;
-                ChonAiDay_Gem.gI().addPlayerNormar(player);
-                createOtherMenu(player, ConstNpc.CHON_AI_DAY_NGOC, "Tổng giải thường: " + Util.numberToMoney(ChonAiDay_Gem.gI().gemNormar) + " hồng ngọc, cơ hội trúng của bạn là: " + player.percentGem(0) + "%\nTổng giải VIP: " + Util.numberToMoney(ChonAiDay_Gem.gI().gemVip) + " hồng ngọc, cơ hội trúng của bạn là: " + player.percentGem(1) + "%\n Thời gian còn lại: " + time, "Cập nhật", "Thường\n10 ngọc\nxanh", "VIP\n100 ngọc\nxanh", "Đóng");
+                createOtherMenu(player, ConstNpc.CHON_AI_DAY_NGOC, menuText, "Cập nhật", "Thường\n10 ngọc\nxanh", "VIP\n100 ngọc\nxanh", "Đóng");
             } else {
                 Service.gI().sendThongBao(player, "Bạn không đủ ngọc xanh");
             }
@@ -388,17 +430,31 @@ public class LyTieuNuong extends Npc {
 
     private void xửLýVIP100NgocXanh(Player player) {
         try {
-            String time = ((ChonAiDay_Gem.gI().lastTimeEnd - System.currentTimeMillis()) / 1000) + " giây";
-            if (((ChonAiDay_Gem.gI().lastTimeEnd - System.currentTimeMillis()) / 1000) < 0) {
-                ChonAiDay_Gem.gI().lastTimeEnd = System.currentTimeMillis() + 300000;
+            if (player == null || player.inventory == null) {
+                return;
             }
-            if (player.inventory.gem >= 100) {
-                player.inventory.gem -= 100;
+            boolean placed = false;
+            String menuText = null;
+            synchronized (ChonAiDay_Gem.gI()) {
+                long remain = (ChonAiDay_Gem.gI().lastTimeEnd - System.currentTimeMillis()) / 1000;
+                if (remain < 0) {
+                    ChonAiDay_Gem.gI().lastTimeEnd = System.currentTimeMillis() + 300000;
+                }
+                String time = remain + " giây";
+                synchronized (player.inventory) {
+                    if (player.inventory.gem >= 100) {
+                        player.inventory.gem -= 100;
+                        player.gemVIP += 100;
+                        ChonAiDay_Gem.gI().gemVip += 100;
+                        ChonAiDay_Gem.gI().addPlayerVIP(player);
+                        menuText = "Tổng giải thường: " + Util.numberToMoney(ChonAiDay_Gem.gI().gemNormar) + " hồng ngọc, cơ hội trúng của bạn là: " + player.percentGem(0) + "%\nTổng giải VIP: " + Util.numberToMoney(ChonAiDay_Gem.gI().gemVip) + " hồng ngọc, cơ hội trúng của bạn là: " + player.percentGem(1) + "%\n Thời gian còn lại: " + time;
+                        placed = true;
+                    }
+                }
+            }
+            if (placed) {
                 Service.gI().sendMoney(player);
-                player.gemVIP += 100;
-                ChonAiDay_Gem.gI().gemVip += 100;
-                ChonAiDay_Gem.gI().addPlayerVIP(player);
-                createOtherMenu(player, ConstNpc.CHON_AI_DAY_NGOC, "Tổng giải thường: " + Util.numberToMoney(ChonAiDay_Gem.gI().gemNormar) + " hồng ngọc, cơ hội trúng của bạn là: " + player.percentGem(0) + "%\nTổng giải VIP: " + Util.numberToMoney(ChonAiDay_Gem.gI().gemVip) + " hồng ngọc, cơ hội trúng của bạn là: " + player.percentGem(1) + "%\n Thời gian còn lại: " + time, "Cập nhật", "Thường\n10 ngọc\nxanh", "VIP\n100 ngọc\nxanh", "Đóng");
+                createOtherMenu(player, ConstNpc.CHON_AI_DAY_NGOC, menuText, "Cập nhật", "Thường\n10 ngọc\nxanh", "VIP\n100 ngọc\nxanh", "Đóng");
             } else {
                 Service.gI().sendThongBao(player, "Bạn không đủ ngọc xanh");
             }

@@ -8,6 +8,7 @@ import java.sql.ResultSet;
 import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -140,6 +141,7 @@ public class WorldBossCoopService {
     private volatile int shieldHitsPerPhase = MIN_SHIELD_HITS;
     private volatile long startedAtMs = 0L;
     private volatile long lastHitPlayerId = -1L;
+    private volatile LocalDate lastScheduledRunDate = null;
 
     private final ConcurrentHashMap<Long, DamageEntry> contributions = new ConcurrentHashMap<>();
     private final ScheduledExecutorService scheduler;
@@ -258,6 +260,11 @@ public class WorldBossCoopService {
         if (active.get()) {
             return false;
         }
+        LocalDate todayVn = LocalDate.now(TimeUtil.VIETNAM_ZONE);
+        boolean inScheduledWindow = isScheduledWindowNow();
+        if (inScheduledWindow && todayVn.equals(lastScheduledRunDate)) {
+            return false;
+        }
         int online = onlinePlayersOverride > 0
                 ? onlinePlayersOverride
                 : (Client.gI() != null && Client.gI().getPlayers() != null ? Client.gI().getPlayers().size() : MIN_EFFECTIVE_PLAYERS);
@@ -288,6 +295,9 @@ public class WorldBossCoopService {
 
         long runId = insertRunRecord(boss, mapId, this.startOnlinePlayers, bars, poolHp);
         this.currentRunId.set(runId);
+        if (inScheduledWindow) {
+            this.lastScheduledRunDate = todayVn;
+        }
         this.active.set(true);
 
         int spawnedZones = spawnWorldBossEntities(boss, mapId, zones);
@@ -359,17 +369,29 @@ public class WorldBossCoopService {
         long dmg = Math.min(RAW_DAMAGE_CAP, Math.max(1L, (long) afterDef));
 
         // Step 2: Khiên phase toàn cục (9 khiên tại 90..10% HP)
-        if (shieldHitsRemaining.get() > 0) {
+        int breakHits = hasThd5p ? 2 : 1;
+        boolean shieldWasActive = false;
+        boolean brokeShield = false;
+        while (true) {
+            int prev = shieldHitsRemaining.get();
+            if (prev <= 0) {
+                break;
+            }
+            int next = Math.max(0, prev - breakHits);
+            if (shieldHitsRemaining.compareAndSet(prev, next)) {
+                shieldWasActive = true;
+                brokeShield = (prev > 0 && next <= 0);
+                break;
+            }
+        }
+        if (shieldWasActive) {
             long shielded = Math.max(1L, (long) (dmg * SHIELD_DAMAGE_MULT));
             if (hasThd5p && dmg > shielded) {
                 dmg = shielded + (dmg - shielded) / 2L;
             } else {
                 dmg = shielded;
             }
-            int breakHits = hasThd5p ? 2 : 1;
-            int left = shieldHitsRemaining.addAndGet(-breakHits);
-            if (left <= 0) {
-                shieldHitsRemaining.set(0);
+            if (brokeShield) {
                 ServerNotify.gI().notify("[ĐẠI CHIẾN LIÊN KHU] Toàn server đã PHÁ VỠ KHIÊN năng lượng của " + boss.name + "!");
             }
         }
@@ -463,7 +485,7 @@ public class WorldBossCoopService {
                 return;
             }
             if (!active.get()) {
-                if (isScheduledWindowNow()) {
+                if (isScheduledWindowNow() && !LocalDate.now(TimeUtil.VIETNAM_ZONE).equals(lastScheduledRunDate)) {
                     startEvent(0);
                 }
                 return;

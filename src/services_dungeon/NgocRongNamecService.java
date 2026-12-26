@@ -29,7 +29,7 @@ public class NgocRongNamecService implements Runnable {
 
     private static NgocRongNamecService instance;
 
-    public static NgocRongNamecService gI() {
+    public static synchronized NgocRongNamecService gI() {
         if (instance == null) {
             instance = new NgocRongNamecService();
             if (event.EventManager.NGOC_RONG_NAMEC) {
@@ -209,12 +209,22 @@ public class NgocRongNamecService implements Runnable {
     }
 
     public void teleportToNrNamec(Player p) {
-        if (p.idNRNM != -1) {
+        if (p == null || p.idNRNM != -1) {
+            return;
+        }
+        if (p.idGo < 0 || p.idGo >= mapNrNamec.length || p.idGo >= zoneNrNamec.length || p.idGo >= idpNrNamec.length) {
             return;
         }
         int idMAP = mapNrNamec[p.idGo];
         int idZone = zoneNrNamec[p.idGo];
-        Zone z = Manager.MAPS.get(idMAP).zones.get(idZone);
+        if (idMAP < 0 || idMAP >= Manager.MAPS.size()) {
+            return;
+        }
+        map.Map map = Manager.MAPS.get(idMAP);
+        if (map == null || map.zones == null || idZone < 0 || idZone >= map.zones.size()) {
+            return;
+        }
+        Zone z = map.zones.get(idZone);
         if (z != null && !z.items.isEmpty()) {
             for (int i = 0; i < z.items.size(); i++) {
                 ItemMap it = z.items.get(i);
@@ -471,20 +481,28 @@ public class NgocRongNamecService implements Runnable {
     }
 
     public void dropNamekBall(Player pl) {
-        if (!pl.isPet && !pl.isBoss && pl.idNRNM != -1) {
+        if (pl == null || pl.isPet || pl.isBoss || pl.idNRNM == -1) {
+            return;
+        }
+        if (pl.idNRNM < 353 || pl.idNRNM > 359) {
+            pl.idNRNM = -1;
+            return;
+        }
+        int idx = pl.idNRNM - 353;
+        if (pl.zone != null && pl.zone.map != null) {
             int x = pl.location.x;
             int y = pl.zone.map.yPhysicInTop(x, 100);
             ItemMap itemMap = new ItemMap(pl.zone, pl.idNRNM, 1, x, y, -1);
             Service.gI().dropItemMap(pl.zone, itemMap);
-            NgocRongNamecService.gI().pNrNamec[pl.idNRNM - 353] = "";
-            NgocRongNamecService.gI().idpNrNamec[pl.idNRNM - 353] = -1;
-            pl.idNRNM = -1;
-            PlayerService.gI().changeAndSendTypePK(pl, ConstPlayer.NON_PK);
-            if (pl.pet != null) {
-                PlayerService.gI().changeAndSendTypePK(pl.pet, ConstPlayer.NON_PK);
-            }
-            Service.gI().sendFlagBag(pl);
         }
+        NgocRongNamecService.gI().pNrNamec[idx] = "";
+        NgocRongNamecService.gI().idpNrNamec[idx] = -1;
+        pl.idNRNM = -1;
+        PlayerService.gI().changeAndSendTypePK(pl, ConstPlayer.NON_PK);
+        if (pl.pet != null) {
+            PlayerService.gI().changeAndSendTypePK(pl.pet, ConstPlayer.NON_PK);
+        }
+        Service.gI().sendFlagBag(pl);
     }
 
     //Rồng Thần đã xuất hiện, không thể nhặt ngọc được nữa

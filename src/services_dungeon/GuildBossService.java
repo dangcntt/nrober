@@ -369,15 +369,22 @@ public class GuildBossService {
     }
 
     private final ConcurrentHashMap<Integer, boss.SprintEventBoss> activeClanBosses = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Integer, Integer> activeClanBossStages = new ConcurrentHashMap<>();
 
     private void ensureGuildBossSpawned(Player player, int clanId, StageConfig cfg) {
         try {
             boss.SprintEventBoss existing = activeClanBosses.get(clanId);
+            Integer existingStage = activeClanBossStages.get(clanId);
             if (existing != null && !existing.isDespawned() && !existing.isDie()) {
-                if (player.zone != existing.zone && existing.zone != null) {
-                    map.service.ChangeMapService.gI().changeMapYardrat(player, existing.zone, 200, 336);
+                if (existingStage != null && existingStage == cfg.stage && existing.id == cfg.bossId) {
+                    if (player.zone != existing.zone && existing.zone != null) {
+                        map.service.ChangeMapService.gI().changeMapYardrat(player, existing.zone, 200, 336);
+                    }
+                    return;
                 }
-                return;
+                existing.despawnCleanly();
+                activeClanBosses.remove(clanId, existing);
+                activeClanBossStages.remove(clanId);
             }
             map.Zone targetZone = player.zone;
             map.Map clanMap = map.service.MapService.gI().getMapById(153);
@@ -406,6 +413,7 @@ public class GuildBossService {
                     -1
             );
             activeClanBosses.put(clanId, entity);
+            activeClanBossStages.put(clanId, cfg.stage);
         } catch (Exception e) {
             Logger.error("GuildBossService.ensureGuildBossSpawned error: " + e.getMessage() + "\n");
         }

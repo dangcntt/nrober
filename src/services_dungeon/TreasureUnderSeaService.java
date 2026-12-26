@@ -42,34 +42,40 @@ public class TreasureUnderSeaService {
 
     public void openBanDoKhoBau(Player player, byte level) {
         if (level >= 1 && level <= 110) {
-            if (player.clan != null && player.clan.BanDoKhoBau == null) {
-                Item item = InventoryService.gI().findItemBag(player, 611);
-                if (item != null && item.quantity > 0) {
-                    BanDoKhoBau banDoKhoBau = null;
-                    for (BanDoKhoBau bdkb : this.banDoKhoBaus) {
-                        if (!bdkb.isOpened) {
-                            banDoKhoBau = bdkb;
-                            break;
-                        }
+            if (player.clan != null) {
+                synchronized (player.clan) {
+                    if (player.clan.BanDoKhoBau != null) {
+                        Service.gI().sendThongBao(player, "Không thể thực hiện");
+                        return;
                     }
-                    if (banDoKhoBau != null) {
-                        if (Util.isAfterMidnight(player.lastTimeJoinBDKB)) {
-                            player.timesPerDayBDKB = 1;
-                        } else if (player.lastTimeJoinBDKB != player.clan.lastTimeOpenBanDoKhoBau) {
-                            if (player.timesPerDayBDKB >= 3) {
-                                Service.gI().sendThongBao(player, "Bạn đã vào hang kho báu 3 lần trong hôm nay, hẹn gặp lại ngày mai");
-                                return;
+                    Item item = InventoryService.gI().findItemBag(player, 611);
+                    if (item != null && item.quantity > 0) {
+                        BanDoKhoBau banDoKhoBau = null;
+                        for (BanDoKhoBau bdkb : this.banDoKhoBaus) {
+                            if (!bdkb.isOpened) {
+                                banDoKhoBau = bdkb;
+                                break;
                             }
                         }
+                        if (banDoKhoBau != null) {
+                            if (Util.isAfterMidnight(player.lastTimeJoinBDKB)) {
+                                player.timesPerDayBDKB = 1;
+                            } else if (player.lastTimeJoinBDKB != player.clan.lastTimeOpenBanDoKhoBau) {
+                                if (player.timesPerDayBDKB >= 3) {
+                                    Service.gI().sendThongBao(player, "Bạn đã vào hang kho báu 3 lần trong hôm nay, hẹn gặp lại ngày mai");
+                                    return;
+                                }
+                            }
 
-                        InventoryService.gI().subQuantityItemsBag(player, item, 1);
-                        InventoryService.gI().sendItemBags(player);
-                        banDoKhoBau.openBanDoKhoBau(player, player.clan, level);
+                            InventoryService.gI().subQuantityItemsBag(player, item, 1);
+                            InventoryService.gI().sendItemBags(player);
+                            banDoKhoBau.openBanDoKhoBau(player, player.clan, level);
+                        } else {
+                            Service.gI().sendThongBao(player, "Hang kho báu đã đầy, hãy quay lại sau 30 phút");
+                        }
                     } else {
-                        Service.gI().sendThongBao(player, "Hang kho báu đã đầy, hãy quay lại sau 30 phút");
+                        Service.gI().sendThongBao(player, "Không tìm thấy bản đồ kho báu");
                     }
-                } else {
-                    Service.gI().sendThongBao(player, "Không tìm thấy bản đồ kho báu");
                 }
             } else {
                 Service.gI().sendThongBao(player, "Không thể thực hiện");

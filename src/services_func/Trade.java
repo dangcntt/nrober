@@ -314,6 +314,10 @@ public class Trade {
         }
     }
 
+    public synchronized boolean isFinished() {
+        return this.finished;
+    }
+
     public synchronized void dispose() {
         this.finished = true;
         if (player1 != null) {
@@ -471,6 +475,7 @@ public class Trade {
         }
         Player first = p1.id <= p2.id ? p1 : p2;
         Player second = first == p1 ? p2 : p1;
+        boolean invalid = false;
         boolean bagChanged = false;
         boolean committed = false;
         byte tradeStatus = SUCCESS;
@@ -482,10 +487,8 @@ public class Trade {
         synchronized (first.inventory) {
             synchronized (second.inventory) {
                 if (!isTradeValid()) {
-                    cancelTrade();
-                    return;
-                }
-                if (!isBagSnapshotEqual(p1.inventory.itemsBag, bag1Before)
+                    invalid = true;
+                } else if (!isBagSnapshotEqual(p1.inventory.itemsBag, bag1Before)
                         || !isBagSnapshotEqual(p2.inventory.itemsBag, bag2Before)) {
                     bagChanged = true;
                 } else {
@@ -529,6 +532,10 @@ public class Trade {
             }
         }
 
+        if (invalid) {
+            cancelTrade();
+            return;
+        }
         if (bagChanged) {
             Service.gI().sendThongBao(p1, "Hành trang đã thay đổi, giao dịch bị hủy.");
             Service.gI().sendThongBao(p2, "Hành trang đã thay đổi, giao dịch bị hủy.");

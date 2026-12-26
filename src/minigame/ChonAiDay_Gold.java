@@ -2,7 +2,9 @@ package minigame;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import player.Inventory;
 import player.Player;
@@ -56,15 +58,29 @@ public class ChonAiDay_Gold implements Runnable {
         while (true) {
             try {
                 if ((lastTimeEnd - System.currentTimeMillis()) / 1000 <= 0) {
-                    List<Player> normarSnap;
-                    List<Player> vipSnap;
+                    Map<Player, Integer> normarBets = new LinkedHashMap<>();
+                    Map<Player, Integer> vipBets = new LinkedHashMap<>();
                     int goldNormarSnap;
                     int goldVipSnap;
                     synchronized (this) {
                         goldNormarSnap = goldNormar;
                         goldVipSnap = goldVip;
-                        normarSnap = new ArrayList<>(PlayersNormar);
-                        vipSnap = new ArrayList<>(PlayersVIP);
+                        for (Player p : PlayersNormar) {
+                            if (p != null) {
+                                if (p.goldNormar > 0) {
+                                    normarBets.put(p, p.goldNormar);
+                                }
+                                p.goldNormar = 0;
+                            }
+                        }
+                        for (Player p : PlayersVIP) {
+                            if (p != null) {
+                                if (p.goldVIP > 0) {
+                                    vipBets.put(p, p.goldVIP);
+                                }
+                                p.goldVIP = 0;
+                            }
+                        }
                         PlayersNormar.clear();
                         PlayersVIP.clear();
                         goldNormar = 0;
@@ -72,16 +88,17 @@ public class ChonAiDay_Gold implements Runnable {
                         lastTimeEnd = System.currentTimeMillis() + TIME_CHONAIDAY;
                     }
 
-                    List<Player> listN = new ArrayList<>();
+                    List<Map.Entry<Player, Integer>> listN = new ArrayList<>();
                     if (goldNormarSnap > 0) {
-                        normarSnap.stream().filter(p -> p != null && p.goldNormar > 0)
-                                .sorted(Comparator.comparing(p -> Math.ceil(((double) p.goldNormar / goldNormarSnap) * 100), Comparator.reverseOrder()))
+                        normarBets.entrySet().stream()
+                                .filter(e -> e.getKey() != null && e.getValue() > 0)
+                                .sorted(Comparator.comparing(e -> Math.ceil(((double) e.getValue() / goldNormarSnap) * 100), Comparator.reverseOrder()))
                                 .forEach(listN::add);
                     }
 
                     if (!listN.isEmpty()) {
                         int numWinners = Math.min(listN.size(), 5);
-                        Player pl = listN.get(Util.nextInt(0, numWinners - 1));
+                        Player pl = listN.get(Util.nextInt(0, numWinners - 1)).getKey();
                         if (pl != null && pl.inventory != null) {
                             String chatMessage = pl.name + " đã chiến thắng Chọn ai đây giải thưởng";
                             long goldReward = (long) goldNormarSnap * 80L / 100L;
@@ -100,14 +117,15 @@ public class ChonAiDay_Gold implements Runnable {
 
                     listN.clear();
                     if (goldVipSnap > 0) {
-                        vipSnap.stream().filter(p -> p != null && p.goldVIP > 0)
-                                .sorted(Comparator.comparing(p -> Math.ceil(((double) p.goldVIP / goldVipSnap) * 100), Comparator.reverseOrder()))
+                        vipBets.entrySet().stream()
+                                .filter(e -> e.getKey() != null && e.getValue() > 0)
+                                .sorted(Comparator.comparing(e -> Math.ceil(((double) e.getValue() / goldVipSnap) * 100), Comparator.reverseOrder()))
                                 .forEach(listN::add);
                     }
 
                     if (!listN.isEmpty()) {
                         int numWinners = Math.min(listN.size(), 5);
-                        Player pl = listN.get(Util.nextInt(0, numWinners - 1));
+                        Player pl = listN.get(Util.nextInt(0, numWinners - 1)).getKey();
                         if (pl != null && pl.inventory != null) {
                             String chatMessage = pl.name + " đã chiến thắng Chọn ai đây giải VIP";
                             long goldReward = (long) goldVipSnap * 90L / 100L;
@@ -123,25 +141,10 @@ public class ChonAiDay_Gold implements Runnable {
                             ChatGlobalService.gI().chatVip(pl, chatMessage);
                         }
                     }
-
-                    resetPlayers(normarSnap, vipSnap);
                 }
                 Thread.sleep(1000);
             } catch (Exception e) {
                 e.printStackTrace();
-            }
-        }
-    }
-
-    private void resetPlayers(List<Player> normarPlayers, List<Player> vipPlayers) {
-        for (Player player : normarPlayers) {
-            if (player != null) {
-                player.goldNormar = 0;
-            }
-        }
-        for (Player player : vipPlayers) {
-            if (player != null) {
-                player.goldVIP = 0;
             }
         }
     }

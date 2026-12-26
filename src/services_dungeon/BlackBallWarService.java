@@ -131,7 +131,7 @@ public class BlackBallWarService {
     }
 
     public void xHPKI(Player player, byte x) {
-        int cost = 0;
+        int cost;
         switch (x) {
             case X3:
                 cost = COST_X3;
@@ -142,6 +142,8 @@ public class BlackBallWarService {
             case X7:
                 cost = COST_X7;
                 break;
+            default:
+                return;
         }
         if (player.inventory.gold >= cost) {
             player.inventory.gold -= cost;
@@ -149,8 +151,10 @@ public class BlackBallWarService {
             player.effectSkin.lastTimeXHPKI = System.currentTimeMillis();
             player.effectSkin.xHPKI = x;
             player.nPoint.calPoint();
-            player.nPoint.setHp((int) player.nPoint.hp * x);
-            player.nPoint.setMp((int) player.nPoint.mp * x);
+            int newHp = (int) Math.min((long) Integer.MAX_VALUE, Math.max(0L, (long) player.nPoint.hp * x));
+            int newMp = (int) Math.min((long) Integer.MAX_VALUE, Math.max(0L, (long) player.nPoint.mp * x));
+            player.nPoint.setHp(newHp);
+            player.nPoint.setMp(newMp);
             PlayerService.gI().sendInfoHpMp(player);
             Service.gI().point(player);
         } else {
@@ -160,7 +164,7 @@ public class BlackBallWarService {
     }
 
     public void xDame(Player player, byte x) {
-        int cost = 0;
+        int cost;
         switch (x) {
             case X3:
                 cost = COST_X3;
@@ -171,6 +175,8 @@ public class BlackBallWarService {
             case X7:
                 cost = COST_X7;
                 break;
+            default:
+                return;
         }
         if (player.inventory.gold >= cost) {
             player.inventory.gold -= cost;

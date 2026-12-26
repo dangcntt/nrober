@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
 import item.Item;
 import player.Player;
@@ -33,8 +34,10 @@ public class ConSoMayManGold implements Runnable {
     public long result_next = Util.nextInt((int) min, (int) max);
     public String result_name;
 
+    private static final int MAX_HISTORY_RESULTS = 50;
+
     public List<ConSoMayManData> players = new ArrayList<>();
-    public List<Long> dataKQ_CSMM = new ArrayList<>();
+    public List<Long> dataKQ_CSMM = new CopyOnWriteArrayList<>();
     private final Object roundLock = new Object();
     private volatile List<ConSoMayManData> lastRoundSnapshot = new ArrayList<>();
 
@@ -254,6 +257,9 @@ public class ConSoMayManGold implements Runnable {
         synchronized (roundLock) {
             this.result = result;
             dataKQ_CSMM.add(this.result);
+            while (dataKQ_CSMM.size() > MAX_HISTORY_RESULTS) {
+                dataKQ_CSMM.remove(0);
+            }
             this.result_name = "";
             snapshot = new ArrayList<>(players);
             lastRoundSnapshot = snapshot;
@@ -271,8 +277,17 @@ public class ConSoMayManGold implements Runnable {
                     boolean added = false;
                     if (player.inventory != null) {
                         synchronized (player.inventory) {
-                            Item item = ItemService.gI().createNewItem((short) 457, (int) this.rewardAmount);
-                            added = InventoryService.gI().addItemBag(player, item);
+                            List<Item> bagSnap = InventoryService.gI().copyItemsBag(player);
+                            try {
+                                Item item = ItemService.gI().createNewItem((short) 457, (int) this.rewardAmount);
+                                added = InventoryService.gI().addItemBag(player, item);
+                            } catch (Exception e) {
+                                added = false;
+                                Logger.logException(ConSoMayManGold.class, e);
+                            }
+                            if (!added) {
+                                player.inventory.itemsBag = bagSnap;
+                            }
                         }
                     }
                     if (added) {

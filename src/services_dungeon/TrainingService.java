@@ -161,14 +161,20 @@ public class TrainingService {
                 NpcService.gI().createTutorial(player, -1, "Bạn tăng được " + Util.numberToMoney(tnsm) + " sức mạnh trong thời gian " + (time / 60) + " phút tập luyện Offline");
                 Service.gI().addSMTN(player, (byte) 2, tnsm, false);
             } else if (player.dangKyTapTuDong && time > 1800) {
-                if (player.inventory.getGem() >= 1) {
-                    player.inventory.subGem(1);
+                boolean charged = false;
+                synchronized (player.inventory) {
+                    if (player.inventory.getGem() >= 1) {
+                        player.inventory.subGem(1);
+                        charged = true;
+                    }
+                }
+                if (charged) {
                     Service.gI().sendMoney(player);
                     final long gainTnsm = tnsm;
                     final int mins = time / 60;
                     TRAIN_SCHED.schedule(() -> {
                         try {
-                            if (player.zone == null || player.zone.map == null || player.beforeDispose) {
+                            if (player.zone == null || player.zone.map == null || player.beforeDispose || player.isDie()) {
                                 return;
                             }
                             player.lastMapOffline = player.zone.map.mapId;

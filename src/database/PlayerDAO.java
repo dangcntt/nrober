@@ -1092,7 +1092,9 @@ public class PlayerDAO {
             if (ps.executeUpdate() != 1) {
                 return false;
             }
-            player.getSession().vnd = Math.max(0, player.getSession().vnd - num);
+            synchronized (player.getSession()) {
+                player.getSession().vnd = Math.max(0, player.getSession().vnd - num);
+            }
             return true;
         } catch (Exception e) {
             Logger.logException(PlayerDAO.class, e, "Lỗi update vnd " + player.name);

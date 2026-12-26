@@ -101,18 +101,33 @@ public class GiftCodeManager {
         }
     }
 
+    public void rollbackGiftCodeInDb(GiftCode giftcode) {
+        if (giftcode == null) {
+            return;
+        }
+        int idToSave;
+        synchronized (this) {
+            idToSave = giftcode.id;
+        }
+        try {
+            LocalManager.executeUpdate("update giftcode set count_left = count_left + 1 where id = ?", idToSave);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
     public void updateGiftCode(GiftCode giftcode) {
         if (giftcode == null) {
             return;
         }
-        int countLeftToSave;
         int idToSave;
         synchronized (this) {
-            countLeftToSave = giftcode.countLeft;
             idToSave = giftcode.id;
         }
         try {
-            LocalManager.executeUpdate("update giftcode set count_left = ? where id = ?", countLeftToSave, idToSave);
+            LocalManager.executeUpdate(
+                    "update giftcode set count_left = count_left - 1 where id = ? and count_left > 0",
+                    idToSave);
         } catch (Exception e) {
             e.printStackTrace();
         }

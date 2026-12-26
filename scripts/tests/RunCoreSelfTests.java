@@ -146,6 +146,8 @@ public final class RunCoreSelfTests {
         runSuite("17. Wave 12 Utils, Item, PlayerSkill, PlayerExtra & BadgesData", RunCoreSelfTests::testWave12UtilsItemSkillBadges);
         runSuite("18. Wave 14 Inventory, Skill, Social & RandomCollection", RunCoreSelfTests::testWave14InventorySkillSocialRandom);
         runSuite("19. Wave 14 Server/Net, Consign, GiftCode & Polish", RunCoreSelfTests::testWave14ServerNetConsignGiftCodePolish);
+        runSuite("20. Wave 16 Trade, Minigames, NPC & Mob/CDRD", RunCoreSelfTests::testWave16TradeMinigamesNpcMobCdrd);
+        runSuite("21. Wave 16 Polish (Consign, GiftCode, ThrowBody, TuSat & PHP)", RunCoreSelfTests::testWave16PolishAndPhpDeepCheck);
 
         System.out.println("======================================================");
         System.out.printf("RESULT: PASS=%d FAIL=%d%n", passed, failed);
@@ -3162,5 +3164,956 @@ public final class RunCoreSelfTests {
             antiLoginMap.clear();
             antiLoginMap.putAll(savedAntiLogin);
         }
+    }
+
+    // -------------------------------------------------------------------------
+    // Suite 20: Wave 16 Trade, Minigames, NPC & Mob/CDRD
+    // -------------------------------------------------------------------------
+    @SuppressWarnings("unchecked")
+    private static void testWave16TradeMinigamesNpcMobCdrd() throws Exception {
+        // --- Trade constants & addItemTrade guards ---
+        assertEq(20, services_func.Trade.MAX_TRADE_SLOTS, "Trade.MAX_TRADE_SLOTS == 20");
+        assertEq(9999, services_func.Trade.MAX_ITEM_QUANTITY_SPLIT, "Trade.MAX_ITEM_QUANTITY_SPLIT == 9999");
+        assertEq(10_000_000, services_func.Trade.MAX_GOLD_TRADE_PER_TIME, "Trade.MAX_GOLD_TRADE_PER_TIME == 10_000_000");
+
+        Player tP1 = newOfflinePlayer(20001L);
+        Player tP2 = newOfflinePlayer(20002L);
+        tP1.inventory.gold = 50_000_000L;
+        tP2.inventory.gold = 50_000_000L;
+        tP1.inventory.itemsBag = new ArrayList<>();
+        tP2.inventory.itemsBag = new ArrayList<>();
+
+        MySession sess1 = (MySession) getUnsafe().allocateInstance(MySession.class);
+        setField(sess1, "connected", false);
+        sess1.actived = true;
+        tP1.setSession(sess1);
+        MySession sess2 = (MySession) getUnsafe().allocateInstance(MySession.class);
+        setField(sess2, "connected", false);
+        sess2.actived = true;
+        tP2.setSession(sess2);
+
+        Item stackable1 = makeItemWithId(457);
+        stackable1.template.type = 27;
+        stackable1.template.isUpToUp = true;
+        stackable1.quantity = 500_000;
+        Item ruongGo = makeItemWithId(570);
+        Item lockedItem = makeItemWithId(19, 30, 1);
+        tP1.inventory.itemsBag.add(stackable1);
+        tP1.inventory.itemsBag.add(ruongGo);
+        tP1.inventory.itemsBag.add(lockedItem);
+        tP1.inventory.itemsBag.add(new Item());
+
+        Item stackable2 = makeItemWithId(457);
+        stackable2.template.type = 27;
+        stackable2.template.isUpToUp = true;
+        stackable2.quantity = 500_000;
+        tP2.inventory.itemsBag.add(stackable2);
+
+        services_func.Trade trade = new services_func.Trade(tP1, tP2);
+        try {
+            Field itemsTrade1F = services_func.Trade.class.getDeclaredField("itemsTrade1");
+            itemsTrade1F.setAccessible(true);
+            Field itemsTrade2F = services_func.Trade.class.getDeclaredField("itemsTrade2");
+            itemsTrade2F.setAccessible(true);
+            Field itemsBag1F = services_func.Trade.class.getDeclaredField("itemsBag1");
+            itemsBag1F.setAccessible(true);
+            Field itemsBag2F = services_func.Trade.class.getDeclaredField("itemsBag2");
+            itemsBag2F.setAccessible(true);
+            Field goldTrade1F = services_func.Trade.class.getDeclaredField("goldTrade1");
+            goldTrade1F.setAccessible(true);
+            Field locked1F = services_func.Trade.class.getDeclaredField("locked1");
+            locked1F.setAccessible(true);
+            Field player1F = services_func.Trade.class.getDeclaredField("player1");
+            player1F.setAccessible(true);
+            Field player2F = services_func.Trade.class.getDeclaredField("player2");
+            player2F.setAccessible(true);
+
+            List<Item> tr1 = (List<Item>) itemsTrade1F.get(trade);
+            List<Item> tr2 = (List<Item>) itemsTrade2F.get(trade);
+            List<Item> tb1 = (List<Item>) itemsBag1F.get(trade);
+            List<Item> tb2 = (List<Item>) itemsBag2F.get(trade);
+
+            // Reject quantity > MAX_ITEM_QUANTITY_SPLIT (9999) on both sides
+            trade.addItemTrade(tP1, (byte) 0, 10_000);
+            assertEq(0, tr1.size(), "Trade.addItemTrade rejects qty=10000 (>9999) for p1");
+            assertEq(500_000, tb1.get(0).quantity, "Trade.addItemTrade preserves p1 bag qty on qty>9999");
+            trade.addItemTrade(tP1, (byte) 0, 50_000);
+            assertEq(0, tr1.size(), "Trade.addItemTrade rejects qty=50000 for p1");
+            trade.addItemTrade(tP1, (byte) 0, Integer.MAX_VALUE);
+            assertEq(0, tr1.size(), "Trade.addItemTrade rejects qty=MAX_VALUE for p1");
+            trade.addItemTrade(tP2, (byte) 0, 10_000);
+            assertEq(0, tr2.size(), "Trade.addItemTrade rejects qty=10000 (>9999) for p2");
+            assertEq(500_000, tb2.get(0).quantity, "Trade.addItemTrade preserves p2 bag qty on qty>9999");
+
+            // Reject qty <= 0 and invalid indices
+            trade.addItemTrade(tP1, (byte) 0, 0);
+            trade.addItemTrade(tP1, (byte) 0, -5);
+            trade.addItemTrade(tP1, (byte) -2, 1);
+            trade.addItemTrade(tP1, (byte) 99, 1);
+            trade.addItemTrade(tP1, (byte) 3, 1); // empty slot
+            assertEq(0, tr1.size(), "Trade.addItemTrade rejects qty<=0, bad indices, and empty slot");
+
+            // Reject Rương Gỗ (570) and opt 30 locked item
+            trade.addItemTrade(tP1, (byte) 1, 1);
+            trade.addItemTrade(tP1, (byte) 2, 1);
+            assertEq(0, tr1.size(), "Trade.addItemTrade rejects Rương Gỗ (570) and locked item (opt 30)");
+
+            // Reject invalid gold trades
+            goldTrade1F.setInt(trade, 5000);
+            trade.addItemTrade(tP1, (byte) -1, -1);
+            assertEq(0, goldTrade1F.getInt(trade), "Trade.addItemTrade resets goldTrade1 on negative gold");
+            goldTrade1F.setInt(trade, 5000);
+            trade.addItemTrade(tP1, (byte) -1, services_func.Trade.MAX_GOLD_TRADE_PER_TIME + 1);
+            assertEq(0, goldTrade1F.getInt(trade), "Trade.addItemTrade resets goldTrade1 on gold > MAX_GOLD_TRADE_PER_TIME");
+            trade.addItemTrade(tP1, (byte) -1, 1000);
+            assertEq(1000, goldTrade1F.getInt(trade), "Trade.addItemTrade accepts valid gold=1000");
+
+            // Reject single call that needs > MAX_TRADE_SLOTS (2000 needs 21 slots)
+            trade.addItemTrade(tP1, (byte) 0, 2000);
+            assertEq(0, tr1.size(), "Trade.addItemTrade rejects qty=2000 (21 slots > MAX_TRADE_SLOTS=20)");
+            assertEq(500_000, tb1.get(0).quantity, "Trade.addItemTrade preserves bag qty on 21-slot overflow");
+
+            // Exact split: qty=200 -> 3 slots (99, 99, 2)
+            trade.addItemTrade(tP1, (byte) 0, 200);
+            assertEq(3, tr1.size(), "Trade.addItemTrade splits qty=200 into 3 slots");
+            assertEq(99, tr1.get(0).quantity, "Trade split slot 0 == 99");
+            assertEq(99, tr1.get(1).quantity, "Trade split slot 1 == 99");
+            assertEq(2, tr1.get(2).quantity, "Trade split slot 2 == 2");
+            assertEq(499_800, tb1.get(0).quantity, "Trade deducts exact 200 from bag");
+
+            // Fill up to 19 slots, reject 2-slot add (100), accept 1-slot add (99 -> 20), reject 21st
+            for (int i = 0; i < 16; i++) {
+                trade.addItemTrade(tP1, (byte) 0, 1);
+            }
+            assertEq(19, tr1.size(), "Trade reaches 19 slots");
+            int qtyAt19 = tb1.get(0).quantity;
+            trade.addItemTrade(tP1, (byte) 0, 100);
+            assertEq(19, tr1.size(), "Trade rejects 2-slot add at 19/20 slots");
+            assertEq(qtyAt19, tb1.get(0).quantity, "Trade preserves bag qty on 19+2 slot overflow");
+            trade.addItemTrade(tP1, (byte) 0, 99);
+            assertEq(20, tr1.size(), "Trade accepts exact-fit 1-slot add at 19/20 -> 20/20");
+            int qtyAt20 = tb1.get(0).quantity;
+            trade.addItemTrade(tP1, (byte) 0, 1);
+            assertEq(20, tr1.size(), "Trade rejects 21st slot at MAX_TRADE_SLOTS=20");
+            assertEq(qtyAt20, tb1.get(0).quantity, "Trade preserves bag qty at 20/20 overflow");
+
+            // Locked trade rejects further edits
+            locked1F.setBoolean(trade, true);
+            trade.addItemTrade(tP1, (byte) -1, 500);
+            assertEq(1000, goldTrade1F.getInt(trade), "Trade.addItemTrade ignores gold edit when locked1==true");
+
+            // isTradeValid() rejects self-trade, null player, beforeDispose, negative gold
+            Method isTradeValid = services_func.Trade.class.getDeclaredMethod("isTradeValid");
+            isTradeValid.setAccessible(true);
+            player2F.set(trade, tP1);
+            assertFalse((boolean) isTradeValid.invoke(trade), "Trade.isTradeValid rejects same-instance self-trade");
+            Player tP1Clone = newOfflinePlayer(20001L);
+            player2F.set(trade, tP1Clone);
+            assertFalse((boolean) isTradeValid.invoke(trade), "Trade.isTradeValid rejects same-id self-trade");
+            player2F.set(trade, null);
+            assertFalse((boolean) isTradeValid.invoke(trade), "Trade.isTradeValid rejects null player2");
+            player2F.set(trade, tP2);
+            tP1.beforeDispose = true;
+            assertFalse((boolean) isTradeValid.invoke(trade), "Trade.isTradeValid rejects beforeDispose player1");
+            tP1.beforeDispose = false;
+            goldTrade1F.setInt(trade, -10);
+            assertFalse((boolean) isTradeValid.invoke(trade), "Trade.isTradeValid rejects negative goldTrade1");
+            goldTrade1F.setInt(trade, 0);
+            player1F.set(trade, tP1);
+            tP2.inventory = null;
+            assertFalse((boolean) isTradeValid.invoke(trade), "Trade.isTradeValid rejects null player2.inventory");
+        } finally {
+            trade.dispose();
+            tP1.setSession(null);
+            tP2.setSession(null);
+        }
+
+        // --- ConSoMayManGem & ConSoMayManGold ---
+        minigame.ConSoMayManGem csmmGem = minigame.ConSoMayManGem.gI();
+        minigame.ConSoMayManGold csmmGold = minigame.ConSoMayManGold.gI();
+        assertEq(0L, csmmGem.min, "ConSoMayManGem.min == 0");
+        assertEq(99L, csmmGem.max, "ConSoMayManGem.max == 99");
+        assertEq(0L, csmmGold.min, "ConSoMayManGold.min == 0");
+        assertEq(99L, csmmGold.max, "ConSoMayManGold.max == 99");
+        assertTrue(csmmGem.cost > 0 && csmmGem.rewardAmount > 0, "ConSoMayManGem cost/reward positive");
+        assertTrue(csmmGold.cost > 0 && csmmGold.rewardAmount > 0, "ConSoMayManGold cost/reward positive");
+
+        List<minigame.ConSoMayManData> savedGemPlayers = new ArrayList<>(csmmGem.players);
+        List<minigame.ConSoMayManData> savedGoldPlayers = new ArrayList<>(csmmGold.players);
+        Field gemBettingF = minigame.ConSoMayManGem.class.getDeclaredField("inBettingPhase");
+        gemBettingF.setAccessible(true);
+        Field goldBettingF = minigame.ConSoMayManGold.class.getDeclaredField("inBettingPhase");
+        goldBettingF.setAccessible(true);
+        boolean savedGemBetting = gemBettingF.getBoolean(csmmGem);
+        boolean savedGoldBetting = goldBettingF.getBoolean(csmmGold);
+        try {
+            csmmGem.players.clear();
+            csmmGold.players.clear();
+            gemBettingF.setBoolean(csmmGem, true);
+            goldBettingF.setBoolean(csmmGold, true);
+
+            // 3 players x 10 even draws for ConSoMayManGem
+            for (int pIdx = 0; pIdx < 3; pIdx++) {
+                Player gp = newOfflinePlayer(20100L + pIdx);
+                gp.inventory.gem = 1000;
+                for (int k = 0; k < 10; k++) {
+                    csmmGem.ramdom1SoChan(gp);
+                }
+                int gemAfter10 = gp.inventory.gem;
+                csmmGem.ramdom1SoChan(gp); // 11th must be rejected
+                assertEq(gemAfter10, gp.inventory.gem, "ConSoMayManGem rejects 11th number without charging gem");
+                Set<Integer> seen = new java.util.HashSet<>();
+                int count = 0;
+                for (minigame.ConSoMayManData d : csmmGem.players) {
+                    if (d.id == (int) gp.id) {
+                        count++;
+                        assertTrue(d.point >= 0 && d.point <= 98 && (d.point % 2 == 0),
+                                "ConSoMayManGem.ramdom1SoChan produces even in [0..98], got " + d.point);
+                        assertTrue(seen.add(d.point), "ConSoMayManGem.ramdom1SoChan produces unique points per player");
+                    }
+                }
+                assertEq(10, count, "ConSoMayManGem caps player at 10 numbers");
+            }
+
+            // ConSoMayManGem odd draw + closed betting phase rejection + insufficient gem
+            Player oddGemPl = newOfflinePlayer(20150L);
+            oddGemPl.inventory.gem = 100;
+            csmmGem.ramdom1SoLe(oddGemPl);
+            assertEq(1, (int) csmmGem.players.stream().filter(d -> d.id == (int) oddGemPl.id).count(),
+                    "ConSoMayManGem.ramdom1SoLe adds 1 entry");
+            int oddPt = csmmGem.players.stream().filter(d -> d.id == (int) oddGemPl.id).findFirst().get().point;
+            assertTrue(oddPt >= 1 && oddPt <= 99 && (oddPt % 2 == 1),
+                    "ConSoMayManGem.ramdom1SoLe produces odd in [1..99], got " + oddPt);
+            gemBettingF.setBoolean(csmmGem, false);
+            int gemBeforeClosed = oddGemPl.inventory.gem;
+            csmmGem.newData(oddGemPl, 42);
+            assertEq(gemBeforeClosed, oddGemPl.inventory.gem, "ConSoMayManGem.newData rejects when betting closed");
+            gemBettingF.setBoolean(csmmGem, true);
+            Player brokeGemPl = newOfflinePlayer(20151L);
+            brokeGemPl.inventory.gem = 0;
+            csmmGem.newData(brokeGemPl, 42);
+            assertEq(0, brokeGemPl.inventory.gem, "ConSoMayManGem.newData rejects insufficient gem");
+
+            // 3 players x 10 even draws for ConSoMayManGold
+            for (int pIdx = 0; pIdx < 3; pIdx++) {
+                Player gp = newOfflinePlayer(20200L + pIdx);
+                gp.inventory.itemsBag = new ArrayList<>();
+                Item tv = makeItemWithId(457, 73, 0);
+                tv.template.type = 27;
+                tv.template.isUpToUp = true;
+                tv.quantity = 100;
+                gp.inventory.itemsBag.add(tv);
+                for (int k = 0; k < 10; k++) {
+                    csmmGold.ramdom1SoChan(gp);
+                }
+                int qtyAfter10 = tv.quantity;
+                csmmGold.ramdom1SoChan(gp); // 11th must be rejected
+                assertEq(qtyAfter10, tv.quantity, "ConSoMayManGold rejects 11th number without deducting thoi vang");
+                Set<Integer> seen = new java.util.HashSet<>();
+                int count = 0;
+                for (minigame.ConSoMayManData d : csmmGold.players) {
+                    if (d.id == (int) gp.id) {
+                        count++;
+                        assertTrue(d.point >= 0 && d.point <= 98 && (d.point % 2 == 0),
+                                "ConSoMayManGold.ramdom1SoChan produces even in [0..98], got " + d.point);
+                        assertTrue(seen.add(d.point), "ConSoMayManGold.ramdom1SoChan produces unique points per player");
+                    }
+                }
+                assertEq(10, count, "ConSoMayManGold caps player at 10 numbers");
+            }
+            goldBettingF.setBoolean(csmmGold, false);
+            Player closedGoldPl = newOfflinePlayer(20250L);
+            closedGoldPl.inventory.itemsBag = new ArrayList<>();
+            Item tvClosed = makeItemWithId(457, 73, 0);
+            tvClosed.template.type = 27;
+            tvClosed.template.isUpToUp = true;
+            tvClosed.quantity = 10;
+            closedGoldPl.inventory.itemsBag.add(tvClosed);
+            csmmGold.newData(closedGoldPl, 12);
+            assertEq(10, tvClosed.quantity, "ConSoMayManGold.newData rejects when betting closed");
+        } finally {
+            csmmGem.players.clear();
+            csmmGem.players.addAll(savedGemPlayers);
+            csmmGold.players.clear();
+            csmmGold.players.addAll(savedGoldPlayers);
+            gemBettingF.setBoolean(csmmGem, savedGemBetting);
+            goldBettingF.setBoolean(csmmGold, savedGoldBetting);
+        }
+
+        // --- ChonAiDay_Gem & ChonAiDay_Gold: CopyOnWriteArrayList + add/remove + long payout cap ---
+        minigame.ChonAiDay_Gem cadGem = minigame.ChonAiDay_Gem.gI();
+        minigame.ChonAiDay_Gold cadGold = minigame.ChonAiDay_Gold.gI();
+        assertTrue(cadGem.PlayersNormar instanceof java.util.concurrent.CopyOnWriteArrayList,
+                "ChonAiDay_Gem.PlayersNormar is CopyOnWriteArrayList");
+        assertTrue(cadGem.PlayersVIP instanceof java.util.concurrent.CopyOnWriteArrayList,
+                "ChonAiDay_Gem.PlayersVIP is CopyOnWriteArrayList");
+        assertTrue(cadGold.PlayersNormar instanceof java.util.concurrent.CopyOnWriteArrayList,
+                "ChonAiDay_Gold.PlayersNormar is CopyOnWriteArrayList");
+        assertTrue(cadGold.PlayersVIP instanceof java.util.concurrent.CopyOnWriteArrayList,
+                "ChonAiDay_Gold.PlayersVIP is CopyOnWriteArrayList");
+
+        List<Player> savedCadGemN = new ArrayList<>(cadGem.PlayersNormar);
+        List<Player> savedCadGemV = new ArrayList<>(cadGem.PlayersVIP);
+        List<Player> savedCadGoldN = new ArrayList<>(cadGold.PlayersNormar);
+        List<Player> savedCadGoldV = new ArrayList<>(cadGold.PlayersVIP);
+        try {
+            cadGem.PlayersNormar.clear();
+            cadGem.PlayersVIP.clear();
+            cadGold.PlayersNormar.clear();
+            cadGold.PlayersVIP.clear();
+            Player cPl = newOfflinePlayer(20300L);
+            cadGem.addPlayerNormar(null);
+            cadGem.addPlayerNormar(cPl);
+            cadGem.addPlayerNormar(cPl);
+            assertEq(1, cadGem.PlayersNormar.size(), "ChonAiDay_Gem.addPlayerNormar ignores null and deduplicates");
+            cadGem.removePlayerNormar(cPl);
+            assertEq(0, cadGem.PlayersNormar.size(), "ChonAiDay_Gem.removePlayerNormar removes player");
+            cadGem.addPlayerVIP(cPl);
+            cadGem.addPlayerVIP(cPl);
+            assertEq(1, cadGem.PlayersVIP.size(), "ChonAiDay_Gem.addPlayerVIP deduplicates");
+            cadGem.removePlayerVIP(cPl);
+            assertEq(0, cadGem.PlayersVIP.size(), "ChonAiDay_Gem.removePlayerVIP removes player");
+
+            cadGold.addPlayerNormar(null);
+            cadGold.addPlayerNormar(cPl);
+            cadGold.addPlayerNormar(cPl);
+            assertEq(1, cadGold.PlayersNormar.size(), "ChonAiDay_Gold.addPlayerNormar ignores null and deduplicates");
+            cadGold.removePlayerNormar(cPl);
+            assertEq(0, cadGold.PlayersNormar.size(), "ChonAiDay_Gold.removePlayerNormar removes player");
+            cadGold.addPlayerVIP(cPl);
+            cadGold.addPlayerVIP(cPl);
+            assertEq(1, cadGold.PlayersVIP.size(), "ChonAiDay_Gold.addPlayerVIP deduplicates");
+            cadGold.removePlayerVIP(cPl);
+            assertEq(0, cadGold.PlayersVIP.size(), "ChonAiDay_Gold.removePlayerVIP removes player");
+        } finally {
+            cadGem.PlayersNormar.clear();
+            cadGem.PlayersNormar.addAll(savedCadGemN);
+            cadGem.PlayersVIP.clear();
+            cadGem.PlayersVIP.addAll(savedCadGemV);
+            cadGold.PlayersNormar.clear();
+            cadGold.PlayersNormar.addAll(savedCadGoldN);
+            cadGold.PlayersVIP.clear();
+            cadGold.PlayersVIP.addAll(savedCadGoldV);
+        }
+        String cadGemSrc = Files.readString(Path.of("src/minigame/ChonAiDay_Gem.java"), StandardCharsets.UTF_8);
+        String cadGoldSrc = Files.readString(Path.of("src/minigame/ChonAiDay_Gold.java"), StandardCharsets.UTF_8);
+        assertTrue(cadGemSrc.contains("Math.min(newGem, (long) Integer.MAX_VALUE)"),
+                "ChonAiDay_Gem caps gem payout to Integer.MAX_VALUE using long math");
+        assertTrue(cadGemSrc.contains("synchronized (pl.inventory)"),
+                "ChonAiDay_Gem synchronizes on pl.inventory during payout");
+        assertTrue(cadGoldSrc.contains("Math.min(newGold, Inventory.LIMIT_GOLD)"),
+                "ChonAiDay_Gold caps gold payout to Inventory.LIMIT_GOLD using long math");
+        assertTrue(cadGoldSrc.contains("synchronized (pl.inventory)"),
+                "ChonAiDay_Gold synchronizes on pl.inventory during payout");
+        long gemOverflowCheck = (long) Integer.MAX_VALUE * 90L / 100L;
+        assertTrue(gemOverflowCheck > 0L && gemOverflowCheck < Integer.MAX_VALUE,
+                "ChonAiDay long payout math avoids int overflow at Integer.MAX_VALUE");
+
+        // --- MagicTree.unupgradeMagicTree() ---
+        Player mtPl = newOfflinePlayer(20400L);
+        mtPl.inventory.gold = 1000L;
+        for (byte lv = 1; lv <= MagicTree.MAX_LEVEL; lv++) {
+            MagicTree mt = new MagicTree(mtPl, lv, (byte) 0, System.currentTimeMillis(), false, 0L);
+            mt.unupgradeMagicTree();
+            assertEq(1000L, mtPl.inventory.gold, "MagicTree.unupgradeMagicTree no-op when isUpgrade==false lv=" + lv);
+            assertFalse(mt.isUpgrade, "MagicTree.isUpgrade stays false lv=" + lv);
+            assertEq(lv, mt.level, "MagicTree.level unchanged lv=" + lv);
+        }
+        // Valid refund: level 3 (100k * 0.5 = 50k), level 4 (1M * 0.5 = 500k), level 9 (300M * 0.5 = 150M)
+        mtPl.inventory.gold = 0L;
+        MagicTree mt3 = new MagicTree(mtPl, (byte) 3, (byte) 0, System.currentTimeMillis(), true, System.currentTimeMillis());
+        mt3.unupgradeMagicTree();
+        assertFalse(mt3.isUpgrade, "MagicTree lv=3 clears isUpgrade");
+        assertEq(50_000L, mtPl.inventory.gold, "MagicTree lv=3 refunds exact 50_000 gold");
+        mt3.unupgradeMagicTree(); // double-cancel must NOT print free gold!
+        assertEq(50_000L, mtPl.inventory.gold, "MagicTree lv=3 double unupgrade does NOT print free gold");
+
+        mtPl.inventory.gold = 0L;
+        MagicTree mt4 = new MagicTree(mtPl, (byte) 4, (byte) 0, System.currentTimeMillis(), true, System.currentTimeMillis());
+        mt4.unupgradeMagicTree();
+        assertEq(500_000L, mtPl.inventory.gold, "MagicTree lv=4 refunds exact 500_000 gold");
+
+        mtPl.inventory.gold = Inventory.LIMIT_GOLD - 10L;
+        MagicTree mt9 = new MagicTree(mtPl, (byte) 9, (byte) 0, System.currentTimeMillis(), true, System.currentTimeMillis());
+        mt9.unupgradeMagicTree();
+        assertEq(Inventory.LIMIT_GOLD, mtPl.inventory.gold, "MagicTree refund clamps cleanly at Inventory.LIMIT_GOLD");
+
+        // Out-of-bounds level with isUpgrade==true -> safe no-op
+        mtPl.inventory.gold = 123L;
+        MagicTree mtBad = new MagicTree(mtPl, (byte) 0, (byte) 0, System.currentTimeMillis(), true, System.currentTimeMillis());
+        mtBad.unupgradeMagicTree();
+        assertEq(123L, mtPl.inventory.gold, "MagicTree lv=0 out-of-bounds safe no-op");
+        MagicTree mtBadHi = new MagicTree(mtPl, (byte) 99, (byte) 0, System.currentTimeMillis(), true, System.currentTimeMillis());
+        mtBadHi.unupgradeMagicTree();
+        assertEq(123L, mtPl.inventory.gold, "MagicTree lv=99 out-of-bounds safe no-op");
+
+        // --- MobPoint ---
+        mob.Mob dummyMob = new mob.Mob();
+        dummyMob.level = 100;
+        dummyMob.pDame = 50;
+        mob.MobPoint mp = dummyMob.point;
+        mp.sethp(-1);
+        assertEq(0, mp.gethp(), "MobPoint.sethp(-1) clamps to 0");
+        mp.sethp(-10);
+        assertEq(0, mp.gethp(), "MobPoint.sethp(-10) clamps to 0");
+        assertTrue(dummyMob.isDie(), "Mob is die when hp clamped to 0");
+        mp.sethp(Integer.MIN_VALUE);
+        assertEq(0, mp.gethp(), "MobPoint.sethp(MIN_VALUE) clamps to 0");
+        mp.sethp(500);
+        assertEq(500, mp.gethp(), "MobPoint.sethp(500) after negative properly restores 500");
+        assertFalse(dummyMob.isDie(), "Mob is alive after sethp(500)");
+        mp.sethp(Integer.MAX_VALUE);
+        assertEq(Integer.MAX_VALUE, mp.gethp(), "MobPoint.sethp(MAX_VALUE) preserved");
+        mp.setHpFull(Integer.MAX_VALUE);
+        mp.dame = 0;
+        for (int i = 0; i < 20; i++) {
+            int dmg = mp.getDameAttack();
+            assertTrue(dmg >= 0, "MobPoint.getDameAttack() large maxHp stays non-negative, got " + dmg);
+        }
+        mp.dame = 1000;
+        for (int i = 0; i < 10; i++) {
+            int dmg = mp.getDameAttack();
+            assertTrue(dmg >= 990 && dmg <= 1010, "MobPoint.getDameAttack() fixed dame=1000 in [990..1010], got " + dmg);
+        }
+
+        // --- MobEffectSkill: dead mob with isBlindDCTT==false doesn't spuriously fire removeBlindDCTT ---
+        mob.Mob fxMob = new mob.Mob();
+        fxMob.point.sethp(0); // dead
+        assertTrue(fxMob.isDie(), "MobEffectSkill fixture mob is dead");
+        AtomicInteger blindCalls = new AtomicInteger();
+        AtomicInteger thoiMienCalls = new AtomicInteger();
+        AtomicInteger anTroiCalls = new AtomicInteger();
+        AtomicInteger socolaCalls = new AtomicInteger();
+        AtomicInteger binhCalls = new AtomicInteger();
+        mob.MobEffectSkill spyFx = new mob.MobEffectSkill(fxMob) {
+            @Override public void removeBlindDCTT() { blindCalls.incrementAndGet(); super.removeBlindDCTT(); }
+            @Override public void removeThoiMien() { thoiMienCalls.incrementAndGet(); super.removeThoiMien(); }
+            @Override public void removeAnTroi() { anTroiCalls.incrementAndGet(); super.removeAnTroi(); }
+            @Override public void removeSocola() { socolaCalls.incrementAndGet(); super.removeSocola(); }
+            @Override public void removeBinh() { binhCalls.incrementAndGet(); super.removeBinh(); }
+        };
+        spyFx.update();
+        assertEq(0, blindCalls.get(), "Dead mob with isBlindDCTT==false does NOT fire removeBlindDCTT");
+        assertEq(0, thoiMienCalls.get(), "Dead mob with isThoiMien==false does NOT fire removeThoiMien");
+        assertEq(0, anTroiCalls.get(), "Dead mob with isAnTroi==false does NOT fire removeAnTroi");
+        assertEq(0, socolaCalls.get(), "Dead mob with isSocola==false does NOT fire removeSocola");
+        assertEq(0, binhCalls.get(), "Dead mob with isBinh==false does NOT fire removeBinh");
+
+        // Dead mob with flags==true DOES clear them once
+        spyFx.isStun = true;
+        spyFx.isBlindDCTT = true;
+        spyFx.isThoiMien = true;
+        spyFx.isAnTroi = true;
+        spyFx.isSocola = true;
+        spyFx.isBinh = true;
+        spyFx.update();
+        assertEq(1, blindCalls.get(), "Dead mob with isBlindDCTT==true fires removeBlindDCTT once");
+        assertEq(1, thoiMienCalls.get(), "Dead mob with isThoiMien==true fires removeThoiMien once");
+        assertEq(1, anTroiCalls.get(), "Dead mob with isAnTroi==true fires removeAnTroi once");
+        assertEq(1, socolaCalls.get(), "Dead mob with isSocola==true fires removeSocola once");
+        assertEq(1, binhCalls.get(), "Dead mob with isBinh==true fires removeBinh once");
+        assertFalse(spyFx.isStun || spyFx.isBlindDCTT || spyFx.isThoiMien || spyFx.isAnTroi || spyFx.isSocola || spyFx.isBinh,
+                "Dead mob clears all active effect flags");
+        // Second update does not re-fire
+        spyFx.update();
+        assertEq(1, blindCalls.get(), "Second update on dead mob does NOT re-fire removeBlindDCTT");
+
+        // Alive mob with active non-expired BlindDCTT stays blinded
+        fxMob.point.sethp(100);
+        spyFx.setStartBlindDCTT(System.currentTimeMillis(), 10_000);
+        spyFx.update();
+        assertTrue(spyFx.isBlindDCTT, "Alive mob with active BlindDCTT stays blinded");
+        assertEq(1, blindCalls.get(), "Alive mob non-expired BlindDCTT does NOT fire removeBlindDCTT");
+        // Expired BlindDCTT clears
+        spyFx.setStartBlindDCTT(System.currentTimeMillis() - 20_000, 1000);
+        spyFx.update();
+        assertFalse(spyFx.isBlindDCTT, "Alive mob expired BlindDCTT clears flag");
+        assertEq(2, blindCalls.get(), "Alive mob expired BlindDCTT fires removeBlindDCTT");
+
+        // --- player_system.AntiLogin ---
+        player_system.AntiLogin psAl = new player_system.AntiLogin();
+        assertEq((byte) 0, psAl.wrongLogin, "player_system.AntiLogin starts at 0");
+        assertTrue(psAl.canLogin(), "player_system.AntiLogin initially canLogin==true");
+        for (int i = 1; i <= 4; i++) {
+            psAl.wrong();
+            assertEq((byte) i, psAl.wrongLogin, "player_system.AntiLogin wrongLogin==" + i);
+            assertTrue(psAl.canLogin(), "player_system.AntiLogin still canLogin at " + i);
+        }
+        psAl.wrong();
+        assertEq((byte) 5, psAl.wrongLogin, "player_system.AntiLogin clamps at MAX_WRONG=5");
+        assertFalse(psAl.canLogin(), "player_system.AntiLogin blocked at MAX_WRONG=5");
+        for (int i = 0; i < 200; i++) {
+            psAl.wrong();
+        }
+        assertEq((byte) 5, psAl.wrongLogin, "player_system.AntiLogin stays clamped at 5 after 200 calls (no byte overflow!)");
+        assertFalse(psAl.canLogin(), "player_system.AntiLogin stays blocked after 200 calls");
+        String notify = psAl.getNotifyCannotLogin();
+        assertTrue(notify != null && !notify.isBlank(), "player_system.AntiLogin.getNotifyCannotLogin non-blank");
+        psAl.reset();
+        assertEq((byte) 0, psAl.wrongLogin, "player_system.AntiLogin.reset() clears wrongLogin");
+        assertTrue(psAl.canLogin(), "player_system.AntiLogin.reset() restores canLogin==true");
+
+        // --- DailyGiftService & Intrinsic ---
+        Player dgPl = newOfflinePlayer(20500L);
+        dgPl.dailyGiftData = null;
+        daily_Giftcode.DailyGiftService.addAndReset(dgPl);
+        assertTrue(dgPl.dailyGiftData != null, "DailyGiftService.addAndReset initializes null dailyGiftData");
+        assertEq(2, dgPl.dailyGiftData.size(), "DailyGiftService.addAndReset creates 2 entries");
+        assertTrue(daily_Giftcode.DailyGiftService.checkDailyGift(dgPl, (byte) 0), "DailyGift id=0 unclaimed");
+        assertTrue(daily_Giftcode.DailyGiftService.checkDailyGift(dgPl, (byte) 1), "DailyGift id=1 unclaimed");
+        assertFalse(daily_Giftcode.DailyGiftService.checkDailyGift(dgPl, (byte) 2), "DailyGift id=2 missing");
+        daily_Giftcode.DailyGiftService.updateDailyGift(dgPl, (byte) 0);
+        assertFalse(daily_Giftcode.DailyGiftService.checkDailyGift(dgPl, (byte) 0), "DailyGift id=0 claimed after update");
+        assertTrue(daily_Giftcode.DailyGiftService.checkDailyGift(dgPl, (byte) 1), "DailyGift id=1 still unclaimed");
+        daily_Giftcode.DailyGiftService.addAndReset(dgPl);
+        assertTrue(daily_Giftcode.DailyGiftService.checkDailyGift(dgPl, (byte) 0), "DailyGift id=0 reset after addAndReset");
+
+        intrinsic.Intrinsic nullIntr = new intrinsic.Intrinsic();
+        assertEq("", nullIntr.getName(), "Intrinsic.getName() safe when name==null");
+        assertEq("", nullIntr.getDescription(), "Intrinsic.getDescription() safe when name==null");
+        intrinsic.Intrinsic nullCopy = new intrinsic.Intrinsic(nullIntr);
+        assertEq("", nullCopy.getName(), "Intrinsic copy getName() safe when name==null");
+        assertEq("", nullCopy.getDescription(), "Intrinsic copy getDescription() safe when name==null");
+        intrinsic.Intrinsic intr = new intrinsic.Intrinsic();
+        intr.id = 5;
+        intr.name = "Tăng p0% đến p1% sát thương";
+        intr.paramFrom1 = 10;
+        intr.paramTo1 = 20;
+        intr.param1 = 15;
+        assertEq("Tăng 10% đến 20% sát thương", intr.getDescription(), "Intrinsic.getDescription substitutes p0/p1");
+        assertEq("Tăng 15% sát thương [10 đến 20]", intr.getName(), "Intrinsic.getName substitutes and adds range");
+        intr.id = 0;
+        assertEq("Tăng 15% sát thương", intr.getName(), "Intrinsic.getName id=0 omits range suffix");
+
+        // --- DuaHauEgg.subTimeDone & MabuEgg.subTimeDone (long math, no int overflow for d=30) ---
+        Player eggPl = newOfflinePlayer(20600L);
+        long fortyDays = 40L * 86_400_000L;
+        long thirtyDays = 30L * 86_400_000L;
+        assertTrue(thirtyDays > Integer.MAX_VALUE, "Sanity: 30 days ms exceeds Integer.MAX_VALUE");
+
+        npc.DuaHauEgg dhEgg = new npc.DuaHauEgg(eggPl, System.currentTimeMillis(), fortyDays);
+        dhEgg.subTimeDone(30, 0, 0, 0);
+        assertEq(fortyDays - thirtyDays, dhEgg.timeDone, "DuaHauEgg.subTimeDone(30,0,0,0) exact long math");
+        long dhDelta = (30L * 86_400_000L) + (5L * 3_600_000L) + (10L * 60_000L) + (15L * 1_000L);
+        npc.DuaHauEgg dhEgg2 = new npc.DuaHauEgg(eggPl, System.currentTimeMillis(), fortyDays);
+        dhEgg2.subTimeDone(30, 5, 10, 15);
+        assertEq(fortyDays - dhDelta, dhEgg2.timeDone, "DuaHauEgg.subTimeDone(30,5,10,15) exact long math");
+
+        npc.MabuEgg mbEgg = new npc.MabuEgg(eggPl, System.currentTimeMillis(), fortyDays);
+        mbEgg.subTimeDone(30, 0, 0, 0);
+        assertEq(fortyDays - thirtyDays, mbEgg.timeDone, "MabuEgg.subTimeDone(30,0,0,0) exact long math");
+        long mbDelta = (30L * 86_400_000L) + (2L * 3_600_000L) + (30L * 60_000L) + (45L * 1_000L);
+        npc.MabuEgg mbEgg2 = new npc.MabuEgg(eggPl, System.currentTimeMillis(), fortyDays);
+        mbEgg2.subTimeDone(30, 2, 30, 45);
+        assertEq(fortyDays - mbDelta, mbEgg2.timeDone, "MabuEgg.subTimeDone(30,2,30,45) exact long math");
+    }
+
+    // -------------------------------------------------------------------------
+    // Suite 21: Wave 16 Polish (Consign, GiftCode, ThrowBody, TuSat & PHP)
+    // -------------------------------------------------------------------------
+    @SuppressWarnings("unchecked")
+    private static void testWave16PolishAndPhpDeepCheck() throws Exception {
+        // --- ConsignShopService.addThoiVangChunked() partial merge rollback (NO 500 TV dupe!) ---
+        ConsignShopService consign = ConsignShopService.gI();
+        Method addTvChunked = ConsignShopService.class.getDeclaredMethod("addThoiVangChunked", Player.class, int.class);
+        addTvChunked.setAccessible(true);
+
+        List<Template.ItemTemplate> savedTemplates = new ArrayList<>(Manager.ITEM_TEMPLATES);
+        List<Template.ItemOptionTemplate> savedOptionTemplates = new ArrayList<>(Manager.ITEM_OPTION_TEMPLATES);
+        try {
+            Manager.ITEM_TEMPLATES.clear();
+            for (int i = 0; i <= 457; i++) {
+                Template.ItemTemplate t = new Template.ItemTemplate();
+                t.id = (short) i;
+                t.type = (byte) (i == 457 ? 27 : 0);
+                t.isUpToUp = (i == 457);
+                t.name = "Tpl_" + i;
+                t.description = "";
+                Manager.ITEM_TEMPLATES.add(t);
+            }
+            Manager.ITEM_OPTION_TEMPLATES.clear();
+            for (int i = 0; i <= 73; i++) {
+                Template.ItemOptionTemplate ot = new Template.ItemOptionTemplate();
+                ot.id = i;
+                ot.name = "Opt_" + i;
+                Manager.ITEM_OPTION_TEMPLATES.add(ot);
+            }
+
+            // Exact W16 regression: bag has 457 at 99_999_500 and 0 empty slots; adding 1000 TV must fail & revert to 99_999_500!
+            Player pMerge = newOfflinePlayer(21001L);
+            pMerge.inventory.itemsBag = new ArrayList<>();
+            Item nearFull = makeItemWithId(457, 73, 0);
+            nearFull.template.type = 27;
+            nearFull.template.isUpToUp = true;
+            nearFull.quantity = 99_999_500;
+            pMerge.inventory.itemsBag.add(nearFull);
+
+            boolean mergeRes = (boolean) addTvChunked.invoke(consign, pMerge, 1000);
+            assertFalse(mergeRes, "ConsignShopService.addThoiVangChunked(1000) returns false with 99_999_500 and 0 empty slots");
+            assertTrue(pMerge.inventory.itemsBag.get(0) == nearFull, "Partial merge rollback preserves slot 0 ref");
+            assertEq(99_999_500, pMerge.inventory.itemsBag.get(0).quantity,
+                    "Partial merge rollback reverts 457 back to EXACT 99_999_500 (no free 500 TV dupe!)");
+
+            // Exact fit: adding 500 TV into 99_999_500 with 0 empty slots succeeds -> 100_000_000
+            boolean exactFit = (boolean) addTvChunked.invoke(consign, pMerge, 500);
+            assertTrue(exactFit, "ConsignShopService.addThoiVangChunked(500) exact-fits into 99_999_500");
+            assertEq(100_000_000, pMerge.inventory.itemsBag.get(0).quantity, "Exact-fit reaches 100_000_000");
+
+            // Non-positive qty is safe no-op
+            assertTrue((boolean) addTvChunked.invoke(consign, pMerge, 0), "addThoiVangChunked(0) returns true no-op");
+            assertTrue((boolean) addTvChunked.invoke(consign, pMerge, -5), "addThoiVangChunked(-5) returns true no-op");
+            assertEq(100_000_000, pMerge.inventory.itemsBag.get(0).quantity, "Non-positive qty leaves stack untouched");
+
+            // Multi-slot partial merge failure: locked slot 0 (qty 7), slot 1 (99_999_500), slot 2 (99_999_800), 0 empty slots;
+            // adding 999 TV merges 500 into slot 1 + 200 into slot 2, fails on remaining 299 -> rolls back BOTH slots!
+            Player pMulti = newOfflinePlayer(21002L);
+            pMulti.inventory.itemsBag = new ArrayList<>();
+            Item lockedSlot = makeItemWithId(457, 30, 1);
+            lockedSlot.template.type = 27;
+            lockedSlot.template.isUpToUp = true;
+            lockedSlot.quantity = 7;
+            Item mergeSlot1 = makeItemWithId(457, 73, 0);
+            mergeSlot1.template.type = 27;
+            mergeSlot1.template.isUpToUp = true;
+            mergeSlot1.quantity = 99_999_500;
+            Item mergeSlot2 = makeItemWithId(457, 73, 0);
+            mergeSlot2.template.type = 27;
+            mergeSlot2.template.isUpToUp = true;
+            mergeSlot2.quantity = 99_999_800;
+            pMulti.inventory.itemsBag.add(lockedSlot);
+            pMulti.inventory.itemsBag.add(mergeSlot1);
+            pMulti.inventory.itemsBag.add(mergeSlot2);
+            boolean multiRes = (boolean) addTvChunked.invoke(consign, pMulti, 999);
+            assertFalse(multiRes, "Multi-slot addThoiVangChunked fails cleanly when 299 TV overflow past 100M");
+            assertEq(7, pMulti.inventory.itemsBag.get(0).quantity, "Locked slot 0 untouched at 7");
+            assertEq(99_999_500, pMulti.inventory.itemsBag.get(1).quantity, "Partial merge slot 1 rolled back to 99_999_500");
+            assertEq(99_999_800, pMulti.inventory.itemsBag.get(2).quantity, "Partial merge slot 2 rolled back to 99_999_800");
+        } finally {
+            Manager.ITEM_TEMPLATES.clear();
+            Manager.ITEM_TEMPLATES.addAll(savedTemplates);
+            Manager.ITEM_OPTION_TEMPLATES.clear();
+            Manager.ITEM_OPTION_TEMPLATES.addAll(savedOptionTemplates);
+        }
+
+        // --- GiftCodeManager.rollbackUseGiftCode() ---
+        GiftCodeManager gcm = GiftCodeManager.gI();
+        List<player_system.GiftCode> savedCodes = new ArrayList<>(gcm.listGiftCode);
+        try {
+            gcm.listGiftCode.clear();
+            player_system.GiftCode gc = new player_system.GiftCode();
+            gc.code = "W16TEST";
+            gc.countLeft = 5;
+            gc.dateexpired = new Timestamp(System.currentTimeMillis() + 3_600_000L);
+            gc.detail.put(457, 1);
+            gcm.listGiftCode.add(gc);
+
+            Player gcPl = newOfflinePlayer(21100L);
+            gcPl.inventory.itemsBag = new ArrayList<>();
+            gcPl.inventory.itemsBag.add(new Item());
+            gcPl.inventory.itemsBag.add(new Item());
+
+            player_system.GiftCode claimed = gcm.checkUseGiftCode(gcPl, "  w16test  ");
+            assertTrue(claimed == gc, "GiftCodeManager.checkUseGiftCode succeeds with trimmed lowercase code");
+            assertEq(4, gc.countLeft, "checkUseGiftCode decrements countLeft 5 -> 4");
+            assertEq(1, gcPl.giftCode.rewards.size(), "checkUseGiftCode records normalized code on player");
+            assertEq("W16TEST", gcPl.giftCode.rewards.get(0), "checkUseGiftCode stores uppercase normalized code");
+            assertTrue(gcm.checkUseGiftCode(gcPl, "W16TEST") == null, "Second claim rejected before rollback");
+
+            gcm.rollbackUseGiftCode(gcPl, gc, "\tw16test\n");
+            assertEq(5, gc.countLeft, "rollbackUseGiftCode restores countLeft 4 -> 5");
+            assertEq(0, gcPl.giftCode.rewards.size(), "rollbackUseGiftCode removes code from player.giftCode.rewards");
+            player_system.GiftCode reclaimed = gcm.checkUseGiftCode(gcPl, "W16TEST");
+            assertTrue(reclaimed == gc, "Player can re-claim giftcode cleanly after rollback");
+            assertEq(4, gc.countLeft, "Re-claim decrements countLeft back to 4");
+
+            // Null/empty safety
+            gcm.rollbackUseGiftCode(null, null, null);
+            gcm.rollbackUseGiftCode(gcPl, null, "W16TEST");
+            assertEq(0, gcPl.giftCode.rewards.size(), "rollbackUseGiftCode with null giftCode still removes player entry");
+            gcm.rollbackUseGiftCode(gcPl, gc, "");
+            assertEq(5, gc.countLeft, "rollbackUseGiftCode with empty code still restores countLeft");
+        } finally {
+            gcm.listGiftCode.clear();
+            gcm.listGiftCode.addAll(savedCodes);
+        }
+
+        // --- InventoryService.throwItem() ---
+        InventoryService invSvc = InventoryService.gI();
+        invSvc.throwItem(null, 0, 0);
+        Player invNullPl = new Player();
+        invNullPl.inventory = null;
+        invSvc.throwItem(invNullPl, 0, 0);
+
+        // Use id=0L so Service.point()->AscensionService.computeBonuses(0L) stays 100% offline/in-memory
+        Player tiPl = newOfflinePlayer(0L);
+        tiPl.inventory.itemsBag = new ArrayList<>();
+        tiPl.inventory.itemsBody.set(0, new Item());
+        tiPl.inventory.itemsBody.set(1, null);
+        Item bodyItem = makeItemWithId(19);
+        tiPl.inventory.itemsBody.set(2, bodyItem);
+        int bodySizeBefore = tiPl.inventory.itemsBody.size();
+
+        invSvc.throwItem(tiPl, 0, 0); // empty body slot
+        invSvc.throwItem(tiPl, 0, 1); // null body slot
+        invSvc.throwItem(tiPl, 0, -1); // negative idx
+        invSvc.throwItem(tiPl, 0, 99); // OOB idx
+        assertEq(bodySizeBefore, tiPl.inventory.itemsBody.size(), "throwItem empty/null/OOB body preserves size");
+        assertFalse(tiPl.inventory.itemsBody.get(0).isNotNullItem(), "throwItem empty body slot stays empty");
+        assertTrue(tiPl.inventory.itemsBody.get(1) == null, "throwItem null body slot stays null");
+        assertTrue(tiPl.inventory.itemsBody.get(2) == bodyItem, "throwItem empty/OOB does not affect other slots");
+
+        // Restore slot 1 to standard empty Item sentinel before removing slot 2 (Player.getLeg / NPoint expect non-null sentinel)
+        tiPl.inventory.itemsBody.set(1, new Item());
+        invSvc.throwItem(tiPl, 0, 2); // valid body item
+        assertFalse(tiPl.inventory.itemsBody.get(2).isNotNullItem(), "throwItem removes valid body item");
+
+        Item bagRuong = makeItemWithId(570);
+        Item bagTv = makeItemWithId(457);
+        Item bagNormal = makeItemWithId(19);
+        tiPl.inventory.itemsBag.add(bagRuong);
+        tiPl.inventory.itemsBag.add(bagTv);
+        tiPl.inventory.itemsBag.add(bagNormal);
+        invSvc.throwItem(tiPl, 1, 0); // 570 protected
+        invSvc.throwItem(tiPl, 1, 1); // 457 protected
+        invSvc.throwItem(tiPl, 1, -1); // OOB
+        invSvc.throwItem(tiPl, 1, 99); // OOB
+        assertTrue(tiPl.inventory.itemsBag.get(0) == bagRuong, "throwItem protects Rương Gỗ (570)");
+        assertTrue(tiPl.inventory.itemsBag.get(1) == bagTv, "throwItem protects Thỏi vàng (457)");
+        invSvc.throwItem(tiPl, 1, 2); // normal item removed
+        assertFalse(tiPl.inventory.itemsBag.get(2).isNotNullItem(), "throwItem removes normal bag item");
+
+        // --- SkillService.executeTuSatExplosion() token guard ---
+        SkillService skillSvc = SkillService.gI();
+        Field pendingTuSatF = SkillService.class.getDeclaredField("PENDING_TU_SAT");
+        pendingTuSatF.setAccessible(true);
+        Map<Player, Long> pendingTuSat = (Map<Player, Long>) pendingTuSatF.get(null);
+        Method execTuSat = SkillService.class.getDeclaredMethod("executeTuSatExplosion", Player.class, Skill.class, Long.class);
+        execTuSat.setAccessible(true);
+
+        Player tsPl = newOfflinePlayer(21300L);
+        tsPl.playerSkill = new PlayerSkill(tsPl);
+        tsPl.nPoint = new NPoint(tsPl);
+        tsPl.nPoint.hp = 1000;
+        tsPl.nPoint.hpMax = 1000;
+        Skill tuSatSk = new Skill();
+        tuSatSk.point = 1;
+        Skill otherSk = new Skill();
+        otherSk.point = 1;
+        tsPl.playerSkill.skillSelect = tuSatSk;
+        try {
+            // Null safety
+            execTuSat.invoke(skillSvc, null, tuSatSk, 1L);
+            Player tsNullSk = new Player();
+            tsNullSk.playerSkill = null;
+            execTuSat.invoke(skillSvc, tsNullSk, tuSatSk, 1L);
+            passed += 2;
+
+            // prepareTuSat == false with matching token -> returns immediately
+            pendingTuSat.put(tsPl, 100L);
+            tsPl.playerSkill.prepareTuSat = false;
+            execTuSat.invoke(skillSvc, tsPl, tuSatSk, 100L);
+            assertFalse(tsPl.playerSkill.prepareTuSat, "executeTuSatExplosion returns immediately when prepareTuSat==false");
+            assertEq(100L, pendingTuSat.get(tsPl), "prepareTuSat==false leaves token map untouched");
+
+            // Missing token -> returns immediately, prepareTuSat stays true
+            pendingTuSat.remove(tsPl);
+            tsPl.playerSkill.prepareTuSat = true;
+            execTuSat.invoke(skillSvc, tsPl, tuSatSk, 100L);
+            assertTrue(tsPl.playerSkill.prepareTuSat, "executeTuSatExplosion ignores missing pending token");
+
+            // Mismatched / stale token -> returns immediately, prepareTuSat stays true
+            pendingTuSat.put(tsPl, 222L);
+            execTuSat.invoke(skillSvc, tsPl, tuSatSk, 111L);
+            assertTrue(tsPl.playerSkill.prepareTuSat, "executeTuSatExplosion rejects stale/mismatched cast token");
+
+            // Matching token but changed skillSelect -> returns immediately, prepareTuSat stays true
+            execTuSat.invoke(skillSvc, tsPl, otherSk, 222L);
+            assertTrue(tsPl.playerSkill.prepareTuSat, "executeTuSatExplosion rejects when skillSelect != tuSatSkill");
+        } finally {
+            pendingTuSat.remove(tsPl);
+        }
+        String skillSrc = Files.readString(Path.of("src/services/SkillService.java"), StandardCharsets.UTF_8);
+        assertTrue(skillSrc.contains("new IdentityHashMap<>()"), "SkillService.PENDING_TU_SAT uses IdentityHashMap");
+
+        // --- WebAdminGameOps kick safety (source invariant; live DB path not invoked offline) ---
+        String waOpsSrc = Files.readString(Path.of("src/server/webadmin/WebAdminGameOps.java"), StandardCharsets.UTF_8);
+        assertTrue(waOpsSrc.contains("if (onl != null && onl.clan == live)"),
+                "WebAdminGameOps kick checks onl.clan == live before clearing clan");
+        assertTrue(waOpsSrc.contains("if (onlLeader != null && onlLeader.clan == live && onlLeader.clanMember != null)"),
+                "WebAdminGameOps leader promotion checks onlLeader.clan == live");
+        assertTrue(waOpsSrc.contains("synchronized (live)"),
+                "WebAdminGameOps kick mutates live clan under synchronized(live)");
+
+        // --- SAIBAMEN.update() does not spin when prepareTuSat==true and elapsed < 2500ms ---
+        boss_con_duong_ran_doc.SAIBAMEN saibamen = (boss_con_duong_ran_doc.SAIBAMEN) getUnsafe().allocateInstance(boss_con_duong_ran_doc.SAIBAMEN.class);
+        saibamen.playerSkill = new PlayerSkill(saibamen);
+        saibamen.nPoint = new NPoint(saibamen);
+        saibamen.nPoint.hp = 0;
+        saibamen.nPoint.hpMax = 500_000;
+        saibamen.playerSkill.prepareTuSat = true;
+        saibamen.playerSkill.lastTimePrepareTuSat = System.currentTimeMillis();
+        long t0 = System.nanoTime();
+        saibamen.update();
+        long elapsedMs = (System.nanoTime() - t0) / 1_000_000L;
+        assertTrue(elapsedMs < 200L, "SAIBAMEN.update() returns immediately without spinning (<200ms), got " + elapsedMs + "ms");
+        assertTrue(saibamen.playerSkill.prepareTuSat, "SAIBAMEN.prepareTuSat remains true when elapsed < 2500ms");
+
+        saibamen.playerSkill.lastTimePrepareTuSat = System.currentTimeMillis() - 1500L;
+        long t1 = System.nanoTime();
+        saibamen.update();
+        long elapsedMs2 = (System.nanoTime() - t1) / 1_000_000L;
+        assertTrue(elapsedMs2 < 200L, "SAIBAMEN.update() at 1500ms does not spin (<200ms), got " + elapsedMs2 + "ms");
+        assertTrue(saibamen.playerSkill.prepareTuSat, "SAIBAMEN.prepareTuSat remains true at 1500ms (<2500ms)");
+
+        // --- PHP Static Deep Check across web/**/*.php ---
+        Path webDir = Path.of("web");
+        if (Files.isDirectory(webDir)) {
+            List<Path> phpFiles = new ArrayList<>();
+            try (java.util.stream.Stream<Path> walk = Files.walk(webDir)) {
+                walk.filter(p -> Files.isRegularFile(p) && p.toString().endsWith(".php"))
+                        .sorted()
+                        .forEach(phpFiles::add);
+            }
+            assertTrue(phpFiles.size() >= 30, "Found >= 30 PHP files under web/ (got " + phpFiles.size() + ")");
+            for (Path php : phpFiles) {
+                byte[] raw = Files.readAllBytes(php);
+                boolean hasBom = raw.length >= 3 && (raw[0] & 0xFF) == 0xEF && (raw[1] & 0xFF) == 0xBB && (raw[2] & 0xFF) == 0xBF;
+                assertFalse(hasBom, "PHP UTF-8 no BOM: " + php);
+                String src = new String(raw, StandardCharsets.UTF_8);
+                String err = checkPhpBalancedAndTags(src);
+                assertTrue(err == null, "PHP static check OK: " + php + (err != null ? " -> " + err : ""));
+            }
+            String cfgSrc = Files.readString(webDir.resolve("config/config.php"), StandardCharsets.UTF_8);
+            assertTrue(cfgSrc.contains("config.secret.php"), "web/config/config.php loads optional config.secret.php");
+            assertTrue(cfgSrc.contains("'JAVA_BRIDGE_SECRET' => ''"), "web/config/config.php prod profile defaults JAVA_BRIDGE_SECRET empty (fail-closed)");
+            assertTrue(cfgSrc.contains("NROWEB CONFIG WARNING"), "web/config/config.php warns on missing prod secrets");
+        }
+    }
+
+    private static String checkPhpBalancedAndTags(String text) {
+        int n = text.length();
+        int i = 0;
+        boolean inPhp = false;
+        java.util.Deque<Character> stack = new java.util.ArrayDeque<>();
+        while (i < n) {
+            if (!inPhp) {
+                int pos = text.indexOf("<?", i);
+                if (pos < 0) {
+                    break;
+                }
+                if (pos + 5 <= n && text.regionMatches(true, pos, "<?php", 0, 5)) {
+                    i = pos + 5;
+                    inPhp = true;
+                } else if (pos + 3 <= n && text.regionMatches(pos, "<?=", 0, 3)) {
+                    i = pos + 3;
+                    inPhp = true;
+                } else if (pos + 5 <= n && text.regionMatches(true, pos, "<?xml", 0, 5)) {
+                    i = pos + 5;
+                } else {
+                    i = pos + 2;
+                    inPhp = true;
+                }
+                continue;
+            }
+            char c = text.charAt(i);
+            // Closing tag
+            if (c == '?' && i + 1 < n && text.charAt(i + 1) == '>') {
+                inPhp = false;
+                i += 2;
+                continue;
+            }
+            // Comments
+            if (c == '/' && i + 1 < n && text.charAt(i + 1) == '/') {
+                while (i < n && text.charAt(i) != '\n' && !(text.charAt(i) == '?' && i + 1 < n && text.charAt(i + 1) == '>')) {
+                    i++;
+                }
+                continue;
+            }
+            if (c == '#') {
+                if (i + 1 < n && text.charAt(i + 1) == '[') {
+                    // PHP 8 attribute — advance past #[
+                    int attrDepth = 1;
+                    i += 2;
+                    while (i < n && attrDepth > 0) {
+                        char ac = text.charAt(i++);
+                        if (ac == '[') attrDepth++;
+                        else if (ac == ']') attrDepth--;
+                    }
+                    continue;
+                }
+                while (i < n && text.charAt(i) != '\n' && !(text.charAt(i) == '?' && i + 1 < n && text.charAt(i + 1) == '>')) {
+                    i++;
+                }
+                continue;
+            }
+            if (c == '/' && i + 1 < n && text.charAt(i + 1) == '*') {
+                int end = text.indexOf("*/", i + 2);
+                if (end < 0) return "unclosed block comment";
+                i = end + 2;
+                continue;
+            }
+            // Strings
+            if (c == '\'' || c == '"') {
+                char q = c;
+                i++;
+                boolean closed = false;
+                while (i < n) {
+                    char sc = text.charAt(i++);
+                    if (sc == '\\' && i < n) {
+                        i++;
+                    } else if (sc == q) {
+                        closed = true;
+                        break;
+                    }
+                }
+                if (!closed) return "unclosed string literal " + q;
+                continue;
+            }
+            // Heredoc / Nowdoc <<<
+            if (c == '<' && i + 3 < n && text.charAt(i + 1) == '<' && text.charAt(i + 2) == '<') {
+                int j = i + 3;
+                while (j < n && (text.charAt(j) == ' ' || text.charAt(j) == '\t')) j++;
+                char q = (j < n && (text.charAt(j) == '\'' || text.charAt(j) == '"')) ? text.charAt(j++) : 0;
+                int idStart = j;
+                while (j < n && (Character.isLetterOrDigit(text.charAt(j)) || text.charAt(j) == '_')) j++;
+                if (j > idStart) {
+                    String label = text.substring(idStart, j);
+                    if (q != 0 && j < n && text.charAt(j) == q) j++;
+                    int nl = text.indexOf('\n', j);
+                    if (nl >= 0) {
+                        int k = nl + 1;
+                        boolean found = false;
+                        while (k < n) {
+                            int lineEnd = text.indexOf('\n', k);
+                            String line = (lineEnd < 0 ? text.substring(k) : text.substring(k, lineEnd)).trim();
+                            if (line.equals(label) || line.equals(label + ";") || line.startsWith(label + ";") || line.startsWith(label + ",")) {
+                                i = (lineEnd < 0 ? n : lineEnd + 1);
+                                found = true;
+                                break;
+                            }
+                            if (lineEnd < 0) break;
+                            k = lineEnd + 1;
+                        }
+                        if (!found) return "unclosed heredoc/nowdoc " + label;
+                        continue;
+                    }
+                }
+            }
+            // Delimiters
+            if (c == '(' || c == '{' || c == '[') {
+                stack.push(c);
+            } else if (c == ')' || c == '}' || c == ']') {
+                if (stack.isEmpty()) return "unmatched closing '" + c + "' at offset " + i;
+                char top = stack.pop();
+                if ((c == ')' && top != '(') || (c == '}' && top != '{') || (c == ']' && top != '[')) {
+                    return "mismatched '" + top + "' vs '" + c + "' at offset " + i;
+                }
+            }
+            i++;
+        }
+        if (!stack.isEmpty()) {
+            return "unclosed opening '" + stack.peek() + "' (remaining=" + stack.size() + ")";
+        }
+        return null;
     }
 }

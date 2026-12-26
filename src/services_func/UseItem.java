@@ -1694,10 +1694,14 @@ public class UseItem {
     }
 
     private void openCSKB(Player pl, Item item) {
+        if (pl == null || pl.inventory == null || item == null || item.template == null) {
+            return;
+        }
         short[] icon = null;
         boolean gotGold = false;
         synchronized (pl.inventory) {
-            if (item == null || item.quantity < 1) {
+            Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+            if (liveItem == null || liveItem.quantity < 1) {
                 return;
             }
             if (InventoryService.gI().getCountEmptyBag(pl) <= 0) {
@@ -1708,7 +1712,7 @@ public class UseItem {
             int[][] gold = {{5000, 20000}};
             byte index = (byte) Util.nextInt(0, temp.length - 1);
             icon = new short[2];
-            icon[0] = item.template.iconID;
+            icon[0] = liveItem.template.iconID;
             if (index <= 3) {
                 pl.inventory.gold += Util.nextInt(gold[0][0], gold[0][1]);
                 if (pl.inventory.gold > Inventory.LIMIT_GOLD) {
@@ -1725,7 +1729,7 @@ public class UseItem {
                 }
                 icon[1] = it.template.iconID;
             }
-            InventoryService.gI().subQuantityItemsBag(pl, item, 1);
+            InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
         }
         if (gotGold) {
             PlayerService.gI().sendInfoHpMpMoney(pl);

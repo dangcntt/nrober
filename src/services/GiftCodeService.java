@@ -4,6 +4,7 @@ import managers.GiftCodeManager;
 import player_system.GiftCode;
 import item.Item;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import player.Player;
 import map.service.NpcService;
@@ -47,6 +48,7 @@ public class GiftCodeService {
                     long prevGold = player.inventory.gold;
                     int prevGem = player.inventory.gem;
                     int prevRuby = player.inventory.ruby;
+                    List<Item> bagSnap = InventoryService.gI().copyItemsBag(player);
                     try {
                         Set<Integer> keySet = giftcode.detail.keySet();
                         textGift = "|0|Bạn vừa nhận được:\b";
@@ -94,6 +96,7 @@ public class GiftCodeService {
                         player.inventory.gold = prevGold;
                         player.inventory.gem = prevGem;
                         player.inventory.ruby = prevRuby;
+                        player.inventory.itemsBag = bagSnap;
                         moneyChanged = false;
                         needSendBags = false;
                         GiftCodeManager.gI().rollbackUseGiftCode(player, giftcode, code);

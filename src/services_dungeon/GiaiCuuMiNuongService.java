@@ -88,59 +88,77 @@ public class GiaiCuuMiNuongService {
             return;
         }
 
-        // Mở phó bản mới
-        DayOfWeek dow = today.getDayOfWeek();
-        boolean isWeekend = (dow == DayOfWeek.SATURDAY || dow == DayOfWeek.SUNDAY);
-        if (!isWeekend && !player.isAdmin()) {
-            Service.gI().sendThongBao(player, "Phó bản Giải cứu Mị Nương chỉ mở vào Thứ 7 và Chủ Nhật!");
-            return;
-        }
-
-        if (!clan.isLeader(player)) {
-            Service.gI().sendThongBao(player, "Chỉ bang chủ mới có quyền mở phó bản Giải cứu Mị Nương!");
-            return;
-        }
-
-        LocalDate lastClanDate = this.clanLastRunDate.get(clan.id);
-        if (today.equals(lastClanDate) && !player.isAdmin()) {
-            Service.gI().sendThongBao(player, "Bang hội của bạn đã tham gia Giải cứu Mị Nương hôm nay rồi!");
-            return;
-        }
-
-        if (!canPlayerJoinClanToday(player, clan.id, today)) {
-            Service.gI().sendThongBao(player, "Hôm nay bạn đã tham gia Giải cứu Mị Nương cùng bang hội khác!");
-            return;
-        }
-
+        GiaiCuuMiNuong dungeon;
         Zone openZone = player.zone;
         List<Player> clanMembersInZone = new ArrayList<>();
-        for (Player pl : new ArrayList<>(openZone.getPlayers())) {
-            if (pl != null && pl.isPl() && pl.clan != null && pl.clan.id == clan.id) {
-                clanMembersInZone.add(pl);
+        synchronized (clan) {
+            if (clan.giaiCuuMiNuong != null && clan.giaiCuuMiNuong.isOpened) {
+                GiaiCuuMiNuong existingOpen = clan.giaiCuuMiNuong;
+                if (!canPlayerJoinClanToday(player, clan.id, today)) {
+                    Service.gI().sendThongBao(player, "Hôm nay bạn đã tham gia Giải cứu Mị Nương cùng bang hội khác!");
+                    return;
+                }
+                Zone targetZone = existingOpen.getMapById(GiaiCuuMiNuong.MAP_THANH_CO_1);
+                if (targetZone != null) {
+                    markPlayerJoined(player, clan.id, today);
+                    int y = targetZone.map.yPhysicInTop(120, 456);
+                    ChangeMapService.gI().changeMapYardrat(player, targetZone, 120, y > 0 ? y : 480);
+                }
+                return;
             }
-        }
-        if (clanMembersInZone.size() < GiaiCuuMiNuong.MIN_MEMBERS_IN_ZONE && !player.isAdmin()) {
-            Service.gI().sendThongBao(player, "Cần ít nhất " + GiaiCuuMiNuong.MIN_MEMBERS_IN_ZONE + " thành viên bang hội đứng cùng khu!");
-            return;
-        }
 
-        if (clan.capsuleClan < GiaiCuuMiNuong.CAPSULE_COST) {
-            Service.gI().sendThongBao(player, "Bang hội cần ít nhất " + GiaiCuuMiNuong.CAPSULE_COST + " Capsule Bang để mở phó bản!");
-            return;
+            // Mở phó bản mới
+            DayOfWeek dow = today.getDayOfWeek();
+            boolean isWeekend = (dow == DayOfWeek.SATURDAY || dow == DayOfWeek.SUNDAY);
+            if (!isWeekend && !player.isAdmin()) {
+                Service.gI().sendThongBao(player, "Phó bản Giải cứu Mị Nương chỉ mở vào Thứ 7 và Chủ Nhật!");
+                return;
+            }
+
+            if (!clan.isLeader(player)) {
+                Service.gI().sendThongBao(player, "Chỉ bang chủ mới có quyền mở phó bản Giải cứu Mị Nương!");
+                return;
+            }
+
+            LocalDate lastClanDate = this.clanLastRunDate.get(clan.id);
+            if (today.equals(lastClanDate) && !player.isAdmin()) {
+                Service.gI().sendThongBao(player, "Bang hội của bạn đã tham gia Giải cứu Mị Nương hôm nay rồi!");
+                return;
+            }
+
+            if (!canPlayerJoinClanToday(player, clan.id, today)) {
+                Service.gI().sendThongBao(player, "Hôm nay bạn đã tham gia Giải cứu Mị Nương cùng bang hội khác!");
+                return;
+            }
+
+            for (Player pl : new ArrayList<>(openZone.getPlayers())) {
+                if (pl != null && pl.isPl() && pl.clan != null && pl.clan.id == clan.id) {
+                    clanMembersInZone.add(pl);
+                }
+            }
+            if (clanMembersInZone.size() < GiaiCuuMiNuong.MIN_MEMBERS_IN_ZONE && !player.isAdmin()) {
+                Service.gI().sendThongBao(player, "Cần ít nhất " + GiaiCuuMiNuong.MIN_MEMBERS_IN_ZONE + " thành viên bang hội đứng cùng khu!");
+                return;
+            }
+
+            if (clan.capsuleClan < GiaiCuuMiNuong.CAPSULE_COST) {
+                Service.gI().sendThongBao(player, "Bang hội cần ít nhất " + GiaiCuuMiNuong.CAPSULE_COST + " Capsule Bang để mở phó bản!");
+                return;
+            }
+
+            dungeon = allocateSlot();
+            if (dungeon == null) {
+                Service.gI().sendThongBao(player, "Phó bản Giải cứu Mị Nương hiện đã đầy, vui lòng quay lại sau!");
+                return;
+            }
+
+            clan.capsuleClan -= GiaiCuuMiNuong.CAPSULE_COST;
+            clan.update();
+            clan.sendMyClanForAllMember();
+            this.clanLastRunDate.put(clan.id, today);
+
+            dungeon.open(player, clan);
         }
-
-        GiaiCuuMiNuong dungeon = allocateSlot();
-        if (dungeon == null) {
-            Service.gI().sendThongBao(player, "Phó bản Giải cứu Mị Nương hiện đã đầy, vui lòng quay lại sau!");
-            return;
-        }
-
-        clan.capsuleClan -= GiaiCuuMiNuong.CAPSULE_COST;
-        clan.update();
-        clan.sendMyClanForAllMember();
-        this.clanLastRunDate.put(clan.id, today);
-
-        dungeon.open(player, clan);
 
         Zone entryZone = dungeon.getMapById(GiaiCuuMiNuong.MAP_THANH_CO_1);
         if (entryZone != null) {

@@ -131,6 +131,7 @@ public class EndlessTowerService {
     private final ConcurrentHashMap<Long, Integer> prevPartyMaxByPlayer = new ConcurrentHashMap<>();
     private final Object partyReserveLock = new Object();
     private final Object zoneAllocLock = new Object();
+    private final Set<String> reservedZoneKeys = new HashSet<>();
 
     private EndlessTowerService() {
     }
@@ -475,6 +476,8 @@ public class EndlessTowerService {
             }
 
             boolean committed = false;
+            int reservedMapId = -1;
+            int reservedZoneId = -1;
             try {
                 TowerProgress leaderProg = loadOrCreateProgress(leader.id, weekKey);
                 int maxAllowedStart = 1;
@@ -525,6 +528,8 @@ public class EndlessTowerService {
                     Service.gI().sendThongBao(leader, "Tất cả khu vực Tháp Vô Tận hiện đã đầy, vui lòng thử lại sau!");
                     return false;
                 }
+                reservedMapId = cfg.mapId;
+                reservedZoneId = targetZone.zoneId;
 
                 TowerInstance inst = new TowerInstance(
                         leader.id,
@@ -567,6 +572,9 @@ public class EndlessTowerService {
                             activeByPlayer.remove(p.id, reservation);
                         }
                     }
+                }
+                if (reservedZoneId >= 0) {
+                    releaseReservedZone(reservedMapId, reservedZoneId);
                 }
             }
         }
@@ -611,12 +619,13 @@ public class EndlessTowerService {
             if (clearedFloor >= MAX_FLOOR) {
                 inst.finished = true;
                 for (Long memberId : inst.lockedPartyIds) {
-                    activeByPlayer.remove(memberId);
-                    Player member = Client.gI().getPlayer(memberId);
-                    if (member != null && member.isPl()) {
-                        ItemTimeService.gI().removeTextTime(member, TEXT_TIME_TOWER_ID);
-                        Service.gI().sendThongBao(member, "Chúc mừng! Bạn đã chinh phục ĐỈNH Tháp Vô Tận tầng 100!");
-                        enterLobby(member);
+                    if (activeByPlayer.remove(memberId, inst)) {
+                        Player member = Client.gI().getPlayer(memberId);
+                        if (member != null && member.isPl()) {
+                            ItemTimeService.gI().removeTextTime(member, TEXT_TIME_TOWER_ID);
+                            Service.gI().sendThongBao(member, "Chúc mừng! Bạn đã chinh phục ĐỈNH Tháp Vô Tận tầng 100!");
+                            enterLobby(member);
+                        }
                     }
                 }
                 return true;
@@ -631,12 +640,16 @@ public class EndlessTowerService {
                 return false;
             }
 
-            inst.currentFloor = nextCfg.floor;
-            inst.currentMapId = nextCfg.mapId;
-            inst.currentZoneId = nextZone.zoneId;
-            inst.modifierId = nextCfg.modifierId;
-            inst.floorTimerSec = nextCfg.timerSeconds;
-            inst.floorStartMs = now;
+            try {
+                inst.currentFloor = nextCfg.floor;
+                inst.currentMapId = nextCfg.mapId;
+                inst.currentZoneId = nextZone.zoneId;
+                inst.modifierId = nextCfg.modifierId;
+                inst.floorTimerSec = nextCfg.timerSeconds;
+                inst.floorStartMs = now;
+            } finally {
+                releaseReservedZone(nextCfg.mapId, nextZone.zoneId);
+            }
 
             int spawnY = nextZone.map.yPhysicInTop(200, 300);
             int finalY = spawnY > 0 ? spawnY : 336;
@@ -647,6 +660,9 @@ public class EndlessTowerService {
 
             prepareTowerZoneMobs(nextZone, nextCfg);
             for (Long memberId : inst.lockedPartyIds) {
+                if (activeByPlayer.get(memberId) != inst) {
+                    continue;
+                }
                 Player member = Client.gI().getPlayer(memberId);
                 if (member != null && member.isPl() && !member.isDie()) {
                     ChangeMapService.gI().changeMapYardrat(member, nextZone, 200, finalY);
@@ -1248,6 +1264,16 @@ public class EndlessTowerService {
     // =========================================================================
     // Nội bộ: cấp phát zone, fallback timer, inbox, CSV helpers
     // =========================================================================
+    private static String zoneKey(int mapId, int zoneId) {
+        return mapId + ":" + zoneId;
+    }
+
+    private void releaseReservedZone(int mapId, int zoneId) {
+        synchronized (zoneAllocLock) {
+            reservedZoneKeys.remove(zoneKey(mapId, zoneId));
+        }
+    }
+
     private Zone allocateTowerZone(int mapId) {
         Map map = MapService.gI().getMapById(mapId);
         if (map == null || map.zones == null || map.zones.isEmpty()) {
@@ -1262,7 +1288,10 @@ public class EndlessTowerService {
                 }
             }
             for (Zone z : map.zones) {
-                if (z != null && !busyZoneIds.contains(z.zoneId) && z.getNumOfPlayers() == 0) {
+                if (z != null && !busyZoneIds.contains(z.zoneId)
+                        && !reservedZoneKeys.contains(zoneKey(mapId, z.zoneId))
+                        && z.getNumOfPlayers() == 0) {
+                    reservedZoneKeys.add(zoneKey(mapId, z.zoneId));
                     return z;
                 }
             }
@@ -1277,12 +1306,13 @@ public class EndlessTowerService {
         inst.finished = true;
         clearTowerBossesForInstance(inst);
         for (Long memberId : inst.lockedPartyIds) {
-            activeByPlayer.remove(memberId);
-            Player member = Client.gI().getPlayer(memberId);
-            if (member != null && member.isPl()) {
-                ItemTimeService.gI().removeTextTime(member, TEXT_TIME_TOWER_ID);
-                Service.gI().sendThongBao(member, message);
-                enterLobby(member);
+            if (activeByPlayer.remove(memberId, inst)) {
+                Player member = Client.gI().getPlayer(memberId);
+                if (member != null && member.isPl()) {
+                    ItemTimeService.gI().removeTextTime(member, TEXT_TIME_TOWER_ID);
+                    Service.gI().sendThongBao(member, message);
+                    enterLobby(member);
+                }
             }
         }
     }

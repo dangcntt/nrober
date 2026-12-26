@@ -176,7 +176,11 @@ public class TransactionService implements Runnable {
                             trade.acceptTrade(pl);
                             acceptState = trade.accept;
                             if (acceptState == 2) {
-                                trade.dispose();
+                                if (!trade.isFinished()) {
+                                    trade.cancelTrade();
+                                } else {
+                                    trade.dispose();
+                                }
                             }
                         }
                         if (acceptState == 1) {

@@ -249,7 +249,7 @@ public class SuperRankDAO {
             JSONObject history = new JSONObject();
             history.put("event", player.superRank.history.get(i));
             history.put("timestamp", player.superRank.lastPKTime);
-            historyList.add(history.toJSONString());
+            historyList.add(history);
         }
         JSONObject info = new JSONObject();
         info.put("head", player.getHead());
@@ -283,7 +283,7 @@ public class SuperRankDAO {
             JSONObject history = new JSONObject();
             history.put("event", player.superRank.history.get(i));
             history.put("timestamp", player.superRank.lastTime.get(i));
-            historyList.add(history.toJSONString());
+            historyList.add(history);
         }
         JSONObject info = new JSONObject();
         info.put("head", player.getHead());

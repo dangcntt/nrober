@@ -67,7 +67,9 @@ public class SuperDivineWaterService {
 
     public void init(Zone zone, Player player) {
         Player mc = zone.getNpc();
-        Service.gI().setPos(mc, 100, 336);
+        if (mc != null) {
+            Service.gI().setPos(mc, 100, 336);
+        }
         player.zoneSieuThanhThuy = zone;
         long totalDamage = 0;
         long totalHp = 0;
@@ -126,11 +128,13 @@ public class SuperDivineWaterService {
                 } else if (player.winSTT && Util.canDoWithTime(player.lastTimeWinSTT, 3500)) {
                     if (Util.canDoWithTime(player.lastTimeUpdateSTT, 10000)) {
                         Player mc = player.zone.getNpc();
-                        int x = player.location.x + Util.nextInt(-50, 50);
-                        int y = 336;
-                        PlayerService.gI().playerMove(mc, x, y);
+                        if (mc != null) {
+                            int x = player.location.x + Util.nextInt(-50, 50);
+                            int y = 336;
+                            PlayerService.gI().playerMove(mc, x, y);
+                        }
                         if (player.isDie()) {
-                            Service.gI().hsChar(player, player.nPoint.hpMax, player.nPoint.hpMax);
+                            Service.gI().hsChar(player, player.nPoint.hpMax, player.nPoint.mpMax);
                         }
                         NpcService.gI().createMenuConMeo(player, ConstNpc.MENU_SIEU_THAN_THUY, 2119, "Để tôi đưa cậu về", "Đồng ý", "Từ chối");
                         player.lastTimeUpdateSTT = System.currentTimeMillis();

@@ -814,20 +814,30 @@ public class SkillService {
                             }
                         }
                         if (scheduled) {
-                            TU_SAT_EXECUTOR.schedule(() -> {
-                                try {
-                                    executeTuSatExplosion(player, tuSatSkill, token);
-                                } catch (Exception e) {
-                                    Logger.logException(SkillService.class, e);
-                                } finally {
-                                    synchronized (PENDING_TU_SAT) {
-                                        Long cur = PENDING_TU_SAT.get(player);
-                                        if (cur != null && cur.longValue() == token) {
-                                            PENDING_TU_SAT.remove(player);
+                            try {
+                                TU_SAT_EXECUTOR.schedule(() -> {
+                                    try {
+                                        executeTuSatExplosion(player, tuSatSkill, token);
+                                    } catch (Exception e) {
+                                        Logger.logException(SkillService.class, e);
+                                    } finally {
+                                        synchronized (PENDING_TU_SAT) {
+                                            Long cur = PENDING_TU_SAT.get(player);
+                                            if (cur != null && cur.longValue() == token) {
+                                                PENDING_TU_SAT.remove(player);
+                                            }
                                         }
                                     }
+                                }, delayMs, TimeUnit.MILLISECONDS);
+                            } catch (RuntimeException e) {
+                                synchronized (PENDING_TU_SAT) {
+                                    Long cur = PENDING_TU_SAT.get(player);
+                                    if (cur != null && cur.longValue() == token) {
+                                        PENDING_TU_SAT.remove(player);
+                                    }
                                 }
-                            }, delayMs, TimeUnit.MILLISECONDS);
+                                throw e;
+                            }
                         }
                         return;
                     }

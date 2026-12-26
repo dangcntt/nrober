@@ -111,6 +111,7 @@ public class ClanWarService {
     private static final int TICK_INTERVAL_SEC = 5;
     private static final int FLUSH_EVERY_TICKS = 6; // 30s
     private static final long REWARD_EXPIRE_MS = 14L * 24L * 60L * 60L * 1000L;
+    private static final long MANUAL_ROUND_DURATION_MS = 45L * 60L * 1000L;
 
     public static final class TerritoryInfo {
         public final int territoryId;
@@ -157,6 +158,8 @@ public class ClanWarService {
     private static final class TerritoryRound {
         final int territoryId;
         volatile boolean active;
+        volatile boolean manualOpen;
+        volatile long endsAtMs;
         volatile int altarHolderClanId = -1;
         final ConcurrentHashMap<Integer, ClanScoreAcc> scores = new ConcurrentHashMap<>();
         final ConcurrentHashMap<String, KillPairRecord> killPairs = new ConcurrentHashMap<>();
@@ -307,20 +310,37 @@ public class ClanWarService {
     // =========================================================================
     private final java.util.concurrent.ConcurrentHashMap<Integer, boss.SprintEventBoss> guardians = new java.util.concurrent.ConcurrentHashMap<>();
 
-    public synchronized void startRoundIfNeeded(int territoryId) {
+    private static long computeCurrentWindowEndMs() {
+        ZonedDateTime now = ZonedDateTime.now(SERVER_ZONE);
+        ZonedDateTime end = now.toLocalDate().atTime(WAR_END_TIME).atZone(SERVER_ZONE);
+        long endMs = end.toInstant().toEpochMilli();
+        return endMs > System.currentTimeMillis()
+                ? endMs
+                : System.currentTimeMillis() + MANUAL_ROUND_DURATION_MS;
+    }
+
+    public void startRoundIfNeeded(int territoryId) {
         if (!isEnabled() || !isValidTerritory(territoryId)) {
             return;
         }
         TerritoryRound round = rounds[territoryId];
-        if (!round.active) {
-            round.scores.clear();
-            round.killPairs.clear();
-            round.altarHolderClanId = -1;
-            round.seasonKey = getCurrentSeasonKey(territoryId);
-            round.active = true;
-            ensureSchedulerStarted();
-            spawnGuardian(territoryId);
-            Logger.log("ClanWarService: opened territory " + territoryId + " (" + round.seasonKey + ")\n");
+        synchronized (round) {
+            if (!round.active) {
+                round.scores.clear();
+                round.killPairs.clear();
+                round.altarHolderClanId = -1;
+                round.seasonKey = getCurrentSeasonKey(territoryId);
+                boolean scheduledNow = isWarWindowActive();
+                round.manualOpen = !scheduledNow;
+                round.endsAtMs = scheduledNow
+                        ? computeCurrentWindowEndMs()
+                        : System.currentTimeMillis() + MANUAL_ROUND_DURATION_MS;
+                round.active = true;
+                ensureSchedulerStarted();
+                spawnGuardian(territoryId);
+                Logger.log("ClanWarService: opened territory " + territoryId + " (" + round.seasonKey
+                        + (round.manualOpen ? ", manual" : ", scheduled") + ")\n");
+            }
         }
     }
 
@@ -381,12 +401,16 @@ public class ClanWarService {
         try {
             tickCounter++;
             boolean anyActive = false;
+            long nowMs = System.currentTimeMillis();
             boolean windowActive = isWarWindowActive();
             for (TerritoryRound round : rounds) {
                 if (!round.active) {
                     continue;
                 }
-                if (!windowActive) {
+                boolean expired = round.endsAtMs > 0L
+                        ? nowMs >= round.endsAtMs
+                        : (!round.manualOpen && !windowActive);
+                if (expired) {
                     concludeWar(round.territoryId);
                     continue;
                 }
@@ -531,6 +555,8 @@ public class ClanWarService {
                 g.despawnCleanly();
             }
             round.active = false;
+            round.manualOpen = false;
+            round.endsAtMs = 0L;
             round.altarHolderClanId = -1;
             round.scores.clear();
             round.killPairs.clear();
