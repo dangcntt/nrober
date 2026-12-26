@@ -164,6 +164,7 @@ public final class RunCoreSelfTests {
         runSuite("33. Stage 9G Core Server, Inventory, Clan & Service Hardening", RunCoreSelfTests::testStage9GCoreServerInventoryClanAndServiceHardening);
         runSuite("34. Progressive Boss HP Damage Cap & Web Zalo-Only Links", RunCoreSelfTests::testProgressiveBossHpDamageCapAndWebZaloLinks);
         runSuite("35. Power Limit Gear Gates, 15-Day Drop Balance, Luck Reduction & Boss HP Gear Drop Curve", RunCoreSelfTests::testPowerLimitGearGatesAndDropBalance);
+        runSuite("36. Sprint #3 Wave B Hardening (10 P0s + Core P1s)", RunCoreSelfTests::testSprint3WaveBHardening);
 
         System.out.println("======================================================");
         System.out.printf("RESULT: PASS=%d FAIL=%d%n", passed, failed);
@@ -9083,6 +9084,532 @@ public final class RunCoreSelfTests {
             String bossSrc = Files.readString(Path.of(bossPath), StandardCharsets.UTF_8);
             assertTrue(bossSrc.contains("DropRateBalanceService.rollBossGearDrop("),
                     bossPath + " calls DropRateBalanceService.rollBossGearDrop");
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Suite 36: Sprint #3 Wave B Hardening (10 P0s + Core P1s)
+    // -------------------------------------------------------------------------
+    private static void testSprint3WaveBHardening() throws Exception {
+        // --- 1. WebAdmin / Network / Server (#707) ---
+        String wasSrc = Files.readString(Path.of("src/server/webadmin/WebAdminServer.java"), StandardCharsets.UTF_8);
+        assertTrue(wasSrc.contains("private volatile String bridgeSecret = \"\";"),
+                "WebAdminServer removes hardcoded default bridgeSecret initializer");
+        assertTrue(wasSrc.contains("app.env") && wasSrc.contains("APP_ENV"),
+                "WebAdminServer reads app.env / APP_ENV");
+        assertTrue(wasSrc.contains("secret == null || secret.trim().isEmpty()"),
+                "WebAdminServer fails closed on blank/missing bridge secret");
+        assertTrue(wasSrc.contains("isProdEnv() && DEFAULT_BRIDGE_SECRET.equals(secret)"),
+                "WebAdminServer rejects DEFAULT_BRIDGE_SECRET in production");
+        assertTrue(wasSrc.contains("fail-closed"),
+                "WebAdminServer documents fail-closed startup guard");
+
+        String wahSrc = Files.readString(Path.of("src/server/webadmin/WebAdminApiHandler.java"), StandardCharsets.UTF_8);
+        assertTrue(wahSrc.split("sanitizeItemOptions", -1).length - 1 >= 3,
+                "WebAdminApiHandler defines and calls sanitizeItemOptions");
+        assertTrue(wahSrc.contains("reloadGiftcodeRuntimeSafe") && wahSrc.contains("reloadNpcRuntimeSafe"),
+                "WebAdminApiHandler defines safe runtime reload helpers");
+        assertTrue(wahSrc.contains("Manager.NPC_TEMPLATES = new CopyOnWriteArrayList<>(loaded);"),
+                "WebAdminApiHandler atomically swaps Manager.NPC_TEMPLATES");
+        assertTrue(wahSrc.contains("if (ban == 1 || adminChanged) {"),
+                "WebAdminApiHandler account_save kicks on ban or admin role change");
+        assertTrue(wahSrc.contains("SELECT vnd, tongnap FROM account WHERE id = ? LIMIT 1"),
+                "WebAdminApiHandler account_notify_topup reloads authoritative DB balance");
+        assertTrue(wahSrc.split("synchronized \\(sess\\)", -1).length - 1 >= 2,
+                "WebAdminApiHandler synchronizes MySession updates");
+        assertTrue(wahSrc.contains("player.Inventory.LIMIT_GOLD") && wahSrc.contains("synchronized (onlinePl.inventory)"),
+                "WebAdminApiHandler player_quick_assets locks inventory and clamps to LIMIT_GOLD");
+        assertTrue(wahSrc.contains("WHERE p.id > ? ORDER BY p.id ASC LIMIT ?"),
+                "WebAdminApiHandler server_scan_item uses keyset-paginated batches");
+        assertTrue(wahSrc.contains("Math.min(200, WebAdminCodec.getInt(in, \"per_page\""),
+                "WebAdminApiHandler server_scan_item caps per_page at 200");
+        assertTrue(wahSrc.contains("final int maxRevokeIds = 500;"),
+                "WebAdminApiHandler server_revoke_item caps player_ids at 500");
+        assertTrue(wahSrc.contains("Phase 1: Read batch into memory and close ResultSet"),
+                "WebAdminApiHandler server_revoke_item closes ResultSet before updates");
+
+        String wagSrc = Files.readString(Path.of("src/server/webadmin/WebAdminGameOps.java"), StandardCharsets.UTF_8);
+        assertTrue(wagSrc.contains("if (\"approve_card\".equals(cmd))") && wagSrc.contains("if (\"approve_bank\".equals(cmd))"),
+                "WebAdminGameOps handles approve_card and approve_bank");
+        assertTrue(wagSrc.split("synchronized \\(sess\\)", -1).length - 1 >= 2,
+                "WebAdminGameOps syncs online MySession under synchronized (sess) post-commit");
+        assertTrue(wagSrc.split("sess\\.vnd = updatedVnd;", -1).length - 1 >= 2
+                && wagSrc.split("sess\\.tongnap = updatedTongnap;", -1).length - 1 >= 2,
+                "WebAdminGameOps assigns committed vnd/tongnap in both approve_card and approve_bank");
+        assertTrue(wagSrc.contains("Manager.NOTIFY = new CopyOnWriteArrayList<>(loaded);"),
+                "WebAdminGameOps reloadManagerNotify atomically swaps Manager.NOTIFY");
+        assertTrue(wagSrc.contains("if (\"set_role\".equals(subCmd))")
+                && wagSrc.contains("synchronized (live)")
+                && wagSrc.contains("live.sendMyClanForAllMember();"),
+                "WebAdminGameOps set_role locks live clan and broadcasts member list");
+
+        String mscSrc = Files.readString(Path.of("src/network/MessageSendCollect.java"), StandardCharsets.UTF_8);
+        assertEq(2, mscSrc.split("final boolean useKey = session\\.sentKey\\(\\);", -1).length - 1,
+                "MessageSendCollect captures useKey once in both readMessage and doSendMessage");
+
+        String colSrc = Files.readString(Path.of("src/network/Collector.java"), StandardCharsets.UTF_8);
+        assertTrue(colSrc.split("volatile", -1).length - 1 >= 3,
+                "Collector marks lifecycle fields volatile");
+        int allowIdx = colSrc.indexOf("AntiDdosGuard.gI().allowPacket(s.getIP(), (byte) 0)");
+        int readMsgIdx = colSrc.indexOf("sc.readMessage(s, in)");
+        assertTrue(allowIdx > 0 && readMsgIdx > allowIdx,
+                "Collector checks AntiDdosGuard.allowPacket strictly before sc.readMessage");
+
+        String sndSrc = Files.readString(Path.of("src/network/Sender.java"), StandardCharsets.UTF_8);
+        assertTrue(sndSrc.split("volatile", -1).length - 1 >= 4,
+                "Sender marks session, messages, dos, sendCollect volatile");
+
+        String ddosSrc = Files.readString(Path.of("src/network/AntiDdosGuard.java"), StandardCharsets.UTF_8);
+        assertTrue(ddosSrc.contains("MAX_CONNECT_WINDOW_ENTRIES = 8192")
+                && ddosSrc.contains("MAX_PACKET_WINDOW_ENTRIES = 8192")
+                && ddosSrc.contains("MAX_PACKET_STRIKE_ENTRIES = 4096")
+                && ddosSrc.contains("MAX_MALFORMED_STRIKE_ENTRIES = 4096"),
+                "AntiDdosGuard enforces hard entry caps (8192/4096)");
+        assertTrue(ddosSrc.contains("private boolean tryReserveGlobalConnection(int maxGlobal)")
+                && ddosSrc.contains("if (!tryReserveGlobalConnection(maxGlobalConnections))"),
+                "AntiDdosGuard uses atomic tryReserveGlobalConnection");
+
+        String msSrc = Files.readString(Path.of("src/network/MySession.java"), StandardCharsets.UTF_8);
+        assertTrue(msSrc.contains("public volatile Player player;"),
+                "MySession marks player volatile");
+        assertTrue(msSrc.contains("public volatile byte timeWait"),
+                "MySession marks timeWait volatile");
+        assertTrue(msSrc.contains("MAX_ANTILOGIN_ENTRIES = 4096") && msSrc.contains("ANTILOGIN_TTL_MS"),
+                "MySession caps and TTL-expires ANTILOGIN map");
+        int assignPlIdx = msSrc.indexOf("this.player = pl;");
+        int putClientIdx = msSrc.indexOf("Client.gI().put(pl);");
+        assertTrue(assignPlIdx > 0 && putClientIdx > assignPlIdx,
+                "MySession assigns this.player = pl before Client.gI().put(pl)");
+
+        String qhSrc = Files.readString(Path.of("src/network/QueueHandler.java"), StandardCharsets.UTF_8);
+        assertTrue(qhSrc.contains("MAX_QUEUE_SIZE = 500")
+                && qhSrc.contains("new LinkedBlockingDeque<>(MAX_QUEUE_SIZE)"),
+                "QueueHandler uses bounded LinkedBlockingDeque<>(500)");
+        assertTrue(qhSrc.contains("if (!q.offer(msg))") && qhSrc.contains("msg.cleanup();"),
+                "QueueHandler calls msg.cleanup() on queue reject");
+
+        String msgSrc = Files.readString(Path.of("src/network/Message.java"), StandardCharsets.UTF_8);
+        assertTrue(msgSrc.split("this\\.os != null", -1).length - 1 >= 2,
+                "Message guards this.os != null in getData()");
+        assertTrue(msgSrc.contains("inData") && msgSrc.contains("public void dispose()"),
+                "Message tracks inData and clears on dispose()");
+
+        String cliSrc = Files.readString(Path.of("src/server/Client.java"), StandardCharsets.UTF_8);
+        assertTrue(cliSrc.contains("addIfAbsent(player)"),
+                "Client.put uses CopyOnWriteArrayList.addIfAbsent");
+        assertTrue(cliSrc.contains("private void remove(MySession session)") && cliSrc.contains("synchronized (session)"),
+                "Client.remove(MySession) synchronizes on session");
+
+        String mgrSrc = Files.readString(Path.of("src/server/Manager.java"), StandardCharsets.UTF_8);
+        assertTrue(mgrSrc.contains("volatile") && mgrSrc.contains("NPC_TEMPLATES")
+                && mgrSrc.contains("SHOPS") && mgrSrc.contains("NOTIFY")
+                && mgrSrc.contains("CopyOnWriteArrayList") && mgrSrc.contains("ConcurrentHashMap"),
+                "Manager marks shared collections volatile with concurrent types");
+
+        String snSrc = Files.readString(Path.of("src/server/ServerNotify.java"), StandardCharsets.UTF_8);
+        assertTrue(snSrc.contains("List<String> notifyRef = Manager.NOTIFY;")
+                && snSrc.contains("new ArrayList<>(notifyRef)"),
+                "ServerNotify snapshots Manager.NOTIFY before iterating");
+
+        String mntSrc = Files.readString(Path.of("src/server/Maintenance.java"), StandardCharsets.UTF_8);
+        assertTrue(mntSrc.contains("public static volatile boolean isRunning = false;"),
+                "Maintenance marks isRunning volatile");
+        assertTrue(mntSrc.contains("new Thread(this::runCountdown"),
+                "Maintenance spawns a fresh countdown Thread");
+        assertTrue(mntSrc.contains("} finally {") && mntSrc.contains("isRunning = false;")
+                && mntSrc.contains("Thread.currentThread().interrupt();"),
+                "Maintenance resets isRunning in finally and restores interrupt flag");
+
+        String amntSrc = Files.readString(Path.of("src/server/AutoMaintenance.java"), StandardCharsets.UTF_8);
+        assertTrue(amntSrc.contains("Duration.ofMinutes(5)") && amntSrc.contains("ZonedDateTime"),
+                "AutoMaintenance uses Duration.ofMinutes(5) and ZonedDateTime");
+        assertTrue(amntSrc.contains("Thread.currentThread().interrupt();"),
+                "AutoMaintenance restores interrupt flag on interruption");
+
+        String cmdSrc = Files.readString(Path.of("src/server/Command.java"), StandardCharsets.UTF_8);
+        assertTrue(cmdSrc.contains("if (quantity < 1 || quantity > 999)"),
+                "Command caps admin i quantity to 1..999");
+        int stkIdx = cmdSrc.indexOf("case \"sach tuyet ky\" -> {");
+        String stkSlice = stkIdx > 0 ? cmdSrc.substring(stkIdx) : "";
+        assertTrue(stkIdx > 0
+                && stkSlice.contains("synchronized (player.inventory)")
+                && stkSlice.contains("item.template != null")
+                && stkSlice.contains("return true;"),
+                "Command sach tuyet ky locks inventory, null-checks template, and returns true");
+
+        // --- 2. Shenron / PvP / GiftCode / Reward / Ascension / Minigame / Services (#708) ---
+        String seSrc = Files.readString(Path.of("src/services/shenron/Shenron_Event.java"), StandardCharsets.UTF_8);
+        assertTrue(seSrc.contains("volatile boolean shenronLeave"),
+                "Shenron_Event marks shenronLeave volatile");
+        assertTrue(seSrc.contains("synchronized void confirmWish()")
+                && seSrc.contains("player.shenronEvent != this"),
+                "Shenron_Event confirmWish is synchronized and validates player.shenronEvent == this");
+        assertTrue(seSrc.contains("synchronized void shenronLeave()")
+                && seSrc.contains("synchronized (player.inventory)")
+                && seSrc.contains("addItemBag("),
+                "Shenron_Event synchronizes shenronLeave, locks inventory, and checks addItemBag");
+
+        String ssSrc = Files.readString(Path.of("src/services/shenron/Shenron_Service.java"), StandardCharsets.UTF_8);
+        assertTrue(ssSrc.contains("synchronized (player.inventory)") && ssSrc.contains("copyItemsBag"),
+                "Shenron_Service locks player.inventory and snapshots bag before consume");
+        assertTrue(ssSrc.split("player\\.inventory\\.itemsBag = bagSnap;", -1).length - 1 >= 2,
+                "Shenron_Service rolls back bagSnap on missing ball or consume failure");
+        assertTrue(ssSrc.contains("Logger.logException(Shenron_Service.class, ex);"),
+                "Shenron_Service logs consume exception (no empty catch)");
+
+        String smSrc = Files.readString(Path.of("src/services/shenron/Shenron_Manager.java"), StandardCharsets.UTF_8);
+        assertTrue(smSrc.split("synchronized \\(", -1).length - 1 >= 3,
+                "Shenron_Manager synchronizes list access across update/add/remove");
+
+        String sdSrc = Files.readString(Path.of("src/services/shenron/SummonDragon.java"), StandardCharsets.UTF_8);
+        assertTrue(sdSrc.split("starObj == null \\|\\| starObj < 1 \\|\\| starObj > 3", -1).length - 1 >= 2,
+                "SummonDragon validates 1 <= dragonStar <= 3");
+        assertTrue(sdSrc.contains("public synchronized void confirmWish()")
+                && sdSrc.contains("synchronized (pl.inventory)")
+                && sdSrc.contains("addItemBag("),
+                "SummonDragon confirmWish is synchronized, locks pl.inventory, checks addItemBag");
+
+        String sdnSrc = Files.readString(Path.of("src/services/shenron/SummonDragonNamek.java"), StandardCharsets.UTF_8);
+        assertTrue(sdnSrc.contains("synchronized void showConfirmShenron")
+                && sdnSrc.contains("synchronized (p.inventory)")
+                && sdnSrc.contains("RewardInboxDAO.enqueueReward"),
+                "SummonDragonNamek synchronizes confirm, locks inventory, and falls back to RewardInboxDAO");
+
+        String pvpSrc = Files.readString(Path.of("src/matches/PVP.java"), StandardCharsets.UTF_8);
+        assertTrue(pvpSrc.contains("synchronized (this)")
+                && pvpSrc.contains("public synchronized void dispose()")
+                && pvpSrc.split("started = false;", -1).length - 1 >= 2,
+                "PVP synchronizes lose()/dispose() and clears started = false");
+
+        String pvpsSrc = Files.readString(Path.of("src/matches/PVPService.java"), StandardCharsets.UTF_8);
+        assertTrue(pvpsSrc.contains("if (selectGold < 0 || selectGold >= GOLD_CHALLENGE.length)"),
+                "PVPService bounds-checks selectGold");
+        assertTrue(pvpsSrc.contains("if (pl == plMap || plMap.inventory == null)"),
+                "PVPService guards against self-PVP challenge");
+        assertTrue(pvpsSrc.contains("public void acceptRevenge(Player pl)")
+                && pvpsSrc.contains("synchronized (pl.inventory)"),
+                "PVPService acceptRevenge locks pl.inventory");
+
+        String ttSrc = Files.readString(Path.of("src/matches/TraThu.java"), StandardCharsets.UTF_8);
+        assertTrue(ttSrc.split("this\\.dispose\\(\\);", -1).length - 1 >= 2
+                && ttSrc.contains("p1.enemies"),
+                "TraThu disposes on abort and manages p1.enemies");
+
+        String pkcSrc = Files.readString(Path.of("src/matches/PKCommeson.java"), StandardCharsets.UTF_8);
+        String ltSrc = Files.readString(Path.of("src/matches/LuyenTap.java"), StandardCharsets.UTF_8);
+        assertTrue(pkcSrc.contains("sendResult(") && ltSrc.contains("sendResult("),
+                "PKCommeson and LuyenTap retain guarded sendResult()");
+
+        String wmatSrc = Files.readString(Path.of("src/matches/giai_dau/WorldMartialArtsTournamentManager.java"), StandardCharsets.UTF_8);
+        assertTrue(wmatSrc.contains("finishingTournaments") && wmatSrc.contains("listWait"),
+                "WMAT deduplicates finish threads via finishingTournaments and re-queues listWait");
+
+        String gcSrc = Files.readString(Path.of("src/services/GiftCodeService.java"), StandardCharsets.UTF_8);
+        assertTrue(gcSrc.contains("Inventory.LIMIT_GOLD"),
+                "GiftCodeService uses Inventory.LIMIT_GOLD");
+        assertFalse(gcSrc.contains("2000000000L") || gcSrc.contains("2_000_000_000L"),
+                "GiftCodeService removes hardcoded 2B gold cap");
+        assertTrue(gcSrc.contains("copyItemsBag") && gcSrc.contains("rollbackUseGiftCode"),
+                "GiftCodeService snapshots bag and rolls back failed giftcode claim");
+
+        String gcmSrc = Files.readString(Path.of("src/managers/GiftCodeManager.java"), StandardCharsets.UTF_8);
+        assertTrue(gcmSrc.contains("isUpToUp") && gcmSrc.contains("ITEM_TEMPLATES.size()"),
+                "GiftCodeManager counts stack-aware slots and bounds-checks ITEM_TEMPLATES.size()");
+
+        String gccSrc = Files.readString(Path.of("src/services/GiftCodeCampaignService.java"), StandardCharsets.UTF_8);
+        assertTrue(gccSrc.contains("long totalGem") && gccSrc.contains("long totalRuby")
+                && gccSrc.contains("long totalTv"),
+                "GiftCodeCampaignService widens reward totals to long");
+        assertTrue(gccSrc.contains("rollbackFailedRedemption") && gccSrc.contains("enqueueReward("),
+                "GiftCodeCampaignService verifies enqueueReward and defines rollbackFailedRedemption");
+
+        String rwSrc = Files.readString(Path.of("src/services/RewardService.java"), StandardCharsets.UTF_8);
+        assertFalse(rwSrc.contains("Util.nextInt(20, 10)"),
+                "RewardService removes inverted Util.nextInt(20, 10)");
+        assertTrue(rwSrc.contains("Util.nextInt(10, 20)"),
+                "RewardService uses valid Util.nextInt(10, 20)");
+        assertTrue(rwSrc.split("vip && Util\\.isTrue\\(1, 2\\)", -1).length - 1 >= 2,
+                "RewardService gates VIP lucky round table on vip flag");
+        assertTrue(rwSrc.contains("rewardLancon") && rwSrc.contains("synchronized (player.inventory)"),
+                "RewardService rewardLancon locks player.inventory");
+
+        String ascSrc = Files.readString(Path.of("src/services/AscensionService.java"), StandardCharsets.UTF_8);
+        assertTrue(ascSrc.contains("lockForPlayer") && ascSrc.contains("NPoint.MAX_LIMIT")
+                && ascSrc.contains("REBIRTH_POWER_REQ"),
+                "AscensionService re-validates limitPower and power inside lockForPlayer");
+
+        for (String cadPath : new String[]{
+                "src/minigame/ChonAiDay_Gem.java",
+                "src/minigame/ChonAiDay_Gold.java"
+        }) {
+            String cadSrc = Files.readString(Path.of(cadPath), StandardCharsets.UTF_8);
+            assertTrue(cadSrc.contains("long ") && cadSrc.contains("RewardInboxDAO.enqueueReward"),
+                    cadPath + " uses long pools and RewardInboxDAO fallback");
+        }
+        for (String csmPath : new String[]{
+                "src/minigame/ConSoMayManGem.java",
+                "src/minigame/ConSoMayManGold.java"
+        }) {
+            String csmSrc = Files.readString(Path.of(csmPath), StandardCharsets.UTF_8);
+            assertTrue(csmSrc.contains("max = 99")
+                    && csmSrc.contains("if (point < this.min || point > this.max)")
+                    && csmSrc.contains("RewardInboxDAO.enqueueReward"),
+                    csmPath + " validates 0..99 range and uses RewardInboxDAO fallback");
+        }
+
+        String spvpSrc = Files.readString(Path.of("src/services/SeasonalPvpService.java"), StandardCharsets.UTF_8);
+        assertTrue(spvpSrc.contains("FOR UPDATE"),
+                "SeasonalPvpService locks pvp_season_stats rows FOR UPDATE");
+
+        String cbSrc = Files.readString(Path.of("src/services/ComebackBoostService.java"), StandardCharsets.UTF_8);
+        assertTrue(cbSrc.contains("boolean okSkh = RewardInboxDAO.enqueueReward(")
+                && cbSrc.contains("okChest = RewardInboxDAO.enqueueReward(")
+                && cbSrc.contains("okBt4 = RewardInboxDAO.enqueueReward("),
+                "ComebackBoostService checks enqueueReward return values");
+
+        String plsSrc = Files.readString(Path.of("src/services/PlayerService.java"), StandardCharsets.UTF_8);
+        assertTrue(plsSrc.split("synchronized \\(player\\.inventory\\)", -1).length - 1 >= 2
+                && plsSrc.contains("lastTimeRevived"),
+                "PlayerService locks player.inventory around lastTimeRevived updates");
+        assertTrue(plsSrc.contains("network.MySession session = player.getSession();"),
+                "PlayerService null-checks MySession in sendInfoHpMpMoney");
+
+        String petSrc = Files.readString(Path.of("src/services/PetService.java"), StandardCharsets.UTF_8);
+        assertTrue(petSrc.contains("synchronized (player)") && petSrc.contains("player.pet == created"),
+                "PetService synchronizes pet creation and checks player.pet == created");
+        assertTrue(petSrc.contains("changeNamePet")
+                && petSrc.contains("synchronized (player.inventory)")
+                && petSrc.contains("InventoryService.gI().sendItemBags(player);"),
+                "PetService changeNamePet locks inventory and sends item bags");
+
+        String itSrc = Files.readString(Path.of("src/item/ItemTime.java"), StandardCharsets.UTF_8);
+        assertTrue(itSrc.contains("hasRequiredEquipForNextLimit"),
+                "ItemTime checks OpenPowerService.hasRequiredEquipForNextLimit");
+
+        String dgSrc = Files.readString(Path.of("src/daily_Giftcode/DailyGiftService.java"), StandardCharsets.UTF_8);
+        assertTrue(dgSrc.split("synchronized \\(player\\.dailyGiftData\\)", -1).length - 1 >= 3,
+                "DailyGiftService synchronizes player.dailyGiftData");
+
+        String bpSrc = Files.readString(Path.of("src/services/BattlePassService.java"), StandardCharsets.UTF_8);
+        assertTrue(bpSrc.contains("if (currentXp >= maxXp)"),
+                "BattlePassService pre-checks currentXp >= maxXp in useXpCard");
+
+        String skhSrc = Files.readString(Path.of("src/services/SkhPityService.java"), StandardCharsets.UTF_8);
+        int skhGuardIdx = skhSrc.indexOf("if (player == null || player.inventory == null)");
+        int skhEnIdx = skhGuardIdx > 0 ? skhSrc.indexOf("if (!isEnabled())", skhGuardIdx) : -1;
+        assertTrue(skhGuardIdx > 0 && skhEnIdx > skhGuardIdx,
+                "SkhPityService checks player/inventory null before isEnabled()");
+
+        String cdxSrc = Files.readString(Path.of("src/services/CodexService.java"), StandardCharsets.UTF_8);
+        assertTrue(cdxSrc.contains("Client.gI().getPlayer(pid) == player"),
+                "CodexService verifies live player identity before updating cache");
+        assertTrue(cdxSrc.contains("okItem2 = RewardInboxDAO.enqueueReward("),
+                "CodexService checks item2 enqueueReward result");
+        assertTrue(cdxSrc.split("synchronized \\(player\\.Cards\\)", -1).length - 1 >= 2,
+                "CodexService synchronizes player.Cards");
+
+        String ev2Src = Files.readString(Path.of("src/event/EventEngineV2.java"), StandardCharsets.UTF_8);
+        assertTrue(ev2Src.contains("MAX_MOB_MAP_TOTAL_RATE_BP"),
+                "EventEngineV2 enforces MAX_MOB_MAP_TOTAL_RATE_BP on global rules");
+        assertTrue(ev2Src.contains("AND status = ?"),
+                "EventEngineV2 uses CAS AND status = ? in updateEventStatus");
+        assertTrue(ev2Src.contains("private static long sumItemQtyInJson("),
+                "EventEngineV2 widens sumItemQtyInJson to long");
+
+        // --- 3. Bot / BigBoss / Boss_Manager / Map / Zone / ItemMap / Mob (#705, #706) ---
+        String gtcSrc = Files.readString(Path.of("src/mob_bigboss/GauTuongCuop.java"), StandardCharsets.UTF_8);
+        assertTrue(gtcSrc.contains("AtomicBoolean rewarded")
+                && gtcSrc.contains("damageMap")
+                && gtcSrc.contains("Long")
+                && gtcSrc.contains("hpBefore - hpAfter")
+                && gtcSrc.contains("synchronized (this)"),
+                "GauTuongCuop uses AtomicBoolean rewarded, Long damageMap, and locked hpBefore - hpAfter");
+
+        String hirSrc = Files.readString(Path.of("src/mob_bigboss/Hirudegarn.java"), StandardCharsets.UTF_8);
+        assertEq(1, hirSrc.split("ItemService\\.gI\\(\\)\\.randDoTL\\(", -1).length - 1,
+                "Hirudegarn drops randDoTL directly once without duplicate ItemMap");
+        assertTrue(hirSrc.contains("synchronized (this)"),
+                "Hirudegarn synchronizes phase transition");
+
+        String mdsmSrc = Files.readString(Path.of("src/mob_bigboss/MayDoSucManh.java"), StandardCharsets.UTF_8);
+        assertTrue(mdsmSrc.contains("realDamage = hpBefore - hpAfter;")
+                && mdsmSrc.contains("synchronized (this)")
+                && mdsmSrc.contains("private synchronized void startHealthRegeneration()"),
+                "MayDoSucManh computes realDamage under synchronized (this) and synchronizes regen");
+
+        String botSrc = Files.readString(Path.of("src/Bot/Bot.java"), StandardCharsets.UTF_8);
+        assertTrue(botSrc.contains("public boolean joinMap()")
+                && botSrc.contains("mAttack = null")
+                && botSrc.contains("index_ = 0"),
+                "Bot.joinMap returns boolean, clears mAttack, and resets index_");
+
+        String nbSrc = Files.readString(Path.of("src/Bot/NewBot.java"), StandardCharsets.UTF_8);
+        assertTrue(nbSrc.contains("type == 3") && nbSrc.contains("b.joinMap()"),
+                "NewBot skips leakSkill for type 3 and checks b.joinMap()");
+
+        String bsbSrc = Files.readString(Path.of("src/Bot/BotSanBoss.java"), StandardCharsets.UTF_8);
+        assertTrue(bsbSrc.contains("isMapKhiGasHuyDiet")
+                && bsbSrc.contains("isMapOffline")
+                && bsbSrc.contains("isMapPhoBan")
+                && bsbSrc.contains("bossAttack.zone"),
+                "BotSanBoss filters dungeon/offline maps and syncs bossAttack.zone");
+
+        String bapSrc = Files.readString(Path.of("src/Bot/BotAttackplayer.java"), StandardCharsets.UTF_8);
+        assertFalse(bapSrc.contains("sendAppear"),
+                "BotAttackplayer removes duplicate sendAppear call");
+        assertTrue(bapSrc.contains("this.isDie()")
+                && bapSrc.contains("ChangeMapService.gI().goToMap(")
+                && bapSrc.contains("load_Me_To_Another("),
+                "BotAttackplayer handles respawn and uses goToMap + load_Me_To_Another");
+
+        String bpqSrc = Files.readString(Path.of("src/Bot/BotPemQuai.java"), StandardCharsets.UTF_8);
+        assertTrue(bpqSrc.contains("this.mAttack.zone != this.bot.zone")
+                && bpqSrc.contains("Math.abs(this.bot.id)"),
+                "BotPemQuai checks mAttack.zone and matches abs(bot.id)");
+
+        String bgdSrc = Files.readString(Path.of("src/Bot/BotGiaoDich.java"), StandardCharsets.UTF_8);
+        int accIdx = bgdSrc.indexOf("this.trade.acceptTrade(this.bot);");
+        assertTrue(bgdSrc.contains("CheckTraDe(") && accIdx > 0
+                && bgdSrc.indexOf("this.trade = null;", accIdx) > accIdx
+                && bgdSrc.indexOf("this.pl = null;", accIdx) > accIdx,
+                "BotGiaoDich clears trade/pl after acceptTrade");
+
+        for (String bbPath : new String[]{
+                "src/mob_bigboss/GaChinCua.java",
+                "src/mob_bigboss/NguaChinLmao.java",
+                "src/mob_bigboss/Piano.java",
+                "src/mob_bigboss/VoiChinNga.java",
+                "src/mob_bigboss/RobotBaoVe.java",
+                "src/mob_bigboss/VuaBachTuoc.java"
+        }) {
+            String bbSrc = Files.readString(Path.of(bbPath), StandardCharsets.UTF_8);
+            assertTrue(bbSrc.contains("zone == null") && bbSrc.contains("location != null"),
+                    bbPath + " null-guards zone and location");
+        }
+
+        String bmSrc = Files.readString(Path.of("src/boss/Boss_Manager/BossManager.java"), StandardCharsets.UTF_8);
+        assertTrue(bmSrc.contains("boss != null")
+                && bmSrc.contains("Logger.logException")
+                && bmSrc.contains("eligibleBosses")
+                && bmSrc.contains("} finally {")
+                && bmSrc.contains("msg.cleanup()"),
+                "BossManager isolates per-boss loop exceptions, filters eligibleBosses, and cleans msg in finally");
+
+        for (String dmName : new String[]{
+                "GasDestroyManager", "OtherBossManager", "RedRibbonHQManager",
+                "SkillSummonedManager", "SnakeWayManager", "TreasureUnderSeaManager"
+        }) {
+            String dmSrc = Files.readString(Path.of("src/boss/Boss_Manager/" + dmName + ".java"), StandardCharsets.UTF_8);
+            assertTrue(dmSrc.contains("ServerManager.isRunning && !Maintenance.isRunning"),
+                    dmName + " loops while ServerManager.isRunning && !Maintenance.isRunning");
+        }
+
+        String cadSrc = Files.readString(Path.of("src/boss_con_duong_ran_doc/CADICH.java"), StandardCharsets.UTF_8);
+        int setDieIdx = cadSrc.indexOf("this.setDie(plAtt);");
+        int dieIdx = cadSrc.indexOf("die(plAtt);", Math.max(0, setDieIdx));
+        assertTrue(setDieIdx > 0 && dieIdx > setDieIdx,
+                "CADICH calls setDie(plAtt) strictly before die(plAtt)");
+        assertTrue(cadSrc.contains("!plKill.isBot"),
+                "CADICH guards !plKill.isBot in die()");
+
+        String sbSrc = Files.readString(Path.of("src/boss_con_duong_ran_doc/SAIBAMEN.java"), StandardCharsets.UTF_8);
+        assertFalse(sbSrc.contains("Functions.sleep(1500)"),
+                "SAIBAMEN removes blocking Functions.sleep(1500)");
+        assertTrue(sbSrc.contains("lastTimeAfkWait") && sbSrc.contains("!plKill.isBot"),
+                "SAIBAMEN uses non-blocking lastTimeAfkWait and guards !plKill.isBot");
+
+        String nadSrc = Files.readString(Path.of("src/boss_con_duong_ran_doc/NADIC.java"), StandardCharsets.UTF_8);
+        assertTrue(nadSrc.contains("!plKill.isBot"), "NADIC guards !plKill.isBot");
+
+        String tuxlSrc = Files.readString(Path.of("src/boss/ban_do_kho_bau/TrungUyXanhLo.java"), StandardCharsets.UTF_8);
+        assertTrue(tuxlSrc.contains("!plKill.isBot"), "ban_do_kho_bau TrungUyXanhLo guards !plKill.isBot");
+
+        String drlSrc = Files.readString(Path.of("src/boss/khi_gas/DrLychee.java"), StandardCharsets.UTF_8);
+        assertTrue(drlSrc.contains("long bossDamage") && drlSrc.contains("long bossMaxHealth")
+                && drlSrc.contains("!plKill.isBot"),
+                "DrLychee widens hp/dame math to long and guards !plKill.isBot");
+
+        String hatSrc = Files.readString(Path.of("src/boss/khi_gas/Hatchiyack.java"), StandardCharsets.UTF_8);
+        assertTrue(hatSrc.contains("Math.min(99,") && hatSrc.contains("!plKill.isBot"),
+                "Hatchiyack clamps reducePct to 99 and guards !plKill.isBot");
+
+        for (String arenaBossPath : new String[]{
+                "src/boss/dai_hoi_vo_thuat/The23rdMartialArtCongress.java",
+                "src/boss/dai_hoi_vo_thuat/ThienXinHangClone.java"
+        }) {
+            String abSrc = Files.readString(Path.of(arenaBossPath), StandardCharsets.UTF_8);
+            assertTrue(abSrc.contains("case DIE:") && abSrc.contains("this.leaveMap();"),
+                    arenaBossPath + " handles case DIE: with leaveMap()");
+        }
+
+        String dkfSrc = Files.readString(Path.of("src/boss/cay_vu_tru/DarkKingFu.java"), StandardCharsets.UTF_8);
+        assertTrue(dkfSrc.contains("plAtt != null"),
+                "DarkKingFu null-guards plAtt before sendThongBaoFromAdmin");
+
+        String cxSrc = Files.readString(Path.of("src/boss/dai_hoi_vo_thuat/ChanXu.java"), StandardCharsets.UTF_8);
+        assertTrue(cxSrc.contains("playerAtt != null") && cxSrc.contains("zone != null"),
+                "ChanXu null-guards playerAtt and zone");
+
+        String nbBossSrc = Files.readString(Path.of("src/boss/nhan_ban/NhanBan.java"), StandardCharsets.UTF_8);
+        assertTrue(nbBossSrc.contains("!plKill.isBot") && (nbBossSrc.contains("zone == null") || nbBossSrc.contains("zone != null")),
+                "NhanBan guards !plKill.isBot and zone");
+
+        for (String hmPath : new String[]{
+                "src/boss/heeters/HeeterMaki.java",
+                "src/boss/heeters/HeeterOil.java"
+        }) {
+            String hmSrc = Files.readString(Path.of(hmPath), StandardCharsets.UTF_8);
+            assertTrue(hmSrc.contains("this.parentBoss.bossAppearTogether.length"),
+                    hmPath + " bounds-checks parentBoss.currentLevel against bossAppearTogether.length");
+        }
+
+        for (String npGuardPath : new String[]{
+                "src/boss/heeters/HeeterGas.java",
+                "src/boss/trai_dat/SUPER_BOJACK.java"
+        }) {
+            String npSrc = Files.readString(Path.of(npGuardPath), StandardCharsets.UTF_8);
+            assertTrue(npSrc.contains("this.nPoint == null"),
+                    npGuardPath + " guards this.nPoint == null in injured()");
+        }
+
+        String mapSrc = Files.readString(Path.of("src/map/Map.java"), StandardCharsets.UTF_8);
+        assertTrue(mapSrc.contains("Math.max(0, cy)") && mapSrc.contains("int rY = y;"),
+                "Map clamps LastY start to Math.max(0, cy) and defaults yPhysicInTop rY = y");
+
+        String zoneSrc = Files.readString(Path.of("src/map/Zone.java"), StandardCharsets.UTF_8);
+        assertTrue(zoneSrc.contains("if (player == null || player.isDie() || player.zone != this)")
+                && zoneSrc.contains("int pickedQty = item.quantity;")
+                && zoneSrc.contains("if (InventoryService.gI().addItemBag(player, item))")
+                && zoneSrc.contains("items.remove(item)"),
+                "Zone guards pickItem ownership/zone, preserves pickedQty, gates on addItemBag, uses items.remove");
+
+        String imapSrc = Files.readString(Path.of("src/map/ItemMap.java"), StandardCharsets.UTF_8);
+        assertTrue(imapSrc.contains("attempt < 32766")
+                && imapSrc.contains("zone.getItemMapByItemMapId(next)")
+                && imapSrc.split("zone\\.map != null", -1).length - 1 >= 3,
+                "ItemMap avoids active ID collisions up to 32766 and guards zone.map != null");
+
+        String cmsSrc = Files.readString(Path.of("src/map/service/ChangeMapService.java"), StandardCharsets.UTF_8);
+        int capIdx = cmsSrc.indexOf("case ConstMap.CHANGE_CAPSULE:");
+        int nextCaseIdx = capIdx > 0 ? cmsSrc.indexOf("case ", capIdx + 10) : -1;
+        String capSlice = (capIdx > 0 && nextCaseIdx > capIdx) ? cmsSrc.substring(capIdx, nextCaseIdx) : "";
+        assertTrue(capIdx > 0 && capSlice.contains("break;"),
+                "ChangeMapService adds missing break after case ConstMap.CHANGE_CAPSULE");
+        assertTrue(cmsSrc.contains("mapNrNamec.length") && cmsSrc.contains("synchronized (pl.inventory)"),
+                "ChangeMapService bounds-checks mapNrNamec.length and locks pl.inventory");
+
+        String mob36Src = Files.readString(Path.of("src/mob/Mob.java"), StandardCharsets.UTF_8);
+        assertTrue(mob36Src.contains("rewardOwner = (player.isPet && ((Pet) player).master != null) ? ((Pet) player).master : player;"),
+                "Mob.java resolves rewardOwner once for pet/master luck");
+        assertEq(6, mob36Src.split("DropRateBalanceService\\.rollWithLuck\\(rewardOwner", -1).length - 1,
+                "Mob.java passes rewardOwner to ALL 6 DropRateBalanceService.rollWithLuck calls");
+        for (String dropConst : new String[]{
+                "SKH_PRIVATE", "SKH_3MAP", "GOD_EQUIP", "FOOD_DROP", "ANGEL_SHARD", "BI_KIEP"
+        }) {
+            int numIdx = mob36Src.indexOf("DropRateBalanceService." + dropConst + "_NUM");
+            String preSlice = numIdx > 0 ? mob36Src.substring(Math.max(0, numIdx - 90), numIdx) : "";
+            assertTrue(numIdx > 0 && preSlice.contains("rollWithLuck(rewardOwner"),
+                    "Mob.java passes rewardOwner to " + dropConst + " drop roll");
         }
     }
 }

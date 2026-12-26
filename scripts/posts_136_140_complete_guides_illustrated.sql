@@ -110,6 +110,8 @@ Từ đây, sức mạnh bang hội bắt đầu phát huy tối đa:
 
 > [!NOTE] Máy chủ hiện mở chính tuyến hoạt động đến hết **NV 35**. Sau khi cán mốc **NV 35**, hãy chuyển sang chinh phục **4 Siêu Boss map 193/197/200**, **Tháp Vô Tận 100 Tầng**, **Set Thần Hủy Diệt** và **Chuyển Sinh CS1–CS5** nhé!
 
+> [!NOTE] **Cổng trang bị mở giới hạn sức mạnh (GHSM):** từ nay cả **Sư phụ & Đệ tử** (mở thường lẫn mở nhanh bằng vàng tại Quốc Vương, Tổ Sư Kaio, Whis, Đại Thiên Sứ) cần mặc đủ **5/5 Thần Linh** (#555–#567) để mở **40 → 80 tỷ**, **5/5 Hủy Diệt** (#650–#662) để mở **80 → 100 tỷ**, và **5/5 Thiên Sứ** (#1048–#1062) để mở **100 → 120 tỷ** *(Đại Thiên Sứ #1940–#1954 vẫn hợp lệ)*. Xem thêm tại **cong-cu.php#can-bang**.
+
 ---
 
 ## 6. Săn Quà Mỗi Ngày: Bò Mộng, Dr. Drief, Thành Tích, 7 Ngày & Sư Đồ
@@ -206,12 +208,16 @@ INSERT INTO `posts` (`id`, `tieude`, `noidung`, `username`, `theloai`, `ghimbai`
 
 ## 3. Boss Khung Giờ Vàng & BigBoss Đặc Biệt
 
-- **Golden Frieza (21h — Map 6, hồi sinh 5p):** HP **1 tỷ**, trần **50 triệu/đòn**, đi kèm **5 tia Death Beam**. **Đặc sản siêu hot:** cả Golden Frieza và mỗi tia Death Beam đều rơi **100% Cải trang Fide Vàng (#629, +20% SĐ/HP/KI, HSD 20 ngày)** — tối đa **6 CT mỗi lượt hạ!**
+- **Golden Frieza (21h — Map 6, hồi sinh 5p):** HP **1 tỷ**, trần **giảm dần theo % máu hiện tại**, đi kèm **5 tia Death Beam**. **Đặc sản siêu hot:** cả Golden Frieza và mỗi tia Death Beam đều rơi **100% Cải trang Fide Vàng (#629, +20% SĐ/HP/KI, HSD 20 ngày)** — tối đa **6 CT mỗi lượt hạ!**
 - **Mabư 12h (Map 114, 115, 117–120):** từ Drabura (20M) tới Mabư (100M, **20% né**, trần **50M**), rơi đồ TL/sao/NR + điểm sự kiện.
-- **Mabư 14h (Map 127, 128):** 5 dạng 50M -> 150M. **Lưu ý sống còn:** **Kid Bư bắt buộc phải kết liễu bằng Quả Cầu Kênh Khi** (nếu không đòn cuối sẽ bị ép về **0** sát thương!).
+- **Mabư 14h (Map 127, 128):** 5 dạng 50M -> 150M, trần **giảm dần theo % máu hiện tại**. **Lưu ý sống còn:** **Kid Bư bắt buộc phải kết liễu bằng Quả Cầu Kênh Khi** (nếu không đòn cuối sẽ bị ép về **0** sát thương!).
 - **Hirudegarn (BigBoss):** luôn nhận đúng **1% HP hiện tại/đòn**, 3 pha liên tiếp (chuyển pha 5s, hồi sinh 10p). Mỗi lần chuyển/chết pha rơi **30 x 32.000 vàng**, **20%** Quả Trứng (#568), **20%** Bình hút năng lượng (#1795), **2,5%** Áo Thần Linh!
 - **Gấu Tướng Cướp (BigBoss):** giảm **95% ST nhận vào**, quật mỗi 0,3s cực đau — chia **50 Capsule Bang** theo % sát thương.
 - **Broly / Super Broly (Map thường):** trần **1% HP tối đa/đòn**; hạ **Super Broly** khi chưa có đệ sẽ nhận ngay **Đệ tử thường**!
+
+> [!NOTE] **Cân bằng mới — 5 Boss trần % máu hiện tại & tỉ lệ rơi đồ theo HP:**
+> - **5 Boss không thuộc nhiệm vụ áp trần giảm dần theo % máu hiện tại:** **Mabư 14h**, **Super Bư**, **Siêu Bojack**, **Fide Vàng (Golden Frieza)** và **Heeter Gas**. Trần sát thương giảm mượt theo thanh máu còn lại: **100% HP → 5,0%**, **80% HP → 4,3%**, **50% HP → 3,2%**, **40% HP → 2,9%**, và giữ **sàn kết liễu ~0,33% maxHp** (tối thiểu 1).
+> - **Tỉ lệ Boss rơi đồ co giãn theo HP (20% → 15%):** Boss ≤ 20M HP rơi **20,0%**, giảm dần về sàn **15,0%** từ 1,92 tỷ HP (VD: 400M → **19,0%**, 1,2B → **16,9%**, 2B → **15,0%**), cộng bonus **May Mắn tối đa +1,5%**. Áp dụng cho **Baby, Black Goku, Siêu Bọ Hung, Cooler, Cumber** và **9 Boss Mabư 12h**; **vật phẩm sự kiện (VPSK) giữ nguyên tỉ lệ gốc**. Tra nhanh tại **cong-cu.php#can-bang**!
 
 ---
 
@@ -341,6 +347,8 @@ Nguyên liệu theo ô đồ: **Áo** (Titan #223) · **Quần** (Ruby #222) · 
 - **Chuyển Hóa Trang Bị Vàng (2 tỷ) / Ngọc (5.000 ngọc) — 100%:** chuyển cấp + và chỉ số phụ từ đồ **Lưỡng Long / Jean / Zelot** *(riêng Chuyển Hóa Vàng nhận cả **Thần Linh**)* bậc **+4 trở lên** sang đồ **Thần Linh** mới tinh cùng loại & hành tinh. **Đã giữ nguyên trọn vẹn dòng SKH và lỗ cường hóa 8–9**, đồng thời hỗ trợ cả **Rada (#281)**!
 
 > [!TIP] Gõ lệnh `checkset` (hoặc `set`, `skh`) bất cứ lúc nào để xem nhanh mình đang mặc mấy món SKH / Set Hủy Diệt / Thiên Sứ và hào quang nào đang kích hoạt!
+
+> [!TIP] **Cân bằng rơi đồ 1 ngày / 15 ngày & May Mắn (chuẩn 10.000 quái active/ngày):** Thức ăn #663–#667 (**4,2%** → ~1 ngày x99) · Mảnh Thiên Sứ #1066–#1070 (**3,1%** → ~15 ngày x999) · SKH 3 map đầu (**0,012%** → ~15 ngày full 1 set 5/5) · SKH Map riêng tư 164 (**0,018%**, 1,5×) · Đồ Thần Linh Cold (**0,008%** → ~15 ngày) · Bí kíp tuyệt kỹ #1229 (**6,7%** → ~15 ngày đủ 9.999). Chỉ số **May Mắn (opt 236)** cộng cùng **Cỏ 4 lá (+15%)** và **Set Gohan 5/5 (+25%)** giúp rút ngắn tối đa **75%** số ngày cày (15 ngày xuống thấp nhất **3,75 ngày**). Tính chi tiết tại **cong-cu.php#can-bang**!
 
 ---
 
