@@ -101,7 +101,7 @@ public class NangCapVatPham {
                                 || io.optionTemplate.id == 22
                                 || io.optionTemplate.id == 23) {
                             option = io.optionTemplate.name;
-                            param = io.param + (io.param * 10 / 100);
+                            param = calcUpgradedParam(io.param);
                             break;
                         }
                     }
@@ -261,10 +261,10 @@ public class NangCapVatPham {
                             : Util.isTrue(ratio, 100);
                     if (upgraded) {
                         if (option != null) {
-                            option.param += (option.param * 10 / 100) < 1 ? 1 : (option.param * 10 / 100);
+                            option.param = calcUpgradedParam(option.param);
                         }
                         if (option2 != null) {
-                            option2.param += (option2.param * 10 / 100) < 1 ? 1 : (option2.param * 10 / 100);
+                            option2.param = calcUpgradedParam(option2.param);
                         }
                         if (optionLevel == null) {
                             optionLevel = new Item.ItemOption(72, 1);
@@ -283,10 +283,10 @@ public class NangCapVatPham {
                     } else {
                         if ((level == 2 || level == 4 || level == 6) && (player.combineNew.itemsCombine.size() != 3)) {
                             if (option != null) {
-                                option.param -= (option.param * 11 / 100) < 1 ? 1 : (option.param * 11 / 100);
+                                option.param = calcDowngradedParam(option.param);
                             }
                             if (option2 != null) {
-                                option2.param -= (option2.param * 11 / 100) < 1 ? 1 : (option2.param * 11 / 100);
+                                option2.param = calcDowngradedParam(option2.param);
                             }
                             if (optionLevel != null && optionLevel.param > 0) {
                                 optionLevel.param--;
@@ -327,6 +327,22 @@ public class NangCapVatPham {
                 }
             }
         }
+    }
+
+    private static int calcUpgradedParam(int currentParam) {
+        if (currentParam <= 0) {
+            return 1;
+        }
+        long delta = Math.max(1L, (long) currentParam * 10L / 100L);
+        return (int) Math.max(0L, Math.min(Integer.MAX_VALUE, (long) currentParam + delta));
+    }
+
+    private static int calcDowngradedParam(int currentParam) {
+        if (currentParam <= 0) {
+            return 0;
+        }
+        long delta = Math.max(1L, (long) currentParam * 11L / 100L);
+        return (int) Math.max(0L, Math.min(Integer.MAX_VALUE, (long) currentParam - delta));
     }
 
 }

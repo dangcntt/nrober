@@ -95,20 +95,24 @@ public class ThanVuTru extends Npc {
                     }
 
                 } else if (player.idMark.getIndexMenu() == 2002) {
-                    switch (player.levelLuyenTap) {
-                        case 5 ->
-                            TrainingService.gI().callBoss(player, BossID.THAN_VU_TRU, false);
-                        default ->
-                            TrainingService.gI().callBoss(player, BossID.KHI_BUBBLES, false);
+                    if (select == 0) {
+                        switch (player.levelLuyenTap) {
+                            case 5 ->
+                                TrainingService.gI().callBoss(player, BossID.THAN_VU_TRU, false);
+                            default ->
+                                TrainingService.gI().callBoss(player, BossID.KHI_BUBBLES, false);
+                        }
                     }
                 } else if (player.idMark.getIndexMenu() == 2003) {
-                    switch (player.levelLuyenTap) {
-                        case 4 ->
-                            TrainingService.gI().callBoss(player, BossID.KHI_BUBBLES, true);
-                        case 5 ->
-                            TrainingService.gI().callBoss(player, BossID.THAN_VU_TRU, true);
-                        default ->
-                            TrainingService.gI().callBoss(player, BossID.THAN_VU_TRU, false);
+                    if (select == 0) {
+                        switch (player.levelLuyenTap) {
+                            case 4 ->
+                                TrainingService.gI().callBoss(player, BossID.KHI_BUBBLES, true);
+                            case 5 ->
+                                TrainingService.gI().callBoss(player, BossID.THAN_VU_TRU, true);
+                            default ->
+                                TrainingService.gI().callBoss(player, BossID.THAN_VU_TRU, false);
+                        }
                     }
                 } else if (player.idMark.getIndexMenu() == ConstNpc.MENU_DI_CHUYEN) {
                     switch (select) {
@@ -152,6 +156,10 @@ public class ThanVuTru extends Npc {
                             if (player.clan == null) {
                                 return;
                             }
+                            if (player.getSession() == null || !player.getSession().actived) {
+                                Service.gI().sendThongBao(player, "Vui lòng mở thành viên trước");
+                                return;
+                            }
                             if (player.clanMember == null || player.clanMember.getNumDateFromJoinTimeToToday() < 1) {
                                 NpcService.gI().createTutorial(player, tempId, this.avartar,
                                         "Gia nhập bang hội trên 1 ngày mới được tham gia");
@@ -166,6 +174,15 @@ public class ThanVuTru extends Npc {
                     }
                 } else if (player.idMark.getIndexMenu() == 3) {
                     if (select == 0 && player.clan != null) {
+                        if (player.getSession() == null || !player.getSession().actived) {
+                            Service.gI().sendThongBao(player, "Vui lòng mở thành viên trước");
+                            return;
+                        }
+                        if (player.clanMember == null || player.clanMember.getNumDateFromJoinTimeToToday() < 1) {
+                            NpcService.gI().createTutorial(player, tempId, this.avartar,
+                                    "Gia nhập bang hội trên 1 ngày mới được tham gia");
+                            return;
+                        }
                         if (player.clan.ConDuongRanDoc != null) {
                             SnakeWayService.gI().openConDuongRanDoc(player, (byte) 0);
                         } else {

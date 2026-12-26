@@ -33,7 +33,7 @@ public class Cui extends Npc {
     public void openBaseMenu(Player pl) {
         if (canOpenNpc(pl)) {
             if (!TaskService.gI().checkDoneTaskTalkNpc(pl, this)) {
-                if (pl.playerTask.taskMain.id == 7) {
+                if (pl.playerTask != null && pl.playerTask.taskMain != null && pl.playerTask.taskMain.id == 7) {
                     NpcService.gI().createTutorial(pl, this.avartar, "Hãy lên đường cứu đứa bé nhà tôi\nChắc bây giờ nó đang sợ hãi lắm rồi");
                 } else {
                     switch (this.mapId) {
@@ -97,26 +97,7 @@ public class Cui extends Npc {
                     }
                 } else if (player.idMark.getIndexMenu() == ConstNpc.MENU_FIND_KUKU) {
                     switch (select) {
-                        case 0 -> {
-                            Boss boss = BossManager.gI().getBossById(BossID.KUKU);
-                            if (boss != null && !boss.isDie() && boss.zone != null && !MapService.gI().isMapPhoBan(boss.zone.map.mapId)) {
-                                if (player.inventory.gold >= COST_FIND_BOSS) {
-                                    Zone z = MapService.gI().getMapCanJoin(player, boss.zone.map.mapId, boss.zone.zoneId);
-                                    if (z != null && z.getNumOfPlayers() < z.maxPlayer) {
-                                        player.inventory.gold -= COST_FIND_BOSS;
-                                        ChangeMapService.gI().changeMap(player, z, boss.location.x, boss.location.y);
-                                        Service.gI().sendMoney(player);
-                                    } else {
-                                        Service.gI().sendThongBao(player, "Khu vực đang full.");
-                                    }
-                                } else {
-                                    Service.gI().sendThongBao(player, "Không đủ vàng, còn thiếu "
-                                            + Util.numberToMoney(COST_FIND_BOSS - player.inventory.gold) + " vàng");
-                                }
-                                break;
-                            }
-                            Service.gI().sendThongBao(player, "Hiện tại Boss chưa xuất hiện hoặc đã bị tiêu diệt!");
-                        }
+                        case 0 -> findAndTeleportBoss(player, BossID.KUKU);
                         case 1 ->
                             ChangeMapService.gI().changeMapBySpaceShip(player, 109, -1, 295);
                         case 2 ->
@@ -124,26 +105,7 @@ public class Cui extends Npc {
                     }
                 } else if (player.idMark.getIndexMenu() == ConstNpc.MENU_FIND_MAP_DAU_DINH) {
                     switch (select) {
-                        case 0 -> {
-                            Boss boss = BossManager.gI().getBossById(BossID.MAP_DAU_DINH);
-                            if (boss != null && !boss.isDie() && boss.zone != null && !MapService.gI().isMapPhoBan(boss.zone.map.mapId)) {
-                                if (player.inventory.gold >= COST_FIND_BOSS) {
-                                    Zone z = MapService.gI().getMapCanJoin(player, boss.zone.map.mapId, boss.zone.zoneId);
-                                    if (z != null && z.getNumOfPlayers() < z.maxPlayer) {
-                                        player.inventory.gold -= COST_FIND_BOSS;
-                                        ChangeMapService.gI().changeMap(player, z, boss.location.x, boss.location.y);
-                                        Service.gI().sendMoney(player);
-                                    } else {
-                                        Service.gI().sendThongBao(player, "Khu vực đang full.");
-                                    }
-                                } else {
-                                    Service.gI().sendThongBao(player, "Không đủ vàng, còn thiếu "
-                                            + Util.numberToMoney(COST_FIND_BOSS - player.inventory.gold) + " vàng");
-                                }
-                                break;
-                            }
-                            Service.gI().sendThongBao(player, "Hiện tại Boss chưa xuất hiện hoặc đã bị tiêu diệt!");
-                        }
+                        case 0 -> findAndTeleportBoss(player, BossID.MAP_DAU_DINH);
                         case 1 ->
                             ChangeMapService.gI().changeMapBySpaceShip(player, 109, -1, 295);
                         case 2 ->
@@ -151,26 +113,7 @@ public class Cui extends Npc {
                     }
                 } else if (player.idMark.getIndexMenu() == ConstNpc.MENU_FIND_RAMBO) {
                     switch (select) {
-                        case 0 -> {
-                            Boss boss = BossManager.gI().getBossById(BossID.RAMBO);
-                            if (boss != null && !boss.isDie() && boss.zone != null && !MapService.gI().isMapPhoBan(boss.zone.map.mapId)) {
-                                if (player.inventory.gold >= COST_FIND_BOSS) {
-                                    Zone z = MapService.gI().getMapCanJoin(player, boss.zone.map.mapId, boss.zone.zoneId);
-                                    if (z != null && z.getNumOfPlayers() < z.maxPlayer) {
-                                        player.inventory.gold -= COST_FIND_BOSS;
-                                        ChangeMapService.gI().changeMap(player, z, boss.location.x, boss.location.y);
-                                        Service.gI().sendMoney(player);
-                                    } else {
-                                        Service.gI().sendThongBao(player, "Khu vực đang full.");
-                                    }
-                                } else {
-                                    Service.gI().sendThongBao(player, "Không đủ vàng, còn thiếu "
-                                            + Util.numberToMoney(COST_FIND_BOSS - player.inventory.gold) + " vàng");
-                                }
-                                break;
-                            }
-                            Service.gI().sendThongBao(player, "Hiện tại Boss chưa xuất hiện hoặc đã bị tiêu diệt!");
-                        }
+                        case 0 -> findAndTeleportBoss(player, BossID.RAMBO);
                         case 1 ->
                             ChangeMapService.gI().changeMapBySpaceShip(player, 109, -1, 295);
                         case 2 ->
@@ -187,5 +130,37 @@ public class Cui extends Npc {
                 }
             }
         }
+    }
+
+    private void findAndTeleportBoss(Player player, int bossId) {
+        Boss boss = BossManager.gI().getBossById(bossId);
+        Zone bossZone = boss != null ? boss.zone : null;
+        if (boss == null || boss.isDie() || bossZone == null || bossZone.map == null
+                || MapService.gI().isMapPhoBan(bossZone.map.mapId)) {
+            Service.gI().sendThongBao(player, "Hiện tại Boss chưa xuất hiện hoặc đã bị tiêu diệt!");
+            return;
+        }
+        Zone z = MapService.gI().getMapCanJoin(player, bossZone.map.mapId, bossZone.zoneId);
+        if (z == null || z.getNumOfPlayers() >= z.maxPlayer) {
+            Service.gI().sendThongBao(player, "Khu vực đang full.");
+            return;
+        }
+        long missing = 0L;
+        boolean paid = false;
+        synchronized (player.inventory) {
+            if (player.inventory.gold >= COST_FIND_BOSS) {
+                player.inventory.gold -= COST_FIND_BOSS;
+                paid = true;
+            } else {
+                missing = COST_FIND_BOSS - player.inventory.gold;
+            }
+        }
+        if (!paid) {
+            Service.gI().sendThongBao(player, "Không đủ vàng, còn thiếu "
+                    + Util.numberToMoney(missing) + " vàng");
+            return;
+        }
+        ChangeMapService.gI().changeMap(player, z, boss.location.x, boss.location.y);
+        Service.gI().sendMoney(player);
     }
 }

@@ -117,20 +117,24 @@ public class ThuongDe extends Npc {
                         }
 
                     } else if (player.idMark.getIndexMenu() == 2002) {
-                        switch (player.levelLuyenTap) {
-                            case 3 ->
-                                TrainingService.gI().callBoss(player, BossID.THUONG_DE, false);
-                            default ->
-                                TrainingService.gI().callBoss(player, BossID.MRPOPO, false);
+                        if (select == 0) {
+                            switch (player.levelLuyenTap) {
+                                case 3 ->
+                                    TrainingService.gI().callBoss(player, BossID.THUONG_DE, false);
+                                default ->
+                                    TrainingService.gI().callBoss(player, BossID.MRPOPO, false);
+                            }
                         }
                     } else if (player.idMark.getIndexMenu() == 2003) {
-                        switch (player.levelLuyenTap) {
-                            case 2 ->
-                                TrainingService.gI().callBoss(player, BossID.MRPOPO, true);
-                            case 3 ->
-                                TrainingService.gI().callBoss(player, BossID.THUONG_DE, true);
-                            default ->
-                                TrainingService.gI().callBoss(player, BossID.THUONG_DE, false);
+                        if (select == 0) {
+                            switch (player.levelLuyenTap) {
+                                case 2 ->
+                                    TrainingService.gI().callBoss(player, BossID.MRPOPO, true);
+                                case 3 ->
+                                    TrainingService.gI().callBoss(player, BossID.THUONG_DE, true);
+                                default ->
+                                    TrainingService.gI().callBoss(player, BossID.THUONG_DE, false);
+                            }
                         }
                     } else if (player.idMark.getIndexMenu() == ConstNpc.MENU_CHOOSE_LUCKY_ROUND) {
                         switch (select) {

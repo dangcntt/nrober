@@ -57,7 +57,14 @@ public class EpSaoTrangBi {
                             npcSay += "|7|" + io.getOptionString() + "\n";
                         }
                     } else {
-                        npcSay += "|7|" + ItemService.gI().getItemOptionTemplate(CombineSystem.getOptionDaPhaLe(daPhaLe)).name
+                        int optionId = CombineSystem.getOptionDaPhaLe(daPhaLe);
+                        var optTemplate = optionId >= 0 ? ItemService.gI().getItemOptionTemplate(optionId) : null;
+                        if (optTemplate == null) {
+                            CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
+                                    "Đá pha lê không hợp lệ", "Đóng");
+                            return;
+                        }
+                        npcSay += "|7|" + optTemplate.name
                                 .replaceAll("#", CombineSystem.getParamDaPhaLe(daPhaLe) + "") + "\n";
                     }
                     npcSay += "|1|Cần " + Util.numberToMoney(player.combineNew.gemCombine) + " ngọc";

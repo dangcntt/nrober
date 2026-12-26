@@ -156,36 +156,69 @@ public class MagicTree {
     }
 
     public void harvestPea() {
-        if (this.currPeas > 0) {
-            byte currPeasTemp = (byte) this.currPeas;
-            this.currPeas = (byte) this.addPeaHarvest(this.level, this.currPeas);
-            if (this.currPeas == currPeasTemp) {
+        if (this.player == null || this.player.inventory == null) {
+            return;
+        }
+        int remainingPeas;
+        int harvestedCount;
+        String peaName = null;
+        synchronized (this.player.inventory) {
+            if (this.currPeas <= 0) {
                 return;
             }
-            this.lastTimeHarvest = System.currentTimeMillis();
-            InventoryService.gI().sendItemBags(player);
-            Message msg;
-            try {
-                msg = new Message(-34);
-                msg.writer().writeByte(2);
-                msg.writer().writeShort(this.currPeas);
-                msg.writer().writeInt(getSecondPea());
-                player.sendMessage(msg);
-                msg.cleanup();
-            } catch (Exception e) {
-                Logger.logException(MagicTree.class, e);
+            int currPeasTemp = this.currPeas;
+            Item pea = ItemService.gI().createNewItem(MagicTree.PEA_TEMP[this.level - 1], currPeasTemp);
+            pea.itemOptions.add(new Item.ItemOption(this.level - 1 > 1 ? 2 : 48, MagicTree.PEA_PARAM[this.level - 1]));
+            InventoryService.gI().addItemBag(player, pea);
+            if (pea.quantity > 0) {
+                InventoryService.gI().addItemBox(player, pea);
             }
+            remainingPeas = pea.quantity;
+            harvestedCount = currPeasTemp - remainingPeas;
+            if (remainingPeas == currPeasTemp) {
+                return;
+            }
+            this.currPeas = (byte) remainingPeas;
+            this.lastTimeHarvest = System.currentTimeMillis();
+            if (pea.template != null) {
+                peaName = pea.template.name;
+            }
+        }
+        if (harvestedCount > 0 && peaName != null) {
+            Service.gI().sendThongBao(player, "Bạn vừa thu hoạch được " + harvestedCount + " hạt " + peaName);
+        }
+        InventoryService.gI().sendItemBags(player);
+        Message msg;
+        try {
+            msg = new Message(-34);
+            msg.writer().writeByte(2);
+            msg.writer().writeShort(remainingPeas);
+            msg.writer().writeInt(getSecondPea());
+            player.sendMessage(msg);
+            msg.cleanup();
+        } catch (Exception e) {
+            Logger.logException(MagicTree.class, e);
         }
     }
 
     public void showConfirmUpgradeMagicTree() {
-        NpcManager.getByIdAndMap(ConstNpc.DAU_THAN, this.player.zone.map.mapId).
-                createOtherMenu(player, ConstNpc.MAGIC_TREE_CONFIRM_UPGRADE, "Bạn có chắc chắn nâng cấp cây đậu?", "OK", "Từ chối");
+        if (this.player == null || this.player.zone == null || this.player.zone.map == null) {
+            return;
+        }
+        Npc npc = NpcManager.getByIdAndMap(ConstNpc.DAU_THAN, this.player.zone.map.mapId);
+        if (npc != null) {
+            npc.createOtherMenu(player, ConstNpc.MAGIC_TREE_CONFIRM_UPGRADE, "Bạn có chắc chắn nâng cấp cây đậu?", "OK", "Từ chối");
+        }
     }
 
     public void showConfirmUnuppgradeMagicTree() {
-        NpcManager.getByIdAndMap(ConstNpc.DAU_THAN, this.player.zone.map.mapId).
-                createOtherMenu(player, ConstNpc.MAGIC_TREE_CONFIRM_UNUPGRADE, "Bạn có chắc chắn hủy nâng cấp cây đậu?", "OK", "Từ chối");
+        if (this.player == null || this.player.zone == null || this.player.zone.map == null) {
+            return;
+        }
+        Npc npc = NpcManager.getByIdAndMap(ConstNpc.DAU_THAN, this.player.zone.map.mapId);
+        if (npc != null) {
+            npc.createOtherMenu(player, ConstNpc.MAGIC_TREE_CONFIRM_UNUPGRADE, "Bạn có chắc chắn hủy nâng cấp cây đậu?", "OK", "Từ chối");
+        }
     }
 
     public void upgradeMagicTree() {

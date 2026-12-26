@@ -63,9 +63,15 @@ public class TaoDaMai {
             if (DuiDuc != null && DuiDuc.isNotNullItem() && DuiDuc.template.id == 1438 && DuiDuc.quantity >= 5) {
                 if (Util.isTrue(RATIO_TAO_DA, 100)) {
                     Template.ItemTemplate daMaiTemplate = ItemService.gI().getTemplate(1439);
-                    Item DaMai = new Item();
-                    DaMai.template = daMaiTemplate;
-                    DaMai.quantity = 1;
+                    if (daMaiTemplate == null) {
+                        Service.gI().sendThongBao(player, "Không tìm thấy vật phẩm Đá Mài");
+                        return;
+                    }
+                    Item DaMai = ItemService.gI().createNewItem((short) 1439, 1);
+                    if (DaMai == null || DaMai.template == null) {
+                        Service.gI().sendThongBao(player, "Không tìm thấy vật phẩm Đá Mài");
+                        return;
+                    }
                     if (!InventoryService.gI().addItemBag(player, DaMai)) {
                         Service.gI().sendThongBao(player, "Hành trang đã đầy");
                         return;

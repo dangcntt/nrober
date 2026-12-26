@@ -205,9 +205,11 @@ public class NangGiapCap6 {
         }
 
         if (Util.isTrue(RATIO_NANG_CAP, 100)) {
-            Item newItem = new Item();
-            newItem.template = newTemplate;
-            newItem.quantity = 1;
+            Item newItem = ItemService.gI().createNewItem((short) GIAP_CAP_6_ID, 1);
+            if (newItem == null || newItem.template == null) {
+                Service.gI().sendThongBao(player, "Không tìm thấy vật phẩm Giáp cấp 6");
+                return;
+            }
             newItem.itemOptions.clear();
 
             // Sao chép chỉ số từ giáp được chọn

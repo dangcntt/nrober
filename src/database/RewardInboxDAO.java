@@ -366,8 +366,24 @@ public final class RewardInboxDAO {
 
                     if (markClaimed(entry.id, player.id)) {
                         claimedCount++;
+                    } else if (markClaimed(entry.id, player.id)) {
+                        Logger.warning("RewardInboxDAO: markClaimed succeeded on retry for id=" + entry.id
+                                + " playerId=" + player.id + "\n");
+                        claimedCount++;
                     } else {
-                        Logger.warning("RewardInboxDAO: failed to mark CLAIMED for id=" + entry.id + "\n");
+                        Logger.error("[RECONCILE-CRITICAL] RewardInboxDAO: failed to mark CLAIMED after retry & grant!"
+                                + " playerId=" + player.id
+                                + " accountId=" + accountId
+                                + " rewardId=" + entry.id
+                                + " source=" + entry.source
+                                + " refKey=" + entry.refKey
+                                + " itemId=" + entry.itemId
+                                + " qty=" + entry.qty
+                                + " gold=" + entry.rewardGold
+                                + " gem=" + entry.rewardGem
+                                + " ruby=" + entry.rewardRuby
+                                + " spin=" + entry.rewardSpin
+                                + " options=" + entry.optionsJson + "\n");
                     }
                 } catch (Exception ex) {
                     Logger.error("RewardInboxDAO.claimAllForPlayer id=" + entry.id + " error: " + ex.getMessage() + "\n");
@@ -382,8 +398,10 @@ public final class RewardInboxDAO {
         if (moneyChanged) {
             Service.gI().sendMoney(player);
         }
-        if (claimedCount > 0) {
+        if (claimedCount > 0 || bagChanged || moneyChanged) {
             PlayerDAO.updatePlayer(player);
+        }
+        if (claimedCount > 0) {
             Service.gI().sendThongBao(player, "Bạn đã nhận " + claimedCount + " phần quà từ Hộp Thư.");
         }
         return claimedCount;

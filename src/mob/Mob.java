@@ -135,7 +135,7 @@ public class Mob {
                     damage = this.point.hp;
                 }
                 if (!dieWhenHpFull) {
-                    if (this.zone.map.mapId != 164) {
+                    if (this.zone != null && this.zone.map != null && this.zone.map.mapId != 164) {
                         if (this.point.hp == this.point.maxHp && damage >= this.point.hp) {
                             damage = this.point.hp - 1;
                         }
@@ -144,7 +144,7 @@ public class Mob {
                         }
                     }
                 }
-                if (MapService.gI().isMapKhiGasHuyDiet(this.zone.map.mapId)) {
+                if (this.zone != null && this.zone.map != null && MapService.gI().isMapKhiGasHuyDiet(this.zone.map.mapId)) {
                     boolean mob76Die = true;
                     for (Mob mob : this.zone.mobs) {
                         if (!mob.isDie() && mob.tempId == ConstMob.CO_MAY_HUY_DIET) {
@@ -159,7 +159,7 @@ public class Mob {
                         }
                     }
                 }
-                if (!dieWhenHpFull && !isBigBoss() && !MapService.gI().isMapPhoBan(this.zone.map.mapId) && this.lvMob > 0 && plAtt != null && plAtt.charms != null && plAtt.charms.tdOaiHung < System.currentTimeMillis()) {
+                if (!dieWhenHpFull && !isBigBoss() && (this.zone == null || this.zone.map == null || !MapService.gI().isMapPhoBan(this.zone.map.mapId)) && this.lvMob > 0 && plAtt != null && plAtt.charms != null && plAtt.charms.tdOaiHung < System.currentTimeMillis()) {
                     long baseCap = Math.min(this.point.maxHp, 20_000_000L);
                     damage = (int) Math.max(1L, baseCap / 10L);
                     counterAttackLvMob = true;
@@ -217,29 +217,28 @@ public class Mob {
                 }
                 Service.gI().updatePlayerTotalDamage(plAtt);
             }
-        }
-        if (MapService.gI().isMapCadic(this.zone.map.mapId) && plAtt != null) {
-            boolean hasKilisBuff = plAtt.itemTime != null && plAtt.itemTime.isUseKilis;
-            int successRate = hasKilisBuff ? 10 : 1;
+            if (this.zone != null && this.zone.map != null && MapService.gI().isMapCadic(this.zone.map.mapId) && plAtt != null && plAtt.inventory != null) {
+                boolean hasKilisBuff = plAtt.itemTime != null && plAtt.itemTime.isUseKilis;
+                int successRate = hasKilisBuff ? 10 : 1;
 
-            if (Util.isTrue(successRate, 333)) {
-                if (plAtt != null) {
-                    Item item = InventoryService.gI().findItemBag(plAtt, 1795);
-                    if (item != null) {
-                        boolean updated = false;
-                        Item.ItemOption kilisOption = item.getOptionById(250);
-                        if (kilisOption != null) {
-                            kilisOption.param += 1;
-                            updated = true;
-                        } else {
-                            item.itemOptions.add(new Item.ItemOption(250, 1));
-                            updated = true;
+                if (Util.isTrue(successRate, 333)) {
+                    boolean updated = false;
+                    synchronized (plAtt.inventory) {
+                        Item item = InventoryService.gI().findItemBag(plAtt, 1795);
+                        if (item != null) {
+                            Item.ItemOption kilisOption = item.getOptionById(250);
+                            if (kilisOption != null) {
+                                kilisOption.param += 1;
+                                updated = true;
+                            } else {
+                                item.itemOptions.add(new Item.ItemOption(250, 1));
+                                updated = true;
+                            }
                         }
-
-                        if (updated) {
-                            InventoryService.gI().sendItemBags(plAtt);
-                            Service.gI().sendThongBao(plAtt, "Bạn vừa nhận được 1 chỉ số Kilis!");
-                        }
+                    }
+                    if (updated) {
+                        InventoryService.gI().sendItemBags(plAtt);
+                        Service.gI().sendThongBao(plAtt, "Bạn vừa nhận được 1 chỉ số Kilis!");
                     }
                 }
             }
@@ -273,7 +272,7 @@ public class Mob {
         } else {
             return 0;
         }
-        if (pl.zone.map.mapId == 122 || pl.zone.map.mapId == 123 || pl.zone.map.mapId == 124) {
+        if (pl.zone != null && pl.zone.map != null && (pl.zone.map.mapId == 122 || pl.zone.map.mapId == 123 || pl.zone.map.mapId == 124)) {
             //tiemNang *= 2;
         }
         return tiemNang;
@@ -529,7 +528,8 @@ public class Mob {
     public void hoi_hp(int hp) {
         Message msg = null;
         try {
-            this.point.sethp(this.point.gethp() + hp);
+            int newHp = (int) Math.max(0L, Math.min((long) Integer.MAX_VALUE, (long) this.point.gethp() + (long) hp));
+            this.point.sethp(newHp);
             int HP = hp > 0 ? 1 : Math.abs(hp);
             msg = new Message(-9);
             msg.writer().writeByte(this.id);
@@ -633,7 +633,7 @@ public class Mob {
         BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.ONG_THAN_VE_CHAI, 1);
 
         if (!player.isPet && !player.isBot && !player.isNewPet) {
-            boolean autoPick = player.charms.tdThuHut > System.currentTimeMillis()
+            boolean autoPick = (player.charms != null && player.charms.tdThuHut > System.currentTimeMillis())
                     || (player.getSession() != null && services.VipMilestoneService.gI().hasAutoPickup(player.getSession().userId));
             if (autoPick) {
                 for (ItemMap item : items) {
@@ -642,7 +642,7 @@ public class Mob {
             }
         } else if (player.isPet) {
             Player master = ((Pet) player).master;
-            boolean autoPick = master != null && (master.charms.tdThuHut > System.currentTimeMillis()
+            boolean autoPick = master != null && ((master.charms != null && master.charms.tdThuHut > System.currentTimeMillis())
                     || (master.getSession() != null && services.VipMilestoneService.gI().hasAutoPickup(master.getSession().userId)));
             if (autoPick) {
                 for (ItemMap item : items) {
@@ -650,7 +650,7 @@ public class Mob {
                 }
             }
         } else if (player.isBot) {
-            if (player.charms.tdThuHut > System.currentTimeMillis()) {
+            if (player.charms != null && player.charms.tdThuHut > System.currentTimeMillis()) {
                 for (ItemMap item : items) {
                     ItemMapService.gI().pickItem(player, item.itemMapId, true);
                 }
@@ -682,7 +682,7 @@ public class Mob {
 
     public List<ItemMap> getItemMobReward(Player player, int x, int yEnd) {
         List<ItemMap> list = new ArrayList<>();
-        if (player.isBoss) {
+        if (player == null || player.isBoss || player.zone == null || player.zone.map == null) {
             return list;
         }
 
@@ -691,7 +691,7 @@ public class Mob {
         }
         int mapid = player.zone.map.mapId;
         //========================Capsul Kì Bí========================
-        if (player.itemTime.isUseMayDo
+        if (player.itemTime != null && player.itemTime.isUseMayDo
                 && (Util.isTrue(20, 100))
                 && this.tempId > 57 && this.tempId < 66) {
             list.add(new ItemMap(zone, 380, 1, x, yEnd, player.id));
@@ -766,12 +766,20 @@ public class Mob {
                 player.monsterKillCountAutoTrain++;
             }
 
-            if (event.EventManager.FREE_GEM_DAILY_EVENT && player.event.luotNhanNgocMienPhi == 1) {
-                ItemMap item1 = new ItemMap(zone, 77, 1, x, yEnd, player.id);
-                ItemMap item2 = new ItemMap(zone, 77, 1, x + 10, yEnd, player.id);
-                list.add(item1);
-                list.add(item2);
-                player.event.luotNhanNgocMienPhi = 0;
+            if (event.EventManager.FREE_GEM_DAILY_EVENT && player.event != null) {
+                boolean grantFreeGem = false;
+                synchronized (player.event) {
+                    if (player.event.luotNhanNgocMienPhi == 1) {
+                        player.event.luotNhanNgocMienPhi = 0;
+                        grantFreeGem = true;
+                    }
+                }
+                if (grantFreeGem) {
+                    ItemMap item1 = new ItemMap(zone, 77, 1, x, yEnd, player.id);
+                    ItemMap item2 = new ItemMap(zone, 77, 1, x + 10, yEnd, player.id);
+                    list.add(item1);
+                    list.add(item2);
+                }
             }
         }
         if (MapService.gI().AllMap(mapid)) {
@@ -1089,11 +1097,12 @@ public class Mob {
 
         //========================Đồ Thần + Thức Ăn========================
         if (MapService.gI().isMapCold(mapid)) {
-            if (player.isPet) {
-                player = ((Pet) player).master;
+            Player rewardOwner = player;
+            if (player.isPet && ((Pet) player).master != null) {
+                rewardOwner = ((Pet) player).master;
             }
             if (Util.isTrue(1, 12000)) {
-                ItemMap it = ItemService.gI().randDoTL(this.zone, 1, x, yEnd, player.id);
+                ItemMap it = ItemService.gI().randDoTL(this.zone, 1, x, yEnd, rewardOwner.id);
                 list.add(it);
                 //   ChatGlobalService.gI().ThongBaoRoiDo(player, "[ Hệ Thống ] " + player.name + " vừa nhặt được " + it.itemTemplate.name + " tại " + this.zone.map.mapName + " khu " + this.zone.zoneId);
             }
@@ -1331,7 +1340,8 @@ public class Mob {
         }
         int percentPST = plTarget.nPoint.tlPST;
         if (percentPST != 0) {
-            int damePST = (int) (long) (dame * percentPST / 100L);
+            long rawDamePST = Math.max(0L, dame) * (long) Math.max(0, percentPST) / 100L;
+            int damePST = (int) Math.min((long) Integer.MAX_VALUE, rawDamePST);
             Message msg;
             try {
                 msg = new Message(-9);

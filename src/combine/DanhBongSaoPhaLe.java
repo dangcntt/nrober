@@ -85,9 +85,15 @@ public class DanhBongSaoPhaLe {
                 if (Util.isTrue(RATIO_NANG_CAP, 100)) {
                     int saoPhaLeLapLanhId = 1426 + (saoPhaLe.template.id - 1416);
                     Template.ItemTemplate newTemplate = ItemService.gI().getTemplate(saoPhaLeLapLanhId);
-                    Item newItem = new Item();
-                    newItem.template = newTemplate;
-                    newItem.quantity = 1;
+                    if (newTemplate == null) {
+                        Service.gI().sendThongBao(player, "Không tìm thấy vật phẩm Sao Pha Lê lấp lánh");
+                        return;
+                    }
+                    Item newItem = ItemService.gI().createNewItem((short) saoPhaLeLapLanhId, 1);
+                    if (newItem == null || newItem.template == null) {
+                        Service.gI().sendThongBao(player, "Không tìm thấy vật phẩm Sao Pha Lê lấp lánh");
+                        return;
+                    }
                     for (Item.ItemOption option : saoPhaLe.itemOptions) {
                         Item.ItemOption newOption = new Item.ItemOption(option.optionTemplate.id, option.param + 1);
                         newItem.itemOptions.add(newOption);

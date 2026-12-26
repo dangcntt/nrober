@@ -919,7 +919,10 @@ public class Player implements Runnable {
             return idOutfitHalloween[effectSkill.idOutfitHalloween][this.gender][0];
         }
         if (effectSkill != null && effectSkill.isMonkey) {
-            return (short) ConstPlayer.HEADMONKEY[effectSkill.levelMonkey - 1];
+            int idx = effectSkill.levelMonkey - 1;
+            if (idx >= 0 && idx < ConstPlayer.HEADMONKEY.length) {
+                return (short) ConstPlayer.HEADMONKEY[idx];
+            }
         } else if (effectSkill != null && effectSkill.isSocola) {
             return 412;
         } else if (fusion != null && fusion.typeFusion != ConstPlayer.NON_FUSION) {
@@ -1139,7 +1142,8 @@ public class Player implements Runnable {
                 setTemporaryEnemies(plAtt);
             }
 
-            if (plAtt != null && plAtt.playerSkill.skillSelect != null && !plAtt.isBoss && MapService.gI().isMapMaBu(this.zone.map.mapId)) {
+            if (plAtt != null && plAtt.playerSkill != null && plAtt.playerSkill.skillSelect != null && plAtt.playerSkill.skillSelect.template != null
+                    && !plAtt.isBoss && this.zone != null && this.zone.map != null && MapService.gI().isMapMaBu(this.zone.map.mapId)) {
                 switch (plAtt.playerSkill.skillSelect.template.id) {
                     case Skill.KAMEJOKO, Skill.MASENKO, Skill.ANTOMIC, Skill.DRAGON, Skill.DEMON, Skill.GALICK, Skill.LIEN_HOAN, Skill.KAIOKEN ->
                         damage = damage > this.nPoint.hpMax / 20 ? this.nPoint.hpMax / 20 : damage;
@@ -1168,11 +1172,12 @@ public class Player implements Runnable {
                 return 0;
             }
 
-            if (plAtt != null && plAtt.playerSkill.skillSelect != null) {
+            if (plAtt != null && plAtt.playerSkill != null && plAtt.playerSkill.skillSelect != null && plAtt.playerSkill.skillSelect.template != null) {
                 switch (plAtt.playerSkill.skillSelect.template.id) {
                     case Skill.KAMEJOKO, Skill.MASENKO, Skill.ANTOMIC -> {
                         if (this.nPoint.voHieuChuong > 0) {
-                            PlayerService.gI().hoiPhuc(this, 0, (int) (damage * this.nPoint.voHieuChuong / 100));
+                            int mpHeal = (int) Math.min((long) Integer.MAX_VALUE, Math.max(0L, Math.max(0L, damage) * this.nPoint.voHieuChuong / 100L));
+                            PlayerService.gI().hoiPhuc(this, 0, mpHeal);
                             return 0;
                         }
                     }
@@ -1183,7 +1188,7 @@ public class Player implements Runnable {
             int tlNeDon = this.nPoint.tlNeDon;
             int tlNeDonXinbato = this.nPoint.tlNeDonXinbato;
 
-            if (plAtt != null && !isMobAttack && plAtt.playerSkill.skillSelect != null) {
+            if (plAtt != null && !isMobAttack && plAtt.playerSkill != null && plAtt.playerSkill.skillSelect != null && plAtt.playerSkill.skillSelect.template != null) {
                 switch (plAtt.playerSkill.skillSelect.template.id) {
                     case Skill.KAMEJOKO, Skill.MASENKO, Skill.ANTOMIC, Skill.DRAGON, Skill.DEMON, Skill.GALICK, Skill.LIEN_HOAN, Skill.KAIOKEN, Skill.QUA_CAU_KENH_KHI, Skill.MAKANKOSAPPO, Skill.DICH_CHUYEN_TUC_THOI ->
                         tlNeDon -= plAtt.nPoint.tlchinhxac;
@@ -1243,7 +1248,7 @@ public class Player implements Runnable {
             }
 
             boolean isUseGX = false;
-            if (!piercing && plAtt != null && plAtt.playerSkill.skillSelect != null) {
+            if (!piercing && plAtt != null && plAtt.playerSkill != null && plAtt.playerSkill.skillSelect != null && plAtt.playerSkill.skillSelect.template != null) {
                 switch (plAtt.playerSkill.skillSelect.template.id) {
                     case Skill.KAMEJOKO, Skill.MASENKO, Skill.ANTOMIC, Skill.DRAGON, Skill.DEMON, Skill.GALICK, Skill.LIEN_HOAN, Skill.KAIOKEN, Skill.QUA_CAU_KENH_KHI, Skill.MAKANKOSAPPO, Skill.DICH_CHUYEN_TUC_THOI ->
                         isUseGX = true;
@@ -1260,17 +1265,17 @@ public class Player implements Runnable {
 
             if (!piercing && effectSkill.isShielding && !isMobAttack) {
                 if (this.idMark != null) {
-                    this.idMark.setDamePST((int) Math.min(damage, 2_147_483_647L));
+                    this.idMark.setDamePST((int) Math.max(0L, Math.min(damage, 2_147_483_647L)));
                 }
                 if (damage > nPoint.hpMax) {
                     EffectSkillService.gI().breakShield(this);
                 }
                 damage = 1;
-                if (MapService.gI().isMapPhoBan(this.zone.map.mapId)) {
+                if (this.zone != null && this.zone.map != null && MapService.gI().isMapPhoBan(this.zone.map.mapId)) {
                     damage = 10;
                 }
             }
-            damage = Math.min(damage, 2_147_483_647);
+            damage = Math.max(0L, Math.min(damage, 2_147_483_647L));
             try {
                 if (!isMobAttack && plAtt != null && plAtt.isPl() && this.isPl()
                         && this.zone != null && this.zone.map != null
@@ -1280,11 +1285,11 @@ public class Player implements Runnable {
                 }
             } catch (Exception ignored) {
             }
-            if (isMobAttack && this.charms.tdBatTu > System.currentTimeMillis() && damage >= this.nPoint.hp) {
-                damage = this.nPoint.hp - 1;
+            if (isMobAttack && this.charms != null && this.charms.tdBatTu > System.currentTimeMillis() && damage >= this.nPoint.hp) {
+                damage = Math.max(0L, this.nPoint.hp - 1);
             }
 
-            if (this.zone.map.mapId == 129) {
+            if (this.zone != null && this.zone.map != null && this.zone.map.mapId == 129) {
                 if (damage >= this.nPoint.hp) {
                     this.lostByDeath = true;
                     The23rdMartialArtCongress mc = The23rdMartialArtCongressManager.gI().getMC(zone);
@@ -1294,7 +1299,7 @@ public class Player implements Runnable {
                     return 0;
                 }
             }
-            if (this.zone.map.mapId == 51) {
+            if (this.zone != null && this.zone.map != null && this.zone.map.mapId == 51) {
                 this.totalDamageTaken += damage;
             }
             this.nPoint.subHP(damage);
@@ -1361,7 +1366,7 @@ public class Player implements Runnable {
                 }
             }
         }
-        int mapid = this.zone.map.mapId;
+        int mapid = (this.zone != null && this.zone.map != null) ? this.zone.map.mapId : -1;
         double PhanTramSucManhBiTru = 0.0;
         if (MapService.gI().isMapTuongLai(mapid)) {
             PhanTramSucManhBiTru = 0.001;
@@ -1384,12 +1389,18 @@ public class Player implements Runnable {
             this.effectSkin.xDame = 1;
             Service.gI().point(this);
         }
-        this.playerSkill.prepareQCKK = false;
-        this.playerSkill.prepareLaze = false;
-        this.playerSkill.prepareTuSat = false;
-        this.effectSkill.removeSkillEffectWhenDie();
-        nPoint.setHp(0);
-        nPoint.setMp(0);
+        if (this.playerSkill != null) {
+            this.playerSkill.prepareQCKK = false;
+            this.playerSkill.prepareLaze = false;
+            this.playerSkill.prepareTuSat = false;
+        }
+        if (this.nPoint != null) {
+            nPoint.setHp(0);
+            nPoint.setMp(0);
+        }
+        if (this.effectSkill != null) {
+            this.effectSkill.removeSkillEffectWhenDie();
+        }
         if (this.mobMe != null) {
             this.mobMe.mobMeDie();
             this.mobMe.dispose();
@@ -1397,12 +1408,12 @@ public class Player implements Runnable {
         }
         Service.gI().charDie(this);
         if (!this.isPet && !this.isBot && !this.isNewPet && !this.isNewPet1 && !this.isBoss && plAtt != null && !plAtt.isPet && !plAtt.isNewPet && !plAtt.isNewPet1 && !plAtt.isBoss) {
-            if (!plAtt.itemTime.isUseAnDanh) {
+            if (plAtt.itemTime == null || !plAtt.itemTime.isUseAnDanh) {
                 FriendAndEnemyService.gI().addEnemy(this, plAtt);
             }
         }
         this.typePk = 0;
-        if (this.pvp != null && this.zone.map.mapId != 140) {
+        if (this.pvp != null && this.zone != null && this.zone.map != null && this.zone.map.mapId != 140) {
             this.pvp.lose(this, TYPE_LOSE_PVP.DEAD);
         }
         BlackBallWarService.gI().dropBlackBall(this);
@@ -1726,16 +1737,24 @@ public class Player implements Runnable {
                     if (x < 24 || x > this.zone.map.mapWidth - 24 || y < 0 || y > this.zone.map.mapHeight - 24) {
                         if (MapService.gI().getWaypointPlayerIn(this) == null) {
                             Service.gI().resetPoint(this, x, this.zone.map.yPhysicInTop(this.location.x, 100));
-                            this.nPoint.hp -= this.nPoint.hpMax / 10;
-                            PlayerService.gI().sendInfoHp(this);
+                            this.nPoint.subHP(Math.max(0L, (long) this.nPoint.hpMax / 10L));
+                            if (this.isDie()) {
+                                this.setDie();
+                            } else {
+                                PlayerService.gI().sendInfoHp(this);
+                            }
                             return;
                         }
                     }
                     int yTop = this.zone.map.yPhysicInTop(this.location.x, this.location.y);
                     if (yTop >= this.zone.map.mapHeight - 24) {
                         Service.gI().resetPoint(this, x, this.zone.map.yPhysicInTop(this.location.x, 100));
-                        this.nPoint.hp -= this.nPoint.hpMax / 10;
-                        PlayerService.gI().sendInfoHp(this);
+                        this.nPoint.subHP(Math.max(0L, (long) this.nPoint.hpMax / 10L));
+                        if (this.isDie()) {
+                            this.setDie();
+                        } else {
+                            PlayerService.gI().sendInfoHp(this);
+                        }
                     }
                 }
             }
@@ -1781,6 +1800,9 @@ public class Player implements Runnable {
         if (mapBlackBall != null) {
             mapBlackBall.clear();
             mapBlackBall = null;
+        }
+        if (effectSkill != null) {
+            EffectSkillService.gI().removeUseTroi(this);
         }
         zone = null;
         mapBeforeCapsule = null;

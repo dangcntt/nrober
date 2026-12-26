@@ -120,12 +120,21 @@ public class Whis extends Npc {
                     ChangeMapService.gI().changeMapInYard(player, 154, -1, 758);
                 }
             }
-            case 2 ->
-                Service.gI().showListTop(player, Manager.Topwhis);
-            case 1 ->
-                showSkillLearningMenu(player, biKiepTuyetKy);
-            case 3 ->
-                TrainingService.gI().callBoss(player, BossID.WHIS, false);
+            case 1 -> {
+                if (this.mapId == 154) {
+                    showSkillLearningMenu(player, biKiepTuyetKy);
+                }
+            }
+            case 2 -> {
+                if (this.mapId == 154) {
+                    Service.gI().showListTop(player, Manager.Topwhis);
+                }
+            }
+            case 3 -> {
+                if (this.mapId == 154) {
+                    TrainingService.gI().callBoss(player, BossID.WHIS, false);
+                }
+            }
             case 4 -> {
                 if (this.mapId == 154) {
                     openLimitPower120BMenu(player);

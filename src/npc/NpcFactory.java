@@ -606,33 +606,41 @@ public class NpcFactory {
                         switch (select) {
                             case 0 -> {
                                 long[] time = new long[]{900000, 1800000, 3600000, 86400000, 259200000, 604800000, 1296000000};
-                                if (player.LearnSkill == null || player.nPoint == null) {
-                                    Service.gI().sendThongBao(player, "Không thể học kỹ năng lúc này.");
+                                String failMsg = null;
+                                synchronized (player.inventory) {
+                                    if (player.LearnSkill == null || player.nPoint == null) {
+                                        failMsg = "Không thể học kỹ năng lúc này.";
+                                    } else if (player.LearnSkill.Time != -1) {
+                                        failMsg = "Con đang học kỹ năng khác, hãy hoàn thành hoặc huỷ trước.";
+                                    } else {
+                                        var bb = ItemService.gI().getTemplate(player.LearnSkill.ItemTemplateSkillId);
+                                        if (bb == null || bb.name == null || bb.name.trim().isEmpty()) {
+                                            failMsg = "Không tìm thấy thông tin bí kíp kỹ năng.";
+                                        } else {
+                                            String[] subName = bb.name.trim().split("");
+                                            byte level = -1;
+                                            try {
+                                                level = Byte.parseByte(subName[subName.length - 1]);
+                                            } catch (NumberFormatException e) {
+                                                failMsg = "Cấp độ kỹ năng không hợp lệ.";
+                                            }
+                                            if (failMsg == null) {
+                                                if (level < 1 || level > time.length) {
+                                                    failMsg = "Cấp độ kỹ năng không hợp lệ.";
+                                                } else if (player.LearnSkill.Potential < 0 || player.nPoint.tiemNang < player.LearnSkill.Potential) {
+                                                    failMsg = "Bạn không đủ tiềm năng để học kỹ năng này.";
+                                                } else {
+                                                    player.LearnSkill.Time = time[level - 1] + System.currentTimeMillis();
+                                                    player.nPoint.tiemNang -= player.LearnSkill.Potential;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                if (failMsg != null) {
+                                    Service.gI().sendThongBao(player, failMsg);
                                     break;
                                 }
-                                var bb = ItemService.gI().getTemplate(player.LearnSkill.ItemTemplateSkillId);
-                                if (bb == null || bb.name == null || bb.name.trim().isEmpty()) {
-                                    Service.gI().sendThongBao(player, "Không tìm thấy thông tin bí kíp kỹ năng.");
-                                    break;
-                                }
-                                String[] subName = bb.name.trim().split("");
-                                byte level;
-                                try {
-                                    level = Byte.parseByte(subName[subName.length - 1]);
-                                } catch (NumberFormatException e) {
-                                    Service.gI().sendThongBao(player, "Cấp độ kỹ năng không hợp lệ.");
-                                    break;
-                                }
-                                if (level < 1 || level > time.length) {
-                                    Service.gI().sendThongBao(player, "Cấp độ kỹ năng không hợp lệ.");
-                                    break;
-                                }
-                                if (player.LearnSkill.Potential < 0 || player.nPoint.tiemNang < player.LearnSkill.Potential) {
-                                    Service.gI().sendThongBao(player, "Bạn không đủ tiềm năng để học kỹ năng này.");
-                                    break;
-                                }
-                                player.LearnSkill.Time = time[level - 1] + System.currentTimeMillis();
-                                player.nPoint.tiemNang -= player.LearnSkill.Potential;
                                 Service.gI().point(player);
                                 Service.gI().ClosePanel(player);
                                 NpcService.gI().createTutorial(player, NpcService.gI().getAvatar(13 + player.gender), "Con đã học thành công, hãy cố gắng chờ đợi nha");
@@ -853,17 +861,24 @@ public class NpcFactory {
                         }
                     }
                     case ConstNpc.RUONG_GO -> {
-                        int i = player.indexWoodChest;
-                        if (i < 0) {
+                        int i;
+                        Item itemWoodChest;
+                        synchronized (player.inventory) {
+                            i = player.indexWoodChest;
+                            if (player.itemsWoodChest == null || i < 0 || i >= player.itemsWoodChest.size()) {
+                                return;
+                            }
+                            itemWoodChest = player.itemsWoodChest.get(i);
+                            player.indexWoodChest--;
+                        }
+                        if (itemWoodChest == null || itemWoodChest.template == null) {
                             return;
                         }
-                        Item itemWoodChest = player.itemsWoodChest.get(i);
-                        player.indexWoodChest--;
                         String info = "|1|" + itemWoodChest.template.name;
                         String info2 = "\n|2|";
-                        if (!itemWoodChest.itemOptions.isEmpty()) {
+                        if (itemWoodChest.itemOptions != null && !itemWoodChest.itemOptions.isEmpty()) {
                             for (Item.ItemOption io : itemWoodChest.itemOptions) {
-                                if (io.optionTemplate.id != 102 && io.optionTemplate.id != 73) {
+                                if (io != null && io.optionTemplate != null && io.optionTemplate.id != 102 && io.optionTemplate.id != 73) {
                                     info2 += io.getOptionString() + "\n";
                                 }
                             }
@@ -873,7 +888,8 @@ public class NpcFactory {
                                 + info.trim(), "OK" + (i > 0 ? " [" + i + "]" : ""));
                     }
                     case ConstNpc.MENU_XUONG_TANG_DUOI -> {
-                        if (player.fightMabu.pointMabu >= player.fightMabu.POINT_MAX && player.zone.map.mapId != 120) {
+                        if (player.fightMabu != null && player.zone != null && player.zone.map != null
+                                && player.fightMabu.pointMabu >= player.fightMabu.POINT_MAX && player.zone.map.mapId != 120) {
                             ChangeMapService.gI().changeMap(player, player.zone.map.mapIdNextMabu((short) player.zone.map.mapId), -1, -1, 100);
                         }
                     }

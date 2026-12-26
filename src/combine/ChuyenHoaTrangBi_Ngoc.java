@@ -173,6 +173,9 @@ public class ChuyenHoaTrangBi_Ngoc {
         for (ItemOption io : trangBiGoc.itemOptions) {
             int id = io.optionTemplate.id;
             if (!isIgnoredOption(id) && !isBaseStatOption(id)) {
+                if (isUniqueCopiedOption(id) && hasOptionId(newItem, id)) {
+                    continue;
+                }
                 newItem.itemOptions.add(new ItemOption(io.optionTemplate, io.param));
             }
         }
@@ -256,5 +259,18 @@ public class ChuyenHoaTrangBi_Ngoc {
         // Keep opt 228 (and separator 218) plus SKH options (127-144, 233-234, 237-248, 251-254)
         return (id == 235 || id == 236
                 || (id >= 210 && id <= 217) || (id >= 224 && id <= 227));
+    }
+
+    private static boolean isUniqueCopiedOption(int id) {
+        return id == 21 || id == 30 || id == 72 || id == 93 || id == 107;
+    }
+
+    private static boolean hasOptionId(Item item, int id) {
+        for (ItemOption existing : item.itemOptions) {
+            if (existing != null && existing.optionTemplate != null && existing.optionTemplate.id == id) {
+                return true;
+            }
+        }
+        return false;
     }
 }

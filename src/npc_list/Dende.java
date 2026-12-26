@@ -84,16 +84,24 @@ public class Dende extends Npc {
                                 NpcService.gI().createTutorial(player, tempId, this.avartar, "Ngọc bẩn quá, xin chờ em " + TimeUtil.getTimeLeft(player.lastTimePickNRNM, 600) + " nữa để lau bóng ngọc, gọi Rồng mới hiển linh");
                                 return;
                             }
-                            if (!NgocRongNamecService.gI().canCallDragonNamec(player)) {
+                            boolean canSummon;
+                            synchronized (NgocRongNamecService.gI()) {
+                                if (!NgocRongNamecService.gI().canCallDragonNamec(player)) {
+                                    canSummon = false;
+                                } else {
+                                    NgocRongNamecService.gI().tOpenNrNamec = System.currentTimeMillis() + 86400000;
+                                    NgocRongNamecService.gI().firstNrNamec = true;
+                                    NgocRongNamecService.gI().timeNrNamec = 0;
+                                    NgocRongNamecService.gI().doneDragonNamec();
+                                    NgocRongNamecService.gI().initNgocRongNamec((byte) 1);
+                                    NgocRongNamecService.gI().reInitNrNamec((long) 86399000);
+                                    canSummon = true;
+                                }
+                            }
+                            if (!canSummon) {
                                 NpcService.gI().createTutorial(player, tempId, this.avartar, "Hãy gom đủ 7 viên Ngọc Rồng tại đây");
                                 return;
                             }
-                            NgocRongNamecService.gI().tOpenNrNamec = System.currentTimeMillis() + 86400000;
-                            NgocRongNamecService.gI().firstNrNamec = true;
-                            NgocRongNamecService.gI().timeNrNamec = 0;
-                            NgocRongNamecService.gI().doneDragonNamec();
-                            NgocRongNamecService.gI().initNgocRongNamec((byte) 1);
-                            NgocRongNamecService.gI().reInitNrNamec((long) 86399000);
                             SummonDragonNamek.gI().summonNamec(player);
                         }
                     }

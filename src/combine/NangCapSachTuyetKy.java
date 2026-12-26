@@ -79,11 +79,18 @@ public class NangCapSachTuyetKy {
         }
 
         if (Util.isTrue(SUCCESS_RATE_PERCENT, 100)) {
-            switch (sachTuyetKy.template.id) {
-                case 1044 -> sachTuyetKy.template = ItemService.gI().getTemplate(1278);
-                case 1211 -> sachTuyetKy.template = ItemService.gI().getTemplate(1279);
-                case 1212 -> sachTuyetKy.template = ItemService.gI().getTemplate(1280);
+            int nextTemplateId = switch (sachTuyetKy.template.id) {
+                case 1044 -> 1278;
+                case 1211 -> 1279;
+                case 1212 -> 1280;
+                default -> -1;
+            };
+            var nextTemplate = ItemService.gI().getTemplate(nextTemplateId);
+            if (nextTemplate == null) {
+                Service.gI().sendThongBao(player, "Không tìm thấy vật phẩm sách nâng cấp!");
+                return;
             }
+            sachTuyetKy.template = nextTemplate;
             CombineService.gI().sendEffectSuccessCombine(player);
         } else {
             CombineService.gI().sendEffectFailCombine(player);

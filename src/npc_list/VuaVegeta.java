@@ -75,23 +75,48 @@ public class VuaVegeta extends Npc {
     }
 
     private void handleSkillLearningMenu(Player player) {
-        if (player.LearnSkill.Time != -1) {
-            var time = player.LearnSkill.Time - System.currentTimeMillis();
-            if (time <= 0) {
-                player.LearnSkill.Time = -1;
-                learnSkill(player);
-                return;
+        int finishedSkillItemId = -1;
+        int learningSkillItemId = -1;
+        long timeLeft = 0;
+        synchronized (player.inventory) {
+            if (player.LearnSkill.Time != -1) {
+                timeLeft = player.LearnSkill.Time - System.currentTimeMillis();
+                if (timeLeft <= 0) {
+                    finishedSkillItemId = player.LearnSkill.ItemTemplateSkillId;
+                    player.LearnSkill.Time = -1;
+                    player.LearnSkill.ItemTemplateSkillId = -1;
+                    player.LearnSkill.Potential = 0;
+                } else {
+                    learningSkillItemId = player.LearnSkill.ItemTemplateSkillId;
+                }
             }
+        }
+        if (finishedSkillItemId != -1) {
+            learnSkill(player, finishedSkillItemId);
+            return;
+        }
+        if (learningSkillItemId != -1) {
             var ngoc = 5;
-            if (time / 600_000 >= 2) {
-                ngoc += time / 600_000;
+            if (timeLeft / 600_000 >= 2) {
+                ngoc += timeLeft / 600_000;
             }
-            String[] subName = ItemService.gI().getTemplate(player.LearnSkill.ItemTemplateSkillId).name.split("");
-            byte level = Byte.parseByte(subName[subName.length - 1]);
-            createOtherMenu(player, 12,
-                    "Con đang học kỹ năng\n" + SkillUtil.findSkillTemplate(SkillUtil.getTempSkillSkillByItemID(player.LearnSkill.ItemTemplateSkillId)).name
-                    + " cấp " + level + "\nThời gian còn lại " + TimeUtil.getTime(time),
-                    "Học Cấp tốc " + ngoc + " ngọc", "Huỷ", "Bỏ qua");
+            try {
+                var itemTpl = ItemService.gI().getTemplate(learningSkillItemId);
+                var skillTpl = SkillUtil.findSkillTemplate(SkillUtil.getTempSkillSkillByItemID(learningSkillItemId));
+                if (itemTpl == null || itemTpl.name == null || itemTpl.name.isEmpty() || skillTpl == null) {
+                    Service.gI().sendThongBao(player, "Thông tin kỹ năng đang học không hợp lệ.");
+                    return;
+                }
+                String[] subName = itemTpl.name.split("");
+                byte level = Byte.parseByte(subName[subName.length - 1]);
+                createOtherMenu(player, 12,
+                        "Con đang học kỹ năng\n" + skillTpl.name
+                        + " cấp " + level + "\nThời gian còn lại " + TimeUtil.getTime(timeLeft),
+                        "Học Cấp tốc " + ngoc + " ngọc", "Huỷ", "Bỏ qua");
+            } catch (Exception e) {
+                Logger.log(e.toString());
+                Service.gI().sendThongBao(player, "Thông tin kỹ năng đang học không hợp lệ.");
+            }
         } else {
             ShopService.gI().opendShop(player, "QUY_LAO", false);
         }
@@ -100,27 +125,46 @@ public class VuaVegeta extends Npc {
     private void handleSkillLearning(Player player, int select) {
         switch (select) {
             case 0 -> {
-                if (player.LearnSkill.Time == -1) {
-                    return;
+                int skillItemId = -1;
+                boolean paidGem = false;
+                boolean notEnoughGem = false;
+                synchronized (player.inventory) {
+                    if (player.LearnSkill.Time == -1) {
+                        return;
+                    }
+                    var time = player.LearnSkill.Time - System.currentTimeMillis();
+                    if (time <= 0) {
+                        skillItemId = player.LearnSkill.ItemTemplateSkillId;
+                        player.LearnSkill.Time = -1;
+                        player.LearnSkill.ItemTemplateSkillId = -1;
+                        player.LearnSkill.Potential = 0;
+                    } else {
+                        var ngoc = 5;
+                        if (time / 600_000 >= 2) {
+                            ngoc += time / 600_000;
+                        }
+                        if (player.inventory.gem < ngoc) {
+                            notEnoughGem = true;
+                        } else {
+                            player.inventory.subGem(ngoc);
+                            paidGem = true;
+                            skillItemId = player.LearnSkill.ItemTemplateSkillId;
+                            player.LearnSkill.Time = -1;
+                            player.LearnSkill.ItemTemplateSkillId = -1;
+                            player.LearnSkill.Potential = 0;
+                        }
+                    }
                 }
-                var time = player.LearnSkill.Time - System.currentTimeMillis();
-                if (time <= 0) {
-                    player.LearnSkill.Time = -1;
-                    learnSkill(player);
-                    return;
-                }
-                var ngoc = 5;
-                if (time / 600_000 >= 2) {
-                    ngoc += time / 600_000;
-                }
-                if (player.inventory.gem < ngoc) {
+                if (notEnoughGem) {
                     Service.gI().sendThongBao(player, "Bạn không có đủ ngọc");
                     return;
                 }
-                player.inventory.subGem(ngoc);
-                Service.gI().sendMoney(player);
-                player.LearnSkill.Time = -1;
-                learnSkill(player);
+                if (paidGem) {
+                    Service.gI().sendMoney(player);
+                }
+                if (skillItemId != -1) {
+                    learnSkill(player, skillItemId);
+                }
             }
             case 1 ->
                 createOtherMenu(player, 13, "Con có muốn huỷ học kỹ năng này và nhận lại 50% số tiềm năng không ?", "Ok", "Đóng");
@@ -128,44 +172,50 @@ public class VuaVegeta extends Npc {
     }
 
     private void handleCancelSkillLearning(Player player, int select) {
-        if (select == 0 && player.LearnSkill.Time != -1) {
-            long refund = Math.max(0L, player.LearnSkill.Potential / 2L);
-            player.LearnSkill.Time = -1;
-            player.LearnSkill.ItemTemplateSkillId = -1;
-            player.LearnSkill.Potential = 0;
+        if (select != 0) {
+            return;
+        }
+        long refund = 0L;
+        boolean cancelled = false;
+        synchronized (player.inventory) {
+            if (player.LearnSkill.Time != -1) {
+                refund = Math.max(0L, player.LearnSkill.Potential / 2L);
+                player.LearnSkill.Time = -1;
+                player.LearnSkill.ItemTemplateSkillId = -1;
+                player.LearnSkill.Potential = 0;
+                if (refund > 0) {
+                    player.nPoint.tiemNang += refund;
+                }
+                cancelled = true;
+            }
+        }
+        if (cancelled) {
             if (refund > 0) {
-                player.nPoint.tiemNang += refund;
                 Service.gI().point(player);
             }
             Service.gI().sendThongBao(player, "Đã huỷ học kỹ năng và nhận lại " + Util.numberToMoney(refund) + " tiềm năng!");
         }
     }
 
-    private void learnSkill(Player player) {
+    private void learnSkill(Player player, int itemTemplateSkillId) {
         try {
-            String[] subName = ItemService.gI().getTemplate(player.LearnSkill.ItemTemplateSkillId).name.split("");
-            byte level = Byte.parseByte(subName[subName.length - 1]);
-            Skill curSkill = SkillUtil.getSkillByItemID(player, player.LearnSkill.ItemTemplateSkillId);
-
-            if (curSkill.point == 0) {
-                player.BoughtSkill.add((int) player.LearnSkill.ItemTemplateSkillId);
-                curSkill = SkillUtil.createSkill(SkillUtil.getTempSkillSkillByItemID(player.LearnSkill.ItemTemplateSkillId), level);
-                SkillUtil.setSkill(player, curSkill);
-                var msg = Service.gI().messageSubCommand((byte) 62);
-                msg.writer().writeShort(curSkill.skillId);
-                player.sendMessage(msg);
-                msg.cleanup();
-                PlayerService.gI().sendInfoHpMpMoney(player);
-            } else {
-                curSkill = SkillUtil.createSkill(SkillUtil.getTempSkillSkillByItemID(player.LearnSkill.ItemTemplateSkillId), level);
-                player.BoughtSkill.add((int) player.LearnSkill.ItemTemplateSkillId);
-                SkillUtil.setSkill(player, curSkill);
-                var msg = Service.gI().messageSubCommand((byte) 62);
-                msg.writer().writeShort(curSkill.skillId);
-                player.sendMessage(msg);
-                msg.cleanup();
-                PlayerService.gI().sendInfoHpMpMoney(player);
+            var tpl = ItemService.gI().getTemplate(itemTemplateSkillId);
+            if (tpl == null || tpl.name == null || tpl.name.isEmpty()) {
+                return;
             }
+            String[] subName = tpl.name.split("");
+            byte level = Byte.parseByte(subName[subName.length - 1]);
+            Skill curSkill = SkillUtil.createSkill(SkillUtil.getTempSkillSkillByItemID(itemTemplateSkillId), level);
+            if (curSkill == null) {
+                return;
+            }
+            player.BoughtSkill.add(itemTemplateSkillId);
+            SkillUtil.setSkill(player, curSkill);
+            var msg = Service.gI().messageSubCommand((byte) 62);
+            msg.writer().writeShort(curSkill.skillId);
+            player.sendMessage(msg);
+            msg.cleanup();
+            PlayerService.gI().sendInfoHpMpMoney(player);
         } catch (Exception e) {
             Logger.log(e.toString());
         }

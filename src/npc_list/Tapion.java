@@ -19,7 +19,7 @@ public class Tapion extends Npc {
 
     @Override
     public void openBaseMenu(Player player) {
-        if (canOpenNpc(player) && player.idMark.isBaseMenu()) {
+        if (canOpenNpc(player)) {
             if (mapId == 19) {
                 this.createOtherMenu(player, ConstNpc.BASE_MENU, "Ác quỷ truyền thuyết Hirudegarn\nđã thoát khỏi phong ấn ngàn năm\nHãy giúp tôi chế ngự nó\n(Mở cửa lúc 15h và 22h)", "OK", "Từ chối");
             } else if (mapId == 126) {

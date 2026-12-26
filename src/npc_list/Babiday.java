@@ -60,18 +60,29 @@ public class Babiday extends Npc {
                     case 0 ->
                         NpcService.gI().createTutorial(player, tempId, 4388, ConstNpc.HUONG_DAN_MAP_MA_BU);
                     case 1 -> {
-                        if (!player.itemTime.isUseGTPT) {
-                            if (player.inventory.getGem() < 1) {
-                                Service.gI().sendThongBao(player, "Bạn không có đủ ngọc");
-                                return;
+                        boolean activated = false;
+                        boolean notEnoughGem = false;
+                        synchronized (player.inventory) {
+                            if (!player.itemTime.isUseGTPT) {
+                                if (player.inventory.getGem() < 1) {
+                                    notEnoughGem = true;
+                                } else {
+                                    player.inventory.subGem(1);
+                                    player.itemTime.lastTimeUseGTPT = System.currentTimeMillis();
+                                    player.itemTime.isUseGTPT = true;
+                                    activated = true;
+                                }
                             }
-                            player.inventory.subGem(1);
+                        }
+                        if (notEnoughGem) {
+                            Service.gI().sendThongBao(player, "Bạn không có đủ ngọc");
+                            return;
+                        }
+                        if (activated) {
                             Service.gI().sendMoney(player);
-                            player.itemTime.lastTimeUseGTPT = System.currentTimeMillis();
-                            player.itemTime.isUseGTPT = true;
                             ItemTimeService.gI().sendAllItemTime(player);
                             Service.gI().sendThongBao(player, "Phép thuật đã được giải trừ, sức đánh của bạn đã tăng theo điểm tích lũy");
-                        } else if (player.fightMabu.pointMabu >= player.fightMabu.POINT_MAX && this.mapId != 120) {
+                        } else if (player.fightMabu != null && player.fightMabu.pointMabu >= player.fightMabu.POINT_MAX && this.mapId != 120) {
                             ChangeMapService.gI().changeMap(player, this.map.mapIdNextMabu((short) this.mapId), -1, this.cx, this.cy);
                         } else {
                             ChangeMapService.gI().changeMapBySpaceShip(player, player.gender + 21, 0, -1);

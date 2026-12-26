@@ -74,19 +74,27 @@ public class QuocVuong extends Npc {
                         }
                     }
                     case 1 -> {
-                        if (player.nPoint.limitPower < MAX_LIMIT_CUSTOM) {
-                            if (player.inventory.gold >= OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER) {
-                                if (OpenPowerService.gI().openPowerSpeed(player)) {
-                                    player.inventory.gold -= OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER;
-                                    Service.gI().sendMoney(player);
-                                }
-                            } else {
-                                Service.gI().sendThongBao(player,
-                                        "Bạn không đủ vàng để mở, còn thiếu "
-                                        + Util.numberToMoney((OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER - player.inventory.gold)) + " vàng");
+                        boolean ok = false;
+                        boolean maxReached = false;
+                        long missing = 0L;
+                        synchronized (player.inventory) {
+                            if (player.nPoint.limitPower >= MAX_LIMIT_CUSTOM) {
+                                maxReached = true;
+                            } else if (player.inventory.gold < OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER) {
+                                missing = OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER - player.inventory.gold;
+                            } else if (OpenPowerService.gI().openPowerSpeed(player)) {
+                                player.inventory.gold -= OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER;
+                                ok = true;
                             }
-                        } else {
+                        }
+                        if (maxReached) {
                             Service.gI().sendThongBao(player, "Giới hạn sức mạnh của bạn đã đạt tới mức tối đa hiện tại");
+                        } else if (ok) {
+                            Service.gI().sendMoney(player);
+                        } else if (missing > 0L) {
+                            Service.gI().sendThongBao(player,
+                                    "Bạn không đủ vàng để mở, còn thiếu "
+                                    + Util.numberToMoney(missing) + " vàng");
                         }
                     }
                 }
@@ -96,19 +104,30 @@ public class QuocVuong extends Npc {
                         Service.gI().sendThongBao(player, "Bạn chưa có đệ tử!");
                         return;
                     }
-                    if (player.pet.nPoint.limitPower < MAX_LIMIT_CUSTOM) {
-                        if (player.inventory.gold >= OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER) {
-                            if (OpenPowerService.gI().openPowerSpeed(player.pet)) {
-                                player.inventory.gold -= OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER;
-                                Service.gI().sendMoney(player);
-                            }
-                        } else {
-                            Service.gI().sendThongBao(player,
-                                    "Bạn không đủ vàng để mở, còn thiếu "
-                                    + Util.numberToMoney((OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER - player.inventory.gold)) + " vàng");
+                    boolean ok = false;
+                    boolean maxReached = false;
+                    long missing = 0L;
+                    synchronized (player.inventory) {
+                        if (player.pet == null) {
+                            return;
                         }
-                    } else {
+                        if (player.pet.nPoint.limitPower >= MAX_LIMIT_CUSTOM) {
+                            maxReached = true;
+                        } else if (player.inventory.gold < OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER) {
+                            missing = OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER - player.inventory.gold;
+                        } else if (OpenPowerService.gI().openPowerSpeed(player.pet)) {
+                            player.inventory.gold -= OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER;
+                            ok = true;
+                        }
+                    }
+                    if (maxReached) {
                         Service.gI().sendThongBao(player, "Giới hạn sức mạnh của đệ tử đã đạt tới mức tối đa hiện tại");
+                    } else if (ok) {
+                        Service.gI().sendMoney(player);
+                    } else if (missing > 0L) {
+                        Service.gI().sendThongBao(player,
+                                "Bạn không đủ vàng để mở, còn thiếu "
+                                + Util.numberToMoney(missing) + " vàng");
                     }
                 }
             }

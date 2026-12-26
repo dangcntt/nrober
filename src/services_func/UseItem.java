@@ -185,6 +185,9 @@ public class UseItem {
                                     msg.writer().writeUTF("Bạn chắc muốn mở\n" + player.inventory.itemsBag.get(index).template.name + " ?");
                                     player.sendMessage(msg);
                                 } else if (item.template.type == 22) {
+                                    if (player.zone == null) {
+                                        return;
+                                    }
                                     if (player.zone.items.stream().filter(it -> it != null && it.itemTemplate.type == 22).count() > 2) {
                                         Service.gI().sendThongBaoOK(player, "Mỗi map chỉ đặt được 3 Vệ Tinh");
                                         return;
@@ -209,6 +212,9 @@ public class UseItem {
                     }
                 }
                 case DO_THROW_ITEM -> {
+                    if (player == null || player.zone == null || player.zone.map == null) {
+                        return;
+                    }
                     if (!(player.zone.map.mapId == 21 || player.zone.map.mapId == 22 || player.zone.map.mapId == 23)) {
                         Item item = null;
                         if (index < 0) {
@@ -328,12 +334,38 @@ public class UseItem {
                                 pl.maxTime = 5;
                                 Service.gI().Transport(pl);
                                 break;
-                            case 361:
-                                pl.idGo = (short) Util.nextInt(0, 6);
-                                NgocRongNamecService.gI().menuCheckTeleNamekBall(pl);
-                                InventoryService.gI().subQuantityItemsBag(pl, item, 1);
-                                InventoryService.gI().sendItemBags(pl);
+                            case 361: {
+                                if (pl.zone == null || pl.idMark == null) {
+                                    Service.gI().sendThongBao(pl, "Không thể thực hiện lúc này");
+                                    break;
+                                }
+                                boolean hasItem;
+                                synchronized (pl.inventory) {
+                                    Item liveItem = InventoryService.gI().findItemBag(pl, 361);
+                                    hasItem = liveItem != null && liveItem.quantity >= 1;
+                                }
+                                if (!hasItem) {
+                                    break;
+                                }
+                                boolean opened = false;
+                                try {
+                                    pl.idGo = (short) Util.nextInt(0, 6);
+                                    NgocRongNamecService.gI().menuCheckTeleNamekBall(pl);
+                                    opened = pl.idMark.getIndexMenu() == ConstNpc.CONFIRM_TELE_NAMEC;
+                                } catch (Exception e) {
+                                    Logger.logException(UseItem.class, e);
+                                }
+                                if (opened) {
+                                    synchronized (pl.inventory) {
+                                        Item liveItem = InventoryService.gI().findItemBag(pl, 361);
+                                        if (liveItem != null && liveItem.quantity >= 1) {
+                                            InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
+                                            InventoryService.gI().sendItemBags(pl);
+                                        }
+                                    }
+                                }
                                 break;
+                            }
                             case 892:
                                 InventoryService.gI().itemBagToBody(pl, indexBag);
                                 PetService.Pet2(pl, 882, 883, 884);
@@ -819,6 +851,10 @@ public class UseItem {
                             case 343:
                             case 344:
                             case 345:
+                                if (pl.zone == null) {
+                                    Service.gI().sendThongBao(pl, "Không thể thực hiện lúc này");
+                                    break;
+                                }
                                 if (pl.zone.items.stream().filter(it -> it != null && it.itemTemplate.type == 22).count() < 3) {
                                     Service.gI().dropSatellite(pl, item, pl.zone, pl.location.x, pl.location.y);
                                     InventoryService.gI().subQuantityItemsBag(pl, item, 1);
@@ -882,11 +918,37 @@ public class UseItem {
                             case 1930: //bông tai cấp 4
                                 UseItem.gI().usePorata4(pl);
                                 break;
-                            case 193: //gói 10 viên capsule
-                                openCapsuleUI(pl);
-                                InventoryService.gI().subQuantityItemsBag(pl, item, 1);
-                                InventoryService.gI().sendItemBags(pl);
+                            case 193: { //gói 10 viên capsule
+                                if (pl.zone == null || pl.idMark == null || pl.idNRNM != -1) {
+                                    Service.gI().sendThongBao(pl, pl.idNRNM != -1 ? "Không thể mang ngọc rồng này lên Phi thuyền" : "Không thể thực hiện lúc này");
+                                    break;
+                                }
+                                boolean hasItem;
+                                synchronized (pl.inventory) {
+                                    Item liveItem = InventoryService.gI().findItemBag(pl, 193);
+                                    hasItem = liveItem != null && liveItem.quantity >= 1;
+                                }
+                                if (!hasItem) {
+                                    break;
+                                }
+                                boolean opened = false;
+                                try {
+                                    openCapsuleUI(pl);
+                                    opened = pl.mapCapsule != null && !pl.mapCapsule.isEmpty();
+                                } catch (Exception e) {
+                                    Logger.logException(UseItem.class, e);
+                                }
+                                if (opened) {
+                                    synchronized (pl.inventory) {
+                                        Item liveItem = InventoryService.gI().findItemBag(pl, 193);
+                                        if (liveItem != null && liveItem.quantity >= 1) {
+                                            InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
+                                            InventoryService.gI().sendItemBags(pl);
+                                        }
+                                    }
+                                }
                                 break;
+                            }
                             case 194: //capsule đặc biệt
                                 openCapsuleUI(pl);
                                 break;
@@ -975,7 +1037,7 @@ public class UseItem {
                                 if (pl.mabuEgg == null) {
                                     MabuEgg.createMabuEgg(pl);
                                     InventoryService.gI().subQuantityItemsBag(pl, item, 1);
-                                    if (pl.zone.map.mapId == (21 + pl.gender)) {
+                                    if (pl.zone != null && pl.zone.map != null && pl.zone.map.mapId == (21 + pl.gender)) {
                                         if (pl.mabuEgg != null) {
                                             pl.mabuEgg.sendMabuEgg();
                                         }
@@ -989,33 +1051,45 @@ public class UseItem {
                                 break;
                             case 1758: {
                                 Player player = pl;
-                                if (player.pet != null) {
-                                    InventoryService.gI().subQuantityItemsBag(pl, item, 1);
-                                    if (player.pet.playerSkill.skills.get(1).skillId != -1) {
-                                        player.pet.openSkill2();
-                                    } else {
+                                synchronized (pl.inventory) {
+                                    Item liveBook = InventoryService.gI().findItemBag(pl, 1758);
+                                    if (liveBook == null || liveBook.quantity < 1) {
+                                        return;
+                                    }
+                                    if (player.pet == null) {
+                                        Service.gI().sendThongBao(player, "Ngươi làm gì có đệ tử?");
+                                        return;
+                                    }
+                                    if (player.pet.playerSkill == null || player.pet.playerSkill.skills == null
+                                            || player.pet.playerSkill.skills.size() <= 1
+                                            || player.pet.playerSkill.skills.get(1).skillId == -1) {
                                         Service.gI().sendThongBao(player, "Ít nhất đệ tử ngươi phải có chiêu 2 chứ!");
                                         return;
                                     }
-                                } else {
-                                    Service.gI().sendThongBao(player, "Ngươi làm gì có đệ tử?");
-                                    return;
+                                    player.pet.openSkill2();
+                                    InventoryService.gI().subQuantityItemsBag(pl, liveBook, 1);
                                 }
                             }
                             break;
                             case 1759: {
                                 Player player = pl;
-                                if (player.pet != null) {
-                                    InventoryService.gI().subQuantityItemsBag(pl, item, 1);
-                                    if (player.pet.playerSkill.skills.get(2).skillId != -1) {
-                                        player.pet.openSkill3();
-                                    } else {
+                                synchronized (pl.inventory) {
+                                    Item liveBook = InventoryService.gI().findItemBag(pl, 1759);
+                                    if (liveBook == null || liveBook.quantity < 1) {
+                                        return;
+                                    }
+                                    if (player.pet == null) {
+                                        Service.gI().sendThongBao(player, "Ngươi làm gì có đệ tử?");
+                                        return;
+                                    }
+                                    if (player.pet.playerSkill == null || player.pet.playerSkill.skills == null
+                                            || player.pet.playerSkill.skills.size() <= 2
+                                            || player.pet.playerSkill.skills.get(2).skillId == -1) {
                                         Service.gI().sendThongBao(player, "Ít nhất đệ tử ngươi phải có chiêu 3 chứ!");
                                         return;
                                     }
-                                } else {
-                                    Service.gI().sendThongBao(player, "Ngươi làm gì có đệ tử?");
-                                    return;
+                                    player.pet.openSkill3();
+                                    InventoryService.gI().subQuantityItemsBag(pl, liveBook, 1);
                                 }
                             }
                             break;
@@ -1027,17 +1101,23 @@ public class UseItem {
                                 break;
                             case 1760: {
                                 Player player = pl;
-                                if (player.pet != null) {
-                                    InventoryService.gI().subQuantityItemsBag(pl, item, 1);
-                                    if (player.pet.playerSkill.skills.get(3).skillId != -1) {
-                                        player.pet.openSkill4();
-                                    } else {
+                                synchronized (pl.inventory) {
+                                    Item liveBook = InventoryService.gI().findItemBag(pl, 1760);
+                                    if (liveBook == null || liveBook.quantity < 1) {
+                                        return;
+                                    }
+                                    if (player.pet == null) {
+                                        Service.gI().sendThongBao(player, "Ngươi làm gì có đệ tử?");
+                                        return;
+                                    }
+                                    if (player.pet.playerSkill == null || player.pet.playerSkill.skills == null
+                                            || player.pet.playerSkill.skills.size() <= 3
+                                            || player.pet.playerSkill.skills.get(3).skillId == -1) {
                                         Service.gI().sendThongBao(player, "Ít nhất đệ tử ngươi phải có chiêu 4 chứ!");
                                         return;
                                     }
-                                } else {
-                                    Service.gI().sendThongBao(player, "Ngươi làm gì có đệ tử?");
-                                    return;
+                                    player.pet.openSkill4();
+                                    InventoryService.gI().subQuantityItemsBag(pl, liveBook, 1);
                                 }
                             }
                             break;
@@ -1053,138 +1133,173 @@ public class UseItem {
     }
 
     public void openRuongGo(Player player) {
-        BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.GO_DAU_TRE, 1);
-        BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.GO_DAU_TRE1, 1);
-        BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.GO_DAU_TRE2, 1);
-        Item ruongGo = InventoryService.gI().findItemBag(player, 570);
-        if (ruongGo != null) {
+        if (player == null || player.inventory == null) {
+            return;
+        }
+        synchronized (player.inventory) {
+            Item ruongGo = InventoryService.gI().findItemBag(player, 570);
+            if (ruongGo == null || ruongGo.quantity < 1) {
+                Service.gI().sendThongBao(player, "Bạn không có Rương Gỗ!");
+                return;
+            }
             int level = InventoryService.gI().getParam(player, 72, 570);
             int requiredSlots = calculateRequiredEmptySlots(level);
             if (InventoryService.gI().getCountEmptyBag(player) < requiredSlots) {
                 Service.gI().sendThongBao(player, "Cần ít nhất " + (requiredSlots - InventoryService.gI().getCountEmptyBag(player)) + " ô trống trong hành trang");
-            } else {
-                player.itemsWoodChest.clear();
-                if (level == 0) {
-                    InventoryService.gI().subQuantityItemsBag(player, ruongGo, 1);
-                    InventoryService.gI().sendItemBags(player);
-                    Item item = ItemService.gI().createNewItem((short) 190);
-                    item.quantity = 1;
-                    InventoryService.gI().addItemBag(player, item);
-                    InventoryService.gI().sendItemBags(player);
-
-                    Service.gI().sendThongBao(player, "reward");
+                return;
+            }
+            player.itemsWoodChest.clear();
+            if (level == 0) {
+                Item item = ItemService.gI().createNewItem((short) 190);
+                item.quantity = 1;
+                if (!InventoryService.gI().addItemBag(player, item)) {
+                    Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống!");
                     return;
                 }
-                int baseGoldAmount = 100 * level;
-                int randomFactor = Util.nextInt(-15, 15);
-                int goldAmount = baseGoldAmount + (baseGoldAmount * randomFactor / 100);
-
-                Item itemGold = ItemService.gI().createNewItem((short) 190);
-                itemGold.quantity = goldAmount * 1000;
-                player.itemsWoodChest.add(itemGold);
-                if (level >= 9) {
-                    int quantity = 100 + (level - 9) * 20;
-                    Item item77 = ItemService.gI().createNewItem((short) 77);
-                    item77.quantity = quantity;
-                    player.itemsWoodChest.add(item77);
-                }
-
-                // Phần thưởng đồ tại rương
-                int clothesCount = 1;
-                if (level >= 5 && level <= 8) {
-                    clothesCount = 2;  // Nếu cấp độ từ 5 đến 8, thưởng 2 món đồ
-                } else if (level >= 10 && level <= 12) {
-                    clothesCount = 3;  // Nếu cấp độ từ 10 đến 12, thưởng 3 món đồ
-                }
-
-                // Tạo đồ thưởng (clothes) và thêm vào phần thưởng
-                for (int i = 0; i < clothesCount; i++) {
-                    int randItemId = randClothes(level);  // Lấy ID ngẫu nhiên của món đồ
-                    Item rewardItem = ItemService.gI().createNewItem((short) randItemId);
-                    List<Item.ItemOption> ops = ItemService.gI().getListOptionItemShop((short) randItemId);
-                    if (ops != null && !ops.isEmpty()) {
-                        rewardItem.itemOptions.addAll(ops);  // Thêm thuộc tính item
-                    }
-                    rewardItem.quantity = 1;  // Số lượng món đồ là 1
-                    player.itemsWoodChest.add(rewardItem);  // Thêm món đồ vào phần thưởng
-                }
-
-                // Phần thưởng item ngẫu nhiên (từ rewardItems)
-                int[] rewardItems = {17, 18, 19, 20, 380, 381, 382, 383, 384, 385, 1229};
-                int rewardCount = 2;  // Số lượng item mặc định
-
-                // Thay đổi số lượng phần thưởng tùy theo cấp độ
-                if (level >= 5 && level <= 8) {
-                    rewardCount = 3;  // Nếu cấp độ từ 5 đến 8, thưởng 3 item ngẫu nhiên
-                } else if (level >= 10 && level <= 12) {
-                    rewardCount = 4;  // Nếu cấp độ từ 10 đến 12, thưởng 4 item ngẫu nhiên
-                }
-
-                // Thêm item ngẫu nhiên vào phần thưởng
-                Set<Integer> selectedItems = new HashSet<>();
-                while (selectedItems.size() < rewardCount) {
-                    int randItemId = rewardItems[Util.nextInt(0, rewardItems.length - 1)];
-                    if (!selectedItems.contains(randItemId)) {
-                        selectedItems.add(randItemId);
-                        Item rewardItem = ItemService.gI().createNewItem((short) randItemId);
-                        rewardItem.quantity = Util.nextInt(1, level);  // Số lượng item phụ thuộc vào cấp độ
-                        player.itemsWoodChest.add(rewardItem);  // Thêm item vào phần thưởng
-                    }
-                }
-
-                // Phần thưởng sao pha lê (nâng cấp)
-                int saoPhaLeCount = (level > 9) ? 2 : 1;  // Nếu cấp độ > 9, thêm 2 sao phá lệ
-                for (int i = 0; i < saoPhaLeCount; i++) {
-                    int rand = Util.nextInt(0, 6);
-                    Item level1 = ItemService.gI().createNewItem((short) (441 + rand));
-                    level1.itemOptions.add(new Item.ItemOption(95 + rand, (rand == 3 || rand == 4) ? 3 : 5));
-                    level1.quantity = Util.nextInt(1, 3);  // Số lượng sao phá lệ
-                    player.itemsWoodChest.add(level1);  // Thêm sao phá lệ vào phần thưởng
-                }
-                int dncCount = (level > 9) ? 2 : 1;
-                for (int i = 0; i < dncCount; i++) {
-                    int rand = Util.nextInt(0, 4);
-                    Item dnc = ItemService.gI().createNewItem((short) (220 + rand));
-                    dnc.itemOptions.add(new Item.ItemOption(71 - rand, 0));
-                    dnc.quantity = Util.nextInt(1, level * 2);  // Số lượng đá nâng cấp phụ thuộc vào cấp độ
-                    player.itemsWoodChest.add(dnc);  // Thêm đá nâng cấp vào phần thưởng            
-                }
-
-                // Trừ 1 rương gỗ
                 InventoryService.gI().subQuantityItemsBag(player, ruongGo, 1);
+                BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.GO_DAU_TRE, 1);
+                BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.GO_DAU_TRE1, 1);
+                BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.GO_DAU_TRE2, 1);
                 InventoryService.gI().sendItemBags(player);
 
-                // Thêm các phần thưởng vào hành trang
-                for (Item it : player.itemsWoodChest) {
-                    InventoryService.gI().addItemBag(player, it);
-                }
-                InventoryService.gI().sendItemBags(player);
+                Service.gI().sendThongBao(player, "reward");
+                return;
+            }
+            int baseGoldAmount = 100 * level;
+            int randomFactor = Util.nextInt(-15, 15);
+            int goldAmount = baseGoldAmount + (baseGoldAmount * randomFactor / 100);
 
-                // Cập nhật chỉ số rương gỗ
-                player.indexWoodChest = player.itemsWoodChest.size() - 1;
-                int i = player.indexWoodChest;
-                if (i < 0) {
-                    return;
-                }
-                Item itemWoodChest = player.itemsWoodChest.get(i);
-                player.indexWoodChest--;
-                String info = "|1|" + itemWoodChest.template.name;
-                if (itemWoodChest.quantity > 1) {
-                    info += " (x" + itemWoodChest.quantity + ")";
-                }
+            Item itemGold = ItemService.gI().createNewItem((short) 190);
+            itemGold.quantity = goldAmount * 1000;
+            player.itemsWoodChest.add(itemGold);
+            if (level >= 9) {
+                int quantity = 100 + (level - 9) * 20;
+                Item item77 = ItemService.gI().createNewItem((short) 77);
+                item77.quantity = quantity;
+                player.itemsWoodChest.add(item77);
+            }
 
-                String info2 = "\n|2|";
-                if (!itemWoodChest.itemOptions.isEmpty()) {
-                    for (Item.ItemOption io : itemWoodChest.itemOptions) {
-                        if (io.optionTemplate.id != 102 && io.optionTemplate.id != 73) {
-                            info2 += io.getOptionString() + "\n";
+            // Phần thưởng đồ tại rương
+            int clothesCount = 1;
+            if (level >= 5 && level <= 8) {
+                clothesCount = 2;  // Nếu cấp độ từ 5 đến 8, thưởng 2 món đồ
+            } else if (level >= 10 && level <= 12) {
+                clothesCount = 3;  // Nếu cấp độ từ 10 đến 12, thưởng 3 món đồ
+            }
+
+            // Tạo đồ thưởng (clothes) và thêm vào phần thưởng
+            for (int i = 0; i < clothesCount; i++) {
+                int randItemId = randClothes(level);  // Lấy ID ngẫu nhiên của món đồ
+                Item rewardItem = ItemService.gI().createNewItem((short) randItemId);
+                List<Item.ItemOption> ops = ItemService.gI().getListOptionItemShop((short) randItemId);
+                if (ops != null && !ops.isEmpty()) {
+                    for (Item.ItemOption op : ops) {
+                        if (op != null && op.optionTemplate != null) {
+                            rewardItem.itemOptions.add(new Item.ItemOption(op.optionTemplate.id, op.param));
                         }
                     }
                 }
-                info = (info2.length() > "\n|2|".length() ? (info + info2).trim() : info.trim()) + "\n|0|" + itemWoodChest.template.description;
-                NpcService.gI().createMenuConMeo(player, ConstNpc.RUONG_GO, -1, "Bạn nhận được\n"
-                        + info.trim(), "OK" + (i > 0 ? " [" + i + "]" : ""));
+                rewardItem.quantity = 1;  // Số lượng món đồ là 1
+                player.itemsWoodChest.add(rewardItem);  // Thêm món đồ vào phần thưởng
             }
+
+            // Phần thưởng item ngẫu nhiên (từ rewardItems)
+            int[] rewardItems = {17, 18, 19, 20, 380, 381, 382, 383, 384, 385, 1229};
+            int rewardCount = 2;  // Số lượng item mặc định
+
+            // Thay đổi số lượng phần thưởng tùy theo cấp độ
+            if (level >= 5 && level <= 8) {
+                rewardCount = 3;  // Nếu cấp độ từ 5 đến 8, thưởng 3 item ngẫu nhiên
+            } else if (level >= 10 && level <= 12) {
+                rewardCount = 4;  // Nếu cấp độ từ 10 đến 12, thưởng 4 item ngẫu nhiên
+            }
+
+            // Thêm item ngẫu nhiên vào phần thưởng
+            Set<Integer> selectedItems = new HashSet<>();
+            while (selectedItems.size() < rewardCount) {
+                int randItemId = rewardItems[Util.nextInt(0, rewardItems.length - 1)];
+                if (!selectedItems.contains(randItemId)) {
+                    selectedItems.add(randItemId);
+                    Item rewardItem = ItemService.gI().createNewItem((short) randItemId);
+                    rewardItem.quantity = Util.nextInt(1, level);  // Số lượng item phụ thuộc vào cấp độ
+                    player.itemsWoodChest.add(rewardItem);  // Thêm item vào phần thưởng
+                }
+            }
+
+            // Phần thưởng sao pha lê (nâng cấp)
+            int saoPhaLeCount = (level > 9) ? 2 : 1;  // Nếu cấp độ > 9, thêm 2 sao phá lệ
+            for (int i = 0; i < saoPhaLeCount; i++) {
+                int rand = Util.nextInt(0, 6);
+                Item level1 = ItemService.gI().createNewItem((short) (441 + rand));
+                level1.itemOptions.add(new Item.ItemOption(95 + rand, (rand == 3 || rand == 4) ? 3 : 5));
+                level1.quantity = Util.nextInt(1, 3);  // Số lượng sao phá lệ
+                player.itemsWoodChest.add(level1);  // Thêm sao phá lệ vào phần thưởng
+            }
+            int dncCount = (level > 9) ? 2 : 1;
+            for (int i = 0; i < dncCount; i++) {
+                int rand = Util.nextInt(0, 4);
+                Item dnc = ItemService.gI().createNewItem((short) (220 + rand));
+                dnc.itemOptions.add(new Item.ItemOption(71 - rand, 0));
+                dnc.quantity = Util.nextInt(1, level * 2);  // Số lượng đá nâng cấp phụ thuộc vào cấp độ
+                player.itemsWoodChest.add(dnc);  // Thêm đá nâng cấp vào phần thưởng
+            }
+
+            // Snapshot hành trang để rollback nếu addItemBag thất bại giữa chừng
+            List<Item> bag = player.inventory.itemsBag;
+            int n = bag.size();
+            Item[] snapshotRefs = new Item[n];
+            int[] snapshotQty = new int[n];
+            for (int s = 0; s < n; s++) {
+                Item slot = bag.get(s);
+                snapshotRefs[s] = slot;
+                snapshotQty[s] = slot != null ? slot.quantity : 0;
+            }
+            for (Item it : player.itemsWoodChest) {
+                if (!InventoryService.gI().addItemBag(player, it)) {
+                    for (int s = 0; s < n; s++) {
+                        Item prev = snapshotRefs[s];
+                        if (prev != null) {
+                            prev.quantity = snapshotQty[s];
+                        }
+                        bag.set(s, prev);
+                    }
+                    player.itemsWoodChest.clear();
+                    Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống để mở rương gỗ!");
+                    return;
+                }
+            }
+
+            // Chỉ trừ rương gỗ và cộng badge sau khi thêm phần thưởng thành công
+            InventoryService.gI().subQuantityItemsBag(player, ruongGo, 1);
+            BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.GO_DAU_TRE, 1);
+            BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.GO_DAU_TRE1, 1);
+            BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.GO_DAU_TRE2, 1);
+            InventoryService.gI().sendItemBags(player);
+
+            // Cập nhật chỉ số rương gỗ
+            player.indexWoodChest = player.itemsWoodChest.size() - 1;
+            int i = player.indexWoodChest;
+            if (i < 0) {
+                return;
+            }
+            Item itemWoodChest = player.itemsWoodChest.get(i);
+            player.indexWoodChest--;
+            String info = "|1|" + itemWoodChest.template.name;
+            if (itemWoodChest.quantity > 1) {
+                info += " (x" + itemWoodChest.quantity + ")";
+            }
+
+            String info2 = "\n|2|";
+            if (!itemWoodChest.itemOptions.isEmpty()) {
+                for (Item.ItemOption io : itemWoodChest.itemOptions) {
+                    if (io.optionTemplate.id != 102 && io.optionTemplate.id != 73) {
+                        info2 += io.getOptionString() + "\n";
+                    }
+                }
+            }
+            info = (info2.length() > "\n|2|".length() ? (info + info2).trim() : info.trim()) + "\n|0|" + itemWoodChest.template.description;
+            NpcService.gI().createMenuConMeo(player, ConstNpc.RUONG_GO, -1, "Bạn nhận được\n"
+                        + info.trim(), "OK" + (i > 0 ? " [" + i + "]" : ""));
         }
     }
 
@@ -1495,54 +1610,56 @@ public class UseItem {
     }
 
     private void PhaoBong(Player pl, Item item) {
-        Item removeItem = InventoryService.gI().findItemBag(pl, 1575);
-        if (removeItem == null || removeItem.quantity < 1) {
-            Service.gI().sendThongBao(pl, "Bạn không có pháo bông để đốt!");
+        if (pl == null || pl.inventory == null) {
             return;
         }
-        InventoryService.gI().subQuantityItemsBag(pl, removeItem, 1);
-        BadgesTaskService.updateCountBagesTask(pl, ConstTaskBadges.XSMAX, 1);
-        int[][] gold = {{5000, 20000}};
-        pl.inventory.gold += Util.nextInt(gold[0][0], gold[0][1]);
-        if (pl.inventory.gold > Inventory.LIMIT_GOLD) {
-            pl.inventory.gold = Inventory.LIMIT_GOLD;
+        synchronized (pl.inventory) {
+            Item removeItem = InventoryService.gI().findItemBag(pl, 1575);
+            if (removeItem == null || removeItem.quantity < 1) {
+                Service.gI().sendThongBao(pl, "Bạn không có pháo bông để đốt!");
+                return;
+            }
+            InventoryService.gI().subQuantityItemsBag(pl, removeItem, 1);
+            BadgesTaskService.updateCountBagesTask(pl, ConstTaskBadges.XSMAX, 1);
+            int[][] gold = {{5000, 20000}};
+            long addGold = Math.max(0L, Math.min(Inventory.LIMIT_GOLD - pl.inventory.gold, Util.nextInt(gold[0][0], gold[0][1])));
+            pl.inventory.gold += addGold;
+            pl.point_sukien += 1;
+            Manager.isTopSukienChanged = true;
+            InventoryService.gI().sendItemBags(pl);
         }
         Service.gI().LogicEffect(pl, 62, 1, -1, 1, 1, 15000);
         Service.gI().LogicEffect(pl, 63, 1, -1, 1, 1, 5000);
         Service.gI().LogicEffect(pl, 64, 1, -1, 1, 1, 5000);
         Service.gI().LogicEffect(pl, 65, 1, -1, 1, 1, 5000);
-
-        pl.point_sukien += 1;
-        Manager.isTopSukienChanged = true;
-
         PlayerService.gI().sendInfoHpMpMoney(pl);
-        InventoryService.gI().sendItemBags(pl);
         Service.gI().sendThongBao(pl, "Đốt Pháo bông rực rỡ (+1 điểm Đua Top)!");
     }
 
     private void PhaoBongVip(Player pl, Item item) {
-        Item removeItem = InventoryService.gI().findItemBag(pl, 1576);
-        if (removeItem == null || removeItem.quantity < 1) {
-            Service.gI().sendThongBao(pl, "Bạn không có pháo bông VIP để đốt!");
+        if (pl == null || pl.inventory == null) {
             return;
         }
-        InventoryService.gI().subQuantityItemsBag(pl, removeItem, 1);
-        BadgesTaskService.updateCountBagesTask(pl, ConstTaskBadges.XSMAX, 1);
-        int[][] gold = {{500000, 2000000}};
-        pl.inventory.gold += Util.nextInt(gold[0][0], gold[0][1]);
-        if (pl.inventory.gold > Inventory.LIMIT_GOLD) {
-            pl.inventory.gold = Inventory.LIMIT_GOLD;
+        synchronized (pl.inventory) {
+            Item removeItem = InventoryService.gI().findItemBag(pl, 1576);
+            if (removeItem == null || removeItem.quantity < 1) {
+                Service.gI().sendThongBao(pl, "Bạn không có pháo bông VIP để đốt!");
+                return;
+            }
+            InventoryService.gI().subQuantityItemsBag(pl, removeItem, 1);
+            BadgesTaskService.updateCountBagesTask(pl, ConstTaskBadges.XSMAX, 1);
+            int[][] gold = {{500000, 2000000}};
+            long addGold = Math.max(0L, Math.min(Inventory.LIMIT_GOLD - pl.inventory.gold, Util.nextInt(gold[0][0], gold[0][1])));
+            pl.inventory.gold += addGold;
+            pl.point_sukien += 3;
+            Manager.isTopSukienChanged = true;
+            InventoryService.gI().sendItemBags(pl);
         }
         Service.gI().LogicEffect(pl, 62, 1, -1, 1, 1, 15000);
         Service.gI().LogicEffect(pl, 63, 1, -1, 1, 1, 5000);
         Service.gI().LogicEffect(pl, 64, 1, -1, 1, 1, 5000);
         Service.gI().LogicEffect(pl, 65, 1, -1, 1, 1, 5000);
-
-        pl.point_sukien += 3;
-        Manager.isTopSukienChanged = true;
-
         PlayerService.gI().sendInfoHpMpMoney(pl);
-        InventoryService.gI().sendItemBags(pl);
         Service.gI().sendThongBao(pl, "Đốt Pháo bông VIP rực rỡ (+3 điểm Đua Top)!");
     }
 
@@ -1662,35 +1779,42 @@ public class UseItem {
             Service.gI().sendThongBao(player, "Sự kiện Vu Lan / Thức ăn Thần hiện đang tạm đóng!");
             return;
         }
-        if (InventoryService.gI().getCountEmptyBag(player) >= 1 || InventoryService.gI().findItemBag(player, 1805) != null) {
+        if (player == null || player.inventory == null || item == null || item.template == null) {
+            return;
+        }
+        Item newItem;
+        synchronized (player.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(player) < 1 && InventoryService.gI().findItemBag(player, 1805) == null) {
+                Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống!");
+                return;
+            }
             Item itemUsed = InventoryService.gI().findItemBag(player, item.template.id);
-
             if (itemUsed == null || itemUsed.quantity < 1) {
                 Service.gI().sendThongBao(player, "Bạn không có vật phẩm cần dùng!");
                 return;
             }
-
             int id = itemUsed.template.id;
             if ((id == 1798 || id == 1799 || id == 1800 || id == 1801 || id == 1802) && itemUsed.quantity >= 99) {
-
+                newItem = ItemService.gI().createNewItem((short) 1805);
+                if (newItem == null || newItem.template == null) {
+                    Service.gI().sendThongBao(player, "Không thể tạo vật phẩm thưởng!");
+                    return;
+                }
+                if (!InventoryService.gI().addItemBag(player, newItem)) {
+                    Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống!");
+                    return;
+                }
                 InventoryService.gI().subQuantityItemsBag(player, itemUsed, 99);
-
-                Item newItem = ItemService.gI().createNewItem((short) 1805);
-                InventoryService.gI().addItemBag(player, newItem);
                 player.point_sukien += 2;
                 Manager.isTopSukienChanged = true;
-
-                Service.gI().sendThongBao(player, "Bạn đã nhận được 1 " + newItem.template.name + " (+2 điểm Đua Top)!");
+                InventoryService.gI().sendItemBags(player);
             } else {
                 Service.gI().sendThongBao(player, "Số lượng vật phẩm không đủ hoặc không đúng loại!");
                 return;
             }
-
-            PlayerService.gI().sendInfoHpMpMoney(player);
-            InventoryService.gI().sendItemBags(player);
-        } else {
-            Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống!");
         }
+        PlayerService.gI().sendInfoHpMpMoney(player);
+        Service.gI().sendThongBao(player, "Bạn đã nhận được 1 " + newItem.template.name + " (+2 điểm Đua Top)!");
     }
 
     private void openCSKB(Player pl, Item item) {
@@ -1739,188 +1863,173 @@ public class UseItem {
     }
 
     private void useItemTime(Player pl, Item item) {
-        switch (item.template.id) {
-            case 379: // máy dò capsule
-                pl.itemTime.lastTimeUseMayDo = System.currentTimeMillis();
-                pl.itemTime.isUseMayDo = true;
-                break;
-            case 1635: // co bon la
-                pl.itemTime.lastTimeUseCoBonLa = System.currentTimeMillis();
-                pl.itemTime.isUseCoBonLa = true;
-                break;
-            case 1614: // nuoc mia 1
-                if (pl.itemTime.isUseNuocMia2 || pl.itemTime.isUseNuocMia3) {
-                    Service.gI().sendThongBao(pl, "Chỉ có thể sự dụng cùng lúc 1 vật phẩm bổ trợ cùng loại");
-                    return;
-                }
-                pl.itemTime.lastTimeUseNuocMia1 = System.currentTimeMillis();
-                pl.itemTime.isUseNuocMia1 = true;
-                Service.gI().point(pl);
-                break;
-            case 1615: // nuoc mia 1
-                if (pl.itemTime.isUseNuocMia1 || pl.itemTime.isUseNuocMia3) {
-                    Service.gI().sendThongBao(pl, "Chỉ có thể sự dụng cùng lúc 1 vật phẩm bổ trợ cùng loại");
-                    return;
-                }
-                pl.itemTime.lastTimeUseNuocMia2 = System.currentTimeMillis();
-                pl.itemTime.isUseNuocMia2 = true;
-                Service.gI().point(pl);
-                break;
-            case 1616: // nuoc mia 1
-                if (pl.itemTime.isUseNuocMia1 || pl.itemTime.isUseNuocMia2) {
-                    Service.gI().sendThongBao(pl, "Chỉ có thể sự dụng cùng lúc 1 vật phẩm bổ trợ cùng loại");
-                    return;
-                }
-                pl.itemTime.lastTimeUseNuocMia3 = System.currentTimeMillis();
-                pl.itemTime.isUseNuocMia3 = true;
-                Service.gI().point(pl);
-                break;
-            case 381: // cuồng nộ
-                if (pl.itemTime.isUseCuongNo2) {
-                    Service.gI().sendThongBao(pl, "Chỉ có thể sự dụng cùng lúc 1 vật phẩm bổ trợ cùng loại");
-                    return;
-                }
-                pl.itemTime.lastTimeCuongNo = System.currentTimeMillis();
-                pl.itemTime.isUseCuongNo = true;
-                Service.gI().point(pl);
-                break;
-            case 382: //bổ huyết
-                if (pl.itemTime.isUseBoHuyet2) {
-                    Service.gI().sendThongBao(pl, "Chỉ có thể sự dụng cùng lúc 1 vật phẩm bổ trợ cùng loại");
-                    return;
-                }
-                pl.itemTime.lastTimeBoHuyet = System.currentTimeMillis();
-                pl.itemTime.isUseBoHuyet = true;
-                Service.gI().point(pl);
-                break;
-            case 383: //bổ khí
-                if (pl.itemTime.isUseBoKhi2) {
-                    Service.gI().sendThongBao(pl, "Chỉ có thể sự dụng cùng lúc 1 vật phẩm bổ trợ cùng loại");
-                    return;
-                }
-                pl.itemTime.lastTimeBoKhi = System.currentTimeMillis();
-                pl.itemTime.isUseBoKhi = true;
-                Service.gI().point(pl);
-                break;
-            case 384: //giáp xên
-                if (pl.itemTime.isUseGiapXen2) {
-                    Service.gI().sendThongBao(pl, "Chỉ có thể sự dụng cùng lúc 1 vật phẩm bổ trợ cùng loại");
-                    return;
-                }
-                pl.itemTime.lastTimeGiapXen = System.currentTimeMillis();
-                pl.itemTime.isUseGiapXen = true;
-                Service.gI().point(pl);
-                break;
-            case 385: // ẩn danh
-                pl.itemTime.lastTimeAnDanh = System.currentTimeMillis();
-                pl.itemTime.isUseAnDanh = true;
-                break;
-            case 764: // Khau trang
-                pl.itemTime.lastTimeKhauTrang = System.currentTimeMillis();
-                pl.itemTime.isUseKhauTrang = true;
-                break;
-            case 1150: // cuồng nộ 2
-                if (pl.itemTime.isUseCuongNo) {
-                    Service.gI().sendThongBao(pl, "Chỉ có thể sự dụng cùng lúc 1 vật phẩm bổ trợ cùng loại");
-                    return;
-                }
-                pl.itemTime.lastTimeCuongNo2 = System.currentTimeMillis();
-                pl.itemTime.isUseCuongNo2 = true;
-                Service.gI().point(pl);
-                break;
-
-            case 1151: // bổ khí 2
-                if (pl.itemTime.isUseBoKhi) {
-                    Service.gI().sendThongBao(pl, "Chỉ có thể sự dụng cùng lúc 1 vật phẩm bổ trợ cùng loại");
-                    return;
-                }
-                pl.itemTime.lastTimeBoKhi2 = System.currentTimeMillis();
-                pl.itemTime.isUseBoKhi2 = true;
-                Service.gI().point(pl);
-                break;
-
-            case 1152: // bổ huyết 2
-                if (pl.itemTime.isUseBoHuyet) {
-                    Service.gI().sendThongBao(pl, "Chỉ có thể sự dụng cùng lúc 1 vật phẩm bổ trợ cùng loại");
-                    return;
-                }
-                pl.itemTime.lastTimeBoHuyet2 = System.currentTimeMillis();
-                pl.itemTime.isUseBoHuyet2 = true;
-                Service.gI().point(pl);
-                break;
-
-            case 1153: // giáp xên 2
-                if (pl.itemTime.isUseGiapXen) {
-                    Service.gI().sendThongBao(pl, "Chỉ có thể sự dụng cùng lúc 1 vật phẩm bổ trợ cùng loại");
-                    return;
-                }
-                pl.itemTime.lastTimeGiapXen2 = System.currentTimeMillis();
-                pl.itemTime.isUseGiapXen2 = true;
-                Service.gI().point(pl);
-                break;
-
-            case 1154: // an danh
-                pl.itemTime.lastTimeAnDanh2 = System.currentTimeMillis();
-                pl.itemTime.isUseAnDanh2 = true;
-                break;
-
-            case 638: //Commeson
-                pl.itemTime.lastTimeUseCMS = System.currentTimeMillis();
-                pl.itemTime.isUseCMS = true;
-                break;
-            case 1233: //Nồi cơm điện
-                pl.itemTime.lastTimeUseNCD = System.currentTimeMillis();
-                pl.itemTime.isUseNCD = true;
-                break;
-            case 579:
-            case 1045: // Đuôi khỉ
-                pl.itemTime.lastTimeUseDK = System.currentTimeMillis();
-                pl.itemTime.isUseDK = true;
-                break;
-            case 663: //bánh pudding
-            case 664: //xúc xíc
-            case 665: //kem dâu
-            case 666: //mì ly
-            case 667: //sushi
-                pl.itemTime.lastTimeEatMeal = System.currentTimeMillis();
-                pl.itemTime.isEatMeal = true;
-                ItemTimeService.gI().removeItemTime(pl, pl.itemTime.iconMeal);
-                pl.itemTime.iconMeal = item.template.iconID;
-                break;
-            case 880:
-            case 881:
-            case 882:
-                pl.itemTime.lastTimeEatMeal2 = System.currentTimeMillis();
-                pl.itemTime.isEatMeal2 = true;
-                ItemTimeService.gI().removeItemTime(pl, pl.itemTime.iconMeal2);
-                pl.itemTime.iconMeal2 = item.template.iconID;
-                break;
-
-            case 1532: //máy dò đồ
-                pl.itemTime.lastTimeUseKhoBauX2 = System.currentTimeMillis();
-                pl.itemTime.isUseKhoBauX2 = true;
-
-//            case 2109: //máy dò đồ
-//                pl.itemTime.lastTimeUseMayDo2 = System.currentTimeMillis();
-//                pl.itemTime.isUseMayDo2 = true;
-                break;
-            case 1628: //máy dò đồ
-                long currentTime = System.currentTimeMillis();
-
-                // +++
-                if (pl.itemTime.isUseBuaSanta) {
-                    pl.itemTime.lastTimeBuaSanta += 1_800_000; // 30p
-                } else {
-                    pl.itemTime.lastTimeBuaSanta = currentTime;
-                    pl.itemTime.isUseBuaSanta = true;
-                }
-                break;
-
+        if (pl == null || pl.inventory == null || pl.itemTime == null || item == null || item.template == null) {
+            return;
+        }
+        synchronized (pl.inventory) {
+            Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+            if (liveItem == null || liveItem.quantity < 1) {
+                return;
+            }
+            switch (liveItem.template.id) {
+                case 379: // máy dò capsule
+                    pl.itemTime.lastTimeUseMayDo = System.currentTimeMillis();
+                    pl.itemTime.isUseMayDo = true;
+                    break;
+                case 1635: // co bon la
+                    pl.itemTime.lastTimeUseCoBonLa = System.currentTimeMillis();
+                    pl.itemTime.isUseCoBonLa = true;
+                    break;
+                case 1614: // nuoc mia 1
+                    if (pl.itemTime.isUseNuocMia2 || pl.itemTime.isUseNuocMia3) {
+                        Service.gI().sendThongBao(pl, "Chỉ có thể sự dụng cùng lúc 1 vật phẩm bổ trợ cùng loại");
+                        return;
+                    }
+                    pl.itemTime.lastTimeUseNuocMia1 = System.currentTimeMillis();
+                    pl.itemTime.isUseNuocMia1 = true;
+                    break;
+                case 1615: // nuoc mia 1
+                    if (pl.itemTime.isUseNuocMia1 || pl.itemTime.isUseNuocMia3) {
+                        Service.gI().sendThongBao(pl, "Chỉ có thể sự dụng cùng lúc 1 vật phẩm bổ trợ cùng loại");
+                        return;
+                    }
+                    pl.itemTime.lastTimeUseNuocMia2 = System.currentTimeMillis();
+                    pl.itemTime.isUseNuocMia2 = true;
+                    break;
+                case 1616: // nuoc mia 1
+                    if (pl.itemTime.isUseNuocMia1 || pl.itemTime.isUseNuocMia2) {
+                        Service.gI().sendThongBao(pl, "Chỉ có thể sự dụng cùng lúc 1 vật phẩm bổ trợ cùng loại");
+                        return;
+                    }
+                    pl.itemTime.lastTimeUseNuocMia3 = System.currentTimeMillis();
+                    pl.itemTime.isUseNuocMia3 = true;
+                    break;
+                case 381: // cuồng nộ
+                    if (pl.itemTime.isUseCuongNo2) {
+                        Service.gI().sendThongBao(pl, "Chỉ có thể sự dụng cùng lúc 1 vật phẩm bổ trợ cùng loại");
+                        return;
+                    }
+                    pl.itemTime.lastTimeCuongNo = System.currentTimeMillis();
+                    pl.itemTime.isUseCuongNo = true;
+                    break;
+                case 382: //bổ huyết
+                    if (pl.itemTime.isUseBoHuyet2) {
+                        Service.gI().sendThongBao(pl, "Chỉ có thể sự dụng cùng lúc 1 vật phẩm bổ trợ cùng loại");
+                        return;
+                    }
+                    pl.itemTime.lastTimeBoHuyet = System.currentTimeMillis();
+                    pl.itemTime.isUseBoHuyet = true;
+                    break;
+                case 383: //bổ khí
+                    if (pl.itemTime.isUseBoKhi2) {
+                        Service.gI().sendThongBao(pl, "Chỉ có thể sự dụng cùng lúc 1 vật phẩm bổ trợ cùng loại");
+                        return;
+                    }
+                    pl.itemTime.lastTimeBoKhi = System.currentTimeMillis();
+                    pl.itemTime.isUseBoKhi = true;
+                    break;
+                case 384: //giáp xên
+                    if (pl.itemTime.isUseGiapXen2) {
+                        Service.gI().sendThongBao(pl, "Chỉ có thể sự dụng cùng lúc 1 vật phẩm bổ trợ cùng loại");
+                        return;
+                    }
+                    pl.itemTime.lastTimeGiapXen = System.currentTimeMillis();
+                    pl.itemTime.isUseGiapXen = true;
+                    break;
+                case 385: // ẩn danh
+                    pl.itemTime.lastTimeAnDanh = System.currentTimeMillis();
+                    pl.itemTime.isUseAnDanh = true;
+                    break;
+                case 764: // Khau trang
+                    pl.itemTime.lastTimeKhauTrang = System.currentTimeMillis();
+                    pl.itemTime.isUseKhauTrang = true;
+                    break;
+                case 1150: // cuồng nộ 2
+                    if (pl.itemTime.isUseCuongNo) {
+                        Service.gI().sendThongBao(pl, "Chỉ có thể sự dụng cùng lúc 1 vật phẩm bổ trợ cùng loại");
+                        return;
+                    }
+                    pl.itemTime.lastTimeCuongNo2 = System.currentTimeMillis();
+                    pl.itemTime.isUseCuongNo2 = true;
+                    break;
+                case 1151: // bổ khí 2
+                    if (pl.itemTime.isUseBoKhi) {
+                        Service.gI().sendThongBao(pl, "Chỉ có thể sự dụng cùng lúc 1 vật phẩm bổ trợ cùng loại");
+                        return;
+                    }
+                    pl.itemTime.lastTimeBoKhi2 = System.currentTimeMillis();
+                    pl.itemTime.isUseBoKhi2 = true;
+                    break;
+                case 1152: // bổ huyết 2
+                    if (pl.itemTime.isUseBoHuyet) {
+                        Service.gI().sendThongBao(pl, "Chỉ có thể sự dụng cùng lúc 1 vật phẩm bổ trợ cùng loại");
+                        return;
+                    }
+                    pl.itemTime.lastTimeBoHuyet2 = System.currentTimeMillis();
+                    pl.itemTime.isUseBoHuyet2 = true;
+                    break;
+                case 1153: // giáp xên 2
+                    if (pl.itemTime.isUseGiapXen) {
+                        Service.gI().sendThongBao(pl, "Chỉ có thể sự dụng cùng lúc 1 vật phẩm bổ trợ cùng loại");
+                        return;
+                    }
+                    pl.itemTime.lastTimeGiapXen2 = System.currentTimeMillis();
+                    pl.itemTime.isUseGiapXen2 = true;
+                    break;
+                case 1154: // an danh
+                    pl.itemTime.lastTimeAnDanh2 = System.currentTimeMillis();
+                    pl.itemTime.isUseAnDanh2 = true;
+                    break;
+                case 638: //Commeson
+                    pl.itemTime.lastTimeUseCMS = System.currentTimeMillis();
+                    pl.itemTime.isUseCMS = true;
+                    break;
+                case 1233: //Nồi cơm điện
+                    pl.itemTime.lastTimeUseNCD = System.currentTimeMillis();
+                    pl.itemTime.isUseNCD = true;
+                    break;
+                case 579:
+                case 1045: // Đuôi khỉ
+                    pl.itemTime.lastTimeUseDK = System.currentTimeMillis();
+                    pl.itemTime.isUseDK = true;
+                    break;
+                case 663: //bánh pudding
+                case 664: //xúc xíc
+                case 665: //kem dâu
+                case 666: //mì ly
+                case 667: //sushi
+                    pl.itemTime.lastTimeEatMeal = System.currentTimeMillis();
+                    pl.itemTime.isEatMeal = true;
+                    ItemTimeService.gI().removeItemTime(pl, pl.itemTime.iconMeal);
+                    pl.itemTime.iconMeal = liveItem.template.iconID;
+                    break;
+                case 880:
+                case 881:
+                case 882:
+                    pl.itemTime.lastTimeEatMeal2 = System.currentTimeMillis();
+                    pl.itemTime.isEatMeal2 = true;
+                    ItemTimeService.gI().removeItemTime(pl, pl.itemTime.iconMeal2);
+                    pl.itemTime.iconMeal2 = liveItem.template.iconID;
+                    break;
+                case 1532: //máy dò đồ
+                    pl.itemTime.lastTimeUseKhoBauX2 = System.currentTimeMillis();
+                    pl.itemTime.isUseKhoBauX2 = true;
+                    break;
+                case 1628: //máy dò đồ
+                    long currentTime = System.currentTimeMillis();
+                    if (pl.itemTime.isUseBuaSanta) {
+                        pl.itemTime.lastTimeBuaSanta += 1_800_000; // 30p
+                    } else {
+                        pl.itemTime.lastTimeBuaSanta = currentTime;
+                        pl.itemTime.isUseBuaSanta = true;
+                    }
+                    break;
+            }
+            InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
+            InventoryService.gI().sendItemBags(pl);
         }
         Service.gI().point(pl);
         ItemTimeService.gI().sendAllItemTime(pl);
-        InventoryService.gI().subQuantityItemsBag(pl, item, 1);
-        InventoryService.gI().sendItemBags(pl);
     }
 
     private void controllerCallRongThan(Player pl, Item item) {
@@ -1943,47 +2052,75 @@ public class UseItem {
     }
 
     private void learnSkill(Player pl, Item item) {
+        if (pl == null || pl.inventory == null || item == null || item.template == null) {
+            return;
+        }
         Message msg;
         try {
-            if (item.template.gender == pl.gender || item.template.gender == 3) {
-                String[] subName = item.template.name.split("");
-                byte level = Byte.parseByte(subName[subName.length - 1]);
-                Skill curSkill = SkillUtil.getSkillByItemID(pl, item.template.id);
-                if (curSkill.point == 7) {
-                    Service.gI().sendThongBao(pl, "Kỹ năng đã đạt tối đa!");
-                } else {
-                    if (curSkill.point == 0) {
-                        if (level == 1) {//Hoc skill moi
-                            curSkill = SkillUtil.createSkill(SkillUtil.getTempSkillSkillByItemID(item.template.id), level);
-                            SkillUtil.setSkill(pl, curSkill);
-                            InventoryService.gI().subQuantityItemsBag(pl, item, 1);
-                            msg = Service.gI().messageSubCommand((byte) 23);
-                            msg.writer().writeShort(curSkill.skillId);
-                            pl.sendMessage(msg);
-                            msg.cleanup();
-                        } else { // neu chua hoc ma hoc lv cao
-                            Skill skillNeed = SkillUtil.createSkill(SkillUtil.getTempSkillSkillByItemID(item.template.id), level);
-                            Service.gI().sendThongBao(pl, "Vui lòng học " + skillNeed.template.name + " cấp " + skillNeed.point + " trước!");
-                        }
-                    } else {
-                        if (curSkill.point + 1 == level) {
-                            curSkill = SkillUtil.createSkill(SkillUtil.getTempSkillSkillByItemID(item.template.id), level);
-                            pl.BoughtSkill.add((int) item.template.id);
-                            //System.out.println(curSkill.template.name + " - " + curSkill.point);
-                            SkillUtil.setSkill(pl, curSkill);
-                            InventoryService.gI().subQuantityItemsBag(pl, item, 1);
-                            msg = Service.gI().messageSubCommand((byte) 62);
-                            msg.writer().writeShort(curSkill.skillId);
-                            pl.sendMessage(msg);
-                            msg.cleanup();
-                        } else {
-                            Service.gI().sendThongBao(pl, "Vui lòng học " + curSkill.template.name + " cấp " + (curSkill.point + 1) + " trước!");
-                        }
-                    }
-                    InventoryService.gI().sendItemBags(pl);
+            synchronized (pl.inventory) {
+                Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+                if (liveItem == null || liveItem.quantity < 1 || liveItem.template == null) {
+                    return;
                 }
-            } else {
-                Service.gI().sendThongBao(pl, "Không thể thực hiện");
+                if (liveItem.template.gender == pl.gender || liveItem.template.gender == 3) {
+                    String[] subName = liveItem.template.name.split("");
+                    byte level = Byte.parseByte(subName[subName.length - 1]);
+                    Skill curSkill = SkillUtil.getSkillByItemID(pl, liveItem.template.id);
+                    if (curSkill == null) {
+                        Service.gI().sendThongBao(pl, "Không thể thực hiện");
+                        return;
+                    }
+                    if (curSkill.point == 7) {
+                        Service.gI().sendThongBao(pl, "Kỹ năng đã đạt tối đa!");
+                    } else {
+                        if (curSkill.point == 0) {
+                            if (level == 1) {//Hoc skill moi
+                                Skill newSkill = SkillUtil.createSkill(SkillUtil.getTempSkillSkillByItemID(liveItem.template.id), level);
+                                if (newSkill == null) {
+                                    Service.gI().sendThongBao(pl, "Không thể thực hiện");
+                                    return;
+                                }
+                                curSkill = newSkill;
+                                SkillUtil.setSkill(pl, curSkill);
+                                InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
+                                msg = Service.gI().messageSubCommand((byte) 23);
+                                msg.writer().writeShort(curSkill.skillId);
+                                pl.sendMessage(msg);
+                                msg.cleanup();
+                            } else { // neu chua hoc ma hoc lv cao
+                                Skill skillNeed = SkillUtil.createSkill(SkillUtil.getTempSkillSkillByItemID(liveItem.template.id), level);
+                                if (skillNeed == null || skillNeed.template == null) {
+                                    Service.gI().sendThongBao(pl, "Không thể thực hiện");
+                                    return;
+                                }
+                                Service.gI().sendThongBao(pl, "Vui lòng học " + skillNeed.template.name + " cấp " + skillNeed.point + " trước!");
+                            }
+                        } else {
+                            if (curSkill.point + 1 == level) {
+                                Skill newSkill = SkillUtil.createSkill(SkillUtil.getTempSkillSkillByItemID(liveItem.template.id), level);
+                                if (newSkill == null) {
+                                    Service.gI().sendThongBao(pl, "Không thể thực hiện");
+                                    return;
+                                }
+                                curSkill = newSkill;
+                                pl.BoughtSkill.add((int) liveItem.template.id);
+                                //System.out.println(curSkill.template.name + " - " + curSkill.point);
+                                SkillUtil.setSkill(pl, curSkill);
+                                InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
+                                msg = Service.gI().messageSubCommand((byte) 62);
+                                msg.writer().writeShort(curSkill.skillId);
+                                pl.sendMessage(msg);
+                                msg.cleanup();
+                            } else {
+                                String curName = curSkill.template != null ? curSkill.template.name : "kỹ năng";
+                                Service.gI().sendThongBao(pl, "Vui lòng học " + curName + " cấp " + (curSkill.point + 1) + " trước!");
+                            }
+                        }
+                        InventoryService.gI().sendItemBags(pl);
+                    }
+                } else {
+                    Service.gI().sendThongBao(pl, "Không thể thực hiện");
+                }
             }
         } catch (Exception e) {
             Logger.logException(UseItem.class, e);
@@ -2048,13 +2185,19 @@ public class UseItem {
     }
 
     public void useBinhOxyMaGioi(Player pl, Item item) {
-        if (item == null || item.quantity < 1) {
+        if (pl == null || pl.inventory == null || item == null || item.template == null) {
             return;
         }
-        InventoryService.gI().subQuantityItemsBag(pl, item, 1);
-        InventoryService.gI().sendItemBags(pl);
-        pl.oxyLevel = 100;
-        pl.oxyBuffUntil = System.currentTimeMillis() + 300_000L;
+        synchronized (pl.inventory) {
+            Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+            if (liveItem == null || liveItem.quantity < 1) {
+                return;
+            }
+            InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
+            pl.oxyLevel = 100;
+            pl.oxyBuffUntil = System.currentTimeMillis() + 300_000L;
+            InventoryService.gI().sendItemBags(pl);
+        }
         Service.gI().sendThongBao(pl, "Đã dùng Bình Oxy Ma Giới — miễn nhiễm mất Oxy trong 5 phút!");
     }
 
@@ -2583,10 +2726,17 @@ public class UseItem {
     }
 
     public void OpenHopQuaGGTSUPERDayVip(Player player, int itemUseId) {
-        if (InventoryService.gI().getCountEmptyBag(player) >= 1) {
+        if (player == null || player.inventory == null) {
+            return;
+        }
+        Item newItem;
+        synchronized (player.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+                Service.gI().sendThongBao(player, "Yêu cầu có ít nhất 1 ô trống trong hành trang.");
+                return;
+            }
             Item itemUsed = InventoryService.gI().findItemBag(player, itemUseId);
-
-            if (itemUsed == null) {
+            if (itemUsed == null || itemUsed.quantity < 1) {
                 Service.gI().sendThongBao(player, "Bạn không có vật phẩm cần sử dụng.");
                 return;
             }
@@ -2595,7 +2745,7 @@ public class UseItem {
             int randomIndex = Util.nextInt(0, itemIds.length - 1);
             short randomItemId = (short) itemIds[randomIndex];
 
-            Item newItem = ItemService.gI().createNewItem(randomItemId);
+            newItem = ItemService.gI().createNewItem(randomItemId);
             if (newItem == null || newItem.template == null) {
                 Service.gI().sendThongBao(player, "Không thể tạo vật phẩm thưởng.");
                 return;
@@ -2660,20 +2810,23 @@ public class UseItem {
             }
             InventoryService.gI().subQuantityItemsBag(player, itemUsed, 1);
             InventoryService.gI().sendItemBags(player);
-
-            Service.gI().sendThongBao(player,
-                    "Bạn đã nhận được " + newItem.template.name + "!");
-        } else {
-            Service.gI().sendThongBao(player,
-                    "Yêu cầu có ít nhất 1 ô trống trong hành trang.");
         }
+        Service.gI().sendThongBao(player,
+                "Bạn đã nhận được " + newItem.template.name + "!");
     }
 
     public void OpenHopQuaGGTXENODayVip(Player player, int itemUseId) {
-        if (InventoryService.gI().getCountEmptyBag(player) >= 1) {
+        if (player == null || player.inventory == null) {
+            return;
+        }
+        Item newItem;
+        synchronized (player.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+                Service.gI().sendThongBao(player, "Yêu cầu có ít nhất 1 ô trống trong hành trang.");
+                return;
+            }
             Item itemUsed = InventoryService.gI().findItemBag(player, itemUseId);
-
-            if (itemUsed == null) {
+            if (itemUsed == null || itemUsed.quantity < 1) {
                 Service.gI().sendThongBao(player, "Bạn không có vật phẩm cần sử dụng.");
                 return;
             }
@@ -2682,7 +2835,7 @@ public class UseItem {
             int randomIndex = Util.nextInt(0, itemIds.length - 1);
             short randomItemId = (short) itemIds[randomIndex];
 
-            Item newItem = ItemService.gI().createNewItem(randomItemId);
+            newItem = ItemService.gI().createNewItem(randomItemId);
             if (newItem == null || newItem.template == null) {
                 Service.gI().sendThongBao(player, "Không thể tạo vật phẩm thưởng.");
                 return;
@@ -2747,20 +2900,23 @@ public class UseItem {
             }
             InventoryService.gI().subQuantityItemsBag(player, itemUsed, 1);
             InventoryService.gI().sendItemBags(player);
-
-            Service.gI().sendThongBao(player,
-                    "Bạn đã nhận được " + newItem.template.name + "!");
-        } else {
-            Service.gI().sendThongBao(player,
-                    "Yêu cầu có ít nhất 1 ô trống trong hành trang.");
         }
+        Service.gI().sendThongBao(player,
+                "Bạn đã nhận được " + newItem.template.name + "!");
     }
 
     public void OpenHopQuaVGTCCDayVip(Player player, int itemUseId) {
-        if (InventoryService.gI().getCountEmptyBag(player) >= 1) {
+        if (player == null || player.inventory == null) {
+            return;
+        }
+        Item newItem;
+        synchronized (player.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+                Service.gI().sendThongBao(player, "Yêu cầu có ít nhất 1 ô trống trong hành trang.");
+                return;
+            }
             Item itemUsed = InventoryService.gI().findItemBag(player, itemUseId);
-
-            if (itemUsed == null) {
+            if (itemUsed == null || itemUsed.quantity < 1) {
                 Service.gI().sendThongBao(player, "Bạn không có vật phẩm cần sử dụng.");
                 return;
             }
@@ -2769,7 +2925,7 @@ public class UseItem {
             int randomIndex = Util.nextInt(0, itemIds.length - 1);
             short randomItemId = (short) itemIds[randomIndex];
 
-            Item newItem = ItemService.gI().createNewItem(randomItemId);
+            newItem = ItemService.gI().createNewItem(randomItemId);
             if (newItem == null || newItem.template == null) {
                 Service.gI().sendThongBao(player, "Không thể tạo vật phẩm thưởng.");
                 return;
@@ -2828,20 +2984,23 @@ public class UseItem {
             }
             InventoryService.gI().subQuantityItemsBag(player, itemUsed, 1);
             InventoryService.gI().sendItemBags(player);
-
-            Service.gI().sendThongBao(player,
-                    "Bạn đã nhận được " + newItem.template.name + "!");
-        } else {
-            Service.gI().sendThongBao(player,
-                    "Yêu cầu có ít nhất 1 ô trống trong hành trang.");
         }
+        Service.gI().sendThongBao(player,
+                "Bạn đã nhận được " + newItem.template.name + "!");
     }
 
     public void OpenCapsulecaitrangVIP(Player player, int itemUseId) {
-        if (InventoryService.gI().getCountEmptyBag(player) >= 1) {
+        if (player == null || player.inventory == null) {
+            return;
+        }
+        Item newItem;
+        synchronized (player.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+                Service.gI().sendThongBao(player, "Yêu cầu có ít nhất 1 ô trống trong hành trang.");
+                return;
+            }
             Item itemUsed = InventoryService.gI().findItemBag(player, itemUseId);
-
-            if (itemUsed == null) {
+            if (itemUsed == null || itemUsed.quantity < 1) {
                 Service.gI().sendThongBao(player, "Bạn không có vật phẩm cần sử dụng.");
                 return;
             }
@@ -2850,7 +3009,7 @@ public class UseItem {
             int randomIndex = Util.nextInt(0, itemIds.length - 1);
             short randomItemId = (short) itemIds[randomIndex];
 
-            Item newItem = ItemService.gI().createNewItem(randomItemId);
+            newItem = ItemService.gI().createNewItem(randomItemId);
             if (newItem == null || newItem.template == null) {
                 Service.gI().sendThongBao(player, "Không thể tạo vật phẩm thưởng.");
                 return;
@@ -2926,28 +3085,29 @@ public class UseItem {
             }
             InventoryService.gI().subQuantityItemsBag(player, itemUsed, 1);
             InventoryService.gI().sendItemBags(player);
-
-            Service.gI().sendThongBao(player,
-                    "Bạn đã nhận được " + newItem.template.name + "!");
-
-            ChatGlobalService.gI().ThongBaoRoiDo(player,
-                    player.name + " vừa mở được " + newItem.template.name + " vĩnh viễn!");
-        } else {
-            Service.gI().sendThongBao(player,
-                    "Yêu cầu có ít nhất 1 ô trống trong hành trang.");
         }
+        Service.gI().sendThongBao(player,
+                "Bạn đã nhận được " + newItem.template.name + "!");
+        ChatGlobalService.gI().ThongBaoRoiDo(player,
+                player.name + " vừa mở được " + newItem.template.name + " vĩnh viễn!");
     }
 
     public void OpenHopQuaNgoiSaoTinhTu(Player player, int itemUseId) {
-        if (InventoryService.gI().getCountEmptyBag(player) >= 1) {
+        if (player == null || player.inventory == null) {
+            return;
+        }
+        Item newItem;
+        short randomItemId;
+        synchronized (player.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+                Service.gI().sendThongBao(player, "Yêu cầu có ít nhất 1 ô trống trong hành trang.");
+                return;
+            }
             Item itemUsed = InventoryService.gI().findItemBag(player, itemUseId);
-
-            if (itemUsed == null) {
+            if (itemUsed == null || itemUsed.quantity < 1) {
                 Service.gI().sendThongBao(player, "Bạn không có vật phẩm cần sử dụng.");
                 return;
             }
-
-            short randomItemId;
 
             if (Util.nextInt(1, 100) <= 10) {
                 randomItemId = 1901; // 10% ra viên 1901
@@ -2956,7 +3116,7 @@ public class UseItem {
                 randomItemId = (short) itemIds[Util.nextInt(0, itemIds.length - 1)];
             }
 
-            Item newItem = ItemService.gI().createNewItem(randomItemId);
+            newItem = ItemService.gI().createNewItem(randomItemId);
             if (newItem == null || newItem.template == null) {
                 Service.gI().sendThongBao(player, "Không thể tạo vật phẩm thưởng.");
                 return;
@@ -3055,34 +3215,38 @@ public class UseItem {
             player.point_sukien1 += 2;
             server.Manager.isTopSukien1Changed = true;
             InventoryService.gI().sendItemBags(player);
+        }
 
-            Service.gI().sendThongBao(player,
-                    "Bạn đã nhận được " + newItem.template.name + "!");
+        Service.gI().sendThongBao(player,
+                "Bạn đã nhận được " + newItem.template.name + "!");
 
-            boolean NoHSD = false;
-            for (Item.ItemOption opt : newItem.itemOptions) {
-                if (opt.optionTemplate != null && (opt.optionTemplate.id == 93 || opt.optionTemplate.id == 30)) {
-                    NoHSD = true;
-                    break;
-                }
+        boolean NoHSD = false;
+        for (Item.ItemOption opt : newItem.itemOptions) {
+            if (opt.optionTemplate != null && (opt.optionTemplate.id == 93 || opt.optionTemplate.id == 30)) {
+                NoHSD = true;
+                break;
             }
-            // Chỉ thông báo toàn server khi không có option 93/30 và không phải capsule tiêu hao 1901
-            if (!NoHSD && randomItemId != 1901) {
-                ChatGlobalService.gI().ThongBaoRoiDo(player,
-                        player.name + " vừa mở được "
-                        + newItem.template.name + " vĩnh viễn!");
-            }
-        } else {
-            Service.gI().sendThongBao(player,
-                    "Yêu cầu có ít nhất 1 ô trống trong hành trang.");
+        }
+        // Chỉ thông báo toàn server khi không có option 93/30 và không phải capsule tiêu hao 1901
+        if (!NoHSD && randomItemId != 1901) {
+            ChatGlobalService.gI().ThongBaoRoiDo(player,
+                    player.name + " vừa mở được "
+                    + newItem.template.name + " vĩnh viễn!");
         }
     }
 
     public void OpenRuongSPLVIP(Player player, int itemUseId) {
-        if (InventoryService.gI().getCountEmptyBag(player) >= 1) {
+        if (player == null || player.inventory == null) {
+            return;
+        }
+        Item newItem;
+        synchronized (player.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+                Service.gI().sendThongBao(player, "Yêu cầu có ít nhất 1 ô trống trong hành trang.");
+                return;
+            }
             Item itemUsed = InventoryService.gI().findItemBag(player, itemUseId);
-
-            if (itemUsed == null) {
+            if (itemUsed == null || itemUsed.quantity < 1) {
                 Service.gI().sendThongBao(player, "Bạn không có vật phẩm cần sử dụng.");
                 return;
             }
@@ -3091,7 +3255,7 @@ public class UseItem {
             int randomIndex = Util.nextInt(0, itemIds.length - 1);
             short randomItemId = (short) itemIds[randomIndex];
 
-            Item newItem = ItemService.gI().createNewItem(randomItemId);
+            newItem = ItemService.gI().createNewItem(randomItemId);
             if (newItem == null || newItem.template == null) {
                 Service.gI().sendThongBao(player, "Không thể tạo vật phẩm thưởng.");
                 return;
@@ -3134,20 +3298,23 @@ public class UseItem {
             }
             InventoryService.gI().subQuantityItemsBag(player, itemUsed, 1);
             InventoryService.gI().sendItemBags(player);
-
-            Service.gI().sendThongBao(player,
-                    "Bạn đã nhận được " + newItem.template.name + "!");
-        } else {
-            Service.gI().sendThongBao(player,
-                    "Yêu cầu có ít nhất 1 ô trống trong hành trang.");
         }
+        Service.gI().sendThongBao(player,
+                "Bạn đã nhận được " + newItem.template.name + "!");
     }
 
     public void OpenRuongMTS(Player player, int itemUseId) {
-        if (InventoryService.gI().getCountEmptyBag(player) >= 1) {
+        if (player == null || player.inventory == null) {
+            return;
+        }
+        Item newItem;
+        synchronized (player.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+                Service.gI().sendThongBao(player, "Yêu cầu có ít nhất 1 ô trống trong hành trang.");
+                return;
+            }
             Item itemUsed = InventoryService.gI().findItemBag(player, itemUseId);
-
-            if (itemUsed == null) {
+            if (itemUsed == null || itemUsed.quantity < 1) {
                 Service.gI().sendThongBao(player, "Bạn không có vật phẩm cần sử dụng.");
                 return;
             }
@@ -3155,7 +3322,7 @@ public class UseItem {
             int[] itemIds = {1066, 1067, 1068, 1069, 1070};
             short randomItemId = (short) itemIds[Util.nextInt(0, itemIds.length - 1)];
 
-            Item newItem = ItemService.gI().createNewItem(randomItemId);
+            newItem = ItemService.gI().createNewItem(randomItemId);
             if (newItem == null || newItem.template == null) {
                 Service.gI().sendThongBao(player, "Không thể tạo vật phẩm thưởng.");
                 return;
@@ -3167,20 +3334,23 @@ public class UseItem {
             }
             InventoryService.gI().subQuantityItemsBag(player, itemUsed, 1);
             InventoryService.gI().sendItemBags(player);
-
-            Service.gI().sendThongBao(player,
-                    "Bạn đã nhận được " + newItem.template.name + "!");
-        } else {
-            Service.gI().sendThongBao(player,
-                    "Yêu cầu có ít nhất 1 ô trống trong hành trang.");
         }
+        Service.gI().sendThongBao(player,
+                "Bạn đã nhận được " + newItem.template.name + "!");
     }
 
     public void OpenHopThienSu(Player player, int itemUseId) {
-        if (InventoryService.gI().getCountEmptyBag(player) >= 1) {
+        if (player == null || player.inventory == null) {
+            return;
+        }
+        Item newItem;
+        synchronized (player.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+                Service.gI().sendThongBao(player, "Yêu cầu có ít nhất 1 ô trống trong hành trang.");
+                return;
+            }
             Item itemUsed = InventoryService.gI().findItemBag(player, itemUseId);
-
-            if (itemUsed == null) {
+            if (itemUsed == null || itemUsed.quantity < 1) {
                 Service.gI().sendThongBao(player, "Bạn không có vật phẩm cần sử dụng.");
                 return;
             }
@@ -3188,7 +3358,7 @@ public class UseItem {
             int[] itemIds = {1071, 1072, 1073, 1074, 1075, 1076, 1077, 1078, 1079, 1080, 1081, 1082, 1083, 1084, 1085, 1086};
             short randomItemId = (short) itemIds[Util.nextInt(0, itemIds.length - 1)];
 
-            Item newItem = ItemService.gI().createNewItem(randomItemId);
+            newItem = ItemService.gI().createNewItem(randomItemId);
             if (newItem == null || newItem.template == null) {
                 Service.gI().sendThongBao(player, "Không thể tạo vật phẩm thưởng.");
                 return;
@@ -3200,13 +3370,9 @@ public class UseItem {
             }
             InventoryService.gI().subQuantityItemsBag(player, itemUsed, 1);
             InventoryService.gI().sendItemBags(player);
-
-            Service.gI().sendThongBao(player,
-                    "Bạn đã nhận được " + newItem.template.name + "!");
-        } else {
-            Service.gI().sendThongBao(player,
-                    "Yêu cầu có ít nhất 1 ô trống trong hành trang.");
         }
+        Service.gI().sendThongBao(player,
+                "Bạn đã nhận được " + newItem.template.name + "!");
     }
 
     private void ItemManhGiay(Player pl, Item item) {
@@ -3222,234 +3388,310 @@ public class UseItem {
     }
 
     private void XuongCho(Player pl, Item item) {
+        if (pl == null || pl.zone == null || pl.zone.map == null || pl.inventory == null || item == null || item.template == null) {
+            return;
+        }
+        if (pl.isDie()) {
+            return;
+        }
+        synchronized (pl.inventory) {
+            Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+            if (liveItem == null || liveItem.quantity < 1) {
+                Service.gI().sendThongBao(pl, "Bạn không có Xương chó!");
+                return;
+            }
+            if (InventoryService.gI().getCountEmptyBag(pl) <= 0) {
+                Service.gI().sendThongBao(pl, "Hành trang không đủ chỗ trống.");
+                return;
+            }
+        }
         List<Player> bosses = pl.zone.getBosses();
-        boolean checkSoi = false;
+        Boss soihecQuyn = null;
+        boolean alreadyFull = false;
 
         synchronized (bosses) {
             for (Player bossPlayer : bosses) {
-                if (bossPlayer.id == BossID.SOI_HEC_QUYN1 && !pl.isDie()) {
-                    checkSoi = true;
+                if (bossPlayer != null && bossPlayer.id == BossID.SOI_HEC_QUYN1 && !pl.isDie()) {
+                    Boss candidate = (Boss) bossPlayer;
+                    if (((SoiHecQuyn) candidate).KiemTraNhatXuong()) {
+                        alreadyFull = true;
+                        continue;
+                    }
+                    soihecQuyn = candidate;
+                    ((SoiHecQuyn) soihecQuyn).NhatXuong();
+                    break;
                 }
             }
         }
 
-        if (!checkSoi) {
-            Service.gI().sendThongBao(pl, "Không tìm thấy Sói hẹc quyn");
+        if (soihecQuyn == null) {
+            Service.gI().sendThongBao(pl, alreadyFull ? "Sói đã no rồi" : "Không tìm thấy Sói hẹc quyn");
             return;
         }
 
-        synchronized (bosses) {
-            for (Player bossPlayer : bosses) {
-                if (bossPlayer.id == BossID.SOI_HEC_QUYN1) {
-                    Boss soihecQuyn = (Boss) bossPlayer;
-                    if (soihecQuyn != null) {
-                        if (InventoryService.gI().getCountEmptyBag(pl) <= 0) {
-                            Service.gI().sendThongBao(pl, "Hành trang không đủ chỗ trống.");
-                            return;
-                        }
-                        if (((SoiHecQuyn) soihecQuyn).KiemTraNhatXuong()) {
-                            Service.gI().sendThongBao(pl, "Sói đã no rồi");
-                            continue;
-                        } else {
-                            ((SoiHecQuyn) soihecQuyn).NhatXuong();
-                            Service.gI().chat(soihecQuyn, "Ê, Cục xương ngon quá");
-                        }
-
-                        ItemMap itemMap = null;
-                        int x = pl.location.x;
-                        if (x < 0 || x >= pl.zone.map.mapWidth) {
-                            return;
-                        }
-                        int y = pl.zone.map.yPhysicInTop(x, pl.location.y - 24);
-                        itemMap = new ItemMap(pl.zone, 460, 1, x, y, pl.id);
-                        BadgesTaskService.updateCountBagesTask(pl, ConstTaskBadges.KE_THAO_TUNG_SOI, 1);
-                        itemMap.isPickedUp = true;
-                        itemMap.createTime -= 23000;
-                        if (itemMap != null) {
-                            Service.gI().dropItemMap(pl.zone, itemMap);
-                        }
-
-                        synchronized (pl.inventory) {
-                            InventoryService.gI().subQuantityItemsBag(pl, item, 1);
-
-                            if (Util.nextInt(4) < 3) { // 75% cơ hội
-                                int rand = Util.nextInt(0, 6); // Random từ 0 đến 6
-                                short idItem = (short) (rand + 441); // Item 441 + rand
-                                Item it = ItemService.gI().createNewItem(idItem);
-                                it.itemOptions.add(new Item.ItemOption(95 + rand, (rand == 3 || rand == 4) ? 3 : 5));
-
-                                if (InventoryService.gI().addItemBag(pl, it)) {
-                                    Service.gI().sendThongBao(pl, "Bạn vừa nhận được " + it.template.name);
-                                } else {
-                                    Service.gI().sendThongBao(pl, "Hành trang không đủ chỗ trống.");
-                                }
-                            } else {
-                                short idItem = 459; // Item 459
-                                Item it = ItemService.gI().createNewItem(idItem);
-                                it.itemOptions.add(new Item.ItemOption(112, 80));
-                                it.itemOptions.add(new Item.ItemOption(93, 90));
-                                it.itemOptions.add(new Item.ItemOption(20, Util.nextInt(10000)));
-                                if (InventoryService.gI().addItemBag(pl, it)) {
-                                    Service.gI().sendThongBao(pl, "Bạn vừa nhận được " + it.template.name);
-                                } else {
-                                    Service.gI().sendThongBao(pl, "Hành trang không đủ chỗ trống.");
-                                }
-                            }
-                            InventoryService.gI().sendItemBags(pl);
-                        }
-
-                        final ItemMap itemMapFinal = itemMap;
-                        final Boss soiFinal = soihecQuyn;
-                        USEITEM_SCHED.schedule(() -> {
-                            try {
-                                ItemMapService.gI().removeItemMapAndSendClient(itemMapFinal);
-                                ((SoiHecQuyn) soiFinal).leaveMapNew();
-                            } catch (Exception e) {
-                                e.printStackTrace();
-                            }
-                        }, 5000, java.util.concurrent.TimeUnit.MILLISECONDS);
-                    }
-
-                }
+        Item reward;
+        synchronized (pl.inventory) {
+            Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+            if (liveItem == null || liveItem.quantity < 1) {
+                Service.gI().sendThongBao(pl, "Bạn không có Xương chó!");
+                return;
             }
-
+            if (InventoryService.gI().getCountEmptyBag(pl) <= 0) {
+                Service.gI().sendThongBao(pl, "Hành trang không đủ chỗ trống.");
+                return;
+            }
+            if (Util.nextInt(4) < 3) { // 75% cơ hội
+                int rand = Util.nextInt(0, 6); // Random từ 0 đến 6
+                short idItem = (short) (rand + 441); // Item 441 + rand
+                reward = ItemService.gI().createNewItem(idItem);
+                if (reward == null || reward.template == null) {
+                    Service.gI().sendThongBao(pl, "Không thể tạo vật phẩm thưởng.");
+                    return;
+                }
+                reward.itemOptions.add(new Item.ItemOption(95 + rand, (rand == 3 || rand == 4) ? 3 : 5));
+            } else {
+                short idItem = 459; // Item 459
+                reward = ItemService.gI().createNewItem(idItem);
+                if (reward == null || reward.template == null) {
+                    Service.gI().sendThongBao(pl, "Không thể tạo vật phẩm thưởng.");
+                    return;
+                }
+                reward.itemOptions.add(new Item.ItemOption(112, 80));
+                reward.itemOptions.add(new Item.ItemOption(93, 90));
+                reward.itemOptions.add(new Item.ItemOption(20, Util.nextInt(10000)));
+            }
+            if (!InventoryService.gI().addItemBag(pl, reward)) {
+                Service.gI().sendThongBao(pl, "Hành trang không đủ chỗ trống.");
+                return;
+            }
+            InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
             InventoryService.gI().sendItemBags(pl);
         }
 
+        Service.gI().sendThongBao(pl, "Bạn vừa nhận được " + reward.template.name);
+        Service.gI().chat(soihecQuyn, "Ê, Cục xương ngon quá");
+        BadgesTaskService.updateCountBagesTask(pl, ConstTaskBadges.KE_THAO_TUNG_SOI, 1);
+
+        int x = pl.location.x;
+        if (x >= 0 && x < pl.zone.map.mapWidth) {
+            int y = pl.zone.map.yPhysicInTop(x, pl.location.y - 24);
+            ItemMap itemMap = new ItemMap(pl.zone, 460, 1, x, y, pl.id);
+            itemMap.isPickedUp = true;
+            itemMap.createTime -= 23000;
+            Service.gI().dropItemMap(pl.zone, itemMap);
+            final ItemMap itemMapFinal = itemMap;
+            final Boss soiFinal = soihecQuyn;
+            USEITEM_SCHED.schedule(() -> {
+                try {
+                    ItemMapService.gI().removeItemMapAndSendClient(itemMapFinal);
+                    ((SoiHecQuyn) soiFinal).leaveMapNew();
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+            }, 5000, java.util.concurrent.TimeUnit.MILLISECONDS);
+        }
     }
 
     public void openHopBanhTrungThuDacBiet(Player pl, Item item) {
-        if (InventoryService.gI().getCountEmptyBag(pl) < 1) {
-            Service.gI().sendThongBao(pl, "Hành trang đã đầy");
+        if (pl == null || pl.inventory == null || item == null || item.template == null) {
             return;
         }
-        int[] pool = {1697, 1700, 1025, 1188, 1202, Util.nextInt(467, 471), 457, Util.nextInt(1150, 1153)};
-        int rewardId = pool[Util.nextInt(0, pool.length - 1)];
-        Item reward = ItemService.gI().createNewItem((short) rewardId);
-        if (rewardId == 457) {
-            reward.quantity = Util.nextInt(2, 5);
-        } else if (rewardId >= 1150 && rewardId <= 1153) {
-            reward.quantity = Util.nextInt(1, 2);
-        } else if (rewardId == 1697 || rewardId == 1700) {
-            reward.itemOptions.add(new ItemOption(50, Util.nextInt(18, 26)));
-            reward.itemOptions.add(new ItemOption(77, Util.nextInt(18, 26)));
-            reward.itemOptions.add(new ItemOption(103, Util.nextInt(18, 26)));
-            reward.itemOptions.add(new ItemOption(14, Util.nextInt(5, 10)));
-            if (Util.isTrue(85, 100)) {
-                reward.itemOptions.add(new ItemOption(93, Util.nextInt(7, 30)));
+        Item reward;
+        synchronized (pl.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(pl) < 1) {
+                Service.gI().sendThongBao(pl, "Hành trang đã đầy");
+                return;
             }
-        } else {
-            reward.itemOptions.add(new ItemOption(50, Util.nextInt(8, 15)));
-            reward.itemOptions.add(new ItemOption(77, Util.nextInt(8, 15)));
-            reward.itemOptions.add(new ItemOption(103, Util.nextInt(8, 15)));
-            if (Util.isTrue(85, 100)) {
-                reward.itemOptions.add(new ItemOption(93, Util.nextInt(7, 15)));
+            Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+            if (liveItem == null || liveItem.quantity < 1) {
+                return;
             }
+            int[] pool = {1697, 1700, 1025, 1188, 1202, Util.nextInt(467, 471), 457, Util.nextInt(1150, 1153)};
+            int rewardId = pool[Util.nextInt(0, pool.length - 1)];
+            reward = ItemService.gI().createNewItem((short) rewardId);
+            if (reward == null || reward.template == null) {
+                Service.gI().sendThongBao(pl, "Không thể tạo vật phẩm thưởng");
+                return;
+            }
+            if (rewardId == 457) {
+                reward.quantity = Util.nextInt(2, 5);
+            } else if (rewardId >= 1150 && rewardId <= 1153) {
+                reward.quantity = Util.nextInt(1, 2);
+            } else if (rewardId == 1697 || rewardId == 1700) {
+                reward.itemOptions.add(new ItemOption(50, Util.nextInt(18, 26)));
+                reward.itemOptions.add(new ItemOption(77, Util.nextInt(18, 26)));
+                reward.itemOptions.add(new ItemOption(103, Util.nextInt(18, 26)));
+                reward.itemOptions.add(new ItemOption(14, Util.nextInt(5, 10)));
+                if (Util.isTrue(85, 100)) {
+                    reward.itemOptions.add(new ItemOption(93, Util.nextInt(7, 30)));
+                }
+            } else {
+                reward.itemOptions.add(new ItemOption(50, Util.nextInt(8, 15)));
+                reward.itemOptions.add(new ItemOption(77, Util.nextInt(8, 15)));
+                reward.itemOptions.add(new ItemOption(103, Util.nextInt(8, 15)));
+                if (Util.isTrue(85, 100)) {
+                    reward.itemOptions.add(new ItemOption(93, Util.nextInt(7, 15)));
+                }
+            }
+            if (!InventoryService.gI().addItemBag(pl, reward)) {
+                Service.gI().sendThongBao(pl, "Hành trang đã đầy");
+                return;
+            }
+            InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
+            pl.point_sukien += 3;
+            Manager.isTopSukienChanged = true;
+            InventoryService.gI().sendItemBags(pl);
         }
-        InventoryService.gI().subQuantityItemsBag(pl, item, 1);
-        InventoryService.gI().addItemBag(pl, reward);
-        InventoryService.gI().sendItemBags(pl);
-        pl.point_sukien += 3;
-        Manager.isTopSukienChanged = true;
         Service.gI().sendThongBao(pl, "Bạn nhận được " + reward.quantity + " " + reward.template.name + " (+3 điểm Đua Top)!");
     }
 
     public void openCapsuleTrungThu(Player pl, Item item) {
-        if (InventoryService.gI().getCountEmptyBag(pl) < 1) {
-            Service.gI().sendThongBao(pl, "Hành trang đã đầy");
+        if (pl == null || pl.inventory == null || item == null || item.template == null) {
             return;
         }
-        int[] pool = {890, 891, 1313, 462, Util.nextInt(467, 471), 892, 893, 1304, 457};
-        int rewardId = pool[Util.nextInt(0, pool.length - 1)];
-        Item reward = ItemService.gI().createNewItem((short) rewardId);
-        if (rewardId == 462) {
-            reward.quantity = Util.nextInt(3, 5);
-        } else if (rewardId == 457) {
-            reward.quantity = Util.nextInt(1, 2);
-        } else if (rewardId == 890 || rewardId == 891 || rewardId == 1313) {
-            reward.quantity = Util.nextInt(1, 3);
-        } else if (rewardId >= 467 && rewardId <= 471) {
-            reward.itemOptions.add(new ItemOption(50, Util.nextInt(5, 10)));
-            reward.itemOptions.add(new ItemOption(77, Util.nextInt(5, 12)));
-            reward.itemOptions.add(new ItemOption(103, Util.nextInt(5, 12)));
-            reward.itemOptions.add(new ItemOption(93, Util.nextInt(3, 7)));
+        Item reward;
+        synchronized (pl.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(pl) < 1) {
+                Service.gI().sendThongBao(pl, "Hành trang đã đầy");
+                return;
+            }
+            Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+            if (liveItem == null || liveItem.quantity < 1) {
+                return;
+            }
+            int[] pool = {890, 891, 1313, 462, Util.nextInt(467, 471), 892, 893, 1304, 457};
+            int rewardId = pool[Util.nextInt(0, pool.length - 1)];
+            reward = ItemService.gI().createNewItem((short) rewardId);
+            if (reward == null || reward.template == null) {
+                Service.gI().sendThongBao(pl, "Không thể tạo vật phẩm thưởng");
+                return;
+            }
+            if (rewardId == 462) {
+                reward.quantity = Util.nextInt(3, 5);
+            } else if (rewardId == 457) {
+                reward.quantity = Util.nextInt(1, 2);
+            } else if (rewardId == 890 || rewardId == 891 || rewardId == 1313) {
+                reward.quantity = Util.nextInt(1, 3);
+            } else if (rewardId >= 467 && rewardId <= 471) {
+                reward.itemOptions.add(new ItemOption(50, Util.nextInt(5, 10)));
+                reward.itemOptions.add(new ItemOption(77, Util.nextInt(5, 12)));
+                reward.itemOptions.add(new ItemOption(103, Util.nextInt(5, 12)));
+                reward.itemOptions.add(new ItemOption(93, Util.nextInt(3, 7)));
+            }
+            if (!InventoryService.gI().addItemBag(pl, reward)) {
+                Service.gI().sendThongBao(pl, "Hành trang đã đầy");
+                return;
+            }
+            InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
+            pl.point_sukien += 1;
+            Manager.isTopSukienChanged = true;
+            InventoryService.gI().sendItemBags(pl);
         }
-        InventoryService.gI().subQuantityItemsBag(pl, item, 1);
-        InventoryService.gI().addItemBag(pl, reward);
-        InventoryService.gI().sendItemBags(pl);
-        pl.point_sukien += 1;
-        Manager.isTopSukienChanged = true;
         Service.gI().sendThongBao(pl, "Bạn nhận được " + reward.quantity + " " + reward.template.name + " (+1 điểm Đua Top)!");
     }
 
     public void openHopQuaBlackFriday(Player pl, Item item) {
-        if (InventoryService.gI().getCountEmptyBag(pl) < 1) {
-            Service.gI().sendThongBao(pl, "Hành trang đã đầy");
+        if (pl == null || pl.inventory == null || item == null || item.template == null) {
             return;
         }
-        int[] pool = {1746, 1748, 1749, 1456, 1457, 674, 457, Util.nextInt(1150, 1153), Util.nextInt(1066, 1070)};
-        int rewardId = pool[Util.nextInt(0, pool.length - 1)];
-        Item reward = ItemService.gI().createNewItem((short) rewardId);
-        if (rewardId == 457) {
-            reward.quantity = Util.nextInt(2, 5);
-        } else if (rewardId == 674) {
-            reward.quantity = 3;
-        } else if (rewardId >= 1066 && rewardId <= 1070) {
-            reward.quantity = Util.nextInt(2, 5);
-        } else if (rewardId >= 1150 && rewardId <= 1153) {
-            reward.quantity = Util.nextInt(1, 3);
-        } else if (rewardId == 1746) {
-            reward.itemOptions.add(new ItemOption(50, Util.nextInt(22, 30)));
-            reward.itemOptions.add(new ItemOption(77, Util.nextInt(22, 30)));
-            reward.itemOptions.add(new ItemOption(103, Util.nextInt(22, 30)));
-            reward.itemOptions.add(new ItemOption(14, Util.nextInt(5, 12)));
-            if (Util.isTrue(90, 100)) {
-                reward.itemOptions.add(new ItemOption(93, Util.nextInt(7, 30)));
+        Item reward;
+        synchronized (pl.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(pl) < 1) {
+                Service.gI().sendThongBao(pl, "Hành trang đã đầy");
+                return;
             }
-        } else {
-            reward.itemOptions.add(new ItemOption(50, Util.nextInt(10, 18)));
-            reward.itemOptions.add(new ItemOption(77, Util.nextInt(10, 18)));
-            reward.itemOptions.add(new ItemOption(103, Util.nextInt(10, 18)));
-            if (Util.isTrue(90, 100)) {
-                reward.itemOptions.add(new ItemOption(93, Util.nextInt(7, 15)));
+            Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+            if (liveItem == null || liveItem.quantity < 1) {
+                return;
             }
+            int[] pool = {1746, 1748, 1749, 1456, 1457, 674, 457, Util.nextInt(1150, 1153), Util.nextInt(1066, 1070)};
+            int rewardId = pool[Util.nextInt(0, pool.length - 1)];
+            reward = ItemService.gI().createNewItem((short) rewardId);
+            if (reward == null || reward.template == null) {
+                Service.gI().sendThongBao(pl, "Không thể tạo vật phẩm thưởng");
+                return;
+            }
+            if (rewardId == 457) {
+                reward.quantity = Util.nextInt(2, 5);
+            } else if (rewardId == 674) {
+                reward.quantity = 3;
+            } else if (rewardId >= 1066 && rewardId <= 1070) {
+                reward.quantity = Util.nextInt(2, 5);
+            } else if (rewardId >= 1150 && rewardId <= 1153) {
+                reward.quantity = Util.nextInt(1, 3);
+            } else if (rewardId == 1746) {
+                reward.itemOptions.add(new ItemOption(50, Util.nextInt(22, 30)));
+                reward.itemOptions.add(new ItemOption(77, Util.nextInt(22, 30)));
+                reward.itemOptions.add(new ItemOption(103, Util.nextInt(22, 30)));
+                reward.itemOptions.add(new ItemOption(14, Util.nextInt(5, 12)));
+                if (Util.isTrue(90, 100)) {
+                    reward.itemOptions.add(new ItemOption(93, Util.nextInt(7, 30)));
+                }
+            } else {
+                reward.itemOptions.add(new ItemOption(50, Util.nextInt(10, 18)));
+                reward.itemOptions.add(new ItemOption(77, Util.nextInt(10, 18)));
+                reward.itemOptions.add(new ItemOption(103, Util.nextInt(10, 18)));
+                if (Util.isTrue(90, 100)) {
+                    reward.itemOptions.add(new ItemOption(93, Util.nextInt(7, 15)));
+                }
+            }
+            if (!InventoryService.gI().addItemBag(pl, reward)) {
+                Service.gI().sendThongBao(pl, "Hành trang đã đầy");
+                return;
+            }
+            InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
+            InventoryService.gI().sendItemBags(pl);
         }
-        InventoryService.gI().subQuantityItemsBag(pl, item, 1);
-        InventoryService.gI().addItemBag(pl, reward);
-        InventoryService.gI().sendItemBags(pl);
         Service.gI().sendThongBao(pl, "Bạn nhận được " + reward.quantity + " " + reward.template.name + "!");
     }
 
     public void useChauHoaHongXanh(Player pl, Item item) {
-        if (InventoryService.gI().getCountEmptyBag(pl) < 1) {
-            Service.gI().sendThongBao(pl, "Hành trang đã đầy");
+        if (pl == null || pl.inventory == null || item == null || item.template == null) {
             return;
         }
-        int[] pool = {1101, 1102, 1100, 457, Util.nextInt(381, 384), Util.nextInt(1150, 1153), Util.nextInt(441, 447)};
-        int rewardId = pool[Util.nextInt(0, pool.length - 1)];
-        Item reward = ItemService.gI().createNewItem((short) rewardId);
-        if (rewardId == 1101 || (rewardId >= 381 && rewardId <= 384) || (rewardId >= 441 && rewardId <= 447)) {
-            reward.quantity = 2;
-            if (rewardId >= 441 && rewardId <= 443) {
-                reward.itemOptions.add(new ItemOption(rewardId - 346, 5));
-            } else if (rewardId >= 444 && rewardId <= 445) {
-                reward.itemOptions.add(new ItemOption(rewardId - 346, 3));
-            } else if (rewardId >= 446 && rewardId <= 447) {
-                reward.itemOptions.add(new ItemOption(rewardId - 346, 5));
+        Item reward;
+        synchronized (pl.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(pl) < 1) {
+                Service.gI().sendThongBao(pl, "Hành trang đã đầy");
+                return;
             }
-        } else if (rewardId == 457) {
-            reward.quantity = Util.nextInt(1, 3);
-        } else if (rewardId == 1100) {
-            reward.itemOptions.add(new ItemOption(50, Util.nextInt(5, 10)));
-            reward.itemOptions.add(new ItemOption(77, Util.nextInt(5, 10)));
-            reward.itemOptions.add(new ItemOption(103, Util.nextInt(5, 10)));
-            reward.itemOptions.add(new ItemOption(93, Util.nextInt(3, 7)));
+            Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+            if (liveItem == null || liveItem.quantity < 1) {
+                return;
+            }
+            int[] pool = {1101, 1102, 1100, 457, Util.nextInt(381, 384), Util.nextInt(1150, 1153), Util.nextInt(441, 447)};
+            int rewardId = pool[Util.nextInt(0, pool.length - 1)];
+            reward = ItemService.gI().createNewItem((short) rewardId);
+            if (reward == null || reward.template == null) {
+                Service.gI().sendThongBao(pl, "Không thể tạo vật phẩm thưởng");
+                return;
+            }
+            if (rewardId == 1101 || (rewardId >= 381 && rewardId <= 384) || (rewardId >= 441 && rewardId <= 447)) {
+                reward.quantity = 2;
+                if (rewardId >= 441 && rewardId <= 443) {
+                    reward.itemOptions.add(new ItemOption(rewardId - 346, 5));
+                } else if (rewardId >= 444 && rewardId <= 445) {
+                    reward.itemOptions.add(new ItemOption(rewardId - 346, 3));
+                } else if (rewardId >= 446 && rewardId <= 447) {
+                    reward.itemOptions.add(new ItemOption(rewardId - 346, 5));
+                }
+            } else if (rewardId == 457) {
+                reward.quantity = Util.nextInt(1, 3);
+            } else if (rewardId == 1100) {
+                reward.itemOptions.add(new ItemOption(50, Util.nextInt(5, 10)));
+                reward.itemOptions.add(new ItemOption(77, Util.nextInt(5, 10)));
+                reward.itemOptions.add(new ItemOption(103, Util.nextInt(5, 10)));
+                reward.itemOptions.add(new ItemOption(93, Util.nextInt(3, 7)));
+            }
+            if (!InventoryService.gI().addItemBag(pl, reward)) {
+                Service.gI().sendThongBao(pl, "Hành trang đã đầy");
+                return;
+            }
+            InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
+            pl.point_sukien += 2;
+            Manager.isTopSukienChanged = true;
+            InventoryService.gI().sendItemBags(pl);
         }
-        InventoryService.gI().subQuantityItemsBag(pl, item, 1);
-        InventoryService.gI().addItemBag(pl, reward);
-        InventoryService.gI().sendItemBags(pl);
-        pl.point_sukien += 2;
-        Manager.isTopSukienChanged = true;
         Service.gI().sendThongBao(pl, "Bạn đã mở Chậu hoa hồng xanh và nhận được " + reward.quantity + " " + reward.template.name + " (+2 điểm Đua Top)!");
     }
 
@@ -3571,153 +3813,209 @@ public class UseItem {
     }
 
     public void openEventRewardBox(Player pl, Item item, String mode) {
-        if (InventoryService.gI().getCountEmptyBag(pl) < 1) {
-            Service.gI().sendThongBao(pl, "Hành trang cần ít nhất 1 ô trống!");
+        if (pl == null || pl.inventory == null || item == null || item.template == null) {
             return;
         }
-        boolean isVip = mode.endsWith("_VIP");
-        int[] pool;
+        Item reward;
         int pts;
-        switch (mode) {
-            case "TET_NORMAL":
-                pool = new int[]{457, 381, 382, 383, 384, 734, 920, 1575};
-                pts = 2;
-                break;
-            case "TET_VIP":
-                pool = new int[]{457, 674, 1150, 1151, 1152, 1153, 849, 733};
-                pts = 5;
-                break;
-            case "HW_NORMAL":
-                pool = new int[]{457, 381, 382, 383, 384, 585, 704, 705};
-                pts = 2;
-                break;
-            case "HW_VIP":
-                pool = new int[]{457, 674, 1150, 1151, 1152, 1153, 743, 1746};
-                pts = 5;
-                break;
-            case "VAL_NORMAL":
-                pool = new int[]{457, 381, 382, 383, 384, 441, 442, 443};
-                pts = 3;
-                break;
-            default: // VAL_VIP
-                pool = new int[]{457, 674, 1150, 1151, 1152, 1153, 1456, 1025};
-                pts = 6;
-                break;
-        }
-        int rid = pool[Util.nextInt(0, pool.length - 1)];
-        Item reward = ItemService.gI().createNewItem((short) rid);
-        if (rid == 457) {
-            reward.quantity = isVip ? Util.nextInt(2, 5) : Util.nextInt(1, 2);
-        } else if (rid == 674) {
-            reward.quantity = isVip ? 3 : 1;
-        } else if (rid >= 381 && rid <= 384) {
-            reward.quantity = Util.nextInt(1, 3);
-        } else if (rid >= 1150 && rid <= 1153) {
-            reward.quantity = Util.nextInt(1, 2);
-        } else if (rid >= 441 && rid <= 443) {
-            reward.itemOptions.add(new ItemOption(rid - 346, 5));
-            reward.quantity = Util.nextInt(1, 2);
-        } else if (rid == 734 || rid == 920 || rid == 849 || rid == 733 || rid == 743 || rid == 1746 || rid == 1456 || rid == 1025) {
-            int stat = isVip ? Util.nextInt(18, 28) : Util.nextInt(10, 16);
-            reward.itemOptions.add(new ItemOption(50, stat));
-            reward.itemOptions.add(new ItemOption(77, stat));
-            reward.itemOptions.add(new ItemOption(103, stat));
-            if (!Util.isTrue(isVip ? 10 : 5, 100)) {
-                reward.itemOptions.add(new ItemOption(93, Util.nextInt(7, 30)));
+        synchronized (pl.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(pl) < 1) {
+                Service.gI().sendThongBao(pl, "Hành trang cần ít nhất 1 ô trống!");
+                return;
             }
+            Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+            if (liveItem == null || liveItem.quantity < 1) {
+                return;
+            }
+            boolean isVip = mode.endsWith("_VIP");
+            int[] pool;
+            switch (mode) {
+                case "TET_NORMAL":
+                    pool = new int[]{457, 381, 382, 383, 384, 734, 920, 1575};
+                    pts = 2;
+                    break;
+                case "TET_VIP":
+                    pool = new int[]{457, 674, 1150, 1151, 1152, 1153, 849, 733};
+                    pts = 5;
+                    break;
+                case "HW_NORMAL":
+                    pool = new int[]{457, 381, 382, 383, 384, 585, 704, 705};
+                    pts = 2;
+                    break;
+                case "HW_VIP":
+                    pool = new int[]{457, 674, 1150, 1151, 1152, 1153, 743, 1746};
+                    pts = 5;
+                    break;
+                case "VAL_NORMAL":
+                    pool = new int[]{457, 381, 382, 383, 384, 441, 442, 443};
+                    pts = 3;
+                    break;
+                default: // VAL_VIP
+                    pool = new int[]{457, 674, 1150, 1151, 1152, 1153, 1456, 1025};
+                    pts = 6;
+                    break;
+            }
+            int rid = pool[Util.nextInt(0, pool.length - 1)];
+            reward = ItemService.gI().createNewItem((short) rid);
+            if (reward == null || reward.template == null) {
+                Service.gI().sendThongBao(pl, "Không thể tạo vật phẩm thưởng!");
+                return;
+            }
+            if (rid == 457) {
+                reward.quantity = isVip ? Util.nextInt(2, 5) : Util.nextInt(1, 2);
+            } else if (rid == 674) {
+                reward.quantity = isVip ? 3 : 1;
+            } else if (rid >= 381 && rid <= 384) {
+                reward.quantity = Util.nextInt(1, 3);
+            } else if (rid >= 1150 && rid <= 1153) {
+                reward.quantity = Util.nextInt(1, 2);
+            } else if (rid >= 441 && rid <= 443) {
+                reward.itemOptions.add(new ItemOption(rid - 346, 5));
+                reward.quantity = Util.nextInt(1, 2);
+            } else if (rid == 734 || rid == 920 || rid == 849 || rid == 733 || rid == 743 || rid == 1746 || rid == 1456 || rid == 1025) {
+                int stat = isVip ? Util.nextInt(18, 28) : Util.nextInt(10, 16);
+                reward.itemOptions.add(new ItemOption(50, stat));
+                reward.itemOptions.add(new ItemOption(77, stat));
+                reward.itemOptions.add(new ItemOption(103, stat));
+                if (!Util.isTrue(isVip ? 10 : 5, 100)) {
+                    reward.itemOptions.add(new ItemOption(93, Util.nextInt(7, 30)));
+                }
+            }
+            if (!InventoryService.gI().addItemBag(pl, reward)) {
+                Service.gI().sendThongBao(pl, "Hành trang cần ít nhất 1 ô trống!");
+                return;
+            }
+            InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
+            pl.point_sukien += pts;
+            Manager.isTopSukienChanged = true;
+            InventoryService.gI().sendItemBags(pl);
         }
-        InventoryService.gI().subQuantityItemsBag(pl, item, 1);
-        InventoryService.gI().addItemBag(pl, reward);
-        InventoryService.gI().sendItemBags(pl);
-        pl.point_sukien += pts;
-        Manager.isTopSukienChanged = true;
         Service.gI().sendThongBao(pl, "Bạn nhận được " + reward.quantity + " " + reward.template.name + " (+" + pts + " điểm Đua Top)!");
     }
 
     public void HopQuaChinhChu(Player pl, Item item) {
-        if (InventoryService.gI().getCountEmptyBag(pl) > 0) {
+        if (pl == null || pl.inventory == null || item == null || item.template == null) {
+            return;
+        }
+        synchronized (pl.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(pl) <= 0) {
+                Service.gI().sendThongBao(pl, "Hàng trang đã đầy");
+                return;
+            }
+            Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+            if (liveItem == null || liveItem.quantity < 1) {
+                return;
+            }
             int tst = Util.nextInt(637, 642);
             int itc1 = Util.nextInt(1150, 1154);
 
-            {
-                int[] temp = {tst, itc1};
-                byte index = (byte) Util.nextInt(0, temp.length - 1);
-                short[] icon = new short[2];
-                icon[0] = item.template.iconID;
-                Item it = ItemService.gI().createNewItem((short) temp[index]);
-
-                /*
-                   # Item Cải Trang
-                 */
-                if (temp[index] == 1503 && temp[index] == 1504) { //oy tiu nun
-                    it.itemOptions.add(new ItemOption(50, Util.nextInt(19, 25)));
-                    it.itemOptions.add(new ItemOption(77, Util.nextInt(18, 25)));
-                    it.itemOptions.add(new ItemOption(103, Util.nextInt(17, 25)));
-                    it.itemOptions.add(new ItemOption(47, Util.nextInt(13, 12)));
-                    it.itemOptions.add(new ItemOption(106, 0));
-                    it.itemOptions.add(new ItemOption(93, Util.nextInt(1, 7)));
-
-                } else if (temp[index] == 681) { // tuan loc
-                    it.itemOptions.add(new ItemOption(50, Util.nextInt(19, 25)));
-                    it.itemOptions.add(new ItemOption(77, Util.nextInt(18, 25)));
-                    it.itemOptions.add(new ItemOption(103, Util.nextInt(17, 25)));
-                    it.itemOptions.add(new ItemOption(47, Util.nextInt(13, 12)));
-                    it.itemOptions.add(new ItemOption(106, 0));
-                    it.itemOptions.add(new ItemOption(93, Util.nextInt(1, 7)));
-                }
-                InventoryService.gI().subQuantityItemsBag(pl, item, 1);
-                icon[1] = it.template.iconID;
-                InventoryService.gI().addItemBag(pl, it);
-                InventoryService.gI().sendItemBags(pl);
+            int[] temp = {tst, itc1};
+            byte index = (byte) Util.nextInt(0, temp.length - 1);
+            short[] icon = new short[2];
+            icon[0] = liveItem.template.iconID;
+            Item it = ItemService.gI().createNewItem((short) temp[index]);
+            if (it == null || it.template == null) {
+                Service.gI().sendThongBao(pl, "Không thể tạo vật phẩm thưởng");
+                return;
             }
-        } else {
-            Service.gI().sendThongBao(pl, "Hàng trang đã đầy");
+
+            /*
+               # Item Cải Trang
+             */
+            if (temp[index] == 1503 || temp[index] == 1504) { //oy tiu nun
+                it.itemOptions.add(new ItemOption(50, Util.nextInt(19, 25)));
+                it.itemOptions.add(new ItemOption(77, Util.nextInt(18, 25)));
+                it.itemOptions.add(new ItemOption(103, Util.nextInt(17, 25)));
+                it.itemOptions.add(new ItemOption(47, Util.nextInt(13, 12)));
+                it.itemOptions.add(new ItemOption(106, 0));
+                it.itemOptions.add(new ItemOption(93, Util.nextInt(1, 7)));
+
+            } else if (temp[index] == 681) { // tuan loc
+                it.itemOptions.add(new ItemOption(50, Util.nextInt(19, 25)));
+                it.itemOptions.add(new ItemOption(77, Util.nextInt(18, 25)));
+                it.itemOptions.add(new ItemOption(103, Util.nextInt(17, 25)));
+                it.itemOptions.add(new ItemOption(47, Util.nextInt(13, 12)));
+                it.itemOptions.add(new ItemOption(106, 0));
+                it.itemOptions.add(new ItemOption(93, Util.nextInt(1, 7)));
+            }
+            if (!InventoryService.gI().addItemBag(pl, it)) {
+                Service.gI().sendThongBao(pl, "Hàng trang đã đầy");
+                return;
+            }
+            InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
+            icon[1] = it.template.iconID;
+            InventoryService.gI().sendItemBags(pl);
         }
     }
 
     public void HopQuaNheNhang(Player pl, Item item) {
-        if (InventoryService.gI().getCountEmptyBag(pl) > 0) {
+        if (pl == null || pl.inventory == null || item == null || item.template == null) {
+            return;
+        }
+        synchronized (pl.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(pl) <= 0) {
+                Service.gI().sendThongBao(pl, "Hàng trang đã đầy");
+                return;
+            }
+            Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+            if (liveItem == null || liveItem.quantity < 1) {
+                return;
+            }
             int tst = Util.nextInt(381, 385);
             int itc1 = Util.nextInt(628, 636);
 
-            {
-                int[] temp = {tst, itc1};
-                byte index = (byte) Util.nextInt(0, temp.length - 1);
-                short[] icon = new short[2];
-                icon[0] = item.template.iconID;
-                Item it = ItemService.gI().createNewItem((short) temp[index]);
-
-                /*
-                   # Item Cải Trang
-                 */
-                if (temp[index] == 1503 && temp[index] == 1504) { //oy tiu nun
-                    it.itemOptions.add(new ItemOption(50, Util.nextInt(19, 25)));
-                    it.itemOptions.add(new ItemOption(77, Util.nextInt(18, 25)));
-                    it.itemOptions.add(new ItemOption(103, Util.nextInt(17, 25)));
-                    it.itemOptions.add(new ItemOption(47, Util.nextInt(13, 12)));
-                    it.itemOptions.add(new ItemOption(106, 0));
-                    it.itemOptions.add(new ItemOption(93, Util.nextInt(1, 7)));
-
-                } else if (temp[index] == 681) { // tuan loc
-                    it.itemOptions.add(new ItemOption(50, Util.nextInt(19, 25)));
-                    it.itemOptions.add(new ItemOption(77, Util.nextInt(18, 25)));
-                    it.itemOptions.add(new ItemOption(103, Util.nextInt(17, 25)));
-                    it.itemOptions.add(new ItemOption(47, Util.nextInt(13, 12)));
-                    it.itemOptions.add(new ItemOption(106, 0));
-                    it.itemOptions.add(new ItemOption(93, Util.nextInt(1, 7)));
-                }
-                InventoryService.gI().subQuantityItemsBag(pl, item, 1);
-                icon[1] = it.template.iconID;
-                InventoryService.gI().addItemBag(pl, it);
-                InventoryService.gI().sendItemBags(pl);
+            int[] temp = {tst, itc1};
+            byte index = (byte) Util.nextInt(0, temp.length - 1);
+            short[] icon = new short[2];
+            icon[0] = liveItem.template.iconID;
+            Item it = ItemService.gI().createNewItem((short) temp[index]);
+            if (it == null || it.template == null) {
+                Service.gI().sendThongBao(pl, "Không thể tạo vật phẩm thưởng");
+                return;
             }
-        } else {
-            Service.gI().sendThongBao(pl, "Hàng trang đã đầy");
+
+            /*
+               # Item Cải Trang
+             */
+            if (temp[index] == 1503 || temp[index] == 1504) { //oy tiu nun
+                it.itemOptions.add(new ItemOption(50, Util.nextInt(19, 25)));
+                it.itemOptions.add(new ItemOption(77, Util.nextInt(18, 25)));
+                it.itemOptions.add(new ItemOption(103, Util.nextInt(17, 25)));
+                it.itemOptions.add(new ItemOption(47, Util.nextInt(13, 12)));
+                it.itemOptions.add(new ItemOption(106, 0));
+                it.itemOptions.add(new ItemOption(93, Util.nextInt(1, 7)));
+
+            } else if (temp[index] == 681) { // tuan loc
+                it.itemOptions.add(new ItemOption(50, Util.nextInt(19, 25)));
+                it.itemOptions.add(new ItemOption(77, Util.nextInt(18, 25)));
+                it.itemOptions.add(new ItemOption(103, Util.nextInt(17, 25)));
+                it.itemOptions.add(new ItemOption(47, Util.nextInt(13, 12)));
+                it.itemOptions.add(new ItemOption(106, 0));
+                it.itemOptions.add(new ItemOption(93, Util.nextInt(1, 7)));
+            }
+            if (!InventoryService.gI().addItemBag(pl, it)) {
+                Service.gI().sendThongBao(pl, "Hàng trang đã đầy");
+                return;
+            }
+            InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
+            icon[1] = it.template.iconID;
+            InventoryService.gI().sendItemBags(pl);
         }
     }
 
     public void BlackGokuItemBoxEventNoel(Player pl, Item item) {
-        if (InventoryService.gI().getCountEmptyBag(pl) > 0) {
+        if (pl == null || pl.inventory == null || item == null || item.template == null) {
+            return;
+        }
+        synchronized (pl.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(pl) <= 0) {
+                Service.gI().sendThongBao(pl, "Hàng trang đã đầy");
+                return;
+            }
+            Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+            if (liveItem == null || liveItem.quantity < 1) {
+                return;
+            }
             int hanhtinh = pl.gender;
             int[] caitrangdietquy = {1087, 1088, 1089, 1090, 1091}; // cải trang diệt wỹ
 
@@ -3730,6 +4028,10 @@ public class UseItem {
                     caitrangdietquy[Util.nextInt(0, caitrangdietquy.length - 1)]; // Cải Trang Diệt Wỹ
 
             Item it = ItemService.gI().createNewItem((short) itemBlackGoku);
+            if (it == null || it.template == null) {
+                Service.gI().sendThongBao(pl, "Không thể tạo vật phẩm thưởng");
+                return;
+            }
             if (itemBlackGoku == 746) { // Xe trượt tuyết
                 if (Util.isTrue(1, 100)) { // 1% ra HSD vĩnh viễn
                     it.itemOptions.add(new ItemOption(73, 0)); // Option 73 với giá trị 0: HSD vĩnh viễn
@@ -3757,21 +4059,36 @@ public class UseItem {
                 }
             }
 
-            // Cập nhật túi đồ
-            InventoryService.gI().subQuantityItemsBag(pl, item, 1); // Trừ 1 Item Box
-            InventoryService.gI().addItemBag(pl, it); // Thêm item vào túi
+            if (!InventoryService.gI().addItemBag(pl, it)) {
+                Service.gI().sendThongBao(pl, "Hàng trang đã đầy");
+                return;
+            }
+            InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1); // Trừ 1 Item Box
             InventoryService.gI().sendItemBags(pl); // send
-        } else {
-            Service.gI().sendThongBao(pl, "Hàng trang đã đầy");
         }
     }
 
     public void C5(Player pl, Item item) {
-        if (InventoryService.gI().getCountEmptyBag(pl) > 0) {
+        if (pl == null || pl.inventory == null || item == null || item.template == null) {
+            return;
+        }
+        synchronized (pl.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(pl) <= 0) {
+                Service.gI().sendThongBao(pl, "Hàng trang đã đầy");
+                return;
+            }
+            Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+            if (liveItem == null || liveItem.quantity < 1) {
+                return;
+            }
             int[] itemList = {1087, 1088, 1089, 1090, 1091};
 
             int itemBlackGoku = itemList[Util.nextInt(0, itemList.length - 1)];
             Item it = ItemService.gI().createNewItem((short) itemBlackGoku);
+            if (it == null || it.template == null) {
+                Service.gI().sendThongBao(pl, "Không thể tạo vật phẩm thưởng");
+                return;
+            }
             it.itemOptions.add(new ItemOption(50, Util.nextInt(1, 16))); //
             it.itemOptions.add(new ItemOption(77, Util.nextInt(1, 17))); // 
             it.itemOptions.add(new ItemOption(103, Util.nextInt(1, 15))); // 
@@ -3784,21 +4101,36 @@ public class UseItem {
             if (Util.isTrue(98, 100)) {
                 it.itemOptions.add(new ItemOption(93, 5));
             }
-            // Cập nhật túi đồ
-            InventoryService.gI().subQuantityItemsBag(pl, item, 1); // Trừ 1 Item Box
-            InventoryService.gI().addItemBag(pl, it); // Thêm item vào túi
+            if (!InventoryService.gI().addItemBag(pl, it)) {
+                Service.gI().sendThongBao(pl, "Hàng trang đã đầy");
+                return;
+            }
+            InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1); // Trừ 1 Item Box
             InventoryService.gI().sendItemBags(pl); // Gửi cập nhật túi đồ
-        } else {
-            Service.gI().sendThongBao(pl, "Hàng trang đã đầy");
         }
     }
 
     public void C7(Player pl, Item item) {
-        if (InventoryService.gI().getCountEmptyBag(pl) > 0) {
+        if (pl == null || pl.inventory == null || item == null || item.template == null) {
+            return;
+        }
+        synchronized (pl.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(pl) <= 0) {
+                Service.gI().sendThongBao(pl, "Hàng trang đã đầy");
+                return;
+            }
+            Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+            if (liveItem == null || liveItem.quantity < 1) {
+                return;
+            }
             int[] itemList = {1087, 1088, 1089, 1090, 1091};
 
             int itemBlackGoku = itemList[Util.nextInt(0, itemList.length - 1)];
             Item it = ItemService.gI().createNewItem((short) itemBlackGoku);
+            if (it == null || it.template == null) {
+                Service.gI().sendThongBao(pl, "Không thể tạo vật phẩm thưởng");
+                return;
+            }
             it.itemOptions.add(new ItemOption(50, Util.nextInt(1, 16))); //
             it.itemOptions.add(new ItemOption(77, Util.nextInt(1, 17))); // 
             it.itemOptions.add(new ItemOption(103, Util.nextInt(1, 15))); // 
@@ -3811,17 +4143,28 @@ public class UseItem {
             if (Util.isTrue(100, 100)) {
                 it.itemOptions.add(new ItemOption(93, 7));
             }
-            // Cập nhật túi đồ
-            InventoryService.gI().subQuantityItemsBag(pl, item, 1); // Trừ 1 Item Box
-            InventoryService.gI().addItemBag(pl, it); // Thêm item vào túi
+            if (!InventoryService.gI().addItemBag(pl, it)) {
+                Service.gI().sendThongBao(pl, "Hàng trang đã đầy");
+                return;
+            }
+            InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1); // Trừ 1 Item Box
             InventoryService.gI().sendItemBags(pl); // Gửi cập nhật túi đồ
-        } else {
-            Service.gI().sendThongBao(pl, "Hàng trang đã đầy");
         }
     }
 
     public void ChuLunBox(Player pl, Item item) {
-        if (InventoryService.gI().getCountEmptyBag(pl) > 0) {
+        if (pl == null || pl.inventory == null || item == null || item.template == null) {
+            return;
+        }
+        synchronized (pl.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(pl) <= 0) {
+                Service.gI().sendThongBao(pl, "Hàng trang đã đầy");
+                return;
+            }
+            Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+            if (liveItem == null || liveItem.quantity < 1) {
+                return;
+            }
             // Mảng vật phẩm không giới hạn hành tinh
             int[] itemList = {1158, 1159, 1160, 1161, 1162, 1163, 1164};
 
@@ -3830,6 +4173,10 @@ public class UseItem {
 
             // Tạo vật phẩm mới
             Item it = ItemService.gI().createNewItem((short) itemBlackGoku);
+            if (it == null || it.template == null) {
+                Service.gI().sendThongBao(pl, "Không thể tạo vật phẩm thưởng");
+                return;
+            }
 
             // Thêm các item options cố định
             it.itemOptions.add(new ItemOption(50, 11)); // Option 50 = 11
@@ -3844,16 +4191,28 @@ public class UseItem {
             } else {
                 it.itemOptions.add(new ItemOption(73, 0)); // 5% không ra HSD
             }
-            InventoryService.gI().subQuantityItemsBag(pl, item, 1); // Trừ 1 Item Box
-            InventoryService.gI().addItemBag(pl, it); // Thêm item vào túi
+            if (!InventoryService.gI().addItemBag(pl, it)) {
+                Service.gI().sendThongBao(pl, "Hàng trang đã đầy");
+                return;
+            }
+            InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1); // Trừ 1 Item Box
             InventoryService.gI().sendItemBags(pl); // Gửi cập nhật túi đồ
-        } else {
-            Service.gI().sendThongBao(pl, "Hàng trang đã đầy");
         }
     }
 
     public void NonNoelDo(Player pl, Item item) {
-        if (InventoryService.gI().getCountEmptyBag(pl) > 0) {
+        if (pl == null || pl.inventory == null || item == null || item.template == null) {
+            return;
+        }
+        synchronized (pl.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(pl) <= 0) {
+                Service.gI().sendThongBao(pl, "Hàng trang đã đầy");
+                return;
+            }
+            Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+            if (liveItem == null || liveItem.quantity < 1) {
+                return;
+            }
             int hanhtinh = pl.gender;
 
             // Chỉ giữ lại cải trang Noel
@@ -3861,6 +4220,10 @@ public class UseItem {
 
             // Tạo vật phẩm
             Item it = ItemService.gI().createNewItem((short) itemBlackGoku);
+            if (it == null || it.template == null) {
+                Service.gI().sendThongBao(pl, "Không thể tạo vật phẩm thưởng");
+                return;
+            }
             it.itemOptions.add(new ItemOption(50, Util.nextInt(10, 20)));
             it.itemOptions.add(new ItemOption(80, Util.nextInt(30, 50)));
             it.itemOptions.add(new ItemOption(103, Util.nextInt(10, 20)));
@@ -3872,12 +4235,12 @@ public class UseItem {
             } else {
                 it.itemOptions.add(new ItemOption(73, 0)); // 5% ra option 73
             }
-            // Cập nhật túi đồ
-            InventoryService.gI().subQuantityItemsBag(pl, item, 1); // Trừ 1 Item Box
-            InventoryService.gI().addItemBag(pl, it); // Thêm item vào túi
+            if (!InventoryService.gI().addItemBag(pl, it)) {
+                Service.gI().sendThongBao(pl, "Hàng trang đã đầy");
+                return;
+            }
+            InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1); // Trừ 1 Item Box
             InventoryService.gI().sendItemBags(pl); // send
-        } else {
-            Service.gI().sendThongBao(pl, "Hàng trang đã đầy");
         }
     }
 
@@ -3998,10 +4361,28 @@ public class UseItem {
     }
 
     private void RuongNgocRong(Player pl, Item item) {
-        if (InventoryService.gI().getCountEmptyBag(pl) > 0) {
+        if (pl == null || pl.inventory == null || item == null || item.template == null) {
+            return;
+        }
+        Item it;
+        synchronized (pl.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(pl) <= 0) {
+                Service.gI().sendThongBao(pl, "Hàng trang đã đầy");
+                return;
+            }
+            Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+            if (liveItem == null || liveItem.quantity < 1) {
+                return;
+            }
+            // Kiểm tra nếu người chơi có item 1561 (chìa khóa)
+            Item item1561 = InventoryService.gI().findItem(pl.inventory.itemsBag, 1561);
+            if (item1561 == null || item1561.quantity < 1) {
+                Service.gI().sendThongBao(pl, "Bạn không có chìa khoá vàng");
+                return;
+            }
+
             // Số ngẫu nhiên từ 0 đến 100 để quyết định tỷ lệ
             int random = Util.nextInt(0, 100);
-
             int itemBlackGoku;
 
             // 85% xuất hiện item 20, 19, 18, 17
@@ -4017,23 +4398,20 @@ public class UseItem {
             }
 
             // Tạo vật phẩm mới từ ID đã chọn
-            Item it = ItemService.gI().createNewItem((short) itemBlackGoku);
-
-            // Kiểm tra nếu người chơi có item 1561 (chìa khóa)
-            Item item1561 = InventoryService.gI().findItem(pl.inventory.itemsBag, 1561);
-            if (item1561 != null) {
-                // Trừ vật phẩm và thêm vật phẩm mới vào túi đồ
-                InventoryService.gI().subQuantityItemsBag(pl, item, 1); // Trừ 1 Item Box
-                InventoryService.gI().subQuantityItemsBag(pl, item1561, 1); // Trừ 1 Item Box
-                InventoryService.gI().addItemBag(pl, it); // Thêm item vào túi
-                InventoryService.gI().sendItemBags(pl); // Gửi cập nhật túi đồ
-                Service.gI().sendThongBao(pl, "Bạn vừa nhận được " + it.template.name);
-            } else {
-                Service.gI().sendThongBao(pl, "Bạn không có chìa khoá vàng");
+            it = ItemService.gI().createNewItem((short) itemBlackGoku);
+            if (it == null || it.template == null) {
+                Service.gI().sendThongBao(pl, "Không thể tạo vật phẩm thưởng");
+                return;
             }
-        } else {
-            Service.gI().sendThongBao(pl, "Hàng trang đã đầy");
+            if (!InventoryService.gI().addItemBag(pl, it)) {
+                Service.gI().sendThongBao(pl, "Hàng trang đã đầy");
+                return;
+            }
+            InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1); // Trừ 1 Item Box
+            InventoryService.gI().subQuantityItemsBag(pl, item1561, 1); // Trừ 1 chìa khoá vàng
+            InventoryService.gI().sendItemBags(pl); // Gửi cập nhật túi đồ
         }
+        Service.gI().sendThongBao(pl, "Bạn vừa nhận được " + it.template.name);
     }
 
 }

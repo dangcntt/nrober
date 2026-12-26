@@ -198,18 +198,29 @@ public class Osin extends Npc {
                         case 0 ->
                             NpcService.gI().createTutorial(player, tempId, 4388, ConstNpc.HUONG_DAN_MAP_MA_BU);
                         case 1 -> {
-                            if (!player.itemTime.isUseGTPT) {
-                                if (player.inventory.getGem() < 1) {
-                                    Service.gI().sendThongBao(player, "Bạn không có đủ ngọc");
-                                    return;
+                            boolean activated = false;
+                            boolean notEnoughGem = false;
+                            synchronized (player.inventory) {
+                                if (!player.itemTime.isUseGTPT) {
+                                    if (player.inventory.getGem() < 1) {
+                                        notEnoughGem = true;
+                                    } else {
+                                        player.inventory.subGem(1);
+                                        player.itemTime.lastTimeUseGTPT = System.currentTimeMillis();
+                                        player.itemTime.isUseGTPT = true;
+                                        activated = true;
+                                    }
                                 }
-                                player.inventory.subGem(1);
+                            }
+                            if (notEnoughGem) {
+                                Service.gI().sendThongBao(player, "Bạn không có đủ ngọc");
+                                return;
+                            }
+                            if (activated) {
                                 Service.gI().sendMoney(player);
-                                player.itemTime.lastTimeUseGTPT = System.currentTimeMillis();
-                                player.itemTime.isUseGTPT = true;
                                 ItemTimeService.gI().sendAllItemTime(player);
                                 Service.gI().sendThongBao(player, "Phép thuật đã được giải trừ, sức đánh của bạn đã tăng theo điểm tích lũy");
-                            } else if (player.fightMabu.pointMabu >= player.fightMabu.POINT_MAX && mapId != 120) {
+                            } else if (player.fightMabu != null && player.fightMabu.pointMabu >= player.fightMabu.POINT_MAX && mapId != 120) {
                                 ChangeMapService.gI().changeMap(player, map.mapIdNextMabu((short) mapId), -1, cx, cy);
                             }
                         }
@@ -226,20 +237,29 @@ public class Osin extends Npc {
                 if (player.idMark.isBaseMenu()) {
                     switch (select) {
                         case 0 -> {
-                            if (!player.isPhuHoMapMabu) {
-                                if (player.inventory.getGem() < 10) {
-                                    Service.gI().sendThongBao(player, "Bạn không có đủ ngọc");
-                                } else {
-                                    player.inventory.subGem(10);
-                                    Service.gI().sendMoney(player);
-                                    player.isPhuHoMapMabu = true;
-                                    player.nPoint.calPoint();
-                                    player.nPoint.setHp(player.nPoint.hpMax);
-                                    player.nPoint.setMp(player.nPoint.mpMax);
-                                    Service.gI().point(player);
-                                    Service.gI().Send_Info_NV(player);
-                                    Service.gI().Send_Caitrang(player);
+                            boolean applied = false;
+                            boolean notEnoughGem = false;
+                            synchronized (player.inventory) {
+                                if (!player.isPhuHoMapMabu) {
+                                    if (player.inventory.getGem() < 10) {
+                                        notEnoughGem = true;
+                                    } else {
+                                        player.inventory.subGem(10);
+                                        player.isPhuHoMapMabu = true;
+                                        applied = true;
+                                    }
                                 }
+                            }
+                            if (notEnoughGem) {
+                                Service.gI().sendThongBao(player, "Bạn không có đủ ngọc");
+                            } else if (applied) {
+                                Service.gI().sendMoney(player);
+                                player.nPoint.calPoint();
+                                player.nPoint.setHp(player.nPoint.hpMax);
+                                player.nPoint.setMp(player.nPoint.mpMax);
+                                Service.gI().point(player);
+                                Service.gI().Send_Info_NV(player);
+                                Service.gI().Send_Caitrang(player);
                             }
                         }
                         case 1 -> {
@@ -271,24 +291,29 @@ public class Osin extends Npc {
 
                     case ConstNpc.BUA_HO_TRO -> {
                         if (select == 0) {
-                            if (player.inventory.getGem() >= 5) {
-                                player.inventory.subGem(5);
-                                Service.gI().sendMoney(player);
-                                long currentTime = System.currentTimeMillis();
-                                long addedTime = 10 * 60 * 1000;
-                                long maxTime = 60 * 60 * 1000; 
+                            boolean paid = false;
+                            synchronized (player.inventory) {
+                                if (player.inventory.getGem() >= 5) {
+                                    player.inventory.subGem(5);
+                                    long currentTime = System.currentTimeMillis();
+                                    long addedTime = 10 * 60 * 1000;
+                                    long maxTime = 60 * 60 * 1000;
 
-                                if (!player.itemTime.isUseKilis || currentTime > (player.itemTime.lastTimeUseKilis + player.itemTime.timeLengthKilis)) {
-                                    player.itemTime.lastTimeUseKilis = currentTime;
-                                    player.itemTime.timeLengthKilis = addedTime;
-                                    player.itemTime.isUseKilis = true;
-                                } else {
-                                    long remainingTime = (player.itemTime.lastTimeUseKilis + player.itemTime.timeLengthKilis) - currentTime;
-                                    long newDuration = Math.min(remainingTime + addedTime, maxTime);
-                                    player.itemTime.lastTimeUseKilis = currentTime;
-                                    player.itemTime.timeLengthKilis = newDuration;
+                                    if (!player.itemTime.isUseKilis || currentTime > (player.itemTime.lastTimeUseKilis + player.itemTime.timeLengthKilis)) {
+                                        player.itemTime.lastTimeUseKilis = currentTime;
+                                        player.itemTime.timeLengthKilis = addedTime;
+                                        player.itemTime.isUseKilis = true;
+                                    } else {
+                                        long remainingTime = (player.itemTime.lastTimeUseKilis + player.itemTime.timeLengthKilis) - currentTime;
+                                        long newDuration = Math.min(remainingTime + addedTime, maxTime);
+                                        player.itemTime.lastTimeUseKilis = currentTime;
+                                        player.itemTime.timeLengthKilis = newDuration;
+                                    }
+                                    paid = true;
                                 }
-
+                            }
+                            if (paid) {
+                                Service.gI().sendMoney(player);
                                 ItemTimeService.gI().sendAllItemTime(player);
                             } else {
                                 Service.gI().sendThongBao(player, "Bạn không có đủ ngọc!");

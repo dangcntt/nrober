@@ -63,19 +63,34 @@ public class Karin extends Npc {
         if (canOpenNpc(player)) {
             if (this.mapId == 46) {
                 if (player.winSTT && !Util.isAfterMidnight(player.lastTimeWinSTT)) {
-                    int itemId = player.nPoint.power < 1_000_000_000 ? 727 : 728;
-                    Item item = ItemService.gI().createNewItem(((short) itemId));
-                    item.itemOptions.add(new Item.ItemOption(30, 0));
-                    item.itemOptions.add(new Item.ItemOption(93, 1));
-                    if (InventoryService.gI().getCountEmptyBag(player) > 0) {
-                        player.callBossPocolo = false;
-                        player.winSTT = false;
-                        player.zoneSieuThanhThuy = null;
-                        InventoryService.gI().addItemBag(player, item);
-                        InventoryService.gI().sendItemBags(player);
-                        Service.gI().sendThongBao(player, "Bạn nhận được " + item.template.name);
-                    } else {
+                    String rewardName = null;
+                    boolean noSpace = false;
+                    synchronized (player.inventory) {
+                        if (!player.winSTT || Util.isAfterMidnight(player.lastTimeWinSTT)) {
+                            return;
+                        }
+                        if (InventoryService.gI().getCountEmptyBag(player) > 0) {
+                            int itemId = player.nPoint.power < 1_000_000_000 ? 727 : 728;
+                            Item item = ItemService.gI().createNewItem(((short) itemId));
+                            item.itemOptions.add(new Item.ItemOption(30, 0));
+                            item.itemOptions.add(new Item.ItemOption(93, 1));
+                            if (!InventoryService.gI().addItemBag(player, item)) {
+                                noSpace = true;
+                            } else {
+                                player.callBossPocolo = false;
+                                player.winSTT = false;
+                                player.zoneSieuThanhThuy = null;
+                                rewardName = item.template.name;
+                            }
+                        } else {
+                            noSpace = true;
+                        }
+                    }
+                    if (noSpace) {
                         Service.gI().sendThongBao(player, "Hành trang đã đầy, cần một ô trống trong hành trang");
+                    } else if (rewardName != null) {
+                        InventoryService.gI().sendItemBags(player);
+                        Service.gI().sendThongBao(player, "Bạn nhận được " + rewardName);
                     }
                     return;
                 }

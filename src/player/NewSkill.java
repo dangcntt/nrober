@@ -5,6 +5,7 @@ import mob.Mob;
 import skill.Skill;
 import services.SkillService;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Timer;
 import java.util.TimerTask;
@@ -24,8 +25,8 @@ public class NewSkill {
 
     public NewSkill(Player player) {
         this.player = player;
-        this.playersTaget = new ArrayList<>();
-        this.mobsTaget = new ArrayList<>();
+        this.playersTaget = Collections.synchronizedList(new ArrayList<>());
+        this.mobsTaget = Collections.synchronizedList(new ArrayList<>());
     }
 
     public Skill skillSelect;
@@ -86,39 +87,52 @@ public class NewSkill {
     }
 
     private void update() {
-        if (this.isStartSkillSpecial = true) {
+        if (this.isStartSkillSpecial == true) {
             SkillService.gI().updateSkillSpecial(player);
         }
     }
 
     public void setSkillSpecial(byte dir, short _xPlayer, short _yPlayer, short _xObjTaget, short _yObjTaget) {
+        if (this.player == null || this.player.playerSkill == null || this.player.location == null) {
+            return;
+        }
         if (player.itemTime != null && player.itemTime.isUseNCD) {
             typeItem = 2;
         } else {
             typeItem = 0;
         }
         this.skillSelect = this.player.playerSkill.skillSelect;
+        if (this.skillSelect == null || this.skillSelect.template == null) {
+            return;
+        }
         if (this.player.isPl() && skillSelect.currLevel < 1000) {
             skillSelect.currLevel++;
             SkillService.gI().sendCurrLevelSpecial(player, skillSelect);
         }
-        this.dir = dir;
-        this._xPlayer = _xPlayer;
-        this._yPlayer = _yPlayer;
+        byte safeDir = (byte) (dir == -1 ? -1 : 1);
+        short serverX = (short) this.player.location.x;
+        short serverY = (short) this.player.location.y;
+        this.dir = safeDir;
+        this._xPlayer = serverX;
+        this._yPlayer = serverY;
 
-        int length = _xObjTaget - _xPlayer;
-        int dx = dir * (skillSelect.point + 400);
+        int safeX;
         if (skillSelect.template.id != Skill.MA_PHONG_BA) {
+            int maxRangeX = Math.max(100, skillSelect.point + 400);
+            int length = (int) _xObjTaget - (int) serverX;
+            int dx = safeDir * (skillSelect.point + 400);
             if (Math.abs(dx) < Math.abs(length) || Math.abs(length) < 100) {
-                this._xObjTaget = (short) dx;
+                safeX = Math.abs(dx);
             } else {
-                this._xObjTaget = (short) length;
+                safeX = Math.abs(length);
             }
+            safeX = Math.min(safeX, maxRangeX);
         } else {
-            this._xObjTaget = 75;
+            safeX = 75;
         }
-        this._xObjTaget = (short) Math.abs(this._xObjTaget);
-        this._yObjTaget = (short) Math.abs(_yObjTaget);
+        int safeY = Math.min(Math.abs((int) _yObjTaget), 150);
+        this._xObjTaget = (short) safeX;
+        this._yObjTaget = (short) safeY;
         this.isStartSkillSpecial = true;
         this.stepSkillSpecial = 0;
         this.lastTimeSkillSpecial = System.currentTimeMillis();
@@ -134,8 +148,12 @@ public class NewSkill {
     public void closeSkillSpecial() {
         this.isStartSkillSpecial = false;
         this.stepSkillSpecial = 0;
-        this.playersTaget.clear();
-        this.mobsTaget.clear();
+        synchronized (this.playersTaget) {
+            this.playersTaget.clear();
+        }
+        synchronized (this.mobsTaget) {
+            this.mobsTaget.clear();
+        }
         this.close();
     }
 

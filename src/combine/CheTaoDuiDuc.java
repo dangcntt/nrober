@@ -64,9 +64,15 @@ public class CheTaoDuiDuc {
             if (Hematite != null && Hematite.isNotNullItem() && Hematite.template.id == 1423 && Hematite.quantity >= 5) {
                 if (Util.isTrue(RATIO_TAO_DA, 100)) {
                     Template.ItemTemplate duiDucTemplate = ItemService.gI().getTemplate(1438);
-                    Item DuiDuc = new Item();
-                    DuiDuc.template = duiDucTemplate;
-                    DuiDuc.quantity = 1;
+                    if (duiDucTemplate == null) {
+                        Service.gI().sendThongBao(player, "Không tìm thấy vật phẩm Dùi Đục");
+                        return;
+                    }
+                    Item DuiDuc = ItemService.gI().createNewItem((short) 1438, 1);
+                    if (DuiDuc == null || DuiDuc.template == null) {
+                        Service.gI().sendThongBao(player, "Không tìm thấy vật phẩm Dùi Đục");
+                        return;
+                    }
                     if (!InventoryService.gI().addItemBag(player, DuiDuc)) {
                         Service.gI().sendThongBao(player, "Hành trang đã đầy");
                         return;

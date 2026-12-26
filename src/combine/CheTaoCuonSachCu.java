@@ -42,24 +42,33 @@ public class CheTaoCuonSachCu {
     }
 
     public static void cheTaoCuonSachCu(Player player) {
-        if (!hasSufficientSpace(player)) {
-            Service.gI().sendThongBao(player, "Cần 1 ô trống trong hành trang.");
+        if (player == null || player.inventory == null || player.combineNew == null) {
             return;
         }
+        synchronized (player.inventory) {
+            if (!Util.canDoWithTime(player.combineNew.lastTimeCombine, 500)) {
+                return;
+            }
+            player.combineNew.lastTimeCombine = System.currentTimeMillis();
+            if (!hasSufficientSpace(player)) {
+                Service.gI().sendThongBao(player, "Cần 1 ô trống trong hành trang.");
+                return;
+            }
 
-        Item trangSachCu = InventoryService.gI().findItemBag(player, TRANG_SACH_CU_ID);
-        Item biaSach = InventoryService.gI().findItemBag(player, BIA_SACH_ID);
+            Item trangSachCu = InventoryService.gI().findItemBag(player, TRANG_SACH_CU_ID);
+            Item biaSach = InventoryService.gI().findItemBag(player, BIA_SACH_ID);
 
-        if (trangSachCu == null || biaSach == null || trangSachCu.quantity < REQUIRED_TRANG_SACH_CU || biaSach.quantity < REQUIRED_BIA_SACH) {
-            return;
-        }
+            if (trangSachCu == null || biaSach == null || trangSachCu.quantity < REQUIRED_TRANG_SACH_CU || biaSach.quantity < REQUIRED_BIA_SACH) {
+                return;
+            }
 
-        CombineService.gI().sendAddItemCombine(player, ConstNpc.BA_HAT_MIT, trangSachCu, biaSach);
+            CombineService.gI().sendAddItemCombine(player, ConstNpc.BA_HAT_MIT, trangSachCu, biaSach);
 
-        if (Util.isTrue(SUCCESS_RATE_PERCENT, 100)) {
-            processSuccess(player, trangSachCu, biaSach);
-        } else {
-            processFailure(player, trangSachCu, biaSach);
+            if (Util.isTrue(SUCCESS_RATE_PERCENT, 100)) {
+                processSuccess(player, trangSachCu, biaSach);
+            } else {
+                processFailure(player, trangSachCu, biaSach);
+            }
         }
     }
 

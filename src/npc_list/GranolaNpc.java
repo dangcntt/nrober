@@ -44,16 +44,22 @@ public class GranolaNpc extends Npc {
         }
         switch (select) {
             case 0 -> {
-                Item nr1 = InventoryService.gI().findItemBag(player, 14);
-                Item nr2 = InventoryService.gI().findItemBag(player, 15);
-                if (nr1 == null || nr1.quantity < 1 || nr2 == null || nr2.quantity < 1) {
+                boolean summoned = false;
+                synchronized (player.inventory) {
+                    Item nr1 = InventoryService.gI().findItemBag(player, 14);
+                    Item nr2 = InventoryService.gI().findItemBag(player, 15);
+                    if (nr1 != null && nr1.quantity >= 1 && nr2 != null && nr2.quantity >= 1) {
+                        InventoryService.gI().subQuantityItemsBag(player, nr1, 1);
+                        InventoryService.gI().subQuantityItemsBag(player, nr2, 1);
+                        player.lastTimeBuffCereal = System.currentTimeMillis();
+                        summoned = true;
+                    }
+                }
+                if (!summoned) {
                     Service.gI().sendThongBao(player, "Cần 1 Ngọc Rồng 1 sao và 1 Ngọc Rồng 2 sao để triệu hồi Rồng Cereal!");
                     return;
                 }
-                InventoryService.gI().subQuantityItemsBag(player, nr1, 1);
-                InventoryService.gI().subQuantityItemsBag(player, nr2, 1);
                 InventoryService.gI().sendItemBags(player);
-                player.lastTimeBuffCereal = System.currentTimeMillis();
                 player.nPoint.calPoint();
                 Service.gI().point(player);
                 Service.gI().sendThongBaoAllPlayer("Rồng Thần Cereal ban cho " + player.name + " +50% HP, KI, Sức đánh trong 60 phút!");

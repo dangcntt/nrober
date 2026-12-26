@@ -69,9 +69,15 @@ public class TaoDaHematite {
                 // Tạo đá Hematite
                 if (Util.isTrue(RATIO_TAO_DA, 100)) {
                     Template.ItemTemplate hematiteTemplate = ItemService.gI().getTemplate(1423); // ID của đá Hematite
-                    Item hematite = new Item();
-                    hematite.template = hematiteTemplate;
-                    hematite.quantity = 1;
+                    if (hematiteTemplate == null) {
+                        Service.gI().sendThongBao(player, "Không tìm thấy vật phẩm Đá Hematite");
+                        return;
+                    }
+                    Item hematite = ItemService.gI().createNewItem((short) 1423, 1);
+                    if (hematite == null || hematite.template == null) {
+                        Service.gI().sendThongBao(player, "Không tìm thấy vật phẩm Đá Hematite");
+                        return;
+                    }
                     if (!InventoryService.gI().addItemBag(player, hematite)) {
                         Service.gI().sendThongBao(player, "Hành trang đã đầy");
                         return;

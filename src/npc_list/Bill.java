@@ -125,55 +125,61 @@ public class Bill extends Npc {
     private void doiNhanhItem(Player player) {
         int[] itemIds = {1798, 1799, 1800, 1801, 1802};
         int total1805 = 0;
-        List<Item> pendingSubItems = new ArrayList<>();
-        List<Integer> pendingSubCounts = new ArrayList<>();
+        synchronized (player.inventory) {
+            List<Item> pendingSubItems = new ArrayList<>();
+            List<Integer> pendingSubCounts = new ArrayList<>();
 
-        for (int id : itemIds) {
-            int count = 0;
-            List<Item> itemsToSubtract = new ArrayList<>();
+            for (int id : itemIds) {
+                int count = 0;
+                List<Item> itemsToSubtract = new ArrayList<>();
 
-            for (Item item : player.inventory.itemsBag) {
-                if (item != null && item.template != null && item.template.id == id) {
-                    count += item.quantity;
-                    itemsToSubtract.add(item);
-                }
-            }
-
-            int soLanDoi = count / 99;
-            int soLuongTru = soLanDoi * 99;
-
-            if (soLanDoi > 0) {
-                total1805 += soLanDoi;
-                int remaining = soLuongTru;
-                for (Item item : itemsToSubtract) {
-                    if (remaining <= 0) {
-                        break;
+                for (Item item : player.inventory.itemsBag) {
+                    if (item != null && item.template != null && item.template.id == id) {
+                        count += item.quantity;
+                        itemsToSubtract.add(item);
                     }
-                    int toSub = Math.min(remaining, item.quantity);
-                    pendingSubItems.add(item);
-                    pendingSubCounts.add(toSub);
-                    remaining -= toSub;
+                }
+
+                int soLanDoi = count / 99;
+                int soLuongTru = soLanDoi * 99;
+
+                if (soLanDoi > 0) {
+                    total1805 += soLanDoi;
+                    int remaining = soLuongTru;
+                    for (Item item : itemsToSubtract) {
+                        if (remaining <= 0) {
+                            break;
+                        }
+                        int toSub = Math.min(remaining, item.quantity);
+                        pendingSubItems.add(item);
+                        pendingSubCounts.add(toSub);
+                        remaining -= toSub;
+                    }
                 }
             }
-        }
 
-        if (total1805 <= 0) {
-            Service.gI().sendThongBao(player, "Bạn không có đủ 99 phần của bất kỳ vật phẩm nào để đổi.");
-            return;
+            if (total1805 <= 0) {
+                Service.gI().sendThongBao(player, "Bạn không có đủ 99 phần của bất kỳ vật phẩm nào để đổi.");
+                return;
+            }
+            List<Item> backup = new ArrayList<>(player.inventory.itemsBag.size());
+            for (Item it : player.inventory.itemsBag) {
+                backup.add(it != null && it.isNotNullItem() ? ItemService.gI().copyItem(it) : it);
+            }
+            Item item1805 = ItemService.gI().createNewItem((short) 1805);
+            item1805.quantity = total1805;
+            if (!InventoryService.gI().addItemBag(player, item1805)) {
+                player.inventory.itemsBag.clear();
+                player.inventory.itemsBag.addAll(backup);
+                Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống!");
+                return;
+            }
+            for (int i = 0; i < pendingSubItems.size(); i++) {
+                InventoryService.gI().subQuantityItemsBag(player, pendingSubItems.get(i), pendingSubCounts.get(i));
+            }
+            player.point_sukien += total1805 * 2;
+            server.Manager.isTopSukienChanged = true;
         }
-        boolean hasTicketStack = InventoryService.gI().findItemBag(player, 1805) != null;
-        if (!hasTicketStack && InventoryService.gI().getCountEmptyBag(player) < 1) {
-            Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
-            return;
-        }
-        for (int i = 0; i < pendingSubItems.size(); i++) {
-            InventoryService.gI().subQuantityItemsBag(player, pendingSubItems.get(i), pendingSubCounts.get(i));
-        }
-        Item item1805 = ItemService.gI().createNewItem((short) 1805);
-        item1805.quantity = total1805;
-        InventoryService.gI().addItemBag(player, item1805);
-        player.point_sukien += total1805 * 2;
-        server.Manager.isTopSukienChanged = true;
 
         PlayerService.gI().sendInfoHpMpMoney(player);
         InventoryService.gI().sendItemBags(player);

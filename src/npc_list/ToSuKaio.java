@@ -109,14 +109,24 @@ public class ToSuKaio extends Npc {
             case 0 ->
                 OpenPowerService.gI().openPowerBasic(player);
             case 1 -> {
-                if (player.inventory.gold >= OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER) {
-                    if (OpenPowerService.gI().openPowerSpeed(player)) {
-                        player.inventory.gold -= OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER;
-                        Service.gI().sendMoney(player);
+                boolean ok = false;
+                long missing = 0L;
+                synchronized (player.inventory) {
+                    if (player.nPoint.limitPower < 5 || player.nPoint.limitPower >= 10) {
+                        return;
                     }
-                } else {
+                    if (player.inventory.gold < OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER) {
+                        missing = OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER - player.inventory.gold;
+                    } else if (OpenPowerService.gI().openPowerSpeed(player)) {
+                        player.inventory.gold -= OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER;
+                        ok = true;
+                    }
+                }
+                if (ok) {
+                    Service.gI().sendMoney(player);
+                } else if (missing > 0L) {
                     Service.gI().sendThongBao(player, "Bạn không đủ vàng để mở, còn thiếu "
-                            + Util.numberToMoney(OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER - player.inventory.gold) + " vàng");
+                            + Util.numberToMoney(missing) + " vàng");
                 }
             }
         }
@@ -143,14 +153,24 @@ public class ToSuKaio extends Npc {
             return;
         }
 
-        if (player.inventory.gold >= OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER) {
-            if (OpenPowerService.gI().openPowerSpeed(player.pet)) {
-                player.inventory.gold -= OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER;
-                Service.gI().sendMoney(player);
+        boolean ok = false;
+        long missing = 0L;
+        synchronized (player.inventory) {
+            if (player.pet == null || player.pet.nPoint.limitPower < 5 || player.pet.nPoint.limitPower >= 10) {
+                return;
             }
-        } else {
+            if (player.inventory.gold < OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER) {
+                missing = OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER - player.inventory.gold;
+            } else if (OpenPowerService.gI().openPowerSpeed(player.pet)) {
+                player.inventory.gold -= OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER;
+                ok = true;
+            }
+        }
+        if (ok) {
+            Service.gI().sendMoney(player);
+        } else if (missing > 0L) {
             Service.gI().sendThongBao(player, "Bạn không đủ vàng để mở, còn thiếu "
-                    + Util.numberToMoney(OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER - player.inventory.gold) + " vàng");
+                    + Util.numberToMoney(missing) + " vàng");
         }
     }
 

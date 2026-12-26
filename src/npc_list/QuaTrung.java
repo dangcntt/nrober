@@ -52,16 +52,27 @@ public class QuaTrung extends Npc {
                             this.createOtherMenu(player, ConstNpc.CONFIRM_DESTROY_EGG,
                                     "Bạn có chắc chắn muốn hủy bỏ trứng Mabư?", "Đồng ý", "Từ chối");
                         } else if (select == 1) {
-                            if (player.inventory.gold >= COST_AP_TRUNG_NHANH) {
-                                player.inventory.gold -= COST_AP_TRUNG_NHANH;
-                                player.mabuEgg.timeDone = 0;
+                            boolean ok = false;
+                            long missing = 0L;
+                            synchronized (player.inventory) {
+                                if (player.mabuEgg == null) {
+                                    return;
+                                }
+                                if (player.inventory.gold >= COST_AP_TRUNG_NHANH) {
+                                    player.inventory.gold -= COST_AP_TRUNG_NHANH;
+                                    player.mabuEgg.timeDone = 0;
+                                    ok = true;
+                                } else {
+                                    missing = COST_AP_TRUNG_NHANH - player.inventory.gold;
+                                }
+                            }
+                            if (ok) {
                                 Service.gI().sendMoney(player);
                                 player.mabuEgg.sendMabuEgg();
                             } else {
                                 Service.gI().sendThongBao(player,
                                         "Bạn không đủ vàng để thực hiện, còn thiếu "
-                                        + Util.numberToMoney(
-                                                (COST_AP_TRUNG_NHANH - player.inventory.gold))
+                                        + Util.numberToMoney(missing)
                                         + " vàng");
                             }
                         }

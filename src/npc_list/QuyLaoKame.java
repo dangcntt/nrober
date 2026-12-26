@@ -207,20 +207,17 @@ public class QuyLaoKame extends Npc {
     }
 
     private void handleTalk(Player player) {
-        if (player.LearnSkill.Time != -1 && player.LearnSkill.Time <= System.currentTimeMillis()) {
-            player.LearnSkill.Time = -1;
-            try {
-                var curSkill = SkillUtil.createSkill(SkillUtil.getTempSkillSkillByItemID(player.LearnSkill.ItemTemplateSkillId), SkillUtil.getSkillByItemID(player, player.LearnSkill.ItemTemplateSkillId).point);
-                player.BoughtSkill.add((int) player.LearnSkill.ItemTemplateSkillId);
-                SkillUtil.setSkill(player, curSkill);
-                var msg = Service.gI().messageSubCommand((byte) 62);
-                msg.writer().writeShort(curSkill.skillId);
-                player.sendMessage(msg);
-                msg.cleanup();
-                PlayerService.gI().sendInfoHpMpMoney(player);
-            } catch (Exception e) {
-                Logger.log(e.toString());
+        int finishedSkillItemId = -1;
+        synchronized (player.inventory) {
+            if (player.LearnSkill.Time != -1 && player.LearnSkill.Time <= System.currentTimeMillis()) {
+                player.LearnSkill.Time = -1;
+                finishedSkillItemId = player.LearnSkill.ItemTemplateSkillId;
+                player.LearnSkill.ItemTemplateSkillId = -1;
+                player.LearnSkill.Potential = 0;
             }
+        }
+        if (finishedSkillItemId != -1) {
+            learnSkill(player, finishedSkillItemId);
         }
 
         ArrayList<String> menu = new ArrayList<>();
@@ -243,12 +240,19 @@ public class QuyLaoKame extends Npc {
         }
     }
 
-    private void learnSkill(Player player) {
+    private void learnSkill(Player player, int itemTemplateSkillId) {
         try {
-            String[] subName = ItemService.gI().getTemplate(player.LearnSkill.ItemTemplateSkillId).name.split("");
+            var tpl = ItemService.gI().getTemplate(itemTemplateSkillId);
+            if (tpl == null || tpl.name == null || tpl.name.isEmpty()) {
+                return;
+            }
+            String[] subName = tpl.name.split("");
             byte level = Byte.parseByte(subName[subName.length - 1]);
-            Skill curSkill = SkillUtil.createSkill(SkillUtil.getTempSkillSkillByItemID(player.LearnSkill.ItemTemplateSkillId), level);
-            player.BoughtSkill.add((int) player.LearnSkill.ItemTemplateSkillId);
+            Skill curSkill = SkillUtil.createSkill(SkillUtil.getTempSkillSkillByItemID(itemTemplateSkillId), level);
+            if (curSkill == null) {
+                return;
+            }
+            player.BoughtSkill.add(itemTemplateSkillId);
             SkillUtil.setSkill(player, curSkill);
             var msg = Service.gI().messageSubCommand((byte) 62);
             msg.writer().writeShort(curSkill.skillId);
@@ -263,27 +267,46 @@ public class QuyLaoKame extends Npc {
     private void handleMenu12(Player player, int select) {
         switch (select) {
             case 0 -> {
-                if (player.LearnSkill.Time == -1) {
-                    return;
+                int skillItemId = -1;
+                boolean paidGem = false;
+                boolean notEnoughGem = false;
+                synchronized (player.inventory) {
+                    if (player.LearnSkill.Time == -1) {
+                        return;
+                    }
+                    var time = player.LearnSkill.Time - System.currentTimeMillis();
+                    if (time <= 0) {
+                        skillItemId = player.LearnSkill.ItemTemplateSkillId;
+                        player.LearnSkill.Time = -1;
+                        player.LearnSkill.ItemTemplateSkillId = -1;
+                        player.LearnSkill.Potential = 0;
+                    } else {
+                        var ngoc = 5;
+                        if (time / 600_000 >= 2) {
+                            ngoc += time / 600_000;
+                        }
+                        if (player.inventory.gem < ngoc) {
+                            notEnoughGem = true;
+                        } else {
+                            player.inventory.subGem(ngoc);
+                            paidGem = true;
+                            skillItemId = player.LearnSkill.ItemTemplateSkillId;
+                            player.LearnSkill.Time = -1;
+                            player.LearnSkill.ItemTemplateSkillId = -1;
+                            player.LearnSkill.Potential = 0;
+                        }
+                    }
                 }
-                var time = player.LearnSkill.Time - System.currentTimeMillis();
-                if (time <= 0) {
-                    player.LearnSkill.Time = -1;
-                    learnSkill(player);
-                    return;
-                }
-                var ngoc = 5;
-                if (time / 600_000 >= 2) {
-                    ngoc += time / 600_000;
-                }
-                if (player.inventory.gem < ngoc) {
+                if (notEnoughGem) {
                     Service.gI().sendThongBao(player, "Bạn không có đủ ngọc");
                     return;
                 }
-                player.inventory.subGem(ngoc);
-                Service.gI().sendMoney(player);
-                player.LearnSkill.Time = -1;
-                learnSkill(player);
+                if (paidGem) {
+                    Service.gI().sendMoney(player);
+                }
+                if (skillItemId != -1) {
+                    learnSkill(player, skillItemId);
+                }
             }
             case 1 ->
                 createOtherMenu(player, 13, "Con có muốn huỷ học kỹ năng này và nhận lại 50% số tiềm năng không ?", "Ok", "Đóng");
@@ -291,13 +314,25 @@ public class QuyLaoKame extends Npc {
     }
 
     private void handleMenu13(Player player, int select) {
-        if (select == 0 && player.LearnSkill.Time != -1) {
-            long refund = Math.max(0L, player.LearnSkill.Potential / 2L);
-            player.LearnSkill.Time = -1;
-            player.LearnSkill.ItemTemplateSkillId = -1;
-            player.LearnSkill.Potential = 0;
+        if (select != 0) {
+            return;
+        }
+        long refund = 0L;
+        boolean cancelled = false;
+        synchronized (player.inventory) {
+            if (player.LearnSkill.Time != -1) {
+                refund = Math.max(0L, player.LearnSkill.Potential / 2L);
+                player.LearnSkill.Time = -1;
+                player.LearnSkill.ItemTemplateSkillId = -1;
+                player.LearnSkill.Potential = 0;
+                if (refund > 0) {
+                    player.nPoint.tiemNang += refund;
+                }
+                cancelled = true;
+            }
+        }
+        if (cancelled) {
             if (refund > 0) {
-                player.nPoint.tiemNang += refund;
                 Service.gI().point(player);
             }
             Service.gI().sendThongBao(player, "Đã huỷ học kỹ năng và nhận lại " + Util.numberToMoney(refund) + " tiềm năng!");
@@ -337,23 +372,48 @@ public class QuyLaoKame extends Npc {
     }
 
     private void handleSkillLearning(Player player) {
-        if (player.LearnSkill.Time != -1) {
-            var time = player.LearnSkill.Time - System.currentTimeMillis();
-            if (time <= 0) {
-                player.LearnSkill.Time = -1;
-                learnSkill(player);
-                return;
+        int finishedSkillItemId = -1;
+        int learningSkillItemId = -1;
+        long timeLeft = 0;
+        synchronized (player.inventory) {
+            if (player.LearnSkill.Time != -1) {
+                timeLeft = player.LearnSkill.Time - System.currentTimeMillis();
+                if (timeLeft <= 0) {
+                    finishedSkillItemId = player.LearnSkill.ItemTemplateSkillId;
+                    player.LearnSkill.Time = -1;
+                    player.LearnSkill.ItemTemplateSkillId = -1;
+                    player.LearnSkill.Potential = 0;
+                } else {
+                    learningSkillItemId = player.LearnSkill.ItemTemplateSkillId;
+                }
             }
+        }
+        if (finishedSkillItemId != -1) {
+            learnSkill(player, finishedSkillItemId);
+            return;
+        }
+        if (learningSkillItemId != -1) {
             var ngoc = 5;
-            if (time / 600_000 >= 2) {
-                ngoc += time / 600_000;
+            if (timeLeft / 600_000 >= 2) {
+                ngoc += timeLeft / 600_000;
             }
-            String[] subName = ItemService.gI().getTemplate(player.LearnSkill.ItemTemplateSkillId).name.split("");
-            byte level = Byte.parseByte(subName[subName.length - 1]);
-            createOtherMenu(player, 12,
-                    "Con đang học kỹ năng\n" + SkillUtil.findSkillTemplate(SkillUtil.getTempSkillSkillByItemID(player.LearnSkill.ItemTemplateSkillId)).name
-                    + " cấp " + level + "\nThời gian còn lại " + TimeUtil.getTime(time),
-                    "Học Cấp tốc " + ngoc + " ngọc", "Huỷ", "Bỏ qua");
+            try {
+                var itemTpl = ItemService.gI().getTemplate(learningSkillItemId);
+                var skillTpl = SkillUtil.findSkillTemplate(SkillUtil.getTempSkillSkillByItemID(learningSkillItemId));
+                if (itemTpl == null || itemTpl.name == null || itemTpl.name.isEmpty() || skillTpl == null) {
+                    Service.gI().sendThongBao(player, "Thông tin kỹ năng đang học không hợp lệ.");
+                    return;
+                }
+                String[] subName = itemTpl.name.split("");
+                byte level = Byte.parseByte(subName[subName.length - 1]);
+                createOtherMenu(player, 12,
+                        "Con đang học kỹ năng\n" + skillTpl.name
+                        + " cấp " + level + "\nThời gian còn lại " + TimeUtil.getTime(timeLeft),
+                        "Học Cấp tốc " + ngoc + " ngọc", "Huỷ", "Bỏ qua");
+            } catch (Exception e) {
+                Logger.log(e.toString());
+                Service.gI().sendThongBao(player, "Thông tin kỹ năng đang học không hợp lệ.");
+            }
         } else {
             ShopService.gI().opendShop(player, "QUY_LAO", false);
         }
@@ -521,119 +581,140 @@ public class QuyLaoKame extends Npc {
     }
 
     private void handleKOLQuestRewardConfirm(Player player, int select, boolean isVIP) {
-        if (select == 0) {
+        if (select != 0) {
+            openBaseMenu(player);
+            return;
+        }
+        String notifyMsg = null;
+        boolean shouldOpenBase = false;
+        boolean sendBags = false;
+        int claimedStage = -1;
+        synchronized (player.inventory) {
             int currentStage;
-            Map<Integer, KOLQuestData> questsMap;
+            Map<Integer, KOLQuestData> questsMap = null;
 
             if (isVIP) {
                 Item vipTicket = InventoryService.gI().findItemBag(player, 1825);
                 if (vipTicket == null || vipTicket.quantity < 1) {
-                    Service.gI().sendThongBao(player, "Bạn cần có Vé Nhiệm Vụ VIP để nhận thưởng KOL VIP.");
-                    openBaseMenu(player);
-                    return;
+                    notifyMsg = "Bạn cần có Vé Nhiệm Vụ VIP để nhận thưởng KOL VIP.";
+                    shouldOpenBase = true;
+                } else {
+                    currentStage = player.kolVIPQuestStage;
+                    questsMap = KOL_VIP_QUESTS;
+                    if (currentStage < 1) {
+                        currentStage = 1;
+                        player.kolVIPQuestStage = 1;
+                    }
+                    claimedStage = currentStage;
                 }
-                currentStage = player.kolVIPQuestStage;
-                questsMap = KOL_VIP_QUESTS;
             } else {
                 currentStage = player.kolQuestStage;
                 questsMap = KOL_QUESTS;
-            }
-
-            if (currentStage < 1) {
-                currentStage = 1;
-                if (isVIP) {
-                    player.kolVIPQuestStage = 1;
-                } else {
+                if (currentStage < 1) {
+                    currentStage = 1;
                     player.kolQuestStage = 1;
                 }
+                claimedStage = currentStage;
             }
 
-            KOLQuestData questData = questsMap.get(currentStage);
-
-            if (questData == null) {
-                Service.gI().sendThongBao(player, "Không tìm thấy nhiệm vụ hiện tại.");
-                return;
-            }
-
-            long currentProgress = 0;
-            switch (questData.questType) {
-                case ConstNpc.KOL_QUEST_TYPE_ITEM_COLLECTION:
-                    Item requiredItem = InventoryService.gI().findItemBag(player, questData.itemId);
-                    currentProgress = requiredItem != null ? requiredItem.quantity : 0;
-                    break;
-                case ConstNpc.KOL_QUEST_TYPE_DUNGEON_COMPLETION:
-                    currentProgress = player.destronGas70CompletionCount;
-                    break;
-                case ConstNpc.KOL_QUEST_TYPE_PVP_WINS:
-                    currentProgress = player.martialArtsTournamentWins;
-                    break;
-                case ConstNpc.KOL_QUEST_TYPE_DAILY_QUEST_COMPLETION:
-                    currentProgress = player.dailySuperHardQuestCompletionCount;
-                    break;
-                case ConstNpc.KOL_QUEST_TYPE_BOSS_DEFEAT_PARTICIPATION:
-                    currentProgress = player.bossBabyDefeatParticipationCount;
-                    break;
-                case ConstNpc.KOL_QUEST_TYPE_MONSTER_KILL_COUNT:
-                    currentProgress = player.monsterKillCountAutoTrain;
-                    break;
-                default:
-                    Service.gI().sendThongBao(player, "Lỗi: Loại nhiệm vụ không xác định.");
-                    return;
-            }
-
-            if (currentProgress >= questData.requiredQuantity) {
-                int requiredSlots = 0;
-                List<Item> rewardItems = new ArrayList<>();
-                for (RewardItem rewardData : questData.rewards) {
-                    Item rewardItem = ItemService.gI().createNewItem((short) rewardData.itemId);
-                    rewardItem.quantity = rewardData.quantity;
-                    List<Item.ItemOption> options = getPetBackpackOptions(rewardData.itemId);
-                    if (options != null) {
-                        rewardItem.itemOptions.addAll(options);
-                    }
-                    rewardItems.add(rewardItem);
-                    Item existing = InventoryService.gI().findItemBag(player, rewardData.itemId);
-                    if (existing == null || rewardItem.template == null || !rewardItem.template.isUpToUp) {
-                        requiredSlots++;
-                    }
-                }
-                if (InventoryService.gI().getCountEmptyBag(player) < requiredSlots) {
-                    Service.gI().sendThongBao(player, "Hành trang cần ít nhất " + requiredSlots + " ô trống để nhận thưởng!");
-                    return;
-                }
-
-                for (Item rewardItem : rewardItems) {
-                    if (!InventoryService.gI().addItemBag(player, rewardItem)) {
-                        InventoryService.gI().sendItemBags(player);
-                        Service.gI().sendThongBao(player, "Không thể nhận đủ phần thưởng, vui lòng kiểm tra lại hành trang!");
-                        return;
-                    }
-                }
-
-                if (questData.questType == ConstNpc.KOL_QUEST_TYPE_ITEM_COLLECTION) {
-                    Item requiredItem = InventoryService.gI().findItemBag(player, questData.itemId);
-                    if (requiredItem != null) {
-                        InventoryService.gI().subQuantityItemsBag(player, requiredItem, questData.requiredQuantity);
-                    }
-                }
-
-                InventoryService.gI().sendItemBags(player);
-
-                Service.gI().sendThongBao(player, "Bạn đã nhận phần thưởng nhiệm vụ " + (isVIP ? "KOL VIP" : "KOL") + " cấp " + currentStage + "!");
-
-                if (isVIP) {
-                    player.kolVIPQuestStage++;
+            if (notifyMsg == null && questsMap != null) {
+                KOLQuestData questData = questsMap.get(claimedStage);
+                if (questData == null) {
+                    notifyMsg = "Không tìm thấy nhiệm vụ hiện tại.";
                 } else {
-                    player.kolQuestStage++;
+                    long currentProgress = 0;
+                    Item requiredItem = null;
+                    boolean invalidType = false;
+                    switch (questData.questType) {
+                        case ConstNpc.KOL_QUEST_TYPE_ITEM_COLLECTION:
+                            requiredItem = InventoryService.gI().findItemBag(player, questData.itemId);
+                            currentProgress = requiredItem != null ? requiredItem.quantity : 0;
+                            break;
+                        case ConstNpc.KOL_QUEST_TYPE_DUNGEON_COMPLETION:
+                            currentProgress = player.destronGas70CompletionCount;
+                            break;
+                        case ConstNpc.KOL_QUEST_TYPE_PVP_WINS:
+                            currentProgress = player.martialArtsTournamentWins;
+                            break;
+                        case ConstNpc.KOL_QUEST_TYPE_DAILY_QUEST_COMPLETION:
+                            currentProgress = player.dailySuperHardQuestCompletionCount;
+                            break;
+                        case ConstNpc.KOL_QUEST_TYPE_BOSS_DEFEAT_PARTICIPATION:
+                            currentProgress = player.bossBabyDefeatParticipationCount;
+                            break;
+                        case ConstNpc.KOL_QUEST_TYPE_MONSTER_KILL_COUNT:
+                            currentProgress = player.monsterKillCountAutoTrain;
+                            break;
+                        default:
+                            invalidType = true;
+                            notifyMsg = "Lỗi: Loại nhiệm vụ không xác định.";
+                            break;
+                    }
+
+                    if (!invalidType) {
+                        if (currentProgress < questData.requiredQuantity) {
+                            notifyMsg = "Bạn không đủ điều kiện hoàn thành nhiệm vụ!";
+                            shouldOpenBase = true;
+                        } else {
+                            List<Item> rewardItems = new ArrayList<>();
+                            for (RewardItem rewardData : questData.rewards) {
+                                Item rewardItem = ItemService.gI().createNewItem((short) rewardData.itemId);
+                                if (rewardItem == null || rewardItem.template == null) {
+                                    notifyMsg = "Lỗi: Không thể tạo phần thưởng nhiệm vụ.";
+                                    rewardItems.clear();
+                                    break;
+                                }
+                                rewardItem.quantity = rewardData.quantity;
+                                List<Item.ItemOption> options = getPetBackpackOptions(rewardData.itemId);
+                                if (options != null) {
+                                    rewardItem.itemOptions.addAll(options);
+                                }
+                                rewardItems.add(rewardItem);
+                            }
+
+                            if (notifyMsg == null && questsMap != null) {
+                                List<Item> backup = new ArrayList<>(player.inventory.itemsBag.size());
+                                for (Item it : player.inventory.itemsBag) {
+                                    backup.add(it != null && it.isNotNullItem() ? ItemService.gI().copyItem(it) : it);
+                                }
+                                boolean allAdded = true;
+                                for (Item rewardItem : rewardItems) {
+                                    if (!InventoryService.gI().addItemBag(player, rewardItem)) {
+                                        allAdded = false;
+                                        break;
+                                    }
+                                }
+                                if (!allAdded) {
+                                    player.inventory.itemsBag.clear();
+                                    player.inventory.itemsBag.addAll(backup);
+                                    notifyMsg = "Không thể nhận đủ phần thưởng, vui lòng dọn trống hành trang và thử lại!";
+                                    sendBags = true;
+                                } else {
+                                    if (questData.questType == ConstNpc.KOL_QUEST_TYPE_ITEM_COLLECTION && requiredItem != null) {
+                                        InventoryService.gI().subQuantityItemsBag(player, requiredItem, questData.requiredQuantity);
+                                    }
+                                    if (isVIP) {
+                                        player.kolVIPQuestStage = claimedStage + 1;
+                                    } else {
+                                        player.kolQuestStage = claimedStage + 1;
+                                    }
+                                    sendBags = true;
+                                    shouldOpenBase = true;
+                                    notifyMsg = "Bạn đã nhận phần thưởng nhiệm vụ " + (isVIP ? "KOL VIP" : "KOL") + " cấp " + claimedStage + "!";
+                                }
+                            }
+                        }
+                    }
                 }
-
-                openBaseMenu(player);
-
-            } else {
-                Service.gI().sendThongBao(player, "Bạn không đủ điều kiện hoàn thành nhiệm vụ!");
-                openBaseMenu(player);
             }
-        } else {
+        }
+        if (sendBags) {
+            InventoryService.gI().sendItemBags(player);
+        }
+        if (notifyMsg != null) {
+            Service.gI().sendThongBao(player, notifyMsg);
+        }
+        if (shouldOpenBase) {
             openBaseMenu(player);
         }
     }

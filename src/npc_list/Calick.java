@@ -27,7 +27,7 @@ public class Calick extends Npc {
         super(mapId, status, cx, cy, tempId, avartar);
     }
 
-    private void changeMap() {
+    private synchronized void changeMap() {
         if (this.mapId != 102) {
             count++;
             if (this.count >= COUNT_CHANGE) {
@@ -36,12 +36,23 @@ public class Calick extends Npc {
                 if (mapcl == null) {
                     return;
                 }
-                this.map.npcs.remove(this);
+                Map oldMap = this.map;
+                if (oldMap != null && oldMap.npcs != null) {
+                    synchronized (oldMap.npcs) {
+                        oldMap.npcs.remove(this);
+                    }
+                }
                 this.mapId = mapcl.mapId;
                 this.cx = Util.nextInt(100, Math.max(101, mapcl.mapWidth - 100));
                 this.cy = mapcl.yPhysicInTop(this.cx, 0);
                 this.map = mapcl;
-                this.map.npcs.add(this);
+                if (mapcl.npcs != null) {
+                    synchronized (mapcl.npcs) {
+                        if (!mapcl.npcs.contains(this)) {
+                            mapcl.npcs.add(this);
+                        }
+                    }
+                }
             }
         }
     }

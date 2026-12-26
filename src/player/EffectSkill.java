@@ -91,6 +91,8 @@ public class EffectSkill {
     public boolean anTroi;
     public long lastTimeTroi;
     public int timeTroi;
+    public long lastTimeAnTroi;
+    public int timeAnTroi;
     public Player plTroi;
     public Player plAnTroi;
     public Mob mobAnTroi;
@@ -158,6 +160,15 @@ public class EffectSkill {
         if (useTroi) {
             EffectSkillService.gI().removeUseTroi(this.player);
         }
+        if (anTroi) {
+            EffectSkillService.gI().removeAnTroi(this.player);
+        }
+        if (isUseMafuba) {
+            isUseMafuba = false;
+            if (player != null && player.newSkill != null) {
+                player.newSkill.closeSkillSpecial();
+            }
+        }
         if (isStun) {
             EffectSkillService.gI().removeStun(this.player);
         }
@@ -194,10 +205,13 @@ public class EffectSkill {
         if (isShielding && (Util.canDoWithTime(lastTimeShieldUp, timeShield))) {
             EffectSkillService.gI().removeShield(player);
         }
-        if (useTroi && Util.canDoWithTime(lastTimeTroi, timeTroi)
-                || plAnTroi != null && plAnTroi.isDie()
-                || useTroi && isHaveEffectSkill()) {
+        if (useTroi && (Util.canDoWithTime(lastTimeTroi, timeTroi) || isHaveEffectSkill())
+                || plAnTroi != null && (plAnTroi.isDie() || plAnTroi.zone != player.zone || plAnTroi.beforeDispose)) {
             EffectSkillService.gI().removeUseTroi(this.player);
+        }
+        if (anTroi && (Util.canDoWithTime(lastTimeAnTroi, timeAnTroi)
+                || (plTroi != null && (plTroi.isDie() || plTroi.zone != player.zone || plTroi.beforeDispose)))) {
+            EffectSkillService.gI().removeAnTroi(this.player);
         }
         if (isStun && Util.canDoWithTime(lastTimeStartStun, timeStun)) {
             EffectSkillService.gI().removeStun(this.player);

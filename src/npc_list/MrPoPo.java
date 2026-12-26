@@ -94,7 +94,27 @@ public class MrPoPo extends Npc {
                     }
                 } else if (player.idMark.getIndexMenu() == 2) {
                     if (select == 0 && player.clan != null) {
-                        if (player.clan.KhiGasHuyDiet == null) {
+                        Clan clan = player.clan;
+                        ClanMember cm = clan.getClanMember((int) player.id);
+                        if (cm == null || cm.getNumDateFromJoinTimeToToday() < 2) {
+                            NpcService.gI().createTutorial(player, tempId, this.avartar,
+                                    "Gia nhập bang hội trên 2 ngày mới được tham gia");
+                            return;
+                        }
+                        if (player.getSession() == null || !player.getSession().actived) {
+                            Service.gI().sendThongBao(player, "Vui lòng mở thành viên trước");
+                            return;
+                        }
+                        if (clan.KhiGasHuyDiet == null) {
+                            if (!clan.isLeader(player)) {
+                                NpcService.gI().createTutorial(player, tempId, this.avartar, "Chức năng chỉ dành cho bang chủ");
+                                return;
+                            }
+                            if (clan.members.size() < DestronGas.N_PLAYER_CLAN) {
+                                NpcService.gI().createTutorial(player, tempId, this.avartar,
+                                        "Bang hội phải có ít nhất 5 thành viên mới có thể tham gia");
+                                return;
+                            }
                             Object obj = PLAYERID_OBJECT.get(player.id);
                             if (obj == null) {
                                 Service.gI().sendThongBao(player, "Không tìm thấy cấp độ đã chọn, vui lòng chọn lại!");

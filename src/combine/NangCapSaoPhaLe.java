@@ -99,9 +99,15 @@ public class NangCapSaoPhaLe {
                 if (Util.isTrue(RATIO_NANG_CAP, 100)) {
                     int getSaoPhaLeCap2Id = getSaoPhaLeCap2Id(saoPhaLe.template.id);
                     ItemTemplate newTemplate = ItemService.gI().getTemplate(getSaoPhaLeCap2Id);
-                    Item newItem = new Item();
-                    newItem.template = newTemplate;
-                    newItem.quantity = 1;
+                    if (newTemplate == null) {
+                        Service.gI().sendThongBao(player, "Không tìm thấy vật phẩm Sao Pha Lê cấp 2");
+                        return;
+                    }
+                    Item newItem = ItemService.gI().createNewItem((short) getSaoPhaLeCap2Id, 1);
+                    if (newItem == null || newItem.template == null) {
+                        Service.gI().sendThongBao(player, "Không tìm thấy vật phẩm Sao Pha Lê cấp 2");
+                        return;
+                    }
                     newItem.itemOptions.clear();
                     
                     for (Item.ItemOption option : saoPhaLe.itemOptions) {

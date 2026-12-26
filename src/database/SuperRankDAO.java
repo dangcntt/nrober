@@ -9,6 +9,7 @@ import matches.dai_hoi_vo_thuat.SuperRank;
 import matches.dai_hoi_vo_thuat.SuperRankBuilder;
 import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
+import player.Inventory;
 import player.Player;
 import org.json.simple.parser.JSONParser;
 import utils.Logger;
@@ -132,13 +133,21 @@ public class SuperRankDAO {
             JSONArray historyList;
 
             try {
-                historyList = (JSONArray) parser.parse(rs.getString("history"));
+                String rawHistory = rs.getString("history");
+                historyList = rawHistory != null ? (JSONArray) parser.parse(rawHistory) : null;
                 if (historyList != null) {
                     text.append(rs.getInt("win")).append(":").append(rs.getInt("lose"));
                     for (Object obj : historyList) {
+                        if (!(obj instanceof JSONObject)) {
+                            continue;
+                        }
                         JSONObject history = (JSONObject) obj;
-                        text.append("\n").append((String) history.get("event")).append(" ")
-                                .append(TimeUtil.getTimeLeft((Long) history.get("timestamp")));
+                        Object eventObj = history.get("event");
+                        Object tsObj = history.get("timestamp");
+                        if (eventObj != null && tsObj instanceof Number) {
+                            text.append("\n").append(String.valueOf(eventObj)).append(" ")
+                                    .append(TimeUtil.getTimeLeft(((Number) tsObj).longValue()));
+                        }
                     }
                 } else {
                     text.append("Thắng/Thua: ").append(rs.getInt("win")).append("/").append(rs.getInt("lose"));
@@ -157,7 +166,8 @@ public class SuperRankDAO {
             try {
                 JSONArray dataArray = new JSONArray();
 
-                dataArray.add(player.inventory.gold);
+                dataArray.add(player.inventory.gold > Inventory.LIMIT_GOLD
+                        ? Inventory.LIMIT_GOLD : player.inventory.gold);
                 dataArray.add(player.inventory.gem);
                 dataArray.add(player.inventory.ruby);
                 dataArray.add(player.inventory.coupon);
@@ -186,13 +196,21 @@ public class SuperRankDAO {
                 player.superRank.lose = rs.getInt("lose");
 
                 JSONParser parser = new JSONParser();
-                JSONArray history = (JSONArray) parser.parse(rs.getString("history"));
-                for (Object doc : history) {
-                    JSONObject obj = (JSONObject) doc;
-                    String event = (String) obj.get("event");
-                    Long timestamp = (Long) obj.get("timestamp");
-                    player.superRank.history.add(event);
-                    player.superRank.lastTime.add(timestamp);
+                String rawHistory = rs.getString("history");
+                JSONArray history = rawHistory != null ? (JSONArray) parser.parse(rawHistory) : null;
+                if (history != null) {
+                    for (Object doc : history) {
+                        if (!(doc instanceof JSONObject)) {
+                            continue;
+                        }
+                        JSONObject obj = (JSONObject) doc;
+                        Object eventObj = obj.get("event");
+                        Object tsObj = obj.get("timestamp");
+                        if (eventObj != null && tsObj instanceof Number) {
+                            player.superRank.history.add(String.valueOf(eventObj));
+                            player.superRank.lastTime.add(((Number) tsObj).longValue());
+                        }
+                    }
                 }
             }
 
@@ -248,7 +266,8 @@ public class SuperRankDAO {
         for (int i = 0; i < player.superRank.history.size(); i++) {
             JSONObject history = new JSONObject();
             history.put("event", player.superRank.history.get(i));
-            history.put("timestamp", player.superRank.lastPKTime);
+            long ts = i < player.superRank.lastTime.size() ? player.superRank.lastTime.get(i) : player.superRank.lastPKTime;
+            history.put("timestamp", ts);
             historyList.add(history);
         }
         JSONObject info = new JSONObject();

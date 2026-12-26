@@ -44,7 +44,8 @@ public class ShopDAO {
                     TabShop tab = new TabShop();
                     tab.shop = shop;
                     tab.id = rs.getInt("id");
-                    tab.name = rs.getString("name").replaceAll("<>", "\n");
+                    String rawName = rs.getString("name");
+                    tab.name = rawName != null ? rawName.replaceAll("<>", "\n") : "";
                     loadItemShop(con, tab);
                     shop.tabShops.add(tab);
                 }

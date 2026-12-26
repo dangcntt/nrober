@@ -32,25 +32,34 @@ public class GokuSSJ2 extends Npc {
     public void confirmMenu(Player player, int select) {
         if (canOpenNpc(player) && player.idMark.isBaseMenu()) {
             if (select == 0) {
-                int soluong = InventoryService.gI().getParam(player, 31, 590);
-                if (soluong >= 9999) {
-                    if (InventoryService.gI().getCountEmptyBag(player) < 1) {
-                        Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
-                        return;
+                boolean claimed = false;
+                String failMsg = null;
+                synchronized (player.inventory) {
+                    int soluong = InventoryService.gI().getParam(player, 31, 590);
+                    if (soluong >= 9999) {
+                        if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+                            failMsg = "Hành trang cần ít nhất 1 ô trống!";
+                        } else {
+                            Item yardart = ItemService.gI().createNewItem((short) (player.gender + 592));
+                            yardart.itemOptions.add(new Item.ItemOption(47, 400));
+                            yardart.itemOptions.add(new Item.ItemOption(97, 10));
+                            yardart.itemOptions.add(new Item.ItemOption(14, 10));
+                            if (!InventoryService.gI().addItemBag(player, yardart)) {
+                                failMsg = "Không thể thêm vật phẩm vào hành trang!";
+                            } else {
+                                InventoryService.gI().subParamItemsBag(player, 590, 31, 9999);
+                                claimed = true;
+                            }
+                        }
+                    } else {
+                        failMsg = "Bạn còn thiếu " + (9999 - soluong) + " bí kíp nữa!";
                     }
-                    Item yardart = ItemService.gI().createNewItem((short) (player.gender + 592));
-                    yardart.itemOptions.add(new Item.ItemOption(47, 400));
-                    yardart.itemOptions.add(new Item.ItemOption(97, 10));
-                    yardart.itemOptions.add(new Item.ItemOption(14, 10));
-                    if (!InventoryService.gI().addItemBag(player, yardart)) {
-                        Service.gI().sendThongBao(player, "Không thể thêm vật phẩm vào hành trang!");
-                        return;
-                    }
-                    InventoryService.gI().subParamItemsBag(player, 590, 31, 9999);
+                }
+                if (claimed) {
                     InventoryService.gI().sendItemBags(player);
                     Service.gI().sendThongBao(player, "Bạn nhận được võ phục của người Yardrat");
-                } else {
-                    Service.gI().sendThongBao(player, "Bạn còn thiếu " + (9999 - soluong) + " bí kíp nữa!");
+                } else if (failMsg != null) {
+                    Service.gI().sendThongBao(player, failMsg);
                 }
             }
         }

@@ -3,6 +3,8 @@ package npc_list;
 import database.PlayerDAO;
 import item.Item;
 import item.Item.ItemOption;
+import java.util.ArrayList;
+import java.util.List;
 import npc.Npc;
 import player.Player;
 import services.InventoryService;
@@ -10,6 +12,7 @@ import services.ItemService;
 import services.PetService;
 import services.Service;
 import shop.ShopService;
+import utils.Logger;
 
 public class ToriBot extends Npc {
 
@@ -142,259 +145,218 @@ public class ToriBot extends Npc {
         if (pl.getSession() == null) {
             return;
         }
-        if (pl.vipPurchaseCount >= 4) {
-            Service.gI().sendThongBao(pl, "Bạn đã mua tối đa 4 lượt VIP!");
-            return;
-        }
         int requiredSlots = (vipLevel == 1) ? 6 : (vipLevel == 2) ? 7 : (vipLevel == 3) ? 9 : 10;
-        if (InventoryService.gI().getCountEmptyBag(pl) < requiredSlots) {
-            Service.gI().sendThongBao(pl, "Hành trang cần ít nhất " + requiredSlots + " ô trống để nhận trọn bộ quà VIP " + vipLevel + "!");
-            return;
-        }
-        if (pl.getSession().vnd < cost) {
-            Service.gI().sendThongBao(pl, "Không đủ tiền (" + (cost / 1000) + "k VND) để mua VIP!");
-            return;
-        }
-        if (!PlayerDAO.subvnd(pl, cost)) {
-            Service.gI().sendThongBao(pl, "Không đủ tiền hoặc lỗi trừ VND, vui lòng thử lại!");
-            return;
-        }
-        if (pl.vip >= vipLevel) {
-            Service.gI().sendThongBao(pl, "Bạn đã có VIP cấp " + pl.vip + ". Bạn nhận lại trọn bộ phần thưởng gói VIP " + vipLevel + "!");
-        }
-        if (vipLevel > pl.vip) {
-            pl.vip = (byte) vipLevel;
-        }
-        pl.vipPurchaseCount++;
-        switch (vipLevel) {
-            case 1 ->
-                VIP1(pl);
-            case 2 ->
-                VIP2(pl);
-            case 3 ->
-                VIP3(pl);
-            case 4 ->
-                VIP4(pl);
-            default -> {
+        String failMsg = null;
+        String alreadyVipMsg = null;
+        boolean needPet = false;
+        int newPurchaseCount = 0;
+        List<Item> failedItems = new ArrayList<>();
+        synchronized (pl.inventory) {
+            if (pl.getSession() == null) {
+                return;
+            }
+            if (pl.vipPurchaseCount >= 4) {
+                failMsg = "Bạn đã mua tối đa 4 lượt VIP!";
+            } else if (InventoryService.gI().getCountEmptyBag(pl) < requiredSlots) {
+                failMsg = "Hành trang cần ít nhất " + requiredSlots + " ô trống để nhận trọn bộ quà VIP " + vipLevel + "!";
+            } else if (pl.getSession().vnd < cost) {
+                failMsg = "Không đủ tiền (" + (cost / 1000) + "k VND) để mua VIP!";
+            } else if (!PlayerDAO.subvnd(pl, cost)) {
+                failMsg = "Không đủ tiền hoặc lỗi trừ VND, vui lòng thử lại!";
+            } else {
+                if (pl.vip >= vipLevel) {
+                    alreadyVipMsg = "Bạn đã có VIP cấp " + pl.vip + ". Bạn nhận lại trọn bộ phần thưởng gói VIP " + vipLevel + "!";
+                }
+                if (vipLevel > pl.vip) {
+                    pl.vip = (byte) vipLevel;
+                }
+                pl.vipPurchaseCount++;
+                newPurchaseCount = pl.vipPurchaseCount;
+                long currentTime = System.currentTimeMillis();
+                long time = 30L * 24 * 60 * 60 * 1000;
+                if (pl.timevip < currentTime) {
+                    pl.timevip = currentTime + time;
+                } else {
+                    pl.timevip += time;
+                }
+                List<Item> rewards = buildVipRewards(vipLevel);
+                if (vipLevel >= 1 && vipLevel <= 3 && pl.pet == null) {
+                    needPet = true;
+                }
+                for (Item reward : rewards) {
+                    if (reward == null || reward.template == null || !InventoryService.gI().addItemBag(pl, reward)) {
+                        failedItems.add(reward);
+                    }
+                }
             }
         }
-
-        Service.gI().sendThongBao(pl, "Mua VIP " + vipLevel + " thành công! Bạn đã mua " + pl.vipPurchaseCount + "/4 lượt VIP.");
+        if (failMsg != null) {
+            Service.gI().sendThongBao(pl, failMsg);
+            return;
+        }
+        if (needPet && pl.pet == null) {
+            PetService.gI().createNormalPet(pl);
+        }
+        InventoryService.gI().sendItemBags(pl);
+        if (!failedItems.isEmpty()) {
+            StringBuilder ids = new StringBuilder();
+            for (Item it : failedItems) {
+                ids.append(it != null && it.template != null ? it.template.id : "null").append(",");
+            }
+            Logger.error("[ToriBot] Failed to add VIP " + vipLevel + " items for player " + pl.name + " (id=" + pl.id + "): " + ids + "\n");
+            Service.gI().sendThongBao(pl, "Một số vật phẩm VIP không thể thêm vào hành trang, vui lòng liên hệ Admin để được hỗ trợ!");
+        }
+        if (alreadyVipMsg != null) {
+            Service.gI().sendThongBao(pl, alreadyVipMsg);
+        }
+        Service.gI().sendThongBao(pl, "Mua VIP " + vipLevel + " thành công! Bạn đã mua " + newPurchaseCount + "/4 lượt VIP.");
         openBaseMenu(pl);
     }
 
-    private void VIP1(Player pl) {
-        long currentTime = System.currentTimeMillis();
-        long time = 30L * 24 * 60 * 60 * 1000;
+    private List<Item> buildVipRewards(int vipLevel) {
+        List<Item> items = new ArrayList<>();
+        switch (vipLevel) {
+            case 1 -> {
+                items.add(ItemService.gI().createNewItem((short) 457, 200));
+                items.add(ItemService.gI().createNewItem((short) 459, 10));
 
-        if (pl.timevip < currentTime) {
-            pl.timevip = currentTime + time;
-        } else {
-            pl.timevip += time;
+                Item mount = ItemService.gI().createNewItem((short) 1252);
+                mount.itemOptions.add(new ItemOption(50, 10));
+                mount.itemOptions.add(new ItemOption(77, 10));
+                mount.itemOptions.add(new ItemOption(103, 10));
+                mount.itemOptions.add(new ItemOption(93, 30));
+                items.add(mount);
+
+                Item pet = ItemService.gI().createNewItem((short) 1248);
+                pet.itemOptions.add(new ItemOption(50, 10));
+                pet.itemOptions.add(new ItemOption(77, 10));
+                pet.itemOptions.add(new ItemOption(103, 10));
+                pet.itemOptions.add(new ItemOption(93, 30));
+                items.add(pet);
+
+                Item hammer = ItemService.gI().createNewItem((short) 1254); // Búa hắc hường
+                hammer.itemOptions.add(new ItemOption(50, 10));
+                hammer.itemOptions.add(new ItemOption(77, 10));
+                hammer.itemOptions.add(new ItemOption(103, 10));
+                hammer.itemOptions.add(new ItemOption(93, 30));
+                items.add(hammer);
+
+                items.add(ItemService.gI().createNewItem((short) 987, 5));
+            }
+            case 2 -> {
+                items.add(ItemService.gI().createNewItem((short) 457, 500));
+                items.add(ItemService.gI().createNewItem((short) 459, 10));
+
+                Item mount = ItemService.gI().createNewItem((short) 1252);
+                mount.itemOptions.add(new ItemOption(50, 12));
+                mount.itemOptions.add(new ItemOption(77, 12));
+                mount.itemOptions.add(new ItemOption(103, 12));
+                mount.itemOptions.add(new ItemOption(93, 30));
+                items.add(mount);
+
+                Item pet = ItemService.gI().createNewItem((short) 1248);
+                pet.itemOptions.add(new ItemOption(50, 12));
+                pet.itemOptions.add(new ItemOption(77, 12));
+                pet.itemOptions.add(new ItemOption(103, 12));
+                pet.itemOptions.add(new ItemOption(93, 30));
+                items.add(pet);
+
+                Item hammer = ItemService.gI().createNewItem((short) 1254);
+                hammer.itemOptions.add(new ItemOption(50, 12));
+                hammer.itemOptions.add(new ItemOption(77, 12));
+                hammer.itemOptions.add(new ItemOption(103, 12));
+                hammer.itemOptions.add(new ItemOption(93, 30));
+                items.add(hammer);
+
+                items.add(ItemService.gI().createNewItem((short) 987, 10));
+
+                Item caiTrang = ItemService.gI().createNewItem((short) 584);
+                caiTrang.itemOptions.add(new ItemOption(50, 24));
+                caiTrang.itemOptions.add(new ItemOption(77, 24));
+                caiTrang.itemOptions.add(new ItemOption(117, 15));
+                caiTrang.itemOptions.add(new ItemOption(93, 30));
+                items.add(caiTrang);
+            }
+            case 3 -> {
+                items.add(ItemService.gI().createNewItem((short) 457, 700));
+                items.add(ItemService.gI().createNewItem((short) 459, 10));
+
+                Item mount = ItemService.gI().createNewItem((short) 1252);
+                mount.itemOptions.add(new ItemOption(50, 12));
+                mount.itemOptions.add(new ItemOption(77, 12));
+                mount.itemOptions.add(new ItemOption(103, 12));
+                items.add(mount);
+
+                Item pet = ItemService.gI().createNewItem((short) 1248);
+                pet.itemOptions.add(new ItemOption(50, 12));
+                pet.itemOptions.add(new ItemOption(77, 12));
+                pet.itemOptions.add(new ItemOption(103, 12));
+                items.add(pet);
+
+                Item hammer = ItemService.gI().createNewItem((short) 1254);
+                hammer.itemOptions.add(new ItemOption(50, 12));
+                hammer.itemOptions.add(new ItemOption(77, 12));
+                hammer.itemOptions.add(new ItemOption(103, 12));
+                items.add(hammer);
+
+                items.add(ItemService.gI().createNewItem((short) 987, 30));
+
+                Item caiTrang = ItemService.gI().createNewItem((short) 584);
+                caiTrang.itemOptions.add(new ItemOption(50, 24));
+                caiTrang.itemOptions.add(new ItemOption(77, 24));
+                caiTrang.itemOptions.add(new ItemOption(117, 15));
+                items.add(caiTrang);
+
+                Item capsule = ItemService.gI().createNewItem((short) 1655, 2);
+                capsule.itemOptions.add(new ItemOption(30, 0));
+                items.add(capsule);
+
+                items.add(ItemService.gI().createNewItem((short) 956, 10));
+            }
+            case 4 -> {
+                items.add(ItemService.gI().createNewItem((short) 457, 1000));
+                items.add(ItemService.gI().createNewItem((short) 459, 10));
+                items.add(ItemService.gI().createNewItem((short) 568, 1));
+                items.add(ItemService.gI().createNewItem((short) 987, 50));
+
+                Item submarine = ItemService.gI().createNewItem((short) 1554);
+                submarine.itemOptions.add(new ItemOption(50, 15));
+                submarine.itemOptions.add(new ItemOption(77, 15));
+                submarine.itemOptions.add(new ItemOption(103, 15));
+                submarine.itemOptions.add(new ItemOption(14, 10));
+                items.add(submarine);
+
+                Item petDragon = ItemService.gI().createNewItem((short) 1771);
+                petDragon.itemOptions.add(new ItemOption(50, 18));
+                petDragon.itemOptions.add(new ItemOption(77, 18));
+                petDragon.itemOptions.add(new ItemOption(5, 18));
+                petDragon.itemOptions.add(new ItemOption(14, 10));
+                petDragon.itemOptions.add(new ItemOption(236, 15));
+                items.add(petDragon);
+
+                Item hammer = ItemService.gI().createNewItem((short) 1772);
+                hammer.itemOptions.add(new ItemOption(50, 15));
+                hammer.itemOptions.add(new ItemOption(77, 15));
+                hammer.itemOptions.add(new ItemOption(103, 15));
+                hammer.itemOptions.add(new ItemOption(236, 15));
+                items.add(hammer);
+
+                Item caiTrang = ItemService.gI().createNewItem((short) 1557);
+                caiTrang.itemOptions.add(new ItemOption(50, 25));
+                caiTrang.itemOptions.add(new ItemOption(77, 25));
+                caiTrang.itemOptions.add(new ItemOption(117, 25));
+                caiTrang.itemOptions.add(new ItemOption(236, 25));
+                items.add(caiTrang);
+
+                Item capsule = ItemService.gI().createNewItem((short) 1655, 5);
+                capsule.itemOptions.add(new ItemOption(30, 0));
+                items.add(capsule);
+
+                items.add(ItemService.gI().createNewItem((short) 1204, 20));
+            }
+            default -> {
+            }
         }
-
-        Item gold = ItemService.gI().createNewItem((short) 457, 200);
-        Item coupon = ItemService.gI().createNewItem((short) 459, 10);
-
-        Item mount = ItemService.gI().createNewItem((short) 1252);
-        mount.itemOptions.add(new ItemOption(50, 10));
-        mount.itemOptions.add(new ItemOption(77, 10));
-        mount.itemOptions.add(new ItemOption(103, 10));
-        mount.itemOptions.add(new ItemOption(93, 30));
-
-        Item pet = ItemService.gI().createNewItem((short) 1248);
-        pet.itemOptions.add(new ItemOption(50, 10));
-        pet.itemOptions.add(new ItemOption(77, 10));
-        pet.itemOptions.add(new ItemOption(103, 10));
-        pet.itemOptions.add(new ItemOption(93, 30));
-
-        Item hammer = ItemService.gI().createNewItem((short) 1254); // Búa hắc hường
-        hammer.itemOptions.add(new ItemOption(50, 10));
-        hammer.itemOptions.add(new ItemOption(77, 10));
-        hammer.itemOptions.add(new ItemOption(103, 10));
-        hammer.itemOptions.add(new ItemOption(93, 30));
-
-        Item protectStone = ItemService.gI().createNewItem((short) 987, 5);
-
-        if (pl.pet == null) {
-            PetService.gI().createNormalPet(pl);
-        }
-
-        InventoryService.gI().addItemBag(pl, gold);
-        InventoryService.gI().addItemBag(pl, coupon);
-        InventoryService.gI().addItemBag(pl, mount);
-        InventoryService.gI().addItemBag(pl, pet);
-        InventoryService.gI().addItemBag(pl, hammer);
-        InventoryService.gI().addItemBag(pl, protectStone);
-
-        InventoryService.gI().sendItemBags(pl);
-    }
-
-    private void VIP2(Player pl) {
-        long currentTime = System.currentTimeMillis();
-        long time = 30L * 24 * 60 * 60 * 1000;
-
-        if (pl.timevip < currentTime) {
-            pl.timevip = currentTime + time;
-        } else {
-            pl.timevip += time;
-        }
-
-        Item gold = ItemService.gI().createNewItem((short) 457, 500);
-        Item coupon = ItemService.gI().createNewItem((short) 459, 10);
-
-        Item mount = ItemService.gI().createNewItem((short) 1252);
-        mount.itemOptions.add(new ItemOption(50, 12));
-        mount.itemOptions.add(new ItemOption(77, 12));
-        mount.itemOptions.add(new ItemOption(103, 12));
-        mount.itemOptions.add(new ItemOption(93, 30));
-
-        Item pet = ItemService.gI().createNewItem((short) 1248);
-        pet.itemOptions.add(new ItemOption(50, 12));
-        pet.itemOptions.add(new ItemOption(77, 12));
-        pet.itemOptions.add(new ItemOption(103, 12));
-        pet.itemOptions.add(new ItemOption(93, 30));
-
-        Item hammer = ItemService.gI().createNewItem((short) 1254);
-        hammer.itemOptions.add(new ItemOption(50, 12));
-        hammer.itemOptions.add(new ItemOption(77, 12));
-        hammer.itemOptions.add(new ItemOption(103, 12));
-        hammer.itemOptions.add(new ItemOption(93, 30));
-
-        Item protectStone = ItemService.gI().createNewItem((short) 987, 10);
-
-        if (pl.pet == null) {
-            PetService.gI().createNormalPet(pl);
-        }
-        Item caiTrang = ItemService.gI().createNewItem((short) 584);
-        caiTrang.itemOptions.add(new ItemOption(50, 24));
-        caiTrang.itemOptions.add(new ItemOption(77, 24));
-        caiTrang.itemOptions.add(new ItemOption(117, 15));
-        caiTrang.itemOptions.add(new ItemOption(93, 30));
-
-        InventoryService.gI().addItemBag(pl, gold);
-        InventoryService.gI().addItemBag(pl, coupon);
-        InventoryService.gI().addItemBag(pl, mount);
-        InventoryService.gI().addItemBag(pl, pet);
-        InventoryService.gI().addItemBag(pl, hammer);
-        InventoryService.gI().addItemBag(pl, protectStone);
-        InventoryService.gI().addItemBag(pl, caiTrang);
-
-        InventoryService.gI().sendItemBags(pl);
-    }
-
-    private void VIP3(Player pl) {
-        long currentTime = System.currentTimeMillis();
-        long time = 30L * 24 * 60 * 60 * 1000;
-
-        if (pl.timevip < currentTime) {
-            pl.timevip = currentTime + time;
-        } else {
-            pl.timevip += time;
-        }
-
-        Item gold = ItemService.gI().createNewItem((short) 457, 700);
-        Item coupon = ItemService.gI().createNewItem((short) 459, 10);
-
-        Item mount = ItemService.gI().createNewItem((short) 1252);
-        mount.itemOptions.add(new ItemOption(50, 12));
-        mount.itemOptions.add(new ItemOption(77, 12));
-        mount.itemOptions.add(new ItemOption(103, 12));
-
-        Item pet = ItemService.gI().createNewItem((short) 1248);
-        pet.itemOptions.add(new ItemOption(50, 12));
-        pet.itemOptions.add(new ItemOption(77, 12));
-        pet.itemOptions.add(new ItemOption(103, 12));
-
-        Item hammer = ItemService.gI().createNewItem((short) 1254);
-        hammer.itemOptions.add(new ItemOption(50, 12));
-        hammer.itemOptions.add(new ItemOption(77, 12));
-        hammer.itemOptions.add(new ItemOption(103, 12));
-
-        Item protectStone = ItemService.gI().createNewItem((short) 987, 30);
-
-        if (pl.pet == null) {
-            PetService.gI().createNormalPet(pl);
-        }
-        Item caiTrang = ItemService.gI().createNewItem((short) 584);
-        caiTrang.itemOptions.add(new ItemOption(50, 24));
-        caiTrang.itemOptions.add(new ItemOption(77, 24));
-        caiTrang.itemOptions.add(new ItemOption(117, 15));
-
-        Item capsule = ItemService.gI().createNewItem((short) 1655, 2);
-        capsule.itemOptions.add(new ItemOption(30, 0));
-
-        Item captainCard = ItemService.gI().createNewItem((short) 956, 10);
-
-        InventoryService.gI().addItemBag(pl, gold);
-        InventoryService.gI().addItemBag(pl, coupon);
-        InventoryService.gI().addItemBag(pl, mount);
-        InventoryService.gI().addItemBag(pl, pet);
-        InventoryService.gI().addItemBag(pl, hammer);
-        InventoryService.gI().addItemBag(pl, protectStone);
-        InventoryService.gI().addItemBag(pl, caiTrang);
-        InventoryService.gI().addItemBag(pl, capsule);
-        InventoryService.gI().addItemBag(pl, captainCard);
-
-        InventoryService.gI().sendItemBags(pl);
-    }
-
-    private void VIP4(Player pl) {
-        long currentTime = System.currentTimeMillis();
-        long time = 30L * 24 * 60 * 60 * 1000;
-
-        if (pl.timevip < currentTime) {
-            pl.timevip = currentTime + time;
-        } else {
-            pl.timevip += time;
-        }
-
-        Item gold = ItemService.gI().createNewItem((short) 457, 1000);
-        Item coupon = ItemService.gI().createNewItem((short) 459, 10);
-        Item mabuSidekick = ItemService.gI().createNewItem((short) 568, 1);
-        Item protectStone = ItemService.gI().createNewItem((short) 987, 50);
-
-        Item submarine = ItemService.gI().createNewItem((short) 1554);
-        submarine.itemOptions.add(new ItemOption(50, 15));
-        submarine.itemOptions.add(new ItemOption(77, 15));
-        submarine.itemOptions.add(new ItemOption(103, 15));
-        submarine.itemOptions.add(new ItemOption(14, 10));
-
-        Item petDragon = ItemService.gI().createNewItem((short) 1771);
-        petDragon.itemOptions.add(new ItemOption(50, 18));
-        petDragon.itemOptions.add(new ItemOption(77, 18));
-        petDragon.itemOptions.add(new ItemOption(5, 18));
-        petDragon.itemOptions.add(new ItemOption(14, 10));
-        petDragon.itemOptions.add(new ItemOption(236, 15));
-
-        Item hammer = ItemService.gI().createNewItem((short) 1772);
-        hammer.itemOptions.add(new ItemOption(50, 15));
-        hammer.itemOptions.add(new ItemOption(77, 15));
-        hammer.itemOptions.add(new ItemOption(103, 15));
-        hammer.itemOptions.add(new ItemOption(236, 15));
-
-        Item caiTrang = ItemService.gI().createNewItem((short) 1557);
-        caiTrang.itemOptions.add(new ItemOption(50, 25));
-        caiTrang.itemOptions.add(new ItemOption(77, 25));
-        caiTrang.itemOptions.add(new ItemOption(117, 25));
-        caiTrang.itemOptions.add(new ItemOption(236, 25));
-
-        Item capsule = ItemService.gI().createNewItem((short) 1655, 5);
-        capsule.itemOptions.add(new ItemOption(30, 0));
-
-        Item dragonCard = ItemService.gI().createNewItem((short) 1204, 20);
-
-        InventoryService.gI().addItemBag(pl, gold);
-        InventoryService.gI().addItemBag(pl, coupon);
-        InventoryService.gI().addItemBag(pl, mabuSidekick);
-        InventoryService.gI().addItemBag(pl, protectStone);
-        InventoryService.gI().addItemBag(pl, submarine);
-        InventoryService.gI().addItemBag(pl, petDragon);
-        InventoryService.gI().addItemBag(pl, hammer);
-        InventoryService.gI().addItemBag(pl, caiTrang);
-        InventoryService.gI().addItemBag(pl, capsule);
-        InventoryService.gI().addItemBag(pl, dragonCard);
-
-        InventoryService.gI().sendItemBags(pl);
+        return items;
     }
 }

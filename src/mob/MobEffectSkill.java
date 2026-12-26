@@ -38,13 +38,17 @@ public class MobEffectSkill {
                 removeBinh();
             }
             if (Util.canDoWithTime(lastTimeMaPhongBa, 500) && !mob.isDie()) {
-                if (playerUseMafuba != null && playerUseMafuba.playerSkill != null) {
-                    double param = playerUseMafuba.playerSkill.getSkillbyId(Skill.MA_PHONG_BA).point;
-                    int subHp = (int) ((long) playerUseMafuba.nPoint.hpMax * param * (playerUseMafuba.effectSkill.typeBinh == 0 ? 1 : 2) / 100);
-                    if (subHp >= this.mob.point.hp) {
-                        subHp = this.mob.point.hp - 1;
+                if (playerUseMafuba != null && playerUseMafuba.playerSkill != null && playerUseMafuba.nPoint != null) {
+                    Skill mafubaSkill = playerUseMafuba.playerSkill.getSkillbyId(Skill.MA_PHONG_BA);
+                    if (mafubaSkill != null) {
+                        long param = mafubaSkill.point;
+                        int subHp = (int) Math.min((long) Integer.MAX_VALUE,
+                                Math.max(0L, (long) playerUseMafuba.nPoint.hpMax * param * (this.typeBinh == 0 ? 1L : 2L) / 100L));
+                        if (subHp >= this.mob.point.hp) {
+                            subHp = Math.max(0, this.mob.point.hp - 1);
+                        }
+                        this.mob.injured(null, subHp, false);
                     }
-                    this.mob.injured(null, subHp, false);
                 }
                 this.lastTimeMaPhongBa = System.currentTimeMillis();
             }

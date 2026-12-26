@@ -1770,6 +1770,13 @@ public class Service {
     }
 
     public void releaseCooldownSkill(Player pl, Skill skill) {
+        releaseCooldownSkill(pl, skill, true);
+    }
+
+    public void releaseCooldownSkill(Player pl, Skill skill, boolean refillMp) {
+        if (pl == null || skill == null) {
+            return;
+        }
         Message msg;
         try {
             msg = new Message(-94);
@@ -1778,8 +1785,10 @@ public class Service {
             int leftTime = 0;
             msg.writer().writeInt(leftTime);
             pl.sendMessage(msg);
-            pl.nPoint.setMp(pl.nPoint.mpMax);
-            PlayerService.gI().sendInfoHpMpMoney(pl);
+            if (refillMp && pl.nPoint != null) {
+                pl.nPoint.setMp(pl.nPoint.mpMax);
+                PlayerService.gI().sendInfoHpMpMoney(pl);
+            }
             msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();

@@ -231,15 +231,30 @@ public class BaHatMit extends Npc {
                         if (player.haveRewardVDST) {
                             switch (select) {
                                 case 0 -> {
-                                    if (InventoryService.gI().getCountEmptyBag(player) > 0) {
-                                        Item item = ItemService.gI().createNewItem((short) (Util.nextInt(342, 345)));
-                                        item.itemOptions.add(new Item.ItemOption(93, 30));
-                                        InventoryService.gI().addItemBag(player, item);
-                                        InventoryService.gI().sendItemBags(player);
-                                        Service.gI().sendThongBao(player, "Bạn nhận được " + item.template.name);
-                                        player.haveRewardVDST = false;
-                                    } else {
+                                    String rewardName = null;
+                                    boolean noSpace = false;
+                                    synchronized (player.inventory) {
+                                        if (!player.haveRewardVDST) {
+                                            return;
+                                        }
+                                        if (InventoryService.gI().getCountEmptyBag(player) > 0) {
+                                            Item item = ItemService.gI().createNewItem((short) (Util.nextInt(342, 345)));
+                                            item.itemOptions.add(new Item.ItemOption(93, 30));
+                                            if (!InventoryService.gI().addItemBag(player, item)) {
+                                                noSpace = true;
+                                            } else {
+                                                player.haveRewardVDST = false;
+                                                rewardName = item.template.name;
+                                            }
+                                        } else {
+                                            noSpace = true;
+                                        }
+                                    }
+                                    if (noSpace) {
                                         Service.gI().sendThongBao(player, "Hành trang không còn chỗ trống, không thể nhặt thêm");
+                                    } else if (rewardName != null) {
+                                        InventoryService.gI().sendItemBags(player);
+                                        Service.gI().sendThongBao(player, "Bạn nhận được " + rewardName);
                                     }
                                 }
                             }
@@ -354,12 +369,18 @@ public class BaHatMit extends Npc {
                         }
                         switch (select) {
                             case 0:
-                                if (DailyGiftService.checkDailyGift(player, ConstDailyGift.NHAN_BUA_MIEN_PHI)) {
-                                    int idItem = Util.nextInt(213, 219);
-                                    player.charms.addTimeCharms(idItem, 60);
-                                    Item bua = ItemService.gI().createNewItem((short) idItem);
-                                    Service.gI().sendThongBao(player, "Bạn vừa nhận thưởng " + bua.template.name);
-                                    DailyGiftService.updateDailyGift(player, ConstDailyGift.NHAN_BUA_MIEN_PHI);
+                                String charmName = null;
+                                synchronized (player.inventory) {
+                                    if (DailyGiftService.checkDailyGift(player, ConstDailyGift.NHAN_BUA_MIEN_PHI)) {
+                                        DailyGiftService.updateDailyGift(player, ConstDailyGift.NHAN_BUA_MIEN_PHI);
+                                        int idItem = Util.nextInt(213, 219);
+                                        player.charms.addTimeCharms(idItem, 60);
+                                        Item bua = ItemService.gI().createNewItem((short) idItem);
+                                        charmName = bua.template.name;
+                                    }
+                                }
+                                if (charmName != null) {
+                                    Service.gI().sendThongBao(player, "Bạn vừa nhận thưởng " + charmName);
                                 } else {
                                     Service.gI().sendThongBao(player, "Hôm nay bạn đã nhận bùa miễn phí rồi!!!");
                                 }

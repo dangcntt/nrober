@@ -413,136 +413,143 @@ public class PlayerDAO {
                 String magicTree = dataArray.toJSONString();
                 dataArray.clear();
 
-                //data body
+                //data body, bag, box, box crack ball, item da ban (synchronized to prevent CME/torn saves)
                 JSONArray dataItem = new JSONArray();
-                for (Item item : player.inventory.itemsBody) {
-                    JSONArray opt = new JSONArray();
-                    if (item.isNotNullItem()) {
-                        dataItem.add(item.template.id);
-                        dataItem.add(item.quantity);
-                        JSONArray options = new JSONArray();
-                        for (Item.ItemOption io : item.itemOptions) {
-                            opt.add(io.optionTemplate.id);
-                            opt.add(io.param);
-                            options.add(opt.toJSONString());
-                            opt.clear();
+                String itemsBody;
+                String itemsBag;
+                String itemsBox;
+                String itemsBoxLuckyRound;
+                String itemsDaBan;
+                synchronized (player.inventory) {
+                    for (Item item : player.inventory.itemsBody) {
+                        JSONArray opt = new JSONArray();
+                        if (item != null && item.isNotNullItem()) {
+                            dataItem.add(item.template.id);
+                            dataItem.add(item.quantity);
+                            JSONArray options = new JSONArray();
+                            for (Item.ItemOption io : item.itemOptions) {
+                                opt.add(io.optionTemplate.id);
+                                opt.add(io.param);
+                                options.add(opt.toJSONString());
+                                opt.clear();
+                            }
+                            dataItem.add(options.toJSONString());
+                        } else {
+                            dataItem.add(-1);
+                            dataItem.add(0);
+                            dataItem.add(opt.toJSONString());
                         }
-                        dataItem.add(options.toJSONString());
-                    } else {
-                        dataItem.add(-1);
-                        dataItem.add(0);
-                        dataItem.add(opt.toJSONString());
+                        dataItem.add(item != null ? item.createTime : 0L);
+                        dataArray.add(dataItem.toJSONString());
+                        dataItem.clear();
                     }
-                    dataItem.add(item.createTime);
-                    dataArray.add(dataItem.toJSONString());
-                    dataItem.clear();
-                }
-                String itemsBody = dataArray.toJSONString();
-                dataArray.clear();
+                    itemsBody = dataArray.toJSONString();
+                    dataArray.clear();
 
-                //data bag
-                for (Item item : player.inventory.itemsBag) {
-                    JSONArray opt = new JSONArray();
-                    if (item.isNotNullItem()) {
-                        dataItem.add(item.template.id);
-                        dataItem.add(item.quantity);
-                        JSONArray options = new JSONArray();
-                        for (Item.ItemOption io : item.itemOptions) {
-                            opt.add(io.optionTemplate.id);
-                            opt.add(io.param);
-                            options.add(opt.toJSONString());
-                            opt.clear();
+                    //data bag
+                    for (Item item : player.inventory.itemsBag) {
+                        JSONArray opt = new JSONArray();
+                        if (item != null && item.isNotNullItem()) {
+                            dataItem.add(item.template.id);
+                            dataItem.add(item.quantity);
+                            JSONArray options = new JSONArray();
+                            for (Item.ItemOption io : item.itemOptions) {
+                                opt.add(io.optionTemplate.id);
+                                opt.add(io.param);
+                                options.add(opt.toJSONString());
+                                opt.clear();
+                            }
+                            dataItem.add(options.toJSONString());
+                        } else {
+                            dataItem.add(-1);
+                            dataItem.add(0);
+                            dataItem.add(opt.toJSONString());
                         }
-                        dataItem.add(options.toJSONString());
-                    } else {
-                        dataItem.add(-1);
-                        dataItem.add(0);
-                        dataItem.add(opt.toJSONString());
+                        dataItem.add(item != null ? item.createTime : 0L);
+                        dataArray.add(dataItem.toJSONString());
+                        dataItem.clear();
                     }
-                    dataItem.add(item.createTime);
-                    dataArray.add(dataItem.toJSONString());
-                    dataItem.clear();
-                }
-                String itemsBag = dataArray.toJSONString();
-                dataArray.clear();
+                    itemsBag = dataArray.toJSONString();
+                    dataArray.clear();
 
-                //data box
-                for (Item item : player.inventory.itemsBox) {
-                    JSONArray opt = new JSONArray();
-                    if (item.isNotNullItem()) {
-                        dataItem.add(item.template.id);
-                        dataItem.add(item.quantity);
-                        JSONArray options = new JSONArray();
-                        for (Item.ItemOption io : item.itemOptions) {
-                            opt.add(io.optionTemplate.id);
-                            opt.add(io.param);
-                            options.add(opt.toJSONString());
-                            opt.clear();
+                    //data box
+                    for (Item item : player.inventory.itemsBox) {
+                        JSONArray opt = new JSONArray();
+                        if (item != null && item.isNotNullItem()) {
+                            dataItem.add(item.template.id);
+                            dataItem.add(item.quantity);
+                            JSONArray options = new JSONArray();
+                            for (Item.ItemOption io : item.itemOptions) {
+                                opt.add(io.optionTemplate.id);
+                                opt.add(io.param);
+                                options.add(opt.toJSONString());
+                                opt.clear();
+                            }
+                            dataItem.add(options.toJSONString());
+                        } else {
+                            dataItem.add(-1);
+                            dataItem.add(0);
+                            dataItem.add(opt.toJSONString());
                         }
-                        dataItem.add(options.toJSONString());
-                    } else {
-                        dataItem.add(-1);
-                        dataItem.add(0);
-                        dataItem.add(opt.toJSONString());
+                        dataItem.add(item != null ? item.createTime : 0L);
+                        dataArray.add(dataItem.toJSONString());
+                        dataItem.clear();
                     }
-                    dataItem.add(item.createTime);
-                    dataArray.add(dataItem.toJSONString());
-                    dataItem.clear();
-                }
-                String itemsBox = dataArray.toJSONString();
-                dataArray.clear();
+                    itemsBox = dataArray.toJSONString();
+                    dataArray.clear();
 
-                //data box crack ball
-                for (Item item : player.inventory.itemsBoxCrackBall) {
-                    JSONArray opt = new JSONArray();
-                    if (item.isNotNullItem()) {
-                        dataItem.add(item.template.id);
-                        dataItem.add(item.quantity);
-                        JSONArray options = new JSONArray();
-                        for (Item.ItemOption io : item.itemOptions) {
-                            opt.add(io.optionTemplate.id);
-                            opt.add(io.param);
-                            options.add(opt.toJSONString());
-                            opt.clear();
+                    //data box crack ball
+                    for (Item item : player.inventory.itemsBoxCrackBall) {
+                        JSONArray opt = new JSONArray();
+                        if (item != null && item.isNotNullItem()) {
+                            dataItem.add(item.template.id);
+                            dataItem.add(item.quantity);
+                            JSONArray options = new JSONArray();
+                            for (Item.ItemOption io : item.itemOptions) {
+                                opt.add(io.optionTemplate.id);
+                                opt.add(io.param);
+                                options.add(opt.toJSONString());
+                                opt.clear();
+                            }
+                            dataItem.add(options.toJSONString());
+                        } else {
+                            dataItem.add(-1);
+                            dataItem.add(0);
+                            dataItem.add(opt.toJSONString());
                         }
-                        dataItem.add(options.toJSONString());
-                    } else {
-                        dataItem.add(-1);
-                        dataItem.add(0);
-                        dataItem.add(opt.toJSONString());
+                        dataItem.add(item != null ? item.createTime : 0L);
+                        dataArray.add(dataItem.toJSONString());
+                        dataItem.clear();
                     }
-                    dataItem.add(item.createTime);
-                    dataArray.add(dataItem.toJSONString());
-                    dataItem.clear();
-                }
-                String itemsBoxLuckyRound = dataArray.toJSONString();
-                dataArray.clear();
+                    itemsBoxLuckyRound = dataArray.toJSONString();
+                    dataArray.clear();
 
-                //data item da ban
-                for (Item item : player.inventory.itemsDaBan) {
-                    JSONArray opt = new JSONArray();
-                    if (item.isNotNullItem()) {
-                        dataItem.add(item.template.id);
-                        dataItem.add(item.quantity);
-                        JSONArray options = new JSONArray();
-                        for (Item.ItemOption io : item.itemOptions) {
-                            opt.add(io.optionTemplate.id);
-                            opt.add(io.param);
-                            options.add(opt.toJSONString());
-                            opt.clear();
+                    //data item da ban
+                    for (Item item : player.inventory.itemsDaBan) {
+                        JSONArray opt = new JSONArray();
+                        if (item != null && item.isNotNullItem()) {
+                            dataItem.add(item.template.id);
+                            dataItem.add(item.quantity);
+                            JSONArray options = new JSONArray();
+                            for (Item.ItemOption io : item.itemOptions) {
+                                opt.add(io.optionTemplate.id);
+                                opt.add(io.param);
+                                options.add(opt.toJSONString());
+                                opt.clear();
+                            }
+                            dataItem.add(options.toJSONString());
+                        } else {
+                            dataItem.add(-1);
+                            dataItem.add(0);
+                            dataItem.add(opt.toJSONString());
                         }
-                        dataItem.add(options.toJSONString());
-                    } else {
-                        dataItem.add(-1);
-                        dataItem.add(0);
-                        dataItem.add(opt.toJSONString());
+                        dataItem.add(item != null ? item.createTime : 0L);
+                        dataArray.add(dataItem.toJSONString());
+                        dataItem.clear();
                     }
-                    dataItem.add(item.createTime);
-                    dataArray.add(dataItem.toJSONString());
-                    dataItem.clear();
+                    itemsDaBan = dataArray.toJSONString();
+                    dataArray.clear();
                 }
-                String itemsDaBan = dataArray.toJSONString();
-                dataArray.clear();
 
                 //data bạn bè
                 JSONArray dataFE = new JSONArray();
@@ -588,37 +595,38 @@ public class PlayerDAO {
                 dataArray.clear();
 
                 //data item time
-                dataArray.add((player.itemTime.isUseBoHuyet ? (ItemTime.TIME_ITEM - (System.currentTimeMillis() - player.itemTime.lastTimeBoHuyet)) : 0));
-                dataArray.add((player.itemTime.isUseBoHuyet2 ? (ItemTime.TIME_ITEM - (System.currentTimeMillis() - player.itemTime.lastTimeBoHuyet2)) : 0));
-                dataArray.add((player.itemTime.isUseBoKhi ? (ItemTime.TIME_ITEM - (System.currentTimeMillis() - player.itemTime.lastTimeBoKhi)) : 0));
-                dataArray.add((player.itemTime.isUseBoKhi2 ? (ItemTime.TIME_ITEM - (System.currentTimeMillis() - player.itemTime.lastTimeBoKhi2)) : 0));
-                dataArray.add((player.itemTime.isUseGiapXen ? (ItemTime.TIME_ITEM - (System.currentTimeMillis() - player.itemTime.lastTimeGiapXen)) : 0));
-                dataArray.add((player.itemTime.isUseGiapXen2 ? (ItemTime.TIME_ITEM - (System.currentTimeMillis() - player.itemTime.lastTimeGiapXen2)) : 0));
-                dataArray.add((player.itemTime.isUseCuongNo ? (ItemTime.TIME_ITEM - (System.currentTimeMillis() - player.itemTime.lastTimeCuongNo)) : 0));
-                dataArray.add((player.itemTime.isUseCuongNo2 ? (ItemTime.TIME_ITEM - (System.currentTimeMillis() - player.itemTime.lastTimeCuongNo2)) : 0));
-                dataArray.add((player.itemTime.isUseAnDanh ? (ItemTime.TIME_ITEM - (System.currentTimeMillis() - player.itemTime.lastTimeAnDanh)) : 0));
-                dataArray.add((player.itemTime.isUseAnDanh2 ? (ItemTime.TIME_ITEM - (System.currentTimeMillis() - player.itemTime.lastTimeAnDanh2)) : 0));
-                dataArray.add((player.itemTime.isOpenPower ? (ItemTime.TIME_OPEN_POWER - (System.currentTimeMillis() - player.itemTime.lastTimeOpenPower)) : 0));
-                dataArray.add((player.itemTime.isUseMayDo ? (ItemTime.TIME_MAY_DO - (System.currentTimeMillis() - player.itemTime.lastTimeUseMayDo)) : 0));
-                dataArray.add((player.itemTime.isUseCoBonLa ? (ItemTime.TIME_CO_BON_LA - (System.currentTimeMillis() - player.itemTime.lastTimeUseCoBonLa)) : 0));
-                dataArray.add((player.itemTime.isUseKhoBauX2 ? (ItemTime.TIME_MAY_DO - (System.currentTimeMillis() - player.itemTime.lastTimeUseKhoBauX2)) : 0));
-                dataArray.add((player.itemTime.isUseBuaSanta ? (ItemTime.TIME_BUA_SANTA - (System.currentTimeMillis() - player.itemTime.lastTimeBuaSanta)) : 0));
+                long nowItemTime = System.currentTimeMillis();
+                dataArray.add(player.itemTime.isUseBoHuyet ? Math.max(0L, ItemTime.TIME_ITEM - (nowItemTime - player.itemTime.lastTimeBoHuyet)) : 0L);
+                dataArray.add(player.itemTime.isUseBoHuyet2 ? Math.max(0L, ItemTime.TIME_ITEM - (nowItemTime - player.itemTime.lastTimeBoHuyet2)) : 0L);
+                dataArray.add(player.itemTime.isUseBoKhi ? Math.max(0L, ItemTime.TIME_ITEM - (nowItemTime - player.itemTime.lastTimeBoKhi)) : 0L);
+                dataArray.add(player.itemTime.isUseBoKhi2 ? Math.max(0L, ItemTime.TIME_ITEM - (nowItemTime - player.itemTime.lastTimeBoKhi2)) : 0L);
+                dataArray.add(player.itemTime.isUseGiapXen ? Math.max(0L, ItemTime.TIME_ITEM - (nowItemTime - player.itemTime.lastTimeGiapXen)) : 0L);
+                dataArray.add(player.itemTime.isUseGiapXen2 ? Math.max(0L, ItemTime.TIME_ITEM - (nowItemTime - player.itemTime.lastTimeGiapXen2)) : 0L);
+                dataArray.add(player.itemTime.isUseCuongNo ? Math.max(0L, ItemTime.TIME_ITEM - (nowItemTime - player.itemTime.lastTimeCuongNo)) : 0L);
+                dataArray.add(player.itemTime.isUseCuongNo2 ? Math.max(0L, ItemTime.TIME_ITEM - (nowItemTime - player.itemTime.lastTimeCuongNo2)) : 0L);
+                dataArray.add(player.itemTime.isUseAnDanh ? Math.max(0L, ItemTime.TIME_ITEM - (nowItemTime - player.itemTime.lastTimeAnDanh)) : 0L);
+                dataArray.add(player.itemTime.isUseAnDanh2 ? Math.max(0L, ItemTime.TIME_ITEM - (nowItemTime - player.itemTime.lastTimeAnDanh2)) : 0L);
+                dataArray.add(player.itemTime.isOpenPower ? Math.max(0L, ItemTime.TIME_OPEN_POWER - (nowItemTime - player.itemTime.lastTimeOpenPower)) : 0L);
+                dataArray.add(player.itemTime.isUseMayDo ? Math.max(0L, ItemTime.TIME_MAY_DO - (nowItemTime - player.itemTime.lastTimeUseMayDo)) : 0L);
+                dataArray.add(player.itemTime.isUseCoBonLa ? Math.max(0L, ItemTime.TIME_CO_BON_LA - (nowItemTime - player.itemTime.lastTimeUseCoBonLa)) : 0L);
+                dataArray.add(player.itemTime.isUseKhoBauX2 ? Math.max(0L, ItemTime.TIME_MAY_DO - (nowItemTime - player.itemTime.lastTimeUseKhoBauX2)) : 0L);
+                dataArray.add(player.itemTime.isUseBuaSanta ? Math.max(0L, ItemTime.TIME_BUA_SANTA - (nowItemTime - player.itemTime.lastTimeBuaSanta)) : 0L);
 
-                dataArray.add((player.itemTime.isEatMeal ? (ItemTime.TIME_EAT_MEAL - (System.currentTimeMillis() - player.itemTime.lastTimeEatMeal)) : 0));
+                dataArray.add(player.itemTime.isEatMeal ? Math.max(0L, ItemTime.TIME_EAT_MEAL - (nowItemTime - player.itemTime.lastTimeEatMeal)) : 0L);
                 dataArray.add(player.itemTime.iconMeal);
-                dataArray.add((player.itemTime.isUseTDLT ? ((player.itemTime.timeTDLT - (System.currentTimeMillis() - player.itemTime.lastTimeUseTDLT)) / 60 / 1000) : 0));
-                dataArray.add((player.itemTime.isUseCMS ? (ItemTime.TIME_CMS - (System.currentTimeMillis() - player.itemTime.lastTimeUseCMS)) : 0));
-                dataArray.add((player.itemTime.isUseGTPT ? (ItemTime.TIME_ITEM - (System.currentTimeMillis() - player.itemTime.lastTimeUseGTPT)) : 0));
-                dataArray.add((player.itemTime.isUseDK ? (ItemTime.TIME_DK - (System.currentTimeMillis() - player.itemTime.lastTimeUseDK)) : 0));
-                dataArray.add((player.itemTime.isUseRX ? ((player.itemTime.timeRX - (System.currentTimeMillis() - player.itemTime.lastTimeUseRX)) / 60 / 1000) : 0));
-                dataArray.add((player.itemTime.isEatMeal2 ? (ItemTime.TIME_EAT_MEAL - (System.currentTimeMillis() - player.itemTime.lastTimeEatMeal2)) : 0));
+                dataArray.add(player.itemTime.isUseTDLT ? Math.max(0L, (player.itemTime.timeTDLT - (nowItemTime - player.itemTime.lastTimeUseTDLT)) / 60 / 1000) : 0L);
+                dataArray.add(player.itemTime.isUseCMS ? Math.max(0L, ItemTime.TIME_CMS - (nowItemTime - player.itemTime.lastTimeUseCMS)) : 0L);
+                dataArray.add(player.itemTime.isUseGTPT ? Math.max(0L, ItemTime.TIME_ITEM - (nowItemTime - player.itemTime.lastTimeUseGTPT)) : 0L);
+                dataArray.add(player.itemTime.isUseDK ? Math.max(0L, ItemTime.TIME_DK - (nowItemTime - player.itemTime.lastTimeUseDK)) : 0L);
+                dataArray.add(player.itemTime.isUseRX ? Math.max(0L, (player.itemTime.timeRX - (nowItemTime - player.itemTime.lastTimeUseRX)) / 60 / 1000) : 0L);
+                dataArray.add(player.itemTime.isEatMeal2 ? Math.max(0L, ItemTime.TIME_EAT_MEAL - (nowItemTime - player.itemTime.lastTimeEatMeal2)) : 0L);
                 dataArray.add(player.itemTime.iconMeal2);
                 dataArray.add(0);
-                dataArray.add((player.itemTime.isUseNCD ? (ItemTime.TIME_NCD - (System.currentTimeMillis() - player.itemTime.lastTimeUseNCD)) : 0));
-                dataArray.add((player.itemTime.isUseNuocMia1 ? (ItemTime.TIME_NUOC_MIA1 - (System.currentTimeMillis() - player.itemTime.lastTimeUseNuocMia1)) : 0));
-                dataArray.add((player.itemTime.isUseNuocMia2 ? (ItemTime.TIME_NUOC_MIA2 - (System.currentTimeMillis() - player.itemTime.lastTimeUseNuocMia2)) : 0));
-                dataArray.add((player.itemTime.isUseNuocMia3 ? (ItemTime.TIME_NUOC_MIA3 - (System.currentTimeMillis() - player.itemTime.lastTimeUseNuocMia3)) : 0));
-                dataArray.add((player.itemTime.isUseKilis ? (ItemTime.TIME_KILIS - (System.currentTimeMillis() - player.itemTime.lastTimeUseKilis)) : 0));
+                dataArray.add(player.itemTime.isUseNCD ? Math.max(0L, ItemTime.TIME_NCD - (nowItemTime - player.itemTime.lastTimeUseNCD)) : 0L);
+                dataArray.add(player.itemTime.isUseNuocMia1 ? Math.max(0L, ItemTime.TIME_NUOC_MIA1 - (nowItemTime - player.itemTime.lastTimeUseNuocMia1)) : 0L);
+                dataArray.add(player.itemTime.isUseNuocMia2 ? Math.max(0L, ItemTime.TIME_NUOC_MIA2 - (nowItemTime - player.itemTime.lastTimeUseNuocMia2)) : 0L);
+                dataArray.add(player.itemTime.isUseNuocMia3 ? Math.max(0L, ItemTime.TIME_NUOC_MIA3 - (nowItemTime - player.itemTime.lastTimeUseNuocMia3)) : 0L);
+                dataArray.add(player.itemTime.isUseKilis ? Math.max(0L, ItemTime.TIME_KILIS - (nowItemTime - player.itemTime.lastTimeUseKilis)) : 0L);
                 dataArray.add(0);
                 dataArray.add(0);
                 String itemTime = dataArray.toJSONString();

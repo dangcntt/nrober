@@ -60,30 +60,39 @@ public class DoiSachTuyetKy {
     }
 
     public static void doiSachTuyetKy(Player player, boolean useConDau) {
-        if (InventoryService.gI().getCountEmptyBag(player) == 0) {
-            Service.gI().sendThongBao(player, "Cần 1 ô trống trong hành trang.");
+        if (player == null || player.inventory == null || player.combineNew == null) {
             return;
         }
+        synchronized (player.inventory) {
+            if (!Util.canDoWithTime(player.combineNew.lastTimeCombine, 500)) {
+                return;
+            }
+            player.combineNew.lastTimeCombine = System.currentTimeMillis();
+            if (InventoryService.gI().getCountEmptyBag(player) == 0) {
+                Service.gI().sendThongBao(player, "Cần 1 ô trống trong hành trang.");
+                return;
+            }
 
-        Item cuonSachCu = InventoryService.gI().findItemBag(player, 1283);
-        Item kimBamGiay = InventoryService.gI().findItemBag(player, 1285);
-        Item conDau = useConDau ? InventoryService.gI().findItemBag(player, 1794) : null;
+            Item cuonSachCu = InventoryService.gI().findItemBag(player, 1283);
+            Item kimBamGiay = InventoryService.gI().findItemBag(player, 1285);
+            Item conDau = useConDau ? InventoryService.gI().findItemBag(player, 1794) : null;
 
-        if (cuonSachCu == null || cuonSachCu.quantity < REQUIRED_CUON_SACH_CU
-                || kimBamGiay == null || kimBamGiay.quantity < REQUIRED_KIM_BAM_GIAY
-                || (useConDau && (conDau == null || conDau.quantity < REQUIRED_CON_DAU))) {
-            Service.gI().sendThongBao(player, "Bạn không đủ nguyên liệu để đổi sách.");
-            return;
-        }
-        if (useConDau) {
-            CombineService.gI().sendAddItemCombine(player, ConstNpc.BA_HAT_MIT, cuonSachCu, kimBamGiay, conDau);
-            processSuccess(player, cuonSachCu, kimBamGiay, conDau, true);
-        } else {
-            CombineService.gI().sendAddItemCombine(player, ConstNpc.BA_HAT_MIT, cuonSachCu, kimBamGiay);
-            if (Util.isTrue(SUCCESS_RATE_PERCENT, 100)) {
-                processSuccess(player, cuonSachCu, kimBamGiay, null, false);
+            if (cuonSachCu == null || cuonSachCu.quantity < REQUIRED_CUON_SACH_CU
+                    || kimBamGiay == null || kimBamGiay.quantity < REQUIRED_KIM_BAM_GIAY
+                    || (useConDau && (conDau == null || conDau.quantity < REQUIRED_CON_DAU))) {
+                Service.gI().sendThongBao(player, "Bạn không đủ nguyên liệu để đổi sách.");
+                return;
+            }
+            if (useConDau) {
+                CombineService.gI().sendAddItemCombine(player, ConstNpc.BA_HAT_MIT, cuonSachCu, kimBamGiay, conDau);
+                processSuccess(player, cuonSachCu, kimBamGiay, conDau, true);
             } else {
-                processFailure(player, cuonSachCu, kimBamGiay);
+                CombineService.gI().sendAddItemCombine(player, ConstNpc.BA_HAT_MIT, cuonSachCu, kimBamGiay);
+                if (Util.isTrue(SUCCESS_RATE_PERCENT, 100)) {
+                    processSuccess(player, cuonSachCu, kimBamGiay, null, false);
+                } else {
+                    processFailure(player, cuonSachCu, kimBamGiay);
+                }
             }
         }
     }

@@ -59,7 +59,7 @@ public class DrDrief extends Npc {
 
                 this.createOtherMenu(pl, ConstNpc.BASE_MENU, "Tôi có thể giúp gì cho bang hội của bạn ?", menus);
             } else if (!TaskService.gI().checkDoneTaskTalkNpc(pl, this)) {
-                if (pl.playerTask.taskMain.id == 7) {
+                if (pl.playerTask != null && pl.playerTask.taskMain != null && pl.playerTask.taskMain.id == 7) {
                     NpcService.gI().createTutorial(pl, this.avartar, "Hãy lên đường cứu đứa bé nhà tôi\nChắc bây giờ nó đang sợ hãi lắm rồi");
                 } else {
                     this.createOtherMenu(pl, ConstNpc.BASE_MENU,
@@ -168,29 +168,53 @@ public class DrDrief extends Npc {
                         }
                     }
                     case ConstNpc.MENU_CLAN_UP -> {
+                        if (select != 0) {
+                            return;
+                        }
                         Clan clan = player.clan;
                         if (clan != null) {
-                            if (clan.isLeader(player)) {
-                                if (clan.level >= 10) {
-                                    Service.gI().sendThongBao(player, "Đang ở cấp độ cao nhất.");
+                            boolean upgraded = false;
+                            int newLevel = 0;
+                            int missingCapsule = 0;
+                            boolean isMaxLevel = false;
+                            ArrayList<ClanMember> notifyMembers = null;
+                            synchronized (clan) {
+                                if (!clan.isLeader(player)) {
                                     return;
                                 }
-                                int capsuleCan = ClanService.gI().capsule(clan);
-                                int capsuleBang = clan.capsuleClan;
-                                if (capsuleBang >= capsuleCan) {
-                                    clan.capsuleClan -= capsuleCan;
-                                    clan.level++;
-                                    clan.maxMember++;
-                                    Service.gI().sendThongBao(player, "Chúc mừng bang hội của bạn đã lên cấp " + (clan.level));
-                                    for (ClanMember cm : player.clan.getMembers()) {
+                                if (clan.level >= 10) {
+                                    isMaxLevel = true;
+                                } else {
+                                    int capsuleCan = ClanService.gI().capsule(clan);
+                                    int capsuleBang = clan.capsuleClan;
+                                    if (capsuleBang >= capsuleCan) {
+                                        clan.capsuleClan -= capsuleCan;
+                                        clan.level++;
+                                        clan.maxMember++;
+                                        newLevel = clan.level;
+                                        upgraded = true;
+                                        notifyMembers = new ArrayList<>(clan.getMembers());
+                                    } else {
+                                        missingCapsule = capsuleCan - capsuleBang;
+                                    }
+                                }
+                            }
+                            if (isMaxLevel) {
+                                Service.gI().sendThongBao(player, "Đang ở cấp độ cao nhất.");
+                                return;
+                            }
+                            if (upgraded) {
+                                Service.gI().sendThongBao(player, "Chúc mừng bang hội của bạn đã lên cấp " + newLevel);
+                                if (notifyMembers != null) {
+                                    for (ClanMember cm : notifyMembers) {
                                         Player pl = Client.gI().getPlayer(cm.id);
                                         if (pl != null) {
                                             ClanService.gI().sendMyClan(pl);
                                         }
                                     }
-                                } else {
-                                    Service.gI().sendThongBao(player, "Không đủ capsule bang, cần " + Util.formatNumber(capsuleCan - capsuleBang) + " capsule bang nữa.");
                                 }
+                            } else {
+                                Service.gI().sendThongBao(player, "Không đủ capsule bang, cần " + Util.formatNumber(missingCapsule) + " capsule bang nữa.");
                             }
                         }
                     }
@@ -242,17 +266,22 @@ public class DrDrief extends Npc {
                     case 0 -> exchangeRedRibbonCostume(player, (short) 1600, "CT Xên nhí", 20);
                     case 1 -> exchangeRedRibbonCostume(player, (short) 629, "CT Fide vàng", 20);
                     case 2 -> {
-                        if (player.point_sukien1 < 5) {
-                            Service.gI().sendThongBao(player, "Cần ít nhất 5 điểm Red Ribbon!");
-                            return;
+                        synchronized (player.inventory) {
+                            if (player.point_sukien1 < 5) {
+                                Service.gI().sendThongBao(player, "Cần ít nhất 5 điểm Red Ribbon!");
+                                return;
+                            }
+                            if (InventoryService.gI().getCountEmptyBag(player) <= 0) {
+                                Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống!");
+                                return;
+                            }
+                            Item tv = ItemService.gI().createNewItem((short) 457, 2);
+                            if (!InventoryService.gI().addItemBag(player, tv)) {
+                                Service.gI().sendThongBao(player, "Hành trang đã đầy!");
+                                return;
+                            }
+                            player.point_sukien1 -= 5;
                         }
-                        if (InventoryService.gI().getCountEmptyBag(player) <= 0) {
-                            Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống!");
-                            return;
-                        }
-                        player.point_sukien1 -= 5;
-                        Item tv = ItemService.gI().createNewItem((short) 457, 2);
-                        InventoryService.gI().addItemBag(player, tv);
                         InventoryService.gI().sendItemBags(player);
                         Service.gI().sendThongBao(player, "Đã đổi 2 Thỏi vàng!");
                     }
@@ -264,20 +293,25 @@ public class DrDrief extends Npc {
     }
 
     private void exchangeRedRibbonCostume(Player player, short itemId, String label, int cost) {
-        if (player.point_sukien1 < cost) {
-            Service.gI().sendThongBao(player, "Cần ít nhất " + cost + " điểm Red Ribbon!");
-            return;
+        synchronized (player.inventory) {
+            if (player.point_sukien1 < cost) {
+                Service.gI().sendThongBao(player, "Cần ít nhất " + cost + " điểm Red Ribbon!");
+                return;
+            }
+            if (InventoryService.gI().getCountEmptyBag(player) <= 0) {
+                Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống!");
+                return;
+            }
+            Item ct = ItemService.gI().createNewItem(itemId);
+            ct.itemOptions.add(new ItemOption(50, 20));
+            ct.itemOptions.add(new ItemOption(77, 20));
+            ct.itemOptions.add(new ItemOption(103, 20));
+            if (!InventoryService.gI().addItemBag(player, ct)) {
+                Service.gI().sendThongBao(player, "Hành trang đã đầy!");
+                return;
+            }
+            player.point_sukien1 -= cost;
         }
-        if (InventoryService.gI().getCountEmptyBag(player) <= 0) {
-            Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống!");
-            return;
-        }
-        player.point_sukien1 -= cost;
-        Item ct = ItemService.gI().createNewItem(itemId);
-        ct.itemOptions.add(new ItemOption(50, 20));
-        ct.itemOptions.add(new ItemOption(77, 20));
-        ct.itemOptions.add(new ItemOption(103, 20));
-        InventoryService.gI().addItemBag(player, ct);
         InventoryService.gI().sendItemBags(player);
         Service.gI().sendThongBao(player, "Đã nhận " + label + " vĩnh viễn!");
     }

@@ -36,13 +36,23 @@ public class LyTieuNuong extends Npc {
 
     @Override
     public void confirmMenu(Player player, int select) {
-        String time = ((ChonAiDay_Gold.gI().lastTimeEnd - System.currentTimeMillis()) / 1000) + " giây";
-        if (((ChonAiDay_Gold.gI().lastTimeEnd - System.currentTimeMillis()) / 1000) < 0) {
-            ChonAiDay_Gold.gI().lastTimeEnd = System.currentTimeMillis() + 300000;
+        String time;
+        synchronized (ChonAiDay_Gold.gI()) {
+            long remGold = (ChonAiDay_Gold.gI().lastTimeEnd - System.currentTimeMillis()) / 1000;
+            if (remGold < 0) {
+                ChonAiDay_Gold.gI().lastTimeEnd = System.currentTimeMillis() + 300000;
+                remGold = 300;
+            }
+            time = remGold + " giây";
         }
-        String time3 = ((ChonAiDay_Gem.gI().lastTimeEnd - System.currentTimeMillis()) / 1000) + " giây";
-        if (((ChonAiDay_Gem.gI().lastTimeEnd - System.currentTimeMillis()) / 1000) < 0) {
-            ChonAiDay_Gem.gI().lastTimeEnd = System.currentTimeMillis() + 300000;
+        String time3;
+        synchronized (ChonAiDay_Gem.gI()) {
+            long remGem = (ChonAiDay_Gem.gI().lastTimeEnd - System.currentTimeMillis()) / 1000;
+            if (remGem < 0) {
+                ChonAiDay_Gem.gI().lastTimeEnd = System.currentTimeMillis() + 300000;
+                remGem = 300;
+            }
+            time3 = remGem + " giây";
         }
 
         if (canOpenNpc(player)) {
@@ -77,15 +87,29 @@ public class LyTieuNuong extends Npc {
                         case 2 -> 10_000_000_000L;
                         default -> 0L;
                     };
-                    if (player.inventory.gold < tienCuoc) {
+                    if (tienCuoc <= 0) {
+                        return;
+                    }
+                    boolean ok;
+                    synchronized (player.inventory) {
+                        if (player.inventory.gold < tienCuoc) {
+                            ok = false;
+                        } else {
+                            player.idMark.tempId = tienCuoc;
+                            ok = true;
+                        }
+                    }
+                    if (!ok) {
                         Service.gI().sendThongBao(player, "Bạn không đủ vàng để chơi!");
                         return;
                     }
-                    player.idMark.tempId = tienCuoc;
                     createOtherMenu(player, ConstNpc.OTT, "Bạn muốn ra gì?", "Kéo", "Búa", "Bao", "Hủy");
                 } else if (player.idMark.getIndexMenu() == ConstNpc.OTT) {
-                    long tienCuoc = player.idMark.tempId;
-                    player.idMark.tempId = 0;
+                    long tienCuoc;
+                    synchronized (player.inventory) {
+                        tienCuoc = player.idMark.tempId;
+                        player.idMark.tempId = 0;
+                    }
                     if (select >= 0 && select < 3) {
                         if (tienCuoc <= 0) {
                             Service.gI().sendThongBao(player, "Vui lòng chọn mức cược trước khi chơi!");
@@ -98,26 +122,35 @@ public class LyTieuNuong extends Npc {
                         String playerChoice = options[select];
                         String machineChoiceStr = options[machineChoice];
 
-                        if (player.inventory.gold < tienCuoc) {
-                            Service.gI().sendThongBao(player, "Bạn không đủ vàng để chơi!");
-                            return;
-                        }
-
+                        int outcome = 0; // -1: not enough, 0: draw, 1: win, 2: lose
+                        long reward = 0L;
                         String result = getResult(playerChoice, machineChoiceStr);
-
-                        if (result.equals("Hòa")) {
-                            Service.gI().sendThongBao(player, "Hòa!");
-                        } else if (result.equals("Thắng")) {
-                            long reward = tienCuoc * 96 / 100;
-                            if (reward > 0) {
-                                player.inventory.gold = (reward > Inventory.LIMIT_GOLD - player.inventory.gold)
-                                        ? Inventory.LIMIT_GOLD
-                                        : player.inventory.gold + reward;
+                        synchronized (player.inventory) {
+                            if (player.inventory.gold < tienCuoc) {
+                                outcome = -1;
+                            } else if (result.equals("Hòa")) {
+                                outcome = 0;
+                            } else if (result.equals("Thắng")) {
+                                reward = tienCuoc * 96 / 100;
+                                if (reward > 0) {
+                                    player.inventory.gold = (reward > Inventory.LIMIT_GOLD - player.inventory.gold)
+                                            ? Inventory.LIMIT_GOLD
+                                            : player.inventory.gold + reward;
+                                }
+                                outcome = 1;
+                            } else {
+                                player.inventory.gold -= tienCuoc;
+                                outcome = 2;
                             }
+                        }
+                        if (outcome == -1) {
+                            Service.gI().sendThongBao(player, "Bạn không đủ vàng để chơi!");
+                        } else if (outcome == 0) {
+                            Service.gI().sendThongBao(player, "Hòa!");
+                        } else if (outcome == 1) {
                             Service.gI().sendMoney(player);
                             Service.gI().sendThongBao(player, "Bạn thắng và nhận được " + Util.numberToMoney(reward) + " vàng!");
                         } else {
-                            player.inventory.gold -= tienCuoc;
                             Service.gI().sendMoney(player);
                             Service.gI().sendThongBao(player, "Bạn thua và mất " + Util.numberToMoney(tienCuoc) + " vàng!");
                         }

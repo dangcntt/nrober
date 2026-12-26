@@ -7,6 +7,7 @@ import network.Message;
 import consts.ConstPlayer;
 import map.service.MapService;
 import utils.SkillUtil;
+import java.util.ArrayList;
 import java.util.List;
 import utils.Util;
 import map.MaBuHold;
@@ -107,7 +108,10 @@ public class EffectSkillService {
     }
 
     public void removeUseTroi(Player player) {
-        if (player.effectSkill.mobAnTroi != null) {
+        if (player == null || player.effectSkill == null) {
+            return;
+        }
+        if (player.effectSkill.mobAnTroi != null && player.effectSkill.mobAnTroi.effectSkill != null) {
             player.effectSkill.mobAnTroi.effectSkill.removeAnTroi();
         }
         if (player.effectSkill.plAnTroi != null) {
@@ -123,13 +127,20 @@ public class EffectSkillService {
         if (player != null && player.effectSkill != null) {
             player.effectSkill.anTroi = false;
             player.effectSkill.plTroi = null;
+            player.effectSkill.lastTimeAnTroi = 0;
+            player.effectSkill.timeAnTroi = 0;
             sendEffectPlayer(player, player, TURN_OFF_EFFECT, HOLD_EFFECT);
         }
     }
 
     public void setAnTroi(Player player, Player plTroi, long lastTimeAnTroi, int timeAnTroi) {
+        if (player == null || player.effectSkill == null) {
+            return;
+        }
         player.effectSkill.anTroi = true;
         player.effectSkill.plTroi = plTroi;
+        player.effectSkill.lastTimeAnTroi = lastTimeAnTroi;
+        player.effectSkill.timeAnTroi = timeAnTroi;
     }
 
     public void setUseTroi(Player player, long lastTimeTroi, int timeTroi) {
@@ -279,7 +290,7 @@ public class EffectSkillService {
     public void releaseCooldownSkillByIntrinsic(Player player) {
         player.effectSkill.isIntrinsic = false;
         Skill skill = SkillUtil.getSkillbyId(player, player.effectSkill.skillID);
-        Service.gI().releaseCooldownSkill(player, skill);
+        Service.gI().releaseCooldownSkill(player, skill, false);
     }
 
     public void setIsBinh(Player plAtt, Player player, int time) {
@@ -329,15 +340,31 @@ public class EffectSkillService {
     }
 
     public void finishUseMafuba(Player player) {
-        if (player.effectSkill != null && player.newSkill != null && player.location != null) {
+        if (player != null && player.effectSkill != null && player.newSkill != null && player.location != null) {
             player.effectSkill.isUseMafuba = false;
-            for (Player playerMap : player.newSkill.playersTaget) {
+            List<Player> playersSnapshot;
+            synchronized (player.newSkill.playersTaget) {
+                playersSnapshot = new ArrayList<>(player.newSkill.playersTaget);
+                player.newSkill.playersTaget.clear();
+            }
+            List<Mob> mobsSnapshot;
+            synchronized (player.newSkill.mobsTaget) {
+                mobsSnapshot = new ArrayList<>(player.newSkill.mobsTaget);
+                player.newSkill.mobsTaget.clear();
+            }
+            if (player.isDie() || player.beforeDispose || player.zone == null) {
+                return;
+            }
+            int typeItem = player.newSkill.typeItem;
+            int binhTime = 11000 * (typeItem == 0 ? 1 : 2);
+            for (Player playerMap : playersSnapshot) {
                 try {
-                    if (player.location != null && playerMap.location != null) {
-                        EffectSkillService.gI().setIsBinh(player, playerMap, 11000 * (player.newSkill.typeItem == 0 ? 1 : 2));
+                    if (playerMap != null && !playerMap.isDie() && !playerMap.beforeDispose
+                            && playerMap.zone == player.zone && player.location != null && playerMap.location != null) {
+                        EffectSkillService.gI().setIsBinh(player, playerMap, binhTime);
                         int x = player.location.x + ((player.newSkill.dir == -1) ? (-75) : 75);
                         int y = player.location.y;
-                        if (player.zone != null && !MapService.gI().isMapBlackBallWar(player.zone.map.mapId)) {
+                        if (player.zone != null && player.zone.map != null && !MapService.gI().isMapBlackBallWar(player.zone.map.mapId)) {
                             Service.gI().setPos(playerMap, x, y);
                         }
                     }
@@ -345,8 +372,10 @@ public class EffectSkillService {
                     e.printStackTrace();
                 }
             }
-            for (Mob mobMap : player.newSkill.mobsTaget) {
-                mobMap.effectSkill.setBinh(player, System.currentTimeMillis(), 11000 * (player.newSkill.typeItem == 0 ? 1 : 2));
+            for (Mob mobMap : mobsSnapshot) {
+                if (mobMap != null && !mobMap.isDie() && mobMap.zone == player.zone && mobMap.effectSkill != null) {
+                    mobMap.effectSkill.setBinh(player, System.currentTimeMillis(), binhTime);
+                }
             }
         }
     }
