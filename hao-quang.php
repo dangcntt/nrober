@@ -169,8 +169,8 @@ $commands = [
     ['cmd' => 'aura combat on|off', 'desc' => 'Bật hoặc tắt Huyết Chiến: tự bùng hào quang #293 Huyết Ma khi HP dưới 30%.'],
     ['cmd' => 'aura save', 'desc' => 'Lưu ngay cấu hình hào quang cá nhân (tự lưu khi đổi tại NPC Santa).'],
     ['cmd' => 'checkset', 'desc' => 'Kiểm tra nhanh tiến độ Full Set Kích Hoạt / Trang Bị 5/5 đang mặc.'],
-    ['cmd' => 'bosstime', 'desc' => 'Xem thời gian hồi sinh & trạng thái các Boss trên máy chủ.'],
-    ['cmd' => 'unstuck', 'desc' => 'Thoát kẹt địa hình và đưa nhân vật về điểm an toàn gần nhất.'],
+    ['cmd' => 'bosstime', 'desc' => 'Xem danh sách các Boss Thế Giới / Expansion đang sống trên máy chủ.'],
+    ['cmd' => 'unstuck', 'desc' => 'Thoát kẹt đưa nhân vật về làng xuất phát (hồi chiêu 60s, không dùng khi PvP/PK, bị khống chế hoặc trong phó bản).'],
 ];
 
 $extraHeadHtml = <<<'CSS'
@@ -779,15 +779,35 @@ $extraBodyJs = <<<'HTML'
     toastTimer = setTimeout(function () { toast.classList.remove('is-show'); }, 2000);
   }
 
+  function fallbackCopy(txt) {
+    var ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-9999px';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    var ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch (e) {
+      ok = false;
+    }
+    document.body.removeChild(ta);
+    showToast(ok ? ('✅ Đã sao chép: ' + txt) : ('Lệnh: ' + txt));
+  }
+
   function copyText(txt) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(txt).then(function () {
         showToast('✅ Đã sao chép: ' + txt);
       }).catch(function () {
-        showToast('Lệnh: ' + txt);
+        fallbackCopy(txt);
       });
     } else {
-      showToast('Lệnh: ' + txt);
+      fallbackCopy(txt);
     }
   }
 

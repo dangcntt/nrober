@@ -2480,14 +2480,15 @@
       syncPresetLayers(Number(presetSel.value || 285));
     }
 
-    function populateOnlineQuickPick(list) {
+    function populateOnlineQuickPick(list, statusText) {
       if (!quickPickSel) return;
       var items = Array.isArray(list) ? list : [];
+      var curVal = quickPickSel.value;
       if (!items.length) {
-        quickPickSel.innerHTML = '<option value="">-- Chưa có nhân vật online (hoặc Live Bridge tắt) --</option>';
+        quickPickSel.innerHTML = '<option value="">' + esc(statusText || '-- Chưa có nhân vật online --') + '</option>';
+        quickPickSel.value = '';
         return;
       }
-      var curVal = quickPickSel.value;
       quickPickSel.innerHTML = '<option value="">-- Chọn nhân vật Online (' + items.length + ') --</option>'
         + items.map(function (op) {
             var label = '#' + op.id + ' · ' + (op.name || ('Player ' + op.id));
@@ -2495,7 +2496,11 @@
             else if (op.map_id != null) label += ' (Map ' + op.map_id + ')';
             return '<option value="' + esc(String(op.id)) + '" data-name="' + esc(String(op.name || '')) + '">' + esc(label) + '</option>';
           }).join('');
-      if (curVal) quickPickSel.value = curVal;
+      var stillOnline = curVal && items.some(function (op) { return String(op.id) === curVal; });
+      quickPickSel.value = stillOnline ? curVal : '';
+      if (curVal && !stillOnline) {
+        setAuraStatus('Nhân vật #' + curVal + ' đã rời mạng, đã đặt lại lựa chọn.', 'warn');
+      }
     }
 
     async function refreshAuraOnline(forceFetch) {
@@ -2503,15 +2508,36 @@
         populateOnlineQuickPick(state.onlinePlayers);
         return;
       }
-      populateOnlineQuickPick(state.onlinePlayers || []);
+      populateOnlineQuickPick(state.onlinePlayers || [], '-- Đang tải danh sách online... --');
       try {
         var res = await apiGet('overview');
-        if (res && res.ok && res.server && Array.isArray(res.server.online_list)) {
-          state.onlinePlayers = res.server.online_list;
-          populateOnlineQuickPick(state.onlinePlayers);
+        if (res && res.ok && res.server) {
+          if (res.server.online === false) {
+            state.onlinePlayers = [];
+            populateOnlineQuickPick([], '-- Live Bridge đang ngoại tuyến --');
+            if (forceFetch) toast('Live Bridge đang ngoại tuyến.', 'err');
+            setAuraStatus('Live Bridge đang ngoại tuyến.', 'err');
+            return;
+          }
+          var list = Array.isArray(res.server.online_list) ? res.server.online_list : [];
+          state.onlinePlayers = list;
+          if (!list.length) {
+            populateOnlineQuickPick([], '-- Chưa có nhân vật online --');
+            if (forceFetch) toast('Hiện chưa có nhân vật nào online.', 'info');
+            setAuraStatus('Hiện chưa có nhân vật nào online.', 'info');
+          } else {
+            populateOnlineQuickPick(list);
+            if (forceFetch) toast('Đã làm mới: ' + list.length + ' nhân vật online.', 'ok');
+          }
+        } else {
+          populateOnlineQuickPick(state.onlinePlayers || [], '-- Không đọc được dữ liệu máy chủ --');
+          if (forceFetch) toast('Không thể lấy danh sách online.', 'err');
+          setAuraStatus('Không thể lấy danh sách online.', 'err');
         }
       } catch (e) {
-        // Keep cached list if overview request fails
+        populateOnlineQuickPick(state.onlinePlayers || [], '-- Lỗi kết nối API overview --');
+        if (forceFetch) toast('Lỗi kết nối khi làm mới danh sách online.', 'err');
+        setAuraStatus('Lỗi kết nối khi làm mới danh sách online.', 'err');
       }
     }
     window.__nroRefreshAuraOnline = refreshAuraOnline;

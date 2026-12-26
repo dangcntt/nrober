@@ -36,16 +36,53 @@ function format_power_short($num): string
 
 function rankings_cache_dir(): string
 {
-    return sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'nrobear_cache';
+    $secret = defined('JAVA_BRIDGE_SECRET') ? (string)JAVA_BRIDGE_SECRET : '';
+    $tag = substr(hash('sha256', __DIR__ . '|' . $secret), 0, 12);
+    return sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'nrobear_cache_' . $tag;
+}
+
+function rankings_ensure_cache_dir(string $dir): bool
+{
+    if (is_link($dir)) {
+        return false;
+    }
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0700, true);
+    }
+    return !is_link($dir) && is_dir($dir);
+}
+
+function rankings_bucket_limit(int $limit): int
+{
+    $limit = max(1, min(100, $limit));
+    foreach ([10, 20, 50, 100] as $bucket) {
+        if ($limit <= $bucket) {
+            return $bucket;
+        }
+    }
+    return 100;
 }
 
 function rankings_cache_read(string $key, int $ttl): ?array
 {
-    $file = rankings_cache_dir() . DIRECTORY_SEPARATOR . preg_replace('/[^a-zA-Z0-9_.-]/', '_', $key) . '.json';
-    if (!is_file($file) || (time() - (int)@filemtime($file)) >= $ttl) {
+    $dir = rankings_cache_dir();
+    if (is_link($dir) || !is_dir($dir)) {
         return null;
     }
-    $raw = @file_get_contents($file);
+    $file = $dir . DIRECTORY_SEPARATOR . preg_replace('/[^a-zA-Z0-9_.-]/', '_', $key) . '.json';
+    if (is_link($file) || !is_file($file) || (time() - (int)@filemtime($file)) >= $ttl) {
+        return null;
+    }
+    $fp = @fopen($file, 'rb');
+    if (!$fp) {
+        return null;
+    }
+    $raw = false;
+    if (@flock($fp, LOCK_SH)) {
+        $raw = stream_get_contents($fp);
+        @flock($fp, LOCK_UN);
+    }
+    @fclose($fp);
     if (!is_string($raw) || $raw === '') {
         return null;
     }
@@ -56,10 +93,7 @@ function rankings_cache_read(string $key, int $ttl): ?array
 function rankings_cache_write(string $key, array $data): void
 {
     $dir = rankings_cache_dir();
-    if (!is_dir($dir)) {
-        @mkdir($dir, 0700, true);
-    }
-    if (!is_dir($dir)) {
+    if (!rankings_ensure_cache_dir($dir)) {
         return;
     }
     $json = json_encode($data, JSON_UNESCAPED_UNICODE);
@@ -67,14 +101,28 @@ function rankings_cache_write(string $key, array $data): void
         return;
     }
     $target = $dir . DIRECTORY_SEPARATOR . preg_replace('/[^a-zA-Z0-9_.-]/', '_', $key) . '.json';
-    $tmp = @tempnam($dir, 'nrc_');
-    if ($tmp === false) {
-        @file_put_contents($target, $json, LOCK_EX);
+    if (is_link($target)) {
         return;
     }
-    if (@file_put_contents($tmp, $json, LOCK_EX) === false || !@rename($tmp, $target)) {
+    $tmp = @tempnam($dir, 'nrc_');
+    if ($tmp !== false) {
+        $ok = (@file_put_contents($tmp, $json, LOCK_EX) !== false) && @rename($tmp, $target);
+        if ($ok) {
+            return;
+        }
         @unlink($tmp);
-        @file_put_contents($target, $json, LOCK_EX);
+    }
+    // Locked fallback for Windows when rename() hits a concurrent reader handle
+    $fp = @fopen($target, 'c+');
+    if ($fp) {
+        if (@flock($fp, LOCK_EX)) {
+            @ftruncate($fp, 0);
+            @rewind($fp);
+            @fwrite($fp, $json);
+            @fflush($fp);
+            @flock($fp, LOCK_UN);
+        }
+        @fclose($fp);
     }
 }
 
@@ -113,11 +161,12 @@ function get_top_power(?PDO $pdo, int $limit = 50, ?int $gender = null): array
         return [];
     }
     $limit = max(1, min(100, $limit));
+    $bucket = rankings_bucket_limit($limit);
     $genderKey = ($gender !== null && in_array($gender, [0, 1, 2], true)) ? (string)$gender : 'all';
-    $cacheKey = 'top_power_' . $genderKey . '_' . $limit;
+    $cacheKey = 'top_power_' . $genderKey . '_' . $bucket;
     $cached = rankings_cache_read($cacheKey, 60);
     if (is_array($cached)) {
-        return $cached;
+        return array_slice($cached, 0, $limit);
     }
     try {
         $sql = 'SELECT p.id, p.name, p.gender, p.head, p.clan_id, p.data_point, p.data_inventory, c.NAME AS clan_name ' .
@@ -158,9 +207,9 @@ function get_top_power(?PDO $pdo, int $limit = 50, ?int $gender = null): array
             return $b['tiem_nang'] <=> $a['tiem_nang'];
         });
 
-        $result = array_slice($rows, 0, $limit);
+        $result = array_slice($rows, 0, $bucket);
         rankings_cache_write($cacheKey, $result);
-        return $result;
+        return array_slice($result, 0, $limit);
     } catch (Throwable $e) {
         error_log('[NROWEB TOP POWER ERROR] ' . $e->getMessage());
         return [];
@@ -173,17 +222,18 @@ function get_top_super_rank(?PDO $pdo, int $limit = 50): array
         return [];
     }
     $limit = max(1, min(100, $limit));
-    $cacheKey = 'top_super_rank_' . $limit;
+    $bucket = rankings_bucket_limit($limit);
+    $cacheKey = 'top_super_rank_' . $bucket;
     $cached = rankings_cache_read($cacheKey, 60);
     if (is_array($cached)) {
-        return $cached;
+        return array_slice($cached, 0, $limit);
     }
     try {
         $stmt = $pdo->prepare(
             'SELECT sr.rank, sr.player_id, sr.name, sr.win, sr.lose, sr.info ' .
             'FROM super_rank sr WHERE sr.rank > 0 ORDER BY sr.rank ASC, sr.win DESC LIMIT ?'
         );
-        $stmt->bindValue(1, $limit, PDO::PARAM_INT);
+        $stmt->bindValue(1, $bucket, PDO::PARAM_INT);
         $stmt->execute();
         $rows = [];
         while ($r = $stmt->fetch()) {
@@ -200,7 +250,7 @@ function get_top_super_rank(?PDO $pdo, int $limit = 50): array
             ];
         }
         rankings_cache_write($cacheKey, $rows);
-        return $rows;
+        return array_slice($rows, 0, $limit);
     } catch (Throwable $e) {
         error_log('[NROWEB SUPER RANK ERROR] ' . $e->getMessage());
         return [];
@@ -213,10 +263,11 @@ function get_top_nap(?PDO $pdo, int $limit = 50): array
         return [];
     }
     $limit = max(1, min(100, $limit));
-    $cacheKey = 'top_nap_' . $limit;
+    $bucket = rankings_bucket_limit($limit);
+    $cacheKey = 'top_nap_' . $bucket;
     $cached = rankings_cache_read($cacheKey, 60);
     if (is_array($cached)) {
-        return $cached;
+        return array_slice($cached, 0, $limit);
     }
     try {
         $stmt = $pdo->prepare(
@@ -225,11 +276,11 @@ function get_top_nap(?PDO $pdo, int $limit = 50): array
             'WHERE a.ban = 0 AND (a.tongnap > 0 OR a.vnd > 0 OR a.thoi_vang > 0) ' .
             'ORDER BY a.tongnap DESC, a.vnd DESC, a.thoi_vang DESC LIMIT ?'
         );
-        $stmt->bindValue(1, $limit, PDO::PARAM_INT);
+        $stmt->bindValue(1, $bucket, PDO::PARAM_INT);
         $stmt->execute();
         $rows = $stmt->fetchAll();
         rankings_cache_write($cacheKey, $rows);
-        return $rows;
+        return array_slice($rows, 0, $limit);
     } catch (Throwable $e) {
         error_log('[NROWEB TOP NAP ERROR] ' . $e->getMessage());
         return [];
@@ -242,10 +293,11 @@ function get_top_maydam(?PDO $pdo, int $limit = 50): array
         return [];
     }
     $limit = max(1, min(100, $limit));
-    $cacheKey = 'top_maydam_' . $limit;
+    $bucket = rankings_bucket_limit($limit);
+    $cacheKey = 'top_maydam_' . $bucket;
     $cached = rankings_cache_read($cacheKey, 60);
     if (is_array($cached)) {
-        return $cached;
+        return array_slice($cached, 0, $limit);
     }
     try {
         $stmt = $pdo->prepare(
@@ -254,11 +306,11 @@ function get_top_maydam(?PDO $pdo, int $limit = 50): array
             'WHERE (a.ban IS NULL OR a.ban = 0) AND (p.point_maydam > 0 OR p.total_damage_maydam > 0) ' .
             'ORDER BY p.point_maydam DESC, p.total_damage_maydam DESC LIMIT ?'
         );
-        $stmt->bindValue(1, $limit, PDO::PARAM_INT);
+        $stmt->bindValue(1, $bucket, PDO::PARAM_INT);
         $stmt->execute();
         $rows = $stmt->fetchAll();
         rankings_cache_write($cacheKey, $rows);
-        return $rows;
+        return array_slice($rows, 0, $limit);
     } catch (Throwable $e) {
         error_log('[NROWEB TOP MAYDAM ERROR] ' . $e->getMessage());
         return [];
@@ -271,10 +323,11 @@ function get_top_whis(?PDO $pdo, int $limit = 50): array
         return [];
     }
     $limit = max(1, min(100, $limit));
-    $cacheKey = 'top_whis_' . $limit;
+    $bucket = rankings_bucket_limit($limit);
+    $cacheKey = 'top_whis_' . $bucket;
     $cached = rankings_cache_read($cacheKey, 60);
     if (is_array($cached)) {
-        return $cached;
+        return array_slice($cached, 0, $limit);
     }
     try {
         $stmt = $pdo->prepare(
@@ -283,11 +336,11 @@ function get_top_whis(?PDO $pdo, int $limit = 50): array
             'WHERE (a.ban IS NULL OR a.ban = 0) AND p.thachdauwhis > 0 ' .
             'ORDER BY p.thachdauwhis DESC LIMIT ?'
         );
-        $stmt->bindValue(1, $limit, PDO::PARAM_INT);
+        $stmt->bindValue(1, $bucket, PDO::PARAM_INT);
         $stmt->execute();
         $rows = $stmt->fetchAll();
         rankings_cache_write($cacheKey, $rows);
-        return $rows;
+        return array_slice($rows, 0, $limit);
     } catch (Throwable $e) {
         error_log('[NROWEB TOP WHIS ERROR] ' . $e->getMessage());
         return [];
@@ -300,10 +353,11 @@ function get_top_sukien(?PDO $pdo, int $limit = 50): array
         return [];
     }
     $limit = max(1, min(100, $limit));
-    $cacheKey = 'top_sukien_' . $limit;
+    $bucket = rankings_bucket_limit($limit);
+    $cacheKey = 'top_sukien_' . $bucket;
     $cached = rankings_cache_read($cacheKey, 60);
     if (is_array($cached)) {
-        return $cached;
+        return array_slice($cached, 0, $limit);
     }
     try {
         $stmt = $pdo->prepare(
@@ -312,11 +366,11 @@ function get_top_sukien(?PDO $pdo, int $limit = 50): array
             'WHERE (a.ban IS NULL OR a.ban = 0) AND (p.point_sukien > 0 OR p.point_sukien1 > 0 OR p.point_sukien2 > 0) ' .
             'ORDER BY p.point_sukien DESC, p.point_sukien1 DESC, p.point_sukien2 DESC LIMIT ?'
         );
-        $stmt->bindValue(1, $limit, PDO::PARAM_INT);
+        $stmt->bindValue(1, $bucket, PDO::PARAM_INT);
         $stmt->execute();
         $rows = $stmt->fetchAll();
         rankings_cache_write($cacheKey, $rows);
-        return $rows;
+        return array_slice($rows, 0, $limit);
     } catch (Throwable $e) {
         error_log('[NROWEB TOP SUKIEN ERROR] ' . $e->getMessage());
         return [];
@@ -329,17 +383,18 @@ function get_top_clan(?PDO $pdo, int $limit = 50): array
         return [];
     }
     $limit = max(1, min(100, $limit));
-    $cacheKey = 'top_clan_' . $limit;
+    $bucket = rankings_bucket_limit($limit);
+    $cacheKey = 'top_clan_' . $bucket;
     $cached = rankings_cache_read($cacheKey, 60);
     if (is_array($cached)) {
-        return $cached;
+        return array_slice($cached, 0, $limit);
     }
     try {
         $stmt = $pdo->prepare(
             'SELECT id, NAME, LEVEL, power_point, clan_point, max_member, members ' .
             'FROM clan ORDER BY power_point DESC, LEVEL DESC, clan_point DESC LIMIT ?'
         );
-        $stmt->bindValue(1, $limit, PDO::PARAM_INT);
+        $stmt->bindValue(1, $bucket, PDO::PARAM_INT);
         $stmt->execute();
         $rows = [];
         while ($r = $stmt->fetch()) {
@@ -355,7 +410,7 @@ function get_top_clan(?PDO $pdo, int $limit = 50): array
             ];
         }
         rankings_cache_write($cacheKey, $rows);
-        return $rows;
+        return array_slice($rows, 0, $limit);
     } catch (Throwable $e) {
         error_log('[NROWEB TOP CLAN ERROR] ' . $e->getMessage());
         return [];

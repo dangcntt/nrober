@@ -3,6 +3,10 @@ if (!defined('APP_INIT')) {
     define('APP_INIT', true);
 }
 
+if (date_default_timezone_get() !== 'Asia/Ho_Chi_Minh') {
+    date_default_timezone_set('Asia/Ho_Chi_Minh');
+}
+
 $rootDir = dirname(__DIR__);
 require_once $rootDir . '/config/config.php';
 require_once $rootDir . '/config/db.php';

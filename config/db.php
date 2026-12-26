@@ -31,6 +31,11 @@ function get_db(): ?PDO
             PDO::ATTR_EMULATE_PREPARES => false,
             PDO::ATTR_TIMEOUT => 2,
         ]);
+        try {
+            $pdo->exec("SET time_zone = '+07:00'");
+        } catch (PDOException $tzEx) {
+            error_log('[NROWEB DB TIMEZONE] ' . $tzEx->getMessage());
+        }
         return $pdo;
     } catch (PDOException $e) {
         $failed = true;

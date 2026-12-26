@@ -889,8 +889,10 @@ function admin_handle_bi_action(string $action, string $method, array $in, ?PDO 
                             CASE
                                 WHEN tv_faucet_suspicious > 0 THEN 'RED'
                                 WHEN ratio_vs_d15_liq37m IS NULL THEN 'GREEN'
-                                WHEN ratio_vs_d15_liq37m BETWEEN 1.200 AND 1.900 THEN 'GREEN'
-                                WHEN ratio_vs_d15_liq37m > 1.900 AND ratio_vs_d15_liq37m <= 2.500 THEN 'AMBER'
+                                WHEN ratio_vs_d15_liq37m < 0.800 THEN 'RED'
+                                WHEN ratio_vs_d15_liq37m < 1.200 THEN 'AMBER'
+                                WHEN ratio_vs_d15_liq37m <= 1.900 THEN 'GREEN'
+                                WHEN ratio_vs_d15_liq37m <= 2.500 THEN 'AMBER'
                                 ELSE 'RED'
                             END AS computed_health_status
                          FROM economy_daily_snapshot
@@ -1165,7 +1167,11 @@ function admin_handle_bi_action(string $action, string $method, array $in, ?PDO 
                     $stmt = $pdo->prepare(
                         "SELECT
                             r.account_id,
-                            r.payer_tier,
+                            CASE MAX(CASE r.payer_tier WHEN 'WHALE' THEN 3 WHEN 'DOLPHIN' THEN 2 ELSE 1 END)
+                                WHEN 3 THEN 'WHALE'
+                                WHEN 2 THEN 'DOLPHIN'
+                                ELSE 'F2P'
+                            END AS payer_tier,
                             MAX(r.activity_date) AS last_active_date,
                             DATEDIFF(CURDATE(), MAX(r.activity_date)) AS idle_days,
                             MAX(r.max_power_snap) AS peak_power,
@@ -1173,12 +1179,12 @@ function admin_handle_bi_action(string $action, string $method, array $in, ?PDO 
                          FROM player_retention_daily r
                          WHERE r.activity_date >= DATE_SUB(CURDATE(), INTERVAL 45 DAY)
                            AND (r.payer_tier IN ('DOLPHIN','WHALE') OR r.reached_15b = 1)
-                         GROUP BY r.account_id, r.payer_tier
+                         GROUP BY r.account_id
                          HAVING
-                            (r.payer_tier = 'WHALE' AND idle_days >= 3)
-                            OR (r.payer_tier = 'DOLPHIN' AND idle_days >= 5)
-                            OR (r.payer_tier = 'F2P' AND idle_days >= 7)
-                         ORDER BY FIELD(r.payer_tier, 'WHALE', 'DOLPHIN', 'F2P'), idle_days DESC
+                            (payer_tier = 'WHALE' AND idle_days >= 3)
+                            OR (payer_tier = 'DOLPHIN' AND idle_days >= 5)
+                            OR (payer_tier = 'F2P' AND idle_days >= 7)
+                         ORDER BY FIELD(payer_tier, 'WHALE', 'DOLPHIN', 'F2P'), idle_days DESC
                          LIMIT 100"
                     );
                     $stmt->execute();
@@ -1263,7 +1269,7 @@ function admin_handle_bi_action(string $action, string $method, array $in, ?PDO 
                     admin_json_response(['ok' => false, 'message' => 'metric_key không hợp lệ.'], 422);
                 }
                 $labelVi = trim((string)($in['label_vi'] ?? ''));
-                if ($labelVi === '' || strlen($labelVi) > 120) {
+                if ($labelVi === '' || mb_strlen($labelVi, 'UTF-8') > 120) {
                     admin_json_response(['ok' => false, 'message' => 'Nhãn cảnh báo phải từ 1–120 ký tự.'], 422);
                 }
                 $comparator = strtoupper(trim((string)($in['comparator'] ?? 'GT')));

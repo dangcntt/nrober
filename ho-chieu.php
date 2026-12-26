@@ -177,55 +177,152 @@ if ($featureEnabled && $pdo instanceof PDO) {
                             $msgErr = 'Hệ thống đang bận, không thể nhận thưởng lúc này.';
                         }
                     }
-                } elseif ($action === 'bp_unlock_vip') {
-                    $vipPrice = max(1, (int)$season['vip_price_vnd']);
+                } elseif ($action === 'bp_claim_all') {
                     try {
                         $pdo->beginTransaction();
-                        // Ensure progress row exists so FOR UPDATE locks a concrete row (prevents double-charge race)
-                        $stEnsure = $pdo->prepare(
-                            'INSERT IGNORE INTO `bp_progress` (`season_id`, `account_id`, `player_id`, `xp`, `level`, `is_vip`) ' .
-                            'VALUES (?, ?, ?, 0, 0, 0)'
+                        $stProg = $pdo->prepare(
+                            'SELECT `level`, `is_vip`, `player_id` FROM `bp_progress` ' .
+                            'WHERE `season_id` = ? AND `account_id` = ? FOR UPDATE'
                         );
-                        $stEnsure->execute([$sid, $aid, $pid]);
-
-                        $stCheck = $pdo->prepare(
-                            'SELECT `is_vip` FROM `bp_progress` WHERE `season_id` = ? AND `account_id` = ? FOR UPDATE'
-                        );
-                        $stCheck->execute([$sid, $aid]);
-                        $existing = $stCheck->fetch(PDO::FETCH_ASSOC);
-                        if (!$existing || (int)$existing['is_vip'] === 1) {
+                        $stProg->execute([$sid, $aid]);
+                        $pRow = $stProg->fetch(PDO::FETCH_ASSOC);
+                        if (!$pRow || (int)$pRow['level'] < 1) {
                             $pdo->rollBack();
-                            $msgErr = 'Bạn đã kích hoạt nhánh VIP cho mùa này rồi.';
+                            $msgErr = 'Bạn chưa đạt mốc Hộ Chiếu nào để nhận thưởng.';
                         } else {
-                            $stPay = $pdo->prepare(
-                                'UPDATE `account` SET `vnd` = `vnd` - ? WHERE `id` = ? AND `vnd` >= ?'
+                            $curLvlClaim = (int)$pRow['level'];
+                            $isVipClaim = (int)$pRow['is_vip'] === 1;
+                            $insPid = $pid ?? (!empty($pRow['player_id']) ? (int)$pRow['player_id'] : null);
+
+                            $stClaimed = $pdo->prepare(
+                                'SELECT `level`, `track` FROM `bp_claim_ledger` WHERE `season_id` = ? AND `account_id` = ?'
                             );
-                            $stPay->execute([$vipPrice, $aid, $vipPrice]);
-                            if ($stPay->rowCount() !== 1) {
-                                $pdo->rollBack();
-                                $msgErr = 'Số dư VNĐ không đủ (cần ' . format_vn_number($vipPrice) . 'đ).';
-                            } else {
-                                $stUp = $pdo->prepare(
-                                    'UPDATE `bp_progress` SET `is_vip` = 1, `vip_unlocked_at` = NOW(), `vip_unlock_source` = \'VND\' ' .
-                                    'WHERE `season_id` = ? AND `account_id` = ? AND `is_vip` = 0'
-                                );
-                                $stUp->execute([$sid, $aid]);
-                                if ($stUp->rowCount() !== 1) {
-                                    $pdo->rollBack();
-                                    $msgErr = 'Bạn đã kích hoạt nhánh VIP cho mùa này rồi.';
-                                } else {
-                                    $pdo->commit();
-                                    $currentUser['vnd'] = max(0, (int)$currentUser['vnd'] - $vipPrice);
-                                    $msgOk = 'Kích hoạt Hộ Chiếu VIP thành công! Bạn có thể nhận bù toàn bộ mốc VIP đã đạt.';
+                            $stClaimed->execute([$sid, $aid]);
+                            $already = [];
+                            foreach ($stClaimed->fetchAll(PDO::FETCH_ASSOC) ?: [] as $cr) {
+                                $already[(int)$cr['level'] . ':' . (string)$cr['track']] = true;
+                            }
+
+                            $sqlCfg = 'SELECT `level`, `track`, `label`, `item_id`, `qty`, `options_json`, ' .
+                                '`reward_gold`, `reward_gem`, `reward_ruby`, `reward_spin` ' .
+                                'FROM `bp_reward_config` WHERE `season_id` = ? AND `level` <= ? ' .
+                                ($isVipClaim ? '' : 'AND `track` = \'FREE\' ') .
+                                'ORDER BY `level` ASC, `track` ASC';
+                            $stCfg = $pdo->prepare($sqlCfg);
+                            $stCfg->execute([$sid, $curLvlClaim]);
+                            $candidates = $stCfg->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+                            $stLedger = $pdo->prepare(
+                                'INSERT IGNORE INTO `bp_claim_ledger` ' .
+                                '(`season_id`, `account_id`, `player_id`, `level`, `track`, `source`, `status`, `idempotency_key`) ' .
+                                'VALUES (?, ?, ?, ?, ?, \'WEB\', \'PENDING_MAIL\', ?)'
+                            );
+                            $stInbox = $pdo->prepare(
+                                'INSERT INTO `player_reward_inbox` ' .
+                                '(`account_id`, `player_id`, `source`, `ref_key`, `title`, `item_id`, `qty`, `options_json`, ' .
+                                '`reward_gold`, `reward_gem`, `reward_ruby`, `reward_spin`, `status`) ' .
+                                'VALUES (?, ?, \'BATTLE_PASS\', ?, ?, ?, ?, ?, ?, ?, ?, ?, \'PENDING\')'
+                            );
+
+                            $claimedCount = 0;
+                            foreach ($candidates as $cfg) {
+                                $lvlC = (int)$cfg['level'];
+                                $trC = (string)$cfg['track'];
+                                if (isset($already[$lvlC . ':' . $trC])) {
+                                    continue;
                                 }
+                                $idemKey = 'BP:' . $sid . ':' . $aid . ':' . $lvlC . ':' . $trC;
+                                $stLedger->execute([$sid, $aid, $insPid, $lvlC, $trC, $idemKey]);
+                                if ($stLedger->rowCount() !== 1) {
+                                    continue;
+                                }
+                                $ledgerId = (int)$pdo->lastInsertId();
+                                $title = 'Hộ Chiếu Lv.' . $lvlC . ' (' . $trC . '): ' . mb_substr((string)$cfg['label'], 0, 80, 'UTF-8');
+                                $stInbox->execute([
+                                    $aid,
+                                    $insPid,
+                                    'BP:' . $ledgerId,
+                                    $title,
+                                    (int)$cfg['item_id'],
+                                    (int)$cfg['qty'],
+                                    $cfg['options_json'] !== null ? (string)$cfg['options_json'] : null,
+                                    (int)$cfg['reward_gold'],
+                                    (int)$cfg['reward_gem'],
+                                    (int)$cfg['reward_ruby'],
+                                    (int)$cfg['reward_spin'],
+                                ]);
+                                $claimedCount++;
+                            }
+                            $pdo->commit();
+                            if ($claimedCount > 0) {
+                                $msgOk = 'Đã gửi ' . $claimedCount . ' phần thưởng Hộ Chiếu vào Hộp Quà trong game!';
+                            } else {
+                                $msgErr = 'Không còn mốc nào đủ điều kiện chưa nhận.';
                             }
                         }
                     } catch (Throwable $e) {
                         if ($pdo->inTransaction()) {
                             $pdo->rollBack();
                         }
-                        error_log('[NROWEB BP UNLOCK ERROR] ' . $e->getMessage());
-                        $msgErr = 'Không thể kích hoạt nhánh VIP lúc này.';
+                        error_log('[NROWEB BP CLAIM ALL ERROR] ' . $e->getMessage());
+                        $msgErr = 'Hệ thống đang bận, không thể nhận tất cả lúc này.';
+                    }
+                } elseif ($action === 'bp_unlock_vip') {
+                    if ((int)($season['is_active'] ?? 0) !== 1) {
+                        $msgErr = 'Mùa Hộ Chiếu này đã kết thúc, không thể mở khóa nhánh VIP.';
+                    } else {
+                        $vipPrice = max(1, (int)$season['vip_price_vnd']);
+                        try {
+                            $pdo->beginTransaction();
+                            // Ensure progress row exists so FOR UPDATE locks a concrete row (prevents double-charge race)
+                            $stEnsure = $pdo->prepare(
+                                'INSERT IGNORE INTO `bp_progress` (`season_id`, `account_id`, `player_id`, `xp`, `level`, `is_vip`) ' .
+                                'VALUES (?, ?, ?, 0, 0, 0)'
+                            );
+                            $stEnsure->execute([$sid, $aid, $pid]);
+
+                            $stCheck = $pdo->prepare(
+                                'SELECT `is_vip` FROM `bp_progress` WHERE `season_id` = ? AND `account_id` = ? FOR UPDATE'
+                            );
+                            $stCheck->execute([$sid, $aid]);
+                            $existing = $stCheck->fetch(PDO::FETCH_ASSOC);
+                            if (!$existing) {
+                                $pdo->rollBack();
+                                $msgErr = 'Không thể khởi tạo dữ liệu Hộ Chiếu lúc này, vui lòng thử lại sau.';
+                            } elseif ((int)$existing['is_vip'] === 1) {
+                                $pdo->rollBack();
+                                $msgErr = 'Bạn đã kích hoạt nhánh VIP cho mùa này rồi.';
+                            } else {
+                                $stPay = $pdo->prepare(
+                                    'UPDATE `account` SET `vnd` = `vnd` - ? WHERE `id` = ? AND `vnd` >= ?'
+                                );
+                                $stPay->execute([$vipPrice, $aid, $vipPrice]);
+                                if ($stPay->rowCount() !== 1) {
+                                    $pdo->rollBack();
+                                    $msgErr = 'Số dư VNĐ không đủ (cần ' . format_vn_number($vipPrice) . 'đ).';
+                                } else {
+                                    $stUp = $pdo->prepare(
+                                        'UPDATE `bp_progress` SET `is_vip` = 1, `vip_unlocked_at` = NOW(), `vip_unlock_source` = \'VND\' ' .
+                                        'WHERE `season_id` = ? AND `account_id` = ? AND `is_vip` = 0'
+                                    );
+                                    $stUp->execute([$sid, $aid]);
+                                    if ($stUp->rowCount() !== 1) {
+                                        $pdo->rollBack();
+                                        $msgErr = 'Bạn đã kích hoạt nhánh VIP cho mùa này rồi.';
+                                    } else {
+                                        $pdo->commit();
+                                        $currentUser['vnd'] = max(0, (int)$currentUser['vnd'] - $vipPrice);
+                                        $msgOk = 'Kích hoạt Hộ Chiếu VIP thành công! Bạn có thể nhận bù toàn bộ mốc VIP đã đạt.';
+                                    }
+                                }
+                            }
+                        } catch (Throwable $e) {
+                            if ($pdo->inTransaction()) {
+                                $pdo->rollBack();
+                            }
+                            error_log('[NROWEB BP UNLOCK ERROR] ' . $e->getMessage());
+                            $msgErr = 'Không thể kích hoạt nhánh VIP lúc này.';
+                        }
                     }
                 }
             }
@@ -369,8 +466,20 @@ require __DIR__ . '/includes/portal_header.php';
               $curXp = $progress ? (int)$progress['xp'] : 0;
               $curLvl = $progress ? (int)$progress['level'] : 0;
               $isVip = $progress && (int)$progress['is_vip'] === 1;
+              $seasonIsActive = ((int)($season['is_active'] ?? 0) === 1);
               $xpInLvl = $curLvl >= $maxLvl ? $xpPerLvl : ($curXp % $xpPerLvl);
               $pctLvl = min(100, max(0, (int)round(($xpInLvl / $xpPerLvl) * 100)));
+              $claimableCount = 0;
+              if ($currentUser && !empty($rewardsByLevel)) {
+                  for ($cl = 1; $cl <= min($curLvl, $maxLvl); $cl++) {
+                      if (!empty($rewardsByLevel[$cl]['FREE']) && !isset($claimedMap[$cl . ':FREE'])) {
+                          $claimableCount++;
+                      }
+                      if ($isVip && !empty($rewardsByLevel[$cl]['VIP']) && !isset($claimedMap[$cl . ':VIP'])) {
+                          $claimableCount++;
+                      }
+                  }
+              }
             ?>
 
             <div class="bp-stats-grid">
@@ -388,12 +497,14 @@ require __DIR__ . '/includes/portal_header.php';
               <div class="bp-stat-card">
                 <div class="bp-stat-label">Trạng thái VIP</div>
                 <div class="bp-stat-val" style="color:<?= $isVip ? 'var(--ok)' : 'var(--ink-muted)' ?>;"><?= $isVip ? 'ĐÃ MỞ VIP' : 'NHÁNH FREE' ?></div>
-                <?php if ($currentUser && !$isVip): ?>
+                <?php if ($currentUser && !$isVip && $seasonIsActive): ?>
                   <form method="post" action="ho-chieu.php" style="margin-top:8px;">
                     <?= csrf_field() ?>
                     <input type="hidden" name="action" value="bp_unlock_vip">
                     <button type="submit" class="btn btn-sm btn-primary">Mở VIP (<?= format_vn_number((int)$season['vip_price_vnd']) ?>đ)</button>
                   </form>
+                <?php elseif ($currentUser && !$isVip && !$seasonIsActive): ?>
+                  <div class="bp-reward-meta">Mùa giải đã kết thúc</div>
                 <?php elseif (!$currentUser): ?>
                   <div class="bp-reward-meta"><a href="dang-nhap.php?redirect=ho-chieu.php">Đăng nhập</a> để xem tiến độ</div>
                 <?php else: ?>
@@ -404,6 +515,13 @@ require __DIR__ . '/includes/portal_header.php';
                 <div class="bp-stat-label">Hộp Quà Chờ Nhận</div>
                 <div class="bp-stat-val"><?= format_vn_number($pendingInboxCount) ?></div>
                 <div class="bp-reward-meta">Vào game mở NPC Thư / Hộp Quà</div>
+                <?php if ($currentUser && $claimableCount > 0): ?>
+                  <form method="post" action="ho-chieu.php" style="margin-top:8px;">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="action" value="bp_claim_all">
+                    <button type="submit" class="btn btn-sm btn-gold">Nhận tất cả (<?= $claimableCount ?>)</button>
+                  </form>
+                <?php endif; ?>
               </div>
             </div>
 
@@ -439,7 +557,7 @@ require __DIR__ . '/includes/portal_header.php';
                             <div class="bp-reward-cell">
                               <div>
                                 <strong><?= e((string)$freeRow['label']) ?></strong>
-                                <?php if ((int)$freeRow['reward_gold'] > 0 || (int)$freeRow['reward_gem'] > 0 || (int)$freeRow['reward_spin'] > 0): ?>
+                                <?php if ((int)$freeRow['reward_gold'] > 0 || (int)$freeRow['reward_gem'] > 0 || (int)$freeRow['reward_ruby'] > 0 || (int)$freeRow['reward_spin'] > 0): ?>
                                   <div class="bp-reward-meta num">
                                     <?php
                                       $parts = [];
@@ -479,7 +597,7 @@ require __DIR__ . '/includes/portal_header.php';
                             <div class="bp-reward-cell">
                               <div>
                                 <strong><?= e((string)$vipRow['label']) ?></strong>
-                                <?php if ((int)$vipRow['reward_gold'] > 0 || (int)$vipRow['reward_gem'] > 0 || (int)$vipRow['reward_spin'] > 0): ?>
+                                <?php if ((int)$vipRow['reward_gold'] > 0 || (int)$vipRow['reward_gem'] > 0 || (int)$vipRow['reward_ruby'] > 0 || (int)$vipRow['reward_spin'] > 0): ?>
                                   <div class="bp-reward-meta num">
                                     <?php
                                       $parts = [];

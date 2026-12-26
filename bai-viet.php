@@ -30,7 +30,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $pdo && $post) {
             }
             $errorMsg = (string)$res['error'];
         } else {
-            $rl = rate_limit_check('forum_like', (string)$currentUser['id']);
+            $rl = forum_like_rate_limit_check((int)$currentUser['id'], 30, 60);
             if (!empty($rl['blocked'])) {
                 $res = ['ok' => false, 'error' => 'Bạn thao tác thích hơi nhanh! Chờ ' . max(1, (int)$rl['retry_after']) . ' giây nhé.'];
                 if ($isAjax) {
@@ -43,7 +43,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $pdo && $post) {
             } else {
                 $res = forum_toggle_like($pdo, $postId, (int)$currentUser['id']);
                 if (!empty($res['ok'])) {
-                    rate_limit_hit('forum_like', (string)$currentUser['id']);
+                    forum_like_rate_limit_hit((int)$currentUser['id'], 60);
                 }
                 if ($isAjax) {
                     header('Content-Type: application/json; charset=UTF-8');
@@ -102,7 +102,7 @@ $comments = forum_get_comments($pdo, $postId);
 $related = forum_get_related_posts($pdo, $postId, (int)$post['theloai'], 4);
 $catMeta = forum_category_meta((int)$post['theloai']);
 $readMin = forum_reading_minutes((string)$post['noidung']);
-$hasLiked = forum_has_liked($postId);
+$hasLiked = forum_has_liked($postId, $pdo, $currentUser ? (int)$currentUser['id'] : null);
 
 if (!empty($_GET['created'])) {
     $notice = '🎉 Đăng bài thành công! Cảm ơn bạn đã đóng góp cho cộng đồng.';

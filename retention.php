@@ -59,21 +59,70 @@ $wheelPool = [
     ['slot' => 1, 'label' => '10M Vàng', 'weight' => 2800, 'daily_cap' => -1, 'grand' => false, 'item_id' => -1, 'qty' => 0, 'opts' => null, 'gold' => 10000000, 'gem' => 0],
     ['slot' => 2, 'label' => '15 Ngọc xanh', 'weight' => 2400, 'daily_cap' => -1, 'grand' => false, 'item_id' => -1, 'qty' => 0, 'opts' => null, 'gold' => 0, 'gem' => 15],
     ['slot' => 3, 'label' => 'Rương Hộ Chiếu I x1', 'weight' => 1800, 'daily_cap' => -1, 'grand' => false, 'item_id' => 1994, 'qty' => 1, 'opts' => '[[30,1]]', 'gold' => 0, 'gem' => 0],
-    ['slot' => 4, 'label' => 'Thẻ +250 XP Hộ Chiếu', 'weight' => 1200, 'daily_cap' => -1, 'grand' => false, 'item_id' => 1997, 'qty' => 1, 'opts' => '[[30,1]]', 'gold' => 0, 'gem' => 0],
-    ['slot' => 5, 'label' => 'Vé Đổi Nội Tại (khóa)', 'weight' => 800, 'daily_cap' => 200, 'grand' => false, 'item_id' => 1913, 'qty' => 1, 'opts' => '[[30,1]]', 'gold' => 0, 'gem' => 0],
+    ['slot' => 4, 'label' => 'Xu Danh Dự Tháp x50', 'weight' => 1200, 'daily_cap' => -1, 'grand' => false, 'item_id' => 1911, 'qty' => 50, 'opts' => '[[30,1]]', 'gold' => 0, 'gem' => 0],
+    ['slot' => 5, 'label' => 'Đá bảo vệ x1 (khóa)', 'weight' => 800, 'daily_cap' => 200, 'grand' => false, 'item_id' => 987, 'qty' => 1, 'opts' => '[[30,1]]', 'gold' => 0, 'gem' => 0],
     ['slot' => 6, 'label' => 'Mảnh Set Hủy Diệt x1', 'weight' => 650, 'daily_cap' => 150, 'grand' => false, 'item_id' => 1909, 'qty' => 1, 'opts' => '[[30,1]]', 'gold' => 0, 'gem' => 0],
     ['slot' => 7, 'label' => 'Thỏi vàng khóa x1', 'weight' => 250, 'daily_cap' => 50, 'grand' => false, 'item_id' => 457, 'qty' => 1, 'opts' => '[[30,1]]', 'gold' => 0, 'gem' => 0],
     ['slot' => 8, 'label' => 'Rương Chọn SKH Hủy Diệt', 'weight' => 100, 'daily_cap' => 10, 'grand' => true, 'item_id' => 1910, 'qty' => 1, 'opts' => '[[30,1]]', 'gold' => 0, 'gem' => 0],
 ];
 
 $questDefs = [
-    ['code' => 'D_CHECKIN', 'scope' => 'DAILY', 'title' => 'Điểm danh hôm nay trên Web Portal', 'target' => 1, 'reward_label' => '15 Ngọc xanh', 'item_id' => -1, 'qty' => 0, 'gem' => 15, 'spin' => 0],
-    ['code' => 'D_MOB_500', 'scope' => 'DAILY', 'title' => 'Hạ 500 quái hợp lệ trong game', 'target' => 500, 'reward_label' => '1 Rương Hộ Chiếu I', 'item_id' => 1994, 'qty' => 1, 'gem' => 0, 'spin' => 0],
-    ['code' => 'D_SIDE_TASK', 'scope' => 'DAILY', 'title' => 'Hoàn thành 1 nhiệm vụ hàng ngày', 'target' => 1, 'reward_label' => '1 Lượt quay', 'item_id' => -1, 'qty' => 0, 'gem' => 0, 'spin' => 1],
-    ['code' => 'W_BOSS_1', 'scope' => 'WEEKLY', 'title' => 'Hạ 1 Siêu Boss Endgame trong tuần', 'target' => 1, 'reward_label' => '2 Mảnh Set Hủy Diệt', 'item_id' => 1909, 'qty' => 2, 'gem' => 0, 'spin' => 0],
-    ['code' => 'W_PVP_5', 'scope' => 'WEEKLY', 'title' => 'Thắng 5 trận Siêu Hạng', 'target' => 5, 'reward_label' => '2 Lượt quay', 'item_id' => -1, 'qty' => 0, 'gem' => 0, 'spin' => 2],
-    ['code' => 'W_CHECKIN_3', 'scope' => 'WEEKLY', 'title' => 'Điểm danh đủ 3 ngày trong tuần', 'target' => 3, 'reward_label' => '1 Rương Hộ Chiếu II', 'item_id' => 1995, 'qty' => 1, 'gem' => 0, 'spin' => 0],
+    ['code' => 'D_CHECKIN', 'scope' => 'DAILY', 'title' => 'Điểm danh hôm nay trên Web Portal', 'target' => 1, 'reward_label' => '10M Vàng + 10 Ngọc xanh', 'item_id' => -1, 'qty' => 0, 'gold' => 10000000, 'gem' => 10, 'spin' => 0],
+    ['code' => 'D_MOB_500', 'scope' => 'DAILY', 'title' => 'Hạ 500 quái hợp lệ trong game', 'target' => 500, 'reward_label' => '20M Vàng + 15 Ngọc xanh', 'item_id' => -1, 'qty' => 0, 'gold' => 20000000, 'gem' => 15, 'spin' => 0],
+    ['code' => 'D_DUNGEON_1', 'scope' => 'DAILY', 'title' => 'Hoàn thành 1 phó bản trong ngày', 'target' => 1, 'reward_label' => '1 Mảnh Set Hủy Diệt + 15 Ngọc', 'item_id' => 1909, 'qty' => 1, 'gold' => 0, 'gem' => 15, 'spin' => 0],
+    ['code' => 'W_BOSS_1', 'scope' => 'WEEKLY', 'title' => 'Hạ 1 Siêu Boss Endgame trong tuần', 'target' => 1, 'reward_label' => '3 Mảnh Set Hủy Diệt + 50 Ngọc + 1 Lượt quay', 'item_id' => 1909, 'qty' => 3, 'gold' => 0, 'gem' => 50, 'spin' => 1],
+    ['code' => 'W_PVP_5', 'scope' => 'WEEKLY', 'title' => 'Thắng 5 trận Siêu Hạng', 'target' => 5, 'reward_label' => '1 Rương Hộ Chiếu I + 40 Ngọc + 1 Lượt quay', 'item_id' => 1994, 'qty' => 1, 'gold' => 0, 'gem' => 40, 'spin' => 1],
+    ['code' => 'W_CHECKIN_3', 'scope' => 'WEEKLY', 'title' => 'Điểm danh đủ 3 ngày trong tuần', 'target' => 3, 'reward_label' => '100 Xu Danh Dự Tháp + 30 Ngọc + 1 Lượt quay', 'item_id' => 1911, 'qty' => 100, 'gold' => 0, 'gem' => 30, 'spin' => 1],
 ];
+
+$checkinIpBurst = static function (string $key, bool $hit = false, int $max = 30, int $window = 300): array {
+    $secret = defined('JAVA_BRIDGE_SECRET') ? (string)JAVA_BRIDGE_SECRET : '';
+    $tag = substr(hash('sha256', __DIR__ . '|' . $secret), 0, 12);
+    $dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'nrobear_chk_rl_' . $tag;
+    if (is_link($dir)) {
+        return ['blocked' => false, 'retry_after' => 0];
+    }
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0700, true);
+    }
+    if (is_link($dir) || !is_dir($dir)) {
+        return ['blocked' => false, 'retry_after' => 0];
+    }
+    $file = $dir . DIRECTORY_SEPARATOR . hash('sha256', $key) . '.json';
+    if (is_link($file)) {
+        return ['blocked' => false, 'retry_after' => 0];
+    }
+    $now = time();
+    $fp = @fopen($file, $hit ? 'c+' : 'rb');
+    if (!$fp) {
+        return ['blocked' => false, 'retry_after' => 0];
+    }
+    if (!@flock($fp, $hit ? LOCK_EX : LOCK_SH)) {
+        @fclose($fp);
+        return ['blocked' => false, 'retry_after' => 0];
+    }
+    $raw = stream_get_contents($fp);
+    $data = json_decode($raw !== false && $raw !== '' ? $raw : '{}', true);
+    $attempts = is_array($data['attempts'] ?? null) ? $data['attempts'] : [];
+    $attempts = array_values(array_filter(
+        $attempts,
+        static fn($ts) => is_int($ts) && ($now - $ts) < $window
+    ));
+    if ($hit) {
+        $attempts[] = $now;
+        @ftruncate($fp, 0);
+        @rewind($fp);
+        @fwrite($fp, (string)json_encode(['attempts' => $attempts]));
+        @fflush($fp);
+    }
+    @flock($fp, LOCK_UN);
+    @fclose($fp);
+    if (!$hit && count($attempts) >= $max) {
+        $oldest = (int)min($attempts);
+        return ['blocked' => true, 'retry_after' => max(1, $window - ($now - $oldest))];
+    }
+    return ['blocked' => false, 'retry_after' => 0];
+};
 
 $validTabs = ['checkin', 'quests', 'wheel', 'referral'];
 $tab = (string)($_GET['tab'] ?? ($checkinOn ? 'checkin' : ($wheelOn ? 'wheel' : 'quests')));
@@ -108,13 +157,10 @@ if ($anyFeatureOn && $pdo instanceof PDO && (($_SERVER['REQUEST_METHOD'] ?? 'GET
                 $msgErr = 'Tính năng điểm danh hiện đang tạm đóng.';
             } else {
                 $rlAcc = rate_limit_check('checkin', (string)$aid);
-                $rlIp = rate_limit_check('checkin_ip', $ipHash);
-                if (!empty($rlAcc['blocked']) || !empty($rlIp['blocked'])) {
-                    $wait = max((int)($rlAcc['retry_after'] ?? 0), (int)($rlIp['retry_after'] ?? 0), 1);
+                if (!empty($rlAcc['blocked'])) {
+                    $wait = max((int)($rlAcc['retry_after'] ?? 0), 1);
                     $msgErr = 'Thao tác quá nhanh. Thử lại sau ' . $wait . ' giây.';
                 } else {
-                    rate_limit_hit('checkin', (string)$aid);
-                    rate_limit_hit('checkin_ip', $ipHash);
                     $ipLockName = 'nro_chk_' . substr($ipHash, 0, 16) . '_' . $monthKey . '_' . $todayDay;
                     $ipLockAcquired = false;
                     try {
@@ -124,92 +170,100 @@ if ($anyFeatureOn && $pdo instanceof PDO && (($_SERVER['REQUEST_METHOD'] ?? 'GET
                         if (!$ipLockAcquired) {
                             $msgErr = 'Hệ thống điểm danh đang bận, vui lòng thử lại sau vài giây.';
                         } else {
-                            $pdo->beginTransaction();
-                            $stIp = $pdo->prepare(
-                                'SELECT COUNT(DISTINCT `account_id`) FROM `daily_checkin_log` ' .
-                                'WHERE `ip_hash` = ? AND `month_key` = ? AND `day_num` = ?'
-                            );
-                            $stIp->execute([$ipHash, $monthKey, $todayDay]);
-                            if ((int)$stIp->fetchColumn() >= 3) {
-                                $pdo->rollBack();
-                                $msgErr = 'Đã đạt giới hạn tối đa 3 tài khoản điểm danh trên cùng một địa chỉ IP trong ngày.';
+                            // Burst cap per IP evaluated AFTER lock acquisition (CGNAT-friendly: 30 / 300s)
+                            $rlIp = $checkinIpBurst('checkin_ip|' . $ipHash, false, 30, 300);
+                            if (!empty($rlIp['blocked'])) {
+                                $msgErr = 'Địa chỉ mạng đang có quá nhiều lượt điểm danh. Vui lòng thử lại sau ' . max(1, (int)$rlIp['retry_after']) . ' giây.';
                             } else {
-                            $stPrev = $pdo->prepare(
-                                'SELECT `day_num`, `streak` FROM `daily_checkin_log` ' .
-                                'WHERE `account_id` = ? AND `month_key` = ? ORDER BY `day_num` DESC LIMIT 1 FOR UPDATE'
-                            );
-                            $stPrev->execute([$aid, $monthKey]);
-                            $prevRow = $stPrev->fetch(PDO::FETCH_ASSOC);
-                            $streak = 1;
-                            if ($prevRow && (int)$prevRow['day_num'] === $todayDay - 1) {
-                                $streak = (int)$prevRow['streak'] + 1;
-                            }
-
-                            $stIns = $pdo->prepare(
-                                'INSERT INTO `daily_checkin_log` (`account_id`, `month_key`, `day_num`, `streak`, `ip_hash`, `ua_hash`) ' .
-                                'VALUES (?, ?, ?, ?, ?, ?)'
-                            );
-                            $stIns->execute([$aid, $monthKey, $todayDay, $streak, $ipHash, $uaHash]);
-
-                            $stCnt = $pdo->prepare(
-                                'SELECT COUNT(*) FROM `daily_checkin_log` WHERE `account_id` = ? AND `month_key` = ?'
-                            );
-                            $stCnt->execute([$aid, $monthKey]);
-                            $totalMonthDays = (int)$stCnt->fetchColumn();
-
-                            $rGold = ($todayDay % 2 === 1) ? 50000000 : 0;
-                            $rGem = ($todayDay % 2 === 0) ? 15 : 5;
-                            $rSpin = 0;
-                            $rItem = -1;
-                            $rQty = 0;
-                            $rOpts = null;
-                            $title = 'Điểm danh ngày ' . $todayDay . '/' . date('m');
-
-                            if ($totalMonthDays === 7) {
-                                $rItem = 1907; $rQty = 1; $rOpts = '[[30,1]]'; $rSpin = 1;
-                                $title = 'Mốc điểm danh 7 ngày tháng ' . date('m');
-                            } elseif ($totalMonthDays === 14) {
-                                $rItem = 1995; $rQty = 1; $rOpts = '[[30,1]]'; $rSpin = 2;
-                                $title = 'Mốc điểm danh 14 ngày tháng ' . date('m');
-                            } elseif ($totalMonthDays === 21) {
-                                $rItem = 1909; $rQty = 2; $rOpts = '[[30,1]]'; $rSpin = 2;
-                                $title = 'Mốc điểm danh 21 ngày tháng ' . date('m');
-                            } elseif ($totalMonthDays === 30) {
-                                $rItem = 1908; $rQty = 1; $rOpts = '[[30,1]]'; $rSpin = 3;
-                                $title = 'Mốc điểm danh 30 ngày tháng ' . date('m');
-                            }
-
-                            $stInbox = $pdo->prepare(
-                                'INSERT INTO `player_reward_inbox` ' .
-                                '(`account_id`, `player_id`, `source`, `ref_key`, `title`, `item_id`, `qty`, `options_json`, ' .
-                                '`reward_gold`, `reward_gem`, `reward_ruby`, `reward_spin`, `status`) ' .
-                                'VALUES (?, ?, \'CHECKIN\', ?, ?, ?, ?, ?, ?, ?, 0, ?, \'PENDING\')'
-                            );
-                            $stInbox->execute([
-                                $aid, $pid, 'CHK:' . $aid . ':' . $monthKey . ':' . $todayDay,
-                                $title, $rItem, $rQty, $rOpts, $rGold, $rGem, $rSpin,
-                            ]);
-
-                            // Best-effort sync Daily & Weekly checkin quests
-                            try {
-                                $stQ1 = $pdo->prepare(
-                                    'INSERT INTO `daily_quest_progress` (`account_id`, `quest_code`, `scope`, `period_key`, `progress`, `target`) ' .
-                                    'VALUES (?, \'D_CHECKIN\', \'DAILY\', ?, 1, 1) ' .
-                                    'ON DUPLICATE KEY UPDATE `progress` = GREATEST(`progress`, 1)'
+                                $pdo->beginTransaction();
+                                $stIp = $pdo->prepare(
+                                    'SELECT COUNT(DISTINCT `account_id`) FROM `daily_checkin_log` ' .
+                                    'WHERE `ip_hash` = ? AND `month_key` = ? AND `day_num` = ?'
                                 );
-                                $stQ1->execute([$aid, $todayPeriod]);
-                                $stQ2 = $pdo->prepare(
-                                    'INSERT INTO `daily_quest_progress` (`account_id`, `quest_code`, `scope`, `period_key`, `progress`, `target`) ' .
-                                    'VALUES (?, \'W_CHECKIN_3\', \'WEEKLY\', ?, 1, 3) ' .
-                                    'ON DUPLICATE KEY UPDATE `progress` = LEAST(`target`, `progress` + 1)'
-                                );
-                                $stQ2->execute([$aid, $weekPeriod]);
-                            } catch (Throwable $qe) {
-                                error_log('[NROWEB CHECKIN QUEST SYNC] ' . $qe->getMessage());
-                            }
+                                $stIp->execute([$ipHash, $monthKey, $todayDay]);
+                                if ((int)$stIp->fetchColumn() >= 3) {
+                                    $pdo->rollBack();
+                                    $msgErr = 'Đã đạt giới hạn tối đa 3 tài khoản điểm danh trên cùng một địa chỉ IP trong ngày.';
+                                } else {
+                                    // Carry check-in streak across month boundaries (matching DailyRetentionService.computeNextStreak)
+                                    $yTs = strtotime('-1 day');
+                                    $yMonthKey = date('Y-m', $yTs);
+                                    $yDay = (int)date('j', $yTs);
+                                    $stPrev = $pdo->prepare(
+                                        'SELECT `streak` FROM `daily_checkin_log` ' .
+                                        'WHERE `account_id` = ? AND `month_key` = ? AND `day_num` = ? LIMIT 1 FOR UPDATE'
+                                    );
+                                    $stPrev->execute([$aid, $yMonthKey, $yDay]);
+                                    $prevRow = $stPrev->fetch(PDO::FETCH_ASSOC);
+                                    $streak = $prevRow ? min(365, (int)$prevRow['streak'] + 1) : 1;
 
-                            $pdo->commit();
-                            $msgOk = 'Điểm danh ngày ' . $todayDay . ' thành công! Phần thưởng đã chuyển vào Hộp Quà trong game (Chuỗi: ' . $streak . ' ngày).';
+                                    $stIns = $pdo->prepare(
+                                        'INSERT INTO `daily_checkin_log` (`account_id`, `month_key`, `day_num`, `streak`, `ip_hash`, `ua_hash`) ' .
+                                        'VALUES (?, ?, ?, ?, ?, ?)'
+                                    );
+                                    $stIns->execute([$aid, $monthKey, $todayDay, $streak, $ipHash, $uaHash]);
+
+                                    $stCnt = $pdo->prepare(
+                                        'SELECT COUNT(*) FROM `daily_checkin_log` WHERE `account_id` = ? AND `month_key` = ?'
+                                    );
+                                    $stCnt->execute([$aid, $monthKey]);
+                                    $totalMonthDays = (int)$stCnt->fetchColumn();
+
+                                    $baseRef = 'CHK:' . $aid . ':' . $monthKey . ':' . $todayDay;
+                                    $rGold = ($todayDay % 2 === 1) ? 15000000 : 0;
+                                    $rGem = ($todayDay % 2 === 0) ? 15 : 5;
+                                    $title = 'Điểm danh ngày ' . $todayDay . '/' . date('m');
+
+                                    $stInbox = $pdo->prepare(
+                                        'INSERT INTO `player_reward_inbox` ' .
+                                        '(`account_id`, `player_id`, `source`, `ref_key`, `title`, `item_id`, `qty`, `options_json`, ' .
+                                        '`reward_gold`, `reward_gem`, `reward_ruby`, `reward_spin`, `status`) ' .
+                                        'VALUES (?, ?, \'CHECKIN\', ?, ?, ?, ?, ?, ?, ?, 0, ?, \'PENDING\')'
+                                    );
+                                    $stInbox->execute([
+                                        $aid, $pid, $baseRef,
+                                        $title, -1, 0, null, $rGold, $rGem, 0,
+                                    ]);
+
+                                    // Milestone bonus rows (aligned with DailyRetentionService.java)
+                                    if (in_array($totalMonthDays, [7, 14, 21], true)) {
+                                        $stInbox->execute([
+                                            $aid, $pid, $baseRef . ':M' . $totalMonthDays,
+                                            'Thưởng mốc Điểm danh ' . $totalMonthDays . ' ngày tháng ' . date('m'),
+                                            1907, 1, '[[30,1]]', 0, 25, 1,
+                                        ]);
+                                    } elseif ($totalMonthDays === 30) {
+                                        $stInbox->execute([
+                                            $aid, $pid, $baseRef . ':M30',
+                                            'Thưởng mốc Điểm danh 30 ngày tháng ' . date('m'),
+                                            1908, 1, '[[30,1]]', 0, 100, 2,
+                                        ]);
+                                    }
+
+                                    // Best-effort sync Daily & Weekly checkin quests
+                                    try {
+                                        $stQ1 = $pdo->prepare(
+                                            'INSERT INTO `daily_quest_progress` (`account_id`, `quest_code`, `scope`, `period_key`, `progress`, `target`) ' .
+                                            'VALUES (?, \'D_CHECKIN\', \'DAILY\', ?, 1, 1) ' .
+                                            'ON DUPLICATE KEY UPDATE `progress` = GREATEST(`progress`, 1)'
+                                        );
+                                        $stQ1->execute([$aid, $todayPeriod]);
+                                        $stQ2 = $pdo->prepare(
+                                            'INSERT INTO `daily_quest_progress` (`account_id`, `quest_code`, `scope`, `period_key`, `progress`, `target`) ' .
+                                            'VALUES (?, \'W_CHECKIN_3\', \'WEEKLY\', ?, 1, 3) ' .
+                                            'ON DUPLICATE KEY UPDATE `progress` = LEAST(`target`, `progress` + 1)'
+                                        );
+                                        $stQ2->execute([$aid, $weekPeriod]);
+                                    } catch (Throwable $qe) {
+                                        error_log('[NROWEB CHECKIN QUEST SYNC] ' . $qe->getMessage());
+                                    }
+
+                                    $pdo->commit();
+                                    // Record rate-limit hits only after real check-in validation succeeds
+                                    rate_limit_hit('checkin', (string)$aid);
+                                    $checkinIpBurst('checkin_ip|' . $ipHash, true, 30, 300);
+                                    $msgOk = 'Điểm danh ngày ' . $todayDay . ' thành công! Phần thưởng đã chuyển vào Hộp Quà trong game (Chuỗi: ' . $streak . ' ngày).';
+                                }
                             }
                         }
                     } catch (PDOException $e) {
@@ -243,56 +297,67 @@ if ($anyFeatureOn && $pdo instanceof PDO && (($_SERVER['REQUEST_METHOD'] ?? 'GET
             }
         } elseif ($action === 'quest_claim') {
             $tab = 'quests';
-            $qCode = trim((string)($_POST['quest_code'] ?? ''));
-            $qDef = null;
-            foreach ($questDefs as $qd) {
-                if ($qd['code'] === $qCode) {
-                    $qDef = $qd;
-                    break;
-                }
-            }
-            if (!$qDef) {
-                $msgErr = 'Nhiệm vụ không hợp lệ.';
+            if (!$hubOn && !$checkinOn) {
+                $msgErr = 'Tính năng nhiệm vụ hiện đang tạm đóng.';
             } else {
-                $pKey = $qDef['scope'] === 'WEEKLY' ? $weekPeriod : $todayPeriod;
-                try {
-                    $pdo->beginTransaction();
-                    $stClaim = $pdo->prepare(
-                        'UPDATE `daily_quest_progress` SET `claimed_at` = NOW() ' .
-                        'WHERE `account_id` = ? AND `quest_code` = ? AND `period_key` = ? ' .
-                        'AND `progress` >= `target` AND `claimed_at` IS NULL'
-                    );
-                    $stClaim->execute([$aid, $qCode, $pKey]);
-                    if ($stClaim->rowCount() !== 1) {
-                        $pdo->rollBack();
-                        $msgErr = 'Nhiệm vụ chưa hoàn thành hoặc đã được nhận thưởng.';
+                $rlQ = rate_limit_check('quest_claim', (string)$aid);
+                if (!empty($rlQ['blocked'])) {
+                    $msgErr = 'Bạn thao tác quá nhanh. Vui lòng thử lại sau ' . max(1, (int)$rlQ['retry_after']) . ' giây.';
+                } else {
+                    rate_limit_hit('quest_claim', (string)$aid);
+                    $qCode = trim((string)($_POST['quest_code'] ?? ''));
+                    $qDef = null;
+                    foreach ($questDefs as $qd) {
+                        if ($qd['code'] === $qCode) {
+                            $qDef = $qd;
+                            break;
+                        }
+                    }
+                    if (!$qDef) {
+                        $msgErr = 'Nhiệm vụ không hợp lệ.';
                     } else {
-                        $stInbox = $pdo->prepare(
-                            'INSERT INTO `player_reward_inbox` ' .
-                            '(`account_id`, `player_id`, `source`, `ref_key`, `title`, `item_id`, `qty`, `options_json`, ' .
-                            '`reward_gold`, `reward_gem`, `reward_ruby`, `reward_spin`, `status`) ' .
-                            'VALUES (?, ?, \'QUEST\', ?, ?, ?, ?, ?, 0, ?, 0, ?, \'PENDING\')'
-                        );
-                        $stInbox->execute([
-                            $aid,
-                            $pid,
-                            'QST:' . $aid . ':' . $qCode . ':' . $pKey,
-                            'Thưởng NV: ' . $qDef['reward_label'],
-                            (int)$qDef['item_id'],
-                            (int)$qDef['qty'],
-                            (int)$qDef['item_id'] >= 0 ? '[[30,1]]' : null,
-                            (int)$qDef['gem'],
-                            (int)$qDef['spin'],
-                        ]);
-                        $pdo->commit();
-                        $msgOk = 'Đã nhận thưởng nhiệm vụ (' . $qDef['reward_label'] . ') vào Hộp Quà!';
+                        $pKey = $qDef['scope'] === 'WEEKLY' ? $weekPeriod : $todayPeriod;
+                        try {
+                            $pdo->beginTransaction();
+                            $stClaim = $pdo->prepare(
+                                'UPDATE `daily_quest_progress` SET `claimed_at` = NOW() ' .
+                                'WHERE `account_id` = ? AND `quest_code` = ? AND `period_key` = ? ' .
+                                'AND `progress` >= `target` AND `claimed_at` IS NULL'
+                            );
+                            $stClaim->execute([$aid, $qCode, $pKey]);
+                            if ($stClaim->rowCount() !== 1) {
+                                $pdo->rollBack();
+                                $msgErr = 'Nhiệm vụ chưa hoàn thành hoặc đã được nhận thưởng.';
+                            } else {
+                                $stInbox = $pdo->prepare(
+                                    'INSERT INTO `player_reward_inbox` ' .
+                                    '(`account_id`, `player_id`, `source`, `ref_key`, `title`, `item_id`, `qty`, `options_json`, ' .
+                                    '`reward_gold`, `reward_gem`, `reward_ruby`, `reward_spin`, `status`) ' .
+                                    'VALUES (?, ?, \'QUEST\', ?, ?, ?, ?, ?, ?, ?, 0, ?, \'PENDING\')'
+                                );
+                                $stInbox->execute([
+                                    $aid,
+                                    $pid,
+                                    'QST:' . $aid . ':' . $qCode . ':' . $pKey,
+                                    'Thưởng NV: ' . $qDef['reward_label'],
+                                    (int)$qDef['item_id'],
+                                    (int)$qDef['qty'],
+                                    (int)$qDef['item_id'] >= 0 ? '[[30,1]]' : null,
+                                    (int)$qDef['gold'],
+                                    (int)$qDef['gem'],
+                                    (int)$qDef['spin'],
+                                ]);
+                                $pdo->commit();
+                                $msgOk = 'Đã nhận thưởng nhiệm vụ (' . $qDef['reward_label'] . ') vào Hộp Quà!';
+                            }
+                        } catch (Throwable $e) {
+                            if ($pdo->inTransaction()) {
+                                $pdo->rollBack();
+                            }
+                            error_log('[NROWEB QUEST CLAIM ERROR] ' . $e->getMessage());
+                            $msgErr = 'Không thể nhận thưởng nhiệm vụ lúc này.';
+                        }
                     }
-                } catch (Throwable $e) {
-                    if ($pdo->inTransaction()) {
-                        $pdo->rollBack();
-                    }
-                    error_log('[NROWEB QUEST CLAIM ERROR] ' . $e->getMessage());
-                    $msgErr = 'Không thể nhận thưởng nhiệm vụ lúc này.';
                 }
             }
         } elseif ($action === 'wheel_spin') {
@@ -436,6 +501,20 @@ if ($anyFeatureOn && $pdo instanceof PDO) {
             foreach ($stChk->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) {
                 $checkedDays[(int)$r['day_num']] = true;
                 $monthStreak = (int)$r['streak'];
+            }
+            // Carry over yesterday's streak across month boundary when today is not checked in yet
+            if (empty($checkedDays[$todayDay])) {
+                $yTs = strtotime('-1 day');
+                $yMonthKey = date('Y-m', $yTs);
+                $yDay = (int)date('j', $yTs);
+                $stY = $pdo->prepare(
+                    'SELECT `streak` FROM `daily_checkin_log` WHERE `account_id` = ? AND `month_key` = ? AND `day_num` = ? LIMIT 1'
+                );
+                $stY->execute([$aid, $yMonthKey, $yDay]);
+                $yStreak = $stY->fetchColumn();
+                if ($yStreak !== false) {
+                    $monthStreak = (int)$yStreak;
+                }
             }
         } catch (Throwable $e) {
             $checkedDays = [];
@@ -592,7 +671,7 @@ require __DIR__ . '/includes/portal_header.php';
                     <div class="<?= $cls ?>">
                       <div class="num" style="font-size:15px;">Ngày <?= $d ?></div>
                       <div style="font-size:11px;margin-top:2px;color:<?= $isDone ? 'var(--ok)' : 'var(--ink-muted)' ?>;">
-                        <?= $isDone ? 'Đã nhận' : ($isMs ? 'Mốc thưởng' : ($d % 2 === 1 ? '50M Vàng' : '15 Ngọc')) ?>
+                        <?= $isDone ? 'Đã nhận' : ($isMs ? 'Mốc thưởng' : ($d % 2 === 1 ? '15M Vàng' : '15 Ngọc')) ?>
                       </div>
                     </div>
                   <?php endfor; ?>
@@ -600,6 +679,9 @@ require __DIR__ . '/includes/portal_header.php';
               <?php endif; ?>
 
             <?php elseif ($tab === 'quests'): ?>
+              <?php if (!$hubOn && !$checkinOn): ?>
+                <div class="rt-coming"><div style="font-weight:800;color:var(--wood-dark);">Nhiệm vụ ngày / tuần đang tạm đóng</div></div>
+              <?php else: ?>
               <div class="nro-table-wrap">
                 <table class="nro-table">
                   <thead>
@@ -646,6 +728,7 @@ require __DIR__ . '/includes/portal_header.php';
                   </tbody>
                 </table>
               </div>
+              <?php endif; ?>
 
             <?php elseif ($tab === 'wheel'): ?>
               <?php if (!$wheelOn): ?>

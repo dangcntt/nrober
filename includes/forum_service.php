@@ -85,9 +85,9 @@ function forum_list_posts(?PDO $pdo, ?int $category = null, string $search = '',
     }
     $search = trim($search);
     if ($search !== '') {
-        $escapedSearch = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search);
+        $escapedSearch = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search);
         $likePattern = '%' . $escapedSearch . '%';
-        $where[] = "(p.tieude LIKE :q1 ESCAPE '\\\\' OR p.noidung LIKE :q2 ESCAPE '\\\\' OR p.username LIKE :q3 ESCAPE '\\\\')";
+        $where[] = "(p.tieude LIKE :q1 ESCAPE '!' OR p.noidung LIKE :q2 ESCAPE '!' OR p.username LIKE :q3 ESCAPE '!')";
         $params[':q1'] = $likePattern;
         $params[':q2'] = $likePattern;
         $params[':q3'] = $likePattern;
@@ -258,6 +258,119 @@ function forum_add_comment(PDO $pdo, array $user, int $postId, string $body): ar
     }
 }
 
+function forum_ensure_post_likes_table(PDO $pdo): bool
+{
+    static $ready = null;
+    if ($ready !== null) {
+        return $ready;
+    }
+    try {
+        $pdo->exec(
+            'CREATE TABLE IF NOT EXISTS `post_likes` (' .
+            '`post_id` INT NOT NULL, ' .
+            '`user_id` INT NOT NULL, ' .
+            '`created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP, ' .
+            'PRIMARY KEY (`post_id`, `user_id`)' .
+            ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+        );
+        $ready = true;
+        return true;
+    } catch (Throwable $e) {
+        try {
+            $pdo->query('SELECT 1 FROM `post_likes` LIMIT 1');
+            $ready = true;
+            return true;
+        } catch (Throwable $probeErr) {
+            error_log('[NROWEB FORUM LIKES TABLE] ' . $e->getMessage());
+            $ready = false;
+            return false;
+        }
+    }
+}
+
+function forum_like_rl_file(int $userId): string
+{
+    $secret = defined('JAVA_BRIDGE_SECRET') ? (string)JAVA_BRIDGE_SECRET : '';
+    $tag = substr(hash('sha256', __DIR__ . '|' . $secret), 0, 12);
+    $dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'nrobear_like_rl_' . $tag;
+    if (is_link($dir)) {
+        return '';
+    }
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0700, true);
+    }
+    if (is_link($dir) || !is_dir($dir)) {
+        return '';
+    }
+    $hash = hash('sha256', 'forum_like_uid|' . $userId);
+    return $dir . DIRECTORY_SEPARATOR . $hash . '.json';
+}
+
+function forum_like_rate_limit_check(int $userId, int $max = 30, int $window = 60): array
+{
+    $now = time();
+    $file = $userId > 0 ? forum_like_rl_file($userId) : '';
+    $attempts = [];
+    if ($file !== '' && is_file($file) && !is_link($file)) {
+        $fp = @fopen($file, 'rb');
+        if ($fp && @flock($fp, LOCK_SH)) {
+            $raw = stream_get_contents($fp);
+            @flock($fp, LOCK_UN);
+            @fclose($fp);
+            $data = json_decode($raw !== false ? $raw : '{}', true);
+            if (is_array($data['attempts'] ?? null)) {
+                $attempts = $data['attempts'];
+            }
+        } elseif ($fp) {
+            @fclose($fp);
+        }
+    } elseif (isset($_SESSION['forum_like_rl']) && is_array($_SESSION['forum_like_rl'])) {
+        $attempts = $_SESSION['forum_like_rl'];
+    }
+    $attempts = array_values(array_filter(
+        $attempts,
+        static fn($ts) => is_int($ts) && ($now - $ts) < $window
+    ));
+    if (count($attempts) >= $max) {
+        $oldest = (int)min($attempts);
+        return ['blocked' => true, 'remaining' => 0, 'retry_after' => max(1, $window - ($now - $oldest))];
+    }
+    return ['blocked' => false, 'remaining' => $max - count($attempts), 'retry_after' => 0];
+}
+
+function forum_like_rate_limit_hit(int $userId, int $window = 60): void
+{
+    $now = time();
+    $file = $userId > 0 ? forum_like_rl_file($userId) : '';
+    if ($file !== '' && !is_link($file)) {
+        $fp = @fopen($file, 'c+');
+        if ($fp && @flock($fp, LOCK_EX)) {
+            $raw = stream_get_contents($fp);
+            $data = json_decode($raw !== false && $raw !== '' ? $raw : '{}', true);
+            $attempts = is_array($data['attempts'] ?? null) ? $data['attempts'] : [];
+            $attempts = array_values(array_filter(
+                $attempts,
+                static fn($ts) => is_int($ts) && ($now - $ts) < $window
+            ));
+            $attempts[] = $now;
+            @ftruncate($fp, 0);
+            @rewind($fp);
+            @fwrite($fp, (string)json_encode(['attempts' => $attempts]));
+            @fflush($fp);
+            @flock($fp, LOCK_UN);
+            @fclose($fp);
+            return;
+        }
+        if ($fp) {
+            @fclose($fp);
+        }
+    }
+    $sess = (isset($_SESSION['forum_like_rl']) && is_array($_SESSION['forum_like_rl'])) ? $_SESSION['forum_like_rl'] : [];
+    $sess = array_values(array_filter($sess, static fn($ts) => is_int($ts) && ($now - $ts) < $window));
+    $sess[] = $now;
+    $_SESSION['forum_like_rl'] = $sess;
+}
+
 function forum_toggle_like(PDO $pdo, int $postId, ?int $userId = null): array
 {
     if ($userId === null || $userId <= 0) {
@@ -269,8 +382,53 @@ function forum_toggle_like(PDO $pdo, int $postId, ?int $userId = null): array
     if (!isset($_SESSION['forum_likes']) || !is_array($_SESSION['forum_likes'])) {
         $_SESSION['forum_likes'] = [];
     }
+    $useTable = forum_ensure_post_likes_table($pdo);
+    if ($useTable) {
+        try {
+            $pdo->beginTransaction();
+            $stPost = $pdo->prepare('SELECT `id` FROM `posts` WHERE `id` = :id AND `trangthai` = 0 LIMIT 1 FOR UPDATE');
+            $stPost->execute([':id' => $postId]);
+            if (!$stPost->fetchColumn()) {
+                $pdo->rollBack();
+                return ['ok' => false, 'error' => 'Bài viết không tồn tại hoặc đã bị ẩn.', 'likes' => 0, 'liked' => false];
+            }
+
+            $stDel = $pdo->prepare('DELETE FROM `post_likes` WHERE `post_id` = :pid AND `user_id` = :uid');
+            $stDel->execute([':pid' => $postId, ':uid' => $userId]);
+            if ($stDel->rowCount() > 0) {
+                $pdo->prepare('UPDATE `posts` SET `like` = GREATEST(0, `like` - 1) WHERE `id` = :id AND `trangthai` = 0')
+                    ->execute([':id' => $postId]);
+                unset($_SESSION['forum_likes'][$postId]);
+                $liked = false;
+            } else {
+                $stIns = $pdo->prepare('INSERT IGNORE INTO `post_likes` (`post_id`, `user_id`) VALUES (:pid, :uid)');
+                $stIns->execute([':pid' => $postId, ':uid' => $userId]);
+                if ($stIns->rowCount() > 0) {
+                    $pdo->prepare('UPDATE `posts` SET `like` = `like` + 1 WHERE `id` = :id AND `trangthai` = 0')
+                        ->execute([':id' => $postId]);
+                }
+                $_SESSION['forum_likes'][$postId] = true;
+                $liked = true;
+            }
+
+            $stmt = $pdo->prepare('SELECT `like` FROM `posts` WHERE `id` = :id LIMIT 1');
+            $stmt->execute([':id' => $postId]);
+            $likes = (int)$stmt->fetchColumn();
+            $pdo->commit();
+            return ['ok' => true, 'likes' => $likes, 'liked' => $liked];
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log('[NROWEB FORUM LIKE ERROR] ' . $e->getMessage());
+            return ['ok' => false, 'error' => 'Không thể cập nhật lượt thích lúc này.', 'likes' => 0, 'liked' => !empty($_SESSION['forum_likes'][$postId])];
+        }
+    }
+
+    // Graceful fallback when DDL is restricted and post_likes table does not exist
     $already = !empty($_SESSION['forum_likes'][$postId]);
     try {
+        $pdo->beginTransaction();
         if ($already) {
             $pdo->prepare('UPDATE posts SET `like` = GREATEST(0, `like` - 1) WHERE id = :id AND trangthai = 0')
                 ->execute([':id' => $postId]);
@@ -284,14 +442,28 @@ function forum_toggle_like(PDO $pdo, int $postId, ?int $userId = null): array
         }
         $stmt = $pdo->prepare('SELECT `like` FROM posts WHERE id = :id LIMIT 1');
         $stmt->execute([':id' => $postId]);
-        return ['ok' => true, 'likes' => (int)$stmt->fetchColumn(), 'liked' => $liked];
+        $likes = (int)$stmt->fetchColumn();
+        $pdo->commit();
+        return ['ok' => true, 'likes' => $likes, 'liked' => $liked];
     } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
         return ['ok' => false, 'likes' => 0, 'liked' => $already];
     }
 }
 
-function forum_has_liked(int $postId): bool
+function forum_has_liked(int $postId, ?PDO $pdo = null, ?int $userId = null): bool
 {
+    if ($pdo instanceof PDO && $userId !== null && $userId > 0 && $postId > 0 && forum_ensure_post_likes_table($pdo)) {
+        try {
+            $stmt = $pdo->prepare('SELECT 1 FROM `post_likes` WHERE `post_id` = :pid AND `user_id` = :uid LIMIT 1');
+            $stmt->execute([':pid' => $postId, ':uid' => $userId]);
+            return (bool)$stmt->fetchColumn();
+        } catch (Throwable $e) {
+            return !empty($_SESSION['forum_likes'][$postId]);
+        }
+    }
     return !empty($_SESSION['forum_likes'][$postId]);
 }
 

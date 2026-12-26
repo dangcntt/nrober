@@ -654,7 +654,6 @@ function web_events_all_flag_keys(): array
         'FEATURE_RETENTION_HUB',
         'FEATURE_DAILY_CHECKIN',
         'FEATURE_LUCKY_WHEEL',
-        'FEATURE_CLAN_HUB',
         'FEATURE_CLAN_WAR',
         'FEATURE_GUILD_BOSS',
         'FEATURE_BOSS_RADAR',
