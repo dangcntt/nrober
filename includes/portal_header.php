@@ -145,6 +145,7 @@ if (!function_exists('nro_dragon_badge')) {
         <a class="nro-nav-item<?= $activeNav === 'forum' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>dien-dan.php">Diễn Đàn</a>
         <a class="nro-nav-item<?= $activeNav === 'event' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>noel/index.php">Sự Kiện</a>
         <a class="nro-nav-item<?= $activeNav === 'aura' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>hao-quang.php">Hào Quang</a>
+        <a class="nro-nav-item<?= $activeNav === 'tools' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>cong-cu.php">Công Cụ</a>
         <?php if ($__navShowBp): ?>
           <a class="nro-nav-item<?= $activeNav === 'battlepass' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>ho-chieu.php">Hộ Chiếu</a>
         <?php endif; ?>
@@ -178,6 +179,7 @@ if (!function_exists('nro_dragon_badge')) {
         <a class="nro-nav-item<?= $activeNav === 'forum' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>dien-dan.php">Diễn Đàn</a>
         <a class="nro-nav-item<?= $activeNav === 'event' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>noel/index.php">Sự Kiện</a>
         <a class="nro-nav-item<?= $activeNav === 'aura' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>hao-quang.php">Hào Quang</a>
+        <a class="nro-nav-item<?= $activeNav === 'tools' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>cong-cu.php">Công Cụ</a>
         <?php if ($__navShowBp): ?>
           <a class="nro-nav-item<?= $activeNav === 'battlepass' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>ho-chieu.php">Hộ Chiếu</a>
         <?php endif; ?>

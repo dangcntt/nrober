@@ -563,12 +563,22 @@ function forum_reading_minutes(string $raw): int
 
 function forum_format_inline(string $escaped): string
 {
-    $escaped = preg_replace_callback('/`([^`\n]+)`/', static function (array $m): string {
+    $codeSpans = [];
+    $prefix = "\x00FXCODE_";
+    while (str_contains($escaped, $prefix)) {
+        $prefix .= 'X';
+    }
+    $escaped = preg_replace_callback('/`([^`\n]+)`/', static function (array $m) use (&$codeSpans, $prefix): string {
         $val = $m[1];
-        return '<code class="fx-code" data-copy="' . $val . '" title="Bấm để sao chép">' . $val . '</code>';
+        $key = $prefix . count($codeSpans) . "\x00";
+        $codeSpans[$key] = '<code class="fx-code" data-copy="' . $val . '" title="Bấm để sao chép">' . $val . '</code>';
+        return $key;
     }, $escaped);
     $escaped = preg_replace('/\*\*([^*\n]+)\*\*/', '<strong class="fx-strong">$1</strong>', $escaped);
     $escaped = preg_replace('/(?<!\*)\*([^*\n]+)\*(?!\*)/', '<em class="fx-em">$1</em>', $escaped);
+    if ($codeSpans !== []) {
+        $escaped = strtr($escaped, $codeSpans);
+    }
     return $escaped;
 }
 
