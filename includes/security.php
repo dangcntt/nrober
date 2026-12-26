@@ -529,18 +529,23 @@ function web_ddos_whitelist_remove(string $rawIp): bool
     return $ok && $removed;
 }
 
-function web_ddos_clear_bans(): int
+function web_ddos_clear_bans(bool $includePermanent = false): int
 {
     $count = 0;
-    web_ddos_update_rules(static function (array &$rules) use (&$count): void {
+    web_ddos_update_rules(static function (array &$rules) use ($includePermanent, &$count): void {
         foreach ($rules['bans'] as $ip => $entry) {
-            if ((int)($entry['expires'] ?? 0) > 0) {
+            $isPerm = ((int)($entry['expires'] ?? 0) <= 0);
+            if ($includePermanent || !$isPerm) {
                 unset($rules['bans'][$ip]);
                 $count++;
             }
         }
         if ($count > 0) {
-            web_ddos_append_event($rules, 'WEB_CLEAR_BANS', '-', 'Xoa ' . $count . ' ban tam Web L7');
+            if ($includePermanent) {
+                web_ddos_append_event($rules, 'WEB_CLEAR_ALL_BANS', '-', 'Xoa tat ca ' . $count . ' IP bi ban (ke ca vinh vien)');
+            } else {
+                web_ddos_append_event($rules, 'WEB_CLEAR_BANS', '-', 'Xoa ' . $count . ' ban tam Web L7');
+            }
         }
     });
     return $count;

@@ -2441,16 +2441,20 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
 
         case 'ddos_clear_bans': {
             admin_ops_require_post($method);
-            $webCleared = web_ddos_clear_bans();
+            $includePermanent = !empty($in['include_permanent']);
+            $webCleared = web_ddos_clear_bans($includePermanent);
             $gameCleared = 0;
             $health = admin_bridge_health();
             if (!empty($health['online'])) {
-                $br = admin_bridge_call('ddos_clear_bans', [], 'POST', $currentUser);
+                $br = admin_bridge_call('ddos_clear_bans', [
+                    'include_permanent' => $includePermanent,
+                ], 'POST', $currentUser);
                 if (admin_bridge_is_ok($br)) {
                     $gameCleared = 1;
                 }
             }
-            $msg = "Đã xóa {$webCleared} IP ban tạm Web L7" . ($gameCleared ? ' và đã xóa ban tạm trên Game Server.' : '.');
+            $scopeLabel = $includePermanent ? 'IP bị ban (kể cả vĩnh viễn)' : 'IP ban tạm';
+            $msg = "Đã xóa {$webCleared} {$scopeLabel} trên Web L7" . ($gameCleared ? " và đã xóa {$scopeLabel} trên Game Server." : '.');
             admin_audit_log($actor, 'ddos', $msg);
             admin_json_response(['ok' => true, 'message' => $msg]);
             return true;

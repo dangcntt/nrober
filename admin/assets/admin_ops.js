@@ -2310,7 +2310,7 @@
       + '</div>'
       + '<div class="split-2" style="gap:14px;margin-bottom:14px;">'
       + '  <div class="card">'
-      + '    <div class="card-head"><h2>Ban nhanh 1 IP</h2></div>'
+      + '    <div class="card-head"><h2>Ban / Gỡ Ban nhanh 1 IP</h2></div>'
       + '    <div class="card-body">'
       + '      <div class="form-grid">'
       + '        <div class="form-group"><label for="ddosBanIp">Địa chỉ IP</label><input id="ddosBanIp" class="input num" placeholder="VD: 1.2.3.4"></div>'
@@ -2318,7 +2318,8 @@
       + '        <div class="form-group"><label for="ddosBanScope">Phạm vi</label><select id="ddosBanScope" class="select"><option value="both">Cả Game + Web</option><option value="game">Chỉ Game (14445)</option><option value="web">Chỉ Web (HTTP/HTTPS)</option></select></div>'
       + '        <div class="form-group"><label for="ddosBanReason">Lý do</label><input id="ddosBanReason" class="input" value="Spam / DDoS"></div>'
       + '      </div>'
-      + '      <div style="margin-top:10px;display:flex;justify-content:flex-end;">'
+      + '      <div style="margin-top:10px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">'
+      + '        <button type="button" id="btnDdosUnbanIp" class="btn btn-ok">Gỡ ban IP này</button>'
       + '        <button type="button" id="btnDdosBanIp" class="btn btn-danger">Ban IP này</button>'
       + '      </div>'
       + '    </div>'
@@ -2335,9 +2336,12 @@
       + '  </div>'
       + '</div>'
       + '<div class="card" style="margin-bottom:14px;">'
-      + '  <div class="card-head">'
+      + '  <div class="card-head" style="flex-wrap:wrap;gap:8px;">'
       + '    <h2>Danh sách IP đang bị Ban</h2>'
-      + '    <button type="button" id="btnDdosClearBans" class="btn btn-sm">Xóa tất cả Ban tạm</button>'
+      + '    <div style="display:flex;gap:8px;flex-wrap:wrap;">'
+      + '      <button type="button" id="btnDdosClearBans" class="btn btn-sm">Xóa Ban tạm</button>'
+      + '      <button type="button" id="btnDdosClearAllBans" class="btn btn-danger btn-sm">Xóa TẤT CẢ IP bị Ban</button>'
+      + '    </div>'
       + '  </div>'
       + '  <div class="table-wrap"><table class="table"><thead><tr><th>Lớp</th><th>IP</th><th>Lý do</th><th>Hết hạn</th><th>Thao tác</th></tr></thead><tbody id="ddosBansBody"></tbody></table></div>'
       + '</div>'
@@ -2354,7 +2358,14 @@
 
     document.getElementById('btnDdosReload').addEventListener('click', loadDdos);
     document.getElementById('btnDdosSaveCfg').addEventListener('click', saveDdosConfig);
-    document.getElementById('btnDdosBanIp').addEventListener('click', banDdosIp);
+    document.getElementById('btnDdosBanIp').addEventListener('click', function () { banDdosIp(); });
+    document.getElementById('btnDdosUnbanIp').addEventListener('click', async function () {
+      var ip = (document.getElementById('ddosBanIp').value || '').trim();
+      if (!ip) { toast('Hãy nhập IP cần gỡ ban', 'err'); return; }
+      var scope = document.getElementById('ddosBanScope').value || 'both';
+      var ok = await unbanDdosIp(ip, scope);
+      if (ok) document.getElementById('ddosBanIp').value = '';
+    });
     document.getElementById('btnDdosWlAdd').addEventListener('click', function () {
       var ip = (document.getElementById('ddosWlInput').value || '').trim();
       if (!ip) { toast('Hãy nhập IP cần thêm Whitelist', 'err'); return; }
@@ -2368,10 +2379,18 @@
     document.getElementById('btnDdosClearBans').addEventListener('click', async function () {
       if (!window.confirm('Xóa toàn bộ các IP đang bị ban tạm (giữ lại ban vĩnh viễn)?')) return;
       try {
-        var r = await apiPost('ddos_clear_bans', {});
+        var r = await apiPost('ddos_clear_bans', { include_permanent: false });
         toast(r.message || 'Đã xóa ban tạm', r.ok ? 'ok' : 'err');
         loadDdos();
       } catch (err) { toast(safeErr(err, 'Lỗi xóa ban tạm'), 'err'); }
+    });
+    document.getElementById('btnDdosClearAllBans').addEventListener('click', async function () {
+      if (!window.confirm('Xóa TOÀN BỘ IP đang bị Ban (gồm cả Ban tạm và Ban vĩnh viễn trên Web + Game)?')) return;
+      try {
+        var r = await apiPost('ddos_clear_bans', { include_permanent: true });
+        toast(r.message || 'Đã xóa tất cả IP bị ban', r.ok ? 'ok' : 'err');
+        loadDdos();
+      } catch (err) { toast(safeErr(err, 'Lỗi xóa tất cả IP bị ban'), 'err'); }
     });
     return root;
   }
@@ -2384,7 +2403,7 @@
       max_global_connections: Number(document.getElementById('ddosMaxGlobal').value || 1500),
       connect_window_sec: Number(document.getElementById('ddosConnWin').value || 10),
       max_connects_per_window: Number(document.getElementById('ddosMaxConnWin').value || 12),
-      max_packets_per_sec: Number(document.getElementById('ddosMaxPkt').value || 120),
+      max_packets_per_sec: Number(document.getElementById('ddosMaxPkt').value || 250),
       max_packet_bytes: Number(document.getElementById('ddosMaxBytes').value || 16384),
       handshake_timeout_ms: Number(document.getElementById('ddosHandshake').value || 15000),
       auto_ban_minutes: Number(document.getElementById('ddosAutoBanMin').value || 10),
@@ -2419,7 +2438,8 @@
       var r = await apiPost('ddos_unban_ip', { ip: ip, scope: scope || 'both' });
       toast(r.message || 'Đã gỡ ban IP', r.ok ? 'ok' : 'err');
       loadDdos();
-    } catch (err) { toast(safeErr(err, 'Lỗi gỡ ban IP'), 'err'); }
+      return !!r.ok;
+    } catch (err) { toast(safeErr(err, 'Lỗi gỡ ban IP'), 'err'); return false; }
   }
 
   async function addDdosWhitelist(ip) {
@@ -2487,7 +2507,7 @@
       document.getElementById('ddosMaxGlobal').value = gc.max_global_connections != null ? gc.max_global_connections : 1500;
       document.getElementById('ddosConnWin').value = gc.connect_window_sec != null ? gc.connect_window_sec : 10;
       document.getElementById('ddosMaxConnWin').value = gc.max_connects_per_window != null ? gc.max_connects_per_window : 12;
-      document.getElementById('ddosMaxPkt').value = gc.max_packets_per_sec != null ? gc.max_packets_per_sec : 120;
+      document.getElementById('ddosMaxPkt').value = gc.max_packets_per_sec != null ? gc.max_packets_per_sec : 250;
       document.getElementById('ddosMaxBytes').value = gc.max_packet_bytes != null ? gc.max_packet_bytes : 16384;
       document.getElementById('ddosHandshake').value = gc.handshake_timeout_ms != null ? gc.handshake_timeout_ms : 15000;
       document.getElementById('ddosAutoBanMin').value = gc.auto_ban_minutes != null ? gc.auto_ban_minutes : 10;
@@ -2525,11 +2545,21 @@
             + '<td class="num"><strong>' + esc(b.ip) + '</strong></td>'
             + '<td>' + esc(b.reason || '-') + '</td>'
             + '<td class="num">' + esc(b.expires_at || '-') + '</td>'
-            + '<td><button type="button" class="btn btn-sm" data-unban-ip="' + esc(b.ip) + '" data-unban-scope="' + esc(row.scope) + '">Gỡ ban</button></td>'
+            + '<td style="white-space:nowrap;display:flex;gap:6px;flex-wrap:wrap;">'
+            + '<button type="button" class="btn btn-danger btn-sm" data-unban-ip="' + esc(b.ip) + '" data-unban-scope="' + esc(row.scope) + '">Xóa / Gỡ ban</button>'
+            + '<button type="button" class="btn btn-ok btn-sm" data-unban-wl-ip="' + esc(b.ip) + '">Gỡ &amp; +WL</button>'
+            + '</td>'
             + '</tr>';
         }).join('');
         bansBody.querySelectorAll('[data-unban-ip]').forEach(function (btn) {
           btn.addEventListener('click', function () { unbanDdosIp(btn.dataset.unbanIp, btn.dataset.unbanScope); });
+        });
+        bansBody.querySelectorAll('[data-unban-wl-ip]').forEach(function (btn) {
+          btn.addEventListener('click', async function () {
+            var ip = btn.dataset.unbanWlIp;
+            await unbanDdosIp(ip, 'both');
+            await addDdosWhitelist(ip);
+          });
         });
       }
 
