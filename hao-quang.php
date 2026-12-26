@@ -200,7 +200,7 @@ $extraHeadHtml = <<<'CSS'
 }
 .aq-hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(240px, 0.85fr);
+  grid-template-columns: minmax(0, 1.35fr) minmax(min(100%, 240px), 0.85fr);
   gap: 22px;
   align-items: center;
 }
@@ -549,7 +549,7 @@ $extraHeadHtml = <<<'CSS'
 
 .aq-steps {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 12px;
 }
 .aq-step {

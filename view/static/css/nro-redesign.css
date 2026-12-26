@@ -289,7 +289,7 @@ body.snow-off .nro-snow-layer {
 /* Classic Wood Navigation Bar */
 .nro-nav-bar {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
   gap: 8px;
   margin-bottom: 10px;
 }
@@ -1944,6 +1944,7 @@ body.snow-off .nro-snow-layer {
   flex-direction: column;
   justify-content: space-between;
   gap: 14px;
+  overflow: hidden;
 }
 
 .snowman-arena-head {
@@ -2058,11 +2059,13 @@ body.snow-off .nro-snow-layer {
 .slider-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
 .slider-row input[type="range"] {
   flex: 1;
+  min-width: 0;
   accent-color: #f59e0b;
   cursor: pointer;
 }

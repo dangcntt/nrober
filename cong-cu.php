@@ -1312,6 +1312,13 @@ $extraBodyJs = <<<'HTML'
     activateTab(hashMap[initHash], false);
   }
 
+  window.addEventListener('hashchange', function () {
+    var h = (location.hash || '').replace('#', '').toLowerCase();
+    if (hashMap[h]) {
+      activateTab(hashMap[h], false);
+    }
+  });
+
   // ==================== TAB 1: ENHANCE & PLH ====================
   var PLH_NORMAL = [50, 20, 10, 5, 1, 0.7, 0.5, 0.1, 0.1];
   var PLH_BATCH = [50, 20, 10, 5, 2, 1, 1.5];

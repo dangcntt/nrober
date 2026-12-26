@@ -561,25 +561,121 @@ function forum_reading_minutes(string $raw): int
     return max(1, (int)ceil($count / 190));
 }
 
+function forum_is_safe_link_url(string $escapedUrl): ?array
+{
+    $raw = html_entity_decode($escapedUrl, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    if ($raw === '' || preg_match('/[\x00-\x20\x7f<>"\'\\\\]/', $raw)) {
+        return null;
+    }
+    if (preg_match('#^https?://#i', $raw)) {
+        $scheme = strtolower((string)parse_url($raw, PHP_URL_SCHEME));
+        $host = parse_url($raw, PHP_URL_HOST);
+        if (($scheme !== 'http' && $scheme !== 'https') || empty($host) || filter_var($raw, FILTER_VALIDATE_URL) === false) {
+            return null;
+        }
+        return [
+            'href' => htmlspecialchars($raw, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+            'external' => true,
+        ];
+    }
+    if (str_starts_with($raw, '/') && !str_starts_with($raw, '//')) {
+        return [
+            'href' => htmlspecialchars($raw, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+            'external' => false,
+        ];
+    }
+    return null;
+}
+
+function forum_format_emphasis(string $text): string
+{
+    $text = preg_replace('/\*\*([^*\n]+)\*\*/', '<strong class="fx-strong">$1</strong>', $text) ?? $text;
+    $text = preg_replace('/(?<!\*)\*([^*\n]+)\*(?!\*)/', '<em class="fx-em">$1</em>', $text) ?? $text;
+    return $text;
+}
+
 function forum_format_inline(string $escaped): string
 {
     $codeSpans = [];
-    $prefix = "\x00FXCODE_";
-    while (str_contains($escaped, $prefix)) {
-        $prefix .= 'X';
+    $codePrefix = "\x00FXCODE_";
+    while (str_contains($escaped, $codePrefix)) {
+        $codePrefix .= 'X';
     }
-    $escaped = preg_replace_callback('/`([^`\n]+)`/', static function (array $m) use (&$codeSpans, $prefix): string {
+    $escaped = preg_replace_callback('/`([^`\n]+)`/', static function (array $m) use (&$codeSpans, $codePrefix): string {
         $val = $m[1];
-        $key = $prefix . count($codeSpans) . "\x00";
+        $key = $codePrefix . count($codeSpans) . "\x00";
         $codeSpans[$key] = '<code class="fx-code" data-copy="' . $val . '" title="Bấm để sao chép">' . $val . '</code>';
         return $key;
-    }, $escaped);
-    $escaped = preg_replace('/\*\*([^*\n]+)\*\*/', '<strong class="fx-strong">$1</strong>', $escaped);
-    $escaped = preg_replace('/(?<!\*)\*([^*\n]+)\*(?!\*)/', '<em class="fx-em">$1</em>', $escaped);
+    }, $escaped) ?? $escaped;
+
+    $linkSpans = [];
+    $linkPrefix = "\x00FXLINK_";
+    while (str_contains($escaped, $linkPrefix) || str_contains($linkPrefix, $codePrefix)) {
+        $linkPrefix .= 'X';
+    }
+    $escaped = preg_replace_callback('/\[([^\]\n]+)\]\(([^)\s]+)\)/', static function (array $m) use (&$linkSpans, $linkPrefix): string {
+        $safe = forum_is_safe_link_url($m[2]);
+        if ($safe === null) {
+            return $m[0];
+        }
+        $label = forum_format_emphasis($m[1]);
+        $attrs = $safe['external'] ? ' target="_blank" rel="noopener noreferrer"' : '';
+        $key = $linkPrefix . count($linkSpans) . "\x00";
+        $linkSpans[$key] = '<a class="fx-link" href="' . $safe['href'] . '"' . $attrs . '>' . $label . '</a>';
+        return $key;
+    }, $escaped) ?? $escaped;
+
+    $escaped = forum_format_emphasis($escaped);
+    if ($linkSpans !== []) {
+        $escaped = strtr($escaped, $linkSpans);
+    }
     if ($codeSpans !== []) {
         $escaped = strtr($escaped, $codeSpans);
     }
     return $escaped;
+}
+
+function forum_render_unordered_list(array $lines, int &$i): string
+{
+    $n = count($lines);
+    $items = [];
+    while ($i < $n) {
+        $raw = $lines[$i];
+        if (!preg_match('/^([ \t]*)[-*]\s+(.*)$/', $raw, $lm)) {
+            break;
+        }
+        $indent = strlen(str_replace("\t", '  ', $lm[1]));
+        $item = ['html' => forum_format_inline($lm[2]), 'sub' => [], 'subTag' => 'ul'];
+        $i++;
+        if ($indent < 2) {
+            while ($i < $n) {
+                $nextRaw = $lines[$i];
+                if (preg_match('/^([ \t]+)[-*]\s+(.*)$/', $nextRaw, $sm) && strlen(str_replace("\t", '  ', $sm[1])) >= 2) {
+                    $item['subTag'] = 'ul';
+                    $item['sub'][] = '<li>' . forum_format_inline($sm[2]) . '</li>';
+                    $i++;
+                } elseif (preg_match('/^([ \t]+)\d+\.\s+(.*)$/', $nextRaw, $sm) && strlen(str_replace("\t", '  ', $sm[1])) >= 2) {
+                    $item['subTag'] = 'ol';
+                    $item['sub'][] = '<li>' . forum_format_inline($sm[2]) . '</li>';
+                    $i++;
+                } else {
+                    break;
+                }
+            }
+        }
+        $items[] = $item;
+    }
+    $out = [];
+    foreach ($items as $it) {
+        $subHtml = '';
+        if (!empty($it['sub'])) {
+            $tag = $it['subTag'];
+            $cls = $tag === 'ol' ? 'fx-ol' : 'fx-list';
+            $subHtml = '<' . $tag . ' class="' . $cls . ' fx-sublist">' . implode('', $it['sub']) . '</' . $tag . '>';
+        }
+        $out[] = '<li>' . $it['html'] . $subHtml . '</li>';
+    }
+    return '<ul class="fx-list">' . implode('', $out) . '</ul>';
 }
 
 function forum_is_table_sep(string $line): bool
@@ -697,7 +793,10 @@ function forum_render_rich_content(string $raw): string
             $quoteLines = [];
             while ($i < $n && str_starts_with(trim($lines[$i]), '&gt;')) {
                 $ql = trim($lines[$i]);
-                $ql = ltrim(substr($ql, 4), ' ');
+                $ql = substr($ql, 4);
+                if (str_starts_with($ql, ' ')) {
+                    $ql = substr($ql, 1);
+                }
                 $quoteLines[] = $ql;
                 $i++;
             }
@@ -730,19 +829,31 @@ function forum_render_rich_content(string $raw): string
                 $quoteLines[0] = $cm[1];
             }
             $quoteLines = array_values(array_filter($quoteLines, static fn($x) => trim($x) !== ''));
-            $body = implode('<br>', array_map('forum_format_inline', $quoteLines));
+            $parts = [];
+            $qi = 0;
+            $qn = count($quoteLines);
+            while ($qi < $qn) {
+                if (preg_match('/^[ \t]*[-*]\s+/', $quoteLines[$qi])) {
+                    $parts[] = forum_render_unordered_list($quoteLines, $qi);
+                    continue;
+                }
+                $textRun = [];
+                while ($qi < $qn && !preg_match('/^[ \t]*[-*]\s+/', $quoteLines[$qi])) {
+                    $textRun[] = forum_format_inline(trim($quoteLines[$qi]));
+                    $qi++;
+                }
+                if ($textRun !== []) {
+                    $parts[] = implode('<br>', $textRun);
+                }
+            }
+            $body = implode('', $parts);
             $html[] = '<div class="fx-callout fx-callout-' . $tone . '"><div class="fx-callout-title">' . $label . '</div><div class="fx-callout-body">' . $body . '</div></div>';
             continue;
         }
 
-        // Unordered list
+        // Unordered list (supports 1 nesting level of indented sub-bullets)
         if (preg_match('/^[-*]\s+/', $line)) {
-            $items = [];
-            while ($i < $n && preg_match('/^[-*]\s+(.*)$/', trim($lines[$i]), $lm)) {
-                $items[] = '<li>' . forum_format_inline($lm[1]) . '</li>';
-                $i++;
-            }
-            $html[] = '<ul class="fx-list">' . implode('', $items) . '</ul>';
+            $html[] = forum_render_unordered_list($lines, $i);
             continue;
         }
 

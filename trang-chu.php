@@ -118,7 +118,7 @@ require __DIR__ . '/includes/portal_header.php';
         </div>
         <div class="nro-panel-body">
           <?php if (!$serverStats['db_ok']): ?>
-            <div class="alert alert-err">Không thể kết nối cơ sở dữ liệu <code><?= e(DB_NAME) ?></code>. Vui lòng kiểm tra MySQL.</div>
+            <div class="alert alert-err">Không thể kết nối cơ sở dữ liệu. Vui lòng thử lại sau.</div>
           <?php else: ?>
             <div class="rankings-split">
               <div>

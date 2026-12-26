@@ -32,6 +32,9 @@ $displayPoints = $currentUser && !empty($currentUser['player']) ? (int)$currentU
 
 $targetSnow = 200000;
 $fillPercent = $targetSnow > 0 ? min(100, max(0, round(($totalEventPoints / $targetSnow) * 100, 1))) : 0;
+$eventGoalLabel = $isChristmas
+    ? 'Tiến độ Mốc Người Tuyết (' . format_vn_number($targetSnow) . ' điểm)'
+    : 'Mốc Top 10 toàn server (mục tiêu ' . format_vn_number($targetSnow) . ' điểm)';
 
 $eventHeading = $selectedEvent ? (string)$selectedEvent['label'] : 'Sự Kiện Máy Chủ — Đang Chờ Mở Mùa Mới';
 $eventSubtitle = $selectedEvent
@@ -187,7 +190,7 @@ require dirname(__DIR__) . '/includes/portal_header.php';
 
               <div class="parchment-box" style="padding:12px 14px;">
                 <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--wood-dark);">
-                  <span>Điểm Top 10 toàn server</span>
+                  <span><?= e($eventGoalLabel) ?></span>
                   <span class="num"><?= format_vn_number($totalEventPoints) ?> điểm</span>
                 </div>
                 <div class="power-bar-track" style="height:10px;margin-top:7px;">
