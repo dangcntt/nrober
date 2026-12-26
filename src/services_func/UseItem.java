@@ -3227,7 +3227,7 @@ public class UseItem {
 
         synchronized (bosses) {
             for (Player bossPlayer : bosses) {
-                if (bossPlayer.id == BossID.SOI_HEC_QUYN && !pl.isDie()) {
+                if (bossPlayer.id == BossID.SOI_HEC_QUYN1 && !pl.isDie()) {
                     checkSoi = true;
                 }
             }
@@ -3240,7 +3240,7 @@ public class UseItem {
 
         synchronized (bosses) {
             for (Player bossPlayer : bosses) {
-                if (bossPlayer.id == BossID.SOI_HEC_QUYN) {
+                if (bossPlayer.id == BossID.SOI_HEC_QUYN1) {
                     Boss soihecQuyn = (Boss) bossPlayer;
                     if (soihecQuyn != null) {
                         if (InventoryService.gI().getCountEmptyBag(pl) <= 0) {

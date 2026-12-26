@@ -129,22 +129,25 @@ public class Drabura3 extends Boss {
     @Override
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
         if (!this.isDie()) {
-            if (!piercing && Util.isTrue(this.nPoint.tlNeDon, 1000)) {
+            if (rollDodgeWithThd(plAtt, piercing, this.nPoint.tlNeDon, 1000)) {
                 this.chat("Xí hụt");
                 return 0;
+            }
+            if (isNrnmCapped(plAtt)) {
+                return 1;
             }
             if (damage >= 20000000) {
                 damage = 20000000;
             }
 
-            this.nPoint.subHP(damage);
+            int finalDmg = applyDamageAndLeaderboard(plAtt, damage, 20_000_000L);
 
             if (isDie()) {
                 this.setDie(plAtt);
                 die(plAtt);
             }
 
-            return (int) damage;
+            return finalDmg;
         } else {
             return 0;
         }

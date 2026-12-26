@@ -802,8 +802,55 @@ public class Boss extends Player implements IBoss {
         this.wakeupAnotherBossWhenDisappear();
     }
 
+    public static boolean hasIgnoreDodge(Player plAtt) {
+        return plAtt != null && plAtt.setClothes != null && plAtt.setClothes.thanHuyDiet >= 4;
+    }
+
     public static boolean hasFullThanHuyDiet(Player plAtt) {
         return plAtt != null && plAtt.setClothes != null && plAtt.setClothes.thanHuyDiet >= 5;
+    }
+
+    protected boolean rollDodgeWithThd(Player plAtt, boolean piercing, int chance, int base) {
+        if (piercing || hasIgnoreDodge(plAtt)) {
+            return false;
+        }
+        return Util.isTrue(chance, base);
+    }
+
+    protected boolean isNrnmCapped(Player plAtt) {
+        return plAtt != null && plAtt.idNRNM != -1;
+    }
+
+    protected int applyDamageAndLeaderboard(Player plAtt, long damage) {
+        return applyDamageAndLeaderboard(plAtt, damage, Integer.MAX_VALUE);
+    }
+
+    protected int applyDamageAndLeaderboard(Player plAtt, long damage, long maxCap) {
+        long effectiveCap = maxCap > 0 ? Math.min(maxCap, (long) Integer.MAX_VALUE) : (long) Integer.MAX_VALUE;
+        long finalDmg = Math.min(effectiveCap, Math.max(0L, damage));
+        if (hasFullThanHuyDiet(plAtt) && finalDmg > 0) {
+            finalDmg = Math.min(effectiveCap, finalDmg * 135L / 100L);
+        }
+        synchronized (this) {
+            if (finalDmg > 0 && plAtt != null) {
+                long hpBefore = Math.max(0L, this.nPoint.hp);
+                long actualDamage = Math.min(hpBefore, finalDmg);
+                if (actualDamage > 0) {
+                    Player owner = plAtt;
+                    if (plAtt.isPet && ((Pet) plAtt).master != null) {
+                        owner = ((Pet) plAtt).master;
+                    }
+                    if (!owner.isBoss && !owner.isPet && !owner.isNewPet && !owner.isBot) {
+                        dmgLeaderboard.merge(owner.id, actualDamage, Long::sum);
+                        if (owner.name != null) {
+                            dmgNames.putIfAbsent(owner.id, owner.name);
+                        }
+                    }
+                }
+            }
+            this.nPoint.subHP(finalDmg);
+        }
+        return (int) finalDmg;
     }
 
     public static long applyThanHuyDietShieldBreak(Player plAtt, long rawDamage, long shieldedDamage) {
@@ -818,39 +865,18 @@ public class Boss extends Player implements IBoss {
     public int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
         boolean dodged = false;
         boolean justDied = false;
-        long clampedDamage = 0L;
+        int finalDamage = 0;
 
         synchronized (this) {
             if (this.isDie()) {
                 return 0;
             }
-            boolean ignoreDodge = plAtt != null && plAtt.setClothes != null && plAtt.setClothes.thanHuyDiet >= 4;
-            if (!piercing && !ignoreDodge && Util.isTrue(this.nPoint.tlNeDon, 1000)) {
+            if (rollDodgeWithThd(plAtt, piercing, this.nPoint.tlNeDon, 1000)) {
                 dodged = true;
-            } else if (plAtt != null && plAtt.idNRNM != -1) {
+            } else if (isNrnmCapped(plAtt)) {
                 return 1;
             } else {
-                clampedDamage = Math.min((long) Integer.MAX_VALUE, Math.max(0L, damage));
-                if (hasFullThanHuyDiet(plAtt) && clampedDamage > 0) {
-                    clampedDamage = Math.min(2_147_483_647L, clampedDamage * 135L / 100L);
-                }
-                if (clampedDamage > 0 && plAtt != null) {
-                    long hpBefore = Math.max(0L, this.nPoint.hp);
-                    long actualDamage = Math.min(hpBefore, clampedDamage);
-                    if (actualDamage > 0) {
-                        Player owner = plAtt;
-                        if (plAtt.isPet && ((Pet) plAtt).master != null) {
-                            owner = ((Pet) plAtt).master;
-                        }
-                        if (!owner.isBoss && !owner.isPet && !owner.isNewPet && !owner.isBot) {
-                            dmgLeaderboard.merge(owner.id, actualDamage, Long::sum);
-                            if (owner.name != null) {
-                                dmgNames.putIfAbsent(owner.id, owner.name);
-                            }
-                        }
-                    }
-                }
-                this.nPoint.subHP(clampedDamage);
+                finalDamage = applyDamageAndLeaderboard(plAtt, damage);
                 justDied = isDie();
             }
         }
@@ -863,7 +889,7 @@ public class Boss extends Player implements IBoss {
             this.setDie(plAtt);
             die(plAtt);
         }
-        return (int) clampedDamage;
+        return finalDamage;
     }
 
     @Override

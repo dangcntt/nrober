@@ -88,22 +88,25 @@ public class SuperBu extends Boss {
             boss.injured(plAtt, damage, piercing, isMobAttack);
         }
         if (!this.isDie()) {
-            if (!piercing && Util.isTrue(10, 100)) {
+            if (rollDodgeWithThd(plAtt, piercing, 10, 100)) {
                 this.chat("Xí hụt");
                 return 0;
+            }
+            if (isNrnmCapped(plAtt)) {
+                return 1;
             }
             if (damage >= 30000000) {
                 damage = 30000000 + Util.nextInt(-10000, 10000);
             }
 
-            this.nPoint.subHP(damage);
+            int finalDmg = applyDamageAndLeaderboard(plAtt, damage, 30_010_000L);
 
             if (isDie()) {
                 this.setDie(plAtt);
                 die(plAtt);
             }
 
-            return (int) damage;
+            return finalDmg;
         } else {
             return 0;
         }

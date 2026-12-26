@@ -126,13 +126,19 @@ public class Mabu2H extends Boss {
     @Override
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
         if (!this.isDie()) {
-            if (!piercing && Util.isTrue(10, 100)) {
+            if (rollDodgeWithThd(plAtt, piercing, 10, 100)) {
                 this.chat("Xí hụt");
                 return 0;
+            }
+            if (isNrnmCapped(plAtt)) {
+                return 1;
             }
 
             if (plAtt != null && plAtt.isPl() && plAtt.fightMabu != null && Util.isTrue(1, 5)) {
                 plAtt.fightMabu.changePercentPoint((byte) 1);
+            }
+            if (damage >= 30000000) {
+                damage = 30000000 + Util.nextInt(-10000, 10000);
             }
             if (this.currentLevel == this.data.length - 1) {
                 boolean isQCKK = plAtt != null && plAtt.playerSkill != null
@@ -140,15 +146,15 @@ public class Mabu2H extends Boss {
                         && plAtt.playerSkill.skillSelect.template != null
                         && plAtt.playerSkill.skillSelect.template.id == Skill.QUA_CAU_KENH_KHI;
                 if (!isQCKK) {
-                    damage = damage >= this.nPoint.hp ? 0 : damage;
+                    long projectedDmg = Math.min(30_010_000L, Math.max(0L, damage));
+                    if (hasFullThanHuyDiet(plAtt) && projectedDmg > 0) {
+                        projectedDmg = Math.min(30_010_000L, projectedDmg * 135L / 100L);
+                    }
+                    damage = projectedDmg >= this.nPoint.hp ? 0 : damage;
                 }
             }
 
-            if (damage >= 30000000) {
-                damage = 30000000 + Util.nextInt(-10000, 10000);
-            }
-
-            this.nPoint.subHP(damage);
+            int finalDmg = applyDamageAndLeaderboard(plAtt, damage, 30_010_000L);
 
             if (isDie()) {
                 this.setDie(plAtt);
@@ -161,7 +167,7 @@ public class Mabu2H extends Boss {
                 die(plAtt);
             }
 
-            return (int) Math.max(0L, Math.min(damage, Integer.MAX_VALUE));
+            return finalDmg;
         } else {
             return 0;
         }

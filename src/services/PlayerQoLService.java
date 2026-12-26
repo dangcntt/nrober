@@ -525,7 +525,7 @@ public class PlayerQoLService {
             return false;
         }
         for (Item item : items) {
-            if (item != null && item.isNotNullItem() && item.template != null && item.template.id == templateId) {
+            if (item != null && item.isNotNullItem() && item.quantity > 0 && item.template != null && item.template.id == templateId) {
                 return true;
             }
         }

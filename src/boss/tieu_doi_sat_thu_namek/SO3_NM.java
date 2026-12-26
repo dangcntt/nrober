@@ -31,14 +31,17 @@ public class SO3_NM extends Boss {
    @Override
     public void reward(Player plKill) {
         Service.gI().dropItemMap(this.zone, new ItemMap(zone, 77, Util.nextInt(1, 2), this.location.x + Util.nextInt(-50, 50), this.zone.map.yPhysicInTop(this.location.x, this.location.y - 24), plKill.id));
-        for (int i = 0; i < Util.nextInt(2); i++) {
+        int dropCount1 = Util.nextInt(2);
+        for (int i = 0; i < dropCount1; i++) {
             Service.gI().dropItemMap(this.zone, new ItemMap(zone, 77, Util.nextInt(1, 2), this.location.x + i * Util.nextInt(-50, 50), this.zone.map.yPhysicInTop(this.location.x, this.location.y - 24), plKill.id));
         }
-        for (int i = 0; i < Util.nextInt(3, 3); i++) {
+        int dropCount2 = Util.nextInt(3, 3);
+        for (int i = 0; i < dropCount2; i++) {
             Service.gI().dropItemMap(this.zone, new ItemMap(zone, 77, Util.nextInt(1, 2), this.location.x + i * 10, this.zone.map.yPhysicInTop(this.location.x,
                     this.location.y - 24), plKill.id));
         }
-        for (int i = 1; i < Util.nextInt(3, 4) + 1; i++) {
+        int dropCount3 = Util.nextInt(3, 4);
+        for (int i = 1; i < dropCount3 + 1; i++) {
             Service.gI().dropItemMap(this.zone, new ItemMap(zone, 77, Util.nextInt(1, 2), this.location.x - i * 10, this.zone.map.yPhysicInTop(this.location.x, this.location.y - 24), plKill.id));
         }
         short itTemp = 430;

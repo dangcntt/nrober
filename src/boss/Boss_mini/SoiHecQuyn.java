@@ -57,7 +57,7 @@ public class SoiHecQuyn extends Boss {
 
                 // Lọc các zone thỏa mãn điều kiện: số lượng người chơi <= 10 và không có boss
                 for (Zone zone : this.zone.map.zones) {
-                    if (zone.getNumOfPlayers() <= 10 && !BossManager.gI().checkBosses(zone, BossID.SOI_HEC_QUYN)) {
+                    if (zone.getNumOfPlayers() <= 10 && !BossManager.gI().checkBosses(zone, BossID.SOI_HEC_QUYN1)) {
                         availableZones.add(zone);
                     }
                 }

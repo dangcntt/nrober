@@ -188,9 +188,12 @@ public class Mabu extends Boss {
     @Override
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
         if (!this.isDie()) {
-            if (!piercing && Util.isTrue(20, 100)) {
+            if (rollDodgeWithThd(plAtt, piercing, 20, 100)) {
                 this.chat("Xí hụt");
                 return 0;
+            }
+            if (isNrnmCapped(plAtt)) {
+                return 1;
             }
 
             if (plAtt != null && plAtt.isPl() && plAtt.fightMabu != null && Util.isTrue(1, 5)) {
@@ -200,14 +203,14 @@ public class Mabu extends Boss {
                 damage = 50000000 + Util.nextInt(-10000, 10000);
             }
 
-            this.nPoint.subHP(damage);
+            int finalDmg = applyDamageAndLeaderboard(plAtt, damage, 50_010_000L);
 
             if (isDie()) {
                 this.setDie(plAtt);
                 die(plAtt);
             }
 
-            return (int) Math.max(0L, Math.min(damage, Integer.MAX_VALUE));
+            return finalDmg;
         } else {
             return 0;
         }

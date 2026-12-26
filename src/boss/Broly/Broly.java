@@ -111,9 +111,12 @@ public class Broly extends Boss {
     @Override
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
         if (!this.isDie()) {
-            if (!piercing && Util.isTrue(this.nPoint.tlNeDon, 1000)) {
+            if (rollDodgeWithThd(plAtt, piercing, this.nPoint.tlNeDon, 1000)) {
                 this.chat("Xí hụt");
                 return 0;
+            }
+            if (isNrnmCapped(plAtt)) {
+                return 1;
             }
             if (Util.isTrue(1, 10)) {
                 this.playerSkill.skillSelect = this.playerSkill.skills.get(Util.nextInt(0, 6));
@@ -125,15 +128,16 @@ public class Broly extends Boss {
                     && plAtt.playerSkill.skillSelect != null
                     && plAtt.playerSkill.skillSelect.template != null
                     && plAtt.playerSkill.skillSelect.template.id == Skill.TU_SAT;
-            if (!piercing && !isTuSat && damage > this.nPoint.hpMax / 100) {
-                damage = this.nPoint.hpMax / 100;
+            long maxCap = (!piercing && !isTuSat) ? (long) this.nPoint.hpMax / 100L : Integer.MAX_VALUE;
+            if (!piercing && !isTuSat && damage > maxCap) {
+                damage = maxCap;
             }
-            this.nPoint.subHP(damage);
+            int finalDmg = applyDamageAndLeaderboard(plAtt, damage, maxCap);
             if (isDie()) {
                 this.setDie(plAtt);
                 die(plAtt);
             }
-            return (int) Math.max(0L, Math.min(damage, Integer.MAX_VALUE));
+            return finalDmg;
         } else {
             return 0;
         }

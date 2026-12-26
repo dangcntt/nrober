@@ -49,12 +49,12 @@ public class DrLychee extends Boss {
     @Override
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
         if (!this.isDie()) {
-            if (!piercing && Util.isTrue(this.level, 1000)) {
+            if (rollDodgeWithThd(plAtt, piercing, this.level, 1000)) {
                 this.chat("Xí hụt");
                 return 0;
             }
 
-            if (plAtt != null && plAtt.idNRNM != -1) {
+            if (isNrnmCapped(plAtt)) {
                 return 1;
             }
 
@@ -69,14 +69,14 @@ public class DrLychee extends Boss {
                 damage = 1;
             }
 
-            this.nPoint.subHP(damage);
+            int finalDmg = applyDamageAndLeaderboard(plAtt, damage);
 
             if (isDie()) {
                 this.setDie(plAtt);
                 die(plAtt);
             }
 
-            return (int) damage;
+            return finalDmg;
         } else {
             return 0;
         }

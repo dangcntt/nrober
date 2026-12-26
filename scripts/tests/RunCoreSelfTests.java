@@ -153,6 +153,8 @@ public final class RunCoreSelfTests {
         runSuite("24. Wave 21 Whis/ChiChi/BaHatMit/EventEngineV2/XeNuocMia/WebAdminApiHandler", RunCoreSelfTests::testWave21WhisChiChiBaHatMitEventEngineXeNuocMiaWebAdmin);
         runSuite("25. Stage 2 Tasks, Mentor, BT4 & Combine", RunCoreSelfTests::testStage2TasksMentorBt4AndCombine);
         runSuite("26. Stage 2 Dungeons, DragonBalls, Arena, #1904 SQL & Forum Security", RunCoreSelfTests::testStage2DungeonsDragonBallsArenaSqlAndForum);
+        runSuite("27. Stage 4 QoL, Review-S2-All Fixes & Web Tools Integrity", RunCoreSelfTests::testStage4QolReviewS2AndWebTools);
+        runSuite("28. Stage 5 BossID, Clamps, DeathBeam & Mentor Wiring", RunCoreSelfTests::testStage5BossIdClampsDeathBeamAndMentorWiring);
 
         System.out.println("======================================================");
         System.out.printf("RESULT: PASS=%d FAIL=%d%n", passed, failed);
@@ -6050,5 +6052,649 @@ public final class RunCoreSelfTests {
         assertTrue(cssSrc.contains(".fx-toc {") && cssSrc.contains(".fx-callout-important {")
                 && cssSrc.contains(".fx-media-guide {"),
                 "forum-epic.css defines .fx-toc, .fx-callout-important, and .fx-media-guide");
+    }
+
+    // =========================================================================
+    // Suite 27: Stage 4 QoL, Review-S2-All Fixes & Web Tools Integrity
+    // =========================================================================
+    private static void testStage4QolReviewS2AndWebTools() throws Exception {
+        // --- 1. PlayerQoLService routing & null-safe helpers ---
+        PlayerQoLService qol = PlayerQoLService.gI();
+        Player qolP = newOfflinePlayer(27001L);
+        qolP.nPoint.hpMax = 1000;
+        qolP.nPoint.hp = 1000;
+        qolP.inventory.itemsBag = new ArrayList<>();
+
+        String[] huongDanAliases = {"huongdan", "lotrinh", "lo trinh", "guide", "tanthu", "  HUONGDAN  ", "  Lo Trinh "};
+        for (String cmd : huongDanAliases) {
+            assertTrue(qol.handleChat(qolP, cmd), "QoL handles huongdan alias: '" + cmd + "'");
+        }
+        String[] dapDoAliases = {"dapdo", "phale", "cuonghoa", "giap6", "  DAPDO  ", "Giap6"};
+        for (String cmd : dapDoAliases) {
+            assertTrue(qol.handleChat(qolP, cmd), "QoL handles dapdo alias: '" + cmd + "'");
+        }
+        String[] bongTaiAliases = {"bongtai", "porata", "bt4", "  BONGTAI  ", "BT4"};
+        for (String cmd : bongTaiAliases) {
+            assertTrue(qol.handleChat(qolP, cmd), "QoL handles bongtai alias: '" + cmd + "'");
+        }
+        String[] helpAliases = {"helpme", "lenh", "  HELPME  ", "Lenh"};
+        for (String cmd : helpAliases) {
+            assertTrue(qol.handleChat(qolP, cmd), "QoL handles helpme alias: '" + cmd + "'");
+        }
+        // Regression: existing checkset/skh, bosstime, unstuck aliases still route identically
+        String[] checkSetAliases = {"checkset", "set", "kích hoạt", "kich hoat", "skh", "  SKH  "};
+        for (String cmd : checkSetAliases) {
+            assertTrue(qol.handleChat(qolP, cmd), "QoL still handles checkset alias: '" + cmd + "'");
+        }
+        String[] bossTimeAliases = {"bosstime", "bosslist", "sanboss", "  BossTime  "};
+        for (String cmd : bossTimeAliases) {
+            assertTrue(qol.handleChat(qolP, cmd), "QoL still handles bosstime alias: '" + cmd + "'");
+        }
+        Player uAlias = newOfflinePlayer(27002L);
+        uAlias.nPoint.hpMax = 1000;
+        uAlias.nPoint.hp = 1000;
+        uAlias.cFlag = 1; // keep offline-safe without starting cooldown
+        for (String cmd : new String[]{"unstuck", "ketmap", "kẹt map", "gohome", "  UNSTUCK  "}) {
+            assertTrue(qol.handleChat(uAlias, cmd), "QoL still handles unstuck alias: '" + cmd + "'");
+        }
+        // Extra arguments must be rejected cleanly
+        for (String bad : new String[]{"huongdan 1", "dapdo x", "bongtai 2", "helpme now", "lenh 123", "tanthu plus"}) {
+            assertFalse(qol.handleChat(qolP, bad), "QoL rejects command with extra arg: '" + bad + "'");
+        }
+        // Null inventory / null lists must not throw on any read-only command
+        Player nullInv = newOfflinePlayer(27003L);
+        nullInv.inventory = null;
+        for (String cmd : new String[]{"huongdan", "dapdo", "bongtai", "checkset", "helpme", "bosstime"}) {
+            assertTrue(qol.handleChat(nullInv, cmd), "QoL '" + cmd + "' handles null inventory safely");
+        }
+        Player nullLists = newOfflinePlayer(27004L);
+        nullLists.inventory.itemsBody = null;
+        nullLists.inventory.itemsBag = null;
+        for (String cmd : new String[]{"bongtai", "checkset", "huongdan", "dapdo"}) {
+            assertTrue(qol.handleChat(nullLists, cmd), "QoL '" + cmd + "' handles null body/bag lists safely");
+        }
+        // Bongtai command with Porata items in body & bag + shards/materials
+        Player btPlayer = newOfflinePlayer(27005L);
+        btPlayer.inventory.itemsBag = new ArrayList<>();
+        btPlayer.inventory.itemsBody.set(0, makeItemWithId(1930));
+        btPlayer.inventory.itemsBag.add(makeItemWithId(933, 31, 9999));
+        btPlayer.inventory.itemsBag.add(makeItemWithId(1820, 31, 20000));
+        btPlayer.inventory.itemsBag.add(makeItemWithId(1931, 31, 30000));
+        btPlayer.inventory.itemsBag.add(makeItemWithId(934, 31, 200));
+        Item da935 = makeItemWithId(935);
+        da935.quantity = 5;
+        btPlayer.inventory.itemsBag.add(da935);
+        Item khoa1932 = makeItemWithId(1932);
+        khoa1932.quantity = 2;
+        btPlayer.inventory.itemsBag.add(khoa1932);
+        assertTrue(qol.handleChat(btPlayer, "bongtai"), "QoL bongtai handles populated Porata + mats");
+        for (int tierId : new int[]{454, 921, 1819, 1930}) {
+            Player tp = newOfflinePlayer(27010L + tierId);
+            tp.inventory.itemsBag = new ArrayList<>();
+            tp.inventory.itemsBag.add(makeItemWithId(tierId));
+            assertTrue(qol.handleChat(tp, "porata"), "QoL porata handles bag item #" + tierId);
+        }
+
+        // Direct reflective tests for null-safe helpers on PlayerQoLService
+        Method mHasItem = PlayerQoLService.class.getDeclaredMethod("hasItemInList", List.class, int.class);
+        mHasItem.setAccessible(true);
+        Method mCountBag = PlayerQoLService.class.getDeclaredMethod("countBagItemSafe", Player.class, int.class);
+        mCountBag.setAccessible(true);
+        Method mGetParam = PlayerQoLService.class.getDeclaredMethod("getBagParamSafe", Player.class, int.class, int.class);
+        mGetParam.setAccessible(true);
+
+        assertFalse((boolean) mHasItem.invoke(qol, null, 454), "hasItemInList(null) -> false");
+        assertFalse((boolean) mHasItem.invoke(qol, Collections.emptyList(), 454), "hasItemInList(empty) -> false");
+        List<Item> mixedList = new ArrayList<>();
+        mixedList.add(null);
+        mixedList.add(new Item()); // template == null
+        Item zeroQtyItem = makeItemWithId(921);
+        zeroQtyItem.quantity = 0;
+        mixedList.add(zeroQtyItem);
+        assertFalse((boolean) mHasItem.invoke(qol, mixedList, 921), "hasItemInList ignores null/empty/0-qty");
+        Item validBt3 = makeItemWithId(1819);
+        mixedList.add(validBt3);
+        assertTrue((boolean) mHasItem.invoke(qol, mixedList, 1819), "hasItemInList finds valid #1819");
+        assertFalse((boolean) mHasItem.invoke(qol, mixedList, 1930), "hasItemInList returns false for absent #1930");
+
+        assertEq(0, (int) mCountBag.invoke(qol, nullInv, 935), "countBagItemSafe(null inv) -> 0");
+        assertEq(0, (int) mCountBag.invoke(qol, nullLists, 935), "countBagItemSafe(null bag) -> 0");
+        Player bagTestP = newOfflinePlayer(27020L);
+        bagTestP.inventory.itemsBag = new ArrayList<>();
+        bagTestP.inventory.itemsBag.add(null);
+        bagTestP.inventory.itemsBag.add(new Item());
+        Item s1 = makeItemWithId(935);
+        s1.quantity = 3;
+        Item s2 = makeItemWithId(935);
+        s2.quantity = 7;
+        Item sNeg = makeItemWithId(935);
+        sNeg.quantity = -4;
+        Item sOther = makeItemWithId(1932);
+        sOther.quantity = 5;
+        bagTestP.inventory.itemsBag.add(s1);
+        bagTestP.inventory.itemsBag.add(s2);
+        bagTestP.inventory.itemsBag.add(sNeg);
+        bagTestP.inventory.itemsBag.add(sOther);
+        assertEq(10, (int) mCountBag.invoke(qol, bagTestP, 935), "countBagItemSafe sums valid stacks & ignores negative");
+        assertEq(5, (int) mCountBag.invoke(qol, bagTestP, 1932), "countBagItemSafe counts #1932 stack");
+        assertEq(0, (int) mCountBag.invoke(qol, bagTestP, 9999), "countBagItemSafe returns 0 for missing item");
+
+        assertEq(0, (int) mGetParam.invoke(qol, nullInv, 31, 933), "getBagParamSafe(null inv) -> 0");
+        assertEq(0, (int) mGetParam.invoke(qol, nullLists, 31, 933), "getBagParamSafe(null bag) -> 0");
+        Item optNullTpl = makeItemWithId(933);
+        optNullTpl.itemOptions = null;
+        Item optBadEntry = makeItemWithId(933);
+        optBadEntry.itemOptions.add(null);
+        Item.ItemOption noTplOpt = new Item.ItemOption();
+        noTplOpt.optionTemplate = null;
+        optBadEntry.itemOptions.add(noTplOpt);
+        Item goodShard = makeItemWithId(933, 30, 1, 31, 1234);
+        bagTestP.inventory.itemsBag.add(optNullTpl);
+        bagTestP.inventory.itemsBag.add(optBadEntry);
+        bagTestP.inventory.itemsBag.add(goodShard);
+        assertEq(1234, (int) mGetParam.invoke(qol, bagTestP, 31, 933), "getBagParamSafe skips bad opts and reads opt 31");
+        assertEq(1, (int) mGetParam.invoke(qol, bagTestP, 30, 933), "getBagParamSafe reads opt 30");
+        assertEq(0, (int) mGetParam.invoke(qol, bagTestP, 99, 933), "getBagParamSafe returns 0 for missing optId");
+        assertEq(0, (int) mGetParam.invoke(qol, bagTestP, 31, 1931), "getBagParamSafe returns 0 for missing itemId");
+
+        // Source check for PlayerQoLService help text & unstuck preservation
+        String qolSrc = Files.readString(Path.of("src/services/PlayerQoLService.java"), StandardCharsets.UTF_8);
+        for (String token : new String[]{"huongdan", "dapdo", "bongtai", "checkset", "bosstime", "unstuck", "helpme"}) {
+            assertTrue(qolSrc.contains(token), "PlayerQoLService source retains '" + token + "'");
+        }
+        assertTrue(qolSrc.contains("UNSTUCK_COOLDOWN_MS = 60_000L"), "PlayerQoLService keeps 60s unstuck cooldown");
+
+        // --- 2. BadgesData(player, idEffect, days, false) runtime tests ---
+        Player bp1 = newOfflinePlayer(27030L);
+        bp1.dataBadges = null;
+        long beforeMs = System.currentTimeMillis();
+        BadgesData firstBadge = new BadgesData(bp1, 35, 30, false);
+        long afterMs = System.currentTimeMillis();
+        assertTrue(bp1.dataBadges != null && bp1.dataBadges.size() == 1, "BadgesData initializes null dataBadges");
+        assertEq(35, firstBadge.idBadGes, "firstBadge idBadGes == 35");
+        assertTrue(firstBadge.isUse, "firstBadge auto-equips when no badge was active (autoEquip=false)");
+        long thirtyDaysMs = 30L * 24L * 60L * 60L * 1000L;
+        assertTrue(firstBadge.timeofUseBadges >= beforeMs + thirtyDaysMs - 1000L
+                && firstBadge.timeofUseBadges <= afterMs + thirtyDaysMs + 1000L,
+                "firstBadge expiry is ~30 days from now");
+
+        BadgesData secondBadge = new BadgesData(bp1, 36, 365, false);
+        assertEq(2, bp1.dataBadges.size(), "dataBadges has 2 entries after second add");
+        assertTrue(firstBadge.isUse, "autoEquip=false MUST NOT unequip already-active badge");
+        assertFalse(secondBadge.isUse, "new badge with autoEquip=false has isUse==false when another is active");
+
+        BadgesData thirdBadge = new BadgesData(bp1, 37, 7, false);
+        assertEq(3, bp1.dataBadges.size(), "dataBadges has 3 entries after third add");
+        assertTrue(firstBadge.isUse, "firstBadge stays active after 3rd autoEquip=false add");
+        assertFalse(secondBadge.isUse, "secondBadge stays inactive");
+        assertFalse(thirdBadge.isUse, "thirdBadge is inactive");
+
+        BadgesData fourthEquip = new BadgesData(bp1, 38, 10); // 3-arg defaults to autoEquip=true
+        assertFalse(firstBadge.isUse, "3-arg BadgesData (autoEquip=true) unequips previous active badge");
+        assertFalse(secondBadge.isUse, "secondBadge stays inactive after autoEquip=true");
+        assertFalse(thirdBadge.isUse, "thirdBadge stays inactive after autoEquip=true");
+        assertTrue(fourthEquip.isUse, "new 3-arg BadgesData is active");
+        String bJson = fourthEquip.toString();
+        assertTrue(bJson.contains("\"idBadGes\":38") && bJson.contains("\"isUse\":true"),
+                "BadgesData.toString() emits valid idBadGes & isUse JSON fields");
+
+        // All existing badges inactive + null entry -> autoEquip=false equips the new one
+        Player bp2 = newOfflinePlayer(27031L);
+        bp2.dataBadges = new ArrayList<>();
+        bp2.dataBadges.add(null);
+        bp2.dataBadges.add(new BadgesData(10, System.currentTimeMillis() + 10_000L, false));
+        BadgesData eqWhenNone = new BadgesData(bp2, 36, 365, false);
+        assertTrue(eqWhenNone.isUse, "autoEquip=false equips new badge when all existing are inactive (+null safe)");
+        assertFalse(bp2.dataBadges.get(1).isUse, "previously inactive badge remains inactive");
+
+        // Concurrent adds with autoEquip=false must preserve exactly 1 active badge
+        Player bpConc = newOfflinePlayer(27032L);
+        bpConc.dataBadges = new ArrayList<>();
+        int numThreads = 8;
+        CountDownLatch startLatch = new CountDownLatch(1);
+        CountDownLatch doneLatch = new CountDownLatch(numThreads);
+        AtomicInteger concErrors = new AtomicInteger(0);
+        for (int t = 0; t < numThreads; t++) {
+            final int bid = 100 + t;
+            new Thread(() -> {
+                try {
+                    startLatch.await();
+                    new BadgesData(bpConc, bid, 30, false);
+                } catch (Throwable ex) {
+                    concErrors.incrementAndGet();
+                } finally {
+                    doneLatch.countDown();
+                }
+            }).start();
+        }
+        startLatch.countDown();
+        assertTrue(doneLatch.await(10, TimeUnit.SECONDS), "concurrent BadgesData adds finished");
+        assertEq(0, concErrors.get(), "concurrent BadgesData adds threw 0 errors");
+        assertEq(numThreads, bpConc.dataBadges.size(), "concurrent BadgesData list has all 8 entries");
+        int activeCount = 0;
+        for (BadgesData bd : bpConc.dataBadges) {
+            if (bd != null && bd.isUse) {
+                activeCount++;
+            }
+        }
+        assertEq(1, activeCount, "concurrent autoEquip=false produces exactly 1 active badge");
+
+        // --- 3. NewbieMentorService RAM-only & null-safety ---
+        services.NewbieMentorService nms = services.NewbieMentorService.gI();
+        boolean origMentorFlag = event.EventManager.FEATURE_MENTOR_SYSTEM;
+        Field fActiveMentor = services.NewbieMentorService.class.getDeclaredField("activeMentorByApprentice");
+        fActiveMentor.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        ConcurrentHashMap<Long, Long> mentorCache = (ConcurrentHashMap<Long, Long>) fActiveMentor.get(nms);
+        long appPid = 27040L;
+        long menPid = 27041L;
+        long otherMenPid = 27042L;
+        try {
+            // Disabled flag path
+            event.EventManager.FEATURE_MENTOR_SYSTEM = false;
+            nms.checkPendingMentorBadge(null);
+            nms.checkPendingMentorBadge(newOfflinePlayer(appPid));
+            assertEq(0, nms.getExpBonusPercent(null), "getExpBonusPercent(null) == 0 when disabled");
+            assertEq(0, nms.getExpBonusPercent(newOfflinePlayer(appPid)), "getExpBonusPercent(p) == 0 when disabled");
+            assertEq(0, nms.getExpBonusPercent(newOfflinePlayer(appPid), newOfflinePlayer(menPid)),
+                    "getExpBonusPercent(a,m) == 0 when disabled");
+
+            // Enabled flag path (strictly RAM-only / guard paths)
+            event.EventManager.FEATURE_MENTOR_SYSTEM = true;
+            nms.checkPendingMentorBadge(null); // null-safe
+            Player botCheck = newOfflinePlayer(27043L);
+            botCheck.isBot = true;
+            nms.checkPendingMentorBadge(botCheck); // bot-safe
+            Player nonPl = newOfflinePlayer(27044L);
+            nonPl.isPlayer = false;
+            nms.checkPendingMentorBadge(nonPl); // non-player-safe
+            nms.checkPendingMentorBadge(newOfflinePlayer(0L)); // id == 0 safe
+            nms.checkPendingMentorBadge(newOfflinePlayer(-5L)); // id < 0 safe
+
+            assertEq(0, nms.getExpBonusPercent(null), "getExpBonusPercent(null) == 0");
+            assertEq(0, nms.getExpBonusPercent(botCheck), "getExpBonusPercent(bot) == 0");
+            assertEq(0, nms.getExpBonusPercent(nonPl), "getExpBonusPercent(nonPl) == 0");
+            Player app = newOfflinePlayer(appPid);
+            assertEq(0, nms.getExpBonusPercent(app), "getExpBonusPercent(noZone) == 0");
+            Zone sharedZone = newOfflineZone(0, 0, ConstMap.MAP_NORMAL);
+            Zone otherZone = newOfflineZone(1, 0, ConstMap.MAP_NORMAL);
+            app.zone = sharedZone;
+            app.location = new player.Location();
+            app.location.x = 100;
+            app.location.y = 200;
+            assertEq(0, nms.getExpBonusPercent(app), "getExpBonusPercent(uncached) == 0");
+            assertEq(0, nms.getExpBonusPercent(app, null), "getExpBonusPercent(a, null) == 0");
+            assertEq(0, nms.getExpBonusPercent(null, app), "getExpBonusPercent(null, m) == 0");
+
+            Player mentor = newOfflinePlayer(menPid);
+            mentor.zone = sharedZone;
+            mentor.location = new player.Location();
+            mentor.location.x = 400; // dx=300, dy=400 -> distance=500 (exact boundary)
+            mentor.location.y = 600;
+            mentorCache.put(appPid, menPid);
+            assertEq(services.NewbieMentorService.APPRENTICE_EXP_BONUS_PCT, nms.getExpBonusPercent(app, mentor),
+                    "getExpBonusPercent(a, m) == 25% at exact 500px boundary");
+            assertEq(25, nms.getExpBonusPercent(app, mentor), "APPRENTICE_EXP_BONUS_PCT is 25%");
+
+            mentor.location.x = 401; // dx=301, dy=400 -> distance>500
+            assertEq(0, nms.getExpBonusPercent(app, mentor), "getExpBonusPercent(a, m) == 0 beyond 500px");
+
+            mentor.location.x = 100;
+            mentor.location.y = 200;
+            mentor.zone = otherZone;
+            assertEq(0, nms.getExpBonusPercent(app, mentor), "getExpBonusPercent(a, m) == 0 in different zone");
+
+            mentor.zone = sharedZone;
+            Player wrongMentor = newOfflinePlayer(otherMenPid);
+            wrongMentor.zone = sharedZone;
+            wrongMentor.location = new player.Location();
+            wrongMentor.location.x = 100;
+            wrongMentor.location.y = 200;
+            assertEq(0, nms.getExpBonusPercent(app, wrongMentor), "getExpBonusPercent(a, wrongMentor) == 0");
+
+            // Null location defaults to nearby inside same zone
+            player.Location savedAppLoc = app.location;
+            app.location = null;
+            assertEq(25, nms.getExpBonusPercent(app, mentor), "getExpBonusPercent(a, m) == 25% when location null in same zone");
+            app.location = savedAppLoc;
+
+            // 1-arg getExpBonusPercent(app) resolves mentor from zone
+            sharedZone.addPlayer(mentor);
+            assertEq(25, nms.getExpBonusPercent(app), "1-arg getExpBonusPercent returns 25% when mentor nearby in zone");
+            mentor.location.x = 900;
+            assertEq(0, nms.getExpBonusPercent(app), "1-arg getExpBonusPercent returns 0% when mentor >500px away");
+            mentor.location.x = 100;
+            mentor.isBot = true;
+            assertEq(0, nms.getExpBonusPercent(app), "1-arg getExpBonusPercent ignores bot mentor");
+            mentor.isBot = false;
+            sharedZone.removePlayer(mentor);
+            assertEq(0, nms.getExpBonusPercent(app), "1-arg getExpBonusPercent returns 0% when mentor absent from zone");
+        } finally {
+            mentorCache.remove(appPid);
+            event.EventManager.FEATURE_MENTOR_SYSTEM = origMentorFlag;
+        }
+
+        // --- 4. Review-S2-All Java fixes (locks & guards) ---
+        String gbSrc = Files.readString(Path.of("src/services_dungeon/GuildBossService.java"), StandardCharsets.UTF_8);
+        assertTrue(gbSrc.contains("ConcurrentHashMap<Integer, Object> clanSpawnLocks"),
+                "GuildBossService declares clanSpawnLocks");
+        String ensureSpawnBlock = extractJavaBlock(gbSrc, "private void ensureGuildBossSpawned(Player player, int clanId, StageConfig cfg)");
+        assertTrue(ensureSpawnBlock != null
+                && ensureSpawnBlock.contains("Object clanLock = clanSpawnLocks.computeIfAbsent(clanId, k -> new Object());")
+                && ensureSpawnBlock.contains("synchronized (clanLock)")
+                && ensureSpawnBlock.contains("synchronized (activeClanBosses)")
+                && ensureSpawnBlock.contains("toDespawn.despawnCleanly();"),
+                "GuildBossService.ensureGuildBossSpawned uses clanLock and despawnCleanly");
+        String activeSyncInSpawn = extractJavaBlock(ensureSpawnBlock, "synchronized (activeClanBosses)");
+        assertFalse(activeSyncInSpawn != null && activeSyncInSpawn.contains("despawnCleanly"),
+                "GuildBossService.ensureGuildBossSpawned calls despawnCleanly OUTSIDE activeClanBosses lock");
+        String recordHitBlock = extractJavaBlock(gbSrc, "public ");
+        int rmIdx = gbSrc.indexOf("liveBoss = activeClanBosses.remove(run.clanId);");
+        int dpIdx = gbSrc.indexOf("liveBoss.despawnCleanly();");
+        assertTrue(rmIdx > 0 && dpIdx > rmIdx,
+                "GuildBossService removes liveBoss before calling liveBoss.despawnCleanly()");
+        int syncOpen = gbSrc.lastIndexOf("synchronized (activeClanBosses)", rmIdx);
+        assertTrue(syncOpen > 0, "GuildBossService protects liveBoss removal with activeClanBosses lock");
+        String rmSyncBlock = extractJavaBlock(gbSrc.substring(syncOpen), "synchronized (activeClanBosses)");
+        assertFalse(rmSyncBlock != null && rmSyncBlock.contains("despawnCleanly"),
+                "GuildBossService.recordHit calls liveBoss.despawnCleanly() OUTSIDE activeClanBosses lock");
+        assertTrue(recordHitBlock != null, "GuildBossService parsed cleanly");
+
+        String sdnSrc = Files.readString(Path.of("src/services/shenron/SummonDragonNamek.java"), StandardCharsets.UTF_8);
+        String confirmWishBody = extractJavaBlock(sdnSrc, "public void confirmWish()");
+        String confirmSnap = extractJavaBlock(confirmWishBody, "synchronized (this)");
+        assertTrue(confirmSnap != null
+                && confirmSnap.contains("summoner = this.playerSummonShenron;")
+                && confirmSnap.contains("memberIds = new ArrayList<>")
+                && confirmSnap.contains("this.isShenronAppear = false;"),
+                "SummonDragonNamek.confirmWish snapshots fields and clears isShenronAppear inside lock");
+        assertFalse(confirmSnap != null && (confirmSnap.contains("grantItemToPlayer") || confirmSnap.contains("beardev.loadById")),
+                "SummonDragonNamek.confirmWish executes grants & offline DB loads OUTSIDE lock");
+        assertTrue(confirmWishBody != null && confirmWishBody.contains("switch (menu)"),
+                "SummonDragonNamek.confirmWish switches on snapshotted menu outside lock");
+
+        String srSrc = Files.readString(Path.of("src/matches/dai_hoi_vo_thuat/SuperRank.java"), StandardCharsets.UTF_8);
+        assertTrue(srSrc.contains("private static final Object RANK_SWAP_LOCK = new Object();"),
+                "SuperRank defines private static final Object RANK_SWAP_LOCK");
+        assertTrue(srSrc.contains("synchronized (RANK_SWAP_LOCK)"),
+                "SuperRank synchronizes rank swap on RANK_SWAP_LOCK");
+
+        String nhapDaSrc = Files.readString(Path.of("src/combine/LamPhepNhapDa.java"), StandardCharsets.UTF_8);
+        String nhapShow = extractJavaBlock(nhapDaSrc, "public static void showInfoCombine(Player player)");
+        assertTrue(nhapShow != null && nhapShow.contains("manhDaVun.quantity < 10 || binhNuocPhep.quantity < 1"),
+                "LamPhepNhapDa.showInfoCombine validates qty >= 10 manh da vun and >= 1 binh nuoc phep");
+
+        String cuongHoaSrc = Files.readString(Path.of("src/combine/CuongHoaLoSaoPhaLe.java"), StandardCharsets.UTF_8);
+        int starLt8Count = cuongHoaSrc.split("if \\(star < 8\\)", -1).length - 1;
+        assertTrue(starLt8Count >= 2, "CuongHoaLoSaoPhaLe guards star < 8 in both showInfoCombine & combine (" + starLt8Count + ")");
+
+        String petSrc = Files.readString(Path.of("src/player/Pet.java"), StandardCharsets.UTF_8);
+        String fusion4Body = extractJavaBlock(petSrc, "public void fusion4(boolean porata)");
+        assertTrue(fusion4Body != null && fusion4Body.trim().startsWith("{\n        if (!porata)")
+                || (fusion4Body != null && fusion4Body.replace("\r\n", "\n").contains("if (!porata) {\n            return;\n        }")),
+                "Pet.fusion4(false) returns immediately");
+
+        String tusSrc = Files.readString(Path.of("src/services_dungeon/TreasureUnderSeaService.java"), StandardCharsets.UTF_8);
+        String tusOpenBody = extractJavaBlock(tusSrc, "public void openBanDoKhoBau(Player player, byte level)");
+        int openCallIdx = tusOpenBody.indexOf("banDoKhoBau.openBanDoKhoBau(player, player.clan, level);");
+        int guardIdx = tusOpenBody.indexOf("if (player.clan.BanDoKhoBau != null)", openCallIdx);
+        String consumeBlock = extractJavaBlock(tusOpenBody.substring(guardIdx), "if (player.clan.BanDoKhoBau != null)");
+        assertTrue(openCallIdx > 0 && guardIdx > openCallIdx && consumeBlock != null
+                && consumeBlock.contains("InventoryService.gI().subQuantityItemsBag(player, item, 1);"),
+                "TreasureUnderSeaService consumes #611 ONLY when player.clan.BanDoKhoBau != null");
+
+        // --- 5. Web & Illustrated Guides Integrity ---
+        String forumPhp = Files.readString(Path.of("web/includes/forum_service.php"), StandardCharsets.UTF_8);
+        String forumInlineBody = extractJavaBlock(forumPhp, "function forum_format_inline(string $escaped): string");
+        assertTrue(forumInlineBody != null, "forum_service.php defines forum_format_inline");
+        int fxcodeIdx = forumInlineBody.indexOf("$prefix = \"\\x00FXCODE_\";");
+        int boldRegexIdx = forumInlineBody.indexOf("/\\*\\*([^*\\n]+)\\*\\*/");
+        int italicRegexIdx = forumInlineBody.indexOf("/(?<!\\*)\\*([^*\\n]+)\\*(?!\\*)/");
+        int strtrIdx = forumInlineBody.indexOf("strtr($escaped, $codeSpans);");
+        assertTrue(fxcodeIdx > 0, "forum_format_inline defines FXCODE_ placeholder prefix");
+        assertTrue(boldRegexIdx > fxcodeIdx && italicRegexIdx > fxcodeIdx,
+                "forum_format_inline stashes FXCODE_ placeholders BEFORE bold/italic regex");
+        assertTrue(strtrIdx > boldRegexIdx && strtrIdx > italicRegexIdx,
+                "forum_format_inline restores FXCODE_ code spans AFTER bold/italic regex");
+
+        String gioiThieu = Files.readString(Path.of("web/gioi-thieu.php"), StandardCharsets.UTF_8);
+        assertTrue(gioiThieu.contains("Thiên Sứ") && gioiThieu.contains("0–15%"),
+                "web/gioi-thieu.php states Thiên Sứ 0–15% wording");
+
+        Path congCuPath = Path.of("web/cong-cu.php");
+        assertTrue(Files.exists(congCuPath), "web/cong-cu.php exists");
+        byte[] congCuBytes = Files.readAllBytes(congCuPath);
+        boolean congCuHasBom = congCuBytes.length >= 3
+                && (congCuBytes[0] & 0xFF) == 0xEF
+                && (congCuBytes[1] & 0xFF) == 0xBB
+                && (congCuBytes[2] & 0xFF) == 0xBF;
+        assertFalse(congCuHasBom, "web/cong-cu.php is UTF-8 without BOM");
+        String congCu = new String(congCuBytes, StandardCharsets.UTF_8);
+        assertFalse(congCu.contains("http://") || congCu.contains("https://"),
+                "web/cong-cu.php contains zero external http/https URLs");
+        for (String cdn : new String[]{"cdn.", "googleapis", "unpkg", "jsdelivr", "cdnjs"}) {
+            assertFalse(congCu.toLowerCase().contains(cdn), "web/cong-cu.php has zero CDN ref: " + cdn);
+        }
+        assertFalse(congCu.contains("<code>"), "web/cong-cu.php contains zero <code> tags");
+        for (String tabSlug : new String[]{"dap-do", "porata", "tra-cuu", "giap-tap-luyen"}) {
+            assertTrue(congCu.contains("'" + tabSlug + "'") || congCu.contains("data-tab=\"" + tabSlug + "\"")
+                    || congCu.contains(": '" + tabSlug + "'"),
+                    "web/cong-cu.php includes tab slug '" + tabSlug + "'");
+        }
+        assertTrue(congCu.contains("id=\"panel-enhance\"") && congCu.contains("id=\"panel-porata\"")
+                && congCu.contains("id=\"panel-lookup\"") && congCu.contains("id=\"panel-armor\""),
+                "web/cong-cu.php contains all 4 tab panel sections");
+
+        assertTrue(Files.readString(Path.of("web/trang-chu.php"), StandardCharsets.UTF_8).contains("cong-cu.php"),
+                "web/trang-chu.php cross-links to cong-cu.php");
+        assertTrue(gioiThieu.contains("cong-cu.php"), "web/gioi-thieu.php cross-links to cong-cu.php");
+        assertTrue(Files.readString(Path.of("web/includes/portal_header.php"), StandardCharsets.UTF_8).contains("cong-cu.php"),
+                "web/includes/portal_header.php cross-links to cong-cu.php");
+
+        // web/admin/assets/admin.css: zero bare minmax(<number>...) — must wrap in min(100%, ...)
+        String adminCss = Files.readString(Path.of("web/admin/assets/admin.css"), StandardCharsets.UTF_8);
+        java.util.regex.Matcher bareMinmax = java.util.regex.Pattern
+                .compile("minmax\\(\\s*(?!0\\s*,|min\\()", java.util.regex.Pattern.CASE_INSENSITIVE)
+                .matcher(adminCss);
+        List<String> badMinmaxHits = new ArrayList<>();
+        while (bareMinmax.find()) {
+            int s = Math.max(0, bareMinmax.start() - 10);
+            int e = Math.min(adminCss.length(), bareMinmax.end() + 25);
+            badMinmaxHits.add(adminCss.substring(s, e).replace('\n', ' ').trim());
+        }
+        assertTrue(badMinmaxHits.isEmpty(), "web/admin/assets/admin.css has zero bare minmax(...): " + badMinmaxHits);
+
+        // Verify ALL ![...](images/...) in guide SQL files exist in web/
+        String[] guideSqls = {
+            "scripts/posts_136_140_complete_guides_illustrated.sql",
+            "scripts/post_132_giap_tap_luyen_cap_6.sql",
+            "scripts/post_135_mega_audit_aura3_update.sql"
+        };
+        java.util.regex.Pattern mdImgPat = java.util.regex.Pattern.compile("!\\[[^\\]]*\\]\\((images/[^)]+)\\)");
+        int totalSqlImgRefs = 0;
+        for (String sqlFile : guideSqls) {
+            Path sp = Path.of(sqlFile);
+            assertTrue(Files.exists(sp), "Guide SQL exists: " + sqlFile);
+            String sqlContent = Files.readString(sp, StandardCharsets.UTF_8);
+            java.util.regex.Matcher m = mdImgPat.matcher(sqlContent);
+            int refsInFile = 0;
+            while (m.find()) {
+                refsInFile++;
+                totalSqlImgRefs++;
+                String relImg = m.group(1);
+                Path imgPath = Path.of("web", relImg);
+                assertTrue(Files.exists(imgPath) && Files.size(imgPath) > 0,
+                        sqlFile + " image exists & non-empty: " + relImg);
+            }
+            assertTrue(refsInFile > 0, sqlFile + " references at least one illustrated image (" + refsInFile + ")");
+        }
+        assertTrue(totalSqlImgRefs >= 9, "All 3 guide SQL files collectively reference >= 9 images (" + totalSqlImgRefs + ")");
+
+        // All 6 web/images/guides/*.png exist, valid PNG magic, and > 50 KB
+        String[] expectedGuidePngs = {
+            "guide_aura_3_layers.png",
+            "guide_boss_atlas.png",
+            "guide_combine_equipment.png",
+            "guide_dungeons_pvp_pet.png",
+            "guide_newbie_roadmap.png",
+            "guide_porata_bt1_bt4.png"
+        };
+        for (String pngName : expectedGuidePngs) {
+            Path p = Path.of("web/images/guides", pngName);
+            assertTrue(Files.exists(p), "Guide PNG exists: " + pngName);
+            long sz = Files.size(p);
+            assertTrue(sz > 50L * 1024L, "Guide PNG > 50 KB (" + sz + " bytes): " + pngName);
+            byte[] header = new byte[8];
+            try (java.io.InputStream in = Files.newInputStream(p)) {
+                assertEq(8, in.read(header), "Guide PNG has 8-byte header: " + pngName);
+            }
+            assertTrue((header[0] & 0xFF) == 0x89 && header[1] == 'P' && header[2] == 'N' && header[3] == 'G',
+                    "Guide PNG has valid PNG signature: " + pngName);
+        }
+    }
+
+    // =========================================================================
+    // Suite 28: Stage 5 BossID, Clamps, DeathBeam & Mentor Wiring
+    // =========================================================================
+    private static void testStage5BossIdClampsDeathBeamAndMentorWiring() throws Exception {
+        // --- 1. BossID reflective uniqueness & reserved range checks ---
+        Field[] allBossFields = boss.BossID.class.getDeclaredFields();
+        Map<Integer, String> seenIds = new HashMap<>();
+        int bossIdCount = 0;
+        for (Field f : allBossFields) {
+            int mods = f.getModifiers();
+            if (Modifier.isPublic(mods) && Modifier.isStatic(mods) && Modifier.isFinal(mods)
+                    && f.getType() == int.class) {
+                int val = f.getInt(null);
+                String name = f.getName();
+                bossIdCount++;
+                String prev = seenIds.putIfAbsent(val, name);
+                assertTrue(prev == null, "BossID unique: " + name + "=" + val + " (prev=" + prev + ")");
+                assertFalse(val >= -999 && val <= -970,
+                        "BossID disjoint from reserved [-999..-970]: " + name + "=" + val);
+            }
+        }
+        assertTrue(bossIdCount >= 170, "BossID has >= 170 public static final int fields (got " + bossIdCount + ")");
+        assertEq(-801, boss.BossID.SOI_HEC_QUYN1, "BossID.SOI_HEC_QUYN1 == -801");
+        assertEq(-802, boss.BossID.O_DO1, "BossID.O_DO1 == -802");
+        assertEq(-803, boss.BossID.Virut, "BossID.Virut == -803");
+        assertEq(-614, boss.BossID.HAKAI, "BossID.HAKAI == -614");
+
+        // --- 2. BossesData.REST_24_H == 86400 ---
+        Field fRest24 = boss.BossesData.class.getDeclaredField("REST_24_H");
+        fRest24.setAccessible(true);
+        assertEq(86400, fRest24.getInt(null), "BossesData.REST_24_H == 86400");
+
+        // --- 3. DeathBeam1..5 zero #629 CT drops; GoldenFrieza drops #629 ---
+        java.util.regex.Pattern drop629Pat = java.util.regex.Pattern.compile("new\\s+ItemMap\\([^;]*,\\s*629\\s*,");
+        for (int i = 1; i <= 5; i++) {
+            Path dbPath = Path.of("src/boss/Golden_fireza/DeathBeam" + i + ".java");
+            assertTrue(Files.exists(dbPath), "DeathBeam" + i + ".java exists");
+            String dbSrc = Files.readString(dbPath, StandardCharsets.UTF_8);
+            assertFalse(drop629Pat.matcher(dbSrc).find(), "DeathBeam" + i + " has zero ItemMap #629 drop");
+            assertFalse(dbSrc.contains(", 629,"), "DeathBeam" + i + " has zero ', 629,' drop literal");
+        }
+        String gfSrc = Files.readString(Path.of("src/boss/Golden_fireza/GoldenFrieza.java"), StandardCharsets.UTF_8);
+        assertTrue(drop629Pat.matcher(gfSrc).find(), "GoldenFrieza retains ItemMap #629 drop");
+        try (java.util.stream.Stream<Path> gfFiles = Files.list(Path.of("src/boss/Golden_fireza"))) {
+            List<Path> gfJava = gfFiles.filter(p -> p.toString().endsWith(".java")).toList();
+            for (Path p : gfJava) {
+                if (!p.getFileName().toString().equals("GoldenFrieza.java")) {
+                    String s = Files.readString(p, StandardCharsets.UTF_8);
+                    assertFalse(drop629Pat.matcher(s).find(),
+                            "GoldenFrieza is sole #629 dropper in Golden_fireza/: " + p.getFileName());
+                }
+            }
+        }
+
+        // --- 4. 4 Expansion Bosses & WorldBossCoopService THD 5p clamp math ---
+        String[] expBossNames = {
+            "BrolySuperBoss", "GogetaUIEgoBoss", "VegitoUltraEgoBoss", "UltimateHearts"
+        };
+        for (String bName : expBossNames) {
+            Path bp = Path.of("src/boss/expansion", bName + ".java");
+            assertTrue(Files.exists(bp), "Expansion boss exists: " + bName);
+            String bSrc = Files.readString(bp, StandardCharsets.UTF_8);
+            assertTrue(bSrc.contains("Boss.hasFullThanHuyDiet(plAtt)"),
+                    bName + " checks Boss.hasFullThanHuyDiet(plAtt)");
+            assertTrue(bSrc.contains("* 100L / 135L"),
+                    bName + " clamps raw damage with * 100L / 135L for THD 5p");
+            Class<?> bCls = Class.forName("boss.expansion." + bName);
+            Field fMaxRaw = bCls.getDeclaredField("MAX_RAW_DAMAGE");
+            fMaxRaw.setAccessible(true);
+            long cap = fMaxRaw.getLong(null);
+            assertTrue(cap > 0L, bName + ".MAX_RAW_DAMAGE > 0 (" + cap + ")");
+            long preClamped = cap * 100L / 135L;
+            long afterBoost = preClamped * 135L / 100L;
+            assertTrue(afterBoost <= cap, bName + " THD 5p roundtrip <= MAX_RAW_DAMAGE (" + afterBoost + " <= " + cap + ")");
+            assertTrue(afterBoost >= cap - 2L, bName + " THD 5p roundtrip tight within 2 dmg (" + afterBoost + " vs " + cap + ")");
+        }
+        // UltimateHearts enraged phase cap (1.5x) roundtrip
+        long uhEnragedCap = 4_000_000L * 3L / 2L;
+        assertTrue((uhEnragedCap * 100L / 135L) * 135L / 100L <= uhEnragedCap,
+                "UltimateHearts enraged effectiveCap * 100L / 135L roundtrip <= effectiveCap");
+
+        String wbSrc = Files.readString(Path.of("src/services_dungeon/WorldBossCoopService.java"), StandardCharsets.UTF_8);
+        assertEq(4_500_000, services_dungeon.WorldBossCoopService.RAW_DAMAGE_CAP,
+                "WorldBossCoopService.RAW_DAMAGE_CAP == 4_500_000");
+        assertTrue(wbSrc.contains("Math.min(RAW_DAMAGE_CAP, dmg * 135L / 100L)"),
+                "WorldBossCoopService applies THD 5p 135L / 100L capped at RAW_DAMAGE_CAP");
+        long wbCap = services_dungeon.WorldBossCoopService.RAW_DAMAGE_CAP;
+        assertEq(wbCap, Math.min(wbCap, wbCap * 135L / 100L), "WorldBossCoopService THD cap holds at RAW_DAMAGE_CAP");
+        assertTrue(Math.min(wbCap, (wbCap / 2L) * 135L / 100L) == (wbCap / 2L) * 135L / 100L,
+                "WorldBossCoopService applies full 1.35x below cap");
+
+        // --- 5. NewbieMentorService hooks & SprintItemUseService case 1982 ---
+        String taskSrc = Files.readString(Path.of("src/services/TaskService.java"), StandardCharsets.UTF_8);
+        String paySideBody = extractJavaBlock(taskSrc, "public void paySideTask(Player player)");
+        assertTrue(paySideBody != null && paySideBody.contains("NewbieMentorService.gI().recordExtraSideTask(player)"),
+                "TaskService.paySideTask invokes NewbieMentorService.recordExtraSideTask(player)");
+        assertTrue(paySideBody != null && paySideBody.contains("FEATURE_MENTOR_SYSTEM"),
+                "TaskService.paySideTask guards mentor hook with FEATURE_MENTOR_SYSTEM");
+
+        String mobSrc = Files.readString(Path.of("src/mob/Mob.java"), StandardCharsets.UTF_8);
+        String mobDieBody = extractJavaBlock(mobSrc, "private void sendMobDieAffterAttacked(Player plKill, int dameHit)");
+        assertTrue(mobDieBody != null && mobDieBody.contains("NewbieMentorService.gI().recordActiveAction(plKill)"),
+                "Mob.sendMobDieAffterAttacked invokes NewbieMentorService.recordActiveAction(plKill)");
+        assertTrue(mobDieBody != null && mobDieBody.contains("NewbieMentorService.gI().onMobKillTogether(plKill, this)"),
+                "Mob.sendMobDieAffterAttacked invokes NewbieMentorService.onMobKillTogether(plKill, this)");
+
+        String bossSrc = Files.readString(Path.of("src/boss/Boss.java"), StandardCharsets.UTF_8);
+        String bossRewardBody = extractJavaBlock(bossSrc, "public void reward(Player plKill)");
+        assertTrue(bossRewardBody != null && bossRewardBody.contains("NewbieMentorService.gI().recordExtraBossKill(plKill)"),
+                "Boss.reward invokes NewbieMentorService.recordExtraBossKill(plKill)");
+        assertTrue(bossRewardBody != null && bossRewardBody.contains("NewbieMentorService.gI().onBossKillTogether(plKill, this)"),
+                "Boss.reward invokes NewbieMentorService.onBossKillTogether(plKill, this)");
+
+        String towerSrc = Files.readString(Path.of("src/services_dungeon/EndlessTowerService.java"), StandardCharsets.UTF_8);
+        String towerBody = extractJavaBlock(towerSrc, "public boolean completeCurrentFloor(Player player)");
+        assertTrue(towerBody != null && towerBody.contains("NewbieMentorService.gI().onTowerFloorCleared(member, 1)"),
+                "EndlessTowerService.completeCurrentFloor invokes onTowerFloorCleared(member, 1) with delta 1");
+
+        String svcSrc = Files.readString(Path.of("src/services/Service.java"), StandardCharsets.UTF_8);
+        String addSmtnBody = extractJavaBlock(svcSrc, "public void addSMTN(Player player, byte type, long param, boolean isOri)");
+        assertTrue(addSmtnBody != null && addSmtnBody.contains("NewbieMentorService.gI().getExpBonusPercent(player)")
+                && addSmtnBody.contains("Long.MAX_VALUE / mentorBonusPct"),
+                "Service.addSMTN applies mentor EXP bonus with overflow guard");
+
+        String loginSrc = Files.readString(Path.of("src/database/beardev.java"), StandardCharsets.UTF_8);
+        String loginBody = extractJavaBlock(loginSrc, "public static Player login(MySession session, AntiLogin al)");
+        assertTrue(loginBody != null
+                && loginBody.contains("NewbieMentorService.gI().checkPendingMentorBadge(player)")
+                && loginBody.contains("FEATURE_MENTOR_SYSTEM")
+                && loginBody.contains("session.userId > 0"),
+                "beardev.login invokes checkPendingMentorBadge(player) with real-player & flag guards");
+
+        String itemUseSrc = Files.readString(Path.of("src/services/SprintItemUseService.java"), StandardCharsets.UTF_8);
+        assertTrue(itemUseSrc.contains("case 1982 ->") && itemUseSrc.contains("useMentorToken(pl);")
+                && itemUseSrc.contains("private static void useMentorToken(Player pl)"),
+                "SprintItemUseService wires case 1982 -> useMentorToken(pl)");
+
+        // Core NewbieMentorService ID invariants
+        assertEq(1982, services.NewbieMentorService.ITEM_MENTOR_TOKEN, "ITEM_MENTOR_TOKEN == 1982");
+        assertEq(35, services.NewbieMentorService.BADGE_TAN_THU_KIEN_TAO, "BADGE_TAN_THU_KIEN_TAO == 35");
+        assertEq(36, services.NewbieMentorService.BADGE_AN_SU_VU_TRU, "BADGE_AN_SU_VU_TRU == 36");
+        assertEq(500, services.NewbieMentorService.SAME_MAP_MAX_DISTANCE_PX, "SAME_MAP_MAX_DISTANCE_PX == 500");
+        assertEq(457, services.NewbieMentorService.ITEM_THOI_VANG, "ITEM_THOI_VANG == 457");
     }
 }

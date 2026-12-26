@@ -52,9 +52,12 @@ public class FuNgucTu extends Boss {
     @Override
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
         if (!this.isDie()) {
-            if (!piercing && Util.isTrue(this.nPoint.tlNeDon, 1000)) {
+            if (rollDodgeWithThd(plAtt, piercing, this.nPoint.tlNeDon, 1000)) {
                 this.chat("Xí hụt");
                 return 0;
+            }
+            if (isNrnmCapped(plAtt)) {
+                return 1;
             }
             if (shieldTriggered && this.effectSkill.isShielding && System.currentTimeMillis() >= shieldEndTime) {
                 EffectSkillService.gI().removeShield(this);
@@ -64,7 +67,7 @@ public class FuNgucTu extends Boss {
             if (!piercing && this.effectSkill.isShielding) {
                 damage = Math.max(1L, (long) (damage * 0.3));
             }
-            this.nPoint.subHP(damage);
+            int finalDmg = applyDamageAndLeaderboard(plAtt, damage);
 
             if (!this.isDie() && !shieldTriggered && this.nPoint.hp < this.nPoint.hpMax / 2) {
                 activatePrisonShield();
@@ -74,7 +77,7 @@ public class FuNgucTu extends Boss {
                 this.setDie(plAtt);
                 die(plAtt);
             }
-            return (int) damage;
+            return finalDmg;
         }
         return 0;
     }

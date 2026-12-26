@@ -88,9 +88,12 @@ public class GoldenFrieza extends Boss {
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
         if (this.isDie()) return 0;
 
-        if (!piercing && Util.isTrue(this.nPoint.tlNeDon, 1000)) {
+        if (rollDodgeWithThd(plAtt, piercing, this.nPoint.tlNeDon, 1000)) {
             this.chat("Xí hụt");
             return 0;
+        }
+        if (isNrnmCapped(plAtt)) {
+            return 1;
         }
 
         damage = this.nPoint.subDameInjureWithDeff(damage);
@@ -102,8 +105,7 @@ public class GoldenFrieza extends Boss {
             damage = 1;
         }
 
-        damage = Math.min(damage, 50_000_000);
-        this.nPoint.subHP(damage);
+        int finalDmg = applyDamageAndLeaderboard(plAtt, damage, 50_000_000L);
 
         if (!isDie() && !this.phase2AuraTriggered && this.nPoint != null && this.nPoint.hpMax > 0) {
             if ((long) this.nPoint.hp * 100L <= (long) this.nPoint.hpMax * 50L) {
@@ -118,7 +120,7 @@ public class GoldenFrieza extends Boss {
             die(plAtt);
         }
 
-        return (int) damage;
+        return finalDmg;
     }
 
     @Override

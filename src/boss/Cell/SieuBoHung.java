@@ -200,9 +200,12 @@ public class SieuBoHung extends Boss {
         }
 
         if (!this.isDie()) {
-            if (!piercing && Util.isTrue(this.nPoint.tlNeDon, 1000)) {
+            if (rollDodgeWithThd(plAtt, piercing, this.nPoint.tlNeDon, 1000)) {
                 this.chat("Xí hụt");
                 return 0;
+            }
+            if (isNrnmCapped(plAtt)) {
+                return 1;
             }
 
             damage = this.nPoint.subDameInjureWithDeff(damage / 3);
@@ -214,7 +217,7 @@ public class SieuBoHung extends Boss {
                 damage /= 4;
             }
 
-            this.nPoint.subHP(damage);
+            int finalDmg = applyDamageAndLeaderboard(plAtt, damage);
 
             if (!isDie() && this.lastAuraPhaseLevel != this.currentLevel && this.nPoint != null && this.nPoint.hpMax > 0) {
                 if ((long) this.nPoint.hp * 100L <= (long) this.nPoint.hpMax * 50L) {
@@ -229,7 +232,7 @@ public class SieuBoHung extends Boss {
                 return 0;
             }
 
-            return (int) damage;
+            return finalDmg;
         }
         return 0;
     }
