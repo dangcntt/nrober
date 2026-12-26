@@ -34,6 +34,7 @@ public final class SuperRank implements Runnable {
     private long matchStartMs;
     private long rivalInitialHp;
     private long playerInitialHp;
+    private static final Object RANK_SWAP_LOCK = new Object();
     private static final ExecutorService threadPool = Executors.newFixedThreadPool(
             Math.max(4, Runtime.getRuntime().availableProcessors()),
             r -> {
@@ -226,16 +227,18 @@ public final class SuperRank implements Runnable {
             }
         }
 
-        int challengerLiveRank = challenger.superRank.rank;
-        int rivalLiveRank = playerWon ? loser.superRank.rank : winner.superRank.rank;
-        if (playerWon && rivalLiveRank < challengerLiveRank) {
-            winner.superRank.rank = rivalLiveRank;
-            loser.superRank.rank = challengerLiveRank;
-            rankWin = rivalLiveRank;
-            rankLose = challengerLiveRank;
-        } else {
-            rankWin = playerWon ? winner.superRank.rank : loser.superRank.rank;
-            rankLose = playerWon ? loser.superRank.rank : winner.superRank.rank;
+        synchronized (RANK_SWAP_LOCK) {
+            int challengerLiveRank = challenger.superRank.rank;
+            int rivalLiveRank = playerWon ? loser.superRank.rank : winner.superRank.rank;
+            if (playerWon && rivalLiveRank < challengerLiveRank) {
+                winner.superRank.rank = rivalLiveRank;
+                loser.superRank.rank = challengerLiveRank;
+                rankWin = rivalLiveRank;
+                rankLose = challengerLiveRank;
+            } else {
+                rankWin = playerWon ? winner.superRank.rank : loser.superRank.rank;
+                rankLose = playerWon ? loser.superRank.rank : winner.superRank.rank;
+            }
         }
 
         winner.superRank.history("Hạ " + loser.name + "[" + rankLose + "]", System.currentTimeMillis());

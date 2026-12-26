@@ -5924,10 +5924,10 @@ public final class RunCoreSelfTests {
 
         // --- 6. RedRibbonHQ, DestronGas, SnakeWay ---
         String rrSrc = Files.readString(Path.of("src/map/phoban/RedRibbonHQ.java"), StandardCharsets.UTF_8);
-        assertTrue(rrSrc.contains("long rawMobMaxHp = totalDame * mob.tempId;")
+        assertTrue(rrSrc.contains("totalDame > Integer.MAX_VALUE / mob.tempId")
                 && rrSrc.contains("Math.max(1L, Math.min(rawMobDame, 2_147_483_647L))")
                 && rrSrc.contains("Math.max(1L, Math.min(rawMobMaxHp, 2_147_483_647L))"),
-                "RedRibbonHQ clamps mob HP/dame in long to [1, Integer.MAX_VALUE]");
+                "RedRibbonHQ clamps mob HP/dame in long to [1, Integer.MAX_VALUE] with pre-multiply overflow guard");
         assertFalse(rrSrc.contains("totalDame/3"),
                 "RedRibbonHQ removes mismatched totalDame/3 check");
 

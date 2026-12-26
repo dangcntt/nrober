@@ -41,9 +41,9 @@ public class CuongHoaLoSaoPhaLe {
                         }
                     }
 
-                    if (star < 7) {
+                    if (star < 8) {
                         CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
-                                "Trang bị phải có ít nhất 7 sao pha lê mới có thể cường hóa!", "Đóng");
+                                "Trang bị phải có ít nhất 8 sao pha lê mới có thể cường hóa!", "Đóng");
                         return;
                     }
 

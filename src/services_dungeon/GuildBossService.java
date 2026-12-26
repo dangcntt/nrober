@@ -370,22 +370,40 @@ public class GuildBossService {
 
     private final ConcurrentHashMap<Integer, boss.SprintEventBoss> activeClanBosses = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Integer, Integer> activeClanBossStages = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Integer, Object> clanSpawnLocks = new ConcurrentHashMap<>();
 
     private void ensureGuildBossSpawned(Player player, int clanId, StageConfig cfg) {
-        synchronized (activeClanBosses) {
+        Object clanLock = clanSpawnLocks.computeIfAbsent(clanId, k -> new Object());
+        synchronized (clanLock) {
             try {
-                boss.SprintEventBoss existing = activeClanBosses.get(clanId);
-                Integer existingStage = activeClanBossStages.get(clanId);
-                if (existing != null && !existing.isDespawned() && !existing.isDie()) {
-                    if (existingStage != null && existingStage == cfg.stage && existing.id == cfg.bossId) {
-                        if (player != null && player.zone != existing.zone && existing.zone != null) {
-                            map.service.ChangeMapService.gI().changeMapYardrat(player, existing.zone, 200, 336);
+                boss.SprintEventBoss toDespawn = null;
+                map.Zone existingZone = null;
+                boolean reuseExisting = false;
+                synchronized (activeClanBosses) {
+                    boss.SprintEventBoss existing = activeClanBosses.get(clanId);
+                    Integer existingStage = activeClanBossStages.get(clanId);
+                    if (existing != null && !existing.isDespawned() && !existing.isDie()) {
+                        if (existingStage != null && existingStage == cfg.stage && existing.id == cfg.bossId) {
+                            existingZone = existing.zone;
+                            reuseExisting = true;
+                        } else {
+                            toDespawn = existing;
+                            activeClanBosses.remove(clanId, existing);
+                            activeClanBossStages.remove(clanId);
                         }
-                        return;
+                    } else if (existing != null) {
+                        activeClanBosses.remove(clanId, existing);
+                        activeClanBossStages.remove(clanId);
                     }
-                    existing.despawnCleanly();
-                    activeClanBosses.remove(clanId, existing);
-                    activeClanBossStages.remove(clanId);
+                }
+                if (reuseExisting) {
+                    if (player != null && player.zone != existingZone && existingZone != null) {
+                        map.service.ChangeMapService.gI().changeMapYardrat(player, existingZone, 200, 336);
+                    }
+                    return;
+                }
+                if (toDespawn != null) {
+                    toDespawn.despawnCleanly();
                 }
                 map.Zone targetZone = player != null ? player.zone : null;
                 map.Map clanMap = map.service.MapService.gI().getMapById(153);
@@ -413,8 +431,10 @@ public class GuildBossService {
                         cfg.rawCap > 0 ? cfg.rawCap : 2_147_483_647L,
                         -1
                 );
-                activeClanBosses.put(clanId, entity);
-                activeClanBossStages.put(clanId, cfg.stage);
+                synchronized (activeClanBosses) {
+                    activeClanBosses.put(clanId, entity);
+                    activeClanBossStages.put(clanId, cfg.stage);
+                }
             } catch (Exception e) {
                 Logger.error("GuildBossService.ensureGuildBossSpawned error: " + e.getMessage() + "\n");
             }
@@ -586,8 +606,17 @@ public class GuildBossService {
         if (stageCleared) {
             flushRunPending(run);
             if (allCleared) {
-                activeClanBosses.remove(run.clanId);
-                activeClanBossStages.remove(run.clanId);
+                boss.SprintEventBoss liveBoss;
+                synchronized (activeClanBosses) {
+                    liveBoss = activeClanBosses.remove(run.clanId);
+                    activeClanBossStages.remove(run.clanId);
+                }
+                if (liveBoss != null) {
+                    try {
+                        liveBoss.despawnCleanly();
+                    } catch (Exception ignored) {
+                    }
+                }
                 finishRunInternal(run, "Chúc mừng! Bang bạn đã chinh phục toàn bộ 7 giai đoạn Boss tuần!");
             } else {
                 StageConfig nextCfg = getStageConfig(outStage);

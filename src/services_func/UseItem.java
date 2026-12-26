@@ -2029,11 +2029,14 @@ public class UseItem {
             });
 
     private void usePorata4(Player pl) {
+        if (pl == null) {
+            return;
+        }
         if (!event.EventManager.FEATURE_BT4) {
             Service.gI().sendThongBao(pl, "Tính năng Bông tai Porata cấp 4 đang tạm đóng.");
             return;
         }
-        if (pl == null || pl.pet == null || pl.fusion == null || pl.fusion.typeFusion == ConstPlayer.LUONG_LONG_NHAT_THE) {
+        if (pl.pet == null || pl.fusion == null || pl.fusion.typeFusion == ConstPlayer.LUONG_LONG_NHAT_THE) {
             Service.gI().sendThongBao(pl, "Không thể thực hiện");
             return;
         }

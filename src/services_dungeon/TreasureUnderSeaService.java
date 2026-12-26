@@ -64,10 +64,10 @@ public class TreasureUnderSeaService {
                                 return;
                             }
 
-                            InventoryService.gI().subQuantityItemsBag(player, item, 1);
-                            InventoryService.gI().sendItemBags(player);
                             banDoKhoBau.openBanDoKhoBau(player, player.clan, level);
                             if (player.clan.BanDoKhoBau != null) {
+                                InventoryService.gI().subQuantityItemsBag(player, item, 1);
+                                InventoryService.gI().sendItemBags(player);
                                 player.timesPerDayBDKB = isNewDay ? 1 : player.timesPerDayBDKB + 1;
                                 player.lastTimeJoinBDKB = player.clan.lastTimeOpenBanDoKhoBau;
                             }

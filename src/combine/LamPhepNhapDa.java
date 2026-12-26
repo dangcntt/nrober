@@ -33,6 +33,14 @@ public class LamPhepNhapDa {
             return;
         }
 
+        Item manhDaVun = item1.template.id == 225 ? item1 : item2;
+        Item binhNuocPhep = item1.template.id == 226 ? item1 : item2;
+        if (manhDaVun.quantity < 10 || binhNuocPhep.quantity < 1) {
+            CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
+                    "Cần ít nhất 10 Mảnh đá vụn và 1 Bình nước phép!", "Đóng");
+            return;
+        }
+
         player.combineNew.goldCombine = GOLD_TAO_DA;
         player.combineNew.ratioCombine = RATIO_TAO_DA;
 

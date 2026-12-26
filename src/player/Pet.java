@@ -273,6 +273,9 @@ public class Pet extends Player {
     }
 
     public void fusion4(boolean porata) {
+        if (!porata) {
+            return;
+        }
         if (this.isDie()) {
             Service.gI().sendThongBao(master, "Yêu cầu phải có đệ tử và đệ tử còn sống");
             return;

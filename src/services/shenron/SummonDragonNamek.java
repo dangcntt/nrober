@@ -6,6 +6,7 @@ import consts.ConstNpc;
 import database.beardev;
 import database.PlayerDAO;
 import item.Item;
+import java.util.ArrayList;
 import java.util.List;
 import map.Zone;
 import player.Player;
@@ -177,44 +178,64 @@ public class SummonDragonNamek {
         }
     }
 
-    public synchronized void confirmWish() {
-        if (!isShenronAppear || this.playerSummonShenron == null) {
-            return;
+    public void confirmWish() {
+        final Player summoner;
+        final int menu;
+        final byte selected;
+        final List<Integer> memberIds;
+        synchronized (this) {
+            if (!isShenronAppear || this.playerSummonShenron == null) {
+                return;
+            }
+            summoner = this.playerSummonShenron;
+            menu = this.menuShenron;
+            selected = this.select;
+            if (summoner.clan != null && summoner.clan.members != null) {
+                memberIds = new ArrayList<>(summoner.clan.members.size());
+                for (clan.ClanMember m : summoner.clan.members) {
+                    if (m != null) {
+                        memberIds.add(m.id);
+                    }
+                }
+            } else {
+                memberIds = null;
+            }
+            this.isShenronAppear = false;
         }
-        switch (this.menuShenron) {
+        switch (menu) {
             case ConstNpc.SHOW_SHENRON_NAMEK_CONFIRM:
                 try {
-                    switch (select) {
+                    switch (selected) {
                         case 0:
-                            if (playerSummonShenron.clan != null) {
-                                playerSummonShenron.clan.members.forEach(m -> {
-                                    Player p = Client.gI().getPlayer(m.id);
+                            if (memberIds != null) {
+                                for (int memberId : memberIds) {
+                                    Player p = Client.gI().getPlayer(memberId);
                                     if (p != null) {
                                         Item it = ItemService.gI().createNewItem((short) 16);
                                         it.quantity = Util.nextInt(1, 20);
                                         grantItemToPlayer(p, it, true);
                                     } else {
-                                        Player off = beardev.loadById(m.id);
+                                        Player off = beardev.loadById(memberId);
                                         if (off != null) {
                                             Item it = ItemService.gI().createNewItem((short) 16);
                                             it.quantity = Util.nextInt(1, 20);
                                             grantItemToPlayer(off, it, false);
                                         }
                                     }
-                                });
+                                }
                             } else {
                                 Item it = ItemService.gI().createNewItem((short) 16);
                                 it.quantity = Util.nextInt(1, 20);
-                                grantItemToPlayer(playerSummonShenron, it, true);
+                                grantItemToPlayer(summoner, it, true);
                             }
                             break;
                         case 1:
-                            if (playerSummonShenron.clan != null) {
-                                playerSummonShenron.clan.members.forEach(m -> {
-                                    Player p = Client.gI().getPlayer(m.id);
+                            if (memberIds != null) {
+                                for (int memberId : memberIds) {
+                                    Player p = Client.gI().getPlayer(memberId);
                                     boolean online = p != null;
                                     if (!online) {
-                                        p = beardev.loadById(m.id);
+                                        p = beardev.loadById(memberId);
                                     }
                                     if (p != null) {
                                         byte[] option = {77, 80, 81, 103, 50, 94, 5};
@@ -232,7 +253,7 @@ public class SummonDragonNamek {
                                         it.quantity = 1;
                                         grantItemToPlayer(p, it, online);
                                     }
-                                });
+                                }
                             } else {
                                 byte[] option = {77, 80, 81, 103, 50, 94, 5};
                                 byte[] option_v2 = {14, 16, 17, 19, 27, 28, 5, 47, 87}; //77 %hp // 80 //81 //103 //50 //94 //5 % sdcm
@@ -247,30 +268,30 @@ public class SummonDragonNamek {
                                 }
                                 it.itemOptions.add(new Item.ItemOption(30, 0));
                                 it.quantity = 1;
-                                grantItemToPlayer(playerSummonShenron, it, true);
+                                grantItemToPlayer(summoner, it, true);
                             }
                             break;
                         case 2:
-                            if (playerSummonShenron.clan != null) {
-                                playerSummonShenron.clan.members.forEach(m -> {
-                                    Player p = Client.gI().getPlayer(m.id);
+                            if (memberIds != null) {
+                                for (int memberId : memberIds) {
+                                    Player p = Client.gI().getPlayer(memberId);
                                     if (p != null) {
                                         Item it = ItemService.gI().createNewItem(ITEM_BOT_MI);
                                         it.quantity = 99;
                                         grantItemToPlayer(p, it, true);
                                     } else {
-                                        Player off = beardev.loadById(m.id);
+                                        Player off = beardev.loadById(memberId);
                                         if (off != null) {
                                             Item it = ItemService.gI().createNewItem(ITEM_BOT_MI);
                                             it.quantity = 99;
                                             grantItemToPlayer(off, it, false);
                                         }
                                     }
-                                });
+                                }
                             } else {
                                 Item it = ItemService.gI().createNewItem(ITEM_BOT_MI);
                                 it.quantity = 99;
-                                grantItemToPlayer(playerSummonShenron, it, true);
+                                grantItemToPlayer(summoner, it, true);
                             }
                             break;
                         default:
@@ -281,7 +302,7 @@ public class SummonDragonNamek {
                 }
                 break;
         }
-        shenronLeave(this.playerSummonShenron, WISHED);
+        shenronLeave(summoner, WISHED);
     }
 
     public void showConfirmShenron(Player pl, int menu, byte select) {

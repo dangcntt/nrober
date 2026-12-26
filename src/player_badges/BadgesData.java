@@ -28,17 +28,41 @@ public class BadgesData {
     }
 
     public BadgesData(Player player, int id, int days) {
+        this(player, id, days, true);
+    }
+
+    public BadgesData(Player player, int id, int days, boolean autoEquip) {
         idBadGes = id;
         timeofUseBadges = System.currentTimeMillis() + days * 24 * 60 * 60 * 1000L;
-        if (player.dataBadges == null) {
-            player.dataBadges = new ArrayList<>();
-        } else {
-            for (BadgesData data2 : player.dataBadges) {
-                data2.isUse = false;
+        java.util.List<BadgesData> list = player.dataBadges;
+        if (list == null) {
+            synchronized (player) {
+                if (player.dataBadges == null) {
+                    player.dataBadges = new ArrayList<>();
+                }
+                list = player.dataBadges;
             }
         }
-        isUse = true;
-        player.dataBadges.add(this);
+        synchronized (list) {
+            if (autoEquip) {
+                for (BadgesData data2 : list) {
+                    if (data2 != null) {
+                        data2.isUse = false;
+                    }
+                }
+                isUse = true;
+            } else {
+                boolean hasActive = false;
+                for (BadgesData data2 : list) {
+                    if (data2 != null && data2.isUse) {
+                        hasActive = true;
+                        break;
+                    }
+                }
+                isUse = !hasActive;
+            }
+            list.add(this);
+        }
     }
 
     @Override

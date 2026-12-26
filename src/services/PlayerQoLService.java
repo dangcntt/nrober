@@ -4,6 +4,7 @@ import boss.Boss;
 import boss.Boss_Manager.BossManager;
 import consts.BossStatus;
 import consts.ConstPlayer;
+import event.EventManager;
 import item.Item;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,6 +17,8 @@ import player.SetClothes;
 import services_dungeon.ClanWarService;
 import services_dungeon.EndlessTowerService;
 import services_func.TransactionService;
+import task.SubTaskMain;
+import task.TaskMain;
 
 /**
  * Dịch vụ tiện ích chat QoL cho người chơi (100% tương thích client hiện tại).
@@ -69,6 +72,18 @@ public class PlayerQoLService {
             }
             case "unstuck", "ketmap", "kẹt map", "gohome" -> {
                 handleUnstuck(player);
+                yield true;
+            }
+            case "huongdan", "lotrinh", "lo trinh", "guide", "tanthu" -> {
+                handleHuongDan(player);
+                yield true;
+            }
+            case "dapdo", "phale", "cuonghoa", "giap6" -> {
+                handleDapDo(player);
+                yield true;
+            }
+            case "bongtai", "porata", "bt4" -> {
+                handleBongTai(player);
                 yield true;
             }
             case "helpme", "lenh" -> {
@@ -320,9 +335,238 @@ public class PlayerQoLService {
                 || mapId == 129;
     }
 
+    private void handleHuongDan(Player player) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("=== LỘ TRÌNH & HƯỚNG DẪN TÂN THỦ ===\n");
+
+        TaskMain tm = player.playerTask != null ? player.playerTask.taskMain : null;
+        if (tm != null) {
+            String taskName = (tm.name != null && !tm.name.isBlank()) ? tm.name : ("NV #" + tm.id);
+            sb.append("• NV hiện tại: #").append(tm.id).append(" — ").append(taskName).append('\n');
+            if (tm.subTasks != null && tm.index >= 0 && tm.index < tm.subTasks.size()) {
+                SubTaskMain stm = tm.subTasks.get(tm.index);
+                if (stm != null && stm.name != null && !stm.name.isBlank()) {
+                    sb.append("  ↳ Bước ").append(tm.index + 1).append('/').append(tm.subTasks.size())
+                            .append(": ").append(stm.name);
+                    if (stm.maxCount > 0) {
+                        sb.append(" (").append(stm.count).append('/').append(stm.maxCount).append(')');
+                    }
+                    sb.append('\n');
+                }
+            }
+        } else {
+            sb.append("• NV hiện tại: Chưa tải dữ liệu nhiệm vụ.\n");
+        }
+
+        sb.append("\n[5 chặng phát triển]\n")
+                .append("1. NV 0–12 (Tân thủ): Làm quen làng, đậu thần, bái sư Quy Lão/Guru/Vua Vegeta (mốc 600K SM).\n")
+                .append("2. NV 13–20 (Bang & Fide): Vào Bang (NV13) → Heo/Bulon → Kuku/MĐĐ/Rambo → Tiểu đội sát thủ (600M SM).\n")
+                .append("3. NV 21–28 (Tương Lai): Fide (2B SM) → Android/Cell → Siêu Bọ Hung → Mabư (10 con/mốc).\n")
+                .append("4. NV 29–35 (Endgame): Cold/Cooler (20B) → Black Goku (30B) → Broly/Baby/Ngục Tù → Dark King Fu (110B).\n")
+                .append("5. Sau NV ").append(EventManager.MAX_ACTIVE_MAIN_TASK)
+                .append(": Săn Boss TG/Super, Tháp Vô Tận, Set HD/SKH, Porata & Giáp 6.\n");
+
+        sb.append("\n[Mẹo nhanh]\n")
+                .append("• Ông Gohan (nhà TĐ): GiftCode, Hỗ trợ NV 18→19, Mở Thành Viên (từ NV 21 / Fide c3).\n")
+                .append("• Bò Mộng (map 47/84): 10 NV phụ/ngày (Dễ→Địa ngục 500K vàng + Bí ngô).\n")
+                .append("• Dr. Drief (map 153): 5 NV bang/ngày (+10–50 capsule bang).\n")
+                .append("• Tân Thủ 7 Ngày: Nhận đủ cả Điểm danh & Milestone D1–D7 (0 TV, đồ khóa).\n")
+                .append("\nXem tiếp: gõ 'dapdo' | 'bongtai' | 'checkset' | 'bosstime' | 'unstuck'.");
+
+        Service.gI().sendThongBaoOK(player, sb.toString());
+    }
+
+    private void handleDapDo(Player player) {
+        String up10State = EventManager.FEATURE_UPGRADE_PLUS_10 ? "ĐANG MỞ" : "TẠM ĐÓNG";
+        String dtsState = EventManager.FEATURE_DAI_THIEN_SU ? "ĐANG MỞ" : "TẠM ĐÓNG";
+        String pityState = EventManager.FEATURE_CRAFTING_2_0 ? "BẬT" : "TẮT";
+
+        String sb = "=== CẨM NANG ĐẬP ĐỒ & CƯỜNG HÓA ===\n"
+                + "• Pha Lê Hóa 1–9 sao (Bà Hạt Mít map 5):\n"
+                + "  Tỉ lệ: 50 / 20 / 10 / 5 / 1 / 0.7 / 0.5 / 0.1 / 0.1% (sao 0→8).\n"
+                + "  Vàng: 5M→300M | Ngọc: 1→9 | Ép sao: 10 ngọc/lỗ (100%).\n"
+                + "• Cường hóa lỗ 8–9:\n"
+                + "  1 Hematite (#1423) + 1 Dùi đục (#1438) + 500M vàng — 50% thật cả lỗ 8 & 9.\n"
+                + "• Nâng cấp +0→+10 (Hard Pity: " + pityState + " | +10: " + up10State + "):\n"
+                + "  Gốc: 80/50/20/10/7/5/3/2/1.5/1% (+2/+4/+6 không ĐBV rớt -1 cấp).\n"
+                + "  Hard Pity: +6→7: 45 | +7→8: 65 | +8→9: 90 (bắt buộc 1 ĐBV #987)\n"
+                + "  +9→10: 120 (5 Đá +10 #1960 + 2 ĐBV #987, 500M vàng).\n"
+                + "• SKH 5/5 & Chuyển Hóa:\n"
+                + "  25 Mảnh HD (#1909) → 1 Rương Chọn SKH (#1910); Pity 12% (soft 11, hard 15).\n"
+                + "  Chuyển hóa sang Thần Linh (≥+4): 2B vàng hoặc 5.000 ngọc (xóa SKH & opt 228).\n"
+                + "• Thiên Sứ / Đại Thiên Sứ (Whis | ĐTS: " + dtsState + "):\n"
+                + "  TS: 1 CT Vip + 999 Mảnh TS + Đá NC + Đá MM + 10M vàng (90%+).\n"
+                + "  ĐTS: 1 đồ TS + 999 Mảnh ĐTS (#1955–1959) + 10 TV (100%, +15% gốc, khóa).\n"
+                + "• Giáp Cấp 5 → Cấp 6 (Bulma TL):\n"
+                + "  3× Giáp C5 (#1869, +50%) + 10.000 ngọc → 50% lên Giáp C6 (#1904).\n"
+                + "  Cất túi: +60% SĐ | Mặc luyện: giảm 60% ST. Xịt mất cả 3 giáp + 10K ngọc!";
+
+        Service.gI().sendThongBaoOK(player, sb);
+    }
+
+    private void handleBongTai(Player player) {
+        int highestTier = 0;
+        String foundAt = "";
+        boolean has1 = false, has2 = false, has3 = false, has4 = false;
+
+        if (player.inventory != null) {
+            if (hasItemInList(player.inventory.itemsBody, 1930)) {
+                has4 = true;
+                highestTier = 4;
+                foundAt = "đang mặc";
+            } else if (hasItemInList(player.inventory.itemsBag, 1930)) {
+                has4 = true;
+                highestTier = 4;
+                foundAt = "trong túi";
+            }
+            if (hasItemInList(player.inventory.itemsBody, 1819)) {
+                has3 = true;
+                if (highestTier < 3) {
+                    highestTier = 3;
+                    foundAt = "đang mặc";
+                }
+            } else if (hasItemInList(player.inventory.itemsBag, 1819)) {
+                has3 = true;
+                if (highestTier < 3) {
+                    highestTier = 3;
+                    foundAt = "trong túi";
+                }
+            }
+            if (hasItemInList(player.inventory.itemsBody, 921)) {
+                has2 = true;
+                if (highestTier < 2) {
+                    highestTier = 2;
+                    foundAt = "đang mặc";
+                }
+            } else if (hasItemInList(player.inventory.itemsBag, 921)) {
+                has2 = true;
+                if (highestTier < 2) {
+                    highestTier = 2;
+                    foundAt = "trong túi";
+                }
+            }
+            if (hasItemInList(player.inventory.itemsBody, 454)) {
+                has1 = true;
+                if (highestTier < 1) {
+                    highestTier = 1;
+                    foundAt = "đang mặc";
+                }
+            } else if (hasItemInList(player.inventory.itemsBag, 454)) {
+                has1 = true;
+                if (highestTier < 1) {
+                    highestTier = 1;
+                    foundAt = "trong túi";
+                }
+            }
+        }
+
+        int m933 = getBagParamSafe(player, 31, 933);
+        int m1820 = getBagParamSafe(player, 31, 1820);
+        int m1931 = getBagParamSafe(player, 31, 1931);
+        int hon934 = getBagParamSafe(player, 31, 934);
+        int da935 = countBagItemSafe(player, 935);
+        int khoa1932 = countBagItemSafe(player, 1932);
+        String bt4State = EventManager.FEATURE_BT4 ? "ĐANG MỞ" : "TẠM ĐÓNG";
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("=== CẨM NANG BÔNG TAI PORATA ===\n");
+        if (highestTier == 0) {
+            sb.append("• Đang sở hữu: Chưa thấy BT1–BT4 trong túi/đang mặc.\n");
+        } else {
+            int highestId = switch (highestTier) {
+                case 4 -> 1930;
+                case 3 -> 1819;
+                case 2 -> 921;
+                default -> 454;
+            };
+            sb.append("• Cao nhất: BT").append(highestTier).append(" (#").append(highestId)
+                    .append(", ").append(foundAt).append(")\n");
+            List<String> owned = new ArrayList<>();
+            if (has1) owned.add("BT1");
+            if (has2) owned.add("BT2");
+            if (has3) owned.add("BT3");
+            if (has4) owned.add("BT4");
+            if (owned.size() > 1) {
+                sb.append("  (Đang giữ: ").append(String.join(", ", owned)).append(")\n");
+            }
+        }
+        sb.append("• Nguyên liệu túi: Hồn#934=").append(hon934)
+                .append(" | ĐáXL#935=").append(da935)
+                .append(" | Khóa#1932=").append(khoa1932).append('\n');
+
+        sb.append("\n[Bước tiếp theo]\n");
+        switch (highestTier) {
+            case 0 -> sb.append("→ Kiếm Bông tai Porata cấp 1 (#454) trước (cũng có bản 7 ngày ở Mốc D3 10M SM).\n");
+            case 1 -> sb.append("→ BT1→BT2: 9.999 Mảnh #933 (có ").append(m933)
+                    .append(") + 200M vàng + 1.000 ngọc | 50% (xịt -99 mảnh).\n");
+            case 2 -> sb.append("→ Mở CS BT2: 200 Hồn #934 + 1 Đá #935 + 1.000 ngọc | 45% (1 dòng 5–15%).\n")
+                    .append("→ BT2→BT3: 20.000 Mảnh #1820 (có ").append(m1820)
+                    .append(") + 200M vàng + 1.000 ngọc | 50% (xịt -200 mảnh).\n");
+            case 3 -> sb.append("→ Mở CS BT3: 99 Hồn #934 + 1 Đá #935 + 1.000 ngọc | 30% (2 dòng 5–15%).\n")
+                    .append("→ BT3→BT4 [").append(bt4State).append("]: 30.000 Mảnh #1931 (có ").append(m1931)
+                    .append(") + 500M vàng + 2.000 ngọc | 40% (xịt -300 mảnh).\n");
+            default -> sb.append("→ Đã đạt BT4! Mở/tẩy CS BT4 [").append(bt4State)
+                    .append("]: 99 Hồn #934 + 2 Đá #935 + 2.000 ngọc | 35%.\n")
+                    .append("  2–3 dòng 8–18% (có CM%, không trùng). Gắn thêm Khóa #1932: chỉ tiêu khi thành công & không tụt 3→2 dòng!\n");
+        }
+
+        sb.append("\n[Tóm tắt đầy đủ]\n")
+                .append("• BT1→BT2: 9.999 #933 + 200M + 1K ngọc (50%) | CS BT2: 200 Hồn + 1 Đá (45%)\n")
+                .append("• BT2→BT3: 20.000 #1820 + 200M + 1K ngọc (50%) | CS BT3: 99 Hồn + 1 Đá (30%)\n")
+                .append("• BT3→BT4 [").append(bt4State).append("]: 30.000 #1931 + 500M + 2K ngọc (40%)\n")
+                .append("• CS BT4: 99 Hồn + 2 Đá + 2K ngọc (35%, tùy chọn Khóa #1932)\n")
+                .append("• Hợp thể đệ: Uub/Beer/Jiren +35% | Black +25%.");
+
+        Service.gI().sendThongBaoOK(player, sb.toString());
+    }
+
+    private boolean hasItemInList(List<Item> items, int templateId) {
+        if (items == null) {
+            return false;
+        }
+        for (Item item : items) {
+            if (item != null && item.isNotNullItem() && item.template != null && item.template.id == templateId) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int getBagParamSafe(Player player, int optionId, int itemId) {
+        if (player.inventory == null || player.inventory.itemsBag == null) {
+            return 0;
+        }
+        for (Item it : player.inventory.itemsBag) {
+            if (it != null && it.isNotNullItem() && it.template != null && it.template.id == itemId && it.itemOptions != null) {
+                for (Item.ItemOption io : it.itemOptions) {
+                    if (io != null && io.optionTemplate != null && io.optionTemplate.id == optionId) {
+                        return io.param;
+                    }
+                }
+            }
+        }
+        return 0;
+    }
+
+    private int countBagItemSafe(Player player, int itemId) {
+        if (player.inventory == null || player.inventory.itemsBag == null) {
+            return 0;
+        }
+        int total = 0;
+        for (Item it : player.inventory.itemsBag) {
+            if (it != null && it.isNotNullItem() && it.template != null && it.template.id == itemId) {
+                total += Math.max(0, it.quantity);
+            }
+        }
+        return total;
+    }
+
     private void handleHelpMe(Player player) {
         Service.gI().sendThongBaoOK(player,
                 "=== LỆNH TIỆN ÍCH NGƯỜI CHƠI ===\n"
+                + "• huongdan (lotrinh, lo trinh, guide, tanthu): Lộ trình NV chính & mẹo tân thủ\n"
+                + "• dapdo (phale, cuonghoa, giap6): Cẩm nang PLH, lỗ 8–9, +10, SKH, TS/ĐTS, Giáp 6\n"
+                + "• bongtai (porata, bt4): Kiểm tra Porata & công thức lên BT2/BT3/BT4\n"
                 + "• checkset (set, skh, kích hoạt): Kiểm tra tiến độ Full Set / SKH & hào quang\n"
                 + "• bosstime (bosslist, sanboss): Xem Boss Thế Giới / Expansion đang sống\n"
                 + "• unstuck (ketmap, kẹt map, gohome): Thoát kẹt về làng (hồi chiêu 60s)\n"

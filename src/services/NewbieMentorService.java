@@ -242,6 +242,7 @@ public final class NewbieMentorService {
     // =========================================================================
 
     public boolean ensureProgress(Player player) {
+        checkPendingMentorBadge(player);
         if (!EventManager.FEATURE_NEWBIE_7DAY || !isValidRealPlayer(player)) {
             return false;
         }
@@ -1215,15 +1216,29 @@ public final class NewbieMentorService {
             if (mentor != null) {
                 grantBadgeIfMissing(mentor, BADGE_AN_SU_VU_TRU, 365);
             }
+            // If mentor is offline, checkPendingMentorBadge(player) grants BADGE_AN_SU_VU_TRU on next login.
         }
         return new ClaimResult(true, "Chúc mừng xuất sư! Quà đã gửi vào Hộp Thư Thưởng (huy hiệu #"
                 + BADGE_AN_SU_VU_TRU + " mở sau 3 đệ tử tốt nghiệp).");
     }
 
-    private void grantBadgeIfMissing(Player player, int badgeId, int days) {
-        if (player == null || badgeId <= 0 || days <= 0) {
+    public void checkPendingMentorBadge(Player player) {
+        if (!EventManager.FEATURE_MENTOR_SYSTEM || !isValidRealPlayer(player)) {
             return;
         }
+        int playerId = safePlayerId(player.id);
+        if (playerId <= 0 || hasBadge(player, BADGE_AN_SU_VU_TRU)) {
+            return;
+        }
+        if (countMentorGraduationsTotal(playerId) >= 3) {
+            if (grantBadgeIfMissing(player, BADGE_AN_SU_VU_TRU, 365)) {
+                services.Service.gI().sendThongBao(player,
+                        "Chúc mừng! Bạn đã nhận danh hiệu #" + BADGE_AN_SU_VU_TRU + " (Ân Sư Vũ Trụ)!");
+            }
+        }
+    }
+
+    private int resolveBadgeEffectId(int badgeId) {
         int targetEffectId = badgeId;
         if (Manager.BAGES_TEMPLATES != null) {
             for (BagesTemplate tpl : Manager.BAGES_TEMPLATES) {
@@ -1233,15 +1248,54 @@ public final class NewbieMentorService {
                 }
             }
         }
-        if (player.dataBadges == null) {
-            player.dataBadges = new ArrayList<>();
+        return targetEffectId;
+    }
+
+    private boolean hasBadge(Player player, int badgeId) {
+        if (player == null || badgeId <= 0) {
+            return false;
         }
-        for (BadgesData bd : player.dataBadges) {
-            if (bd != null && (bd.idBadGes == targetEffectId || bd.idBadGes == badgeId)) {
-                return;
+        int targetEffectId = resolveBadgeEffectId(badgeId);
+        List<BadgesData> list;
+        synchronized (player) {
+            list = player.dataBadges;
+        }
+        if (list == null) {
+            return false;
+        }
+        synchronized (list) {
+            for (BadgesData bd : list) {
+                if (bd != null && (bd.idBadGes == targetEffectId || bd.idBadGes == badgeId)) {
+                    return true;
+                }
             }
         }
-        new BadgesData(player, targetEffectId, days);
+        return false;
+    }
+
+    private boolean grantBadgeIfMissing(Player player, int badgeId, int days) {
+        if (player == null || badgeId <= 0 || days <= 0) {
+            return false;
+        }
+        int targetEffectId = resolveBadgeEffectId(badgeId);
+        List<BadgesData> list = player.dataBadges;
+        if (list == null) {
+            synchronized (player) {
+                if (player.dataBadges == null) {
+                    player.dataBadges = new ArrayList<>();
+                }
+                list = player.dataBadges;
+            }
+        }
+        synchronized (list) {
+            for (BadgesData bd : list) {
+                if (bd != null && (bd.idBadGes == targetEffectId || bd.idBadGes == badgeId)) {
+                    return false;
+                }
+            }
+            new BadgesData(player, targetEffectId, days, false);
+            return true;
+        }
     }
 
     private int countMentorGraduationsTotal(int mentorPid) {
