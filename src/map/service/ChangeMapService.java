@@ -4,6 +4,7 @@ import consts.ConstMap;
 import consts.ConstNpc;
 import consts.ConstPlayer;
 import consts.ConstTask;
+import event.EventManager;
 import map.Map;
 import services_dungeon.MajinBuuService;
 import map.WayPoint;
@@ -1099,6 +1100,26 @@ public class ChangeMapService {
                     if (TaskService.gI().getIdTask(player) < ConstTask.TASK_27_0) {
                         return null;
                     }
+                    break;
+                case 193:
+                case 197:
+                case 200:
+                    if (!EventManager.FEATURE_NEW_MAPS_193_200 || EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY) {
+                        if (player.session != null) {
+                            Service.gI().sendThongBao(player, "Bản đồ mới đang được Admin kiểm tra, sẽ mở sớm!");
+                        }
+                        return null;
+                    }
+                    break;
+                case 195:
+                case 196:
+                    if (!EventManager.FEATURE_MAPS_195_196 || EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY) {
+                        if (player.session != null) {
+                            Service.gI().sendThongBao(player, "Bản đồ mới đang được Admin kiểm tra, sẽ mở sớm!");
+                        }
+                        return null;
+                    }
+                    break;
             }
         }
         if (zoneJoin != null) {

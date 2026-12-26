@@ -1606,6 +1606,7 @@ public final class EventEngineV2 {
             case "FEATURE_NEW_MAPS_193_200": return EventManager.FEATURE_NEW_MAPS_193_200;
             case "FEATURE_MAP_197_OXY": return EventManager.FEATURE_MAP_197_OXY;
             case "FEATURE_MAPS_195_196": return EventManager.FEATURE_MAPS_195_196;
+            case "FEATURE_NEW_MAPS_ADMIN_ONLY": return EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY;
             case "FEATURE_BT4": return EventManager.FEATURE_BT4;
             case "FEATURE_DAI_THIEN_SU": return EventManager.FEATURE_DAI_THIEN_SU;
             case "FEATURE_BATTLE_PASS": return EventManager.FEATURE_BATTLE_PASS;

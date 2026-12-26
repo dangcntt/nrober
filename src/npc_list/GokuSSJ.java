@@ -26,11 +26,19 @@ public class GokuSSJ extends Npc {
                 case 0 -> {
                     java.util.List<String> opts = new java.util.ArrayList<>();
                     opts.add("Võ Đài\nSiêu Cấp");
-                    if (EventManager.FEATURE_NEW_MAPS_193_200) {
-                        opts.add("Vũ Trụ 6\n(Map 193)");
+                    boolean show193 = EventManager.FEATURE_NEW_MAPS_193_200
+                            && (!EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY || player.isAdmin());
+                    boolean show195 = EventManager.FEATURE_MAPS_195_196
+                            && (!EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY || player.isAdmin());
+                    if (show193) {
+                        opts.add(EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY
+                                ? "Vũ Trụ 6\n(Admin Test)"
+                                : "Vũ Trụ 6\n(Map 193)");
                     }
-                    if (EventManager.FEATURE_MAPS_195_196) {
-                        opts.add("Địa Ngục\n(Map 195)");
+                    if (show195) {
+                        opts.add(EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY
+                                ? "Địa Ngục\n(Admin Test)"
+                                : "Địa Ngục\n(Map 195)");
                     }
                     opts.add("Đóng");
                     this.createOtherMenu(player, ConstNpc.BASE_MENU,
@@ -67,7 +75,11 @@ public class GokuSSJ extends Npc {
                             ChangeMapService.gI().changeMapBySpaceShip(player, 145, -1, 400);
                             return;
                         }
-                        if (EventManager.FEATURE_NEW_MAPS_193_200 && select == idx++) {
+                        boolean show193 = EventManager.FEATURE_NEW_MAPS_193_200
+                                && (!EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY || player.isAdmin());
+                        boolean show195 = EventManager.FEATURE_MAPS_195_196
+                                && (!EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY || player.isAdmin());
+                        if (show193 && select == idx++) {
                             if (!player.isAdmin() && (player.nPoint == null || player.nPoint.power < 15_000_000_000L)) {
                                 Service.gI().sendThongBao(player, "Cần đạt ít nhất 15 Tỷ sức mạnh để tiến vào Lõi Hủy Diệt U6!");
                                 return;
@@ -75,7 +87,7 @@ public class GokuSSJ extends Npc {
                             ChangeMapService.gI().changeMapBySpaceShip(player, 193, -1, 160);
                             return;
                         }
-                        if (EventManager.FEATURE_MAPS_195_196 && select == idx) {
+                        if (show195 && select == idx) {
                             if (!player.isAdmin() && (player.nPoint == null || player.nPoint.power < 15_000_000_000L)) {
                                 Service.gI().sendThongBao(player, "Cần đạt ít nhất 15 Tỷ sức mạnh để tiến vào Địa Ngục Dung Nham!");
                                 return;

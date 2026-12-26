@@ -12453,6 +12453,50 @@ public final class RunCoreSelfTests {
                 && postsMasterSql.contains("ON DUPLICATE KEY UPDATE")
                 && postsMasterSql.contains("[item:1904]"),
                 "W46 forum_service.php, forum-epic.css, and scripts/posts_all_with_x4_icons.sql wire x4 inline icons end-to-end");
+
+        // Admin-only lock for new endgame maps 193, 195, 196, 197, 200
+        assertTrue(event.EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY,
+                "W46 EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY defaults to true");
+        String ee2Src = Files.readString(Path.of("src/event/EventEngineV2.java"), StandardCharsets.UTF_8);
+        String gokuSsjSrc = Files.readString(Path.of("src/npc_list/GokuSSJ.java"), StandardCharsets.UTF_8);
+        String whisSrc = Files.readString(Path.of("src/npc_list/Whis.java"), StandardCharsets.UTF_8);
+        String cmsSrc = Files.readString(Path.of("src/map/service/ChangeMapService.java"), StandardCharsets.UTF_8);
+        assertTrue(ee2Src.contains("\"FEATURE_NEW_MAPS_ADMIN_ONLY\"")
+                && gokuSsjSrc.contains("EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY")
+                && whisSrc.contains("EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY")
+                && cmsSrc.contains("EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY"),
+                "W46 EventEngineV2, GokuSSJ, Whis, and ChangeMapService enforce FEATURE_NEW_MAPS_ADMIN_ONLY");
+
+        boolean prevAdminOnly = event.EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY;
+        boolean prevMaps193 = event.EventManager.FEATURE_NEW_MAPS_193_200;
+        boolean prevMaps195 = event.EventManager.FEATURE_MAPS_195_196;
+        try {
+            event.EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY = true;
+            event.EventManager.FEATURE_NEW_MAPS_193_200 = true;
+            event.EventManager.FEATURE_MAPS_195_196 = true;
+            Player normalPl = newOfflinePlayer(9901L);
+            Player adminPl = newOfflinePlayer(9902L);
+            MySession adminSess = (MySession) getUnsafe().allocateInstance(MySession.class);
+            adminSess.isAdmin = true;
+            adminPl.session = adminSess;
+            for (int mapId : new int[]{193, 195, 196, 197, 200}) {
+                Zone z = newOfflineZone(mapId, 0, ConstMap.MAP_NORMAL);
+                assertEq(null, map.service.ChangeMapService.gI().checkMapCanJoin(normalPl, z),
+                        "W46 checkMapCanJoin blocks non-admin from map " + mapId + " while ADMIN_ONLY=true");
+                assertEq(z, map.service.ChangeMapService.gI().checkMapCanJoin(adminPl, z),
+                        "W46 checkMapCanJoin allows admin into map " + mapId + " while ADMIN_ONLY=true");
+            }
+            event.EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY = false;
+            for (int mapId : new int[]{193, 195, 196, 197, 200}) {
+                Zone z = newOfflineZone(mapId, 0, ConstMap.MAP_NORMAL);
+                assertEq(z, map.service.ChangeMapService.gI().checkMapCanJoin(normalPl, z),
+                        "W46 checkMapCanJoin allows non-admin into map " + mapId + " when ADMIN_ONLY=false");
+            }
+        } finally {
+            event.EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY = prevAdminOnly;
+            event.EventManager.FEATURE_NEW_MAPS_193_200 = prevMaps193;
+            event.EventManager.FEATURE_MAPS_195_196 = prevMaps195;
+        }
     }
 
     private static int countOccurrences(String haystack, String needle) {
