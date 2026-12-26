@@ -12568,6 +12568,25 @@ public final class RunCoreSelfTests {
         clearGuard.banIp("203.0.113.74", 10, "all-clear-test");
         assertEq(1, clearGuard.clearAllBans(), "W46 clearAllBans removes active ban entry");
         assertFalse(clearGuard.isBanned("203.0.113.74"), "W46 clearAllBans leaves IP unbanned");
+
+        // Admin command matcher accepts both spaced and attached-digit forms without hijacking normal chat
+        Method matchCmd = Class.forName("server.Command")
+                .getDeclaredMethod("matchesParameterizedCommand", String.class, String.class);
+        matchCmd.setAccessible(true);
+        assertTrue((boolean) matchCmd.invoke(null, "m", "m20"), "W46 Command matches m20");
+        assertTrue((boolean) matchCmd.invoke(null, "m", "m 20"), "W46 Command matches m 20");
+        assertTrue((boolean) matchCmd.invoke(null, "n", "n20"), "W46 Command matches n20");
+        assertTrue((boolean) matchCmd.invoke(null, "n", "n 20"), "W46 Command matches n 20");
+        assertTrue((boolean) matchCmd.invoke(null, "upp", "upp1000"), "W46 Command matches upp1000");
+        assertTrue((boolean) matchCmd.invoke(null, "up", "up1000"), "W46 Command matches up1000");
+        assertTrue((boolean) matchCmd.invoke(null, "hp", "hp500"), "W46 Command matches hp500");
+        assertTrue((boolean) matchCmd.invoke(null, "ki", "ki 500"), "W46 Command matches ki 500");
+        assertTrue((boolean) matchCmd.invoke(null, "dm", "dm-1"), "W46 Command matches dm-1");
+        assertFalse((boolean) matchCmd.invoke(null, "m", "mình"), "W46 Command does not hijack 'mình'");
+        assertFalse((boolean) matchCmd.invoke(null, "n", "này"), "W46 Command does not hijack 'này'");
+        assertFalse((boolean) matchCmd.invoke(null, "b", "bạn"), "W46 Command does not hijack 'bạn'");
+        assertFalse((boolean) matchCmd.invoke(null, "1", "100k"), "W46 Command does not hijack '100k'");
+        assertFalse((boolean) matchCmd.invoke(null, "2", "200m"), "W46 Command does not hijack '200m'");
     }
 
     private static int countOccurrences(String haystack, String needle) {

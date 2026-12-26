@@ -312,6 +312,28 @@ public class Command {
         }
     }
 
+    private static boolean acceptsAdjacentDigit(String key) {
+        return switch (key) {
+            case "m", "n", "dm", "hp", "ki", "up", "upp" -> true;
+            default -> false;
+        };
+    }
+
+    private static boolean matchesParameterizedCommand(String key, String text) {
+        if (key.endsWith(" ")) {
+            return text.startsWith(key);
+        }
+        if (text.equals(key)) {
+            return true;
+        }
+        if (text.length() > key.length() && text.startsWith(key)) {
+            char next = text.charAt(key.length());
+            return Character.isWhitespace(next)
+                    || (acceptsAdjacentDigit(key) && (Character.isDigit(next) || next == '-'));
+        }
+        return false;
+    }
+
     public boolean check(Player player, String text) {
         if (player.isAdmin()) {
             if (adminCommands.containsKey(text)) {
@@ -320,15 +342,7 @@ public class Command {
             }
 
             for (Map.Entry<String, BiConsumer<Player, String>> entry : parameterizedCommands.entrySet()) {
-                String key = entry.getKey();
-                boolean matches;
-                if (key.endsWith(" ")) {
-                    matches = text.startsWith(key);
-                } else {
-                    matches = text.equals(key)
-                            || (text.length() > key.length() && text.startsWith(key) && Character.isWhitespace(text.charAt(key.length())));
-                }
-                if (matches) {
+                if (matchesParameterizedCommand(entry.getKey(), text)) {
                     entry.getValue().accept(player, text);
                     return true;
                 }
