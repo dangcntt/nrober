@@ -2,6 +2,7 @@ package event;
 
 import consts.ConstFont;
 import item.Item;
+import java.util.List;
 import npc.Npc;
 import player.Player;
 import server.Manager;
@@ -149,10 +150,6 @@ public class XeNuocMia extends Npc {
                     && khucMia.quantity >= 50 && nuocDa.quantity >= 20
                     && player.inventory.gold >= 50_000_000) {
 
-                InventoryService.gI().subQuantityItemsBag(player, khucMia, 50);
-                InventoryService.gI().subQuantityItemsBag(player, nuocDa, 20);
-                player.inventory.gold -= 50_000_000;
-
                 short[] waterItems = {1614, 1615, 1616};
                 StringBuilder rewardMsg = new StringBuilder("Bạn đã nhận được:\n");
 
@@ -163,14 +160,29 @@ public class XeNuocMia extends Npc {
                     counts[randIndex]++;
                 }
 
+                List<Item> bagSnapshot = InventoryService.gI().copyItemsBag(player);
+                boolean allAdded = true;
                 for (int i = 0; i < waterItems.length; i++) {
                     if (counts[i] > 0) {
                         Item item = ItemService.gI().createNewItem(waterItems[i]);
                         item.quantity = counts[i];
-                        InventoryService.gI().addItemBag(player, item);
+                        if (!InventoryService.gI().addItemBag(player, item)) {
+                            allAdded = false;
+                            break;
+                        }
                         rewardMsg.append("- ").append(item.template.name).append(" x").append(counts[i]).append("\n");
                     }
                 }
+                if (!allAdded) {
+                    player.inventory.itemsBag.clear();
+                    player.inventory.itemsBag.addAll(bagSnapshot);
+                    Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống!");
+                    return;
+                }
+
+                InventoryService.gI().subQuantityItemsBag(player, khucMia, 50);
+                InventoryService.gI().subQuantityItemsBag(player, nuocDa, 20);
+                player.inventory.gold -= 50_000_000;
 
                 InventoryService.gI().sendItemBags(player);
                 Service.gI().sendMoney(player);

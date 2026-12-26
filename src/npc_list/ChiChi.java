@@ -58,28 +58,33 @@ public class ChiChi extends Npc {
             Service.gI().sendThongBao(player, "Sự kiện Hè & Thiếu Nhi hiện đang tạm đóng!");
             return;
         }
-        if (services.InventoryService.gI().getCountEmptyBag(player) < 1) {
-            Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
-            return;
-        }
-        item.Item khucMia = services.InventoryService.gI().findItemBag(player, 1612);
-        if (khucMia == null || khucMia.quantity < 10) {
-            Service.gI().sendThongBao(player, "Cần 10 Khúc mía để đổi Hộp quà thiếu nhi!");
-            return;
-        }
         long cost = 5_000_000L;
-        if (player.inventory.gold < cost) {
-            Service.gI().sendThongBao(player, "Cần 5.000.000 vàng để đổi Hộp quà thiếu nhi!");
-            return;
+        synchronized (player.inventory) {
+            if (services.InventoryService.gI().getCountEmptyBag(player) < 1) {
+                Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
+                return;
+            }
+            item.Item khucMia = services.InventoryService.gI().findItemBag(player, 1612);
+            if (khucMia == null || khucMia.quantity < 10) {
+                Service.gI().sendThongBao(player, "Cần 10 Khúc mía để đổi Hộp quà thiếu nhi!");
+                return;
+            }
+            if (player.inventory.gold < cost) {
+                Service.gI().sendThongBao(player, "Cần 5.000.000 vàng để đổi Hộp quà thiếu nhi!");
+                return;
+            }
+            item.Item box = services.ItemService.gI().createNewItem((short) 1608, 1);
+            if (!services.InventoryService.gI().addItemBag(player, box)) {
+                Service.gI().sendThongBao(player, "Hành trang đã đầy!");
+                return;
+            }
+            services.InventoryService.gI().subQuantityItemsBag(player, khucMia, 10);
+            player.inventory.gold -= cost;
+            player.point_sukien += 2;
+            server.Manager.isTopSukienChanged = true;
         }
-        services.InventoryService.gI().subQuantityItemsBag(player, khucMia, 10);
-        player.inventory.gold -= cost;
-        item.Item box = services.ItemService.gI().createNewItem((short) 1608, 1);
-        services.InventoryService.gI().addItemBag(player, box);
         services.InventoryService.gI().sendItemBags(player);
         Service.gI().sendMoney(player);
-        player.point_sukien += 2;
-        server.Manager.isTopSukienChanged = true;
         Service.gI().sendThongBao(player, "Nhận 1 Hộp quà thiếu nhi (+2 điểm Đua Top)!");
     }
 

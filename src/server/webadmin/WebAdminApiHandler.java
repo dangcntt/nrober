@@ -128,6 +128,18 @@ public final class WebAdminApiHandler {
         return true;
     }
 
+    private static Integer tryParsePositiveInt(String s) {
+        if (!isDigits(s)) {
+            return null;
+        }
+        try {
+            int val = Integer.parseInt(s);
+            return val > 0 ? val : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
     private static boolean isIntString(String s) {
         if (s == null || s.isEmpty()) {
             return false;
@@ -1473,7 +1485,11 @@ public final class WebAdminApiHandler {
                         String target = WebAdminCodec.getStr(in, "target", "").trim();
                         if (playerId <= 0 && playerName.isEmpty() && !target.isEmpty()) {
                             if (isDigits(target)) {
-                                playerId = Integer.parseInt(target);
+                                Integer parsedTarget = tryParsePositiveInt(target);
+                                if (parsedTarget == null) {
+                                    return err(422, "ID nhân vật không hợp lệ.");
+                                }
+                                playerId = parsedTarget;
                             } else {
                                 playerName = target;
                             }
@@ -1612,11 +1628,19 @@ public final class WebAdminApiHandler {
                         int pid;
                         String pname;
                         String rawBox;
-                        try (PreparedStatement ps = isDigits(target)
+                        boolean targetIsDigits = isDigits(target);
+                        Integer parsedTargetId = null;
+                        if (targetIsDigits) {
+                            parsedTargetId = tryParsePositiveInt(target);
+                            if (parsedTargetId == null) {
+                                return err(422, "ID nhân vật không hợp lệ.");
+                            }
+                        }
+                        try (PreparedStatement ps = targetIsDigits
                                 ? con.prepareStatement("SELECT id, name, " + whereCol + " FROM player WHERE id = ? OR name = ? LIMIT 1")
                                 : con.prepareStatement("SELECT id, name, " + whereCol + " FROM player WHERE name = ? LIMIT 1")) {
-                            if (isDigits(target)) {
-                                ps.setInt(1, Integer.parseInt(target));
+                            if (targetIsDigits) {
+                                ps.setInt(1, parsedTargetId);
                                 ps.setString(2, target);
                             } else {
                                 ps.setString(1, target);
@@ -1639,7 +1663,11 @@ public final class WebAdminApiHandler {
                                 liveItem.quantity = qty;
                                 liveItem.itemOptions.clear();
                                 for (int i = 0; i < options.size(); i++) {
-                                    JsonObject o = options.get(i).getAsJsonObject();
+                                    JsonElement el = options.get(i);
+                                    if (el == null || !el.isJsonObject()) {
+                                        continue;
+                                    }
+                                    JsonObject o = el.getAsJsonObject();
                                     int oid = WebAdminCodec.getInt(o, "id", -1);
                                     int prm = WebAdminCodec.getInt(o, "param", 0);
                                     if (oid >= 0) {

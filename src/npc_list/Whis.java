@@ -175,43 +175,49 @@ public class Whis extends Npc {
             return;
         }
         int idEffect = resolveBadgeNgucTuEffect();
-        if (player.dataBadges != null) {
-            for (BadgesData badge : player.dataBadges) {
-                if (badge.idBadGes == idEffect && badge.timeofUseBadges > System.currentTimeMillis()) {
-                    Service.gI().sendThongBao(player, "Bạn đã sở hữu danh hiệu Kẻ phá Ngục Tù rồi!");
-                    return;
+        boolean granted = false;
+        synchronized (player.inventory) {
+            if (player.dataBadges != null) {
+                for (BadgesData badge : player.dataBadges) {
+                    if (badge.idBadGes == idEffect && badge.timeofUseBadges > System.currentTimeMillis()) {
+                        Service.gI().sendThongBao(player, "Bạn đã sở hữu danh hiệu Kẻ phá Ngục Tù rồi!");
+                        return;
+                    }
                 }
             }
-        }
-        if (player.point_sukien2 < COST_POINT_NGUC_TU) {
-            Service.gI().sendThongBao(player, "Bạn cần ít nhất " + COST_POINT_NGUC_TU + " điểm Ngục Tù (hiện có: " + player.point_sukien2 + ")!");
-            return;
-        }
-        Item thoiVang = InventoryService.gI().findItemBag(player, 457);
-        if (thoiVang == null || thoiVang.quantity < COST_THOI_VANG_NGUC_TU) {
-            Service.gI().sendThongBao(player, "Bạn cần đủ " + COST_THOI_VANG_NGUC_TU + " Thỏi vàng!");
-            return;
-        }
-        player.point_sukien2 -= COST_POINT_NGUC_TU;
-        InventoryService.gI().subQuantityItemsBag(player, thoiVang, COST_THOI_VANG_NGUC_TU);
-        InventoryService.gI().sendItemBags(player);
+            if (player.point_sukien2 < COST_POINT_NGUC_TU) {
+                Service.gI().sendThongBao(player, "Bạn cần ít nhất " + COST_POINT_NGUC_TU + " điểm Ngục Tù (hiện có: " + player.point_sukien2 + ")!");
+                return;
+            }
+            Item thoiVang = InventoryService.gI().findItemBag(player, 457);
+            if (thoiVang == null || thoiVang.quantity < COST_THOI_VANG_NGUC_TU) {
+                Service.gI().sendThongBao(player, "Bạn cần đủ " + COST_THOI_VANG_NGUC_TU + " Thỏi vàng!");
+                return;
+            }
+            player.point_sukien2 -= COST_POINT_NGUC_TU;
+            InventoryService.gI().subQuantityItemsBag(player, thoiVang, COST_THOI_VANG_NGUC_TU);
 
-        BadgesData existing = null;
-        if (player.dataBadges != null) {
-            for (BadgesData badge : player.dataBadges) {
-                if (badge.idBadGes == idEffect) {
-                    existing = badge;
-                    break;
+            BadgesData existing = null;
+            if (player.dataBadges != null) {
+                for (BadgesData badge : player.dataBadges) {
+                    if (badge.idBadGes == idEffect) {
+                        existing = badge;
+                        break;
+                    }
                 }
             }
+            if (existing != null) {
+                existing.timeofUseBadges = System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000L;
+                BadgesService.turnOnBadges(player, idEffect);
+            } else {
+                new BadgesData(player, idEffect, 30);
+            }
+            granted = true;
         }
-        if (existing != null) {
-            existing.timeofUseBadges = System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000L;
-            BadgesService.turnOnBadges(player, idEffect);
-        } else {
-            new BadgesData(player, idEffect, 30);
+        if (granted) {
+            InventoryService.gI().sendItemBags(player);
+            Service.gI().sendThongBao(player, "Chúc mừng! Bạn đã nhận được danh hiệu Kẻ phá Ngục Tù (30 ngày)!");
         }
-        Service.gI().sendThongBao(player, "Chúc mừng! Bạn đã nhận được danh hiệu Kẻ phá Ngục Tù (30 ngày)!");
     }
 
     private int resolveBadgeNgucTuEffect() {
@@ -248,49 +254,61 @@ public class Whis extends Npc {
     }
 
     private void handleUnlockMasterLimit(Player player, byte requiredLimit, int requiredWhis, int maxWhis, String label) {
-        if (player.nPoint.limitPower < requiredLimit) {
-            Service.gI().sendThongBao(player, "Bạn cần mở giới hạn " + (requiredLimit == 10 ? "100 tỷ" : "110 tỷ") + " trước!");
-            return;
+        boolean unlocked = false;
+        synchronized (player.inventory) {
+            if (player.nPoint.limitPower < requiredLimit) {
+                Service.gI().sendThongBao(player, "Bạn cần mở giới hạn " + (requiredLimit == 10 ? "100 tỷ" : "110 tỷ") + " trước!");
+                return;
+            }
+            if (player.nPoint.limitPower > requiredLimit) {
+                Service.gI().sendThongBao(player, "Bạn đã mở giới hạn " + label + " rồi!");
+                return;
+            }
+            if (maxWhis < requiredWhis) {
+                Service.gI().sendThongBao(player, "Cần đạt thành tích Whis LV " + requiredWhis + " (hiện tại: LV " + maxWhis + ")!");
+                return;
+            }
+            if (player.inventory.gold < OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER) {
+                Service.gI().sendThongBao(player, "Bạn không đủ vàng để mở, còn thiếu "
+                        + Util.numberToMoney(OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER - player.inventory.gold) + " vàng");
+                return;
+            }
+            if (OpenPowerService.gI().openPowerSpeed(player)) {
+                player.inventory.gold -= OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER;
+                unlocked = true;
+            }
         }
-        if (player.nPoint.limitPower > requiredLimit) {
-            Service.gI().sendThongBao(player, "Bạn đã mở giới hạn " + label + " rồi!");
-            return;
-        }
-        if (maxWhis < requiredWhis) {
-            Service.gI().sendThongBao(player, "Cần đạt thành tích Whis LV " + requiredWhis + " (hiện tại: LV " + maxWhis + ")!");
-            return;
-        }
-        if (player.inventory.gold < OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER) {
-            Service.gI().sendThongBao(player, "Bạn không đủ vàng để mở, còn thiếu "
-                    + Util.numberToMoney(OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER - player.inventory.gold) + " vàng");
-            return;
-        }
-        if (OpenPowerService.gI().openPowerSpeed(player)) {
-            player.inventory.gold -= OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER;
+        if (unlocked) {
             Service.gI().sendMoney(player);
         }
     }
 
     private void handleUnlockPetLimit(Player player) {
-        if (player.pet == null) {
-            Service.gI().sendThongBao(player, "Bạn chưa có đệ tử!");
-            return;
+        boolean unlocked = false;
+        synchronized (player.inventory) {
+            if (player.pet == null) {
+                Service.gI().sendThongBao(player, "Bạn chưa có đệ tử!");
+                return;
+            }
+            if (player.pet.nPoint.limitPower < 10) {
+                Service.gI().sendThongBao(player, "Đệ tử cần đạt giới hạn 100 tỷ (mở tại Tổ sư Kaio) trước!");
+                return;
+            }
+            if (player.pet.nPoint.limitPower >= NPoint.MAX_LIMIT) {
+                Service.gI().sendThongBao(player, "Giới hạn sức mạnh của đệ tử đã đạt tối đa 120 tỷ!");
+                return;
+            }
+            if (player.inventory.gold < OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER) {
+                Service.gI().sendThongBao(player, "Bạn không đủ vàng để mở, còn thiếu "
+                        + Util.numberToMoney(OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER - player.inventory.gold) + " vàng");
+                return;
+            }
+            if (OpenPowerService.gI().openPowerSpeed(player.pet)) {
+                player.inventory.gold -= OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER;
+                unlocked = true;
+            }
         }
-        if (player.pet.nPoint.limitPower < 10) {
-            Service.gI().sendThongBao(player, "Đệ tử cần đạt giới hạn 100 tỷ (mở tại Tổ sư Kaio) trước!");
-            return;
-        }
-        if (player.pet.nPoint.limitPower >= NPoint.MAX_LIMIT) {
-            Service.gI().sendThongBao(player, "Giới hạn sức mạnh của đệ tử đã đạt tối đa 120 tỷ!");
-            return;
-        }
-        if (player.inventory.gold < OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER) {
-            Service.gI().sendThongBao(player, "Bạn không đủ vàng để mở, còn thiếu "
-                    + Util.numberToMoney(OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER - player.inventory.gold) + " vàng");
-            return;
-        }
-        if (OpenPowerService.gI().openPowerSpeed(player.pet)) {
-            player.inventory.gold -= OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER;
+        if (unlocked) {
             Service.gI().sendMoney(player);
         }
     }
@@ -357,95 +375,102 @@ public class Whis extends Npc {
             return;
         }
 
-        Item sach = InventoryService.gI().findItemBag(player, 1229);
-        if (sach == null) {
-            return;
-        }
-
-        if (player.inventory.gold < 10_000_000 || player.inventory.gem < 99 || player.nPoint.power < 60_000_000_000L) {
-            Service.gI().sendThongBao(player, "Bạn không đủ điều kiện học tuyệt kỹ!");
-            return;
-        }
-
-        int skillId = player.gender == 0 ? Skill.SUPER_KAME : (player.gender == 1 ? Skill.MA_PHONG_BA : Skill.LIEN_HOAN_CHUONG);
-        int iconSkill = player.gender == 0 ? 11162 : (player.gender == 1 ? 11194 : 11193);
-        Skill currentSkill = SkillUtil.getSkillbyId(player, skillId);
-
-        boolean isNewSkill = (currentSkill == null || currentSkill.point == 0);
-
-        if (isNewSkill) {
-            if (sach.quantity >= 9999) {
-                learnNewSkill(player, sach, skillId, iconSkill);
-            } else {
-                int missing = 9999 - sach.quantity;
-                Service.gI().sendThongBao(player, "Ngươi còn thiếu " + missing + " bí kíp nữa.\nHãy tìm đủ rồi đến gặp ta.");
+        synchronized (player.inventory) {
+            Item sach = InventoryService.gI().findItemBag(player, 1229);
+            if (sach == null) {
+                return;
             }
-        } else {
-            if (sach.quantity >= 999) {
-                if (currentSkill.currLevel < 1000) {
-                    npcChat(player, "Ngươi chưa luyện skill đến mức thành thạo. Luyện thêm đi.");
-                } else if (currentSkill.point >= 9) {
-                    npcChat(player, "Skill của ngươi đã đạt cấp tối đa.");
+
+            if (player.inventory.gold < 10_000_000 || player.inventory.gem < 99 || player.nPoint.power < 60_000_000_000L) {
+                Service.gI().sendThongBao(player, "Bạn không đủ điều kiện học tuyệt kỹ!");
+                return;
+            }
+
+            int skillId = player.gender == 0 ? Skill.SUPER_KAME : (player.gender == 1 ? Skill.MA_PHONG_BA : Skill.LIEN_HOAN_CHUONG);
+            int iconSkill = player.gender == 0 ? 11162 : (player.gender == 1 ? 11194 : 11193);
+            Skill currentSkill = SkillUtil.getSkillbyId(player, skillId);
+
+            boolean isNewSkill = (currentSkill == null || currentSkill.point == 0);
+
+            if (isNewSkill) {
+                if (sach.quantity >= 9999) {
+                    learnNewSkill(player, sach, skillId, iconSkill);
                 } else {
-                    upgradeSkill(player, sach, currentSkill);
+                    int missing = 9999 - sach.quantity;
+                    Service.gI().sendThongBao(player, "Ngươi còn thiếu " + missing + " bí kíp nữa.\nHãy tìm đủ rồi đến gặp ta.");
                 }
             } else {
-                int missing = 999 - sach.quantity;
-                Service.gI().sendThongBao(player, "Ngươi còn thiếu " + missing + " bí kíp nữa.\nHãy tìm đủ rồi đến gặp ta.");
+                if (sach.quantity >= 999) {
+                    if (currentSkill.currLevel < 1000) {
+                        npcChat(player, "Ngươi chưa luyện skill đến mức thành thạo. Luyện thêm đi.");
+                    } else if (currentSkill.point >= 9) {
+                        npcChat(player, "Skill của ngươi đã đạt cấp tối đa.");
+                    } else {
+                        upgradeSkill(player, sach, currentSkill);
+                    }
+                } else {
+                    int missing = 999 - sach.quantity;
+                    Service.gI().sendThongBao(player, "Ngươi còn thiếu " + missing + " bí kíp nữa.\nHãy tìm đủ rồi đến gặp ta.");
+                }
             }
         }
     }
 
     private void learnNewSkill(Player player, Item sach, int skillId, int iconSkill) {
+        boolean success = Util.isTrue(15, 15);
+        String message = success ? "Học skill thành công!" : "Tư chất kém!";
+        String npcMessage = success ? "Chúc mừng con nhé!" : "Con cần cố gắng thêm nhé!";
+        int usedBk = success ? 9999 : 99;
+        if (!success) {
+            iconSkill = 15313;
+        }
+
+        // Deduct cost BEFORE mutating skill or sending network effect so IOException cannot grant a free skill
+        InventoryService.gI().subQuantityItemsBag(player, sach, usedBk);
+        player.inventory.gold -= 10_000_000;
+        player.inventory.gem -= 99;
+
+        if (success) {
+            SkillService.gI().learSkillSpecial(player, (byte) skillId);
+        }
+
+        Service.gI().sendMoney(player);
+        InventoryService.gI().sendItemBags(player);
+
         try {
-            boolean success = Util.isTrue(15, 15);
-            String message = success ? "Học skill thành công!" : "Tư chất kém!";
-            String npcMessage = success ? "Chúc mừng con nhé!" : "Con cần cố gắng thêm nhé!";
-            int usedBk = success ? 9999 : 99;
-            if (success) {
-                SkillService.gI().learSkillSpecial(player, (byte) skillId);
-            } else {
-                iconSkill = 15313;
-            }
-
             sendLearnSkillEffect(player, iconSkill, usedBk);
-            npcChat(player, npcMessage);
-            Service.gI().sendThongBao(player, message);
-
-            InventoryService.gI().subQuantityItemsBag(player, sach, usedBk);
-            player.inventory.gold -= 10_000_000;
-            player.inventory.gem -= 99;
-            Service.gI().sendMoney(player);
-            InventoryService.gI().sendItemBags(player);
-
         } catch (IOException e) {
             e.printStackTrace();
         }
+        npcChat(player, npcMessage);
+        Service.gI().sendThongBao(player, message);
     }
 
     private void upgradeSkill(Player player, Item sach, Skill currentSkill) {
+        boolean success = Util.isTrue(1, 30);
+        String message = success ? "Nâng skill thành công!" : "Tư chất kém!";
+        String npcMessage = success ? "Chúc mừng con nhé!" : "Con cần cố gắng thêm nhé!";
+        int usedBk = success ? 999 : 99;
+
+        // Deduct cost BEFORE mutating skill or sending network effect so IOException cannot grant a free upgrade
+        InventoryService.gI().subQuantityItemsBag(player, sach, usedBk);
+        player.inventory.gold -= 10_000_000;
+        player.inventory.gem -= 99;
+
+        if (success) {
+            currentSkill.point++;
+        }
+
+        Service.gI().sendMoney(player);
+        InventoryService.gI().sendItemBags(player);
+
         try {
-            boolean success = Util.isTrue(1, 30);
-            String message = success ? "Nâng skill thành công!" : "Tư chất kém!";
-            String npcMessage = success ? "Chúc mừng con nhé!" : "Con cần cố gắng thêm nhé!";
-            int usedBk = success ? 999 : 99;
-            if (success) {
-                currentSkill.point++;
-            }
-
             sendLearnSkillEffect(player, 15313, usedBk);
-            npcChat(player, npcMessage);
-            Service.gI().sendThongBao(player, message);
-
-            InventoryService.gI().subQuantityItemsBag(player, sach, usedBk);
-            player.inventory.gold -= 10_000_000;
-            player.inventory.gem -= 99;
-            Service.gI().sendMoney(player);
-            InventoryService.gI().sendItemBags(player);
-
         } catch (IOException e) {
             e.printStackTrace();
         }
+        npcChat(player, npcMessage);
+        Service.gI().sendThongBao(player, message);
     }
 
     private void sendLearnSkillEffect(Player player, int iconSkill, int usedBk) throws IOException {

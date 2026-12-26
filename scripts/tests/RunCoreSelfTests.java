@@ -150,6 +150,7 @@ public final class RunCoreSelfTests {
         runSuite("21. Wave 16 Polish (Consign, GiftCode, ThrowBody, TuSat & PHP)", RunCoreSelfTests::testWave16PolishAndPhpDeepCheck);
         runSuite("22. Wave 17 Dungeons, SuperRankDAO & Wave 16 Polish", RunCoreSelfTests::testWave17DungeonsSuperRankAndPolish);
         runSuite("23. Wave 19 Final Boss, Arena, BadgesTask & Late-Join Aura Regressions", RunCoreSelfTests::testWave19BossArenaBadgesAndAura);
+        runSuite("24. Wave 21 Whis/ChiChi/BaHatMit/EventEngineV2/XeNuocMia/WebAdminApiHandler", RunCoreSelfTests::testWave21WhisChiChiBaHatMitEventEngineXeNuocMiaWebAdmin);
 
         System.out.println("======================================================");
         System.out.printf("RESULT: PASS=%d FAIL=%d%n", passed, failed);
@@ -5043,5 +5044,470 @@ public final class RunCoreSelfTests {
             return "unclosed opening '" + stack.peek() + "' (remaining=" + stack.size() + ")";
         }
         return null;
+    }
+
+    private static String extractJavaBlock(String src, String marker) {
+        int start = src.indexOf(marker);
+        if (start < 0) {
+            return null;
+        }
+        int open = src.indexOf('{', start);
+        if (open < 0) {
+            return null;
+        }
+        int depth = 0;
+        int n = src.length();
+        for (int i = open; i < n; i++) {
+            char c = src.charAt(i);
+            if (c == '/' && i + 1 < n && src.charAt(i + 1) == '/') {
+                int nl = src.indexOf('\n', i + 2);
+                if (nl < 0) break;
+                i = nl;
+                continue;
+            }
+            if (c == '/' && i + 1 < n && src.charAt(i + 1) == '*') {
+                int end = src.indexOf("*/", i + 2);
+                if (end < 0) break;
+                i = end + 1;
+                continue;
+            }
+            if (c == '"' || c == '\'') {
+                char q = c;
+                i++;
+                while (i < n) {
+                    char sc = src.charAt(i);
+                    if (sc == '\\') {
+                        i += 2;
+                        continue;
+                    }
+                    if (sc == q) {
+                        break;
+                    }
+                    i++;
+                }
+                continue;
+            }
+            if (c == '{') {
+                depth++;
+            } else if (c == '}') {
+                depth--;
+                if (depth == 0) {
+                    return src.substring(open, i + 1);
+                }
+            }
+        }
+        return null;
+    }
+
+    private static void testWave21WhisChiChiBaHatMitEventEngineXeNuocMiaWebAdmin() throws Exception {
+        // --- 1. Whis.java ---
+        String whisSrc = Files.readString(Path.of("src/npc_list/Whis.java"), StandardCharsets.UTF_8);
+
+        String whisHocBody = extractJavaBlock(whisSrc, "private void handleHocTuyetKy(Player player, int select)");
+        assertTrue(whisHocBody != null, "Whis.handleHocTuyetKy block extracted");
+        assertTrue(whisHocBody.contains("synchronized (player.inventory)"),
+                "Whis.handleHocTuyetKy uses synchronized (player.inventory)");
+        int whisHocSync = whisHocBody.indexOf("synchronized (player.inventory)");
+        int whisHocFind = whisHocBody.indexOf("findItemBag(player, 1229)");
+        int whisHocLearn = whisHocBody.indexOf("learnNewSkill(");
+        int whisHocUpgrade = whisHocBody.indexOf("upgradeSkill(");
+        assertTrue(whisHocSync >= 0 && whisHocFind > whisHocSync && whisHocLearn > whisHocSync && whisHocUpgrade > whisHocSync,
+                "Whis.handleHocTuyetKy holds player.inventory lock across find/learn/upgrade");
+
+        String whisLearnBody = extractJavaBlock(whisSrc, "private void learnNewSkill(Player player, Item sach, int skillId, int iconSkill)");
+        assertTrue(whisLearnBody != null, "Whis.learnNewSkill block extracted");
+        int lSub = whisLearnBody.indexOf("subQuantityItemsBag(player, sach, usedBk)");
+        int lGold = whisLearnBody.indexOf("player.inventory.gold -= 10_000_000;");
+        int lGem = whisLearnBody.indexOf("player.inventory.gem -= 99;");
+        int lMutate = whisLearnBody.indexOf("SkillService.gI().learSkillSpecial(");
+        int lEffect = whisLearnBody.indexOf("sendLearnSkillEffect(");
+        int lTry = whisLearnBody.lastIndexOf("try {", lEffect);
+        int lCatch = whisLearnBody.indexOf("catch (IOException", lEffect);
+        assertTrue(lSub >= 0 && lGold > lSub && lGem > lGold,
+                "Whis.learnNewSkill deducts 1229, gold, and gems");
+        assertTrue(lMutate > lGem && lEffect > lMutate,
+                "Whis.learnNewSkill deducts cost BEFORE learSkillSpecial and sendLearnSkillEffect");
+        assertTrue(lTry >= 0 && lTry < lEffect && lCatch > lEffect,
+                "Whis.learnNewSkill wraps sendLearnSkillEffect in its own try/catch (IOException)");
+
+        String whisUpBody = extractJavaBlock(whisSrc, "private void upgradeSkill(Player player, Item sach, Skill currentSkill)");
+        assertTrue(whisUpBody != null, "Whis.upgradeSkill block extracted");
+        int uSub = whisUpBody.indexOf("subQuantityItemsBag(player, sach, usedBk)");
+        int uGold = whisUpBody.indexOf("player.inventory.gold -= 10_000_000;");
+        int uGem = whisUpBody.indexOf("player.inventory.gem -= 99;");
+        int uMutate = whisUpBody.indexOf("currentSkill.point++;");
+        int uEffect = whisUpBody.indexOf("sendLearnSkillEffect(");
+        int uTry = whisUpBody.lastIndexOf("try {", uEffect);
+        int uCatch = whisUpBody.indexOf("catch (IOException", uEffect);
+        assertTrue(uSub >= 0 && uGold > uSub && uGem > uGold,
+                "Whis.upgradeSkill deducts 1229, gold, and gems");
+        assertTrue(uMutate > uGem && uEffect > uMutate,
+                "Whis.upgradeSkill deducts cost BEFORE currentSkill.point++ and sendLearnSkillEffect");
+        assertTrue(uTry >= 0 && uTry < uEffect && uCatch > uEffect,
+                "Whis.upgradeSkill wraps sendLearnSkillEffect in its own try/catch (IOException)");
+
+        String whisBadgeBody = extractJavaBlock(whisSrc, "private void handleBadgeNgucTu(Player player, int select)");
+        assertTrue(whisBadgeBody != null && whisBadgeBody.contains("synchronized (player.inventory)"),
+                "Whis.handleBadgeNgucTu locks player.inventory");
+        int wbSync = whisBadgeBody.indexOf("synchronized (player.inventory)");
+        int wbDeduct = whisBadgeBody.indexOf("player.point_sukien2 -= COST_POINT_NGUC_TU;");
+        int wbSubTv = whisBadgeBody.indexOf("subQuantityItemsBag(player, thoiVang, COST_THOI_VANG_NGUC_TU)");
+        int wbSend = whisBadgeBody.indexOf("sendItemBags(player)");
+        assertTrue(wbSync >= 0 && wbDeduct > wbSync && wbSubTv > wbSync && wbSend > wbSubTv,
+                "Whis.handleBadgeNgucTu locks check+deduct and sends bag after lock");
+
+        String whisMasterBody = extractJavaBlock(whisSrc, "private void handleUnlockMasterLimit(Player player, byte requiredLimit, int requiredWhis, int maxWhis, String label)");
+        assertTrue(whisMasterBody != null && whisMasterBody.contains("synchronized (player.inventory)"),
+                "Whis.handleUnlockMasterLimit locks player.inventory");
+        String whisMasterSync = extractJavaBlock(whisMasterBody, "synchronized (player.inventory)");
+        assertTrue(whisMasterSync != null
+                && whisMasterSync.contains("player.inventory.gold < OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER")
+                && whisMasterSync.contains("player.inventory.gold -= OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER;"),
+                "Whis.handleUnlockMasterLimit checks and deducts gold inside player.inventory lock");
+
+        String whisPetBody = extractJavaBlock(whisSrc, "private void handleUnlockPetLimit(Player player)");
+        assertTrue(whisPetBody != null && whisPetBody.contains("synchronized (player.inventory)"),
+                "Whis.handleUnlockPetLimit locks player.inventory");
+        String whisPetSync = extractJavaBlock(whisPetBody, "synchronized (player.inventory)");
+        assertTrue(whisPetSync != null
+                && whisPetSync.contains("if (player.pet == null)")
+                && whisPetSync.contains("player.inventory.gold -= OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER;"),
+                "Whis.handleUnlockPetLimit checks pet and deducts gold inside player.inventory lock");
+
+        // Runtime guard tests for Whis
+        npc_list.Whis whisNpc = (npc_list.Whis) getUnsafe().allocateInstance(npc_list.Whis.class);
+        Method mWhisBadge = npc_list.Whis.class.getDeclaredMethod("handleBadgeNgucTu", Player.class, int.class);
+        mWhisBadge.setAccessible(true);
+        Method mWhisMaster = npc_list.Whis.class.getDeclaredMethod("handleUnlockMasterLimit", Player.class, byte.class, int.class, int.class, String.class);
+        mWhisMaster.setAccessible(true);
+        Method mWhisPet = npc_list.Whis.class.getDeclaredMethod("handleUnlockPetLimit", Player.class);
+        mWhisPet.setAccessible(true);
+        Method mWhisHoc = npc_list.Whis.class.getDeclaredMethod("handleHocTuyetKy", Player.class, int.class);
+        mWhisHoc.setAccessible(true);
+
+        Player wp = newOfflinePlayer(24001L);
+        wp.inventory.itemsBag = new ArrayList<>();
+        Item wTv = makeItemWithId(457);
+        wTv.quantity = 15;
+        wp.inventory.itemsBag.add(wTv);
+        wp.point_sukien2 = 15;
+        wp.dataBadges = new ArrayList<>();
+        mWhisBadge.invoke(whisNpc, wp, 1); // select != 0
+        assertEq(15, wp.point_sukien2, "Whis.handleBadgeNgucTu select!=0 leaves point_sukien2 untouched");
+        assertEq(15, wTv.quantity, "Whis.handleBadgeNgucTu select!=0 leaves 457 untouched");
+
+        wp.point_sukien2 = 9;
+        mWhisBadge.invoke(whisNpc, wp, 0); // insufficient point_sukien2
+        assertEq(9, wp.point_sukien2, "Whis.handleBadgeNgucTu low points leaves point_sukien2 untouched");
+        assertEq(15, wTv.quantity, "Whis.handleBadgeNgucTu low points leaves 457 untouched");
+
+        wp.point_sukien2 = 15;
+        wTv.quantity = 9;
+        mWhisBadge.invoke(whisNpc, wp, 0); // insufficient 457
+        assertEq(15, wp.point_sukien2, "Whis.handleBadgeNgucTu low 457 leaves point_sukien2 untouched");
+        assertEq(9, wTv.quantity, "Whis.handleBadgeNgucTu low 457 leaves 457 untouched");
+
+        wp.nPoint = new NPoint(wp);
+        wp.nPoint.limitPower = 10;
+        wp.inventory.gold = 100L;
+        mWhisMaster.invoke(whisNpc, wp, (byte) 10, 20, 25, "110 tỷ");
+        assertEq(100L, wp.inventory.gold, "Whis.handleUnlockMasterLimit low gold leaves gold untouched");
+        assertEq((byte) 10, wp.nPoint.limitPower, "Whis.handleUnlockMasterLimit low gold leaves limitPower untouched");
+
+        wp.pet = null;
+        wp.inventory.gold = 99_000_000L;
+        mWhisPet.invoke(whisNpc, wp);
+        assertEq(99_000_000L, wp.inventory.gold, "Whis.handleUnlockPetLimit null pet leaves gold untouched");
+
+        Pet wpPet = new Pet(wp);
+        wpPet.nPoint = new NPoint(wpPet);
+        wpPet.nPoint.limitPower = 9;
+        wp.pet = wpPet;
+        mWhisPet.invoke(whisNpc, wp);
+        assertEq(99_000_000L, wp.inventory.gold, "Whis.handleUnlockPetLimit pet limit<10 leaves gold untouched");
+
+        Item wSach = makeItemWithId(1229);
+        wSach.quantity = 9998;
+        wp.inventory.itemsBag.add(wSach);
+        wp.inventory.gold = 20_000_000L;
+        wp.inventory.gem = 150;
+        wp.nPoint.power = 60_000_000_000L;
+        wp.gender = 0;
+        wp.playerSkill = new PlayerSkill(wp);
+        wp.playerSkill.skills = new ArrayList<>();
+        // select != 0 guard
+        mWhisHoc.invoke(whisNpc, wp, 1);
+        assertEq(9998, wSach.quantity, "Whis.handleHocTuyetKy select!=0 leaves 1229 untouched");
+        assertEq(20_000_000L, wp.inventory.gold, "Whis.handleHocTuyetKy select!=0 leaves gold untouched");
+        assertEq(150, wp.inventory.gem, "Whis.handleHocTuyetKy select!=0 leaves gem untouched");
+        // insufficient gold guard (avoids SkillUtil.<clinit> reading empty Manager.NCLASS offline)
+        wp.inventory.gold = 9_999_999L;
+        mWhisHoc.invoke(whisNpc, wp, 0);
+        assertEq(9998, wSach.quantity, "Whis.handleHocTuyetKy low gold leaves 1229 untouched");
+        assertEq(9_999_999L, wp.inventory.gold, "Whis.handleHocTuyetKy low gold leaves gold untouched");
+        assertEq(150, wp.inventory.gem, "Whis.handleHocTuyetKy low gold leaves gem untouched");
+        // insufficient gem guard
+        wp.inventory.gold = 20_000_000L;
+        wp.inventory.gem = 98;
+        mWhisHoc.invoke(whisNpc, wp, 0);
+        assertEq(9998, wSach.quantity, "Whis.handleHocTuyetKy low gem leaves 1229 untouched");
+        assertEq(20_000_000L, wp.inventory.gold, "Whis.handleHocTuyetKy low gem leaves gold untouched");
+        assertEq(98, wp.inventory.gem, "Whis.handleHocTuyetKy low gem leaves gem untouched");
+
+        // --- 2. ChiChi.java ---
+        String chichiSrc = Files.readString(Path.of("src/npc_list/ChiChi.java"), StandardCharsets.UTF_8);
+        String chichiBody = extractJavaBlock(chichiSrc, "private void exchangeSummerBox(Player player)");
+        assertTrue(chichiBody != null, "ChiChi.exchangeSummerBox block extracted");
+        assertTrue(chichiBody.contains("synchronized (player.inventory)"),
+                "ChiChi.exchangeSummerBox locks player.inventory");
+        String chichiSync = extractJavaBlock(chichiBody, "synchronized (player.inventory)");
+        assertTrue(chichiSync != null, "ChiChi.exchangeSummerBox synchronized block extracted");
+        int ccEmpty = chichiSync.indexOf("getCountEmptyBag(player) < 1");
+        int ccAdd = chichiSync.indexOf("!services.InventoryService.gI().addItemBag(player, box)");
+        int ccSub = chichiSync.indexOf("subQuantityItemsBag(player, khucMia, 10)");
+        int ccGold = chichiSync.indexOf("player.inventory.gold -= cost;");
+        int ccPts = chichiSync.indexOf("player.point_sukien += 2;");
+        assertTrue(ccEmpty >= 0 && ccAdd > ccEmpty,
+                "ChiChi.exchangeSummerBox checks empty slot before addItemBag");
+        assertTrue(ccAdd >= 0 && ccSub > ccAdd && ccGold > ccAdd && ccPts > ccAdd,
+                "ChiChi.exchangeSummerBox checks addItemBag(player, box) returns true BEFORE deducting 1612/gold/points");
+        assertTrue(chichiSync.substring(ccAdd, Math.min(chichiSync.length(), ccAdd + 180)).contains("return;"),
+                "ChiChi.exchangeSummerBox returns early when addItemBag returns false");
+
+        // Runtime tests for ChiChi.exchangeSummerBox
+        npc_list.ChiChi chichiNpc = (npc_list.ChiChi) getUnsafe().allocateInstance(npc_list.ChiChi.class);
+        Method mExchangeSummer = npc_list.ChiChi.class.getDeclaredMethod("exchangeSummerBox", Player.class);
+        mExchangeSummer.setAccessible(true);
+        boolean savedSummerEvent = event.EventManager.SUMMER_EVENT;
+        boolean savedTopSukien = Manager.isTopSukienChanged;
+        try {
+            event.EventManager.SUMMER_EVENT = true;
+            Manager.isTopSukienChanged = false;
+
+            // Full bag (0 empty slots)
+            Player cpFull = newOfflinePlayer(24002L);
+            cpFull.inventory.itemsBag = new ArrayList<>();
+            Item cpMiaFull = makeItemWithId(1612);
+            cpMiaFull.quantity = 10;
+            cpFull.inventory.itemsBag.add(cpMiaFull); // 1/1 slot occupied -> full
+            cpFull.inventory.gold = 10_000_000L;
+            cpFull.point_sukien = 5;
+            mExchangeSummer.invoke(chichiNpc, cpFull);
+            assertEq(10_000_000L, cpFull.inventory.gold, "ChiChi.exchangeSummerBox full bag leaves gold untouched");
+            assertEq(10, cpMiaFull.quantity, "ChiChi.exchangeSummerBox full bag leaves 1612 untouched");
+            assertEq(5, cpFull.point_sukien, "ChiChi.exchangeSummerBox full bag leaves point_sukien untouched");
+            assertFalse(Manager.isTopSukienChanged, "ChiChi.exchangeSummerBox full bag does not mark top changed");
+
+            // Insufficient 1612 (qty 9 with 1 empty slot)
+            Player cpLowMia = newOfflinePlayer(24003L);
+            cpLowMia.inventory.itemsBag = new ArrayList<>();
+            Item cpMia9 = makeItemWithId(1612);
+            cpMia9.quantity = 9;
+            cpLowMia.inventory.itemsBag.add(cpMia9);
+            cpLowMia.inventory.itemsBag.add(new Item()); // 1 empty slot
+            cpLowMia.inventory.gold = 10_000_000L;
+            cpLowMia.point_sukien = 5;
+            mExchangeSummer.invoke(chichiNpc, cpLowMia);
+            assertEq(10_000_000L, cpLowMia.inventory.gold, "ChiChi.exchangeSummerBox low 1612 leaves gold untouched");
+            assertEq(9, cpMia9.quantity, "ChiChi.exchangeSummerBox low 1612 leaves qty untouched");
+            assertEq(5, cpLowMia.point_sukien, "ChiChi.exchangeSummerBox low 1612 leaves point_sukien untouched");
+
+            // Insufficient gold (1 empty slot + 10x 1612)
+            Player cpLowGold = newOfflinePlayer(24004L);
+            cpLowGold.inventory.itemsBag = new ArrayList<>();
+            Item cpMia10 = makeItemWithId(1612);
+            cpMia10.quantity = 10;
+            cpLowGold.inventory.itemsBag.add(cpMia10);
+            cpLowGold.inventory.itemsBag.add(new Item());
+            cpLowGold.inventory.gold = 4_999_999L;
+            cpLowGold.point_sukien = 5;
+            mExchangeSummer.invoke(chichiNpc, cpLowGold);
+            assertEq(4_999_999L, cpLowGold.inventory.gold, "ChiChi.exchangeSummerBox low gold leaves gold untouched");
+            assertEq(10, cpMia10.quantity, "ChiChi.exchangeSummerBox low gold leaves 1612 untouched");
+            assertEq(5, cpLowGold.point_sukien, "ChiChi.exchangeSummerBox low gold leaves point_sukien untouched");
+
+            // Closed event
+            event.EventManager.SUMMER_EVENT = false;
+            cpLowGold.inventory.gold = 10_000_000L;
+            mExchangeSummer.invoke(chichiNpc, cpLowGold);
+            assertEq(10_000_000L, cpLowGold.inventory.gold, "ChiChi.exchangeSummerBox event closed leaves gold untouched");
+            assertEq(10, cpMia10.quantity, "ChiChi.exchangeSummerBox event closed leaves 1612 untouched");
+        } finally {
+            event.EventManager.SUMMER_EVENT = savedSummerEvent;
+            Manager.isTopSukienChanged = savedTopSukien;
+        }
+
+        // --- 3. BaHatMit.java ---
+        String bhmSrc = Files.readString(Path.of("src/npc_list/BaHatMit.java"), StandardCharsets.UTF_8);
+        String bhmBetBody = extractJavaBlock(bhmSrc, "else if (player.idMark.getIndexMenu() == ConstNpc.DAT_CUOC_HAT_MIT)");
+        assertTrue(bhmBetBody != null, "BaHatMit DAT_CUOC_HAT_MIT block extracted");
+        assertTrue(bhmBetBody.contains("vdst != null && !vdst.endChallenge && vdst.getPlayer() != null && !vdst.getPlayer().equals(player)"),
+                "BaHatMit DAT_CUOC_HAT_MIT guards vdst != null && !vdst.endChallenge && self-bet");
+        String bhmBetSync = extractJavaBlock(bhmBetBody, "synchronized (player.inventory)");
+        assertTrue(bhmBetSync != null
+                && bhmBetSync.contains("if (player.inventory.gold >= 1_000_000)")
+                && bhmBetSync.contains("player.inventory.gold -= 1_000_000;")
+                && bhmBetSync.indexOf("if (player.inventory.gold >= 1_000_000)") < bhmBetSync.indexOf("player.inventory.gold -= 1_000_000;"),
+                "BaHatMit DAT_CUOC_HAT_MIT locks player.inventory and checks gold before deducting");
+
+        String bhmEvolveBody = extractJavaBlock(bhmSrc, "private void handleTienHoaDeBlack(Player player, int select)");
+        assertTrue(bhmEvolveBody != null, "BaHatMit.handleTienHoaDeBlack block extracted");
+        String bhmEvolveSync = extractJavaBlock(bhmEvolveBody, "synchronized (player.inventory)");
+        assertTrue(bhmEvolveSync != null, "BaHatMit.handleTienHoaDeBlack locks player.inventory");
+        int bhmPetCheck = bhmEvolveSync.indexOf("if (player.pet == null || player.pet.typePet != 1)");
+        int bhmDtlScan = bhmEvolveSync.indexOf("item.isDTL()");
+        int bhm457Scan = bhmEvolveSync.indexOf("findItemBag(player, 457)");
+        int bhmChange = bhmEvolveSync.indexOf("changeBlackPet(player, select, 50_000_000_000L)");
+        assertTrue(bhmPetCheck >= 0 && bhmDtlScan > bhmPetCheck && bhm457Scan > bhmPetCheck && bhmChange > bhm457Scan,
+                "BaHatMit.handleTienHoaDeBlack re-checks player.pet != null && typePet == 1 inside lock before scan/deduct/changeBlackPet");
+
+        // Runtime guard tests for BaHatMit.handleTienHoaDeBlack
+        npc_list.BaHatMit bhmNpc = (npc_list.BaHatMit) getUnsafe().allocateInstance(npc_list.BaHatMit.class);
+        Method mBhmEvolve = npc_list.BaHatMit.class.getDeclaredMethod("handleTienHoaDeBlack", Player.class, int.class);
+        mBhmEvolve.setAccessible(true);
+        Player bp = newOfflinePlayer(24005L);
+        bp.inventory.itemsBag = new ArrayList<>();
+        Item bpTv = makeItemWithId(457);
+        bpTv.quantity = 10;
+        bp.inventory.itemsBag.add(bpTv);
+        bp.pet = null;
+        mBhmEvolve.invoke(bhmNpc, bp, 0);
+        assertEq(10, bpTv.quantity, "BaHatMit.handleTienHoaDeBlack null pet leaves 457 untouched");
+
+        Pet bpWrongPet = new Pet(bp);
+        bpWrongPet.typePet = 0;
+        bp.pet = bpWrongPet;
+        mBhmEvolve.invoke(bhmNpc, bp, 0);
+        assertEq(10, bpTv.quantity, "BaHatMit.handleTienHoaDeBlack typePet!=1 leaves 457 untouched");
+
+        bpWrongPet.typePet = 1;
+        mBhmEvolve.invoke(bhmNpc, bp, 3);
+        assertEq(10, bpTv.quantity, "BaHatMit.handleTienHoaDeBlack invalid select leaves 457 untouched");
+
+        // --- 4. EventEngineV2.java ---
+        String ev2Src = Files.readString(Path.of("src/event/EventEngineV2.java"), StandardCharsets.UTF_8);
+        String ev2ClaimBody = extractJavaBlock(ev2Src, "public static boolean claimMilestoneToInbox(RewardMilestone milestone, int playerId, int accountId)");
+        assertTrue(ev2ClaimBody != null, "EventEngineV2.claimMilestoneToInbox block extracted");
+        int evPrecheck = ev2ClaimBody.indexOf("SELECT 1 FROM event_milestone_claims WHERE inbox_ref_key = ? LIMIT 1");
+        int evItemEnqueue = ev2ClaimBody.indexOf("RewardInboxDAO.enqueueReward(accountId, playerId, \"EVENT\", rowRef,");
+        int evCurrCheck = ev2ClaimBody.indexOf("boolean hasCurrency = milestone.rewardGold > 0L || milestone.rewardGem > 0 || milestone.rewardRuby > 0;");
+        int evCurrEnqueue = ev2ClaimBody.indexOf("RewardInboxDAO.enqueueReward(accountId, playerId, \"EVENT\", truncate(refKey, 96),");
+        int evEnqGuard = ev2ClaimBody.indexOf("if (!enqueuedAny)");
+        int evInsert = ev2ClaimBody.indexOf("INSERT INTO event_milestone_claims");
+        assertTrue(evPrecheck >= 0 && evItemEnqueue > evPrecheck,
+                "EventEngineV2.claimMilestoneToInbox pre-checks event_milestone_claims before enqueuing");
+        assertTrue(evItemEnqueue >= 0 && evCurrCheck > evItemEnqueue && evCurrEnqueue > evCurrCheck,
+                "EventEngineV2.claimMilestoneToInbox attaches rewardGold/Gem/Ruby via dedicated refKey (no i == 0 drop)");
+        assertTrue(evEnqGuard > evCurrEnqueue && evInsert > evEnqGuard,
+                "EventEngineV2.claimMilestoneToInbox enqueues inbox rows and checks enqueuedAny BEFORE inserting claim");
+        assertFalse(ev2ClaimBody.contains("i == 0"),
+                "EventEngineV2.claimMilestoneToInbox no longer gates currency on i == 0");
+        assertTrue(ev2ClaimBody.contains("if (el == null || !el.isJsonObject())"),
+                "EventEngineV2.claimMilestoneToInbox guards el.isJsonObject() before getAsJsonObject()");
+
+        // Runtime guard tests for EventEngineV2.claimMilestoneToInbox (no DB hit)
+        boolean savedEv2Flag = event.EventManager.FEATURE_EVENT_ENGINE_V2;
+        try {
+            event.EventManager.FEATURE_EVENT_ENGINE_V2 = true;
+            assertFalse(event.EventEngineV2.claimMilestoneToInbox(null, 1, 1),
+                    "EventEngineV2.claimMilestoneToInbox null milestone -> false");
+            event.EventEngineV2.RewardMilestone dummyMs = (event.EventEngineV2.RewardMilestone) getUnsafe()
+                    .allocateInstance(event.EventEngineV2.RewardMilestone.class);
+            assertFalse(event.EventEngineV2.claimMilestoneToInbox(dummyMs, 0, 1),
+                    "EventEngineV2.claimMilestoneToInbox playerId<=0 -> false");
+            assertFalse(event.EventEngineV2.claimMilestoneToInbox(dummyMs, 1, 0),
+                    "EventEngineV2.claimMilestoneToInbox accountId<=0 -> false");
+            event.EventManager.FEATURE_EVENT_ENGINE_V2 = false;
+            assertFalse(event.EventEngineV2.claimMilestoneToInbox(dummyMs, 1, 1),
+                    "EventEngineV2.claimMilestoneToInbox feature disabled -> false");
+        } finally {
+            event.EventManager.FEATURE_EVENT_ENGINE_V2 = savedEv2Flag;
+        }
+
+        // --- 5. XeNuocMia.java ---
+        String xnmSrc = Files.readString(Path.of("src/event/XeNuocMia.java"), StandardCharsets.UTF_8);
+        String xnmBody = extractJavaBlock(xnmSrc, "private void MuaNuocMiaX10(Player player)");
+        assertTrue(xnmBody != null, "XeNuocMia.MuaNuocMiaX10 block extracted");
+        String xnmSync = extractJavaBlock(xnmBody, "synchronized (player.inventory)");
+        assertTrue(xnmSync != null, "XeNuocMia.MuaNuocMiaX10 locks player.inventory");
+        int xEmpty = xnmSync.indexOf("getCountEmptyBag(player) < 3");
+        int xSnap = xnmSync.indexOf("List<Item> bagSnapshot = InventoryService.gI().copyItemsBag(player);");
+        int xAdd = xnmSync.indexOf("!InventoryService.gI().addItemBag(player, item)");
+        int xRestore = xnmSync.indexOf("player.inventory.itemsBag.addAll(bagSnapshot);");
+        int xSubMia = xnmSync.indexOf("subQuantityItemsBag(player, khucMia, 50)");
+        int xSubDa = xnmSync.indexOf("subQuantityItemsBag(player, nuocDa, 20)");
+        int xGold = xnmSync.indexOf("player.inventory.gold -= 50_000_000;");
+        assertTrue(xEmpty >= 0 && xSnap > xEmpty && xAdd > xSnap && xRestore > xAdd,
+                "XeNuocMia.MuaNuocMiaX10 checks 3 empty slots, snapshots bag via copyItemsBag, and restores on addItemBag failure");
+        assertTrue(xSubMia > xRestore && xSubDa > xSubMia && xGold > xSubDa,
+                "XeNuocMia.MuaNuocMiaX10 restores snapshot and returns BEFORE deducting 50x mía / 20x đá / 50M gold");
+        String xnmRollbackBlock = extractJavaBlock(xnmSync, "if (!allAdded)");
+        assertTrue(xnmRollbackBlock != null
+                && xnmRollbackBlock.contains("player.inventory.itemsBag.clear();")
+                && xnmRollbackBlock.contains("player.inventory.itemsBag.addAll(bagSnapshot);")
+                && xnmRollbackBlock.contains("return;"),
+                "XeNuocMia.MuaNuocMiaX10 clears, restores bag snapshot, and returns early when !allAdded");
+
+        // Runtime full-bag guard test + copyItemsBag snapshot independence check
+        event.XeNuocMia xnmNpc = (event.XeNuocMia) getUnsafe().allocateInstance(event.XeNuocMia.class);
+        Method mMuaX10 = event.XeNuocMia.class.getDeclaredMethod("MuaNuocMiaX10", Player.class);
+        mMuaX10.setAccessible(true);
+        Player xp = newOfflinePlayer(24006L);
+        xp.inventory.itemsBag = new ArrayList<>();
+        Item xMia = makeItemWithId(1612);
+        xMia.quantity = 50;
+        Item xDa = makeItemWithId(1613);
+        xDa.quantity = 20;
+        xp.inventory.itemsBag.add(xMia);
+        xp.inventory.itemsBag.add(xDa);
+        xp.inventory.itemsBag.add(new Item()); // only 1 empty slot (< 3)
+        xp.inventory.itemsBag.add(new Item()); // only 2 empty slots (< 3)
+        xp.inventory.gold = 100_000_000L;
+        xp.point_sukien = 0;
+        xp.point_sukien1 = 0;
+        mMuaX10.invoke(xnmNpc, xp);
+        assertEq(50, xMia.quantity, "XeNuocMia.MuaNuocMiaX10 <3 empty slots leaves 50x mía untouched");
+        assertEq(20, xDa.quantity, "XeNuocMia.MuaNuocMiaX10 <3 empty slots leaves 20x đá untouched");
+        assertEq(100_000_000L, xp.inventory.gold, "XeNuocMia.MuaNuocMiaX10 <3 empty slots leaves gold untouched");
+        assertEq(0, xp.point_sukien, "XeNuocMia.MuaNuocMiaX10 <3 empty slots leaves point_sukien untouched");
+        assertEq(0, xp.point_sukien1, "XeNuocMia.MuaNuocMiaX10 <3 empty slots leaves point_sukien1 untouched");
+
+        List<Item> snap = InventoryService.gI().copyItemsBag(xp);
+        xp.inventory.itemsBag.get(0).quantity = 1;
+        xp.inventory.itemsBag.add(makeItemWithId(1614));
+        xp.inventory.itemsBag.clear();
+        xp.inventory.itemsBag.addAll(snap);
+        assertEq(4, xp.inventory.itemsBag.size(), "copyItemsBag snapshot restores exact bag size");
+        assertEq(50, xp.inventory.itemsBag.get(0).quantity, "copyItemsBag snapshot restores exact item quantity");
+
+        // --- 6. WebAdminApiHandler.java ---
+        Method mTryParse = server.webadmin.WebAdminApiHandler.class.getDeclaredMethod("tryParsePositiveInt", String.class);
+        mTryParse.setAccessible(true);
+        assertEq(Integer.valueOf(123), mTryParse.invoke(null, "123"), "tryParsePositiveInt(\"123\") -> 123");
+        assertEq(Integer.valueOf(1), mTryParse.invoke(null, "1"), "tryParsePositiveInt(\"1\") -> 1");
+        assertEq(Integer.valueOf(Integer.MAX_VALUE), mTryParse.invoke(null, "2147483647"), "tryParsePositiveInt(MAX_VALUE) -> MAX_VALUE");
+        assertEq(null, mTryParse.invoke(null, "2147483648"), "tryParsePositiveInt(MAX_VALUE+1) -> null");
+        assertEq(null, mTryParse.invoke(null, "0"), "tryParsePositiveInt(\"0\") -> null");
+        assertEq(null, mTryParse.invoke(null, "-5"), "tryParsePositiveInt(\"-5\") -> null");
+        assertEq(null, mTryParse.invoke(null, "999999999999"), "tryParsePositiveInt(\"999999999999\") -> null");
+        assertEq(null, mTryParse.invoke(null, "abc"), "tryParsePositiveInt(\"abc\") -> null");
+        assertEq(null, mTryParse.invoke(null, ""), "tryParsePositiveInt(\"\") -> null");
+        assertEq(null, mTryParse.invoke(null, " 123 "), "tryParsePositiveInt(\" 123 \") -> null");
+        assertEq(null, mTryParse.invoke(null, new Object[]{null}), "tryParsePositiveInt(null) -> null");
+
+        String waSrc = Files.readString(Path.of("src/server/webadmin/WebAdminApiHandler.java"), StandardCharsets.UTF_8);
+        String waAuraBlock = extractJavaBlock(waSrc, "case \"player_set_aura\":");
+        assertTrue(waAuraBlock != null && waAuraBlock.contains("tryParsePositiveInt(target)")
+                && waAuraBlock.contains("return err(422,"),
+                "WebAdminApiHandler player_set_aura uses tryParsePositiveInt(target) -> 422");
+
+        String waBuffBlock = extractJavaBlock(waSrc, "case \"player_buff_item\":");
+        assertTrue(waBuffBlock != null && waBuffBlock.contains("tryParsePositiveInt(target)")
+                && waBuffBlock.contains("return err(422,"),
+                "WebAdminApiHandler player_buff_item uses tryParsePositiveInt(target) -> 422");
+        int waOptGuard = waBuffBlock.indexOf("if (el == null || !el.isJsonObject())");
+        int waOptGet = waBuffBlock.indexOf("el.getAsJsonObject()");
+        assertTrue(waOptGuard >= 0 && waOptGet > waOptGuard,
+                "WebAdminApiHandler player_buff_item guards el.isJsonObject() before el.getAsJsonObject()");
     }
 }

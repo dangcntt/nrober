@@ -1,12 +1,12 @@
-# Engineering Audit & Changelog Report — 2026-12-26 (Waves 1–19)
+# Engineering Audit & Changelog Report — 2026-12-26 (Waves 1–21)
 
-Complete engineering summary of all **25 commits** across **`main`** (**17 commits**, `dc7bc20dd..468a4d6dc`) and **`web`** (**8 commits**, `88a686e..d180419`), covering the 3-layer wingless aura overhaul, Santa wardrobe, dynamic combat/boss auras (including late-joiner sync), `/hao-quang.php` showcase + Home/Guide CTAs + 320px mobile fix, full P0/P1/P2 security, concurrency, economy, arena, boss & dungeon hardening across Waves 1–19, **2,465-assertion** regression self-tests (Suites 1–23), and deploy gates.
+Complete engineering summary of all **27 commits** across **`main`** (**19 commits**, `dc7bc20dd..HEAD`) and **`web`** (**8 commits**, `88a686e..d180419`), covering the 3-layer wingless aura overhaul, Santa wardrobe, dynamic combat/boss auras (including late-joiner sync), `/hao-quang.php` showcase + Home/Guide CTAs + 320px mobile fix, full P0/P1/P2 security, concurrency, economy, event, arena, boss & dungeon hardening across Waves 1–21, **2,564-assertion** regression self-tests (Suites 1–24), and deploy gates.
 
 ---
 
-## 1. Complete Commit Inventory — Waves 1–19 (`main` & `web`)
+## 1. Complete Commit Inventory — Waves 1–21 (`main` & `web`)
 
-### `main` Repo (`dc7bc20dd` → `468a4d6dc`, 17 commits)
+### `main` Repo (`dc7bc20dd` → `HEAD`, 19 commits)
 
 | Wave / Scope | Commit | Diff Stat | Summary |
 |---|---|---:|---|
@@ -27,6 +27,8 @@ Complete engineering summary of all **25 commits** across **`main`** (**17 commi
 | Wave 17 (Dungeons/BBW/SR/PS1) | `0acb57e79` | 29 files (`+1582/-311`) | `fix(wave17): harden dungeons/BlackBallWar/SuperRankDAO/ps1 + sec-review-w16 polish + Suites 20-21 (2147 pass)` |
 | Wave 18 (Misc/Docs/Suite 22) | `a99a59210` | 7 files (`+650/-124`) | `chore(wave18): ServerManager manual ClanWar guard, root secret scan, portable aura gen, docs sync & Suite 22 (2331 pass)` |
 | Wave 19 (Boss/Arena/Aura Sync) | `468a4d6dc` | 12 files (`+140/-36`) | `fix(wave19): DeathOrAlive bet dupe, boss 3-layer aura sync to late joiners, WMAT leak, GoldenFrieza/SieuBoHung daemons & BadgesTask` |
+| Wave 20 (Suite 23 & Report Sync) | `01f3c8560` | 3 files (`+445/-14`) | `test(docs): Wave 20 — Suite 23 (2465 pass) & final Waves 1-19 report sync` |
+| Wave 21 (NPC/Event/Admin & Suite 24) | *(this commit)* | 9 files | `fix(wave21): harden Whis/ChiChi/BaHatMit/EventEngineV2/XeNuocMia/WebAdminApiHandler + Suite 24 (2564 pass)` |
 
 ### `web` Repo (`88a686e` → `d180419`, 8 commits)
 
@@ -63,11 +65,11 @@ Complete engineering summary of all **25 commits** across **`main`** (**17 commi
 
 ---
 
-## 3. Latest QA Verification Snapshot (Wave 19 Green Baseline)
+## 3. Latest QA Verification Snapshot (Wave 21 Final Green Baseline)
 
-Verified after `468a4d6dc` (`main`) & `d180419` (`web`) + Suite 23:
+Verified after Wave 21 (`main`) & `d180419` (`web`) + Suite 24:
 - **Java Compile (JDK 21 `-encoding UTF-8 -source 17 -target 17`):** `EXIT=0`, **`errors=0`**, **`warnings=0`** (**640 files**).
-- **`RunCoreSelfTests`:** **`RESULT: PASS=2465 FAIL=0`** (Suites 1–23 ALL PASS: `115/301/33/27/12/81/22/24/40/6/36/20/38/40/143/89/432/154/86/322/126/184/134`).
+- **`RunCoreSelfTests`:** **`RESULT: PASS=2564 FAIL=0`** (Suites 1–24 ALL PASS: `115/301/33/27/12/81/22/24/40/6/36/20/38/40/143/89/432/154/86/322/126/184/134/99`).
 - **`python scripts/pre_deploy_gate.py`:** **`FAIL=0 WARN=2 EXIT=0`** (`utf8_no_bom` 795/795, `java_delimiters` 640/640, `node_syntax` 13/13 JS, `php_static_brackets` 38/38 PHP, `aura_effects_integrity` 30/30 `DataEffect_285..314` + **120/120** `ImgEffect` PNGs `x1–x4` with `global_edge_max == 0`, **150/150** SHA-256 `New/` parity, `tile_map_parity` 185/185, `hardcoded_secrets` 9 WARN hits across 697 files incl. root deploy configs).
 - **`python scripts/verify_sql_dump_health.py`:** **`FAIL=0 WARN=2 EXIT=0`** (`scripts_sql_health` 33/33, `draft_sql_health` 6/6, 0 errors/warnings).
 

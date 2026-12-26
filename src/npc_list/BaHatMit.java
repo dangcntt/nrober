@@ -289,31 +289,31 @@ public class BaHatMit extends Npc {
                         }
                     } else if (player.idMark.getIndexMenu() == ConstNpc.DAT_CUOC_HAT_MIT) {
                         DeathOrAliveArena vdst = player.zone != null ? DeathOrAliveArenaManager.gI().getVDST(player.zone) : null;
-                        if (vdst != null) {
-                            switch (select) {
-                                case 0 -> {
+                        if (vdst != null && !vdst.endChallenge && vdst.getPlayer() != null && !vdst.getPlayer().equals(player)) {
+                            if (select == 0 || select == 1) {
+                                boolean betSuccess = false;
+                                long missingGold = 0L;
+                                synchronized (player.inventory) {
                                     if (player.inventory.gold >= 1_000_000) {
-                                        vdst.setCuocPlayer(vdst.getCuocPlayer() + 1);
+                                        if (select == 0) {
+                                            vdst.setCuocPlayer(vdst.getCuocPlayer() + 1);
+                                            player.binhChonPlayer++;
+                                        } else {
+                                            vdst.setCuocBaHatMit(vdst.getCuocBaHatMit() + 1);
+                                            player.binhChonHatMit++;
+                                        }
                                         vdst.addBinhChon(player);
-                                        player.binhChonPlayer++;
                                         player.zoneBinhChon = player.zone;
                                         player.inventory.gold -= 1_000_000;
-                                        Service.gI().sendMoney(player);
+                                        betSuccess = true;
                                     } else {
-                                        Service.gI().sendThongBao(player, "Bạn không đủ vàng, còn thiếu " + Util.numberToMoney(1_000_000 - player.inventory.gold) + " vàng nữa");
+                                        missingGold = 1_000_000 - player.inventory.gold;
                                     }
                                 }
-                                case 1 -> {
-                                    if (player.inventory.gold >= 1_000_000) {
-                                        vdst.setCuocBaHatMit(vdst.getCuocBaHatMit() + 1);
-                                        vdst.addBinhChon(player);
-                                        player.binhChonHatMit++;
-                                        player.zoneBinhChon = player.zone;
-                                        player.inventory.gold -= 1_000_000;
-                                        Service.gI().sendMoney(player);
-                                    } else {
-                                        Service.gI().sendThongBao(player, "Bạn không đủ vàng, còn thiếu " + Util.numberToMoney(1_000_000 - player.inventory.gold) + " vàng nữa");
-                                    }
+                                if (betSuccess) {
+                                    Service.gI().sendMoney(player);
+                                } else {
+                                    Service.gI().sendThongBao(player, "Bạn không đủ vàng, còn thiếu " + Util.numberToMoney(missingGold) + " vàng nữa");
                                 }
                             }
                         }
@@ -522,51 +522,57 @@ public class BaHatMit extends Npc {
         if (select < 0 || select > 2) {
             return;
         }
-        if (player.pet == null || player.pet.typePet != 1) {
-            Service.gI().sendThongBao(player, "Bạn cần có Đệ tử Mabư để tiến hóa!");
-            return;
-        }
-        if (player.pet.nPoint.power < 70_000_000_000L) {
-            Service.gI().sendThongBao(player, "Đệ tử Mabư phải đạt ít nhất 70 tỷ sức mạnh!");
-            return;
-        }
-        if (player.pet.inventory != null && player.pet.inventory.itemsBody != null) {
-            for (Item item : player.pet.inventory.itemsBody) {
-                if (item != null && item.isNotNullItem()) {
-                    Service.gI().sendThongBao(player, "Vui lòng tháo hết trang bị của đệ tử trước!");
-                    return;
+        boolean evolved = false;
+        synchronized (player.inventory) {
+            if (player.pet == null || player.pet.typePet != 1) {
+                Service.gI().sendThongBao(player, "Bạn cần có Đệ tử Mabư để tiến hóa!");
+                return;
+            }
+            if (player.pet.nPoint.power < 70_000_000_000L) {
+                Service.gI().sendThongBao(player, "Đệ tử Mabư phải đạt ít nhất 70 tỷ sức mạnh!");
+                return;
+            }
+            if (player.pet.inventory != null && player.pet.inventory.itemsBody != null) {
+                for (Item item : player.pet.inventory.itemsBody) {
+                    if (item != null && item.isNotNullItem()) {
+                        Service.gI().sendThongBao(player, "Vui lòng tháo hết trang bị của đệ tử trước!");
+                        return;
+                    }
                 }
             }
-        }
-        List<Item> tlItems = new ArrayList<>();
-        int countTL = 0;
-        for (Item item : player.inventory.itemsBag) {
-            if (item != null && item.isNotNullItem() && item.isDTL()) {
-                tlItems.add(item);
-                countTL += item.quantity;
+            List<Item> tlItems = new ArrayList<>();
+            int countTL = 0;
+            for (Item item : player.inventory.itemsBag) {
+                if (item != null && item.isNotNullItem() && item.isDTL()) {
+                    tlItems.add(item);
+                    countTL += item.quantity;
+                }
             }
-        }
-        if (countTL < 5) {
-            Service.gI().sendThongBao(player, "Bạn cần có ít nhất 5 trang bị Thần Linh trong hành trang!");
-            return;
-        }
-        Item thoiVang = InventoryService.gI().findItemBag(player, 457);
-        if (thoiVang == null || !thoiVang.isNotNullItem() || thoiVang.quantity < 10) {
-            Service.gI().sendThongBao(player, "Bạn cần có ít nhất 10 Thỏi vàng trong hành trang!");
-            return;
-        }
-        int remainingTL = 5;
-        for (Item item : tlItems) {
-            if (remainingTL <= 0) {
-                break;
+            if (countTL < 5) {
+                Service.gI().sendThongBao(player, "Bạn cần có ít nhất 5 trang bị Thần Linh trong hành trang!");
+                return;
             }
-            int take = Math.min(item.quantity, remainingTL);
-            InventoryService.gI().subQuantityItemsBag(player, item, take);
-            remainingTL -= take;
+            Item thoiVang = InventoryService.gI().findItemBag(player, 457);
+            if (thoiVang == null || !thoiVang.isNotNullItem() || thoiVang.quantity < 10) {
+                Service.gI().sendThongBao(player, "Bạn cần có ít nhất 10 Thỏi vàng trong hành trang!");
+                return;
+            }
+            int remainingTL = 5;
+            for (Item item : tlItems) {
+                if (remainingTL <= 0) {
+                    break;
+                }
+                int take = Math.min(item.quantity, remainingTL);
+                InventoryService.gI().subQuantityItemsBag(player, item, take);
+                remainingTL -= take;
+            }
+            InventoryService.gI().subQuantityItemsBag(player, thoiVang, 10);
+            PetService.gI().changeBlackPet(player, select, 50_000_000_000L);
+            evolved = true;
         }
-        InventoryService.gI().subQuantityItemsBag(player, thoiVang, 10);
-        InventoryService.gI().sendItemBags(player);
-        PetService.gI().changeBlackPet(player, select, 50_000_000_000L);
-        Service.gI().sendThongBao(player, "Chúc mừng! Đệ Mabư đã tiến hóa thành Đệ Black Goku (50 tỷ sức mạnh)!");
+        if (evolved) {
+            InventoryService.gI().sendItemBags(player);
+            Service.gI().sendThongBao(player, "Chúc mừng! Đệ Mabư đã tiến hóa thành Đệ Black Goku (50 tỷ sức mạnh)!");
+        }
     }
 }
