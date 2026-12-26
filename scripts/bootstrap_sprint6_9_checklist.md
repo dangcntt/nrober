@@ -112,16 +112,45 @@ Write-Host "Sprint #2 SQL sync complete!" -ForegroundColor Green
   - `guide_dungeons_pvp_pet.png`
   - `guide_newbie_roadmap.png`
   - `guide_porata_bt1_bt4.png`
-- **6-tab `web/cong-cu.php`** (with `hashchange` deep-linking): `#dap-do`, `#porata`, `#tra-cuu`, `#giap-tap-luyen`, `#skh-aura`, `#chuyen-sinh`.
+- **6-tab `web/cong-cu.php` (Sprint #2 baseline; upgraded to 7 tabs in Sprint #3 below)** (with `hashchange` deep-linking): `#dap-do`, `#porata`, `#tra-cuu`, `#giap-tap-luyen`, `#skh-aura`, `#chuyen-sinh`.
 - Legacy conflicting stylesheet `web/noel/assets/css/style.css` has been removed (ensure stale copy is deleted on VPS via `git -C web pull origin web`).
 
-### 4. Latest Verification Baseline (Stage 9H Final Green — `main @ 7ab711ad9`, `web @ 7bdcb6e`)
+### 4. Historical Verification Baseline (Stage 9H — `main @ 7ab711ad9`, `web @ 7bdcb6e`)
 
 - **`javac 21 -source 17 -target 17`:** **640** Java files, **`0` errors**.
 - **`RunCoreSelfTests`:** **`4,202/4,202 PASS` across `33/33` suites** (`FAIL=0`; Suite 33 `133/0` covering Stage 9G + 9H fixes).
 - **Stage 9G (`416079abf`) + 9H (`7ab711ad9`) + 9J (`ed7959b50`) P0/P1 highlights:** `InventoryService` box dupe & `ComebackBoost` `gain +=` gold loss fix, atomic `addItemList`, `Zone`/`ShopService` preserved `pickedQty`/`itemQty`, `ClanService` races/`pendingClanCreators`, `Controller` `createChar`/`cmd 120 sub 3`/`goToGiuMa`, `ServerManager` idempotent shutdown order + `NewbieMentorService.shutdown()`/`TelemetryBiService.flushAllNow()`, `Service` daemon `LOGIC_EFFECT_SCHED` & `cFlag` bounds, plus 4-dungeon cross-clan pool locks, BDKB `#611` lock, `BlackBallWar` gold/ruby locks, `GuildBoss`/`EndlessTower` reward-loss protection, `WorldBossCoop` shield/snapshot & `ClanWar` score sync, `SuperRank` atomic entry charge, and `NgocRongNamec` offline reset.
 - **`python scripts/pre_deploy_gate.py`:** **`FAIL=0 WARN=2 EXIT=0`** (`utf8_no_bom` `797/797`, `java_delimiters` `640/640`, `node_syntax` `13/13`, `php_static_brackets` `39/39`, `aura_effects_integrity` `30/30` + `120/120` PNGs `x1–x4`, `tile_map_parity` `185/185`).
 - **`python scripts/verify_sql_dump_health.py`:** **`FAIL=0 WARN=2 EXIT=0`** (`scripts_sql_health` `34/34`, `draft_sql_health` `6/6`, `intrinsic_duplicates` `26/26`, `posts_splicing_quotes` PASS).
+
+## Sprint #3 Deploy & Verification Update (`main @ 6caf4f0cd`, `web @ f8e8a17`)
+
+### Key Changes Included After Pulling Latest `main` & `web`
+- **Official Box Zalo link (`web @ aca0036`, `main @ a46847405`):** `LINK_ZALO_BOX = 'https://zalo.me/g/rtfz1ajbwu1gbmngxaqe'`; all Discord/Telegram/FB/old-Zalo user-facing links removed; `scripts/forum_seed_posts.sql:15` `"Zalo / Discord"` cleaned to `"Zalo"`.
+- **5 Progressive Current-HP-% Cap Bosses (`main @ c5c2dea2b`):** `Mabu2H`, `SuperBu`, `SUPER_BOJACK`, `GoldenFrieza`, `HeeterGas` (`100%→5%`, `80%→4.3%`, `50%→3.2%`, finish floor `max(1, maxHp/300)`).
+- **Power-Limit Gear Gates & 1d/15d Drop Balance (`main @ 9b27dec3c`):** 5/5 Thần Linh (`40→80B`), Hủy Diệt (`80→100B`), Thiên Sứ (`100→120B`; Đại Thiên Sứ tier 4 satisfies tier 3); `DropRateBalanceService` (`10k kills/day`: Thức ăn 4.2% x99/1d, Mảnh TS 3.1% x999/15d, SKH 3-map 0.012% / map 164 0.018%, Thần Linh 0.008%, Bí kíp 6.7%, luck reduction up to `-75%`), HP-scaled 14-boss gear drops (`20M→20%`, `400M→19%`, `≥1.92B→15%`, VPSK untouched).
+- **Web 7-tab `cong-cu.php` (`#can-bang`) & guides (`web @ ec5df13`, `main @ 7769f2f5c`):** interactive 15-day drop/luck/GHSM/boss estimator, `gioi-thieu.php` `#can-bang-roi-do-ghsm`, guides `#136–#138` updated in `scripts/posts_136_140_complete_guides_illustrated.sql`.
+- **Hardening Waves B–L:**
+  - Wave B (`adb3ba890` + Suite 36 `7769f2f5c`): 89 files, 10 P0s across WebAdmin, Network, Shenron, PVP, GiftCode, Reward, Ascension, Bot, BigBoss, Map, Zone.
+  - Wave C2 (`web @ b345baf`): 14 `web/` files, 5 P1s + 11 P2s (prod fail-closed, `events_save` preserve flags, auth DoS fix, username regex, forum like fail-closed, `safe_url`, no `unsafe-eval`, `LOCK_SH`, PRG + action rate limits, mobile `<320px`).
+  - Wave D + D2 (`e0e42b202` + Suite 39 `404d50da8`): 60 files (`SummonDragon` deadlock, `ComebackBoostService`/`CodexService`, `combine/` opt-30 & bounds, `ItemTimeService`, `EventEngineV2`, `EventManager` 56 volatile flags, `Pet`, `Clan`, `doanh_trai/`, admin Swing panels, `ItemData >255` warn, `LocalManager`, `ResultSetImpl`, `Util` VN TZ, `BadgesData` `86_400_000L`, `TabShopSoHuu`/`TabShopDanhHieu` `(int)` autobox fix).
+  - Wave D3 + D4 (`web @ d66bb22`, `main @ 834b83b41`, Suites 40–41): `bang-hoi.php` 3-flag gate, `noel/*.php` flag-off state, mobile CSS; `ConsignShopService` opt-30 `457`, `UseItem`, `Input`/`LuckyRound`/`Trade`, NPCs, `PlayerDAO` 16 `data_item_event` fields, `beardev`, `RewardInboxDAO`, `NPoint`, `Service` (`"part"` admin gate, `PreparedStatement` leak, `500K vàng`), `SkillService`, `Yardart`, 8 reversed null-check bosses, 0 unguarded `.event.addEventPoint(` across `src/boss/`.
+  - Wave G + H (`2f911cfe5`, Suites 42–43): `Hirudegarn`, `DrDrief`, `Boss.setBom()`, `ServerManager.close()`, `Controller` rate limit, `matches/*`, `BlackBallWar` double-reward fix, phoban cleanup, `SkhPityService`↔`ItemService` deadlock, `InventoryService.handleOption210`, `ME_RONG` badge, `Zone.pickItem`, `ClanService`, `TaskService`, `NgocRongNamecService`, `Session` RST NPE, `AntiDdosGuard`.
+  - Wave I + J (`a46847405`, Suites 44–45): `ToriBot`↔`OngGohan` deadlock, `ClanService` fresh `peaCopy`/`lateOnline.clanMember`, dungeons, `TransactionService`/`Trade`, `CombineService`, `ChatGlobalService`, `SubMenuService`, `scripts/forum_seed_posts.sql:15`.
+  - Wave K + L (`web @ f8e8a17`, `main @ 8fc657b99`, Suite 46): `server_revoke_item` Live Bridge contract, `player_set_aura` `aura_id: 0`, `bi_test_alert`, `account_quick_balance`, `account_save` `long` gold, `WebAdminCodec.readLogs` tail scan, `BlackMarketService`, Sprint 6–9 services (`GuildBossService` `persistLock`, `AscensionService` CS5 base-stat preservation), `minigame/*`, `Client`/`Command`/`Manager` + `Manager.shutdown()`.
+  - Wave M (`main @ 6caf4f0cd`): `ShopService.java:742` `pl.BoughtSkill.contains((int) is.temp.id)` autobox bug fix.
+
+### Latest Verification Scoreboard (Sprint #3 Final Green Baseline)
+- **`javac 21`:** **`641/641` files, `0 errors`**.
+- **`RunCoreSelfTests`:** **`PASS=5302 FAIL=0` (46/46 suites)**.
+- **`python scripts/pre_deploy_gate.py`:** **`FAIL=0 WARN=2`**.
+- **`python scripts/verify_sql_dump_health.py`:** **`fail_count=0 warn_count=2`**.
+
+### Canonical Post-ID Warning & Open FE / Infra Action Items
+1. **`ItemData` `writeByte` → `writeShort` upgrade:** needed so option `#255` (*Dư ảnh cấp #*, 256 rows `0..255`) syncs to clients.
+2. **Coordinated Java + Web + DB plaintext → bcrypt password migration:** passwords are kept plaintext for existing game login compatibility until all 3 layers migrate together.
+3. **`VipMilestoneService.autoPickupUntilMs` DB schema persistence:** currently in-memory and lost on server restart.
+4. **Canonical SQL post-ID import order:** post IDs **`109`, `111`, `116`, `123`** appear in multiple historical SQL scripts — always import `scripts/forum_seed_posts.sql` and dedicated guide scripts in the exact order listed above so older rows do not overwrite newer guides (`#136–#140` / `#123` / `#131–#134`).
 
 ## One-Shot Windows PowerShell Execution
 

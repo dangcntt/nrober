@@ -1,6 +1,6 @@
-# Engineering Audit & Changelog Report — 2026-12-26 (Sprint #1 Waves 1–21 & Sprint #2 Stage 1–9H)
+# Engineering Audit & Changelog Report — 2026-12-26 (Sprint #1 Waves 1–21, Sprint #2 Stage 1–9J & Sprint #3 Balance & Hardening Waves B–L)
 
-Complete engineering summary of all **47 commits** across **`main`** (**31 commits**: 19 Sprint #1 `dc7bc20dd..8e242b706` + 12 Sprint #2 `f2379704c..7ab711ad9`) and **`web`** (**16 commits**: 8 Sprint #1 `88a686e..d180419` + 8 Sprint #2 `6b02c55..7bdcb6e`), covering the 3-layer wingless aura overhaul, Santa wardrobe, dynamic combat/boss auras, calm warm-parchment web redesign, 6 real-asset guide infographics, 6-tab `cong-cu.php`, full P0/P1/P2 economy/combat/NPC/DAO/security hardening, **4,202-assertion** regression self-tests (**33/33 suites**), and deploy gates.
+Complete engineering summary of all **67 commits** across **`main`** (**45 commits**: 19 Sprint #1 `dc7bc20dd..8e242b706` + 15 Sprint #2 `f2379704c..27878290d` + 11 Sprint #3 `c5c2dea2b..6caf4f0cd`) and **`web`** (**22 commits**: 8 Sprint #1 `88a686e..d180419` + 9 Sprint #2 `6b02c55..653cd33` + 5 Sprint #3 `aca0036..f8e8a17`), covering the 3-layer wingless aura overhaul, Santa wardrobe, dynamic combat/boss auras, calm warm-parchment web redesign, 6 real-asset guide infographics, 7-tab `cong-cu.php` (`#can-bang`), official Box Zalo consolidation, 5 progressive HP-cap bosses, power-limit gear gates & 1d/15d drop balance, full P0/P1/P2 economy/combat/NPC/DAO/WebAdmin/security hardening across Waves B–M, **5,302-assertion** regression self-tests (**46/46 suites**), and deploy gates.
 
 ---
 
@@ -30,7 +30,7 @@ Complete engineering summary of all **47 commits** across **`main`** (**31 commi
 | Wave 20 (Suite 23 & Report Sync) | `01f3c8560` | 3 files (`+445/-14`) | `test(docs): Wave 20 — Suite 23 (2465 pass) & final Waves 1-19 report sync` |
 | Wave 21 (NPC/Event/Admin & Suite 24) | `8e242b706` | 9 files (`+818/-253`) | `fix(wave21): harden Whis/ChiChi/BaHatMit/EventEngineV2/XeNuocMia/WebAdminApiHandler + Suite 24 (2564 pass)` |
 
-### Sprint #2 — `main` Repo (`f2379704c` → `7ab711ad9`, 12 commits)
+### Sprint #2 — `main` Repo (`f2379704c` → `27878290d`, 15 commits)
 
 | Stage / Scope | Commit | Diff Stat | Summary |
 |---|---|---:|---|
@@ -48,6 +48,23 @@ Complete engineering summary of all **47 commits** across **`main`** (**31 commi
 | S9H (ComebackBoost, Qty, goToGiuMa & Suite 33) | `7ab711ad9` | 8 files (`+535/-17`) | `fix(s9h): patch ComebackBoost gold overwrite, preserve currency qty, goToGiuMa flag, pendingClanCreators & Suite 33 (4202 pass)` |
 | S9I (Docs Sync & Runbook) | `6a3ea2f94` | 3 files (`+170/-14`) | `docs(s9h): sync Sprint #1-#2 commit tables, SQL import order, 6 guide PNGs & 4202/4202 PASS scoreboard` |
 | S9J (Dungeons, GuildBoss, EndlessTower & PvP) | `ed7959b50` | 19 files (`+863/-396`) | `fix(s9j): add dungeon pool locks, BDKB/BlackBallWar locks, GuildBoss/EndlessTower reward safety & SuperRank entry charge` |
+| S10 (Audit & Runbook Sync) | `27878290d` | 2 files (`+5/-2`) | `docs(s10): record Stage 9J (ed7959b50) and web 653cd33 in final audit & runbook` |
+
+### Sprint #3 — `main` Repo (`c5c2dea2b` → `6caf4f0cd`, 11 commits)
+
+| Wave / Scope | Commit | Diff Stat | Summary |
+|---|---|---:|---|
+| Progressive HP-Cap Bosses & Suite 34 | `c5c2dea2b` | 7 files (`+206/-14`) | `feat(boss): progressive current-HP-% damage cap on 5 non-quest hunting bosses & Suite 34` |
+| Power Gates, 1d/15d Balance & Suite 35 | `9b27dec3c` | 23 files (`+682/-99`) | `feat(balance): power-limit gear gates, 15d drop balance with luck reduction, HP-scaled 20%->15% boss gear drops & Suite 35 (4409 pass)` |
+| Wave B (10 P0s across Core/Net/Zone) | `adb3ba890` | 89 files (`+2816/-1421`) | `fix(s3b): patch 10 P0s across WebAdmin, Network, Shenron, PVP, GiftCode, Reward, Ascension, Bot, BigBoss, Map & Zone` |
+| Suite 36 & Balance Guides `#136–#138` | `7769f2f5c` | 2 files (`+537/-2`) | `test(s3b): add Suite 36 (4557 pass) & sync balance notes in guides #136-#138` |
+| Wave D + D2 (Core/Panel/Utils & Suites 37–38) | `e0e42b202` | 60 files (`+1861/-594`) | `fix(s3d): resolve Wave D/D2 P0-P2 bugs across SummonDragon, combine, core, panel, utils & Suites 37-38 (4629 pass)` |
+| Suite 39 (Wave D2 Lockdown) | `404d50da8` | 1 file (`+345/-0`) | `test(s3d2): add Suite 39 locking down Wave D2 panel, data, utils, badges, shop & scripts (4706 pass)` |
+| Wave D3 + D4 (Consign/NPC/DAO/Boss & Suites 40–41) | `834b83b41` | 123 files (`+3373/-1488`) | `fix(s3e): resolve Wave D3/D4 P0-P2 bugs across ConsignShop, UseItem, Input, NPC, DAO, NPoint, Service, Boss & Suites 40-41 (4839 pass)` |
+| Wave G + H (Boss/PhoBan/Pity/Clan & Suites 42–43) | `2f911cfe5` | 47 files (`+3325/-1099`) | `fix(s3gh): resolve Wave G/H P0-P2 bugs across Boss, Matches, PhoBan, Pity, Inventory, Clan, Task, Zone & Suites 42-43 (4939 pass)` |
+| Wave I + J (Dungeons/Trade/Combine & Suites 44–45) | `a46847405` | 20 files (`+1297/-393`) | `fix(s3ij): resolve Wave I/J P0-P2 bugs across ToriBot/OngGohan, Dungeons, Trade, Combine, ClanService & Suites 44-45 (5236 pass)` |
+| Wave K + L (WebAdmin/S6–9/Mini/Core & Suite 46) | `8fc657b99` | 26 files (`+2391/-754`) | `fix(s3kl): resolve Wave K/L P0-P2 bugs across WebAdmin, Sprint 6-9 svcs, Minigames, Client/Command/Manager & Suite 46 (5301 pass)` |
+| Wave M (`ShopService` autobox fix) | `6caf4f0cd` | 2 files (`+6/-1`) | `fix(shop): cast short is.temp.id to (int) in BoughtSkill.contains & Suite 46 (5302 pass)` |
 
 ### Sprint #1 — `web` Repo (`88a686e` → `d180419`, 8 commits)
 
@@ -75,6 +92,16 @@ Complete engineering summary of all **47 commits** across **`main`** (**31 commi
 | Web (Cross-link Tabs 5–6) | `67d6a8a` | 3 files (`+63/-4`) | `feat(web): cross-link cong-cu.php SKH/Aura & Rebirth/Pet 2.0 tabs` |
 | Web (S9 Polish & Safe Links) | `7bdcb6e` | 8 files (`+147/-122`) | `fix(web): callout bullets, safe links, nested lists, mobile overflow, hashchange & remove conflicting style.css` |
 | Web (429 Viewport Meta) | `653cd33` | 1 file (`+1/-1`) | `fix(web): add viewport meta to 429 rate-limit page` |
+
+### Sprint #3 — `web` Repo (`aca0036` → `f8e8a17`, 5 commits)
+
+| Wave / Scope | Commit | Diff Stat | Summary |
+|---|---|---:|---|
+| Web (Official Box Zalo Link) | `aca0036` | 1 file (`+2/-16`) | `feat(web): set official Box Zalo link & remove Discord/Telegram/other social links` |
+| Web (7th Tab `#can-bang` & Docs) | `ec5df13` | 2 files (`+422/-4`) | `feat(web): add 7th balance calculator tab (#can-bang) & GHSM/drop docs` |
+| Web (Wave C2 Security & Mobile UX) | `b345baf` | 14 files (`+304/-118`) | `fix(web): resolve 5 P1 + 11 P2 security, rate-limit, PRG & mobile UX findings` |
+| Web (Wave D3 Flag Gates & `<320px`) | `d66bb22` | 5 files (`+214/-116`) | `fix(web): gate bang-hoi & Noel pages when flags off and fix <320px mobile overflow` |
+| Web (Wave K Bridge Contract Align) | `f8e8a17` | 3 files (`+32/-7`) | `fix(web): align server_revoke_item player_ids, aura_id=0 mix mode, bi_test_alert & add_tongnap bridge contract` |
 
 ---
 
@@ -121,19 +148,55 @@ Complete engineering summary of all **47 commits** across **`main`** (**31 commi
 
 ---
 
-## 4. Latest QA Verification Snapshot (Stage 9H Final Green Baseline)
+## 4. Sprint #3 Summary — Zalo, Balance & Hardening Waves B–M (`main @ 6caf4f0cd`, `web @ f8e8a17`)
 
-Verified after **`main @ 7ab711ad9`** & **`web @ 7bdcb6e`** (Suites 1–33):
-- **Java Compile (JDK 21 `-encoding UTF-8 -source 17 -target 17`):** `EXIT=0`, **`errors=0`** (**640 files**, 0 javac warnings beyond standard deprecation/unchecked notes).
-- **`RunCoreSelfTests`:** **`RESULT: PASS=4202 FAIL=0`** (**33/33 suites**; Sprint #2 additions: Suite 27 `206/0`, Suite 28 `413/0`, Suite 29 `244/0`, Suite 30 `151/0`, Suite 31 `105/0`, Suite 32 `194/0`, Suite 33 `133/0`).
-- **`python scripts/pre_deploy_gate.py`:** **`FAIL=0 WARN=2 EXIT=0`** (`utf8_no_bom` 797/797, `java_delimiters` 640/640, `node_syntax` 13/13 JS, `php_static_brackets` 39/39 PHP, `aura_effects_integrity` 30/30 `DataEffect_285..314` + **120/120** `ImgEffect` PNGs `x1–x4` with `global_edge_max == 0`, **150/150** SHA-256 `New/` parity, `tile_map_parity` 185/185).
-  - *Pre-existing WARNs:* `writebyte_option_ceiling` (18 sites; `0..254` protocol cap until `readShort()` upgrade), `hardcoded_secrets` (9 hits in root deploy configs — rotate before prod).
-- **`python scripts/verify_sql_dump_health.py`:** **`FAIL=0 WARN=2 EXIT=0`** (`scripts_sql_health` 34/34: 0 error, 0 warn; `draft_sql_health` 6/6; `intrinsic_duplicates` 26/26; `posts_splicing_quotes` PASS; `item_shop_option_cols` 1431/1431; `item_template_sprint5_drift` 26/26).
-  - *Pre-existing WARNs:* orphan `item_shop` tabs (`{24:21, 26:5}`), dump baseline `utf8mb3` (13 tables) + 17 emoji lines.
+### A. Community Channel Consolidation & Web Balance Calculator
+- **Official Box Zalo link (`web @ aca0036`, `main @ a46847405`):** pinned `LINK_ZALO_BOX` to `https://zalo.me/g/rtfz1ajbwu1gbmngxaqe`; removed all user-facing Discord/Telegram/FB/old-Zalo links; cleaned `scripts/forum_seed_posts.sql:15` from `"Zalo / Discord"` to `"Zalo"`.
+- **Web 7-tab `cong-cu.php` (`#can-bang`) & guides (`web @ ec5df13`, `main @ 7769f2f5c`):** added interactive 15-day drop/luck/GHSM/boss estimator tab (`#can-bang`), added `gioi-thieu.php` `#can-bang-roi-do-ghsm` documentation section, and synced balance notes into illustrated guides **`#136–#138`** (`scripts/posts_136_140_complete_guides_illustrated.sql`).
+
+### B. Progressive Boss HP Caps, Power-Limit Gear Gates & Drop Balance
+- **5 Progressive Current-HP-% Cap Bosses (`main @ c5c2dea2b`, Suite 34):** `Mabu2H`, `SuperBu`, `SUPER_BOJACK`, `GoldenFrieza`, and `HeeterGas` enforce progressive current-HP-% damage caps (`100%→5%`, `80%→4.3%`, `50%→3.2%`, finish floor `max(1, maxHp/300)`).
+- **Power-Limit Gear Gates & 1d/15d Drop Balance (`main @ 9b27dec3c`, Suite 35):**
+  - **5/5 gear gates:** Thần Linh (`40→80B`), Hủy Diệt (`80→100B`), Thiên Sứ (`100→120B`; Đại Thiên Sứ tier 4 satisfies tier 3).
+  - **`src/services/DropRateBalanceService.java` (`10k kills/day` baseline):** Thức ăn `4.2%` (`x99/1d`), Mảnh TS `3.1%` (`x999/15d`), SKH 3-map `0.012%` / map `164` `0.018%`, Thần Linh `0.008%`, Bí kíp `6.7%`, with luck reduction up to **`-75%`**.
+  - **HP-scaled boss gear drops across 14 bosses:** `20M→20%`, `400M→19%`, `≥1.92B→15%` (VPSK drops untouched).
+
+### C. Sprint #3 Hardening Waves (B, C2, D/D2, D3, D4, G/H, I/J, K/L)
+- **Wave B (`adb3ba890` + Suite 36 `7769f2f5c`):** 89 files, **10 P0s** closed across WebAdmin, Network, Shenron, PVP, GiftCode, Reward, Ascension, Bot, BigBoss, Map, and Zone.
+- **Wave C2 (`web @ b345baf`):** 14 `web/` files, **5 P1s + 11 P2s** (prod fail-closed, `events_save` preserve flags, auth DoS fix, username regex, forum like fail-closed, `safe_url`, no `unsafe-eval`, `LOCK_SH`, PRG + action rate limits, mobile `<320px`).
+- **Wave D + D2 (`e0e42b202` + Suite 39 `404d50da8`):** 60 files — `SummonDragon` AB-BA deadlock, `ComebackBoostService`/`CodexService` sentinel `true`, `combine/` opt-30 & bounds, `ItemTimeService`, `EventEngineV2`, `EventManager` 56 `volatile` flags, `Pet`, `Clan`, `doanh_trai/`, `PanelTheme`/`PlayersView`/`AccountsView` strict parsing & `JPasswordField`, `ItemData` `>255` warn, `LocalManager`, `ResultSetImpl`, `Util` VN timezone, `BadgesData` `86_400_000L`, `TabShopSoHuu`/`TabShopDanhHieu` `(int)` autobox fix.
+- **Wave D3 (`web @ d66bb22`, `main @ 834b83b41`):** `web/` `bang-hoi.php` 3-flag gate, `noel/*.php` flag-off state, `<320px` mobile CSS; `main/` `ConsignShopService` opt-30 `457` laundering fix, `UseItem` stale-item/double-consume, `Input`/`LuckyRound`/`Trade`, `NpcFactory`/`Whis`/`ToriBot`/`MagicTree`/`LyTieuNuong`/`MabuEgg`/`Bardock`, `PlayerDAO` 16 `data_item_event` fields, `beardev`, `RewardInboxDAO`, `NPoint` (`long`, `subMP`, removed duplicate `tdTriTue4`), `Service` (`"part"` admin gate, `PreparedStatement` leak, `500K vàng`), `SkillService`.
+- **Wave D4 (`834b83b41`, Suite 41):** `Yardart` infinite per-hit fix, 8 reversed null-check bosses, `ShenronEvent`, `MobEffectSkill`/`MobMe`, `Broly`/`Pocolo`/`Whis`/`SonTinh`/`ThuyTinh`/`Mabu2H`/`SuperBu`/`SieuBoHung`/`GoldenFrieza`/`LanCon`/`Cumber`/`SuperRank`/`Boss_mini/*`; **0 unguarded `.event.addEventPoint(`** remaining across `src/boss/`.
+- **Wave G + H (`2f911cfe5`, Suites 42–43):** `Hirudegarn` Áo-only Thần Linh stats, `DrDrief`, `Boss.setBom()`, `ServerManager.close()`, `Controller` resource rate limit, `matches/*`, `BlackBallWar` clan double-reward fix, `RedRibbonHQ`/`SnakeWay`/`BanDoKhoBau`/`GiaiCuuMiNuong`, clan-dissolution phoban cleanup, `SkhPityService`↔`ItemService` AB-BA deadlock, `InventoryService.handleOption210` infinite loop fix, `ME_RONG` badge, `Zone.pickItem` lock, `ClanService`, `TaskService`, `NgocRongNamecService`, `Session` RST NPE, `AntiDdosGuard`.
+- **Wave I + J (`a46847405`, Suites 44–45 incl. runtime stress):** `ToriBot`↔`OngGohan` AB-BA deadlock, `ClanService` fresh `peaCopy` & `lateOnline.clanMember`, `EndlessTowerService`/`SuperDivineWaterService`/`GiaiCuuMiNuongService`/`ClanWarService`/`DestronGasService`/`TrainingService`, `TransactionService`/`Trade`, `CombineService`, `ChatGlobalService`, `SubMenuService`, `scripts/forum_seed_posts.sql:15`.
+- **Wave K + L (`web @ f8e8a17`, `main @ 8fc657b99`, Suite 46):** `server_revoke_item` Live Bridge contract, `player_set_aura` `aura_id: 0` mix mode, `bi_test_alert`, `account_quick_balance`, `account_save` `long` gold, `WebAdminCodec.readLogs` tail scan, `BlackMarketService` dupe/JDBC fix, `SkhPityService`/`BattlePassService`/`DailyRetentionService`/`AscensionService` (CS5 base-stat preservation)/`PetEvolutionService`/`SprintItemUseService`/`GuildBossService` (`persistLock`), `TriviaEventService`, `VipMilestoneService`, `AchievementService`, `CodexService`, `NewbieMentorService`, `TelemetryBiService`, `minigame/*`, `Client`/`Command`/`Manager` + `Manager.shutdown()`.
+- **Wave M (`main @ 6caf4f0cd`):** `ShopService.java:742` fixed `pl.BoughtSkill.contains((int) is.temp.id)` (`List<Integer>` vs `short` autobox bug).
 
 ---
 
-## 5. Operator & Docker/VPS Follow-Up Notes (from `#468`)
+## 5. Latest QA Verification Snapshot (Sprint #3 Final Green Baseline)
+
+Verified after **`main @ 6caf4f0cd`** & **`web @ f8e8a17`** (Suites 1–46):
+- **Java Compile (`javac 21`):** **`641/641` files, `0 errors`** (`EXIT=0`).
+- **`RunCoreSelfTests`:** **`RESULT: PASS=5302 FAIL=0`** (**46/46 suites**; Sprint #3 progression: Suite 34 `c5c2dea2b` → Suite 35 `4409` → Suite 36 `4557` → Suites 37–38 `4629` → Suite 39 `4706` → Suites 40–41 `4839` → Suites 42–43 `4939` → Suites 44–45 `5236` → Suite 46 `5302`).
+- **`python scripts/pre_deploy_gate.py`:** **`FAIL=0 WARN=2`** (`EXIT=0`).
+  - *Pre-existing WARNs:* `writebyte_option_ceiling` (16 sites; `0..254` protocol cap until `readShort()` upgrade), `hardcoded_secrets` (root deploy configs — rotate before prod).
+- **`python scripts/verify_sql_dump_health.py`:** **`fail_count=0 warn_count=2`** (`EXIT=0`).
+  - *Pre-existing WARNs:* orphan `item_shop` tabs (`{24:21, 26:5}`), dump baseline `utf8mb3` (13 tables) + 17 emoji lines.
+
+*Previous milestone snapshot (Stage 9H, `main @ 7ab711ad9`, `web @ 7bdcb6e`): `640` Java files `0 errors`, `PASS=4202 FAIL=0` (33/33 suites).*
+
+---
+
+## 6. Operator, FE & Infra Follow-Up Notes
+
+### Explicit Sprint #3 FE / Infra Action Items (4 Open Items)
+1. **`ItemData` `writeByte` → `writeShort` upgrade:** upgrade protocol option count & option ID encoding across Java BE + Unity + J2ME so option **`#255`** (*Dư ảnh cấp #*, 256 rows `0..255`) syncs cleanly to clients without overflowing 1-byte `writeByte`.
+2. **Coordinated plaintext → bcrypt password migration:** coordinate Java + Web + DB migration simultaneously (currently kept plaintext for existing game login compatibility).
+3. **`VipMilestoneService.autoPickupUntilMs` DB persistence:** add DB schema persistence (currently held in-memory and lost on server restart).
+4. **Canonical SQL post-ID import order:** document and enforce a single canonical import order because post IDs **`109`, `111`, `116`, `123`** appear in multiple historical SQL scripts.
+
+### Docker / VPS Follow-Up Notes (from `#468`)
 
 1. **Docker `data/icon` mount (`[P1] docker-compose.yml:67`):** Currently mounts `./data/icon:/var/www/data/icon:ro`, which does NOT exist in the working tree (icons live under `New/data/icon`), causing Docker to create an empty dir and `nro-web` to serve 0 item icons. Update to `./New/data/icon:/var/www/data/icon:ro` (or sync `data/icon`) before deploying via Docker.
 2. **Docker/VPS secret rotation (`[P1] docker-compose.yml:14,42,61`, `Config.docker.properties:21,31,33`, `config.docker.php:13,38,45`):** Rotate all committed default/weak secrets (`nro123456`, `NROBEAR_LIVE_BRIDGE_2026_K9X7Q2M4`, `CHANGE_ME_PROD_WEBHOOK_SECRET`), restrict `webadmin.bridge.host` as appropriate, and inject DB/bridge secrets via env (fail fast in prod; note `nro-server` mounts static `Config.docker.properties:ro` so changing `.env` `MARIADB_ROOT_PASSWORD` alone breaks server DB login).

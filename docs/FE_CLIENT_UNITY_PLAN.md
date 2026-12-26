@@ -444,3 +444,44 @@ Phòng TN & Bang Hội|Lab & Clan
    - Đã gỡ file CSS xung đột cũ `web/noel/assets/css/style.css` và tối ưu hiển thị mobile `>=320px`.
 7. **Stage 9G (`416079abf`) & Stage 9H (`7ab711ad9`) — P0/P1 Hardening & Suite 33 (`133/0`):** `InventoryService` box dupe & `ComebackBoost` `gain +=` gold loss fix, atomic `addItemList`; `Zone`/`ShopService` preserved `pickedQty`/`itemQty`; `ClanService` races & `pendingClanCreators`; `Controller` `createChar`/`cmd 120 sub 3`/`goToGiuMa` flag; `ServerManager` idempotent shutdown order + `NewbieMentorService.shutdown()`/`TelemetryBiService.flushAllNow()`; `Service` daemon `LOGIC_EFFECT_SCHED` & `cFlag` bounds.
 
+---
+
+## Phần F — Ghi Chú Bàn Giao Sprint #3 (Balance, Zalo & Hardening Waves B–M, `main @ 6caf4f0cd` · `web @ f8e8a17`)
+
+> **Final Scoreboard:** `javac 21` **`641/641` `0 errors`**, `RunCoreSelfTests` **`PASS=5302 FAIL=0` (46/46 suites)**, `pre_deploy_gate.py` **`FAIL=0 WARN=2`**, `verify_sql_dump_health.py` **`fail_count=0 warn_count=2`**. `DataGame` giữ nguyên `vsData=14, vsMap=7, vsItem=22, vsSkill=1, vsRes=1` (không có thay đổi breaking wire protocol trong Sprint #3).
+
+### F1. Tóm tắt thay đổi Sprint #3 ảnh hưởng FE / Web / Admin / Người chơi
+
+1. **Kênh Box Zalo chính thức (`web @ aca0036`, `main @ a46847405`):**
+   - `LINK_ZALO_BOX = 'https://zalo.me/g/rtfz1ajbwu1gbmngxaqe'`; đã gỡ toàn bộ link Discord/Telegram/FB/Zalo cũ khỏi giao diện người dùng; `scripts/forum_seed_posts.sql:15` đổi `"Zalo / Discord"` → `"Zalo"`.
+2. **5 Boss áp trần sát thương lũy tiến theo % HP hiện tại (`main @ c5c2dea2b`, Suite 34):**
+   - `Mabu2H`, `SuperBu`, `SUPER_BOJACK`, `GoldenFrieza`, `HeeterGas` (`100%→5%`, `80%→4.3%`, `50%→3.2%`, sàn kết liễu `max(1, maxHp/300)`).
+3. **Khóa mốc sức mạnh mặc đồ & Cân bằng rơi đồ 1d/15d (`main @ 9b27dec3c`, Suite 35):**
+   - Bộ `5/5`: **Thần Linh** (`40→80B`), **Hủy Diệt** (`80→100B`), **Thiên Sứ** (`100→120B`; Đại Thiên Sứ tier 4 thỏa điều kiện tier 3).
+   - `DropRateBalanceService` (`10k kills/day`): Thức ăn `4.2%` (`x99/1d`), Mảnh TS `3.1%` (`x999/15d`), SKH 3-map `0.012%` / map `164` `0.018%`, Thần Linh `0.008%`, Bí kíp `6.7%`, giảm may mắn tới **`-75%`**.
+   - Tỉ lệ rơi đồ boss co giãn theo HP trên **14 boss**: `20M→20%`, `400M→19%`, `≥1.92B→15%` (VPSK giữ nguyên).
+4. **Web `cong-cu.php` 7 tab (`#can-bang`) & cẩm nang (`web @ ec5df13`, `main @ 7769f2f5c`):**
+   - Bổ sung tab **`#can-bang`** ước tính rơi đồ 15 ngày / giảm may mắn / GHSM / boss, mục `gioi-thieu.php` **`#can-bang-roi-do-ghsm`**, và đồng bộ số liệu vào bài **`#136–#138`**.
+5. **Tổng hợp Waves B–L Hardening (`main` + `web`):**
+
+| Wave | Commit | Nội dung trọng tâm liên quan FE / Admin / Runtime |
+|:---:|---|---|
+| **B** | `adb3ba890` + `7769f2f5c` (S36) | 89 file, 10 P0 (WebAdmin, Network, Shenron, PVP, GiftCode, Reward, Ascension, Bot, BigBoss, Map, Zone). |
+| **C2** | `web @ b345baf` | 14 file `web/`, 5 P1 + 11 P2 (prod fail-closed, `events_save` giữ cờ, auth DoS, username regex, forum like fail-closed, `safe_url`, bỏ `unsafe-eval`, `LOCK_SH`, PRG + rate limit, mobile `<320px`). |
+| **D + D2** | `e0e42b202` + `404d50da8` (S39) | 60 file: deadlock `SummonDragon`, `ComebackBoostService`/`CodexService` sentinel `true`, `combine/` opt-30 & bounds, `ItemTimeService`, `EventEngineV2`, `EventManager` 56 cờ `volatile`, `Pet`/`Clan`/`doanh_trai/`, panel admin (`JPasswordField` + strict parse), `ItemData >255` warn, `LocalManager`, `ResultSetImpl`, `Util` VN TZ, `BadgesData` `86_400_000L`, `TabShopSoHuu`/`TabShopDanhHieu` `(int)` autobox fix. |
+| **D3** | `web @ d66bb22`, `834b83b41` | `bang-hoi.php` 3-flag gate, `noel/*.php` trạng thái tắt cờ, mobile CSS; `ConsignShopService` opt-30 `457`, `UseItem`, `Input`/`LuckyRound`/`Trade`, NPCs, `PlayerDAO` 16 trường `data_item_event`, `beardev`, `RewardInboxDAO`, `NPoint` (`long`, `subMP`, bỏ `tdTriTue4` trùng), `Service` (gate admin `"part"`, leak `PreparedStatement`, `500K vàng`), `SkillService`. |
+| **D4** | `834b83b41` (S41) | `Yardart` vô hạn mỗi đòn, 8 boss đảo null-check, `ShenronEvent`, `MobEffectSkill`/`MobMe`, 13 nhóm boss, **0** `.event.addEventPoint(` chưa guard trong `src/boss/`. |
+| **G + H** | `2f911cfe5` (S42–S43) | `Hirudegarn` (Thần Linh chỉ Áo), `DrDrief`, `Boss.setBom()`, `ServerManager.close()`, `Controller` rate limit, `matches/*`, `BlackBallWar` double-reward, dọn phoban khi giải tán bang, deadlock `SkhPityService`↔`ItemService`, vòng lặp vô hạn `InventoryService.handleOption210`, badge `ME_RONG`, lock `Zone.pickItem`, `ClanService`, `TaskService`, `NgocRongNamecService`, `Session` RST NPE, `AntiDdosGuard`. |
+| **I + J** | `a46847405` (S44–S45) | Deadlock `ToriBot`↔`OngGohan`, `ClanService` `peaCopy`/`lateOnline.clanMember`, 6 service phó bản/huấn luyện, `TransactionService`/`Trade`, `CombineService`, `ChatGlobalService`, `SubMenuService`, `scripts/forum_seed_posts.sql:15`. |
+| **K + L** | `web @ f8e8a17`, `8fc657b99` (S46) | Contract Live Bridge `server_revoke_item`, `player_set_aura` `aura_id: 0` (mix mode), `bi_test_alert`, `account_quick_balance`, `account_save` vàng `long`, `WebAdminCodec.readLogs` tail scan, `BlackMarketService`, Sprint 6–9 (`GuildBossService` `persistLock`, `AscensionService` giữ chỉ số gốc CS5), `minigame/*`, `Client`/`Command`/`Manager` + `Manager.shutdown()`. |
+| **M** | `6caf4f0cd` (S46) | Sửa lỗi autobox `List<Integer>.contains(short)` tại `ShopService.java:742` (`pl.BoughtSkill.contains((int) is.temp.id)`). |
+
+### F2. 4 Đầu Việc FE / Hạ Tầng Còn Mở (Explicit Action Items)
+
+| # | Ưu tiên | Hạng mục | Mô tả & Hành động cần phối hợp |
+|:---:|:---:|---|---|
+| **1** | **P1** | **`ItemData` `writeByte` → `writeShort`** | Nâng đồng bộ Java BE + Unity + J2ME để đồng bộ đủ **option `#255`** (*Dư ảnh cấp #*, 256 dòng `0..255`) mà không tràn 1-byte `writeByte`. |
+| **2** | **P1** | **Chuyển đổi mật khẩu plaintext → bcrypt** | Phối hợp đồng bộ **Java + Web + DB** (hiện giữ plaintext để tương thích đăng nhập game cũ). |
+| **3** | **P2** | **Lưu DB cho `VipMilestoneService.autoPickupUntilMs`** | Bổ sung schema/persistence DB (hiện chỉ lưu RAM, mất khi restart server). |
+| **4** | **P2** | **Thứ tự import SQL chuẩn cho post ID trùng** | Các post ID **`109`, `111`, `116`, `123`** xuất hiện trong nhiều file SQL lịch sử — luôn áp theo đúng thứ tự chuẩn trong `scripts/bootstrap_sprint6_9_checklist.md`. |
+
