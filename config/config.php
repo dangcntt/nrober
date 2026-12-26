@@ -4,9 +4,15 @@ if (!defined('APP_INIT')) {
     exit('Forbidden');
 }
 
+// Cho phép ghi đè APP_ENV, mật khẩu DB, JAVA_BRIDGE_SECRET, TRUSTED_PROXY_IPS, STK ngân hàng / MoMo ngoài Git
+// (Để xoay vòng secret không downtime, định nghĩa hằng trong config.secret.php hoặc biến môi trường)
+if (is_file(__DIR__ . '/config.secret.php')) {
+    require_once __DIR__ . '/config.secret.php';
+}
+
 // =========================================================================
 // CHỈ CẦN ĐỔI 1 BIẾN NÀY: 'auto' (tự nhận diện theo domain), 'local' hoặc 'prod'
-// Hoặc đặt biến môi trường APP_ENV=prod trên VPS / Docker
+// Hoặc đặt biến môi trường APP_ENV=prod (hoặc define trong config.secret.php)
 // =========================================================================
 $__rawHost = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
 $__hostNoPort = preg_replace('/:\d+$/', '', $__rawHost);
@@ -21,11 +27,6 @@ if (!defined('APP_ENV')) {
     }
 }
 
-// Cho phép ghi đè mật khẩu DB, JAVA_BRIDGE_SECRET, TRUSTED_PROXY_IPS, STK ngân hàng / MoMo ngoài Git
-// (Để xoay vòng secret không downtime, định nghĩa hằng trong config.secret.php hoặc biến môi trường)
-if (is_file(__DIR__ . '/config.secret.php')) {
-    require_once __DIR__ . '/config.secret.php';
-}
 if (!defined('TRUSTED_PROXY_IPS')) {
     define('TRUSTED_PROXY_IPS', ['127.0.0.1', '::1']);
 }

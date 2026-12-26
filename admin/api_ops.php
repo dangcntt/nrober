@@ -1127,6 +1127,8 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
                 if ($id < 0) {
                     admin_json_response(['ok' => false, 'message' => 'ID vật phẩm ký gửi không hợp lệ.'], 422);
                 }
+                $brDeleted = null;
+                $brMsg = '';
                 if (!empty($health['online'])) {
                     $br = admin_bridge_call('consign_action', ['cmd' => 'delete_item', 'id' => $id], 'POST', $currentUser);
                     if (!admin_bridge_is_ok($br)) {
@@ -1142,11 +1144,22 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
                         ], $brStatus);
                     }
                     $bridgeSynced = true;
+                    $brMsg = trim((string)($br['data']['message'] ?? ''));
+                    if (isset($br['data']['deleted'])) {
+                        $brDeleted = (int)$br['data']['deleted'];
+                    } elseif (isset($br['data']['removed'])) {
+                        $brDeleted = (int)$br['data']['removed'];
+                    }
                 }
-                $del = $pdo->prepare('DELETE FROM shop_ky_gui WHERE id = ?');
-                $del->execute([$id]);
-                $deleted = $del->rowCount();
-                $msg = "Đã gỡ vật phẩm ký gửi #{$id}" . ($bridgeSynced ? ' (đồng bộ RAM & DB).' : ' khỏi Database.');
+                if ($bridgeSynced) {
+                    $deleted = $brDeleted;
+                    $msg = $brMsg !== '' ? $brMsg : "Đã gỡ vật phẩm ký gửi #{$id} (đồng bộ RAM & DB).";
+                } else {
+                    $del = $pdo->prepare('DELETE FROM shop_ky_gui WHERE id = ?');
+                    $del->execute([$id]);
+                    $deleted = $del->rowCount();
+                    $msg = "Đã gỡ vật phẩm ký gửi #{$id} khỏi Database.";
+                }
                 admin_audit_log($actor, 'market', ($bridgeSynced ? '[LIVE] ' : '[DB] ') . $msg);
                 admin_json_response([
                     'ok' => true,
@@ -1158,6 +1171,8 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
             }
 
             // cleanup_sold / clear_sold
+            $brDeleted = null;
+            $brMsg = '';
             if (!empty($health['online'])) {
                 $br = admin_bridge_call('consign_action', ['cmd' => 'clear_sold'], 'POST', $currentUser);
                 if (!admin_bridge_is_ok($br)) {
@@ -1173,11 +1188,30 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
                     ], $brStatus);
                 }
                 $bridgeSynced = true;
+                $brMsg = trim((string)($br['data']['message'] ?? ''));
+                if (isset($br['data']['deleted'])) {
+                    $brDeleted = (int)$br['data']['deleted'];
+                } elseif (isset($br['data']['removed'])) {
+                    $brDeleted = (int)$br['data']['removed'];
+                } elseif ($brMsg !== '' && preg_match('/\b(\d+)\b/u', $brMsg, $m)) {
+                    $brDeleted = (int)$m[1];
+                }
             }
-            $del = $pdo->prepare('DELETE FROM shop_ky_gui WHERE isBuy = 1');
-            $del->execute();
-            $deleted = $del->rowCount();
-            $msg = "Đã dọn dẹp {$deleted} đơn ký gửi đã bán" . ($bridgeSynced ? ' (đồng bộ RAM & DB).' : ' khỏi Database.');
+            if ($bridgeSynced) {
+                $deleted = $brDeleted;
+                if ($deleted !== null) {
+                    $msg = "Đã dọn dẹp {$deleted} đơn ký gửi đã bán (đồng bộ RAM & DB).";
+                } elseif ($brMsg !== '') {
+                    $msg = $brMsg;
+                } else {
+                    $msg = 'Đã dọn dẹp các đơn ký gửi đã bán (đồng bộ RAM & DB).';
+                }
+            } else {
+                $del = $pdo->prepare('DELETE FROM shop_ky_gui WHERE isBuy = 1');
+                $del->execute();
+                $deleted = $del->rowCount();
+                $msg = "Đã dọn dẹp {$deleted} đơn ký gửi đã bán khỏi Database.";
+            }
             admin_audit_log($actor, 'market', ($bridgeSynced ? '[LIVE] ' : '[DB] ') . $msg);
             admin_json_response([
                 'ok' => true,

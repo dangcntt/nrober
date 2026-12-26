@@ -399,22 +399,29 @@ function web_ddos_update_rules(callable $mutator): bool
         return false;
     }
     $ok = false;
-    if (@flock($fp, LOCK_EX)) {
-        $raw = stream_get_contents($fp);
-        $decoded = ($raw !== false && $raw !== '') ? json_decode($raw, true) : null;
-        $rules = web_ddos_normalize_rules_array(is_array($decoded) ? $decoded : null);
-        $mutator($rules);
-        $json = json_encode($rules, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
-        if ($json !== false) {
-            @ftruncate($fp, 0);
-            @rewind($fp);
-            $written = @fwrite($fp, $json);
-            @fflush($fp);
-            $ok = ($written !== false);
+    $locked = false;
+    try {
+        if (@flock($fp, LOCK_EX)) {
+            $locked = true;
+            $raw = stream_get_contents($fp);
+            $decoded = ($raw !== false && $raw !== '') ? json_decode($raw, true) : null;
+            $rules = web_ddos_normalize_rules_array(is_array($decoded) ? $decoded : null);
+            $mutator($rules);
+            $json = json_encode($rules, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+            if ($json !== false) {
+                @ftruncate($fp, 0);
+                @rewind($fp);
+                $written = @fwrite($fp, $json);
+                @fflush($fp);
+                $ok = ($written !== false);
+            }
         }
-        @flock($fp, LOCK_UN);
+    } finally {
+        if ($locked) {
+            @flock($fp, LOCK_UN);
+        }
+        @fclose($fp);
     }
-    @fclose($fp);
     return $ok;
 }
 
