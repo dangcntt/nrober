@@ -4,7 +4,7 @@ require_once __DIR__ . '/includes/bootstrap.php';
 $pageTitle = 'Công Cụ Tính Toán & Tra Cứu - ' . SITE_TITLE;
 $activeNav = 'tools';
 $showHomeBanner = false;
-$metaDescription = 'Trung tâm công cụ tính toán và tra cứu cơ chế ' . SERVER_NAME . ': Đập đồ & Pha Lê Hóa, Dự toán Bông Tai Porata BT1–BT4, Tra cứu Nhiệm vụ chính 0–35 & Boss Map, Mô phỏng Giáp Tập Luyện Cấp 1–6.';
+$metaDescription = 'Trung tâm công cụ tính toán và tra cứu cơ chế ' . SERVER_NAME . ': Đập đồ & Pha Lê Hóa, Dự toán Bông Tai Porata BT1–BT4, Tra cứu Nhiệm vụ chính 0–35 & Boss Map, Mô phỏng Giáp Tập Luyện Cấp 1–6, Set Kích Hoạt (SKH 5/5) & Hào Quang 3 Lớp, Chuyển Sinh CS1–CS5 & Đệ Tử Tiến Hóa 2.0.';
 
 $extraHeadHtml = <<<'HTML'
 <style>
@@ -51,7 +51,7 @@ $extraHeadHtml = <<<'HTML'
 
   .calc-tabs {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
     gap: 8px;
   }
 
@@ -466,6 +466,84 @@ $extraHeadHtml = <<<'HTML'
     color: var(--wood-dark);
   }
 
+  .calc-aura-layers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
+  }
+
+  .calc-aura-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #fff4df;
+    border: 1px solid #d9b080;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--wood-dark);
+    white-space: nowrap;
+  }
+
+  .calc-aura-swatch {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 1px solid rgba(0, 0, 0, 0.16);
+  }
+
+  .calc-cmd-pill {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 6px;
+    background: #f3e4cc;
+    border: 1px solid #d4ad7d;
+    color: var(--wood-dark);
+    font-weight: 700;
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+
+  .calc-perk-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .calc-perk {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #eef7f1;
+    border: 1px solid #b6dac3;
+    color: #065f46;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .calc-perk.is-locked {
+    background: #f7efe2;
+    border-color: #dec8a8;
+    color: var(--ink-muted);
+    font-weight: 600;
+  }
+
+  .calc-badge-gold {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(180, 83, 9, 0.14);
+    color: #92400e;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+
   @media (max-width: 520px) {
     .calc-hero {
       padding: 14px;
@@ -489,13 +567,14 @@ require __DIR__ . '/includes/portal_header.php';
     <div class="calc-hero-top">
       <div>
         <h1>Công Cụ Tính Toán &amp; Tra Cứu <?= e(SERVER_NAME) ?></h1>
-        <p>Tập hợp 4 công cụ tương tác chạy trực tiếp trên trình duyệt — số liệu được đối chiếu trực tiếp từ mã nguồn máy chủ (đã cập nhật đầy đủ các bản vá Đập Đồ, Lỗ 8–9, Porata BT4 và Chuỗi Nhiệm Vụ 0–35).</p>
+        <p>Tập hợp 6 công cụ tương tác chạy trực tiếp trên trình duyệt — số liệu được đối chiếu trực tiếp từ mã nguồn máy chủ (đã cập nhật đầy đủ các bản vá Đập Đồ, Lỗ 8–9, Porata BT4, SKH 5/5, Chuyển Sinh CS1–CS5, Đệ Tử 2.0 và Chuỗi Nhiệm Vụ 0–35).</p>
       </div>
       <div class="calc-hero-links">
         <a class="btn btn-sm btn-outline" href="bai-viet.php?id=136">Cẩm nang 35 NV</a>
         <a class="btn btn-sm btn-outline" href="bai-viet.php?id=137">Bách khoa Boss</a>
         <a class="btn btn-sm btn-outline" href="bai-viet.php?id=138">Bí kíp Đập Đồ</a>
         <a class="btn btn-sm btn-outline" href="bai-viet.php?id=139">Porata BT1–BT4</a>
+        <a class="btn btn-sm btn-outline" href="bai-viet.php?id=134">Chuyển Sinh &amp; Đệ 2.0</a>
       </div>
     </div>
   </section>
@@ -516,6 +595,14 @@ require __DIR__ . '/includes/portal_header.php';
     <button type="button" class="calc-tab-btn" role="tab" id="tab-btn-armor" aria-controls="panel-armor" aria-selected="false" data-tab="armor">
       <strong>4. Giáp Tập Luyện (Cấp 1–6)</strong>
       <span>Mô phỏng mặc/cất &amp; ghép Giáp C6</span>
+    </button>
+    <button type="button" class="calc-tab-btn" role="tab" id="tab-btn-skh" aria-controls="panel-skh" aria-selected="false" data-tab="skh">
+      <strong>5. SKH 5/5 &amp; Hào Quang 3 Lớp</strong>
+      <span>Hiệu ứng chuẩn &amp; bộ #285–#314</span>
+    </button>
+    <button type="button" class="calc-tab-btn" role="tab" id="tab-btn-rebirth" aria-controls="panel-rebirth" aria-selected="false" data-tab="rebirth">
+      <strong>6. Chuyển Sinh &amp; Đệ Tử 2.0</strong>
+      <span>CS1–CS5, T1–T3 &amp; Duyên Phận</span>
     </button>
   </div>
 
@@ -884,6 +971,232 @@ require __DIR__ . '/includes/portal_header.php';
       </div>
     </div>
   </section>
+
+  <!-- TAB 5: SET KICH HOAT (SKH 5/5) & HAO QUANG 3 LOP -->
+  <section class="nro-panel calc-panel" role="tabpanel" id="panel-skh" aria-labelledby="tab-btn-skh">
+    <div class="nro-panel-head">
+      <h2 class="nro-panel-title">Tra Cứu Set Kích Hoạt (SKH 5/5) &amp; Hào Quang 3 Lớp (#285–#314)</h2>
+      <a class="nro-panel-link" href="bai-viet.php?id=131">Xem hướng dẫn cập nhật</a>
+    </div>
+    <div class="nro-panel-body">
+      <div class="calc-seg" role="group" aria-label="Lọc Set Kích Hoạt theo hành tinh">
+        <button type="button" class="calc-seg-btn is-active" data-skh-planet="all">Tất cả (14 Set)</button>
+        <button type="button" class="calc-seg-btn" data-skh-planet="td">Trái Đất</button>
+        <button type="button" class="calc-seg-btn" data-skh-planet="nm">Namếc</button>
+        <button type="button" class="calc-seg-btn" data-skh-planet="xd">Xayda</button>
+        <button type="button" class="calc-seg-btn" data-skh-planet="thd">Thần Hủy Diệt</button>
+      </div>
+
+      <div id="skhMetrics" class="calc-metrics"></div>
+
+      <div id="skhGrid" class="calc-list" aria-live="polite"></div>
+
+      <div class="calc-note calc-note-ok">
+        <strong>Kiểm tra trực tiếp trong game:</strong> Gõ lệnh chat
+        <span class="calc-cmd-pill">checkset</span>
+        (hoặc <span class="calc-cmd-pill">skh</span> / <span class="calc-cmd-pill">set</span>)
+        để xem ngay số món 5/5 đang mặc, bộ hào quang nào đang ưu tiên và lý do nếu bị ghi đè.
+        Dùng <span class="calc-cmd-pill">aura auto</span> để hiện lại hào quang tự động,
+        <span class="calc-cmd-pill">aura pet on</span> / <span class="calc-cmd-pill">aura pet off</span> để đồng bộ 3 lớp sang đệ tử, hoặc ghé <strong>Santa → Tủ Hào Quang</strong> để phối và lưu vĩnh viễn!
+      </div>
+
+      <div class="calc-divider"></div>
+
+      <h3 class="calc-subhead" style="margin-top:0;">Danh mục 10 Bộ Hào Quang 3 Lớp (#285–#314) &amp; Thứ tự ưu tiên</h3>
+      <div class="nro-table-wrap">
+        <table class="nro-table" aria-label="Danh mục 10 bộ Hào Quang 3 lớp">
+          <thead>
+            <tr>
+              <th>Tên Hào Quang</th>
+              <th>Ring / Back / Front</th>
+              <th>Cách mở khóa tự động (theo mã nguồn)</th>
+            </tr>
+          </thead>
+          <tbody id="auraCatalogBody"></tbody>
+        </table>
+      </div>
+
+      <div class="calc-note">
+        <strong>Thứ tự ưu tiên hiển thị tự động:</strong>
+        1. <strong>Huyết Chiến (&lt;30% HP, tắt ≥35%)</strong> → #293 Huyết Ma Chiến Thần →
+        2. <strong>Tùy chọn tại Santa → Tủ Hào Quang</strong> →
+        3. <strong>Cải Trang VIP (#1871–#1894, #1990–#1991)</strong> →
+        4. <strong>Full Set 5/5</strong> (THD → +10 → Thiên Sứ → Hủy Diệt → Thần Vũ Trụ Kaio → Thần Linh → SKH Trái Đất → SKH Namếc → Cadic/M → Kakarot/Nappa) →
+        5. <strong>Top 1–3 Siêu Hạng</strong> (#294 / #285 / #287).
+        <br><strong>Cơ chế Z-order 3 lớp:</strong> Vòng chân (Ring #305–#314, lớp 0) → Lửa sau (Back #285–#294, lớp 0) → Tia sét trước (Front #295–#304, lớp 1).
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 6: CHUYEN SINH (CS1-CS5) & DE TU TIEN HOA 2.0 -->
+  <section class="nro-panel calc-panel" role="tabpanel" id="panel-rebirth" aria-labelledby="tab-btn-rebirth">
+    <div class="nro-panel-head">
+      <h2 class="nro-panel-title">Mô Phỏng Chuyển Sinh (CS1–CS5) &amp; Đệ Tử Tiến Hóa 2.0</h2>
+      <a class="nro-panel-link" href="bai-viet.php?id=134">Xem Codex CS &amp; Đệ 2.0</a>
+    </div>
+    <div class="nro-panel-body">
+      <h3 class="calc-subhead" style="margin-top:0;">Phần A — Dự toán Chuyển Sinh (CS1–CS5) &amp; Thiên Phú Nội Tại</h3>
+      <div class="calc-form-grid">
+        <div class="calc-field">
+          <label for="csFrom">Cảnh giới hiện tại</label>
+          <select id="csFrom" class="form-control">
+            <option value="0" selected>CS0 — Chưa chuyển sinh</option>
+            <option value="1">CS1 — Phá Kén</option>
+            <option value="2">CS2 — Thức Tỉnh</option>
+            <option value="3">CS3 — Thần Cảnh</option>
+            <option value="4">CS4 — Hủy Diệt</option>
+          </select>
+        </div>
+        <div class="calc-field">
+          <label for="csTo">Cảnh giới mục tiêu</label>
+          <select id="csTo" class="form-control">
+            <option value="1">CS1 — Phá Kén</option>
+            <option value="2">CS2 — Thức Tỉnh</option>
+            <option value="3">CS3 — Thần Cảnh</option>
+            <option value="4">CS4 — Hủy Diệt</option>
+            <option value="5" selected>CS5 — Siêu Việt (Badge #28)</option>
+          </select>
+        </div>
+        <div class="calc-field">
+          <label for="csPowerNote">Điều kiện mỗi mốc chuyển sinh</label>
+          <div id="csPowerNote" style="font-size:13px;color:var(--ink-muted);padding-top:9px;line-height:1.45;">
+            Đạt giới hạn sức mạnh tối đa &amp; <strong>≥120 tỷ SM</strong>. Bảo toàn 100% trang bị, kỹ năng, đệ tử, bang hội &amp; nhiệm vụ chính.
+          </div>
+        </div>
+      </div>
+
+      <div id="csMetrics" class="calc-metrics"></div>
+
+      <div class="nro-table-wrap">
+        <table class="nro-table" aria-label="Bảng mốc Chuyển Sinh CS1 đến CS5">
+          <thead>
+            <tr>
+              <th>Cảnh giới</th>
+              <th class="col-num">Vàng</th>
+              <th class="col-num">Ngọc</th>
+              <th class="col-num">Hồn BT (#934)</th>
+              <th class="col-num">Trần CS</th>
+              <th class="col-num">Crit</th>
+              <th class="col-num">Điểm TP</th>
+              <th>Mốc đặc biệt</th>
+            </tr>
+          </thead>
+          <tbody id="csTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="calc-note">
+        <strong>Thiên Phú Nội Tại (tối đa 20 điểm):</strong> Gồm 3 nhánh <strong>WAR</strong> (Sát thương Boss / Xuyên giáp / ST Chí mạng / T4 Kết liễu),
+        <strong>DEF</strong> (HP% / Giảm ST / Hồi phục / T4 Bất tử), và <strong>ECO</strong> (Vàng TL / TNSM / Tiết kiệm Oxy / T4 Tiết kiệm Đậu).
+        Tẩy điểm tốn <strong>500 Ngọc + 5 Thỏi vàng (#457)</strong>, hồi chiêu <strong>24 giờ</strong>.
+      </div>
+
+      <div class="calc-divider"></div>
+
+      <h3 class="calc-subhead" style="margin-top:0;">Phần B — Mô Phỏng Đệ Tử Tiến Hóa 2.0 (T1 / T2 / T3) &amp; Duyên Phận (Lv1–10)</h3>
+      <div class="calc-form-grid">
+        <div class="calc-field">
+          <label for="petEvoFrom">Bậc tiến hóa hiện tại</label>
+          <select id="petEvoFrom" class="form-control">
+            <option value="0" selected>Chưa tiến hóa (T0)</option>
+            <option value="1">Tier 1 (+8% chỉ số)</option>
+            <option value="2">Tier 2 (+16% chỉ số)</option>
+          </select>
+        </div>
+        <div class="calc-field">
+          <label for="petEvoTo">Bậc mục tiêu</label>
+          <select id="petEvoTo" class="form-control">
+            <option value="1">Tier 1 (40 tỷ SM đệ)</option>
+            <option value="2">Tier 2 (80 tỷ SM đệ)</option>
+            <option value="3" selected>Tier 3 (120 tỷ SM đệ · S5 Lv5)</option>
+          </select>
+        </div>
+        <div class="calc-field">
+          <label for="petBaseStat">Chỉ số gốc minh họa (HP/KI/SĐ đệ)</label>
+          <input id="petBaseStat" type="number" min="1000" max="2000000000" step="10000" value="500000" class="form-control">
+          <small>Áp dụng phép tính an toàn kẹp trần 2.000.000.000.</small>
+        </div>
+        <div class="calc-field">
+          <label for="petBondLv">Duyên Phận (Bond): <span id="petBondLabel" class="num">Lv5</span> / 10</label>
+          <input id="petBondLv" type="range" min="1" max="10" step="1" value="5" class="calc-range">
+          <label class="calc-check" style="padding:2px 0 0;">
+            <input type="checkbox" id="petIsFusion" checked>
+            <span>Đang hợp thể (kích hoạt bonus Bond Lv5/Lv10)</span>
+          </label>
+        </div>
+      </div>
+
+      <div id="petEvoMetrics" class="calc-metrics"></div>
+
+      <div id="petBondBox" class="calc-note calc-note-ok"></div>
+
+      <div class="nro-table-wrap" style="margin-top:14px;">
+        <table class="nro-table" aria-label="Bảng mốc Tiến Hóa Đệ Tử 2.0">
+          <thead>
+            <tr>
+              <th>Bậc</th>
+              <th class="col-num">SM đệ yêu cầu</th>
+              <th class="col-num">Thỏi vàng (#457)</th>
+              <th class="col-num">Ngọc xanh</th>
+              <th class="col-num">Hồn BT (#934)</th>
+              <th class="col-num">Bonus HP/KI/SĐ</th>
+              <th class="col-num">Giảm hao Thể lực</th>
+              <th class="col-num">Max S5 Awake</th>
+            </tr>
+          </thead>
+          <tbody id="petEvoTableBody"></tbody>
+        </table>
+      </div>
+
+      <h3 class="calc-subhead">Thức Tỉnh Chiêu 5 Đệ Tử (Lv1–Lv5: Super Kame / Ma Phong Ba / Liên Hoàn Chưởng)</h3>
+      <div class="calc-form-grid">
+        <div class="calc-field">
+          <label for="awakeFrom">Cấp Thức Tỉnh hiện tại</label>
+          <select id="awakeFrom" class="form-control">
+            <option value="0" selected>Lv0 (chưa thức tỉnh)</option>
+            <option value="1">Lv1</option>
+            <option value="2">Lv2</option>
+            <option value="3">Lv3</option>
+            <option value="4">Lv4</option>
+          </select>
+        </div>
+        <div class="calc-field">
+          <label for="awakeTo">Cấp mục tiêu</label>
+          <select id="awakeTo" class="form-control">
+            <option value="1">Lv1 (-6% CD, +5% ST)</option>
+            <option value="2">Lv2 (-12% CD, +10% ST)</option>
+            <option value="3">Lv3 (-18% CD, +15% ST)</option>
+            <option value="4">Lv4 (-24% CD, +20% ST)</option>
+            <option value="5" selected>Lv5 (-30% CD, +25% ST)</option>
+          </select>
+        </div>
+        <div class="calc-field">
+          <label>Cơ chế an toàn</label>
+          <div style="font-size:13px;color:var(--ink-muted);padding-top:9px;line-height:1.45;">
+            Thất bại <strong>không mất</strong> và <strong>không roll lại kỹ năng</strong>. Mỗi cấp yêu cầu bậc Tiến Hóa đủ giới hạn (T1: Lv2, T2: Lv4, T3: Lv5).
+          </div>
+        </div>
+      </div>
+
+      <div id="awakeMetrics" class="calc-metrics"></div>
+
+      <div class="nro-table-wrap">
+        <table class="nro-table" aria-label="Chi phí và tỉ lệ Thức Tỉnh Chiêu 5">
+          <thead>
+            <tr>
+              <th>Cấp</th>
+              <th class="col-num">TV (#457)</th>
+              <th class="col-num">Hồn BT (#934)</th>
+              <th class="col-num">Tỉ lệ</th>
+              <th class="col-num">TB (lượt)</th>
+              <th class="col-num">Giảm CD / Tăng ST</th>
+            </tr>
+          </thead>
+          <tbody id="awakeTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
 </div>
 <?php
 $extraBodyJs = <<<'HTML'
@@ -962,13 +1275,17 @@ $extraBodyJs = <<<'HTML'
     'dap-do': 'enhance',
     'porata': 'porata',
     'tra-cuu': 'lookup',
-    'giap-tap-luyen': 'armor'
+    'giap-tap-luyen': 'armor',
+    'skh-aura': 'skh',
+    'chuyen-sinh': 'rebirth'
   };
   var revHash = {
     enhance: 'dap-do',
     porata: 'porata',
     lookup: 'tra-cuu',
-    armor: 'giap-tap-luyen'
+    armor: 'giap-tap-luyen',
+    skh: 'skh-aura',
+    rebirth: 'chuyen-sinh'
   };
 
   function activateTab(key, pushHash) {
@@ -1648,6 +1965,352 @@ $extraBodyJs = <<<'HTML'
   });
   renderArmor();
   renderG6();
+
+  // ==================== TAB 5: SKH 5/5 & HAO QUANG 3 LOP ====================
+  var AURA_BUNDLES = {
+    285: { back: 285, front: 295, ring: 305, name: 'Bản Năng Vô Cực', color: '#cbd5e1', unlock: 'SKH Thần Vũ Trụ Kaio (5/5) · Cải trang Gogeta UI (#1878/#1885) · Top 2 Siêu Hạng' },
+    286: { back: 286, front: 296, ring: 306, name: 'Bản Năng Hủy Diệt', color: '#7c3aed', unlock: 'SKH Thần Hủy Diệt (5/5) · Cải trang Ego (#1879/#1886/#1894)' },
+    287: { back: 287, front: 297, ring: 307, name: 'Siêu Xayda Thần Long', color: '#f59e0b', unlock: 'SKH Trái Đất (Songoku / Kirin / TXH 5/5) · Cải trang SSJ (#1875/#1876/#1882/#1883/#1890/#1891) · Top 3 Siêu Hạng' },
+    288: { back: 288, front: 298, ring: 308, name: 'Thần Kiếm Băng Giá', color: '#0ea5e9', unlock: 'SKH Xayda Cadic / Cadic M (5/5) · Cải trang Blue (#1877/#1884/#1893)' },
+    289: { back: 289, front: 299, ring: 309, name: 'Phượng Hoàng Lửa', color: '#ea580c', unlock: 'Full Set Thần Linh (#555–#567) · Cải trang Vegito God (#1892)' },
+    290: { back: 290, front: 300, ring: 310, name: 'Lôi Thần Hắc Ám', color: '#475569', unlock: 'Full Set Hủy Diệt (#650–#662) · Cải trang Base (#1881/#1889/#1991)' },
+    291: { back: 291, front: 301, ring: 311, name: 'Long Hồn Ngọc Lục Bảo', color: '#10b981', unlock: 'SKH Namếc (Ốc Tiêu / Picolo / Daimao / Nail 5/5) · Cải trang Broly Super (#1871–#1873)' },
+    292: { back: 292, front: 302, ring: 312, name: 'Thiên Sứ Thánh Quang', color: '#eab308', unlock: 'Full Set Thiên Sứ (#1048–#1062) · Cải trang Ultimate Hearts (#1888) / Future Gohan (#1990)' },
+    293: { back: 293, front: 303, ring: 313, name: 'Huyết Ma Chiến Thần', color: '#dc2626', unlock: 'SKH Xayda Kakarot / Nappa (5/5) · Huyết Chiến (<30% HP) · Gogeta Super Base (#1874)' },
+    294: { back: 294, front: 304, ring: 314, name: 'Tinh Tú Vũ Trụ', color: '#4f46e5', unlock: 'Full Set +10 (5/5) · Cải trang UI-Ego (#1880/#1887) · Top 1 Siêu Hạng' }
+  };
+
+  var SKH_SETS = [
+    // Trái Đất
+    { planet: 'td', planetLabel: 'Trái Đất', name: 'Set Songoku', opts: '#129, #141', aura: 287, eff5: '+100% sát thương Kamejoko (NPoint.java)', extra: '' },
+    { planet: 'td', planetLabel: 'Trái Đất', name: 'Set Thiên Xin Hăng', opts: '#127, #139', aura: 287, eff5: '×2 thời gian làm choáng Thái Dương Hạ San (SkillService.java)', extra: '' },
+    { planet: 'td', planetLabel: 'Trái Đất', name: 'Set Kirin', opts: '#128, #140', aura: 287, eff5: '×2 sát thương Quả Cầu Kênh Khi (NPoint.java)', extra: '' },
+    { planet: 'td', planetLabel: 'Trái Đất', name: 'Set Thần Vũ Trụ Kaio', opts: '#245–#248', aura: 285, eff5: 'Kaioken chỉ tốn 3% HP (gốc 10%) & +30% sát thương Kaioken', extra: '2/5: +15% Chí mạng · 4/5: Kaioken tốn 5% HP' },
+    { planet: 'td', planetLabel: 'Trái Đất', name: 'Set Gohan', opts: '#233, #234', aura: 0, eff5: '+30% vàng rơi (tlGold) & ×1,50 (+50%) tỉ lệ rơi đồ kích hoạt khi farm', extra: 'Set farm chuyên dụng (không gán hào quang riêng trong code)' },
+    // Namếc
+    { planet: 'nm', planetLabel: 'Namếc', name: 'Set Ốc Tiêu', opts: '#131, #143', aura: 291, eff5: '+100% sát thương Liên Hoàn (NPoint.java)', extra: '' },
+    { planet: 'nm', planetLabel: 'Namếc', name: 'Set Pikkoro Daimao', opts: '#132, #144', aura: 291, eff5: '×4 sát thương Đẻ Trứng (NPoint.java)', extra: '' },
+    { planet: 'nm', planetLabel: 'Namếc', name: 'Set Picolo', opts: '#130, #142', aura: 291, eff5: '×2 sát thương Makankosappo / Laze (NPoint.java)', extra: '' },
+    { planet: 'nm', planetLabel: 'Namếc', name: 'Set Nail', opts: '#237–#240', aura: 291, eff5: '+80% sát thương Masenko & giảm 50% hồi chiêu Masenko', extra: '2/5: +10% ST Chí mạng · 4/5: giảm 20% hồi chiêu Masenko' },
+    // Xayda
+    { planet: 'xd', planetLabel: 'Xayda', name: 'Set Kakarot', opts: '#133, #136', aura: 293, eff5: '+100% sát thương Galick (NPoint.java)', extra: '' },
+    { planet: 'xd', planetLabel: 'Xayda', name: 'Set Nappa', opts: '#135, #138', aura: 293, eff5: '+80% HP tối đa (NPoint.java)', extra: '' },
+    { planet: 'xd', planetLabel: 'Xayda', name: 'Set Cadic', opts: '#134, #137', aura: 288, eff5: '×5 thời gian Biến Khỉ (EffectSkillService.java)', extra: '' },
+    { planet: 'xd', planetLabel: 'Xayda', name: 'Set Cadic M', opts: '#241–#244', aura: 288, eff5: '+50% sát thương Tự Sát (lên cả công thức HPMax & sát thương skill)', extra: '2/5: +20% HP tối đa & +200 tầm nổ Tự Sát · 4/5: +20% ST Tự Sát' },
+    // Thần Hủy Diệt
+    { planet: 'thd', planetLabel: 'Thần Hủy Diệt', name: 'Set Thần Hủy Diệt (THD)', opts: '#251–#254', aura: 286, eff5: '+35% sát thương cuối lên Boss / Tháp / World Boss (kẹp trần hit), xuyên 50% khiên bảo hộ & ×2 tốc độ phá khiên hit', extra: '2/5: +5% Chí mạng, +15% ST CM PvE (PvP mùa giải: +7%) · 4/5: +25% ST CM PvE (PvP mùa giải: +12%) & Xuyên né đòn Boss' }
+  ];
+
+  var skhPlanet = 'all';
+  var skhBtns = Array.prototype.slice.call(document.querySelectorAll('[data-skh-planet]'));
+  var skhMetrics = document.getElementById('skhMetrics');
+  var skhGrid = document.getElementById('skhGrid');
+  var auraCatalogBody = document.getElementById('auraCatalogBody');
+
+  function auraChipsHtml(auraId) {
+    if (!auraId || !AURA_BUNDLES[auraId]) {
+      return '<span style="font-size:12px;color:var(--ink-muted);">Không gán hào quang riêng (dùng hào quang set gốc/Top/Cải trang)</span>';
+    }
+    var a = AURA_BUNDLES[auraId];
+    return '<div class="calc-aura-layers">'
+      + '<span class="calc-aura-chip"><span class="calc-aura-swatch" style="background:' + a.color + ';"></span>' + escHtml(a.name) + '</span>'
+      + '<span class="calc-tag">Ring #' + a.ring + ' · Back #' + a.back + ' · Front #' + a.front + '</span>'
+      + '</div>';
+  }
+
+  function renderSkh() {
+    var items = SKH_SETS.filter(function (s) {
+      return skhPlanet === 'all' || s.planet === skhPlanet;
+    });
+    var auraSet = {};
+    items.forEach(function (s) {
+      if (s.aura) auraSet[s.aura] = true;
+    });
+    var uniqueAuras = Object.keys(auraSet).length;
+    var planetMap = { all: '4 hành tinh / nhóm', td: 'Trái Đất', nm: 'Namếc', xd: 'Xayda', thd: 'Thần Hủy Diệt' };
+
+    skhMetrics.innerHTML =
+      metricCard('Bộ lọc đang xem', planetMap[skhPlanet], 'Đối chiếu trực tiếp SetClothes.java', true)
+      + metricCard('Số Set SKH hiển thị', items.length + ' Set', 'Đủ 5/5 món cùng option mới kích hoạt', false)
+      + metricCard('Bộ Hào Quang tương ứng', uniqueAuras + ' bộ 3 lớp', 'Hệ thống gồm 10 bộ (#285–#314)', false)
+      + metricCard('Lệnh kiểm tra trong game', 'checkset', 'Hiển thị số món 5/5 & hào quang ưu tiên', false);
+
+    skhGrid.innerHTML = items.map(function (s) {
+      return '<article class="calc-entry">'
+        + '<div class="calc-entry-head">'
+        + '<span class="calc-entry-title">' + escHtml(s.name) + '</span>'
+        + '<span class="calc-tag' + (s.planet === 'thd' ? ' is-bt4' : '') + '">' + escHtml(s.planetLabel) + ' · ' + escHtml(s.opts) + '</span>'
+        + '</div>'
+        + '<div class="calc-entry-meta"><strong>Hiệu ứng 5/5:</strong> ' + escHtml(s.eff5) + '</div>'
+        + (s.extra ? '<div class="calc-entry-meta"><strong>Mốc phụ (2/5 · 4/5):</strong> ' + escHtml(s.extra) + '</div>' : '')
+        + '<div class="calc-entry-foot" style="flex-direction:column;align-items:flex-start;gap:4px;">'
+        + '<span style="font-weight:700;color:var(--wood-dark);font-size:11.5px;">Hào Quang 3 Lớp khi đủ 5/5:</span>'
+        + auraChipsHtml(s.aura)
+        + '</div>'
+        + '</article>';
+    }).join('');
+  }
+
+  function renderAuraCatalog() {
+    var ids = [285, 286, 287, 288, 289, 290, 291, 292, 293, 294];
+    auraCatalogBody.innerHTML = ids.map(function (id) {
+      var a = AURA_BUNDLES[id];
+      return '<tr>'
+        + '<td><span style="display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--wood-dark);"><span class="calc-aura-swatch" style="background:' + a.color + ';"></span>' + escHtml(a.name) + '</span></td>'
+        + '<td><span class="calc-tag">Ring #' + a.ring + ' · Back #' + a.back + ' · Front #' + a.front + '</span></td>'
+        + '<td>' + escHtml(a.unlock) + '</td>'
+        + '</tr>';
+    }).join('');
+  }
+
+  skhBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      skhBtns.forEach(function (b) { b.classList.remove('is-active'); });
+      btn.classList.add('is-active');
+      skhPlanet = btn.getAttribute('data-skh-planet');
+      renderSkh();
+    });
+  });
+  renderAuraCatalog();
+  renderSkh();
+
+  // ==================== TAB 6: CHUYEN SINH (CS1-CS5) & DE TU 2.0 ====================
+  var CS_SPECS = [
+    null,
+    { lv: 1, title: 'CS1 — Phá Kén', gold: 5e9, gem: 500, hon: 0, capPct: 2, crit: 0, tp: 2, keep: false, extra: 'Về 1,5 tỷ SM' },
+    { lv: 2, title: 'CS2 — Thức Tỉnh', gold: 12e9, gem: 1000, hon: 20, capPct: 4, crit: 0, tp: 3, keep: false, extra: 'Về 1,5 tỷ SM' },
+    { lv: 3, title: 'CS3 — Thần Cảnh', gold: 25e9, gem: 2000, hon: 50, capPct: 6, crit: 1, tp: 4, keep: false, extra: 'Về 1,5 tỷ SM' },
+    { lv: 4, title: 'CS4 — Hủy Diệt', gold: 45e9, gem: 4000, hon: 80, capPct: 8, crit: 2, tp: 5, keep: false, extra: 'Về 1,5 tỷ SM' },
+    { lv: 5, title: 'CS5 — Siêu Việt', gold: 75e9, gem: 6000, hon: 120, capPct: 10, crit: 3, tp: 6, keep: true, extra: 'Giữ 120B SM + Badge #28 + Hộp #1922' }
+  ];
+
+  var PET_EVO_SPECS = [
+    null,
+    { tier: 1, sm: '40 tỷ', tv: 40, gem: 1000, hon: 50, statPct: 8, stamRed: 0, maxAwake: 2, extra: 'Mở slot 7–8 (Vòng cổ #1924–1926, Cổ vật #1927–1929)' },
+    { tier: 2, sm: '80 tỷ', tv: 100, gem: 2500, hon: 120, statPct: 16, stamRed: 15, maxAwake: 4, extra: 'Giảm 15% hao thể lực đệ tử' },
+    { tier: 3, sm: '120 tỷ', tv: 200, gem: 5000, hon: 250, statPct: 25, stamRed: 15, maxAwake: 5, extra: 'Tặng Hộp quà #1923 vào hộp thư + mở khóa S5 Lv5' }
+  ];
+
+  var BOND_THRESHOLDS = [0, 200, 500, 900, 1400, 2000, 2700, 3500, 4400, 5500];
+  var AWAKE_STEPS = [
+    null,
+    { lv: 1, tv: 5, hon: 20, rate: 100, cd: 6, dmg: 5 },
+    { lv: 2, tv: 10, hon: 40, rate: 80, cd: 12, dmg: 10 },
+    { lv: 3, tv: 15, hon: 60, rate: 60, cd: 18, dmg: 15 },
+    { lv: 4, tv: 20, hon: 80, rate: 45, cd: 24, dmg: 20 },
+    { lv: 5, tv: 25, hon: 100, rate: 30, cd: 30, dmg: 25 }
+  ];
+
+  var csFrom = document.getElementById('csFrom');
+  var csTo = document.getElementById('csTo');
+  var csMetrics = document.getElementById('csMetrics');
+  var csTableBody = document.getElementById('csTableBody');
+
+  function renderRebirth() {
+    var from = parseInt(csFrom.value, 10);
+    var to = parseInt(csTo.value, 10);
+    if (to <= from) {
+      to = Math.min(5, from + 1);
+      csTo.value = String(to);
+    }
+
+    var totGold = 0;
+    var totGem = 0;
+    var totHon = 0;
+    var gainTp = 0;
+    var cumTpAtTarget = 0;
+    for (var i = 1; i <= 5; i++) {
+      if (i <= to) cumTpAtTarget += CS_SPECS[i].tp;
+      if (i > from && i <= to) {
+        totGold += CS_SPECS[i].gold;
+        totGem += CS_SPECS[i].gem;
+        totHon += CS_SPECS[i].hon;
+        gainTp += CS_SPECS[i].tp;
+      }
+    }
+    var tgtSpec = CS_SPECS[to];
+
+    csMetrics.innerHTML =
+      metricCard('Chi phí cộng dồn (CS' + from + '→CS' + to + ')', fmtGold(totGold) + ' vàng', fmtInt(totGem) + ' ngọc · ' + fmtInt(totHon) + ' Hồn BT (#934)', true)
+      + metricCard('Bonus chỉ số tại CS' + to, '+' + tgtSpec.capPct + '% trần · +' + tgtSpec.crit + '% Crit', tgtSpec.keep ? 'Giữ nguyên 120 tỷ SM' : 'Sau CS quay về 1,5 tỷ SM', false)
+      + metricCard('Điểm Thiên Phú', cumTpAtTarget + ' / 20 điểm', 'Nhận thêm +' + gainTp + ' điểm từ chặng này', false)
+      + metricCard('Danh hiệu & Mốc đặc biệt', to === 5 ? 'Badge #28 + Hộp #1922' : 'Chưa tới mốc CS5', to === 5 ? 'Hạn 3.650 ngày · gửi vào hộp thư' : 'Đạt CS5 nhận Badge #28 & giữ 120B SM', to === 5);
+
+    csTableBody.innerHTML = [1, 2, 3, 4, 5].map(function (lv) {
+      var sp = CS_SPECS[lv];
+      var inRange = (lv > from && lv <= to);
+      return '<tr' + (inRange ? ' class="calc-row-hl"' : '') + '>'
+        + '<td><strong>' + escHtml(sp.title) + '</strong></td>'
+        + '<td class="col-num">' + fmtGold(sp.gold) + '</td>'
+        + '<td class="col-num">' + fmtInt(sp.gem) + '</td>'
+        + '<td class="col-num">' + fmtInt(sp.hon) + '</td>'
+        + '<td class="col-num calc-good">+' + sp.capPct + '%</td>'
+        + '<td class="col-num">' + (sp.crit > 0 ? ('+' + sp.crit + '%') : '—') + '</td>'
+        + '<td class="col-num">+' + sp.tp + '</td>'
+        + '<td>' + (sp.keep ? '<span class="calc-badge-gold">' + escHtml(sp.extra) + '</span>' : escHtml(sp.extra)) + '</td>'
+        + '</tr>';
+    }).join('');
+  }
+
+  csFrom.addEventListener('change', function () {
+    if (parseInt(csTo.value, 10) <= parseInt(csFrom.value, 10)) {
+      csTo.value = String(Math.min(5, parseInt(csFrom.value, 10) + 1));
+    }
+    renderRebirth();
+  });
+  csTo.addEventListener('change', renderRebirth);
+  renderRebirth();
+
+  var petEvoFrom = document.getElementById('petEvoFrom');
+  var petEvoTo = document.getElementById('petEvoTo');
+  var petBaseStat = document.getElementById('petBaseStat');
+  var petBondLv = document.getElementById('petBondLv');
+  var petBondLabel = document.getElementById('petBondLabel');
+  var petIsFusion = document.getElementById('petIsFusion');
+  var petEvoMetrics = document.getElementById('petEvoMetrics');
+  var petBondBox = document.getElementById('petBondBox');
+  var petEvoTableBody = document.getElementById('petEvoTableBody');
+
+  function renderPetEvo() {
+    var from = parseInt(petEvoFrom.value, 10);
+    var to = parseInt(petEvoTo.value, 10);
+    if (to <= from) {
+      to = Math.min(3, from + 1);
+      petEvoTo.value = String(to);
+    }
+    var baseStat = Math.max(1000, Math.min(2000000000, parseInt(petBaseStat.value, 10) || 500000));
+    var bondLv = Math.max(1, Math.min(10, parseInt(petBondLv.value, 10) || 1));
+    var isFusion = petIsFusion.checked;
+    petBondLabel.textContent = 'Lv' + bondLv;
+
+    var totTv = 0;
+    var totGem = 0;
+    var totHon = 0;
+    for (var t = from + 1; t <= to; t++) {
+      totTv += PET_EVO_SPECS[t].tv;
+      totGem += PET_EVO_SPECS[t].gem;
+      totHon += PET_EVO_SPECS[t].hon;
+    }
+
+    var tgt = PET_EVO_SPECS[to];
+    var fusionBondPct = isFusion ? (bondLv >= 10 ? 10 : (bondLv >= 5 ? 5 : 0)) : 0;
+    var totalStatPct = tgt.statPct + fusionBondPct;
+    var scaledStat = Math.min(2000000000, Math.floor(baseStat * (100 + totalStatPct) / 100));
+    var totalStamRed = Math.min(50, tgt.stamRed + (bondLv >= 3 ? 10 : 0));
+    var expReq = BOND_THRESHOLDS[bondLv - 1];
+    var minDays = Math.ceil(expReq / 500);
+    var pctBondBar = Math.round((expReq / 5500) * 100);
+
+    petEvoMetrics.innerHTML =
+      metricCard('Chi phí T' + from + ' → T' + to, totTv + ' TV (#457)', fmtInt(totGem) + ' ngọc · ' + fmtInt(totHon) + ' Hồn BT (#934)', true)
+      + metricCard('Yêu cầu SM đệ (T' + to + ')', tgt.sm, 'Mở tối đa Thức Tỉnh S5: Lv' + tgt.maxAwake, false)
+      + metricCard('Tổng bonus HP / KI / SĐ', '+' + totalStatPct + '%', 'Tiến hóa +' + tgt.statPct + '%' + (fusionBondPct > 0 ? (' + Bond +' + fusionBondPct + '%') : ''), true)
+      + metricCard('Chỉ số minh họa & Thể lực', fmtInt(scaledStat), 'Giảm ' + totalStamRed + '% hao Stamina (cap 50%)', false);
+
+    function perkChip(active, text) {
+      return '<span class="calc-perk' + (active ? '' : ' is-locked') + '">' + (active ? '✓ ' : '○ ') + escHtml(text) + '</span>';
+    }
+
+    petBondBox.innerHTML =
+      '<strong>Duyên Phận Lv' + bondLv + '/10:</strong> Cần tổng <strong>' + fmtInt(expReq) + ' EXP</strong> '
+      + '(giới hạn <strong>500 EXP/ngày</strong> → tối thiểu <strong>' + minDays + ' ngày</strong> tích lũy). '
+      + '<strong>Mốc T' + to + ':</strong> ' + escHtml(tgt.extra) + '.'
+      + '<div class="calc-bar-track"><div class="calc-bar-fill" style="width:' + pctBondBar + '%;"></div></div>'
+      + '<div class="calc-perk-list">'
+      + perkChip(bondLv >= 3, 'Lv3: -10% hao Stamina')
+      + perkChip(bondLv >= 5, 'Lv5: +5% khi hợp thể')
+      + perkChip(bondLv >= 8, 'Lv8: Chia sẻ vàng Thần Linh')
+      + perkChip(bondLv >= 10, 'Lv10: +10% hợp thể + Tự hồi sinh PvE (CD 5p)')
+      + '</div>';
+
+    petEvoTableBody.innerHTML = [1, 2, 3].map(function (t) {
+      var sp = PET_EVO_SPECS[t];
+      var inRange = (t > from && t <= to);
+      return '<tr' + (inRange ? ' class="calc-row-hl"' : '') + '>'
+        + '<td><strong>Tier ' + t + '</strong></td>'
+        + '<td class="col-num">' + escHtml(sp.sm) + '</td>'
+        + '<td class="col-num">' + sp.tv + '</td>'
+        + '<td class="col-num">' + fmtInt(sp.gem) + '</td>'
+        + '<td class="col-num">' + sp.hon + '</td>'
+        + '<td class="col-num calc-good">+' + sp.statPct + '%</td>'
+        + '<td class="col-num">' + (sp.stamRed > 0 ? ('-' + sp.stamRed + '%') : '0%') + '</td>'
+        + '<td class="col-num">Lv' + sp.maxAwake + '</td>'
+        + '</tr>';
+    }).join('');
+  }
+
+  petEvoFrom.addEventListener('change', function () {
+    if (parseInt(petEvoTo.value, 10) <= parseInt(petEvoFrom.value, 10)) {
+      petEvoTo.value = String(Math.min(3, parseInt(petEvoFrom.value, 10) + 1));
+    }
+    renderPetEvo();
+  });
+  [petEvoTo, petBaseStat, petBondLv, petIsFusion].forEach(function (el) {
+    el.addEventListener('input', renderPetEvo);
+    el.addEventListener('change', renderPetEvo);
+  });
+  renderPetEvo();
+
+  var awakeFrom = document.getElementById('awakeFrom');
+  var awakeTo = document.getElementById('awakeTo');
+  var awakeMetrics = document.getElementById('awakeMetrics');
+  var awakeTableBody = document.getElementById('awakeTableBody');
+
+  function renderAwake() {
+    var from = parseInt(awakeFrom.value, 10);
+    var to = parseInt(awakeTo.value, 10);
+    if (to <= from) {
+      to = Math.min(5, from + 1);
+      awakeTo.value = String(to);
+    }
+
+    var totExpTries = 0;
+    var totExpTv = 0;
+    var totExpHon = 0;
+    var totP90Tv = 0;
+    var totP90Hon = 0;
+    for (var lv = from + 1; lv <= to; lv++) {
+      var st = AWAKE_STEPS[lv];
+      var ex = expectedAttempts(st.rate, 0);
+      var p90 = p90Attempts(st.rate, 0);
+      totExpTries += ex;
+      totExpTv += ex * st.tv;
+      totExpHon += ex * st.hon;
+      totP90Tv += p90 * st.tv;
+      totP90Hon += p90 * st.hon;
+    }
+    var tgt = AWAKE_STEPS[to];
+    var tierNeed = to <= 2 ? 'Tier 1' : (to <= 4 ? 'Tier 2' : 'Tier 3');
+
+    awakeMetrics.innerHTML =
+      metricCard('Chi phí TB (Lv' + from + ' → Lv' + to + ')', fmtInt(Math.ceil(totExpTv)) + ' TV', fmtInt(Math.ceil(totExpHon)) + ' Hồn BT · TB ' + fmtAttempts(totExpTries) + ' lượt', true)
+      + metricCard('Dự toán tự tin 90%', fmtInt(totP90Tv) + ' TV', fmtInt(totP90Hon) + ' Hồn BT (#934)', false)
+      + metricCard('Hiệu ứng tại Lv' + to, '-' + tgt.cd + '% CD · +' + tgt.dmg + '% ST', 'Áp dụng cho Chiêu 5 đệ tử', false)
+      + metricCard('Yêu cầu Tiến Hóa', tierNeed, 'Lv5 cần Đệ Tử 2.0 Tier 3', false);
+
+    awakeTableBody.innerHTML = [1, 2, 3, 4, 5].map(function (lv) {
+      var st = AWAKE_STEPS[lv];
+      var ex = expectedAttempts(st.rate, 0);
+      var inRange = (lv > from && lv <= to);
+      return '<tr' + (inRange ? ' class="calc-row-hl"' : '') + '>'
+        + '<td><strong>Lv' + lv + '</strong></td>'
+        + '<td class="col-num">' + st.tv + '</td>'
+        + '<td class="col-num">' + st.hon + '</td>'
+        + '<td class="col-num">' + st.rate + '%</td>'
+        + '<td class="col-num">' + fmtAttempts(ex) + '</td>'
+        + '<td class="col-num calc-good">-' + st.cd + '% CD / +' + st.dmg + '% ST</td>'
+        + '</tr>';
+    }).join('');
+  }
+
+  awakeFrom.addEventListener('change', function () {
+    if (parseInt(awakeTo.value, 10) <= parseInt(awakeFrom.value, 10)) {
+      awakeTo.value = String(Math.min(5, parseInt(awakeFrom.value, 10) + 1));
+    }
+    renderAwake();
+  });
+  awakeTo.addEventListener('change', renderAwake);
+  renderAwake();
 })();
 </script>
 HTML;
