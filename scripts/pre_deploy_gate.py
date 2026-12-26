@@ -726,61 +726,166 @@ def check_hardcoded_secrets(root: Path) -> CheckResult:
 def check_aura_effects_integrity(root: Path) -> CheckResult:
     d_main = root / "data" / "effdata"
     d_new = root / "New" / "data" / "effdata"
+    img_main_base = root / "data" / "effect"
+    img_new_base = root / "New" / "data" / "effect"
     if not d_main.exists():
         return CheckResult("aura_effects_integrity", "SKIP", "data/effdata not found", [], {})
 
     expected_ids = list(range(285, 315))  # 30 files: back(285..294), front(295..304), ring(305..314)
+    expected_png_dims = {
+        "x1": (248, 252),
+        "x2": (496, 504),
+        "x3": (744, 756),
+        "x4": (992, 1008),
+    }
     missing: list[dict[str, Any]] = []
     bad_size: list[dict[str, Any]] = []
     bad_header: list[dict[str, Any]] = []
+    bad_img: list[dict[str, Any]] = []
     parity_mismatch: list[dict[str, Any]] = []
-    check_new = d_new.exists()
+    check_new = (root / "New" / "data").exists()
     checked = 0
+    checked_png = 0
 
     for eid in expected_ids:
         fname = f"DataEffect_{eid}"
         p_main = d_main / fname
         if not p_main.is_file():
             missing.append({"file": fname, "issue": "MISSING_IN_data"})
-            continue
-        raw = p_main.read_bytes()
-        checked += 1
-        if len(raw) != 215:
-            bad_size.append({"file": fname, "issue": "BAD_LENGTH", "bytes": len(raw), "expected": 215})
-        elif raw[0] != 16 or int.from_bytes(raw[81:83], "big") != 16 or raw[213:215] != b"\x00\x00":
-            bad_header.append({"file": fname, "issue": "BAD_HEADER_OR_TAIL"})
-
-        if check_new:
-            p_new = d_new / fname
-            if not p_new.is_file():
-                parity_mismatch.append({"file": fname, "issue": "MISSING_IN_New"})
+        else:
+            raw = p_main.read_bytes()
+            checked += 1
+            if len(raw) != 215:
+                bad_size.append({"file": fname, "issue": "BAD_LENGTH", "bytes": len(raw), "expected": 215})
             else:
-                h_main = hashlib.sha256(raw).hexdigest()
-                h_new = hashlib.sha256(p_new.read_bytes()).hexdigest()
-                if h_main != h_new:
-                    parity_mismatch.append({"file": fname, "issue": "SHA256_MISMATCH"})
+                off = 0
+                n_img = raw[off]
+                off += 1
+                if n_img != 16:
+                    bad_header.append({"file": fname, "issue": "BAD_N_IMG", "n_img": n_img})
+                else:
+                    for idx in range(n_img):
+                        img_id = raw[off]
+                        x0 = raw[off + 1]
+                        y0 = raw[off + 2]
+                        w = raw[off + 3]
+                        h = raw[off + 4]
+                        off += 5
+                        if img_id != idx or x0 > 255 or y0 > 255 or w > 255 or h > 255 or (x0 + w) > 248 or (y0 + h) > 252:
+                            bad_header.append({
+                                "file": fname,
+                                "issue": "BAD_IMG_RECT",
+                                "index": idx,
+                                "img_id": img_id,
+                                "rect": [x0, y0, w, h],
+                            })
+                            break
+                    else:
+                        n_frames = int.from_bytes(raw[off:off + 2], "big")
+                        off += 2
+                        if n_frames != 16:
+                            bad_header.append({"file": fname, "issue": "BAD_N_FRAMES", "n_frames": n_frames})
+                        else:
+                            for fr in range(n_frames):
+                                n_parts = raw[off]
+                                dx = int.from_bytes(raw[off + 1:off + 3], "big", signed=True)
+                                dy = int.from_bytes(raw[off + 3:off + 5], "big", signed=True)
+                                iid = raw[off + 5]
+                                off += 6
+                                if n_parts != 1 or dx != -31 or dy != -58 or iid != fr:
+                                    bad_header.append({
+                                        "file": fname,
+                                        "issue": "BAD_FRAME",
+                                        "frame": fr,
+                                        "n_parts": n_parts,
+                                        "dx": dx,
+                                        "dy": dy,
+                                        "iid": iid,
+                                    })
+                                    break
+                            else:
+                                arr_len = int.from_bytes(raw[off:off + 2], "big")
+                                off += 2
+                                if arr_len != 16:
+                                    bad_header.append({"file": fname, "issue": "BAD_ARR_LEN", "arr_len": arr_len})
+                                else:
+                                    for k in range(arr_len):
+                                        entry = int.from_bytes(raw[off:off + 2], "big")
+                                        off += 2
+                                        if entry != k:
+                                            bad_header.append({
+                                                "file": fname,
+                                                "issue": "BAD_ARR_ENTRY",
+                                                "index": k,
+                                                "value": entry,
+                                            })
+                                            break
+                                    else:
+                                        if off != 213 or raw[213:215] != b"\x00\x00":
+                                            bad_header.append({"file": fname, "issue": "BAD_TAIL", "offset": off})
 
-    findings = missing + bad_size + bad_header + parity_mismatch
+            if check_new:
+                p_new = d_new / fname
+                if not p_new.is_file():
+                    parity_mismatch.append({"file": fname, "issue": "MISSING_IN_New"})
+                else:
+                    h_main = hashlib.sha256(raw).hexdigest()
+                    h_new = hashlib.sha256(p_new.read_bytes()).hexdigest()
+                    if h_main != h_new:
+                        parity_mismatch.append({"file": fname, "issue": "SHA256_MISMATCH"})
+
+        for zoom, exp_dims in expected_png_dims.items():
+            png_name = f"ImgEffect_{eid}.png"
+            png_rel = f"effect/{zoom}/{png_name}"
+            p_png_main = img_main_base / zoom / png_name
+            if not p_png_main.is_file():
+                bad_img.append({"file": png_rel, "issue": "MISSING_IN_data"})
+                continue
+            png_bytes = p_png_main.read_bytes()
+            checked_png += 1
+            if len(png_bytes) < 24 or png_bytes[:8] != b"\x89PNG\r\n\x1a\n" or png_bytes[12:16] != b"IHDR":
+                bad_img.append({"file": png_rel, "issue": "INVALID_PNG_HEADER"})
+            else:
+                w = int.from_bytes(png_bytes[16:20], "big")
+                h = int.from_bytes(png_bytes[20:24], "big")
+                if (w, h) != exp_dims:
+                    bad_img.append({"file": png_rel, "issue": "BAD_PNG_DIMS", "actual": [w, h], "expected": list(exp_dims)})
+            if check_new:
+                p_png_new = img_new_base / zoom / png_name
+                if not p_png_new.is_file():
+                    parity_mismatch.append({"file": png_rel, "issue": "MISSING_IN_New"})
+                else:
+                    h_main = hashlib.sha256(png_bytes).hexdigest()
+                    h_new = hashlib.sha256(p_png_new.read_bytes()).hexdigest()
+                    if h_main != h_new:
+                        parity_mismatch.append({"file": png_rel, "issue": "SHA256_MISMATCH"})
+
+    findings = missing + bad_size + bad_header + bad_img + parity_mismatch
     status = "FAIL" if findings else "PASS"
     parity_note = (
         f"New/ parity={'OK' if not parity_mismatch else f'{len(parity_mismatch)} mismatch(es)'}"
         if check_new
         else "New/ skipped (not present)"
     )
+    expected_png_total = len(expected_ids) * len(expected_png_dims)
     return CheckResult(
         name="aura_effects_integrity",
         status=status,
         summary=(
-            f"Checked {checked}/{len(expected_ids)} DataEffect_285..314: "
-            f"{len(missing)} missing, {len(bad_size)} bad size, {len(bad_header)} bad header; {parity_note}"
+            f"Checked {checked}/{len(expected_ids)} DataEffect_285..314 & {checked_png}/{expected_png_total} ImgEffect PNGs (x1..x4): "
+            f"{len(missing)} missing, {len(bad_size)} bad size, {len(bad_header)} bad struct, "
+            f"{len(bad_img)} bad png; {parity_note}"
         ),
         findings=findings[:50],
         counts={
             "expected": len(expected_ids),
             "checked": checked,
+            "expected_png": expected_png_total,
+            "checked_png": checked_png,
             "missing": len(missing),
             "bad_size": len(bad_size),
             "bad_header": len(bad_header),
+            "bad_img": len(bad_img),
             "parity_mismatch": len(parity_mismatch),
         },
     )
@@ -860,7 +965,7 @@ def scan_php_delimiters(text: str) -> list[str]:
                 label = m.group(1) or m.group(2) or m.group(3)
                 line += 1
                 pos = i + m.end()
-                end_re = re.compile(rf"^[ \t]*{re.escape(label)}(?![A-Za-z0-9_])", re.MULTILINE)
+                end_re = re.compile(rf"^[ \t]*{re.escape(label)};?[ \t]*\r?$", re.MULTILINE)
                 em = end_re.search(text, pos)
                 if not em:
                     errors.append(f"Unclosed heredoc/nowdoc '{label}' at line {start_line}")

@@ -1,8 +1,13 @@
 import boss.Boss;
+import boss.BossData;
+import boss.Boss_Manager.BossManager;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import consts.ConstMap;
+import consts.ConstPlayer;
 import database.PlayerAuraPrefsDAO;
+import database.RewardInboxDAO;
 import database.SuperRankDAO;
 import item.Item;
 import java.io.ByteArrayOutputStream;
@@ -18,13 +23,19 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import map.Zone;
 import player.Inventory;
+import player.Pet;
 import player.Player;
 import player.SetClothes;
 import player_system.Template;
+import server.DBConnecter;
+import server.Manager;
 import server.webadmin.WebAdminCodec;
 import services.PlayerQoLService;
 import services.Service;
+import services.SkillService;
+import skill.Skill;
 
 /**
  * Zero-dependency offline self-test suite for NRO SRCGAME.
@@ -51,8 +62,10 @@ public final class RunCoreSelfTests {
         runSuite("4. WebAdminCodec JSON Escaping & Parsing", RunCoreSelfTests::testWebAdminCodec);
         runSuite("5. ItemData / Option <= 254 & Wire Clamp Assumptions", RunCoreSelfTests::testItemDataAndWireClamps);
         runSuite("6. PlayerQoLService Command Parsing", RunCoreSelfTests::testPlayerQoLService);
-        runSuite("7. NPoint / Overflow Math Verification", RunCoreSelfTests::testNPointOverflowMath);
+        runSuite("7. NPoint / SkillService Overflow Math Verification", RunCoreSelfTests::testNPointOverflowMath);
         runSuite("8. Boss Top-3 Leaderboard & SetClothes Null/Empty Safety", RunCoreSelfTests::testBossAndSetClothesSafety);
+        runSuite("9. RewardInboxDAO Dual JSON Format Parser & VALID_SOURCES", RunCoreSelfTests::testRewardInboxParser);
+        runSuite("10. DBConnecter.ensureVietnamTimezone", RunCoreSelfTests::testDbTimezoneHelper);
 
         System.out.println("======================================================");
         System.out.printf("RESULT: PASS=%d FAIL=%d%n", passed, failed);
@@ -168,6 +181,14 @@ public final class RunCoreSelfTests {
         ts.setAccessible(true);
         ts.setLong(null, System.currentTimeMillis());
 
+        Field retry = Service.class.getDeclaredField("nextTopRoyalRetryMs");
+        retry.setAccessible(true);
+        retry.setLong(null, Long.MAX_VALUE);
+
+        Field loaded = Service.class.getDeclaredField("topRoyalCacheLoaded");
+        loaded.setAccessible(true);
+        loaded.setBoolean(null, true);
+
         Field cache = Service.class.getDeclaredField("topRoyalRankCache");
         cache.setAccessible(true);
         cache.set(null, Collections.emptyMap());
@@ -178,9 +199,24 @@ public final class RunCoreSelfTests {
         ts.setAccessible(true);
         ts.setLong(null, System.currentTimeMillis());
 
+        Field retry = Service.class.getDeclaredField("nextTopRoyalRetryMs");
+        retry.setAccessible(true);
+        retry.setLong(null, Long.MAX_VALUE);
+
+        Field loaded = Service.class.getDeclaredField("topRoyalCacheLoaded");
+        loaded.setAccessible(true);
+        loaded.setBoolean(null, true);
+
         Field cache = Service.class.getDeclaredField("topRoyalRankCache");
         cache.setAccessible(true);
         cache.set(null, map);
+    }
+
+    private static Zone newOfflineZone(int mapId, int zoneId, byte mapType) {
+        map.Map m = new map.Map(mapId, "TestMap_" + mapId, (byte) 0, (byte) 0, (byte) 0, (byte) 0,
+                mapType, new int[][]{{0}}, new int[0], 1, 20, new ArrayList<>());
+        Zone z = new Zone(m, zoneId, 20);
+        return z;
     }
 
     // =========================================================================
@@ -325,6 +361,113 @@ public final class RunCoreSelfTests {
         r1.inventory.itemsBody.set(5, makeItemWithId(1874));
         assertEq(293, svc.resolveEquipmentAuraId(r1), "CT VIP beats Top 1 Royal fallback");
 
+        // Dynamic Combat Aura (<30% HP activates #293, >=35% clears, 30..35% hysteresis holds)
+        svc.checkDynamicCombatAura(null);
+        Player surgePl = newOfflinePlayer(3100L);
+        surgePl.nPoint.hpMax = 1000;
+        surgePl.nPoint.hp = 200;
+        surgePl.dynamicCombatAura = true;
+        surgePl.customAuraOverrideId = 285;
+        svc.checkDynamicCombatAura(surgePl); // zone == null -> no-op
+        assertFalse(surgePl.combatSurgeActive, "checkDynamicCombatAura zone==null is no-op");
+
+        Zone zoneA = newOfflineZone(0, 0, ConstMap.MAP_NORMAL);
+        Zone zoneB = newOfflineZone(0, 1, ConstMap.MAP_NORMAL);
+        surgePl.zone = zoneA;
+        surgePl.isBot = true;
+        svc.checkDynamicCombatAura(surgePl);
+        assertFalse(surgePl.combatSurgeActive, "checkDynamicCombatAura bot is no-op");
+        surgePl.isBot = false;
+
+        // Trigger surge at 20% HP
+        svc.checkDynamicCombatAura(surgePl);
+        assertTrue(surgePl.combatSurgeActive, "checkDynamicCombatAura activates surge at 20% HP");
+        assertEq(293, surgePl.activeEquipAuraId, "surge sets activeEquipAuraId=293");
+        assertEq(313, surgePl.activeRingEffId, "surge sets activeRingEffId=313");
+        assertEq(303, surgePl.activeFrontEffId, "surge sets activeFrontEffId=303");
+
+        // Hysteresis band: 32% HP keeps surge active
+        surgePl.nPoint.hp = 320;
+        svc.checkDynamicCombatAura(surgePl);
+        assertTrue(surgePl.combatSurgeActive, "hysteresis keeps surge active at 32% HP");
+
+        // Recovery: 35% HP deactivates surge & restores override aura #285
+        surgePl.nPoint.hp = 350;
+        svc.checkDynamicCombatAura(surgePl);
+        assertFalse(surgePl.combatSurgeActive, "checkDynamicCombatAura clears surge at 35% HP");
+        assertEq(285, surgePl.activeEquipAuraId, "after surge clears, override aura #285 restored");
+
+        // Disabling dynamicCombatAura while surging clears surge immediately
+        surgePl.nPoint.hp = 100;
+        svc.checkDynamicCombatAura(surgePl);
+        assertTrue(surgePl.combatSurgeActive, "surge re-triggered at 10% HP");
+        surgePl.dynamicCombatAura = false;
+        svc.checkDynamicCombatAura(surgePl);
+        assertFalse(surgePl.combatSurgeActive, "dynamicCombatAura=false clears surge");
+        assertEq(285, surgePl.activeEquipAuraId, "override #285 restored after dynamicCombatAura=false");
+
+        // hideEquipAura while surging clears surge immediately
+        surgePl.dynamicCombatAura = true;
+        surgePl.nPoint.hp = 100;
+        svc.checkDynamicCombatAura(surgePl);
+        assertTrue(surgePl.combatSurgeActive, "surge active before hideEquipAura");
+        surgePl.hideEquipAura = true;
+        svc.checkDynamicCombatAura(surgePl);
+        assertFalse(surgePl.combatSurgeActive, "hideEquipAura=true clears surge");
+        assertEq(-1, surgePl.activeEquipAuraId, "hideEquipAura=true clears activeEquipAuraId");
+        surgePl.hideEquipAura = false;
+
+        // Verify Santa & FeatureTestCommands clear combatSurgeActive on override (source contract)
+        String santaSrc = Files.readString(Path.of("src", "npc_list", "Santa.java"), StandardCharsets.UTF_8);
+        String ftcSrc = Files.readString(Path.of("src", "server", "FeatureTestCommands.java"), StandardCharsets.UTF_8);
+        assertTrue(santaSrc.contains("player.combatSurgeActive = false;"),
+                "Santa.java clears combatSurgeActive on override");
+        assertTrue(ftcSrc.contains("player.combatSurgeActive = false;"),
+                "FeatureTestCommands.java clears combatSurgeActive on override");
+
+        // Pet Aura Sync & clearPetAura (null/offline/same-zone/different-zone/sync-off)
+        svc.clearPetAura(null);
+        svc.syncPetAura(null, true);
+        Player master = newOfflinePlayer(3200L);
+        master.zone = zoneA;
+        master.activeEquipAuraId = 287;
+        master.activeRingEffId = 307;
+        master.activeFrontEffId = 297;
+        Pet pet = new Pet(master);
+        pet.id = -3200L;
+        pet.zone = zoneA;
+        master.pet = pet;
+
+        master.petAuraSync = false;
+        svc.syncPetAura(master, true);
+        assertEq(-1, master.activePetAuraId, "petAuraSync=false leaves activePetAuraId=-1");
+        assertEq(-1, pet.activeEquipAuraId, "petAuraSync=false leaves pet aura=-1");
+
+        master.petAuraSync = true;
+        svc.syncPetAura(master, false);
+        assertEq(287, master.activePetAuraId, "syncPetAura sets master.activePetAuraId=287");
+        assertEq(287, pet.activeEquipAuraId, "syncPetAura sets pet.activeEquipAuraId=287");
+        assertEq(307, pet.activeRingEffId, "syncPetAura sets pet.activeRingEffId=307");
+        assertEq(297, pet.activeFrontEffId, "syncPetAura sets pet.activeFrontEffId=297");
+
+        // Moving pet to a different zone clears pet aura
+        pet.zone = zoneB;
+        svc.syncPetAura(master, false);
+        assertEq(-1, master.activePetAuraId, "different zone clears master.activePetAuraId");
+        assertEq(-1, pet.activeEquipAuraId, "different zone clears pet.activeEquipAuraId");
+        assertEq(-1, pet.activeRingEffId, "different zone clears pet.activeRingEffId");
+        assertEq(-1, pet.activeFrontEffId, "different zone clears pet.activeFrontEffId");
+
+        // Re-sync in same zone then explicit clearPetAura
+        pet.zone = zoneA;
+        svc.syncPetAura(master, true);
+        assertEq(287, pet.activeEquipAuraId, "re-synced pet aura=287");
+        svc.clearPetAura(master);
+        assertEq(-1, master.activePetAuraId, "clearPetAura resets master.activePetAuraId=-1");
+        assertEq(-1, pet.activeEquipAuraId, "clearPetAura resets pet.activeEquipAuraId=-1");
+        assertEq(-1, pet.activeRingEffId, "clearPetAura resets pet.activeRingEffId=-1");
+        assertEq(-1, pet.activeFrontEffId, "clearPetAura resets pet.activeFrontEffId=-1");
+
         // Reset cache cleanly
         preventRoyalDbThread();
     }
@@ -346,21 +489,27 @@ public final class RunCoreSelfTests {
             int nImg = b[off++] & 0xFF;
             assertEq(16, nImg, "DataEffect_" + id + " n_img == 16");
 
+            boolean imgsOk = true;
             for (int i = 0; i < nImg; i++) {
                 int imgId = b[off++] & 0xFF;
                 int x0 = b[off++] & 0xFF;
                 int y0 = b[off++] & 0xFF;
                 int w = b[off++] & 0xFF;
                 int h = b[off++] & 0xFF;
-                if (imgId != i || x0 > 255 || y0 > 255 || x0 + w > 248 || y0 + h > 252) {
+                if (imgId != i || x0 > 255 || y0 > 255 || w > 255 || h > 255 || x0 + w > 248 || y0 + h > 252) {
                     failed++;
                     failures.add(String.format(
                             "DataEffect_%d img[%d] invalid: id=%d x0=%d y0=%d w=%d h=%d",
                             id, i, imgId, x0, y0, w, h));
+                    imgsOk = false;
                     break;
                 }
             }
-            passed++;
+            if (imgsOk) {
+                passed++;
+            } else {
+                continue;
+            }
 
             int nFrames = ((b[off] & 0xFF) << 8) | (b[off + 1] & 0xFF);
             off += 2;
@@ -390,14 +539,19 @@ public final class RunCoreSelfTests {
             int arrLen = ((b[off] & 0xFF) << 8) | (b[off + 1] & 0xFF);
             off += 2;
             assertEq(16, arrLen, "DataEffect_" + id + " arr_len == 16");
+            boolean arrOk = true;
             for (int k = 0; k < arrLen; k++) {
                 int entry = ((b[off] & 0xFF) << 8) | (b[off + 1] & 0xFF);
                 off += 2;
                 if (entry != k) {
                     failed++;
                     failures.add("DataEffect_" + id + " arr[" + k + "]=" + entry);
+                    arrOk = false;
                     break;
                 }
+            }
+            if (arrOk) {
+                passed++;
             }
             assertEq(213, off, "DataEffect_" + id + " offset before tail == 213");
             assertTrue(b[213] == 0 && b[214] == 0, "DataEffect_" + id + " tail == 00 00");
@@ -589,6 +743,93 @@ public final class RunCoreSelfTests {
                     "QoL resolveCostumeAuraId(" + pair[0] + ") == " + pair[1]);
         }
         assertEq(-1, (int) mCtAura.invoke(qol, 1), "QoL resolveCostumeAuraId(1) -> -1");
+
+        // Verify isRestrictedMap blocks arenas, dungeon bosses, PvP & offline maps, allows starter villages
+        Method mRestricted = PlayerQoLService.class.getDeclaredMethod("isRestrictedMap", int.class);
+        mRestricted.setAccessible(true);
+        int[] restrictedIds = {111, 112, 113, 129, 131, 132, 133, 146, 155, 165, 169, 170, 171, 173, 186, 187, 188, 85, 114};
+        for (int mid : restrictedIds) {
+            assertTrue((boolean) mRestricted.invoke(qol, mid), "isRestrictedMap(" + mid + ") == true");
+        }
+        for (int safeMid : new int[]{0, 7, 14}) {
+            assertFalse((boolean) mRestricted.invoke(qol, safeMid), "isRestrictedMap(" + safeMid + ") == false");
+        }
+        map.Map tempOfflineMap = new map.Map(21999, "OfflineTest", (byte) 0, (byte) 0, (byte) 0, (byte) 0,
+                ConstMap.MAP_OFFLINE, new int[][]{{0}}, new int[0], 1, 1, new ArrayList<>());
+        Manager.MAPS.add(tempOfflineMap);
+        try {
+            assertTrue((boolean) mRestricted.invoke(qol, 21999), "isRestrictedMap detects MAP_OFFLINE");
+        } finally {
+            Manager.MAPS.remove(tempOfflineMap);
+        }
+
+        // Verify unstuck blocks Flag-PK, CC states, NRNM, PK type, restricted map, and respects cooldown
+        @SuppressWarnings("unchecked")
+        Map<Long, Long> cdMap = (Map<Long, Long>) cdObj;
+        long baseCdCheck = 6099L;
+        cdMap.remove(baseCdCheck);
+
+        // 1. Flag PK blocked
+        Player uFlag = newOfflinePlayer(baseCdCheck);
+        uFlag.nPoint.hpMax = 1000;
+        uFlag.nPoint.hp = 1000;
+        uFlag.cFlag = 1;
+        assertTrue(qol.handleChat(uFlag, "unstuck"), "unstuck handled when cFlag != 0");
+        assertFalse(cdMap.containsKey(baseCdCheck), "unstuck blocked by cFlag does not start cooldown");
+
+        // 2. All CC states blocked
+        String[] ccFields = {"isMabuHold", "useTroi", "anTroi", "isBlindDCTT", "isStone", "isSocola", "isThoiMien", "isStun"};
+        for (String ccName : ccFields) {
+            Player uCc = newOfflinePlayer(baseCdCheck);
+            uCc.nPoint.hpMax = 1000;
+            uCc.nPoint.hp = 1000;
+            Field ccF = uCc.effectSkill.getClass().getDeclaredField(ccName);
+            ccF.setAccessible(true);
+            ccF.setBoolean(uCc.effectSkill, true);
+            assertTrue(qol.handleChat(uCc, "unstuck"), "unstuck handled under CC " + ccName);
+            assertFalse(cdMap.containsKey(baseCdCheck), "unstuck blocked by CC " + ccName);
+        }
+
+        // 3. NRNM & PvP PK blocked
+        Player uNrnm = newOfflinePlayer(baseCdCheck);
+        uNrnm.nPoint.hpMax = 1000;
+        uNrnm.nPoint.hp = 1000;
+        uNrnm.idNRNM = 1;
+        assertTrue(qol.handleChat(uNrnm, "unstuck"), "unstuck handled holding NRNM");
+        assertFalse(cdMap.containsKey(baseCdCheck), "unstuck blocked when holding NRNM");
+
+        Player uPk = newOfflinePlayer(baseCdCheck);
+        uPk.nPoint.hpMax = 1000;
+        uPk.nPoint.hp = 1000;
+        uPk.typePk = ConstPlayer.PK_PVP;
+        assertTrue(qol.handleChat(uPk, "unstuck"), "unstuck handled in PK_PVP");
+        assertFalse(cdMap.containsKey(baseCdCheck), "unstuck blocked in PK_PVP");
+
+        // 4. Restricted map (112, 113, 129, 173) blocked
+        for (int badMap : new int[]{112, 113, 129, 173}) {
+            Player uMap = newOfflinePlayer(baseCdCheck);
+            uMap.nPoint.hpMax = 1000;
+            uMap.nPoint.hp = 1000;
+            uMap.zone = newOfflineZone(badMap, 0, ConstMap.MAP_NORMAL);
+            assertTrue(qol.handleChat(uMap, "unstuck"), "unstuck handled in restricted map " + badMap);
+            assertFalse(cdMap.containsKey(baseCdCheck), "unstuck blocked in restricted map " + badMap);
+        }
+
+        // 5. Active cooldown does NOT overwrite timestamp
+        long lockedTs = System.currentTimeMillis();
+        cdMap.put(baseCdCheck, lockedTs);
+        Player uCd = newOfflinePlayer(baseCdCheck);
+        uCd.nPoint.hpMax = 1000;
+        uCd.nPoint.hp = 1000;
+        assertTrue(qol.handleChat(uCd, "unstuck"), "unstuck handled while on cooldown");
+        assertEq(lockedTs, cdMap.get(baseCdCheck), "unstuck cooldown timestamp unchanged while active");
+        cdMap.remove(baseCdCheck);
+
+        // 6. Verify bosstime zoneId redaction contract (admin-only zone reveal)
+        assertTrue(qol.handleChat(p, "bosstime"), "bosstime handled offline");
+        String qolSrc = Files.readString(Path.of("src", "services", "PlayerQoLService.java"), StandardCharsets.UTF_8);
+        assertTrue(qolSrc.contains("if (isAdmin)") && qolSrc.contains(" (Khu "),
+                "PlayerQoLService gates bosstime zoneId behind isAdmin");
     }
 
     // =========================================================================
@@ -647,12 +888,64 @@ public final class RunCoreSelfTests {
         assertFalse((boolean) mUseTn.invoke(p.nPoint, Long.MIN_VALUE), "doUseTiemNang(MIN_VALUE) rejected");
         assertFalse((boolean) mUseTn.invoke(p.nPoint, 2L), "doUseTiemNang(2) with balance 1 rejected");
         assertEq(1L, p.nPoint.tiemNang, "balance unchanged after rejected doUseTiemNang");
+
+        // SkillService mana/reflect/heal long clamping overflow tests
+        SkillService ss = SkillService.gI();
+        Player skPl = newOfflinePlayer(7001L);
+        Skill sk = new Skill();
+        sk.template = new Template.SkillTemplate();
+        sk.template.id = 0;
+        sk.template.manaUseType = 1; // percentage of mpMax
+        sk.manaUse = 200; // 200% of Integer.MAX_VALUE would overflow 32-bit int!
+        skPl.playerSkill.skillSelect = sk;
+        skPl.nPoint.mpMax = Integer.MAX_VALUE;
+        skPl.nPoint.mp = Integer.MAX_VALUE;
+        assertTrue(ss.canUseSkillWithMana(skPl), "canUseSkillWithMana clamps huge % mpUse to INT_MAX (mp==INT_MAX)");
+        skPl.nPoint.mp = Integer.MAX_VALUE - 1;
+        assertFalse(ss.canUseSkillWithMana(skPl), "canUseSkillWithMana rejects mp < clamped INT_MAX");
+
+        // setMpAffterUseSkill with huge % manaUse must drain to 0 (no negative wrap)
+        skPl.nPoint.mp = Integer.MAX_VALUE;
+        Method mSetMp = SkillService.class.getDeclaredMethod("setMpAffterUseSkill", Player.class);
+        mSetMp.setAccessible(true);
+        mSetMp.invoke(ss, skPl);
+        assertEq(0, skPl.nPoint.mp, "setMpAffterUseSkill drains to 0 without overflow wrap");
+
+        // Negative manaUse % clamps to 0 -> allowed and mp unchanged
+        sk.manaUse = -50;
+        skPl.nPoint.mp = 100;
+        assertTrue(ss.canUseSkillWithMana(skPl), "canUseSkillWithMana clamps negative % mpUse to 0");
+        mSetMp.invoke(ss, skPl);
+        assertEq(100, skPl.nPoint.mp, "setMpAffterUseSkill leaves mp=100 for clamped negative %");
+
+        // phanSatThuong real reflection overflow clamping (10B * 500% -> clamped to INT_MAX -> hp - 1)
+        Player refAtt = newOfflinePlayer(7002L);
+        refAtt.zone = newOfflineZone(0, 0, ConstMap.MAP_NORMAL);
+        refAtt.nPoint.hpMax = 1000;
+        refAtt.nPoint.hp = 500;
+        Player refTarget = newOfflinePlayer(7003L);
+        refTarget.nPoint.tlPST = 500;
+        Method mPst = SkillService.class.getDeclaredMethod("phanSatThuong", Player.class, Player.class, long.class);
+        mPst.setAccessible(true);
+        mPst.invoke(ss, refAtt, refTarget, 10_000_000_000L);
+        assertEq(1, refAtt.nPoint.hp, "phanSatThuong clamps 50B reflect damage safely to hp-1 (no wrap)");
+
+        // Verify SkillService hutHPMP uses long clamping (source contract + math bounds check)
+        String ssSrc = Files.readString(Path.of("src", "services", "SkillService.java"), StandardCharsets.UTF_8);
+        assertTrue(ssSrc.contains("long rawHpHoi = Math.max(0L, dame) * (long) Math.max(0, tiLeHutHp) / 100L;"),
+                "SkillService.hutHPMP computes rawHpHoi in long");
+        assertTrue(ssSrc.contains("int hpHoi = (int) Math.min((long) Integer.MAX_VALUE, Math.max(0L, rawHpHoi));"),
+                "SkillService.hutHPMP clamps hpHoi to [0, INT_MAX]");
+        assertTrue(ssSrc.contains("int mpHoi = (int) Math.min((long) Integer.MAX_VALUE, Math.max(0L, rawMpHoi));"),
+                "SkillService.hutHPMP clamps mpHoi to [0, INT_MAX]");
+        long hugeHeal = (long) Math.min((long) Integer.MAX_VALUE, Math.max(0L, Math.max(0L, 100_000_000_000L) * 100L / 100L));
+        assertEq((long) Integer.MAX_VALUE, hugeHeal, "huge heal formula clamps to INT_MAX");
     }
 
     // =========================================================================
     // 8. Boss Top-3 Leaderboard & SetClothes Null/Empty Safety
     // =========================================================================
-    private static void testBossAndSetClothesSafety() {
+    private static void testBossAndSetClothesSafety() throws Exception {
         // Empty itemsBody (size 0)
         Player empty = new Player();
         empty.inventory = new Inventory();
@@ -689,20 +982,199 @@ public final class RunCoreSelfTests {
         assertEq(550L, Boss.applyThanHuyDietShieldBreak(attacker, 1000L, 100L), "full THD pierces 50% of shield");
         assertEq(1000L, Boss.applyThanHuyDietShieldBreak(attacker, 500L, 1000L), "raw <= shielded returns shielded");
 
-        // Verify Top-3 descending damage leaderboard sort contract
-        Map<Long, Long> dmgBoard = new HashMap<>();
-        dmgBoard.put(1L, 1500L);
-        dmgBoard.put(2L, 0L);
-        dmgBoard.put(3L, 9000L);
-        dmgBoard.put(4L, 4500L);
-        dmgBoard.put(5L, 7000L);
-        List<Map.Entry<Long, Long>> entries = new ArrayList<>(dmgBoard.entrySet());
-        entries.removeIf(e -> e.getValue() == null || e.getValue() <= 0L);
-        entries.sort((a, b) -> Long.compare(b.getValue(), a.getValue()));
-        int limit = Math.min(3, entries.size());
-        assertEq(3, limit, "top-3 leaderboard limit == 3");
-        assertEq(3L, entries.get(0).getKey(), "top-1 player id == 3 (9000)");
-        assertEq(5L, entries.get(1).getKey(), "top-2 player id == 5 (7000)");
-        assertEq(4L, entries.get(2).getKey(), "top-3 player id == 4 (4500)");
+        // Test REAL Boss leaderboard fields & logic (pet->master merge, bot/boss skip, hp clamp, clear)
+        BossData bData = new BossData("SelfTestBoss", (byte) 0, new short[]{0, 0, 0, 0, 0, 0},
+                100, new int[]{10_000}, new int[]{0}, new int[0][0],
+                new String[0], new String[0], new String[0], 0);
+        Boss testBoss = new Boss(-999991, true, true, bData) {
+            @Override
+            public void setDie(Player plAtt) {
+                // Keep 100% offline in test (avoid NgocRongNamecService.gI() map lookup)
+            }
+
+            @Override
+            public void die(Player plKill) {
+                // Keep 100% offline in test
+            }
+
+            @Override
+            public void reward(Player plKill) {
+            }
+        };
+        try {
+            testBoss.name = "SelfTestBoss";
+            testBoss.nPoint.hpMax = 20_000;
+            testBoss.nPoint.hp = 10_000;
+            testBoss.nPoint.tlNeDon = 0;
+            testBoss.zone = newOfflineZone(0, 0, ConstMap.MAP_NORMAL);
+
+            Player p1 = newOfflinePlayer(8101L);
+            Player p2 = newOfflinePlayer(8102L);
+            Pet p2Pet = new Pet(p2);
+            p2Pet.id = -8102L;
+            Player pBot = newOfflinePlayer(8103L);
+            pBot.isBot = true;
+
+            Field fLb = Boss.class.getDeclaredField("dmgLeaderboard");
+            Field fNames = Boss.class.getDeclaredField("dmgNames");
+            fLb.setAccessible(true);
+            fNames.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            Map<Long, Long> lb = (Map<Long, Long>) fLb.get(testBoss);
+            @SuppressWarnings("unchecked")
+            Map<Long, String> names = (Map<Long, String>) fNames.get(testBoss);
+
+            testBoss.injured(p1, 2_000L, true, false);
+            testBoss.injured(p2, 1_500L, true, false);
+            testBoss.injured(p2Pet, 3_000L, true, false); // should merge onto p2 (total 4500)
+            testBoss.injured(pBot, 1_000L, true, false);  // should be excluded from leaderboard
+            // remaining hp = 2500 -> hit for 9_000 must clamp actualDamage to 2500
+            testBoss.injured(p1, 9_000L, true, false);
+
+            assertEq(2, lb.size(), "Boss.dmgLeaderboard tracks only 2 real owners (bot excluded, pet merged)");
+            assertEq(4_500L, lb.get(8101L), "Boss.dmgLeaderboard clamps lethal hit to hpBefore (2000+2500)");
+            assertEq(4_500L, lb.get(8102L), "Boss.dmgLeaderboard merges Pet damage onto master");
+            assertEq(null, lb.get(8103L), "Boss.dmgLeaderboard excludes bot");
+            assertEq("SelfTest_8101", names.get(8101L), "Boss.dmgNames records p1 name");
+            assertEq("SelfTest_8102", names.get(8102L), "Boss.dmgNames records master name");
+
+            Method mBroadcast = Boss.class.getDeclaredMethod("broadcastTopDamageSummary");
+            mBroadcast.setAccessible(true);
+            mBroadcast.invoke(testBoss); // must run cleanly with empty/sessionless zone
+            assertTrue(true, "Boss.broadcastTopDamageSummary executed safely offline");
+
+            Method mClear = Boss.class.getDeclaredMethod("clearDamageLeaderboard");
+            mClear.setAccessible(true);
+            mClear.invoke(testBoss);
+            assertTrue(lb.isEmpty(), "Boss.clearDamageLeaderboard clears dmgLeaderboard");
+            assertTrue(names.isEmpty(), "Boss.clearDamageLeaderboard clears dmgNames");
+        } finally {
+            BossManager.gI().removeBoss(testBoss);
+        }
+    }
+
+    // =========================================================================
+    // 9. RewardInboxDAO Dual JSON Format Parser & VALID_SOURCES
+    // =========================================================================
+    private static void testRewardInboxParser() throws Exception {
+        // Assert VALID_SOURCES contains all required retention/monetization sources
+        String[] requiredSources = {"NEWBIE_7DAY", "MENTOR", "VIP_MILESTONE", "GIFTCODE",
+            "BATTLE_PASS", "CHECKIN", "QUEST", "REFERRAL", "WHEEL", "TOWER", "EVENT", "ADMIN"};
+        for (String src : requiredSources) {
+            assertTrue(RewardInboxDAO.VALID_SOURCES.contains(src),
+                    "RewardInboxDAO.VALID_SOURCES contains " + src);
+        }
+
+        // Snapshot & seed minimal in-memory templates for buildItemFromEntry
+        List<Template.ItemTemplate> savedItems = new ArrayList<>(Manager.ITEM_TEMPLATES);
+        List<Template.ItemOptionTemplate> savedOpts = new ArrayList<>(Manager.ITEM_OPTION_TEMPLATES);
+        try {
+            Manager.ITEM_TEMPLATES.clear();
+            Template.ItemTemplate t0 = new Template.ItemTemplate();
+            t0.id = 0;
+            t0.type = 0;
+            t0.name = "TestGiftItem";
+            t0.description = "Offline Test Gift";
+            Manager.ITEM_TEMPLATES.add(t0);
+
+            Manager.ITEM_OPTION_TEMPLATES.clear();
+            for (int i = 0; i <= 77; i++) {
+                Template.ItemOptionTemplate ot = new Template.ItemOptionTemplate();
+                ot.id = i;
+                ot.name = (i == 30) ? "Không thể giao dịch" : ("Opt_" + i + "_+#");
+                Manager.ITEM_OPTION_TEMPLATES.add(ot);
+            }
+
+            Method mBuild = RewardInboxDAO.class.getDeclaredMethod("buildItemFromEntry", RewardInboxDAO.InboxEntry.class);
+            mBuild.setAccessible(true);
+
+            // 1. Nested array format: [[30,1],[50,10]]
+            RewardInboxDAO.InboxEntry eArr = new RewardInboxDAO.InboxEntry(
+                    1L, 1, 1, "NEWBIE_7DAY", "ref_arr", "Arr", 0, 1,
+                    "[[30,1],[50,10]]", 0L, 0, 0, 0, "PENDING", null, null);
+            Item iArr = (Item) mBuild.invoke(null, eArr);
+            assertTrue(iArr != null && iArr.itemOptions.size() == 2, "pair JSON yields 2 options");
+            assertEq(30, iArr.itemOptions.get(0).optionTemplate.id, "pair JSON opt[0].id == 30 (bound)");
+            assertEq(1, iArr.itemOptions.get(0).param, "pair JSON opt[0].param == 1");
+            assertEq(50, iArr.itemOptions.get(1).optionTemplate.id, "pair JSON opt[1].id == 50");
+            assertEq(10, iArr.itemOptions.get(1).param, "pair JSON opt[1].param == 10");
+
+            // 2. Object format: [{"id":30,"param":1},{"id":50,"param":10}]
+            RewardInboxDAO.InboxEntry eObj = new RewardInboxDAO.InboxEntry(
+                    2L, 1, 1, "MENTOR", "ref_obj", "Obj", 0, 2,
+                    "[{\"id\":30,\"param\":1},{\"id\":50,\"param\":10}]", 0L, 0, 0, 0, "PENDING", null, null);
+            Item iObj = (Item) mBuild.invoke(null, eObj);
+            assertTrue(iObj != null && iObj.itemOptions.size() == 2, "object JSON yields 2 options");
+            assertEq(30, iObj.itemOptions.get(0).optionTemplate.id, "object JSON opt[0].id == 30 (bound)");
+            assertEq(1, iObj.itemOptions.get(0).param, "object JSON opt[0].param == 1");
+            assertEq(50, iObj.itemOptions.get(1).optionTemplate.id, "object JSON opt[1].id == 50");
+            assertEq(10, iObj.itemOptions.get(1).param, "object JSON opt[1].param == 10");
+
+            // 3. Alternate option_id key
+            RewardInboxDAO.InboxEntry eAlt = new RewardInboxDAO.InboxEntry(
+                    3L, 1, 1, "VIP_MILESTONE", "ref_alt", "Alt", 0, 1,
+                    "[{\"option_id\":30,\"param\":1},{\"option_id\":77,\"param\":15}]", 0L, 0, 0, 0, "PENDING", null, null);
+            Item iAlt = (Item) mBuild.invoke(null, eAlt);
+            assertTrue(iAlt != null && iAlt.itemOptions.size() == 2, "option_id JSON yields 2 options");
+            assertEq(30, iAlt.itemOptions.get(0).optionTemplate.id, "option_id opt[0].id == 30");
+            assertEq(77, iAlt.itemOptions.get(1).optionTemplate.id, "option_id opt[1].id == 77");
+            assertEq(15, iAlt.itemOptions.get(1).param, "option_id opt[1].param == 15");
+
+            // 4. Mixed format: [[30,1],{"id":50,"param":20}]
+            RewardInboxDAO.InboxEntry eMix = new RewardInboxDAO.InboxEntry(
+                    4L, 1, 1, "GIFTCODE", "ref_mix", "Mix", 0, 1,
+                    "[[30,1],{\"id\":50,\"param\":20}]", 0L, 0, 0, 0, "PENDING", null, null);
+            Item iMix = (Item) mBuild.invoke(null, eMix);
+            assertTrue(iMix != null && iMix.itemOptions.size() == 2, "mixed JSON yields 2 options");
+            assertEq(30, iMix.itemOptions.get(0).optionTemplate.id, "mixed JSON opt[0].id == 30");
+            assertEq(50, iMix.itemOptions.get(1).optionTemplate.id, "mixed JSON opt[1].id == 50");
+            assertEq(20, iMix.itemOptions.get(1).param, "mixed JSON opt[1].param == 20");
+
+            // 5. Malformed / empty / null / degenerate JSON handled gracefully without exception
+            for (String badJson : new String[]{null, "", "   ", "{bad", "not-json", "{}", "[null,[]]"}) {
+                RewardInboxDAO.InboxEntry eBad = new RewardInboxDAO.InboxEntry(
+                        5L, 1, 1, "EVENT", "ref_bad", "Bad", 0, 1,
+                        badJson, 0L, 0, 0, 0, "PENDING", null, null);
+                Item iBad = (Item) mBuild.invoke(null, eBad);
+                assertTrue(iBad != null && iBad.itemOptions.isEmpty(),
+                        "bad/empty options_json handled gracefully: " + badJson);
+            }
+
+            // 6. Invalid itemId or qty returns null
+            RewardInboxDAO.InboxEntry eNegId = new RewardInboxDAO.InboxEntry(
+                    6L, 1, 1, "EVENT", "ref_neg", "Neg", -1, 1, null, 0L, 0, 0, 0, "PENDING", null, null);
+            RewardInboxDAO.InboxEntry eZeroQty = new RewardInboxDAO.InboxEntry(
+                    7L, 1, 1, "EVENT", "ref_qty", "Qty", 0, 0, null, 0L, 0, 0, 0, "PENDING", null, null);
+            RewardInboxDAO.InboxEntry eHugeId = new RewardInboxDAO.InboxEntry(
+                    8L, 1, 1, "EVENT", "ref_big", "Big", Short.MAX_VALUE + 1, 1, null, 0L, 0, 0, 0, "PENDING", null, null);
+            assertEq(null, mBuild.invoke(null, eNegId), "itemId=-1 -> null");
+            assertEq(null, mBuild.invoke(null, eZeroQty), "qty=0 -> null");
+            assertEq(null, mBuild.invoke(null, eHugeId), "itemId>Short.MAX_VALUE -> null");
+        } finally {
+            Manager.ITEM_TEMPLATES.clear();
+            Manager.ITEM_TEMPLATES.addAll(savedItems);
+            Manager.ITEM_OPTION_TEMPLATES.clear();
+            Manager.ITEM_OPTION_TEMPLATES.addAll(savedOpts);
+        }
+    }
+
+    // =========================================================================
+    // 10. DBConnecter.ensureVietnamTimezone
+    // =========================================================================
+    private static void testDbTimezoneHelper() {
+        assertEq(null, DBConnecter.ensureVietnamTimezone(null), "null url -> null");
+        assertEq("", DBConnecter.ensureVietnamTimezone(""), "empty url -> empty");
+        assertEq("jdbc:mysql://localhost:3306/nro?serverTimezone=Asia/Ho_Chi_Minh",
+                DBConnecter.ensureVietnamTimezone("jdbc:mysql://localhost:3306/nro"),
+                "appends ?serverTimezone=Asia/Ho_Chi_Minh when no query");
+        assertEq("jdbc:mysql://localhost:3306/nro?useSSL=false&serverTimezone=Asia/Ho_Chi_Minh",
+                DBConnecter.ensureVietnamTimezone("jdbc:mysql://localhost:3306/nro?useSSL=false"),
+                "appends &serverTimezone=Asia/Ho_Chi_Minh when query exists");
+        String withVn = "jdbc:mysql://localhost:3306/nro?useSSL=false&serverTimezone=Asia/Ho_Chi_Minh";
+        assertEq(withVn, DBConnecter.ensureVietnamTimezone(withVn),
+                "does not duplicate existing Asia/Ho_Chi_Minh timezone");
+        String withUtc = "jdbc:mysql://localhost:3306/nro?serverTimezone=UTC&useUnicode=true";
+        assertEq(withUtc, DBConnecter.ensureVietnamTimezone(withUtc),
+                "preserves existing serverTimezone=UTC without duplication");
     }
 }

@@ -14,8 +14,9 @@
 SET NAMES utf8mb4;
 
 -- ============================================================================
--- SECTION 1: `player_aura_prefs` TABLE (EXACT MATCH TO PlayerAuraPrefsDAO.java)
--- Stores persistent 3-layer aura preferences (override IDs 285-294 / 295-304 / 305-314).
+-- SECTION 1: `player_aura_prefs` & `post_likes` TABLES
+-- `player_aura_prefs`: exact match to PlayerAuraPrefsDAO.java (override IDs 285-294 / 295-304 / 305-314).
+-- `post_likes`: exact match to web/includes/forum_service.php (atomic per-user forum like toggle).
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS `player_aura_prefs` (
   `player_id` BIGINT PRIMARY KEY,
@@ -26,6 +27,13 @@ CREATE TABLE IF NOT EXISTS `player_aura_prefs` (
   `dynamic_combat` TINYINT(1) NOT NULL DEFAULT 0,
   `pet_aura_sync` TINYINT(1) NOT NULL DEFAULT 0,
   `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `post_likes` (
+  `post_id` INT NOT NULL,
+  `user_id` INT NOT NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`post_id`, `user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================================
