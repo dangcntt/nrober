@@ -37,7 +37,91 @@ cmd /c "mysql -h 127.0.0.1 -P 3306 -u root -p -e ""CREATE DATABASE IF NOT EXISTS
 | 16 | `scripts/add_10_custom_auras_285_294.sql` | Custom auras `DataEffect #285..#294` (`data_badges #41..#50`) |
 | 17 | `scripts/sprint_audit_db_hygiene_2026.sql` | `player_aura_prefs` table + missing hot indexes (`shop_ky_gui`, `account.is_admin`) |
 
-*(Optional: run `scripts/enable_all_features_and_giap6_icon.sql` only when you intentionally want Sprint 6–9 feature flags turned ON; default from Sprint 6–9 scripts is `false` for safe rollout.)*
+*(Optional: run `scripts/enable_all_features_and_giap6_icon.sql` only when you intentionally want all 34 Sprint 6–9 feature flags turned ON and `#1904` Giáp tập luyện cấp 6 icon `29321` synced; default from Sprint 6–9 scripts is `false` for safe rollout.)*
+
+## Sprint #2 Deploy Update (VPS Pull + Idempotent SQL Order)
+
+### 1. Pull Latest `main` & `web`
+
+```powershell
+# Windows VPS
+cd C:\Users\Administrator\Desktop\MANAGERGAME
+git pull origin main
+git -C web pull origin web
+ant -f . clean jar
+```
+
+```bash
+# Linux VPS / Docker host
+git pull origin main
+git -C web pull origin web
+```
+
+### 2. Safe Idempotent SQL Import Order (Existing/Bootstrapped DB)
+
+Apply in this exact order using `cmd /c "mysql --default-character-set=utf8mb4 ... < file.sql"` (never pipe through PowerShell `Get-Content`):
+
+| Step | File | Status / Purpose |
+|---:|---|---|
+| 1 | `scripts/enable_all_features_and_giap6_icon.sql` | Upserts `#1904` Giáp tập luyện cấp 6 (icon `29321` `x1..x4`), enables all 34 `FEATURE_*` flags + `MAX_ACTIVE_MAIN_TASK = 45` |
+| 2 | `scripts/forum_seed_posts.sql` | Base forum seed posts (Post `#101` updated with safe Markdown links) |
+| 3 | `scripts/posts_136_140_complete_guides_illustrated.sql` | Illustrated encyclopedia guides `#136–#140` (Newbie Roadmap, Boss Atlas, Equipment/SKH, Porata BT1–BT4, Pet 2.0/PvP/CS/Aura) |
+| 4 | `scripts/post_123_maps_bosses_guide.sql` | Legacy guide `#123` (Maps 193/197/200 & Bosses — polished/illustrated) |
+| 5 | `scripts/post_131_big_update_features_guide.sql` | Legacy guide `#131` (Big Update 16 activities — polished/illustrated) |
+| 6 | `scripts/post_132_giap_tap_luyen_cap_6.sql` | Guide `#132` (Giáp tập luyện cấp 6 — cleaned & aligned) |
+| 7 | `scripts/post_133_thap_vo_tan_boss_the_gioi_bang_chien.sql` | Guide `#133` (Endless Tower, World Boss, Clan War — polished/illustrated) |
+| 8 | `scripts/post_134_chuyen_sinh_detu2_codex.sql` | Guide `#134` (Ascension CS1–CS5, Pet 2.0, Codex — polished/illustrated) |
+| 9 *(draft)* | `scripts/post_135_mega_audit_aura3_update.sql` | **HIDDEN draft (`trangthai = 1`)** — Mega audit & 3-layer aura changelog (publish only when approved: `UPDATE posts SET trangthai = 0, ghimbai = 1 WHERE id = 135;`) |
+
+```powershell
+$dbHost = "127.0.0.1"
+$dbPort = "3306"
+$dbUser = "root"
+$dbName = "nro"
+$repo   = "D:\Game\SRCGAME"
+
+$sprint2Sql = @(
+  "scripts\enable_all_features_and_giap6_icon.sql",
+  "scripts\forum_seed_posts.sql",
+  "scripts\posts_136_140_complete_guides_illustrated.sql",
+  "scripts\post_123_maps_bosses_guide.sql",
+  "scripts\post_131_big_update_features_guide.sql",
+  "scripts\post_132_giap_tap_luyen_cap_6.sql",
+  "scripts\post_133_thap_vo_tan_boss_the_gioi_bang_chien.sql",
+  "scripts\post_134_chuyen_sinh_detu2_codex.sql",
+  "scripts\post_135_mega_audit_aura3_update.sql" # stays trangthai=1 draft
+)
+
+foreach ($rel in $sprint2Sql) {
+  $full = Join-Path $repo $rel
+  Write-Host "Applying $rel ..." -ForegroundColor Cyan
+  cmd /c "mysql --default-character-set=utf8mb4 -h $dbHost -P $dbPort -u $dbUser -p $dbName < ""$full"""
+  if ($LASTEXITCODE -ne 0) {
+    throw "FAILED on $rel (exit=$LASTEXITCODE)"
+  }
+}
+Write-Host "Sprint #2 SQL sync complete!" -ForegroundColor Green
+```
+
+### 3. Web Assets & Interactive Calculator Notes
+
+- **6 real-asset guide PNGs (`web/images/guides/*.png`):**
+  - `guide_aura_3_layers.png`
+  - `guide_boss_atlas.png`
+  - `guide_combine_equipment.png`
+  - `guide_dungeons_pvp_pet.png`
+  - `guide_newbie_roadmap.png`
+  - `guide_porata_bt1_bt4.png`
+- **6-tab `web/cong-cu.php`** (with `hashchange` deep-linking): `#dap-do`, `#porata`, `#tra-cuu`, `#giap-tap-luyen`, `#skh-aura`, `#chuyen-sinh`.
+- Legacy conflicting stylesheet `web/noel/assets/css/style.css` has been removed (ensure stale copy is deleted on VPS via `git -C web pull origin web`).
+
+### 4. Latest Verification Baseline (Stage 9H Final Green — `main @ 7ab711ad9`, `web @ 7bdcb6e`)
+
+- **`javac 21 -source 17 -target 17`:** **640** Java files, **`0` errors**.
+- **`RunCoreSelfTests`:** **`4,202/4,202 PASS` across `33/33` suites** (`FAIL=0`; Suite 33 `133/0` covering Stage 9G + 9H fixes).
+- **Stage 9G (`416079abf`) + 9H (`7ab711ad9`) P0/P1 highlights:** `InventoryService` box dupe & `ComebackBoost` `gain +=` gold loss fix, atomic `addItemList`, `Zone`/`ShopService` preserved `pickedQty`/`itemQty`, `ClanService` races/`pendingClanCreators`, `Controller` `createChar`/`cmd 120 sub 3`/`goToGiuMa`, `ServerManager` idempotent shutdown order + `NewbieMentorService.shutdown()`/`TelemetryBiService.flushAllNow()`, `Service` daemon `LOGIC_EFFECT_SCHED` & `cFlag` bounds.
+- **`python scripts/pre_deploy_gate.py`:** **`FAIL=0 WARN=2 EXIT=0`** (`utf8_no_bom` `797/797`, `java_delimiters` `640/640`, `node_syntax` `13/13`, `php_static_brackets` `39/39`, `aura_effects_integrity` `30/30` + `120/120` PNGs `x1–x4`, `tile_map_parity` `185/185`).
+- **`python scripts/verify_sql_dump_health.py`:** **`FAIL=0 WARN=2 EXIT=0`** (`scripts_sql_health` `34/34`, `draft_sql_health` `6/6`, `intrinsic_duplicates` `26/26`, `posts_splicing_quotes` PASS).
 
 ## One-Shot Windows PowerShell Execution
 

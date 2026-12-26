@@ -427,3 +427,20 @@ Phòng TN & Bang Hội|Lab & Clan
 - **Gate xác nhận (Wave 21 final, `web @ d180419`):** `javac 21 -source 17` **0 err / 0 warn** (`640` file), **`RunCoreSelfTests` `2,564 PASS / 0 FAIL`** (Suites 1–24), `pre_deploy_gate.py` `FAIL=0 WARN=2`, `verify_sql_dump_health.py` `FAIL=0 WARN=2`, `150/150` SHA-256 parity, `120/120` `global_edge_max == 0`.
 - **Lệnh deploy VPS 1 dòng:** `cd C:\Users\Administrator\Desktop\MANAGERGAME; git pull origin main; git -C web pull origin web; ant -f . clean jar`
 
+---
+
+## Phần E — Ghi Chú Bàn Giao Sprint #2 (Stage 1–9H, `main @ 7ab711ad9` · `web @ 7bdcb6e`)
+
+> **Không phá vỡ giao thức wire:** Không có thay đổi breaking wire protocol nào trong Stage 8–9H (`DataGame` giữ nguyên `vsData=14, vsMap=7, vsItem=22, vsSkill=1, vsRes=1`). Toàn bộ **`RunCoreSelfTests` đạt `4,202/4,202 PASS` (33/33 suites)**, `javac 21` `640` file `0` lỗi, `pre_deploy_gate.py` & `verify_sql_dump_health.py` đều `FAIL=0 WARN=2`.
+
+1. **Bông tai Porata BT4 (`#1930` / `HOP_THE_PORATA4 = 11`):** đã nối đủ công thức hợp thể, chỉ số & rollback hủy (`BaHatMit` / `NangCapBongTai4` / `NangChiSoBongTai4`). FE giữ đúng `typeFusion == 11` cho BT4 (`10` dành cho Gogeta).
+2. **Hitbox chiêu đặc biệt type-4 (Server-clamped):** `SkillService.useNewSkillNotFocus` bỏ qua `dx/dy` từ client; `NewSkill.setSkillSpecial` clamp `_yObjTaget` trong khoảng **`[60..150]`** (`Math.max(60, Math.min(Math.abs(targetY - serverY), 150))`, không còn sụt về `0` khi đứng cùng cao độ Y), đồng thời kiểm tra thời gian vận tối thiểu QCKK (`3500ms`) / Laze (`2500ms`).
+3. **Shop lọc `typeSell` không hợp lệ:** `ShopService.openShopType0` và `openShopDanhHieu` lọc trước các món có `typeSell` ngoài `{GOLD, GEM, RUBY, COUPON}` rồi mới ghi count + payload (gói tin khớp số lượng tuyệt đối, chặn mua miễn phí); `subMoneyByItemShop*` trả `false` cho mọi `default`.
+4. **Giáp Tập Luyện Cấp 6 (`#1904`, icon `29321`):** upsert qua `scripts/enable_all_features_and_giap6_icon.sql` (đủ `x1–x4`), kèm bật đủ 34 cờ `FEATURE_*` và `MAX_ACTIVE_MAIN_TASK = 45`.
+5. **Lệnh QoL mới trong game (`PlayerQoLService.java`):** `huongdan` (`lotrinh`/`guide`/`tanthu`), `dapdo` (`phale`/`cuonghoa`/`giap6`), `bongtai` (`porata`/`bt4`).
+6. **Cẩm nang & Công cụ tính toán 6 tab trên Web (`web @ 7bdcb6e`):**
+   - Máy tính tương tác **`/cong-cu.php`**: `#dap-do`, `#porata`, `#tra-cuu`, `#giap-tap-luyen`, `#skh-aura`, `#chuyen-sinh` (hỗ trợ deep-link `hashchange`).
+   - **6 ảnh minh họa tài nguyên thật** tại `web/images/guides/*.png` + bộ bài viết **`#123`, `#131–#134`, `#136–#140`** (`#135` giữ draft `trangthai=1`).
+   - Đã gỡ file CSS xung đột cũ `web/noel/assets/css/style.css` và tối ưu hiển thị mobile `>=320px`.
+7. **Stage 9G (`416079abf`) & Stage 9H (`7ab711ad9`) — P0/P1 Hardening & Suite 33 (`133/0`):** `InventoryService` box dupe & `ComebackBoost` `gain +=` gold loss fix, atomic `addItemList`; `Zone`/`ShopService` preserved `pickedQty`/`itemQty`; `ClanService` races & `pendingClanCreators`; `Controller` `createChar`/`cmd 120 sub 3`/`goToGiuMa` flag; `ServerManager` idempotent shutdown order + `NewbieMentorService.shutdown()`/`TelemetryBiService.flushAllNow()`; `Service` daemon `LOGIC_EFFECT_SCHED` & `cFlag` bounds.
+
