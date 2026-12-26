@@ -22,7 +22,7 @@ public class ToSuKaio extends TrainingBoss {
 
     @Override
     public void joinMap() {
-        if (playerAtt.zone != null) {
+        if (playerAtt != null && playerAtt.zone != null && playerAtt.location != null) {
             this.zone = playerAtt.zone;
             ChangeMapService.gI().changeMap(this, this.zone, playerAtt.location.x, playerAtt.location.y);
             this.changeStatus(BossStatus.CHAT_S);
@@ -37,7 +37,7 @@ public class ToSuKaio extends TrainingBoss {
 
     @Override
     public void active() {
-        if (playerAtt.location != null && playerAtt != null && playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone)) {
+        if (playerAtt != null && playerAtt.location != null && playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone)) {
             if (Util.canDoWithTime(lastTimeLuyenTap, 10000)) {
                 Service.gI().addSMTN(playerAtt, (byte) 2, TrainingService.gI().getTnsmMoiPhut(playerAtt) / 6, false);
                 lastTimeLuyenTap = System.currentTimeMillis();

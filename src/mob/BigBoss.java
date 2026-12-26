@@ -15,7 +15,7 @@ public class BigBoss extends Mob {
 
     @Override
     public void update() {
-        if (zone.isGoldenFriezaAlive && TimeUtil.is21H()) {
+        if (zone != null && zone.isGoldenFriezaAlive && TimeUtil.is21H()) {
             if (!isDie()) {
                 startDie();
                 return;

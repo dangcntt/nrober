@@ -125,7 +125,7 @@ public class LanCon extends Boss {
                     move(this.location.x + (dir == 1 ? move : -move), pl.location.y);
                 } else {
                     if (Util.canDoWithTime(lastTimeAtt, 30000) && this.nPoint.hp < this.nPoint.hpMax) {
-                        if (Util.isTrue(10, 100)) {
+                        if (!pl.isBot && !pl.isBoss && (pl.effectSkill == null || !pl.effectSkill.isShielding) && !pl.isDie() && Util.isTrue(10, 100)) {
                             Service.gI().moveFast(pl, this.location.x, this.location.y);
                             pl.setDie();
                             Service.gI().sendThongBao(pl, "Bạn đã bị Lân con húc chết!");
@@ -143,7 +143,7 @@ public class LanCon extends Boss {
         if (Util.canDoWithTime(this.lastTimeAttack, 500)) {
             this.lastTimeAttack = System.currentTimeMillis();
             Player pl = Client.gI().getPlayer(playerId);
-            if (pl == null || pl.zone == null) {
+            if (pl == null || pl.zone == null || pl.location == null) {
                 return;
             }
             if (pl.haveReward) {

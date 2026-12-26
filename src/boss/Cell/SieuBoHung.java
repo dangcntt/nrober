@@ -99,10 +99,16 @@ public class SieuBoHung extends Boss {
                 if (this.isDie() || this.zone == null) {
                     return;
                 }
-                for (Boss boss : this.bossAppearTogether[this.currentLevel]) {
-                    switch ((int) boss.id) {
-                        case BossID.XEN_CON_1, BossID.XEN_CON_2, BossID.XEN_CON_3, BossID.XEN_CON_4, BossID.XEN_CON_5, BossID.XEN_CON_6, BossID.XEN_CON_7 ->
-                            boss.changeStatus(BossStatus.RESPAWN);
+                if (this.bossAppearTogether != null && this.currentLevel >= 0 && this.currentLevel < this.bossAppearTogether.length
+                        && this.bossAppearTogether[this.currentLevel] != null) {
+                    for (Boss boss : this.bossAppearTogether[this.currentLevel]) {
+                        if (boss == null) {
+                            continue;
+                        }
+                        switch ((int) boss.id) {
+                            case BossID.XEN_CON_1, BossID.XEN_CON_2, BossID.XEN_CON_3, BossID.XEN_CON_4, BossID.XEN_CON_5, BossID.XEN_CON_6, BossID.XEN_CON_7 ->
+                                boss.changeStatus(BossStatus.RESPAWN);
+                        }
                     }
                 }
             } catch (Exception ignored) {
@@ -116,7 +122,7 @@ public class SieuBoHung extends Boss {
 
     @Override
     public void reward(Player plKill) {
-        if (this.zone == null || plKill == null) {
+        if (this.zone == null || this.zone.map == null || plKill == null) {
             return;
         }
         long bossMaxHp = this.nPoint != null ? this.nPoint.hpMax : DropRateBalanceService.BOSS_BASE_HP;
@@ -175,7 +181,9 @@ public class SieuBoHung extends Boss {
             Item optionalItem = ItemService.gI().createNewItem((short) dropOptional);
             Service.gI().dropItemMap(zone, optionalItemMap);
             int diem = 5;
-            plKill.event.addEventPoint(diem);
+            if (plKill.event != null) {
+                plKill.event.addEventPoint(diem);
+            }
             Service.gI().sendThongBao(plKill, "+5 Point");
         }
 
@@ -204,11 +212,6 @@ public class SieuBoHung extends Boss {
             if (isNrnmCapped(plAtt)) {
                 return 1;
             }
-            if (!callCellCon && damage >= this.nPoint.hp) {
-                callCellCon();
-                return 0;
-            }
-
             damage = this.nPoint.subDameInjureWithDeff(damage / 3);
 
             if (!piercing && effectSkill.isShielding) {
@@ -216,6 +219,15 @@ public class SieuBoHung extends Boss {
                     EffectSkillService.gI().breakShield(this);
                 }
                 damage /= 4;
+            }
+
+            long effectiveDamage = Math.max(0L, damage);
+            if (hasFullThanHuyDiet(plAtt) && effectiveDamage > 0) {
+                effectiveDamage = Math.min(Integer.MAX_VALUE, effectiveDamage * 135L / 100L);
+            }
+            if (!callCellCon && effectiveDamage >= this.nPoint.hp) {
+                callCellCon();
+                return 0;
             }
 
             int finalDmg = applyDamageAndLeaderboard(plAtt, damage);
@@ -280,6 +292,9 @@ public class SieuBoHung extends Boss {
     }
 
     public void mc() {
+        if (this.zone == null) {
+            return;
+        }
         Player mc = zone.getNpc();
         if (mc != null) {
             if (Util.canDoWithTime(lastTimeChat, 3000)) {

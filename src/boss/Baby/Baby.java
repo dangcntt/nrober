@@ -23,7 +23,7 @@ public class Baby extends Boss {
 
     @Override
     public void reward(Player plKill) {
-        if (this.zone == null || plKill == null) {
+        if (this.zone == null || this.zone.map == null || plKill == null) {
             return;
         }
         long bossMaxHp = this.nPoint != null ? this.nPoint.hpMax : DropRateBalanceService.BOSS_BASE_HP;

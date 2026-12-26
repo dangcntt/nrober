@@ -19,7 +19,7 @@ public class KhiDot extends Boss {
 
     @Override
     public void reward(Player plKill) {
-        if (plKill == null || this.zone == null) {
+        if (plKill == null || this.zone == null || this.zone.map == null) {
             return;
         }
         ItemMap it = new ItemMap(this.zone, 1045, 1, this.location.x, this.zone.map.yPhysicInTop(this.location.x,

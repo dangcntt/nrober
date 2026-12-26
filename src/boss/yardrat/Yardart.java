@@ -83,7 +83,7 @@ public abstract class Yardart extends Boss {
 
     @Override
     public void reward(Player plKill) {
-        if (plKill == null || plKill.location == null || this.zone == null) {
+        if (plKill == null || plKill.isBot || plKill.location == null || this.zone == null) {
             return;
         }
         if (Util.isTrue(1, rewardRatio)) {
@@ -96,6 +96,9 @@ public abstract class Yardart extends Boss {
 
     @Override
     protected int getRangeCanAttackWithSkillSelect() {
+        if (this.playerSkill == null || this.playerSkill.skillSelect == null || this.playerSkill.skillSelect.template == null) {
+            return 300;
+        }
         return switch (this.playerSkill.skillSelect.template.id) {
             case Skill.DRAGON, Skill.DEMON, Skill.GALICK, Skill.LIEN_HOAN, Skill.KAIOKEN ->
                 50;
@@ -122,7 +125,7 @@ public abstract class Yardart extends Boss {
                 }
                 Player pl = getPlayerAttack();
 
-                if (pl != null && !pl.isDie() && ((Math.abs(pl.location.x - x) < range && Math.abs(pl.location.y - y) < range) || (Math.abs(pl.location.x - x2) < range && Math.abs(pl.location.y - y2) < range) || Util.isTrue(4, 5)) && Util.getDistance(pl, this) < range2) {
+                if (pl != null && !pl.isDie() && pl.location != null && pl.nPoint != null && ((Math.abs(pl.location.x - x) < range && Math.abs(pl.location.y - y) < range) || (Math.abs(pl.location.x - x2) < range && Math.abs(pl.location.y - y2) < range) || Util.isTrue(4, 5)) && Util.getDistance(pl, this) < range2) {
                     if (this.playerSkill.skills == null || this.playerSkill.skills.isEmpty()) {
                         return;
                     }
@@ -178,12 +181,15 @@ public abstract class Yardart extends Boss {
                             moveToPlayer(pl);
                         }
                     }
-                    this.nPoint.dame = (int) ((long) pl.nPoint.hpMax * Util.nextInt(1, 3) / 100) / (Util.nextInt(10, 30));
-                    if (this.playerSkill.skillSelect.template.id == Skill.DICH_CHUYEN_TUC_THOI) {
+                    long rawDame = (long) pl.nPoint.hpMax * Util.nextInt(1, 3) / 100L / Util.nextInt(10, 30);
+                    this.nPoint.dame = (int) Math.max(1L, Math.min(Integer.MAX_VALUE, rawDame));
+                    if (this.playerSkill.skillSelect != null && this.playerSkill.skillSelect.template != null
+                            && this.playerSkill.skillSelect.template.id == Skill.DICH_CHUYEN_TUC_THOI) {
                         if (Util.isTrue(3, 4)) {
                             this.playerSkill.skillSelect = this.playerSkill.skills.get(0);
                         } else {
-                            this.nPoint.dame = (int) ((long) pl.nPoint.hpMax * Util.nextInt(5, 10) / 100);
+                            long rawTeleDame = (long) pl.nPoint.hpMax * Util.nextInt(5, 10) / 100L;
+                            this.nPoint.dame = (int) Math.max(1L, Math.min(Integer.MAX_VALUE, rawTeleDame));
                         }
                     }
                     SkillService.gI().useSkill(this, pl, null, -1, null);
@@ -214,7 +220,7 @@ public abstract class Yardart extends Boss {
 
     @Override
     public void moveToPlayer(Player pl) {
-        if (pl.location != null) {
+        if (pl != null && pl.location != null) {
             moveTo(pl.location.x, pl.location.y);
         }
     }
@@ -245,23 +251,23 @@ public abstract class Yardart extends Boss {
                 damage = damage / 1;
             }
 
-            if (!piercing && damage > this.nPoint.hpMax / 100) {
-                damage = this.nPoint.hpMax / 100;
+            int maxHit = Math.max(1, this.nPoint.hpMax / 100);
+            if (!piercing && damage > maxHit) {
+                damage = maxHit;
             }
             damage = Math.max(0L, Math.min(damage, Integer.MAX_VALUE));
             if (this.nPoint.hp > damage) {
                 this.nPoint.subHP(damage);
             } else {
                 Service.gI().hsChar(this, this.nPoint.hpMax, this.nPoint.mpMax);
-                this.nPoint.hp = 1;
+                this.nPoint.hp = this.nPoint.hpMax;
+                this.nPoint.mp = this.nPoint.mpMax;
                 if (Util.isTrue(1, 10)) {
                     Service.gI().Send_Info_NV(this);
                 }
-                //setDie(plAtt);
-                //Service.gI().hsChar(this, this.nPoint.hpMax, this.nPoint.mpMax);
-                //this.changeToTypePK();
-                //this.changeStatus(BossStatus.AFK);
-                reward(plAtt);
+                if (plAtt != null && !plAtt.isBot) {
+                    reward(plAtt);
+                }
             }
             return (int) Math.max(0L, Math.min(damage, Integer.MAX_VALUE));
         } else {

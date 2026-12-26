@@ -75,8 +75,13 @@ public class SuperBu extends Boss {
 
     @Override
     public void reward(Player plKill) {
+        if (plKill == null || plKill.isBot) {
+            return;
+        }
         int diem = 5;
-        plKill.event.addEventPoint(diem);
+        if (plKill.event != null) {
+            plKill.event.addEventPoint(diem);
+        }
         Service.gI().sendThongBao(plKill, "+5 Point");
         TaskService.gI().checkDoneTaskKillBoss(plKill, this);
     }
@@ -121,21 +126,19 @@ public class SuperBu extends Boss {
 
     @Override
     public void die(Player plKill) {
-        if (plKill != null) {
-            List<Player> pls = new ArrayList<>();
+        if (this.zone != null) {
             Boss boss = FinalBossManager.gI().getBossById(BossID.MABU, 127, this.zone.zoneId);
-            if (boss != null) {
-                List<Player> players = ((Mabu2H) boss).maBuEat;
-                for (Player pl : players) {
-                    pls.add(pl);
-                }
+            if (boss instanceof Mabu2H mabu) {
+                List<Player> pls = new ArrayList<>(mabu.maBuEat);
+                mabu.maBuEat.clear();
                 for (Player pl : pls) {
-                    if (pl.zone != null && pl.zone.map.mapId == 128) {
+                    if (pl != null && pl.zone != null && pl.zone.map != null && pl.zone.map.mapId == 128) {
                         ChangeMapService.gI().changeMap(pl, 127, this.zone.zoneId, -1, 312);
                     }
                 }
-                players.clear();
             }
+        }
+        if (plKill != null && !plKill.isBot) {
             reward(plKill);
             ServerNotify.gI().notify(plKill.name + ": Đã tiêu diệt được " + this.name + " mọi người đều ngưỡng mộ.");
         }

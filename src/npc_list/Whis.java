@@ -181,48 +181,70 @@ public class Whis extends Npc {
     }
 
     private void handleBadgeNgucTu(Player player, int select) {
-        if (select != 0) {
+        if (select != 0 || player == null || player.inventory == null) {
             return;
         }
         int idEffect = resolveBadgeNgucTuEffect();
         boolean granted = false;
+        String errMsg = null;
         synchronized (player.inventory) {
-            if (player.dataBadges != null) {
-                for (BadgesData badge : player.dataBadges) {
-                    if (badge.idBadGes == idEffect && badge.timeofUseBadges > System.currentTimeMillis()) {
-                        Service.gI().sendThongBao(player, "Bạn đã sở hữu danh hiệu Kẻ phá Ngục Tù rồi!");
-                        return;
+            java.util.List<BadgesData> badges = player.dataBadges;
+            if (badges != null) {
+                synchronized (badges) {
+                    for (BadgesData badge : badges) {
+                        if (badge != null && badge.idBadGes == idEffect && badge.timeofUseBadges > System.currentTimeMillis()) {
+                            errMsg = "Bạn đã sở hữu danh hiệu Kẻ phá Ngục Tù rồi!";
+                            break;
+                        }
                     }
-                }
-            }
-            if (player.point_sukien2 < COST_POINT_NGUC_TU) {
-                Service.gI().sendThongBao(player, "Bạn cần ít nhất " + COST_POINT_NGUC_TU + " điểm Ngục Tù (hiện có: " + player.point_sukien2 + ")!");
-                return;
-            }
-            Item thoiVang = InventoryService.gI().findItemBag(player, 457);
-            if (thoiVang == null || thoiVang.quantity < COST_THOI_VANG_NGUC_TU) {
-                Service.gI().sendThongBao(player, "Bạn cần đủ " + COST_THOI_VANG_NGUC_TU + " Thỏi vàng!");
-                return;
-            }
-            player.point_sukien2 -= COST_POINT_NGUC_TU;
-            InventoryService.gI().subQuantityItemsBag(player, thoiVang, COST_THOI_VANG_NGUC_TU);
+                    if (errMsg == null) {
+                        if (player.point_sukien2 < COST_POINT_NGUC_TU) {
+                            errMsg = "Bạn cần ít nhất " + COST_POINT_NGUC_TU + " điểm Ngục Tù (hiện có: " + player.point_sukien2 + ")!";
+                        } else {
+                            Item thoiVang = InventoryService.gI().findItemBag(player, 457);
+                            if (thoiVang == null || thoiVang.quantity < COST_THOI_VANG_NGUC_TU) {
+                                errMsg = "Bạn cần đủ " + COST_THOI_VANG_NGUC_TU + " Thỏi vàng!";
+                            } else {
+                                player.point_sukien2 -= COST_POINT_NGUC_TU;
+                                InventoryService.gI().subQuantityItemsBag(player, thoiVang, COST_THOI_VANG_NGUC_TU);
 
-            BadgesData existing = null;
-            if (player.dataBadges != null) {
-                for (BadgesData badge : player.dataBadges) {
-                    if (badge.idBadGes == idEffect) {
-                        existing = badge;
-                        break;
+                                BadgesData existing = null;
+                                for (BadgesData badge : badges) {
+                                    if (badge != null && badge.idBadGes == idEffect) {
+                                        existing = badge;
+                                        break;
+                                    }
+                                }
+                                if (existing != null) {
+                                    existing.timeofUseBadges = System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000L;
+                                    BadgesService.turnOnBadges(player, idEffect);
+                                } else {
+                                    new BadgesData(player, idEffect, 30);
+                                }
+                                granted = true;
+                            }
+                        }
+                    }
+                }
+            } else {
+                if (player.point_sukien2 < COST_POINT_NGUC_TU) {
+                    errMsg = "Bạn cần ít nhất " + COST_POINT_NGUC_TU + " điểm Ngục Tù (hiện có: " + player.point_sukien2 + ")!";
+                } else {
+                    Item thoiVang = InventoryService.gI().findItemBag(player, 457);
+                    if (thoiVang == null || thoiVang.quantity < COST_THOI_VANG_NGUC_TU) {
+                        errMsg = "Bạn cần đủ " + COST_THOI_VANG_NGUC_TU + " Thỏi vàng!";
+                    } else {
+                        player.point_sukien2 -= COST_POINT_NGUC_TU;
+                        InventoryService.gI().subQuantityItemsBag(player, thoiVang, COST_THOI_VANG_NGUC_TU);
+                        new BadgesData(player, idEffect, 30);
+                        granted = true;
                     }
                 }
             }
-            if (existing != null) {
-                existing.timeofUseBadges = System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000L;
-                BadgesService.turnOnBadges(player, idEffect);
-            } else {
-                new BadgesData(player, idEffect, 30);
-            }
-            granted = true;
+        }
+        if (errMsg != null) {
+            Service.gI().sendThongBao(player, errMsg);
+            return;
         }
         if (granted) {
             InventoryService.gI().sendItemBags(player);
@@ -489,29 +511,47 @@ public class Whis extends Npc {
     }
 
     private void sendLearnSkillEffect(Player player, int iconSkill, int usedBk) throws IOException {
-        Message msg = new Message(-81);
-        msg.writer().writeByte(0);
-        msg.writer().writeUTF("Skill 9");
-        msg.writer().writeUTF("null");
-        msg.writer().writeShort(tempId);
-        player.sendMessage(msg);
-        msg.cleanup();
+        Message msg = null;
+        try {
+            msg = new Message(-81);
+            msg.writer().writeByte(0);
+            msg.writer().writeUTF("Skill 9");
+            msg.writer().writeUTF("null");
+            msg.writer().writeShort(tempId);
+            player.sendMessage(msg);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
+        }
 
         Item biKipItem = InventoryService.gI().findItemBag(player, 1229);
         int bagIndex = biKipItem != null ? InventoryService.gI().getIndexItemBag(player, biKipItem) : -1;
         if (bagIndex >= 0) {
-            msg = new Message(-81);
-            msg.writer().writeByte(1);
-            msg.writer().writeByte(1);
-            msg.writer().writeByte(bagIndex);
-            player.sendMessage(msg);
-            msg.cleanup();
+            msg = null;
+            try {
+                msg = new Message(-81);
+                msg.writer().writeByte(1);
+                msg.writer().writeByte(1);
+                msg.writer().writeByte(bagIndex);
+                player.sendMessage(msg);
+            } finally {
+                if (msg != null) {
+                    msg.cleanup();
+                }
+            }
         }
 
-        msg = new Message(-81);
-        msg.writer().writeByte(usedBk == 99 ? 8 : 7);
-        msg.writer().writeShort(iconSkill);
-        player.sendMessage(msg);
-        msg.cleanup();
+        msg = null;
+        try {
+            msg = new Message(-81);
+            msg.writer().writeByte(usedBk == 99 ? 8 : 7);
+            msg.writer().writeShort(iconSkill);
+            player.sendMessage(msg);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
+        }
     }
 }

@@ -16,6 +16,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.util.ArrayList;
 import java.util.Date;
 import player.Player;
 import player_system.Template;
@@ -553,31 +554,41 @@ public class PlayerDAO {
 
                 //data bạn bè
                 JSONArray dataFE = new JSONArray();
-                for (Friend f : player.friends) {
-                    dataFE.add(f.id);
-                    dataFE.add(f.name);
-                    dataFE.add(f.head);
-                    dataFE.add(f.body);
-                    dataFE.add(f.leg);
-                    dataFE.add(f.bag);
-                    dataFE.add(f.power);
-                    dataArray.add(dataFE.toJSONString());
-                    dataFE.clear();
+                if (player.friends != null) {
+                    for (Friend f : new ArrayList<>(player.friends)) {
+                        if (f == null) {
+                            continue;
+                        }
+                        dataFE.add(f.id);
+                        dataFE.add(f.name);
+                        dataFE.add(f.head);
+                        dataFE.add(f.body);
+                        dataFE.add(f.leg);
+                        dataFE.add(f.bag);
+                        dataFE.add(f.power);
+                        dataArray.add(dataFE.toJSONString());
+                        dataFE.clear();
+                    }
                 }
                 String friend = dataArray.toJSONString();
                 dataArray.clear();
 
                 //data kẻ thù
-                for (Friend e : player.enemies) {
-                    dataFE.add(e.id);
-                    dataFE.add(e.name);
-                    dataFE.add(e.head);
-                    dataFE.add(e.body);
-                    dataFE.add(e.leg);
-                    dataFE.add(e.bag);
-                    dataFE.add(e.power);
-                    dataArray.add(dataFE.toJSONString());
-                    dataFE.clear();
+                if (player.enemies != null) {
+                    for (Friend e : new ArrayList<>(player.enemies)) {
+                        if (e == null) {
+                            continue;
+                        }
+                        dataFE.add(e.id);
+                        dataFE.add(e.name);
+                        dataFE.add(e.head);
+                        dataFE.add(e.body);
+                        dataFE.add(e.leg);
+                        dataFE.add(e.bag);
+                        dataFE.add(e.power);
+                        dataArray.add(dataFE.toJSONString());
+                        dataFE.clear();
+                    }
                 }
                 String enemy = dataArray.toJSONString();
                 dataArray.clear();
@@ -633,10 +644,25 @@ public class PlayerDAO {
                 dataArray.clear();
 
                 //data nhiệm vụ
-                dataArray.add(player.playerTask.taskMain.id);
-                dataArray.add(player.playerTask.taskMain.index);
-                dataArray.add(player.playerTask.taskMain.subTasks.get(player.playerTask.taskMain.index).count);
-                dataArray.add(player.playerTask.taskMain.lastTime);
+                int taskMainId = 0;
+                int taskMainIndex = 0;
+                int taskMainCount = 0;
+                long taskMainLastTime = 0L;
+                if (player.playerTask != null && player.playerTask.taskMain != null) {
+                    taskMainId = player.playerTask.taskMain.id;
+                    taskMainIndex = player.playerTask.taskMain.index;
+                    if (player.playerTask.taskMain.subTasks != null
+                            && taskMainIndex >= 0
+                            && taskMainIndex < player.playerTask.taskMain.subTasks.size()
+                            && player.playerTask.taskMain.subTasks.get(taskMainIndex) != null) {
+                        taskMainCount = player.playerTask.taskMain.subTasks.get(taskMainIndex).count;
+                    }
+                    taskMainLastTime = player.playerTask.taskMain.lastTime;
+                }
+                dataArray.add(taskMainId);
+                dataArray.add(taskMainIndex);
+                dataArray.add(taskMainCount);
+                dataArray.add(taskMainLastTime);
                 String task = dataArray.toJSONString();
                 dataArray.clear();
 
@@ -690,16 +716,20 @@ public class PlayerDAO {
 
                 //data skill
                 JSONArray dataSkill = new JSONArray();
-                for (Skill skill : player.playerSkill.skills) {
-                    dataSkill.add(skill.template.id);
-                    dataSkill.add(skill.point);
-                    dataSkill.add(skill.lastTimeUseThisSkill);
-                    dataSkill.add(skill.currLevel);
-                    dataArray.add(dataSkill.toJSONString());
-                    dataSkill.clear();
+                if (player.playerSkill != null && player.playerSkill.skills != null) {
+                    for (Skill skill : new ArrayList<>(player.playerSkill.skills)) {
+                        if (skill == null || skill.template == null) {
+                            continue;
+                        }
+                        dataSkill.add(skill.template.id);
+                        dataSkill.add(skill.point);
+                        dataSkill.add(skill.lastTimeUseThisSkill);
+                        dataSkill.add(skill.currLevel);
+                        dataArray.add(dataSkill.toJSONString());
+                        dataSkill.clear();
+                    }
                 }
                 String skills = dataArray.toJSONString();
-                dataArray.clear();
                 dataArray.clear();
 
                 //data skill shortcut
@@ -745,46 +775,55 @@ public class PlayerDAO {
                     JSONArray items = new JSONArray();
                     JSONArray options = new JSONArray();
                     JSONArray opt = new JSONArray();
-                    for (Item item : player.pet.inventory.itemsBody) {
-                        if (item.isNotNullItem()) {
-                            dataItem.add(item.template.id);
-                            dataItem.add(item.quantity);
-                            for (Item.ItemOption io : item.itemOptions) {
-                                opt.add(io.optionTemplate.id);
-                                opt.add(io.param);
-                                options.add(opt.toJSONString());
-                                opt.clear();
+                    if (player.pet.inventory != null && player.pet.inventory.itemsBody != null) {
+                        for (Item item : new ArrayList<>(player.pet.inventory.itemsBody)) {
+                            if (item != null && item.isNotNullItem() && item.template != null) {
+                                dataItem.add(item.template.id);
+                                dataItem.add(item.quantity);
+                                if (item.itemOptions != null) {
+                                    for (Item.ItemOption io : new ArrayList<>(item.itemOptions)) {
+                                        if (io == null || io.optionTemplate == null) {
+                                            continue;
+                                        }
+                                        opt.add(io.optionTemplate.id);
+                                        opt.add(io.param);
+                                        options.add(opt.toJSONString());
+                                        opt.clear();
+                                    }
+                                }
+                                dataItem.add(options.toJSONString());
+                            } else {
+                                dataItem.add(-1);
+                                dataItem.add(0);
+                                dataItem.add(options.toJSONString());
                             }
-                            dataItem.add(options.toJSONString());
-                        } else {
-                            dataItem.add(-1);
-                            dataItem.add(0);
-                            dataItem.add(options.toJSONString());
+
+                            dataItem.add(item != null ? item.createTime : 0L);
+
+                            items.add(dataItem.toJSONString());
+                            dataItem.clear();
+                            options.clear();
                         }
-
-                        dataItem.add(item.createTime);
-
-                        items.add(dataItem.toJSONString());
-                        dataItem.clear();
-                        options.clear();
                     }
                     petBody = items.toJSONString();
 
                     JSONArray petSkills = new JSONArray();
-                    for (Skill s : player.pet.playerSkill.skills) {
-                        JSONArray pskill = new JSONArray();
-                        if (s.skillId != -1) {
-                            pskill.add(s.template.id);
-                            pskill.add(s.point);
-                            pskill.add(s.lastTimeUseThisSkill);
-                            pskill.add(s.currLevel);
-                        } else {
-                            pskill.add(-1);
-                            pskill.add(0);
-                            pskill.add(0);
-                            pskill.add(0);
+                    if (player.pet.playerSkill != null && player.pet.playerSkill.skills != null) {
+                        for (Skill s : new ArrayList<>(player.pet.playerSkill.skills)) {
+                            JSONArray pskill = new JSONArray();
+                            if (s != null && s.skillId != -1 && s.template != null) {
+                                pskill.add(s.template.id);
+                                pskill.add(s.point);
+                                pskill.add(s.lastTimeUseThisSkill);
+                                pskill.add(s.currLevel);
+                            } else {
+                                pskill.add(-1);
+                                pskill.add(0);
+                                pskill.add(0);
+                                pskill.add(0);
+                            }
+                            petSkills.add(pskill.toJSONString());
                         }
-                        petSkills.add(pskill.toJSONString());
                     }
                     petSkill = petSkills.toJSONString();
 
@@ -817,7 +856,7 @@ public class PlayerDAO {
                 dataArray.clear();
 
                 //Card
-                String dataCard = JSONValue.toJSONString(player.Cards);
+                String dataCard = JSONValue.toJSONString(player.Cards != null ? new ArrayList<>(player.Cards) : new ArrayList<>());
 
                 //BDKB
                 dataArray.add(player.timesPerDayBDKB);
@@ -870,6 +909,16 @@ public class PlayerDAO {
                 dataArray.add(player.itemEvent.lastHHTime);
                 dataArray.add(player.itemEvent.remainingBNCount);
                 dataArray.add(player.itemEvent.lastBNTime);
+                dataArray.add(player.itemEvent.remainingBanhQuyCount);
+                dataArray.add(player.itemEvent.lastItemBanhQuy);
+                dataArray.add(player.itemEvent.remainingKeoNguoiTuyetCount);
+                dataArray.add(player.itemEvent.lastItemKeoNguoiTuyet);
+                dataArray.add(player.itemEvent.remainingCaTuyetCount);
+                dataArray.add(player.itemEvent.lastItemCaTuyet);
+                dataArray.add(player.itemEvent.remainingChuongDongCount);
+                dataArray.add(player.itemEvent.lastItemChuongDong);
+                dataArray.add(player.itemEvent.remainingKeoDuongCount);
+                dataArray.add(player.itemEvent.lastItemKeoDuong);
                 String dataItemEvent = dataArray.toJSONString();
                 dataArray.clear();
 

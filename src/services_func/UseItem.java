@@ -323,6 +323,7 @@ public class UseItem {
                         break;
                     case 25: {
                         InventoryService.gI().itemBagToBody(pl, indexBag);
+                        break;
                     }
                     default:
                         if (services.SprintItemUseService.tryUseSprintItem(pl, item)) {
@@ -850,18 +851,29 @@ public class UseItem {
                             case 342:
                             case 343:
                             case 344:
-                            case 345:
-                                if (pl.zone == null) {
+                            case 345: {
+                                if (pl.zone == null || pl.inventory == null || item == null || item.template == null) {
                                     Service.gI().sendThongBao(pl, "Không thể thực hiện lúc này");
                                     break;
                                 }
-                                if (pl.zone.items.stream().filter(it -> it != null && it.itemTemplate.type == 22).count() < 3) {
-                                    Service.gI().dropSatellite(pl, item, pl.zone, pl.location.x, pl.location.y);
-                                    InventoryService.gI().subQuantityItemsBag(pl, item, 1);
-                                } else {
+                                boolean mapFull = false;
+                                synchronized (pl.inventory) {
+                                    Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+                                    if (liveItem == null || liveItem.quantity < 1) {
+                                        break;
+                                    }
+                                    if (pl.zone.items != null && pl.zone.items.stream().filter(it -> it != null && it.itemTemplate != null && it.itemTemplate.type == 22).count() < 3) {
+                                        Service.gI().dropSatellite(pl, liveItem, pl.zone, pl.location.x, pl.location.y);
+                                        InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
+                                    } else {
+                                        mapFull = true;
+                                    }
+                                }
+                                if (mapFull) {
                                     Service.gI().sendThongBaoOK(pl, "Mỗi map chỉ đặt được 3 Vệ Tinh");
                                 }
                                 break;
+                            }
                             case 380: //cskb
                                 openCSKB(pl, item);
                                 break;
@@ -1033,19 +1045,36 @@ public class UseItem {
                             case 987:
                                 Service.gI().sendThongBao(pl, "Bảo vệ trang bị không bị rớt cấp"); //đá bảo vệ
                                 break;
-                            case 568: //quả trứng
-                                if (pl.mabuEgg == null) {
-                                    MabuEgg.createMabuEgg(pl);
-                                    InventoryService.gI().subQuantityItemsBag(pl, item, 1);
+                            case 568: { //quả trứng
+                                if (pl.inventory == null) {
+                                    break;
+                                }
+                                boolean created = false;
+                                boolean alreadyHas = false;
+                                synchronized (pl.inventory) {
+                                    Item liveItem = InventoryService.gI().findItemBag(pl, 568);
+                                    if (liveItem == null || liveItem.quantity < 1) {
+                                        break;
+                                    }
+                                    if (pl.mabuEgg == null) {
+                                        MabuEgg.createMabuEgg(pl);
+                                        InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
+                                        created = true;
+                                    } else {
+                                        alreadyHas = true;
+                                    }
+                                }
+                                if (created) {
                                     if (pl.zone != null && pl.zone.map != null && pl.zone.map.mapId == (21 + pl.gender)) {
                                         if (pl.mabuEgg != null) {
                                             pl.mabuEgg.sendMabuEgg();
                                         }
                                     }
-                                } else {
+                                } else if (alreadyHas) {
                                     Service.gI().sendThongBao(pl, "Bạn đã có quả trứng nên không thể sử dụng");
                                 }
                                 break;
+                            }
                             case 2006:
                                 Input.gI().createFormChangeNameByItem(pl);
                                 break;
@@ -1497,20 +1526,36 @@ public class UseItem {
     }
 
     private void changePet(Player player, Item item) {
-        if (player.pet != null) {
-            if (!isPetBodyEmpty(player)) {
-                Service.gI().sendThongBao(player, "Vui lòng tháo hết trang bị của đệ tử trước!");
+        if (player == null || player.inventory == null || item == null || item.template == null) {
+            return;
+        }
+        boolean changed = false;
+        String error = null;
+        synchronized (player.inventory) {
+            Item liveItem = InventoryService.gI().findItemBag(player, item.template.id);
+            if (liveItem == null || liveItem.quantity < 1) {
                 return;
             }
-            int gender = player.pet.gender + 1;
-            if (gender > 2) {
-                gender = 0;
+            if (player.pet != null) {
+                if (!isPetBodyEmpty(player)) {
+                    error = "Vui lòng tháo hết trang bị của đệ tử trước!";
+                } else {
+                    int gender = player.pet.gender + 1;
+                    if (gender > 2) {
+                        gender = 0;
+                    }
+                    PetService.gI().changeNormalPet(player, gender);
+                    InventoryService.gI().subQuantityItemsBag(player, liveItem, 1);
+                    changed = true;
+                }
+            } else {
+                error = "Không thể thực hiện";
             }
-            PetService.gI().changeNormalPet(player, gender);
-            InventoryService.gI().subQuantityItemsBag(player, item, 1);
+        }
+        if (changed) {
             InventoryService.gI().sendItemBags(player);
-        } else {
-            Service.gI().sendThongBao(player, "Không thể thực hiện");
+        } else if (error != null) {
+            Service.gI().sendThongBao(player, error);
         }
     }
 
@@ -1527,86 +1572,129 @@ public class UseItem {
     }
 
     private void usePetBlackGoku(Player player, Item item) {
-        if (player.pet == null) {
-            PetService.gI().createBlackPet(player);
-        } else {
-            if (!isPetBodyEmpty(player)) {
-                Service.gI().sendThongBao(player, "Vui lòng tháo hết trang bị của đệ tử trước!");
+        if (player == null || player.inventory == null || item == null || item.template == null) {
+            return;
+        }
+        boolean changed = false;
+        String error = null;
+        synchronized (player.inventory) {
+            Item liveItem = InventoryService.gI().findItemBag(player, item.template.id);
+            if (liveItem == null || liveItem.quantity < 1) {
                 return;
             }
-            PetService.gI().changeBlackPet(player);
+            if (player.pet == null) {
+                PetService.gI().createBlackPet(player);
+                InventoryService.gI().subQuantityItemsBag(player, liveItem, 1);
+                changed = true;
+            } else if (!isPetBodyEmpty(player)) {
+                error = "Vui lòng tháo hết trang bị của đệ tử trước!";
+            } else {
+                PetService.gI().changeBlackPet(player);
+                InventoryService.gI().subQuantityItemsBag(player, liveItem, 1);
+                changed = true;
+            }
         }
-        InventoryService.gI().subQuantityItemsBag(player, item, 1);
-        InventoryService.gI().sendItemBags(player);
-        Service.gI().sendThongBao(player, "Bạn đã nhận được Đệ tử Black Goku!");
+        if (changed) {
+            InventoryService.gI().sendItemBags(player);
+            Service.gI().sendThongBao(player, "Bạn đã nhận được Đệ tử Black Goku!");
+        } else if (error != null) {
+            Service.gI().sendThongBao(player, error);
+        }
     }
 
     private void changePetRamdom(Player player, Item item) {
+        if (player == null || player.inventory == null || player.inventory.itemsBag == null
+                || item == null || item.template == null) {
+            return;
+        }
         if (item.template.id != 1795) {
             Service.gI().sendThongBao(player, "Vật phẩm không hợp lệ!");
             return;
         }
-
-        if (!item.hasOption(250, 3000)) {
-            Service.gI().sendThongBao(player, "Cần ít nhất 3000 sức mạnh Kilis để mở!");
-            return;
+        boolean changed = false;
+        String error = null;
+        synchronized (player.inventory) {
+            if (!player.inventory.itemsBag.contains(item) || item.quantity < 1 || item.template.id != 1795) {
+                return;
+            }
+            if (!item.hasOption(250, 3000)) {
+                error = "Cần ít nhất 3000 sức mạnh Kilis để mở!";
+            } else if (player.pet == null) {
+                error = "Bạn chưa có đệ tử!";
+            } else if (!isPetBodyEmpty(player)) {
+                error = "Vui lòng tháo hết trang bị của đệ tử trước!";
+            } else {
+                long petPower = player.pet.nPoint != null ? player.pet.nPoint.power : 0L;
+                boolean isEligibleMabu = player.pet.typePet == 1 && petPower >= 40_000_000_000L;
+                boolean isEligibleBlack = player.pet.typePet == 5;
+                boolean hasHatchedMabuEgg = player.mabuEgg != null && player.mabuEgg.getSecondDone() == 0;
+                boolean isEligibleNormal = player.pet.typePet == 0 && petPower >= 40_000_000_000L && hasHatchedMabuEgg;
+                if (!isEligibleMabu && !isEligibleBlack && !isEligibleNormal) {
+                    error = "Cần đệ Mabư 40 tỷ, đệ Black, hoặc đệ thường 40 tỷ kèm trứng Mabư đã nở để thực hiện!";
+                } else {
+                    int[] petTypes = {2, 3, 4};
+                    int randomType = petTypes[rand.nextInt(petTypes.length)];
+                    switch (randomType) {
+                        case 2:
+                            PetService.gI().changeUubPet(player);
+                            break;
+                        case 3:
+                            PetService.gI().changeKidBeerPet(player);
+                            break;
+                        case 4:
+                            PetService.gI().changeJirenPet(player);
+                            break;
+                    }
+                    InventoryService.gI().subQuantityItemsBag(player, item, 1);
+                    changed = true;
+                }
+            }
         }
-
-        if (player.pet == null) {
-            Service.gI().sendThongBao(player, "Bạn chưa có đệ tử!");
-            return;
+        if (changed) {
+            InventoryService.gI().sendItemBags(player);
+            Service.gI().sendThongBao(player, "Bạn đã nhận được đệ tử mới!");
+        } else if (error != null) {
+            Service.gI().sendThongBao(player, error);
         }
-
-        if (!isPetBodyEmpty(player)) {
-            Service.gI().sendThongBao(player, "Vui lòng tháo hết trang bị của đệ tử trước!");
-            return;
-        }
-
-        long petPower = player.pet.nPoint != null ? player.pet.nPoint.power : 0L;
-        boolean isEligibleMabu = player.pet.typePet == 1 && petPower >= 40_000_000_000L;
-        boolean isEligibleBlack = player.pet.typePet == 5;
-        boolean hasHatchedMabuEgg = player.mabuEgg != null && player.mabuEgg.getSecondDone() == 0;
-        boolean isEligibleNormal = player.pet.typePet == 0 && petPower >= 40_000_000_000L && hasHatchedMabuEgg;
-        if (!isEligibleMabu && !isEligibleBlack && !isEligibleNormal) {
-            Service.gI().sendThongBao(player, "Cần đệ Mabư 40 tỷ, đệ Black, hoặc đệ thường 40 tỷ kèm trứng Mabư đã nở để thực hiện!");
-            return;
-        }
-
-        int[] petTypes = {2, 3, 4};
-        int randomType = petTypes[rand.nextInt(petTypes.length)];
-        switch (randomType) {
-            case 2:
-                PetService.gI().changeUubPet(player);
-                break;
-            case 3:
-                PetService.gI().changeKidBeerPet(player);
-                break;
-            case 4:
-                PetService.gI().changeJirenPet(player);
-                break;
-        }
-
-        InventoryService.gI().subQuantityItemsBag(player, item, 1);
-        InventoryService.gI().sendItemBags(player);
-
-        Service.gI().sendThongBao(player, "Bạn đã nhận được đệ tử mới!");
     }
 
     private void eatGrapes(Player pl, Item item) {
-        int percentCurrentStatima = pl.nPoint.stamina * 100 / pl.nPoint.maxStamina;
-        if (percentCurrentStatima > 50) {
-            Service.gI().sendThongBao(pl, "Thể lực vẫn còn trên 50%");
+        if (pl == null || pl.inventory == null || pl.nPoint == null || item == null || item.template == null) {
             return;
-        } else if (item.template.id == 211) {
-            pl.nPoint.stamina = pl.nPoint.maxStamina;
-            Service.gI().sendThongBao(pl, "Thể lực của bạn đã được hồi phục 100%");
-        } else if (item.template.id == 212) {
-            pl.nPoint.stamina += (pl.nPoint.maxStamina * 20 / 100);
-            Service.gI().sendThongBao(pl, "Thể lực của bạn đã được hồi phục 20%");
         }
-        InventoryService.gI().subQuantityItemsBag(pl, item, 1);
-        InventoryService.gI().sendItemBags(pl);
-        PlayerService.gI().sendCurrentStamina(pl);
+        if (pl.nPoint.maxStamina <= 0) {
+            Service.gI().sendThongBao(pl, "Không thể thực hiện lúc này");
+            return;
+        }
+        boolean consumed = false;
+        String notify = null;
+        synchronized (pl.inventory) {
+            Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+            if (liveItem == null || liveItem.quantity < 1) {
+                return;
+            }
+            int percentCurrentStatima = pl.nPoint.stamina * 100 / pl.nPoint.maxStamina;
+            if (percentCurrentStatima > 50) {
+                notify = "Thể lực vẫn còn trên 50%";
+            } else if (liveItem.template.id == 211) {
+                pl.nPoint.stamina = pl.nPoint.maxStamina;
+                InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
+                consumed = true;
+                notify = "Thể lực của bạn đã được hồi phục 100%";
+            } else if (liveItem.template.id == 212) {
+                pl.nPoint.stamina += (pl.nPoint.maxStamina * 20 / 100);
+                InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
+                consumed = true;
+                notify = "Thể lực của bạn đã được hồi phục 20%";
+            }
+        }
+        if (notify != null) {
+            Service.gI().sendThongBao(pl, notify);
+        }
+        if (consumed) {
+            InventoryService.gI().sendItemBags(pl);
+            PlayerService.gI().sendCurrentStamina(pl);
+        }
     }
 
     private void PhaoBong(Player pl, Item item) {
@@ -2219,6 +2307,13 @@ public class UseItem {
     }
 
     public void choseMapCapsule(Player pl, int index) {
+        if (pl == null || pl.mapCapsule == null) {
+            if (pl != null) {
+                Service.gI().sendThongBao(pl, "Không thể thực hiện");
+                Service.gI().hideWaitDialog(pl);
+            }
+            return;
+        }
 
         if (pl.idNRNM != -1) {
             Service.gI().sendThongBao(pl, "Không thể mang ngọc rồng này lên Phi thuyền");
@@ -2233,6 +2328,11 @@ public class UseItem {
             return;
         }
         Zone zoneChose = pl.mapCapsule.get(index);
+        if (zoneChose == null || zoneChose.map == null) {
+            Service.gI().sendThongBao(pl, "Không thể thực hiện");
+            Service.gI().hideWaitDialog(pl);
+            return;
+        }
         //Kiểm tra số lượng người trong khu
 
         if (zoneChose.getNumOfPlayers() > 25
@@ -2251,95 +2351,125 @@ public class UseItem {
             pl.mapBeforeCapsule = null;
         }
         pl.changeMapVIP = true;
-        ChangeMapService.gI().changeMapBySpaceShip(pl, pl.mapCapsule.get(index).map.mapId, zoneId, -1);
+        ChangeMapService.gI().changeMapBySpaceShip(pl, zoneChose.map.mapId, zoneId, -1);
     }
 
     public void eatPea(Player player) {
+        if (player == null || player.inventory == null || player.inventory.itemsBag == null || player.nPoint == null) {
+            return;
+        }
         if (!Util.canDoWithTime(player.lastTimeEatPea, 1000)) {
             return;
         }
         if (!services.SeasonalPvpService.tryConsumePvpPeaCooldown(player)) {
             return;
         }
-        player.lastTimeEatPea = System.currentTimeMillis();
-        Item pea = null;
-        for (Item item : player.inventory.itemsBag) {
-            if (item.isNotNullItem() && item.template.type == 6) {
-                pea = item;
-                break;
+        boolean ate = false;
+        boolean fedPet = false;
+        synchronized (player.inventory) {
+            Item pea = null;
+            for (Item item : player.inventory.itemsBag) {
+                if (item != null && item.isNotNullItem() && item.template != null && item.template.type == 6 && item.quantity >= 1) {
+                    pea = item;
+                    break;
+                }
+            }
+            if (pea != null) {
+                player.lastTimeEatPea = System.currentTimeMillis();
+                int hpKiHoiPhuc = 0;
+                int lvPea = 1;
+                if (pea.template.name != null && pea.template.name.length() > 13) {
+                    try {
+                        lvPea = Integer.parseInt(pea.template.name.substring(13).trim());
+                    } catch (NumberFormatException ignored) {
+                        lvPea = 1;
+                    }
+                }
+                if (pea.itemOptions != null) {
+                    for (Item.ItemOption io : pea.itemOptions) {
+                        if (io == null || io.optionTemplate == null) {
+                            continue;
+                        }
+                        if (io.optionTemplate.id == 2) {
+                            hpKiHoiPhuc = io.param * 1000;
+                            break;
+                        }
+                        if (io.optionTemplate.id == 48) {
+                            hpKiHoiPhuc = io.param;
+                            break;
+                        }
+                    }
+                }
+                player.nPoint.setHp((long) player.nPoint.hp + hpKiHoiPhuc);
+                player.nPoint.setMp((long) player.nPoint.mp + hpKiHoiPhuc);
+                if (player.pet != null && player.pet.nPoint != null && player.zone != null && player.zone.equals(player.pet.zone) && !player.pet.isDie()) {
+                    int statima = 100 * lvPea;
+                    player.pet.nPoint.stamina += statima;
+                    if (player.pet.nPoint.stamina > player.pet.nPoint.maxStamina) {
+                        player.pet.nPoint.stamina = player.pet.nPoint.maxStamina;
+                    }
+                    player.pet.nPoint.setHp((long) player.pet.nPoint.hp + hpKiHoiPhuc);
+                    player.pet.nPoint.setMp((long) player.pet.nPoint.mp + hpKiHoiPhuc);
+                    fedPet = true;
+                }
+                InventoryService.gI().subQuantityItemsBag(player, pea, 1);
+                ate = true;
             }
         }
-        if (pea != null) {
-            int hpKiHoiPhuc = 0;
-            int lvPea = 1;
-            if (pea.template != null && pea.template.name != null && pea.template.name.length() > 13) {
-                try {
-                    lvPea = Integer.parseInt(pea.template.name.substring(13).trim());
-                } catch (NumberFormatException ignored) {
-                    lvPea = 1;
-                }
-            }
-            for (Item.ItemOption io : pea.itemOptions) {
-                if (io.optionTemplate.id == 2) {
-                    hpKiHoiPhuc = io.param * 1000;
-                    break;
-                }
-                if (io.optionTemplate.id == 48) {
-                    hpKiHoiPhuc = io.param;
-                    break;
-                }
-            }
-            player.nPoint.setHp((long) player.nPoint.hp + hpKiHoiPhuc);
-            player.nPoint.setMp((long) player.nPoint.mp + hpKiHoiPhuc);
+        if (ate) {
             PlayerService.gI().sendInfoHpMp(player);
             Service.gI().sendInfoPlayerEatPea(player);
-            if (player.pet != null && player.zone != null && player.zone.equals(player.pet.zone) && !player.pet.isDie()) {
-                int statima = 100 * lvPea;
-                player.pet.nPoint.stamina += statima;
-                if (player.pet.nPoint.stamina > player.pet.nPoint.maxStamina) {
-                    player.pet.nPoint.stamina = player.pet.nPoint.maxStamina;
-                }
-                player.pet.nPoint.setHp((long) player.pet.nPoint.hp + hpKiHoiPhuc);
-                player.pet.nPoint.setMp((long) player.pet.nPoint.mp + hpKiHoiPhuc);
+            if (fedPet && player.pet != null) {
                 Service.gI().sendInfoPlayerEatPea(player.pet);
                 Service.gI().chatJustForMe(player, player.pet, "Cám ơn sư phụ");
             }
-
-            InventoryService.gI().subQuantityItemsBag(player, pea, 1);
             InventoryService.gI().sendItemBags(player);
         }
     }
 
     private void upSkillPet(Player pl, Item item) {
-        if (pl.pet == null) {
-            Service.gI().sendThongBao(pl, "Không thể thực hiện");
+        if (pl == null || pl.inventory == null || item == null || item.template == null) {
             return;
         }
-        try {
-            boolean upgraded = false;
-            switch (item.template.id) {
-                case 402: //skill 1
-                    upgraded = SkillUtil.upSkillPet(pl.pet.playerSkill.skills, 0);
-                    break;
-                case 403: //skill 2
-                    upgraded = SkillUtil.upSkillPet(pl.pet.playerSkill.skills, 1);
-                    break;
-                case 404: //skill 3
-                    upgraded = SkillUtil.upSkillPet(pl.pet.playerSkill.skills, 2);
-                    break;
-                case 759: //skill 4
-                    upgraded = SkillUtil.upSkillPet(pl.pet.playerSkill.skills, 3);
-                    break;
-            }
-            if (upgraded) {
-                Service.gI().chatJustForMe(pl, pl.pet, "Cám ơn sư phụ");
-                InventoryService.gI().subQuantityItemsBag(pl, item, 1);
-                InventoryService.gI().sendItemBags(pl);
+        boolean upgraded = false;
+        boolean noPet = false;
+        synchronized (pl.inventory) {
+            if (pl.pet == null || pl.pet.playerSkill == null) {
+                noPet = true;
             } else {
-                Service.gI().sendThongBao(pl, "Không thể thực hiện");
+                Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+                if (liveItem == null || liveItem.quantity < 1) {
+                    return;
+                }
+                try {
+                    switch (liveItem.template.id) {
+                        case 402: //skill 1
+                            upgraded = SkillUtil.upSkillPet(pl.pet.playerSkill.skills, 0);
+                            break;
+                        case 403: //skill 2
+                            upgraded = SkillUtil.upSkillPet(pl.pet.playerSkill.skills, 1);
+                            break;
+                        case 404: //skill 3
+                            upgraded = SkillUtil.upSkillPet(pl.pet.playerSkill.skills, 2);
+                            break;
+                        case 759: //skill 4
+                            upgraded = SkillUtil.upSkillPet(pl.pet.playerSkill.skills, 3);
+                            break;
+                    }
+                    if (upgraded) {
+                        InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
+                    }
+                } catch (Exception e) {
+                    upgraded = false;
+                }
             }
-
-        } catch (Exception e) {
+        }
+        if (noPet) {
+            Service.gI().sendThongBao(pl, "Không thể thực hiện");
+        } else if (upgraded) {
+            Service.gI().chatJustForMe(pl, pl.pet, "Cám ơn sư phụ");
+            InventoryService.gI().sendItemBags(pl);
+        } else {
             Service.gI().sendThongBao(pl, "Không thể thực hiện");
         }
     }
@@ -3719,8 +3849,12 @@ public class UseItem {
     }
 
     public void NoelItemBox(Player pl, Item item) {
+        if (pl == null || pl.inventory == null || item == null || item.template == null) {
+            return;
+        }
         synchronized (pl.inventory) {
-            if (item == null || item.quantity < 1) {
+            Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+            if (liveItem == null || liveItem.quantity < 1) {
                 return;
             }
             if (InventoryService.gI().getCountEmptyBag(pl) > 0) {
@@ -3734,7 +3868,7 @@ public class UseItem {
                     int ruby = Util.nextInt(10, 20);
                     pl.inventory.gem = (int) Math.min((long) Integer.MAX_VALUE, (long) pl.inventory.gem + ruby);
                     PlayerService.gI().sendInfoHpMpMoney(pl);
-                    InventoryService.gI().subQuantityItemsBag(pl, item, 1);
+                    InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
                     InventoryService.gI().sendItemBags(pl);
                     pl.point_sukien += 2;
                     Manager.isTopSukienChanged = true;
@@ -3763,7 +3897,7 @@ public class UseItem {
                         Service.gI().sendThongBao(pl, "Hành trang đã đầy");
                         return;
                     }
-                    InventoryService.gI().subQuantityItemsBag(pl, item, 1);
+                    InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
                     InventoryService.gI().sendItemBags(pl);
                     pl.point_sukien += 2;
                     Manager.isTopSukienChanged = true;
@@ -3776,30 +3910,48 @@ public class UseItem {
     }
 
     public void openTuiNgocRongBang(Player pl, Item item) {
+        if (pl == null || pl.inventory == null || pl.inventory.itemsBag == null || item == null || item.template == null) {
+            return;
+        }
         synchronized (pl.inventory) {
-            if (item == null || item.quantity < 1) {
+            Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+            if (liveItem == null || liveItem.quantity < 1) {
                 return;
             }
             if (InventoryService.gI().getCountEmptyBag(pl) < 7) {
                 Service.gI().sendThongBao(pl, "Hành trang cần ít nhất 7 ô trống để mở Túi Ngọc Rồng Băng!");
                 return;
             }
-            InventoryService.gI().subQuantityItemsBag(pl, item, 1);
+            List<Item> bagSnap = InventoryService.gI().copyItemsBag(pl);
+            boolean allAdded = true;
             for (int id = 925; id <= 931; id++) {
                 Item nr = ItemService.gI().createNewItem((short) id, 1);
-                InventoryService.gI().addItemBag(pl, nr);
+                if (nr == null || nr.template == null || !InventoryService.gI().addItemBag(pl, nr)) {
+                    allAdded = false;
+                    break;
+                }
             }
+            if (!allAdded) {
+                pl.inventory.itemsBag = bagSnap;
+                Service.gI().sendThongBao(pl, "Hành trang không đủ chỗ trống để nhận trọn bộ 7 viên Ngọc Rồng Băng!");
+                return;
+            }
+            InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
             InventoryService.gI().sendItemBags(pl);
             Service.gI().sendThongBao(pl, "Bạn đã mở Túi Ngọc Rồng Băng và nhận trọn bộ 7 viên (1 sao - 7 sao)!");
         }
     }
 
     public void useKeoGiangSinh(Player pl, Item item) {
+        if (pl == null || pl.inventory == null || pl.nPoint == null || item == null || item.template == null) {
+            return;
+        }
         synchronized (pl.inventory) {
-            if (item == null || item.quantity < 1) {
+            Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+            if (liveItem == null || liveItem.quantity < 1) {
                 return;
             }
-            InventoryService.gI().subQuantityItemsBag(pl, item, 1);
+            InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
             int gem = Util.nextInt(1, 5);
             pl.inventory.gem = (int) Math.min((long) Integer.MAX_VALUE, (long) pl.inventory.gem + gem);
             pl.nPoint.setHp(pl.nPoint.hpMax);
@@ -4261,8 +4413,12 @@ public class UseItem {
     }
 
     public void TuiVang(Player pl, Item item) {
+        if (pl == null || pl.inventory == null || item == null || item.template == null) {
+            return;
+        }
         synchronized (pl.inventory) {
-            if (item == null || item.quantity < 1) {
+            Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+            if (liveItem == null || liveItem.quantity < 1) {
                 return;
             }
             if (InventoryService.gI().getCountEmptyBag(pl) > 0) {
@@ -4275,7 +4431,7 @@ public class UseItem {
                     return;
                 }
                 pl.inventory.gold = Math.min(Inventory.LIMIT_GOLD, pl.inventory.gold + Util.nextInt(100000, 10000000));
-                InventoryService.gI().subQuantityItemsBag(pl, item, 1);
+                InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
                 InventoryService.gI().sendItemBags(pl);
                 Service.gI().sendMoney(pl);
                 Service.gI().sendThongBao(pl, "Happy");
@@ -4286,17 +4442,26 @@ public class UseItem {
     }
 
     private void ItemSieuThanThuy(Player pl, Item item) {
+        if (pl == null || pl.inventory == null || item == null || item.template == null) {
+            return;
+        }
         long tnsm = 5_000_000;
         int n = 0;
-        switch (item.template.id) {
-            case 727:
-                n = 2;
-                break;
-            case 728:
-                n = 10;
-                break;
+        synchronized (pl.inventory) {
+            Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+            if (liveItem == null || liveItem.quantity < 1) {
+                return;
+            }
+            switch (liveItem.template.id) {
+                case 727:
+                    n = 2;
+                    break;
+                case 728:
+                    n = 10;
+                    break;
+            }
+            InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
         }
-        InventoryService.gI().subQuantityItemsBag(pl, item, 1);
         InventoryService.gI().sendItemBags(pl);
         if (Util.isTrue(90, 100)) {
             Service.gI().sendThongBao(pl, "Bạn đã bị chết vì độc của thuốc tăng lực siêu thần thủy.");
@@ -4309,53 +4474,84 @@ public class UseItem {
     }
 
     public void UseCard(Player pl, Item item) {
+        if (pl == null || pl.inventory == null || pl.Cards == null || item == null || item.template == null) {
+            return;
+        }
         RadarCard radarTemplate = RadarService.gI().RADAR_TEMPLATE.stream().filter(c -> c.Id == item.template.id).findFirst().orElse(null);
         if (radarTemplate == null) {
             return;
         }
-        if (radarTemplate.Require != -1) {
-            RadarCard radarRequireTemplate = RadarService.gI().RADAR_TEMPLATE.stream().filter(r -> r.Id == radarTemplate.Require).findFirst().orElse(null);
-            if (radarRequireTemplate == null) {
+        boolean consumed = false;
+        boolean leveledUp = false;
+        short notifyCardId = 0;
+        byte notifyAmount = 0;
+        byte notifyMaxAmount = 0;
+        byte notifyLevel = 0;
+        String error = null;
+        synchronized (pl.inventory) {
+            Item liveItem = InventoryService.gI().findItemBag(pl, item.template.id);
+            if (liveItem == null || liveItem.quantity < 1) {
                 return;
             }
-            Card cardRequire = pl.Cards.stream().filter(r -> r.Id == radarRequireTemplate.Id).findFirst().orElse(null);
-            if (cardRequire == null || cardRequire.Level < radarTemplate.RequireLevel) {
-                Service.gI().sendThongBao(pl, "Bạn cần sưu tầm " + radarRequireTemplate.Name + " ở cấp độ " + radarTemplate.RequireLevel + " mới có thể sử dụng thẻ này");
-                return;
+            if (radarTemplate.Require != -1) {
+                RadarCard radarRequireTemplate = RadarService.gI().RADAR_TEMPLATE.stream().filter(r -> r.Id == radarTemplate.Require).findFirst().orElse(null);
+                if (radarRequireTemplate == null) {
+                    return;
+                }
+                Card cardRequire = pl.Cards.stream().filter(r -> r.Id == radarRequireTemplate.Id).findFirst().orElse(null);
+                if (cardRequire == null || cardRequire.Level < radarTemplate.RequireLevel) {
+                    error = "Bạn cần sưu tầm " + radarRequireTemplate.Name + " ở cấp độ " + radarTemplate.RequireLevel + " mới có thể sử dụng thẻ này";
+                }
+            }
+            if (error == null) {
+                Card card = pl.Cards.stream().filter(r -> r.Id == liveItem.template.id).findFirst().orElse(null);
+                if (card == null) {
+                    Card newCard = new Card(liveItem.template.id, (byte) 1, radarTemplate.Max, (byte) -1, radarTemplate.Options);
+                    pl.Cards.add(newCard);
+                    notifyCardId = newCard.Id;
+                    notifyAmount = newCard.Amount;
+                    notifyMaxAmount = newCard.MaxAmount;
+                    notifyLevel = newCard.Level;
+                    InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
+                    consumed = true;
+                } else if (card.Level >= 2) {
+                    error = "Thẻ này đã đạt cấp tối đa";
+                } else {
+                    card.Amount++;
+                    if (card.Amount >= card.MaxAmount) {
+                        card.Amount = 0;
+                        if (card.Level == -1) {
+                            card.Level = 1;
+                        } else {
+                            card.Level++;
+                        }
+                        leveledUp = true;
+                    }
+                    notifyCardId = card.Id;
+                    notifyAmount = card.Amount;
+                    notifyMaxAmount = card.MaxAmount;
+                    notifyLevel = card.Level;
+                    InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
+                    consumed = true;
+                }
             }
         }
-        Card card = pl.Cards.stream().filter(r -> r.Id == item.template.id).findFirst().orElse(null);
-        if (card == null) {
-            Card newCard = new Card(item.template.id, (byte) 1, radarTemplate.Max, (byte) -1, radarTemplate.Options);
-            pl.Cards.add(newCard);
-            RadarService.gI().RadarSetAmount(pl, newCard.Id, newCard.Amount, newCard.MaxAmount);
-            RadarService.gI().RadarSetLevel(pl, newCard.Id, newCard.Level);
-            InventoryService.gI().subQuantityItemsBag(pl, item, 1);
-            InventoryService.gI().sendItemBags(pl);
-        } else {
-            if (card.Level >= 2) {
-                Service.gI().sendThongBao(pl, "Thẻ này đã đạt cấp tối đa");
-                return;
-            }
-            card.Amount++;
-            if (card.Amount >= card.MaxAmount) {
-                card.Amount = 0;
-                if (card.Level == -1) {
-                    card.Level = 1;
-                } else {
-                    card.Level++;
-                }
+        if (error != null) {
+            Service.gI().sendThongBao(pl, error);
+            return;
+        }
+        if (consumed) {
+            if (leveledUp) {
                 Service.gI().point(pl);
                 try {
                     if (services.CodexService.gI().isEnabled()) {
-                        services.CodexService.gI().onRadarCardUpdated(pl, card.Id, card.Level);
+                        services.CodexService.gI().onRadarCardUpdated(pl, notifyCardId, notifyLevel);
                     }
                 } catch (Exception ignored) {
                 }
             }
-            RadarService.gI().RadarSetAmount(pl, card.Id, card.Amount, card.MaxAmount);
-            RadarService.gI().RadarSetLevel(pl, card.Id, card.Level);
-            InventoryService.gI().subQuantityItemsBag(pl, item, 1);
+            RadarService.gI().RadarSetAmount(pl, notifyCardId, notifyAmount, notifyMaxAmount);
+            RadarService.gI().RadarSetLevel(pl, notifyCardId, notifyLevel);
             InventoryService.gI().sendItemBags(pl);
         }
     }

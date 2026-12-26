@@ -100,8 +100,15 @@ public class Input {
     }
 
     public void doInput(Player player, Message msg) {
+        if (player == null || player.idMark == null || msg == null) {
+            return;
+        }
         try {
-            String[] text = new String[msg.reader().readByte()];
+            byte count = msg.reader().readByte();
+            if (count < 0 || count > 32) {
+                return;
+            }
+            String[] text = new String[count];
             for (int i = 0; i < text.length; i++) {
                 text[i] = msg.reader().readUTF();
             }
@@ -260,7 +267,9 @@ public class Input {
                         BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.EM_XINH_EM_DEP, cuantity1);
 
                         int eventPointBonus = (cuantity1 / 10000) * 50;
-                        player.event.addEventPoint(eventPointBonus);
+                        if (player.event != null) {
+                            player.event.addEventPoint(eventPointBonus);
+                        }
 
                         Service.gI().sendThongBao(player, "Bạn nhận thêm " + eventPointBonus + " điểm sự kiện!");
                         Service.gI().sendThongBao(player, "Đã đổi thành công. Bạn nhận được " + soLuongThoiVang + " thỏi vàng và " + soLuongVe + " vé tặng ngọc.");
@@ -331,7 +340,9 @@ public class Input {
                         BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.EM_XINH_EM_DEP, quantity);
 
                         int eventPointBonus = (quantity / 10000) * 50;
-                        player.event.addEventPoint(eventPointBonus);
+                        if (player.event != null) {
+                            player.event.addEventPoint(eventPointBonus);
+                        }
 
                         Service.gI().sendThongBao(player, "Bạn nhận thêm " + eventPointBonus + " điểm sự kiện!");
                         Service.gI().sendThongBao(player, "Đã nạp thành công. Bạn nhận được " + quantity + " ngọc và " + soLuongVe + " vé tặng ngọc.");
@@ -363,6 +374,7 @@ public class Input {
                             boolean sendMoney = false;
                             boolean sendBags = false;
                             boolean addFailed = false;
+                            boolean invalidItem = false;
 
                             synchronized (pBuffItem.inventory) {
                                 switch (idItemBuff) {
@@ -383,6 +395,10 @@ public class Input {
                                         break;
                                     default:
                                         Item itemBuffTemplate = ItemService.gI().createNewItem((short) idItemBuff);
+                                        if (itemBuffTemplate == null || itemBuffTemplate.template == null) {
+                                            invalidItem = true;
+                                            break;
+                                        }
                                         itemBuffTemplate.itemOptions.add(new ItemOption(idOptionBuff, slOptionBuff));
                                         itemBuffTemplate.quantity = slItemBuff;
 
@@ -394,6 +410,10 @@ public class Input {
                                         }
                                         break;
                                 }
+                            }
+                            if (invalidItem) {
+                                Service.gI().sendThongBao(player, "ID vật phẩm không hợp lệ!");
+                                return;
                             }
                             if (addFailed) {
                                 Service.gI().sendThongBao(player, "Không thể thêm vật phẩm vào hành trang của người chơi");
@@ -478,6 +498,10 @@ public class Input {
                         Player target = Client.gI().getPlayer(name);
                         if (target != null && target.inventory != null) {
                             Item item = ItemService.gI().createNewItem(((short) id));
+                            if (item == null || item.template == null) {
+                                Service.gI().sendThongBao(player, "ID vật phẩm không hợp lệ!");
+                                break;
+                            }
                             List<Item.ItemOption> ops = ItemService.gI().getListOptionItemShop((short) id);
                             if (!ops.isEmpty()) {
                                 item.itemOptions = ops;
@@ -521,6 +545,10 @@ public class Input {
                             break;
                         }
                         Item item = ItemService.gI().createNewItem(((short) id));
+                        if (item == null || item.template == null) {
+                            Service.gI().sendThongBao(player, "ID vật phẩm không hợp lệ!");
+                            break;
+                        }
                         List<Item.ItemOption> ops = ItemService.gI().getListOptionItemShop((short) id);
                         if (!ops.isEmpty()) {
                             item.itemOptions = ops;
@@ -581,6 +609,11 @@ public class Input {
                             Service.gI().sendThongBao(player, "Không thể tự tặng ngọc cho chính mình");
                             return;
                         }
+                        if (player.inventory == null || target.inventory == null
+                                || Client.gI().getPlayer(target.id) != target || target.beforeDispose) {
+                            Service.gI().sendThongBao(player, "Người chơi không hợp lệ hoặc đã offline");
+                            return;
+                        }
                         if (text.length < 1 || text[0] == null) {
                             Service.gI().sendThongBao(player, "Lỗi định dạng số lượng ngọc xanh");
                             return;
@@ -599,6 +632,10 @@ public class Input {
                             Object lock2 = player.id < target.id ? target.inventory : player.inventory;
                             synchronized (lock1) {
                                 synchronized (lock2) {
+                                    if (Client.gI().getPlayer(target.id) != target || target.beforeDispose) {
+                                        Service.gI().sendThongBao(player, "Người chơi không hợp lệ hoặc đã offline");
+                                        return;
+                                    }
                                     if ((long) player.inventory.gem < tongGem) {
                                         Service.gI().sendThongBao(player, "Bạn cần " + tongGem + " ngọc xanh để tặng (bao gồm phí 10%)");
                                         return;
@@ -795,24 +832,21 @@ public class Input {
                     }
                 }
                 case MBV -> {
-                    if (text.length < 3) {
+                    if (text.length < 3 || text[0] == null || text[1] == null || text[2] == null) {
                         Service.gI().sendThongBao(player, "Dữ liệu nhập không hợp lệ!");
                         break;
                     }
-                    int mbv;
-                    int nmbv;
-                    int rembv;
-                    try {
-                        mbv = Integer.parseInt(text[0]);
-                        nmbv = Integer.parseInt(text[1]);
-                        rembv = Integer.parseInt(text[2]);
-                    } catch (NumberFormatException e) {
+                    String sMbv = text[0].trim();
+                    String sNmbv = text[1].trim();
+                    String sRembv = text[2].trim();
+                    if (!sMbv.matches("\\d{6}") || !sNmbv.matches("\\d{6}") || !sRembv.matches("\\d{6}")) {
                         Service.gI().sendThongBao(player, "Mã bảo vệ phải gồm đúng 6 chữ số!");
                         break;
                     }
-                    if ((mbv + "").length() != 6 || (nmbv + "").length() != 6 || (rembv + "").length() != 6) {
-                        Service.gI().sendThongBao(player, "Mã bảo vệ phải gồm đúng 6 chữ số!");
-                    } else if (player.mbv == 0) {
+                    int mbv = Integer.parseInt(sMbv);
+                    int nmbv = Integer.parseInt(sNmbv);
+                    int rembv = Integer.parseInt(sRembv);
+                    if (player.mbv == 0) {
                         Service.gI().sendThongBao(player, "Bạn chưa cài mã bảo vệ!");
                     } else if (player.mbv != mbv) {
                         Service.gI().sendThongBao(player, "Mã bảo vệ không đúng");
@@ -886,7 +920,8 @@ public class Input {
                         Service.gI().sendThongBao(player, "Số lượng hồng ngọc không hợp lệ");
                         return;
                     }
-                    if (pl == null || pl.id == player.id) {
+                    if (pl == null || pl.id == player.id || player.inventory == null || pl.inventory == null
+                            || Client.gI().getPlayer(pl.id) != pl || pl.beforeDispose) {
                         Service.gI().sendThongBao(player, "Người chơi không tồn tại, offline hoặc không hợp lệ");
                         return;
                     }
@@ -898,6 +933,10 @@ public class Input {
                     Object lock2 = player.id < pl.id ? pl.inventory : player.inventory;
                     synchronized (lock1) {
                         synchronized (lock2) {
+                            if (Client.gI().getPlayer(pl.id) != pl || pl.beforeDispose) {
+                                Service.gI().sendThongBao(player, "Người chơi không tồn tại, offline hoặc không hợp lệ");
+                                return;
+                            }
                             if (player.inventory.ruby < numruby) {
                                 Service.gI().sendThongBao(player, "Không đủ hồng ngọc để tặng hoặc số lượng vượt giới hạn");
                                 return;
@@ -1000,6 +1039,9 @@ public class Input {
     }
 
     public void createForm(Player pl, int typeInput, String title, SubInput... subInputs) {
+        if (pl == null || pl.idMark == null) {
+            return;
+        }
         pl.idMark.setTypeInput(typeInput);
         Message msg = null;
         try {

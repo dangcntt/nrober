@@ -29,6 +29,7 @@ public class SuperRankDAO {
                 list.add(readData(rs));
             }
         } catch (Exception e) {
+            Logger.logException(SuperRankDAO.class, e);
         } finally {
             if (rs != null) {
                 rs.dispose();
@@ -44,6 +45,7 @@ public class SuperRankDAO {
                 }
             }
         } catch (Exception e) {
+            Logger.logException(SuperRankDAO.class, e);
         } finally {
             if (rs != null) {
                 rs.dispose();
@@ -62,6 +64,7 @@ public class SuperRankDAO {
                 list.add(readData(rs));
             }
         } catch (Exception e) {
+            Logger.logException(SuperRankDAO.class, e);
         } finally {
             if (rs != null) {
                 rs.dispose();
@@ -76,6 +79,7 @@ public class SuperRankDAO {
                 }
             }
         } catch (Exception e) {
+            Logger.logException(SuperRankDAO.class, e);
         } finally {
             if (rs != null) {
                 rs.dispose();
@@ -106,7 +110,7 @@ public class SuperRankDAO {
         SuperRankBuilder superRankbuilder = new SuperRankBuilder();
 
         if (rs != null) {
-            superRankbuilder.setId(rs.getInt("player_id"));
+            superRankbuilder.setId(rs.getLong("player_id"));
             superRankbuilder.setName(rs.getString("name"));
             superRankbuilder.setRank(rs.getInt("rank"));
             superRankbuilder.setLastPKTime(rs.getLong("last_pk_time"));
@@ -128,6 +132,7 @@ public class SuperRankDAO {
                     text.append("Giáp: ").append(Util.formatNumber(safeLongToInt(info.get("def")))).append("\n");
                 }
             } catch (Exception e) {
+                Logger.logException(SuperRankDAO.class, e);
             }
 
             JSONArray historyList;
@@ -153,6 +158,7 @@ public class SuperRankDAO {
                     text.append("Thắng/Thua: ").append(rs.getInt("win")).append("/").append(rs.getInt("lose"));
                 }
             } catch (Exception e) {
+                Logger.logException(SuperRankDAO.class, e);
             }
 
             superRankbuilder.setInfo(text.toString());
@@ -221,6 +227,7 @@ public class SuperRankDAO {
                 player.superRank.lastPKTime = System.currentTimeMillis();
             }
         } catch (Exception e) {
+            Logger.logException(SuperRankDAO.class, e);
         } finally {
             if (rs != null) {
                 rs.dispose();
@@ -228,7 +235,7 @@ public class SuperRankDAO {
         }
     }
 
-    public static int getRank(int playerId) {
+    public static int getRank(long playerId) {
         LocalResultSet rs = null;
         try {
             rs = LocalManager.executeQuery("SELECT rank FROM super_rank WHERE player_id = ?", playerId);
@@ -236,6 +243,7 @@ public class SuperRankDAO {
                 return rs.getInt("rank");
             }
         } catch (Exception e) {
+            Logger.logException(SuperRankDAO.class, e);
         } finally {
             if (rs != null) {
                 rs.dispose();
@@ -301,7 +309,8 @@ public class SuperRankDAO {
         for (int i = 0; i < player.superRank.history.size(); i++) {
             JSONObject history = new JSONObject();
             history.put("event", player.superRank.history.get(i));
-            history.put("timestamp", player.superRank.lastTime.get(i));
+            long ts = i < player.superRank.lastTime.size() ? player.superRank.lastTime.get(i) : player.superRank.lastPKTime;
+            history.put("timestamp", ts);
             historyList.add(history);
         }
         JSONObject info = new JSONObject();

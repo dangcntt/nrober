@@ -59,7 +59,7 @@ public class SUPER_BOJACK extends Boss {
 
     @Override
     public void reward(Player plKill) {
-        if (this.zone == null || plKill == null) {
+        if (this.zone == null || this.zone.map == null || plKill == null) {
             return;
         }
         Service.gI().dropItemMap(this.zone, new ItemMap(zone, 77, Util.nextInt(5, 12), this.location.x + Util.nextInt(-50, 50), this.zone.map.yPhysicInTop(this.location.x, this.location.y - 24), plKill.id));
@@ -90,9 +90,11 @@ public class SUPER_BOJACK extends Boss {
         Service.gI().dropItemMap(this.zone, it);
         Service.gI().dropItemMap(this.zone, it1);
         Service.gI().dropItemMap(this.zone, it2);
-        int diem = 5;
-        plKill.event.addEventPoint(diem);
-        Service.gI().sendThongBao(plKill, "+5 Point");
+        if (plKill != null && !plKill.isBot && plKill.event != null) {
+            int diem = 5;
+            plKill.event.addEventPoint(diem);
+            Service.gI().sendThongBao(plKill, "+5 Point");
+        }
     }
 
     @Override

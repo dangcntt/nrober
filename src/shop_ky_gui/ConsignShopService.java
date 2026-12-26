@@ -251,6 +251,18 @@ public class ConsignShopService {
         }
     }
 
+    private static boolean hasLockedOption(Item item) {
+        if (item == null || item.itemOptions == null) {
+            return false;
+        }
+        for (ItemOption opt : item.itemOptions) {
+            if (opt != null && opt.optionTemplate != null && opt.optionTemplate.id == 30) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private ThoiVangDebit subThoiVangDebit(Player pl, int quantity) {
         if (pl == null || pl.inventory == null || pl.inventory.itemsBag == null || quantity <= 0) {
             return null;
@@ -260,7 +272,8 @@ public class ConsignShopService {
         List<Integer> matchedSlots = new ArrayList<>();
         for (int i = 0; i < bag.size(); i++) {
             Item item = bag.get(i);
-            if (item != null && item.isNotNullItem() && item.template != null && item.template.id == 457 && item.quantity > 0) {
+            if (item != null && item.isNotNullItem() && item.template != null && item.template.id == 457
+                    && item.quantity > 0 && !hasLockedOption(item)) {
                 totalAvailable += item.quantity;
                 matchedSlots.add(i);
                 if (totalAvailable >= quantity) {
@@ -278,7 +291,8 @@ public class ConsignShopService {
                 break;
             }
             Item item = bag.get(idx);
-            if (item == null || !item.isNotNullItem() || item.template == null || item.template.id != 457 || item.quantity <= 0) {
+            if (item == null || !item.isNotNullItem() || item.template == null || item.template.id != 457
+                    || item.quantity <= 0 || hasLockedOption(item)) {
                 continue;
             }
             int take = Math.min(remaining, item.quantity);
@@ -370,6 +384,8 @@ public class ConsignShopService {
                         needRefresh = true;
                     } else if (it.goldSell <= 0 && it.gemSell <= 0) {
                         notify = "Giá bán vật phẩm không hợp lệ!";
+                    } else if (it.quantity <= 0) {
+                        notify = "Số lượng vật phẩm không hợp lệ!";
                     } else if (InventoryService.gI().getCountEmptyBag(pl) < 1) {
                         notify = "Hành trang không đủ chỗ trống!";
                     } else {
@@ -611,6 +627,9 @@ public class ConsignShopService {
     }
 
     public void claimOrDel(Player pl, byte action, int id) {
+        if (pl == null || pl.inventory == null) {
+            return;
+        }
         boolean needSave = false;
         boolean needSendBags = false;
         boolean needSendMoney = false;
@@ -728,15 +747,23 @@ public class ConsignShopService {
 
     public List<ConsignItem> getItemCanKiGui(Player pl) {
         List<ConsignItem> its = new ArrayList<>();
+        if (pl == null || pl.inventory == null) {
+            return its;
+        }
         synchronized (ConsignShopManager.gI().listItem) {
             ConsignShopManager.gI().listItem.stream().filter((it) -> (it != null && it.player_sell == pl.id)).forEachOrdered((it) -> {
                 its.add(it);
             });
         }
         synchronized (pl.inventory) {
-            pl.inventory.itemsBag.stream().filter((it) -> (itemCanConsign(it))).forEachOrdered((it) -> {
-                its.add(new ConsignItem(InventoryService.gI().getIndexBag(pl, it), it.template.id, (int) pl.id, (byte) 4, -1, -1, it.quantity, (byte) -1, cloneOptions(it.itemOptions), false));
-            });
+            if (pl.inventory.itemsBag != null) {
+                for (int i = 0; i < pl.inventory.itemsBag.size(); i++) {
+                    Item it = pl.inventory.itemsBag.get(i);
+                    if (itemCanConsign(it)) {
+                        its.add(new ConsignItem(i, it.template.id, (int) pl.id, (byte) 4, -1, -1, it.quantity, (byte) -1, cloneOptions(it.itemOptions), false));
+                    }
+                }
+            }
         }
         return its;
     }
@@ -791,6 +818,9 @@ public class ConsignShopService {
     }
 
     public void KiGui(Player pl, int id, int money, byte moneyType, int quantity) {
+        if (pl == null || pl.inventory == null) {
+            return;
+        }
         boolean needSave = false;
         boolean needSendBags = false;
         boolean needSendMoney = false;
@@ -807,15 +837,7 @@ public class ConsignShopService {
                             notify = "Vật phẩm không thể ký gửi";
                             needRefresh = true;
                         } else {
-                            boolean locked = false;
-                            if (bagItem.itemOptions != null) {
-                                for (Item.ItemOption opt : bagItem.itemOptions) {
-                                    if (opt != null && opt.optionTemplate != null && opt.optionTemplate.id == 30) {
-                                        locked = true;
-                                        break;
-                                    }
-                                }
-                            }
+                            boolean locked = hasLockedOption(bagItem);
                             if (locked) {
                                 notify = "Vật phẩm không thể kí gửi";
                                 needRefresh = true;

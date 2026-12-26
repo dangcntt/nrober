@@ -15,67 +15,82 @@ import java.util.Map;
 public class HistoryTransactionDAO {
 
     public static void insert(Player pl1, Player pl2,
-            int goldP1, int goldP2, List<Item> itemP1, List<Item> itemP2,
+            long goldP1, long goldP2, List<Item> itemP1, List<Item> itemP2,
             List<Item> bag1Before, List<Item> bag2Before,
             List<Item> bag1After,
             List<Item> bag2After,
             long gold1Before, long gold2Before, long gold1After, long gold2After) {
 
+        if (pl1 == null || pl2 == null) {
+            return;
+        }
         String player1 = pl1.name + " (" + pl1.id + ")";
         String player2 = pl2.name + " (" + pl2.id + ")";
-        String itemPlayer1 = "Gold: " + goldP1 + ", ";
-        String itemPlayer2 = "Gold: " + goldP2 + ", ";
+        StringBuilder itemPlayer1 = new StringBuilder("Gold: ").append(goldP1).append(", ");
+        StringBuilder itemPlayer2 = new StringBuilder("Gold: ").append(goldP2).append(", ");
         Map<Short, Integer> doGD1Qty = new LinkedHashMap<>();
         Map<Short, String> doGD1Name = new LinkedHashMap<>();
-        for (Item item : itemP1) {
-            if (item != null && item.isNotNullItem()) {
-                short id = item.template.id;
-                doGD1Name.putIfAbsent(id, item.template.name);
-                doGD1Qty.merge(id, item.quantityGD, Integer::sum);
+        if (itemP1 != null) {
+            for (Item item : itemP1) {
+                if (item != null && item.isNotNullItem() && item.template != null) {
+                    short id = item.template.id;
+                    doGD1Name.putIfAbsent(id, item.template.name != null ? item.template.name : "");
+                    doGD1Qty.merge(id, item.quantityGD, Integer::sum);
+                }
             }
         }
         Map<Short, Integer> doGD2Qty = new LinkedHashMap<>();
         Map<Short, String> doGD2Name = new LinkedHashMap<>();
-        for (Item item : itemP2) {
-            if (item != null && item.isNotNullItem()) {
-                short id = item.template.id;
-                doGD2Name.putIfAbsent(id, item.template.name);
-                doGD2Qty.merge(id, item.quantityGD, Integer::sum);
+        if (itemP2 != null) {
+            for (Item item : itemP2) {
+                if (item != null && item.isNotNullItem() && item.template != null) {
+                    short id = item.template.id;
+                    doGD2Name.putIfAbsent(id, item.template.name != null ? item.template.name : "");
+                    doGD2Qty.merge(id, item.quantityGD, Integer::sum);
+                }
             }
         }
 
         for (Map.Entry<Short, Integer> entry : doGD1Qty.entrySet()) {
-            itemPlayer1 += doGD1Name.get(entry.getKey()) + " (x" + entry.getValue() + "),";
+            itemPlayer1.append(doGD1Name.get(entry.getKey())).append(" (x").append(entry.getValue()).append("),");
         }
         for (Map.Entry<Short, Integer> entry : doGD2Qty.entrySet()) {
-            itemPlayer2 += doGD2Name.get(entry.getKey()) + " (x" + entry.getValue() + "),";
+            itemPlayer2.append(doGD2Name.get(entry.getKey())).append(" (x").append(entry.getValue()).append("),");
         }
-        String beforeTran1 = "";
-        String beforeTran2 = "";
-        for (Item item : bag1Before) {
-            if (item.isNotNullItem()) {
-                beforeTran1 += item.template.name + " (x" + item.quantity + "),";
+        StringBuilder beforeTran1 = new StringBuilder();
+        StringBuilder beforeTran2 = new StringBuilder();
+        if (bag1Before != null) {
+            for (Item item : bag1Before) {
+                if (item != null && item.isNotNullItem() && item.template != null) {
+                    beforeTran1.append(item.template.name != null ? item.template.name : "").append(" (x").append(item.quantity).append("),");
+                }
             }
         }
-        for (Item item : bag2Before) {
-            if (item.isNotNullItem()) {
-                beforeTran2 += item.template.name + " (x" + item.quantity + "),";
+        if (bag2Before != null) {
+            for (Item item : bag2Before) {
+                if (item != null && item.isNotNullItem() && item.template != null) {
+                    beforeTran2.append(item.template.name != null ? item.template.name : "").append(" (x").append(item.quantity).append("),");
+                }
             }
         }
-        String afterTran1 = "";
-        String afterTran2 = "";
-        for (Item item : bag1After) {
-            if (item.isNotNullItem()) {
-                afterTran1 += item.template.name + " (x" + item.quantity + "),";
+        StringBuilder afterTran1 = new StringBuilder();
+        StringBuilder afterTran2 = new StringBuilder();
+        if (bag1After != null) {
+            for (Item item : bag1After) {
+                if (item != null && item.isNotNullItem() && item.template != null) {
+                    afterTran1.append(item.template.name != null ? item.template.name : "").append(" (x").append(item.quantity).append("),");
+                }
             }
         }
-        for (Item item : bag2After) {
-            if (item.isNotNullItem()) {
-                afterTran2 += item.template.name + " (x" + item.quantity + "),";
+        if (bag2After != null) {
+            for (Item item : bag2After) {
+                if (item != null && item.isNotNullItem() && item.template != null) {
+                    afterTran2.append(item.template.name != null ? item.template.name : "").append(" (x").append(item.quantity).append("),");
+                }
             }
         }
         try {
-            LocalManager.executeUpdate("INSERT INTO history_transaction (player_1, player_2, item_player_1, item_player_2, bag_1_before_tran, bag_2_before_tran, bag_1_after_tran, bag_2_after_tran, time_tran) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", player1, player2, itemPlayer1, itemPlayer2, beforeTran1, beforeTran2, afterTran1, afterTran2, new Timestamp(System.currentTimeMillis()));
+            LocalManager.executeUpdate("INSERT INTO history_transaction (player_1, player_2, item_player_1, item_player_2, bag_1_before_tran, bag_2_before_tran, bag_1_after_tran, bag_2_after_tran, time_tran) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", player1, player2, itemPlayer1.toString(), itemPlayer2.toString(), beforeTran1.toString(), beforeTran2.toString(), afterTran1.toString(), afterTran2.toString(), new Timestamp(System.currentTimeMillis()));
         } catch (Exception ex) {
             Logger.logException(HistoryTransactionDAO.class, ex);
         }

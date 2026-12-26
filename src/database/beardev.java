@@ -245,7 +245,7 @@ public class beardev {
                 } else {
                     player.inventory.coupon = 0;
                 }
-                if (dataArray.size() >= 5 && false) {
+                if (dataArray.size() >= 5 && dataArray.get(4) != null) {
                     player.inventory.event = Integer.parseInt(String.valueOf(dataArray.get(4)));
                 } else {
                     player.inventory.event = 0;
@@ -538,40 +538,59 @@ public class beardev {
 
             //data item da ban
             dataArray = (JSONArray) JSONValue.parse(rs.getString("items_daban"));
-            for (int i = 0; i < dataArray.size() && i < 20; i++) {
-                Item item;
-                JSONArray dataItem = (JSONArray) JSONValue.parse(dataArray.get(i).toString());
-                short tempId = Short.parseShort(String.valueOf(dataItem.get(0)));
-                if (tempId != -1) {
-                    item = ItemService.gI().createNewItem(tempId, Integer.parseInt(String.valueOf(dataItem.get(1))));
-                    JSONArray options = (JSONArray) JSONValue.parse(String.valueOf(dataItem.get(2)).replaceAll("\"", ""));
-                    for (int j = 0; j < options.size(); j++) {
-                        JSONArray opt = (JSONArray) JSONValue.parse(String.valueOf(options.get(j)));
-                        item.itemOptions.add(new Item.ItemOption(Integer.parseInt(String.valueOf(opt.get(0))),
-                                Integer.parseInt(String.valueOf(opt.get(1)))));
+            if (dataArray != null) {
+                for (int i = 0; i < dataArray.size(); i++) {
+                    if (dataArray.get(i) == null) {
+                        continue;
                     }
-                    item.createTime = Long.parseLong(String.valueOf(dataItem.get(3)));
-                    if (item.template.id == 2322) {
-                        SimpleDateFormat formatter = new SimpleDateFormat("dd/MM/yyyy");
-
-                        try {
-                            Date currentDate = new Date(item.createTime);
-                            Date startDate = formatter.parse("06/02/2025");
-                            Date endDate = formatter.parse("28/06/2025");
-                            if (currentDate.compareTo(startDate) >= 0 && currentDate.compareTo(endDate) <= 0) {
-                                System.out.println("Thu hồi đệ tử dám mặc ván bay.");
-                                item = ItemService.gI().createItemNull();
+                    Item item;
+                    JSONArray dataItem = (JSONArray) JSONValue.parse(String.valueOf(dataArray.get(i)));
+                    if (dataItem == null || dataItem.size() < 2 || dataItem.get(0) == null || dataItem.get(1) == null) {
+                        continue;
+                    }
+                    short tempId = Short.parseShort(String.valueOf(dataItem.get(0)));
+                    if (tempId != -1) {
+                        item = ItemService.gI().createNewItem(tempId, Integer.parseInt(String.valueOf(dataItem.get(1))));
+                        if (dataItem.size() > 2 && dataItem.get(2) != null) {
+                            JSONArray options = (JSONArray) JSONValue.parse(String.valueOf(dataItem.get(2)).replaceAll("\"", ""));
+                            if (options != null) {
+                                for (int j = 0; j < options.size(); j++) {
+                                    if (options.get(j) == null) {
+                                        continue;
+                                    }
+                                    JSONArray opt = (JSONArray) JSONValue.parse(String.valueOf(options.get(j)));
+                                    if (opt == null || opt.size() < 2 || opt.get(0) == null || opt.get(1) == null) {
+                                        continue;
+                                    }
+                                    item.itemOptions.add(new Item.ItemOption(Integer.parseInt(String.valueOf(opt.get(0))),
+                                            Integer.parseInt(String.valueOf(opt.get(1)))));
+                                }
                             }
-                        } catch (ParseException e) {
+                        }
+                        if (dataItem.size() > 3 && dataItem.get(3) != null) {
+                            item.createTime = Long.parseLong(String.valueOf(dataItem.get(3)));
+                        }
+                        if (item.template != null && item.template.id == 2322) {
+                            SimpleDateFormat formatter = new SimpleDateFormat("dd/MM/yyyy");
+
+                            try {
+                                Date currentDate = new Date(item.createTime);
+                                Date startDate = formatter.parse("06/02/2025");
+                                Date endDate = formatter.parse("28/06/2025");
+                                if (currentDate.compareTo(startDate) >= 0 && currentDate.compareTo(endDate) <= 0) {
+                                    System.out.println("Thu hồi đệ tử dám mặc ván bay.");
+                                    item = ItemService.gI().createItemNull();
+                                }
+                            } catch (ParseException e) {
+                            }
+                        }
+                        if (!ItemService.gI().isOutOfDateTime(item)) {
+                            player.inventory.itemsDaBan.add(item);
                         }
                     }
-                    if (!ItemService.gI().isOutOfDateTime(item)) {
-                        player.inventory.itemsDaBan.add(item);
-                    }
-                    //player.inventory.itemsDaBan.add(item);
                 }
+                dataArray.clear();
             }
-            dataArray.clear();
 
             //data friends
             dataArray = (JSONArray) JSONValue.parse(rs.getString("friends"));
@@ -728,41 +747,52 @@ public class beardev {
 
             //data nhiệm vụ
             dataArray = (JSONArray) JSONValue.parse(rs.getString("data_task"));
-            TaskMain taskMain = TaskService.gI().getTaskMainById(player, Byte.parseByte(String.valueOf(dataArray.get(0))));
-            taskMain.index = Byte.parseByte(String.valueOf(dataArray.get(1)));
-            if (taskMain.index < 0 || taskMain.index >= taskMain.subTasks.size()) {
-                taskMain.index = 0;
-            }
-            taskMain.subTasks.get(taskMain.index).count = Short.parseShort(String.valueOf(dataArray.get(2)));
-            if (dataArray.size() > 3) {
-                taskMain.lastTime = Long.parseLong(String.valueOf(dataArray.get(3)));
-            } else {
-                taskMain.lastTime = System.currentTimeMillis();
+            byte taskId = (dataArray != null && dataArray.size() > 0 && dataArray.get(0) != null)
+                    ? Byte.parseByte(String.valueOf(dataArray.get(0))) : 0;
+            TaskMain taskMain = TaskService.gI().getTaskMainById(player, taskId);
+            if (taskMain != null) {
+                taskMain.index = (dataArray != null && dataArray.size() > 1 && dataArray.get(1) != null)
+                        ? Byte.parseByte(String.valueOf(dataArray.get(1))) : 0;
+                if (taskMain.subTasks != null && !taskMain.subTasks.isEmpty()) {
+                    if (taskMain.index < 0 || taskMain.index >= taskMain.subTasks.size()) {
+                        taskMain.index = 0;
+                    }
+                    if (dataArray != null && dataArray.size() > 2 && dataArray.get(2) != null
+                            && taskMain.subTasks.get(taskMain.index) != null) {
+                        taskMain.subTasks.get(taskMain.index).count = Short.parseShort(String.valueOf(dataArray.get(2)));
+                    }
+                } else {
+                    taskMain.index = 0;
+                }
+                if (dataArray != null && dataArray.size() > 3 && dataArray.get(3) != null) {
+                    taskMain.lastTime = Long.parseLong(String.valueOf(dataArray.get(3)));
+                } else {
+                    taskMain.lastTime = System.currentTimeMillis();
+                }
             }
             player.playerTask.taskMain = taskMain;
-            dataArray.clear();
+            if (dataArray != null) {
+                dataArray.clear();
+            }
 
             //data nhiệm vụ hàng ngày
             dataArray = (JSONArray) JSONValue.parse(rs.getString("data_side_task"));
-            String format = "dd-MM-yyyy";
-            long receivedTime = Long.parseLong(String.valueOf(dataArray.get(1)));
-            Date date = new Date(receivedTime);
-            if (TimeUtil.formatTime(date, format).equals(TimeUtil.formatTime(new Date(), format))) {
-                player.playerTask.sideTask.template = TaskService.gI().getSideTaskTemplateById(Integer.parseInt(String.valueOf(dataArray.get(0))));
-                player.playerTask.sideTask.count = Integer.parseInt(String.valueOf(dataArray.get(2)));
-                player.playerTask.sideTask.maxCount = Integer.parseInt(String.valueOf(dataArray.get(3)));
-                player.playerTask.sideTask.leftTask = Integer.parseInt(String.valueOf(dataArray.get(4)));
-                player.playerTask.sideTask.level = Integer.parseInt(String.valueOf(dataArray.get(5)));
-                player.playerTask.sideTask.receivedTime = receivedTime;
+            if (dataArray != null && dataArray.size() >= 6 && dataArray.get(1) != null) {
+                String format = "dd-MM-yyyy";
+                long receivedTime = Long.parseLong(String.valueOf(dataArray.get(1)));
+                Date date = new Date(receivedTime);
+                if (TimeUtil.formatTime(date, format).equals(TimeUtil.formatTime(new Date(), format))) {
+                    player.playerTask.sideTask.template = TaskService.gI().getSideTaskTemplateById(Integer.parseInt(String.valueOf(dataArray.get(0))));
+                    player.playerTask.sideTask.count = Integer.parseInt(String.valueOf(dataArray.get(2)));
+                    player.playerTask.sideTask.maxCount = Integer.parseInt(String.valueOf(dataArray.get(3)));
+                    player.playerTask.sideTask.leftTask = Integer.parseInt(String.valueOf(dataArray.get(4)));
+                    player.playerTask.sideTask.level = Integer.parseInt(String.valueOf(dataArray.get(5)));
+                    player.playerTask.sideTask.receivedTime = receivedTime;
+                }
             }
-
-            // data nhận ngọc hàng ngày
-            dataArray.add(player.event.luotNhanNgocMienPhi);
-            dataArray.add(player.event.luotNhanCapsuleBang);
-            dataArray.add(player.lastCheckIn != null ? player.lastCheckIn.toString() : null);
-
-            String checkNhanQua = dataArray.toJSONString();
-            dataArray.clear();
+            if (dataArray != null) {
+                dataArray.clear();
+            }
 
             //data trứng bư
             dataArray = (JSONArray) JSONValue.parse(rs.getString("data_mabu_egg"));
@@ -796,28 +826,41 @@ public class beardev {
 
             //data skill
             dataArray = (JSONArray) JSONValue.parse(rs.getString("skills"));
-            for (int i = 0; i < dataArray.size(); i++) {
-                JSONArray dataSkill = (JSONArray) JSONValue.parse(String.valueOf(dataArray.get(i)));
-                int tempId = Integer.parseInt(String.valueOf(dataSkill.get(0)));
-                byte point = Byte.parseByte(String.valueOf(dataSkill.get(1)));
-                Skill skill;
-                if (point != 0) {
-                    skill = SkillUtil.createSkill(tempId, point);
-                } else {
-                    skill = SkillUtil.createSkillLevel0(tempId);
+            if (dataArray != null) {
+                for (int i = 0; i < dataArray.size(); i++) {
+                    if (dataArray.get(i) == null) {
+                        continue;
+                    }
+                    JSONArray dataSkill = (JSONArray) JSONValue.parse(String.valueOf(dataArray.get(i)));
+                    if (dataSkill == null || dataSkill.size() < 3 || dataSkill.get(0) == null || dataSkill.get(1) == null || dataSkill.get(2) == null) {
+                        continue;
+                    }
+                    int tempId = Integer.parseInt(String.valueOf(dataSkill.get(0)));
+                    byte point = Byte.parseByte(String.valueOf(dataSkill.get(1)));
+                    Skill skill;
+                    if (point != 0) {
+                        skill = SkillUtil.createSkill(tempId, point);
+                    } else {
+                        skill = SkillUtil.createSkillLevel0(tempId);
+                    }
+                    skill.lastTimeUseThisSkill = Long.parseLong(String.valueOf(dataSkill.get(2)));
+                    if (dataSkill.size() > 3 && dataSkill.get(3) != null) {
+                        skill.currLevel = Short.parseShort(String.valueOf(dataSkill.get(3)));
+                    }
+                    player.playerSkill.skills.add(skill);
                 }
-                skill.lastTimeUseThisSkill = Long.parseLong(String.valueOf(dataSkill.get(2)));
-                if (dataSkill.size() > 3) {
-                    skill.currLevel = Short.parseShort(String.valueOf(dataSkill.get(3)));
-                }
-                player.playerSkill.skills.add(skill);
+                dataArray.clear();
             }
-            dataArray.clear();
 
             //data skill shortcut
             dataArray = (JSONArray) JSONValue.parse(rs.getString("skills_shortcut"));
-            for (int i = 0; i < dataArray.size(); i++) {
-                player.playerSkill.skillShortCut[i] = Byte.parseByte(String.valueOf(dataArray.get(i)));
+            if (dataArray != null) {
+                for (int i = 0; i < dataArray.size() && i < player.playerSkill.skillShortCut.length; i++) {
+                    if (dataArray.get(i) != null) {
+                        player.playerSkill.skillShortCut[i] = Byte.parseByte(String.valueOf(dataArray.get(i)));
+                    }
+                }
+                dataArray.clear();
             }
 
             for (int i : player.playerSkill.skillShortCut) {
@@ -836,122 +879,159 @@ public class beardev {
             player.notify = rs.getString("notify");
             // data pet
             JSONArray petData = (JSONArray) JSONValue.parse(rs.getString("pet"));
-            if (!petData.isEmpty()) {
-                dataArray = (JSONArray) JSONValue.parse(String.valueOf(petData.get(0)));
-                Pet pet = new Pet(player);
-                pet.id = -player.id;
-                pet.typePet = Byte.parseByte(String.valueOf(dataArray.get(0)));
-                pet.type = (byte) Integer.parseInt(String.valueOf(dataArray.get(0)));
-                pet.gender = Byte.parseByte(String.valueOf(dataArray.get(1)));
-                pet.name = String.valueOf(dataArray.get(2));
-                player.fusion.typeFusion = Byte.parseByte(String.valueOf(dataArray.get(3)));
-                player.fusion.lastTimeFusion = System.currentTimeMillis()
-                        - (Fusion.TIME_FUSION - Integer.parseInt(String.valueOf(dataArray.get(4))));
-                pet.status = Byte.parseByte(String.valueOf(dataArray.get(5)));
+            if (petData != null && petData.size() >= 4) {
+                JSONArray petInfoArr = (JSONArray) JSONValue.parse(String.valueOf(petData.get(0)));
+                JSONArray petPointArr = (JSONArray) JSONValue.parse(String.valueOf(petData.get(1)));
+                JSONArray petBodyArr = (JSONArray) JSONValue.parse(String.valueOf(petData.get(2)));
+                JSONArray petSkillArr = (JSONArray) JSONValue.parse(String.valueOf(petData.get(3)));
+                if (petInfoArr != null && petInfoArr.size() >= 6 && petPointArr != null && petPointArr.size() >= 12) {
+                    dataArray = petInfoArr;
+                    Pet pet = new Pet(player);
+                    pet.id = -player.id;
+                    pet.typePet = Byte.parseByte(String.valueOf(dataArray.get(0)));
+                    pet.type = (byte) Integer.parseInt(String.valueOf(dataArray.get(0)));
+                    pet.gender = Byte.parseByte(String.valueOf(dataArray.get(1)));
+                    pet.name = String.valueOf(dataArray.get(2));
+                    player.fusion.typeFusion = Byte.parseByte(String.valueOf(dataArray.get(3)));
+                    player.fusion.lastTimeFusion = System.currentTimeMillis()
+                            - (Fusion.TIME_FUSION - Integer.parseInt(String.valueOf(dataArray.get(4))));
+                    pet.status = Byte.parseByte(String.valueOf(dataArray.get(5)));
 
-                // data chỉ số
-                dataArray = (JSONArray) JSONValue.parse(String.valueOf(petData.get(1)));
-                pet.nPoint.limitPower = Byte.parseByte(String.valueOf(dataArray.get(0)));
-                pet.nPoint.power = Long.parseLong(String.valueOf(dataArray.get(1)));
-                pet.nPoint.tiemNang = Long.parseLong(String.valueOf(dataArray.get(2)));
-                pet.nPoint.stamina = Short.parseShort(String.valueOf(dataArray.get(3)));
-                pet.nPoint.maxStamina = Short.parseShort(String.valueOf(dataArray.get(4)));
-                pet.nPoint.hpg = Integer.parseInt(String.valueOf(dataArray.get(5)));
-                pet.nPoint.mpg = Integer.parseInt(String.valueOf(dataArray.get(6)));
-                pet.nPoint.dameg = Integer.parseInt(String.valueOf(dataArray.get(7)));
-                pet.nPoint.defg = Integer.parseInt(String.valueOf(dataArray.get(8)));
-                pet.nPoint.critg = Integer.parseInt(String.valueOf(dataArray.get(9)));
-                int hp = Integer.parseInt(String.valueOf(dataArray.get(10)));
-                int mp = Integer.parseInt(String.valueOf(dataArray.get(11)));
+                    // data chỉ số
+                    dataArray = petPointArr;
+                    pet.nPoint.limitPower = Byte.parseByte(String.valueOf(dataArray.get(0)));
+                    pet.nPoint.power = Long.parseLong(String.valueOf(dataArray.get(1)));
+                    pet.nPoint.tiemNang = Long.parseLong(String.valueOf(dataArray.get(2)));
+                    pet.nPoint.stamina = Short.parseShort(String.valueOf(dataArray.get(3)));
+                    pet.nPoint.maxStamina = Short.parseShort(String.valueOf(dataArray.get(4)));
+                    pet.nPoint.hpg = Integer.parseInt(String.valueOf(dataArray.get(5)));
+                    pet.nPoint.mpg = Integer.parseInt(String.valueOf(dataArray.get(6)));
+                    pet.nPoint.dameg = Integer.parseInt(String.valueOf(dataArray.get(7)));
+                    pet.nPoint.defg = Integer.parseInt(String.valueOf(dataArray.get(8)));
+                    pet.nPoint.critg = Integer.parseInt(String.valueOf(dataArray.get(9)));
+                    int hp = Integer.parseInt(String.valueOf(dataArray.get(10)));
+                    int mp = Integer.parseInt(String.valueOf(dataArray.get(11)));
 
-                //data body
-                dataArray = (JSONArray) JSONValue.parse(String.valueOf(petData.get(2)));
-                for (int i = 0; i < dataArray.size(); i++) {
-                    Item item;
-                    JSONArray dataItem = (JSONArray) JSONValue.parse(String.valueOf(dataArray.get(i)));
-                    short tempId = Short.parseShort(String.valueOf(dataItem.get(0)));
-                    if (tempId != -1) {
-                        item = ItemService.gI().createNewItem(tempId, Integer.parseInt(String.valueOf(dataItem.get(1))));
-                        JSONArray options = (JSONArray) JSONValue.parse(String.valueOf(dataItem.get(2)).replaceAll("\"", ""));
-                        for (int j = 0; j < options.size(); j++) {
-                            JSONArray opt = (JSONArray) JSONValue.parse(String.valueOf(options.get(j)));
-                            item.itemOptions.add(new Item.ItemOption(Integer.parseInt(String.valueOf(opt.get(0))),
-                                    Integer.parseInt(String.valueOf(opt.get(1)))));
-                        }
-                        item.createTime = Long.parseLong(String.valueOf(dataItem.get(3)));
-                        if (item.template.id == 2132) {
-                            SimpleDateFormat formatter = new SimpleDateFormat("dd/MM/yyyy");
+                    //data body
+                    dataArray = petBodyArr;
+                    if (dataArray != null) {
+                        for (int i = 0; i < dataArray.size(); i++) {
+                            if (dataArray.get(i) == null) {
+                                continue;
+                            }
+                            Item item;
+                            JSONArray dataItem = (JSONArray) JSONValue.parse(String.valueOf(dataArray.get(i)));
+                            if (dataItem == null || dataItem.size() < 2 || dataItem.get(0) == null || dataItem.get(1) == null) {
+                                pet.inventory.itemsBody.add(ItemService.gI().createItemNull());
+                                continue;
+                            }
+                            short tempId = Short.parseShort(String.valueOf(dataItem.get(0)));
+                            if (tempId != -1) {
+                                item = ItemService.gI().createNewItem(tempId, Integer.parseInt(String.valueOf(dataItem.get(1))));
+                                if (dataItem.size() > 2 && dataItem.get(2) != null) {
+                                    JSONArray options = (JSONArray) JSONValue.parse(String.valueOf(dataItem.get(2)).replaceAll("\"", ""));
+                                    if (options != null) {
+                                        for (int j = 0; j < options.size(); j++) {
+                                            if (options.get(j) == null) {
+                                                continue;
+                                            }
+                                            JSONArray opt = (JSONArray) JSONValue.parse(String.valueOf(options.get(j)));
+                                            if (opt == null || opt.size() < 2 || opt.get(0) == null || opt.get(1) == null) {
+                                                continue;
+                                            }
+                                            item.itemOptions.add(new Item.ItemOption(Integer.parseInt(String.valueOf(opt.get(0))),
+                                                    Integer.parseInt(String.valueOf(opt.get(1)))));
+                                        }
+                                    }
+                                }
+                                if (dataItem.size() > 3 && dataItem.get(3) != null) {
+                                    item.createTime = Long.parseLong(String.valueOf(dataItem.get(3)));
+                                }
+                                if (item.template != null && item.template.id == 2132) {
+                                    SimpleDateFormat formatter = new SimpleDateFormat("dd/MM/yyyy");
 
-                            try {
-                                Date currentDate = new Date(item.createTime);
-                                Date startDate = formatter.parse("15/03/2024");
-                                Date endDate = formatter.parse("28/03/2024");
-                                if (currentDate.compareTo(startDate) >= 0 && currentDate.compareTo(endDate) <= 0) {
-                                    System.out.println("Thu hồi cải trang rồng lộn bug.");
+                                    try {
+                                        Date currentDate = new Date(item.createTime);
+                                        Date startDate = formatter.parse("15/03/2024");
+                                        Date endDate = formatter.parse("28/03/2024");
+                                        if (currentDate.compareTo(startDate) >= 0 && currentDate.compareTo(endDate) <= 0) {
+                                            System.out.println("Thu hồi cải trang rồng lộn bug.");
+                                            item = ItemService.gI().createItemNull();
+                                        }
+                                    } catch (ParseException e) {
+                                    }
+                                }
+                                if (ItemService.gI().isOutOfDateTime(item)) {
                                     item = ItemService.gI().createItemNull();
                                 }
-                            } catch (ParseException e) {
+                            } else {
+                                item = ItemService.gI().createItemNull();
                             }
+                            pet.inventory.itemsBody.add(item);
                         }
-                        if (ItemService.gI().isOutOfDateTime(item)) {
-                            item = ItemService.gI().createItemNull();
+                    }
+                    int requiredSize;
+                    switch (pet.typePet) {
+                        case 2: // Uub
+                        case 3: // kid beer
+                        case 4: // kid jiren
+                        case 5: // De Black Goku
+                            requiredSize = 9;
+                            break;
+                        default:
+                            requiredSize = 7;
+                            break;
+                    }
+                    while (pet.inventory.itemsBody.size() < requiredSize) {
+                        pet.inventory.itemsBody.add(ItemService.gI().createItemNull());
+                    }
+                    // data skills
+                    dataArray = petSkillArr;
+                    if (dataArray != null) {
+                        for (int i = 0; i < dataArray.size(); i++) {
+                            if (dataArray.get(i) == null) {
+                                continue;
+                            }
+                            JSONArray skillTemp = (JSONArray) JSONValue.parse(String.valueOf(dataArray.get(i)));
+                            if (skillTemp == null || skillTemp.size() < 2 || skillTemp.get(0) == null || skillTemp.get(1) == null) {
+                                continue;
+                            }
+                            int tempId = Integer.parseInt(String.valueOf(skillTemp.get(0)));
+                            byte point = Byte.parseByte(String.valueOf(skillTemp.get(1)));
+                            Skill skill;
+                            if (point != 0) {
+                                skill = SkillUtil.createSkill(tempId, point);
+                            } else {
+                                skill = SkillUtil.createSkillLevel0(tempId);
+                            }
+                            if (skillTemp.size() > 2 && skillTemp.get(2) != null) {
+                                skill.lastTimeUseThisSkill = Long.parseLong(String.valueOf(skillTemp.get(2)));
+                            }
+                            if (skillTemp.size() > 3 && skillTemp.get(3) != null) {
+                                skill.currLevel = Short.parseShort(String.valueOf(skillTemp.get(3)));
+                            }
+                            if (skill.template != null) {
+                                switch (skill.template.id) {
+                                    case Skill.KAMEJOKO, Skill.MASENKO, Skill.ANTOMIC ->
+                                        skill.coolDown = 1000;
+                                }
+                            }
+                            pet.playerSkill.skills.add(skill);
                         }
-                    } else {
-                        item = ItemService.gI().createItemNull();
                     }
-                    pet.inventory.itemsBody.add(item);
-                }
-                int requiredSize;
-                switch (pet.typePet) {
-                    case 2: // Uub
-                    case 3: // kid beer
-                    case 4: // kid jiren
-                    case 5: // De Black Goku
-                        requiredSize = 9;
-                        break;
-                    default:
-                        requiredSize = 7;
-                        break;
-                }
-                while (pet.inventory.itemsBody.size() < requiredSize) {
-                    pet.inventory.itemsBody.add(ItemService.gI().createItemNull());
-                }
-                // data skills
-                dataArray = (JSONArray) JSONValue.parse(String.valueOf(petData.get(3)));
-                for (int i = 0; i < dataArray.size(); i++) {
-                    JSONArray skillTemp = (JSONArray) JSONValue.parse(String.valueOf(dataArray.get(i)));
-                    int tempId = Integer.parseInt(String.valueOf(skillTemp.get(0)));
-                    byte point = Byte.parseByte(String.valueOf(skillTemp.get(1)));
-                    Skill skill;
-                    if (point != 0) {
-                        skill = SkillUtil.createSkill(tempId, point);
-                    } else {
-                        skill = SkillUtil.createSkillLevel0(tempId);
-                    }
-                    if (skillTemp.size() > 3) {
-                        skill.lastTimeUseThisSkill = Long.parseLong(String.valueOf(skillTemp.get(2)));
-                    }
-                    if (skillTemp.size() > 3) {
-                        skill.currLevel = Short.parseShort(String.valueOf(skillTemp.get(3)));
-                    }
-                    switch (skill.template.id) {
-                        case Skill.KAMEJOKO, Skill.MASENKO, Skill.ANTOMIC ->
-                            skill.coolDown = 1000;
-                    }
-                    pet.playerSkill.skills.add(skill);
-                }
 
-                int maxSkillCount = 4;
-                if (pet.typePet == 2 || pet.typePet == 3 || pet.typePet == 4 || pet.typePet == 5) {
-                    maxSkillCount = 5;
-                }
-                while (pet.playerSkill.skills.size() < maxSkillCount) {
-                    pet.playerSkill.skills.add(SkillUtil.createSkillLevel0(-1));
-                }
+                    int maxSkillCount = 4;
+                    if (pet.typePet == 2 || pet.typePet == 3 || pet.typePet == 4 || pet.typePet == 5) {
+                        maxSkillCount = 5;
+                    }
+                    while (pet.playerSkill.skills.size() < maxSkillCount) {
+                        pet.playerSkill.skills.add(SkillUtil.createSkillLevel0(-1));
+                    }
 
-                pet.nPoint.hp = hp;
-                pet.nPoint.mp = mp;
-                player.pet = pet;
+                    pet.nPoint.hp = hp;
+                    pet.nPoint.mp = mp;
+                    player.pet = pet;
+                }
             }
 
             //Data bảo vệ tài khoản
@@ -968,11 +1048,26 @@ public class beardev {
 
             // data rada card
             dataArray = (JSONArray) JSONValue.parse(rs.getString("data_card"));
-            for (int i = 0; i < dataArray.size(); i++) {
-                JSONObject obj = (JSONObject) dataArray.get(i);
-                player.Cards.add(new Card(Short.parseShort(obj.get("id").toString()), Byte.parseByte(obj.get("amount").toString()), Byte.parseByte(obj.get("max").toString()), Byte.parseByte(obj.get("level").toString()), loadOptionCard((JSONArray) JSONValue.parse(obj.get("option").toString())), Byte.parseByte(obj.get("used").toString())));
+            if (dataArray != null) {
+                for (int i = 0; i < dataArray.size(); i++) {
+                    if (!(dataArray.get(i) instanceof JSONObject obj)) {
+                        continue;
+                    }
+                    if (obj.get("id") == null || obj.get("amount") == null || obj.get("max") == null
+                            || obj.get("level") == null || obj.get("used") == null) {
+                        continue;
+                    }
+                    JSONArray optArr = obj.get("option") != null
+                            ? (JSONArray) JSONValue.parse(String.valueOf(obj.get("option"))) : null;
+                    player.Cards.add(new Card(Short.parseShort(obj.get("id").toString()),
+                            Byte.parseByte(obj.get("amount").toString()),
+                            Byte.parseByte(obj.get("max").toString()),
+                            Byte.parseByte(obj.get("level").toString()),
+                            loadOptionCard(optArr),
+                            Byte.parseByte(obj.get("used").toString())));
+                }
+                dataArray.clear();
             }
-            dataArray.clear();
 
             //data PK Commeson
             player.lastPkCommesonTime = rs.getLong("lasttimepkcommeson");
@@ -1079,22 +1174,22 @@ public class beardev {
             //data item event
             try {
                 dataArray = (JSONArray) JSONValue.parse(rs.getString("data_item_event"));
-                player.itemEvent.remainingTVGSCount = Integer.parseInt(dataArray.get(0).toString());
-                player.itemEvent.lastTVGSTime = Long.parseLong(dataArray.get(1).toString());
-                player.itemEvent.remainingHHCount = Integer.parseInt(dataArray.get(2).toString());
-                player.itemEvent.lastHHTime = Long.parseLong(dataArray.get(3).toString());
-                player.itemEvent.remainingBNCount = Integer.parseInt(dataArray.get(4).toString());
-                player.itemEvent.lastBNTime = Long.parseLong(dataArray.get(5).toString());
-                player.itemEvent.remainingBanhQuyCount = Integer.parseInt(dataArray.get(6).toString());
-                player.itemEvent.lastItemBanhQuy = Long.parseLong(dataArray.get(7).toString());
-                player.itemEvent.remainingKeoNguoiTuyetCount = Integer.parseInt(dataArray.get(8).toString());
-                player.itemEvent.lastItemKeoNguoiTuyet = Long.parseLong(dataArray.get(9).toString());
-                player.itemEvent.remainingCaTuyetCount = Integer.parseInt(dataArray.get(10).toString());
-                player.itemEvent.lastItemCaTuyet = Long.parseLong(dataArray.get(11).toString());
-                player.itemEvent.remainingChuongDongCount = Integer.parseInt(dataArray.get(12).toString());
-                player.itemEvent.lastItemChuongDong = Long.parseLong(dataArray.get(13).toString());
-                player.itemEvent.remainingKeoDuongCount = Integer.parseInt(dataArray.get(14).toString());
-                player.itemEvent.lastItemKeoDuong = Long.parseLong(dataArray.get(15).toString());
+                player.itemEvent.remainingTVGSCount = parseItemTimeInt(dataArray, 0);
+                player.itemEvent.lastTVGSTime = parseItemTimeLong(dataArray, 1);
+                player.itemEvent.remainingHHCount = parseItemTimeInt(dataArray, 2);
+                player.itemEvent.lastHHTime = parseItemTimeLong(dataArray, 3);
+                player.itemEvent.remainingBNCount = parseItemTimeInt(dataArray, 4);
+                player.itemEvent.lastBNTime = parseItemTimeLong(dataArray, 5);
+                player.itemEvent.remainingBanhQuyCount = parseItemTimeInt(dataArray, 6);
+                player.itemEvent.lastItemBanhQuy = parseItemTimeLong(dataArray, 7);
+                player.itemEvent.remainingKeoNguoiTuyetCount = parseItemTimeInt(dataArray, 8);
+                player.itemEvent.lastItemKeoNguoiTuyet = parseItemTimeLong(dataArray, 9);
+                player.itemEvent.remainingCaTuyetCount = parseItemTimeInt(dataArray, 10);
+                player.itemEvent.lastItemCaTuyet = parseItemTimeLong(dataArray, 11);
+                player.itemEvent.remainingChuongDongCount = parseItemTimeInt(dataArray, 12);
+                player.itemEvent.lastItemChuongDong = parseItemTimeLong(dataArray, 13);
+                player.itemEvent.remainingKeoDuongCount = parseItemTimeInt(dataArray, 14);
+                player.itemEvent.lastItemKeoDuong = parseItemTimeLong(dataArray, 15);
             } catch (Exception e) {
                 player.itemEvent.remainingTVGSCount = 0;
                 player.itemEvent.lastTVGSTime = 0;
@@ -1112,7 +1207,6 @@ public class beardev {
                 player.itemEvent.lastItemKeoDuong = 0;
                 player.itemEvent.remainingKeoNguoiTuyetCount = 0;
                 player.itemEvent.lastItemKeoNguoiTuyet = 0;
-
             }
             //data luyện tập
             try {
@@ -1140,16 +1234,18 @@ public class beardev {
             //data nhiệm vụ bang hàng ngày
             try {
                 dataArray = (JSONArray) JSONValue.parse(rs.getString("data_clan_task"));
-                format = "dd-MM-yyyy";
-                receivedTime = Long.parseLong(String.valueOf(dataArray.get(1)));
-                date = new Date(receivedTime);
-                if (TimeUtil.formatTime(date, format).equals(TimeUtil.formatTime(new Date(), format))) {
-                    player.playerTask.clanTask.template = TaskService.gI().getClanTaskTemplateById(Integer.parseInt(String.valueOf(dataArray.get(0))));
-                    player.playerTask.clanTask.count = Integer.parseInt(String.valueOf(dataArray.get(2)));
-                    player.playerTask.clanTask.maxCount = Integer.parseInt(String.valueOf(dataArray.get(3)));
-                    player.playerTask.clanTask.leftTask = Integer.parseInt(String.valueOf(dataArray.get(4)));
-                    player.playerTask.clanTask.level = Integer.parseInt(String.valueOf(dataArray.get(5)));
-                    player.playerTask.clanTask.receivedTime = receivedTime;
+                if (dataArray != null && dataArray.size() >= 6 && dataArray.get(1) != null) {
+                    String format = "dd-MM-yyyy";
+                    long receivedTime = Long.parseLong(String.valueOf(dataArray.get(1)));
+                    Date date = new Date(receivedTime);
+                    if (TimeUtil.formatTime(date, format).equals(TimeUtil.formatTime(new Date(), format))) {
+                        player.playerTask.clanTask.template = TaskService.gI().getClanTaskTemplateById(Integer.parseInt(String.valueOf(dataArray.get(0))));
+                        player.playerTask.clanTask.count = Integer.parseInt(String.valueOf(dataArray.get(2)));
+                        player.playerTask.clanTask.maxCount = Integer.parseInt(String.valueOf(dataArray.get(3)));
+                        player.playerTask.clanTask.leftTask = Integer.parseInt(String.valueOf(dataArray.get(4)));
+                        player.playerTask.clanTask.level = Integer.parseInt(String.valueOf(dataArray.get(5)));
+                        player.playerTask.clanTask.receivedTime = receivedTime;
+                    }
                 }
             } catch (Exception e) {
             }
@@ -1393,10 +1489,12 @@ public class beardev {
 
     public static List<OptionCard> loadOptionCard(JSONArray json) {
         List<OptionCard> ops = new ArrayList<>();
+        if (json == null) {
+            return ops;
+        }
         try {
             for (Object o : json) {
-                JSONObject ob = (JSONObject) o;
-                if (ob != null) {
+                if (o instanceof JSONObject ob && ob.get("id") != null && ob.get("param") != null && ob.get("active") != null) {
                     ops.add(new OptionCard(Integer.parseInt(ob.get("id").toString()), Integer.parseInt(ob.get("param").toString()), Byte.parseByte(ob.get("active").toString())));
                 }
             }

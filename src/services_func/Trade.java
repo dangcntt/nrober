@@ -725,8 +725,12 @@ public class Trade {
     private static final byte FAIL_ACTVIE = 5;
 
     private void sendNotifyTrade(byte status) {
-        player1.idMark.setLastTimeTrade(System.currentTimeMillis());
-        player2.idMark.setLastTimeTrade(System.currentTimeMillis());
+        if (player1 != null && player1.idMark != null) {
+            player1.idMark.setLastTimeTrade(System.currentTimeMillis());
+        }
+        if (player2 != null && player2.idMark != null) {
+            player2.idMark.setLastTimeTrade(System.currentTimeMillis());
+        }
         switch (status) {
             case SUCCESS:
                 Service.gI().sendThongBao(player1, "Giao dịch thành công");

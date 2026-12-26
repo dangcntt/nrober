@@ -24,7 +24,7 @@ public class BossJanemba extends Boss {
 
     @Override
     public void reward(Player plKill) {
-        if (this.zone == null || plKill == null) {
+        if (this.zone == null || this.zone.map == null || plKill == null) {
             return;
         }
         int x = this.location.x;

@@ -43,13 +43,15 @@ public class Drabura2 extends Boss {
 
     @Override
     public void reward(Player plKill) {
-        if (this.zone == null || plKill == null) {
+        if (this.zone == null || this.zone.map == null || plKill == null) {
             return;
         }
         long bossMaxHp = this.nPoint != null ? this.nPoint.hpMax : DropRateBalanceService.BOSS_BASE_HP;
-        int diem = 5;
-        plKill.event.addEventPoint(diem);
-        Service.gI().sendThongBao(plKill, "+5 Point");
+        if (plKill != null && !plKill.isBot && plKill.event != null) {
+            int diem = 5;
+            plKill.event.addEventPoint(diem);
+            Service.gI().sendThongBao(plKill, "+5 Point");
+        }
         int x = this.location.x; // đâyyyy
         int y = this.zone.map.yPhysicInTop(x, this.location.y - 24);
         int drop = 190; // 100% rơi item ID 190

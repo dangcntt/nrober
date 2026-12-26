@@ -83,7 +83,7 @@ public class DarkKingFu extends Boss {
 
     @Override
     public void reward(Player plKill) {
-        if (this.zone == null) {
+        if (this.zone == null || this.zone.map == null) {
             return;
         }
         int x = this.location.x;

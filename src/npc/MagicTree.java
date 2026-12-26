@@ -96,16 +96,23 @@ public class MagicTree {
     }
 
     public void loadMagicTree() {
-        Message msg;
+        if (this.player == null || !isValidLevel(this.level)) {
+            return;
+        }
+        int genderIdx = this.player.gender;
+        if (genderIdx < 0 || genderIdx >= ID_MAGIC_TREE.length || genderIdx >= POS_MAGIC_TREE.length) {
+            return;
+        }
+        Message msg = null;
         try {
             msg = new Message(-34);
             msg.writer().writeByte(0);
 
-            msg.writer().writeShort(ID_MAGIC_TREE[player.gender][level - 1]);
+            msg.writer().writeShort(ID_MAGIC_TREE[genderIdx][level - 1]);
 
             msg.writer().writeUTF("Đậu thần cấp " + level);
-            msg.writer().writeShort(POS_MAGIC_TREE[player.gender][0]);
-            msg.writer().writeShort(POS_MAGIC_TREE[player.gender][1]);
+            msg.writer().writeShort(POS_MAGIC_TREE[genderIdx][0]);
+            msg.writer().writeShort(POS_MAGIC_TREE[genderIdx][1]);
             msg.writer().writeByte(level);
             msg.writer().writeShort(this.currPeas);
             msg.writer().writeShort(getMaxPea());
@@ -118,17 +125,23 @@ public class MagicTree {
             }
             msg.writer().writeBoolean(this.isUpgrade);
             player.sendMessage(msg);
-            msg.cleanup();
             if (!loadedMagicTreeToPlayer) {
                 loadedMagicTreeToPlayer = true;
             }
         } catch (Exception e) {
             Logger.logException(MagicTree.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     public void openMenuTree() {
-        Message msg;
+        if (this.player == null || this.player.idMark == null || !isValidLevel(this.level)) {
+            return;
+        }
+        Message msg = null;
         try {
             msg = new Message(-34);
             msg.writer().writeByte(1);
@@ -149,21 +162,24 @@ public class MagicTree {
                 this.player.idMark.setIndexMenu(ConstNpc.MAGIC_TREE_UPGRADE);
             }
             player.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             Logger.logException(MagicTree.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     public void harvestPea() {
-        if (this.player == null || this.player.inventory == null) {
+        if (this.player == null || this.player.inventory == null || !isValidLevel(this.level)) {
             return;
         }
         int remainingPeas;
         int harvestedCount;
         String peaName = null;
         synchronized (this.player.inventory) {
-            if (this.currPeas <= 0) {
+            if (this.currPeas <= 0 || !isValidLevel(this.level)) {
                 return;
             }
             int currPeasTemp = this.currPeas;
@@ -188,16 +204,19 @@ public class MagicTree {
             Service.gI().sendThongBao(player, "Bạn vừa thu hoạch được " + harvestedCount + " hạt " + peaName);
         }
         InventoryService.gI().sendItemBags(player);
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(-34);
             msg.writer().writeByte(2);
             msg.writer().writeShort(remainingPeas);
             msg.writer().writeInt(getSecondPea());
             player.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             Logger.logException(MagicTree.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -345,7 +364,21 @@ public class MagicTree {
         return (int) ((lastTimeUpgrade + getTimeUpgrade() - System.currentTimeMillis()) / 1000);
     }
 
+    private boolean isValidLevel(int lvl) {
+        return lvl >= 1
+                && lvl <= MAX_LEVEL
+                && lvl <= PEA_TEMP.length
+                && lvl <= PEA_PARAM.length
+                && lvl <= POS_PEAS.length
+                && lvl <= PEA_UPGRADE.length
+                && lvl <= UPGRADE_GEM.length
+                && lvl <= HARVEST_GEM.length;
+    }
+
     private String getTextMenuUpgrade() {
+        if (!isValidLevel(this.level)) {
+            return "Nâng cấp";
+        }
         String text = "Nâng cấp\n";
         short d = PEA_UPGRADE[this.level - 1][0];
         short h = PEA_UPGRADE[this.level - 1][1];
@@ -365,6 +398,9 @@ public class MagicTree {
     }
 
     private long getTimeUpgrade() {
+        if (!isValidLevel(this.level)) {
+            return 0L;
+        }
         short d = PEA_UPGRADE[this.level - 1][0];
         short h = PEA_UPGRADE[this.level - 1][1];
         short m = PEA_UPGRADE[this.level - 1][2];
@@ -376,16 +412,33 @@ public class MagicTree {
     }
 
     public int addPeaHarvest(byte level, int quantity) {
-        Item pea = ItemService.gI().createNewItem(MagicTree.PEA_TEMP[level - 1], quantity);
-        pea.itemOptions.add(new Item.ItemOption(level - 1 > 1 ? 2 : 48, MagicTree.PEA_PARAM[level - 1]));
-        InventoryService.gI().addItemBag(player, pea);
-        if (pea.quantity > 0) {
-            InventoryService.gI().addItemBox(player, pea);
+        if (this.player == null || this.player.inventory == null || quantity <= 0) {
+            return Math.max(0, quantity);
         }
-        if (pea.quantity < quantity) {
-            Service.gI().sendThongBao(player, "Bạn vừa thu hoạch được " + (quantity - pea.quantity) + " hạt " + pea.template.name);
+        if (level < 1 || level > PEA_TEMP.length || level > PEA_PARAM.length) {
+            return quantity;
         }
-        return pea.quantity;
+        int remaining;
+        int harvested;
+        String peaName = null;
+        synchronized (this.player.inventory) {
+            Item pea = ItemService.gI().createNewItem(MagicTree.PEA_TEMP[level - 1], quantity);
+            if (pea == null || pea.template == null) {
+                return quantity;
+            }
+            pea.itemOptions.add(new Item.ItemOption(level - 1 > 1 ? 2 : 48, MagicTree.PEA_PARAM[level - 1]));
+            InventoryService.gI().addItemBag(player, pea);
+            if (pea.quantity > 0) {
+                InventoryService.gI().addItemBox(player, pea);
+            }
+            remaining = pea.quantity;
+            harvested = quantity - remaining;
+            peaName = pea.template.name;
+        }
+        if (harvested > 0 && peaName != null) {
+            Service.gI().sendThongBao(player, "Bạn vừa thu hoạch được " + harvested + " hạt " + peaName);
+        }
+        return remaining;
     }
 
 }

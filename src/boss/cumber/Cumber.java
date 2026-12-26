@@ -52,7 +52,7 @@ public class Cumber extends Boss {
 
     @Override
     public void reward(Player plKill) {
-        if (this.zone == null || plKill == null) {
+        if (this.zone == null || this.zone.map == null || plKill == null) {
             return;
         }
         long bossMaxHp = this.nPoint != null ? this.nPoint.hpMax : DropRateBalanceService.BOSS_BASE_HP;
@@ -107,7 +107,9 @@ public class Cumber extends Boss {
         }
         TaskService.gI().checkDoneTaskKillBoss(plKill, this);
         int diem = 5;
-        plKill.event.addEventPoint(diem);
+        if (plKill.event != null) {
+            plKill.event.addEventPoint(diem);
+        }
         Service.gI().sendThongBao(plKill, "+5 Point");
     }
     @Override
@@ -123,7 +125,7 @@ public class Cumber extends Boss {
             if (this.currentLevel != 0) {
                 damage /= 2;
             }
-            damage = this.nPoint.subDameInjureWithDeff(damage - Util.nextInt(100000));
+            damage = this.nPoint.subDameInjureWithDeff(Math.max(1L, damage - Util.nextInt(100000)));
             if (!piercing && effectSkill.isShielding) {
                 if (damage > nPoint.hpMax) {
                     EffectSkillService.gI().breakShield(this);

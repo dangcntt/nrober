@@ -56,7 +56,7 @@ public class MobEffectSkill {
     }
 
     public boolean isHaveEffectSkill() {
-        return isAnTroi || isBlindDCTT || isStun || isThoiMien;
+        return isAnTroi || isBlindDCTT || isStun || isThoiMien || isBinh;
     }
 
     public void startStun(long lastTimeStartBlind, int timeBlind) {
@@ -67,7 +67,7 @@ public class MobEffectSkill {
 
     private void removeStun() {
         isStun = false;
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(-124);
             msg.writer().writeByte(0);
@@ -75,8 +75,11 @@ public class MobEffectSkill {
             msg.writer().writeByte(40);
             msg.writer().writeByte(mob.id);
             Service.gI().sendMessAllPlayerInMap(mob.zone, msg);
-            msg.cleanup();
         } catch (Exception e) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
     public boolean isThoiMien;
@@ -91,7 +94,7 @@ public class MobEffectSkill {
 
     public void removeThoiMien() {
         this.isThoiMien = false;
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(-124);
             msg.writer().writeByte(0); //b5
@@ -99,8 +102,11 @@ public class MobEffectSkill {
             msg.writer().writeByte(41); //num6
             msg.writer().writeByte(mob.id); //b7
             Service.gI().sendMessAllPlayerInMap(mob.zone, msg);
-            msg.cleanup();
         } catch (Exception e) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -116,7 +122,7 @@ public class MobEffectSkill {
 
     public void removeBlindDCTT() {
         this.isBlindDCTT = false;
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(-124);
             msg.writer().writeByte(0);
@@ -124,8 +130,11 @@ public class MobEffectSkill {
             msg.writer().writeByte(40);
             msg.writer().writeByte(mob.id);
             Service.gI().sendMessAllPlayerInMap(mob.zone, msg);
-            msg.cleanup();
         } catch (Exception e) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -141,7 +150,7 @@ public class MobEffectSkill {
 
     public void removeAnTroi() {
         isAnTroi = false;
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(-124);
             msg.writer().writeByte(0); //b4
@@ -149,9 +158,12 @@ public class MobEffectSkill {
             msg.writer().writeByte(32);//num8
             msg.writer().writeByte(mob.id);//b6
             Service.gI().sendMessAllPlayerInMap(mob.zone, msg);
-            msg.cleanup();
         } catch (Exception e) {
 
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -160,16 +172,19 @@ public class MobEffectSkill {
     private int timeSocola;
 
     public void removeSocola() {
-        Message msg;
+        Message msg = null;
         this.isSocola = false;
         try {
             msg = new Message(-112);
             msg.writer().writeByte(0);
             msg.writer().writeByte(mob.id);
             Service.gI().sendMessAllPlayerInMap(mob.zone, msg);
-            msg.cleanup();
         } catch (Exception e) {
 
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -188,12 +203,17 @@ public class MobEffectSkill {
 
     public void removeBinh() {
         this.isBinh = false;
+        this.playerUseMafuba = null;
         Service.gI().Send_Body_Mob(mob, 0, -1);
     }
 
     public void setBinh(Player plAtt, long lastTimeBinh, int timeBinh) {
+        if (plAtt == null || plAtt.newSkill == null) {
+            return;
+        }
         int typeBinh = plAtt.newSkill.typeItem;
         this.lastTimeBinh = lastTimeBinh;
+        this.lastTimeMaPhongBa = lastTimeBinh;
         this.timeBinh = timeBinh;
         this.isBinh = true;
         this.typeBinh = typeBinh;

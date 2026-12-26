@@ -1,6 +1,8 @@
 package npc_list;
 
 import consts.ConstNpc;
+import java.util.ArrayList;
+import java.util.List;
 import minigame.ChonAiDay_Gem;
 import minigame.ChonAiDay_Gold;
 import npc.Npc;
@@ -40,8 +42,7 @@ public class LyTieuNuong extends Npc {
         synchronized (ChonAiDay_Gold.gI()) {
             long remGold = (ChonAiDay_Gold.gI().lastTimeEnd - System.currentTimeMillis()) / 1000;
             if (remGold < 0) {
-                ChonAiDay_Gold.gI().lastTimeEnd = System.currentTimeMillis() + 300000;
-                remGold = 300;
+                remGold = 0;
             }
             time = remGold + " giây";
         }
@@ -49,8 +50,7 @@ public class LyTieuNuong extends Npc {
         synchronized (ChonAiDay_Gem.gI()) {
             long remGem = (ChonAiDay_Gem.gI().lastTimeEnd - System.currentTimeMillis()) / 1000;
             if (remGem < 0) {
-                ChonAiDay_Gem.gI().lastTimeEnd = System.currentTimeMillis() + 300000;
-                remGem = 300;
+                remGem = 0;
             }
             time3 = remGem + " giây";
         }
@@ -198,11 +198,18 @@ public class LyTieuNuong extends Npc {
         String number = MiniGame.gI().MiniGame_S1_Gem.strNumber((int) player.id);
 
         StringBuilder previousResults = new StringBuilder("Lịch sử: ");
-        if (MiniGame.gI().MiniGame_S1_Gem.dataKQ_CSMM != null && !MiniGame.gI().MiniGame_S1_Gem.dataKQ_CSMM.isEmpty()) {
-            int maxResultsToShow = Math.min(10, MiniGame.gI().MiniGame_S1_Gem.dataKQ_CSMM.size());
-            for (int i = MiniGame.gI().MiniGame_S1_Gem.dataKQ_CSMM.size() - maxResultsToShow; i < MiniGame.gI().MiniGame_S1_Gem.dataKQ_CSMM.size(); i++) {
-                previousResults.append(MiniGame.gI().MiniGame_S1_Gem.dataKQ_CSMM.get(i));
-                if (i < MiniGame.gI().MiniGame_S1_Gem.dataKQ_CSMM.size() - 1) {
+        List<Long> gemHistory = MiniGame.gI().MiniGame_S1_Gem.dataKQ_CSMM;
+        List<Long> gemSnapshot = null;
+        if (gemHistory != null) {
+            synchronized (gemHistory) {
+                gemSnapshot = new ArrayList<>(gemHistory);
+            }
+        }
+        if (gemSnapshot != null && !gemSnapshot.isEmpty()) {
+            int maxResultsToShow = Math.min(10, gemSnapshot.size());
+            for (int i = gemSnapshot.size() - maxResultsToShow; i < gemSnapshot.size(); i++) {
+                previousResults.append(gemSnapshot.get(i));
+                if (i < gemSnapshot.size() - 1) {
                     previousResults.append(", ");
                 }
             }
@@ -236,11 +243,18 @@ public class LyTieuNuong extends Npc {
         String number = MiniGame.gI().MiniGame_S1_Gold.strNumber((int) player.id);
 
         StringBuilder previousResults = new StringBuilder("Lịch sử: ");
-        if (MiniGame.gI().MiniGame_S1_Gold.dataKQ_CSMM != null && !MiniGame.gI().MiniGame_S1_Gold.dataKQ_CSMM.isEmpty()) {
-            int maxResultsToShow = Math.min(10, MiniGame.gI().MiniGame_S1_Gold.dataKQ_CSMM.size());
-            for (int i = MiniGame.gI().MiniGame_S1_Gold.dataKQ_CSMM.size() - maxResultsToShow; i < MiniGame.gI().MiniGame_S1_Gold.dataKQ_CSMM.size(); i++) {
-                previousResults.append(MiniGame.gI().MiniGame_S1_Gold.dataKQ_CSMM.get(i));
-                if (i < MiniGame.gI().MiniGame_S1_Gold.dataKQ_CSMM.size() - 1) {
+        List<Long> goldHistory = MiniGame.gI().MiniGame_S1_Gold.dataKQ_CSMM;
+        List<Long> goldSnapshot = null;
+        if (goldHistory != null) {
+            synchronized (goldHistory) {
+                goldSnapshot = new ArrayList<>(goldHistory);
+            }
+        }
+        if (goldSnapshot != null && !goldSnapshot.isEmpty()) {
+            int maxResultsToShow = Math.min(10, goldSnapshot.size());
+            for (int i = goldSnapshot.size() - maxResultsToShow; i < goldSnapshot.size(); i++) {
+                previousResults.append(goldSnapshot.get(i));
+                if (i < goldSnapshot.size() - 1) {
                     previousResults.append(", ");
                 }
             }
@@ -365,15 +379,18 @@ public class LyTieuNuong extends Npc {
                 return;
             }
             boolean placed = false;
+            boolean limitReached = false;
             String menuText = null;
             synchronized (ChonAiDay_Gold.gI()) {
                 long remain = (ChonAiDay_Gold.gI().lastTimeEnd - System.currentTimeMillis()) / 1000;
                 if (remain < 0) {
-                    ChonAiDay_Gold.gI().lastTimeEnd = System.currentTimeMillis() + 300000;
+                    remain = 0;
                 }
                 String time = remain + " giây";
                 synchronized (player.inventory) {
-                    if (player.inventory.gold >= 1_000_000) {
+                    if (player.goldNormar >= 10_000_000) {
+                        limitReached = true;
+                    } else if (player.inventory.gold >= 1_000_000) {
                         player.inventory.gold -= 1_000_000;
                         player.goldNormar += 1_000_000;
                         ChonAiDay_Gold.gI().goldNormar += 1_000_000;
@@ -386,6 +403,8 @@ public class LyTieuNuong extends Npc {
             if (placed) {
                 Service.gI().sendMoney(player);
                 createOtherMenu(player, ConstNpc.CHON_AI_DAY_VANG, menuText, "Cập nhật", "Thường\n1 triệu\nvàng", "VIP\n10 triệu\nvàng", "Đóng");
+            } else if (limitReached) {
+                Service.gI().sendThongBao(player, "Bạn đã chọn tối đa 10 lần cho giải thường trong lượt này");
             } else {
                 Service.gI().sendThongBao(player, "Bạn không đủ vàng");
             }
@@ -399,15 +418,18 @@ public class LyTieuNuong extends Npc {
                 return;
             }
             boolean placed = false;
+            boolean limitReached = false;
             String menuText = null;
             synchronized (ChonAiDay_Gold.gI()) {
                 long remain = (ChonAiDay_Gold.gI().lastTimeEnd - System.currentTimeMillis()) / 1000;
                 if (remain < 0) {
-                    ChonAiDay_Gold.gI().lastTimeEnd = System.currentTimeMillis() + 300000;
+                    remain = 0;
                 }
                 String time = remain + " giây";
                 synchronized (player.inventory) {
-                    if (player.inventory.gold >= 10_000_000) {
+                    if (player.goldVIP >= 100_000_000) {
+                        limitReached = true;
+                    } else if (player.inventory.gold >= 10_000_000) {
                         player.inventory.gold -= 10_000_000;
                         player.goldVIP += 10_000_000;
                         ChonAiDay_Gold.gI().goldVip += 10_000_000;
@@ -420,6 +442,8 @@ public class LyTieuNuong extends Npc {
             if (placed) {
                 Service.gI().sendMoney(player);
                 createOtherMenu(player, ConstNpc.CHON_AI_DAY_VANG, menuText, "Cập nhật", "Thường\n1 triệu\nvàng", "VIP\n10 triệu\nvàng", "Đóng");
+            } else if (limitReached) {
+                Service.gI().sendThongBao(player, "Bạn đã chọn tối đa 10 lần cho giải VIP trong lượt này");
             } else {
                 Service.gI().sendThongBao(player, "Bạn không đủ vàng");
             }
@@ -433,15 +457,18 @@ public class LyTieuNuong extends Npc {
                 return;
             }
             boolean placed = false;
+            boolean limitReached = false;
             String menuText = null;
             synchronized (ChonAiDay_Gem.gI()) {
                 long remain = (ChonAiDay_Gem.gI().lastTimeEnd - System.currentTimeMillis()) / 1000;
                 if (remain < 0) {
-                    ChonAiDay_Gem.gI().lastTimeEnd = System.currentTimeMillis() + 300000;
+                    remain = 0;
                 }
                 String time = remain + " giây";
                 synchronized (player.inventory) {
-                    if (player.inventory.gem >= 10) {
+                    if (player.gemNormar >= 100) {
+                        limitReached = true;
+                    } else if (player.inventory.gem >= 10) {
                         player.inventory.gem -= 10;
                         player.gemNormar += 10;
                         ChonAiDay_Gem.gI().gemNormar += 10;
@@ -454,6 +481,8 @@ public class LyTieuNuong extends Npc {
             if (placed) {
                 Service.gI().sendMoney(player);
                 createOtherMenu(player, ConstNpc.CHON_AI_DAY_NGOC, menuText, "Cập nhật", "Thường\n10 ngọc\nxanh", "VIP\n100 ngọc\nxanh", "Đóng");
+            } else if (limitReached) {
+                Service.gI().sendThongBao(player, "Bạn đã chọn tối đa 10 lần cho giải thường trong lượt này");
             } else {
                 Service.gI().sendThongBao(player, "Bạn không đủ ngọc xanh");
             }
@@ -467,15 +496,18 @@ public class LyTieuNuong extends Npc {
                 return;
             }
             boolean placed = false;
+            boolean limitReached = false;
             String menuText = null;
             synchronized (ChonAiDay_Gem.gI()) {
                 long remain = (ChonAiDay_Gem.gI().lastTimeEnd - System.currentTimeMillis()) / 1000;
                 if (remain < 0) {
-                    ChonAiDay_Gem.gI().lastTimeEnd = System.currentTimeMillis() + 300000;
+                    remain = 0;
                 }
                 String time = remain + " giây";
                 synchronized (player.inventory) {
-                    if (player.inventory.gem >= 100) {
+                    if (player.gemVIP >= 1_000) {
+                        limitReached = true;
+                    } else if (player.inventory.gem >= 100) {
                         player.inventory.gem -= 100;
                         player.gemVIP += 100;
                         ChonAiDay_Gem.gI().gemVip += 100;
@@ -488,6 +520,8 @@ public class LyTieuNuong extends Npc {
             if (placed) {
                 Service.gI().sendMoney(player);
                 createOtherMenu(player, ConstNpc.CHON_AI_DAY_NGOC, menuText, "Cập nhật", "Thường\n10 ngọc\nxanh", "VIP\n100 ngọc\nxanh", "Đóng");
+            } else if (limitReached) {
+                Service.gI().sendThongBao(player, "Bạn đã chọn tối đa 10 lần cho giải VIP trong lượt này");
             } else {
                 Service.gI().sendThongBao(player, "Bạn không đủ ngọc xanh");
             }

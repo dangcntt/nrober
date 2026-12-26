@@ -21,7 +21,7 @@ public class ChiChiTuanLoc extends Boss {
 
     @Override
     public void reward(Player plKill) {
-        if (plKill == null || this.zone == null) {
+        if (plKill == null || this.zone == null || this.zone.map == null) {
             return;
         }
         int yTop = this.zone.map.yPhysicInTop(this.location.x, this.location.y - 24);

@@ -118,9 +118,11 @@ public class Pocolo extends Boss {
     public void laze() {
         if (!this.isLaze) {
             this.effectSkill.isCharging = false;
-            ChangeMapService.gI().changeMap(this, this.zone, this.location.x, this.location.y);
+            if (this.zone != null) {
+                ChangeMapService.gI().changeMap(this, this.zone, this.location.x, this.location.y);
+            }
             this.chat("Xem đây");
-            Message msg;
+            Message msg = null;
             try {
                 msg = new Message(-45);
                 msg.writer().writeByte(4);
@@ -128,8 +130,11 @@ public class Pocolo extends Boss {
                 msg.writer().writeShort(83);
                 msg.writer().writeShort(3000);
                 Service.gI().sendMessAllPlayerInMap(this, msg);
-                msg.cleanup();
             } catch (Exception e) {
+            } finally {
+                if (msg != null) {
+                    msg.cleanup();
+                }
             }
             this.isLaze = true;
             this.lastTimeLaze = System.currentTimeMillis();
@@ -144,28 +149,33 @@ public class Pocolo extends Boss {
         if (this.bossStatus == BossStatus.ACTIVE) {
             this.mc();
         }
-        if (this.isLaze && this.playerCall != null && !this.playerCall.winSTT && Util.canDoWithTime(lastTimeLaze, 3000)) {
-            playerCall.winSTT = true;
-            playerCall.lastTimeWinSTT = System.currentTimeMillis();
-            Message msg;
-            try {
-                msg = new Message(-60);
-                msg.writer().writeInt((int) this.id); //id pem
-                msg.writer().writeByte(83); //skill pem
-                msg.writer().writeByte(1); //số người pem
-                msg.writer().writeInt((int) playerCall.id); //id ăn pem
-                msg.writer().writeByte(1); //read continue
-                msg.writer().writeByte(1); //type skill
-                msg.writer().writeInt(1_000_000_000); //dame ăn
-                msg.writer().writeBoolean(true); //is die
-                msg.writer().writeBoolean(this.nPoint.isCrit); //crit
-                Service.gI().sendMessAllPlayerInMap(this, msg);
-                msg.cleanup();
-            } catch (IOException e) {
+        if (this.isLaze && Util.canDoWithTime(lastTimeLaze, 3000)) {
+            if (this.playerCall != null && !this.playerCall.winSTT) {
+                playerCall.winSTT = true;
+                playerCall.lastTimeWinSTT = System.currentTimeMillis();
+                Message msg = null;
+                try {
+                    msg = new Message(-60);
+                    msg.writer().writeInt((int) this.id); //id pem
+                    msg.writer().writeByte(83); //skill pem
+                    msg.writer().writeByte(1); //số người pem
+                    msg.writer().writeInt((int) playerCall.id); //id ăn pem
+                    msg.writer().writeByte(1); //read continue
+                    msg.writer().writeByte(1); //type skill
+                    msg.writer().writeInt(1_000_000_000); //dame ăn
+                    msg.writer().writeBoolean(true); //is die
+                    msg.writer().writeBoolean(this.nPoint.isCrit); //crit
+                    Service.gI().sendMessAllPlayerInMap(this, msg);
+                } catch (IOException e) {
+                } finally {
+                    if (msg != null) {
+                        msg.cleanup();
+                    }
+                }
+                playerCall.setDie();
+                EffectSkillService.gI().setPKSTT(playerCall, 60000);
+                this.chat("Hâyaaaa");
             }
-            playerCall.setDie();
-            EffectSkillService.gI().setPKSTT(playerCall, 60000);
-            this.chat("Hâyaaaa");
             this.changeStatus(BossStatus.DIE);
         }
     }
@@ -174,18 +184,23 @@ public class Pocolo extends Boss {
     public void afk() {
         if (Util.canDoWithTime(lastTimeJoin, 3000)) {
             if (!ttnl) {
-                this.playerSkill.skillSelect = this.playerSkill.skills.get(22);
-                SkillService.gI().useSkill(this, null, null, -1, null);
+                if (this.playerSkill != null && this.playerSkill.skills != null && this.playerSkill.skills.size() > 22) {
+                    this.playerSkill.skillSelect = this.playerSkill.skills.get(22);
+                    SkillService.gI().useSkill(this, null, null, -1, null);
+                }
                 this.chat("Hồi sinh đi các con của ta.");
                 ttnl = true;
             }
             if (Util.canDoWithTime(lastTimeJoin, 5000)) {
+                if (this.zone == null) {
+                    return;
+                }
                 if (!revivedMobs) {
                     SuperDivineWaterService.gI().init(this.zone, this.playerCall);
                     revivedMobs = true;
                     this.chat("Các con của ta hãy tiêu diệt nó.");
                 }
-                if (revivedMobs) {
+                if (revivedMobs && this.zone.mobs != null) {
                     boolean allCharactersDead = true;
                     for (Mob mob : this.zone.mobs) {
                         if (!mob.isDie()) {
@@ -241,7 +256,10 @@ public class Pocolo extends Boss {
                 if (pl == null || pl.isDie()) {
                     return;
                 }
-                this.playerSkill.skillSelect = this.playerSkill.skills.get(Util.nextInt(0, 22));
+                if (this.playerSkill == null || this.playerSkill.skills == null || this.playerSkill.skills.isEmpty()) {
+                    return;
+                }
+                this.playerSkill.skillSelect = this.playerSkill.skills.get(Util.nextInt(0, Math.min(22, this.playerSkill.skills.size() - 1)));
                 if (Util.getDistance(this, pl) <= this.getRangeCanAttackWithSkillSelect()) {
                     if (Util.isTrue(5, 20)) {
                         if (SkillUtil.isUseSkillChuong(this)) {
@@ -283,7 +301,7 @@ public class Pocolo extends Boss {
 
     @Override
     public void die(Player plKill) {
-        if (plKill != null) {
+        if (plKill != null && !plKill.isBot) {
             reward(plKill);
         }
         this.changeStatus(BossStatus.DIE);
@@ -301,6 +319,9 @@ public class Pocolo extends Boss {
     }
 
     public void mc() {
+        if (this.zone == null) {
+            return;
+        }
         Player mc = zone.getNpc();
         if (mc != null) {
             if (Util.canDoWithTime(lastTimeChat, 3000)) {

@@ -29,9 +29,8 @@ public class MabuEgg {
     }
 
     public void sendMabuEgg() {
-        Message msg;
+        Message msg = null;
         try {
-
             msg = new Message(-122);
             msg.writer().writeShort(this.id);
             msg.writer().writeByte(1);
@@ -39,9 +38,12 @@ public class MabuEgg {
             msg.writer().writeByte(0);
             msg.writer().writeInt(this.getSecondDone());
             this.player.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             Logger.logException(MabuEgg.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -51,15 +53,20 @@ public class MabuEgg {
     }
 
     public void openEgg(int gender) {
-        Player pl = this.player;
-        if (pl == null) {
-            return;
-        }
-        if (getSecondDone() != 0) {
-            Service.gI().sendThongBao(pl, "Trứng Mabư chưa nở, vui lòng đợi thêm.");
-            return;
-        }
-        if (pl.pet != null) {
+        Player pl;
+        synchronized (this) {
+            pl = this.player;
+            if (pl == null || pl.mabuEgg != this) {
+                return;
+            }
+            if (getSecondDone() != 0) {
+                Service.gI().sendThongBao(pl, "Trứng Mabư chưa nở, vui lòng đợi thêm.");
+                return;
+            }
+            if (pl.pet == null) {
+                Service.gI().sendThongBao(pl, "Yêu cầu phải có đệ tử");
+                return;
+            }
             try {
                 destroyEgg();
                 if (pl.pet == null) {
@@ -72,20 +79,26 @@ public class MabuEgg {
             } catch (Exception e) {
                 Logger.logException(MabuEgg.class, e);
             }
-        } else {
-            Service.gI().sendThongBao(pl, "Yêu cầu phải có đệ tử");
         }
     }
 
     public void destroyEgg() {
-        try {
-            Message msg = new Message(-117);
-            msg.writer().writeByte(101);
-            player.sendMessage(msg);
-            msg.cleanup();
-        } catch (Exception e) {
+        Player pl = this.player;
+        if (pl == null) {
+            return;
         }
-        this.player.mabuEgg = null;
+        Message msg = null;
+        try {
+            msg = new Message(-117);
+            msg.writer().writeByte(101);
+            pl.sendMessage(msg);
+        } catch (Exception e) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
+        }
+        pl.mabuEgg = null;
     }
 
     public void subTimeDone(int d, int h, int m, int s) {

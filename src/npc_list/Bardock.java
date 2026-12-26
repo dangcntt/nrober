@@ -25,16 +25,21 @@ public class Bardock extends Npc {
     }
 
     private void refreshGoldenPeas(Player player) {
-        long now = System.currentTimeMillis();
-        if (player.lastTimeGoldenPea <= 0) {
-            player.lastTimeGoldenPea = now;
+        if (player == null || player.inventory == null) {
             return;
         }
-        long elapsed = now - player.lastTimeGoldenPea;
-        if (elapsed >= REGEN_INTERVAL_MS && player.goldenPeaCount < MAX_GOLDEN_PEAS) {
-            int gained = (int) (elapsed / REGEN_INTERVAL_MS);
-            player.goldenPeaCount = Math.min(MAX_GOLDEN_PEAS, player.goldenPeaCount + gained);
-            player.lastTimeGoldenPea = now - (elapsed % REGEN_INTERVAL_MS);
+        synchronized (player.inventory) {
+            long now = System.currentTimeMillis();
+            if (player.lastTimeGoldenPea <= 0) {
+                player.lastTimeGoldenPea = now;
+                return;
+            }
+            long elapsed = now - player.lastTimeGoldenPea;
+            if (elapsed >= REGEN_INTERVAL_MS && player.goldenPeaCount < MAX_GOLDEN_PEAS) {
+                int gained = (int) (elapsed / REGEN_INTERVAL_MS);
+                player.goldenPeaCount = Math.min(MAX_GOLDEN_PEAS, player.goldenPeaCount + gained);
+                player.lastTimeGoldenPea = now - (elapsed % REGEN_INTERVAL_MS);
+            }
         }
     }
 
@@ -63,11 +68,21 @@ public class Bardock extends Npc {
                 switch (select) {
                     case 0 -> Service.gI().sendThongBao(player, "Bạn đang có " + player.goldenPeaCount + "/" + MAX_GOLDEN_PEAS + " hạt Đậu Vàng (hồi 1 hạt mỗi 15 phút).");
                     case 1 -> {
-                        if (player.goldenPeaCount <= 0) {
+                        if (player == null || player.inventory == null) {
+                            return;
+                        }
+                        boolean ate = false;
+                        synchronized (player.inventory) {
+                            refreshGoldenPeas(player);
+                            if (player.goldenPeaCount > 0) {
+                                player.goldenPeaCount -= 1;
+                                ate = true;
+                            }
+                        }
+                        if (!ate) {
                             Service.gI().sendThongBao(player, "Đã hết hạt Đậu Vàng! Hãy quay lại sau 15 phút.");
                             return;
                         }
-                        player.goldenPeaCount -= 1;
                         long healHp = (long) player.nPoint.hpMax * 50L / 100L;
                         long healMp = (long) player.nPoint.mpMax * 50L / 100L;
                         player.nPoint.setHp(Math.min((long) player.nPoint.hpMax, player.nPoint.hp + healHp));

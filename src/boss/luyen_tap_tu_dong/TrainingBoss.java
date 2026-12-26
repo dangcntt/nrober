@@ -46,7 +46,9 @@ public abstract class TrainingBoss extends Boss {
             lastTimeAFK = System.currentTimeMillis();
             changeStatus(BossStatus.AFK);
             changeToTypeNonPK();
-            Service.gI().sendPlayerVS(playerAtt, null, (byte) 0);
+            if (playerAtt != null) {
+                Service.gI().sendPlayerVS(playerAtt, null, (byte) 0);
+            }
         }
     }
 
@@ -54,7 +56,9 @@ public abstract class TrainingBoss extends Boss {
     public void active() {
         if (this.typePk == ConstPlayer.NON_PK) {
             this.changeToTypePK();
-            Service.gI().sendPVB(playerAtt, this, ConstPlayer.PK_PVP);
+            if (playerAtt != null) {
+                Service.gI().sendPVB(playerAtt, this, ConstPlayer.PK_PVP);
+            }
         }
         this.attack();
     }
@@ -72,7 +76,7 @@ public abstract class TrainingBoss extends Boss {
 
     public void buffPea() {
         if (Util.canDoWithTime(lastTimeBuff, 30000)) {
-            this.nPoint.hp += this.nPoint.hpMax / 5;
+            this.nPoint.hp = (int) Math.min((long) this.nPoint.hpMax, (long) this.nPoint.hp + (long) this.nPoint.hpMax / 5L);
             this.nPoint.mp = this.nPoint.mpMax;
             Service.gI().sendInfoPlayerEatPea(this);
             lastTimeBuff = System.currentTimeMillis();
@@ -100,7 +104,7 @@ public abstract class TrainingBoss extends Boss {
     @Override
     public void attack() {
         try {
-            if (playerAtt.location != null && playerAtt != null && playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone)) {
+            if (playerAtt != null && playerAtt.location != null && playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone)) {
                 if (this.isDie()) {
                     return;
                 }
@@ -132,7 +136,7 @@ public abstract class TrainingBoss extends Boss {
 
     @Override
     public void joinMap() {
-        if (playerAtt.zone != null) {
+        if (playerAtt != null && playerAtt.zone != null) {
             this.zone = playerAtt.zone;
             ChangeMapService.gI().changeMap(this, this.zone, 420, 408);
             this.changeStatus(BossStatus.CHAT_S);
@@ -187,9 +191,11 @@ public abstract class TrainingBoss extends Boss {
         this.changeStatus(BossStatus.AFK);
         this.chatE();
         this.lastTimeAFK = System.currentTimeMillis();
-        Service.gI().sendPlayerVS(playerAtt, null, (byte) 0);
-        if (playerAtt.isThachDau) {
-            playerAtt.levelLuyenTap++;
+        if (playerAtt != null) {
+            Service.gI().sendPlayerVS(playerAtt, null, (byte) 0);
+            if (playerAtt.isThachDau) {
+                playerAtt.levelLuyenTap++;
+            }
         }
     }
 
@@ -202,17 +208,24 @@ public abstract class TrainingBoss extends Boss {
             Service.gI().Send_Info_NV(this);
             this.goToPlayer(npc, false);
         } else {
-            Message msg;
-            try {
-                msg = new Message(-6);
-                msg.writer().writeInt((int) this.id);
-                playerAtt.sendMessage(msg);
-                msg.cleanup();
+            if (playerAtt != null) {
+                Message msg = null;
+                try {
+                    msg = new Message(-6);
+                    msg.writer().writeInt((int) this.id);
+                    playerAtt.sendMessage(msg);
+                    this.zone = null;
+                } catch (IOException e) {
+                    Logger.logException(MapService.class, e);
+                } finally {
+                    if (msg != null) {
+                        msg.cleanup();
+                    }
+                }
+                TrainingService.gI().luyenTapEnd(playerAtt, (int) this.id);
+            } else {
                 this.zone = null;
-            } catch (IOException e) {
-                Logger.logException(MapService.class, e);
             }
-            TrainingService.gI().luyenTapEnd(playerAtt, (int) this.id);
         }
 
         this.lastZone = null;

@@ -68,6 +68,9 @@ public abstract class SuperRank extends Boss {
                     UseItem.gI().eatPea(this);
                     lastTimeEatPea = System.currentTimeMillis();
                 }
+                if (this.playerSkill == null || this.playerSkill.skills == null || this.playerSkill.skills.isEmpty()) {
+                    return;
+                }
                 this.playerSkill.skillSelect = this.playerSkill.skills.get(Util.nextInt(0, this.playerSkill.skills.size() - 1));
                 if (playerAtt.effectSkill.isHaveEffectSkill()) {
                     switch (this.playerSkill.skillSelect.template.id) {
@@ -105,30 +108,43 @@ public abstract class SuperRank extends Boss {
 
     @Override
     public void joinMap() {
-        if (playerAtt.zone != null) {
+        if (playerAtt != null && player != null && playerAtt.zone != null) {
             this.zone = playerAtt.zone;
             this.pet = player.pet;
             this.itemTime = player.itemTime;
             this.inventory = player.inventory;
             this.idMark = player.idMark;
             this.effectSkill = player.effectSkill;
-            this.effectSkill.setPlayer(this);
+            if (this.effectSkill != null) {
+                this.effectSkill.setPlayer(this);
+            }
             this.effectSkin = player.effectSkin;
-            this.effectSkin.setPlayer(this);
-            this.fusion = player.fusion;
+            if (this.effectSkin != null) {
+                this.effectSkin.setPlayer(this);
+            }
             this.playerIntrinsic = player.playerIntrinsic;
             this.rewardBlackBall = player.rewardBlackBall;
             this.setClothes = player.setClothes;
-            this.setClothes.setup();
-            if (this.pet != null) {
+            if (this.setClothes != null) {
+                this.setClothes.setup();
+            }
+            if (this.pet != null && this.pet.setClothes != null) {
                 this.pet.setClothes.setup();
             }
             this.nPoint = player.nPoint;
-            this.nPoint.setPlayer(this);
+            if (this.nPoint != null) {
+                this.nPoint.setPlayer(this);
+            }
             this.fusion = player.fusion;
-            this.fusion.setPlayer(this);
-            this.nPoint.calPoint();
+            if (this.fusion != null) {
+                this.fusion.setPlayer(this);
+            }
+            if (this.nPoint != null) {
+                this.nPoint.calPoint();
+            }
             ChangeMapService.gI().changeMap(this, this.zone, 434, 264);
+        } else {
+            this.leaveMap();
         }
     }
 
@@ -338,6 +354,18 @@ public abstract class SuperRank extends Boss {
         ChangeMapService.gI().exitMap(this);
         if (this.player != null) {
             this.player.dispose();
+            this.player = null;
+            this.pet = null;
+            this.itemTime = null;
+            this.inventory = null;
+            this.idMark = null;
+            this.effectSkill = null;
+            this.effectSkin = null;
+            this.playerIntrinsic = null;
+            this.rewardBlackBall = null;
+            this.setClothes = null;
+            this.nPoint = null;
+            this.fusion = null;
         }
         this.lastZone = null;
         this.lastTimeRest = System.currentTimeMillis();

@@ -28,19 +28,21 @@ public class Whis extends TrainingBoss {
 
     @Override
     public void joinMap() {
-        if (playerAtt.zone != null) {
-            this.zone = playerAtt.zone;
-            this.level = playerAtt.traning.getTop() + 1;
-            this.nPoint.hpMax *= level;
-            this.nPoint.hp = this.nPoint.hpMax;
-            this.nPoint.dame *= level;
-            this.name = "Whis [LV:" + level + "]";
-            ChangeMapService.gI().changeMap(this, this.zone, 725, 312);
-            this.chat("Ta sẽ dạy ngươi vài chiêu");
-            this.changeStatus(BossStatus.AFK);
-            lastTimeAFK = System.currentTimeMillis();
-            lastJoinMapTime = System.currentTimeMillis();
+        if (playerAtt == null || playerAtt.zone == null || playerAtt.traning == null) {
+            this.leaveMap();
+            return;
         }
+        this.zone = playerAtt.zone;
+        this.level = Math.max(1L, (long) playerAtt.traning.getTop() + 1L);
+        this.nPoint.hpMax = (int) Math.max(1L, Math.min(Integer.MAX_VALUE, (long) this.nPoint.hpMax * level));
+        this.nPoint.hp = this.nPoint.hpMax;
+        this.nPoint.dame = (int) Math.max(1L, Math.min(Integer.MAX_VALUE, (long) this.nPoint.dame * level));
+        this.name = "Whis [LV:" + level + "]";
+        ChangeMapService.gI().changeMap(this, this.zone, 725, 312);
+        this.chat("Ta sẽ dạy ngươi vài chiêu");
+        this.changeStatus(BossStatus.AFK);
+        lastTimeAFK = System.currentTimeMillis();
+        lastJoinMapTime = System.currentTimeMillis();
     }
 
     @Override
@@ -49,7 +51,9 @@ public class Whis extends TrainingBoss {
             if (this.doneChatS) {
                 return true;
             }
-            String textChat = this.data[this.currentLevel].getTextS()[playerAtt.isThachDau ? 1 : 0];
+            String[] textS = this.data[this.currentLevel].getTextS();
+            int idx = (playerAtt != null && playerAtt.isThachDau && textS.length > 1) ? 1 : 0;
+            String textChat = textS[idx];
             int prefix = Integer.parseInt(textChat.substring(1, textChat.lastIndexOf("|")));
             textChat = textChat.substring(textChat.lastIndexOf("|") + 1);
             if (!this.chat(prefix, textChat)) {
@@ -100,7 +104,7 @@ public class Whis extends TrainingBoss {
             Service.gI().sendPlayerVS(playerAtt, playerAtt, (byte) 0);
         }
 
-        if (plKill != null) {
+        if (plKill != null && !plKill.isBot) {
             plKill.thachdauwhis++;
             if (!Manager.isTopWhisChanged) {
                 Manager.isTopWhisChanged = true;
@@ -108,13 +112,15 @@ public class Whis extends TrainingBoss {
             Service.gI().sendMoney(plKill);
             PlayerDAO.updatePlayer(plKill);
 
-            try {
-                playerAtt.traning.setTop((int) level);
-                playerAtt.traning.setTime((int) (System.currentTimeMillis() - lastJoinMapTime));
-                playerAtt.traning.setLastTime(System.currentTimeMillis());
-                TraningDAO.updatePlayer(playerAtt);
-            } catch (Exception e) {
-                e.printStackTrace();
+            if (playerAtt != null && playerAtt.traning != null) {
+                try {
+                    playerAtt.traning.setTop((int) level);
+                    playerAtt.traning.setTime((int) (System.currentTimeMillis() - lastJoinMapTime));
+                    playerAtt.traning.setLastTime(System.currentTimeMillis());
+                    TraningDAO.updatePlayer(playerAtt);
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
             }
         }
     }

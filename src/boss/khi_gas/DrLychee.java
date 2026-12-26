@@ -140,8 +140,8 @@ public class DrLychee extends Boss {
 
     @Override
     public void leaveMap() {
-        if (this.nPoint != null && this.clan != null && this.clan.KhiGasHuyDiet != null
-                && this.clan.KhiGasHuyDiet.bosses != null && this.zone != null) {
+        if ((this.isDie() || this.bossStatus == BossStatus.DIE) && this.nPoint != null && this.clan != null
+                && this.clan.KhiGasHuyDiet != null && this.clan.KhiGasHuyDiet.bosses != null && this.zone != null) {
             long bossDamage = Math.min((long) (this.nPoint.dame * 1.5), 200000000L);
             long bossMaxHealth = Math.min((long) (this.nPoint.hpMax * 1.5), 2000000000L);
             try {

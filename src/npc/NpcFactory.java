@@ -336,10 +336,12 @@ public class NpcFactory {
                             break;
                         }
                     case ConstNpc.SHENRON_1_3:
-                        if (player.idMark.getIndexMenu() == ConstNpc.SHENRON_1_2 && select == SHENRON_1_STAR_WISHES_2.length - 1) {
+                        if (player.idMark.getIndexMenu() == ConstNpc.SHENRON_1_3 && select == SHENRON_1_STAR_WISHES_2.length - 1) {
                             NpcService.gI().createMenuRongThieng(player, ConstNpc.SHENRON_1_1, SHENRON_SAY, SHENRON_1_STAR_WISHES_1);
                             break;
                         }
+                        SummonDragon.gI().showConfirmShenron(player, player.idMark.getIndexMenu(), (byte) select);
+                        break;
                     default:
                         SummonDragon.gI().showConfirmShenron(player, player.idMark.getIndexMenu(), (byte) select);
                         break;
@@ -767,10 +769,18 @@ public class NpcFactory {
 
                     case ConstNpc.CONFIRM_REMOVE_ALL_ITEM_LUCKY_ROUND -> {
                         if (select == 0) {
-                            for (int i = 0; i < player.inventory.itemsBoxCrackBall.size(); i++) {
-                                player.inventory.itemsBoxCrackBall.set(i, ItemService.gI().createItemNull());
+                            if (player == null || player.inventory == null || player.inventory.itemsBoxCrackBall == null) {
+                                break;
                             }
-                            player.inventory.itemsBoxCrackBall.clear();
+                            synchronized (player.inventory) {
+                                if (player.inventory.itemsBoxCrackBall == null) {
+                                    break;
+                                }
+                                for (int i = 0; i < player.inventory.itemsBoxCrackBall.size(); i++) {
+                                    player.inventory.itemsBoxCrackBall.set(i, ItemService.gI().createItemNull());
+                                }
+                                player.inventory.itemsBoxCrackBall.clear();
+                            }
                             Service.gI().sendThongBao(player, "Đã xóa hết vật phẩm trong rương");
                         }
                     }
@@ -828,29 +838,37 @@ public class NpcFactory {
                     }
                     case ConstNpc.MA_BAO_VE -> {
                         if (select == 0) {
-                            if (player.mbv == 0) {
-                                boolean activated = false;
-                                synchronized (player.inventory) {
+                            if (player == null || player.inventory == null || player.idMark == null) {
+                                break;
+                            }
+                            int mbvState; // 0 = not enough gold, 1 = activated, 2 = turned off, 3 = turned on
+                            synchronized (player.inventory) {
+                                if (player.mbv == 0) {
                                     if (player.inventory.gold >= 500_000) {
                                         player.inventory.gold -= 500_000;
-                                        activated = true;
+                                        player.mbv = player.idMark.getMbv();
+                                        player.baovetaikhoan = true;
+                                        mbvState = 1;
+                                    } else {
+                                        mbvState = 0;
                                     }
-                                }
-                                if (activated) {
-                                    Service.gI().sendMoney(player);
-                                    player.mbv = player.idMark.getMbv();
-                                    player.baovetaikhoan = true;
-                                    Service.gI().sendThongBao(player, "Kích hoạt thành công, tài khoản đang được bảo vệ");
-                                } else {
-                                    Service.gI().sendThongBao(player, "Bạn không đủ tiền để kích hoạt bảo vệ tài khoản");
-                                }
-                            } else {
-                                if (player.baovetaikhoan) {
+                                } else if (player.baovetaikhoan) {
                                     player.baovetaikhoan = false;
-                                    Service.gI().sendThongBao(player, "Chức năng bảo vệ tài khoản đang tắt");
+                                    mbvState = 2;
                                 } else {
                                     player.baovetaikhoan = true;
-                                    Service.gI().sendThongBao(player, "Tài khoản đang được bảo vệ");
+                                    mbvState = 3;
+                                }
+                            }
+                            switch (mbvState) {
+                                case 1 -> {
+                                    Service.gI().sendMoney(player);
+                                    Service.gI().sendThongBao(player, "Kích hoạt thành công, tài khoản đang được bảo vệ");
+                                }
+                                case 0 -> Service.gI().sendThongBao(player, "Bạn không đủ tiền để kích hoạt bảo vệ tài khoản");
+                                case 2 -> Service.gI().sendThongBao(player, "Chức năng bảo vệ tài khoản đang tắt");
+                                case 3 -> Service.gI().sendThongBao(player, "Tài khoản đang được bảo vệ");
+                                default -> {
                                 }
                             }
                         }

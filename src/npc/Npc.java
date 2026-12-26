@@ -57,7 +57,7 @@ public abstract class Npc implements IAtionNpc {
     }
 
     public void createOtherMenu(Player player, int indexMenu, String npcSay, String... menuSelect) {
-        Message msg;
+        Message msg = null;
         try {
             player.idMark.setIndexMenu(indexMenu);
             msg = new Message(32);
@@ -68,15 +68,18 @@ public abstract class Npc implements IAtionNpc {
                 msg.writer().writeUTF(menu);
             }
             player.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     public void createOtherMenu(Player player, int indexMenu, String npcSay, String[] menuSelect, Object object) {
         NpcFactory.PLAYERID_OBJECT.put(player.id, object);
-        Message msg;
+        Message msg = null;
         try {
             player.idMark.setIndexMenu(indexMenu);
             msg = new Message(32);
@@ -87,9 +90,12 @@ public abstract class Npc implements IAtionNpc {
                 msg.writer().writeUTF(menu);
             }
             player.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -97,53 +103,62 @@ public abstract class Npc implements IAtionNpc {
     public void openBaseMenu(Player player) {
         if (canOpenNpc(player)) {
             player.idMark.setIndexMenu(ConstNpc.BASE_MENU);
+            Message msg = null;
             try {
                 if (baseMenu != null) {
                     baseMenu.openMenu(player);
                 } else {
-                    Message msg;
                     msg = new Message(32);
                     msg.writer().writeShort(tempId);
                     msg.writer().writeUTF("Ta có thể giúp gì cho ngươi ?");
                     msg.writer().writeByte(1);
                     msg.writer().writeUTF("Từ chối");
                     player.sendMessage(msg);
-                    msg.cleanup();
                 }
             } catch (Exception e) {
                 Logger.logException(Npc.class, e);
+            } finally {
+                if (msg != null) {
+                    msg.cleanup();
+                }
             }
         }
     }
 
     public void npcChat(Player player, String text) {
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(124);
             msg.writer().writeShort(tempId);
             msg.writer().writeUTF(text);
             player.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             Logger.logException(Service.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     public void npcChat(Zone zone, String text) {
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(124);
             msg.writer().writeShort(tempId);
             msg.writer().writeUTF(text);
             Service.gI().sendMessAllPlayerInMap(zone, msg);
-            msg.cleanup();
         } catch (Exception e) {
             Logger.logException(Service.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     public void npcChat(String text) {
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(124);
             msg.writer().writeShort(tempId);
@@ -151,9 +166,12 @@ public abstract class Npc implements IAtionNpc {
             for (Zone zone : map.zones) {
                 Service.gI().sendMessAllPlayerInMap(zone, msg);
             }
-            msg.cleanup();
         } catch (Exception e) {
             Logger.logException(Service.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 

@@ -135,10 +135,15 @@ public class DrDrief extends Npc {
                                 clan = player.clan;
                                 if (clan != null) {
                                     if (clan.isLeader(player)) {
-                                        if (clan.canUpdateClan(player)) {
-                                            String tenvt = Functions.generateRandomCharacters(Util.nextInt(2, 4));
-                                            clan.name2 = tenvt;
-                                            clan.update();
+                                        String tenvt = null;
+                                        synchronized (clan) {
+                                            if (clan.canUpdateClan(player)) {
+                                                tenvt = Functions.generateRandomCharacters(Util.nextInt(2, 4));
+                                                clan.name2 = tenvt;
+                                                clan.update();
+                                            }
+                                        }
+                                        if (tenvt != null) {
                                             Service.gI().sendThongBao(player, "[" + tenvt + "] OK");
                                         }
                                     }

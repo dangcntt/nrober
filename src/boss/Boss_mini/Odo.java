@@ -166,7 +166,7 @@ public class Odo extends Boss {
 
     @Override
     public void reward(Player plKill) {
-        if (plKill == null || this.zone == null || this.zone.map == null) {
+        if (plKill == null || plKill.isBot || this.zone == null || this.zone.map == null) {
             return;
         }
         try {
@@ -188,9 +188,11 @@ public class Odo extends Boss {
             }
 
             BadgesTaskService.updateCountBagesTask(plKill, ConstTaskBadges.O_DO, 1);
-            int diem = 5;
-            plKill.event.addEventPoint(diem);
-            Service.gI().sendThongBao(plKill, "+5 Point");
+            if (plKill.event != null) {
+                int diem = 5;
+                plKill.event.addEventPoint(diem);
+                Service.gI().sendThongBao(plKill, "+5 Point");
+            }
 
         } catch (Exception e) {
             e.printStackTrace();
@@ -226,7 +228,7 @@ public class Odo extends Boss {
                 this.zone = this.lastZone;
             }
         }
-        if (this.zone != null) {
+        if (this.zone != null && this.zone.map != null && this.zone.map.zones != null && !this.zone.map.zones.isEmpty()) {
             try {
                 int zoneid = 0;
                 this.zone = this.zone.map.zones.get(zoneid);

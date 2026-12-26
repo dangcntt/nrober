@@ -44,7 +44,7 @@ public class TrungUyXanhLo extends Boss {
 
     @Override
     public void reward(Player plKill) {
-        if (plKill == null || this.zone == null) {
+        if (plKill == null || this.zone == null || this.zone.map == null) {
             return;
         }
         if (!plKill.isBot && plKill.event != null) {
@@ -148,7 +148,7 @@ public class TrungUyXanhLo extends Boss {
 
     @Override
     public void die(Player plKill) {
-        if (plKill != null) {
+        if (plKill != null && !plKill.isBot) {
             reward(plKill);
         }
         this.changeStatus(BossStatus.DIE);

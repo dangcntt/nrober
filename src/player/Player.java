@@ -371,7 +371,7 @@ public class Player implements Runnable {
     public boolean dynamicCombatAura = false;
     public boolean petAuraSync = false;
     public boolean combatSurgeActive = false;
-    public boolean auraPrefsDirty = false;
+    public volatile boolean auraPrefsDirty = false;
     public int activePetAuraId = -1;
     public long lastCombatAuraCheckMs = 0L;
     public List<BadgesTask> dataTaskBadges = new ArrayList<>();

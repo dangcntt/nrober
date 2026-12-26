@@ -110,13 +110,14 @@ public class Service {
             ds.writeByte(IdAnhSKill);
             ds.flush();
             Service.gI().sendMessAllPlayer(msg);
-            msg.cleanup();
         } catch (Exception e) {
+        } finally {
+            msg.cleanup();
         }
     }
 
     public void sendPetFollow(Player player, short smallId) {
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(31);
             msg.writer().writeInt((int) player.id);
@@ -135,14 +136,17 @@ public class Service {
                 msg.writer().writeShort(smallId == 15067 ? 65 : 75);
             }
             sendMessAllPlayerInMap(player, msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     public void sendBadgesPlayer(Player player, int sec, int idImg) {
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(24);
             msg.writer().writeByte(2);
@@ -152,6 +156,10 @@ public class Service {
             Service.gI().sendMessAllPlayerInMap(player, msg);
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -161,7 +169,7 @@ public class Service {
             sendPetFollow(player, smallId);
             return;
         }
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(31);
             msg.writer().writeInt((int) player.id);
@@ -180,9 +188,12 @@ public class Service {
                 msg.writer().writeShort(32);
             }
             sendMessAllPlayerInMap(player, msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -239,6 +250,7 @@ public class Service {
             return;
         }
         Message msg = null;
+        List<Player> loadedPlayers = new ArrayList<>();
         try {
             List<TOP> validTops = new ArrayList<>();
             List<Player> validPlayers = new ArrayList<>();
@@ -248,6 +260,7 @@ public class Service {
                 }
                 Player pl = beardev.loadById(top.getId_player());
                 if (pl != null) {
+                    loadedPlayers.add(pl);
                     validTops.add(top);
                     validPlayers.add(pl);
                 }
@@ -282,6 +295,12 @@ public class Service {
             if (msg != null) {
                 msg.cleanup();
             }
+            for (Player pl : loadedPlayers) {
+                try {
+                    pl.dispose();
+                } catch (Exception ignored) {
+                }
+            }
         }
     }
 
@@ -290,6 +309,7 @@ public class Service {
             return;
         }
         Message msg = null;
+        List<Player> loadedPlayers = new ArrayList<>();
         try {
             List<TOP> filteredTops = new ArrayList<>();
             List<Player> filteredPlayers = new ArrayList<>();
@@ -298,9 +318,12 @@ public class Service {
                     continue;
                 }
                 Player pl = beardev.loadById(top.getId_player());
-                if (pl != null && pl.gender == 0) {
-                    filteredTops.add(top);
-                    filteredPlayers.add(pl);
+                if (pl != null) {
+                    loadedPlayers.add(pl);
+                    if (pl.gender == 0) {
+                        filteredTops.add(top);
+                        filteredPlayers.add(pl);
+                    }
                 }
             }
 
@@ -329,6 +352,12 @@ public class Service {
         } finally {
             if (msg != null) {
                 msg.cleanup();
+            }
+            for (Player pl : loadedPlayers) {
+                try {
+                    pl.dispose();
+                } catch (Exception ignored) {
+                }
             }
         }
     }
@@ -338,6 +367,7 @@ public class Service {
             return;
         }
         Message msg = null;
+        List<Player> loadedPlayers = new ArrayList<>();
         try {
             List<TOP> filteredTops = new ArrayList<>();
             List<Player> filteredPlayers = new ArrayList<>();
@@ -346,9 +376,12 @@ public class Service {
                     continue;
                 }
                 Player pl = beardev.loadById(top.getId_player());
-                if (pl != null && pl.gender == 1) {
-                    filteredTops.add(top);
-                    filteredPlayers.add(pl);
+                if (pl != null) {
+                    loadedPlayers.add(pl);
+                    if (pl.gender == 1) {
+                        filteredTops.add(top);
+                        filteredPlayers.add(pl);
+                    }
                 }
             }
 
@@ -377,6 +410,12 @@ public class Service {
         } finally {
             if (msg != null) {
                 msg.cleanup();
+            }
+            for (Player pl : loadedPlayers) {
+                try {
+                    pl.dispose();
+                } catch (Exception ignored) {
+                }
             }
         }
     }
@@ -386,6 +425,7 @@ public class Service {
             return;
         }
         Message msg = null;
+        List<Player> loadedPlayers = new ArrayList<>();
         try {
             List<TOP> filteredTops = new ArrayList<>();
             List<Player> filteredPlayers = new ArrayList<>();
@@ -394,9 +434,12 @@ public class Service {
                     continue;
                 }
                 Player pl = beardev.loadById(top.getId_player());
-                if (pl != null && pl.gender == 2) {
-                    filteredTops.add(top);
-                    filteredPlayers.add(pl);
+                if (pl != null) {
+                    loadedPlayers.add(pl);
+                    if (pl.gender == 2) {
+                        filteredTops.add(top);
+                        filteredPlayers.add(pl);
+                    }
                 }
             }
 
@@ -425,6 +468,12 @@ public class Service {
         } finally {
             if (msg != null) {
                 msg.cleanup();
+            }
+            for (Player pl : loadedPlayers) {
+                try {
+                    pl.dispose();
+                } catch (Exception ignored) {
+                }
             }
         }
     }
@@ -521,16 +570,17 @@ public class Service {
 
     private List<Player> loadMyClanTop(String column, int idLeader, boolean isKhiGas) {
         List<Player> list = new ArrayList<>();
-        if (idLeader <= 0) {
+        if (idLeader <= 0 || (!"thanhTichKhiGas".equals(column) && !"thanhTichCDRD".equals(column))) {
             return list;
         }
+        String safeColumn = "thanhTichKhiGas".equals(column) ? "thanhTichKhiGas" : "thanhTichCDRD";
         String sql = "SELECT id, name, head, gender, data_point, items_body, "
-                + "SUBSTRING_INDEX(SUBSTRING_INDEX(" + column + ", ',', 1), '[', -1) AS so1, "
-                + "CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(" + column + ", ',', 2), ',', -1) AS SIGNED) AS so2, "
-                + "CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(" + column + ", ',', 3), ',', -1) AS SIGNED) AS so3, "
-                + "CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(" + column + ", ',', 4), ',', -1) AS SIGNED) AS so4 "
+                + "SUBSTRING_INDEX(SUBSTRING_INDEX(" + safeColumn + ", ',', 1), '[', -1) AS so1, "
+                + "CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(" + safeColumn + ", ',', 2), ',', -1) AS SIGNED) AS so2, "
+                + "CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(" + safeColumn + ", ',', 3), ',', -1) AS SIGNED) AS so3, "
+                + "CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(" + safeColumn + ", ',', 4), ',', -1) AS SIGNED) AS so4 "
                 + "FROM player "
-                + "WHERE CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(SUBSTRING_INDEX(" + column + ", ',', 2), ',', -1), ']', 1) AS SIGNED) > 0 "
+                + "WHERE CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(SUBSTRING_INDEX(" + safeColumn + ", ',', 2), ',', -1), ']', 1) AS SIGNED) > 0 "
                 + "AND id = ? "
                 + "ORDER BY so2 DESC, so1 ASC LIMIT 100";
         try (Connection con = LocalManager.getConnection();
@@ -734,9 +784,10 @@ public class Service {
                 msg.writer().writeUTF("Bang chủ " + pl.name + "\n[" + Util.convertMilliseconds(pl.timeKhiGasDone) + "]");
             }
             player.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            msg.cleanup();
         }
     }
 
@@ -763,9 +814,10 @@ public class Service {
                 msg.writer().writeUTF("Bang chủ " + pl.name + "\n[" + Util.convertMilliseconds(pl.timeCDRDDone) + "]");
             }
             player.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            msg.cleanup();
         }
     }
 
@@ -810,7 +862,8 @@ public class Service {
                 }
                 for (int i = 0; i < players.size(); i++) {
                     Player pl = players.get(i);
-                    if (pl != null && (player instanceof NonInteractiveNPC || ((TrainingBoss) player).playerAtt.equals(pl))) {
+                    if (pl != null && (player instanceof NonInteractiveNPC
+                            || (((TrainingBoss) player).playerAtt != null && ((TrainingBoss) player).playerAtt.equals(pl)))) {
                         pl.sendMessage(msg);
                     }
                 }
@@ -847,7 +900,8 @@ public class Service {
                 }
                 for (int i = 0; i < players.size(); i++) {
                     Player pl = players.get(i);
-                    if (pl != null && !pl.equals(player) && (player instanceof NonInteractiveNPC || ((TrainingBoss) player).playerAtt.equals(pl))) {
+                    if (pl != null && !pl.equals(player) && (player instanceof NonInteractiveNPC
+                            || (((TrainingBoss) player).playerAtt != null && ((TrainingBoss) player).playerAtt.equals(pl)))) {
                         pl.sendMessage(msg);
                     }
                 }
@@ -961,28 +1015,36 @@ public class Service {
     }
 
     public boolean isMessageContainsThang(String text) {
-        return text.toLowerCase().contains("thang");
+        return text != null && text.toLowerCase().contains("thang");
     }
 
     public void chat(Player player, String text) {
+        if (player == null || text == null) {
+            return;
+        }
         if (text.equals("part")) {
-            Manager.loadPart();
-            DataGame.updateData(player.getSession());
+            if (player.isAdmin()) {
+                Manager.loadPart();
+                DataGame.updateData(player.getSession());
+            }
             return;
         }
         if (isMessageContainsThang(text)) {
 
             player.setLastChatMessage(text);
         } else {
-            Message msg;
+            Message msg = null;
             try {
                 msg = new Message(44);
                 msg.writer().writeInt((int) player.id);
                 msg.writer().writeUTF(text);
                 sendMessAllPlayerInMap(player, msg);
-                msg.cleanup();
             } catch (Exception e) {
                 Logger.logException(Service.class, e);
+            } finally {
+                if (msg != null) {
+                    msg.cleanup();
+                }
             }
         }
     }
@@ -2328,11 +2390,11 @@ public class Service {
     }
 
     public void mabaove(Player player, int mbv) {
-        if (Integer.toString(mbv).length() != 6) {
+        if (mbv < 100000 || mbv > 999999) {
             Service.gI().sendThongBaoOK(player, "Mã bảo vệ phải có độ dài là 6 số.");
         } else if (player.mbv == 0) {
             player.idMark.setMbv(mbv);
-            NpcService.gI().createMenuConMeo(player, ConstNpc.MA_BAO_VE, -1, "Bạn chưa từng kích hoạt chức năng mã bảo vệ để kích hoạt bạn cần có 30K vàng, mật khẩu của bạn là: " + mbv, "Đồng ý", "Từ chối");
+            NpcService.gI().createMenuConMeo(player, ConstNpc.MA_BAO_VE, -1, "Bạn chưa từng kích hoạt chức năng mã bảo vệ để kích hoạt bạn cần có 500K vàng, mật khẩu của bạn là: " + mbv, "Đồng ý", "Từ chối");
         } else if (player.mbv != mbv) {
             Service.gI().sendThongBao(player, "Mật khẩu không đúng. Vui lòng kiểm tra lại");
         } else {
@@ -2359,9 +2421,12 @@ public class Service {
             msg.writer().writeShort(loopCount);
             msg.writer().writeByte(0);
             plReceive.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -2376,8 +2441,9 @@ public class Service {
         if (pl == null || pl.zone == null) {
             return;
         }
+        Message msg = null;
         try {
-            Message msg = new Message(-128);
+            msg = new Message(-128);
             msg.writer().writeByte(0);
             msg.writer().writeInt((int) pl.id);
             msg.writer().writeShort(idEff);
@@ -2386,9 +2452,12 @@ public class Service {
             msg.writer().writeShort(loopCount);
             msg.writer().writeByte(0);
             sendMessAllPlayerInMap(pl.zone, msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -2409,12 +2478,13 @@ public class Service {
 
         int[] effIds = {headEffId, bodyEffId, legEffId};
 
-        try {
-            for (int i = 0; i < effIds.length; i++) {
-                if (effIds[i] == -1) {
-                    continue;
-                }
-                Message msg = new Message(-128);
+        for (int i = 0; i < effIds.length; i++) {
+            if (effIds[i] == -1) {
+                continue;
+            }
+            Message msg = null;
+            try {
+                msg = new Message(-128);
                 msg.writer().writeByte(0); // type effect
                 msg.writer().writeInt((int) pl.id); // player id
                 msg.writer().writeShort(effIds[i]); // id eff
@@ -2423,10 +2493,13 @@ public class Service {
                 msg.writer().writeShort(0); // loopCount
                 msg.writer().writeByte(0); // reserved
                 Service.gI().sendMessAllPlayerInMap(pl.zone, msg);
-                msg.cleanup();
+            } catch (Exception e) {
+                e.printStackTrace();
+            } finally {
+                if (msg != null) {
+                    msg.cleanup();
+                }
             }
-        } catch (Exception e) {
-            e.printStackTrace();
         }
     }
 
@@ -2440,9 +2513,12 @@ public class Service {
             msg.writer().writeByte(2);
             msg.writer().writeInt((int) pl.id);
             sendMessAllPlayerInMap(pl.zone, msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -2457,9 +2533,12 @@ public class Service {
             msg.writer().writeInt((int) pl.id);
             msg.writer().writeShort(idEff);
             sendMessAllPlayerInMap(pl.zone, msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -3158,16 +3237,22 @@ public class Service {
     }
 
     public void sendEffMabuEat(Player player, Player plTarget) {
-        Message msg;
+        if (player == null || plTarget == null) {
+            return;
+        }
+        Message msg = null;
         try {
             msg = new Message(52);
             msg.writer().writeByte(2);
             msg.writer().writeInt((int) player.id);
             msg.writer().writeInt((int) plTarget.id);
             sendMessAllPlayerInMap(player, msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -3223,28 +3308,45 @@ public class Service {
     }
 
     public void sendMabuAttackSkill(Player player) {
-        Message msg;
+        if (player == null || player.zone == null || player.nPoint == null) {
+            return;
+        }
+        Message msg = null;
         try {
             int skillId[] = {0, 1, 3};
             int skill = skillId[Util.nextInt(3)];
             if (Util.isTrue(1, 10)) {
                 skill = 2;
             }
+            List<Player> notBosses = new ArrayList<>();
+            List<Player> zonePlayers = player.zone.getNotBosses();
+            if (zonePlayers != null) {
+                for (Player plM : zonePlayers) {
+                    if (plM != null && plM.nPoint != null) {
+                        notBosses.add(plM);
+                    }
+                }
+            }
             msg = new Message(51);
             msg.writer().writeInt((int) player.id); // charid
             msg.writer().writeByte(skill); // skill id 0 1 2 3
             msg.writer().writeShort(player.location.x); // x
             msg.writer().writeShort(player.location.y); // y
-            msg.writer().writeByte(player.zone.getNotBosses().size()); // số player
-            for (Player plM : player.zone.getNotBosses()) {
+            msg.writer().writeByte(notBosses.size()); // số player
+            for (Player plM : notBosses) {
                 msg.writer().writeInt((int) plM.id);
-                int damage = plM.injured(player, player.nPoint.dame + plM.nPoint.hp / 10, true, false);
+                long rawDmg = (long) player.nPoint.dame + (long) plM.nPoint.hp / 10L;
+                int clampedDmg = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, rawDmg));
+                int damage = plM.injured(player, clampedDmg, true, false);
                 msg.writer().writeInt(damage);
             }
             sendMessAllPlayerInMap(player, msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -3256,13 +3358,17 @@ public class Service {
     }
 
     public void sendMessageServer(String data) {
-        Message msg;
+        Message msg = null;
         try {
             msg = messageReadOpt((byte) 4);
             msg.writer().writeUTF(data);
             sendMessAllPlayer(msg);
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -3364,7 +3470,7 @@ public class Service {
             msg.writer().writeShort(plBody);
             msg.writer().writeShort(plLeg);
             int flagbag = pl.getFlagBag();
-            if (pl.isPl() && plR.getSession().version >= 220) {
+            if (pl.isPl() && plR != null && plR.getSession() != null && plR.getSession().version >= 220) {
                 switch (flagbag) {
                     case 83 ->
                         flagbag = 205;
@@ -3531,23 +3637,19 @@ public class Service {
     }
 
     public void updatePlayerTotalDamage(Player pl) {
-        java.sql.PreparedStatement ps = null;
-        try (java.sql.Connection con = LocalManager.getConnection();) {
-            ps = con.prepareStatement("update player SET total_damage_maydam = ? WHERE id = ?");
+        try (java.sql.Connection con = LocalManager.getConnection();
+                java.sql.PreparedStatement ps = con.prepareStatement("update player SET total_damage_maydam = ? WHERE id = ?")) {
             ps.setLong(1, pl.total_damage_maydam);
             ps.setLong(2, pl.id);
-
             ps.executeUpdate();
-
         } catch (Exception e) {
             Logger.logException(PlayerDAO.class, e, "Lỗi update Total dame");
         }
     }
 
     public void updatePlayerPointMayDam(Player pl) {
-        java.sql.PreparedStatement ps = null;
-        try (java.sql.Connection con = LocalManager.getConnection()) {
-            ps = con.prepareStatement("UPDATE player SET point_maydam = ? WHERE id = ?");
+        try (java.sql.Connection con = LocalManager.getConnection();
+                java.sql.PreparedStatement ps = con.prepareStatement("UPDATE player SET point_maydam = ? WHERE id = ?")) {
             ps.setInt(1, pl.point_maydam);
             ps.setLong(2, pl.id);
             ps.executeUpdate();
@@ -3563,8 +3665,9 @@ public class Service {
     }
 
     public static void sendIcon(MySession session, int id) {
+        Message msg = null;
         try {
-            Message msg = new Message(-122);
+            msg = new Message(-122);
             msg.writer().writeInt(id);
             if (id == 5427) {
                 msg.writer().writeInt(0);
@@ -3572,9 +3675,12 @@ public class Service {
                 msg.writer().writeInt(0);
             }
             session.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             Logger.logException(DataGame.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -3686,40 +3792,22 @@ public class Service {
         if (player == null || player.session == null) {
             return;
         }
-
-        Message msg = null;
-        try {
-            msg = messageSubCommand((byte) 7);
-            msg.writer().writeInt((int) player.id);
-            msg.writer().writeInt(player.clan != null ? player.clan.id : -1);
-            msg.writer().writeByte(player.typePk);
-            msg.writer().writeByte(player.gender);
-            msg.writer().writeShort(player.getHead());
-            msg.writer().writeUTF(player.name);
-            msg.writer().writeInt(player.nPoint.hp);
-            msg.writer().writeInt(player.nPoint.hpMax);
-            msg.writer().writeShort(player.getBody());
-            msg.writer().writeShort(player.getLeg());
-            msg.writer().writeByte(player.getFlagBag());
-            msg.writer().writeByte(-1);
-            msg.writer().writeShort(player.location.x);
-            msg.writer().writeShort(player.location.y);
-            msg.writer().writeShort(0);
-            msg.writer().writeShort(0);
-            msg.writer().writeByte(0);
-            sendMessAllPlayer(msg);
-        } catch (Exception e) {
-            Logger.logException(Service.class, e);
-        } finally {
-            if (msg != null) {
-                msg.cleanup();
+        // Aligned with playerInfoUpdate (cmd -30 sub 7) wire format.
+        List<Player> players = Client.gI().getPlayers();
+        if (players == null) {
+            return;
+        }
+        for (Player plR : new ArrayList<>(players)) {
+            if (plR != null && plR.getSession() != null) {
+                playerInfoUpdate(player, plR, player.name, player.getHead(), player.getBody(), player.getLeg());
             }
         }
     }
 
     public void loadMob(Player p, GauTuongCuop gauTuong) {
+        Message msg = null;
         try {
-            Message msg = new Message(-13);
+            msg = new Message(-13);
             msg.writer().writeByte(5);
             msg.writer().writeByte(1);
             msg.writer().writeShort(gauTuong.id);
@@ -3734,9 +3822,12 @@ public class Service {
             msg.writer().writeBoolean(true);
             msg.writer().writeByte(gauTuong.type);
             p.session.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 

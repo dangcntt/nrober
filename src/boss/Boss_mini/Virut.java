@@ -44,7 +44,11 @@ public class Virut extends Boss {
 
     @Override
     public void die(Player plKill) {
-        this.reward(plKill);
+        if (plKill != null && !plKill.isBot) {
+            this.reward(plKill);
+        }
+        this.checkGlobalEffects();
+        this.globalEffectTimers.clear();
         this.changeStatus(BossStatus.DIE);
     }
 
@@ -61,12 +65,10 @@ public class Virut extends Boss {
         globalEffectTimers.forEach((playerId, effectEndTime) -> {
             if (currentTime >= effectEndTime) {
                 Player player = Client.gI().getPlayer(playerId);
-                if (player != null) {
-                    if (!player.isDie()) {
-                        // Kiểm tra xác suất 30% để player bị chết
-                        if (Util.isTrue(80, 100)) {
-                            player.injured(null, player.nPoint.hp, true, false);
-                        }
+                if (player != null && !player.isDie() && player.nPoint != null) {
+                    // Kiểm tra xác suất 30% để player bị chết
+                    if (Util.isTrue(80, 100)) {
+                        player.injured(null, player.nPoint.hp, true, false);
                     }
                 }
                 globalEffectTimers.remove(playerId);
@@ -76,6 +78,9 @@ public class Virut extends Boss {
 
     private void updateOdo() {
         try {
+            if (this.zone == null) {
+                return;
+            }
             if (Util.isTrue(30, 100)) {
                 List<Player> playersMap = this.zone.getNotBosses();
                 for (Player pl : playersMap) {
@@ -120,7 +125,7 @@ public class Virut extends Boss {
 
     @Override
     public void reward(Player plKill) {
-        if (plKill == null || this.zone == null || this.zone.map == null) {
+        if (plKill == null || plKill.isBot || this.zone == null || this.zone.map == null) {
             return;
         }
         int[] itemIds = {1591, 1594};
@@ -137,9 +142,11 @@ public class Virut extends Boss {
             Service.gI().dropItemMap(this.zone, itemDrop);
         }
 
-        int diem = 5;
-        plKill.event.addEventPoint(diem);
-        Service.gI().sendThongBao(plKill, "+5 Point sự kiện từ Virut");
+        if (plKill.event != null) {
+            int diem = 5;
+            plKill.event.addEventPoint(diem);
+            Service.gI().sendThongBao(plKill, "+5 Point sự kiện từ Virut");
+        }
     }
 
     @Override
@@ -162,7 +169,7 @@ public class Virut extends Boss {
                 this.zone = this.lastZone;
             }
         }
-        if (this.zone != null) {
+        if (this.zone != null && this.zone.map != null && this.zone.map.zones != null && !this.zone.map.zones.isEmpty()) {
             try {
                 int zoneid = 0;
                 this.zone = this.zone.map.zones.get(zoneid);
@@ -179,6 +186,8 @@ public class Virut extends Boss {
 
     @Override
     public void leaveMap() {
+        this.checkGlobalEffects();
+        this.globalEffectTimers.clear();
         ChangeMapService.gI().exitMap(this);
         this.lastZone = null;
         this.lastTimeRest = System.currentTimeMillis();
@@ -191,9 +200,9 @@ public class Virut extends Boss {
             this.changeToTypePK();
         }
         this.attack();
+        this.checkGlobalEffects();
         if (Util.canDoWithTime(st, 900000)) {
             this.changeStatus(BossStatus.LEAVE_MAP);
-            this.checkGlobalEffects();
         }
     }
 

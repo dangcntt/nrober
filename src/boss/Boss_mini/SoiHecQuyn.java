@@ -51,7 +51,7 @@ public class SoiHecQuyn extends Boss {
             }
         }
 
-        if (this.zone != null) {
+        if (this.zone != null && this.zone.map != null && this.zone.map.zones != null && !this.zone.map.zones.isEmpty()) {
             try {
                 List<Zone> availableZones = new ArrayList<>();
 
@@ -177,6 +177,9 @@ public class SoiHecQuyn extends Boss {
 
     @Override
     public void reward(Player plKill) {
+        if (plKill == null || plKill.isBot || this.zone == null || this.zone.map == null) {
+            return;
+        }
         try {
             int[] itemDropIds = {1591, 1594};
             for (int itemId : itemDropIds) {
@@ -187,9 +190,11 @@ public class SoiHecQuyn extends Boss {
                 Service.gI().dropItemMap(this.zone, itemMap);
             }
             BadgesTaskService.updateCountBagesTask(plKill, ConstTaskBadges.KE_THAO_TUNG_SOI, 1);
-            int diem = 5;
-            plKill.event.addEventPoint(diem);
-            Service.gI().sendThongBao(plKill, "+5 Point");
+            if (plKill.event != null) {
+                int diem = 5;
+                plKill.event.addEventPoint(diem);
+                Service.gI().sendThongBao(plKill, "+5 Point");
+            }
 
         } catch (Exception e) {
             e.printStackTrace();

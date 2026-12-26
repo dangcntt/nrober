@@ -46,7 +46,7 @@ public class Broly extends Boss {
     @Override
     public void active() {
         super.active();
-        if (this.nPoint.hpMax == 1_500_000) {
+        if (this.nPoint.hpMax >= 1_500_000) {
             this.leaveMap();
         }
     }
@@ -72,7 +72,7 @@ public class Broly extends Boss {
                 this.zone = this.lastZone;
             }
         }
-        if (this.zone != null) {
+        if (this.zone != null && this.zone.map != null && this.zone.map.zones != null && this.zone.map.zones.size() > 2) {
             try {
 
                 int zoneid = Util.nextInt(2, this.zone.map.zones.size() - 1);
@@ -85,7 +85,9 @@ public class Broly extends Boss {
                     this.zone = this.zone.map.zones.get(zoneid);
                 } else {
                     if (this.id == BossID.BROLY) {
-                        this.changeStatus(BossStatus.DIE);
+                        this.lastZone = null;
+                        this.lastTimeRest = System.currentTimeMillis();
+                        this.changeStatus(BossStatus.REST);
                         return;
                     }
                     this.zone = this.zone.map.zones.get(Util.nextInt(2, this.zone.map.zones.size() - 1));

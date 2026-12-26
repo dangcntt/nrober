@@ -801,7 +801,10 @@ public class NPoint {
 
     private void setThoBulma() {
         this.isThoBulma = (this.player.inventory != null && this.player.inventory.itemsBody != null
-                && this.player.inventory.itemsBody.size() >= 5 && this.player.inventory.itemsBody.get(5).isNotNullItem()
+                && this.player.inventory.itemsBody.size() > 5
+                && this.player.inventory.itemsBody.get(5) != null
+                && this.player.inventory.itemsBody.get(5).isNotNullItem()
+                && this.player.inventory.itemsBody.get(5).template != null
                 && this.player.inventory.itemsBody.get(5).template.id == 584);
     }
 
@@ -812,8 +815,8 @@ public class NPoint {
     }
 
     private void setHpHoi() {
-        this.hpHoi = this.hpMax / 100;
-        this.hpHoi += this.hpHoiAdd;
+        long hpHoiLong = (long) this.hpMax / 100L;
+        hpHoiLong += this.hpHoiAdd;
 
         if (this.tlHpHoi > 100) {
             this.tlHpHoi = 100;
@@ -821,7 +824,7 @@ public class NPoint {
             this.tlHpHoi = 0;
         }
 
-        this.hpHoi += ((long) this.hpMax * this.tlHpHoi / 100);
+        hpHoiLong += ((long) this.hpMax * this.tlHpHoi / 100L);
 
         if (this.tlHpHoiBanThanVaDongDoi > 100) {
             this.tlHpHoiBanThanVaDongDoi = 100;
@@ -829,12 +832,13 @@ public class NPoint {
             this.tlHpHoiBanThanVaDongDoi = 0;
         }
 
-        this.hpHoi += ((long) this.hpMax * this.tlHpHoiBanThanVaDongDoi / 100);
+        hpHoiLong += ((long) this.hpMax * this.tlHpHoiBanThanVaDongDoi / 100L);
+        this.hpHoi = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, hpHoiLong));
     }
 
     private void setMpHoi() {
-        this.mpHoi = this.mpMax / 100;
-        this.mpHoi += this.mpHoiAdd;
+        long mpHoiLong = (long) this.mpMax / 100L;
+        mpHoiLong += this.mpHoiAdd;
 
         if (this.tlMpHoi > 100) {
             this.tlMpHoi = 100;
@@ -842,7 +846,7 @@ public class NPoint {
             this.tlMpHoi = 0;
         }
 
-        this.mpHoi += ((long) this.mpMax * this.tlMpHoi / 100);
+        mpHoiLong += ((long) this.mpMax * this.tlMpHoi / 100L);
 
         if (this.tlMpHoiBanThanVaDongDoi > 100) {
             this.tlMpHoiBanThanVaDongDoi = 100;
@@ -850,11 +854,12 @@ public class NPoint {
             this.tlMpHoiBanThanVaDongDoi = 0;
         }
 
-        this.mpHoi += (((long) this.mpMax * this.tlMpHoiBanThanVaDongDoi) / 100);
+        mpHoiLong += (((long) this.mpMax * this.tlMpHoiBanThanVaDongDoi) / 100L);
+        this.mpHoi = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, mpHoiLong));
     }
 
     private void setHpMax() {
-        long hpMax = this.hpg + this.hpAdd;
+        long hpMax = (long) this.hpg + this.hpAdd;
 
         if (this.tlHp != null) {
             for (Integer tl : new ArrayList<>(this.tlHp)) {
@@ -937,7 +942,8 @@ public class NPoint {
         }
 
         // Xử lý +hp đệ
-        if (this.player.fusion.typeFusion != ConstPlayer.NON_FUSION) {
+        if (this.player.fusion.typeFusion != ConstPlayer.NON_FUSION
+                && this.player.pet != null && this.player.pet.nPoint != null) {
             hpMax += this.player.pet.nPoint.hpMax;
         }
 
@@ -1013,6 +1019,8 @@ public class NPoint {
 
         if (hpMax > 2_147_483_647) {
             hpMax = 2_147_483_647;
+        } else if (hpMax < 0) {
+            hpMax = 0;
         }
 
         this.hpMax = (int) hpMax;
@@ -1024,7 +1032,7 @@ public class NPoint {
 
     private void setMpMax() {
         // Tính toán giới hạn mpMax
-        long mpMax = this.mpg + this.mpAdd;
+        long mpMax = (long) this.mpg + this.mpAdd;
 
         if (this.tlMp != null) {
             for (Integer tl : new ArrayList<>(this.tlMp)) {
@@ -1087,8 +1095,8 @@ public class NPoint {
         }
 
         // Xử lý hợp thể
-        if (this.player.fusion.typeFusion
-                != 0) {
+        if (this.player.fusion.typeFusion != 0
+                && this.player.pet != null && this.player.pet.nPoint != null) {
             mpMax += this.player.pet.nPoint.mpMax;
         }
 
@@ -1133,9 +1141,10 @@ public class NPoint {
             }
         }
 
-        if (mpMax
-                > 2_147_483_647) {
+        if (mpMax > 2_147_483_647) {
             mpMax = 2_147_483_647;
+        } else if (mpMax < 0) {
+            mpMax = 0;
         }
 
         this.mpMax = (int) mpMax;
@@ -1170,7 +1179,7 @@ public class NPoint {
     }
 
     private void setDame() {
-        long dame = this.dameg + this.dameAdd;
+        long dame = (long) this.dameg + this.dameAdd;
 
         if (this.tlDame != null) {
             for (Integer tl : new ArrayList<>(this.tlDame)) {
@@ -1281,7 +1290,8 @@ public class NPoint {
         }
 
         // Xử lý hợp thể
-        if (this.player.fusion.typeFusion != 0) {
+        if (this.player.fusion.typeFusion != 0
+                && this.player.pet != null && this.player.pet.nPoint != null) {
             dame += this.player.pet.nPoint.dame;
         }
 
@@ -1349,6 +1359,8 @@ public class NPoint {
 
         if (dame > 2_147_483_647) {
             dame = 2_147_483_647;
+        } else if (dame < 0) {
+            dame = 0;
         }
 
         this.dame = (int) dame;
@@ -1652,10 +1664,15 @@ public class NPoint {
             dameAttack += (dameAttack * tiLeDame / 100L);
         }
         if (isAttackMob) {
-            for (Integer tl : this.tlDameAttMob) {
-                dameAttack += (dameAttack * tl / 100);
+            if (this.tlDameAttMob != null) {
+                for (Integer tl : new ArrayList<>(this.tlDameAttMob)) {
+                    if (tl != null) {
+                        dameAttack += (dameAttack * tl / 100L);
+                    }
+                }
             }
-            if (this.player.isPet && ((Pet) this.player).master.charms.tdDeTu > System.currentTimeMillis()) {
+            if (this.player.isPet && ((Pet) this.player).master != null && ((Pet) this.player).master.charms != null
+                    && ((Pet) this.player).master.charms.tdDeTu > System.currentTimeMillis()) {
                 dameAttack *= 2;
             }
         }
@@ -1687,9 +1704,10 @@ public class NPoint {
             player.effectSkin.lastTimeXChuong = System.currentTimeMillis();
         }
 
-        if (dameAttack
-                > 2_147_483_647) {
+        if (dameAttack > 2_147_483_647) {
             dameAttack = 2_147_483_647;
+        } else if (dameAttack < 0) {
+            dameAttack = 0;
         }
         return (int) dameAttack;
     }
@@ -1726,52 +1744,47 @@ public class NPoint {
     }
 
     public void subMP(long sub) {
-        this.mp -= sub;
-        if (this.mp <= 0) {
-            this.mp = 0;
-        }
-
-        if (this.mp > 2_147_483_647) {
-            this.mp = 2_147_483_647;
-        }
+        long next = (long) this.mp - sub;
+        this.mp = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, next));
     }
 
     public long calSucManhTiemNang(long tiemNang) {
         if (power < getPowerLimit()) {
             if (this.tlTNSM != null) {
-                for (Integer tl : this.tlTNSM) {
+                for (Integer tl : new ArrayList<>(this.tlTNSM)) {
                     if (tl != null) {
-                        tiemNang += ((long) tiemNang * tl / 100);
+                        tiemNang += (tiemNang * tl / 100L);
                     }
                 }
             }
             long tn = tiemNang;
-            if (this.player.charms.tdTriTue > System.currentTimeMillis()) {
-                tiemNang += tn;
-            }
-            if (this.player.charms.tdTriTue3 > System.currentTimeMillis()) {
-                tiemNang += tn * 3;
-            }
-            if (this.player.charms.tdTriTue4 > System.currentTimeMillis()) {
-                tiemNang += tn * 4;
-            }
-            if (this.player.charms.tdTriTue4 > System.currentTimeMillis()) {
-                tiemNang += tn * 4;
+            if (this.player.charms != null) {
+                if (this.player.charms.tdTriTue > System.currentTimeMillis()) {
+                    tiemNang += tn;
+                }
+                if (this.player.charms.tdTriTue3 > System.currentTimeMillis()) {
+                    tiemNang += tn * 3;
+                }
+                if (this.player.charms.tdTriTue4 > System.currentTimeMillis()) {
+                    tiemNang += tn * 4;
+                }
             }
             if (this.player.timevip > System.currentTimeMillis()) {
                 tiemNang += tn * 3;
             }
-            if (this.player.effectSkill.isChibi && this.player.typeChibi == 2) {
+            if (this.player.effectSkill != null && this.player.effectSkill.isChibi && this.player.typeChibi == 2) {
                 tiemNang += tn * 2;
             }
             if (this.player.getSession() != null && this.player.getSession().vip > 0 || this.player.isPet
-                    && ((Pet) this.player).master.getSession() != null && ((Pet) this.player).master.getSession().vip > 0) {
+                    && ((Pet) this.player).master != null && ((Pet) this.player).master.getSession() != null
+                    && ((Pet) this.player).master.getSession().vip > 0) {
                 tiemNang += tn * 3;
             }
             if (this.player.itemTime != null && this.player.itemTime.isUseDK) {
                 tiemNang += tn * 2;
             }
-            if (player.zone.map.mapId >= 135 && player.zone.map.mapId <= 138) {
+            boolean hasZoneMap = this.player.zone != null && this.player.zone.map != null;
+            if (hasZoneMap && player.zone.map.mapId >= 135 && player.zone.map.mapId <= 138) {
                 if (this.player.itemTime != null && this.player.itemTime.isUseKhoBauX2) {
                     tiemNang += tn * 2;
                 }
@@ -1780,26 +1793,26 @@ public class NPoint {
                 tiemNang += tn / 5;
             }
             if (this.intrinsic != null && this.intrinsic.id == 24) {
-                tiemNang += ((long) tiemNang * this.intrinsic.param1 / 100);
+                tiemNang += (tiemNang * this.intrinsic.param1 / 100L);
             }
             if (this.power >= 60_000_000_000L) {
-                tiemNang -= ((long) tiemNang * 80 / 100);
+                tiemNang -= (tiemNang * 80L / 100L);
             }
-            if (this.player.isPet) {
-                if (((Pet) this.player).master.itemTime.isUseBuaSanta) {
+            if (this.player.isPet && ((Pet) this.player).master != null) {
+                if (((Pet) this.player).master.itemTime != null && ((Pet) this.player).master.itemTime.isUseBuaSanta) {
                     tiemNang += tn * 2;
                 }
                 if (((Pet) this.player).master.nPoint != null && ((Pet) this.player).master.nPoint.tlTNSMPet > 0) {
-                    tiemNang += (long) tn * ((Pet) this.player).master.nPoint.tlTNSMPet / 100;
+                    tiemNang += tn * ((Pet) this.player).master.nPoint.tlTNSMPet / 100L;
                 }
             }
-            if (MapService.gI().isMapNguHanhSon(this.player.zone.map.mapId)) {
+            if (hasZoneMap && MapService.gI().isMapNguHanhSon(this.player.zone.map.mapId)) {
                 tiemNang *= 1;
             }
-            if (MapService.gI().AllMap(this.player.zone.map.mapId)) {
+            if (hasZoneMap && MapService.gI().AllMap(this.player.zone.map.mapId)) {
                 //  tiemNang *= 10; //x x3 tiềm năng toàn server
             }
-            if (MapService.gI().isMapBanDoKhoBau(this.player.zone.map.mapId)) {
+            if (hasZoneMap && MapService.gI().isMapBanDoKhoBau(this.player.zone.map.mapId)) {
                 tiemNang *= 1.5;
             }
             if (this.player.cFlag != 0) {
@@ -2251,29 +2264,33 @@ public class NPoint {
     public void update() {
         if (player != null && player.effectSkill != null) {
             if (player.effectSkill.isCharging && player.effectSkill.countCharging < 10) {
-                int tiLeHoiPhuc = SkillUtil.getPercentCharge(player.playerSkill.skillSelect.point);
-                if (player.effectSkill.isCharging && !player.isDie() && !player.effectSkill.isHaveEffectSkill()
-                        && (hp < hpMax || mp < mpMax)) {
-                    long hpRecovered = hpMax / 100 * tiLeHoiPhuc;
-                    long mpRecovered = mpMax / 100 * tiLeHoiPhuc;
-
-                    if (hp + hpRecovered > 2_147_483_647) {
-                        hpRecovered = 2_147_483_647 - hp;
-                    }
-                    if (mp + mpRecovered > 2_147_483_647) {
-                        mpRecovered = 2_147_483_647 - mp;
-                    }
-
-                    PlayerService.gI().hoiPhuc(player, hpRecovered, mpRecovered);
-
-                    if (player.effectSkill.countCharging % 3 == 0) {
-                        Service.gI().chat(player, "Phục hồi năng lượng " + getCurrPercentHP() + "%");
-                    }
+                if (player.playerSkill == null || player.playerSkill.skillSelect == null) {
+                    EffectSkillService.gI().stopCharge(player);
                 } else {
-                    EffectSkillService.gI().stopCharge(player);
-                }
-                if (++player.effectSkill.countCharging >= 10) {
-                    EffectSkillService.gI().stopCharge(player);
+                    int tiLeHoiPhuc = SkillUtil.getPercentCharge(player.playerSkill.skillSelect.point);
+                    if (player.effectSkill.isCharging && !player.isDie() && !player.effectSkill.isHaveEffectSkill()
+                            && (hp < hpMax || mp < mpMax)) {
+                        long hpRecovered = (long) hpMax * tiLeHoiPhuc / 100L;
+                        long mpRecovered = (long) mpMax * tiLeHoiPhuc / 100L;
+
+                        if ((long) hp + hpRecovered > 2_147_483_647L) {
+                            hpRecovered = 2_147_483_647L - hp;
+                        }
+                        if ((long) mp + mpRecovered > 2_147_483_647L) {
+                            mpRecovered = 2_147_483_647L - mp;
+                        }
+
+                        PlayerService.gI().hoiPhuc(player, hpRecovered, mpRecovered);
+
+                        if (player.effectSkill.countCharging % 3 == 0) {
+                            Service.gI().chat(player, "Phục hồi năng lượng " + getCurrPercentHP() + "%");
+                        }
+                    } else {
+                        EffectSkillService.gI().stopCharge(player);
+                    }
+                    if (++player.effectSkill.countCharging >= 10) {
+                        EffectSkillService.gI().stopCharge(player);
+                    }
                 }
             }
 

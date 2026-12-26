@@ -84,6 +84,9 @@ public class LuckyRound {
     }
 
     public void readOpenBall(Player player, Message msg) {
+        if (player == null || player.idMark == null || msg == null) {
+            return;
+        }
         try {
             msg.reader().readByte();
             byte count = msg.reader().readByte();
@@ -209,12 +212,21 @@ public class LuckyRound {
     }
 
     private void sendReward(Player player, List<Item> items) {
+        if (player == null || items == null) {
+            return;
+        }
+        List<Item> validItems = new ArrayList<>();
+        for (Item item : items) {
+            if (item != null && item.template != null) {
+                validItems.add(item);
+            }
+        }
         Message msg = null;
         try {
             msg = new Message(-127);
             msg.writer().writeByte(1);
-            msg.writer().writeByte(items.size());
-            for (Item item : items) {
+            msg.writer().writeByte(validItems.size());
+            for (Item item : validItems) {
                 msg.writer().writeShort(item.template.iconID);
             }
             player.sendMessage(msg);

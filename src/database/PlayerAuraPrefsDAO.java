@@ -22,6 +22,7 @@ public final class PlayerAuraPrefsDAO {
     private static final long SAVE_COOLDOWN_MS = 2_000L;
     private static final int MAX_COOLDOWN_ENTRIES = 4096;
 
+    private static final Object TABLE_LOCK = new Object();
     private static final AtomicBoolean tableReady = new AtomicBoolean(false);
     private static volatile long nextEnsureRetryMs = 0L;
     private static final ConcurrentHashMap<Long, Long> lastSaveMs = new ConcurrentHashMap<>();
@@ -76,7 +77,7 @@ public final class PlayerAuraPrefsDAO {
         return (id >= 295 && id <= 304) ? id : -1;
     }
 
-    private static synchronized void ensureTable(Connection con) {
+    private static void ensureTable(Connection con) {
         if (tableReady.get() || con == null) {
             return;
         }
@@ -84,13 +85,22 @@ public final class PlayerAuraPrefsDAO {
         if (now < nextEnsureRetryMs) {
             return;
         }
-        try (Statement st = con.createStatement()) {
-            st.executeUpdate(CREATE_TABLE_SQL);
-            tableReady.set(true);
-            nextEnsureRetryMs = 0L;
-        } catch (Exception e) {
-            nextEnsureRetryMs = now + ENSURE_RETRY_BACKOFF_MS;
-            Logger.logException(PlayerAuraPrefsDAO.class, e, "Không thể tạo bảng player_aura_prefs (thử lại sau 60s)");
+        synchronized (TABLE_LOCK) {
+            if (tableReady.get()) {
+                return;
+            }
+            now = System.currentTimeMillis();
+            if (now < nextEnsureRetryMs) {
+                return;
+            }
+            try (Statement st = con.createStatement()) {
+                st.executeUpdate(CREATE_TABLE_SQL);
+                tableReady.set(true);
+                nextEnsureRetryMs = 0L;
+            } catch (Exception e) {
+                nextEnsureRetryMs = now + ENSURE_RETRY_BACKOFF_MS;
+                Logger.logException(PlayerAuraPrefsDAO.class, e, "Không thể tạo bảng player_aura_prefs (thử lại sau 60s)");
+            }
         }
     }
 

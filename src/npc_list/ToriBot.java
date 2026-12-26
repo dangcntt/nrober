@@ -1,6 +1,7 @@
 package npc_list;
 
 import database.PlayerDAO;
+import database.RewardInboxDAO;
 import item.Item;
 import item.Item.ItemOption;
 import java.util.ArrayList;
@@ -151,10 +152,12 @@ public class ToriBot extends Npc {
         boolean needPet = false;
         int newPurchaseCount = 0;
         List<Item> failedItems = new ArrayList<>();
+        int accountId = -1;
         synchronized (pl.inventory) {
             if (pl.getSession() == null) {
                 return;
             }
+            accountId = pl.getSession().userId;
             List<Item> rewards = buildVipRewards(vipLevel);
             boolean rewardsValid = rewards != null && !rewards.isEmpty();
             if (rewardsValid) {
@@ -210,12 +213,50 @@ public class ToriBot extends Npc {
         }
         InventoryService.gI().sendItemBags(pl);
         if (!failedItems.isEmpty()) {
-            StringBuilder ids = new StringBuilder();
-            for (Item it : failedItems) {
-                ids.append(it != null && it.template != null ? it.template.id : "null").append(",");
+            int enqueued = 0;
+            List<String> stillFailedIds = new ArrayList<>();
+            long now = System.currentTimeMillis();
+            Integer pid = (pl.id > 0L && pl.id <= Integer.MAX_VALUE) ? (int) pl.id : null;
+            for (int i = 0; i < failedItems.size(); i++) {
+                Item it = failedItems.get(i);
+                if (it == null || it.template == null) {
+                    stillFailedIds.add("null");
+                    continue;
+                }
+                StringBuilder optJson = new StringBuilder("[");
+                if (it.itemOptions != null) {
+                    boolean first = true;
+                    for (ItemOption opt : it.itemOptions) {
+                        if (opt == null || opt.optionTemplate == null) {
+                            continue;
+                        }
+                        if (!first) {
+                            optJson.append(",");
+                        }
+                        optJson.append("[").append(opt.optionTemplate.id).append(",").append(opt.param).append("]");
+                        first = false;
+                    }
+                }
+                optJson.append("]");
+                String refKey = "VIP_" + vipLevel + "_" + pl.id + "_" + now + "_" + i;
+                boolean ok = accountId > 0 && RewardInboxDAO.enqueueReward(
+                        accountId, pid, "VIP_MILESTONE", refKey,
+                        "Quà VIP " + vipLevel,
+                        it.template.id, Math.max(1, it.quantity),
+                        optJson.toString(),
+                        0L, 0, 0, 0, null);
+                if (ok) {
+                    enqueued++;
+                } else {
+                    stillFailedIds.add(String.valueOf(it.template.id));
+                }
             }
-            Logger.error("[ToriBot] Failed to add VIP " + vipLevel + " items for player " + pl.name + " (id=" + pl.id + "): " + ids + "\n");
-            Service.gI().sendThongBao(pl, "Một số vật phẩm VIP không thể thêm vào hành trang, vui lòng liên hệ Admin để được hỗ trợ!");
+            if (!stillFailedIds.isEmpty()) {
+                Logger.error("[ToriBot] Failed to add/enqueue VIP " + vipLevel + " items for player " + pl.name + " (id=" + pl.id + "): " + String.join(",", stillFailedIds) + "\n");
+                Service.gI().sendThongBao(pl, "Một số vật phẩm VIP chưa thể chuyển vào hành trang/hộp thư, vui lòng liên hệ Admin để được hỗ trợ!");
+            } else if (enqueued > 0) {
+                Service.gI().sendThongBao(pl, enqueued + " vật phẩm VIP do đầy túi đã được gửi vào Hộp Thư thưởng!");
+            }
         }
         if (alreadyVipMsg != null) {
             Service.gI().sendThongBao(pl, alreadyVipMsg);

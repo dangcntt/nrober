@@ -97,13 +97,12 @@ public class SkillService {
             } catch (IOException e) {
             }
         }
-        if (player.effectSkill != null && player.effectSkill.isHaveEffectSkill()) {
-            return false;
-        }
         if (player.playerSkill == null || player.playerSkill.skillSelect == null || player.playerSkill.skillSelect.template == null) {
             return false;
         }
-        if (player.playerSkill.skillSelect.template.type == 2 && canUseSkillWithMana(player) && canUseSkillWithCooldown(player)) {
+        if (player.playerSkill.skillSelect.template.type == 2
+                && !(player.effectSkill != null && player.effectSkill.isHaveEffectSkill())
+                && canUseSkillWithMana(player) && canUseSkillWithCooldown(player)) {
             useSkillBuffToPlayer(player, plTarget);
             return true;
         }
@@ -444,7 +443,7 @@ public class SkillService {
                 }
             } else {
                 if (player.nPoint.stamina > 0) {
-                    if (player.charms.tdDeoDai < System.currentTimeMillis()) {
+                    if (player.charms != null && player.charms.tdDeoDai < System.currentTimeMillis()) {
                         player.nPoint.numAttack++;
                         if (player.nPoint.numAttack == 500) {
                             player.nPoint.numAttack = 0;
@@ -486,7 +485,7 @@ public class SkillService {
             case Skill.DEMON:
             case Skill.GALICK:
             case Skill.LIEN_HOAN:
-                if (player.zone != null && player.zone.map.mapId != 113 && plTarget != null && Util.getDistance(player, plTarget) > Skill.RANGE_ATTACK_CHIEU_DAM) {
+                if (player.zone != null && player.zone.map != null && player.zone.map.mapId != 113 && plTarget != null && Util.getDistance(player, plTarget) > Skill.RANGE_ATTACK_CHIEU_DAM) {
                     miss = true;
                 }
                 if (mobTarget != null && Util.getDistance(player, mobTarget) > Skill.RANGE_ATTACK_CHIEU_DAM) {
@@ -529,7 +528,7 @@ public class SkillService {
                     if (plTarget != null) {
                         playerAttackPlayer(player, plTarget, false);
                         if (!player.isBoss && player.zone != null && player.zone.mobs != null) {
-                            for (Mob mob : player.zone.mobs) {
+                            for (Mob mob : new ArrayList<>(player.zone.mobs)) {
                                 if (mob != null && !mob.isDie()
                                         && Util.getDistance(plTarget, mob) <= SkillUtil.getRangeQCKK(player.playerSkill.skillSelect.point)) {
                                     qckkMobs.add(mob);
@@ -542,7 +541,7 @@ public class SkillService {
                             playerAttackMob(player, mobTarget, false, true);
                             qckkMobs.remove(mobTarget);
                             if (player.zone != null && player.zone.mobs != null) {
-                                for (Mob mob : player.zone.mobs) {
+                                for (Mob mob : new ArrayList<>(player.zone.mobs)) {
                                     if (mob != null && !mob.equals(mobTarget) && !mob.isDie()
                                             && Util.getDistance(mob, mobTarget) <= SkillUtil.getRangeQCKK(player.playerSkill.skillSelect.point)) {
                                         qckkMobs.add(mob);
@@ -690,7 +689,7 @@ public class SkillService {
         switch (player.playerSkill.skillSelect.template.id) {
             case Skill.THAI_DUONG_HA_SAN:
                 int timeStun = SkillUtil.getTimeStun(player.playerSkill.skillSelect.point);
-                if (player.setClothes.thienXinHang == 5) {
+                if (player.setClothes != null && player.setClothes.thienXinHang == 5) {
                     timeStun *= 2;
                 }
                 mobs = new ArrayList<>();
@@ -718,8 +717,8 @@ public class SkillService {
                     }
                 }
                 if (!player.isBoss && player.zone != null && player.zone.mobs != null) {
-                    for (Mob mob : player.zone.mobs) {
-                        if (Util.getDistance(player, mob) <= SkillUtil.getRangeStun(player.playerSkill.skillSelect.point)) {
+                    for (Mob mob : new ArrayList<>(player.zone.mobs)) {
+                        if (mob != null && Util.getDistance(player, mob) <= SkillUtil.getRangeStun(player.playerSkill.skillSelect.point)) {
                             mob.effectSkill.startStun(System.currentTimeMillis(), timeStun);
                             mobs.add(mob);
                         }
@@ -766,7 +765,7 @@ public class SkillService {
                                     EffectSkillService.gI().setStartHuytSao(pl, tileHP);
                                     EffectSkillService.gI().sendEffectPlayer(pl, pl, EffectSkillService.TURN_ON_EFFECT, EffectSkillService.HUYT_SAO_EFFECT);
                                     pl.nPoint.calPoint();
-                                    pl.nPoint.setHp((long) pl.nPoint.hp + ((long) pl.nPoint.hp * tileHP / 100L));
+                                    pl.nPoint.setHP((long) pl.nPoint.hp + ((long) pl.nPoint.hp * tileHP / 100L));
                                     Service.gI().point(pl);
                                     Service.gI().Send_Info_NV(pl);
                                     ItemTimeService.gI().sendItemTime(pl, 3781, 30);
@@ -790,7 +789,7 @@ public class SkillService {
                                 EffectSkillService.gI().setStartHuytSao(pl, tileHP);
                                 EffectSkillService.gI().sendEffectPlayer(pl, pl, EffectSkillService.TURN_ON_EFFECT, EffectSkillService.HUYT_SAO_EFFECT);
                                 pl.nPoint.calPoint();
-                                pl.nPoint.setHp((long) pl.nPoint.hp + ((long) pl.nPoint.hp * tileHP / 100L));
+                                pl.nPoint.setHP((long) pl.nPoint.hp + ((long) pl.nPoint.hp * tileHP / 100L));
                                 Service.gI().point(pl);
                                 Service.gI().Send_Info_NV(pl);
                                 ItemTimeService.gI().sendItemTime(pl, 3781, 30);
@@ -801,7 +800,7 @@ public class SkillService {
                         EffectSkillService.gI().setStartHuytSao(player, tileHP);
                         EffectSkillService.gI().sendEffectPlayer(player, player, EffectSkillService.TURN_ON_EFFECT, EffectSkillService.HUYT_SAO_EFFECT);
                         player.nPoint.calPoint();
-                        player.nPoint.setHp((long) player.nPoint.hp + ((long) player.nPoint.hp * tileHP / 100L));
+                        player.nPoint.setHP((long) player.nPoint.hp + ((long) player.nPoint.hp * tileHP / 100L));
                         Service.gI().point(player);
                         Service.gI().Send_Info_NV(player);
                         ItemTimeService.gI().sendItemTime(player, 3781, 30);
@@ -1017,7 +1016,7 @@ public class SkillService {
     }
 
     private void phanSatThuong(Player plAtt, Player plTarget, long dame) {
-        if (plAtt != null) {
+        if (plAtt != null && plAtt.nPoint != null && plTarget != null && plTarget.nPoint != null) {
             int percentPST = plTarget.nPoint.tlPST;
             if (percentPST != 0) {
                 long rawDamePST = Math.max(0L, dame) * (long) percentPST / 100L;
@@ -1056,6 +1055,9 @@ public class SkillService {
     }
 
     private void hutHPMP(Player player, long dame, Player pl, Mob mob) {
+        if (player == null || player.nPoint == null) {
+            return;
+        }
         int tiLeHutHp = player.nPoint.getTileHutHp(mob != null);
         int tiLeHutMp = player.nPoint.getTiLeHutMp();
         long rawHpHoi = Math.max(0L, dame) * (long) Math.max(0, tiLeHutHp) / 100L;
@@ -1119,7 +1121,8 @@ public class SkillService {
                 long tnsm = plAtt.nPoint.calSucManhTiemNang(dameHit / 10) / (Math.abs(Service.gI().getCurrLevel(plAtt) - Service.gI().getCurrLevel(plInjure)) + 1);
                 Service.gI().addSMTN(plInjure, (byte) 2, tnsm, false);
             }
-            if (plInjure.isDie() && !plAtt.isBoss && !plInjure.isBoss && plInjure.zone != null && plInjure.zone.map != null && MapService.gI().isMapMaBu(plInjure.zone.map.mapId)) {
+            if (plInjure.isDie() && !plAtt.isBoss && !plInjure.isBoss && plAtt.fightMabu != null
+                    && plInjure.zone != null && plInjure.zone.map != null && MapService.gI().isMapMaBu(plInjure.zone.map.mapId)) {
                 plAtt.fightMabu.changePoint((byte) 5);
             }
         } catch (Exception e) {
@@ -1262,26 +1265,31 @@ public class SkillService {
     }
 
     public void affterUseSkill(Player player, int skillId) {
-        Intrinsic intrinsic = player.playerIntrinsic.intrinsic;
-        switch (skillId) {
-            case Skill.DICH_CHUYEN_TUC_THOI -> {
-                if (intrinsic.id == 6) {
-                    player.nPoint.dameAfter = intrinsic.param1;
+        if (player == null || player.nPoint == null) {
+            return;
+        }
+        Intrinsic intrinsic = player.playerIntrinsic != null ? player.playerIntrinsic.intrinsic : null;
+        if (intrinsic != null) {
+            switch (skillId) {
+                case Skill.DICH_CHUYEN_TUC_THOI -> {
+                    if (intrinsic.id == 6) {
+                        player.nPoint.dameAfter = intrinsic.param1;
+                    }
                 }
-            }
-            case Skill.THOI_MIEN -> {
-                if (intrinsic.id == 7) {
-                    player.nPoint.dameAfter = intrinsic.param1;
+                case Skill.THOI_MIEN -> {
+                    if (intrinsic.id == 7) {
+                        player.nPoint.dameAfter = intrinsic.param1;
+                    }
                 }
-            }
-            case Skill.SOCOLA -> {
-                if (intrinsic.id == 14) {
-                    player.nPoint.dameAfter = intrinsic.param1;
+                case Skill.SOCOLA -> {
+                    if (intrinsic.id == 14) {
+                        player.nPoint.dameAfter = intrinsic.param1;
+                    }
                 }
-            }
-            case Skill.TROI -> {
-                if (intrinsic.id == 22) {
-                    player.nPoint.dameAfter = intrinsic.param1;
+                case Skill.TROI -> {
+                    if (intrinsic.id == 22) {
+                        player.nPoint.dameAfter = intrinsic.param1;
+                    }
                 }
             }
         }
@@ -1311,59 +1319,66 @@ public class SkillService {
     }
 
     private void setLastTimeUseSkill(Player player, int skillId) {
-        Intrinsic intrinsic = player.playerIntrinsic.intrinsic;
+        if (player == null || player.playerSkill == null || player.playerSkill.skillSelect == null) {
+            return;
+        }
+        Intrinsic intrinsic = player.playerIntrinsic != null ? player.playerIntrinsic.intrinsic : null;
+        int intrinsicId = intrinsic != null ? intrinsic.id : -1;
+        int intrinsicParam1 = intrinsic != null ? intrinsic.param1 : 0;
         int subTimeParam = 0;
         switch (skillId) {
             case Skill.TRI_THUONG -> {
-                if (intrinsic.id == 10) {
-                    subTimeParam = intrinsic.param1;
+                if (intrinsicId == 10) {
+                    subTimeParam = intrinsicParam1;
                 }
             }
             case Skill.THAI_DUONG_HA_SAN -> {
-                if (intrinsic.id == 3) {
-                    subTimeParam = intrinsic.param1;
+                if (intrinsicId == 3) {
+                    subTimeParam = intrinsicParam1;
                 }
             }
             case Skill.QUA_CAU_KENH_KHI -> {
-                if (intrinsic.id == 4) {
-                    subTimeParam = intrinsic.param1;
+                if (intrinsicId == 4) {
+                    subTimeParam = intrinsicParam1;
                 }
             }
             case Skill.KHIEN_NANG_LUONG -> {
-                if (intrinsic.id == 5 || intrinsic.id == 15 || intrinsic.id == 20) {
-                    subTimeParam = intrinsic.param1;
+                if (intrinsicId == 5 || intrinsicId == 15 || intrinsicId == 20) {
+                    subTimeParam = intrinsicParam1;
                 }
             }
             case Skill.MAKANKOSAPPO -> {
-                if (intrinsic.id == 11) {
-                    subTimeParam = intrinsic.param1;
+                if (intrinsicId == 11) {
+                    subTimeParam = intrinsicParam1;
                 }
             }
             case Skill.DE_TRUNG -> {
-                if (intrinsic.id == 12) {
-                    subTimeParam = intrinsic.param1;
+                if (intrinsicId == 12) {
+                    subTimeParam = intrinsicParam1;
                 }
             }
             case Skill.TU_SAT -> {
-                if (intrinsic.id == 19) {
-                    subTimeParam = intrinsic.param1;
+                if (intrinsicId == 19) {
+                    subTimeParam = intrinsicParam1;
                 }
             }
             case Skill.HUYT_SAO -> {
-                if (intrinsic.id == 21) {
-                    subTimeParam = intrinsic.param1;
+                if (intrinsicId == 21) {
+                    subTimeParam = intrinsicParam1;
                 }
             }
             case Skill.MASENKO -> {
-                if (intrinsic.id == 9) {
-                    subTimeParam = intrinsic.param1;
+                if (intrinsicId == 9) {
+                    subTimeParam = intrinsicParam1;
                 }
-                if (player.setClothes.nail == 4) {
-                    subTimeParam = subTimeParam + 20; // Nếu nail = 4, cộng thêm 20
-                }
+                if (player.setClothes != null) {
+                    if (player.setClothes.nail == 4) {
+                        subTimeParam = subTimeParam + 20; // Nếu nail = 4, cộng thêm 20
+                    }
 
-                if (player.setClothes.nail == 5) {
-                    subTimeParam = subTimeParam + 50; // Nếu nail = 5, cộng thêm 50
+                    if (player.setClothes.nail == 5) {
+                        subTimeParam = subTimeParam + 50; // Nếu nail = 5, cộng thêm 50
+                    }
                 }
             }
         }
@@ -1399,7 +1414,7 @@ public class SkillService {
     }
 
     public boolean canAttackPlayer(Player p1, Player p2) {
-        if (p1.isDie() || p2.isDie()) {
+        if (p1 == null || p2 == null || p1.isDie() || p2.isDie()) {
             return false;
         }
 

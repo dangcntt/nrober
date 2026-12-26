@@ -9,6 +9,7 @@ import boss.BossesData;
 import static consts.BossType.FINAL;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import player.Player;
 import services.EffectSkillService;
@@ -29,7 +30,7 @@ public class Mabu2H extends Boss {
 
     private long lastTimeUseSkill;
     private long timeUseSkill;
-    public List<Player> maBuEat = new ArrayList<>();
+    public List<Player> maBuEat = new CopyOnWriteArrayList<>();
 
     public Mabu2H() throws Exception {
         super(FINAL, BossID.MABU, BossesData.MABU, BossesData.SUPER_BU, BossesData.BU_TENK, BossesData.BU_HAN, BossesData.KID_BU);
@@ -45,12 +46,17 @@ public class Mabu2H extends Boss {
     }
 
     private void eatPlayersInTheMap() {
+        if (this.zone == null) {
+            return;
+        }
         int numPlayers = 0;
         for (Player pl : this.zone.getPlayers()) {
-            if (Util.isTrue(1, 5)) {
+            if (pl != null && !pl.isBoss && Util.isTrue(1, 5)) {
                 pl.isMabuHold = true;
                 Service.gI().sendMabuEat(this, pl);
-                this.maBuEat.add(pl);
+                if (!this.maBuEat.contains(pl)) {
+                    this.maBuEat.add(pl);
+                }
                 numPlayers++;
             }
         }
@@ -60,8 +66,11 @@ public class Mabu2H extends Boss {
     }
 
     private void petrifyPlayersInTheMap() {
+        if (this.zone == null) {
+            return;
+        }
         for (Player pl : this.zone.getNotBosses()) {
-            if (Util.isTrue(1, 5)) {
+            if (pl != null && !pl.isBoss && Util.isTrue(1, 5)) {
                 this.chat("Úm ba la xì bùa");
                 EffectSkillService.gI().setSocola(pl, System.currentTimeMillis(), 30000);
                 Service.gI().Send_Caitrang(pl);
@@ -117,8 +126,13 @@ public class Mabu2H extends Boss {
 
     @Override
     public void reward(Player plKill) {
+        if (plKill == null || plKill.isBot) {
+            return;
+        }
         int diem = 5;
-        plKill.event.addEventPoint(diem);
+        if (plKill.event != null) {
+            plKill.event.addEventPoint(diem);
+        }
         Service.gI().sendThongBao(plKill, "+5 Point");
         TaskService.gI().checkDoneTaskKillBoss(plKill, this);
     }
@@ -173,18 +187,14 @@ public class Mabu2H extends Boss {
 
     @Override
     public void die(Player plKill) {
-        if (plKill != null) {
-            List<Player> pls = new ArrayList<>();
-            List<Player> players = this.maBuEat;
-            for (Player pl : players) {
-                pls.add(pl);
+        List<Player> pls = new ArrayList<>(this.maBuEat);
+        this.maBuEat.clear();
+        for (Player pl : pls) {
+            if (pl != null && pl.zone != null && pl.zone.map != null && pl.zone.map.mapId == 128 && this.zone != null) {
+                ChangeMapService.gI().changeMap(pl, 127, this.zone.zoneId, -1, 312);
             }
-            for (Player pl : pls) {
-                if (pl != null && pl.zone != null && pl.zone.map != null && pl.zone.map.mapId == 128 && this.zone != null) {
-                    ChangeMapService.gI().changeMap(pl, 127, this.zone.zoneId, -1, 312);
-                }
-            }
-            players.clear();
+        }
+        if (plKill != null && !plKill.isBot) {
             reward(plKill);
             ServerNotify.gI().notify(plKill.name + ": Đã tiêu diệt được " + this.name + " mọi người đều ngưỡng mộ.");
         }

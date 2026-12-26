@@ -15,6 +15,7 @@ import utils.Util;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import lombok.Data;
 import server.Maintenance;
 import map.service.ItemMapService;
@@ -38,7 +39,7 @@ public class DestronGas implements Runnable {
     private long lastTimeUpdateMessage;
     private boolean kickoutkghd;
     private long timeKickOutKGHD;
-    public List<Boss> bosses = new ArrayList<>();
+    public List<Boss> bosses = new CopyOnWriteArrayList<>();
     private boolean callBoss;
     public boolean hatchiyatchDead;
 
@@ -264,13 +265,14 @@ public class DestronGas implements Runnable {
                 }
             }
         }
-        for (Boss boss : bosses) {
+        List<Boss> snapshot = new ArrayList<>(this.bosses);
+        this.bosses.clear();
+        for (Boss boss : snapshot) {
             if (boss != null && !boss.isDie()) {
                 boss.leaveMap();
             }
         }
         this.removeTextKhiGasHuyDiet();
-        this.bosses.clear();
         this.isOpened = false;
         Clan c = this.clan;
         if (c != null && c.KhiGasHuyDiet == this) {

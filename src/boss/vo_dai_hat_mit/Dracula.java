@@ -24,7 +24,7 @@ public class Dracula extends DeathOrAliveArena {
     @Override
     public void hutMau() {
         try {
-            if (Util.canDoWithTime(lastTimeHutMau, 15000) && this.nPoint.hp > this.nPoint.hpMax / 30) {
+            if (playerAtt != null && playerAtt.nPoint != null && Util.canDoWithTime(lastTimeHutMau, 15000) && this.nPoint.hp > this.nPoint.hpMax / 30) {
                 int hp = playerAtt.nPoint.hpMax / 10;
                 playerAtt.nPoint.subHP(hp);
                 this.nPoint.addHp(hp);
@@ -39,7 +39,7 @@ public class Dracula extends DeathOrAliveArena {
 @Override
     public void attack() {
         try {
-            if (playerAtt.location != null && playerAtt != null && playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone)) {
+            if (playerAtt != null && playerAtt.location != null && playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone)) {
                 if (this.isDie()) {
                     return;
                 }

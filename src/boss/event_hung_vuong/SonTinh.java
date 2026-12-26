@@ -35,24 +35,28 @@ public class SonTinh extends Boss {
 
     @Override
     public void reward(Player plKill) {
-        if (plKill == null || this.zone == null) {
+        if (plKill == null || plKill.isBot || this.zone == null || this.zone.map == null) {
             return;
         }
         int diem = 5;
-        plKill.event.addEventPoint(diem);
+        if (plKill.event != null) {
+            plKill.event.addEventPoint(diem);
+        }
         plKill.point_sukien += diem;
         server.Manager.isTopSukienChanged = true;
         int[] leVat = {1220, 1221, 1222};
         Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, leVat[Util.nextInt(0, leVat.length - 1)], 1, this.location.x,
                 this.zone.map.yPhysicInTop(this.location.x, this.location.y - 24), plKill.id));
         Service.gI().sendThongBao(plKill, "+5 điểm Đua Top Hùng Vương!");
-        this.parentBoss.playerReward = plKill;
-        this.parentBoss.changeStatus(BossStatus.AFK);
+        if (this.parentBoss != null) {
+            this.parentBoss.playerReward = plKill;
+            this.parentBoss.changeStatus(BossStatus.AFK);
+        }
     }
 
     @Override
     public void afk() {
-        if (playerReward.isPl() && !isReward && this.zone != null) {
+        if (playerReward != null && playerReward.isPl() && !isReward && this.zone != null && this.zone.map != null) {
             ItemMap it = new ItemMap(this.zone, 421, 1, this.location.x, this.zone.map.yPhysicInTop(this.location.x,
                     this.location.y - 24), playerReward.id);
             it.options.add(new Item.ItemOption(77, Util.nextInt(15, 20)));
@@ -136,6 +140,9 @@ public class SonTinh extends Boss {
 
     @Override
     public Player getPlayerAttack() {
+        if (this.zone == null) {
+            return null;
+        }
         List<Player> plNotVoHinh = new ArrayList();
         for (Player pl : this.zone.getNotBosses()) {
             if ((pl.effectSkin == null || !pl.effectSkin.isVoHinh) && pl.cFlag != this.cFlag) {

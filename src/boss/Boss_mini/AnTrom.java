@@ -84,7 +84,7 @@ public class AnTrom extends Boss {
             this.lastTimeAttack = System.currentTimeMillis();
             try {
                 Player pl = this.getPlayerAttack();
-                if (pl == null || pl.isDie()) {
+                if (pl == null || pl.isDie() || pl.location == null) {
                     return;
                 }
 
@@ -93,26 +93,33 @@ public class AnTrom extends Boss {
                         return;
                     }
                     int gold = 0;
-                    if (pl.isPl()) {
-                        if (pl.inventory.gold >= 1_000_000_000L) {
-                            gold = Util.nextInt(4000, 5000);
-                        } else if (pl.inventory.gold >= 2_000_000L) {
-                            gold = Util.nextInt(200_000, 1_000_000);
-                        } else if (pl.inventory.gold >= 1_000_000L) {
-                            gold = Util.nextInt(1000, 2000);
+                    if (pl.isPl() && pl.inventory != null) {
+                        synchronized (pl.inventory) {
+                            if (pl.inventory.gold >= 1_000_000_000L) {
+                                gold = Util.nextInt(4_000_000, 5_000_000);
+                            } else if (pl.inventory.gold >= 2_000_000L) {
+                                gold = Util.nextInt(200_000, 1_000_000);
+                            } else if (pl.inventory.gold >= 1_000_000L) {
+                                gold = Util.nextInt(1000, 2000);
+                            }
+                            if (gold > 0 && pl.inventory.gold >= gold) {
+                                pl.inventory.gold -= gold;
+                            } else {
+                                gold = 0;
+                            }
                         }
-                        this.chat("Haha đã trộm được " + Util.numberToMoney(goldAnTrom) + " Vàng");
 
                         if (gold > 0) {
-                            pl.inventory.gold -= gold;
                             goldAnTrom += gold;
+                            this.chat("Haha đã trộm được " + Util.numberToMoney(goldAnTrom) + " Vàng");
                             Service.gI().stealMoney(pl, -gold);
-                            ItemMap itemMap = new ItemMap(this.zone, 190, gold, (this.location.x + pl.location.x) / 2, this.location.y, this.id);
-                            Service.gI().dropItemMap(this.zone, itemMap);
-                            Service.gI().sendToAntherMePickItem(this, itemMap.itemMapId);
-                            this.zone.removeItemMap(itemMap);
+                            if (this.zone != null) {
+                                ItemMap itemMap = new ItemMap(this.zone, 190, gold, (this.location.x + pl.location.x) / 2, this.location.y, this.id);
+                                Service.gI().dropItemMap(this.zone, itemMap);
+                                Service.gI().sendToAntherMePickItem(this, itemMap.itemMapId);
+                                this.zone.removeItemMap(itemMap);
+                            }
                             this.lastTimeAnTrom = System.currentTimeMillis();
-
                         }
                     }
                 } else {
@@ -135,7 +142,7 @@ public class AnTrom extends Boss {
 
     @Override
     public void die(Player plKill) {
-        if (plKill != null) {
+        if (plKill != null && !plKill.isBot) {
             BadgesTaskService.updateCountBagesTask(plKill, ConstTaskBadges.BI_MOC_SACH_TUI, 1);
             this.reward(plKill);
         }
@@ -144,7 +151,7 @@ public class AnTrom extends Boss {
 
     @Override
     public void reward(Player plKill) {
-        if (plKill == null || this.zone == null || this.zone.map == null) {
+        if (plKill == null || plKill.isBot || this.zone == null || this.zone.map == null) {
             return;
         }
         if (goldAnTrom != 0) {
@@ -165,8 +172,10 @@ public class AnTrom extends Boss {
             ItemMap item1594 = new ItemMap(this.zone, 1594, 1, x2, y2, plKill.id);
             Service.gI().dropItemMap(this.zone, item1594);
             
-            plKill.event.addEventPoint(5);
-            Service.gI().sendThongBao(plKill, "+5 Point");
+            if (plKill.event != null) {
+                plKill.event.addEventPoint(5);
+                Service.gI().sendThongBao(plKill, "+5 Point");
+            }
         }
     }
 

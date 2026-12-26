@@ -56,19 +56,29 @@ public class ShenronEvent {
                     Player pl = Client.gI().getPlayer(playerId);
                     if (pl != null) {
                         player = pl;
-                        if (player.zone != null && player.zone.map.mapId != 0 && player.zone.map.mapId != 7 && player.zone.map.mapId != 14
+                        if (player.zone != null && player.zone.map != null && player.zone.map.mapId != 0 && player.zone.map.mapId != 7 && player.zone.map.mapId != 14
                                 && player.zone.map.mapId != 21 && player.zone.map.mapId != 22 && player.zone.map.mapId != 23) {
                             //          player.shenronEvent = this;
                             zone = player.zone;
-                            player.idMark.setShenronType(shenronType);
+                            if (player.idMark != null) {
+                                player.idMark.setShenronType(shenronType);
+                            }
                             isPlayerDisconnect = false;
                             reSummonShenron();
                         }
+                    } else if (Util.canDoWithTime(lastTimeShenronWait, timeShenronWait)) {
+                        leaveMap = true;
+                        shenronLeave();
+                        return;
+                    } else {
+                        return;
                     }
                 }
                 if (Util.canDoWithTime(lastTimeShenronWait, timeShenronWait)) {
                     leaveMap = true;
-                    NpcService.gI().createMenuRongThieng(player, ConstNpc.IGNORE_MENU, "Còn cái nịt =))\nCó không ước mất đừng tìm.", "Xin vĩnh biệt cụ........");
+                    if (player != null) {
+                        NpcService.gI().createMenuRongThieng(player, ConstNpc.IGNORE_MENU, "Còn cái nịt =))\nCó không ước mất đừng tìm.", "Xin vĩnh biệt cụ........");
+                    }
                     shenronLeave();
                 }
             }
@@ -108,7 +118,13 @@ public class ShenronEvent {
     }
 
     public void activeShenron(boolean appear, byte type) {
-        Message msg;
+        if (player == null) {
+            return;
+        }
+        if (appear && (player.zone == null || player.zone.map == null || player.location == null || player.idMark == null)) {
+            return;
+        }
+        Message msg = null;
         try {
             msg = new Message(-83);
             msg.writer().writeByte(appear ? 0 : (byte) 1);
@@ -123,17 +139,28 @@ public class ShenronEvent {
                 msg.writer().writeByte(type);
                 playerId = player.id;
                 shenronType = player.idMark.getShenronType();
-                zone.shenronType = shenronType;
+                if (zone != null) {
+                    zone.shenronType = shenronType;
+                } else {
+                    player.zone.shenronType = shenronType;
+                }
                 lastTimeShenronWait = System.currentTimeMillis();
                 player.isShenronAppear = true;
             }
             Service.gI().sendMessAllPlayerInMap(player, msg);
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
-    public void confirmWish() {
+    public synchronized void confirmWish() {
+        if (shenronLeave || player == null || player.idMark == null) {
+            return;
+        }
         switch (player.idMark.getShenronType()) {
             case 0:
                 switch (this.select) {
@@ -202,6 +229,13 @@ public class ShenronEvent {
                         Service.gI().Send_Info_NV(player);
                         break;
                     case 3: //quần đang đeo lên 1 cấp
+                        if (this.player.inventory == null || this.player.inventory.itemsBody == null
+                                || this.player.inventory.itemsBody.size() <= 1
+                                || this.player.inventory.itemsBody.get(1) == null) {
+                            Service.gI().sendThongBao(player, "Ngươi hiện tại có mang quần đâu");
+                            sendWhishesShenron();
+                            return;
+                        }
                         Item item = this.player.inventory.itemsBody.get(1);
                         if (item.isNotNullItem()) {
                             int level = 0;
@@ -224,6 +258,10 @@ public class ShenronEvent {
                                     }
                                 }
                                 InventoryService.gI().sendItemBody(player);
+                                if (player.nPoint != null) {
+                                    player.nPoint.calPoint();
+                                }
+                                Service.gI().point(player);
                             } else {
                                 Service.gI().sendThongBao(player, "Quần của ngươi đã đạt cấp tối đa");
                                 sendWhishesShenron();
@@ -240,21 +278,21 @@ public class ShenronEvent {
         shenronLeave();
     }
 
-    public void shenronLeave() {
+    public synchronized void shenronLeave() {
         if (!shenronLeave) {
             shenronLeave = true;
             if (player != null) {
+                player.shenronEvent = null;
+                player.isShenronAppear = false;
                 if (player.zone != null) {
-                    player.shenronEvent = null;
                     if (!leaveMap) {
                         NpcService.gI().createTutorial(player, 0, "Điều ước của ngươi đã được thực hiện...tạm biệt");
                     }
                     activeShenron(false, DRAGON_EVENT);
-                    player.isShenronAppear = false;
-                    select = -1;
                 }
                 player.lastTimeShenronAppeared = System.currentTimeMillis();
             }
+            select = -1;
             if (zone != null) {
                 zone.shenronType = -1;
             }

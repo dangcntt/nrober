@@ -168,6 +168,8 @@ public final class RunCoreSelfTests {
         runSuite("37. Wave C1 Balance Sync & Wave C2 Web/Admin Hardening", RunCoreSelfTests::testWaveC1BalanceAndWaveC2WebAdminHardening);
         runSuite("38. Wave D Regressions, Combine & Core Package Hardening", RunCoreSelfTests::testWaveDRegressionsCombineAndCoreHardening);
         runSuite("39. Wave D2 Panel, Data, Utils, Badges, Shop & Tooling Hardening", RunCoreSelfTests::testWaveD2PanelDataUtilsBadgesShopAndTooling);
+        runSuite("40. Wave D3 Consignment, UseItem, Input, NPC, DAO, NPoint, Service & Web Hardening", RunCoreSelfTests::testWaveD3ConsignUseItemInputNpcDaoNPointServiceAndWeb);
+        runSuite("41. Wave D4 Models, Mobs, Yardart, Bosses & Repo-Wide Event-Point Safety", RunCoreSelfTests::testWaveD4ModelsMobsYardartBossesAndEventPointSafety);
 
         System.out.println("======================================================");
         System.out.printf("RESULT: PASS=%d FAIL=%d%n", passed, failed);
@@ -4889,7 +4891,7 @@ public final class RunCoreSelfTests {
         // Source invariants for GoldenFrieza, SieuBoHung, BlackGoku, Cumber, Cooler
         String gfSrc = Files.readString(Path.of("src/boss/Golden_fireza/GoldenFrieza.java"), StandardCharsets.UTF_8);
         assertTrue(gfSrc.contains("t.setDaemon(true);"), "GoldenFrieza.java sets daemon thread");
-        assertTrue(gfSrc.contains("if (this.zone == null || plKill == null)"), "GoldenFrieza.reward() null-guards zone/plKill");
+        assertTrue(gfSrc.contains("if (this.zone == null || this.zone.map == null || plKill == null)"), "GoldenFrieza.reward() null-guards zone/zone.map/plKill");
         assertTrue(gfSrc.contains("Zone z = this.zone;"), "GoldenFrieza.setBom() captures Zone z snapshot");
         assertTrue(gfSrc.contains("if (this.isDie() || z == null || z.map == null)"), "GoldenFrieza.setBom() checks isDie/z/z.map");
         assertTrue(gfSrc.contains("new ArrayList<>(z.getNotBosses())"), "GoldenFrieza.setBom() snapshots z.getNotBosses()");
@@ -4897,7 +4899,7 @@ public final class RunCoreSelfTests {
         String sbhSrc = Files.readString(Path.of("src/boss/Cell/SieuBoHung.java"), StandardCharsets.UTF_8);
         assertTrue(sbhSrc.contains("t.setDaemon(true);"), "SieuBoHung.java sets daemon thread");
         assertTrue(sbhSrc.contains("public volatile boolean callCellCon;"), "SieuBoHung.java declares callCellCon volatile");
-        assertTrue(sbhSrc.contains("if (this.zone == null || plKill == null)"), "SieuBoHung.reward() null-guards zone/plKill");
+        assertTrue(sbhSrc.contains("if (this.zone == null || this.zone.map == null || plKill == null)"), "SieuBoHung.reward() null-guards zone/zone.map/plKill");
         int sbhSyncIdx = sbhSrc.indexOf("synchronized (this)");
         int sbhSetTrueIdx = sbhSrc.indexOf("this.callCellCon = true;", sbhSyncIdx);
         int sbhSubmitIdx = sbhSrc.indexOf("executor.submit(() -> {", sbhSyncIdx);
@@ -4907,9 +4909,9 @@ public final class RunCoreSelfTests {
         assertTrue(sbhGuardCount >= 4, "SieuBoHung.callCellCon checks isDie || zone==null before/after all sleeps (found=" + sbhGuardCount + ")");
 
         assertTrue(Files.readString(Path.of("src/boss/Black_Goku/BlackGoku.java"), StandardCharsets.UTF_8)
-                .contains("if (this.zone == null || plKill == null)"), "BlackGoku.reward() null-guards zone/plKill");
+                .contains("if (this.zone == null || this.zone.map == null || plKill == null)"), "BlackGoku.reward() null-guards zone/zone.map/plKill");
         assertTrue(Files.readString(Path.of("src/boss/cumber/Cumber.java"), StandardCharsets.UTF_8)
-                .contains("if (this.zone == null || plKill == null)"), "Cumber.reward() null-guards zone/plKill");
+                .contains("if (this.zone == null || this.zone.map == null || plKill == null)"), "Cumber.reward() null-guards zone/zone.map/plKill");
         assertTrue(Files.readString(Path.of("src/boss/Cold/Cooler.java"), StandardCharsets.UTF_8)
                 .contains("if (this.zone == null || plKill == null)"), "Cooler.reward() null-guards zone/plKill");
 
@@ -6933,8 +6935,12 @@ public final class RunCoreSelfTests {
                 "TaoPaiPai clamps nPoint.dame safely using preCapDamage");
 
         String pocSrc = Files.readString(Path.of("src/boss/ma_vuong_picolo/Pocolo.java"), StandardCharsets.UTF_8);
-        assertTrue(pocSrc.contains("this.isLaze && this.playerCall != null && !this.playerCall.winSTT"),
-                "Pocolo.autoLeaveMap guards this.playerCall != null");
+        String pocAutoLeave = extractJavaBlock(pocSrc, "public void autoLeaveMap()");
+        assertTrue(pocAutoLeave != null
+                && pocAutoLeave.contains("if (this.isLaze && Util.canDoWithTime(lastTimeLaze, 3000))")
+                && pocAutoLeave.contains("if (this.playerCall != null && !this.playerCall.winSTT)")
+                && pocAutoLeave.contains("this.changeStatus(BossStatus.DIE);"),
+                "Pocolo.autoLeaveMap guards this.playerCall != null and resolves isLaze to DIE after 3s even when playerCall is null/won");
         int pocClamp = pocSrc.indexOf("damage = Math.max(0L, Math.min(damage, Integer.MAX_VALUE));");
         assertTrue(pocClamp > 0 && pocSrc.indexOf("this.nPoint.subHP(damage);", pocClamp) > pocClamp,
                 "Pocolo clamps damage before subHP");
@@ -7583,8 +7589,9 @@ public final class RunCoreSelfTests {
                 "web/trang-chu.php DB error alert does not leak DB_NAME or MySQL hint");
 
         String noel9 = Files.readString(Path.of("web/noel/index.php"), StandardCharsets.UTF_8);
-        assertTrue(noel9.contains("$targetSnow = 200000;") && noel9.contains("$eventGoalLabel"),
-                "web/noel/index.php retains $targetSnow = 200000 and defines dynamic $eventGoalLabel");
+        assertTrue(noel9.contains("$targetSnow = $isChristmas ? 200000 : ($activeMain !== null ? 200000 : 0);")
+                        && noel9.contains("$eventGoalLabel"),
+                "web/noel/index.php sets $targetSnow = 200000 when active (0 when off) and defines dynamic $eventGoalLabel");
 
         assertFalse(Files.exists(Path.of("web/noel/assets/css/style.css")),
                 "Unused conflicting web/noel/assets/css/style.css is deleted");
@@ -8740,8 +8747,8 @@ public final class RunCoreSelfTests {
         String gfSrc = Files.readString(Path.of("src/boss/Golden_fireza/GoldenFrieza.java"), StandardCharsets.UTF_8);
         assertTrue(!gfSrc.contains("50_000_000L"), "GoldenFrieza removes flat 50M cap");
         String bojackSrc = Files.readString(Path.of("src/boss/trai_dat/SUPER_BOJACK.java"), StandardCharsets.UTF_8);
-        assertTrue(bojackSrc.contains("if (this.zone == null || plKill == null)"),
-                "SUPER_BOJACK.reward null-guards zone and plKill");
+        assertTrue(bojackSrc.contains("if (this.zone == null || this.zone.map == null || plKill == null)"),
+                "SUPER_BOJACK.reward null-guards zone, zone.map, and plKill");
         assertTrue(bojackSrc.contains("rollDodgeWithThd(") && bojackSrc.contains("isNrnmCapped(")
                 && bojackSrc.contains("subDameInjureWithDeff("),
                 "SUPER_BOJACK.injured applies dodge, NRNM, and defense pipeline");
@@ -9959,9 +9966,9 @@ public final class RunCoreSelfTests {
                 "TrungUyThep.java", "TrungUyTrang.java", "TrungUyXanhLo.java"
         }) {
             String dtSrc = Files.readString(Path.of("src/boss/doanh_trai/" + dtFile), StandardCharsets.UTF_8);
-            assertTrue(dtSrc.contains("if (plKill == null || this.zone == null)")
+            assertTrue(dtSrc.contains("if (plKill == null || this.zone == null || this.zone.map == null)")
                     && dtSrc.contains("if (!plKill.isBot && plKill.event != null)"),
-                    "doanh_trai/" + dtFile + " guards plKill/zone null and !plKill.isBot && plKill.event != null");
+                    "doanh_trai/" + dtFile + " guards plKill/zone/zone.map null and !plKill.isBot && plKill.event != null");
         }
         String natSrc = Files.readString(Path.of("src/boss/doanh_trai/NinjaAoTim.java"), StandardCharsets.UTF_8);
         assertTrue(natSrc.contains("this.clan != null && this.clan.doanhTrai != null && this.clan.doanhTrai.bosses != null"),
@@ -10316,5 +10323,608 @@ public final class RunCoreSelfTests {
                 && bgiSrc.contains("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
                 && bgiSrc.contains("getattr(font, \"size\", 11)"),
                 "build_guide_illustrations.py provides cross-platform font fallbacks and ImageFont.load_default");
+    }
+
+    // -------------------------------------------------------------------------
+    // Suite 40: Wave D3 Consignment, UseItem, Input, NPC, DAO, NPoint, Service & Web Hardening
+    // -------------------------------------------------------------------------
+    private static void testWaveD3ConsignUseItemInputNpcDaoNPointServiceAndWeb() throws Exception {
+        // --- 1. ConsignShopService.java ---
+        String consignSrc = Files.readString(Path.of("src/shop_ky_gui/ConsignShopService.java"), StandardCharsets.UTF_8);
+        assertTrue(consignSrc.contains("private static boolean hasLockedOption(Item item)")
+                && consignSrc.contains("opt.optionTemplate.id == 30"),
+                "ConsignShopService defines hasLockedOption checking option 30");
+        assertTrue(consignSrc.contains("item.template.id == 457\n                    && item.quantity > 0 && !hasLockedOption(item)")
+                || (consignSrc.contains("item.template.id == 457") && consignSrc.contains("!hasLockedOption(item)")
+                        && consignSrc.contains("item.template.id != 457") && consignSrc.contains("|| hasLockedOption(item)")),
+                "ConsignShopService skips locked 457 stacks in both count and debit loops");
+        assertTrue(consignSrc.contains("it.quantity <= 0"),
+                "ConsignShopService.buyItem guards against it.quantity <= 0");
+        assertTrue(consignSrc.contains("public void claimOrDel(Player pl, byte action, int id)")
+                && consignSrc.contains("public List<ConsignItem> getItemCanKiGui(Player pl)"),
+                "ConsignShopService declares claimOrDel and getItemCanKiGui");
+        String claimOrDelBody = extractJavaBlock(consignSrc, "public void claimOrDel(Player pl, byte action, int id)");
+        String getItemCanKiGuiBody = extractJavaBlock(consignSrc, "public List<ConsignItem> getItemCanKiGui(Player pl)");
+        assertTrue(claimOrDelBody != null && claimOrDelBody.contains("if (pl == null || pl.inventory == null)"),
+                "ConsignShopService.claimOrDel null-guards pl and pl.inventory");
+        assertTrue(getItemCanKiGuiBody != null
+                && getItemCanKiGuiBody.contains("if (pl == null || pl.inventory == null)")
+                && getItemCanKiGuiBody.contains("for (int i = 0; i < pl.inventory.itemsBag.size(); i++)")
+                && !getItemCanKiGuiBody.contains("getIndexBag("),
+                "ConsignShopService.getItemCanKiGui null-guards inventory and uses int loop instead of byte getIndexBag");
+
+        // --- 2. UseItem.java ---
+        String useItemSrc = Files.readString(Path.of("src/services_func/UseItem.java"), StandardCharsets.UTF_8);
+        String[] syncedUseItemMethods = {
+                "public void NoelItemBox(Player pl, Item item)",
+                "public void openTuiNgocRongBang(Player pl, Item item)",
+                "public void useKeoGiangSinh(Player pl, Item item)",
+                "public void TuiVang(Player pl, Item item)",
+                "public void UseCard(Player pl, Item item)",
+                "public void eatPea(Player player)",
+                "private void upSkillPet(Player pl, Item item)",
+                "private void ItemSieuThanThuy(Player pl, Item item)"
+        };
+        for (String sig : syncedUseItemMethods) {
+            String body = extractJavaBlock(useItemSrc, sig);
+            String lockToken = sig.contains("Player player") ? "synchronized (player.inventory)" : "synchronized (pl.inventory)";
+            assertTrue(body != null && body.contains(lockToken),
+                    "UseItem " + sig + " synchronizes on inventory");
+            if (sig.contains("eatPea(")) {
+                assertTrue(body != null && body.contains("for (Item item : player.inventory.itemsBag)")
+                        && body.contains("item.template.type == 6 && item.quantity >= 1"),
+                        "UseItem.eatPea re-scans live type-6 pea inside inventory lock");
+            } else {
+                assertTrue(body != null && body.contains("findItemBag("),
+                        "UseItem " + sig + " re-validates live item via findItemBag");
+            }
+        }
+        String nrbBody = extractJavaBlock(useItemSrc, "public void openTuiNgocRongBang(Player pl, Item item)");
+        assertTrue(nrbBody != null && nrbBody.contains("copyItemsBag(pl)"),
+                "UseItem.openTuiNgocRongBang snapshots bag via copyItemsBag for rollback");
+        String case25Block = extractJavaBlock(useItemSrc, "case 25: {");
+        assertTrue(case25Block != null
+                && case25Block.contains("itemBagToBody(pl, indexBag);")
+                && case25Block.contains("break;"),
+                "UseItem case 25 ends with break;");
+        String eatGrapesBody = extractJavaBlock(useItemSrc, "private void eatGrapes(Player pl, Item item)");
+        assertTrue(eatGrapesBody != null && eatGrapesBody.contains("pl.nPoint.maxStamina <= 0"),
+                "UseItem.eatGrapes guards maxStamina <= 0");
+        String capsuleBody = extractJavaBlock(useItemSrc, "public void choseMapCapsule(Player pl, int index)");
+        assertTrue(capsuleBody != null && capsuleBody.contains("pl == null || pl.mapCapsule == null")
+                && capsuleBody.contains("zoneChose"),
+                "UseItem.choseMapCapsule null-checks mapCapsule and zoneChose");
+
+        // --- 3. Input.java ---
+        String inputSrc = Files.readString(Path.of("src/services_func/Input.java"), StandardCharsets.UTF_8);
+        assertTrue(inputSrc.contains("byte count = msg.reader().readByte();")
+                && inputSrc.contains("if (count < 0 || count > 32)"),
+                "Input.doInput validates byte count in 0..32");
+        assertTrue(inputSrc.contains("Client.gI().getPlayer(target.id) != target || target.beforeDispose")
+                && inputSrc.contains("Client.gI().getPlayer(pl.id) != pl || pl.beforeDispose"),
+                "Input validates online/non-disposed targets in FIND_PLAYER_GIFT_RUBY and TANG_NGOC_HONG");
+        assertTrue(inputSrc.contains("matches(\"\\\\d{6}\")"),
+                "Input MBV validates raw 6-digit string with \\\\d{6}");
+        assertTrue(inputSrc.contains("if (player.event != null)"),
+                "Input guards player.event != null before addEventPoint");
+
+        // --- 4. LuckyRound.java & Trade.java ---
+        String luckySrc = Files.readString(Path.of("src/services_func/LuckyRound.java"), StandardCharsets.UTF_8);
+        assertTrue(luckySrc.contains("if (player == null || player.idMark == null || msg == null)")
+                && luckySrc.contains("if (item != null && item.template != null)"),
+                "LuckyRound guards player/idMark/msg and item/item.template");
+        String tradeSrc = Files.readString(Path.of("src/services_func/Trade.java"), StandardCharsets.UTF_8);
+        assertTrue(tradeSrc.contains("if (player1 != null && player1.idMark != null)")
+                && tradeSrc.contains("if (player2 != null && player2.idMark != null)"),
+                "Trade.sendNotifyTrade null-guards player1/player2 and idMark");
+
+        // --- 5. NpcFactory.java ---
+        String npcFactorySrc = Files.readString(Path.of("src/npc/NpcFactory.java"), StandardCharsets.UTF_8);
+        assertTrue(npcFactorySrc.contains("player.idMark.getIndexMenu() == ConstNpc.SHENRON_1_3")
+                && npcFactorySrc.contains("showConfirmShenron(player, player.idMark.getIndexMenu(), (byte) select);"),
+                "NpcFactory fixes SHENRON_1_3 check and confirms non-last selections");
+        assertTrue(npcFactorySrc.contains("CONFIRM_REMOVE_ALL_ITEM_LUCKY_ROUND")
+                && npcFactorySrc.contains("itemsBoxCrackBall == null")
+                && npcFactorySrc.contains("synchronized (player.inventory)"),
+                "NpcFactory locks and null-guards CONFIRM_REMOVE_ALL_ITEM_LUCKY_ROUND");
+        String mbvCase = npcFactorySrc.substring(Math.max(0, npcFactorySrc.indexOf("int mbvState;")));
+        mbvCase = mbvCase.substring(0, Math.min(mbvCase.length(), 1400));
+        assertTrue(mbvCase.contains("synchronized (player.inventory)")
+                && mbvCase.contains("if (player.mbv == 0)")
+                && mbvCase.contains("500_000")
+                && mbvCase.contains("player.baovetaikhoan = true;"),
+                "NpcFactory MA_BAO_VE guards mbv == 0 and 500_000 charge inside synchronized (player.inventory)");
+
+        // --- 6. NPC classes (Whis, ToriBot, MagicTree, LyTieuNuong, MabuEgg, Bardock, DrDrief, Npc, VuaVegeta, QuyLaoKame) ---
+        String whisSrc = Files.readString(Path.of("src/npc_list/Whis.java"), StandardCharsets.UTF_8);
+        assertTrue(whisSrc.contains("synchronized (badges)")
+                && whisSrc.indexOf("synchronized (player.inventory)") < whisSrc.indexOf("synchronized (badges)")
+                && whisSrc.contains("} finally {"),
+                "Whis enforces inventory -> dataBadges lock order and finally cleanup");
+
+        String toriSrc = Files.readString(Path.of("src/npc_list/ToriBot.java"), StandardCharsets.UTF_8);
+        assertTrue(toriSrc.contains("RewardInboxDAO.enqueueReward(")
+                && toriSrc.contains("\"VIP_MILESTONE\""),
+                "ToriBot enqueues failed VIP items via RewardInboxDAO.enqueueReward");
+
+        String magicTreeSrc = Files.readString(Path.of("src/npc/MagicTree.java"), StandardCharsets.UTF_8);
+        assertTrue(magicTreeSrc.contains("private boolean isValidLevel(int lvl)")
+                && magicTreeSrc.contains("public int addPeaHarvest(byte level, int quantity)")
+                && magicTreeSrc.contains("} finally {"),
+                "MagicTree validates level, locks addPeaHarvest, and cleans up messages in finally");
+
+        String lySrc = Files.readString(Path.of("src/npc_list/LyTieuNuong.java"), StandardCharsets.UTF_8);
+        assertTrue(lySrc.contains("synchronized (gemHistory)")
+                && lySrc.contains("synchronized (goldHistory)")
+                && lySrc.contains("player.goldNormar >= 10_000_000")
+                && lySrc.contains("player.goldVIP >= 100_000_000")
+                && lySrc.contains("player.gemVIP >= 1_000")
+                && !lySrc.contains("lastTimeEnd ="),
+                "LyTieuNuong snapshots dataKQ_CSMM, does not reset lastTimeEnd, and enforces 10-entry limit");
+
+        String mabuEggSrc = Files.readString(Path.of("src/npc/MabuEgg.java"), StandardCharsets.UTF_8);
+        String openEggBody = extractJavaBlock(mabuEggSrc, "public void openEgg(int gender)");
+        assertTrue(openEggBody != null && openEggBody.contains("synchronized (this)")
+                && openEggBody.contains("pl.mabuEgg != this")
+                && mabuEggSrc.contains("} finally {"),
+                "MabuEgg synchronizes openEgg and cleans up messages in finally");
+
+        String bardockSrc = Files.readString(Path.of("src/npc_list/Bardock.java"), StandardCharsets.UTF_8);
+        assertTrue(bardockSrc.contains("synchronized (player.inventory)")
+                && bardockSrc.contains("player.goldenPeaCount -= 1"),
+                "Bardock locks goldenPeaCount updates on player.inventory");
+
+        String drDriefSrc = Files.readString(Path.of("src/npc_list/DrDrief.java"), StandardCharsets.UTF_8);
+        assertTrue(drDriefSrc.contains("synchronized (clan)")
+                && drDriefSrc.contains("clan.canUpdateClan(player)"),
+                "DrDrief synchronizes clan updates on clan");
+
+        for (String npcPath : new String[]{"src/npc/Npc.java", "src/npc_list/VuaVegeta.java", "src/npc_list/QuyLaoKame.java"}) {
+            String src = Files.readString(Path.of(npcPath), StandardCharsets.UTF_8);
+            assertTrue(src.contains("} finally {") && src.contains("msg.cleanup()"),
+                    npcPath + " cleans up Message in finally");
+        }
+
+        // --- 7. DAOs & Player.java ---
+        String playerDaoSrc = Files.readString(Path.of("src/database/PlayerDAO.java"), StandardCharsets.UTF_8);
+        assertTrue(playerDaoSrc.contains("player.itemEvent.remainingTVGSCount")
+                && playerDaoSrc.contains("player.itemEvent.remainingBanhQuyCount")
+                && playerDaoSrc.contains("player.itemEvent.remainingKeoNguoiTuyetCount")
+                && playerDaoSrc.contains("player.itemEvent.remainingCaTuyetCount")
+                && playerDaoSrc.contains("player.itemEvent.remainingChuongDongCount")
+                && playerDaoSrc.contains("player.itemEvent.remainingKeoDuongCount")
+                && playerDaoSrc.contains("player.itemEvent.lastItemKeoDuong"),
+                "PlayerDAO persists all 16 data_item_event fields");
+        assertTrue(playerDaoSrc.contains("taskMainIndex < player.playerTask.taskMain.subTasks.size()")
+                && playerDaoSrc.contains("new ArrayList<>(player.friends)")
+                && playerDaoSrc.contains("new ArrayList<>(player.enemies)")
+                && playerDaoSrc.contains("new ArrayList<>(player.playerSkill.skills)"),
+                "PlayerDAO bounds-checks subTasks and snapshots lists before serialization");
+
+        String beardevSrc = Files.readString(Path.of("src/database/beardev.java"), StandardCharsets.UTF_8);
+        assertTrue(beardevSrc.contains("parseItemTimeInt(dataArray, 0)")
+                && beardevSrc.contains("parseItemTimeLong(dataArray, 11)")
+                && beardevSrc.contains("dataArray.size() >= 6 && dataArray.get(1) != null")
+                && !beardevSrc.contains("&& false")
+                && !beardevSrc.contains("i < 20"),
+                "beardev uses per-index item_event guards, active inventory.event, clan_task size check, and lifts i < 20 cap");
+
+        String rewardInboxSrc = Files.readString(Path.of("src/database/RewardInboxDAO.java"), StandardCharsets.UTF_8);
+        String claimBody = extractJavaBlock(rewardInboxSrc, "public static int claimAllForPlayer(");
+        if (claimBody == null) {
+            int claimIdx = rewardInboxSrc.indexOf("claimAllForPlayer(");
+            claimBody = claimIdx >= 0 ? rewardInboxSrc.substring(claimIdx, Math.min(rewardInboxSrc.length(), claimIdx + 6500)) : "";
+        }
+        int tryMarkIdx = claimBody.indexOf("tryMarkProcessing(");
+        int addSpinIdx = claimBody.indexOf("addAccountSpin(");
+        int secondSyncIdx = claimBody.indexOf("synchronized (player.inventory)", tryMarkIdx > 0 ? tryMarkIdx : 0);
+        assertTrue(tryMarkIdx > 0 && addSpinIdx > tryMarkIdx && secondSyncIdx > addSpinIdx
+                && claimBody.contains("releaseToPending(entry.id, \"addAccountSpin returned false\")")
+                && claimBody.contains("[RECONCILE-CRITICAL]"),
+                "RewardInboxDAO calls tryMarkProcessing & addAccountSpin outside synchronized (player.inventory) before mutation");
+
+        String superRankSrc = Files.readString(Path.of("src/database/SuperRankDAO.java"), StandardCharsets.UTF_8);
+        assertTrue(superRankSrc.contains("i < player.superRank.lastTime.size()")
+                && superRankSrc.contains("Logger.logException(SuperRankDAO.class, e)")
+                && superRankSrc.contains("rs.getLong(\"player_id\")")
+                && superRankSrc.contains("public static int getRank(long playerId)"),
+                "SuperRankDAO guards lastTime.size(), logs exceptions, and uses long player_id");
+
+        String histTxSrc = Files.readString(Path.of("src/database/HistoryTransactionDAO.java"), StandardCharsets.UTF_8);
+        assertTrue(histTxSrc.contains("long goldP1, long goldP2")
+                && histTxSrc.contains("if (pl1 == null || pl2 == null)")
+                && histTxSrc.contains("new StringBuilder("),
+                "HistoryTransactionDAO widens gold to long, null-guards players/items, and uses StringBuilder");
+
+        String auraPrefsSrc = Files.readString(Path.of("src/database/PlayerAuraPrefsDAO.java"), StandardCharsets.UTF_8);
+        assertTrue(auraPrefsSrc.contains("private static final Object TABLE_LOCK = new Object();")
+                && auraPrefsSrc.contains("synchronized (TABLE_LOCK)"),
+                "PlayerAuraPrefsDAO uses dedicated TABLE_LOCK");
+
+        String playerSrc = Files.readString(Path.of("src/player/Player.java"), StandardCharsets.UTF_8);
+        assertTrue(playerSrc.contains("public volatile boolean auraPrefsDirty = false;"),
+                "Player marks auraPrefsDirty as volatile");
+
+        // --- 8. NPoint.java, Service.java & SkillService.java ---
+        String npointSrc = Files.readString(Path.of("src/player/NPoint.java"), StandardCharsets.UTF_8);
+        assertTrue(npointSrc.contains("long hpHoiLong = (long) this.hpMax / 100L;")
+                && npointSrc.contains("long mpHoiLong = (long) this.mpMax / 100L;")
+                && npointSrc.contains("long hpMax = (long) this.hpg + this.hpAdd;")
+                && npointSrc.contains("long next = (long) this.mp - sub;")
+                && npointSrc.contains("this.player.inventory.itemsBody.size() > 5")
+                && npointSrc.contains("long hpRecovered = (long) hpMax * tiLeHoiPhuc / 100L;")
+                && npointSrc.contains("long mpRecovered = (long) mpMax * tiLeHoiPhuc / 100L;"),
+                "NPoint widens/clamps regen, HP/MP/subMP, guards setThoBulma size > 5, and uses long charge recovery");
+        int firstTriTue4 = npointSrc.indexOf("this.player.charms.tdTriTue4");
+        int secondTriTue4 = firstTriTue4 >= 0 ? npointSrc.indexOf("this.player.charms.tdTriTue4", firstTriTue4 + 1) : -1;
+        assertTrue(firstTriTue4 >= 0 && secondTriTue4 == -1,
+                "NPoint has no duplicate tdTriTue4 block");
+
+        String serviceSrc = Files.readString(Path.of("src/services/Service.java"), StandardCharsets.UTF_8);
+        assertTrue(serviceSrc.contains("if (text.equals(\"part\")) {\n            if (player.isAdmin())")
+                || serviceSrc.contains("if (text.equals(\"part\")) {\r\n            if (player.isAdmin())"),
+                "Service gates \"part\" chat command behind player.isAdmin()");
+        assertTrue(serviceSrc.contains("try (java.sql.Connection con = LocalManager.getConnection();\n                java.sql.PreparedStatement ps = con.prepareStatement(\"update player SET total_damage_maydam")
+                || (serviceSrc.contains("java.sql.PreparedStatement ps = con.prepareStatement(\"update player SET total_damage_maydam")
+                        && serviceSrc.contains("java.sql.PreparedStatement ps = con.prepareStatement(\"UPDATE player SET point_maydam")),
+                "Service uses try-with-resources PreparedStatement for maydam updates");
+        assertTrue(serviceSrc.contains("List<Player> loadedPlayers = new ArrayList<>();")
+                && serviceSrc.contains("pl.dispose();")
+                && serviceSrc.contains("long rawDmg = (long) player.nPoint.dame + (long) plM.nPoint.hp / 10L;")
+                && serviceSrc.contains("500K vàng")
+                && serviceSrc.contains("if (mbv < 100000 || mbv > 999999)")
+                && serviceSrc.contains("!\"thanhTichKhiGas\".equals(column) && !\"thanhTichCDRD\".equals(column)"),
+                "Service disposes top players, snapshots mabu attack in long, matches 500K vàng, checks mbv range, and allowlists clan top column");
+
+        String skillSvcSrc = Files.readString(Path.of("src/services/SkillService.java"), StandardCharsets.UTF_8);
+        assertTrue(skillSvcSrc.contains("!(player.effectSkill != null && player.effectSkill.isHaveEffectSkill())")
+                && skillSvcSrc.contains("pl.nPoint.setHP((long) pl.nPoint.hp + ((long) pl.nPoint.hp * tileHP / 100L));")
+                && skillSvcSrc.contains("player.nPoint.setHP((long) player.nPoint.hp + ((long) player.nPoint.hp * tileHP / 100L));"),
+                "SkillService fixes type-2 effect skill gate and uses setHP in HUYT_SAO");
+
+        // --- 9. Web files ---
+        String bangHoiSrc = Files.readString(Path.of("web/bang-hoi.php"), StandardCharsets.UTF_8);
+        assertTrue(bangHoiSrc.contains("FEATURE_CLAN_HUB")
+                && bangHoiSrc.contains("FEATURE_CLAN_WAR")
+                && bangHoiSrc.contains("FEATURE_GUILD_BOSS")
+                && bangHoiSrc.contains("$featureEnabled = $clanHubEnabled || $clanWarEnabled || $guildBossEnabled;")
+                && bangHoiSrc.contains("if (!$featureEnabled):"),
+                "web/bang-hoi.php gates queries and UI behind the 3-flag OR check");
+
+        String noelIndexSrc = Files.readString(Path.of("web/noel/index.php"), StandardCharsets.UTF_8);
+        assertTrue(noelIndexSrc.contains("<?php if ($activeMain === null): ?>")
+                && noelIndexSrc.contains("Đang Chờ Mở Mùa Mới")
+                && noelIndexSrc.contains("targetPoints <= 0"),
+                "web/noel/index.php renders neutral state and guards updateSnowman when $activeMain === null");
+
+        String noelTopSrc = Files.readString(Path.of("web/noel/dua-top.php"), StandardCharsets.UTF_8);
+        assertTrue(noelTopSrc.contains("<?php if ($activeMain === null || empty($rewardTiers)): ?>")
+                && noelTopSrc.contains("Chưa có phần thưởng Đua Top đang mở"),
+                "web/noel/dua-top.php renders neutral state when $activeMain === null");
+
+        String forumCss = Files.readString(Path.of("web/view/static/css/forum-epic.css"), StandardCharsets.UTF_8);
+        assertTrue(forumCss.contains("@media (max-width: 480px)")
+                && forumCss.contains("grid-template-columns: repeat(2, minmax(0, 1fr));")
+                && forumCss.contains("@media (max-width: 360px)")
+                && forumCss.contains("grid-template-columns: minmax(0, 1fr);"),
+                "forum-epic.css uses 2-col at <=480px and 1-col at <=360px");
+
+        String nroCss = Files.readString(Path.of("web/view/static/css/nro-redesign.css"), StandardCharsets.UTF_8);
+        String snowmanStageBlock = extractJavaBlock(nroCss, ".snowman-stage-wrap {");
+        assertTrue(snowmanStageBlock != null && snowmanStageBlock.contains("overflow: hidden;"),
+                "nro-redesign.css sets overflow: hidden on .snowman-stage-wrap");
+    }
+
+    // -------------------------------------------------------------------------
+    // Suite 41: Wave D4 Models, Mobs, Yardart, Bosses & Repo-Wide Event-Point Safety
+    // -------------------------------------------------------------------------
+    private static void testWaveD4ModelsMobsYardartBossesAndEventPointSafety() throws Exception {
+        // --- 1. ShenronEvent.java ---
+        String shenronSrc = Files.readString(Path.of("src/models/ShenronEvent.java"), StandardCharsets.UTF_8);
+        String shenronConfirm = extractJavaBlock(shenronSrc, "public synchronized void confirmWish()");
+        assertTrue(shenronConfirm != null
+                && shenronConfirm.contains("if (shenronLeave || player == null || player.idMark == null)")
+                && shenronConfirm.contains("this.player.inventory == null || this.player.inventory.itemsBody == null")
+                && shenronConfirm.contains("this.player.inventory.itemsBody.size() <= 1")
+                && shenronConfirm.contains("this.player.inventory.itemsBody.get(1) == null")
+                && shenronConfirm.contains("player.nPoint.calPoint();")
+                && shenronConfirm.contains("Service.gI().point(player);"),
+                "ShenronEvent.confirmWish is synchronized, guards player/idMark/itemsBody.get(1), and calls calPoint+point");
+
+        String shenronLeaveBlk = extractJavaBlock(shenronSrc, "public synchronized void shenronLeave()");
+        assertTrue(shenronLeaveBlk != null, "ShenronEvent.shenronLeave is synchronized");
+        int slZoneCheck = shenronLeaveBlk != null ? shenronLeaveBlk.indexOf("if (player.zone != null)") : -1;
+        int slClearRef = shenronLeaveBlk != null ? shenronLeaveBlk.indexOf("player.shenronEvent = null;") : -1;
+        int slClearAppear = shenronLeaveBlk != null ? shenronLeaveBlk.indexOf("player.isShenronAppear = false;") : -1;
+        int slClearSelect = shenronLeaveBlk != null ? shenronLeaveBlk.indexOf("select = -1;") : -1;
+        assertTrue(slZoneCheck > 0 && slClearRef > 0 && slClearRef < slZoneCheck
+                && slClearAppear > 0 && slClearAppear < slZoneCheck
+                && slClearSelect > slZoneCheck,
+                "ShenronEvent.shenronLeave cleans up player refs outside zone != null and resets select = -1");
+        assertTrue(shenronSrc.contains("Client.gI().getPlayer(playerId)")
+                && shenronSrc.contains("} finally {")
+                && shenronSrc.contains("msg.cleanup();"),
+                "ShenronEvent.update handles offline player lookup and cleans up msg in finally");
+
+        // --- 2. MobEffectSkill.java ---
+        String mobEffSrc = Files.readString(Path.of("src/mob/MobEffectSkill.java"), StandardCharsets.UTF_8);
+        String isHaveBlk = extractJavaBlock(mobEffSrc, "public boolean isHaveEffectSkill()");
+        assertTrue(isHaveBlk != null && isHaveBlk.contains("isBinh"),
+                "MobEffectSkill.isHaveEffectSkill() includes isBinh");
+        String removeBinhBlk = extractJavaBlock(mobEffSrc, "public void removeBinh()");
+        assertTrue(removeBinhBlk != null && removeBinhBlk.contains("this.playerUseMafuba = null;"),
+                "MobEffectSkill.removeBinh() clears this.playerUseMafuba = null");
+        assertTrue(mobEffSrc.contains("if (plAtt == null || plAtt.newSkill == null)")
+                && mobEffSrc.contains("this.lastTimeMaPhongBa = lastTimeBinh;"),
+                "MobEffectSkill.setBinh() guards plAtt/newSkill and initializes lastTimeMaPhongBa");
+        int mobEffFinallyCount = mobEffSrc.split("\\} finally \\{", -1).length - 1;
+        assertTrue(mobEffFinallyCount >= 5,
+                "MobEffectSkill wraps msg.cleanup() in finally across all 5 remove methods (found=" + mobEffFinallyCount + ")");
+
+        // --- 3. MobMe.java ---
+        String mobMeSrc = Files.readString(Path.of("src/mob/MobMe.java"), StandardCharsets.UTF_8);
+        assertTrue(mobMeSrc.contains("player.playerSkill.getSkillbyId(12)")
+                && mobMeSrc.contains("Skill skill12 = (player != null && player.playerSkill != null)"),
+                "MobMe constructor null-guards skill 12 lookup");
+        int mobMeSnapCount = mobMeSrc.split("Player p = this\\.player;", -1).length - 1;
+        assertTrue(mobMeSnapCount >= 4,
+                "MobMe snapshots Player p = this.player across lifecycle methods (found=" + mobMeSnapCount + ")");
+        assertTrue(mobMeSrc.contains("synchronized (mob)")
+                && mobMeSrc.contains("!mob.isDie() && mob.point.gethp() > this.point.dame"),
+                "MobMe.attack() synchronizes mob HP check and update on mob");
+        assertTrue(mobMeSrc.contains("int maxDamage = Math.max(1, point.maxHp / 20);"),
+                "MobMe.injured() clamps maxDamage with Math.max(1, point.maxHp / 20)");
+        int mobMeFinallyCount = mobMeSrc.split("\\} finally \\{", -1).length - 1;
+        assertTrue(mobMeFinallyCount >= 6,
+                "MobMe wraps all msg.cleanup() calls in finally (found=" + mobMeFinallyCount + ")");
+
+        // --- 4. BigBoss.java & MobPoint.java ---
+        String bigBossSrc = Files.readString(Path.of("src/mob/BigBoss.java"), StandardCharsets.UTF_8);
+        assertTrue(bigBossSrc.contains("if (zone != null && zone.isGoldenFriezaAlive"),
+                "BigBoss guards zone != null before checking zone.isGoldenFriezaAlive");
+        String mobPointSrc = Files.readString(Path.of("src/mob/MobPoint.java"), StandardCharsets.UTF_8);
+        assertTrue(mobPointSrc.contains("long dameAttack = (long) this.dame + Util.nextInt(-(this.dame / 100), (this.dame / 100));")
+                && mobPointSrc.contains("return (int) Math.max(0L, Math.min(Integer.MAX_VALUE, dameAttack));"),
+                "MobPoint widens dame variance math to long clamped to [0, Integer.MAX_VALUE]");
+
+        // --- 5. Yardart.java [P0] ---
+        String yardSrc = Files.readString(Path.of("src/boss/yardrat/Yardart.java"), StandardCharsets.UTF_8);
+        String yardNoComments = yardSrc.replaceAll("(?m)^\\s*//.*$", "");
+        assertTrue(!yardNoComments.contains("this.nPoint.hp = 1;"),
+                "Yardart does NOT reset this.nPoint.hp = 1 after hsChar");
+        assertTrue(yardNoComments.contains("Service.gI().hsChar(this, this.nPoint.hpMax, this.nPoint.mpMax);\n                this.nPoint.hp = this.nPoint.hpMax;\n                this.nPoint.mp = this.nPoint.mpMax;")
+                || yardNoComments.contains("Service.gI().hsChar(this, this.nPoint.hpMax, this.nPoint.mpMax);\r\n                this.nPoint.hp = this.nPoint.hpMax;\r\n                this.nPoint.mp = this.nPoint.mpMax;"),
+                "Yardart preserves hpMax and mpMax after hsChar");
+        assertTrue(yardNoComments.contains("if (plAtt != null && !plAtt.isBot)")
+                && yardNoComments.contains("this.playerSkill == null || this.playerSkill.skillSelect == null || this.playerSkill.skillSelect.template == null")
+                && yardNoComments.contains("Math.max(1L, Math.min(Integer.MAX_VALUE, rawDame))")
+                && yardNoComments.contains("int maxHit = Math.max(1, this.nPoint.hpMax / 100);"),
+                "Yardart guards !plAtt.isBot, skillSelect/template nulls, long-clamped dame, and maxHit >= 1");
+
+        // --- 6. All 8 reversed null-check bosses ---
+        String[] eightBosses = new String[]{
+            "src/boss/luyen_tap_tu_dong/TrainingBoss.java",
+            "src/boss/luyen_tap_tu_dong/ToSuKaio.java",
+            "src/boss/vo_dai_hat_mit/DeathOrAliveArena.java",
+            "src/boss/vo_dai_hat_mit/BongBang.java",
+            "src/boss/vo_dai_hat_mit/Dracula.java",
+            "src/boss/vo_dai_hat_mit/NguoiVoHinh.java",
+            "src/boss/vo_dai_hat_mit/ThoDauBac.java",
+            "src/boss/vo_dai_hat_mit/VuaQuySaTang.java"
+        };
+        java.util.regex.Pattern reversedNull = java.util.regex.Pattern.compile("playerAtt\\.location\\s*!=\\s*null\\s*&&\\s*playerAtt\\s*!=\\s*null");
+        for (String rel : eightBosses) {
+            String src = Files.readString(Path.of(rel), StandardCharsets.UTF_8);
+            assertTrue(!reversedNull.matcher(src).find(),
+                    rel + " has ZERO reversed playerAtt.location != null && playerAtt != null checks");
+            assertTrue(src.contains("playerAtt != null && playerAtt.location != null")
+                    || src.contains("playerAtt == null || playerAtt.location == null"),
+                    rel + " checks playerAtt null before playerAtt.location");
+        }
+        String tbSrc = Files.readString(Path.of("src/boss/luyen_tap_tu_dong/TrainingBoss.java"), StandardCharsets.UTF_8);
+        assertTrue(tbSrc.contains("(long) this.nPoint.hp + (long) this.nPoint.hpMax / 5L")
+                && tbSrc.contains("} finally {") && tbSrc.contains("msg.cleanup();"),
+                "TrainingBoss clamps buffPea() in long and cleans up msg in finally");
+        String doaaSrc = Files.readString(Path.of("src/boss/vo_dai_hat_mit/DeathOrAliveArena.java"), StandardCharsets.UTF_8);
+        assertTrue(doaaSrc.contains("long scaledHp = (long) playerAtt.nPoint.hpMax")
+                && doaaSrc.contains("Math.max(1L, Math.min(Integer.MAX_VALUE, scaledHp))"),
+                "DeathOrAliveArena clamps scaled hpMax in long [1, Integer.MAX_VALUE]");
+        assertTrue(Files.readString(Path.of("src/boss/vo_dai_hat_mit/Dracula.java"), StandardCharsets.UTF_8)
+                .contains("if (playerAtt != null && playerAtt.nPoint != null"),
+                "Dracula.hutMau guards playerAtt and playerAtt.nPoint");
+        assertTrue(Files.readString(Path.of("src/boss/vo_dai_hat_mit/NguoiVoHinh.java"), StandardCharsets.UTF_8)
+                .contains("if (playerAtt == null || playerAtt.location == null)"),
+                "NguoiVoHinh.tanHinh guards playerAtt/location");
+
+        // --- 7. Core boss hardening ---
+        String whisSrc = Files.readString(Path.of("src/boss/luyen_tap_tu_dong/Whis.java"), StandardCharsets.UTF_8);
+        assertTrue(whisSrc.contains("if (playerAtt == null || playerAtt.zone == null || playerAtt.traning == null)")
+                && whisSrc.contains("Math.max(1L, Math.min(Integer.MAX_VALUE, (long) this.nPoint.hpMax * level))")
+                && whisSrc.contains("Math.max(1L, Math.min(Integer.MAX_VALUE, (long) this.nPoint.dame * level))")
+                && whisSrc.contains("if (plKill != null && !plKill.isBot)"),
+                "Whis guards joinMap/traning, clamps hpMax/dame in long, and gates die() on !plKill.isBot");
+
+        String pocSrc = Files.readString(Path.of("src/boss/ma_vuong_picolo/Pocolo.java"), StandardCharsets.UTF_8);
+        String pocLaze = extractJavaBlock(pocSrc, "public void laze()");
+        assertTrue(pocLaze != null && pocLaze.contains("if (this.zone != null)") && pocLaze.contains("} finally {"),
+                "Pocolo.laze guards zone != null and cleans up msg in finally");
+        assertTrue(pocSrc.contains("this.playerSkill.skills.size() > 22")
+                && pocSrc.contains("Math.min(22, this.playerSkill.skills.size() - 1)")
+                && pocSrc.contains("if (plKill != null && !plKill.isBot)"),
+                "Pocolo bounds-checks skills.size() and gates die() on !plKill.isBot");
+
+        String brolySrc = Files.readString(Path.of("src/boss/Broly/Broly.java"), StandardCharsets.UTF_8);
+        assertTrue(!brolySrc.contains("hpMax == 1_500_000")
+                && brolySrc.contains("hpMax >= 1_500_000")
+                && brolySrc.contains("this.zone.map.zones.size() > 2"),
+                "Broly uses hpMax >= 1_500_000 and guards zones.size() > 2");
+        String brolyJoin2 = extractJavaBlock(brolySrc, "public void joinMap2()");
+        assertTrue(brolyJoin2 != null
+                && brolyJoin2.contains("this.lastZone = null;")
+                && brolyJoin2.contains("this.changeStatus(BossStatus.REST);")
+                && !brolyJoin2.contains("BossStatus.DIE"),
+                "Broly.joinMap2 transitions to BossStatus.REST (not DIE) when no free zone exists");
+
+        String stSrc = Files.readString(Path.of("src/boss/event_hung_vuong/SonTinh.java"), StandardCharsets.UTF_8);
+        assertTrue(stSrc.contains("if (plKill == null || plKill.isBot || this.zone == null || this.zone.map == null)")
+                && stSrc.contains("if (plKill.event != null)")
+                && stSrc.contains("if (this.parentBoss != null)")
+                && stSrc.contains("playerReward != null && playerReward.isPl() && !isReward && this.zone != null && this.zone.map != null"),
+                "SonTinh guards plKill/isBot/zone/zone.map/event/parentBoss/playerReward");
+        String ttSrc = Files.readString(Path.of("src/boss/event_hung_vuong/ThuyTinh.java"), StandardCharsets.UTF_8);
+        assertTrue(ttSrc.contains("if (plKill == null || plKill.isBot || this.zone == null || this.zone.map == null)")
+                && ttSrc.contains("if (plKill.event != null)")
+                && ttSrc.contains("this.bossAppearTogether != null && this.currentLevel >= 0 && this.currentLevel < this.bossAppearTogether.length")
+                && ttSrc.contains("playerReward != null && playerReward.isPl() && !isReward && this.zone != null && this.zone.map != null"),
+                "ThuyTinh guards plKill/isBot/zone/zone.map/event/bossAppearTogether/playerReward");
+
+        String mabu2hSrc = Files.readString(Path.of("src/boss/MajinBuu_14h/Mabu2H.java"), StandardCharsets.UTF_8);
+        assertTrue(mabu2hSrc.contains("new CopyOnWriteArrayList<>()")
+                && mabu2hSrc.contains("List<Player> pls = new ArrayList<>(this.maBuEat);")
+                && mabu2hSrc.contains("this.maBuEat.clear();")
+                && mabu2hSrc.contains("if (plKill == null || plKill.isBot)")
+                && mabu2hSrc.contains("if (plKill.event != null)")
+                && mabu2hSrc.contains("Boss.calcProgressiveHpDamageCap("),
+                "Mabu2H uses CopyOnWriteArrayList, snapshots/clears maBuEat, guards bot/event, keeps progressive cap");
+        String superBuSrc = Files.readString(Path.of("src/boss/MajinBuu_14h/SuperBu.java"), StandardCharsets.UTF_8);
+        assertTrue(superBuSrc.contains("List<Player> pls = new ArrayList<>(mabu.maBuEat);")
+                && superBuSrc.contains("mabu.maBuEat.clear();")
+                && superBuSrc.contains("if (plKill == null || plKill.isBot)")
+                && superBuSrc.contains("if (plKill.event != null)")
+                && superBuSrc.contains("Boss.calcProgressiveHpDamageCap("),
+                "SuperBu snapshots/clears maBuEat, guards bot/event, and keeps progressive cap");
+
+        String dgSrc = Files.readString(Path.of("src/map/phoban/DestronGas.java"), StandardCharsets.UTF_8);
+        assertTrue(dgSrc.contains("public List<Boss> bosses = new CopyOnWriteArrayList<>();")
+                && dgSrc.contains("List<Boss> snapshot = new ArrayList<>(this.bosses);")
+                && dgSrc.contains("this.bosses.clear();"),
+                "DestronGas uses CopyOnWriteArrayList for bosses and snapshots/clears in dispose()");
+        String dlSrc = Files.readString(Path.of("src/boss/khi_gas/DrLychee.java"), StandardCharsets.UTF_8);
+        String dlLeave = extractJavaBlock(dlSrc, "public void leaveMap()");
+        assertTrue(dlLeave != null
+                && dlLeave.contains("(this.isDie() || this.bossStatus == BossStatus.DIE)")
+                && dlLeave.contains("new Hatchiyack("),
+                "DrLychee.leaveMap gates Hatchiyack spawn on isDie() || BossStatus.DIE");
+
+        String sbhSrc41 = Files.readString(Path.of("src/boss/Cell/SieuBoHung.java"), StandardCharsets.UTF_8);
+        assertTrue(sbhSrc41.contains("if (this.zone == null || this.zone.map == null || plKill == null)")
+                && sbhSrc41.contains("if (plKill.event != null)")
+                && sbhSrc41.contains("if (!callCellCon && effectiveDamage >= this.nPoint.hp)"),
+                "SieuBoHung guards zone.map/event and uses effectiveDamage for callCellCon()");
+
+        String gfSrc41 = Files.readString(Path.of("src/boss/Golden_fireza/GoldenFrieza.java"), StandardCharsets.UTF_8);
+        assertTrue(gfSrc41.contains("if (this.zone == null || this.zone.map == null || plKill == null)")
+                && gfSrc41.contains("if (plKill.event != null)")
+                && gfSrc41.contains("this.bossAppearTogether != null && this.currentLevel >= 0 && this.currentLevel < this.bossAppearTogether.length")
+                && gfSrc41.contains("Boss.calcProgressiveHpDamageCap(")
+                && !gfSrc41.contains("50_000_000L"),
+                "GoldenFrieza guards zone.map/event/bossAppearTogether and preserves progressive cap");
+
+        String lanSrc = Files.readString(Path.of("src/boss/event_tet/LanCon.java"), StandardCharsets.UTF_8);
+        assertTrue(lanSrc.contains("if (pl == null || pl.location == null || pl.isDie())")
+                && lanSrc.contains("!pl.isBot && !pl.isBoss && (pl.effectSkill == null || !pl.effectSkill.isShielding) && !pl.isDie()"),
+                "LanCon guards pl.location in afk() and bot/boss/shield/isDie before pl.setDie()");
+
+        String cumberSrc = Files.readString(Path.of("src/boss/cumber/Cumber.java"), StandardCharsets.UTF_8);
+        assertTrue(cumberSrc.contains("Math.max(1L, damage - Util.nextInt(100000))")
+                && cumberSrc.contains("if (this.zone == null || this.zone.map == null || plKill == null)")
+                && cumberSrc.contains("if (plKill.event != null)"),
+                "Cumber clamps injured subtraction to Math.max(1L, ...) and guards zone.map/event");
+
+        String srSrc = Files.readString(Path.of("src/boss/sieu_hang/SuperRank.java"), StandardCharsets.UTF_8);
+        assertTrue(srSrc.contains("if (this.playerSkill == null || this.playerSkill.skills == null || this.playerSkill.skills.isEmpty())")
+                && srSrc.contains("if (playerAtt != null && player != null && playerAtt.zone != null)"),
+                "SuperRank guards empty skills in attack() and playerAtt/player/zone in joinMap()");
+        int fusionAssignCount = srSrc.split("this\\.fusion = player\\.fusion;", -1).length - 1;
+        assertEq(1, fusionAssignCount, "SuperRank.joinMap assigns this.fusion = player.fusion exactly once");
+        String srLeave = extractJavaBlock(srSrc, "public void leaveMap()");
+        assertTrue(srLeave != null
+                && srLeave.contains("this.pet = null;")
+                && srLeave.contains("this.effectSkill = null;")
+                && srLeave.contains("this.nPoint = null;")
+                && srLeave.contains("this.fusion = null;"),
+                "SuperRank.leaveMap nulls aliased player refs after dispose()");
+
+        // --- 8. Boss_mini/* ---
+        String anTromSrc = Files.readString(Path.of("src/boss/Boss_mini/AnTrom.java"), StandardCharsets.UTF_8);
+        assertTrue(anTromSrc.contains("synchronized (pl.inventory)")
+                && anTromSrc.contains("pl.inventory.gold >= 1_000_000_000L")
+                && anTromSrc.contains("Util.nextInt(4_000_000, 5_000_000)")
+                && anTromSrc.contains("pl.location == null")
+                && anTromSrc.contains("if (plKill != null && !plKill.isBot)")
+                && anTromSrc.contains("if (plKill.event != null)"),
+                "AnTrom synchronizes on pl.inventory, fixes >=1B theft tier (4M-5M), and guards location/isBot/event");
+
+        String odoSrc = Files.readString(Path.of("src/boss/Boss_mini/Odo.java"), StandardCharsets.UTF_8);
+        assertTrue(odoSrc.contains("if (plKill == null || plKill.isBot || this.zone == null || this.zone.map == null)")
+                && odoSrc.contains("if (plKill.event != null)")
+                && odoSrc.contains("!this.zone.map.zones.isEmpty()"),
+                "Odo guards plKill/isBot/zone/zone.map/event and non-empty zones");
+
+        String rongNhiSrc = Files.readString(Path.of("src/boss/Boss_mini/RongNhi.java"), StandardCharsets.UTF_8);
+        assertTrue(rongNhiSrc.contains("if (plKill == null || plKill.isBot || this.zone == null || this.zone.map == null)")
+                && rongNhiSrc.contains("if (plKill.event != null)"),
+                "RongNhi guards plKill/isBot/zone/zone.map/event");
+
+        String soiSrc = Files.readString(Path.of("src/boss/Boss_mini/SoiHecQuyn.java"), StandardCharsets.UTF_8);
+        assertTrue(soiSrc.contains("if (plKill == null || plKill.isBot || this.zone == null || this.zone.map == null)")
+                && soiSrc.contains("if (plKill.event != null)")
+                && soiSrc.contains("!this.zone.map.zones.isEmpty()"),
+                "SoiHecQuyn guards plKill/isBot/zone/zone.map/event and non-empty zones");
+
+        for (String miniName : new String[]{"MatTroi.java", "Virut.java"}) {
+            String ms = Files.readString(Path.of("src/boss/Boss_mini/" + miniName), StandardCharsets.UTF_8);
+            String mActive = extractJavaBlock(ms, "public void active()");
+            String mDie = extractJavaBlock(ms, "public void die(Player plKill)");
+            String mLeave = extractJavaBlock(ms, "public void leaveMap()");
+            assertTrue(mActive != null && mActive.contains("this.checkGlobalEffects();"),
+                    miniName + ".active() calls checkGlobalEffects()");
+            assertTrue(mDie != null && mDie.contains("if (plKill != null && !plKill.isBot)")
+                    && mDie.contains("this.checkGlobalEffects();")
+                    && mDie.contains("this.globalEffectTimers.clear();"),
+                    miniName + ".die() guards !plKill.isBot and clears global effects");
+            assertTrue(mLeave != null && mLeave.contains("this.checkGlobalEffects();")
+                    && mLeave.contains("this.globalEffectTimers.clear();"),
+                    miniName + ".leaveMap() runs checkGlobalEffects() and clears globalEffectTimers");
+        }
+        assertTrue(Files.readString(Path.of("src/boss/Boss_mini/Virut.java"), StandardCharsets.UTF_8)
+                .contains("if (plKill.event != null)"),
+                "Virut.reward() guards plKill.event != null");
+
+        // --- 9. Repo-wide src/boss/ (+ src/boss_con_duong_ran_doc/) event.addEventPoint scan ---
+        int eventPointSites = 0;
+        List<String> unguardedEventPoints = new ArrayList<>();
+        for (String rootDir : new String[]{"src/boss", "src/boss_con_duong_ran_doc"}) {
+            Path rootPath = Path.of(rootDir);
+            if (!Files.exists(rootPath)) {
+                continue;
+            }
+            try (java.util.stream.Stream<Path> stream = Files.walk(rootPath)) {
+                List<Path> javaFiles = stream.filter(p -> Files.isRegularFile(p) && p.toString().endsWith(".java"))
+                        .collect(java.util.stream.Collectors.toList());
+                for (Path jf : javaFiles) {
+                    List<String> lines = Files.readAllLines(jf, StandardCharsets.UTF_8);
+                    for (int i = 0; i < lines.size(); i++) {
+                        String trimmed = lines.get(i).trim();
+                        if (trimmed.startsWith("//") || !trimmed.contains(".event.addEventPoint(")) {
+                            continue;
+                        }
+                        eventPointSites++;
+                        int from = Math.max(0, i - 8);
+                        StringBuilder ctx = new StringBuilder();
+                        for (int j = from; j <= i; j++) {
+                            ctx.append(lines.get(j)).append(' ');
+                        }
+                        if (!ctx.toString().matches(".*event\\s*!=\\s*null.*")) {
+                            unguardedEventPoints.add(jf.toString().replace('\\', '/') + ":" + (i + 1));
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(eventPointSites > 0,
+                "Repo-wide addEventPoint scan inspected live call sites (count=" + eventPointSites + ")");
+        assertTrue(unguardedEventPoints.isEmpty(),
+                "Zero unguarded .event.addEventPoint( calls remain under src/boss/ (unguarded=" + unguardedEventPoints + ")");
     }
 }

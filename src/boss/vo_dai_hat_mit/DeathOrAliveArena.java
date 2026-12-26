@@ -44,7 +44,7 @@ public abstract class DeathOrAliveArena extends Boss {
 
     @Override
     public void afk() {
-        if (!(playerAtt.location != null && playerAtt != null && playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone))) {
+        if (!(playerAtt != null && playerAtt.location != null && playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone))) {
             this.leaveMap();
         }
     }
@@ -62,7 +62,7 @@ public abstract class DeathOrAliveArena extends Boss {
     @Override
     public void attack() {
         try {
-            if (playerAtt.location != null && playerAtt != null && playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone)) {
+            if (playerAtt != null && playerAtt.location != null && playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone)) {
                 if (this.isDie()) {
                     return;
                 }
@@ -92,12 +92,15 @@ public abstract class DeathOrAliveArena extends Boss {
 
     @Override
     public void joinMap() {
-        if (playerAtt.zone != null) {
-            this.zone = playerAtt.zone;
-            this.nPoint.hpMax = playerAtt.nPoint.hpMax / 100 * (100 + ((int) Math.abs(this.id) - 82));
-            this.nPoint.hp = this.nPoint.hpMax;
-            ChangeMapService.gI().changeMap(this, this.zone, 523, 336);
+        if (playerAtt == null || playerAtt.zone == null || playerAtt.nPoint == null) {
+            this.leaveMap();
+            return;
         }
+        this.zone = playerAtt.zone;
+        long scaledHp = (long) playerAtt.nPoint.hpMax * (100L + (Math.abs(this.id) - 82L)) / 100L;
+        this.nPoint.hpMax = (int) Math.max(1L, Math.min(Integer.MAX_VALUE, scaledHp));
+        this.nPoint.hp = this.nPoint.hpMax;
+        ChangeMapService.gI().changeMap(this, this.zone, 523, 336);
     }
 
     protected void immortalMp() {

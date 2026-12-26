@@ -255,9 +255,14 @@ public class QuyLaoKame extends Npc {
             player.BoughtSkill.add(itemTemplateSkillId);
             SkillUtil.setSkill(player, curSkill);
             var msg = Service.gI().messageSubCommand((byte) 62);
-            msg.writer().writeShort(curSkill.skillId);
-            player.sendMessage(msg);
-            msg.cleanup();
+            try {
+                msg.writer().writeShort(curSkill.skillId);
+                player.sendMessage(msg);
+            } finally {
+                if (msg != null) {
+                    msg.cleanup();
+                }
+            }
             PlayerService.gI().sendInfoHpMpMoney(player);
         } catch (Exception e) {
             Logger.log(e.toString());

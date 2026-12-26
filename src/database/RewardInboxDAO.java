@@ -302,92 +302,157 @@ public final class RewardInboxDAO {
         boolean bagFullNotified = false;
         boolean goldFullNotified = false;
 
-        synchronized (player.inventory) {
-            for (InboxEntry entry : entries) {
-                boolean hasItem = entry.itemId >= 0 && entry.qty > 0;
+        for (InboxEntry entry : entries) {
+            boolean hasItem = entry.itemId >= 0 && entry.qty > 0;
+            boolean skipBagFull = false;
+            boolean skipGoldFull = false;
+            synchronized (player.inventory) {
                 if (hasItem && InventoryService.gI().getCountEmptyBag(player) < 1) {
-                    if (!bagFullNotified) {
-                        Service.gI().sendThongBao(player, "Hành trang đầy, vui lòng chừa chỗ rồi mở lại Hộp Quà.");
-                        bagFullNotified = true;
-                    }
-                    continue;
+                    skipBagFull = true;
+                } else if (entry.rewardGold > 0L && (Inventory.LIMIT_GOLD - player.inventory.gold) < entry.rewardGold) {
+                    skipGoldFull = true;
                 }
-                if (entry.rewardGold > 0L && (Inventory.LIMIT_GOLD - player.inventory.gold) < entry.rewardGold) {
+            }
+            if (skipBagFull) {
+                if (!bagFullNotified) {
+                    Service.gI().sendThongBao(player, "Hành trang đầy, vui lòng chừa chỗ rồi mở lại Hộp Quà.");
+                    bagFullNotified = true;
+                }
+                continue;
+            }
+            if (skipGoldFull) {
+                if (!goldFullNotified) {
+                    Service.gI().sendThongBao(player, "Vàng đã gần đạt giới hạn, vui lòng tiêu bớt rồi mở lại Hộp Quà.");
+                    goldFullNotified = true;
+                }
+                continue;
+            }
+
+            if (!tryMarkProcessing(entry.id, accountId)) {
+                continue;
+            }
+            boolean spinGranted = false;
+            boolean inMemoryGranted = false;
+            try {
+                Item item = null;
+                if (hasItem) {
+                    item = buildItemFromEntry(entry);
+                    if (item == null || !item.isNotNullItem()) {
+                        releaseToPending(entry.id, "Invalid item template: " + entry.itemId);
+                        continue;
+                    }
+                }
+
+                // Grant spin FIRST (DB call outside inventory lock) so failure leaves inventory untouched.
+                if (entry.rewardSpin > 0) {
+                    if (!addAccountSpin(accountId, entry.rewardSpin)) {
+                        releaseToPending(entry.id, "addAccountSpin returned false");
+                        continue;
+                    }
+                    spinGranted = true;
+                }
+
+                boolean addItemFailed = false;
+                boolean goldFullAfterLock = false;
+                synchronized (player.inventory) {
+                    if (entry.rewardGold > 0L && (Inventory.LIMIT_GOLD - player.inventory.gold) < entry.rewardGold) {
+                        goldFullAfterLock = true;
+                    } else if (hasItem) {
+                        if (!InventoryService.gI().addItemBag(player, item)) {
+                            addItemFailed = true;
+                        } else {
+                            bagChanged = true;
+                            inMemoryGranted = true;
+                        }
+                    }
+
+                    if (!goldFullAfterLock && !addItemFailed) {
+                        if (entry.rewardGold > 0L) {
+                            long room = Inventory.LIMIT_GOLD - player.inventory.gold;
+                            if (room > 0L) {
+                                player.inventory.gold += Math.min(room, entry.rewardGold);
+                                moneyChanged = true;
+                                inMemoryGranted = true;
+                            }
+                        }
+                        if (entry.rewardGem > 0) {
+                            player.inventory.gem = (int) Math.min(Integer.MAX_VALUE,
+                                    (long) player.inventory.gem + entry.rewardGem);
+                            moneyChanged = true;
+                            inMemoryGranted = true;
+                        }
+                        if (entry.rewardRuby > 0) {
+                            player.inventory.ruby = (int) Math.min(Integer.MAX_VALUE,
+                                    (long) player.inventory.ruby + entry.rewardRuby);
+                            moneyChanged = true;
+                            inMemoryGranted = true;
+                        }
+                    }
+                }
+
+                if (goldFullAfterLock) {
+                    if (spinGranted) {
+                        Logger.error("[RECONCILE-CRITICAL] RewardInboxDAO: spin granted before gold-limit race!"
+                                + " playerId=" + player.id + " accountId=" + accountId + " rewardId=" + entry.id
+                                + " spin=" + entry.rewardSpin + "\n");
+                    } else {
+                        releaseToPending(entry.id, "gold limit reached");
+                    }
                     if (!goldFullNotified) {
                         Service.gI().sendThongBao(player, "Vàng đã gần đạt giới hạn, vui lòng tiêu bớt rồi mở lại Hộp Quà.");
                         goldFullNotified = true;
                     }
                     continue;
                 }
-                if (!tryMarkProcessing(entry.id, accountId)) {
+                if (addItemFailed) {
+                    if (spinGranted) {
+                        Logger.error("[RECONCILE-CRITICAL] RewardInboxDAO: spin granted before addItemBag failed!"
+                                + " playerId=" + player.id + " accountId=" + accountId + " rewardId=" + entry.id
+                                + " spin=" + entry.rewardSpin + " itemId=" + entry.itemId + "\n");
+                    } else {
+                        releaseToPending(entry.id, "addItemBag returned false");
+                    }
+                    if (!bagFullNotified) {
+                        Service.gI().sendThongBao(player, "Hành trang đầy, vui lòng chừa chỗ rồi mở lại Hộp Quà.");
+                        bagFullNotified = true;
+                    }
                     continue;
                 }
-                try {
-                    if (hasItem) {
-                        Item item = buildItemFromEntry(entry);
-                        if (item == null || !item.isNotNullItem()) {
-                            releaseToPending(entry.id, "Invalid item template: " + entry.itemId);
-                            continue;
-                        }
-                        if (!InventoryService.gI().addItemBag(player, item)) {
-                            releaseToPending(entry.id, "addItemBag returned false");
-                            if (!bagFullNotified) {
-                                Service.gI().sendThongBao(player, "Hành trang đầy, vui lòng chừa chỗ rồi mở lại Hộp Quà.");
-                                bagFullNotified = true;
-                            }
-                            continue;
-                        }
-                        bagChanged = true;
-                    }
 
-                    if (entry.rewardGold > 0L) {
-                        long room = Inventory.LIMIT_GOLD - player.inventory.gold;
-                        if (room > 0L) {
-                            player.inventory.gold += Math.min(room, entry.rewardGold);
-                            moneyChanged = true;
-                        }
-                    }
-                    if (entry.rewardGem > 0) {
-                        player.inventory.gem = (int) Math.min(Integer.MAX_VALUE,
-                                (long) player.inventory.gem + entry.rewardGem);
-                        moneyChanged = true;
-                    }
-                    if (entry.rewardRuby > 0) {
-                        player.inventory.ruby = (int) Math.min(Integer.MAX_VALUE,
-                                (long) player.inventory.ruby + entry.rewardRuby);
-                        moneyChanged = true;
-                    }
-                    if (entry.rewardSpin > 0) {
-                        if (addAccountSpin(accountId, entry.rewardSpin)) {
-                            player.session.luotquay = (int) Math.min(Integer.MAX_VALUE,
-                                    (long) player.session.luotquay + entry.rewardSpin);
-                        }
-                    }
+                if (spinGranted && player.session != null) {
+                    player.session.luotquay = (int) Math.min(Integer.MAX_VALUE,
+                            (long) player.session.luotquay + entry.rewardSpin);
+                }
 
-                    if (markClaimed(entry.id, player.id)) {
-                        claimedCount++;
-                    } else if (markClaimed(entry.id, player.id)) {
-                        Logger.warning("RewardInboxDAO: markClaimed succeeded on retry for id=" + entry.id
-                                + " playerId=" + player.id + "\n");
-                        claimedCount++;
-                    } else {
-                        Logger.error("[RECONCILE-CRITICAL] RewardInboxDAO: failed to mark CLAIMED after retry & grant!"
-                                + " playerId=" + player.id
-                                + " accountId=" + accountId
-                                + " rewardId=" + entry.id
-                                + " source=" + entry.source
-                                + " refKey=" + entry.refKey
-                                + " itemId=" + entry.itemId
-                                + " qty=" + entry.qty
-                                + " gold=" + entry.rewardGold
-                                + " gem=" + entry.rewardGem
-                                + " ruby=" + entry.rewardRuby
-                                + " spin=" + entry.rewardSpin
-                                + " options=" + entry.optionsJson + "\n");
-                    }
-                } catch (Exception ex) {
-                    Logger.error("RewardInboxDAO.claimAllForPlayer id=" + entry.id + " error: " + ex.getMessage() + "\n");
+                if (markClaimed(entry.id, player.id)) {
+                    claimedCount++;
+                } else if (markClaimed(entry.id, player.id)) {
+                    Logger.warning("RewardInboxDAO: markClaimed succeeded on retry for id=" + entry.id
+                            + " playerId=" + player.id + "\n");
+                    claimedCount++;
+                } else {
+                    Logger.error("[RECONCILE-CRITICAL] RewardInboxDAO: failed to mark CLAIMED after retry & grant!"
+                            + " playerId=" + player.id
+                            + " accountId=" + accountId
+                            + " rewardId=" + entry.id
+                            + " source=" + entry.source
+                            + " refKey=" + entry.refKey
+                            + " itemId=" + entry.itemId
+                            + " qty=" + entry.qty
+                            + " gold=" + entry.rewardGold
+                            + " gem=" + entry.rewardGem
+                            + " ruby=" + entry.rewardRuby
+                            + " spin=" + entry.rewardSpin
+                            + " options=" + entry.optionsJson + "\n");
+                }
+            } catch (Exception ex) {
+                Logger.error("RewardInboxDAO.claimAllForPlayer id=" + entry.id + " error: " + ex.getMessage() + "\n");
+                if (!spinGranted && !inMemoryGranted) {
                     releaseToPending(entry.id, ex.getMessage());
+                } else {
+                    Logger.error("[RECONCILE-CRITICAL] RewardInboxDAO: exception after partial grant for id="
+                            + entry.id + " playerId=" + player.id + " spinGranted=" + spinGranted
+                            + " inMemoryGranted=" + inMemoryGranted + "\n");
                 }
             }
         }
