@@ -743,6 +743,12 @@ public class Boss extends Player implements IBoss {
                 if (EventManager.FEATURE_NEWBIE_7DAY) {
                     services.NewbieMentorService.gI().recordExtraBossKill(plKill);
                 }
+                if (EventManager.FEATURE_MENTOR_SYSTEM && plKill.isPl()) {
+                    try {
+                        services.NewbieMentorService.gI().onBossKillTogether(plKill, this);
+                    } catch (Exception ignored) {
+                    }
+                }
                 if (this.zone != null && this.zone.map != null && services_dungeon.EndlessTowerService.isTowerArenaMap(this.zone.map.mapId)) {
                     services_dungeon.EndlessTowerService.gI().completeCurrentFloor(plKill);
                     if (services.DailyRetentionService.gI().isAnyRetentionEnabled() && plKill.getSession() != null) {

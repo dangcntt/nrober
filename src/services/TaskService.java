@@ -1611,6 +1611,12 @@ public class TaskService {
                     InventoryService.gI().sendItemBags(player);
                     player.inventory.addGold(goldReward);
                     BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.NONG_DAN_CHAM_CHI, 1);
+                    if (event.EventManager.FEATURE_MENTOR_SYSTEM || event.EventManager.FEATURE_NEWBIE_7DAY) {
+                        try {
+                            NewbieMentorService.gI().recordExtraSideTask(player);
+                        } catch (Exception ignored) {
+                        }
+                    }
                     Service.gI().sendMoney(player);
                     Service.gI().sendThongBao(player, "Bạn nhận được "
                             + Util.numberToMoney(goldReward) + " vàng");

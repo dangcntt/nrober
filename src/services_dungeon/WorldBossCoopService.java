@@ -347,7 +347,7 @@ public class WorldBossCoopService {
      *
      * @param attacker    người chơi tấn công
      * @param rawDamage   sát thương gốc trước giảm trừ
-     * @param hasThd5p    true nếu người chơi mặc đủ 5 món Set Thần Hủy Diệt (50% xuyên khiên, x2 phá khiên)
+     * @param hasThd5p    true nếu người chơi mặc đủ 5 món Set Thần Hủy Diệt (+35% sát thương, 50% xuyên khiên, x2 phá khiên)
      * @return sát thương thực tế đã trừ vào {@link #remainingGlobalHp}
      */
     public long recordDamage(Player attacker, long rawDamage, boolean hasThd5p) {
@@ -394,6 +394,10 @@ public class WorldBossCoopService {
             if (brokeShield) {
                 ServerNotify.gI().notify("[ĐẠI CHIẾN LIÊN KHU] Toàn server đã PHÁ VỠ KHIÊN năng lượng của " + boss.name + "!");
             }
+        }
+
+        if (hasThd5p && dmg > 0L) {
+            dmg = Math.min(RAW_DAMAGE_CAP, dmg * 135L / 100L);
         }
 
         // Step 3: Heroic Scaling Aura sàn sát thương tối thiểu 10,000 cho tân thủ/returnee

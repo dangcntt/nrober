@@ -613,6 +613,12 @@ public class EndlessTowerService {
                 Player member = Client.gI().getPlayer(memberId);
                 if (member != null && member.isPl()) {
                     tryGrantFloorMilestoneReward(member, inst.weekKey, clearedFloor, speedBonus);
+                    if (event.EventManager.FEATURE_MENTOR_SYSTEM) {
+                        try {
+                            services.NewbieMentorService.gI().onTowerFloorCleared(member, 1);
+                        } catch (Exception ignored) {
+                        }
+                    }
                 }
             }
 

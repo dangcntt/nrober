@@ -57,6 +57,9 @@ public class BrolySuperBoss extends Boss {
             return 0;
         }
         long adjusted = Math.min(Math.max(0L, damage), MAX_RAW_DAMAGE);
+        if (Boss.hasFullThanHuyDiet(plAtt)) {
+            adjusted = Math.min(adjusted, MAX_RAW_DAMAGE * 100L / 135L);
+        }
         int dealt = super.injured(plAtt, adjusted, piercing, isMobAttack);
 
         if (!this.isDie() && this.lastBlizzardLevel != this.currentLevel && this.nPoint != null && this.nPoint.hpMax > 0) {

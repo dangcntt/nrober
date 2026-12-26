@@ -73,6 +73,9 @@ public class GogetaUIEgoBoss extends Boss {
         }
 
         long adjusted = Math.min(Math.max(0L, damage), MAX_RAW_DAMAGE);
+        if (Boss.hasFullThanHuyDiet(plAtt)) {
+            adjusted = Math.min(adjusted, MAX_RAW_DAMAGE * 100L / 135L);
+        }
         int dealt = super.injured(plAtt, adjusted, piercing, isMobAttack);
         if (!this.isDie() && !this.phase2AuraTriggered && this.nPoint != null && this.nPoint.hpMax > 0) {
             if ((long) this.nPoint.hp * 100L <= (long) this.nPoint.hpMax * 50L) {

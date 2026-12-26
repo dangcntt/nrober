@@ -122,6 +122,10 @@ public final class SprintItemUseService {
                 openChest(pl, item, "Rương Tốt Nghiệp 15B", 50_000_000L, 250, 2, 0, 0);
                 return true;
             }
+            case 1982 -> {
+                useMentorToken(pl);
+                return true;
+            }
             case 1983 -> {
                 openChest(pl, item, "Rương Đệ Tử Xuất Sư", 40_000_000L, 200, 2, 0, 0);
                 return true;
@@ -343,6 +347,56 @@ public final class SprintItemUseService {
         InventoryService.gI().sendItemBags(pl);
         Service.gI().sendMoney(pl);
         Service.gI().sendThongBaoOK(pl, sb.toString());
+    }
+
+    private static void useMentorToken(Player pl) {
+        if (pl.zone == null || pl.zone.map == null) {
+            Service.gI().sendThongBaoOK(pl, "Chưa thể sử dụng Lệnh Bài Ân Sư lúc này.");
+            return;
+        }
+        if (!event.EventManager.FEATURE_MENTOR_SYSTEM) {
+            Service.gI().sendThongBaoOK(pl, "Hệ thống Sư Đồ hiện đang tạm đóng.");
+            return;
+        }
+        String status;
+        try {
+            status = NewbieMentorService.gI().formatMentorStatus(pl);
+        } catch (Exception e) {
+            status = "Không tải được thông tin Sư Đồ lúc này.";
+        }
+        if (isRestrictedMentorMap(pl.zone.map.mapId)) {
+            Service.gI().sendThongBaoOK(pl,
+                    "Lệnh Bài Ân Sư\n" + status + "\n(Hãy về làng/map thường để thao tác bái sư!)");
+            return;
+        }
+        NpcService.gI().createMenuConMeo(pl, ActivitiesHubService.MENU_MENTOR, -1,
+                "|2|LỆNH BÀI ÂN SƯ\n|0|" + status,
+                "Nhận Đệ Tử\nCùng Khu",
+                "Chấp Nhận\nSư Phụ",
+                "Nhận Quà\nTuần Sư Đồ",
+                "Tốt Nghiệp\nSư Đồ",
+                "Quay lại");
+    }
+
+    private static boolean isRestrictedMentorMap(int mapId) {
+        map.service.MapService ms = map.service.MapService.gI();
+        return ms.isMapPhoBan(mapId)
+                || ms.isMapBlackBallWar(mapId)
+                || ms.isMapMaBu(mapId)
+                || ms.isMapMabu2H(mapId)
+                || ms.isMapBossFinal(mapId)
+                || ms.isMapSieuThanhThuy(mapId)
+                || ms.isMapNgucTu(mapId)
+                || ms.isMapOffline(mapId)
+                || ms.isMapYardart(mapId)
+                || ms.isMapCadic(mapId)
+                || ms.isMapHuyDiet(mapId)
+                || mapId == services_dungeon.EndlessTowerService.MAP_BOSS
+                || SeasonalPvpService.isSeasonalPvpMap(mapId)
+                || services_dungeon.ClanWarService.isClanWarMap(mapId)
+                || mapId == 112
+                || mapId == 113
+                || mapId == 129;
     }
 
     private static void addItemIfTemplateExists(Player pl, short itemId, int qty) {

@@ -31,7 +31,7 @@ public class BossesData {
     private static final int REST_30_M = 1800;
     private static final int REST_45_M = 2700;
     private static final int REST_60_M = 3600;
-    private static final int REST_24_H = 86400000;
+    private static final int REST_24_H = 86400;
 
     //************************************************************************** Boss nappa
     public static final BossData KUKU = new BossData(

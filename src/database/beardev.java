@@ -119,6 +119,12 @@ public class beardev {
                             }
                             if ((player = loadPlayer(rs, false)) != null) {
                                 player.isPlayer = true;
+                                if (event.EventManager.FEATURE_MENTOR_SYSTEM && player.isPl() && !player.isBot && session.userId > 0) {
+                                    try {
+                                        services.NewbieMentorService.gI().checkPendingMentorBadge(player);
+                                    } catch (Exception ignored) {
+                                    }
+                                }
                                 player.deltaTime = deltaTime;
                                 player.point_sukien = rs.getInt("point_sukien");
                                 player.point_sukien1 = rs.getInt("point_sukien1");

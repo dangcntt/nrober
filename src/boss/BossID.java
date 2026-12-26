@@ -66,9 +66,9 @@ public class BossID {
     public static final int SUPER_BROLY = -82282;
 
     //================MINIBOSSS=============
-    public static final int SOI_HEC_QUYN1 = -77;
-    public static final int O_DO1 = -78;
-    public static final int Virut = -79;
+    public static final int SOI_HEC_QUYN1 = -801;
+    public static final int O_DO1 = -802;
+    public static final int Virut = -803;
     public static final int MAT_TROI = -799;
 
     //========================BOSS 12H========================
@@ -160,7 +160,7 @@ public class BossID {
     public static final int DEATH_BEAM_4 = -612;
     public static final int DEATH_BEAM_5 = -613;
 
-    public static final int HAKAI = -613;
+    public static final int HAKAI = -614;
 
     //========================MABU 2H========================
     public static final int MABU = -214;

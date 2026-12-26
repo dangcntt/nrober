@@ -597,6 +597,12 @@ public class Mob {
                     if (event.EventManager.FEATURE_NEWBIE_7DAY) {
                         services.NewbieMentorService.gI().recordActiveAction(plKill);
                     }
+                    if (event.EventManager.FEATURE_MENTOR_SYSTEM && plKill.isPl()) {
+                        try {
+                            services.NewbieMentorService.gI().onMobKillTogether(plKill, this);
+                        } catch (Exception ignored) {
+                        }
+                    }
                     if (services.PetEvolutionService.gI().isEnabled() && plKill.pet != null && plKill.pet.zone == this.zone) {
                         services.PetEvolutionService.gI().addBondExpAsync(plKill, 3);
                     }

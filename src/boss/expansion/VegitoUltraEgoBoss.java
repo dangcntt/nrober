@@ -70,7 +70,11 @@ public class VegitoUltraEgoBoss extends Boss {
             }
         }
 
-        int dealt = super.injured(plAtt, adjusted, piercing, isMobAttack);
+        int dealt;
+        if (Boss.hasFullThanHuyDiet(plAtt)) {
+            adjusted = Math.min(adjusted, MAX_RAW_DAMAGE * 100L / 135L);
+        }
+        dealt = super.injured(plAtt, adjusted, piercing, isMobAttack);
 
         if (!this.isDie() && !this.shieldTriggered && this.nPoint != null && this.nPoint.hpMax > 0) {
             if ((long) this.nPoint.hp * 100L <= (long) this.nPoint.hpMax * 35L) {

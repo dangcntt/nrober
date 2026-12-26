@@ -61,6 +61,7 @@ public class UltimateHearts extends Boss {
         }
         long now = System.currentTimeMillis();
         long adjusted = Math.min(Math.max(0L, damage), MAX_RAW_DAMAGE);
+        long effectiveCap = MAX_RAW_DAMAGE;
         if (this.shieldHitsLeft > 0) {
             long shielded = Math.max(1L, adjusted * 25L / 100L);
             adjusted = Boss.applyThanHuyDietShieldBreak(plAtt, adjusted, shielded);
@@ -75,7 +76,11 @@ public class UltimateHearts extends Boss {
                 }
             }
         } else if (now < this.brokenUntil) {
-            adjusted = Math.min(2_147_483_647L, adjusted * 3L / 2L);
+            effectiveCap = MAX_RAW_DAMAGE * 3L / 2L;
+            adjusted = Math.min(effectiveCap, adjusted * 3L / 2L);
+        }
+        if (Boss.hasFullThanHuyDiet(plAtt)) {
+            adjusted = Math.min(adjusted, effectiveCap * 100L / 135L);
         }
 
         int dealt = super.injured(plAtt, adjusted, piercing, isMobAttack);

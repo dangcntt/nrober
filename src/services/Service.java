@@ -1197,8 +1197,20 @@ public class Service {
             if (player.nPoint.power >= maxPower) {
                 return;
             }
-            if (player.nPoint.power + param > maxPower) {
-                param = maxPower - player.nPoint.power;
+            long remaining = maxPower - player.nPoint.power;
+            if (event.EventManager.FEATURE_MENTOR_SYSTEM && player.isPl()) {
+                int mentorBonusPct = NewbieMentorService.gI().getExpBonusPercent(player);
+                if (mentorBonusPct > 0) {
+                    long bonus = (param > Long.MAX_VALUE / mentorBonusPct)
+                            ? ((param / 100L) * mentorBonusPct)
+                            : ((param * mentorBonusPct) / 100L);
+                    if (bonus > 0L) {
+                        param = (param >= remaining || bonus > remaining - param) ? remaining : param + bonus;
+                    }
+                }
+            }
+            if (param > remaining) {
+                param = remaining;
                 if (param <= 0) {
                     return;
                 }
