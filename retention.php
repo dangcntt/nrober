@@ -107,22 +107,33 @@ if ($anyFeatureOn && $pdo instanceof PDO && (($_SERVER['REQUEST_METHOD'] ?? 'GET
             if (!$checkinOn) {
                 $msgErr = 'Tính năng điểm danh hiện đang tạm đóng.';
             } else {
-                $rl = rate_limit_check('checkin', (string)$aid);
-                if ($rl['blocked']) {
-                    $msgErr = 'Thao tác quá nhanh. Thử lại sau ' . (int)$rl['retry_after'] . ' giây.';
+                $rlAcc = rate_limit_check('checkin', (string)$aid);
+                $rlIp = rate_limit_check('checkin_ip', $ipHash);
+                if (!empty($rlAcc['blocked']) || !empty($rlIp['blocked'])) {
+                    $wait = max((int)($rlAcc['retry_after'] ?? 0), (int)($rlIp['retry_after'] ?? 0), 1);
+                    $msgErr = 'Thao tác quá nhanh. Thử lại sau ' . $wait . ' giây.';
                 } else {
                     rate_limit_hit('checkin', (string)$aid);
+                    rate_limit_hit('checkin_ip', $ipHash);
+                    $ipLockName = 'nro_chk_' . substr($ipHash, 0, 16) . '_' . $monthKey . '_' . $todayDay;
+                    $ipLockAcquired = false;
                     try {
-                        $pdo->beginTransaction();
-                        $stIp = $pdo->prepare(
-                            'SELECT COUNT(DISTINCT `account_id`) FROM `daily_checkin_log` ' .
-                            'WHERE `ip_hash` = ? AND `month_key` = ? AND `day_num` = ?'
-                        );
-                        $stIp->execute([$ipHash, $monthKey, $todayDay]);
-                        if ((int)$stIp->fetchColumn() >= 3) {
-                            $pdo->rollBack();
-                            $msgErr = 'Đã đạt giới hạn tối đa 3 tài khoản điểm danh trên cùng một địa chỉ IP trong ngày.';
+                        $stLock = $pdo->prepare('SELECT GET_LOCK(?, 5)');
+                        $stLock->execute([$ipLockName]);
+                        $ipLockAcquired = ((int)$stLock->fetchColumn() === 1);
+                        if (!$ipLockAcquired) {
+                            $msgErr = 'Hệ thống điểm danh đang bận, vui lòng thử lại sau vài giây.';
                         } else {
+                            $pdo->beginTransaction();
+                            $stIp = $pdo->prepare(
+                                'SELECT COUNT(DISTINCT `account_id`) FROM `daily_checkin_log` ' .
+                                'WHERE `ip_hash` = ? AND `month_key` = ? AND `day_num` = ?'
+                            );
+                            $stIp->execute([$ipHash, $monthKey, $todayDay]);
+                            if ((int)$stIp->fetchColumn() >= 3) {
+                                $pdo->rollBack();
+                                $msgErr = 'Đã đạt giới hạn tối đa 3 tài khoản điểm danh trên cùng một địa chỉ IP trong ngày.';
+                            } else {
                             $stPrev = $pdo->prepare(
                                 'SELECT `day_num`, `streak` FROM `daily_checkin_log` ' .
                                 'WHERE `account_id` = ? AND `month_key` = ? ORDER BY `day_num` DESC LIMIT 1 FOR UPDATE'
@@ -199,6 +210,7 @@ if ($anyFeatureOn && $pdo instanceof PDO && (($_SERVER['REQUEST_METHOD'] ?? 'GET
 
                             $pdo->commit();
                             $msgOk = 'Điểm danh ngày ' . $todayDay . ' thành công! Phần thưởng đã chuyển vào Hộp Quà trong game (Chuỗi: ' . $streak . ' ngày).';
+                            }
                         }
                     } catch (PDOException $e) {
                         if ($pdo->inTransaction()) {
@@ -217,6 +229,15 @@ if ($anyFeatureOn && $pdo instanceof PDO && (($_SERVER['REQUEST_METHOD'] ?? 'GET
                         }
                         error_log('[NROWEB CHECKIN ERROR] ' . $e->getMessage());
                         $msgErr = 'Tính năng điểm danh chưa sẵn sàng. Vui lòng thử lại sau.';
+                    } finally {
+                        if ($ipLockAcquired) {
+                            try {
+                                $stRel = $pdo->prepare('SELECT RELEASE_LOCK(?)');
+                                $stRel->execute([$ipLockName]);
+                            } catch (Throwable $re) {
+                                // Ignore lock release error on closed connection
+                            }
+                        }
                     }
                 }
             }

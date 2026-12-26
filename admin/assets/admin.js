@@ -801,7 +801,9 @@
     if (listTab) listTab.classList.toggle('is-active', tabName === 'list');
     if (tabName === 'badges') loadBadges();
     else if (tabName === 'aura-live') {
-      // Tab Hào Quang Live không cần tải lại danh sách
+      if (typeof window.__nroRefreshAuraOnline === 'function') {
+        window.__nroRefreshAuraOnline();
+      }
     } else if (tabName === 'list') {
       if (typeof viewLoaders['events:list'] === 'function') viewLoaders['events:list']();
     } else loadEvents();
@@ -2411,8 +2413,24 @@
     var backSel = document.getElementById('auraBackSelect');
     var frontSel = document.getElementById('auraFrontSelect');
     var targetInp = document.getElementById('auraPlayerTarget');
+    var quickPickSel = document.getElementById('auraOnlineQuickPick');
+    var refreshOnlineBtn = document.getElementById('btnAuraRefreshOnline');
+    var swatchGrid = document.getElementById('auraSwatchGrid');
     var statusEl = document.getElementById('auraLiveStatus');
     if (!presetSel || !targetInp) return;
+
+    var AURA_PRESETS = [
+      { id: 285, name: 'Bản Năng Vô Cực', c1: '#e2f4ff', c2: '#60a5fa' },
+      { id: 286, name: 'Bản Năng Hủy Diệt', c1: '#c084fc', c2: '#7e22ce' },
+      { id: 287, name: 'SSJ Thần Long', c1: '#fde047', c2: '#f59e0b' },
+      { id: 288, name: 'Thần Kiếm Băng Giá', c1: '#38bdf8', c2: '#0284c7' },
+      { id: 289, name: 'Phượng Hoàng Lửa', c1: '#fb923c', c2: '#dc2626' },
+      { id: 290, name: 'Lôi Thần Hắc Ám', c1: '#818cf8', c2: '#312e81' },
+      { id: 291, name: 'Long Ngọc Lục Bảo', c1: '#34d399', c2: '#059669' },
+      { id: 292, name: 'Thiên Sứ Thánh Quang', c1: '#fef9c3', c2: '#eab308' },
+      { id: 293, name: 'Huyết Ma Chiến Thần', c1: '#f87171', c2: '#991b1b' },
+      { id: 294, name: 'Tinh Tú Vũ Trụ', c1: '#f472b6', c2: '#38bdf8' }
+    ];
 
     function setAuraStatus(msg, kind) {
       if (!statusEl) return;
@@ -2421,14 +2439,104 @@
       statusEl.textContent = msg;
     }
 
-    presetSel.addEventListener('change', function () {
-      var id = Number(presetSel.value || 285);
+    function syncPresetLayers(id) {
       if (id >= 285 && id <= 294) {
+        presetSel.value = String(id);
         if (backSel) backSel.value = String(id);
         if (frontSel) frontSel.value = String(id + 10);
         if (ringSel) ringSel.value = String(id + 20);
       }
+      if (swatchGrid) {
+        swatchGrid.querySelectorAll('[data-aura-swatch]').forEach(function (card) {
+          var active = Number(card.dataset.auraSwatch) === id;
+          card.style.borderColor = active ? '#f59e0b' : 'rgba(148,163,184,0.22)';
+          card.style.boxShadow = active ? '0 0 0 2px rgba(245,158,11,0.32)' : 'none';
+          card.style.background = active ? 'rgba(245,158,11,0.12)' : 'var(--surface-2)';
+        });
+      }
+    }
+
+    function renderSwatches() {
+      if (!swatchGrid) return;
+      swatchGrid.innerHTML = AURA_PRESETS.map(function (a) {
+        return '<button type="button" data-aura-swatch="' + a.id + '" style="'
+          + 'display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:10px;'
+          + 'border:1px solid rgba(148,163,184,0.22);background:var(--surface-2);color:var(--ink);'
+          + 'cursor:pointer;text-align:left;transition:border-color .15s,background .15s;">'
+          + '<span style="width:24px;height:24px;border-radius:50%;flex-shrink:0;'
+          + 'border:1px solid rgba(255,255,255,0.45);'
+          + 'background:radial-gradient(circle at 35% 30%,' + a.c1 + ',' + a.c2 + ' 72%);'
+          + 'box-shadow:0 0 10px ' + a.c2 + ';"></span>'
+          + '<span style="min-width:0;line-height:1.25;">'
+          + '<strong style="display:block;font-size:12px;color:#fff;">#' + a.id + '</strong>'
+          + '<span style="display:block;font-size:11.5px;color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(a.name) + '</span>'
+          + '</span></button>';
+      }).join('');
+      swatchGrid.querySelectorAll('[data-aura-swatch]').forEach(function (card) {
+        card.addEventListener('click', function () {
+          syncPresetLayers(Number(card.dataset.auraSwatch || 285));
+        });
+      });
+      syncPresetLayers(Number(presetSel.value || 285));
+    }
+
+    function populateOnlineQuickPick(list) {
+      if (!quickPickSel) return;
+      var items = Array.isArray(list) ? list : [];
+      if (!items.length) {
+        quickPickSel.innerHTML = '<option value="">-- Chưa có nhân vật online (hoặc Live Bridge tắt) --</option>';
+        return;
+      }
+      var curVal = quickPickSel.value;
+      quickPickSel.innerHTML = '<option value="">-- Chọn nhân vật Online (' + items.length + ') --</option>'
+        + items.map(function (op) {
+            var label = '#' + op.id + ' · ' + (op.name || ('Player ' + op.id));
+            if (op.map_name) label += ' (' + op.map_name + ')';
+            else if (op.map_id != null) label += ' (Map ' + op.map_id + ')';
+            return '<option value="' + esc(String(op.id)) + '" data-name="' + esc(String(op.name || '')) + '">' + esc(label) + '</option>';
+          }).join('');
+      if (curVal) quickPickSel.value = curVal;
+    }
+
+    async function refreshAuraOnline(forceFetch) {
+      if (Array.isArray(state.onlinePlayers) && state.onlinePlayers.length && !forceFetch) {
+        populateOnlineQuickPick(state.onlinePlayers);
+        return;
+      }
+      populateOnlineQuickPick(state.onlinePlayers || []);
+      try {
+        var res = await apiGet('overview');
+        if (res && res.ok && res.server && Array.isArray(res.server.online_list)) {
+          state.onlinePlayers = res.server.online_list;
+          populateOnlineQuickPick(state.onlinePlayers);
+        }
+      } catch (e) {
+        // Keep cached list if overview request fails
+      }
+    }
+    window.__nroRefreshAuraOnline = refreshAuraOnline;
+
+    if (quickPickSel) {
+      quickPickSel.addEventListener('change', function () {
+        var opt = quickPickSel.options[quickPickSel.selectedIndex];
+        if (!opt || !opt.value) return;
+        targetInp.value = opt.value;
+        var pName = opt.getAttribute('data-name') || '';
+        setAuraStatus('Đã chọn nhân vật #' + opt.value + (pName ? ' (' + pName + ')' : '') + '.', 'ok');
+      });
+    }
+    if (refreshOnlineBtn) {
+      refreshOnlineBtn.addEventListener('click', function () {
+        refreshAuraOnline(true);
+      });
+    }
+
+    presetSel.addEventListener('change', function () {
+      syncPresetLayers(Number(presetSel.value || 285));
     });
+
+    renderSwatches();
+    populateOnlineQuickPick(state.onlinePlayers || []);
 
     async function sendAuraAction(mode, btn) {
       var rawTarget = targetInp.value.trim();

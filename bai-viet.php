@@ -20,14 +20,40 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $pdo && $post) {
         }
         $errorMsg = 'Phiên biểu mẫu không hợp lệ hoặc đã hết hạn.';
     } elseif ($action === 'like') {
-        $res = forum_toggle_like($pdo, $postId);
-        if ($isAjax) {
-            header('Content-Type: application/json; charset=UTF-8');
-            echo json_encode($res);
-            exit;
+        if (!$currentUser) {
+            $res = ['ok' => false, 'require_login' => true, 'error' => 'Vui lòng đăng nhập để thả tim bài viết.'];
+            if ($isAjax) {
+                http_response_code(401);
+                header('Content-Type: application/json; charset=UTF-8');
+                echo json_encode($res);
+                exit;
+            }
+            $errorMsg = (string)$res['error'];
+        } else {
+            $rl = rate_limit_check('forum_like', (string)$currentUser['id']);
+            if (!empty($rl['blocked'])) {
+                $res = ['ok' => false, 'error' => 'Bạn thao tác thích hơi nhanh! Chờ ' . max(1, (int)$rl['retry_after']) . ' giây nhé.'];
+                if ($isAjax) {
+                    http_response_code(429);
+                    header('Content-Type: application/json; charset=UTF-8');
+                    echo json_encode($res);
+                    exit;
+                }
+                $errorMsg = (string)$res['error'];
+            } else {
+                $res = forum_toggle_like($pdo, $postId, (int)$currentUser['id']);
+                if (!empty($res['ok'])) {
+                    rate_limit_hit('forum_like', (string)$currentUser['id']);
+                }
+                if ($isAjax) {
+                    header('Content-Type: application/json; charset=UTF-8');
+                    echo json_encode($res);
+                    exit;
+                }
+                header('Location: bai-viet.php?id=' . $postId);
+                exit;
+            }
         }
-        header('Location: bai-viet.php?id=' . $postId);
-        exit;
     } elseif ($action === 'comment') {
         if (!$currentUser) {
             $errorMsg = 'Vui lòng đăng nhập để bình luận.';
@@ -337,6 +363,8 @@ $extraBodyJs = <<<'HTML'
             spawnBurst(likeBtn);
             showToast('🔥 Đã thả tim bài viết!');
           }
+        } else if (data && data.error) {
+          showToast(data.error);
         }
       }).catch(function () { likeForm.submit(); });
     });

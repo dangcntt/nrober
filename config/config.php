@@ -10,12 +10,6 @@ if (!defined('APP_INIT')) {
 // =========================================================================
 $__rawHost = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
 $__hostNoPort = preg_replace('/:\d+$/', '', $__rawHost);
-$__isHttps = (
-    (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ||
-    (!empty($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443) ||
-    strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https' ||
-    str_contains((string)($_SERVER['HTTP_CF_VISITOR'] ?? ''), '"scheme":"https"')
-);
 $__prodHosts = ['trathutuoitho.online', 'www.trathutuoitho.online', '163.227.231.243'];
 
 if (!defined('APP_ENV')) {
@@ -35,6 +29,57 @@ if (is_file(__DIR__ . '/config.secret.php')) {
 if (!defined('TRUSTED_PROXY_IPS')) {
     define('TRUSTED_PROXY_IPS', ['127.0.0.1', '::1']);
 }
+
+$__isTrustedProxy = static function (string $ip): bool {
+    $ip = trim($ip);
+    if ($ip === '' || filter_var($ip, FILTER_VALIDATE_IP) === false) {
+        return false;
+    }
+    $list = defined('TRUSTED_PROXY_IPS') && is_array(TRUSTED_PROXY_IPS) ? TRUSTED_PROXY_IPS : ['127.0.0.1', '::1'];
+    foreach ($list as $entry) {
+        $entry = trim((string)$entry);
+        if ($entry === '') {
+            continue;
+        }
+        if (strpos($entry, '/') !== false) {
+            [$subnet, $bitsRaw] = explode('/', $entry, 2);
+            $ipBin = @inet_pton($ip);
+            $subBin = @inet_pton(trim($subnet));
+            if ($ipBin === false || $subBin === false || strlen($ipBin) !== strlen($subBin) || !ctype_digit(trim($bitsRaw))) {
+                continue;
+            }
+            $bits = (int)trim($bitsRaw);
+            if ($bits < 0 || $bits > strlen($ipBin) * 8) {
+                continue;
+            }
+            $fullBytes = intdiv($bits, 8);
+            $remBits = $bits % 8;
+            if ($fullBytes > 0 && substr($ipBin, 0, $fullBytes) !== substr($subBin, 0, $fullBytes)) {
+                continue;
+            }
+            if ($remBits > 0) {
+                $mask = (0xFF << (8 - $remBits)) & 0xFF;
+                if ((ord($ipBin[$fullBytes]) & $mask) !== (ord($subBin[$fullBytes]) & $mask)) {
+                    continue;
+                }
+            }
+            return true;
+        } elseif ($ip === $entry) {
+            return true;
+        }
+    }
+    return false;
+};
+$__remoteAddr = trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
+$__isHttps = (
+    (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ||
+    (!empty($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443) ||
+    ($__isTrustedProxy($__remoteAddr) && (
+        strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https' ||
+        str_contains((string)($_SERVER['HTTP_CF_VISITOR'] ?? ''), '"scheme":"https"')
+    ))
+);
+unset($__isTrustedProxy, $__remoteAddr);
 
 $__detectProdIconDir = static function (): string {
     $candidates = [

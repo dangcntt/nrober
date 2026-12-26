@@ -85,8 +85,12 @@ function forum_list_posts(?PDO $pdo, ?int $category = null, string $search = '',
     }
     $search = trim($search);
     if ($search !== '') {
-        $where[] = '(p.tieude LIKE :q OR p.noidung LIKE :q OR p.username LIKE :q)';
-        $params[':q'] = '%' . $search . '%';
+        $escapedSearch = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search);
+        $likePattern = '%' . $escapedSearch . '%';
+        $where[] = "(p.tieude LIKE :q1 ESCAPE '\\\\' OR p.noidung LIKE :q2 ESCAPE '\\\\' OR p.username LIKE :q3 ESCAPE '\\\\')";
+        $params[':q1'] = $likePattern;
+        $params[':q2'] = $likePattern;
+        $params[':q3'] = $likePattern;
     }
     $whereSql = implode(' AND ', $where) . forum_hidden_event_sql($pdo, 'p');
 
@@ -204,7 +208,7 @@ function forum_create_post(PDO $pdo, array $user, string $title, string $content
     if (!array_key_exists($category, forum_categories())) {
         $category = 0;
     }
-    if ($category === 1 && !$isAdmin) {
+    if (in_array($category, [1, 3], true) && !$isAdmin) {
         $category = 0;
     }
     $pinVal = ($isAdmin && $pin) ? 1 : 0;
@@ -254,8 +258,11 @@ function forum_add_comment(PDO $pdo, array $user, int $postId, string $body): ar
     }
 }
 
-function forum_toggle_like(PDO $pdo, int $postId): array
+function forum_toggle_like(PDO $pdo, int $postId, ?int $userId = null): array
 {
+    if ($userId === null || $userId <= 0) {
+        return ['ok' => false, 'require_login' => true, 'error' => 'Vui lòng đăng nhập để thả tim bài viết.', 'likes' => 0, 'liked' => false];
+    }
     if ($postId <= 0) {
         return ['ok' => false, 'likes' => 0, 'liked' => false];
     }

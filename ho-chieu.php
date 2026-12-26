@@ -181,12 +181,19 @@ if ($featureEnabled && $pdo instanceof PDO) {
                     $vipPrice = max(1, (int)$season['vip_price_vnd']);
                     try {
                         $pdo->beginTransaction();
+                        // Ensure progress row exists so FOR UPDATE locks a concrete row (prevents double-charge race)
+                        $stEnsure = $pdo->prepare(
+                            'INSERT IGNORE INTO `bp_progress` (`season_id`, `account_id`, `player_id`, `xp`, `level`, `is_vip`) ' .
+                            'VALUES (?, ?, ?, 0, 0, 0)'
+                        );
+                        $stEnsure->execute([$sid, $aid, $pid]);
+
                         $stCheck = $pdo->prepare(
                             'SELECT `is_vip` FROM `bp_progress` WHERE `season_id` = ? AND `account_id` = ? FOR UPDATE'
                         );
                         $stCheck->execute([$sid, $aid]);
                         $existing = $stCheck->fetch(PDO::FETCH_ASSOC);
-                        if ($existing && (int)$existing['is_vip'] === 1) {
+                        if (!$existing || (int)$existing['is_vip'] === 1) {
                             $pdo->rollBack();
                             $msgErr = 'Bạn đã kích hoạt nhánh VIP cho mùa này rồi.';
                         } else {
@@ -199,14 +206,18 @@ if ($featureEnabled && $pdo instanceof PDO) {
                                 $msgErr = 'Số dư VNĐ không đủ (cần ' . format_vn_number($vipPrice) . 'đ).';
                             } else {
                                 $stUp = $pdo->prepare(
-                                    'INSERT INTO `bp_progress` (`season_id`, `account_id`, `player_id`, `xp`, `level`, `is_vip`, `vip_unlocked_at`, `vip_unlock_source`) ' .
-                                    'VALUES (?, ?, ?, 0, 0, 1, NOW(), \'VND\') ' .
-                                    'ON DUPLICATE KEY UPDATE `is_vip` = 1, `vip_unlocked_at` = NOW(), `vip_unlock_source` = \'VND\''
+                                    'UPDATE `bp_progress` SET `is_vip` = 1, `vip_unlocked_at` = NOW(), `vip_unlock_source` = \'VND\' ' .
+                                    'WHERE `season_id` = ? AND `account_id` = ? AND `is_vip` = 0'
                                 );
-                                $stUp->execute([$sid, $aid, $pid]);
-                                $pdo->commit();
-                                $currentUser['vnd'] = max(0, (int)$currentUser['vnd'] - $vipPrice);
-                                $msgOk = 'Kích hoạt Hộ Chiếu VIP thành công! Bạn có thể nhận bù toàn bộ mốc VIP đã đạt.';
+                                $stUp->execute([$sid, $aid]);
+                                if ($stUp->rowCount() !== 1) {
+                                    $pdo->rollBack();
+                                    $msgErr = 'Bạn đã kích hoạt nhánh VIP cho mùa này rồi.';
+                                } else {
+                                    $pdo->commit();
+                                    $currentUser['vnd'] = max(0, (int)$currentUser['vnd'] - $vipPrice);
+                                    $msgOk = 'Kích hoạt Hộ Chiếu VIP thành công! Bạn có thể nhận bù toàn bộ mốc VIP đã đạt.';
+                                }
                             }
                         }
                     } catch (Throwable $e) {

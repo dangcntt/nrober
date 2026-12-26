@@ -148,9 +148,9 @@ $siteName = defined('SERVER_NAME') ? SERVER_NAME : 'Trả Thù Tuổi Thơ';
             </div>
         <?php endif; ?>
         <div class="actions">
-            <a class="btn btn-primary" href="/dang-nhap.php">Đăng nhập</a>
-            <a class="btn btn-secondary" href="/tai-khoan.php">Tài khoản</a>
-            <a class="btn btn-secondary" href="/">Trang chủ</a>
+            <a class="btn btn-primary" href="../dang-nhap.php">Đăng nhập</a>
+            <a class="btn btn-secondary" href="../tai-khoan.php">Tài khoản</a>
+            <a class="btn btn-secondary" href="../index.php">Trang chủ</a>
         </div>
     </main>
 </body>

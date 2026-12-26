@@ -426,9 +426,26 @@ $adminId = (int)$currentUser['id'];
               <div class="card-body" style="display:flex;flex-direction:column;gap:14px;">
                 <div class="form-grid">
                   <div class="form-group">
+                    <label for="auraOnlineQuickPick">Chọn nhanh nhân vật đang Online</label>
+                    <div style="display:flex;gap:8px;align-items:center;">
+                      <select id="auraOnlineQuickPick" class="select" style="flex:1;">
+                        <option value="">-- Đang tải danh sách Online... --</option>
+                      </select>
+                      <button type="button" id="btnAuraRefreshOnline" class="btn btn-sm" title="Làm mới danh sách Online">↻</button>
+                    </div>
+                  </div>
+                  <div class="form-group">
                     <label for="auraPlayerTarget">ID hoặc Tên nhân vật (Online)</label>
                     <input id="auraPlayerTarget" class="input" placeholder="Ví dụ: 1 hoặc admin" autocomplete="off">
                   </div>
+                </div>
+
+                <div>
+                  <label style="display:block;font-size:12.5px;font-weight:700;color:var(--ink-muted);margin-bottom:8px;">Bộ Aura 3 Lớp Preset — Chọn nhanh theo bảng màu (#285–#294)</label>
+                  <div id="auraSwatchGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px;"></div>
+                </div>
+
+                <div class="form-grid">
                   <div class="form-group">
                     <label for="auraPresetSelect">Bộ Aura 3 Lớp Preset (#285–#294)</label>
                     <select id="auraPresetSelect" class="select">
