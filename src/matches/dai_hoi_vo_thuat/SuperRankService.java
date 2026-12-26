@@ -1,6 +1,8 @@
 package matches.dai_hoi_vo_thuat;
 import consts.ConstSuperRank;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import consts.ConstTaskBadges;
 import database.beardev;
 import database.SuperRankDAO;
@@ -22,6 +24,7 @@ import utils.Util;
 public class SuperRankService {
 
     private static SuperRankService instance;
+    private static final Set<Long> STARTING_CHALLENGES = ConcurrentHashMap.newKeySet();
 
     public static SuperRankService gI() {
         if (instance == null) {
@@ -31,7 +34,7 @@ public class SuperRankService {
     }
 
     public void competing(Player player, long id) {
-        if (player == null || player.zone == null || player.zone.map.mapId != 113 || id == -1) {
+        if (player == null || player.zone == null || player.zone.map == null || player.zone.map.mapId != 113 || id == -1) {
             return;
         }
         int menuType = player.idMark.getMenuType();
@@ -60,31 +63,86 @@ public class SuperRankService {
         } else if (pl.superRank.rank < 10 && player.superRank.rank - pl.superRank.rank > 2) {
             Service.gI().sendThongBao(player, ConstSuperRank.TEXT_KHONG_THE_THI_DAU_TREN_2_HANG);
             return;
-        } else if (player.superRank.ticket <= 0 && player.inventory.getGem() < 3) {
-            Service.gI().sendThongBao(player, "Bạn không đủ ngọc, còn thiếu " + (3 - player.inventory.getGem()) + " ngọc nữa");
+        }
+        if (menuType == 0) {
+            SuperRankDAO.loadData(player);
+            Service.gI().sendThongBao(player, ConstSuperRank.TEXT_TOP_100);
             return;
         }
-        SuperRankDAO.loadData(player);
-        switch (menuType) {
-            case 0 -> {
-                Service.gI().sendThongBao(player, ConstSuperRank.TEXT_TOP_100);
+        if (menuType != 1 && menuType != 2) {
+            return;
+        }
+        Zone targetZone = null;
+        if (menuType == 2) {
+            targetZone = getZone(113);
+            if (targetZone == null) {
+                Service.gI().sendThongBao(player, ConstSuperRank.TEXT_CHO_IT_PHUT);
+                return;
             }
-            case 1 -> {
+        }
+        if (!STARTING_CHALLENGES.add(player.id)) {
+            Service.gI().sendThongBao(player, ConstSuperRank.TEXT_DANG_CHO);
+            return;
+        }
+        boolean usedTicket = false;
+        boolean usedGem = false;
+        boolean started = false;
+        try {
+            synchronized (player.inventory) {
+                if (SuperRankManager.gI().currentlyCompeting(player.id)) {
+                    Service.gI().sendThongBao(player, ConstSuperRank.TEXT_DANG_THI_DAU);
+                    return;
+                }
+                if (SuperRankManager.gI().awaitingCompetition(player.id)) {
+                    Service.gI().sendThongBao(player, ConstSuperRank.TEXT_DANG_CHO);
+                    return;
+                }
+                SuperRankDAO.loadData(player);
+                if (player.superRank.ticket > 0) {
+                    player.superRank.ticket--;
+                    usedTicket = true;
+                    SuperRankDAO.updatePlayer(player);
+                } else if (player.inventory.getGem() >= 3) {
+                    player.inventory.subGem(3);
+                    usedGem = true;
+                    Service.gI().sendMoney(player);
+                } else {
+                    Service.gI().sendThongBao(player, "Bạn không đủ ngọc, còn thiếu " + (3 - player.inventory.getGem()) + " ngọc nữa");
+                    return;
+                }
+            }
+            if (menuType == 1) {
                 if (SuperRankManager.gI().SPRCheck(player.zone)) {
                     Service.gI().sendThongBao(player, ConstSuperRank.TEXT_CHO_IT_PHUT);
                     SuperRankManager.gI().addWSPR(player.id, pl.id);
+                    started = true;
                 } else {
-                    SuperRankManager.gI().addSPR(new SuperRank(player, id, player.zone));
+                    SuperRank spr = new SuperRank(player, id, player.zone);
+                    if (spr.isCompeting()) {
+                        SuperRankManager.gI().addSPR(spr);
+                        started = true;
+                    }
+                }
+            } else {
+                SuperRank spr = new SuperRank(player, id, targetZone);
+                if (spr.isCompeting()) {
+                    SuperRankManager.gI().addSPR(spr);
+                    started = true;
                 }
             }
-            case 2 -> {
-                Zone targetZone = getZone(113);
-                if (targetZone == null) {
-                    Service.gI().sendThongBao(player, ConstSuperRank.TEXT_CHO_IT_PHUT);
-                    return;
+        } finally {
+            if (!started && (usedTicket || usedGem)) {
+                synchronized (player.inventory) {
+                    if (usedTicket) {
+                        player.superRank.ticket++;
+                        SuperRankDAO.updatePlayer(player);
+                    } else if (usedGem) {
+                        player.inventory.gem = (int) Math.min(Integer.MAX_VALUE, (long) player.inventory.gem + 3);
+                        Service.gI().sendMoney(player);
+                    }
                 }
-                SuperRankManager.gI().addSPR(new SuperRank(player, id, targetZone));
             }
+            STARTING_CHALLENGES.remove(player.id);
         }
     }
 

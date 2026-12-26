@@ -33,7 +33,7 @@ public class SnakeWay implements Runnable {
     public byte level;
     public final List<Zone> zones;
 
-    public Clan clan;
+    public volatile Clan clan;
     public volatile boolean isOpened;
     private long lastTimeOpen;
     private long lastTimeUpdateMessage;
@@ -104,6 +104,9 @@ public class SnakeWay implements Runnable {
     }
 
     public void openConDuongRanDoc(Player plOpen, Clan clan, byte level) {
+        if (clan == null) {
+            return;
+        }
         try {
             this.level = level;
             this.lastTimeOpen = System.currentTimeMillis();
@@ -115,7 +118,7 @@ public class SnakeWay implements Runnable {
             this.init();
             sendTextConDuongRanDoc();
         } catch (Exception e) {
-            plOpen.clan.lastTimeOpenConDuongRanDoc = 0;
+            clan.lastTimeOpenConDuongRanDoc = 0;
             this.dispose();
         }
     }
@@ -195,13 +198,16 @@ public class SnakeWay implements Runnable {
                 }
             }
         }
-        Thread thread = new Thread(this, "Con Đường Rắn Độc: " + this.clan.name);
+        Thread thread = new Thread(this, "Con Đường Rắn Độc: " + (this.clan != null ? this.clan.name : this.id));
         thread.setDaemon(true);
         thread.start();
     }
 
     public void finish() {
         for (Zone zone : zones) {
+            if (zone == null) {
+                continue;
+            }
             for (int i = zone.getPlayers().size() - 1; i >= 0; i--) {
                 if (i < zone.getPlayers().size()) {
                     Player pl = zone.getPlayers().get(i);
@@ -214,6 +220,9 @@ public class SnakeWay implements Runnable {
     }
 
     private void kickOutOfCDRD(Player player) {
+        if (player == null || player.zone == null || player.zone.map == null) {
+            return;
+        }
         if (MapService.gI().isMapConDuongRanDoc(player.zone.map.mapId)) {
             ChangeMapService.gI().changeMapBySpaceShip(player, 5, -1, 1038);
         }
@@ -221,7 +230,7 @@ public class SnakeWay implements Runnable {
 
     public Zone getMapById(int mapId) {
         for (Zone zone : this.zones) {
-            if (zone.map.mapId == mapId) {
+            if (zone != null && zone.map != null && zone.map.mapId == mapId) {
                 return zone;
             }
         }
@@ -229,29 +238,40 @@ public class SnakeWay implements Runnable {
     }
 
     private void sendTextConDuongRanDoc() {
-        for (Player pl : this.clan.membersInGame) {
+        Clan c = this.clan;
+        if (c == null) {
+            return;
+        }
+        for (Player pl : c.membersInGame) {
             ItemTimeService.gI().sendTextConDuongRanDoc(pl);
         }
     }
 
     private void removeTextConDuongRanDoc() {
-        for (Player pl : this.clan.membersInGame) {
+        Clan c = this.clan;
+        if (c == null) {
+            return;
+        }
+        for (Player pl : c.membersInGame) {
             ItemTimeService.gI().removeTextConDuongRanDoc(pl);
         }
     }
 
     public long getNumBossAlive() {
-        return bosses.stream().filter(boss -> boss.bossStatus != BossStatus.REST).count();
+        return bosses.stream().filter(boss -> boss != null && boss.bossStatus != BossStatus.REST).count();
     }
 
     public void dispose() {
         // remove bosses
         for (Boss boss : bosses) {
-            if (!boss.isDie()) {
+            if (boss != null && !boss.isDie()) {
                 boss.leaveMap();
             }
         }
         for (Zone zone : zones) {
+            if (zone == null) {
+                continue;
+            }
             for (int i = zone.items.size() - 1; i >= 0; i--) {
                 if (i < zone.items.size()) {
                     ItemMapService.gI().removeItemMap(zone.items.get(i));
@@ -263,7 +283,10 @@ public class SnakeWay implements Runnable {
         this.allMobsDead = false;
         this.endCDRD = false;
         this.isOpened = false;
-        this.clan.ConDuongRanDoc = null;
+        Clan c = this.clan;
+        if (c != null && c.ConDuongRanDoc == this) {
+            c.ConDuongRanDoc = null;
+        }
         this.clan = null;
         this.kickoutcdrd = false;
     }

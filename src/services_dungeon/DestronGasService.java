@@ -41,11 +41,14 @@ public class DestronGasService {
     }
 
     public void openKhiGasHuyDiet(Player player, byte level) {
+        if (player == null) {
+            return;
+        }
         Clan clan = player.clan;
         if (clan != null) {
             ClanMember cm = clan.getClanMember((int) player.id);
             if (cm != null) {
-                if (player.clanMember.getNumDateFromJoinTimeToToday() < 2) {
+                if (cm.getNumDateFromJoinTimeToToday() < 2) {
                     Service.gI().sendThongBao(player, "Bạn cần ở trong bang tối thiểu 2 ngày mới có thể tham gia");
                     return;
                 }
@@ -53,31 +56,34 @@ public class DestronGasService {
                     Service.gI().sendThongBao(player, "Bang hội phải có ít nhất " + DestronGas.N_PLAYER_CLAN + " thành viên mới có thể tham gia");
                     return;
                 }
+                boolean hasGas = false;
                 synchronized (clan) {
                     if (clan.KhiGasHuyDiet == null) {
                         if (level >= 1 && level <= 110) {
                             if (clan.isLeader(player)) {
-                                DestronGas khiGasHuyDiet = null;
-                                for (DestronGas kghd : this.khiGasHuyDiets) {
-                                    if (!kghd.isOpened) {
-                                        khiGasHuyDiet = kghd;
-                                        break;
-                                    }
-                                }
-                                if (khiGasHuyDiet != null) {
-                                    if (Util.isAfterMidnight(clan.lastTimeOpenKhiGasHuyDiet)) {
-                                        clan.timesPerDayKGHD = 1;
-                                    } else {
-                                        if (clan.timesPerDayKGHD >= 3) {
-                                            Service.gI().sendThongBao(player, "Hãy chờ đến ngày mai");
-                                            return;
+                                synchronized (this.khiGasHuyDiets) {
+                                    DestronGas khiGasHuyDiet = null;
+                                    for (DestronGas kghd : this.khiGasHuyDiets) {
+                                        if (!kghd.isOpened && kghd.clan == null) {
+                                            khiGasHuyDiet = kghd;
+                                            break;
                                         }
-                                        clan.timesPerDayKGHD++;
                                     }
-                                    khiGasHuyDiet.openKhiGasHuyDiet(player, clan, level);
-                                } else {
-                                    Service.gI().sendThongBao(player, "Destron Gas đã đầy, hãy quay lại sau 30 phút");
-                                    return;
+                                    if (khiGasHuyDiet != null) {
+                                        if (Util.isAfterMidnight(clan.lastTimeOpenKhiGasHuyDiet)) {
+                                            clan.timesPerDayKGHD = 1;
+                                        } else {
+                                            if (clan.timesPerDayKGHD >= 3) {
+                                                Service.gI().sendThongBao(player, "Hãy chờ đến ngày mai");
+                                                return;
+                                            }
+                                            clan.timesPerDayKGHD++;
+                                        }
+                                        khiGasHuyDiet.openKhiGasHuyDiet(player, clan, level);
+                                    } else {
+                                        Service.gI().sendThongBao(player, "Destron Gas đã đầy, hãy quay lại sau 30 phút");
+                                        return;
+                                    }
                                 }
                             } else {
                                 Service.gI().sendThongBao(player, "Chỉ bang chủ mới có thể mở Destron Gas");
@@ -88,8 +94,9 @@ public class DestronGasService {
                             return;
                         }
                     }
+                    hasGas = clan.KhiGasHuyDiet != null;
                 }
-                if (player.clan.KhiGasHuyDiet != null && !player.idMark.isGoToKGHD()) {
+                if (hasGas && !player.idMark.isGoToKGHD()) {
                     player.idMark.setLastTimeGoToKGHD(System.currentTimeMillis());
                     player.idMark.setGoToKGHD(true);
                     player.type = 4;

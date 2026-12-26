@@ -32,7 +32,7 @@ public class DestronGas implements Runnable {
     public byte level;
     public final List<Zone> zones;
 
-    public Clan clan;
+    public volatile Clan clan;
     public volatile boolean isOpened;
     private long lastTimeOpen;
     private long lastTimeUpdateMessage;
@@ -120,6 +120,9 @@ public class DestronGas implements Runnable {
     }
 
     public void openKhiGasHuyDiet(Player plOpen, Clan clan, byte level) {
+        if (clan == null) {
+            return;
+        }
         try {
             this.level = level;
             this.lastTimeOpen = System.currentTimeMillis();
@@ -132,7 +135,7 @@ public class DestronGas implements Runnable {
             this.init();
             sendTextKhiGasHuyDiet();
         } catch (Exception e) {
-            plOpen.clan.lastTimeOpenKhiGasHuyDiet = 0;
+            clan.lastTimeOpenKhiGasHuyDiet = 0;
             this.dispose();
         }
     }
@@ -190,7 +193,7 @@ public class DestronGas implements Runnable {
                 }
             }
         }
-        Thread thread = new Thread(this, "Khí Gas Hủy Diệt: " + this.clan.name);
+        Thread thread = new Thread(this, "Khí Gas Hủy Diệt: " + (this.clan != null ? this.clan.name : this.id));
         thread.setDaemon(true);
         thread.start();
     }
@@ -198,6 +201,9 @@ public class DestronGas implements Runnable {
     //kết thúc khí gas hủy diệt
     public void finish() {
         for (Zone zone : zones) {
+            if (zone == null) {
+                continue;
+            }
             for (int i = zone.getPlayers().size() - 1; i >= 0; i--) {
                 if (i < zone.getPlayers().size()) {
                     Player pl = zone.getPlayers().get(i);
@@ -210,6 +216,9 @@ public class DestronGas implements Runnable {
     }
 
     private void kickOutOfKGHD(Player player) {
+        if (player == null || player.zone == null || player.zone.map == null) {
+            return;
+        }
         if (MapService.gI().isMapKhiGasHuyDiet(player.zone.map.mapId)) {
             ChangeMapService.gI().changeMapBySpaceShip(player, 0, -1, -1);
         }
@@ -217,7 +226,7 @@ public class DestronGas implements Runnable {
 
     public Zone getMapById(int mapId) {
         for (Zone zone : this.zones) {
-            if (zone.map.mapId == mapId) {
+            if (zone != null && zone.map != null && zone.map.mapId == mapId) {
                 return zone;
             }
         }
@@ -225,19 +234,30 @@ public class DestronGas implements Runnable {
     }
 
     private void sendTextKhiGasHuyDiet() {
-        for (Player pl : this.clan.membersInGame) {
+        Clan c = this.clan;
+        if (c == null) {
+            return;
+        }
+        for (Player pl : c.membersInGame) {
             ItemTimeService.gI().sendTextKhiGasHuyDiet(pl);
         }
     }
 
     private void removeTextKhiGasHuyDiet() {
-        for (Player pl : this.clan.membersInGame) {
+        Clan c = this.clan;
+        if (c == null) {
+            return;
+        }
+        for (Player pl : c.membersInGame) {
             ItemTimeService.gI().removeTextKhiGasHuyDiet(pl);
         }
     }
 
     public void dispose() {
         for (Zone zone : zones) {
+            if (zone == null) {
+                continue;
+            }
             for (int i = zone.items.size() - 1; i >= 0; i--) {
                 if (i < zone.items.size()) {
                     ItemMapService.gI().removeItemMap(zone.items.get(i));
@@ -245,14 +265,17 @@ public class DestronGas implements Runnable {
             }
         }
         for (Boss boss : bosses) {
-            if (!boss.isDie()) {
+            if (boss != null && !boss.isDie()) {
                 boss.leaveMap();
             }
         }
         this.removeTextKhiGasHuyDiet();
         this.bosses.clear();
         this.isOpened = false;
-        this.clan.KhiGasHuyDiet = null;
+        Clan c = this.clan;
+        if (c != null && c.KhiGasHuyDiet == this) {
+            c.KhiGasHuyDiet = null;
+        }
         this.clan = null;
         this.kickoutkghd = false;
         this.hatchiyatchDead = false;

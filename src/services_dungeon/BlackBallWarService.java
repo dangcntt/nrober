@@ -95,21 +95,32 @@ public class BlackBallWarService {
 
     public boolean pickBlackBall(Player player, Item item) {
         try {
+            if (player == null || item == null || item.template == null || player.idMark == null) {
+                return false;
+            }
+            Zone zone = player.zone;
+            if (zone == null) {
+                return false;
+            }
+            if (player.idMark.isHoldBlackBall()) {
+                Service.gI().sendThongBao(player, "Bạn đang giữ một viên ngọc sao đen rồi");
+                return false;
+            }
             if (!TimeUtil.isBlackBallWarCanPick()) {
                 Service.gI().sendThongBao(player, "Chưa thể nhặt lúc này, hãy đợi "
                         + TimeUtil.getSecondsUntilCanPick() + " giây nữa");
                 return false;
-            } else if (player.zone.finishBlackBallWar) {
+            } else if (zone.finishBlackBallWar) {
                 Service.gI().sendThongBao(player, "Trò chơi tìm ngọc hôm nay đã kết thúc, hẹn gặp lại vào 20h ngày mai");
                 return false;
             } else {
-                if (Util.canDoWithTime(player.zone.lastTimeDropBlackBall, BlackBallWar.TIME_CAN_PICK_BLACK_BALL_AFTER_DROP)) {
+                if (Util.canDoWithTime(zone.lastTimeDropBlackBall, BlackBallWar.TIME_CAN_PICK_BLACK_BALL_AFTER_DROP)) {
                     player.idMark.setHoldBlackBall(true);
                     player.idMark.setTempIdBlackBallHold(item.template.id);
                     player.idMark.setLastTimeHoldBlackBall(System.currentTimeMillis());
                     Service.gI().sendFlagBag(player);
                     if (player.clan != null) {
-                        List<Player> players = player.zone.getPlayers();
+                        List<Player> players = zone.getPlayers();
                         for (Player pl : players) {
                             if (pl.clan != null && player.clan.equals(pl.clan)) {
                                 Service.gI().changeFlag(pl, 8);
@@ -121,7 +132,7 @@ public class BlackBallWarService {
                     return true;
                 } else {
                     Service.gI().sendThongBao(player, "Chưa thể nhặt lúc này, hãy đợi "
-                            + TimeUtil.getTimeLeft(player.zone.lastTimeDropBlackBall, BlackBallWar.TIME_CAN_PICK_BLACK_BALL_AFTER_DROP / 1000) + " nữa");
+                            + TimeUtil.getTimeLeft(zone.lastTimeDropBlackBall, BlackBallWar.TIME_CAN_PICK_BLACK_BALL_AFTER_DROP / 1000) + " nữa");
                     return false;
                 }
             }
@@ -145,8 +156,20 @@ public class BlackBallWarService {
             default:
                 return;
         }
-        if (player.inventory.gold >= cost) {
-            player.inventory.gold -= cost;
+        if (player == null || player.inventory == null) {
+            return;
+        }
+        boolean paid = false;
+        long missing = 0;
+        synchronized (player.inventory) {
+            if (player.inventory.gold >= cost) {
+                player.inventory.gold -= cost;
+                paid = true;
+            } else {
+                missing = cost - player.inventory.gold;
+            }
+        }
+        if (paid) {
             Service.gI().sendMoney(player);
             player.effectSkin.lastTimeXHPKI = System.currentTimeMillis();
             player.effectSkin.xHPKI = x;
@@ -159,7 +182,7 @@ public class BlackBallWarService {
             Service.gI().point(player);
         } else {
             Service.gI().sendThongBao(player, "Không đủ vàng để thực hiện, còn thiếu "
-                    + Util.numberToMoney(cost - player.inventory.gold) + " vàng");
+                    + Util.numberToMoney(missing) + " vàng");
         }
     }
 
@@ -178,8 +201,20 @@ public class BlackBallWarService {
             default:
                 return;
         }
-        if (player.inventory.gold >= cost) {
-            player.inventory.gold -= cost;
+        if (player == null || player.inventory == null) {
+            return;
+        }
+        boolean paid = false;
+        long missing = 0;
+        synchronized (player.inventory) {
+            if (player.inventory.gold >= cost) {
+                player.inventory.gold -= cost;
+                paid = true;
+            } else {
+                missing = cost - player.inventory.gold;
+            }
+        }
+        if (paid) {
             Service.gI().sendMoney(player);
             player.effectSkin.lastTimeXDame = System.currentTimeMillis();
             player.effectSkin.xDame = x;
@@ -188,7 +223,7 @@ public class BlackBallWarService {
             Service.gI().sendThongBao(player, "Sức đánh của bạn đã được tăng lên x" + x);
         } else {
             Service.gI().sendThongBao(player, "Không đủ vàng để thực hiện, còn thiếu "
-                    + Util.numberToMoney(cost - player.inventory.gold) + " vàng");
+                    + Util.numberToMoney(missing) + " vàng");
         }
     }
 

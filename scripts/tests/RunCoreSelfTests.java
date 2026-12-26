@@ -5919,11 +5919,13 @@ public final class RunCoreSelfTests {
 
         // --- 5. SuperRank ---
         String srSrc = Files.readString(Path.of("src/matches/dai_hoi_vo_thuat/SuperRank.java"), StandardCharsets.UTF_8);
-        assertTrue(srSrc.contains("Player challenger = playerWon ? winner : loser;")
-                && srSrc.contains("challenger.superRank.ticket > 0")
-                && srSrc.contains("challenger.inventory.getGem() >= 3")
-                && srSrc.contains("challenger.inventory.subGem(3)"),
-                "SuperRank deducts ticket or 3 gem uniformly for challenger on win/loss");
+        String srSvcSrc = Files.readString(Path.of("src/matches/dai_hoi_vo_thuat/SuperRankService.java"), StandardCharsets.UTF_8);
+        assertTrue(srSvcSrc.contains("synchronized (player.inventory)")
+                && srSvcSrc.contains("player.superRank.ticket > 0")
+                && srSvcSrc.contains("player.superRank.ticket--")
+                && srSvcSrc.contains("player.inventory.getGem() >= 3")
+                && srSvcSrc.contains("player.inventory.subGem(3)"),
+                "SuperRankService atomically deducts ticket or 3 gem on challenge start");
         assertFalse(srSrc.contains("subGem(2)"),
                 "SuperRank removes asymmetric subGem(2)");
         assertTrue(srSrc.contains("if (playerWon && rivalLiveRank < challengerLiveRank)"),
@@ -5957,7 +5959,7 @@ public final class RunCoreSelfTests {
         assertTrue(gbSrc.contains("synchronized (activeClanBosses)"),
                 "GuildBossService synchronizes activeClanBosses in ensureGuildBossSpawned");
         assertTrue(gbSrc.contains("StageConfig nextCfg = getStageConfig(outStage);")
-                && gbSrc.contains("ensureGuildBossSpawned(player, run.clanId, nextCfg);"),
+                && gbSrc.contains("ensureGuildBossSpawned(player, run.clanId, nextCfg, run.weekKey);"),
                 "GuildBossService.recordHit respawns SprintEventBoss on stage clear");
         assertTrue(gbSrc.contains("activeClanBosses.remove(run.clanId);")
                 && gbSrc.contains("activeClanBossStages.remove(run.clanId);"),
@@ -6383,7 +6385,7 @@ public final class RunCoreSelfTests {
         String gbSrc = Files.readString(Path.of("src/services_dungeon/GuildBossService.java"), StandardCharsets.UTF_8);
         assertTrue(gbSrc.contains("ConcurrentHashMap<Integer, Object> clanSpawnLocks"),
                 "GuildBossService declares clanSpawnLocks");
-        String ensureSpawnBlock = extractJavaBlock(gbSrc, "private void ensureGuildBossSpawned(Player player, int clanId, StageConfig cfg)");
+        String ensureSpawnBlock = extractJavaBlock(gbSrc, "private void ensureGuildBossSpawned(Player player, int clanId, StageConfig cfg, String weekKey)");
         assertTrue(ensureSpawnBlock != null
                 && ensureSpawnBlock.contains("Object clanLock = clanSpawnLocks.computeIfAbsent(clanId, k -> new Object());")
                 && ensureSpawnBlock.contains("synchronized (clanLock)")
@@ -6441,12 +6443,12 @@ public final class RunCoreSelfTests {
 
         String tusSrc = Files.readString(Path.of("src/services_dungeon/TreasureUnderSeaService.java"), StandardCharsets.UTF_8);
         String tusOpenBody = extractJavaBlock(tusSrc, "public void openBanDoKhoBau(Player player, byte level)");
-        int openCallIdx = tusOpenBody.indexOf("banDoKhoBau.openBanDoKhoBau(player, player.clan, level);");
-        int guardIdx = tusOpenBody.indexOf("if (player.clan.BanDoKhoBau != null)", openCallIdx);
-        String consumeBlock = extractJavaBlock(tusOpenBody.substring(guardIdx), "if (player.clan.BanDoKhoBau != null)");
+        int openCallIdx = tusOpenBody.indexOf("banDoKhoBau.openBanDoKhoBau(player, clan, level);");
+        int guardIdx = tusOpenBody.indexOf("if (clan.BanDoKhoBau != null)", openCallIdx);
+        String consumeBlock = guardIdx >= 0 ? extractJavaBlock(tusOpenBody.substring(guardIdx), "if (clan.BanDoKhoBau != null)") : null;
         assertTrue(openCallIdx > 0 && guardIdx > openCallIdx && consumeBlock != null
                 && consumeBlock.contains("InventoryService.gI().subQuantityItemsBag(player, item, 1);"),
-                "TreasureUnderSeaService consumes #611 ONLY when player.clan.BanDoKhoBau != null");
+                "TreasureUnderSeaService consumes #611 ONLY when clan.BanDoKhoBau != null");
 
         // --- 5. Web & Illustrated Guides Integrity ---
         String forumPhp = Files.readString(Path.of("web/includes/forum_service.php"), StandardCharsets.UTF_8);

@@ -35,7 +35,7 @@ public class RedRibbonHQ implements Runnable {
 
     public int id;
     public final List<Zone> zones;
-    private Clan clan;
+    private volatile Clan clan;
 
     private long lastTimeOpen;
     public volatile boolean isOpened;
@@ -55,7 +55,7 @@ public class RedRibbonHQ implements Runnable {
 
     public Zone getMapById(int mapId) {
         for (Zone zone : this.zones) {
-            if (zone.map.mapId == mapId) {
+            if (zone != null && zone.map != null && zone.map.mapId == mapId) {
                 return zone;
             }
         }
@@ -76,35 +76,44 @@ public class RedRibbonHQ implements Runnable {
     }
 
     public void openDoanhTrai(Player player) {
+        if (player == null) {
+            return;
+        }
+        Clan c = player.clan;
+        if (c == null) {
+            return;
+        }
         try {
             this.lastTimeOpen = System.currentTimeMillis();
-            this.clan = player.clan;
-            player.clan.doanhTrai = this;
-            player.clan.playerOpenDoanhTrai = player;
-            player.clan.lastTimeOpenDoanhTrai = this.lastTimeOpen;
-            player.clan.haveGoneDoanhTrai = false;
+            this.clan = c;
+            c.doanhTrai = this;
+            c.playerOpenDoanhTrai = player;
+            c.lastTimeOpenDoanhTrai = this.lastTimeOpen;
+            c.haveGoneDoanhTrai = false;
             sendTextDoanhTrai();
             //Khởi tạo quái, boss
             this.isOpened = true;
             this.init();
         } catch (Exception e) {
             e.printStackTrace();
-            player.clan.lastTimeOpenDoanhTrai = 0;
-            player.clan.haveGoneDoanhTrai = false;
+            c.lastTimeOpenDoanhTrai = 0;
+            c.haveGoneDoanhTrai = false;
             this.dispose();
             return;
         }
         List<Player> plJoinDT = new ArrayList();
         //Đưa thành viên vào doanh trại
-        for (Player pl : player.zone.getPlayers()) {
-            if (pl != null && !pl.equals(player) && pl.clan != null
-                    && pl.clan.equals(player.clan) && pl.location.x >= 1285
-                    && pl.location.x <= 1645) {
-                plJoinDT.add(pl);
+        if (player.zone != null) {
+            for (Player pl : player.zone.getPlayers()) {
+                if (pl != null && !pl.equals(player) && pl.clan != null
+                        && pl.clan.equals(c) && pl.location.x >= 1285
+                        && pl.location.x <= 1645) {
+                    plJoinDT.add(pl);
+                }
             }
         }
         for (Player pl : plJoinDT) {
-            if (pl.clanMember.getNumDateFromJoinTimeToToday() < 1 || pl.isDie()) {
+            if (pl.clanMember == null || pl.clanMember.getNumDateFromJoinTimeToToday() < 1 || pl.isDie()) {
                 continue;
             }
             pl.lastTimeJoinDT = System.currentTimeMillis();
@@ -118,7 +127,11 @@ public class RedRibbonHQ implements Runnable {
         long totalDamage = 0;
         long totalHp = 0;
 
-        for (Player player : this.clan.membersInGame) {
+        Clan c = this.clan;
+        if (c == null) {
+            return;
+        }
+        for (Player player : c.membersInGame) {
             if (player != null && player.nPoint != null) {
                 totalDamage += player.nPoint.dame;
                 totalHp += player.nPoint.hpMax;
@@ -205,7 +218,7 @@ public class RedRibbonHQ implements Runnable {
                 }
             }
         }
-        Thread thread = new Thread(this, "Doanh Trại: " + this.clan.name);
+        Thread thread = new Thread(this, "Doanh Trại: " + c.name);
         thread.setDaemon(true);
         thread.start();
     }
@@ -288,6 +301,9 @@ public class RedRibbonHQ implements Runnable {
     }
 
     private void kickOutOfDT(Player player) {
+        if (player == null || player.zone == null || player.zone.map == null) {
+            return;
+        }
         if (MapService.gI().isMapDoanhTrai(player.zone.map.mapId)) {
             Service.gI().sendThongBao(player, "Đã hết thời gian, bạn sẽ được đưa về nhà");
             ChangeMapService.gI().changeMapBySpaceShip(player, 21 + player.gender, -1, -1);
@@ -295,27 +311,43 @@ public class RedRibbonHQ implements Runnable {
     }
 
     private void sendTextDoanhTrai() {
-        for (Player pl : this.clan.membersInGame) {
+        Clan c = this.clan;
+        if (c == null) {
+            return;
+        }
+        for (Player pl : c.membersInGame) {
             ItemTimeService.gI().sendTextDoanhTrai(pl);
         }
     }
 
     public void sendTextTimePickDoanhTrai() {
-        for (Player pl : this.clan.membersInGame) {
+        Clan c = this.clan;
+        if (c == null) {
+            return;
+        }
+        for (Player pl : c.membersInGame) {
             ItemTimeService.gI().sendTextTimePickDoanhTrai(pl);
         }
     }
 
     private void removeTextDoanhTrai() {
-        for (Player pl : this.clan.membersInGame) {
+        Clan c = this.clan;
+        if (c == null) {
+            return;
+        }
+        for (Player pl : c.membersInGame) {
             ItemTimeService.gI().removeTextDoanhTrai(pl);
         }
     }
 
     public void updateHPDame() {
+        Clan c = this.clan;
+        if (c == null) {
+            return;
+        }
         long totalDame = 0;
         long totalHp = 0;
-        for (Player pl : this.clan.membersInGame) {
+        for (Player pl : c.membersInGame) {
             if (pl != null && pl.nPoint != null) {
                 totalDame += pl.nPoint.dame;
                 totalHp += pl.nPoint.hpMax;
@@ -342,7 +374,7 @@ public class RedRibbonHQ implements Runnable {
         long dame = totalHp / 20;
         long hp = totalDame * 50;
         for (Boss boss : bosses) {
-            if (boss.isDie()) {
+            if (boss == null || boss.isDie() || boss.zone == null || boss.zone.map == null) {
                 continue;
             }
             if (boss.zone.map.mapId == 59) {
@@ -418,12 +450,15 @@ public class RedRibbonHQ implements Runnable {
         this.removeTextDoanhTrai();
         // remove bosses
         for (Boss boss : bosses) {
-            if (!boss.isDie()) {
+            if (boss != null && !boss.isDie()) {
                 boss.leaveMap();
             }
         }
         // remove itemmap
         for (Zone zone : zones) {
+            if (zone == null) {
+                continue;
+            }
             for (int i = zone.items.size() - 1; i >= 0; i--) {
                 if (i < zone.items.size()) {
                     ItemMapService.gI().removeItemMap(zone.items.get(i));
@@ -433,8 +468,13 @@ public class RedRibbonHQ implements Runnable {
         this.bosses.clear();
         this.winDT = false;
         this.isOpened = false;
-        this.clan.haveGoneDoanhTrai = true;
-        this.clan.doanhTrai = null;
+        Clan c = this.clan;
+        if (c != null) {
+            c.haveGoneDoanhTrai = true;
+            if (c.doanhTrai == this) {
+                c.doanhTrai = null;
+            }
+        }
         this.clan = null;
         this.isTimePicking = false;
     }

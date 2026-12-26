@@ -3,10 +3,13 @@ package services_dungeon;
 import boss.ma_vuong_picolo.Pocolo;
 import consts.ConstNpc;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import map.Zone;
 import mob.Mob;
 import player.Player;
+import server.Client;
 import services.EffectSkillService;
 import map.service.MapService;
 import map.service.NpcService;
@@ -23,8 +26,22 @@ import utils.Util;
 
 public class SuperDivineWaterService {
 
+    private static final long ZONE_RESERVATION_TTL_MS = 10_000L;
+
+    private static final class ZoneReservation {
+        final long playerId;
+        final long reservedAt;
+
+        ZoneReservation(long playerId, long reservedAt) {
+            this.playerId = playerId;
+            this.reservedAt = reservedAt;
+        }
+    }
+
     private static SuperDivineWaterService instance;
     private final List<Zone> zones = new ArrayList<>();
+    private final Object zoneAllocLock = new Object();
+    private final Map<Zone, ZoneReservation> zoneReservations = new HashMap<>();
 
     public static SuperDivineWaterService gI() {
         if (instance == null) {
@@ -34,10 +51,15 @@ public class SuperDivineWaterService {
     }
 
     public void addZone(Zone zone) {
-        this.zones.add(zone);
+        synchronized (this.zoneAllocLock) {
+            this.zones.add(zone);
+        }
     }
 
     public void joinMapThanhThuy(Player player) {
+        if (player == null) {
+            return;
+        }
         if (player.winSTT && !Util.isAfterMidnight(player.lastTimeWinSTT)) {
             Service.gI().sendThongBao(player, "Hãy gặp thần mèo Karin để sử dụng");
             return;
@@ -47,14 +69,31 @@ public class SuperDivineWaterService {
             player.zoneSieuThanhThuy = null;
         }
         Zone zoneJoin = null;
-        for (Zone zone : this.zones) {
-            if (zone.getNumOfPlayers() + zone.getNumOfBosses() == 0) {
-                zoneJoin = zone;
-                break;
+        synchronized (this.zoneAllocLock) {
+            long now = System.currentTimeMillis();
+            if (player.zoneSieuThanhThuy != null) {
+                zoneJoin = player.zoneSieuThanhThuy;
+            } else {
+                for (Zone zone : this.zones) {
+                    if (zone == null || zone.getNumOfPlayers() + zone.getNumOfBosses() != 0) {
+                        continue;
+                    }
+                    ZoneReservation res = this.zoneReservations.get(zone);
+                    if (res != null && res.playerId != player.id) {
+                        Player owner = Client.gI().getPlayer(res.playerId);
+                        if (owner != null && owner.zoneSieuThanhThuy == zone
+                                && now - res.reservedAt < ZONE_RESERVATION_TTL_MS) {
+                            continue;
+                        }
+                    }
+                    zoneJoin = zone;
+                    break;
+                }
             }
-        }
-        if (player.zoneSieuThanhThuy != null) {
-            zoneJoin = player.zoneSieuThanhThuy;
+            if (zoneJoin != null) {
+                player.zoneSieuThanhThuy = zoneJoin;
+                this.zoneReservations.put(zoneJoin, new ZoneReservation(player.id, now));
+            }
         }
         if (zoneJoin != null) {
             init(zoneJoin, player);

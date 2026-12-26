@@ -43,11 +43,14 @@ public class SnakeWayService {
     }
 
     public void openConDuongRanDoc(Player player, byte level) {
+        if (player == null) {
+            return;
+        }
         Clan clan = player.clan;
         if (clan != null) {
             ClanMember cm = clan.getClanMember((int) player.id);
             if (cm != null) {
-                if (player.clanMember.getNumDateFromJoinTimeToToday() < 2) {
+                if (cm.getNumDateFromJoinTimeToToday() < 2) {
                     return;
                 }
                 if (!player.joinCDRD && !Util.isTimeDifferenceGreaterThanNDays(player.lastTimeJoinCDRD, 7)) {
@@ -57,31 +60,39 @@ public class SnakeWayService {
                     player.talkToThuongDe = false;
                     player.talkToThanMeo = false;
                 }
+                boolean hasCDRD = false;
+                long lastOpenCDRD = 0;
                 synchronized (clan) {
                     if (clan.ConDuongRanDoc == null) {
                         if (level >= 1 && level <= 110) {
-                            SnakeWay conDuongRanDoc = null;
-                            for (SnakeWay cdrd : this.conDuongRanDocs) {
-                                if (!cdrd.isOpened) {
-                                    conDuongRanDoc = cdrd;
-                                    break;
+                            synchronized (this.conDuongRanDocs) {
+                                SnakeWay conDuongRanDoc = null;
+                                for (SnakeWay cdrd : this.conDuongRanDocs) {
+                                    if (!cdrd.isOpened && cdrd.clan == null) {
+                                        conDuongRanDoc = cdrd;
+                                        break;
+                                    }
                                 }
-                            }
-                            if (conDuongRanDoc != null) {
-                                conDuongRanDoc.openConDuongRanDoc(player, clan, level);
-                            } else {
-                                Service.gI().sendThongBao(player, "Con đường rắn độc đã đầy, hãy quay lại sau 30 phút");
-                                return;
+                                if (conDuongRanDoc != null) {
+                                    conDuongRanDoc.openConDuongRanDoc(player, clan, level);
+                                } else {
+                                    Service.gI().sendThongBao(player, "Con đường rắn độc đã đầy, hãy quay lại sau 30 phút");
+                                    return;
+                                }
                             }
                         } else {
                             Service.gI().sendThongBao(player, "Không thể thực hiện");
                             return;
                         }
                     }
+                    if (clan.ConDuongRanDoc != null) {
+                        hasCDRD = true;
+                        lastOpenCDRD = clan.lastTimeOpenConDuongRanDoc;
+                    }
                 }
-                if (player.clan.ConDuongRanDoc != null) {
+                if (hasCDRD) {
                     player.joinCDRD = true;
-                    player.lastTimeJoinCDRD = player.clan.lastTimeOpenConDuongRanDoc;
+                    player.lastTimeJoinCDRD = lastOpenCDRD;
                     ChangeMapService.gI().changeMap(player, 143, -1, 1055 + (Util.nextInt(-10, 10)), 0);
                 }
             }

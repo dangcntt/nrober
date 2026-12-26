@@ -1,5 +1,6 @@
 package services_dungeon;
 
+import clan.Clan;
 import map.phoban.RedRibbonHQ;
 import map.Zone;
 import player.Player;
@@ -40,44 +41,52 @@ public class RedRibbonHQService {
     }
 
     public void joinDoanhTrai(Player pl) {
-        if (pl.clan == null) {
+        if (pl == null) {
+            return;
+        }
+        Clan clan = pl.clan;
+        if (clan == null) {
             Service.gI().sendThongBao(pl, "Không thể thực hiện");
             return;
         }
-        if (pl.clan.haveGoneDoanhTrai && !Util.isAfterMidnight(pl.clan.lastTimeOpenDoanhTrai)) {
+        if (clan.haveGoneDoanhTrai && !Util.isAfterMidnight(clan.lastTimeOpenDoanhTrai)) {
             Service.gI().sendThongBao(pl, "Vui lòng chờ đến ngày mai");
             return;
         }
-        if (pl.clanMember.getNumDateFromJoinTimeToToday() < 1) {
+        if (pl.clanMember == null || pl.clanMember.getNumDateFromJoinTimeToToday() < 1) {
             return;
         }
         boolean alreadyOpen = false;
-        synchronized (pl.clan) {
-            if (pl.clan.haveGoneDoanhTrai && !Util.isAfterMidnight(pl.clan.lastTimeOpenDoanhTrai)) {
+        RedRibbonHQ activeDoanhTrai = null;
+        synchronized (clan) {
+            if (clan.haveGoneDoanhTrai && !Util.isAfterMidnight(clan.lastTimeOpenDoanhTrai)) {
                 Service.gI().sendThongBao(pl, "Vui lòng chờ đến ngày mai");
                 return;
             }
-            if (pl.clan.doanhTrai != null) {
+            if (clan.doanhTrai != null) {
                 alreadyOpen = true;
+                activeDoanhTrai = clan.doanhTrai;
             } else {
-                RedRibbonHQ doanhTrai = null;
-                for (RedRibbonHQ dt : this.doanhTrais) {
-                    if (dt.getClan() == null) {
-                        doanhTrai = dt;
-                        break;
+                synchronized (this.doanhTrais) {
+                    RedRibbonHQ doanhTrai = null;
+                    for (RedRibbonHQ dt : this.doanhTrais) {
+                        if (dt.getClan() == null && !dt.isOpened) {
+                            doanhTrai = dt;
+                            break;
+                        }
                     }
+                    if (doanhTrai == null) {
+                        Service.gI().sendThongBao(pl, "Doanh trại đã đầy, hãy quay lại vào lúc khác!");
+                        return;
+                    }
+                    doanhTrai.openDoanhTrai(pl);
                 }
-                if (doanhTrai == null) {
-                    Service.gI().sendThongBao(pl, "Doanh trại đã đầy, hãy quay lại vào lúc khác!");
-                    return;
-                }
-                doanhTrai.openDoanhTrai(pl);
             }
         }
         if (alreadyOpen) {
             pl.lastTimeJoinDT = System.currentTimeMillis();
-            if (pl.clan.doanhTrai != null) {
-                pl.clan.doanhTrai.updateHPDame();
+            if (activeDoanhTrai != null) {
+                activeDoanhTrai.updateHPDame();
             }
             ChangeMapService.gI().changeMapInYard(pl, 53, -1, 60);
         }

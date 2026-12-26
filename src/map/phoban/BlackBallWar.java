@@ -90,7 +90,8 @@ public class BlackBallWar implements Runnable {
     }
 
     public void updatePlayer(Player player) {
-        if (player.zone == null || !MapService.gI().isMapBlackBallWar(player.zone.map.mapId)) {
+        if (player == null || player.zone == null || player.zone.map == null
+                || !MapService.gI().isMapBlackBallWar(player.zone.map.mapId)) {
             return;
         }
 
@@ -139,15 +140,22 @@ public class BlackBallWar implements Runnable {
                 bonusRewarded = true;
                 Set<Long> rewardedIds = new HashSet<>();
                 for (Player pl : player.zone.getPlayers()) {
-                    if (pl != null && pl.isPl() && pl.clan != null && player.clan.equals(pl.clan)
+                    if (pl != null && pl.isPl() && pl.clan != null && pl.inventory != null && player.clan.equals(pl.clan)
                             && rewardedIds.add(pl.id)) {
-                        if (InventoryService.gI().getCountEmptyBag(pl) > 0) {
-                            Item thoiVang = ItemService.gI().createNewItem((short) 457, 1);
-                            InventoryService.gI().addItemBag(pl, thoiVang);
+                        boolean gotGoldBar = false;
+                        synchronized (pl.inventory) {
+                            if (InventoryService.gI().getCountEmptyBag(pl) > 0) {
+                                Item thoiVang = ItemService.gI().createNewItem((short) 457, 1);
+                                gotGoldBar = InventoryService.gI().addItemBag(pl, thoiVang);
+                            }
+                            if (!gotGoldBar) {
+                                pl.inventory.ruby = (int) Math.min(Integer.MAX_VALUE, (long) pl.inventory.ruby + 50);
+                            }
+                        }
+                        if (gotGoldBar) {
                             InventoryService.gI().sendItemBags(pl);
                             Service.gI().sendThongBao(pl, "Thưởng bang chiến thắng Map 85 Khu 0: +1 Thỏi vàng!");
                         } else {
-                            pl.inventory.ruby += 50;
                             Service.gI().sendMoney(pl);
                             Service.gI().sendThongBao(pl, "Hành trang đầy! Thưởng bang chiến thắng Map 85 Khu 0: +50 Hồng ngọc!");
                         }

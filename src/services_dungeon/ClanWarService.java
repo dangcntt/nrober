@@ -449,11 +449,12 @@ public class ClanWarService {
             return false;
         }
 
-        String attIp = extractIp(attacker);
-        String vicIp = extractIp(victim);
+        network.MySession attSession = attacker.session;
+        String attIp = extractIp(attSession);
+        String vicIp = extractIp(victim != null ? victim.session : null);
         if (!attIp.isEmpty() && !vicIp.isEmpty() && isSameIpOrSubnet24(attIp, vicIp)) {
             SecurityAuditDAO.logEvent(
-                    attacker.session != null ? attacker.session.userId : null,
+                    attSession != null ? attSession.userId : null,
                     attacker.id,
                     attIp,
                     "CLANWAR_ALT_FEED",
@@ -478,8 +479,7 @@ public class ClanWarService {
             rec.count.incrementAndGet();
         }
 
-        addClanScore(round, attacker.clan.id, SCORE_PK_KILL, 1);
-        return true;
+        return addClanScore(round, attacker.clan.id, SCORE_PK_KILL, 1);
     }
 
     // =========================================================================
@@ -490,32 +490,40 @@ public class ClanWarService {
             return;
         }
         TerritoryRound round = rounds[territoryId];
-        if (!round.active) {
-            return;
+        synchronized (round) {
+            if (!round.active) {
+                return;
+            }
+            if (topDamageClanId > 0) {
+                addClanScore(round, topDamageClanId, SCORE_GUARDIAN_TOP_DMG, 0);
+            }
+            if (lastHitClanId > 0) {
+                addClanScore(round, lastHitClanId, SCORE_GUARDIAN_LAST_HIT, 0);
+            }
+            flushRoundScores(round);
         }
-        if (topDamageClanId > 0) {
-            addClanScore(round, topDamageClanId, SCORE_GUARDIAN_TOP_DMG, 0);
-        }
-        if (lastHitClanId > 0) {
-            addClanScore(round, lastHitClanId, SCORE_GUARDIAN_LAST_HIT, 0);
-        }
-        flushRoundScores(round);
         Service.gI().sendThongBaoAllPlayer(
                 "Boss Hộ Vệ " + TERRITORY_NAMES[territoryId] + " đã bị hạ gục! +" + SCORE_GUARDIAN_TOTAL + " điểm chiến trường.");
     }
 
-    private void addClanScore(TerritoryRound round, int clanId, int scoreDelta, int killDelta) {
+    private boolean addClanScore(TerritoryRound round, int clanId, int scoreDelta, int killDelta) {
         if (clanId <= 0) {
-            return;
+            return false;
         }
-        ClanScoreAcc acc = round.scores.computeIfAbsent(clanId, k -> new ClanScoreAcc());
-        if (scoreDelta > 0) {
-            acc.score.addAndGet(scoreDelta);
+        synchronized (round) {
+            if (!round.active) {
+                return false;
+            }
+            ClanScoreAcc acc = round.scores.computeIfAbsent(clanId, k -> new ClanScoreAcc());
+            if (scoreDelta > 0) {
+                acc.score.addAndGet(scoreDelta);
+            }
+            if (killDelta > 0) {
+                acc.kills.addAndGet(killDelta);
+            }
+            acc.dirty = true;
+            return true;
         }
-        if (killDelta > 0) {
-            acc.kills.addAndGet(killDelta);
-        }
-        acc.dirty = true;
     }
 
     // =========================================================================
@@ -527,6 +535,10 @@ public class ClanWarService {
         }
         TerritoryRound round = rounds[territoryId];
         synchronized (round) {
+            round.active = false;
+            round.manualOpen = false;
+            round.endsAtMs = 0L;
+            round.altarHolderClanId = -1;
             flushRoundScores(round);
             int winnerClanId = -1;
             int bestScore = 0;
@@ -554,10 +566,6 @@ public class ClanWarService {
             if (g != null) {
                 g.despawnCleanly();
             }
-            round.active = false;
-            round.manualOpen = false;
-            round.endsAtMs = 0L;
-            round.altarHolderClanId = -1;
             round.scores.clear();
             round.killPairs.clear();
             return winnerClanId;
@@ -795,8 +803,11 @@ public class ClanWarService {
 
     private int lookupAccountId(int playerId) {
         Player online = Client.gI().getPlayer(playerId);
-        if (online != null && online.session != null && online.session.userId > 0) {
-            return online.session.userId;
+        if (online != null) {
+            network.MySession s = online.session;
+            if (s != null && s.userId > 0) {
+                return s.userId;
+            }
         }
         final String sql = "SELECT account_id FROM player WHERE id = ? LIMIT 1";
         try (Connection con = DBConnecter.getConnectionServer();
@@ -823,11 +834,11 @@ public class ClanWarService {
                 && player.id > 0 && player.clan != null && player.clanMember != null;
     }
 
-    private static String extractIp(Player player) {
-        if (player == null || player.session == null || player.session.ipAddress == null) {
+    private static String extractIp(network.MySession session) {
+        if (session == null || session.ipAddress == null) {
             return "";
         }
-        return player.session.ipAddress.trim();
+        return session.ipAddress.trim();
     }
 
     private static boolean isSameIpOrSubnet24(String ip1, String ip2) {

@@ -332,40 +332,54 @@ public class GuildBossService {
         int clanId = player.clan.id;
         String weekKey = currentWeekKey();
 
-        ActiveRun existing = activeRuns.get(playerId);
-        if (existing != null && System.currentTimeMillis() < existing.endMs) {
-            notifyPlayer(player, "Bạn đang trong lượt đánh Boss Bang Hội.");
-            return false;
-        }
-
         ClanLiveState state = getOrLoadLiveState(clanId, weekKey);
         if (state == null) {
             notifyPlayer(player, "Không thể tải trạng thái Boss Bang Hội.");
             return false;
         }
+        int initialStage;
         synchronized (state) {
             if (state.allCleared) {
                 notifyPlayer(player, "Bang bạn đã hạ hết 7 giai đoạn Boss tuần " + weekKey + "!");
                 return false;
             }
+            initialStage = state.stage;
         }
 
-        if (!consumeDailyRunAtomic(clanId, weekKey, playerId)) {
-            notifyPlayer(player, "Bạn đã hết " + RUNS_PER_MEMBER_PER_DAY + " lượt đánh Boss Bang Hội hôm nay.");
-            return false;
-        }
-
-        ensureFlusherStarted();
         long now = System.currentTimeMillis();
         ActiveRun run = new ActiveRun(playerId, clanId, weekKey, now, now + RUN_DURATION_MS);
-        activeRuns.put(playerId, run);
+        while (true) {
+            ActiveRun existing = activeRuns.putIfAbsent(playerId, run);
+            if (existing == null) {
+                break;
+            }
+            if (System.currentTimeMillis() < existing.endMs) {
+                notifyPlayer(player, "Bạn đang trong lượt đánh Boss Bang Hội.");
+                return false;
+            }
+            finishRunInternal(existing, "Hết thời gian lượt đánh.");
+        }
 
-        StageConfig cfg = getStageConfig(state.stage);
-        ensureGuildBossSpawned(player, clanId, cfg);
-        ItemTimeService.gI().sendTextTime(player, TEXT_TIME_GUILD_BOSS_ID,
-                "Boss Bang T" + cfg.stage + ": " + cfg.name, RUN_DURATION_SEC);
-        notifyPlayer(player, "Bắt đầu lượt đánh " + cfg.name + " (Stage " + cfg.stage + "/" + MAX_STAGE + ", " + RUN_DURATION_SEC + "s).");
-        return true;
+        boolean started = false;
+        try {
+            if (!consumeDailyRunAtomic(clanId, weekKey, playerId)) {
+                notifyPlayer(player, "Bạn đã hết " + RUNS_PER_MEMBER_PER_DAY + " lượt đánh Boss Bang Hội hôm nay.");
+                return false;
+            }
+
+            ensureFlusherStarted();
+            StageConfig cfg = getStageConfig(initialStage);
+            ensureGuildBossSpawned(player, clanId, cfg, weekKey);
+            ItemTimeService.gI().sendTextTime(player, TEXT_TIME_GUILD_BOSS_ID,
+                    "Boss Bang T" + cfg.stage + ": " + cfg.name, RUN_DURATION_SEC);
+            notifyPlayer(player, "Bắt đầu lượt đánh " + cfg.name + " (Stage " + cfg.stage + "/" + MAX_STAGE + ", " + RUN_DURATION_SEC + "s).");
+            started = true;
+            return true;
+        } finally {
+            if (!started) {
+                activeRuns.remove(playerId, run);
+            }
+        }
     }
 
     private final ConcurrentHashMap<Integer, boss.SprintEventBoss> activeClanBosses = new ConcurrentHashMap<>();
@@ -373,9 +387,25 @@ public class GuildBossService {
     private final ConcurrentHashMap<Integer, Object> clanSpawnLocks = new ConcurrentHashMap<>();
 
     private void ensureGuildBossSpawned(Player player, int clanId, StageConfig cfg) {
+        ensureGuildBossSpawned(player, clanId, cfg, currentWeekKey());
+    }
+
+    private void ensureGuildBossSpawned(Player player, int clanId, StageConfig cfg, String weekKey) {
         Object clanLock = clanSpawnLocks.computeIfAbsent(clanId, k -> new Object());
         synchronized (clanLock) {
             try {
+                ClanLiveState live = liveStates.get(stateKey(clanId, weekKey));
+                if (live != null) {
+                    int liveStage;
+                    boolean cleared;
+                    synchronized (live) {
+                        liveStage = live.stage;
+                        cleared = live.allCleared;
+                    }
+                    if (cleared || cfg.stage < liveStage) {
+                        return;
+                    }
+                }
                 boss.SprintEventBoss toDespawn = null;
                 map.Zone existingZone = null;
                 boolean reuseExisting = false;
@@ -383,6 +413,9 @@ public class GuildBossService {
                     boss.SprintEventBoss existing = activeClanBosses.get(clanId);
                     Integer existingStage = activeClanBossStages.get(clanId);
                     if (existing != null && !existing.isDespawned() && !existing.isDie()) {
+                        if (existingStage != null && existingStage > cfg.stage) {
+                            return;
+                        }
                         if (existingStage != null && existingStage == cfg.stage && existing.id == cfg.bossId) {
                             existingZone = existing.zone;
                             reuseExisting = true;
@@ -620,7 +653,7 @@ public class GuildBossService {
                 finishRunInternal(run, "Chúc mừng! Bang bạn đã chinh phục toàn bộ 7 giai đoạn Boss tuần!");
             } else {
                 StageConfig nextCfg = getStageConfig(outStage);
-                ensureGuildBossSpawned(player, run.clanId, nextCfg);
+                ensureGuildBossSpawned(player, run.clanId, nextCfg, run.weekKey);
                 int remainSec = (int) Math.max(1L, (run.endMs - System.currentTimeMillis()) / 1000L);
                 try {
                     ItemTimeService.gI().sendTextTime(player, TEXT_TIME_GUILD_BOSS_ID,
@@ -643,7 +676,12 @@ public class GuildBossService {
             notifyPlayer(player, "Boss Bang Hội hiện chưa mở.");
             return false;
         }
-        if (!isRealClanMember(player) || player.session == null || player.session.userId <= 0) {
+        if (!isRealClanMember(player)) {
+            notifyPlayer(player, "Bạn cần gia nhập bang hội để nhận thưởng.");
+            return false;
+        }
+        network.MySession s = player.session;
+        if (s == null || s.userId <= 0) {
             notifyPlayer(player, "Bạn cần gia nhập bang hội để nhận thưởng.");
             return false;
         }
@@ -654,7 +692,7 @@ public class GuildBossService {
 
         int clanId = player.clan.id;
         int playerId = (int) player.id;
-        int accountId = player.session.userId;
+        int accountId = s.userId;
         String weekKey = currentWeekKey();
 
         // Chặn nhảy bang nhận lặp cùng tuần (player_id + week_key)
@@ -701,8 +739,8 @@ public class GuildBossService {
 
         int totalHonor = 0;
         int totalGem = 0;
-        for (int s = 1; s <= clearedStages; s++) {
-            StageConfig cfg = getStageConfig(s);
+        for (int st = 1; st <= clearedStages; st++) {
+            StageConfig cfg = getStageConfig(st);
             totalHonor += cfg.rewardHonorPerMem;
             totalGem += cfg.rewardGemPerMem;
         }
@@ -710,11 +748,30 @@ public class GuildBossService {
         Timestamp exp = Timestamp.from(Instant.now().plusMillis(REWARD_EXPIRE_MS));
         String ref = "gb_wk:" + weekKey + ":" + playerId;
         String title = "Thưởng Boss Bang Hội Tuần " + weekKey + " (" + clearedStages + "/" + MAX_STAGE + " Stage)";
-        RewardInboxDAO.enqueueReward(accountId, playerId, "EVENT", ref,
+        boolean enqueued = RewardInboxDAO.enqueueReward(accountId, playerId, "EVENT", ref,
                 title, ITEM_HONOR_COIN, totalHonor, null, 0L, totalGem, 0, 0, exp);
+        if (!enqueued) {
+            revertWeeklyClaim(clanId, weekKey, playerId);
+            notifyPlayer(player, "Không thể gửi thưởng vào Hộp Thư lúc này. Vui lòng thử lại sau!");
+            return false;
+        }
 
         notifyPlayer(player, "Đã gửi thưởng Boss Bang Hội (" + totalHonor + " Xu, " + totalGem + " Ngọc) vào Hộp Thư.");
         return true;
+    }
+
+    private void revertWeeklyClaim(int clanId, String weekKey, int playerId) {
+        final String revertSql = "UPDATE clan_boss_contrib SET claimed_weekly = 0 "
+                + "WHERE clan_id = ? AND week_key = ? AND player_id = ?";
+        try (Connection con = DBConnecter.getConnectionServer();
+             PreparedStatement ps = con.prepareStatement(revertSql)) {
+            ps.setInt(1, clanId);
+            ps.setString(2, weekKey);
+            ps.setInt(3, playerId);
+            ps.executeUpdate();
+        } catch (Exception e) {
+            Logger.error("GuildBossService.revertWeeklyClaim error: " + e.getMessage() + "\n");
+        }
     }
 
     // =========================================================================

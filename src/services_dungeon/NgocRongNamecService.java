@@ -146,18 +146,31 @@ public class NgocRongNamecService implements Runnable {
 
     public void removeStoneNrNamec() {
         for (byte i = 0; i < (byte) 7; i++) {
-            if (mapNrNamec[i] < 0 || zoneNrNamec[i] < 0
-                    || mapNrNamec[i] >= Manager.MAPS.size()
-                    || zoneNrNamec[i] >= Manager.MAPS.get(mapNrNamec[i]).zones.size()) {
+            int mapId = mapNrNamec[i];
+            int zoneId = zoneNrNamec[i];
+            if (mapId < 0 || zoneId < 0 || mapId >= Manager.MAPS.size()) {
                 continue;
             }
-            Zone zone = Manager.MAPS.get(mapNrNamec[i]).zones.get(zoneNrNamec[i]);
+            map.Map mapObj = Manager.MAPS.get(mapId);
+            if (mapObj == null || mapObj.zones == null || zoneId >= mapObj.zones.size()) {
+                continue;
+            }
+            Zone zone = mapObj.zones.get(zoneId);
+            if (zone == null || zone.items == null) {
+                continue;
+            }
             int idItem = (int) (i + 353);
             int idItem2 = 362;
-            for (int j = zone.items.size() - 1; j >= 0; j--) {
-                if (zone.items.get(j).itemTemplate.id == idItem
-                        || zone.items.get(j).itemTemplate.id == idItem2) {
-                    ItemMapService.gI().removeItemMapAndSendClient(zone.items.remove(j));
+            List<ItemMap> toRemove = new ArrayList<>();
+            for (ItemMap item : zone.items) {
+                if (item != null && item.itemTemplate != null
+                        && (item.itemTemplate.id == idItem || item.itemTemplate.id == idItem2)) {
+                    toRemove.add(item);
+                }
+            }
+            for (ItemMap item : toRemove) {
+                if (zone.items.remove(item)) {
+                    ItemMapService.gI().removeItemMapAndSendClient(item);
                 }
             }
         }
@@ -165,14 +178,17 @@ public class NgocRongNamecService implements Runnable {
 
     public void doneDragonNamec() {
         for (int i = 0; i < 7; i++) {
-            Player p = Client.gI().getPlayer(idpNrNamec[i]);
-            if (p != null) {
-                p.idNRNM = -1;
-                pNrNamec[i] = "";
-                idpNrNamec[i] = -1;
-                Service.gI().sendFlagBag(p);
-                PlayerService.gI().changeAndSendTypePK(p, ConstPlayer.NON_PK);
+            int holderId = idpNrNamec[i];
+            if (holderId != -1) {
+                Player p = Client.gI().getPlayer(holderId);
+                if (p != null) {
+                    p.idNRNM = -1;
+                    Service.gI().sendFlagBag(p);
+                    PlayerService.gI().changeAndSendTypePK(p, ConstPlayer.NON_PK);
+                }
             }
+            pNrNamec[i] = "";
+            idpNrNamec[i] = -1;
         }
     }
 
@@ -245,13 +261,23 @@ public class NgocRongNamecService implements Runnable {
             if (pl == null || pl.zone == null || pl.zone.map == null) {
                 return (id + 1) + " Sao:Namếc ( ? m)";
             }
+            if (id < 0 || id >= mapNrNamec.length || id >= zoneNrNamec.length) {
+                return (id + 1) + " Sao:Namếc ( ? m)";
+            }
             int idMAP = mapNrNamec[id];
             int idZone = zoneNrNamec[id];
+            if (idMAP < 0 || idMAP >= Manager.MAPS.size()) {
+                return getDisPlayer(pl, id, temp);
+            }
+            map.Map mapObj = Manager.MAPS.get(idMAP);
+            if (mapObj == null || mapObj.zones == null || idZone < 0 || idZone >= mapObj.zones.size()) {
+                return getDisPlayer(pl, id, temp);
+            }
             Integer[] sttMap = {7, 8, 9, 10, 11, 12, 13, 25, 31, 32, 33, 34, 43};
-            Zone z = Manager.MAPS.get(idMAP).zones.get(idZone);
-            if (z != null && !z.items.isEmpty()) {
+            Zone z = mapObj.zones.get(idZone);
+            if (z != null && z.map != null && !z.items.isEmpty()) {
                 ItemMap it = z.getItemMapByTempId(temp);
-                if (it != null) {
+                if (it != null && it.zone != null && it.zone.map != null) {
                     if (pl.zone.map.mapId == it.zone.map.mapId) {
                         if (pl.zone.zoneId == it.zone.zoneId) {
                             if ((pl.location.x - it.x) / 10 > 0) {
@@ -269,9 +295,12 @@ public class NgocRongNamecService implements Runnable {
                             int index = findIndex(pl.zone.map.mapId);
                             int indexMap = findIndex(idMAP);
                             int w = 0;
-                            for (int i = 0; i < findIndex(index, indexMap).size(); i++) {
-                                int map = findIndex(index, indexMap).get(i);
-                                w += Manager.MAPS.get(map).mapWidth;
+                            if (index >= 0 && indexMap >= 0) {
+                                for (int map : findIndex(index, indexMap)) {
+                                    if (map >= 0 && map < Manager.MAPS.size() && Manager.MAPS.get(map) != null) {
+                                        w += Manager.MAPS.get(map).mapWidth;
+                                    }
+                                }
                             }
                             return (id + 1) + " Sao:" + z.map.mapName + " (" + Math.abs((pl.location.x - it.x - w) / 10) + " m)";
                         } else {
@@ -313,9 +342,12 @@ public class NgocRongNamecService implements Runnable {
                         int index = findIndex(pl.zone.map.mapId);
                         int indexMap = findIndex(idMAP);
                         int w = 0;
-                        for (int i = 0; i < findIndex(index, indexMap).size(); i++) {
-                            int map = findIndex(index, indexMap).get(i);
-                            w += Manager.MAPS.get(map).mapWidth;
+                        if (index >= 0 && indexMap >= 0) {
+                            for (int map : findIndex(index, indexMap)) {
+                                if (map >= 0 && map < Manager.MAPS.size() && Manager.MAPS.get(map) != null) {
+                                    w += Manager.MAPS.get(map).mapWidth;
+                                }
+                            }
                         }
                         return (id + 1) + " Sao:" + player.zone.map.mapName + " (" + Math.abs((pl.location.x - player.location.x - w) / 10) + " m)(" + nPlayer + ")";
                     } else {
@@ -337,13 +369,23 @@ public class NgocRongNamecService implements Runnable {
             if (pl == null || pl.zone == null || pl.zone.map == null) {
                 return "Hóa thạch Ngọc Rồng:Namếc ( ? m)";
             }
+            if (id < 0 || id >= mapNrNamec.length || id >= zoneNrNamec.length) {
+                return "Hóa thạch Ngọc Rồng:Namếc ( ? m)";
+            }
             int idMAP = mapNrNamec[id];
             int idZone = zoneNrNamec[id];
+            if (idMAP < 0 || idMAP >= Manager.MAPS.size()) {
+                return "Hóa thạch Ngọc Rồng:Namếc ( ? m)";
+            }
+            map.Map mapObj = Manager.MAPS.get(idMAP);
+            if (mapObj == null || mapObj.zones == null || idZone < 0 || idZone >= mapObj.zones.size()) {
+                return "Hóa thạch Ngọc Rồng:Namếc ( ? m)";
+            }
             Integer[] sttMap = {7, 8, 9, 10, 11, 12, 13, 25, 31, 32, 33, 34, 43};
-            Zone z = Manager.MAPS.get(idMAP).zones.get(idZone);
-            if (z != null && !z.items.isEmpty()) {
+            Zone z = mapObj.zones.get(idZone);
+            if (z != null && z.map != null && !z.items.isEmpty()) {
                 ItemMap it = z.getItemMapByTempId(temp);
-                if (it != null) {
+                if (it != null && it.zone != null && it.zone.map != null) {
                     if (pl.zone.map.mapId == it.zone.map.mapId) {
                         if (pl.zone.zoneId == it.zone.zoneId) {
                             if ((pl.location.x - it.x) / 10 > 0) {
@@ -361,9 +403,12 @@ public class NgocRongNamecService implements Runnable {
                             int index = findIndex(pl.zone.map.mapId);
                             int indexMap = findIndex(idMAP);
                             int w = 0;
-                            for (int i = 0; i < findIndex(index, indexMap).size(); i++) {
-                                int map = findIndex(index, indexMap).get(i);
-                                w += Manager.MAPS.get(map).mapWidth;
+                            if (index >= 0 && indexMap >= 0) {
+                                for (int map : findIndex(index, indexMap)) {
+                                    if (map >= 0 && map < Manager.MAPS.size() && Manager.MAPS.get(map) != null) {
+                                        w += Manager.MAPS.get(map).mapWidth;
+                                    }
+                                }
                             }
                             return "Hóa thạch Ngọc Rồng:" + z.map.mapName + " (" + Math.abs((pl.location.x - it.x - w) / 10) + " m)";
                         } else {

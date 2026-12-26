@@ -216,16 +216,6 @@ public final class SuperRank implements Runnable {
         loser.superRank.lose++;
 
         Player challenger = playerWon ? winner : loser;
-        if (challenger.superRank.ticket > 0) {
-            challenger.superRank.ticket--;
-        } else {
-            synchronized (challenger.inventory) {
-                if (challenger.inventory.getGem() >= 3) {
-                    challenger.inventory.subGem(3);
-                    Service.gI().sendMoney(challenger);
-                }
-            }
-        }
 
         synchronized (RANK_SWAP_LOCK) {
             int challengerLiveRank = challenger.superRank.rank;

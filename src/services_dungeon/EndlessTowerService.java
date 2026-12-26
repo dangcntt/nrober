@@ -686,25 +686,30 @@ public class EndlessTowerService {
         if (player == null) {
             return;
         }
-        TowerInstance inst = activeByPlayer.remove(player.id);
+        TowerInstance inst = activeByPlayer.get(player.id);
+        if (inst != null && !activeByPlayer.remove(player.id, inst)) {
+            inst = null;
+        }
         ItemTimeService.gI().removeTextTime(player, TEXT_TIME_TOWER_ID);
         if (reason != null && !reason.isEmpty()) {
             Service.gI().sendThongBao(player, reason);
         }
         if (inst != null) {
-            boolean anyRemaining = false;
-            for (Long memberId : inst.lockedPartyIds) {
-                if (memberId != null && activeByPlayer.get(memberId) == inst) {
-                    anyRemaining = true;
-                    break;
+            synchronized (inst) {
+                boolean anyRemaining = false;
+                for (Long memberId : inst.lockedPartyIds) {
+                    if (memberId != null && activeByPlayer.get(memberId) == inst) {
+                        anyRemaining = true;
+                        break;
+                    }
+                }
+                if (!anyRemaining && !inst.finished) {
+                    inst.finished = true;
+                    clearTowerBossesForInstance(inst);
                 }
             }
-            if (!anyRemaining) {
-                inst.finished = true;
-                clearTowerBossesForInstance(inst);
-            }
         }
-        if (isEnabled() && player.zone != null && isTowerArenaMap(player.zone.map.mapId)) {
+        if (isEnabled() && player.zone != null && player.zone.map != null && isTowerArenaMap(player.zone.map.mapId)) {
             enterLobby(player);
         }
     }
@@ -1019,12 +1024,15 @@ public class EndlessTowerService {
             Item ticket = ItemService.gI().createNewItem(ITEM_TOWER_TICKET, 1);
             if (ticket != null && InventoryService.gI().addItemBag(player, ticket)) {
                 InventoryService.gI().sendItemBags(player);
-            } else if (player.session != null && player.session.userId > 0) {
-                try (Connection con = DBConnecter.getConnectionServer()) {
-                    enqueueInbox(con, player, "TOWER:REFUND:" + player.id + ":" + System.nanoTime(),
-                            "Hoàn Vé Vào Tháp Vô Tận", ITEM_TOWER_TICKET, 1, null, 0L, 0, 0, 0);
-                } catch (Exception e) {
-                    Logger.logException(EndlessTowerService.class, e, "refundTowerTicket inbox failed for player " + player.id);
+            } else {
+                network.MySession s = player.session;
+                if (s != null && s.userId > 0) {
+                    try (Connection con = DBConnecter.getConnectionServer()) {
+                        enqueueInbox(con, s.userId, player.id, "TOWER:REFUND:" + player.id + ":" + System.nanoTime(),
+                                "Hoàn Vé Vào Tháp Vô Tận", ITEM_TOWER_TICKET, 1, null, 0L, 0, 0, 0);
+                    } catch (Exception e) {
+                        Logger.logException(EndlessTowerService.class, e, "refundTowerTicket inbox failed for player " + player.id);
+                    }
                 }
             }
         }
@@ -1118,9 +1126,11 @@ public class EndlessTowerService {
         if (!isEnabled() || player == null || !isBossFloor(floor)) {
             return false;
         }
-        if (player.session == null || player.session.userId <= 0) {
+        network.MySession s = player.session;
+        if (s == null || s.userId <= 0) {
             return false;
         }
+        final int accountId = s.userId;
         synchronized (lockForPlayer(player.id)) {
             try (Connection con = DBConnecter.getConnectionServer()) {
                 boolean origAuto = con.getAutoCommit();
@@ -1167,19 +1177,19 @@ public class EndlessTowerService {
                         shards = (int) ((long) shards * 150L / 100L);
                     }
 
-                    enqueueInbox(con, player, "TOWER:" + weekKey + ":" + player.id + ":F" + floor + ":COIN",
+                    enqueueInbox(con, accountId, player.id, "TOWER:" + weekKey + ":" + player.id + ":F" + floor + ":COIN",
                             "Thưởng Tháp Vô Tận Tầng " + floor + " (Xu)", ITEM_HONOR_COIN, honorCoins,
                             "[[30,1]]", rewardGold, rewardGem, 0, 0);
-                    enqueueInbox(con, player, "TOWER:" + weekKey + ":" + player.id + ":F" + floor + ":SHARD",
+                    enqueueInbox(con, accountId, player.id, "TOWER:" + weekKey + ":" + player.id + ":F" + floor + ":SHARD",
                             "Thưởng Tháp Vô Tận Tầng " + floor + " (Mảnh SKH)", ITEM_SHARD_HD, shards,
                             "[[30,1]]", 0L, 0, 0, 0);
 
                     if (floor == 50) {
-                        enqueueInbox(con, player, "TOWER:" + weekKey + ":" + player.id + ":BADGE50",
+                        enqueueInbox(con, accountId, player.id, "TOWER:" + weekKey + ":" + player.id + ":BADGE50",
                                 "Danh hiệu Thợ Săn Tháp (#20)", ITEM_BADGE_HUNTER, 1,
                                 "[[30,1],[93,30]]", 0L, 0, 0, 0);
                     } else if (floor == 100) {
-                        enqueueInbox(con, player, "TOWER:" + weekKey + ":" + player.id + ":BADGE100",
+                        enqueueInbox(con, accountId, player.id, "TOWER:" + weekKey + ":" + player.id + ":BADGE100",
                                 "Danh hiệu Bá Chủ Tháp (#21)", ITEM_BADGE_OVERLORD, 1,
                                 "[[30,1],[93,30]]", 0L, 0, 0, 0);
                     }
@@ -1309,15 +1319,23 @@ public class EndlessTowerService {
     }
 
     private void failAndExitInstance(TowerInstance inst, String message) {
-        inst.finished = true;
-        clearTowerBossesForInstance(inst);
-        for (Long memberId : inst.lockedPartyIds) {
-            if (activeByPlayer.remove(memberId, inst)) {
-                Player member = Client.gI().getPlayer(memberId);
-                if (member != null && member.isPl()) {
-                    ItemTimeService.gI().removeTextTime(member, TEXT_TIME_TOWER_ID);
-                    Service.gI().sendThongBao(member, message);
-                    enterLobby(member);
+        if (inst == null) {
+            return;
+        }
+        synchronized (inst) {
+            if (inst.finished) {
+                return;
+            }
+            inst.finished = true;
+            clearTowerBossesForInstance(inst);
+            for (Long memberId : inst.lockedPartyIds) {
+                if (activeByPlayer.remove(memberId, inst)) {
+                    Player member = Client.gI().getPlayer(memberId);
+                    if (member != null && member.isPl()) {
+                        ItemTimeService.gI().removeTextTime(member, TEXT_TIME_TOWER_ID);
+                        Service.gI().sendThongBao(member, message);
+                        enterLobby(member);
+                    }
                 }
             }
         }
@@ -1330,12 +1348,11 @@ public class EndlessTowerService {
         ItemTimeService.gI().sendTextTime(player, TEXT_TIME_TOWER_ID, "Tháp T" + floor, seconds);
     }
 
-    private void enqueueInbox(Connection con, Player player, String refKey, String title,
+    private void enqueueInbox(Connection con, int accountId, long playerId, String refKey, String title,
             int itemId, int qty, String optionsJson, long rewardGold, int rewardGem,
             int rewardRuby, int rewardSpin) throws Exception {
-        int accountId = (player.session != null && player.session.userId > 0) ? player.session.userId : 0;
         if (accountId <= 0) {
-            Logger.warning("EndlessTowerService: missing accountId for player " + player.id + " ref=" + refKey + "\n");
+            Logger.warning("EndlessTowerService: missing accountId for player " + playerId + " ref=" + refKey + "\n");
             return;
         }
         String sql = "INSERT IGNORE INTO player_reward_inbox "
@@ -1344,7 +1361,7 @@ public class EndlessTowerService {
                 + "VALUES (?, ?, 'TOWER', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING')";
         try (PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, accountId);
-            ps.setLong(2, player.id);
+            ps.setLong(2, playerId);
             ps.setString(3, refKey);
             ps.setString(4, title);
             ps.setInt(5, itemId);

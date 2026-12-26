@@ -141,6 +141,8 @@ public class WorldBossCoopService {
     private volatile int shieldHitsPerPhase = MIN_SHIELD_HITS;
     private volatile long startedAtMs = 0L;
     private volatile long lastHitPlayerId = -1L;
+    private volatile long killingHitPlayerId = -1L;
+    private final AtomicInteger inFlightHits = new AtomicInteger(0);
     private volatile LocalDate lastScheduledRunDate = null;
 
     private final ConcurrentHashMap<Long, DamageEntry> contributions = new ConcurrentHashMap<>();
@@ -290,6 +292,7 @@ public class WorldBossCoopService {
         this.activeZones.set(zones);
         this.startedAtMs = System.currentTimeMillis();
         this.lastHitPlayerId = -1L;
+        this.killingHitPlayerId = -1L;
         this.contributions.clear();
         this.finishing.set(false);
 
@@ -351,9 +354,14 @@ public class WorldBossCoopService {
      * @return sát thương thực tế đã trừ vào {@link #remainingGlobalHp}
      */
     public long recordDamage(Player attacker, long rawDamage, boolean hasThd5p) {
-        if (!isActive() || attacker == null || !attacker.isPl() || attacker.session == null || rawDamage <= 0L) {
+        if (!isActive() || attacker == null || !attacker.isPl() || rawDamage <= 0L) {
             return 0L;
         }
+        network.MySession s = attacker.session;
+        if (s == null) {
+            return 0L;
+        }
+        final int accountId = s.userId;
         WorldBossTemplate boss = activeBoss;
         if (boss == null) {
             return 0L;
@@ -368,81 +376,95 @@ public class WorldBossCoopService {
         double afterDef = rawDamage * (1.0 - boss.defMitPct / 100.0);
         long dmg = Math.min(RAW_DAMAGE_CAP, Math.max(1L, (long) afterDef));
 
-        // Step 2: Khiên phase toàn cục (9 khiên tại 90..10% HP)
-        int breakHits = hasThd5p ? 2 : 1;
-        boolean shieldWasActive = false;
-        boolean brokeShield = false;
-        while (true) {
-            int prev = shieldHitsRemaining.get();
-            if (prev <= 0) {
-                break;
-            }
-            int next = Math.max(0, prev - breakHits);
-            if (shieldHitsRemaining.compareAndSet(prev, next)) {
-                shieldWasActive = true;
-                brokeShield = (prev > 0 && next <= 0);
-                break;
-            }
-        }
-        if (shieldWasActive) {
-            long shielded = Math.max(1L, (long) (dmg * SHIELD_DAMAGE_MULT));
-            if (hasThd5p && dmg > shielded) {
-                dmg = shielded + (dmg - shielded) / 2L;
-            } else {
-                dmg = shielded;
-            }
-            if (brokeShield) {
-                ServerNotify.gI().notify("[ĐẠI CHIẾN LIÊN KHU] Toàn server đã PHÁ VỠ KHIÊN năng lượng của " + boss.name + "!");
-            }
-        }
-
-        if (hasThd5p && dmg > 0L) {
-            dmg = Math.min(RAW_DAMAGE_CAP, dmg * 135L / 100L);
-        }
-
-        // Step 3: Heroic Scaling Aura sàn sát thương tối thiểu 10,000 cho tân thủ/returnee
-        if (isHeroicAuraActive(attacker) && dmg < HEROIC_FLOOR_DAMAGE) {
-            dmg = HEROIC_FLOOR_DAMAGE;
-        }
-
-        long nowMs = System.currentTimeMillis();
-        long applied;
-        long afterHp;
-        while (true) {
-            long prevHp = remainingGlobalHp.get();
-            if (prevHp <= 0L) {
+        long applied = 0L;
+        boolean defeated = false;
+        inFlightHits.incrementAndGet();
+        try {
+            if (!isActive()) {
                 return 0L;
             }
-            applied = Math.min(prevHp, dmg);
-            afterHp = prevHp - applied;
-            if (remainingGlobalHp.compareAndSet(prevHp, afterHp)) {
-                break;
+
+            // Step 2: Khiên phase toàn cục (9 khiên tại 90..10% HP)
+            int breakHits = hasThd5p ? 2 : 1;
+            boolean shieldWasActive = false;
+            boolean brokeShield = false;
+            while (true) {
+                int prev = shieldHitsRemaining.get();
+                if (prev <= 0) {
+                    break;
+                }
+                int next = Math.max(0, prev - breakHits);
+                if (shieldHitsRemaining.compareAndSet(prev, next)) {
+                    shieldWasActive = true;
+                    brokeShield = (prev > 0 && next <= 0);
+                    break;
+                }
             }
-        }
-        this.lastHitPlayerId = attacker.id;
+            if (shieldWasActive) {
+                long shielded = Math.max(1L, (long) (dmg * SHIELD_DAMAGE_MULT));
+                if (hasThd5p && dmg > shielded) {
+                    dmg = shielded + (dmg - shielded) / 2L;
+                } else {
+                    dmg = shielded;
+                }
+                if (brokeShield) {
+                    ServerNotify.gI().notify("[ĐẠI CHIẾN LIÊN KHU] Toàn server đã PHÁ VỠ KHIÊN năng lượng của " + boss.name + "!");
+                }
+            }
 
-        int phaseNow = nextPhaseIndex.get();
-        DamageEntry entry = contributions.computeIfAbsent(
-                attacker.id,
-                id -> new DamageEntry(id, attacker.session.userId, attacker.name, nowMs, phaseNow)
-        );
-        entry.totalDamage.addAndGet(applied);
-        entry.validHits.incrementAndGet();
-        entry.lastHitAtMs = nowMs;
-        if (!attacker.isDie()) {
-            entry.lastDeadAtMs = 0L;
-        } else if (entry.lastDeadAtMs == 0L) {
-            entry.lastDeadAtMs = nowMs;
-        }
-        int prevPhase = entry.lastPhaseSeen.getAndSet(phaseNow);
-        if (prevPhase != phaseNow && !attacker.isDie()) {
-            entry.phasesAlive.incrementAndGet();
+            if (hasThd5p && dmg > 0L) {
+                dmg = Math.min(RAW_DAMAGE_CAP, dmg * 135L / 100L);
+            }
+
+            // Step 3: Heroic Scaling Aura sàn sát thương tối thiểu 10,000 cho tân thủ/returnee
+            if (isHeroicAuraActive(attacker) && dmg < HEROIC_FLOOR_DAMAGE) {
+                dmg = HEROIC_FLOOR_DAMAGE;
+            }
+
+            long nowMs = System.currentTimeMillis();
+            long afterHp;
+            while (true) {
+                long prevHp = remainingGlobalHp.get();
+                if (prevHp <= 0L) {
+                    return 0L;
+                }
+                applied = Math.min(prevHp, dmg);
+                afterHp = prevHp - applied;
+                if (remainingGlobalHp.compareAndSet(prevHp, afterHp)) {
+                    break;
+                }
+            }
+            if (afterHp <= 0L) {
+                this.killingHitPlayerId = attacker.id;
+            }
+            this.lastHitPlayerId = attacker.id;
+
+            int phaseNow = nextPhaseIndex.get();
+            DamageEntry entry = contributions.computeIfAbsent(
+                    attacker.id,
+                    id -> new DamageEntry(id, accountId, attacker.name, nowMs, phaseNow)
+            );
+            entry.totalDamage.addAndGet(applied);
+            entry.validHits.incrementAndGet();
+            entry.lastHitAtMs = nowMs;
+            if (!attacker.isDie()) {
+                entry.lastDeadAtMs = 0L;
+            } else if (entry.lastDeadAtMs == 0L) {
+                entry.lastDeadAtMs = nowMs;
+            }
+            int prevPhase = entry.lastPhaseSeen.getAndSet(phaseNow);
+            if (prevPhase != phaseNow && !attacker.isDie()) {
+                entry.phasesAlive.incrementAndGet();
+            }
+
+            checkPhaseShieldTrigger(afterHp);
+            checkBarBroadcast(afterHp);
+            defeated = (afterHp <= 0L);
+        } finally {
+            inFlightHits.decrementAndGet();
         }
 
-        checkPhaseShieldTrigger(afterHp);
-        checkBarBroadcast(afterHp);
-
-        if (afterHp <= 0L) {
+        if (defeated) {
             finishEvent("DEFEATED");
         }
         return applied;
@@ -450,7 +472,7 @@ public class WorldBossCoopService {
 
     private void checkPhaseShieldTrigger(long afterHp) {
         long pool = totalPoolHp.get();
-        if (pool <= 0L || afterHp <= 0L) {
+        if (pool <= 0L || afterHp <= 0L || shieldHitsRemaining.get() > 0) {
             return;
         }
         int pIdx = nextPhaseIndex.get();
@@ -458,8 +480,12 @@ public class WorldBossCoopService {
             return;
         }
         double pctLeft = (afterHp * 100.0) / pool;
-        if (pctLeft <= PHASE_THRESHOLDS_PCT[pIdx] && nextPhaseIndex.compareAndSet(pIdx, pIdx + 1)) {
-            shieldHitsRemaining.set(shieldHitsPerPhase);
+        if (pctLeft <= PHASE_THRESHOLDS_PCT[pIdx]
+                && shieldHitsRemaining.get() == 0
+                && nextPhaseIndex.compareAndSet(pIdx, pIdx + 1)) {
+            if (!shieldHitsRemaining.compareAndSet(0, shieldHitsPerPhase)) {
+                return;
+            }
             WorldBossTemplate boss = activeBoss;
             String bossName = boss != null ? boss.name : "World Boss";
             ServerNotify.gI().notify("[ĐẠI CHIẾN LIÊN KHU] " + bossName + " bật KHIÊN PHASE "
@@ -506,15 +532,24 @@ public class WorldBossCoopService {
     }
 
     public synchronized void finishEvent(String status) {
-        if (!finishing.compareAndSet(false, true) || !active.getAndSet(false)) {
+        if (!active.getAndSet(false)) {
             return;
+        }
+        if (!finishing.compareAndSet(false, true)) {
+            return;
+        }
+        long drainDeadlineNs = System.nanoTime() + 200_000_000L;
+        while (inFlightHits.get() > 0 && System.nanoTime() < drainDeadlineNs) {
+            java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L);
         }
         final long runId = currentRunId.get();
         final long pool = totalPoolHp.get();
         final long rem = remainingGlobalHp.get();
-        final long winnerLastHit = lastHitPlayerId;
-        final long endNowMs = System.currentTimeMillis();
         final String safeStatus = "DEFEATED".equals(status) ? "DEFEATED" : "TIMEOUT";
+        final long winnerLastHit = "DEFEATED".equals(safeStatus) && this.killingHitPlayerId > 0L
+                ? this.killingHitPlayerId
+                : this.lastHitPlayerId;
+        final long endNowMs = System.currentTimeMillis();
         final WorldBossTemplate boss = activeBoss;
         final List<DamageEntry> snapshot = new ArrayList<>(contributions.values());
 
