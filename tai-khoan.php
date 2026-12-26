@@ -35,6 +35,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($_POST['action'] ?? '')
     }
 }
 
+$extraHeadHtml = <<<'HTML'
+<style>
+.account-summary{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.summary-box{min-width:0;overflow-wrap:anywhere;background:#fffaf1;border:1px solid #dfc198}
+.summary-value{overflow-wrap:anywhere}
+</style>
+HTML;
+
 require __DIR__ . '/includes/portal_header.php';
 ?>
       <section class="nro-panel">

@@ -595,20 +595,20 @@ if ($anyFeatureOn && $pdo instanceof PDO) {
 
 $extraHeadHtml = <<<'HTML'
 <style>
-.rt-coming{background:linear-gradient(180deg,var(--parchment) 0%,var(--parchment-alt) 100%);border:2px dashed var(--wood-border);border-radius:var(--radius-lg);padding:28px 20px;text-align:center}
-.rt-cal{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px;margin:14px 0}
-.rt-day{background:var(--parchment);border:2px solid var(--wood-border);border-radius:var(--radius-sm);padding:10px 6px;text-align:center;font-weight:700;color:var(--ink)}
-.rt-day.is-done{background:var(--ok-bg);border-color:var(--ok-border);color:var(--ok)}
-.rt-day.is-today{border-color:var(--cta);box-shadow:0 0 0 2px rgba(217,67,0,.22)}
-.rt-day.is-milestone{background:rgba(255,212,128,.35)}
-.rt-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
-.rt-card{background:var(--parchment);border:2px solid var(--wood-border);border-radius:var(--radius-md);padding:12px 14px}
-.rt-card-lbl{font-size:12px;font-weight:700;color:var(--ink-muted);text-transform:uppercase}
-.rt-card-val{font-family:var(--font-num);font-size:21px;font-weight:800;color:var(--wood-dark);margin-top:4px}
+.rt-coming{background:#fffaf1;border:1.5px dashed #d9b689;border-radius:var(--radius-lg);padding:26px 18px;text-align:center}
+.rt-cal{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,74px),1fr));gap:8px;margin:14px 0}
+.rt-day{min-width:0;overflow-wrap:anywhere;background:#fffdf8;border:1px solid #dfc198;border-radius:var(--radius-sm);padding:10px 6px;text-align:center;font-weight:700;color:var(--ink)}
+.rt-day.is-done{background:rgba(6,95,70,0.08);border-color:rgba(6,95,70,0.3);color:var(--ok)}
+.rt-day.is-today{border-color:#c2410c;box-shadow:0 0 0 2px rgba(194,65,12,0.16)}
+.rt-day.is-milestone{background:rgba(180,83,9,0.08);border-color:#d9a66c}
+.rt-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;margin-bottom:14px}
+.rt-card{min-width:0;overflow-wrap:anywhere;background:#fffaf1;border:1px solid #dfc198;border-radius:var(--radius-md);padding:12px 14px}
+.rt-card-lbl{font-size:11.5px;font-weight:700;color:var(--ink-muted);text-transform:uppercase;letter-spacing:.02em}
+.rt-card-val{font-family:var(--font-num);font-size:21px;font-weight:800;color:var(--wood-dark);margin-top:4px;overflow-wrap:anywhere}
 .rt-ref-box{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 16px}
-.rt-ref-input{flex:1;min-width:220px;padding:9px 12px;border:2px solid var(--wood-border);border-radius:var(--radius-sm);background:#fff;color:var(--ink);font-family:var(--font-body);font-size:13.5px}
-.rt-wheel-layout{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:18px;align-items:start}
-.rt-wheel-box{background:var(--parchment);border:2px solid var(--wood-border);border-radius:var(--radius-lg);padding:18px;text-align:center}
+.rt-ref-input{flex:1;min-width:min(100%,220px);padding:9px 12px;border:1px solid #d9b689;border-radius:var(--radius-sm);background:#fffdf8;color:var(--ink);font-family:var(--font-body);font-size:13.5px}
+.rt-wheel-layout{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:18px;align-items:start}
+.rt-wheel-box{min-width:0;overflow-wrap:anywhere;background:#fffaf1;border:1px solid #dfc198;border-radius:var(--radius-lg);padding:18px;text-align:center}
 </style>
 HTML;
 
@@ -803,7 +803,7 @@ require __DIR__ . '/includes/portal_header.php';
                               <td>
                                 <strong><?= e($wp['label']) ?></strong>
                                 <?php if ($wp['grand']): ?>
-                                  <span class="rank-badge rank-1" style="margin-left:4px;">PITY 50</span>
+                                  <span class="rank-badge" style="margin-left:4px;background:rgba(180,83,9,0.1);color:#92400e;border:1px solid rgba(180,83,9,0.22);font-size:11px;font-weight:700;">PITY 50</span>
                                 <?php endif; ?>
                               </td>
                               <td class="col-num"><?= number_format($wp['weight'] / 100, 2, '.', '') ?>%</td>
@@ -836,7 +836,7 @@ require __DIR__ . '/includes/portal_header.php';
                             <td>
                               <?= e((string)$wr['reward_label']) ?>
                               <?php if ((int)$wr['pity_triggered'] === 1): ?>
-                                <span class="rank-badge rank-1" style="margin-left:4px;">PITY</span>
+                                <span class="rank-badge" style="margin-left:4px;background:rgba(180,83,9,0.1);color:#92400e;border:1px solid rgba(180,83,9,0.22);font-size:11px;font-weight:700;">PITY</span>
                               <?php endif; ?>
                             </td>
                             <td><?= e((string)$wr['created_at']) ?></td>

@@ -122,7 +122,7 @@ require __DIR__ . '/includes/portal_header.php';
 
         <div class="nro-panel-body">
           <?php if (!$serverStats['db_ok']): ?>
-            <div class="alert alert-err">Không thể kết nối cơ sở dữ liệu <code><?= e(DB_NAME) ?></code>. Vui lòng bật MySQL và kiểm tra cấu hình.</div>
+            <div class="alert alert-err">Không thể kết nối cơ sở dữ liệu <strong style="background:rgba(180,83,9,0.08);color:#92400e;padding:1px 6px;border-radius:4px;"><?= e(DB_NAME) ?></strong>. Vui lòng bật MySQL và kiểm tra cấu hình.</div>
           <?php endif; ?>
 
           <div class="tab-bar" role="tablist" aria-label="Loại bảng xếp hạng">
@@ -243,7 +243,7 @@ require __DIR__ . '/includes/portal_header.php';
                       <tr>
                         <td><?= nro_dragon_badge($rank) ?></td>
                         <td><strong><?= e($r['display_name']) ?></strong></td>
-                        <td><span class="rank-badge" style="background:var(--gold-trim);color:var(--wood-dark);">VIP <?= (int)$r['vip'] ?></span></td>
+                        <td><span class="rank-badge" style="background:rgba(180,83,9,0.1);color:#92400e;border:1px solid rgba(180,83,9,0.2);font-weight:700;">VIP <?= (int)$r['vip'] ?></span></td>
                         <td class="col-num"><strong><?= format_vn_number($r['tongnap']) ?></strong></td>
                         <td class="col-num"><?= format_vn_number($r['vnd']) ?></td>
                         <td class="col-num"><?= format_vn_number($r['thoi_vang']) ?></td>
@@ -364,7 +364,7 @@ require __DIR__ . '/includes/portal_header.php';
               </table>
 
               <?php if (!empty($recentBossDrops)): ?>
-                <h2 style="margin:18px 0 10px;color:#561d00;font-size:15px;">Nhật Ký Rơi Đồ Hiếm Gần Nhất</h2>
+                <h2 style="margin:18px 0 10px;color:#561d00;font-size:15px;font-weight:700;">Nhật Ký Rơi Đồ Hiếm Gần Nhất</h2>
                 <table class="nro-table">
                   <thead>
                     <tr>
@@ -381,7 +381,7 @@ require __DIR__ . '/includes/portal_header.php';
                         <td><strong><?= e($d['player_name']) ?></strong></td>
                         <td><?= e($d['boss_name']) ?></td>
                         <td class="col-num">#<?= (int)$d['map_id'] ?></td>
-                        <td><strong style="color:#b45309;"><?= e($d['rare_drop']) ?></strong></td>
+                        <td><strong style="color:#92400e;"><?= e($d['rare_drop']) ?></strong></td>
                         <td><?= e((string)$d['killed_at']) ?></td>
                       </tr>
                     <?php endforeach; ?>

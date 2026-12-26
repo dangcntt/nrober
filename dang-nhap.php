@@ -39,6 +39,18 @@ $pageTitle = 'Đăng Nhập - ' . SITE_TITLE;
 $activeNav = 'home';
 $showHomeBanner = false;
 
+$extraHeadHtml = <<<'HTML'
+<style>
+.auth-visual{border:1px solid rgba(255,212,128,0.45);min-width:0}
+.auth-visual img{border:1px solid rgba(255,175,76,0.55)}
+.auth-card{min-width:0;background:#fffaf1;border:1px solid #dfc198;padding:20px}
+.auth-tab{border:1px solid #d9b689;background:#fff3df}
+.auth-tab.is-active{border-color:#561d00}
+.form-control{border:1px solid #d9b689;background:#fffdf8}
+.captcha-badge{background:rgba(180,83,9,0.1);color:#78350f;border:1px solid rgba(180,83,9,0.25)}
+</style>
+HTML;
+
 require __DIR__ . '/includes/portal_header.php';
 ?>
       <section class="nro-panel">

@@ -235,13 +235,13 @@ $filteredRows = array_values(array_filter($radar['rows'], static function (array
 
 $extraHeadHtml = <<<'HTML'
 <style>
-.br-coming{background:linear-gradient(180deg,var(--parchment) 0%,var(--parchment-alt) 100%);border:2px dashed var(--wood-border);border-radius:var(--radius-lg);padding:28px 20px;text-align:center}
-.br-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px}
-.br-card{background:var(--parchment);border:2px solid var(--wood-border);border-radius:var(--radius-md);padding:12px 14px}
-.br-lbl{font-size:11.5px;font-weight:700;color:var(--ink-muted);text-transform:uppercase}
-.br-val{font-family:var(--font-num);font-size:22px;font-weight:800;color:var(--wood-dark);margin-top:3px}
-.br-pill-alive{display:inline-block;padding:2px 9px;border-radius:999px;background:var(--ok-bg);border:1px solid var(--ok-border);color:var(--ok);font-size:12px;font-weight:700}
-.br-pill-rest{display:inline-block;padding:2px 9px;border-radius:999px;background:rgba(86,29,0,.08);color:var(--ink-muted);font-size:12px;font-weight:700}
+.br-coming{background:#fffaf1;border:1.5px dashed #d9b689;border-radius:var(--radius-lg);padding:26px 18px;text-align:center}
+.br-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px;margin-bottom:14px}
+.br-card{min-width:0;overflow-wrap:anywhere;background:#fffaf1;border:1px solid #dfc198;border-radius:var(--radius-md);padding:12px 14px}
+.br-lbl{font-size:11.5px;font-weight:700;color:var(--ink-muted);text-transform:uppercase;letter-spacing:.02em}
+.br-val{font-family:var(--font-num);font-size:21px;font-weight:800;color:var(--wood-dark);margin-top:3px;overflow-wrap:anywhere}
+.br-pill-alive{display:inline-block;padding:2px 9px;border-radius:999px;background:rgba(6,95,70,0.08);border:1px solid rgba(6,95,70,0.24);color:var(--ok);font-size:12px;font-weight:700}
+.br-pill-rest{display:inline-block;padding:2px 9px;border-radius:999px;background:rgba(86,29,0,0.06);border:1px solid rgba(86,29,0,0.1);color:var(--ink-muted);font-size:12px;font-weight:700}
 .br-toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:12px}
 </style>
 HTML;
@@ -354,7 +354,7 @@ require __DIR__ . '/includes/portal_header.php';
                         <td><strong><?= e((string)$rk['player_name']) ?></strong></td>
                         <td><?= e((string)$rk['boss_name']) ?></td>
                         <td class="col-num">#<?= (int)$rk['map_id'] ?></td>
-                        <td><?= (string)($rk['rare_drop'] ?? '') !== '' ? ('<strong style="color:#b45309;">' . e((string)$rk['rare_drop']) . '</strong>') : '—' ?></td>
+                        <td><?= (string)($rk['rare_drop'] ?? '') !== '' ? ('<strong style="color:#92400e;">' . e((string)$rk['rare_drop']) . '</strong>') : '—' ?></td>
                         <td><?= e((string)$rk['killed_at']) ?></td>
                       </tr>
                     <?php endforeach; ?>
