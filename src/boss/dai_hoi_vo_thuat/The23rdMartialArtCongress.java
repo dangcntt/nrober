@@ -31,7 +31,7 @@ public abstract class The23rdMartialArtCongress extends Boss {
 
     @Override
     public void afk() {
-        if (!(playerAtt.location != null && playerAtt != null && playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone))) {
+        if (!(playerAtt != null && playerAtt.location != null && playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone))) {
             this.leaveMap();
         }
     }
@@ -49,7 +49,7 @@ public abstract class The23rdMartialArtCongress extends Boss {
     @Override
     public void attack() {
         try {
-            if (playerAtt.location != null && playerAtt != null && playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone)) {
+            if (playerAtt != null && playerAtt.location != null && playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone)) {
                 if (this.isDie() || playerAtt.lostByDeath) {
                     return;
                 }
@@ -77,9 +77,11 @@ public abstract class The23rdMartialArtCongress extends Boss {
 
     @Override
     public void joinMap() {
-        if (playerAtt.zone != null) {
+        if (playerAtt != null && playerAtt.zone != null) {
             this.zone = playerAtt.zone;
             ChangeMapService.gI().changeMap(this, this.zone, 435, 264);
+        } else {
+            this.leaveMap();
         }
     }
 
@@ -116,6 +118,9 @@ public abstract class The23rdMartialArtCongress extends Boss {
                     } else {
                         this.attack();
                     }
+                    break;
+                case DIE:
+                    this.leaveMap();
                     break;
             }
         } catch (Exception e) {

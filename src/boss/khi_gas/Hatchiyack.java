@@ -47,7 +47,7 @@ public class Hatchiyack extends Boss {
 
     @Override
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
-        if (!this.isDie()) {
+        if (!this.isDie() && this.nPoint != null) {
             if (rollDodgeWithThd(plAtt, piercing, this.level + 10, 1000)) {
                 this.chat("Xí hụt");
                 return 0;
@@ -59,9 +59,10 @@ public class Hatchiyack extends Boss {
 
             damage = this.nPoint.subDameInjureWithDeff(damage + Util.nextInt(-200 * this.level, 0));
 
-            damage -= damage / 100 * (this.level / 5);
+            int reducePct = Math.max(0, Math.min(99, this.level / 5));
+            damage = Math.max(0L, damage - (damage * reducePct / 100L));
 
-            if (!piercing && effectSkill.isShielding) {
+            if (!piercing && effectSkill != null && effectSkill.isShielding) {
                 if (damage > nPoint.hpMax) {
                     EffectSkillService.gI().breakShield(this);
                 }
@@ -83,6 +84,9 @@ public class Hatchiyack extends Boss {
 
     @Override
     public void reward(Player plKill) {
+        if (plKill == null || this.zone == null || this.zone.map == null) {
+            return;
+        }
         dropCt(0);
         for (int i = 0; i < this.zone.getNumOfPlayers(); i++) {
             int x = (i + 1) * 50;
@@ -127,7 +131,7 @@ public class Hatchiyack extends Boss {
 
     @Override
     public void die(Player plKill) {
-        if (plKill != null) {
+        if (plKill != null && !plKill.isBot) {
             reward(plKill);
         }
         this.changeStatus(BossStatus.DIE);

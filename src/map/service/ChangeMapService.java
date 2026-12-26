@@ -79,6 +79,7 @@ public class ChangeMapService {
                         }
                         msg.writer().writeUTF(zone.map.planetName);
                     }
+                    break;
                 case ConstMap.CHANGE_BLACK_BALL:
                     list = (pl.mapBlackBall != null ? pl.mapBlackBall
                             : (pl.mapBlackBall = MapService.gI().getMapBlackBall()));
@@ -323,19 +324,6 @@ public class ChangeMapService {
             Service.gI().sendThongBao(pl, "Không thể chuyển map quá nhanh khi đeo Ngọc Rồng Namếc");
             return;
         }
-        if (pl.idNRNM != -1 && zoneJoin != null) {
-            int idNRNM = pl.idNRNM;
-            NgocRongNamecService.gI().mapNrNamec[idNRNM - 353] = zoneJoin.map.mapId;
-            NgocRongNamecService.gI().nameNrNamec[idNRNM - 353] = zoneJoin.map.mapName;
-            NgocRongNamecService.gI().zoneNrNamec[idNRNM - 353] = (byte) zoneJoin.zoneId;
-            NgocRongNamecService.gI().pNrNamec[idNRNM - 353] = pl.name;
-            NgocRongNamecService.gI().idpNrNamec[idNRNM - 353] = (int) pl.id;
-            pl.lastTimePickNRNM = System.currentTimeMillis();
-        }
-
-        if (pl.idNRNM != -1 && zoneJoin != null && !NgocRongNamecService.gI().isMapNRNM(zoneJoin.map.mapId)) {
-            NgocRongNamecService.gI().dropNamekBall(pl);
-        }
 
         TransactionService.gI().cancelTrade(pl);
         if (zoneJoin == null) {
@@ -390,6 +378,23 @@ public class ChangeMapService {
                 return;
             }
 
+            if (pl.idNRNM != -1 && zoneJoin.map != null) {
+                NgocRongNamecService nrnm = NgocRongNamecService.gI();
+                if (!nrnm.isMapNRNM(zoneJoin.map.mapId)) {
+                    nrnm.dropNamekBall(pl);
+                } else {
+                    int nrIdx = pl.idNRNM - 353;
+                    if (nrIdx >= 0 && nrIdx < nrnm.mapNrNamec.length) {
+                        nrnm.mapNrNamec[nrIdx] = zoneJoin.map.mapId;
+                        nrnm.nameNrNamec[nrIdx] = zoneJoin.map.mapName;
+                        nrnm.zoneNrNamec[nrIdx] = (byte) zoneJoin.zoneId;
+                        nrnm.pNrNamec[nrIdx] = pl.name;
+                        nrnm.idpNrNamec[nrIdx] = (int) pl.id;
+                        pl.lastTimePickNRNM = System.currentTimeMillis();
+                    }
+                }
+            }
+
             pl.location.y = y;
             this.goToMap(pl, zoneJoin);
             if (pl.pet != null) {
@@ -416,9 +421,18 @@ public class ChangeMapService {
                         param = (zoneJoin.map.mapId > 116) ? param - 1 : param;
                         Item item = ItemService.gI().createNewItem(((short) 521));
                         item.itemOptions.add(new Item.ItemOption(1, param * 5));
-                        InventoryService.gI().addItemBag(pl, item);
-                        InventoryService.gI().sendItemBags(pl);
-                        Service.gI().sendThongBao(pl, "Bạn nhận được " + param * 5 + " phút " + item.template.name);
+                        boolean added = false;
+                        if (pl.inventory != null) {
+                            synchronized (pl.inventory) {
+                                added = InventoryService.gI().addItemBag(pl, item);
+                            }
+                        }
+                        if (added) {
+                            InventoryService.gI().sendItemBags(pl);
+                            Service.gI().sendThongBao(pl, "Bạn nhận được " + param * 5 + " phút " + item.template.name);
+                        } else {
+                            Service.gI().sendThongBao(pl, "Hành trang không còn chỗ trống");
+                        }
                     }
                 }
             }
@@ -443,13 +457,15 @@ public class ChangeMapService {
             checkJoinSpecialMap(pl);
             checkJoinMapMaBu(pl);
         } else {
-            int plX = pl.location.x;
-            if (pl.location.x >= pl.zone.map.mapWidth - 60) {
-                plX = pl.zone.map.mapWidth - 60;
-            } else if (pl.location.x <= 60) {
-                plX = 60;
+            if (pl.zone != null && pl.zone.map != null) {
+                int plX = pl.location.x;
+                if (pl.location.x >= pl.zone.map.mapWidth - 60) {
+                    plX = pl.zone.map.mapWidth - 60;
+                } else if (pl.location.x <= 60) {
+                    plX = 60;
+                }
+                Service.gI().resetPoint(pl, plX, pl.location.y);
             }
-            Service.gI().resetPoint(pl, plX, pl.location.y);
             Service.gI().sendThongBao(pl, "Bạn chưa thể đến khu vực này");
         }
     }
@@ -889,6 +905,9 @@ public class ChangeMapService {
     }
 
     public void goToDBKB(Player player) {
+        if (player == null || player.idMark == null || player.clan == null) {
+            return;
+        }
         if (!player.idMark.isGoToBDKB()) {
             if (Util.isAfterMidnight(player.lastTimeJoinBDKB)) {
                 player.timesPerDayBDKB = 1;
@@ -1105,6 +1124,9 @@ public class ChangeMapService {
     }
 
     public Zone checkMapCanJoinByYardart(Player player, Zone zoneJoin) {
+        if (player == null || zoneJoin == null || zoneJoin.map == null) {
+            return null;
+        }
         if ((!player.isBoss && !player.isAdmin()) && (zoneJoin.map.mapId == 122 || zoneJoin.map.mapId == 123 || zoneJoin.map.mapId == 124)) {
             return null;
         }
@@ -1150,7 +1172,7 @@ public class ChangeMapService {
     }
 
     public Zone getMapCanJoin(Player player, int mapId) {
-        if (MapService.gI().isMapOffline(player.zone.map.mapId)) {
+        if (player != null && player.zone != null && player.zone.map != null && MapService.gI().isMapOffline(player.zone.map.mapId)) {
             return getZoneJoinByMapIdAndZoneId(player, mapId, 0);
         }
 

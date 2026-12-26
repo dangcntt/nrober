@@ -691,6 +691,7 @@ public class Mob {
             return list;
         }
         int mapid = player.zone.map.mapId;
+        Player rewardOwner = (player.isPet && ((Pet) player).master != null) ? ((Pet) player).master : player;
         //========================Capsul Kì Bí========================
         if (player.itemTime != null && player.itemTime.isUseMayDo
                 && (Util.isTrue(20, 100))
@@ -922,7 +923,7 @@ public class Mob {
         }
         if (MapService.gI().isMapRiengTu(mapid)) {
             // Check rơi đồ kích hoạt
-            if (DropRateBalanceService.rollWithLuck(player,
+            if (DropRateBalanceService.rollWithLuck(rewardOwner,
                     DropRateBalanceService.SKH_PRIVATE_NUM,
                     DropRateBalanceService.SKH_PRIVATE_DEN)) {
                 short itTemp = (short) ItemService.gI().randTempItemKichHoat(player.gender);
@@ -946,7 +947,7 @@ public class Mob {
         }
         if (MapService.gI().isMapUpSKH(mapid)) {
             // Check rơi đồ kích hoạt
-            if (DropRateBalanceService.rollWithLuck(player,
+            if (DropRateBalanceService.rollWithLuck(rewardOwner,
                     DropRateBalanceService.SKH_3MAP_NUM,
                     DropRateBalanceService.SKH_3MAP_DEN)) {
                 short itTemp = (short) ItemService.gI().randTempItemKichHoat(player.gender);
@@ -1046,10 +1047,6 @@ public class Mob {
 
         //========================Đồ Thần + Thức Ăn========================
         if (MapService.gI().isMapCold(mapid)) {
-            Player rewardOwner = player;
-            if (player.isPet && ((Pet) player).master != null) {
-                rewardOwner = ((Pet) player).master;
-            }
             if (DropRateBalanceService.rollWithLuck(rewardOwner,
                     DropRateBalanceService.GOD_EQUIP_NUM,
                     DropRateBalanceService.GOD_EQUIP_DEN)) {
@@ -1059,7 +1056,7 @@ public class Mob {
             }
         }
         if (player.setClothes != null && player.setClothes.checkSetGod()
-                && DropRateBalanceService.rollWithLuck(player,
+                && DropRateBalanceService.rollWithLuck(rewardOwner,
                         DropRateBalanceService.FOOD_DROP_NUM,
                         DropRateBalanceService.FOOD_DROP_DEN)) {
             ItemMap it = new ItemMap(zone, Util.nextInt(663, 667), 1, x, yEnd, player.id);
@@ -1096,14 +1093,14 @@ public class Mob {
             }
         }
         if (player.setClothes != null && player.setClothes.checkSetDes() && MapService.gI().isMapNgucTu(mapid)) {
-            if (DropRateBalanceService.rollWithLuck(player,
+            if (DropRateBalanceService.rollWithLuck(rewardOwner,
                     DropRateBalanceService.ANGEL_SHARD_NUM,
                     DropRateBalanceService.ANGEL_SHARD_DEN)) {
                 list.add(new ItemMap(zone, Util.nextInt(1066, 1070), 1, x, yEnd, player.id));
             }
         }
         if (MapService.gI().isMapNgucTu(mapid)
-                && DropRateBalanceService.rollWithLuck(player,
+                && DropRateBalanceService.rollWithLuck(rewardOwner,
                         DropRateBalanceService.BI_KIEP_NUM,
                         DropRateBalanceService.BI_KIEP_DEN)) {
             list.add(new ItemMap(zone, 1229, 1, x, yEnd, player.id));

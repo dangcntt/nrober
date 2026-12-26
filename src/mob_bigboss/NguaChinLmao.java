@@ -16,10 +16,18 @@ public class NguaChinLmao extends BigBoss {
 
     @Override
     public void attack() {
+        if (this.zone == null || this.effectSkill == null || this.location == null || this.point == null) {
+            return;
+        }
         if (!isDie() && !effectSkill.isHaveEffectSkill() && Util.canDoWithTime(lastBigBossAttackTime, 3000)) {
             // 10 : di chuyển, 11 - 20 : tấn công, 21 : bay, 22 : ..., 23 : die
 
-            List<Player> notBosses = new ArrayList<>(this.zone.getNotBosses());
+            List<Player> notBosses = new ArrayList<>();
+            for (Player pl : this.zone.getNotBosses()) {
+                if (pl != null && pl.location != null && !pl.isDie()) {
+                    notBosses.add(pl);
+                }
+            }
             if (notBosses.isEmpty()) {
                 return;
             }

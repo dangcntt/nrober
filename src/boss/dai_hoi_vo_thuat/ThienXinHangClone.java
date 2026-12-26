@@ -35,7 +35,7 @@ public class ThienXinHangClone extends The23rdMartialArtCongress {
     @Override
     public void attack() {
         try {
-            if (playerAtt.location != null && playerAtt != null && playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone)) {
+            if (playerAtt != null && playerAtt.location != null && playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone)) {
                 if (this.isDie()) {
                     return;
                 }
@@ -68,7 +68,7 @@ public class ThienXinHangClone extends The23rdMartialArtCongress {
                     this.changeStatus(BossStatus.JOIN_MAP);
                 case JOIN_MAP:
                     joinMap();
-                    if (this.zone != null) {
+                    if (this.zone != null && playerAtt != null) {
                         changeStatus(BossStatus.ACTIVE);
                         timeJoinMap = System.currentTimeMillis();
                         this.immortalMp();
@@ -84,6 +84,9 @@ public class ThienXinHangClone extends The23rdMartialArtCongress {
                     } else {
                         this.attack();
                     }
+                    break;
+                case DIE:
+                    this.leaveMap();
                     break;
             }
             if (Util.canDoWithTime(lastUpdate, 1000)) {

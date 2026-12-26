@@ -142,17 +142,17 @@ public class PlayerService {
         if (player == null || !player.isPl()) {
             return;
         }
+        network.MySession session = player.getSession();
+        if (session == null) {
+            return;
+        }
         Message msg = null;
         try {
             msg = Service.gI().messageSubCommand((byte) 4);
-            try {
-                if (player.getSession().version >= 214) {
-                    msg.writer().writeLong(player.inventory.gold);
-                } else {
-                    msg.writer().writeInt((int) player.inventory.gold);
-                }
-            } catch (Exception e) {
-                msg.writer().writeInt((int) player.inventory.gold);
+            if (session.version >= 214) {
+                msg.writer().writeLong(player.inventory.gold);
+            } else {
+                msg.writer().writeInt((int) Math.min(player.inventory.gold, Integer.MAX_VALUE));
             }
             msg.writer().writeInt(player.inventory.gem);//luong
             msg.writer().writeInt(player.nPoint.hp);//chp
@@ -302,13 +302,17 @@ public class PlayerService {
     private static final int COST_GOLD_HOI_SINH_NRSD = 50_000;
 
     public void hoiSinh(Player player) {
-        if (player.isDie() && player.zone != null && player.zone.map.mapId != 51) {
+        if (player.isDie() && player.zone != null && player.zone.map != null && player.zone.map.mapId != 51) {
+            boolean canHs = false;
             if (Util.canDoWithTime(player.lastTimeRevived, 1500)) {
-                boolean canHs = false;
                 synchronized (player.inventory) {
+                    if (!player.isDie() || !Util.canDoWithTime(player.lastTimeRevived, 1500)) {
+                        return;
+                    }
                     if (MapService.gI().isMapBlackBallWar(player.zone.map.mapId)) {
                         if (player.inventory.gold >= COST_GOLD_HOI_SINH_NRSD) {
                             player.inventory.gold -= COST_GOLD_HOI_SINH_NRSD;
+                            player.lastTimeRevived = System.currentTimeMillis();
                             canHs = true;
                         } else {
                             Service.gI().sendThongBao(player, "Không đủ vàng để thực hiện, còn thiếu "
@@ -318,6 +322,7 @@ public class PlayerService {
                     } else {
                         if (player.inventory.gem >= COST_GEM_HOI_SINH) {
                             player.inventory.gem -= COST_GEM_HOI_SINH;
+                            player.lastTimeRevived = System.currentTimeMillis();
                             canHs = true;
                         } else {
                             Service.gI().sendThongBao(player, "Không đủ ngọc để thực hiện, còn thiếu "
@@ -326,12 +331,11 @@ public class PlayerService {
                         }
                     }
                 }
-                if (canHs) {
-                    player.lastTimeRevived = System.currentTimeMillis();
-                    Service.gI().sendMoney(player);
-                    Service.gI().hsChar(player, player.nPoint.hpMax, player.nPoint.mpMax);
-                    player.powerReduced = false;
-                }
+            }
+            if (canHs) {
+                Service.gI().sendMoney(player);
+                Service.gI().hsChar(player, player.nPoint.hpMax, player.nPoint.mpMax);
+                player.powerReduced = false;
             }
         }
     }
@@ -340,6 +344,9 @@ public class PlayerService {
         if (player.isDie() && player.zone != null && Util.canDoWithTime(player.lastTimeRevived, 1500)) {
             boolean canHs = false;
             synchronized (player.inventory) {
+                if (!player.isDie() || !Util.canDoWithTime(player.lastTimeRevived, 1500)) {
+                    return;
+                }
                 if (MapService.gI().isMapMaBu(player.zone.map.mapId)) {
                     if (player.inventory.gold >= COST_GOLD_HOI_SINH_NRSD) {
                         player.inventory.gold -= COST_GOLD_HOI_SINH_NRSD;
@@ -359,9 +366,11 @@ public class PlayerService {
                         return;
                     }
                 }
+                if (canHs) {
+                    player.lastTimeRevived = System.currentTimeMillis();
+                }
             }
             if (canHs) {
-                player.lastTimeRevived = System.currentTimeMillis();
                 Service.gI().sendMoney(player);
                 Service.gI().hsChar(player, player.nPoint.hpMax, player.nPoint.mpMax);
             }

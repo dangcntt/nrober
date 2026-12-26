@@ -44,6 +44,10 @@ public final class AntiDdosGuard {
     private static final String CONFIG_FILE = "ddos_config.properties";
     private static final Pattern SAFE_IP_PATTERN = Pattern.compile("^[0-9a-fA-F.:]+$");
     private static final int MAX_EVENTS = 80;
+    private static final int MAX_CONNECT_WINDOW_ENTRIES = 8192;
+    private static final int MAX_PACKET_WINDOW_ENTRIES = 8192;
+    private static final int MAX_PACKET_STRIKE_ENTRIES = 4096;
+    private static final int MAX_MALFORMED_STRIKE_ENTRIES = 4096;
     private static final int PACKET_STRIKE_THRESHOLD = 3;
     private static final int MALFORMED_STRIKE_THRESHOLD = 3;
 
@@ -338,6 +342,19 @@ public final class AntiDdosGuard {
         }
     }
 
+    private boolean tryReserveGlobalConnection(int maxGlobal) {
+        int effectiveMax = Math.max(1, maxGlobal);
+        while (true) {
+            int current = totalActiveConnections.get();
+            if (current >= effectiveMax) {
+                return false;
+            }
+            if (totalActiveConnections.compareAndSet(current, current + 1)) {
+                return true;
+            }
+        }
+    }
+
     /**
      * Goi NGAY SAU server.accept() truoc khi tao Session/Thread.
      */
@@ -365,6 +382,9 @@ public final class AntiDdosGuard {
 
         long now = System.currentTimeMillis();
         long windowMs = connectWindowSec * 1000L;
+        if (connectWindows.size() >= MAX_CONNECT_WINDOW_ENTRIES && !connectWindows.containsKey(ip)) {
+            evictRateMap(connectWindows, now - Math.max(connectWindowSec, 60) * 1000L, MAX_CONNECT_WINDOW_ENTRIES);
+        }
         RateWindow cw = connectWindows.computeIfAbsent(ip, k -> new RateWindow(now));
         int connectCount;
         synchronized (cw) {
@@ -403,7 +423,15 @@ public final class AntiDdosGuard {
             return false;
         }
 
-        totalActiveConnections.incrementAndGet();
+        if (!tryReserveGlobalConnection(maxGlobalConnections)) {
+            activeByIp.computeIfPresent(ip, (k, counter) -> {
+                int left = counter.decrementAndGet();
+                return left <= 0 ? null : counter;
+            });
+            totalBlockedConnect.incrementAndGet();
+            addEvent("GLOBAL_CAP", ip, "Vuot gioi han tong socket: " + maxGlobalConnections);
+            return false;
+        }
         totalAccepted.incrementAndGet();
         cleanupPeriodicMapsIfNeeded(now);
         return true;
@@ -443,6 +471,9 @@ public final class AntiDdosGuard {
 
         long now = System.currentTimeMillis();
         cleanupPeriodicMapsIfNeeded(now);
+        if (packetWindows.size() >= MAX_PACKET_WINDOW_ENTRIES && !packetWindows.containsKey(ip)) {
+            evictRateMap(packetWindows, now - 30_000L, MAX_PACKET_WINDOW_ENTRIES);
+        }
         RateWindow pw = packetWindows.computeIfAbsent(ip, k -> new RateWindow(now));
         int count;
         synchronized (pw) {
@@ -456,6 +487,9 @@ public final class AntiDdosGuard {
 
         if (count > maxPacketsPerSec) {
             totalBlockedPacket.incrementAndGet();
+            if (packetStrikes.size() >= MAX_PACKET_STRIKE_ENTRIES && !packetStrikes.containsKey(ip)) {
+                evictStrikeMap(packetStrikes, now - 60_000L, MAX_PACKET_STRIKE_ENTRIES);
+            }
             StrikeWindow sw = packetStrikes.computeIfAbsent(ip, k -> new StrikeWindow(now));
             int strikes;
             synchronized (sw) {
@@ -487,6 +521,9 @@ public final class AntiDdosGuard {
         }
         totalMalformedPacket.incrementAndGet();
         long now = System.currentTimeMillis();
+        if (malformedStrikes.size() >= MAX_MALFORMED_STRIKE_ENTRIES && !malformedStrikes.containsKey(ip)) {
+            evictStrikeMap(malformedStrikes, now - 120_000L, MAX_MALFORMED_STRIKE_ENTRIES);
+        }
         StrikeWindow sw = malformedStrikes.computeIfAbsent(ip, k -> new StrikeWindow(now));
         int strikes;
         synchronized (sw) {
@@ -757,20 +794,46 @@ public final class AntiDdosGuard {
             return;
         }
         if (connectWindows.size() > 2000) {
-            long cutoff = now - Math.max(connectWindowSec, 60) * 1000L;
-            connectWindows.entrySet().removeIf(e -> e.getValue().windowStartMs < cutoff);
+            evictRateMap(connectWindows, now - Math.max(connectWindowSec, 60) * 1000L, MAX_CONNECT_WINDOW_ENTRIES);
         }
         if (packetWindows.size() > 2000) {
-            long cutoff = now - 30_000L;
-            packetWindows.entrySet().removeIf(e -> e.getValue().windowStartMs < cutoff);
+            evictRateMap(packetWindows, now - 30_000L, MAX_PACKET_WINDOW_ENTRIES);
         }
         if (packetStrikes.size() > 1000) {
-            long cutoff = now - 60_000L;
-            packetStrikes.entrySet().removeIf(e -> e.getValue().windowStartMs < cutoff);
+            evictStrikeMap(packetStrikes, now - 60_000L, MAX_PACKET_STRIKE_ENTRIES);
         }
         if (malformedStrikes.size() > 1000) {
-            long cutoff = now - 120_000L;
-            malformedStrikes.entrySet().removeIf(e -> e.getValue().windowStartMs < cutoff);
+            evictStrikeMap(malformedStrikes, now - 120_000L, MAX_MALFORMED_STRIKE_ENTRIES);
+        }
+    }
+
+    private static void evictRateMap(ConcurrentHashMap<String, RateWindow> map, long cutoff, int hardCap) {
+        map.entrySet().removeIf(e -> e.getValue().windowStartMs < cutoff);
+        if (map.size() < hardCap) {
+            return;
+        }
+        int targetSize = Math.max(1, (hardCap * 3) / 4);
+        List<Map.Entry<String, RateWindow>> snapshot = new ArrayList<>(map.entrySet());
+        snapshot.sort(Comparator.comparingLong(e -> e.getValue().windowStartMs));
+        int toRemove = snapshot.size() - targetSize;
+        for (int i = 0; i < toRemove && i < snapshot.size(); i++) {
+            Map.Entry<String, RateWindow> e = snapshot.get(i);
+            map.remove(e.getKey(), e.getValue());
+        }
+    }
+
+    private static void evictStrikeMap(ConcurrentHashMap<String, StrikeWindow> map, long cutoff, int hardCap) {
+        map.entrySet().removeIf(e -> e.getValue().windowStartMs < cutoff);
+        if (map.size() < hardCap) {
+            return;
+        }
+        int targetSize = Math.max(1, (hardCap * 3) / 4);
+        List<Map.Entry<String, StrikeWindow>> snapshot = new ArrayList<>(map.entrySet());
+        snapshot.sort(Comparator.comparingLong(e -> e.getValue().windowStartMs));
+        int toRemove = snapshot.size() - targetSize;
+        for (int i = 0; i < toRemove && i < snapshot.size(); i++) {
+            Map.Entry<String, StrikeWindow> e = snapshot.get(i);
+            map.remove(e.getKey(), e.getValue());
         }
     }
 

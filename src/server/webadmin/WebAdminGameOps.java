@@ -64,6 +64,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
@@ -1166,10 +1167,26 @@ public final class WebAdminGameOps {
                     }
                 }
                 if (live != null) {
-                    for (ClanMember cm : live.members) {
-                        if (newRole == 0 && cm.role == 0 && cm.id != memberId) cm.role = 1;
-                        if (cm.id == memberId) cm.role = (byte) newRole;
+                    synchronized (live) {
+                        for (ClanMember cm : live.members) {
+                            if (cm == null) continue;
+                            if (newRole == 0 && cm.role == 0 && cm.id != memberId) {
+                                cm.role = 1;
+                                Player prevLeaderPl = Client.gI().getPlayerByID(cm.id);
+                                if (prevLeaderPl != null && prevLeaderPl.clan == live && prevLeaderPl.clanMember != null) {
+                                    prevLeaderPl.clanMember.role = 1;
+                                }
+                            }
+                            if (cm.id == memberId) {
+                                cm.role = (byte) newRole;
+                                Player targetPl = Client.gI().getPlayerByID(memberId);
+                                if (targetPl != null && targetPl.clan == live && targetPl.clanMember != null) {
+                                    targetPl.clanMember.role = (byte) newRole;
+                                }
+                            }
+                        }
                     }
+                    live.sendMyClanForAllMember();
                 }
                 String leaderStr;
                 if (leaderObj != null) {
@@ -1642,12 +1659,13 @@ public final class WebAdminGameOps {
     }
 
     private static void reloadManagerNotify(Connection con) throws SQLException {
-        Manager.NOTIFY.clear();
+        List<String> loaded = new ArrayList<>();
         try (Statement st = con.createStatement(); ResultSet rs = st.executeQuery("SELECT name, text FROM notify ORDER BY id DESC")) {
             while (rs.next()) {
-                Manager.NOTIFY.add(rs.getString("name") + "<>" + rs.getString("text"));
+                loaded.add(rs.getString("name") + "<>" + rs.getString("text"));
             }
         }
+        Manager.NOTIFY = new CopyOnWriteArrayList<>(loaded);
     }
 
     private static String maskSecret(String raw) {
@@ -1859,6 +1877,8 @@ public final class WebAdminGameOps {
                 long amount;
                 long credit;
                 int accId = -1;
+                int updatedVnd = 0;
+                int updatedTongnap = 0;
                 boolean prevAutoCommit = con.getAutoCommit();
                 con.setAutoCommit(false);
                 try {
@@ -1907,6 +1927,15 @@ public final class WebAdminGameOps {
                         upAcc.setInt(3, accId);
                         upAcc.executeUpdate();
                     }
+                    try (PreparedStatement selBal = con.prepareStatement("SELECT vnd, tongnap FROM account WHERE id = ? LIMIT 1")) {
+                        selBal.setInt(1, accId);
+                        try (ResultSet rBal = selBal.executeQuery()) {
+                            if (rBal.next()) {
+                                updatedVnd = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, rBal.getLong("vnd")));
+                                updatedTongnap = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, rBal.getLong("tongnap")));
+                            }
+                        }
+                    }
                     con.commit();
                 } catch (SQLException | RuntimeException ex) {
                     try {
@@ -1923,6 +1952,13 @@ public final class WebAdminGameOps {
                 if (ServerManager.isRunning && accId > 0) {
                     Player onl = Client.gI().getPlayerByUser(accId);
                     if (onl != null) {
+                        network.MySession sess = onl.getSession();
+                        if (sess != null) {
+                            synchronized (sess) {
+                                sess.vnd = updatedVnd;
+                                sess.tongnap = updatedTongnap;
+                            }
+                        }
                         Service.gI().sendThongBao(onl, "Nạp thẻ thành công! Tài khoản được cộng +" + credit + " VNĐ!");
                     }
                 }
@@ -1946,6 +1982,8 @@ public final class WebAdminGameOps {
                 long amount;
                 long credit;
                 int accId = -1;
+                int updatedVnd = 0;
+                int updatedTongnap = 0;
                 boolean prevAutoCommit = con.getAutoCommit();
                 con.setAutoCommit(false);
                 try {
@@ -1994,6 +2032,15 @@ public final class WebAdminGameOps {
                         upAcc.setInt(3, accId);
                         upAcc.executeUpdate();
                     }
+                    try (PreparedStatement selBal = con.prepareStatement("SELECT vnd, tongnap FROM account WHERE id = ? LIMIT 1")) {
+                        selBal.setInt(1, accId);
+                        try (ResultSet rBal = selBal.executeQuery()) {
+                            if (rBal.next()) {
+                                updatedVnd = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, rBal.getLong("vnd")));
+                                updatedTongnap = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, rBal.getLong("tongnap")));
+                            }
+                        }
+                    }
                     con.commit();
                 } catch (SQLException | RuntimeException ex) {
                     try {
@@ -2010,6 +2057,13 @@ public final class WebAdminGameOps {
                 if (ServerManager.isRunning && accId > 0) {
                     Player onl = Client.gI().getPlayerByUser(accId);
                     if (onl != null) {
+                        network.MySession sess = onl.getSession();
+                        if (sess != null) {
+                            synchronized (sess) {
+                                sess.vnd = updatedVnd;
+                                sess.tongnap = updatedTongnap;
+                            }
+                        }
                         Service.gI().sendThongBao(onl, "Chuyển khoản thành công! Tài khoản được cộng +" + credit + " VNĐ!");
                     }
                 }

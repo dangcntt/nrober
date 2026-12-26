@@ -35,6 +35,9 @@ public class PVPService {
 
     //**************************************************************************THÁCH ĐẤU
     public void controllerThachDau(Player player, Message message) {
+        if (player == null || player.zone == null || message == null) {
+            return;
+        }
         try {
             byte action = message.reader().readByte();
             byte type = message.reader().readByte();
@@ -99,7 +102,11 @@ public class PVPService {
     }
 
     public void sendInvitePVP(Player pl, byte selectGold) {
-        if (pl == null) {
+        if (pl == null || pl.zone == null || pl.inventory == null) {
+            return;
+        }
+        if (selectGold < 0 || selectGold >= GOLD_CHALLENGE.length) {
+            Service.gI().sendThongBao(pl, "Mức cược không hợp lệ");
             return;
         }
         // Chưa thể thách đấu hoặc tập luyện lúc này
@@ -111,6 +118,10 @@ public class PVPService {
                 return;
             }
             Service.gI().sendThongBao(pl, "Đối thủ đã rời map");
+            return;
+        }
+        if (pl == plMap || plMap.inventory == null) {
+            Service.gI().sendThongBao(pl, "Không thể thách đấu chính mình");
             return;
         }
         if (plMap.getSession() == null || !plMap.getSession().actived) {
@@ -139,8 +150,11 @@ public class PVPService {
             msg.writer().writeInt(goldThachDau);
             msg.writer().writeUTF(pl.name + " (sức mạnh " + Util.numberToMoney(pl.nPoint.getFullTN()) + ") muốn thách đấu bạn với mức cược " + goldThachDau);
             plMap.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -148,7 +162,7 @@ public class PVPService {
         if (pl == null) {
             return;
         }
-        if (plMap == null) {
+        if (plMap == null || pl == plMap) {
             Service.gI().sendThongBao(pl, "Đối thủ đã rời map");
             return;
         }
@@ -172,52 +186,79 @@ public class PVPService {
             msg.writer().writeInt(0);
             msg.writer().writeUTF(pl.name + " (sức mạnh " + Util.numberToMoney(pl.nPoint.power) + ") muốn luyện tập với bạn");
             plMap.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     private void acceptPVP(Player pl) {
-        if (pl == null) {
+        if (pl == null || pl.zone == null || pl.inventory == null) {
             return;
         }
-        Player plMap = pl.zone.getPlayerInMap(pl.idMark.getIdPlayThachDau());
+        long targetId = pl.idMark.getIdPlayThachDau();
+        int goldThachDau = pl.idMark.getGoldThachDau();
+        pl.idMark.setIdPlayThachDau(-1);
+        pl.idMark.setGoldThachDau(0);
+        if (goldThachDau <= 0) {
+            Service.gI().hideWaitDialog(pl);
+            return;
+        }
+        Player plMap = pl.zone.getPlayerInMap(targetId);
 
         if (plMap == null) {
             Service.gI().hideWaitDialog(pl);
-            if (Client.gI().getPlayer(pl.idMark.getIdPlayThachDau()) == null) {
+            if (Client.gI().getPlayer(targetId) == null) {
                 Service.gI().sendThongBao(pl, "Đối thủ đã thoát game");
                 return;
             }
             Service.gI().sendThongBao(pl, "Đối thủ đã rời map");
             return;
         }
+        if (pl == plMap || plMap.inventory == null) {
+            Service.gI().hideWaitDialog(pl);
+            return;
+        }
         if (pl.pvp != null || plMap.pvp != null) {
             Service.gI().hideWaitDialog(pl);
             Service.gI().sendThongBao(pl, "Đang giao đấu không thể mời.");
             return;
         }
-        int goldThachDau = pl.idMark.getGoldThachDau();
 
-        if (pl.inventory.gold < goldThachDau) {
-            Service.gI().hideWaitDialog(pl);
-            Service.gI().sendThongBao(pl, "Bạn chỉ có " + pl.inventory.gold + " vàng, không đủ tiền cược");
-            return;
+        Object first = pl.id < plMap.id ? pl.inventory : plMap.inventory;
+        Object second = pl.id < plMap.id ? plMap.inventory : pl.inventory;
+        synchronized (first) {
+            synchronized (second) {
+                if (pl.pvp != null || plMap.pvp != null) {
+                    Service.gI().hideWaitDialog(pl);
+                    Service.gI().sendThongBao(pl, "Đang giao đấu không thể mời.");
+                    return;
+                }
+                if (pl.inventory.gold < goldThachDau) {
+                    Service.gI().hideWaitDialog(pl);
+                    Service.gI().sendThongBao(pl, "Bạn chỉ có " + pl.inventory.gold + " vàng, không đủ tiền cược");
+                    return;
+                }
+                if (plMap.inventory.gold < goldThachDau) {
+                    Service.gI().hideWaitDialog(pl);
+                    Service.gI().sendThongBao(pl, "Đối thủ chỉ có " + plMap.inventory.gold + " vàng, không đủ tiền cược");
+                    return;
+                }
+                new ThachDau(pl, plMap, goldThachDau);
+            }
         }
-        if (plMap.inventory.gold < goldThachDau) {
-            Service.gI().hideWaitDialog(pl);
-            Service.gI().sendThongBao(pl, "Đối thủ chỉ có " + plMap.inventory.gold + " vàng, không đủ tiền cược");
-            return;
-        }
-        ThachDau thachDau = new ThachDau(pl, plMap, goldThachDau);
     }
 
     private void acceptPVP2(Player pl) {
-        if (pl == null) {
+        if (pl == null || pl.zone == null) {
             return;
         }
-        Player plMap = pl.zone.getPlayerInMap(pl.idMark.getIdPlayThachDau());
-        if (plMap == null) {
+        long targetId = pl.idMark.getIdPlayThachDau();
+        pl.idMark.setIdPlayThachDau(-1);
+        Player plMap = pl.zone.getPlayerInMap(targetId);
+        if (plMap == null || pl == plMap) {
             Service.gI().hideWaitDialog(pl);
             Service.gI().sendThongBao(pl, "Đối thủ đã rời map");
             return;
@@ -227,11 +268,14 @@ public class PVPService {
             Service.gI().sendThongBao(pl, "Đang giao đấu không thể mời.");
             return;
         }
-        LuyenTap luyenTap = new LuyenTap(pl, plMap);
+        new LuyenTap(pl, plMap);
     }
 
     //**************************************************************************TRẢ THÙ
     public void openSelectRevenge(Player pl, long idEnemy) {
+        if (pl == null || pl.id == idEnemy) {
+            return;
+        }
         Player enemy = Client.gI().getPlayer(idEnemy);
         if (enemy == null) {
             Service.gI().hideWaitDialog(pl);
@@ -249,17 +293,11 @@ public class PVPService {
     }
 
     public void acceptRevenge(Player pl) {
-        if (Util.canDoWithTime(pl.idMark.getLastTimeRevenge(), 300000)) {
-            if (pl.inventory.getGem() < 1) {
-                Service.gI().sendThongBao(pl, "Bạn không đủ ngọc, còn thiếu 1 ngọc nữa");
-                return;
-            }
-            pl.idMark.setLastTimeRevenge(System.currentTimeMillis());
-            pl.inventory.subGem(1);
-            Service.gI().sendMoney(pl);
+        if (pl == null || pl.inventory == null || pl.idMark == null) {
+            return;
         }
         Player enemy = Client.gI().getPlayer(pl.idMark.getIdEnemy());
-        if (enemy == null) {
+        if (enemy == null || enemy == pl || enemy.zone == null) {
             Service.gI().hideWaitDialog(pl);
             Service.gI().sendThongBao(pl, "Đang offline");
             return;
@@ -269,12 +307,27 @@ public class PVPService {
             Service.gI().sendThongBao(pl, "Chưa thể đến lúc này, vui lòng thử lại sau ít phút");
             return;
         }
-        Zone mapGo = enemy.zone;
-        if ((mapGo = ChangeMapService.gI().checkMapCanJoin(pl, mapGo)) == null || mapGo.isFullPlayer()) {
+        Zone mapGo = ChangeMapService.gI().checkMapCanJoin(pl, enemy.zone);
+        if (mapGo == null || mapGo.isFullPlayer()) {
             Service.gI().hideWaitDialog(pl);
             Service.gI().sendThongBao(pl, "Chưa thể đến lúc này, vui lòng thử lại sau ít phút");
             return;
         }
-        TraThu traThu = new TraThu(pl, enemy);
+        boolean charged = false;
+        synchronized (pl.inventory) {
+            if (Util.canDoWithTime(pl.idMark.getLastTimeRevenge(), 300000)) {
+                if (pl.inventory.getGem() < 1) {
+                    Service.gI().sendThongBao(pl, "Bạn không đủ ngọc, còn thiếu 1 ngọc nữa");
+                    return;
+                }
+                pl.idMark.setLastTimeRevenge(System.currentTimeMillis());
+                pl.inventory.subGem(1);
+                charged = true;
+            }
+        }
+        if (charged) {
+            Service.gI().sendMoney(pl);
+        }
+        new TraThu(pl, enemy);
     }
 }

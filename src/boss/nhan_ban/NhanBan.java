@@ -32,6 +32,9 @@ public class NhanBan extends Boss {
 
     @Override
     public void reward(Player plKill) {
+        if (plKill == null || this.zone == null || this.zone.map == null) {
+            return;
+        }
         ItemMap it = new ItemMap(zone, 638, 1, this.location.x, this.location.y, plKill.id);
         it.options.clear();
         it.options.add(new Item.ItemOption(93, 30));
@@ -49,6 +52,10 @@ public class NhanBan extends Boss {
 
     @Override
     public void joinMap() {
+        if (this.playerAtt == null || this.playerAtt.zone == null || this.playerAtt.location == null) {
+            this.leaveMap();
+            return;
+        }
         this.zone = this.playerAtt.zone;
         ChangeMapService.gI().changeMap(this, this.zone,
                 this.playerAtt.location.x + Util.nextInt(-200, 200), this.playerAtt.location.y);
@@ -72,13 +79,17 @@ public class NhanBan extends Boss {
     @Override
     public void attack() {
         try {
+            if (playerAtt == null) {
+                this.leaveMap();
+                return;
+            }
             if (playerAtt.typePk == ConstPlayer.NON_PK) {
                 PlayerService.gI().changeAndSendTypePK(playerAtt, ConstPlayer.PK_PVP);
             }
             if (this.typePk == ConstPlayer.NON_PK) {
                 PlayerService.gI().changeAndSendTypePK(this, ConstPlayer.PK_PVP);
             }
-            if (playerAtt.location != null && playerAtt != null && playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone)) {
+            if (playerAtt.location != null && playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone)) {
                 if (this.isDie()) {
                     return;
                 }
@@ -100,7 +111,7 @@ public class NhanBan extends Boss {
 
     @Override
     public void die(Player plKill) {
-        if (plKill != null) {
+        if (plKill != null && !plKill.isBot) {
             reward(plKill);
             ServerNotify.gI().notify(plKill.name + " đã đánh bại bản sao Commeson, mọi người đều ngưỡng mộ");
         }

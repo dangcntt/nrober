@@ -10,10 +10,10 @@ import interfaces.ISession;
 public final class Collector
         implements Runnable {
 
-    private ISession session;
-    private DataInputStream dis;
-    private IMessageSendCollect collect;
-    private IMessageHandler messageHandler;
+    private volatile ISession session;
+    private volatile DataInputStream dis;
+    private volatile IMessageSendCollect collect;
+    private volatile IMessageHandler messageHandler;
 
     public Collector(ISession session, Socket socket) {
         this.session = session;
@@ -31,29 +31,38 @@ public final class Collector
     @Override
     public void run() {
         try {
-            while (this.session != null && this.session.isConnected()) {
-                Message msg = this.collect.readMessage(this.session, this.dis);
-                if (!AntiDdosGuard.gI().allowPacket(this.session.getIP(), msg.command)) {
-                    msg.cleanup();
+            while (true) {
+                ISession s = this.session;
+                IMessageSendCollect sc = this.collect;
+                DataInputStream in = this.dis;
+                if (s == null || sc == null || in == null || !s.isConnected()) {
                     break;
                 }
+                if (!AntiDdosGuard.gI().allowPacket(s.getIP(), (byte) 0)) {
+                    break;
+                }
+                Message msg = sc.readMessage(s, in);
                 if (msg.command == -27) {
-                    if (!this.session.sentKey()) {
-                        this.session.sendKey();
+                    if (!s.sentKey()) {
+                        s.sendKey();
                     }
                 } else {
-                    this.messageHandler.onMessage(this.session, msg);
+                    IMessageHandler mh = this.messageHandler;
+                    if (mh != null) {
+                        mh.onMessage(s, msg);
+                    }
                 }
                 msg.cleanup();
             }
         } catch (Exception exception) {
         }
+        ISession s = this.session;
         try {
-            Network.gI().getAcceptHandler().sessionDisconnect(this.session);
+            Network.gI().getAcceptHandler().sessionDisconnect(s);
         } catch (Exception exception) {
         }
-        if (this.session != null) {
-            this.session.disconnect();
+        if (s != null) {
+            s.disconnect();
         }
     }
 

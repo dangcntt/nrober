@@ -41,7 +41,7 @@ public class RewardService {
             it.quantity = Util.nextInt(5, 50) * 1000;
             boolean success = Util.isTrue(1, 2);
 
-            if (Util.isTrue(1, 2)) {
+            if (vip && Util.isTrue(1, 2)) {
                 // VIP - Thay thế vật phẩm nếu thỏa mãn điều kiện
                 if (Util.isTrue(5, 100)) {
                     it = ItemService.gI().createNewItem((short) 1208); // Ả Rập
@@ -129,7 +129,7 @@ public class RewardService {
                 }
             } else {
                 // Không VIP
-                if (Util.isTrue(1, 2)) {
+                if (vip && Util.isTrue(1, 2)) {
                     // Các item mặc định khi không có item VIP
                     int[] itemId = {467, 468, 469, 470, 471, 741, 745, 800, 801, 803, 804, 1000};
                     int itemid = itemId[Util.nextInt(itemId.length)];
@@ -182,29 +182,42 @@ public class RewardService {
     }
 
     public void rewardLancon(Player player) {
-        if (InventoryService.gI().getCountEmptyBag(player) > 0) {
-            player.canReward = false;
-            player.haveReward = true;
-            int[] items = {734, 920, 849, 743, 733};
-            Item item = ItemService.gI().createNewItem((short) items[Util.nextInt(items.length)]);
-            byte[] option = {77, 80, 81, 103, 50, 94, 5};
-            byte[] option_v2 = {14, 16, 17, 19, 27, 28, 47, 87};
-            if (Util.isTrue(5, 100)) {
-                item.itemOptions.add(new Item.ItemOption(option[Util.nextInt(option.length)], Util.nextInt(1, 5)));
-                item.itemOptions.add(new Item.ItemOption(option_v2[Util.nextInt(option_v2.length)], Util.nextInt(1, 2)));
+        if (player == null || player.inventory == null) {
+            return;
+        }
+        Item item;
+        boolean added = false;
+        synchronized (player.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(player) <= 0) {
+                item = null;
             } else {
-                item.itemOptions.add(new Item.ItemOption(option[Util.nextInt(option.length)], Util.nextInt(1, 10)));
-                if (Util.isTrue(1, 10)) {
-                    item.itemOptions.add(new Item.ItemOption(option_v2[Util.nextInt(option_v2.length)], Util.nextInt(1, 10)));
+                int[] items = {734, 920, 849, 743, 733};
+                item = ItemService.gI().createNewItem((short) items[Util.nextInt(items.length)]);
+                byte[] option = {77, 80, 81, 103, 50, 94, 5};
+                byte[] option_v2 = {14, 16, 17, 19, 27, 28, 47, 87};
+                if (Util.isTrue(5, 100)) {
+                    item.itemOptions.add(new Item.ItemOption(option[Util.nextInt(option.length)], Util.nextInt(1, 5)));
+                    item.itemOptions.add(new Item.ItemOption(option_v2[Util.nextInt(option_v2.length)], Util.nextInt(1, 2)));
+                } else {
+                    item.itemOptions.add(new Item.ItemOption(option[Util.nextInt(option.length)], Util.nextInt(1, 10)));
+                    if (Util.isTrue(1, 10)) {
+                        item.itemOptions.add(new Item.ItemOption(option_v2[Util.nextInt(option_v2.length)], Util.nextInt(1, 10)));
+                    }
+                    item.itemOptions.add(new Item.ItemOption(93, Util.nextInt(1, 30)));
                 }
-                item.itemOptions.add(new Item.ItemOption(93, Util.nextInt(1, 30)));
+                item.itemOptions.add(new Item.ItemOption(89, 0));
+                item.itemOptions.add(new Item.ItemOption(30, 0));
+                added = InventoryService.gI().addItemBag(player, item);
+                if (added) {
+                    player.canReward = false;
+                    player.haveReward = true;
+                    player.point_sukien += 5;
+                    server.Manager.isTopSukienChanged = true;
+                }
             }
-            item.itemOptions.add(new Item.ItemOption(89, 0));
-            item.itemOptions.add(new Item.ItemOption(30, 0));
-            InventoryService.gI().addItemBag(player, item);
+        }
+        if (added && item != null) {
             InventoryService.gI().sendItemBags(player);
-            player.point_sukien += 5;
-            server.Manager.isTopSukienChanged = true;
             Service.gI().sendThongBao(player, "Bạn vừa nhận được " + item.template.name + " (+5 điểm Đua Top)!");
         } else {
             Service.gI().sendThongBao(player, "Cần 1 ô hành trang trống");
@@ -1738,7 +1751,7 @@ public class RewardService {
                         it.itemOptions.add(new Item.ItemOption(5, Util.nextInt(1, 5)));
                     }
                     it.itemOptions.add(new Item.ItemOption(50, Util.nextInt(10, 20)));
-                    it.itemOptions.add(new Item.ItemOption(94, Util.nextInt(20, 10)));
+                    it.itemOptions.add(new Item.ItemOption(94, Util.nextInt(10, 20)));
                     it.itemOptions.add(new Item.ItemOption(14, Util.nextInt(2, 10)));
                     it.itemOptions.add(new Item.ItemOption(93, Util.nextInt(1, 15)));
                 }

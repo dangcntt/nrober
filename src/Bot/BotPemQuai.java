@@ -15,7 +15,7 @@ import utils.Util;
 
 public class BotPemQuai {
 
-    private Mob mAttack;
+    Mob mAttack;
     public long lastTimeChanM;
     public Bot bot;
     private long nextPickTime = 0;
@@ -66,9 +66,10 @@ public class BotPemQuai {
 
     public void GetMobAttack() {
         if (this.bot == null || this.bot.zone == null || this.bot.zone.mobs == null || this.bot.zone.mobs.isEmpty()) {
+            this.mAttack = null;
             return;
         }
-        if (this.mAttack == null || this.mAttack.isDie()) {
+        if (this.mAttack == null || this.mAttack.isDie() || this.mAttack.zone != this.bot.zone) {
             mAttack = this.bot.zone.mobs.get(ThreadLocalRandom.current().nextInt(this.bot.zone.mobs.size()));
         }
     }
@@ -154,12 +155,13 @@ public class BotPemQuai {
                 snapshot = new ArrayList<>(z.items);
             }
 
+            long absBotId = Math.abs(this.bot.id);
             for (ItemMap item : snapshot) {
                 if (item == null || item.isPickedUp || item.itemTemplate == null || item.itemTemplate.type == 22) {
                     continue;
                 }
                 int ownerId = Math.abs(item.playerId > 100_000_000 ? 1_000_000_000 - (int) item.playerId : (int) item.playerId);
-                if (ownerId != this.bot.id && item.playerId != this.bot.id && item.playerId != -1) {
+                if (ownerId != this.bot.id && item.playerId != this.bot.id && item.playerId != absBotId && item.playerId != -1) {
                     continue;
                 }
                 if (Util.getDistance(this.bot.location.x, this.bot.location.y, item.x, item.y) < 500) {
@@ -183,7 +185,7 @@ public class BotPemQuai {
                             continue;
                         }
                         int ownerId = Math.abs(item.playerId > 100_000_000 ? 1_000_000_000 - (int) item.playerId : (int) item.playerId);
-                        if (ownerId != this.bot.id && item.playerId != this.bot.id && item.playerId != -1) {
+                        if (ownerId != this.bot.id && item.playerId != this.bot.id && item.playerId != absBotId && item.playerId != -1) {
                             continue;
                         }
                         ItemMapService.gI().pickItem(this.bot, item.itemMapId, true);

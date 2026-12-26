@@ -32,21 +32,37 @@ public class BotSanBoss {
     public boolean isMap(int mapId) {
         return (MapService.gI().isMapDoanhTrai(mapId) || MapService.gI().isMapBlackBallWar(mapId)
                 || MapService.gI().isMapBanDoKhoBau(mapId) || MapService.gI().isMapMaBu(mapId)
-                || MapService.gI().isMapMaBu(mapId)
-                || MapService.gI().isMapConDuongRanDoc(mapId));
+                || MapService.gI().isMapConDuongRanDoc(mapId)
+                || MapService.gI().isMapKhiGasHuyDiet(mapId)
+                || MapService.gI().isMapOffline(mapId)
+                || MapService.gI().isMapPhoBan(mapId));
     }
 
     public void GetBoss(int status) {
         if (this.bot == null) {
             return;
         }
+        if (this.bossAttack != null && !this.bossAttack.isDie()) {
+            if (this.bossAttack.zone == null || this.bossAttack.zone.map == null
+                    || this.isMap(this.bossAttack.zone.map.mapId)) {
+                this.bossAttack = null;
+            } else if (this.bot.zone != this.bossAttack.zone) {
+                if (!this.bossAttack.zone.isFullPlayer()) {
+                    ChangeMapService.gI().goToMap(this.bot, this.bossAttack.zone);
+                    if (this.bot.zone != null) {
+                        this.bot.zone.load_Me_To_Another(this.bot);
+                    }
+                    if (this.bot.zone != this.bossAttack.zone) {
+                        this.bossAttack = null;
+                    }
+                } else {
+                    this.bossAttack = null;
+                }
+            }
+        }
         if (this.bossAttack == null || this.bossAttack.isDie()) {
             List<Boss> bosses = BossManager.gI().getBosses();
             if (bosses == null || bosses.isEmpty()) {
-                BotManager.gI().bot.remove(this.bot);
-                if (this.bot.zone != null) {
-                    ChangeMapService.gI().exitMap(this.bot);
-                }
                 this.bossAttack = null;
                 return;
             }
@@ -72,10 +88,6 @@ public class BotSanBoss {
                 this.bossAttack = null;
                 this.GetBoss(status + 1);
             } else if (!bosAction) {
-                BotManager.gI().bot.remove(this.bot);
-                if (this.bot.zone != null) {
-                    ChangeMapService.gI().exitMap(this.bot);
-                }
                 this.bossAttack = null;
             }
         }
@@ -114,7 +126,10 @@ public class BotSanBoss {
         this.GetSkil();
         if (this.bossAttack != null && !this.bossAttack.isDie()
                 && this.bossAttack.location != null
-                && this.bot.zone != null && this.bot.zone.map != null && this.bot.zone.mobs != null
+                && this.bossAttack.zone != null && this.bossAttack.zone.map != null
+                && !this.isMap(this.bossAttack.zone.map.mapId)
+                && this.bot.zone != null && this.bot.zone == this.bossAttack.zone
+                && this.bot.zone.map != null && this.bot.zone.mobs != null
                 && this.bot.playerSkill != null && this.bot.playerSkill.skillSelect != null) {
             if (this.bot.UseLastTimeSkill()) {
                 int y = 0;

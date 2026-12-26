@@ -4,6 +4,8 @@ import player.Player;
 import network.Message;
 import services.Service;
 import utils.Util;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import utils.Functions;
@@ -84,10 +86,12 @@ public class ServerNotify extends Thread {
      public void sendNotifyTab(Player player) {
         Message msg = null;
         try {
+            List<String> notifyRef = Manager.NOTIFY;
+            List<String> snapshot = notifyRef != null ? new ArrayList<>(notifyRef) : new ArrayList<>();
             msg = new Message(50);
             msg.writer().writeByte(10);
-            for (int i = 0; i < Manager.NOTIFY.size(); i++) {
-                String entry = Manager.NOTIFY.get(i);
+            for (int i = 0; i < snapshot.size(); i++) {
+                String entry = snapshot.get(i);
                 if (entry == null) {
                     continue;
                 }

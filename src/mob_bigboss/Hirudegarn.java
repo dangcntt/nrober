@@ -29,96 +29,17 @@ public class Hirudegarn extends BigBoss {
     @Override
     public void update() {
         super.update();
-        if (isDie() && (System.currentTimeMillis() - lastTimeDie) > 600000 && lvMob == 3) {
-            lvMob = 0;
-            action = 0;
-            this.location.x = Util.nextInt(100, 900);
-            this.location.y = 360;
-            this.point.hp = this.point.getHpFull();
-            Service.gI().sendBigBoss2(this.zone, action, this);
-            Message msg = null;
-            try {
-                msg = new Message(-9);
-                msg.writer().writeByte(this.id);
-                msg.writer().writeInt(this.point.gethp());
-                msg.writer().writeInt(1);
-                Service.gI().sendMessAllPlayerInMap(this.zone, msg);
-            } catch (Exception e) {
-            } finally {
-                if (msg != null) {
-                    msg.cleanup();
-                }
-            }
-        } else if (isDie() && (System.currentTimeMillis() - lastTimeDie) > 5000 && lvMob <= 2) {
-            switch (lvMob) {
-                case 0 -> {
-                    lvMob = 1;
-                    action = 6;
-                    this.point.hp = this.point.getHpFull();
-                }
-                case 1 -> {
-                    lvMob = 2;
-                    action = 5;
-                    this.point.hp = this.point.getHpFull();
-                }
-                case 2 -> {
-                    lvMob = 3;
-                    action = 9;
-                }
-                default -> {
-                }
-            }
-
-            int trai = 0;
-            int phai = 1;
-            int next = 0;
-            for (int i = 0; i < 30; i++) {
-                int X = next == 0 ? -5 * trai : 5 * phai;
-                if (next == 0) {
-                    trai++;
-                } else {
-                    phai++;
-                }
-                next = next == 0 ? 1 : 0;
-                if (trai > 10) {
-                    trai = 0;
-                }
-                if (phai > 10) {
-                    phai = 1;
-                }
-                Service.gI().dropItemMap(
-                        this.zone,
-                        new ItemMap(zone, 190, 32000, this.location.x + X, this.location.y, -1)
-                );
-            }
-            if (Util.isTrue(20, 100)) {
-                ItemMap it = new ItemMap(this.zone, 568, 1, this.location.x, this.zone.map.yPhysicInTop(this.location.x,
-                        this.location.y - 24), -1);
-                Service.gI().dropItemMap(this.zone, it);
-            }
-            if (Util.isTrue(20, 100)) {
-                ItemMap it = new ItemMap(this.zone, 1795, 1, this.location.x,
-                        this.zone.map.yPhysicInTop(this.location.x, this.location.y - 24), -1);
-
-                it.options.add(new ItemOption(250, 0));
-
-                Service.gI().dropItemMap(this.zone, it);
-            }
-
-            if (Util.isTrue(1, 40)) {
-                short[] possibleIds = {555, 557, 559};
-                short idItem = possibleIds[Util.nextInt(possibleIds.length)];
-                ItemMap it = new ItemMap(this.zone, idItem, 1, this.location.x,
-                        this.zone.map.yPhysicInTop(this.location.x, this.location.y - 24), -1);
-                ItemMap itemWithOptions = ItemService.gI().randDoTL(this.zone, 1, this.location.x,
-                        this.zone.map.yPhysicInTop(this.location.x, this.location.y - 24), -1);
-                it.options.clear();
-                it.options.addAll(itemWithOptions.options);
-                Service.gI().dropItemMap(this.zone, it);
-
-            }
-            Service.gI().sendBigBoss2(this.zone, action, this);
-            if (lvMob <= 2) {
+        if (this.zone == null || this.zone.map == null || this.location == null || this.point == null) {
+            return;
+        }
+        synchronized (this) {
+            if (isDie() && (System.currentTimeMillis() - lastTimeDie) > 600000 && lvMob == 3) {
+                lvMob = 0;
+                action = 0;
+                this.location.x = Util.nextInt(100, 900);
+                this.location.y = 360;
+                this.point.hp = this.point.getHpFull();
+                Service.gI().sendBigBoss2(this.zone, action, this);
                 Message msg = null;
                 try {
                     msg = new Message(-9);
@@ -132,15 +53,97 @@ public class Hirudegarn extends BigBoss {
                         msg.cleanup();
                     }
                 }
-            } else {
-                this.location.x = -1000;
-                this.location.y = -1000;
+            } else if (isDie() && (System.currentTimeMillis() - lastTimeDie) > 5000 && lvMob <= 2) {
+                switch (lvMob) {
+                    case 0 -> {
+                        lvMob = 1;
+                        action = 6;
+                        this.point.hp = this.point.getHpFull();
+                    }
+                    case 1 -> {
+                        lvMob = 2;
+                        action = 5;
+                        this.point.hp = this.point.getHpFull();
+                    }
+                    case 2 -> {
+                        lvMob = 3;
+                        action = 9;
+                    }
+                    default -> {
+                    }
+                }
+
+                int trai = 0;
+                int phai = 1;
+                int next = 0;
+                for (int i = 0; i < 30; i++) {
+                    int X = next == 0 ? -5 * trai : 5 * phai;
+                    if (next == 0) {
+                        trai++;
+                    } else {
+                        phai++;
+                    }
+                    next = next == 0 ? 1 : 0;
+                    if (trai > 10) {
+                        trai = 0;
+                    }
+                    if (phai > 10) {
+                        phai = 1;
+                    }
+                    Service.gI().dropItemMap(
+                            this.zone,
+                            new ItemMap(zone, 190, 32000, this.location.x + X, this.location.y, -1)
+                    );
+                }
+                if (Util.isTrue(20, 100)) {
+                    ItemMap it = new ItemMap(this.zone, 568, 1, this.location.x, this.zone.map.yPhysicInTop(this.location.x,
+                            this.location.y - 24), -1);
+                    Service.gI().dropItemMap(this.zone, it);
+                }
+                if (Util.isTrue(20, 100)) {
+                    ItemMap it = new ItemMap(this.zone, 1795, 1, this.location.x,
+                            this.zone.map.yPhysicInTop(this.location.x, this.location.y - 24), -1);
+
+                    it.options.add(new ItemOption(250, 0));
+
+                    Service.gI().dropItemMap(this.zone, it);
+                }
+
+                if (Util.isTrue(1, 40)) {
+                    int yDrop = this.zone.map.yPhysicInTop(this.location.x, this.location.y - 24);
+                    ItemMap it = ItemService.gI().randDoTL(this.zone, 1, this.location.x, yDrop, -1);
+                    if (it != null) {
+                        Service.gI().dropItemMap(this.zone, it);
+                    }
+                }
+                Service.gI().sendBigBoss2(this.zone, action, this);
+                if (lvMob <= 2) {
+                    Message msg = null;
+                    try {
+                        msg = new Message(-9);
+                        msg.writer().writeByte(this.id);
+                        msg.writer().writeInt(this.point.gethp());
+                        msg.writer().writeInt(1);
+                        Service.gI().sendMessAllPlayerInMap(this.zone, msg);
+                    } catch (Exception e) {
+                    } finally {
+                        if (msg != null) {
+                            msg.cleanup();
+                        }
+                    }
+                } else {
+                    this.location.x = -1000;
+                    this.location.y = -1000;
+                }
             }
         }
     }
 
     @Override
     public void attack() {
+        if (this.zone == null || this.effectSkill == null || this.location == null || this.point == null) {
+            return;
+        }
         if (!isDie() && !effectSkill.isHaveEffectSkill() && Util.canDoWithTime(lastBigBossAttackTime, 3000)) {
             Message msg = null;
             try {
@@ -149,13 +152,18 @@ public class Hirudegarn extends BigBoss {
                     idAction = new int[]{1, 2};
                 }
                 action = action == 7 ? 0 : idAction[Util.nextInt(0, idAction.length - 1)];
-                List<Player> players = new ArrayList<>(this.zone.getPlayers());
+                List<Player> players = new ArrayList<>();
+                for (Player pl : this.zone.getPlayers()) {
+                    if (pl != null && pl.location != null && !pl.isDie()) {
+                        players.add(pl);
+                    }
+                }
                 if (players.isEmpty()) {
                     return;
                 }
                 int index = Util.nextInt(0, players.size() - 1);
                 Player player = players.get(index);
-                if (player == null || player.isDie()) {
+                if (player == null || player.location == null || player.isDie()) {
                     return;
                 }
                 if (action == 1) {
@@ -180,9 +188,12 @@ public class Hirudegarn extends BigBoss {
                         default:
                             List<Player> validTargets = new ArrayList<>(players.size());
                             for (Player pl : players) {
-                                if (pl != null) {
+                                if (pl != null && pl.location != null && !pl.isDie()) {
                                     validTargets.add(pl);
                                 }
+                            }
+                            if (validTargets.isEmpty()) {
+                                return;
                             }
                             msg.writer().writeByte(validTargets.size());
                             for (Player pl : validTargets) {

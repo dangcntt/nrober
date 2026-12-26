@@ -93,9 +93,9 @@ public final class GiftCodeCampaignService {
         boolean hasOverride = overrideReason != null && !overrideReason.trim().isEmpty();
         boolean highValue = false;
         long totalGold = 0L;
-        int totalGem = 0;
-        int totalRuby = 0;
-        int totalTv = 0;
+        long totalGem = 0L;
+        long totalRuby = 0L;
+        long totalTv = 0L;
 
         try {
             JsonElement parsed = new JsonParser().parse(rewardsJson);
@@ -317,20 +317,59 @@ public final class GiftCodeCampaignService {
         }
 
         // 6. Dispatch rewards into unified inbox (keeps -1/-2/-3 currencies & enforces opt 30)
-        int partsSent = enqueueCampaignRewards(accountId, playerId, inboxBaseRef, title, rewardsJson, overrideApproved);
-        if (partsSent > 0) {
+        int[] enqueueRes = enqueueCampaignRewards(accountId, playerId, inboxBaseRef, title, rewardsJson, overrideApproved);
+        int expectedParts = enqueueRes[0];
+        int sentParts = enqueueRes[1];
+        if (expectedParts > 0 && sentParts == expectedParts) {
             return new RedeemResult(true, "Đổi mã [" + code + "] thành công! Quà đã gửi vào Hộp Thư Thưởng.", campaignId);
         }
-        return new RedeemResult(true, "Đã ghi nhận mã [" + code + "], vui lòng kiểm tra Hộp Thư Thưởng.", campaignId);
+        if (sentParts == 0) {
+            rollbackFailedRedemption(campaignId, accountId, seqNo, inboxBaseRef);
+            Logger.error("[GiftCodeCampaignService] enqueue failed completely for ref=" + inboxBaseRef + " -> rolled back\n");
+            return new RedeemResult(false, "Lỗi gửi quà vào Hộp Thư, lượt đổi mã đã được hoàn lại. Vui lòng thử lại!", campaignId);
+        }
+        Logger.error("[GiftCodeCampaignService] CRITICAL partial enqueue for ref=" + inboxBaseRef
+                + " sent=" + sentParts + "/" + expectedParts + "\n");
+        return new RedeemResult(false, "Đã gửi " + sentParts + "/" + expectedParts
+                + " phần quà vào Hộp Thư. Vui lòng liên hệ Admin với mã tham chiếu [" + inboxBaseRef + "].", campaignId);
     }
 
-    private int enqueueCampaignRewards(int accountId, int playerId, String baseRef,
+    private void rollbackFailedRedemption(int campaignId, int accountId, int seqNo, String inboxBaseRef) {
+        Connection con = null;
+        try {
+            con = DBConnecter.getConnectionServer();
+            con.setAutoCommit(false);
+            try (PreparedStatement del = con.prepareStatement(
+                    "DELETE FROM giftcode_redemptions WHERE campaign_id = ? AND account_id = ? AND seq_no = ? AND inbox_ref_key = ?")) {
+                del.setInt(1, campaignId);
+                del.setInt(2, accountId);
+                del.setInt(3, seqNo);
+                del.setString(4, inboxBaseRef);
+                if (del.executeUpdate() == 1) {
+                    try (PreparedStatement dec = con.prepareStatement(
+                            "UPDATE giftcode_campaigns SET used_count = GREATEST(0, used_count - 1) WHERE id = ?")) {
+                        dec.setInt(1, campaignId);
+                        dec.executeUpdate();
+                    }
+                }
+            }
+            con.commit();
+        } catch (Exception e) {
+            safeRollback(con);
+            Logger.error("[GiftCodeCampaignService] rollbackFailedRedemption error: " + e.getMessage() + "\n");
+        } finally {
+            safeClose(con);
+        }
+    }
+
+    private int[] enqueueCampaignRewards(int accountId, int playerId, String baseRef,
             String title, String rewardsJson, boolean overrideApproved) {
         Timestamp expiresAt = new Timestamp(System.currentTimeMillis() + INBOX_EXPIRE_MS);
         long totalGold = 0L;
-        int totalGem = 0;
-        int totalRuby = 0;
+        long totalGem = 0L;
+        long totalRuby = 0L;
         int partIdx = 0;
+        int expected = 0;
         int sent = 0;
 
         try {
@@ -360,6 +399,7 @@ public final class GiftCodeCampaignService {
                             qty = S2B_MAX_BOUND_TV_PER_CODE;
                         }
                         partIdx++;
+                        expected++;
                         if (RewardInboxDAO.enqueueReward(accountId, playerId, "GIFTCODE",
                                 baseRef + ":I" + partIdx, title, itemId, qty, optsJson,
                                 0L, 0, 0, 0, expiresAt)) {
@@ -373,14 +413,17 @@ public final class GiftCodeCampaignService {
                     + e.getMessage() + "\n");
         }
 
-        if (totalGold > 0L || totalGem > 0 || totalRuby > 0) {
+        if (totalGold > 0L || totalGem > 0L || totalRuby > 0L) {
+            expected++;
+            int safeGem = (int) Math.min(Integer.MAX_VALUE, totalGem);
+            int safeRuby = (int) Math.min(Integer.MAX_VALUE, totalRuby);
             if (RewardInboxDAO.enqueueReward(accountId, playerId, "GIFTCODE",
                     baseRef + ":C", title, -1, 0, null,
-                    totalGold, totalGem, totalRuby, 0, expiresAt)) {
+                    totalGold, safeGem, safeRuby, 0, expiresAt)) {
                 sent++;
             }
         }
-        return sent;
+        return new int[]{expected, sent};
     }
 
     private String checkAccountCohort(Connection con, int accountId, long power, String cohortType,

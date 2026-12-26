@@ -85,10 +85,10 @@ public final class Manager {
     private static final ExecutorService executor = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors());
     public static final List<ItemOptionTemplate> ITEM_OPTION_TEMPLATES = new ArrayList<>();
     public static final List<ArrHead2Frames> ARR_HEAD_2_FRAMES = new ArrayList<>();
-    public static final Map<String, Byte> IMAGES_BY_NAME = new HashMap<>();
+    public static final Map<String, Byte> IMAGES_BY_NAME = new ConcurrentHashMap<>();
     public static final List<ItemTemplate> ITEM_TEMPLATES = new ArrayList<>();
     public static final List<MobTemplate> MOB_TEMPLATES = new ArrayList<>();
-    public static final List<NpcTemplate> NPC_TEMPLATES = new ArrayList<>();
+    public static volatile List<NpcTemplate> NPC_TEMPLATES = new CopyOnWriteArrayList<>();
     public static final List<TaskMain> TASKS = new ArrayList<>();
     public static final List<SideTaskTemplate> SIDE_TASKS_TEMPLATE = new ArrayList<>();
     public static final List<ClanTaskTemplate> CLAN_TASKS_TEMPLATE = new ArrayList<>();
@@ -102,27 +102,27 @@ public final class Manager {
     public static final List<FlagBag> FLAGS_BAGS = new ArrayList<>();
     public static final List<NClass> NCLASS = new ArrayList<>();
     public static final List<Npc> NPCS = new ArrayList<>();
-    public static List<Shop> SHOPS = new ArrayList<>();
+    public static volatile List<Shop> SHOPS = new ArrayList<>();
     public static final List<Clan> CLANS = new CopyOnWriteArrayList<>();
-    public static final List<String> NOTIFY = new ArrayList<>();
+    public static volatile List<String> NOTIFY = new CopyOnWriteArrayList<>();
     public static final List<BadgesTaskTemplate> TASKS_BADGES_TEMPLATE = new ArrayList<>();
     public static final List<BagesTemplate> BAGES_TEMPLATES = new ArrayList<>();
     public static final short[][] trangBiKichHoat = {{0, 6, 21, 27}, {1, 7, 22, 28}, {2, 8, 23, 29}};
-    public static List<TOP> Topsukien;
-    public static List<TOP> Topsukien1;
-    public static List<TOP> Topsukien2 = new ArrayList<>();
-    public static List<TOP> Topwhis;
-    public static List<TOP> Topmaydam;
+    public static volatile List<TOP> Topsukien;
+    public static volatile List<TOP> Topsukien1;
+    public static volatile List<TOP> Topsukien2 = new ArrayList<>();
+    public static volatile List<TOP> Topwhis;
+    public static volatile List<TOP> Topmaydam;
     public static final String queryTopmaydam = "SELECT id, point_maydam, total_damage_maydam FROM player ORDER BY point_maydam DESC LIMIT 100";
     public static final String queryTopsukien1 = "SELECT id, point_sukien1 FROM player ORDER BY point_sukien1 DESC LIMIT 100";
     public static final String queryTopsukien2 = "SELECT id, point_sukien2 FROM player ORDER BY point_sukien2 DESC LIMIT 100";
     public static final String queryTopwhis = "SELECT id, thachdauwhis FROM player ORDER BY thachdauwhis DESC LIMIT 100";
     public static final String queryTopsukien = "SELECT id, point_sukien FROM player ORDER BY point_sukien DESC LIMIT 100";
-    public static boolean isTopMaydamChanged = false;
-    public static boolean isTopSukienChanged = false;
-    public static boolean isTopSukien1Changed = false;
-    public static boolean isTopSukien2Changed = false;
-    public static boolean isTopWhisChanged = false;
+    public static volatile boolean isTopMaydamChanged = false;
+    public static volatile boolean isTopSukienChanged = false;
+    public static volatile boolean isTopSukien1Changed = false;
+    public static volatile boolean isTopSukien2Changed = false;
+    public static volatile boolean isTopWhisChanged = false;
 
     public static Manager gI() {
         if (instance == null) {
@@ -737,7 +737,10 @@ public final class Manager {
             try (PreparedStatement ps = ConnectionDatabase.prepareStatement("select name, n_frame from img_by_name");
                     ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    IMAGES_BY_NAME.put(rs.getString("name"), rs.getByte("n_frame"));
+                    String imgName = rs.getString("name");
+                    if (imgName != null) {
+                        IMAGES_BY_NAME.put(imgName, rs.getByte("n_frame"));
+                    }
                 }
             }
             Logger.success(Logger.GREEN + "Successfully loaded images by name (" + IMAGES_BY_NAME.size() + ")\n");
@@ -1218,7 +1221,7 @@ public final class Manager {
             // load shop
             List<Shop> newShops = ShopDAO.getShops(con);
             if (newShops != null) {
-                SHOPS = newShops;
+                SHOPS = new ArrayList<>(newShops);
             }
 //            PHUC_LOIS = PhucLoiDAO.loadPhucLois(con);
             System.out.println("OPTIMUS LOADSHOP OK (" + SHOPS.size() + ")\n");

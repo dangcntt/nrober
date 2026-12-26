@@ -38,7 +38,18 @@ public class ItemMap {
             return 0;
         }
         synchronized (zone) {
-            int next = zone.countItemAppeaerd + 1;
+            int next = zone.countItemAppeaerd;
+            for (int attempt = 0; attempt < 32766; attempt++) {
+                next++;
+                if (next < 1 || next > 32766) {
+                    next = 1;
+                }
+                if (zone.getItemMapByItemMapId(next) == null) {
+                    zone.countItemAppeaerd = next;
+                    return next;
+                }
+            }
+            next = zone.countItemAppeaerd + 1;
             if (next < 1 || next > 32766) {
                 next = 1;
             }
@@ -112,13 +123,20 @@ public class ItemMap {
         if (isNotNullItem()) {
             if (this.isBlackBall) {
                 if (Util.canDoWithTime(lastTimeMoveToPlayer, timeMoveToPlayer)) {
-                    if (this.zone != null && !this.zone.getPlayers().isEmpty()) {
-                        Player player = this.zone.getPlayers().get(0);
-                        if (player.zone != null && player.zone.equals(this.zone)) {
-                            this.x = player.location.x;
-                            this.y = this.zone.map.yPhysicInTop(this.x, player.location.y - 24);
-                            reAppearItem();
-                            this.lastTimeMoveToPlayer = System.currentTimeMillis();
+                    if (this.zone != null && this.zone.map != null) {
+                        List<Player> pls = this.zone.getPlayers();
+                        if (!pls.isEmpty()) {
+                            Player player = null;
+                            for (Player p : pls) {
+                                player = p;
+                                break;
+                            }
+                            if (player != null && player.location != null && player.zone != null && player.zone.equals(this.zone)) {
+                                this.x = player.location.x;
+                                this.y = this.zone.map.yPhysicInTop(this.x, player.location.y - 24);
+                                reAppearItem();
+                                this.lastTimeMoveToPlayer = System.currentTimeMillis();
+                            }
                         }
                     }
                 }
@@ -135,14 +153,14 @@ public class ItemMap {
                 }
             }
             if ((Util.canDoWithTime(createTime, 50000) && isNotNullItem() && itemTemplate.type != 22 || Util.canDoWithTime(createTime, 1800000)) && !this.isNamecBall) {
-                if (this.zone != null && this.zone.map.mapId != 21 && this.zone.map.mapId != 22
+                if (this.zone != null && this.zone.map != null && this.zone.map.mapId != 21 && this.zone.map.mapId != 22
                         && this.zone.map.mapId != 23 && this.itemTemplate.id != 78
                         && this.itemTemplate.id != 726 && !(MapService.gI().isMapDoanhTrai(this.zone.map.mapId) && this.itemTemplate.id >= 14 && this.itemTemplate.id <= 20)) {
                     ItemMapService.gI().removeItemMapAndSendClient(this);
                 }
             }
             //========================DHVT ITEM 726========================
-            if (this.zone != null && this.zone.map.mapId == 52 && isNotNullItem() && this.itemTemplate.id == 726) {
+            if (this.zone != null && this.zone.map != null && this.zone.map.mapId == 52 && isNotNullItem() && this.itemTemplate.id == 726) {
                 if (!findPlayerByID(this.playerId)) {
                     ItemMapService.gI().removeItemMapAndSendClient(this);
                 }
@@ -170,7 +188,7 @@ public class ItemMap {
             return;
         }
         for (Player pl : this.zone.getPlayers()) {
-            if (!pl.isDie() && Util.getDistance(pl.location.x, pl.location.y, x, y) < 200 && pl.satellite != null && (pl.id == this.playerId || this.clanId != -1 && pl.clan != null && pl.clan.id == this.clanId)) {
+            if (pl != null && pl.location != null && !pl.isDie() && Util.getDistance(pl.location.x, pl.location.y, x, y) < 200 && pl.satellite != null && (pl.id == this.playerId || this.clanId != -1 && pl.clan != null && pl.clan.id == this.clanId)) {
                 switch (this.itemTemplate.id) {
                     case 342 -> {
                         if (!pl.satellite.isMP) {

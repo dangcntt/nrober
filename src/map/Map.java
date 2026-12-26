@@ -390,7 +390,7 @@ public class Map implements Runnable {
                 return y;
             }
             int rX = x / SIZE;
-            int rY = 0;
+            int rY = y;
 
             if (rX < 0 || rX >= tileMap[0].length) {
                 return y;
@@ -421,14 +421,21 @@ public class Map implements Runnable {
 
     public int LastY(int cx, int cy) {
         int num = 0;
-        int ySd = 0;
+        int ySd = Math.max(0, cy);
+        if (pxh > 0 && ySd > pxh) {
+            ySd = pxh;
+        }
         int xSd = cx;
-        if (this.tileTypeAt(cx, cy, 2)) {
-            return cy;
+        if (this.tileTypeAt(cx, ySd, 2)) {
+            return ySd;
         }
         while (num < 30) {
             num++;
             ySd += 24;
+            if (pxh > 0 && ySd >= pxh) {
+                ySd = pxh;
+                break;
+            }
             if (this.tileTypeAt(xSd, ySd, 2)) {
                 if (ySd % 24 != 0) {
                     ySd -= ySd % 24;

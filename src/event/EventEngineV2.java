@@ -807,6 +807,7 @@ public final class EventEngineV2 {
 
         // 2. Drop rules rate-cap & item 457 hard ban
         Map<Integer, Integer> mapRateSum = new HashMap<>();
+        int globalMobRateSum = 0;
         if (rules != null) {
             for (DropRule r : rules) {
                 if (r == null || !r.enabled) {
@@ -828,14 +829,25 @@ public final class EventEngineV2 {
                     } else if (r.rateBp > WARN_MOB_RULE_RATE_BP) {
                         warnings.add("Rule MOB #" + r.id + " có tỷ lệ cao (" + r.rateBp + " bp).");
                     }
-                    for (Integer mapId : r.mapIds) {
-                        int sum = mapRateSum.getOrDefault(mapId, 0) + r.rateBp;
-                        mapRateSum.put(mapId, sum);
-                        if (sum > MAX_MOB_MAP_TOTAL_RATE_BP) {
-                            blockers.add("Map " + mapId + " tổng cộng dồn rate_bp=" + sum
+                    if (r.mapIds == null || r.mapIds.isEmpty()) {
+                        globalMobRateSum += r.rateBp;
+                        if (globalMobRateSum > MAX_MOB_MAP_TOTAL_RATE_BP) {
+                            blockers.add("Rule MOB toàn map tổng cộng dồn rate_bp=" + globalMobRateSum
                                     + " vượt trần " + MAX_MOB_MAP_TOTAL_RATE_BP);
                             if (errCode == null) {
                                 errCode = "ERR_RATE_CAP_VIOLATION";
+                            }
+                        }
+                    } else {
+                        for (Integer mapId : r.mapIds) {
+                            int sum = mapRateSum.getOrDefault(mapId, 0) + r.rateBp;
+                            mapRateSum.put(mapId, sum);
+                            if (sum > MAX_MOB_MAP_TOTAL_RATE_BP) {
+                                blockers.add("Map " + mapId + " tổng cộng dồn rate_bp=" + sum
+                                        + " vượt trần " + MAX_MOB_MAP_TOTAL_RATE_BP);
+                                if (errCode == null) {
+                                    errCode = "ERR_RATE_CAP_VIOLATION";
+                                }
                             }
                         }
                     }
@@ -913,7 +925,7 @@ public final class EventEngineV2 {
                     continue;
                 }
                 if ("TOP_RANK".equalsIgnoreCase(m.scope)) {
-                    int qty457 = sumItemQtyInJson(m.rewardItemsJson, ITEM_GOLD_BAR);
+                    long qty457 = sumItemQtyInJson(m.rewardItemsJson, ITEM_GOLD_BAR);
                     if (qty457 > MAX_TOP_GOLD_BAR_QTY) {
                         blockers.add("Mốc TOP_RANK " + m.milestoneCode + " vượt trần 457 (" + qty457
                                 + " > " + MAX_TOP_GOLD_BAR_QTY + ").");
@@ -1408,7 +1420,7 @@ public final class EventEngineV2 {
                             "{\"conflict\":\"" + activeMain + "\"}", "ERR_CONFLICT_MAIN_EVENT");
                     continue;
                 }
-                if (updateEventStatus(def.id, "ACTIVE")) {
+                if (updateEventStatus(def.id, "SCHEDULED", "ACTIVE")) {
                     recordAuditLog(def.eventKey, "AUTO_START", "scheduler", def.configVersion, null, null);
                     syncAutoPostVisibility(def.forumPostId, true, "SEASONAL_MAIN".equalsIgnoreCase(def.eventType));
                     OpsAlertNotifier.notifyAsync("EVENT_AUTO_START:" + def.eventKey, "INFO",
@@ -1419,7 +1431,7 @@ public final class EventEngineV2 {
                     changed = true;
                 }
             } else if ("ACTIVE".equalsIgnoreCase(def.status) && def.endAtMs > 0L && nowMs > def.endAtMs) {
-                if (updateEventStatus(def.id, "ENDED")) {
+                if (updateEventStatus(def.id, "ACTIVE", "ENDED")) {
                     recordAuditLog(def.eventKey, "AUTO_END", "scheduler", def.configVersion, null, null);
                     syncAutoPostVisibility(def.forumPostId, false, false);
                     OpsAlertNotifier.notifyAsync("EVENT_AUTO_END:" + def.eventKey, "INFO",
@@ -1433,13 +1445,14 @@ public final class EventEngineV2 {
         }
     }
 
-    private static boolean updateEventStatus(int eventId, String nextStatus) {
-        final String sql = "UPDATE event_definitions SET status = ?, updated_by = 'scheduler' WHERE id = ?";
+    private static boolean updateEventStatus(int eventId, String expectedStatus, String nextStatus) {
+        final String sql = "UPDATE event_definitions SET status = ?, updated_by = 'scheduler' WHERE id = ? AND status = ?";
         try (Connection con = DBConnecter.getConnectionServer();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setString(1, nextStatus);
             ps.setInt(2, eventId);
-            return ps.executeUpdate() > 0;
+            ps.setString(3, expectedStatus);
+            return ps.executeUpdate() == 1;
         } catch (Exception e) {
             Logger.warningln("[EventEngineV2] updateEventStatus failed: " + e.getMessage());
             return false;
@@ -1705,17 +1718,19 @@ public final class EventEngineV2 {
         return false;
     }
 
-    private static int sumItemQtyInJson(String raw, int targetItemId) {
-        int sum = 0;
+    private static long sumItemQtyInJson(String raw, int targetItemId) {
+        long sum = 0L;
         JsonArray arr = parseArr(raw);
         for (int i = 0; i < arr.size(); i++) {
             JsonElement el = arr.get(i);
             if (el != null && el.isJsonObject()) {
                 JsonObject o = el.getAsJsonObject();
                 if (o.has("item_id") && (int) asLongSafe(o.get("item_id"), -1L) == targetItemId) {
-                    int q = o.has("qty") ? (int) asLongSafe(o.get("qty"), 1L)
-                            : (o.has("qty_max") ? (int) asLongSafe(o.get("qty_max"), 1L) : 1);
-                    sum += Math.max(0, q);
+                    long q = o.has("qty") ? asLongSafe(o.get("qty"), 1L)
+                            : (o.has("qty_max") ? asLongSafe(o.get("qty_max"), 1L) : 1L);
+                    if (q > 0L) {
+                        sum = (sum > Long.MAX_VALUE - q) ? Long.MAX_VALUE : sum + q;
+                    }
                 }
             }
         }

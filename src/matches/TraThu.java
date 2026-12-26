@@ -40,11 +40,13 @@ public class TraThu extends PVP {
         TRATHU_SCHED.schedule(() -> {
             try {
                 if (p1 == null || p2 == null || p1.pvp != this || p2.pvp != this || p1.zone == null || p2.zone == null) {
+                    this.dispose();
                     return;
                 }
                 super.start();
             } catch (Exception e) {
                 e.printStackTrace();
+                this.dispose();
             }
         }, 3, TimeUnit.SECONDS);
     }
@@ -66,15 +68,20 @@ public class TraThu extends PVP {
 
     @Override
     public void sendResult(Player plLose, TYPE_LOSE_PVP typeLose) {
+        if (plLose == null || p1 == null || p2 == null) {
+            return;
+        }
         if (typeLose == TYPE_LOSE_PVP.RUNS_AWAY) {
             Service.gI().sendThongBao(p1.equals(plLose) ? p1 : p2, "Bạn bị xử thua vì đã bỏ chạy");
         }
         if (typeLose == TYPE_LOSE_PVP.DEAD) {
-            if (p2.equals(plLose)) {
-                for (Enemy pl : p1.enemies) {
-                    if (pl.id == p2.id) {
-                        p1.enemies.remove(pl);
-                        break;
+            if (p2.equals(plLose) && p1.enemies != null) {
+                synchronized (p1.enemies) {
+                    for (Enemy pl : p1.enemies) {
+                        if (pl != null && pl.id == p2.id) {
+                            p1.enemies.remove(pl);
+                            break;
+                        }
                     }
                 }
             }

@@ -1,5 +1,9 @@
 package minigame;
 
+import database.RewardInboxDAO;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -12,6 +16,7 @@ import java.util.stream.Collectors;
 import item.Item;
 import player.Player;
 import server.Client;
+import server.DBConnecter;
 import services.InventoryService;
 import services.ItemService;
 import services.Service;
@@ -85,6 +90,10 @@ public class ConSoMayManGold implements Runnable {
 
     public void newData(Player player, int point) {
         if (player == null || player.inventory == null) {
+            return;
+        }
+        if (point < this.min || point > this.max) {
+            Service.gI().sendThongBao(player, "Vui lòng chọn số từ " + this.min + " đến " + this.max + ".");
             return;
         }
         String error = null;
@@ -269,6 +278,7 @@ public class ConSoMayManGold implements Runnable {
         Set<Integer> paidWinners = new HashSet<>();
         Map<Integer, String> finishMap = new HashMap<>();
         StringBuilder winnersBuilder = new StringBuilder();
+        long roundTag = System.currentTimeMillis();
 
         for (ConSoMayManData g : snapshot) {
             Player player = Client.gI().getPlayer(g.id);
@@ -296,12 +306,37 @@ public class ConSoMayManGold implements Runnable {
                                 + " đã thắng " + Util.numberToMoney(this.rewardAmount)
                                 + " thỏi vàng với con số may mắn " + result);
                     } else {
-                        Logger.log(Logger.RED, "CSMM Gold: không thể trao " + this.rewardAmount + " thỏi vàng cho " + player.name + " (id=" + player.id + ") do đầy hành trang!\n");
-                        finishMap.put(g.id, "Bạn trúng " + Util.numberToMoney(this.rewardAmount)
-                                + " thỏi vàng nhưng hành trang đầy! Vui lòng liên hệ Admin.");
+                        int accountId = (player.session != null && player.session.userId > 0)
+                                ? player.session.userId : lookupAccountId(g.id);
+                        boolean enqueued = false;
+                        if (accountId > 0) {
+                            String refKey = "CSMM_GOLD:" + roundTag + ":" + g.id;
+                            enqueued = RewardInboxDAO.enqueueReward(accountId, g.id, "EVENT", refKey,
+                                    "Thắng Con Số May Mắn Vàng (#" + result + ")", 457, (int) this.rewardAmount, null,
+                                    0L, 0, 0, 0, null);
+                        }
+                        if (enqueued) {
+                            finishMap.put(g.id, "Bạn trúng " + Util.numberToMoney(this.rewardAmount)
+                                    + " thỏi vàng! Do hành trang đầy, quà đã được gửi vào Hộp Thư.");
+                        } else {
+                            Logger.log(Logger.RED, "CSMM Gold: không thể trao " + this.rewardAmount + " thỏi vàng cho " + player.name + " (id=" + player.id + ")!\n");
+                            finishMap.put(g.id, "Bạn trúng " + Util.numberToMoney(this.rewardAmount)
+                                    + " thỏi vàng nhưng hành trang đầy! Vui lòng liên hệ Admin.");
+                        }
                     }
                     winnersBuilder.append(player.name).append(",");
                 } else {
+                    int accountId = lookupAccountId(g.id);
+                    if (accountId > 0) {
+                        String refKey = "CSMM_GOLD:" + roundTag + ":" + g.id;
+                        if (!RewardInboxDAO.enqueueReward(accountId, g.id, "EVENT", refKey,
+                                "Thắng Con Số May Mắn Vàng (#" + result + ")", 457, (int) this.rewardAmount, null,
+                                0L, 0, 0, 0, null)) {
+                            Logger.error("CSMM Gold: failed to enqueue offline reward ref=" + refKey + "\n");
+                        }
+                    } else {
+                        Logger.error("CSMM Gold: missing accountId for offline player id=" + g.id + "\n");
+                    }
                     finishMap.put(g.id, "Chúc mừng người chơi ID: " + g.id + " đã thắng " + Util.numberToMoney(this.rewardAmount) + " thỏi vàng với con số may mắn " + result);
                     winnersBuilder.append("ID:").append(g.id).append(",");
                 }
@@ -331,5 +366,20 @@ public class ConSoMayManGold implements Runnable {
                 Service.gI().sendThongBao(player, msg);
             }
         }
+    }
+
+    private int lookupAccountId(int playerId) {
+        try (Connection con = DBConnecter.getConnectionServer();
+             PreparedStatement ps = con.prepareStatement("SELECT account_id FROM player WHERE id = ? LIMIT 1")) {
+            ps.setInt(1, playerId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt(1);
+                }
+            }
+        } catch (Exception e) {
+            Logger.error("ConSoMayManGold.lookupAccountId error: " + e.getMessage() + "\n");
+        }
+        return -1;
     }
 }

@@ -138,7 +138,7 @@ public class SummonDragon {
     }
 
     public void openMenuSummonShenron(Player pl, byte dragonBallStar) {
-        if (pl == null) {
+        if (pl == null || dragonBallStar < 1 || dragonBallStar > 3) {
             return;
         }
         this.pl_dragonStar.put(pl.id, dragonBallStar);
@@ -147,14 +147,14 @@ public class SummonDragon {
     }
 
     public void summonShenron(Player pl) {
-        if (pl == null || pl.zone == null) {
+        if (pl == null || pl.zone == null || pl.inventory == null) {
             return;
         }
         if (pl.zone.map.mapId == 0 || pl.zone.map.mapId == 7 || pl.zone.map.mapId == 14) {
             Byte starObj;
             synchronized (this) {
                 starObj = this.pl_dragonStar.get(pl.id);
-                if (starObj == null) {
+                if (starObj == null || starObj < 1 || starObj > 3) {
                     return;
                 }
                 if (!checkShenronBall(pl)) {
@@ -277,7 +277,7 @@ public class SummonDragon {
 
     private boolean checkShenronBall(Player pl) {
         Byte starObj = this.pl_dragonStar.get(pl.id);
-        if (starObj == null) {
+        if (starObj == null || starObj < 1 || starObj > 3) {
             return false;
         }
         byte dragonStar = starObj;
@@ -334,18 +334,21 @@ public class SummonDragon {
     }
 
     public synchronized void confirmWish() {
-        if (!isShenronAppear || this.playerSummonShenron == null) {
+        final Player pl = this.playerSummonShenron;
+        if (!isShenronAppear || pl == null || pl.inventory == null) {
             return;
         }
         switch (this.menuShenron) {
             case ConstNpc.SHENRON_1_1:
                 switch (this.select) {
                     case 0: //+2 tỷ vàng
-                        this.playerSummonShenron.inventory.gold = Math.min(Inventory.LIMIT_GOLD, this.playerSummonShenron.inventory.gold + 2_000_000_000L);
-                        PlayerService.gI().sendInfoHpMpMoney(this.playerSummonShenron);
+                        synchronized (pl.inventory) {
+                            pl.inventory.gold = Math.min(Inventory.LIMIT_GOLD, pl.inventory.gold + 2_000_000_000L);
+                        }
+                        PlayerService.gI().sendInfoHpMpMoney(pl);
                         break;
                     case 1: //găng tay đang đeo lên 1 cấp
-                        Item item = this.playerSummonShenron.inventory.itemsBody.get(2);
+                        Item item = pl.inventory.itemsBody.get(2);
                         if (item.isNotNullItem()) {
                             int level = 0;
                             for (ItemOption io : item.itemOptions) {
@@ -367,42 +370,46 @@ public class SummonDragon {
                                         break;
                                     }
                                 }
-                                InventoryService.gI().sendItemBody(playerSummonShenron);
+                                InventoryService.gI().sendItemBody(pl);
                             } else {
-                                Service.gI().sendThongBao(playerSummonShenron, "Găng tay của ngươi đã đạt cấp tối đa");
-                                reOpenShenronWishes(playerSummonShenron);
+                                Service.gI().sendThongBao(pl, "Găng tay của ngươi đã đạt cấp tối đa");
+                                reOpenShenronWishes(pl);
                                 return;
                             }
                         } else {
-                            Service.gI().sendThongBao(playerSummonShenron, "Ngươi hiện tại có đeo găng đâu");
-                            reOpenShenronWishes(playerSummonShenron);
+                            Service.gI().sendThongBao(pl, "Ngươi hiện tại có đeo găng đâu");
+                            reOpenShenronWishes(pl);
                             return;
                         }
                         break;
                     case 2: //chí mạng +2%
-                        if (this.playerSummonShenron.nPoint.critdragon < 9) {
-                            this.playerSummonShenron.nPoint.critdragon += 2;
+                        if (pl.nPoint.critdragon < 9) {
+                            pl.nPoint.critdragon += 2;
                         } else {
-                            Service.gI().sendThongBao(playerSummonShenron, "Điều ước này đã quá sức với ta, ta sẽ cho ngươi chọn lại");
-                            reOpenShenronWishes(playerSummonShenron);
+                            Service.gI().sendThongBao(pl, "Điều ước này đã quá sức với ta, ta sẽ cho ngươi chọn lại");
+                            reOpenShenronWishes(pl);
                             return;
                         }
                         break;
                     case 3: //thay chiêu 2-3 đệ tử
-                        if (playerSummonShenron.pet != null) {
-                            if (playerSummonShenron.pet.playerSkill.skills.get(1).skillId != -1) {
-                                playerSummonShenron.pet.openSkill2();
-                                if (playerSummonShenron.pet.playerSkill.skills.get(2).skillId != -1) {
-                                    playerSummonShenron.pet.openSkill3();
+                        if (pl.pet != null && pl.pet.playerSkill != null && pl.pet.playerSkill.skills != null
+                                && pl.pet.playerSkill.skills.size() > 1) {
+                            if (pl.pet.playerSkill.skills.get(1) != null
+                                    && pl.pet.playerSkill.skills.get(1).skillId != -1) {
+                                pl.pet.openSkill2();
+                                if (pl.pet.playerSkill.skills.size() > 2
+                                        && pl.pet.playerSkill.skills.get(2) != null
+                                        && pl.pet.playerSkill.skills.get(2).skillId != -1) {
+                                    pl.pet.openSkill3();
                                 }
                             } else {
-                                Service.gI().sendThongBao(playerSummonShenron, "Ít nhất đệ tử ngươi phải có chiêu 2 chứ!");
-                                reOpenShenronWishes(playerSummonShenron);
+                                Service.gI().sendThongBao(pl, "Ít nhất đệ tử ngươi phải có chiêu 2 chứ!");
+                                reOpenShenronWishes(pl);
                                 return;
                             }
                         } else {
-                            Service.gI().sendThongBao(playerSummonShenron, "Ngươi làm gì có đệ tử?");
-                            reOpenShenronWishes(playerSummonShenron);
+                            Service.gI().sendThongBao(pl, "Ngươi làm gì có đệ tử?");
+                            reOpenShenronWishes(pl);
                             return;
                         }
                         break;
@@ -411,35 +418,44 @@ public class SummonDragon {
             case ConstNpc.SHENRON_1_2:
                 switch (this.select) {
                     case 0: //đẹp trai nhất vũ trụ
-                        if (InventoryService.gI().getCountEmptyBag(playerSummonShenron) > 0) {
-                            byte gender = this.playerSummonShenron.gender;
-                            Item avtVip = ItemService.gI().createNewItem((short) (gender == ConstPlayer.TRAI_DAT ? 227
-                                    : gender == ConstPlayer.NAMEC ? 228 : 229));
-                            avtVip.itemOptions.add(new ItemOption(97, Util.nextInt(5, 10)));
-                            avtVip.itemOptions.add(new ItemOption(77, Util.nextInt(10, 20)));
-                            InventoryService.gI().addItemBag(playerSummonShenron, avtVip);
-                            InventoryService.gI().sendItemBags(playerSummonShenron);
+                        boolean added;
+                        synchronized (pl.inventory) {
+                            if (InventoryService.gI().getCountEmptyBag(pl) > 0) {
+                                byte gender = pl.gender;
+                                Item avtVip = ItemService.gI().createNewItem((short) (gender == ConstPlayer.TRAI_DAT ? 227
+                                        : gender == ConstPlayer.NAMEC ? 228 : 229));
+                                avtVip.itemOptions.add(new ItemOption(97, Util.nextInt(5, 10)));
+                                avtVip.itemOptions.add(new ItemOption(77, Util.nextInt(10, 20)));
+                                added = InventoryService.gI().addItemBag(pl, avtVip);
+                            } else {
+                                added = false;
+                            }
+                        }
+                        if (added) {
+                            InventoryService.gI().sendItemBags(pl);
                         } else {
-                            Service.gI().sendThongBao(playerSummonShenron, "Hành trang đã đầy");
-                            reOpenShenronWishes(playerSummonShenron);
+                            Service.gI().sendThongBao(pl, "Hành trang đã đầy");
+                            reOpenShenronWishes(pl);
                             return;
                         }
                         break;
                     case 1: //+10K ngọc
-                        this.playerSummonShenron.inventory.gem = (int) Math.min((long) Integer.MAX_VALUE, (long) this.playerSummonShenron.inventory.gem + 10000);
-                        PlayerService.gI().sendInfoHpMpMoney(this.playerSummonShenron);
+                        synchronized (pl.inventory) {
+                            pl.inventory.gem = (int) Math.min((long) Integer.MAX_VALUE, (long) pl.inventory.gem + 10000);
+                        }
+                        PlayerService.gI().sendInfoHpMpMoney(pl);
                         break;
                     case 2: //+200 tr smtn
-                        if (this.playerSummonShenron.nPoint.power >= 100_000_000_000L) {
-                            Service.gI().sendThongBao(this.playerSummonShenron, "Sức mạnh đã đạt 100 tỷ, không thể ước thêm sức mạnh!");
-                            reOpenShenronWishes(this.playerSummonShenron);
+                        if (pl.nPoint.power >= 100_000_000_000L) {
+                            Service.gI().sendThongBao(pl, "Sức mạnh đã đạt 100 tỷ, không thể ước thêm sức mạnh!");
+                            reOpenShenronWishes(pl);
                             return;
                         }
-                        Service.gI().addSMTN(this.playerSummonShenron, (byte) 2, 200000000, false);
+                        Service.gI().addSMTN(pl, (byte) 2, 200000000, false);
                         break;
                     case 3: //găng tay đệ lên 1 cấp
-                        if (this.playerSummonShenron.pet != null) {
-                            Item item = this.playerSummonShenron.pet.inventory.itemsBody.get(2);
+                        if (pl.pet != null && pl.pet.inventory != null && pl.pet.inventory.itemsBody.size() > 2) {
+                            Item item = pl.pet.inventory.itemsBody.get(2);
                             if (item.isNotNullItem()) {
                                 int level = 0;
                                 for (ItemOption io : item.itemOptions) {
@@ -461,20 +477,20 @@ public class SummonDragon {
                                             break;
                                         }
                                     }
-                                    Service.gI().point(playerSummonShenron);
+                                    Service.gI().point(pl);
                                 } else {
-                                    Service.gI().sendThongBao(playerSummonShenron, "Găng tay của đệ ngươi đã đạt cấp tối đa");
-                                    reOpenShenronWishes(playerSummonShenron);
+                                    Service.gI().sendThongBao(pl, "Găng tay của đệ ngươi đã đạt cấp tối đa");
+                                    reOpenShenronWishes(pl);
                                     return;
                                 }
                             } else {
-                                Service.gI().sendThongBao(playerSummonShenron, "Đệ ngươi hiện tại có đeo găng đâu");
-                                reOpenShenronWishes(playerSummonShenron);
+                                Service.gI().sendThongBao(pl, "Đệ ngươi hiện tại có đeo găng đâu");
+                                reOpenShenronWishes(pl);
                                 return;
                             }
                         } else {
-                            Service.gI().sendThongBao(playerSummonShenron, "Ngươi đâu có đệ tử");
-                            reOpenShenronWishes(playerSummonShenron);
+                            Service.gI().sendThongBao(pl, "Ngươi đâu có đệ tử");
+                            reOpenShenronWishes(pl);
                             return;
                         }
                         break;
@@ -483,7 +499,7 @@ public class SummonDragon {
             case ConstNpc.SHENRON_1_3:
                 switch (this.select) {
                     case 0: //quần đang mang lên 1 cấp
-                        Item item = this.playerSummonShenron.inventory.itemsBody.get(1);
+                        Item item = pl.inventory.itemsBody.get(1);
                         if (item.isNotNullItem()) {
                             int level = 0;
                             for (ItemOption io : item.itemOptions) {
@@ -505,21 +521,21 @@ public class SummonDragon {
                                         break;
                                     }
                                 }
-                                InventoryService.gI().sendItemBody(playerSummonShenron);
+                                InventoryService.gI().sendItemBody(pl);
                             } else {
-                                Service.gI().sendThongBao(playerSummonShenron, "Quần của ngươi đã đạt cấp tối đa");
-                                reOpenShenronWishes(playerSummonShenron);
+                                Service.gI().sendThongBao(pl, "Quần của ngươi đã đạt cấp tối đa");
+                                reOpenShenronWishes(pl);
                                 return;
                             }
                         } else {
-                            Service.gI().sendThongBao(playerSummonShenron, "Ngươi hiện tại có mặc quần đâu");
-                            reOpenShenronWishes(playerSummonShenron);
+                            Service.gI().sendThongBao(pl, "Ngươi hiện tại có mặc quần đâu");
+                            reOpenShenronWishes(pl);
                             return;
                         }
                         break;
                     case 1: //quần đệ đang mang lên 1 cấp
-                        if (this.playerSummonShenron.pet != null) {
-                            Item petPants = this.playerSummonShenron.pet.inventory.itemsBody.get(1);
+                        if (pl.pet != null && pl.pet.inventory != null && pl.pet.inventory.itemsBody.size() > 1) {
+                            Item petPants = pl.pet.inventory.itemsBody.get(1);
                             if (petPants.isNotNullItem()) {
                                 int level = 0;
                                 for (ItemOption io : petPants.itemOptions) {
@@ -541,70 +557,78 @@ public class SummonDragon {
                                             break;
                                         }
                                     }
-                                    Service.gI().point(playerSummonShenron);
+                                    Service.gI().point(pl);
                                 } else {
-                                    Service.gI().sendThongBao(playerSummonShenron, "Quần của đệ ngươi đã đạt cấp tối đa");
-                                    reOpenShenronWishes(playerSummonShenron);
+                                    Service.gI().sendThongBao(pl, "Quần của đệ ngươi đã đạt cấp tối đa");
+                                    reOpenShenronWishes(pl);
                                     return;
                                 }
                             } else {
-                                Service.gI().sendThongBao(playerSummonShenron, "Đệ ngươi hiện tại có mặc quần đâu");
-                                reOpenShenronWishes(playerSummonShenron);
+                                Service.gI().sendThongBao(pl, "Đệ ngươi hiện tại có mặc quần đâu");
+                                reOpenShenronWishes(pl);
                                 return;
                             }
                         } else {
-                            Service.gI().sendThongBao(playerSummonShenron, "Ngươi đâu có đệ tử");
-                            reOpenShenronWishes(playerSummonShenron);
+                            Service.gI().sendThongBao(pl, "Ngươi đâu có đệ tử");
+                            reOpenShenronWishes(pl);
                             return;
                         }
                         break;
                     default:
-                        reOpenShenronWishes(playerSummonShenron);
+                        reOpenShenronWishes(pl);
                         return;
                 }
                 break;
             case ConstNpc.SHENRON_2:
                 switch (this.select) {
                     case 0: //+2K ngọc
-                        this.playerSummonShenron.inventory.gem = (int) Math.min((long) Integer.MAX_VALUE, (long) this.playerSummonShenron.inventory.gem + 2000);
-                        PlayerService.gI().sendInfoHpMpMoney(this.playerSummonShenron);
+                        synchronized (pl.inventory) {
+                            pl.inventory.gem = (int) Math.min((long) Integer.MAX_VALUE, (long) pl.inventory.gem + 2000);
+                        }
+                        PlayerService.gI().sendInfoHpMpMoney(pl);
                         break;
                     case 1: //+20 tr smtn
-                        if (this.playerSummonShenron.nPoint.power >= 100_000_000_000L) {
-                            Service.gI().sendThongBao(this.playerSummonShenron, "Sức mạnh đã đạt 100 tỷ, không thể ước thêm sức mạnh!");
-                            reOpenShenronWishes(this.playerSummonShenron);
+                        if (pl.nPoint.power >= 100_000_000_000L) {
+                            Service.gI().sendThongBao(pl, "Sức mạnh đã đạt 100 tỷ, không thể ước thêm sức mạnh!");
+                            reOpenShenronWishes(pl);
                             return;
                         }
-                        Service.gI().addSMTN(this.playerSummonShenron, (byte) 2, 20000000, false);
+                        Service.gI().addSMTN(pl, (byte) 2, 20000000, false);
                         break;
                     case 2: //200 tr vàng
-                        this.playerSummonShenron.inventory.gold = Math.min(Inventory.LIMIT_GOLD, this.playerSummonShenron.inventory.gold + 200_000_000L);
-                        PlayerService.gI().sendInfoHpMpMoney(this.playerSummonShenron);
+                        synchronized (pl.inventory) {
+                            pl.inventory.gold = Math.min(Inventory.LIMIT_GOLD, pl.inventory.gold + 200_000_000L);
+                        }
+                        PlayerService.gI().sendInfoHpMpMoney(pl);
                         break;
                 }
                 break;
             case ConstNpc.SHENRON_3:
                 switch (this.select) {
                     case 0: //+200 ngọc
-                        this.playerSummonShenron.inventory.gem = (int) Math.min((long) Integer.MAX_VALUE, (long) this.playerSummonShenron.inventory.gem + 200);
-                        PlayerService.gI().sendInfoHpMpMoney(this.playerSummonShenron);
+                        synchronized (pl.inventory) {
+                            pl.inventory.gem = (int) Math.min((long) Integer.MAX_VALUE, (long) pl.inventory.gem + 200);
+                        }
+                        PlayerService.gI().sendInfoHpMpMoney(pl);
                         break;
                     case 1: //+2 tr smtn
-                        if (this.playerSummonShenron.nPoint.power >= 100_000_000_000L) {
-                            Service.gI().sendThongBao(this.playerSummonShenron, "Sức mạnh đã đạt 100 tỷ, không thể ước thêm sức mạnh!");
-                            reOpenShenronWishes(this.playerSummonShenron);
+                        if (pl.nPoint.power >= 100_000_000_000L) {
+                            Service.gI().sendThongBao(pl, "Sức mạnh đã đạt 100 tỷ, không thể ước thêm sức mạnh!");
+                            reOpenShenronWishes(pl);
                             return;
                         }
-                        Service.gI().addSMTN(this.playerSummonShenron, (byte) 2, 2000000, false);
+                        Service.gI().addSMTN(pl, (byte) 2, 2000000, false);
                         break;
                     case 2: //20 tr vàng
-                        this.playerSummonShenron.inventory.gold = Math.min(Inventory.LIMIT_GOLD, this.playerSummonShenron.inventory.gold + 20_000_000L);
-                        PlayerService.gI().sendInfoHpMpMoney(this.playerSummonShenron);
+                        synchronized (pl.inventory) {
+                            pl.inventory.gold = Math.min(Inventory.LIMIT_GOLD, pl.inventory.gold + 20_000_000L);
+                        }
+                        PlayerService.gI().sendInfoHpMpMoney(pl);
                         break;
                 }
                 break;
         }
-        shenronLeave(this.playerSummonShenron, WISHED);
+        shenronLeave(pl, WISHED);
     }
 
     public synchronized void showConfirmShenron(Player pl, int menu, byte select) {

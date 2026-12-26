@@ -29,7 +29,7 @@ public class HeeterGas extends Boss {
 
     @Override
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
-        if (this.isDie()) {
+        if (this.isDie() || this.nPoint == null) {
             return 0;
         }
         if (rollDodgeWithThd(plAtt, piercing, this.nPoint.tlNeDon, 1000)) {

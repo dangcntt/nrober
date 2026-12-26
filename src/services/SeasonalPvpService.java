@@ -336,14 +336,18 @@ public class SeasonalPvpService {
     }
 
     private SeasonStats getOrInitStatsTx(Connection con, String seasonKey, int playerId) throws Exception {
-        SeasonStats existing = selectStats(con, seasonKey, playerId);
+        return getOrInitStatsTx(con, seasonKey, playerId, false);
+    }
+
+    private SeasonStats getOrInitStatsTx(Connection con, String seasonKey, int playerId, boolean forUpdate) throws Exception {
+        SeasonStats existing = selectStats(con, seasonKey, playerId, forUpdate);
         if (existing != null) {
             return existing;
         }
         int initElo = STARTING_ELO;
         String prevSeason = previousSeasonKey();
         if (!prevSeason.equals(seasonKey)) {
-            SeasonStats prev = selectStats(con, prevSeason, playerId);
+            SeasonStats prev = selectStats(con, prevSeason, playerId, false);
             if (prev != null) {
                 initElo = Math.max(STARTING_ELO / 2, calculateSoftResetElo(prev.elo));
             }
@@ -359,13 +363,14 @@ public class SeasonalPvpService {
             ps.setInt(4, initElo);
             ps.executeUpdate();
         }
-        return selectStats(con, seasonKey, playerId);
+        return selectStats(con, seasonKey, playerId, forUpdate);
     }
 
-    private SeasonStats selectStats(Connection con, String seasonKey, int playerId) throws Exception {
+    private SeasonStats selectStats(Connection con, String seasonKey, int playerId, boolean forUpdate) throws Exception {
         final String sql = "SELECT season_key, player_id, elo, peak_elo, wins, losses, streak, "
                 + "matches_today, last_match_date, last_ranked_at, claimed_weekly_key, claimed_season "
-                + "FROM pvp_season_stats WHERE season_key = ? AND player_id = ? LIMIT 1";
+                + "FROM pvp_season_stats WHERE season_key = ? AND player_id = ? LIMIT 1"
+                + (forUpdate ? " FOR UPDATE" : "");
         try (PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setString(1, seasonKey);
             ps.setInt(2, playerId);
@@ -461,8 +466,12 @@ public class SeasonalPvpService {
             boolean oldAutoCommit = con.getAutoCommit();
             con.setAutoCommit(false);
             try {
-                SeasonStats winStats = getOrInitStatsTx(con, seasonKey, winnerId);
-                SeasonStats loseStats = getOrInitStatsTx(con, seasonKey, loserId);
+                int firstId = Math.min(winnerId, loserId);
+                int secondId = Math.max(winnerId, loserId);
+                SeasonStats firstStats = getOrInitStatsTx(con, seasonKey, firstId, true);
+                SeasonStats secondStats = getOrInitStatsTx(con, seasonKey, secondId, true);
+                SeasonStats winStats = (winnerId == firstId) ? firstStats : secondStats;
+                SeasonStats loseStats = (loserId == firstId) ? firstStats : secondStats;
                 if (winStats == null || loseStats == null) {
                     con.rollback();
                     return new MatchOutcome(false, false, 0, 0, 0, 0, "Không thể tải chỉ số ELO.");
@@ -687,15 +696,40 @@ public class SeasonalPvpService {
         Timestamp exp = Timestamp.from(Instant.now().plusMillis(REWARD_EXPIRE_MS));
         String refBase = "pvp_wk:" + weekKey + ":" + playerId;
 
-        RewardInboxDAO.enqueueReward(accountId, playerId, "EVENT", refBase + ":honor",
+        boolean okHonor = RewardInboxDAO.enqueueReward(accountId, playerId, "EVENT", refBase + ":honor",
                 "Thưởng Rank Tuần " + weekKey + " (" + tier.displayName + " - Xu)",
                 ITEM_HONOR_COIN, tier.weeklyHonor, null, 0L, tier.weeklyGem, 0, 0, exp);
-        RewardInboxDAO.enqueueReward(accountId, playerId, "EVENT", refBase + ":shard",
+        boolean okShard = RewardInboxDAO.enqueueReward(accountId, playerId, "EVENT", refBase + ":shard",
                 "Thưởng Rank Tuần " + weekKey + " (" + tier.displayName + " - Mảnh)",
                 ITEM_SHARD_HD, tier.weeklyShards, "[[30,0]]", 0L, 0, 0, 0, exp);
+        if (!okHonor && !okShard) {
+            revertWeeklyClaim(seasonKey, playerId, weekKey, stats.claimedWeeklyKey);
+            Logger.error("SeasonalPvpService.claimWeeklyReward CRITICAL: both enqueues failed ref=" + refBase + "\n");
+            notifyPlayer(player, "Lỗi gửi thưởng vào Hộp Thư, vui lòng thử lại sau!");
+            return false;
+        }
+        if (!okHonor || !okShard) {
+            Logger.error("SeasonalPvpService.claimWeeklyReward CRITICAL: partial enqueue ref=" + refBase
+                    + " honor=" + okHonor + " shard=" + okShard + "\n");
+        }
 
         notifyPlayer(player, "Đã gửi thưởng Rank tuần " + weekKey + " (" + tier.displayName + ") vào Hộp Thư.");
         return true;
+    }
+
+    private void revertWeeklyClaim(String seasonKey, int playerId, String currentWeekKey, String prevWeekKey) {
+        final String sql = "UPDATE pvp_season_stats SET claimed_weekly_key = ? "
+                + "WHERE season_key = ? AND player_id = ? AND claimed_weekly_key = ?";
+        try (Connection con = DBConnecter.getConnectionServer();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, prevWeekKey != null ? prevWeekKey : "");
+            ps.setString(2, seasonKey);
+            ps.setInt(3, playerId);
+            ps.setString(4, currentWeekKey);
+            ps.executeUpdate();
+        } catch (Exception e) {
+            Logger.error("SeasonalPvpService.revertWeeklyClaim error: " + e.getMessage() + "\n");
+        }
     }
 
     /**
@@ -725,11 +759,29 @@ public class SeasonalPvpService {
             if (entry.tier.badgeId > 0) {
                 title += " [Huy hiệu #" + entry.tier.badgeId + "]";
             }
-            RewardInboxDAO.enqueueReward(accountId, entry.playerId, "EVENT", ref,
+            boolean ok = RewardInboxDAO.enqueueReward(accountId, entry.playerId, "EVENT", ref,
                     title, ITEM_HONOR_COIN, entry.tier.weeklyHonor * 2, null, 0L, bonusGem, 0, 0, exp);
+            if (!ok) {
+                revertSeasonClaimed(safeSeason, entry.playerId);
+                Logger.error("SeasonalPvpService.distributeSeasonRewards CRITICAL: enqueue failed ref=" + ref + "\n");
+                continue;
+            }
             distributed++;
         }
         return distributed;
+    }
+
+    private void revertSeasonClaimed(String seasonKey, int playerId) {
+        final String sql = "UPDATE pvp_season_stats SET claimed_season = 0 "
+                + "WHERE season_key = ? AND player_id = ? AND claimed_season = 1";
+        try (Connection con = DBConnecter.getConnectionServer();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, seasonKey);
+            ps.setInt(2, playerId);
+            ps.executeUpdate();
+        } catch (Exception e) {
+            Logger.error("SeasonalPvpService.revertSeasonClaimed error: " + e.getMessage() + "\n");
+        }
     }
 
     private boolean markSeasonClaimed(String seasonKey, int playerId) {

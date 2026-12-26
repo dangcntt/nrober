@@ -5,7 +5,10 @@ import matches.dai_hoi_vo_thuat.WorldMartialArtsTournament;
 import utils.Functions;
 import consts.ConstTournament;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import lombok.NonNull;
 import map.Map;
 import map.Zone;
@@ -43,6 +46,8 @@ public class WorldMartialArtsTournamentManager implements Runnable {
     public List<String> chatText;
 
     public List<WorldMartialArtsTournament> listTournaments;
+    private final Set<WorldMartialArtsTournament> finishingTournaments = ConcurrentHashMap.newKeySet();
+    private final AtomicBoolean endFinishTriggered = new AtomicBoolean(false);
 
     private static WorldMartialArtsTournamentManager instance;
 
@@ -111,13 +116,15 @@ public class WorldMartialArtsTournamentManager implements Runnable {
         if (TimeUtil.getCurrMin() > ConstTournament.MINS_END) {
             round = 0;
             for (WorldMartialArtsTournament wmat : listTournaments) {
-                if (wmat != null) {
+                if (wmat != null && !wmat.isFinished() && finishingTournaments.add(wmat)) {
                     Thread t = new Thread(wmat::finish, "WMAT-Finish");
                     t.setDaemon(true);
                     t.start();
                 }
             }
+            finishingTournaments.removeIf(w -> w == null || w.isFinished() || !listTournaments.contains(w));
         } else if (TimeUtil.getCurrMin() >= ConstTournament.MINS_START) {
+            endFinishTriggered.set(false);
             if (listWait.size() == 1 && listReg.isEmpty() && listTournaments.isEmpty()) {
                 Player plRw = getPlayerById(listWait.get(0));
                 if (plRw != null) {
@@ -168,6 +175,14 @@ public class WorldMartialArtsTournamentManager implements Runnable {
                     Player p2 = getPlayerById(listReg.get(i + 1));
                     Zone z = getZoneTournament();
                     if (p1 == null || p2 == null || z == null) {
+                        if (p1 != null && p1.zone != null && p1.zone.map.mapId == 52 && !listWait.contains(p1.id)) {
+                            listWait.add(p1.id);
+                            Service.gI().sendThongBao(p1, "Đang chờ ghép cặp đấu tiếp theo, vui lòng đợi...");
+                        }
+                        if (p2 != null && p2.zone != null && p2.zone.map.mapId == 52 && !listWait.contains(p2.id)) {
+                            listWait.add(p2.id);
+                            Service.gI().sendThongBao(p2, "Đang chờ ghép cặp đấu tiếp theo, vui lòng đợi...");
+                        }
                         continue;
                     }
                     WorldMartialArtsTournament wmat = new WorldMartialArtsTournament(p1, p2, z);

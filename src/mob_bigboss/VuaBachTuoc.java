@@ -20,7 +20,9 @@ public class VuaBachTuoc extends BigBoss {
         if (this.isDie()) {
             if (!sentDiePacket) {
                 sentDiePacket = true;
-                Service.gI().sendBigBoss(this.zone, 7, 0, -1, -1);
+                if (this.zone != null) {
+                    Service.gI().sendBigBoss(this.zone, 7, 0, -1, -1);
+                }
             }
         } else {
             sentDiePacket = false;
@@ -29,9 +31,12 @@ public class VuaBachTuoc extends BigBoss {
 
     @Override
     public void attack() {
+        if (this.zone == null || this.effectSkill == null || this.location == null || this.point == null) {
+            return;
+        }
         Player player = getPlayerCanAttack();
         if (!isDie() && !effectSkill.isHaveEffectSkill() && Util.canDoWithTime(lastBigBossAttackTime, 1000)) {
-            if (player != null && player.location.x > 440 && player.location.x < 950) {
+            if (player != null && player.location != null && !player.isDie() && player.location.x > 440 && player.location.x < 950) {
                 int dis = Util.getDistance(player, this);
                 if (dis <= 100) {
                     action = 3;

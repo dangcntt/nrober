@@ -3,6 +3,7 @@ package Bot;
 import java.util.List;
 import java.util.Random;
 import consts.ConstPlayer;
+import map.service.ChangeMapService;
 import map.service.MapService;
 import mob.Mob;
 import network.Message;
@@ -58,8 +59,6 @@ public class BotAttackplayer extends Bot {
                 this.playerSkill.skillSelect = this.playerSkill.skills.get(0);
             }
 
-            PlayerService.gI().playerMove(this, this.location.x, this.location.y);
-
         } catch (Exception e) {
             Logger.logException(BotAttackplayer.class, e);
         }
@@ -68,13 +67,24 @@ public class BotAttackplayer extends Bot {
     @Override
     public void update() {
         try {
-            if (targetPlayer == null || targetPlayer.isDie()) {
+            if (this.nPoint != null && this.isDie()) {
+                Service.gI().hsChar(this, this.nPoint.hpMax, this.nPoint.mpMax);
+                return;
+            }
+            if (targetPlayer == null || targetPlayer.isDie() || targetPlayer.zone != this.zone) {
                 findTarget();
             }
 
             if (targetPlayer != null && targetPlayer.zone != null && targetPlayer.zone.map != null) {
-                if (this.zone == null || this.zone.map == null || this.zone.map.mapId != targetPlayer.zone.map.mapId) {
-                    changeMap(targetPlayer.zone.map.mapId);
+                if (this.zone != targetPlayer.zone) {
+                    if (this.zone == null || this.zone.map == null || this.zone.map.mapId != targetPlayer.zone.map.mapId) {
+                        changeMap(targetPlayer.zone.map.mapId);
+                    } else {
+                        ChangeMapService.gI().goToMap(this, targetPlayer.zone);
+                        if (this.zone != null) {
+                            this.zone.load_Me_To_Another(this);
+                        }
+                    }
                 } else {
                     followTarget();
                     tryAttack();
@@ -90,7 +100,7 @@ public class BotAttackplayer extends Bot {
         if (this.zone == null || this.zone.map == null || this.location == null) {
             return;
         }
-        List<Player> players = MapService.gI().getPlayersInMap(this.zone.map.mapId);
+        List<Player> players = this.zone.getPlayers();
         if (players == null) {
             return;
         }
@@ -201,21 +211,11 @@ public class BotAttackplayer extends Bot {
                 return;
             }
 
-            if (this.zone != null) {
-                this.zone.removeBot(this);
-            }
-
-            this.zone = newZone;
             this.location.x = newZone.map.spawnX;
             this.location.y = newZone.map.spawnY;
-            newZone.addBot(this);
-            List<Player> players = newZone.getPlayers();
-            if (players != null) {
-                for (Player pl : players) {
-                    if (pl != null && pl.session != null) {
-                        Service.gI().sendAppear(this, pl);
-                    }
-                }
+            ChangeMapService.gI().goToMap(this, newZone);
+            if (this.zone != null) {
+                this.zone.load_Me_To_Another(this);
             }
         } catch (Exception e) {
             Logger.logException(BotAttackplayer.class, e);
@@ -231,7 +231,8 @@ public class BotAttackplayer extends Bot {
             return;
         }
 
-        int damePST = (int) (dame * percentPST / 100L);
+        long damePSTLong = Math.max(0L, dame * percentPST / 100L);
+        int damePST = (int) Math.min((long) Integer.MAX_VALUE, damePSTLong);
         if (damePST >= attacker.nPoint.hp) {
             damePST = attacker.nPoint.hp - 1;
         }
@@ -262,8 +263,8 @@ public class BotAttackplayer extends Bot {
         int tiLeHutHp = player.nPoint.getTileHutHp(mob != null);
         int tiLeHutMp = player.nPoint.getTiLeHutMp();
 
-        int hpHoi = (int) (dame * tiLeHutHp / 100);
-        int mpHoi = (int) (dame * tiLeHutMp / 100);
+        int hpHoi = (int) Math.min((long) Integer.MAX_VALUE, Math.max(0L, dame * tiLeHutHp / 100L));
+        int mpHoi = (int) Math.min((long) Integer.MAX_VALUE, Math.max(0L, dame * tiLeHutMp / 100L));
 
         if (hpHoi > 0 || mpHoi > 0) {
             int x = -1, y = -1;

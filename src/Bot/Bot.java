@@ -95,7 +95,7 @@ public class Bot extends Player {
         return mapId;
     }
 
-    public void joinMap() {
+    public boolean joinMap() {
         Zone zone = getRandomZone(MapToPow());
         if (zone != null) {
             ChangeMapService.gI().goToMap(this, zone);
@@ -104,8 +104,11 @@ public class Bot extends Player {
             }
             if (this.mo1 != null) {
                 this.mo1.lastTimeChanM = System.currentTimeMillis();
+                this.mo1.mAttack = null;
             }
+            return true;
         }
+        return false;
     }
 
     public Zone getRandomZone(int mapId) {
@@ -130,6 +133,7 @@ public class Bot extends Player {
         } else {
             this.index_ += 1;
             if (this.index_ >= 20) {
+                this.index_ = 0;
                 BotManager.gI().bot.remove(this);
                 ChangeMapService.gI().exitMap(this);
                 return null;

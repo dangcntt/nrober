@@ -41,10 +41,14 @@ public class LuyenTap extends PVP {
 
     @Override
     public void sendResult(Player plLose, TYPE_LOSE_PVP typeLose) {
-        if (typeLose == TYPE_LOSE_PVP.RUNS_AWAY) {
-            Service.gI().sendThongBao(p1.equals(plLose) ? p2 : p1, "Kết thúc luyện tập");
-        } else if (typeLose == TYPE_LOSE_PVP.DEAD) {
-            Service.gI().sendThongBao(p1.equals(plLose) ? p2 : p1, "Kết thúc luyện tập");
+        if (plLose == null || p1 == null || p2 == null) {
+            return;
+        }
+        if (typeLose == TYPE_LOSE_PVP.RUNS_AWAY || typeLose == TYPE_LOSE_PVP.DEAD) {
+            Player winner = p1.equals(plLose) ? p2 : p1;
+            if (winner != null) {
+                Service.gI().sendThongBao(winner, "Kết thúc luyện tập");
+            }
         }
     }
 

@@ -68,16 +68,21 @@ public class BotGiaoDich {
        if (this.bot == null || this.bot.zone == null || this.bot.zone.map == null) {
            return;
        }
+       long now = System.currentTimeMillis();
+       boolean dueGlobal = this.lastimeChat < (now - ((100 + ThreadLocalRandom.current().nextInt(100)) * 1000L));
+       boolean dueLocal = this.lastimeChatTrain < (now - ((5 + ThreadLocalRandom.current().nextInt(5)) * 1000L));
+       if (!dueGlobal && !dueLocal) {
+           return;
+       }
        String msg = this.getChat();
        if (msg == null || msg.isEmpty()) {
            return;
        }
-       long now = System.currentTimeMillis();
-       if (this.lastimeChat < (now - ((100 + ThreadLocalRandom.current().nextInt(100)) * 1000L))){
+       if (dueGlobal){
            ChatGlobalService.gI().chat1(this.bot , msg);
            this.lastimeChat = now;
        }
-       if (this.lastimeChatTrain < (now - ((5 + ThreadLocalRandom.current().nextInt(5)) * 1000L))){
+       if (dueLocal){
            Service.gI().chat(this.bot , msg);
            this.lastimeChatTrain = now;
        }
@@ -112,10 +117,9 @@ public class BotGiaoDich {
         return;
     }
     int slot1 = item.stream()
-    .filter(it -> it != null && it.template != null && it.template.id == this.idItTd && it.quantity >= this.slot)
+    .filter(it -> it != null && it.template != null && it.template.id == this.idItTd && it.quantity > 0)
     .mapToInt(it -> it.quantity)
-    .findFirst()
-    .orElse(0);
+    .sum();
     boolean check = slot1 >= this.slot;
      if (check){
          active(slot1);
@@ -153,6 +157,8 @@ public class BotGiaoDich {
        this.trade.addItemBot(it);
        this.trade.lockTran(this.bot);
        this.trade.acceptTrade(this.bot);
+       this.trade = null;
+       this.pl = null;
    }
    
    public void mapL(){

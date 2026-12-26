@@ -384,6 +384,12 @@ public class AscensionService {
         }
 
         synchronized (lockForPlayer(player.id)) {
+            if (player.nPoint.limitPower < NPoint.MAX_LIMIT) {
+                return fail(player, "Cần đạt giới hạn sức mạnh tối đa (" + NPoint.MAX_LIMIT + ").", null);
+            }
+            if (player.nPoint.power < REBIRTH_POWER_REQ) {
+                return fail(player, "Cần đạt tối thiểu 120 tỷ sức mạnh để đột phá.", null);
+            }
             Connection con = null;
             boolean paid = false;
             TierSpec paidSpec = null;

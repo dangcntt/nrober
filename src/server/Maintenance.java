@@ -12,9 +12,11 @@ import utils.Logger;
 public class Maintenance extends Thread {
 
     private static Maintenance instance;
-    private int timeInSeconds;
+    private volatile int timeInSeconds;
     public static volatile boolean isRunning = false;
-private int time;
+    private volatile int time;
+    private Thread activeThread;
+
     private Maintenance() {
     }
 
@@ -29,49 +31,77 @@ private int time;
         if (!isRunning) {
             isRunning = true;
             this.timeInSeconds = 60;
-            this.start();
+            launchCountdownThread();
         }
     }
+
     public synchronized void start(int min) {
         if (!isRunning) {
             isRunning = true;
             this.time = Math.max(0, min);
             this.timeInSeconds = Math.max(10, min * 60);
-            this.start();
+            launchCountdownThread();
         }
     }
+
     public synchronized void startSeconds(int seconds) {
         if (!isRunning) {
             isRunning = true;
             this.timeInSeconds = Math.max(1, seconds);
-            this.start();
+            launchCountdownThread();
         }
+    }
+
+    private void launchCountdownThread() {
+        Thread t = new Thread(this::runCountdown, "Maintenance-Countdown");
+        t.setDaemon(false);
+        this.activeThread = t;
+        t.start();
     }
 
     public synchronized void startImmediately() {
         if (!isRunning) {
             isRunning = true;
-            Logger.log(Logger.YELLOW, "BẮT ĐẦU BẢO TRÌ NGAY\n");
-            ServerManager.gI().close();
+            try {
+                Logger.log(Logger.YELLOW, "BẮT ĐẦU BẢO TRÌ NGAY\n");
+                ServerManager.gI().close();
+            } finally {
+                isRunning = false;
+            }
         }
     }
 
     @Override
     public void run() {
-        Logger.log(Logger.YELLOW, "Bắt đầu đếm ngược " + timeInSeconds + "s bảo trì");
+        runCountdown();
+    }
 
-        while (timeInSeconds > 0) {
-            try {
-                sendRemainingTime();
-                Thread.sleep(1000);
-                timeInSeconds--;
-            } catch (InterruptedException e) {
-                e.printStackTrace();
+    private void runCountdown() {
+        try {
+            Logger.log(Logger.YELLOW, "Bắt đầu đếm ngược " + timeInSeconds + "s bảo trì");
+
+            while (timeInSeconds > 0) {
+                try {
+                    sendRemainingTime();
+                    Thread.sleep(1000);
+                    timeInSeconds--;
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    Logger.log(Logger.YELLOW, "Đếm ngược bảo trì bị gián đoạn.\n");
+                    return;
+                }
+            }
+
+            Logger.log(Logger.YELLOW, "BẢO TRÌ BẮT ĐẦU\n");
+            ServerManager.gI().close();
+        } finally {
+            isRunning = false;
+            synchronized (this) {
+                if (this.activeThread == Thread.currentThread()) {
+                    this.activeThread = null;
+                }
             }
         }
-
-        Logger.log(Logger.YELLOW, "BẢO TRÌ BẮT ĐẦU\n");
-        ServerManager.gI().close();
     }
 
     private void sendRemainingTime() {

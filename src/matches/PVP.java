@@ -66,27 +66,42 @@ public abstract class PVP implements IPVP {
 
     @Override
     public void lose(Player plLose, TYPE_LOSE_PVP typeLose) {
-        if (started) {
-            this.finish();
-            if (plLose.equals(p1)) {
-                this.reward(p2);
-            } else {
-                this.reward(p1);
+        final Player localP1;
+        final Player localP2;
+        synchronized (this) {
+            if (!started || plLose == null) {
+                return;
             }
-            this.sendResult(plLose, typeLose);
-            this.dispose();
+            started = false;
+            localP1 = this.p1;
+            localP2 = this.p2;
         }
+        this.finish();
+        if (plLose.equals(localP1)) {
+            if (localP2 != null) {
+                this.reward(localP2);
+            }
+        } else if (localP1 != null) {
+            this.reward(localP1);
+        }
+        this.sendResult(plLose, typeLose);
+        this.dispose();
     }
 
     @Override
-    public void dispose() {
+    public synchronized void dispose() {
+        this.started = false;
         this.changeToTypeNonPK();
         if (this.p1 != null) {
-            this.p1.pvp = null;
+            if (this.p1.pvp == this) {
+                this.p1.pvp = null;
+            }
             this.p1 = null;
         }
         if (this.p2 != null) {
-            this.p2.pvp = null;
+            if (this.p2.pvp == this) {
+                this.p2.pvp = null;
+            }
             this.p2 = null;
         }
         PVPManager.gI().removePVP(this);

@@ -55,7 +55,7 @@ public class Shenron_Event {
     public static final String[] SHENRON_WISHES
             = new String[]{"Điều ước 1", "Điều ước 2", "Điều ước 3", "Điều ước 4", "Điều ước 5"};
 
-    public boolean shenronLeave;
+    public volatile boolean shenronLeave;
 
     public void update() {
         try {
@@ -112,11 +112,17 @@ public class Shenron_Event {
     }
 
     public void activeShenron(boolean appear, byte type) {
-        Message msg;
+        if (player == null) {
+            return;
+        }
+        Message msg = null;
         try {
             msg = new Message(-83);
             msg.writer().writeByte(appear ? 0 : (byte) 1);
             if (appear) {
+                if (player.zone == null) {
+                    return;
+                }
                 msg.writer().writeShort(player.zone.map.mapId);
                 msg.writer().writeShort(player.zone.map.bgId);
                 msg.writer().writeByte(player.zone.zoneId);
@@ -127,24 +133,37 @@ public class Shenron_Event {
                 msg.writer().writeByte(type);
                 playerId = player.id;
                 shenronType = player.idMark.getShenronType();
+                zone = player.zone;
                 zone.shenronType = shenronType;
                 lastTimeShenronWait = System.currentTimeMillis();
                 player.isShenronAppear = true;
             }
             Service.gI().sendMessAllPlayerInMap(player, msg);
         } catch (Exception e) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
-    public void confirmWish() {
+    public synchronized void confirmWish() {
+        if (shenronLeave || player == null || player.shenronEvent != this) {
+            return;
+        }
         switch (player.idMark.getShenronType()) {
             case 0:
                 switch (this.select) {
-                     case 0: //thay chiêu 3-4 đệ tử
-                        if (player.pet != null) {
-                            if (player.pet.playerSkill.skills.get(2).skillId != -1) {
+                    case 0: //thay chiêu 3-4 đệ tử
+                        if (player.pet != null && player.pet.playerSkill != null
+                                && player.pet.playerSkill.skills != null
+                                && player.pet.playerSkill.skills.size() > 2) {
+                            if (player.pet.playerSkill.skills.get(2) != null
+                                    && player.pet.playerSkill.skills.get(2).skillId != -1) {
                                 player.pet.openSkill3();
-                                if (player.pet.playerSkill.skills.get(3).skillId != -1) {
+                                if (player.pet.playerSkill.skills.size() > 3
+                                        && player.pet.playerSkill.skills.get(3) != null
+                                        && player.pet.playerSkill.skills.get(3).skillId != -1) {
                                     player.pet.openSkill4();
                                 }
                             } else {
@@ -160,47 +179,69 @@ public class Shenron_Event {
                         break;
                     case 1:
                         if (player.nPoint.power >= 10_000_000_000L) {
-                        IntrinsicService.gI().doinoitai(player);
-                          } else {
+                            IntrinsicService.gI().doinoitai(player);
+                        } else {
                             Service.gI().sendThongBao(player, "10Tỷ Sức Mạnh?");
                             sendBlackGokuhesShenron();
                             return;
                         }
                         break;
-                        
+
                     case 2:
-                        if (InventoryService.gI().getCountEmptyBag(player) > 0) {
-                            byte gender = this.player.gender;
-                            Item avtVip = ItemService.gI().createNewItem((short) (gender == ConstPlayer.TRAI_DAT ? 905
-                                    : gender == ConstPlayer.NAMEC ? 907 : 911));
-                            avtVip.itemOptions.add(new Item.ItemOption(50, 22));
-                            avtVip.itemOptions.add(new Item.ItemOption(47, 400));
-                            avtVip.itemOptions.add(new Item.ItemOption(108, 30));
-                            avtVip.itemOptions.add(new Item.ItemOption(33, 1));
-                            avtVip.itemOptions.add(new Item.ItemOption(93, 90));
-                            InventoryService.gI().addItemBag(player, avtVip);
-                            InventoryService.gI().sendItemBags(player);
+                        if (player.inventory != null) {
+                            boolean added;
+                            synchronized (player.inventory) {
+                                if (InventoryService.gI().getCountEmptyBag(player) <= 0) {
+                                    added = false;
+                                } else {
+                                    byte gender = this.player.gender;
+                                    Item avtVip = ItemService.gI().createNewItem((short) (gender == ConstPlayer.TRAI_DAT ? 905
+                                            : gender == ConstPlayer.NAMEC ? 907 : 911));
+                                    avtVip.itemOptions.add(new Item.ItemOption(50, 22));
+                                    avtVip.itemOptions.add(new Item.ItemOption(47, 400));
+                                    avtVip.itemOptions.add(new Item.ItemOption(108, 30));
+                                    avtVip.itemOptions.add(new Item.ItemOption(33, 1));
+                                    avtVip.itemOptions.add(new Item.ItemOption(93, 90));
+                                    added = InventoryService.gI().addItemBag(player, avtVip);
+                                }
+                            }
+                            if (added) {
+                                InventoryService.gI().sendItemBags(player);
+                            } else {
+                                Service.gI().sendThongBao(player, "Hành trang đã đầy");
+                                reSummonShenron();
+                                return;
+                            }
                         } else {
-                            Service.gI().sendThongBao(player, "Hành trang đã đầy");
-                            reSummonShenron();
                             return;
                         }
                         break;
                     case 3:
-                        if (InventoryService.gI().getCountEmptyBag(player) > 0) {
-                            byte gender = this.player.gender;
-                            Item avtVip = ItemService.gI().createNewItem((short) (gender == ConstPlayer.TRAI_DAT ? 883
-                                    : gender == ConstPlayer.NAMEC ? 883 : 883));
-                            avtVip.itemOptions.add(new Item.ItemOption(50, 24));
-                            avtVip.itemOptions.add(new Item.ItemOption(14, 3));
-                            avtVip.itemOptions.add(new Item.ItemOption(103, 19));
-                            avtVip.itemOptions.add(new Item.ItemOption(80, 10));
-                            avtVip.itemOptions.add(new Item.ItemOption(93, 90));
-                            InventoryService.gI().addItemBag(player, avtVip);
-                            InventoryService.gI().sendItemBags(player);
+                        if (player.inventory != null) {
+                            boolean added;
+                            synchronized (player.inventory) {
+                                if (InventoryService.gI().getCountEmptyBag(player) <= 0) {
+                                    added = false;
+                                } else {
+                                    byte gender = this.player.gender;
+                                    Item avtVip = ItemService.gI().createNewItem((short) (gender == ConstPlayer.TRAI_DAT ? 883
+                                            : gender == ConstPlayer.NAMEC ? 883 : 883));
+                                    avtVip.itemOptions.add(new Item.ItemOption(50, 24));
+                                    avtVip.itemOptions.add(new Item.ItemOption(14, 3));
+                                    avtVip.itemOptions.add(new Item.ItemOption(103, 19));
+                                    avtVip.itemOptions.add(new Item.ItemOption(80, 10));
+                                    avtVip.itemOptions.add(new Item.ItemOption(93, 90));
+                                    added = InventoryService.gI().addItemBag(player, avtVip);
+                                }
+                            }
+                            if (added) {
+                                InventoryService.gI().sendItemBags(player);
+                            } else {
+                                Service.gI().sendThongBao(player, "Hành trang đã đầy");
+                                reSummonShenron();
+                                return;
+                            }
                         } else {
-                            Service.gI().sendThongBao(player, "Hành trang đã đầy");
-                            reSummonShenron();
                             return;
                         }
                         break;
@@ -223,6 +264,9 @@ public class Shenron_Event {
                         Service.gI().Send_Info_NV(player);
                         break;
                     case 99: //quần đang đeo lên 1 cấp
+                        if (this.player.inventory == null) {
+                            return;
+                        }
                         Item item = this.player.inventory.itemsBody.get(1);
                         if (item.isNotNullItem()) {
                             int level = 0;
@@ -255,26 +299,38 @@ public class Shenron_Event {
                             sendBlackGokuhesShenron();
                             return;
                         }
+                        break;
+                    default:
+                        sendBlackGokuhesShenron();
+                        return;
                 }
                 break;
+            default:
+                return;
         }
         shenronLeave();
     }
 
-    public void shenronLeave() {
+    public synchronized void shenronLeave() {
         if (!shenronLeave) {
             shenronLeave = true;
-            if (player != null && player.zone != null) {
-                player.shenronEvent = null;
-                if (!leaveMap) {
-                    NpcService.gI().createTutorial(player, 0, "Điều ước của ngươi đã được thực hiện...tạm biệt");
+            if (player != null) {
+                if (player.shenronEvent == this) {
+                    player.shenronEvent = null;
                 }
-                activeShenron(false, DRAGON_EVENT);
                 player.isShenronAppear = false;
-                select = -1;
+                player.lastTimeShenronAppeared = System.currentTimeMillis();
+                if (player.zone != null) {
+                    if (!leaveMap) {
+                        NpcService.gI().createTutorial(player, 0, "Điều ước của ngươi đã được thực hiện...tạm biệt");
+                    }
+                    activeShenron(false, DRAGON_EVENT);
+                }
             }
-            zone.shenronType = -1;
-            player.lastTimeShenronAppeared = System.currentTimeMillis();
+            select = -1;
+            if (zone != null) {
+                zone.shenronType = -1;
+            }
             Shenron_Manager.gI().remove(this);
         }
     }

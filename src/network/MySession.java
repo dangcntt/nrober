@@ -16,6 +16,8 @@ import player_system.AntiLogin;
 import services.Service;
 import utils.Logger;
 import utils.TimeUtil;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -24,12 +26,19 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class MySession extends Session {
 
     private static final int MAX_ANTILOGIN_ENTRIES = 4096;
-    private static final Map<String, AntiLogin> ANTILOGIN = new ConcurrentHashMap<>();
+    private static final long ANTILOGIN_TTL_MS = 10 * 60_000L;
+    private static final Map<String, AntiLoginEntry> ANTILOGIN = new ConcurrentHashMap<>();
+
+    private static final class AntiLoginEntry {
+        final AntiLogin antiLogin = new AntiLogin();
+        volatile long lastAttemptMs = System.currentTimeMillis();
+    }
+
     private final AtomicBoolean keySent = new AtomicBoolean(false);
     private final AtomicBoolean started = new AtomicBoolean(false);
-    public Player player;
+    public volatile Player player;
 
-    public byte timeWait = 100;
+    public volatile byte timeWait = 100;
     public boolean sentKey;
 
     public static final byte[] KEYS = {0};
@@ -100,13 +109,27 @@ public class MySession extends Session {
     }
 
     public void login(String username, String password) {
-        if (ANTILOGIN.size() > MAX_ANTILOGIN_ENTRIES) {
+        long now = System.currentTimeMillis();
+        if (ANTILOGIN.size() >= MAX_ANTILOGIN_ENTRIES && !ANTILOGIN.containsKey(this.ipAddress)) {
+            long cutoff = now - ANTILOGIN_TTL_MS;
             ANTILOGIN.entrySet().removeIf(e -> {
-                AntiLogin entry = e.getValue();
-                return entry == null || (entry.canLogin() && entry.wrongLogin == 0);
+                AntiLoginEntry entry = e.getValue();
+                return entry == null || entry.lastAttemptMs < cutoff;
             });
+            if (ANTILOGIN.size() >= MAX_ANTILOGIN_ENTRIES) {
+                int targetSize = (MAX_ANTILOGIN_ENTRIES * 3) / 4;
+                List<Map.Entry<String, AntiLoginEntry>> snapshot = new ArrayList<>(ANTILOGIN.entrySet());
+                snapshot.sort(Comparator.comparingLong(e -> e.getValue() == null ? 0L : e.getValue().lastAttemptMs));
+                int toRemove = snapshot.size() - targetSize;
+                for (int i = 0; i < toRemove && i < snapshot.size(); i++) {
+                    Map.Entry<String, AntiLoginEntry> e = snapshot.get(i);
+                    ANTILOGIN.remove(e.getKey(), e.getValue());
+                }
+            }
         }
-        AntiLogin al = ANTILOGIN.computeIfAbsent(this.ipAddress, k -> new AntiLogin());
+        AntiLoginEntry alEntry = ANTILOGIN.computeIfAbsent(this.ipAddress, k -> new AntiLoginEntry());
+        alEntry.lastAttemptMs = now;
+        AntiLogin al = alEntry.antiLogin;
         if (!al.canLogin()) {
             Service.gI().sendThongBaoOK(this, al.getNotifyCannotLogin());
             return;
@@ -151,8 +174,8 @@ public class MySession extends Session {
                     }
 
                     pl.setSession(this);
-                    Client.gI().put(pl);
                     this.player = pl;
+                    Client.gI().put(pl);
                     DataGame.sendVersionGame(this);
                     DataGame.sendDataItemBG(this);
                     Controller.gI().sendInfo(this);
@@ -165,6 +188,9 @@ public class MySession extends Session {
             } catch (Exception e) {
                 e.printStackTrace();
                 if (pl != null) {
+                    if (this.player == pl) {
+                        this.player = null;
+                    }
                     pl.dispose();
                 }
             }

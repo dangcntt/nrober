@@ -435,59 +435,79 @@ public class BossManager implements Runnable {
     }
 
     public Boss getBoss(int id) {
-        try {
-            Boss boss = this.bosses.get(id);
-            if (boss != null) {
-                return boss;
+        Boss fallback = null;
+        for (Boss boss : this.bosses) {
+            if (boss != null && boss.id == id) {
+                if (boss.zone != null) {
+                    return boss;
+                }
+                if (fallback == null) {
+                    fallback = boss;
+                }
             }
-        } catch (Exception e) {
         }
-        return null;
+        return fallback;
     }
 
     public void showListBoss(Player player) {
-        if (!player.isAdmin()) {
+        if (player == null || !player.isAdmin() || player.getSession() == null) {
             return;
         }
         player.idMark.setMenuType(3);
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(-96);
             msg.writer().writeByte(0);
             msg.writer().writeUTF("Boss");
             List<Boss> bossesSnapshot = new ArrayList<>(this.bosses);
-            List<Integer> eligibleIndices = new ArrayList<>();
-            for (int i = 0; i < bossesSnapshot.size() && eligibleIndices.size() < 127; i++) {
-                Boss boss = bossesSnapshot.get(i);
-                int mapJoin0 = boss.data[0].getMapJoin()[0];
+            List<Boss> eligibleBosses = new ArrayList<>();
+            for (Boss boss : bossesSnapshot) {
+                if (eligibleBosses.size() >= 127) {
+                    break;
+                }
+                if (boss == null || boss.data == null || boss.data.length == 0 || boss.data[0] == null) {
+                    continue;
+                }
+                int[] mapJoin = boss.data[0].getMapJoin();
+                short[] outfit = boss.data[0].getOutfit();
+                if (mapJoin == null || mapJoin.length == 0 || outfit == null || outfit.length < 3) {
+                    continue;
+                }
+                int mapJoin0 = mapJoin[0];
                 if (MapService.gI().isMapBossFinal(mapJoin0) || MapService.gI().isMapCadic(mapJoin0) || MapService.gI().isMapYardart(mapJoin0) || MapService.gI().isMapHuyDiet(mapJoin0) || MapService.gI().isMapMaBu(mapJoin0) || MapService.gI().isMapBlackBallWar(mapJoin0)) {
                     continue;
                 }
-                eligibleIndices.add(i);
+                eligibleBosses.add(boss);
             }
-            msg.writer().writeByte(eligibleIndices.size());
-            for (int i : eligibleIndices) {
-                Boss boss = bossesSnapshot.get(i);
-                msg.writer().writeInt(i);
-                msg.writer().writeInt(i);
-                msg.writer().writeShort(boss.data[0].getOutfit()[0]);
+            msg.writer().writeByte(eligibleBosses.size());
+            for (Boss boss : eligibleBosses) {
+                short[] outfit = boss.data[0].getOutfit();
+                int bossIdInt = (int) boss.id;
+                msg.writer().writeInt(bossIdInt);
+                msg.writer().writeInt(bossIdInt);
+                msg.writer().writeShort(outfit[0]);
                 if (player.getSession().version >= 214) {
                     msg.writer().writeShort(-1);
                 }
-                msg.writer().writeShort(boss.data[0].getOutfit()[1]);
-                msg.writer().writeShort(boss.data[0].getOutfit()[2]);
-                msg.writer().writeUTF(boss.data[0].getName());
-                if (boss.zone != null) {
-                    msg.writer().writeUTF(boss.bossStatus.toString());
+                msg.writer().writeShort(outfit[1]);
+                msg.writer().writeShort(outfit[2]);
+                msg.writer().writeUTF(boss.data[0].getName() != null ? boss.data[0].getName() : "");
+                String statusStr = boss.bossStatus != null ? boss.bossStatus.toString() : "";
+                if (boss.zone != null && boss.zone.map != null) {
+                    msg.writer().writeUTF(statusStr);
                     msg.writer().writeUTF(boss.zone.map.mapName + "(" + boss.zone.map.mapId + ") khu " + boss.zone.zoneId + "");
                 } else {
-                    msg.writer().writeUTF(boss.bossStatus.toString());
+                    msg.writer().writeUTF(statusStr);
                     msg.writer().writeUTF("=))");
                 }
             }
             player.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
+            Logger.logException(BossManager.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -516,11 +536,19 @@ public class BossManager implements Runnable {
             try {
                 long st = System.currentTimeMillis();
                 for (Boss boss : this.bosses) {
-                    boss.update();
+                    if (boss == null) {
+                        continue;
+                    }
+                    try {
+                        boss.update();
+                    } catch (Exception e) {
+                        Logger.logException(BossManager.class, e);
+                    }
                 }
                 long sleep = 1500 - (System.currentTimeMillis() - st);
                 Thread.sleep(Math.max(10L, sleep));
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                Logger.logException(BossManager.class, e);
             }
         }
     }

@@ -19,7 +19,9 @@ public class RobotBaoVe extends BigBoss {
         if (this.isDie()) {
             if (!sentDiePacket) {
                 sentDiePacket = true;
-                Service.gI().sendBigBoss(this.zone, 6, 0, -1, -1);
+                if (this.zone != null) {
+                    Service.gI().sendBigBoss(this.zone, 6, 0, -1, -1);
+                }
             }
         } else {
             sentDiePacket = false;
@@ -28,9 +30,12 @@ public class RobotBaoVe extends BigBoss {
 
     @Override
     public void attack() {
+        if (this.zone == null || this.effectSkill == null || this.location == null || this.point == null) {
+            return;
+        }
         Player player = getPlayerCanAttack();
         if (!isDie() && !effectSkill.isHaveEffectSkill() && Util.canDoWithTime(lastBigBossAttackTime, 1000)) {
-            if (player != null) {
+            if (player != null && player.location != null && !player.isDie()) {
                 int dameMob = this.point.getDameAttack();
                 int dame = player.injured(null, dameMob, false, true);
                 action = 0;

@@ -6,6 +6,7 @@ import item.Item;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import player.Inventory;
 import player.Player;
 import map.service.NpcService;
 import shop.ItemShop;
@@ -38,6 +39,7 @@ public class GiftCodeService {
         boolean moneyChanged = false;
         boolean needSendBags = false;
         String textGift = null;
+        boolean bagFull = false;
         synchronized (player.inventory) {
             giftcode = GiftCodeManager.gI().checkUseGiftCode(player, code);
             if (giftcode != null) {
@@ -61,7 +63,7 @@ public class GiftCodeService {
 
                             switch (idItem) {
                                 case -1 -> {
-                                    player.inventory.gold = Math.min(player.inventory.gold + (long) quantity, 2000000000L);
+                                    player.inventory.gold = Math.min(player.inventory.gold + (long) quantity, Inventory.LIMIT_GOLD);
                                     moneyChanged = true;
                                     textGift += "|2|" + quantity + " vàng\b";
                                 }
@@ -85,12 +87,28 @@ public class GiftCodeService {
                                         }
                                         if (InventoryService.gI().addItemBag(player, itemGift)) {
                                             textGift += "|1|x" + quantity + " " + itemGift.template.name + "\b";
+                                        } else {
+                                            bagFull = true;
+                                            grantAborted = true;
+                                            player.inventory.gold = prevGold;
+                                            player.inventory.gem = prevGem;
+                                            player.inventory.ruby = prevRuby;
+                                            player.inventory.itemsBag = bagSnap;
+                                            moneyChanged = false;
+                                            needSendBags = false;
+                                            GiftCodeManager.gI().rollbackUseGiftCode(player, giftcode, code);
+                                            break;
                                         }
                                     }
                                 }
                             }
+                            if (grantAborted) {
+                                break;
+                            }
                         }
-                        needSendBags = true;
+                        if (!grantAborted) {
+                            needSendBags = true;
+                        }
                     } catch (Exception e) {
                         grantAborted = true;
                         player.inventory.gold = prevGold;
@@ -124,7 +142,11 @@ public class GiftCodeService {
         } else if (expired) {
             Service.gI().sendThongBao(player, "Code đã hết hạn");
         } else if (grantAborted) {
-            Service.gI().sendThongBao(player, "Có lỗi khi nhận thưởng Giftcode, vui lòng thử lại!");
+            if (bagFull) {
+                Service.gI().sendThongBao(player, "Hành trang không đủ ô trống để nhận toàn bộ Giftcode!");
+            } else {
+                Service.gI().sendThongBao(player, "Có lỗi khi nhận thưởng Giftcode, vui lòng thử lại!");
+            }
         } else {
             if (moneyChanged) {
                 Service.gI().sendMoney(player);

@@ -74,8 +74,27 @@ public class GiftCodeManager {
                     Service.gI().sendThongBaoOK(player, "Tham lam!");
                     return null;
                 }
-                if (InventoryService.gI().getCountEmptyBag(player) < giftCode.detail.size()) {
-                    Service.gI().sendThongBaoOK(player, "Cần tối thiểu " + giftCode.detail.size() + " ô hành trang trống");
+                int requiredSlots = 0;
+                if (giftCode.detail != null) {
+                    for (java.util.Map.Entry<Integer, Integer> e : giftCode.detail.entrySet()) {
+                        int idItem = e.getKey();
+                        int qty = e.getValue() != null ? e.getValue() : 0;
+                        if (idItem < 0 || qty <= 0) {
+                            continue;
+                        }
+                        player_system.Template.ItemTemplate tpl = (server.Manager.ITEM_TEMPLATES != null
+                                && idItem >= 0 && idItem < server.Manager.ITEM_TEMPLATES.size())
+                                ? server.Manager.ITEM_TEMPLATES.get(idItem)
+                                : null;
+                        if (tpl != null && !tpl.isUpToUp) {
+                            requiredSlots += qty;
+                        } else {
+                            requiredSlots += 1;
+                        }
+                    }
+                }
+                if (requiredSlots > 0 && InventoryService.gI().getCountEmptyBag(player) < requiredSlots) {
+                    Service.gI().sendThongBaoOK(player, "Cần tối thiểu " + requiredSlots + " ô hành trang trống");
                     return null;
                 }
                 giftCode.countLeft -= 1;

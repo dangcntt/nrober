@@ -1841,16 +1841,19 @@ public final class RunCoreSelfTests {
         assertEq(1, im1.itemMapId, "ItemMap first id is 1");
         assertEq(2, im2.itemMapId, "ItemMap second id is 2");
 
+        itemZone.items.clear();
         itemZone.countItemAppeaerd = 32765;
         ItemMap imMax = new ItemMap(itemZone, itemTpl, 1, 0, 0, -1L);
         assertEq(32766, imMax.itemMapId, "ItemMap reaches upper bound 32766");
         ItemMap imWrap = new ItemMap(itemZone, itemTpl, 1, 0, 0, -1L);
         assertEq(1, imWrap.itemMapId, "ItemMap wraps from 32766 to 1");
 
+        itemZone.items.clear();
         itemZone.countItemAppeaerd = -5;
         ItemMap imNegWrap = new ItemMap(itemZone, itemTpl, 1, 0, 0, -1L);
         assertEq(1, imNegWrap.itemMapId, "ItemMap wraps negative counter to 1");
 
+        itemZone.items.clear();
         itemZone.countItemAppeaerd = Integer.MAX_VALUE;
         ItemMap imOverflowWrap = new ItemMap(itemZone, itemTpl, 1, 0, 0, -1L);
         assertEq(1, imOverflowWrap.itemMapId, "ItemMap wraps Integer.MAX_VALUE to 1");
@@ -3132,31 +3135,45 @@ public final class RunCoreSelfTests {
             Files.deleteIfExists(tempDir);
         }
 
-        // --- MySession ANTILOGIN eviction: active wrongLogin > 0 NOT evicted even when canLogin()==true ---
+        // --- MySession ANTILOGIN eviction: TTL & hard cap on AntiLoginEntry ---
         Field antiLoginField = MySession.class.getDeclaredField("ANTILOGIN");
         antiLoginField.setAccessible(true);
-        Map<String, player_system.AntiLogin> antiLoginMap =
-                (Map<String, player_system.AntiLogin>) antiLoginField.get(null);
-        Map<String, player_system.AntiLogin> savedAntiLogin = new HashMap<>(antiLoginMap);
+        Class<?> entryCls = Class.forName("network.MySession$AntiLoginEntry");
+        java.lang.reflect.Constructor<?> entryCtor = entryCls.getDeclaredConstructor();
+        entryCtor.setAccessible(true);
+        Field entryAlField = entryCls.getDeclaredField("antiLogin");
+        entryAlField.setAccessible(true);
+        Field entryTsField = entryCls.getDeclaredField("lastAttemptMs");
+        entryTsField.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> antiLoginMap = (Map<String, Object>) antiLoginField.get(null);
+        Map<String, Object> savedAntiLogin = new HashMap<>(antiLoginMap);
         boolean savedLocal = Manager.LOCAL;
         try {
             Manager.LOCAL = true; // return cleanly right after eviction without DB/socket access
             antiLoginMap.clear();
+            long nowMs = System.currentTimeMillis();
             for (int i = 0; i < 4092; i++) {
-                antiLoginMap.put("10.0." + (i / 256) + "." + (i % 256), new player_system.AntiLogin());
+                Object ent = entryCtor.newInstance();
+                entryTsField.setLong(ent, nowMs - (i == 0 ? 15 * 60_000L : 1000L)); // i==0 expired (>10m TTL)
+                antiLoginMap.put("10.0." + (i / 256) + "." + (i % 256), ent);
             }
             for (int w = 1; w <= 4; w++) {
-                player_system.AntiLogin active = new player_system.AntiLogin();
+                Object ent = entryCtor.newInstance();
+                player_system.AntiLogin active = (player_system.AntiLogin) entryAlField.get(ent);
                 active.wrongLogin = (byte) w;
+                entryTsField.setLong(ent, nowMs);
                 assertTrue(active.canLogin(), "ANTILOGIN fixture wrongLogin=" + w + " has canLogin()==true");
-                antiLoginMap.put("10.1.0." + w, active);
+                antiLoginMap.put("10.1.0." + w, ent);
             }
-            player_system.AntiLogin blocked = new player_system.AntiLogin();
+            Object blockedEnt = entryCtor.newInstance();
+            player_system.AntiLogin blocked = (player_system.AntiLogin) entryAlField.get(blockedEnt);
             for (int k = 0; k < 5; k++) {
                 blocked.wrong();
             }
+            entryTsField.setLong(blockedEnt, nowMs);
             assertFalse(blocked.canLogin(), "ANTILOGIN fixture blocked has canLogin()==false");
-            antiLoginMap.put("10.2.0.1", blocked);
+            antiLoginMap.put("10.2.0.1", blockedEnt);
 
             MySession testSess = (MySession) getUnsafe().allocateInstance(MySession.class);
             setField(testSess, "ipAddress", "10.99.88.77");
@@ -3168,12 +3185,13 @@ public final class RunCoreSelfTests {
             for (int w = 1; w <= 4; w++) {
                 String k = "10.1.0." + w;
                 assertTrue(antiLoginMap.containsKey(k),
-                        "ANTILOGIN eviction keeps active wrongLogin=" + w + " (" + k + ")");
-                assertEq((byte) w, antiLoginMap.get(k).wrongLogin,
+                        "ANTILOGIN eviction keeps fresh wrongLogin=" + w + " (" + k + ")");
+                player_system.AntiLogin alVal = (player_system.AntiLogin) entryAlField.get(antiLoginMap.get(k));
+                assertEq((byte) w, alVal.wrongLogin,
                         "ANTILOGIN eviction preserves wrongLogin=" + w);
             }
-            assertTrue(antiLoginMap.containsKey("10.2.0.1"), "ANTILOGIN eviction keeps blocked entry");
-            assertFalse(antiLoginMap.containsKey("10.0.0.0"), "ANTILOGIN eviction removes idle wrongLogin==0 entry");
+            assertTrue(antiLoginMap.containsKey("10.2.0.1"), "ANTILOGIN eviction keeps fresh blocked entry");
+            assertFalse(antiLoginMap.containsKey("10.0.0.0"), "ANTILOGIN eviction removes expired TTL entry");
             assertTrue(antiLoginMap.containsKey("10.99.88.77"), "ANTILOGIN login inserts caller IP entry");
         } finally {
             Manager.LOCAL = savedLocal;
@@ -3515,12 +3533,12 @@ public final class RunCoreSelfTests {
         String cadGoldSrc = Files.readString(Path.of("src/minigame/ChonAiDay_Gold.java"), StandardCharsets.UTF_8);
         assertTrue(cadGemSrc.contains("Math.min(newGem, (long) Integer.MAX_VALUE)"),
                 "ChonAiDay_Gem caps gem payout to Integer.MAX_VALUE using long math");
-        assertTrue(cadGemSrc.contains("synchronized (pl.inventory)"),
-                "ChonAiDay_Gem synchronizes on pl.inventory during payout");
+        assertTrue(cadGemSrc.contains("synchronized (live.inventory)"),
+                "ChonAiDay_Gem synchronizes on live.inventory during payout");
         assertTrue(cadGoldSrc.contains("Math.min(newGold, Inventory.LIMIT_GOLD)"),
                 "ChonAiDay_Gold caps gold payout to Inventory.LIMIT_GOLD using long math");
-        assertTrue(cadGoldSrc.contains("synchronized (pl.inventory)"),
-                "ChonAiDay_Gold synchronizes on pl.inventory during payout");
+        assertTrue(cadGoldSrc.contains("synchronized (live.inventory)"),
+                "ChonAiDay_Gold synchronizes on live.inventory during payout");
         long gemOverflowCheck = (long) Integer.MAX_VALUE * 90L / 100L;
         assertTrue(gemOverflowCheck > 0L && gemOverflowCheck < Integer.MAX_VALUE,
                 "ChonAiDay long payout math avoids int overflow at Integer.MAX_VALUE");
@@ -4745,8 +4763,8 @@ public final class RunCoreSelfTests {
         String showListBody = bmSrc.substring(showListStart, showListEnd);
         assertTrue(showListBody.contains("List<Boss> bossesSnapshot = new ArrayList<>(this.bosses);"),
                 "BossManager.showListBoss snapshots new ArrayList<>(this.bosses)");
-        assertTrue(showListBody.contains("bossesSnapshot.size()") && showListBody.contains("bossesSnapshot.get(i)"),
-                "BossManager.showListBoss reads exclusively from bossesSnapshot");
+        assertTrue(showListBody.contains("eligibleBosses.size()") && showListBody.contains("for (Boss boss : eligibleBosses)"),
+                "BossManager.showListBoss iterates exclusively over filtered eligibleBosses snapshot");
         assertFalse(showListBody.contains("this.bosses.get("),
                 "BossManager.showListBoss never calls this.bosses.get(...) directly");
         int findCloneStart = bmSrc.indexOf("public Player findBossClone(Player player)");
@@ -5903,8 +5921,8 @@ public final class RunCoreSelfTests {
                 "SummonDragonNamek.summonNamec guards overlap with isShenronAppear");
         assertTrue(sdnSrc.contains("active && !Maintenance.isRunning"),
                 "SummonDragonNamek update loop checks !Maintenance.isRunning");
-        assertTrue(sdnSrc.contains("getCountEmptyBag(p) <= 0"),
-                "SummonDragonNamek checks getCountEmptyBag before granting items");
+        assertTrue(sdnSrc.contains("getCountEmptyBag(p) > 0"),
+                "SummonDragonNamek checks getCountEmptyBag before granting items (with inbox fallback)");
         assertTrue(sdnSrc.contains("ITEM_BOT_MI = 888"),
                 "SummonDragonNamek uses verified item 888 ('Bột mì')");
         assertFalse(sdnSrc.contains("(short) 2053"),
@@ -5975,7 +5993,9 @@ public final class RunCoreSelfTests {
 
         String psSrc = Files.readString(Path.of("src/services/PetService.java"), StandardCharsets.UTF_8);
         int petNullGuards = psSrc.split("player\\.pet != null", -1).length - 1;
-        assertTrue(petNullGuards >= 9, "PetService guards player.pet != null in async threads (" + petNullGuards + ")");
+        int petNullCheckGuards = psSrc.split("player\\.pet == null", -1).length - 1;
+        assertTrue(petNullGuards + petNullCheckGuards >= 9,
+                "PetService guards player.pet null safety (" + (petNullGuards + petNullCheckGuards) + ")");
 
         // --- 8. #1904 Giáp tập luyện cấp 6 SQL ---
         String sqlSrc = Files.readString(Path.of("scripts/enable_all_features_and_giap6_icon.sql"), StandardCharsets.UTF_8);

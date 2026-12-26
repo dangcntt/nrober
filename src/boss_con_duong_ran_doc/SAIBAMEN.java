@@ -6,7 +6,6 @@ import boss.BossData;
 import boss.BossID;
 import consts.BossStatus;
 import boss.Boss_Manager.SnakeWayManager;
-import utils.Functions;
 import consts.ConstPlayer;
 import static consts.BossType.PHOBANCDRD;
 import clan.Clan;
@@ -28,6 +27,7 @@ public class SAIBAMEN extends Boss {
 
     private Clan clan;
     private int idboss;
+    private long lastTimeAfkWait;
     private volatile Player bomAttacker;
 
     private static final int[][] FULL_GALICK = new int[][]{{Skill.GALICK, 1}, {Skill.GALICK, 2}, {Skill.GALICK, 3}, {Skill.GALICK, 4}, {Skill.GALICK, 5}, {Skill.GALICK, 6}, {Skill.GALICK, 7}};
@@ -75,9 +75,15 @@ public class SAIBAMEN extends Boss {
                 return;
             }
 
-            this.changeToTypePK();
-            Functions.sleep(1500);
-            this.changeStatus(BossStatus.ACTIVE);
+            if (this.lastTimeAfkWait == 0) {
+                this.changeToTypePK();
+                this.lastTimeAfkWait = System.currentTimeMillis();
+                return;
+            }
+            if (Util.canDoWithTime(this.lastTimeAfkWait, 1500)) {
+                this.lastTimeAfkWait = 0;
+                this.changeStatus(BossStatus.ACTIVE);
+            }
         } else if (9 - this.clan.ConDuongRanDoc.getNumBossAlive() == this.idboss) {
             this.changeStatus(BossStatus.ACTIVE);
         }
@@ -91,7 +97,7 @@ public class SAIBAMEN extends Boss {
 
     @Override
     public void die(Player plKill) {
-        if (plKill != null) {
+        if (plKill != null && !plKill.isBot) {
             reward(plKill);
         }
         this.changeStatus(BossStatus.DIE);
@@ -114,18 +120,19 @@ public class SAIBAMEN extends Boss {
                 this.chat("Xí hụt");
                 return 0;
             }
-            damage = this.nPoint.subDameInjureWithDeff(damage / 7);
-            if (!piercing && effectSkill.isShielding) {
+            damage = Math.max(0L, this.nPoint.subDameInjureWithDeff(damage / 7));
+            if (!piercing && effectSkill != null && effectSkill.isShielding) {
                 if (damage > nPoint.hpMax) {
                     EffectSkillService.gI().breakShield(this);
                 }
                 damage = damage / 4;
             }
+            damage = Math.max(0L, damage);
             this.nPoint.subHP(damage);
             if (isDie()) {
                 setBom(plAtt);
             }
-            return (int) damage;
+            return (int) Math.min((long) Integer.MAX_VALUE, damage);
         } else {
             return 0;
         }

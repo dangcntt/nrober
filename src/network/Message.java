@@ -19,6 +19,7 @@ public class Message implements IMessage {
     private DataOutputStream dos;
     private ByteArrayInputStream is;
     private DataInputStream dis;
+    private byte[] inData;
 
     public Message(int command) {
         this((byte) command);
@@ -32,6 +33,7 @@ public class Message implements IMessage {
 
     public Message(byte command, byte[] data) {
         this.command = command;
+        this.inData = data;
         this.is = new ByteArrayInputStream(data);
         this.dis = new DataInputStream(this.is);
     }
@@ -48,7 +50,10 @@ public class Message implements IMessage {
 
     @Override
     public byte[] getData() {
-        return this.os.toByteArray();
+        if (this.os != null) {
+            return this.os.toByteArray();
+        }
+        return this.inData != null ? this.inData.clone() : new byte[0];
     }
 
     @Override
@@ -77,6 +82,7 @@ public class Message implements IMessage {
         this.is = null;
         this.dos = null;
         this.os = null;
+        this.inData = null;
     }
 
     @Override

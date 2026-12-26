@@ -25,7 +25,7 @@ public class ChanXu extends The23rdMartialArtCongress {
     public void attack() {
         try {
             if (Util.canDoWithTime(timeJoinMap, 10000)) {
-                if (playerAtt.location != null && playerAtt != null && playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone)) {
+                if (playerAtt != null && playerAtt.location != null && playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone)) {
                     if (this.isDie()) {
                         return;
                     }

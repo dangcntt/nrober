@@ -441,7 +441,7 @@ public class CodexService {
                     Service.gI().sendThongBao(player, "Sổ Sưu Tập: Đã mở khóa [" + tpl.title + "] (+" + tpl.points + " điểm)!");
                 }
             }
-            if (anyUnlocked) {
+            if (anyUnlocked && server.Client.gI().getPlayer(pid) == player) {
                 loadPlayerCache(player);
                 dirtyPointPlayers.add(pid > 0 ? (long) pid : player.id);
             }
@@ -603,23 +603,28 @@ public class CodexService {
         final int accountId = player.session.userId;
         synchronized (lockForPlayer(player.id)) {
             String baseRef = "CODEX_MS_" + pid + "_" + def.requiredPoints;
-            boolean enqueuedAny = RewardInboxDAO.enqueueReward(
+            boolean okItem1 = RewardInboxDAO.enqueueReward(
                     accountId, pid, "EVENT", baseRef + "_1",
                     "Mốc Codex " + def.requiredPoints + " điểm",
                     def.item1Id, def.item1Qty, "[[30,1]]",
                     0L, def.gem, 0, 0, null
             );
+            boolean okItem2 = true;
             if (def.item2Id >= 0 && def.item2Qty > 0) {
-                RewardInboxDAO.enqueueReward(
+                okItem2 = RewardInboxDAO.enqueueReward(
                         accountId, pid, "EVENT", baseRef + "_2",
                         "Mốc Codex " + def.requiredPoints + " điểm (Bonus)",
                         def.item2Id, def.item2Qty, "[[30,1]]",
                         0L, 0, 0, 0, null
                 );
             }
-            if (!enqueuedAny) {
+            if (!okItem1 && !okItem2) {
                 Service.gI().sendThongBao(player, "Bạn đã nhận mốc " + def.requiredPoints + " điểm này rồi.");
                 return false;
+            }
+            if (!okItem1 || !okItem2) {
+                Logger.error("CodexService.claimMilestone CRITICAL: partial enqueue ref=" + baseRef
+                        + " item1=" + okItem1 + " item2=" + okItem2 + "\n");
             }
             if (def.auraId > 0) {
                 RadarService.gI().sendAura(player, def.auraId, 0);
@@ -642,26 +647,33 @@ public class CodexService {
             return false;
         }
         synchronized (lockForPlayer(player.id)) {
-            Card owned = null;
-            for (Card c : player.Cards) {
-                if (c != null && c.Id == cardId) {
-                    owned = c;
-                    break;
+            final Card owned;
+            final int oldAmount;
+            final int coinQty;
+            final int newAmount;
+            synchronized (player.Cards) {
+                Card found = null;
+                for (Card c : player.Cards) {
+                    if (c != null && c.Id == cardId) {
+                        found = c;
+                        break;
+                    }
                 }
+                if (found == null || found.Level < 3 || found.MaxAmount <= 0
+                        || found.Amount <= 1 || found.Amount <= found.MaxAmount) {
+                    return false;
+                }
+                owned = found;
+                oldAmount = owned.Amount;
+                int excess = oldAmount - owned.MaxAmount;
+                coinQty = clamp(excess, 1, 3);
+                newAmount = Math.max(1, Math.max(owned.MaxAmount, oldAmount - coinQty));
+                if (newAmount >= oldAmount) {
+                    return false;
+                }
+                // Giảm số lượng thẻ nguyên tử trước khi gửi thư để chặn dupe / infinite-mint
+                owned.Amount = (byte) Math.min(Byte.MAX_VALUE, newAmount);
             }
-            if (owned == null || owned.Level < 3 || owned.MaxAmount <= 0
-                    || owned.Amount <= 1 || owned.Amount <= owned.MaxAmount) {
-                return false;
-            }
-            int oldAmount = owned.Amount;
-            int excess = oldAmount - owned.MaxAmount;
-            int coinQty = clamp(excess, 1, 3);
-            int newAmount = Math.max(1, Math.max(owned.MaxAmount, oldAmount - coinQty));
-            if (newAmount >= oldAmount) {
-                return false;
-            }
-            // Giảm số lượng thẻ nguyên tử trước khi gửi thư để chặn dupe / infinite-mint
-            owned.Amount = (byte) Math.min(Byte.MAX_VALUE, newAmount);
             String refKey = "CODEX_RC_" + player.id + "_" + cardId + "_" + oldAmount + "_" + newAmount + "_" + System.nanoTime();
             boolean ok = RewardInboxDAO.enqueueReward(
                     player.session.userId, (int) player.id, "EVENT", refKey,
@@ -670,7 +682,9 @@ public class CodexService {
                     0L, 0, 0, 0, null
             );
             if (!ok) {
-                owned.Amount = (byte) Math.min(Byte.MAX_VALUE, oldAmount);
+                synchronized (player.Cards) {
+                    owned.Amount = (byte) Math.min(Byte.MAX_VALUE, oldAmount);
+                }
                 return false;
             }
             Service.gI().sendThongBao(player, "Thẻ Radar #" + cardId + " dư -> quy đổi " + coinQty + " Xu Codex!");

@@ -10,6 +10,8 @@ import interfaces.ISession;
 
 public class QueueHandler implements Runnable {
 
+    private static final int MAX_QUEUE_SIZE = 500;
+
     private volatile ISession session;
     private volatile BlockingDeque<Message> messages;
     @Setter
@@ -18,7 +20,7 @@ public class QueueHandler implements Runnable {
     public QueueHandler(@NonNull ISession session) {
         try {
             this.session = session;
-            this.messages = new LinkedBlockingDeque<>();
+            this.messages = new LinkedBlockingDeque<>(MAX_QUEUE_SIZE);
         } catch (Exception ignored) {
         }
     }
@@ -59,8 +61,12 @@ public class QueueHandler implements Runnable {
         try {
             ISession s = this.session;
             BlockingDeque<Message> q = this.messages;
-            if (s != null && q != null && msg != null && s.isConnected() && q.size() < 500) {
-                q.add(msg);
+            if (s != null && q != null && msg != null && s.isConnected()) {
+                if (!q.offer(msg)) {
+                    msg.cleanup();
+                }
+            } else if (msg != null) {
+                msg.cleanup();
             }
         } catch (Exception ignored) {
         }

@@ -63,9 +63,7 @@ public class Client implements Runnable {
         if (session != null) {
             players_userId.putIfAbsent(session.userId, player);
         }
-        if (!players.contains(player)) {
-            this.players.add(player);
-        }
+        ((CopyOnWriteArrayList<Player>) this.players).addIfAbsent(player);
         try {
             if (!player.isBot && !player.isPet && !player.isBoss) {
                 services.ComebackBoostService.gI().onPlayerLogin(player);
@@ -85,12 +83,24 @@ public class Client implements Runnable {
     }
 
     private void remove(MySession session) {
-        if (session.player != null) {
-            this.remove(session.player);
-            session.player.dispose();
+        if (session == null) {
+            return;
         }
-        if (session.joinedGame) {
-            session.joinedGame = false;
+        Player pl;
+        boolean shouldLogout;
+        synchronized (session) {
+            pl = session.player;
+            session.player = null;
+            shouldLogout = session.joinedGame;
+            if (shouldLogout) {
+                session.joinedGame = false;
+            }
+        }
+        if (pl != null) {
+            this.remove(pl);
+            pl.dispose();
+        }
+        if (shouldLogout) {
             try {
                 LocalManager.executeUpdate("update account set last_time_logout = ? where id = ?", new Timestamp(System.currentTimeMillis()), session.userId);
             } catch (Exception e) {
@@ -199,14 +209,10 @@ public class Client implements Runnable {
 
     private void update() {
         List<ISession> sessions = SessionManager.gI().getSessions();
-        for (int i = sessions.size() - 1; i >= 0; i--) {
-            if (i >= sessions.size()) {
-                continue;
-            }
-            ISession s = sessions.get(i);
+        for (ISession s : sessions) {
             MySession session = (MySession) s;
             if (session == null) {
-                sessions.remove(i);
+                sessions.remove(s);
                 continue;
             }
             if (session.timeWait > 0) {

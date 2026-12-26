@@ -29,7 +29,10 @@ public class PKCommeson extends PVP {
     @Override
     public void sendResult(Player plLose, TYPE_LOSE_PVP typeLose) {
         if (typeLose == TYPE_LOSE_PVP.RUNS_AWAY) {
-            Player pl = p1.isPl() ? p1 : p2;
+            Player pl = (p1 != null && p1.isPl()) ? p1 : p2;
+            if (pl == null) {
+                return;
+            }
             EffectSkillService.gI().removePKCommeson(pl);
             if (pl.equals(plLose)) {
                 Service.gI().sendThongBao(pl, "Bạn đã thất bại, ngày mai hãy thử sức tiếp");

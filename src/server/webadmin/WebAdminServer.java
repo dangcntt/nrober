@@ -44,7 +44,8 @@ public final class WebAdminServer {
     private String bridgeHost = "127.0.0.1";
     private int bridgePort = 18080;
     private static final String DEFAULT_BRIDGE_SECRET = "NROBEAR_LIVE_BRIDGE_2026_K9X7Q2M4";
-    private String bridgeSecret = DEFAULT_BRIDGE_SECRET;
+    private volatile String bridgeSecret = "";
+    private volatile String appEnv = "";
     private HttpServer bridgeServer;
 
     private volatile long loadedIconEpoch = 0L;
@@ -81,48 +82,74 @@ public final class WebAdminServer {
     }
 
     private void loadConfig() {
+        bridgeSecret = "";
+        String envApp = System.getenv("APP_ENV");
+        appEnv = envApp != null ? envApp.trim() : "";
+
         File cfgFile = new File("Config.properties");
-        if (!cfgFile.isFile()) {
-            return;
-        }
-        Properties p = new Properties();
-        try (FileInputStream fis = new FileInputStream(cfgFile)) {
-            p.load(fis);
-            if (p.getProperty("server.name") != null && !p.getProperty("server.name").trim().isEmpty()) {
-                serverName = p.getProperty("server.name").trim();
-            }
-            if (p.getProperty("server.port") != null && !p.getProperty("server.port").trim().isEmpty()) {
-                gamePort = Integer.parseInt(p.getProperty("server.port").trim());
-            }
-            if (p.getProperty("database.name") != null && !p.getProperty("database.name").trim().isEmpty()) {
-                dbName = p.getProperty("database.name").trim();
-            }
-            if (p.getProperty("webadmin.bridge.enable") != null) {
-                bridgeEnable = Boolean.parseBoolean(p.getProperty("webadmin.bridge.enable").trim());
-            }
-            if (p.getProperty("webadmin.bridge.host") != null && !p.getProperty("webadmin.bridge.host").trim().isEmpty()) {
-                bridgeHost = p.getProperty("webadmin.bridge.host").trim();
-            }
-            if (p.getProperty("webadmin.bridge.port") != null && !p.getProperty("webadmin.bridge.port").trim().isEmpty()) {
-                bridgePort = Integer.parseInt(p.getProperty("webadmin.bridge.port").trim());
-            }
-            String propSecret = p.getProperty("webadmin.bridge.secret");
-            if (propSecret == null || propSecret.trim().isEmpty()) {
-                propSecret = p.getProperty("JAVA_BRIDGE_SECRET");
-            }
-            if (propSecret != null && !propSecret.trim().isEmpty()) {
-                bridgeSecret = propSecret.trim();
-            } else {
-                String envSecret = System.getenv("JAVA_BRIDGE_SECRET");
-                if (envSecret != null && !envSecret.trim().isEmpty()) {
-                    bridgeSecret = envSecret.trim();
+        if (cfgFile.isFile()) {
+            Properties p = new Properties();
+            try (FileInputStream fis = new FileInputStream(cfgFile)) {
+                p.load(fis);
+                if (p.getProperty("server.name") != null && !p.getProperty("server.name").trim().isEmpty()) {
+                    serverName = p.getProperty("server.name").trim();
                 }
+                if (p.getProperty("server.port") != null && !p.getProperty("server.port").trim().isEmpty()) {
+                    gamePort = Integer.parseInt(p.getProperty("server.port").trim());
+                }
+                if (p.getProperty("database.name") != null && !p.getProperty("database.name").trim().isEmpty()) {
+                    dbName = p.getProperty("database.name").trim();
+                }
+                if (p.getProperty("webadmin.bridge.enable") != null) {
+                    bridgeEnable = Boolean.parseBoolean(p.getProperty("webadmin.bridge.enable").trim());
+                }
+                if (p.getProperty("webadmin.bridge.host") != null && !p.getProperty("webadmin.bridge.host").trim().isEmpty()) {
+                    bridgeHost = p.getProperty("webadmin.bridge.host").trim();
+                }
+                if (p.getProperty("webadmin.bridge.port") != null && !p.getProperty("webadmin.bridge.port").trim().isEmpty()) {
+                    bridgePort = Integer.parseInt(p.getProperty("webadmin.bridge.port").trim());
+                }
+                if (appEnv.isEmpty()) {
+                    String propEnv = p.getProperty("app.env");
+                    if (propEnv == null || propEnv.trim().isEmpty()) {
+                        propEnv = p.getProperty("APP_ENV");
+                    }
+                    if (propEnv != null && !propEnv.trim().isEmpty()) {
+                        appEnv = propEnv.trim();
+                    }
+                }
+                String propSecret = p.getProperty("webadmin.bridge.secret");
+                if (propSecret == null || propSecret.trim().isEmpty()) {
+                    propSecret = p.getProperty("JAVA_BRIDGE_SECRET");
+                }
+                if (propSecret != null && !propSecret.trim().isEmpty()) {
+                    bridgeSecret = propSecret.trim();
+                }
+            } catch (Exception ignored) {
             }
-        } catch (Exception ignored) {
         }
-        if (DEFAULT_BRIDGE_SECRET.equals(bridgeSecret)) {
-            Logger.warning("[WebAdminServer] Using default JAVA_BRIDGE_SECRET; set webadmin.bridge.secret in Config.properties or env JAVA_BRIDGE_SECRET when rotating.\n");
+        if (bridgeSecret == null || bridgeSecret.isEmpty()) {
+            String envSecret = System.getenv("JAVA_BRIDGE_SECRET");
+            if (envSecret != null && !envSecret.trim().isEmpty()) {
+                bridgeSecret = envSecret.trim();
+            }
         }
+        boolean isProd = isProdEnv();
+        if (bridgeSecret == null || bridgeSecret.isEmpty()) {
+            bridgeSecret = "";
+            Logger.error("[WebAdminServer] webadmin.bridge.secret / JAVA_BRIDGE_SECRET is missing or blank; bridge will NOT start (fail-closed).\n");
+        } else if (DEFAULT_BRIDGE_SECRET.equals(bridgeSecret)) {
+            if (isProd) {
+                bridgeSecret = "";
+                Logger.error("[WebAdminServer] Refusing default placeholder JAVA_BRIDGE_SECRET in prod (APP_ENV=" + appEnv + "); bridge will NOT start (fail-closed).\n");
+            } else {
+                Logger.warning("[WebAdminServer] Using default placeholder JAVA_BRIDGE_SECRET in non-prod environment; set a strong unique webadmin.bridge.secret or env JAVA_BRIDGE_SECRET (rejected when APP_ENV=prod).\n");
+            }
+        }
+    }
+
+    private boolean isProdEnv() {
+        return "prod".equalsIgnoreCase(appEnv) || "production".equalsIgnoreCase(appEnv);
     }
 
     /**
@@ -134,7 +161,16 @@ public final class WebAdminServer {
             return true;
         }
         loadConfig();
-        if (!bridgeEnable || bridgePort <= 0 || bridgeSecret == null || bridgeSecret.isEmpty()) {
+        String secret = bridgeSecret;
+        if (!bridgeEnable || bridgePort <= 0) {
+            return false;
+        }
+        if (secret == null || secret.trim().isEmpty()) {
+            Logger.error("[WebAdminBridge] Bridge disabled (fail-closed): missing/blank JAVA_BRIDGE_SECRET.\n");
+            return false;
+        }
+        if (isProdEnv() && DEFAULT_BRIDGE_SECRET.equals(secret)) {
+            Logger.error("[WebAdminBridge] Bridge disabled (fail-closed): default placeholder secret is forbidden when APP_ENV=prod.\n");
             return false;
         }
         try {

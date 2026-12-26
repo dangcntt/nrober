@@ -15,11 +15,11 @@ public final class Sender implements Runnable {
     private static final int MAX_QUEUE_SIZE = 512;
 
     @NonNull
-    private ISession session;
+    private volatile ISession session;
     @NonNull
-    private BlockingDeque<Message> messages;
-    private DataOutputStream dos;
-    private IMessageSendCollect sendCollect;
+    private volatile BlockingDeque<Message> messages;
+    private volatile DataOutputStream dos;
+    private volatile IMessageSendCollect sendCollect;
 
     public Sender(@NonNull ISession session, @NonNull Socket socket) {
         if (session == null) {

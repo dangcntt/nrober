@@ -1,5 +1,9 @@
 package minigame;
 
+import database.RewardInboxDAO;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -11,7 +15,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
 import player.Player;
 import server.Client;
+import server.DBConnecter;
 import services.Service;
+import utils.Logger;
 import utils.Util;
 
 /**
@@ -81,6 +87,10 @@ public class ConSoMayManGem implements Runnable {
 
     public void newData(Player player, int point) {
         if (player == null || player.inventory == null) {
+            return;
+        }
+        if (point < this.min || point > this.max) {
+            Service.gI().sendThongBao(player, "Vui lòng chọn số từ " + this.min + " đến " + this.max + ".");
             return;
         }
         String error = null;
@@ -260,6 +270,7 @@ public class ConSoMayManGem implements Runnable {
         Set<Integer> paidWinners = new HashSet<>();
         Map<Integer, String> finishMap = new HashMap<>();
         StringBuilder winnersBuilder = new StringBuilder();
+        long roundTag = System.currentTimeMillis();
 
         for (ConSoMayManData g : snapshot) {
             Player player = Client.gI().getPlayer(g.id);
@@ -274,6 +285,18 @@ public class ConSoMayManGem implements Runnable {
                     finishMap.put(g.id, "Chúc mừng " + player.name + " đã thắng " + this.rewardAmount + " ngọc với con số may mắn " + result);
                     winnersBuilder.append(player.name).append(",");
                 } else {
+                    int accountId = lookupAccountId(g.id);
+                    if (accountId > 0) {
+                        int safeGem = (int) Math.min(this.rewardAmount, (long) Integer.MAX_VALUE);
+                        String refKey = "CSMM_GEM:" + roundTag + ":" + g.id;
+                        if (!RewardInboxDAO.enqueueReward(accountId, g.id, "EVENT", refKey,
+                                "Thắng Con Số May Mắn Ngọc (#" + result + ")", -1, 0, null,
+                                0L, safeGem, 0, 0, null)) {
+                            Logger.error("CSMM Gem: failed to enqueue offline reward ref=" + refKey + "\n");
+                        }
+                    } else {
+                        Logger.error("CSMM Gem: missing accountId for offline player id=" + g.id + "\n");
+                    }
                     finishMap.put(g.id, "Chúc mừng người chơi ID: " + g.id + " đã thắng " + this.rewardAmount + " ngọc với con số may mắn " + result);
                     winnersBuilder.append("ID:").append(g.id).append(",");
                 }
@@ -303,6 +326,21 @@ public class ConSoMayManGem implements Runnable {
                 Service.gI().sendThongBao(player, msg);
             }
         }
+    }
+
+    private int lookupAccountId(int playerId) {
+        try (Connection con = DBConnecter.getConnectionServer();
+             PreparedStatement ps = con.prepareStatement("SELECT account_id FROM player WHERE id = ? LIMIT 1")) {
+            ps.setInt(1, playerId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt(1);
+                }
+            }
+        } catch (Exception e) {
+            Logger.error("ConSoMayManGem.lookupAccountId error: " + e.getMessage() + "\n");
+        }
+        return -1;
     }
 
 }

@@ -46,7 +46,9 @@ public class DarkKingFu extends Boss {
             if (this.shieldHitsLeft == 0) {
                 this.brokenUntil = now + 10_000L;
                 if (this.zone != null) {
-                    Service.gI().sendThongBaoFromAdmin(plAtt, "Khiên 3 Hành Tinh đã vỡ! Sát thương x2 trong 10 giây!");
+                    if (plAtt != null) {
+                        Service.gI().sendThongBaoFromAdmin(plAtt, "Khiên 3 Hành Tinh đã vỡ! Sát thương x2 trong 10 giây!");
+                    }
                     this.chat("Không thể nào! Khiên của ta vỡ rồi!");
                 }
             }

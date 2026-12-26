@@ -45,11 +45,16 @@ public class Shenron_Manager implements Runnable {
     public void update() {
         if (Util.canDoWithTime(lastUpdate, 1000)) {
             lastUpdate = System.currentTimeMillis();
-            List<Shenron_Event> listCopy = new ArrayList<>(list);
+            List<Shenron_Event> listCopy;
+            synchronized (list) {
+                listCopy = new ArrayList<>(list);
+            }
 
             for (Shenron_Event se : listCopy) {
                 try {
-                    se.update();
+                    if (se != null) {
+                        se.update();
+                    }
                 } catch (Exception e) {
                     e.printStackTrace();
                 }
@@ -59,11 +64,21 @@ public class Shenron_Manager implements Runnable {
     }
 
     public void add(Shenron_Event se) {
-        list.add(se);
+        if (se == null) {
+            return;
+        }
+        synchronized (list) {
+            list.add(se);
+        }
     }
 
     public void remove(Shenron_Event se) {
-        list.remove(se);
+        if (se == null) {
+            return;
+        }
+        synchronized (list) {
+            list.remove(se);
+        }
     }
 
 }

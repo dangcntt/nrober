@@ -16,12 +16,13 @@ public class MessageSendCollect implements IMessageSendCollect {
 
     @Override
     public Message readMessage(ISession session, DataInputStream dis) throws Exception {
+        final boolean useKey = session.sentKey();
         int size;
         byte cmd = dis.readByte();
-        if (session.sentKey()) {
+        if (useKey) {
             cmd = this.readKey(session, cmd);
         }
-        if (session.sentKey()) {
+        if (useKey) {
             byte b1 = dis.readByte();
             byte b2 = dis.readByte();
             size = (this.readKey(session, b1) & 0xFF) << 8 | this.readKey(session, b2) & 0xFF;
@@ -41,7 +42,7 @@ public class MessageSendCollect implements IMessageSendCollect {
                 throw new java.io.EOFException("Unexpected EOF while reading packet");
             }
         }
-        if (session.sentKey()) {
+        if (useKey) {
             for (int i = 0; i < data.length; ++i) {
                 data[i] = this.readKey(session, data[i]);
             }
@@ -70,8 +71,9 @@ public class MessageSendCollect implements IMessageSendCollect {
     @Override
     public void doSendMessage(ISession session, DataOutputStream dos, Message msg) throws Exception {
         try {
+            final boolean useKey = session.sentKey();
             byte[] data = msg.getData();
-            if (session.sentKey()) {
+            if (useKey) {
                 byte b = this.writeKey(session, msg.command);
                 dos.writeByte(b);
             } else {
@@ -86,7 +88,7 @@ public class MessageSendCollect implements IMessageSendCollect {
                     dos.writeByte(b3 - 128);
                     byte b4 = this.writeKey(session, (byte) (size >> 16));
                     dos.writeByte(b4 - 128);
-                } else if (session.sentKey()) {
+                } else if (useKey) {
                     byte byte1 = this.writeKey(session, (byte) (size >> 8));
                     dos.writeByte(byte1);
                     byte byte2 = this.writeKey(session, (byte) (size & 0xFF));
@@ -94,7 +96,7 @@ public class MessageSendCollect implements IMessageSendCollect {
                 } else {
                     dos.writeShort(size);
                 }
-                if (session.sentKey()) {
+                if (useKey) {
                     for (int i = 0; i < data.length; ++i) {
                         data[i] = this.writeKey(session, data[i]);
                     }

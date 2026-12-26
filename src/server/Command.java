@@ -222,6 +222,15 @@ public class Command {
 
                 int itemId = Integer.parseInt(split[1]);
                 int quantity = split.length >= 3 ? Integer.parseInt(split[2]) : 1;
+                if (quantity < 1 || quantity > 999) {
+                    Service.gI().sendThongBao(player, "Số lượng phải từ 1 đến 999!");
+                    return;
+                }
+                var tpl = ItemService.gI().getTemplate(itemId);
+                if (tpl == null) {
+                    Service.gI().sendThongBao(player, "Không tồn tại vật phẩm ID [" + itemId + "]!");
+                    return;
+                }
 
                 List<Item.ItemOption> customOptions = new ArrayList<>();
                 for (int i = 3; i < split.length; i++) {
@@ -247,7 +256,7 @@ public class Command {
                 }
 
                 InventoryService.gI().sendItemBags(player);
-                Service.gI().sendThongBao(player, "GET " + quantity + " x " + ItemService.gI().getTemplate(itemId).name + " [" + itemId + "] SUCCESS!");
+                Service.gI().sendThongBao(player, "GET " + quantity + " x " + tpl.name + " [" + itemId + "] SUCCESS!");
 
             } catch (Exception e) {
                 Service.gI().sendThongBao(player, "Lỗi cú pháp! Dùng: i <itemId> <số lượng> [optionId:value]");
@@ -318,26 +327,36 @@ public class Command {
                 case "sach tuyet ky" -> {
                     int typePet = player.pet.typePet;
                     if (typePet == 2 || typePet == 3 || typePet == 4 || typePet == 5) {
-                        for (int i = 0; i < player.inventory.itemsBag.size(); i++) {
-                            Item item = player.inventory.itemsBag.get(i);
-                            if (item != null && item.isNotNullItem() && item.template.type == 25) {
-                                if (player.pet.nPoint != null && player.pet.nPoint.power >= 1500000) {
-                                    Item old = InventoryService.gI().putItemBody(player.pet, item);
-                                    player.inventory.itemsBag.set(i, old);
-                                    InventoryService.gI().sendItemBags(player);
-                                    InventoryService.gI().sendItemBody(player);
-                                    Service.gI().Send_Caitrang(player.pet);
-                                    Service.gI().Send_Caitrang(player);
-                                    Service.gI().sendThongBao(player, "Đã dùng " + item.template.name + " cho đệ tử");
-                                } else {
-                                    Service.gI().sendThongBaoOK(player, "Đệ tử cần đạt 1tr5 sức mạnh để trang bị.");
+                        String equippedName = null;
+                        boolean powerTooLow = false;
+                        synchronized (player.inventory) {
+                            for (int i = 0; i < player.inventory.itemsBag.size(); i++) {
+                                Item item = player.inventory.itemsBag.get(i);
+                                if (item != null && item.isNotNullItem() && item.template != null && item.template.type == 25) {
+                                    if (player.pet.nPoint != null && player.pet.nPoint.power >= 1500000) {
+                                        equippedName = item.template.name;
+                                        Item old = InventoryService.gI().putItemBody(player.pet, item);
+                                        player.inventory.itemsBag.set(i, old);
+                                    } else {
+                                        powerTooLow = true;
+                                    }
+                                    break;
                                 }
-                                break;
                             }
+                        }
+                        if (equippedName != null) {
+                            InventoryService.gI().sendItemBags(player);
+                            InventoryService.gI().sendItemBody(player);
+                            Service.gI().Send_Caitrang(player.pet);
+                            Service.gI().Send_Caitrang(player);
+                            Service.gI().sendThongBao(player, "Đã dùng " + equippedName + " cho đệ tử");
+                        } else if (powerTooLow) {
+                            Service.gI().sendThongBaoOK(player, "Đệ tử cần đạt 1tr5 sức mạnh để trang bị.");
                         }
                     } else {
                         Service.gI().sendThongBaoOK(player, "Chỉ đệ tử (Goku vô cực, Kid Beerus, Jiren, Đệ Black Goku) mới có thể dùng sách tuyệt kỹ.");
                     }
+                    return true;
                 }
             }
         }

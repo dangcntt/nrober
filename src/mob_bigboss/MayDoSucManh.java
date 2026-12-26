@@ -37,6 +37,29 @@ public class MayDoSucManh extends BigBoss {
     }
 
     @Override
+    public void update() {
+        super.update();
+        if (!isDie()) {
+            ScheduledFuture<?> task = this.regenTask;
+            if (task == null || task.isDone() || task.isCancelled()) {
+                startHealthRegeneration();
+            }
+        }
+    }
+
+    @Override
+    public void hoiSinh() {
+        super.hoiSinh();
+        startHealthRegeneration();
+    }
+
+    @Override
+    public void hoiSinhMobPhoBan() {
+        super.hoiSinhMobPhoBan();
+        startHealthRegeneration();
+    }
+
+    @Override
     public void setDie() {
         super.setDie();
         cancelRegenTask();
@@ -65,14 +88,20 @@ public class MayDoSucManh extends BigBoss {
 
     @Override
     public void injured(Player plAtt, long damage, boolean dieWhenHpFull) {
-        if (isDie() || plAtt == null || damage <= 0) {
+        if (plAtt == null || damage <= 0 || this.point == null) {
             return;
         }
 
-        long hpBefore = this.point.hp;
-        super.injured(plAtt, damage, dieWhenHpFull);
-        long hpAfter = Math.max(this.point.hp, 0);
-        long realDamage = hpBefore - hpAfter;
+        long realDamage;
+        synchronized (this) {
+            if (isDie()) {
+                return;
+            }
+            long hpBefore = this.point.hp;
+            super.injured(plAtt, damage, dieWhenHpFull);
+            long hpAfter = Math.max(this.point.hp, 0);
+            realDamage = hpBefore - hpAfter;
+        }
 
         if (realDamage > 0) {
             updateMilestone(plAtt, realDamage);
@@ -116,13 +145,15 @@ public class MayDoSucManh extends BigBoss {
         Service.gI().updatePlayerTotalDamage(pl);
     }
 
-    private void startHealthRegeneration() {
+    private synchronized void startHealthRegeneration() {
         cancelRegenTask();
         this.regenTask = scheduler.scheduleAtFixedRate(() -> {
-            if (!isDie()) {
-                this.point.hp = this.point.maxHp;
-            } else {
-                cancelRegenTask();
+            synchronized (MayDoSucManh.this) {
+                if (!isDie() && this.point != null) {
+                    this.point.hp = this.point.maxHp;
+                } else {
+                    cancelRegenTask();
+                }
             }
         }, 0, 1, TimeUnit.SECONDS);
     }

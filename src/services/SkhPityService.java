@@ -190,11 +190,11 @@ public class SkhPityService {
      * Đổi 25 mảnh bảo hiểm (trong {@code skh_pity_tracker.shard_count}) lấy 1 Rương Chọn SKH Hủy Diệt (1910, khóa opt 30).
      */
     public boolean exchangeShardsForChest(Player player, String setGroup) {
-        if (!isEnabled()) {
-            Service.gI().sendThongBao(player, "Tính năng Bảo Hiểm SKH hiện chưa mở!");
+        if (player == null || player.inventory == null) {
             return false;
         }
-        if (player == null) {
+        if (!isEnabled()) {
+            Service.gI().sendThongBao(player, "Tính năng Bảo Hiểm SKH hiện chưa mở!");
             return false;
         }
         String group = safeGroup(setGroup);

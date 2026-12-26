@@ -128,12 +128,8 @@ public class Zone {
     }
 
     private void udMob() {
-        for (int i = this.mobs.size() - 1; i >= 0; i--) {
-            if (i >= this.mobs.size()) {
-                continue;
-            }
+        for (Mob mob : this.mobs) {
             try {
-                Mob mob = mobs.get(i);
                 if (mob != null) {
                     mob.update();
                 }
@@ -165,16 +161,13 @@ public class Zone {
             return;
         }
         try {
-            for (int i = this.items.size() - 1; i >= 0; i--) {
+            for (ItemMap item : this.items) {
                 try {
-                    if (i < this.items.size()) {
-                        ItemMap item = this.items.get(i);
-                        if (item != null && item.itemTemplate != null) {
-                            item.update();
-                        } else {
-                            items.remove(i);
-                            System.err.println("Remove item " + i);
-                        }
+                    if (item != null && item.itemTemplate != null) {
+                        item.update();
+                    } else if (item != null) {
+                        items.remove(item);
+                        System.err.println("Remove item " + item.itemMapId);
                     }
                 } catch (Exception e) {
                     Logger.logException(Zone.class, e, "Lỗi item");
@@ -255,12 +248,8 @@ public class Zone {
     }
 
     private void udPlayer() {
-        for (int i = this.notBosses.size() - 1; i >= 0; i--) {
-            if (i >= this.notBosses.size()) {
-                continue;
-            }
+        for (Player pl : this.notBosses) {
             try {
-                Player pl = this.notBosses.get(i);
                 if (pl != null && !pl.isPet && !pl.isBot && !pl.isNewPet) {
                     pl.update();
                 }
@@ -290,7 +279,7 @@ public class Zone {
 
     public ItemMap getItemMapByTempId(int tempId) {
         for (ItemMap item : this.items) {
-            if (item.itemTemplate.id == tempId) {
+            if (item != null && item.itemTemplate != null && item.itemTemplate.id == tempId) {
                 return item;
             }
         }
@@ -299,7 +288,13 @@ public class Zone {
 
     public List<ItemMap> getItemMapsForPlayer(Player player) {
         List<ItemMap> list = new ArrayList<>();
+        if (player == null) {
+            return list;
+        }
         for (ItemMap item : items) {
+            if (item == null || item.itemTemplate == null) {
+                continue;
+            }
             if (item.itemTemplate.id == 78) {
                 if (TaskService.gI().getIdTask(player) != ConstTask.TASK_3_1) {
                     continue;
@@ -328,8 +323,13 @@ public class Zone {
     }
 
     public Player getPlayerInMapOffline(Player player, long idPlayer) {
+        if (player == null) {
+            return null;
+        }
         for (Player pl : bosses) {
-            if (pl.id == idPlayer && pl instanceof TrainingBoss && ((TrainingBoss) pl).playerAtt.equals(player)) {
+            if (pl != null && pl.id == idPlayer && pl instanceof TrainingBoss
+                    && ((TrainingBoss) pl).playerAtt != null
+                    && ((TrainingBoss) pl).playerAtt.equals(player)) {
                 return pl;
             }
         }
@@ -337,6 +337,9 @@ public class Zone {
     }
 
     public void pickItem(Player player, int itemMapId) {
+        if (player == null || player.isDie() || player.zone != this) {
+            return;
+        }
         ItemMap itemMap = getItemMapByItemMapId(itemMapId);
         if (itemMap != null && !itemMap.isPickedUp) {
             synchronized (itemMap) {
@@ -348,6 +351,10 @@ public class Zone {
                         int playerId = Math.abs(itemMap.playerId > 100_000_000 ? 1_000_000_000 - (int) itemMap.playerId : (int) itemMap.playerId);
                         if (playerId == player.id || itemMap.playerId == player.id || itemMap.playerId == -1) {
                             Item item = ItemService.gI().createItemFromItemMap(itemMap);
+                            if (item == null || item.template == null) {
+                                Service.gI().sendThongBao(player, "Không thể thực hiện");
+                                return;
+                            }
 
                             if (item.template.id == 648) {
                                 if (!InventoryService.gI().findItemTatVoGiangSinh(player)) {
@@ -398,7 +405,7 @@ public class Zone {
                                     player.sendMessage(msg);
                                     Service.gI().sendToAntherMePickItem(player, itemMapId);
 
-                                    if (!(this.map.mapId >= 21 && this.map.mapId <= 23
+                                    if (this.map != null && !(this.map.mapId >= 21 && this.map.mapId <= 23
                                             && itemMap.itemTemplate != null && itemMap.itemTemplate.id == 74
                                             || this.map.mapId >= 42 && this.map.mapId <= 44
                                             && itemMap.itemTemplate != null && itemMap.itemTemplate.id == 78)) {
@@ -415,8 +422,8 @@ public class Zone {
                                 if (!ItemMapService.gI().isBlackBall(item.template.id) && !ItemMapService.gI().isNamecBall(item.template.id) && !ItemMapService.gI().isNamecBallStone(item.template.id)) {
                                     String text = "Hành trang không còn chỗ trống, không thể nhặt thêm";
                                     Service.gI().sendThongBao(player, text);
-                                    return;
                                 }
+                                return;
                             }
                         } else {
                             Service.gI().sendThongBao(player, "Không thể nhặt vật phẩm của người khác");
@@ -462,7 +469,7 @@ public class Zone {
 
     public void load_Me_To_Another(Player player) {
         try {
-            if (player.zone != null) {
+            if (player != null && player.zone != null && this.map != null) {
                 if (this.map.mapId == 164) {
                     return;
                 }
@@ -470,17 +477,18 @@ public class Zone {
                 if (MapService.gI().isMapOffline(this.map.mapId)) {
                     // Load boss
                     if (player instanceof TrainingBoss || player instanceof NonInteractiveNPC) {
-                        for (int i = players.size() - 1; i >= 0; i--) {
-                            Player pl = players.get(i);
-                            if (!player.equals(pl) && (player instanceof NonInteractiveNPC || ((TrainingBoss) player).playerAtt.equals(pl))) {
+                        for (Player pl : players) {
+                            if (pl != null && !player.equals(pl)
+                                    && (player instanceof NonInteractiveNPC
+                                    || (((TrainingBoss) player).playerAtt != null
+                                    && ((TrainingBoss) player).playerAtt.equals(pl)))) {
                                 infoPlayer(pl, player);
                             }
                         }
                     }
                 } else {
-                    for (int i = players.size() - 1; i >= 0; i--) {
-                        Player pl = players.get(i);
-                        if (!player.equals(pl)) {
+                    for (Player pl : players) {
+                        if (pl != null && !player.equals(pl)) {
                             infoPlayer(pl, player);
                         }
                     }
@@ -493,22 +501,22 @@ public class Zone {
 
     public void load_Another_To_Me(Player player) {
         try {
-            if (this.map.mapId == 164) {
+            if (player == null || this.map == null || this.map.mapId == 164) {
                 return;
             }
 
             if (MapService.gI().isMapOffline(this.map.mapId)) {
                 // Load boss
-                for (int i = this.humanoids.size() - 1; i >= 0; i--) {
-                    Player pl = this.humanoids.get(i);
+                for (Player pl : this.humanoids) {
                     if (pl != null && (pl instanceof NonInteractiveNPC
-                            || pl instanceof TrainingBoss && ((TrainingBoss) pl).playerAtt.equals(player))) {
+                            || (pl instanceof TrainingBoss
+                            && ((TrainingBoss) pl).playerAtt != null
+                            && ((TrainingBoss) pl).playerAtt.equals(player)))) {
                         infoPlayer(player, pl);
                     }
                 }
             } else {
-                for (int i = this.humanoids.size() - 1; i >= 0; i--) {
-                    Player pl = this.humanoids.get(i);
+                for (Player pl : this.humanoids) {
                     if (pl != null && !player.equals(pl)) {
                         infoPlayer(player, pl);
                     }
@@ -774,8 +782,16 @@ public class Zone {
     }
 
     public MaBuHold getMaBuHold() {
-        for (MaBuHold hold : MapService.gI().getMapById(128).zones.get(this.zoneId).maBuHolds) {
-            if (hold.player == null) {
+        Map map128 = MapService.gI().getMapById(128);
+        if (map128 == null || map128.zones == null || this.zoneId < 0 || this.zoneId >= map128.zones.size()) {
+            return null;
+        }
+        Zone targetZone = map128.zones.get(this.zoneId);
+        if (targetZone == null || targetZone.maBuHolds == null) {
+            return null;
+        }
+        for (MaBuHold hold : targetZone.maBuHolds) {
+            if (hold != null && hold.player == null) {
                 return hold;
             }
         }
@@ -783,31 +799,45 @@ public class Zone {
     }
 
     public void setMaBuHold(int slot, int zoneId, Player player) {
-        MapService.gI().getMapById(128).zones.get(zoneId).maBuHolds.set(slot, new MaBuHold(slot, player));
+        Map map128 = MapService.gI().getMapById(128);
+        if (map128 == null || map128.zones == null || zoneId < 0 || zoneId >= map128.zones.size()) {
+            return;
+        }
+        Zone targetZone = map128.zones.get(zoneId);
+        if (targetZone == null || targetZone.maBuHolds == null || slot < 0 || slot >= targetZone.maBuHolds.size()) {
+            return;
+        }
+        targetZone.maBuHolds.set(slot, new MaBuHold(slot, player));
     }
 
     public boolean isKhongCoTrongTaiTrongKhu() {
         boolean kovao = true;
         for (Player pl : players) {
+            if (pl == null) {
+                continue;
+            }
             if (!pl.isPl()) {
                 kovao = false;
                 break;
             }
-            if ((pl.zone.map.mapId >= 21
-                    && pl.zone.map.mapId <= 23)
-                    || pl.zone.map.mapId == 170
-                    || pl.zone.map.mapId == 153
-                    || pl.zone.map.mapId == 52
-                    || pl.zone.map.mapId == 113
-                    || pl.zone.map.mapId == 129
-                    || MapService.gI().isMapDoanhTrai(pl.zone.map.mapId)
-                    || MapService.gI().isMapBlackBallWar(pl.zone.map.mapId)
-                    || MapService.gI().isMapBanDoKhoBau(pl.zone.map.mapId)
-                    || MapService.gI().isMapPhoBan(pl.zone.map.mapId)
-                    || MapService.gI().isMapMaBu(pl.zone.map.mapId)
-                    || MapService.gI().isMapKhiGasHuyDiet(pl.zone.map.mapId)
-                    || MapService.gI().isMapConDuongRanDoc(pl.zone.map.mapId)
-                    || MapService.gI().isMapOffline(pl.zone.map.mapId)) {
+            if (pl.zone == null || pl.zone.map == null) {
+                continue;
+            }
+            int mapId = pl.zone.map.mapId;
+            if ((mapId >= 21 && mapId <= 23)
+                    || mapId == 170
+                    || mapId == 153
+                    || mapId == 52
+                    || mapId == 113
+                    || mapId == 129
+                    || MapService.gI().isMapDoanhTrai(mapId)
+                    || MapService.gI().isMapBlackBallWar(mapId)
+                    || MapService.gI().isMapBanDoKhoBau(mapId)
+                    || MapService.gI().isMapPhoBan(mapId)
+                    || MapService.gI().isMapMaBu(mapId)
+                    || MapService.gI().isMapKhiGasHuyDiet(mapId)
+                    || MapService.gI().isMapConDuongRanDoc(mapId)
+                    || MapService.gI().isMapOffline(mapId)) {
                 kovao = false;
             }
         }
@@ -815,11 +845,14 @@ public class Zone {
     }
 
     public Player findNearestPlayer(Pet pet) {
+        if (pet == null || pet.location == null) {
+            return null;
+        }
         Player closest = null;
         int minDistance = Integer.MAX_VALUE;
 
         for (Player p : this.players) {
-            if (p != null && !p.isDie() && !p.equals(pet.master)) {
+            if (p != null && p.location != null && !p.isDie() && !p.equals(pet.master)) {
                 int distance = Math.abs(p.location.x - pet.location.x);
                 if (distance < minDistance) {
                     minDistance = distance;
@@ -832,11 +865,14 @@ public class Zone {
     }
 
     public Mob findNearestMob(Pet pet) {
+        if (pet == null || pet.location == null) {
+            return null;
+        }
         Mob closest = null;
         int minDistance = Integer.MAX_VALUE;
 
         for (Mob m : this.mobs) {
-            if (m != null && !m.isDie()) {
+            if (m != null && m.location != null && !m.isDie()) {
                 int distance = Math.abs(m.location.x - pet.location.x);
                 if (distance < minDistance) {
                     minDistance = distance;

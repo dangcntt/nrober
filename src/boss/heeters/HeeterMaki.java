@@ -51,6 +51,8 @@ public class HeeterMaki extends Boss {
     @Override
     public void doneChatE() {
         if (this.parentBoss == null || this.parentBoss.bossAppearTogether == null
+                || this.parentBoss.currentLevel < 0
+                || this.parentBoss.currentLevel >= this.parentBoss.bossAppearTogether.length
                 || this.parentBoss.bossAppearTogether[this.parentBoss.currentLevel] == null) {
             return;
         }

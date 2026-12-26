@@ -311,28 +311,53 @@ public class ComebackBoostService {
 
         Integer pid = (player.id > 0L && player.id <= Integer.MAX_VALUE) ? (int) player.id : null;
         String baseRef = "CB_MISS_" + accountId + "_" + (state.expiresAtMs / 1000L);
-        RewardInboxDAO.enqueueReward(
+        boolean okSkh = RewardInboxDAO.enqueueReward(
                 accountId, pid, "EVENT", baseRef + "_SKH",
                 "Quà Nhiệm Vụ Trở Về",
                 ITEM_SHARD_BH_SKH, 1, "[[30,1]]",
                 0L, 100, 0, 0, null
         );
+        boolean okChest = true;
+        boolean okBt4 = true;
         if (state.buffTier == 2) {
-            RewardInboxDAO.enqueueReward(
+            okChest = RewardInboxDAO.enqueueReward(
                     accountId, pid, "EVENT", baseRef + "_T2_CHEST",
                     "Quà Trở Về Tier 2 — Rương Bạc",
                     ITEM_CHEST_SILVER, 1, "[[30,1]]",
                     0L, 0, 0, 0, null
             );
-            RewardInboxDAO.enqueueReward(
+            okBt4 = RewardInboxDAO.enqueueReward(
                     accountId, pid, "EVENT", baseRef + "_T2_BT4",
                     "Quà Trở Về Tier 2 — Mảnh BH BT4",
                     ITEM_SHARD_BH_BT4, 1, "[[30,1]]",
                     0L, 0, 0, 0, null
             );
         }
+        if (!okSkh && !okChest && !okBt4) {
+            revertMissionClaimed(accountId);
+            state.missionMask &= ~MISSION_ALL_CLAIMED;
+            Logger.error("ComebackBoostService.claimMissionBundle CRITICAL: all enqueues failed ref=" + baseRef + "\n");
+            Service.gI().sendThongBao(player, "Lỗi gửi quà vào Hộp Thư, vui lòng thử lại sau!");
+            return false;
+        }
+        if (!okSkh || !okChest || !okBt4) {
+            Logger.error("ComebackBoostService.claimMissionBundle CRITICAL: partial enqueue ref=" + baseRef
+                    + " skh=" + okSkh + " chest=" + okChest + " bt4=" + okBt4 + "\n");
+        }
         Service.gI().sendThongBao(player, "Đã gửi phần thưởng Nhiệm Vụ Trở Về vào Hộp Thư!");
         return true;
+    }
+
+    private void revertMissionClaimed(int accountId) {
+        final String sql = "UPDATE player_comeback_state SET mission_mask = mission_mask & ~? WHERE account_id = ?";
+        try (Connection con = DBConnecter.getConnectionServer();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, MISSION_ALL_CLAIMED);
+            ps.setInt(2, accountId);
+            ps.executeUpdate();
+        } catch (Exception e) {
+            Logger.error("ComebackBoostService.revertMissionClaimed error: " + e.getMessage() + "\n");
+        }
     }
 
     public void evictCache(int accountId) {

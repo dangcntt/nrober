@@ -57,6 +57,9 @@ public class CADICH extends Boss {
 
     @Override
     public void reward(Player plKill) {
+        if (plKill == null || this.zone == null || this.zone.map == null) {
+            return;
+        }
         if (Util.isTrue(50, 100)) {
             ItemMap it = new ItemMap(this.zone, 459, 1, this.location.x, this.zone.map.yPhysicInTop(this.location.x,
                     this.location.y - 24), plKill.id);
@@ -89,7 +92,7 @@ public class CADICH extends Boss {
 
     @Override
     public void die(Player plKill) {
-        if (plKill != null) {
+        if (plKill != null && !plKill.isBot) {
             reward(plKill);
         }
         this.changeStatus(BossStatus.DIE);
@@ -112,7 +115,7 @@ public class CADICH extends Boss {
 
     @Override
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
-        if (!this.isDie()) {
+        if (!this.isDie() && this.nPoint != null) {
             if (!piercing && Util.isTrue(this.nPoint.tlNeDon, 1000)) {
                 this.chat("Xí hụt");
                 return 0;
@@ -120,20 +123,26 @@ public class CADICH extends Boss {
             if (gongBienKhi) {
                 return 0;
             }
-            if (!piercing && effectSkill.isShielding) {
+            if (!piercing && effectSkill != null && effectSkill.isShielding) {
                 if (damage > nPoint.hpMax) {
                     EffectSkillService.gI().breakShield(this);
                 }
                 damage = damage / 4;
             }
+            damage = Math.max(0L, damage);
             if (damage >= this.nPoint.hp) {
-                this.effectSkill.removeSkillEffectWhenDie();
+                long lethalDamage = Math.max(0L, this.nPoint.hp);
+                this.nPoint.setHp(0);
+                this.setDie(plAtt);
+                if (this.effectSkill != null) {
+                    this.effectSkill.removeSkillEffectWhenDie();
+                }
                 this.changeToTypeNonPK();
                 die(plAtt);
-                return 0;
+                return (int) Math.min((long) Integer.MAX_VALUE, lethalDamage);
             }
             this.nPoint.subHP(damage);
-            return (int) damage;
+            return (int) Math.min((long) Integer.MAX_VALUE, damage);
         } else {
             return 0;
         }

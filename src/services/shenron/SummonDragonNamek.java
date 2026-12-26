@@ -3,14 +3,19 @@ package services.shenron;
 import services.shenron.SummonDragon;
 import network.Message;
 import consts.ConstNpc;
+import database.RewardInboxDAO;
 import database.beardev;
 import database.PlayerDAO;
 import item.Item;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.List;
 import map.Zone;
 import player.Player;
 import server.Client;
+import server.DBConnecter;
 import server.Maintenance;
 import services.InventoryService;
 import services.ItemService;
@@ -119,11 +124,14 @@ public class SummonDragonNamek {
     }
 
     private void activeShenron(Player pl, boolean appear, byte type) {
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(-83);
             msg.writer().writeByte(appear ? 0 : (byte) 1);
             if (appear) {
+                if (pl == null || pl.zone == null) {
+                    return;
+                }
                 msg.writer().writeShort(pl.zone.map.mapId);
                 msg.writer().writeShort(pl.zone.map.bgId);
                 msg.writer().writeByte(pl.zone.zoneId);
@@ -137,10 +145,17 @@ public class SummonDragonNamek {
             Service.gI().sendMessAllPlayer(msg);
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     private void sendNotifyShenronNamekAppear() {
+        if (playerSummonShenron == null || playerSummonShenron.zone == null) {
+            return;
+        }
         Message msg = null;
         try {
             msg = new Message(-25);
@@ -156,26 +171,78 @@ public class SummonDragonNamek {
         }
     }
 
-    private void grantItemToPlayer(Player p, Item it, boolean online) {
-        if (p == null || it == null) {
+    private String serializeItemOptions(Item it) {
+        if (it == null || it.itemOptions == null || it.itemOptions.isEmpty()) {
+            return null;
+        }
+        com.google.gson.JsonArray arr = new com.google.gson.JsonArray();
+        for (Item.ItemOption opt : it.itemOptions) {
+            if (opt != null && opt.optionTemplate != null) {
+                com.google.gson.JsonArray pair = new com.google.gson.JsonArray();
+                pair.add(opt.optionTemplate.id);
+                pair.add(opt.param);
+                arr.add(pair);
+            }
+        }
+        return arr.size() > 0 ? arr.toString() : null;
+    }
+
+    private int lookupAccountId(int playerId) {
+        try (Connection con = DBConnecter.getConnectionServer();
+             PreparedStatement ps = con.prepareStatement("SELECT account_id FROM player WHERE id = ? LIMIT 1")) {
+            ps.setInt(1, playerId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt(1);
+                }
+            }
+        } catch (Exception e) {
+            Logger.error("SummonDragonNamek.lookupAccountId error: " + e.getMessage() + "\n");
+        }
+        return -1;
+    }
+
+    private void enqueueNamekFallback(int playerId, Player p, Item it, String refTag, String reason) {
+        if (it == null || it.template == null) {
             return;
         }
-        if (InventoryService.gI().getCountEmptyBag(p) <= 0) {
-            if (online) {
-                Service.gI().sendThongBao(p, "Hành trang đã đầy, không thể nhận quà từ rồng thần Namek");
+        int accountId = (p != null && p.session != null && p.session.userId > 0)
+                ? p.session.userId
+                : lookupAccountId(playerId);
+        if (accountId <= 0) {
+            Logger.log("SummonDragonNamek: failed to resolve accountId for player " + playerId + " (" + reason + ")\n");
+            return;
+        }
+        String optsJson = serializeItemOptions(it);
+        String refKey = "NAMEK:" + refTag + ":" + playerId;
+        boolean ok = RewardInboxDAO.enqueueReward(accountId, playerId, "EVENT", refKey,
+                "Quà Rồng Thần Namek", it.template.id, it.quantity, optsJson,
+                0L, 0, 0, 0, null);
+        if (!ok) {
+            Logger.log("SummonDragonNamek: failed to enqueue item " + it.template.id
+                    + " to player " + playerId + " (" + reason + ")\n");
+        }
+    }
+
+    private void grantItemToPlayer(int playerId, Player p, Item it, boolean online, String refTag) {
+        if (it == null) {
+            return;
+        }
+        if (online && p != null && p.inventory != null) {
+            boolean added;
+            synchronized (p.inventory) {
+                added = InventoryService.gI().getCountEmptyBag(p) > 0
+                        && InventoryService.gI().addItemBag(p, it);
+            }
+            if (added) {
+                InventoryService.gI().sendItemBags(p);
             } else {
-                Logger.log("SummonDragonNamek: skip granting item "
-                        + (it.template != null ? it.template.id : -1)
-                        + " to offline player " + p.id + " (bag full)\n");
+                enqueueNamekFallback(playerId, p, it, refTag, "bag_full");
+                Service.gI().sendThongBao(p, "Hành trang đã đầy, quà Rồng Thần Namek đã được gửi vào Hộp Thư!");
             }
             return;
         }
-        InventoryService.gI().addItemBag(p, it);
-        if (online) {
-            InventoryService.gI().sendItemBags(p);
-        } else {
-            PlayerDAO.updatePlayer(p);
-        }
+        enqueueNamekFallback(playerId, p, it, refTag, "offline");
     }
 
     public void confirmWish() {
@@ -202,6 +269,7 @@ public class SummonDragonNamek {
             }
             this.isShenronAppear = false;
         }
+        final String refTag = String.valueOf(System.currentTimeMillis());
         switch (menu) {
             case ConstNpc.SHOW_SHENRON_NAMEK_CONFIRM:
                 try {
@@ -210,49 +278,34 @@ public class SummonDragonNamek {
                             if (memberIds != null) {
                                 for (int memberId : memberIds) {
                                     Player p = Client.gI().getPlayer(memberId);
-                                    if (p != null) {
-                                        Item it = ItemService.gI().createNewItem((short) 16);
-                                        it.quantity = Util.nextInt(1, 20);
-                                        grantItemToPlayer(p, it, true);
-                                    } else {
-                                        Player off = beardev.loadById(memberId);
-                                        if (off != null) {
-                                            Item it = ItemService.gI().createNewItem((short) 16);
-                                            it.quantity = Util.nextInt(1, 20);
-                                            grantItemToPlayer(off, it, false);
-                                        }
-                                    }
+                                    Item it = ItemService.gI().createNewItem((short) 16);
+                                    it.quantity = Util.nextInt(1, 20);
+                                    grantItemToPlayer(memberId, p, it, p != null, refTag);
                                 }
                             } else {
                                 Item it = ItemService.gI().createNewItem((short) 16);
                                 it.quantity = Util.nextInt(1, 20);
-                                grantItemToPlayer(summoner, it, true);
+                                grantItemToPlayer((int) summoner.id, summoner, it, true, refTag);
                             }
                             break;
                         case 1:
                             if (memberIds != null) {
                                 for (int memberId : memberIds) {
                                     Player p = Client.gI().getPlayer(memberId);
-                                    boolean online = p != null;
-                                    if (!online) {
-                                        p = beardev.loadById(memberId);
+                                    byte[] option = {77, 80, 81, 103, 50, 94, 5};
+                                    byte[] option_v2 = {14, 16, 17, 19, 27, 28, 5, 47, 87}; //77 %hp // 80 //81 //103 //50 //94 //5 % sdcm
+                                    byte optionid = option[Util.nextInt(0, 6)];
+                                    byte param = (byte) Util.nextInt(5, 10);
+                                    Item it = ItemService.gI().createNewItem((short) 942);
+                                    it.itemOptions.clear();
+                                    it.itemOptions.add(new Item.ItemOption(optionid, param));
+                                    if (Util.isTrue(20, 100)) {
+                                        byte optionid_v2 = option_v2[Util.nextInt(option_v2.length)];
+                                        it.itemOptions.add(new Item.ItemOption(optionid_v2, param));
                                     }
-                                    if (p != null) {
-                                        byte[] option = {77, 80, 81, 103, 50, 94, 5};
-                                        byte[] option_v2 = {14, 16, 17, 19, 27, 28, 5, 47, 87}; //77 %hp // 80 //81 //103 //50 //94 //5 % sdcm
-                                        byte optionid = option[Util.nextInt(0, 6)];
-                                        byte param = (byte) Util.nextInt(5, 10);
-                                        Item it = ItemService.gI().createNewItem((short) 942);
-                                        it.itemOptions.clear();
-                                        it.itemOptions.add(new Item.ItemOption(optionid, param));
-                                        if (Util.isTrue(20, 100)) {
-                                            byte optionid_v2 = option_v2[Util.nextInt(option_v2.length)];
-                                            it.itemOptions.add(new Item.ItemOption(optionid_v2, param));
-                                        }
-                                        it.itemOptions.add(new Item.ItemOption(30, 0));
-                                        it.quantity = 1;
-                                        grantItemToPlayer(p, it, online);
-                                    }
+                                    it.itemOptions.add(new Item.ItemOption(30, 0));
+                                    it.quantity = 1;
+                                    grantItemToPlayer(memberId, p, it, p != null, refTag);
                                 }
                             } else {
                                 byte[] option = {77, 80, 81, 103, 50, 94, 5};
@@ -268,30 +321,21 @@ public class SummonDragonNamek {
                                 }
                                 it.itemOptions.add(new Item.ItemOption(30, 0));
                                 it.quantity = 1;
-                                grantItemToPlayer(summoner, it, true);
+                                grantItemToPlayer((int) summoner.id, summoner, it, true, refTag);
                             }
                             break;
                         case 2:
                             if (memberIds != null) {
                                 for (int memberId : memberIds) {
                                     Player p = Client.gI().getPlayer(memberId);
-                                    if (p != null) {
-                                        Item it = ItemService.gI().createNewItem(ITEM_BOT_MI);
-                                        it.quantity = 99;
-                                        grantItemToPlayer(p, it, true);
-                                    } else {
-                                        Player off = beardev.loadById(memberId);
-                                        if (off != null) {
-                                            Item it = ItemService.gI().createNewItem(ITEM_BOT_MI);
-                                            it.quantity = 99;
-                                            grantItemToPlayer(off, it, false);
-                                        }
-                                    }
+                                    Item it = ItemService.gI().createNewItem(ITEM_BOT_MI);
+                                    it.quantity = 99;
+                                    grantItemToPlayer(memberId, p, it, p != null, refTag);
                                 }
                             } else {
                                 Item it = ItemService.gI().createNewItem(ITEM_BOT_MI);
                                 it.quantity = 99;
-                                grantItemToPlayer(summoner, it, true);
+                                grantItemToPlayer((int) summoner.id, summoner, it, true, refTag);
                             }
                             break;
                         default:
@@ -305,7 +349,10 @@ public class SummonDragonNamek {
         shenronLeave(summoner, WISHED);
     }
 
-    public void showConfirmShenron(Player pl, int menu, byte select) {
+    public synchronized void showConfirmShenron(Player pl, int menu, byte select) {
+        if (!isShenronAppear || pl == null || pl != this.playerSummonShenron) {
+            return;
+        }
         this.menuShenron = menu;
         this.select = select;
         String wish = null;
@@ -323,6 +370,10 @@ public class SummonDragonNamek {
                         break;
                 }
                 break;
+        }
+        if (wish == null) {
+            sendBlackGokuhesNamec(pl);
+            return;
         }
         NpcService.gI().createMenuRongThieng(pl, ConstNpc.SHENRON_NAMEK_CONFIRM, "Ngươi có chắc muốn ước?", wish, "Từ chối");
     }

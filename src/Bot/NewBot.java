@@ -139,10 +139,12 @@ public class NewBot {
                 shopBotCopy.bot = b;
             }
 
-            b.leakSkill();
-            b.joinMap();
-
-            BotManager.gI().bot.add(b);
+            if (type != 3) {
+                b.leakSkill();
+            }
+            if (b.joinMap()) {
+                BotManager.gI().bot.add(b);
+            }
         }
     }
 

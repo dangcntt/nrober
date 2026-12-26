@@ -5,18 +5,21 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import clan.Clan;
 import clan.ClanMember;
 import mob.Mob;
 import network.Message;
 import player.Player;
+import server.Client;
 import services.Service;
 import utils.Util;
 
 public class GauTuongCuop extends Mob {
 
     private long lastAttackTime;
-    private final Map<Player, Long> damageMap = new ConcurrentHashMap<>();
+    private final Map<Long, Long> damageMap = new ConcurrentHashMap<>();
+    private final AtomicBoolean rewarded = new AtomicBoolean(false);
 
     public GauTuongCuop(Mob mob) {
         super(mob);
@@ -28,14 +31,39 @@ public class GauTuongCuop extends Mob {
     @Override
     public void update() {
         if (!this.isDie()) {
+            if (rewarded.get()) {
+                rewarded.set(false);
+            }
             this.attack();
         }
     }
 
     @Override
+    public void hoiSinh() {
+        super.hoiSinh();
+        this.rewarded.set(false);
+        this.damageMap.clear();
+    }
+
+    @Override
+    public void hoiSinhMobPhoBan() {
+        super.hoiSinhMobPhoBan();
+        this.rewarded.set(false);
+        this.damageMap.clear();
+    }
+
+    @Override
     public void attack() {
+        if (this.zone == null || this.effectSkill == null || this.location == null) {
+            return;
+        }
         if (!isDie() && !effectSkill.isHaveEffectSkill() && Util.canDoWithTime(lastAttackTime, 300)) {
-            List<Player> playersInZone = new ArrayList<>(this.zone.getNotBosses());
+            List<Player> playersInZone = new ArrayList<>();
+            for (Player p : this.zone.getNotBosses()) {
+                if (p != null && p.location != null && !p.isDie()) {
+                    playersInZone.add(p);
+                }
+            }
             if (playersInZone.isEmpty()) {
                 return;
             }
@@ -98,28 +126,37 @@ public class GauTuongCuop extends Mob {
     public void injured(Player plAtt, long damage, boolean dieWhenHpFull) {
         damage = Math.max((long) (damage * 0.05), 1);
 
-        if (plAtt != null) {
-            damageMap.merge(plAtt, damage, Long::sum);
+        synchronized (this) {
+            if (this.isDie() || this.point == null) {
+                return;
+            }
+            long hpBefore = this.point.hp;
+            super.injured(plAtt, damage, dieWhenHpFull);
+            long hpAfter = Math.max(this.point.hp, 0L);
+            long realDamage = Math.max(0L, hpBefore - hpAfter);
+            if (plAtt != null && realDamage > 0) {
+                damageMap.merge(plAtt.id, realDamage, Long::sum);
+            }
         }
-
-        super.injured(plAtt, damage, dieWhenHpFull);
     }
 
     @Override
     public void setDie() {
-        if (!this.isDie()) {
-            Message msg = null;
-            try {
-                msg = new Message(-30);
-                msg.writer().writeByte(-1);
-                msg.writer().writeByte(1);
-                msg.writer().writeByte(this.id);
-                Service.gI().sendMessAllPlayerInMap(this.zone, msg);
-            } catch (Exception e) {
-                e.printStackTrace();
-            } finally {
-                if (msg != null) {
-                    msg.cleanup();
+        if (rewarded.compareAndSet(false, true)) {
+            if (this.zone != null) {
+                Message msg = null;
+                try {
+                    msg = new Message(-30);
+                    msg.writer().writeByte(-1);
+                    msg.writer().writeByte(1);
+                    msg.writer().writeByte(this.id);
+                    Service.gI().sendMessAllPlayerInMap(this.zone, msg);
+                } catch (Exception e) {
+                    e.printStackTrace();
+                } finally {
+                    if (msg != null) {
+                        msg.cleanup();
+                    }
                 }
             }
 
@@ -140,7 +177,7 @@ public class GauTuongCuop extends Mob {
             return;
         }
 
-        Map<Player, Long> damageSnapshot = new HashMap<>(damageMap);
+        Map<Long, Long> damageSnapshot = new HashMap<>(damageMap);
         long totalDamage = damageSnapshot.values().stream().mapToLong(Long::longValue).sum();
         if (totalDamage == 0) {
             return;
@@ -153,9 +190,13 @@ public class GauTuongCuop extends Mob {
         int totalCapsule = 50;
         int distributedCapsule = 0;
 
-        for (Map.Entry<Player, Long> entry : damageSnapshot.entrySet()) {
-            Player player = entry.getKey();
+        for (Map.Entry<Long, Long> entry : damageSnapshot.entrySet()) {
+            Long playerId = entry.getKey();
             long playerDamage = entry.getValue();
+            if (playerId == null) {
+                continue;
+            }
+            Player player = Client.gI().getPlayer(playerId);
             if (player == null) {
                 continue;
             }
@@ -180,7 +221,7 @@ public class GauTuongCuop extends Mob {
             Player topPlayer = null;
             long topDamage = -1L;
             for (Player p : playerCapsuleMap.keySet()) {
-                long d = damageSnapshot.getOrDefault(p, 0L);
+                long d = damageSnapshot.getOrDefault(p.id, 0L);
                 if (d > topDamage) {
                     topDamage = d;
                     topPlayer = p;

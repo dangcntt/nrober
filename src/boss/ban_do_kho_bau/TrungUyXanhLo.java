@@ -42,14 +42,20 @@ public class TrungUyXanhLo extends Boss {
 
     @Override
     public void reward(Player plKill) {
+        if (plKill == null || this.zone == null || this.zone.map == null) {
+            return;
+        }
         int diem = 5;
-        plKill.event.addEventPoint(diem);
+        if (plKill.event != null) {
+            plKill.event.addEventPoint(diem);
+        }
         Service.gI().sendThongBao(plKill, "+5 Point");
         if (Util.isTrue(100, 100)) {
             ItemMap it = new ItemMap(this.zone, 705, 1, this.location.x, this.zone.map.yPhysicInTop(this.location.x,
                     this.location.y - 24), plKill.id);
-            Service.gI().dropItemMap(this.zone, it);         
-    }    }
+            Service.gI().dropItemMap(this.zone, it);
+        }
+    }
 
     @Override
     public void joinMap() {
@@ -76,7 +82,7 @@ public class TrungUyXanhLo extends Boss {
 
     @Override
     public void die(Player plKill) {
-        if (plKill != null) {
+        if (plKill != null && !plKill.isBot) {
             reward(plKill);
         }
         this.changeStatus(BossStatus.DIE);

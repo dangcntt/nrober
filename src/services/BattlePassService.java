@@ -378,9 +378,35 @@ public class BattlePassService {
         if (player == null || player.session == null || player.session.userId <= 0 || player.inventory == null) {
             return false;
         }
+        SeasonInfo season = getActiveSeason();
+        if (season == null) {
+            Service.gI().sendThongBao(player, "Hiện không có mùa Hộ Chiếu nào đang hoạt động!");
+            return false;
+        }
         int accountId = player.session.userId;
 
         synchronized (lockForAccount(accountId)) {
+            long maxXp = (long) season.maxLevel * (long) Math.max(1, season.xpPerLevel);
+            long currentXp = 0L;
+            try (Connection con = DBConnecter.getConnectionServer();
+                 PreparedStatement ps = con.prepareStatement(
+                         "SELECT xp FROM bp_progress WHERE season_id = ? AND account_id = ?")) {
+                ps.setInt(1, season.id);
+                ps.setInt(2, accountId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        currentXp = rs.getLong("xp");
+                    }
+                }
+            } catch (Exception e) {
+                Logger.logException(BattlePassService.class, e, "useXpCard precheck failed acc=" + accountId);
+                Service.gI().sendThongBao(player, "Không thể kiểm tra tiến độ Hộ Chiếu lúc này.");
+                return false;
+            }
+            if (currentXp >= maxXp) {
+                Service.gI().sendThongBao(player, "Bạn đã đạt cấp tối đa của Hộ Chiếu mùa này!");
+                return false;
+            }
             synchronized (player.inventory) {
                 Item card = InventoryService.gI().findItemBag(player, itemId);
                 if (card == null || card.quantity <= 0) {

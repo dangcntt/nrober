@@ -217,11 +217,15 @@ public class ItemTime {
         }
         if (isOpenPower) {
             if (Util.canDoWithTime(lastTimeOpenPower, TIME_OPEN_POWER)) {
-                player.nPoint.limitPower++;
-                if (player.nPoint.limitPower > NPoint.MAX_LIMIT) {
-                    player.nPoint.limitPower = NPoint.MAX_LIMIT;
+                if (services.OpenPowerService.hasRequiredEquipForNextLimit(player)) {
+                    player.nPoint.limitPower++;
+                    if (player.nPoint.limitPower > NPoint.MAX_LIMIT) {
+                        player.nPoint.limitPower = NPoint.MAX_LIMIT;
+                    }
+                    Service.gI().sendThongBao(player, "Giới hạn sức mạnh của bạn đã được tăng lên 1 bậc");
+                } else {
+                    Service.gI().sendThongBao(player, "Bạn chưa mặc đủ trang bị yêu cầu để mở giới hạn sức mạnh tiếp theo.");
                 }
-                Service.gI().sendThongBao(player, "Giới hạn sức mạnh của bạn đã được tăng lên 1 bậc");
                 isOpenPower = false;
             }
         }
