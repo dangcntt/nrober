@@ -702,13 +702,14 @@ public final class WebAdminApiHandler {
                                 triggeredBy + " [" + metricKey + " / " + channel + "]");
                         String msg = dispatched
                                 ? "Đã gửi cảnh báo thử nghiệm BI (" + metricKey + ", " + channel + ")."
-                                : "OpsAlertNotifier chưa bật (FEATURE_OPS_WEBHOOK hoặc cấu hình webhook trống).";
+                                : "OpsAlertNotifier chưa bật (dispatched=false): kiểm tra FEATURE_OPS_WEBHOOK, ops.alert.enable hoặc cấu hình webhook.";
                         WebAdminCodec.appendLog(actor, "bi_alert", msg);
                         JsonObject extra = new JsonObject();
                         extra.addProperty("ok", dispatched);
                         extra.addProperty("dispatched", dispatched);
                         extra.addProperty("metric_key", metricKey);
                         extra.addProperty("channel", channel);
+                        extra.addProperty("message", msg);
                         return ok(msg, extra);
                     }
                     case "expire_inbox": {
@@ -1008,7 +1009,7 @@ public final class WebAdminApiHandler {
                         int vnd = WebAdminCodec.getInt(in, "vnd", 0);
                         int tongnap = WebAdminCodec.getInt(in, "tongnap", 0);
                         int thoiVang = WebAdminCodec.getInt(in, "thoi_vang", 0);
-                        int vang = WebAdminCodec.getInt(in, "vang", 0);
+                        long vang = WebAdminCodec.getLong(in, "vang", 0L);
                         int luotquay = WebAdminCodec.getInt(in, "luotquay", 0);
                         int eventPoint = WebAdminCodec.getInt(in, "event_point", 0);
                         int tichdiem = WebAdminCodec.getInt(in, "tichdiem", 0);
@@ -1045,7 +1046,7 @@ public final class WebAdminApiHandler {
                                     ps.setInt(9, vnd);
                                     ps.setInt(10, tongnap);
                                     ps.setInt(11, thoiVang);
-                                    ps.setInt(12, vang);
+                                    ps.setLong(12, vang);
                                     ps.setInt(13, luotquay);
                                     ps.setInt(14, eventPoint);
                                     ps.setInt(15, tichdiem);
@@ -1066,7 +1067,7 @@ public final class WebAdminApiHandler {
                                     ps.setInt(8, vnd);
                                     ps.setInt(9, tongnap);
                                     ps.setInt(10, thoiVang);
-                                    ps.setInt(11, vang);
+                                    ps.setLong(11, vang);
                                     ps.setInt(12, luotquay);
                                     ps.setInt(13, eventPoint);
                                     ps.setInt(14, tichdiem);
@@ -1122,7 +1123,7 @@ public final class WebAdminApiHandler {
                                 ps.setInt(9, vnd);
                                 ps.setInt(10, tongnap);
                                 ps.setInt(11, luotquay);
-                                ps.setInt(12, vang);
+                                ps.setLong(12, vang);
                                 ps.setInt(13, eventPoint);
                                 ps.setInt(14, vip);
                                 ps.setInt(15, tichdiem);
@@ -1161,12 +1162,32 @@ public final class WebAdminApiHandler {
                         if (ServerManager.isRunning) {
                             Player onl = Client.gI().getPlayerByUser(id);
                             if (onl != null && onl.getSession() != null) {
-                                onl.getSession().vnd = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, (long) onl.getSession().vnd + (long) addVnd));
-                                onl.getSession().tongnap = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, (long) onl.getSession().tongnap + (long) addTongnap));
-                                if (addVnd > 0) {
-                                    Service.gI().sendThongBao(onl, "Tài khoản của bạn vừa được cộng " + addVnd + " VNĐ!");
+                                long dbVnd = 0L;
+                                long dbTongnap = 0L;
+                                boolean foundAcc = false;
+                                try (PreparedStatement ps = con.prepareStatement("SELECT vnd, tongnap FROM account WHERE id = ? LIMIT 1")) {
+                                    ps.setInt(1, id);
+                                    try (ResultSet rs = ps.executeQuery()) {
+                                        if (rs.next()) {
+                                            dbVnd = rs.getLong("vnd");
+                                            dbTongnap = rs.getLong("tongnap");
+                                            foundAcc = true;
+                                        }
+                                    }
                                 }
-                                onlineSynced = true;
+                                if (foundAcc) {
+                                    int authVnd = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, dbVnd));
+                                    int authTongnap = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, dbTongnap));
+                                    network.MySession sess = onl.getSession();
+                                    synchronized (sess) {
+                                        sess.vnd = authVnd;
+                                        sess.tongnap = authTongnap;
+                                    }
+                                    if (addVnd > 0) {
+                                        Service.gI().sendThongBao(onl, "Tài khoản của bạn vừa được cộng " + addVnd + " VNĐ!");
+                                    }
+                                    onlineSynced = true;
+                                }
                             }
                         }
                         WebAdminCodec.appendLog(actor, "accounts", "Cộng/trừ số dư TK #" + id + ": VND=" + addVnd + ", TổngNạp=" + addTongnap + ", ThỏiVàng=" + addThoiVang + (onlineSynced ? " (Live RAM)" : ""));
@@ -1177,6 +1198,7 @@ public final class WebAdminApiHandler {
                         if (!"POST".equals(method)) return err(405, "Phương thức không hợp lệ.");
                         int id = WebAdminCodec.getInt(in, "id", 0);
                         int addVnd = WebAdminCodec.getInt(in, "add_vnd", 0);
+                        int addTongnap = WebAdminCodec.getInt(in, "add_tongnap", 0);
                         String message = WebAdminCodec.getStr(in, "message", "");
                         if (id <= 0) return err(422, "Tài khoản không hợp lệ.");
                         boolean isOnline = false;
@@ -1206,9 +1228,18 @@ public final class WebAdminApiHandler {
                                     sess.vnd = authVnd;
                                     sess.tongnap = authTongnap;
                                 }
-                                String notifyMsg = (message != null && !message.isEmpty())
-                                        ? message
-                                        : ("Nạp tiền thành công! Bạn vừa nhận được +" + addVnd + " VNĐ.");
+                                String notifyMsg;
+                                if (message != null && !message.isEmpty()) {
+                                    notifyMsg = message;
+                                } else if (addVnd > 0 && addTongnap > 0) {
+                                    notifyMsg = "Nạp tiền thành công! Bạn vừa nhận được +" + addVnd + " VNĐ (+" + addTongnap + " Tổng nạp).";
+                                } else if (addVnd > 0) {
+                                    notifyMsg = "Nạp tiền thành công! Bạn vừa nhận được +" + addVnd + " VNĐ.";
+                                } else if (addTongnap > 0) {
+                                    notifyMsg = "Cập nhật nạp tiền thành công! Bạn vừa nhận được +" + addTongnap + " Tổng nạp.";
+                                } else {
+                                    notifyMsg = "Số dư tài khoản của bạn vừa được Admin cập nhật.";
+                                }
                                 Service.gI().sendThongBao(onl, notifyMsg);
                                 isOnline = true;
                             }
@@ -1620,25 +1651,51 @@ public final class WebAdminApiHandler {
                                 break;
                             }
                             case "mix": {
-                                int backEff = auraId;
-                                if (backEff == -1 && pl.activeEquipAuraId >= 285 && pl.activeEquipAuraId <= 294) {
-                                    backEff = pl.activeEquipAuraId;
+                                if (ringId == 0) {
+                                    ringId = -1;
                                 }
-                                if (backEff < 285 || backEff > 294) {
-                                    return err(422, "aura_id không hợp lệ (285..294) cho chế độ mix.");
+                                if (frontId == 0) {
+                                    frontId = -1;
                                 }
                                 if (ringId != -1 && (ringId < 305 || ringId > 314)) {
-                                    return err(422, "ring_id không hợp lệ (305..314 hoặc -1).");
+                                    return err(422, "ring_id không hợp lệ (305..314 hoặc 0/-1).");
                                 }
                                 if (frontId != -1 && (frontId < 295 || frontId > 304)) {
-                                    return err(422, "front_id không hợp lệ (295..304 hoặc -1).");
+                                    return err(422, "front_id không hợp lệ (295..304 hoặc 0/-1).");
                                 }
-                                pl.hideEquipAura = false;
-                                pl.customAuraOverrideId = backEff;
-                                pl.customRingOverrideId = ringId;
-                                pl.customFrontOverrideId = frontId;
-                                Service.gI().refreshEquipmentAura(pl, true);
-                                auraId = backEff;
+                                int backEff = auraId;
+                                if (backEff > 0 && (backEff < 285 || backEff > 294)) {
+                                    return err(422, "aura_id không hợp lệ (285..294 hoặc 0/-1).");
+                                }
+                                if (backEff <= 0 && ringId == -1 && frontId == -1) {
+                                    return err(422, "Chọn ít nhất 1 lớp (ring_id / aura_id / front_id) cho chế độ mix.");
+                                }
+                                if (backEff > 0) {
+                                    pl.hideEquipAura = false;
+                                    pl.customAuraOverrideId = backEff;
+                                    pl.customRingOverrideId = ringId;
+                                    pl.customFrontOverrideId = frontId;
+                                    Service.gI().refreshEquipmentAura(pl, true);
+                                    auraId = backEff;
+                                } else {
+                                    Service.gI().removeActiveCustomAura(pl);
+                                    pl.hideEquipAura = true;
+                                    pl.customAuraOverrideId = -1;
+                                    pl.customRingOverrideId = ringId;
+                                    pl.customFrontOverrideId = frontId;
+                                    if (pl.zone != null) {
+                                        if (ringId > 0) {
+                                            Service.gI().sendEffAllPlayer(pl, ringId, 0, -1, 1);
+                                        }
+                                        if (frontId > 0) {
+                                            Service.gI().sendEffAllPlayer(pl, frontId, 1, -1, 1);
+                                        }
+                                    }
+                                    pl.activeRingEffId = ringId;
+                                    pl.activeEquipAuraId = -1;
+                                    pl.activeFrontEffId = frontId;
+                                    auraId = 0;
+                                }
                                 break;
                             }
                             case "single": {
@@ -1894,6 +1951,11 @@ public final class WebAdminApiHandler {
                         int itemId = WebAdminCodec.getInt(in, "item_id", -1);
                         boolean allServer = WebAdminCodec.getBool(in, "all_server", false);
                         JsonArray playerIdsArr = in.has("player_ids") && in.get("player_ids").isJsonArray() ? in.getAsJsonArray("player_ids") : new JsonArray();
+                        int scalarPlayerId = WebAdminCodec.getInt(in, "player_id", 0);
+                        if (!allServer && playerIdsArr.size() == 0 && scalarPlayerId > 0) {
+                            playerIdsArr = new JsonArray();
+                            playerIdsArr.add(scalarPlayerId);
+                        }
                         boolean inBody = WebAdminCodec.getBool(in, "in_body", true);
                         boolean inBag = WebAdminCodec.getBool(in, "in_bag", true);
                         boolean inBox = WebAdminCodec.getBool(in, "in_box", true);

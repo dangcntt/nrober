@@ -359,88 +359,126 @@ public class BlackMarketService {
                     return failNotify(player, "Giá trị giao dịch không hợp lệ.");
                 }
 
-                // 4-9) Kiểm tra số dư, trừ tiền và trao vật phẩm trong khóa player.inventory
-                Item rewardItem;
-                int finalRemaining;
-                int finalBought;
+                // 4) Tạo vật phẩm (khóa giao dịch opt 30) ngoài khóa player.inventory
+                Item rewardItem = buildBoundItem(itemId, (int) totalItemQtyLong);
+                if (rewardItem == null) {
+                    safeRollback(con);
+                    return failNotify(player, "Không tìm thấy mẫu vật phẩm #" + itemId + ".");
+                }
+
+                // 5) Kiểm tra số dư, ô trống & tạm giữ tiền trong khóa player.inventory (KHÔNG gọi JDBC trong khóa!)
+                String preCheckErr = null;
                 synchronized (player.inventory) {
                     String balanceErr = checkPlayerBalance(player, priceType, totalCost);
                     if (balanceErr != null) {
-                        safeRollback(con);
-                        return failNotify(player, balanceErr);
+                        preCheckErr = balanceErr;
+                    } else if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+                        preCheckErr = "Hành trang cần ít nhất 1 ô trống.";
+                    } else if (!deductPlayerBalance(player, priceType, totalCost)) {
+                        preCheckErr = "Không đủ số dư để hoàn tất giao dịch.";
+                    } else {
+                        deducted = true;
+                        deductedPriceType = priceType;
+                        deductedAmount = totalCost;
                     }
+                }
+                if (preCheckErr != null) {
+                    safeRollback(con);
+                    return failNotify(player, preCheckErr);
+                }
 
-                    // 5) Tạo vật phẩm (khóa giao dịch opt 30) trước khi trừ kho
-                    rewardItem = buildBoundItem(itemId, (int) totalItemQtyLong);
-                    if (rewardItem == null) {
-                        safeRollback(con);
-                        return failNotify(player, "Không tìm thấy mẫu vật phẩm #" + itemId + ".");
-                    }
-
-                    // 6) Trừ tồn kho nguyên tử (bảo vệ remaining >= ?)
-                    final String decStockSql = "UPDATE black_market_stock SET remaining = remaining - ? "
-                            + "WHERE cycle_id = ? AND slot_id = ? AND remaining >= ?";
-                    int updatedStock;
-                    try (PreparedStatement ps = con.prepareStatement(decStockSql)) {
-                        ps.setInt(1, quantity);
-                        ps.setInt(2, cycleId);
-                        ps.setInt(3, slotId);
-                        ps.setInt(4, quantity);
-                        updatedStock = ps.executeUpdate();
-                    }
-                    if (updatedStock != 1) {
-                        safeRollback(con);
-                        return failNotify(player, "Tồn kho vừa được người chơi khác mua hết.");
-                    }
-
-                    // 7) Ghi nhận số lượng đã mua theo tài khoản
-                    final String upsertBuySql = "INSERT INTO black_market_purchases "
-                            + "(cycle_id, slot_id, account_id, qty_bought) VALUES (?, ?, ?, ?) "
-                            + "ON DUPLICATE KEY UPDATE qty_bought = qty_bought + VALUES(qty_bought)";
-                    try (PreparedStatement ps = con.prepareStatement(upsertBuySql)) {
-                        ps.setInt(1, cycleId);
-                        ps.setInt(2, slotId);
-                        ps.setInt(3, accountId);
-                        ps.setInt(4, quantity);
-                        ps.executeUpdate();
-                    }
-
-                    // 8) Trừ tiền người chơi
-                    if (!deductPlayerBalance(player, priceType, totalCost)) {
-                        safeRollback(con);
-                        return failNotify(player, "Không đủ số dư để hoàn tất giao dịch.");
-                    }
-                    deducted = true;
-                    deductedPriceType = priceType;
-                    deductedAmount = totalCost;
-
-                    // 9) Trao vật phẩm — nếu túi đầy bất ngờ thì rollback DB + hoàn tiền
-                    if (!InventoryService.gI().addItemBag(player, rewardItem)) {
-                        safeRollback(con);
-                        refundPlayerBalance(player, deductedPriceType, deductedAmount);
+                // 6) Trừ tồn kho nguyên tử (bảo vệ remaining >= ?) NGOÀI khóa player.inventory
+                final String decStockSql = "UPDATE black_market_stock SET remaining = remaining - ? "
+                        + "WHERE cycle_id = ? AND slot_id = ? AND remaining >= ?";
+                int updatedStock;
+                try (PreparedStatement ps = con.prepareStatement(decStockSql)) {
+                    ps.setInt(1, quantity);
+                    ps.setInt(2, cycleId);
+                    ps.setInt(3, slotId);
+                    ps.setInt(4, quantity);
+                    updatedStock = ps.executeUpdate();
+                }
+                if (updatedStock != 1) {
+                    safeRollback(con);
+                    boolean needTvInboxRefund = false;
+                    synchronized (player.inventory) {
+                        boolean refunded = refundPlayerBalance(player, deductedPriceType, deductedAmount);
                         deducted = false;
-                        return failNotify(player, "Hành trang không đủ chỗ, đã hoàn trả tiền.");
+                        if (!refunded && deductedPriceType == PRICE_TV_457 && deductedAmount > 0L && deductedAmount <= Integer.MAX_VALUE) {
+                            needTvInboxRefund = true;
+                        }
                     }
+                    if (needTvInboxRefund) {
+                        enqueueTvRefundInbox(player, (int) deductedAmount);
+                    }
+                    return failNotify(player, "Tồn kho vừa được người chơi khác mua hết.");
+                }
 
-                    con.commit();
-                    deducted = false;
+                // 7) Ghi nhận số lượng đã mua theo tài khoản
+                final String upsertBuySql = "INSERT INTO black_market_purchases "
+                        + "(cycle_id, slot_id, account_id, qty_bought) VALUES (?, ?, ?, ?) "
+                        + "ON DUPLICATE KEY UPDATE qty_bought = qty_bought + VALUES(qty_bought)";
+                try (PreparedStatement ps = con.prepareStatement(upsertBuySql)) {
+                    ps.setInt(1, cycleId);
+                    ps.setInt(2, slotId);
+                    ps.setInt(3, accountId);
+                    ps.setInt(4, quantity);
+                    ps.executeUpdate();
+                }
+
+                // 8) Commit giao dịch DB trước khi chạm túi đồ (tránh mutate io.param khi commit fail)
+                con.commit();
+                deducted = false;
+
+                // 9) Tái chiếm khóa player.inventory để trao vật phẩm; nếu túi vừa bị lấp đầy -> gửi Hộp Thư Thưởng
+                boolean granted;
+                synchronized (player.inventory) {
+                    granted = InventoryService.gI().addItemBag(player, rewardItem);
                 }
 
                 Service.gI().sendMoney(player);
-                InventoryService.gI().sendItemBags(player);
+                int finalRemaining = Math.max(0, remaining - quantity);
+                int finalBought = (int) Math.min(Integer.MAX_VALUE, nextBought);
+                if (!granted) {
+                    Integer pid = (player.id > 0L && player.id <= Integer.MAX_VALUE) ? (int) player.id : null;
+                    String deliveryRef = "BM_DELIVER:" + cycleId + ":" + slotId + ":" + player.id + ":" + System.nanoTime();
+                    boolean enqueued = enqueueInboxDelivery(
+                            accountId, pid, deliveryRef,
+                            "Quà Chợ Đen: " + rewardItem.template.name,
+                            itemId, (int) totalItemQtyLong, 0L, 0, 0
+                    );
+                    if (enqueued) {
+                        String inboxMsg = "Mua thành công x" + totalItemQtyLong + " "
+                                + rewardItem.template.name + " (túi đầy — đã gửi Hộp Thư Thưởng).";
+                        Service.gI().sendThongBao(player, inboxMsg);
+                        return new PurchaseResult(true, inboxMsg, finalRemaining, finalBought);
+                    }
+                    Logger.error("[BlackMarketService] CRITICAL: post-commit bag full & inbox enqueue failed player="
+                            + player.id + " cycle=" + cycleId + " slot=" + slotId
+                            + " item=" + itemId + " qty=" + totalItemQtyLong + " ref=" + deliveryRef + "\n");
+                    String warnMsg = "Giao dịch đã trừ tiền nhưng túi đầy và lỗi Hộp Thư. Liên hệ Admin kèm mã: " + deliveryRef;
+                    Service.gI().sendThongBao(player, warnMsg);
+                    return new PurchaseResult(false, warnMsg, finalRemaining, finalBought);
+                }
 
-                finalRemaining = Math.max(0, remaining - quantity);
-                finalBought = (int) Math.min(Integer.MAX_VALUE, nextBought);
+                InventoryService.gI().sendItemBags(player);
                 String okMsg = "Mua thành công x" + totalItemQtyLong + " "
                         + rewardItem.template.name + " (đã khóa giao dịch).";
                 Service.gI().sendThongBao(player, okMsg);
                 return new PurchaseResult(true, okMsg, finalRemaining, finalBought);
             } catch (Exception e) {
                 safeRollback(con);
+                boolean needTvInboxRefundCatch = false;
                 if (deducted) {
                     synchronized (player.inventory) {
-                        refundPlayerBalance(player, deductedPriceType, deductedAmount);
+                        boolean refunded = refundPlayerBalance(player, deductedPriceType, deductedAmount);
+                        if (!refunded && deductedPriceType == PRICE_TV_457 && deductedAmount > 0L && deductedAmount <= Integer.MAX_VALUE) {
+                            needTvInboxRefundCatch = true;
+                        }
                     }
+                }
+                if (needTvInboxRefundCatch) {
+                    enqueueTvRefundInbox(player, (int) deductedAmount);
                 }
                 Logger.logException(BlackMarketService.class, e,
                         "purchase failed player=" + player.id + " cycle=" + cycleId + " slot=" + slotId);
@@ -615,37 +653,61 @@ public class BlackMarketService {
         }
     }
 
-    private static void refundPlayerBalance(Player player, int priceType, long amount) {
+    private static boolean refundPlayerBalance(Player player, int priceType, long amount) {
         if (player == null || player.inventory == null || amount <= 0L) {
-            return;
+            return true;
         }
         switch (priceType) {
             case PRICE_GOLD: {
                 long next = player.inventory.gold + amount;
                 player.inventory.gold = (next < 0L || next > Inventory.LIMIT_GOLD) ? Inventory.LIMIT_GOLD : next;
-                break;
+                return true;
             }
             case PRICE_GEM: {
                 long next = (long) player.inventory.gem + amount;
                 player.inventory.gem = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, next));
-                break;
+                return true;
             }
             case PRICE_TV_457: {
                 if (amount <= Integer.MAX_VALUE) {
                     Item refundTv = buildPlainItem(ConstItem.THOI_VANG, (int) amount);
                     if (refundTv != null) {
-                        InventoryService.gI().addItemBag(player, refundTv);
+                        return InventoryService.gI().addItemBag(player, refundTv);
                     }
                 }
-                break;
+                return false;
             }
             case PRICE_RUBY: {
                 long next = (long) player.inventory.ruby + amount;
                 player.inventory.ruby = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, next));
-                break;
+                return true;
             }
             default:
-                break;
+                return true;
+        }
+    }
+
+    private static void enqueueTvRefundInbox(Player player, int qty) {
+        if (player == null || player.session == null || player.session.userId <= 0 || qty <= 0) {
+            Logger.warning("[BlackMarketService] TV refund bag full and no valid session for player="
+                    + (player != null ? player.id : -1) + " qty=" + qty + "\n");
+            return;
+        }
+        Integer pid = (player.id > 0L && player.id <= Integer.MAX_VALUE) ? (int) player.id : null;
+        String refKey = "BM_REFUND:" + player.id + ":" + System.nanoTime();
+        Timestamp expiresAt = new Timestamp(System.currentTimeMillis() + 30L * 24L * 60L * 60L * 1000L);
+        boolean ok = RewardInboxDAO.enqueueReward(
+                player.session.userId, pid, "EVENT", refKey,
+                "Hoàn trả Thỏi Vàng (Chợ Đen)",
+                ConstItem.THOI_VANG, qty, null,
+                0L, 0, 0, 0, expiresAt
+        );
+        if (!ok) {
+            Logger.error("[BlackMarketService] CRITICAL: TV refund enqueue failed player="
+                    + player.id + " qty=" + qty + " ref=" + refKey + "\n");
+        } else {
+            Logger.warning("[BlackMarketService] TV refund bag full -> queued inbox player="
+                    + player.id + " qty=" + qty + "\n");
         }
     }
 

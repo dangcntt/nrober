@@ -41,7 +41,7 @@ public class Client implements Runnable {
     private final List<Player> players = new CopyOnWriteArrayList<>();
 
     private Client() {
-        Executors.newSingleThreadExecutor().submit(this, "Update Client");
+        Executors.newSingleThreadExecutor(r -> new Thread(r, "Update Client")).submit(this);
     }
 
     public static Client gI() {
@@ -114,64 +114,82 @@ public class Client implements Runnable {
         if (player == null) {
             return;
         }
-        this.players_id.remove(player.id);
+        boolean removedFromId = this.players_id.remove(player.id, player);
         if (player.name != null) {
-            this.players_name.remove(player.name);
+            this.players_name.remove(player.name, player);
         }
         MySession session = player.getSession();
+        boolean removedFromUserId = false;
         if (session != null) {
-            this.players_userId.remove(session.userId);
+            removedFromUserId = this.players_userId.remove(session.userId, player);
         }
         this.players.remove(player);
+        boolean shouldDispose = false;
+        synchronized (player) {
+            if (!player.beforeDispose) {
+                player.beforeDispose = true;
+                shouldDispose = true;
+            }
+        }
+        if (!shouldDispose) {
+            return;
+        }
         try {
             if (!player.isBot && !player.isPet && !player.isBoss) {
-                services.CodexService.gI().evictPlayerCache(player.id);
-                services.AscensionService.gI().evictCache(player.id);
-                services.PetEvolutionService.gI().evictCache(player.id);
-                services.NewbieMentorService.onPlayerLogout(player.id);
-                if (session != null) {
+                if (removedFromId) {
+                    services.CodexService.gI().evictPlayerCache(player.id);
+                    services.AscensionService.gI().evictCache(player.id);
+                    services.PetEvolutionService.gI().evictCache(player.id);
+                    services.NewbieMentorService.onPlayerLogout(player.id);
+                }
+                if (removedFromUserId && session != null) {
                     services.ComebackBoostService.gI().evictCache(session.userId);
                 }
             }
         } catch (Exception ignored) {
         }
-        if (!player.beforeDispose) {
-            player.beforeDispose = true;
-            if (player.zone != null && player.zone.map != null) {
-                player.mapIdBeforeLogout = player.zone.map.mapId;
-            }
-            if (player.idNRNM != -1 && player.zone != null) {
-                ItemMap itemMap = new ItemMap(player.zone, player.idNRNM, 1, player.location.x, player.location.y, -1);
+        if (player.zone != null && player.zone.map != null) {
+            player.mapIdBeforeLogout = player.zone.map.mapId;
+        }
+        int nrnm = player.idNRNM;
+        if (nrnm != -1 && player.zone != null) {
+            String[] pNrNamec = NgocRongNamecService.gI().pNrNamec;
+            int[] idpNrNamec = NgocRongNamecService.gI().idpNrNamec;
+            int nrnmIdx = nrnm - 353;
+            if (nrnm >= 353 && nrnmIdx < pNrNamec.length && nrnmIdx < idpNrNamec.length) {
+                ItemMap itemMap = new ItemMap(player.zone, nrnm, 1, player.location.x, player.location.y, -1);
                 Service.gI().dropItemMap(player.zone, itemMap);
-                NgocRongNamecService.gI().pNrNamec[player.idNRNM - 353] = "";
-                NgocRongNamecService.gI().idpNrNamec[player.idNRNM - 353] = -1;
-                player.idNRNM = -1;
+                pNrNamec[nrnmIdx] = "";
+                idpNrNamec[nrnmIdx] = -1;
+            } else {
+                Logger.error("Invalid idNRNM " + nrnm + " for player " + player.name + "\n");
             }
-            ChangeMapService.gI().exitMap(player);
-            TransactionService.gI().cancelTrade(player);
-            if (player.clan != null) {
-                player.clan.removeMemberOnline(null, player);
+            player.idNRNM = -1;
+        }
+        ChangeMapService.gI().exitMap(player);
+        TransactionService.gI().cancelTrade(player);
+        if (player.clan != null) {
+            player.clan.removeMemberOnline(null, player);
+        }
+        if (SummonDragon.gI().playerSummonShenron != null
+                && SummonDragon.gI().playerSummonShenron.id == player.id) {
+            SummonDragon.gI().isPlayerDisconnect = true;
+        }
+        if (SummonDragonNamek.gI().playerSummonShenron != null
+                && SummonDragonNamek.gI().playerSummonShenron.id == player.id) {
+            SummonDragonNamek.gI().isPlayerDisconnect = true;
+        }
+        if (player.shenronEvent != null) {
+            player.shenronEvent.isPlayerDisconnect = true;
+        }
+        if (player.mobMe != null) {
+            player.mobMe.mobMeDie();
+        }
+        if (player.pet != null) {
+            if (player.pet.mobMe != null) {
+                player.pet.mobMe.mobMeDie();
             }
-            if (SummonDragon.gI().playerSummonShenron != null
-                    && SummonDragon.gI().playerSummonShenron.id == player.id) {
-                SummonDragon.gI().isPlayerDisconnect = true;
-            }
-            if (SummonDragonNamek.gI().playerSummonShenron != null
-                    && SummonDragonNamek.gI().playerSummonShenron.id == player.id) {
-                SummonDragonNamek.gI().isPlayerDisconnect = true;
-            }
-            if (player.shenronEvent != null) {
-                player.shenronEvent.isPlayerDisconnect = true;
-            }
-            if (player.mobMe != null) {
-                player.mobMe.mobMeDie();
-            }
-            if (player.pet != null) {
-                if (player.pet.mobMe != null) {
-                    player.pet.mobMe.mobMeDie();
-                }
-                ChangeMapService.gI().exitMap(player.pet);
-            }
+            ChangeMapService.gI().exitMap(player.pet);
         }
         PlayerDAO.updatePlayer(player);
     }
@@ -196,14 +214,23 @@ public class Client implements Runnable {
     }
 
     public void close() {
-        Logger.log(Logger.YELLOW, "BEGIN KICK OUT SESSION " + players.size() + "\n");
         List<Player> snapshot = new ArrayList<>(players);
-        players.clear();
+        Logger.log(Logger.YELLOW, "BEGIN KICK OUT SESSION " + snapshot.size() + "\n");
         for (Player pl : snapshot) {
-            if (pl != null && pl.getSession() != null) {
-                this.kickSession(pl.getSession());
+            if (pl == null) {
+                continue;
+            }
+            MySession session = pl.getSession();
+            boolean sessionOwnsPlayer = session != null && session.player == pl;
+            if (session != null) {
+                this.kickSession(session);
+            }
+            if (!sessionOwnsPlayer) {
+                this.remove(pl);
+                pl.dispose();
             }
         }
+        players.clear();
         Logger.success("SUCCESSFUL\n");
     }
 

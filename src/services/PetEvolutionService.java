@@ -11,6 +11,8 @@ import java.sql.ResultSet;
 import java.sql.Timestamp;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import player.Pet;
 import player.Player;
@@ -394,6 +396,8 @@ public class PetEvolutionService {
             Connection con = null;
             boolean paid = false;
             EvoTierSpec paidSpec = null;
+            List<Item.ItemOption> savedTvOpts = null;
+            List<Item.ItemOption> savedHonOpts = null;
             try {
                 con = DBConnecter.getConnectionServer();
                 con.setAutoCommit(false);
@@ -433,22 +437,25 @@ public class PetEvolutionService {
                     }
 
                     // Trừ tài nguyên
+                    savedTvOpts = snapshotItemOptions(tv);
+                    savedHonOpts = snapshotItemOptions(honBt);
                     InventoryService.gI().subQuantityItemsBag(master, tv, nextSpec.tvCost);
                     master.inventory.subGem(nextSpec.gemCost);
                     InventoryService.gI().subQuantityItemsBag(master, honBt, nextSpec.honBtCost);
                     paid = true;
                     paidSpec = nextSpec;
-
-                    final String updateSql = "UPDATE pet_evolution SET evo_tier = ? WHERE player_id = ?";
-                    try (PreparedStatement ps = con.prepareStatement(updateSql)) {
-                        ps.setInt(1, nextSpec.tier);
-                        ps.setLong(2, master.id);
-                        ps.executeUpdate();
-                    }
-
-                    con.commit();
-                    paid = false;
                 }
+
+                // Cập nhật DB NGOÀI synchronized (master.inventory)
+                final String updateSql = "UPDATE pet_evolution SET evo_tier = ? WHERE player_id = ?";
+                try (PreparedStatement ps = con.prepareStatement(updateSql)) {
+                    ps.setInt(1, nextSpec.tier);
+                    ps.setLong(2, master.id);
+                    ps.executeUpdate();
+                }
+
+                con.commit();
+                paid = false;
 
                 // Mở khóa ô trang bị 7-8 cho cả pet cũ (typePet 0/1) từ Tier 1
                 ensurePetGearSlotsUnlocked(master.pet, nextSpec.tier);
@@ -473,13 +480,23 @@ public class PetEvolutionService {
                 return new ActionResult(true, okMsg, updated);
             } catch (Exception e) {
                 safeRollback(con);
+                boolean needTvInbox = false;
+                boolean needHonInbox = false;
                 if (paid && paidSpec != null) {
                     synchronized (master.inventory) {
                         long nextGem = (long) master.inventory.gem + paidSpec.gemCost;
                         master.inventory.gem = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, nextGem));
-                        refundItem(master, ConstItem.THOI_VANG, paidSpec.tvCost);
-                        refundItem(master, ConstItem.MANH_HON_BONG_TAI, paidSpec.honBtCost);
+                        needTvInbox = !refundItem(master, ConstItem.THOI_VANG, paidSpec.tvCost, savedTvOpts);
+                        needHonInbox = !refundItem(master, ConstItem.MANH_HON_BONG_TAI, paidSpec.honBtCost, savedHonOpts);
                     }
+                }
+                if (needTvInbox && paidSpec != null) {
+                    enqueueRefundItemInbox(master, ConstItem.THOI_VANG, paidSpec.tvCost, savedTvOpts,
+                            "Hoàn trả Thỏi Vàng (Tiến hóa Đệ Tử)");
+                }
+                if (needHonInbox && paidSpec != null) {
+                    enqueueRefundItemInbox(master, ConstItem.MANH_HON_BONG_TAI, paidSpec.honBtCost, savedHonOpts,
+                            "Hoàn trả Hồn Bông Tai (Tiến hóa Đệ Tử)");
                 }
                 Logger.logException(PetEvolutionService.class, e, "evolvePet failed for player " + master.id);
                 return fail(master, "Tiến hóa thất bại do lỗi hệ thống.", null);
@@ -575,6 +592,8 @@ public class PetEvolutionService {
             Connection con = null;
             int paidTv = 0;
             int paidHonBt = 0;
+            List<Item.ItemOption> savedAwakeTvOpts = null;
+            List<Item.ItemOption> savedAwakeHonOpts = null;
             try {
                 con = DBConnecter.getConnectionServer();
                 con.setAutoCommit(false);
@@ -615,30 +634,33 @@ public class PetEvolutionService {
                     }
 
                     // Trừ phí nâng cấp
+                    savedAwakeTvOpts = snapshotItemOptions(tv);
+                    savedAwakeHonOpts = snapshotItemOptions(honBt);
                     InventoryService.gI().subQuantityItemsBag(master, tv, tvCost);
                     InventoryService.gI().subQuantityItemsBag(master, honBt, honBtCost);
                     paidTv = tvCost;
                     paidHonBt = honBtCost;
-
-                    success = Util.isTrue(rate, 100);
-                    nextAwakeLevel = success ? current.awakeLevel + 1 : current.awakeLevel;
-                    // QUAN TRỌNG: Thất bại giữ nguyên 100% kỹ năng & cấp thức tỉnh hiện tại!
-
-                    if (success) {
-                        final String updateSql = "UPDATE pet_evolution "
-                                + "SET awake_skill_idx = ?, awake_level = ? WHERE player_id = ?";
-                        try (PreparedStatement ps = con.prepareStatement(updateSql)) {
-                            ps.setInt(1, AWAKE_SKILL_INDEX);
-                            ps.setInt(2, nextAwakeLevel);
-                            ps.setLong(3, master.id);
-                            ps.executeUpdate();
-                        }
-                    }
-
-                    con.commit();
-                    paidTv = 0;
-                    paidHonBt = 0;
                 }
+
+                // Roll & cập nhật DB NGOÀI synchronized (master.inventory)
+                success = Util.isTrue(rate, 100);
+                nextAwakeLevel = success ? current.awakeLevel + 1 : current.awakeLevel;
+                // QUAN TRỌNG: Thất bại giữ nguyên 100% kỹ năng & cấp thức tỉnh hiện tại!
+
+                if (success) {
+                    final String updateSql = "UPDATE pet_evolution "
+                            + "SET awake_skill_idx = ?, awake_level = ? WHERE player_id = ?";
+                    try (PreparedStatement ps = con.prepareStatement(updateSql)) {
+                        ps.setInt(1, AWAKE_SKILL_INDEX);
+                        ps.setInt(2, nextAwakeLevel);
+                        ps.setLong(3, master.id);
+                        ps.executeUpdate();
+                    }
+                }
+
+                con.commit();
+                paidTv = 0;
+                paidHonBt = 0;
                 InventoryService.gI().sendItemBags(master);
 
                 PetEvolutionState updated = new PetEvolutionState(
@@ -656,15 +678,25 @@ public class PetEvolutionService {
                 return new ActionResult(false, failMsg, updated);
             } catch (Exception e) {
                 safeRollback(con);
+                boolean needTvInbox = false;
+                boolean needHonInbox = false;
                 if (paidTv > 0 || paidHonBt > 0) {
                     synchronized (master.inventory) {
                         if (paidTv > 0) {
-                            refundItem(master, ConstItem.THOI_VANG, paidTv);
+                            needTvInbox = !refundItem(master, ConstItem.THOI_VANG, paidTv, savedAwakeTvOpts);
                         }
                         if (paidHonBt > 0) {
-                            refundItem(master, ConstItem.MANH_HON_BONG_TAI, paidHonBt);
+                            needHonInbox = !refundItem(master, ConstItem.MANH_HON_BONG_TAI, paidHonBt, savedAwakeHonOpts);
                         }
                     }
+                }
+                if (needTvInbox) {
+                    enqueueRefundItemInbox(master, ConstItem.THOI_VANG, paidTv, savedAwakeTvOpts,
+                            "Hoàn trả Thỏi Vàng (Thức tỉnh chiêu 5)");
+                }
+                if (needHonInbox) {
+                    enqueueRefundItemInbox(master, ConstItem.MANH_HON_BONG_TAI, paidHonBt, savedAwakeHonOpts,
+                            "Hoàn trả Hồn Bông Tai (Thức tỉnh chiêu 5)");
                 }
                 Logger.logException(PetEvolutionService.class, e, "awakenSkill5 failed for player " + master.id);
                 return fail(master, "Lỗi thức tỉnh chiêu 5.", null);
@@ -755,21 +787,80 @@ public class PetEvolutionService {
         );
     }
 
-    private static void refundItem(Player player, int itemId, int quantity) {
+    private static List<Item.ItemOption> snapshotItemOptions(Item item) {
+        List<Item.ItemOption> saved = new ArrayList<>();
+        if (item != null && item.itemOptions != null) {
+            for (Item.ItemOption opt : item.itemOptions) {
+                if (opt != null && opt.optionTemplate != null) {
+                    saved.add(new Item.ItemOption(opt.optionTemplate.id, opt.param));
+                }
+            }
+        }
+        return saved;
+    }
+
+    private static String toOptionsJson(List<Item.ItemOption> opts) {
+        if (opts == null || opts.isEmpty()) {
+            return null;
+        }
+        StringBuilder sb = new StringBuilder("[");
+        boolean first = true;
+        for (Item.ItemOption opt : opts) {
+            if (opt == null || opt.optionTemplate == null) {
+                continue;
+            }
+            if (!first) {
+                sb.append(",");
+            }
+            sb.append("[").append(opt.optionTemplate.id).append(",").append(opt.param).append("]");
+            first = false;
+        }
+        sb.append("]");
+        return first ? null : sb.toString();
+    }
+
+    private static boolean refundItem(Player player, int itemId, int quantity, List<Item.ItemOption> savedOpts) {
         if (player == null || quantity <= 0) {
-            return;
+            return true;
         }
         player_system.Template.ItemTemplate tpl = ItemService.gI().getTemplate(itemId);
         if (tpl == null) {
-            return;
+            return false;
         }
         Item item = new Item();
         item.template = tpl;
         item.quantity = quantity;
         item.createTime = System.currentTimeMillis();
+        if (savedOpts != null && !savedOpts.isEmpty()) {
+            item.itemOptions.addAll(savedOpts);
+        }
         item.content = item.getContent();
         item.info = item.getInfo();
-        InventoryService.gI().addItemBag(player, item);
+        return InventoryService.gI().addItemBag(player, item);
+    }
+
+    private static void enqueueRefundItemInbox(Player player, int itemId, int quantity,
+            List<Item.ItemOption> savedOpts, String title) {
+        if (player == null || quantity <= 0 || player.session == null || player.session.userId <= 0) {
+            Logger.warning("[PetEvolutionService] refund bag full and no valid session player="
+                    + (player != null ? player.id : -1) + " item=" + itemId + " qty=" + quantity + "\n");
+            return;
+        }
+        Integer pid = (player.id > 0L && player.id <= Integer.MAX_VALUE) ? (int) player.id : null;
+        String refKey = "PET_REFUND:" + player.id + ":" + itemId + ":" + System.nanoTime();
+        Timestamp expiresAt = new Timestamp(System.currentTimeMillis() + 30L * 24L * 60L * 60L * 1000L);
+        boolean ok = RewardInboxDAO.enqueueReward(
+                player.session.userId, pid, "EVENT", refKey,
+                title, itemId, quantity, toOptionsJson(savedOpts),
+                0L, 0, 0, 0, expiresAt
+        );
+        if (!ok) {
+            Logger.error("[PetEvolutionService] CRITICAL: refund enqueue failed player="
+                    + player.id + " item=" + itemId + " qty=" + quantity + "\n");
+        } else {
+            Logger.warning("[PetEvolutionService] refund bag full -> queued inbox player="
+                    + player.id + " item=" + itemId + " qty=" + quantity + "\n");
+        }
     }
 
     private static boolean isRealPlayer(Player player) {

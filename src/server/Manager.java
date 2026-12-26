@@ -69,7 +69,7 @@ import task.TaskMain;
  */
 public final class Manager {
 
-    private static Manager instance;
+    private static volatile Manager instance;
     public static long timeRealTop = 0;
     public static byte SERVER = 1;
     public static byte SECOND_WAIT_LOGIN = 5;
@@ -125,10 +125,60 @@ public final class Manager {
     public static volatile boolean isTopWhisChanged = false;
 
     public static Manager gI() {
-        if (instance == null) {
-            instance = new Manager();
+        Manager local = instance;
+        if (local == null) {
+            synchronized (Manager.class) {
+                local = instance;
+                if (local == null) {
+                    instance = local = new Manager();
+                }
+            }
         }
-        return instance;
+        return local;
+    }
+
+    public static void shutdown() {
+        scheduler.shutdown();
+        executor.shutdown();
+        try {
+            if (!scheduler.awaitTermination(5, TimeUnit.SECONDS)) {
+                scheduler.shutdownNow();
+            }
+        } catch (InterruptedException e) {
+            scheduler.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
+        try {
+            if (!executor.awaitTermination(5, TimeUnit.SECONDS)) {
+                executor.shutdownNow();
+            }
+        } catch (InterruptedException e) {
+            executor.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private static String safeString(String s) {
+        return s == null ? "" : s;
+    }
+
+    private static JSONArray parseJsonArray(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        Object parsed = JSONValue.parse(raw);
+        return parsed instanceof JSONArray ? (JSONArray) parsed : null;
+    }
+
+    private static JSONObject parseJsonObject(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        if (raw instanceof JSONObject) {
+            return (JSONObject) raw;
+        }
+        Object parsed = JSONValue.parse(String.valueOf(raw));
+        return parsed instanceof JSONObject ? (JSONObject) parsed : null;
     }
 
     public static boolean hasNewTopScores() {
@@ -158,6 +208,7 @@ public final class Manager {
         }
     }
 
+    // NOTE: Method name says "11AM", but the schedule check is 08:13. Do not change silently without confirmation.
     public static boolean isExactly11AM() {
         Calendar calendar = Calendar.getInstance();
         int hour = calendar.get(Calendar.HOUR_OF_DAY);
@@ -305,16 +356,22 @@ public final class Manager {
                 Part part = new Part();
                 part.id = rs.getShort("id");
                 part.type = rs.getByte("type");
-                dataArray = (JSONArray) jv.parse(rs.getString("data").replaceAll("\\\"", ""));
-                for (int j = 0; j < dataArray.size(); j++) {
-                    JSONArray pd = (JSONArray) jv.parse(String.valueOf(dataArray.get(j)));
-                    part.partDetails.add(new PartDetail(Short.parseShort(String.valueOf(pd.get(0))),
-                            Byte.parseByte(String.valueOf(pd.get(1))),
-                            Byte.parseByte(String.valueOf(pd.get(2)))));
-                    pd.clear();
+                String rawData = rs.getString("data");
+                dataArray = rawData == null ? null : parseJsonArray(rawData.replaceAll("\\\"", ""));
+                if (dataArray != null) {
+                    for (int j = 0; j < dataArray.size(); j++) {
+                        JSONArray pd = parseJsonArray(String.valueOf(dataArray.get(j)));
+                        if (pd == null || pd.size() < 3) {
+                            continue;
+                        }
+                        part.partDetails.add(new PartDetail(Short.parseShort(String.valueOf(pd.get(0))),
+                                Byte.parseByte(String.valueOf(pd.get(1))),
+                                Byte.parseByte(String.valueOf(pd.get(2)))));
+                        pd.clear();
+                    }
+                    dataArray.clear();
                 }
                 parts.add(part);
-                dataArray.clear();
             }
             writePartsToFile(parts);
         } catch (Exception e) {
@@ -336,16 +393,22 @@ public final class Manager {
                     Part part = new Part();
                     part.id = rs.getShort("id");
                     part.type = rs.getByte("type");
-                    dataArray = (JSONArray) JSONValue.parse(rs.getString("data").replaceAll("\\\"", ""));
-                    for (int j = 0; j < dataArray.size(); j++) {
-                        JSONArray pd = (JSONArray) JSONValue.parse(String.valueOf(dataArray.get(j)));
-                        part.partDetails.add(new PartDetail(Short.parseShort(String.valueOf(pd.get(0))),
-                                Byte.parseByte(String.valueOf(pd.get(1))),
-                                Byte.parseByte(String.valueOf(pd.get(2)))));
-                        pd.clear();
+                    String rawData = rs.getString("data");
+                    dataArray = rawData == null ? null : parseJsonArray(rawData.replaceAll("\\\"", ""));
+                    if (dataArray != null) {
+                        for (int j = 0; j < dataArray.size(); j++) {
+                            JSONArray pd = parseJsonArray(String.valueOf(dataArray.get(j)));
+                            if (pd == null || pd.size() < 3) {
+                                continue;
+                            }
+                            part.partDetails.add(new PartDetail(Short.parseShort(String.valueOf(pd.get(0))),
+                                    Byte.parseByte(String.valueOf(pd.get(1))),
+                                    Byte.parseByte(String.valueOf(pd.get(2)))));
+                            pd.clear();
+                        }
+                        dataArray.clear();
                     }
                     parts.add(part);
-                    dataArray.clear();
                 }
             }
             writePartsToFile(parts);
@@ -371,9 +434,14 @@ public final class Manager {
                     ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     ArrHead2Frames arrHead2Frames = new ArrHead2Frames();
-                    dataArray = (JSONArray) JSONValue.parse(rs.getString("data"));
-                    for (int i = 0; i < dataArray.size(); i++) {
-                        arrHead2Frames.frames.add(Integer.valueOf(dataArray.get(i).toString()));
+                    dataArray = parseJsonArray(rs.getString("data"));
+                    if (dataArray != null) {
+                        for (int i = 0; i < dataArray.size(); i++) {
+                            Object frame = dataArray.get(i);
+                            if (frame != null) {
+                                arrHead2Frames.frames.add(Integer.valueOf(frame.toString()));
+                            }
+                        }
                     }
                     ARR_HEAD_2_FRAMES.add(arrHead2Frames);
                 }
@@ -397,36 +465,44 @@ public final class Manager {
                     if (clan.level < 1) {
                         clan.level = 1;
                     }
-                    clan.createTime = (int) (rs.getTimestamp("create_time").getTime() / 1000);
-                    dataArray = (JSONArray) JSONValue.parse(rs.getString("members"));
-                    for (int i = 0; i < dataArray.size(); i++) {
-                        dataObject = (JSONObject) JSONValue.parse(String.valueOf(dataArray.get(i)));
-                        ClanMember cm = new ClanMember();
-                        cm.clan = clan;
-                        cm.id = Integer.parseInt(String.valueOf(dataObject.get("id")));
-                        cm.name = String.valueOf(dataObject.get("name"));
-                        cm.head = Short.parseShort(String.valueOf(dataObject.get("head")));
-                        cm.body = Short.parseShort(String.valueOf(dataObject.get("body")));
-                        cm.leg = Short.parseShort(String.valueOf(dataObject.get("leg")));
-                        cm.role = Byte.parseByte(String.valueOf(dataObject.get("role")));
-                        cm.donate = Integer.parseInt(String.valueOf(dataObject.get("donate")));
-                        cm.receiveDonate = Integer.parseInt(String.valueOf(dataObject.get("receive_donate")));
-                        cm.memberPoint = Integer.parseInt(String.valueOf(dataObject.get("member_point")));
-                        cm.clanPoint = Integer.parseInt(String.valueOf(dataObject.get("clan_point")));
-                        cm.joinTime = Integer.parseInt(String.valueOf(dataObject.get("join_time")));
-                        cm.timeAskPea = Long.parseLong(String.valueOf(dataObject.get("ask_pea_time")));
-                        try {
-                            cm.powerPoint = Long.parseLong(String.valueOf(dataObject.get("power")));
-                        } catch (NumberFormatException e) {
+                    java.sql.Timestamp createTime = rs.getTimestamp("create_time");
+                    clan.createTime = createTime != null ? (int) (createTime.getTime() / 1000) : 0;
+                    dataArray = parseJsonArray(rs.getString("members"));
+                    if (dataArray != null) {
+                        for (int i = 0; i < dataArray.size(); i++) {
+                            dataObject = parseJsonObject(dataArray.get(i));
+                            if (dataObject == null) {
+                                continue;
+                            }
+                            ClanMember cm = new ClanMember();
+                            cm.clan = clan;
+                            cm.id = Integer.parseInt(String.valueOf(dataObject.get("id")));
+                            cm.name = String.valueOf(dataObject.get("name"));
+                            cm.head = Short.parseShort(String.valueOf(dataObject.get("head")));
+                            cm.body = Short.parseShort(String.valueOf(dataObject.get("body")));
+                            cm.leg = Short.parseShort(String.valueOf(dataObject.get("leg")));
+                            cm.role = Byte.parseByte(String.valueOf(dataObject.get("role")));
+                            cm.donate = Integer.parseInt(String.valueOf(dataObject.get("donate")));
+                            cm.receiveDonate = Integer.parseInt(String.valueOf(dataObject.get("receive_donate")));
+                            cm.memberPoint = Integer.parseInt(String.valueOf(dataObject.get("member_point")));
+                            cm.clanPoint = Integer.parseInt(String.valueOf(dataObject.get("clan_point")));
+                            cm.joinTime = Integer.parseInt(String.valueOf(dataObject.get("join_time")));
+                            cm.timeAskPea = Long.parseLong(String.valueOf(dataObject.get("ask_pea_time")));
+                            try {
+                                cm.powerPoint = Long.parseLong(String.valueOf(dataObject.get("power")));
+                            } catch (NumberFormatException e) {
+                            }
+                            clan.addClanMember(cm);
                         }
-                        clan.addClanMember(cm);
                     }
-                    dataArray = (JSONArray) JSONValue.parse(rs.getString("thanhTichBDKB"));
-                    if (!dataArray.isEmpty()) {
+                    dataArray = parseJsonArray(rs.getString("thanhTichBDKB"));
+                    if (dataArray != null && dataArray.size() >= 2) {
                         clan.levelDoneBanDoKhoBau = Integer.parseInt(String.valueOf(dataArray.get(0)));
                         clan.thoiGianHoanThanhBDKB = Long.parseLong(String.valueOf(dataArray.get(1)));
                     }
-                    dataArray.clear();
+                    if (dataArray != null) {
+                        dataArray.clear();
+                    }
                     CLANS.add(clan);
                 }
             }
@@ -465,30 +541,36 @@ public final class Manager {
                     skillTemplate.damInfo = rs.getString("dam_info");
                     nClass.skillTemplatess.add(skillTemplate);
 
-                    dataArray = (JSONArray) JSONValue.parse(
-                            rs.getString("skills")
+                    String rawSkills = rs.getString("skills");
+                    dataArray = rawSkills == null ? null : parseJsonArray(
+                            rawSkills
                                     .replaceAll("\\[\"", "[")
                                     .replaceAll("\"\\[", "[")
                                     .replaceAll("\"\\]", "]")
                                     .replaceAll("\\]\"", "]")
                                     .replaceAll("\\}\",\"\\{", "},{")
                     );
-                    for (int j = 0; j < dataArray.size(); j++) {
-                        JSONObject dts = (JSONObject) JSONValue.parse(String.valueOf(dataArray.get(j)));
-                        Skill skill = new Skill();
-                        skill.template = skillTemplate;
-                        skill.skillId = Short.parseShort(String.valueOf(dts.get("id")));
-                        skill.point = Byte.parseByte(String.valueOf(dts.get("point")));
-                        skill.powRequire = Long.parseLong(String.valueOf(dts.get("power_require")));
-                        skill.manaUse = Integer.parseInt(String.valueOf(dts.get("mana_use")));
-                        skill.coolDown = Integer.parseInt(String.valueOf(dts.get("cool_down")));
-                        skill.dx = Integer.parseInt(String.valueOf(dts.get("dx")));
-                        skill.dy = Integer.parseInt(String.valueOf(dts.get("dy")));
-                        skill.maxFight = Integer.parseInt(String.valueOf(dts.get("max_fight")));
-                        skill.damage = Short.parseShort(String.valueOf(dts.get("damage")));
-                        skill.price = Short.parseShort(String.valueOf(dts.get("price")));
-                        skill.moreInfo = String.valueOf(dts.get("info"));
-                        skillTemplate.skillss.add(skill);
+                    if (dataArray != null) {
+                        for (int j = 0; j < dataArray.size(); j++) {
+                            JSONObject dts = parseJsonObject(dataArray.get(j));
+                            if (dts == null) {
+                                continue;
+                            }
+                            Skill skill = new Skill();
+                            skill.template = skillTemplate;
+                            skill.skillId = Short.parseShort(String.valueOf(dts.get("id")));
+                            skill.point = Byte.parseByte(String.valueOf(dts.get("point")));
+                            skill.powRequire = Long.parseLong(String.valueOf(dts.get("power_require")));
+                            skill.manaUse = Integer.parseInt(String.valueOf(dts.get("mana_use")));
+                            skill.coolDown = Integer.parseInt(String.valueOf(dts.get("cool_down")));
+                            skill.dx = Integer.parseInt(String.valueOf(dts.get("dx")));
+                            skill.dy = Integer.parseInt(String.valueOf(dts.get("dy")));
+                            skill.maxFight = Integer.parseInt(String.valueOf(dts.get("max_fight")));
+                            skill.damage = Short.parseShort(String.valueOf(dts.get("damage")));
+                            skill.price = Short.parseShort(String.valueOf(dts.get("price")));
+                            skill.moreInfo = String.valueOf(dts.get("info"));
+                            skillTemplate.skillss.add(skill);
+                        }
                     }
                 }
             }
@@ -514,10 +596,18 @@ public final class Manager {
                     flagBag.gold = rs.getInt("gold");
                     flagBag.gem = rs.getInt("gem");
                     flagBag.iconId = rs.getShort("icon_id");
-                    String[] iconData = rs.getString("icon_data").split(",");
-                    flagBag.iconEffect = new short[iconData.length];
-                    for (int j = 0; j < iconData.length; j++) {
-                        flagBag.iconEffect[j] = Short.parseShort(iconData[j].trim());
+                    String rawIconData = rs.getString("icon_data");
+                    if (rawIconData != null && !rawIconData.isBlank()) {
+                        String[] iconData = rawIconData.split(",");
+                        flagBag.iconEffect = new short[iconData.length];
+                        for (int j = 0; j < iconData.length; j++) {
+                            String token = iconData[j].trim();
+                            if (!token.isEmpty()) {
+                                flagBag.iconEffect[j] = Short.parseShort(token);
+                            }
+                        }
+                    } else {
+                        flagBag.iconEffect = new short[0];
                     }
                     FLAGS_BAGS.add(flagBag);
                 }
@@ -579,7 +669,9 @@ public final class Manager {
                     subTask.notify = rs.getString("notify");
                     subTask.npcId = rs.getByte("npc_id");
                     subTask.mapId = rs.getShort("map");
-                    task.subTasks.add(subTask);
+                    if (task != null) {
+                        task.subTasks.add(subTask);
+                    }
                 }
             }
             Logger.success(Logger.GREEN + "Successfully loaded task (" + TASKS.size() + ")\n");
@@ -591,11 +683,22 @@ public final class Manager {
                     SideTaskTemplate sideTask = new SideTaskTemplate();
                     sideTask.id = rs.getInt("id");
                     sideTask.name = rs.getString("name");
-                    String[] mc1 = rs.getString("max_count_lv1").split("-");
-                    String[] mc2 = rs.getString("max_count_lv2").split("-");
-                    String[] mc3 = rs.getString("max_count_lv3").split("-");
-                    String[] mc4 = rs.getString("max_count_lv4").split("-");
-                    String[] mc5 = rs.getString("max_count_lv5").split("-");
+                    String mcRaw1 = rs.getString("max_count_lv1");
+                    String mcRaw2 = rs.getString("max_count_lv2");
+                    String mcRaw3 = rs.getString("max_count_lv3");
+                    String mcRaw4 = rs.getString("max_count_lv4");
+                    String mcRaw5 = rs.getString("max_count_lv5");
+                    if (mcRaw1 == null || mcRaw2 == null || mcRaw3 == null || mcRaw4 == null || mcRaw5 == null) {
+                        continue;
+                    }
+                    String[] mc1 = mcRaw1.split("-");
+                    String[] mc2 = mcRaw2.split("-");
+                    String[] mc3 = mcRaw3.split("-");
+                    String[] mc4 = mcRaw4.split("-");
+                    String[] mc5 = mcRaw5.split("-");
+                    if (mc1.length < 2 || mc2.length < 2 || mc3.length < 2 || mc4.length < 2 || mc5.length < 2) {
+                        continue;
+                    }
                     sideTask.count[0][0] = Integer.parseInt(mc1[0]);
                     sideTask.count[0][1] = Integer.parseInt(mc1[1]);
                     sideTask.count[1][0] = Integer.parseInt(mc2[0]);
@@ -632,11 +735,22 @@ public final class Manager {
                     ClanTaskTemplate clanTask = new ClanTaskTemplate();
                     clanTask.id = rs.getInt("id");
                     clanTask.name = rs.getString("name");
-                    String[] mc1 = rs.getString("max_count_lv1").split("-");
-                    String[] mc2 = rs.getString("max_count_lv2").split("-");
-                    String[] mc3 = rs.getString("max_count_lv3").split("-");
-                    String[] mc4 = rs.getString("max_count_lv4").split("-");
-                    String[] mc5 = rs.getString("max_count_lv5").split("-");
+                    String mcRaw1 = rs.getString("max_count_lv1");
+                    String mcRaw2 = rs.getString("max_count_lv2");
+                    String mcRaw3 = rs.getString("max_count_lv3");
+                    String mcRaw4 = rs.getString("max_count_lv4");
+                    String mcRaw5 = rs.getString("max_count_lv5");
+                    if (mcRaw1 == null || mcRaw2 == null || mcRaw3 == null || mcRaw4 == null || mcRaw5 == null) {
+                        continue;
+                    }
+                    String[] mc1 = mcRaw1.split("-");
+                    String[] mc2 = mcRaw2.split("-");
+                    String[] mc3 = mcRaw3.split("-");
+                    String[] mc4 = mcRaw4.split("-");
+                    String[] mc5 = mcRaw5.split("-");
+                    if (mc1.length < 2 || mc2.length < 2 || mc3.length < 2 || mc4.length < 2 || mc5.length < 2) {
+                        continue;
+                    }
                     clanTask.count[0][0] = Integer.parseInt(mc1[0]);
                     clanTask.count[0][1] = Integer.parseInt(mc1[1]);
                     clanTask.count[1][0] = Integer.parseInt(mc2[0]);
@@ -728,7 +842,7 @@ public final class Manager {
             try (PreparedStatement ps = ConnectionDatabase.prepareStatement("select * from notify order by id desc");
                     ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    NOTIFY.add(rs.getString("name") + "<>" + rs.getString("text"));
+                    NOTIFY.add(safeString(rs.getString("name")) + "<>" + safeString(rs.getString("text")));
                 }
             }
             Logger.success(Logger.GREEN + "Successfully loaded notify (" + NOTIFY.size() + ")\n");
@@ -767,12 +881,17 @@ public final class Manager {
                     byte isUp = rs.getByte("isUpTop");
                     boolean isBuy = rs.getByte("isBuy") == 1;
                     List<Item.ItemOption> op = new ArrayList<>();
-                    JSONArray jsa2 = (JSONArray) JSONValue.parse(rs.getString("itemOption"));
-                    for (int j = 0; j < jsa2.size(); ++j) {
-                        JSONObject jso2 = (JSONObject) jsa2.get(j);
-                        int idOptions = Integer.parseInt(jso2.get("id").toString());
-                        int param = Integer.parseInt(jso2.get("param").toString());
-                        op.add(new Item.ItemOption(idOptions, param));
+                    JSONArray jsa2 = parseJsonArray(rs.getString("itemOption"));
+                    if (jsa2 != null) {
+                        for (int j = 0; j < jsa2.size(); ++j) {
+                            JSONObject jso2 = parseJsonObject(jsa2.get(j));
+                            if (jso2 == null || jso2.get("id") == null || jso2.get("param") == null) {
+                                continue;
+                            }
+                            int idOptions = Integer.parseInt(jso2.get("id").toString());
+                            int param = Integer.parseInt(jso2.get("param").toString());
+                            op.add(new Item.ItemOption(idOptions, param));
+                        }
                     }
                     ConsignShopManager.gI().listItem.add(new ConsignItem(i, itemId, idPl, tab, gold, gem, quantity, isUp, op, isBuy));
                 }
@@ -822,10 +941,13 @@ public final class Manager {
                     template.idItem = rs.getInt("idItem");
                     template.NAME = rs.getString("NAME");
 
-                    JSONArray option = (JSONArray) JSONValue.parse(rs.getString("Options"));
+                    JSONArray option = parseJsonArray(rs.getString("Options"));
                     if (option != null) {
                         for (int u = 0; u < option.size(); u++) {
-                            JSONObject jsonobject = (JSONObject) option.get(u);
+                            JSONObject jsonobject = parseJsonObject(option.get(u));
+                            if (jsonobject == null || jsonobject.get("id") == null || jsonobject.get("param") == null) {
+                                continue;
+                            }
                             int optionId = Integer.parseInt(jsonobject.get("id").toString());
                             int param = Integer.parseInt(jsonobject.get("param").toString());
                             template.options.add(new Item.ItemOption(optionId, param));
@@ -840,15 +962,15 @@ public final class Manager {
             try (PreparedStatement psCount = ConnectionDatabase.prepareStatement("select count(id) from map_template");
                     ResultSet rsCount = psCount.executeQuery()) {
                 if (rsCount.first()) {
-                    countRow = rsCount.getShort(1);
+                    countRow = rsCount.getInt(1);
                 }
             }
             if (countRow >= 0) {
                 MAP_TEMPLATES = new MapTemplate[countRow];
                 try (PreparedStatement ps = ConnectionDatabase.prepareStatement("select * from map_template");
                         ResultSet rs = ps.executeQuery()) {
-                    short i = 0;
-                    while (rs.next()) {
+                    int i = 0;
+                    while (rs.next() && i < MAP_TEMPLATES.length) {
                         MapTemplate mapTemplate = new MapTemplate();
                         int mapId = rs.getInt("id");
                         String mapName = rs.getString("name");
@@ -862,58 +984,100 @@ public final class Manager {
                         mapTemplate.zones = rs.getByte("zones");
                         mapTemplate.maxPlayerPerZone = rs.getByte("max_player");
                         //load waypoints
-                        dataArray = (JSONArray) JSONValue.parse(rs.getString("waypoints")
+                        String rawWaypoints = rs.getString("waypoints");
+                        dataArray = rawWaypoints == null ? null : parseJsonArray(rawWaypoints
                                 .replaceAll("\\[\"\\[", "[[")
                                 .replaceAll("\\]\"\\]", "]]")
                                 .replaceAll("\",\"", ",")
                         );
-                        for (int j = 0; j < dataArray.size(); j++) {
-                            WayPoint wp = new WayPoint();
-                            JSONArray dtwp = (JSONArray) JSONValue.parse(String.valueOf(dataArray.get(j)));
-                            wp.name = String.valueOf(dtwp.get(0));
-                            wp.minX = Short.parseShort(String.valueOf(dtwp.get(1)));
-                            wp.minY = Short.parseShort(String.valueOf(dtwp.get(2)));
-                            wp.maxX = Short.parseShort(String.valueOf(dtwp.get(3)));
-                            wp.maxY = Short.parseShort(String.valueOf(dtwp.get(4)));
-                            wp.isEnter = Byte.parseByte(String.valueOf(dtwp.get(5))) == 1;
-                            wp.isOffline = Byte.parseByte(String.valueOf(dtwp.get(6))) == 1;
-                            wp.goMap = Short.parseShort(String.valueOf(dtwp.get(7)));
-                            wp.goX = Short.parseShort(String.valueOf(dtwp.get(8)));
-                            wp.goY = Short.parseShort(String.valueOf(dtwp.get(9)));
-                            mapTemplate.wayPoints.add(wp);
-                            dtwp.clear();
+                        if (dataArray != null) {
+                            for (int j = 0; j < dataArray.size(); j++) {
+                                WayPoint wp = new WayPoint();
+                                JSONArray dtwp = parseJsonArray(String.valueOf(dataArray.get(j)));
+                                if (dtwp == null || dtwp.size() < 10) {
+                                    continue;
+                                }
+                                wp.name = String.valueOf(dtwp.get(0));
+                                wp.minX = Short.parseShort(String.valueOf(dtwp.get(1)));
+                                wp.minY = Short.parseShort(String.valueOf(dtwp.get(2)));
+                                wp.maxX = Short.parseShort(String.valueOf(dtwp.get(3)));
+                                wp.maxY = Short.parseShort(String.valueOf(dtwp.get(4)));
+                                wp.isEnter = Byte.parseByte(String.valueOf(dtwp.get(5))) == 1;
+                                wp.isOffline = Byte.parseByte(String.valueOf(dtwp.get(6))) == 1;
+                                wp.goMap = Short.parseShort(String.valueOf(dtwp.get(7)));
+                                wp.goX = Short.parseShort(String.valueOf(dtwp.get(8)));
+                                wp.goY = Short.parseShort(String.valueOf(dtwp.get(9)));
+                                mapTemplate.wayPoints.add(wp);
+                                dtwp.clear();
+                            }
+                            dataArray.clear();
                         }
-                        dataArray.clear();
                         //load mobs
-                        dataArray = (JSONArray) JSONValue.parse(rs.getString("mobs").replaceAll("\\\"", ""));
-                        mapTemplate.mobTemp = new byte[dataArray.size()];
-                        mapTemplate.mobLevel = new byte[dataArray.size()];
-                        mapTemplate.mobHp = new int[dataArray.size()];
-                        mapTemplate.mobX = new short[dataArray.size()];
-                        mapTemplate.mobY = new short[dataArray.size()];
-                        for (int j = 0; j < dataArray.size(); j++) {
-                            JSONArray dtm = (JSONArray) JSONValue.parse(String.valueOf(dataArray.get(j)));
-                            mapTemplate.mobTemp[j] = Byte.parseByte(String.valueOf(dtm.get(0)));
-                            mapTemplate.mobLevel[j] = Byte.parseByte(String.valueOf(dtm.get(1)));
-                            mapTemplate.mobHp[j] = Integer.parseInt(String.valueOf(dtm.get(2)));
-                            mapTemplate.mobX[j] = Short.parseShort(String.valueOf(dtm.get(3)));
-                            mapTemplate.mobY[j] = Short.parseShort(String.valueOf(dtm.get(4)));
-                            dtm.clear();
+                        String rawMobs = rs.getString("mobs");
+                        dataArray = rawMobs == null ? null : parseJsonArray(rawMobs.replaceAll("\\\"", ""));
+                        if (dataArray != null) {
+                            int nMobs = dataArray.size();
+                            byte[] mobTemp = new byte[nMobs];
+                            byte[] mobLevel = new byte[nMobs];
+                            int[] mobHp = new int[nMobs];
+                            short[] mobX = new short[nMobs];
+                            short[] mobY = new short[nMobs];
+                            int valid = 0;
+                            for (int j = 0; j < nMobs; j++) {
+                                JSONArray dtm = parseJsonArray(String.valueOf(dataArray.get(j)));
+                                if (dtm == null || dtm.size() < 5) {
+                                    continue;
+                                }
+                                mobTemp[valid] = Byte.parseByte(String.valueOf(dtm.get(0)));
+                                mobLevel[valid] = Byte.parseByte(String.valueOf(dtm.get(1)));
+                                mobHp[valid] = Integer.parseInt(String.valueOf(dtm.get(2)));
+                                mobX[valid] = Short.parseShort(String.valueOf(dtm.get(3)));
+                                mobY[valid] = Short.parseShort(String.valueOf(dtm.get(4)));
+                                valid++;
+                                dtm.clear();
+                            }
+                            mapTemplate.mobTemp = valid == nMobs ? mobTemp : Arrays.copyOf(mobTemp, valid);
+                            mapTemplate.mobLevel = valid == nMobs ? mobLevel : Arrays.copyOf(mobLevel, valid);
+                            mapTemplate.mobHp = valid == nMobs ? mobHp : Arrays.copyOf(mobHp, valid);
+                            mapTemplate.mobX = valid == nMobs ? mobX : Arrays.copyOf(mobX, valid);
+                            mapTemplate.mobY = valid == nMobs ? mobY : Arrays.copyOf(mobY, valid);
+                            dataArray.clear();
+                        } else {
+                            mapTemplate.mobTemp = new byte[0];
+                            mapTemplate.mobLevel = new byte[0];
+                            mapTemplate.mobHp = new int[0];
+                            mapTemplate.mobX = new short[0];
+                            mapTemplate.mobY = new short[0];
                         }
-                        dataArray.clear();
                         //load npcs
-                        dataArray = (JSONArray) JSONValue.parse(rs.getString("npcs").replaceAll("\\\"", ""));
-                        mapTemplate.npcId = new byte[dataArray.size()];
-                        mapTemplate.npcX = new short[dataArray.size()];
-                        mapTemplate.npcY = new short[dataArray.size()];
-                        for (int j = 0; j < dataArray.size(); j++) {
-                            JSONArray dtn = (JSONArray) JSONValue.parse(String.valueOf(dataArray.get(j)));
-                            mapTemplate.npcId[j] = Byte.parseByte(String.valueOf(dtn.get(0)));
-                            mapTemplate.npcX[j] = Short.parseShort(String.valueOf(dtn.get(1)));
-                            mapTemplate.npcY[j] = Short.parseShort(String.valueOf(dtn.get(2)));
-                            dtn.clear();
+                        String rawNpcs = rs.getString("npcs");
+                        dataArray = rawNpcs == null ? null : parseJsonArray(rawNpcs.replaceAll("\\\"", ""));
+                        if (dataArray != null) {
+                            int nNpcs = dataArray.size();
+                            byte[] npcId = new byte[nNpcs];
+                            short[] npcX = new short[nNpcs];
+                            short[] npcY = new short[nNpcs];
+                            int valid = 0;
+                            for (int j = 0; j < nNpcs; j++) {
+                                JSONArray dtn = parseJsonArray(String.valueOf(dataArray.get(j)));
+                                if (dtn == null || dtn.size() < 3) {
+                                    continue;
+                                }
+                                npcId[valid] = Byte.parseByte(String.valueOf(dtn.get(0)));
+                                npcX[valid] = Short.parseShort(String.valueOf(dtn.get(1)));
+                                npcY[valid] = Short.parseShort(String.valueOf(dtn.get(2)));
+                                valid++;
+                                dtn.clear();
+                            }
+                            mapTemplate.npcId = valid == nNpcs ? npcId : Arrays.copyOf(npcId, valid);
+                            mapTemplate.npcX = valid == nNpcs ? npcX : Arrays.copyOf(npcX, valid);
+                            mapTemplate.npcY = valid == nNpcs ? npcY : Arrays.copyOf(npcY, valid);
+                            dataArray.clear();
+                        } else {
+                            mapTemplate.npcId = new byte[0];
+                            mapTemplate.npcX = new short[0];
+                            mapTemplate.npcY = new short[0];
                         }
-                        dataArray.clear();
                         MAP_TEMPLATES[i++] = mapTemplate;
                     }
                 }
@@ -932,22 +1096,26 @@ public final class Manager {
                     rd.Template = rs.getShort("mob_id");
                     rd.Name = rs.getString("name");
                     rd.Info = rs.getString("info");
-                    JSONArray arr = (JSONArray) JSONValue.parse(rs.getString("body"));
-                    for (int i = 0; i < arr.size(); i++) {
-                        JSONObject ob = (JSONObject) arr.get(i);
-                        if (ob != null) {
-                            rd.Head = Short.parseShort(ob.get("head").toString());
-                            rd.Body = Short.parseShort(ob.get("body").toString());
-                            rd.Leg = Short.parseShort(ob.get("leg").toString());
-                            rd.Bag = Short.parseShort(ob.get("bag").toString());
+                    JSONArray arr = parseJsonArray(rs.getString("body"));
+                    if (arr != null) {
+                        for (int i = 0; i < arr.size(); i++) {
+                            JSONObject ob = parseJsonObject(arr.get(i));
+                            if (ob != null) {
+                                rd.Head = Short.parseShort(ob.get("head").toString());
+                                rd.Body = Short.parseShort(ob.get("body").toString());
+                                rd.Leg = Short.parseShort(ob.get("leg").toString());
+                                rd.Bag = Short.parseShort(ob.get("bag").toString());
+                            }
                         }
                     }
                     rd.Options.clear();
-                    arr = (JSONArray) JSONValue.parse(rs.getString("options"));
-                    for (int i = 0; i < arr.size(); i++) {
-                        JSONObject ob = (JSONObject) arr.get(i);
-                        if (ob != null) {
-                            rd.Options.add(new OptionCard(Integer.parseInt(ob.get("id").toString()), Short.parseShort(ob.get("param").toString()), Byte.parseByte(ob.get("activeCard").toString())));
+                    arr = parseJsonArray(rs.getString("options"));
+                    if (arr != null) {
+                        for (int i = 0; i < arr.size(); i++) {
+                            JSONObject ob = parseJsonObject(arr.get(i));
+                            if (ob != null) {
+                                rd.Options.add(new OptionCard(Integer.parseInt(ob.get("id").toString()), Short.parseShort(ob.get("param").toString()), Byte.parseByte(ob.get("activeCard").toString())));
+                            }
                         }
                     }
                     rd.Require = rs.getShort("require");
@@ -971,20 +1139,27 @@ public final class Manager {
                     }
                     giftcode.datecreate = rs.getTimestamp("datecreate");
                     giftcode.dateexpired = rs.getTimestamp("expired");
-                    JSONArray jar = (JSONArray) JSONValue.parse(rs.getString("detail"));
+                    JSONArray jar = parseJsonArray(rs.getString("detail"));
                     if (jar != null) {
                         for (int i = 0; i < jar.size(); ++i) {
-                            JSONObject jsonObj = (JSONObject) jar.get(i);
+                            JSONObject jsonObj = parseJsonObject(jar.get(i));
+                            if (jsonObj == null || jsonObj.get("id") == null || jsonObj.get("quantity") == null) {
+                                continue;
+                            }
 
                             int id = Integer.parseInt(jsonObj.get("id").toString());
                             int quantity = Integer.parseInt(jsonObj.get("quantity").toString());
 
-                            JSONArray option = (JSONArray) jsonObj.get("options");
+                            Object rawOpts = jsonObj.get("options");
+                            JSONArray option = rawOpts instanceof JSONArray ? (JSONArray) rawOpts : null;
                             ArrayList<ItemOption> optionList = new ArrayList<>();
 
                             if (option != null) {
                                 for (int u = 0; u < option.size(); u++) {
-                                    JSONObject jsonobject = (JSONObject) option.get(u);
+                                    JSONObject jsonobject = parseJsonObject(option.get(u));
+                                    if (jsonobject == null || jsonobject.get("id") == null || jsonobject.get("param") == null) {
+                                        continue;
+                                    }
                                     int optionId = Integer.parseInt(jsonobject.get("id").toString());
                                     int param = Integer.parseInt(jsonobject.get("param").toString());
                                     optionList.add(new Item.ItemOption(optionId, param));
@@ -1177,6 +1352,7 @@ public final class Manager {
                 }
             }
         } catch (IOException e) {
+            Logger.logException(Manager.class, e, "Không thể đọc tile_map_data cho mapId=" + mapId);
         }
         return tileMap;
     }

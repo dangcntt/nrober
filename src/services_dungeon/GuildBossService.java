@@ -196,6 +196,7 @@ public class GuildBossService {
     private static final class ClanLiveState {
         final int clanId;
         final String weekKey;
+        final Object persistLock = new Object();
         int stage;
         int phasesLeft;
         int currentBarHp;
@@ -301,10 +302,12 @@ public class GuildBossService {
                 }
             }
             for (ClanLiveState st : liveStates.values()) {
+                boolean isDirty;
                 synchronized (st) {
-                    if (st.dirty) {
-                        persistClanState(st);
-                    }
+                    isDirty = st.dirty;
+                }
+                if (isDirty) {
+                    persistClanState(st);
                 }
             }
         } catch (Exception e) {
@@ -495,10 +498,12 @@ public class GuildBossService {
         flushRunPending(run);
         ClanLiveState state = liveStates.get(stateKey(run.clanId, run.weekKey));
         if (state != null) {
+            boolean isDirty;
             synchronized (state) {
-                if (state.dirty) {
-                    persistClanState(state);
-                }
+                isDirty = state.dirty;
+            }
+            if (isDirty) {
+                persistClanState(state);
             }
         }
         Player pl = server.Client.gI().getPlayer(run.playerId);
@@ -620,7 +625,6 @@ public class GuildBossService {
                             state.currentBarHp = 0;
                             state.phasesLeft = 0;
                         }
-                        persistClanState(state);
                     }
                 }
             }
@@ -628,6 +632,10 @@ public class GuildBossService {
             outStage = state.stage;
             outBarHp = state.currentBarHp;
             outPhasesLeft = state.phasesLeft;
+        }
+
+        if (stageCleared) {
+            persistClanState(state);
         }
 
         if (!dodged && applied > 0) {
@@ -880,23 +888,43 @@ public class GuildBossService {
     }
 
     private void persistClanState(ClanLiveState st) {
-        long delta = st.pendingDmgDelta;
-        final String sql = "UPDATE clan_boss_state SET "
-                + "stage = ?, phases_left = ?, current_bar_hp = ?, total_dmg_dealt = total_dmg_dealt + ? "
-                + "WHERE clan_id = ? AND week_key = ?";
-        try (Connection con = DBConnecter.getConnectionServer();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, st.stage);
-            ps.setInt(2, st.phasesLeft);
-            ps.setInt(3, Math.max(0, Math.min(MAX_SAFE_BAR_HP, st.currentBarHp)));
-            ps.setLong(4, Math.max(0L, delta));
-            ps.setInt(5, st.clanId);
-            ps.setString(6, st.weekKey);
-            ps.executeUpdate();
-            st.pendingDmgDelta -= delta;
-            st.dirty = st.pendingDmgDelta > 0L;
-        } catch (Exception e) {
-            Logger.error("GuildBossService.persistClanState error: " + e.getMessage() + "\n");
+        synchronized (st.persistLock) {
+            int snapStage;
+            int snapPhasesLeft;
+            int snapBarHp;
+            long delta;
+            int snapClanId;
+            String snapWeekKey;
+            synchronized (st) {
+                if (!st.dirty && st.pendingDmgDelta <= 0L) {
+                    return;
+                }
+                snapStage = st.stage;
+                snapPhasesLeft = st.phasesLeft;
+                snapBarHp = Math.max(0, Math.min(MAX_SAFE_BAR_HP, st.currentBarHp));
+                delta = st.pendingDmgDelta;
+                snapClanId = st.clanId;
+                snapWeekKey = st.weekKey;
+            }
+            final String sql = "UPDATE clan_boss_state SET "
+                    + "stage = ?, phases_left = ?, current_bar_hp = ?, total_dmg_dealt = total_dmg_dealt + ? "
+                    + "WHERE clan_id = ? AND week_key = ?";
+            try (Connection con = DBConnecter.getConnectionServer();
+                 PreparedStatement ps = con.prepareStatement(sql)) {
+                ps.setInt(1, snapStage);
+                ps.setInt(2, snapPhasesLeft);
+                ps.setInt(3, snapBarHp);
+                ps.setLong(4, Math.max(0L, delta));
+                ps.setInt(5, snapClanId);
+                ps.setString(6, snapWeekKey);
+                ps.executeUpdate();
+                synchronized (st) {
+                    st.pendingDmgDelta = Math.max(0L, st.pendingDmgDelta - delta);
+                    st.dirty = st.pendingDmgDelta > 0L;
+                }
+            } catch (Exception e) {
+                Logger.error("GuildBossService.persistClanState error: " + e.getMessage() + "\n");
+            }
         }
     }
 

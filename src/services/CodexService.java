@@ -573,6 +573,19 @@ public class CodexService {
             );
             if (ok) {
                 Service.gI().sendThongBao(player, "Đã gửi " + coinQty + " Xu Sưu Tập Codex vào Hộp Thư!");
+            } else {
+                final String sqlRevert = "UPDATE player_codex_progress SET reward_claimed_at = NULL "
+                        + "WHERE player_id = ? AND entry_id = ?";
+                try (Connection con = DBConnecter.getConnectionServer();
+                     PreparedStatement ps = con.prepareStatement(sqlRevert)) {
+                    ps.setInt(1, pid);
+                    ps.setInt(2, entryId);
+                    ps.executeUpdate();
+                } catch (Exception e) {
+                    Logger.error("CodexService.claimEntryReward revert error player=" + pid
+                            + " entry=" + entryId + ": " + e.getMessage() + "\n");
+                }
+                Service.gI().sendThongBao(player, "Lỗi gửi quà vào Hộp Thư, vui lòng thử lại!");
             }
             return ok;
         }

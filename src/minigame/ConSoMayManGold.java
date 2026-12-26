@@ -35,9 +35,9 @@ public class ConSoMayManGold implements Runnable {
     public long cost = 1;
     public long min = 0;
     public long max = 99;
-    public long result = 0;
+    public volatile long result = 0;
     public long result_next = Util.nextInt((int) min, (int) max);
-    public String result_name;
+    public volatile String result_name;
 
     private static final int MAX_HISTORY_RESULTS = 50;
 
@@ -46,17 +46,24 @@ public class ConSoMayManGold implements Runnable {
     private final Object roundLock = new Object();
     private volatile List<ConSoMayManData> lastRoundSnapshot = new ArrayList<>();
 
-    private static ConSoMayManGold instance;
+    private static volatile ConSoMayManGold instance;
     private volatile boolean inBettingPhase = true;
 
     private ConSoMayManGold() {
     }
 
     public static ConSoMayManGold gI() {
-        if (instance == null) {
-            instance = new ConSoMayManGold();
+        ConSoMayManGold local = instance;
+        if (local == null) {
+            synchronized (ConSoMayManGold.class) {
+                local = instance;
+                if (local == null) {
+                    local = new ConSoMayManGold();
+                    instance = local;
+                }
+            }
         }
-        return instance;
+        return local;
     }
 
     @Override
@@ -81,6 +88,7 @@ public class ConSoMayManGold implements Runnable {
                 }
                 Thread.sleep(1000);
             } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
                 break;
             } catch (Exception e) {
                 e.printStackTrace();
@@ -113,12 +121,12 @@ public class ConSoMayManGold implements Runnable {
                     } else {
                         InventoryService.gI().subQuantityItemsBag(player, thoiVang, (int) this.cost);
                         ConSoMayManData data = new ConSoMayManData();
-                        data.id = (int) player.id;
+                        data.id = player.id;
                         data.point = point;
                         data.conSoMayManNgoc = 0;
                         data.conSoMayManVang = 1;
                         players.add(data);
-                        chosenNumbers = strNumberUnlocked((int) player.id);
+                        chosenNumbers = strNumberUnlocked(player.id);
                     }
                 }
             }
@@ -160,12 +168,12 @@ public class ConSoMayManGold implements Runnable {
                     } else {
                         InventoryService.gI().subQuantityItemsBag(player, thoiVang, (int) this.cost);
                         ConSoMayManData data = new ConSoMayManData();
-                        data.id = (int) player.id;
+                        data.id = player.id;
                         data.point = generatedPoint;
                         data.conSoMayManNgoc = 0;
                         data.conSoMayManVang = 1;
                         players.add(data);
-                        chosenNumbers = strNumberUnlocked((int) player.id);
+                        chosenNumbers = strNumberUnlocked(player.id);
                     }
                 }
             }
@@ -207,12 +215,12 @@ public class ConSoMayManGold implements Runnable {
                     } else {
                         InventoryService.gI().subQuantityItemsBag(player, thoiVang, (int) this.cost);
                         ConSoMayManData data = new ConSoMayManData();
-                        data.id = (int) player.id;
+                        data.id = player.id;
                         data.point = generatedPoint;
                         data.conSoMayManNgoc = 0;
                         data.conSoMayManVang = 1;
                         players.add(data);
-                        chosenNumbers = strNumberUnlocked((int) player.id);
+                        chosenNumbers = strNumberUnlocked(player.id);
                     }
                 }
             }
@@ -226,7 +234,7 @@ public class ConSoMayManGold implements Runnable {
         Service.gI().showYourNumber(player, chosenNumbers, null, null, 0);
     }
 
-    private String strNumberUnlocked(int id) {
+    private String strNumberUnlocked(long id) {
         String number = "";
         List<ConSoMayManData> pl = players.stream().filter(d -> d.id == id).collect(Collectors.toList());
         for (int i = 0; i < pl.size(); i++) {
@@ -236,24 +244,25 @@ public class ConSoMayManGold implements Runnable {
         return number;
     }
 
-    public String strNumber(int id) {
+    public String strNumber(long id) {
         synchronized (roundLock) {
             return strNumberUnlocked(id);
         }
     }
 
-    public String strFinish(int id) {
-        String finish = "Con số trúng thưởng là " + result + " chúc bạn may mắn lần sau";
+    public String strFinish(long id) {
+        long roundResult = this.result;
+        String finish = "Con số trúng thưởng là " + roundResult + " chúc bạn may mắn lần sau";
         Player currentPlayer = Client.gI().getPlayer(id);
         List<ConSoMayManData> snap = lastRoundSnapshot;
         for (ConSoMayManData g : snap) {
-            if (id == g.id && g.point == result && g.conSoMayManVang == 1) {
+            if (id == g.id && g.point == roundResult && g.conSoMayManVang == 1) {
                 if (currentPlayer != null) {
                     finish = "Chúc mừng " + currentPlayer.name
                             + " đã thắng " + Util.numberToMoney(this.rewardAmount)
-                            + " thỏi vàng với con số may mắn " + result;
+                            + " thỏi vàng với con số may mắn " + roundResult;
                 } else {
-                    finish = "Chúc mừng người chơi ID: " + g.id + " đã thắng " + Util.numberToMoney(this.rewardAmount) + " thỏi vàng với con số may mắn " + result;
+                    finish = "Chúc mừng người chơi ID: " + g.id + " đã thắng " + Util.numberToMoney(this.rewardAmount) + " thỏi vàng với con số may mắn " + roundResult;
                 }
                 break;
             }
@@ -275,18 +284,20 @@ public class ConSoMayManGold implements Runnable {
             players.clear();
         }
 
-        Set<Integer> paidWinners = new HashSet<>();
-        Map<Integer, String> finishMap = new HashMap<>();
+        Set<Long> paidWinners = new HashSet<>();
+        Map<Long, String> finishMap = new HashMap<>();
         StringBuilder winnersBuilder = new StringBuilder();
         long roundTag = System.currentTimeMillis();
 
         for (ConSoMayManData g : snapshot) {
-            Player player = Client.gI().getPlayer(g.id);
             if (g.point == result && g.conSoMayManVang == 1 && paidWinners.add(g.id)) {
-                if (player != null) {
+                Player player = Client.gI().getPlayer(g.id);
+                if (player != null && player.inventory != null && !player.beforeDispose) {
                     boolean added = false;
-                    if (player.inventory != null) {
-                        synchronized (player.inventory) {
+                    boolean stillOnline = false;
+                    synchronized (player.inventory) {
+                        if (!player.beforeDispose) {
+                            stillOnline = true;
                             List<Item> bagSnap = InventoryService.gI().copyItemsBag(player);
                             try {
                                 Item item = ItemService.gI().createNewItem((short) 457, (int) this.rewardAmount);
@@ -300,66 +311,72 @@ public class ConSoMayManGold implements Runnable {
                             }
                         }
                     }
-                    if (added) {
-                        InventoryService.gI().sendItemBags(player);
-                        finishMap.put(g.id, "Chúc mừng " + player.name
-                                + " đã thắng " + Util.numberToMoney(this.rewardAmount)
-                                + " thỏi vàng với con số may mắn " + result);
-                    } else {
-                        int accountId = (player.session != null && player.session.userId > 0)
-                                ? player.session.userId : lookupAccountId(g.id);
-                        boolean enqueued = false;
-                        if (accountId > 0) {
-                            String refKey = "CSMM_GOLD:" + roundTag + ":" + g.id;
-                            enqueued = RewardInboxDAO.enqueueReward(accountId, g.id, "EVENT", refKey,
-                                    "Thắng Con Số May Mắn Vàng (#" + result + ")", 457, (int) this.rewardAmount, null,
-                                    0L, 0, 0, 0, null);
-                        }
-                        if (enqueued) {
-                            finishMap.put(g.id, "Bạn trúng " + Util.numberToMoney(this.rewardAmount)
-                                    + " thỏi vàng! Do hành trang đầy, quà đã được gửi vào Hộp Thư.");
+                    if (stillOnline) {
+                        if (added) {
+                            InventoryService.gI().sendItemBags(player);
+                            finishMap.put(g.id, "Chúc mừng " + player.name
+                                    + " đã thắng " + Util.numberToMoney(this.rewardAmount)
+                                    + " thỏi vàng với con số may mắn " + result);
                         } else {
-                            Logger.log(Logger.RED, "CSMM Gold: không thể trao " + this.rewardAmount + " thỏi vàng cho " + player.name + " (id=" + player.id + ")!\n");
-                            finishMap.put(g.id, "Bạn trúng " + Util.numberToMoney(this.rewardAmount)
-                                    + " thỏi vàng nhưng hành trang đầy! Vui lòng liên hệ Admin.");
+                            int accountId = (player.session != null && player.session.userId > 0)
+                                    ? player.session.userId : lookupAccountId(g.id);
+                            boolean enqueued = false;
+                            if (accountId > 0) {
+                                String refKey = "CSMM_GOLD:" + roundTag + ":" + g.id;
+                                Integer pid = (g.id > 0L && g.id <= Integer.MAX_VALUE) ? (int) g.id : null;
+                                enqueued = RewardInboxDAO.enqueueReward(accountId, pid, "EVENT", refKey,
+                                        "Thắng Con Số May Mắn Vàng (#" + result + ")", 457, (int) this.rewardAmount, null,
+                                        0L, 0, 0, 0, null);
+                            }
+                            if (enqueued) {
+                                finishMap.put(g.id, "Bạn trúng " + Util.numberToMoney(this.rewardAmount)
+                                        + " thỏi vàng! Do hành trang đầy, quà đã được gửi vào Hộp Thư.");
+                            } else {
+                                Logger.log(Logger.RED, "CSMM Gold: không thể trao " + this.rewardAmount + " thỏi vàng cho " + player.name + " (id=" + player.id + ")!\n");
+                                finishMap.put(g.id, "Bạn trúng " + Util.numberToMoney(this.rewardAmount)
+                                        + " thỏi vàng nhưng hành trang đầy! Vui lòng liên hệ Admin.");
+                            }
                         }
+                        winnersBuilder.append(player.name).append(",");
+                        continue;
                     }
-                    winnersBuilder.append(player.name).append(",");
-                } else {
-                    int accountId = lookupAccountId(g.id);
-                    if (accountId > 0) {
-                        String refKey = "CSMM_GOLD:" + roundTag + ":" + g.id;
-                        if (!RewardInboxDAO.enqueueReward(accountId, g.id, "EVENT", refKey,
-                                "Thắng Con Số May Mắn Vàng (#" + result + ")", 457, (int) this.rewardAmount, null,
-                                0L, 0, 0, 0, null)) {
-                            Logger.error("CSMM Gold: failed to enqueue offline reward ref=" + refKey + "\n");
-                        }
-                    } else {
-                        Logger.error("CSMM Gold: missing accountId for offline player id=" + g.id + "\n");
-                    }
-                    finishMap.put(g.id, "Chúc mừng người chơi ID: " + g.id + " đã thắng " + Util.numberToMoney(this.rewardAmount) + " thỏi vàng với con số may mắn " + result);
-                    winnersBuilder.append("ID:").append(g.id).append(",");
                 }
+                int accountId = (player != null && player.session != null && player.session.userId > 0)
+                        ? player.session.userId : lookupAccountId(g.id);
+                if (accountId > 0) {
+                    String refKey = "CSMM_GOLD:" + roundTag + ":" + g.id;
+                    Integer pid = (g.id > 0L && g.id <= Integer.MAX_VALUE) ? (int) g.id : null;
+                    if (!RewardInboxDAO.enqueueReward(accountId, pid, "EVENT", refKey,
+                            "Thắng Con Số May Mắn Vàng (#" + result + ")", 457, (int) this.rewardAmount, null,
+                            0L, 0, 0, 0, null)) {
+                        Logger.error("CSMM Gold: failed to enqueue offline reward ref=" + refKey + "\n");
+                    }
+                } else {
+                    Logger.error("CSMM Gold: missing accountId for offline player id=" + g.id + "\n");
+                }
+                finishMap.put(g.id, "Chúc mừng người chơi ID: " + g.id + " đã thắng " + Util.numberToMoney(this.rewardAmount) + " thỏi vàng với con số may mắn " + result);
+                winnersBuilder.append("ID:").append(g.id).append(",");
             }
         }
 
         if (winnersBuilder.length() > 0) {
             winnersBuilder.setLength(winnersBuilder.length() - 1);
         }
-        this.result_name = winnersBuilder.toString();
+        String winnerNames = winnersBuilder.toString();
+        this.result_name = winnerNames;
 
-        Set<Integer> notified = new HashSet<>();
+        Set<Long> notified = new HashSet<>();
         for (ConSoMayManData g : snapshot) {
             if (!notified.add(g.id)) {
                 continue;
             }
             Player player = Client.gI().getPlayer(g.id);
-            if (player != null) {
+            if (player != null && !player.beforeDispose) {
                 String finishText = finishMap.getOrDefault(g.id, "Con số trúng thưởng là " + result + " chúc bạn may mắn lần sau");
                 Service.gI().showYourNumber(player, "", result + "", finishText, 1);
                 String msg = "Con số may mắn Vàng vòng này là: " + result;
-                if (!result_name.isEmpty()) {
-                    msg += ". Người thắng cuộc: " + result_name;
+                if (!winnerNames.isEmpty()) {
+                    msg += ". Người thắng cuộc: " + winnerNames;
                 } else {
                     msg += ". Không có người thắng cuộc.";
                 }
@@ -368,10 +385,10 @@ public class ConSoMayManGold implements Runnable {
         }
     }
 
-    private int lookupAccountId(int playerId) {
+    private int lookupAccountId(long playerId) {
         try (Connection con = DBConnecter.getConnectionServer();
              PreparedStatement ps = con.prepareStatement("SELECT account_id FROM player WHERE id = ? LIMIT 1")) {
-            ps.setInt(1, playerId);
+            ps.setLong(1, playerId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     return rs.getInt(1);

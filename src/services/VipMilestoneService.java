@@ -59,6 +59,7 @@ public final class VipMilestoneService {
     private volatile long configLoadedAt = 0L;
 
     // Server-side QoL auto-pickup state (Zero-Rebuild: no client packet changes)
+    // TODO: Persist autoPickupUntilMs in DB and load on login so server restarts do not clear 30-day auto-pickup.
     private final ConcurrentHashMap<Integer, Long> autoPickupUntilMs = new ConcurrentHashMap<>();
 
     private VipMilestoneService() {
@@ -182,10 +183,19 @@ public final class VipMilestoneService {
 
         // Enqueue rewards into unified inbox (strictly 0 TV 457 & 100% opt 30)
         Timestamp expiresAt = new Timestamp(System.currentTimeMillis() + INBOX_EXPIRE_MS);
+        int enqueuedOk = 0;
+        int enqueueFailed = 0;
         if (cfg.rewardGem > 0) {
-            RewardInboxDAO.enqueueReward(accountId, playerId, "VIP_MILESTONE", refKey + ":GEM",
+            String gemRef = refKey + ":GEM";
+            if (RewardInboxDAO.enqueueReward(accountId, playerId, "VIP_MILESTONE", gemRef,
                     "Mốc VIP: " + cfg.title, -1, 0, null,
-                    0L, cfg.rewardGem, 0, 0, expiresAt);
+                    0L, cfg.rewardGem, 0, 0, expiresAt)) {
+                enqueuedOk++;
+            } else {
+                enqueueFailed++;
+                Logger.error("[VipMilestoneService] CRITICAL: enqueueReward gem failed acc=" + accountId
+                        + " milestone=" + milestoneId + " ref=" + gemRef + "\n");
+            }
         }
         int partIdx = 0;
         try {
@@ -205,14 +215,44 @@ public final class VipMilestoneService {
                     }
                     String boundOpts = ensureOpt30Json(obj.has("opts") ? obj.get("opts") : null);
                     partIdx++;
-                    RewardInboxDAO.enqueueReward(accountId, playerId, "VIP_MILESTONE", refKey + ":I" + partIdx,
+                    String itemRef = refKey + ":I" + partIdx;
+                    if (RewardInboxDAO.enqueueReward(accountId, playerId, "VIP_MILESTONE", itemRef,
                             "Mốc VIP: " + cfg.title, itemId, qty, boundOpts,
-                            0L, 0, 0, 0, expiresAt);
+                            0L, 0, 0, 0, expiresAt)) {
+                        enqueuedOk++;
+                    } else {
+                        enqueueFailed++;
+                        Logger.error("[VipMilestoneService] CRITICAL: enqueueReward item failed acc=" + accountId
+                                + " milestone=" + milestoneId + " itemId=" + itemId + " ref=" + itemRef + "\n");
+                    }
                 }
             }
         } catch (Exception e) {
             Logger.warning("[VipMilestoneService] parse items_json failed for tier "
                     + milestoneId + ": " + e.getMessage() + "\n");
+        }
+
+        if (enqueueFailed > 0) {
+            if (enqueuedOk == 0) {
+                try (Connection revCon = DBConnecter.getConnectionServer();
+                        PreparedStatement del = revCon.prepareStatement(
+                                "DELETE FROM vip_milestone_claims WHERE account_id = ? AND milestone_id = ? AND inbox_ref_key = ?")) {
+                    del.setInt(1, accountId);
+                    del.setInt(2, milestoneId);
+                    del.setString(3, refKey);
+                    del.executeUpdate();
+                } catch (Exception revEx) {
+                    Logger.error("[VipMilestoneService] CRITICAL: revert claim failed acc=" + accountId
+                            + " milestone=" + milestoneId + ": " + revEx.getMessage() + "\n");
+                }
+                return new ServiceResult(false, "Lỗi gửi quà mốc VIP vào Hộp Thư, vui lòng thử lại!");
+            }
+            Logger.error("[VipMilestoneService] CRITICAL: partial enqueue failure acc=" + accountId
+                    + " milestone=" + milestoneId + " ref=" + refKey
+                    + " ok=" + enqueuedOk + " failed=" + enqueueFailed + "\n");
+            return new ServiceResult(false, "Gửi quà mốc [" + cfg.title + "] bị lỗi một phần ("
+                    + enqueuedOk + " thành công, " + enqueueFailed
+                    + " thất bại). Vui lòng liên hệ Admin kèm mã: " + refKey);
         }
 
         if (cfg.autoPickupDays > 0) {

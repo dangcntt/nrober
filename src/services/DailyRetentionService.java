@@ -1,5 +1,6 @@
 package services;
 
+import database.RewardInboxDAO;
 import event.EventManager;
 import item.Item;
 import java.nio.charset.StandardCharsets;
@@ -9,11 +10,14 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLIntegrityConstraintViolationException;
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.temporal.WeekFields;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -428,22 +432,77 @@ public class DailyRetentionService {
 
         synchronized (lockForAccount(accountId)) {
             if (useTicket) {
+                List<Item.ItemOption> savedOpts = new ArrayList<>();
                 synchronized (player.inventory) {
                     Item ticket = InventoryService.gI().findItemBag(player, ITEM_WHEEL_TICKET);
                     if (ticket == null || ticket.quantity <= 0) {
                         return new WheelSpinResult(false, 0, "", 0, false, "Bạn không có Vé Vòng Quay (1906)!");
                     }
-                    lastSpinTimeMs.put(accountId, now);
-                    WheelSpinResult res = executeWheelSpinTx(player, accountId, safeIdem, ipHash, true);
-                    if (res.success) {
-                        InventoryService.gI().subQuantityItemsBag(player, ticket, 1);
-                        InventoryService.gI().sendItemBags(player);
+                    if (ticket.itemOptions != null) {
+                        for (Item.ItemOption opt : ticket.itemOptions) {
+                            if (opt != null && opt.optionTemplate != null) {
+                                savedOpts.add(new Item.ItemOption(opt.optionTemplate.id, opt.param));
+                            }
+                        }
                     }
-                    return res;
+                    InventoryService.gI().subQuantityItemsBag(player, ticket, 1);
                 }
+                lastSpinTimeMs.put(accountId, now);
+                WheelSpinResult res = executeWheelSpinTx(player, accountId, safeIdem, ipHash, true);
+                if (res.success) {
+                    InventoryService.gI().sendItemBags(player);
+                } else {
+                    refundWheelTicket(player, accountId, savedOpts);
+                }
+                return res;
             }
             lastSpinTimeMs.put(accountId, now);
             return executeWheelSpinTx(player, accountId, safeIdem, ipHash, false);
+        }
+    }
+
+    private void refundWheelTicket(Player player, int accountId, List<Item.ItemOption> savedOpts) {
+        if (player == null || player.inventory == null) {
+            return;
+        }
+        Item refund = ItemService.gI().createNewItem((short) ITEM_WHEEL_TICKET, 1);
+        boolean added = false;
+        if (refund != null) {
+            if (savedOpts != null && !savedOpts.isEmpty()) {
+                refund.itemOptions.addAll(savedOpts);
+            }
+            synchronized (player.inventory) {
+                added = InventoryService.gI().addItemBag(player, refund);
+                if (added) {
+                    InventoryService.gI().sendItemBags(player);
+                }
+            }
+        }
+        if (!added) {
+            Integer pid = (player.id > 0L && player.id <= Integer.MAX_VALUE) ? (int) player.id : null;
+            String optsJson = null;
+            if (savedOpts != null && !savedOpts.isEmpty()) {
+                StringBuilder sb = new StringBuilder("[");
+                for (int i = 0; i < savedOpts.size(); i++) {
+                    Item.ItemOption opt = savedOpts.get(i);
+                    if (i > 0) {
+                        sb.append(",");
+                    }
+                    sb.append("[").append(opt.optionTemplate.id).append(",").append(opt.param).append("]");
+                }
+                sb.append("]");
+                optsJson = sb.toString();
+            }
+            Timestamp exp = new Timestamp(System.currentTimeMillis() + 30L * 24L * 60L * 60L * 1000L);
+            boolean ok = RewardInboxDAO.enqueueReward(
+                    accountId, pid, "WHEEL",
+                    "WHL_REFUND:" + player.id + ":" + System.nanoTime(),
+                    "Hoàn trả Vé Vòng Quay (1906)", ITEM_WHEEL_TICKET, 1, optsJson,
+                    0L, 0, 0, 0, exp);
+            if (!ok) {
+                Logger.error("[DailyRetentionService] CRITICAL: wheel ticket refund enqueue failed acc="
+                        + accountId + " player=" + player.id + "\n");
+            }
         }
     }
 
@@ -646,6 +705,8 @@ public class DailyRetentionService {
                             }
                         }
                     }
+                    refIpHash = refIpHash == null ? "" : refIpHash;
+                    rfeIpHash = rfeIpHash == null ? "" : rfeIpHash;
 
                     if ("QUALIFIED".equals(status) || "REJECTED_ABUSE".equals(status)) {
                         con.rollback();

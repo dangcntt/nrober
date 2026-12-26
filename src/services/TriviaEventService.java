@@ -384,23 +384,33 @@ public class TriviaEventService {
             default:
                 return false;
         }
+        List<Item.ItemOption> savedTicketOpts;
         synchronized (player.inventory) {
             Item ticket = InventoryService.gI().findItemBag(player, ITEM_SCHOLAR_TICKET);
             if (ticket == null || ticket.quantity < cost) {
                 Service.gI().sendThongBao(player, "Cần " + cost + " Vé Học Giả Vũ Trụ (1975).");
                 return false;
             }
+            savedTicketOpts = snapshotItemOptions(ticket);
             InventoryService.gI().subQuantityItemsBag(player, ticket, cost);
             InventoryService.gI().sendItemBags(player);
         }
         Integer pid = (player.id > 0L && player.id <= Integer.MAX_VALUE) ? (int) player.id : null;
-        String refKey = "SCHOLAR_EX_" + player.id + "_" + choice + "_" + (System.currentTimeMillis() / 1000L);
-        RewardInboxDAO.enqueueReward(
+        String refKey = "SCHOLAR_EX_" + player.id + "_" + choice + "_" + System.nanoTime();
+        boolean enqueued = RewardInboxDAO.enqueueReward(
                 player.session.userId, pid, "EVENT", refKey,
                 "Đổi Vé Học Giả: " + label,
                 rewardItem, rewardQty, rewardItem >= 0 ? "[[30,1]]" : null,
                 0L, rewardGem, 0, 0, null
         );
+        if (!enqueued) {
+            boolean refunded = refundItemWithFallback(player, ITEM_SCHOLAR_TICKET, cost, savedTicketOpts,
+                    "Hoàn trả Vé Học Giả Vũ Trụ", "SCHOLAR_REFUND:" + player.id + ":" + System.nanoTime());
+            Service.gI().sendThongBao(player, refunded
+                    ? "Lỗi gửi quà vào Hộp Thư, đã hoàn lại " + cost + " Vé Học Giả (túi hoặc Hộp Thư)."
+                    : "Lỗi gửi quà đổi Vé Học Giả, vui lòng liên hệ Admin!");
+            return false;
+        }
         Service.gI().sendThongBao(player, "Đã đổi thành công " + label + " (vào Hộp Thư)!");
         return true;
     }
@@ -452,15 +462,23 @@ public class TriviaEventService {
         int coinQty = isRare ? 5 : 2;
         int gem = isRare ? 15 : 0;
 
-        int total = fishingCompletions.merge(player.id, 1, Integer::sum);
         Integer pid = (player.id > 0L && player.id <= Integer.MAX_VALUE) ? (int) player.id : null;
-        RewardInboxDAO.enqueueReward(
+        String fishRef = "FISH_" + player.id + "_" + System.nanoTime();
+        boolean enqueued = RewardInboxDAO.enqueueReward(
                 player.session.userId, pid, "EVENT",
-                "FISH_" + player.id + "_" + System.currentTimeMillis(),
+                fishRef,
                 isRare ? "Câu được Cá Vũ Trụ Hiếm!" : "Câu được Cá Biển Đảo Kamê",
                 ITEM_CODEX_COIN, coinQty, "[[30,1]]",
                 0L, gem, 0, 0, null
         );
+        if (!enqueued) {
+            pendingBites.put(player.id, bite);
+            Logger.error("[TriviaEventService] enqueue fishing reward failed player=" + player.id
+                    + " ref=" + fishRef + "\n");
+            Service.gI().sendThongBao(player, "Lỗi gửi quà câu cá vào Hộp Thư, vui lòng thử lại!");
+            return false;
+        }
+        int total = fishingCompletions.merge(player.id, 1, Integer::sum);
         Service.gI().sendThongBao(player, (isRare ? "Cá hiếm! " : "Trúng cá! ")
                 + "+" + coinQty + " Xu Codex" + (gem > 0 ? " + " + gem + " Ngọc" : "")
                 + " (phiên thứ " + total + ").");
@@ -475,33 +493,137 @@ public class TriviaEventService {
             Service.gI().sendThongBao(leader, "Săn Kho Báu Co-Op yêu cầu nhóm 2–5 người!");
             return false;
         }
+        int validRecipients = 0;
+        for (Player m : party) {
+            if (m != null && m.isPl() && m.session != null) {
+                validRecipients++;
+            }
+        }
+        if (validRecipients == 0) {
+            Service.gI().sendThongBao(leader, "Không có thành viên hợp lệ trong nhóm để nhận thưởng!");
+            return false;
+        }
+        List<Item.ItemOption> savedMapOpts;
         synchronized (leader.inventory) {
             Item mapItem = InventoryService.gI().findItemBag(leader, ITEM_TREASURE_MAP);
             if (mapItem == null || mapItem.quantity < 1) {
                 Service.gI().sendThongBao(leader, "Cần 1 Bản Đồ Kho Báu Co-Op (1976).");
                 return false;
             }
+            savedMapOpts = snapshotItemOptions(mapItem);
             InventoryService.gI().subQuantityItemsBag(leader, mapItem, 1);
             InventoryService.gI().sendItemBags(leader);
         }
-        long batchId = System.currentTimeMillis();
+        long batchId = System.nanoTime();
         int sent = 0;
+        List<Player> failedMembers = new ArrayList<>();
         for (Player m : party) {
             if (m == null || !m.isPl() || m.session == null) {
                 continue;
             }
             Integer pid = (m.id > 0L && m.id <= Integer.MAX_VALUE) ? (int) m.id : null;
-            RewardInboxDAO.enqueueReward(
+            String refKey = "COOP_TR_" + batchId + "_" + m.id;
+            boolean ok = RewardInboxDAO.enqueueReward(
                     m.session.userId, pid, "EVENT",
-                    "COOP_TR_" + batchId + "_" + m.id,
+                    refKey,
                     "Kho Báu Co-Op (" + party.size() + " người)",
                     ITEM_CODEX_COIN, 8, "[[30,1]]",
                     10_000_000L, 10, 0, 0, null
             );
-            Service.gI().sendThongBao(m, "Mở Rương Kho Báu Co-Op thành công! Quà đã vào Hộp Thư.");
-            sent++;
+            if (ok) {
+                Service.gI().sendThongBao(m, "Mở Rương Kho Báu Co-Op thành công! Quà đã vào Hộp Thư.");
+                sent++;
+            } else {
+                failedMembers.add(m);
+                Logger.error("[TriviaEventService] enqueue coop treasure failed member=" + m.id
+                        + " ref=" + refKey + "\n");
+            }
+        }
+        if (sent == 0) {
+            boolean refunded = refundItemWithFallback(leader, ITEM_TREASURE_MAP, 1, savedMapOpts,
+                    "Hoàn trả Bản Đồ Kho Báu Co-Op", "COOP_TR_REFUND:" + batchId + ":" + leader.id);
+            Service.gI().sendThongBao(leader, refunded
+                    ? "Lỗi gửi quà Kho Báu Co-Op vào Hộp Thư, đã hoàn lại Bản Đồ (túi hoặc Hộp Thư)."
+                    : "Lỗi gửi quà Kho Báu Co-Op, vui lòng liên hệ Admin!");
+        } else if (sent < validRecipients) {
+            for (Player m : failedMembers) {
+                String refKey = "COOP_TR_" + batchId + "_" + m.id;
+                Service.gI().sendThongBao(m, "Lỗi gửi quà Kho Báu Co-Op vào Hộp Thư, vui lòng liên hệ Admin (mã: " + refKey + ").");
+            }
+            Service.gI().sendThongBao(leader, "Kho Báu Co-Op hoàn tất một phần (" + sent + "/" + validRecipients
+                    + " thành viên). Các thành viên bị lỗi đã được thông báo mã hỗ trợ.");
         }
         return sent > 0;
+    }
+
+    private static List<Item.ItemOption> snapshotItemOptions(Item item) {
+        List<Item.ItemOption> saved = new ArrayList<>();
+        if (item != null && item.itemOptions != null) {
+            for (Item.ItemOption opt : item.itemOptions) {
+                if (opt != null && opt.optionTemplate != null) {
+                    saved.add(new Item.ItemOption(opt.optionTemplate.id, opt.param));
+                }
+            }
+        }
+        return saved;
+    }
+
+    private static String toOptionsJson(List<Item.ItemOption> opts) {
+        if (opts == null || opts.isEmpty()) {
+            return null;
+        }
+        StringBuilder sb = new StringBuilder("[");
+        boolean first = true;
+        for (Item.ItemOption opt : opts) {
+            if (opt == null || opt.optionTemplate == null) {
+                continue;
+            }
+            if (!first) {
+                sb.append(",");
+            }
+            sb.append("[").append(opt.optionTemplate.id).append(",").append(opt.param).append("]");
+            first = false;
+        }
+        sb.append("]");
+        return first ? null : sb.toString();
+    }
+
+    private static boolean refundItemWithFallback(Player player, int itemId, int qty,
+            List<Item.ItemOption> savedOpts, String inboxTitle, String refKey) {
+        if (player == null || qty <= 0) {
+            return true;
+        }
+        boolean refunded = false;
+        Item refund = ItemService.gI().createNewItem((short) itemId, qty);
+        if (refund != null) {
+            if (savedOpts != null && !savedOpts.isEmpty()) {
+                refund.itemOptions.addAll(savedOpts);
+                refund.content = refund.getContent();
+                refund.info = refund.getInfo();
+            }
+            synchronized (player.inventory) {
+                refunded = InventoryService.gI().addItemBag(player, refund);
+                if (refunded) {
+                    InventoryService.gI().sendItemBags(player);
+                }
+            }
+        }
+        if (!refunded && player.session != null && player.session.userId > 0) {
+            Integer pid = (player.id > 0L && player.id <= Integer.MAX_VALUE) ? (int) player.id : null;
+            refunded = RewardInboxDAO.enqueueReward(
+                    player.session.userId, pid, "EVENT", refKey,
+                    inboxTitle, itemId, qty, toOptionsJson(savedOpts),
+                    0L, 0, 0, 0, null);
+            if (refunded) {
+                Logger.warning("[TriviaEventService] refund bag full -> queued inbox player="
+                        + player.id + " itemId=" + itemId + " qty=" + qty + " ref=" + refKey + "\n");
+            }
+        }
+        if (!refunded) {
+            Logger.error("[TriviaEventService] CRITICAL: refund & inbox fallback failed player="
+                    + player.id + " itemId=" + itemId + " qty=" + qty + " ref=" + refKey + "\n");
+        }
+        return refunded;
     }
 
     // =========================================================================

@@ -14,6 +14,7 @@ import player.Inventory;
 import player.Player;
 import server.Client;
 import server.DBConnecter;
+import server.ServerManager;
 import services.ChatGlobalService;
 import services.Service;
 import utils.Logger;
@@ -31,13 +32,20 @@ public class ChonAiDay_Gold implements Runnable {
     public static final int TIME_CHONAIDAY = 300000;
     public List<Player> PlayersNormar = new CopyOnWriteArrayList<>();
     public List<Player> PlayersVIP = new CopyOnWriteArrayList<>();
-    private static ChonAiDay_Gold instance;
+    private static volatile ChonAiDay_Gold instance;
 
     public static ChonAiDay_Gold gI() {
-        if (instance == null) {
-            instance = new ChonAiDay_Gold();
+        ChonAiDay_Gold local = instance;
+        if (local == null) {
+            synchronized (ChonAiDay_Gold.class) {
+                local = instance;
+                if (local == null) {
+                    local = new ChonAiDay_Gold();
+                    instance = local;
+                }
+            }
         }
-        return instance;
+        return local;
     }
 
     public synchronized void addPlayerVIP(Player pl) {
@@ -62,7 +70,7 @@ public class ChonAiDay_Gold implements Runnable {
 
     @Override
     public void run() {
-        while (true) {
+        while (ServerManager.isRunning) {
             try {
                 if ((lastTimeEnd - System.currentTimeMillis()) / 1000 <= 0) {
                     Map<Player, Integer> normarBets = new LinkedHashMap<>();
@@ -105,13 +113,25 @@ public class ChonAiDay_Gold implements Runnable {
                     }
 
                     if (!listN.isEmpty()) {
-                        int numWinners = Math.min(listN.size(), 5);
-                        Player pl = listN.get(Util.nextInt(0, numWinners - 1)).getKey();
-                        if (pl != null) {
-                            String chatMessage = pl.name + " đã chiến thắng Chọn ai đây giải thưởng";
-                            long goldReward = goldNormarSnap * 80L / 100L;
-                            payoutGold(pl, goldReward, "CAD_GOLD_N:" + roundTag + ":" + pl.id,
-                                    "Thắng Chọn Ai Đây Vàng (Thường)", chatMessage);
+                        if (listN.size() == 1) {
+                            Map.Entry<Player, Integer> winner = listN.get(0);
+                            Player pl = winner.getKey();
+                            if (pl != null) {
+                                long refund = (long) winner.getValue() * 90L / 100L;
+                                payoutGold(pl, refund, "CAD_GOLD_N_REFUND:" + roundTag + ":" + pl.id,
+                                        "Hoàn tiền Chọn Ai Đây Vàng (Thường)",
+                                        "Bạn là người duy nhất tham gia và được hoàn lại 90% vàng đã đặt (%s)", false, null);
+                            }
+                        } else {
+                            int numWinners = Math.min(listN.size(), 5);
+                            Player pl = listN.get(Util.nextInt(0, numWinners - 1)).getKey();
+                            if (pl != null) {
+                                String chatMessage = pl.name + " đã chiến thắng Chọn ai đây giải thưởng";
+                                long goldReward = goldNormarSnap * 80L / 100L;
+                                payoutGold(pl, goldReward, "CAD_GOLD_N:" + roundTag + ":" + pl.id,
+                                        "Thắng Chọn Ai Đây Vàng (Thường)",
+                                        "Chúc mừng bạn đã dành chiến thắng và nhận được %s vàng", true, chatMessage);
+                            }
                         }
                     }
 
@@ -124,50 +144,102 @@ public class ChonAiDay_Gold implements Runnable {
                     }
 
                     if (!listN.isEmpty()) {
-                        int numWinners = Math.min(listN.size(), 5);
-                        Player pl = listN.get(Util.nextInt(0, numWinners - 1)).getKey();
-                        if (pl != null) {
-                            String chatMessage = pl.name + " đã chiến thắng Chọn ai đây giải VIP";
-                            long goldReward = goldVipSnap * 90L / 100L;
-                            payoutGold(pl, goldReward, "CAD_GOLD_V:" + roundTag + ":" + pl.id,
-                                    "Thắng Chọn Ai Đây Vàng (VIP)", chatMessage);
+                        if (listN.size() == 1) {
+                            Map.Entry<Player, Integer> winner = listN.get(0);
+                            Player pl = winner.getKey();
+                            if (pl != null) {
+                                long refund = (long) winner.getValue() * 90L / 100L;
+                                payoutGold(pl, refund, "CAD_GOLD_V_REFUND:" + roundTag + ":" + pl.id,
+                                        "Hoàn tiền Chọn Ai Đây Vàng (VIP)",
+                                        "Bạn là người duy nhất tham gia và được hoàn lại 90% vàng đã đặt (%s)", false, null);
+                            }
+                        } else {
+                            int numWinners = Math.min(listN.size(), 5);
+                            Player pl = listN.get(Util.nextInt(0, numWinners - 1)).getKey();
+                            if (pl != null) {
+                                String chatMessage = pl.name + " đã chiến thắng Chọn ai đây giải VIP";
+                                long goldReward = goldVipSnap * 90L / 100L;
+                                payoutGold(pl, goldReward, "CAD_GOLD_V:" + roundTag + ":" + pl.id,
+                                        "Thắng Chọn Ai Đây Vàng (VIP)",
+                                        "Chúc mừng bạn đã dành chiến thắng và nhận được %s vàng", true, chatMessage);
+                            }
                         }
                     }
                 }
                 Thread.sleep(1000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
             } catch (Exception e) {
                 e.printStackTrace();
             }
         }
     }
 
-    private void payoutGold(Player pl, long amount, String refKey, String title, String chatMessage) {
+    private void payoutGold(Player pl, long amount, String refKey, String title, String msgFmt, boolean vipChat, String chatMessage) {
         if (pl == null || amount <= 0L) {
             return;
         }
+        long credited = 0L;
+        long remainder = amount;
+        boolean paidOnline = false;
         Player live = Client.gI().getPlayer(pl.id);
-        if (live != null && live.inventory != null) {
-            long credited;
+        if (live != null && live.inventory != null && !live.beforeDispose) {
             synchronized (live.inventory) {
-                long newGold = live.inventory.gold + amount;
-                long capped = Math.min(newGold, Inventory.LIMIT_GOLD);
-                credited = Math.max(0L, capped - live.inventory.gold);
-                live.inventory.gold = capped;
+                if (!live.beforeDispose) {
+                    long beforeGold = live.inventory.gold;
+                    long newGold = beforeGold + amount;
+                    long capped = Math.min(newGold, Inventory.LIMIT_GOLD);
+                    credited = Math.max(0L, capped - beforeGold);
+                    live.inventory.gold = capped;
+                    remainder = Math.max(0L, amount - credited);
+                    paidOnline = true;
+                }
             }
-            Service.gI().sendThongBao(live, "Chúc mừng bạn đã dành chiến thắng và nhận được " + Util.numberToMoney(credited) + " vàng");
+        }
+        if (paidOnline) {
+            if (remainder > 0L) {
+                int accountId = (live.session != null && live.session.userId > 0) ? live.session.userId : lookupAccountId(live.id);
+                boolean enqueued = enqueueGold(accountId, live.id, refKey + ":OVF", title + " (Vượt giới hạn)", remainder);
+                if (credited > 0L) {
+                    Service.gI().sendThongBao(live, String.format(msgFmt, Util.numberToMoney(credited))
+                            + (enqueued
+                                    ? ". Phần dư " + Util.numberToMoney(remainder) + " vàng đã được gửi vào Hộp Thư."
+                                    : ". Phần dư " + Util.numberToMoney(remainder) + " vàng vượt giới hạn! Vui lòng liên hệ Admin."));
+                } else if (enqueued) {
+                    Service.gI().sendThongBao(live, String.format(msgFmt, Util.numberToMoney(remainder))
+                            + " (đã gửi vào Hộp Thư do vàng đã đầy).");
+                } else {
+                    Service.gI().sendThongBao(live, "Bạn nhận được " + Util.numberToMoney(amount)
+                            + " vàng nhưng vàng đã đầy! Vui lòng liên hệ Admin.");
+                }
+            } else if (credited > 0L) {
+                Service.gI().sendThongBao(live, String.format(msgFmt, Util.numberToMoney(credited)));
+            }
             Service.gI().sendMoney(live);
-            ChatGlobalService.gI().chatVip(live, chatMessage);
+            if (vipChat && chatMessage != null) {
+                ChatGlobalService.gI().chatVip(live, chatMessage);
+            }
             return;
         }
         int accountId = (pl.session != null && pl.session.userId > 0) ? pl.session.userId : lookupAccountId(pl.id);
-        if (accountId > 0) {
-            Integer pid = (pl.id > 0L && pl.id <= Integer.MAX_VALUE) ? (int) pl.id : null;
-            if (!RewardInboxDAO.enqueueReward(accountId, pid, "EVENT", refKey, title, -1, 0, null, amount, 0, 0, 0, null)) {
-                Logger.error("ChonAiDay_Gold: failed to enqueue offline reward ref=" + refKey + "\n");
-            }
-        } else {
-            Logger.error("ChonAiDay_Gold: missing accountId for offline player id=" + pl.id + "\n");
+        enqueueGold(accountId, pl.id, refKey, title, amount);
+    }
+
+    private boolean enqueueGold(int accountId, long playerId, String refKey, String title, long amount) {
+        if (amount <= 0L) {
+            return true;
         }
+        if (accountId <= 0) {
+            Logger.error("ChonAiDay_Gold: missing accountId for player id=" + playerId + " ref=" + refKey + "\n");
+            return false;
+        }
+        Integer pid = (playerId > 0L && playerId <= Integer.MAX_VALUE) ? (int) playerId : null;
+        if (!RewardInboxDAO.enqueueReward(accountId, pid, "EVENT", refKey, title, -1, 0, null, amount, 0, 0, 0, null)) {
+            Logger.error("ChonAiDay_Gold: failed to enqueue reward ref=" + refKey + " gold=" + amount + "\n");
+            return false;
+        }
+        return true;
     }
 
     private int lookupAccountId(long playerId) {

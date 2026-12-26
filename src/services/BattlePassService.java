@@ -1,5 +1,6 @@
 package services;
 
+import database.RewardInboxDAO;
 import event.EventManager;
 import item.Item;
 import java.sql.Connection;
@@ -8,8 +9,11 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLIntegrityConstraintViolationException;
 import java.sql.Statement;
+import java.sql.Timestamp;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -407,22 +411,32 @@ public class BattlePassService {
                 Service.gI().sendThongBao(player, "Bạn đã đạt cấp tối đa của Hộ Chiếu mùa này!");
                 return false;
             }
+            List<Item.ItemOption> savedOpts = new ArrayList<>();
             synchronized (player.inventory) {
                 Item card = InventoryService.gI().findItemBag(player, itemId);
                 if (card == null || card.quantity <= 0) {
                     return false;
                 }
-                String refKey = "BPITEM:" + player.id + ":" + itemId + ":" + System.nanoTime();
-                boolean ok = addXp(player, SRC_ITEM_XP, xpAmount, refKey);
-                if (!ok) {
-                    Service.gI().sendThongBao(player, "Không thể cộng XP lúc này (mùa chưa hoạt động hoặc đã đạt giới hạn).");
-                    return false;
+                if (card.itemOptions != null) {
+                    for (Item.ItemOption opt : card.itemOptions) {
+                        if (opt != null && opt.optionTemplate != null) {
+                            savedOpts.add(new Item.ItemOption(opt.optionTemplate.id, opt.param));
+                        }
+                    }
                 }
                 InventoryService.gI().subQuantityItemsBag(player, card, 1);
-                InventoryService.gI().sendItemBags(player);
-                Service.gI().sendThongBao(player, "Đã cộng +" + xpAmount + " XP Hộ Chiếu Chiến Binh!");
-                return true;
             }
+
+            String refKey = "BPITEM:" + player.id + ":" + itemId + ":" + System.nanoTime();
+            boolean ok = addXp(player, SRC_ITEM_XP, xpAmount, refKey);
+            if (!ok) {
+                refundReservedItem(player, itemId, savedOpts, "Hoàn trả thẻ XP Hộ Chiếu");
+                Service.gI().sendThongBao(player, "Không thể cộng XP lúc này (mùa chưa hoạt động hoặc đã đạt giới hạn).");
+                return false;
+            }
+            InventoryService.gI().sendItemBags(player);
+            Service.gI().sendThongBao(player, "Đã cộng +" + xpAmount + " XP Hộ Chiếu Chiến Binh!");
+            return true;
         }
     }
 
@@ -446,46 +460,101 @@ public class BattlePassService {
         int ticketId = season.vipTicketItemId > 0 ? season.vipTicketItemId : ITEM_VIP_TICKET_DEFAULT;
 
         synchronized (lockForAccount(accountId)) {
+            List<Item.ItemOption> savedOpts = new ArrayList<>();
             synchronized (player.inventory) {
                 Item ticket = InventoryService.gI().findItemBag(player, ticketId);
                 if (ticket == null || ticket.quantity <= 0) {
                     Service.gI().sendThongBao(player, "Bạn cần có Vé nhiệm vụ tháng Vip để mở nhánh VIP!");
                     return false;
                 }
-                try (Connection con = DBConnecter.getConnectionServer()) {
-                    boolean origAuto = con.getAutoCommit();
-                    con.setAutoCommit(false);
-                    try {
-                        ensureProgressRow(con, season.id, accountId, player.id);
-                        try (PreparedStatement ps = con.prepareStatement(
-                                "UPDATE bp_progress SET is_vip = 1, vip_unlocked_at = NOW(), vip_unlock_source = 'ITEM_1835', player_id = ? "
-                                + "WHERE season_id = ? AND account_id = ? AND is_vip = 0")) {
-                            ps.setLong(1, player.id);
-                            ps.setInt(2, season.id);
-                            ps.setInt(3, accountId);
-                            if (ps.executeUpdate() != 1) {
-                                con.rollback();
-                                Service.gI().sendThongBao(player, "Bạn đã mở khóa nhánh VIP cho mùa này rồi!");
-                                return false;
-                            }
+                if (ticket.itemOptions != null) {
+                    for (Item.ItemOption opt : ticket.itemOptions) {
+                        if (opt != null && opt.optionTemplate != null) {
+                            savedOpts.add(new Item.ItemOption(opt.optionTemplate.id, opt.param));
                         }
-                        con.commit();
-                    } catch (Exception ex) {
-                        con.rollback();
-                        throw ex;
-                    } finally {
-                        con.setAutoCommit(origAuto);
                     }
-                } catch (Exception e) {
-                    Logger.logException(BattlePassService.class, e, "unlockVipWithTicket failed acc=" + accountId);
-                    Service.gI().sendThongBao(player, "Lỗi hệ thống khi mở khóa VIP, vật phẩm chưa bị trừ.");
-                    return false;
                 }
-
                 InventoryService.gI().subQuantityItemsBag(player, ticket, 1);
-                InventoryService.gI().sendItemBags(player);
-                Service.gI().sendThongBao(player, "Chúc mừng! Bạn đã mở khóa nhánh VIP " + season.name + "!");
-                return true;
+            }
+
+            try (Connection con = DBConnecter.getConnectionServer()) {
+                boolean origAuto = con.getAutoCommit();
+                con.setAutoCommit(false);
+                try {
+                    ensureProgressRow(con, season.id, accountId, player.id);
+                    try (PreparedStatement ps = con.prepareStatement(
+                            "UPDATE bp_progress SET is_vip = 1, vip_unlocked_at = NOW(), vip_unlock_source = 'ITEM_1835', player_id = ? "
+                            + "WHERE season_id = ? AND account_id = ? AND is_vip = 0")) {
+                        ps.setLong(1, player.id);
+                        ps.setInt(2, season.id);
+                        ps.setInt(3, accountId);
+                        if (ps.executeUpdate() != 1) {
+                            con.rollback();
+                            refundReservedItem(player, ticketId, savedOpts, "Hoàn trả Vé VIP Hộ Chiếu");
+                            Service.gI().sendThongBao(player, "Bạn đã mở khóa nhánh VIP cho mùa này rồi!");
+                            return false;
+                        }
+                    }
+                    con.commit();
+                } catch (Exception ex) {
+                    con.rollback();
+                    throw ex;
+                } finally {
+                    con.setAutoCommit(origAuto);
+                }
+            } catch (Exception e) {
+                refundReservedItem(player, ticketId, savedOpts, "Hoàn trả Vé VIP Hộ Chiếu");
+                Logger.logException(BattlePassService.class, e, "unlockVipWithTicket failed acc=" + accountId);
+                Service.gI().sendThongBao(player, "Lỗi hệ thống khi mở khóa VIP, vật phẩm chưa bị trừ.");
+                return false;
+            }
+
+            InventoryService.gI().sendItemBags(player);
+            Service.gI().sendThongBao(player, "Chúc mừng! Bạn đã mở khóa nhánh VIP " + season.name + "!");
+            return true;
+        }
+    }
+
+    private void refundReservedItem(Player player, int itemId, List<Item.ItemOption> savedOpts, String title) {
+        if (player == null || player.inventory == null) {
+            return;
+        }
+        Item refund = ItemService.gI().createNewItem((short) itemId, 1);
+        boolean added = false;
+        if (refund != null) {
+            if (savedOpts != null && !savedOpts.isEmpty()) {
+                refund.itemOptions.addAll(savedOpts);
+            }
+            synchronized (player.inventory) {
+                added = InventoryService.gI().addItemBag(player, refund);
+                if (added) {
+                    InventoryService.gI().sendItemBags(player);
+                }
+            }
+        }
+        if (!added && player.session != null && player.session.userId > 0) {
+            Integer pid = (player.id > 0L && player.id <= Integer.MAX_VALUE) ? (int) player.id : null;
+            String optsJson = null;
+            if (savedOpts != null && !savedOpts.isEmpty()) {
+                StringBuilder sb = new StringBuilder("[");
+                for (int i = 0; i < savedOpts.size(); i++) {
+                    Item.ItemOption opt = savedOpts.get(i);
+                    if (i > 0) {
+                        sb.append(",");
+                    }
+                    sb.append("[").append(opt.optionTemplate.id).append(",").append(opt.param).append("]");
+                }
+                sb.append("]");
+                optsJson = sb.toString();
+            }
+            Timestamp exp = new Timestamp(System.currentTimeMillis() + 30L * 24L * 60L * 60L * 1000L);
+            boolean ok = RewardInboxDAO.enqueueReward(
+                    player.session.userId, pid, "BATTLE_PASS",
+                    "BP_REFUND:" + player.id + ":" + itemId + ":" + System.nanoTime(),
+                    title, itemId, 1, optsJson, 0L, 0, 0, 0, exp);
+            if (!ok) {
+                Logger.error("[BattlePassService] CRITICAL: refund enqueue failed player="
+                        + player.id + " itemId=" + itemId + "\n");
             }
         }
     }

@@ -1,10 +1,12 @@
 package services;
 
+import database.RewardInboxDAO;
 import event.EventManager;
 import item.Item;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.Timestamp;
 import java.util.concurrent.ConcurrentHashMap;
 import player.Player;
 import server.DBConnecter;
@@ -205,55 +207,86 @@ public class SkhPityService {
                     Service.gI().sendThongBao(player, "Bạn cần chừa ít nhất 1 ô trống trong hành trang!");
                     return false;
                 }
+            }
 
-                // Kiểm tra trừ mảnh nguyên tử trong DB trước khi cấp rương
-                try (Connection con = DBConnecter.getConnectionServer()) {
-                    boolean origAuto = con.getAutoCommit();
-                    con.setAutoCommit(false);
-                    try {
-                        ensureRow(con, player.id, group);
-                        try (PreparedStatement ps = con.prepareStatement(
-                                "UPDATE skh_pity_tracker SET shard_count = shard_count - ?, updated_at = ? "
-                                + "WHERE player_id = ? AND set_group = ? AND shard_count >= ?")) {
-                            ps.setInt(1, SHARDS_PER_CHEST);
-                            ps.setLong(2, System.currentTimeMillis());
-                            ps.setLong(3, player.id);
-                            ps.setString(4, group);
-                            ps.setInt(5, SHARDS_PER_CHEST);
-                            if (ps.executeUpdate() != 1) {
-                                con.rollback();
-                                Service.gI().sendThongBao(player, "Bạn cần đủ " + SHARDS_PER_CHEST + " mảnh bảo hiểm để đổi rương!");
-                                return false;
-                            }
-                        }
-
-                        Item chest = ItemService.gI().createNewItem(ITEM_SKH_SELECT_CHEST, 1);
-                        if (chest == null) {
+            // Trừ mảnh nguyên tử trong DB NGOÀI synchronized (player.inventory)
+            boolean shardsDeducted = false;
+            try (Connection con = DBConnecter.getConnectionServer()) {
+                boolean origAuto = con.getAutoCommit();
+                con.setAutoCommit(false);
+                try {
+                    ensureRow(con, player.id, group);
+                    try (PreparedStatement ps = con.prepareStatement(
+                            "UPDATE skh_pity_tracker SET shard_count = shard_count - ?, updated_at = ? "
+                            + "WHERE player_id = ? AND set_group = ? AND shard_count >= ?")) {
+                        ps.setInt(1, SHARDS_PER_CHEST);
+                        ps.setLong(2, System.currentTimeMillis());
+                        ps.setLong(3, player.id);
+                        ps.setString(4, group);
+                        ps.setInt(5, SHARDS_PER_CHEST);
+                        if (ps.executeUpdate() != 1) {
                             con.rollback();
+                            Service.gI().sendThongBao(player, "Bạn cần đủ " + SHARDS_PER_CHEST + " mảnh bảo hiểm để đổi rương!");
                             return false;
                         }
-                        chest.itemOptions.add(new Item.ItemOption(30, 1)); // Khóa giao dịch
-                        if (!InventoryService.gI().addItemBag(player, chest)) {
-                            con.rollback();
-                            Service.gI().sendThongBao(player, "Hành trang đầy, chưa thể nhận rương!");
-                            return false;
-                        }
-
-                        con.commit();
-                        InventoryService.gI().sendItemBags(player);
-                        Service.gI().sendThongBao(player, "Đã đổi " + SHARDS_PER_CHEST + " mảnh lấy 1 Rương Chọn SKH Hủy Diệt (khóa)!");
-                        return true;
-                    } catch (Exception ex) {
-                        con.rollback();
-                        throw ex;
-                    } finally {
-                        con.setAutoCommit(origAuto);
                     }
-                } catch (Exception e) {
-                    Logger.logException(SkhPityService.class, e, "exchangeShardsForChest failed for player " + player.id);
-                    return false;
+                    con.commit();
+                    shardsDeducted = true;
+                } catch (Exception ex) {
+                    con.rollback();
+                    throw ex;
+                } finally {
+                    con.setAutoCommit(origAuto);
+                }
+            } catch (Exception e) {
+                Logger.logException(SkhPityService.class, e, "exchangeShardsForChest failed for player " + player.id);
+                return false;
+            }
+
+            if (!shardsDeducted) {
+                return false;
+            }
+
+            Item chest = ItemService.gI().createNewItem(ITEM_SKH_SELECT_CHEST, 1);
+            boolean addedToBag = false;
+            if (chest != null) {
+                chest.itemOptions.add(new Item.ItemOption(30, 1)); // Khóa giao dịch
+                synchronized (player.inventory) {
+                    addedToBag = InventoryService.gI().addItemBag(player, chest);
+                    if (addedToBag) {
+                        InventoryService.gI().sendItemBags(player);
+                    }
                 }
             }
+            if (addedToBag) {
+                Service.gI().sendThongBao(player, "Đã đổi " + SHARDS_PER_CHEST + " mảnh lấy 1 Rương Chọn SKH Hủy Diệt (khóa)!");
+                return true;
+            }
+
+            // Túi đầy đột xuất hoặc không tạo được rương: gửi qua Hộp Thư, lỗi thì hoàn mảnh
+            if (player.session != null && player.session.userId > 0) {
+                Integer pid = (player.id > 0L && player.id <= Integer.MAX_VALUE) ? (int) player.id : null;
+                String refKey = "SKH_CHEST:" + player.id + ":" + System.nanoTime();
+                Timestamp exp = new Timestamp(System.currentTimeMillis() + 30L * 24L * 60L * 60L * 1000L);
+                boolean enqueued = RewardInboxDAO.enqueueReward(
+                        player.session.userId, pid, "EVENT", refKey,
+                        "Rương Chọn SKH Hủy Diệt (đổi mảnh)",
+                        ITEM_SKH_SELECT_CHEST, 1, "[[30,1]]",
+                        0L, 0, 0, 0, exp
+                );
+                if (enqueued) {
+                    Service.gI().sendThongBao(player, "Hành trang đầy! Rương Chọn SKH Hủy Diệt (khóa) đã được gửi vào Hộp Thư!");
+                    return true;
+                }
+            }
+
+            boolean refunded = grantShards(player.id, group, SHARDS_PER_CHEST);
+            Logger.error("[SkhPityService] CRITICAL: chest grant & inbox failed player=" + player.id
+                    + " refunded=" + refunded + "\n");
+            Service.gI().sendThongBao(player, refunded
+                    ? "Không thể trao rương lúc này, đã hoàn lại " + SHARDS_PER_CHEST + " mảnh bảo hiểm!"
+                    : "Lỗi trao rương bảo hiểm, vui lòng liên hệ Admin!");
+            return false;
         }
     }
 

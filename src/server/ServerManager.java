@@ -485,6 +485,11 @@ public class ServerManager {
         }
         Logger.success("SUCCESSFULLY MAINTENANCE!\n");
 
+        try {
+            Manager.shutdown();
+        } catch (Exception e) {
+            Logger.logException(ServerManager.class, e);
+        }
         // Close listening socket BEFORE spawning restart script to avoid port 14445 bind collision.
         try {
             Network.gI().close();

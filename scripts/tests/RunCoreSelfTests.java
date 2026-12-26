@@ -178,6 +178,7 @@ public final class RunCoreSelfTests {
         runSuite("43. Wave H Item/Inventory/Pity, Clan/Task/NRNM & Map/Network Hardening", RunCoreSelfTests::testWaveHItemClanTaskNrnmMapAndNetworkHardening);
         runSuite("44. Wave I Deadlock, Dungeon, Trade, Combine, Clan Race & Copy Hardening", RunCoreSelfTests::testWaveIDeadlockDungeonTradeCombineClanHardening);
         runSuite("45. Runtime Stress, Concurrency & Boundary Verification", RunCoreSelfTests::testRuntimeStressConcurrencyAndBoundaryVerification);
+        runSuite("46. Wave K Bridge, Sprint Services, Minigames & Server Core Hardening", RunCoreSelfTests::testWaveKBridgeSprintMinigamesAndServerCoreHardening);
 
         System.out.println("======================================================");
         System.out.printf("RESULT: PASS=%d FAIL=%d%n", passed, failed);
@@ -12076,6 +12077,350 @@ public final class RunCoreSelfTests {
         }
         assertEq(0, stErrors.get(), "W45 10,000x stress zero exceptions and deterministic bounds");
         assertEq(10_000, stTotalCalls.get(), "W45 10,000x stress completed all 10,000 iterations");
+    }
+
+    // =========================================================================
+    // 46. Wave K Bridge, Sprint Services, Minigames & Server Core Hardening
+    // =========================================================================
+    private static void testWaveKBridgeSprintMinigamesAndServerCoreHardening() throws Exception {
+        // --- GROUP 1: PHP <-> Java Live Bridge (5 files) ---
+        String phpApi = Files.readString(Path.of("web/admin/api.php"), StandardCharsets.UTF_8);
+        String revokePhp = sliceBetween(phpApi, "admin_bridge_call('server_revoke_item', [", "], 'POST'", "api.php.server_revoke_item");
+        assertTrue(revokePhp.contains("'player_id' => $pid")
+                && revokePhp.contains("'player_ids' => $pid > 0 ? [$pid] : []"),
+                "W46 web/admin/api.php sends player_ids array in server_revoke_item");
+        String auraPhp = sliceBetween(phpApi, "if ($ringId === 0)", "if ($frontId !== -1", "api.php.player_set_aura");
+        assertTrue(auraPhp.contains("if ($auraId === -1)")
+                && auraPhp.contains("$auraId = 0;")
+                && auraPhp.contains("0/-1 hoặc 285–294"),
+                "W46 web/admin/api.php normalizes $auraId === -1 to 0 in player_set_aura");
+
+        String phpBi = Files.readString(Path.of("web/admin/api_bi.php"), StandardCharsets.UTF_8);
+        String biAlertPhp = sliceBetween(phpBi, "admin_bridge_call('bi_test_alert'", "Java Bridge đang online nhưng chưa kích hoạt action bi_test_alert", "api_bi.php.bi_test_alert");
+        assertTrue(biAlertPhp.contains("array_key_exists('dispatched', $brData) && $brData['dispatched'] === false")
+                && biAlertPhp.contains("dispatched=false"),
+                "W46 web/admin/api_bi.php distinguishes dispatched === false in bi_test_alert");
+
+        String phpOps = Files.readString(Path.of("web/admin/api_ops.php"), StandardCharsets.UTF_8);
+        int opsIdx1 = phpOps.indexOf("admin_bridge_call('account_notify_topup', [");
+        int opsIdx2 = opsIdx1 >= 0 ? phpOps.indexOf("admin_bridge_call('account_notify_topup', [", opsIdx1 + 1) : -1;
+        assertTrue(opsIdx1 >= 0 && opsIdx2 > opsIdx1
+                && phpOps.substring(opsIdx1, Math.min(phpOps.length(), opsIdx1 + 260)).contains("'add_tongnap' => $amount")
+                && phpOps.substring(opsIdx2, Math.min(phpOps.length(), opsIdx2 + 260)).contains("'add_tongnap' =>"),
+                "W46 web/admin/api_ops.php passes add_tongnap in both account_notify_topup bridge calls");
+
+        String waHandler = Files.readString(Path.of("src/server/webadmin/WebAdminApiHandler.java"), StandardCharsets.UTF_8);
+        String waBi = sliceBetween(waHandler, "case \"bi_test_alert\":", "case \"expire_inbox\":", "WebAdminApiHandler.bi_test_alert");
+        assertTrue(waBi.contains("extra.addProperty(\"dispatched\", dispatched);")
+                && waBi.contains("extra.addProperty(\"message\", msg);")
+                && waBi.contains("dispatched=false"),
+                "W46 WebAdminApiHandler.bi_test_alert explicitly sets extra.message and dispatched=false hint");
+
+        String waAccSave = sliceBetween(waHandler, "long vang = WebAdminCodec.getLong(in, \"vang\", 0L);", "case \"account_quick_balance\":", "WebAdminApiHandler.account_save");
+        int psSetLongVangCount = countOccurrences(waAccSave, "ps.setLong(12, vang);") + countOccurrences(waAccSave, "ps.setLong(11, vang);");
+        assertTrue(!waAccSave.contains("ps.setInt(12, vang);")
+                && !waAccSave.contains("ps.setInt(11, vang);")
+                && psSetLongVangCount >= 3,
+                "W46 WebAdminApiHandler.account_save uses long/ps.setLong for vang across UPDATE and INSERT paths");
+
+        String waQuick = sliceBetween(waHandler, "case \"account_quick_balance\":", "case \"account_notify_topup\":", "WebAdminApiHandler.account_quick_balance");
+        assertTrue(waQuick.contains("SELECT vnd, tongnap FROM account WHERE id = ? LIMIT 1")
+                && waQuick.contains("synchronized (sess)")
+                && waQuick.contains("sess.vnd = authVnd;")
+                && waQuick.contains("sess.tongnap = authTongnap;"),
+                "W46 WebAdminApiHandler.account_quick_balance syncs DB vnd/tongnap under synchronized (sess)");
+
+        String waNotify = sliceBetween(waHandler, "case \"account_notify_topup\":", "case \"account_toggle_ban\":", "WebAdminApiHandler.account_notify_topup");
+        assertTrue(waNotify.contains("int addTongnap = WebAdminCodec.getInt(in, \"add_tongnap\", 0);")
+                && waNotify.contains("addVnd > 0 && addTongnap > 0")
+                && waNotify.contains("addTongnap > 0")
+                && waNotify.contains("Tổng nạp"),
+                "W46 WebAdminApiHandler.account_notify_topup reads and formats add_tongnap");
+
+        String waAura = sliceBetween(waHandler, "int backEff = auraId;", "case \"single\":", "WebAdminApiHandler.player_set_aura.mix");
+        assertTrue(!waAura.contains("backEff <= 0 && pl.activeEquipAuraId >= 285")
+                && waAura.contains("Service.gI().removeActiveCustomAura(pl);")
+                && waAura.contains("Service.gI().sendEffAllPlayer(pl, ringId, 0, -1, 1);")
+                && waAura.contains("Service.gI().sendEffAllPlayer(pl, frontId, 1, -1, 1);"),
+                "W46 WebAdminApiHandler.player_set_aura mix mode handles explicit aura_id <= 0 cleanly via removeActiveCustomAura + sendEffAllPlayer");
+
+        String waRevoke = sliceBetween(waHandler, "JsonArray playerIdsArr = in.has(\"player_ids\")", "boolean inBody =", "WebAdminApiHandler.server_revoke_item");
+        assertTrue(waRevoke.contains("int scalarPlayerId = WebAdminCodec.getInt(in, \"player_id\", 0);")
+                && waRevoke.contains("if (!allServer && playerIdsArr.size() == 0 && scalarPlayerId > 0)")
+                && waRevoke.contains("playerIdsArr.add(scalarPlayerId);"),
+                "W46 WebAdminApiHandler.server_revoke_item accepts scalar player_id fallback");
+
+        String waCodec = Files.readString(Path.of("src/server/webadmin/WebAdminCodec.java"), StandardCharsets.UTF_8);
+        String readLogsBlk = extractJavaBlock(waCodec, "public static JsonArray readLogs(int limit, String moduleFilter)");
+        assertTrue(readLogsBlk != null
+                && readLogsBlk.contains("RandomAccessFile raf = new RandomAccessFile(f, \"r\")")
+                && readLogsBlk.contains("raf.seek(pos);")
+                && readLogsBlk.contains("maxScanBytes")
+                && !readLogsBlk.contains("Files.readAllLines"),
+                "W46 WebAdminCodec.readLogs uses RandomAccessFile reverse tail scan without Files.readAllLines");
+
+        // --- GROUP 2: Sprint #6-9 Services (14 files) ---
+        String bmSrc = Files.readString(Path.of("src/services/BlackMarketService.java"), StandardCharsets.UTF_8);
+        String bmPurchase = extractJavaBlock(bmSrc, "public PurchaseResult purchase(Player player, int cycleId, int slotId, int quantity, boolean ignoreSchedule)");
+        assertTrue(bmPurchase != null
+                && bmPurchase.contains("enqueueInboxDelivery(")
+                && bmPurchase.contains("enqueueTvRefundInbox(player, (int) deductedAmount);")
+                && bmSrc.contains("private static boolean refundPlayerBalance(Player player, int priceType, long amount)")
+                && !bmSrc.contains("restoreBagSnapshot("),
+                "W46 BlackMarketService runs JDBC outside player.inventory, grants post-commit with inbox fallback & TV refund");
+
+        String skhSrc = Files.readString(Path.of("src/services/SkhPityService.java"), StandardCharsets.UTF_8);
+        String skhEx = extractJavaBlock(skhSrc, "public boolean exchangeShardsForChest(Player player, String setGroup)");
+        assertTrue(skhEx != null
+                && skhEx.contains("shardsDeducted = true;")
+                && skhEx.contains("if (!shardsDeducted)")
+                && skhEx.contains("RewardInboxDAO.enqueueReward(")
+                && skhEx.contains("grantShards(player.id, group, SHARDS_PER_CHEST)")
+                && skhEx.indexOf("con.commit();") < skhEx.indexOf("Item chest = ItemService.gI().createNewItem(ITEM_SKH_SELECT_CHEST, 1);"),
+                "W46 SkhPityService deducts shards outside synchronized (player.inventory) with inbox/shard refund fallback");
+        if (skhEx != null) {
+            int skhSqlIdx = skhEx.indexOf("con.commit();");
+            int skhPreCheckIdx = skhEx.indexOf("getCountEmptyBag(player) <= 0");
+            int skhPreLock = skhEx.lastIndexOf("synchronized (player.inventory)", skhSqlIdx);
+            assertTrue(skhPreCheckIdx >= 0 && skhPreCheckIdx < skhSqlIdx
+                    && skhPreLock >= 0 && skhEx.indexOf("}", skhPreCheckIdx) < skhSqlIdx,
+                    "W46 SkhPityService exchangeShardsForChest releases player.inventory after empty-slot check before commit");
+        }
+
+        String bpSrc = Files.readString(Path.of("src/services/BattlePassService.java"), StandardCharsets.UTF_8);
+        String bpXp = extractJavaBlock(bpSrc, "public boolean useXpCard(Player player, int itemId)");
+        String bpVip = extractJavaBlock(bpSrc, "public boolean unlockVipWithTicket(Player player)");
+        assertTrue(bpXp != null && bpVip != null
+                && bpSrc.contains("private void refundReservedItem(Player player, int itemId, List<Item.ItemOption> savedOpts, String title)")
+                && bpXp.contains("refundReservedItem(player, itemId, savedOpts")
+                && bpXp.indexOf("synchronized (player.inventory)") < bpXp.indexOf("addXp(player, SRC_ITEM_XP")
+                && bpVip.contains("refundReservedItem(player, ticketId, savedOpts")
+                && bpVip.indexOf("synchronized (player.inventory)") < bpVip.indexOf("DBConnecter.getConnectionServer()"),
+                "W46 BattlePassService reserves/refunds cards and VIP tickets outside JDBC calls");
+
+        String drSrc = Files.readString(Path.of("src/services/DailyRetentionService.java"), StandardCharsets.UTF_8);
+        String drSpin = extractJavaBlock(drSrc, "private WheelSpinResult spinWheelCore(Player player, String idempotencyKey, boolean useTicket)");
+        String drRef = extractJavaBlock(drSrc, "public boolean tryQualifyReferral(Player referee)");
+        assertTrue(drSpin != null && drSpin.contains("refundWheelTicket(player, accountId, savedOpts);")
+                && drSpin.indexOf("synchronized (player.inventory)") >= 0
+                && drSpin.indexOf("synchronized (player.inventory)") < drSpin.indexOf("executeWheelSpinTx(player, accountId, safeIdem, ipHash, true)")
+                && drSrc.contains("private void refundWheelTicket(Player player, int accountId, List<Item.ItemOption> savedOpts)")
+                && drRef != null
+                && drRef.contains("refIpHash = refIpHash == null ? \"\" : refIpHash;")
+                && drRef.contains("rfeIpHash = rfeIpHash == null ? \"\" : rfeIpHash;"),
+                "W46 DailyRetentionService releases player.inventory before executeWheelSpinTx and null-guards refIpHash/rfeIpHash");
+
+        String ascSrc = Files.readString(Path.of("src/services/AscensionService.java"), StandardCharsets.UTF_8);
+        String ascAsc = extractJavaBlock(ascSrc, "public ActionResult ascend(Player player, int bossMatItemId)");
+        String ascRespec = extractJavaBlock(ascSrc, "public ActionResult respecTalents(Player player)");
+        String ascStats = extractJavaBlock(ascSrc, "private void applyPostAscensionStats(Player player, TierSpec spec)");
+        assertTrue(ascAsc != null && ascRespec != null && ascStats != null
+                && ascStats.contains("if (!spec.keepPower)")
+                && ascAsc.contains("enqueueRefundItemInbox(player, bossMatItemId, paidSpec.bossMatCost")
+                && ascRespec.contains("enqueueRefundItemInbox(player, ConstItem.THOI_VANG, RESPEC_TV_COST")
+                && ascAsc.indexOf("UPDATE player_ascension ") > ascAsc.indexOf("synchronized (player.inventory)")
+                && ascRespec.indexOf("UPDATE player_ascension ") > ascRespec.indexOf("synchronized (player.inventory)")
+                && ascSrc.contains("private static void enqueueRefundItemInbox("),
+                "W46 AscensionService preserves CS5 base stats (!spec.keepPower), runs DB outside lock, and falls back to inbox refund");
+
+        String peSrc = Files.readString(Path.of("src/services/PetEvolutionService.java"), StandardCharsets.UTF_8);
+        String peEvo = extractJavaBlock(peSrc, "public ActionResult evolvePet(Player master)");
+        String peAwake = extractJavaBlock(peSrc, "public ActionResult awakenSkill5(Player master)");
+        assertTrue(peEvo != null && peAwake != null
+                && peEvo.indexOf("UPDATE pet_evolution SET evo_tier") > peEvo.indexOf("synchronized (master.inventory)")
+                && peAwake.indexOf("UPDATE pet_evolution ") > peAwake.indexOf("synchronized (master.inventory)")
+                && peEvo.contains("enqueueRefundItemInbox(master, ConstItem.THOI_VANG, paidSpec.tvCost")
+                && peAwake.contains("enqueueRefundItemInbox(master, ConstItem.THOI_VANG, paidTv")
+                && peSrc.contains("private static boolean refundItem(Player player, int itemId, int quantity, List<Item.ItemOption> savedOpts)")
+                && peSrc.contains("private static void enqueueRefundItemInbox("),
+                "W46 PetEvolutionService runs DB outside master.inventory lock and preserves itemOptions on refund/inbox fallback");
+
+        String siuSrc = Files.readString(Path.of("src/services/SprintItemUseService.java"), StandardCharsets.UTF_8);
+        String siuOpen = extractJavaBlock(siuSrc, "private static boolean openChest(Player pl, Item chest, String label, long gold, int gem, int skhShards, int bt4Shards, int stones)");
+        assertTrue(siuOpen != null
+                && siuOpen.indexOf("synchronized (pl.inventory)") >= 0
+                && siuOpen.indexOf("SkhPityService.gI().grantShards(pl.id, \"THAN_HUY_DIET\", skhShards);") > siuOpen.indexOf("Service.gI().sendMoney(pl);"),
+                "W46 SprintItemUseService calls SkhPityService.grantShards outside synchronized (pl.inventory)");
+
+        String trvSrc = Files.readString(Path.of("src/services/TriviaEventService.java"), StandardCharsets.UTF_8);
+        String trvSch = extractJavaBlock(trvSrc, "public boolean exchangeScholarTickets(Player player, int choice)");
+        String trvFish = extractJavaBlock(trvSrc, "public boolean confirmFishingReel(Player player)");
+        String trvCoop = extractJavaBlock(trvSrc, "public boolean openCoopTreasureChest(Player leader, List<Player> party)");
+        assertTrue(trvSch != null && trvFish != null && trvCoop != null
+                && trvSch.contains("System.nanoTime()") && trvSch.contains("boolean enqueued = RewardInboxDAO.enqueueReward(") && trvSch.contains("if (!enqueued)")
+                && trvFish.contains("System.nanoTime()") && trvFish.contains("pendingBites.put(player.id, bite);")
+                && trvFish.indexOf("fishingCompletions.merge(") > trvFish.indexOf("if (!enqueued)")
+                && trvCoop.contains("int validRecipients = 0;") && trvCoop.contains("if (validRecipients == 0)")
+                && trvCoop.contains("long batchId = System.nanoTime();") && trvCoop.contains("if (sent == 0)"),
+                "W46 TriviaEventService uses nanoTime unique keys, checks enqueueReward, restores state, and pre-validates recipients");
+
+        String vipSrc = Files.readString(Path.of("src/services/VipMilestoneService.java"), StandardCharsets.UTF_8);
+        String vipClaim = extractJavaBlock(vipSrc, "public ServiceResult claimMilestone(Player player, int milestoneId)");
+        assertTrue(vipSrc.contains("TODO: Persist autoPickupUntilMs")
+                && vipClaim != null
+                && vipClaim.contains("if (enqueueFailed > 0)")
+                && vipClaim.contains("if (enqueuedOk == 0)")
+                && vipClaim.contains("DELETE FROM vip_milestone_claims WHERE account_id = ? AND milestone_id = ? AND inbox_ref_key = ?"),
+                "W46 VipMilestoneService checks enqueueReward, reverts claim on total failure, and marks autoPickupUntilMs TODO");
+
+        String achSrc = Files.readString(Path.of("src/services/AchievementService.java"), StandardCharsets.UTF_8);
+        String achOpen = extractJavaBlock(achSrc, "public void openAchievementUI(Player player)");
+        String achConf = extractJavaBlock(achSrc, "public void confirmAchievement(Player player, byte select)");
+        assertTrue(achOpen != null && achOpen.contains("if (player == null || player.achievement == null)")
+                && achConf != null
+                && achConf.contains("if (player == null || player.achievement == null || player.inventory == null)")
+                && achConf.contains("synchronized (player.inventory)")
+                && achConf.contains("long nextGem = (long) player.inventory.gem + (long) money;")
+                && achConf.contains("Math.min(Integer.MAX_VALUE, Math.max(0L, nextGem))"),
+                "W46 AchievementService null-guards player/achievement/inventory, locks confirmAchievement, and clamps gem via long");
+
+        String codexSrc = Files.readString(Path.of("src/services/CodexService.java"), StandardCharsets.UTF_8);
+        String codexClaim = extractJavaBlock(codexSrc, "public boolean claimEntryReward(Player player, int entryId)");
+        assertTrue(codexClaim != null
+                && codexClaim.contains("UPDATE player_codex_progress SET reward_claimed_at = NULL")
+                && codexClaim.contains("WHERE player_id = ? AND entry_id = ?"),
+                "W46 CodexService.claimEntryReward reverts reward_claimed_at = NULL when enqueueReward fails");
+
+        String mentorSrc = Files.readString(Path.of("src/services/NewbieMentorService.java"), StandardCharsets.UTF_8);
+        assertTrue(mentorSrc.contains("private boolean enqueueWeeklyQuestReward(int accId, int pid, long relId, String weekKey, int qNo, boolean isMentor)")
+                && mentorSrc.contains("boolean enqueued = enqueueWeeklyQuestReward(accId, pid, relationId, weekKey, questNo, isMentor);")
+                && mentorSrc.contains("if (!enqueued)"),
+                "W46 NewbieMentorService.enqueueWeeklyQuestReward returns boolean and caller checks result");
+
+        String biSrc = Files.readString(Path.of("src/server/TelemetryBiService.java"), StandardCharsets.UTF_8);
+        String biFlush = extractJavaBlock(biSrc, "private void flushEconomyCounters(Connection con, LocalDate snapDate) throws Exception");
+        assertTrue(biFlush != null
+                && biFlush.contains("drained.forEach((k, v) -> econCounters.computeIfAbsent(k, ignored -> new LongAdder()).add(v));")
+                && biFlush.contains("throw e;"),
+                "W46 TelemetryBiService.flushEconomyCounters restores drained counters on SQL error");
+
+        String gbSrc = Files.readString(Path.of("src/services_dungeon/GuildBossService.java"), StandardCharsets.UTF_8);
+        String gbPersist = extractJavaBlock(gbSrc, "private void persistClanState(ClanLiveState st)");
+        String gbFlush = extractJavaBlock(gbSrc, "private void flushTick()");
+        String gbFinish = extractJavaBlock(gbSrc, "private void finishRunInternal(ActiveRun run, String reason)");
+        String gbHit = extractJavaBlock(gbSrc, "public HitResult recordHit(Player player, long rawDamage, boolean piercing)");
+        assertTrue(gbPersist != null
+                && gbPersist.contains("synchronized (st.persistLock)")
+                && gbPersist.indexOf("DBConnecter.getConnectionServer()") > gbPersist.indexOf("synchronized (st)")
+                && gbPersist.indexOf("Math.max(0L, st.pendingDmgDelta - delta)") > gbPersist.indexOf("ps.executeUpdate();")
+                && gbFlush != null && gbFlush.contains("if (isDirty)")
+                && gbFinish != null && gbFinish.contains("if (isDirty)")
+                && gbHit != null && gbHit.contains("if (stageCleared)"),
+                "W46 GuildBossService serializes persistClanState via st.persistLock outside synchronized (st)");
+
+        // --- GROUP 3: Minigames (5 files) ---
+        Field csmmDataId = Class.forName("minigame.ConSoMayManData").getField("id");
+        assertEq(long.class, csmmDataId.getType(), "W46 ConSoMayManData.id is long");
+
+        Class<?> cadGemCls = Class.forName("minigame.ChonAiDay_Gem");
+        Field cadGemInst = cadGemCls.getDeclaredField("instance");
+        assertTrue(Modifier.isVolatile(cadGemInst.getModifiers()), "W46 ChonAiDay_Gem.instance is volatile");
+        String cadGemSrc = Files.readString(Path.of("src/minigame/ChonAiDay_Gem.java"), StandardCharsets.UTF_8);
+        assertTrue(cadGemSrc.contains("synchronized (ChonAiDay_Gem.class)")
+                && cadGemSrc.contains("while (ServerManager.isRunning)")
+                && cadGemSrc.contains("!live.beforeDispose")
+                && cadGemSrc.contains("enqueueGemChunks(")
+                && cadGemSrc.contains(":OVF"),
+                "W46 ChonAiDay_Gem uses DCL, ServerManager.isRunning loop, beforeDispose guard, and inbox/overflow fallback");
+
+        Class<?> cadGoldCls = Class.forName("minigame.ChonAiDay_Gold");
+        Field cadGoldInst = cadGoldCls.getDeclaredField("instance");
+        assertTrue(Modifier.isVolatile(cadGoldInst.getModifiers()), "W46 ChonAiDay_Gold.instance is volatile");
+        String cadGoldSrc = Files.readString(Path.of("src/minigame/ChonAiDay_Gold.java"), StandardCharsets.UTF_8);
+        assertTrue(cadGoldSrc.contains("synchronized (ChonAiDay_Gold.class)")
+                && cadGoldSrc.contains("while (ServerManager.isRunning)")
+                && cadGoldSrc.contains("CAD_GOLD_N_REFUND:")
+                && cadGoldSrc.contains("CAD_GOLD_V_REFUND:")
+                && cadGoldSrc.contains("* 90L / 100L")
+                && cadGoldSrc.contains("!live.beforeDispose")
+                && cadGoldSrc.contains("RewardInboxDAO.enqueueReward(")
+                && cadGoldSrc.contains(":OVF"),
+                "W46 ChonAiDay_Gold uses DCL, ServerManager.isRunning, 90% refund parity, beforeDispose guard, and inbox/overflow");
+
+        Class<?> csmmGemCls = Class.forName("minigame.ConSoMayManGem");
+        assertTrue(Modifier.isVolatile(csmmGemCls.getDeclaredField("instance").getModifiers())
+                && Modifier.isVolatile(csmmGemCls.getField("result").getModifiers())
+                && Modifier.isVolatile(csmmGemCls.getField("result_name").getModifiers()),
+                "W46 ConSoMayManGem instance, result, result_name are volatile");
+        assertTrue(csmmGemCls.getMethod("strNumber", long.class) != null
+                && csmmGemCls.getMethod("strFinish", long.class) != null,
+                "W46 ConSoMayManGem strNumber/strFinish accept long player id");
+        String csmmGemSrc = Files.readString(Path.of("src/minigame/ConSoMayManGem.java"), StandardCharsets.UTF_8);
+        assertTrue(csmmGemSrc.contains("synchronized (ConSoMayManGem.class)")
+                && csmmGemSrc.contains("!player.beforeDispose")
+                && csmmGemSrc.contains("enqueueGemChunks(")
+                && csmmGemSrc.contains("lookupAccountId(long playerId)"),
+                "W46 ConSoMayManGem uses DCL, beforeDispose guard, long lookupAccountId, and inbox fallback");
+
+        Class<?> csmmGoldCls = Class.forName("minigame.ConSoMayManGold");
+        assertTrue(Modifier.isVolatile(csmmGoldCls.getDeclaredField("instance").getModifiers())
+                && Modifier.isVolatile(csmmGoldCls.getField("result").getModifiers())
+                && Modifier.isVolatile(csmmGoldCls.getField("result_name").getModifiers()),
+                "W46 ConSoMayManGold instance, result, result_name are volatile");
+        assertTrue(csmmGoldCls.getMethod("strNumber", long.class) != null
+                && csmmGoldCls.getMethod("strFinish", long.class) != null,
+                "W46 ConSoMayManGold strNumber/strFinish accept long player id");
+        String csmmGoldSrc = Files.readString(Path.of("src/minigame/ConSoMayManGold.java"), StandardCharsets.UTF_8);
+        assertTrue(csmmGoldSrc.contains("synchronized (ConSoMayManGold.class)")
+                && csmmGoldSrc.contains("!player.beforeDispose")
+                && csmmGoldSrc.contains("RewardInboxDAO.enqueueReward(")
+                && csmmGoldSrc.contains("lookupAccountId(long playerId)"),
+                "W46 ConSoMayManGold uses DCL, beforeDispose guard, long lookupAccountId, and inbox fallback");
+
+        // --- GROUP 4: Server Core (4 files) ---
+        String clientSrc = Files.readString(Path.of("src/server/Client.java"), StandardCharsets.UTF_8);
+        assertTrue(clientSrc.contains("new Thread(r, \"Update Client\")")
+                && clientSrc.contains("this.players_id.remove(player.id, player)")
+                && clientSrc.contains("this.players_name.remove(player.name, player)")
+                && clientSrc.contains("this.players_userId.remove(session.userId, player)")
+                && clientSrc.contains("synchronized (player)")
+                && clientSrc.contains("if (!player.beforeDispose)")
+                && clientSrc.contains("int nrnm = player.idNRNM;")
+                && clientSrc.contains("nrnm >= 353 && nrnmIdx < pNrNamec.length && nrnmIdx < idpNrNamec.length"),
+                "W46 Client.java names Update Client thread, uses two-arg remove, synchronized beforeDispose, and snapshot nrnm bounds check");
+
+        String cmdSrc = Files.readString(Path.of("src/server/Command.java"), StandardCharsets.UTF_8);
+        String cmdItem = sliceBetween(cmdSrc, "rawCommands.put(\"i \",", "List<Map.Entry<String, BiConsumer<Player, String>>> sorted", "Command.i");
+        String cmdStk = sliceBetween(cmdSrc, "case \"sach tuyet ky\" ->", "if (equippedName != null)", "Command.sach_tuyet_ky");
+        assertTrue(cmdSrc.contains("private final Map<String, BiConsumer<Player, String>> parameterizedCommands = new LinkedHashMap<>();")
+                && cmdSrc.contains("sorted.sort(Comparator.comparingInt((Map.Entry<String, BiConsumer<Player, String>> e) -> e.getKey().length()).reversed());")
+                && cmdStk.contains("if (returnedItem != itemToEquip)")
+                && cmdItem.contains("synchronized (player.inventory)")
+                && cmdItem.contains("if (InventoryService.gI().addItemBag(player, item))"),
+                "W46 Command.java uses longest-key-first LinkedHashMap, checks returnedItem != itemToEquip, and locks/checks addItemBag in 'i '");
+
+        Field mgrInst = Manager.class.getDeclaredField("instance");
+        assertTrue(Modifier.isVolatile(mgrInst.getModifiers()), "W46 Manager.instance is volatile");
+        Method mgrShutdown = Manager.class.getDeclaredMethod("shutdown");
+        assertTrue(Modifier.isPublic(mgrShutdown.getModifiers())
+                && Modifier.isStatic(mgrShutdown.getModifiers())
+                && mgrShutdown.getReturnType() == void.class,
+                "W46 Manager.shutdown() is public static void");
+        String mgrSrc = Files.readString(Path.of("src/server/Manager.java"), StandardCharsets.UTF_8);
+        String mgrTile = extractJavaBlock(mgrSrc, "private int[][] readTileMap(int mapId)");
+        assertTrue(mgrSrc.contains("synchronized (Manager.class)")
+                && mgrSrc.contains("countRow = rsCount.getInt(1);")
+                && mgrSrc.contains("public static void shutdown()")
+                && mgrTile != null && mgrTile.contains("Logger.logException(Manager.class, e"),
+                "W46 Manager.java uses DCL gI(), rsCount.getInt(1), shutdown(), and Logger.logException in readTileMap");
+
+        String smSrc = Files.readString(Path.of("src/server/ServerManager.java"), StandardCharsets.UTF_8);
+        String smClose = extractJavaBlock(smSrc, "public void close()");
+        assertTrue(smClose != null && smClose.contains("Manager.shutdown();"),
+                "W46 ServerManager.close() invokes Manager.shutdown()");
+    }
+
+    private static int countOccurrences(String haystack, String needle) {
+        if (haystack == null || needle == null || needle.isEmpty()) {
+            return 0;
+        }
+        int count = 0;
+        int idx = 0;
+        while ((idx = haystack.indexOf(needle, idx)) >= 0) {
+            count++;
+            idx += needle.length();
+        }
+        return count;
     }
 
     private static Item makeEquipItem(int templateId) {

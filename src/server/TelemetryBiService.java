@@ -396,6 +396,10 @@ public final class TelemetryBiService {
             ps.setInt(16, safeInt(drained.getOrDefault(FLOW_GEM_SINK_TOTAL, 0L)));
             ps.setInt(17, safeInt(drained.getOrDefault(FLOW_RUBY_SINK_BM, 0L)));
             ps.executeUpdate();
+        } catch (Exception e) {
+            // Restore drained metrics so transient SQL failures do not drop counters
+            drained.forEach((k, v) -> econCounters.computeIfAbsent(k, ignored -> new LongAdder()).add(v));
+            throw e;
         }
     }
 

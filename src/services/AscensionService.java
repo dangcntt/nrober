@@ -11,9 +11,11 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Timestamp;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import player.Inventory;
@@ -393,6 +395,7 @@ public class AscensionService {
             Connection con = null;
             boolean paid = false;
             TierSpec paidSpec = null;
+            List<Item.ItemOption> savedBossMatOpts = null;
             try {
                 con = DBConnecter.getConnectionServer();
                 con.setAutoCommit(false);
@@ -435,25 +438,27 @@ public class AscensionService {
                     player.inventory.gold = Math.max(0L, player.inventory.gold - nextSpec.goldCost);
                     player.inventory.subGem(nextSpec.gemCost);
                     if (nextSpec.bossMatCost > 0 && bossMat != null) {
+                        savedBossMatOpts = snapshotItemOptions(bossMat);
                         InventoryService.gI().subQuantityItemsBag(player, bossMat, nextSpec.bossMatCost);
                     }
                     paid = true;
                     paidSpec = nextSpec;
-
-                    final String updateSql = "UPDATE player_ascension "
-                            + "SET rebirth_level = ?, talent_points = ?, last_rebirth_at = ? "
-                            + "WHERE player_id = ?";
-                    try (PreparedStatement ps = con.prepareStatement(updateSql)) {
-                        ps.setInt(1, nextLevel);
-                        ps.setInt(2, nextPoints);
-                        ps.setLong(3, now);
-                        ps.setLong(4, player.id);
-                        ps.executeUpdate();
-                    }
-
-                    con.commit();
-                    paid = false;
                 }
+
+                // Cập nhật DB NGOÀI synchronized (player.inventory)
+                final String updateSql = "UPDATE player_ascension "
+                        + "SET rebirth_level = ?, talent_points = ?, last_rebirth_at = ? "
+                        + "WHERE player_id = ?";
+                try (PreparedStatement ps = con.prepareStatement(updateSql)) {
+                    ps.setInt(1, nextLevel);
+                    ps.setInt(2, nextPoints);
+                    ps.setLong(3, now);
+                    ps.setLong(4, player.id);
+                    ps.executeUpdate();
+                }
+
+                con.commit();
+                paid = false;
 
                 // Áp dụng đặt lại SM (CS1-CS4) hoặc giữ nguyên 120B (CS5); KHÔNG chạm playerTask!
                 applyPostAscensionStats(player, nextSpec);
@@ -476,10 +481,15 @@ public class AscensionService {
                 return new ActionResult(true, okMsg, updated);
             } catch (Exception e) {
                 safeRollback(con);
+                boolean needBossMatInbox = false;
                 if (paid && paidSpec != null) {
                     synchronized (player.inventory) {
-                        refundAscensionCost(player, paidSpec, bossMatItemId);
+                        needBossMatInbox = !refundAscensionCost(player, paidSpec, bossMatItemId, savedBossMatOpts);
                     }
+                }
+                if (needBossMatInbox && paidSpec != null && paidSpec.bossMatCost > 0) {
+                    enqueueRefundItemInbox(player, bossMatItemId, paidSpec.bossMatCost, savedBossMatOpts,
+                            "Hoàn trả nguyên liệu Boss (Chuyển Sinh)");
                 }
                 Logger.logException(AscensionService.class, e, "ascend failed for player " + player.id);
                 return fail(player, "Đột phá thất bại do lỗi hệ thống, đã hoàn trả tài nguyên.", null);
@@ -575,6 +585,7 @@ public class AscensionService {
         synchronized (lockForPlayer(player.id)) {
             Connection con = null;
             boolean paid = false;
+            List<Item.ItemOption> savedTvOpts = null;
             try {
                 con = DBConnecter.getConnectionServer();
                 con.setAutoCommit(false);
@@ -603,22 +614,24 @@ public class AscensionService {
                     }
 
                     player.inventory.subGem(RESPEC_GEM_COST);
+                    savedTvOpts = snapshotItemOptions(tv);
                     InventoryService.gI().subQuantityItemsBag(player, tv, RESPEC_TV_COST);
                     paid = true;
-
-                    final String updateSql = "UPDATE player_ascension "
-                            + "SET talent_points = ?, talent_json = '{}', last_respec_at = ? "
-                            + "WHERE player_id = ?";
-                    try (PreparedStatement ps = con.prepareStatement(updateSql)) {
-                        ps.setInt(1, refundedPts);
-                        ps.setLong(2, now);
-                        ps.setLong(3, player.id);
-                        ps.executeUpdate();
-                    }
-
-                    con.commit();
-                    paid = false;
                 }
+
+                // Cập nhật DB NGOÀI synchronized (player.inventory)
+                final String updateSql = "UPDATE player_ascension "
+                        + "SET talent_points = ?, talent_json = '{}', last_respec_at = ? "
+                        + "WHERE player_id = ?";
+                try (PreparedStatement ps = con.prepareStatement(updateSql)) {
+                    ps.setInt(1, refundedPts);
+                    ps.setLong(2, now);
+                    ps.setLong(3, player.id);
+                    ps.executeUpdate();
+                }
+
+                con.commit();
+                paid = false;
 
                 Service.gI().sendMoney(player);
                 InventoryService.gI().sendItemBags(player);
@@ -632,12 +645,17 @@ public class AscensionService {
                 return new ActionResult(true, okMsg, updated);
             } catch (Exception e) {
                 safeRollback(con);
+                boolean needTvInbox = false;
                 if (paid) {
                     synchronized (player.inventory) {
                         long nextGem = (long) player.inventory.gem + RESPEC_GEM_COST;
                         player.inventory.gem = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, nextGem));
-                        refundItem(player, ConstItem.THOI_VANG, RESPEC_TV_COST);
+                        needTvInbox = !refundItem(player, ConstItem.THOI_VANG, RESPEC_TV_COST, savedTvOpts);
                     }
+                }
+                if (needTvInbox) {
+                    enqueueRefundItemInbox(player, ConstItem.THOI_VANG, RESPEC_TV_COST, savedTvOpts,
+                            "Hoàn trả Thỏi Vàng (Tẩy điểm Thiên Phú)");
                 }
                 Logger.logException(AscensionService.class, e, "respecTalents failed for player " + player.id);
                 return fail(player, "Tẩy điểm thất bại do lỗi hệ thống.", null);
@@ -691,11 +709,13 @@ public class AscensionService {
             player.nPoint.tiemNang = POST_REBIRTH_POWER;
         }
 
-        // Đặt lại chỉ số gốc cộng thưởng % Chuyển Sinh, kẹp an toàn 2_000_000_000L
-        long mult = 100L + spec.baseCapBonusPct;
-        player.nPoint.hpg = clampStatToInt((200L * mult) / 100L);
-        player.nPoint.mpg = clampStatToInt((200L * mult) / 100L);
-        player.nPoint.dameg = clampStatToInt((20L * mult) / 100L);
+        if (!spec.keepPower) {
+            // Đặt lại chỉ số gốc cộng thưởng % Chuyển Sinh, kẹp an toàn 2_000_000_000L
+            long mult = 100L + spec.baseCapBonusPct;
+            player.nPoint.hpg = clampStatToInt((200L * mult) / 100L);
+            player.nPoint.mpg = clampStatToInt((200L * mult) / 100L);
+            player.nPoint.dameg = clampStatToInt((20L * mult) / 100L);
+        }
         player.nPoint.defg = Math.max(0, Math.min(1000, player.nPoint.defg));
         player.nPoint.critg = Math.max(0, Math.min(100, Math.max(player.nPoint.critg, spec.critBonus)));
         player.nPoint.calPoint();
@@ -742,34 +762,95 @@ public class AscensionService {
         }
     }
 
-    private static void refundAscensionCost(Player player, TierSpec spec, int bossMatItemId) {
+    private static boolean refundAscensionCost(Player player, TierSpec spec, int bossMatItemId,
+            List<Item.ItemOption> savedBossMatOpts) {
         if (player == null || player.inventory == null || spec == null) {
-            return;
+            return true;
         }
         long nextGold = player.inventory.gold + spec.goldCost;
         player.inventory.gold = (nextGold < 0L || nextGold > Inventory.LIMIT_GOLD) ? Inventory.LIMIT_GOLD : nextGold;
         long nextGem = (long) player.inventory.gem + spec.gemCost;
         player.inventory.gem = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, nextGem));
         if (spec.bossMatCost > 0) {
-            refundItem(player, bossMatItemId, spec.bossMatCost);
+            return refundItem(player, bossMatItemId, spec.bossMatCost, savedBossMatOpts);
         }
+        return true;
     }
 
-    private static void refundItem(Player player, int itemId, int quantity) {
+    private static List<Item.ItemOption> snapshotItemOptions(Item item) {
+        List<Item.ItemOption> saved = new ArrayList<>();
+        if (item != null && item.itemOptions != null) {
+            for (Item.ItemOption opt : item.itemOptions) {
+                if (opt != null && opt.optionTemplate != null) {
+                    saved.add(new Item.ItemOption(opt.optionTemplate.id, opt.param));
+                }
+            }
+        }
+        return saved;
+    }
+
+    private static String toOptionsJson(List<Item.ItemOption> opts) {
+        if (opts == null || opts.isEmpty()) {
+            return null;
+        }
+        StringBuilder sb = new StringBuilder("[");
+        boolean first = true;
+        for (Item.ItemOption opt : opts) {
+            if (opt == null || opt.optionTemplate == null) {
+                continue;
+            }
+            if (!first) {
+                sb.append(",");
+            }
+            sb.append("[").append(opt.optionTemplate.id).append(",").append(opt.param).append("]");
+            first = false;
+        }
+        sb.append("]");
+        return first ? null : sb.toString();
+    }
+
+    private static boolean refundItem(Player player, int itemId, int quantity, List<Item.ItemOption> savedOpts) {
         if (player == null || quantity <= 0) {
-            return;
+            return true;
         }
         player_system.Template.ItemTemplate tpl = ItemService.gI().getTemplate(itemId);
         if (tpl == null) {
-            return;
+            return false;
         }
         Item item = new Item();
         item.template = tpl;
         item.quantity = quantity;
         item.createTime = System.currentTimeMillis();
+        if (savedOpts != null && !savedOpts.isEmpty()) {
+            item.itemOptions.addAll(savedOpts);
+        }
         item.content = item.getContent();
         item.info = item.getInfo();
-        InventoryService.gI().addItemBag(player, item);
+        return InventoryService.gI().addItemBag(player, item);
+    }
+
+    private static void enqueueRefundItemInbox(Player player, int itemId, int quantity,
+            List<Item.ItemOption> savedOpts, String title) {
+        if (player == null || quantity <= 0 || player.session == null || player.session.userId <= 0) {
+            Logger.warning("[AscensionService] refund bag full and no valid session player="
+                    + (player != null ? player.id : -1) + " item=" + itemId + " qty=" + quantity + "\n");
+            return;
+        }
+        Integer pid = (player.id > 0L && player.id <= Integer.MAX_VALUE) ? (int) player.id : null;
+        String refKey = "ASC_REFUND:" + player.id + ":" + itemId + ":" + System.nanoTime();
+        Timestamp expiresAt = new Timestamp(System.currentTimeMillis() + 30L * 24L * 60L * 60L * 1000L);
+        boolean ok = RewardInboxDAO.enqueueReward(
+                player.session.userId, pid, "EVENT", refKey,
+                title, itemId, quantity, toOptionsJson(savedOpts),
+                0L, 0, 0, 0, expiresAt
+        );
+        if (!ok) {
+            Logger.error("[AscensionService] CRITICAL: refund enqueue failed player="
+                    + player.id + " item=" + itemId + " qty=" + quantity + "\n");
+        } else {
+            Logger.warning("[AscensionService] refund bag full -> queued inbox player="
+                    + player.id + " item=" + itemId + " qty=" + quantity + "\n");
+        }
     }
 
     private static Map<String, Integer> parseTalentsJson(String json) {

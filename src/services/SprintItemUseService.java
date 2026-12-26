@@ -400,10 +400,6 @@ public final class SprintItemUseService {
                 sb.append("- Ngọc: +").append(gem).append("\n");
             }
             if (skhShards > 0) {
-                try {
-                    SkhPityService.gI().grantShards(pl.id, "THAN_HUY_DIET", skhShards);
-                } catch (Exception ignored) {
-                }
                 sb.append("- Mảnh SKH Thần Hủy Diệt (tích lũy đổi Rương): +").append(skhShards).append("\n");
             }
             if (bt4Shards > 0) {
@@ -414,6 +410,12 @@ public final class SprintItemUseService {
             }
             InventoryService.gI().sendItemBags(pl);
             Service.gI().sendMoney(pl);
+        }
+        if (skhShards > 0) {
+            try {
+                SkhPityService.gI().grantShards(pl.id, "THAN_HUY_DIET", skhShards);
+            } catch (Exception ignored) {
+            }
         }
         Service.gI().sendThongBaoOK(pl, sb.toString());
         return true;

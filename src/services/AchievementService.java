@@ -26,6 +26,9 @@ public class AchievementService {
     }
 
     public void openAchievementUI(Player player) {
+        if (player == null || player.achievement == null) {
+            return;
+        }
         Message msg = null;
         try {
             msg = new Message(-76);
@@ -51,27 +54,30 @@ public class AchievementService {
     }
 
     public void confirmAchievement(Player player, byte select) {
-        if (player.achievement == null) {
+        if (player == null || player.achievement == null || player.inventory == null) {
             return;
         }
         if (select < 0 || select >= Manager.ACHIEVEMENT_TEMPLATE.size()) {
             return;
         }
-        if (!player.achievement.canReward(select)) {
-            Service.gI().sendThongBao(player, "Bạn chưa hoàn thành hoặc đã nhận thưởng thành tích này rồi.");
-            return;
-        }
-        if (InventoryService.gI().getCountEmptyBag(player) > 0) {
-            int money = Manager.ACHIEVEMENT_TEMPLATE.get(select).money;
+        int money;
+        synchronized (player.inventory) {
+            if (!player.achievement.canReward(select)) {
+                Service.gI().sendThongBao(player, "Bạn chưa hoàn thành hoặc đã nhận thưởng thành tích này rồi.");
+                return;
+            }
+            if (InventoryService.gI().getCountEmptyBag(player) <= 0) {
+                Service.gI().sendThongBao(player, "Cần tối thiểu 1 ô trống hành trang để nhận thưởng");
+                return;
+            }
+            money = Manager.ACHIEVEMENT_TEMPLATE.get(select).money;
             player.achievement.reward(select);
-            player.inventory.gem += money;
-            InventoryService.gI().sendItemBags(player);
-            Service.gI().sendMoney(player);
-            Service.gI().sendThongBao(player, "Bạn vừa nhận được " + Util.numberToMoney(money) + " ngọc.");
-        } else {
-            Service.gI().sendThongBao(player, "Cần tối thiểu 1 ô trống hành trang để nhận thưởng");
-            return;
+            long nextGem = (long) player.inventory.gem + (long) money;
+            player.inventory.gem = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, nextGem));
         }
+        InventoryService.gI().sendItemBags(player);
+        Service.gI().sendMoney(player);
+        Service.gI().sendThongBao(player, "Bạn vừa nhận được " + Util.numberToMoney(money) + " ngọc.");
         Message msg = null;
         try {
             msg = new Message(-76);

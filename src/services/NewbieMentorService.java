@@ -1410,7 +1410,13 @@ public final class NewbieMentorService {
 
         if (committed) {
             invalidateStatusCache(mPid, aPid);
-            enqueueWeeklyQuestReward(accId, pid, relationId, weekKey, questNo, isMentor);
+            boolean enqueued = enqueueWeeklyQuestReward(accId, pid, relationId, weekKey, questNo, isMentor);
+            if (!enqueued) {
+                Logger.error("[NewbieMentorService] CRITICAL: enqueueWeeklyQuestReward failed rel="
+                        + relationId + " week=" + weekKey + " q=" + questNo + " acc=" + accId
+                        + " isMentor=" + isMentor + "\n");
+                return new ClaimResult(false, "Lỗi gửi quà nhiệm vụ tuần vào Hộp Thư, vui lòng báo Admin.");
+            }
             return new ClaimResult(true, "Đã gửi quà Nhiệm vụ tuần Sư Đồ #" + questNo + " vào Hộp Thư Thưởng!");
         }
         return new ClaimResult(false, "Không thể nhận thưởng.");
@@ -1746,51 +1752,43 @@ public final class NewbieMentorService {
         }
     }
 
-    private void enqueueWeeklyQuestReward(int accId, int pid, long relId, String weekKey, int qNo, boolean isMentor) {
+    private boolean enqueueWeeklyQuestReward(int accId, int pid, long relId, String weekKey, int qNo, boolean isMentor) {
         Timestamp exp = new Timestamp(System.currentTimeMillis() + INBOX_EXPIRE_MS);
         String ref = "MNT:W:" + relId + ":" + weekKey + ":Q" + qNo + ":" + (isMentor ? "M" : "A");
         String title = (isMentor ? "Sư phụ" : "Đệ tử") + " - NV Tuần #" + qNo;
         if (isMentor) {
             switch (qNo) {
                 case 1:
-                    RewardInboxDAO.enqueueReward(accId, pid, "MENTOR", ref, title,
+                    return RewardInboxDAO.enqueueReward(accId, pid, "MENTOR", ref, title,
                             ITEM_XU_CODEX, 5, "[[30,0]]", 0L, 0, 0, 0, exp);
-                    break;
                 case 2:
-                    RewardInboxDAO.enqueueReward(accId, pid, "MENTOR", ref, title,
+                    return RewardInboxDAO.enqueueReward(accId, pid, "MENTOR", ref, title,
                             -1, 0, null, 0L, 30, 0, 0, exp);
-                    break;
                 case 3:
-                    RewardInboxDAO.enqueueReward(accId, pid, "MENTOR", ref, title,
+                    return RewardInboxDAO.enqueueReward(accId, pid, "MENTOR", ref, title,
                             ITEM_RUONG_BP_1, 1, "[[30,0]]", 0L, 0, 0, 0, exp);
-                    break;
                 case 4:
-                    RewardInboxDAO.enqueueReward(accId, pid, "MENTOR", ref, title,
+                    return RewardInboxDAO.enqueueReward(accId, pid, "MENTOR", ref, title,
                             ITEM_MANH_HUY_DIET, 1, "[[30,0]]", 0L, 0, 0, 0, exp);
-                    break;
                 default:
-                    break;
+                    return false;
             }
         } else {
             switch (qNo) {
                 case 1:
-                    RewardInboxDAO.enqueueReward(accId, pid, "MENTOR", ref, title,
+                    return RewardInboxDAO.enqueueReward(accId, pid, "MENTOR", ref, title,
                             ITEM_BUA_TRI_TUE, 1, "[[30,0],[93,1]]", 0L, 30, 0, 0, exp);
-                    break;
                 case 2:
-                    RewardInboxDAO.enqueueReward(accId, pid, "MENTOR", ref, title,
+                    return RewardInboxDAO.enqueueReward(accId, pid, "MENTOR", ref, title,
                             ITEM_GOI_DAU_7, 1, "[[30,0]]", 0L, 50, 0, 0, exp);
-                    break;
                 case 3:
-                    RewardInboxDAO.enqueueReward(accId, pid, "MENTOR", ref, title,
+                    return RewardInboxDAO.enqueueReward(accId, pid, "MENTOR", ref, title,
                             -1, 0, null, 500_000L, 40, 0, 0, exp);
-                    break;
                 case 4:
-                    RewardInboxDAO.enqueueReward(accId, pid, "MENTOR", ref, title,
+                    return RewardInboxDAO.enqueueReward(accId, pid, "MENTOR", ref, title,
                             ITEM_XU_THAP, 50, "[[30,0]]", 0L, 50, 0, 0, exp);
-                    break;
                 default:
-                    break;
+                    return false;
             }
         }
     }

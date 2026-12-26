@@ -16,8 +16,8 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
+import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -1183,31 +1183,108 @@ public final class WebAdminCodec {
         }
     }
 
+    private static String decodeLogLine(byte[] chunk, int offset, int len, byte[] carry) {
+        int carryLen = carry != null ? carry.length : 0;
+        int total = len + carryLen;
+        if (total <= 0) {
+            return "";
+        }
+        byte[] full;
+        if (carryLen == 0) {
+            int end = offset + len;
+            while (end > offset && chunk[end - 1] == '\r') {
+                end--;
+            }
+            return new String(chunk, offset, end - offset, StandardCharsets.UTF_8);
+        }
+        full = new byte[total];
+        if (len > 0) {
+            System.arraycopy(chunk, offset, full, 0, len);
+        }
+        System.arraycopy(carry, 0, full, len, carryLen);
+        int end = full.length;
+        while (end > 0 && full[end - 1] == '\r') {
+            end--;
+        }
+        return new String(full, 0, end, StandardCharsets.UTF_8);
+    }
+
+    private static boolean appendMatchingLogLine(JsonArray out, String line, String moduleFilter, int limit) {
+        if (line == null || line.trim().isEmpty()) {
+            return false;
+        }
+        JsonObject obj = parseObject(line);
+        if (!obj.has("message")) {
+            return false;
+        }
+        if (moduleFilter != null && !moduleFilter.isEmpty() && !moduleFilter.equals(getStr(obj, "module", ""))) {
+            return false;
+        }
+        out.add(obj);
+        return out.size() >= limit;
+    }
+
     public static JsonArray readLogs(int limit, String moduleFilter) {
         JsonArray out = new JsonArray();
+        if (limit <= 0) {
+            return out;
+        }
         File f = new File(LOG_FILE);
         if (!f.isFile()) {
             return out;
         }
+        final int chunkSize = 8192;
+        final long maxScanBytes = 8L * 1024L * 1024L;
+        final int maxLineBytes = 256 * 1024;
         synchronized (LOG_LOCK) {
-            try {
-                List<String> lines = Files.readAllLines(f.toPath(), StandardCharsets.UTF_8);
-                Collections.reverse(lines);
-                for (String line : lines) {
-                    if (line == null || line.trim().isEmpty()) {
-                        continue;
+            try (RandomAccessFile raf = new RandomAccessFile(f, "r")) {
+                long fileLength = raf.length();
+                if (fileLength == 0L) {
+                    return out;
+                }
+                long pos = fileLength;
+                long scanned = 0L;
+                byte[] chunk = new byte[chunkSize];
+                byte[] carry = new byte[0];
+                boolean carryOverflow = false;
+                while (pos > 0L && scanned < maxScanBytes && out.size() < limit) {
+                    int toRead = (int) Math.min(chunkSize, pos);
+                    pos -= toRead;
+                    raf.seek(pos);
+                    raf.readFully(chunk, 0, toRead);
+                    scanned += toRead;
+
+                    int lineEnd = toRead;
+                    for (int i = toRead - 1; i >= 0; i--) {
+                        if (chunk[i] == '\n') {
+                            int segLen = lineEnd - (i + 1);
+                            if (!carryOverflow && segLen + carry.length <= maxLineBytes) {
+                                String line = decodeLogLine(chunk, i + 1, segLen, carry);
+                                if (appendMatchingLogLine(out, line, moduleFilter, limit)) {
+                                    return out;
+                                }
+                            }
+                            carry = new byte[0];
+                            carryOverflow = false;
+                            lineEnd = i;
+                        }
                     }
-                    JsonObject obj = parseObject(line);
-                    if (!obj.has("message")) {
-                        continue;
+                    if (!carryOverflow) {
+                        int prefixLen = lineEnd;
+                        if (prefixLen + carry.length > maxLineBytes) {
+                            carry = new byte[0];
+                            carryOverflow = true;
+                        } else if (prefixLen > 0) {
+                            byte[] merged = new byte[prefixLen + carry.length];
+                            System.arraycopy(chunk, 0, merged, 0, prefixLen);
+                            System.arraycopy(carry, 0, merged, prefixLen, carry.length);
+                            carry = merged;
+                        }
                     }
-                    if (moduleFilter != null && !moduleFilter.isEmpty() && !moduleFilter.equals(getStr(obj, "module", ""))) {
-                        continue;
-                    }
-                    out.add(obj);
-                    if (out.size() >= limit) {
-                        break;
-                    }
+                }
+                if (pos == 0L && !carryOverflow && carry.length > 0 && out.size() < limit) {
+                    String line = decodeLogLine(carry, 0, carry.length, null);
+                    appendMatchingLogLine(out, line, moduleFilter, limit);
                 }
             } catch (Exception ignored) {
             }
