@@ -211,23 +211,9 @@ define('VERSION_JAVA', '252');
 // =========================================================================
 // LINK CỘNG ĐỒNG (Để trống '' nếu muốn ẩn nút đó trên web)
 // =========================================================================
-define('LINK_FANPAGE', '');
-define('LINK_GROUP_FB', '');
-define('LINK_ZALO_THONG_BAO', 'https://zalo.me/g/d7buqta3pj31jx3gifrx');
-define('LINK_ZALO_CHAT_1', 'https://zalo.me/g/zahdqy1wheul86t7w22j');
-define('LINK_ZALO_CHAT_2', 'https://zalo.me/g/badewlx69tbj5idzfpcm');
-define('LINK_ZALO_CHAT_3', 'https://zalo.me/g/bthaqcgfut94hvttcsli');
-define('LINK_DISCORD', 'https://discord.gg/yAev8XgR');
-define('LINK_TELEGRAM', 'https://t.me/nroteamobi');
+define('LINK_ZALO_BOX', 'https://zalo.me/g/rtfz1ajbwu1gbmngxaqe');
 
 define('COMMUNITY_LINKS', [
-    ['label' => '📘 Fanpage',         'url' => LINK_FANPAGE],
-    ['label' => '👥 Group Facebook',  'url' => LINK_GROUP_FB],
-    ['label' => '📦 Zalo Thông Báo',  'url' => LINK_ZALO_THONG_BAO],
-    ['label' => '📦 Zalo Box Chat 1', 'url' => LINK_ZALO_CHAT_1],
-    ['label' => '📦 Zalo Box Chat 2', 'url' => LINK_ZALO_CHAT_2],
-    ['label' => '📦 Zalo Box Chat 3', 'url' => LINK_ZALO_CHAT_3],
-    ['label' => '💬 Box Discord',     'url' => LINK_DISCORD],
-    ['label' => '✈️ Box Telegram',    'url' => LINK_TELEGRAM],
+    ['label' => '💬 Box Zalo Cộng Đồng', 'url' => LINK_ZALO_BOX],
 ]);
 
