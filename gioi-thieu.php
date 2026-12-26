@@ -272,6 +272,7 @@ require __DIR__ . '/includes/portal_header.php';
                   <a class="btn btn-primary" href="bai-viet.php?id=138">Đọc Bí Kíp Đập Đồ &amp; Chế Tạo (Bài #138) →</a>
                   <a class="btn btn-wood" href="cong-cu.php#dap-do">Máy Tính Đập Đồ &amp; Pity →</a>
                   <a class="btn btn-outline" href="cong-cu.php#giap-tap-luyen">Mô Phỏng Giáp Cấp 6 →</a>
+                  <a class="btn btn-outline" href="cong-cu.php#skh-aura">Tra Cứu 14 SKH 5/5 &amp; Hào Quang →</a>
                   <a class="btn btn-gold" href="bai-viet.php?id=132">Hướng Dẫn Giáp Tập Luyện Cấp 6 (Bài #132) →</a>
                 </div>
               </section>
@@ -309,9 +310,10 @@ require __DIR__ . '/includes/portal_header.php';
                   <li><strong>5 Phó Bản Bang Hội:</strong> Doanh Trại Độc Nhãn, Bản Đồ Kho Báu (tối đa <strong>3 lượt/ngày</strong>), Con Đường Rắn Độc, Khí Gas Hủy Diệt (bang tối thiểu <strong>5 thành viên</strong>) và Giải Cứu Mị Nương (cuối tuần).</li>
                   <li><strong>PvP &amp; Tiến Trình Dài Hạn:</strong> Chinh phục Tháp Vô Tận <strong>100 Tầng</strong>, Giải Siêu Hạng, Võ Đài Bà Hạt Mít, Bang Chiến tranh lãnh thổ và hệ thống <strong>Chuyển Sinh CS1–CS5</strong>.</li>
                 </ul>
-                <p style="margin-top:12px;">
+                <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
                   <a class="btn btn-primary" href="bai-viet.php?id=140">Xem Cẩm Nang Đệ Tử, Phó Bản &amp; PvP (Bài #140) →</a>
-                </p>
+                  <a class="btn btn-outline" href="cong-cu.php#chuyen-sinh">Mô Phỏng Chuyển Sinh &amp; Đệ Tử 2.0 →</a>
+                </div>
               </section>
 
               <section id="he-thong-boss" class="doc-section">
@@ -351,9 +353,10 @@ require __DIR__ . '/includes/portal_header.php';
                   <li><strong>Tủ Hào Quang tại NPC Santa:</strong> Cho phép xem trước, phối chéo từng lớp, bật/tắt <strong>Aura Đệ Tử</strong> và <strong>Aura Huyết Chiến (&lt; 30% HP)</strong>; tùy chọn được lưu vĩnh viễn vào DB.</li>
                   <li><strong>Bộ lệnh tiện ích người chơi:</strong> <code>checkset</code> (kiểm tra kích hoạt set), <code>bosstime</code> (giờ Boss), <code>unstuck</code> (gỡ kẹt ngoài giao tranh), <code>helpme</code> / <code>lenh</code> (danh sách lệnh).</li>
                 </ul>
-                <p style="margin-top:12px;">
+                <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
                   <a class="btn btn-gold" href="hao-quang.php">Mở Trang Trưng Bày Hào Quang 3 Lớp →</a>
-                </p>
+                  <a class="btn btn-outline" href="cong-cu.php#skh-aura">Tra Cứu 14 SKH 5/5 &amp; Hào Quang →</a>
+                </div>
               </section>
 
               <?php if ($showNewMapsGuide): ?>

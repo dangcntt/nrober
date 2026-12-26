@@ -245,6 +245,50 @@ $extraHeadHtml = <<<'CSS'
   color: #f1f5f9;
 }
 .aq-layer-pill strong { color: var(--aq-gold); }
+.aq-cross-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.aq-cross-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 9px;
+  border: 1px solid rgba(246, 196, 83, 0.34);
+  background: rgba(20, 26, 40, 0.72);
+  color: #fde68a;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.aq-cross-link:hover {
+  background: rgba(246, 196, 83, 0.14);
+  border-color: rgba(246, 196, 83, 0.62);
+  color: #fff8e7;
+}
+.aq-inline-note {
+  margin: 14px 0 0;
+  padding: 10px 13px;
+  border-radius: 10px;
+  border: 1px solid rgba(246, 196, 83, 0.2);
+  background: rgba(28, 36, 54, 0.55);
+  color: var(--aq-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.aq-inline-note a {
+  color: var(--aq-gold-soft);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.aq-inline-note a:hover {
+  color: #fff8e7;
+}
 
 /* Live 3-Layer CSS Preview Stage */
 .aq-preview-stage {
@@ -620,6 +664,10 @@ require __DIR__ . '/includes/portal_header.php';
                 <span class="aq-layer-pill"><strong>Mặt Đất (#305–#314):</strong> Vòng Trận Pháp</span>
                 <span class="aq-layer-pill"><strong>Top 1–3 Siêu Hạng:</strong> Tự nhận #294 / #285 / #287</span>
               </div>
+              <div class="aq-cross-links">
+                <a class="aq-cross-link" href="cong-cu.php#skh-aura">Tra cứu 14 Set Kích Hoạt 5/5 &amp; 10 Hào Quang →</a>
+                <a class="aq-cross-link" href="cong-cu.php#chuyen-sinh">Mô phỏng Chuyển Sinh CS1–CS5 &amp; Đệ Tử 2.0 →</a>
+              </div>
             </div>
 
             <div class="aq-preview-stage" id="aqStage" aria-label="Xem trước mô phỏng hào quang 3 lớp">
@@ -679,6 +727,12 @@ require __DIR__ . '/includes/portal_header.php';
               </article>
             <?php endforeach; ?>
           </div>
+          <p class="aq-inline-note">
+            Muốn lọc nhanh hiệu ứng đủ bộ 5/5 theo từng hành tinh hoặc xem chỉ số cộng thêm? Mở
+            <a href="cong-cu.php#skh-aura">Bảng tra cứu 14 Set Kích Hoạt 5/5 &amp; 10 Hào Quang 3 Lớp →</a>
+            hoặc
+            <a href="cong-cu.php#chuyen-sinh">Mô phỏng Chuyển Sinh CS1–CS5 &amp; Đệ Tử Tiến Hóa 2.0 →</a>.
+          </p>
         </section>
 
         <section class="aq-section" id="phoi-lop">
