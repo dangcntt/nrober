@@ -55,6 +55,50 @@ $parseBdkb = static function (?string $raw): array {
     ];
 };
 
+$s6LoadFlags = static function (?PDO $db): array {
+    if (!$db instanceof PDO) {
+        return [];
+    }
+    try {
+        if (function_exists('web_events_load_db_state')) {
+            $evState = web_events_load_db_state($db);
+            if (is_array($evState['events'] ?? null)) {
+                return $evState['events'];
+            }
+        }
+        $st = $db->query('SELECT `events_json` FROM `web_event_state` WHERE `id` = 1 LIMIT 1');
+        $raw = $st ? $st->fetchColumn() : false;
+        if (is_string($raw) && $raw !== '') {
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                return $decoded;
+            }
+        }
+    } catch (Throwable $e) {
+        return [];
+    }
+    return [];
+};
+$s6FlagOn = static function (array $flags, string $key): bool {
+    if (!array_key_exists($key, $flags)) {
+        return false;
+    }
+    $v = $flags[$key];
+    if (is_bool($v)) {
+        return $v;
+    }
+    if (is_int($v) || is_float($v)) {
+        return ((int)$v) !== 0;
+    }
+    return in_array(strtolower(trim((string)$v)), ['1', 'true', 'yes', 'on'], true);
+};
+
+$s6Flags = $s6LoadFlags($pdo);
+$clanHubEnabled = $s6FlagOn($s6Flags, 'FEATURE_CLAN_HUB');
+$clanWarEnabled = $s6FlagOn($s6Flags, 'FEATURE_CLAN_WAR');
+$guildBossEnabled = $s6FlagOn($s6Flags, 'FEATURE_GUILD_BOSS');
+$featureEnabled = $clanHubEnabled || $clanWarEnabled || $guildBossEnabled;
+
 $q = trim((string)($_GET['q'] ?? ''));
 $selectedClanId = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 $clans = [];
@@ -62,7 +106,6 @@ $selectedClan = null;
 $flagNames = [];
 $dbReady = true;
 
-$guildBossEnabled = false;
 $guildBossWeekKey = '';
 $guildBossCountdown = '';
 $selectedClanBoss = null;
@@ -111,7 +154,7 @@ $buildGuildBossCard = static function (array $row) use ($guildBossStages): array
     ];
 };
 
-if ($pdo instanceof PDO) {
+if ($featureEnabled && $pdo instanceof PDO) {
     try {
         $stFlags = $pdo->query('SELECT `id`, `NAME` FROM `flag_bag`');
         if ($stFlags) {
@@ -209,70 +252,45 @@ if ($pdo instanceof PDO) {
         $selectedClan = null;
     }
 
-    if ($dbReady) {
+    if ($dbReady && $guildBossEnabled) {
         try {
-            $rawFlags = false;
-            if (function_exists('web_events_load_db_state')) {
-                $evState = web_events_load_db_state($pdo);
-                if (is_array($evState['events'] ?? null) && array_key_exists('FEATURE_GUILD_BOSS', $evState['events'])) {
-                    $fv = $evState['events']['FEATURE_GUILD_BOSS'];
-                    $guildBossEnabled = is_bool($fv)
-                        ? $fv
-                        : (is_numeric($fv) ? ((int)$fv !== 0) : in_array(strtolower(trim((string)$fv)), ['1', 'true', 'yes', 'on'], true));
-                }
-            } else {
-                $stFlag = $pdo->query('SELECT `events_json` FROM `web_event_state` WHERE `id` = 1 LIMIT 1');
-                $rawFlags = $stFlag ? $stFlag->fetchColumn() : false;
-                if (is_string($rawFlags) && $rawFlags !== '') {
-                    $decodedFlags = json_decode($rawFlags, true);
-                    if (is_array($decodedFlags) && array_key_exists('FEATURE_GUILD_BOSS', $decodedFlags)) {
-                        $fv = $decodedFlags['FEATURE_GUILD_BOSS'];
-                        $guildBossEnabled = is_bool($fv)
-                            ? $fv
-                            : (is_numeric($fv) ? ((int)$fv !== 0) : in_array(strtolower(trim((string)$fv)), ['1', 'true', 'yes', 'on'], true));
+            $tz = new DateTimeZone('Asia/Ho_Chi_Minh');
+            $nowDt = new DateTimeImmutable('now', $tz);
+            $guildBossWeekKey = $nowDt->format('o-\WW');
+            $daysToNextMon = 8 - (int)$nowDt->format('N');
+            $nextResetDt = $nowDt->setTime(0, 0, 0)->modify('+' . $daysToNextMon . ' days');
+            $secsLeft = max(0, $nextResetDt->getTimestamp() - $nowDt->getTimestamp());
+            $cdDays = intdiv($secsLeft, 86400);
+            $cdHours = intdiv($secsLeft % 86400, 3600);
+            $cdMins = intdiv($secsLeft % 3600, 60);
+            $guildBossCountdown = ($cdDays > 0 ? ($cdDays . ' ngày ') : '') . $cdHours . ' giờ ' . $cdMins . ' phút';
+
+            $tblCheck = $pdo->query("SHOW TABLES LIKE 'clan_boss_state'");
+            if ($tblCheck && $tblCheck->fetchColumn() !== false) {
+                if ($selectedClan) {
+                    $stBossOne = $pdo->prepare(
+                        'SELECT `clan_id`, `stage`, `phases_left`, `current_bar_hp`, `total_dmg_dealt` ' .
+                        'FROM `clan_boss_state` WHERE `clan_id` = ? AND `week_key` = ? LIMIT 1'
+                    );
+                    $stBossOne->execute([(int)$selectedClan['id'], $guildBossWeekKey]);
+                    $bRow = $stBossOne->fetch(PDO::FETCH_ASSOC);
+                    if ($bRow) {
+                        $bRow['clan_name'] = $selectedClan['name'];
+                        $bRow['clan_tag'] = $selectedClan['tag'];
+                        $selectedClanBoss = $buildGuildBossCard($bRow);
                     }
-                }
-            }
-
-            if ($guildBossEnabled) {
-                $tz = new DateTimeZone('Asia/Ho_Chi_Minh');
-                $nowDt = new DateTimeImmutable('now', $tz);
-                $guildBossWeekKey = $nowDt->format('o-\WW');
-                $daysToNextMon = 8 - (int)$nowDt->format('N');
-                $nextResetDt = $nowDt->setTime(0, 0, 0)->modify('+' . $daysToNextMon . ' days');
-                $secsLeft = max(0, $nextResetDt->getTimestamp() - $nowDt->getTimestamp());
-                $cdDays = intdiv($secsLeft, 86400);
-                $cdHours = intdiv($secsLeft % 86400, 3600);
-                $cdMins = intdiv($secsLeft % 3600, 60);
-                $guildBossCountdown = ($cdDays > 0 ? ($cdDays . ' ngày ') : '') . $cdHours . ' giờ ' . $cdMins . ' phút';
-
-                $tblCheck = $pdo->query("SHOW TABLES LIKE 'clan_boss_state'");
-                if ($tblCheck && $tblCheck->fetchColumn() !== false) {
-                    if ($selectedClan) {
-                        $stBossOne = $pdo->prepare(
-                            'SELECT `clan_id`, `stage`, `phases_left`, `current_bar_hp`, `total_dmg_dealt` ' .
-                            'FROM `clan_boss_state` WHERE `clan_id` = ? AND `week_key` = ? LIMIT 1'
-                        );
-                        $stBossOne->execute([(int)$selectedClan['id'], $guildBossWeekKey]);
-                        $bRow = $stBossOne->fetch(PDO::FETCH_ASSOC);
-                        if ($bRow) {
-                            $bRow['clan_name'] = $selectedClan['name'];
-                            $bRow['clan_tag'] = $selectedClan['tag'];
-                            $selectedClanBoss = $buildGuildBossCard($bRow);
-                        }
-                    } else {
-                        $stBossTop = $pdo->prepare(
-                            'SELECT s.`clan_id`, s.`stage`, s.`phases_left`, s.`current_bar_hp`, s.`total_dmg_dealt`, ' .
-                            'c.`NAME` AS `clan_name`, c.`NAME_2` AS `clan_tag` ' .
-                            'FROM `clan_boss_state` s ' .
-                            'INNER JOIN `clan` c ON c.`id` = s.`clan_id` ' .
-                            'WHERE s.`week_key` = ? ' .
-                            'ORDER BY s.`stage` DESC, s.`total_dmg_dealt` DESC LIMIT 5'
-                        );
-                        $stBossTop->execute([$guildBossWeekKey]);
-                        foreach (($stBossTop->fetchAll(PDO::FETCH_ASSOC) ?: []) as $bRow) {
-                            $guildBossTopRows[] = $buildGuildBossCard($bRow);
-                        }
+                } else {
+                    $stBossTop = $pdo->prepare(
+                        'SELECT s.`clan_id`, s.`stage`, s.`phases_left`, s.`current_bar_hp`, s.`total_dmg_dealt`, ' .
+                        'c.`NAME` AS `clan_name`, c.`NAME_2` AS `clan_tag` ' .
+                        'FROM `clan_boss_state` s ' .
+                        'INNER JOIN `clan` c ON c.`id` = s.`clan_id` ' .
+                        'WHERE s.`week_key` = ? ' .
+                        'ORDER BY s.`stage` DESC, s.`total_dmg_dealt` DESC LIMIT 5'
+                    );
+                    $stBossTop->execute([$guildBossWeekKey]);
+                    foreach (($stBossTop->fetchAll(PDO::FETCH_ASSOC) ?: []) as $bRow) {
+                        $guildBossTopRows[] = $buildGuildBossCard($bRow);
                     }
                 }
             }
@@ -282,12 +300,13 @@ if ($pdo instanceof PDO) {
             $guildBossTopRows = [];
         }
     }
-} else {
+} elseif ($featureEnabled) {
     $dbReady = false;
 }
 
 $extraHeadHtml = <<<'HTML'
 <style>
+.ch-coming{background:#fffaf1;border:1.5px dashed #d9b689;border-radius:var(--radius-lg);padding:26px 18px;text-align:center}
 .ch-search-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .ch-search-input{flex:1;min-width:min(100%,210px);padding:9px 12px;border:1px solid #d9b689;border-radius:var(--radius-sm);background:#fffdf8;color:var(--ink);font-family:var(--font-body);font-size:14px}
 .ch-meta-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px;margin:12px 0 16px}
@@ -312,6 +331,23 @@ HTML;
 
 require __DIR__ . '/includes/portal_header.php';
 ?>
+      <?php if (!$featureEnabled): ?>
+        <section class="nro-panel">
+          <div class="nro-panel-head">
+            <h1 class="nro-panel-title">Cổng Bang Hội - <?= e(SERVER_NAME) ?></h1>
+            <span style="font-size:12.5px;color:#ffd480;font-weight:600;">Sắp ra mắt</span>
+          </div>
+          <div class="nro-panel-body">
+            <div class="ch-coming">
+              <div style="font-size:20px;font-weight:800;color:var(--wood-dark);margin-bottom:8px;">Tính năng sắp ra mắt</div>
+              <p style="color:var(--ink-muted);max-width:620px;margin:0 auto 18px;">
+                Cổng Bang Hội, Bang Chiến và Boss Bang Hội hiện đang chờ Ban Quản Trị kích hoạt. Trong lúc chờ đợi, bạn có thể theo dõi bảng xếp hạng các chiến binh toàn máy chủ.
+              </p>
+              <a class="btn btn-gold" href="bang-xep-hang.php">Xem Bảng Xếp Hạng</a>
+            </div>
+          </div>
+        </section>
+      <?php else: ?>
       <?php if ($selectedClan): ?>
         <section class="nro-panel">
           <div class="nro-panel-head">
@@ -524,5 +560,6 @@ require __DIR__ . '/includes/portal_header.php';
           </div>
         </div>
       </section>
+      <?php endif; ?>
 <?php
 require __DIR__ . '/includes/portal_footer.php';

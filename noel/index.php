@@ -30,11 +30,11 @@ $top1Point = !empty($topEvent) ? (int)$topEvent[0]['point_sukien'] : 0;
 $displayName = $currentUser ? (!empty($currentUser['player']) ? $currentUser['player']['name'] : $currentUser['username']) : $top1Name;
 $displayPoints = $currentUser && !empty($currentUser['player']) ? (int)$currentUser['player']['point_sukien'] : $top1Point;
 
-$targetSnow = 200000;
+$targetSnow = $isChristmas ? 200000 : ($activeMain !== null ? 200000 : 0);
 $fillPercent = $targetSnow > 0 ? min(100, max(0, round(($totalEventPoints / $targetSnow) * 100, 1))) : 0;
 $eventGoalLabel = $isChristmas
     ? 'Tiến độ Mốc Người Tuyết (' . format_vn_number($targetSnow) . ' điểm)'
-    : 'Mốc Top 10 toàn server (mục tiêu ' . format_vn_number($targetSnow) . ' điểm)';
+    : ($activeMain !== null ? 'Mốc Top 10 toàn server (mục tiêu ' . format_vn_number($targetSnow) . ' điểm)' : '');
 
 $eventHeading = $selectedEvent ? (string)$selectedEvent['label'] : 'Sự Kiện Máy Chủ — Đang Chờ Mở Mùa Mới';
 $eventSubtitle = $selectedEvent
@@ -61,7 +61,7 @@ $pageTitle = $selectedShortLabel . ' - ' . SITE_TITLE;
 $activeNav = 'event';
 $assetPrefix = '../';
 
-$milestones = [
+$milestones = $isChristmas ? [
     [
         'pct' => 10,
         'threshold' => 20000,
@@ -101,7 +101,7 @@ $milestones = [
             ['img' => 'assets/aistudio/HopCadic.png', 'text' => '20 Hộp Cadic'],
         ],
     ],
-];
+] : [];
 
 require dirname(__DIR__) . '/includes/portal_header.php';
 ?>
@@ -131,6 +131,18 @@ require dirname(__DIR__) . '/includes/portal_header.php';
             <?php endif; ?>
           </div>
 
+          <?php if ($activeMain === null): ?>
+            <div style="background:#fffaf1;border:1.5px dashed #d9b689;border-radius:var(--radius-lg);padding:26px 18px;text-align:center;">
+              <div style="font-size:20px;font-weight:800;color:var(--wood-dark);margin-bottom:8px;">Hiện chưa có sự kiện chính nào đang mở</div>
+              <p style="color:var(--ink-muted);max-width:620px;margin:0 auto 18px;line-height:1.58;">
+                <?= e($eventSubtitle) ?>
+              </p>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;">
+                <a class="btn btn-gold" href="../bang-xep-hang.php">Xem Bảng Xếp Hạng</a>
+                <a class="btn btn-outline" href="../dien-dan.php">Xem Tin Tức &amp; Thông Báo</a>
+              </div>
+            </div>
+          <?php else: ?>
           <div class="hero-grid">
             <div class="hero-banner-card">
               <img class="hero-banner-img" src="../images/bannerNoelQ.png" alt="Banner sự kiện <?= e(SERVER_NAME) ?>">
@@ -203,6 +215,7 @@ require dirname(__DIR__) . '/includes/portal_header.php';
               </div>
             </div>
           </div>
+          <?php endif; ?>
         </div>
       </section>
 
@@ -589,7 +602,7 @@ require dirname(__DIR__) . '/includes/portal_header.php';
           function fmt(n) { return Number(n || 0).toLocaleString('vi-VN'); }
 
           function updateSnowman(pct, totalSnow) {
-            if (!smPctText || !smFillImg || !smLine) return;
+            if (!smPctText || !smFillImg || !smLine || targetPoints <= 0) return;
             pct = Math.min(100, Math.max(0, Number(pct.toFixed(1))));
             var topClip = Math.max(0, Number((100 - pct).toFixed(1)));
             smPctText.textContent = pct + '% Full Màu';

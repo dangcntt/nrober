@@ -44,36 +44,40 @@ if (!empty($topEvent)) {
 
 $maxScore = !empty($contributors) ? max(1, (int)$contributors[0]['score']) : 1;
 
-$rewardTiers = ($selectedEvent && !empty($selectedEvent['top_rewards'])) ? $selectedEvent['top_rewards'] : [
-    [
-        'rank' => 1,
-        'title' => 'TOP 1 Toàn Server',
-        'items' => [
-            ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5'],
-            ['img' => 'assets/aistudio/splak.png', 'text' => '5 Sao Pha Lê Ánh Kim'],
-            ['img' => 'assets/aistudio/splll.png', 'text' => '5 Sao Lê Vàng Lấp Lánh 10%'],
+$rewardTiers = ($activeMain !== null && !empty($selectedEvent['top_rewards']))
+    ? $selectedEvent['top_rewards']
+    : ($activeMain !== null ? [
+        [
+            'rank' => 1,
+            'title' => 'TOP 1 Toàn Server',
+            'items' => [
+                ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5'],
+                ['img' => 'assets/aistudio/splak.png', 'text' => '5 Sao Pha Lê Ánh Kim'],
+                ['img' => 'assets/aistudio/splll.png', 'text' => '5 Sao Lê Vàng Lấp Lánh 10%'],
+            ],
         ],
-    ],
-    [
-        'rank' => 2,
-        'title' => 'TOP 2 Toàn Server',
-        'items' => [
-            ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5'],
-            ['img' => 'assets/aistudio/splak.png', 'text' => '3 Sao Pha Lê Ánh Kim'],
-            ['img' => 'assets/aistudio/splll.png', 'text' => '3 Sao Lê Vàng Lấp Lánh 10%'],
+        [
+            'rank' => 2,
+            'title' => 'TOP 2 Toàn Server',
+            'items' => [
+                ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5'],
+                ['img' => 'assets/aistudio/splak.png', 'text' => '3 Sao Pha Lê Ánh Kim'],
+                ['img' => 'assets/aistudio/splll.png', 'text' => '3 Sao Lê Vàng Lấp Lánh 10%'],
+            ],
         ],
-    ],
-    [
-        'rank' => 3,
-        'title' => 'TOP 3 Toàn Server',
-        'items' => [
-            ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5'],
-            ['img' => 'assets/aistudio/splak.png', 'text' => '1 Sao Pha Lê Ánh Kim'],
-            ['img' => 'assets/aistudio/splll.png', 'text' => '1 Sao Lê Vàng Lấp Lánh 10%'],
+        [
+            'rank' => 3,
+            'title' => 'TOP 3 Toàn Server',
+            'items' => [
+                ['img' => 'assets/aistudio/gltc5.png', 'text' => 'Giáp Luyện Tập Cấp 5'],
+                ['img' => 'assets/aistudio/splak.png', 'text' => '1 Sao Pha Lê Ánh Kim'],
+                ['img' => 'assets/aistudio/splll.png', 'text' => '1 Sao Lê Vàng Lấp Lánh 10%'],
+            ],
         ],
-    ],
-];
-$top4To10 = ($selectedEvent && !empty($selectedEvent['top_4_10'])) ? (string)$selectedEvent['top_4_10'] : '3 Thỏi Vàng + 5 Hộp Cadic + 5 Trứng Rồng';
+    ] : []);
+$top4To10 = ($activeMain !== null && !empty($selectedEvent['top_4_10']))
+    ? (string)$selectedEvent['top_4_10']
+    : ($activeMain !== null ? '3 Thỏi Vàng + 5 Hộp Cadic + 5 Trứng Rồng' : '');
 
 $pageTitle = 'Đua Top ' . $evShortLabel . ' - ' . SITE_TITLE;
 $activeNav = 'event';
@@ -102,24 +106,36 @@ require dirname(__DIR__) . '/includes/portal_header.php';
             <a class="tab-link" href="../bang-xep-hang.php?tab=sukien">BXH Sự Kiện Server</a>
           </div>
 
-          <div class="reward-tier-grid" aria-label="Phần quà Top 1 đến Top 3">
-            <?php foreach ($rewardTiers as $tier): ?>
-              <div class="reward-tier-card is-rank-<?= (int)$tier['rank'] ?>">
-                <div><?= nro_dragon_badge((int)$tier['rank']) ?></div>
-                <h3><?= e($tier['title']) ?></h3>
-                <?php foreach ($tier['items'] as $it): ?>
-                  <div class="gift-row">
-                    <img src="<?= e($it['img']) ?>" alt="" loading="lazy" decoding="async">
-                    <span><?= e($it['text']) ?></span>
-                  </div>
-                <?php endforeach; ?>
+          <?php if ($activeMain === null || empty($rewardTiers)): ?>
+            <div style="background:#fffaf1;border:1.5px dashed #d9b689;border-radius:var(--radius-lg);padding:26px 18px;text-align:center;">
+              <div style="font-size:18px;font-weight:800;color:var(--wood-dark);margin-bottom:8px;">Chưa có phần thưởng Đua Top đang mở</div>
+              <p style="color:var(--ink-muted);max-width:620px;margin:0 auto 16px;line-height:1.58;">
+                Hiện chưa có sự kiện chính nào được bật trên máy chủ. Cơ cấu phần thưởng Đua Top sẽ được cập nhật khi mùa sự kiện mới bắt đầu.
+              </p>
+              <a class="btn btn-gold" href="../bang-xep-hang.php">Xem Bảng Xếp Hạng</a>
+            </div>
+          <?php else: ?>
+            <div class="reward-tier-grid" aria-label="Phần quà Top 1 đến Top 3">
+              <?php foreach ($rewardTiers as $tier): ?>
+                <div class="reward-tier-card is-rank-<?= (int)$tier['rank'] ?>">
+                  <div><?= nro_dragon_badge((int)$tier['rank']) ?></div>
+                  <h3><?= e($tier['title']) ?></h3>
+                  <?php foreach ($tier['items'] as $it): ?>
+                    <div class="gift-row">
+                      <img src="<?= e($it['img']) ?>" alt="" loading="lazy" decoding="async">
+                      <span><?= e($it['text']) ?></span>
+                    </div>
+                  <?php endforeach; ?>
+                </div>
+              <?php endforeach; ?>
+            </div>
+            <?php if ($top4To10 !== ''): ?>
+              <div class="parchment-box" style="margin-top:12px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:13px;">
+                <div><strong style="color:var(--wood-dark);">Quà TOP 4 – TOP 10:</strong> <?= e($top4To10) ?></div>
+                <span style="font-size:11.5px;color:var(--ink-muted);">(Quà dự kiến — BQT có thể điều chỉnh từng đợt)</span>
               </div>
-            <?php endforeach; ?>
-          </div>
-          <div class="parchment-box" style="margin-top:12px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:13px;">
-            <div><strong style="color:var(--wood-dark);">Quà TOP 4 – TOP 10:</strong> <?= e($top4To10) ?></div>
-            <span style="font-size:11.5px;color:var(--ink-muted);">(Quà dự kiến — BQT có thể điều chỉnh từng đợt)</span>
-          </div>
+            <?php endif; ?>
+          <?php endif; ?>
         </div>
       </section>
 
