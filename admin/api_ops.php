@@ -176,13 +176,13 @@ function admin_ops_format_leader_str(?array $leader): string
     if (!is_array($leader)) {
         return '[0,0,0,0,0]';
     }
-    return '['
-        . (int)($leader['id'] ?? 0) . ','
-        . (string)($leader['name'] ?? '') . ','
-        . (int)($leader['head'] ?? 0) . ','
-        . (int)($leader['body'] ?? 0) . ','
-        . (int)($leader['leg'] ?? 0)
-        . ']';
+    return json_encode([
+        (int)($leader['id'] ?? 0),
+        (string)($leader['name'] ?? ''),
+        (int)($leader['head'] ?? 0),
+        (int)($leader['body'] ?? 0),
+        (int)($leader['leg'] ?? 0),
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 }
 
 function admin_ops_load_flags(PDO $pdo): array
@@ -782,6 +782,16 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
                     ]);
                     return true;
                 }
+                $brStatus = (int)($br['status'] ?? 502);
+                if ($brStatus < 400 || $brStatus > 599) {
+                    $brStatus = 502;
+                }
+                $brMsg = (string)($br['data']['message'] ?? 'Live Bridge từ chối thao tác thành viên Bang (đã hủy ghi trực tiếp DB để tránh lệch RAM/DB).');
+                admin_json_response([
+                    'ok' => false,
+                    'bridge_synced' => false,
+                    'message' => $brMsg,
+                ], $brStatus);
             }
 
             $stmt = $pdo->prepare('SELECT members FROM clan WHERE id = ? LIMIT 1');
@@ -912,9 +922,19 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
             $health = admin_bridge_health();
             if (!empty($health['online'])) {
                 $br = admin_bridge_call('clan_delete', ['id' => $id], 'POST', $currentUser);
-                if (admin_bridge_is_ok($br)) {
-                    $bridgeSynced = true;
+                if (!admin_bridge_is_ok($br)) {
+                    $brStatus = (int)($br['status'] ?? 502);
+                    if ($brStatus < 400 || $brStatus > 599) {
+                        $brStatus = 502;
+                    }
+                    $brMsg = (string)($br['data']['message'] ?? 'Live Bridge từ chối giải tán Bang hội (đã hủy xóa trực tiếp DB để tránh lệch RAM/DB).');
+                    admin_json_response([
+                        'ok' => false,
+                        'bridge_synced' => false,
+                        'message' => $brMsg,
+                    ], $brStatus);
                 }
+                $bridgeSynced = true;
             }
 
             $pdo->beginTransaction();
@@ -1979,7 +1999,10 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
 
             $up = $pdo->prepare(
                 'UPDATE account '
-                . 'SET vnd = GREATEST(0, vnd + ?), tongnap = GREATEST(0, tongnap + ?), thoi_vang = GREATEST(0, thoi_vang + ?), update_time = NOW() '
+                . 'SET vnd = LEAST(2147483647, GREATEST(0, CAST(vnd AS SIGNED) + ?)), '
+                . 'tongnap = LEAST(2147483647, GREATEST(0, CAST(tongnap AS SIGNED) + ?)), '
+                . 'thoi_vang = LEAST(2147483647, GREATEST(0, CAST(thoi_vang AS SIGNED) + ?)), '
+                . 'update_time = NOW() '
                 . 'WHERE id = ?'
             );
             $up->execute([$addVnd, $addTongnap, $addThoiVang, $id]);

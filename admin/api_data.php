@@ -219,7 +219,7 @@ function admin_data_serialize_waypoints(array $wpList): string
             $goX = (int)$vals[8];
             $goY = (int)$vals[9];
         }
-        $rawName = str_replace(['"', '[', ']', ','], ['', '(', ')', ' '], $rawName);
+        $rawName = str_replace(['\\', '"', '[', ']', ','], ['', '', '(', ')', ' '], $rawName);
         if ($rawName === '') {
             $rawName = 'Cổng';
         }
@@ -1476,64 +1476,88 @@ function admin_handle_data_action(string $action, string $method, array $in, PDO
                     admin_json_response($out);
                     return true;
                 }
+                $brStatus = (int)($br['status'] ?? 0);
+                if (!empty($br['reachable']) || $brStatus >= 400) {
+                    if ($brStatus < 400 || $brStatus > 599) {
+                        $brStatus = 502;
+                    }
+                    $brMsg = (string)($br['data']['message'] ?? 'Live Bridge từ chối dời NPC (đã hủy ghi trực tiếp DB để tránh lệch RAM/DB).');
+                    admin_json_response([
+                        'ok' => false,
+                        'bridge_online' => true,
+                        'message' => $brMsg,
+                    ], $brStatus);
+                }
             }
 
-            // Fallback: cập nhật trực tiếp map_template.npcs trong MySQL
+            // Fallback: cập nhật trực tiếp map_template.npcs trong MySQL (có Transaction)
             $npcMap = [];
-            $chk = $pdo->prepare('SELECT npcs FROM map_template WHERE id = ? LIMIT 1');
-            $chk->execute([$mapId]);
-            $oldRaw = $chk->fetchColumn();
-            if ($oldRaw === false) {
-                admin_json_response(['ok' => false, 'message' => "Không tìm thấy Map #{$mapId}."], 404);
-            }
-            $oldList = admin_data_parse_npcs((string)$oldRaw, $npcMap);
-            $found = false;
-            if ($newMapId === $mapId) {
-                foreach ($oldList as &$item) {
-                    if ((int)($item['npc_id'] ?? -1) === $tempId && !$found) {
-                        $item['x'] = $cx;
-                        $item['y'] = $cy;
-                        $found = true;
+            $pdo->beginTransaction();
+            try {
+                $chk = $pdo->prepare('SELECT npcs FROM map_template WHERE id = ? LIMIT 1 FOR UPDATE');
+                $chk->execute([$mapId]);
+                $oldRaw = $chk->fetchColumn();
+                if ($oldRaw === false) {
+                    $pdo->rollBack();
+                    admin_json_response(['ok' => false, 'message' => "Không tìm thấy Map #{$mapId}."], 404);
+                }
+                $oldList = admin_data_parse_npcs((string)$oldRaw, $npcMap);
+                $found = false;
+                if ($newMapId === $mapId) {
+                    foreach ($oldList as &$item) {
+                        if ((int)($item['npc_id'] ?? -1) === $tempId && !$found) {
+                            $item['x'] = $cx;
+                            $item['y'] = $cy;
+                            $found = true;
+                        }
                     }
-                }
-                unset($item);
-                if (!$found) {
-                    admin_json_response(['ok' => false, 'message' => "Không tìm thấy NPC #{$tempId} trong DB Map #{$mapId}."], 404);
-                }
-                $pdo->prepare('UPDATE map_template SET npcs = ? WHERE id = ?')
-                    ->execute([admin_data_serialize_npcs($oldList), $mapId]);
-            } else {
-                $filtered = [];
-                foreach ($oldList as $item) {
-                    if ((int)($item['npc_id'] ?? -1) === $tempId && !$found) {
-                        $found = true;
-                        continue;
+                    unset($item);
+                    if (!$found) {
+                        $pdo->rollBack();
+                        admin_json_response(['ok' => false, 'message' => "Không tìm thấy NPC #{$tempId} trong DB Map #{$mapId}."], 404);
                     }
-                    $filtered[] = $item;
-                }
-                $chkNew = $pdo->prepare('SELECT npcs FROM map_template WHERE id = ? LIMIT 1');
-                $chkNew->execute([$newMapId]);
-                $newRaw = $chkNew->fetchColumn();
-                if ($newRaw === false) {
-                    admin_json_response(['ok' => false, 'message' => "Không tìm thấy Map đích #{$newMapId}."], 404);
-                }
-                $newList = admin_data_parse_npcs((string)$newRaw, $npcMap);
-                $replaced = false;
-                foreach ($newList as &$item) {
-                    if ((int)($item['npc_id'] ?? -1) === $tempId && !$replaced) {
-                        $item['x'] = $cx;
-                        $item['y'] = $cy;
-                        $replaced = true;
+                    $pdo->prepare('UPDATE map_template SET npcs = ? WHERE id = ?')
+                        ->execute([admin_data_serialize_npcs($oldList), $mapId]);
+                } else {
+                    $filtered = [];
+                    foreach ($oldList as $item) {
+                        if ((int)($item['npc_id'] ?? -1) === $tempId && !$found) {
+                            $found = true;
+                            continue;
+                        }
+                        $filtered[] = $item;
                     }
+                    $chkNew = $pdo->prepare('SELECT npcs FROM map_template WHERE id = ? LIMIT 1 FOR UPDATE');
+                    $chkNew->execute([$newMapId]);
+                    $newRaw = $chkNew->fetchColumn();
+                    if ($newRaw === false) {
+                        $pdo->rollBack();
+                        admin_json_response(['ok' => false, 'message' => "Không tìm thấy Map đích #{$newMapId}."], 404);
+                    }
+                    $newList = admin_data_parse_npcs((string)$newRaw, $npcMap);
+                    $replaced = false;
+                    foreach ($newList as &$item) {
+                        if ((int)($item['npc_id'] ?? -1) === $tempId && !$replaced) {
+                            $item['x'] = $cx;
+                            $item['y'] = $cy;
+                            $replaced = true;
+                        }
+                    }
+                    unset($item);
+                    if (!$replaced) {
+                        $newList[] = ['npc_id' => $tempId, 'x' => $cx, 'y' => $cy];
+                    }
+                    $pdo->prepare('UPDATE map_template SET npcs = ? WHERE id = ?')
+                        ->execute([admin_data_serialize_npcs($filtered), $mapId]);
+                    $pdo->prepare('UPDATE map_template SET npcs = ? WHERE id = ?')
+                        ->execute([admin_data_serialize_npcs($newList), $newMapId]);
                 }
-                unset($item);
-                if (!$replaced) {
-                    $newList[] = ['npc_id' => $tempId, 'x' => $cx, 'y' => $cy];
+                $pdo->commit();
+            } catch (Throwable $e) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
                 }
-                $pdo->prepare('UPDATE map_template SET npcs = ? WHERE id = ?')
-                    ->execute([admin_data_serialize_npcs($filtered), $mapId]);
-                $pdo->prepare('UPDATE map_template SET npcs = ? WHERE id = ?')
-                    ->execute([admin_data_serialize_npcs($newList), $newMapId]);
+                throw $e;
             }
 
             admin_audit_log($actor, 'npcs', "Cập nhật DB NPC #{$tempId}: Map #{$mapId} -> #{$newMapId} ({$cx}, {$cy}) [bridge offline]");
@@ -1644,6 +1668,9 @@ function admin_handle_data_action(string $action, string $method, array $in, PDO
             if ($id < 0) {
                 $id = (int)$pdo->query('SELECT COALESCE(MAX(id), 0) + 1 FROM item_template')->fetchColumn();
             }
+            if ($id > 32767) {
+                admin_json_response(['ok' => false, 'message' => "Item ID #{$id} vượt quá giới hạn short (tối đa 32767)."], 422);
+            }
             $name = admin_data_substr(trim((string)($it['NAME'] ?? $it['name'] ?? '')), 255);
             if ($name === '') {
                 admin_json_response(['ok' => false, 'message' => 'Tên vật phẩm không được để trống.'], 422);
@@ -1711,6 +1738,9 @@ function admin_handle_data_action(string $action, string $method, array $in, PDO
                 $startId = (int)$pdo->query('SELECT COALESCE(MAX(id), 0) + 1 FROM item_template')->fetchColumn();
             }
             $count = max(1, min(100, (int)($in['count'] ?? 5)));
+            if ($startId > 32767 || ($startId + $count - 1) > 32767) {
+                admin_json_response(['ok' => false, 'message' => "Dải Item ID ({$startId}.." . ($startId + $count - 1) . ") vượt quá giới hạn short (tối đa 32767)."], 422);
+            }
             $prefix = trim((string)($in['name_prefix'] ?? 'Vật phẩm mới'));
             if ($prefix === '') {
                 $prefix = 'Vật phẩm mới';
