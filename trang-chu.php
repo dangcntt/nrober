@@ -375,6 +375,7 @@ require __DIR__ . '/includes/portal_header.php';
           </div>
           <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
             <a class="btn btn-primary" href="gioi-thieu.php#cam-nang-tan-thu">Mở Trang Cẩm Nang Minh Họa →</a>
+            <a class="btn btn-wood" href="cong-cu.php">Mở Máy Tính Đập Đồ &amp; Bông Tai →</a>
             <a class="btn btn-gold" href="bai-viet.php?id=132">Xem Giáp Tập Luyện Cấp 6 (#132)</a>
           </div>
         </div>

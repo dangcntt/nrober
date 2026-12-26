@@ -172,9 +172,9 @@ $adminId = (int)$currentUser['id'];
             </div>
             <div class="card-body" style="padding:12px 16px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:10px;">
               <div class="toolbar" style="justify-content:space-between;">
-                <div class="toolbar" style="flex:1;min-width:240px;">
-                  <input id="ovBossSearch" class="input" style="max-width:280px;" placeholder="Tìm tên Boss, nhóm, bản đồ...">
-                  <select id="ovBossState" class="select" style="width:170px;">
+                <div class="toolbar" style="flex:1;min-width:min(100%,240px);">
+                  <input id="ovBossSearch" class="input" style="width:100%;max-width:280px;" placeholder="Tìm tên Boss, nhóm, bản đồ...">
+                  <select id="ovBossState" class="select" style="width:170px;max-width:100%;">
                     <option value="all">Trạng thái: Tất cả</option>
                     <option value="alive">Đang trên Map</option>
                     <option value="rest">Đang nghỉ</option>
@@ -219,7 +219,7 @@ $adminId = (int)$currentUser['id'];
                 <div class="form-group">
                   <label for="broadcastMsg">Phát thông báo toàn server</label>
                   <div class="toolbar">
-                    <input id="broadcastMsg" class="input" style="flex:1;min-width:200px;" placeholder="Nhập thông báo gửi ngay tới người chơi đang online...">
+                    <input id="broadcastMsg" class="input" style="flex:1;min-width:min(100%,200px);" placeholder="Nhập thông báo gửi ngay tới người chơi đang online...">
                     <button type="button" class="btn btn-primary" data-live-op="broadcast_notify">Gửi ngay</button>
                   </div>
                 </div>
@@ -304,9 +304,9 @@ $adminId = (int)$currentUser['id'];
               </div>
             </div>
             <div class="card-body boss-controls-bar">
-              <div class="toolbar" style="flex:1;min-width:260px;">
-                <input id="bossSearchInput" class="input" style="max-width:260px;" placeholder="Tìm tên Boss, nhóm, map...">
-                <select id="bossStateFilter" class="select" style="width:170px;">
+              <div class="toolbar" style="flex:1;min-width:min(100%,260px);">
+                <input id="bossSearchInput" class="input" style="width:100%;max-width:260px;" placeholder="Tìm tên Boss, nhóm, map...">
+                <select id="bossStateFilter" class="select" style="width:170px;max-width:100%;">
                   <option value="all">Tất cả trạng thái</option>
                   <option value="alive">Đang trên Map</option>
                   <option value="rest">Đang nghỉ</option>
@@ -390,7 +390,7 @@ $adminId = (int)$currentUser['id'];
               <div class="card-head">
                 <h2>Quản Lý Danh Hiệu (<code>data_badges</code>)</h2>
                 <div class="toolbar">
-                  <input id="badgeSearchInput" class="input" style="width:230px;" placeholder="Tìm tên danh hiệu / ID / Effect...">
+                  <input id="badgeSearchInput" class="input" style="width:230px;max-width:100%;" placeholder="Tìm tên danh hiệu / ID / Effect...">
                   <button type="button" id="btnBadgeSearch" class="btn">Tìm</button>
                   <button type="button" id="btnBadgeNew" class="btn btn-primary">+ Thêm danh hiệu</button>
                 </div>
@@ -428,7 +428,7 @@ $adminId = (int)$currentUser['id'];
                   <div class="form-group">
                     <label for="auraOnlineQuickPick">Chọn nhanh nhân vật đang Online</label>
                     <div style="display:flex;gap:8px;align-items:center;">
-                      <select id="auraOnlineQuickPick" class="select" style="flex:1;">
+                      <select id="auraOnlineQuickPick" class="select" style="flex:1;min-width:0;">
                         <option value="">-- Đang tải danh sách Online... --</option>
                       </select>
                       <button type="button" id="btnAuraRefreshOnline" class="btn btn-sm" title="Làm mới danh sách Online">↻</button>
@@ -442,7 +442,7 @@ $adminId = (int)$currentUser['id'];
 
                 <div>
                   <label style="display:block;font-size:12.5px;font-weight:700;color:var(--ink-muted);margin-bottom:8px;">Bộ Aura 3 Lớp Preset — Chọn nhanh theo bảng màu (#285–#294)</label>
-                  <div id="auraSwatchGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px;"></div>
+                  <div id="auraSwatchGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,168px),1fr));gap:8px;"></div>
                 </div>
 
                 <div class="form-grid">
@@ -632,7 +632,7 @@ $adminId = (int)$currentUser['id'];
             <div class="card-head">
               <h2>Quản lý Nhân Vật &amp; Túi Đồ</h2>
               <div class="toolbar">
-                <input id="playerSearchInput" class="input" style="width:240px;" placeholder="Tìm tên nhân vật / username / ID...">
+                <input id="playerSearchInput" class="input" style="width:240px;max-width:100%;" placeholder="Tìm tên nhân vật / username / ID...">
                 <button type="button" id="btnPlayerSearch" class="btn btn-primary">Tìm</button>
               </div>
             </div>
@@ -661,7 +661,7 @@ $adminId = (int)$currentUser['id'];
             <div class="card-head">
               <h2>Quản lý Tài Khoản &amp; Phân Quyền Admin</h2>
               <div class="toolbar">
-                <input id="accSearchInput" class="input" style="width:240px;" placeholder="Tìm username / email / nhân vật...">
+                <input id="accSearchInput" class="input" style="width:240px;max-width:100%;" placeholder="Tìm username / email / nhân vật...">
                 <button type="button" id="btnAccSearch" class="btn btn-primary">Tìm</button>
                 <button type="button" id="btnAccCreate" class="btn btn-ok">+ Tạo tài khoản</button>
               </div>
@@ -692,7 +692,7 @@ $adminId = (int)$currentUser['id'];
             <div class="card-head">
               <h2>Quét &amp; Thu Hồi Vật Phẩm Toàn Server</h2>
               <div class="toolbar">
-                <input id="scanItemId" class="input num" type="number" min="0" style="width:180px;" placeholder="Nhập ID vật phẩm...">
+                <input id="scanItemId" class="input num" type="number" min="0" style="width:180px;max-width:100%;" placeholder="Nhập ID vật phẩm...">
                 <button type="button" id="btnRunScan" class="btn btn-primary">Quét toàn server</button>
               </div>
             </div>

@@ -70,9 +70,10 @@ require __DIR__ . '/includes/portal_header.php';
                   <li><strong>NV 21–35 (Fide → Xên → Endgame):</strong> Chinh phục Fide Đại Ca (<strong>2 tỷ</strong> SM), Robot Sát Thủ, Xên Bọ Hung, Siêu Bọ Hung (cần sức đánh gốc từ <strong>10.000</strong>) và tiếp nối chuỗi nhiệm vụ cao cấp.</li>
                   <li><strong>Động lực mỗi ngày:</strong> Kết hợp nhiệm vụ hàng ngày <strong>Bò Mộng</strong> (tối đa <strong>10 lượt/ngày</strong>, độ khó Địa Ngục thưởng <strong>500.000 vàng</strong>), Thành Tựu, quà Tân Thủ 7 Ngày và hệ thống Mentor để tích lũy Hồng Ngọc, vật phẩm quý.</li>
                 </ul>
-                <p style="margin-top:12px;">
+                <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
                   <a class="btn btn-primary" href="bai-viet.php?id=136">Đọc Cẩm Nang Tân Thủ Toàn Tập (Bài #136) →</a>
-                </p>
+                  <a class="btn btn-outline" href="cong-cu.php#tra-cuu">Tra Cứu Item &amp; Chỉ Số →</a>
+                </div>
               </section>
 
               <section id="hanh-tinh" class="doc-section" data-planet-group>
@@ -241,9 +242,10 @@ require __DIR__ . '/includes/portal_header.php';
                   <li><strong>BT3 → BT4 (#1819 → #1930):</strong> Cần <strong>30.000</strong> Mảnh vỡ BT4 (#1931), <strong>500M vàng</strong> và <strong>2.000 ngọc</strong> (tỉ lệ <strong>40%</strong>, mở theo đợt sự kiện máy chủ). Mở 2–3 dòng chỉ số BT4 (<strong>8%–18%</strong>, bổ sung dòng <strong>Chí mạng %</strong>) với tỉ lệ <strong>35%</strong>; có thể kèm <strong>Khóa Chỉ Số BT4 (#1932)</strong> để giữ 1 dòng cao nhất và không bị mất khóa khi xịt.</li>
                   <li><strong>Hợp thể &amp; bảo toàn khóa giao dịch:</strong> Các cấp mở chỉ số BT2/BT3/BT4 đều <strong>giữ nguyên khóa giao dịch</strong>. Khi hợp thể với đệ Uub / Kid Beer / Kid Jiren được cộng thêm <strong>+35%</strong> (Đệ Black Goku <strong>+25%</strong>).</li>
                 </ul>
-                <p style="margin-top:12px;">
+                <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
                   <a class="btn btn-primary" href="bai-viet.php?id=139">Xem Toàn Tập Bông Tai Porata BT1 → BT4 (Bài #139) →</a>
-                </p>
+                  <a class="btn btn-gold" href="cong-cu.php#porata">Mô Phỏng Bông Tai Porata →</a>
+                </div>
               </section>
 
               <section id="pha-le" class="doc-section">
@@ -264,10 +266,12 @@ require __DIR__ . '/includes/portal_header.php';
                   <li><strong>Pha Lê Hóa &amp; Cường Hóa Lỗ Sao:</strong> Tối đa <strong>9 sao</strong>; cường hóa lỗ 8 và lỗ 9 tại Bà Hạt Mít có tỉ lệ <strong>50%</strong> (cần Hematite, Dùi đục và <strong>500M vàng</strong>). Có thể nâng cấp SPL Cấp 2 (<strong>50%</strong>) và đánh bóng SPL Lấp Lánh (<strong>100%</strong>).</li>
                   <li><strong>Nâng Cấp +0 → +10 &amp; Mốc Bảo Hiểm (Pity):</strong> Áp dụng Hard Pity từ mốc +6 lên +7 (<strong>45 lượt</strong>), +7 lên +8 (<strong>65 lượt</strong>), +8 lên +9 (<strong>90 lượt</strong>, bắt buộc 1 Đá bảo vệ) và +9 lên +10 (<strong>120 lượt</strong>, bắt buộc 2 Đá bảo vệ &amp; 5 Đá +10 khi bật sự kiện).</li>
                   <li><strong>Set Kích Hoạt &amp; Chuyển Hóa:</strong> Phân rã đồ SKH lấy Khoáng tái chế (#1656) và tái tạo Capsule Kích Hoạt (#1655), hoặc đổi <strong>25 mảnh</strong> nhận Rương Chọn SKH Hủy Diệt (#1910). Chuyển hóa bằng vàng/ngọc <strong>bảo toàn đầy đủ dòng SKH và lỗ sao 8–9</strong>.</li>
-                  <li><strong>Thiên Sứ, Đại Thiên Sứ &amp; Giáp Cấp 6:</strong> Chế tạo trang bị Thiên Sứ (<strong>0–15%</strong> thưởng thêm) và Đại Thiên Sứ (+<strong>15%</strong> chỉ số gốc) tại Whis. Riêng <strong>Giáp Tập Luyện Cấp 6 (#1904)</strong> tại Bulma Tương Lai ghép từ <strong>3 Giáp Cấp 5 + 10.000 Ngọc Xanh</strong> (tỉ lệ <strong>50%</strong>), cho hiệu ứng mặc giảm <strong>60%</strong> / tháo ra tăng <strong>60%</strong> Sức đánh.</li>
+                  <li><strong>Thiên Sứ, Đại Thiên Sứ &amp; Giáp Cấp 6:</strong> Chế tạo trang bị Thiên Sứ (<strong>0–15%</strong> thưởng thêm) và Đại Thiên Sứ (+<strong>15%</strong> chỉ số gốc) tại Whis. Riêng <strong>Giáp Tập Luyện Cấp 6 (#1904)</strong> tại Bulma Tương Lai ghép từ <strong>3 Giáp Cấp 5 + 10.000 Ngọc Xanh</strong> (tỉ lệ <strong>50%</strong>), cho hiệu ứng mặc giảm <strong>60%</strong> / tháo ra tăng <strong>60%</strong> Sức đánh (<a href="cong-cu.php#giap-tap-luyen"><strong>mô phỏng ngay →</strong></a>).</li>
                 </ul>
                 <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
                   <a class="btn btn-primary" href="bai-viet.php?id=138">Đọc Bí Kíp Đập Đồ &amp; Chế Tạo (Bài #138) →</a>
+                  <a class="btn btn-wood" href="cong-cu.php#dap-do">Máy Tính Đập Đồ &amp; Pity →</a>
+                  <a class="btn btn-outline" href="cong-cu.php#giap-tap-luyen">Mô Phỏng Giáp Cấp 6 →</a>
                   <a class="btn btn-gold" href="bai-viet.php?id=132">Hướng Dẫn Giáp Tập Luyện Cấp 6 (Bài #132) →</a>
                 </div>
               </section>
@@ -314,9 +318,10 @@ require __DIR__ . '/includes/portal_header.php';
                 <h2>Hệ thống Boss đa dạng</h2>
                 <p>Từ dàn Boss cốt truyện kinh điển (Fide, Tiểu Đội Sát Thủ, Android, Xên Bọ Hung, Black Goku, Cumber) cho đến BigBoss/Sự kiện, Tháp 100 Tầng, Boss Bang 7 Tầng, World Boss Co-Op và 4 Siêu Boss Thần Giới (Map 193/197/200). Đạt đủ <strong>Set Thần Hủy Diệt 5/5</strong> để gây thêm <strong>+35% sát thương</strong> lên Boss, xuyên <strong>50%</strong> phần khiên chặn và ghi tên vào <strong>Top 3 Sát Thương</strong>:</p>
                 <div class="doc-img"><img src="images/guides/guide_boss_atlas.png" alt="Bản đồ tổng hợp các tầng Boss từ Boss Cốt Truyện đến 4 Siêu Boss Thần Giới và World Boss" loading="lazy" decoding="async"></div>
-                <p style="margin:10px 0 6px;">
+                <div style="margin:10px 0 8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
                   <a class="btn btn-primary" href="bai-viet.php?id=137">Mở Bách Khoa Săn Boss Toàn Tập (Bài #137) →</a>
-                </p>
+                  <a class="btn btn-outline" href="cong-cu.php#tra-cuu">Tra Cứu Item &amp; Chỉ Số →</a>
+                </div>
                 <div class="gallery" data-gallery>
                   <div class="gallery-stage">
                     <?php for ($i = 1; $i <= 8; $i++): ?>

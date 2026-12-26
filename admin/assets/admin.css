@@ -31,6 +31,7 @@
 html, body {
   margin: 0;
   min-height: 100vh;
+  overflow-x: clip;
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-body);
@@ -235,6 +236,7 @@ html, body {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
+  min-width: 0;
   overflow: hidden;
   box-shadow: var(--shadow);
 }
@@ -340,7 +342,7 @@ html, body {
 
 .textarea { min-height: 110px; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; resize: vertical; }
 
-.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
 
 /* Search Dropdown */
 .picker { position: relative; }
@@ -484,7 +486,7 @@ html, body {
 .chip-btn:hover { border-color: var(--accent); color: var(--accent-hover); }
 
 /* Tables */
-.table-wrap { width: 100%; overflow-x: auto; }
+.table-wrap { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .table th, .table td {
   padding: 10px 12px;
@@ -523,7 +525,7 @@ html, body {
 
 /* Inventory Grid (Player Detail Drawer) */
 .inv-section { margin-top: 12px; }
-.inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-top: 8px; }
+.inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 8px; margin-top: 8px; }
 .inv-card {
   background: var(--surface-input);
   border: 1px solid var(--border);
@@ -570,7 +572,10 @@ html, body {
   width: 100%;
   max-width: 780px;
   max-height: 88vh;
+  min-width: 0;
   overflow-y: auto;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
@@ -649,7 +654,7 @@ html, body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 290px;
+  max-width: 100%;
 }
 
 .opt-header-row {
@@ -1139,10 +1144,12 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 
 /* Subtabs (Events & Badges) */
 .subtab-bar {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   padding: 5px;
+  max-width: 100%;
   border-radius: var(--radius-md);
   background: #0b1019;
   border: 1px solid var(--border);
@@ -1338,6 +1345,7 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   align-items: center;
   gap: 5px;
   padding: 5px;
+  max-width: 100%;
   border-radius: var(--radius-md);
   background: #0b1019;
   border: 1px solid var(--border);
@@ -1474,7 +1482,7 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 /* Compact KPI Row */
 .kpi-row-compact {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
   gap: 10px;
 }
 
@@ -1531,10 +1539,30 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 
 @media (max-width: 780px) {
   .app { grid-template-columns: minmax(0, 1fr); }
-  .sidebar { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+  .sidebar { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--border); padding: 12px; gap: 12px; }
   .nav-list { flex-direction: row; flex-wrap: wrap; }
   .nav-group-label { width: 100%; padding: 6px 4px 2px; }
   .nav-btn { width: auto; }
   .form-grid, .ops-grid, .opt-composer-grid { grid-template-columns: minmax(0, 1fr); }
   .topbar, .content { padding-left: 14px; padding-right: 14px; }
+  .modal-backdrop { padding: 10px; }
+  .modal { max-height: 92vh; }
+  .toast-stack { left: 12px; right: 12px; bottom: 12px; max-width: none; }
+}
+
+@media (max-width: 520px) {
+  .topbar, .content { padding-left: 10px; padding-right: 10px; }
+  .topbar-title { font-size: 16px; }
+  .card-head { padding: 11px 12px; }
+  .card-body { padding: 12px; }
+  .stat-card { padding: 12px; }
+  .stat-value { font-size: 19px; }
+  .subtab-bar, .sub-tabs { width: 100%; }
+  .subtab-btn, .sub-tab-btn { padding: 6px 10px; font-size: 12px; }
+  .opt-table-head { display: none; }
+  .opt-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .opt-row-info { grid-column: 1 / -1; }
+  .boss-controls-bar { padding: 10px 12px; }
+  .event-card { padding: 12px; gap: 10px; }
+  .table th, .table td { padding: 8px 9px; }
 }
