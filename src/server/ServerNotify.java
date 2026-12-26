@@ -4,8 +4,8 @@ import player.Player;
 import network.Message;
 import services.Service;
 import utils.Util;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import utils.Functions;
 
 /**
@@ -25,12 +25,12 @@ public class ServerNotify extends Thread {
         105, 32, 118, -31, -70, -69, 46, 46};
     private long lastTimeGK;
 
-    private final List<String> notifies;
+    private final Queue<String> notifies;
 
     private static ServerNotify i;
 
     private ServerNotify() {
-        this.notifies = new ArrayList<>();
+        this.notifies = new ConcurrentLinkedQueue<>();
         this.start();
     }
 
@@ -45,8 +45,9 @@ public class ServerNotify extends Thread {
     public void run() {
         while (!Maintenance.isRunning) {
             try {
-                while (!notifies.isEmpty()) {
-                    ThongBao(notifies.remove(0));
+                String notifyText;
+                while ((notifyText = notifies.poll()) != null) {
+                    ThongBao(notifyText);
                 }
                 if (Util.canDoWithTime(this.lastTimeGK, 500000)) {
                     ThongBao("Chào mừng bạn đã đến server Ngọc Rồng Online");
@@ -63,13 +64,16 @@ public class ServerNotify extends Thread {
     }
 
     private void ThongBao(String text) {
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(93);
             msg.writer().writeUTF(text);
             Service.gI().sendMessAllPlayer(msg);
-            msg.cleanup();
         } catch (Exception e) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -78,19 +82,29 @@ public class ServerNotify extends Thread {
     }
 
      public void sendNotifyTab(Player player) {
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(50);
             msg.writer().writeByte(10);
             for (int i = 0; i < Manager.NOTIFY.size(); i++) {
-                String[] arr = Manager.NOTIFY.get(i).split("<>");
+                String entry = Manager.NOTIFY.get(i);
+                if (entry == null) {
+                    continue;
+                }
+                String[] arr = entry.split("<>", 2);
+                if (arr.length < 2) {
+                    continue;
+                }
                 msg.writer().writeShort(i);
                 msg.writer().writeUTF(arr[0]);
                 msg.writer().writeUTF(arr[1]);
             }
             player.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception ignored) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 }

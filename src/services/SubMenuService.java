@@ -111,6 +111,9 @@ public class SubMenuService {
                         case 2:
                             player.timesPerDayCuuSat = 30;
                             break;
+                        default:
+                            player.timesPerDayCuuSat = 0;
+                            break;
                     }
                     player.lastTimeCuuSat = System.currentTimeMillis();
                 }

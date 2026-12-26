@@ -1155,7 +1155,7 @@ public class Service {
     }
 
     public void addSMTN(Player player, byte type, long param, boolean isOri) {
-        if (player.nPoint == null) {
+        if (player == null || player.nPoint == null || param <= 0) {
             return;
         }
 
@@ -1164,9 +1164,15 @@ public class Service {
             player.nPoint.tiemNangUp(param);
 
             Player master = ((Pet) player).master;
+            if (master == null || master.nPoint == null) {
+                return;
+            }
 
             long masterParam = (long) (param * 0.5);
             masterParam = master.nPoint.calSubTNSM(masterParam);
+            if (masterParam <= 0) {
+                return;
+            }
 
             long maxPower = master.nPoint.getPowerLimit();
             if (master.nPoint.power >= maxPower) {
@@ -1174,10 +1180,10 @@ public class Service {
             }
             if (master.nPoint.power + masterParam > maxPower) {
                 masterParam = maxPower - master.nPoint.power;
+                if (masterParam <= 0) {
+                    return;
+                }
             }
-
-            master.nPoint.powerUp(masterParam);
-            master.nPoint.tiemNangUp(masterParam);
 
             addSMTN(master, type, masterParam, true);
 
@@ -1385,10 +1391,29 @@ public class Service {
                 }
             } else {
                 Player plAtt = pl.zone.getPlayerInMap(masterId);
-                if (plAtt != null && SkillService.gI().canAttackPlayer(pl, plAtt)) {
+                if (plAtt != null && plAtt.mobMe != null
+                        && !pl.isDie()
+                        && pl.nPoint != null
+                        && pl.playerSkill != null
+                        && pl.playerSkill.skillSelect != null
+                        && pl.playerSkill.skillSelect.template != null
+                        && (pl.effectSkill == null || !pl.effectSkill.isHaveEffectSkill())
+                        && SkillService.gI().canAttackPlayer(pl, plAtt)
+                        && SkillService.gI().canUseSkillWithMana(pl)
+                        && SkillService.gI().canUseSkillWithCooldown(pl)) {
                     Mob mob = plAtt.mobMe;
-                    if (mob != null) {
+                    int skillId = pl.playerSkill.skillSelect.template.id;
+                    int maxRange = (skillId == Skill.DRAGON || skillId == Skill.DEMON
+                            || skillId == Skill.GALICK || skillId == Skill.LIEN_HOAN
+                            || skillId == Skill.KAIOKEN)
+                            ? Skill.RANGE_ATTACK_CHIEU_DAM
+                            : Skill.RANGE_ATTACK_CHIEU_CHUONG;
+                    if (Util.getDistance(pl, plAtt) <= maxRange) {
+                        if (pl.effectSkill != null && pl.effectSkill.isCharging) {
+                            EffectSkillService.gI().stopCharge(pl);
+                        }
                         mob.injured(pl, pl.nPoint.getDameAttack(false), true);
+                        SkillService.gI().affterUseSkill(pl, skillId);
                     }
                 }
             }
@@ -1524,8 +1549,7 @@ public class Service {
     }
 
     public void sendThongBaoToAnotherNotMe(Player me, String text) {
-        for (int i = 0; i < Client.gI().getPlayers().size(); i++) {
-            Player pl = Client.gI().getPlayers().get(i);
+        for (Player pl : Client.gI().getPlayers()) {
             if (pl != null && !pl.equals(me)) {
                 this.sendThongBao(pl, text);
             }
@@ -1964,57 +1988,76 @@ public class Service {
     }
 
     public void chatPrivate(Player plChat, Player plReceive, String text) {
+        if (plChat == null || plReceive == null || text == null
+                || plChat.getSession() == null || plReceive.getSession() == null) {
+            return;
+        }
         if (Functions.isSpam(plChat, text)) {
             return;
         }
-        Message msg = null;
+        Message msgSend = null;
         try {
-            msg = new Message(92);
-            msg.writer().writeUTF(plChat.name);
-            msg.writer().writeUTF("|5|" + text);
-            msg.writer().writeInt((int) plChat.id);
-            msg.writer().writeShort(plChat.getHead());
+            msgSend = new Message(92);
+            msgSend.writer().writeUTF(plChat.name);
+            msgSend.writer().writeUTF("|5|" + text);
+            msgSend.writer().writeInt((int) plChat.id);
+            msgSend.writer().writeShort(plChat.getHead());
             if (plChat.getSession().version > 214) {
-                msg.writer().writeShort(-1);
+                msgSend.writer().writeShort(-1);
             }
-            msg.writer().writeShort(plChat.getBody());
-            msg.writer().writeShort(plChat.getFlagBag());
-            msg.writer().writeShort(plChat.getLeg());
-            msg.writer().writeByte(1);
-            plChat.sendMessage(msg);
-            // Receive
-            msg = new Message(92);
-            msg.writer().writeUTF(plChat.name);
-            msg.writer().writeUTF("|5|" + text);
-            msg.writer().writeInt((int) plChat.id);
-            msg.writer().writeShort(plChat.getHead());
-            if (plReceive.getSession().version > 214) {
-                msg.writer().writeShort(-1);
-            }
-            msg.writer().writeShort(plChat.getBody());
-            msg.writer().writeShort(plChat.getFlagBag());
-            msg.writer().writeShort(plChat.getLeg());
-            msg.writer().writeByte(1);
-            plReceive.sendMessage(msg);
+            msgSend.writer().writeShort(plChat.getBody());
+            msgSend.writer().writeShort(plChat.getFlagBag());
+            msgSend.writer().writeShort(plChat.getLeg());
+            msgSend.writer().writeByte(1);
+            plChat.sendMessage(msgSend);
         } catch (Exception e) {
             e.printStackTrace();
-
         } finally {
-            if (msg != null) {
-                msg.cleanup();
+            if (msgSend != null) {
+                msgSend.cleanup();
+            }
+        }
+        Message msgRecv = null;
+        try {
+            msgRecv = new Message(92);
+            msgRecv.writer().writeUTF(plChat.name);
+            msgRecv.writer().writeUTF("|5|" + text);
+            msgRecv.writer().writeInt((int) plChat.id);
+            msgRecv.writer().writeShort(plChat.getHead());
+            if (plReceive.getSession().version > 214) {
+                msgRecv.writer().writeShort(-1);
+            }
+            msgRecv.writer().writeShort(plChat.getBody());
+            msgRecv.writer().writeShort(plChat.getFlagBag());
+            msgRecv.writer().writeShort(plChat.getLeg());
+            msgRecv.writer().writeByte(1);
+            plReceive.sendMessage(msgRecv);
+        } catch (Exception e) {
+            e.printStackTrace();
+        } finally {
+            if (msgRecv != null) {
+                msgRecv.cleanup();
             }
         }
     }
 
     public void changePassword(Player player, String oldPass, String newPass, String rePass) {
+        if (player == null || player.getSession() == null || player.getSession().pp == null
+                || oldPass == null || newPass == null || rePass == null) {
+            return;
+        }
         if (player.getSession().pp.equals(oldPass)) {
             if (newPass.length() >= 6) {
                 if (newPass.equals(rePass)) {
-                    player.getSession().pp = newPass;
                     try {
-                        LocalManager.executeUpdate("update account set password = ? where id = ? and username = ?",
+                        int updated = LocalManager.executeUpdate("update account set password = ? where id = ? and username = ?",
                                 rePass, player.getSession().userId, player.getSession().uu);
-                        Service.gI().sendThongBao(player, "Đổi mật khẩu thành công!");
+                        if (updated > 0) {
+                            player.getSession().pp = newPass;
+                            Service.gI().sendThongBao(player, "Đổi mật khẩu thành công!");
+                        } else {
+                            Service.gI().sendThongBao(player, "Đổi mật khẩu thất bại!");
+                        }
                     } catch (Exception ex) {
                         Service.gI().sendThongBao(player, "Đổi mật khẩu thất bại!");
                         Logger.logException(Service.class, ex);

@@ -114,37 +114,46 @@ public class InventoryService {
     }
 
     public void throwItem(Player player, int where, int index) {
-        Item itemThrow = null;
-        if (where == 0) {
-            if (index < 0 || index >= player.inventory.itemsBody.size()) {
-                return;
-            }
-            itemThrow = player.inventory.itemsBody.get(index);
-            removeItemBody(player, index);
-            sendItemBody(player);
-            Service.gI().Send_Caitrang(player);
-        } else if (where == 1) {
-            if (index < 0 || index >= player.inventory.itemsBag.size()) {
-                return;
-            }
-            itemThrow = player.inventory.itemsBag.get(index);
-            if (itemThrow == null) {
-                return;
-            }
-            if (itemThrow.template != null && itemThrow.template.id == 570) {
-                Service.gI().sendThongBao(player, "Không thể bỏ vật phẩm này.");
-                return;
-            }
-            if (itemThrow.template != null && itemThrow.template.id != 457) {
-                removeItemBag(player, index);
-                sortItems(player.inventory.itemsBag);
-                sendItemBags(player);
-            } else {
-                Service.gI().sendThongBao(player, "Không thể vứt bỏ thỏi vàng này!");
+        if (player == null || player.inventory == null) {
+            return;
+        }
+        boolean thrownBody = false;
+        boolean thrownBag = false;
+        synchronized (player.inventory) {
+            if (where == 0) {
+                if (index < 0 || index >= player.inventory.itemsBody.size()) {
+                    return;
+                }
+                removeItemBody(player, index);
+                thrownBody = true;
+            } else if (where == 1) {
+                if (index < 0 || index >= player.inventory.itemsBag.size()) {
+                    return;
+                }
+                Item itemThrow = player.inventory.itemsBag.get(index);
+                if (itemThrow == null) {
+                    return;
+                }
+                if (itemThrow.template != null && itemThrow.template.id == 570) {
+                    Service.gI().sendThongBao(player, "Không thể bỏ vật phẩm này.");
+                    return;
+                }
+                if (itemThrow.template != null && itemThrow.template.id != 457) {
+                    removeItemBag(player, index);
+                    sortItems(player.inventory.itemsBag);
+                    thrownBag = true;
+                } else {
+                    Service.gI().sendThongBao(player, "Không thể vứt bỏ thỏi vàng này!");
+                    return;
+                }
             }
         }
-        if (itemThrow == null) {
-            return;
+        if (thrownBody) {
+            sendItemBody(player);
+            Service.gI().point(player);
+            Service.gI().Send_Caitrang(player);
+        } else if (thrownBag) {
+            sendItemBags(player);
         }
     }
 
@@ -259,13 +268,13 @@ public class InventoryService {
     public void sortItemv2(List<Item> items) {
         int index = 0;
         for (Item item : items) {
-            if (item != null && item.quantity > 0) {
+            if (item != null && item.isNotNullItem() && item.quantity > 0) {
                 items.set(index, item);
                 index++;
             }
         }
         for (int i = index; i < items.size(); i++) {
-            items.set(i, null);
+            items.set(i, ItemService.gI().createItemNull());
         }
     }
 
@@ -404,13 +413,22 @@ public class InventoryService {
     }
 
     public void itemBagToBody(Player player, int index) {
-        if (index < 0 || index >= player.inventory.itemsBag.size()) {
-            Service.gI().sendThongBao(player, "Không thể thực hiện");
+        if (player == null || player.inventory == null) {
             return;
         }
-        Item item = player.inventory.itemsBag.get(index);
-        if (item != null && item.isNotNullItem()) {
-            player.inventory.itemsBag.set(index, putItemBody(player, item));
+        boolean moved = false;
+        synchronized (player.inventory) {
+            if (index < 0 || index >= player.inventory.itemsBag.size()) {
+                Service.gI().sendThongBao(player, "Không thể thực hiện");
+                return;
+            }
+            Item item = player.inventory.itemsBag.get(index);
+            if (item != null && item.isNotNullItem()) {
+                player.inventory.itemsBag.set(index, putItemBody(player, item));
+                moved = true;
+            }
+        }
+        if (moved) {
             sendItemBags(player);
             sendItemBody(player);
             Service.gI().point(player);
@@ -420,28 +438,45 @@ public class InventoryService {
     }
 
     public void itemBodyToBag(Player player, int index) {
-        if (index < 0 || index >= player.inventory.itemsBody.size()) {
-            Service.gI().sendThongBao(player, "Không thể thực hiện");
+        if (player == null || player.inventory == null) {
             return;
         }
-        Item item = player.inventory.itemsBody.get(index);
-        if (item != null && item.isNotNullItem()) {
-            if (index == 12) {
+        boolean moved = false;
+        boolean clearPetFollow = false;
+        boolean clearNewPet = false;
+        synchronized (player.inventory) {
+            if (index < 0 || index >= player.inventory.itemsBody.size()) {
+                Service.gI().sendThongBao(player, "Không thể thực hiện");
+                return;
+            }
+            Item item = player.inventory.itemsBody.get(index);
+            if (item != null && item.isNotNullItem()) {
+                if (index == 12) {
+                    clearPetFollow = true;
+                }
+                if (index == 7 && !player.isPet && item.template != null && item.template.type != 25) {
+                    clearNewPet = true;
+                }
+                player.inventory.itemsBody.set(index, putItemBag(player, item));
+                moved = true;
+            }
+        }
+        if (moved) {
+            if (clearPetFollow) {
                 Service.gI().sendPetFollow(player, (short) 0);
             }
-            if (index == 7 && !player.isPet && item.template.type != 25) {
-                if (player.newPet != null) {
-                    ChangeMapService.gI().exitMap(player.newPet);
-                    player.newPet.dispose();
-                    player.newPet = null;
-                }
+            if (clearNewPet && player.newPet != null) {
+                ChangeMapService.gI().exitMap(player.newPet);
+                player.newPet.dispose();
+                player.newPet = null;
             }
-            player.inventory.itemsBody.set(index, putItemBag(player, item));
             sendItemBags(player);
             sendItemBody(player);
             Service.gI().player(player);
-            player.zone.load_Me_To_Another(player);
-            player.zone.load_Another_To_Me(player);
+            if (player.zone != null) {
+                player.zone.load_Me_To_Another(player);
+                player.zone.load_Another_To_Me(player);
+            }
             Service.gI().Send_Caitrang(player);
             Service.gI().sendFlagBag(player);
             Service.gI().point(player);
@@ -450,23 +485,41 @@ public class InventoryService {
     }
 
     public void itemBagToPetBody(Player player, int index) {
+        if (player == null || player.inventory == null) {
+            return;
+        }
         try {
-            if (player.pet != null && player.pet.nPoint.power >= 1500000) {
-                Item item = player.inventory.itemsBag.get(index);
-                if (item.isNotNullItem()) {
-                    Item itemSwap = putItemBody(player.pet, item);
-                    player.inventory.itemsBag.set(index, itemSwap);
-                    sendItemBags(player);
-                    sendItemBody(player);
-                    if (!itemSwap.equals(item)) {
-                        Service.gI().point(player);
-                        Service.gI().showInfoPet(player);
+            boolean moved = false;
+            boolean swapped = false;
+            synchronized (player.inventory) {
+                if (player.pet != null && player.pet.inventory != null && player.pet.nPoint != null && player.pet.nPoint.power >= 1500000) {
+                    if (index < 0 || index >= player.inventory.itemsBag.size()) {
+                        Service.gI().sendThongBao(player, "Không thể thực hiện");
+                        return;
                     }
-                    Service.gI().Send_Caitrang(player.pet);
-                    Service.gI().Send_Caitrang(player);
+                    Item item = player.inventory.itemsBag.get(index);
+                    if (item != null && item.isNotNullItem()) {
+                        Item itemSwap = putItemBody(player.pet, item);
+                        player.inventory.itemsBag.set(index, itemSwap);
+                        moved = true;
+                        swapped = !itemSwap.equals(item);
+                    }
+                } else {
+                    Service.gI().sendThongBao(player, "Đệ tử phải đạt 1tr5 sức mạnh mới có thể mặc");
+                    return;
                 }
-            } else {
-                Service.gI().sendThongBao(player, "Đệ tử phải đạt 1tr5 sức mạnh mới có thể mặc");
+            }
+            if (moved) {
+                sendItemBags(player);
+                sendItemBody(player);
+                if (swapped) {
+                    Service.gI().point(player);
+                    Service.gI().showInfoPet(player);
+                }
+                if (player.pet != null) {
+                    Service.gI().Send_Caitrang(player.pet);
+                }
+                Service.gI().Send_Caitrang(player);
             }
         } catch (Exception E) {
             Service.gI().sendThongBao(player, "Không thể thực hiện");
@@ -474,105 +527,148 @@ public class InventoryService {
     }
 
     public void itemPetBodyToBag(Player player, int index) {
-        if (player == null || player.pet == null || player.pet.inventory == null
-                || index < 0 || index >= player.pet.inventory.itemsBody.size()) {
-            Service.gI().sendThongBao(player, "Không thể thực hiện");
+        if (player == null || player.inventory == null) {
             return;
         }
-        Item item = player.pet.inventory.itemsBody.get(index);
-        if (item.isNotNullItem()) {
-            player.pet.inventory.itemsBody.set(index, putItemBag(player, item));
+        boolean moved = false;
+        synchronized (player.inventory) {
+            if (player.pet == null || player.pet.inventory == null
+                    || index < 0 || index >= player.pet.inventory.itemsBody.size()) {
+                Service.gI().sendThongBao(player, "Không thể thực hiện");
+                return;
+            }
+            Item item = player.pet.inventory.itemsBody.get(index);
+            if (item != null && item.isNotNullItem()) {
+                player.pet.inventory.itemsBody.set(index, putItemBag(player, item));
+                moved = true;
+            }
+        }
+        if (moved) {
             sendItemBags(player);
             sendItemBody(player);
             Service.gI().point(player);
-            Service.gI().Send_Caitrang(player.pet);
+            if (player.pet != null) {
+                Service.gI().Send_Caitrang(player.pet);
+            }
             Service.gI().Send_Caitrang(player);
             Service.gI().showInfoPet(player);
         }
     }
 
     public void itemBoxToBodyOrBag(Player player, int index) {
-        if (player == null || player.inventory == null
-                || index < 0 || index >= player.inventory.itemsBox.size()) {
-            Service.gI().sendThongBao(player, "Không thể thực hiện");
+        if (player == null || player.inventory == null) {
             return;
         }
-        Item item = player.inventory.itemsBox.get(index);
-        if (item.isNotNullItem()) {
-            boolean done = false;
-            if (item.template.type >= 0 && item.template.type <= 5 || item.template.type == 32) {
-                Item itemBody = player.inventory.itemsBody.get(item.template.type == 32 ? 6 : item.template.type);
-                if (!itemBody.isNotNullItem()) {
-                    if (item.template.gender == player.gender || item.template.gender == 3) {
-                        long powerRequire = item.template.strRequire;
-                        for (Item.ItemOption io : item.itemOptions) {
-                            if (io.optionTemplate.id == 21) {
-                                powerRequire = io.param * 1000000000L;
-                                break;
+        boolean equipped = false;
+        boolean movedToBag = false;
+        synchronized (player.inventory) {
+            if (index < 0 || index >= player.inventory.itemsBox.size()) {
+                Service.gI().sendThongBao(player, "Không thể thực hiện");
+                return;
+            }
+            Item item = player.inventory.itemsBox.get(index);
+            if (item != null && item.isNotNullItem()) {
+                boolean done = false;
+                if (item.template != null && ((item.template.type >= 0 && item.template.type <= 5) || item.template.type == 32)) {
+                    int bodyIndex = item.template.type == 32 ? 6 : item.template.type;
+                    if (bodyIndex >= 0 && bodyIndex < player.inventory.itemsBody.size()) {
+                        Item itemBody = player.inventory.itemsBody.get(bodyIndex);
+                        if (!itemBody.isNotNullItem()) {
+                            if (item.template.gender == player.gender || item.template.gender == 3) {
+                                long powerRequire = item.template.strRequire;
+                                for (Item.ItemOption io : item.itemOptions) {
+                                    if (io.optionTemplate != null && io.optionTemplate.id == 21) {
+                                        powerRequire = io.param * 1000000000L;
+                                        break;
+                                    }
+                                }
+                                if (powerRequire <= player.nPoint.power) {
+                                    player.inventory.itemsBody.set(bodyIndex, item);
+                                    player.inventory.itemsBox.set(index, itemBody);
+                                    done = true;
+                                    equipped = true;
+                                }
                             }
                         }
-                        if (powerRequire <= player.nPoint.power) {
-                            player.inventory.itemsBody.set(item.template.type == 32 ? 6 : item.template.type, item);
-                            player.inventory.itemsBox.set(index, itemBody);
-                            done = true;
-
-                            sendItemBody(player);
-                            Service.gI().point(player);
-                            Service.gI().Send_Caitrang(player);
+                    }
+                }
+                if (!done) {
+                    if (addItemBag(player, item)) {
+                        if (item.quantity == 0) {
+                            Item sItem = ItemService.gI().createItemNull();
+                            player.inventory.itemsBox.set(index, sItem);
                         }
+                        movedToBag = true;
                     }
                 }
             }
-            if (!done) {
-                if (addItemBag(player, item)) {
-
-                    if (item.quantity == 0) {
-                        Item sItem = ItemService.gI().createItemNull();
-                        player.inventory.itemsBox.set(index, sItem);
-                    }
-                    sendItemBags(player);
-                }
-            }
+        }
+        if (equipped) {
+            sendItemBody(player);
+            sendItemBox(player);
+            Service.gI().point(player);
+            Service.gI().Send_Caitrang(player);
+        } else if (movedToBag) {
+            sendItemBags(player);
+            sendItemBox(player);
         }
     }
 
     public void itemBagToBox(Player player, int index) {
-        if (index < 0 || index >= player.inventory.itemsBag.size()) {
-            Service.gI().sendThongBao(player, "Không thể thực hiện");
+        if (player == null || player.inventory == null) {
             return;
         }
-        Item item = player.inventory.itemsBag.get(index);
-        if (item != null && item.isNotNullItem()) {
-            if (item.template.id == 457) {
-                Service.gI().sendThongBao(player, "Không thể cất vàng vào rương");
+        boolean added = false;
+        synchronized (player.inventory) {
+            if (index < 0 || index >= player.inventory.itemsBag.size()) {
+                Service.gI().sendThongBao(player, "Không thể thực hiện");
                 return;
             }
-
-            boolean added = addItemBox(player, item);
-
-            if (added) {
-                if (item.quantity == 0) {
-                    Item sItem = ItemService.gI().createItemNull();
-                    player.inventory.itemsBag.set(index, sItem);
+            Item item = player.inventory.itemsBag.get(index);
+            if (item != null && item.isNotNullItem()) {
+                if (item.template.id == 457) {
+                    Service.gI().sendThongBao(player, "Không thể cất vàng vào rương");
+                    return;
                 }
-                sortItems(player.inventory.itemsBag);
-                sendItemBags(player);
-                sendItemBox(player);
+
+                added = addItemBox(player, item);
+
+                if (added) {
+                    if (item.quantity == 0) {
+                        Item sItem = ItemService.gI().createItemNull();
+                        player.inventory.itemsBag.set(index, sItem);
+                    }
+                    sortItems(player.inventory.itemsBag);
+                }
             }
+        }
+        if (added) {
+            sendItemBags(player);
+            sendItemBox(player);
         }
     }
 
     public void itemBodyToBox(Player player, int index) {
-        if (index < 0 || index >= player.inventory.itemsBody.size()) {
+        if (player == null || player.inventory == null) {
+            return;
+        }
+        boolean moved = false;
+        synchronized (player.inventory) {
+            if (index < 0 || index >= player.inventory.itemsBody.size()) {
+                return;
+            }
             Item item = player.inventory.itemsBody.get(index);
-            if (item.isNotNullItem()) {
+            if (item != null && item.isNotNullItem()) {
                 player.inventory.itemsBody.set(index, putItemBox(player, item));
                 sortItems(player.inventory.itemsBag);
-                sendItemBody(player);
-                sendItemBox(player);
-                Service.gI().point(player);
-                Service.gI().Send_Caitrang(player);
+                moved = true;
             }
+        }
+        if (moved) {
+            sendItemBody(player);
+            sendItemBox(player);
+            Service.gI().point(player);
+            Service.gI().Send_Caitrang(player);
         }
     }
 
@@ -891,9 +987,20 @@ public class InventoryService {
                         || itemAdd.template.id == 610 || itemAdd.template.type == 14 || itemAdd.template.id == 2048
                         || itemAdd.template.id > 2049 && itemAdd.template.id < 2056 || itemAdd.template.id == 821
                         || itemAdd.template.id == 2075) {
-                    it.quantity += itemAdd.quantity;
-                    itemAdd.quantity = 0;
-                    return true;
+                    if (itemAdd.quantity <= 0) {
+                        continue;
+                    }
+                    long total = (long) it.quantity + itemAdd.quantity;
+                    if (total <= 100_000_000L) {
+                        it.quantity = (int) total;
+                        itemAdd.quantity = 0;
+                        return true;
+                    } else {
+                        int add = 100_000_000 - it.quantity;
+                        it.quantity = 100_000_000;
+                        itemAdd.quantity -= add;
+                        continue;
+                    }
                 }
 
                 if (it.quantity < 99999) {
@@ -1015,19 +1122,26 @@ public class InventoryService {
     }
 
     public void subParamItemsBag(Player player, int itemID, int idoption, int param) {
+        if (player == null || player.inventory == null || param <= 0) {
+            return;
+        }
         Item itemRemove = null;
+        boolean found = false;
         for (Item it : player.inventory.itemsBag) {
-            if (it != null && it.template.id == itemID) {
+            if (it != null && it.isNotNullItem() && it.template.id == itemID && it.itemOptions != null) {
                 for (ItemOption op : it.itemOptions) {
-                    if (op != null && op.optionTemplate.id == idoption) {
+                    if (op != null && op.optionTemplate != null && op.optionTemplate.id == idoption) {
                         op.param -= param;
                         if (op.param <= 0) {
                             itemRemove = it;
                         }
+                        found = true;
                         break;
                     }
                 }
-                break;
+                if (found) {
+                    break;
+                }
             }
         }
         if (itemRemove != null) {

@@ -101,7 +101,7 @@ public class Controller implements IMessageHandler {
                             byte moneyType = _msg.reader().readByte();
                             int money = _msg.reader().readInt();
                             int quantity;
-                            if (player.getSession().version >= 220) {
+                            if (player.getSession() != null && player.getSession().version >= 220) {
                                 quantity = _msg.reader().readInt();
                             } else {
                                 quantity = _msg.reader().readByte();
@@ -409,7 +409,11 @@ public class Controller implements IMessageHandler {
                     if (player != null) {
                         try {
                             _msg.reader().readByte();
-                            int[] indexItem = new int[_msg.reader().readByte()];
+                            int len = _msg.reader().readUnsignedByte();
+                            if (len > 20) {
+                                break;
+                            }
+                            int[] indexItem = new int[len];
                             for (int i = 0; i < indexItem.length; i++) {
                                 indexItem[i] = _msg.reader().readByte();
                             }
@@ -668,7 +672,7 @@ public class Controller implements IMessageHandler {
                             default -> {
                                 if (player.isAdmin()) {
                                     Boss boss = BossManager.gI().getBoss(_id);
-                                    if (boss != null) {
+                                    if (boss != null && boss.zone != null) {
                                         ChangeMapService.gI().changeMapYardrat(player, boss.zone, boss.location.x, boss.location.y);
                                     }
                                 } else {
@@ -850,7 +854,7 @@ public class Controller implements IMessageHandler {
                             if (player.zone != null) {
                                 player.zone.mapInfo(player);
                             }
-                            if (player.getSession().version >= 220) {
+                            if (player.getSession() != null && player.getSession().version >= 220) {
                                 for (Skill skill : player.playerSkill.skills) {
                                     if (skill.currLevel <= 0 || skill.template.type != 4) {
                                         continue;

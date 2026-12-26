@@ -101,7 +101,10 @@ public class MySession extends Session {
 
     public void login(String username, String password) {
         if (ANTILOGIN.size() > MAX_ANTILOGIN_ENTRIES) {
-            ANTILOGIN.entrySet().removeIf(e -> e.getValue() == null || e.getValue().canLogin());
+            ANTILOGIN.entrySet().removeIf(e -> {
+                AntiLogin entry = e.getValue();
+                return entry == null || (entry.canLogin() && entry.wrongLogin == 0);
+            });
         }
         AntiLogin al = ANTILOGIN.computeIfAbsent(this.ipAddress, k -> new AntiLogin());
         if (!al.canLogin()) {

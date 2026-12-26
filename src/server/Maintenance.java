@@ -13,12 +13,12 @@ public class Maintenance extends Thread {
 
     private static Maintenance instance;
     private int timeInSeconds;
-    public static boolean isRunning = false;
+    public static volatile boolean isRunning = false;
 private int time;
     private Maintenance() {
     }
 
-    public static Maintenance gI() {
+    public static synchronized Maintenance gI() {
         if (instance == null) {
             instance = new Maintenance();
         }
@@ -48,7 +48,7 @@ private int time;
         }
     }
 
-    public void startImmediately() {
+    public synchronized void startImmediately() {
         if (!isRunning) {
             isRunning = true;
             Logger.log(Logger.YELLOW, "BẮT ĐẦU BẢO TRÌ NGAY\n");

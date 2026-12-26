@@ -122,7 +122,7 @@ public class CheTaoTrangBiThienSu {
         int successRate = Math.min(100, 90 + Math.max(0, daNC.template.id - 1073));
         int tileLucky = 5 + 5 * Math.max(0, daMM.template.id - 1078);
 
-        if (Util.nextInt(0, 100) < successRate) {
+        if (Util.nextInt(0, 99) < successRate) {
             short[][] itemIds = {{1048, 1051, 1054, 1057, 1060}, {1049, 1052, 1055, 1058, 1061}, {1050, 1053, 1056, 1059, 1062}}; // thứ tự td - 0,nm - 1, xd - 2
             int genderIdx = ctVip.template.gender > 2 ? player.gender : ctVip.template.gender;
             Item itemTS = ItemService.gI().DoThienSu(itemIds[genderIdx][mTS.typeIdManh()], ctVip.template.gender);

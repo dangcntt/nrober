@@ -42,7 +42,9 @@ import server.DBConnecter;
 import server.Manager;
 import server.ServerManager;
 import server.ServerNotify;
+import services.ClanService;
 import services.ItemService;
+import services.ItemTimeService;
 import services.PlayerService;
 import services.Service;
 import shop_ky_gui.ConsignItem;
@@ -1191,14 +1193,19 @@ public final class WebAdminGameOps {
                 return ok("Đã cập nhật chức vụ thành viên #" + memberId + ".", null, outStatus);
             } else if ("kick_member".equals(subCmd)) {
                 JsonArray kept = new JsonArray();
+                boolean found = false;
                 boolean wasLeader = false;
                 for (int i = 0; i < members.size(); i++) {
                     JsonObject m = members.get(i).getAsJsonObject();
                     if (WebAdminCodec.getInt(m, "id", 0) == memberId) {
+                        found = true;
                         if (WebAdminCodec.getInt(m, "role", 2) == 0) wasLeader = true;
                         continue;
                     }
                     kept.add(m);
+                }
+                if (!found) {
+                    return err(404, "Không tìm thấy thành viên #" + memberId + " trong Bang hội #" + clanId + ".", outStatus);
                 }
                 int promotedLeaderId = -1;
                 String leaderStr = null;
@@ -1220,21 +1227,23 @@ public final class WebAdminGameOps {
                 }
                 if (wasLeader) {
                     try (PreparedStatement up = con.prepareStatement("UPDATE clan SET members = ?, thongTinLeader = ? WHERE id = ? LIMIT 1");
-                         PreparedStatement upPl = con.prepareStatement("UPDATE player SET clan_id = -1 WHERE id = ?")) {
+                         PreparedStatement upPl = con.prepareStatement("UPDATE player SET clan_id = -1 WHERE id = ? AND clan_id = ?")) {
                         up.setString(1, encodeClanMembersRaw(kept));
                         up.setString(2, leaderStr);
                         up.setInt(3, clanId);
                         up.executeUpdate();
                         upPl.setInt(1, memberId);
+                        upPl.setInt(2, clanId);
                         upPl.executeUpdate();
                     }
                 } else {
                     try (PreparedStatement up = con.prepareStatement("UPDATE clan SET members = ? WHERE id = ? LIMIT 1");
-                         PreparedStatement upPl = con.prepareStatement("UPDATE player SET clan_id = -1 WHERE id = ?")) {
+                         PreparedStatement upPl = con.prepareStatement("UPDATE player SET clan_id = -1 WHERE id = ? AND clan_id = ?")) {
                         up.setString(1, encodeClanMembersRaw(kept));
                         up.setInt(2, clanId);
                         up.executeUpdate();
                         upPl.setInt(1, memberId);
+                        upPl.setInt(2, clanId);
                         upPl.executeUpdate();
                     }
                 }
@@ -1267,8 +1276,12 @@ public final class WebAdminGameOps {
                         live.membersInGame.remove(onl);
                         onl.clan = null;
                         onl.clanMember = null;
+                        ClanService.gI().sendMyClan(onl);
+                        ClanService.gI().sendClanId(onl);
                         Service.gI().sendFlagBag(onl);
+                        ItemTimeService.gI().removeTextDoanhTrai(onl);
                     }
+                    live.sendMyClanForAllMember();
                 }
                 WebAdminCodec.appendLog(actor, "clans", "Đuổi thành viên #" + memberId + " khỏi Bang #" + clanId);
                 return ok("Đã mời thành viên #" + memberId + " rời khỏi Bang hội.", null, outStatus);

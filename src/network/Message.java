@@ -12,6 +12,8 @@ import interfaces.IMessage;
 
 public class Message implements IMessage {
 
+    private static final int MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+
     public byte command;
     private ByteArrayOutputStream os;
     private DataOutputStream dos;
@@ -230,8 +232,11 @@ public class Message implements IMessage {
     @Override
     public BufferedImage readImage() throws IOException {
         int size = this.readInt();
+        if (size < 0 || size > MAX_IMAGE_BYTES) {
+            throw new IOException("Invalid image size: " + size);
+        }
         byte[] dataImage = new byte[size];
-        this.read(dataImage);
+        this.readFully(dataImage);
         BufferedImage image = ImageIO.read(new ByteArrayInputStream(dataImage));
         return image;
     }

@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import consts.ConstNpc;
@@ -18,6 +17,8 @@ import services.InventoryService;
 import services.ItemService;
 import services.Service;
 
+import utils.Logger;
+
 /**
  *
  * @author By beardev
@@ -27,8 +28,33 @@ import services.Service;
 public class ConsignShopService {
 
     private static final int MAX_TV_STACK = 999;
+    private static final int MAX_CONSIGN_ID = Short.MAX_VALUE;
 
-    private final AtomicInteger idSeq = new AtomicInteger(0);
+    private static final class AddedChunk {
+        final Item item;
+        final int addedQty;
+
+        AddedChunk(Item item, int addedQty) {
+            this.item = item;
+            this.addedQty = addedQty;
+        }
+    }
+
+    private static final class ThoiVangDebit {
+        final Item itemRef;
+        final int slotIndex;
+        final short templateId;
+        final int qty;
+        final List<ItemOption> options;
+
+        ThoiVangDebit(Item itemRef, int slotIndex, short templateId, int qty, List<ItemOption> options) {
+            this.itemRef = itemRef;
+            this.slotIndex = slotIndex;
+            this.templateId = templateId;
+            this.qty = qty;
+            this.options = options;
+        }
+    }
 
     private static ConsignShopService instance;
 
@@ -139,67 +165,116 @@ public class ConsignShopService {
         if (totalQty <= 0) {
             return true;
         }
+        List<Item> bag = pl.inventory.itemsBag;
+        List<AddedChunk> addedChunks = new ArrayList<>();
         int remaining = totalQty;
-        int added = 0;
         while (remaining > 0) {
             int chunk = Math.min(MAX_TV_STACK, remaining);
+            int sizeBefore = bag.size();
+            Item[] prevRefs = new Item[sizeBefore];
+            int[] prevQtys = new int[sizeBefore];
+            for (int i = 0; i < sizeBefore; i++) {
+                Item cur = bag.get(i);
+                prevRefs[i] = cur;
+                prevQtys[i] = cur != null ? cur.quantity : 0;
+            }
             Item tv = ItemService.gI().createNewItem((short) 457);
             tv.quantity = chunk;
             if (!InventoryService.gI().addItemBag(pl, tv)) {
-                if (added > 0) {
-                    rollbackThoiVang(pl, added);
+                if (!addedChunks.isEmpty()) {
+                    rollbackThoiVang(pl, addedChunks);
                 }
                 return false;
             }
-            added += chunk;
+            for (int i = 0; i < bag.size(); i++) {
+                Item cur = bag.get(i);
+                if (cur == null || !cur.isNotNullItem()) {
+                    continue;
+                }
+                if (i >= sizeBefore || cur != prevRefs[i]) {
+                    addedChunks.add(new AddedChunk(cur, cur.quantity));
+                } else if (cur.quantity > prevQtys[i]) {
+                    addedChunks.add(new AddedChunk(cur, cur.quantity - prevQtys[i]));
+                }
+            }
             remaining -= chunk;
         }
         return true;
     }
 
-    private void rollbackThoiVang(Player pl, int qty) {
-        int left = qty;
-        while (left > 0) {
-            Item found = null;
-            for (Item item : pl.inventory.itemsBag) {
-                if (item != null && item.isNotNullItem() && item.template != null && item.template.id == 457 && item.quantity > 0) {
-                    found = item;
-                    break;
-                }
+    private void rollbackThoiVang(Player pl, List<AddedChunk> addedChunks) {
+        for (int i = addedChunks.size() - 1; i >= 0; i--) {
+            AddedChunk ac = addedChunks.get(i);
+            if (ac.item != null && ac.addedQty > 0) {
+                InventoryService.gI().subQuantityItemsBag(pl, ac.item, ac.addedQty);
             }
-            if (found == null) {
-                break;
-            }
-            int take = Math.min(left, found.quantity);
-            InventoryService.gI().subQuantityItemsBag(pl, found, take);
-            left -= take;
         }
+    }
+
+    private int allocateNextIdLocked() {
+        boolean[] used = new boolean[MAX_CONSIGN_ID + 1];
+        for (ConsignItem it : ConsignShopManager.gI().listItem) {
+            if (it != null && it.id >= 1 && it.id <= MAX_CONSIGN_ID) {
+                used[it.id] = true;
+            }
+        }
+        for (int candidate = 1; candidate <= MAX_CONSIGN_ID; candidate++) {
+            if (!used[candidate]) {
+                return candidate;
+            }
+        }
+        return -1;
     }
 
     private int nextId() {
-        while (true) {
-            int cur = idSeq.get();
-            if (cur <= 0) {
-                int seed = getMaxId() + 1;
-                if (idSeq.compareAndSet(0, seed)) {
-                    return seed;
-                }
-                continue;
-            }
-            if (idSeq.compareAndSet(cur, cur + 1)) {
-                return cur + 1;
-            }
+        synchronized (ConsignShopManager.gI().listItem) {
+            return allocateNextIdLocked();
         }
     }
 
-    private boolean SubThoiVang(Player pl, int quatity) {
-        for (Item item : pl.inventory.itemsBag) {
-            if (item != null && item.isNotNullItem() && item.template != null && item.template.id == 457 && item.quantity >= quatity) {
-                services.InventoryService.gI().subQuantityItemsBag(pl, item, quatity);
-                return true;
+    private ThoiVangDebit subThoiVangDebit(Player pl, int quantity) {
+        if (quantity <= 0) {
+            return null;
+        }
+        List<Item> bag = pl.inventory.itemsBag;
+        for (int i = 0; i < bag.size(); i++) {
+            Item item = bag.get(i);
+            if (item != null && item.isNotNullItem() && item.template != null && item.template.id == 457 && item.quantity >= quantity) {
+                List<ItemOption> opts = cloneOptions(item.itemOptions);
+                short tplId = item.template.id;
+                services.InventoryService.gI().subQuantityItemsBag(pl, item, quantity);
+                return new ThoiVangDebit(item, i, tplId, quantity, opts);
             }
         }
-        return false;
+        return null;
+    }
+
+    private boolean restoreThoiVangDebit(Player pl, ThoiVangDebit debit) {
+        if (debit == null || debit.qty <= 0) {
+            return true;
+        }
+        List<Item> bag = pl.inventory.itemsBag;
+        if (debit.slotIndex >= 0 && debit.slotIndex < bag.size()) {
+            Item slotItem = bag.get(debit.slotIndex);
+            if (slotItem == debit.itemRef && slotItem != null && slotItem.isNotNullItem()) {
+                slotItem.quantity += debit.qty;
+                return true;
+            }
+            if (slotItem == null || !slotItem.isNotNullItem()) {
+                Item restored = ItemService.gI().createNewItem(debit.templateId, debit.qty);
+                if (restored != null) {
+                    restored.itemOptions.clear();
+                    restored.itemOptions.addAll(cloneOptions(debit.options));
+                    bag.set(debit.slotIndex, restored);
+                    return true;
+                }
+            }
+        }
+        return addThoiVangChunked(pl, debit.qty);
+    }
+
+    private boolean SubThoiVang(Player pl, int quatity) {
+        return subThoiVangDebit(pl, quatity) != null;
     }
 
     public void buyItem(Player pl, int id) {
@@ -223,8 +298,10 @@ public class ConsignShopService {
                         notify = "Hành trang không đủ chỗ trống!";
                     } else {
                         boolean isBuy = false;
+                        ThoiVangDebit tvDebit = null;
                         if (it.goldSell > 0) {
-                            if (SubThoiVang(pl, it.goldSell)) {
+                            tvDebit = subThoiVangDebit(pl, it.goldSell);
+                            if (tvDebit != null) {
                                 isBuy = true;
                             } else {
                                 notify = "Bạn không đủ " + it.goldSell + " Thỏi vàng để mua vật phẩm";
@@ -249,14 +326,21 @@ public class ConsignShopService {
                                 needRefresh = true;
                                 notify = "Bạn đã nhận được " + item.template.name;
                             } else {
-                                // Refund if bag insert unexpectedly fails
+                                // Refund exact deducted thỏi vàng / gem if bag insert unexpectedly fails
                                 if (it.goldSell > 0) {
-                                    addThoiVangChunked(pl, it.goldSell);
+                                    if (!restoreThoiVangDebit(pl, tvDebit)) {
+                                        Logger.error("[ConsignShopService] Failed to refund " + it.goldSell + " TV to player " + pl.id + " for consign item #" + id);
+                                        notify = "Giao dịch thất bại và không thể hoàn Thỏi vàng tự động. Vui lòng liên hệ Admin!";
+                                    } else {
+                                        notify = "Hành trang không đủ chỗ trống!";
+                                    }
                                     needSendBags = true;
                                 } else if (it.gemSell > 0) {
                                     pl.inventory.gem = (int) Math.min((long) pl.inventory.gem + it.gemSell, (long) Integer.MAX_VALUE);
+                                    notify = "Hành trang không đủ chỗ trống!";
+                                } else {
+                                    notify = "Hành trang không đủ chỗ trống!";
                                 }
-                                notify = "Hành trang không đủ chỗ trống!";
                             }
                         }
                     }
@@ -623,26 +707,36 @@ public class ConsignShopService {
                                 needRefresh = true;
                             } else {
                                 Item it = ItemService.gI().copyItem(bagItem);
-                                if (!SubThoiVang(pl, 1)) {
-                                    notify = "Bạn cần có ít nhất 1 thỏi vàng để làm phí đăng bán";
-                                } else if (!pl.inventory.itemsBag.contains(bagItem) || bagItem.quantity < quantity) {
-                                    addThoiVangChunked(pl, 1);
-                                    needSendBags = true;
-                                    needRefresh = true;
-                                    notify = "Số lượng vật phẩm không hợp lệ";
-                                } else {
-                                    InventoryService.gI().subQuantityItemsBag(pl, bagItem, quantity);
-                                    int newId = nextId();
-                                    if (moneyType == 0) {
-                                        ConsignShopManager.gI().listItem.add(new ConsignItem(newId, it.template.id, (int) pl.id, getTabKiGui(it), money, -1, quantity, (byte) 0, cloneOptions(it.itemOptions), false));
+                                synchronized (ConsignShopManager.gI().listItem) {
+                                    int newId = allocateNextIdLocked();
+                                    if (newId < 0) {
+                                        notify = "Chợ ký gửi đã đầy, vui lòng thử lại sau";
+                                        needRefresh = true;
                                     } else {
-                                        ConsignShopManager.gI().listItem.add(new ConsignItem(newId, it.template.id, (int) pl.id, getTabKiGui(it), -1, money, quantity, (byte) 0, cloneOptions(it.itemOptions), false));
+                                        ThoiVangDebit feeDebit = subThoiVangDebit(pl, 1);
+                                        if (feeDebit == null) {
+                                            notify = "Bạn cần có ít nhất 1 thỏi vàng để làm phí đăng bán";
+                                        } else if (!pl.inventory.itemsBag.contains(bagItem) || bagItem.quantity < quantity) {
+                                            if (!restoreThoiVangDebit(pl, feeDebit)) {
+                                                Logger.error("[ConsignShopService] Failed to refund listing fee TV to player " + pl.id);
+                                            }
+                                            needSendBags = true;
+                                            needRefresh = true;
+                                            notify = "Số lượng vật phẩm không hợp lệ";
+                                        } else {
+                                            InventoryService.gI().subQuantityItemsBag(pl, bagItem, quantity);
+                                            if (moneyType == 0) {
+                                                ConsignShopManager.gI().listItem.add(new ConsignItem(newId, it.template.id, (int) pl.id, getTabKiGui(it), money, -1, quantity, (byte) 0, cloneOptions(it.itemOptions), false));
+                                            } else {
+                                                ConsignShopManager.gI().listItem.add(new ConsignItem(newId, it.template.id, (int) pl.id, getTabKiGui(it), -1, money, quantity, (byte) 0, cloneOptions(it.itemOptions), false));
+                                            }
+                                            needSendBags = true;
+                                            needSendMoney = true;
+                                            needRefresh = true;
+                                            needSave = true;
+                                            notify = "Đăng bán thành công";
+                                        }
                                     }
-                                    needSendBags = true;
-                                    needSendMoney = true;
-                                    needRefresh = true;
-                                    needSave = true;
-                                    notify = "Đăng bán thành công";
                                 }
                             }
                         }

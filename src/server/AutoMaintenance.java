@@ -1,5 +1,6 @@
 package server;
 
+import java.time.LocalDate;
 import java.time.LocalTime;
 import services.Service;
 import utils.Logger;
@@ -12,15 +13,16 @@ import utils.Logger;
 
 public class AutoMaintenance extends Thread {
 
-    public static boolean AutoMaintenance = false;
+    public static volatile boolean AutoMaintenance = false;
     public static final int hours = 4;
     public static final int mins = 30;
     private static AutoMaintenance instance;
-    public static boolean isRunning;
+    public static volatile boolean isRunning;
     private long lastAnnouncementTime = 0;
     private boolean hasResetAfterMaintenance = false;
+    private LocalDate lastTriggeredDate = null;
 
-    public static AutoMaintenance gI() {
+    public static synchronized AutoMaintenance gI() {
         if (instance == null) {
             instance = new AutoMaintenance();
         }
@@ -39,8 +41,11 @@ public class AutoMaintenance extends Thread {
                     LocalTime maintenanceTime = LocalTime.of(hours, mins);
                     LocalTime maintenanceEndTime = maintenanceTime.plusMinutes(5);
 
+                    LocalDate today = LocalDate.now();
+                    boolean alreadyTriggeredToday = lastTriggeredDate != null && lastTriggeredDate.equals(today);
+
                     // Nếu thời gian nằm trong khoảng bảo trì
-                    if (!hasAnnounced && currentTime.isAfter(maintenanceTime.minusSeconds(1)) && currentTime.isBefore(maintenanceEndTime)) {
+                    if (!hasAnnounced && !alreadyTriggeredToday && currentTime.isAfter(maintenanceTime.minusSeconds(1)) && currentTime.isBefore(maintenanceEndTime)) {
                         announceStartTime = System.currentTimeMillis();
                         hasAnnounced = true;
                         hasResetAfterMaintenance = false; // Reset lại flag reset khi bắt đầu lại
@@ -68,9 +73,11 @@ public class AutoMaintenance extends Thread {
                         if (elapsed >= totalWait) {
                             if (!Maintenance.isRunning && !isRunning) {
                                 Logger.log(Logger.GREEN, "Đang tiến hành quá trình bảo trì tự động...");
-                                Maintenance.gI().startCountdown();
                                 isRunning = true;
                                 AutoMaintenance = false;
+                                lastTriggeredDate = today;
+                                hasAnnounced = false;
+                                Maintenance.gI().startCountdown();
                             }
                         }
                     }

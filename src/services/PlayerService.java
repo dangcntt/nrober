@@ -90,26 +90,32 @@ public class PlayerService {
     }
 
     public void sendInfoHp(Player player) {
-        Message msg;
+        Message msg = null;
         try {
             msg = Service.gI().messageSubCommand((byte) 5);
             msg.writer().writeInt(player.nPoint.hp);
             player.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             Logger.logException(PlayerService.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     public void sendInfoMp(Player player) {
-        Message msg;
+        Message msg = null;
         try {
             msg = Service.gI().messageSubCommand((byte) 6);
             msg.writer().writeInt(player.nPoint.mp);
             player.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             Logger.logException(PlayerService.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -136,7 +142,7 @@ public class PlayerService {
         if (player == null || !player.isPl()) {
             return;
         }
-        Message msg;
+        Message msg = null;
         try {
             msg = Service.gI().messageSubCommand((byte) 4);
             try {
@@ -155,6 +161,10 @@ public class PlayerService {
             player.sendMessage(msg);
         } catch (Exception e) {
             Logger.logException(PlayerService.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -218,26 +228,32 @@ public class PlayerService {
     }
 
     public void sendCurrentStamina(Player player) {
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(-68);
             msg.writer().writeShort(player.nPoint.stamina);
             player.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             Logger.logException(PlayerService.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     public void sendMaxStamina(Player player) {
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(-69);
             msg.writer().writeShort(player.nPoint.maxStamina);
             player.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             Logger.logException(PlayerService.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -251,14 +267,17 @@ public class PlayerService {
     }
 
     public void sendTypePk(Player player) {
-        Message msg;
+        Message msg = null;
         try {
             msg = Service.gI().messageSubCommand((byte) 35);
             msg.writer().writeInt((int) player.id);
             msg.writer().writeByte(player.typePk);
             Service.gI().sendMessAllPlayerInMap(player, msg);
-            msg.cleanup();
         } catch (Exception e) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -350,8 +369,12 @@ public class PlayerService {
     }
 
     public void dailyLogin(Player player) {
-        if (Util.compareDay(Date.from(Instant.now()), player.firstTimeLogin)) {
-            player.firstTimeLogin = Date.from(Instant.now());
+        if (player == null) {
+            return;
+        }
+        Date now = Date.from(Instant.now());
+        if (player.firstTimeLogin == null || Util.compareDay(now, player.firstTimeLogin)) {
+            player.firstTimeLogin = now;
             BadgesTaskService.createAndResetTask(player);
             DailyGiftService.addAndReset(player);
             player.event.luotNhanNgocMienPhi = 1;

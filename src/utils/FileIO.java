@@ -47,6 +47,9 @@ public class FileIO {
     }
 
     public static void writeFile(String url, byte[] ab) {
+        if (ab == null) {
+            return;
+        }
         Path tmp = null;
         try {
             File f = new File(url);
@@ -65,6 +68,7 @@ public class FileIO {
             }
             tmp = null;
         } catch (IOException e) {
+        } finally {
             if (tmp != null) {
                 try {
                     Files.deleteIfExists(tmp);

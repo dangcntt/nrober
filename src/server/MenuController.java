@@ -1,7 +1,6 @@
 package server;
 
 import java.io.IOException;
-import java.util.Objects;
 import consts.ConstNpc;
 import npc.Npc;
 import map.service.NpcManager;
@@ -28,6 +27,12 @@ public class MenuController {
     }
 
     public void openMenuNPC(MySession session, int idnpc, Player player) {
+        if (player == null || player.zone == null || player.zone.map == null) {
+            if (player != null) {
+                Service.gI().hideWaitDialog(player);
+            }
+            return;
+        }
         TransactionService.gI().cancelTrade(player);
         Npc npc;
         if (idnpc == ConstNpc.CALICK && player.zone.map.mapId != 102) {
@@ -45,17 +50,26 @@ public class MenuController {
     }
 
     public void doSelectMenu(Player player, int npcId, int select) throws IOException {
+        if (player == null) {
+            return;
+        }
         TransactionService.gI().cancelTrade(player);
         switch (npcId) {
-            case ConstNpc.RONG_THIENG, ConstNpc.CON_MEO ->
-                Objects.requireNonNull(NpcManager.getNpc((byte) npcId)).confirmMenu(player, select);
+            case ConstNpc.RONG_THIENG, ConstNpc.CON_MEO -> {
+                Npc npc = NpcManager.getNpc((byte) npcId);
+                if (npc != null) {
+                    npc.confirmMenu(player, select);
+                } else {
+                    Service.gI().hideWaitDialog(player);
+                }
+            }
             default -> {
                 Npc npc = null;
-                if (npcId == ConstNpc.CALICK && player.zone.map.mapId != 102) {
+                if (npcId == ConstNpc.CALICK && player.zone != null && player.zone.map != null && player.zone.map.mapId != 102) {
                     npc = NpcManager.getNpc(ConstNpc.CALICK);
                 } else if (npcId == ConstNpc.LY_TIEU_NUONG) {
                     npc = NpcManager.getNpc(ConstNpc.LY_TIEU_NUONG);
-                } else if (player.zone != null) {
+                } else if (player.zone != null && player.zone.map != null) {
                     npc = player.zone.map.getNpc(player, npcId);
                 }
                 if (npc != null) {

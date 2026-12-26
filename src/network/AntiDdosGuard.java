@@ -10,6 +10,10 @@ import utils.Logger;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -72,6 +76,7 @@ public final class AntiDdosGuard {
     private final AtomicLong totalBlockedPacket = new AtomicLong(0);
     private final AtomicLong totalMalformedPacket = new AtomicLong(0);
     private final AtomicLong totalAutoBans = new AtomicLong(0);
+    private final AtomicLong lastCleanupMs = new AtomicLong(0);
 
     private final ExecutorService fwExecutor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "AntiDdos-Firewall");
@@ -261,9 +266,24 @@ public final class AntiDdosGuard {
         Collections.sort(permSorted);
         p.setProperty("ddos.perm_bans", joinComma(permSorted));
 
-        try (FileOutputStream fos = new FileOutputStream(CONFIG_FILE)) {
-            p.store(fos, "NRO Anti-DDoS Shield Configuration (Hot-Reloadable via Web Admin)");
+        Path target = new File(CONFIG_FILE).toPath();
+        Path tmp = new File(CONFIG_FILE + ".tmp").toPath();
+        try {
+            try (FileOutputStream fos = new FileOutputStream(tmp.toFile())) {
+                p.store(fos, "NRO Anti-DDoS Shield Configuration (Hot-Reloadable via Web Admin)");
+                fos.flush();
+                fos.getFD().sync();
+            }
+            try {
+                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (Exception e) {
+            try {
+                Files.deleteIfExists(tmp);
+            } catch (Exception ignored) {
+            }
             Logger.error("[AntiDDoS] Loi ghi " + CONFIG_FILE + ": " + e.getMessage() + "\n");
         }
     }
@@ -364,15 +384,25 @@ public final class AntiDdosGuard {
         }
 
         int effectiveMax = Math.max(1, maxPerIp);
-        AtomicInteger activeCounter = activeByIp.computeIfAbsent(ip, k -> new AtomicInteger(0));
-        int cur = activeCounter.get();
-        if (cur >= effectiveMax) {
+        boolean[] reserved = new boolean[1];
+        activeByIp.compute(ip, (k, counter) -> {
+            if (counter == null) {
+                counter = new AtomicInteger(0);
+            }
+            if (counter.get() >= effectiveMax) {
+                reserved[0] = false;
+                return counter;
+            }
+            counter.incrementAndGet();
+            reserved[0] = true;
+            return counter;
+        });
+        if (!reserved[0]) {
             totalBlockedConnect.incrementAndGet();
             addEvent("MAX_PER_IP", ip, "Vuot " + effectiveMax + " ket noi dong thoi");
             return false;
         }
 
-        activeCounter.incrementAndGet();
         totalActiveConnections.incrementAndGet();
         totalAccepted.incrementAndGet();
         cleanupPeriodicMapsIfNeeded(now);
@@ -388,13 +418,10 @@ public final class AntiDdosGuard {
         if (total < 0) {
             totalActiveConnections.set(0);
         }
-        AtomicInteger counter = activeByIp.get(ip);
-        if (counter != null) {
+        activeByIp.computeIfPresent(ip, (k, counter) -> {
             int left = counter.decrementAndGet();
-            if (left <= 0) {
-                activeByIp.remove(ip, counter);
-            }
-        }
+            return left <= 0 ? null : counter;
+        });
     }
 
     /**
@@ -415,6 +442,7 @@ public final class AntiDdosGuard {
         }
 
         long now = System.currentTimeMillis();
+        cleanupPeriodicMapsIfNeeded(now);
         RateWindow pw = packetWindows.computeIfAbsent(ip, k -> new RateWindow(now));
         int count;
         synchronized (pw) {
@@ -724,6 +752,10 @@ public final class AntiDdosGuard {
     }
 
     private void cleanupPeriodicMapsIfNeeded(long now) {
+        long prev = lastCleanupMs.get();
+        if (now - prev < 5000L || !lastCleanupMs.compareAndSet(prev, now)) {
+            return;
+        }
         if (connectWindows.size() > 2000) {
             long cutoff = now - Math.max(connectWindowSec, 60) * 1000L;
             connectWindows.entrySet().removeIf(e -> e.getValue().windowStartMs < cutoff);

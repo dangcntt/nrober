@@ -22,6 +22,11 @@ import utils.Util;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import boss.Boss;
 import boss.BossID;
 import npc.NonInteractiveNPC;
@@ -37,6 +42,17 @@ public class SkillService {
 
     private static SkillService instance;
 
+    private static final int MAX_NEW_SKILL_TARGETS = 127;
+
+    private static final ScheduledExecutorService TU_SAT_EXECUTOR =
+            Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "TuSat-Scheduler");
+                t.setDaemon(true);
+                return t;
+            });
+
+    private static final Set<Long> PENDING_TU_SAT = ConcurrentHashMap.newKeySet();
+
     public static SkillService gI() {
         if (instance == null) {
             instance = new SkillService();
@@ -45,7 +61,9 @@ public class SkillService {
     }
 
     public boolean useSkill(Player player, Player plTarget, Mob mobTarget, int status, Message msg) {
-        if (plTarget != null && player.clan != null && plTarget.clan != null && player.clan == plTarget.clan && MapService.gI().isMapBlackBallWar(plTarget.zone.map.mapId)) {
+        if (plTarget != null && player.clan != null && plTarget.clan != null && player.clan == plTarget.clan
+                && plTarget.zone != null && plTarget.zone.map != null
+                && MapService.gI().isMapBlackBallWar(plTarget.zone.map.mapId)) {
             Service.gI().chatJustForMe(player, plTarget, "Ê cùng bang mà");
             return false;
         }
@@ -77,7 +95,7 @@ public class SkillService {
         if (player.effectSkill != null && player.effectSkill.isHaveEffectSkill()) {
             return false;
         }
-        if (player.playerSkill == null) {
+        if (player.playerSkill == null || player.playerSkill.skillSelect == null || player.playerSkill.skillSelect.template == null) {
             return false;
         }
         if (player.playerSkill.skillSelect.template.type == 2 && canUseSkillWithMana(player) && canUseSkillWithCooldown(player)) {
@@ -120,6 +138,9 @@ public class SkillService {
 
     private void useNewSkillNotFocus(Player player, Player plTarget, Mob mobTarget, int status, byte skillId, Short dx, Short dy, byte dir, Short x, Short y) {
         try {
+            if (player.playerSkill == null || player.playerSkill.skillSelect == null || player.playerSkill.skillSelect.template == null || player.newSkill == null) {
+                return;
+            }
             if (skillId == -1 && (plTarget != null || mobTarget != null)) {
                 skillId = player.playerSkill.skillSelect.template.id;
                 dx = (short) player.location.x;
@@ -147,10 +168,10 @@ public class SkillService {
 
     public void updateSkillSpecial(Player player) {
         try {
-            if (player.newSkill == null || player.zone == null) {
+            if (player.newSkill == null || player.zone == null || player.newSkill.skillSelect == null || player.newSkill.skillSelect.template == null) {
                 return;
             }
-            if (player.isDie() || player.effectSkill.isHaveEffectSkill()) {
+            if (player.isDie() || (player.effectSkill != null && player.effectSkill.isHaveEffectSkill())) {
                 player.newSkill.closeSkillSpecial();
                 return;
             }
@@ -170,6 +191,9 @@ public class SkillService {
                     }
 
                     for (Player playerMap : playersMap) {
+                        if (player.newSkill.playersTaget.size() + player.newSkill.mobsTaget.size() >= MAX_NEW_SKILL_TARGETS) {
+                            break;
+                        }
                         if (playerMap == null || playerMap.id == player.id) {
                             continue;
                         }
@@ -183,6 +207,9 @@ public class SkillService {
 
                     if (!player.isBoss) {
                         for (Mob mobMap : player.zone.mobs) {
+                            if (player.newSkill.playersTaget.size() + player.newSkill.mobsTaget.size() >= MAX_NEW_SKILL_TARGETS) {
+                                break;
+                            }
                             if (mobMap == null) {
                                 continue;
                             }
@@ -275,6 +302,9 @@ public class SkillService {
         Message msg = null;
         try {
             NewSkill newSkill = player.newSkill;
+            if (newSkill == null || newSkill.skillSelect == null || newSkill.skillSelect.template == null) {
+                return;
+            }
             msg = new Message(-45);
             msg.writer().writeByte(status);
             msg.writer().writeInt((int) player.id);
@@ -307,7 +337,25 @@ public class SkillService {
                 short rangeDame = newSkill._yObjTaget;
                 byte typePaint = newSkill.getTypePaint();
                 byte typeItem = newSkill.getTypeItem();
-                byte num = (byte) (player.newSkill.playersTaget.size() + player.newSkill.mobsTaget.size());
+                List<Player> validPlayers = new ArrayList<>();
+                List<Mob> validMobs = new ArrayList<>();
+                for (Player playerMap : player.newSkill.playersTaget) {
+                    if (validPlayers.size() >= MAX_NEW_SKILL_TARGETS) {
+                        break;
+                    }
+                    if (playerMap != null) {
+                        validPlayers.add(playerMap);
+                    }
+                }
+                for (Mob mobMap : player.newSkill.mobsTaget) {
+                    if (validPlayers.size() + validMobs.size() >= MAX_NEW_SKILL_TARGETS) {
+                        break;
+                    }
+                    if (mobMap != null) {
+                        validMobs.add(mobMap);
+                    }
+                }
+                byte num = (byte) (validPlayers.size() + validMobs.size());
                 msg.writer().writeShort(pointX);
                 msg.writer().writeShort(pointY);
                 msg.writer().writeShort(timeDame);
@@ -315,11 +363,11 @@ public class SkillService {
                 msg.writer().writeByte(typePaint);
                 msg.writer().writeByte(num);
                 if (num > 0) {
-                    for (Player playerMap : player.newSkill.playersTaget) {
+                    for (Player playerMap : validPlayers) {
                         msg.writer().writeByte(1);
                         msg.writer().writeInt((int) playerMap.id);
                     }
-                    for (Mob mobMap : player.newSkill.mobsTaget) {
+                    for (Mob mobMap : validMobs) {
                         msg.writer().writeByte(0);
                         msg.writer().writeByte(mobMap.id);
                     }
@@ -357,6 +405,9 @@ public class SkillService {
     }
 
     public void useSkillAttack(Player player, Player plTarget, Mob mobTarget) {
+        if (player == null || player.playerSkill == null || player.playerSkill.skillSelect == null || player.playerSkill.skillSelect.template == null) {
+            return;
+        }
         if (player.effectSkill != null && player.effectSkill.useTroi) {
             EffectSkillService.gI().removeUseTroi(player);
         }
@@ -397,11 +448,13 @@ public class SkillService {
         }
         switch (player.playerSkill.skillSelect.template.id) {
             case Skill.KAIOKEN:
-                int hpUse = player.nPoint.hpMax / 100 * 10;
-                if (player.setClothes.thanVuTruKaio == 4) {
-                    hpUse = player.nPoint.hpMax / 100 * 5;
-                } else if (player.setClothes.thanVuTruKaio == 5) {
-                    hpUse = player.nPoint.hpMax / 100 * 3;
+                long hpUse = (long) player.nPoint.hpMax * 10L / 100L;
+                if (player.setClothes != null) {
+                    if (player.setClothes.thanVuTruKaio == 4) {
+                        hpUse = (long) player.nPoint.hpMax * 5L / 100L;
+                    } else if (player.setClothes.thanVuTruKaio == 5) {
+                        hpUse = (long) player.nPoint.hpMax * 3L / 100L;
+                    }
                 }
                 if (player.nPoint.hp <= hpUse) {
                     break;
@@ -557,7 +610,7 @@ public class SkillService {
                     timeHold = 5000;
                 }
                 EffectSkillService.gI().setUseTroi(player, System.currentTimeMillis(), timeHold);
-                if (plTarget != null && (!plTarget.playerSkill.prepareQCKK && !plTarget.playerSkill.prepareLaze && !plTarget.playerSkill.prepareTuSat)) {
+                if (plTarget != null && plTarget.playerSkill != null && (!plTarget.playerSkill.prepareQCKK && !plTarget.playerSkill.prepareLaze && !plTarget.playerSkill.prepareTuSat)) {
                     player.effectSkill.plAnTroi = plTarget;
                     EffectSkillService.gI().sendEffectPlayer(player, plTarget, EffectSkillService.TURN_ON_EFFECT, EffectSkillService.HOLD_EFFECT);
                     EffectSkillService.gI().setAnTroi(plTarget, player, System.currentTimeMillis(), timeHold);
@@ -597,6 +650,9 @@ public class SkillService {
     }
 
     public void useSkillAlone(Player player) {
+        if (player == null || player.playerSkill == null || player.playerSkill.skillSelect == null || player.playerSkill.skillSelect.template == null) {
+            return;
+        }
         List<Mob> mobs;
         List<Player> players;
         switch (player.playerSkill.skillSelect.template.id) {
@@ -667,7 +723,10 @@ public class SkillService {
                         if (!player.isBoss) {
                             List<Player> playersMap = player.zone.getHumanoids();
                             for (Player pl : playersMap) {
-                                if (pl.effectSkill.useTroi) {
+                                if (pl == null || pl.nPoint == null) {
+                                    continue;
+                                }
+                                if (pl.effectSkill != null && pl.effectSkill.useTroi) {
                                     EffectSkillService.gI().removeUseTroi(pl);
                                 }
                                 if (!pl.isBoss && pl.gender != ConstPlayer.NAMEC
@@ -690,7 +749,10 @@ public class SkillService {
                         } else {
                             List<Player> playersMap = player.zone.getBosses();
                             for (Player pl : playersMap) {
-                                if (pl.effectSkill.useTroi) {
+                                if (pl == null || pl.nPoint == null) {
+                                    continue;
+                                }
+                                if (pl.effectSkill != null && pl.effectSkill.useTroi) {
                                     EffectSkillService.gI().removeUseTroi(pl);
                                 }
                                 EffectSkillService.gI().setStartHuytSao(pl, tileHP);
@@ -734,61 +796,97 @@ public class SkillService {
                         return;
                     }
                     if (player.isBoss || player.isPet) {
-                        try {
-                            Thread.sleep(1500);
-                        } catch (InterruptedException e) {
+                        final Skill tuSatSkill = player.playerSkill.skillSelect;
+                        long elapsed = System.currentTimeMillis() - player.playerSkill.lastTimePrepareTuSat;
+                        long delayMs = Math.max(0L, 1500L - elapsed);
+                        if (PENDING_TU_SAT.add(player.id)) {
+                            TU_SAT_EXECUTOR.schedule(() -> {
+                                try {
+                                    executeTuSatExplosion(player, tuSatSkill);
+                                } catch (Exception e) {
+                                    Logger.logException(SkillService.class, e);
+                                } finally {
+                                    PENDING_TU_SAT.remove(player.id);
+                                }
+                            }, delayMs, TimeUnit.MILLISECONDS);
                         }
+                        return;
                     }
                     //nổ
-                    player.playerSkill.prepareTuSat = !player.playerSkill.prepareTuSat;
-                    int rangeBom = SkillUtil.getRangeBom(player.playerSkill.skillSelect.point);
-                    if (player.setClothes.cadicM >= 2) {
-                        rangeBom = SkillUtil.getRangeBom(player.playerSkill.skillSelect.point) + 200;
-                    }
-                    long dame = player.nPoint.hp;
-                    if (player.setClothes.cadicM == 4) {
-                        dame += player.nPoint.hpMax * 20 / 100;
-                    } else if (player.setClothes.cadicM == 5) {
-                        dame += player.nPoint.hpMax * 50 / 100;
-                    }
-                    if (!player.isBoss) {
-                        for (Mob mob : player.zone.mobs) {
-                            if (Util.getDistance(player, mob) <= rangeBom) { //khoảng cách có tác dụng bom
-                                mob.injured(player, dame, true);
-                            }
-                        }
-                    }
-                    List<Player> playersMap;
-                    if (player.isBoss) {
-                        playersMap = player.zone.getNotBosses();
-                    } else {
-                        playersMap = player.zone.getHumanoids();
-                    }
-                    if (!MapService.gI().isMapOffline(player.zone.map.mapId)) {
-                        for (Player pl : playersMap) {
-                            if (!player.equals(pl) && canAttackPlayer(player, pl) && Util.getDistance(player, pl) <= rangeBom) {
-                                dame = pl.isBoss ? player.effectSkill.isMonkey ? dame / 3 : dame / 2 : dame;
-                                pl.injured(player, dame, MapService.gI().isMapYardart(player.zone.map.mapId), false);
-                                PlayerService.gI().sendInfoHpMpMoney(pl);
-                                Service.gI().Send_Info_NV(pl);
-                            }
-                        }
-                    }
-                    affterUseSkill(player, player.playerSkill.skillSelect.template.id);
-                    if (!player.isBoss && !player.isPet) {
-                        player.setDie();
-                    }
-                    if (player.effectSkill.tiLeHPHuytSao != 0) {
-                        player.effectSkill.tiLeHPHuytSao = 0;
-                        EffectSkillService.gI().removeHuytSao(player);
-                    }
+                    executeTuSatExplosion(player, player.playerSkill.skillSelect);
                 }
                 break;
         }
     }
 
+    private void executeTuSatExplosion(Player player, Skill tuSatSkill) {
+        if (player == null || player.playerSkill == null) {
+            return;
+        }
+        player.playerSkill.prepareTuSat = false;
+        if (player.isDie() || player.zone == null || player.zone.map == null || player.nPoint == null) {
+            return;
+        }
+        Skill skillRef = tuSatSkill != null ? tuSatSkill : player.playerSkill.skillSelect;
+        if (skillRef == null) {
+            return;
+        }
+        int rangeBom = SkillUtil.getRangeBom(skillRef.point);
+        if (player.setClothes != null && player.setClothes.cadicM >= 2) {
+            rangeBom = SkillUtil.getRangeBom(skillRef.point) + 200;
+        }
+        long dame = player.nPoint.hp;
+        if (player.setClothes != null) {
+            if (player.setClothes.cadicM == 4) {
+                dame += (long) player.nPoint.hpMax * 20L / 100L;
+            } else if (player.setClothes.cadicM == 5) {
+                dame += (long) player.nPoint.hpMax * 50L / 100L;
+            }
+        }
+        if (!player.isBoss) {
+            for (Mob mob : new ArrayList<>(player.zone.mobs)) {
+                if (mob != null && !mob.isDie() && Util.getDistance(player, mob) <= rangeBom) { //khoảng cách có tác dụng bom
+                    mob.injured(player, dame, true);
+                }
+            }
+        }
+        List<Player> playersMap;
+        if (player.isBoss) {
+            playersMap = new ArrayList<>(player.zone.getNotBosses());
+        } else {
+            playersMap = new ArrayList<>(player.zone.getHumanoids());
+        }
+        if (!MapService.gI().isMapOffline(player.zone.map.mapId)) {
+            boolean isMonkey = player.effectSkill != null && player.effectSkill.isMonkey;
+            boolean isYardartMap = MapService.gI().isMapYardart(player.zone.map.mapId);
+            for (Player pl : playersMap) {
+                if (pl != null && !player.equals(pl) && canAttackPlayer(player, pl) && Util.getDistance(player, pl) <= rangeBom) {
+                    long targetDame = pl.isBoss ? (isMonkey ? dame / 3L : dame / 2L) : dame;
+                    pl.injured(player, targetDame, isYardartMap, false);
+                    PlayerService.gI().sendInfoHpMpMoney(pl);
+                    Service.gI().Send_Info_NV(pl);
+                }
+            }
+        }
+        if (player.playerSkill.skillSelect != null && player.playerSkill.skillSelect.template != null
+                && player.playerSkill.skillSelect.template.id == Skill.TU_SAT) {
+            affterUseSkill(player, Skill.TU_SAT);
+        }
+        if (!player.isBoss && !player.isPet) {
+            player.setDie();
+        }
+        if (player.effectSkill != null && player.effectSkill.tiLeHPHuytSao != 0) {
+            player.effectSkill.tiLeHPHuytSao = 0;
+            EffectSkillService.gI().removeHuytSao(player);
+        }
+    }
+
     private void useSkillBuffToPlayer(Player player, Player plTarget) {
         Message msg = null;
+        if (player == null || player.playerSkill == null || player.playerSkill.skillSelect == null
+                || player.playerSkill.skillSelect.template == null || player.zone == null) {
+            return;
+        }
         if (player.playerSkill.skillSelect.template.id == Skill.TRI_THUONG) {
             List<Player> players = new ArrayList<>();
             int percentTriThuong = SkillUtil.getPercentTriThuong(player.playerSkill.skillSelect.point);
@@ -797,8 +895,8 @@ public class SkillService {
                 players.add(plTarget);
                 List<Player> playersMap = player.zone.getNotBosses();
                 for (Player pl : playersMap) {
-                    if (!pl.equals(plTarget) && point > 1) {
-                        if (canHsPlayer(player, plTarget) && Util.getDistance(player, pl) <= 300) {
+                    if (pl != null && !pl.equals(plTarget) && point > 1) {
+                        if (canHsPlayer(player, pl) && Util.getDistance(player, pl) <= 300) {
                             players.add(pl);
                         }
                     }
@@ -905,7 +1003,10 @@ public class SkillService {
     }
 
     private void playerAttackPlayer(Player plAtt, Player plInjure, boolean miss) {
-        if (plInjure.effectSkill.anTroi) {
+        if (plAtt == null || plInjure == null || plAtt.nPoint == null || plInjure.nPoint == null) {
+            return;
+        }
+        if (plInjure.effectSkill != null && plInjure.effectSkill.anTroi) {
             plAtt.nPoint.isCrit100 = true;
         }
         long dameAttack = plAtt.nPoint.getDameAttack(false);
@@ -916,23 +1017,15 @@ public class SkillService {
             }
         }
         int dameHit = plInjure.injured(plAtt, miss ? 0 : dameAttack, false, false);
-        if (plAtt.playerSkill == null) {
+        if (plAtt.playerSkill == null || plAtt.playerSkill.skillSelect == null) {
             return;
         }
-        Skill skillSelect = plAtt.playerSkill.skillSelect;
+        if (plInjure instanceof Yardart && plInjure.nPoint.hp < dameHit) {
+            dameHit = Math.max(0, plInjure.nPoint.hp - 1);
+        }
         int damePST = plInjure.effectSkill != null && plInjure.effectSkill.isShielding && plInjure.idMark != null ? plInjure.idMark.getDamePST() : dameHit;
         phanSatThuong(plAtt, plInjure, miss ? 0 : damePST);
         hutHPMP(plAtt, dameHit, plInjure, null);
-        if (plInjure instanceof Yardart) {
-            if (plInjure.nPoint.hp < dameHit) {
-                dameHit = plInjure.nPoint.hp - 1;
-                if (dameHit == 0) {
-                    return;
-                }
-            } else if (plInjure.nPoint.hp <= plInjure.nPoint.hpMax / 10) {
-                return;
-            }
-        }
         Message msg = null;
         try {
             msg = new Message(-60);
@@ -1043,9 +1136,16 @@ public class SkillService {
     }
 
     public boolean canUseSkillWithMana(Player player) {
-        if (player.playerSkill.skillSelect != null) {
+        if (player != null && player.playerSkill != null && player.playerSkill.skillSelect != null && player.playerSkill.skillSelect.template != null) {
             if (player.playerSkill.skillSelect.template.id == Skill.KAIOKEN) {
-                long hpUse = player.nPoint.hpMax / 100 * 10;
+                long hpUse = (long) player.nPoint.hpMax * 10L / 100L;
+                if (player.setClothes != null) {
+                    if (player.setClothes.thanVuTruKaio == 4) {
+                        hpUse = (long) player.nPoint.hpMax * 5L / 100L;
+                    } else if (player.setClothes.thanVuTruKaio == 5) {
+                        hpUse = (long) player.nPoint.hpMax * 3L / 100L;
+                    }
+                }
                 if (player.isBoss && player instanceof Rival) {
                     hpUse = 0;
                 }
@@ -1074,6 +1174,9 @@ public class SkillService {
     }
 
     public boolean canUseSkillWithCooldown(Player player) {
+        if (player == null || player.playerSkill == null || player.playerSkill.skillSelect == null) {
+            return false;
+        }
         return Util.canDoWithTime(player.playerSkill.skillSelect.lastTimeUseThisSkill,
                 player.playerSkill.skillSelect.coolDown - 50);
     }
@@ -1263,8 +1366,11 @@ public class SkillService {
     }
 
     public void selectSkill(Player player, int skillId) {
+        if (player == null || player.playerSkill == null || player.playerSkill.skills == null) {
+            return;
+        }
         for (Skill skill : player.playerSkill.skills) {
-            if (skill.skillId != -1 && skill.template.id == skillId) {
+            if (skill != null && skill.skillId != -1 && skill.template != null && skill.template.id == skillId) {
                 player.playerSkill.skillSelect = skill;
                 break;
             }

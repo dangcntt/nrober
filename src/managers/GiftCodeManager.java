@@ -21,12 +21,32 @@ public class GiftCodeManager {
         return instance;
     }
 
+    private static String normalizeCode(String rawCode) {
+        if (rawCode == null) {
+            return "";
+        }
+        return rawCode.trim().toUpperCase();
+    }
+
+    private static boolean isUsedNormalized(Player player, String normalizedCode) {
+        if (player == null || player.giftCode == null || player.giftCode.rewards == null || normalizedCode.isEmpty()) {
+            return false;
+        }
+        for (String used : player.giftCode.rewards) {
+            if (normalizedCode.equals(normalizeCode(used))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public synchronized boolean containsCode(String code) {
-        if (code == null) {
+        String normalized = normalizeCode(code);
+        if (normalized.isEmpty()) {
             return false;
         }
         for (GiftCode giftCode : listGiftCode) {
-            if (giftCode != null && code.equals(giftCode.code)) {
+            if (giftCode != null && normalized.equals(normalizeCode(giftCode.code))) {
                 return true;
             }
         }
@@ -37,8 +57,12 @@ public class GiftCodeManager {
         if (player == null || code == null) {
             return null;
         }
+        String normalized = normalizeCode(code);
+        if (normalized.isEmpty()) {
+            return null;
+        }
         for (GiftCode giftCode : listGiftCode) {
-            if (giftCode != null && code.equals(giftCode.code)) {
+            if (giftCode != null && normalized.equals(normalizeCode(giftCode.code))) {
                 if (giftCode.timeCode()) {
                     Service.gI().sendThongBaoOK(player, "Code đã hết hạn");
                     return null;
@@ -46,7 +70,7 @@ public class GiftCodeManager {
                 if (giftCode.countLeft <= 0) {
                     Service.gI().sendThongBaoOK(player, "Giftcode đã hết");
                     return null;
-                } else if (giftCode.isUsedGiftCode(player)) {
+                } else if (giftCode.isUsedGiftCode(player) || isUsedNormalized(player, normalized)) {
                     Service.gI().sendThongBaoOK(player, "Tham lam!");
                     return null;
                 }
@@ -55,7 +79,7 @@ public class GiftCodeManager {
                     return null;
                 }
                 giftCode.countLeft -= 1;
-                player.giftCode.add(code);
+                player.giftCode.add(normalized);
                 updateGiftCode(giftCode);
                 return giftCode;
             }

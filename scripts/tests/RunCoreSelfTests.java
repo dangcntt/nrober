@@ -17,25 +17,44 @@ import java.io.DataOutputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
+import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import Bot.Bot;
+import Bot.NewBot;
+import com.google.gson.JsonParser;
+import data.ResultSetImpl;
+import managers.TopConDuongRanDoc;
+import map.ItemMap;
 import map.Zone;
+import map.service.MapService;
 import matches.ThachDau;
 import matches.dai_hoi_vo_thuat.DeathOrAliveArena;
 import matches.dai_hoi_vo_thuat.WorldMartialArtsTournament;
+import models.AntiLogin;
+import npc.MagicTree;
 import player.Inventory;
 import player.Pet;
 import player.Player;
+import player.PlayerEvent;
 import player.SetClothes;
 import player_badges.BadgesData;
+import player_badges.BagesTemplate;
 import player_system.Template;
 import server.DBConnecter;
 import server.Manager;
@@ -46,9 +65,22 @@ import services.PlayerQoLService;
 import services.Service;
 import services.SkillService;
 import services_func.LuckyRound;
+import shop.ItemShop;
+import shop.TabShop;
+import shop.TabShopDanhHieu;
+import shop.TabShopHangDoc;
+import shop.TabShopMuaAvatar;
+import shop.TabShopSanta;
+import shop.TabShopSoHuu;
+import shop.TabShopUron;
+import shop_ky_gui.ConsignShopService;
+import skill.PlayerSkill;
 import skill.Skill;
 import task.BadgesTask;
 import task.BadgesTaskService;
+import utils.Functions;
+import utils.TimeUtil;
+import utils.Util;
 
 /**
  * Zero-dependency offline self-test suite for NRO SRCGAME.
@@ -83,6 +115,9 @@ public final class RunCoreSelfTests {
         runSuite("12. Boss Overrides & WebAdmin Safety", RunCoreSelfTests::testBossOverridesAndWebAdminSafety);
         runSuite("13. Combine & BT4 Invariants", RunCoreSelfTests::testCombineAndBt4Invariants);
         runSuite("14. Auth Guards & VIP Wipe Regression", RunCoreSelfTests::testAuthGuardsAndVipWipeRegression);
+        runSuite("15. Wave 11 Map, Data, Bot & TopCDRD", RunCoreSelfTests::testWave11MapDataBotAndTopCDRD);
+        runSuite("16. Wave 12 Shop, Consign, AntiLogin & GiftCode", RunCoreSelfTests::testWave12ShopConsignAntiLoginGiftCode);
+        runSuite("17. Wave 12 Utils, Item, PlayerSkill, PlayerExtra & BadgesData", RunCoreSelfTests::testWave12UtilsItemSkillBadges);
 
         System.out.println("======================================================");
         System.out.printf("RESULT: PASS=%d FAIL=%d%n", passed, failed);
@@ -1641,5 +1676,693 @@ public final class RunCoreSelfTests {
                 "BaHatMit MENU_START_COMBINE handles NANG_CAP_BONG_TAI4");
         assertTrue(bhmMenuStart.contains("CombineService.NANG_CHI_SO_BONG_TAI4"),
                 "BaHatMit MENU_START_COMBINE handles NANG_CHI_SO_BONG_TAI4");
+    }
+
+    // =========================================================================
+    // 15. Wave 11 Map, Data, Bot & TopCDRD
+    // =========================================================================
+    private static ResultSet makeMockResultSet(String[] columns, Object[][] rows) {
+        final int[] cursor = {-1};
+        final boolean[] closed = {false};
+        ResultSetMetaData meta = (ResultSetMetaData) Proxy.newProxyInstance(
+                ResultSetMetaData.class.getClassLoader(),
+                new Class<?>[]{ResultSetMetaData.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "getColumnCount" -> columns.length;
+                    case "getTableName" -> "mock_tbl";
+                    case "getColumnName", "getColumnLabel" -> columns[((int) args[0]) - 1];
+                    default -> null;
+                });
+        return (ResultSet) Proxy.newProxyInstance(
+                ResultSet.class.getClassLoader(),
+                new Class<?>[]{ResultSet.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "getMetaData" -> meta;
+                    case "next" -> {
+                        cursor[0]++;
+                        yield cursor[0] < rows.length;
+                    }
+                    case "getObject" -> rows[cursor[0]][((int) args[0]) - 1];
+                    case "getStatement" -> null;
+                    case "close" -> {
+                        closed[0] = true;
+                        yield null;
+                    }
+                    case "isClosed" -> closed[0];
+                    default -> null;
+                });
+    }
+
+    private static void testWave11MapDataBotAndTopCDRD() throws Exception {
+        // --- MapService.isMapCold ---
+        assertTrue(MapService.gI().isMapCold(152), "MapService.isMapCold(152) is true");
+        assertTrue(MapService.gI().isMapCold(105), "MapService.isMapCold(105) is true");
+        assertTrue(MapService.gI().isMapCold(110), "MapService.isMapCold(110) is true");
+        assertFalse(MapService.gI().isMapCold(104), "MapService.isMapCold(104) is false");
+        assertFalse(MapService.gI().isMapCold(111), "MapService.isMapCold(111) is false");
+        assertFalse(MapService.gI().isMapCold((map.Map) null), "MapService.isMapCold((Map)null) is false");
+        map.Map coldMap = new map.Map(152, "Cold152", (byte) 0, (byte) 0, (byte) 0, (byte) 0,
+                ConstMap.MAP_NORMAL, new int[][]{{0}}, new int[0], 0, 10, new ArrayList<>());
+        assertTrue(MapService.gI().isMapCold(coldMap), "MapService.isMapCold(map152) is true");
+
+        // --- MapService.getZone termination & empty/full/0-maxPlayer safety ---
+        List<map.Map> addedMaps = new ArrayList<>();
+        try {
+            map.Map emptyZonesMap = new map.Map(22001, "EmptyZones", (byte) 0, (byte) 0, (byte) 0, (byte) 0,
+                    ConstMap.MAP_NORMAL, new int[][]{{0}}, new int[0], 0, 10, new ArrayList<>());
+            emptyZonesMap.zones.clear();
+
+            map.Map zeroMaxMap = new map.Map(22002, "ZeroMax", (byte) 0, (byte) 0, (byte) 0, (byte) 0,
+                    ConstMap.MAP_NORMAL, new int[][]{{0}}, new int[0], 0, 0, new ArrayList<>());
+            Zone zm0 = new Zone(zeroMaxMap, 0, 0);
+            Zone zm1 = new Zone(zeroMaxMap, 1, 0);
+            zm0.addPlayer(newOfflinePlayer(15001L));
+            zm0.addPlayer(newOfflinePlayer(15002L));
+            zm1.addPlayer(newOfflinePlayer(15003L));
+            zeroMaxMap.zones.add(zm0);
+            zeroMaxMap.zones.add(zm1);
+
+            map.Map allFullMap = new map.Map(22003, "AllFull", (byte) 0, (byte) 0, (byte) 0, (byte) 0,
+                    ConstMap.MAP_NORMAL, new int[][]{{0}}, new int[0], 0, 1, new ArrayList<>());
+            Zone af0 = new Zone(allFullMap, 0, 1);
+            Zone af1 = new Zone(allFullMap, 1, 1);
+            af0.addPlayer(newOfflinePlayer(15011L));
+            af0.addPlayer(newOfflinePlayer(15012L));
+            af1.addPlayer(newOfflinePlayer(15013L));
+            allFullMap.zones.add(af0);
+            allFullMap.zones.add(af1);
+
+            map.Map mixedMap = new map.Map(22004, "Mixed", (byte) 0, (byte) 0, (byte) 0, (byte) 0,
+                    ConstMap.MAP_NORMAL, new int[][]{{0}}, new int[0], 0, 2, new ArrayList<>());
+            Zone mxFull = new Zone(mixedMap, 0, 1);
+            mxFull.addPlayer(newOfflinePlayer(15021L));
+            Zone mxOpen = new Zone(mixedMap, 1, 2);
+            mixedMap.zones.add(null);
+            mixedMap.zones.add(mxFull);
+            mixedMap.zones.add(mxOpen);
+
+            addedMaps.add(emptyZonesMap);
+            addedMaps.add(zeroMaxMap);
+            addedMaps.add(allFullMap);
+            addedMaps.add(mixedMap);
+            Manager.MAPS.addAll(addedMaps);
+
+            assertEq(null, MapService.gI().getZone(22999), "getZone missing map returns null");
+            assertEq(null, MapService.gI().getZone(22001), "getZone empty zones returns null");
+            Zone gotZm = MapService.gI().getZone(22002);
+            assertTrue(gotZm == zm1, "getZone 0-maxPlayer terminates cleanly & returns least crowded zone");
+            Zone gotAf = MapService.gI().getZone(22003);
+            assertTrue(gotAf == af1, "getZone all-full terminates cleanly & returns least crowded zone");
+            Zone gotMx = MapService.gI().getZone(22004);
+            assertTrue(gotMx == mxOpen, "getZone skips null/full and returns open zone");
+        } finally {
+            Manager.MAPS.removeAll(addedMaps);
+        }
+
+        // --- ItemMap positive short ID wrapping [1..32766] & deep-clone copy-ctor ---
+        Zone itemZone = newOfflineZone(22005, 0, ConstMap.MAP_NORMAL);
+        Template.ItemTemplate itemTpl = new Template.ItemTemplate();
+        itemTpl.id = 457;
+        itemTpl.name = "ThoiVang";
+        itemTpl.type = 27;
+
+        ItemMap imNullZone = new ItemMap((Zone) null, itemTpl, 1, 10, 20, -1L);
+        assertEq(0, imNullZone.itemMapId, "ItemMap with null zone gets id 0");
+
+        itemZone.countItemAppeaerd = 0;
+        ItemMap im1 = new ItemMap(itemZone, itemTpl, 5, 100, 200, 123L);
+        ItemMap im2 = new ItemMap(itemZone, itemTpl, 5, 100, 200, 123L);
+        assertEq(1, im1.itemMapId, "ItemMap first id is 1");
+        assertEq(2, im2.itemMapId, "ItemMap second id is 2");
+
+        itemZone.countItemAppeaerd = 32765;
+        ItemMap imMax = new ItemMap(itemZone, itemTpl, 1, 0, 0, -1L);
+        assertEq(32766, imMax.itemMapId, "ItemMap reaches upper bound 32766");
+        ItemMap imWrap = new ItemMap(itemZone, itemTpl, 1, 0, 0, -1L);
+        assertEq(1, imWrap.itemMapId, "ItemMap wraps from 32766 to 1");
+
+        itemZone.countItemAppeaerd = -5;
+        ItemMap imNegWrap = new ItemMap(itemZone, itemTpl, 1, 0, 0, -1L);
+        assertEq(1, imNegWrap.itemMapId, "ItemMap wraps negative counter to 1");
+
+        itemZone.countItemAppeaerd = Integer.MAX_VALUE;
+        ItemMap imOverflowWrap = new ItemMap(itemZone, itemTpl, 1, 0, 0, -1L);
+        assertEq(1, imOverflowWrap.itemMapId, "ItemMap wraps Integer.MAX_VALUE to 1");
+
+        // Deep clone of options
+        Item.ItemOption srcOpt = new Item.ItemOption();
+        srcOpt.optionTemplate = new Template.ItemOptionTemplate();
+        srcOpt.optionTemplate.id = 50;
+        srcOpt.optionTemplate.name = "SD+#%";
+        srcOpt.param = 15;
+        im1.options.add(srcOpt);
+        ItemMap imCopy = new ItemMap(im1);
+        assertTrue(imCopy.itemMapId != im1.itemMapId && imCopy.itemMapId >= 1 && imCopy.itemMapId <= 32766,
+                "ItemMap copy-ctor assigns new valid positive short id");
+        assertEq(1, imCopy.options.size(), "ItemMap copy-ctor clones options list");
+        assertTrue(imCopy.options != im1.options, "ItemMap copy-ctor uses distinct options list instance");
+        assertTrue(imCopy.options.get(0) != im1.options.get(0), "ItemMap copy-ctor clones ItemOption instance");
+        imCopy.options.get(0).param = 99;
+        imCopy.options.add(new Item.ItemOption());
+        assertEq(1, im1.options.size(), "mutating copy options list does not mutate original");
+        assertEq(15, im1.options.get(0).param, "mutating copy option param does not mutate original");
+
+        // --- ResultSetImpl cursor semantics ---
+        ResultSetImpl rs = new ResultSetImpl(makeMockResultSet(
+                new String[]{"id", "flag", "numStr"},
+                new Object[][]{
+                    {10, Boolean.TRUE, "42"},
+                    {20, 1, null},
+                    {30, 0, "7"}
+                }));
+        assertEq(3, rs.getRows(), "ResultSetImpl getRows == 3");
+        assertTrue(rs.next(), "next() row 0");
+        assertEq(10, rs.getInt("id"), "row 0 id == 10");
+        assertTrue(rs.getBoolean("flag"), "row 0 boolean TRUE");
+        assertEq(42, rs.getInt("numStr"), "row 0 string -> int 42");
+        assertTrue(rs.gotoResult(2), "gotoResult(2) succeeds");
+        assertEq(30, rs.getInt("id"), "row 2 id == 30");
+        assertFalse(rs.getBoolean("flag"), "row 2 int 0 -> false");
+        assertTrue(rs.first(), "first() succeeds");
+        assertEq(10, rs.getInt("id"), "first() lands on row 0");
+        assertTrue(rs.gotoLast(), "gotoLast() succeeds");
+        assertEq(30, rs.getInt("id"), "gotoLast() lands on row 2");
+        assertTrue(rs.gotoFirst(), "gotoFirst() succeeds");
+        assertEq(10, rs.getInt("id"), "gotoFirst() lands on row 0");
+        assertTrue(rs.gotoResult(1), "gotoResult(1) succeeds");
+        assertEq(20, rs.getInt("id"), "row 1 id == 20");
+        assertTrue(rs.getBoolean("flag"), "row 1 int 1 -> true");
+        assertEq(0, rs.getInt("numStr"), "row 1 null -> 0");
+        rs.gotoBeforeFirst();
+        assertTrue(rs.next(), "after gotoBeforeFirst(), next() lands on row 0");
+        assertEq(10, rs.getInt("id"), "after gotoBeforeFirst(), id == 10");
+        boolean negThrew = false;
+        try {
+            rs.gotoResult(-1);
+        } catch (Exception e) {
+            negThrew = true;
+        }
+        assertTrue(negThrew, "gotoResult(-1) throws");
+        boolean oobThrew = false;
+        try {
+            rs.gotoResult(3);
+        } catch (Exception e) {
+            oobThrew = true;
+        }
+        assertTrue(oobThrew, "gotoResult(3) throws");
+        rs.dispose();
+        rs.dispose(); // double dispose must be safe
+        passed++; // reached past double dispose without exception
+        boolean afterDisposeThrew = false;
+        try {
+            rs.first();
+        } catch (Exception e) {
+            afterDisposeThrew = true;
+        }
+        assertTrue(afterDisposeThrew, "first() after dispose() throws");
+
+        ResultSetImpl emptyRs = new ResultSetImpl(makeMockResultSet(new String[]{"id"}, new Object[0][]));
+        assertEq(0, emptyRs.getRows(), "empty ResultSetImpl getRows == 0");
+        assertFalse(emptyRs.next(), "empty next() is false");
+        assertFalse(emptyRs.first(), "empty first() is false");
+        assertFalse(emptyRs.gotoLast(), "empty gotoLast() is false");
+        boolean emptyGotoFirstThrew = false;
+        try {
+            emptyRs.gotoFirst();
+        } catch (Exception e) {
+            emptyGotoFirstThrew = true;
+        }
+        assertTrue(emptyGotoFirstThrew, "empty gotoFirst() throws");
+        emptyRs.dispose();
+        emptyRs.dispose();
+        passed++; // empty double dispose safe
+
+        // --- Bot negative ID allocation ---
+        java.util.Set<Long> seenBotIds = new java.util.HashSet<>();
+        for (int i = 0; i < 20; i++) {
+            Bot b = new Bot((short) 0, (short) 0, (short) 0, 0, "TestBot_" + i, null, (short) 0);
+            assertTrue(b.id <= -1_500_000_000L && b.id >= -2_000_000_000L,
+                    "Bot id in [-2_000_000_000, -1_500_000_000]: " + b.id);
+            assertTrue(seenBotIds.add(b.id), "Bot id unique: " + b.id);
+        }
+        Field nextBotIdField = Bot.class.getDeclaredField("NEXT_BOT_ID");
+        nextBotIdField.setAccessible(true);
+        AtomicInteger nextBotAtomic = (AtomicInteger) nextBotIdField.get(null);
+        int savedBotSeq = nextBotAtomic.get();
+        try {
+            nextBotAtomic.set(-2_000_000_000);
+            Bot bAtMin = new Bot((short) 0, (short) 0, (short) 0, 0, "MinBot", null, (short) 0);
+            Bot bWrapped = new Bot((short) 0, (short) 0, (short) 0, 0, "WrapBot", null, (short) 0);
+            assertEq(-2_000_000_000L, bAtMin.id, "Bot allocates BOT_ID_MIN cleanly");
+            assertEq(-1_500_000_000L, bWrapped.id, "Bot wraps cleanly back to BOT_ID_START");
+        } finally {
+            nextBotAtomic.set(savedBotSeq);
+        }
+
+        // --- NewBot.getIndex() empty safe ---
+        NewBot nb = NewBot.gI();
+        int savedMaxPart = nb.MAXPART;
+        int[][] savedPartBot = NewBot.PARTBOT;
+        try {
+            nb.MAXPART = 0;
+            NewBot.PARTBOT = new int[0][4];
+            assertEq(-1, nb.getIndex(0), "NewBot.getIndex(0) empty returns -1");
+            assertEq(-1, nb.getIndex(1), "NewBot.getIndex(1) empty returns -1");
+            assertEq(-1, nb.getIndex(2), "NewBot.getIndex(2) empty returns -1");
+
+            NewBot.PARTBOT = new int[][]{{10, 11, 12, 0}, {20, 21, 22, 1}};
+            nb.MAXPART = 2;
+            assertEq(0, nb.getIndex(0), "NewBot.getIndex(0) matches gender 0 entry");
+            assertEq(1, nb.getIndex(1), "NewBot.getIndex(1) matches gender 1 entry");
+            int fallbackIdx = nb.getIndex(2);
+            assertTrue(fallbackIdx >= 0 && fallbackIdx < 2, "NewBot.getIndex(2) falls back to valid index");
+        } finally {
+            nb.MAXPART = savedMaxPart;
+            NewBot.PARTBOT = savedPartBot;
+        }
+
+        // --- Map shared scheduler (no per-instance pool leak) ---
+        Field schedField = map.Map.class.getDeclaredField("SHARED_SCHEDULER");
+        schedField.setAccessible(true);
+        assertTrue(Modifier.isStatic(schedField.getModifiers()), "Map.SHARED_SCHEDULER is static");
+        assertTrue(Modifier.isFinal(schedField.getModifiers()), "Map.SHARED_SCHEDULER is final");
+        ScheduledExecutorService sched = (ScheduledExecutorService) schedField.get(null);
+        assertTrue(sched != null && !sched.isShutdown(), "Map.SHARED_SCHEDULER non-null and active");
+        for (Field f : map.Map.class.getDeclaredFields()) {
+            if (!Modifier.isStatic(f.getModifiers())) {
+                assertFalse(ScheduledExecutorService.class.isAssignableFrom(f.getType())
+                        || java.util.concurrent.ExecutorService.class.isAssignableFrom(f.getType()),
+                        "Map has no per-instance ExecutorService field: " + f.getName());
+            }
+        }
+
+        // --- TopConDuongRanDoc fields & private helpers via reflection ---
+        TopConDuongRanDoc top = TopConDuongRanDoc.getInstance();
+        assertTrue(top != null && top == TopConDuongRanDoc.getInstance(), "TopConDuongRanDoc singleton stable");
+        Field topListField = TopConDuongRanDoc.class.getDeclaredField("list");
+        assertEq(List.class, topListField.getType(), "TopConDuongRanDoc.list is List");
+        assertTrue(top.getList() != null, "TopConDuongRanDoc.getList() non-null");
+        assertEq(String.class, Player.class.getField("nameClan").getType(), "Player.nameClan is String");
+        assertEq(int.class, Player.class.getField("levelCDRDDone").getType(), "Player.levelCDRDDone is int");
+        assertEq(long.class, Player.class.getField("timeCDRDDone").getType(), "Player.timeCDRDDone is long");
+        assertEq(long.class, Player.class.getField("lastTimeUpdateTopCDRD").getType(), "Player.lastTimeUpdateTopCDRD is long");
+
+        Method mExtractPoint = TopConDuongRanDoc.class.getDeclaredMethod("extractDataPoint", String.class, Player.class);
+        Method mExtractBody = TopConDuongRanDoc.class.getDeclaredMethod("extractItemsBody", String.class, Player.class);
+        Method mCreateItem = TopConDuongRanDoc.class.getDeclaredMethod("createItemFromDataObject", Object.class);
+        assertTrue(mCreateItem != null, "TopConDuongRanDoc.createItemFromDataObject exists");
+        mExtractPoint.setAccessible(true);
+        mExtractBody.setAccessible(true);
+        Player topPl = newOfflinePlayer(15099L);
+        topPl.nPoint = new player.NPoint(topPl);
+        mExtractPoint.invoke(top, "[0,0,0,0,0,0,0,0,0,0,0,9876543210]", topPl);
+        assertEq(9876543210L, topPl.nPoint.power, "TopConDuongRanDoc.extractDataPoint parses index 11 power");
+        mExtractBody.invoke(top, "[]", topPl);
+        mExtractBody.invoke(top, "not-json", topPl);
+        passed++; // extractItemsBody handled [] and invalid JSON without exception
+    }
+
+    // =========================================================================
+    // 16. Wave 12 Shop, Consign, AntiLogin & GiftCode
+    // =========================================================================
+    private static void testWave12ShopConsignAntiLoginGiftCode() throws Exception {
+        // --- ItemShop.getLevelSkill() ---
+        ItemShop is = new ItemShop();
+        assertEq((byte) 0, is.getLevelSkill(), "ItemShop.getLevelSkill() null temp -> 0");
+
+        Template.ItemTemplate skillTpl = new Template.ItemTemplate();
+        skillTpl.name = null;
+        is.temp = skillTpl;
+        assertEq((byte) 0, is.getLevelSkill(), "ItemShop.getLevelSkill() null name -> 0");
+
+        skillTpl.name = "Lv 1";
+        assertEq((byte) 1, is.getLevelSkill(), "ItemShop.getLevelSkill('Lv 1') -> 1");
+        skillTpl.name = "Lv 10";
+        assertEq((byte) 10, is.getLevelSkill(), "ItemShop.getLevelSkill('Lv 10') -> 10");
+        skillTpl.name = "   Lv 7   ";
+        assertEq((byte) 7, is.getLevelSkill(), "ItemShop.getLevelSkill('   Lv 7   ') -> 7");
+        skillTpl.name = "Kamejoko 200";
+        assertEq((byte) 127, is.getLevelSkill(), "ItemShop.getLevelSkill('Kamejoko 200') clamped to 127");
+        skillTpl.name = "NoDigits";
+        assertEq((byte) 0, is.getLevelSkill(), "ItemShop.getLevelSkill('NoDigits') -> 0");
+        skillTpl.name = "";
+        assertEq((byte) 0, is.getLevelSkill(), "ItemShop.getLevelSkill('') -> 0");
+
+        // --- ItemShop copy-ctor deep clone ---
+        ItemShop origShopItem = new ItemShop();
+        origShopItem.id = 1;
+        origShopItem.temp = new Template.ItemTemplate();
+        origShopItem.temp.id = 9001;
+        origShopItem.temp.gender = 3;
+        Item.ItemOption opt220 = new Item.ItemOption();
+        opt220.optionTemplate = new Template.ItemOptionTemplate();
+        opt220.optionTemplate.id = 220;
+        opt220.optionTemplate.name = "Progress #%";
+        opt220.param = 11;
+        origShopItem.options.add(opt220);
+
+        ItemShop copiedShopItem = new ItemShop(origShopItem);
+        copiedShopItem.options.get(0).param = 77;
+        copiedShopItem.options.add(new Item.ItemOption());
+        assertEq(1, origShopItem.options.size(), "ItemShop copy-ctor keeps original options size");
+        assertEq(11, origShopItem.options.get(0).param, "ItemShop copy-ctor keeps original option param");
+
+        // --- TabShopDanhHieu & TabShopSoHuu do NOT mutate shared template options ---
+        List<Template.ItemOptionTemplate> savedOptTemplates = new ArrayList<>(Manager.ITEM_OPTION_TEMPLATES);
+        List<BagesTemplate> savedBadgesTemplates = new ArrayList<>(Manager.BAGES_TEMPLATES);
+        try {
+            while (Manager.ITEM_OPTION_TEMPLATES.size() <= 220) {
+                Template.ItemOptionTemplate dummy = new Template.ItemOptionTemplate();
+                dummy.id = Manager.ITEM_OPTION_TEMPLATES.size();
+                dummy.name = "Opt#" + dummy.id;
+                Manager.ITEM_OPTION_TEMPLATES.add(dummy);
+            }
+            BagesTemplate bt = new BagesTemplate();
+            bt.id = 1;
+            bt.idEffect = 777;
+            bt.idItem = 9001;
+            Manager.BAGES_TEMPLATES.add(bt);
+
+            // TabShopDanhHieu (unowned badge)
+            TabShop baseTabUnowned = new TabShop();
+            baseTabUnowned.id = 1;
+            baseTabUnowned.name = "DanhHieu";
+            baseTabUnowned.itemShops.add(origShopItem);
+
+            Player pUnowned = newOfflinePlayer(16001L);
+            pUnowned.gender = 0;
+            pUnowned.dataBadges = new ArrayList<>();
+            pUnowned.dataTaskBadges = new ArrayList<>();
+            BadgesTask btTask = new BadgesTask();
+            btTask.idBadgesReward = 777;
+            btTask.count = 50;
+            btTask.countMax = 100;
+            pUnowned.dataTaskBadges.add(btTask);
+
+            TabShopDanhHieu dhTab = new TabShopDanhHieu(baseTabUnowned, pUnowned);
+            assertEq(1, dhTab.itemShops.size(), "TabShopDanhHieu includes unowned badge");
+            assertEq(50, dhTab.itemShops.get(0).options.get(0).param, "TabShopDanhHieu clone has player percent 50");
+            assertEq(11, origShopItem.options.get(0).param, "TabShopDanhHieu did NOT mutate template option 220");
+            assertEq(1, origShopItem.options.size(), "TabShopDanhHieu did NOT mutate template options size");
+
+            // TabShopSoHuu (owned badge)
+            ItemShop ownedTemplate = new ItemShop();
+            ownedTemplate.id = 2;
+            ownedTemplate.temp = new Template.ItemTemplate();
+            ownedTemplate.temp.id = 9001;
+            ownedTemplate.temp.gender = 3;
+            Item.ItemOption opt93 = new Item.ItemOption();
+            opt93.optionTemplate = Manager.ITEM_OPTION_TEMPLATES.get(93);
+            opt93.param = 99;
+            ownedTemplate.options.add(opt93);
+
+            TabShop baseTabOwned = new TabShop();
+            baseTabOwned.id = 2;
+            baseTabOwned.name = "SoHuu";
+            baseTabOwned.itemShops.add(ownedTemplate);
+
+            Player pOwned = newOfflinePlayer(16002L);
+            pOwned.gender = 0;
+            pOwned.dataBadges = new ArrayList<>();
+            pOwned.dataBadges.add(new BadgesData(777, System.currentTimeMillis() + 5L * 86_400_000L + 3_600_000L, true));
+
+            TabShopSoHuu shTab = new TabShopSoHuu(baseTabOwned, pOwned);
+            assertEq(1, shTab.itemShops.size(), "TabShopSoHuu includes owned badge");
+            assertEq(5, shTab.itemShops.get(0).options.get(0).param, "TabShopSoHuu clone has player remaining days 5");
+            assertEq(99, ownedTemplate.options.get(0).param, "TabShopSoHuu did NOT mutate template option 93");
+        } finally {
+            Manager.ITEM_OPTION_TEMPLATES.clear();
+            Manager.ITEM_OPTION_TEMPLATES.addAll(savedOptTemplates);
+            Manager.BAGES_TEMPLATES.clear();
+            Manager.BAGES_TEMPLATES.addAll(savedBadgesTemplates);
+        }
+
+        // --- models.AntiLogin ---
+        AntiLogin al = new AntiLogin();
+        assertTrue(al.canLogin(), "models.AntiLogin initially allows login");
+        for (int i = 0; i < 14; i++) {
+            al.wrong();
+            assertTrue(al.canLogin(), "models.AntiLogin allows attempt after wrong=" + (i + 1));
+        }
+        al.wrong(); // 15 == MAX_WRONG
+        assertEq((byte) 15, al.wrongLogin, "models.AntiLogin wrongLogin == 15");
+        assertFalse(al.canLogin(), "models.AntiLogin blocks login after MAX_WRONG within cooldown");
+        for (int i = 0; i < 140; i++) {
+            al.wrong();
+        }
+        assertEq(Byte.MAX_VALUE, al.wrongLogin, "models.AntiLogin caps wrongLogin at Byte.MAX_VALUE");
+        assertFalse(al.canLogin(), "models.AntiLogin still blocks after capped wrong attempts");
+        Field lastTimeField = AntiLogin.class.getDeclaredField("lastTimeLogin");
+        lastTimeField.setAccessible(true);
+        lastTimeField.setLong(al, System.currentTimeMillis() - 900_001L);
+        assertTrue(al.canLogin(), "models.AntiLogin resets and allows login after cooldown elapsed");
+        assertEq((byte) 0, al.wrongLogin, "models.AntiLogin wrongLogin reset to 0 after cooldown");
+        al.wrong();
+        al.reset();
+        assertEq((byte) 0, al.wrongLogin, "models.AntiLogin manual reset clears wrongLogin");
+
+        // --- player_system.AntiLogin ---
+        player_system.AntiLogin psAl = new player_system.AntiLogin();
+        assertTrue(psAl.canLogin(), "player_system.AntiLogin initially allows login");
+        for (int i = 0; i < 4; i++) {
+            psAl.wrong();
+            assertTrue(psAl.canLogin(), "player_system.AntiLogin allows wrong=" + (i + 1));
+        }
+        psAl.wrong();
+        assertFalse(psAl.canLogin(), "player_system.AntiLogin blocks after 5 wrong attempts");
+        Field psLastField = player_system.AntiLogin.class.getDeclaredField("lastTimeLogin");
+        psLastField.setAccessible(true);
+        psLastField.setLong(psAl, System.currentTimeMillis() - 60_001L);
+        assertTrue(psAl.canLogin(), "player_system.AntiLogin resets after cooldown elapsed");
+        assertEq((byte) 0, psAl.wrongLogin, "player_system.AntiLogin wrongLogin reset to 0");
+
+        // --- GiftCode (player_system.GiftCode & models.GiftCode) ---
+        long nowMs = System.currentTimeMillis();
+        player_system.GiftCode gcPs = new player_system.GiftCode();
+        gcPs.datecreate = new Timestamp(nowMs - 120_000L);
+        gcPs.dateexpired = null;
+        assertFalse(gcPs.timeCode(), "player_system.GiftCode dateexpired==null -> false (no NPE)");
+        gcPs.dateexpired = new Timestamp(nowMs - 60_000L);
+        assertTrue(gcPs.timeCode(), "player_system.GiftCode expired -> true");
+        gcPs.dateexpired = new Timestamp(nowMs + 60_000L);
+        assertFalse(gcPs.timeCode(), "player_system.GiftCode future -> false");
+
+        models.GiftCode gcMod = new models.GiftCode();
+        gcMod.datecreate = new Timestamp(nowMs - 120_000L);
+        gcMod.dateexpired = null;
+        assertFalse(gcMod.timeCode(), "models.GiftCode dateexpired==null -> false (no NPE)");
+        gcMod.dateexpired = new Timestamp(nowMs - 60_000L);
+        assertTrue(gcMod.timeCode(), "models.GiftCode expired -> true");
+        gcMod.dateexpired = new Timestamp(nowMs + 60_000L);
+        assertFalse(gcMod.timeCode(), "models.GiftCode future -> false");
+
+        // --- ConsignShopService.nextId() lowest-unused allocator in [1..32767] & saturation ---
+        ConsignShopService consign = ConsignShopService.gI();
+        Method nextIdMethod = ConsignShopService.class.getDeclaredMethod("nextId");
+        nextIdMethod.setAccessible(true);
+        List<shop_ky_gui.ConsignItem> consignList = shop_ky_gui.ConsignShopManager.gI().listItem;
+        List<shop_ky_gui.ConsignItem> savedConsign = new ArrayList<>(consignList);
+        try {
+            consignList.clear();
+            assertEq(1, (int) nextIdMethod.invoke(consign), "ConsignShopService.nextId() empty -> 1");
+            consignList.add(new shop_ky_gui.ConsignItem(1, (short) 457, 1, (byte) 0, 10, -1, 1, (byte) 0, new ArrayList<>(), false));
+            consignList.add(new shop_ky_gui.ConsignItem(2, (short) 457, 1, (byte) 0, 10, -1, 1, (byte) 0, new ArrayList<>(), false));
+            consignList.add(new shop_ky_gui.ConsignItem(4, (short) 457, 1, (byte) 0, 10, -1, 1, (byte) 0, new ArrayList<>(), false));
+            assertEq(3, (int) nextIdMethod.invoke(consign), "ConsignShopService.nextId() reuses gap -> 3");
+            consignList.add(new shop_ky_gui.ConsignItem(3, (short) 457, 1, (byte) 0, 10, -1, 1, (byte) 0, new ArrayList<>(), false));
+            assertEq(5, (int) nextIdMethod.invoke(consign), "ConsignShopService.nextId() contiguous -> 5");
+            consignList.clear();
+            for (int cid = 1; cid <= Short.MAX_VALUE; cid++) {
+                consignList.add(new shop_ky_gui.ConsignItem(cid, (short) 457, 1, (byte) 0, 10, -1, 1, (byte) 0, new ArrayList<>(), false));
+            }
+            assertEq(-1, (int) nextIdMethod.invoke(consign), "ConsignShopService.nextId() saturated [1..32767] -> -1");
+        } finally {
+            consignList.clear();
+            consignList.addAll(savedConsign);
+        }
+
+        // --- TabShopHangDoc / TabShopSanta / TabShopUron / TabShopMuaAvatar idDauCanBuy ---
+        TabShop emptyShopTab = new TabShop();
+        Player shopPlayer = newOfflinePlayer(16010L);
+        shopPlayer.inventory.itemsBag = new ArrayList<>();
+        shopPlayer.inventory.itemsBox = new ArrayList<>();
+        shopPlayer.magicTree = null;
+
+        TabShopHangDoc tHd = new TabShopHangDoc(emptyShopTab, shopPlayer);
+        TabShopSanta tSa = new TabShopSanta(emptyShopTab, shopPlayer);
+        TabShopUron tUr = new TabShopUron(emptyShopTab, shopPlayer);
+        TabShopMuaAvatar tAv = new TabShopMuaAvatar(emptyShopTab, shopPlayer);
+
+        assertEq(293, tHd.idDauCanBuy(null), "TabShopHangDoc.idDauCanBuy(null) -> 293");
+        assertEq(293, tSa.idDauCanBuy(null), "TabShopSanta.idDauCanBuy(null) -> 293");
+        assertEq(293, tUr.idDauCanBuy(null), "TabShopUron.idDauCanBuy(null) -> 293");
+        assertEq(293, tAv.idDauCanBuy(null), "TabShopMuaAvatar.idDauCanBuy(null) -> 293");
+
+        assertEq(293, tHd.idDauCanBuy(shopPlayer), "TabShopHangDoc null magicTree -> 293");
+        assertEq(293, tSa.idDauCanBuy(shopPlayer), "TabShopSanta null magicTree -> 293");
+        assertEq(293, tUr.idDauCanBuy(shopPlayer), "TabShopUron null magicTree -> 293");
+        assertEq(293, tAv.idDauCanBuy(shopPlayer), "TabShopMuaAvatar null magicTree -> 293");
+
+        int[][] levelExpected = {{-5, 294}, {0, 294}, {1, 294}, {9, 598}, {10, 598}, {99, 598}};
+        for (int[] pair : levelExpected) {
+            shopPlayer.magicTree = new MagicTree(shopPlayer, (byte) pair[0], (byte) 0, nowMs, false, nowMs);
+            assertEq(pair[1], tHd.idDauCanBuy(shopPlayer), "TabShopHangDoc level=" + pair[0]);
+            assertEq(pair[1], tSa.idDauCanBuy(shopPlayer), "TabShopSanta level=" + pair[0]);
+            assertEq(pair[1], tUr.idDauCanBuy(shopPlayer), "TabShopUron level=" + pair[0]);
+            assertEq(pair[1], tAv.idDauCanBuy(shopPlayer), "TabShopMuaAvatar level=" + pair[0]);
+        }
+    }
+
+    // =========================================================================
+    // 17. Wave 12 Utils, Item, PlayerSkill, PlayerExtra & BadgesData
+    // =========================================================================
+    private static void testWave12UtilsItemSkillBadges() throws Exception {
+        // --- Util.formatNumber & Util.dvp ---
+        long[] fmtNums = {0L, 999L, 1000L, 1234567L, -1L, -1000L, -1234567L, Long.MIN_VALUE, Long.MAX_VALUE};
+        String[] fmtExp = {
+            "0", "999", "1.000", "1.234.567",
+            "-1", "-1.000", "-1.234.567",
+            "-9.223.372.036.854.775.808", "9.223.372.036.854.775.807"
+        };
+        for (int i = 0; i < fmtNums.length; i++) {
+            String f = Util.formatNumber(fmtNums[i]);
+            String d = Util.dvp(fmtNums[i]);
+            assertEq(fmtExp[i], f, "Util.formatNumber(" + fmtNums[i] + ")");
+            assertEq(fmtExp[i], d, "Util.dvp(" + fmtNums[i] + ")");
+            assertFalse(f.isEmpty(), "Util.formatNumber(" + fmtNums[i] + ") never empty");
+            assertFalse(d.isEmpty(), "Util.dvp(" + fmtNums[i] + ") never empty");
+        }
+
+        // --- Util.randomBossId, Util.nextInt(int[]), Util.isTrue overflow safety ---
+        for (int i = 0; i < 100; i++) {
+            int bid = Util.randomBossId();
+            assertTrue(bid < 0, "Util.randomBossId() < 0 sample " + i + " -> " + bid);
+        }
+        assertEq(-1, Util.nextInt(new int[0]), "Util.nextInt(empty) == -1");
+        assertEq(-1, Util.nextInt((int[]) null), "Util.nextInt(null) == -1");
+        for (int i = 0; i < 200; i++) {
+            int pick = Util.nextInt(new int[]{10, 20});
+            assertTrue(pick >= 0 && pick <= 1, "Util.nextInt({10,20}) in [0,1]: " + pick);
+        }
+        assertFalse(Util.isTrue(0L, 100L, 10), "Util.isTrue zero ratio -> false");
+        assertFalse(Util.isTrue(10L, 0L, 10), "Util.isTrue zero total -> false");
+        assertFalse(Util.isTrue(10L, 100L, 0), "Util.isTrue zero accuracy -> false");
+        assertFalse(Util.isTrue(-5L, 100L, 10), "Util.isTrue negative ratio -> false");
+        for (int i = 0; i < 50; i++) {
+            boolean res = Util.isTrue(1L, Long.MAX_VALUE, 100);
+            assertTrue(res || !res, "Util.isTrue huge long no overflow/exception #" + i);
+        }
+
+        // --- Functions.generateRandomCharacters & profanity regex ---
+        String rand200 = Functions.generateRandomCharacters(200);
+        assertTrue(rand200.matches("^[0-9A-Z]{200}$"),
+                "Functions.generateRandomCharacters(200) strictly matches ^[0-9A-Z]{200}$");
+        assertEq("", Functions.generateRandomCharacters(0), "Functions.generateRandomCharacters(0) is empty");
+        assertEq("", Functions.generateRandomCharacters(-5), "Functions.generateRandomCharacters(-5) is empty");
+
+        Player spamPl = newOfflinePlayer(17001L);
+        spamPl.name = "NormalPlayer";
+        assertFalse(Functions.isSpam(spamPl, "googlecom"), "profanity regex does NOT match 'googlecom'");
+        assertFalse(Functions.isSpam(spamPl, "axcom"), "escaped-dot regex does NOT match 'axcom' (wildcard regression)");
+        assertTrue(Functions.isSpam(spamPl, "google.com"), "anti-ad TLD filter intentionally blocks 'google.com'");
+        assertFalse(Functions.isSpam(spamPl, "dragonball"), "profanity regex does NOT match 'dragonball'");
+
+        // --- TimeUtil.getTimeBeforeCurrent with 30 days in long (no int overflow) ---
+        String before30 = TimeUtil.getTimeBeforeCurrent(30L * 24 * 60 * 60 * 1000, "yyyy-MM-dd");
+        assertTrue(before30.matches("^\\d{4}-\\d{2}-\\d{2}$"),
+                "TimeUtil.getTimeBeforeCurrent 30d format yyyy-MM-dd: " + before30);
+        LocalDate parsedBefore = LocalDate.parse(before30);
+        LocalDate todayVn = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        long dayDelta = java.time.temporal.ChronoUnit.DAYS.between(parsedBefore, todayVn);
+        assertTrue(dayDelta >= 29 && dayDelta <= 31,
+                "TimeUtil.getTimeBeforeCurrent 30d delta in [29,31]: " + dayDelta);
+
+        // --- PlayerSkill.getSkillbyId & getIndexSkillSelect ---
+        Player skPl = newOfflinePlayer(17002L);
+        PlayerSkill ps = new PlayerSkill(skPl);
+        ps.skills = null;
+        assertEq(null, ps.getSkillbyId(1), "PlayerSkill.getSkillbyId with null skills -> null");
+        ps.skills = new ArrayList<>();
+        ps.skills.add(null);
+        Skill emptySkill = new Skill();
+        emptySkill.template = null;
+        ps.skills.add(emptySkill);
+        Skill validSkill = new Skill();
+        validSkill.template = new Template.SkillTemplate();
+        validSkill.template.id = Skill.DRAGON;
+        ps.skills.add(validSkill);
+        assertTrue(ps.getSkillbyId(Skill.DRAGON) == validSkill, "PlayerSkill.getSkillbyId skips null/null-template");
+        assertEq(null, ps.getSkillbyId(99), "PlayerSkill.getSkillbyId missing id -> null");
+
+        ps.skillSelect = null;
+        assertEq((byte) 0, ps.getIndexSkillSelect(), "PlayerSkill.getIndexSkillSelect null skillSelect -> 0");
+        ps.skillSelect = emptySkill;
+        assertEq((byte) 0, ps.getIndexSkillSelect(), "PlayerSkill.getIndexSkillSelect null template -> 0");
+        ps.skillSelect = validSkill;
+        assertEq((byte) 1, ps.getIndexSkillSelect(), "PlayerSkill.getIndexSkillSelect DRAGON -> 1");
+        validSkill.template.id = Skill.KAMEJOKO;
+        assertEq((byte) 2, ps.getIndexSkillSelect(), "PlayerSkill.getIndexSkillSelect KAMEJOKO -> 2");
+        validSkill.template.id = Skill.SUPER_KAME;
+        assertEq((byte) 4, ps.getIndexSkillSelect(), "PlayerSkill.getIndexSkillSelect SUPER_KAME -> 4");
+        validSkill.template.id = Skill.DE_TRUNG;
+        assertEq((byte) 3, ps.getIndexSkillSelect(), "PlayerSkill.getIndexSkillSelect default -> 3");
+
+        // --- Item.getOptionDaPhaLe, isHaveOption, isDoKyGui ---
+        Item emptyItem = new Item();
+        emptyItem.template = null;
+        emptyItem.itemOptions = new ArrayList<>();
+        assertEq(null, emptyItem.getOptionDaPhaLe(), "Item.getOptionDaPhaLe null template & empty opts -> null");
+        assertFalse(emptyItem.isDoKyGui(), "Item.isDoKyGui null template -> false");
+
+        Item nonDpl = new Item();
+        nonDpl.template = new Template.ItemTemplate();
+        nonDpl.template.id = 999;
+        nonDpl.template.type = 0;
+        nonDpl.itemOptions = new ArrayList<>();
+        assertEq(null, nonDpl.getOptionDaPhaLe(), "Item.getOptionDaPhaLe non-daphale empty opts -> null");
+        nonDpl.itemOptions = null;
+        assertEq(null, nonDpl.getOptionDaPhaLe(), "Item.getOptionDaPhaLe non-daphale null opts -> null");
+        assertFalse(nonDpl.isHaveOption(86), "Item.isHaveOption null opts -> false");
+        assertFalse(nonDpl.isDoKyGui(), "Item.isDoKyGui null opts -> false");
+
+        nonDpl.itemOptions = new ArrayList<>();
+        nonDpl.itemOptions.add(null);
+        Item.ItemOption nullTplOpt = new Item.ItemOption();
+        nullTplOpt.optionTemplate = null;
+        nonDpl.itemOptions.add(nullTplOpt);
+        assertFalse(nonDpl.isHaveOption(86), "Item.isHaveOption skips null/null-template options");
+        assertFalse(nonDpl.isDoKyGui(), "Item.isDoKyGui skips null/null-template options");
+
+        Item kyGuiItem = makeItemWithId(999, 86, 0);
+        assertTrue(kyGuiItem.isHaveOption(86), "Item.isHaveOption finds option 86");
+        assertTrue(kyGuiItem.isDoKyGui(), "Item.isDoKyGui true with option 86");
+
+        // --- BadgesData constructor (dataBadges == null) & JSON toString() ---
+        Player badgePl = newOfflinePlayer(17003L);
+        badgePl.dataBadges = null;
+        BadgesData bd1 = new BadgesData(badgePl, 301, 7);
+        assertTrue(badgePl.dataBadges != null && badgePl.dataBadges.size() == 1,
+                "BadgesData ctor initializes null player.dataBadges");
+        assertTrue(bd1.isUse, "BadgesData ctor marks new badge isUse=true");
+        assertEq(301, bd1.idBadGes, "BadgesData idBadGes == 301");
+        BadgesData bd2 = new BadgesData(badgePl, 302, 3);
+        assertFalse(bd1.isUse, "BadgesData ctor clears previous badge isUse");
+        assertTrue(bd2.isUse, "BadgesData ctor marks latest badge isUse=true");
+        JsonObject bdJson = new JsonParser().parse(bd2.toString()).getAsJsonObject();
+        assertEq(302, bdJson.get("idBadGes").getAsInt(), "BadgesData.toString() JSON idBadGes == 302");
+        assertEq(bd2.timeofUseBadges, bdJson.get("timeofUseBadges").getAsLong(), "BadgesData.toString() JSON timeofUseBadges");
+        assertTrue(bdJson.get("isUse").getAsBoolean(), "BadgesData.toString() JSON isUse == true");
+
+        // --- PlayerEvent.subEventPoint ---
+        PlayerEvent pe = new PlayerEvent(badgePl);
+        pe.setEventPoint(100);
+        pe.subEventPoint(0);
+        assertEq(100, pe.getEventPoint(), "PlayerEvent.subEventPoint(0) rejected");
+        pe.subEventPoint(-50);
+        assertEq(100, pe.getEventPoint(), "PlayerEvent.subEventPoint(-50) rejected");
+        pe.subEventPoint(40);
+        assertEq(60, pe.getEventPoint(), "PlayerEvent.subEventPoint(40) subtracts to 60");
+        pe.subEventPoint(999);
+        assertEq(0, pe.getEventPoint(), "PlayerEvent.subEventPoint(999) floors at 0");
     }
 }

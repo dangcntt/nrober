@@ -174,6 +174,15 @@ public class Session implements ISession {
 
     @Override
     public void disconnect() {
+        this.closeAndDispose();
+    }
+
+    @Override
+    public void dispose() {
+        this.closeAndDispose();
+    }
+
+    private void closeAndDispose() {
         if (!this.disposed.compareAndSet(false, true)) {
             return;
         }
@@ -190,21 +199,13 @@ public class Session implements ISession {
             this.collector.close();
         }
 
-        try {
-            this.socket.close();
-        } catch (IOException ignored) {
+        if (this.socket != null) {
+            try {
+                this.socket.close();
+            } catch (IOException ignored) {
+            }
         }
 
-        this.disposeInternal();
-    }
-
-    @Override
-    public void dispose() {
-        if (!this.disposed.compareAndSet(false, true)) {
-            return;
-        }
-        this.connected = false;
-        this.sentKey = false;
         this.disposeInternal();
     }
 

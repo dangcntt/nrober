@@ -10,10 +10,10 @@ import interfaces.ISession;
 
 public class QueueHandler implements Runnable {
 
-    private ISession session;
-    private BlockingDeque<Message> messages;
+    private volatile ISession session;
+    private volatile BlockingDeque<Message> messages;
     @Setter
-    private IMessageHandler messageHandler;
+    private volatile IMessageHandler messageHandler;
 
     public QueueHandler(@NonNull ISession session) {
         try {
@@ -26,37 +26,57 @@ public class QueueHandler implements Runnable {
     @Override
     public void run() {
         try {
-            while (session.isConnected()) {
-                while (!messages.isEmpty()) {
-                    Message message = messages.poll(5, TimeUnit.SECONDS);
+            while (true) {
+                ISession s = this.session;
+                BlockingDeque<Message> q = this.messages;
+                if (s == null || q == null || !s.isConnected()) {
+                    break;
+                }
+                while (!q.isEmpty()) {
+                    Message message = q.poll(5, TimeUnit.SECONDS);
                     if (message != null) {
-                        this.messageHandler.onMessage(this.session, message);
-                        message.cleanup();
+                        try {
+                            IMessageHandler handler = this.messageHandler;
+                            ISession currentSession = this.session;
+                            if (handler != null && currentSession != null) {
+                                handler.onMessage(currentSession, message);
+                            }
+                        } catch (Exception ignored) {
+                        } finally {
+                            message.cleanup();
+                        }
                     }
                 }
                 TimeUnit.MILLISECONDS.sleep(33);
             }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         } catch (Exception ignored) {
         }
     }
 
     public void addMessage(Message msg) {
         try {
-            if (session.isConnected() && messages.size() < 500) {
-                messages.add(msg);
+            ISession s = this.session;
+            BlockingDeque<Message> q = this.messages;
+            if (s != null && q != null && msg != null && s.isConnected() && q.size() < 500) {
+                q.add(msg);
             }
         } catch (Exception ignored) {
         }
     }
 
     public void close() {
-        if (messages != null) {
-            messages.clear();
+        BlockingDeque<Message> q = this.messages;
+        if (q != null) {
+            q.clear();
         }
     }
 
     public void dispose() {
+        close();
         this.session = null;
         this.messages = null;
+        this.messageHandler = null;
     }
 }

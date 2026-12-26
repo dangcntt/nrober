@@ -39,6 +39,7 @@ import java.util.*;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletionService;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorCompletionService;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -80,7 +81,6 @@ public final class Manager {
     public static boolean DAO_AUTO_UPDATER = false;
     public static MapTemplate[] MAP_TEMPLATES;
     public static final List<map.Map> MAPS = new ArrayList<>();
-    private final ScheduledExecutorService mapUpdater = Executors.newSingleThreadScheduledExecutor();
     private static final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(Runtime.getRuntime().availableProcessors());
     private static final ExecutorService executor = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors());
     public static final List<ItemOptionTemplate> ITEM_OPTION_TEMPLATES = new ArrayList<>();
@@ -103,7 +103,7 @@ public final class Manager {
     public static final List<NClass> NCLASS = new ArrayList<>();
     public static final List<Npc> NPCS = new ArrayList<>();
     public static List<Shop> SHOPS = new ArrayList<>();
-    public static final List<Clan> CLANS = new ArrayList<>();
+    public static final List<Clan> CLANS = new CopyOnWriteArrayList<>();
     public static final List<String> NOTIFY = new ArrayList<>();
     public static final List<BadgesTaskTemplate> TASKS_BADGES_TEMPLATE = new ArrayList<>();
     public static final List<BagesTemplate> BAGES_TEMPLATES = new ArrayList<>();
@@ -230,7 +230,14 @@ public final class Manager {
                     completionService.submit(task);
                 }
                 for (int i = 0; i < tasks.size(); i++) {
-                    completionService.take();
+                    try {
+                        completionService.take().get();
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    } catch (Exception ex) {
+                        Logger.logException(Manager.class, ex, "Zone update task error");
+                    }
                 }
 
             } catch (Exception e) {
@@ -289,13 +296,10 @@ public final class Manager {
     public static void loadPart() {
         JSONValue jv = new JSONValue();
         JSONArray dataArray = null;
-        JSONObject dataObject = null;
-        PreparedStatement ps = null;
-        ResultSet rs = null;
-        try (Connection con = LocalManager.getConnection();) {
+        try (Connection con = LocalManager.getConnection();
+                PreparedStatement ps = con.prepareStatement("select * from part");
+                ResultSet rs = ps.executeQuery()) {
             //load part
-            ps = con.prepareStatement("select * from part");
-            rs = ps.executeQuery();
             List<Part> parts = new ArrayList<>();
             while (rs.next()) {
                 Part part = new Part();
@@ -323,325 +327,337 @@ public final class Manager {
         long st = System.currentTimeMillis();
         JSONArray dataArray;
         JSONObject dataObject;
-        PreparedStatement ps = null;
-        ResultSet rs = null;
         try (Connection ConnectionDatabase = LocalManager.getConnection()) {
             //load part
-            ps = ConnectionDatabase.prepareStatement("select * from part");
-            rs = ps.executeQuery();
             List<Part> parts = new ArrayList<>();
-            while (rs.next()) {
-                Part part = new Part();
-                part.id = rs.getShort("id");
-                part.type = rs.getByte("type");
-                dataArray = (JSONArray) JSONValue.parse(rs.getString("data").replaceAll("\\\"", ""));
-                for (int j = 0; j < dataArray.size(); j++) {
-                    JSONArray pd = (JSONArray) JSONValue.parse(String.valueOf(dataArray.get(j)));
-                    part.partDetails.add(new PartDetail(Short.parseShort(String.valueOf(pd.get(0))),
-                            Byte.parseByte(String.valueOf(pd.get(1))),
-                            Byte.parseByte(String.valueOf(pd.get(2)))));
-                    pd.clear();
+            try (PreparedStatement ps = ConnectionDatabase.prepareStatement("select * from part");
+                    ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Part part = new Part();
+                    part.id = rs.getShort("id");
+                    part.type = rs.getByte("type");
+                    dataArray = (JSONArray) JSONValue.parse(rs.getString("data").replaceAll("\\\"", ""));
+                    for (int j = 0; j < dataArray.size(); j++) {
+                        JSONArray pd = (JSONArray) JSONValue.parse(String.valueOf(dataArray.get(j)));
+                        part.partDetails.add(new PartDetail(Short.parseShort(String.valueOf(pd.get(0))),
+                                Byte.parseByte(String.valueOf(pd.get(1))),
+                                Byte.parseByte(String.valueOf(pd.get(2)))));
+                        pd.clear();
+                    }
+                    parts.add(part);
+                    dataArray.clear();
                 }
-                parts.add(part);
-                dataArray.clear();
             }
             writePartsToFile(parts);
             Logger.success(Logger.GREEN + "Successfully loaded part (" + parts.size() + ")\n");
 
             //load bg item template
-            ps = ConnectionDatabase.prepareStatement("select * from bg_item_template");
-            rs = ps.executeQuery();
-            while (rs.next()) {
-                BgItem bgItem = new BgItem();
-                bgItem.id = rs.getInt("id");
-                bgItem.layer = rs.getByte("layer");
-                bgItem.dx = rs.getShort("dx");
-                bgItem.dy = rs.getShort("dy");
-                bgItem.idImage = rs.getShort("image_id");
-                BG_ITEMS.add(bgItem);
+            try (PreparedStatement ps = ConnectionDatabase.prepareStatement("select * from bg_item_template");
+                    ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    BgItem bgItem = new BgItem();
+                    bgItem.id = rs.getInt("id");
+                    bgItem.layer = rs.getByte("layer");
+                    bgItem.dx = rs.getShort("dx");
+                    bgItem.dy = rs.getShort("dy");
+                    bgItem.idImage = rs.getShort("image_id");
+                    BG_ITEMS.add(bgItem);
+                }
             }
             Logger.success(Logger.GREEN + "Successfully loaded bg item template (" + BG_ITEMS.size() + ")\n");
 
             //load array head 2 frames
-            ps = ConnectionDatabase.prepareStatement("select * from array_head_2_frames");
-            rs = ps.executeQuery();
-            while (rs.next()) {
-                ArrHead2Frames arrHead2Frames = new ArrHead2Frames();
-                dataArray = (JSONArray) JSONValue.parse(rs.getString("data"));
-                for (int i = 0; i < dataArray.size(); i++) {
-                    arrHead2Frames.frames.add(Integer.valueOf(dataArray.get(i).toString()));
+            try (PreparedStatement ps = ConnectionDatabase.prepareStatement("select * from array_head_2_frames");
+                    ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    ArrHead2Frames arrHead2Frames = new ArrHead2Frames();
+                    dataArray = (JSONArray) JSONValue.parse(rs.getString("data"));
+                    for (int i = 0; i < dataArray.size(); i++) {
+                        arrHead2Frames.frames.add(Integer.valueOf(dataArray.get(i).toString()));
+                    }
+                    ARR_HEAD_2_FRAMES.add(arrHead2Frames);
                 }
-                ARR_HEAD_2_FRAMES.add(arrHead2Frames);
             }
             Logger.success(Logger.GREEN + "Successfully loaded arr head 2 frames (" + ARR_HEAD_2_FRAMES.size() + ")\n");
 
             //load clan
-            ps = ConnectionDatabase.prepareStatement("select * from clan");
-            rs = ps.executeQuery();
-            while (rs.next()) {
-                Clan clan = new Clan();
-                clan.id = rs.getInt("id");
-                clan.name = rs.getString("name");
-                clan.name2 = rs.getString("name_2");
-                clan.slogan = rs.getString("slogan");
-                clan.imgId = rs.getByte("img_id");
-                clan.powerPoint = rs.getLong("power_point");
-                clan.maxMember = rs.getByte("max_member");
-                clan.capsuleClan = rs.getInt("clan_point");
-                clan.level = rs.getByte("level");
-                if (clan.level < 1) {
-                    clan.level = 1;
-                }
-                clan.createTime = (int) (rs.getTimestamp("create_time").getTime() / 1000);
-                dataArray = (JSONArray) JSONValue.parse(rs.getString("members"));
-                for (int i = 0; i < dataArray.size(); i++) {
-                    dataObject = (JSONObject) JSONValue.parse(String.valueOf(dataArray.get(i)));
-                    ClanMember cm = new ClanMember();
-                    cm.clan = clan;
-                    cm.id = Integer.parseInt(String.valueOf(dataObject.get("id")));
-                    cm.name = String.valueOf(dataObject.get("name"));
-                    cm.head = Short.parseShort(String.valueOf(dataObject.get("head")));
-                    cm.body = Short.parseShort(String.valueOf(dataObject.get("body")));
-                    cm.leg = Short.parseShort(String.valueOf(dataObject.get("leg")));
-                    cm.role = Byte.parseByte(String.valueOf(dataObject.get("role")));
-                    cm.donate = Integer.parseInt(String.valueOf(dataObject.get("donate")));
-                    cm.receiveDonate = Integer.parseInt(String.valueOf(dataObject.get("receive_donate")));
-                    cm.memberPoint = Integer.parseInt(String.valueOf(dataObject.get("member_point")));
-                    cm.clanPoint = Integer.parseInt(String.valueOf(dataObject.get("clan_point")));
-                    cm.joinTime = Integer.parseInt(String.valueOf(dataObject.get("join_time")));
-                    cm.timeAskPea = Long.parseLong(String.valueOf(dataObject.get("ask_pea_time")));
-                    try {
-                        cm.powerPoint = Long.parseLong(String.valueOf(dataObject.get("power")));
-                    } catch (NumberFormatException e) {
+            try (PreparedStatement ps = ConnectionDatabase.prepareStatement("select * from clan");
+                    ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Clan clan = new Clan();
+                    clan.id = rs.getInt("id");
+                    clan.name = rs.getString("name");
+                    clan.name2 = rs.getString("name_2");
+                    clan.slogan = rs.getString("slogan");
+                    clan.imgId = rs.getByte("img_id");
+                    clan.powerPoint = rs.getLong("power_point");
+                    clan.maxMember = rs.getByte("max_member");
+                    clan.capsuleClan = rs.getInt("clan_point");
+                    clan.level = rs.getByte("level");
+                    if (clan.level < 1) {
+                        clan.level = 1;
                     }
-                    clan.addClanMember(cm);
+                    clan.createTime = (int) (rs.getTimestamp("create_time").getTime() / 1000);
+                    dataArray = (JSONArray) JSONValue.parse(rs.getString("members"));
+                    for (int i = 0; i < dataArray.size(); i++) {
+                        dataObject = (JSONObject) JSONValue.parse(String.valueOf(dataArray.get(i)));
+                        ClanMember cm = new ClanMember();
+                        cm.clan = clan;
+                        cm.id = Integer.parseInt(String.valueOf(dataObject.get("id")));
+                        cm.name = String.valueOf(dataObject.get("name"));
+                        cm.head = Short.parseShort(String.valueOf(dataObject.get("head")));
+                        cm.body = Short.parseShort(String.valueOf(dataObject.get("body")));
+                        cm.leg = Short.parseShort(String.valueOf(dataObject.get("leg")));
+                        cm.role = Byte.parseByte(String.valueOf(dataObject.get("role")));
+                        cm.donate = Integer.parseInt(String.valueOf(dataObject.get("donate")));
+                        cm.receiveDonate = Integer.parseInt(String.valueOf(dataObject.get("receive_donate")));
+                        cm.memberPoint = Integer.parseInt(String.valueOf(dataObject.get("member_point")));
+                        cm.clanPoint = Integer.parseInt(String.valueOf(dataObject.get("clan_point")));
+                        cm.joinTime = Integer.parseInt(String.valueOf(dataObject.get("join_time")));
+                        cm.timeAskPea = Long.parseLong(String.valueOf(dataObject.get("ask_pea_time")));
+                        try {
+                            cm.powerPoint = Long.parseLong(String.valueOf(dataObject.get("power")));
+                        } catch (NumberFormatException e) {
+                        }
+                        clan.addClanMember(cm);
+                    }
+                    dataArray = (JSONArray) JSONValue.parse(rs.getString("thanhTichBDKB"));
+                    if (!dataArray.isEmpty()) {
+                        clan.levelDoneBanDoKhoBau = Integer.parseInt(String.valueOf(dataArray.get(0)));
+                        clan.thoiGianHoanThanhBDKB = Long.parseLong(String.valueOf(dataArray.get(1)));
+                    }
+                    dataArray.clear();
+                    CLANS.add(clan);
                 }
-                dataArray = (JSONArray) JSONValue.parse(rs.getString("thanhTichBDKB"));
-                if (!dataArray.isEmpty()) {
-                    clan.levelDoneBanDoKhoBau = Integer.parseInt(String.valueOf(dataArray.get(0)));
-                    clan.thoiGianHoanThanhBDKB = Long.parseLong(String.valueOf(dataArray.get(1)));
-                }
-                dataArray.clear();
-                CLANS.add(clan);
             }
 
-            ps = ConnectionDatabase.prepareStatement("select id from clan order by id desc limit 1");
-            rs = ps.executeQuery();
-            if (rs.first()) {
-                Clan.NEXT_ID = rs.getInt("id") + 1;
+            try (PreparedStatement ps = ConnectionDatabase.prepareStatement("select id from clan order by id desc limit 1");
+                    ResultSet rs = ps.executeQuery()) {
+                if (rs.first()) {
+                    Clan.NEXT_ID = rs.getInt("id") + 1;
+                }
             }
 
             Logger.success(Logger.GREEN + "Successfully loaded clan (" + CLANS.size() + "), clan next id: " + Clan.NEXT_ID + "\n");
 
             //load skill
-            ps = ConnectionDatabase.prepareStatement("select * from skill_template order by nclass_id, slot");
-            rs = ps.executeQuery();
-            byte nClassId = -1;
-            NClass nClass = null;
-            while (rs.next()) {
-                byte id = rs.getByte("nclass_id");
-                if (id != nClassId) {
-                    nClassId = id;
-                    nClass = new NClass();
-                    nClass.name = id == ConstPlayer.TRAI_DAT ? "Trái Đất" : id == ConstPlayer.NAMEC ? "Namếc" : "Xayda";
-                    nClass.classId = nClassId;
-                    NCLASS.add(nClass);
-                }
-                SkillTemplate skillTemplate = new SkillTemplate();
-                skillTemplate.classId = nClassId;
-                skillTemplate.id = rs.getByte("id");
-                skillTemplate.name = rs.getString("name");
-                skillTemplate.maxPoint = rs.getByte("max_point");
-                skillTemplate.manaUseType = rs.getByte("mana_use_type");
-                skillTemplate.type = rs.getByte("type");
-                skillTemplate.iconId = rs.getShort("icon_id");
-                skillTemplate.damInfo = rs.getString("dam_info");
-                nClass.skillTemplatess.add(skillTemplate);
+            try (PreparedStatement ps = ConnectionDatabase.prepareStatement("select * from skill_template order by nclass_id, slot");
+                    ResultSet rs = ps.executeQuery()) {
+                byte nClassId = -1;
+                NClass nClass = null;
+                while (rs.next()) {
+                    byte id = rs.getByte("nclass_id");
+                    if (id != nClassId) {
+                        nClassId = id;
+                        nClass = new NClass();
+                        nClass.name = id == ConstPlayer.TRAI_DAT ? "Trái Đất" : id == ConstPlayer.NAMEC ? "Namếc" : "Xayda";
+                        nClass.classId = nClassId;
+                        NCLASS.add(nClass);
+                    }
+                    SkillTemplate skillTemplate = new SkillTemplate();
+                    skillTemplate.classId = nClassId;
+                    skillTemplate.id = rs.getByte("id");
+                    skillTemplate.name = rs.getString("name");
+                    skillTemplate.maxPoint = rs.getByte("max_point");
+                    skillTemplate.manaUseType = rs.getByte("mana_use_type");
+                    skillTemplate.type = rs.getByte("type");
+                    skillTemplate.iconId = rs.getShort("icon_id");
+                    skillTemplate.damInfo = rs.getString("dam_info");
+                    nClass.skillTemplatess.add(skillTemplate);
 
-                dataArray = (JSONArray) JSONValue.parse(
-                        rs.getString("skills")
-                                .replaceAll("\\[\"", "[")
-                                .replaceAll("\"\\[", "[")
-                                .replaceAll("\"\\]", "]")
-                                .replaceAll("\\]\"", "]")
-                                .replaceAll("\\}\",\"\\{", "},{")
-                );
-                for (int j = 0; j < dataArray.size(); j++) {
-                    JSONObject dts = (JSONObject) JSONValue.parse(String.valueOf(dataArray.get(j)));
-                    Skill skill = new Skill();
-                    skill.template = skillTemplate;
-                    skill.skillId = Short.parseShort(String.valueOf(dts.get("id")));
-                    skill.point = Byte.parseByte(String.valueOf(dts.get("point")));
-                    skill.powRequire = Long.parseLong(String.valueOf(dts.get("power_require")));
-                    skill.manaUse = Integer.parseInt(String.valueOf(dts.get("mana_use")));
-                    skill.coolDown = Integer.parseInt(String.valueOf(dts.get("cool_down")));
-                    skill.dx = Integer.parseInt(String.valueOf(dts.get("dx")));
-                    skill.dy = Integer.parseInt(String.valueOf(dts.get("dy")));
-                    skill.maxFight = Integer.parseInt(String.valueOf(dts.get("max_fight")));
-                    skill.damage = Short.parseShort(String.valueOf(dts.get("damage")));
-                    skill.price = Short.parseShort(String.valueOf(dts.get("price")));
-                    skill.moreInfo = String.valueOf(dts.get("info"));
-                    skillTemplate.skillss.add(skill);
+                    dataArray = (JSONArray) JSONValue.parse(
+                            rs.getString("skills")
+                                    .replaceAll("\\[\"", "[")
+                                    .replaceAll("\"\\[", "[")
+                                    .replaceAll("\"\\]", "]")
+                                    .replaceAll("\\]\"", "]")
+                                    .replaceAll("\\}\",\"\\{", "},{")
+                    );
+                    for (int j = 0; j < dataArray.size(); j++) {
+                        JSONObject dts = (JSONObject) JSONValue.parse(String.valueOf(dataArray.get(j)));
+                        Skill skill = new Skill();
+                        skill.template = skillTemplate;
+                        skill.skillId = Short.parseShort(String.valueOf(dts.get("id")));
+                        skill.point = Byte.parseByte(String.valueOf(dts.get("point")));
+                        skill.powRequire = Long.parseLong(String.valueOf(dts.get("power_require")));
+                        skill.manaUse = Integer.parseInt(String.valueOf(dts.get("mana_use")));
+                        skill.coolDown = Integer.parseInt(String.valueOf(dts.get("cool_down")));
+                        skill.dx = Integer.parseInt(String.valueOf(dts.get("dx")));
+                        skill.dy = Integer.parseInt(String.valueOf(dts.get("dy")));
+                        skill.maxFight = Integer.parseInt(String.valueOf(dts.get("max_fight")));
+                        skill.damage = Short.parseShort(String.valueOf(dts.get("damage")));
+                        skill.price = Short.parseShort(String.valueOf(dts.get("price")));
+                        skill.moreInfo = String.valueOf(dts.get("info"));
+                        skillTemplate.skillss.add(skill);
+                    }
                 }
             }
             Logger.success(Logger.GREEN + "Successfully loaded skill (" + NCLASS.size() + ")\n");
 
             //load head avatar
-            ps = ConnectionDatabase.prepareStatement("select * from head_avatar");
-            rs = ps.executeQuery();
-            while (rs.next()) {
-                HeadAvatar headAvatar = new HeadAvatar(rs.getInt("head_id"), rs.getInt("avatar_id"));
-                HEAD_AVATARS.add(headAvatar);
+            try (PreparedStatement ps = ConnectionDatabase.prepareStatement("select * from head_avatar");
+                    ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    HeadAvatar headAvatar = new HeadAvatar(rs.getInt("head_id"), rs.getInt("avatar_id"));
+                    HEAD_AVATARS.add(headAvatar);
+                }
             }
             Logger.success(Logger.GREEN + "Successfully loaded head avatar (" + HEAD_AVATARS.size() + ")\n");
 
             //load flag bag
-            ps = ConnectionDatabase.prepareStatement("select * from flag_bag");
-            rs = ps.executeQuery();
-            while (rs.next()) {
-                FlagBag flagBag = new FlagBag();
-                flagBag.id = rs.getInt("id");
-                flagBag.name = rs.getString("name");
-                flagBag.gold = rs.getInt("gold");
-                flagBag.gem = rs.getInt("gem");
-                flagBag.iconId = rs.getShort("icon_id");
-                String[] iconData = rs.getString("icon_data").split(",");
-                flagBag.iconEffect = new short[iconData.length];
-                for (int j = 0; j < iconData.length; j++) {
-                    flagBag.iconEffect[j] = Short.parseShort(iconData[j].trim());
+            try (PreparedStatement ps = ConnectionDatabase.prepareStatement("select * from flag_bag");
+                    ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    FlagBag flagBag = new FlagBag();
+                    flagBag.id = rs.getInt("id");
+                    flagBag.name = rs.getString("name");
+                    flagBag.gold = rs.getInt("gold");
+                    flagBag.gem = rs.getInt("gem");
+                    flagBag.iconId = rs.getShort("icon_id");
+                    String[] iconData = rs.getString("icon_data").split(",");
+                    flagBag.iconEffect = new short[iconData.length];
+                    for (int j = 0; j < iconData.length; j++) {
+                        flagBag.iconEffect[j] = Short.parseShort(iconData[j].trim());
+                    }
+                    FLAGS_BAGS.add(flagBag);
                 }
-                FLAGS_BAGS.add(flagBag);
             }
             Logger.success(Logger.GREEN + "Successfully loaded flag bag (" + FLAGS_BAGS.size() + ")\n");
 
             //load intrinsic
-            ps = ConnectionDatabase.prepareStatement("select * from intrinsic");
-            rs = ps.executeQuery();
-            while (rs.next()) {
-                Intrinsic intrinsic = new Intrinsic();
-                intrinsic.id = rs.getByte("id");
-                intrinsic.name = rs.getString("name");
-                intrinsic.paramFrom1 = rs.getShort("param_from_1");
-                intrinsic.paramTo1 = rs.getShort("param_to_1");
-                intrinsic.paramFrom2 = rs.getShort("param_from_2");
-                intrinsic.paramTo2 = rs.getShort("param_to_2");
-                intrinsic.icon = rs.getShort("icon");
-                intrinsic.gender = rs.getByte("gender");
-                switch (intrinsic.gender) {
-                    case ConstPlayer.TRAI_DAT ->
-                        INTRINSIC_TD.add(intrinsic);
-                    case ConstPlayer.NAMEC ->
-                        INTRINSIC_NM.add(intrinsic);
-                    case ConstPlayer.XAYDA ->
-                        INTRINSIC_XD.add(intrinsic);
-                    default -> {
-                        INTRINSIC_TD.add(intrinsic);
-                        INTRINSIC_NM.add(intrinsic);
-                        INTRINSIC_XD.add(intrinsic);
+            try (PreparedStatement ps = ConnectionDatabase.prepareStatement("select * from intrinsic");
+                    ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Intrinsic intrinsic = new Intrinsic();
+                    intrinsic.id = rs.getByte("id");
+                    intrinsic.name = rs.getString("name");
+                    intrinsic.paramFrom1 = rs.getShort("param_from_1");
+                    intrinsic.paramTo1 = rs.getShort("param_to_1");
+                    intrinsic.paramFrom2 = rs.getShort("param_from_2");
+                    intrinsic.paramTo2 = rs.getShort("param_to_2");
+                    intrinsic.icon = rs.getShort("icon");
+                    intrinsic.gender = rs.getByte("gender");
+                    switch (intrinsic.gender) {
+                        case ConstPlayer.TRAI_DAT ->
+                            INTRINSIC_TD.add(intrinsic);
+                        case ConstPlayer.NAMEC ->
+                            INTRINSIC_NM.add(intrinsic);
+                        case ConstPlayer.XAYDA ->
+                            INTRINSIC_XD.add(intrinsic);
+                        default -> {
+                            INTRINSIC_TD.add(intrinsic);
+                            INTRINSIC_NM.add(intrinsic);
+                            INTRINSIC_XD.add(intrinsic);
+                        }
                     }
+                    INTRINSICS.add(intrinsic);
                 }
-                INTRINSICS.add(intrinsic);
             }
             Logger.success(Logger.GREEN + "Successfully loaded intrinsic (" + INTRINSICS.size() + ")\n");
 
             //load task
-            ps = ConnectionDatabase.prepareStatement("SELECT id, task_main_template.name, detail, "
+            try (PreparedStatement ps = ConnectionDatabase.prepareStatement("SELECT id, task_main_template.name, detail, "
                     + "task_sub_template.name AS 'sub_name', max_count, notify, npc_id, map "
                     + "FROM task_main_template JOIN task_sub_template ON task_main_template.id = "
                     + "task_sub_template.task_main_id");
-            rs = ps.executeQuery();
-            int taskId = -1;
-            TaskMain task = null;
-            while (rs.next()) {
-                int id = rs.getInt("id");
-                if (id != taskId) {
-                    taskId = id;
-                    task = new TaskMain();
-                    task.id = taskId;
-                    task.name = rs.getString("name");
-                    task.detail = rs.getString("detail");
-                    TASKS.add(task);
+                    ResultSet rs = ps.executeQuery()) {
+                int taskId = -1;
+                TaskMain task = null;
+                while (rs.next()) {
+                    int id = rs.getInt("id");
+                    if (id != taskId) {
+                        taskId = id;
+                        task = new TaskMain();
+                        task.id = taskId;
+                        task.name = rs.getString("name");
+                        task.detail = rs.getString("detail");
+                        TASKS.add(task);
+                    }
+                    SubTaskMain subTask = new SubTaskMain();
+                    subTask.name = rs.getString("sub_name");
+                    subTask.maxCount = rs.getShort("max_count");
+                    subTask.notify = rs.getString("notify");
+                    subTask.npcId = rs.getByte("npc_id");
+                    subTask.mapId = rs.getShort("map");
+                    task.subTasks.add(subTask);
                 }
-                SubTaskMain subTask = new SubTaskMain();
-                subTask.name = rs.getString("sub_name");
-                subTask.maxCount = rs.getShort("max_count");
-                subTask.notify = rs.getString("notify");
-                subTask.npcId = rs.getByte("npc_id");
-                subTask.mapId = rs.getShort("map");
-                task.subTasks.add(subTask);
             }
             Logger.success(Logger.GREEN + "Successfully loaded task (" + TASKS.size() + ")\n");
 
             //load side task
-            ps = ConnectionDatabase.prepareStatement("select * from side_task_template");
-            rs = ps.executeQuery();
-            while (rs.next()) {
-                SideTaskTemplate sideTask = new SideTaskTemplate();
-                sideTask.id = rs.getInt("id");
-                sideTask.name = rs.getString("name");
-                String[] mc1 = rs.getString("max_count_lv1").split("-");
-                String[] mc2 = rs.getString("max_count_lv2").split("-");
-                String[] mc3 = rs.getString("max_count_lv3").split("-");
-                String[] mc4 = rs.getString("max_count_lv4").split("-");
-                String[] mc5 = rs.getString("max_count_lv5").split("-");
-                sideTask.count[0][0] = Integer.parseInt(mc1[0]);
-                sideTask.count[0][1] = Integer.parseInt(mc1[1]);
-                sideTask.count[1][0] = Integer.parseInt(mc2[0]);
-                sideTask.count[1][1] = Integer.parseInt(mc2[1]);
-                sideTask.count[2][0] = Integer.parseInt(mc3[0]);
-                sideTask.count[2][1] = Integer.parseInt(mc3[1]);
-                sideTask.count[3][0] = Integer.parseInt(mc4[0]);
-                sideTask.count[3][1] = Integer.parseInt(mc4[1]);
-                sideTask.count[4][0] = Integer.parseInt(mc5[0]);
-                sideTask.count[4][1] = Integer.parseInt(mc5[1]);
-                SIDE_TASKS_TEMPLATE.add(sideTask);
+            try (PreparedStatement ps = ConnectionDatabase.prepareStatement("select * from side_task_template");
+                    ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    SideTaskTemplate sideTask = new SideTaskTemplate();
+                    sideTask.id = rs.getInt("id");
+                    sideTask.name = rs.getString("name");
+                    String[] mc1 = rs.getString("max_count_lv1").split("-");
+                    String[] mc2 = rs.getString("max_count_lv2").split("-");
+                    String[] mc3 = rs.getString("max_count_lv3").split("-");
+                    String[] mc4 = rs.getString("max_count_lv4").split("-");
+                    String[] mc5 = rs.getString("max_count_lv5").split("-");
+                    sideTask.count[0][0] = Integer.parseInt(mc1[0]);
+                    sideTask.count[0][1] = Integer.parseInt(mc1[1]);
+                    sideTask.count[1][0] = Integer.parseInt(mc2[0]);
+                    sideTask.count[1][1] = Integer.parseInt(mc2[1]);
+                    sideTask.count[2][0] = Integer.parseInt(mc3[0]);
+                    sideTask.count[2][1] = Integer.parseInt(mc3[1]);
+                    sideTask.count[3][0] = Integer.parseInt(mc4[0]);
+                    sideTask.count[3][1] = Integer.parseInt(mc4[1]);
+                    sideTask.count[4][0] = Integer.parseInt(mc5[0]);
+                    sideTask.count[4][1] = Integer.parseInt(mc5[1]);
+                    SIDE_TASKS_TEMPLATE.add(sideTask);
+                }
             }
             Logger.success(Logger.GREEN + "Successfully loaded side task (" + SIDE_TASKS_TEMPLATE.size() + ")\n");
 
             // load task badges
-            ps = ConnectionDatabase.prepareStatement("select * from task_badges_template");
-            rs = ps.executeQuery();
-            while (rs.next()) {
-                BadgesTaskTemplate badgesTaskTemplate = new BadgesTaskTemplate();
-                badgesTaskTemplate.id = rs.getInt("id");
-                badgesTaskTemplate.name = rs.getString("NAME");
-                badgesTaskTemplate.count = rs.getInt("maxCount");
-                badgesTaskTemplate.idbadgesReward = rs.getInt("idbadgesReward");
-                TASKS_BADGES_TEMPLATE.add(badgesTaskTemplate);
+            try (PreparedStatement ps = ConnectionDatabase.prepareStatement("select * from task_badges_template");
+                    ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    BadgesTaskTemplate badgesTaskTemplate = new BadgesTaskTemplate();
+                    badgesTaskTemplate.id = rs.getInt("id");
+                    badgesTaskTemplate.name = rs.getString("NAME");
+                    badgesTaskTemplate.count = rs.getInt("maxCount");
+                    badgesTaskTemplate.idbadgesReward = rs.getInt("idbadgesReward");
+                    TASKS_BADGES_TEMPLATE.add(badgesTaskTemplate);
+                }
             }
             Logger.success(Logger.GREEN + "Successfully loaded task badges (" + TASKS_BADGES_TEMPLATE.size() + ")\n");
 
             //load clan task
-            ps = ConnectionDatabase.prepareStatement("select * from clan_task_template");
-            rs = ps.executeQuery();
-            while (rs.next()) {
-                ClanTaskTemplate clanTask = new ClanTaskTemplate();
-                clanTask.id = rs.getInt("id");
-                clanTask.name = rs.getString("name");
-                String[] mc1 = rs.getString("max_count_lv1").split("-");
-                String[] mc2 = rs.getString("max_count_lv2").split("-");
-                String[] mc3 = rs.getString("max_count_lv3").split("-");
-                String[] mc4 = rs.getString("max_count_lv4").split("-");
-                String[] mc5 = rs.getString("max_count_lv5").split("-");
-                clanTask.count[0][0] = Integer.parseInt(mc1[0]);
-                clanTask.count[0][1] = Integer.parseInt(mc1[1]);
-                clanTask.count[1][0] = Integer.parseInt(mc2[0]);
-                clanTask.count[1][1] = Integer.parseInt(mc2[1]);
-                clanTask.count[2][0] = Integer.parseInt(mc3[0]);
-                clanTask.count[2][1] = Integer.parseInt(mc3[1]);
-                clanTask.count[3][0] = Integer.parseInt(mc4[0]);
-                clanTask.count[3][1] = Integer.parseInt(mc4[1]);
-                clanTask.count[4][0] = Integer.parseInt(mc5[0]);
-                clanTask.count[4][1] = Integer.parseInt(mc5[1]);
-                CLAN_TASKS_TEMPLATE.add(clanTask);
+            try (PreparedStatement ps = ConnectionDatabase.prepareStatement("select * from clan_task_template");
+                    ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    ClanTaskTemplate clanTask = new ClanTaskTemplate();
+                    clanTask.id = rs.getInt("id");
+                    clanTask.name = rs.getString("name");
+                    String[] mc1 = rs.getString("max_count_lv1").split("-");
+                    String[] mc2 = rs.getString("max_count_lv2").split("-");
+                    String[] mc3 = rs.getString("max_count_lv3").split("-");
+                    String[] mc4 = rs.getString("max_count_lv4").split("-");
+                    String[] mc5 = rs.getString("max_count_lv5").split("-");
+                    clanTask.count[0][0] = Integer.parseInt(mc1[0]);
+                    clanTask.count[0][1] = Integer.parseInt(mc1[1]);
+                    clanTask.count[1][0] = Integer.parseInt(mc2[0]);
+                    clanTask.count[1][1] = Integer.parseInt(mc2[1]);
+                    clanTask.count[2][0] = Integer.parseInt(mc3[0]);
+                    clanTask.count[2][1] = Integer.parseInt(mc3[1]);
+                    clanTask.count[3][0] = Integer.parseInt(mc4[0]);
+                    clanTask.count[3][1] = Integer.parseInt(mc4[1]);
+                    clanTask.count[4][0] = Integer.parseInt(mc5[0]);
+                    clanTask.count[4][1] = Integer.parseInt(mc5[1]);
+                    CLAN_TASKS_TEMPLATE.add(clanTask);
+                }
             }
             Logger.success(Logger.GREEN + "Successfully loaded clan task (" + CLAN_TASKS_TEMPLATE.size() + ")\n");
 
             //load achievement template
-            ps = ConnectionDatabase.prepareStatement("select * from achievement_template");
-            rs = ps.executeQuery();
-            while (rs.next()) {
-                ACHIEVEMENT_TEMPLATE.add(new AchievementTemplate(rs.getString("info1"), rs.getString("info2"), rs.getInt("money"), rs.getLong("max_count")));
+            try (PreparedStatement ps = ConnectionDatabase.prepareStatement("select * from achievement_template");
+                    ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    ACHIEVEMENT_TEMPLATE.add(new AchievementTemplate(rs.getString("info1"), rs.getString("info2"), rs.getInt("money"), rs.getLong("max_count")));
+                }
             }
             Logger.success(Logger.GREEN + "Successfully loaded achievement (" + ACHIEVEMENT_TEMPLATE.size() + ")\n");
 
@@ -650,33 +666,39 @@ public final class Manager {
 
             try {
                 while (true) {
-                    ps = ConnectionDatabase.prepareStatement("SELECT * FROM item_template LIMIT ? OFFSET ?");
-                    ps.setInt(1, batchSize);
-                    ps.setInt(2, offset);
-                    rs = ps.executeQuery();
-                    if (!rs.next()) {
+                    boolean hasRows;
+                    try (PreparedStatement ps = ConnectionDatabase.prepareStatement("SELECT * FROM item_template LIMIT ? OFFSET ?")) {
+                        ps.setInt(1, batchSize);
+                        ps.setInt(2, offset);
+                        try (ResultSet rs = ps.executeQuery()) {
+                            hasRows = rs.next();
+                            if (hasRows) {
+                                do {
+                                    ItemTemplate itemTemp = new ItemTemplate();
+                                    itemTemp.id = rs.getShort("id");
+                                    itemTemp.type = rs.getByte("type");
+                                    itemTemp.gender = rs.getByte("gender");
+                                    itemTemp.name = rs.getString("name");
+                                    itemTemp.description = rs.getString("description");
+                                    itemTemp.level = rs.getByte("level");
+                                    itemTemp.iconID = rs.getShort("icon_id");
+                                    itemTemp.part = rs.getShort("part");
+                                    itemTemp.isUpToUp = rs.getBoolean("is_up_to_up");
+                                    itemTemp.strRequire = rs.getInt("power_require");
+                                    itemTemp.gold = rs.getInt("gold");
+                                    itemTemp.gem = rs.getInt("gem");
+                                    itemTemp.head = rs.getInt("head");
+                                    itemTemp.body = rs.getInt("body");
+                                    itemTemp.leg = rs.getInt("leg");
+
+                                    ITEM_TEMPLATES.add(itemTemp);
+                                } while (rs.next());
+                            }
+                        }
+                    }
+                    if (!hasRows) {
                         break;
                     }
-                    do {
-                        ItemTemplate itemTemp = new ItemTemplate();
-                        itemTemp.id = rs.getShort("id");
-                        itemTemp.type = rs.getByte("type");
-                        itemTemp.gender = rs.getByte("gender");
-                        itemTemp.name = rs.getString("name");
-                        itemTemp.description = rs.getString("description");
-                        itemTemp.level = rs.getByte("level");
-                        itemTemp.iconID = rs.getShort("icon_id");
-                        itemTemp.part = rs.getShort("part");
-                        itemTemp.isUpToUp = rs.getBoolean("is_up_to_up");
-                        itemTemp.strRequire = rs.getInt("power_require");
-                        itemTemp.gold = rs.getInt("gold");
-                        itemTemp.gem = rs.getInt("gem");
-                        itemTemp.head = rs.getInt("head");
-                        itemTemp.body = rs.getInt("body");
-                        itemTemp.leg = rs.getInt("leg");
-
-                        ITEM_TEMPLATES.add(itemTemp);
-                    } while (rs.next());
                     offset += batchSize;
                 }
 
@@ -684,27 +706,17 @@ public final class Manager {
 
             } catch (SQLException e) {
                 Logger.error("Error loading item templates: " + e.getMessage());
-            } finally {
-                try {
-                    if (rs != null) {
-                        rs.close();
-                    }
-                    if (ps != null) {
-                        ps.close();
-                    }
-                } catch (SQLException e) {
-                    Logger.error("Error closing resources: " + e.getMessage());
-                }
             }
 
             //load item option template
-            ps = ConnectionDatabase.prepareStatement("select id, name from item_option_template");
-            rs = ps.executeQuery();
-            while (rs.next()) {
-                ItemOptionTemplate optionTemp = new ItemOptionTemplate();
-                optionTemp.id = rs.getInt("id");
-                optionTemp.name = rs.getString("name");
-                ITEM_OPTION_TEMPLATES.add(optionTemp);
+            try (PreparedStatement ps = ConnectionDatabase.prepareStatement("select id, name from item_option_template");
+                    ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    ItemOptionTemplate optionTemp = new ItemOptionTemplate();
+                    optionTemp.id = rs.getInt("id");
+                    optionTemp.name = rs.getString("name");
+                    ITEM_OPTION_TEMPLATES.add(optionTemp);
+                }
             }
             Logger.success(Logger.GREEN + "Successfully loaded map item option template (" + ITEM_OPTION_TEMPLATES.size() + ")\n");
 
@@ -713,18 +725,20 @@ public final class Manager {
             Logger.success(Logger.GREEN + "Successfully loaded shop (" + SHOPS.size() + ")\n");
 
             //load notify
-            ps = ConnectionDatabase.prepareStatement("select * from notify order by id desc");
-            rs = ps.executeQuery();
-            while (rs.next()) {
-                NOTIFY.add(rs.getString("name") + "<>" + rs.getString("text"));
+            try (PreparedStatement ps = ConnectionDatabase.prepareStatement("select * from notify order by id desc");
+                    ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    NOTIFY.add(rs.getString("name") + "<>" + rs.getString("text"));
+                }
             }
             Logger.success(Logger.GREEN + "Successfully loaded notify (" + NOTIFY.size() + ")\n");
 
             //load image by name
-            ps = ConnectionDatabase.prepareStatement("select name, n_frame from img_by_name");
-            rs = ps.executeQuery();
-            while (rs.next()) {
-                IMAGES_BY_NAME.put(rs.getString("name"), rs.getByte("n_frame"));
+            try (PreparedStatement ps = ConnectionDatabase.prepareStatement("select name, n_frame from img_by_name");
+                    ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    IMAGES_BY_NAME.put(rs.getString("name"), rs.getByte("n_frame"));
+                }
             }
             Logger.success(Logger.GREEN + "Successfully loaded images by name (" + IMAGES_BY_NAME.size() + ")\n");
 
@@ -737,239 +751,250 @@ public final class Manager {
             Logger.success(Logger.GREEN + "Successfully loaded mount (" + MAP_MOUNT_NUM.size() + ")\n");
 
             //Load item ki gui
-            ps = ConnectionDatabase.prepareStatement("SELECT * FROM shop_ky_gui");
-            rs = ps.executeQuery();
-            while (rs.next()) {
-                int i = rs.getInt("id");
-                int idPl = rs.getInt("player_id");
-                byte tab = rs.getByte("tab");
-                short itemId = rs.getShort("item_id");
-                int gold = rs.getInt("gold");
-                int gem = rs.getInt("gem");
-                int quantity = rs.getInt("quantity");
-                byte isUp = rs.getByte("isUpTop");
-                boolean isBuy = rs.getByte("isBuy") == 1;
-                List<Item.ItemOption> op = new ArrayList<>();
-                JSONArray jsa2 = (JSONArray) JSONValue.parse(rs.getString("itemOption"));
-                for (int j = 0; j < jsa2.size(); ++j) {
-                    JSONObject jso2 = (JSONObject) jsa2.get(j);
-                    int idOptions = Integer.parseInt(jso2.get("id").toString());
-                    int param = Integer.parseInt(jso2.get("param").toString());
-                    op.add(new Item.ItemOption(idOptions, param));
+            try (PreparedStatement ps = ConnectionDatabase.prepareStatement("SELECT * FROM shop_ky_gui");
+                    ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    int i = rs.getInt("id");
+                    int idPl = rs.getInt("player_id");
+                    byte tab = rs.getByte("tab");
+                    short itemId = rs.getShort("item_id");
+                    int gold = rs.getInt("gold");
+                    int gem = rs.getInt("gem");
+                    int quantity = rs.getInt("quantity");
+                    byte isUp = rs.getByte("isUpTop");
+                    boolean isBuy = rs.getByte("isBuy") == 1;
+                    List<Item.ItemOption> op = new ArrayList<>();
+                    JSONArray jsa2 = (JSONArray) JSONValue.parse(rs.getString("itemOption"));
+                    for (int j = 0; j < jsa2.size(); ++j) {
+                        JSONObject jso2 = (JSONObject) jsa2.get(j);
+                        int idOptions = Integer.parseInt(jso2.get("id").toString());
+                        int param = Integer.parseInt(jso2.get("param").toString());
+                        op.add(new Item.ItemOption(idOptions, param));
+                    }
+                    ConsignShopManager.gI().listItem.add(new ConsignItem(i, itemId, idPl, tab, gold, gem, quantity, isUp, op, isBuy));
                 }
-                ConsignShopManager.gI().listItem.add(new ConsignItem(i, itemId, idPl, tab, gold, gem, quantity, isUp, op, isBuy));
             }
             Logger.success(Logger.GREEN + "Successfully loaded Consign Item (" + ConsignShopManager.gI().listItem.size() + ")\n");
 
             //load mob template
-            ps = ConnectionDatabase.prepareStatement("select * from mob_template");
-            rs = ps.executeQuery();
-            while (rs.next()) {
-                MobTemplate mobTemp = new MobTemplate();
-                mobTemp.id = rs.getByte("id");
-                mobTemp.type = rs.getByte("type");
-                mobTemp.name = rs.getString("name");
-                mobTemp.hp = rs.getInt("hp");
-                mobTemp.rangeMove = rs.getByte("range_move");
-                mobTemp.speed = rs.getByte("speed");
-                mobTemp.dartType = rs.getByte("dart_type");
-                mobTemp.percentDame = rs.getByte("percent_dame");
-                mobTemp.percentTiemNang = rs.getByte("percent_tiem_nang");
-                MOB_TEMPLATES.add(mobTemp);
+            try (PreparedStatement ps = ConnectionDatabase.prepareStatement("select * from mob_template");
+                    ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    MobTemplate mobTemp = new MobTemplate();
+                    mobTemp.id = rs.getByte("id");
+                    mobTemp.type = rs.getByte("type");
+                    mobTemp.name = rs.getString("name");
+                    mobTemp.hp = rs.getInt("hp");
+                    mobTemp.rangeMove = rs.getByte("range_move");
+                    mobTemp.speed = rs.getByte("speed");
+                    mobTemp.dartType = rs.getByte("dart_type");
+                    mobTemp.percentDame = rs.getByte("percent_dame");
+                    mobTemp.percentTiemNang = rs.getByte("percent_tiem_nang");
+                    MOB_TEMPLATES.add(mobTemp);
+                }
             }
             Logger.success(Logger.GREEN + "Successfully loaded mob template (" + MOB_TEMPLATES.size() + ")\n");
 
             //load npc template
-            ps = ConnectionDatabase.prepareStatement("select * from npc_template");
-            rs = ps.executeQuery();
-            while (rs.next()) {
-                NpcTemplate npcTemp = new NpcTemplate();
-                npcTemp.id = rs.getByte("id");
-                npcTemp.name = rs.getString("name");
-                npcTemp.head = rs.getShort("head");
-                npcTemp.body = rs.getShort("body");
-                npcTemp.leg = rs.getShort("leg");
-                npcTemp.avatar = rs.getInt("avatar");
-                NPC_TEMPLATES.add(npcTemp);
+            try (PreparedStatement ps = ConnectionDatabase.prepareStatement("select * from npc_template");
+                    ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    NpcTemplate npcTemp = new NpcTemplate();
+                    npcTemp.id = rs.getByte("id");
+                    npcTemp.name = rs.getString("name");
+                    npcTemp.head = rs.getShort("head");
+                    npcTemp.body = rs.getShort("body");
+                    npcTemp.leg = rs.getShort("leg");
+                    npcTemp.avatar = rs.getInt("avatar");
+                    NPC_TEMPLATES.add(npcTemp);
+                }
             }
             Logger.success(Logger.GREEN + "Successfully loaded npc template (" + NPC_TEMPLATES.size() + ")\n");
-            ps = ConnectionDatabase.prepareStatement("select * from data_badges");
-            rs = ps.executeQuery();
-            while (rs.next()) {
-                BagesTemplate template = new BagesTemplate();
-                template.id = rs.getInt("id");
-                template.idEffect = rs.getInt("idEffect");
-                template.idItem = rs.getInt("idItem");
-                template.NAME = rs.getString("NAME");
+            try (PreparedStatement ps = ConnectionDatabase.prepareStatement("select * from data_badges");
+                    ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    BagesTemplate template = new BagesTemplate();
+                    template.id = rs.getInt("id");
+                    template.idEffect = rs.getInt("idEffect");
+                    template.idItem = rs.getInt("idItem");
+                    template.NAME = rs.getString("NAME");
 
-                JSONArray option = (JSONArray) JSONValue.parse(rs.getString("Options"));;
-                if (option != null) {
-                    for (int u = 0; u < option.size(); u++) {
-                        JSONObject jsonobject = (JSONObject) option.get(u);
-                        int optionId = Integer.parseInt(jsonobject.get("id").toString());
-                        int param = Integer.parseInt(jsonobject.get("param").toString());
-                        template.options.add(new Item.ItemOption(optionId, param));
+                    JSONArray option = (JSONArray) JSONValue.parse(rs.getString("Options"));
+                    if (option != null) {
+                        for (int u = 0; u < option.size(); u++) {
+                            JSONObject jsonobject = (JSONObject) option.get(u);
+                            int optionId = Integer.parseInt(jsonobject.get("id").toString());
+                            int param = Integer.parseInt(jsonobject.get("param").toString());
+                            template.options.add(new Item.ItemOption(optionId, param));
+                        }
                     }
+                    BAGES_TEMPLATES.add(template);
                 }
-                BAGES_TEMPLATES.add(template);
             }
             Logger.success(Logger.GREEN + "Successfully loaded badges template (" + BAGES_TEMPLATES.size() + ")\n");
             //load map template
-            ps = ConnectionDatabase.prepareStatement("select count(id) from map_template");
-            rs = ps.executeQuery();
-            if (rs.first()) {
-                int countRow = rs.getShort(1);
+            int countRow = -1;
+            try (PreparedStatement psCount = ConnectionDatabase.prepareStatement("select count(id) from map_template");
+                    ResultSet rsCount = psCount.executeQuery()) {
+                if (rsCount.first()) {
+                    countRow = rsCount.getShort(1);
+                }
+            }
+            if (countRow >= 0) {
                 MAP_TEMPLATES = new MapTemplate[countRow];
-                ps = ConnectionDatabase.prepareStatement("select * from map_template");
-                rs = ps.executeQuery();
-                short i = 0;
-                while (rs.next()) {
-                    MapTemplate mapTemplate = new MapTemplate();
-                    int mapId = rs.getInt("id");
-                    String mapName = rs.getString("name");
-                    mapTemplate.id = mapId;
-                    mapTemplate.name = mapName;
-                    mapTemplate.type = rs.getByte("type");
-                    mapTemplate.planetId = rs.getByte("planet_id");
-                    mapTemplate.bgType = rs.getByte("bg_type");
-                    mapTemplate.tileId = rs.getByte("tile_id");
-                    mapTemplate.bgId = rs.getByte("bg_id");
-                    mapTemplate.zones = rs.getByte("zones");
-                    mapTemplate.maxPlayerPerZone = rs.getByte("max_player");
-                    //load waypoints
-                    dataArray = (JSONArray) JSONValue.parse(rs.getString("waypoints")
-                            .replaceAll("\\[\"\\[", "[[")
-                            .replaceAll("\\]\"\\]", "]]")
-                            .replaceAll("\",\"", ",")
-                    );
-                    for (int j = 0; j < dataArray.size(); j++) {
-                        WayPoint wp = new WayPoint();
-                        JSONArray dtwp = (JSONArray) JSONValue.parse(String.valueOf(dataArray.get(j)));
-                        wp.name = String.valueOf(dtwp.get(0));
-                        wp.minX = Short.parseShort(String.valueOf(dtwp.get(1)));
-                        wp.minY = Short.parseShort(String.valueOf(dtwp.get(2)));
-                        wp.maxX = Short.parseShort(String.valueOf(dtwp.get(3)));
-                        wp.maxY = Short.parseShort(String.valueOf(dtwp.get(4)));
-                        wp.isEnter = Byte.parseByte(String.valueOf(dtwp.get(5))) == 1;
-                        wp.isOffline = Byte.parseByte(String.valueOf(dtwp.get(6))) == 1;
-                        wp.goMap = Short.parseShort(String.valueOf(dtwp.get(7)));
-                        wp.goX = Short.parseShort(String.valueOf(dtwp.get(8)));
-                        wp.goY = Short.parseShort(String.valueOf(dtwp.get(9)));
-                        mapTemplate.wayPoints.add(wp);
-                        dtwp.clear();
+                try (PreparedStatement ps = ConnectionDatabase.prepareStatement("select * from map_template");
+                        ResultSet rs = ps.executeQuery()) {
+                    short i = 0;
+                    while (rs.next()) {
+                        MapTemplate mapTemplate = new MapTemplate();
+                        int mapId = rs.getInt("id");
+                        String mapName = rs.getString("name");
+                        mapTemplate.id = mapId;
+                        mapTemplate.name = mapName;
+                        mapTemplate.type = rs.getByte("type");
+                        mapTemplate.planetId = rs.getByte("planet_id");
+                        mapTemplate.bgType = rs.getByte("bg_type");
+                        mapTemplate.tileId = rs.getByte("tile_id");
+                        mapTemplate.bgId = rs.getByte("bg_id");
+                        mapTemplate.zones = rs.getByte("zones");
+                        mapTemplate.maxPlayerPerZone = rs.getByte("max_player");
+                        //load waypoints
+                        dataArray = (JSONArray) JSONValue.parse(rs.getString("waypoints")
+                                .replaceAll("\\[\"\\[", "[[")
+                                .replaceAll("\\]\"\\]", "]]")
+                                .replaceAll("\",\"", ",")
+                        );
+                        for (int j = 0; j < dataArray.size(); j++) {
+                            WayPoint wp = new WayPoint();
+                            JSONArray dtwp = (JSONArray) JSONValue.parse(String.valueOf(dataArray.get(j)));
+                            wp.name = String.valueOf(dtwp.get(0));
+                            wp.minX = Short.parseShort(String.valueOf(dtwp.get(1)));
+                            wp.minY = Short.parseShort(String.valueOf(dtwp.get(2)));
+                            wp.maxX = Short.parseShort(String.valueOf(dtwp.get(3)));
+                            wp.maxY = Short.parseShort(String.valueOf(dtwp.get(4)));
+                            wp.isEnter = Byte.parseByte(String.valueOf(dtwp.get(5))) == 1;
+                            wp.isOffline = Byte.parseByte(String.valueOf(dtwp.get(6))) == 1;
+                            wp.goMap = Short.parseShort(String.valueOf(dtwp.get(7)));
+                            wp.goX = Short.parseShort(String.valueOf(dtwp.get(8)));
+                            wp.goY = Short.parseShort(String.valueOf(dtwp.get(9)));
+                            mapTemplate.wayPoints.add(wp);
+                            dtwp.clear();
+                        }
+                        dataArray.clear();
+                        //load mobs
+                        dataArray = (JSONArray) JSONValue.parse(rs.getString("mobs").replaceAll("\\\"", ""));
+                        mapTemplate.mobTemp = new byte[dataArray.size()];
+                        mapTemplate.mobLevel = new byte[dataArray.size()];
+                        mapTemplate.mobHp = new int[dataArray.size()];
+                        mapTemplate.mobX = new short[dataArray.size()];
+                        mapTemplate.mobY = new short[dataArray.size()];
+                        for (int j = 0; j < dataArray.size(); j++) {
+                            JSONArray dtm = (JSONArray) JSONValue.parse(String.valueOf(dataArray.get(j)));
+                            mapTemplate.mobTemp[j] = Byte.parseByte(String.valueOf(dtm.get(0)));
+                            mapTemplate.mobLevel[j] = Byte.parseByte(String.valueOf(dtm.get(1)));
+                            mapTemplate.mobHp[j] = Integer.parseInt(String.valueOf(dtm.get(2)));
+                            mapTemplate.mobX[j] = Short.parseShort(String.valueOf(dtm.get(3)));
+                            mapTemplate.mobY[j] = Short.parseShort(String.valueOf(dtm.get(4)));
+                            dtm.clear();
+                        }
+                        dataArray.clear();
+                        //load npcs
+                        dataArray = (JSONArray) JSONValue.parse(rs.getString("npcs").replaceAll("\\\"", ""));
+                        mapTemplate.npcId = new byte[dataArray.size()];
+                        mapTemplate.npcX = new short[dataArray.size()];
+                        mapTemplate.npcY = new short[dataArray.size()];
+                        for (int j = 0; j < dataArray.size(); j++) {
+                            JSONArray dtn = (JSONArray) JSONValue.parse(String.valueOf(dataArray.get(j)));
+                            mapTemplate.npcId[j] = Byte.parseByte(String.valueOf(dtn.get(0)));
+                            mapTemplate.npcX[j] = Short.parseShort(String.valueOf(dtn.get(1)));
+                            mapTemplate.npcY[j] = Short.parseShort(String.valueOf(dtn.get(2)));
+                            dtn.clear();
+                        }
+                        dataArray.clear();
+                        MAP_TEMPLATES[i++] = mapTemplate;
                     }
-                    dataArray.clear();
-                    //load mobs
-                    dataArray = (JSONArray) JSONValue.parse(rs.getString("mobs").replaceAll("\\\"", ""));
-                    mapTemplate.mobTemp = new byte[dataArray.size()];
-                    mapTemplate.mobLevel = new byte[dataArray.size()];
-                    mapTemplate.mobHp = new int[dataArray.size()];
-                    mapTemplate.mobX = new short[dataArray.size()];
-                    mapTemplate.mobY = new short[dataArray.size()];
-                    for (int j = 0; j < dataArray.size(); j++) {
-                        JSONArray dtm = (JSONArray) JSONValue.parse(String.valueOf(dataArray.get(j)));
-                        mapTemplate.mobTemp[j] = Byte.parseByte(String.valueOf(dtm.get(0)));
-                        mapTemplate.mobLevel[j] = Byte.parseByte(String.valueOf(dtm.get(1)));
-                        mapTemplate.mobHp[j] = Integer.parseInt(String.valueOf(dtm.get(2)));
-                        mapTemplate.mobX[j] = Short.parseShort(String.valueOf(dtm.get(3)));
-                        mapTemplate.mobY[j] = Short.parseShort(String.valueOf(dtm.get(4)));
-                        dtm.clear();
-                    }
-                    dataArray.clear();
-                    //load npcs
-                    dataArray = (JSONArray) JSONValue.parse(rs.getString("npcs").replaceAll("\\\"", ""));
-                    mapTemplate.npcId = new byte[dataArray.size()];
-                    mapTemplate.npcX = new short[dataArray.size()];
-                    mapTemplate.npcY = new short[dataArray.size()];
-                    for (int j = 0; j < dataArray.size(); j++) {
-                        JSONArray dtn = (JSONArray) JSONValue.parse(String.valueOf(dataArray.get(j)));
-                        mapTemplate.npcId[j] = Byte.parseByte(String.valueOf(dtn.get(0)));
-                        mapTemplate.npcX[j] = Short.parseShort(String.valueOf(dtn.get(1)));
-                        mapTemplate.npcY[j] = Short.parseShort(String.valueOf(dtn.get(2)));
-                        dtn.clear();
-                    }
-                    dataArray.clear();
-                    MAP_TEMPLATES[i++] = mapTemplate;
                 }
                 Logger.success(Logger.GREEN + "Successfully loaded map template (" + MAP_TEMPLATES.length + ")\n");
             }
 
-            ps = ConnectionDatabase.prepareStatement("select * from radar");
-            rs = ps.executeQuery();
-            while (rs.next()) {
-                RadarCard rd = new RadarCard();
-                rd.Id = rs.getShort("id");
-                rd.IconId = rs.getShort("iconId");
-                rd.Rank = rs.getByte("rank");
-                rd.Max = rs.getByte("max");
-                rd.Type = rs.getByte("type");
-                rd.Template = rs.getShort("mob_id");
-                rd.Name = rs.getString("name");
-                rd.Info = rs.getString("info");
-                JSONArray arr = (JSONArray) JSONValue.parse(rs.getString("body"));
-                for (int i = 0; i < arr.size(); i++) {
-                    JSONObject ob = (JSONObject) arr.get(i);
-                    if (ob != null) {
-                        rd.Head = Short.parseShort(ob.get("head").toString());
-                        rd.Body = Short.parseShort(ob.get("body").toString());
-                        rd.Leg = Short.parseShort(ob.get("leg").toString());
-                        rd.Bag = Short.parseShort(ob.get("bag").toString());
+            try (PreparedStatement ps = ConnectionDatabase.prepareStatement("select * from radar");
+                    ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    RadarCard rd = new RadarCard();
+                    rd.Id = rs.getShort("id");
+                    rd.IconId = rs.getShort("iconId");
+                    rd.Rank = rs.getByte("rank");
+                    rd.Max = rs.getByte("max");
+                    rd.Type = rs.getByte("type");
+                    rd.Template = rs.getShort("mob_id");
+                    rd.Name = rs.getString("name");
+                    rd.Info = rs.getString("info");
+                    JSONArray arr = (JSONArray) JSONValue.parse(rs.getString("body"));
+                    for (int i = 0; i < arr.size(); i++) {
+                        JSONObject ob = (JSONObject) arr.get(i);
+                        if (ob != null) {
+                            rd.Head = Short.parseShort(ob.get("head").toString());
+                            rd.Body = Short.parseShort(ob.get("body").toString());
+                            rd.Leg = Short.parseShort(ob.get("leg").toString());
+                            rd.Bag = Short.parseShort(ob.get("bag").toString());
+                        }
                     }
-                }
-                rd.Options.clear();
-                arr = (JSONArray) JSONValue.parse(rs.getString("options"));
-                for (int i = 0; i < arr.size(); i++) {
-                    JSONObject ob = (JSONObject) arr.get(i);
-                    if (ob != null) {
-                        rd.Options.add(new OptionCard(Integer.parseInt(ob.get("id").toString()), Short.parseShort(ob.get("param").toString()), Byte.parseByte(ob.get("activeCard").toString())));
+                    rd.Options.clear();
+                    arr = (JSONArray) JSONValue.parse(rs.getString("options"));
+                    for (int i = 0; i < arr.size(); i++) {
+                        JSONObject ob = (JSONObject) arr.get(i);
+                        if (ob != null) {
+                            rd.Options.add(new OptionCard(Integer.parseInt(ob.get("id").toString()), Short.parseShort(ob.get("param").toString()), Byte.parseByte(ob.get("activeCard").toString())));
+                        }
                     }
+                    rd.Require = rs.getShort("require");
+                    rd.RequireLevel = rs.getShort("require_level");
+                    rd.AuraId = rs.getShort("aura_id");
+                    RadarService.gI().RADAR_TEMPLATE.add(rd);
                 }
-                rd.Require = rs.getShort("require");
-                rd.RequireLevel = rs.getShort("require_level");
-                rd.AuraId = rs.getShort("aura_id");
-                RadarService.gI().RADAR_TEMPLATE.add(rd);
             }
             Logger.success(Logger.GREEN + "Successfully loaded radar template (" + RadarService.gI().RADAR_TEMPLATE.size() + ")\n");
 
             //Load giftcode
-            ps = ConnectionDatabase.prepareStatement("SELECT * FROM giftcode");
-            rs = ps.executeQuery();
-            while (rs.next()) {
-                GiftCode giftcode = new GiftCode();
-                giftcode.code = rs.getString("code");
-                giftcode.id = rs.getInt("id");
-                giftcode.countLeft = rs.getInt("count_left");
-                if (giftcode.countLeft == -1) {
-                    giftcode.countLeft = 999999999;
-                }
-                giftcode.datecreate = rs.getTimestamp("datecreate");
-                giftcode.dateexpired = rs.getTimestamp("expired");
-                JSONArray jar = (JSONArray) JSONValue.parse(rs.getString("detail"));
-                if (jar != null) {
-                    for (int i = 0; i < jar.size(); ++i) {
-                        JSONObject jsonObj = (JSONObject) jar.get(i);
-
-                        int id = Integer.parseInt(jsonObj.get("id").toString());
-                        int quantity = Integer.parseInt(jsonObj.get("quantity").toString());
-
-                        JSONArray option = (JSONArray) jsonObj.get("options");
-                        ArrayList<ItemOption> optionList = new ArrayList<>();
-
-                        if (option != null) {
-                            for (int u = 0; u < option.size(); u++) {
-                                JSONObject jsonobject = (JSONObject) option.get(u);
-                                int optionId = Integer.parseInt(jsonobject.get("id").toString());
-                                int param = Integer.parseInt(jsonobject.get("param").toString());
-                                optionList.add(new Item.ItemOption(optionId, param));
-                            }
-                        }
-
-                        giftcode.option.put(id, optionList);
-                        giftcode.detail.put(id, quantity);
+            try (PreparedStatement ps = ConnectionDatabase.prepareStatement("SELECT * FROM giftcode");
+                    ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    GiftCode giftcode = new GiftCode();
+                    giftcode.code = rs.getString("code");
+                    giftcode.id = rs.getInt("id");
+                    giftcode.countLeft = rs.getInt("count_left");
+                    if (giftcode.countLeft == -1) {
+                        giftcode.countLeft = 999999999;
                     }
-                }
+                    giftcode.datecreate = rs.getTimestamp("datecreate");
+                    giftcode.dateexpired = rs.getTimestamp("expired");
+                    JSONArray jar = (JSONArray) JSONValue.parse(rs.getString("detail"));
+                    if (jar != null) {
+                        for (int i = 0; i < jar.size(); ++i) {
+                            JSONObject jsonObj = (JSONObject) jar.get(i);
 
-                GiftCodeManager.gI().listGiftCode.add(giftcode);
+                            int id = Integer.parseInt(jsonObj.get("id").toString());
+                            int quantity = Integer.parseInt(jsonObj.get("quantity").toString());
+
+                            JSONArray option = (JSONArray) jsonObj.get("options");
+                            ArrayList<ItemOption> optionList = new ArrayList<>();
+
+                            if (option != null) {
+                                for (int u = 0; u < option.size(); u++) {
+                                    JSONObject jsonobject = (JSONObject) option.get(u);
+                                    int optionId = Integer.parseInt(jsonobject.get("id").toString());
+                                    int param = Integer.parseInt(jsonobject.get("param").toString());
+                                    optionList.add(new Item.ItemOption(optionId, param));
+                                }
+                            }
+
+                            giftcode.option.put(id, optionList);
+                            giftcode.detail.put(id, quantity);
+                        }
+                    }
+
+                    GiftCodeManager.gI().listGiftCode.add(giftcode);
+                }
             }
             Logger.success(Logger.GREEN + "Successfully loaded giftcode (" + GiftCodeManager.gI().listGiftCode.size() + ")\n");
 
@@ -985,16 +1010,6 @@ public final class Manager {
         } catch (Exception e) {
             Logger.logException(Manager.class, e, "Database loading error");
             System.exit(0);
-        } finally {
-            try {
-                if (rs != null) {
-                    rs.close();
-                }
-                if (ps != null) {
-                    ps.close();
-                }
-            } catch (SQLException e) {
-            }
         }
 
         DataGame.initAssetVersions();
@@ -1053,7 +1068,9 @@ public final class Manager {
 
     public void loadProperties() throws IOException {
         Properties properties = new Properties();
-        properties.load(new FileInputStream("Config.properties"));
+        try (FileInputStream fis = new FileInputStream("Config.properties")) {
+            properties.load(fis);
+        }
         Object value;
         if ((value = properties.get("server.sv")) != null) {
             SERVER = Byte.parseByte(String.valueOf(value));
@@ -1083,7 +1100,7 @@ public final class Manager {
                 linkServer += String.valueOf(value) + ":0,";
             }
         }
-        DataGame.LINK_IP_PORT = linkServer.substring(0, linkServer.length() - 1);
+        DataGame.LINK_IP_PORT = linkServer.isEmpty() ? "" : linkServer.substring(0, linkServer.length() - 1);
         if ((value = properties.get("server.waitlogin")) != null) {
             SECOND_WAIT_LOGIN = Byte.parseByte(String.valueOf(value));
         }
@@ -1113,20 +1130,19 @@ public final class Manager {
      */
     private int[][] readTileIndexTileType(int tileTypeFocus) {
         int[][] tileIndexTileType = null;
-        try {
-            DataInputStream dis = new DataInputStream(new FileInputStream("data/map/tile_set_info"));
-            int numTileMap = dis.readByte();
+        try (DataInputStream dis = new DataInputStream(new FileInputStream("data/map/tile_set_info"))) {
+            int numTileMap = dis.readUnsignedByte();
             tileIndexTileType = new int[numTileMap][];
             for (int i = 0; i < numTileMap; i++) {
-                int numTileOfMap = dis.readByte();
+                int numTileOfMap = dis.readUnsignedByte();
                 for (int j = 0; j < numTileOfMap; j++) {
                     int tileType = dis.readInt();
-                    int numIndex = dis.readByte();
+                    int numIndex = dis.readUnsignedByte();
                     if (tileType == tileTypeFocus) {
                         tileIndexTileType[i] = new int[numIndex];
                     }
                     for (int k = 0; k < numIndex; k++) {
-                        int typeIndex = dis.readByte();
+                        int typeIndex = dis.readUnsignedByte();
                         if (tileType == tileTypeFocus) {
                             tileIndexTileType[i][k] = typeIndex;
 
@@ -1198,37 +1214,16 @@ public final class Manager {
         }
     }
     public static void reloadShop() {
-        PreparedStatement ps = null;
-        ResultSet rs = null;
-        try (Connection con = DBConnecter.getConnectionServer();) {
+        try (Connection con = DBConnecter.getConnectionServer()) {
             // load shop
-            SHOPS = ShopDAO.getShops(con);
+            List<Shop> newShops = ShopDAO.getShops(con);
+            if (newShops != null) {
+                SHOPS = newShops;
+            }
 //            PHUC_LOIS = PhucLoiDAO.loadPhucLois(con);
             System.out.println("OPTIMUS LOADSHOP OK (" + SHOPS.size() + ")\n");
-            try {
-                if (rs != null) {
-                    rs.close();
-                }
-                if (ps != null) {
-                    ps.close();
-                }
-            } catch (SQLException ex) {
-                ex.printStackTrace();
-            }
         } catch (Exception e) {
-            e.printStackTrace();
-            System.exit(0);
-        } finally {
-            try {
-                if (rs != null) {
-                    rs.close();
-                }
-                if (ps != null) {
-                    ps.close();
-                }
-            } catch (SQLException ex) {
-                ex.printStackTrace();
-            }
+            Logger.logException(Manager.class, e, "Reload shop failed, keeping previous shop data");
         }
     }
 

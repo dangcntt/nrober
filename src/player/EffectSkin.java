@@ -210,7 +210,10 @@ public class EffectSkin {
                                 hpHut += subHp;
                                 pl.injured(null, subHp, true, false);
                             }
-                            mpHut += subMp;
+                            if (subMp > 0) {
+                                mpHut += subMp;
+                                pl.nPoint.subMP(subMp);
+                            }
                             PlayerService.gI().sendInfoHpMpMoney(pl);
                             Service.gI().Send_Info_NV(pl);
                         }
