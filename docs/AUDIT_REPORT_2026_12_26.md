@@ -46,6 +46,8 @@ Complete engineering summary of all **47 commits** across **`main`** (**31 commi
 | S9E (Deadlock, Hitbox, ToriBot & Suite 32) | `7f6b71eec` | 6 files (`+597/-13`) | `fix(s9e): resolve AB-BA clan deadlock, beam Y-hitbox floor, ToriBot pre-check & add Suite 32 (4069 pass)` |
 | S9G (Inventory, Clan, Controller, Shutdown, Service) | `416079abf` | 5 files (`+1039/-467`) | `fix(s9g): patch Inventory box dupe & atomic addItemList, Clan races, Controller auth, ServerManager shutdown & Service thread leak` |
 | S9H (ComebackBoost, Qty, goToGiuMa & Suite 33) | `7ab711ad9` | 8 files (`+535/-17`) | `fix(s9h): patch ComebackBoost gold overwrite, preserve currency qty, goToGiuMa flag, pendingClanCreators & Suite 33 (4202 pass)` |
+| S9I (Docs Sync & Runbook) | `6a3ea2f94` | 3 files (`+170/-14`) | `docs(s9h): sync Sprint #1-#2 commit tables, SQL import order, 6 guide PNGs & 4202/4202 PASS scoreboard` |
+| S9J (Dungeons, GuildBoss, EndlessTower & PvP) | `ed7959b50` | 19 files (`+863/-396`) | `fix(s9j): add dungeon pool locks, BDKB/BlackBallWar locks, GuildBoss/EndlessTower reward safety & SuperRank entry charge` |
 
 ### Sprint #1 — `web` Repo (`88a686e` → `d180419`, 8 commits)
 
@@ -60,7 +62,7 @@ Complete engineering summary of all **47 commits** across **`main`** (**31 commi
 | Web (Wave 17 Polish) | `e37ed8b` | 3 files (`+70/-28`) | `fix(web): APP_ENV secret load order, bridge delete counts & flock finally safety` |
 | Web (Wave 19 Mobile CSS) | `d180419` | 1 file (`+2/-2`) | `fix(web): prevent 320px mobile overflow on hao-quang.php grids` |
 
-### Sprint #2 — `web` Repo (`6b02c55` → `7bdcb6e`, 8 commits)
+### Sprint #2 — `web` Repo (`6b02c55` → `653cd33`, 9 commits)
 
 | Stage / Scope | Commit | Diff Stat | Summary |
 |---|---|---:|---|
@@ -72,6 +74,7 @@ Complete engineering summary of all **47 commits** across **`main`** (**31 commi
 | Web (`cong-cu.php` Tabs 5–6) | `9fe8eb1` | 1 file (`+668/-5`) | `feat(web): add SKH/Aura (Tab 5) and Rebirth/Pet 2.0 (Tab 6) to cong-cu.php` |
 | Web (Cross-link Tabs 5–6) | `67d6a8a` | 3 files (`+63/-4`) | `feat(web): cross-link cong-cu.php SKH/Aura & Rebirth/Pet 2.0 tabs` |
 | Web (S9 Polish & Safe Links) | `7bdcb6e` | 8 files (`+147/-122`) | `fix(web): callout bullets, safe links, nested lists, mobile overflow, hashchange & remove conflicting style.css` |
+| Web (429 Viewport Meta) | `653cd33` | 1 file (`+1/-1`) | `fix(web): add viewport meta to 429 rate-limit page` |
 
 ---
 
