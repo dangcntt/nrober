@@ -115,84 +115,103 @@ public class Mob {
         }
     }
 
-    public synchronized void injured(Player plAtt, long damage, boolean dieWhenHpFull) {
-        if (!this.isDie()) {
-            if (damage < 0) {
-                damage = 0;
-            }
-            if (damage == 0) {
-                return;
-            }
-            if (damage >= this.point.hp) {
-                damage = this.point.hp;
-            }
-            if (!dieWhenHpFull) {
-                if (this.zone.map.mapId != 164) {
-                    if (this.point.hp == this.point.maxHp && damage >= this.point.hp) {
-                        damage = this.point.hp - 1;
+    public void injured(Player plAtt, long damage, boolean dieWhenHpFull) {
+        boolean wasAlive = false;
+        boolean justDied = false;
+        boolean counterAttackLvMob = false;
+        boolean counterAttackBoss = false;
+        long appliedDamage = 0L;
+
+        synchronized (this) {
+            if (!this.isDie()) {
+                if (damage < 0) {
+                    damage = 0;
+                }
+                if (damage == 0) {
+                    return;
+                }
+                if (damage >= this.point.hp) {
+                    damage = this.point.hp;
+                }
+                if (!dieWhenHpFull) {
+                    if (this.zone.map.mapId != 164) {
+                        if (this.point.hp == this.point.maxHp && damage >= this.point.hp) {
+                            damage = this.point.hp - 1;
+                        }
+                        if ((this.tempId == ConstMob.MOC_NHAN || this.tempId == ConstMob.BU_NHIN_MA_QUAI) && damage > this.point.maxHp / 10) {
+                            damage = this.point.maxHp / 10;
+                        }
                     }
-                    if ((this.tempId == ConstMob.MOC_NHAN || this.tempId == ConstMob.BU_NHIN_MA_QUAI) && damage > this.point.maxHp / 10) {
-                        damage = this.point.maxHp / 10;
+                }
+                if (MapService.gI().isMapKhiGasHuyDiet(this.zone.map.mapId)) {
+                    boolean mob76Die = true;
+                    for (Mob mob : this.zone.mobs) {
+                        if (!mob.isDie() && mob.tempId == ConstMob.CO_MAY_HUY_DIET) {
+                            mob76Die = false;
+                            break;
+                        }
+                    }
+                    if (!mob76Die && plAtt != null && plAtt.playerSkill != null && plAtt.playerSkill.skillSelect != null) {
+                        switch (plAtt.playerSkill.skillSelect.template.id) {
+                            case Skill.LIEN_HOAN, Skill.ANTOMIC, Skill.MASENKO, Skill.KAMEJOKO ->
+                                damage = 1;
+                        }
+                    }
+                }
+                if (!dieWhenHpFull && !isBigBoss() && !MapService.gI().isMapPhoBan(this.zone.map.mapId) && this.lvMob > 0 && plAtt != null && plAtt.charms.tdOaiHung < System.currentTimeMillis()) {
+                    long baseCap = Math.min(this.point.maxHp, 20_000_000L);
+                    damage = (int) Math.max(1L, baseCap / 10L);
+                    counterAttackLvMob = true;
+                }
+                if (plAtt != null && plAtt.isBoss && this.tempId > 0 && Util.isTrue(1, 2) && Util.canDoWithTime(lastTimeAttackPlayer, 2500)) {
+                    counterAttackBoss = true;
+                    lastTimeAttackPlayer = System.currentTimeMillis();
+                }
+
+                damage = Math.min(2_147_483_647L, Math.max(0L, damage));
+
+                this.point.hp -= damage;
+                appliedDamage = damage;
+                wasAlive = true;
+                addTemporaryEnemies(plAtt);
+                if (this.isDie()) {
+                    justDied = true;
+                    this.status = 0;
+                    this.setDie();
+                    this.temporaryEnemies.clear();
+                    if (this.id == 13) {
+                        this.zone.isbulon1Alive = false;
+                    }
+                    if (this.id == 14) {
+                        this.zone.isbulon2Alive = false;
                     }
                 }
             }
-            if (MapService.gI().isMapKhiGasHuyDiet(this.zone.map.mapId)) {
-                boolean mob76Die = true;
-                for (Mob mob : this.zone.mobs) {
-                    if (!mob.isDie() && mob.tempId == ConstMob.CO_MAY_HUY_DIET) {
-                        mob76Die = false;
-                        break;
-                    }
-                }
-                if (!mob76Die && plAtt != null && plAtt.playerSkill != null && plAtt.playerSkill.skillSelect != null) {
-                    switch (plAtt.playerSkill.skillSelect.template.id) {
-                        case Skill.LIEN_HOAN, Skill.ANTOMIC, Skill.MASENKO, Skill.KAMEJOKO ->
-                            damage = 1;
-                    }
-                }
-            }
-            if (!dieWhenHpFull && !isBigBoss() && !MapService.gI().isMapPhoBan(this.zone.map.mapId) && this.lvMob > 0 && plAtt != null && plAtt.charms.tdOaiHung < System.currentTimeMillis()) {
-                long baseCap = Math.min(this.point.maxHp, 20_000_000L);
-                damage = (int) Math.max(1L, baseCap / 10L);
+        }
+
+        if (wasAlive) {
+            if (counterAttackLvMob || counterAttackBoss) {
                 this.mobAttackPlayer(plAtt);
             }
-            if (plAtt != null && plAtt.isBoss && this.tempId > 0 && Util.isTrue(1, 2) && Util.canDoWithTime(lastTimeAttackPlayer, 2500)) {
-                this.mobAttackPlayer(plAtt);
-                lastTimeAttackPlayer = System.currentTimeMillis();
-            }
-
-            damage = Math.min(2_147_483_647L, Math.max(0L, damage));
-
-            this.point.hp -= damage;
-            addTemporaryEnemies(plAtt);
-            if (this.isDie()) {
-                this.status = 0;
-                this.setDie();
-                this.temporaryEnemies.clear();
+            if (justDied) {
                 if (plAtt != null) {
-                    this.sendMobDieAffterAttacked(plAtt, (int) damage);
+                    this.sendMobDieAffterAttacked(plAtt, (int) appliedDamage);
                     TaskService.gI().checkDoneTaskKillMob(plAtt, this);
                     TaskService.gI().checkDoneSideTaskKillMob(plAtt, this);
                     TaskService.gI().checkDoneClanTaskKillMob(plAtt, this);
                     AchievementService.gI().checkDoneTaskKillMob(plAtt, this);
                 }
-                if (this.id == 13) {
-                    this.zone.isbulon1Alive = false;
-                }
-                if (this.id == 14) {
-                    this.zone.isbulon2Alive = false;
-                }
             } else {
-                this.sendMobStillAliveAffterAttacked((int) damage, plAtt != null ? (plAtt.nPoint != null && plAtt.nPoint.isCrit) : false);
+                this.sendMobStillAliveAffterAttacked((int) appliedDamage, plAtt != null ? (plAtt.nPoint != null && plAtt.nPoint.isCrit) : false);
             }
             if (plAtt != null) {
                 if (plAtt.isPl() && plAtt.satellite != null && plAtt.satellite.isDefend) {
                     plAtt.satellite.isDefend = false;
                 }
-                long tn = getTiemNangForPlayer(plAtt, damage);
+                long tn = getTiemNangForPlayer(plAtt, appliedDamage);
                 Service.gI().addSMTN(plAtt, (byte) 2, tn, true);
                 TrainingService.gI().tangTnsmLuyenTap(plAtt, tn);
-                plAtt.total_damage_maydam += damage;
+                plAtt.total_damage_maydam += appliedDamage;
                 Service.gI().updatePlayerTotalDamage(plAtt);
             }
         }

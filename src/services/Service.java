@@ -2082,20 +2082,29 @@ public class Service {
     }
 
     private static final long TOP_ROYAL_CACHE_TTL_MS = 60_000L;
+    private static final long TOP_ROYAL_RETRY_BACKOFF_MS = 15_000L;
     private static volatile long lastTopRoyalRefreshMs = 0L;
+    private static volatile long nextTopRoyalRetryMs = 0L;
+    private static volatile boolean topRoyalCacheLoaded = false;
     private static final AtomicBoolean topRoyalRefreshing = new AtomicBoolean(false);
     private static volatile Map<Long, Integer> topRoyalRankCache = Collections.emptyMap();
+    private static final ScheduledExecutorService TOP_ROYAL_SCHED =
+            Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "Aura-TopRoyal-Refresh");
+                t.setDaemon(true);
+                return t;
+            });
 
     private void refreshTopRoyalCacheIfNeeded() {
         long now = System.currentTimeMillis();
-        if (now - lastTopRoyalRefreshMs < TOP_ROYAL_CACHE_TTL_MS) {
+        if (now < nextTopRoyalRetryMs
+                || (topRoyalCacheLoaded && now - lastTopRoyalRefreshMs < TOP_ROYAL_CACHE_TTL_MS)) {
             return;
         }
         if (!topRoyalRefreshing.compareAndSet(false, true)) {
             return;
         }
-        lastTopRoyalRefreshMs = now;
-        Thread t = new Thread(() -> {
+        TOP_ROYAL_SCHED.execute(() -> {
             Map<Long, Integer> next = new HashMap<>();
             try (Connection con = LocalManager.getConnection();
                  PreparedStatement ps = con.prepareStatement(
@@ -2109,14 +2118,16 @@ public class Service {
                     }
                 }
                 topRoyalRankCache = next;
+                topRoyalCacheLoaded = true;
+                lastTopRoyalRefreshMs = System.currentTimeMillis();
+                nextTopRoyalRetryMs = 0L;
             } catch (Exception e) {
-                // Giữ cache cũ nếu DB bận hoặc chưa có bảng super_rank
+                // Giữ cache cũ nếu DB bận hoặc chưa có bảng super_rank; thử lại sau 15s
+                nextTopRoyalRetryMs = System.currentTimeMillis() + TOP_ROYAL_RETRY_BACKOFF_MS;
             } finally {
                 topRoyalRefreshing.set(false);
             }
-        }, "Aura-TopRoyal-Refresh");
-        t.setDaemon(true);
-        t.start();
+        });
     }
 
     private int getTopRoyalRank(Player pl) {
@@ -2124,11 +2135,14 @@ public class Service {
             return -1;
         }
         refreshTopRoyalCacheIfNeeded();
+        if (topRoyalCacheLoaded) {
+            Integer cached = topRoyalRankCache.get(pl.id);
+            return cached != null ? cached : -1;
+        }
         if (pl.superRank != null && pl.superRank.rank >= 1 && pl.superRank.rank <= 3) {
             return pl.superRank.rank;
         }
-        Integer cached = topRoyalRankCache.get(pl.id);
-        return cached != null ? cached : -1;
+        return -1;
     }
 
     private int resolveAuraRingId(Player pl, int backEffId) {

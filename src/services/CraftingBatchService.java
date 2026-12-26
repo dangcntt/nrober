@@ -75,6 +75,8 @@ public final class CraftingBatchService {
 
     // Per-player re-entrancy lock (avoids double-click/replay races)
     private final ConcurrentHashMap<Long, AtomicBoolean> activeLocks = new ConcurrentHashMap<>();
+    // Per-player pity lock (prevents concurrent rollUpgradeWithPity sharing pity guarantee)
+    private final ConcurrentHashMap<Long, Object> pityLocks = new ConcurrentHashMap<>();
 
     // Daemon async writer for crafting receipts (zero game-thread blocking)
     private final ExecutorService receiptWriter = Executors.newSingleThreadExecutor(r -> {
@@ -220,44 +222,50 @@ public final class CraftingBatchService {
             String stopReason = "Đã đạt giới hạn " + maxRolls + " lần thử";
 
             // Pure CPU loop — ZERO Thread.sleep, ZERO JDBC inside loop
-            for (int i = 0; i < maxRolls; i++) {
-                if (curStar >= targetStar) {
-                    stopReason = "Đã đạt mục tiêu " + curStar + " sao";
-                    break;
-                }
-                if (!isItemInPlayerBag(player, targetItem)) {
-                    stopReason = "Vật phẩm không còn trong hành trang";
-                    break;
-                }
-
-                long goldCost = CombineSystem.getGoldPhaLeHoa(curStar);
-                int gemCost = CombineSystem.getGemPhaLeHoa(curStar);
-                if (goldCost <= 0L && gemCost <= 0) {
-                    stopReason = "Đã đạt mốc sao tối đa hỗ trợ";
-                    break;
-                }
-                if (player.inventory.gold < goldCost || player.inventory.getGem() < gemCost) {
-                    stopReason = "Không đủ vàng hoặc ngọc";
-                    break;
-                }
-
-                // Deduct safely with long guard (avoids Inventory.subGold(int) overflow)
-                player.inventory.gold -= goldCost;
-                if (gemCost > 0) {
-                    player.inventory.subGem(gemCost);
-                }
-                goldSpent += goldCost;
-                gemSpent += gemCost;
-                attempts++;
-
-                // Single source of truth real ratio (ZERO getFakeRatio!)
-                float realRatio = CombineSystem.getRatioPhaLeHoa(curStar);
-                if (Util.isTrue(realRatio, 100L)) {
-                    curStar++;
-                    setStarCount(targetItem, curStar);
+            synchronized (player.inventory) {
+                for (int i = 0; i < maxRolls; i++) {
                     if (curStar >= targetStar) {
-                        stopReason = "Thành công đạt " + curStar + " sao!";
+                        stopReason = "Đã đạt mục tiêu " + curStar + " sao";
                         break;
+                    }
+                    if (!isItemInPlayerBag(player, targetItem)) {
+                        stopReason = "Vật phẩm không còn trong hành trang";
+                        break;
+                    }
+
+                    long goldCost = CombineSystem.getGoldPhaLeHoa(curStar);
+                    int gemCost = CombineSystem.getGemPhaLeHoa(curStar);
+                    if (goldCost < 0L || gemCost < 0) {
+                        stopReason = "Cấu hình chi phí pha lê hóa không hợp lệ";
+                        break;
+                    }
+                    if (goldCost == 0L && gemCost == 0) {
+                        stopReason = "Đã đạt mốc sao tối đa hỗ trợ";
+                        break;
+                    }
+                    if (player.inventory.gold < goldCost || player.inventory.getGem() < gemCost) {
+                        stopReason = "Không đủ vàng hoặc ngọc";
+                        break;
+                    }
+
+                    // Deduct safely with long guard (avoids Inventory.subGold(int) overflow)
+                    player.inventory.gold -= goldCost;
+                    if (gemCost > 0) {
+                        player.inventory.subGem(gemCost);
+                    }
+                    goldSpent += goldCost;
+                    gemSpent += gemCost;
+                    attempts++;
+
+                    // Single source of truth real ratio (ZERO getFakeRatio!)
+                    float realRatio = CombineSystem.getRatioPhaLeHoa(curStar);
+                    if (Util.isTrue(realRatio, 100L)) {
+                        curStar++;
+                        setStarCount(targetItem, curStar);
+                        if (curStar >= targetStar) {
+                            stopReason = "Thành công đạt " + curStar + " sao!";
+                            break;
+                        }
                     }
                 }
             }
@@ -317,11 +325,14 @@ public final class CraftingBatchService {
             return false;
         }
         String systemKey = "UPG_" + (fromLevel + 1);
-        int missCount = readPityMissCount(player.id, systemKey);
-        boolean guaranteed = (missCount + 1) >= spec.hardPity;
-        boolean success = guaranteed || Util.isTrue(spec.realRatioPct, 100L);
-        updatePityState(player.id, systemKey, success);
-        return success;
+        Object lock = pityLocks.computeIfAbsent(player.id, k -> new Object());
+        synchronized (lock) {
+            int missCount = readPityMissCount(player.id, systemKey);
+            boolean guaranteed = (missCount + 1) >= spec.hardPity;
+            boolean success = guaranteed || Util.isTrue(spec.realRatioPct, 100L);
+            updatePityState(player.id, systemKey, success);
+            return success;
+        }
     }
 
     // =========================================================================

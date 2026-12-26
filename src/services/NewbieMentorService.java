@@ -181,6 +181,16 @@ public final class NewbieMentorService {
             this.towerFloor = 0;
             return copy;
         }
+
+        synchronized void add(WeeklyDelta other) {
+            if (other == null) {
+                return;
+            }
+            this.mobKill += other.mobKill;
+            this.bossKill += other.bossKill;
+            this.sideTask += other.sideTask;
+            this.towerFloor += other.towerFloor;
+        }
     }
 
     private static final class ExtraFlags {
@@ -761,7 +771,7 @@ public final class NewbieMentorService {
         int claimed = 0;
         String lastMsg = "Chưa có nhiệm vụ tuần Sư Đồ nào đủ điều kiện nhận.";
         for (Long relId : relIds) {
-            for (int q = 1; q <= 3; q++) {
+            for (int q = 1; q <= 4; q++) {
                 ClaimResult cr = claimWeeklyQuest(player, relId, q);
                 if (cr.ok) {
                     claimed++;
@@ -1301,6 +1311,7 @@ public final class NewbieMentorService {
                 + "q_boss_kill = q_boss_kill + VALUES(q_boss_kill), "
                 + "q_side_task = q_side_task + VALUES(q_side_task), "
                 + "q_tower_floor = q_tower_floor + VALUES(q_tower_floor)";
+        List<Map.Entry<Long, WeeklyDelta>> drained = new ArrayList<>();
         try (Connection con = DBConnecter.getConnectionServer();
              PreparedStatement ps = con.prepareStatement(sql)) {
             int batchCount = 0;
@@ -1309,6 +1320,7 @@ public final class NewbieMentorService {
                 if (d.isEmpty()) {
                     continue;
                 }
+                drained.add(new java.util.AbstractMap.SimpleEntry<>(entry.getKey(), d));
                 ps.setLong(1, entry.getKey());
                 ps.setString(2, weekKey);
                 ps.setInt(3, d.mobKill);
@@ -1322,6 +1334,9 @@ public final class NewbieMentorService {
                 ps.executeBatch();
             }
         } catch (Exception e) {
+            for (Map.Entry<Long, WeeklyDelta> item : drained) {
+                weeklyBuffer.computeIfAbsent(item.getKey(), k -> new WeeklyDelta()).add(item.getValue());
+            }
             Logger.warning("[NewbieMentorService] flushMentorWeeklyBuffer error: " + e.getMessage() + "\n");
         }
     }

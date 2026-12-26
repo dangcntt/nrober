@@ -30,10 +30,8 @@ public final class SprintItemUseService {
             }
             case 1906 -> {
                 DailyRetentionService.WheelSpinResult res = DailyRetentionService.gI()
-                        .spinWheel(pl, "item1906-" + pl.id + "-" + System.currentTimeMillis());
+                        .spinWheelWithTicket(pl);
                 if (res.success) {
-                    InventoryService.gI().subQuantityItemsBag(pl, item, 1);
-                    InventoryService.gI().sendItemBags(pl);
                     Service.gI().sendThongBaoOK(pl,
                             "Vòng Quay Minh Bạch\nTrúng: " + res.rewardLabel
                             + "\nPity: " + res.pityAfter + "/50");

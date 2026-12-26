@@ -169,6 +169,7 @@ public final class GiftCodeCampaignService {
         String title = code;
         String rewardsJson = "[]";
         String inboxBaseRef = "";
+        boolean overrideApproved = false;
 
         Connection con = null;
         try {
@@ -178,7 +179,7 @@ public final class GiftCodeCampaignService {
             // 1. Lock campaign row
             final String campSql = "SELECT id, title, cohort_type, start_at, end_at, max_total_uses, used_count, "
                     + "max_per_account, max_per_ip, min_power, min_account_age_days, comeback_inactive_days, "
-                    + "require_active, target_account_ids_json, rewards_json, status "
+                    + "require_active, target_account_ids_json, rewards_json, s2b_audit_flag, s2b_override_reason, status "
                     + "FROM giftcode_campaigns WHERE campaign_code = ? LIMIT 1 FOR UPDATE";
 
             String cohortType;
@@ -193,6 +194,8 @@ public final class GiftCodeCampaignService {
             int comebackDays;
             int requireActive;
             String targetAccJson;
+            String s2bAuditFlag;
+            String s2bOverrideReason;
             String status;
 
             try (PreparedStatement ps = con.prepareStatement(campSql)) {
@@ -217,7 +220,11 @@ public final class GiftCodeCampaignService {
                     requireActive = rs.getInt("require_active");
                     targetAccJson = rs.getString("target_account_ids_json");
                     rewardsJson = rs.getString("rewards_json");
+                    s2bAuditFlag = rs.getString("s2b_audit_flag");
+                    s2bOverrideReason = rs.getString("s2b_override_reason");
                     status = rs.getString("status");
+                    overrideApproved = "OVERRIDE_APPROVED".equalsIgnoreCase(s2bAuditFlag)
+                            && s2bOverrideReason != null && !s2bOverrideReason.trim().isEmpty();
                 }
             }
 
@@ -310,7 +317,7 @@ public final class GiftCodeCampaignService {
         }
 
         // 6. Dispatch rewards into unified inbox (keeps -1/-2/-3 currencies & enforces opt 30)
-        int partsSent = enqueueCampaignRewards(accountId, playerId, inboxBaseRef, title, rewardsJson);
+        int partsSent = enqueueCampaignRewards(accountId, playerId, inboxBaseRef, title, rewardsJson, overrideApproved);
         if (partsSent > 0) {
             return new RedeemResult(true, "Đổi mã [" + code + "] thành công! Quà đã gửi vào Hộp Thư Thưởng.", campaignId);
         }
@@ -318,7 +325,7 @@ public final class GiftCodeCampaignService {
     }
 
     private int enqueueCampaignRewards(int accountId, int playerId, String baseRef,
-            String title, String rewardsJson) {
+            String title, String rewardsJson, boolean overrideApproved) {
         Timestamp expiresAt = new Timestamp(System.currentTimeMillis() + INBOX_EXPIRE_MS);
         long totalGold = 0L;
         int totalGem = 0;
@@ -347,9 +354,9 @@ public final class GiftCodeCampaignService {
                     } else if (itemId == ITEM_RUBY) {
                         totalRuby += qty;
                     } else if (itemId >= 0) {
-                        // Safety: reject unbound Thoi Vang (457)
+                        // Safety: reject unbound Thoi Vang (457); honor admin-approved s2b_override_reason
                         String optsJson = ensureOpt30Json(obj.has("opts") ? obj.get("opts") : null);
-                        if (itemId == ITEM_THOI_VANG && qty > S2B_MAX_BOUND_TV_PER_CODE) {
+                        if (itemId == ITEM_THOI_VANG && !overrideApproved && qty > S2B_MAX_BOUND_TV_PER_CODE) {
                             qty = S2B_MAX_BOUND_TV_PER_CODE;
                         }
                         partIdx++;

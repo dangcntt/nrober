@@ -599,7 +599,7 @@ public final class WebAdminApiHandler {
                         return ok(msg);
                     }
                     case "start_trivia_clan": {
-                        boolean started = services.TriviaEventService.gI().startQuizSession("CLAN");
+                        boolean started = services.TriviaEventService.gI().startQuizSession("GUILD");
                         String msg = started ? "Đã mở phiên Đố Vui Bang Hội!" : "Đang có phiên Đố Vui chạy sẵn hoặc cờ tắt.";
                         WebAdminCodec.appendLog(actor, "events", msg);
                         return ok(msg);
@@ -627,6 +627,23 @@ public final class WebAdminApiHandler {
                         String msg = "Đã flush Telemetry BI: " + server.TelemetryBiService.gI().getHealthStats();
                         WebAdminCodec.appendLog(actor, "bi", msg);
                         return ok(msg);
+                    }
+                    case "bi_test_alert": {
+                        String metricKey = WebAdminCodec.getStr(in, "metric_key", "ECON_D90_D15_LIQ37M").trim();
+                        String channel = WebAdminCodec.getStr(in, "channel", "BOTH").trim().toUpperCase();
+                        String triggeredBy = WebAdminCodec.getStr(in, "triggered_by", actor).trim();
+                        boolean dispatched = server.OpsAlertNotifier.sendTestAlert(
+                                triggeredBy + " [" + metricKey + " / " + channel + "]");
+                        String msg = dispatched
+                                ? "Đã gửi cảnh báo thử nghiệm BI (" + metricKey + ", " + channel + ")."
+                                : "OpsAlertNotifier chưa bật (FEATURE_OPS_WEBHOOK hoặc cấu hình webhook trống).";
+                        WebAdminCodec.appendLog(actor, "bi_alert", msg);
+                        JsonObject extra = new JsonObject();
+                        extra.addProperty("ok", dispatched);
+                        extra.addProperty("dispatched", dispatched);
+                        extra.addProperty("metric_key", metricKey);
+                        extra.addProperty("channel", channel);
+                        return ok(msg, extra);
                     }
                     case "expire_inbox": {
                         int expired = database.RewardInboxDAO.expireOldEntries();

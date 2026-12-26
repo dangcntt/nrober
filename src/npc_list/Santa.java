@@ -196,6 +196,7 @@ public class Santa extends Npc {
             return;
         }
         player.hideEquipAura = false;
+        player.combatSurgeActive = false;
         player.customAuraOverrideId = backId;
         player.customRingOverrideId = -1;
         player.customFrontOverrideId = -1;
@@ -224,6 +225,7 @@ public class Santa extends Npc {
             return;
         }
         player.hideEquipAura = false;
+        player.combatSurgeActive = false;
         player.auraPrefsDirty = true;
         if (layerType == 2) {
             ensureBackAuraForMix(player);
@@ -348,6 +350,7 @@ public class Santa extends Npc {
                         player.customRingOverrideId = -1;
                         player.customFrontOverrideId = -1;
                         player.hideEquipAura = false;
+                        player.combatSurgeActive = false;
                         player.auraPrefsDirty = true;
                         PlayerAuraPrefsDAO.saveNow(player);
                         Service.gI().refreshEquipmentAura(player, true);
@@ -419,6 +422,7 @@ public class Santa extends Npc {
                         player.customRingOverrideId = -1;
                         player.customFrontOverrideId = -1;
                         player.hideEquipAura = false;
+                        player.combatSurgeActive = false;
                         player.auraPrefsDirty = true;
                         PlayerAuraPrefsDAO.saveNow(player);
                         Service.gI().refreshEquipmentAura(player, true);

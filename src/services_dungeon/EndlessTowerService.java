@@ -127,6 +127,9 @@ public class EndlessTowerService {
     // =========================================================================
     private final ConcurrentHashMap<Long, TowerInstance> activeByPlayer = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Long, Object> playerLocks = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Long, Integer> prevSoloMaxByPlayer = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Long, Integer> prevPartyMaxByPlayer = new ConcurrentHashMap<>();
+    private final Object partyReserveLock = new Object();
     private final Object zoneAllocLock = new Object();
 
     private EndlessTowerService() {
@@ -153,10 +156,19 @@ public class EndlessTowerService {
         public final int dailyRuns;
         public final LocalDate lastRunDate;
         public final Set<Integer> claimedMilestones;
+        public final int prevWeekSoloMaxFloor;
+        public final int prevWeekPartyMaxFloor;
 
         public TowerProgress(long playerId, String weekKey, int soloMaxFloor, int soloBestMs,
                 int partyMaxFloor, int partyBestMs, int dailyRuns, LocalDate lastRunDate,
                 Set<Integer> claimedMilestones) {
+            this(playerId, weekKey, soloMaxFloor, soloBestMs, partyMaxFloor, partyBestMs,
+                    dailyRuns, lastRunDate, claimedMilestones, 0, 0);
+        }
+
+        public TowerProgress(long playerId, String weekKey, int soloMaxFloor, int soloBestMs,
+                int partyMaxFloor, int partyBestMs, int dailyRuns, LocalDate lastRunDate,
+                Set<Integer> claimedMilestones, int prevWeekSoloMaxFloor, int prevWeekPartyMaxFloor) {
             this.playerId = playerId;
             this.weekKey = weekKey;
             this.soloMaxFloor = soloMaxFloor;
@@ -166,6 +178,8 @@ public class EndlessTowerService {
             this.dailyRuns = dailyRuns;
             this.lastRunDate = lastRunDate;
             this.claimedMilestones = claimedMilestones;
+            this.prevWeekSoloMaxFloor = prevWeekSoloMaxFloor;
+            this.prevWeekPartyMaxFloor = prevWeekPartyMaxFloor;
         }
     }
 
@@ -438,103 +452,123 @@ public class EndlessTowerService {
         LocalDate today = LocalDate.now(TimeUtil.VIETNAM_ZONE);
 
         synchronized (lockForPlayer(leader.id)) {
-            if (activeByPlayer.containsKey(leader.id)) {
-                Service.gI().sendThongBao(leader, "Bạn đang ở trong một lượt Tháp Vô Tận khác!");
-                return false;
-            }
-            for (Player p : validated) {
-                if (activeByPlayer.containsKey(p.id)) {
-                    Service.gI().sendThongBao(leader, p.name + " đang tham gia một lượt Tháp khác!");
-                    return false;
-                }
-            }
-
-            TowerProgress leaderProg = loadOrCreateProgress(leader.id, weekKey);
-            int maxAllowedStart = 1;
-            if (leaderProg != null) {
-                int prevBest = mode == MODE_PARTY ? leaderProg.partyMaxFloor : leaderProg.soloMaxFloor;
-                maxAllowedStart = getCheckpointStartFloor(prevBest);
-            }
-            int startFloor = Math.max(MIN_FLOOR, Math.min(requestedStartFloor, maxAllowedStart));
-            if (startFloor <= 0) {
-                startFloor = 1;
-            }
-
-            // Tiêu thụ lượt ngày nguyên tử (có hỗ trợ vé 1912 khi hết lượt miễn phí)
-            List<Player> chargedFreePlayers = new ArrayList<>();
-            List<Player> chargedTicketPlayers = new ArrayList<>();
-            for (Player p : validated) {
-                int chargeResult = consumeDailyRunOrTicket(p, weekKey, today);
-                if (chargeResult == 0) {
-                    for (Player prev : chargedFreePlayers) {
-                        refundDailyRun(prev.id, weekKey, today);
-                    }
-                    for (Player prev : chargedTicketPlayers) {
-                        refundDailyRun(prev.id, weekKey, today);
-                        refundTowerTicket(prev);
-                    }
-                    Service.gI().sendThongBao(leader, p.name + " đã hết lượt Tháp Vô Tận hôm nay!");
-                    return false;
-                }
-                if (chargeResult == 2) {
-                    chargedTicketPlayers.add(p);
-                } else {
-                    chargedFreePlayers.add(p);
-                }
-            }
-
-            FloorConfig cfg = buildFloorConfig(startFloor, validated.size(), weekKey);
-            Zone targetZone = allocateTowerZone(cfg.mapId);
-            if (targetZone == null) {
-                for (Player p : chargedFreePlayers) {
-                    refundDailyRun(p.id, weekKey, today);
-                }
-                for (Player p : chargedTicketPlayers) {
-                    refundDailyRun(p.id, weekKey, today);
-                    refundTowerTicket(p);
-                }
-                Service.gI().sendThongBao(leader, "Tất cả khu vực Tháp Vô Tận hiện đã đầy, vui lòng thử lại sau!");
-                return false;
-            }
-
             List<Long> lockedIds = new ArrayList<>(validated.size());
             for (Player p : validated) {
                 lockedIds.add(p.id);
             }
-
-            TowerInstance inst = new TowerInstance(
-                    leader.id,
-                    mode,
-                    weekKey,
-                    lockedIds,
-                    cfg.floor,
-                    cfg.mapId,
-                    targetZone.zoneId,
-                    cfg.modifierId,
-                    cfg.timerSeconds,
-                    System.currentTimeMillis()
-            );
-
-            for (Player p : validated) {
-                activeByPlayer.put(p.id, inst);
+            // Đặt giữ chỗ nguyên tử cho TẤT CẢ thành viên tổ đội trước khi kiểm tra/trừ lượt
+            TowerInstance reservation = new TowerInstance(
+                    leader.id, mode, weekKey, lockedIds, 0, -1, -1, 0, 0, System.currentTimeMillis());
+            reservation.finished = true;
+            synchronized (partyReserveLock) {
+                for (Player p : validated) {
+                    if (activeByPlayer.containsKey(p.id)) {
+                        Service.gI().sendThongBao(leader, p.id == leader.id
+                                ? "Bạn đang ở trong một lượt Tháp Vô Tận khác!"
+                                : p.name + " đang tham gia một lượt Tháp khác!");
+                        return false;
+                    }
+                }
+                for (Player p : validated) {
+                    activeByPlayer.put(p.id, reservation);
+                }
             }
 
-            int spawnY = targetZone.map.yPhysicInTop(200, 300);
-            int finalY = spawnY > 0 ? spawnY : 336;
-            String intro = "Tháp Vô Tận Tầng " + cfg.floor
-                    + (cfg.bossFloor ? " [BOSS]" : "")
-                    + " | Biến số: " + getModifierName(cfg.modifierId)
-                    + " | Thời gian: " + cfg.timerSeconds + "s";
+            boolean committed = false;
+            try {
+                TowerProgress leaderProg = loadOrCreateProgress(leader.id, weekKey);
+                int maxAllowedStart = 1;
+                if (leaderProg != null) {
+                    int prevBest = mode == MODE_PARTY
+                            ? Math.max(leaderProg.partyMaxFloor, leaderProg.prevWeekPartyMaxFloor)
+                            : Math.max(leaderProg.soloMaxFloor, leaderProg.prevWeekSoloMaxFloor);
+                    maxAllowedStart = getCheckpointStartFloor(prevBest);
+                }
+                int startFloor = Math.max(MIN_FLOOR, Math.min(requestedStartFloor, maxAllowedStart));
+                if (startFloor <= 0) {
+                    startFloor = 1;
+                }
 
-            prepareTowerZoneMobs(targetZone, cfg);
-            for (Player p : validated) {
-                ChangeMapService.gI().changeMapYardrat(p, targetZone, 200, finalY);
-                sendTimerFallback(p, cfg.floor, cfg.timerSeconds);
-                Service.gI().sendThongBao(p, intro);
+                // Tiêu thụ lượt ngày nguyên tử (có hỗ trợ vé 1912 khi hết lượt miễn phí)
+                List<Player> chargedFreePlayers = new ArrayList<>();
+                List<Player> chargedTicketPlayers = new ArrayList<>();
+                for (Player p : validated) {
+                    int chargeResult = consumeDailyRunOrTicket(p, weekKey, today);
+                    if (chargeResult == 0) {
+                        for (Player prev : chargedFreePlayers) {
+                            refundDailyRun(prev.id, weekKey, today);
+                        }
+                        for (Player prev : chargedTicketPlayers) {
+                            refundDailyRun(prev.id, weekKey, today);
+                            refundTowerTicket(prev);
+                        }
+                        Service.gI().sendThongBao(leader, p.name + " đã hết lượt Tháp Vô Tận hôm nay!");
+                        return false;
+                    }
+                    if (chargeResult == 2) {
+                        chargedTicketPlayers.add(p);
+                    } else {
+                        chargedFreePlayers.add(p);
+                    }
+                }
+
+                FloorConfig cfg = buildFloorConfig(startFloor, validated.size(), weekKey);
+                Zone targetZone = allocateTowerZone(cfg.mapId);
+                if (targetZone == null) {
+                    for (Player p : chargedFreePlayers) {
+                        refundDailyRun(p.id, weekKey, today);
+                    }
+                    for (Player p : chargedTicketPlayers) {
+                        refundDailyRun(p.id, weekKey, today);
+                        refundTowerTicket(p);
+                    }
+                    Service.gI().sendThongBao(leader, "Tất cả khu vực Tháp Vô Tận hiện đã đầy, vui lòng thử lại sau!");
+                    return false;
+                }
+
+                TowerInstance inst = new TowerInstance(
+                        leader.id,
+                        mode,
+                        weekKey,
+                        lockedIds,
+                        cfg.floor,
+                        cfg.mapId,
+                        targetZone.zoneId,
+                        cfg.modifierId,
+                        cfg.timerSeconds,
+                        System.currentTimeMillis()
+                );
+
+                for (Player p : validated) {
+                    activeByPlayer.put(p.id, inst);
+                }
+                committed = true;
+
+                int spawnY = targetZone.map.yPhysicInTop(200, 300);
+                int finalY = spawnY > 0 ? spawnY : 336;
+                String intro = "Tháp Vô Tận Tầng " + cfg.floor
+                        + (cfg.bossFloor ? " [BOSS]" : "")
+                        + " | Biến số: " + getModifierName(cfg.modifierId)
+                        + " | Thời gian: " + cfg.timerSeconds + "s";
+
+                prepareTowerZoneMobs(targetZone, cfg);
+                for (Player p : validated) {
+                    ChangeMapService.gI().changeMapYardrat(p, targetZone, 200, finalY);
+                    sendTimerFallback(p, cfg.floor, cfg.timerSeconds);
+                    Service.gI().sendThongBao(p, intro);
+                }
+                spawnTowerBossIfNeeded(targetZone, cfg);
+                pushTowerHud(inst);
+                return true;
+            } finally {
+                if (!committed) {
+                    synchronized (partyReserveLock) {
+                        for (Player p : validated) {
+                            activeByPlayer.remove(p.id, reservation);
+                        }
+                    }
+                }
             }
-            spawnTowerBossIfNeeded(targetZone, cfg);
-            pushTowerHud(inst);
-            return true;
         }
     }
 
@@ -635,9 +669,18 @@ public class EndlessTowerService {
         if (reason != null && !reason.isEmpty()) {
             Service.gI().sendThongBao(player, reason);
         }
-        if (inst != null && inst.lockedPartyIds.size() == 1) {
-            inst.finished = true;
-            clearTowerBossesForInstance(inst);
+        if (inst != null) {
+            boolean anyRemaining = false;
+            for (Long memberId : inst.lockedPartyIds) {
+                if (memberId != null && activeByPlayer.get(memberId) == inst) {
+                    anyRemaining = true;
+                    break;
+                }
+            }
+            if (!anyRemaining) {
+                inst.finished = true;
+                clearTowerBossesForInstance(inst);
+            }
         }
         if (isEnabled() && player.zone != null && isTowerArenaMap(player.zone.map.mapId)) {
             enterLobby(player);
@@ -853,7 +896,11 @@ public class EndlessTowerService {
                         String claimedCsv = rs.getString("claimed_milestones");
 
                         if (!weekKey.equals(dbWeek)) {
-                            // Reset tuần mới nhưng giữ nguyên điểm max tuần trước cho checkpoint qua bản ghi riêng hoặc reset milestones
+                            // Lưu lại kỷ lục tuần trước TRƯỚC khi reset để checkpoint tầng hoạt động chính xác
+                            int prevSoloBest = soloFloor;
+                            int prevPartyBest = partyFloor;
+                            prevSoloMaxByPlayer.put(playerId, prevSoloBest);
+                            prevPartyMaxByPlayer.put(playerId, prevPartyBest);
                             try (PreparedStatement up = con.prepareStatement(
                                     "UPDATE tower_progress SET week_key = ?, claimed_milestones = '', solo_max_floor = 0, "
                                     + "solo_best_ms = 0, party_max_floor = 0, party_best_ms = 0 WHERE player_id = ?")) {
@@ -861,10 +908,13 @@ public class EndlessTowerService {
                                 up.setLong(2, playerId);
                                 up.executeUpdate();
                             }
-                            return new TowerProgress(playerId, weekKey, 0, 0, 0, 0, dailyRuns, lastRunDate, new HashSet<>());
+                            return new TowerProgress(playerId, weekKey, 0, 0, 0, 0, dailyRuns, lastRunDate,
+                                    new HashSet<>(), prevSoloBest, prevPartyBest);
                         }
+                        int cachedPrevSolo = prevSoloMaxByPlayer.getOrDefault(playerId, 0);
+                        int cachedPrevParty = prevPartyMaxByPlayer.getOrDefault(playerId, 0);
                         return new TowerProgress(playerId, dbWeek, soloFloor, soloMs, partyFloor, partyMs,
-                                dailyRuns, lastRunDate, parseCsvInts(claimedCsv));
+                                dailyRuns, lastRunDate, parseCsvInts(claimedCsv), cachedPrevSolo, cachedPrevParty);
                     }
                 }
             }

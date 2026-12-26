@@ -87,10 +87,16 @@ public class Pet extends Player {
             this.location.y = master.location.y;
             if (MapService.gI().isMapOffline(this.master.zone.map.mapId) || this.master.zone.map.mapId == 113) {
                 ChangeMapService.gI().goToMap(this, MapService.gI().getMapCanJoin(this, master.gender + 21, -1));
+                if (master != null) {
+                    Service.gI().clearPetAura(master);
+                }
                 return;
             }
             ChangeMapService.gI().goToMap(this, master.zone);
             this.zone.load_Me_To_Another(this);
+            if (master != null) {
+                Service.gI().syncPetAura(master, true);
+            }
         }
     }
 
@@ -107,6 +113,9 @@ public class Pet extends Player {
         }
         goingHome = true;
         Pet.this.status = Pet.ATTACK;
+        if (master != null) {
+            Service.gI().clearPetAura(master);
+        }
         PET_HOME_SCHED.schedule(() -> {
             try {
                 if (master != null && !this.beforeDispose) {
@@ -115,6 +124,7 @@ public class Pet extends Player {
                         this.zone.load_Me_To_Another(this);
                     }
                     Pet.this.status = Pet.GOHOME;
+                    Service.gI().clearPetAura(master);
                 }
             } catch (Exception e) {
                 e.printStackTrace();
@@ -189,6 +199,9 @@ public class Pet extends Player {
             }
             this.status = FUSION;
             ChangeMapService.gI().exitMap(this);
+            if (master != null) {
+                Service.gI().clearPetAura(master);
+            }
             fusionEffect(master.fusion.typeFusion);
             Service.gI().Send_Caitrang(master);
             master.nPoint.calPoint();
@@ -220,6 +233,9 @@ public class Pet extends Player {
             }
             this.status = FUSION;
             ChangeMapService.gI().exitMap(this);
+            if (master != null) {
+                Service.gI().clearPetAura(master);
+            }
             fusionEffect(master.fusion.typeFusion);
             master.nPoint.calPoint();
             master.nPoint.setFullHpMp();
@@ -241,6 +257,9 @@ public class Pet extends Player {
             }
             this.status = FUSION;
             ChangeMapService.gI().exitMap(this);
+            if (master != null) {
+                Service.gI().clearPetAura(master);
+            }
             fusionEffect(master.fusion.typeFusion);
             master.nPoint.calPoint();
             master.nPoint.setFullHpMp();
@@ -267,6 +286,9 @@ public class Pet extends Player {
             }
             this.status = FUSION;
             ChangeMapService.gI().exitMap(this);
+            if (master != null) {
+                Service.gI().clearPetAura(master);
+            }
             fusionEffect(master.fusion.typeFusion);
             Service.gI().Send_Caitrang(master);
             master.nPoint.calPoint();
@@ -283,6 +305,9 @@ public class Pet extends Player {
         this.status = PROTECT;
         Service.gI().point(master);
         joinMapMaster();
+        if (master != null) {
+            Service.gI().syncPetAura(master, true);
+        }
         fusionEffect(master.fusion.typeFusion);
         Service.gI().Send_Caitrang(master);
         Service.gI().point(master);

@@ -191,8 +191,9 @@ public class LocalManager {
     private static HikariConfig createConfig(String poolName, String databaseName) {
         HikariConfig config = new HikariConfig();
         config.setDriverClassName(DRIVER);
-        config.setJdbcUrl(String.format("jdbc:mysql://%s:%s/%s?useUnicode=yes&characterEncoding=UTF-8",
-                DB_HOST, DB_PORT, databaseName));
+        config.setJdbcUrl(server.DBConnecter.ensureVietnamTimezone(
+                String.format("jdbc:mysql://%s:%s/%s?useUnicode=yes&characterEncoding=UTF-8",
+                        DB_HOST, DB_PORT, databaseName)));
         config.setUsername(DB_USER);
         config.setPassword(DB_PASSWORD);
         config.setMinimumIdle(Math.max(1, MIN_CONN));

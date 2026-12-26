@@ -426,7 +426,9 @@ public final class VipMilestoneService {
                 + "FROM vip_milestone_claims c "
                 + "JOIN vip_milestone_config m ON m.milestone_id = c.milestone_id "
                 + "WHERE c.account_id = ? AND c.status = 'CLAIMED' AND m.threshold_vnd > ?";
-        try (Connection con = DBConnecter.getConnectionServer()) {
+        Connection con = null;
+        try {
+            con = DBConnecter.getConnectionServer();
             con.setAutoCommit(false);
             try (PreparedStatement ps = con.prepareStatement(sql)) {
                 ps.setInt(1, accountId);
@@ -457,7 +459,11 @@ public final class VipMilestoneService {
                         "{\"case\":\"" + truncate(caseCode, 32) + "\",\"revoked\":" + revoked + "}");
             }
         } catch (Exception e) {
+            safeRollback(con);
+            revoked = 0;
             Logger.error("[VipMilestoneService] revokeMilestonesOnClawback error: " + e.getMessage() + "\n");
+        } finally {
+            safeClose(con);
         }
         return revoked;
     }

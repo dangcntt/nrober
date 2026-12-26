@@ -74,7 +74,7 @@ public final class EventEngineV2 {
     public static final int MAX_BOX_GOLD_BAR_QTY = 5;
     public static final int MAX_TOP_GOLD_BAR_QTY = 25;
     public static final int PROTECTED_POST_MIN_ID = 123;
-    public static final int PROTECTED_POST_MAX_ID = 128;
+    public static final int PROTECTED_POST_MAX_ID = 134;
 
     private static final long SCHEDULER_POLL_SEC = 30L;
     private static final ZoneId SERVER_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
@@ -1524,6 +1524,21 @@ public final class EventEngineV2 {
             case "MARTIAL_ARTS_TOURNAMENT": return EventManager.MARTIAL_ARTS_TOURNAMENT;
             case "MINIGAME_LUCKY": return EventManager.MINIGAME_LUCKY;
             case "MINI_BOSS_EVENT": return EventManager.MINI_BOSS_EVENT;
+            case "FEATURE_UPGRADE_PLUS_10": return EventManager.FEATURE_UPGRADE_PLUS_10;
+            case "FEATURE_NEW_MAPS_193_200": return EventManager.FEATURE_NEW_MAPS_193_200;
+            case "FEATURE_MAP_197_OXY": return EventManager.FEATURE_MAP_197_OXY;
+            case "FEATURE_MAPS_195_196": return EventManager.FEATURE_MAPS_195_196;
+            case "FEATURE_BT4": return EventManager.FEATURE_BT4;
+            case "FEATURE_DAI_THIEN_SU": return EventManager.FEATURE_DAI_THIEN_SU;
+            case "FEATURE_BATTLE_PASS": return EventManager.FEATURE_BATTLE_PASS;
+            case "FEATURE_BOSS_RADAR": return EventManager.FEATURE_BOSS_RADAR;
+            case "FEATURE_CMD120_EXT": return EventManager.FEATURE_CMD120_EXT;
+            case "FEATURE_DAILY_CHECKIN": return EventManager.FEATURE_DAILY_CHECKIN;
+            case "FEATURE_ENDLESS_TOWER": return EventManager.FEATURE_ENDLESS_TOWER;
+            case "FEATURE_FLAG_SCHEDULER": return EventManager.FEATURE_FLAG_SCHEDULER;
+            case "FEATURE_LUCKY_WHEEL": return EventManager.FEATURE_LUCKY_WHEEL;
+            case "FEATURE_OPS_WEBHOOK": return EventManager.FEATURE_OPS_WEBHOOK;
+            case "FEATURE_RETENTION_HUB": return EventManager.FEATURE_RETENTION_HUB;
             case "FEATURE_CLAN_WAR": return EventManager.FEATURE_CLAN_WAR;
             case "FEATURE_CODEX": return EventManager.FEATURE_CODEX;
             case "FEATURE_GUILD_BOSS": return EventManager.FEATURE_GUILD_BOSS;
@@ -1534,6 +1549,15 @@ public final class EventEngineV2 {
             case "FEATURE_EVENT_ENGINE_V2": return EventManager.FEATURE_EVENT_ENGINE_V2;
             case "FEATURE_WEEKLY_MINI_EVENTS": return EventManager.FEATURE_WEEKLY_MINI_EVENTS;
             case "FEATURE_EVENT_AUTO_POSTS": return EventManager.FEATURE_EVENT_AUTO_POSTS;
+            case "FEATURE_BLACK_MARKET": return EventManager.FEATURE_BLACK_MARKET;
+            case "FEATURE_ASCENSION": return EventManager.FEATURE_ASCENSION;
+            case "FEATURE_PET_2_0": return EventManager.FEATURE_PET_2_0;
+            case "FEATURE_NEWBIE_7DAY": return EventManager.FEATURE_NEWBIE_7DAY;
+            case "FEATURE_MENTOR_SYSTEM": return EventManager.FEATURE_MENTOR_SYSTEM;
+            case "FEATURE_VIP_MILESTONES": return EventManager.FEATURE_VIP_MILESTONES;
+            case "FEATURE_GIFTCODE_CAMPAIGN": return EventManager.FEATURE_GIFTCODE_CAMPAIGN;
+            case "FEATURE_CRAFTING_2_0": return EventManager.FEATURE_CRAFTING_2_0;
+            case "FEATURE_TELEMETRY_BI": return EventManager.FEATURE_TELEMETRY_BI;
             default: return false;
         }
     }

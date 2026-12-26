@@ -375,21 +375,28 @@ public class BattlePassService {
             return false;
         }
 
-        synchronized (player.inventory) {
-            Item card = InventoryService.gI().findItemBag(player, itemId);
-            if (card == null || card.quantity <= 0) {
-                return false;
+        if (player == null || player.session == null || player.session.userId <= 0 || player.inventory == null) {
+            return false;
+        }
+        int accountId = player.session.userId;
+
+        synchronized (lockForAccount(accountId)) {
+            synchronized (player.inventory) {
+                Item card = InventoryService.gI().findItemBag(player, itemId);
+                if (card == null || card.quantity <= 0) {
+                    return false;
+                }
+                String refKey = "BPITEM:" + player.id + ":" + itemId + ":" + System.nanoTime();
+                boolean ok = addXp(player, SRC_ITEM_XP, xpAmount, refKey);
+                if (!ok) {
+                    Service.gI().sendThongBao(player, "Không thể cộng XP lúc này (mùa chưa hoạt động hoặc đã đạt giới hạn).");
+                    return false;
+                }
+                InventoryService.gI().subQuantityItemsBag(player, card, 1);
+                InventoryService.gI().sendItemBags(player);
+                Service.gI().sendThongBao(player, "Đã cộng +" + xpAmount + " XP Hộ Chiếu Chiến Binh!");
+                return true;
             }
-            String refKey = "BPITEM:" + player.id + ":" + itemId + ":" + System.nanoTime();
-            boolean ok = addXp(player, SRC_ITEM_XP, xpAmount, refKey);
-            if (!ok) {
-                Service.gI().sendThongBao(player, "Không thể cộng XP lúc này (mùa chưa hoạt động hoặc đã đạt giới hạn).");
-                return false;
-            }
-            InventoryService.gI().subQuantityItemsBag(player, card, 1);
-            InventoryService.gI().sendItemBags(player);
-            Service.gI().sendThongBao(player, "Đã cộng +" + xpAmount + " XP Hộ Chiếu Chiến Binh!");
-            return true;
         }
     }
 
@@ -481,7 +488,7 @@ public class BattlePassService {
         }
 
         int accountId = player.session.userId;
-        String idempotencyKey = "BP:" + season.id + ":" + accountId + ":L" + targetLevel + ":" + track;
+        String idempotencyKey = "BP:" + season.id + ":" + accountId + ":" + targetLevel + ":" + track;
 
         synchronized (lockForAccount(accountId)) {
             try (Connection con = DBConnecter.getConnectionServer()) {

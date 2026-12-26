@@ -83,6 +83,19 @@ public class PlayerQoLService {
         StringBuilder sb = new StringBuilder();
         sb.append("=== KIỂM TRA SET / SKH & HÀO QUANG ===\n");
 
+        // 0. Trạng thái ưu tiên / ghi đè hào quang
+        boolean hideAura = player.hideEquipAura;
+        boolean surgeActive = player.combatSurgeActive;
+        int customOverride = player.customAuraOverrideId;
+        if (hideAura) {
+            sb.append("- Trạng thái: Đang ẨN hào quang (gõ 'aura auto' để bật lại)\n");
+        } else if (surgeActive) {
+            sb.append("- Trạng thái: Huyết Chiến đang hoạt động → ").append(formatAuraBundle(293)).append(" [ƯU TIÊN]\n");
+        } else if (customOverride > 0) {
+            sb.append("- Trạng thái: Đang dùng hào quang tùy chọn → ").append(formatAuraBundle(customOverride)).append(" [ƯU TIÊN]\n");
+        }
+        boolean overridden = hideAura || surgeActive || customOverride > 0;
+
         // 1. Cải Trang VIP (slot 5)
         Item ct = null;
         if (player.inventory != null && player.inventory.itemsBody != null && player.inventory.itemsBody.size() > 5) {
@@ -93,13 +106,14 @@ public class PlayerQoLService {
         }
         int ctAuraId = ct != null ? resolveCostumeAuraId(ct.template.id) : -1;
         if (ctAuraId > 0) {
+            String ctTag = overridden ? " [BỊ GHI ĐÈ]" : " [ƯU TIÊN]";
             sb.append("- Cải Trang VIP: ").append(ct.template.name)
-                    .append("\n  → ").append(formatAuraBundle(ctAuraId)).append(" [ƯU TIÊN]\n");
+                    .append("\n  → ").append(formatAuraBundle(ctAuraId)).append(ctTag).append('\n');
         } else {
             sb.append("- Cải Trang VIP: Không có hào quang riêng\n");
         }
 
-        // 2. Tiến độ các Full Set / SKH (5/5)
+        // 2. Tiến độ các Full Set / SKH (5/5) — theo đúng thứ tự ưu tiên của Service.resolveEquipmentAuraId
         int plus10Count = countBodySetItems(player, ITEM_CHECK_PLUS10);
         int thienSuCount = countBodySetItems(player, ITEM_CHECK_THIEN_SU);
         int huyDietCount = countBodySetItems(player, ITEM_CHECK_HUY_DIET);
@@ -107,24 +121,26 @@ public class PlayerQoLService {
 
         SetClothes sc = player.setClothes;
         List<String> setLines = new ArrayList<>();
-        appendSetLine(setLines, "Thần Hủy Diệt", sc != null ? sc.thanHuyDiet : 0, 286);
-        appendSetLine(setLines, "Set +10", plus10Count, 294);
-        appendSetLine(setLines, "Thiên Sứ", thienSuCount, 292);
-        appendSetLine(setLines, "Hủy Diệt", huyDietCount, 290);
-        appendSetLine(setLines, "Thần Vũ Trụ Kaio", sc != null ? sc.thanVuTruKaio : 0, 285);
-        appendSetLine(setLines, "Thần Linh", thanLinhCount, 289);
-        appendSetLine(setLines, "Songoku", sc != null ? sc.songoku : 0, 287);
-        appendSetLine(setLines, "Kaioken", sc != null ? sc.kaioken : 0, 287);
-        appendSetLine(setLines, "Kirin", sc != null ? sc.kirin : 0, 287);
-        appendSetLine(setLines, "TXH", sc != null ? sc.thienXinHang : 0, 287);
-        appendSetLine(setLines, "Ốc Tiêu", sc != null ? sc.ocTieu : 0, 291);
-        appendSetLine(setLines, "Picolo", sc != null ? sc.picolo : 0, 291);
-        appendSetLine(setLines, "Daimao", sc != null ? sc.pikkoroDaimao : 0, 291);
-        appendSetLine(setLines, "Nail", sc != null ? sc.nail : 0, 291);
-        appendSetLine(setLines, "Cadic", sc != null ? sc.cadic : 0, 288);
-        appendSetLine(setLines, "CadicM", sc != null ? sc.cadicM : 0, 288);
-        appendSetLine(setLines, "Kakarot", sc != null ? sc.kakarot : 0, 293);
-        appendSetLine(setLines, "Nappa", sc != null ? sc.nappa : 0, 293);
+        boolean[] setWinnerClaimed = {overridden || ctAuraId > 0};
+        String shadowReason = hideAura ? "ĐANG ẨN" : "BỊ GHI ĐÈ";
+        appendSetLine(setLines, "Thần Hủy Diệt", sc != null ? sc.thanHuyDiet : 0, 286, setWinnerClaimed, shadowReason);
+        appendSetLine(setLines, "Set +10", plus10Count, 294, setWinnerClaimed, shadowReason);
+        appendSetLine(setLines, "Thiên Sứ", thienSuCount, 292, setWinnerClaimed, shadowReason);
+        appendSetLine(setLines, "Hủy Diệt", huyDietCount, 290, setWinnerClaimed, shadowReason);
+        appendSetLine(setLines, "Thần Vũ Trụ Kaio", sc != null ? sc.thanVuTruKaio : 0, 285, setWinnerClaimed, shadowReason);
+        appendSetLine(setLines, "Thần Linh", thanLinhCount, 289, setWinnerClaimed, shadowReason);
+        appendSetLine(setLines, "Songoku", sc != null ? sc.songoku : 0, 287, setWinnerClaimed, shadowReason);
+        appendSetLine(setLines, "Kaioken", sc != null ? sc.kaioken : 0, 287, setWinnerClaimed, shadowReason);
+        appendSetLine(setLines, "Kirin", sc != null ? sc.kirin : 0, 287, setWinnerClaimed, shadowReason);
+        appendSetLine(setLines, "TXH", sc != null ? sc.thienXinHang : 0, 287, setWinnerClaimed, shadowReason);
+        appendSetLine(setLines, "Ốc Tiêu", sc != null ? sc.ocTieu : 0, 291, setWinnerClaimed, shadowReason);
+        appendSetLine(setLines, "Picolo", sc != null ? sc.picolo : 0, 291, setWinnerClaimed, shadowReason);
+        appendSetLine(setLines, "Daimao", sc != null ? sc.pikkoroDaimao : 0, 291, setWinnerClaimed, shadowReason);
+        appendSetLine(setLines, "Nail", sc != null ? sc.nail : 0, 291, setWinnerClaimed, shadowReason);
+        appendSetLine(setLines, "Cadic", sc != null ? sc.cadic : 0, 288, setWinnerClaimed, shadowReason);
+        appendSetLine(setLines, "CadicM", sc != null ? sc.cadicM : 0, 288, setWinnerClaimed, shadowReason);
+        appendSetLine(setLines, "Kakarot", sc != null ? sc.kakarot : 0, 293, setWinnerClaimed, shadowReason);
+        appendSetLine(setLines, "Nappa", sc != null ? sc.nappa : 0, 293, setWinnerClaimed, shadowReason);
 
         sb.append("\n[Tiến độ Full Set / SKH]\n");
         if (setLines.isEmpty()) {
@@ -166,13 +182,7 @@ public class PlayerQoLService {
                 continue;
             }
             int mapId = boss.zone.map.mapId;
-            if (MapService.gI().isMapPhoBan(mapId)
-                    || MapService.gI().isMapBlackBallWar(mapId)
-                    || MapService.gI().isMapMaBu(mapId)
-                    || MapService.gI().isMapBossFinal(mapId)
-                    || MapService.gI().isMapYardart(mapId)
-                    || MapService.gI().isMapCadic(mapId)
-                    || MapService.gI().isMapHuyDiet(mapId)) {
+            if (isRestrictedMap(mapId)) {
                 continue;
             }
             String bossName = boss.name;
@@ -222,21 +232,24 @@ public class PlayerQoLService {
             Service.gI().sendThongBao(player, "Không thể thoát kẹt khi đang giữ Ngọc Rồng.");
             return;
         }
-        if (player.zone != null && player.zone.map != null) {
-            int mapId = player.zone.map.mapId;
-            if (MapService.gI().isMapPhoBan(mapId)
-                    || MapService.gI().isMapBlackBallWar(mapId)
-                    || MapService.gI().isMapMaBu(mapId)
-                    || MapService.gI().isMapMabu2H(mapId)
-                    || MapService.gI().isMapBossFinal(mapId)
-                    || MapService.gI().isMapSieuThanhThuy(mapId)
-                    || MapService.gI().isMapNgucTu(mapId)
-                    || SeasonalPvpService.isSeasonalPvpMap(mapId)
-                    || ClanWarService.isClanWarMap(mapId)
-                    || mapId == EndlessTowerService.MAP_BOSS) {
-                Service.gI().sendThongBao(player, "Không thể dùng lệnh thoát kẹt trong phó bản / sự kiện PvP.");
-                return;
-            }
+        if (player.cFlag != 0) {
+            Service.gI().sendThongBao(player, "Không thể thoát kẹt khi đang bật cờ PK.");
+            return;
+        }
+        if (player.effectSkill != null && (player.effectSkill.isMabuHold
+                || player.effectSkill.useTroi
+                || player.effectSkill.anTroi
+                || player.effectSkill.isBlindDCTT
+                || player.effectSkill.isStone
+                || player.effectSkill.isSocola
+                || player.effectSkill.isThoiMien
+                || player.effectSkill.isStun)) {
+            Service.gI().sendThongBao(player, "Không thể thoát kẹt khi đang bị khống chế.");
+            return;
+        }
+        if (player.zone != null && player.zone.map != null && isRestrictedMap(player.zone.map.mapId)) {
+            Service.gI().sendThongBao(player, "Không thể dùng lệnh thoát kẹt trong phó bản / đấu trường / sự kiện PvP.");
+            return;
         }
 
         long now = System.currentTimeMillis();
@@ -267,8 +280,44 @@ public class PlayerQoLService {
                 villageName = "Làng Aru";
             }
         }
-        ChangeMapService.gI().changeMapBySpaceShip(player, homeMapId, -1, -1);
+        int savedHp = player.nPoint != null ? player.nPoint.hp : 0;
+        int savedMp = player.nPoint != null ? player.nPoint.mp : 0;
+        ChangeMapService.gI().changeMapInYard(player, homeMapId, -1, -1);
+        if (player.nPoint != null && savedHp > 0) {
+            boolean restored = false;
+            if (player.nPoint.hp > savedHp) {
+                player.nPoint.hp = Math.min(savedHp, player.nPoint.hpMax);
+                restored = true;
+            }
+            if (player.nPoint.mp > savedMp) {
+                player.nPoint.mp = Math.min(savedMp, player.nPoint.mpMax);
+                restored = true;
+            }
+            if (restored) {
+                PlayerService.gI().sendInfoHpMp(player);
+            }
+        }
         Service.gI().sendThongBao(player, "Đã đưa bạn về " + villageName + " an toàn!");
+    }
+
+    private boolean isRestrictedMap(int mapId) {
+        return MapService.gI().isMapPhoBan(mapId)
+                || MapService.gI().isMapBlackBallWar(mapId)
+                || MapService.gI().isMapMaBu(mapId)
+                || MapService.gI().isMapMabu2H(mapId)
+                || MapService.gI().isMapBossFinal(mapId)
+                || MapService.gI().isMapSieuThanhThuy(mapId)
+                || MapService.gI().isMapNgucTu(mapId)
+                || MapService.gI().isMapOffline(mapId)
+                || MapService.gI().isMapYardart(mapId)
+                || MapService.gI().isMapCadic(mapId)
+                || MapService.gI().isMapHuyDiet(mapId)
+                || mapId == EndlessTowerService.MAP_BOSS
+                || SeasonalPvpService.isSeasonalPvpMap(mapId)
+                || ClanWarService.isClanWarMap(mapId)
+                || mapId == 112
+                || mapId == 113
+                || mapId == 129;
     }
 
     private void handleHelpMe(Player player) {
@@ -335,14 +384,20 @@ public class PlayerQoLService {
         return count;
     }
 
-    private void appendSetLine(List<String> out, String label, int count, int auraBackId) {
+    private void appendSetLine(List<String> out, String label, int count, int auraBackId,
+            boolean[] winnerClaimed, String shadowReason) {
         if (count <= 0) {
             return;
         }
         int displayCount = Math.min(5, count);
         String auraText = formatAuraBundle(auraBackId);
         if (count >= 5) {
-            out.add("- " + label + ": " + displayCount + "/5 [MỞ] → " + auraText);
+            if (!winnerClaimed[0]) {
+                winnerClaimed[0] = true;
+                out.add("- " + label + ": " + displayCount + "/5 [MỞ] → " + auraText);
+            } else {
+                out.add("- " + label + ": " + displayCount + "/5 [ĐỦ - " + shadowReason + "] → " + auraText);
+            }
         } else {
             out.add("- " + label + ": " + displayCount + "/5 (5/5 → " + auraText + ")");
         }

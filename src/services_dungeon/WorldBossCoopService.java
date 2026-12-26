@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -62,6 +63,7 @@ public class WorldBossCoopService {
     public static final long MAX_TOTAL_POOL_HP = 1_500_000_000_000L;         // Bảo vệ trần 750 người (AtomicLong safe)
     public static final int MIN_EFFECTIVE_PLAYERS = 10;
     public static final int MAX_ZONES = 20;
+    public static final int MAX_SPAWN_ZONES = 5;
     public static final int PLAYERS_PER_ZONE = 25;
 
     public static final int MAX_EVENT_DURATION_SEC = 1800;                   // 30 phút (20:30-21:00 UTC+7)
@@ -141,10 +143,16 @@ public class WorldBossCoopService {
 
     private final ConcurrentHashMap<Long, DamageEntry> contributions = new ConcurrentHashMap<>();
     private final ScheduledExecutorService scheduler;
+    private final ExecutorService finishExecutor;
 
     private WorldBossCoopService() {
         this.scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "world-boss-coop-tick");
+            t.setDaemon(true);
+            return t;
+        });
+        this.finishExecutor = Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, "world-boss-coop-finish");
             t.setDaemon(true);
             return t;
         });
@@ -259,7 +267,7 @@ public class WorldBossCoopService {
 
         long poolHp = computeCalibratedPoolHp(online);
         int bars = computeTotalBars(poolHp);
-        int zones = computeZoneCount(online);
+        int zones = Math.min(computeZoneCount(online), MAX_SPAWN_ZONES);
         int shieldHits = computeShieldHitsPerPhase(online);
 
         this.activeBoss = boss;
@@ -282,10 +290,12 @@ public class WorldBossCoopService {
         this.currentRunId.set(runId);
         this.active.set(true);
 
-        spawnWorldBossEntities(boss, mapId, zones);
+        int spawnedZones = spawnWorldBossEntities(boss, mapId, zones);
+        int announcedZones = spawnedZones > 0 ? spawnedZones : zones;
+        this.activeZones.set(announcedZones);
 
         ServerNotify.gI().notify("[ĐẠI CHIẾN LIÊN KHU] " + boss.name + " đã xuất hiện tại Map " + mapId
-                + " (" + bars + " thanh máu, " + zones + " khu)! Thời gian: 30 phút.");
+                + " (" + bars + " thanh máu, " + announcedZones + " khu)! Thời gian: 30 phút.");
         return true;
     }
 
@@ -482,33 +492,45 @@ public class WorldBossCoopService {
         final WorldBossTemplate boss = activeBoss;
         final List<DamageEntry> snapshot = new ArrayList<>(contributions.values());
 
-        snapshot.sort(Comparator.comparingLong((DamageEntry e) -> e.totalDamage.get()).reversed());
-
-        // Xác định Top 10 cho Tier 4
-        int lastHitTier = 0;
-        for (int i = 0; i < snapshot.size(); i++) {
-            DamageEntry e = snapshot.get(i);
-            int rank = i + 1;
-            int tier = evaluateTier(e, pool, rank, endNowMs);
-            if (e.playerId == winnerLastHit) {
-                lastHitTier = tier;
-            }
-            persistContribution(runId, e, tier);
-            if (tier > 0) {
-                enqueueTierReward(runId, e, tier, "DEFEATED".equals(safeStatus) && e.playerId == winnerLastHit);
-            }
-        }
-        updateRunFinished(runId, rem, safeStatus, "DEFEATED".equals(safeStatus) && lastHitTier > 0 ? winnerLastHit : -1L);
-
-        String bossName = boss != null ? boss.name : "World Boss";
+        final String bossName = boss != null ? boss.name : "World Boss";
         despawnWorldBossEntities();
-        if ("DEFEATED".equals(safeStatus)) {
-            ServerNotify.gI().notify("[ĐẠI CHIẾN LIÊN KHU] Đã hạ gục " + bossName
-                    + "! Phần thưởng đóng góp đã gửi vào Hộp Thư của các chiến binh đạt Tier.");
-        } else {
-            ServerNotify.gI().notify("[ĐẠI CHIẾN LIÊN KHU] Hết giờ! " + bossName
-                    + " đã rút lui. Phần thưởng đóng góp vẫn được gửi vào Hộp Thư!");
-        }
+
+        // Đẩy toàn bộ DB insert + RewardInbox enqueue sang thread nền để không chặn luồng combat người đánh đòn cuối
+        finishExecutor.execute(() -> {
+            try {
+                snapshot.sort(Comparator.comparingLong((DamageEntry e) -> e.totalDamage.get()).reversed());
+
+                // Xác định Top 10 cho Tier 4
+                int lastHitTier = 0;
+                for (int i = 0; i < snapshot.size(); i++) {
+                    DamageEntry e = snapshot.get(i);
+                    int rank = i + 1;
+                    int tier = evaluateTier(e, pool, rank, endNowMs);
+                    if (e.playerId == winnerLastHit) {
+                        lastHitTier = tier;
+                    }
+                    if (runId > 0L) {
+                        persistContribution(runId, e, tier);
+                    }
+                    if (tier > 0) {
+                        enqueueTierReward(runId, e, tier, "DEFEATED".equals(safeStatus) && e.playerId == winnerLastHit);
+                    }
+                }
+                if (runId > 0L) {
+                    updateRunFinished(runId, rem, safeStatus,
+                            "DEFEATED".equals(safeStatus) && lastHitTier > 0 ? winnerLastHit : -1L);
+                }
+                if ("DEFEATED".equals(safeStatus)) {
+                    ServerNotify.gI().notify("[ĐẠI CHIẾN LIÊN KHU] Đã hạ gục " + bossName
+                            + "! Phần thưởng đóng góp đã gửi vào Hộp Thư của các chiến binh đạt Tier.");
+                } else {
+                    ServerNotify.gI().notify("[ĐẠI CHIẾN LIÊN KHU] Hết giờ! " + bossName
+                            + " đã rút lui. Phần thưởng đóng góp vẫn được gửi vào Hộp Thư!");
+                }
+            } catch (Exception ex) {
+                Logger.error("WorldBossCoopService.finishEvent async error: " + ex.getMessage() + "\n");
+            }
+        });
     }
 
     private int evaluateTier(DamageEntry e, long poolHp, int rank, long endNowMs) {
@@ -656,7 +678,7 @@ public class WorldBossCoopService {
         } catch (Exception e) {
             Logger.error("WorldBossCoopService.insertRunRecord error: " + e.getMessage() + "\n");
         }
-        return System.currentTimeMillis();
+        return -1L;
     }
 
     private void updateRunFinished(long runId, long remainingHp, String status, long lastHitPid) {
@@ -704,14 +726,14 @@ public class WorldBossCoopService {
 
     private final java.util.List<boss.SprintEventBoss> spawnedEntities = new java.util.concurrent.CopyOnWriteArrayList<>();
 
-    private void spawnWorldBossEntities(WorldBossTemplate tpl, int mapId, int zoneCount) {
+    private int spawnWorldBossEntities(WorldBossTemplate tpl, int mapId, int zoneCount) {
         despawnWorldBossEntities();
         try {
             map.Map m = map.service.MapService.gI().getMapById(mapId);
             if (m == null || m.zones == null || m.zones.isEmpty()) {
-                return;
+                return 0;
             }
-            int limit = Math.max(1, Math.min(zoneCount, Math.min(m.zones.size(), 5)));
+            int limit = Math.max(1, Math.min(zoneCount, Math.min(m.zones.size(), MAX_SPAWN_ZONES)));
             for (int i = 0; i < limit; i++) {
                 map.Zone z = m.zones.get(i);
                 boss.SprintEventBoss entity = new boss.SprintEventBoss(
@@ -729,8 +751,10 @@ public class WorldBossCoopService {
                 );
                 spawnedEntities.add(entity);
             }
+            return limit;
         } catch (Exception e) {
             Logger.error("WorldBossCoopService.spawnWorldBossEntities error: " + e.getMessage() + "\n");
+            return 0;
         }
     }
 
@@ -749,5 +773,6 @@ public class WorldBossCoopService {
     public void shutdown() {
         despawnWorldBossEntities();
         scheduler.shutdownNow();
+        finishExecutor.shutdown();
     }
 }

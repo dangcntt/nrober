@@ -2,6 +2,7 @@ package database;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import item.Item;
 import player.Inventory;
@@ -32,7 +33,8 @@ import java.util.Set;
 public final class RewardInboxDAO {
 
     public static final Set<String> VALID_SOURCES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-            "BATTLE_PASS", "CHECKIN", "QUEST", "REFERRAL", "WHEEL", "TOWER", "EVENT", "ADMIN"
+            "BATTLE_PASS", "CHECKIN", "QUEST", "REFERRAL", "WHEEL", "TOWER", "EVENT", "ADMIN",
+            "NEWBIE_7DAY", "MENTOR", "VIP_MILESTONE", "GIFTCODE"
     )));
 
     private RewardInboxDAO() {
@@ -298,6 +300,7 @@ public final class RewardInboxDAO {
         boolean bagChanged = false;
         boolean moneyChanged = false;
         boolean bagFullNotified = false;
+        boolean goldFullNotified = false;
 
         synchronized (player.inventory) {
             for (InboxEntry entry : entries) {
@@ -306,6 +309,13 @@ public final class RewardInboxDAO {
                     if (!bagFullNotified) {
                         Service.gI().sendThongBao(player, "Hành trang đầy, vui lòng chừa chỗ rồi mở lại Hộp Quà.");
                         bagFullNotified = true;
+                    }
+                    continue;
+                }
+                if (entry.rewardGold > 0L && (Inventory.LIMIT_GOLD - player.inventory.gold) < entry.rewardGold) {
+                    if (!goldFullNotified) {
+                        Service.gI().sendThongBao(player, "Vàng đã gần đạt giới hạn, vui lòng tiêu bớt rồi mở lại Hộp Quà.");
+                        goldFullNotified = true;
                     }
                     continue;
                 }
@@ -393,11 +403,25 @@ public final class RewardInboxDAO {
                 if (root.isJsonArray()) {
                     JsonArray arr = root.getAsJsonArray();
                     for (JsonElement el : arr) {
-                        if (el != null && el.isJsonArray()) {
+                        if (el == null) {
+                            continue;
+                        }
+                        if (el.isJsonArray()) {
                             JsonArray pair = el.getAsJsonArray();
                             if (pair.size() >= 2) {
                                 int optId = pair.get(0).getAsInt();
                                 int param = pair.get(1).getAsInt();
+                                Item.ItemOption opt = new Item.ItemOption(optId, param);
+                                if (opt.optionTemplate != null) {
+                                    item.itemOptions.add(opt);
+                                }
+                            }
+                        } else if (el.isJsonObject()) {
+                            JsonObject obj = el.getAsJsonObject();
+                            int optId = obj.has("id") ? obj.get("id").getAsInt()
+                                    : (obj.has("option_id") ? obj.get("option_id").getAsInt() : -1);
+                            int param = obj.has("param") ? obj.get("param").getAsInt() : 0;
+                            if (optId >= 0) {
                                 Item.ItemOption opt = new Item.ItemOption(optId, param);
                                 if (opt.optionTemplate != null) {
                                     item.itemOptions.add(opt);

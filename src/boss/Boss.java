@@ -809,48 +809,55 @@ public class Boss extends Player implements IBoss {
     }
 
     @Override
-    public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
-        if (!this.isDie()) {
-            boolean ignoreDodge = plAtt != null && plAtt.setClothes != null && plAtt.setClothes.thanHuyDiet >= 4;
-            if (!piercing && !ignoreDodge && Util.isTrue(this.nPoint.tlNeDon, 1000)) {
-                this.chat("Xí hụt");
+    public int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
+        boolean dodged = false;
+        boolean justDied = false;
+        long clampedDamage = 0L;
+
+        synchronized (this) {
+            if (this.isDie()) {
                 return 0;
             }
-
-            if (plAtt != null && plAtt.idNRNM != -1) {
+            boolean ignoreDodge = plAtt != null && plAtt.setClothes != null && plAtt.setClothes.thanHuyDiet >= 4;
+            if (!piercing && !ignoreDodge && Util.isTrue(this.nPoint.tlNeDon, 1000)) {
+                dodged = true;
+            } else if (plAtt != null && plAtt.idNRNM != -1) {
                 return 1;
-            }
-            long clampedDamage = Math.min((long) Integer.MAX_VALUE, Math.max(0L, damage));
-            if (hasFullThanHuyDiet(plAtt) && clampedDamage > 0) {
-                clampedDamage = Math.min(2_147_483_647L, clampedDamage * 135L / 100L);
-            }
-            if (clampedDamage > 0 && plAtt != null) {
-                long hpBefore = Math.max(0L, this.nPoint.hp);
-                long actualDamage = Math.min(hpBefore, clampedDamage);
-                if (actualDamage > 0) {
-                    Player owner = plAtt;
-                    if (plAtt.isPet && ((Pet) plAtt).master != null) {
-                        owner = ((Pet) plAtt).master;
-                    }
-                    if (!owner.isBoss && !owner.isPet && !owner.isNewPet && !owner.isBot) {
-                        dmgLeaderboard.merge(owner.id, actualDamage, Long::sum);
-                        if (owner.name != null) {
-                            dmgNames.putIfAbsent(owner.id, owner.name);
+            } else {
+                clampedDamage = Math.min((long) Integer.MAX_VALUE, Math.max(0L, damage));
+                if (hasFullThanHuyDiet(plAtt) && clampedDamage > 0) {
+                    clampedDamage = Math.min(2_147_483_647L, clampedDamage * 135L / 100L);
+                }
+                if (clampedDamage > 0 && plAtt != null) {
+                    long hpBefore = Math.max(0L, this.nPoint.hp);
+                    long actualDamage = Math.min(hpBefore, clampedDamage);
+                    if (actualDamage > 0) {
+                        Player owner = plAtt;
+                        if (plAtt.isPet && ((Pet) plAtt).master != null) {
+                            owner = ((Pet) plAtt).master;
+                        }
+                        if (!owner.isBoss && !owner.isPet && !owner.isNewPet && !owner.isBot) {
+                            dmgLeaderboard.merge(owner.id, actualDamage, Long::sum);
+                            if (owner.name != null) {
+                                dmgNames.putIfAbsent(owner.id, owner.name);
+                            }
                         }
                     }
                 }
+                this.nPoint.subHP(clampedDamage);
+                justDied = isDie();
             }
-            this.nPoint.subHP(clampedDamage);
+        }
 
-            if (isDie()) {
-                this.setDie(plAtt);
-                die(plAtt);
-            }
-
-            return (int) clampedDamage;
-        } else {
+        if (dodged) {
+            this.chat("Xí hụt");
             return 0;
         }
+        if (justDied) {
+            this.setDie(plAtt);
+            die(plAtt);
+        }
+        return (int) clampedDamage;
     }
 
     @Override

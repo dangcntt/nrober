@@ -403,50 +403,51 @@ public class AscensionService {
                     return fail(player, "Mốc chuyển sinh không hợp lệ.", current);
                 }
 
-                // Kiểm tra chi phí S2b (long gold an toàn dưới LIMIT_GOLD)
-                if (nextSpec.goldCost > Inventory.LIMIT_GOLD || player.inventory.gold < nextSpec.goldCost) {
-                    safeRollback(con);
-                    return fail(player, "Cần " + (nextSpec.goldCost / 1_000_000_000L) + " tỷ vàng thô.", current);
-                }
-                if (player.inventory.gem < nextSpec.gemCost) {
-                    safeRollback(con);
-                    return fail(player, "Cần " + nextSpec.gemCost + " ngọc xanh.", current);
-                }
-                Item bossMat = null;
-                if (nextSpec.bossMatCost > 0) {
-                    bossMat = InventoryService.gI().findItemBag(player, bossMatItemId);
-                    if (bossMat == null || bossMat.quantity < nextSpec.bossMatCost) {
-                        safeRollback(con);
-                        return fail(player, "Cần " + nextSpec.bossMatCost + " nguyên liệu Boss (ID " + bossMatItemId + ").", current);
-                    }
-                }
-
-                // Trừ tài nguyên
-                player.inventory.gold = Math.max(0L, player.inventory.gold - nextSpec.goldCost);
-                player.inventory.subGem(nextSpec.gemCost);
-                if (nextSpec.bossMatCost > 0 && bossMat != null) {
-                    InventoryService.gI().subQuantityItemsBag(player, bossMat, nextSpec.bossMatCost);
-                }
-                paid = true;
-                paidSpec = nextSpec;
-
-                long now = System.currentTimeMillis();
+                // Kiểm tra chi phí S2b (long gold an toàn dưới LIMIT_GOLD) & trừ tiền trong khóa player.inventory
                 int nextLevel = nextSpec.level;
                 int nextPoints = Math.min(MAX_TOTAL_TALENT_POINTS, current.talentPoints + nextSpec.talentPointsGain);
+                long now = System.currentTimeMillis();
+                synchronized (player.inventory) {
+                    if (nextSpec.goldCost > Inventory.LIMIT_GOLD || player.inventory.gold < nextSpec.goldCost) {
+                        safeRollback(con);
+                        return fail(player, "Cần " + (nextSpec.goldCost / 1_000_000_000L) + " tỷ vàng thô.", current);
+                    }
+                    if (player.inventory.gem < nextSpec.gemCost) {
+                        safeRollback(con);
+                        return fail(player, "Cần " + nextSpec.gemCost + " ngọc xanh.", current);
+                    }
+                    Item bossMat = null;
+                    if (nextSpec.bossMatCost > 0) {
+                        bossMat = InventoryService.gI().findItemBag(player, bossMatItemId);
+                        if (bossMat == null || bossMat.quantity < nextSpec.bossMatCost) {
+                            safeRollback(con);
+                            return fail(player, "Cần " + nextSpec.bossMatCost + " nguyên liệu Boss (ID " + bossMatItemId + ").", current);
+                        }
+                    }
 
-                final String updateSql = "UPDATE player_ascension "
-                        + "SET rebirth_level = ?, talent_points = ?, last_rebirth_at = ? "
-                        + "WHERE player_id = ?";
-                try (PreparedStatement ps = con.prepareStatement(updateSql)) {
-                    ps.setInt(1, nextLevel);
-                    ps.setInt(2, nextPoints);
-                    ps.setLong(3, now);
-                    ps.setLong(4, player.id);
-                    ps.executeUpdate();
+                    // Trừ tài nguyên
+                    player.inventory.gold = Math.max(0L, player.inventory.gold - nextSpec.goldCost);
+                    player.inventory.subGem(nextSpec.gemCost);
+                    if (nextSpec.bossMatCost > 0 && bossMat != null) {
+                        InventoryService.gI().subQuantityItemsBag(player, bossMat, nextSpec.bossMatCost);
+                    }
+                    paid = true;
+                    paidSpec = nextSpec;
+
+                    final String updateSql = "UPDATE player_ascension "
+                            + "SET rebirth_level = ?, talent_points = ?, last_rebirth_at = ? "
+                            + "WHERE player_id = ?";
+                    try (PreparedStatement ps = con.prepareStatement(updateSql)) {
+                        ps.setInt(1, nextLevel);
+                        ps.setInt(2, nextPoints);
+                        ps.setLong(3, now);
+                        ps.setLong(4, player.id);
+                        ps.executeUpdate();
+                    }
+
+                    con.commit();
+                    paid = false;
                 }
-
-                con.commit();
-                paid = false;
 
                 // Áp dụng đặt lại SM (CS1-CS4) hoặc giữ nguyên 120B (CS5); KHÔNG chạm playerTask!
                 applyPostAscensionStats(player, nextSpec);
@@ -470,7 +471,9 @@ public class AscensionService {
             } catch (Exception e) {
                 safeRollback(con);
                 if (paid && paidSpec != null) {
-                    refundAscensionCost(player, paidSpec, bossMatItemId);
+                    synchronized (player.inventory) {
+                        refundAscensionCost(player, paidSpec, bossMatItemId);
+                    }
                 }
                 Logger.logException(AscensionService.class, e, "ascend failed for player " + player.id);
                 return fail(player, "Đột phá thất bại do lỗi hệ thống, đã hoàn trả tài nguyên.", null);
@@ -581,33 +584,35 @@ public class AscensionService {
                     long hoursLeft = Math.max(1L, (RESPEC_COOLDOWN_MS - (now - current.lastRespecAt)) / 3_600_000L);
                     return fail(player, "Cần chờ khoảng " + hoursLeft + " giờ nữa để tẩy điểm.", current);
                 }
-                if (player.inventory.gem < RESPEC_GEM_COST) {
-                    safeRollback(con);
-                    return fail(player, "Cần " + RESPEC_GEM_COST + " ngọc xanh để tẩy điểm.", current);
-                }
-                Item tv = InventoryService.gI().findItemBag(player, ConstItem.THOI_VANG);
-                if (tv == null || tv.quantity < RESPEC_TV_COST) {
-                    safeRollback(con);
-                    return fail(player, "Cần " + RESPEC_TV_COST + " Thỏi vàng để tẩy điểm.", current);
-                }
-
-                player.inventory.subGem(RESPEC_GEM_COST);
-                InventoryService.gI().subQuantityItemsBag(player, tv, RESPEC_TV_COST);
-                paid = true;
-
                 int refundedPts = getTotalPointsForLevel(current.rebirthLevel);
-                final String updateSql = "UPDATE player_ascension "
-                        + "SET talent_points = ?, talent_json = '{}', last_respec_at = ? "
-                        + "WHERE player_id = ?";
-                try (PreparedStatement ps = con.prepareStatement(updateSql)) {
-                    ps.setInt(1, refundedPts);
-                    ps.setLong(2, now);
-                    ps.setLong(3, player.id);
-                    ps.executeUpdate();
-                }
+                synchronized (player.inventory) {
+                    if (player.inventory.gem < RESPEC_GEM_COST) {
+                        safeRollback(con);
+                        return fail(player, "Cần " + RESPEC_GEM_COST + " ngọc xanh để tẩy điểm.", current);
+                    }
+                    Item tv = InventoryService.gI().findItemBag(player, ConstItem.THOI_VANG);
+                    if (tv == null || tv.quantity < RESPEC_TV_COST) {
+                        safeRollback(con);
+                        return fail(player, "Cần " + RESPEC_TV_COST + " Thỏi vàng để tẩy điểm.", current);
+                    }
 
-                con.commit();
-                paid = false;
+                    player.inventory.subGem(RESPEC_GEM_COST);
+                    InventoryService.gI().subQuantityItemsBag(player, tv, RESPEC_TV_COST);
+                    paid = true;
+
+                    final String updateSql = "UPDATE player_ascension "
+                            + "SET talent_points = ?, talent_json = '{}', last_respec_at = ? "
+                            + "WHERE player_id = ?";
+                    try (PreparedStatement ps = con.prepareStatement(updateSql)) {
+                        ps.setInt(1, refundedPts);
+                        ps.setLong(2, now);
+                        ps.setLong(3, player.id);
+                        ps.executeUpdate();
+                    }
+
+                    con.commit();
+                    paid = false;
+                }
 
                 Service.gI().sendMoney(player);
                 InventoryService.gI().sendItemBags(player);
@@ -622,9 +627,11 @@ public class AscensionService {
             } catch (Exception e) {
                 safeRollback(con);
                 if (paid) {
-                    long nextGem = (long) player.inventory.gem + RESPEC_GEM_COST;
-                    player.inventory.gem = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, nextGem));
-                    refundItem(player, ConstItem.THOI_VANG, RESPEC_TV_COST);
+                    synchronized (player.inventory) {
+                        long nextGem = (long) player.inventory.gem + RESPEC_GEM_COST;
+                        player.inventory.gem = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, nextGem));
+                        refundItem(player, ConstItem.THOI_VANG, RESPEC_TV_COST);
+                    }
                 }
                 Logger.logException(AscensionService.class, e, "respecTalents failed for player " + player.id);
                 return fail(player, "Tẩy điểm thất bại do lỗi hệ thống.", null);
@@ -684,7 +691,7 @@ public class AscensionService {
         player.nPoint.mpg = clampStatToInt((200L * mult) / 100L);
         player.nPoint.dameg = clampStatToInt((20L * mult) / 100L);
         player.nPoint.defg = Math.max(0, Math.min(1000, player.nPoint.defg));
-        player.nPoint.critg = Math.max(0, Math.min(100, spec.critBonus));
+        player.nPoint.critg = Math.max(0, Math.min(100, Math.max(player.nPoint.critg, spec.critBonus)));
         player.nPoint.calPoint();
         player.nPoint.setFullHpMp();
     }

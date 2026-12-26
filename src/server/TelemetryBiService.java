@@ -19,6 +19,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -68,9 +69,12 @@ public final class TelemetryBiService {
 
     private final ConcurrentHashMap<String, LongAdder> econCounters = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Integer, BossHourAccumulator> bossBuckets = new ConcurrentHashMap<>();
+    private final ConcurrentLinkedQueue<BossHourAccumulator> pendingBossFlushes = new ConcurrentLinkedQueue<>();
     private final ConcurrentHashMap<String, FeatureDayAccumulator> featureBuckets = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Integer, PlayerRetentionAccumulator> retentionBuckets = new ConcurrentHashMap<>();
     private final LongAdder droppedSnapshots = new LongAdder();
+    private final Object flushLock = new Object();
+    private volatile LocalDate currentDay = LocalDate.now(VN_ZONE);
 
     private final ConcurrentHashMap<String, Long> alertCooldowns = new ConcurrentHashMap<>();
     private final AtomicBoolean schedulerStarted = new AtomicBoolean(false);
@@ -311,15 +315,27 @@ public final class TelemetryBiService {
     // =========================================================================
 
     public void flushAllNow() {
-        LocalDate today = LocalDate.now(VN_ZONE);
-        try (Connection con = DBConnecter.getConnectionServer()) {
-            flushEconomyCounters(con, today);
-            flushBossActivityHourly(con);
-            flushFeatureUsageDaily(con, today);
-            flushPlayerRetentionDaily(con, today);
-        } catch (Exception e) {
-            droppedSnapshots.increment();
-            Logger.warning("[TelemetryBiService] flushAllNow error: " + e.getMessage() + "\n");
+        synchronized (flushLock) {
+            LocalDate today = LocalDate.now(VN_ZONE);
+            LocalDate activeDay = currentDay;
+            boolean dayRolled = !today.equals(activeDay);
+            LocalDate targetDay = dayRolled ? activeDay : today;
+            try (Connection con = DBConnecter.getConnectionServer()) {
+                flushEconomyCounters(con, targetDay);
+                flushBossActivityHourly(con);
+                flushFeatureUsageDaily(con, targetDay);
+                flushPlayerRetentionDaily(con, targetDay);
+                if (dayRolled) {
+                    retentionBuckets.clear();
+                    for (FeatureDayAccumulator f : featureBuckets.values()) {
+                        f.users.clear();
+                    }
+                    currentDay = today;
+                }
+            } catch (Exception e) {
+                droppedSnapshots.increment();
+                Logger.warning("[TelemetryBiService] flushAllNow error: " + e.getMessage() + "\n");
+            }
         }
     }
 
@@ -384,7 +400,7 @@ public final class TelemetryBiService {
     }
 
     private void flushBossActivityHourly(Connection con) throws Exception {
-        if (bossBuckets.isEmpty()) {
+        if (bossBuckets.isEmpty() && pendingBossFlushes.isEmpty()) {
             return;
         }
         final String sql = "INSERT INTO boss_activity_hourly "
@@ -404,42 +420,53 @@ public final class TelemetryBiService {
                 + "tv_457_dropped = tv_457_dropped + VALUES(tv_457_dropped)";
         try (PreparedStatement ps = con.prepareStatement(sql)) {
             int count = 0;
-            for (Map.Entry<Integer, BossHourAccumulator> e : bossBuckets.entrySet()) {
-                BossHourAccumulator b = e.getValue();
-                long sp = b.spawns.sumThenReset();
-                long kl = b.kills.sumThenReset();
-                long totTtk = b.totalTtkSec.sumThenReset();
-                long cA = b.killsClassicA.sumThenReset();
-                long cB = b.killsMidlateB.sumThenReset();
-                long t4 = b.killsThd4p.sumThenReset();
-                long t5 = b.killsThd5p.sumThenReset();
-                long rd = b.rareDrops.sumThenReset();
-                long tv = b.tvDropped.sumThenReset();
-                if (sp == 0L && kl == 0L && rd == 0L && tv == 0L) {
-                    continue;
+            BossHourAccumulator prev;
+            while ((prev = pendingBossFlushes.poll()) != null) {
+                if (addBossBucketBatch(ps, prev)) {
+                    count++;
                 }
-                double avgTtk = kl > 0L ? (double) totTtk / (double) kl : 0.0;
-                ps.setTimestamp(1, Timestamp.valueOf(b.bucketHour));
-                ps.setInt(2, b.bossId);
-                ps.setString(3, b.bossName);
-                ps.setInt(4, b.mapId);
-                ps.setInt(5, safeInt(sp));
-                ps.setInt(6, safeInt(kl));
-                ps.setBigDecimal(7, BigDecimal.valueOf(Math.round(avgTtk * 10.0) / 10.0));
-                ps.setBigDecimal(8, BigDecimal.valueOf(Math.round(avgTtk * 10.0) / 10.0));
-                ps.setInt(9, safeInt(cA));
-                ps.setInt(10, safeInt(cB));
-                ps.setInt(11, safeInt(t4));
-                ps.setInt(12, safeInt(t5));
-                ps.setInt(13, safeInt(rd));
-                ps.setInt(14, safeInt(tv));
-                ps.addBatch();
-                count++;
+            }
+            for (Map.Entry<Integer, BossHourAccumulator> e : bossBuckets.entrySet()) {
+                if (addBossBucketBatch(ps, e.getValue())) {
+                    count++;
+                }
             }
             if (count > 0) {
                 ps.executeBatch();
             }
         }
+    }
+
+    private static boolean addBossBucketBatch(PreparedStatement ps, BossHourAccumulator b) throws Exception {
+        long sp = b.spawns.sumThenReset();
+        long kl = b.kills.sumThenReset();
+        long totTtk = b.totalTtkSec.sumThenReset();
+        long cA = b.killsClassicA.sumThenReset();
+        long cB = b.killsMidlateB.sumThenReset();
+        long t4 = b.killsThd4p.sumThenReset();
+        long t5 = b.killsThd5p.sumThenReset();
+        long rd = b.rareDrops.sumThenReset();
+        long tv = b.tvDropped.sumThenReset();
+        if (sp == 0L && kl == 0L && rd == 0L && tv == 0L) {
+            return false;
+        }
+        double avgTtk = kl > 0L ? (double) totTtk / (double) kl : 0.0;
+        ps.setTimestamp(1, Timestamp.valueOf(b.bucketHour));
+        ps.setInt(2, b.bossId);
+        ps.setString(3, b.bossName);
+        ps.setInt(4, b.mapId);
+        ps.setInt(5, safeInt(sp));
+        ps.setInt(6, safeInt(kl));
+        ps.setBigDecimal(7, BigDecimal.valueOf(Math.round(avgTtk * 10.0) / 10.0));
+        ps.setBigDecimal(8, BigDecimal.valueOf(Math.round(avgTtk * 10.0) / 10.0));
+        ps.setInt(9, safeInt(cA));
+        ps.setInt(10, safeInt(cB));
+        ps.setInt(11, safeInt(t4));
+        ps.setInt(12, safeInt(t5));
+        ps.setInt(13, safeInt(rd));
+        ps.setInt(14, safeInt(tv));
+        ps.addBatch();
+        return true;
     }
 
     private void flushFeatureUsageDaily(Connection con, LocalDate statDate) throws Exception {
@@ -698,6 +725,13 @@ public final class TelemetryBiService {
         return bossBuckets.compute(bossId, (k, existing) -> {
             if (existing != null && existing.bucketHour.equals(hour)) {
                 return existing;
+            }
+            if (existing != null) {
+                if (pendingBossFlushes.size() < MAX_BUFFERED_BOSS_BUCKETS * 2) {
+                    pendingBossFlushes.add(existing);
+                } else {
+                    droppedSnapshots.increment();
+                }
             }
             return new BossHourAccumulator(hour, bossId, bossName, mapId);
         });

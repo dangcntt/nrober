@@ -359,73 +359,78 @@ public class BlackMarketService {
                     return failNotify(player, "Giá trị giao dịch không hợp lệ.");
                 }
 
-                // 4) Kiểm tra số dư trước khi đụng DB / túi đồ
-                String balanceErr = checkPlayerBalance(player, priceType, totalCost);
-                if (balanceErr != null) {
-                    safeRollback(con);
-                    return failNotify(player, balanceErr);
-                }
+                // 4-9) Kiểm tra số dư, trừ tiền và trao vật phẩm trong khóa player.inventory
+                Item rewardItem;
+                int finalRemaining;
+                int finalBought;
+                synchronized (player.inventory) {
+                    String balanceErr = checkPlayerBalance(player, priceType, totalCost);
+                    if (balanceErr != null) {
+                        safeRollback(con);
+                        return failNotify(player, balanceErr);
+                    }
 
-                // 5) Tạo vật phẩm (khóa giao dịch opt 30) trước khi trừ kho
-                Item rewardItem = buildBoundItem(itemId, (int) totalItemQtyLong);
-                if (rewardItem == null) {
-                    safeRollback(con);
-                    return failNotify(player, "Không tìm thấy mẫu vật phẩm #" + itemId + ".");
-                }
+                    // 5) Tạo vật phẩm (khóa giao dịch opt 30) trước khi trừ kho
+                    rewardItem = buildBoundItem(itemId, (int) totalItemQtyLong);
+                    if (rewardItem == null) {
+                        safeRollback(con);
+                        return failNotify(player, "Không tìm thấy mẫu vật phẩm #" + itemId + ".");
+                    }
 
-                // 6) Trừ tồn kho nguyên tử (bảo vệ remaining >= ?)
-                final String decStockSql = "UPDATE black_market_stock SET remaining = remaining - ? "
-                        + "WHERE cycle_id = ? AND slot_id = ? AND remaining >= ?";
-                int updatedStock;
-                try (PreparedStatement ps = con.prepareStatement(decStockSql)) {
-                    ps.setInt(1, quantity);
-                    ps.setInt(2, cycleId);
-                    ps.setInt(3, slotId);
-                    ps.setInt(4, quantity);
-                    updatedStock = ps.executeUpdate();
-                }
-                if (updatedStock != 1) {
-                    safeRollback(con);
-                    return failNotify(player, "Tồn kho vừa được người chơi khác mua hết.");
-                }
+                    // 6) Trừ tồn kho nguyên tử (bảo vệ remaining >= ?)
+                    final String decStockSql = "UPDATE black_market_stock SET remaining = remaining - ? "
+                            + "WHERE cycle_id = ? AND slot_id = ? AND remaining >= ?";
+                    int updatedStock;
+                    try (PreparedStatement ps = con.prepareStatement(decStockSql)) {
+                        ps.setInt(1, quantity);
+                        ps.setInt(2, cycleId);
+                        ps.setInt(3, slotId);
+                        ps.setInt(4, quantity);
+                        updatedStock = ps.executeUpdate();
+                    }
+                    if (updatedStock != 1) {
+                        safeRollback(con);
+                        return failNotify(player, "Tồn kho vừa được người chơi khác mua hết.");
+                    }
 
-                // 7) Ghi nhận số lượng đã mua theo tài khoản
-                final String upsertBuySql = "INSERT INTO black_market_purchases "
-                        + "(cycle_id, slot_id, account_id, qty_bought) VALUES (?, ?, ?, ?) "
-                        + "ON DUPLICATE KEY UPDATE qty_bought = qty_bought + VALUES(qty_bought)";
-                try (PreparedStatement ps = con.prepareStatement(upsertBuySql)) {
-                    ps.setInt(1, cycleId);
-                    ps.setInt(2, slotId);
-                    ps.setInt(3, accountId);
-                    ps.setInt(4, quantity);
-                    ps.executeUpdate();
-                }
+                    // 7) Ghi nhận số lượng đã mua theo tài khoản
+                    final String upsertBuySql = "INSERT INTO black_market_purchases "
+                            + "(cycle_id, slot_id, account_id, qty_bought) VALUES (?, ?, ?, ?) "
+                            + "ON DUPLICATE KEY UPDATE qty_bought = qty_bought + VALUES(qty_bought)";
+                    try (PreparedStatement ps = con.prepareStatement(upsertBuySql)) {
+                        ps.setInt(1, cycleId);
+                        ps.setInt(2, slotId);
+                        ps.setInt(3, accountId);
+                        ps.setInt(4, quantity);
+                        ps.executeUpdate();
+                    }
 
-                // 8) Trừ tiền người chơi
-                if (!deductPlayerBalance(player, priceType, totalCost)) {
-                    safeRollback(con);
-                    return failNotify(player, "Không đủ số dư để hoàn tất giao dịch.");
-                }
-                deducted = true;
-                deductedPriceType = priceType;
-                deductedAmount = totalCost;
+                    // 8) Trừ tiền người chơi
+                    if (!deductPlayerBalance(player, priceType, totalCost)) {
+                        safeRollback(con);
+                        return failNotify(player, "Không đủ số dư để hoàn tất giao dịch.");
+                    }
+                    deducted = true;
+                    deductedPriceType = priceType;
+                    deductedAmount = totalCost;
 
-                // 9) Trao vật phẩm — nếu túi đầy bất ngờ thì rollback DB + hoàn tiền
-                if (!InventoryService.gI().addItemBag(player, rewardItem)) {
-                    safeRollback(con);
-                    refundPlayerBalance(player, deductedPriceType, deductedAmount);
+                    // 9) Trao vật phẩm — nếu túi đầy bất ngờ thì rollback DB + hoàn tiền
+                    if (!InventoryService.gI().addItemBag(player, rewardItem)) {
+                        safeRollback(con);
+                        refundPlayerBalance(player, deductedPriceType, deductedAmount);
+                        deducted = false;
+                        return failNotify(player, "Hành trang không đủ chỗ, đã hoàn trả tiền.");
+                    }
+
+                    con.commit();
                     deducted = false;
-                    return failNotify(player, "Hành trang không đủ chỗ, đã hoàn trả tiền.");
                 }
-
-                con.commit();
-                deducted = false;
 
                 Service.gI().sendMoney(player);
                 InventoryService.gI().sendItemBags(player);
 
-                int finalRemaining = Math.max(0, remaining - quantity);
-                int finalBought = (int) Math.min(Integer.MAX_VALUE, nextBought);
+                finalRemaining = Math.max(0, remaining - quantity);
+                finalBought = (int) Math.min(Integer.MAX_VALUE, nextBought);
                 String okMsg = "Mua thành công x" + totalItemQtyLong + " "
                         + rewardItem.template.name + " (đã khóa giao dịch).";
                 Service.gI().sendThongBao(player, okMsg);
@@ -433,7 +438,9 @@ public class BlackMarketService {
             } catch (Exception e) {
                 safeRollback(con);
                 if (deducted) {
-                    refundPlayerBalance(player, deductedPriceType, deductedAmount);
+                    synchronized (player.inventory) {
+                        refundPlayerBalance(player, deductedPriceType, deductedAmount);
+                    }
                 }
                 Logger.logException(BlackMarketService.class, e,
                         "purchase failed player=" + player.id + " cycle=" + cycleId + " slot=" + slotId);

@@ -242,12 +242,12 @@ public final class FeatureFlagScheduler {
             return;
         }
         final String sql = "UPDATE web_event_state "
-                + "SET events_json = JSON_SET(COALESCE(events_json, JSON_OBJECT()), ?, CAST(? AS JSON)), "
+                + "SET events_json = JSON_SET(COALESCE(events_json, JSON_OBJECT()), ?, ?), "
                 + "source = 'java_flag_scheduler', updated_at = NOW() WHERE id = 1";
         try (Connection con = DBConnecter.getConnectionServer();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setString(1, "$." + flagKey);
-            ps.setString(2, targetValue ? "true" : "false");
+            ps.setBoolean(2, targetValue);
             ps.executeUpdate();
         } catch (Exception e) {
             Logger.warning("[FeatureFlagScheduler] syncWebEventStateFlag skipped: " + e.getMessage() + "\n");

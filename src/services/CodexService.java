@@ -140,6 +140,7 @@ public class CodexService {
 
     private final ConcurrentHashMap<Long, int[]> playerStatCache = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Long, Object> playerLocks = new ConcurrentHashMap<>();
+    private final Set<Long> dirtyPointPlayers = ConcurrentHashMap.newKeySet();
 
     private CodexService() {
     }
@@ -364,6 +365,17 @@ public class CodexService {
     public void evictPlayerCache(long playerId) {
         playerStatCache.remove(playerId);
         playerLocks.remove(playerId);
+        dirtyPointPlayers.remove(playerId);
+    }
+
+    public void flushPendingPointRefresh(Player player) {
+        if (player == null || !player.isPl() || !dirtyPointPlayers.remove(player.id)) {
+            return;
+        }
+        if (player.session != null && player.nPoint != null) {
+            player.nPoint.calPoint();
+            Service.gI().point(player);
+        }
     }
 
     public int getTotalPoints(Player player) {
@@ -413,12 +425,13 @@ public class CodexService {
             return;
         }
         ensureTemplatesLoaded();
+        // Áp dụng refresh chỉ số đang chờ trên caller thread (tránh gọi calPoint/point trên DB_WRITER)
+        flushPendingPointRefresh(player);
         List<CodexTemplate> matched = templatesByKey.get(makeLookupKey(category, targetRefId));
         if (matched == null || matched.isEmpty()) {
             return;
         }
         final int pid = (int) player.id;
-        final long playerIdLong = player.id;
         final List<CodexTemplate> snapshot = new ArrayList<>(matched);
         DB_WRITER.submit(() -> {
             boolean anyUnlocked = false;
@@ -428,18 +441,11 @@ public class CodexService {
                     Service.gI().sendThongBao(player, "Sổ Sưu Tập: Đã mở khóa [" + tpl.title + "] (+" + tpl.points + " điểm)!");
                 }
             }
-            if (anyUnlocked && player.session != null) {
+            if (anyUnlocked) {
                 loadPlayerCache(player);
-                if (player.nPoint != null) {
-                    player.nPoint.calPoint();
-                }
-                Service.gI().point(player);
+                dirtyPointPlayers.add(pid > 0 ? (long) pid : player.id);
             }
         });
-        // Giữ tham chiếu an toàn để tránh cảnh báo
-        if (playerIdLong <= 0L) {
-            return;
-        }
     }
 
     private boolean upsertProgress(int playerId, CodexTemplate tpl, int delta) {
@@ -631,24 +637,45 @@ public class CodexService {
      * Tái chế thẻ Radar trùng khi đã đạt Level 3 và Amount >= MaxAmount.
      */
     public boolean recycleExcessRadarCard(Player player, short cardId, int level, int amount, int maxAmount) {
-        if (!isEnabled() || player == null || !player.isPl() || player.session == null || !isValidIntPlayerId(player.id)) {
+        if (!isEnabled() || player == null || !player.isPl() || player.session == null
+                || !isValidIntPlayerId(player.id) || player.Cards == null) {
             return false;
         }
-        if (level < 3 || maxAmount <= 0 || amount <= maxAmount) {
-            return false;
-        }
-        int coinQty = clamp(amount - maxAmount, 1, 3);
-        String refKey = "CODEX_RC_" + player.id + "_" + cardId + "_" + (System.currentTimeMillis() / 1000L);
-        boolean ok = RewardInboxDAO.enqueueReward(
-                player.session.userId, (int) player.id, "EVENT", refKey,
-                "Tái chế thẻ Radar #" + cardId,
-                ITEM_CODEX_COIN, coinQty, "[[30,1]]",
-                0L, 0, 0, 0, null
-        );
-        if (ok) {
+        synchronized (lockForPlayer(player.id)) {
+            Card owned = null;
+            for (Card c : player.Cards) {
+                if (c != null && c.Id == cardId) {
+                    owned = c;
+                    break;
+                }
+            }
+            if (owned == null || owned.Level < 3 || owned.MaxAmount <= 0
+                    || owned.Amount <= 1 || owned.Amount <= owned.MaxAmount) {
+                return false;
+            }
+            int oldAmount = owned.Amount;
+            int excess = oldAmount - owned.MaxAmount;
+            int coinQty = clamp(excess, 1, 3);
+            int newAmount = Math.max(1, Math.max(owned.MaxAmount, oldAmount - coinQty));
+            if (newAmount >= oldAmount) {
+                return false;
+            }
+            // Giảm số lượng thẻ nguyên tử trước khi gửi thư để chặn dupe / infinite-mint
+            owned.Amount = (byte) Math.min(Byte.MAX_VALUE, newAmount);
+            String refKey = "CODEX_RC_" + player.id + "_" + cardId + "_" + oldAmount + "_" + newAmount + "_" + System.nanoTime();
+            boolean ok = RewardInboxDAO.enqueueReward(
+                    player.session.userId, (int) player.id, "EVENT", refKey,
+                    "Tái chế thẻ Radar #" + cardId,
+                    ITEM_CODEX_COIN, coinQty, "[[30,1]]",
+                    0L, 0, 0, 0, null
+            );
+            if (!ok) {
+                owned.Amount = (byte) Math.min(Byte.MAX_VALUE, oldAmount);
+                return false;
+            }
             Service.gI().sendThongBao(player, "Thẻ Radar #" + cardId + " dư -> quy đổi " + coinQty + " Xu Codex!");
+            return true;
         }
-        return ok;
     }
 
     public String formatSummary(Player player) {

@@ -430,7 +430,6 @@ public final class FeatureTestCommands {
             player.auraPrefsDirty = true;
             PlayerAuraPrefsDAO.saveNow(player);
             Service.gI().removeActiveCustomAura(player);
-            Service.gI().removeEffAllPlayer(player);
             Service.gI().sendThongBao(player, "Đã tắt hào quang trên nhân vật.");
             return;
         }
@@ -439,6 +438,7 @@ public final class FeatureTestCommands {
             player.customRingOverrideId = -1;
             player.customFrontOverrideId = -1;
             player.hideEquipAura = false;
+            player.combatSurgeActive = false;
             player.auraPrefsDirty = true;
             PlayerAuraPrefsDAO.saveNow(player);
             Service.gI().refreshEquipmentAura(player, true);
@@ -473,6 +473,7 @@ public final class FeatureTestCommands {
             player.customAuraOverrideId = backId;
             player.customFrontOverrideId = frontId;
             player.hideEquipAura = false;
+            player.combatSurgeActive = false;
             player.auraPrefsDirty = true;
             PlayerAuraPrefsDAO.saveNow(player);
             Service.gI().refreshEquipmentAura(player, true);
@@ -519,6 +520,7 @@ public final class FeatureTestCommands {
             player.customRingOverrideId = -1;
             player.customFrontOverrideId = -1;
             player.hideEquipAura = false;
+            player.combatSurgeActive = false;
             player.auraPrefsDirty = true;
             PlayerAuraPrefsDAO.saveNow(player);
             Service.gI().refreshEquipmentAura(player, true);

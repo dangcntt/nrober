@@ -1,6 +1,7 @@
 package services;
 
 import event.EventManager;
+import item.Item;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -67,8 +68,10 @@ public class DailyRetentionService {
     public static final short ITEM_SHARD_HD = 1909;
     public static final short ITEM_SKH_SELECT_CHEST = 1910;
     public static final short ITEM_HONOR_COIN = 1911;
+    public static final short ITEM_WHEEL_TICKET = 1906;
 
     private static final SecureRandom CSPRNG = new SecureRandom();
+    private static final Object WHEEL_STOCK_LOCK = new Object();
 
     private static final ExecutorService QUEST_ASYNC = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "daily-retention-quest-writer");
@@ -391,11 +394,25 @@ public class DailyRetentionService {
     // 3. VÒNG QUAY MAY MẮN MINH BẠCH (wheel_spin_log, account.luotquay, Pity 50)
     // =========================================================================
     public WheelSpinResult spinWheel(Player player, String idempotencyKey) {
+        return spinWheelCore(player, idempotencyKey, false);
+    }
+
+    public WheelSpinResult spinWheelWithTicket(Player player) {
+        if (player == null) {
+            return new WheelSpinResult(false, 0, "", 0, false, "Người chơi không hợp lệ!");
+        }
+        return spinWheelCore(player, "item1906-" + player.id + "-" + System.currentTimeMillis(), true);
+    }
+
+    private WheelSpinResult spinWheelCore(Player player, String idempotencyKey, boolean useTicket) {
         if (!EventManager.FEATURE_LUCKY_WHEEL) {
             return new WheelSpinResult(false, 0, "", 0, false, "Vòng Quay May Mắn hiện chưa mở!");
         }
         if (player == null || player.session == null || player.session.userId <= 0) {
             return new WheelSpinResult(false, 0, "", 0, false, "Tài khoản không hợp lệ!");
+        }
+        if (useTicket && player.inventory == null) {
+            return new WheelSpinResult(false, 0, "", 0, false, "Hành trang không hợp lệ!");
         }
 
         int accountId = player.session.userId;
@@ -410,18 +427,40 @@ public class DailyRetentionService {
         String ipHash = sha256Hex(player.session.ipAddress != null ? player.session.ipAddress : "");
 
         synchronized (lockForAccount(accountId)) {
-            lastSpinTimeMs.put(accountId, now);
-            try (Connection con = DBConnecter.getConnectionServer()) {
-                boolean origAuto = con.getAutoCommit();
-                con.setAutoCommit(false);
-                try {
-                    // Giới hạn 100 lượt/ngày
-                    if (countSpinsToday(con, accountId) >= WHEEL_MAX_SPINS_PER_DAY) {
-                        con.rollback();
-                        return new WheelSpinResult(false, 0, "", 0, false, "Bạn đã đạt giới hạn 100 lượt quay hôm nay!");
+            if (useTicket) {
+                synchronized (player.inventory) {
+                    Item ticket = InventoryService.gI().findItemBag(player, ITEM_WHEEL_TICKET);
+                    if (ticket == null || ticket.quantity <= 0) {
+                        return new WheelSpinResult(false, 0, "", 0, false, "Bạn không có Vé Vòng Quay (1906)!");
                     }
+                    lastSpinTimeMs.put(accountId, now);
+                    WheelSpinResult res = executeWheelSpinTx(player, accountId, safeIdem, ipHash, true);
+                    if (res.success) {
+                        InventoryService.gI().subQuantityItemsBag(player, ticket, 1);
+                        InventoryService.gI().sendItemBags(player);
+                    }
+                    return res;
+                }
+            }
+            lastSpinTimeMs.put(accountId, now);
+            return executeWheelSpinTx(player, accountId, safeIdem, ipHash, false);
+        }
+    }
 
-                    // Khấu trừ lượt quay nguyên tử trên bảng account
+    private WheelSpinResult executeWheelSpinTx(Player player, int accountId, String safeIdem,
+            String ipHash, boolean useTicket) {
+        try (Connection con = DBConnecter.getConnectionServer()) {
+            boolean origAuto = con.getAutoCommit();
+            con.setAutoCommit(false);
+            try {
+                // Giới hạn 100 lượt/ngày
+                if (countSpinsToday(con, accountId) >= WHEEL_MAX_SPINS_PER_DAY) {
+                    con.rollback();
+                    return new WheelSpinResult(false, 0, "", 0, false, "Bạn đã đạt giới hạn 100 lượt quay hôm nay!");
+                }
+
+                // Khấu trừ lượt quay nguyên tử trên bảng account (bỏ qua nếu dùng Vé 1906)
+                if (!useTicket) {
                     try (PreparedStatement sub = con.prepareStatement(
                             "UPDATE account SET luotquay = luotquay - 1 WHERE id = ? AND luotquay > 0")) {
                         sub.setInt(1, accountId);
@@ -430,25 +469,31 @@ public class DailyRetentionService {
                             return new WheelSpinResult(false, 0, "", 0, false, "Bạn đã hết lượt quay!");
                         }
                     }
+                }
 
-                    int prevPity = getLatestWheelPity(con, accountId);
-                    int nextPityCount = prevPity + 1;
-                    boolean pityTriggered = false;
-                    int rngRoll = 0;
+                int prevPity = getLatestWheelPity(con, accountId);
+                int nextPityCount = prevPity + 1;
+                boolean pityTriggered = false;
+                int rngRoll = 0;
+                WheelSlot chosen = null;
 
-                    WheelSlot chosen = null;
+                synchronized (WHEEL_STOCK_LOCK) {
                     if (prevPity >= (WHEEL_HARD_PITY - 1)) {
                         WheelSlot grand = MAIN_WHEEL_SLOTS[MAIN_WHEEL_SLOTS.length - 1];
+                        WheelSlot fallback = MAIN_WHEEL_SLOTS[5];
                         if (isSlotStockAvailable(con, grand)) {
                             chosen = grand;
                             pityTriggered = true;
                             nextPityCount = 0;
+                        } else if (isSlotStockAvailable(con, fallback)) {
+                            // Nếu giải đặc biệt hết trần ngày -> trả ô #6 (nếu còn trần) và giữ 50% pity
+                            chosen = fallback;
+                            nextPityCount = WHEEL_HARD_PITY / 2;
                         } else {
-                            // Nếu giải đặc biệt hết trần ngày -> trả ô #6 và giữ 50% pity
-                            chosen = MAIN_WHEEL_SLOTS[5];
                             nextPityCount = WHEEL_HARD_PITY / 2;
                         }
-                    } else {
+                    }
+                    if (chosen == null) {
                         int totalWeight = 0;
                         boolean[] available = new boolean[MAIN_WHEEL_SLOTS.length];
                         for (int i = 0; i < MAIN_WHEEL_SLOTS.length; i++) {
@@ -475,7 +520,16 @@ public class DailyRetentionService {
                             }
                         }
                         if (chosen == null) {
-                            chosen = MAIN_WHEEL_SLOTS[0];
+                            for (int i = 0; i < MAIN_WHEEL_SLOTS.length; i++) {
+                                if (available[i]) {
+                                    chosen = MAIN_WHEEL_SLOTS[i];
+                                    break;
+                                }
+                            }
+                        }
+                        if (chosen == null) {
+                            con.rollback();
+                            return new WheelSpinResult(false, 0, "", prevPity, false, "Vòng quay đang làm mới kho thưởng!");
                         }
                         if (chosen.grandPrize) {
                             nextPityCount = 0;
@@ -508,24 +562,26 @@ public class DailyRetentionService {
                             chosen.rewardGold, chosen.rewardGem, 0, 0);
 
                     con.commit();
-                    if (player.session.luotquay > 0) {
-                        player.session.luotquay -= 1;
-                    }
-                    String msg = "Chúc mừng bạn trúng: " + chosen.label
-                            + (pityTriggered ? " [BẢO HIỂM LƯỢT 50]" : "")
-                            + " (đã gửi Hộp Thư).";
-                    Service.gI().sendThongBao(player, msg);
-                    return new WheelSpinResult(true, chosen.slotOrder, chosen.label, nextPityCount, pityTriggered, msg);
-                } catch (Exception ex) {
-                    con.rollback();
-                    throw ex;
-                } finally {
-                    con.setAutoCommit(origAuto);
                 }
-            } catch (Exception e) {
-                Logger.logException(DailyRetentionService.class, e, "spinWheel failed acc=" + accountId);
-                return new WheelSpinResult(false, 0, "", 0, false, "Lỗi hệ thống khi quay, lượt quay chưa bị trừ.");
+
+                if (!useTicket && player.session.luotquay > 0) {
+                    player.session.luotquay -= 1;
+                }
+                String msg = "Chúc mừng bạn trúng: " + chosen.label
+                        + (pityTriggered ? " [BẢO HIỂM LƯỢT 50]" : "")
+                        + " (đã gửi Hộp Thư).";
+                Service.gI().sendThongBao(player, msg);
+                return new WheelSpinResult(true, chosen.slotOrder, chosen.label, nextPityCount, pityTriggered, msg);
+            } catch (Exception ex) {
+                con.rollback();
+                throw ex;
+            } finally {
+                con.setAutoCommit(origAuto);
             }
+        } catch (Exception e) {
+            Logger.logException(DailyRetentionService.class, e, "spinWheel failed acc=" + accountId);
+            return new WheelSpinResult(false, 0, "", 0, false,
+                    useTicket ? "Lỗi hệ thống khi quay, vé chưa bị trừ." : "Lỗi hệ thống khi quay, lượt quay chưa bị trừ.");
         }
     }
 

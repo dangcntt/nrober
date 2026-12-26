@@ -381,8 +381,13 @@ public class ClanWarService {
         try {
             tickCounter++;
             boolean anyActive = false;
+            boolean windowActive = isWarWindowActive();
             for (TerritoryRound round : rounds) {
                 if (!round.active) {
+                    continue;
+                }
+                if (!windowActive) {
+                    concludeWar(round.territoryId);
                     continue;
                 }
                 anyActive = true;

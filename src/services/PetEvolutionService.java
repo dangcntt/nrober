@@ -415,38 +415,40 @@ public class PetEvolutionService {
                             + " tỷ sức mạnh.", current);
                 }
 
-                // Kiểm tra chi phí S2b: 40 / 100 / 200 TV + Gem + Hồn BT (934)
-                Item tv = InventoryService.gI().findItemBag(master, ConstItem.THOI_VANG);
-                if (tv == null || tv.quantity < nextSpec.tvCost) {
-                    safeRollback(con);
-                    return fail(master, "Cần " + nextSpec.tvCost + " Thỏi vàng (457).", current);
-                }
-                if (master.inventory.gem < nextSpec.gemCost) {
-                    safeRollback(con);
-                    return fail(master, "Cần " + nextSpec.gemCost + " ngọc xanh.", current);
-                }
-                Item honBt = InventoryService.gI().findItemBag(master, ConstItem.MANH_HON_BONG_TAI);
-                if (honBt == null || honBt.quantity < nextSpec.honBtCost) {
-                    safeRollback(con);
-                    return fail(master, "Cần " + nextSpec.honBtCost + " Hồn Bông Tai (934).", current);
-                }
+                // Kiểm tra chi phí S2b: 40 / 100 / 200 TV + Gem + Hồn BT (934) trong khóa master.inventory
+                synchronized (master.inventory) {
+                    Item tv = InventoryService.gI().findItemBag(master, ConstItem.THOI_VANG);
+                    if (tv == null || tv.quantity < nextSpec.tvCost) {
+                        safeRollback(con);
+                        return fail(master, "Cần " + nextSpec.tvCost + " Thỏi vàng (457).", current);
+                    }
+                    if (master.inventory.gem < nextSpec.gemCost) {
+                        safeRollback(con);
+                        return fail(master, "Cần " + nextSpec.gemCost + " ngọc xanh.", current);
+                    }
+                    Item honBt = InventoryService.gI().findItemBag(master, ConstItem.MANH_HON_BONG_TAI);
+                    if (honBt == null || honBt.quantity < nextSpec.honBtCost) {
+                        safeRollback(con);
+                        return fail(master, "Cần " + nextSpec.honBtCost + " Hồn Bông Tai (934).", current);
+                    }
 
-                // Trừ tài nguyên
-                InventoryService.gI().subQuantityItemsBag(master, tv, nextSpec.tvCost);
-                master.inventory.subGem(nextSpec.gemCost);
-                InventoryService.gI().subQuantityItemsBag(master, honBt, nextSpec.honBtCost);
-                paid = true;
-                paidSpec = nextSpec;
+                    // Trừ tài nguyên
+                    InventoryService.gI().subQuantityItemsBag(master, tv, nextSpec.tvCost);
+                    master.inventory.subGem(nextSpec.gemCost);
+                    InventoryService.gI().subQuantityItemsBag(master, honBt, nextSpec.honBtCost);
+                    paid = true;
+                    paidSpec = nextSpec;
 
-                final String updateSql = "UPDATE pet_evolution SET evo_tier = ? WHERE player_id = ?";
-                try (PreparedStatement ps = con.prepareStatement(updateSql)) {
-                    ps.setInt(1, nextSpec.tier);
-                    ps.setLong(2, master.id);
-                    ps.executeUpdate();
+                    final String updateSql = "UPDATE pet_evolution SET evo_tier = ? WHERE player_id = ?";
+                    try (PreparedStatement ps = con.prepareStatement(updateSql)) {
+                        ps.setInt(1, nextSpec.tier);
+                        ps.setLong(2, master.id);
+                        ps.executeUpdate();
+                    }
+
+                    con.commit();
+                    paid = false;
                 }
-
-                con.commit();
-                paid = false;
 
                 // Mở khóa ô trang bị 7-8 cho cả pet cũ (typePet 0/1) từ Tier 1
                 ensurePetGearSlotsUnlocked(master.pet, nextSpec.tier);
@@ -472,10 +474,12 @@ public class PetEvolutionService {
             } catch (Exception e) {
                 safeRollback(con);
                 if (paid && paidSpec != null) {
-                    long nextGem = (long) master.inventory.gem + paidSpec.gemCost;
-                    master.inventory.gem = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, nextGem));
-                    refundItem(master, ConstItem.THOI_VANG, paidSpec.tvCost);
-                    refundItem(master, ConstItem.MANH_HON_BONG_TAI, paidSpec.honBtCost);
+                    synchronized (master.inventory) {
+                        long nextGem = (long) master.inventory.gem + paidSpec.gemCost;
+                        master.inventory.gem = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, nextGem));
+                        refundItem(master, ConstItem.THOI_VANG, paidSpec.tvCost);
+                        refundItem(master, ConstItem.MANH_HON_BONG_TAI, paidSpec.honBtCost);
+                    }
                 }
                 Logger.logException(PetEvolutionService.class, e, "evolvePet failed for player " + master.id);
                 return fail(master, "Tiến hóa thất bại do lỗi hệ thống.", null);
@@ -596,41 +600,45 @@ public class PetEvolutionService {
                 int honBtCost = AWAKE_HON_BT_COSTS[stepIdx];
                 int rate = AWAKE_SUCCESS_RATES[stepIdx];
 
-                Item tv = InventoryService.gI().findItemBag(master, ConstItem.THOI_VANG);
-                if (tv == null || tv.quantity < tvCost) {
-                    safeRollback(con);
-                    return fail(master, "Cần " + tvCost + " Thỏi vàng (457).", current);
-                }
-                Item honBt = InventoryService.gI().findItemBag(master, ConstItem.MANH_HON_BONG_TAI);
-                if (honBt == null || honBt.quantity < honBtCost) {
-                    safeRollback(con);
-                    return fail(master, "Cần " + honBtCost + " Hồn Bông Tai (934).", current);
-                }
-
-                // Trừ phí nâng cấp
-                InventoryService.gI().subQuantityItemsBag(master, tv, tvCost);
-                InventoryService.gI().subQuantityItemsBag(master, honBt, honBtCost);
-                paidTv = tvCost;
-                paidHonBt = honBtCost;
-
-                boolean success = Util.isTrue(rate, 100);
-                int nextAwakeLevel = success ? current.awakeLevel + 1 : current.awakeLevel;
-                // QUAN TRỌNG: Thất bại giữ nguyên 100% kỹ năng & cấp thức tỉnh hiện tại!
-
-                if (success) {
-                    final String updateSql = "UPDATE pet_evolution "
-                            + "SET awake_skill_idx = ?, awake_level = ? WHERE player_id = ?";
-                    try (PreparedStatement ps = con.prepareStatement(updateSql)) {
-                        ps.setInt(1, AWAKE_SKILL_INDEX);
-                        ps.setInt(2, nextAwakeLevel);
-                        ps.setLong(3, master.id);
-                        ps.executeUpdate();
+                boolean success;
+                int nextAwakeLevel;
+                synchronized (master.inventory) {
+                    Item tv = InventoryService.gI().findItemBag(master, ConstItem.THOI_VANG);
+                    if (tv == null || tv.quantity < tvCost) {
+                        safeRollback(con);
+                        return fail(master, "Cần " + tvCost + " Thỏi vàng (457).", current);
                     }
-                }
+                    Item honBt = InventoryService.gI().findItemBag(master, ConstItem.MANH_HON_BONG_TAI);
+                    if (honBt == null || honBt.quantity < honBtCost) {
+                        safeRollback(con);
+                        return fail(master, "Cần " + honBtCost + " Hồn Bông Tai (934).", current);
+                    }
 
-                con.commit();
-                paidTv = 0;
-                paidHonBt = 0;
+                    // Trừ phí nâng cấp
+                    InventoryService.gI().subQuantityItemsBag(master, tv, tvCost);
+                    InventoryService.gI().subQuantityItemsBag(master, honBt, honBtCost);
+                    paidTv = tvCost;
+                    paidHonBt = honBtCost;
+
+                    success = Util.isTrue(rate, 100);
+                    nextAwakeLevel = success ? current.awakeLevel + 1 : current.awakeLevel;
+                    // QUAN TRỌNG: Thất bại giữ nguyên 100% kỹ năng & cấp thức tỉnh hiện tại!
+
+                    if (success) {
+                        final String updateSql = "UPDATE pet_evolution "
+                                + "SET awake_skill_idx = ?, awake_level = ? WHERE player_id = ?";
+                        try (PreparedStatement ps = con.prepareStatement(updateSql)) {
+                            ps.setInt(1, AWAKE_SKILL_INDEX);
+                            ps.setInt(2, nextAwakeLevel);
+                            ps.setLong(3, master.id);
+                            ps.executeUpdate();
+                        }
+                    }
+
+                    con.commit();
+                    paidTv = 0;
+                    paidHonBt = 0;
+                }
                 InventoryService.gI().sendItemBags(master);
 
                 PetEvolutionState updated = new PetEvolutionState(
@@ -648,11 +656,15 @@ public class PetEvolutionService {
                 return new ActionResult(false, failMsg, updated);
             } catch (Exception e) {
                 safeRollback(con);
-                if (paidTv > 0) {
-                    refundItem(master, ConstItem.THOI_VANG, paidTv);
-                }
-                if (paidHonBt > 0) {
-                    refundItem(master, ConstItem.MANH_HON_BONG_TAI, paidHonBt);
+                if (paidTv > 0 || paidHonBt > 0) {
+                    synchronized (master.inventory) {
+                        if (paidTv > 0) {
+                            refundItem(master, ConstItem.THOI_VANG, paidTv);
+                        }
+                        if (paidHonBt > 0) {
+                            refundItem(master, ConstItem.MANH_HON_BONG_TAI, paidHonBt);
+                        }
+                    }
                 }
                 Logger.logException(PetEvolutionService.class, e, "awakenSkill5 failed for player " + master.id);
                 return fail(master, "Lỗi thức tỉnh chiêu 5.", null);
