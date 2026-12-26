@@ -29,6 +29,7 @@ require __DIR__ . '/includes/portal_header.php';
               <div class="docs-toc-title">Mục lục</div>
               <ul class="docs-toc-list">
                 <li><a href="#so-luoc">Sơ lược game</a></li>
+                <li><a href="#cam-nang-tan-thu">Lộ trình Tân Thủ (NV 0–35)</a></li>
                 <li><a href="#hanh-tinh">3 hành tinh</a></li>
                 <li><a href="#he-thong-nha">Hệ thống nhà</a></li>
                 <li><a href="#map-npc">Map và NPC</a></li>
@@ -38,8 +39,11 @@ require __DIR__ . '/includes/portal_header.php';
                 <li><a href="#de-tu">Đệ tử Broly &amp; Mabư</a></li>
                 <li><a href="#vo-dai">Các võ đài</a></li>
                 <li><a href="#hop-the">Lưỡng Long Nhất Thể</a></li>
+                <li><a href="#bong-tai-porata">Bông Tai Porata (BT1 → BT4)</a></li>
                 <li><a href="#pha-le">Trang bị Pha Lê</a></li>
+                <li><a href="#dap-do-nang-cap">Đập Đồ, SKH &amp; Giáp Cấp 6</a></li>
                 <li><a href="#pho-ban">Phó bản hàng ngày</a></li>
+                <li><a href="#de-tu-pho-ban-pvp">Đệ Tử 2.0, Phó Bản &amp; PvP</a></li>
                 <li><a href="#he-thong-boss">Hệ thống Boss</a></li>
                 <li><a href="#hao-quang-3-lop">Hào Quang 3 Lớp (#285–#314)</a></li>
                 <?php if ($showNewMapsGuide): ?>
@@ -54,6 +58,21 @@ require __DIR__ . '/includes/portal_header.php';
                 <p>Chú Bé Rồng Online – game nhập vai trực tuyến với cốt truyện và nhân vật dựa trên bộ truyện tranh nổi tiếng Nhật Bản Dragon Ball. Bạn sẽ chọn theo hành tinh Trái Đất, Namếc hay Xayda để bắt đầu hành trình tìm kiếm Ngọc Rồng và chống lại kẻ hung ác.</p>
                 <p>Cùng sự hướng dẫn của các bậc tiền bối và đồng đội bang hội, bạn có thể đạt đến sức mạnh vượt trội, trở thành chiến binh siêu hạng.</p>
                 <p>Game hỗ trợ đa nền tảng: PC Windows, iPhone/iPad, Android, Windows Phone và Nokia Java (S40, S60 cũ) với tốc độ mượt mà trên mọi đường truyền mạng.</p>
+              </section>
+
+              <section id="cam-nang-tan-thu" class="doc-section">
+                <h2>Lộ trình Tân Thủ Toàn Tập (0 Sức Mạnh → NV 35)</h2>
+                <p>Mỗi tài khoản mới khởi đầu với <strong>2.000 Vàng</strong>, <strong>10.000 Ngọc Xanh</strong> và <strong>10 Đậu Thần cấp 5</strong> để bứt tốc ngay từ phút đầu. Nắm vững 5 chặng dưới đây để hoàn thành chuỗi <strong>35 nhiệm vụ chính tuyến</strong> nhanh nhất:</p>
+                <div class="doc-img"><img src="images/guides/guide_newbie_roadmap.png" alt="Lộ trình Tân Thủ toàn tập từ 0 Sức Mạnh đến chuỗi 35 nhiệm vụ chính tuyến" loading="lazy" decoding="async"></div>
+                <ul class="clean-list">
+                  <li><strong>NV 0–12 (Giai đoạn khởi động):</strong> Chọn Trái Đất, Namếc hoặc Xayda; làm quen rương đồ, cây đậu thần, bay nhặt Capsule tại cửa hàng làng và bái sư Quy Lão / Trưởng lão Guru / Vua Vegeta.</li>
+                  <li><strong>NV 13–20 (Bang hội &amp; Tiểu Đội Sát Thủ):</strong> Gia nhập bang hội để nhân đôi tiến độ quái bang, săn Tambourine, Drum, Akkuman, đội Kuku – Mập Đầu Đinh – Rambo và Tiểu Đội Sát Thủ (yêu cầu <strong>600 triệu</strong> sức mạnh).</li>
+                  <li><strong>NV 21–35 (Fide → Xên → Endgame):</strong> Chinh phục Fide Đại Ca (<strong>2 tỷ</strong> SM), Robot Sát Thủ, Xên Bọ Hung, Siêu Bọ Hung (cần sức đánh gốc từ <strong>10.000</strong>) và tiếp nối chuỗi nhiệm vụ cao cấp.</li>
+                  <li><strong>Động lực mỗi ngày:</strong> Kết hợp nhiệm vụ hàng ngày <strong>Bò Mộng</strong> (tối đa <strong>10 lượt/ngày</strong>, độ khó Địa Ngục thưởng <strong>500.000 vàng</strong>), Thành Tựu, quà Tân Thủ 7 Ngày và hệ thống Mentor để tích lũy Hồng Ngọc, vật phẩm quý.</li>
+                </ul>
+                <p style="margin-top:12px;">
+                  <a class="btn btn-primary" href="bai-viet.php?id=136">Đọc Cẩm Nang Tân Thủ Toàn Tập (Bài #136) →</a>
+                </p>
               </section>
 
               <section id="hanh-tinh" class="doc-section" data-planet-group>
@@ -212,6 +231,21 @@ require __DIR__ . '/includes/portal_header.php';
                 </ul>
               </section>
 
+              <section id="bong-tai-porata" class="doc-section">
+                <h2>Toàn Tập Bông Tai Porata (BT1 → BT2 → BT3 → BT4)</h2>
+                <p>Bông Tai Porata là chìa khóa tăng lực chiến mạnh nhất khi hợp thể cùng đệ tử. Toàn bộ công thức nâng cấp và mở chỉ số thực tế tại máy chủ đã được kiểm chứng trực tiếp:</p>
+                <div class="doc-img"><img src="images/guides/guide_porata_bt1_bt4.png" alt="Sơ đồ nâng cấp và mở chỉ số Bông Tai Porata từ cấp 1 đến cấp 4" loading="lazy" decoding="async"></div>
+                <ul class="clean-list">
+                  <li><strong>BT1 → BT2 (#454 → #921):</strong> Cần <strong>9.999</strong> Mảnh vỡ BT (#933), <strong>200M vàng</strong> và <strong>1.000 ngọc</strong> (tỉ lệ <strong>50%</strong>). Mở 1 dòng chỉ số BT2 (5%–15%) cần <strong>200</strong> Mảnh hồn (#934), <strong>1</strong> Đá xanh lam (#935) và <strong>1.000 ngọc</strong> (tỉ lệ <strong>45%</strong>).</li>
+                  <li><strong>BT2 → BT3 (#921 → #1819):</strong> Cần <strong>20.000</strong> Mảnh vỡ BT3 (#1820), <strong>200M vàng</strong> và <strong>1.000 ngọc</strong> (tỉ lệ <strong>50%</strong>). Mở 2 dòng chỉ số BT3 (5%–15%) cần <strong>99</strong> Mảnh hồn (#934), <strong>1</strong> Đá xanh lam (#935) và <strong>1.000 ngọc</strong> (tỉ lệ <strong>30%</strong>).</li>
+                  <li><strong>BT3 → BT4 (#1819 → #1930):</strong> Cần <strong>30.000</strong> Mảnh vỡ BT4 (#1931), <strong>500M vàng</strong> và <strong>2.000 ngọc</strong> (tỉ lệ <strong>40%</strong>, mở theo đợt sự kiện máy chủ). Mở 2–3 dòng chỉ số BT4 (<strong>8%–18%</strong>, bổ sung dòng <strong>Chí mạng %</strong>) với tỉ lệ <strong>35%</strong>; có thể kèm <strong>Khóa Chỉ Số BT4 (#1932)</strong> để giữ 1 dòng cao nhất và không bị mất khóa khi xịt.</li>
+                  <li><strong>Hợp thể &amp; bảo toàn khóa giao dịch:</strong> Các cấp mở chỉ số BT2/BT3/BT4 đều <strong>giữ nguyên khóa giao dịch</strong>. Khi hợp thể với đệ Uub / Kid Beer / Kid Jiren được cộng thêm <strong>+35%</strong> (Đệ Black Goku <strong>+25%</strong>).</li>
+                </ul>
+                <p style="margin-top:12px;">
+                  <a class="btn btn-primary" href="bai-viet.php?id=139">Xem Toàn Tập Bông Tai Porata BT1 → BT4 (Bài #139) →</a>
+                </p>
+              </section>
+
               <section id="pha-le" class="doc-section">
                 <h2>Trang bị Pha Lê</h2>
                 <p><strong>Nâng cấp:</strong> 5 loại đá nâng cấp (Lục bảo – rada, Saphia – giày, Ruby – quần, Titan – áo, Thạch anh tím – găng tay) kèm Đá bảo vệ chống rớt cấp.</p>
@@ -220,6 +254,22 @@ require __DIR__ . '/includes/portal_header.php';
                 <div class="doc-img"><img src="images/screen/11-3.png" alt="Pha lê hóa" loading="lazy" decoding="async"></div>
                 <p><strong>Chuyển hóa trang bị:</strong> Dùng vàng hoặc ngọc chuyển hóa trang bị cấp 12 (Lưỡng long, Zealot, Jean Calic +4) cùng trang bị thần linh.</p>
                 <div class="doc-img"><img src="images/screen/11-4.png" alt="Chuyển hóa trang bị" loading="lazy" decoding="async"></div>
+              </section>
+
+              <section id="dap-do-nang-cap" class="doc-section">
+                <h2>Bí Kíp Đập Đồ, Set Kích Hoạt, Thiên Sứ &amp; Giáp Tập Luyện Cấp 6</h2>
+                <p>Từ đục lỗ sao pha lê, đập cấp bảo hiểm Pity cho đến chế tạo trang bị Thiên Sứ và nâng cấp <strong>Giáp Tập Luyện Cấp 6 (#1904)</strong> — mọi công thức chính xác tại Bà Hạt Mít, Whis và Bulma Tương Lai đều nằm gọn trong infographic sau:</p>
+                <div class="doc-img"><img src="images/guides/guide_combine_equipment.png" alt="Sơ đồ đập đồ, pha lê hóa, cường hóa lỗ sao, set kích hoạt, Thiên Sứ và Giáp Tập Luyện Cấp 6" loading="lazy" decoding="async"></div>
+                <ul class="clean-list">
+                  <li><strong>Pha Lê Hóa &amp; Cường Hóa Lỗ Sao:</strong> Tối đa <strong>9 sao</strong>; cường hóa lỗ 8 và lỗ 9 tại Bà Hạt Mít có tỉ lệ <strong>50%</strong> (cần Hematite, Dùi đục và <strong>500M vàng</strong>). Có thể nâng cấp SPL Cấp 2 (<strong>50%</strong>) và đánh bóng SPL Lấp Lánh (<strong>100%</strong>).</li>
+                  <li><strong>Nâng Cấp +0 → +10 &amp; Mốc Bảo Hiểm (Pity):</strong> Áp dụng Hard Pity từ mốc +6 lên +7 (<strong>45 lượt</strong>), +7 lên +8 (<strong>65 lượt</strong>), +8 lên +9 (<strong>90 lượt</strong>, bắt buộc 1 Đá bảo vệ) và +9 lên +10 (<strong>120 lượt</strong>, bắt buộc 2 Đá bảo vệ &amp; 5 Đá +10 khi bật sự kiện).</li>
+                  <li><strong>Set Kích Hoạt &amp; Chuyển Hóa:</strong> Phân rã đồ SKH lấy Khoáng tái chế (#1656) và tái tạo Capsule Kích Hoạt (#1655), hoặc đổi <strong>25 mảnh</strong> nhận Rương Chọn SKH Hủy Diệt (#1910). Chuyển hóa bằng vàng/ngọc <strong>bảo toàn đầy đủ dòng SKH và lỗ sao 8–9</strong>.</li>
+                  <li><strong>Thiên Sứ, Đại Thiên Sứ &amp; Giáp Cấp 6:</strong> Chế tạo trang bị Thiên Sứ và Đại Thiên Sứ (+<strong>15%</strong> chỉ số gốc) tại Whis. Riêng <strong>Giáp Tập Luyện Cấp 6 (#1904)</strong> tại Bulma Tương Lai ghép từ <strong>3 Giáp Cấp 5 + 10.000 Ngọc Xanh</strong> (tỉ lệ <strong>50%</strong>), cho hiệu ứng mặc giảm <strong>60%</strong> / tháo ra tăng <strong>60%</strong> Sức đánh.</li>
+                </ul>
+                <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+                  <a class="btn btn-primary" href="bai-viet.php?id=138">Đọc Bí Kíp Đập Đồ &amp; Chế Tạo (Bài #138) →</a>
+                  <a class="btn btn-gold" href="bai-viet.php?id=132">Hướng Dẫn Giáp Tập Luyện Cấp 6 (Bài #132) →</a>
+                </div>
               </section>
 
               <section id="pho-ban" class="doc-section">
@@ -245,9 +295,28 @@ require __DIR__ . '/includes/portal_header.php';
                 </div>
               </section>
 
+              <section id="de-tu-pho-ban-pvp" class="doc-section">
+                <h2>Cẩm Nang Đệ Tử 2.0, Ngọc Rồng, 5 Phó Bản Bang Hội &amp; PvP</h2>
+                <p>Ngoài hoạt động cốt truyện, hệ thống endgame kết nối chặt chẽ giữa nuôi đệ tử tiến hóa, săn 4 bộ Ngọc Rồng, vượt 5 phó bản bang hội và tranh hạng liên server:</p>
+                <div class="doc-img"><img src="images/guides/guide_dungeons_pvp_pet.png" alt="Tổng hợp 6 hệ đệ tử, Đệ Tử 2.0, 4 bộ Ngọc Rồng, 5 phó bản bang hội và PvP" loading="lazy" decoding="async"></div>
+                <ul class="clean-list">
+                  <li><strong>6 Hệ Đệ Tử &amp; Tiến Hóa 2.0:</strong> Gồm Thường, Mabư, Uub, Kid Beer, Kid Jiren và Đệ Black Goku. Mở khóa Tiến Hóa 2.0 qua 3 bậc tại <strong>40 tỷ / 80 tỷ / 120 tỷ</strong> sức mạnh để nhận thêm đến <strong>+25% HP/KI/SĐ</strong>, giảm <strong>15%</strong> hao Stamina và nâng tối đa kỹ năng số 5.</li>
+                  <li><strong>4 Bộ Ngọc Rồng:</strong> Ngọc Rồng Trái Đất (điều ước 1–3 sao tại Thần Rồng), Ngọc Rồng Namek (Porunga toàn bang), Ngọc Rồng Sao Đen và Túi Ngọc Rồng Băng (#1895).</li>
+                  <li><strong>5 Phó Bản Bang Hội:</strong> Doanh Trại Độc Nhãn, Bản Đồ Kho Báu (tối đa <strong>3 lượt/ngày</strong>), Con Đường Rắn Độc, Khí Gas Hủy Diệt (bang tối thiểu <strong>5 thành viên</strong>) và Giải Cứu Mị Nương (cuối tuần).</li>
+                  <li><strong>PvP &amp; Tiến Trình Dài Hạn:</strong> Chinh phục Tháp Vô Tận <strong>100 Tầng</strong>, Giải Siêu Hạng, Võ Đài Bà Hạt Mít, Bang Chiến tranh lãnh thổ và hệ thống <strong>Chuyển Sinh CS1–CS5</strong>.</li>
+                </ul>
+                <p style="margin-top:12px;">
+                  <a class="btn btn-primary" href="bai-viet.php?id=140">Xem Cẩm Nang Đệ Tử, Phó Bản &amp; PvP (Bài #140) →</a>
+                </p>
+              </section>
+
               <section id="he-thong-boss" class="doc-section">
                 <h2>Hệ thống Boss đa dạng</h2>
-                <p>Săn dàn Boss phản diện kinh điển: Xên, Fide, Tiểu đội sát thủ, Bộ đôi Android 19 &amp; 20 để thu thập vật phẩm hiếm.</p>
+                <p>Từ dàn Boss cốt truyện kinh điển (Fide, Tiểu Đội Sát Thủ, Android, Xên Bọ Hung, Black Goku, Cumber) cho đến BigBoss/Sự kiện, Tháp 100 Tầng, Boss Bang 7 Tầng, World Boss Co-Op và 4 Siêu Boss Thần Giới (Map 193/197/200). Đạt đủ <strong>Set Thần Hủy Diệt 5/5</strong> để gây thêm <strong>+35% sát thương</strong> lên Boss, xuyên <strong>50%</strong> phần khiên chặn và ghi tên vào <strong>Top 3 Sát Thương</strong>:</p>
+                <div class="doc-img"><img src="images/guides/guide_boss_atlas.png" alt="Bản đồ tổng hợp các tầng Boss từ Boss Cốt Truyện đến 4 Siêu Boss Thần Giới và World Boss" loading="lazy" decoding="async"></div>
+                <p style="margin:10px 0 6px;">
+                  <a class="btn btn-primary" href="bai-viet.php?id=137">Mở Bách Khoa Săn Boss Toàn Tập (Bài #137) →</a>
+                </p>
                 <div class="gallery" data-gallery>
                   <div class="gallery-stage">
                     <?php for ($i = 1; $i <= 8; $i++): ?>
@@ -270,7 +339,8 @@ require __DIR__ . '/includes/portal_header.php';
 
               <section id="hao-quang-3-lop" class="doc-section">
                 <h2>Hệ thống Hào Quang 3 Lớp (Không Cánh · #285–#314)</h2>
-                <p>Toàn bộ 10 bộ Hào Quang mới đều thiết kế <strong>không cánh</strong> theo phong cách ngọn lửa nhọn chuẩn Dragon Boy 16 khung hình, gồm 3 lớp độc lập: <strong>Lớp Sau</strong> (<code>#285–#294</code>), <strong>Lớp Trước</strong> (<code>#295–#304</code>) và <strong>Vòng Ma Pháp Xoay</strong> (<code>#305–#314</code>).</p>
+                <p>Toàn bộ 10 bộ Hào Quang mới đều thiết kế <strong>không cánh</strong> theo phong cách ngọn lửa nhọn chuẩn Dragon Boy 16 khung hình, gồm 3 lớp độc lập: <strong>Lớp Sau (#285–#294)</strong>, <strong>Lớp Trước (#295–#304)</strong> và <strong>Vòng Ma Pháp Xoay (#305–#314)</strong>.</p>
+                <div class="doc-img"><img src="images/guides/guide_aura_3_layers.png" alt="Trọn bộ 10 Hào Quang 3 Lớp không cánh #285–#314 dựng từ sprite thực tế trong game" loading="lazy" decoding="async"></div>
                 <ul class="clean-list">
                   <li><strong>Mở khóa tự động:</strong> Mặc Cải Trang VIP tương ứng (VD: <em>Gogeta Super UI #1878, Ego #1879, Vegito CC #1894</em>) hoặc đủ <strong>Full Set 5/5</strong> (SKH Thần Vũ Trụ, Hủy Diệt, Kaio...).</li>
                   <li><strong>Tủ Hào Quang tại NPC Santa:</strong> Cho phép xem trước, phối chéo từng lớp, bật/tắt <strong>Aura Đệ Tử</strong> và <strong>Aura Huyết Chiến (&lt; 30% HP)</strong>; tùy chọn được lưu vĩnh viễn vào DB.</li>
