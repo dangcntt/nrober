@@ -116,12 +116,21 @@ public class InventoryService {
     public void throwItem(Player player, int where, int index) {
         Item itemThrow = null;
         if (where == 0) {
+            if (index < 0 || index >= player.inventory.itemsBody.size()) {
+                return;
+            }
             itemThrow = player.inventory.itemsBody.get(index);
             removeItemBody(player, index);
             sendItemBody(player);
             Service.gI().Send_Caitrang(player);
         } else if (where == 1) {
+            if (index < 0 || index >= player.inventory.itemsBag.size()) {
+                return;
+            }
             itemThrow = player.inventory.itemsBag.get(index);
+            if (itemThrow == null) {
+                return;
+            }
             if (itemThrow.template != null && itemThrow.template.id == 570) {
                 Service.gI().sendThongBao(player, "Không thể bỏ vật phẩm này.");
                 return;
@@ -131,7 +140,7 @@ public class InventoryService {
                 sortItems(player.inventory.itemsBag);
                 sendItemBags(player);
             } else {
-                Service.gI().sendThongBao(player, "Bỏ cái địt mẹ mày thằng ngu");
+                Service.gI().sendThongBao(player, "Không thể vứt bỏ thỏi vàng này!");
             }
         }
         if (itemThrow == null) {
@@ -395,12 +404,12 @@ public class InventoryService {
     }
 
     public void itemBagToBody(Player player, int index) {
-        if (index < 0) {
+        if (index < 0 || index >= player.inventory.itemsBag.size()) {
             Service.gI().sendThongBao(player, "Không thể thực hiện");
             return;
         }
         Item item = player.inventory.itemsBag.get(index);
-        if (item.isNotNullItem()) {
+        if (item != null && item.isNotNullItem()) {
             player.inventory.itemsBag.set(index, putItemBody(player, item));
             sendItemBags(player);
             sendItemBody(player);
@@ -411,8 +420,12 @@ public class InventoryService {
     }
 
     public void itemBodyToBag(Player player, int index) {
+        if (index < 0 || index >= player.inventory.itemsBody.size()) {
+            Service.gI().sendThongBao(player, "Không thể thực hiện");
+            return;
+        }
         Item item = player.inventory.itemsBody.get(index);
-        if (item.isNotNullItem()) {
+        if (item != null && item.isNotNullItem()) {
             if (index == 12) {
                 Service.gI().sendPetFollow(player, (short) 0);
             }

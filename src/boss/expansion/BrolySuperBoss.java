@@ -22,6 +22,11 @@ public class BrolySuperBoss extends Boss {
     private static final int ITEM_TUI_NGOC_RONG_BANG = 1895;
     private static final int[] COSTUME_DROPS = {1871, 1872, 1873};
 
+    private static final int AURA_SPAWN_BASE = 291;     // Long Hồn Ngọc Lục Bảo
+    private static final int AURA_SPAWN_SSJ1 = 287;     // Siêu Xayda Thần Long
+    private static final int AURA_SPAWN_SSJ3 = 291;     // Long Hồn Ngọc Lục Bảo
+    private static final int AURA_EVOLVE_SSJ3 = 286;    // Bản Năng Hủy Diệt
+
     private long st;
     private int lastBlizzardLevel = -1;
 
@@ -29,10 +34,21 @@ public class BrolySuperBoss extends Boss {
         super(BossID.BROLY_SUPER_BOSS, BossesData.BROLY_SUPER_BASE, BossesData.BROLY_SUPER_SSJ1, BossesData.BROLY_SUPER_SSJ3);
     }
 
+    private void applyBossAura(int auraId) {
+        if (this.zone == null || auraId <= 0) {
+            return;
+        }
+        Service.gI().removeActiveCustomAura(this);
+        Service.gI().sendCustomAuraToAll(this, auraId);
+    }
+
     @Override
     protected void resetBase() {
         super.resetBase();
         this.lastBlizzardLevel = -1;
+        this.activeRingEffId = -1;
+        this.activeEquipAuraId = -1;
+        this.activeFrontEffId = -1;
     }
 
     @Override
@@ -47,9 +63,18 @@ public class BrolySuperBoss extends Boss {
             if ((long) this.nPoint.hp * 100L <= (long) this.nPoint.hpMax * 40L) {
                 this.lastBlizzardLevel = this.currentLevel;
                 switch (this.currentLevel) {
-                    case 0 -> this.chat("Gió tuyết cuộn trào! Ta sắp bùng nổ rồi!");
-                    case 1 -> this.chat("Bão tuyết SSJ1 quét sạch mọi kẻ yếu đuối!");
-                    default -> this.chat("Cuồng phong băng giá SSJ3! Không ai thoát được!");
+                    case 0 -> {
+                        applyBossAura(AURA_SPAWN_SSJ1);
+                        this.chat("Gió tuyết cuộn trào! Ta sắp bùng nổ rồi!");
+                    }
+                    case 1 -> {
+                        applyBossAura(AURA_SPAWN_SSJ3);
+                        this.chat("Bão tuyết SSJ1 quét sạch mọi kẻ yếu đuối!");
+                    }
+                    default -> {
+                        applyBossAura(AURA_EVOLVE_SSJ3);
+                        this.chat("Cuồng phong băng giá SSJ3! Không ai thoát được!");
+                    }
                 }
             }
         }
@@ -117,6 +142,32 @@ public class BrolySuperBoss extends Boss {
     public void joinMap() {
         super.joinMap();
         st = System.currentTimeMillis();
+        if (this.zone != null) {
+            int spawnAura = switch (this.currentLevel) {
+                case 1 -> AURA_SPAWN_SSJ1;
+                case 2 -> AURA_SPAWN_SSJ3;
+                default -> AURA_SPAWN_BASE;
+            };
+            applyBossAura(spawnAura);
+        }
+    }
+
+    @Override
+    public void die(Player plKill) {
+        Service.gI().removeActiveCustomAura(this);
+        super.die(plKill);
+    }
+
+    @Override
+    public void leaveMap() {
+        Service.gI().removeActiveCustomAura(this);
+        super.leaveMap();
+    }
+
+    @Override
+    public void leaveMapNew() {
+        Service.gI().removeActiveCustomAura(this);
+        super.leaveMapNew();
     }
 
     @Override

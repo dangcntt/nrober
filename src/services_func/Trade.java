@@ -105,6 +105,11 @@ public class Trade {
         if (pl.getSession() != null && pl.getSession().actived) {
             if (index == -1) { // Giao dịch vàng
                 if (quantity > MAX_GOLD_TRADE_PER_TIME || quantity < 0 || quantity > pl.inventory.gold) {
+                    if (isP1) {
+                        goldTrade1 = 0;
+                    } else {
+                        goldTrade2 = 0;
+                    }
                     Service.gI().sendThongBao(pl, "Số vàng giao dịch không hợp lệ (tối đa " + MAX_GOLD_TRADE_PER_TIME + ").");
                     sendUpdateGoldTrade(pl); // Cập nhật lại số vàng hiển thị về 0 hoặc giá trị hợp lệ
                     return;

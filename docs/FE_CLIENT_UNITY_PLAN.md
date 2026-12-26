@@ -312,3 +312,92 @@ Phòng TN & Bang Hội|Lab & Clan
 > - Đã mở đủ **12 node Thiên Phú** (`9641–9643`), nối **Pet Bond EXP** (`Mob.java`), **Codex `onMapVisited`** (`ChangeMapService.java`), **PvP `recordKill` Bang Chiến** (`Player.java`), **SuperRank ELO duration thực**, và **scheduler tự mở Đố Vui** (`ServerManager.java`).
 > - Đã xuất bản 2 bài hướng dẫn người chơi **`#133`** (`post_133_thap_vo_tan_boss_the_gioi_bang_chien.sql`) & **`#134`** (`post_134_chuyen_sinh_detu2_codex.sql`).
 > - **Cam kết `0` phá vỡ FE:** `vsData=14, vsMap=7, vsItem=21`, `optCount <= 255`, `0` dịch chuyển index Xmap cũ, `74/74` icon `x1–x4` đầy đủ.
+
+---
+
+## Phần D — Bàn giao cho FE làm vào Thứ 3 (26/12/2026) — Tổng rà soát & Hệ thống Aura 3 Lớp
+
+> **Bối cảnh:** Tổng hợp kết quả rà soát toàn repo (Java `src/` 638 file + Web/PHP/JS/SQL/Docker) và đợt triển khai **Hệ thống Hào Quang (Aura) 3 Lớp** ngày **26/12/2026**. Tài liệu chia rõ phần **chạy ngay không cần rebuild FE**, phần **FE Unity & J2ME cần làm vào Thứ 3**, và các **lưu ý vận hành / Production**.
+
+### D1. Chạy NGAY 100% trên Client hiện tại (KHÔNG cần rebuild FE)
+
+#### 1. Hệ thống Hào Quang 3 Lớp (`#285–#294` + `#295–#304` + `#305–#314`)
+- **Chuẩn kỹ thuật tương thích 100% client cũ (`CMD -66` / `CMD -128`):**
+  - **Cấu trúc 3 lớp:** `#305–#314` (**Vòng Trận Pháp Mặt Đất**, `layer=0`) → `#285–#294` (**Lửa Sau Lưng**, `layer=0`) → Nhân vật → `#295–#304` (**Tia Sét Trước Mặt**, `layer=1`), tất cả chạy `loop=-1, loopCount=1`.
+  - **Định dạng tài nguyên:** `DataEffect 215 B`, sprite sheet `4×4 = 16 frame`, `x1 = 248×252 <= 255`, neo tọa độ `dx = -31, dy = -58`.
+- **Đã nối dây tự động (Java Core + Gameplay + Web Admin):**
+  - **Tự động theo trang bị:** giữ nguyên cơ chế Cải Trang VIP / Full Set 5/5 (`Service.resolveEquipmentAuraId`), ưu tiên `hideEquipAura` → `customAuraOverrideId` → trang bị.
+  - **Vá đồng bộ người mới vào map (`src/services/Service.java` — `sendEffAllPlayerMapToMe`):** trước đây rỗng; nay snapshot `pl.zone.getPlayers()` an toàn (null/zone guard) và gửi đủ 3 lớp aura đang bật của người chơi khác cho người vừa vào map qua `sendCustomAuraTo`.
+  - **Trạng thái người chơi (`src/player/Player.java`):** giữ `activeEquipAuraId = -1`; bổ sung `customAuraOverrideId`, `customRingOverrideId`, `customFrontOverrideId`, `hideEquipAura`, `activeRingEffId`, `activeFrontEffId` để gỡ sạch & cập nhật lại khi đổi preset hoặc chuyển map.
+  - **NPC `Tủ Hào Quang` tại `Santa` (`src/npc_list/Santa.java`, Maps `5, 13, 20`):** đặt ngay cạnh `"Danh hiệu"`, cho phép chọn nhanh 10 bộ aura 3 lớp, **phối lớp (Mix-and-Match)** riêng Vòng/Lửa/Tia Sét, `Tự động` theo trang bị, hoặc `Ẩn Hào Quang` *(refactor index an toàn, không lệch menu shop/tóc/danh hiệu cũ)*.
+  - **Boss Phase 3-Layer Aura (`HP <= 30%–50%`):** tiến hóa aura theo máu cho các boss mở rộng (`src/boss/expansion/BrolySuperBoss.java`, `VegitoUltraEgoBoss.java`, `UltimateHearts.java`, `GogetaUIEgoBoss.java`) và bổ sung các world boss phù hợp (gỡ sạch 3 lớp cũ khi đổi phase / boss chết).
+  - **Lệnh chat test nhanh (`src/server/FeatureTestCommands.java`):**
+    - `aura <285..294> [0|1|2]` — bật bộ aura 3 lớp hoặc chọn lớp đơn lẻ.
+    - `aura <305..314>` — bật nhanh vòng trận pháp.
+    - `aura mix <ring> <back> <front>` — phối lớp tự do (`ring 305..314`, `back 285..294`, `front 295..304`).
+    - `aura auto` — quay lại tự động theo Cải Trang / Full Set.
+    - `aura off` *(hoặc `aura tat`)* — tắt & gỡ sạch cả 3 lớp.
+  - **Tab `Hào Quang Live` trên Web Admin:** đặt trong `#view-events` (`web/admin/index.php`) cạnh `Quản Lý Danh Hiệu`, gọi proxy `aura_action` (`web/admin/api.php`) → Java `case "player_set_aura"` (`src/server/webadmin/WebAdminApiHandler.java`), cho phép Admin bật/phối/reset aura trực tiếp cho người chơi online.
+
+| Badge ID | Back (Lửa Sau) | Front (Tia Sét Trước) | Ring (Vòng Mặt Đất) | Tên Hào Quang (`data_badges`) |
+|:---:|:---:|:---:|:---:|---|
+| `41` | `285` | `295` | `305` | Hào Quang Bản Năng Vô Cực |
+| `42` | `286` | `296` | `306` | Hào Quang Bản Năng Hủy Diệt |
+| `43` | `287` | `297` | `307` | Hào Quang Siêu Xayda Thần Long |
+| `44` | `288` | `298` | `308` | Hào Quang Thần Kiếm Băng Giá |
+| `45` | `289` | `299` | `309` | Hào Quang Phượng Hoàng Lửa |
+| `46` | `290` | `300` | `310` | Hào Quang Lôi Thần Hắc Ám |
+| `47` | `291` | `301` | `311` | Hào Quang Long Hồn Ngọc Lục Bảo |
+| `48` | `292` | `302` | `312` | Hào Quang Thiên Sứ Thánh Quang |
+| `49` | `293` | `303` | `313` | Hào Quang Huyết Ma Chiến Thần |
+| `50` | `294` | `304` | `314` | Hào Quang Tinh Tú Vũ Trụ |
+
+#### 2. Các bản vá BE / Web bảo mật & ổn định (đợt tổng rà soát 26/12/2026)
+> *Không đổi wire format hiện hành — client hiện tại tương thích ngay.*
+- **Compile fix tiền kiểm (`src/services_dungeon/WorldBossCoopService.java:718`):** sửa lỗi biến tham số `WorldBossTemplate boss` (`:707`) che tên package `boss.SprintEventBoss.Mode.WORLD_BOSS`.
+- **Shop (`src/shop/ShopService.java`):**
+  - Vá exploit miễn phí ngọc `SPEC_SHOP` `case 77` (`:991`, trừ `pl.inventory.gem`), khóa `SANTA_HEAD` (`:492`, kiểm tra item thuộc shop + null check + thu phí).
+  - Kiểm tra ô trống hành trang trước khi trừ phiếu giảm giá Tab 30 (`:647`) và Tab 49 (`:673`).
+  - Fail-closed Tab 59 (`:782`, bỏ `eventPointPrice = 0` mặc định); từ chối `cost < 0` (`:508-514, :975`); đồng bộ `synchronized (player.clan)` cho `capsuleClan` (`:838`).
+  - Clamp `writeShort` cho `option.param` (`:312`) & `item.quantity` (`:397`); guard NPE/AIOOBE ở `learnKyNang` (`:600-640`); bỏ `sendThongBao` lặp (`:859, :863`).
+- **Trade (`src/services_func/TransactionService.java`, `src/services_func/Trade.java`):** đổi `PLAYER_TRADE` sang `ConcurrentHashMap` (tránh `CME`), check `trade != null` khi bảo trì (`:147, :156`), không ép `quantity == 0` thành `1` cho vàng (`:128`), và reset `goldTrade1/2` về `0` khi nhập vàng lỗi (`Trade.java:102-112`).
+- **Consign (`src/shop_ky_gui/ConsignShopService.java`):** sửa `safePage` & trang rỗng cuối khi `size % 20 == 0` (`:229, :253`), clamp `itk.id` (`:249`), clone `options` (`:342`) và lock `listItem` khi xóa (`:346`).
+- **Inventory & UseItem (`src/services/InventoryService.java`, `src/services_func/UseItem.java`):** thêm bounds check `itemsBag`/`itemsBody` (`InventoryService:118,123,395,410`; `UseItem:163,203,215,244` + null check trước `useItem`); thay chuỗi thô tục khi vứt thỏi vàng `457` (`InventoryService.java:132`).
+- **Boss & Achievement (`src/boss/Boss.java`, `src/boss/Black_Goku/BlackGoku.java`, `src/boss/Boss_Manager/BossManager.java`, `src/services/AchievementService.java`):** `secondsRest * 1000L` (`Boss.java:398`), clamp spawn `x >= 24` (`:469`), guard `skills.isEmpty()` (`:592`), tránh damage âm & bỏ biến thừa ở `BlackGoku.java` (`:43, :95`), clamp count `writeByte` ở `BossManager.java:458`, null-guard `player.getSession()` ở `AchievementService.java:101`.
+- **Web Admin & Bảo mật (`web/`):**
+  - **Vá Flag-wipe Sprint 6–9 (`web/includes/events_live.php:636-660`):** bổ sung đủ 9 cờ (`FEATURE_BATTLE_PASS`, `FEATURE_RETENTION_HUB`, `FEATURE_DAILY_CHECKIN`, `FEATURE_LUCKY_WHEEL`, `FEATURE_CLAN_HUB`, `FEATURE_CLAN_WAR`, `FEATURE_GUILD_BOSS`, `FEATURE_BOSS_RADAR`, `FEATURE_TELEMETRY_BI`) vào `web_events_all_flag_keys()` để `events_get`/`events_save` không ghi đè mất cấu hình trong `web_event_state.events_json`.
+  - **Vá route `map_render_data` (`web/admin/api_data.php`):** nối proxy cho `web/admin/assets/admin_data.js:2924` → Java `WebAdminApiHandler.java:2279` (hết lỗi 404 NPC Visual Picker).
+  - **WebAdmin & Hardening khác:** chặn tràn `int` VND về `0` (`WebAdminApiHandler.java:1046,1058`), thay `newCachedThreadPool` bằng pool có giới hạn (`WebAdminServer.java:127`), thêm title `bi: 'BI & Telemetry'` (`web/admin/assets/admin.js`), ẩn raw exception (`web/admin/api.php:2144`), kiểm tra `TRUSTED_PROXY_IPS` ở `is_https_request()` & `flock()` cho `web_ddos_guard()` (`web/includes/security.php`), rate-limit đổi mật khẩu (`web/includes/auth.php:164-191`).
+- **Tương thích `param` / `id` & danh hiệu Aura:**
+  - Siết off-by-one guard option `<= 254` (khớp `ItemData.java:73`) ở `CraftingBatchService.java:44`, `GiftCodeCampaignService.java:515`, `NewbieMentorService.java:1547`, `VipMilestoneService.java:614`.
+  - Chuyển `idItem` của `data_badges` `41..50` từ `0` → **`-1`** trong `scripts/add_10_custom_auras_285_294.sql` để không đụng `item_template #0` (`Áo vải 3 lỗ`) trong `BagesTemplate.java:33-49` và Web Admin (`web/admin/api.php:1964`).
+
+---
+
+### D2. Đầu việc cần FE Unity & J2ME làm vào Thứ 3
+
+| Ưu tiên | Hạng mục | File / Packet liên quan | Nội dung cần làm |
+|:---:|---|---|---|
+| **P0** | **Kiểm chứng trực quan Aura 3 Lớp (Unity & J2ME)** | `CMD -66` / `CMD -128`; `Char.cs` (`paintAuraBehind` / `paintAuraFront`); `Service.java` (`sendCustomAuraToAll`, `sendEffAllPlayerMapToMe`) | Xác nhận đúng thứ tự Z-order: **`#305–#314` dưới chân (`layer=0`) → `#285–#294` sau lưng (`layer=0`) → Nhân vật → `#295–#304` trước mặt (`layer=1`)**. Kiểm tra độ sắc nét & xoay `16F` trên cả nền tối **Vũ Trụ** và cát sáng **Đảo Kame**. Test đổi preset qua `Santa`, lệnh `aura mix`, đồng bộ khi người thứ 2 bước vào map, và xác nhận **gỡ sạch cả 3 lớp** khi đổi preset / qua map mới / `aura off`. |
+| **P0** | **Kiểm tra `mapId > 127` & `bossCount > 127`** | BE `src/map/Zone.java:625` (`writeByte`, max `map_template` ID = `200`), `src/data/DataGame.java:221,227,237` (clamp `255`), `src/boss/Boss_Manager/BossManager.java:458` (`writeByte`); FE `Controller.cs` / J2ME `Controller.java` | Xác nhận cả Unity & J2ME đều đọc `mapId` bằng **`readUnsignedByte()`** (tránh âm/sai với map `128..200`) và khớp số lượng boss khi `bossCount <= 127`. Nếu kế hoạch vượt `255` map/template hoặc `127` boss, chốt nâng đồng bộ sang `writeShort` / `readShort`. |
+| **P1** | **Mở khóa Option ID `255` (`Dư ảnh cấp #`)** | BE `src/data/ItemData.java:73-74` (clamp `Math.min(255, ...)` → chỉ gửi `0..254`, cắt mất `255`); toàn bộ điểm `writeByte(optionTemplate.id)` ở `ItemData`, `InventoryService`, `Service`, `Trade`, `ShopService`, `ConsignShopService` | **Trước mắt:** giữ guard `optionId >= 0 && optionId < iOptionTemplates.Length` trên Unity & J2ME (tuyệt đối không để BE gửi `writeByte(256)` vì tràn về `0`). **Muốn mở `255+`:** nâng đồng bộ BE `writeShort` + FE `readShort` (gồm cả `NRitem0` count & option ID, gate theo phiên bản client / `cmd 120` capability) rồi mới bỏ comment `ItemOption(255, ...)` trên 4 Boss mở rộng (`BrolySuperBoss`, `GogetaUIEgoBoss`, `UltimateHearts`, `VegitoUltraEgoBoss`). |
+| **P1** | **Shop / Consign `param` & `quantity` > `32767`** | BE `src/shop/ShopService.java:312, 397`, `src/shop_ky_gui/ConsignShopService.java:249` (hiện clamp `writeShort`); FE packet Shop & Ký gửi | Khi chỉ số/stack/ID ký gửi vượt `Short.MAX_VALUE` (`32767`), cần nâng đồng bộ BE `writeInt` + FE `readInt` để không bị clamp hoặc wrap âm ở `32768`. |
+| **P1** | **Tooltip `item_template #956` & danh hiệu aura `41..50` (`idItem=-1`)** | `sql/nro_dev_latest.sql:645` (`#956` mô tả 77 ký tự; `admin_data.php:1626` cap 75 khi lưu); `data_badges` `41..50` (`msg 24 sub 2`) | Kiểm tra wrap dòng tooltip cho `#956` trên cả Unity & J2ME (không tràn khung/cắt chữ). Xác nhận danh hiệu aura `41..50` với `idItem = -1` hiển thị đúng, không gán nhầm icon/tên **`Áo vải 3 lỗ`** (`item_template #0`). |
+| **P2** | **FE Polish cho Aura 3 Lớp & Hạ tầng tải** | `Char.cs` / `mGraphics.cs`; `web/config/config.php:126-139` | (1) Hỗ trợ **`layer=2`** để vẽ riêng vòng trận pháp sát đất hơn (sort **dưới** bóng chân nhân vật `shadow`). (2) Hỗ trợ **additive blend** cho aura sáng nổi hơn trên nền cát **Đảo Kame** (tôn trọng mức giảm đồ họa `GraphicsReducer`). (3) Chuyển link tải ngoài trong `web/config/config.php:126-139` từ `http://` sang **HTTPS**. (4) Bật `php -l` trong CI/Docker (do máy dev local chưa cài `php` CLI). |
+
+---
+
+### D3. Lưu ý vận hành / Production (DB & Secrets)
+
+- **Xoay vòng Secrets trước khi lên Production (hiện còn default/hardcode trong Git):**
+  - `JAVA_BRIDGE_SECRET`: thay khỏi default `NROBEAR_LIVE_BRIDGE_2026_K9X7Q2M4` (`src/server/webadmin/WebAdminServer.java:40`, `web/config/config.php:66,79`, `config.docker.php:31`, `Config.docker.properties:33`) — nhớ đồng bộ `webadmin.bridge.host` không lộ công khai ra internet.
+  - `DB_PASS`: không dùng `root` rỗng (`web/config/config.php:60,73`) hoặc `root`/`nro123456` (`docker-compose.yml:13,59`, `config.docker.php:13`, `Config.docker.properties:21`); tạo user DB riêng theo nguyên tắc least-privilege.
+  - `TOPUP_WEBHOOK_SECRET`: thay khỏi `'CHANGE_ME_PROD_WEBHOOK_SECRET'` (`config.docker.php:38`).
+  - **Tắt `GAME_COMPAT_PLAINTEXT_PASSWORD`** (`web/config/config.php:116`, `config.docker.php:27`) sau khi hoàn tất chuyển đổi mật khẩu băm.
+  - Cấu hình đúng **`TRUSTED_PROXY_IPS`** khi chạy sau Docker / reverse proxy để tránh chặn nhầm toàn bộ user ở `web_ddos_guard()` hoặc giả mạo HTTPS header.
+- **SQL Patch & Đồng bộ DB:**
+  - Chạy SQL patch idempotent **`scripts/add_10_custom_auras_285_294.sql`** *(kiểm tra đủ 10 dòng `data_badges` IDs `41..50` đã mang **`idItem = -1`**, không phải `0`)* trên DB đích.
+  - Kiểm tra `docker-compose.yml:17`: dùng `./sql/nro_dev_latest.sql` (đủ `web_event_state`, `item_option_template 0..255`, `data_badges` tới `19`) thay vì `./sql/database team2026.sql` cũ. Lưu ý: sau khi import dump gốc vẫn cần chạy thêm patch `add_10_custom_auras_285_294.sql` và các migration Sprint 6–9.
+  - Dọn dẹp định kỳ (không chặn release): **26 dòng `item_shop` mồ côi** (`tab_id=24`: 21 dòng, `tab_id=26`: 5 dòng); `scripts/auto_backup_nro.ps1:44` chuyển `-p$DbPassword` sang `$env:MYSQL_PWD` (xóa trong `finally`); thêm `web/admin/logs/*.jsonl` vào `.gitignore`; cân nhắc chuẩn hóa `utf8mb4` cho các bảng `latin1`/`utf8mb3` (`data_badges`, `giftcode`, `notify`, `shop_ky_gui`, `task_badges_template`, `player`) và LF cho 8 file SQL cũ đang dùng CRLF.
+  - Đồng bộ nhận diện Docker (`config.docker.php`): `SERVER_NAME` về `'Trả Thù Tuổi Thơ'` và kiểm tra lại `LINK_NAP_NGOC` (`nap-tien.php` chưa tồn tại trong `web/`).
+

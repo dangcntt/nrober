@@ -11,10 +11,44 @@ import utils.Util;
 
 public class CellMax extends Boss {
 
+    private static final int AURA_SPAWN = 289;  // Phượng Hoàng Lửa
+    private static final int AURA_PHASE2 = 293; // Huyết Ma Chiến Thần
+
     private long st;
+    private boolean phase2AuraTriggered;
 
     public CellMax() throws Exception {
         super(BossID.CELL_MAX, false, true, BossesData.CELL_MAX);
+    }
+
+    private void applyBossAura(int auraId) {
+        if (this.zone == null || auraId <= 0) {
+            return;
+        }
+        Service.gI().removeActiveCustomAura(this);
+        Service.gI().sendCustomAuraToAll(this, auraId);
+    }
+
+    @Override
+    protected void resetBase() {
+        super.resetBase();
+        this.phase2AuraTriggered = false;
+        this.activeRingEffId = -1;
+        this.activeEquipAuraId = -1;
+        this.activeFrontEffId = -1;
+    }
+
+    @Override
+    public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
+        int dealt = super.injured(plAtt, damage, piercing, isMobAttack);
+        if (!this.isDie() && !this.phase2AuraTriggered && this.nPoint != null && this.nPoint.hpMax > 0) {
+            if ((long) this.nPoint.hp * 100L <= (long) this.nPoint.hpMax * 50L) {
+                this.phase2AuraTriggered = true;
+                applyBossAura(AURA_PHASE2);
+                this.chat("Lõi năng lượng Cell Max quá tải! Hủy diệt toàn bộ sinh vật!");
+            }
+        }
+        return dealt;
     }
 
     @Override
@@ -41,6 +75,27 @@ public class CellMax extends Boss {
     public void joinMap() {
         super.joinMap();
         st = System.currentTimeMillis();
+        if (this.zone != null) {
+            applyBossAura(this.phase2AuraTriggered ? AURA_PHASE2 : AURA_SPAWN);
+        }
+    }
+
+    @Override
+    public void die(Player plKill) {
+        Service.gI().removeActiveCustomAura(this);
+        super.die(plKill);
+    }
+
+    @Override
+    public void leaveMap() {
+        Service.gI().removeActiveCustomAura(this);
+        super.leaveMap();
+    }
+
+    @Override
+    public void leaveMapNew() {
+        Service.gI().removeActiveCustomAura(this);
+        super.leaveMapNew();
     }
 
     @Override

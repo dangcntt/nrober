@@ -362,6 +362,12 @@ public class Player implements Runnable {
     private String lastChatMessage;
     public List<BadgesData> dataBadges = new ArrayList<>();
     public int activeEquipAuraId = -1;
+    public int customAuraOverrideId = -1;
+    public int customRingOverrideId = -1;
+    public int customFrontOverrideId = -1;
+    public boolean hideEquipAura = false;
+    public int activeRingEffId = -1;
+    public int activeFrontEffId = -1;
     public List<BadgesTask> dataTaskBadges = new ArrayList<>();
     public long lastTimeChangeBadges;
     public int autoTrainState = 0;

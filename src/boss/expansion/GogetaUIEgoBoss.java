@@ -22,17 +22,33 @@ public class GogetaUIEgoBoss extends Boss {
     private static final int ITEM_TUI_NGOC_RONG_BANG = 1895;
     private static final int[] COSTUME_DROPS = {1879, 1880};
 
+    private static final int AURA_SPAWN = 285;  // Bản Năng Vô Cực
+    private static final int AURA_PHASE2 = 294; // Tinh Tú Vũ Trụ (UI-Ego)
+
     private long st;
     private long lastStanceChatTime;
+    private boolean phase2AuraTriggered;
 
     public GogetaUIEgoBoss() throws Exception {
         super(BossID.GOGETA_UI_EGO, false, true, BossesData.GOGETA_UI_EGO);
+    }
+
+    private void applyBossAura(int auraId) {
+        if (this.zone == null || auraId <= 0) {
+            return;
+        }
+        Service.gI().removeActiveCustomAura(this);
+        Service.gI().sendCustomAuraToAll(this, auraId);
     }
 
     @Override
     protected void resetBase() {
         super.resetBase();
         this.lastStanceChatTime = 0;
+        this.phase2AuraTriggered = false;
+        this.activeRingEffId = -1;
+        this.activeEquipAuraId = -1;
+        this.activeFrontEffId = -1;
     }
 
     @Override
@@ -57,7 +73,15 @@ public class GogetaUIEgoBoss extends Boss {
         }
 
         long adjusted = Math.min(Math.max(0L, damage), MAX_RAW_DAMAGE);
-        return super.injured(plAtt, adjusted, piercing, isMobAttack);
+        int dealt = super.injured(plAtt, adjusted, piercing, isMobAttack);
+        if (!this.isDie() && !this.phase2AuraTriggered && this.nPoint != null && this.nPoint.hpMax > 0) {
+            if ((long) this.nPoint.hp * 100L <= (long) this.nPoint.hpMax * 50L) {
+                this.phase2AuraTriggered = true;
+                applyBossAura(AURA_PHASE2);
+                this.chat("Bản Năng Vô Cực hợp nhất Bản Ngã Tối Thượng! Tinh Tú Vũ Trụ khai mở!");
+            }
+        }
+        return dealt;
     }
 
     @Override
@@ -131,6 +155,27 @@ public class GogetaUIEgoBoss extends Boss {
     public void joinMap() {
         super.joinMap();
         st = System.currentTimeMillis();
+        if (this.zone != null) {
+            applyBossAura(this.phase2AuraTriggered ? AURA_PHASE2 : AURA_SPAWN);
+        }
+    }
+
+    @Override
+    public void die(Player plKill) {
+        Service.gI().removeActiveCustomAura(this);
+        super.die(plKill);
+    }
+
+    @Override
+    public void leaveMap() {
+        Service.gI().removeActiveCustomAura(this);
+        super.leaveMap();
+    }
+
+    @Override
+    public void leaveMapNew() {
+        Service.gI().removeActiveCustomAura(this);
+        super.leaveMapNew();
     }
 
     @Override

@@ -1956,6 +1956,9 @@ public class Service {
     }
 
     public void sendEffPlayer(Player pl, Player plReceive, int idEff, int layer, int loop, int loopCount) {
+        if (pl == null || plReceive == null) {
+            return;
+        }
         Message msg = null;
         try {
             msg = new Message(-128);
@@ -1981,6 +1984,9 @@ public class Service {
     }
 
     public void sendEffAllPlayer(Player pl, int idEff, int layer, int loop, int loopCount) {
+        if (pl == null || pl.zone == null) {
+            return;
+        }
         try {
             Message msg = new Message(-128);
             msg.writer().writeByte(0);
@@ -2036,6 +2042,9 @@ public class Service {
     }
 
     public void removeEffAllPlayer(Player pl) {
+        if (pl == null || pl.zone == null) {
+            return;
+        }
         Message msg = null;
         try {
             msg = new Message(-128);
@@ -2049,6 +2058,9 @@ public class Service {
     }
 
     public void removeEffPlayer(Player pl, int idEff) {
+        if (pl == null || pl.zone == null || idEff <= 0) {
+            return;
+        }
         Message msg = null;
         try {
             msg = new Message(-128);
@@ -2062,8 +2074,89 @@ public class Service {
         }
     }
 
+    private int resolveAuraRingId(Player pl, int backEffId) {
+        if (backEffId >= 285 && backEffId <= 294) {
+            return pl.customRingOverrideId > 0 ? pl.customRingOverrideId : (backEffId + 20);
+        }
+        return -1;
+    }
+
+    private int resolveAuraFrontId(Player pl, int backEffId) {
+        if (backEffId >= 285 && backEffId <= 294) {
+            return pl.customFrontOverrideId > 0 ? pl.customFrontOverrideId : (backEffId + 10);
+        }
+        return -1;
+    }
+
+    public void removeActiveCustomAura(Player pl) {
+        if (pl == null) {
+            return;
+        }
+        int ringId = pl.activeRingEffId;
+        int backId = pl.activeEquipAuraId;
+        int frontId = pl.activeFrontEffId;
+        if (pl.zone != null) {
+            if (ringId > 0) {
+                removeEffPlayer(pl, ringId);
+            }
+            if (backId > 0 && backId != ringId) {
+                removeEffPlayer(pl, backId);
+            }
+            if (frontId > 0 && frontId != ringId && frontId != backId) {
+                removeEffPlayer(pl, frontId);
+            }
+        }
+        pl.activeRingEffId = -1;
+        pl.activeEquipAuraId = -1;
+        pl.activeFrontEffId = -1;
+    }
+
+    public void sendCustomAuraToAll(Player pl, int backEffId) {
+        if (pl == null || pl.zone == null || backEffId <= 0) {
+            return;
+        }
+        int ringId = resolveAuraRingId(pl, backEffId);
+        int frontId = resolveAuraFrontId(pl, backEffId);
+        pl.activeRingEffId = ringId;
+        pl.activeEquipAuraId = backEffId;
+        pl.activeFrontEffId = frontId;
+        // Exact Z-order: Ground Ring (0) -> Back Flame (0) -> Front Lightning (1)
+        if (ringId > 0) {
+            sendEffAllPlayer(pl, ringId, 0, -1, 1);
+        }
+        sendEffAllPlayer(pl, backEffId, 0, -1, 1);
+        if (frontId > 0) {
+            sendEffAllPlayer(pl, frontId, 1, -1, 1);
+        }
+    }
+
+    public void sendCustomAuraTo(Player pl, Player plReceive, int backEffId) {
+        if (pl == null || plReceive == null || backEffId <= 0) {
+            return;
+        }
+        int ringId = resolveAuraRingId(pl, backEffId);
+        int frontId = resolveAuraFrontId(pl, backEffId);
+        // Exact Z-order: Ground Ring (0) -> Back Flame (0) -> Front Lightning (1)
+        if (ringId > 0) {
+            sendEffPlayer(pl, plReceive, ringId, 0, -1, 1);
+        }
+        sendEffPlayer(pl, plReceive, backEffId, 0, -1, 1);
+        if (frontId > 0) {
+            sendEffPlayer(pl, plReceive, frontId, 1, -1, 1);
+        }
+    }
+
     public int resolveEquipmentAuraId(Player pl) {
-        if (pl == null || !pl.isPl() || pl.inventory == null || pl.inventory.itemsBody == null) {
+        if (pl == null || !pl.isPl()) {
+            return -1;
+        }
+        if (pl.hideEquipAura) {
+            return -1;
+        }
+        if (pl.customAuraOverrideId > 0) {
+            return pl.customAuraOverrideId;
+        }
+        if (pl.inventory == null || pl.inventory.itemsBody == null) {
             return -1;
         }
         // 1. Ưu tiên Cải Trang VIP (slot 5)
@@ -2160,21 +2253,17 @@ public class Service {
             return;
         }
         int nextAura = resolveEquipmentAuraId(pl);
-        if (!forceResend && nextAura == pl.activeEquipAuraId) {
+        int nextRing = resolveAuraRingId(pl, nextAura);
+        int nextFront = resolveAuraFrontId(pl, nextAura);
+        if (!forceResend
+                && nextAura == pl.activeEquipAuraId
+                && nextRing == pl.activeRingEffId
+                && nextFront == pl.activeFrontEffId) {
             return;
         }
-        if (pl.activeEquipAuraId > 0) {
-            removeEffPlayer(pl, pl.activeEquipAuraId);
-            if (pl.activeEquipAuraId >= 285 && pl.activeEquipAuraId <= 294) {
-                removeEffPlayer(pl, pl.activeEquipAuraId + 10);
-            }
-        }
-        pl.activeEquipAuraId = nextAura;
+        removeActiveCustomAura(pl);
         if (nextAura > 0) {
-            sendEffAllPlayer(pl, nextAura, 0, -1, 1);
-            if (nextAura >= 285 && nextAura <= 294) {
-                sendEffAllPlayer(pl, nextAura + 10, 1, -1, 1);
-            }
+            sendCustomAuraToAll(pl, nextAura);
         }
     }
 
@@ -2183,9 +2272,21 @@ public class Service {
     }
 
     public void sendEffAllPlayerMapToMe(Player pl) {
+        if (pl == null || pl.zone == null) {
+            return;
+        }
         try {
-            for (Player plM : pl.zone.getPlayers()) {
-                if (plM.isPl() && plM.inventory.itemsBody.size() >= 10) {
+            List<Player> players = pl.zone.getPlayers();
+            if (players == null || players.isEmpty()) {
+                return;
+            }
+            List<Player> playersSnapshot = new ArrayList<>(players);
+            for (Player plM : playersSnapshot) {
+                if (plM == null || plM.equals(pl) || !plM.isPl()) {
+                    continue;
+                }
+                if (plM.activeEquipAuraId > 0) {
+                    sendCustomAuraTo(plM, pl, plM.activeEquipAuraId);
                 }
             }
         } catch (Exception e) {

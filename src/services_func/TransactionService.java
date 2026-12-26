@@ -11,9 +11,9 @@ import utils.Logger;
 import utils.TimeUtil;
 import utils.Util;
 import java.sql.Connection;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import Bot.Bot;
 import server.ServerManager;
@@ -28,7 +28,7 @@ public class TransactionService implements Runnable {
 
     private static final int TIME_DELAY_TRADE = 10000;
 
-    static final Map<Player, Trade> PLAYER_TRADE = new HashMap<>();
+    static final Map<Player, Trade> PLAYER_TRADE = new ConcurrentHashMap<>();
 
     private static final byte SEND_INVITE_TRADE = 0;
     private static final byte ACCEPT_TRADE = 1;
@@ -129,7 +129,7 @@ public class TransactionService implements Runnable {
                             trade.cancelTrade();
                             break;
                         }
-                        if (quantity == 0) {//do
+                        if (index != -1 && quantity == 0) {//do
                             quantity = 1;
                         }
                         if (index != -1 && quantity > Trade.QUANLITY_MAX) {
@@ -147,7 +147,9 @@ public class TransactionService implements Runnable {
                     break;
                 case LOCK_TRADE:
                     if (Maintenance.isRunning) {
-                        trade.cancelTrade();
+                        if (trade != null) {
+                            trade.cancelTrade();
+                        }
                         break;
                     }
                     if (trade != null) {
@@ -156,7 +158,9 @@ public class TransactionService implements Runnable {
                     break;
                 case ACCEPT:
                     if (Maintenance.isRunning) {
-                        trade.cancelTrade();
+                        if (trade != null) {
+                            trade.cancelTrade();
+                        }
                         break;
                     }
                     if (trade != null) {
@@ -218,8 +222,11 @@ public class TransactionService implements Runnable {
             try {
                 long st = System.currentTimeMillis();
                 Set<Map.Entry<Player, Trade>> entrySet = PLAYER_TRADE.entrySet();
-                for (Map.Entry entry : entrySet) {
-                    ((Trade) entry.getValue()).update();
+                for (Map.Entry<Player, Trade> entry : entrySet) {
+                    Trade activeTrade = entry.getValue();
+                    if (activeTrade != null) {
+                        activeTrade.update();
+                    }
                 }
                 Functions.sleep(Math.max(300 - (System.currentTimeMillis() - st), 10));
             } catch (Exception e) {

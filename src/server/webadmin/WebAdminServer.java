@@ -23,8 +23,10 @@ import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.Map;
 import java.util.Properties;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Bộ cấu hình và tra cứu Icon nội bộ thuần bộ nhớ cho Desktop Control Panel (Java Swing).
@@ -137,11 +139,19 @@ public final class WebAdminServer {
         }
         try {
             bridgeServer = HttpServer.create(new InetSocketAddress(bridgeHost, bridgePort), 32);
-            bridgeServer.setExecutor(Executors.newCachedThreadPool(r -> {
-                Thread t = new Thread(r, "WebAdmin-Bridge");
-                t.setDaemon(true);
-                return t;
-            }));
+            bridgeServer.setExecutor(new ThreadPoolExecutor(
+                    2,
+                    16,
+                    60L,
+                    TimeUnit.SECONDS,
+                    new ArrayBlockingQueue<>(64),
+                    r -> {
+                        Thread t = new Thread(r, "WebAdmin-Bridge");
+                        t.setDaemon(true);
+                        return t;
+                    },
+                    new ThreadPoolExecutor.CallerRunsPolicy()
+            ));
             bridgeServer.createContext("/health", this::handleBridgeHealth);
             bridgeServer.createContext("/api", this::handleBridgeApi);
             bridgeServer.start();

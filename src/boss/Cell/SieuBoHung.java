@@ -26,8 +26,13 @@ import task.BadgesTaskService;
 public class SieuBoHung extends Boss {
 
     private static final ExecutorService executor = Executors.newFixedThreadPool(10);
+    private static final int AURA_SPAWN_1 = 291;  // Long Hồn Ngọc Lục Bảo
+    private static final int AURA_EVOLVE_1 = 287; // Siêu Xayda Thần Long
+    private static final int AURA_EVOLVE_2 = 286; // Bản Năng Hủy Diệt
+
     private long st;
     public boolean callCellCon;
+    private int lastAuraPhaseLevel = -1;
     private long lastTimeChat;
     private long lastTimeMove;
     private int indexChat = 0;
@@ -41,10 +46,22 @@ public class SieuBoHung extends Boss {
         super(BossID.SIEU_BO_HUNG, BossesData.SIEU_BO_HUNG_1, BossesData.SIEU_BO_HUNG_2);
     }
 
+    private void applyBossAura(int auraId) {
+        if (this.zone == null || auraId <= 0) {
+            return;
+        }
+        Service.gI().removeActiveCustomAura(this);
+        Service.gI().sendCustomAuraToAll(this, auraId);
+    }
+
     @Override
     protected void resetBase() {
         super.resetBase();
         this.callCellCon = false;
+        this.lastAuraPhaseLevel = -1;
+        this.activeRingEffId = -1;
+        this.activeEquipAuraId = -1;
+        this.activeFrontEffId = -1;
     }
 
     public void callCellCon() {
@@ -175,6 +192,14 @@ public class SieuBoHung extends Boss {
 
             this.nPoint.subHP(damage);
 
+            if (!isDie() && this.lastAuraPhaseLevel != this.currentLevel && this.nPoint != null && this.nPoint.hpMax > 0) {
+                if ((long) this.nPoint.hp * 100L <= (long) this.nPoint.hpMax * 50L) {
+                    this.lastAuraPhaseLevel = this.currentLevel;
+                    applyBossAura(this.currentLevel >= 1 ? AURA_EVOLVE_2 : AURA_EVOLVE_1);
+                    this.chat("Năng lượng Hoàn Hảo vượt giới hạn! Hãy chiêm ngưỡng hào quang tối thượng!");
+                }
+            }
+
             if (isDie()) {
                 setBom(plAtt);
                 return 0;
@@ -189,6 +214,27 @@ public class SieuBoHung extends Boss {
     public void joinMap() {
         super.joinMap();
         st = System.currentTimeMillis();
+        if (this.zone != null) {
+            applyBossAura(this.currentLevel >= 1 ? AURA_EVOLVE_1 : AURA_SPAWN_1);
+        }
+    }
+
+    @Override
+    public void die(Player plKill) {
+        Service.gI().removeActiveCustomAura(this);
+        super.die(plKill);
+    }
+
+    @Override
+    public void leaveMap() {
+        Service.gI().removeActiveCustomAura(this);
+        super.leaveMap();
+    }
+
+    @Override
+    public void leaveMapNew() {
+        Service.gI().removeActiveCustomAura(this);
+        super.leaveMapNew();
     }
 
     @Override

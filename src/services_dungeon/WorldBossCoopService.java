@@ -704,7 +704,7 @@ public class WorldBossCoopService {
 
     private final java.util.List<boss.SprintEventBoss> spawnedEntities = new java.util.concurrent.CopyOnWriteArrayList<>();
 
-    private void spawnWorldBossEntities(WorldBossTemplate boss, int mapId, int zoneCount) {
+    private void spawnWorldBossEntities(WorldBossTemplate tpl, int mapId, int zoneCount) {
         despawnWorldBossEntities();
         try {
             map.Map m = map.service.MapService.gI().getMapById(mapId);
@@ -716,13 +716,13 @@ public class WorldBossCoopService {
                 map.Zone z = m.zones.get(i);
                 boss.SprintEventBoss entity = new boss.SprintEventBoss(
                         boss.SprintEventBoss.Mode.WORLD_BOSS,
-                        boss.bossId,
-                        boss.name,
+                        tpl.bossId,
+                        tpl.name,
                         z,
                         BAR_HP,
                         150_000,
-                        (int) Math.round(boss.defMitPct),
-                        (int) Math.round(boss.dodgePct),
+                        (int) Math.round(tpl.defMitPct),
+                        (int) Math.round(tpl.dodgePct),
                         0,
                         RAW_DAMAGE_CAP,
                         -1

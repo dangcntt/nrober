@@ -41,7 +41,7 @@ public final class CraftingBatchService {
 
     // HARD PROTOCOL CEILING (writeByte in Service/Trade/ShopService/ConsignShopService)
     public static final int MIN_OPTION_TEMPLATE_ID = 0;
-    public static final int MAX_OPTION_TEMPLATE_ID = 255;
+    public static final int MAX_OPTION_TEMPLATE_ID = 254;
 
     public static final int MAX_BATCH_ROLLS = 100;
     public static final long COOLDOWN_MS = 500L;
@@ -55,7 +55,7 @@ public final class CraftingBatchService {
     public static final int ITEM_DA_NANG_CAP_10 = 1960;
     public static final int ITEM_KHOA_CHI_SO_BT4 = 1932;
 
-    // BT4 reroll option pool (all <= 255!)
+    // BT4 reroll option pool (all <= 254!)
     private static final int[] BT4_OPTION_POOL = {77, 80, 81, 103, 50, 94, 5, 14};
 
     // Weighted priority for smart BT4 option locking (doc 18_ Section 3.3)

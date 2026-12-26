@@ -20,10 +20,31 @@ import task.BadgesTaskService;
 
 public class Cooler extends Boss {
 
+    private static final int AURA_SPAWN = 288;  // Thần Kiếm Băng Giá
+    private static final int AURA_PHASE2 = 286; // Bản Năng Hủy Diệt
+
     private long st;
+    private int lastAuraPhaseLevel = -1;
 
     public Cooler() throws Exception {
         super(BossID.COOLER, BossesData.COOLER, BossesData.COOLER_2);
+    }
+
+    private void applyBossAura(int auraId) {
+        if (this.zone == null || auraId <= 0) {
+            return;
+        }
+        Service.gI().removeActiveCustomAura(this);
+        Service.gI().sendCustomAuraToAll(this, auraId);
+    }
+
+    @Override
+    protected void resetBase() {
+        super.resetBase();
+        this.lastAuraPhaseLevel = -1;
+        this.activeRingEffId = -1;
+        this.activeEquipAuraId = -1;
+        this.activeFrontEffId = -1;
     }
 
     @Override
@@ -97,6 +118,13 @@ public class Cooler extends Boss {
             }
             damage = this.nPoint.subDameInjureWithDeff(damage);
             this.nPoint.subHP(damage);
+            if (!isDie() && this.lastAuraPhaseLevel != this.currentLevel && this.nPoint != null && this.nPoint.hpMax > 0) {
+                if ((long) this.nPoint.hp * 100L <= (long) this.nPoint.hpMax * 50L) {
+                    this.lastAuraPhaseLevel = this.currentLevel;
+                    applyBossAura(AURA_PHASE2);
+                    this.chat("Băng giá và Hủy diệt hợp nhất! Run sợ trước Hoàng Đế Cooler đi!");
+                }
+            }
             if (isDie()) {
                 this.setDie(plAtt);
                 die(plAtt);
@@ -111,7 +139,28 @@ public class Cooler extends Boss {
     public void joinMap() {
         super.joinMap();
         st = System.currentTimeMillis();
+        if (this.zone != null) {
+            applyBossAura(this.currentLevel >= 1 ? AURA_PHASE2 : AURA_SPAWN);
+        }
 //        System.out.println("Cooler join map" + this.zone.map.mapId + " Zone: " + this.zone.zoneId);
+    }
+
+    @Override
+    public void die(Player plKill) {
+        Service.gI().removeActiveCustomAura(this);
+        super.die(plKill);
+    }
+
+    @Override
+    public void leaveMap() {
+        Service.gI().removeActiveCustomAura(this);
+        super.leaveMap();
+    }
+
+    @Override
+    public void leaveMapNew() {
+        Service.gI().removeActiveCustomAura(this);
+        super.leaveMapNew();
     }
 
     @Override

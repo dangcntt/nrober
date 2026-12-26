@@ -23,6 +23,9 @@ public class UltimateHearts extends Boss {
     private static final int ITEM_TUI_NGOC_RONG_BANG = 1895;
     private static final int ITEM_CT_ULTIMATE_HEARTS = 1888;
 
+    private static final int AURA_SPAWN = 290;  // Lôi Thần Hắc Ám
+    private static final int AURA_PHASE2 = 292; // Thiên Sứ Thánh Quang
+
     private long st;
     private boolean shieldTriggered;
     private int shieldHitsLeft;
@@ -32,12 +35,23 @@ public class UltimateHearts extends Boss {
         super(BossID.ULTIMATE_HEARTS, false, true, BossesData.ULTIMATE_HEARTS);
     }
 
+    private void applyBossAura(int auraId) {
+        if (this.zone == null || auraId <= 0) {
+            return;
+        }
+        Service.gI().removeActiveCustomAura(this);
+        Service.gI().sendCustomAuraToAll(this, auraId);
+    }
+
     @Override
     protected void resetBase() {
         super.resetBase();
         this.shieldTriggered = false;
         this.shieldHitsLeft = 0;
         this.brokenUntil = 0;
+        this.activeRingEffId = -1;
+        this.activeEquipAuraId = -1;
+        this.activeFrontEffId = -1;
     }
 
     @Override
@@ -71,6 +85,7 @@ public class UltimateHearts extends Boss {
                 this.shieldTriggered = true;
                 this.shieldHitsLeft = CUBE_SHIELD_HITS;
                 this.brokenUntil = 0;
+                applyBossAura(AURA_PHASE2);
                 this.chat("Khiên Lập Phương Trọng Lực! 40 đòn đánh để phá vỡ!");
             }
         }
@@ -141,6 +156,27 @@ public class UltimateHearts extends Boss {
     public void joinMap() {
         super.joinMap();
         st = System.currentTimeMillis();
+        if (this.zone != null) {
+            applyBossAura(this.shieldTriggered ? AURA_PHASE2 : AURA_SPAWN);
+        }
+    }
+
+    @Override
+    public void die(Player plKill) {
+        Service.gI().removeActiveCustomAura(this);
+        super.die(plKill);
+    }
+
+    @Override
+    public void leaveMap() {
+        Service.gI().removeActiveCustomAura(this);
+        super.leaveMap();
+    }
+
+    @Override
+    public void leaveMapNew() {
+        Service.gI().removeActiveCustomAura(this);
+        super.leaveMapNew();
     }
 
     @Override

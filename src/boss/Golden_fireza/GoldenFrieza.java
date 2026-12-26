@@ -27,14 +27,34 @@ import java.util.concurrent.*;
 public class GoldenFrieza extends Boss {
 
     private static final ScheduledExecutorService bombScheduler = Executors.newScheduledThreadPool(1);
+    private static final int AURA_SPAWN = 287;  // Siêu Xayda Thần Long (Golden)
+    private static final int AURA_PHASE2 = 289; // Phượng Hoàng Lửa
 
     private int status;
     private long lastStatusChange;
     private int timeChanges;
     private boolean callDeathBeam;
+    private boolean phase2AuraTriggered;
 
     public GoldenFrieza() throws Exception {
         super(BossID.GOLDEN_FRIEZA, BossesData.GOLDEN_FRIEZA);
+    }
+
+    private void applyBossAura(int auraId) {
+        if (this.zone == null || auraId <= 0) {
+            return;
+        }
+        Service.gI().removeActiveCustomAura(this);
+        Service.gI().sendCustomAuraToAll(this, auraId);
+    }
+
+    @Override
+    protected void resetBase() {
+        super.resetBase();
+        this.phase2AuraTriggered = false;
+        this.activeRingEffId = -1;
+        this.activeEquipAuraId = -1;
+        this.activeFrontEffId = -1;
     }
 
     @Override
@@ -77,6 +97,14 @@ public class GoldenFrieza extends Boss {
         damage = Math.min(damage, 50_000_000);
         this.nPoint.subHP(damage);
 
+        if (!isDie() && !this.phase2AuraTriggered && this.nPoint != null && this.nPoint.hpMax > 0) {
+            if ((long) this.nPoint.hp * 100L <= (long) this.nPoint.hpMax * 50L) {
+                this.phase2AuraTriggered = true;
+                applyBossAura(AURA_PHASE2);
+                this.chat("Cơn thịnh nộ của Hoàng Đế Vàng! Hỏa ngục thiêu rụi toàn bộ!");
+            }
+        }
+
         if (isDie()) {
             this.setDie(plAtt);
             die(plAtt);
@@ -102,6 +130,7 @@ public class GoldenFrieza extends Boss {
                     mob.injured(this, 99999999, true);
                 }
                 this.zone.isGoldenFriezaAlive = true;
+                applyBossAura(this.phase2AuraTriggered ? AURA_PHASE2 : AURA_SPAWN);
             }
         } else {
             this.changeStatus(BossStatus.REST);
@@ -213,11 +242,26 @@ public class GoldenFrieza extends Boss {
     }
 
     @Override
+    public void die(Player plKill) {
+        Service.gI().removeActiveCustomAura(this);
+        super.die(plKill);
+    }
+
+    @Override
     public void leaveMap() {
-        this.zone.isGoldenFriezaAlive = false;
+        Service.gI().removeActiveCustomAura(this);
+        if (this.zone != null) {
+            this.zone.isGoldenFriezaAlive = false;
+        }
         ChangeMapService.gI().exitMap(this);
         this.lastZone = null;
         this.lastTimeRest = System.currentTimeMillis();
         this.changeStatus(BossStatus.REST);
+    }
+
+    @Override
+    public void leaveMapNew() {
+        Service.gI().removeActiveCustomAura(this);
+        super.leaveMapNew();
     }
 }

@@ -97,8 +97,11 @@ public class AchievementService {
     public void checkDoneTask(Player player, int aId) {
         if (player.isPl() && player.achievement != null) {
             switch (aId) {
-                case ConstAchievement.LAN_DAU_NAP_NGOC ->
-                    player.achievement.doneNotAdd(aId, player.getSession().tongnap);
+                case ConstAchievement.LAN_DAU_NAP_NGOC -> {
+                    if (player.getSession() != null) {
+                        player.achievement.doneNotAdd(aId, player.getSession().tongnap);
+                    }
+                }
                 default ->
                     player.achievement.done(aId, 1);
             }

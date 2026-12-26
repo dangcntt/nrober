@@ -41,7 +41,6 @@ public class BlackGoku extends Boss {
             }
         }
         ItemMap itemMap = new ItemMap(this.zone, drop, quantity, x, y, plKill.id);
-        Item item = ItemService.gI().createNewItem((short) drop);
         Service.gI().dropItemMap(zone, itemMap);
         // 30% xác suất để rơi đồ
         if (Util.isTrue(5, 100)) {
@@ -99,7 +98,7 @@ public class BlackGoku extends Boss {
             if (this.currentLevel != 0) {
                 damage /= 2;
             }
-            damage = this.nPoint.subDameInjureWithDeff(damage - Util.nextInt(100000));
+            damage = this.nPoint.subDameInjureWithDeff(Math.max(1L, damage - Util.nextInt(100000)));
             if (!piercing && effectSkill.isShielding) {
                 if (damage > nPoint.hpMax) {
                     EffectSkillService.gI().breakShield(this);

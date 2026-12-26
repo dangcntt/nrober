@@ -161,11 +161,11 @@ public class UseItem {
                 case DO_USE_ITEM -> {
                     if (player != null && player.inventory != null) {
                         if (index != -1) {
-                            if (index < 0) {
+                            if (index < 0 || index >= player.inventory.itemsBag.size()) {
                                 return;
                             }
                             Item item = player.inventory.itemsBag.get(index);
-                            if (item.isNotNullItem()) {
+                            if (item != null && item.isNotNullItem()) {
                                 if (item.template.type == 7) {
                                     msg = new Message(-43);
                                     msg.writer().writeByte(type);
@@ -202,7 +202,9 @@ public class UseItem {
                         } else {
                             int iditem = _msg.reader().readShort();
                             Item item = finditem(player, iditem);
-                            UseItem.gI().useItem(player, item, index);
+                            if (item != null && item.isNotNullItem()) {
+                                UseItem.gI().useItem(player, item, index);
+                            }
                         }
                     }
                 }
@@ -213,16 +215,22 @@ public class UseItem {
                             return;
                         }
                         if (where == 0) {
+                            if (index >= player.inventory.itemsBody.size()) {
+                                return;
+                            }
                             item = player.inventory.itemsBody.get(index);
                         } else {
+                            if (index >= player.inventory.itemsBag.size()) {
+                                return;
+                            }
                             item = player.inventory.itemsBag.get(index);
                         }
 
-                        if (item.isNotNullItem() && item.template.id == 570) {
-                            Service.gI().sendThongBao(player, "Không thể bỏ vật phẩm này.");
+                        if (item == null || !item.isNotNullItem()) {
                             return;
                         }
-                        if (!item.isNotNullItem()) {
+                        if (item.template.id == 570) {
+                            Service.gI().sendThongBao(player, "Không thể bỏ vật phẩm này.");
                             return;
                         }
                         msg = new Message(-43);
@@ -240,8 +248,14 @@ public class UseItem {
                     Service.gI().point(player);
                     InventoryService.gI().sendItemBags(player);
                 }
-                case ACCEPT_USE_ITEM ->
-                    UseItem.gI().useItem(player, player.inventory.itemsBag.get(index), index);
+                case ACCEPT_USE_ITEM -> {
+                    if (player != null && player.inventory != null && index >= 0 && index < player.inventory.itemsBag.size()) {
+                        Item acceptItem = player.inventory.itemsBag.get(index);
+                        if (acceptItem != null && acceptItem.isNotNullItem()) {
+                            UseItem.gI().useItem(player, acceptItem, index);
+                        }
+                    }
+                }
             }
         } catch (Exception e) {
             Logger.logException(UseItem.class, e);

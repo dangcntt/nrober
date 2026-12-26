@@ -13,14 +13,21 @@ define('DB_USER', getenv('DB_USER') ?: 'root');
 define('DB_PASS', getenv('DB_PASS') !== false ? getenv('DB_PASS') : 'nro123456');
 define('DB_CHARSET', 'utf8mb4');
 
-define('SERVER_NAME', 'NROBEAR');
+define('SERVER_NAME', 'Trả Thù Tuổi Thơ');
 define('SITE_DOMAIN', getenv('SITE_DOMAIN') ?: 'trathutuoitho.online');
 define('SITE_BASE_URL', getenv('SITE_BASE_URL') ?: 'https://trathutuoitho.online');
 define('SERVER_PUBLIC_IP', getenv('SERVER_PUBLIC_IP') ?: '163.227.231.243');
 define('SERVER_GAME_PORT', 14445);
 define('SERVER_LIST', [
-    1 => 'NROBEAR - Server 1 (' . SERVER_PUBLIC_IP . ':' . SERVER_GAME_PORT . ')',
+    1 => 'Trả Thù Tuổi Thơ - Server 1 (' . SERVER_PUBLIC_IP . ':' . SERVER_GAME_PORT . ')',
 ]);
+
+// Proxy tin cậy trong Docker Compose (cho phép ghi đè qua biến môi trường TRUSTED_PROXY_IPS)
+if (!defined('TRUSTED_PROXY_IPS')) {
+    $rawTrustedProxies = trim((string)(getenv('TRUSTED_PROXY_IPS') ?: '127.0.0.1,::1,172.16.0.0/12'));
+    $trustedProxyList = array_values(array_filter(array_map('trim', explode(',', $rawTrustedProxies)), static fn($v) => $v !== ''));
+    define('TRUSTED_PROXY_IPS', $trustedProxyList ?: ['127.0.0.1', '::1']);
+}
 
 // Tương thích với server Java (beardev.java & Service.java kiểm tra account.password trực tiếp)
 // Vẫn hỗ trợ password_verify() nếu mật khẩu là hash $2y$/$argon2
@@ -69,7 +76,7 @@ define('VERSION_ANDROID_PLAY', '252');
 define('LINK_TAI_JAVA', 'https://wap2.gomobi.vn/game2/jar/116/1');
 define('VERSION_JAVA', '252');
 
-define('LINK_NAP_NGOC', 'nap-tien.php');
+define('LINK_NAP_NGOC', 'tai-khoan.php');
 
 // =========================================================================
 // LINK CỘNG ĐỒNG (Để trống '' nếu muốn ẩn nút đó trên web)

@@ -40,11 +40,19 @@ $argsList = @(
     "--result-file=$sqlFile",
     $DbName
 )
-if (-not [string]::IsNullOrEmpty($DbPassword)) {
-    $argsList = @("-p$DbPassword") + $argsList
+$prevMysqlPwd = $env:MYSQL_PWD
+try {
+    if (-not [string]::IsNullOrEmpty($DbPassword)) {
+        $env:MYSQL_PWD = $DbPassword
+    }
+    & $mysqldump @argsList
+} finally {
+    if ($null -eq $prevMysqlPwd) {
+        Remove-Item Env:MYSQL_PWD -ErrorAction SilentlyContinue
+    } else {
+        $env:MYSQL_PWD = $prevMysqlPwd
+    }
 }
-
-& $mysqldump @argsList
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $sqlFile)) {
     Write-Host "[BACKUP ERROR] mysqldump that bai (exit=$LASTEXITCODE)." -ForegroundColor Red
     exit 1

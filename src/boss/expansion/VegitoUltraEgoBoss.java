@@ -23,6 +23,9 @@ public class VegitoUltraEgoBoss extends Boss {
     private static final int ITEM_TUI_NGOC_RONG_BANG = 1895;
     private static final int[] COSTUME_DROPS = {1893, 1894};
 
+    private static final int AURA_SPAWN = 288;  // Thần Kiếm Băng Giá (Blue)
+    private static final int AURA_PHASE2 = 286; // Bản Năng Hủy Diệt (Ultra Ego)
+
     private long st;
     private boolean shieldTriggered;
     private int shieldHitsLeft;
@@ -31,11 +34,22 @@ public class VegitoUltraEgoBoss extends Boss {
         super(BossID.VEGITO_ULTRA_EGO, false, true, BossesData.VEGITO_ULTRA_EGO);
     }
 
+    private void applyBossAura(int auraId) {
+        if (this.zone == null || auraId <= 0) {
+            return;
+        }
+        Service.gI().removeActiveCustomAura(this);
+        Service.gI().sendCustomAuraToAll(this, auraId);
+    }
+
     @Override
     protected void resetBase() {
         super.resetBase();
         this.shieldTriggered = false;
         this.shieldHitsLeft = 0;
+        this.activeRingEffId = -1;
+        this.activeEquipAuraId = -1;
+        this.activeFrontEffId = -1;
     }
 
     @Override
@@ -62,6 +76,7 @@ public class VegitoUltraEgoBoss extends Boss {
             if ((long) this.nPoint.hp * 100L <= (long) this.nPoint.hpMax * 35L) {
                 this.shieldTriggered = true;
                 this.shieldHitsLeft = EGO_SHIELD_HITS;
+                applyBossAura(AURA_PHASE2);
                 this.chat("Khiên Tím Ultra Ego! 35 đòn đánh để khuất phục ta!");
             }
         }
@@ -139,6 +154,27 @@ public class VegitoUltraEgoBoss extends Boss {
     public void joinMap() {
         super.joinMap();
         st = System.currentTimeMillis();
+        if (this.zone != null) {
+            applyBossAura(this.shieldTriggered ? AURA_PHASE2 : AURA_SPAWN);
+        }
+    }
+
+    @Override
+    public void die(Player plKill) {
+        Service.gI().removeActiveCustomAura(this);
+        super.die(plKill);
+    }
+
+    @Override
+    public void leaveMap() {
+        Service.gI().removeActiveCustomAura(this);
+        super.leaveMap();
+    }
+
+    @Override
+    public void leaveMapNew() {
+        Service.gI().removeActiveCustomAura(this);
+        super.leaveMapNew();
     }
 
     @Override

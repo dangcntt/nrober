@@ -1544,7 +1544,7 @@ public final class NewbieMentorService {
                         if (optId == OPT_KHONG_GIAO_DICH) {
                             has30 = true;
                         }
-                        if (optId >= 0 && optId <= 255) {
+                        if (optId >= 0 && optId <= 254) {
                             JsonArray copy = new JsonArray();
                             copy.add(optId);
                             copy.add(pair.get(1).getAsInt());

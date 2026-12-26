@@ -455,12 +455,18 @@ public class BossManager implements Runnable {
             msg = new Message(-96);
             msg.writer().writeByte(0);
             msg.writer().writeUTF("Boss");
-            msg.writer().writeByte((int) bosses.stream().filter(boss -> !MapService.gI().isMapBossFinal(boss.data[0].getMapJoin()[0]) && !MapService.gI().isMapHuyDiet(boss.data[0].getMapJoin()[0]) && !MapService.gI().isMapCadic(boss.data[0].getMapJoin()[0]) && !MapService.gI().isMapYardart(boss.data[0].getMapJoin()[0]) && !MapService.gI().isMapMaBu(boss.data[0].getMapJoin()[0]) && !MapService.gI().isMapBlackBallWar(boss.data[0].getMapJoin()[0])).count());
-            for (int i = 0; i < bosses.size(); i++) {
+            List<Integer> eligibleIndices = new ArrayList<>();
+            for (int i = 0; i < bosses.size() && eligibleIndices.size() < 127; i++) {
                 Boss boss = this.bosses.get(i);
-                if (MapService.gI().isMapBossFinal(boss.data[0].getMapJoin()[0]) || MapService.gI().isMapCadic(boss.data[0].getMapJoin()[0]) || MapService.gI().isMapYardart(boss.data[0].getMapJoin()[0]) || MapService.gI().isMapHuyDiet(boss.data[0].getMapJoin()[0]) || MapService.gI().isMapMaBu(boss.data[0].getMapJoin()[0]) || MapService.gI().isMapBlackBallWar(boss.data[0].getMapJoin()[0])) {
+                int mapJoin0 = boss.data[0].getMapJoin()[0];
+                if (MapService.gI().isMapBossFinal(mapJoin0) || MapService.gI().isMapCadic(mapJoin0) || MapService.gI().isMapYardart(mapJoin0) || MapService.gI().isMapHuyDiet(mapJoin0) || MapService.gI().isMapMaBu(mapJoin0) || MapService.gI().isMapBlackBallWar(mapJoin0)) {
                     continue;
                 }
+                eligibleIndices.add(i);
+            }
+            msg.writer().writeByte(eligibleIndices.size());
+            for (int i : eligibleIndices) {
+                Boss boss = this.bosses.get(i);
                 msg.writer().writeInt(i);
                 msg.writer().writeInt(i);
                 msg.writer().writeShort(boss.data[0].getOutfit()[0]);

@@ -1043,7 +1043,10 @@ public final class WebAdminApiHandler {
                         int addThoiVang = WebAdminCodec.getInt(in, "add_thoi_vang", 0);
                         if (id <= 0) return err(422, "Tài khoản không hợp lệ.");
                         try (PreparedStatement ps = con.prepareStatement(
-                                "UPDATE account SET vnd = GREATEST(0, vnd + ?), tongnap = GREATEST(0, tongnap + ?), thoi_vang = GREATEST(0, thoi_vang + ?), update_time = NOW() WHERE id = ?")) {
+                                "UPDATE account SET vnd = LEAST(2147483647, GREATEST(0, CAST(vnd AS SIGNED) + ?)), "
+                                        + "tongnap = LEAST(2147483647, GREATEST(0, CAST(tongnap AS SIGNED) + ?)), "
+                                        + "thoi_vang = LEAST(2147483647, GREATEST(0, CAST(thoi_vang AS SIGNED) + ?)), "
+                                        + "update_time = NOW() WHERE id = ?")) {
                             ps.setInt(1, addVnd);
                             ps.setInt(2, addTongnap);
                             ps.setInt(3, addThoiVang);
@@ -1054,8 +1057,8 @@ public final class WebAdminApiHandler {
                         if (ServerManager.isRunning) {
                             Player onl = Client.gI().getPlayerByUser(id);
                             if (onl != null && onl.getSession() != null) {
-                                onl.getSession().vnd = Math.max(0, onl.getSession().vnd + addVnd);
-                                onl.getSession().tongnap = Math.max(0, onl.getSession().tongnap + addTongnap);
+                                onl.getSession().vnd = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, (long) onl.getSession().vnd + (long) addVnd));
+                                onl.getSession().tongnap = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, (long) onl.getSession().tongnap + (long) addTongnap));
                                 if (addVnd > 0) {
                                     Service.gI().sendThongBao(onl, "Tài khoản của bạn vừa được cộng " + addVnd + " VNĐ!");
                                 }
@@ -1077,8 +1080,8 @@ public final class WebAdminApiHandler {
                         if (ServerManager.isRunning) {
                             Player onl = Client.gI().getPlayerByUser(id);
                             if (onl != null && onl.getSession() != null) {
-                                onl.getSession().vnd = Math.max(0, onl.getSession().vnd + addVnd);
-                                onl.getSession().tongnap = Math.max(0, onl.getSession().tongnap + addTongnap);
+                                onl.getSession().vnd = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, (long) onl.getSession().vnd + (long) addVnd));
+                                onl.getSession().tongnap = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, (long) onl.getSession().tongnap + (long) addTongnap));
                                 String notifyMsg = (message != null && !message.isEmpty())
                                         ? message
                                         : ("Nạp tiền thành công! Bạn vừa nhận được +" + addVnd + " VNĐ.");
@@ -1416,6 +1419,136 @@ public final class WebAdminApiHandler {
                                         + (kickedOnline ? " (Hệ thống đã tự động ngắt kết nối phiên đang online để bảo toàn dữ liệu mới)." : ""));
                             }
                         }
+                    }
+
+                    case "player_set_aura": {
+                        if (!"POST".equals(method)) return err(405, "Phương thức không hợp lệ.");
+                        if (!ServerManager.isRunning) return err(503, "Game server chưa sẵn sàng.");
+
+                        int playerId = WebAdminCodec.getInt(in, "player_id", 0);
+                        String playerName = WebAdminCodec.getStr(in, "player_name", "").trim();
+                        String target = WebAdminCodec.getStr(in, "target", "").trim();
+                        if (playerId <= 0 && playerName.isEmpty() && !target.isEmpty()) {
+                            if (isDigits(target)) {
+                                playerId = Integer.parseInt(target);
+                            } else {
+                                playerName = target;
+                            }
+                        }
+
+                        Player pl = null;
+                        if (playerId > 0) {
+                            pl = Client.gI().getPlayer((long) playerId);
+                        }
+                        if (pl == null && !playerName.isEmpty()) {
+                            pl = Client.gI().getPlayer(playerName);
+                        }
+                        if (pl == null) {
+                            return err(404, "Nhân vật không online hoặc không tồn tại.");
+                        }
+
+                        String mode = WebAdminCodec.getStr(in, "mode", "full").trim().toLowerCase();
+                        int auraId = WebAdminCodec.getInt(in, "aura_id", -1);
+                        int ringId = WebAdminCodec.getInt(in, "ring_id", -1);
+                        int frontId = WebAdminCodec.getInt(in, "front_id", -1);
+                        int layer = WebAdminCodec.getInt(in, "layer", 0);
+
+                        switch (mode) {
+                            case "off": {
+                                pl.hideEquipAura = true;
+                                pl.customAuraOverrideId = -1;
+                                pl.customRingOverrideId = -1;
+                                pl.customFrontOverrideId = -1;
+                                Service.gI().removeActiveCustomAura(pl);
+                                break;
+                            }
+                            case "auto": {
+                                pl.hideEquipAura = false;
+                                pl.customAuraOverrideId = -1;
+                                pl.customRingOverrideId = -1;
+                                pl.customFrontOverrideId = -1;
+                                Service.gI().refreshEquipmentAura(pl, true);
+                                break;
+                            }
+                            case "full": {
+                                if (auraId < 285 || auraId > 294) {
+                                    return err(422, "aura_id không hợp lệ (285..294).");
+                                }
+                                pl.hideEquipAura = false;
+                                pl.customAuraOverrideId = auraId;
+                                pl.customRingOverrideId = -1;
+                                pl.customFrontOverrideId = -1;
+                                Service.gI().refreshEquipmentAura(pl, true);
+                                break;
+                            }
+                            case "mix": {
+                                int backEff = auraId;
+                                if (backEff == -1 && pl.activeEquipAuraId >= 285 && pl.activeEquipAuraId <= 294) {
+                                    backEff = pl.activeEquipAuraId;
+                                }
+                                if (backEff < 285 || backEff > 294) {
+                                    return err(422, "aura_id không hợp lệ (285..294) cho chế độ mix.");
+                                }
+                                if (ringId != -1 && (ringId < 305 || ringId > 314)) {
+                                    return err(422, "ring_id không hợp lệ (305..314 hoặc -1).");
+                                }
+                                if (frontId != -1 && (frontId < 295 || frontId > 304)) {
+                                    return err(422, "front_id không hợp lệ (295..304 hoặc -1).");
+                                }
+                                pl.hideEquipAura = false;
+                                pl.customAuraOverrideId = backEff;
+                                pl.customRingOverrideId = ringId;
+                                pl.customFrontOverrideId = frontId;
+                                Service.gI().refreshEquipmentAura(pl, true);
+                                auraId = backEff;
+                                break;
+                            }
+                            case "single": {
+                                int singleEffId = auraId > 0 ? auraId : (frontId > 0 ? frontId : ringId);
+                                boolean validRange = (singleEffId >= 285 && singleEffId <= 294)
+                                        || (singleEffId >= 295 && singleEffId <= 304)
+                                        || (singleEffId >= 305 && singleEffId <= 314);
+                                if (!validRange) {
+                                    return err(422, "ID hào quang single không hợp lệ (285..314).");
+                                }
+                                if (layer < 0 || layer > 2) {
+                                    return err(422, "layer không hợp lệ (0|1|2).");
+                                }
+                                int sendLayer = (layer == 1) ? 1 : 0;
+                                Service.gI().removeActiveCustomAura(pl);
+                                pl.hideEquipAura = true;
+                                pl.customAuraOverrideId = -1;
+                                pl.customRingOverrideId = -1;
+                                pl.customFrontOverrideId = -1;
+                                if (pl.zone != null) {
+                                    Service.gI().sendEffAllPlayer(pl, singleEffId, sendLayer, -1, 1);
+                                }
+                                if (singleEffId >= 305) {
+                                    pl.activeRingEffId = singleEffId;
+                                } else if (singleEffId >= 295) {
+                                    pl.activeFrontEffId = singleEffId;
+                                } else {
+                                    pl.activeEquipAuraId = singleEffId;
+                                }
+                                auraId = singleEffId;
+                                break;
+                            }
+                            default:
+                                return err(422, "mode không hợp lệ (full|single|mix|auto|off).");
+                        }
+
+                        JsonObject extra = new JsonObject();
+                        extra.addProperty("online", true);
+                        extra.addProperty("player_id", (int) pl.id);
+                        extra.addProperty("player_name", pl.name);
+                        extra.addProperty("mode", mode);
+                        extra.addProperty("aura_id", auraId);
+                        extra.addProperty("ring_id", pl.activeRingEffId);
+                        extra.addProperty("front_id", pl.activeFrontEffId);
+                        extra.addProperty("layer", layer);
+                        WebAdminCodec.appendLog(actor, "aura", "Đặt hào quang Live cho " + pl.name + " (#" + pl.id + "): mode=" + mode
+                                + ", aura=" + auraId + ", ring=" + pl.activeRingEffId + ", front=" + pl.activeFrontEffId + ", layer=" + layer);
+                        return ok("Đã cập nhật hào quang Live cho " + pl.name + " (mode: " + mode + ").", extra);
                     }
 
                     case "player_buff_item": {

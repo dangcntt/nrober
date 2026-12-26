@@ -64,7 +64,7 @@ public final class FeatureTestCommands {
                             + "vip [nhan id]\n"
                             + "code <MA> (thử: code TESTVIP2026)\n"
                             + "plhnhanh [soLan]\n"
-                            + "aura [285..294|off|list] [0|1]\n"
+                            + "aura [285..294|305..314|mix|auto|off|list] [0|1|2]\n"
                             + "bi (Admin): Flush & xem sức khỏe BI");
                     return true;
 
@@ -372,45 +372,178 @@ public final class FeatureTestCommands {
     private static void handleAura(Player player, String[] parts) {
         if (parts.length < 2 || "list".equalsIgnoreCase(parts[1])) {
             Service.gI().sendThongBaoOK(player,
-                    "=== 10 BỘ HÀO QUANG MỚI (285–294) ===\n"
+                    "=== 10 BỘ HÀO QUANG 3 LỚP (285–294 / 295–304 / 305–314) ===\n"
                     + "285: Bản Năng Vô Cực | 286: Bản Năng Hủy Diệt\n"
                     + "287: Siêu Xayda Thần Long | 288: Thần Kiếm Băng Giá\n"
                     + "289: Phượng Hoàng Lửa | 290: Lôi Thần Hắc Ám\n"
                     + "291: Long Hồn Ngọc Lục Bảo | 292: Thiên Sứ Thánh Quang\n"
                     + "293: Huyết Ma Chiến Thần | 294: Tinh Tú Vũ Trụ\n"
-                    + "Dùng: aura <id> [0=sau|1=trước] | aura off");
+                    + "Dùng:\n"
+                    + "- aura <285..294> (đủ 3 lớp, giữ khi đổi map)\n"
+                    + "- aura <285..294> <0=sau|1=trước|2=vòng>\n"
+                    + "- aura <305..314> (test vòng trận pháp)\n"
+                    + "- aura mix <vòng 305..314> <sau 285..294> <trước 295..304>\n"
+                    + "- aura auto | aura off");
             return;
         }
-        if ("off".equalsIgnoreCase(parts[1]) || "tat".equalsIgnoreCase(parts[1])) {
-            player.activeEquipAuraId = -1;
+        String sub = parts[1];
+        if ("off".equalsIgnoreCase(sub) || "tat".equalsIgnoreCase(sub)) {
+            player.hideEquipAura = true;
+            player.customAuraOverrideId = -1;
+            player.customRingOverrideId = -1;
+            player.customFrontOverrideId = -1;
+            Service.gI().removeActiveCustomAura(player);
             Service.gI().removeEffAllPlayer(player);
             Service.gI().sendThongBao(player, "Đã tắt hào quang trên nhân vật.");
             return;
         }
-        int effId = Integer.parseInt(parts[1]);
+        if ("auto".equalsIgnoreCase(sub)) {
+            player.customAuraOverrideId = -1;
+            player.customRingOverrideId = -1;
+            player.customFrontOverrideId = -1;
+            player.hideEquipAura = false;
+            Service.gI().refreshEquipmentAura(player, true);
+            if (player.activeEquipAuraId > 0) {
+                Service.gI().sendThongBao(player, "Đã bật lại hào quang tự động theo trang bị (#" + player.activeEquipAuraId + ").");
+            } else {
+                Service.gI().sendThongBao(player, "Đã chuyển về chế độ hào quang tự động (hiện chưa đủ điều kiện trang bị).");
+            }
+            return;
+        }
+        if ("mix".equalsIgnoreCase(sub)) {
+            if (parts.length < 5) {
+                Service.gI().sendThongBao(player, "Dùng: aura mix <vòng 305..314> <sau 285..294> <trước 295..304>");
+                return;
+            }
+            int ringId;
+            int backId;
+            int frontId;
+            try {
+                ringId = Integer.parseInt(parts[2]);
+                backId = Integer.parseInt(parts[3]);
+                frontId = Integer.parseInt(parts[4]);
+            } catch (NumberFormatException e) {
+                Service.gI().sendThongBao(player, "ID không hợp lệ. Dùng: aura mix <vòng 305..314> <sau 285..294> <trước 295..304>");
+                return;
+            }
+            if (ringId < 305 || ringId > 314 || backId < 285 || backId > 294 || frontId < 295 || frontId > 304) {
+                Service.gI().sendThongBao(player, "Giới hạn ID: vòng 305–314, sau 285–294, trước 295–304.");
+                return;
+            }
+            player.customRingOverrideId = ringId;
+            player.customAuraOverrideId = backId;
+            player.customFrontOverrideId = frontId;
+            player.hideEquipAura = false;
+            Service.gI().refreshEquipmentAura(player, true);
+            Service.gI().sendThongBao(player,
+                    "Đã phối hào quang 3 lớp: vòng #" + ringId + " + sau #" + backId + " + trước #" + frontId
+                    + ". Gõ 'aura auto' hoặc 'aura off' để đổi.");
+            return;
+        }
+
+        int effId;
+        try {
+            effId = Integer.parseInt(sub);
+        } catch (NumberFormatException e) {
+            Service.gI().sendThongBao(player, "Lệnh/ID hào quang không hợp lệ. Gõ 'aura list' để xem hướng dẫn.");
+            return;
+        }
+
         boolean isNewAura = effId >= 285 && effId <= 294;
-        if (!isNewAura && !player.isAdmin()) {
-            Service.gI().sendThongBao(player, "Người chơi chỉ thử được ID hào quang 285–294.");
+        boolean isRingAura = effId >= 305 && effId <= 314;
+        if (!isNewAura && !isRingAura && !player.isAdmin()) {
+            Service.gI().sendThongBao(player, "Người chơi chỉ thử được ID hào quang 285–294 hoặc vòng 305–314.");
             return;
         }
         if (effId < 1) {
             Service.gI().sendThongBao(player, "ID hào quang không hợp lệ.");
             return;
         }
+
+        if (isRingAura && parts.length < 3) {
+            player.customAuraOverrideId = -1;
+            player.customRingOverrideId = -1;
+            player.customFrontOverrideId = -1;
+            player.hideEquipAura = false;
+            Service.gI().removeActiveCustomAura(player);
+            Service.gI().removeEffAllPlayer(player);
+            player.activeRingEffId = effId;
+            Service.gI().sendEffAllPlayer(player, effId, 0, -1, 1);
+            Service.gI().sendThongBao(player, "Đã bật vòng trận pháp #" + effId + " (layer 0). Gõ 'aura off' để tắt.");
+            return;
+        }
+
+        if (isNewAura && parts.length < 3) {
+            player.customAuraOverrideId = effId;
+            player.customRingOverrideId = -1;
+            player.customFrontOverrideId = -1;
+            player.hideEquipAura = false;
+            Service.gI().refreshEquipmentAura(player, true);
+            Service.gI().sendThongBao(player,
+                    "Đã bật hào quang 3 lớp #" + effId
+                    + " (vòng #" + (effId + 20) + " + sau #" + effId + " + trước #" + (effId + 10)
+                    + "). Gõ 'aura auto' hoặc 'aura off' để đổi.");
+            return;
+        }
+
+        if (isNewAura) {
+            int mode;
+            try {
+                mode = Integer.parseInt(parts[2]);
+            } catch (NumberFormatException e) {
+                Service.gI().sendThongBao(player, "Lớp không hợp lệ. Chọn 0=sau, 1=trước, 2=vòng.");
+                return;
+            }
+            if (mode < 0 || mode > 2) {
+                Service.gI().sendThongBao(player, "Lớp không hợp lệ. Chọn 0=sau, 1=trước, 2=vòng.");
+                return;
+            }
+            player.customAuraOverrideId = -1;
+            player.customRingOverrideId = -1;
+            player.customFrontOverrideId = -1;
+            player.hideEquipAura = false;
+            Service.gI().removeActiveCustomAura(player);
+            Service.gI().removeEffAllPlayer(player);
+            if (mode == 0) {
+                player.activeEquipAuraId = effId;
+                Service.gI().sendEffAllPlayer(player, effId, 0, -1, 1);
+                Service.gI().sendThongBao(player, "Đã xem lớp sau #" + effId + " (layer 0). Gõ 'aura off' để tắt.");
+            } else if (mode == 1) {
+                int frontId = effId + 10;
+                player.activeFrontEffId = frontId;
+                Service.gI().sendEffAllPlayer(player, frontId, 1, -1, 1);
+                Service.gI().sendThongBao(player, "Đã xem lớp trước #" + frontId + " (layer 1). Gõ 'aura off' để tắt.");
+            } else {
+                int ringId = effId + 20;
+                player.activeRingEffId = ringId;
+                Service.gI().sendEffAllPlayer(player, ringId, 0, -1, 1);
+                Service.gI().sendThongBao(player, "Đã xem vòng trận pháp #" + ringId + " (layer 0). Gõ 'aura off' để tắt.");
+            }
+            return;
+        }
+
         int layer = 0;
         if (parts.length >= 3) {
-            layer = "1".equals(parts[2]) ? 1 : 0;
+            try {
+                layer = Integer.parseInt(parts[2]) == 1 ? 1 : 0;
+            } catch (NumberFormatException e) {
+                Service.gI().sendThongBao(player, "Layer không hợp lệ. Chọn 0 hoặc 1.");
+                return;
+            }
         }
-        player.activeEquipAuraId = effId;
+        player.customAuraOverrideId = -1;
+        player.customRingOverrideId = -1;
+        player.customFrontOverrideId = -1;
+        player.hideEquipAura = false;
+        Service.gI().removeActiveCustomAura(player);
         Service.gI().removeEffAllPlayer(player);
-        if (isNewAura && parts.length < 3) {
-            Service.gI().sendEffAllPlayer(player, effId, 0, -1, 1);
-            Service.gI().sendEffAllPlayer(player, effId + 10, 1, -1, 1);
-            Service.gI().sendThongBao(player, "Đã bật hào quang kép #" + effId + " (sau) + #" + (effId + 10) + " (trước). Gõ 'aura off' để tắt.");
+        if (layer == 1) {
+            player.activeFrontEffId = effId;
         } else {
-            Service.gI().sendEffAllPlayer(player, effId, layer, -1, 1);
-            Service.gI().sendThongBao(player, "Đã bật hào quang #" + effId + " (layer " + layer + "). Gõ 'aura off' để tắt.");
+            player.activeEquipAuraId = effId;
         }
+        Service.gI().sendEffAllPlayer(player, effId, layer, -1, 1);
+        Service.gI().sendThongBao(player, "Đã bật hào quang #" + effId + " (layer " + layer + "). Gõ 'aura off' để tắt.");
     }
 
     private static Item findFirstGearForPhaLe(Player player) {

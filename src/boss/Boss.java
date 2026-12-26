@@ -396,7 +396,7 @@ public class Boss extends Player implements IBoss {
             nextLevel = 0;
         }
         if (this.data[nextLevel].getTypeAppear() == AppearType.DEFAULT_APPEAR
-                && Util.canDoWithTime(lastTimeRest, secondsRest * 1000)) {
+                && Util.canDoWithTime(lastTimeRest, secondsRest * 1000L)) {
             this.changeStatus(BossStatus.RESPAWN);
         }
     }
@@ -477,7 +477,7 @@ public class Boss extends Player implements IBoss {
                         int y = this.zone.map.yPhysicInTop(x, 100);
                         ChangeMapService.gI().changeMap(this, this.zone, x, y);
                     } else {
-                        int x = this.parentBoss.location.x - (this.lv + 1) * 30;
+                        int x = Math.max(24, this.parentBoss.location.x - (this.lv + 1) * 30);
                         int y = this.zone.map.yPhysicInTop(x, 100);
                         ChangeMapService.gI().changeMap(this, this.zone, x, y);
                     }
@@ -586,6 +586,9 @@ public class Boss extends Player implements IBoss {
             try {
                 Player pl = getPlayerAttack();
                 if (pl == null || pl.isDie()) {
+                    return;
+                }
+                if (this.playerSkill.skills == null || this.playerSkill.skills.isEmpty()) {
                     return;
                 }
                 this.playerSkill.skillSelect = this.playerSkill.skills.get(Util.nextInt(0, this.playerSkill.skills.size() - 1));
