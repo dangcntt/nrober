@@ -1043,6 +1043,7 @@ public class PlayerDAO {
                         player.point_sukien2,
                         player.id);
                 SuperRankDAO.updateData(player);
+                PlayerAuraPrefsDAO.save(player);
                 if (player.isOffline) {
                     Logger.log(Logger.GREEN, TimeUtil.getCurrHour() + "h" + TimeUtil.getCurrMin() + "m: Player " + player.name + " updated successfully! " + (System.currentTimeMillis() - st) + "ms\n");
                     player.dispose();

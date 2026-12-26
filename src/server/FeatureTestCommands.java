@@ -1,5 +1,6 @@
 package server;
 
+import database.PlayerAuraPrefsDAO;
 import database.RewardInboxDAO;
 import item.Item;
 import java.util.List;
@@ -383,15 +384,51 @@ public final class FeatureTestCommands {
                     + "- aura <285..294> <0=sau|1=trước|2=vòng>\n"
                     + "- aura <305..314> (test vòng trận pháp)\n"
                     + "- aura mix <vòng 305..314> <sau 285..294> <trước 295..304>\n"
+                    + "- aura pet on|off | aura combat on|off | aura save\n"
                     + "- aura auto | aura off");
             return;
         }
         String sub = parts[1];
+        if ("save".equalsIgnoreCase(sub)) {
+            player.auraPrefsDirty = true;
+            PlayerAuraPrefsDAO.saveNow(player);
+            Service.gI().sendThongBao(player, "Đã lưu cấu hình hào quang vào DB!");
+            return;
+        }
+        if ("pet".equalsIgnoreCase(sub)) {
+            if (parts.length < 3 || (!"on".equalsIgnoreCase(parts[2]) && !"off".equalsIgnoreCase(parts[2]))) {
+                Service.gI().sendThongBao(player, "Dùng: aura pet on|off");
+                return;
+            }
+            boolean enable = "on".equalsIgnoreCase(parts[2]);
+            player.petAuraSync = enable;
+            player.auraPrefsDirty = true;
+            PlayerAuraPrefsDAO.saveNow(player);
+            Service.gI().syncPetAura(player, true);
+            Service.gI().sendThongBao(player, "Đã " + (enable ? "BẬT" : "TẮT") + " đồng bộ hào quang Đệ Tử và lưu DB.");
+            return;
+        }
+        if ("combat".equalsIgnoreCase(sub)) {
+            if (parts.length < 3 || (!"on".equalsIgnoreCase(parts[2]) && !"off".equalsIgnoreCase(parts[2]))) {
+                Service.gI().sendThongBao(player, "Dùng: aura combat on|off");
+                return;
+            }
+            boolean enable = "on".equalsIgnoreCase(parts[2]);
+            player.dynamicCombatAura = enable;
+            player.auraPrefsDirty = true;
+            PlayerAuraPrefsDAO.saveNow(player);
+            Service.gI().checkDynamicCombatAura(player);
+            Service.gI().sendThongBao(player, "Đã " + (enable ? "BẬT" : "TẮT") + " Huyết Chiến (<30% HP -> #293) và lưu DB.");
+            return;
+        }
         if ("off".equalsIgnoreCase(sub) || "tat".equalsIgnoreCase(sub)) {
             player.hideEquipAura = true;
+            player.combatSurgeActive = false;
             player.customAuraOverrideId = -1;
             player.customRingOverrideId = -1;
             player.customFrontOverrideId = -1;
+            player.auraPrefsDirty = true;
+            PlayerAuraPrefsDAO.saveNow(player);
             Service.gI().removeActiveCustomAura(player);
             Service.gI().removeEffAllPlayer(player);
             Service.gI().sendThongBao(player, "Đã tắt hào quang trên nhân vật.");
@@ -402,11 +439,13 @@ public final class FeatureTestCommands {
             player.customRingOverrideId = -1;
             player.customFrontOverrideId = -1;
             player.hideEquipAura = false;
+            player.auraPrefsDirty = true;
+            PlayerAuraPrefsDAO.saveNow(player);
             Service.gI().refreshEquipmentAura(player, true);
             if (player.activeEquipAuraId > 0) {
-                Service.gI().sendThongBao(player, "Đã bật lại hào quang tự động theo trang bị (#" + player.activeEquipAuraId + ").");
+                Service.gI().sendThongBao(player, "Đã bật lại hào quang tự động theo trang bị / Top (#" + player.activeEquipAuraId + ").");
             } else {
-                Service.gI().sendThongBao(player, "Đã chuyển về chế độ hào quang tự động (hiện chưa đủ điều kiện trang bị).");
+                Service.gI().sendThongBao(player, "Đã chuyển về chế độ hào quang tự động (hiện chưa đủ điều kiện trang bị / Top 1–3).");
             }
             return;
         }
@@ -434,6 +473,8 @@ public final class FeatureTestCommands {
             player.customAuraOverrideId = backId;
             player.customFrontOverrideId = frontId;
             player.hideEquipAura = false;
+            player.auraPrefsDirty = true;
+            PlayerAuraPrefsDAO.saveNow(player);
             Service.gI().refreshEquipmentAura(player, true);
             Service.gI().sendThongBao(player,
                     "Đã phối hào quang 3 lớp: vòng #" + ringId + " + sau #" + backId + " + trước #" + frontId
@@ -478,6 +519,8 @@ public final class FeatureTestCommands {
             player.customRingOverrideId = -1;
             player.customFrontOverrideId = -1;
             player.hideEquipAura = false;
+            player.auraPrefsDirty = true;
+            PlayerAuraPrefsDAO.saveNow(player);
             Service.gI().refreshEquipmentAura(player, true);
             Service.gI().sendThongBao(player,
                     "Đã bật hào quang 3 lớp #" + effId

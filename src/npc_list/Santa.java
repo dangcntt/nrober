@@ -1,6 +1,7 @@
 package npc_list;
 
 import consts.ConstNpc;
+import database.PlayerAuraPrefsDAO;
 import item.Item;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -95,8 +96,11 @@ public class Santa extends Npc {
     }
 
     private String describeCurrentAura(Player player) {
+        String extras = "\nAura Đệ Tử: " + (player.petAuraSync ? "BẬT" : "TẮT")
+                + " | Huyết Chiến <30%: " + (player.dynamicCombatAura ? "BẬT" : "TẮT")
+                + (player.combatSurgeActive ? " (ĐANG BÙNG NỔ #293!)" : "");
         if (player.hideEquipAura) {
-            return "Đang ẩn hào quang";
+            return "Đang ẩn hào quang" + extras;
         }
         int activeBack = player.customAuraOverrideId > 0 ? player.customAuraOverrideId : player.activeEquipAuraId;
         if (activeBack >= 285 && activeBack <= 294) {
@@ -104,23 +108,26 @@ public class Santa extends Npc {
             int frontId = player.customFrontOverrideId > 0 ? player.customFrontOverrideId : (activeBack + 10);
             String mode = player.customAuraOverrideId > 0 ? "Tùy chọn" : "Tự động";
             return mode + ": " + getAuraName(activeBack)
-                    + " (Vòng #" + ringId + " | Sau #" + activeBack + " | Trước #" + frontId + ")";
+                    + " (Vòng #" + ringId + " | Sau #" + activeBack + " | Trước #" + frontId + ")"
+                    + extras;
         }
         if (activeBack > 0) {
-            return "Đang bật hiệu ứng #" + activeBack;
+            return "Đang bật hiệu ứng #" + activeBack + extras;
         }
-        return "Tự động theo Cải Trang / Full Set (chưa kích hoạt)";
+        return "Tự động theo Cải Trang / Full Set / Top 1–3 (chưa kích hoạt)" + extras;
     }
 
     private void openAuraMainMenu(Player player) {
         createOtherMenu(player, MENU_AURA_MAIN,
-                "Tủ Hào Quang 3 Lớp (miễn phí, giữ khi đổi map)\n"
+                "Tủ Hào Quang 3 Lớp (miễn phí, tự lưu DB & giữ khi đổi map)\n"
                 + describeCurrentAura(player),
                 "Chọn Bộ\n1–5",
                 "Chọn Bộ\n6–10",
                 "Phối Lớp\nVòng/Sau/Trước",
                 "Tự động\n(Trang bị)",
                 "Ẩn\nHào Quang",
+                "Aura Đệ Tử:\n" + (player.petAuraSync ? "BẬT" : "TẮT"),
+                "Huyết Chiến <30%:\n" + (player.dynamicCombatAura ? "BẬT" : "TẮT"),
                 "Đóng");
     }
 
@@ -192,6 +199,8 @@ public class Santa extends Npc {
         player.customAuraOverrideId = backId;
         player.customRingOverrideId = -1;
         player.customFrontOverrideId = -1;
+        player.auraPrefsDirty = true;
+        PlayerAuraPrefsDAO.saveNow(player);
         Service.gI().refreshEquipmentAura(player, true);
         Service.gI().sendThongBao(player,
                 "Đã kích hoạt " + getAuraName(backId)
@@ -215,18 +224,22 @@ public class Santa extends Npc {
             return;
         }
         player.hideEquipAura = false;
+        player.auraPrefsDirty = true;
         if (layerType == 2) {
             ensureBackAuraForMix(player);
             player.customRingOverrideId = effId;
+            PlayerAuraPrefsDAO.saveNow(player);
             Service.gI().refreshEquipmentAura(player, true);
             Service.gI().sendThongBao(player, "Đã đổi Vòng Trận Pháp -> #" + effId + " (" + AURA_SHORT_NAMES[effId - 305] + ")!");
         } else if (layerType == 1) {
             ensureBackAuraForMix(player);
             player.customFrontOverrideId = effId;
+            PlayerAuraPrefsDAO.saveNow(player);
             Service.gI().refreshEquipmentAura(player, true);
             Service.gI().sendThongBao(player, "Đã đổi Tia Sét Trước Mặt -> #" + effId + " (" + AURA_SHORT_NAMES[effId - 295] + ")!");
         } else {
             player.customAuraOverrideId = effId;
+            PlayerAuraPrefsDAO.saveNow(player);
             Service.gI().refreshEquipmentAura(player, true);
             Service.gI().sendThongBao(player, "Đã đổi Lửa Sau Lưng -> #" + effId + " (" + AURA_SHORT_NAMES[effId - 285] + ")!");
         }
@@ -335,24 +348,47 @@ public class Santa extends Npc {
                         player.customRingOverrideId = -1;
                         player.customFrontOverrideId = -1;
                         player.hideEquipAura = false;
+                        player.auraPrefsDirty = true;
+                        PlayerAuraPrefsDAO.saveNow(player);
                         Service.gI().refreshEquipmentAura(player, true);
                         if (player.activeEquipAuraId > 0) {
                             Service.gI().sendThongBao(player,
-                                    "Đã bật tự động theo trang bị: " + getAuraName(player.activeEquipAuraId) + "!");
+                                    "Đã bật tự động theo trang bị / Top: " + getAuraName(player.activeEquipAuraId) + "!");
                         } else {
                             Service.gI().sendThongBao(player,
-                                    "Đã bật chế độ tự động (mặc Cải Trang VIP / Full Set 5/5 để kích hoạt).");
+                                    "Đã bật chế độ tự động (mặc Cải Trang VIP / Full Set 5/5 / Top 1–3 để kích hoạt).");
                         }
                         break;
                     case 4:
                         player.hideEquipAura = true;
+                        player.combatSurgeActive = false;
                         player.customAuraOverrideId = -1;
                         player.customRingOverrideId = -1;
                         player.customFrontOverrideId = -1;
+                        player.auraPrefsDirty = true;
+                        PlayerAuraPrefsDAO.saveNow(player);
                         if (player.zone != null) {
                             Service.gI().removeActiveCustomAura(player);
                         }
                         Service.gI().sendThongBao(player, "Đã ẩn hào quang.");
+                        break;
+                    case 5:
+                        player.petAuraSync = !player.petAuraSync;
+                        player.auraPrefsDirty = true;
+                        PlayerAuraPrefsDAO.saveNow(player);
+                        Service.gI().syncPetAura(player, true);
+                        Service.gI().sendThongBao(player,
+                                "Đã " + (player.petAuraSync ? "BẬT" : "TẮT") + " đồng bộ hào quang Đệ Tử!");
+                        openAuraMainMenu(player);
+                        break;
+                    case 6:
+                        player.dynamicCombatAura = !player.dynamicCombatAura;
+                        player.auraPrefsDirty = true;
+                        PlayerAuraPrefsDAO.saveNow(player);
+                        Service.gI().checkDynamicCombatAura(player);
+                        Service.gI().sendThongBao(player,
+                                "Đã " + (player.dynamicCombatAura ? "BẬT" : "TẮT") + " Huyết Chiến (<30% HP -> #293)!");
+                        openAuraMainMenu(player);
                         break;
                     default:
                         break;
@@ -383,6 +419,8 @@ public class Santa extends Npc {
                         player.customRingOverrideId = -1;
                         player.customFrontOverrideId = -1;
                         player.hideEquipAura = false;
+                        player.auraPrefsDirty = true;
+                        PlayerAuraPrefsDAO.saveNow(player);
                         Service.gI().refreshEquipmentAura(player, true);
                         Service.gI().sendThongBao(player, "Đã đồng bộ Vòng Trận Pháp & Tia Sét theo Lửa Sau Lưng!");
                         openAuraMixHubMenu(player);

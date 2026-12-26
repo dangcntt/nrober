@@ -368,6 +368,12 @@ public class Player implements Runnable {
     public boolean hideEquipAura = false;
     public int activeRingEffId = -1;
     public int activeFrontEffId = -1;
+    public boolean dynamicCombatAura = false;
+    public boolean petAuraSync = false;
+    public boolean combatSurgeActive = false;
+    public boolean auraPrefsDirty = false;
+    public int activePetAuraId = -1;
+    public long lastCombatAuraCheckMs = 0L;
     public List<BadgesTask> dataTaskBadges = new ArrayList<>();
     public long lastTimeChangeBadges;
     public int autoTrainState = 0;
@@ -583,6 +589,13 @@ public class Player implements Runnable {
                         autoSendBadges();
                         BadgesTaskService.updateDoneTask(this);
                         sendTextTimeDaiLyGift();
+                        if (!this.isBot && !this.isPet && (this.dynamicCombatAura || this.petAuraSync || this.combatSurgeActive || this.activePetAuraId > 0)) {
+                            long nowAuraMs = System.currentTimeMillis();
+                            if (nowAuraMs - this.lastCombatAuraCheckMs >= 1500L) {
+                                this.lastCombatAuraCheckMs = nowAuraMs;
+                                Service.gI().checkDynamicCombatAura(this);
+                            }
+                        }
                     }
                     if (this.isPl() && this.effectSkill != null && this.effectSkill.isMabuHold) {
                         this.nPoint.subHP(this.nPoint.hpMax / 100);

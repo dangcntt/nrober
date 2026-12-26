@@ -1,6 +1,7 @@
 package server;
 
 import services.PlayerService;
+import services.PlayerQoLService;
 import boss.Boss_Manager.BrolyManager;
 import consts.ConstNpc;
 import managers.GiftCodeManager;
@@ -283,22 +284,36 @@ public class Command {
             return true;
         }
 
+        if (PlayerQoLService.gI().handleChat(player, text)) {
+            return true;
+        }
+
         if (text.startsWith("ten con la ")) {
             PetService.gI().changeNamePet(player, text.replace("ten con la ", ""));
         }
 
         if (player.pet != null) {
             switch (text) {
-                case "di theo", "follow" ->
+                case "di theo", "follow" -> {
                     player.pet.changeStatus(Pet.FOLLOW);
-                case "bao ve", "protect" ->
+                    return true;
+                }
+                case "bao ve", "protect" -> {
                     player.pet.changeStatus(Pet.PROTECT);
-                case "tan cong", "attack" ->
+                    return true;
+                }
+                case "tan cong", "attack" -> {
                     player.pet.changeStatus(Pet.ATTACK);
-                case "ve nha", "go home" ->
+                    return true;
+                }
+                case "ve nha", "go home" -> {
                     player.pet.changeStatus(Pet.GOHOME);
-                case "bien hinh" ->
+                    return true;
+                }
+                case "bien hinh" -> {
                     player.pet.transform();
+                    return true;
+                }
                 case "sach tuyet ky" -> {
                     int typePet = player.pet.typePet;
                     if (typePet == 2 || typePet == 3 || typePet == 4 || typePet == 5) {

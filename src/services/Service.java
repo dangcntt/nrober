@@ -14,8 +14,15 @@ import boss.luyen_tap_tu_dong.TrainingBoss;
 import consts.ConstAchievement;
 import database.beardev;
 import java.io.IOException;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import item.Item;
 import map.ItemMap;
 import mob.Mob;
@@ -2074,8 +2081,61 @@ public class Service {
         }
     }
 
+    private static final long TOP_ROYAL_CACHE_TTL_MS = 60_000L;
+    private static volatile long lastTopRoyalRefreshMs = 0L;
+    private static final AtomicBoolean topRoyalRefreshing = new AtomicBoolean(false);
+    private static volatile Map<Long, Integer> topRoyalRankCache = Collections.emptyMap();
+
+    private void refreshTopRoyalCacheIfNeeded() {
+        long now = System.currentTimeMillis();
+        if (now - lastTopRoyalRefreshMs < TOP_ROYAL_CACHE_TTL_MS) {
+            return;
+        }
+        if (!topRoyalRefreshing.compareAndSet(false, true)) {
+            return;
+        }
+        lastTopRoyalRefreshMs = now;
+        Thread t = new Thread(() -> {
+            Map<Long, Integer> next = new HashMap<>();
+            try (Connection con = LocalManager.getConnection();
+                 PreparedStatement ps = con.prepareStatement(
+                         "SELECT player_id, rank FROM super_rank WHERE rank BETWEEN 1 AND 3 ORDER BY rank ASC LIMIT 3");
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    long pid = rs.getLong("player_id");
+                    int rank = rs.getInt("rank");
+                    if (pid > 0 && rank >= 1 && rank <= 3) {
+                        next.put(pid, rank);
+                    }
+                }
+                topRoyalRankCache = next;
+            } catch (Exception e) {
+                // Giữ cache cũ nếu DB bận hoặc chưa có bảng super_rank
+            } finally {
+                topRoyalRefreshing.set(false);
+            }
+        }, "Aura-TopRoyal-Refresh");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private int getTopRoyalRank(Player pl) {
+        if (pl == null || pl.id <= 0) {
+            return -1;
+        }
+        refreshTopRoyalCacheIfNeeded();
+        if (pl.superRank != null && pl.superRank.rank >= 1 && pl.superRank.rank <= 3) {
+            return pl.superRank.rank;
+        }
+        Integer cached = topRoyalRankCache.get(pl.id);
+        return cached != null ? cached : -1;
+    }
+
     private int resolveAuraRingId(Player pl, int backEffId) {
         if (backEffId >= 285 && backEffId <= 294) {
+            if (pl.combatSurgeActive && backEffId == 293) {
+                return 293 + 20;
+            }
             return pl.customRingOverrideId > 0 ? pl.customRingOverrideId : (backEffId + 20);
         }
         return -1;
@@ -2083,9 +2143,91 @@ public class Service {
 
     private int resolveAuraFrontId(Player pl, int backEffId) {
         if (backEffId >= 285 && backEffId <= 294) {
+            if (pl.combatSurgeActive && backEffId == 293) {
+                return 293 + 10;
+            }
             return pl.customFrontOverrideId > 0 ? pl.customFrontOverrideId : (backEffId + 10);
         }
         return -1;
+    }
+
+    public void clearPetAura(Player master) {
+        if (master == null) {
+            return;
+        }
+        Player pet = master.pet;
+        if (pet != null) {
+            removeActiveCustomAura(pet);
+        }
+        master.activePetAuraId = -1;
+    }
+
+    public void syncPetAura(Player master, boolean forceResend) {
+        if (master == null || !master.isPl() || master.isPet) {
+            return;
+        }
+        Player pet = master.pet;
+        if (!master.petAuraSync || pet == null || pet.zone == null
+                || master.zone == null || !pet.zone.equals(master.zone)
+                || master.activeEquipAuraId <= 0) {
+            if (master.activePetAuraId > 0 || (pet != null && pet.activeEquipAuraId > 0)) {
+                clearPetAura(master);
+            }
+            return;
+        }
+        int nextBack = master.activeEquipAuraId;
+        int nextRing = master.activeRingEffId;
+        int nextFront = master.activeFrontEffId;
+        if (!forceResend
+                && master.activePetAuraId == nextBack
+                && pet.activeEquipAuraId == nextBack
+                && pet.activeRingEffId == nextRing
+                && pet.activeFrontEffId == nextFront) {
+            return;
+        }
+        removeActiveCustomAura(pet);
+        pet.activeRingEffId = nextRing;
+        pet.activeEquipAuraId = nextBack;
+        pet.activeFrontEffId = nextFront;
+        master.activePetAuraId = nextBack;
+        if (nextRing > 0) {
+            sendEffAllPlayer(pet, nextRing, 0, -1, 1);
+        }
+        sendEffAllPlayer(pet, nextBack, 0, -1, 1);
+        if (nextFront > 0) {
+            sendEffAllPlayer(pet, nextFront, 1, -1, 1);
+        }
+    }
+
+    public void checkDynamicCombatAura(Player pl) {
+        if (pl == null || !pl.isPl() || pl.isPet || pl.isBot) {
+            return;
+        }
+        if (pl.zone == null) {
+            return;
+        }
+        boolean surgeChanged = false;
+        if (!pl.dynamicCombatAura || pl.hideEquipAura || pl.nPoint == null || pl.nPoint.hpMax <= 0 || pl.nPoint.hp <= 0) {
+            if (pl.combatSurgeActive) {
+                pl.combatSurgeActive = false;
+                surgeChanged = true;
+            }
+        } else {
+            double ratio = (double) pl.nPoint.hp / (double) pl.nPoint.hpMax;
+            if (!pl.combatSurgeActive && ratio < 0.30) {
+                pl.combatSurgeActive = true;
+                surgeChanged = true;
+                sendThongBao(pl, "Huyết Chiến bùng nổ! Hào quang chuyển sang Huyết Ma Chiến Thần (#293)!");
+            } else if (pl.combatSurgeActive && ratio >= 0.35) {
+                pl.combatSurgeActive = false;
+                surgeChanged = true;
+            }
+        }
+        if (surgeChanged) {
+            refreshEquipmentAura(pl, true);
+        } else if (pl.petAuraSync || pl.activePetAuraId > 0) {
+            syncPetAura(pl, false);
+        }
     }
 
     public void removeActiveCustomAura(Player pl) {
@@ -2109,6 +2251,23 @@ public class Service {
         pl.activeRingEffId = -1;
         pl.activeEquipAuraId = -1;
         pl.activeFrontEffId = -1;
+        if (pl.isPl() && !pl.isPet && (pl.activePetAuraId > 0 || (pl.pet != null && pl.pet.activeEquipAuraId > 0))) {
+            clearPetAura(pl);
+        }
+    }
+
+    private void sendCustomAuraToLayers(Player target, Player plReceive, int ringId, int backEffId, int frontId) {
+        if (target == null || plReceive == null || backEffId <= 0) {
+            return;
+        }
+        // Exact Z-order: Ground Ring (0) -> Back Flame (0) -> Front Lightning (1)
+        if (ringId > 0) {
+            sendEffPlayer(target, plReceive, ringId, 0, -1, 1);
+        }
+        sendEffPlayer(target, plReceive, backEffId, 0, -1, 1);
+        if (frontId > 0) {
+            sendEffPlayer(target, plReceive, frontId, 1, -1, 1);
+        }
     }
 
     public void sendCustomAuraToAll(Player pl, int backEffId) {
@@ -2136,14 +2295,7 @@ public class Service {
         }
         int ringId = resolveAuraRingId(pl, backEffId);
         int frontId = resolveAuraFrontId(pl, backEffId);
-        // Exact Z-order: Ground Ring (0) -> Back Flame (0) -> Front Lightning (1)
-        if (ringId > 0) {
-            sendEffPlayer(pl, plReceive, ringId, 0, -1, 1);
-        }
-        sendEffPlayer(pl, plReceive, backEffId, 0, -1, 1);
-        if (frontId > 0) {
-            sendEffPlayer(pl, plReceive, frontId, 1, -1, 1);
-        }
+        sendCustomAuraToLayers(pl, plReceive, ringId, backEffId, frontId);
     }
 
     public int resolveEquipmentAuraId(Player pl) {
@@ -2152,6 +2304,9 @@ public class Service {
         }
         if (pl.hideEquipAura) {
             return -1;
+        }
+        if (pl.combatSurgeActive) {
+            return 293;
         }
         if (pl.customAuraOverrideId > 0) {
             return pl.customAuraOverrideId;
@@ -2206,44 +2361,54 @@ public class Service {
             }
         }
         // 2. Full Set Kích Hoạt / Trang Bị 5/5
-        if (pl.setClothes == null) {
-            return -1;
+        if (pl.setClothes != null) {
+            if (pl.setClothes.thanHuyDiet >= 5) {
+                return 286; // Set Thần Hủy Diệt -> Bản Năng Hủy Diệt
+            }
+            if (pl.setClothes.isFullPlus10) {
+                return 294; // Full Set +10 -> Tinh Tú Vũ Trụ
+            }
+            if (pl.setClothes.checkSetThienSu()) {
+                return 292; // Full Set Thiên Sứ -> Thiên Sứ Thánh Quang
+            }
+            if (pl.setClothes.checkSetDes()) {
+                return 290; // Full Set Hủy Diệt -> Lôi Thần Hắc Ám
+            }
+            if (pl.setClothes.thanVuTruKaio >= 5) {
+                return 285; // Set SKH Thần Vũ Trụ Kaio -> Bản Năng Vô Cực
+            }
+            if (pl.setClothes.godClothes || pl.setClothes.checkSetGod()) {
+                return 289; // Full Set Thần Linh -> Phượng Hoàng Lửa
+            }
+            if (pl.setClothes.songoku >= 5
+                    || pl.setClothes.kaioken >= 5
+                    || pl.setClothes.kirin >= 5
+                    || pl.setClothes.thienXinHang >= 5) {
+                return 287; // Set SKH Trái Đất -> Siêu Xayda Thần Long
+            }
+            if (pl.setClothes.ocTieu >= 5
+                    || pl.setClothes.pikkoroDaimao >= 5
+                    || pl.setClothes.picolo >= 5
+                    || pl.setClothes.nail >= 5) {
+                return 291; // Set SKH Namếc -> Long Hồn Ngọc Lục Bảo
+            }
+            if (pl.setClothes.cadic >= 5 || pl.setClothes.cadicM >= 5) {
+                return 288; // Set SKH Cadic / CadicM -> Thần Kiếm Băng Giá
+            }
+            if (pl.setClothes.kakarot >= 5 || pl.setClothes.nappa >= 5) {
+                return 293; // Set SKH Kakarot / Nappa -> Huyết Ma Chiến Thần
+            }
         }
-        if (pl.setClothes.thanHuyDiet >= 5) {
-            return 286; // Set Thần Hủy Diệt -> Bản Năng Hủy Diệt
+        // 3. Fallback Hoàng Gia cho Top 1–3 Siêu Hạng
+        int topRank = getTopRoyalRank(pl);
+        if (topRank == 1) {
+            return 294; // Top 1 -> Tinh Tú Vũ Trụ
         }
-        if (pl.setClothes.isFullPlus10) {
-            return 294; // Full Set +10 -> Tinh Tú Vũ Trụ
+        if (topRank == 2) {
+            return 285; // Top 2 -> Bản Năng Vô Cực
         }
-        if (pl.setClothes.checkSetThienSu()) {
-            return 292; // Full Set Thiên Sứ -> Thiên Sứ Thánh Quang
-        }
-        if (pl.setClothes.checkSetDes()) {
-            return 290; // Full Set Hủy Diệt -> Lôi Thần Hắc Ám
-        }
-        if (pl.setClothes.thanVuTruKaio >= 5) {
-            return 285; // Set SKH Thần Vũ Trụ Kaio -> Bản Năng Vô Cực
-        }
-        if (pl.setClothes.godClothes || pl.setClothes.checkSetGod()) {
-            return 289; // Full Set Thần Linh -> Phượng Hoàng Lửa
-        }
-        if (pl.setClothes.songoku >= 5
-                || pl.setClothes.kaioken >= 5
-                || pl.setClothes.kirin >= 5
-                || pl.setClothes.thienXinHang >= 5) {
-            return 287; // Set SKH Trái Đất -> Siêu Xayda Thần Long
-        }
-        if (pl.setClothes.ocTieu >= 5
-                || pl.setClothes.pikkoroDaimao >= 5
-                || pl.setClothes.picolo >= 5
-                || pl.setClothes.nail >= 5) {
-            return 291; // Set SKH Namếc -> Long Hồn Ngọc Lục Bảo
-        }
-        if (pl.setClothes.cadic >= 5 || pl.setClothes.cadicM >= 5) {
-            return 288; // Set SKH Cadic / CadicM -> Thần Kiếm Băng Giá
-        }
-        if (pl.setClothes.kakarot >= 5 || pl.setClothes.nappa >= 5) {
-            return 293; // Set SKH Kakarot / Nappa -> Huyết Ma Chiến Thần
+        if (topRank == 3) {
+            return 287; // Top 3 -> SSJ Vàng / Thần Long
         }
         return -1;
     }
@@ -2259,11 +2424,13 @@ public class Service {
                 && nextAura == pl.activeEquipAuraId
                 && nextRing == pl.activeRingEffId
                 && nextFront == pl.activeFrontEffId) {
+            syncPetAura(pl, false);
             return;
         }
         removeActiveCustomAura(pl);
         if (nextAura > 0) {
             sendCustomAuraToAll(pl, nextAura);
+            syncPetAura(pl, true);
         }
     }
 
@@ -2287,6 +2454,11 @@ public class Service {
                 }
                 if (plM.activeEquipAuraId > 0) {
                     sendCustomAuraTo(plM, pl, plM.activeEquipAuraId);
+                }
+                if (plM.petAuraSync && plM.pet != null && plM.pet.zone != null
+                        && plM.pet.zone.equals(pl.zone) && plM.activePetAuraId > 0) {
+                    sendCustomAuraToLayers(plM.pet, pl,
+                            plM.pet.activeRingEffId, plM.pet.activeEquipAuraId, plM.pet.activeFrontEffId);
                 }
             }
         } catch (Exception e) {
