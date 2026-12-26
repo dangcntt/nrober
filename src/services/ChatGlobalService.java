@@ -21,10 +21,11 @@ public class ChatGlobalService implements Runnable {
     private static final int COUNT_WAIT = 100;
     private static final int CHAT_GLOBAL_COST_GEM = 5;
     private static final int CHAT_GLOBAL_COOLDOWN_SEC = 30;
-    private static ChatGlobalService i;
+    private static volatile ChatGlobalService i;
 
     private final ConcurrentLinkedQueue<ChatGlobal> listChatting;
     private final ConcurrentLinkedQueue<ChatGlobal> waitingChat;
+    private int pendingChats;
 
     private ChatGlobalService() {
         this.listChatting = new ConcurrentLinkedQueue<>();
@@ -37,10 +38,17 @@ public class ChatGlobalService implements Runnable {
     }
 
     public static ChatGlobalService gI() {
-        if (i == null) {
-            i = new ChatGlobalService();
+        ChatGlobalService result = i;
+        if (result == null) {
+            synchronized (ChatGlobalService.class) {
+                result = i;
+                if (result == null) {
+                    result = new ChatGlobalService();
+                    i = result;
+                }
+            }
         }
-        return i;
+        return result;
     }
 
     public void chat1(Player player, String text) {
@@ -73,11 +81,8 @@ public class ChatGlobalService implements Runnable {
     }
 
     public void chat(Player player, String text) {
-        if (player == null || text == null || player.idMark == null || player.inventory == null || player.nPoint == null) {
-            return;
-        }
-        if (waitingChat.size() >= COUNT_WAIT) {
-            Service.gI().sendThongBao(player, "Kênh thế giới hiện đang quá tải, không thể chat lúc này");
+        if (player == null || text == null || text.trim().isEmpty()
+                || player.idMark == null || player.inventory == null || player.nPoint == null) {
             return;
         }
         String truncated = text.length() > 100 ? text.substring(0, 100) : text;
@@ -86,25 +91,74 @@ public class ChatGlobalService implements Runnable {
                 return;
             }
         }
-        if (!player.isAdmin() && !Util.canDoWithTime(player.idMark.getLastTimeChatGlobal(), CHAT_GLOBAL_COOLDOWN_SEC * 1000L)) {
-            Service.gI().sendThongBao(player, "Không thể chat thế giới lúc này, vui lòng đợi "
-                    + TimeUtil.getTimeLeft(player.idMark.getLastTimeChatGlobal(), CHAT_GLOBAL_COOLDOWN_SEC));
-            return;
-        }
         if (!player.isAdmin() && player.nPoint.power <= 1500000) {
             Service.gI().sendThongBao(player, "Sức mạnh phải ít nhất 1tr5 sức mạnh mới có thể chat thế giới");
             return;
         }
-        synchronized (player.inventory) {
-            if (player.inventory.gem < CHAT_GLOBAL_COST_GEM) {
+        long previousLastTime = 0L;
+        boolean reserved = false;
+        boolean queueFull = false;
+        long cooldownBaseTime = 0L;
+        synchronized (this.waitingChat) {
+            if (waitingChat.size() + pendingChats >= COUNT_WAIT) {
+                queueFull = true;
+            } else if (!player.isAdmin()
+                    && !Util.canDoWithTime(player.idMark.getLastTimeChatGlobal(), CHAT_GLOBAL_COOLDOWN_SEC * 1000L)) {
+                cooldownBaseTime = player.idMark.getLastTimeChatGlobal();
+            } else {
+                previousLastTime = player.idMark.getLastTimeChatGlobal();
+                player.idMark.setLastTimeChatGlobal(System.currentTimeMillis());
+                pendingChats++;
+                reserved = true;
+            }
+        }
+        if (queueFull) {
+            Service.gI().sendThongBao(player, "Kênh thế giới hiện đang quá tải, không thể chat lúc này");
+            return;
+        }
+        if (!reserved) {
+            Service.gI().sendThongBao(player, "Không thể chat thế giới lúc này, vui lòng đợi "
+                    + TimeUtil.getTimeLeft(cooldownBaseTime, CHAT_GLOBAL_COOLDOWN_SEC));
+            return;
+        }
+        boolean charged = false;
+        boolean enqueued = false;
+        try {
+            ChatGlobal entry = new ChatGlobal(player, truncated);
+            synchronized (player.inventory) {
+                if (player.inventory.gem >= CHAT_GLOBAL_COST_GEM) {
+                    player.inventory.subGem(CHAT_GLOBAL_COST_GEM);
+                    charged = true;
+                }
+            }
+            if (!charged) {
                 Service.gI().sendThongBao(player, "Không đủ ngọc chat thế giới");
                 return;
             }
-            player.inventory.subGem(CHAT_GLOBAL_COST_GEM);
+            synchronized (this.waitingChat) {
+                waitingChat.add(entry);
+                pendingChats--;
+                enqueued = true;
+            }
+            Service.gI().sendMoney(player);
+        } finally {
+            if (!enqueued) {
+                if (charged) {
+                    synchronized (player.inventory) {
+                        player.inventory.gem = (int) Math.min(Integer.MAX_VALUE,
+                                (long) player.inventory.gem + CHAT_GLOBAL_COST_GEM);
+                    }
+                    try {
+                        Service.gI().sendMoney(player);
+                    } catch (Exception ignored) {
+                    }
+                }
+                synchronized (this.waitingChat) {
+                    pendingChats--;
+                    player.idMark.setLastTimeChatGlobal(previousLastTime);
+                }
+            }
         }
-        Service.gI().sendMoney(player);
-        player.idMark.setLastTimeChatGlobal(System.currentTimeMillis());
-        waitingChat.add(new ChatGlobal(player, truncated));
     }
 
     @Override

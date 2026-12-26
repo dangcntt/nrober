@@ -116,8 +116,13 @@ public class TransactionService implements Runnable {
                                     if (kickIfLoggedOut(pl, plMap)) {
                                         break;
                                     }
-                                    trade = new Trade(pl, plMap);
-                                    trade.openTabTrade();
+                                    trade = new Trade(pl, plMap, false);
+                                    if (trade.register()) {
+                                        trade.openTabTrade();
+                                    } else {
+                                        trade = null;
+                                        Service.gI().sendThongBao(pl, "Không thể thực hiện");
+                                    }
                                 }
                             }
 
@@ -218,7 +223,7 @@ public class TransactionService implements Runnable {
      * Mời giao dịch
      */
     private void sendInviteTrade(Player plInvite, Player plReceive) {
-        if(plReceive.isBot){
+        if(plReceive.isBot && plReceive instanceof Bot && ((Bot) plReceive).shop != null){
               ((Bot) plReceive).shop.activeTraDe(plInvite);
         }
         Message msg = null;

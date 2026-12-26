@@ -56,8 +56,13 @@ public class Trade {
 
     private long lastTimeStart;
     private boolean start;
+    private volatile boolean registered;
 
     public Trade(Player pl1, Player pl2) {
+        this(pl1, pl2, true);
+    }
+
+    Trade(Player pl1, Player pl2, boolean register) {
         this.player1 = pl1;
         this.player2 = pl2;
         if (pl1 != null && pl2 != null && pl1.inventory != null && pl2.inventory != null) {
@@ -81,11 +86,35 @@ public class Trade {
         }
         this.itemsTrade1 = new ArrayList<>();
         this.itemsTrade2 = new ArrayList<>();
-        TransactionService.PLAYER_TRADE.put(pl1, this);
-        TransactionService.PLAYER_TRADE.put(pl2, this);
+        if (register) {
+            register();
+        }
+    }
+
+    boolean register() {
+        if (this.player1 == null || this.player2 == null) {
+            return false;
+        }
+        synchronized (TransactionService.PLAYER_TRADE) {
+            if (TransactionService.PLAYER_TRADE.containsKey(this.player1)
+                    || TransactionService.PLAYER_TRADE.containsKey(this.player2)) {
+                return false;
+            }
+            TransactionService.PLAYER_TRADE.put(this.player1, this);
+            TransactionService.PLAYER_TRADE.put(this.player2, this);
+            this.registered = true;
+            return true;
+        }
+    }
+
+    public boolean isRegistered() {
+        return this.registered;
     }
 
     public void openTabTrade() {
+        if (!this.registered || this.player1 == null || this.player2 == null) {
+            return;
+        }
         player1.idMark.setAcpTrade(true);
         player2.idMark.setAcpTrade(true);
         this.lastTimeStart = System.currentTimeMillis();
@@ -348,17 +377,21 @@ public class Trade {
 
     public synchronized void dispose() {
         this.finished = true;
-        if (player1 != null) {
-            if (player1.idMark != null) {
-                player1.idMark.setPlayerTradeId(-1);
-            }
-            TransactionService.PLAYER_TRADE.remove(player1);
+        Player p1 = this.player1;
+        Player p2 = this.player2;
+        if (p1 != null && p1.idMark != null) {
+            p1.idMark.setPlayerTradeId(-1);
         }
-        if (player2 != null) {
-            if (player2.idMark != null) {
-                player2.idMark.setPlayerTradeId(-1);
+        if (p2 != null && p2.idMark != null) {
+            p2.idMark.setPlayerTradeId(-1);
+        }
+        synchronized (TransactionService.PLAYER_TRADE) {
+            if (p1 != null) {
+                TransactionService.PLAYER_TRADE.remove(p1, this);
             }
-            TransactionService.PLAYER_TRADE.remove(player2);
+            if (p2 != null) {
+                TransactionService.PLAYER_TRADE.remove(p2, this);
+            }
         }
         this.player1 = null;
         this.player2 = null;
@@ -370,73 +403,84 @@ public class Trade {
         this.itemsTrade2 = null;
     }
 
-    public synchronized void lockTran(Player pl) {
-        if (this.finished || this.player1 == null || this.player2 == null) {
-            return;
-        }
-        if (pl.equals(this.player1)) {
-            this.locked1 = true;
-        } else if (pl.equals(this.player2)) {
-            this.locked2 = true;
-        } else {
-            return;
-        }
-        Message msg = null;
-        try {
-            msg = new Message(-86);
-            msg.writer().writeByte(6);
-            if (pl.equals(player1)) {
-                boolean legacyRecipient = player2.getSession() != null && player2.getSession().version < 222;
-                List<Item> validItems = collectValidItems(itemsTrade1);
-                msg.writer().writeInt(goldTrade1);
-                msg.writer().writeByte(validItems.size());
-                for (Item item : validItems) {
-                    msg.writer().writeShort(item.template.id);
-                    if (legacyRecipient) {
-                        msg.writer().writeByte(item.quantity > Byte.MAX_VALUE ? Byte.MAX_VALUE : item.quantity);
-                    } else {
-                        msg.writer().writeInt(item.quantity);
-                    }
-                    List<Item.ItemOption> validOpts = collectValidOptions(item.itemOptions);
-                    msg.writer().writeByte(validOpts.size());
-                    for (Item.ItemOption io : validOpts) {
-                        msg.writer().writeByte(io.optionTemplate.id);
-                        msg.writer().writeShort(io.param);
-                    }
-                }
-                player2.sendMessage(msg);
-            } else {
-                boolean legacyRecipient = player1.getSession() != null && player1.getSession().version < 222;
-                List<Item> validItems = collectValidItems(itemsTrade2);
-                msg.writer().writeInt(goldTrade2);
-                msg.writer().writeByte(validItems.size());
-                for (Item item : validItems) {
-                    msg.writer().writeShort(item.template.id);
-                    if (legacyRecipient) {
-                        msg.writer().writeByte(item.quantity > Byte.MAX_VALUE ? Byte.MAX_VALUE : item.quantity);
-                    } else {
-                        msg.writer().writeInt(item.quantity);
-                    }
-                    List<Item.ItemOption> validOpts = collectValidOptions(item.itemOptions);
-                    msg.writer().writeByte(validOpts.size());
-                    for (Item.ItemOption io : validOpts) {
-                        msg.writer().writeByte(io.optionTemplate.id);
-                        msg.writer().writeShort(io.param);
-                    }
-                }
-                player1.sendMessage(msg);
+    public void lockTran(Player pl) {
+        Bot botToCheck = null;
+        List<Item> botItemsSnapshot = null;
+        synchronized (this) {
+            if (this.finished || pl == null || this.player1 == null || this.player2 == null) {
+                return;
             }
-        } catch (Exception e) {
-            Logger.logException(Trade.class, e);
-        } finally {
-            if (msg != null) {
-                msg.cleanup();
+            if (pl.equals(this.player1)) {
+                this.locked1 = true;
+            } else if (pl.equals(this.player2)) {
+                this.locked2 = true;
+            } else {
+                return;
+            }
+            Message msg = null;
+            try {
+                msg = new Message(-86);
+                msg.writer().writeByte(6);
+                if (pl.equals(player1)) {
+                    boolean legacyRecipient = player2.getSession() != null && player2.getSession().version < 222;
+                    List<Item> validItems = collectValidItems(itemsTrade1);
+                    msg.writer().writeInt(goldTrade1);
+                    msg.writer().writeByte(validItems.size());
+                    for (Item item : validItems) {
+                        msg.writer().writeShort(item.template.id);
+                        if (legacyRecipient) {
+                            msg.writer().writeByte(item.quantity > Byte.MAX_VALUE ? Byte.MAX_VALUE : item.quantity);
+                        } else {
+                            msg.writer().writeInt(item.quantity);
+                        }
+                        List<Item.ItemOption> validOpts = collectValidOptions(item.itemOptions);
+                        msg.writer().writeByte(validOpts.size());
+                        for (Item.ItemOption io : validOpts) {
+                            msg.writer().writeByte(io.optionTemplate.id);
+                            msg.writer().writeShort(io.param);
+                        }
+                    }
+                    player2.sendMessage(msg);
+                } else {
+                    boolean legacyRecipient = player1.getSession() != null && player1.getSession().version < 222;
+                    List<Item> validItems = collectValidItems(itemsTrade2);
+                    msg.writer().writeInt(goldTrade2);
+                    msg.writer().writeByte(validItems.size());
+                    for (Item item : validItems) {
+                        msg.writer().writeShort(item.template.id);
+                        if (legacyRecipient) {
+                            msg.writer().writeByte(item.quantity > Byte.MAX_VALUE ? Byte.MAX_VALUE : item.quantity);
+                        } else {
+                            msg.writer().writeInt(item.quantity);
+                        }
+                        List<Item.ItemOption> validOpts = collectValidOptions(item.itemOptions);
+                        msg.writer().writeByte(validOpts.size());
+                        for (Item.ItemOption io : validOpts) {
+                            msg.writer().writeByte(io.optionTemplate.id);
+                            msg.writer().writeShort(io.param);
+                        }
+                    }
+                    player1.sendMessage(msg);
+                }
+            } catch (Exception e) {
+                Logger.logException(Trade.class, e);
+            } finally {
+                if (msg != null) {
+                    msg.cleanup();
+                }
             }
             Player p1 = this.player1;
             Player p2 = this.player2;
-            if (p2 != null && p2.isBot && p1 != null && pl.equals(p1)) {
-                ((Bot) p2).shop.CheckTraDe(itemsTrade1);
+            if (p2 != null && p2.isBot && p2 instanceof Bot && p1 != null && pl.equals(p1)) {
+                Bot bot = (Bot) p2;
+                if (bot.shop != null) {
+                    botToCheck = bot;
+                    botItemsSnapshot = itemsTrade1 != null ? new ArrayList<>(itemsTrade1) : new ArrayList<>();
+                }
             }
+        }
+        if (botToCheck != null && botToCheck.shop != null) {
+            botToCheck.shop.CheckTraDe(botItemsSnapshot);
         }
     }
 

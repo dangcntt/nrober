@@ -478,6 +478,11 @@ public class EndlessTowerService {
             boolean committed = false;
             int reservedMapId = -1;
             int reservedZoneId = -1;
+            Zone targetZone = null;
+            TowerInstance inst = null;
+            List<Player> chargedFreePlayers = new ArrayList<>();
+            List<Player> chargedTicketPlayers = new ArrayList<>();
+            List<Player> teleportedPlayers = new ArrayList<>();
             try {
                 TowerProgress leaderProg = loadOrCreateProgress(leader.id, weekKey);
                 int maxAllowedStart = 1;
@@ -493,18 +498,9 @@ public class EndlessTowerService {
                 }
 
                 // Tiêu thụ lượt ngày nguyên tử (có hỗ trợ vé 1912 khi hết lượt miễn phí)
-                List<Player> chargedFreePlayers = new ArrayList<>();
-                List<Player> chargedTicketPlayers = new ArrayList<>();
                 for (Player p : validated) {
                     int chargeResult = consumeDailyRunOrTicket(p, weekKey, today);
                     if (chargeResult == 0) {
-                        for (Player prev : chargedFreePlayers) {
-                            refundDailyRun(prev.id, weekKey, today);
-                        }
-                        for (Player prev : chargedTicketPlayers) {
-                            refundDailyRun(prev.id, weekKey, today);
-                            refundTowerTicket(prev);
-                        }
                         Service.gI().sendThongBao(leader, p.name + " đã hết lượt Tháp Vô Tận hôm nay!");
                         return false;
                     }
@@ -516,22 +512,15 @@ public class EndlessTowerService {
                 }
 
                 FloorConfig cfg = buildFloorConfig(startFloor, validated.size(), weekKey);
-                Zone targetZone = allocateTowerZone(cfg.mapId);
+                targetZone = allocateTowerZone(cfg.mapId);
                 if (targetZone == null) {
-                    for (Player p : chargedFreePlayers) {
-                        refundDailyRun(p.id, weekKey, today);
-                    }
-                    for (Player p : chargedTicketPlayers) {
-                        refundDailyRun(p.id, weekKey, today);
-                        refundTowerTicket(p);
-                    }
                     Service.gI().sendThongBao(leader, "Tất cả khu vực Tháp Vô Tận hiện đã đầy, vui lòng thử lại sau!");
                     return false;
                 }
                 reservedMapId = cfg.mapId;
                 reservedZoneId = targetZone.zoneId;
 
-                TowerInstance inst = new TowerInstance(
+                inst = new TowerInstance(
                         leader.id,
                         mode,
                         weekKey,
@@ -547,7 +536,6 @@ public class EndlessTowerService {
                 for (Player p : validated) {
                     activeByPlayer.put(p.id, inst);
                 }
-                committed = true;
 
                 int spawnY = targetZone.map.yPhysicInTop(200, 300);
                 int finalY = spawnY > 0 ? spawnY : 336;
@@ -558,23 +546,74 @@ public class EndlessTowerService {
 
                 prepareTowerZoneMobs(targetZone, cfg);
                 for (Player p : validated) {
+                    teleportedPlayers.add(p);
                     ChangeMapService.gI().changeMapYardrat(p, targetZone, 200, finalY);
                     sendTimerFallback(p, cfg.floor, cfg.timerSeconds);
                     Service.gI().sendThongBao(p, intro);
                 }
                 spawnTowerBossIfNeeded(targetZone, cfg);
                 pushTowerHud(inst);
+                committed = true;
                 return true;
             } finally {
-                if (!committed) {
-                    synchronized (partyReserveLock) {
-                        for (Player p : validated) {
-                            activeByPlayer.remove(p.id, reservation);
+                try {
+                    if (!committed) {
+                        for (Player p : teleportedPlayers) {
+                            if (p == null) {
+                                continue;
+                            }
+                            try {
+                                ItemTimeService.gI().removeTextTime(p, TEXT_TIME_TOWER_ID);
+                            } catch (Exception ignored) {
+                            }
+                            if (targetZone != null && targetZone.map != null
+                                    && p.zone != null && p.zone.map != null
+                                    && p.zone.map.mapId == targetZone.map.mapId
+                                    && p.zone.zoneId == targetZone.zoneId) {
+                                try {
+                                    Map lobbyMap = MapService.gI().getMapById(MAP_LOBBY);
+                                    if (lobbyMap != null && lobbyMap.zones != null && !lobbyMap.zones.isEmpty()) {
+                                        Zone lobbyZone = lobbyMap.zones.get(0);
+                                        int lobbyY = lobbyMap.yPhysicInTop(180, 300);
+                                        ChangeMapService.gI().changeMapYardrat(p, lobbyZone, 180, lobbyY > 0 ? lobbyY : 336);
+                                    } else {
+                                        ChangeMapService.gI().changeMapBySpaceShip(p, p.gender + 21, -1, 250);
+                                    }
+                                } catch (Exception e) {
+                                    try {
+                                        ChangeMapService.gI().changeMapBySpaceShip(p, p.gender + 21, -1, 250);
+                                    } catch (Exception ignored) {
+                                    }
+                                }
+                            }
+                        }
+                        if (targetZone != null) {
+                            try {
+                                targetZone.mobs.clear();
+                            } catch (Exception ignored) {
+                            }
+                            clearTowerBossesInZone(targetZone);
+                        }
+                        synchronized (partyReserveLock) {
+                            for (Player p : validated) {
+                                activeByPlayer.remove(p.id, reservation);
+                                if (inst != null) {
+                                    activeByPlayer.remove(p.id, inst);
+                                }
+                            }
+                        }
+                        for (Player p : chargedFreePlayers) {
+                            refundDailyRun(p.id, weekKey, today);
+                        }
+                        for (Player p : chargedTicketPlayers) {
+                            refundDailyRun(p.id, weekKey, today);
+                            refundTowerTicket(p);
                         }
                     }
-                }
-                if (reservedZoneId >= 0) {
-                    releaseReservedZone(reservedMapId, reservedZoneId);
+                } finally {
+                    if (reservedZoneId >= 0) {
+                        releaseReservedZone(reservedMapId, reservedZoneId);
+                    }
                 }
             }
         }
@@ -991,28 +1030,48 @@ public class EndlessTowerService {
         }
 
         // Hết 3 lượt miễn phí -> kiểm tra Vé Vào Tháp Vô Tận (1912), tối đa thêm 2 lượt/ngày
-        synchronized (player.inventory) {
-            Item ticket = InventoryService.gI().findItemBag(player, ITEM_TOWER_TICKET);
-            if (ticket == null || ticket.quantity <= 0) {
-                return 0;
-            }
-            String extraSql = "UPDATE tower_progress SET daily_runs = daily_runs + 1 "
-                    + "WHERE player_id = ? AND last_run_date = ? AND daily_runs < ?";
-            try (Connection con = DBConnecter.getConnectionServer();
-                    PreparedStatement ps = con.prepareStatement(extraSql)) {
-                ps.setLong(1, player.id);
-                ps.setDate(2, sqlToday);
-                ps.setInt(3, DAILY_FREE_RUNS + DAILY_MAX_EXTRA_RUNS);
-                if (ps.executeUpdate() == 1) {
-                    InventoryService.gI().subQuantityItemsBag(player, ticket, 1);
-                    InventoryService.gI().sendItemBags(player);
-                    Service.gI().sendThongBao(player, "Đã dùng 1 Vé Vào Tháp Vô Tận.");
-                    return 2;
-                }
-            } catch (Exception e) {
-                Logger.logException(EndlessTowerService.class, e, "consumeTicket failed for player " + player.id);
+        boolean hasTicket = false;
+        if (player.inventory != null) {
+            synchronized (player.inventory) {
+                Item ticket = InventoryService.gI().findItemBag(player, ITEM_TOWER_TICKET);
+                hasTicket = (ticket != null && ticket.quantity > 0);
             }
         }
+        if (!hasTicket) {
+            return 0;
+        }
+        String extraSql = "UPDATE tower_progress SET daily_runs = daily_runs + 1 "
+                + "WHERE player_id = ? AND last_run_date = ? AND daily_runs < ?";
+        boolean reservedRun = false;
+        try (Connection con = DBConnecter.getConnectionServer();
+                PreparedStatement ps = con.prepareStatement(extraSql)) {
+            ps.setLong(1, player.id);
+            ps.setDate(2, sqlToday);
+            ps.setInt(3, DAILY_FREE_RUNS + DAILY_MAX_EXTRA_RUNS);
+            reservedRun = (ps.executeUpdate() == 1);
+        } catch (Exception e) {
+            Logger.logException(EndlessTowerService.class, e, "consumeTicket failed for player " + player.id);
+            return 0;
+        }
+        if (!reservedRun) {
+            return 0;
+        }
+        boolean deducted = false;
+        if (player.inventory != null) {
+            synchronized (player.inventory) {
+                Item ticket = InventoryService.gI().findItemBag(player, ITEM_TOWER_TICKET);
+                if (ticket != null && ticket.quantity > 0) {
+                    InventoryService.gI().subQuantityItemsBag(player, ticket, 1);
+                    deducted = true;
+                }
+            }
+        }
+        if (deducted) {
+            InventoryService.gI().sendItemBags(player);
+            Service.gI().sendThongBao(player, "Đã dùng 1 Vé Vào Tháp Vô Tận.");
+            return 2;
+        }
+        refundDailyRun(player.id, weekKey, today);
         return 0;
     }
 
@@ -1020,19 +1079,23 @@ public class EndlessTowerService {
         if (player == null) {
             return;
         }
-        synchronized (player.inventory) {
-            Item ticket = ItemService.gI().createNewItem(ITEM_TOWER_TICKET, 1);
-            if (ticket != null && InventoryService.gI().addItemBag(player, ticket)) {
-                InventoryService.gI().sendItemBags(player);
-            } else {
-                network.MySession s = player.session;
-                if (s != null && s.userId > 0) {
-                    try (Connection con = DBConnecter.getConnectionServer()) {
-                        enqueueInbox(con, s.userId, player.id, "TOWER:REFUND:" + player.id + ":" + System.nanoTime(),
-                                "Hoàn Vé Vào Tháp Vô Tận", ITEM_TOWER_TICKET, 1, null, 0L, 0, 0, 0);
-                    } catch (Exception e) {
-                        Logger.logException(EndlessTowerService.class, e, "refundTowerTicket inbox failed for player " + player.id);
-                    }
+        Item ticket = ItemService.gI().createNewItem(ITEM_TOWER_TICKET, 1);
+        boolean added = false;
+        if (ticket != null && player.inventory != null) {
+            synchronized (player.inventory) {
+                added = InventoryService.gI().addItemBag(player, ticket);
+            }
+        }
+        if (added) {
+            InventoryService.gI().sendItemBags(player);
+        } else {
+            network.MySession s = player.session;
+            if (s != null && s.userId > 0) {
+                try (Connection con = DBConnecter.getConnectionServer()) {
+                    enqueueInbox(con, s.userId, player.id, "TOWER:REFUND:" + player.id + ":" + System.nanoTime(),
+                            "Hoàn Vé Vào Tháp Vô Tận", ITEM_TOWER_TICKET, 1, null, 0L, 0, 0, 0);
+                } catch (Exception e) {
+                    Logger.logException(EndlessTowerService.class, e, "refundTowerTicket inbox failed for player " + player.id);
                 }
             }
         }

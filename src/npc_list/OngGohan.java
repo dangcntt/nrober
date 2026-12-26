@@ -6,6 +6,8 @@ import data.LocalManager;
 import item.Item;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import map.service.NpcService;
 import network.MySession;
 import npc.Npc;
@@ -21,6 +23,8 @@ import utils.Logger;
 import utils.Util;
 
 public class OngGohan extends Npc {
+
+    private static final Set<Integer> ACTIVATE_IN_FLIGHT = ConcurrentHashMap.newKeySet();
 
     public OngGohan(int mapId, int status, int cx, int cy, int tempId, int avartar) {
         super(mapId, status, cx, cy, tempId, avartar);
@@ -77,29 +81,52 @@ public class OngGohan extends Npc {
                         if (session == null) {
                             return;
                         }
+                        boolean alreadyActive;
+                        int currentVnd;
+                        int userId;
                         synchronized (session) {
-                            if (session.actived) {
+                            alreadyActive = session.actived;
+                            currentVnd = session.vnd;
+                            userId = session.userId;
+                        }
+                        if (alreadyActive) {
+                            npcChat(player, "Đã mở thành viên!");
+                            return;
+                        }
+
+                        boolean doneTask = TaskService.gI().getIdTask(player) >= ConstTask.TASK_21_3;
+                        boolean enoughCash = currentVnd >= 10000;
+
+                        if (!doneTask && !enoughCash) {
+                            npcChat(player,
+                                    "Cần hoàn thành nhiệm vụ Fide cấp 3 hoặc có 10k vnđ để mở thành viên!");
+                            return;
+                        }
+                        if (!ACTIVATE_IN_FLIGHT.add(userId)) {
+                            npcChat(player, "Đang xử lý mở thành viên, vui lòng đợi...");
+                            return;
+                        }
+                        boolean activated;
+                        try {
+                            boolean doubleCheckActive;
+                            synchronized (session) {
+                                doubleCheckActive = session.actived;
+                            }
+                            if (doubleCheckActive) {
                                 npcChat(player, "Đã mở thành viên!");
                                 return;
                             }
-
-                            boolean doneTask = TaskService.gI().getIdTask(player) >= ConstTask.TASK_21_3;
-                            boolean enoughCash = session.vnd >= 10000;
-
-                            if (doneTask || enoughCash) {
-                                int cost = doneTask ? 0 : 10000;
-                                if (activateMembership(player, session, cost)) {
-                                    session.actived = true;
-                                    InventoryService.gI().sendItemBags(player);
-                                    Service.gI().sendMoney(player);
-                                    npcChat(player, "Đã mở thành viên thành công!");
-                                } else {
-                                    npcChat(player, "Mở thành viên thất bại!");
-                                }
-                            } else {
-                                npcChat(player,
-                                        "Cần hoàn thành nhiệm vụ Fide cấp 3 hoặc có 10k vnđ để mở thành viên!");
-                            }
+                            int cost = doneTask ? 0 : 10000;
+                            activated = activateMembership(player, session, cost);
+                        } finally {
+                            ACTIVATE_IN_FLIGHT.remove(userId);
+                        }
+                        if (activated) {
+                            InventoryService.gI().sendItemBags(player);
+                            Service.gI().sendMoney(player);
+                            npcChat(player, "Đã mở thành viên thành công!");
+                        } else {
+                            npcChat(player, "Mở thành viên thất bại!");
                         }
                         break;
                     
@@ -124,8 +151,11 @@ public class OngGohan extends Npc {
             if (ps.executeUpdate() != 1) {
                 return false;
             }
-            if (cost > 0) {
-                session.vnd = Math.max(0, session.vnd - cost);
+            synchronized (session) {
+                if (cost > 0) {
+                    session.vnd = Math.max(0, session.vnd - cost);
+                }
+                session.actived = true;
             }
             return true;
         } catch (Exception e) {

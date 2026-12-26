@@ -16,6 +16,7 @@ import map.service.NpcService;
 import services.PlayerService;
 import services.Service;
 import map.service.ChangeMapService;
+import utils.Logger;
 import utils.Util;
 
 /**
@@ -160,9 +161,10 @@ public class SuperDivineWaterService {
                                     (int) bossDamage,
                                     (int) bossMaxHealth
                             );
+                            player.callBossPocolo = true;
                         } catch (Exception e) {
+                            Logger.logException(SuperDivineWaterService.class, e, "spawn Pocolo failed for player " + player.id);
                         }
-                        player.callBossPocolo = true;
                     }
                 } else if (player.winSTT && Util.canDoWithTime(player.lastTimeWinSTT, 3500)) {
                     if (Util.canDoWithTime(player.lastTimeUpdateSTT, 10000)) {

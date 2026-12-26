@@ -398,6 +398,8 @@ public class CombineService {
             msg.writer().writeUTF(getTextTopTabCombine(type));
             if (player.idMark.getNpcChose() != null) {
                 msg.writer().writeShort(player.idMark.getNpcChose().tempId);
+            } else {
+                msg.writer().writeShort(-1);
             }
             player.sendMessage(msg);
         } catch (Exception e) {
@@ -417,7 +419,7 @@ public class CombineService {
      * @param icon2
      */
     public void sendAddItemCombine(Player player, int npcId, Item... items) {
-        Message msg;
+        Message msg = null;
         try {
             List<Integer> validIndices = new ArrayList<>();
             if (items != null) {
@@ -438,6 +440,7 @@ public class CombineService {
             msg.writer().writeShort(npcId);
             player.sendMessage(msg);
             msg.cleanup();
+            msg = null;
             msg = new Message(-81);
             msg.writer().writeByte(1);
             msg.writer().writeByte(validIndices.size());
@@ -445,8 +448,11 @@ public class CombineService {
                 msg.writer().writeByte(idx);
             }
             player.sendMessage(msg);
-            msg.cleanup();
         } catch (IOException e) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
     
@@ -626,14 +632,17 @@ public class CombineService {
     }
     
     public void sendEffSuccessVip(Player player, int iconID) {
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(-81);
             msg.writer().writeByte(7);
             msg.writer().writeShort(iconID);
             player.sendMessage(msg);
-            msg.cleanup();
         } catch (IOException e) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
     
@@ -658,13 +667,16 @@ public class CombineService {
      * @param player
      */
     public void sendEffFailVip(Player player) {
+        Message msg = null;
         try {
-            Message msg;
             msg = new Message(-81);
             msg.writer().writeByte(8);
             player.sendMessage(msg);
-            msg.cleanup();
         } catch (IOException e) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
     
@@ -691,15 +703,23 @@ public class CombineService {
     public void reOpenItemCombine(Player player) {
         Message msg = null;
         try {
-            msg = new Message(-81);
-            msg.writer().writeByte(REOPEN_TAB_COMBINE);
-            msg.writer().writeByte(player.combineNew.itemsCombine.size());
+            List<Integer> validIndices = new ArrayList<>();
             for (Item it : player.combineNew.itemsCombine) {
+                if (it == null) {
+                    continue;
+                }
                 for (int j = 0; j < player.inventory.itemsBag.size(); j++) {
                     if (it == player.inventory.itemsBag.get(j)) {
-                        msg.writer().writeByte(j);
+                        validIndices.add(j);
+                        break;
                     }
                 }
+            }
+            msg = new Message(-81);
+            msg.writer().writeByte(REOPEN_TAB_COMBINE);
+            msg.writer().writeByte(validIndices.size());
+            for (int idx : validIndices) {
+                msg.writer().writeByte(idx);
             }
             player.sendMessage(msg);
         } catch (Exception e) {

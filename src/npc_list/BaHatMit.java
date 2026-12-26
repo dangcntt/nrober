@@ -307,27 +307,39 @@ public class BaHatMit extends Npc {
                         if (vdst != null && !vdst.endChallenge && vdst.getPlayer() != null && !vdst.getPlayer().equals(player)) {
                             if (select == 0 || select == 1) {
                                 boolean betSuccess = false;
+                                boolean challengeEnded = false;
                                 long missingGold = 0L;
-                                synchronized (player.inventory) {
-                                    if (player.inventory.gold >= 1_000_000) {
-                                        if (select == 0) {
-                                            vdst.setCuocPlayer(vdst.getCuocPlayer() + 1);
-                                            player.binhChonPlayer++;
-                                        } else {
-                                            vdst.setCuocBaHatMit(vdst.getCuocBaHatMit() + 1);
-                                            player.binhChonHatMit++;
-                                        }
-                                        vdst.addBinhChon(player);
-                                        player.zoneBinhChon = player.zone;
-                                        player.inventory.gold -= 1_000_000;
-                                        betSuccess = true;
+                                synchronized (vdst) {
+                                    if (vdst.endChallenge || vdst.getPlayer() == null || vdst.getPlayer().equals(player)) {
+                                        challengeEnded = true;
                                     } else {
-                                        missingGold = 1_000_000 - player.inventory.gold;
+                                        synchronized (player.inventory) {
+                                            if (player.inventory.gold >= 1_000_000) {
+                                                if (select == 0) {
+                                                    player.binhChonPlayer++;
+                                                } else {
+                                                    player.binhChonHatMit++;
+                                                }
+                                                player.zoneBinhChon = player.zone;
+                                                player.inventory.gold -= 1_000_000;
+                                                betSuccess = true;
+                                            } else {
+                                                missingGold = 1_000_000 - player.inventory.gold;
+                                            }
+                                        }
+                                        if (betSuccess) {
+                                            if (select == 0) {
+                                                vdst.setCuocPlayer(vdst.getCuocPlayer() + 1);
+                                            } else {
+                                                vdst.setCuocBaHatMit(vdst.getCuocBaHatMit() + 1);
+                                            }
+                                            vdst.addBinhChon(player);
+                                        }
                                     }
                                 }
                                 if (betSuccess) {
                                     Service.gI().sendMoney(player);
-                                } else {
+                                } else if (!challengeEnded) {
                                     Service.gI().sendThongBao(player, "Bạn không đủ vàng, còn thiếu " + Util.numberToMoney(missingGold) + " vàng nữa");
                                 }
                             }

@@ -101,7 +101,12 @@ public class BotGiaoDich {
           this.trade = null;
           this.pl = null;
       }
-      this.trade = new Trade(pl , this.bot);
+      Trade newTrade = new Trade(pl , this.bot);
+      if (!newTrade.isRegistered()) {
+          Service.gI().sendThongBao(pl, "Không thể mở giao dịch lúc này, vui lòng thử lại sau");
+          return;
+      }
+      this.trade = newTrade;
       this.pl = pl;
       this.trade.openTabTrade();
    }

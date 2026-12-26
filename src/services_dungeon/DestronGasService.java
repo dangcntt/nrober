@@ -70,16 +70,19 @@ public class DestronGasService {
                                         }
                                     }
                                     if (khiGasHuyDiet != null) {
-                                        if (Util.isAfterMidnight(clan.lastTimeOpenKhiGasHuyDiet)) {
-                                            clan.timesPerDayKGHD = 1;
-                                        } else {
-                                            if (clan.timesPerDayKGHD >= 3) {
-                                                Service.gI().sendThongBao(player, "Hãy chờ đến ngày mai");
-                                                return;
-                                            }
-                                            clan.timesPerDayKGHD++;
+                                        boolean isNewDay = Util.isAfterMidnight(clan.lastTimeOpenKhiGasHuyDiet);
+                                        if (!isNewDay && clan.timesPerDayKGHD >= 3) {
+                                            Service.gI().sendThongBao(player, "Hãy chờ đến ngày mai");
+                                            return;
                                         }
                                         khiGasHuyDiet.openKhiGasHuyDiet(player, clan, level);
+                                        if (clan.KhiGasHuyDiet != null) {
+                                            if (isNewDay) {
+                                                clan.timesPerDayKGHD = 1;
+                                            } else {
+                                                clan.timesPerDayKGHD++;
+                                            }
+                                        }
                                     } else {
                                         Service.gI().sendThongBao(player, "Destron Gas đã đầy, hãy quay lại sau 30 phút");
                                         return;

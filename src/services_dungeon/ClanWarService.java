@@ -555,7 +555,9 @@ public class ClanWarService {
                 persistTerritoryOwner(territoryId, winnerClanId, now, round.seasonKey);
                 updateClanVictoryStats(winnerClanId, territoryId);
                 ownerCache.put(territoryId, winnerClanId);
-                ownerCacheLoadedAtMs = now;
+                if (ownerCache.size() >= TERRITORY_MAPS.length) {
+                    ownerCacheLoadedAtMs = now;
+                }
                 enqueueWinnerRewards(winnerClanId, territoryId, round.seasonKey);
                 Service.gI().sendThongBaoAllPlayer(
                         "Bang ID #" + winnerClanId + " đã chiếm giữ " + TERRITORY_NAMES[territoryId]
@@ -579,11 +581,18 @@ public class ClanWarService {
             clan = services.ClanService.gI().getClanById(winnerClanId);
         } catch (Exception ignored) {
         }
-        if (clan == null || clan.members == null) {
+        if (clan == null) {
             return;
         }
+        List<ClanMember> membersSnapshot;
+        synchronized (clan) {
+            if (clan.members == null) {
+                return;
+            }
+            membersSnapshot = new ArrayList<>(clan.members);
+        }
         String dayTag = ZonedDateTime.now(SERVER_ZONE).toLocalDate().toString();
-        for (ClanMember cm : clan.members) {
+        for (ClanMember cm : membersSnapshot) {
             if (cm == null || cm.id <= 0 || cm.getNumDateFromJoinTimeToToday() < MIN_JOIN_DAYS) {
                 continue;
             }

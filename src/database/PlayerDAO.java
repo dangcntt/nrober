@@ -4,6 +4,7 @@ import consts.ConstTask;
 import data.LocalManager;
 import item.Item;
 import item.ItemTime;
+import network.MySession;
 import player.Friend;
 import player.Fusion;
 import player.Inventory;
@@ -1139,19 +1140,23 @@ public class PlayerDAO {
     }
 
     public static boolean subvnd(Player player, int num) {
-        if (num <= 0 || player == null || player.getSession() == null) {
+        if (num <= 0 || player == null) {
+            return false;
+        }
+        final MySession session = player.getSession();
+        if (session == null) {
             return false;
         }
         try (Connection con = LocalManager.getConnection();
              PreparedStatement ps = con.prepareStatement("UPDATE account SET vnd = vnd - ? WHERE id = ? AND vnd >= ?")) {
             ps.setInt(1, num);
-            ps.setInt(2, player.getSession().userId);
+            ps.setInt(2, session.userId);
             ps.setInt(3, num);
             if (ps.executeUpdate() != 1) {
                 return false;
             }
-            synchronized (player.getSession()) {
-                player.getSession().vnd = Math.max(0, player.getSession().vnd - num);
+            synchronized (session) {
+                session.vnd = Math.max(0, session.vnd - num);
             }
             return true;
         } catch (Exception e) {

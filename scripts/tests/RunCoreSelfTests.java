@@ -29,7 +29,9 @@ import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.Timestamp;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -80,8 +82,10 @@ import server.DBConnecter;
 import server.Manager;
 import server.MenuController;
 import server.ServerNotify;
+import server.panel.PanelTheme;
 import server.webadmin.WebAdminCodec;
 import server.webadmin.WebAdminGameOps;
+import services.ChatGlobalService;
 import services.DropRateBalanceService;
 import services.FriendAndEnemyService;
 import services.InventoryService;
@@ -172,6 +176,8 @@ public final class RunCoreSelfTests {
         runSuite("41. Wave D4 Models, Mobs, Yardart, Bosses & Repo-Wide Event-Point Safety", RunCoreSelfTests::testWaveD4ModelsMobsYardartBossesAndEventPointSafety);
         runSuite("42. Wave G Adversarial Polish, Boss Core, Server, Matches, PhoBan & Clan Cleanup", RunCoreSelfTests::testWaveGAdversarialPolishBossServerMatchesPhoBanAndClanCleanup);
         runSuite("43. Wave H Item/Inventory/Pity, Clan/Task/NRNM & Map/Network Hardening", RunCoreSelfTests::testWaveHItemClanTaskNrnmMapAndNetworkHardening);
+        runSuite("44. Wave I Deadlock, Dungeon, Trade, Combine, Clan Race & Copy Hardening", RunCoreSelfTests::testWaveIDeadlockDungeonTradeCombineClanHardening);
+        runSuite("45. Runtime Stress, Concurrency & Boundary Verification", RunCoreSelfTests::testRuntimeStressConcurrencyAndBoundaryVerification);
 
         System.out.println("======================================================");
         System.out.printf("RESULT: PASS=%d FAIL=%d%n", passed, failed);
@@ -1716,14 +1722,22 @@ public final class RunCoreSelfTests {
         assertEq(10, t1.count, "already-owned BadgesTask t1 skipped cleanly");
         assertEq(0, t2.count, "newly-granted BadgesTask t2 reset to 0");
 
-        // OngGohan: must NOT set session.actived = true before DB update succeeds
+        // OngGohan: must NOT set session.actived = true before DB update succeeds,
+        // and must run JDBC outside synchronized (session) with ACTIVATE_IN_FLIGHT double-check
         String ogSrc = Files.readString(Path.of("src", "npc_list", "OngGohan.java"), StandardCharsets.UTF_8);
         String ogCase2 = sliceBetween(ogSrc, "case 2:", "private boolean activateMembership(",
                 "OngGohan.case2");
-        int dbCallIdx = ogCase2.indexOf("if (activateMembership(player, session, cost))");
-        int activedIdx = ogCase2.indexOf("session.actived = true;");
-        assertTrue(dbCallIdx >= 0, "OngGohan calls activateMembership DB guard");
-        assertTrue(activedIdx > dbCallIdx, "OngGohan sets session.actived = true ONLY after activateMembership returns true");
+        String ogActivate = extractJavaBlock(ogSrc, "private boolean activateMembership(Player player, MySession session, int cost)");
+        int inFlightIdx = ogCase2.indexOf("if (!ACTIVATE_IN_FLIGHT.add(userId))");
+        int doubleCheckIdx = ogCase2.indexOf("doubleCheckActive = session.actived;");
+        int dbCallIdx = ogCase2.indexOf("activated = activateMembership(player, session, cost);");
+        int dbExecIdx = ogActivate != null ? ogActivate.indexOf("if (ps.executeUpdate() != 1)") : -1;
+        int activedIdx = ogActivate != null ? ogActivate.indexOf("session.actived = true;") : -1;
+        assertTrue(inFlightIdx >= 0 && doubleCheckIdx > inFlightIdx && dbCallIdx > doubleCheckIdx,
+                "OngGohan guards activateMembership with ACTIVATE_IN_FLIGHT and session.actived double-check");
+        assertTrue(ogActivate != null && dbExecIdx >= 0 && activedIdx > dbExecIdx
+                && !ogCase2.contains("session.actived = true;"),
+                "OngGohan sets session.actived = true ONLY after activateMembership DB update succeeds");
 
         // BaHatMit: handles NANG_CAP_BONG_TAI4 & NANG_CHI_SO_BONG_TAI4 in MENU_START_COMBINE
         String bhmSrc = Files.readString(Path.of("src", "npc_list", "BaHatMit.java"), StandardCharsets.UTF_8)
@@ -4505,17 +4519,26 @@ public final class RunCoreSelfTests {
                 "SuperDivineWaterService.hsChar uses player.nPoint.mpMax");
         assertTrue(sdwSrc.contains("if (mc != null)"), "SuperDivineWaterService null-checks zone.getNpc()");
 
-        // --- 9. DestronGasService: timesPerDayKGHD >= 3 rejected before incrementing ---
+        // --- 9. DestronGasService: isNewDay + >= 3 rejected before opening; increment ONLY after KhiGasHuyDiet != null ---
         String dgSrc = Files.readString(Path.of("src/services_dungeon/DestronGasService.java"), StandardCharsets.UTF_8);
         assertTrue(dgSrc.contains("synchronized (clan)"), "DestronGasService guards open under synchronized(clan)");
-        int dgCheckIdx = dgSrc.indexOf("if (clan.timesPerDayKGHD >= 3)");
+        int dgNewDayIdx = dgSrc.indexOf("boolean isNewDay = Util.isAfterMidnight(clan.lastTimeOpenKhiGasHuyDiet);");
+        int dgCheckIdx = dgSrc.indexOf("if (!isNewDay && clan.timesPerDayKGHD >= 3)");
+        int dgOpenIdx = dgSrc.indexOf("khiGasHuyDiet.openKhiGasHuyDiet(player, clan, level);");
+        int dgNonNullIdx = dgSrc.indexOf("if (clan.KhiGasHuyDiet != null)", dgOpenIdx >= 0 ? dgOpenIdx : 0);
         int dgIncIdx = dgSrc.indexOf("clan.timesPerDayKGHD++;");
-        assertTrue(dgCheckIdx >= 0 && dgIncIdx > dgCheckIdx,
-                "DestronGasService checks timesPerDayKGHD >= 3 BEFORE incrementing");
-        String dgRejectBlock = dgSrc.substring(dgCheckIdx, dgIncIdx);
-        assertTrue(dgRejectBlock.contains("return;"), "DestronGasService returns immediately when timesPerDayKGHD >= 3");
-        assertTrue(dgSrc.contains("if (Util.isAfterMidnight(clan.lastTimeOpenKhiGasHuyDiet))"),
-                "DestronGasService resets timesPerDayKGHD after midnight");
+        assertTrue(dgNewDayIdx >= 0 && dgCheckIdx > dgNewDayIdx,
+                "DestronGasService computes isNewDay via Util.isAfterMidnight before >= 3 check");
+        assertTrue(dgCheckIdx >= 0 && dgOpenIdx > dgCheckIdx && dgNonNullIdx > dgOpenIdx && dgIncIdx > dgNonNullIdx,
+                "DestronGasService checks >= 3 before open and increments timesPerDayKGHD ONLY after clan.KhiGasHuyDiet != null");
+        if (dgCheckIdx >= 0 && dgOpenIdx > dgCheckIdx) {
+            String dgRejectBlock = dgSrc.substring(dgCheckIdx, dgOpenIdx);
+            assertTrue(dgRejectBlock.contains("return;"), "DestronGasService returns immediately when !isNewDay && timesPerDayKGHD >= 3");
+        } else {
+            assertTrue(false, "DestronGasService returns immediately when !isNewDay && timesPerDayKGHD >= 3");
+        }
+        assertTrue(dgSrc.contains("if (isNewDay)") && dgSrc.contains("clan.timesPerDayKGHD = 1;"),
+                "DestronGasService resets timesPerDayKGHD to 1 on a new day after opening");
 
         // --- 10. scripts/vps_ddos_hardening.ps1 invariants ---
         Path psPath = Path.of("scripts/vps_ddos_hardening.ps1");
@@ -11574,5 +11597,492 @@ public final class RunCoreSelfTests {
         assertTrue(!mySessionSrc.contains("public boolean sentKey;")
                 && mySessionSrc.contains("this.setSentKey(true);"),
                 "W43 MySession removes shadowing sentKey field and calls this.setSentKey(true)");
+    }
+
+    // =========================================================================
+    // 44. Wave I Deadlock, Dungeon, Trade, Combine, Clan Race & Copy Hardening
+    // =========================================================================
+    private static void testWaveIDeadlockDungeonTradeCombineClanHardening() throws Exception {
+        // --- 1. ToriBot.java ---
+        String toriSrc = Files.readString(Path.of("src/npc_list/ToriBot.java"), StandardCharsets.UTF_8);
+        String buyVipBlk = extractJavaBlock(toriSrc, "private void BuyVip(Player pl, int vipLevel, int cost)");
+        int tFirstLock = buyVipBlk != null ? buyVipBlk.indexOf("synchronized (pl.inventory)") : -1;
+        int tSubVnd = buyVipBlk != null ? buyVipBlk.indexOf("PlayerDAO.subvnd(pl, cost)") : -1;
+        int tSecondLock = tSubVnd >= 0 ? buyVipBlk.indexOf("synchronized (pl.inventory)", tSubVnd) : -1;
+        assertTrue(toriSrc.contains("BUY_VIP_IN_FLIGHT = ConcurrentHashMap.newKeySet()")
+                && buyVipBlk != null
+                && buyVipBlk.contains("if (!BUY_VIP_IN_FLIGHT.add(pl.id))")
+                && buyVipBlk.contains("BUY_VIP_IN_FLIGHT.remove(pl.id);")
+                && tFirstLock >= 0 && tSubVnd > tFirstLock && tSecondLock > tSubVnd,
+                "W44 ToriBot.BuyVip guards concurrency with BUY_VIP_IN_FLIGHT and calls PlayerDAO.subvnd outside synchronized (pl.inventory)");
+
+        // --- 2. OngGohan.java ---
+        String ogSrc = Files.readString(Path.of("src/npc_list/OngGohan.java"), StandardCharsets.UTF_8);
+        String ogCase2 = sliceBetween(ogSrc, "case 2:", "private boolean activateMembership(", "OngGohan.case2");
+        int ogSyncEnd = ogCase2.indexOf("userId = session.userId;");
+        int ogActCall = ogCase2.indexOf("activateMembership(player, session, cost)");
+        int ogSendBags = ogCase2.indexOf("InventoryService.gI().sendItemBags(player);");
+        String ogActBlk = extractJavaBlock(ogSrc, "private boolean activateMembership(Player player, MySession session, int cost)");
+        assertTrue(ogSrc.contains("ACTIVATE_IN_FLIGHT = ConcurrentHashMap.newKeySet()")
+                && ogCase2.contains("if (!ACTIVATE_IN_FLIGHT.add(userId))")
+                && ogCase2.contains("doubleCheckActive = session.actived;")
+                && ogCase2.contains("ACTIVATE_IN_FLIGHT.remove(userId);")
+                && ogSyncEnd >= 0 && ogActCall > ogSyncEnd && ogSendBags > ogActCall
+                && ogActBlk != null
+                && ogActBlk.indexOf("ps.executeUpdate()") < ogActBlk.indexOf("synchronized (session)"),
+                "W44 OngGohan uses ACTIVATE_IN_FLIGHT and runs activateMembership & sendItemBags outside synchronized (session)");
+
+        // --- 3. PlayerDAO.java ---
+        String pdaoSrc = Files.readString(Path.of("src/database/PlayerDAO.java"), StandardCharsets.UTF_8);
+        String subvndBlk = extractJavaBlock(pdaoSrc, "public static boolean subvnd(Player player, int num)");
+        assertTrue(subvndBlk != null && subvndBlk.contains("final MySession session = player.getSession();"),
+                "W44 PlayerDAO.subvnd captures final MySession session once");
+
+        // --- 4. ClanService.java ---
+        String clanSvcSrc = Files.readString(Path.of("src/services/ClanService.java"), StandardCharsets.UTF_8);
+        int snapIdx = clanSvcSrc.indexOf("peaOptionsSnapshot = new ArrayList<>();");
+        int lateIdx = clanSvcSrc.indexOf("Item latePea = ItemService.gI().createNewItem(peaTemplateId, 1);");
+        int refundIdx = clanSvcSrc.indexOf("Item refundPea = ItemService.gI().createNewItem(peaTemplateId, 1);");
+        String refundWin = sliceBetween(clanSvcSrc,
+                "Item refundPea = ItemService.gI().createNewItem(peaTemplateId, 1);",
+                "deliverySucceeded = false;",
+                "ClanService.refund");
+        assertTrue(snapIdx >= 0 && lateIdx > snapIdx && refundIdx > lateIdx
+                && refundWin.contains("clan.sendMessageClan(cmg);"),
+                "W44 ClanService.clanDonate snapshots peaOptionsSnapshot, builds fresh Items for lateOnline/refund, and broadcasts sendMessageClan(cmg)");
+        assertTrue(clanSvcSrc.contains("lateOnline.clanMember = addedMember != null ? addedMember : clan.getClanMember(plxinvao);")
+                && clanSvcSrc.contains("lateOnline.idMark != null && lateOnline.idMark.isHoldBlackBall()"),
+                "W44 ClanService.acceptAskJoinClan assigns lateOnline.clanMember and guards isHoldBlackBall()");
+
+        // --- 5. BaHatMit.java ---
+        String bhmSrc = Files.readString(Path.of("src/npc_list/BaHatMit.java"), StandardCharsets.UTF_8);
+        String betBlk = sliceBetween(bhmSrc, "else if (player.idMark.getIndexMenu() == ConstNpc.DAT_CUOC_HAT_MIT)", "case 174 ->", "BaHatMit.DAT_CUOC_HAT_MIT");
+        int vdstLock = betBlk.indexOf("synchronized (vdst)");
+        int invLock = vdstLock >= 0 ? betBlk.indexOf("synchronized (player.inventory)", vdstLock) : -1;
+        assertTrue(vdstLock >= 0 && invLock > vdstLock && betBlk.contains("if (vdst.endChallenge"),
+                "W44 BaHatMit DAT_CUOC_HAT_MIT enforces vdst -> player.inventory lock order");
+
+        // --- 6. GiaiCuuMiNuong.java ---
+        String gcmnSrc = Files.readString(Path.of("src/map/phoban/GiaiCuuMiNuong.java"), StandardCharsets.UTF_8);
+        String spawnPairBlk = extractJavaBlock(gcmnSrc, "private void spawnTuongGiuThanhPair()");
+        String spawnChuaBlk = extractJavaBlock(gcmnSrc, "private void spawnChuaTeThanhCo()");
+        assertTrue(spawnPairBlk != null && spawnPairBlk.contains("synchronized (this)")
+                && spawnPairBlk.contains("if (this.isOpened)") && spawnPairBlk.contains("b1.leaveMap()")
+                && spawnChuaBlk != null && spawnChuaBlk.contains("synchronized (this)")
+                && spawnChuaBlk.contains("if (this.isOpened)") && spawnChuaBlk.contains("boss.leaveMap()"),
+                "W44 GiaiCuuMiNuong rechecks this.isOpened under synchronized (this) after constructing bosses");
+
+        // --- 7. EndlessTowerService.java ---
+        String etSrc = Files.readString(Path.of("src/services_dungeon/EndlessTowerService.java"), StandardCharsets.UTF_8);
+        int etPrepare = etSrc.indexOf("prepareTowerZoneMobs");
+        int etCommitted = etSrc.indexOf("committed = true;");
+        String etConsume = extractJavaBlock(etSrc, "private int consumeDailyRunOrTicket(Player player, String weekKey, LocalDate today)");
+        int etHasTicketLock = etConsume != null ? etConsume.indexOf("synchronized (player.inventory)") : -1;
+        int etExtraSql = etConsume != null ? etConsume.indexOf("String extraSql = \"UPDATE tower_progress SET daily_runs = daily_runs + 1 \"") : -1;
+        int etExecUpd = etExtraSql >= 0 ? etConsume.indexOf("ps.executeUpdate()", etExtraSql) : -1;
+        int etDeductLock = etExecUpd >= 0 ? etConsume.indexOf("synchronized (player.inventory)", etExecUpd) : -1;
+        assertTrue(etPrepare >= 0 && etCommitted > etPrepare
+                && etHasTicketLock >= 0 && etExtraSql > etHasTicketLock
+                && etExecUpd > etExtraSql && etDeductLock > etExecUpd
+                && etConsume.contains("refundDailyRun(player.id, weekKey, today);")
+                && etSrc.contains("enqueueInbox(con, s.userId, player.id, \"TOWER:REFUND:\""),
+                "W44 EndlessTowerService sets committed=true after setup and runs JDBC outside synchronized (player.inventory)");
+
+        // --- 8. SuperDivineWaterService.java ---
+        String sdwSrc = Files.readString(Path.of("src/services_dungeon/SuperDivineWaterService.java"), StandardCharsets.UTF_8);
+        int sdwTry = sdwSrc.indexOf("try {");
+        int sdwCallBoss = sdwSrc.indexOf("player.callBossPocolo = true;");
+        int sdwLog = sdwSrc.indexOf("Logger.logException(SuperDivineWaterService.class, e");
+        assertTrue(sdwTry >= 0 && sdwCallBoss > sdwTry && sdwLog > sdwCallBoss,
+                "W44 SuperDivineWaterService sets callBossPocolo = true inside try and logs with Logger.logException");
+
+        // --- 9. GiaiCuuMiNuongService.java ---
+        String gcmnSvcSrc = Files.readString(Path.of("src/services_dungeon/GiaiCuuMiNuongService.java"), StandardCharsets.UTF_8);
+        int gcmnSyncClan = gcmnSvcSrc.indexOf("synchronized (clan)");
+        int gcmnMark = gcmnSvcSrc.indexOf("markPlayerJoined(player, clan.id, today);");
+        int gcmnFilter = gcmnSvcSrc.indexOf("canPlayerJoinClanToday(pl, clan.id, today)");
+        int gcmnMinCheck = gcmnSvcSrc.indexOf("clanMembersInZone.size() < GiaiCuuMiNuong.MIN_MEMBERS_IN_ZONE");
+        assertTrue(gcmnSyncClan >= 0 && gcmnMark > gcmnSyncClan
+                && gcmnFilter >= 0 && gcmnMinCheck > gcmnFilter,
+                "W44 GiaiCuuMiNuongService checks join under synchronized (clan) and filters canPlayerJoinClanToday before MIN_MEMBERS_IN_ZONE");
+
+        // --- 10. ClanWarService.java ---
+        String cwSrc = Files.readString(Path.of("src/services_dungeon/ClanWarService.java"), StandardCharsets.UTF_8);
+        int cwSyncClan = cwSrc.indexOf("synchronized (clan)");
+        int cwSnap = cwSyncClan >= 0 ? cwSrc.indexOf("membersSnapshot = new ArrayList<>(clan.members);", cwSyncClan) : -1;
+        assertTrue(cwSrc.contains("if (ownerCache.size() >= TERRITORY_MAPS.length)")
+                && cwSyncClan >= 0 && cwSnap > cwSyncClan,
+                "W44 ClanWarService checks ownerCache.size() >= TERRITORY_MAPS.length and snapshots clan.members under synchronized (clan)");
+
+        // --- 11. DestronGasService.java ---
+        String dgSrc = Files.readString(Path.of("src/services_dungeon/DestronGasService.java"), StandardCharsets.UTF_8);
+        int dgOpen = dgSrc.indexOf("khiGasHuyDiet.openKhiGasHuyDiet(player, clan, level);");
+        int dgNonNull = dgOpen >= 0 ? dgSrc.indexOf("if (clan.KhiGasHuyDiet != null)", dgOpen) : -1;
+        int dgInc = dgNonNull >= 0 ? dgSrc.indexOf("clan.timesPerDayKGHD++;", dgNonNull) : -1;
+        assertTrue(dgOpen >= 0 && dgNonNull > dgOpen && dgInc > dgNonNull,
+                "W44 DestronGasService increments timesPerDayKGHD only after clan.KhiGasHuyDiet != null");
+
+        // --- 12. TrainingService.java ---
+        String trSrc = Files.readString(Path.of("src/services_dungeon/TrainingService.java"), StandardCharsets.UTF_8);
+        int trSched = trSrc.indexOf("TRAIN_SCHED.schedule(");
+        int trInvLock = trSched >= 0 ? trSrc.indexOf("synchronized (inv)", trSched) : -1;
+        int trSubGem = trInvLock >= 0 ? trSrc.indexOf("inv.subGem(1);", trInvLock) : -1;
+        assertTrue(trSched >= 0 && trInvLock > trSched && trSubGem > trInvLock,
+                "W44 TrainingService deducts subGem(1) inside 1s task under synchronized (inv)");
+
+        // --- 13. TransactionService.java & Trade.java ---
+        String txSrc = Files.readString(Path.of("src/services_func/TransactionService.java"), StandardCharsets.UTF_8);
+        String tradeSrc = Files.readString(Path.of("src/services_func/Trade.java"), StandardCharsets.UTF_8);
+        String regBlk = extractJavaBlock(tradeSrc, "boolean register()");
+        String lockTranBlk = extractJavaBlock(tradeSrc, "public void lockTran(Player pl)");
+        assertTrue(txSrc.contains("new Trade(pl, plMap, false)")
+                && txSrc.contains("if (trade.register())")
+                && txSrc.contains("((Bot) plReceive).shop != null")
+                && regBlk != null && regBlk.contains("synchronized (TransactionService.PLAYER_TRADE)")
+                && tradeSrc.contains("TransactionService.PLAYER_TRADE.remove(p1, this);")
+                && tradeSrc.contains("TransactionService.PLAYER_TRADE.remove(p2, this);")
+                && lockTranBlk != null
+                && lockTranBlk.contains("bot.shop != null")
+                && lockTranBlk.indexOf("botToCheck.shop.CheckTraDe(botItemsSnapshot);") > lockTranBlk.lastIndexOf("synchronized (this)"),
+                "W44 TransactionService & Trade enforce atomic register(), remove(p, this), .shop != null, and CheckTraDe outside lock");
+
+        // --- 14. CombineService.java ---
+        String combSrc = Files.readString(Path.of("src/combine/CombineService.java"), StandardCharsets.UTF_8);
+        String addBlk = extractJavaBlock(combSrc, "public void sendAddItemCombine(Player player, int npcId, Item... items)");
+        String succVipBlk = extractJavaBlock(combSrc, "public void sendEffSuccessVip(Player player, int iconID)");
+        String failVipBlk = extractJavaBlock(combSrc, "public void sendEffFailVip(Player player)");
+        String reOpenBlk = extractJavaBlock(combSrc, "public void reOpenItemCombine(Player player)");
+        assertTrue(combSrc.contains("msg.writer().writeShort(-1);")
+                && addBlk != null && addBlk.contains("} finally {") && addBlk.contains("msg.cleanup();")
+                && succVipBlk != null && succVipBlk.contains("} finally {") && succVipBlk.contains("msg.cleanup();")
+                && failVipBlk != null && failVipBlk.contains("} finally {") && failVipBlk.contains("msg.cleanup();")
+                && reOpenBlk != null && reOpenBlk.contains("validIndices") && reOpenBlk.contains("msg.writer().writeByte(validIndices.size());"),
+                "W44 CombineService cleans up messages in finally, defaults npcId to -1, and uses validIndices in reOpenItemCombine");
+
+        // --- 15. ChatGlobalService.java ---
+        String cgSrc = Files.readString(Path.of("src/services/ChatGlobalService.java"), StandardCharsets.UTF_8);
+        String cgChatBlk = extractJavaBlock(cgSrc, "public void chat(Player player, String text)");
+        assertTrue(cgSrc.contains("private static volatile ChatGlobalService i;")
+                && cgSrc.contains("synchronized (ChatGlobalService.class)")
+                && cgChatBlk != null
+                && cgChatBlk.contains("text.trim().isEmpty()")
+                && cgChatBlk.contains("synchronized (this.waitingChat)")
+                && cgChatBlk.contains("pendingChats++")
+                && cgChatBlk.contains("player.idMark.setLastTimeChatGlobal(previousLastTime);"),
+                "W44 ChatGlobalService uses volatile DCL, rejects blank text, and atomically reserves+rolls back cooldown");
+
+        // --- 16. SubMenuService.java ---
+        String smSrc = Files.readString(Path.of("src/services/SubMenuService.java"), StandardCharsets.UTF_8);
+        String ottBlk = sliceBetween(smSrc, "case OTT:", "case CUU_SAT:", "SubMenuService.OTT");
+        assertTrue(ottBlk.contains("player == null || plTarget == null")
+                && ottBlk.contains("plTarget == player || plTarget.id == player.id")
+                && ottBlk.contains("!player.zone.equals(plTarget.zone)")
+                && ottBlk.contains("player.inventory == null || plTarget.inventory == null")
+                && !ottBlk.contains("ConstNpc.OTT")
+                && ottBlk.contains("Tính năng đang bảo trì"),
+                "W44 SubMenuService.OTT enforces null/self/zone/inventory guards and disables ConstNpc.OTT");
+
+        // --- 17. scripts/forum_seed_posts.sql ---
+        List<String> sqlLines = Files.readAllLines(Path.of("scripts/forum_seed_posts.sql"), StandardCharsets.UTF_8);
+        String line15 = sqlLines.size() >= 15 ? sqlLines.get(14) : "";
+        assertTrue(line15.contains("kênh Zalo chính thức trên web.")
+                && !line15.contains("Discord"),
+                "W44 scripts/forum_seed_posts.sql line 15 says 'kênh Zalo chính thức trên web.' and contains no 'Discord'");
+    }
+
+    // =========================================================================
+    // 45. Runtime Stress, Concurrency & Boundary Verification
+    // =========================================================================
+    private static void testRuntimeStressConcurrencyAndBoundaryVerification() throws Exception {
+        // --- 1. DropRateBalanceService: 6 mob formulas, boss HP curve & luck cap ---
+        assertEq(42, DropRateBalanceService.FOOD_DROP_NUM, "W45 FOOD_DROP_NUM");
+        assertEq(1000, DropRateBalanceService.FOOD_DROP_DEN, "W45 FOOD_DROP_DEN");
+        assertEq(31, DropRateBalanceService.ANGEL_SHARD_NUM, "W45 ANGEL_SHARD_NUM");
+        assertEq(1000, DropRateBalanceService.ANGEL_SHARD_DEN, "W45 ANGEL_SHARD_DEN");
+        assertEq(12, DropRateBalanceService.SKH_3MAP_NUM, "W45 SKH_3MAP_NUM");
+        assertEq(100_000, DropRateBalanceService.SKH_3MAP_DEN, "W45 SKH_3MAP_DEN");
+        assertEq(18, DropRateBalanceService.SKH_PRIVATE_NUM, "W45 SKH_PRIVATE_NUM");
+        assertEq(100_000, DropRateBalanceService.SKH_PRIVATE_DEN, "W45 SKH_PRIVATE_DEN");
+        assertEq(8, DropRateBalanceService.GOD_EQUIP_NUM, "W45 GOD_EQUIP_NUM");
+        assertEq(100_000, DropRateBalanceService.GOD_EQUIP_DEN, "W45 GOD_EQUIP_DEN");
+        assertEq(67, DropRateBalanceService.BI_KIEP_NUM, "W45 BI_KIEP_NUM");
+        assertEq(1000, DropRateBalanceService.BI_KIEP_DEN, "W45 BI_KIEP_DEN");
+
+        long[] bossHps = {1L, 20_000_000L, 400_000_000L, 1_200_000_000L, 2_000_000_000L, 5_000_000_000L};
+        int[] expPermille = {200, 200, 190, 169, 150, 150};
+        int[] lucks = {0, 25, 75, 100, 200};
+        for (int idx = 0; idx < bossHps.length; idx++) {
+            int p = DropRateBalanceService.calcBossGearDropPermille(bossHps[idx]);
+            assertEq(expPermille[idx], p, "W45 calcBossGearDropPermille(" + bossHps[idx] + ")");
+            int p75 = DropRateBalanceService.calcBossGearDropPermilleWithLuck(bossHps[idx], 75);
+            for (int luck : lucks) {
+                int eff = Math.min(75, luck);
+                int pLuck = DropRateBalanceService.calcBossGearDropPermilleWithLuck(bossHps[idx], luck);
+                assertEq(Math.min(250, p + eff / 5), pLuck,
+                        "W45 calcBossGearDropPermilleWithLuck(" + bossHps[idx] + ", " + luck + ")");
+                if (luck >= 75) {
+                    assertEq(p75, pLuck, "W45 boss drop luck capped at 75% for luck=" + luck);
+                }
+            }
+        }
+        double d75 = DropRateBalanceService.calcEffectiveTargetDays(15.0, 75);
+        int n75 = DropRateBalanceService.calcLuckScaledNumerator(
+                DropRateBalanceService.FOOD_DROP_NUM, DropRateBalanceService.FOOD_DROP_DEN, 75);
+        int[][] mobFormulas = {
+            {DropRateBalanceService.FOOD_DROP_NUM, DropRateBalanceService.FOOD_DROP_DEN},
+            {DropRateBalanceService.ANGEL_SHARD_NUM, DropRateBalanceService.ANGEL_SHARD_DEN},
+            {DropRateBalanceService.SKH_3MAP_NUM, DropRateBalanceService.SKH_3MAP_DEN},
+            {DropRateBalanceService.SKH_PRIVATE_NUM, DropRateBalanceService.SKH_PRIVATE_DEN},
+            {DropRateBalanceService.GOD_EQUIP_NUM, DropRateBalanceService.GOD_EQUIP_DEN},
+            {DropRateBalanceService.BI_KIEP_NUM, DropRateBalanceService.BI_KIEP_DEN}
+        };
+        for (int[] mf : mobFormulas) {
+            int base0 = DropRateBalanceService.calcLuckScaledNumerator(mf[0], mf[1], 0);
+            int base25 = DropRateBalanceService.calcLuckScaledNumerator(mf[0], mf[1], 25);
+            int base75 = DropRateBalanceService.calcLuckScaledNumerator(mf[0], mf[1], 75);
+            int base100 = DropRateBalanceService.calcLuckScaledNumerator(mf[0], mf[1], 100);
+            int base200 = DropRateBalanceService.calcLuckScaledNumerator(mf[0], mf[1], 200);
+            assertEq(mf[0], base0, "W45 mob drop luck=0 unchanged for " + mf[0] + "/" + mf[1]);
+            assertTrue(base0 <= base25 && base25 <= base75, "W45 mob drop scales monotonically for " + mf[0] + "/" + mf[1]);
+            assertEq(base75, base100, "W45 mob drop capped at 75% (luck=100) for " + mf[0] + "/" + mf[1]);
+            assertEq(base75, base200, "W45 mob drop capped at 75% (luck=200) for " + mf[0] + "/" + mf[1]);
+        }
+        assertTrue(Math.abs(d75 - 3.75) < 1e-9
+                && Math.abs(DropRateBalanceService.calcEffectiveTargetDays(15.0, 100) - d75) < 1e-9
+                && Math.abs(DropRateBalanceService.calcEffectiveTargetDays(15.0, 200) - d75) < 1e-9
+                && n75 == DropRateBalanceService.calcLuckScaledNumerator(
+                        DropRateBalanceService.FOOD_DROP_NUM, DropRateBalanceService.FOOD_DROP_DEN, 200),
+                "W45 effective target days and food numerator cap cleanly at 75% luck");
+
+        // --- 2. Boss.calcProgressiveHpDamageCap boundary matrix ---
+        long[] maxHps = {1L, 100L, 20_000_000L, 1_500_000_000L};
+        for (long maxHp : maxHps) {
+            long[] curHps = {0L, 1L, maxHp / 2L, (maxHp * 4L) / 5L, maxHp, maxHp * 2L};
+            long capAtZero = Boss.calcProgressiveHpDamageCap(0L, maxHp);
+            assertEq(1L, capAtZero, "W45 dmgCap(0, " + maxHp + ") == 1");
+            long prevCap = 0L;
+            for (long curHp : curHps) {
+                long cap = Boss.calcProgressiveHpDamageCap(curHp, maxHp);
+                assertTrue(cap >= 1L && cap <= Integer.MAX_VALUE,
+                        "W45 dmgCap(" + curHp + ", " + maxHp + ") in [1, MAX_INT]: " + cap);
+                if (curHp > 0L) {
+                    assertTrue(cap <= curHp && cap >= prevCap,
+                            "W45 dmgCap(" + curHp + ", " + maxHp + ") bounded & monotonic: " + cap);
+                    prevCap = cap;
+                }
+            }
+            assertEq(Boss.calcProgressiveHpDamageCap(maxHp, maxHp),
+                    Boss.calcProgressiveHpDamageCap(maxHp * 2L, maxHp),
+                    "W45 dmgCap(maxHp*2) clamps to dmgCap(maxHp) for maxHp=" + maxHp);
+        }
+
+        // --- 3. OpenPowerService.hasRequiredEquipForNextLimit / SetClothes.getEquipTier ---
+        assertEq(0, SetClothes.getEquipTier(null), "W45 getEquipTier(null) == 0");
+        assertEq(0, SetClothes.getEquipTier(makeEquipItem(100)), "W45 getEquipTier(100) == 0");
+        assertEq(1, SetClothes.getEquipTier(makeEquipItem(555)), "W45 getEquipTier(555) == 1");
+        assertEq(2, SetClothes.getEquipTier(makeEquipItem(650)), "W45 getEquipTier(650) == 2");
+        assertEq(3, SetClothes.getEquipTier(makeEquipItem(1048)), "W45 getEquipTier(1048) == 3");
+        assertEq(4, SetClothes.getEquipTier(makeEquipItem(1940)), "W45 getEquipTier(1940 Đại Thiên Sứ) == 4");
+        assertEq(4, SetClothes.getEquipTier(makeEquipItem(1954)), "W45 getEquipTier(1954 Đại Thiên Sứ) == 4");
+        assertEq(0, SetClothes.getEquipTier(makeEquipItem(1955)), "W45 getEquipTier(1955) == 0");
+
+        assertFalse(OpenPowerService.hasRequiredEquipForNextLimit(null), "W45 hasRequiredEquipForNextLimit(null)");
+        Player eqPlayer = new Player();
+        eqPlayer.nPoint = new NPoint(eqPlayer);
+        eqPlayer.inventory = new Inventory();
+        eqPlayer.inventory.itemsBody = new ArrayList<>();
+        for (int s = 0; s < 5; s++) {
+            eqPlayer.inventory.itemsBody.add(new Item());
+        }
+        eqPlayer.nPoint.limitPower = 3;
+        assertTrue(OpenPowerService.hasRequiredEquipForNextLimit(eqPlayer), "W45 limit 3 needs tier 0");
+        eqPlayer.nPoint.limitPower = 4;
+        assertFalse(OpenPowerService.hasRequiredEquipForNextLimit(eqPlayer), "W45 limit 4 fails with no gear");
+        for (int s = 0; s < 5; s++) {
+            eqPlayer.inventory.itemsBody.set(s, makeEquipItem(555 + s));
+        }
+        assertTrue(OpenPowerService.hasRequiredEquipForNextLimit(eqPlayer), "W45 limit 4 passes with 5x tier 1");
+        eqPlayer.nPoint.limitPower = 8;
+        assertFalse(OpenPowerService.hasRequiredEquipForNextLimit(eqPlayer), "W45 limit 8 fails with tier 1");
+        for (int s = 0; s < 5; s++) {
+            eqPlayer.inventory.itemsBody.set(s, makeEquipItem(650 + s));
+        }
+        assertTrue(OpenPowerService.hasRequiredEquipForNextLimit(eqPlayer), "W45 limit 8 passes with 5x tier 2");
+        eqPlayer.nPoint.limitPower = 10;
+        assertFalse(OpenPowerService.hasRequiredEquipForNextLimit(eqPlayer), "W45 limit 10 fails with tier 2");
+        for (int s = 0; s < 5; s++) {
+            eqPlayer.inventory.itemsBody.set(s, makeEquipItem(1048 + s));
+        }
+        assertTrue(OpenPowerService.hasRequiredEquipForNextLimit(eqPlayer), "W45 limit 10 passes with 5x tier 3");
+        for (int s = 0; s < 5; s++) {
+            eqPlayer.inventory.itemsBody.set(s, makeEquipItem(1940 + s));
+        }
+        assertTrue(OpenPowerService.hasRequiredEquipForNextLimit(eqPlayer), "W45 limit 10 passes with 5x Đại Thiên Sứ tier 4");
+
+        // --- 4. InventoryService.handleOption210(io.param = 20) terminates & <= 12 unique IDs ---
+        List<Template.ItemOptionTemplate> savedOptT = new ArrayList<>(Manager.ITEM_OPTION_TEMPLATES);
+        try {
+            while (Manager.ITEM_OPTION_TEMPLATES.size() <= 210) {
+                Template.ItemOptionTemplate ot = new Template.ItemOptionTemplate();
+                ot.id = Manager.ITEM_OPTION_TEMPLATES.size();
+                ot.name = "Opt " + ot.id + " +#";
+                Manager.ITEM_OPTION_TEMPLATES.add(ot);
+            }
+            Method m210 = InventoryService.class.getDeclaredMethod("handleOption210", Item.class);
+            m210.setAccessible(true);
+            Item it210 = new Item();
+            it210.itemOptions = new ArrayList<>();
+            it210.itemOptions.add(new Item.ItemOption(210, 20));
+            m210.invoke(InventoryService.gI(), it210);
+            Set<Integer> seenIds = ConcurrentHashMap.newKeySet();
+            for (Item.ItemOption io : it210.itemOptions) {
+                assertTrue(io != null && io.optionTemplate != null, "W45 handleOption210 produced non-null option");
+                assertTrue(io.optionTemplate.id != 210, "W45 handleOption210 removed option 210");
+                assertTrue(seenIds.add(io.optionTemplate.id), "W45 handleOption210 produced unique option id " + io.optionTemplate.id);
+            }
+            assertEq(12, it210.itemOptions.size(), "W45 handleOption210(param=20) caps at 12 unique options");
+        } finally {
+            Manager.ITEM_OPTION_TEMPLATES.clear();
+            Manager.ITEM_OPTION_TEMPLATES.addAll(savedOptT);
+        }
+
+        // --- 5. Item null itemOptions & [null, ItemOption(30, 0)] safety ---
+        Item nullOptItem = new Item();
+        nullOptItem.itemOptions = null;
+        assertFalse(nullOptItem.hasOption(30, 0), "W45 Item(null opts).hasOption(30, 0) == false");
+        assertTrue(nullOptItem.getOptionById(30) == null, "W45 Item(null opts).getOptionById(30) == null");
+        Item nullOptClone = nullOptItem.cloneItem();
+        assertTrue(nullOptClone != null && nullOptClone.itemOptions != null && nullOptClone.itemOptions.isEmpty(),
+                "W45 Item(null opts).cloneItem() returns empty list");
+        nullOptItem.dispose();
+        assertTrue(nullOptItem.itemOptions == null, "W45 Item(null opts).dispose() succeeds");
+
+        Item mixedItem = new Item();
+        mixedItem.itemOptions = new ArrayList<>();
+        mixedItem.itemOptions.add(null);
+        Template.ItemOptionTemplate t30 = new Template.ItemOptionTemplate();
+        t30.id = 30;
+        t30.name = "Không thể giao dịch";
+        mixedItem.itemOptions.add(new Item.ItemOption(t30, 0));
+        assertTrue(mixedItem.hasOption(30, 0), "W45 Item([null, 30:0]).hasOption(30, 0) == true");
+        assertFalse(mixedItem.hasOption(30, 1), "W45 Item([null, 30:0]).hasOption(30, 1) == false");
+        assertTrue(mixedItem.getOptionById(30) != null && mixedItem.getOptionById(30).param == 0,
+                "W45 Item([null, 30:0]).getOptionById(30) returns param 0");
+        Item mixedClone = mixedItem.cloneItem();
+        assertEq(1, mixedClone.itemOptions.size(), "W45 Item([null, 30:0]).cloneItem() skips null entry");
+        mixedItem.dispose();
+        assertTrue(mixedItem.itemOptions == null, "W45 Item([null, 30:0]).dispose() clears safely");
+
+        // --- 6. Util, TimeUtil & PanelTheme edge cases ---
+        int wideVal = Util.nextInt(Integer.MIN_VALUE, Integer.MAX_VALUE);
+        assertTrue(wideVal >= Integer.MIN_VALUE && wideVal <= Integer.MAX_VALUE,
+                "W45 Util.nextInt(MIN, MAX) completed without overflow");
+        for (int k = 0; k < 50; k++) {
+            int rev = Util.nextInt(10, 5);
+            assertTrue(rev >= 5 && rev <= 10, "W45 Util.nextInt(10, 5) in [5, 10]");
+        }
+        assertFalse(Util.isTrue(1L, 0L), "W45 Util.isTrue(1, 0) == false");
+        assertFalse(Util.isTrue(Float.NaN, 100L), "W45 Util.isTrue(NaN, 100) == false");
+
+        DateTimeFormatter hhmm = DateTimeFormatter.ofPattern("HH:mm");
+        LocalTime nowVnBefore = LocalTime.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        boolean overnightActual = TimeUtil.isTimeNowInRange("23:00", "01:00", "HH:mm");
+        LocalTime nowVnAfter = LocalTime.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        LocalTime startOv = LocalTime.parse("23:00", hhmm);
+        LocalTime endOv = LocalTime.parse("01:00", hhmm);
+        boolean expBefore = nowVnBefore.isAfter(startOv) || nowVnBefore.isBefore(endOv);
+        boolean expAfter = nowVnAfter.isAfter(startOv) || nowVnAfter.isBefore(endOv);
+        assertTrue(overnightActual == expBefore || overnightActual == expAfter,
+                "W45 TimeUtil.isTimeNowInRange overnight 23:00-01:00 matches OR semantics");
+
+        assertTrue(PanelTheme.tryParseInt("1.5") == null, "W45 PanelTheme.tryParseInt('1.5') == null");
+        assertTrue(PanelTheme.tryParseLong("1.5") == null, "W45 PanelTheme.tryParseLong('1.5') == null");
+        assertEq(1234, PanelTheme.tryParseInt("1,234").intValue(), "W45 PanelTheme.tryParseInt('1,234') == 1234");
+        assertEq(1234L, PanelTheme.tryParseLong("1,234").longValue(), "W45 PanelTheme.tryParseLong('1,234') == 1234");
+        assertTrue(PanelTheme.tryParseInt("99999999999999999999") == null, "W45 PanelTheme.tryParseInt(overflow) == null");
+        assertTrue(PanelTheme.tryParseLong("99999999999999999999") == null, "W45 PanelTheme.tryParseLong(overflow) == null");
+
+        // --- 7. ChatGlobalService.gI() concurrent singleton identity ---
+        int threads = 4;
+        CountDownLatch cgStart = new CountDownLatch(1);
+        CountDownLatch cgDone = new CountDownLatch(threads);
+        Set<ChatGlobalService> cgInstances = Collections.newSetFromMap(new ConcurrentHashMap<>());
+        AtomicInteger cgErrors = new AtomicInteger(0);
+        ExecutorService cgExec = Executors.newFixedThreadPool(threads);
+        try {
+            for (int t = 0; t < threads; t++) {
+                cgExec.submit(() -> {
+                    try {
+                        cgStart.await();
+                        ChatGlobalService inst = ChatGlobalService.gI();
+                        if (inst == null) {
+                            cgErrors.incrementAndGet();
+                        } else {
+                            cgInstances.add(inst);
+                        }
+                    } catch (Throwable ex) {
+                        cgErrors.incrementAndGet();
+                    } finally {
+                        cgDone.countDown();
+                    }
+                });
+            }
+            cgStart.countDown();
+            assertTrue(cgDone.await(10, TimeUnit.SECONDS), "W45 ChatGlobalService.gI() threads finished");
+        } finally {
+            cgExec.shutdownNow();
+        }
+        assertEq(0, cgErrors.get(), "W45 ChatGlobalService.gI() zero errors across 4 threads");
+        assertEq(1, cgInstances.size(), "W45 ChatGlobalService.gI() single identical instance across 4 threads");
+
+        // --- 8. 10,000x concurrent stress: Boss.calcProgressiveHpDamageCap & DropRateBalanceService ---
+        int itersPerThread = 2500;
+        CountDownLatch stStart = new CountDownLatch(1);
+        CountDownLatch stDone = new CountDownLatch(threads);
+        AtomicInteger stErrors = new AtomicInteger(0);
+        AtomicInteger stTotalCalls = new AtomicInteger(0);
+        ExecutorService stExec = Executors.newFixedThreadPool(threads);
+        try {
+            for (int t = 0; t < threads; t++) {
+                final int tid = t;
+                stExec.submit(() -> {
+                    try {
+                        stStart.await();
+                        for (int i = 0; i < itersPerThread; i++) {
+                            long maxHp = bossHps[(i + tid) % bossHps.length];
+                            long curHp = (i % 5 == 0) ? 0L : Math.max(1L, maxHp - (i * 1000L) % maxHp);
+                            long cap = Boss.calcProgressiveHpDamageCap(curHp, maxHp);
+                            if (cap < 1L || cap > Integer.MAX_VALUE || (curHp > 0L && cap > curHp)) {
+                                stErrors.incrementAndGet();
+                            }
+                            int pm = DropRateBalanceService.calcBossGearDropPermille(maxHp);
+                            int pmLuck = DropRateBalanceService.calcBossGearDropPermilleWithLuck(maxHp, lucks[i % lucks.length]);
+                            if (pm < 150 || pm > 200 || pmLuck < 150 || pmLuck > 250) {
+                                stErrors.incrementAndGet();
+                            }
+                            stTotalCalls.incrementAndGet();
+                        }
+                    } catch (Throwable ex) {
+                        stErrors.incrementAndGet();
+                    } finally {
+                        stDone.countDown();
+                    }
+                });
+            }
+            stStart.countDown();
+            assertTrue(stDone.await(15, TimeUnit.SECONDS), "W45 10,000x stress threads finished");
+        } finally {
+            stExec.shutdownNow();
+        }
+        assertEq(0, stErrors.get(), "W45 10,000x stress zero exceptions and deterministic bounds");
+        assertEq(10_000, stTotalCalls.get(), "W45 10,000x stress completed all 10,000 iterations");
+    }
+
+    private static Item makeEquipItem(int templateId) {
+        Item it = new Item();
+        it.template = new Template.ItemTemplate();
+        it.template.id = (short) templateId;
+        it.itemOptions = new ArrayList<>();
+        return it;
     }
 }

@@ -161,22 +161,37 @@ public class TrainingService {
                 NpcService.gI().createTutorial(player, -1, "Bạn tăng được " + Util.numberToMoney(tnsm) + " sức mạnh trong thời gian " + (time / 60) + " phút tập luyện Offline");
                 Service.gI().addSMTN(player, (byte) 2, tnsm, false);
             } else if (player.dangKyTapTuDong && time > 1800) {
-                boolean charged = false;
-                synchronized (player.inventory) {
-                    if (player.inventory.getGem() >= 1) {
-                        player.inventory.subGem(1);
-                        charged = true;
+                boolean hasGem = false;
+                if (player.inventory != null) {
+                    synchronized (player.inventory) {
+                        hasGem = player.inventory.getGem() >= 1;
                     }
                 }
-                if (charged) {
-                    Service.gI().sendMoney(player);
+                if (hasGem) {
                     final long gainTnsm = tnsm;
                     final int mins = time / 60;
                     TRAIN_SCHED.schedule(() -> {
                         try {
-                            if (player.zone == null || player.zone.map == null || player.beforeDispose || player.isDie()) {
+                            final player.Inventory inv = player.inventory;
+                            if (inv == null || player.zone == null || player.zone.map == null || player.beforeDispose || player.isDie()) {
                                 return;
                             }
+                            boolean charged = false;
+                            synchronized (inv) {
+                                if (inv != player.inventory || player.beforeDispose || player.isDie() || player.zone == null || player.zone.map == null) {
+                                    return;
+                                }
+                                if (inv.getGem() >= 1) {
+                                    inv.subGem(1);
+                                    charged = true;
+                                }
+                            }
+                            if (!charged) {
+                                player.dangKyTapTuDong = false;
+                                Service.gI().sendThongBao(player, "Bạn không đủ ngọc, đăng ký luyện tập tự động đã bị hủy");
+                                return;
+                            }
+                            Service.gI().sendMoney(player);
                             player.lastMapOffline = player.zone.map.mapId;
                             player.lastZoneOffline = player.zone.zoneId;
                             player.lastXOffline = player.location.x;

@@ -6,6 +6,9 @@ import item.Item;
 import item.Item.ItemOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import network.MySession;
 import npc.Npc;
 import player.Player;
 import services.InventoryService;
@@ -16,6 +19,8 @@ import shop.ShopService;
 import utils.Logger;
 
 public class ToriBot extends Npc {
+
+    private static final Set<Long> BUY_VIP_IN_FLIGHT = ConcurrentHashMap.newKeySet();
 
     public ToriBot(int mapId, int status, int cx, int cy, int tempId, int avartar) {
         super(mapId, status, cx, cy, tempId, avartar);
@@ -143,7 +148,12 @@ public class ToriBot extends Npc {
     }
 
     private void BuyVip(Player pl, int vipLevel, int cost) {
-        if (pl.getSession() == null) {
+        MySession session = pl.getSession();
+        if (session == null || pl.inventory == null) {
+            return;
+        }
+        if (!BUY_VIP_IN_FLIGHT.add(pl.id)) {
+            Service.gI().sendThongBao(pl, "Đang xử lý giao dịch VIP, vui lòng đợi...");
             return;
         }
         int requiredSlots = (vipLevel == 1) ? 6 : (vipLevel == 2) ? 7 : (vipLevel == 3) ? 9 : 10;
@@ -152,33 +162,40 @@ public class ToriBot extends Npc {
         boolean needPet = false;
         int newPurchaseCount = 0;
         List<Item> failedItems = new ArrayList<>();
-        int accountId = -1;
-        synchronized (pl.inventory) {
-            if (pl.getSession() == null) {
-                return;
-            }
-            accountId = pl.getSession().userId;
-            List<Item> rewards = buildVipRewards(vipLevel);
-            boolean rewardsValid = rewards != null && !rewards.isEmpty();
-            if (rewardsValid) {
-                for (Item r : rewards) {
-                    if (r == null || r.template == null) {
-                        rewardsValid = false;
-                        break;
+        int accountId = session.userId;
+        int currentVnd = session.vnd;
+        try {
+            List<Item> rewards;
+            synchronized (pl.inventory) {
+                rewards = buildVipRewards(vipLevel);
+                boolean rewardsValid = rewards != null && !rewards.isEmpty();
+                if (rewardsValid) {
+                    for (Item r : rewards) {
+                        if (r == null || r.template == null) {
+                            rewardsValid = false;
+                            break;
+                        }
                     }
                 }
+                if (pl.vipPurchaseCount >= 4) {
+                    failMsg = "Bạn đã mua tối đa 4 lượt VIP!";
+                } else if (!rewardsValid) {
+                    failMsg = "Dữ liệu quà VIP đang bảo trì, vui lòng thử lại sau!";
+                } else if (InventoryService.gI().getCountEmptyBag(pl) < requiredSlots) {
+                    failMsg = "Hành trang cần ít nhất " + requiredSlots + " ô trống để nhận trọn bộ quà VIP " + vipLevel + "!";
+                } else if (currentVnd < cost) {
+                    failMsg = "Không đủ tiền (" + (cost / 1000) + "k VND) để mua VIP!";
+                }
             }
-            if (pl.vipPurchaseCount >= 4) {
-                failMsg = "Bạn đã mua tối đa 4 lượt VIP!";
-            } else if (!rewardsValid) {
-                failMsg = "Dữ liệu quà VIP đang bảo trì, vui lòng thử lại sau!";
-            } else if (InventoryService.gI().getCountEmptyBag(pl) < requiredSlots) {
-                failMsg = "Hành trang cần ít nhất " + requiredSlots + " ô trống để nhận trọn bộ quà VIP " + vipLevel + "!";
-            } else if (pl.getSession().vnd < cost) {
-                failMsg = "Không đủ tiền (" + (cost / 1000) + "k VND) để mua VIP!";
-            } else if (!PlayerDAO.subvnd(pl, cost)) {
-                failMsg = "Không đủ tiền hoặc lỗi trừ VND, vui lòng thử lại!";
-            } else {
+            if (failMsg != null) {
+                Service.gI().sendThongBao(pl, failMsg);
+                return;
+            }
+            if (!PlayerDAO.subvnd(pl, cost)) {
+                Service.gI().sendThongBao(pl, "Không đủ tiền hoặc lỗi trừ VND, vui lòng thử lại!");
+                return;
+            }
+            synchronized (pl.inventory) {
                 if (pl.vip >= vipLevel) {
                     alreadyVipMsg = "Bạn đã có VIP cấp " + pl.vip + ". Bạn nhận lại trọn bộ phần thưởng gói VIP " + vipLevel + "!";
                 }
@@ -203,10 +220,8 @@ public class ToriBot extends Npc {
                     }
                 }
             }
-        }
-        if (failMsg != null) {
-            Service.gI().sendThongBao(pl, failMsg);
-            return;
+        } finally {
+            BUY_VIP_IN_FLIGHT.remove(pl.id);
         }
         if (needPet && pl.pet == null) {
             PetService.gI().createNormalPet(pl);

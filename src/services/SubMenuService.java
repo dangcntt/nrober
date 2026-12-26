@@ -72,30 +72,40 @@ public class SubMenuService {
                 }
                 break;
             case OTT:
-                if (plTarget != null) {
-                    if (plTarget.isBoss) {
-                        String[] selects = new String[]{"Kéo", "Búa", "Bao", "Hủy"};
-                        NpcService.gI().createMenuConMeo(player, ConstNpc.IGNORE_MENU, -1,
-                                "Chơi oẳn tù tì với " + plTarget.name + " mức cược 5tr.", selects);
-                        return;
-                    }
-                    if (plTarget.getSession() == null || !plTarget.getSession().actived) {
-                        Service.gI().sendThongBao(player, plTarget.name + " chưa kích hoạt tài khoản!");
-                        return;
-                    }
-                    if (player.getSession() == null || !player.getSession().actived) {
-                        Service.gI().sendThongBao(player, "Bạn chưa kích hoạt tài khoản!");
-                        return;
-                    }
-                    if (plTarget.inventory.gold < 5000000) {
-                        Service.gI().sendThongBao(player, plTarget.name + " không có đủ 5tr vàng.");
-                    } else if (player.inventory.gold < 5000000) {
-                        Service.gI().sendThongBao(player, "Bạn không có đủ 5tr vàng.");
-                    } else {
-                        String[] selects = new String[]{"Kéo", "Búa", "Bao", "Hủy"};
-                        NpcService.gI().createMenuConMeo(player, ConstNpc.OTT, -1,
-                                "Chơi oẳn tù tì với " + plTarget.name + " mức cược 5tr.", selects, plTarget);
-                    }
+                if (player == null || plTarget == null) {
+                    return;
+                }
+                if (plTarget == player || plTarget.id == player.id) {
+                    Service.gI().sendThongBao(player, "Không thể thực hiện với chính mình!");
+                    return;
+                }
+                if (player.zone == null || plTarget.zone == null || !player.zone.equals(plTarget.zone)) {
+                    Service.gI().sendThongBao(player, "Đối phương không ở cùng khu vực!");
+                    return;
+                }
+                if (player.inventory == null || plTarget.inventory == null) {
+                    return;
+                }
+                if (plTarget.isBoss) {
+                    String[] selects = new String[]{"Kéo", "Búa", "Bao", "Hủy"};
+                    NpcService.gI().createMenuConMeo(player, ConstNpc.IGNORE_MENU, -1,
+                            "Chơi oẳn tù tì với " + plTarget.name + " mức cược 5tr.", selects);
+                    return;
+                }
+                if (plTarget.getSession() == null || !plTarget.getSession().actived) {
+                    Service.gI().sendThongBao(player, plTarget.name + " chưa kích hoạt tài khoản!");
+                    return;
+                }
+                if (player.getSession() == null || !player.getSession().actived) {
+                    Service.gI().sendThongBao(player, "Bạn chưa kích hoạt tài khoản!");
+                    return;
+                }
+                if (plTarget.inventory.gold < 5000000) {
+                    Service.gI().sendThongBao(player, plTarget.name + " không có đủ 5tr vàng.");
+                } else if (player.inventory.gold < 5000000) {
+                    Service.gI().sendThongBao(player, "Bạn không có đủ 5tr vàng.");
+                } else {
+                    Service.gI().sendThongBao(player, "Tính năng đang bảo trì");
                 }
                 break;
             case CUU_SAT:

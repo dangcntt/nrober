@@ -282,29 +282,50 @@ public class GiaiCuuMiNuong implements Runnable {
         int bossDame = (int) Math.min(40_000L * memberScale / 5L, 2_000_000L);
         TuongGiuThanh b1 = null;
         TuongGiuThanh b2 = null;
+        boolean registered = false;
         try {
             b1 = new TuongGiuThanh(this.zone184, c, bossDame, bossHp, 360, 624);
             b2 = new TuongGiuThanh(this.zone184, c, bossDame, bossHp, 680, 624);
-            synchronized (this.bosses) {
-                this.bosses.add(b1);
-                this.bosses.add(b2);
+            synchronized (this) {
+                if (this.isOpened) {
+                    synchronized (this.bosses) {
+                        this.bosses.add(b1);
+                        this.bosses.add(b2);
+                    }
+                    this.stage2BossesSpawned = true;
+                    registered = true;
+                }
             }
-            this.stage2BossesSpawned = true;
-            broadcastDungeon("2 Tướng Giữ Thành đã xuất hiện tại Thành cổ 2!");
-        } catch (Exception e) {
-            e.printStackTrace();
-            if (b1 != null) {
+            if (!registered) {
                 try {
                     b1.leaveMap();
                 } catch (Exception ex) {
                     ex.printStackTrace();
                 }
-            }
-            if (b2 != null) {
                 try {
                     b2.leaveMap();
                 } catch (Exception ex) {
                     ex.printStackTrace();
+                }
+                return;
+            }
+            broadcastDungeon("2 Tướng Giữ Thành đã xuất hiện tại Thành cổ 2!");
+        } catch (Exception e) {
+            e.printStackTrace();
+            if (!registered) {
+                if (b1 != null) {
+                    try {
+                        b1.leaveMap();
+                    } catch (Exception ex) {
+                        ex.printStackTrace();
+                    }
+                }
+                if (b2 != null) {
+                    try {
+                        b2.leaveMap();
+                    } catch (Exception ex) {
+                        ex.printStackTrace();
+                    }
                 }
             }
             broadcastDungeon("Không thể triệu hồi Tướng Giữ Thành, phó bản sẽ đóng lại.");
@@ -319,19 +340,41 @@ public class GiaiCuuMiNuong implements Runnable {
         long clanPowerFactor = Math.max(1L, Math.min(20L, computeClanTotalPower() / 100_000_000_000L + 1L));
         int bossHp = (int) Math.min(250_000_000L * memberScale / 5L + clanPowerFactor * 20_000_000L, 1_900_000_000L);
         int bossDame = (int) Math.min(80_000L * memberScale / 5L, 3_000_000L);
+        ChuaTeThanhCo boss = null;
+        boolean registered = false;
         try {
-            ChuaTeThanhCo boss = new ChuaTeThanhCo(this.zone185, c, bossDame, bossHp);
-            this.chuateBoss = boss;
-            synchronized (this.bosses) {
-                this.bosses.add(boss);
-            }
+            boss = new ChuaTeThanhCo(this.zone185, c, bossDame, bossHp);
             long now = System.currentTimeMillis();
-            this.lastTimeWaterTick = now;
-            this.lastTimeSupportTick = now;
-            this.stage3BossSpawned = true;
+            synchronized (this) {
+                if (this.isOpened) {
+                    this.chuateBoss = boss;
+                    synchronized (this.bosses) {
+                        this.bosses.add(boss);
+                    }
+                    this.lastTimeWaterTick = now;
+                    this.lastTimeSupportTick = now;
+                    this.stage3BossSpawned = true;
+                    registered = true;
+                }
+            }
+            if (!registered) {
+                try {
+                    boss.leaveMap();
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                }
+                return;
+            }
             broadcastDungeon("Chúa tể Thành cổ đã xuất hiện trên võ đài! Hãy đứng trên võ đài để tránh nước dâng!");
         } catch (Exception e) {
             e.printStackTrace();
+            if (!registered && boss != null) {
+                try {
+                    boss.leaveMap();
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                }
+            }
             broadcastDungeon("Không thể triệu hồi Chúa tể Thành cổ, phó bản sẽ đóng lại.");
             finish();
             dispose();
