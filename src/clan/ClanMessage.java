@@ -32,7 +32,7 @@ public class ClanMessage {
 
     public ClanMessage(Clan clan) {
         this.clan = clan;
-        this.id = clan.clanMessageId++;
+        this.id = clan.clanMessageId.getAndIncrement();
         this.isNewMessage = 1;
         this.time = (int) (System.currentTimeMillis() / 1000 - 1000000000);
     }

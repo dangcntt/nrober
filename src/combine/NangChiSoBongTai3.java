@@ -101,16 +101,6 @@ public class NangChiSoBongTai3 {
         try {
             int currentHon = InventoryService.gI().getParam(player, ITEM_PARAM_INDEX, HON_BONG_TAI_ID);
             Item daXanhLam = InventoryService.gI().findItemBag(player, DA_XANH_LAM_ID);
-
-            if (currentHon < REQUIRED_HON_BONG_TAI || daXanhLam == null || daXanhLam.quantity < 1) {
-                Service.gI().sendThongBao(player, "Không đủ vật phẩm để thực hiện.");
-                return;
-            }
-            if (player.inventory.gem < player.combineNew.gemCombine) {
-                Service.gI().sendThongBao(player, "Bạn không đủ ngọc, còn thiếu " + (player.combineNew.gemCombine - player.inventory.gem) + " ngọc nữa!");
-                return;
-            }
-            player.inventory.gem -= player.combineNew.gemCombine;
             Item bongTai = player.combineNew.itemsCombine.stream()
                     .filter(it -> it != null && it.isNotNullItem() && it.template != null && it.template.id == BONG_TAI_C3_ID)
                     .findFirst()
@@ -120,8 +110,17 @@ public class NangChiSoBongTai3 {
                 Service.gI().sendThongBao(player, "Thiếu Bông tai Porata cấp 3.");
                 return;
             }
+            if (currentHon < REQUIRED_HON_BONG_TAI || daXanhLam == null || daXanhLam.quantity < 1) {
+                Service.gI().sendThongBao(player, "Không đủ vật phẩm để thực hiện.");
+                return;
+            }
+            if (player.inventory.gem < GEM_NANG_BT) {
+                Service.gI().sendThongBao(player, "Bạn không đủ ngọc, còn thiếu " + (GEM_NANG_BT - player.inventory.gem) + " ngọc nữa!");
+                return;
+            }
+            player.inventory.gem -= GEM_NANG_BT;
 
-            boolean success = Util.isTrue(player.combineNew.ratioCombine, 100);
+            boolean success = Util.isTrue(RATIO_NANG_CAP, 100);
             if (success) {
                 byte opt1 = randomOpt();
                 byte opt2 = randomOpt();

@@ -3,7 +3,10 @@ package combine;
 import consts.ConstNpc;
 import item.Item;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 import player.Player;
 import services.InventoryService;
 import services.ItemService;
@@ -25,6 +28,17 @@ public class TaiTaoCapsuleKichHoat {
     private static final int REQUIRED_KHOANG = 3;
     private static final int REQUIRED_CAPSULE = 1;
 
+    private static List<Item> getUniqueCombineItems(Player player) {
+        List<Item> unique = new ArrayList<>();
+        Set<Item> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Item item : player.combineNew.itemsCombine) {
+            if (item != null && item.isNotNullItem() && seen.add(item)) {
+                unique.add(item);
+            }
+        }
+        return unique;
+    }
+
     public static void showInfoCombine(Player player) {
         if (player.combineNew.itemsCombine.isEmpty()) {
             CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU, "Cần đặt đủ vật phẩm!", "Đóng");
@@ -34,7 +48,7 @@ public class TaiTaoCapsuleKichHoat {
         int countKhoang = 0;
         int countVatLieu2 = 0;
 
-        for (Item item : player.combineNew.itemsCombine) {
+        for (Item item : getUniqueCombineItems(player)) {
             if (item.template.id == KHOANG_TAI_CHE_ID) {
                 countKhoang += item.quantity;
             } else if (item.template.id == CAPSULE_ID) {
@@ -73,10 +87,11 @@ public class TaiTaoCapsuleKichHoat {
             return;
         }
 
+        List<Item> uniqueItems = getUniqueCombineItems(player);
         int countKhoang = 0;
         int countCapsule = 0;
 
-        for (Item item : player.combineNew.itemsCombine) {
+        for (Item item : uniqueItems) {
             if (item.template.id == KHOANG_TAI_CHE_ID) {
                 countKhoang += item.quantity;
             } else if (item.template.id == CAPSULE_ID) {
@@ -94,20 +109,29 @@ public class TaiTaoCapsuleKichHoat {
             return;
         }
 
-        player.inventory.gold -= GOLD_TAI_TAO;
-        removeItem(player, KHOANG_TAI_CHE_ID, REQUIRED_KHOANG);
-        removeItem(player, CAPSULE_ID, REQUIRED_CAPSULE);
+        if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+            Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
+            return;
+        }
 
         if (Util.isTrue(RATIO_TAI_TAO, 100)) {
             int itemId = 1655;
-            Item newItem = new Item();
-            newItem.template = ItemService.gI().getTemplate(itemId);
-            newItem.quantity = 1;
-            InventoryService.gI().addItemBag(player, newItem);
+            Item newItem = ItemService.gI().createNewItem((short) itemId, 1);
+            if (!InventoryService.gI().addItemBag(player, newItem)) {
+                Service.gI().sendThongBao(player, "Hành trang đã đầy!");
+                return;
+            }
+            player.inventory.gold -= GOLD_TAI_TAO;
+            removeItem(player, uniqueItems, KHOANG_TAI_CHE_ID, REQUIRED_KHOANG);
+            removeItem(player, uniqueItems, CAPSULE_ID, REQUIRED_CAPSULE);
 
             CombineService.gI().sendEffectSuccessCombine(player);
             Service.gI().sendThongBao(player, "Tái tạo thành công!");
         } else {
+            player.inventory.gold -= GOLD_TAI_TAO;
+            removeItem(player, uniqueItems, KHOANG_TAI_CHE_ID, REQUIRED_KHOANG);
+            removeItem(player, uniqueItems, CAPSULE_ID, REQUIRED_CAPSULE);
+
             CombineService.gI().sendEffectFailCombine(player);
             Service.gI().sendThongBao(player, "Tái tạo thất bại!");
         }
@@ -117,9 +141,8 @@ public class TaiTaoCapsuleKichHoat {
         CombineService.gI().reOpenItemCombine(player);
     }
 
-    private static void removeItem(Player player, int itemId, int quantityToRemove) {
-        List<Item> items = new ArrayList<>(player.combineNew.itemsCombine);
-        for (Item item : items) {
+    private static void removeItem(Player player, List<Item> uniqueItems, int itemId, int quantityToRemove) {
+        for (Item item : uniqueItems) {
             if (item != null && item.template != null && quantityToRemove > 0) {
                 if (item.template.id == itemId) {
                     int remove = Math.min(item.quantity, quantityToRemove);

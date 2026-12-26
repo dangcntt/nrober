@@ -36,6 +36,9 @@ import services_dungeon.NgocRongNamecService;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
@@ -295,7 +298,12 @@ public class EventManager {
     }
 
     private static boolean hasBossMatching(BossManager manager, Predicate<Boss> predicate) {
-        for (Boss b : new ArrayList<>(manager.getBosses())) {
+        List<Boss> bosses = manager.getBosses();
+        List<Boss> snapshot;
+        synchronized (bosses) {
+            snapshot = new ArrayList<>(bosses);
+        }
+        for (Boss b : snapshot) {
             if (b != null && predicate.test(b)) {
                 return true;
             }
@@ -308,7 +316,11 @@ public class EventManager {
     }
 
     private static void dismissMatchingBosses(BossManager manager, Predicate<Boss> predicate) {
-        List<Boss> snapshot = new ArrayList<>(manager.getBosses());
+        List<Boss> bosses = manager.getBosses();
+        List<Boss> snapshot;
+        synchronized (bosses) {
+            snapshot = new ArrayList<>(bosses);
+        }
         for (Boss b : snapshot) {
             if (b == null || !predicate.test(b)) {
                 continue;
@@ -484,9 +496,24 @@ public class EventManager {
         p.setProperty("FEATURE_CRAFTING_2_0", String.valueOf(FEATURE_CRAFTING_2_0));
         p.setProperty("FEATURE_TELEMETRY_BI", String.valueOf(FEATURE_TELEMETRY_BI));
         p.setProperty("MAX_ACTIVE_MAIN_TASK", String.valueOf(Math.max(28, Math.min(45, MAX_ACTIVE_MAIN_TASK))));
-        try (FileOutputStream fos = new FileOutputStream(CONFIG_FILE)) {
-            p.store(fos, "Cau hinh bat/tat su kien (Event on/off config)");
+        File target = new File(CONFIG_FILE);
+        File tmp = new File(CONFIG_FILE + ".tmp");
+        try {
+            try (FileOutputStream fos = new FileOutputStream(tmp)) {
+                p.store(fos, "Cau hinh bat/tat su kien (Event on/off config)");
+                fos.flush();
+                fos.getFD().sync();
+            }
+            try {
+                Files.move(tmp.toPath(), target.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException ex) {
+                Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (Exception e) {
+            if (tmp.exists()) {
+                tmp.delete();
+            }
             e.printStackTrace();
         }
     }

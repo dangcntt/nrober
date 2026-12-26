@@ -95,18 +95,27 @@ public class NangCapBongTai4 {
             Service.gI().sendThongBao(player, "Bạn không đủ nguyên liệu hoặc vàng/ngọc để nâng cấp BT4!");
             return;
         }
-        player.inventory.gold -= GOLD_BONG_TAI;
-        player.inventory.gem -= GEM_BONG_TAI;
+        if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+            Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
+            return;
+        }
         if (Util.isTrue(RATIO_BONG_TAI, 100)) {
             Item bt4 = ItemService.gI().createNewItem((short) ITEM_ID_BONG_TAI_C4, 1);
             bt4.itemOptions.add(new ItemOption(ITEM_OPTION_ID_CAP, ITEM_OPTION_VALUE_CAP_4));
+            if (!InventoryService.gI().addItemBag(player, bt4)) {
+                Service.gI().sendThongBao(player, "Hành trang đã đầy!");
+                return;
+            }
+            player.inventory.gold -= GOLD_BONG_TAI;
+            player.inventory.gem -= GEM_BONG_TAI;
             InventoryService.gI().subQuantityItemsBag(player, bongTai, 1);
-            InventoryService.gI().subParamItemsBag(player, ITEM_PARAM_INDEX, ITEM_ID_MANH_VO_BT4, REQUIRED_MANH_VO_FULL);
-            InventoryService.gI().addItemBag(player, bt4);
+            InventoryService.gI().subParamItemsBag(player, ITEM_ID_MANH_VO_BT4, ITEM_PARAM_INDEX, REQUIRED_MANH_VO_FULL);
             CombineService.gI().sendEffectSuccessCombine(player);
             Service.gI().sendThongBao(player, "Chúc mừng! Bạn đã nâng cấp thành công Bông tai Porata [+4]!");
         } else {
-            InventoryService.gI().subParamItemsBag(player, ITEM_PARAM_INDEX, ITEM_ID_MANH_VO_BT4, REQUIRED_MANH_VO_FAIL);
+            player.inventory.gold -= GOLD_BONG_TAI;
+            player.inventory.gem -= GEM_BONG_TAI;
+            InventoryService.gI().subParamItemsBag(player, ITEM_ID_MANH_VO_BT4, ITEM_PARAM_INDEX, REQUIRED_MANH_VO_FAIL);
             CombineService.gI().sendEffectFailCombine(player);
             Service.gI().sendThongBao(player, "Nâng cấp thất bại! Bị trừ " + REQUIRED_MANH_VO_FAIL + " Mảnh vỡ BT4.");
         }

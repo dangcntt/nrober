@@ -60,20 +60,21 @@ public class DanhBongSaoPhaLe {
     
     public static void danhBongSaoPhaLe(Player player) {
         if (player.combineNew.itemsCombine.size() == 2) {
-            int gold = player.combineNew.goldCombine;
-            int gem = player.combineNew.gemCombine;
-            if (player.inventory.gold < gold) {
+            if (player.inventory.gold < GOLD_NANG_CAP) {
                 Service.gI().sendThongBao(player, "Không đủ vàng để thực hiện");
                 return;
             }
-            if (player.inventory.gem < gem) {
-                Service.gI().sendThongBao(player, "Không đủ ngọc để thực hiện");
+            if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+                Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống");
                 return;
             }
 
             Item saoPhaLe = null;
             Item daMai = null;
             for (Item item : player.combineNew.itemsCombine) {
+                if (item == null || !item.isNotNullItem()) {
+                    continue;
+                }
                 if (item.template.id >= 1416 && item.template.id <= 1422) {
                     saoPhaLe = item;
                 } else if (item.template.id == 1439) {
@@ -82,10 +83,7 @@ public class DanhBongSaoPhaLe {
             }
 
             if (saoPhaLe != null && daMai != null && saoPhaLe.quantity >= 2) {
-                player.inventory.gold -= gold;
-                player.inventory.gem -= gem;
-
-                if (Util.isTrue(player.combineNew.ratioCombine, 100)) {
+                if (Util.isTrue(RATIO_NANG_CAP, 100)) {
                     int saoPhaLeLapLanhId = 1426 + (saoPhaLe.template.id - 1416);
                     Template.ItemTemplate newTemplate = ItemService.gI().getTemplate(saoPhaLeLapLanhId);
                     Item newItem = new Item();
@@ -95,10 +93,15 @@ public class DanhBongSaoPhaLe {
                         Item.ItemOption newOption = new Item.ItemOption(option.optionTemplate.id, option.param + 1);
                         newItem.itemOptions.add(newOption);
                     }
-                    InventoryService.gI().addItemBag(player, newItem);
+                    if (!InventoryService.gI().addItemBag(player, newItem)) {
+                        Service.gI().sendThongBao(player, "Hành trang đã đầy");
+                        return;
+                    }
+                    player.inventory.gold -= GOLD_NANG_CAP;
                     InventoryService.gI().subQuantityItemsBag(player, saoPhaLe, 2);
                     CombineService.gI().sendEffectSuccessCombine(player);
                 } else {
+                    player.inventory.gold -= GOLD_NANG_CAP;
                     CombineService.gI().sendEffectFailCombine(player);
                 }
 

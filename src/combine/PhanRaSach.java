@@ -50,17 +50,25 @@ public class PhanRaSach {
         }
         Item sachTuyetKy = null;
         for (Item item : player.combineNew.itemsCombine) {
-            if (item.isSachTuyetKy() || item.isSachTuyetKy2()) {
+            if (item != null && item.isNotNullItem() && (item.isSachTuyetKy() || item.isSachTuyetKy2())) {
                 sachTuyetKy = item;
             }
         }
         if (sachTuyetKy == null || player.inventory.gold < 10_000_000) {
             return;
         }
-        InventoryService.gI().subQuantityItemsBag(player, sachTuyetKy, 1);
+        if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+            Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
+            return;
+        }
         Item cuonSachCu = ItemService.gI().createNewItem((short) 1283, 5);
         cuonSachCu.itemOptions.add(new Item.ItemOption(30, 0));
-        InventoryService.gI().addItemBag(player, cuonSachCu);
+        if (!InventoryService.gI().addItemBag(player, cuonSachCu)) {
+            Service.gI().sendThongBao(player, "Hành trang đã đầy!");
+            return;
+        }
+        player.inventory.gold -= 10_000_000;
+        InventoryService.gI().subQuantityItemsBag(player, sachTuyetKy, 1);
         CombineService.gI().sendEffectSuccessCombine(player);
         Service.gI().sendMoney(player);
         InventoryService.gI().sendItemBags(player);

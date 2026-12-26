@@ -92,6 +92,8 @@ public class HocTuyetKy {
         CombineService.gI().whis.npcChat(player, "Bư cô lô, ba cô la, bư ra bư zô...");
         CombineService.gI().sendEffSuccessVip(player, skillTemplate.iconId);
         InventoryService.gI().sendItemBags(player);
+        Service.gI().sendMoney(player);
+        Service.gI().player(player);
     }
 
     private static int getSkillIdByGender(int gender) {

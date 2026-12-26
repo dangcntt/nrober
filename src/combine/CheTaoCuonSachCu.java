@@ -80,16 +80,24 @@ public class CheTaoCuonSachCu {
     }
 
     private static boolean hasSufficientSpace(Player player) {
-        return InventoryService.gI().getCountEmptyBag(player) > 0 || InventoryService.gI().findItemBag(player, CUON_SACH_CU_ID) != null;
+        if (InventoryService.gI().getCountEmptyBag(player) > 0) {
+            return true;
+        }
+        Item existing = InventoryService.gI().findItemBag(player, CUON_SACH_CU_ID);
+        return existing != null && existing.quantity < 99999;
     }
 
     private static void processSuccess(Player player, Item trangSachCu, Item biaSach) {
-        InventoryService.gI().subQuantityItemsBag(player, trangSachCu, REQUIRED_TRANG_SACH_CU);
-        InventoryService.gI().subQuantityItemsBag(player, biaSach, REQUIRED_BIA_SACH);
-
         Item cuonSachCu = ItemService.gI().createNewItem((short) CUON_SACH_CU_ID);
         cuonSachCu.itemOptions.add(new Item.ItemOption(30, 0));
-        InventoryService.gI().addItemBag(player, cuonSachCu);
+        if (!InventoryService.gI().addItemBag(player, cuonSachCu)) {
+            Service.gI().sendThongBao(player, "Hành trang đã đầy!");
+            return;
+        }
+
+        InventoryService.gI().subQuantityItemsBag(player, trangSachCu, REQUIRED_TRANG_SACH_CU);
+        InventoryService.gI().subQuantityItemsBag(player, biaSach, REQUIRED_BIA_SACH);
+        InventoryService.gI().sendItemBags(player);
 
         CombineService.gI().sendEffSuccessVip(player, cuonSachCu.template.iconID);
         Util.setTimeout(() -> {
@@ -101,6 +109,7 @@ public class CheTaoCuonSachCu {
     private static void processFailure(Player player, Item trangSachCu, Item biaSach) {
         InventoryService.gI().subQuantityItemsBag(player, trangSachCu, TRANG_SACH_CU_LOSS_ON_FAIL);
         InventoryService.gI().subQuantityItemsBag(player, biaSach, REQUIRED_BIA_SACH);
+        InventoryService.gI().sendItemBags(player);
 
         CombineService.gI().sendEffFailVip(player);
         Util.setTimeout(() -> {

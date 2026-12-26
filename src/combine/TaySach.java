@@ -17,6 +17,7 @@ public class TaySach {
     public static void showInfoCombine(Player player) {
         if (player.combineNew.itemsCombine.size() != 1) {
             Service.gI().sendDialogMessage(player, "Cần Sách Tuyệt Kỹ để tẩy.");
+            return;
         }
         Item sachTuyetKy = player.combineNew.itemsCombine.get(0);
         if (sachTuyetKy == null || !sachTuyetKy.isSachTuyetKy() && !sachTuyetKy.isSachTuyetKy2()) {
@@ -28,6 +29,7 @@ public class TaySach {
 
     public static void taySach(Player player) {
         if (player.combineNew.itemsCombine.size() != 1) {
+            return;
         }
         Item sachTuyetKy = player.combineNew.itemsCombine.get(0);
         if (sachTuyetKy == null || !sachTuyetKy.isSachTuyetKy() && !sachTuyetKy.isSachTuyetKy2()) {
@@ -39,8 +41,15 @@ public class TaySach {
         }
         for (int i = 0; i < sachTuyetKy.itemOptions.size(); i++) {
             Item.ItemOption io = sachTuyetKy.itemOptions.get(i);
-            if (io.optionTemplate.id == 21) {
+            if (io == null || io.optionTemplate == null) {
+                continue;
+            }
+            int oid = io.optionTemplate.id;
+            if (oid == 21) {
                 break;
+            }
+            if (oid == 30 || oid == 87 || oid == 212 || oid == 219) {
+                continue;
             }
             sachTuyetKy.itemOptions.set(i, new Item.ItemOption(217, 0));
         }

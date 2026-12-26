@@ -73,22 +73,24 @@ public class PhanRaTrangBiKichHoat {
                 Service.gI().sendThongBao(player, "Không đủ vật phẩm để thực hiện!");
                 return;
             }
-            player.inventory.gold -= GOLD_PHAN_RA;
-            InventoryService.gI().subQuantityItemsBag(player, item1, 1);
+            if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+                Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
+                return;
+            }
             if (Util.isTrue(RATIO_PHAN_RA, 100)) {
                 int itemId = 1656;
-                Item existingItem = InventoryService.gI().findItemBag(player, itemId);
-                if (existingItem != null) {
-                    existingItem.quantity += 1;
-                } else {
-                    Item newItem = new Item();
-                    newItem.template = ItemService.gI().getTemplate(itemId);
-                    newItem.quantity = 1;
-                    InventoryService.gI().addItemBag(player, newItem);
+                Item newItem = ItemService.gI().createNewItem((short) itemId, 1);
+                if (!InventoryService.gI().addItemBag(player, newItem)) {
+                    Service.gI().sendThongBao(player, "Hành trang đã đầy hoặc vật phẩm đã đạt giới hạn số lượng!");
+                    return;
                 }
+                player.inventory.gold -= GOLD_PHAN_RA;
+                InventoryService.gI().subQuantityItemsBag(player, item1, 1);
                 CombineService.gI().sendEffectSuccessCombine(player);
                 Service.gI().sendThongBao(player, "Phân rã thành công!");
             } else {
+                player.inventory.gold -= GOLD_PHAN_RA;
+                InventoryService.gI().subQuantityItemsBag(player, item1, 1);
                 CombineService.gI().sendEffectFailCombine(player);
                 Service.gI().sendThongBao(player, "Phân rã thất bại!");
             }

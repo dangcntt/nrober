@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import player.Player;
 import server.Client;
 import services.Service;
@@ -32,7 +33,7 @@ public class Clan {
 
     public static int NEXT_ID = 0;
 
-    public int clanMessageId = 0;
+    public final AtomicInteger clanMessageId = new AtomicInteger(0);
     private final List<ClanMessage> clanMessages;
 
     public static final byte LEADER = 0;
@@ -154,12 +155,7 @@ public class Clan {
         if (plOri == null || plOri.zone == null) {
             return;
         }
-        for (int i = this.membersInGame.size() - 1; i >= 0; i--) {
-            if (i >= this.membersInGame.size()) {
-                continue;
-            }
-            Player pl = this.membersInGame.get(i);
-
+        for (Player pl : this.membersInGame) {
             // Kiểm tra các điều kiện
             if (pl != null && !plOri.equals(pl) && pl.zone != null && plOri.zone.equals(pl.zone)) {
                 int levelOri = Service.gI().getCurrLevel(plOri); // Cấp độ người khởi xướng
@@ -261,9 +257,9 @@ public class Clan {
             this.membersInGame.remove(player);
         }
         if (cm != null) {
-            for (int i = this.membersInGame.size() - 1; i >= 0; i--) {
-                if (this.membersInGame.get(i).id == cm.id) {
-                    this.membersInGame.remove(i);
+            for (Player pl : this.membersInGame) {
+                if (pl != null && pl.id == cm.id) {
+                    this.membersInGame.remove(pl);
                     break;
                 }
             }
@@ -382,7 +378,7 @@ public class Clan {
 
     }
 
-    private String buildLeaderJson() {
+    public String buildLeaderJson() {
         ClanMember l = getLeader();
         if (l == null) {
             return "[]";
@@ -465,11 +461,19 @@ public class Clan {
         }
     }
 
+    private String buildThanhTichData(int level, long time) {
+        String safeName = this.name == null ? "" : JSONObject.escape(this.name)
+                .replace(",", " ")
+                .replace("[", "(")
+                .replace("]", ")");
+        return "[" + safeName + "," + level + "," + time + "," + System.currentTimeMillis() + "]";
+    }
+
     public void updatethanhTichBDKBForLeader() {
         try (Connection con = LocalManager.gI().getConnection(); PreparedStatement ps = con.prepareStatement(
                 "UPDATE player SET thanhTichBang = ? WHERE id = ? LIMIT 1")) {
 
-            String data = "[" + this.name + "," + this.levelDoneBanDoKhoBau + "," + this.thoiGianHoanThanhBDKB + "," + System.currentTimeMillis() + "]";
+            String data = buildThanhTichData(this.levelDoneBanDoKhoBau, this.thoiGianHoanThanhBDKB);
             ps.setString(1, data);
             ps.setInt(2, this.getLeader().id);
             ps.executeUpdate();
@@ -480,7 +484,7 @@ public class Clan {
     }
 
     public void updatethanhTichKhiGasForLeader() {
-        String TopKhiGasHuyDiet = "[" + this.name + "," + this.levelDoneKhiGas + "," + thoiGianHoanThanhKhiGas + "," + System.currentTimeMillis() + "]";
+        String TopKhiGasHuyDiet = buildThanhTichData(this.levelDoneKhiGas, thoiGianHoanThanhKhiGas);
         try (Connection con = LocalManager.gI().getConnection(); PreparedStatement ps = con.prepareStatement("UPDATE player SET thanhTichKhiGas = ? WHERE id = ? LIMIT 1")) {
             ps.setString(1, TopKhiGasHuyDiet);
             ps.setInt(2, this.getLeader().id);
@@ -491,7 +495,7 @@ public class Clan {
     }
 
     public void updatethanhTichCDRDForLeader() {
-        String TopConDuongRanDoc = "[" + this.name + "," + this.levelDoneCDRD + "," + thoiGianHoanThanhCDRD + "," + System.currentTimeMillis() + "]";
+        String TopConDuongRanDoc = buildThanhTichData(this.levelDoneCDRD, thoiGianHoanThanhCDRD);
         try (Connection con = LocalManager.gI().getConnection(); PreparedStatement ps = con.prepareStatement("UPDATE player SET thanhTichCDRD = ? WHERE id = ? LIMIT 1")) {
             ps.setString(1, TopConDuongRanDoc);
             ps.setInt(2, this.getLeader().id);

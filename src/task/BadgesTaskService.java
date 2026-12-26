@@ -29,10 +29,15 @@ public class BadgesTaskService {
     public static void updateDoneTask(Player player) {
         for (BadgesTask data : player.dataTaskBadges) {
             if (data.isDone()) {
+                boolean alreadyOwned = false;
                 for (BadgesData bg : player.dataBadges) {
                     if (bg.idBadGes == data.idBadgesReward) {
-                        return;
+                        alreadyOwned = true;
+                        break;
                     }
+                }
+                if (alreadyOwned) {
+                    continue;
                 }
                 BadgesData danhHieu = new BadgesData(player, data.idBadgesReward, 30);
                 player.dataBadges.add(danhHieu);

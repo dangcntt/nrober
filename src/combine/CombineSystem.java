@@ -60,6 +60,9 @@ public class CombineSystem {
 
     public static int getOptionDaPhaLe(Item daPhaLe) {
         if (daPhaLe.template.type == 30) {
+            if (daPhaLe.itemOptions == null || daPhaLe.itemOptions.isEmpty() || daPhaLe.itemOptions.get(0).optionTemplate == null) {
+                return -1;
+            }
             return daPhaLe.itemOptions.get(0).optionTemplate.id;
         }
         return switch (daPhaLe.template.id) {
@@ -98,6 +101,9 @@ public class CombineSystem {
 
     public static int getParamDaPhaLe(Item daPhaLe) {
         if (daPhaLe.template.type == 30) {
+            if (daPhaLe.itemOptions == null || daPhaLe.itemOptions.isEmpty()) {
+                return -1;
+            }
             return daPhaLe.itemOptions.get(0).param;
         }
         return switch (daPhaLe.template.id) {

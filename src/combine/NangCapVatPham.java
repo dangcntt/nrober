@@ -106,7 +106,7 @@ public class NangCapVatPham {
                         }
                     }
                     npcSay += "|2|Sau khi nâng cấp (+" + (level + 1) + ")\n|7|"
-                            + option.replaceAll("#", String.valueOf(param))
+                            + (option != null ? option.replaceAll("#", String.valueOf(param)) : "")
                             + "\n|7|Tỉ lệ thành công: " + player.combineNew.ratioCombine + "%\n"
                             + (player.combineNew.countDaNangCap > itemDNC.quantity ? "|7|" : "|1|")
                             + "Cần " + player.combineNew.countDaNangCap + " " + itemDNC.template.name
@@ -192,27 +192,10 @@ public class NangCapVatPham {
                 Service.gI().sendThongBao(player, "Tính năng nâng cấp +10 chưa mở!");
                 return;
             }
+            if (itemDo == null || itemDNC == null) {
+                return;
+            }
             if (CombineSystem.isCoupleItemNangCapCheck(itemDo, itemDNC)) {
-                int countDaNangCap = player.combineNew.countDaNangCap;
-                int gold = player.combineNew.goldCombine;
-                short countDaBaoVe = player.combineNew.countDaBaoVe;
-                if (player.inventory.gold < gold) {
-                    Service.gI().sendThongBao(player, "Không đủ vàng để thực hiện");
-                    return;
-                }
-
-                if (itemDNC.quantity < countDaNangCap) {
-                    return;
-                }
-                if (player.combineNew.itemsCombine.size() == 3) {
-                    if (Objects.isNull(itemDBV)) {
-                        return;
-                    }
-                    if (itemDBV.quantity < countDaBaoVe) {
-                        return;
-                    }
-                }
-
                 int level = 0;
                 Item.ItemOption optionLevel = null;
                 for (Item.ItemOption io : itemDo.itemOptions) {
@@ -222,7 +205,36 @@ public class NangCapVatPham {
                         break;
                     }
                 }
+                if (level == 9 && event.EventManager.FEATURE_UPGRADE_PLUS_10
+                        && itemDNC.template.id != CombineSystem.ITEM_DA_NANG_CAP_10) {
+                    Service.gI().sendThongBao(player, "Nâng cấp từ +9 lên +10 bắt buộc dùng Đá nâng cấp +10 và 2 Đá bảo vệ!");
+                    return;
+                }
                 if (level < MAX_LEVEL_ITEM) {
+                    int countDaNangCap = CombineSystem.getCountDaNangCapDo(level);
+                    int gold = CombineSystem.getGoldNangCapDo(level);
+                    short countDaBaoVe = (short) CombineSystem.getCountDaBaoVe(level);
+                    float ratio = (float) CombineSystem.getTileNangCapDo(level);
+                    player.combineNew.countDaNangCap = countDaNangCap;
+                    player.combineNew.goldCombine = gold;
+                    player.combineNew.countDaBaoVe = countDaBaoVe;
+                    player.combineNew.ratioCombine = ratio;
+
+                    if (countDaNangCap <= 0 || gold <= 0) {
+                        return;
+                    }
+                    if (player.inventory.gold < gold) {
+                        Service.gI().sendThongBao(player, "Không đủ vàng để thực hiện");
+                        return;
+                    }
+                    if (itemDNC.quantity < countDaNangCap) {
+                        return;
+                    }
+                    if (player.combineNew.itemsCombine.size() == 3) {
+                        if (Objects.isNull(itemDBV) || itemDBV.quantity < countDaBaoVe) {
+                            return;
+                        }
+                    }
                     if (level >= 8 && (player.combineNew.itemsCombine.size() != 3 || Objects.isNull(itemDBV) || itemDBV.quantity < countDaBaoVe)) {
                         Service.gI().sendThongBao(player, "Nâng cấp lên +" + (level + 1) + " bắt buộc cần " + countDaBaoVe + " đá bảo vệ!");
                         return;
@@ -246,18 +258,21 @@ public class NangCapVatPham {
                     }
                     boolean upgraded = (event.EventManager.FEATURE_CRAFTING_2_0 && level >= 6 && level <= 9)
                             ? services.CraftingBatchService.gI().rollUpgradeWithPity(player, level)
-                            : Util.isTrue(player.combineNew.ratioCombine, 100);
+                            : Util.isTrue(ratio, 100);
                     if (upgraded) {
-                        option.param += (option.param * 10 / 100) < 1 ? 1 : (option.param * 10 / 100);
+                        if (option != null) {
+                            option.param += (option.param * 10 / 100) < 1 ? 1 : (option.param * 10 / 100);
+                        }
                         if (option2 != null) {
                             option2.param += (option2.param * 10 / 100) < 1 ? 1 : (option2.param * 10 / 100);
                         }
                         if (optionLevel == null) {
-                            itemDo.itemOptions.add(new Item.ItemOption(72, 1));
+                            optionLevel = new Item.ItemOption(72, 1);
+                            itemDo.itemOptions.add(optionLevel);
                         } else {
                             optionLevel.param++;
                         }
-                        if (optionLevel != null && optionLevel.param >= 10) {
+                        if (optionLevel.param >= 10) {
                             ServerNotify.gI().notify("Chúc mừng " + player.name + " đã nâng cấp thành công " + itemDo.template.name + " lên +10!");
                         }
                         CombineService.gI().sendEffectSuccessCombine(player);
@@ -267,11 +282,15 @@ public class NangCapVatPham {
                         }
                     } else {
                         if ((level == 2 || level == 4 || level == 6) && (player.combineNew.itemsCombine.size() != 3)) {
-                            option.param -= (option.param * 11 / 100) < 1 ? 1 : (option.param * 11 / 100);
+                            if (option != null) {
+                                option.param -= (option.param * 11 / 100) < 1 ? 1 : (option.param * 11 / 100);
+                            }
                             if (option2 != null) {
                                 option2.param -= (option2.param * 11 / 100) < 1 ? 1 : (option2.param * 11 / 100);
                             }
-                            optionLevel.param--;
+                            if (optionLevel != null && optionLevel.param > 0) {
+                                optionLevel.param--;
+                            }
 
                             Item.ItemOption downgradeOption = itemDo.itemOptions.stream()
                                     .filter(io -> io.optionTemplate.id == 209)
@@ -300,7 +319,7 @@ public class NangCapVatPham {
                     if (player.combineNew.itemsCombine.size() == 3) {
                         InventoryService.gI().subQuantityItemsBag(player, itemDBV, countDaBaoVe);
                     }
-                    InventoryService.gI().subQuantityItemsBag(player, itemDNC, player.combineNew.countDaNangCap);
+                    InventoryService.gI().subQuantityItemsBag(player, itemDNC, countDaNangCap);
                     InventoryService.gI().sendItemBags(player);
                     Service.gI().sendMoney(player);
                     CombineService.gI().reOpenItemCombine(player);

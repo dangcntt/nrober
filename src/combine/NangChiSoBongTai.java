@@ -92,22 +92,22 @@ public class NangChiSoBongTai {
         try {
             int currentHonSoLuong = InventoryService.gI().getParam(player, ITEM_PARAM_INDEX, HON_BONG_TAI_ID);
             Item daXanhLam = InventoryService.gI().findItemBag(player, DA_XANH_LAM_ID);
+            Item bongTai = player.combineNew.itemsCombine.stream()
+                    .filter(item -> item != null && item.isNotNullItem() && item.template.id == BONG_TAI_ID)
+                    .findFirst().orElse(null);
 
-            if (currentHonSoLuong < REQUIRED_HON_BONG_TAI || daXanhLam == null) {
+            if (bongTai == null || currentHonSoLuong < REQUIRED_HON_BONG_TAI || daXanhLam == null || daXanhLam.quantity < 1) {
                 Service.gI().sendThongBao(player, "Không đủ vật phẩm để thực hiện.");
                 return;
             }
-            if (player.inventory.gem < player.combineNew.gemCombine) {
-                Service.gI().sendThongBao(player, "Bạn không đủ ngọc, còn thiếu " + (player.combineNew.gemCombine - player.inventory.gem) + " ngọc nữa!");
+            if (player.inventory.gem < GEM_NANG_BT) {
+                Service.gI().sendThongBao(player, "Bạn không đủ ngọc, còn thiếu " + (GEM_NANG_BT - player.inventory.gem) + " ngọc nữa!");
                 return;
             }
             
-            player.inventory.gem -= player.combineNew.gemCombine;
-            
-            // Lấy item bông tai từ trong ô combine
-            Item bongTai = player.combineNew.itemsCombine.stream().filter(item -> item.template.id == BONG_TAI_ID).findFirst().orElse(null);
+            player.inventory.gem -= GEM_NANG_BT;
 
-            if (Util.isTrue(player.combineNew.ratioCombine, 100)) {
+            if (Util.isTrue(RATIO_NANG_CAP, 100)) {
                 byte optionId = UPGRADE_OPTIONS[Util.nextInt(0, UPGRADE_OPTIONS.length - 1)];
                 byte param = (byte) Util.nextInt(PARAM_MIN, PARAM_MAX);
                 

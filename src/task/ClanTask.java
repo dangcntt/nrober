@@ -37,6 +37,7 @@ public class ClanTask {
     public void reset() {
         this.template = null;
         this.count = 0;
+        this.maxCount = 0;
         this.level = 0;
         this.notify0 = false;
         this.notify10 = false;
@@ -62,7 +63,7 @@ public class ClanTask {
     }
 
     public boolean isDone() {
-        return this.count >= this.maxCount;
+        return this.maxCount > 0 && this.count >= this.maxCount;
     }
 
     public String getName() {
@@ -90,6 +91,9 @@ public class ClanTask {
     }
 
     public int getPercentProcess() {
+        if (this.maxCount <= 0) {
+            return 0;
+        }
         if (this.count >= this.maxCount) {
             return 100;
         }

@@ -19,13 +19,26 @@ public class NangGiapCap6 {
     private static final int GIAP_CAP_6_ID = 1904;
     private static final int SO_LUONG_GIAP = 3;
 
+    private static boolean isItemInBag(Player player, Item target) {
+        if (target == null) {
+            return false;
+        }
+        for (Item item : player.inventory.itemsBag) {
+            if (item == target) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // Lấy danh sách giáp cấp 5 trong hành trang, ưu tiên món được chọn
     private static List<Item> getDanhSachGiap(Player player, Item giapChon) {
         List<Item> danhSach = new ArrayList<>();
 
         if (giapChon != null
-                && giapChon.template != null
-                && giapChon.template.id == GIAP_CAP_5_ID) {
+                && giapChon.isNotNullItem()
+                && giapChon.template.id == GIAP_CAP_5_ID
+                && isItemInBag(player, giapChon)) {
             danhSach.add(giapChon);
         }
 

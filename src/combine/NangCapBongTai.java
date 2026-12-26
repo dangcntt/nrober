@@ -111,6 +111,9 @@ public class NangCapBongTai {
             Item bongTai = null;
             Item manhVo = null;
             for (Item item : player.combineNew.itemsCombine) {
+                if (item == null || !item.isNotNullItem()) {
+                    continue;
+                }
                 if (item.template.id == ITEM_ID_BONG_TAI_C1) {
                     bongTai = item;
                 } else if (item.template.id == ITEM_ID_MANH_VO_BT) {
@@ -119,6 +122,11 @@ public class NangCapBongTai {
             }
 
             if (bongTai != null && manhVo != null) {
+                int currentMvp = InventoryService.gI().getParam(player, ITEM_PARAM_INDEX, ITEM_ID_MANH_VO_BT);
+                if (currentMvp < REQUIRED_MANH_VO_FULL) {
+                    Service.gI().sendThongBao(player, "Không đủ " + REQUIRED_MANH_VO_FULL + " mảnh vỡ bông tai.");
+                    return;
+                }
                 Item bongTaiCap2 = InventoryService.gI().findItemBag(player, ITEM_ID_BONG_TAI_C2);
                 if (bongTaiCap2 != null) {
                     Service.gI().sendThongBao(player, "Ngươi đã có bông tai Porata cấp 2 trong hành trang rồi, không thể nâng cấp nữa.");

@@ -26,7 +26,7 @@ public class TaoDaMai {
                 player.combineNew.goldCombine = GOLD_TAO_DA;
                 player.combineNew.ratioCombine = RATIO_TAO_DA;
 
-                String npcSay = "|2|Tạo Dùi Đục từ Đá Mài\n";
+                String npcSay = "|2|Tạo Đá Mài từ Dùi Đục\n";
                 npcSay += "|2|Cần 5 Dùi Đục\n";
                 npcSay += "|2|Tỉ lệ thành công: " + player.combineNew.ratioCombine + "%\n";
                 npcSay += "|2|Cần: " + Util.numberToMoney(player.combineNew.goldCombine) + " vàng\n";
@@ -50,25 +50,32 @@ public class TaoDaMai {
 
     public static void CheTaoDuiDuc(Player player) {
         if (player.combineNew.itemsCombine.size() == 1) {
-            int gold = player.combineNew.goldCombine;
-
-            if (player.inventory.gold < gold) {
+            if (player.inventory.gold < GOLD_TAO_DA) {
                 Service.gI().sendThongBao(player, "Không đủ vàng để thực hiện");
+                return;
+            }
+            if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+                Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống");
                 return;
             }
 
             Item DuiDuc = player.combineNew.itemsCombine.get(0);
-            if (DuiDuc.template.id == 1438 && DuiDuc.quantity >= 5) {
-                player.inventory.gold -= gold;
-                InventoryService.gI().subQuantityItemsBag(player, DuiDuc, 5);
-                if (Util.isTrue(player.combineNew.ratioCombine, 100)) {
-                    Template.ItemTemplate hematiteTemplate = ItemService.gI().getTemplate(1439); 
+            if (DuiDuc != null && DuiDuc.isNotNullItem() && DuiDuc.template.id == 1438 && DuiDuc.quantity >= 5) {
+                if (Util.isTrue(RATIO_TAO_DA, 100)) {
+                    Template.ItemTemplate daMaiTemplate = ItemService.gI().getTemplate(1439);
                     Item DaMai = new Item();
-                    DaMai.template = hematiteTemplate;
+                    DaMai.template = daMaiTemplate;
                     DaMai.quantity = 1;
-                    InventoryService.gI().addItemBag(player, DaMai);
+                    if (!InventoryService.gI().addItemBag(player, DaMai)) {
+                        Service.gI().sendThongBao(player, "Hành trang đã đầy");
+                        return;
+                    }
+                    player.inventory.gold -= GOLD_TAO_DA;
+                    InventoryService.gI().subQuantityItemsBag(player, DuiDuc, 5);
                     CombineService.gI().sendEffectSuccessCombine(player);
                 } else {
+                    player.inventory.gold -= GOLD_TAO_DA;
+                    InventoryService.gI().subQuantityItemsBag(player, DuiDuc, 5);
                     CombineService.gI().sendEffectFailCombine(player);
                 }
 

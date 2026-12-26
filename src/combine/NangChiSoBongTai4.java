@@ -88,15 +88,17 @@ public class NangChiSoBongTai4 {
         }
 
         player.inventory.gem -= GEM_NANG_BT4;
-        InventoryService.gI().subParamItemsBag(player, ITEM_PARAM_INDEX, HON_BONG_TAI_ID, REQUIRED_HON);
+        InventoryService.gI().subParamItemsBag(player, HON_BONG_TAI_ID, ITEM_PARAM_INDEX, REQUIRED_HON);
         InventoryService.gI().subQuantityItemsBag(player, da, REQUIRED_DA);
+        boolean isBound = false;
         ItemOption lockedOpt = null;
-        if (khoa != null) {
-            for (ItemOption op : bongTai.itemOptions) {
-                if (op != null && op.optionTemplate != null && op.optionTemplate.id != 72 && op.optionTemplate.id != 30) {
-                    if (lockedOpt == null || op.param > lockedOpt.param) {
-                        lockedOpt = new ItemOption(op.optionTemplate.id, op.param);
-                    }
+        for (ItemOption op : bongTai.itemOptions) {
+            if (op == null || op.optionTemplate == null) continue;
+            if (op.optionTemplate.id == 30) {
+                isBound = true;
+            } else if (khoa != null && op.optionTemplate.id != 72) {
+                if (lockedOpt == null || op.param > lockedOpt.param) {
+                    lockedOpt = new ItemOption(op.optionTemplate.id, op.param);
                 }
             }
         }
@@ -107,6 +109,9 @@ public class NangChiSoBongTai4 {
             }
             bongTai.itemOptions.clear();
             bongTai.itemOptions.add(new ItemOption(72, 4));
+            if (isBound) {
+                bongTai.itemOptions.add(new ItemOption(30, 0));
+            }
             int totalRolls = Util.isTrue(35, 100) ? 3 : 2;
             if (lockedOpt != null) {
                 bongTai.itemOptions.add(lockedOpt);

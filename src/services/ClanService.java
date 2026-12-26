@@ -25,6 +25,8 @@ import utils.Util;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.concurrent.ConcurrentHashMap;
 import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
 import utils.TimeUtil;
@@ -60,6 +62,11 @@ public class ClanService {
     //clan invite
     private static final byte SEND_INVITE_CLAN = 0;
     private static final byte ACCEPT_JOIN_CLAN = 1;
+    private static final long INVITE_TIMEOUT_MS = 60_000L;
+    private static final int MAX_DEPUTIES = 3;
+
+    // Pending invites: playerId -> (clanId -> expireAtMs)
+    private final ConcurrentHashMap<Long, ConcurrentHashMap<Integer, Long>> pendingInvites = new ConcurrentHashMap<>();
 
     private static ClanService instance;
 
@@ -74,13 +81,15 @@ public class ClanService {
     }
 
     public Clan getClanById(int id) throws Exception {
-        return getClanById(0, Manager.getNumClan(), id);
+        synchronized (Manager.CLANS) {
+            return getClanById(0, Manager.getNumClan() - 1, id);
+        }
     }
 
     private Clan getClanById(int l, int r, int id) throws Exception {
         if (l <= r) {
-            int m = (l + r) / 2;
-            Clan clan = null;
+            int m = (l + r) >>> 1;
+            Clan clan;
             try {
                 clan = Manager.CLANS.get(m);
             } catch (Exception e) {
@@ -172,48 +181,91 @@ public class ClanService {
     //cho đậu
     public void clanDonate(Player plGive, Message msg) {
         Clan clan = plGive.clan;
-        if (clan != null) {
-            try {
-                ClanMessage cmg = clan.getClanMessage(msg.reader().readInt());
-                if (cmg != null) {
-                    if (cmg.receiveDonate < cmg.maxDonate) {
-                        Player plReceive = clan.getPlayerOnline(cmg.playerId);
-                        if (plReceive != null) {
-                            Item pea = null;
-                            for (Item item : plGive.inventory.itemsBox) {
-                                if (item.isNotNullItem() && item.template.type == 6) {
-                                    pea = item;
-                                    break;
-                                }
-                            }
-                            if (pea != null) {
-                                InventoryService.gI().subQuantityItem(plGive.inventory.itemsBox, pea, 1);
-                                Item peaCopy = ItemService.gI().createNewItem(pea.template.id);
-                                peaCopy.itemOptions = pea.itemOptions;
-                                InventoryService.gI().addItemBag(plReceive, peaCopy);
-                                InventoryService.gI().sendItemBags(plReceive);
-                                Service.gI().sendThongBao(plReceive, plGive.name + " đã cho bạn " + peaCopy.template.name);
-                                cmg.receiveDonate++;
-                                clan.sendMessageClan(cmg);
-                                AchievementService.gI().checkDoneTask(plGive, ConstAchievement.HO_TRO_DONG_DOI);
+        if (clan == null) {
+            return;
+        }
+        try {
+            ClanMessage cmg = clan.getClanMessage(msg.reader().readInt());
+            if (cmg == null || cmg.type != ASK_FOR_PEA) {
+                return;
+            }
+            Player onlineReceiver = Client.gI().getPlayer(cmg.playerId);
+            boolean isOfflineReceiver = (onlineReceiver == null);
+            Player plReceive = isOfflineReceiver ? beardev.loadById(cmg.playerId) : onlineReceiver;
+            if (plReceive == null) {
+                Service.gI().sendThongBao(plGive, "Người chơi hiện không online");
+                return;
+            }
 
-                                //Cho đậu player offline
-                                if (plReceive.isOffline) {
-                                    plReceive.notify = plGive.name + " đã cho bạn " + peaCopy.template.name;
-                                    PlayerDAO.updatePlayer(plReceive);
-                                }
-                            } else {
-                                Service.gI().sendThongBao(plGive, "Không tìm thấy đậu trong rương");
-                            }
-                        } else {
-                            Service.gI().sendThongBao(plGive, "Người chơi hiện không online");
+            Object lock1 = plGive.id <= plReceive.id ? plGive.inventory : plReceive.inventory;
+            Object lock2 = plGive.id <= plReceive.id ? plReceive.inventory : plGive.inventory;
+
+            Item peaCopy = null;
+            boolean donated = false;
+            synchronized (lock1) {
+                synchronized (lock2) {
+                    synchronized (cmg) {
+                        if (cmg.type != ASK_FOR_PEA || cmg.receiveDonate >= cmg.maxDonate) {
+                            return;
                         }
+                        if (InventoryService.gI().getCountEmptyBag(plReceive) <= 0) {
+                            Service.gI().sendThongBao(plGive, "Hành trang người nhận đã đầy");
+                            return;
+                        }
+                        Item pea = null;
+                        for (Item item : plGive.inventory.itemsBox) {
+                            if (item != null && item.isNotNullItem() && item.template.type == 6 && item.quantity >= 1) {
+                                pea = item;
+                                break;
+                            }
+                        }
+                        if (pea == null) {
+                            Service.gI().sendThongBao(plGive, "Không tìm thấy đậu trong rương");
+                            return;
+                        }
+                        peaCopy = ItemService.gI().createNewItem(pea.template.id);
+                        peaCopy.itemOptions = new ArrayList<>();
+                        if (pea.itemOptions != null) {
+                            for (Item.ItemOption io : pea.itemOptions) {
+                                if (io != null) {
+                                    peaCopy.itemOptions.add(new Item.ItemOption(io));
+                                }
+                            }
+                        }
+                        if (!InventoryService.gI().addItemBag(plReceive, peaCopy)) {
+                            Service.gI().sendThongBao(plGive, "Hành trang người nhận đã đầy");
+                            return;
+                        }
+                        InventoryService.gI().subQuantityItem(plGive.inventory.itemsBox, pea, 1);
+                        cmg.receiveDonate++;
+                        donated = true;
                     }
                 }
-            } catch (Exception e) {
             }
-        }
 
+            if (donated && peaCopy != null) {
+                ClanMember cmGive = clan.getClanMember((int) plGive.id);
+                if (cmGive != null) {
+                    cmGive.donate++;
+                }
+                ClanMember cmReceive = clan.getClanMember(cmg.playerId);
+                if (cmReceive != null) {
+                    cmReceive.receiveDonate++;
+                }
+                InventoryService.gI().sendItemBox(plGive);
+                if (!isOfflineReceiver) {
+                    InventoryService.gI().sendItemBags(plReceive);
+                    Service.gI().sendThongBao(plReceive, plGive.name + " đã cho bạn " + peaCopy.template.name);
+                } else if (Client.gI().getPlayer(cmg.playerId) == null) {
+                    plReceive.notify = plGive.name + " đã cho bạn " + peaCopy.template.name;
+                    PlayerDAO.updatePlayer(plReceive);
+                }
+                clan.sendMessageClan(cmg);
+                AchievementService.gI().checkDoneTask(plGive, ConstAchievement.HO_TRO_DONG_DOI);
+            }
+        } catch (Exception e) {
+            Logger.logException(ClanService.class, e, "clanDonate");
+        }
     }
 
     public void joinClan(Player player, Message msg) {
@@ -292,6 +344,10 @@ public class ClanService {
                     Service.gI().sendThongBao(player, pl.name + " đang giữ ngọc rồng sao đen, không thể mời");
                     return;
                 }
+                long now = System.currentTimeMillis();
+                ConcurrentHashMap<Integer, Long> invites = pendingInvites.computeIfAbsent(pl.id, k -> new ConcurrentHashMap<>());
+                invites.entrySet().removeIf(entry -> entry.getValue() < now);
+                invites.put(player.clan.id, now + INVITE_TIMEOUT_MS);
                 Service.gI().sendThongBao(player, "Đã gửi lời mời đến " + pl.name);
                 Message msg;
                 try {
@@ -314,6 +370,15 @@ public class ClanService {
      */
     private void acceptJoinClan(Player player, int clanId) {
         try {
+            ConcurrentHashMap<Integer, Long> invites = pendingInvites.get(player.id);
+            Long expireAt = invites != null ? invites.remove(clanId) : null;
+            if (invites != null && invites.isEmpty()) {
+                pendingInvites.remove(player.id, invites);
+            }
+            if (expireAt == null || expireAt < System.currentTimeMillis()) {
+                Service.gI().sendThongBao(player, "Lời mời vào bang đã hết hạn hoặc không hợp lệ");
+                return;
+            }
             if (TaskService.gI().getIdTask(player) < ConstTask.TASK_10_0) {
                 Service.gI().sendThongBao(player, "Bạn chưa thể vào bang lúc này");
                 return;
@@ -324,11 +389,19 @@ public class ClanService {
             }
             if (player.clan == null) {
                 Clan clan = getClanById(clanId);
-                if (clan != null && clan.getCurrMembers() < clan.maxMember) {
-                    clan.addClanMember(player, Clan.MEMBER);
-                    clan.addMemberOnline(player);
-                    player.clan = clan;
-
+                boolean joined = false;
+                if (clan != null) {
+                    synchronized (clan) {
+                        if (player.clan == null && clan.getCurrMembers() < clan.maxMember) {
+                            clan.addClanMember(player, Clan.MEMBER);
+                            clan.addMemberOnline(player);
+                            player.clan = clan;
+                            joined = true;
+                        }
+                    }
+                }
+                if (joined) {
+                    pendingInvites.remove(player.id);
                     clan.sendMyClanForAllMember();
                     this.sendClanId(player);
                     Service.gI().sendFlagBag(player);
@@ -340,6 +413,7 @@ public class ClanService {
                     Service.gI().sendThongBao(player, "Bang đã đủ thành viên không thể gia nhập");
                 }
             } else {
+                pendingInvites.remove(player.id);
                 Service.gI().sendThongBao(player, "Không thể thực hiện");
             }
         } catch (Exception ex) {
@@ -354,65 +428,86 @@ public class ClanService {
         Clan clan = player.clan;
         if (clan != null && clan.isLeader(player)) {
             ClanMessage cmg = clan.getClanMessage(clanMessageId);
-            boolean existInClan = false;
-            for (ClanMember cm : clan.members) {
-                if (cm.id == cmg.playerId) {
-                    existInClan = true;
-                    break;
-                }
+            if (cmg == null || cmg.type != ASK_FOR_JOIN_CLAN) {
+                Service.gI().sendThongBao(player, "Không thể thực hiện");
+                return;
             }
-            if (cmg != null && !existInClan) {
-                int plxinvao = cmg.playerId;
-                Player pl = Client.gI().getPlayer(plxinvao);
+            int plxinvao;
+            synchronized (cmg) {
+                if (cmg.type != ASK_FOR_JOIN_CLAN) {
+                    Service.gI().sendThongBao(player, "Không thể thực hiện");
+                    return;
+                }
+                plxinvao = cmg.playerId;
                 cmg.type = 0;
                 cmg.role = Clan.LEADER;
                 cmg.playerId = (int) player.id;
                 cmg.playerName = player.name;
                 cmg.isNewMessage = 0;
                 cmg.color = ClanMessage.RED;
-
-                //lấy info player đã offline
-                if (pl == null) {
-                    pl = beardev.loadById(plxinvao);
-                }
-                if (pl != null) {
-                    if (pl.idMark.isHoldBlackBall()) {
-                        Service.gI().sendThongBao(player, pl.name + " đang mang ngọc rồng sao đen, không thể chấp nhận vào bang");
-                        return;
-                    }
-                    if (pl.clan == null) {
-                        if (clan.getCurrMembers() < clan.maxMember) {
-                            clan.addClanMember(pl, Clan.MEMBER);
-                            clan.addMemberOnline(pl);
-                            pl.clan = player.clan;
-
-                            cmg.text = "Chấp nhận " + pl.name + " vào bang.";
-
-                            this.sendClanId(pl);
-                            Service.gI().sendFlagBag(pl);
-                            ItemTimeService.gI().sendTextDoanhTrai(pl);
-                            Service.gI().sendThongBao(pl, "Bạn đã gia nhập bang: " + clan.name);
-                            checkDoneTaskJoinClan(clan);
-                            clan.update();
-
-                            //update thông tin khi player offline
-                            if (pl.isOffline) {
-                                pl.notify = "Bạn đã gia nhập bang: " + clan.name;
-                                PlayerDAO.updatePlayer(pl);
-                            }
-                        } else {
-                            Service.gI().sendThongBao(player, "Bang đã đủ thành viên.");
-                        }
-                    } else {
-                        cmg.text = pl.name + " đã vào bang nào khác.";
-                    }
-                } else {
-                    cmg.text = "Người chơi đang offline";
-                }
-                clan.sendMyClanForAllMember();
-            } else {
-                Service.gI().sendThongBao(player, "Không thể thực hiện");
             }
+
+            Player pl = Client.gI().getPlayer(plxinvao);
+            boolean isOnline = (pl != null);
+            //lấy info player đã offline
+            if (pl == null) {
+                pl = beardev.loadById(plxinvao);
+            }
+            if (pl != null) {
+                if (isOnline && pl.idMark.isHoldBlackBall()) {
+                    cmg.text = pl.name + " đang mang ngọc rồng sao đen.";
+                    Service.gI().sendThongBao(player, pl.name + " đang mang ngọc rồng sao đen, không thể chấp nhận vào bang");
+                    clan.sendMyClanForAllMember();
+                    return;
+                }
+                boolean joined = false;
+                boolean alreadyInThisClan = false;
+                boolean alreadyInOtherClan = false;
+                synchronized (clan) {
+                    for (ClanMember cm : clan.members) {
+                        if (cm.id == plxinvao) {
+                            alreadyInThisClan = true;
+                            break;
+                        }
+                    }
+                    if (!alreadyInThisClan) {
+                        if (pl.clan != null) {
+                            alreadyInOtherClan = true;
+                        } else if (clan.getCurrMembers() < clan.maxMember) {
+                            clan.addClanMember(pl, Clan.MEMBER);
+                            if (isOnline) {
+                                clan.addMemberOnline(pl);
+                            }
+                            pl.clan = clan;
+                            joined = true;
+                        }
+                    }
+                }
+                if (joined) {
+                    cmg.text = "Chấp nhận " + pl.name + " vào bang.";
+                    if (isOnline) {
+                        this.sendClanId(pl);
+                        Service.gI().sendFlagBag(pl);
+                        ItemTimeService.gI().sendTextDoanhTrai(pl);
+                        Service.gI().sendThongBao(pl, "Bạn đã gia nhập bang: " + clan.name);
+                    } else if (pl.isOffline) {
+                        pl.notify = "Bạn đã gia nhập bang: " + clan.name;
+                        PlayerDAO.updatePlayer(pl);
+                    }
+                    checkDoneTaskJoinClan(clan);
+                    clan.update();
+                } else if (alreadyInThisClan) {
+                    cmg.text = pl.name + " đã ở trong bang.";
+                } else if (alreadyInOtherClan) {
+                    cmg.text = pl.name + " đã vào bang nào khác.";
+                } else {
+                    cmg.text = "Bang đã đủ thành viên.";
+                    Service.gI().sendThongBao(player, "Bang đã đủ thành viên.");
+                }
+            } else {
+                cmg.text = "Không tìm thấy người chơi";
+            }
+            clan.sendMyClanForAllMember();
         }
     }
 
@@ -423,15 +518,24 @@ public class ClanService {
         Clan clan = player.clan;
         if (clan != null && clan.isLeader(player)) {
             ClanMessage cmg = clan.getClanMessage(clanMessageId);
-            if (cmg != null) {
-                Player newMember = Client.gI().getPlayer(cmg.playerId);
-                cmg.type = 0;
-                cmg.role = Clan.LEADER;
-                cmg.playerId = (int) player.id;
-                cmg.playerName = player.name;
-                cmg.isNewMessage = 0;
-                cmg.color = ClanMessage.RED;
-                cmg.text = "Từ chối " + cmg.playerName + " vào bang.";
+            if (cmg != null && cmg.type == ASK_FOR_JOIN_CLAN) {
+                int applicantId;
+                String applicantName;
+                synchronized (cmg) {
+                    if (cmg.type != ASK_FOR_JOIN_CLAN) {
+                        return;
+                    }
+                    applicantId = cmg.playerId;
+                    applicantName = cmg.playerName;
+                    cmg.type = 0;
+                    cmg.role = Clan.LEADER;
+                    cmg.playerId = (int) player.id;
+                    cmg.playerName = player.name;
+                    cmg.isNewMessage = 0;
+                    cmg.color = ClanMessage.RED;
+                    cmg.text = "Từ chối " + applicantName + " vào bang.";
+                }
+                Player newMember = Client.gI().getPlayer(applicantId);
                 if (newMember != null) {
                     if (newMember.clan != null) {
                         cmg.text = newMember.name + " đã vào bang nào khác.";
@@ -536,28 +640,52 @@ public class ClanService {
      */
     private void createClan(Player player, byte imgId, String name) {
         if (player.clan == null) {
+            if (TaskService.gI().getIdTask(player) < ConstTask.TASK_10_0) {
+                Service.gI().sendThongBao(player, "Bạn chưa thể lập bang lúc này");
+                return;
+            }
+            if (name == null) {
+                Service.gI().sendThongBao(player, "Tên bang hội không hợp lệ");
+                return;
+            }
+            name = name.trim();
+            if (name.isEmpty()) {
+                Service.gI().sendThongBao(player, "Tên bang hội không được để trống");
+                return;
+            }
             if (name.length() > 30) {
                 Service.gI().sendThongBao(player, "Tên bang hội không được quá 30 ký tự");
                 return;
             }
+            synchronized (Manager.CLANS) {
+                for (Clan existing : Manager.CLANS) {
+                    if (existing != null && existing.name != null && existing.name.equalsIgnoreCase(name)) {
+                        Service.gI().sendThongBao(player, "Tên bang hội đã tồn tại");
+                        return;
+                    }
+                }
+            }
             FlagBag flagBag = FlagBagService.gI().getFlagBag(imgId);
             if (flagBag != null) {
-                if (flagBag.gold > 0) {
-                    if (player.inventory.gold >= flagBag.gold) {
-                        player.inventory.gold -= flagBag.gold;
-                    } else {
+                synchronized (player.inventory) {
+                    if (player.clan != null) {
+                        return;
+                    }
+                    if (flagBag.gold > 0 && player.inventory.gold < flagBag.gold) {
                         Service.gI().sendThongBao(player, "Bạn không đủ vàng, còn thiếu "
                                 + Util.numberToMoney(flagBag.gold - player.inventory.gold) + " vàng");
                         return;
                     }
-                }
-                if (flagBag.gem > 0) {
-                    if (player.inventory.gem >= flagBag.gem) {
-                        player.inventory.gem -= flagBag.gem;
-                    } else {
+                    if (flagBag.gem > 0 && player.inventory.gem < flagBag.gem) {
                         Service.gI().sendThongBao(player, "Bạn không đủ ngọc, còn thiếu "
                                 + (flagBag.gem - player.inventory.gem) + " ngọc");
                         return;
+                    }
+                    if (flagBag.gold > 0) {
+                        player.inventory.gold -= flagBag.gold;
+                    }
+                    if (flagBag.gem > 0) {
+                        player.inventory.gem -= flagBag.gem;
                     }
                 }
                 PlayerService.gI().sendInfoHpMpMoney(player);
@@ -565,7 +693,10 @@ public class ClanService {
                 Clan clan = new Clan();
                 clan.imgId = imgId;
                 clan.name = name;
-                Manager.addClan(clan);
+                synchronized (Manager.CLANS) {
+                    Manager.addClan(clan);
+                    Manager.CLANS.sort(Comparator.comparingInt(c -> c.id));
+                }
 
                 player.clan = clan;
                 clan.addClanMember(player, Clan.LEADER);
@@ -703,7 +834,8 @@ public class ClanService {
             player.sendMessage(msg);
             msg.cleanup();
         } catch (Exception e) {
-            Logger.logException(ClanService.class, e, "Lỗi send my clan " + player.clan.name + " - " + player.clan.id);
+            Clan c = player != null ? player.clan : null;
+            Logger.logException(ClanService.class, e, "Lỗi send my clan " + (c != null ? (c.name + " - " + c.id) : "null"));
         }
     }
 
@@ -730,7 +862,7 @@ public class ClanService {
     }
 
     public void showMenuNhuongPc(Player player, int playerId) {
-        if (player.clan.isLeader(player)) {
+        if (player.clan != null && player.clan.isLeader(player)) {
             ClanMember cm = player.clan.getClanMember(playerId);
             if (cm != null) {
                 NpcService.gI().createMenuConMeo(player, ConstNpc.CONFIRM_NHUONG_PC, -1,
@@ -850,11 +982,18 @@ public class ClanService {
     //Đuổi khỏi bang
     public void kickOut(Player player, int memberId) {
         Clan clan = player.clan;
+        if (clan == null) {
+            return;
+        }
+        if (memberId == player.id) {
+            Service.gI().sendThongBao(player, "Không thể tự đuổi chính mình");
+            return;
+        }
         ClanMember cm = clan.getClanMember(memberId);
-        if (clan != null && cm != null
-                && (clan.isLeader(player) || clan.isDeputy(player) && cm.role == MEMBER)) {
-            Player plKicked = clan.getPlayerOnline(memberId);
-            ClanMember cmKick = clan.getClanMember((int) player.id);
+        ClanMember cmKick = clan.getClanMember((int) player.id);
+        if (cm != null && cmKick != null && cm.role != LEADER
+                && (clan.isLeader(player) || (clan.isDeputy(player) && cm.role == MEMBER))) {
+            Player plKicked = Client.gI().getPlayer(memberId);
             ClanMessage cmg = new ClanMessage(clan);
             cmg.type = 0;
             cmg.role = cmKick.role;
@@ -865,14 +1004,12 @@ public class ClanService {
             clan.removeClanMember(cm);
             clan.removeMemberOnline(cm, plKicked);
             cm.clan = null;
-            cm = null;
             if (plKicked != null) {
                 plKicked.clan = null;
                 plKicked.clanMember = null;
                 ClanService.gI().sendMyClan(plKicked);
                 ClanService.gI().sendClanId(plKicked);
                 Service.gI().sendFlagBag(plKicked);
-//                Service.gI().sendThongBao(plKicked, "Bạn đã bị đuổi khỏi bang");
                 ItemTimeService.gI().removeTextDoanhTrai(plKicked);
             } else {
                 removeClanPlayer(memberId);
@@ -906,10 +1043,23 @@ public class ClanService {
     //Phong phó bang
     public void phongPho(Player player, int memberId) {
         Clan clan = player.clan;
-        if (clan != null && (clan.isLeader(player) || clan.isDeputy(player))) {
+        if (clan != null && clan.isLeader(player)) {
             ClanMember cm1 = clan.getClanMember(memberId);
-            if (cm1 != null && cm1.role == MEMBER) {
-                ClanMember cm2 = clan.getClanMember((int) player.id);
+            ClanMember cm2 = clan.getClanMember((int) player.id);
+            if (cm1 != null && cm2 != null && cm1.role == MEMBER) {
+                int deputyCount = 0;
+                synchronized (clan) {
+                    for (ClanMember m : clan.members) {
+                        if (m != null && m.role == DEPUTY) {
+                            deputyCount++;
+                        }
+                    }
+                    if (deputyCount >= MAX_DEPUTIES) {
+                        Service.gI().sendThongBao(player, "Bang hội đã đủ " + MAX_DEPUTIES + " phó bang");
+                        return;
+                    }
+                    cm1.role = DEPUTY;
+                }
                 ClanMessage cmg = new ClanMessage(clan);
                 cmg.type = 0;
                 cmg.role = cm2.role;
@@ -917,7 +1067,6 @@ public class ClanService {
                 cmg.playerName = cm2.name;
                 cmg.text = "Phong phó bang cho " + cm1.name;
                 cmg.color = ClanMessage.RED;
-                cm1.role = DEPUTY;
                 clan.sendMyClanForAllMember();
                 clan.addClanMessage(cmg);
                 clan.sendMessageClan(cmg);
@@ -984,10 +1133,13 @@ public class ClanService {
     }
 
     public void close() {
-        PreparedStatement ps;
-        try (Connection con = LocalManager.getConnection();) {
-            ps = con.prepareStatement("update clan set slogan = ?, img_id = ?, power_point = ?, max_member = ?, clan_point = ?, level = ?, members = ?, name_2 = ?, tops = ? where id = ? limit 1");
-            for (Clan clan : Manager.CLANS) {
+        List<Clan> snapshot;
+        synchronized (Manager.CLANS) {
+            snapshot = new ArrayList<>(Manager.CLANS);
+        }
+        try (Connection con = LocalManager.getConnection();
+             PreparedStatement ps = con.prepareStatement("UPDATE clan SET slogan = ?, img_id = ?, power_point = ?, max_member = ?, clan_point = ?, level = ?, members = ?, name_2 = ?, thanhTichBDKB = ?, thongTinLeader = ? WHERE id = ? LIMIT 1")) {
+            for (Clan clan : snapshot) {
                 JSONArray dataArray = new JSONArray();
                 JSONObject dataObject = new JSONObject();
                 for (ClanMember cm : clan.members) {
@@ -1010,6 +1162,8 @@ public class ClanService {
 
                 String member = dataArray.toJSONString();
                 dataArray.clear();
+                String topBanDoKhoBau = "[" + clan.levelDoneBanDoKhoBau + "," + clan.thoiGianHoanThanhBDKB + "]";
+                String thongTinLeader = clan.buildLeaderJson();
 
                 ps.setString(1, clan.slogan);
                 ps.setInt(2, clan.imgId);
@@ -1019,13 +1173,14 @@ public class ClanService {
                 ps.setInt(6, clan.level);
                 ps.setString(7, member);
                 ps.setString(8, clan.name2);
-                ps.setString(9, "cc");
-                ps.setInt(10, clan.id);
+                ps.setString(9, topBanDoKhoBau);
+                ps.setString(10, thongTinLeader);
+                ps.setInt(11, clan.id);
                 ps.addBatch();
             }
             ps.executeBatch();
-            ps.close();
         } catch (Exception e) {
+            Logger.logException(ClanService.class, e, "Có lỗi khi close/save danh sách clan");
         }
     }
 

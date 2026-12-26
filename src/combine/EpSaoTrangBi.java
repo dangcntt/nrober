@@ -79,16 +79,13 @@ public class EpSaoTrangBi {
 
     public static void epSaoTrangBi(Player player) {
         if (player.combineNew.itemsCombine.size() == 2) {
-            int gem = player.combineNew.gemCombine;
-            if (player.inventory.gem < gem) {
-                Service.gI().sendThongBao(player, "Không đủ ngọc để thực hiện");
-                return;
-            }
-
             Item trangBi = null;
             Item daPhaLe = null;
 
             for (Item item : player.combineNew.itemsCombine) {
+                if (item == null || !item.isNotNullItem()) {
+                    continue;
+                }
                 if (CombineSystem.isTrangBiPhaLeHoa(item)) {
                     trangBi = item;
                 } else if (CombineSystem.isDaPhaLe(item)) {
@@ -123,10 +120,23 @@ public class EpSaoTrangBi {
                 return;
             }
 
-            player.inventory.subGem(gem);
+            int gem = CombineSystem.getGemEpSao(star);
+            if (gem <= 0) {
+                return;
+            }
+            if (player.inventory.gem < gem) {
+                Service.gI().sendThongBao(player, "Không đủ ngọc để thực hiện");
+                return;
+            }
 
             int optionId = CombineSystem.getOptionDaPhaLe(daPhaLe);
             int param = CombineSystem.getParamDaPhaLe(daPhaLe);
+            if (optionId < 0 || param < 0) {
+                Service.gI().sendThongBao(player, "Đá pha lê không hợp lệ");
+                return;
+            }
+
+            player.inventory.subGem(gem);
             int currentSlot = star + 1;
             boolean shouldSplitOption;
 
@@ -163,6 +173,7 @@ public class EpSaoTrangBi {
             InventoryService.gI().sendItemBags(player);
             Service.gI().sendMoney(player);
             CombineService.gI().reOpenItemCombine(player);
+            player.combineNew.itemsCombine.clear();
         }
     }
 

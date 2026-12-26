@@ -75,11 +75,11 @@ public class DoiSachTuyetKy {
             Service.gI().sendThongBao(player, "Bạn không đủ nguyên liệu để đổi sách.");
             return;
         }
-        CombineService.gI().sendAddItemCombine(player, ConstNpc.BA_HAT_MIT, cuonSachCu, kimBamGiay, conDau);
-
         if (useConDau) {
+            CombineService.gI().sendAddItemCombine(player, ConstNpc.BA_HAT_MIT, cuonSachCu, kimBamGiay, conDau);
             processSuccess(player, cuonSachCu, kimBamGiay, conDau, true);
         } else {
+            CombineService.gI().sendAddItemCombine(player, ConstNpc.BA_HAT_MIT, cuonSachCu, kimBamGiay);
             if (Util.isTrue(SUCCESS_RATE_PERCENT, 100)) {
                 processSuccess(player, cuonSachCu, kimBamGiay, null, false);
             } else {
@@ -89,13 +89,17 @@ public class DoiSachTuyetKy {
     }
 
     private static void processSuccess(Player player, Item cuonSachCu, Item kimBamGiay, Item conDau, boolean useConDau) {
+        Item sachTuyetKy = createSach(player.gender, useConDau);
+        if (!InventoryService.gI().addItemBag(player, sachTuyetKy)) {
+            Service.gI().sendThongBao(player, "Hành trang đã đầy!");
+            return;
+        }
         InventoryService.gI().subQuantityItemsBag(player, cuonSachCu, REQUIRED_CUON_SACH_CU);
         InventoryService.gI().subQuantityItemsBag(player, kimBamGiay, REQUIRED_KIM_BAM_GIAY);
         if (useConDau && conDau != null) {
             InventoryService.gI().subQuantityItemsBag(player, conDau, REQUIRED_CON_DAU);
         }
-        Item sachTuyetKy = createSach(player.gender, useConDau);
-        InventoryService.gI().addItemBag(player, sachTuyetKy);
+        InventoryService.gI().sendItemBags(player);
 
         CombineService.gI().sendEffSuccessVip(player, sachTuyetKy.template.iconID);
 
@@ -108,6 +112,7 @@ public class DoiSachTuyetKy {
     private static void processFailure(Player player, Item cuonSachCu, Item kimBamGiay) {
         InventoryService.gI().subQuantityItemsBag(player, cuonSachCu, REQUIRED_CUON_SACH_CU / 2);
         InventoryService.gI().subQuantityItemsBag(player, kimBamGiay, REQUIRED_KIM_BAM_GIAY);
+        InventoryService.gI().sendItemBags(player);
 
         CombineService.gI().sendEffFailVip(player);
 

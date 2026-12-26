@@ -37,9 +37,12 @@ public class NhapNgocRong {
             if (!player.combineNew.itemsCombine.isEmpty()) {
                 Item item = player.combineNew.itemsCombine.get(0);
                 if (item != null && item.isNotNullItem() && (item.template.id > 14 && item.template.id <= 20) && item.quantity >= 7) {
-                    CombineService.gI().sendEffectCombineDB(player, item.template.iconID);
                     Item nr = ItemService.gI().createNewItem((short) (item.template.id - 1));
-                    InventoryService.gI().addItemBag(player, nr);
+                    if (!InventoryService.gI().addItemBag(player, nr)) {
+                        services.Service.gI().sendThongBao(player, "Hành trang đã đầy");
+                        return;
+                    }
+                    CombineService.gI().sendEffectCombineDB(player, item.template.iconID);
                     InventoryService.gI().subQuantityItemsBag(player, item, 7);
                     InventoryService.gI().sendItemBags(player);
                     CombineService.gI().reOpenItemCombine(player);

@@ -28,7 +28,7 @@ public class TaoDaHematite {
                 player.combineNew.ratioCombine = RATIO_TAO_DA;
 
                 String npcSay = "|2|Tạo đá Hematite từ sao pha lê\n";
-                npcSay += "|2|Cần 5 sao pha lê Cấp 2\n";
+                npcSay += "|2|Cần 5 sao pha lê Cấp 1\n";
                 npcSay += "|2|Tỉ lệ thành công: " + player.combineNew.ratioCombine + "%\n";
                 npcSay += "|2|Cần: " + Util.numberToMoney(player.combineNew.goldCombine) + " vàng\n";
                 npcSay += "|7|Thất bại -5 sao pha lê\n";
@@ -43,40 +43,45 @@ public class TaoDaHematite {
                 }
             } else {
                 CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
-                        "Cần 5 sao pha lê Cấp 2", "Đóng");
+                        "Cần 5 sao pha lê Cấp 1", "Đóng");
             }
         } else {
             CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
-                    "Cần 5 sao pha lê Cấp 2", "Đóng");
+                    "Cần 5 sao pha lê Cấp 1", "Đóng");
         }
     }
 
     public static void taoDaHematite(Player player) {
         if (player.combineNew.itemsCombine.size() == 1) {
-            int gold = player.combineNew.goldCombine;
-
-            if (player.inventory.gold < gold) {
+            if (player.inventory.gold < GOLD_TAO_DA) {
                 Service.gI().sendThongBao(player, "Không đủ vàng để thực hiện");
+                return;
+            }
+            if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+                Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống");
                 return;
             }
 
             Item saoPhaLe = player.combineNew.itemsCombine.get(0);
 
             // Kiểm tra xem có đủ sao pha lê không
-            if (saoPhaLe.template.id >= 441 && saoPhaLe.template.id <= 447 && saoPhaLe.quantity >= 5) {
-                // Tiến hành trừ vàng và sao pha lê
-                player.inventory.gold -= gold;
-                InventoryService.gI().subQuantityItemsBag(player, saoPhaLe, 5);
-
+            if (saoPhaLe != null && saoPhaLe.isNotNullItem() && saoPhaLe.template.id >= 441 && saoPhaLe.template.id <= 447 && saoPhaLe.quantity >= 5) {
                 // Tạo đá Hematite
-                if (Util.isTrue(player.combineNew.ratioCombine, 100)) {
+                if (Util.isTrue(RATIO_TAO_DA, 100)) {
                     Template.ItemTemplate hematiteTemplate = ItemService.gI().getTemplate(1423); // ID của đá Hematite
                     Item hematite = new Item();
                     hematite.template = hematiteTemplate;
                     hematite.quantity = 1;
-                    InventoryService.gI().addItemBag(player, hematite);
+                    if (!InventoryService.gI().addItemBag(player, hematite)) {
+                        Service.gI().sendThongBao(player, "Hành trang đã đầy");
+                        return;
+                    }
+                    player.inventory.gold -= GOLD_TAO_DA;
+                    InventoryService.gI().subQuantityItemsBag(player, saoPhaLe, 5);
                     CombineService.gI().sendEffectSuccessCombine(player);
                 } else {
+                    player.inventory.gold -= GOLD_TAO_DA;
+                    InventoryService.gI().subQuantityItemsBag(player, saoPhaLe, 5);
                     CombineService.gI().sendEffectFailCombine(player);
                 }
 

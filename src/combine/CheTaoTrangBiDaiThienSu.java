@@ -87,21 +87,34 @@ public class CheTaoTrangBiDaiThienSu {
             Service.gI().sendThongBao(player, "Bạn chưa đủ 999 Mảnh ĐTS hoặc 10 Thỏi vàng!");
             return;
         }
+        if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+            Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
+            return;
+        }
         Item dts = ItemService.gI().createNewItem((short) targetId, 1);
+        boolean hasBound = false;
         for (ItemOption op : tsItem.itemOptions) {
             if (op == null || op.optionTemplate == null) continue;
             int oid = op.optionTemplate.id;
             int param = op.param;
+            if (oid == 30) {
+                hasBound = true;
+            }
             if (oid == 47 || oid == 6 || oid == 7 || oid == 0 || oid == 22 || oid == 23 || oid == 14) {
                 param = (int) Math.min(Integer.MAX_VALUE, (long) param * 115L / 100L);
             }
             dts.itemOptions.add(new ItemOption(oid, param));
         }
-        dts.itemOptions.add(new ItemOption(30, 0));
+        if (!hasBound) {
+            dts.itemOptions.add(new ItemOption(30, 0));
+        }
+        if (!InventoryService.gI().addItemBag(player, dts)) {
+            Service.gI().sendThongBao(player, "Hành trang đã đầy!");
+            return;
+        }
         InventoryService.gI().subQuantityItemsBag(player, tsItem, 1);
         InventoryService.gI().subQuantityItemsBag(player, manh, REQUIRED_MANH);
         InventoryService.gI().subQuantityItemsBag(player, tv, REQUIRED_GOLD_BAR);
-        InventoryService.gI().addItemBag(player, dts);
         InventoryService.gI().sendItemBags(player);
         CombineService.gI().sendEffectSuccessCombine(player);
         Service.gI().sendThongBao(player, "Chế tạo thành công " + dts.template.name + "!");

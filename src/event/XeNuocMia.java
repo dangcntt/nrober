@@ -96,90 +96,95 @@ public class XeNuocMia extends Npc {
     }
 
     private void MuaNuocMia(Player player) {
-        if (InventoryService.gI().getCountEmptyBag(player) < 1) {
-            Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
-            return;
-        }
-        Item khucMia = InventoryService.gI().findItemBag(player, KHUC_MIA);
-        Item nuocDa = InventoryService.gI().findItemBag(player, NUOC_DA);
-
-        if (khucMia != null && nuocDa != null
-                && khucMia.quantity >= 5 && nuocDa.quantity >= 2
-                && player.inventory.gold >= 5_000_000) {
-
-            InventoryService.gI().subQuantityItemsBag(player, khucMia, 5);
-            InventoryService.gI().subQuantityItemsBag(player, nuocDa, 2);
-            player.inventory.gold -= 5_000_000;
-
-            InventoryService.gI().sendItemBags(player);
-            Service.gI().sendMoney(player);
-
-            short[] waterItems = {1614, 1615, 1616};
-            int randIndex = (int) (Math.random() * waterItems.length);
-            Item itemRandom = ItemService.gI().createNewItem(waterItems[randIndex]);
-
-            InventoryService.gI().addItemBag(player, itemRandom);
-            InventoryService.gI().sendItemBags(player);
-            player.point_sukien1 += 1;
-            if (!Manager.isTopSukien1Changed) {
-                Manager.isTopSukien1Changed = true;
+        synchronized (player.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+                Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
+                return;
             }
-            player.point_sukien += 1;
-            Manager.isTopSukienChanged = true;
+            Item khucMia = InventoryService.gI().findItemBag(player, KHUC_MIA);
+            Item nuocDa = InventoryService.gI().findItemBag(player, NUOC_DA);
 
-            Service.gI().sendThongBao(player, "Bạn đã nhận được " + itemRandom.template.name + " (+1 điểm Đua Top)!");
-        } else {
-            Service.gI().sendThongBao(player, "Bạn không đủ nguyên liệu hoặc vàng để mua nước mía!");
+            if (khucMia != null && nuocDa != null
+                    && khucMia.quantity >= 5 && nuocDa.quantity >= 2
+                    && player.inventory.gold >= 5_000_000) {
+
+                short[] waterItems = {1614, 1615, 1616};
+                int randIndex = (int) (Math.random() * waterItems.length);
+                Item itemRandom = ItemService.gI().createNewItem(waterItems[randIndex]);
+                if (!InventoryService.gI().addItemBag(player, itemRandom)) {
+                    Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống!");
+                    return;
+                }
+
+                InventoryService.gI().subQuantityItemsBag(player, khucMia, 5);
+                InventoryService.gI().subQuantityItemsBag(player, nuocDa, 2);
+                player.inventory.gold -= 5_000_000;
+
+                InventoryService.gI().sendItemBags(player);
+                Service.gI().sendMoney(player);
+                player.point_sukien1 += 1;
+                if (!Manager.isTopSukien1Changed) {
+                    Manager.isTopSukien1Changed = true;
+                }
+                player.point_sukien += 1;
+                Manager.isTopSukienChanged = true;
+
+                Service.gI().sendThongBao(player, "Bạn đã nhận được " + itemRandom.template.name + " (+1 điểm Đua Top)!");
+            } else {
+                Service.gI().sendThongBao(player, "Bạn không đủ nguyên liệu hoặc vàng để mua nước mía!");
+            }
         }
     }
 
     private void MuaNuocMiaX10(Player player) {
-        if (InventoryService.gI().getCountEmptyBag(player) < 3) {
-            Service.gI().sendThongBao(player, "Hành trang cần ít nhất 3 ô trống!");
-            return;
-        }
-        Item khucMia = InventoryService.gI().findItemBag(player, KHUC_MIA);
-        Item nuocDa = InventoryService.gI().findItemBag(player, NUOC_DA);
-
-        if (khucMia != null && nuocDa != null
-                && khucMia.quantity >= 50 && nuocDa.quantity >= 20
-                && player.inventory.gold >= 50_000_000) {
-
-            InventoryService.gI().subQuantityItemsBag(player, khucMia, 50);
-            InventoryService.gI().subQuantityItemsBag(player, nuocDa, 20);
-            player.inventory.gold -= 50_000_000;
-
-            short[] waterItems = {1614, 1615, 1616};
-            StringBuilder rewardMsg = new StringBuilder("Bạn đã nhận được:\n");
-
-            int[] counts = new int[waterItems.length];
-
-            for (int i = 0; i < 10; i++) {
-                int randIndex = (int) (Math.random() * waterItems.length);
-                counts[randIndex]++;
+        synchronized (player.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(player) < 3) {
+                Service.gI().sendThongBao(player, "Hành trang cần ít nhất 3 ô trống!");
+                return;
             }
+            Item khucMia = InventoryService.gI().findItemBag(player, KHUC_MIA);
+            Item nuocDa = InventoryService.gI().findItemBag(player, NUOC_DA);
 
-            for (int i = 0; i < waterItems.length; i++) {
-                if (counts[i] > 0) {
-                    Item item = ItemService.gI().createNewItem(waterItems[i]);
-                    item.quantity = counts[i];
-                    InventoryService.gI().addItemBag(player, item);
-                    rewardMsg.append("- ").append(item.template.name).append(" x").append(counts[i]).append("\n");
+            if (khucMia != null && nuocDa != null
+                    && khucMia.quantity >= 50 && nuocDa.quantity >= 20
+                    && player.inventory.gold >= 50_000_000) {
+
+                InventoryService.gI().subQuantityItemsBag(player, khucMia, 50);
+                InventoryService.gI().subQuantityItemsBag(player, nuocDa, 20);
+                player.inventory.gold -= 50_000_000;
+
+                short[] waterItems = {1614, 1615, 1616};
+                StringBuilder rewardMsg = new StringBuilder("Bạn đã nhận được:\n");
+
+                int[] counts = new int[waterItems.length];
+
+                for (int i = 0; i < 10; i++) {
+                    int randIndex = (int) (Math.random() * waterItems.length);
+                    counts[randIndex]++;
                 }
-            }
 
-            InventoryService.gI().sendItemBags(player);
-            Service.gI().sendMoney(player);
-            player.point_sukien1 += 10;
-            if (!Manager.isTopSukien1Changed) {
-                Manager.isTopSukien1Changed = true;
-            }
-            player.point_sukien += 10;
-            Manager.isTopSukienChanged = true;
+                for (int i = 0; i < waterItems.length; i++) {
+                    if (counts[i] > 0) {
+                        Item item = ItemService.gI().createNewItem(waterItems[i]);
+                        item.quantity = counts[i];
+                        InventoryService.gI().addItemBag(player, item);
+                        rewardMsg.append("- ").append(item.template.name).append(" x").append(counts[i]).append("\n");
+                    }
+                }
 
-            Service.gI().sendThongBao(player, rewardMsg.toString() + "+10 điểm Đua Top!");
-        } else {
-            Service.gI().sendThongBao(player, "Bạn không đủ nguyên liệu hoặc vàng để mua nước mía!");
+                InventoryService.gI().sendItemBags(player);
+                Service.gI().sendMoney(player);
+                player.point_sukien1 += 10;
+                if (!Manager.isTopSukien1Changed) {
+                    Manager.isTopSukien1Changed = true;
+                }
+                player.point_sukien += 10;
+                Manager.isTopSukienChanged = true;
+
+                Service.gI().sendThongBao(player, rewardMsg.toString() + "+10 điểm Đua Top!");
+            } else {
+                Service.gI().sendThongBao(player, "Bạn không đủ nguyên liệu hoặc vàng để mua nước mía!");
+            }
         }
     }
 

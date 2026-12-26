@@ -93,6 +93,9 @@ public class CuongHoaLoSaoPhaLe {
         Item duiDuc = null;
 
         for (Item i : player.combineNew.itemsCombine) {
+            if (i == null || !i.isNotNullItem()) {
+                continue;
+            }
             if (CombineSystem.isTrangBiPhaLeHoa(i)) {
                 item = i;
             } else if (i.template.id == 1423) {
@@ -134,7 +137,30 @@ public class CuongHoaLoSaoPhaLe {
             return;
         }
 
-        boolean success = Util.isTrue(50, 200);
+        if (star == 8) {
+            if (opt228 != null && opt228.param >= 8) {
+                Service.gI().sendThongBao(player, "Trang bị đã có lỗ thứ 8.");
+                return;
+            }
+        } else if (star == 9) {
+            if (opt228 == null) {
+                if (!hasOption102With7) {
+                    Service.gI().sendThongBao(player, "Trang bị cần có lỗ thứ 8 trước khi nâng lên lỗ thứ 9.");
+                    return;
+                }
+            } else if (opt228.param == 9) {
+                Service.gI().sendThongBao(player, "Không thể cường hóa thêm.");
+                return;
+            } else if (opt228.param != 8) {
+                Service.gI().sendThongBao(player, "Trang bị không đủ điều kiện để cường hóa lên lỗ tiếp theo.");
+                return;
+            }
+        } else {
+            Service.gI().sendThongBao(player, "Chỉ có thể cường hóa khi trang bị đạt 8 hoặc 9 sao.");
+            return;
+        }
+
+        boolean success = Util.isTrue(50, 100);
         player.inventory.gold -= COST;
 
         if (star == 8) {
@@ -143,51 +169,29 @@ public class CuongHoaLoSaoPhaLe {
                     item.itemOptions.add(new ItemOption(218, 0));
                 }
                 item.itemOptions.add(new ItemOption(228, 8));
-                CombineService.gI().sendEffectSuccessCombine(player);
-                CombineService.gI().baHatMit.npcChat(player, "Chúc mừng con nhé");
-            } else if (opt228.param >= 8) {
-                Service.gI().sendThongBao(player, "Trang bị đã có lỗ thứ 8.");
-                return;
             } else {
                 opt228.param = 8;
                 if (!hasOption218) {
                     item.itemOptions.add(new ItemOption(218, 0));
                 }
+            }
+            CombineService.gI().sendEffectSuccessCombine(player);
+            CombineService.gI().baHatMit.npcChat(player, "Chúc mừng con nhé");
+        } else {
+            if (opt228 == null) {
+                if (!hasOption218) {
+                    item.itemOptions.add(new ItemOption(218, 0));
+                }
+                item.itemOptions.add(new ItemOption(228, 8));
                 CombineService.gI().sendEffectSuccessCombine(player);
                 CombineService.gI().baHatMit.npcChat(player, "Chúc mừng con nhé");
-            }
-
-        } else if (star == 9) {
-            if (opt228 == null) {
-                if (hasOption102With7) {
-                    if (!hasOption218) {
-                        item.itemOptions.add(new ItemOption(218, 0));
-                    }
-                    item.itemOptions.add(new ItemOption(228, 8));
-                    CombineService.gI().sendEffectSuccessCombine(player);
-                    CombineService.gI().baHatMit.npcChat(player, "Chúc mừng con nhé");
-                } else {
-                 //   Service.gI().sendThongBao(player, "Trang bị cần có lỗ thứ 8 trước khi nâng lên lỗ thứ 9.");
-                }
-            } else if (opt228.param == 8) {
-                if (success) {
-                    opt228.param = 9;
-                    CombineService.gI().sendEffectSuccessCombine(player);
-                    CombineService.gI().baHatMit.npcChat(player, "Chúc mừng con nhé");
-                } else {
-                    CombineService.gI().sendEffectFailCombine(player);
-                }
-            } else if (opt228.param == 9) {
-                Service.gI().sendThongBao(player, "Không thể cường hóa thêm.");
-                return;
+            } else if (success) {
+                opt228.param = 9;
+                CombineService.gI().sendEffectSuccessCombine(player);
+                CombineService.gI().baHatMit.npcChat(player, "Chúc mừng con nhé");
             } else {
-                Service.gI().sendThongBao(player, "Trang bị không đủ điều kiện để cường hóa lên lỗ tiếp theo.");
-                return;
+                CombineService.gI().sendEffectFailCombine(player);
             }
-
-        } else {
-            Service.gI().sendThongBao(player, "Chỉ có thể cường hóa khi trang bị đạt 8 hoặc 9 sao.");
-            return;
         }
 
         InventoryService.gI().subQuantityItemsBag(player, hematite, 1);

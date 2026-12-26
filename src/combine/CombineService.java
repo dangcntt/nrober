@@ -4,12 +4,20 @@ import consts.ConstNpc;
 import item.Item;
 import item.Item.ItemOption;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Set;
 import player.Player;
 import network.Message;
 import npc.Npc;
 import map.service.NpcManager;
 import combine.PhanRaTrangBiKichHoat.PhanRaTrangBi;
 import services.InventoryService;
+import services.Service;
+import utils.Util;
 
 /**
  *
@@ -86,13 +94,22 @@ public class CombineService {
      * @param index
      */
     public void showInfoCombine(Player player, int[] index) {
-        if (player.combineNew == null) {
+        if (player == null || player.combineNew == null || player.inventory == null || player.inventory.itemsBag == null) {
             return;
         }
         player.combineNew.clearItemCombine();
-        if (index.length > 0) {
+        if (index != null && index.length > 0) {
+            Set<Integer> seen = new HashSet<>();
+            int bagSize = player.inventory.itemsBag.size();
             for (int i = 0; i < index.length; i++) {
-                player.combineNew.itemsCombine.add(player.inventory.itemsBag.get(index[i]));
+                int idx = index[i];
+                if (idx < 0 || idx >= bagSize || !seen.add(idx)) {
+                    continue;
+                }
+                Item it = player.inventory.itemsBag.get(idx);
+                if (it != null && it.isNotNullItem()) {
+                    player.combineNew.itemsCombine.add(it);
+                }
             }
         }
         switch (player.combineNew.typeCombine) {
@@ -183,116 +200,180 @@ public class CombineService {
         }
     }
 
+    private boolean validateItemsInBag(Player player) {
+        if (player == null || player.combineNew == null || player.inventory == null || player.inventory.itemsBag == null) {
+            return false;
+        }
+        List<Item> combineItems = player.combineNew.itemsCombine;
+        if (combineItems == null) {
+            return false;
+        }
+        Set<Item> seenRefs = Collections.newSetFromMap(new IdentityHashMap<>());
+        List<Item> bag = player.inventory.itemsBag;
+        for (Item it : combineItems) {
+            if (it == null || !it.isNotNullItem() || !seenRefs.add(it)) {
+                player.combineNew.clearItemCombine();
+                Service.gI().sendThongBao(player, "Vật phẩm không hợp lệ, vui lòng chọn lại!");
+                return false;
+            }
+            boolean inBag = false;
+            for (Item bagItem : bag) {
+                if (bagItem == it) {
+                    inBag = true;
+                    break;
+                }
+            }
+            if (!inBag) {
+                player.combineNew.clearItemCombine();
+                Service.gI().sendThongBao(player, "Vật phẩm trong hành trang đã thay đổi, vui lòng chọn lại!");
+                return false;
+            }
+        }
+        return true;
+    }
+
     /**
      * Bắt đầu đập đồ - điều hướng từng loại đập đồ
      *
      * @param player
      */
     public void startCombine(Player player) {
-        switch (player.combineNew.typeCombine) {
-            case EP_SAO_TRANG_BI:
-                EpSaoTrangBi.epSaoTrangBi(player);
-                break;
-            case PHA_LE_HOA_TRANG_BI:
-                PhaLeHoaTrangBi.phaLeHoa(player);
-                break;
-            case CHUYEN_HOA_TRANG_BI_VANG:
-                ChuyenHoaTrangBi_Vang.thucHienChuyenHoa(player);
-                break;
-            case CHUYEN_HOA_TRANG_BI_NGOC:
-                ChuyenHoaTrangBi_Ngoc.thucHienChuyenHoa(player);
-                break;
-            case PHAN_RA_TRANG_BI_KH:
-                PhanRaTrangBi.ThucHienPhanRa(player);
-                break;
-            case TAI_TAO_CAPSULE_KH:
-                TaiTaoCapsuleKichHoat.thucHienTaiTao(player);
-                break;
-            case NHAP_NGOC_RONG:
-                NhapNgocRong.nhapNgocRong(player);
-                break;
-            case NANG_CAP_VAT_PHAM:
-                NangCapVatPham.nangCapVatPham(player);
-                break;
-            case NANG_CAP_BONG_TAI:
-                NangCapBongTai.nangCapBongTai(player);
-                break;
-            case NANG_CHI_SO_BONG_TAI:
-                NangChiSoBongTai.nangChiSoBongTai(player);
-                break;
-            case NANG_CAP_BONG_TAI3:
-                NangCapBongTai3.nangCapBongTai(player);
-                break;
-            case NANG_CHI_SO_BONG_TAI3:
-                NangChiSoBongTai3.nangChiSoBongTai(player);
-                break;
-            case NANG_CAP_BONG_TAI4:
-                NangCapBongTai4.nangCapBongTai(player);
-                break;
-            case NANG_CHI_SO_BONG_TAI4:
-                NangChiSoBongTai4.nangChiSoBongTai(player);
-                break;
-            case CHE_TAO_TRANG_BI_DAI_THIEN_SU:
-                CheTaoTrangBiDaiThienSu.cheTao(player);
-                break;
-            case NANG_CAP_SAO_PHA_LE:
-                NangCapSaoPhaLe.nangCapSaoPhaLe(player);
-                break;
-            case DANH_BONG_SAO_PHA_LE:
-                DanhBongSaoPhaLe.danhBongSaoPhaLe(player);
-                break;
-            case CUONG_HOA_LO_SAO_PHA_LE:
-                CuongHoaLoSaoPhaLe.cuongHoaLoSaoPhaLe(player);
-                break;
-            case TAO_DA_HEMATITE:
-                TaoDaHematite.taoDaHematite(player);
-                break;
-            case GIAM_DINH_SACH:
-                GiamDinhSach.giamDinhSach(player);
-                break;
-            case TAY_SACH:
-                TaySach.taySach(player);
-                break;
-            case NANG_CAP_SACH_TUYET_KY:
-                NangCapSachTuyetKy.nangCapSachTuyetKy(player);
-                break;
-            case HOI_PHUC_SACH:
-                HoiPhucSach.hoiPhucSach(player);
-                break;
-            case PHAN_RA_SACH:
-                PhanRaSach.phanRaSach(player);
-                break;
-            case CHE_TAO_TRANG_BI_THIEN_SU:
-                CheTaoTrangBiThienSu.CheTaoTS(player);
-                break;
-            case DUI_DUC:
-                CheTaoDuiDuc.CheTaoDuiDuc(player);
-                break;
-            case DA_MAI:
-                TaoDaMai.CheTaoDuiDuc(player);
-                break;
-            case NANG_GIAP_CAP_6:
-                NangGiapCap6.nangGiapCap6(player);
-                break;
+        if (player == null || player.combineNew == null || player.inventory == null) {
+            return;
         }
-        
-        player.idMark.setIndexMenu(ConstNpc.IGNORE_MENU);
-        player.combineNew.clearParamCombine();
-        player.combineNew.lastTimeCombine = System.currentTimeMillis();
-        
+        synchronized (player.inventory) {
+            if (!Util.canDoWithTime(player.combineNew.lastTimeCombine, 500)) {
+                return;
+            }
+            if (!validateItemsInBag(player)) {
+                if (player.idMark != null) {
+                    player.idMark.setIndexMenu(ConstNpc.IGNORE_MENU);
+                }
+                player.combineNew.clearParamCombine();
+                return;
+            }
+            player.combineNew.lastTimeCombine = System.currentTimeMillis();
+            switch (player.combineNew.typeCombine) {
+                case EP_SAO_TRANG_BI:
+                    EpSaoTrangBi.epSaoTrangBi(player);
+                    break;
+                case PHA_LE_HOA_TRANG_BI:
+                    PhaLeHoaTrangBi.phaLeHoa(player);
+                    break;
+                case CHUYEN_HOA_TRANG_BI_VANG:
+                    ChuyenHoaTrangBi_Vang.thucHienChuyenHoa(player);
+                    break;
+                case CHUYEN_HOA_TRANG_BI_NGOC:
+                    ChuyenHoaTrangBi_Ngoc.thucHienChuyenHoa(player);
+                    break;
+                case PHAN_RA_TRANG_BI_KH:
+                    PhanRaTrangBi.ThucHienPhanRa(player);
+                    break;
+                case TAI_TAO_CAPSULE_KH:
+                    TaiTaoCapsuleKichHoat.thucHienTaiTao(player);
+                    break;
+                case NHAP_NGOC_RONG:
+                    NhapNgocRong.nhapNgocRong(player);
+                    break;
+                case NANG_CAP_VAT_PHAM:
+                    NangCapVatPham.nangCapVatPham(player);
+                    break;
+                case NANG_CAP_BONG_TAI:
+                    NangCapBongTai.nangCapBongTai(player);
+                    break;
+                case NANG_CHI_SO_BONG_TAI:
+                    NangChiSoBongTai.nangChiSoBongTai(player);
+                    break;
+                case NANG_CAP_BONG_TAI3:
+                    NangCapBongTai3.nangCapBongTai(player);
+                    break;
+                case NANG_CHI_SO_BONG_TAI3:
+                    NangChiSoBongTai3.nangChiSoBongTai(player);
+                    break;
+                case NANG_CAP_BONG_TAI4:
+                    NangCapBongTai4.nangCapBongTai(player);
+                    break;
+                case NANG_CHI_SO_BONG_TAI4:
+                    NangChiSoBongTai4.nangChiSoBongTai(player);
+                    break;
+                case CHE_TAO_TRANG_BI_DAI_THIEN_SU:
+                    CheTaoTrangBiDaiThienSu.cheTao(player);
+                    break;
+                case NANG_CAP_SAO_PHA_LE:
+                    NangCapSaoPhaLe.nangCapSaoPhaLe(player);
+                    break;
+                case DANH_BONG_SAO_PHA_LE:
+                    DanhBongSaoPhaLe.danhBongSaoPhaLe(player);
+                    break;
+                case CUONG_HOA_LO_SAO_PHA_LE:
+                    CuongHoaLoSaoPhaLe.cuongHoaLoSaoPhaLe(player);
+                    break;
+                case TAO_DA_HEMATITE:
+                    TaoDaHematite.taoDaHematite(player);
+                    break;
+                case GIAM_DINH_SACH:
+                    GiamDinhSach.giamDinhSach(player);
+                    break;
+                case TAY_SACH:
+                    TaySach.taySach(player);
+                    break;
+                case NANG_CAP_SACH_TUYET_KY:
+                    NangCapSachTuyetKy.nangCapSachTuyetKy(player);
+                    break;
+                case HOI_PHUC_SACH:
+                    HoiPhucSach.hoiPhucSach(player);
+                    break;
+                case PHAN_RA_SACH:
+                    PhanRaSach.phanRaSach(player);
+                    break;
+                case CHE_TAO_TRANG_BI_THIEN_SU:
+                    CheTaoTrangBiThienSu.CheTaoTS(player);
+                    break;
+                case DUI_DUC:
+                    CheTaoDuiDuc.CheTaoDuiDuc(player);
+                    break;
+                case DA_MAI:
+                    TaoDaMai.CheTaoDuiDuc(player);
+                    break;
+                case NANG_GIAP_CAP_6:
+                    NangGiapCap6.nangGiapCap6(player);
+                    break;
+            }
+            if (player.idMark != null) {
+                player.idMark.setIndexMenu(ConstNpc.IGNORE_MENU);
+            }
+            player.combineNew.clearParamCombine();
+            player.combineNew.lastTimeCombine = System.currentTimeMillis();
+        }
     }
     
     public void startCombineVip(Player player, int n) {
-        switch (player.combineNew.typeCombine) {
-            case PHA_LE_HOA_TRANG_BI:
-                PhaLeHoaTrangBi.phaLeHoa(player, n);
-                break;
+        if (player == null || player.combineNew == null || player.inventory == null) {
+            return;
         }
-        
-        player.idMark.setIndexMenu(ConstNpc.IGNORE_MENU);
-        player.combineNew.clearParamCombine();
-        player.combineNew.lastTimeCombine = System.currentTimeMillis();
-        
+        synchronized (player.inventory) {
+            if (!Util.canDoWithTime(player.combineNew.lastTimeCombine, 500)) {
+                return;
+            }
+            if (!validateItemsInBag(player)) {
+                if (player.idMark != null) {
+                    player.idMark.setIndexMenu(ConstNpc.IGNORE_MENU);
+                }
+                player.combineNew.clearParamCombine();
+                return;
+            }
+            player.combineNew.lastTimeCombine = System.currentTimeMillis();
+            switch (player.combineNew.typeCombine) {
+                case PHA_LE_HOA_TRANG_BI:
+                    PhaLeHoaTrangBi.phaLeHoa(player, n);
+                    break;
+            }
+            if (player.idMark != null) {
+                player.idMark.setIndexMenu(ConstNpc.IGNORE_MENU);
+            }
+            player.combineNew.clearParamCombine();
+            player.combineNew.lastTimeCombine = System.currentTimeMillis();
+        }
     }
 
     /**
@@ -332,6 +413,18 @@ public class CombineService {
     public void sendAddItemCombine(Player player, int npcId, Item... items) {
         Message msg;
         try {
+            List<Integer> validIndices = new ArrayList<>();
+            if (items != null) {
+                for (Item item : items) {
+                    if (item == null || !item.isNotNullItem()) {
+                        continue;
+                    }
+                    int idx = InventoryService.gI().getIndexItemBag(player, item);
+                    if (idx >= 0) {
+                        validIndices.add(idx);
+                    }
+                }
+            }
             msg = new Message(-81);
             msg.writer().writeByte(0);
             msg.writer().writeUTF("null");
@@ -341,9 +434,9 @@ public class CombineService {
             msg.cleanup();
             msg = new Message(-81);
             msg.writer().writeByte(1);
-            msg.writer().writeByte(items.length);
-            for (Item item : items) {
-                msg.writer().writeByte(InventoryService.gI().getIndexItemBag(player, item));
+            msg.writer().writeByte(validIndices.size());
+            for (int idx : validIndices) {
+                msg.writer().writeByte(idx);
             }
             player.sendMessage(msg);
             msg.cleanup();

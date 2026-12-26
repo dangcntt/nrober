@@ -51,25 +51,32 @@ public class CheTaoDuiDuc {
 
     public static void CheTaoDuiDuc(Player player) {
         if (player.combineNew.itemsCombine.size() == 1) {
-            int gold = player.combineNew.goldCombine;
-
-            if (player.inventory.gold < gold) {
+            if (player.inventory.gold < GOLD_TAO_DA) {
                 Service.gI().sendThongBao(player, "Không đủ vàng để thực hiện");
+                return;
+            }
+            if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+                Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống");
                 return;
             }
 
             Item Hematite = player.combineNew.itemsCombine.get(0);
-            if (Hematite.template.id == 1423 && Hematite.quantity >= 5) {
-                player.inventory.gold -= gold;
-                InventoryService.gI().subQuantityItemsBag(player, Hematite, 5);
-                if (Util.isTrue(player.combineNew.ratioCombine, 100)) {
-                    Template.ItemTemplate hematiteTemplate = ItemService.gI().getTemplate(1438); 
+            if (Hematite != null && Hematite.isNotNullItem() && Hematite.template.id == 1423 && Hematite.quantity >= 5) {
+                if (Util.isTrue(RATIO_TAO_DA, 100)) {
+                    Template.ItemTemplate duiDucTemplate = ItemService.gI().getTemplate(1438);
                     Item DuiDuc = new Item();
-                    DuiDuc.template = hematiteTemplate;
+                    DuiDuc.template = duiDucTemplate;
                     DuiDuc.quantity = 1;
-                    InventoryService.gI().addItemBag(player, DuiDuc);
+                    if (!InventoryService.gI().addItemBag(player, DuiDuc)) {
+                        Service.gI().sendThongBao(player, "Hành trang đã đầy");
+                        return;
+                    }
+                    player.inventory.gold -= GOLD_TAO_DA;
+                    InventoryService.gI().subQuantityItemsBag(player, Hematite, 5);
                     CombineService.gI().sendEffectSuccessCombine(player);
                 } else {
+                    player.inventory.gold -= GOLD_TAO_DA;
+                    InventoryService.gI().subQuantityItemsBag(player, Hematite, 5);
                     CombineService.gI().sendEffectFailCombine(player);
                 }
 

@@ -892,8 +892,14 @@ public class TaskService {
                 case ConstTask.TASK_7_1:
                     break;
                 case ConstTask.TASK_7_2:
-                    Item capsule = ItemService.gI().createNewItem((short) 193, 75);
-                    InventoryService.gI().addItemBag(player, capsule);
+                    if (InventoryService.gI().getCountEmptyBag(player) > 0) {
+                        Item capsule = ItemService.gI().createNewItem((short) 193, 75);
+                        if (InventoryService.gI().addItemBag(player, capsule)) {
+                            InventoryService.gI().sendItemBags(player);
+                        }
+                    } else {
+                        Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống để nhận quà nhiệm vụ.");
+                    }
                     npcSay(player, ConstTask.NPC_SHOP_LANG,
                             "Hiện tại em vẫn khỏe anh ạ, hơi bị trầy xước tí thôi nhưng không sao\n"
                             + "Em thực sự cảm ơn anh đã cứu em, nếu không có anh thì giờ này cũng không biết em sẽ thế nào nữa\n"
@@ -902,6 +908,7 @@ public class TaskService {
                 case ConstTask.TASK_7_3:
                     npcSay(player, ConstTask.NPC_NHA,
                             "Ôi bạn ơi, sức đề kháng bạn yếu là do bạn chưa chơi đồ đấy bạn ạ");
+                    break;
                 //--------------------------------------------------------------
                 case ConstTask.TASK_8_0:
                     break;
@@ -914,6 +921,7 @@ public class TaskService {
                             + "bạn lâu ngày không gặp của ông\n"
                             + "Con hãy tìm đường tới %11 và gửi lời chào của ông tới lão ấy nhé\n"
                             + "Đi đi con...");
+                    break;
                 //--------------------------------------------------------------
                 case ConstTask.TASK_9_0:
                     break;
@@ -930,8 +938,14 @@ public class TaskService {
                 case ConstTask.TASK_10_1:
                     break;
                 case ConstTask.TASK_10_2:
-                    Item skill2 = ItemService.gI().createNewItem((short) (player.gender == 0 ? 94 : player.gender == 1 ? 101 : 108), 1);
-                    InventoryService.gI().addItemBag(player, skill2);
+                    if (InventoryService.gI().getCountEmptyBag(player) > 0) {
+                        Item skill2 = ItemService.gI().createNewItem((short) (player.gender == 0 ? 94 : player.gender == 1 ? 101 : 108), 1);
+                        if (InventoryService.gI().addItemBag(player, skill2)) {
+                            InventoryService.gI().sendItemBags(player);
+                        }
+                    } else {
+                        Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống để nhận bí kíp nhiệm vụ.");
+                    }
                     npcSay(player, ConstTask.NPC_QUY_LAO,
                             "Tốt lắm, bây giờ con đã chính thức trở thành đệ tử của ta\n"
                             + "Ta sẽ dạy con 1 tuyệt chiêu đặc biệt của ta\n"
@@ -1304,7 +1318,7 @@ public class TaskService {
         }
         if (player.playerTask.taskMain.id > 0 && player.playerTask.taskMain.id < 25) {
             Service.gI().addSMTN(player, (byte) 2, 500L * (player.playerTask.taskMain.id + 1), false);
-            player.inventory.gold += (player.playerTask.taskMain.id < 5 && player.playerTask.taskMain.id >= 0) ? 100000 * (player.playerTask.taskMain.id + 1) : 500000;
+            player.inventory.addGold((player.playerTask.taskMain.id < 5 && player.playerTask.taskMain.id >= 0) ? 100000 * (player.playerTask.taskMain.id + 1) : 500000);
             Service.gI().sendMoney(player);
         }
         int tid = player.playerTask.taskMain.id;
@@ -1355,7 +1369,7 @@ public class TaskService {
                 player.inventory.addGold(bonusGold);
             }
             if (bonusGem > 0) {
-                player.inventory.gem += bonusGem;
+                player.inventory.gem = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, (long) player.inventory.gem + bonusGem));
             }
             String tvMsg = "";
             if (bonusThoiVang > 0) {
@@ -1366,7 +1380,7 @@ public class TaskService {
                     tvMsg = ", " + bonusThoiVang + " Thỏi vàng";
                 } else {
                     int fallbackGem = bonusThoiVang * 50;
-                    player.inventory.gem += fallbackGem;
+                    player.inventory.gem = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, (long) player.inventory.gem + fallbackGem));
                     tvMsg = ", +" + fallbackGem + " ngọc (thay Thỏi vàng do đầy hành trang)";
                 }
             }
@@ -1542,27 +1556,22 @@ public class TaskService {
                 int cayThong = -1;
                 switch (player.playerTask.sideTask.level) {
                     case ConstTask.EASY:
-                        BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.NONG_DAN_CHAM_CHI, 1);
                         goldReward = ConstTask.GOLD_EASY;
                         ngocBi = 708;
                         break;
                     case ConstTask.NORMAL:
-                        BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.NONG_DAN_CHAM_CHI, 1);
                         goldReward = ConstTask.GOLD_NORMAL;
                         ngocBi = 707;
                         break;
                     case ConstTask.HARD:
-                        BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.NONG_DAN_CHAM_CHI, 1);
                         goldReward = ConstTask.GOLD_HARD;
                         ngocBi = 706;
                         break;
                     case ConstTask.VERY_HARD:
-                        BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.NONG_DAN_CHAM_CHI, 1);
                         goldReward = ConstTask.GOLD_VERY_HARD;
                         ngocBi = 705;
                         break;
                     case ConstTask.HELL:
-                        BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.NONG_DAN_CHAM_CHI, 1);
                         goldReward = ConstTask.GOLD_HELL;
                         ngocBi = 704;
                         if (player.playerTask.sideTask.leftTask < 15) {
@@ -1580,16 +1589,13 @@ public class TaskService {
                         }
                         cT.itemOptions.add(new Item.ItemOption(24, 0));
                         cT.itemOptions.add(new Item.ItemOption(110, Util.nextInt(118, 126)));
-                        cT.itemOptions.add(new Item.ItemOption(110, Util.nextInt(110, 113)));
                         cT.itemOptions.add(new Item.ItemOption(93, 30));
-                        BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.NONG_DAN_CHAM_CHI, 1);
                         InventoryService.gI().addItemBag(player, cT);
                         Service.gI().sendThongBao(player, "Bạn nhận được " + cT.template.name);
                     } else {
                         Item bi = ItemService.gI().createNewItem((short) ngocBi);
                         bi.itemOptions.add(new Item.ItemOption(93, 30));
                         InventoryService.gI().addItemBag(player, bi);
-                        BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.NONG_DAN_CHAM_CHI, 1);
                         Service.gI().sendThongBao(player, "Bạn nhận được " + bi.template.name);
                     }
                     InventoryService.gI().sendItemBags(player);
@@ -1754,8 +1760,10 @@ public class TaskService {
     }
 
     public void removeClanTask(Player player) {
-        Service.gI().sendThongBao(player, "Đã hủy nhiệm vụ bang.");
-        player.playerTask.clanTask.leftTask--;
+        if (player.playerTask.clanTask.template != null && player.playerTask.clanTask.leftTask > 0) {
+            player.playerTask.clanTask.leftTask--;
+            Service.gI().sendThongBao(player, "Đã hủy nhiệm vụ bang.");
+        }
         player.playerTask.clanTask.reset();
     }
 
@@ -1763,23 +1771,29 @@ public class TaskService {
         if (player.playerTask.clanTask.template != null) {
             if (player.playerTask.clanTask.isDone()) {
                 int capsuleClan = (player.playerTask.clanTask.level + 1) * 10;
-                player.playerTask.clanTask.leftTask--;
+                if (player.playerTask.clanTask.leftTask > 0) {
+                    player.playerTask.clanTask.leftTask--;
+                }
                 player.playerTask.clanTask.reset();
                 Service.gI().sendThongBao(player, "Bạn vừa nhận được "
                         + Util.numberToMoney(capsuleClan) + " capsule bang.");
                 if (player.clan != null) {
-                    player.clan.capsuleClan += capsuleClan;
-                    for (ClanMember cm : player.clan.getMembers()) {
-                        if (cm.id == player.id) {
-                            cm.memberPoint += capsuleClan;
-                            cm.clanPoint += capsuleClan;
-                            break;
+                    List<ClanMember> membersSnapshot;
+                    synchronized (player.clan) {
+                        player.clan.capsuleClan += capsuleClan;
+                        for (ClanMember cm : player.clan.getMembers()) {
+                            if (cm.id == player.id) {
+                                cm.memberPoint += capsuleClan;
+                                cm.clanPoint += capsuleClan;
+                                break;
+                            }
                         }
+                        membersSnapshot = new ArrayList<>(player.clan.getMembers());
                     }
-                    for (ClanMember cm : player.clan.getMembers()) {
+                    for (ClanMember cm : membersSnapshot) {
                         Player pl = Client.gI().getPlayer(cm.id);
                         if (pl != null) {
-                            ClanService.gI().sendMyClan(player);
+                            ClanService.gI().sendMyClan(pl);
                         }
                     }
                 }

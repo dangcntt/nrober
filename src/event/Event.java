@@ -33,14 +33,16 @@ public abstract class Event implements IEvent {
         if (m == null || m.npcs == null) {
             return;
         }
-        for (npc.Npc existing : m.npcs) {
-            if (existing != null && existing.tempId == npcId) {
-                return;
+        synchronized (m.npcs) {
+            for (npc.Npc existing : m.npcs) {
+                if (existing != null && existing.tempId == npcId) {
+                    return;
+                }
             }
-        }
-        npc.Npc created = NpcFactory.createNPC(mapId, 1, x, y, npcId);
-        if (created != null) {
-            m.npcs.add(created);
+            npc.Npc created = NpcFactory.createNPC(mapId, 1, x, y, npcId);
+            if (created != null) {
+                m.npcs.add(created);
+            }
         }
     }
 

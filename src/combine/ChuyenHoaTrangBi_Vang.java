@@ -65,9 +65,6 @@ public class ChuyenHoaTrangBi_Vang {
             return;
         }
 
-        long rawChiSo = Math.round(trangBiCanChuyenHoa.itemOptions.get(0).param * Math.pow(1.1, levelTrangBi) * Math.pow(0.9, soLanRotCap));
-        int chisogoc = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, rawChiSo));
-
         StringBuilder npcSay = new StringBuilder("|2|Hiện tại " + trangBiCanChuyenHoa.getName() + "\n");
         for (ItemOption io : trangBiCanChuyenHoa.itemOptions) {
             if (io.optionTemplate.id != 72) {
@@ -78,7 +75,9 @@ public class ChuyenHoaTrangBi_Vang {
         npcSay.append("|2|Sau khi nâng cấp (+" + levelTrangBi + ")\n");
         for (ItemOption io : trangBiCanChuyenHoa.itemOptions) {
             if (isBaseStatOption(io.optionTemplate.id)) {
-                npcSay.append("|1|").append(io.getOptionString(chisogoc)).append("\n");
+                long rawVal = Math.round(io.param * Math.pow(1.1, levelTrangBi) * Math.pow(0.9, soLanRotCap));
+                int newVal = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, rawVal));
+                npcSay.append("|1|").append(io.getOptionString(newVal)).append("\n");
             } else if (io.optionTemplate.id != 72) {
                 npcSay.append("|1|").append(io.getOptionString()).append("\n");
             }
@@ -110,7 +109,11 @@ public class ChuyenHoaTrangBi_Vang {
         }
         Item trangBiGoc = player.combineNew.itemsCombine.get(0);
         Item trangBiCanChuyenHoa = player.combineNew.itemsCombine.get(1);
-        if (trangBiGoc == null || trangBiCanChuyenHoa == null || trangBiCanChuyenHoa.itemOptions.isEmpty()) {
+        if (trangBiGoc == null || trangBiCanChuyenHoa == null
+                || !trangBiGoc.isNotNullItem() || !trangBiCanChuyenHoa.isNotNullItem()
+                || trangBiGoc == trangBiCanChuyenHoa
+                || trangBiCanChuyenHoa.itemOptions.isEmpty()
+                || !isItemInBag(player, trangBiGoc) || !isItemInBag(player, trangBiCanChuyenHoa)) {
             Service.gI().sendThongBao(player, "Trang bị không hợp lệ");
             return;
         }
@@ -126,13 +129,39 @@ public class ChuyenHoaTrangBi_Vang {
             }
         }
 
-        long rawChiSo = Math.round(trangBiCanChuyenHoa.itemOptions.get(0).param * Math.pow(1.1, levelTrangBi) * Math.pow(0.9, soLanRotCap));
-        int chisogoc = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, rawChiSo));
+        if (!isTrangBiGoc(trangBiGoc) || levelTrangBi < 4) {
+            Service.gI().sendThongBao(player, "Trang bị gốc không hợp lệ (cần từ cấp [+4] trở lên)");
+            return;
+        }
+
+        if (!isTrangBiChuyenHoa(trangBiCanChuyenHoa)) {
+            Service.gI().sendThongBao(player, "Trang bị cần chuyển hóa phải là đồ Thần Linh");
+            return;
+        }
+
+        boolean daNangCapHoacPhaLe = trangBiCanChuyenHoa.itemOptions.stream()
+                .anyMatch(io -> io.optionTemplate.id == 72 || io.optionTemplate.id == 102);
+        if (daNangCapHoacPhaLe) {
+            Service.gI().sendThongBao(player, "Trang bị cần chuyển hóa phải chưa nâng cấp và chưa pha lê hóa");
+            return;
+        }
+
+        if (!isCheckTrungTypevsGender(trangBiGoc, trangBiCanChuyenHoa)) {
+            Service.gI().sendThongBao(player, "Trang bị gốc và Trang bị nhập thể phải cùng loại và hành tinh");
+            return;
+        }
+
         Item newItem = ItemService.gI().createNewItem(trangBiCanChuyenHoa.template.id);
         for (ItemOption io : trangBiCanChuyenHoa.itemOptions) {
             int id = io.optionTemplate.id;
             if (!isIgnoredOption(id)) {
-                int value = isBaseStatOption(id) ? chisogoc : io.param;
+                int value;
+                if (isBaseStatOption(id)) {
+                    long rawVal = Math.round(io.param * Math.pow(1.1, levelTrangBi) * Math.pow(0.9, soLanRotCap));
+                    value = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, rawVal));
+                } else {
+                    value = io.param;
+                }
                 newItem.itemOptions.add(new ItemOption(io.optionTemplate, value));
             }
         }
@@ -185,16 +214,25 @@ public class ChuyenHoaTrangBi_Vang {
                 && (item.template.id == 233 || item.template.id == 245 || item.template.id == 257 || item.template.id == 269);
     }
 
+    private static boolean isItemInBag(Player player, Item target) {
+        for (Item it : player.inventory.itemsBag) {
+            if (it == target) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static boolean isDoThanXD(Item item) {
-        return item.template.id >= 555 && item.template.id <= 567;
+        return item != null && item.isNotNullItem() && item.template.id >= 555 && item.template.id <= 567;
     }
 
     private static boolean isDoThanTD(Item item) {
-        return item.template.id >= 555 && item.template.id <= 567;
+        return item != null && item.isNotNullItem() && item.template.id >= 555 && item.template.id <= 567;
     }
 
     private static boolean isDoThanNM(Item item) {
-        return item.template.id >= 555 && item.template.id <= 567;
+        return item != null && item.isNotNullItem() && item.template.id >= 555 && item.template.id <= 567;
     }
 
     private static boolean isBaseStatOption(int id) {
