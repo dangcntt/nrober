@@ -38,7 +38,9 @@ public final class Collector
                     break;
                 }
                 if (msg.command == -27) {
-                    this.session.sendKey();
+                    if (!this.session.sentKey()) {
+                        this.session.sendKey();
+                    }
                 } else {
                     this.messageHandler.onMessage(this.session, msg);
                 }

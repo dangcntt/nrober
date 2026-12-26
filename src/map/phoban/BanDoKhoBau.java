@@ -15,7 +15,6 @@ import map.service.ChangeMapService;
 import utils.Util;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Executors;
 import lombok.Data;
 import server.Maintenance;
 import map.service.ItemMapService;
@@ -31,7 +30,7 @@ public class BanDoKhoBau implements Runnable {
     public byte level;
     public final List<Zone> zones;
     public Clan clan;
-    public boolean isOpened;
+    public volatile boolean isOpened;
     private long lastTimeOpen;
     private boolean kickoutbdkb;
     private long timeKickOutBDKB;
@@ -193,8 +192,8 @@ public class BanDoKhoBau implements Runnable {
 
             if (zone.map.mapId == 137) {
                 try {
-                    long bossDamage = (200000 * level);
-                    long bossMaxHealth = (20000000 * level);
+                    long bossDamage = 200000L * level;
+                    long bossMaxHealth = 20000000L * level;
                     bossDamage = Math.min(bossDamage, 200000000L);
                     bossMaxHealth = Math.min(bossMaxHealth, 2000000000L);
                     boss = new TrungUyXanhLo(
@@ -207,7 +206,9 @@ public class BanDoKhoBau implements Runnable {
                 }
             }
         }
-        Executors.newSingleThreadExecutor().submit(this, "Bản Đồ Kho Báu: " + this.clan.name);
+        Thread thread = new Thread(this, "Bản Đồ Kho Báu: " + this.clan.name);
+        thread.setDaemon(true);
+        thread.start();
     }
 
     public void finish() {

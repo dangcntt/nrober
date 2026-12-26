@@ -49,6 +49,11 @@ public class BlackBallWarService {
     public void dropBlackBall(Player player) {
         if (player.idMark.isHoldBlackBall()) {
             player.idMark.setHoldBlackBall(false);
+            if (player.zone == null || player.zone.map == null) {
+                player.idMark.setTempIdBlackBallHold(-1);
+                Service.gI().sendFlagBag(player);
+                return;
+            }
             ItemMap itemMap = new ItemMap(player.zone,
                     player.idMark.getTempIdBlackBallHold(), 1, player.location.x,
                     player.zone.map.yPhysicInTop(player.location.x, player.location.y - 24),
@@ -73,7 +78,7 @@ public class BlackBallWarService {
 
     public void joinMapBlackBallWar(Player player) {
         boolean changed = false;
-        if (player.clan != null) {
+        if (player.clan != null && player.zone != null) {
             List<Player> players = player.zone.getPlayers();
             for (Player pl : players) {
                 if (pl.clan != null && !player.equals(pl) && player.clan.equals(pl.clan) && !player.isBoss) {

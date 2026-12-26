@@ -15,7 +15,6 @@ import utils.Util;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Executors;
 import lombok.Data;
 import server.Maintenance;
 import map.service.ItemMapService;
@@ -34,7 +33,7 @@ public class DestronGas implements Runnable {
     public final List<Zone> zones;
 
     public Clan clan;
-    public boolean isOpened;
+    public volatile boolean isOpened;
     private long lastTimeOpen;
     private long lastTimeUpdateMessage;
     private boolean kickoutkghd;
@@ -191,7 +190,9 @@ public class DestronGas implements Runnable {
                 }
             }
         }
-        Executors.newSingleThreadExecutor().submit(this, "Khí Gas Hủy Diệt: " + this.clan.name);
+        Thread thread = new Thread(this, "Khí Gas Hủy Diệt: " + this.clan.name);
+        thread.setDaemon(true);
+        thread.start();
     }
 
     //kết thúc khí gas hủy diệt

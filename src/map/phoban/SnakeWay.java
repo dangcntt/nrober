@@ -17,7 +17,6 @@ import map.service.ChangeMapService;
 import utils.Util;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Executors;
 import lombok.Data;
 import server.Maintenance;
 import map.service.ItemMapService;
@@ -35,7 +34,7 @@ public class SnakeWay implements Runnable {
     public final List<Zone> zones;
 
     public Clan clan;
-    public boolean isOpened;
+    public volatile boolean isOpened;
     private long lastTimeOpen;
     private long lastTimeUpdateMessage;
     private boolean kickoutcdrd;
@@ -163,8 +162,8 @@ public class SnakeWay implements Runnable {
 
             if (zone.map.mapId == 144) {
                 try {
-                    long bossDamage = (200000 * level);
-                    long bossMaxHealth = (2000000 * level);
+                    long bossDamage = 200000L * level;
+                    long bossMaxHealth = 2000000L * level;
                     for (int i = 6; i > 0; i--) {
                         bossDamage = Math.min(bossDamage, 200000000L);
                         bossMaxHealth = Math.min(bossMaxHealth, 2000000000L);
@@ -196,7 +195,9 @@ public class SnakeWay implements Runnable {
                 }
             }
         }
-        Executors.newSingleThreadExecutor().submit(this, "Con Đường Rắn Độc: " + this.clan.name);
+        Thread thread = new Thread(this, "Con Đường Rắn Độc: " + this.clan.name);
+        thread.setDaemon(true);
+        thread.start();
     }
 
     public void finish() {

@@ -1585,17 +1585,19 @@ public class NPoint {
             case Skill.QUA_CAU_KENH_KHI:
                 long hpmob = 0;
                 long hppl = 0;
-                for (Mob mob : this.player.zone.mobs) {
-                    if (!mob.isDie()
-                            && Util.getDistance(this.player, mob) <= SkillUtil.getRangeQCKK(this.player.playerSkill.skillSelect.point)) {
-                        hpmob += mob.point.hp;
+                if (this.player.zone != null) {
+                    for (Mob mob : this.player.zone.mobs) {
+                        if (!mob.isDie()
+                                && Util.getDistance(this.player, mob) <= SkillUtil.getRangeQCKK(this.player.playerSkill.skillSelect.point)) {
+                            hpmob += mob.point.hp;
+                        }
                     }
-                }
 
-                for (Player pl : this.player.zone.getHumanoids()) {
-                    if (!pl.isDie() && this.player.id != pl.id
-                            && Util.getDistance(this.player, pl) <= SkillUtil.getRangeQCKK(this.player.playerSkill.skillSelect.point)) {
-                        hppl += pl.nPoint.hp;
+                    for (Player pl : this.player.zone.getHumanoids()) {
+                        if (!pl.isDie() && this.player.id != pl.id
+                                && Util.getDistance(this.player, pl) <= SkillUtil.getRangeQCKK(this.player.playerSkill.skillSelect.point)) {
+                            hppl += pl.nPoint.hp;
+                        }
                     }
                 }
 
@@ -1658,6 +1660,8 @@ public class NPoint {
         if (tempDameAttack
                 <= 0) {
             tempDameAttack = 1;
+        } else if (tempDameAttack > Integer.MAX_VALUE) {
+            tempDameAttack = Integer.MAX_VALUE;
         }
         dameAttack += (long) (Util.getOne(
                 -1, 1) * Util.nextInt((int) tempDameAttack
@@ -1685,6 +1689,9 @@ public class NPoint {
     }
 
     public int getCurrPercentMP() {
+        if (this.mpMax <= 0) {
+            return 0;
+        }
         return (int) ((long) this.mp * 100 / this.mpMax);
     }
 
@@ -2056,11 +2063,15 @@ public class NPoint {
         }
         long tiemNangUse;
         if (type == 0) {
-            int pointHp = point * 20;
-            tiemNangUse = point * (2 * (this.hpg + 1000) + pointHp - 20) / 2;
-            if ((this.hpg + pointHp) <= getHpMpLimit()) {
+            long pointHp = (long) point * 20L;
+            tiemNangUse = (long) point * (2L * ((long) this.hpg + 1000L) + pointHp - 20L) / 2L;
+            if (tiemNangUse < 0) {
+                Service.gI().sendThongBaoOK(player, "Bạn không đủ tiềm năng");
+                return;
+            }
+            if (((long) this.hpg + pointHp) <= getHpMpLimit()) {
                 if (doUseTiemNang(tiemNangUse)) {
-                    hpg += pointHp;
+                    hpg += (int) pointHp;
                 }
             } else {
                 Service.gI().sendThongBaoOK(player, "Vui lòng mở giới hạn sức mạnh");
@@ -2068,11 +2079,15 @@ public class NPoint {
             }
         }
         if (type == 1) {
-            int pointMp = point * 20;
-            tiemNangUse = point * (2 * (this.mpg + 1000) + pointMp - 20) / 2;
-            if ((this.mpg + pointMp) <= getHpMpLimit()) {
+            long pointMp = (long) point * 20L;
+            tiemNangUse = (long) point * (2L * ((long) this.mpg + 1000L) + pointMp - 20L) / 2L;
+            if (tiemNangUse < 0) {
+                Service.gI().sendThongBaoOK(player, "Bạn không đủ tiềm năng");
+                return;
+            }
+            if (((long) this.mpg + pointMp) <= getHpMpLimit()) {
                 if (doUseTiemNang(tiemNangUse)) {
-                    mpg += pointMp;
+                    mpg += (int) pointMp;
                 }
             } else {
                 Service.gI().sendThongBaoOK(player, "Vui lòng mở giới hạn sức mạnh");
@@ -2081,8 +2096,13 @@ public class NPoint {
         }
         if (type == 2) {
             TaskService.gI().checkDoneTaskNangCS(player);
-            tiemNangUse = point * (2 * this.dameg + point - 1) / 2 * 100;
-            if ((this.dameg + point) <= getDameLimit()) {
+            long sumDameCost = (long) point * (2L * (long) this.dameg + (long) point - 1L) / 2L;
+            if (sumDameCost < 0 || sumDameCost > Long.MAX_VALUE / 100L) {
+                Service.gI().sendThongBaoOK(player, "Bạn không đủ tiềm năng");
+                return;
+            }
+            tiemNangUse = sumDameCost * 100L;
+            if (((long) this.dameg + point) <= getDameLimit()) {
                 if (doUseTiemNang(tiemNangUse)) {
                     dameg += point;
                 }
@@ -2093,8 +2113,21 @@ public class NPoint {
             }
         }
         if (type == 3) {
-            tiemNangUse = 2 * (this.defg + 5) / 2 * 100000;
-            if ((this.defg + point) <= getDefLimit()) {
+            if (((long) this.defg + point) <= getDefLimit()) {
+                tiemNangUse = 0L;
+                for (int i = 0; i < point; i++) {
+                    try {
+                        long levelCost = Math.multiplyExact((long) this.defg + i + 5L, 100_000L);
+                        tiemNangUse = Math.addExact(tiemNangUse, levelCost);
+                    } catch (ArithmeticException ex) {
+                        Service.gI().sendThongBaoOK(player, "Bạn không đủ tiềm năng");
+                        return;
+                    }
+                }
+                if (tiemNangUse < 0) {
+                    Service.gI().sendThongBaoOK(player, "Bạn không đủ tiềm năng");
+                    return;
+                }
                 if (doUseTiemNang(tiemNangUse)) {
                     defg += point;
                 }
@@ -2104,11 +2137,35 @@ public class NPoint {
             }
         }
         if (type == 4) {
-            tiemNangUse = 50000000L;
-            for (int i = 0; i < this.critg; i++) {
-                tiemNangUse *= 5L;
-            }
-            if ((this.critg + point) <= getCritLimit()) {
+            if (((long) this.critg + point) <= getCritLimit()) {
+                long levelCost = 50_000_000L;
+                for (int i = 0; i < this.critg; i++) {
+                    if (levelCost > Long.MAX_VALUE / 5L) {
+                        Service.gI().sendThongBaoOK(player, "Bạn không đủ tiềm năng");
+                        return;
+                    }
+                    levelCost *= 5L;
+                }
+                tiemNangUse = 0L;
+                for (int i = 0; i < point; i++) {
+                    try {
+                        tiemNangUse = Math.addExact(tiemNangUse, levelCost);
+                    } catch (ArithmeticException ex) {
+                        Service.gI().sendThongBaoOK(player, "Bạn không đủ tiềm năng");
+                        return;
+                    }
+                    if (i < point - 1) {
+                        if (levelCost > Long.MAX_VALUE / 5L) {
+                            Service.gI().sendThongBaoOK(player, "Bạn không đủ tiềm năng");
+                            return;
+                        }
+                        levelCost *= 5L;
+                    }
+                }
+                if (tiemNangUse < 0) {
+                    Service.gI().sendThongBaoOK(player, "Bạn không đủ tiềm năng");
+                    return;
+                }
                 if (doUseTiemNang(tiemNangUse)) {
                     critg += point;
                 }
@@ -2121,6 +2178,9 @@ public class NPoint {
     }
 
     private boolean doUseTiemNang(long tiemNang) {
+        if (tiemNang < 0) {
+            return false;
+        }
         if (this.tiemNang < tiemNang) {
             Service.gI().sendThongBaoOK(player, "Bạn không đủ tiềm năng");
             return false;

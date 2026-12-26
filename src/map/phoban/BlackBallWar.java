@@ -9,7 +9,6 @@ import item.Item;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.Executors;
 import player.Player;
 import map.service.MapService;
 import services.InventoryService;
@@ -55,7 +54,9 @@ public class BlackBallWar implements Runnable {
     }
 
     private void start() {
-    Executors.newSingleThreadExecutor().submit(this, "Zone " + zone.zoneId);
+        Thread thread = new Thread(this, "Zone " + zone.zoneId);
+        thread.setDaemon(true);
+        thread.start();
     }
 
     @Override

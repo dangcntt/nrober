@@ -66,7 +66,8 @@ public class beardev {
             if (rs.first()) {
                 session.userId = rs.getInt("account.id");
                 session.isAdmin = rs.getBoolean("is_admin");
-                session.lastTimeLogout = rs.getTimestamp("last_time_logout").getTime();
+                Timestamp tsLogout = rs.getTimestamp("last_time_logout");
+                session.lastTimeLogout = tsLogout != null ? tsLogout.getTime() : 0L;
                 session.actived = rs.getBoolean("active");
                 session.goldBar = rs.getInt("account.thoi_vang");
                 session.luotquay = rs.getInt("account.luotquay");
@@ -76,11 +77,13 @@ public class beardev {
                 session.vnd = rs.getInt("vnd");
                 session.tongnap = rs.getInt("tongnap");
                 session.vip = rs.getInt("vip");
-                long lastTimeLogin = rs.getTimestamp("last_time_login").getTime();
+                Timestamp tsLogin = rs.getTimestamp("last_time_login");
+                long lastTimeLogin = tsLogin != null ? tsLogin.getTime() : 0L;
                 int secondsPass1 = (int) ((System.currentTimeMillis() - lastTimeLogin) / 1000);
-                long lastTimeLogout = rs.getTimestamp("last_time_logout").getTime();
+                long lastTimeLogout = session.lastTimeLogout;
                 int secondsPass = (int) ((System.currentTimeMillis() - lastTimeLogout) / 1000);
-                long createTime = rs.getTimestamp("create_time").getTime();
+                Timestamp tsCreate = rs.getTimestamp("create_time");
+                long createTime = tsCreate != null ? tsCreate.getTime() : System.currentTimeMillis();
                 int deltaTime = (int) ((System.currentTimeMillis() - createTime) / 1000);
 
                 if (rs.getBoolean("ban")) {
@@ -92,7 +95,7 @@ public class beardev {
                     }
                     Service.gI().sendWaitToLogin(session, Manager.SECOND_WAIT_LOGIN - secondsPass1);
                     return null;
-                } else if (rs.getTimestamp("last_time_login").getTime() > session.lastTimeLogout
+                } else if (lastTimeLogin > session.lastTimeLogout
                         && (plInGame = Client.gI().getPlayerByUser(session.userId)) != null) {
                     if (plInGame != null) {
                         Client.gI().kickSession(plInGame.getSession());
@@ -101,6 +104,7 @@ public class beardev {
                     if (secondsPass < Manager.SECOND_WAIT_LOGIN) {
                         Service.gI().sendWaitToLogin(session, Manager.SECOND_WAIT_LOGIN - secondsPass);
                     } else {
+                        rs.dispose();
                         rs = LocalManager.executeQuery("select * from player where account_id = ? limit 1", session.userId);
                         if (!rs.first()) {
                             //-28 -4 version data game
@@ -222,7 +226,6 @@ public class beardev {
             player.inventory.gold = Long.parseLong(String.valueOf(dataArray.get(0)));
             player.inventory.gem = Integer.parseInt(String.valueOf(dataArray.get(1)));
             player.inventory.ruby = Integer.parseInt(String.valueOf(dataArray.get(2)));
-            player.inventory.coupon = Integer.parseInt(String.valueOf(dataArray.get(3)));
             if (dataArray.size() >= 4) {
                 player.inventory.coupon = Integer.parseInt(String.valueOf(dataArray.get(3)));
             } else {
@@ -1119,6 +1122,7 @@ public class beardev {
 
             // data vip
             String dataVipString = rs.getString("data_vip");
+            dataArray = null;
 
             try {
                 if (dataVipString != null && !dataVipString.isEmpty()) {

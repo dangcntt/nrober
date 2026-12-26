@@ -15,7 +15,6 @@ import services.Service;
 import services_dungeon.GiaiCuuMiNuongService;
 import shop.ShopService;
 import utils.Util;
-import org.json.simple.JSONArray;
 
 /**
  *
@@ -84,7 +83,9 @@ public class GiuMaDauBo extends Npc {
                     mobBase.pTiemNang = 0;
                     mobBase.setTiemNang();
                     GauTuongCuop gauTuong = new GauTuongCuop(mobBase);
-                    zone.mobs.add(gauTuong);
+                    synchronized (zone.mobs) {
+                        zone.mobs.add(gauTuong);
+                    }
                     for (Player p : zone.getPlayers()) {
                         Service.gI().loadMob(p, gauTuong);
                     }
@@ -108,8 +109,6 @@ public class GiuMaDauBo extends Npc {
                             }
                         }
                         player.event.luotNhanCapsuleBang = 0;
-                        JSONArray checkNhanQuaData = new JSONArray();
-                        checkNhanQuaData.add(0);
                         Service.gI().sendThongBao(player, "Bạn đã điểm danh và nhận được 1 Capsule Bang.");
                         for (ClanMember cm : player.clan.getMembers()) {
                             Player pl = Client.gI().getPlayer(cm.id);

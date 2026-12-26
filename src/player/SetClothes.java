@@ -73,21 +73,23 @@ public class SetClothes {
             }
         }
         this.isFullPlus10 = (plus10Count == 5);
-        Item ct = this.player.inventory.itemsBody.get(5);
-        if (ct.isNotNullItem()) {
-            switch (ct.template.id) {
-                case 618:
-                case 619:
-                case 620:
-                case 621:
-                case 622:
-                case 623:
-                case 624:
-                case 626:
-                case 627:
-                    this.ctHaiTac = ct.template.id;
-                    break;
+        if (this.player.inventory.itemsBody.size() > 5) {
+            Item ct = this.player.inventory.itemsBody.get(5);
+            if (ct != null && ct.isNotNullItem()) {
+                switch (ct.template.id) {
+                    case 618:
+                    case 619:
+                    case 620:
+                    case 621:
+                    case 622:
+                    case 623:
+                    case 624:
+                    case 626:
+                    case 627:
+                        this.ctHaiTac = ct.template.id;
+                        break;
 
+                }
             }
         }
 
@@ -95,6 +97,9 @@ public class SetClothes {
 
     private void setupSKT() {
         for (int i = 0; i < 5; i++) {
+            if (i >= this.player.inventory.itemsBody.size()) {
+                break;
+            }
             Item item = this.player.inventory.itemsBody.get(i);
             if (item == null || item.itemOptions == null) {
                 continue;
@@ -224,13 +229,16 @@ public class SetClothes {
     }
 
     public boolean checkSetGod() {
-        if (this.player.isBot) {
+        if (this.player == null || this.player.isBot || this.player.inventory == null || this.player.inventory.itemsBody == null) {
             return false;
         }
         for (int i = 0; i < 5; i++) {
+            if (i >= this.player.inventory.itemsBody.size()) {
+                return false;
+            }
             Item item = this.player.inventory.itemsBody.get(i);
-            if (item.isNotNullItem()) {
-                if (item.template.id < 555 || item.template.id > 567) {
+            if (item != null && item.isNotNullItem()) {
+                if (item.template == null || item.template.id < 555 || item.template.id > 567) {
                     return false;
                 }
             } else {
@@ -241,10 +249,16 @@ public class SetClothes {
     }
 
     public boolean checkSetDes() {
+        if (this.player == null || this.player.inventory == null || this.player.inventory.itemsBody == null) {
+            return false;
+        }
         for (int i = 0; i < 5; i++) {
+            if (i >= this.player.inventory.itemsBody.size()) {
+                return false;
+            }
             Item item = this.player.inventory.itemsBody.get(i);
-            if (item.isNotNullItem()) {
-                if (item.template.id < 650 || item.template.id > 662) {
+            if (item != null && item.isNotNullItem()) {
+                if (item.template == null || item.template.id < 650 || item.template.id > 662) {
 
                     return false;
                 }

@@ -8,8 +8,9 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Timestamp;
-import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class HistoryTransactionDAO {
 
@@ -24,34 +25,30 @@ public class HistoryTransactionDAO {
         String player2 = pl2.name + " (" + pl2.id + ")";
         String itemPlayer1 = "Gold: " + goldP1 + ", ";
         String itemPlayer2 = "Gold: " + goldP2 + ", ";
-        List<Item> doGD1 = new ArrayList<>();
-        List<Item> doGD2 = new ArrayList<>();
+        Map<Short, Integer> doGD1Qty = new LinkedHashMap<>();
+        Map<Short, String> doGD1Name = new LinkedHashMap<>();
         for (Item item : itemP1) {
-            if (item.isNotNullItem() && doGD1.stream().noneMatch(item1 -> item1.template.id == item.template.id)) {
-                doGD1.add(item);
-            } else if (item.isNotNullItem()) {
-                doGD1.stream().filter(item1 -> item1.template.id == item.template.id).findFirst().get().quantityGD += item.quantityGD;
+            if (item != null && item.isNotNullItem()) {
+                short id = item.template.id;
+                doGD1Name.putIfAbsent(id, item.template.name);
+                doGD1Qty.merge(id, item.quantityGD, Integer::sum);
             }
         }
+        Map<Short, Integer> doGD2Qty = new LinkedHashMap<>();
+        Map<Short, String> doGD2Name = new LinkedHashMap<>();
         for (Item item : itemP2) {
-            if (item.isNotNullItem() && doGD2.stream().noneMatch(item1 -> item1.template.id == item.template.id)) {
-                doGD2.add(item);
-            } else if (item.isNotNullItem()) {
-                doGD2.stream().filter(item1 -> item1.template.id == item.template.id).findFirst().get().quantityGD += item.quantityGD;
+            if (item != null && item.isNotNullItem()) {
+                short id = item.template.id;
+                doGD2Name.putIfAbsent(id, item.template.name);
+                doGD2Qty.merge(id, item.quantityGD, Integer::sum);
             }
         }
 
-        for (Item item : doGD1) {
-            if (item.isNotNullItem()) {
-                itemPlayer1 += item.template.name + " (x" + item.quantityGD + "),";
-//                System.out.println(item.template.name + " (x" + item.quantityGD + "),");
-            }
+        for (Map.Entry<Short, Integer> entry : doGD1Qty.entrySet()) {
+            itemPlayer1 += doGD1Name.get(entry.getKey()) + " (x" + entry.getValue() + "),";
         }
-        for (Item item : doGD2) {
-            if (item.isNotNullItem()) {
-                itemPlayer2 += item.template.name + " (x" + item.quantityGD + "),";
-//                System.out.println(item.template.name + " (x" + item.quantityGD + "),");
-            }
+        for (Map.Entry<Short, Integer> entry : doGD2Qty.entrySet()) {
+            itemPlayer2 += doGD2Name.get(entry.getKey()) + " (x" + entry.getValue() + "),";
         }
         String beforeTran1 = "";
         String beforeTran2 = "";
@@ -80,6 +77,7 @@ public class HistoryTransactionDAO {
         try {
             LocalManager.executeUpdate("INSERT INTO history_transaction (player_1, player_2, item_player_1, item_player_2, bag_1_before_tran, bag_2_before_tran, bag_1_after_tran, bag_2_after_tran, time_tran) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", player1, player2, itemPlayer1, itemPlayer2, beforeTran1, beforeTran2, afterTran1, afterTran2, new Timestamp(System.currentTimeMillis()));
         } catch (Exception ex) {
+            Logger.logException(HistoryTransactionDAO.class, ex);
         }
     }
 

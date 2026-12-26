@@ -1,5 +1,6 @@
 package player;
 
+import java.util.concurrent.atomic.AtomicInteger;
 import map.service.MapService;
 import services.PlayerService;
 import services.Service;
@@ -17,14 +18,13 @@ public class NewPet extends Player {
     public Player master;
     public short body;
     public short leg;
-    public static int idb = -310720020;
+    private static final AtomicInteger IDB = new AtomicInteger(-310720020);
 
     public NewPet(Player master, short h, short b, short l) {
         this.master = master;
         this.isNewPet = true;
         this.isNewPet1 = true;
-        this.id = idb;
-        idb--;
+        this.id = IDB.getAndDecrement();
         this.head = h;
         this.body = b;
         this.leg = l;
@@ -64,6 +64,9 @@ public class NewPet extends Player {
     public boolean idle;
 
     private void moveIdle() {
+        if (master == null || master.location == null) {
+            return;
+        }
         if (idle && Util.canDoWithTime(lastTimeMoveIdle, timeMoveIdle)) {
             int dir = this.location.x - master.location.x <= 0 ? -1 : 1;
             PlayerService.gI().playerMove(this, master.location.x
@@ -93,6 +96,9 @@ public class NewPet extends Player {
     }
 
     private void followMaster(int dis) {
+        if (master == null || master.location == null) {
+            return;
+        }
         int mX = master.location.x;
         int mY = master.location.y;
         int disX = this.location.x - mX;

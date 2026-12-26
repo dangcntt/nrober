@@ -2,7 +2,6 @@ package map.phoban;
 import utils.Functions;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Executors;
 import lombok.Data;
 import map.Zone;
 import map.MaBuHold;
@@ -26,7 +25,9 @@ public final class MajinBuu14H implements Runnable {
     }
 
     public void init() {
-        Executors.newSingleThreadExecutor().submit(this, "MajinBuu 14H - Id : " + id);
+        Thread thread = new Thread(this, "MajinBuu 14H - Id : " + id);
+        thread.setDaemon(true);
+        thread.start();
     }
 
     @Override

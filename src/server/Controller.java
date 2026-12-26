@@ -842,7 +842,9 @@ public class Controller implements IMessageHandler {
                                 //sendThongBaoServer(player);
                             }
 
-                            if (player.inventory.itemsBody.get(10).isNotNullItem()) {
+                            if (player.inventory != null && player.inventory.itemsBody != null
+                                    && player.inventory.itemsBody.size() > 10
+                                    && player.inventory.itemsBody.get(10).isNotNullItem()) {
                                 Service.gI().sendChibi(player);
                             }
                             if (player.zone != null) {
@@ -916,6 +918,10 @@ public class Controller implements IMessageHandler {
             try {
                 String name = msg.reader().readUTF();
                 int gender = msg.reader().readByte();
+                if (gender < 0 || gender > 2) {
+                    Service.gI().sendThongBaoOK(session, "Hành tinh không hợp lệ");
+                    return;
+                }
                 int hair = msg.reader().readByte();
                 String normName = name == null ? "" : name.trim().toLowerCase(java.util.Locale.ROOT);
                 if (normName.length() >= 5 && normName.length() <= 10) {

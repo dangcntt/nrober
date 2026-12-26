@@ -12,6 +12,8 @@ import interfaces.ISession;
 
 public final class Sender implements Runnable {
 
+    private static final int MAX_QUEUE_SIZE = 512;
+
     @NonNull
     private ISession session;
     @NonNull
@@ -28,7 +30,7 @@ public final class Sender implements Runnable {
         }
         try {
             this.session = session;
-            this.messages = new LinkedBlockingDeque<Message>();
+            this.messages = new LinkedBlockingDeque<Message>(MAX_QUEUE_SIZE);
             this.setSocket(socket);
         } catch (Exception exception) {
         }
@@ -48,29 +50,47 @@ public final class Sender implements Runnable {
     @Override
     public void run() {
         try {
-            while (this.session.isConnected()) {
-                while (!this.messages.isEmpty()) {
-                    Message message = this.messages.poll(5L, TimeUnit.SECONDS);
-                    if (message == null) {
-                        continue;
-                    }
-                    this.doSendMessage(message);
-                    message.cleanup();
+            while (this.session != null && this.session.isConnected()) {
+                BlockingDeque<Message> queue = this.messages;
+                if (queue == null) {
+                    break;
                 }
-                TimeUnit.MILLISECONDS.sleep(10L);
+                Message message = queue.poll(200L, TimeUnit.MILLISECONDS);
+                if (message == null) {
+                    continue;
+                }
+                this.doSendMessage(message);
+                message.cleanup();
             }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         } catch (Exception exception) {
+            ISession s = this.session;
+            if (s != null && s.isConnected()) {
+                s.disconnect();
+            }
         }
     }
 
     public synchronized void doSendMessage(Message message) throws Exception {
-        this.sendCollect.doSendMessage(this.session, this.dos, message);
+        ISession s = this.session;
+        DataOutputStream out = this.dos;
+        IMessageSendCollect sc = this.sendCollect;
+        if (s == null || out == null || sc == null) {
+            throw new IOException("Sender disposed");
+        }
+        sc.doSendMessage(s, out, message);
     }
 
     public void sendMessage(Message msg) {
         try {
-            if (this.session.isConnected()) {
-                this.messages.add(msg);
+            ISession s = this.session;
+            BlockingDeque<Message> queue = this.messages;
+            if (s != null && s.isConnected() && queue != null && msg != null) {
+                if (!queue.offer(msg)) {
+                    msg.cleanup();
+                    s.disconnect();
+                }
             }
         } catch (Exception exception) {
         }
@@ -81,11 +101,15 @@ public final class Sender implements Runnable {
     }
 
     public int getNumMessages() {
-        return this.messages.size();
+        BlockingDeque<Message> queue = this.messages;
+        return queue != null ? queue.size() : 0;
     }
 
     public void close() {
-        this.messages.clear();
+        BlockingDeque<Message> queue = this.messages;
+        if (queue != null) {
+            queue.clear();
+        }
         if (this.dos != null) {
             try {
                 this.dos.close();

@@ -16,13 +16,17 @@ import player_system.AntiLogin;
 import services.Service;
 import utils.Logger;
 import utils.TimeUtil;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class MySession extends Session {
 
-    private static final Map<String, AntiLogin> ANTILOGIN = new HashMap<>();
+    private static final int MAX_ANTILOGIN_ENTRIES = 4096;
+    private static final Map<String, AntiLogin> ANTILOGIN = new ConcurrentHashMap<>();
+    private final AtomicBoolean keySent = new AtomicBoolean(false);
+    private final AtomicBoolean started = new AtomicBoolean(false);
     public Player player;
 
     public byte timeWait = 100;
@@ -72,8 +76,12 @@ public class MySession extends Session {
 
     @Override
     public void sendKey() throws Exception {
-        super.sendKey();
-        this.startSend();
+        if (this.keySent.compareAndSet(false, true)) {
+            super.sendKey();
+        }
+        if (this.started.compareAndSet(false, true)) {
+            this.startSend();
+        }
     }
 
     public void sendSessionKey() {
@@ -92,11 +100,10 @@ public class MySession extends Session {
     }
 
     public void login(String username, String password) {
-        AntiLogin al = ANTILOGIN.get(this.ipAddress);
-        if (al == null) {
-            al = new AntiLogin();
-            ANTILOGIN.put(this.ipAddress, al);
+        if (ANTILOGIN.size() > MAX_ANTILOGIN_ENTRIES) {
+            ANTILOGIN.entrySet().removeIf(e -> e.getValue() == null || e.getValue().canLogin());
         }
+        AntiLogin al = ANTILOGIN.computeIfAbsent(this.ipAddress, k -> new AntiLogin());
         if (!al.canLogin()) {
             Service.gI().sendThongBaoOK(this, al.getNotifyCannotLogin());
             return;
@@ -131,7 +138,9 @@ public class MySession extends Session {
                     pl.nPoint.calPoint();
                     pl.nPoint.setHp(pl.nPoint.hp);
                     pl.nPoint.setMp(pl.nPoint.mp);
-                    pl.zone.addPlayer(pl);
+                    if (pl.zone != null) {
+                        pl.zone.addPlayer(pl);
+                    }
                     if (pl.pet != null) {
                         pl.pet.nPoint.calPoint();
                         pl.pet.nPoint.setHp(pl.pet.nPoint.hp);

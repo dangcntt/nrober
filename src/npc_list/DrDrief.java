@@ -145,7 +145,7 @@ public class DrDrief extends Npc {
                                 if (clan != null) {
                                     int level = clan.level;
                                     if (clan.isLeader(player)) {
-                                        if (level > 10) {
+                                        if (level >= 10) {
                                             Service.gI().sendThongBao(player, "Đang ở cấp độ cao nhất.");
                                             return;
                                         }
@@ -167,7 +167,7 @@ public class DrDrief extends Npc {
                         Clan clan = player.clan;
                         if (clan != null) {
                             if (clan.isLeader(player)) {
-                                if (clan.level > 10) {
+                                if (clan.level >= 10) {
                                     Service.gI().sendThongBao(player, "Đang ở cấp độ cao nhất.");
                                     return;
                                 }
@@ -181,7 +181,7 @@ public class DrDrief extends Npc {
                                     for (ClanMember cm : player.clan.getMembers()) {
                                         Player pl = Client.gI().getPlayer(cm.id);
                                         if (pl != null) {
-                                            ClanService.gI().sendMyClan(player);
+                                            ClanService.gI().sendMyClan(pl);
                                         }
                                     }
                                 } else {

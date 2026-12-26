@@ -21,22 +21,32 @@ public class SuperRankDAO {
     public static List<SuperRankBuilder> getPlayerListInRankRange(int rank, int limit) {
 
         List<SuperRankBuilder> list = new ArrayList<>();
+        LocalResultSet rs = null;
         try {
-            LocalResultSet rs = LocalManager.executeQuery("SELECT * FROM super_rank WHERE rank <= ? AND rank > 0 ORDER BY rank DESC LIMIT ?", Math.max(rank, 10), limit);
+            rs = LocalManager.executeQuery("SELECT * FROM super_rank WHERE rank <= ? AND rank > 0 ORDER BY rank DESC LIMIT ?", Math.max(rank, 10), limit);
             while (rs.next()) {
                 list.add(readData(rs));
             }
         } catch (Exception e) {
+        } finally {
+            if (rs != null) {
+                rs.dispose();
+                rs = null;
+            }
         }
         try {
             int rand = random(rank);
             if (rand != -1) {
-                LocalResultSet rs = LocalManager.executeQuery("SELECT * FROM super_rank WHERE rank = ? LIMIT 1", rand);
+                rs = LocalManager.executeQuery("SELECT * FROM super_rank WHERE rank = ? LIMIT 1", rand);
                 if (rs.first()) {
                     list.add(readData(rs));
                 }
             }
         } catch (Exception e) {
+        } finally {
+            if (rs != null) {
+                rs.dispose();
+            }
         }
         Collections.reverse(list);
         return list;
@@ -44,21 +54,31 @@ public class SuperRankDAO {
 
     public static List<SuperRankBuilder> getPlayerListInRank(int rank, int limit) {
         List<SuperRankBuilder> list = new ArrayList<>();
+        LocalResultSet rs = null;
         try {
-            LocalResultSet rs = LocalManager.executeQuery("SELECT * FROM super_rank WHERE rank > 0 ORDER BY rank ASC LIMIT ?", limit);
+            rs = LocalManager.executeQuery("SELECT * FROM super_rank WHERE rank > 0 ORDER BY rank ASC LIMIT ?", limit);
             while (rs.next()) {
                 list.add(readData(rs));
             }
         } catch (Exception e) {
+        } finally {
+            if (rs != null) {
+                rs.dispose();
+                rs = null;
+            }
         }
         try {
             if (rank > 100) {
-                LocalResultSet rs = LocalManager.executeQuery("SELECT * FROM super_rank WHERE rank > ? AND rank < ? ORDER BY rank ASC LIMIT 4", rank - 3, rank + 2);
+                rs = LocalManager.executeQuery("SELECT * FROM super_rank WHERE rank > ? AND rank < ? ORDER BY rank ASC LIMIT 4", rank - 3, rank + 2);
                 while (rs.next()) {
                     list.add(readData(rs));
                 }
             }
         } catch (Exception e) {
+        } finally {
+            if (rs != null) {
+                rs.dispose();
+            }
         }
         return list;
     }
@@ -99,12 +119,12 @@ public class SuperRankDAO {
             try {
                 info = (JSONObject) parser.parse(rs.getString("info"));
                 if (info != null) {
-                    superRankbuilder.setHead(((Long) info.get("head")).intValue());
-                    superRankbuilder.setBody(((Long) info.get("body")).intValue());
-                    superRankbuilder.setLeg(((Long) info.get("leg")).intValue());
-                    text.append("HP: ").append(Util.formatNumber(((Long) info.get("hp")).intValue())).append("\n");
-                    text.append("Sức đánh: ").append(Util.formatNumber(((Long) info.get("dame")).intValue())).append("\n");
-                    text.append("Giáp: ").append(Util.formatNumber(((Long) info.get("def")).intValue())).append("\n");
+                    superRankbuilder.setHead(safeLongToInt(info.get("head")));
+                    superRankbuilder.setBody(safeLongToInt(info.get("body")));
+                    superRankbuilder.setLeg(safeLongToInt(info.get("leg")));
+                    text.append("HP: ").append(Util.formatNumber(safeLongToInt(info.get("hp")))).append("\n");
+                    text.append("Sức đánh: ").append(Util.formatNumber(safeLongToInt(info.get("dame")))).append("\n");
+                    text.append("Giáp: ").append(Util.formatNumber(safeLongToInt(info.get("def")))).append("\n");
                 }
             } catch (Exception e) {
             }
@@ -287,7 +307,15 @@ public class SuperRankDAO {
                     player.id);
             Logger.successln(Logger.GREEN + player.name + ": Data update successfully....");
         } catch (Exception e) {
-            Logger.logException(SuperRank.class, e);
+            Logger.logException(SuperRankDAO.class, e);
         }
+    }
+
+    private static int safeLongToInt(Object value) {
+        if (!(value instanceof Number)) {
+            return 0;
+        }
+        long val = ((Number) value).longValue();
+        return (int) Math.min(Integer.MAX_VALUE, Math.max(0L, val));
     }
 }

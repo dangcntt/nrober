@@ -44,7 +44,10 @@ import static consts.BossType.TET_EVENT;
 import static consts.BossType.TRUNGTHU_EVENT;
 import static consts.BossType.YARDART;
 import network.Message;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import map.Zone;
 import mob.Mob;
 import player.Pet;
@@ -105,6 +108,9 @@ public class Boss extends Player implements IBoss {
 
     public boolean isNotifyDisabled;
     public boolean isZone01SpawnDisabled;
+
+    private final ConcurrentHashMap<Long, Long> dmgLeaderboard = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Long, String> dmgNames = new ConcurrentHashMap<>();
 
     public Boss(int id, boolean isNotifyDisabled, boolean isZone01SpawnDisabled, BossData... data) throws Exception {
         this(id, data);
@@ -418,6 +424,7 @@ public class Boss extends Player implements IBoss {
 
     @Override
     public void joinMap() {
+        clearDamageLeaderboard();
         if (zoneFinal != null) {
             joinMapByZone(zoneFinal);
             this.notifyJoinMap();
@@ -530,8 +537,8 @@ public class Boss extends Player implements IBoss {
                 return true;
             }
             String textChat = this.data[this.currentLevel].getTextS()[this.indexChatS];
-            int prefix = Integer.parseInt(textChat.substring(1, textChat.lastIndexOf("|")));
-            textChat = textChat.substring(textChat.lastIndexOf("|") + 1);
+            int prefix = parseChatPrefix(textChat);
+            textChat = extractChatText(textChat);
             if (!this.chat(prefix, textChat)) {
                 return false;
             }
@@ -562,8 +569,8 @@ public class Boss extends Player implements IBoss {
             return;
         }
         String textChat = this.data[this.currentLevel].getTextM()[Util.nextInt(0, this.data[this.currentLevel].getTextM().length - 1)];
-        int prefix = Integer.parseInt(textChat.substring(1, textChat.lastIndexOf("|")));
-        textChat = textChat.substring(textChat.lastIndexOf("|") + 1);
+        int prefix = parseChatPrefix(textChat);
+        textChat = extractChatText(textChat);
         this.chat(prefix, textChat);
         this.lastTimeChatM = System.currentTimeMillis();
         this.timeChatM = Util.nextInt(3000, 20000);
@@ -644,13 +651,79 @@ public class Boss extends Player implements IBoss {
                 reward(plKill);
             }
             ServerNotify.gI().notify(plKill.name + ": Đã tiêu diệt được " + this.name + " mọi người đều ngưỡng mộ.");
+            broadcastTopDamageSummary();
             this.changeStatus(BossStatus.DIE);
         } else {
             if (plKill != null && !plKill.isBot) {
                 reward(plKill);
             }
+            broadcastTopDamageSummary();
             this.changeStatus(BossStatus.DIE);
         }
+    }
+
+    private void clearDamageLeaderboard() {
+        dmgLeaderboard.clear();
+        dmgNames.clear();
+    }
+
+    private void broadcastTopDamageSummary() {
+        Zone z = this.zone;
+        if (z == null || dmgLeaderboard.isEmpty()) {
+            return;
+        }
+        List<Map.Entry<Long, Long>> entries = new ArrayList<>(dmgLeaderboard.entrySet());
+        entries.removeIf(e -> e.getValue() == null || e.getValue() <= 0L);
+        if (entries.isEmpty()) {
+            return;
+        }
+        entries.sort((a, b) -> Long.compare(b.getValue(), a.getValue()));
+        StringBuilder sb = new StringBuilder("\uD83C\uDFC6 Top Sát Thương [").append(this.name).append("]: ");
+        int limit = Math.min(3, entries.size());
+        for (int i = 0; i < limit; i++) {
+            if (i > 0) {
+                sb.append(" | ");
+            }
+            Map.Entry<Long, Long> e = entries.get(i);
+            String pName = dmgNames.getOrDefault(e.getKey(), "Người chơi #" + e.getKey());
+            sb.append(i + 1).append(". ").append(pName).append(" (").append(Util.numberToMoney(e.getValue())).append(")");
+        }
+        String summary = sb.toString();
+        try {
+            List<Player> playersInZone = z.getPlayers();
+            if (playersInZone != null) {
+                List<Player> snapshot = new ArrayList<>(playersInZone);
+                for (Player pl : snapshot) {
+                    if (pl != null && !pl.isPet && !pl.isBot && !pl.isNewPet && pl.getSession() != null) {
+                        Service.gI().sendThongBao(pl, summary);
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static int parseChatPrefix(String textChat) {
+        if (textChat == null) {
+            return -1;
+        }
+        int sep = textChat.lastIndexOf("|");
+        if (sep <= 1) {
+            return -1;
+        }
+        try {
+            return Integer.parseInt(textChat.substring(1, sep).trim());
+        } catch (NumberFormatException ignored) {
+            return -1;
+        }
+    }
+
+    private static String extractChatText(String textChat) {
+        if (textChat == null) {
+            return "";
+        }
+        int sep = textChat.lastIndexOf("|");
+        return (sep >= 0 && sep + 1 <= textChat.length()) ? textChat.substring(sep + 1) : textChat;
     }
 
     @Override
@@ -688,8 +761,8 @@ public class Boss extends Player implements IBoss {
                 return true;
             }
             String textChat = this.data[this.currentLevel].getTextE()[this.indexChatE];
-            int prefix = Integer.parseInt(textChat.substring(1, textChat.lastIndexOf("|")));
-            textChat = textChat.substring(textChat.lastIndexOf("|") + 1);
+            int prefix = parseChatPrefix(textChat);
+            textChat = extractChatText(textChat);
             if (!this.chat(prefix, textChat)) {
                 return false;
             }
@@ -710,6 +783,7 @@ public class Boss extends Player implements IBoss {
 
     @Override
     public void leaveMap() {
+        clearDamageLeaderboard();
         if (this.currentLevel < this.data.length - 1) {
             this.lastZone = this.zone;
             this.changeStatus(BossStatus.RESPAWN);
@@ -746,17 +820,34 @@ public class Boss extends Player implements IBoss {
             if (plAtt != null && plAtt.idNRNM != -1) {
                 return 1;
             }
-            if (hasFullThanHuyDiet(plAtt) && damage > 0) {
-                damage = Math.min(2_147_483_647L, damage * 135L / 100L);
+            long clampedDamage = Math.min((long) Integer.MAX_VALUE, Math.max(0L, damage));
+            if (hasFullThanHuyDiet(plAtt) && clampedDamage > 0) {
+                clampedDamage = Math.min(2_147_483_647L, clampedDamage * 135L / 100L);
             }
-            this.nPoint.subHP(damage);
+            if (clampedDamage > 0 && plAtt != null) {
+                long hpBefore = Math.max(0L, this.nPoint.hp);
+                long actualDamage = Math.min(hpBefore, clampedDamage);
+                if (actualDamage > 0) {
+                    Player owner = plAtt;
+                    if (plAtt.isPet && ((Pet) plAtt).master != null) {
+                        owner = ((Pet) plAtt).master;
+                    }
+                    if (!owner.isBoss && !owner.isPet && !owner.isNewPet && !owner.isBot) {
+                        dmgLeaderboard.merge(owner.id, actualDamage, Long::sum);
+                        if (owner.name != null) {
+                            dmgNames.putIfAbsent(owner.id, owner.name);
+                        }
+                    }
+                }
+            }
+            this.nPoint.subHP(clampedDamage);
 
             if (isDie()) {
                 this.setDie(plAtt);
                 die(plAtt);
             }
 
-            return (int) damage;
+            return (int) clampedDamage;
         } else {
             return 0;
         }

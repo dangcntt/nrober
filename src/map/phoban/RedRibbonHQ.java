@@ -13,7 +13,6 @@ import player.Player;
 import map.service.ChangeMapService;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Executors;
 import lombok.Data;
 import map.ItemMap;
 import server.Maintenance;
@@ -39,7 +38,7 @@ public class RedRibbonHQ implements Runnable {
     private Clan clan;
 
     private long lastTimeOpen;
-    public boolean isOpened;
+    public volatile boolean isOpened;
     public boolean isTimePicking;
     public long lastTimePick;
     public boolean winDT;
@@ -206,7 +205,9 @@ public class RedRibbonHQ implements Runnable {
                 }
             }
         }
-        Executors.newSingleThreadExecutor().submit(this, "Doanh Trại: " + this.clan.name);
+        Thread thread = new Thread(this, "Doanh Trại: " + this.clan.name);
+        thread.setDaemon(true);
+        thread.start();
     }
 
     public void update() {

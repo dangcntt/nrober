@@ -20,7 +20,7 @@ public class Network implements INetwork, Runnable {
     private int port = -1;
     private ServerSocketChannel serverSocketChannel;
     private Class sessionClone = Session.class;
-    private boolean start;
+    private volatile boolean start;
     private boolean randomKey;
     private IServerClose serverClose;
     private ISessionAcceptHandler acceptHandler;
@@ -84,6 +84,13 @@ public class Network implements INetwork, Runnable {
             } catch (IOException iOException) {
             }
         }
+        if (this.selector != null) {
+            try {
+                this.selector.wakeup();
+                this.selector.close();
+            } catch (IOException iOException) {
+            }
+        }
         if (this.serverClose != null) {
             this.serverClose.serverClose();
         }
@@ -95,6 +102,7 @@ public class Network implements INetwork, Runnable {
         this.acceptHandler = null;
         this.loopServer = null;
         this.serverSocketChannel = null;
+        this.selector = null;
         return this;
     }
 
@@ -146,14 +154,19 @@ public class Network implements INetwork, Runnable {
                     }
                     socket.setTcpNoDelay(true);
 
+                    ISession session = null;
                     try {
-                        ISession session = SessionFactory.gI().cloneSession(this.sessionClone, socket);
+                        session = SessionFactory.gI().cloneSession(this.sessionClone, socket);
                         this.acceptHandler.sessionInit(session);
                         if (session.isConnected()) {
                             SessionManager.gI().putSession(session);
                         }
                     } catch (Exception createEx) {
-                        AntiDdosGuard.gI().onConnectionClosed(remoteIp);
+                        if (session != null) {
+                            session.disconnect();
+                        } else {
+                            AntiDdosGuard.gI().onConnectionClosed(remoteIp);
+                        }
                         try {
                             channel.close();
                         } catch (IOException ignored) {
@@ -162,6 +175,9 @@ public class Network implements INetwork, Runnable {
                     }
                 }
             } catch (IOException ex) {
+                if (!this.start || this.selector == null || !this.selector.isOpen()) {
+                    break;
+                }
                 Logger.error("IOException in Network loop: " + ex.getMessage());
                 try {
                     Thread.sleep(100);
@@ -169,6 +185,9 @@ public class Network implements INetwork, Runnable {
                     Thread.currentThread().interrupt();
                 }
             } catch (Exception ex2) {
+                if (!this.start || this.selector == null || !this.selector.isOpen()) {
+                    break;
+                }
                 Logger.error("Exception in Network loop: " + ex2.toString());
             }
         }

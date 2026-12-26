@@ -33,6 +33,9 @@ public class MajinBuuService {
     }
 
     public Npc getNpcOsin(Player player) {
+        if (player == null || player.zone == null || player.zone.map == null) {
+            return null;
+        }
         for (Npc npc : player.zone.map.npcs) {
             if (npc.tempId == 44) {
                 return npc;
@@ -42,6 +45,9 @@ public class MajinBuuService {
     }
 
     public Npc getNpcBabiday(Player player) {
+        if (player == null || player.zone == null || player.zone.map == null) {
+            return null;
+        }
         for (Npc npc : player.zone.map.npcs) {
             if (npc.tempId == 46) {
                 return npc;
@@ -51,6 +57,9 @@ public class MajinBuuService {
     }
 
     public Npc getNpcBabiday(Zone zone) {
+        if (zone == null || zone.map == null) {
+            return null;
+        }
         for (Npc npc : zone.map.npcs) {
             if (npc.tempId == 46) {
                 return npc;

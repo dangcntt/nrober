@@ -17,9 +17,10 @@ import utils.Functions;
 import utils.Logger;
 import java.sql.Timestamp;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import services.shenron.SummonDragonNamek;
 
@@ -33,11 +34,11 @@ public class Client implements Runnable {
 
     private static Client instance;
 
-    private final Map<Long, Player> players_id = new HashMap<>();
-    private final Map<Integer, Player> players_userId = new HashMap<>();
-    private final Map<String, Player> players_name = new HashMap<>();
+    private final Map<Long, Player> players_id = new ConcurrentHashMap<>();
+    private final Map<Integer, Player> players_userId = new ConcurrentHashMap<>();
+    private final Map<String, Player> players_name = new ConcurrentHashMap<>();
     @Getter
-    private final List<Player> players = new ArrayList<>();
+    private final List<Player> players = new CopyOnWriteArrayList<>();
 
     private Client() {
         Executors.newSingleThreadExecutor().submit(this, "Update Client");
@@ -51,14 +52,16 @@ public class Client implements Runnable {
     }
 
     public void put(Player player) {
-        if (!players_id.containsKey(player.id)) {
-            this.players_id.put(player.id, player);
+        if (player == null) {
+            return;
         }
-        if (!players_name.containsValue(player)) {
-            this.players_name.put(player.name, player);
+        players_id.putIfAbsent(player.id, player);
+        if (player.name != null) {
+            players_name.putIfAbsent(player.name, player);
         }
-        if (!players_userId.containsValue(player)) {
-            this.players_userId.put(player.getSession().userId, player);
+        MySession session = player.getSession();
+        if (session != null) {
+            players_userId.putIfAbsent(session.userId, player);
         }
         if (!players.contains(player)) {
             this.players.add(player);
@@ -68,8 +71,8 @@ public class Client implements Runnable {
                 services.ComebackBoostService.gI().onPlayerLogin(player);
                 services.CodexService.gI().loadPlayerCache(player);
                 services.NewbieMentorService.gI().ensureProgress(player);
-                if (player.getSession() != null) {
-                    int pending = database.RewardInboxDAO.countPending(player.getSession().userId, player.id);
+                if (session != null) {
+                    int pending = database.RewardInboxDAO.countPending(session.userId, player.id);
                     if (pending > 0) {
                         services.Service.gI().sendThongBao(player,
                                 "Bạn có " + pending + " phần quà đang chờ trong Hộp Thư (gặp Santa -> Hoạt động & Quà mới)!");
@@ -98,25 +101,35 @@ public class Client implements Runnable {
     }
 
     private void remove(Player player) {
+        if (player == null) {
+            return;
+        }
         this.players_id.remove(player.id);
-        this.players_name.remove(player.name);
-        this.players_userId.remove(player.getSession().userId);
+        if (player.name != null) {
+            this.players_name.remove(player.name);
+        }
+        MySession session = player.getSession();
+        if (session != null) {
+            this.players_userId.remove(session.userId);
+        }
         this.players.remove(player);
         try {
             if (!player.isBot && !player.isPet && !player.isBoss) {
                 services.CodexService.gI().evictPlayerCache(player.id);
                 services.AscensionService.gI().evictCache(player.id);
                 services.PetEvolutionService.gI().evictCache(player.id);
-                if (player.getSession() != null) {
-                    services.ComebackBoostService.gI().evictCache(player.getSession().userId);
+                if (session != null) {
+                    services.ComebackBoostService.gI().evictCache(session.userId);
                 }
             }
         } catch (Exception ignored) {
         }
         if (!player.beforeDispose) {
             player.beforeDispose = true;
-            player.mapIdBeforeLogout = player.zone.map.mapId;
-            if (player.idNRNM != -1) {
+            if (player.zone != null && player.zone.map != null) {
+                player.mapIdBeforeLogout = player.zone.map.mapId;
+            }
+            if (player.idNRNM != -1 && player.zone != null) {
                 ItemMap itemMap = new ItemMap(player.zone, player.idNRNM, 1, player.location.x, player.location.y, -1);
                 Service.gI().dropItemMap(player.zone, itemMap);
                 NgocRongNamecService.gI().pNrNamec[player.idNRNM - 353] = "";
@@ -173,8 +186,9 @@ public class Client implements Runnable {
 
     public void close() {
         Logger.log(Logger.YELLOW, "BEGIN KICK OUT SESSION " + players.size() + "\n");
-        while (!players.isEmpty()) {
-            Player pl = players.remove(0);
+        List<Player> snapshot = new ArrayList<>(players);
+        players.clear();
+        for (Player pl : snapshot) {
             if (pl != null && pl.getSession() != null) {
                 this.kickSession(pl.getSession());
             }
@@ -183,11 +197,15 @@ public class Client implements Runnable {
     }
 
     private void update() {
-        for (int i = SessionManager.gI().getSessions().size() - 1; i >= 0; i--) {
-            ISession s = SessionManager.gI().getSessions().get(i);
+        List<ISession> sessions = SessionManager.gI().getSessions();
+        for (int i = sessions.size() - 1; i >= 0; i--) {
+            if (i >= sessions.size()) {
+                continue;
+            }
+            ISession s = sessions.get(i);
             MySession session = (MySession) s;
             if (session == null) {
-                SessionManager.gI().getSessions().remove(i);
+                sessions.remove(i);
                 continue;
             }
             if (session.timeWait > 0) {
@@ -200,8 +218,7 @@ public class Client implements Runnable {
     }
 
     public Player getPlayerByID(int playerId) {
-        for (int i = 0; i < players.size(); i++) {
-            Player player = players.get(i);
+        for (Player player : players) {
             if (player != null && player.id == playerId) {
                 return player;
             }

@@ -9,20 +9,24 @@ import interfaces.IMessageHandler;
 import interfaces.IMessageSendCollect;
 import interfaces.ISession;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import utils.StringUtil;
 
 public class Session implements ISession {
 
     private static ISession instance;
-    private static int ID_INIT;
+    private static final AtomicInteger ID_INIT = new AtomicInteger();
 
-    private final int id = ID_INIT++;
+    private final int id = ID_INIT.getAndIncrement();
     private final Socket socket;
     private final String ip;
-    private byte[] KEYS = "NRO".getBytes();
-    private boolean sentKey;
-    private boolean connected;
+    private volatile byte[] KEYS = "NRO".getBytes();
+    private volatile boolean sentKey;
+    private volatile boolean connected;
     private final AtomicBoolean ddosReleased = new AtomicBoolean(false);
+    private final AtomicBoolean disposed = new AtomicBoolean(false);
+    private final AtomicBoolean senderStarted = new AtomicBoolean(false);
+    private final AtomicBoolean collectorStarted = new AtomicBoolean(false);
 
     private Sender sender;
     private Collector collector;
@@ -60,20 +64,28 @@ public class Session implements ISession {
 
     @Override
     public ISession start() {
-        this.tSender.start();
-        this.tCollector.start();
+        if (this.senderStarted.compareAndSet(false, true)) {
+            this.tSender.start();
+        }
+        if (this.collectorStarted.compareAndSet(false, true)) {
+            this.tCollector.start();
+        }
         return this;
     }
 
     @Override
     public ISession startSend() {
-        this.tSender.start();
+        if (this.senderStarted.compareAndSet(false, true)) {
+            this.tSender.start();
+        }
         return this;
     }
 
     @Override
     public ISession startCollect() {
-        this.tCollector.start();
+        if (this.collectorStarted.compareAndSet(false, true)) {
+            this.tCollector.start();
+        }
         return this;
     }
 
@@ -162,6 +174,9 @@ public class Session implements ISession {
 
     @Override
     public void disconnect() {
+        if (!this.disposed.compareAndSet(false, true)) {
+            return;
+        }
         this.connected = false;
         this.sentKey = false;
         if (this.ddosReleased.compareAndSet(false, true)) {
@@ -180,11 +195,20 @@ public class Session implements ISession {
         } catch (IOException ignored) {
         }
 
-        this.dispose();
+        this.disposeInternal();
     }
 
     @Override
     public void dispose() {
+        if (!this.disposed.compareAndSet(false, true)) {
+            return;
+        }
+        this.connected = false;
+        this.sentKey = false;
+        this.disposeInternal();
+    }
+
+    private void disposeInternal() {
         if (this.sender != null) {
             this.sender.dispose();
         }

@@ -14,9 +14,8 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.util.Date;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
 import player.Player;
 import player_system.Template;
 import org.json.simple.JSONArray;
@@ -29,10 +28,6 @@ import utils.Util;
 import com.google.gson.Gson;
 
 public class PlayerDAO {
-
-    private static final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1);
-
-    ; 
 
     public static boolean createNewPlayer(int userId, String name, byte gender, int hair) {
         try {
@@ -1063,24 +1058,20 @@ public class PlayerDAO {
     }
 
     public static boolean checkLogout(Connection con, Player player) {
+        if (con == null || player == null || player.getSession() == null) {
+            return false;
+        }
         long lastTimeLogout = 0;
         long lastTimeLogin = 0;
-        try {
-            PreparedStatement ps = con.prepareStatement("select * from account where id = ? limit 1");
+        try (PreparedStatement ps = con.prepareStatement("select last_time_logout, last_time_login from account where id = ? limit 1")) {
             ps.setInt(1, player.getSession().userId);
-            ResultSet rs = ps.executeQuery();
-            while (rs.next()) {
-                lastTimeLogout = rs.getTimestamp("last_time_logout").getTime();
-                lastTimeLogin = rs.getTimestamp("last_time_login").getTime();
-            }
-            try {
-                if (rs != null) {
-                    rs.close();
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Timestamp tsLogout = rs.getTimestamp("last_time_logout");
+                    Timestamp tsLogin = rs.getTimestamp("last_time_login");
+                    lastTimeLogout = tsLogout != null ? tsLogout.getTime() : 0L;
+                    lastTimeLogin = tsLogin != null ? tsLogin.getTime() : 0L;
                 }
-                if (ps != null) {
-                    ps.close();
-                }
-            } catch (SQLException ex) {
             }
         } catch (Exception e) {
             return false;

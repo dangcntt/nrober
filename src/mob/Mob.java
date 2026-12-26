@@ -115,8 +115,14 @@ public class Mob {
         }
     }
 
-    public void injured(Player plAtt, long damage, boolean dieWhenHpFull) {
+    public synchronized void injured(Player plAtt, long damage, boolean dieWhenHpFull) {
         if (!this.isDie()) {
+            if (damage < 0) {
+                damage = 0;
+            }
+            if (damage == 0) {
+                return;
+            }
             if (damage >= this.point.hp) {
                 damage = this.point.hp;
             }
@@ -155,9 +161,7 @@ public class Mob {
                 lastTimeAttackPlayer = System.currentTimeMillis();
             }
 
-            if (damage > 2_147_483_647) {
-                damage = 2_147_483_647;
-            }
+            damage = Math.min(2_147_483_647L, Math.max(0L, damage));
 
             this.point.hp -= damage;
             addTemporaryEnemies(plAtt);

@@ -134,8 +134,8 @@ public class ServerManager {
             new Thread(The23rdMartialArtCongressManager.gI(), "Update DHVT23").start();
             new Thread(DeathOrAliveArenaManager.gI(), "Update Võ Đài Sinh Tử").start();
             new Thread(WorldMartialArtsTournamentManager.gI(), "Update WMAT").start();
-            new Thread(AutoMaintenance.gI(), "Update Bảo Trì Tự Động").start();
             AutoMaintenance.AutoMaintenance = true;
+            AutoMaintenance.gI().setName("Update Bảo Trì Tự Động");
             AutoMaintenance.gI().start();
             new Thread(ShenronEventManager.gI(), "Update Shenron").start();
 
@@ -387,6 +387,21 @@ public class ServerManager {
     public void close() {
         isRunning = false;
         try {
+            Network.gI().stopConnect();
+        } catch (Exception e) {
+            Logger.logException(ServerManager.class, e);
+        }
+        try {
+            stopTopUpdater();
+        } catch (Exception e) {
+            Logger.logException(ServerManager.class, e);
+        }
+        try {
+            services_dungeon.WorldBossCoopService.gI().shutdown();
+        } catch (Exception e) {
+            Logger.logException(ServerManager.class, e);
+        }
+        try {
             ClanService.gI().close();
         } catch (Exception e) {
             Logger.error("Lỗi save clan!\n");
@@ -405,6 +420,11 @@ public class ServerManager {
             Runtime.getRuntime().exec("cmd /c start restart_server.bat");
         } catch (IOException e) {
             e.printStackTrace();
+        }
+        try {
+            Network.gI().close();
+        } catch (Exception e) {
+            Logger.logException(ServerManager.class, e);
         }
         System.exit(0);
     }

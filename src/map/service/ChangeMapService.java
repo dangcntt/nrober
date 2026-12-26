@@ -455,6 +455,9 @@ public class ChangeMapService {
     }
 
     public void changeMapWaypoint(Player player) {
+        if (player == null || player.zone == null || player.zone.map == null) {
+            return;
+        }
         Zone zoneJoin = null;
         WayPoint wp = null;
         int xGo = player.location.x;
@@ -541,6 +544,9 @@ public class ChangeMapService {
     }
 
     public void resetPoint(Player player) {
+        if (player == null || player.zone == null || player.zone.map == null) {
+            return;
+        }
         int x = player.location.x;
         if (player.location.x >= player.zone.map.mapWidth - 60) {
             x = player.zone.map.mapWidth - 60;
@@ -579,7 +585,9 @@ public class ChangeMapService {
             }
         } catch (Exception ignored) {
         }
-        if (player.fightMabu.pointMabu >= player.fightMabu.POINT_MAX && MapService.gI().isMapMaBu(player.zone.map.mapId)) {
+        if (player.fightMabu.pointMabu >= player.fightMabu.POINT_MAX
+                && player.zone != null && player.zone.map != null
+                && MapService.gI().isMapMaBu(player.zone.map.mapId)) {
             MajinBuuService.gI().xuongTangDuoi(player);
         }
         if (player.teleTapTuDong) {
@@ -818,7 +826,10 @@ public class ChangeMapService {
     }
 
     public void exitMap(Player player) {
-        if (player.zone != null) {
+        if (player == null || player.zone == null) {
+            return;
+        }
+        try {
             //xử thua pvp
             if (player.pvp != null) {
                 player.pvp.lose(player, TYPE_LOSE_PVP.RUNS_AWAY);
@@ -834,22 +845,26 @@ public class ChangeMapService {
             if (player.effectSkill.useTroi) {
                 EffectSkillService.gI().removeUseTroi(player);
             }
-            if (player.effectSkin.xHPKI > 1 && !MapService.gI().isMapBlackBallWar(player.zone.map.mapId)) {
+            Zone zone = player.zone;
+            if (zone == null) {
+                return;
+            }
+            int mapId = zone.map != null ? zone.map.mapId : -1;
+            if (player.effectSkin.xHPKI > 1 && mapId != -1 && !MapService.gI().isMapBlackBallWar(mapId)) {
                 player.effectSkin.xHPKI = 1;
                 Service.gI().point(player);
             }
-            if (player.effectSkin.xDame > 1 && !MapService.gI().isMapBlackBallWar(player.zone.map.mapId)) {
+            if (player.effectSkin.xDame > 1 && mapId != -1 && !MapService.gI().isMapBlackBallWar(mapId)) {
                 player.effectSkin.xDame = 1;
                 Service.gI().point(player);
             }
-            player.zone.removePlayer(player);
-            if (!MapService.gI().isMapOffline(player.zone.map.mapId)) {
+            zone.removePlayer(player);
+            if (mapId != -1 && !MapService.gI().isMapOffline(mapId)) {
                 Message msg = null;
                 try {
                     msg = new Message(-6);
                     msg.writer().writeInt((int) player.id);
                     Service.gI().sendMessAnotherNotMeInMap(player, msg);
-                    player.zone = null;
                 } catch (Exception e) {
                     Logger.logException(MapService.class, e);
                 } finally {
@@ -858,6 +873,8 @@ public class ChangeMapService {
                     }
                 }
             }
+        } finally {
+            player.zone = null;
         }
     }
 

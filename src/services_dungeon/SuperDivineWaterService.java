@@ -98,7 +98,9 @@ public class SuperDivineWaterService {
 
     public void update(Player player) {
         try {
-            if (player.isPl() && MapService.gI().isMapSieuThanhThuy(player.zone.map.mapId) && player.zone == player.zoneSieuThanhThuy) {
+            if (player != null && player.zone != null && player.zone.map != null
+                    && player.isPl() && MapService.gI().isMapSieuThanhThuy(player.zone.map.mapId)
+                    && player.zone == player.zoneSieuThanhThuy) {
                 if (!player.callBossPocolo) {
                     boolean allCharactersDead = true;
                     for (Mob mob : player.zone.mobs) {

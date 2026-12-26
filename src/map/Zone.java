@@ -23,6 +23,7 @@ import utils.Logger;
 import utils.Util;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import lombok.Getter;
 import lombok.Setter;
 import Bot.BotAttackplayer;
@@ -128,8 +129,14 @@ public class Zone {
 
     private void udMob() {
         for (int i = this.mobs.size() - 1; i >= 0; i--) {
+            if (i >= this.mobs.size()) {
+                continue;
+            }
             try {
-                mobs.get(i).update();
+                Mob mob = mobs.get(i);
+                if (mob != null) {
+                    mob.update();
+                }
             } catch (Exception e) {
                 Logger.logException(Zone.class, e, "Lỗi update mobs");
             }
@@ -190,14 +197,14 @@ public class Zone {
         this.map = map;
         this.zoneId = zoneId;
         this.maxPlayer = maxPlayer;
-        this.nonInteractiveNPCs = new ArrayList<>();
-        this.humanoids = new ArrayList<>();
-        this.notBosses = new ArrayList<>();
-        this.players = new ArrayList<>();
-        this.bosses = new ArrayList<>();
-        this.pets = new ArrayList<>();
-        this.mobs = new ArrayList<>();
-        this.items = new ArrayList<>();
+        this.nonInteractiveNPCs = new CopyOnWriteArrayList<>();
+        this.humanoids = new CopyOnWriteArrayList<>();
+        this.notBosses = new CopyOnWriteArrayList<>();
+        this.players = new CopyOnWriteArrayList<>();
+        this.bosses = new CopyOnWriteArrayList<>();
+        this.pets = new CopyOnWriteArrayList<>();
+        this.mobs = new CopyOnWriteArrayList<>();
+        this.items = new CopyOnWriteArrayList<>();
         this.trapMaps = new ArrayList<>();
         this.maBuHolds = new ArrayList<>();
     }
@@ -225,7 +232,7 @@ public class Zone {
                 this.humanoids.add(player);
             }
 
-            if (player instanceof NonInteractiveNPC) {
+            if (player instanceof NonInteractiveNPC && !this.nonInteractiveNPCs.contains(player)) {
                 this.nonInteractiveNPCs.add(player);
             }
 
@@ -237,10 +244,10 @@ public class Zone {
                 this.players.add(player);
             }
 
-            if (player.isBoss) {
+            if (player.isBoss && !this.bosses.contains(player)) {
                 this.bosses.add(player);
             }
-            if (player.isPet || player.isNewPet) {
+            if ((player.isPet || player.isNewPet) && !this.pets.contains(player)) {
                 this.pets.add(player);
             }
 

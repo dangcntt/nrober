@@ -847,13 +847,14 @@ public class SkillService {
         if (plAtt != null) {
             int percentPST = plTarget.nPoint.tlPST;
             if (percentPST != 0) {
-                int damePST = (int) (long) (dame * percentPST / 100L);
+                long rawDamePST = Math.max(0L, dame) * (long) percentPST / 100L;
+                int damePST = (int) Math.min((long) Integer.MAX_VALUE, Math.max(0L, rawDamePST));
                 Message msg = null;
                 try {
                     msg = new Message(56);
                     msg.writer().writeInt((int) plAtt.id);
                     if (damePST >= plAtt.nPoint.hp) {
-                        damePST = plAtt.nPoint.hp - 1;
+                        damePST = Math.max(0, plAtt.nPoint.hp - 1);
                     }
                     if (plAtt.isBoss && !(plAtt instanceof Broly || plAtt instanceof SuperBroly)) {
                         if (damePST > plAtt.nPoint.hpMax / 100) {
@@ -861,7 +862,7 @@ public class SkillService {
                             if (plAtt.nPoint.hpMax / 200 > 1) {
                                 giamdame = Util.nextInt(plAtt.nPoint.hpMax / 200);
                             }
-                            damePST = plAtt.nPoint.hpMax / 100 - giamdame;
+                            damePST = Math.max(0, plAtt.nPoint.hpMax / 100 - giamdame);
                         }
                     }
                     damePST = plAtt.injured(plAtt, damePST, true, false);
@@ -884,8 +885,10 @@ public class SkillService {
     private void hutHPMP(Player player, long dame, Player pl, Mob mob) {
         int tiLeHutHp = player.nPoint.getTileHutHp(mob != null);
         int tiLeHutMp = player.nPoint.getTiLeHutMp();
-        int hpHoi = (int) ((long) dame * tiLeHutHp / 100);
-        int mpHoi = (int) ((long) dame * tiLeHutMp / 100);
+        long rawHpHoi = Math.max(0L, dame) * (long) Math.max(0, tiLeHutHp) / 100L;
+        long rawMpHoi = Math.max(0L, dame) * (long) Math.max(0, tiLeHutMp) / 100L;
+        int hpHoi = (int) Math.min((long) Integer.MAX_VALUE, Math.max(0L, rawHpHoi));
+        int mpHoi = (int) Math.min((long) Integer.MAX_VALUE, Math.max(0L, rawMpHoi));
         if (hpHoi > 0 || mpHoi > 0) {
             int x = -1;
             int y = -1;
@@ -1055,7 +1058,7 @@ public class SkillService {
                     return player.nPoint.mp >= player.playerSkill.skillSelect.manaUse;
                 }
                 case 1 -> {
-                    int mpUse = (player.nPoint.mpMax * player.playerSkill.skillSelect.manaUse / 100);
+                    long mpUse = Math.min((long) Integer.MAX_VALUE, Math.max(0L, (long) player.nPoint.mpMax * player.playerSkill.skillSelect.manaUse / 100L));
                     return player.nPoint.mp >= mpUse;
                 }
                 case 2 -> {
@@ -1112,7 +1115,7 @@ public class SkillService {
                     }
                 }
                 case 1 -> {
-                    int mpUse = (int) (player.nPoint.mpMax * player.playerSkill.skillSelect.manaUse / 100);
+                    int mpUse = (int) Math.min((long) Integer.MAX_VALUE, Math.max(0L, (long) player.nPoint.mpMax * player.playerSkill.skillSelect.manaUse / 100L));
                     if (player.nPoint.mp >= mpUse) {
                         player.nPoint.setMp(player.nPoint.mp - mpUse);
                     }

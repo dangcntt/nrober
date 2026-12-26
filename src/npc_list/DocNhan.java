@@ -21,6 +21,9 @@ public class DocNhan extends Npc {
     public void openBaseMenu(Player player) {
         if (canOpenNpc(player)) {
             if (mapId == 57) {
+                if (player.clan == null || player.clan.doanhTrai == null) {
+                    return;
+                }
                 if (!player.clan.doanhTrai.winDT) {
                     NpcService.gI().createTutorial(player, tempId, this.avartar, "Bọn mi đừng hòng thoát khỏi nơi đây");
                 } else {

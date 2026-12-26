@@ -9,6 +9,8 @@ import interfaces.ISession;
 
 public class MessageSendCollect implements IMessageSendCollect {
 
+    private final Object readKeyLock = new Object();
+    private final Object writeKeyLock = new Object();
     private int curR = 0;
     private int curW = 0;
 
@@ -49,11 +51,20 @@ public class MessageSendCollect implements IMessageSendCollect {
 
     @Override
     public byte readKey(ISession session, byte b) {
-        byte i = (byte) (session.getKey()[this.curR++] & 0xFF ^ b & 0xFF);
-        if (this.curR >= session.getKey().length) {
-            this.curR %= session.getKey().length;
+        synchronized (this.readKeyLock) {
+            byte[] key = session.getKey();
+            if (key == null || key.length == 0) {
+                return b;
+            }
+            if (this.curR >= key.length) {
+                this.curR %= key.length;
+            }
+            byte i = (byte) (key[this.curR++] & 0xFF ^ b & 0xFF);
+            if (this.curR >= key.length) {
+                this.curR %= key.length;
+            }
+            return i;
         }
-        return i;
     }
 
     @Override
@@ -95,15 +106,28 @@ public class MessageSendCollect implements IMessageSendCollect {
             dos.flush();
             msg.cleanup();
         } catch (IOException iOException) {
+            if (session != null && session.isConnected()) {
+                session.disconnect();
+            }
+            throw iOException;
         }
     }
 
     @Override
     public byte writeKey(ISession session, byte b) {
-        byte i = (byte) (session.getKey()[this.curW++] & 0xFF ^ b & 0xFF);
-        if (this.curW >= session.getKey().length) {
-            this.curW %= session.getKey().length;
+        synchronized (this.writeKeyLock) {
+            byte[] key = session.getKey();
+            if (key == null || key.length == 0) {
+                return b;
+            }
+            if (this.curW >= key.length) {
+                this.curW %= key.length;
+            }
+            byte i = (byte) (key[this.curW++] & 0xFF ^ b & 0xFF);
+            if (this.curW >= key.length) {
+                this.curW %= key.length;
+            }
+            return i;
         }
-        return i;
     }
 }

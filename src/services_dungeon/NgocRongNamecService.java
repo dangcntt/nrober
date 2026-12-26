@@ -225,13 +225,16 @@ public class NgocRongNamecService implements Runnable {
             }
         }
         Player player = Client.gI().getPlayer(idpNrNamec[p.idGo]);
-        if (player != null && player.isPl()) {
+        if (player != null && player.isPl() && player.zone != null && player.zone.map != null) {
             ChangeMapService.gI().changeMap(p, player.zone, Util.nextInt(100, player.zone.map.mapWidth), 5);
         }
     }
 
     public String getDis(Player pl, int id, short temp) {
         try {
+            if (pl == null || pl.zone == null || pl.zone.map == null) {
+                return (id + 1) + " Sao:Namếc ( ? m)";
+            }
             int idMAP = mapNrNamec[id];
             int idZone = zoneNrNamec[id];
             Integer[] sttMap = {7, 8, 9, 10, 11, 12, 13, 25, 31, 32, 33, 34, 43};
@@ -275,10 +278,13 @@ public class NgocRongNamecService implements Runnable {
 
     public String getDisPlayer(Player pl, int id, short temp) {
         try {
+            if (pl == null || pl.zone == null || pl.zone.map == null) {
+                return (id + 1) + " Sao:Namếc ( ? m)";
+            }
             String nPlayer = pNrNamec[id];
             Integer[] sttMap = {7, 8, 9, 10, 11, 12, 13, 25, 31, 32, 33, 34, 43};
             Player player = Client.gI().getPlayer(idpNrNamec[id]);
-            if (player != null && player.isPl()) {
+            if (player != null && player.isPl() && player.zone != null && player.zone.map != null) {
                 int idMAP = player.zone.map.mapId;
                 if (pl.zone.map.mapId == player.zone.map.mapId) {
                     if (pl.zone.zoneId == player.zone.zoneId) {
@@ -318,6 +324,9 @@ public class NgocRongNamecService implements Runnable {
 
     public String getDisStone(Player pl, int id, short temp) {
         try {
+            if (pl == null || pl.zone == null || pl.zone.map == null) {
+                return "Hóa thạch Ngọc Rồng:Namếc ( ? m)";
+            }
             int idMAP = mapNrNamec[id];
             int idZone = zoneNrNamec[id];
             Integer[] sttMap = {7, 8, 9, 10, 11, 12, 13, 25, 31, 32, 33, 34, 43};
@@ -403,6 +412,9 @@ public class NgocRongNamecService implements Runnable {
                 case 359:
                     if (System.currentTimeMillis() >= NgocRongNamecService.gI().tOpenNrNamec) {
                         if (player.idNRNM == -1) {
+                            if (player.zone == null || player.zone.map == null) {
+                                return false;
+                            }
                             PlayerService.gI().changeAndSendTypePK(player, ConstPlayer.PK_ALL);
                             if (player.pet != null) {
                                 PlayerService.gI().changeAndSendTypePK(player.pet, ConstPlayer.PK_ALL);
