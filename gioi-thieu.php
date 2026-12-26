@@ -45,6 +45,7 @@ require __DIR__ . '/includes/portal_header.php';
                 <li><a href="#pho-ban">Phó bản hàng ngày</a></li>
                 <li><a href="#de-tu-pho-ban-pvp">Đệ Tử 2.0, Phó Bản &amp; PvP</a></li>
                 <li><a href="#he-thong-boss">Hệ thống Boss</a></li>
+                <li><a href="#can-bang-roi-do-ghsm">Cân bằng Rơi Đồ, GHSM &amp; Boss HP</a></li>
                 <li><a href="#hao-quang-3-lop">Hào Quang 3 Lớp (#285–#314)</a></li>
                 <?php if ($showNewMapsGuide): ?>
                   <li><a href="#map-boss-moi">3 Map Mới &amp; 4 Siêu Boss</a></li>
@@ -341,6 +342,21 @@ require __DIR__ . '/includes/portal_header.php';
                       <button type="button" class="btn btn-sm btn-outline" data-gallery-next>Tiếp</button>
                     </div>
                   </div>
+                </div>
+              </section>
+
+              <section id="can-bang-roi-do-ghsm" class="doc-section">
+                <h2>Cân Bằng Rơi Đồ 1/15 Ngày, Cổng GHSM &amp; Boss HP</h2>
+                <p>Hệ thống cân bằng mới chuẩn hóa nhịp cày cuốc khoảng <strong>10.000 quái active/ngày</strong>, gắn cổng trang bị khi mở giới hạn sức mạnh và điều chỉnh sát thương/rơi đồ Boss rõ ràng, minh bạch:</p>
+                <ul class="clean-list">
+                  <li><strong>Điều kiện trang bị mở giới hạn SM (áp dụng cả Sư phụ &amp; Đệ tử):</strong> Mốc <strong>40 → 80 tỷ</strong> cần đủ <strong>5/5 Thần Linh</strong> (#555–#567); mốc <strong>80 → 100 tỷ</strong> cần đủ <strong>5/5 Hủy Diệt</strong> (#650–#662); mốc <strong>100 → 120 tỷ</strong> cần đủ <strong>5/5 Thiên Sứ</strong> (#1048–#1062). Trang bị bậc cao hơn (kể cả Đại Thiên Sứ #1940–#1954) đều hợp lệ.</li>
+                  <li><strong>Lộ trình rơi đồ 1 ngày / 15 ngày &amp; trừ ngày theo May Mắn:</strong> Thức ăn (#663–#667) <strong>4,2%</strong> (~1 ngày x99); Mảnh Thiên Sứ (#1066–#1070) <strong>3,1%</strong> (~15 ngày x999); SKH 3 map đầu <strong>0,012%</strong> (~15 ngày đủ 1 set 5/5) &amp; Map riêng tư 164 <strong>0,018%</strong> (1,5×); Đồ Thần Linh Cold <strong>0,008%</strong> (~15 ngày); Bí kíp tuyệt kỹ (#1229) <strong>6,7%</strong> (~15 ngày đủ 9.999). Chỉ số <strong>May Mắn (opt 236)</strong> + <strong>Cỏ 4 lá (+15%)</strong> + <strong>Set Gohan 5/5 (+25%)</strong> trừ thẳng thời gian farm tối đa <strong>75%</strong> (15 ngày xuống thấp nhất 3,75 ngày).</li>
+                  <li><strong>5 Boss giới hạn sát thương giảm dần theo % máu hiện tại:</strong> Áp dụng cho <strong>Mabư 14h</strong> (Kid Bư vẫn kết liễu bằng Quả Cầu Kênh Khi), <strong>Super Bư</strong>, <strong>Siêu Bojack</strong>, <strong>Fide Vàng (Golden Frieza)</strong> và <strong>Heeter Gas</strong> — trần đòn giảm mượt từ <strong>5,0%</strong> (ở 100% HP) → <strong>4,3%</strong> (80% HP) → <strong>3,2%</strong> (50% HP) và giữ sàn kết liễu <strong>~0,33% maxHp</strong>.</li>
+                  <li><strong>Tỉ lệ Boss rơi đồ co giãn theo HP (20% → 15%):</strong> Boss ≤ 20M HP rơi <strong>20%</strong>, giảm dần về sàn <strong>15%</strong> từ 1,92 tỷ HP (VD: 400M → <strong>19%</strong>, 1,2B → <strong>16,9%</strong>, 2B → <strong>15%</strong>), cộng thưởng May Mắn tối đa <strong>+1,5%</strong>. Áp dụng cho Baby, Black Goku, Siêu Bọ Hung, Cooler, Cumber và 9 Boss Mabư 12h; <strong>vật phẩm sự kiện (VPSK) giữ nguyên tỉ lệ gốc</strong>.</li>
+                </ul>
+                <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+                  <a class="btn btn-gold" href="cong-cu.php#can-bang">Mở Máy Tính Rơi Đồ &amp; GHSM →</a>
+                  <a class="btn btn-outline" href="bai-viet.php?id=137">Chi tiết 5 Boss &amp; Rơi Đồ (Bài #137) →</a>
                 </div>
               </section>
 

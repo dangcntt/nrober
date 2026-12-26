@@ -4,7 +4,7 @@ require_once __DIR__ . '/includes/bootstrap.php';
 $pageTitle = 'Công Cụ Tính Toán & Tra Cứu - ' . SITE_TITLE;
 $activeNav = 'tools';
 $showHomeBanner = false;
-$metaDescription = 'Trung tâm công cụ tính toán và tra cứu cơ chế ' . SERVER_NAME . ': Đập đồ & Pha Lê Hóa, Dự toán Bông Tai Porata BT1–BT4, Tra cứu Nhiệm vụ chính 0–35 & Boss Map, Mô phỏng Giáp Tập Luyện Cấp 1–6, Set Kích Hoạt (SKH 5/5) & Hào Quang 3 Lớp, Chuyển Sinh CS1–CS5 & Đệ Tử Tiến Hóa 2.0.';
+$metaDescription = 'Trung tâm công cụ tính toán và tra cứu cơ chế ' . SERVER_NAME . ': Đập đồ & Pha Lê Hóa, Dự toán Bông Tai Porata BT1–BT4, Tra cứu Nhiệm vụ chính 0–35 & Boss Map, Mô phỏng Giáp Tập Luyện Cấp 1–6, Set Kích Hoạt (SKH 5/5) & Hào Quang 3 Lớp, Chuyển Sinh CS1–CS5 & Đệ Tử Tiến Hóa 2.0, Cân bằng Rơi Đồ 1/15 ngày, Cổng GHSM & Boss HP.';
 
 $extraHeadHtml = <<<'HTML'
 <style>
@@ -567,7 +567,7 @@ require __DIR__ . '/includes/portal_header.php';
     <div class="calc-hero-top">
       <div>
         <h1>Công Cụ Tính Toán &amp; Tra Cứu <?= e(SERVER_NAME) ?></h1>
-        <p>Tập hợp 6 công cụ tương tác chạy trực tiếp trên trình duyệt — số liệu được đối chiếu trực tiếp từ mã nguồn máy chủ (đã cập nhật đầy đủ các bản vá Đập Đồ, Lỗ 8–9, Porata BT4, SKH 5/5, Chuyển Sinh CS1–CS5, Đệ Tử 2.0 và Chuỗi Nhiệm Vụ 0–35).</p>
+        <p>Tập hợp 7 công cụ tương tác chạy trực tiếp trên trình duyệt — số liệu được đối chiếu trực tiếp từ mã nguồn máy chủ (đã cập nhật đầy đủ các bản vá Đập Đồ, Lỗ 8–9, Porata BT4, SKH 5/5, Chuyển Sinh CS1–CS5, Đệ Tử 2.0, Chuỗi Nhiệm Vụ 0–35, Rơi Đồ 1/15 ngày, Cổng GHSM &amp; Boss HP).</p>
       </div>
       <div class="calc-hero-links">
         <a class="btn btn-sm btn-outline" href="bai-viet.php?id=136">Cẩm nang 35 NV</a>
@@ -603,6 +603,10 @@ require __DIR__ . '/includes/portal_header.php';
     <button type="button" class="calc-tab-btn" role="tab" id="tab-btn-rebirth" aria-controls="panel-rebirth" aria-selected="false" data-tab="rebirth">
       <strong>6. Chuyển Sinh &amp; Đệ Tử 2.0</strong>
       <span>CS1–CS5, T1–T3 &amp; Duyên Phận</span>
+    </button>
+    <button type="button" class="calc-tab-btn" role="tab" id="tab-btn-balance" aria-controls="panel-balance" aria-selected="false" data-tab="balance">
+      <strong>7. Rơi Đồ &amp; GHSM</strong>
+      <span>May Mắn 15 ngày, cổng đồ &amp; Boss HP</span>
     </button>
   </div>
 
@@ -1197,6 +1201,190 @@ require __DIR__ . '/includes/portal_header.php';
       </div>
     </div>
   </section>
+
+  <!-- TAB 7: DROP BALANCE, POWER LIMIT GATES & BOSS HP -->
+  <section class="nro-panel calc-panel" role="tabpanel" id="panel-balance" aria-labelledby="tab-btn-balance">
+    <div class="nro-panel-head">
+      <h2 class="nro-panel-title">Cân Bằng Rơi Đồ 1/15 Ngày, Cổng GHSM &amp; Boss HP</h2>
+      <a class="nro-panel-link" href="gioi-thieu.php#can-bang-roi-do-ghsm">Xem Tóm Tắt Cẩm Nang</a>
+    </div>
+    <div class="nro-panel-body">
+      <h3 class="calc-subhead" style="margin-top:0;">1. Ước Tính Rơi Đồ 15 Ngày &amp; Giảm Thời Gian Theo May Mắn</h3>
+      <div class="calc-form-grid">
+        <div class="calc-field">
+          <label for="balOpt236">Chỉ số May Mắn từ trang bị (opt 236 %)</label>
+          <input id="balOpt236" type="number" class="form-control" min="0" max="200" step="1" value="0">
+          <input id="balOpt236Range" type="range" class="calc-range" min="0" max="120" step="1" value="0" aria-label="Kéo chọn phần trăm May Mắn opt 236">
+          <small>Cộng dồn toàn bộ trang bị đang mặc (kể cả vượt 100%, trần giảm ngày là 75%).</small>
+        </div>
+        <div class="calc-field">
+          <label>Hiệu ứng cộng thêm May Mắn</label>
+          <label class="calc-check" style="padding:4px 0;">
+            <input id="balClover" type="checkbox">
+            <span>Cỏ 4 lá (<strong>+15%</strong> May Mắn)</span>
+          </label>
+          <label class="calc-check" style="padding:4px 0;">
+            <input id="balGohan" type="checkbox">
+            <span>Set Gohan 5/5 (<strong>+25%</strong> May Mắn)</span>
+          </label>
+          <small>Các nguồn cộng thẳng trước khi áp trần giảm thời gian <strong>75%</strong>.</small>
+        </div>
+        <div class="calc-field">
+          <label>Cấu hình nhanh</label>
+          <div class="calc-seg" style="margin-bottom:0;">
+            <button type="button" class="calc-seg-btn" data-luck-preset="0,0,0">Mặc định 0%</button>
+            <button type="button" class="calc-seg-btn" data-luck-preset="20,1,0">20% + Cỏ</button>
+            <button type="button" class="calc-seg-btn" data-luck-preset="35,1,1">Trần 75%</button>
+            <button type="button" class="calc-seg-btn" data-luck-preset="60,1,1">100% (vẫn 75%)</button>
+          </div>
+          <small>Cân chỉnh theo chuẩn <strong>10.000 quái active/ngày</strong> (150.000 quái / 15 ngày).</small>
+        </div>
+      </div>
+
+      <div id="balLuckMetrics" class="calc-metrics"></div>
+
+      <div class="calc-field" style="margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:var(--ink-muted);">
+          <span>Tiến độ rút ngắn thời gian farm (tối đa 75%):</span>
+          <strong id="balLuckBarLabel" style="color:var(--wood-dark);">0% / 75%</strong>
+        </div>
+        <div class="calc-bar-track" aria-hidden="true">
+          <div id="balLuckBarFill" class="calc-bar-fill" style="width:0%;"></div>
+        </div>
+      </div>
+
+      <div class="nro-table-wrap">
+        <table class="nro-table" aria-label="Bảng tỉ lệ rơi đồ 1 ngày và 15 ngày sau May Mắn">
+          <thead>
+            <tr>
+              <th>Nhóm vật phẩm</th>
+              <th>Mục tiêu gốc</th>
+              <th class="col-num">Gốc</th>
+              <th class="col-num">Sau May Mắn</th>
+              <th class="col-num">Kỳ vọng / 10K quái</th>
+              <th class="col-num">Ngày mục tiêu</th>
+            </tr>
+          </thead>
+          <tbody id="balDropTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="calc-note">
+        <strong>Công thức máy chủ:</strong> Giảm ngày hiệu dụng = min(75%, opt 236 + Cỏ 4 lá + Set Gohan 5/5). Tỉ lệ rơi scale nguyên đúng theo hàm máy chủ: <em>scaledNum = floor((baseNum × 100 + floor((100 − effLuck) / 2)) / (100 − effLuck))</em>. Riêng <strong>Đồ Thần Linh Cold</strong> và các dòng SKH đều tính May Mắn về chủ nhân khi đệ tử kết liễu quái.
+      </div>
+
+      <div class="calc-divider"></div>
+
+      <h3 class="calc-subhead">2. Cổng Trang Bị Mở Giới Hạn Sức Mạnh (GHSM)</h3>
+      <div class="nro-table-wrap">
+        <table class="nro-table" aria-label="Điều kiện trang bị mở giới hạn sức mạnh">
+          <thead>
+            <tr>
+              <th>Mốc mở giới hạn</th>
+              <th>Cấp limitPower</th>
+              <th>Trang bị bắt buộc (đủ 5/5 món)</th>
+              <th>NPC phụ trách</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Tới 40 tỷ</strong></td>
+              <td>0 → 3</td>
+              <td>Không yêu cầu trang bị đặc biệt</td>
+              <td>Quốc Vương / Tổ Sư Kaio</td>
+            </tr>
+            <tr>
+              <td><strong>40 → 80 tỷ</strong></td>
+              <td>4 → 7</td>
+              <td><span class="calc-em">5/5 Thần Linh</span> trở lên (#555–#567)</td>
+              <td>Quốc Vương / Tổ Sư Kaio</td>
+            </tr>
+            <tr>
+              <td><strong>80 → 100 tỷ</strong></td>
+              <td>8 → 9</td>
+              <td><span class="calc-em">5/5 Hủy Diệt</span> trở lên (#650–#662)</td>
+              <td>Quốc Vương / Tổ Sư Kaio</td>
+            </tr>
+            <tr class="calc-row-hl">
+              <td><strong>100 → 120 tỷ</strong></td>
+              <td>10+</td>
+              <td><span class="calc-good">5/5 Thiên Sứ</span> trở lên (#1048–#1062)</td>
+              <td>Whis / Đại Thiên Sứ</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="calc-note calc-note-ok">
+        <strong>Lưu ý:</strong> Trang bị bậc cao hơn (kể cả <strong>Đại Thiên Sứ #1940–#1954</strong>) đều được tính hợp lệ cho mốc thấp hơn. Điều kiện áp dụng đồng nhất cho cả <strong>Sư phụ</strong> và <strong>Đệ tử</strong> (cả mở thường lẫn mở nhanh bằng vàng).
+      </div>
+
+      <div class="calc-divider"></div>
+
+      <h3 class="calc-subhead">3. Boss Rơi Đồ Theo HP (20% → 15%) &amp; 5 Boss Giới Hạn % Máu Hiện Tại</h3>
+      <div class="calc-form-grid">
+        <div class="calc-field">
+          <label for="balBossHp">Máu tối đa của Boss (triệu HP)</label>
+          <input id="balBossHp" type="number" class="form-control" min="20" max="2000" step="10" value="400">
+          <input id="balBossHpRange" type="range" class="calc-range" min="20" max="2000" step="10" value="400" aria-label="Kéo chọn máu tối đa Boss theo triệu HP">
+          <small>Khoảng chuẩn tính toán: <strong>20M</strong> đến <strong>2.000M (2 tỷ)</strong> HP.</small>
+        </div>
+        <div class="calc-field">
+          <label for="balBossCurPct">% máu hiện tại của Boss (tính trần ST)</label>
+          <input id="balBossCurPct" type="number" class="form-control" min="1" max="100" step="1" value="100">
+          <input id="balBossCurPctRange" type="range" class="calc-range" min="1" max="100" step="1" value="100" aria-label="Kéo chọn phần trăm máu hiện tại của Boss">
+          <small>Dùng cho 5 Boss không thuộc nhiệm vụ áp trần giảm dần theo % máu hiện tại.</small>
+        </div>
+        <div class="calc-field">
+          <label>Mốc HP nhanh</label>
+          <div class="calc-seg" style="margin-bottom:0;">
+            <button type="button" class="calc-seg-btn" data-boss-hp="20">20M</button>
+            <button type="button" class="calc-seg-btn" data-boss-hp="400">400M</button>
+            <button type="button" class="calc-seg-btn" data-boss-hp="1200">1.2B</button>
+            <button type="button" class="calc-seg-btn" data-boss-hp="1540">1.54B</button>
+            <button type="button" class="calc-seg-btn" data-boss-hp="2000">2B</button>
+          </div>
+          <small>Đang cộng bonus May Mắn từ mục 1 (tối đa <strong>+1,5%</strong> khi đạt trần 75%).</small>
+        </div>
+      </div>
+
+      <div id="balBossMetrics" class="calc-metrics"></div>
+
+      <div class="calc-grid-2">
+        <div class="nro-table-wrap">
+          <table class="nro-table" aria-label="Mốc tỉ lệ rơi đồ Boss theo HP tối đa">
+            <thead>
+              <tr>
+                <th>HP Boss</th>
+                <th class="col-num">Gốc (‰ / %)</th>
+                <th class="col-num">Với May Mắn hiện tại</th>
+              </tr>
+            </thead>
+            <tbody id="balBossDropBody"></tbody>
+          </table>
+        </div>
+
+        <div class="nro-table-wrap">
+          <table class="nro-table" aria-label="Mốc trần sát thương giảm dần theo % máu hiện tại">
+            <thead>
+              <tr>
+                <th>% HP hiện tại</th>
+                <th class="col-num">Trần % máu hiện tại</th>
+                <th class="col-num">Trần ST (Boss đang chọn)</th>
+              </tr>
+            </thead>
+            <tbody id="balBossCapBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="calc-note">
+        <strong>Boss rơi đồ co giãn theo HP (20% → 15%):</strong> Công thức <em>max(150, 200 − floor((maxHp − 20M) × 10 / 380M))‰</em> + <em>floor(effLuck / 5)‰</em> (tối đa +1,5%). Áp dụng cho <strong>Baby, Black Goku, Siêu Bọ Hung, Cooler, Cumber</strong> và <strong>9 Boss Mabư 12h</strong>. <strong>Vật phẩm sự kiện (VPSK) giữ nguyên tỉ lệ gốc.</strong>
+      </div>
+      <div class="calc-note calc-note-ok">
+        <strong>5 Boss giới hạn sát thương giảm dần theo % máu hiện tại:</strong> <strong>Mabư 14h</strong> <em>(dạng cuối Kid Bư vẫn cần kết liễu bằng Quả Cầu Kênh Khi)</em>, <strong>Super Bư</strong>, <strong>Siêu Bojack</strong>, <strong>Fide Vàng (Golden Frieza)</strong> và <strong>Heeter Gas</strong> <em>(dưới 50% HP vẫn hồi 30% HP &amp; tăng ST)</em>. Đoạn máu cuối luôn giữ sàn kết liễu <strong>0,33% maxHp</strong> (tối thiểu 1).
+      </div>
+    </div>
+  </section>
 </div>
 <?php
 $extraBodyJs = <<<'HTML'
@@ -1277,7 +1465,8 @@ $extraBodyJs = <<<'HTML'
     'tra-cuu': 'lookup',
     'giap-tap-luyen': 'armor',
     'skh-aura': 'skh',
-    'chuyen-sinh': 'rebirth'
+    'chuyen-sinh': 'rebirth',
+    'can-bang': 'balance'
   };
   var revHash = {
     enhance: 'dap-do',
@@ -1285,7 +1474,8 @@ $extraBodyJs = <<<'HTML'
     lookup: 'tra-cuu',
     armor: 'giap-tap-luyen',
     skh: 'skh-aura',
-    rebirth: 'chuyen-sinh'
+    rebirth: 'chuyen-sinh',
+    balance: 'can-bang'
   };
 
   function activateTab(key, pushHash) {
@@ -2318,6 +2508,218 @@ $extraBodyJs = <<<'HTML'
   });
   awakeTo.addEventListener('change', renderAwake);
   renderAwake();
+
+  // ==================== TAB 7: DROP BALANCE, GHSM & BOSS HP ====================
+  var BALANCE_DROPS = [
+    { name: 'Thức ăn (#663–#667)', note: '5 loại · ~420 cái/ngày → x99/ngày', num: 42, den: 1000, baseDays: 1, unit: 'cái' },
+    { name: 'Mảnh Thiên Sứ (#1066–#1070)', note: '5 loại · ~4.650 mảnh/15d → x999/15d', num: 31, den: 1000, baseDays: 15, unit: 'mảnh' },
+    { name: 'SKH 3 map đầu', note: '~18 món/15d → đủ 1 set 5/5', num: 12, den: 100000, baseDays: 15, unit: 'món' },
+    { name: 'SKH Map riêng tư 164 (1.5×)', note: 'Bonus 1.5× so với 3 map đầu', num: 18, den: 100000, baseDays: 10, unit: 'món' },
+    { name: 'Đồ Thần Linh Cold', note: '~12 món/15d (tính chủ nhân nếu đệ hạ)', num: 8, den: 100000, baseDays: 15, unit: 'món' },
+    { name: 'Bí kíp tuyệt kỹ (#1229)', note: '~10.050/15d → đủ 9.999 học Tuyệt Kỹ', num: 67, den: 1000, baseDays: 15, unit: 'cái' }
+  ];
+  var BOSS_HP_POINTS = [20e6, 400e6, 780e6, 1160e6, 1200e6, 1540e6, 1920e6, 2000e6];
+  var BOSS_CAP_PCTS = [100, 80, 60, 50, 40, 20];
+
+  var balOpt236 = document.getElementById('balOpt236');
+  var balOpt236Range = document.getElementById('balOpt236Range');
+  var balClover = document.getElementById('balClover');
+  var balGohan = document.getElementById('balGohan');
+  var balLuckMetrics = document.getElementById('balLuckMetrics');
+  var balLuckBarLabel = document.getElementById('balLuckBarLabel');
+  var balLuckBarFill = document.getElementById('balLuckBarFill');
+  var balDropTableBody = document.getElementById('balDropTableBody');
+
+  var balBossHp = document.getElementById('balBossHp');
+  var balBossHpRange = document.getElementById('balBossHpRange');
+  var balBossCurPct = document.getElementById('balBossCurPct');
+  var balBossCurPctRange = document.getElementById('balBossCurPctRange');
+  var balBossMetrics = document.getElementById('balBossMetrics');
+  var balBossDropBody = document.getElementById('balBossDropBody');
+  var balBossCapBody = document.getElementById('balBossCapBody');
+
+  function calcEffLuck(rawLuck) {
+    return Math.min(75, Math.max(0, rawLuck));
+  }
+
+  function calcScaledNum(baseNum, baseDen, rawLuck) {
+    var eff = calcEffLuck(rawLuck);
+    var scaled = Math.floor((baseNum * 100 + Math.floor((100 - eff) / 2)) / (100 - eff));
+    return Math.max(1, Math.min(baseDen, scaled));
+  }
+
+  function fmtPctVi(pct, digits) {
+    return pct.toFixed(digits).replace('.', ',') + '%';
+  }
+
+  function fmtDaysVi(d) {
+    return d.toFixed(2).replace('.', ',') + ' ngày';
+  }
+
+  function calcBossGearPermille(maxHp) {
+    if (maxHp <= 20e6) return 200;
+    var drop = Math.floor(((maxHp - 20e6) * 10) / 380e6);
+    return Math.max(150, 200 - drop);
+  }
+
+  function calcBossGearPermilleWithLuck(maxHp, rawLuck) {
+    var eff = calcEffLuck(rawLuck);
+    return Math.min(250, calcBossGearPermille(maxHp) + Math.floor(eff / 5));
+  }
+
+  function calcProgCap(curHp, maxHp) {
+    if (curHp <= 0 || maxHp <= 0) return { cap: 1, pctPermille: 15, floor: 1 };
+    var clamped = Math.min(curHp, maxHp);
+    var pctPermille = 15 + Math.floor((35 * clamped) / maxHp);
+    var progCap = Math.floor((clamped * pctPermille) / 1000);
+    var finishFloor = Math.max(1, Math.floor(maxHp / 300));
+    var cap = Math.min(clamped, Math.min(2147483647, Math.max(finishFloor, progCap)));
+    return { cap: cap, pctPermille: pctPermille, floor: finishFloor };
+  }
+
+  function getRawLuck() {
+    var opt = Math.max(0, Math.min(500, parseInt(balOpt236.value, 10) || 0));
+    return opt + (balClover.checked ? 15 : 0) + (balGohan.checked ? 25 : 0);
+  }
+
+  function renderBalance() {
+    var rawLuck = getRawLuck();
+    var effLuck = calcEffLuck(rawLuck);
+    var eff15 = 15 * (100 - effLuck) / 100;
+    var eff1 = 1 * (100 - effLuck) / 100;
+    var bossBonusPermille = Math.floor(effLuck / 5);
+
+    balLuckMetrics.innerHTML =
+      metricCard('Tổng May Mắn thô', rawLuck + '%', 'opt 236 + Cỏ 4 lá + Set Gohan 5/5', false)
+      + metricCard('Giảm ngày hiệu dụng', '-' + effLuck + '%', rawLuck > 75 ? 'Đã chạm trần 75% (dư ' + (rawLuck - 75) + '%)' : 'Trần tối đa 75%', true)
+      + metricCard('Mục tiêu 15 ngày còn', fmtDaysVi(eff15), 'Áp dụng: Mảnh TS, SKH, TL, Bí kíp', false)
+      + metricCard('Thức ăn & Boss bonus', fmtDaysVi(eff1), 'Boss rơi đồ: +' + (bossBonusPermille / 10).toFixed(1).replace('.', ',') + '% (tối đa +1,5%)', false);
+
+    balLuckBarLabel.textContent = effLuck + '% / 75%';
+    balLuckBarFill.style.width = Math.min(100, (effLuck / 75) * 100).toFixed(1) + '%';
+
+    balDropTableBody.innerHTML = BALANCE_DROPS.map(function (row) {
+      var basePct = (row.num / row.den) * 100;
+      var scaledNum = calcScaledNum(row.num, row.den, rawLuck);
+      var scaledPct = (scaledNum / row.den) * 100;
+      var digits = row.den === 100000 ? 3 : 2;
+      var expectedPerDay = (scaledNum / row.den) * 10000;
+      var effRowDays = row.baseDays * (100 - effLuck) / 100;
+      var mult = scaledNum / row.num;
+      return '<tr>'
+        + '<td><strong>' + escHtml(row.name) + '</strong><br><small style="color:var(--ink-muted);">' + escHtml(row.note) + '</small></td>'
+        + '<td>' + row.baseDays + ' ngày</td>'
+        + '<td class="col-num">' + fmtPctVi(basePct, row.den === 100000 ? 3 : 1) + '</td>'
+        + '<td class="col-num calc-good">' + fmtPctVi(scaledPct, digits) + ' <small style="color:var(--ink-muted);">(' + mult.toFixed(2).replace('.', ',') + '×)</small></td>'
+        + '<td class="col-num">' + (expectedPerDay >= 10 ? fmtInt(expectedPerDay) : expectedPerDay.toFixed(1).replace('.', ',')) + ' ' + row.unit + '</td>'
+        + '<td class="col-num calc-em">' + fmtDaysVi(effRowDays) + '</td>'
+        + '</tr>';
+    }).join('');
+
+    var maxHpM = Math.max(20, Math.min(2000, parseInt(balBossHp.value, 10) || 400));
+    var maxHp = maxHpM * 1e6;
+    var curPct = Math.max(1, Math.min(100, parseInt(balBossCurPct.value, 10) || 100));
+    var curHp = Math.max(1, Math.floor((maxHp * curPct) / 100));
+
+    var baseP = calcBossGearPermille(maxHp);
+    var luckP = calcBossGearPermilleWithLuck(maxHp, rawLuck);
+    var prog = calcProgCap(curHp, maxHp);
+
+    balBossMetrics.innerHTML =
+      metricCard('Tỉ lệ rơi gốc (' + fmtGold(maxHp) + ')', (baseP / 10).toFixed(1).replace('.', ',') + '%', baseP + '‰ · VPSK giữ nguyên gốc', false)
+      + metricCard('Sau May Mắn hiện tại', (luckP / 10).toFixed(1).replace('.', ',') + '%', luckP + '‰ (cộng +' + ((luckP - baseP) / 10).toFixed(1).replace('.', ',') + '%)', true)
+      + metricCard('Trần ST tại ' + curPct + '% HP', fmtGold(prog.cap), fmtInt(prog.cap) + ' dmg · ' + (prog.pctPermille / 10).toFixed(1).replace('.', ',') + '% HP hiện tại', false)
+      + metricCard('Sàn kết liễu cuối', fmtGold(prog.floor), '~0,33% maxHp (' + fmtInt(prog.floor) + ' dmg)', false);
+
+    var nearestIdx = 0;
+    var bestDiff = Infinity;
+    BOSS_HP_POINTS.forEach(function (pt, idx) {
+      var diff = Math.abs(pt - maxHp);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        nearestIdx = idx;
+      }
+    });
+
+    balBossDropBody.innerHTML = BOSS_HP_POINTS.map(function (pt, idx) {
+      var bp = calcBossGearPermille(pt);
+      var lp = calcBossGearPermilleWithLuck(pt, rawLuck);
+      return '<tr' + (idx === nearestIdx ? ' class="calc-row-hl"' : '') + '>'
+        + '<td><strong>' + fmtGold(pt) + '</strong>' + (pt === 1920e6 ? ' <small style="color:var(--ink-muted);">(chạm sàn)</small>' : '') + '</td>'
+        + '<td class="col-num">' + bp + '‰ (' + (bp / 10).toFixed(1).replace('.', ',') + '%)</td>'
+        + '<td class="col-num calc-good">' + (lp / 10).toFixed(1).replace('.', ',') + '%</td>'
+        + '</tr>';
+    }).join('');
+
+    balBossCapBody.innerHTML = BOSS_CAP_PCTS.map(function (pct) {
+      var hpAt = Math.floor((maxHp * pct) / 100);
+      var res = calcProgCap(hpAt, maxHp);
+      var isNear = Math.abs(pct - curPct) <= 5;
+      return '<tr' + (isNear ? ' class="calc-row-hl"' : '') + '>'
+        + '<td><strong>' + pct + '% HP</strong> (' + fmtGold(hpAt) + ')</td>'
+        + '<td class="col-num">' + (res.pctPermille / 10).toFixed(1).replace('.', ',') + '%</td>'
+        + '<td class="col-num calc-em">' + fmtGold(res.cap) + '</td>'
+        + '</tr>';
+    }).join('')
+      + '<tr>'
+      + '<td><strong>Sàn kết liễu</strong></td>'
+      + '<td class="col-num">~0,33% maxHp</td>'
+      + '<td class="col-num calc-good">' + fmtGold(prog.floor) + '</td>'
+      + '</tr>';
+  }
+
+  balOpt236.addEventListener('input', function () {
+    var v = Math.max(0, Math.min(200, parseInt(balOpt236.value, 10) || 0));
+    balOpt236Range.value = String(Math.min(120, v));
+    renderBalance();
+  });
+  balOpt236Range.addEventListener('input', function () {
+    balOpt236.value = balOpt236Range.value;
+    renderBalance();
+  });
+  balClover.addEventListener('change', renderBalance);
+  balGohan.addEventListener('change', renderBalance);
+
+  Array.prototype.slice.call(document.querySelectorAll('[data-luck-preset]')).forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var parts = btn.getAttribute('data-luck-preset').split(',');
+      balOpt236.value = parts[0];
+      balOpt236Range.value = String(Math.min(120, parseInt(parts[0], 10)));
+      balClover.checked = parts[1] === '1';
+      balGohan.checked = parts[2] === '1';
+      renderBalance();
+    });
+  });
+
+  balBossHp.addEventListener('input', function () {
+    var v = Math.max(20, Math.min(2000, parseInt(balBossHp.value, 10) || 20));
+    balBossHpRange.value = String(v);
+    renderBalance();
+  });
+  balBossHpRange.addEventListener('input', function () {
+    balBossHp.value = balBossHpRange.value;
+    renderBalance();
+  });
+  balBossCurPct.addEventListener('input', function () {
+    var v = Math.max(1, Math.min(100, parseInt(balBossCurPct.value, 10) || 1));
+    balBossCurPctRange.value = String(v);
+    renderBalance();
+  });
+  balBossCurPctRange.addEventListener('input', function () {
+    balBossCurPct.value = balBossCurPctRange.value;
+    renderBalance();
+  });
+
+  Array.prototype.slice.call(document.querySelectorAll('[data-boss-hp]')).forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var v = btn.getAttribute('data-boss-hp');
+      balBossHp.value = v;
+      balBossHpRange.value = v;
+      renderBalance();
+    });
+  });
+
+  renderBalance();
 })();
 </script>
 HTML;
