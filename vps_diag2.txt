@@ -1,0 +1,24 @@
+﻿cnt	min_id	max_id	wire_bytes
+2000	0	1999	116082
+badge_cnt
+40
+id	username	is_admin	ban	active
+3736	azphuong19	0	0	1
+3734	Minhviet	1	0	1
+3733	dung123	0	0	1
+3732	1234	0	0	1
+3731	123	0	0	1
+3730	111	1	0	1
+3729	11	1	0	1
+3728	1	1	0	1
+0	2	1	0	1
+
+  TCP    0.0.0.0:14445          0.0.0.0:0              LISTENING       2868
+  TCP    [::]:14445             [::]:0                 LISTENING       2868
+
+Id          : 2868
+ProcessName : java
+StartTime   : 12/26/2026 4:05:02 PM
+
+
+
