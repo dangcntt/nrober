@@ -1,6 +1,8 @@
+import boss.Android.DrKore;
 import boss.Boss;
 import boss.BossData;
 import boss.Boss_Manager.BossManager;
+import boss.giai_cuu_mi_nuong.TuongGiuThanh;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -14,6 +16,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -23,19 +26,29 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import map.Zone;
+import matches.ThachDau;
+import matches.dai_hoi_vo_thuat.DeathOrAliveArena;
+import matches.dai_hoi_vo_thuat.WorldMartialArtsTournament;
 import player.Inventory;
 import player.Pet;
 import player.Player;
 import player.SetClothes;
+import player_badges.BadgesData;
 import player_system.Template;
 import server.DBConnecter;
 import server.Manager;
 import server.webadmin.WebAdminCodec;
+import server.webadmin.WebAdminGameOps;
+import services.InventoryService;
 import services.PlayerQoLService;
 import services.Service;
 import services.SkillService;
+import services_func.LuckyRound;
 import skill.Skill;
+import task.BadgesTask;
+import task.BadgesTaskService;
 
 /**
  * Zero-dependency offline self-test suite for NRO SRCGAME.
@@ -66,6 +79,10 @@ public final class RunCoreSelfTests {
         runSuite("8. Boss Top-3 Leaderboard & SetClothes Null/Empty Safety", RunCoreSelfTests::testBossAndSetClothesSafety);
         runSuite("9. RewardInboxDAO Dual JSON Format Parser & VALID_SOURCES", RunCoreSelfTests::testRewardInboxParser);
         runSuite("10. DBConnecter.ensureVietnamTimezone", RunCoreSelfTests::testDbTimezoneHelper);
+        runSuite("11. Matches & LuckyRound Safety", RunCoreSelfTests::testMatchesAndLuckyRoundSafety);
+        runSuite("12. Boss Overrides & WebAdmin Safety", RunCoreSelfTests::testBossOverridesAndWebAdminSafety);
+        runSuite("13. Combine & BT4 Invariants", RunCoreSelfTests::testCombineAndBt4Invariants);
+        runSuite("14. Auth Guards & VIP Wipe Regression", RunCoreSelfTests::testAuthGuardsAndVipWipeRegression);
 
         System.out.println("======================================================");
         System.out.printf("RESULT: PASS=%d FAIL=%d%n", passed, failed);
@@ -1176,5 +1193,453 @@ public final class RunCoreSelfTests {
         String withUtc = "jdbc:mysql://localhost:3306/nro?serverTimezone=UTC&useUnicode=true";
         assertEq(withUtc, DBConnecter.ensureVietnamTimezone(withUtc),
                 "preserves existing serverTimezone=UTC without duplication");
+    }
+
+    // =========================================================================
+    // Helper: extract a method/case snippet between two markers for static checks
+    // =========================================================================
+    private static String sliceBetween(String src, String startMarker, String endMarker, String label) {
+        int s = src.indexOf(startMarker);
+        assertTrue(s >= 0, label + " contains start marker: " + startMarker);
+        if (s < 0) {
+            return "";
+        }
+        if (endMarker == null) {
+            return src.substring(s);
+        }
+        int e = src.indexOf(endMarker, s + startMarker.length());
+        assertTrue(e > s, label + " contains end marker: " + endMarker);
+        return e > s ? src.substring(s, e) : src.substring(s);
+    }
+
+    // =========================================================================
+    // 11. Matches & LuckyRound Safety
+    // =========================================================================
+    private static void testMatchesAndLuckyRoundSafety() throws Exception {
+        // --- LuckyRound count validation & long cost math ---
+        LuckyRound lr = LuckyRound.gI();
+        Method mGem = LuckyRound.class.getDeclaredMethod("openBallByGem", Player.class, byte.class);
+        Method mGold = LuckyRound.class.getDeclaredMethod("openBallByGold", Player.class, byte.class);
+        Method mTicket = LuckyRound.class.getDeclaredMethod("openBallByTicket", Player.class, byte.class);
+        mGem.setAccessible(true);
+        mGold.setAccessible(true);
+        mTicket.setAccessible(true);
+
+        Player lp = newOfflinePlayer(11001L);
+        lp.inventory.itemsBag = new ArrayList<>();
+        lp.inventory.itemsBoxCrackBall = new ArrayList<>();
+        lp.inventory.gem = 1000;
+        lp.inventory.gold = 2_000_000_000L;
+
+        for (byte badCount : new byte[]{0, -1, -128, 101, 127}) {
+            mGem.invoke(lr, lp, badCount);
+            mGold.invoke(lr, lp, badCount);
+            mTicket.invoke(lr, lp, badCount);
+        }
+        assertEq(1000, lp.inventory.gem, "LuckyRound rejects invalid counts without modifying gem");
+        assertEq(2_000_000_000L, lp.inventory.gold, "LuckyRound rejects invalid counts without modifying gold");
+        assertEq(0, lp.inventory.itemsBoxCrackBall.size(), "LuckyRound rejects invalid counts without adding rewards");
+
+        // Overflow guard: 10 * 250_000_000 = 2_500_000_000L (> Integer.MAX_VALUE!)
+        // If computed in 32-bit int it would wrap negative and bypass `gold < goldNeed`!
+        mGold.invoke(lr, lp, (byte) 10);
+        assertEq(2_000_000_000L, lp.inventory.gold, "LuckyRound long goldNeed prevents 32-bit overflow bypass (10 * 250M > 2B)");
+        assertEq(0, lp.inventory.itemsBoxCrackBall.size(), "LuckyRound grants no items on insufficient long goldNeed");
+
+        String lrSrc = Files.readString(Path.of("src", "services_func", "LuckyRound.java"), StandardCharsets.UTF_8);
+        assertTrue(lrSrc.contains("long gemNeed = (long) count * PRICE_GEM;"),
+                "LuckyRound uses long gemNeed");
+        assertTrue(lrSrc.contains("long goldNeed = (long) count * PRICE_GOLD;"),
+                "LuckyRound uses long goldNeed");
+        assertTrue(lrSrc.contains("long ticketNeed = (long) count * PRICE_TICKET;"),
+                "LuckyRound uses long ticketNeed");
+        assertTrue(lrSrc.contains("if (count <= 0 || count > MAX_ITEM_IN_BOX)"),
+                "LuckyRound validates count in (0, MAX_ITEM_IN_BOX]");
+
+        // --- ThachDau constructor init & long goldReward math ---
+        Field fTdGold = ThachDau.class.getDeclaredField("goldThachDau");
+        Field fTdReward = ThachDau.class.getDeclaredField("goldReward");
+        fTdGold.setAccessible(true);
+        fTdReward.setAccessible(true);
+        assertEq(long.class, fTdReward.getType(), "ThachDau.goldReward is long");
+
+        Player t1 = newOfflinePlayer(11002L);
+        Player t2 = newOfflinePlayer(11003L);
+        t1.inventory.gold = 0L;
+        t2.inventory.gold = 0L;
+        ThachDau tdHuge = new ThachDau(t1, t2, 1_500_000_000);
+        assertEq(1_500_000_000, fTdGold.getInt(tdHuge), "ThachDau initializes goldThachDau cleanly");
+        assertEq(2_700_000_000L, fTdReward.getLong(tdHuge), "ThachDau computes goldReward in long (no int overflow)");
+        assertFalse(tdHuge.started, "ThachDau does not start when players lack gold");
+        assertEq(null, t1.pvp, "ThachDau clears p1.pvp on aborted start");
+        assertEq(null, t2.pvp, "ThachDau clears p2.pvp on aborted start");
+
+        ThachDau tdNeg = new ThachDau(t1, t2, -500_000);
+        try {
+            assertEq(0, fTdGold.getInt(tdNeg), "ThachDau clamps negative wager to 0");
+            assertEq(0L, fTdReward.getLong(tdNeg), "ThachDau clamps negative wager reward to 0L");
+        } finally {
+            tdNeg.dispose();
+        }
+
+        // Atomic dual-inventory check: neither player charged if only one can pay
+        t1.inventory.gold = 1_000_000L;
+        t2.inventory.gold = 500_000L;
+        ThachDau tdHalf = new ThachDau(t1, t2, 1_000_000);
+        assertFalse(tdHalf.started, "ThachDau aborts if p2 cannot afford wager");
+        assertEq(1_000_000L, t1.inventory.gold, "ThachDau does not deduct p1 gold when p2 cannot pay");
+        assertEq(500_000L, t2.inventory.gold, "ThachDau does not deduct p2 gold when p2 cannot pay");
+
+        String tdSrc = Files.readString(Path.of("src", "matches", "ThachDau.java"), StandardCharsets.UTF_8);
+        assertTrue(tdSrc.contains("this.goldThachDau = Math.max(0, goldThachDau);"),
+                "ThachDau source clamps goldThachDau >= 0");
+        assertTrue(tdSrc.contains("this.goldReward = ((long) this.goldThachDau * 2L * 90L) / 100L;"),
+                "ThachDau source computes goldReward using long math");
+        assertTrue(tdSrc.contains("Math.min(Inventory.LIMIT_GOLD, plWin.inventory.gold + this.goldReward)"),
+                "ThachDau caps reward to Inventory.LIMIT_GOLD");
+
+        // --- WorldMartialArtsTournament AtomicBoolean finished ---
+        Field fWmatFinished = WorldMartialArtsTournament.class.getDeclaredField("finished");
+        assertEq(AtomicBoolean.class, fWmatFinished.getType(),
+                "WorldMartialArtsTournament.finished is AtomicBoolean");
+        String wmatSrc = Files.readString(
+                Path.of("src", "matches", "dai_hoi_vo_thuat", "WorldMartialArtsTournament.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(wmatSrc.contains("finished.compareAndSet(false, true)"),
+                "WorldMartialArtsTournament.finish() uses compareAndSet(false, true)");
+
+        // --- DeathOrAliveArena bet-pool long & zero-div safety ---
+        Method mTraThuong = DeathOrAliveArena.class.getDeclaredMethod("traThuongHatMit", boolean.class);
+        mTraThuong.setAccessible(true);
+
+        DeathOrAliveArena arena = new DeathOrAliveArena();
+        Zone arenaZone = newOfflineZone(112, 0, ConstMap.MAP_NORMAL);
+        arena.setZone(arenaZone);
+
+        // Zero-bet safety (must not throw ArithmeticException)
+        arena.setCuocBaHatMit(0);
+        arena.setCuocPlayer(0);
+        mTraThuong.invoke(arena, true);
+        mTraThuong.invoke(arena, false);
+        assertEq(0, arena.getCuocBaHatMit(), "DeathOrAliveArena zero-bet safe & cleared");
+
+        // Winning side has 0 bets while losing side has bets -> divisor == 0, must NOT throw
+        arena.setCuocBaHatMit(5);
+        arena.setCuocPlayer(0);
+        mTraThuong.invoke(arena, true);
+        assertEq(0, arena.getCuocBaHatMit(), "DeathOrAliveArena zero-divisor resets cuocBaHatMit");
+        assertEq(0, arena.getCuocPlayer(), "DeathOrAliveArena zero-divisor resets cuocPlayer");
+
+        // Huge bet pool: (2_000_000 + 2_000_000) * 900_000L = 3_600_000_000_000L (massive int overflow if not long!)
+        Player bettor = newOfflinePlayer(11004L);
+        bettor.zoneBinhChon = arenaZone;
+        bettor.binhChonPlayer = 100;
+        bettor.binhChonHatMit = 0;
+        bettor.inventory.gold = 1000L;
+        arena.addBinhChon(bettor);
+        arena.setCuocBaHatMit(2_000_000);
+        arena.setCuocPlayer(2_000_000);
+        mTraThuong.invoke(arena, true);
+        assertEq(180_001_000L, bettor.inventory.gold, "DeathOrAliveArena huge bet pool computes exact long payout");
+        assertEq(0, bettor.binhChonPlayer, "DeathOrAliveArena resets winner binhChonPlayer");
+        assertEq(0, bettor.binhChonHatMit, "DeathOrAliveArena resets winner binhChonHatMit");
+        assertEq(0, arena.getCuocBaHatMit(), "DeathOrAliveArena resets cuocBaHatMit after payout");
+        assertEq(0, arena.getCuocPlayer(), "DeathOrAliveArena resets cuocPlayer after payout");
+
+        // Payout cap at Inventory.LIMIT_GOLD
+        Player richBettor = newOfflinePlayer(11005L);
+        richBettor.zoneBinhChon = arenaZone;
+        richBettor.binhChonPlayer = 100;
+        richBettor.inventory.gold = Inventory.LIMIT_GOLD - 500L;
+        arena.addBinhChon(richBettor);
+        arena.setCuocBaHatMit(2_000_000);
+        arena.setCuocPlayer(2_000_000);
+        mTraThuong.invoke(arena, true);
+        assertEq(Inventory.LIMIT_GOLD, richBettor.inventory.gold,
+                "DeathOrAliveArena caps payout at Inventory.LIMIT_GOLD");
+
+        String doaSrc = Files.readString(
+                Path.of("src", "matches", "dai_hoi_vo_thuat", "DeathOrAliveArena.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(doaSrc.contains("long tongCuoc = ((long) cuocBaHatMit + (long) cuocPlayer) * 900_000L;"),
+                "DeathOrAliveArena computes tongCuoc in long");
+        assertTrue(doaSrc.contains("if (divisor > 0)"),
+                "DeathOrAliveArena guards division by zero");
+    }
+
+    // =========================================================================
+    // 12. Boss Overrides & WebAdmin Safety
+    // =========================================================================
+    private static void testBossOverridesAndWebAdminSafety() throws Exception {
+        // --- DrKore.injured(Player, long, boolean, boolean) override guard ---
+        Method drKoreInjured = DrKore.class.getDeclaredMethod("injured",
+                Player.class, long.class, boolean.class, boolean.class);
+        assertEq(int.class, drKoreInjured.getReturnType(), "DrKore.injured(Player,long,boolean,boolean) returns int");
+        assertTrue(Modifier.isSynchronized(drKoreInjured.getModifiers()),
+                "DrKore.injured(Player,long,boolean,boolean) is synchronized");
+
+        boolean hasDeadIntOverload = false;
+        try {
+            DrKore.class.getDeclaredMethod("injured", Player.class, int.class, boolean.class, boolean.class);
+            hasDeadIntOverload = true;
+        } catch (NoSuchMethodException expected) {
+            // Desired: dead int overload must NOT exist
+        }
+        assertFalse(hasDeadIntOverload, "DrKore must NOT have dead injured(Player,int,boolean,boolean) overload");
+
+        String drKoreSrc = Files.readString(Path.of("src", "boss", "Android", "DrKore.java"), StandardCharsets.UTF_8);
+        assertTrue(drKoreSrc.contains("long hpHoiLong = safeDamage >= 2_700_000_000L ? Integer.MAX_VALUE : (safeDamage * 80L) / 100L;"),
+                "DrKore.injured computes ki absorption heal safely in long");
+
+        // --- WebAdminCodec.countItemInSlots returns long & avoids int overflow ---
+        Method mCount = WebAdminCodec.class.getDeclaredMethod("countItemInSlots", JsonArray.class, int.class);
+        assertEq(long.class, mCount.getReturnType(), "WebAdminCodec.countItemInSlots returns long");
+        assertEq(0L, WebAdminCodec.countItemInSlots(null, 457), "countItemInSlots(null) -> 0L");
+        assertEq(0L, WebAdminCodec.countItemInSlots(new JsonArray(), 457), "countItemInSlots([]) -> 0L");
+
+        JsonArray slots = new JsonArray();
+        JsonObject s1 = new JsonObject();
+        s1.addProperty("id", 457);
+        s1.addProperty("quantity", 2_000_000_000);
+        JsonObject s2 = new JsonObject();
+        s2.addProperty("id", 457);
+        s2.addProperty("quantity", 1_500_000_000);
+        JsonObject sWrong = new JsonObject();
+        sWrong.addProperty("id", 458);
+        sWrong.addProperty("quantity", 999);
+        JsonObject sZero = new JsonObject();
+        sZero.addProperty("id", 457);
+        sZero.addProperty("quantity", 0);
+        JsonObject sNeg = new JsonObject();
+        sNeg.addProperty("id", 457);
+        sNeg.addProperty("quantity", -123);
+        slots.add(s1);
+        slots.add(s2);
+        slots.add(sWrong);
+        slots.add(sZero);
+        slots.add(sNeg);
+        slots.add("not-an-object");
+        assertEq(3_500_000_000L, WebAdminCodec.countItemInSlots(slots, 457),
+                "countItemInSlots sums huge quantities as long without overflow");
+
+        // --- WebAdminGameOps.maskSecret leaves only last 4 chars ---
+        Method mMask = WebAdminGameOps.class.getDeclaredMethod("maskSecret", String.class);
+        mMask.setAccessible(true);
+        assertEq("", (String) mMask.invoke(null, new Object[]{null}), "maskSecret(null) -> \"\"");
+        assertEq("", (String) mMask.invoke(null, ""), "maskSecret(\"\") -> \"\"");
+        assertEq("****", (String) mMask.invoke(null, "a"), "maskSecret(len=1) -> ****");
+        assertEq("****", (String) mMask.invoke(null, "1234"), "maskSecret(len=4) -> ****");
+        assertEq("*2345", (String) mMask.invoke(null, "12345"), "maskSecret(len=5) masks leading char");
+        assertEq("********1012", (String) mMask.invoke(null, "987654321012"), "maskSecret(12-digit) keeps last 4");
+        assertEq("**********1234", (String) mMask.invoke(null, "ABCD-EFGH-1234"), "maskSecret(alphanumeric) keeps last 4");
+
+        String waSrc = Files.readString(Path.of("src", "server", "webadmin", "WebAdminGameOps.java"), StandardCharsets.UTF_8);
+        assertTrue(waSrc.contains("maskSecret(cardObj.get(\"serial\").getAsString())"),
+                "WebAdminGameOps masks card serial");
+        assertTrue(waSrc.contains("maskSecret(cardObj.get(\"code\").getAsString())"),
+                "WebAdminGameOps masks card code");
+
+        // --- TuongGiuThanh AtomicBoolean rewarded & synchronized injured ---
+        Field fTgtRewarded = TuongGiuThanh.class.getDeclaredField("rewarded");
+        assertEq(AtomicBoolean.class, fTgtRewarded.getType(), "TuongGiuThanh.rewarded is AtomicBoolean");
+        Method tgtInjured = TuongGiuThanh.class.getDeclaredMethod("injured",
+                Player.class, long.class, boolean.class, boolean.class);
+        assertTrue(Modifier.isSynchronized(tgtInjured.getModifiers()),
+                "TuongGiuThanh.injured is synchronized");
+        String tgtSrc = Files.readString(
+                Path.of("src", "boss", "giai_cuu_mi_nuong", "TuongGiuThanh.java"),
+                StandardCharsets.UTF_8);
+        assertTrue(tgtSrc.contains("this.rewarded.compareAndSet(false, true)"),
+                "TuongGiuThanh.reward() guards with rewarded.compareAndSet(false, true)");
+    }
+
+    // =========================================================================
+    // 13. Combine & BT4 Invariants
+    // =========================================================================
+    private static void testCombineAndBt4Invariants() throws Exception {
+        // Behavioral check of InventoryService.getParam & subParamItemsBag argument order
+        Player bp = newOfflinePlayer(13001L);
+        bp.inventory.itemsBag = new ArrayList<>();
+        Item bt4Shard = makeItemWithId(1931, 31, 30_000);
+        bp.inventory.itemsBag.add(bt4Shard);
+        assertEq(30_000, InventoryService.gI().getParam(bp, 31, 1931),
+                "InventoryService.getParam(player, optionId=31, itemId=1931) reads 30000");
+        assertEq(0, InventoryService.gI().getParam(bp, 1931, 31),
+                "InventoryService.getParam reversed args returns 0");
+        InventoryService.gI().subParamItemsBag(bp, 1931, 31, 300);
+        assertEq(29_700, InventoryService.gI().getParam(bp, 31, 1931),
+                "InventoryService.subParamItemsBag(player, itemId=1931, optionId=31, 300) decrements to 29700");
+
+        // NangCapBongTai4 arg-order & feature flag invariants
+        String ncBt4Src = Files.readString(Path.of("src", "combine", "NangCapBongTai4.java"), StandardCharsets.UTF_8);
+        assertTrue(ncBt4Src.contains("EventManager.FEATURE_BT4"), "NangCapBongTai4 checks EventManager.FEATURE_BT4");
+        assertTrue(ncBt4Src.contains("getParam(player, ITEM_PARAM_INDEX, ITEM_ID_MANH_VO_BT4)"),
+                "NangCapBongTai4 calls getParam(player, ITEM_PARAM_INDEX, ITEM_ID_MANH_VO_BT4)");
+        assertFalse(ncBt4Src.contains("getParam(player, ITEM_ID_MANH_VO_BT4, ITEM_PARAM_INDEX)"),
+                "NangCapBongTai4 does NOT swap getParam args");
+        assertTrue(ncBt4Src.contains("subParamItemsBag(player, ITEM_ID_MANH_VO_BT4, ITEM_PARAM_INDEX, REQUIRED_MANH_VO_FULL)"),
+                "NangCapBongTai4 calls subParamItemsBag with (player, ITEM_ID, ITEM_PARAM_INDEX, FULL)");
+        assertTrue(ncBt4Src.contains("subParamItemsBag(player, ITEM_ID_MANH_VO_BT4, ITEM_PARAM_INDEX, REQUIRED_MANH_VO_FAIL)"),
+                "NangCapBongTai4 calls subParamItemsBag with (player, ITEM_ID, ITEM_PARAM_INDEX, FAIL)");
+        assertFalse(ncBt4Src.contains("subParamItemsBag(player, ITEM_PARAM_INDEX, ITEM_ID_MANH_VO_BT4"),
+                "NangCapBongTai4 does NOT swap subParamItemsBag args");
+
+        // NangChiSoBongTai4 arg-order & feature flag invariants
+        String ncsBt4Src = Files.readString(Path.of("src", "combine", "NangChiSoBongTai4.java"), StandardCharsets.UTF_8);
+        assertTrue(ncsBt4Src.contains("EventManager.FEATURE_BT4"), "NangChiSoBongTai4 checks EventManager.FEATURE_BT4");
+        assertTrue(ncsBt4Src.contains("getParam(player, ITEM_PARAM_INDEX, HON_BONG_TAI_ID)"),
+                "NangChiSoBongTai4 calls getParam(player, ITEM_PARAM_INDEX, HON_BONG_TAI_ID)");
+        assertFalse(ncsBt4Src.contains("getParam(player, HON_BONG_TAI_ID, ITEM_PARAM_INDEX)"),
+                "NangChiSoBongTai4 does NOT swap getParam args");
+        assertTrue(ncsBt4Src.contains("subParamItemsBag(player, HON_BONG_TAI_ID, ITEM_PARAM_INDEX, REQUIRED_HON)"),
+                "NangChiSoBongTai4 calls subParamItemsBag with (player, HON_BONG_TAI_ID, ITEM_PARAM_INDEX, REQUIRED_HON)");
+        assertFalse(ncsBt4Src.contains("subParamItemsBag(player, ITEM_PARAM_INDEX, HON_BONG_TAI_ID"),
+                "NangChiSoBongTai4 does NOT swap subParamItemsBag args");
+
+        // CheTaoTrangBiThienSu.showInfoCombine() must NOT mutate gold or items
+        String tsSrc = Files.readString(Path.of("src", "combine", "CheTaoTrangBiThienSu.java"), StandardCharsets.UTF_8);
+        String tsShowBody = sliceBetween(tsSrc, "public static void showInfoCombine(", "public static void CheTaoTS(",
+                "CheTaoTrangBiThienSu");
+        assertFalse(tsShowBody.contains("gold -="), "CheTaoTrangBiThienSu.showInfoCombine must not deduct gold");
+        assertFalse(tsShowBody.contains("gem -="), "CheTaoTrangBiThienSu.showInfoCombine must not deduct gem");
+        assertFalse(tsShowBody.contains("ruby -="), "CheTaoTrangBiThienSu.showInfoCombine must not deduct ruby");
+        assertFalse(tsShowBody.contains("subQuantityItemsBag"), "CheTaoTrangBiThienSu.showInfoCombine must not subtract items");
+        assertFalse(tsShowBody.contains("subParamItemsBag"), "CheTaoTrangBiThienSu.showInfoCombine must not subtract item params");
+        assertFalse(tsShowBody.contains("addItemBag"), "CheTaoTrangBiThienSu.showInfoCombine must not add items");
+        assertFalse(tsShowBody.contains("removeItemBag"), "CheTaoTrangBiThienSu.showInfoCombine must not remove items");
+        assertTrue(tsSrc.contains("private static final int GOLD_COST = 10_000_000;"),
+                "CheTaoTrangBiThienSu defines GOLD_COST = 10_000_000");
+
+        // PhanRaSach deducts 10_000_000 gold and checks empty bag before consuming
+        String prsSrc = Files.readString(Path.of("src", "combine", "PhanRaSach.java"), StandardCharsets.UTF_8);
+        String prsExecBody = sliceBetween(prsSrc, "public static void phanRaSach(", null, "PhanRaSach");
+        assertTrue(prsExecBody.contains("player.inventory.gold < 10_000_000"),
+                "PhanRaSach.phanRaSach checks gold < 10_000_000");
+        assertTrue(prsExecBody.contains("player.inventory.gold -= 10_000_000;"),
+                "PhanRaSach.phanRaSach deducts 10_000_000 gold");
+        assertTrue(prsExecBody.contains("getCountEmptyBag(player) < 1"),
+                "PhanRaSach.phanRaSach checks empty bag slot");
+        assertTrue(prsExecBody.contains("!InventoryService.gI().addItemBag(player, cuonSachCu)"),
+                "PhanRaSach.phanRaSach guards addItemBag before deducting gold/item");
+
+        // CombineService validates bag items inside synchronized(player.inventory)
+        String csSrc = Files.readString(Path.of("src", "combine", "CombineService.java"), StandardCharsets.UTF_8);
+        assertTrue(csSrc.contains("private boolean validateItemsInBag(Player player)"),
+                "CombineService defines validateItemsInBag");
+        String csStart = sliceBetween(csSrc, "public void startCombine(Player player)", "public void startCombineVip(",
+                "CombineService.startCombine");
+        String csStartVip = sliceBetween(csSrc, "public void startCombineVip(Player player, int n)", "public void openTabCombine(",
+                "CombineService.startCombineVip");
+        assertTrue(csStart.contains("synchronized (player.inventory)"),
+                "CombineService.startCombine synchronizes on player.inventory");
+        assertTrue(csStart.contains("if (!validateItemsInBag(player))"),
+                "CombineService.startCombine checks validateItemsInBag");
+        assertTrue(csStartVip.contains("synchronized (player.inventory)"),
+                "CombineService.startCombineVip synchronizes on player.inventory");
+        assertTrue(csStartVip.contains("if (!validateItemsInBag(player))"),
+                "CombineService.startCombineVip checks validateItemsInBag");
+    }
+
+    // =========================================================================
+    // 14. Auth Guards & VIP Wipe Regression
+    // =========================================================================
+    private static void testAuthGuardsAndVipWipeRegression() throws Exception {
+        // SubMenuService: BAN and BUFF_PET enforce isAdmin()
+        String subSrc = Files.readString(Path.of("src", "services", "SubMenuService.java"), StandardCharsets.UTF_8);
+        String subBan = sliceBetween(subSrc, "case BAN:", "break;", "SubMenuService.BAN");
+        String subBuffPet = sliceBetween(subSrc, "case BUFF_PET:", "break;", "SubMenuService.BUFF_PET");
+        assertTrue(subBan.contains("if (!player.isAdmin())"), "SubMenuService case BAN enforces isAdmin()");
+        assertTrue(subBuffPet.contains("if (!player.isAdmin())"), "SubMenuService case BUFF_PET enforces isAdmin()");
+
+        // NpcFactory: BAN_PLAYER, BUFF_PET, MENU_FIND_PLAYER enforce isAdmin()
+        String npcSrc = Files.readString(Path.of("src", "npc", "NpcFactory.java"), StandardCharsets.UTF_8);
+        String npcBan = sliceBetween(npcSrc, "case ConstNpc.BAN_PLAYER ->", "case ConstNpc.BUFF_PET ->",
+                "NpcFactory.BAN_PLAYER");
+        String npcBuffPet = sliceBetween(npcSrc, "case ConstNpc.BUFF_PET ->", "case ConstNpc.SUB_MENU ->",
+                "NpcFactory.BUFF_PET");
+        String npcFind = sliceBetween(npcSrc, "case ConstNpc.MENU_FIND_PLAYER ->", "switch (select)",
+                "NpcFactory.MENU_FIND_PLAYER");
+        assertTrue(npcBan.contains("if (!player.isAdmin())"), "NpcFactory BAN_PLAYER enforces isAdmin()");
+        assertTrue(npcBuffPet.contains("if (!player.isAdmin())"), "NpcFactory BUFF_PET enforces isAdmin()");
+        assertTrue(npcFind.contains("if (!player.isAdmin())"), "NpcFactory MENU_FIND_PLAYER enforces isAdmin()");
+
+        // Input: FIND_PLAYER enforces isAdmin()
+        String inputSrc = Files.readString(Path.of("src", "services_func", "Input.java"), StandardCharsets.UTF_8);
+        String inputFind = sliceBetween(inputSrc, "case FIND_PLAYER ->", "case FIND_PLAYER_NAME ->",
+                "Input.FIND_PLAYER");
+        assertTrue(inputFind.contains("if (!player.isAdmin())"), "Input FIND_PLAYER enforces isAdmin()");
+
+        // PlayerService: hardcoded July 5 VIP wipe must NEVER return
+        String psSrc = Files.readString(Path.of("src", "services", "PlayerService.java"), StandardCharsets.UTF_8);
+        assertFalse(psSrc.contains("Calendar.JULY"), "PlayerService has no Calendar.JULY VIP wipe");
+        assertFalse(psSrc.contains("DAY_OF_MONTH) == 5"), "PlayerService has no DAY_OF_MONTH == 5 VIP wipe");
+        assertFalse(psSrc.contains("getMonth() == 6"), "PlayerService has no getMonth() == 6 VIP wipe");
+        assertFalse(psSrc.contains("session.vip = 0"), "PlayerService does not wipe session.vip = 0");
+        assertFalse(psSrc.contains("vip = 0"), "PlayerService does not wipe vip = 0");
+
+        // ClanService: pendingInvites anti-spoof guard
+        String clanSrc = Files.readString(Path.of("src", "services", "ClanService.java"), StandardCharsets.UTF_8);
+        assertTrue(clanSrc.contains("pendingInvites"), "ClanService declares and uses pendingInvites");
+        assertTrue(clanSrc.contains("ConcurrentHashMap<Long, ConcurrentHashMap<Integer, Long>> pendingInvites"),
+                "ClanService.pendingInvites is thread-safe nested ConcurrentHashMap");
+
+        // BadgesTaskService: uses continue; instead of return; + offline behavioral proof
+        String btsSrc = Files.readString(Path.of("src", "task", "BadgesTaskService.java"), StandardCharsets.UTF_8)
+                .replace("\r\n", "\n");
+        String btsUpdate = sliceBetween(btsSrc, "public static void updateDoneTask(", "public static void updateCountBagesTask(",
+                "BadgesTaskService.updateDoneTask");
+        assertTrue(btsUpdate.contains("if (alreadyOwned)") && btsUpdate.contains("continue;"),
+                "BadgesTaskService.updateDoneTask uses continue; on alreadyOwned");
+        assertFalse(btsUpdate.contains("return;"),
+                "BadgesTaskService.updateDoneTask does NOT early-return out of loop");
+
+        Player bp = newOfflinePlayer(14001L);
+        bp.dataBadges = new ArrayList<>();
+        bp.dataTaskBadges = new ArrayList<>();
+        bp.dataBadges.add(new BadgesData(201, System.currentTimeMillis() + 86_400_000L, true));
+        BadgesTask t1 = new BadgesTask();
+        t1.id = 1;
+        t1.count = 10;
+        t1.countMax = 10;
+        t1.idBadgesReward = 201; // already owned -> must skip via continue
+        BadgesTask t2 = new BadgesTask();
+        t2.id = 2;
+        t2.count = 5;
+        t2.countMax = 5;
+        t2.idBadgesReward = 202; // NOT owned -> must still be granted!
+        bp.dataTaskBadges.add(t1);
+        bp.dataTaskBadges.add(t2);
+        BadgesTaskService.updateDoneTask(bp);
+        boolean got202 = false;
+        for (BadgesData bd : bp.dataBadges) {
+            if (bd.idBadGes == 202) {
+                got202 = true;
+                break;
+            }
+        }
+        assertTrue(got202, "BadgesTaskService.updateDoneTask grants badge 202 even when 201 is already owned");
+        assertEq(10, t1.count, "already-owned BadgesTask t1 skipped cleanly");
+        assertEq(0, t2.count, "newly-granted BadgesTask t2 reset to 0");
+
+        // OngGohan: must NOT set session.actived = true before DB update succeeds
+        String ogSrc = Files.readString(Path.of("src", "npc_list", "OngGohan.java"), StandardCharsets.UTF_8);
+        String ogCase2 = sliceBetween(ogSrc, "case 2:", "private boolean activateMembership(",
+                "OngGohan.case2");
+        int dbCallIdx = ogCase2.indexOf("if (activateMembership(player, session, cost))");
+        int activedIdx = ogCase2.indexOf("session.actived = true;");
+        assertTrue(dbCallIdx >= 0, "OngGohan calls activateMembership DB guard");
+        assertTrue(activedIdx > dbCallIdx, "OngGohan sets session.actived = true ONLY after activateMembership returns true");
+
+        // BaHatMit: handles NANG_CAP_BONG_TAI4 & NANG_CHI_SO_BONG_TAI4 in MENU_START_COMBINE
+        String bhmSrc = Files.readString(Path.of("src", "npc_list", "BaHatMit.java"), StandardCharsets.UTF_8)
+                .replace("\r\n", "\n");
+        String bhmMenuStart = sliceBetween(bhmSrc,
+                "else if (player.idMark.getIndexMenu() == ConstNpc.MENU_START_COMBINE) {\n                        switch (player.combineNew.typeCombine)",
+                "case CombineService.NANG_CAP_VAT_PHAM ->",
+                "BaHatMit.MENU_START_COMBINE");
+        assertTrue(bhmMenuStart.contains("CombineService.NANG_CAP_BONG_TAI4"),
+                "BaHatMit MENU_START_COMBINE handles NANG_CAP_BONG_TAI4");
+        assertTrue(bhmMenuStart.contains("CombineService.NANG_CHI_SO_BONG_TAI4"),
+                "BaHatMit MENU_START_COMBINE handles NANG_CHI_SO_BONG_TAI4");
     }
 }

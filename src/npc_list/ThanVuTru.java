@@ -146,8 +146,7 @@ public class ThanVuTru extends Npc {
                             Service.gI().showTopClanCDRD(player);
                         }
                         case 1 -> {
-                            // Service chưa có showMyTopClanCDRD, tạm hiển thị bảng top bang
-                            Service.gI().showTopClanCDRD(player);
+                            Service.gI().showMyTopClanCDRD(player);
                         }
                         case 2 -> {
                             if (player.clan == null) {

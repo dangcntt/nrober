@@ -19,32 +19,36 @@ public class The23rdMartialArtCongressService {
         return i;
     }
 
-    public void startChallenge(Player player) {
-        if (The23rdMartialArtCongressManager.gI().plCheck(player)) {
-            return;
+    public boolean startChallenge(Player player) {
+        if (player == null || player.location == null || The23rdMartialArtCongressManager.gI().plCheck(player)) {
+            return false;
         }
         Zone zone = getMapChallenge(129);
-        if (zone != null) {
-            ChangeMapService.gI().changeMap(player, zone, player.location.x, 360);
-            setTimeout(() -> {
-                if (player == null || player.zone == null || !player.zone.equals(zone) || The23rdMartialArtCongressManager.gI().plCheck(player)) {
-                    return;
-                }
-                The23rdMartialArtCongress mc = new The23rdMartialArtCongress();
-                mc.setZone(zone);
-                mc.setPlayer(player);
-                mc.setNpc(zone.getNpc());
-                mc.setRound(player.levelWoodChest);
-                mc.toTheNextRound();
-                The23rdMartialArtCongressManager.gI().add(mc);
-                Service.gI().sendThongBao(player, "Số thứ tự của ngươi là 1 chuẩn bị thi đấu nhé.");
-                Service.gI().releaseCooldownSkill(player);
-                player.isPKDHVT = true;
-                player.lastTimePKDHVT23 = System.currentTimeMillis();
-                mc.endChallenge = false;
-            }, 500);
-        } else {
+        if (zone == null) {
+            return false;
         }
+        ChangeMapService.gI().changeMap(player, zone, player.location.x, 360);
+        if (player.zone == null || !player.zone.equals(zone)) {
+            return false;
+        }
+        setTimeout(() -> {
+            if (player == null || player.zone == null || !player.zone.equals(zone) || The23rdMartialArtCongressManager.gI().plCheck(player)) {
+                return;
+            }
+            The23rdMartialArtCongress mc = new The23rdMartialArtCongress();
+            mc.setZone(zone);
+            mc.setPlayer(player);
+            mc.setNpc(zone.getNpc());
+            mc.setRound(player.levelWoodChest);
+            mc.toTheNextRound();
+            The23rdMartialArtCongressManager.gI().add(mc);
+            Service.gI().sendThongBao(player, "Số thứ tự của ngươi là 1 chuẩn bị thi đấu nhé.");
+            Service.gI().releaseCooldownSkill(player);
+            player.isPKDHVT = true;
+            player.lastTimePKDHVT23 = System.currentTimeMillis();
+            mc.endChallenge = false;
+        }, 500);
+        return true;
     }
 
     public static void setTimeout(Runnable runnable, int delay) {

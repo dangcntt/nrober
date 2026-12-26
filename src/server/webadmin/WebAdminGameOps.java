@@ -1200,19 +1200,68 @@ public final class WebAdminGameOps {
                     }
                     kept.add(m);
                 }
-                if (wasLeader && kept.size() > 0) {
-                    kept.get(0).getAsJsonObject().addProperty("role", 0);
+                int promotedLeaderId = -1;
+                String leaderStr = null;
+                if (wasLeader) {
+                    if (kept.size() > 0) {
+                        JsonObject newLeaderObj = kept.get(0).getAsJsonObject();
+                        newLeaderObj.addProperty("role", 0);
+                        promotedLeaderId = WebAdminCodec.getInt(newLeaderObj, "id", -1);
+                        JsonArray leaderArr = new JsonArray();
+                        leaderArr.add(WebAdminCodec.getInt(newLeaderObj, "id", 0));
+                        leaderArr.add(WebAdminCodec.getStr(newLeaderObj, "name", ""));
+                        leaderArr.add(WebAdminCodec.getInt(newLeaderObj, "head", 0));
+                        leaderArr.add(WebAdminCodec.getInt(newLeaderObj, "body", 0));
+                        leaderArr.add(WebAdminCodec.getInt(newLeaderObj, "leg", 0));
+                        leaderStr = leaderArr.toString();
+                    } else {
+                        leaderStr = "[0,0,0,0,0]";
+                    }
                 }
-                try (PreparedStatement up = con.prepareStatement("UPDATE clan SET members = ? WHERE id = ? LIMIT 1");
-                     PreparedStatement upPl = con.prepareStatement("UPDATE player SET clan_id = -1 WHERE id = ?")) {
-                    up.setString(1, encodeClanMembersRaw(kept));
-                    up.setInt(2, clanId);
-                    up.executeUpdate();
-                    upPl.setInt(1, memberId);
-                    upPl.executeUpdate();
+                if (wasLeader) {
+                    try (PreparedStatement up = con.prepareStatement("UPDATE clan SET members = ?, thongTinLeader = ? WHERE id = ? LIMIT 1");
+                         PreparedStatement upPl = con.prepareStatement("UPDATE player SET clan_id = -1 WHERE id = ?")) {
+                        up.setString(1, encodeClanMembersRaw(kept));
+                        up.setString(2, leaderStr);
+                        up.setInt(3, clanId);
+                        up.executeUpdate();
+                        upPl.setInt(1, memberId);
+                        upPl.executeUpdate();
+                    }
+                } else {
+                    try (PreparedStatement up = con.prepareStatement("UPDATE clan SET members = ? WHERE id = ? LIMIT 1");
+                         PreparedStatement upPl = con.prepareStatement("UPDATE player SET clan_id = -1 WHERE id = ?")) {
+                        up.setString(1, encodeClanMembersRaw(kept));
+                        up.setInt(2, clanId);
+                        up.executeUpdate();
+                        upPl.setInt(1, memberId);
+                        upPl.executeUpdate();
+                    }
                 }
                 if (live != null) {
                     live.members.removeIf(cm -> cm.id == memberId);
+                    if (wasLeader) {
+                        boolean leaderAssigned = false;
+                        for (ClanMember cm : live.members) {
+                            if (cm.role == Clan.LEADER && cm.id != promotedLeaderId) {
+                                cm.role = Clan.MEMBER;
+                            }
+                            if (promotedLeaderId > 0 && cm.id == promotedLeaderId) {
+                                cm.role = Clan.LEADER;
+                                leaderAssigned = true;
+                            }
+                        }
+                        if (!leaderAssigned && !live.members.isEmpty()) {
+                            live.members.get(0).role = Clan.LEADER;
+                        }
+                        ClanMember liveLeader = live.getLeader();
+                        if (liveLeader != null && liveLeader.id > 0) {
+                            Player onlLeader = Client.gI().getPlayerByID(liveLeader.id);
+                            if (onlLeader != null && onlLeader.clanMember != null) {
+                                onlLeader.clanMember.role = Clan.LEADER;
+                            }
+                        }
+                    }
                     Player onl = Client.gI().getPlayerByID(memberId);
                     if (onl != null) {
                         live.membersInGame.remove(onl);

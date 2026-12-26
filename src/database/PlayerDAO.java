@@ -1101,23 +1101,34 @@ public class PlayerDAO {
     }
 
     public static boolean MuaThanhVien(Player player, int num) {
-        if (num <= 0 || player == null || player.getSession() == null) {
+        if (num < 0 || player == null || player.getSession() == null) {
             return false;
         }
-        try (Connection con = LocalManager.getConnection();
-             PreparedStatement ps = con.prepareStatement("UPDATE account SET vnd = vnd - ?, active = ? WHERE id = ? AND vnd >= ?")) {
-            ps.setInt(1, num);
-            ps.setInt(2, player.getSession().actived ? 1 : 0);
-            ps.setInt(3, player.getSession().userId);
-            ps.setInt(4, num);
-            if (ps.executeUpdate() != 1) {
+        synchronized (player.getSession()) {
+            String sql = num == 0
+                    ? "UPDATE account SET active = 1 WHERE id = ?"
+                    : "UPDATE account SET vnd = vnd - ?, active = 1 WHERE id = ? AND vnd >= ?";
+            try (Connection con = LocalManager.getConnection();
+                 PreparedStatement ps = con.prepareStatement(sql)) {
+                if (num == 0) {
+                    ps.setInt(1, player.getSession().userId);
+                } else {
+                    ps.setInt(1, num);
+                    ps.setInt(2, player.getSession().userId);
+                    ps.setInt(3, num);
+                }
+                if (ps.executeUpdate() != 1) {
+                    return false;
+                }
+                if (num > 0) {
+                    player.getSession().vnd = Math.max(0, player.getSession().vnd - num);
+                }
+                player.getSession().actived = true;
+                return true;
+            } catch (Exception e) {
+                Logger.logException(PlayerDAO.class, e, "Lỗi update mua thành viên " + player.name);
                 return false;
             }
-            player.getSession().vnd = Math.max(0, player.getSession().vnd - num);
-            return true;
-        } catch (Exception e) {
-            Logger.logException(PlayerDAO.class, e, "Lỗi update mua thành viên " + player.name);
-            return false;
         }
     }
 

@@ -38,6 +38,8 @@ import managers.MyClanTopBanDoKhoBau;
 import managers.TopBanDoKhoBau;
 import managers.TopConDuongRanDoc;
 import managers.TopKhiGasHuyDiet;
+import org.json.simple.JSONArray;
+import org.json.simple.JSONValue;
 import map.Zone;
 import player.Player;
 import network.MySession;
@@ -409,6 +411,17 @@ public class Service {
     }
 
     public void showMyTopClanBDKB(Player player) {
+        if (player == null || player.getSession() == null) {
+            return;
+        }
+        if (player.clan == null) {
+            sendThongBao(player, "Hãy vào bang hội trước");
+            return;
+        }
+        if (player.clan.getLeader() == null || player.clan.getLeader().id <= 0) {
+            sendThongBao(player, "Không tìm thấy thông tin bang chủ");
+            return;
+        }
         MyClanTopBanDoKhoBau.getInstance().load2(player.clan.getLeader().id);
         List<Player> list = MyClanTopBanDoKhoBau.getInstance().getList();
         Message msg = new Message(-96);
@@ -418,6 +431,9 @@ public class Service {
             msg.writer().writeByte(list.size());
             for (int i = 0; i < list.size(); i++) {
                 Player pl = list.get(i);
+                if (pl == null) {
+                    continue;
+                }
                 msg.writer().writeInt(i + 1);
                 msg.writer().writeInt((int) pl.id);
                 msg.writer().writeShort(pl.getHead());
@@ -426,14 +442,202 @@ public class Service {
                 }
                 msg.writer().writeShort(pl.getBody());
                 msg.writer().writeShort(pl.getLeg());
-                msg.writer().writeUTF(pl.nameClan);
+                msg.writer().writeUTF(pl.nameClan != null ? pl.nameClan : "");
                 msg.writer().writeUTF("Lv: " + pl.levelBDKBDone + " (" + Util.convertSecondsToTime(pl.lastTimeUpdateTopBDKB) + ")");
-                msg.writer().writeUTF("Bang chủ: " + pl.name + "\n[" + Util.convertMilliseconds(pl.timeBDKBDone) + "]");
+                msg.writer().writeUTF("Bang chủ: " + (pl.name != null ? pl.name : "") + "\n[" + Util.convertMilliseconds(pl.timeBDKBDone) + "]");
             }
             player.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            msg.cleanup();
+        }
+    }
+
+    private List<Player> loadMyClanTop(String column, int idLeader, boolean isKhiGas) {
+        List<Player> list = new ArrayList<>();
+        if (idLeader <= 0) {
+            return list;
+        }
+        String sql = "SELECT id, name, head, gender, data_point, items_body, "
+                + "SUBSTRING_INDEX(SUBSTRING_INDEX(" + column + ", ',', 1), '[', -1) AS so1, "
+                + "CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(" + column + ", ',', 2), ',', -1) AS SIGNED) AS so2, "
+                + "CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(" + column + ", ',', 3), ',', -1) AS SIGNED) AS so3, "
+                + "CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(" + column + ", ',', 4), ',', -1) AS SIGNED) AS so4 "
+                + "FROM player "
+                + "WHERE CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(SUBSTRING_INDEX(" + column + ", ',', 2), ',', -1), ']', 1) AS SIGNED) > 0 "
+                + "AND id = ? "
+                + "ORDER BY so2 DESC, so1 ASC LIMIT 100";
+        try (Connection con = LocalManager.getConnection();
+                PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, idLeader);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Player pl = new Player();
+                    pl.id = rs.getInt("id");
+                    pl.name = rs.getString("name");
+                    pl.head = rs.getShort("head");
+                    pl.gender = rs.getByte("gender");
+                    pl.nameClan = rs.getString("so1");
+                    int levelDone = rs.getInt("so2");
+                    long timeDone = rs.getLong("so3");
+                    long lastUpdate = (System.currentTimeMillis() - rs.getLong("so4")) / 1000;
+                    if (isKhiGas) {
+                        pl.levelKhiGasDone = levelDone;
+                        pl.timeKhiGasDone = timeDone;
+                        pl.lastTimeUpdateTopKhiGas = lastUpdate;
+                    } else {
+                        pl.levelCDRDDone = levelDone;
+                        pl.timeCDRDDone = timeDone;
+                        pl.lastTimeUpdateTopCDRD = lastUpdate;
+                    }
+                    String dataPoint = rs.getString("data_point");
+                    if (dataPoint != null) {
+                        Object parsedPoint = JSONValue.parse(dataPoint);
+                        if (parsedPoint instanceof JSONArray dataArray && dataArray.size() > 11) {
+                            pl.nPoint.power = Long.parseLong(String.valueOf(dataArray.get(11)));
+                            dataArray.clear();
+                        }
+                    }
+                    String itemsBody = rs.getString("items_body");
+                    if (itemsBody != null) {
+                        Object parsedItems = JSONValue.parse(itemsBody);
+                        if (parsedItems instanceof JSONArray dataArray) {
+                            for (Object itemDataObj : dataArray) {
+                                pl.inventory.itemsBody.add(parseTopClanItem(itemDataObj));
+                            }
+                            dataArray.clear();
+                        }
+                    }
+                    list.add(pl);
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return list;
+    }
+
+    private Item parseTopClanItem(Object itemData) {
+        try {
+            if (itemData instanceof String str) {
+                Object parsed = JSONValue.parse(str);
+                if (!(parsed instanceof JSONArray)) {
+                    return ItemService.gI().createItemNull();
+                }
+                itemData = parsed;
+            }
+            if (!(itemData instanceof JSONArray dataItem) || dataItem.size() < 4) {
+                return ItemService.gI().createItemNull();
+            }
+            short tempId = Short.parseShort(String.valueOf(dataItem.get(0)));
+            if (tempId == -1) {
+                return ItemService.gI().createItemNull();
+            }
+            int quantity = Integer.parseInt(String.valueOf(dataItem.get(1)));
+            Item item = ItemService.gI().createNewItem(tempId, quantity);
+            if (dataItem.get(2) instanceof JSONArray optionsArray) {
+                for (Object optObj : optionsArray) {
+                    if (optObj instanceof JSONArray opt && opt.size() >= 2) {
+                        int optionId = Integer.parseInt(String.valueOf(opt.get(0)));
+                        int param = Integer.parseInt(String.valueOf(opt.get(1)));
+                        item.itemOptions.add(new ItemOption(optionId, param));
+                    }
+                }
+            }
+            item.createTime = Long.parseLong(String.valueOf(dataItem.get(3)));
+            if (ItemService.gI().isOutOfDateTime(item)) {
+                return ItemService.gI().createItemNull();
+            }
+            return item;
+        } catch (Exception e) {
+            return ItemService.gI().createItemNull();
+        }
+    }
+
+    public void showMyTopClanKhiGas(Player player) {
+        if (player == null || player.getSession() == null) {
+            return;
+        }
+        if (player.clan == null) {
+            sendThongBao(player, "Hãy vào bang hội trước");
+            return;
+        }
+        if (player.clan.getLeader() == null || player.clan.getLeader().id <= 0) {
+            sendThongBao(player, "Không tìm thấy thông tin bang chủ");
+            return;
+        }
+        List<Player> list = loadMyClanTop("thanhTichKhiGas", player.clan.getLeader().id, true);
+        Message msg = new Message(-96);
+        try {
+            msg.writer().writeByte(0);
+            msg.writer().writeUTF("Thành tích bang");
+            msg.writer().writeByte(list.size());
+            for (int i = 0; i < list.size(); i++) {
+                Player pl = list.get(i);
+                if (pl == null) {
+                    continue;
+                }
+                msg.writer().writeInt(i + 1);
+                msg.writer().writeInt((int) pl.id);
+                msg.writer().writeShort(pl.getHead());
+                if (player.getSession().version > 214) {
+                    msg.writer().writeShort(-1);
+                }
+                msg.writer().writeShort(pl.getBody());
+                msg.writer().writeShort(pl.getLeg());
+                msg.writer().writeUTF(pl.nameClan != null ? pl.nameClan : "");
+                msg.writer().writeUTF("Lv: " + pl.levelKhiGasDone + " (" + Util.convertSecondsToTime(pl.lastTimeUpdateTopKhiGas) + ")");
+                msg.writer().writeUTF("Bang chủ: " + (pl.name != null ? pl.name : "") + "\n[" + Util.convertMilliseconds(pl.timeKhiGasDone) + "]");
+            }
+            player.sendMessage(msg);
+        } catch (Exception e) {
+            e.printStackTrace();
+        } finally {
+            msg.cleanup();
+        }
+    }
+
+    public void showMyTopClanCDRD(Player player) {
+        if (player == null || player.getSession() == null) {
+            return;
+        }
+        if (player.clan == null) {
+            sendThongBao(player, "Hãy vào bang hội trước");
+            return;
+        }
+        if (player.clan.getLeader() == null || player.clan.getLeader().id <= 0) {
+            sendThongBao(player, "Không tìm thấy thông tin bang chủ");
+            return;
+        }
+        List<Player> list = loadMyClanTop("thanhTichCDRD", player.clan.getLeader().id, false);
+        Message msg = new Message(-96);
+        try {
+            msg.writer().writeByte(0);
+            msg.writer().writeUTF("Thành tích bang");
+            msg.writer().writeByte(list.size());
+            for (int i = 0; i < list.size(); i++) {
+                Player pl = list.get(i);
+                if (pl == null) {
+                    continue;
+                }
+                msg.writer().writeInt(i + 1);
+                msg.writer().writeInt((int) pl.id);
+                msg.writer().writeShort(pl.getHead());
+                if (player.getSession().version > 214) {
+                    msg.writer().writeShort(-1);
+                }
+                msg.writer().writeShort(pl.getBody());
+                msg.writer().writeShort(pl.getLeg());
+                msg.writer().writeUTF(pl.nameClan != null ? pl.nameClan : "");
+                msg.writer().writeUTF("Lv: " + pl.levelCDRDDone + " (" + Util.convertSecondsToTime(pl.lastTimeUpdateTopCDRD) + ")");
+                msg.writer().writeUTF("Bang chủ: " + (pl.name != null ? pl.name : "") + "\n[" + Util.convertMilliseconds(pl.timeCDRDDone) + "]");
+            }
+            player.sendMessage(msg);
+        } catch (Exception e) {
+            e.printStackTrace();
+        } finally {
+            msg.cleanup();
         }
     }
 

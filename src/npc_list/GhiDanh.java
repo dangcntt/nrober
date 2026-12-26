@@ -88,21 +88,27 @@ public class GhiDanh extends Npc {
                                             }
                                             if (select == 1) {
                                                 if (player.inventory.gem >= rubychallenge) {
-                                                    The23rdMartialArtCongressService.gI().startChallenge(player);
-                                                    player.inventory.gem -= (rubychallenge);
-                                                    PlayerService.gI().sendInfoHpMpMoney(player);
-                                                    player.goldChallenge *= 2;
-                                                    player.rubyChallenge += 2;
+                                                    if (The23rdMartialArtCongressService.gI().startChallenge(player)) {
+                                                        player.inventory.gem -= (rubychallenge);
+                                                        PlayerService.gI().sendInfoHpMpMoney(player);
+                                                        player.goldChallenge *= 2;
+                                                        player.rubyChallenge += 2;
+                                                    } else {
+                                                        Service.gI().sendThongBao(player, "Hiện tại không thể bắt đầu thi đấu, vui lòng thử lại sau!");
+                                                    }
                                                 } else {
                                                     Service.gI().sendThongBao(player, "Bạn không đủ ngọc, còn thiếu " + Util.numberToMoney(rubychallenge - player.inventory.gem) + " ngọc nữa");
                                                 }
                                             } else {
                                                 if (player.inventory.gold >= goldchallenge) {
-                                                    The23rdMartialArtCongressService.gI().startChallenge(player);
-                                                    player.inventory.gold -= (goldchallenge);
-                                                    PlayerService.gI().sendInfoHpMpMoney(player);
-                                                    player.goldChallenge *= 2;
-                                                    player.rubyChallenge += 2;
+                                                    if (The23rdMartialArtCongressService.gI().startChallenge(player)) {
+                                                        player.inventory.gold -= (goldchallenge);
+                                                        PlayerService.gI().sendInfoHpMpMoney(player);
+                                                        player.goldChallenge *= 2;
+                                                        player.rubyChallenge += 2;
+                                                    } else {
+                                                        Service.gI().sendThongBao(player, "Hiện tại không thể bắt đầu thi đấu, vui lòng thử lại sau!");
+                                                    }
                                                 } else {
                                                     Service.gI().sendThongBao(player, "Bạn không đủ vàng, còn thiếu " + Util.numberToMoney(goldchallenge - player.inventory.gold) + " vàng nữa");
                                                 }
@@ -130,21 +136,27 @@ public class GhiDanh extends Npc {
                                             }
                                             if (select == 1) {
                                                 if (player.inventory.gem >= rubychallenge) {
-                                                    The23rdMartialArtCongressService.gI().startChallenge(player);
-                                                    player.inventory.gem -= (rubychallenge);
-                                                    PlayerService.gI().sendInfoHpMpMoney(player);
-                                                    player.goldChallenge *= 2;
-                                                    player.rubyChallenge += 2;
+                                                    if (The23rdMartialArtCongressService.gI().startChallenge(player)) {
+                                                        player.inventory.gem -= (rubychallenge);
+                                                        PlayerService.gI().sendInfoHpMpMoney(player);
+                                                        player.goldChallenge *= 2;
+                                                        player.rubyChallenge += 2;
+                                                    } else {
+                                                        Service.gI().sendThongBao(player, "Hiện tại không thể bắt đầu thi đấu, vui lòng thử lại sau!");
+                                                    }
                                                 } else {
                                                     Service.gI().sendThongBao(player, "Bạn không đủ ngọc, còn thiếu " + Util.numberToMoney(rubychallenge - player.inventory.gem) + " ngọc nữa");
                                                 }
                                             } else {
                                                 if (player.inventory.gold >= goldchallenge) {
-                                                    The23rdMartialArtCongressService.gI().startChallenge(player);
-                                                    player.inventory.gold -= (goldchallenge);
-                                                    PlayerService.gI().sendInfoHpMpMoney(player);
-                                                    player.goldChallenge *= 2;
-                                                    player.rubyChallenge += 2;
+                                                    if (The23rdMartialArtCongressService.gI().startChallenge(player)) {
+                                                        player.inventory.gold -= (goldchallenge);
+                                                        PlayerService.gI().sendInfoHpMpMoney(player);
+                                                        player.goldChallenge *= 2;
+                                                        player.rubyChallenge += 2;
+                                                    } else {
+                                                        Service.gI().sendThongBao(player, "Hiện tại không thể bắt đầu thi đấu, vui lòng thử lại sau!");
+                                                    }
                                                 } else {
                                                     Service.gI().sendThongBao(player, "Bạn không đủ vàng, còn thiếu " + Util.numberToMoney(goldchallenge - player.inventory.gold) + " vàng nữa");
                                                 }

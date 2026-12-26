@@ -55,8 +55,7 @@ public class MrPoPo extends Npc {
                         case 1 ->
                             Service.gI().showTopClanKhiGas(player);
                         case 2 ->
-                            // Service chưa có showMyTopClanKhiGas, tạm hiển thị bảng top bang
-                            Service.gI().showTopClanKhiGas(player);
+                            Service.gI().showMyTopClanKhiGas(player);
                         case 3 -> {
                             Clan clan = player.clan;
                             if (clan != null) {
