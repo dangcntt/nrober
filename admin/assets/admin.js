@@ -8,6 +8,7 @@
     bots: 'Bot Ảo Live',
     ops: 'Vận Hành Server, Tỉ Giá & Bài Viết',
     ddos: 'Chống DDoS & IP Shield',
+    bi: 'BI & Telemetry',
     events: 'Sự Kiện & Danh Hiệu',
     push: 'Push Đồ Live',
     players: 'Nhân Vật & Túi Đồ',
@@ -794,10 +795,14 @@
     });
     document.getElementById('evTab-server-events').classList.toggle('is-active', tabName === 'server-events');
     document.getElementById('evTab-badges').classList.toggle('is-active', tabName === 'badges');
+    var auraTab = document.getElementById('evTab-aura-live');
+    if (auraTab) auraTab.classList.toggle('is-active', tabName === 'aura-live');
     var listTab = document.getElementById('evTabList');
     if (listTab) listTab.classList.toggle('is-active', tabName === 'list');
     if (tabName === 'badges') loadBadges();
-    else if (tabName === 'list') {
+    else if (tabName === 'aura-live') {
+      // Tab Hào Quang Live không cần tải lại danh sách
+    } else if (tabName === 'list') {
       if (typeof viewLoaders['events:list'] === 'function') viewLoaders['events:list']();
     } else loadEvents();
   }
@@ -2398,6 +2403,84 @@
       }
     });
   }
+
+  // 1C-B. HÀO QUANG LIVE (3-layer Aura Live Control)
+  (function initAuraLiveControls() {
+    var presetSel = document.getElementById('auraPresetSelect');
+    var ringSel = document.getElementById('auraRingSelect');
+    var backSel = document.getElementById('auraBackSelect');
+    var frontSel = document.getElementById('auraFrontSelect');
+    var targetInp = document.getElementById('auraPlayerTarget');
+    var statusEl = document.getElementById('auraLiveStatus');
+    if (!presetSel || !targetInp) return;
+
+    function setAuraStatus(msg, kind) {
+      if (!statusEl) return;
+      statusEl.style.display = 'block';
+      statusEl.className = 'save-status-banner ' + (kind === 'ok' ? 'is-ok' : (kind === 'warn' ? 'is-warn' : 'is-err'));
+      statusEl.textContent = msg;
+    }
+
+    presetSel.addEventListener('change', function () {
+      var id = Number(presetSel.value || 285);
+      if (id >= 285 && id <= 294) {
+        if (backSel) backSel.value = String(id);
+        if (frontSel) frontSel.value = String(id + 10);
+        if (ringSel) ringSel.value = String(id + 20);
+      }
+    });
+
+    async function sendAuraAction(mode, btn) {
+      var rawTarget = targetInp.value.trim();
+      if (!rawTarget) {
+        toast('Vui lòng nhập ID hoặc tên nhân vật đang Online.', 'err');
+        setAuraStatus('Thiếu ID hoặc tên nhân vật.', 'err');
+        return;
+      }
+      var payload = { mode: mode };
+      if (/^\d+$/.test(rawTarget)) {
+        payload.player_id = Number(rawTarget);
+      } else {
+        payload.player_name = rawTarget;
+      }
+
+      if (mode === 'full') {
+        payload.aura_id = Number(presetSel.value || 285);
+      } else if (mode === 'mix') {
+        payload.ring_id = Number(ringSel ? ringSel.value : 0);
+        payload.aura_id = Number(backSel ? backSel.value : 0);
+        payload.front_id = Number(frontSel ? frontSel.value : 0);
+        if (!payload.ring_id && !payload.aura_id && !payload.front_id) {
+          toast('Chọn ít nhất 1 lớp (Vòng / Lửa / Tia Sét) để phối lớp.', 'err');
+          setAuraStatus('Chưa chọn lớp nào để phối.', 'err');
+          return;
+        }
+      }
+
+      if (btn) btn.disabled = true;
+      setAuraStatus('Đang gửi lệnh Hào Quang (' + mode + ')...', 'warn');
+      try {
+        var res = await apiPost('aura_action', payload);
+        var msg = res.message || (res.ok ? 'Đã áp dụng Hào Quang Live thành công!' : 'Thao tác Hào Quang thất bại.');
+        toast(msg, res.ok ? 'ok' : 'err');
+        setAuraStatus(msg, res.ok ? 'ok' : 'err');
+      } catch (e) {
+        toast('Lỗi kết nối API aura_action.', 'err');
+        setAuraStatus('Lỗi kết nối API aura_action.', 'err');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    var btnFull = document.getElementById('btnAuraFull');
+    var btnMix = document.getElementById('btnAuraMix');
+    var btnAuto = document.getElementById('btnAuraAuto');
+    var btnOff = document.getElementById('btnAuraOff');
+    if (btnFull) btnFull.addEventListener('click', function () { sendAuraAction('full', btnFull); });
+    if (btnMix) btnMix.addEventListener('click', function () { sendAuraAction('mix', btnMix); });
+    if (btnAuto) btnAuto.addEventListener('click', function () { sendAuraAction('auto', btnAuto); });
+    if (btnOff) btnOff.addEventListener('click', function () { sendAuraAction('off', btnOff); });
+  })();
 
   // Boot
   loadOverview();

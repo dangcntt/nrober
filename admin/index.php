@@ -348,6 +348,9 @@ $adminId = (int)$currentUser['id'];
             <button type="button" id="tabBtnBadges" class="subtab-btn" data-ev-tab="badges" role="tab" aria-selected="false">
               Quản Lý Danh Hiệu
             </button>
+            <button type="button" id="tabBtnAuraLive" class="subtab-btn" data-ev-tab="aura-live" role="tab" aria-selected="false">
+              Hào Quang Live
+            </button>
             <button type="button" id="tabBtnEventList" class="subtab-btn" data-ev-tab="list" role="tab" aria-selected="false">
               Chi Tiết, Nhật Ký &amp; BXH Sự Kiện
             </button>
@@ -407,6 +410,101 @@ $adminId = (int)$currentUser['id'];
                   </thead>
                   <tbody id="badgesTableBody"><tr><td colspan="7" class="empty-row">Đang tải danh sách danh hiệu...</td></tr></tbody>
                 </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 2B: Hào Quang Live (3-layer Aura Live Control) -->
+          <div id="evTab-aura-live" class="subtab-panel">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2>Hào Quang Live (3 Lớp: Vòng #305–314 · Lửa Sau #285–294 · Tia Sét Trước #295–304)</h2>
+                </div>
+                <span class="badge badge-info">Yêu cầu Java Live Bridge</span>
+              </div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:14px;">
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label for="auraPlayerTarget">ID hoặc Tên nhân vật (Online)</label>
+                    <input id="auraPlayerTarget" class="input" placeholder="Ví dụ: 1 hoặc admin" autocomplete="off">
+                  </div>
+                  <div class="form-group">
+                    <label for="auraPresetSelect">Bộ Aura 3 Lớp Preset (#285–#294)</label>
+                    <select id="auraPresetSelect" class="select">
+                      <option value="285">#285 — Bản Năng Vô Cực</option>
+                      <option value="286">#286 — Bản Năng Hủy Diệt</option>
+                      <option value="287">#287 — Siêu Xayda Thần Long</option>
+                      <option value="288">#288 — Thần Kiếm Băng Giá</option>
+                      <option value="289">#289 — Phượng Hoàng Lửa</option>
+                      <option value="290">#290 — Lôi Thần Hắc Ám</option>
+                      <option value="291">#291 — Long Hồn Ngọc Lục Bảo</option>
+                      <option value="292">#292 — Thiên Sứ Thánh Quang</option>
+                      <option value="293">#293 — Huyết Ma Chiến Thần</option>
+                      <option value="294">#294 — Tinh Tú Vũ Trụ</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label for="auraRingSelect">Phối lớp — Vòng Trận Pháp (#305–#314)</label>
+                    <select id="auraRingSelect" class="select">
+                      <option value="0">— Tắt vòng —</option>
+                      <option value="305" selected>#305 — Vòng Bản Năng Vô Cực</option>
+                      <option value="306">#306 — Vòng Bản Năng Hủy Diệt</option>
+                      <option value="307">#307 — Vòng Siêu Xayda Thần Long</option>
+                      <option value="308">#308 — Vòng Thần Kiếm Băng Giá</option>
+                      <option value="309">#309 — Vòng Phượng Hoàng Lửa</option>
+                      <option value="310">#310 — Vòng Lôi Thần Hắc Ám</option>
+                      <option value="311">#311 — Vòng Long Hồn Ngọc Lục Bảo</option>
+                      <option value="312">#312 — Vòng Thiên Sứ Thánh Quang</option>
+                      <option value="313">#313 — Vòng Huyết Ma Chiến Thần</option>
+                      <option value="314">#314 — Vòng Tinh Tú Vũ Trụ</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="auraBackSelect">Phối lớp — Lửa Sau Lưng (#285–#294)</label>
+                    <select id="auraBackSelect" class="select">
+                      <option value="0">— Tắt lửa sau —</option>
+                      <option value="285" selected>#285 — Lửa Bản Năng Vô Cực</option>
+                      <option value="286">#286 — Lửa Bản Năng Hủy Diệt</option>
+                      <option value="287">#287 — Lửa Siêu Xayda Thần Long</option>
+                      <option value="288">#288 — Lửa Thần Kiếm Băng Giá</option>
+                      <option value="289">#289 — Lửa Phượng Hoàng Lửa</option>
+                      <option value="290">#290 — Lửa Lôi Thần Hắc Ám</option>
+                      <option value="291">#291 — Lửa Long Hồn Ngọc Lục Bảo</option>
+                      <option value="292">#292 — Lửa Thiên Sứ Thánh Quang</option>
+                      <option value="293">#293 — Lửa Huyết Ma Chiến Thần</option>
+                      <option value="294">#294 — Lửa Tinh Tú Vũ Trụ</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="auraFrontSelect">Phối lớp — Tia Sét Trước Mặt (#295–#304)</label>
+                    <select id="auraFrontSelect" class="select">
+                      <option value="0">— Tắt tia sét —</option>
+                      <option value="295" selected>#295 — Tia Sét Bản Năng Vô Cực</option>
+                      <option value="296">#296 — Tia Sét Bản Năng Hủy Diệt</option>
+                      <option value="297">#297 — Tia Sét Siêu Xayda Thần Long</option>
+                      <option value="298">#298 — Tia Sét Thần Kiếm Băng Giá</option>
+                      <option value="299">#299 — Tia Sét Phượng Hoàng Lửa</option>
+                      <option value="300">#300 — Tia Sét Lôi Thần Hắc Ám</option>
+                      <option value="301">#301 — Tia Sét Long Hồn Ngọc Lục Bảo</option>
+                      <option value="302">#302 — Tia Sét Thiên Sứ Thánh Quang</option>
+                      <option value="303">#303 — Tia Sét Huyết Ma Chiến Thần</option>
+                      <option value="304">#304 — Tia Sét Tinh Tú Vũ Trụ</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="toolbar" style="flex-wrap:wrap;gap:8px;padding-top:10px;border-top:1px solid var(--border);">
+                  <button type="button" id="btnAuraFull" class="btn btn-primary">Bật 3 Lớp</button>
+                  <button type="button" id="btnAuraMix" class="btn btn-ok">Phối Lớp</button>
+                  <button type="button" id="btnAuraAuto" class="btn">Tự Động</button>
+                  <button type="button" id="btnAuraOff" class="btn btn-danger">Tắt Aura</button>
+                </div>
+
+                <div id="auraLiveStatus" class="save-status-banner" style="display:none;"></div>
               </div>
             </div>
           </div>

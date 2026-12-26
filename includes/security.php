@@ -8,6 +8,65 @@ if (!defined('APP_INIT')) {
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
 
+function ip_in_cidr(string $ip, string $cidr): bool
+{
+    $cidr = trim($cidr);
+    if ($cidr === '' || strpos($cidr, '/') === false) {
+        return false;
+    }
+    [$subnet, $bitsRaw] = explode('/', $cidr, 2);
+    $ipBin = @inet_pton($ip);
+    $subBin = @inet_pton(trim($subnet));
+    if ($ipBin === false || $subBin === false || strlen($ipBin) !== strlen($subBin)) {
+        return false;
+    }
+    $maxBits = strlen($ipBin) * 8;
+    if (!ctype_digit(trim($bitsRaw))) {
+        return false;
+    }
+    $bits = (int)trim($bitsRaw);
+    if ($bits < 0 || $bits > $maxBits) {
+        return false;
+    }
+    $fullBytes = intdiv($bits, 8);
+    $remBits = $bits % 8;
+    if ($fullBytes > 0 && substr($ipBin, 0, $fullBytes) !== substr($subBin, 0, $fullBytes)) {
+        return false;
+    }
+    if ($remBits > 0) {
+        $mask = (0xFF << (8 - $remBits)) & 0xFF;
+        if ((ord($ipBin[$fullBytes]) & $mask) !== (ord($subBin[$fullBytes]) & $mask)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function is_trusted_proxy_ip(string $ip): bool
+{
+    $ip = trim($ip);
+    if ($ip === '' || filter_var($ip, FILTER_VALIDATE_IP) === false) {
+        return false;
+    }
+    $trustedProxies = defined('TRUSTED_PROXY_IPS') && is_array(TRUSTED_PROXY_IPS)
+        ? TRUSTED_PROXY_IPS
+        : ['127.0.0.1', '::1'];
+    foreach ($trustedProxies as $entry) {
+        $entry = trim((string)$entry);
+        if ($entry === '') {
+            continue;
+        }
+        if (strpos($entry, '/') !== false) {
+            if (ip_in_cidr($ip, $entry)) {
+                return true;
+            }
+        } elseif ($ip === $entry) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function is_https_request(): bool
 {
     if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
@@ -16,11 +75,14 @@ function is_https_request(): bool
     if (!empty($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443) {
         return true;
     }
-    if (strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https') {
-        return true;
-    }
-    if (str_contains((string)($_SERVER['HTTP_CF_VISITOR'] ?? ''), '"scheme":"https"')) {
-        return true;
+    $remote = trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
+    if (is_trusted_proxy_ip($remote)) {
+        if (strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https') {
+            return true;
+        }
+        if (str_contains((string)($_SERVER['HTTP_CF_VISITOR'] ?? ''), '"scheme":"https"')) {
+            return true;
+        }
     }
     return false;
 }
@@ -131,10 +193,7 @@ function verify_csrf(?string $token): bool
 function get_client_ip(): string
 {
     $remote = trim((string)($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'));
-    $trustedProxies = defined('TRUSTED_PROXY_IPS') && is_array(TRUSTED_PROXY_IPS)
-        ? TRUSTED_PROXY_IPS
-        : ['127.0.0.1', '::1'];
-    if (in_array($remote, $trustedProxies, true)) {
+    if (is_trusted_proxy_ip($remote)) {
         $proxyCandidates = [];
         if (!empty($_SERVER['HTTP_CF_CONNECTING_IP'])) {
             $proxyCandidates[] = trim((string)$_SERVER['HTTP_CF_CONNECTING_IP']);
@@ -145,7 +204,7 @@ function get_client_ip(): string
         if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
             $parts = array_reverse(array_map('trim', explode(',', (string)$_SERVER['HTTP_X_FORWARDED_FOR'])));
             foreach ($parts as $hop) {
-                if ($hop !== '' && !in_array($hop, $trustedProxies, true)) {
+                if ($hop !== '' && !is_trusted_proxy_ip($hop)) {
                     $proxyCandidates[] = $hop;
                     break;
                 }
@@ -209,13 +268,37 @@ function web_ddos_default_rules(): array
 
 function web_ddos_load_rules(): array
 {
-    $defaults = web_ddos_default_rules();
     $file = web_ddos_rules_file();
     if (!is_file($file)) {
-        return $defaults;
+        return web_ddos_default_rules();
     }
-    $raw = @file_get_contents($file);
-    $data = json_decode((string)$raw, true);
+    $fp = @fopen($file, 'r');
+    if (!$fp) {
+        return web_ddos_default_rules();
+    }
+    $raw = '';
+    if (@flock($fp, LOCK_SH)) {
+        $raw = (string)stream_get_contents($fp);
+        @flock($fp, LOCK_UN);
+    }
+    @fclose($fp);
+    $data = $raw !== '' ? json_decode($raw, true) : null;
+    return web_ddos_normalize_rules_array(is_array($data) ? $data : null);
+}
+
+function web_ddos_save_rules(array $rules): bool
+{
+    $file = web_ddos_rules_file();
+    $json = json_encode($rules, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+    if ($json === false) {
+        return false;
+    }
+    return @file_put_contents($file, $json, LOCK_EX) !== false;
+}
+
+function web_ddos_normalize_rules_array(?array $data): array
+{
+    $defaults = web_ddos_default_rules();
     if (!is_array($data)) {
         return $defaults;
     }
@@ -267,14 +350,31 @@ function web_ddos_load_rules(): array
     return $rules;
 }
 
-function web_ddos_save_rules(array $rules): bool
+function web_ddos_update_rules(callable $mutator): bool
 {
     $file = web_ddos_rules_file();
-    $json = json_encode($rules, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
-    if ($json === false) {
+    $fp = @fopen($file, 'c+');
+    if (!$fp) {
         return false;
     }
-    return @file_put_contents($file, $json, LOCK_EX) !== false;
+    $ok = false;
+    if (@flock($fp, LOCK_EX)) {
+        $raw = stream_get_contents($fp);
+        $decoded = ($raw !== false && $raw !== '') ? json_decode($raw, true) : null;
+        $rules = web_ddos_normalize_rules_array(is_array($decoded) ? $decoded : null);
+        $mutator($rules);
+        $json = json_encode($rules, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+        if ($json !== false) {
+            @ftruncate($fp, 0);
+            @rewind($fp);
+            $written = @fwrite($fp, $json);
+            @fflush($fp);
+            $ok = ($written !== false);
+        }
+        @flock($fp, LOCK_UN);
+    }
+    @fclose($fp);
+    return $ok;
 }
 
 function web_ddos_append_event(array &$rules, string $type, string $ip, string $detail): void
@@ -444,8 +544,7 @@ function web_ddos_guard(?string $overrideIp = null, bool $returnResultInsteadOfE
     if (isset($rules['bans'][$ip])) {
         $exp = (int)($rules['bans'][$ip]['expires'] ?? 0);
         $retry = $exp > 0 ? max(1, $exp - $now) : 3600;
-        $rules['stats']['blocked_ban'] = (int)($rules['stats']['blocked_ban'] ?? 0) + 1;
-        web_ddos_save_rules($rules);
+        // Không ghi lại toàn bộ web_ddos_rules.json mỗi lần hit đã bị ban (tránh nghẽn I/O & race condition)
         if ($returnResultInsteadOfExit) {
             return ['blocked' => true, 'reason' => 'banned', 'retry_after' => $retry];
         }
@@ -522,14 +621,18 @@ function web_ddos_guard(?string $overrideIp = null, bool $returnResultInsteadOfE
     }
 
     if ($reason !== '') {
-        $rules['stats']['blocked_429'] = (int)($rules['stats']['blocked_429'] ?? 0) + 1;
-        $rules['bans'][$ip] = [
-            'expires' => $now + $banSec,
-            'reason' => $reason,
-            'banned_at' => $now,
-        ];
-        web_ddos_append_event($rules, 'WEB_AUTO_BAN', $ip, $reason . ' -> block ' . $banSec . 's');
-        web_ddos_save_rules($rules);
+        web_ddos_update_rules(static function (array &$lockedRules) use ($ip, $now, $banSec, $reason): void {
+            if (in_array($ip, $lockedRules['whitelist'], true)) {
+                return;
+            }
+            $lockedRules['stats']['blocked_429'] = (int)($lockedRules['stats']['blocked_429'] ?? 0) + 1;
+            $lockedRules['bans'][$ip] = [
+                'expires' => $now + $banSec,
+                'reason' => $reason,
+                'banned_at' => $now,
+            ];
+            web_ddos_append_event($lockedRules, 'WEB_AUTO_BAN', $ip, $reason . ' -> block ' . $banSec . 's');
+        });
         if ($returnResultInsteadOfExit) {
             return ['blocked' => true, 'reason' => $reason, 'retry_after' => $banSec];
         }

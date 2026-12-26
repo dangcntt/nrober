@@ -1083,6 +1083,30 @@ function admin_handle_data_action(string $action, string $method, array $in, PDO
             return true;
         }
 
+        case 'map_render_data': {
+            $id = isset($in['id']) ? (int)$in['id'] : -1;
+            if ($id < 0) {
+                admin_json_response(['ok' => false, 'message' => 'ID bản đồ không hợp lệ.'], 422);
+            }
+            $payload = ['id' => $id];
+            foreach (['tile_id', 'bg_id', 'bg_type'] as $optKey) {
+                if (isset($in[$optKey]) && trim((string)$in[$optKey]) !== '') {
+                    $payload[$optKey] = (int)$in[$optKey];
+                }
+            }
+            if (!function_exists('admin_bridge_call') || !function_exists('admin_bridge_is_ok')) {
+                admin_json_response(['ok' => false, 'message' => 'Cần bật Java Live Bridge để tải ảnh Map trực quan.'], 503);
+            }
+            $br = admin_bridge_call('map_render_data', $payload, 'GET', $currentUser);
+            if (empty($br['reachable'])) {
+                admin_json_response(['ok' => false, 'message' => 'Java Live Bridge đang tắt — không thể tải ảnh Map trực quan.'], 503);
+            }
+            $resData = is_array($br['data'] ?? null) ? $br['data'] : ['ok' => false, 'message' => 'Java Bridge không phản hồi hợp lệ.'];
+            $resData['ok'] = admin_bridge_is_ok($br);
+            admin_json_response($resData, !empty($br['status']) ? (int)$br['status'] : ($resData['ok'] ? 200 : 500));
+            return true;
+        }
+
         case 'map_quick_save': {
             if ($method !== 'POST') {
                 admin_json_response(['ok' => false, 'message' => 'Chỉ hỗ trợ POST.'], 405);

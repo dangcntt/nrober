@@ -1920,7 +1920,25 @@ try {
             }
 
             if (function_exists('web_events_save_db_state')) {
-                web_events_save_db_state($pdo, $cleanEvents, $bridgeSynced ? 'live_bridge' : 'admin_panel', $bridgeUpdatedAt ?? date('Y-m-d H:i:s'));
+                // Giữ nguyên các cờ Sprint 6–9 không nằm trong admin_event_definitions() để tránh ghi đè về false
+                $dbEventsToSave = [];
+                if (function_exists('web_events_load_db_state')) {
+                    $existingDb = web_events_load_db_state($pdo);
+                    if (is_array($existingDb['events'] ?? null)) {
+                        $dbEventsToSave = $existingDb['events'];
+                    }
+                }
+                if (is_array($bridgeBefore)) {
+                    foreach ($bridgeBefore as $bk => $bv) {
+                        if (!isset($defs[$bk])) {
+                            $dbEventsToSave[$bk] = admin_parse_bool($bv, (bool)($dbEventsToSave[$bk] ?? false));
+                        }
+                    }
+                }
+                foreach ($cleanEvents as $ck => $cv) {
+                    $dbEventsToSave[$ck] = $cv;
+                }
+                web_events_save_db_state($pdo, $dbEventsToSave, $bridgeSynced ? 'live_bridge' : 'admin_panel', $bridgeUpdatedAt ?? date('Y-m-d H:i:s'));
             }
 
             $changeText = !empty($changes)
@@ -2126,6 +2144,98 @@ try {
             ]);
         }
 
+        case 'aura_action': {
+            if ($method !== 'POST') {
+                admin_json_response(['ok' => false, 'message' => 'Chỉ hỗ trợ POST.'], 405);
+            }
+            $playerId = isset($in['player_id']) && $in['player_id'] !== '' ? (int)$in['player_id'] : 0;
+            $playerName = trim((string)($in['player_name'] ?? ''));
+            if ($playerId <= 0 && $playerName === '') {
+                admin_json_response(['ok' => false, 'message' => 'Vui lòng nhập ID hoặc tên nhân vật đang Online.'], 422);
+            }
+            $mode = strtolower(trim((string)($in['mode'] ?? 'full')));
+            $allowedModes = ['full', 'single', 'mix', 'auto', 'off'];
+            if (!in_array($mode, $allowedModes, true)) {
+                admin_json_response(['ok' => false, 'message' => 'Chế độ aura không hợp lệ: ' . $mode], 422);
+            }
+
+            $payload = ['mode' => $mode];
+            if ($playerId > 0) {
+                $payload['player_id'] = $playerId;
+            }
+            if ($playerName !== '') {
+                $payload['player_name'] = $playerName;
+            }
+
+            if ($mode === 'full') {
+                $auraId = isset($in['aura_id']) ? (int)$in['aura_id'] : 0;
+                if ($auraId < 285 || $auraId > 294) {
+                    admin_json_response(['ok' => false, 'message' => 'aura_id phải nằm trong khoảng 285–294.'], 422);
+                }
+                $payload['aura_id'] = $auraId;
+            } elseif ($mode === 'single') {
+                $auraId = isset($in['aura_id']) ? (int)$in['aura_id'] : 0;
+                if ($auraId < 285 || $auraId > 314) {
+                    admin_json_response(['ok' => false, 'message' => 'aura_id ở chế độ single phải nằm trong khoảng 285–314.'], 422);
+                }
+                $layer = isset($in['layer']) ? (int)$in['layer'] : 0;
+                if ($layer < 0 || $layer > 2) {
+                    admin_json_response(['ok' => false, 'message' => 'layer phải là 0, 1 hoặc 2.'], 422);
+                }
+                $payload['aura_id'] = $auraId;
+                $payload['layer'] = $layer;
+            } elseif ($mode === 'mix') {
+                $ringId = isset($in['ring_id']) && $in['ring_id'] !== '' ? (int)$in['ring_id'] : -1;
+                $auraId = isset($in['aura_id']) && $in['aura_id'] !== '' ? (int)$in['aura_id'] : 0;
+                $frontId = isset($in['front_id']) && $in['front_id'] !== '' ? (int)$in['front_id'] : -1;
+                if ($ringId === 0) {
+                    $ringId = -1;
+                }
+                if ($frontId === 0) {
+                    $frontId = -1;
+                }
+                if ($ringId !== -1 && ($ringId < 305 || $ringId > 314)) {
+                    admin_json_response(['ok' => false, 'message' => 'ring_id (Vòng Trận Pháp) phải là 0/-1 hoặc 305–314.'], 422);
+                }
+                if ($auraId !== 0 && ($auraId < 285 || $auraId > 294)) {
+                    admin_json_response(['ok' => false, 'message' => 'aura_id (Lửa Sau Lưng) phải là 0 hoặc 285–294.'], 422);
+                }
+                if ($frontId !== -1 && ($frontId < 295 || $frontId > 304)) {
+                    admin_json_response(['ok' => false, 'message' => 'front_id (Tia Sét Trước Mặt) phải là 0/-1 hoặc 295–304.'], 422);
+                }
+                if ($ringId === -1 && $auraId === 0 && $frontId === -1) {
+                    admin_json_response(['ok' => false, 'message' => 'Chọn ít nhất 1 lớp (Vòng / Lửa / Tia Sét) để phối lớp.'], 422);
+                }
+                $payload['ring_id'] = $ringId;
+                $payload['aura_id'] = $auraId;
+                $payload['front_id'] = $frontId;
+            }
+
+            $br = admin_bridge_call('player_set_aura', $payload, 'POST', $currentUser);
+            if (!$br['reachable']) {
+                admin_json_response([
+                    'ok' => false,
+                    'message' => 'Java Live Bridge hiện đang tắt — không thể điều khiển Hào Quang Live.',
+                ], 503);
+            }
+
+            $resData = is_array($br['data']) ? $br['data'] : ['ok' => false, 'message' => 'Java Bridge không phản hồi hợp lệ.'];
+            $resData['ok'] = admin_bridge_is_ok($br);
+            $targetLabel = $playerName !== '' ? $playerName : ('#' . $playerId);
+            $resMsg = (string)($resData['message'] ?? '');
+            admin_audit_log(
+                $actor,
+                'aura',
+                "aura_action mode={$mode} target={$targetLabel}"
+                . (isset($payload['aura_id']) ? " aura={$payload['aura_id']}" : '')
+                . (isset($payload['ring_id']) ? " ring={$payload['ring_id']}" : '')
+                . (isset($payload['front_id']) ? " front={$payload['front_id']}" : '')
+                . (isset($payload['layer']) ? " layer={$payload['layer']}" : '')
+                . ($resMsg !== '' ? (' | ' . $resMsg) : '')
+            );
+            admin_json_response($resData, !empty($br['status']) ? (int)$br['status'] : ($resData['ok'] ? 200 : 500));
+        }
+
         case 'audit_logs': {
             admin_json_response(['ok' => true, 'logs' => admin_read_audit_logs(100)]);
         }
@@ -2141,5 +2251,5 @@ try {
     }
 } catch (Throwable $e) {
     error_log('[NRO ADMIN API] ' . $e->getMessage());
-    admin_json_response(['ok' => false, 'message' => 'Lỗi hệ thống: ' . $e->getMessage()], 500);
+    admin_json_response(['ok' => false, 'message' => 'Lỗi máy chủ nội bộ, vui lòng kiểm tra log.'], 500);
 }

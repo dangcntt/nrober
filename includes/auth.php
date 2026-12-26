@@ -167,6 +167,23 @@ function register_account(PDO $pdo, string $username, string $password, string $
 
 function change_account_password(PDO $pdo, int $accountId, string $oldPass, string $newPass, string $rePass): array
 {
+    $rlKey = 'acc_' . $accountId;
+    $rl = rate_limit_check('change_password', $rlKey);
+    $now = time();
+    $maxAttempts = defined('RATE_LIMIT_MAX_ATTEMPTS') ? (int)RATE_LIMIT_MAX_ATTEMPTS : 5;
+    $window = defined('RATE_LIMIT_WINDOW') ? (int)RATE_LIMIT_WINDOW : 300;
+    $sessFails = array_values(array_filter(
+        is_array($_SESSION['_pwd_change_fails'] ?? null) ? $_SESSION['_pwd_change_fails'] : [],
+        static fn($ts) => is_int($ts) && ($now - $ts) < $window
+    ));
+    $_SESSION['_pwd_change_fails'] = $sessFails;
+    if (!empty($rl['blocked']) || count($sessFails) >= $maxAttempts) {
+        $retryAfter = !empty($rl['blocked'])
+            ? (int)$rl['retry_after']
+            : max(1, $window - ($now - (int)min($sessFails)));
+        return ['ok' => false, 'error' => 'Bạn thử đổi mật khẩu sai quá nhiều lần. Vui lòng thử lại sau ' . $retryAfter . ' giây.'];
+    }
+
     if (strlen($newPass) < 6 || strlen($newPass) > 32 || str_contains($newPass, "\0")) {
         return ['ok' => false, 'error' => 'Mật khẩu mới phải từ 6 đến 32 ký tự.'];
     }
@@ -178,6 +195,8 @@ function change_account_password(PDO $pdo, int $accountId, string $oldPass, stri
     $stmt->execute([$accountId]);
     $acc = $stmt->fetch();
     if (!$acc || !verify_account_password($oldPass, (string)$acc['password'])) {
+        rate_limit_hit('change_password', $rlKey);
+        $_SESSION['_pwd_change_fails'][] = $now;
         return ['ok' => false, 'error' => 'Mật khẩu hiện tại không chính xác.'];
     }
 
@@ -188,6 +207,8 @@ function change_account_password(PDO $pdo, int $accountId, string $oldPass, stri
     $upd = $pdo->prepare('UPDATE account SET password = ?, update_time = NOW() WHERE id = ?');
     $upd->execute([$storedPass, $accountId]);
 
+    rate_limit_clear('change_password', $rlKey);
+    unset($_SESSION['_pwd_change_fails']);
     session_regenerate_id(true);
     return ['ok' => true];
 }
