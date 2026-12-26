@@ -10,6 +10,7 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -722,6 +723,219 @@ def check_hardcoded_secrets(root: Path) -> CheckResult:
     )
 
 
+def check_aura_effects_integrity(root: Path) -> CheckResult:
+    d_main = root / "data" / "effdata"
+    d_new = root / "New" / "data" / "effdata"
+    if not d_main.exists():
+        return CheckResult("aura_effects_integrity", "SKIP", "data/effdata not found", [], {})
+
+    expected_ids = list(range(285, 315))  # 30 files: back(285..294), front(295..304), ring(305..314)
+    missing: list[dict[str, Any]] = []
+    bad_size: list[dict[str, Any]] = []
+    bad_header: list[dict[str, Any]] = []
+    parity_mismatch: list[dict[str, Any]] = []
+    check_new = d_new.exists()
+    checked = 0
+
+    for eid in expected_ids:
+        fname = f"DataEffect_{eid}"
+        p_main = d_main / fname
+        if not p_main.is_file():
+            missing.append({"file": fname, "issue": "MISSING_IN_data"})
+            continue
+        raw = p_main.read_bytes()
+        checked += 1
+        if len(raw) != 215:
+            bad_size.append({"file": fname, "issue": "BAD_LENGTH", "bytes": len(raw), "expected": 215})
+        elif raw[0] != 16 or int.from_bytes(raw[81:83], "big") != 16 or raw[213:215] != b"\x00\x00":
+            bad_header.append({"file": fname, "issue": "BAD_HEADER_OR_TAIL"})
+
+        if check_new:
+            p_new = d_new / fname
+            if not p_new.is_file():
+                parity_mismatch.append({"file": fname, "issue": "MISSING_IN_New"})
+            else:
+                h_main = hashlib.sha256(raw).hexdigest()
+                h_new = hashlib.sha256(p_new.read_bytes()).hexdigest()
+                if h_main != h_new:
+                    parity_mismatch.append({"file": fname, "issue": "SHA256_MISMATCH"})
+
+    findings = missing + bad_size + bad_header + parity_mismatch
+    status = "FAIL" if findings else "PASS"
+    parity_note = (
+        f"New/ parity={'OK' if not parity_mismatch else f'{len(parity_mismatch)} mismatch(es)'}"
+        if check_new
+        else "New/ skipped (not present)"
+    )
+    return CheckResult(
+        name="aura_effects_integrity",
+        status=status,
+        summary=(
+            f"Checked {checked}/{len(expected_ids)} DataEffect_285..314: "
+            f"{len(missing)} missing, {len(bad_size)} bad size, {len(bad_header)} bad header; {parity_note}"
+        ),
+        findings=findings[:50],
+        counts={
+            "expected": len(expected_ids),
+            "checked": checked,
+            "missing": len(missing),
+            "bad_size": len(bad_size),
+            "bad_header": len(bad_header),
+            "parity_mismatch": len(parity_mismatch),
+        },
+    )
+
+
+def scan_php_delimiters(text: str) -> list[str]:
+    """Lightweight PHP tokenizer checking balanced (), {}, [] and closed strings/heredocs/comments."""
+    errors: list[str] = []
+    stack: list[tuple[str, int]] = []
+    pairs = {")": "(", "}": "{", "]": "["}
+    i = 0
+    n = len(text)
+    line = 1
+    in_php = False
+
+    def count_newlines(s: str) -> int:
+        return s.count("\n")
+
+    while i < n:
+        if not in_php:
+            idx = text.find("<?", i)
+            if idx == -1:
+                break
+            line += count_newlines(text[i:idx])
+            # Ignore <?xml declarations
+            if text[idx:idx + 5].lower() == "<?xml" and (idx + 5 >= n or text[idx + 5] in " \t\r\n?"):
+                i = idx + 5
+                continue
+            # Match <?php, <?=, or short <?
+            if text[idx:idx + 5].lower() == "<?php" and (idx + 5 >= n or text[idx + 5] in " \t\r\n("):
+                i = idx + 5
+                in_php = True
+                continue
+            if text[idx:idx + 3] == "<?=":
+                i = idx + 3
+                in_php = True
+                continue
+            i = idx + 2
+            in_php = True
+            continue
+
+        ch = text[i]
+        nxt = text[i + 1] if i + 1 < n else ""
+        if ch == "\n":
+            line += 1
+            i += 1
+            continue
+        if ch == "?" and nxt == ">":
+            in_php = False
+            i += 2
+            continue
+        # Line comment // or # (PHP 8 attributes #[...] are skipped as brackets)
+        if (ch == "/" and nxt == "/") or (ch == "#" and nxt != "["):
+            i += 2 if ch == "/" else 1
+            while i < n and text[i] != "\n":
+                if text[i] == "?" and i + 1 < n and text[i + 1] == ">":
+                    in_php = False
+                    i += 2
+                    break
+                i += 1
+            continue
+        # Block comment /* ... */
+        if ch == "/" and nxt == "*":
+            start_line = line
+            end = text.find("*/", i + 2)
+            if end == -1:
+                errors.append(f"Unclosed block comment at line {start_line}")
+                break
+            line += count_newlines(text[i:end + 2])
+            i = end + 2
+            continue
+        # Heredoc / Nowdoc <<<IDENT / <<<'IDENT' / <<<"IDENT"
+        if text[i:i + 3] == "<<<":
+            m = re.match(r"<<<[ \t]*(?:'([A-Za-z_][A-Za-z0-9_]*)'|\"([A-Za-z_][A-Za-z0-9_]*)\"|([A-Za-z_][A-Za-z0-9_]*))[ \t]*\r?\n", text[i:])
+            if m:
+                start_line = line
+                label = m.group(1) or m.group(2) or m.group(3)
+                line += 1
+                pos = i + m.end()
+                end_re = re.compile(rf"^[ \t]*{re.escape(label)}(?![A-Za-z0-9_])", re.MULTILINE)
+                em = end_re.search(text, pos)
+                if not em:
+                    errors.append(f"Unclosed heredoc/nowdoc '{label}' at line {start_line}")
+                    break
+                line += count_newlines(text[pos:em.end()])
+                i = em.end()
+                continue
+        # Single-quoted, double-quoted, or backtick string
+        if ch in ("'", '"', "`"):
+            quote = ch
+            start_line = line
+            i += 1
+            closed = False
+            while i < n:
+                c = text[i]
+                if c == "\n":
+                    line += 1
+                if c == "\\" and i + 1 < n:
+                    if text[i + 1] == "\n":
+                        line += 1
+                    i += 2
+                    continue
+                if c == quote:
+                    i += 1
+                    closed = True
+                    break
+                i += 1
+            if not closed:
+                errors.append(f"Unclosed {quote}...{quote} string starting at line {start_line}")
+                break
+            continue
+        if ch in "({[":
+            stack.append((ch, line))
+        elif ch in ")}]":
+            if not stack:
+                errors.append(f"Unmatched closing '{ch}' at line {line}")
+            else:
+                top, top_line = stack.pop()
+                if top != pairs[ch]:
+                    errors.append(
+                        f"Mismatched delimiter '{top}' (line {top_line}) closed by '{ch}' (line {line})"
+                    )
+        i += 1
+
+    for top, top_line in stack[-5:]:
+        errors.append(f"Unclosed '{top}' opened at line {top_line}")
+    return errors
+
+
+def check_php_static_brackets(root: Path) -> CheckResult:
+    web = root / "web"
+    if not web.exists():
+        return CheckResult("php_static_brackets", "SKIP", "web/ not found", [], {"scanned": 0})
+    scanned = 0
+    findings: list[dict[str, Any]] = []
+    for p in iter_files(web, {".php"}):
+        scanned += 1
+        try:
+            text = p.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            findings.append({"file": rel_str(root, p), "errors": [type(exc).__name__]})
+            continue
+        errs = scan_php_delimiters(text)
+        if errs:
+            findings.append({"file": rel_str(root, p), "errors": errs[:5]})
+    status = "FAIL" if findings else "PASS"
+    return CheckResult(
+        name="php_static_brackets",
+        status=status,
+        summary=f"Scanned {scanned} PHP files: {len(findings)} files with bracket/string errors",
+        findings=findings[:50],
+        counts={"scanned": scanned, "files_with_errors": len(findings)},
+    )
+
+
 def run_gate(root: Path, extra_sql: list[Path]) -> dict[str, Any]:
     results = [
         check_utf8_no_bom(root),
@@ -729,6 +943,8 @@ def run_gate(root: Path, extra_sql: list[Path]) -> dict[str, Any]:
         check_event_manager_shadowing(root),
         check_writebyte_option_ceiling(root, extra_sql),
         check_node_syntax(root),
+        check_php_static_brackets(root),
+        check_aura_effects_integrity(root),
         check_datagame_versions(root),
         check_ps1_and_posts_polarity(root),
         check_tile_map_parity(root),
