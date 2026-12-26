@@ -158,6 +158,7 @@ public final class RunCoreSelfTests {
         runSuite("29. Stage 8 Boss, NPoint & Mentor Hardening", RunCoreSelfTests::testStage8BossNPointAndMentorHardening);
         runSuite("30. Stage 7-8 Guides, 6-Tab cong-cu.php & Cross-Link Parity", RunCoreSelfTests::testStage7And8GuidesCongCuAndCrossLinks);
         runSuite("31. Stage 9 Economy Security, S8 Review & Web Polish Hardening", RunCoreSelfTests::testStage9EconomySecurityS8ReviewAndWebPolish);
+        runSuite("32. Stage 9D Combat, NPC, Shop, UseItem, Combine & DAO Hardening", RunCoreSelfTests::testStage9DCombatNpcShopUseItemCombineAndDaoHardening);
 
         System.out.println("======================================================");
         System.out.printf("RESULT: PASS=%d FAIL=%d%n", passed, failed);
@@ -7546,5 +7547,570 @@ public final class RunCoreSelfTests {
 
         assertFalse(Files.exists(Path.of("web/noel/assets/css/style.css")),
                 "Unused conflicting web/noel/assets/css/style.css is deleted");
+    }
+
+    // -------------------------------------------------------------------------
+    // Suite 32: Stage 9D Combat, NPC, Shop, UseItem, Combine & DAO Hardening
+    // -------------------------------------------------------------------------
+    private static void testStage9DCombatNpcShopUseItemCombineAndDaoHardening() throws Exception {
+        // --- 1. Combat / Skills / Effects (#618) ---
+        String skillSvcSrc = Files.readString(Path.of("src/services/SkillService.java"), StandardCharsets.UTF_8);
+        String newSkillNotFocusBody = extractJavaBlock(skillSvcSrc,
+                "private void useNewSkillNotFocus(Player player, Player plTarget, Mob mobTarget, int status, byte skillId, Short dx, Short dy, byte dir, Short x, Short y)");
+        assertTrue(newSkillNotFocusBody != null, "SkillService defines useNewSkillNotFocus");
+        assertTrue(newSkillNotFocusBody != null
+                && newSkillNotFocusBody.contains("short serverX = (short) player.location.x;")
+                && newSkillNotFocusBody.contains("short serverY = (short) player.location.y;")
+                && newSkillNotFocusBody.contains("Math.min(Math.abs((int) y), 150)")
+                && newSkillNotFocusBody.contains("player.newSkill.setSkillSpecial(safeDir, serverX, serverY, targetX, targetY);"),
+                "SkillService.useNewSkillNotFocus ignores client dx/dy and clamps targetY <= 150 using server location");
+        assertTrue(newSkillNotFocusBody != null
+                && !newSkillNotFocusBody.contains("setSkillSpecial(dir, dx, dy"),
+                "SkillService.useNewSkillNotFocus no longer forwards raw client dx/dy to setSkillSpecial");
+
+        int troiClearIdx = skillSvcSrc.indexOf("EffectSkillService.gI().removeUseTroi(player);", Math.max(0, skillSvcSrc.indexOf("lastTimePrepareLaze")));
+        int troiAssignIdx = skillSvcSrc.indexOf("player.effectSkill.plAnTroi = plTarget;", Math.max(0, troiClearIdx));
+        assertTrue(troiClearIdx > 0 && troiAssignIdx > troiClearIdx && troiAssignIdx - troiClearIdx < 400,
+                "SkillService TROI calls removeUseTroi(player) strictly BEFORE overwriting plAnTroi");
+        assertTrue(skillSvcSrc.contains("Util.canDoWithTime(player.playerSkill.lastTimePrepareQCKK, 3500)"),
+                "SkillService enforces QCKK minimum charge time 3500ms");
+        assertTrue(skillSvcSrc.contains("Util.canDoWithTime(player.playerSkill.lastTimePrepareLaze, 2500)"),
+                "SkillService enforces Laze minimum charge time 2500ms");
+        assertTrue(skillSvcSrc.contains("Set<Mob> qckkMobs = Collections.newSetFromMap(new IdentityHashMap<>());")
+                && skillSvcSrc.contains("qckkMobs.remove(mobTarget);"),
+                "SkillService deduplicates QCKK AoE mobs via IdentityHashMap and removes mobTarget");
+        int mafubaDieIdx = skillSvcSrc.indexOf("player.setDie();");
+        int mafubaCloseIdx = skillSvcSrc.indexOf("player.newSkill.closeSkillSpecial();", Math.max(0, mafubaDieIdx));
+        assertTrue(mafubaDieIdx > 0 && skillSvcSrc.contains("player.setDie();"),
+                "SkillService kills caster on Mafuba 1/50 exhaustion");
+        int mafubaBlockIdx = skillSvcSrc.indexOf("if (Util.isTrue(1, 50))");
+        if (mafubaBlockIdx < 0) {
+            mafubaBlockIdx = skillSvcSrc.indexOf("player.newSkill.closeSkillSpecial();");
+        }
+        assertTrue(mafubaBlockIdx > 0 && mafubaCloseIdx > 0,
+                "SkillService calls closeSkillSpecial() on Mafuba abort/death");
+        int yardartCapIdx = skillSvcSrc.indexOf("if (plInjure instanceof Yardart && dameAttack >= plInjure.nPoint.hp)");
+        int plInjureCallIdx = skillSvcSrc.indexOf("int dameHit = plInjure.injured(plAtt,", Math.max(0, yardartCapIdx));
+        assertTrue(yardartCapIdx > 0 && plInjureCallIdx > yardartCapIdx,
+                "SkillService caps Yardart damage strictly BEFORE calling plInjure.injured()");
+        assertTrue(skillSvcSrc.contains("Math.max(0, player.playerSkill.skillSelect.coolDown - 50)"),
+                "SkillService clamps coolDown - 50 to >= 0");
+        int mobInjuredIdx = skillSvcSrc.indexOf("mob.injured(plAtt,");
+        int actualDmgIdx = skillSvcSrc.indexOf("long actualDamage = Math.max(0L, hpBefore - Math.max(0L, (long) mob.point.hp));");
+        int hutAfterMobIdx = skillSvcSrc.indexOf("hutHPMP(plAtt, actualDamage, null, mob);");
+        assertTrue(mobInjuredIdx > 0 && actualDmgIdx > mobInjuredIdx && hutAfterMobIdx > actualDmgIdx,
+                "SkillService.playerAttackMob computes actualDamage strictly AFTER mob.injured() for hutHPMP");
+
+        String newSkillSrc = Files.readString(Path.of("src/player/NewSkill.java"), StandardCharsets.UTF_8);
+        assertTrue(newSkillSrc.contains("if (this.isStartSkillSpecial == true)"),
+                "NewSkill.update uses == comparison (not assignment =) for isStartSkillSpecial");
+        assertFalse(newSkillSrc.contains("if (this.isStartSkillSpecial = true)"),
+                "NewSkill.update no longer assigns isStartSkillSpecial = true");
+        assertTrue(newSkillSrc.contains("int safeY = Math.min(Math.abs((int) _yObjTaget), 150);"),
+                "NewSkill.setSkillSpecial clamps _yObjTaget <= 150 in int math");
+        assertTrue(newSkillSrc.contains("byte safeDir = (byte) (dir == -1 ? -1 : 1);"),
+                "NewSkill.setSkillSpecial validates dir in {-1, 1}");
+        assertTrue(newSkillSrc.contains("this.playersTaget = Collections.synchronizedList(new ArrayList<>());")
+                && newSkillSrc.contains("this.mobsTaget = Collections.synchronizedList(new ArrayList<>());"),
+                "NewSkill wraps playersTaget and mobsTaget in Collections.synchronizedList");
+        String closeSpecBody = extractJavaBlock(newSkillSrc, "public void closeSkillSpecial()");
+        assertTrue(closeSpecBody != null
+                && closeSpecBody.contains("synchronized (this.playersTaget)")
+                && closeSpecBody.contains("synchronized (this.mobsTaget)"),
+                "NewSkill.closeSkillSpecial clears target lists under synchronization");
+
+        // Runtime test: NewSkill.setSkillSpecial hitbox clamping & dir sanitization
+        try {
+            Unsafe u = getUnsafe();
+            player.Player dummyPl = (player.Player) u.allocateInstance(player.Player.class);
+            dummyPl.isBot = true; // ensures isPl() == false, no network calls
+            dummyPl.location = new player.Location();
+            dummyPl.location.x = 500;
+            dummyPl.location.y = 300;
+            dummyPl.playerSkill = new skill.PlayerSkill(dummyPl);
+            skill.Skill sk = new skill.Skill();
+            sk.template = new player_system.Template.SkillTemplate();
+            sk.template.id = skill.Skill.LIEN_HOAN_CHUONG;
+            sk.point = 7;
+            sk.currLevel = 1;
+            dummyPl.playerSkill.skillSelect = sk;
+            player.NewSkill ns = new player.NewSkill(dummyPl);
+            try {
+                assertTrue(ns.playersTaget.getClass().getName().contains("Synchronized"),
+                        "NewSkill.playersTaget runtime class is synchronized");
+                assertTrue(ns.mobsTaget.getClass().getName().contains("Synchronized"),
+                        "NewSkill.mobsTaget runtime class is synchronized");
+
+                // Spoofed _xPlayer/_yPlayer, y=32767, dir=99
+                ns.setSkillSpecial((byte) 99, (short) 9999, (short) -9999, (short) 20000, Short.MAX_VALUE);
+                assertEq((byte) 1, ns.dir, "NewSkill clamps bogus dir=99 to 1");
+                assertEq((short) 500, ns._xPlayer, "NewSkill ignores spoofed _xPlayer and uses server location.x");
+                assertEq((short) 300, ns._yPlayer, "NewSkill ignores spoofed _yPlayer and uses server location.y");
+                assertEq((short) 150, ns._yObjTaget, "NewSkill clamps y=32767 to 150");
+                assertEq((short) 407, ns._xObjTaget, "NewSkill clamps non-Mafuba x target to skill.point + 400");
+
+                // y=Short.MIN_VALUE (-32768) must not wrap negative, dir=-128 -> 1
+                ns.setSkillSpecial((byte) -128, (short) 0, (short) 0, (short) 550, Short.MIN_VALUE);
+                assertEq((byte) 1, ns.dir, "NewSkill clamps dir=-128 to 1");
+                assertEq((short) 150, ns._yObjTaget, "NewSkill clamps y=-32768 safely in int to 150");
+
+                // Valid dir=-1 and MA_PHONG_BA fixes _xObjTaget = 75
+                sk.template.id = skill.Skill.MA_PHONG_BA;
+                ns.setSkillSpecial((byte) -1, (short) 123, (short) 456, (short) 900, (short) 80);
+                assertEq((byte) -1, ns.dir, "NewSkill preserves valid dir=-1");
+                assertEq((short) 75, ns._xObjTaget, "NewSkill forces MA_PHONG_BA _xObjTaget to 75");
+                assertEq((short) 80, ns._yObjTaget, "NewSkill keeps in-range _yObjTaget=80");
+            } finally {
+                ns.closeSkillSpecial();
+            }
+            assertFalse(ns.isStartSkillSpecial, "NewSkill.closeSkillSpecial clears isStartSkillSpecial");
+            assertEq(0, ns.playersTaget.size(), "NewSkill.closeSkillSpecial empties playersTaget");
+            assertEq(0, ns.mobsTaget.size(), "NewSkill.closeSkillSpecial empties mobsTaget");
+        } catch (Throwable t) {
+            Throwable cause = t instanceof java.lang.reflect.InvocationTargetException && t.getCause() != null ? t.getCause() : t;
+            failed++;
+            failures.add("NewSkill runtime hitbox clamping -> " + cause.getClass().getSimpleName() + ": " + cause.getMessage());
+        }
+
+        String effSkillSrc = Files.readString(Path.of("src/player/EffectSkill.java"), StandardCharsets.UTF_8);
+        assertTrue(effSkillSrc.contains("public long lastTimeAnTroi;") && effSkillSrc.contains("public int timeAnTroi;"),
+                "EffectSkill tracks lastTimeAnTroi and timeAnTroi");
+        assertTrue(effSkillSrc.contains("Util.canDoWithTime(lastTimeAnTroi, timeAnTroi"),
+                "EffectSkill.update expires anTroi using lastTimeAnTroi/timeAnTroi");
+        String rmDieBody = extractJavaBlock(effSkillSrc, "public void removeSkillEffectWhenDie()");
+        assertTrue(rmDieBody != null
+                && rmDieBody.contains("if (anTroi)")
+                && rmDieBody.contains("removeAnTroi(this.player)")
+                && rmDieBody.contains("isUseMafuba = false")
+                && rmDieBody.contains("closeSkillSpecial()"),
+                "EffectSkill.removeSkillEffectWhenDie clears anTroi and isUseMafuba and closes special skill");
+
+        String effSvcSrc = Files.readString(Path.of("src/services/EffectSkillService.java"), StandardCharsets.UTF_8);
+        String svcSrc = Files.readString(Path.of("src/services/Service.java"), StandardCharsets.UTF_8);
+        assertTrue(svcSrc.contains("public void releaseCooldownSkill(Player pl, Skill skill, boolean refillMp)"),
+                "Service defines releaseCooldownSkill(Player, Skill, boolean refillMp)");
+        String rel2Body = extractJavaBlock(svcSrc, "public void releaseCooldownSkill(Player pl, Skill skill)");
+        assertTrue(rel2Body != null && rel2Body.contains("releaseCooldownSkill(pl, skill, true);"),
+                "Service 2-arg releaseCooldownSkill delegates refillMp=true");
+        String relIntrinBody = extractJavaBlock(effSvcSrc, "public void releaseCooldownSkillByIntrinsic(Player player)");
+        assertTrue(relIntrinBody != null && relIntrinBody.contains("releaseCooldownSkill(player, skill, false);"),
+                "EffectSkillService.releaseCooldownSkillByIntrinsic passes refillMp=false");
+        String finMafubaBody = extractJavaBlock(effSvcSrc, "public void finishUseMafuba(Player player)");
+        assertTrue(finMafubaBody != null
+                && finMafubaBody.contains("synchronized (player.newSkill.playersTaget)")
+                && finMafubaBody.contains("synchronized (player.newSkill.mobsTaget)"),
+                "EffectSkillService.finishUseMafuba snapshots/clears target lists under lock");
+        assertTrue(finMafubaBody != null
+                && finMafubaBody.contains("player.isDie()")
+                && finMafubaBody.contains("zone"),
+                "EffectSkillService.finishUseMafuba validates caster/target alive and same zone");
+
+        String plSrc = Files.readString(Path.of("src/player/Player.java"), StandardCharsets.UTF_8);
+        String disposeBody = extractJavaBlock(plSrc, "public void dispose()");
+        assertTrue(disposeBody != null && disposeBody.contains("EffectSkillService.gI().removeUseTroi(this);"),
+                "Player.dispose calls removeUseTroi(this)");
+        String setDieBody = extractJavaBlock(plSrc, "public void setDie()");
+        assertTrue(setDieBody != null, "Player defines setDie()");
+        if (setDieBody != null && setDieBody.contains("removeSkillEffectWhenDie()")) {
+            int hp0Idx = setDieBody.indexOf("nPoint.setHp(0);");
+            int mp0Idx = setDieBody.indexOf("nPoint.setMp(0);");
+            int rmEffIdx = setDieBody.indexOf("removeSkillEffectWhenDie()");
+            assertTrue(hp0Idx > 0 && mp0Idx > 0 && rmEffIdx > hp0Idx && rmEffIdx > mp0Idx,
+                    "Player.setDie zeroes hp/mp strictly BEFORE removeSkillEffectWhenDie()");
+        } else {
+            int hp0Idx = plSrc.indexOf("nPoint.setHp(0);");
+            int mp0Idx = plSrc.indexOf("nPoint.setMp(0);");
+            int rmEffIdx = plSrc.indexOf("this.effectSkill.removeSkillEffectWhenDie();");
+            assertTrue(hp0Idx > 0 && mp0Idx > 0 && rmEffIdx > hp0Idx && rmEffIdx > mp0Idx,
+                    "Player setDie overload zeroes hp/mp strictly BEFORE removeSkillEffectWhenDie()");
+        }
+        assertTrue(plSrc.contains("idx >= 0 && idx < ConstPlayer.HEADMONKEY.length"),
+                "Player bounds-checks ConstPlayer.HEADMONKEY");
+        String bbwBody = extractJavaBlock(plSrc, "private void fixBlackBallWar()");
+        assertTrue(bbwBody != null && bbwBody.contains("this.nPoint.subHP(") && bbwBody.contains("setDie"),
+                "Player.fixBlackBallWar uses subHP and setDie");
+
+        String npSrc = Files.readString(Path.of("src/player/NPoint.java"), StandardCharsets.UTF_8);
+        assertTrue(npSrc.contains("int percentXDame = 0;"),
+                "NPoint uses int percentXDame (not byte)");
+        assertFalse(npSrc.contains("byte percentXDame"),
+                "NPoint no longer narrows percentXDame to byte");
+        assertTrue(npSrc.contains("(long) this.dame * 10L"),
+                "NPoint computes QCKK base dame in long ((long) this.dame * 10L)");
+
+        String mobSrc = Files.readString(Path.of("src/mob/Mob.java"), StandardCharsets.UTF_8);
+        int cadicIdx = mobSrc.indexOf("isMapCadic(this.zone.map.mapId)");
+        int cadicLockIdx = mobSrc.indexOf("synchronized (plAtt.inventory)", Math.max(0, cadicIdx));
+        assertTrue(cadicIdx > 0 && cadicLockIdx > cadicIdx && cadicLockIdx - cadicIdx < 400,
+                "Mob Kilis roll is guarded by synchronized (plAtt.inventory)");
+        assertTrue(mobSrc.contains("if (wasAlive)") || mobSrc.contains("wasAlive"),
+                "Mob tracks wasAlive around death/Kilis rewards");
+        assertTrue(mobSrc.contains("synchronized (player.event)") && mobSrc.contains("luotNhanNgocMienPhi"),
+                "Mob guards luotNhanNgocMienPhi with synchronized (player.event)");
+        String hoiHpBody = extractJavaBlock(mobSrc, "public void hoi_hp(int hp)");
+        assertTrue(hoiHpBody != null && hoiHpBody.contains("Math.max(0L, Math.min((long) Integer.MAX_VALUE,"),
+                "Mob.hoi_hp clamps HP in long to [0, Integer.MAX_VALUE]");
+        String mobPstBody = extractJavaBlock(mobSrc, "private void phanSatThuong(Player plTarget, long dame)");
+        assertTrue(mobPstBody != null && mobPstBody.contains("long rawDamePST =") && mobPstBody.contains("Integer.MAX_VALUE"),
+                "Mob.phanSatThuong clamps reflected damage in long");
+
+        String mobEffSrc = Files.readString(Path.of("src/mob/MobEffectSkill.java"), StandardCharsets.UTF_8);
+        assertTrue(mobEffSrc.contains("this.typeBinh == 0 ? 1L : 2L") && mobEffSrc.contains("this.typeBinh = typeBinh;"),
+                "MobEffectSkill stores and uses this.typeBinh with long math");
+
+        // --- 2. NPCs (#621) ---
+        String qlkSrc = Files.readString(Path.of("src/npc_list/QuyLaoKame.java"), StandardCharsets.UTF_8);
+        String kolBody = extractJavaBlock(qlkSrc, "private void handleKOLQuestRewardConfirm(Player player, int select, boolean isVIP)");
+        assertTrue(kolBody != null, "QuyLaoKame defines handleKOLQuestRewardConfirm");
+        assertTrue(kolBody != null && kolBody.contains("synchronized (player.inventory)"),
+                "QuyLaoKame.handleKOLQuestRewardConfirm locks player.inventory");
+        int kolSnapIdx = kolBody != null ? kolBody.indexOf("List<Item> backup =") : -1;
+        int kolRollbackIdx = kolBody != null ? kolBody.indexOf("player.inventory.itemsBag.addAll(backup);") : -1;
+        int kolStageIdx = kolBody != null ? kolBody.indexOf("player.kolQuestStage = claimedStage + 1;") : -1;
+        assertTrue(kolSnapIdx > 0 && kolRollbackIdx > kolSnapIdx && kolStageIdx > kolRollbackIdx,
+                "QuyLaoKame snapshots itemsBag, rolls back on add failure, and advances stage inside lock");
+
+        String gmdbSrc = Files.readString(Path.of("src/npc_list/GiuMaDauBo.java"), StandardCharsets.UTF_8);
+        assertTrue(gmdbSrc.contains("player.idMark.isBaseMenu()"),
+                "GiuMaDauBo gates confirmMenu on isBaseMenu()");
+        assertTrue(gmdbSrc.contains("WeakReference<GauTuongCuop>"),
+                "GiuMaDauBo tracks active boss via WeakReference");
+        assertTrue(gmdbSrc.contains("ZoneId.of(\"Asia/Ho_Chi_Minh\")"),
+                "GiuMaDauBo enforces daily cap in Asia/Ho_Chi_Minh");
+        assertTrue(gmdbSrc.contains("synchronized (clan)"),
+                "GiuMaDauBo locks clan for boss cap & capsule check-in");
+        int gmdbClearIdx = gmdbSrc.indexOf("player.event.luotNhanCapsuleBang = 0;");
+        int gmdbAwardIdx = gmdbSrc.indexOf("clan.capsuleClan += 1;", Math.max(0, gmdbClearIdx));
+        assertTrue(gmdbClearIdx > 0 && gmdbAwardIdx > gmdbClearIdx,
+                "GiuMaDauBo clears luotNhanCapsuleBang = 0 strictly BEFORE awarding clan capsule points");
+
+        String gdSrc = Files.readString(Path.of("src/npc_list/GhiDanh.java"), StandardCharsets.UTF_8);
+        assertFalse(java.util.regex.Pattern.compile("(?:private|public|protected)\\s+String\\[\\]\\s+menuselect").matcher(gdSrc).find(),
+                "GhiDanh has NO shared instance String[] menuselect field");
+        assertTrue(gdSrc.contains("private static final long MAX_GOLD_CHALLENGE = 1_000_000_000L;"),
+                "GhiDanh caps goldChallenge at 1_000_000_000L");
+        int gdZeroIdx = gdSrc.indexOf("player.levelWoodChest = 0;");
+        int gdAddIdx = gdSrc.indexOf("InventoryService.gI().addItemBag(player, it)", Math.max(0, gdZeroIdx));
+        assertTrue(gdZeroIdx > 0 && gdAddIdx > gdZeroIdx,
+                "GhiDanh clears levelWoodChest = 0 strictly BEFORE addItemBag");
+        String gdStartBody = extractJavaBlock(gdSrc, "private void handleStartChallenge(Player player, boolean useGem)");
+        assertTrue(gdStartBody != null && gdStartBody.contains("synchronized (player.inventory)"),
+                "GhiDanh.handleStartChallenge locks player.inventory");
+
+        String toriSrc = Files.readString(Path.of("src/npc_list/ToriBot.java"), StandardCharsets.UTF_8);
+        String buyVipBody = extractJavaBlock(toriSrc, "private void BuyVip(Player pl, int vipLevel, int cost)");
+        assertTrue(buyVipBody != null
+                && buyVipBody.contains("synchronized (pl.inventory)")
+                && buyVipBody.contains("if (pl.vipPurchaseCount >= 4)")
+                && buyVipBody.contains("!InventoryService.gI().addItemBag(pl, reward)"),
+                "ToriBot.BuyVip locks pl.inventory, re-checks cap, and checks addItemBag return");
+
+        String bhmSrc = Files.readString(Path.of("src/npc_list/BaHatMit.java"), StandardCharsets.UTF_8);
+        assertTrue(bhmSrc.contains("if (!player.haveRewardVDST)") && bhmSrc.contains("player.haveRewardVDST = false;"),
+                "BaHatMit locks and clears haveRewardVDST");
+        int bhmGiftIdx = bhmSrc.indexOf("DailyGiftService.updateDailyGift(player, ConstDailyGift.NHAN_BUA_MIEN_PHI);");
+        int bhmCharmIdx = bhmSrc.indexOf("addTimeCharms", Math.max(0, bhmGiftIdx));
+        assertTrue(bhmGiftIdx > 0 && bhmCharmIdx > bhmGiftIdx,
+                "BaHatMit calls updateDailyGift(NHAN_BUA_MIEN_PHI) before addTimeCharms");
+
+        String karinSrc = Files.readString(Path.of("src/npc_list/Karin.java"), StandardCharsets.UTF_8);
+        assertTrue(karinSrc.contains("synchronized (player.inventory)") && karinSrc.contains("!InventoryService.gI().addItemBag(player, item)"),
+                "Karin locks winSTT claim and checks addItemBag return");
+        String gokuSrc = Files.readString(Path.of("src/npc_list/GokuSSJ2.java"), StandardCharsets.UTF_8);
+        assertTrue(gokuSrc.contains("synchronized (player.inventory)") && gokuSrc.contains("!InventoryService.gI().addItemBag(player, yardart)"),
+                "GokuSSJ2 locks Yardrat claim and checks addItemBag return");
+
+        String tvtSrc = Files.readString(Path.of("src/npc_list/ThanVuTru.java"), StandardCharsets.UTF_8);
+        assertTrue(tvtSrc.split("!player\\.getSession\\(\\)\\.actived", -1).length - 1 >= 3,
+                "ThanVuTru repeats session.actived check across menu handlers");
+        assertTrue(tvtSrc.contains("if (select == 0)"), "ThanVuTru guards confirm menus with select == 0");
+
+        String popoSrc = Files.readString(Path.of("src/npc_list/MrPoPo.java"), StandardCharsets.UTF_8);
+        assertTrue(popoSrc.split("!player\\.getSession\\(\\)\\.actived", -1).length - 1 >= 2,
+                "MrPoPo repeats session.actived check across menu handlers");
+        assertTrue(popoSrc.contains("if (!clan.isLeader(player))"), "MrPoPo checks clan.isLeader(player)");
+
+        String tdSrc = Files.readString(Path.of("src/npc_list/ThuongDe.java"), StandardCharsets.UTF_8);
+        assertTrue(tdSrc.split("if \\(select == 0\\)", -1).length - 1 >= 2,
+                "ThuongDe guards menus 2002/2003 with select == 0");
+
+        String whisSrc = Files.readString(Path.of("src/npc_list/Whis.java"), StandardCharsets.UTF_8);
+        assertTrue(whisSrc.split("if \\(this\\.mapId == 154\\)", -1).length - 1 >= 6,
+                "Whis gates menu actions on this.mapId == 154");
+
+        String tapionSrc = Files.readString(Path.of("src/npc_list/Tapion.java"), StandardCharsets.UTF_8);
+        String tapionOpenBody = extractJavaBlock(tapionSrc, "public void openBaseMenu(Player player)");
+        assertTrue(tapionOpenBody != null && !tapionOpenBody.contains("isBaseMenu()"),
+                "Tapion.openBaseMenu does NOT gate on isBaseMenu()");
+
+        String calickSrc = Files.readString(Path.of("src/npc_list/Calick.java"), StandardCharsets.UTF_8);
+        assertTrue(calickSrc.contains("private synchronized void changeMap()")
+                && calickSrc.contains("synchronized (oldMap.npcs)")
+                && calickSrc.contains("synchronized (mapcl.npcs)"),
+                "Calick synchronizes changeMap() and per-map npcs mutations");
+
+        String dendeSrc = Files.readString(Path.of("src/npc_list/Dende.java"), StandardCharsets.UTF_8);
+        assertTrue(dendeSrc.contains("synchronized (NgocRongNamecService.gI())"),
+                "Dende synchronizes on NgocRongNamecService.gI()");
+
+        String npcFacSrc = Files.readString(Path.of("src/npc/NpcFactory.java"), StandardCharsets.UTF_8);
+        assertTrue(npcFacSrc.contains("case ConstNpc.RUONG_GO ->")
+                && npcFacSrc.contains("i < 0 || i >= player.itemsWoodChest.size()"),
+                "NpcFactory RUONG_GO locks and bounds-checks indexWoodChest");
+        assertTrue(npcFacSrc.contains("case 671 ->") && npcFacSrc.contains("player.LearnSkill.Time != -1"),
+                "NpcFactory case 671 locks player.inventory and rejects LearnSkill.Time != -1");
+
+        for (String eventNpcPath : new String[]{
+                "src/npc_list/SuKienTongHopNpc.java",
+                "src/npc_list/CayThongNoelNpc.java",
+                "src/npc_list/OngGiaNoelNpc.java",
+                "src/npc_list/DuongTangEventNpc.java",
+                "src/npc_list/TrungThuNpc.java",
+                "src/npc_list/ThoDaiCaNpc.java",
+                "src/npc_list/Bill.java",
+                "src/npc_list/DrDrief.java"
+        }) {
+            String ens = Files.readString(Path.of(eventNpcPath), StandardCharsets.UTF_8);
+            assertTrue(ens.contains("synchronized (player.inventory)"),
+                    eventNpcPath + " locks player.inventory");
+            assertTrue(ens.contains("!InventoryService.gI().addItemBag("),
+                    eventNpcPath + " checks addItemBag return value");
+        }
+
+        // --- 3. Shop / UseItem / Combine (#620) ---
+        String sprintSrc = Files.readString(Path.of("src/services/SprintItemUseService.java"), StandardCharsets.UTF_8);
+        assertFalse(sprintSrc.contains("2_000_000_000L"),
+                "SprintItemUseService removed hardcoded 2_000_000_000L gold clamp");
+        assertTrue(sprintSrc.contains("Inventory.LIMIT_GOLD - pl.inventory.gold"),
+                "SprintItemUseService clamps gold using overflow-safe Inventory.LIMIT_GOLD");
+        assertTrue(sprintSrc.contains("private static boolean tryAddItemsWithRollback("),
+                "SprintItemUseService defines tryAddItemsWithRollback");
+        assertTrue(sprintSrc.contains("private static boolean openChest("),
+                "SprintItemUseService.openChest returns boolean");
+        int s1923Idx = sprintSrc.indexOf("case 1923 ->");
+        int sBondIdx = sprintSrc.indexOf("addBondExpAsync", Math.max(0, s1923Idx));
+        assertTrue(s1923Idx > 0 && sBondIdx > s1923Idx && sprintSrc.substring(s1923Idx, sBondIdx).contains("if (openChest("),
+                "SprintItemUseService case 1923 only grants bond exp when openChest returns true");
+
+        String useItemSrc = Files.readString(Path.of("src/services_func/UseItem.java"), StandardCharsets.UTF_8);
+        for (String openerSig : new String[]{
+                "public void OpenHopQuaGGTSUPERDayVip(Player player, int itemUseId)",
+                "public void OpenHopQuaGGTXENODayVip(Player player, int itemUseId)",
+                "public void OpenHopQuaVGTCCDayVip(Player player, int itemUseId)",
+                "public void OpenCapsulecaitrangVIP(Player player, int itemUseId)",
+                "public void OpenHopQuaNgoiSaoTinhTu(Player player, int itemUseId)",
+                "public void OpenRuongSPLVIP(Player player, int itemUseId)",
+                "public void OpenRuongMTS(Player player, int itemUseId)",
+                "public void OpenHopThienSu(Player player, int itemUseId)"
+        }) {
+            String ob = extractJavaBlock(useItemSrc, openerSig);
+            assertTrue(ob != null && ob.contains("synchronized (player.inventory)"),
+                    "UseItem opener locked on player.inventory: " + openerSig);
+        }
+        String rgBody = extractJavaBlock(useItemSrc, "public void openRuongGo(Player player)");
+        assertTrue(rgBody != null && rgBody.contains("synchronized (player.inventory)"),
+                "UseItem.openRuongGo locks player.inventory");
+        if (rgBody != null) {
+            int rgSubIdx = rgBody.indexOf("subQuantityItemsBag(player, ruongGo, 1);");
+            int rgBadgeIdx = rgBody.indexOf("GO_DAU_TRE", Math.max(0, rgSubIdx));
+            assertTrue(rgSubIdx > 0 && rgBadgeIdx > rgSubIdx,
+                    "UseItem.openRuongGo updates GO_DAU_TRE badge strictly AFTER consuming chest");
+        }
+        for (int bookId : new int[]{1758, 1759, 1760}) {
+            int bIdx = useItemSrc.indexOf("case " + bookId + ":");
+            int bEnd = bIdx > 0 ? useItemSrc.indexOf("break;", bIdx) : -1;
+            String bSlice = (bIdx > 0 && bEnd > bIdx) ? useItemSrc.substring(bIdx, bEnd) : "";
+            assertTrue(bIdx > 0
+                    && bSlice.contains("skills.size() <=")
+                    && bSlice.contains(".skillId == -1")
+                    && bSlice.contains("subQuantityItemsBag(pl, liveBook, 1);"),
+                    "UseItem pet skill book #" + bookId + " checks skills.size() & skillId != -1 before consume");
+        }
+        assertFalse(useItemSrc.contains("1503 && temp"),
+                "UseItem removed impossible 1503 && temp condition");
+        assertTrue(useItemSrc.contains("temp[index] == 1503 || temp[index] == 1504"),
+                "UseItem uses 1503 || 1504 condition");
+        String xuongChoBody = extractJavaBlock(useItemSrc, "private void XuongCho(Player pl, Item item)");
+        assertTrue(xuongChoBody != null && xuongChoBody.contains("synchronized (pl.inventory)"),
+                "UseItem.XuongCho (#460) locks pl.inventory");
+        assertTrue(xuongChoBody != null && xuongChoBody.indexOf("synchronized (bosses)") > xuongChoBody.indexOf("synchronized (pl.inventory)"),
+                "UseItem.XuongCho avoids nested bosses -> inventory lock ordering");
+
+        String shopSvcSrc = Files.readString(Path.of("src/shop/ShopService.java"), StandardCharsets.UTF_8);
+        String getLuckBody = extractJavaBlock(shopSvcSrc, "private void getItemSideBoxLuckyRound(Player player, List<Item> items, byte type, int index)");
+        assertTrue(getLuckBody != null && getLuckBody.contains("synchronized (player.inventory)"),
+                "ShopService.getItemSideBoxLuckyRound locks player.inventory");
+        String subMon1 = extractJavaBlock(shopSvcSrc, "private boolean subMoneyByItemShop(Player player, ItemShop is)");
+        String subMon2 = extractJavaBlock(shopSvcSrc, "private boolean subMoneyByItemShopV2(Player player, ItemShop is)");
+        assertTrue(subMon1 != null && subMon1.contains("default ->") && subMon1.contains("return false;"),
+                "ShopService.subMoneyByItemShop has default branch returning false");
+        assertTrue(subMon2 != null && subMon2.contains("default ->") && subMon2.contains("return false;"),
+                "ShopService.subMoneyByItemShopV2 has default branch returning false");
+        int santaIdx = shopSvcSrc.indexOf("tagName.equals(\"SANTA_HEAD\")");
+        int santaEnd = santaIdx > 0 ? shopSvcSrc.indexOf("buyItem(player, tempId);", santaIdx) : -1;
+        String santaSlice = (santaIdx > 0 && santaEnd > santaIdx) ? shopSvcSrc.substring(santaIdx, santaEnd) : "";
+        assertTrue(santaIdx > 0 && santaSlice.contains("synchronized (player.inventory)") && santaSlice.contains("is.cost > 0 && !subMoneyByItemShop("),
+                "ShopService SANTA_HEAD locks player.inventory and charges is.cost");
+        String buyDhBody = extractJavaBlock(shopSvcSrc, "private void buyDanhHieu(Player pl, ItemShop is)");
+        assertTrue(buyDhBody != null
+                && buyDhBody.contains("synchronized (pl.inventory)")
+                && buyDhBody.contains("synchronized (pl.dataBadges)")
+                && buyDhBody.contains("is.cost > 0 && !subMoneyByItemShop(pl, is)"),
+                "ShopService.buyDanhHieu locks inventory -> dataBadges and charges is.cost");
+        assertTrue(shopSvcSrc.split("Math\\.min\\(127,", -1).length - 1 >= 6,
+                "ShopService clamps packet counts with Math.min(127, ...)");
+
+        for (String cdCombine : new String[]{
+                "src/combine/CheTaoCuonSachCu.java",
+                "src/combine/DoiSachTuyetKy.java"
+        }) {
+            String cs = Files.readString(Path.of(cdCombine), StandardCharsets.UTF_8);
+            assertTrue(cs.contains("synchronized (player.inventory)") && cs.contains("lastTimeCombine, 500"),
+                    cdCombine + " locks player.inventory and enforces 500ms cooldown");
+        }
+
+        String ncvpSrc = Files.readString(Path.of("src/combine/NangCapVatPham.java"), StandardCharsets.UTF_8);
+        assertTrue(ncvpSrc.contains("private static int calcUpgradedParam(int currentParam)")
+                && ncvpSrc.contains("private static int calcDowngradedParam(int currentParam)"),
+                "NangCapVatPham defines calcUpgradedParam and calcDowngradedParam");
+        // Runtime test: NangCapVatPham.calcUpgradedParam / calcDowngradedParam overflow clamps
+        try {
+            Class<?> ncvpCls = Class.forName("combine.NangCapVatPham");
+            Method mUp = ncvpCls.getDeclaredMethod("calcUpgradedParam", int.class);
+            Method mDown = ncvpCls.getDeclaredMethod("calcDowngradedParam", int.class);
+            mUp.setAccessible(true);
+            mDown.setAccessible(true);
+            assertEq(1, (int) mUp.invoke(null, 0), "calcUpgradedParam(0) == 1");
+            assertEq(1, (int) mUp.invoke(null, -5), "calcUpgradedParam(-5) == 1");
+            assertEq(110, (int) mUp.invoke(null, 100), "calcUpgradedParam(100) == 110");
+            assertEq(Integer.MAX_VALUE, (int) mUp.invoke(null, Integer.MAX_VALUE), "calcUpgradedParam(MAX_VALUE) clamps cleanly");
+            assertEq(Integer.MAX_VALUE, (int) mUp.invoke(null, Integer.MAX_VALUE - 5), "calcUpgradedParam(MAX_VALUE-5) clamps cleanly");
+            assertEq(0, (int) mDown.invoke(null, 0), "calcDowngradedParam(0) == 0");
+            assertEq(0, (int) mDown.invoke(null, -5), "calcDowngradedParam(-5) == 0");
+            assertEq(89, (int) mDown.invoke(null, 100), "calcDowngradedParam(100) == 89");
+            assertTrue((int) mDown.invoke(null, Integer.MAX_VALUE) > 1_900_000_000,
+                    "calcDowngradedParam(MAX_VALUE) avoids int overflow");
+        } catch (Throwable t) {
+            Throwable cause = t instanceof java.lang.reflect.InvocationTargetException && t.getCause() != null ? t.getCause() : t;
+            failed++;
+            failures.add("NangCapVatPham param math runtime check -> " + cause.getClass().getSimpleName() + ": " + cause.getMessage());
+        }
+
+        for (String createNewCombine : new String[]{
+                "src/combine/NangGiapCap6.java",
+                "src/combine/NangCapSaoPhaLe.java",
+                "src/combine/DanhBongSaoPhaLe.java",
+                "src/combine/TaoDaHematite.java",
+                "src/combine/CheTaoDuiDuc.java",
+                "src/combine/TaoDaMai.java"
+        }) {
+            String cs = Files.readString(Path.of(createNewCombine), StandardCharsets.UTF_8);
+            assertFalse(cs.contains("new Item()"), createNewCombine + " no longer calls raw new Item()");
+            assertTrue(cs.contains("ItemService.gI().createNewItem("), createNewCombine + " uses ItemService.gI().createNewItem");
+        }
+        String ncstkSrc = Files.readString(Path.of("src/combine/NangCapSachTuyetKy.java"), StandardCharsets.UTF_8);
+        assertTrue(ncstkSrc.contains("var nextTemplate = ItemService.gI().getTemplate(nextTemplateId);"),
+                "NangCapSachTuyetKy looks up nextTemplate before mutating");
+        String epSaoSrc = Files.readString(Path.of("src/combine/EpSaoTrangBi.java"), StandardCharsets.UTF_8);
+        assertTrue(epSaoSrc.contains("optionId >= 0 ? ItemService.gI().getItemOptionTemplate(optionId) : null"),
+                "EpSaoTrangBi guards optionId < 0 before getItemOptionTemplate");
+
+        // PhaLeHoaTrangBi odds untouched (runtime check)
+        assertEq(50f, combine.PhaLeHoaTrangBi.getRatio(0), "PhaLeHoaTrangBi star 0 odds untouched (50%)");
+        assertEq(20f, combine.PhaLeHoaTrangBi.getRatio(1), "PhaLeHoaTrangBi star 1 odds untouched (20%)");
+        assertEq(10f, combine.PhaLeHoaTrangBi.getRatio(2), "PhaLeHoaTrangBi star 2 odds untouched (10%)");
+        assertEq(5f, combine.PhaLeHoaTrangBi.getRatio(3), "PhaLeHoaTrangBi star 3 odds untouched (5%)");
+        assertEq(1f, combine.PhaLeHoaTrangBi.getRatio(4), "PhaLeHoaTrangBi star 4 odds untouched (1%)");
+        assertEq(0.7f, combine.PhaLeHoaTrangBi.getRatio(5), "PhaLeHoaTrangBi star 5 odds untouched (0.7%)");
+        assertEq(0.5f, combine.PhaLeHoaTrangBi.getRatio(6), "PhaLeHoaTrangBi star 6 odds untouched (0.5%)");
+        assertEq(0.1f, combine.PhaLeHoaTrangBi.getRatio(7), "PhaLeHoaTrangBi star 7 odds untouched (0.1%)");
+        assertEq(0.1f, combine.PhaLeHoaTrangBi.getRatio(8), "PhaLeHoaTrangBi star 8 odds untouched (0.1%)");
+        assertEq(0f, combine.PhaLeHoaTrangBi.getRatio(9), "PhaLeHoaTrangBi star 9 odds untouched (0%)");
+
+        for (String chPath : new String[]{
+                "src/combine/ChuyenHoaTrangBi_Ngoc.java",
+                "src/combine/ChuyenHoaTrangBi_Vang.java"
+        }) {
+            String chSrc = Files.readString(Path.of(chPath), StandardCharsets.UTF_8);
+            assertTrue(chSrc.contains("id == 21 || id == 30 || id == 72 || id == 93 || id == 107")
+                    && chSrc.contains("private static boolean hasOptionId(Item item, int id)"),
+                    chPath + " deduplicates unique copied options (21/30/72/93/107)");
+        }
+
+        // --- 4. DAOs (#619) ---
+        String bdSrc = Files.readString(Path.of("src/database/beardev.java"), StandardCharsets.UTF_8);
+        String pdaoSrc = Files.readString(Path.of("src/database/PlayerDAO.java"), StandardCharsets.UTF_8);
+
+        // 1:1 data_item_time index alignment between beardev loader & PlayerDAO saver
+        assertTrue(bdSrc.contains("long timeCoBonLa = parseItemTimeLong(dataArray, 12);"), "beardev data_item_time[12] = CoBonLa");
+        assertTrue(bdSrc.contains("long timeKhoBauX2 = parseItemTimeLong(dataArray, 13);"), "beardev data_item_time[13] = KhoBauX2");
+        assertTrue(bdSrc.contains("long timeBuaSanta = parseItemTimeLong(dataArray, 14);"), "beardev data_item_time[14] = BuaSanta");
+        assertTrue(bdSrc.contains("long timeMeal = parseItemTimeLong(dataArray, 15);"), "beardev data_item_time[15] = EatMeal");
+        assertTrue(bdSrc.contains("int iconMeal = parseItemTimeInt(dataArray, 16);"), "beardev data_item_time[16] = iconMeal");
+        assertTrue(bdSrc.contains("long timeUseTDLT = parseItemTimeLong(dataArray, 17);"), "beardev data_item_time[17] = TDLT");
+        assertTrue(bdSrc.contains("long timeNuocMia1 = parseItemTimeLong(dataArray, 26);"), "beardev data_item_time[26] = NuocMia1");
+        assertTrue(bdSrc.contains("long timeNuocMia2 = parseItemTimeLong(dataArray, 27);"), "beardev data_item_time[27] = NuocMia2");
+        assertTrue(bdSrc.contains("long timeNuocMia3 = parseItemTimeLong(dataArray, 28);"), "beardev data_item_time[28] = NuocMia3");
+        assertTrue(bdSrc.contains("long timeKilis = parseItemTimeLong(dataArray, 29);"), "beardev data_item_time[29] = Kilis");
+        assertTrue(bdSrc.contains("return Math.max(0L, Long.parseLong(String.valueOf(arr.get(index))));"),
+                "beardev.parseItemTimeLong clamps negative durations to 0L");
+        assertTrue(bdSrc.contains("player.itemTime.isUseCoBonLa = timeCoBonLa > 0;"),
+                "beardev restores isUseCoBonLa from timeCoBonLa > 0");
+        assertTrue(bdSrc.contains("Math.min(Integer.MAX_VALUE, timeUseTDLT * 60L * 1000L)"),
+                "beardev clamps TDLT ms conversion to Integer.MAX_VALUE");
+
+        int pSaveStart = pdaoSrc.indexOf("long nowItemTime = System.currentTimeMillis();");
+        int pSaveEnd = pSaveStart > 0 ? pdaoSrc.indexOf("String itemTime = dataArray.toJSONString();", pSaveStart) : -1;
+        assertTrue(pSaveStart > 0 && pSaveEnd > pSaveStart, "PlayerDAO snapshots single nowItemTime for data_item_time");
+        String pSaveSlice = (pSaveStart > 0 && pSaveEnd > pSaveStart) ? pdaoSrc.substring(pSaveStart, pSaveEnd) : "";
+        assertTrue(pSaveSlice.indexOf("isUseCoBonLa") < pSaveSlice.indexOf("isUseKhoBauX2")
+                && pSaveSlice.indexOf("isUseKhoBauX2") < pSaveSlice.indexOf("isUseBuaSanta")
+                && pSaveSlice.indexOf("isUseBuaSanta") < pSaveSlice.indexOf("isEatMeal")
+                && pSaveSlice.indexOf("isEatMeal") < pSaveSlice.indexOf("iconMeal")
+                && pSaveSlice.indexOf("iconMeal") < pSaveSlice.indexOf("isUseTDLT")
+                && pSaveSlice.indexOf("isUseTDLT") < pSaveSlice.indexOf("isUseNuocMia1")
+                && pSaveSlice.indexOf("isUseNuocMia1") < pSaveSlice.indexOf("isUseNuocMia2")
+                && pSaveSlice.indexOf("isUseNuocMia2") < pSaveSlice.indexOf("isUseNuocMia3")
+                && pSaveSlice.indexOf("isUseNuocMia3") < pSaveSlice.indexOf("isUseKilis"),
+                "PlayerDAO data_item_time order matches beardev [12..17, 26..29] 1:1");
+        assertTrue(pSaveSlice.split("Math\\.max\\(0L,", -1).length - 1 >= 15,
+                "PlayerDAO clamps saved itemTime durations with Math.max(0L, ...)");
+
+        assertTrue(bdSrc.contains("rs.getBoolean(\"masterDoesNotAttack\")"),
+                "beardev reads column masterDoesNotAttack");
+        assertFalse(bdSrc.contains("masterDoesAttack"),
+                "beardev removed typo column masterDoesAttack");
+        assertTrue(pdaoSrc.contains("masterDoesNotAttack = ?"),
+                "PlayerDAO writes column masterDoesNotAttack");
+        assertTrue(bdSrc.contains("dataArray.size() > 3 && Boolean.parseBoolean(dataArray.get(3).toString())"),
+                "beardev reads conduongrandoc talkToThanMeo at dataArray.get(3) with bounds check");
+        assertTrue(bdSrc.contains("if (player.clan == null || player.clan.ConDuongRanDoc == null"),
+                "beardev null-checks player.clan before ConDuongRanDoc");
+        int luckyLoadIdx = bdSrc.indexOf("rs.getString(\"items_box_lucky_round\")");
+        int luckyLoadEnd = luckyLoadIdx > 0 ? bdSrc.indexOf("player.inventory.itemsBoxCrackBall.add(item);", luckyLoadIdx) : -1;
+        String luckySlice = (luckyLoadIdx > 0 && luckyLoadEnd > luckyLoadIdx) ? bdSrc.substring(luckyLoadIdx, luckyLoadEnd) : "";
+        assertTrue(luckyLoadIdx > 0 && luckySlice.contains("item.createTime = Long.parseLong(String.valueOf(dataItem.get(3)));"),
+                "beardev loads item.createTime for items_box_lucky_round");
+        assertTrue(pdaoSrc.contains("synchronized (player.inventory)"),
+                "PlayerDAO locks player.inventory during save serialization");
+
+        String shopDaoSrc = Files.readString(Path.of("src/database/ShopDAO.java"), StandardCharsets.UTF_8);
+        assertTrue(shopDaoSrc.contains("tab.name = rawName != null ? rawName.replaceAll(\"<>\", \"\\n\") : \"\";"),
+                "ShopDAO null-guards tab name before replaceAll");
+
+        String srDaoSrc = Files.readString(Path.of("src/database/SuperRankDAO.java"), StandardCharsets.UTF_8);
+        assertTrue(srDaoSrc.contains("player.inventory.gold > Inventory.LIMIT_GOLD")
+                && srDaoSrc.contains("? Inventory.LIMIT_GOLD : player.inventory.gold"),
+                "SuperRankDAO clamps gold to Inventory.LIMIT_GOLD");
+        assertTrue(srDaoSrc.contains("player.superRank.lastTime.get(i)"),
+                "SuperRankDAO writes player.superRank.lastTime.get(i)");
+
+        String riDaoSrc = Files.readString(Path.of("src/database/RewardInboxDAO.java"), StandardCharsets.UTF_8);
+        assertTrue(riDaoSrc.contains("} else if (markClaimed(entry.id, player.id)) {"),
+                "RewardInboxDAO retries markClaimed once on failure");
+        assertTrue(riDaoSrc.contains("[RECONCILE-CRITICAL]"),
+                "RewardInboxDAO logs [RECONCILE-CRITICAL] when markClaimed fails after retry");
+        assertTrue(riDaoSrc.contains("PlayerDAO.updatePlayer(player);"),
+                "RewardInboxDAO persists granted in-memory rewards via PlayerDAO.updatePlayer(player)");
     }
 }

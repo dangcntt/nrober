@@ -187,6 +187,7 @@ public class beardev {
         try {
             int plHp = 0;
             int plMp = 0;
+            boolean hasDataPoint = false;
             JSONArray dataArray;
 
             player = new Player();
@@ -338,6 +339,7 @@ public class beardev {
                 dataArray.get(11); //** Năng động
                 plHp = Integer.parseInt(String.valueOf(dataArray.get(12)));
                 plMp = Integer.parseInt(String.valueOf(dataArray.get(13)));
+                hasDataPoint = true;
                 dataArray.clear();
             }
 
@@ -1362,8 +1364,8 @@ public class beardev {
                 player.getSession().actived = false;
                 player.getSession().vnd = 0;
             }
-            player.nPoint.hp = plHp;
-            player.nPoint.mp = plMp;
+            player.nPoint.hp = hasDataPoint ? plHp : Math.max(1, player.nPoint.hpg);
+            player.nPoint.mp = hasDataPoint ? plMp : Math.max(0, player.nPoint.mpg);
             player.idMark.setLoadedAllDataPlayer(true);
         } catch (Exception e) {
             if (player != null) {

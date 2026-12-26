@@ -155,10 +155,10 @@ public class SkillService {
                 skillId = player.playerSkill.skillSelect.template.id;
                 if (plTarget != null && plTarget.location != null) {
                     targetX = (short) plTarget.location.x;
-                    targetY = (short) Math.min(Math.abs(plTarget.location.y - serverY), 150);
+                    targetY = (short) Math.max(60, Math.min(Math.abs(plTarget.location.y - serverY), 150));
                 } else if (mobTarget != null && mobTarget.location != null) {
                     targetX = (short) mobTarget.location.x;
-                    targetY = (short) Math.min(Math.abs(mobTarget.location.y - serverY), 150);
+                    targetY = (short) Math.max(60, Math.min(Math.abs(mobTarget.location.y - serverY), 150));
                 }
                 safeDir = (byte) (serverX > targetX ? -1 : 1);
             }

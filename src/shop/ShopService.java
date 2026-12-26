@@ -1030,7 +1030,8 @@ public class ShopService {
                 return;
             }
 
-            if (player.clan == null) {
+            clan.Clan clan = player.clan;
+            if (clan == null) {
                 Service.gI().sendThongBao(player, "Bạn không có trong bang hội!");
                 return;
             }
@@ -1038,16 +1039,20 @@ public class ShopService {
             boolean bought = false;
             boolean bagFull = false;
             Item item = ItemService.gI().createItemFromItemShop(is);
-            synchronized (player.clan) {
+            synchronized (clan) {
                 synchronized (player.inventory) {
-                    if (player.clan.capsuleClan < capsuleClanPointPrice) {
+                    if (player.clan != clan) {
+                        Service.gI().sendThongBao(player, "Bạn không có trong bang hội!");
+                        return;
+                    }
+                    if (clan.capsuleClan < capsuleClanPointPrice) {
                         Service.gI().sendThongBao(player, "Bang hội không đủ điểm Capsule Bang để mua vật phẩm này!");
                         return;
                     }
                     if (!InventoryService.gI().addItemBag(player, item)) {
                         bagFull = true;
                     } else {
-                        player.clan.capsuleClan -= capsuleClanPointPrice;
+                        clan.capsuleClan -= capsuleClanPointPrice;
                         bought = true;
                     }
                 }
@@ -1057,7 +1062,7 @@ public class ShopService {
                 return;
             }
             if (bought) {
-                player.clan.update();
+                clan.update();
             }
 
             InventoryService.gI().sendItemBags(player);

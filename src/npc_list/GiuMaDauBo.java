@@ -136,8 +136,8 @@ public class GiuMaDauBo extends Npc {
                 }
                 List<ClanMember> notifyMembers = null;
                 String failMsg = null;
-                synchronized (player.inventory) {
-                    synchronized (clan) {
+                synchronized (clan) {
+                    synchronized (player.inventory) {
                         if (player.clan != clan) {
                             failMsg = "Bạn cần gia nhập bang hội để điểm danh.";
                         } else if (player.event == null || player.event.luotNhanCapsuleBang == 0) {

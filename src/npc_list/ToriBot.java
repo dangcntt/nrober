@@ -155,8 +155,20 @@ public class ToriBot extends Npc {
             if (pl.getSession() == null) {
                 return;
             }
+            List<Item> rewards = buildVipRewards(vipLevel);
+            boolean rewardsValid = rewards != null && !rewards.isEmpty();
+            if (rewardsValid) {
+                for (Item r : rewards) {
+                    if (r == null || r.template == null) {
+                        rewardsValid = false;
+                        break;
+                    }
+                }
+            }
             if (pl.vipPurchaseCount >= 4) {
                 failMsg = "Bạn đã mua tối đa 4 lượt VIP!";
+            } else if (!rewardsValid) {
+                failMsg = "Dữ liệu quà VIP đang bảo trì, vui lòng thử lại sau!";
             } else if (InventoryService.gI().getCountEmptyBag(pl) < requiredSlots) {
                 failMsg = "Hành trang cần ít nhất " + requiredSlots + " ô trống để nhận trọn bộ quà VIP " + vipLevel + "!";
             } else if (pl.getSession().vnd < cost) {
@@ -179,12 +191,11 @@ public class ToriBot extends Npc {
                 } else {
                     pl.timevip += time;
                 }
-                List<Item> rewards = buildVipRewards(vipLevel);
                 if (vipLevel >= 1 && vipLevel <= 3 && pl.pet == null) {
                     needPet = true;
                 }
                 for (Item reward : rewards) {
-                    if (reward == null || reward.template == null || !InventoryService.gI().addItemBag(pl, reward)) {
+                    if (!InventoryService.gI().addItemBag(pl, reward)) {
                         failedItems.add(reward);
                     }
                 }
