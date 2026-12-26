@@ -481,6 +481,42 @@ function forum_is_safe_local_image(string $path): bool
     return (bool)preg_match('#^images/[a-zA-Z0-9_./-]+\.(?:png|jpg|jpeg|gif|webp)$#i', $path);
 }
 
+function forum_item_icon_map(): array
+{
+    static $map = null;
+    if ($map === null) {
+        $file = __DIR__ . '/item_icons_map.php';
+        if (is_file($file)) {
+            $loaded = require $file;
+            $map = is_array($loaded) ? $loaded : [];
+        } else {
+            $map = [];
+        }
+    }
+    return $map;
+}
+
+function forum_render_inline_icon_img(int $iconId, string $alt, string $title = ''): string
+{
+    if ($iconId <= 0) {
+        return '';
+    }
+    $src = 'images/icons_x4/' . $iconId . '.png';
+    if (!forum_is_safe_local_image($src)) {
+        return '';
+    }
+    $safeAlt = htmlspecialchars($alt, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $safeTitle = htmlspecialchars($title !== '' ? $title : $alt, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    return '<img class="fx-inline-icon" src="' . $src . '" alt="' . $safeAlt . '" title="' . $safeTitle . '" loading="lazy" decoding="async">';
+}
+
+function forum_strip_inline_icon_tokens(string $text): string
+{
+    $text = preg_replace('/\[(?:item|icon):\d+\]\s*/i', '', $text) ?? $text;
+    $text = preg_replace('/!\[[^\]]*\]\([^)]*\)\s*/', '', $text) ?? $text;
+    return $text;
+}
+
 function forum_extract_toc(string $raw): array
 {
     $lines = preg_split('/\r\n|\r|\n/', $raw) ?: [];
@@ -491,6 +527,7 @@ function forum_extract_toc(string $raw): array
         if (str_starts_with($t, '## ')) {
             $secIndex++;
             $title = trim(substr($t, 3));
+            $title = forum_strip_inline_icon_tokens($title);
             $title = str_replace(['**', '`'], '', $title);
             $title = preg_replace('/(?<!\*)\*([^*\n]+)\*(?!\*)/', '$1', $title);
             $title = trim((string)$title);
@@ -520,6 +557,7 @@ function forum_excerpt(string $raw, int $maxLen = 145): string
             continue;
         }
         $t = preg_replace('/!\[[^\]]*\]\([^)]*\)/', '', $t);
+        $t = preg_replace('/\[(?:item|icon):\d+\]\s*/i', '', (string)$t);
         $t = preg_replace('/^#{1,3}\s*/', '', $t);
         $t = preg_replace('/^>\s*(\[![A-Z]+\]\s*)?/i', '', $t);
         $t = preg_replace('/^[-*]\s+/', '', $t);
@@ -590,9 +628,61 @@ function forum_format_inline(string $escaped): string
         return $key;
     }, $escaped) ?? $escaped;
 
+    $iconSpans = [];
+    $iconPrefix = "\x00FXICON_";
+    while (str_contains($escaped, $iconPrefix) || str_contains($iconPrefix, $codePrefix)) {
+        $iconPrefix .= 'X';
+    }
+    $iconMap = forum_item_icon_map();
+
+    // Stash inline local images ![alt](images/icons_x4/...)
+    $escaped = preg_replace_callback('/!\[([^\]\n]*)\]\(([^)\s]+)\)/', static function (array $m) use (&$iconSpans, $iconPrefix): string {
+        $src = trim($m[2]);
+        if (!forum_is_safe_local_image($src)) {
+            return $m[0];
+        }
+        $alt = trim($m[1]);
+        $key = $iconPrefix . count($iconSpans) . "\x00";
+        $iconSpans[$key] = '<img class="fx-inline-icon" src="' . $src . '" alt="' . $alt . '" title="' . $alt . '" loading="lazy" decoding="async">';
+        return $key;
+    }, $escaped) ?? $escaped;
+
+    // Stash explicit [item:ID] tokens
+    $escaped = preg_replace_callback('/\[item:(\d+)\]/i', static function (array $m) use (&$iconSpans, $iconPrefix, $iconMap): string {
+        $itemId = (int)$m[1];
+        if (!isset($iconMap[$itemId])) {
+            return '';
+        }
+        $meta = $iconMap[$itemId];
+        $iconId = (int)($meta['icon'] ?? 0);
+        $name = (string)($meta['name'] ?? ('#' . $itemId));
+        $img = forum_render_inline_icon_img($iconId, $name, '#' . $itemId . ' · ' . $name);
+        if ($img === '') {
+            return '';
+        }
+        $key = $iconPrefix . count($iconSpans) . "\x00";
+        $iconSpans[$key] = $img;
+        return $key;
+    }, $escaped) ?? $escaped;
+
+    // Stash explicit [icon:ICON_ID] tokens
+    $escaped = preg_replace_callback('/\[icon:(\d+)\]/i', static function (array $m) use (&$iconSpans, $iconPrefix): string {
+        $iconId = (int)$m[1];
+        if ($iconId <= 0 || !is_file(__DIR__ . '/../images/icons_x4/' . $iconId . '.png')) {
+            return '';
+        }
+        $img = forum_render_inline_icon_img($iconId, 'icon ' . $iconId);
+        if ($img === '') {
+            return '';
+        }
+        $key = $iconPrefix . count($iconSpans) . "\x00";
+        $iconSpans[$key] = $img;
+        return $key;
+    }, $escaped) ?? $escaped;
+
     $linkSpans = [];
     $linkPrefix = "\x00FXLINK_";
-    while (str_contains($escaped, $linkPrefix) || str_contains($linkPrefix, $codePrefix)) {
+    while (str_contains($escaped, $linkPrefix) || str_contains($linkPrefix, $codePrefix) || str_contains($linkPrefix, $iconPrefix)) {
         $linkPrefix .= 'X';
     }
     $escaped = preg_replace_callback('/\[([^\]\n]+)\]\(([^)\s]+)\)/', static function (array $m) use (&$linkSpans, $linkPrefix): string {
@@ -608,8 +698,62 @@ function forum_format_inline(string $escaped): string
     }, $escaped) ?? $escaped;
 
     $escaped = forum_format_emphasis($escaped);
+
+    // Auto-attach original x4 icons for valid item #ID refs outside code/link/icon/entity spans
+    if ($iconMap !== []) {
+        $nonItemPrefixRe = '/(?:bài|post|map|bản\s+đồ|npc|boss|tầng|kênh|top|hạng|mốc|nv|nhiệm\s+vụ|'
+            . 'set|option|opt|dòng|chỉ\s+số|số|sprint|wave|suite|đợt|cấp|lv\.?|slot|ô|'
+            . 'tab|khu|zone|giai\s+đoạn|gói|phần|bước|mục|chương|tập|aura|eff|effect|'
+            . 'danh\s+hiệu|badge|kỹ\s+năng|skill|id|câu|phút|giây|giờ|ngày|tuần|tháng|'
+            . 'season|mùa|bậc|phòng|chặng|lượt|hệ|mã)\s*$/iu';
+        $out = '';
+        $cursor = 0;
+        if (preg_match_all('/(?<![A-Za-z0-9_&\/;])#(\d{1,4})(?![0-9;])/', $escaped, $matches, PREG_OFFSET_CAPTURE)) {
+            foreach ($matches[0] as $idx => $fullMatch) {
+                $token = $fullMatch[0];
+                $pos = $fullMatch[1];
+                $itemId = (int)$matches[1][$idx][0];
+                $out .= substr($escaped, $cursor, $pos - $cursor);
+                $cursor = $pos + strlen($token);
+                if (!isset($iconMap[$itemId])) {
+                    $out .= $token;
+                    continue;
+                }
+                $startByte = max(0, $pos - 64);
+                $prefixRaw = substr($escaped, $startByte, $pos - $startByte);
+                // Align to valid UTF-8 character boundary after byte slice
+                if ($startByte > 0) {
+                    $prefixRaw = ltrim($prefixRaw, "\x80..\xBF");
+                }
+                $prefixText = strip_tags($prefixRaw);
+                if (preg_match($nonItemPrefixRe, $prefixText) === 1) {
+                    $out .= $token;
+                    continue;
+                }
+                $meta = $iconMap[$itemId];
+                $iconId = (int)($meta['icon'] ?? 0);
+                $name = (string)($meta['name'] ?? ('#' . $itemId));
+                $title = '#' . $itemId . ' · ' . $name;
+                $img = forum_render_inline_icon_img($iconId, $name, $title);
+                if ($img === '') {
+                    $out .= $token;
+                    continue;
+                }
+                $safeTitle = htmlspecialchars($title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+                $key = $iconPrefix . count($iconSpans) . "\x00";
+                $iconSpans[$key] = '<span class="fx-item-ref" title="' . $safeTitle . '">' . $img . $token . '</span>';
+                $out .= $key;
+            }
+            $out .= substr($escaped, $cursor);
+            $escaped = $out;
+        }
+    }
+
     if ($linkSpans !== []) {
         $escaped = strtr($escaped, $linkSpans);
+    }
+    if ($iconSpans !== []) {
+        $escaped = strtr($escaped, $iconSpans);
     }
     if ($codeSpans !== []) {
         $escaped = strtr($escaped, $codeSpans);
