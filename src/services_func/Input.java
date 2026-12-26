@@ -577,10 +577,20 @@ public class Input {
                         Service.gI().sendThongBao(player, "Dữ liệu số không hợp lệ!");
                     }
                 }
-                case CHANGE_PASSWORD ->
+                case CHANGE_PASSWORD -> {
+                    if (text.length < 3 || text[0] == null || text[1] == null || text[2] == null) {
+                        Service.gI().sendThongBao(player, "Dữ liệu nhập không hợp lệ!");
+                        break;
+                    }
                     Service.gI().changePassword(player, text[0], text[1], text[2]);
-                case GIFT_CODE ->
+                }
+                case GIFT_CODE -> {
+                    if (text.length < 1 || text[0] == null) {
+                        Service.gI().sendThongBao(player, "Dữ liệu nhập không hợp lệ!");
+                        break;
+                    }
                     GiftCodeService.gI().giftCode(player, text[0]);
+                }
                 case FIND_PLAYER -> {
                     if (!player.isAdmin()) {
                         Service.gI().sendThongBao(player, "Không có quyền thực hiện!");
@@ -599,6 +609,10 @@ public class Input {
                     }
                 }
                 case FIND_PLAYER_NAME -> {
+                    if (text.length < 1 || text[0] == null) {
+                        Service.gI().sendThongBao(player, "Dữ liệu nhập không hợp lệ!");
+                        break;
+                    }
                     Player target = Client.gI().getPlayer(text[0]);
                     if (target != null) {
                         player.menuPlayer = target;
@@ -965,6 +979,10 @@ public class Input {
                             "Bạn được " + player.name + " tặng " + numruby + " hồng ngọc");
                 }
                 case BANGHOI -> {
+                    if (text.length < 1 || text[0] == null) {
+                        Service.gI().sendThongBao(player, "Dữ liệu nhập không hợp lệ!");
+                        break;
+                    }
                     Clan clan = player.clan;
                     if (clan != null) {
                         ClanMember cm = clan.getClanMember((int) player.id);
