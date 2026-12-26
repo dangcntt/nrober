@@ -83,6 +83,9 @@ public abstract class Yardart extends Boss {
 
     @Override
     public void reward(Player plKill) {
+        if (plKill == null || plKill.location == null || this.zone == null) {
+            return;
+        }
         if (Util.isTrue(1, rewardRatio)) {
             ItemMap it = new ItemMap(zone, 590, 1, plKill.location.x + (Util.nextInt(-10, 10)), plKill.location.y, plKill.id);
             it.options.clear();
@@ -245,6 +248,7 @@ public abstract class Yardart extends Boss {
             if (!piercing && damage > this.nPoint.hpMax / 100) {
                 damage = this.nPoint.hpMax / 100;
             }
+            damage = Math.max(0L, Math.min(damage, Integer.MAX_VALUE));
             if (this.nPoint.hp > damage) {
                 this.nPoint.subHP(damage);
             } else {

@@ -118,6 +118,7 @@ public class Client implements Runnable {
                 services.CodexService.gI().evictPlayerCache(player.id);
                 services.AscensionService.gI().evictCache(player.id);
                 services.PetEvolutionService.gI().evictCache(player.id);
+                services.NewbieMentorService.onPlayerLogout(player.id);
                 if (session != null) {
                     services.ComebackBoostService.gI().evictCache(session.userId);
                 }

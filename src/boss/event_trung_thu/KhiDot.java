@@ -19,36 +19,41 @@ public class KhiDot extends Boss {
 
     @Override
     public void reward(Player plKill) {
+        if (plKill == null || this.zone == null) {
+            return;
+        }
         ItemMap it = new ItemMap(this.zone, 1045, 1, this.location.x, this.zone.map.yPhysicInTop(this.location.x,
                 this.location.y - 24), plKill.id);
         Service.gI().dropItemMap(this.zone, it);
-        if (plKill != null) {
-            plKill.point_sukien += 2;
-            server.Manager.isTopSukienChanged = true;
-            Service.gI().sendThongBao(plKill, "Hạ Khỉ Đột! +2 điểm Đua Top Trung Thu!");
-        }
+        plKill.point_sukien += 2;
+        server.Manager.isTopSukienChanged = true;
+        Service.gI().sendThongBao(plKill, "Hạ Khỉ Đột! +2 điểm Đua Top Trung Thu!");
     }
 
     @Override
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
         if (!this.isDie()) {
-            if (!piercing && Util.isTrue(this.nPoint.tlNeDon, 1000)) {
+            if (rollDodgeWithThd(plAtt, piercing, this.nPoint.tlNeDon, 1000)) {
                 this.chat("Xí hụt");
                 return 0;
             }
-            damage = this.nPoint.subDameInjureWithDeff(damage / 7);
+            if (isNrnmCapped(plAtt)) {
+                return 1;
+            }
+            long scaled = Math.max(0L, damage) / 7L;
+            damage = this.nPoint.subDameInjureWithDeff(Math.min(scaled, (long) Integer.MAX_VALUE + Math.max(0L, (long) this.nPoint.def)));
             if (!piercing && effectSkill.isShielding) {
                 if (damage > nPoint.hpMax) {
                     EffectSkillService.gI().breakShield(this);
                 }
                 damage = damage / 1;
             }
-            this.nPoint.subHP(damage);
+            int finalDamage = applyDamageAndLeaderboard(plAtt, damage, -1L);
             if (isDie()) {
                 this.setDie(plAtt);
                 die(plAtt);
             }
-            return (int) damage;
+            return finalDamage;
         } else {
             return 0;
         }

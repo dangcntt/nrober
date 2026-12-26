@@ -179,42 +179,48 @@ public class LanCon extends Boss {
     }
 
     @Override
-public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
-    if (!this.isDie()) {
-        if (!piercing && Util.isTrue(100, 1000)) {
-            this.chat("Xí hụt");
-            return 0;
-        }
-        damage = this.nPoint.subDameInjureWithDeff(damage);
-        if (!piercing && effectSkill.isShielding) {
-            if (damage > nPoint.hpMax) {
-                EffectSkillService.gI().breakShield(this);
+    public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
+        if (!this.isDie()) {
+            if (rollDodgeWithThd(plAtt, piercing, 100, 1000)) {
+                this.chat("Xí hụt");
+                return 0;
             }
-            damage = 1;
-        }
-        if (damage > 500_000) {
-            damage = 500_000;
-        }
+            if (isNrnmCapped(plAtt)) {
+                return 1;
+            }
+            damage = this.nPoint.subDameInjureWithDeff(Math.min(Math.max(0L, damage), (long) Integer.MAX_VALUE + Math.max(0L, (long) this.nPoint.def)));
+            if (!piercing && effectSkill.isShielding) {
+                if (damage > nPoint.hpMax) {
+                    EffectSkillService.gI().breakShield(this);
+                }
+                damage = 1;
+            }
+            if (damage > 500_000L) {
+                damage = 500_000L;
+            }
+            long effectiveDamage = damage;
+            if (hasFullThanHuyDiet(plAtt) && effectiveDamage > 0) {
+                effectiveDamage = Math.min(500_000L, effectiveDamage * 135L / 100L);
+            }
 
-        // Chỉ cho bắt Lân Con khi đánh hết HP bình thường (đã xóa backdoor chat "thang")
-        if (damage >= this.nPoint.hp) {
-            this.changeToTypeNonPK();
-            if (plAtt != null) {
-                this.playerId = Math.abs(plAtt.id);
-                Service.gI().chat(plAtt, "Đi thôi lân con!");
-            } else {
-                this.playerId = -1;
+            // Chỉ cho bắt Lân Con khi đánh hết HP bình thường (đã xóa backdoor chat "thang")
+            if (effectiveDamage >= this.nPoint.hp) {
+                this.changeToTypeNonPK();
+                if (plAtt != null) {
+                    this.playerId = Math.abs(plAtt.id);
+                    Service.gI().chat(plAtt, "Đi thôi lân con!");
+                } else {
+                    this.playerId = -1;
+                }
+                this.nPoint.hp = this.nPoint.hpMax;
+                this.changeStatus(BossStatus.AFK);
+                return 0;
             }
-            this.nPoint.hp = this.nPoint.hpMax;
-            this.changeStatus(BossStatus.AFK);
+            return applyDamageAndLeaderboard(plAtt, damage, 500_000L);
+        } else {
             return 0;
         }
-        this.nPoint.subHP(damage);
-        return (int) Math.max(0L, Math.min(damage, Integer.MAX_VALUE));
-    } else {
-        return 0;
     }
-}
 
     @Override
     public void reward(Player plKill) {

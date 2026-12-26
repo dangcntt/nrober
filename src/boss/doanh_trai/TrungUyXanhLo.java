@@ -44,6 +44,9 @@ public class TrungUyXanhLo extends Boss {
 
     @Override
     public void reward(Player plKill) {
+        if (plKill == null || this.zone == null) {
+            return;
+        }
         int diem = 5;
         plKill.event.addEventPoint(diem);
         Service.gI().sendThongBao(plKill, "+5 Point");
@@ -92,23 +95,27 @@ public class TrungUyXanhLo extends Boss {
     @Override
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
         if (!this.isDie()) {
-            if (!piercing && Util.isTrue(20, 100)) {
+            if (rollDodgeWithThd(plAtt, piercing, 20, 100)) {
                 this.chat("Xí hụt");
                 return 0;
             }
-            damage = this.nPoint.subDameInjureWithDeff(damage / 2);
+            if (isNrnmCapped(plAtt)) {
+                return 1;
+            }
+            long scaled = Math.max(0L, damage) / 2L;
+            damage = this.nPoint.subDameInjureWithDeff(Math.min(scaled, (long) Integer.MAX_VALUE + Math.max(0L, (long) this.nPoint.def)));
             if (!piercing && effectSkill.isShielding) {
                 if (damage > nPoint.hpMax) {
                     EffectSkillService.gI().breakShield(this);
                 }
                 damage = damage / 2;
             }
-            this.nPoint.subHP(damage);
+            int finalDamage = applyDamageAndLeaderboard(plAtt, damage, -1L);
             if (isDie()) {
                 this.setDie(plAtt);
                 die(plAtt);
             }
-            return (int) damage;
+            return finalDamage;
         } else {
             return 0;
         }

@@ -358,13 +358,17 @@ public final class SprintItemUseService {
             Service.gI().sendThongBaoOK(pl, "Hệ thống Sư Đồ hiện đang tạm đóng.");
             return;
         }
+        if (!NewbieMentorService.tryAcquireMentorOpenCooldown(pl.id)) {
+            Service.gI().sendThongBao(pl, "Vui lòng chờ vài giây trước khi mở lại Lệnh Bài Ân Sư.");
+            return;
+        }
         String status;
         try {
             status = NewbieMentorService.gI().formatMentorStatus(pl);
         } catch (Exception e) {
             status = "Không tải được thông tin Sư Đồ lúc này.";
         }
-        if (isRestrictedMentorMap(pl.zone.map.mapId)) {
+        if (NewbieMentorService.isRestrictedMentorMap(pl.zone.map.mapId)) {
             Service.gI().sendThongBaoOK(pl,
                     "Lệnh Bài Ân Sư\n" + status + "\n(Hãy về làng/map thường để thao tác bái sư!)");
             return;
@@ -376,27 +380,6 @@ public final class SprintItemUseService {
                 "Nhận Quà\nTuần Sư Đồ",
                 "Tốt Nghiệp\nSư Đồ",
                 "Quay lại");
-    }
-
-    private static boolean isRestrictedMentorMap(int mapId) {
-        map.service.MapService ms = map.service.MapService.gI();
-        return ms.isMapPhoBan(mapId)
-                || ms.isMapBlackBallWar(mapId)
-                || ms.isMapMaBu(mapId)
-                || ms.isMapMabu2H(mapId)
-                || ms.isMapBossFinal(mapId)
-                || ms.isMapSieuThanhThuy(mapId)
-                || ms.isMapNgucTu(mapId)
-                || ms.isMapOffline(mapId)
-                || ms.isMapYardart(mapId)
-                || ms.isMapCadic(mapId)
-                || ms.isMapHuyDiet(mapId)
-                || mapId == services_dungeon.EndlessTowerService.MAP_BOSS
-                || SeasonalPvpService.isSeasonalPvpMap(mapId)
-                || services_dungeon.ClanWarService.isClanWarMap(mapId)
-                || mapId == 112
-                || mapId == 113
-                || mapId == 129;
     }
 
     private static void addItemIfTemplateExists(Player pl, short itemId, int qty) {

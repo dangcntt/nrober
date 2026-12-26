@@ -80,19 +80,23 @@ public class TuongGiuThanh extends Boss {
         if (this.isDie()) {
             return 0;
         }
-        if (plAtt != null && plAtt.idNRNM != -1) {
+        if (rollDodgeWithThd(plAtt, piercing, this.nPoint.tlNeDon, 1000)) {
+            this.chat("Xí hụt");
+            return 0;
+        }
+        if (isNrnmCapped(plAtt)) {
             return 1;
         }
-        long finalDame = this.nPoint.subDameInjureWithDeff(damage);
+        long finalDame = this.nPoint.subDameInjureWithDeff(Math.min(Math.max(0L, damage), (long) Integer.MAX_VALUE + Math.max(0L, (long) this.nPoint.def)));
         if (finalDame < 1) {
             finalDame = 1;
         }
-        this.nPoint.subHP(finalDame);
+        int finalDamage = applyDamageAndLeaderboard(plAtt, finalDame, -1L);
         if (this.isDie()) {
             this.setDie(plAtt);
             die(plAtt);
         }
-        return (int) Math.min(finalDame, Integer.MAX_VALUE);
+        return finalDamage;
     }
 
     @Override

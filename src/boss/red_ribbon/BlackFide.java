@@ -4,6 +4,7 @@ import boss.Boss;
 import boss.BossID;
 import boss.BossesData;
 import event.EventManager;
+import item.Item;
 import map.ItemMap;
 import player.Player;
 import services.Service;
@@ -26,10 +27,25 @@ public class BlackFide extends Boss {
         int y = this.zone.map.yPhysicInTop(x, this.location.y - 24);
         Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, 457, 2, x, y, plKill.id));
         if (Util.isTrue(8, 100)) {
-            Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, 629, 1, x - 15, y, plKill.id));
+            ItemMap ctFideVang = new ItemMap(this.zone, 629, 1, x - 15, y, plKill.id);
+            ctFideVang.options.add(new Item.ItemOption(30, 1));
+            ctFideVang.options.add(new Item.ItemOption(50, 20));
+            ctFideVang.options.add(new Item.ItemOption(77, 20));
+            ctFideVang.options.add(new Item.ItemOption(103, 20));
+            ctFideVang.options.add(new Item.ItemOption(93, 15));
+            Service.gI().dropItemMap(this.zone, ctFideVang);
         }
         if (Util.isTrue(8, 100)) {
-            Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, 1599, 1, x + 15, y, plKill.id));
+            ItemMap ctFideNhi = new ItemMap(this.zone, 1599, 1, x + 15, y, plKill.id);
+            ctFideNhi.options.add(new Item.ItemOption(50, Util.nextInt(20, 25)));
+            ctFideNhi.options.add(new Item.ItemOption(77, Util.nextInt(20, 25)));
+            ctFideNhi.options.add(new Item.ItemOption(103, Util.nextInt(20, 25)));
+            ctFideNhi.options.add(new Item.ItemOption(210, 4));
+            ctFideNhi.options.add(new Item.ItemOption(30, 0));
+            if (Util.isTrue(50, 100)) {
+                ctFideNhi.options.add(new Item.ItemOption(93, 15));
+            }
+            Service.gI().dropItemMap(this.zone, ctFideNhi);
         }
         if (EventManager.FEATURE_UPGRADE_PLUS_10 && Util.isTrue(25, 100)) {
             Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, combine.CombineSystem.ITEM_DA_NANG_CAP_10, 1, x, y, plKill.id));

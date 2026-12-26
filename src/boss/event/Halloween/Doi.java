@@ -22,14 +22,15 @@ public class Doi extends Boss {
 
     @Override
     public void reward(Player plKill) {
+        if (plKill == null || this.zone == null) {
+            return;
+        }
         ItemMap it = new ItemMap(this.zone, 585, 1, this.location.x, this.zone.map.yPhysicInTop(this.location.x,
                 this.location.y - 24), plKill.id);
         Service.gI().dropItemMap(this.zone, it);
-        if (plKill != null) {
-            plKill.point_sukien += 3;
-            server.Manager.isTopSukienChanged = true;
-            Service.gI().sendThongBao(plKill, "Hạ Dơi Nhí! +3 điểm Đua Top Halloween!");
-        }
+        plKill.point_sukien += 3;
+        server.Manager.isTopSukienChanged = true;
+        Service.gI().sendThongBao(plKill, "Hạ Dơi Nhí! +3 điểm Đua Top Halloween!");
     }
 
     public void halloween(Player player) {
@@ -41,26 +42,28 @@ public class Doi extends Boss {
     @Override
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
         if (!this.isDie()) {
-            if (!piercing && Util.isTrue(10, 1000)) {
+            if (rollDodgeWithThd(plAtt, piercing, 10, 1000)) {
                 this.chat("Xí hụt");
                 return 0;
             }
-            damage = this.nPoint.subDameInjureWithDeff(damage / 7);
+            if (isNrnmCapped(plAtt)) {
+                return 1;
+            }
+            long scaled = Math.max(0L, damage) / 7L;
+            damage = this.nPoint.subDameInjureWithDeff(Math.min(scaled, (long) Integer.MAX_VALUE + Math.max(0L, (long) this.nPoint.def)));
             if (!piercing && effectSkill.isShielding) {
                 if (damage > nPoint.hpMax) {
                     EffectSkillService.gI().breakShield(this);
                 }
                 damage = damage / 1;
             }
-            if (damage > this.nPoint.hpMax / 50) {
-                damage = this.nPoint.hpMax / 50;
-            }
-            this.nPoint.subHP(damage);
+            long cap = Math.max(1L, this.nPoint.hpMax / 50L);
+            int finalDamage = applyDamageAndLeaderboard(plAtt, damage, cap);
             if (isDie()) {
                 this.setDie(plAtt);
                 die(plAtt);
             }
-            return (int) damage;
+            return finalDamage;
         } else {
             return 0;
         }

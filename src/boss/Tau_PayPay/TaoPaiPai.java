@@ -19,21 +19,23 @@ public class TaoPaiPai extends Boss {
     @Override
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
         if (!this.isDie()) {
-            if (!piercing && Util.isTrue(this.nPoint.tlNeDon, 100)) {
+            if (rollDodgeWithThd(plAtt, piercing, this.nPoint.tlNeDon, 1000)) {
                 this.chat("Xí hụt");
                 return 0;
             }
             damage = this.nPoint.subDameInjureWithDeff(damage);
+            long preCapDamage = damage;
             if (!piercing && effectSkill.isShielding) {
                 if (damage > nPoint.hpMax) {
                     EffectSkillService.gI().breakShield(this);
                 }
                 damage = 1;
+                preCapDamage = 1;
             }
             if (damage >= 100) {
                 damage = 100;
             }
-            this.nPoint.dame = Math.max(1, (int) damage / Util.nextInt(500, 1000));
+            this.nPoint.dame = (int) Math.max(1L, Math.min(100L, preCapDamage / Util.nextInt(500, 1000)));
             this.nPoint.subHP(damage);
             if (plAtt != null && plAtt.nPoint != null) {
                 long tnSm = damage * Util.nextInt(20, 50);
@@ -41,9 +43,11 @@ public class TaoPaiPai extends Boss {
                     tnSm = 10000000 - Util.nextInt(1000000);
                 }
                 if (plAtt.nPoint.power >= 1_500_000) {
-                    tnSm = Util.nextInt(1);
+                    tnSm = 0;
                 }
-                Service.gI().addSMTN(plAtt, (byte) 2, tnSm, true);
+                if (tnSm > 0) {
+                    Service.gI().addSMTN(plAtt, (byte) 2, tnSm, true);
+                }
             }
             if (isDie()) {
                 this.setDie(plAtt);

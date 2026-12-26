@@ -579,6 +579,11 @@ public final class ActivitiesHubService {
                     }
                 }
                 case MENU_MENTOR -> {
+                    if ((select == 0 || select == 1) && (player.zone == null || player.zone.map == null
+                            || NewbieMentorService.isRestrictedMentorMap(player.zone.map.mapId))) {
+                        Service.gI().sendThongBaoOK(player, "Hãy về làng/map thường để thao tác bái sư!");
+                        return true;
+                    }
                     switch (select) {
                         case 0 -> {
                             if (player.nPoint == null || player.nPoint.power < 15_000_000_000L) {

@@ -210,7 +210,7 @@ public abstract class SuperRank extends Boss {
             int tlGiap = this.nPoint.tlGiap;
             int tlNeDon = this.nPoint.tlNeDon;
 
-            if (plAtt != null && !isMobAttack && plAtt.playerSkill != null && plAtt.playerSkill.skillSelect != null && plAtt.playerSkill.skillSelect.template != null) {
+            if (plAtt != null && plAtt.nPoint != null && !isMobAttack && plAtt.playerSkill != null && plAtt.playerSkill.skillSelect != null && plAtt.playerSkill.skillSelect.template != null) {
                 switch (plAtt.playerSkill.skillSelect.template.id) {
                     case Skill.KAMEJOKO:
                     case Skill.MASENKO:
@@ -265,7 +265,7 @@ public abstract class SuperRank extends Boss {
                 tlGiap = 86;
             }
 
-            if (Util.isTrue(tlNeDon, 100)) {
+            if (!piercing && Util.isTrue(tlNeDon, 100)) {
                 return 0;
             }
 

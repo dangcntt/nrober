@@ -826,7 +826,7 @@ public class Boss extends Player implements IBoss {
     }
 
     protected int applyDamageAndLeaderboard(Player plAtt, long damage, long maxCap) {
-        long effectiveCap = maxCap > 0 ? Math.min(maxCap, (long) Integer.MAX_VALUE) : (long) Integer.MAX_VALUE;
+        long effectiveCap = maxCap >= 0L ? Math.min(maxCap, (long) Integer.MAX_VALUE) : (long) Integer.MAX_VALUE;
         long finalDmg = Math.min(effectiveCap, Math.max(0L, damage));
         if (hasFullThanHuyDiet(plAtt) && finalDmg > 0) {
             finalDmg = Math.min(effectiveCap, finalDmg * 135L / 100L);

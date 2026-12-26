@@ -64,11 +64,16 @@ public class Whis extends TrainingBoss {
 
     @Override
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
+        if (this.isDie()) {
+            return 0;
+        }
         if (!piercing && Util.isTrue(400, 1000)) {
             this.chat("Xí hụt");
             return 0;
         }
-        damage /= level;
+        long div = Math.max(1L, this.level);
+        damage /= div;
+        damage = Math.max(0L, Math.min(damage, Integer.MAX_VALUE));
         this.nPoint.subHP(damage);
         if (this.nPoint.hp > 0 && this.nPoint.hp < this.nPoint.hpMax / 3) {
             if (Util.canDoWithTime(lastTimeChat, 2000)) {
@@ -76,7 +81,7 @@ public class Whis extends TrainingBoss {
                 this.chat(text[Util.nextInt(text.length)]);
             }
         }
-        if (damage >= this.nPoint.hp) {
+        if (this.nPoint.hp <= 0) {
             this.setDie(plAtt);
             die(plAtt);
         }

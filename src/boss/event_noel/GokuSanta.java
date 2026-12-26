@@ -55,27 +55,27 @@ public class GokuSanta extends Boss {
     @Override
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
         if (!this.isDie()) {
-            if (!piercing && Util.isTrue(this.nPoint.tlNeDon, 1000)) {
+            if (rollDodgeWithThd(plAtt, piercing, this.nPoint.tlNeDon, 1000)) {
                 this.chat("Ho ho ho! Hụt rồi!");
                 return 0;
             }
-            damage = this.nPoint.subDameInjureWithDeff(damage);
+            if (isNrnmCapped(plAtt)) {
+                return 1;
+            }
+            damage = this.nPoint.subDameInjureWithDeff(Math.min(Math.max(0L, damage), (long) Integer.MAX_VALUE + Math.max(0L, (long) this.nPoint.def)));
             if (!piercing && effectSkill.isShielding) {
                 if (damage > nPoint.hpMax) {
                     EffectSkillService.gI().breakShield(this);
                 }
                 damage = damage / 2;
             }
-            long cap = Math.max(1L, this.nPoint.hpMax / 20);
-            if (!piercing && damage > cap) {
-                damage = cap;
-            }
-            this.nPoint.subHP(damage);
+            long cap = !piercing ? Math.max(1L, this.nPoint.hpMax / 20L) : -1L;
+            int finalDamage = applyDamageAndLeaderboard(plAtt, damage, cap);
             if (isDie()) {
                 this.setDie(plAtt);
                 die(plAtt);
             }
-            return (int) damage;
+            return finalDamage;
         }
         return 0;
     }

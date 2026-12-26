@@ -101,6 +101,7 @@ public class Pocolo extends Boss {
                 damage = 0;
             }
 
+            damage = Math.max(0L, Math.min(damage, Integer.MAX_VALUE));
             this.nPoint.subHP(damage);
 
             if (isDie()) {
@@ -143,7 +144,7 @@ public class Pocolo extends Boss {
         if (this.bossStatus == BossStatus.ACTIVE) {
             this.mc();
         }
-        if (this.isLaze && !playerCall.winSTT && Util.canDoWithTime(lastTimeLaze, 3000)) {
+        if (this.isLaze && this.playerCall != null && !this.playerCall.winSTT && Util.canDoWithTime(lastTimeLaze, 3000)) {
             playerCall.winSTT = true;
             playerCall.lastTimeWinSTT = System.currentTimeMillis();
             Message msg;

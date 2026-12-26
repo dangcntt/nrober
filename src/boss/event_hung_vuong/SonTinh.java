@@ -35,6 +35,9 @@ public class SonTinh extends Boss {
 
     @Override
     public void reward(Player plKill) {
+        if (plKill == null || this.zone == null) {
+            return;
+        }
         int diem = 5;
         plKill.event.addEventPoint(diem);
         plKill.point_sukien += diem;
@@ -75,25 +78,33 @@ public class SonTinh extends Boss {
     @Override
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
         if (!this.isDie()) {
-            if (!piercing && Util.isTrue(this.nPoint.tlNeDon, 1000)) {
+            if (rollDodgeWithThd(plAtt, piercing, this.nPoint.tlNeDon, 1000)) {
                 this.chat("Xí hụt");
                 return 0;
             }
+            if (isNrnmCapped(plAtt)) {
+                return 1;
+            }
+            damage = Math.max(0L, damage);
             if (!piercing && effectSkill.isShielding) {
                 if (damage > nPoint.hpMax) {
                     EffectSkillService.gI().breakShield(this);
                 }
                 damage = damage / 1;
             }
-            if (!piercing && damage > 1000000) {
-                damage = Util.nextInt(900000, 1000000);
+            long cap = -1L;
+            if (!piercing) {
+                cap = 1_000_000L;
+                if (damage > 1_000_000L) {
+                    damage = Util.nextInt(900_000, 1_000_000);
+                }
             }
-            this.nPoint.subHP(damage);
+            int finalDamage = applyDamageAndLeaderboard(plAtt, damage, cap);
             if (isDie()) {
                 this.setDie(plAtt);
                 die(plAtt);
             }
-            return (int) damage;
+            return finalDamage;
         } else {
             return 0;
         }

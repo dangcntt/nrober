@@ -194,11 +194,6 @@ public class SieuBoHung extends Boss {
             return 0;
         }
 
-        if (!callCellCon && damage >= this.nPoint.hp) {
-            callCellCon();
-            return 0;
-        }
-
         if (!this.isDie()) {
             if (rollDodgeWithThd(plAtt, piercing, this.nPoint.tlNeDon, 1000)) {
                 this.chat("Xí hụt");
@@ -206,6 +201,10 @@ public class SieuBoHung extends Boss {
             }
             if (isNrnmCapped(plAtt)) {
                 return 1;
+            }
+            if (!callCellCon && damage >= this.nPoint.hp) {
+                callCellCon();
+                return 0;
             }
 
             damage = this.nPoint.subDameInjureWithDeff(damage / 3);

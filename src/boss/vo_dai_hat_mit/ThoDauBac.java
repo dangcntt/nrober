@@ -62,6 +62,7 @@ public class ThoDauBac extends DeathOrAliveArena {
             if (damage > this.nPoint.hpMax / 10) {
                 damage = this.nPoint.hpMax / 10;
             }
+            damage = Math.max(0L, Math.min(damage, Integer.MAX_VALUE));
 
             this.nPoint.subHP(damage);
 

@@ -1714,11 +1714,15 @@ public class NPoint {
     }
 
     public void subHP(long sub) {
-        this.hp -= sub;
-        if (this.hp <= 0) {
+        if (sub <= 0) {
+            return;
+        }
+        if (this.hp <= 0 || sub >= this.hp) {
             this.hp = 0;
             this.setHp(0);
+            return;
         }
+        this.hp -= (int) sub;
     }
 
     public void subMP(long sub) {
@@ -1854,6 +1858,9 @@ public class NPoint {
         dame -= def;
         if (dame < 0) {
             dame = 1;
+        }
+        if (dame > Integer.MAX_VALUE) {
+            dame = Integer.MAX_VALUE;
         }
         return (int) dame;
     }
