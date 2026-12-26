@@ -3654,9 +3654,15 @@ public final class WebAdminApiHandler {
 
                     case "ddos_clear_bans": {
                         if (!"POST".equals(method)) return err(405, "Phương thức không hợp lệ.");
-                        int cleared = network.AntiDdosGuard.gI().clearTempBans();
-                        WebAdminCodec.appendLog(actor, "ddos", "Xóa toàn bộ ban tạm (" + cleared + " IP).");
-                        return ok("Đã xóa " + cleared + " IP bị ban tạm.", network.AntiDdosGuard.gI().toStatusJson());
+                        boolean includePermanent = WebAdminCodec.getBool(in, "include_permanent", false);
+                        int cleared = includePermanent
+                                ? network.AntiDdosGuard.gI().clearAllBans()
+                                : network.AntiDdosGuard.gI().clearTempBans();
+                        String msg = includePermanent
+                                ? ("Đã xóa tất cả " + cleared + " IP bị ban (kể cả vĩnh viễn).")
+                                : ("Đã xóa " + cleared + " IP bị ban tạm.");
+                        WebAdminCodec.appendLog(actor, "ddos", msg);
+                        return ok(msg, network.AntiDdosGuard.gI().toStatusJson());
                     }
 
                     default:

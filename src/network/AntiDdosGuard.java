@@ -589,6 +589,10 @@ public final class AntiDdosGuard {
             return false;
         }
         BanEntry removed = bans.remove(ip);
+        packetStrikes.remove(ip);
+        malformedStrikes.remove(ip);
+        connectWindows.remove(ip);
+        packetWindows.remove(ip);
         if (removed != null) {
             addEvent("UNBAN", ip, "Da go ban");
             if (removed.permanent) {
@@ -612,6 +616,10 @@ public final class AntiDdosGuard {
         for (String ip : toRemove) {
             if (bans.remove(ip) != null) {
                 count++;
+                packetStrikes.remove(ip);
+                malformedStrikes.remove(ip);
+                connectWindows.remove(ip);
+                packetWindows.remove(ip);
                 if (osFirewallBlock) {
                     applyOsFirewallRuleAsync(ip, false);
                 }
@@ -619,6 +627,35 @@ public final class AntiDdosGuard {
         }
         if (count > 0) {
             addEvent("CLEAR_BANS", "-", "Da xoa " + count + " ban tam");
+        }
+        return count;
+    }
+
+    public int clearAllBans() {
+        int count = 0;
+        boolean removedPermanent = false;
+        List<String> toRemove = new ArrayList<>(bans.keySet());
+        for (String ip : toRemove) {
+            BanEntry removed = bans.remove(ip);
+            if (removed != null) {
+                count++;
+                if (removed.permanent) {
+                    removedPermanent = true;
+                }
+                packetStrikes.remove(ip);
+                malformedStrikes.remove(ip);
+                connectWindows.remove(ip);
+                packetWindows.remove(ip);
+                if (osFirewallBlock) {
+                    applyOsFirewallRuleAsync(ip, false);
+                }
+            }
+        }
+        if (removedPermanent) {
+            saveConfig();
+        }
+        if (count > 0) {
+            addEvent("CLEAR_ALL_BANS", "-", "Da xoa tat ca " + count + " IP bi ban (ke ca vinh vien)");
         }
         return count;
     }
@@ -857,6 +894,9 @@ public final class AntiDdosGuard {
     }
 
     private void applyOsFirewallRuleAsync(String ip, boolean block) {
+        if (fwExecutor == null) {
+            return;
+        }
         String os = System.getProperty("os.name", "").toLowerCase();
         if (!os.contains("win")) {
             return;

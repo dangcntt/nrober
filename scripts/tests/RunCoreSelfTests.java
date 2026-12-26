@@ -12535,6 +12535,39 @@ public final class RunCoreSelfTests {
         assertEq(30, burstBlocked, "W46 AntiDdosGuard drops excess 30 packets in same burst window");
         assertFalse(burstGuard.isBanned(burstIp),
                 "W46 AntiDdosGuard counts at most 1 strike per 1-second window (no false auto-ban on single burst)");
+
+        // Web Admin + Java Bridge Anti-DDoS unban / clearAllBans checks (no disk side-effects!)
+        String ddosGuardSrc = Files.readString(Path.of("src/network/AntiDdosGuard.java"), StandardCharsets.UTF_8);
+        String waHandlerSrc = Files.readString(Path.of("src/server/webadmin/WebAdminApiHandler.java"), StandardCharsets.UTF_8);
+        String secPhpSrc = Files.readString(Path.of("web/includes/security.php"), StandardCharsets.UTF_8);
+        String apiOpsPhpSrc = Files.readString(Path.of("web/admin/api_ops.php"), StandardCharsets.UTF_8);
+        String adminOpsJsSrc = Files.readString(Path.of("web/admin/assets/admin_ops.js"), StandardCharsets.UTF_8);
+        assertTrue(ddosGuardSrc.contains("public int clearAllBans()")
+                && ddosGuardSrc.contains("if (removedPermanent)")
+                && waHandlerSrc.contains("include_permanent")
+                && waHandlerSrc.contains("clearAllBans()")
+                && secPhpSrc.contains("bool $includePermanent = false")
+                && apiOpsPhpSrc.contains("include_permanent")
+                && adminOpsJsSrc.contains("btnDdosUnbanIp")
+                && adminOpsJsSrc.contains("btnDdosClearAllBans")
+                && adminOpsJsSrc.contains("data-unban-wl-ip"),
+                "W46 Anti-DDoS unban / clearAllBans wired across Java Bridge, PHP, and Web Admin UI");
+
+        AntiDdosGuard clearGuard = newIsolatedAntiDdosGuard(3, 5000);
+        clearGuard.banIp("203.0.113.71", 10, "temp-test");
+        // Test unbanIp clears ban without touching disk
+        assertTrue(clearGuard.isBanned("203.0.113.71"), "W46 temp IP is banned before unbanIp");
+        assertTrue(clearGuard.unbanIp("203.0.113.71"), "W46 unbanIp removes temp ban");
+        assertFalse(clearGuard.isBanned("203.0.113.71"), "W46 temp IP is unbanned after unbanIp");
+        clearGuard.banIp("203.0.113.72", 10, "temp-clear-1");
+        clearGuard.banIp("203.0.113.73", 10, "temp-clear-2");
+        assertEq(2, clearGuard.clearTempBans(), "W46 clearTempBans removes 2 temp bans");
+        assertFalse(clearGuard.isBanned("203.0.113.72") || clearGuard.isBanned("203.0.113.73"),
+                "W46 clearTempBans leaves neither temp IP banned");
+        // Verify clearAllBans removes entries directly in memory (temp only here to avoid writing ddos_config.properties)
+        clearGuard.banIp("203.0.113.74", 10, "all-clear-test");
+        assertEq(1, clearGuard.clearAllBans(), "W46 clearAllBans removes active ban entry");
+        assertFalse(clearGuard.isBanned("203.0.113.74"), "W46 clearAllBans leaves IP unbanned");
     }
 
     private static int countOccurrences(String haystack, String needle) {
