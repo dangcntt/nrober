@@ -31,6 +31,7 @@ import math
 import random
 import struct
 import subprocess
+import sys
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -109,7 +110,7 @@ AURAS = [
         "set_label": "Full Set Thần Linh (5/5) / CT Vegito God (#1892)",
         "parts": {"head": 26193, "body": 26262, "leg": 26274},
         "accent": "#fb923c", "accent2": "#ef4444", "spark": "#fef08a",
-        "open_bottom": True,
+        "open_bottom": False,  # Native open-bottom Nano Banana arch (wingless)!
         "options": '[{"param":12,"id":50},{"param":8,"id":77},{"param":8,"id":103},{"param":5,"id":5}]',
         "kind": "phoenix",
     },
@@ -145,7 +146,7 @@ AURAS = [
         "set_label": "Full Set Thiên Sứ (5/5) / CT Hearts (#1888) / Gohan SSJ2",
         "parts": {"head": 28154, "body": 28156, "leg": 28172},
         "accent": "#fde047", "accent2": "#ffffff", "spark": "#fef9c3",
-        "open_bottom": True,
+        "open_bottom": False,  # Native open-bottom Nano Banana arch (wingless)!
         "options": '[{"param":8,"id":50},{"param":12,"id":77},{"param":12,"id":103},{"param":6,"id":94}]',
         "kind": "angel",
     },
@@ -319,51 +320,39 @@ def black_key_and_fit(raw_path, open_bottom=True, kind=""):
     top_lit = float(lit_rows[0]) if len(lit_rows) else 38.0
     headroom = max(12.0, top_lit - 8.0)
 
-    # Smooth Dragon Boy flame silhouette: broad heroic shoulders + jagged multi-spire crown (`^ ^ ^`).
-    # Keep #289 (phoenix wings) & #292 (angel wings/halo) wide and clean with NO artificial center tent!
+    # Smooth uniform Dragon Boy flame silhouette across all 10 auras:
+    # broad heroic shoulders + modest jagged multi-spire crown shaping (`^ ^ ^`)
+    # that preserves naturally sharp painted flame arches without distortion!
     asym_map = {
         "ui": 0.025, "ue": -0.025, "gold": 0.03, "frost": -0.03,
         "phoenix": 0.0, "thunder": -0.02, "dragon": 0.025,
         "angel": 0.0, "blood": 0.03, "cosmic": -0.015,
     }
     asym = asym_map.get(kind, 0.0)
-    if kind in ("angel", "phoenix"):
-        # Preserve native soaring wings & halo cleanly; only give wingtips a subtle natural upward flame lift!
-        taper = 0.05 if kind == "angel" else 0.08
-        u_taper = smoothstep(0.62, 1.05, ny)
-        inv_scale = np.maximum(0.80, 1.0 - taper * np.power(u_taper, 1.35))
-        sx = FOOT_X4 + (xx - FOOT_X4) / inv_scale
-        wing_peaks = np.exp(-np.power(np.abs(np.abs(nx) - 0.42) / 0.16, 1.30))
-        spire = wing_peaks * smoothstep(0.55, 0.90, ny)
-        spire_px = min(10.0 if kind == "angel" else 14.0, headroom * 0.60)
-        sy = yy + spire * spire_px
-        valley = np.zeros_like(nx)
-    else:
-        # Broad shoulders up to ny=0.56, then brisk inward flame sweep into 5 sharp jagged spires!
-        taper = 0.24
-        u_taper = smoothstep(0.56, 1.04, ny)
-        inv_scale = np.maximum(0.60, 1.0 - taper * np.power(u_taper, 1.32))
-        sx = FOOT_X4 + (xx - FOOT_X4) / inv_scale
+    taper = 0.16
+    u_taper = smoothstep(0.56, 1.04, ny)
+    inv_scale = np.maximum(0.68, 1.0 - taper * np.power(u_taper, 1.32))
+    sx = FOOT_X4 + (xx - FOOT_X4) / inv_scale
 
-        # Sharp cusp peaks (power 1.25 -> razor-pointed anime flame tongues, NOT rounded domes or 1 cone!)
-        peak_c = np.exp(-np.power(np.abs(nx - asym) / 0.105, 1.25))
-        peak_l = 0.72 * np.exp(-np.power(np.abs(nx + 0.285 + asym * 0.3) / 0.080, 1.25))
-        peak_r = 0.68 * np.exp(-np.power(np.abs(nx - 0.295 + asym * 0.3) / 0.080, 1.25))
-        peak_fl = 0.45 * np.exp(-np.power(np.abs(np.abs(nx) - 0.49) / 0.070, 1.25))
-        # Crisp notched valleys between central, shoulder, and outer flame tongues
-        valley_in = np.maximum(
-            np.exp(-np.power(np.abs(nx + 0.155) / 0.050, 2.0)),
-            np.exp(-np.power(np.abs(nx - 0.165) / 0.050, 2.0)),
-        )
-        valley_out = np.maximum(
-            np.exp(-np.power(np.abs(nx + 0.395) / 0.048, 2.0)),
-            np.exp(-np.power(np.abs(nx - 0.400) / 0.048, 2.0)),
-        )
-        valley = np.maximum(valley_in, 0.70 * valley_out)
-        spire_profile = np.clip(peak_c + peak_l + peak_r + peak_fl - 0.30 * valley, 0.0, 1.12)
-        spire = spire_profile * smoothstep(0.46, 0.84, ny)
-        spire_px = min(30.0, headroom * 0.94)
-        sy = yy + spire * spire_px
+    # Sharp cusp peaks (power 1.25 -> razor-pointed anime flame tongues, NOT rounded domes or 1 cone!)
+    peak_c = np.exp(-np.power(np.abs(nx - asym) / 0.105, 1.25))
+    peak_l = 0.72 * np.exp(-np.power(np.abs(nx + 0.285 + asym * 0.3) / 0.080, 1.25))
+    peak_r = 0.68 * np.exp(-np.power(np.abs(nx - 0.295 + asym * 0.3) / 0.080, 1.25))
+    peak_fl = 0.45 * np.exp(-np.power(np.abs(np.abs(nx) - 0.49) / 0.070, 1.25))
+    # Crisp notched valleys between central, shoulder, and outer flame tongues
+    valley_in = np.maximum(
+        np.exp(-np.power(np.abs(nx + 0.155) / 0.050, 2.0)),
+        np.exp(-np.power(np.abs(nx - 0.165) / 0.050, 2.0)),
+    )
+    valley_out = np.maximum(
+        np.exp(-np.power(np.abs(nx + 0.395) / 0.048, 2.0)),
+        np.exp(-np.power(np.abs(nx - 0.400) / 0.048, 2.0)),
+    )
+    valley = np.maximum(valley_in, 0.70 * valley_out)
+    spire_profile = np.clip(peak_c + peak_l + peak_r + peak_fl - 0.30 * valley, 0.0, 1.12)
+    spire = spire_profile * smoothstep(0.46, 0.84, ny)
+    spire_px = min(18.0, headroom * 0.80)
+    sy = yy + spire * spire_px
 
     # Sample warped RGBA with transparent out-of-bounds fallback (no stretched edge streaks!)
     in_bounds = (sx >= 0.0) & (sx <= CELL_W4 - 1.0) & (sy >= 0.0) & (sy <= CELL_H4 - 1.0)
@@ -371,9 +360,8 @@ def black_key_and_fit(raw_path, open_bottom=True, kind=""):
     arr_warped[..., 3] *= in_bounds.astype(np.float32)
 
     # Extra crisp separation right inside the crown valleys so flame tongues read as distinct blazing tips
-    if kind not in ("angel", "phoenix"):
-        tip_carve = 1.0 - 0.38 * valley * smoothstep(0.66, 0.96, ny)
-        arr_warped[..., 3] *= np.clip(tip_carve, 0.40, 1.0)
+    tip_carve = 1.0 - 0.28 * valley * smoothstep(0.66, 0.96, ny)
+    arr_warped[..., 3] *= np.clip(tip_carve, 0.45, 1.0)
     arr = arr_warped
 
     # Optional smooth inverted-U arch opening for paintings that had a closed bottom hoop
@@ -421,7 +409,7 @@ def render_upward_back_frames(base_rgba, aura):
     ) * smoothstep(0.42, 0.90, ny)
     vy = -up_speed * col_bias * (1.0 + 0.30 * spire_zone)
     # Slightly stronger inward convergence right at the crown so rising tips stay razor-pointed!
-    conv = 8.0 + (4.5 if aura["kind"] in ("angel", "phoenix") else 9.5) * smoothstep(0.72, 1.02, ny)
+    conv = 8.0 + 9.5 * smoothstep(0.72, 1.02, ny)
     vx = -nx * conv * smoothstep(0.35, 1.05, ny)
 
     accent_rgb = np.array(hex_rgb(aura["accent"]), dtype=np.float32) / 255.0
@@ -1030,7 +1018,7 @@ def pack_sheet(frames):
 def write_effect_assets(eff_id, sheet4, data_bytes):
     for z in (4, 3, 2, 1):
         img_z = sheet4 if z == 4 else sheet4.resize((SHEET_W1 * z, SHEET_H1 * z), Image.LANCZOS)
-        if z < 4 and eff_id >= 305:
+        if z < 4:
             # Ensure zero 1px outer border on every cell at x1/x2/x3 after LANCZOS downscale
             arr_z = np.asarray(img_z, dtype=np.uint8).copy()
             cw, ch = CELL_W1 * z, CELL_H1 * z
@@ -1451,31 +1439,43 @@ def main():
     studio_records = []
     inline_records = []
 
+    # Optional targeted back-layer regeneration: e.g. `python scripts/generate_10_auras_285_294.py --regen-back 289 292`
+    regen_back = set()
+    if "--regen-back" in sys.argv:
+        i0 = sys.argv.index("--regen-back") + 1
+        for tok in sys.argv[i0:]:
+            if tok.isdigit():
+                regen_back.add(int(tok))
+            else:
+                break
+
     for idx, aura in enumerate(AURAS):
         eff_id = aura["id"]
         front_id = aura["front_id"]
         ring_id = aura["ring_id"]
         raw_path = ARTIFACT_SCRATCH / f"aura_raw_{eff_id}.png"
 
-        # Preserve existing Back (#285..#294) & Front (#295..#304) untouched on disk!
+        # Preserve existing Back (#285..#294) & Front (#295..#304) untouched on disk unless explicitly requested!
         back_x4_path = ROOT / "data" / "effect" / "x4" / f"ImgEffect_{eff_id}.png"
         front_x4_path = ROOT / "data" / "effect" / "x4" / f"ImgEffect_{front_id}.png"
-        if back_x4_path.exists() and front_x4_path.exists():
+        if back_x4_path.exists() and eff_id not in regen_back:
             back_sheet, back_frames = unpack_sheet(back_x4_path)
-            front_sheet, front_frames = unpack_sheet(front_x4_path)
-            # Ensure New/data mirror matches if missing
             if not (ROOT / "New" / "data" / "effect" / "x4" / f"ImgEffect_{eff_id}.png").exists():
                 write_effect_assets(eff_id, back_sheet, data_bytes)
-            if not (ROOT / "New" / "data" / "effect" / "x4" / f"ImgEffect_{front_id}.png").exists():
-                write_effect_assets(front_id, front_sheet, data_bytes)
         else:
             assert raw_path.exists(), f"Missing {raw_path}"
             base_rgba = black_key_and_fit(raw_path, open_bottom=aura["open_bottom"], kind=aura["kind"])
             back_frames = render_upward_back_frames(base_rgba, aura)
-            front_frames = render_upward_front_frames(aura)
             back_sheet = pack_sheet(back_frames)
-            front_sheet = pack_sheet(front_frames)
             write_effect_assets(eff_id, back_sheet, data_bytes)
+
+        if front_x4_path.exists():
+            front_sheet, front_frames = unpack_sheet(front_x4_path)
+            if not (ROOT / "New" / "data" / "effect" / "x4" / f"ImgEffect_{front_id}.png").exists():
+                write_effect_assets(front_id, front_sheet, data_bytes)
+        else:
+            front_frames = render_upward_front_frames(aura)
+            front_sheet = pack_sheet(front_frames)
             write_effect_assets(front_id, front_sheet, data_bytes)
 
         # Always generate & write bespoke 2.5D rotating Ground Magic Circle (#305..#314)
