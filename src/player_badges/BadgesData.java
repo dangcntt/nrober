@@ -33,7 +33,8 @@ public class BadgesData {
 
     public BadgesData(Player player, int id, int days, boolean autoEquip) {
         idBadGes = id;
-        timeofUseBadges = System.currentTimeMillis() + days * 24 * 60 * 60 * 1000L;
+        long safeDays = Math.max(0, days);
+        timeofUseBadges = System.currentTimeMillis() + safeDays * 86_400_000L;
         java.util.List<BadgesData> list = player.dataBadges;
         if (list == null) {
             synchronized (player) {

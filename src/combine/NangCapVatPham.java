@@ -52,7 +52,7 @@ public class NangCapVatPham {
             int curLevelCheck = 0;
             if (itemDo != null) {
                 for (Item.ItemOption io : itemDo.itemOptions) {
-                    if (io.optionTemplate.id == 72) {
+                    if (io != null && io.optionTemplate != null && io.optionTemplate.id == 72) {
                         curLevelCheck = io.param;
                         break;
                     }
@@ -74,7 +74,7 @@ public class NangCapVatPham {
             if (CombineSystem.isCoupleItemNangCapCheck(itemDo, itemDNC)) {
                 int level = 0;
                 for (Item.ItemOption io : itemDo.itemOptions) {
-                    if (io.optionTemplate.id == 72) {
+                    if (io != null && io.optionTemplate != null && io.optionTemplate.id == 72) {
                         level = io.param;
                         break;
                     }
@@ -86,13 +86,16 @@ public class NangCapVatPham {
                     player.combineNew.countDaBaoVe = (short) CombineSystem.getCountDaBaoVe(level);
                     String npcSay = "|2|Hiện tại " + itemDo.template.name + " (+" + level + ")\n|0|";
                     for (Item.ItemOption io : itemDo.itemOptions) {
-                        if (io.optionTemplate.id != 72) {
+                        if (io != null && io.optionTemplate != null && io.optionTemplate.id != 72) {
                             npcSay += io.getOptionString() + "\n";
                         }
                     }
                     String option = null;
                     int param = 0;
                     for (Item.ItemOption io : itemDo.itemOptions) {
+                        if (io == null || io.optionTemplate == null) {
+                            continue;
+                        }
                         if (io.optionTemplate.id == 47
                                 || io.optionTemplate.id == 6
                                 || io.optionTemplate.id == 0
@@ -182,7 +185,7 @@ public class NangCapVatPham {
             int curLevelCheck = 0;
             if (itemDo != null) {
                 for (Item.ItemOption io : itemDo.itemOptions) {
-                    if (io.optionTemplate.id == 72) {
+                    if (io != null && io.optionTemplate != null && io.optionTemplate.id == 72) {
                         curLevelCheck = io.param;
                         break;
                     }
@@ -199,7 +202,7 @@ public class NangCapVatPham {
                 int level = 0;
                 Item.ItemOption optionLevel = null;
                 for (Item.ItemOption io : itemDo.itemOptions) {
-                    if (io.optionTemplate.id == 72) {
+                    if (io != null && io.optionTemplate != null && io.optionTemplate.id == 72) {
                         level = io.param;
                         optionLevel = io;
                         break;
@@ -243,17 +246,23 @@ public class NangCapVatPham {
                     Item.ItemOption option = null;
                     Item.ItemOption option2 = null;
                     for (Item.ItemOption io : itemDo.itemOptions) {
-                        if (io.optionTemplate.id == 47
-                                || io.optionTemplate.id == 6
-                                || io.optionTemplate.id == 0
-                                || io.optionTemplate.id == 7
-                                || io.optionTemplate.id == 14
-                                || io.optionTemplate.id == 22
-                                || io.optionTemplate.id == 23) {
+                        if (io == null || io.optionTemplate == null) {
+                            continue;
+                        }
+                        int oid = io.optionTemplate.id;
+                        if (option == null && (oid == 47
+                                || oid == 6
+                                || oid == 0
+                                || oid == 7
+                                || oid == 14
+                                || oid == 22
+                                || oid == 23)) {
                             option = io;
-                        } else if (io.optionTemplate.id == 27
-                                || io.optionTemplate.id == 28) {
+                        } else if (option2 == null && (oid == 27 || oid == 28)) {
                             option2 = io;
+                        }
+                        if (option != null && option2 != null) {
+                            break;
                         }
                     }
                     boolean upgraded = (event.EventManager.FEATURE_CRAFTING_2_0 && level >= 6 && level <= 9)
@@ -293,7 +302,7 @@ public class NangCapVatPham {
                             }
 
                             Item.ItemOption downgradeOption = itemDo.itemOptions.stream()
-                                    .filter(io -> io.optionTemplate.id == 209)
+                                    .filter(io -> io != null && io.optionTemplate != null && io.optionTemplate.id == 209)
                                     .findFirst()
                                     .orElse(null);
 

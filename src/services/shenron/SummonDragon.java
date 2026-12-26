@@ -187,26 +187,35 @@ public class SummonDragon {
                     begin = NGOC_RONG_3_SAO;
                     break;
             }
+            int missingStar = -1;
             synchronized (pl.inventory) {
                 for (int i = begin; i <= NGOC_RONG_7_SAO; i++) {
                     Item ball = InventoryService.gI().findItemBag(pl, i);
                     if (ball == null) {
-                        synchronized (this) {
-                            isShenronAppear = false;
-                            playerSummonShenron = null;
-                            playerSummonShenronId = -1;
-                            mapShenronAppear = null;
+                        missingStar = i - NGOC_RONG_1_SAO + 1;
+                        break;
+                    }
+                }
+                if (missingStar < 0) {
+                    for (int i = begin; i <= NGOC_RONG_7_SAO; i++) {
+                        Item ball = InventoryService.gI().findItemBag(pl, i);
+                        if (ball != null) {
+                            InventoryService.gI().subQuantityItemsBag(pl, ball, 1);
                         }
-                        Service.gI().sendThongBao(pl, "Bạn còn thiếu viên ngọc rồng " + (i - NGOC_RONG_1_SAO + 1) + " sao");
-                        return;
                     }
                 }
-                for (int i = begin; i <= NGOC_RONG_7_SAO; i++) {
-                    Item ball = InventoryService.gI().findItemBag(pl, i);
-                    if (ball != null) {
-                        InventoryService.gI().subQuantityItemsBag(pl, ball, 1);
+            }
+            if (missingStar > 0) {
+                synchronized (this) {
+                    if (this.playerSummonShenron == pl) {
+                        isShenronAppear = false;
+                        playerSummonShenron = null;
+                        playerSummonShenronId = -1;
+                        mapShenronAppear = null;
                     }
                 }
+                Service.gI().sendThongBao(pl, "Bạn còn thiếu viên ngọc rồng " + missingStar + " sao");
+                return;
             }
             InventoryService.gI().sendItemBags(pl);
             sendNotifyShenronAppear();

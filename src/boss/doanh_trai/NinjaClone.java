@@ -48,9 +48,11 @@ public class NinjaClone extends Boss {
         if (plKill == null || this.zone == null) {
             return;
         }
-        int diem = 5;
-        plKill.event.addEventPoint(diem);
-        Service.gI().sendThongBao(plKill, "+5 Point");
+        if (!plKill.isBot && plKill.event != null) {
+            int diem = 5;
+            plKill.event.addEventPoint(diem);
+            Service.gI().sendThongBao(plKill, "+5 Point");
+        }
         if (Util.isTrue(10, 100)) {
             ItemMap it = new ItemMap(this.zone, 17, 1, this.location.x, this.zone.map.yPhysicInTop(this.location.x,
                     this.location.y - 24), plKill.id);
@@ -60,6 +62,9 @@ public class NinjaClone extends Boss {
 
     @Override
     public void joinMap() {
+        if (this.zone == null || this.boss == null || this.boss.location == null) {
+            return;
+        }
         ChangeMapService.gI().changeMap(this, this.zone,
                 this.boss.location.x + Util.nextInt(-200, 200), this.boss.location.y);
         this.changeStatus(BossStatus.CHAT_S);

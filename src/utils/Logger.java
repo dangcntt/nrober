@@ -2,10 +2,12 @@ package utils;
 
 import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileWriter;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.concurrent.ExecutorService;
@@ -179,13 +181,29 @@ public class Logger {
     private static final ThreadLocal<SimpleDateFormat> FILE_LOG_DATE_FORMAT =
             ThreadLocal.withInitial(() -> new SimpleDateFormat("dd/MM/yyyy + HH:mm:ss"));
 
+    private static String sanitizeFileName(String name) {
+        String sanitized = name.replace("..", "_")
+                .replace('/', '_')
+                .replace('\\', '_')
+                .replaceAll("[^a-zA-Z0-9._-]", "_");
+        if (sanitized.isBlank() || ".".equals(sanitized) || "..".equals(sanitized)) {
+            return "unknown";
+        }
+        return sanitized;
+    }
+
     public static void fileLog(String playerName, String string) {
+        if (playerName == null || playerName.isBlank()) {
+            return;
+        }
+        String safeName = sanitizeFileName(playerName);
         FILE_LOG_EXECUTOR.submit(() -> {
             try {
                 String timeNow = FILE_LOG_DATE_FORMAT.get().format(new Date());
                 String logEntry = timeNow + " + " + string;
-                writeFile("log/" + playerName + "_log.txt", logEntry);
+                writeFile("log/" + safeName + "_log.txt", logEntry);
             } catch (IOException e) {
+                Logger.error("Logger.fileLog failed for " + safeName + ": " + e.getMessage() + "\n");
             }
         });
     }
@@ -196,7 +214,10 @@ public class Logger {
         if (parent != null && !parent.exists()) {
             parent.mkdirs();
         }
-        try (FileWriter fw = new FileWriter(file, true); BufferedWriter bw = new BufferedWriter(fw); PrintWriter out = new PrintWriter(bw)) {
+        try (FileOutputStream fos = new FileOutputStream(file, true);
+             OutputStreamWriter osw = new OutputStreamWriter(fos, StandardCharsets.UTF_8);
+             BufferedWriter bw = new BufferedWriter(osw);
+             PrintWriter out = new PrintWriter(bw)) {
             out.println(content);
         }
     }

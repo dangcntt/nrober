@@ -47,9 +47,11 @@ public class TrungUyXanhLo extends Boss {
         if (plKill == null || this.zone == null) {
             return;
         }
-        int diem = 5;
-        plKill.event.addEventPoint(diem);
-        Service.gI().sendThongBao(plKill, "+5 Point");
+        if (!plKill.isBot && plKill.event != null) {
+            int diem = 5;
+            plKill.event.addEventPoint(diem);
+            Service.gI().sendThongBao(plKill, "+5 Point");
+        }
         // Xác suất rơi item 1560 (50%)
         if (Util.isTrue(50, 100)) {
             ItemMap it = new ItemMap(
@@ -63,7 +65,7 @@ public class TrungUyXanhLo extends Boss {
             Service.gI().dropItemMap(this.zone, it);
         }
 
-        // Xác suất rơi item 611 (30%)
+        // Xác suất rơi item 611 (100%)
         if (Util.isTrue(100, 100)) {
             ItemMap it = new ItemMap(
                     this.zone,

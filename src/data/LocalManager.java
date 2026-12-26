@@ -106,7 +106,8 @@ public class LocalManager {
             }
             Logger.log(Logger.GREEN, "Successfully loaded file properties!\n");
         } catch (final IOException | NumberFormatException ex) {
-            Logger.log(Logger.GREEN, "Không thể load file properties!\n");
+            Logger.error("Không thể load file properties: " + ex.getMessage() + "\n");
+            throw new IllegalStateException("Failed to load Config.properties", ex);
         } finally {
             properties.clear();
         }
@@ -127,9 +128,10 @@ public class LocalManager {
     }
 
     public static LocalResultSet executeQuery(final String query, final Object... objs) throws Exception {
+        final Object[] params = objs == null ? new Object[0] : objs;
         try (final Connection con = getConnection(); final PreparedStatement ps = con.prepareStatement(query)) {
-            for (int i = 0; i < objs.length; ++i) {
-                ps.setObject(i + 1, objs[i]);
+            for (int i = 0; i < params.length; ++i) {
+                ps.setObject(i + 1, params[i]);
             }
             if (LocalManager.LOG_QUERY) {
                 Logger.log(Logger.GREEN, "Thực thi thành công câu lệnh: " + ps.toString() + "\n");
@@ -156,12 +158,13 @@ public class LocalManager {
     }
 
     public static int executeUpdate(String query, final Object... objs) throws Exception {
+        final Object[] params = objs == null ? new Object[0] : objs;
         String trimmed = query.trim();
         if (trimmed.regionMatches(true, 0, "insert", 0, 6) && trimmed.endsWith("()")) {
             final StringBuilder sb = new StringBuilder("(");
-            for (int i = 0; i < objs.length; ++i) {
+            for (int i = 0; i < params.length; ++i) {
                 sb.append("?");
-                if (i < objs.length - 1) {
+                if (i < params.length - 1) {
                     sb.append(",");
                 }
             }
@@ -170,8 +173,8 @@ public class LocalManager {
             query = query.substring(0, pos) + sb.toString() + query.substring(pos + 2);
         }
         try (final Connection con = getConnection(); final PreparedStatement ps = con.prepareStatement(query)) {
-            for (int j = 0; j < objs.length; ++j) {
-                ps.setObject(j + 1, objs[j]);
+            for (int j = 0; j < params.length; ++j) {
+                ps.setObject(j + 1, params[j]);
             }
             if (LocalManager.LOG_QUERY) {
                 Logger.log(Logger.GREEN, "Thực thi thành công câu lệnh: " + ps.toString() + "\n");
@@ -183,13 +186,30 @@ public class LocalManager {
         }
     }
 
+    private static String requireConfig(String value, String key) {
+        if (value == null || value.isBlank()) {
+            Logger.error("Missing required database config key: " + key + "\n");
+            throw new IllegalStateException("Missing required database config key: " + key);
+        }
+        return value;
+    }
+
     private static HikariConfig createConfig(String poolName, String databaseName) {
+        String driver = requireConfig(DRIVER, "database.driver");
+        String host = requireConfig(DB_HOST, "database.host");
+        String port = requireConfig(DB_PORT, "database.port");
+        String dbName = requireConfig(databaseName, "database.name");
+        String user = requireConfig(DB_USER, "database.user");
+        if (DB_PASSWORD == null) {
+            Logger.error("Missing required database config key: database.pass\n");
+            throw new IllegalStateException("Missing required database config key: database.pass");
+        }
         HikariConfig config = new HikariConfig();
-        config.setDriverClassName(DRIVER);
+        config.setDriverClassName(driver);
         config.setJdbcUrl(server.DBConnecter.ensureVietnamTimezone(
                 String.format("jdbc:mysql://%s:%s/%s?useUnicode=yes&characterEncoding=UTF-8",
-                        DB_HOST, DB_PORT, databaseName)));
-        config.setUsername(DB_USER);
+                        host, port, dbName)));
+        config.setUsername(user);
         config.setPassword(DB_PASSWORD);
         config.setMinimumIdle(Math.max(1, MIN_CONN));
         config.setMaximumPoolSize(Math.max(8, MAX_CONN));

@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * Cầu nối trực tiếp trong bộ nhớ giữa giao diện Java Swing và Backend API (WebAdminApiHandler / WebAdminGameOps).
@@ -121,6 +122,49 @@ public final class PanelBackend {
         });
     }
 
+    public static <T> void callAsyncPrepared(String method, String action, JsonObject params,
+                                             Function<JsonObject, T> prepareOnWorker,
+                                             Consumer<T> onSuccess, Consumer<String> onError) {
+        runAsync(() -> {
+            try {
+                JsonObject res = "POST".equalsIgnoreCase(method) ? post(action, params) : get(action, params);
+                if (isOk(res)) {
+                    T prepared = prepareOnWorker != null ? prepareOnWorker.apply(res) : null;
+                    if (onSuccess != null) {
+                        SwingUtilities.invokeLater(() -> onSuccess.accept(prepared));
+                    }
+                } else {
+                    String err = msg(res, "Thao tác không thành công.");
+                    if (onError != null) {
+                        SwingUtilities.invokeLater(() -> onError.accept(err));
+                    }
+                }
+            } catch (Throwable t) {
+                String err = t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
+                if (onError != null) {
+                    SwingUtilities.invokeLater(() -> onError.accept(err));
+                }
+            }
+        });
+    }
+
+    public static void preloadIconIds(Iterable<Integer> iconIds, int size, Runnable onDoneEdt) {
+        if (iconIds == null) return;
+        List<Integer> snapshot = new ArrayList<>();
+        for (Integer id : iconIds) {
+            if (id != null && id > 0) snapshot.add(id);
+        }
+        if (snapshot.isEmpty()) return;
+        runAsync(() -> {
+            for (Integer id : snapshot) {
+                loadIconById(id, size);
+            }
+            if (onDoneEdt != null) {
+                SwingUtilities.invokeLater(onDoneEdt);
+            }
+        });
+    }
+
     public static synchronized void ensureTemplatesLoaded() {
         if (templatesLoaded) return;
         try {
@@ -187,18 +231,34 @@ public final class PanelBackend {
     // =========================================================================
     // BOUNDED LRU GAME ICON LOADER (< 1.5 MB RAM)
     // =========================================================================
+    public static ImageIcon getCachedIconById(int iconId, int size) {
+        if (iconId <= 0) {
+            return placeholderIcon(iconId >= 0 ? String.valueOf(iconId) : "?", size);
+        }
+        String key = "id:" + iconId + ":" + size;
+        synchronized (ICON_LRU) {
+            return ICON_LRU.get(key);
+        }
+    }
+
     public static ImageIcon loadIconById(int iconId, int size) {
         if (iconId <= 0) {
             return placeholderIcon(iconId >= 0 ? String.valueOf(iconId) : "?", size);
         }
         String key = "id:" + iconId + ":" + size;
-        ImageIcon cached = ICON_LRU.get(key);
-        if (cached != null) return cached;
+        synchronized (ICON_LRU) {
+            ImageIcon cached = ICON_LRU.get(key);
+            if (cached != null) return cached;
+        }
 
         File f = WebAdminServer.gI().resolveIconFile(iconId);
         ImageIcon icon = loadScaledPng(f, size, String.valueOf(iconId));
-        ICON_LRU.put(key, icon);
-        return icon;
+        synchronized (ICON_LRU) {
+            ImageIcon existing = ICON_LRU.get(key);
+            if (existing != null) return existing;
+            ICON_LRU.put(key, icon);
+            return icon;
+        }
     }
 
     public static ImageIcon loadIconByHead(int headId, int size) {
@@ -222,7 +282,9 @@ public final class PanelBackend {
     }
 
     public static void clearIconMemory() {
-        ICON_LRU.clear();
+        synchronized (ICON_LRU) {
+            ICON_LRU.clear();
+        }
     }
 
     private static ImageIcon loadScaledPng(File file, int size, String fallbackLabel) {
@@ -250,8 +312,10 @@ public final class PanelBackend {
 
     private static ImageIcon placeholderIcon(String text, int size) {
         String key = "ph:" + text + ":" + size;
-        ImageIcon cached = ICON_LRU.get(key);
-        if (cached != null) return cached;
+        synchronized (ICON_LRU) {
+            ImageIcon cached = ICON_LRU.get(key);
+            if (cached != null) return cached;
+        }
         BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -268,8 +332,12 @@ public final class PanelBackend {
         g.drawString(s, (size - sw) / 2, (size + sh) / 2 - 2);
         g.dispose();
         ImageIcon icon = new ImageIcon(img);
-        ICON_LRU.put(key, icon);
-        return icon;
+        synchronized (ICON_LRU) {
+            ImageIcon existing = ICON_LRU.get(key);
+            if (existing != null) return existing;
+            ICON_LRU.put(key, icon);
+            return icon;
+        }
     }
 
     public static Image loadBearLogoImage() {

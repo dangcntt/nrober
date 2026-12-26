@@ -39,10 +39,14 @@ public class Achievement {
         if (aq != null) {
             switch (index) {
                 case 0, 1, 16 -> {
-                    aq.completed = player.nPoint.power;
+                    if (player != null && player.nPoint != null) {
+                        aq.completed = player.nPoint.power;
+                    }
                 }
                 case 2 -> {
-                    aq.completed = player.magicTree.level;
+                    if (player != null && player.magicTree != null) {
+                        aq.completed = player.magicTree.level;
+                    }
                 }
                 case ConstAchievement.HOAT_DONG_CHAM_CHI -> {
                     return aq.completed / (60 * 60 * 1000);
@@ -64,14 +68,29 @@ public class Achievement {
     }
 
     public boolean canReward(int index) {
+        if (Manager.ACHIEVEMENT_TEMPLATE == null || index < 0 || index >= Manager.ACHIEVEMENT_TEMPLATE.size()) {
+            return false;
+        }
         AchievementQuest aq = get(index);
         AchievementTemplate at = Manager.ACHIEVEMENT_TEMPLATE.get(index);
-        return aq != null && !aq.isRecieve && getCompleted(index) >= at.maxCount;
+        return aq != null && at != null && !aq.isRecieve && getCompleted(index) >= at.maxCount;
     }
 
     public void done(int index, long completed) {
         if (index >= 0 && index < achievementList.size()) {
-            achievementList.set(index, new AchievementQuest(get(index).completed + completed, get(index).isRecieve));
+            AchievementQuest aq = get(index);
+            if (aq == null) {
+                return;
+            }
+            long updated;
+            if (completed > 0 && aq.completed > Long.MAX_VALUE - completed) {
+                updated = Long.MAX_VALUE;
+            } else if (completed < 0 && aq.completed < Long.MIN_VALUE - completed) {
+                updated = Long.MIN_VALUE;
+            } else {
+                updated = aq.completed + completed;
+            }
+            achievementList.set(index, new AchievementQuest(updated, aq.isRecieve));
         }
     }
 

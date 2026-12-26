@@ -262,7 +262,12 @@ public final class DashboardView extends PanelView {
             kpiRam.setData(usedRam + " / " + maxRam + " MB", "Sử dụng " + ramPct + "% JVM Heap (Thuần Swing)", PanelTheme.PRIMARY);
             kpiRam.setMeter(ramPct);
 
-            double cpu = srv.has("cpu_percent") ? srv.get("cpu_percent").getAsDouble() : 0.0;
+            double cpu = (srv.has("cpu_percent")
+                    && srv.get("cpu_percent").isJsonPrimitive()
+                    && srv.getAsJsonPrimitive("cpu_percent").isNumber())
+                    ? srv.get("cpu_percent").getAsDouble()
+                    : 0.0;
+            if (!Double.isFinite(cpu)) cpu = 0.0;
             int threads = WebAdminCodec.getInt(srv, "threads", 0);
             kpiCpu.setData(String.format("%.1f%%", cpu), "Threads: " + threads + " | Java " + WebAdminCodec.getStr(res, "java_version", ""), PanelTheme.TEXT);
             kpiCpu.setMeter((int) Math.round(cpu));

@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import server.webadmin.WebAdminCodec;
 
+import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -21,7 +22,9 @@ import java.awt.Dimension;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Phân hệ 03: Danh Sách Người Chơi (Chỉnh sửa hồ sơ đầy đủ, hành trang/rương/trang bị, đệ tử, nhiệm vụ, danh hiệu, Buff & Thu hồi vật phẩm toàn server).
@@ -133,20 +136,14 @@ public final class PlayersView extends PanelView {
         q.addProperty("page", page);
         q.addProperty("per_page", PER_PAGE);
 
-        apiGet("players_list", q, res -> {
-            rows.clear();
-            model.setRowCount(0);
-            total = WebAdminCodec.getInt(res, "total", 0);
-            int maxP = Math.max(1, (int) Math.ceil(total / (double) PER_PAGE));
-            lblPage.setText("Trang " + page + " / " + maxP + " (" + PanelTheme.fmtNum(total) + " nhân vật)");
-            btnPrev.setEnabled(page > 1);
-            btnNext.setEnabled(page < maxP);
-
-            for (JsonObject r : PanelBackend.toList(res.getAsJsonArray("rows"))) {
-                rows.add(r);
+        PanelBackend.callAsyncPrepared("GET", "players_list", q, res -> {
+            int totalCount = WebAdminCodec.getInt(res, "total", 0);
+            List<JsonObject> fetched = PanelBackend.toList(res.getAsJsonArray("rows"));
+            List<Object[]> tableRows = new ArrayList<>(fetched.size());
+            for (JsonObject r : fetched) {
                 int head = WebAdminCodec.getInt(r, "head", 0);
                 boolean online = WebAdminCodec.getBool(r, "is_online", false);
-                model.addRow(new Object[]{
+                tableRows.add(new Object[]{
                         PanelBackend.loadIconByHead(head, 24),
                         "#" + WebAdminCodec.getInt(r, "id", 0),
                         WebAdminCodec.getStr(r, "name", ""),
@@ -158,7 +155,25 @@ public final class PlayersView extends PanelView {
                         online ? "ONLINE" : "Offline"
                 });
             }
-        });
+            return new Object[]{totalCount, fetched, tableRows};
+        }, prepared -> {
+            rows.clear();
+            model.setRowCount(0);
+            total = (Integer) prepared[0];
+            int maxP = Math.max(1, (int) Math.ceil(total / (double) PER_PAGE));
+            lblPage.setText("Trang " + page + " / " + maxP + " (" + PanelTheme.fmtNum(total) + " nhân vật)");
+            btnPrev.setEnabled(page > 1);
+            btnNext.setEnabled(page < maxP);
+
+            @SuppressWarnings("unchecked")
+            List<JsonObject> fetched = (List<JsonObject>) prepared[1];
+            @SuppressWarnings("unchecked")
+            List<Object[]> tableRows = (List<Object[]>) prepared[2];
+            rows.addAll(fetched);
+            for (Object[] tr : tableRows) {
+                model.addRow(tr);
+            }
+        }, err -> toast(err, false));
     }
 
     private void openQuickAssetsDialog(JsonObject r) {
@@ -181,11 +196,29 @@ public final class PlayersView extends PanelView {
         JButton btnCancel = PanelTheme.ghostBtn("Hủy");
         btnCancel.addActionListener(e -> dlg.dispose());
         btnOk.addActionListener(e -> {
+            Long gold = PanelTheme.tryParseLong(tfGold.getText());
+            if (gold == null || gold < 0) {
+                PanelTheme.alertError(dlg, "Giá trị Vàng (Gold) không hợp lệ hoặc vượt giới hạn.");
+                tfGold.requestFocusInWindow();
+                return;
+            }
+            Integer gem = PanelTheme.tryParseInt(tfGem.getText());
+            if (gem == null || gem < 0) {
+                PanelTheme.alertError(dlg, "Giá trị Ngọc Xanh (Gem) không hợp lệ hoặc vượt giới hạn.");
+                tfGem.requestFocusInWindow();
+                return;
+            }
+            Integer ruby = PanelTheme.tryParseInt(tfRuby.getText());
+            if (ruby == null || ruby < 0) {
+                PanelTheme.alertError(dlg, "Giá trị Hồng Ngọc (Ruby) không hợp lệ hoặc vượt giới hạn.");
+                tfRuby.requestFocusInWindow();
+                return;
+            }
             JsonObject p = new JsonObject();
             p.addProperty("id", id);
-            p.addProperty("gold", PanelTheme.parseLongSafe(tfGold.getText(), 0L));
-            p.addProperty("gem", PanelTheme.parseIntSafe(tfGem.getText(), 0));
-            p.addProperty("ruby", PanelTheme.parseIntSafe(tfRuby.getText(), 0));
+            p.addProperty("gold", gold);
+            p.addProperty("gem", gem);
+            p.addProperty("ruby", ruby);
             apiPost("player_quick_assets", p, res -> {
                 dlg.dispose();
                 refreshData();
@@ -517,8 +550,12 @@ public final class PlayersView extends PanelView {
             ptOut.addProperty("defg", PanelTheme.parseIntSafe(tfDefg.getText(), 0));
             ptOut.addProperty("critg", PanelTheme.parseIntSafe(tfCritg.getText(), 0));
             ptOut.addProperty("nang_dong", PanelTheme.parseIntSafe(tfNangDong.getText(), 0));
-            ptOut.addProperty("hp", PanelTheme.parseLongSafe(tfHpg.getText(), 200L));
-            ptOut.addProperty("mp", PanelTheme.parseLongSafe(tfMpg.getText(), 200L));
+            if (pt.has("hp") && pt.get("hp").isJsonPrimitive() && pt.get("hp").getAsJsonPrimitive().isNumber()) {
+                ptOut.addProperty("hp", pt.get("hp").getAsLong());
+            }
+            if (pt.has("mp") && pt.get("mp").isJsonPrimitive() && pt.get("mp").getAsJsonPrimitive().isNumber()) {
+                ptOut.addProperty("mp", pt.get("mp").getAsLong());
+            }
             pl.add("point", ptOut);
 
             pl.add("items_body", bodySlots);
@@ -581,9 +618,15 @@ public final class PlayersView extends PanelView {
         t.setRowHeight(30);
         PanelTheme.setColWidths(t, 45, 42, 65, 200, 60, 340);
 
+        Set<Integer> requestedIcons = new HashSet<>();
+        Runnable[] reloadRef = new Runnable[1];
         Runnable reload = () -> {
             m.setRowCount(0);
+            Set<Integer> missingIcons = new HashSet<>();
             for (int i = 0; i < slots.size(); i++) {
+                if (slots.get(i) == null || !slots.get(i).isJsonObject()) {
+                    continue;
+                }
                 JsonObject s = slots.get(i).getAsJsonObject();
                 int iid = WebAdminCodec.getInt(s, "id", -1);
                 int qty = WebAdminCodec.getInt(s, "quantity", 0);
@@ -596,21 +639,35 @@ public final class PlayersView extends PanelView {
                         optStr.append(!lb.isEmpty() ? lb : PanelBackend.formatOption(WebAdminCodec.getInt(o, "id", 0), WebAdminCodec.getInt(o, "param", 0)));
                     }
                 }
+                ImageIcon icon = null;
+                if (iid >= 0) {
+                    int iconId = ic > 0 ? ic : WebAdminCodec.getInt(s, "icon_id", -1);
+                    icon = PanelBackend.getCachedIconById(iconId, 22);
+                    if (icon == null && iconId > 0 && requestedIcons.add(iconId)) {
+                        missingIcons.add(iconId);
+                    }
+                }
                 m.addRow(new Object[]{
                         i,
-                        iid >= 0 ? PanelBackend.loadIconById(ic > 0 ? ic : WebAdminCodec.getInt(s, "icon_id", -1), 22) : null,
+                        icon,
                         iid >= 0 ? ("#" + iid) : "—",
                         iid >= 0 ? WebAdminCodec.getStr(s, "name", "Item #" + iid) : "(Ô trống)",
                         qty,
                         optStr.toString()
                 });
             }
+            if (!missingIcons.isEmpty()) {
+                PanelBackend.preloadIconIds(missingIcons, 22, () -> {
+                    if (reloadRef[0] != null) reloadRef[0].run();
+                });
+            }
         };
+        reloadRef[0] = reload;
         reload.run();
 
         Runnable editSlot = () -> {
             int r = t.getSelectedRow();
-            if (r < 0 || r >= slots.size()) return;
+            if (r < 0 || r >= slots.size() || slots.get(r) == null || !slots.get(r).isJsonObject()) return;
             JsonObject s = slots.get(r).getAsJsonObject();
             JDialog sd = PanelTheme.createDialog(owner, "Sửa ô #" + r, 560, 400);
             JPanel sr = new JPanel(new BorderLayout(0, 10));
@@ -626,7 +683,8 @@ public final class PlayersView extends PanelView {
                 tfId.setText(String.valueOf(WebAdminCodec.getInt(ch, "id", -1)));
                 lblName.setText(WebAdminCodec.getStr(ch, "NAME", ""));
                 chosenIcon[0] = WebAdminCodec.getInt(ch, "icon_id", -1);
-                if (PanelTheme.parseIntSafe(tfQty.getText(), 0) <= 0) tfQty.setText("1");
+                Integer curQty = PanelTheme.tryParseInt(tfQty.getText());
+                if (curQty == null || curQty <= 0) tfQty.setText("1");
             }));
 
             PanelTheme.OptionEditorPanel optEd = new PanelTheme.OptionEditorPanel(false);
@@ -642,10 +700,20 @@ public final class PlayersView extends PanelView {
             JButton bCancel = PanelTheme.ghostBtn("Hủy");
             bCancel.addActionListener(ev -> sd.dispose());
             bOk.addActionListener(ev -> {
-                int newId = PanelTheme.parseIntSafe(tfId.getText(), -1);
-                int newQty = PanelTheme.parseIntSafe(tfQty.getText(), 0);
+                Integer newId = PanelTheme.tryParseInt(tfId.getText());
+                if (newId == null || newId < -1) {
+                    PanelTheme.alertError(sd, "Item ID không hợp lệ (nhập -1 để để trống hoặc số nguyên >= 0).");
+                    tfId.requestFocusInWindow();
+                    return;
+                }
+                Integer newQty = PanelTheme.tryParseInt(tfQty.getText());
+                if (newQty == null || (newId >= 0 && newQty < 1)) {
+                    PanelTheme.alertError(sd, "Số lượng không hợp lệ (nhập số nguyên >= 1).");
+                    tfQty.requestFocusInWindow();
+                    return;
+                }
                 s.addProperty("id", newId);
-                s.addProperty("quantity", newId >= 0 ? Math.max(1, newQty) : 0);
+                s.addProperty("quantity", newId >= 0 ? newQty : 0);
                 s.addProperty("name", newId >= 0 ? lblName.getText() : "(Ô trống)");
                 s.addProperty("icon_id", chosenIcon[0]);
                 s.add("options", newId >= 0 ? optEd.getOptionsJson() : new JsonArray());
@@ -673,7 +741,15 @@ public final class PlayersView extends PanelView {
         bEdit.addActionListener(e -> editSlot.run());
         bClear.addActionListener(e -> {
             int r = t.getSelectedRow();
-            if (r >= 0 && r < slots.size()) {
+            if (r >= 0 && r < slots.size() && slots.get(r) != null && slots.get(r).isJsonObject()) {
+                int ans = JOptionPane.showConfirmDialog(
+                        owner,
+                        "Xóa trắng vật phẩm và toàn bộ chỉ số tại ô #" + r + "?",
+                        "Xác nhận xóa ô",
+                        JOptionPane.YES_NO_OPTION,
+                        JOptionPane.WARNING_MESSAGE
+                );
+                if (ans != JOptionPane.YES_OPTION) return;
                 JsonObject s = slots.get(r).getAsJsonObject();
                 s.addProperty("id", -1);
                 s.addProperty("quantity", 0);

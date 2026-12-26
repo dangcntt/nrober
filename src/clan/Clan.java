@@ -169,7 +169,10 @@ public class Clan {
     }
 
     public void sendMessageClan(ClanMessage cmg) {
-        Message msg;
+        if (cmg == null) {
+            return;
+        }
+        Message msg = null;
         try {
             msg = new Message(-51);
             msg.writer().writeByte(cmg.type);
@@ -191,11 +194,16 @@ public class Clan {
                 msg.writer().writeByte(cmg.isNewMessage);
             }
             for (Player pl : this.membersInGame) {
-                pl.sendMessage(msg);
+                if (pl != null) {
+                    pl.sendMessage(msg);
+                }
             }
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -268,7 +276,7 @@ public class Clan {
 
     public Player getPlayerOnline(int playerId) {
         for (Player player : this.membersInGame) {
-            if (player.id == playerId) {
+            if (player != null && player.id == playerId) {
                 return player;
             }
         }
@@ -295,8 +303,13 @@ public class Clan {
 
     //xóa khi member rời clan or bị kích
     public void removeClanMember(ClanMember cm) {
-        this.members.remove(cm);
-        cm.dispose();
+        if (cm == null) {
+            return;
+        }
+        synchronized (this) {
+            this.members.remove(cm);
+            cm.dispose();
+        }
     }
 
     public byte getCurrMembers() {
@@ -326,34 +339,38 @@ public class Clan {
     }
 
     public void insert() {
-        JSONArray dataArray = new JSONArray();
-        JSONObject dataObject = new JSONObject();
-        for (ClanMember cm : this.members) {
-            dataObject.put("id", cm.id);
-            dataObject.put("name", cm.name);
-            dataObject.put("head", cm.head);
-            dataObject.put("body", cm.body);
-            dataObject.put("leg", cm.leg);
-            dataObject.put("role", cm.role);
-            dataObject.put("donate", cm.donate);
-            dataObject.put("receive_donate", cm.receiveDonate);
-            dataObject.put("member_point", cm.memberPoint);
-            dataObject.put("clan_point", cm.clanPoint);
-            dataObject.put("join_time", cm.joinTime);
-            dataObject.put("ask_pea_time", cm.timeAskPea);
-            dataObject.put("power", cm.powerPoint);
-            dataArray.add(dataObject.toJSONString());
-            dataObject.clear();
+        String member;
+        String topBanDoKhoBau;
+        String thongTinLeader;
+        String top;
+        synchronized (this) {
+            JSONArray dataArray = new JSONArray();
+            JSONObject dataObject = new JSONObject();
+            for (ClanMember cm : this.members) {
+                dataObject.put("id", cm.id);
+                dataObject.put("name", cm.name);
+                dataObject.put("head", cm.head);
+                dataObject.put("body", cm.body);
+                dataObject.put("leg", cm.leg);
+                dataObject.put("role", cm.role);
+                dataObject.put("donate", cm.donate);
+                dataObject.put("receive_donate", cm.receiveDonate);
+                dataObject.put("member_point", cm.memberPoint);
+                dataObject.put("clan_point", cm.clanPoint);
+                dataObject.put("join_time", cm.joinTime);
+                dataObject.put("ask_pea_time", cm.timeAskPea);
+                dataObject.put("power", cm.powerPoint);
+                dataArray.add(dataObject.toJSONString());
+                dataObject.clear();
+            }
+
+            member = dataArray.toJSONString();
+            dataArray.clear();
+
+            topBanDoKhoBau = "[" + levelDoneBanDoKhoBau + "," + thoiGianHoanThanhBDKB + "]";
+            thongTinLeader = buildLeaderJson();
+            top = dataArray.toJSONString();
         }
-
-        String member = dataArray.toJSONString();
-        dataArray.clear();
-
-        String topBanDoKhoBau = "[" + levelDoneBanDoKhoBau + "," + thoiGianHoanThanhBDKB + "]";
-
-        String thongTinLeader = buildLeaderJson();
-
-        String top = dataArray.toJSONString();
 
         try (Connection con = LocalManager.getConnection();
              PreparedStatement ps = con.prepareStatement("insert into clan (id, name, name_2, slogan, img_id, power_point, max_member, clan_point, level, members, tops, thanhTichBDKB, thongTinLeader) "
@@ -393,32 +410,35 @@ public class Clan {
     }
 
     public void update() {
-        JSONArray dataArray = new JSONArray();
-        JSONObject dataObject = new JSONObject();
-        for (ClanMember cm : this.members) {
-            dataObject.put("id", cm.id);
-            dataObject.put("name", cm.name);
-            dataObject.put("head", cm.head);
-            dataObject.put("body", cm.body);
-            dataObject.put("leg", cm.leg);
-            dataObject.put("role", cm.role);
-            dataObject.put("donate", cm.donate);
-            dataObject.put("receive_donate", cm.receiveDonate);
-            dataObject.put("member_point", cm.memberPoint);
-            dataObject.put("clan_point", cm.clanPoint);
-            dataObject.put("join_time", cm.joinTime);
-            dataObject.put("ask_pea_time", cm.timeAskPea);
-            dataObject.put("power", cm.powerPoint);
-            dataArray.add(dataObject.toJSONString());
-            dataObject.clear();
+        String member;
+        String topBanDoKhoBau;
+        String thongTinLeader;
+        synchronized (this) {
+            JSONArray dataArray = new JSONArray();
+            JSONObject dataObject = new JSONObject();
+            for (ClanMember cm : this.members) {
+                dataObject.put("id", cm.id);
+                dataObject.put("name", cm.name);
+                dataObject.put("head", cm.head);
+                dataObject.put("body", cm.body);
+                dataObject.put("leg", cm.leg);
+                dataObject.put("role", cm.role);
+                dataObject.put("donate", cm.donate);
+                dataObject.put("receive_donate", cm.receiveDonate);
+                dataObject.put("member_point", cm.memberPoint);
+                dataObject.put("clan_point", cm.clanPoint);
+                dataObject.put("join_time", cm.joinTime);
+                dataObject.put("ask_pea_time", cm.timeAskPea);
+                dataObject.put("power", cm.powerPoint);
+                dataArray.add(dataObject.toJSONString());
+                dataObject.clear();
+            }
+
+            member = dataArray.toJSONString();
+            topBanDoKhoBau = "[" + levelDoneBanDoKhoBau + "," + thoiGianHoanThanhBDKB + "]";
+            thongTinLeader = buildLeaderJson();
+            dataArray.clear();
         }
-
-        String member = dataArray.toJSONString();
-        String topBanDoKhoBau = "[" + levelDoneBanDoKhoBau + "," + thoiGianHoanThanhBDKB + "]";
-
-        String thongTinLeader = buildLeaderJson();
-
-        dataArray.clear();
 
         try (Connection con = LocalManager.getConnection();
              PreparedStatement ps = con.prepareStatement("UPDATE clan SET slogan = ?, img_id = ?, power_point = ?, max_member = ?, clan_point = ?, "

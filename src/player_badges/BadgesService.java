@@ -11,13 +11,15 @@ import player.Player;
 public class BadgesService {
 
     public static void turnOnBadges(Player player, int id) {
-        if (player.dataBadges != null) {
+        if (player == null || player.dataBadges == null) {
+            return;
+        }
+        synchronized (player.dataBadges) {
             for (BadgesData data : player.dataBadges) {
-                if (data.idBadGes == id) {
-                    data.isUse = true;
-                } else {
-                    data.isUse = false;
+                if (data == null) {
+                    continue;
                 }
+                data.isUse = (data.idBadGes == id);
             }
         }
     }

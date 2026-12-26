@@ -21,18 +21,25 @@ public class TabShopHocKynang extends TabShop {
         this.id = tabShop.id;
         this.name = tabShop.name;
 
-        for (ItemShop itemShop : tabShop.itemShops) {
-            if (itemShop.temp.gender == player.gender || itemShop.temp.gender > 2) {
-                boolean shouldAdd = true;
-                for (Integer i : player.BoughtSkill) {//check xem co ki nang chua
-                    if (itemShop.temp.id == i) {
-                        shouldAdd = false;
-                        break;
-                    }
+        if (tabShop.itemShops != null) {
+            for (ItemShop itemShop : tabShop.itemShops) {
+                if (itemShop == null || itemShop.temp == null) {
+                    continue;
                 }
-                if (shouldAdd) {
-                    
-                    this.itemShops.add(new ItemShop(itemShop));
+                if (itemShop.temp.gender == player.gender || itemShop.temp.gender > 2) {
+                    boolean shouldAdd = true;
+                    if (player.BoughtSkill != null) {
+                        for (Integer i : player.BoughtSkill) {//check xem co ki nang chua
+                            if (i != null && itemShop.temp.id == i) {
+                                shouldAdd = false;
+                                break;
+                            }
+                        }
+                    }
+                    if (shouldAdd) {
+
+                        this.itemShops.add(new ItemShop(itemShop));
+                    }
                 }
             }
         }

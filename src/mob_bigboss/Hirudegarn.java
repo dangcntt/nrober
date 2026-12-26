@@ -111,10 +111,15 @@ public class Hirudegarn extends BigBoss {
 
                 if (Util.isTrue(1, 40)) {
                     int yDrop = this.zone.map.yPhysicInTop(this.location.x, this.location.y - 24);
-                    ItemMap it = ItemService.gI().randDoTL(this.zone, 1, this.location.x, yDrop, -1);
-                    if (it != null) {
-                        Service.gI().dropItemMap(this.zone, it);
+                    short[] possibleIds = {555, 557, 559};
+                    short idItem = possibleIds[Util.nextInt(possibleIds.length)];
+                    ItemMap it = new ItemMap(this.zone, idItem, 1, this.location.x, yDrop, -1);
+                    ItemMap itemWithOptions = ItemService.gI().randDoTL(this.zone, 1, this.location.x, yDrop, -1);
+                    if (itemWithOptions != null && itemWithOptions.options != null) {
+                        it.options.clear();
+                        it.options.addAll(itemWithOptions.options);
                     }
+                    Service.gI().dropItemMap(this.zone, it);
                 }
                 Service.gI().sendBigBoss2(this.zone, action, this);
                 if (lvMob <= 2) {

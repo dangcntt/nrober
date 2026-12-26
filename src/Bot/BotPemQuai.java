@@ -155,13 +155,12 @@ public class BotPemQuai {
                 snapshot = new ArrayList<>(z.items);
             }
 
-            long absBotId = Math.abs(this.bot.id);
             for (ItemMap item : snapshot) {
                 if (item == null || item.isPickedUp || item.itemTemplate == null || item.itemTemplate.type == 22) {
                     continue;
                 }
                 int ownerId = Math.abs(item.playerId > 100_000_000 ? 1_000_000_000 - (int) item.playerId : (int) item.playerId);
-                if (ownerId != this.bot.id && item.playerId != this.bot.id && item.playerId != absBotId && item.playerId != -1) {
+                if (ownerId != this.bot.id && item.playerId != this.bot.id && item.playerId != -1) {
                     continue;
                 }
                 if (Util.getDistance(this.bot.location.x, this.bot.location.y, item.x, item.y) < 500) {
@@ -185,7 +184,7 @@ public class BotPemQuai {
                             continue;
                         }
                         int ownerId = Math.abs(item.playerId > 100_000_000 ? 1_000_000_000 - (int) item.playerId : (int) item.playerId);
-                        if (ownerId != this.bot.id && item.playerId != this.bot.id && item.playerId != absBotId && item.playerId != -1) {
+                        if (ownerId != this.bot.id && item.playerId != this.bot.id && item.playerId != -1) {
                             continue;
                         }
                         ItemMapService.gI().pickItem(this.bot, item.itemMapId, true);

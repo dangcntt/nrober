@@ -52,9 +52,11 @@ public class TrungUyThep extends Boss {
         if (plKill == null || this.zone == null) {
             return;
         }
-        int diem = 5;
-        plKill.event.addEventPoint(diem);
-        Service.gI().sendThongBao(plKill, "+5 Point");
+        if (!plKill.isBot && plKill.event != null) {
+            int diem = 5;
+            plKill.event.addEventPoint(diem);
+            Service.gI().sendThongBao(plKill, "+5 Point");
+        }
         // Xác suất rơi item 1560 (50%)
         if (Util.isTrue(50, 100)) {
             ItemMap it = new ItemMap(
@@ -159,14 +161,14 @@ public class TrungUyThep extends Boss {
     public void attack() {
         try {
             Player playerAtt = getPlayerAttack();
-            if (playerAtt == null || playerAtt.isDie() || playerAtt.location.x < 640 || playerAtt.location.x > 980) {
+            if (playerAtt == null || playerAtt.location == null || playerAtt.isDie() || playerAtt.location.x < 640 || playerAtt.location.x > 980) {
                 if (Util.canDoWithTime(lastTimeMove, 1500)) {
                     lastTimeMove = System.currentTimeMillis();
                     goToXY(884, 312, false);
                 }
                 return;
             }
-            if (playerAtt.location != null && playerAtt != null && playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone)) {
+            if (playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone)) {
                 if (this.isDie()) {
                     return;
                 }

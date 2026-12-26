@@ -30,20 +30,28 @@ import services.Service;
 public class Util {
 
     private static final Random rand;
-    private static final ThreadLocal<SimpleDateFormat> dateFormat =
-            ThreadLocal.withInitial(() -> new SimpleDateFormat("yyyy-MM-dd HH:mm:ss"));
-    private static final ThreadLocal<SimpleDateFormat> dateFormatDay =
-            ThreadLocal.withInitial(() -> new SimpleDateFormat("yyyy-MM-dd"));
+    private static final TimeZone VIETNAM_TZ = TimeZone.getTimeZone(TimeUtil.VIETNAM_ZONE);
+    private static final ThreadLocal<SimpleDateFormat> dateFormat = ThreadLocal.withInitial(() -> {
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+        sdf.setTimeZone(VIETNAM_TZ);
+        return sdf;
+    });
+    private static final ThreadLocal<SimpleDateFormat> dateFormatDay = ThreadLocal.withInitial(() -> {
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
+        sdf.setTimeZone(VIETNAM_TZ);
+        return sdf;
+    });
     private static final Locale locale = new Locale("vi", "VN");
-    private static final NumberFormat num = NumberFormat.getInstance(locale);
+    private static final ThreadLocal<NumberFormat> num = ThreadLocal.withInitial(() -> NumberFormat.getInstance(locale));
     private static final AtomicInteger TASK_THREAD_SEQ = new AtomicInteger(1);
+    private static final AtomicInteger TIMEOUT_THREAD_SEQ = new AtomicInteger(1);
     private static final ExecutorService SHARED_EXECUTOR = Executors.newCachedThreadPool(r -> {
         Thread t = new Thread(r, "util-task-" + TASK_THREAD_SEQ.getAndIncrement());
         t.setDaemon(true);
         return t;
     });
-    private static final ScheduledExecutorService SHARED_SCHEDULER = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "util-timeout");
+    private static final ScheduledExecutorService SHARED_SCHEDULER = Executors.newScheduledThreadPool(2, r -> {
+        Thread t = new Thread(r, "util-timeout-" + TIMEOUT_THREAD_SEQ.getAndIncrement());
         t.setDaemon(true);
         return t;
     });
@@ -57,7 +65,15 @@ public class Util {
     }
 
     public static boolean contains(String[] arr, String key) {
-        return Arrays.toString(arr).contains(key);
+        if (arr == null) {
+            return false;
+        }
+        for (String item : arr) {
+            if (Objects.equals(item, key)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static String numberToMoney(long power) {
@@ -182,7 +198,19 @@ public class Util {
     }
 
     public static int nextInt(int from, int to) {
-        return from + rand.nextInt(to - from + 1);
+        if (from > to) {
+            int tmp = from;
+            from = to;
+            to = tmp;
+        }
+        if (from == to) {
+            return from;
+        }
+        long span = (long) to - (long) from + 1L;
+        if (span <= Integer.MAX_VALUE) {
+            return from + rand.nextInt((int) span);
+        }
+        return (int) (from + rand.nextLong(span));
     }
 
     public static int nextInt(int max) {
@@ -190,7 +218,24 @@ public class Util {
     }
 
     public static long nextLong(long from, long to) {
-        return from + rand.nextLong(to - from + 1);
+        if (from > to) {
+            long tmp = from;
+            from = to;
+            to = tmp;
+        }
+        if (from == to) {
+            return from;
+        }
+        long diff = to - from;
+        if (diff >= 0 && diff < Long.MAX_VALUE) {
+            return from + rand.nextLong(diff + 1L);
+        }
+        while (true) {
+            long candidate = rand.nextLong();
+            if (candidate >= from && candidate <= to) {
+                return candidate;
+            }
+        }
     }
 
     public static long nextLong(long max) {
@@ -220,16 +265,23 @@ public class Util {
     }
 
     public static boolean isTrue(long ratioPercentage, long totalPercentage) {
-        long num = Util.nextLong(totalPercentage);
-        return num < ratioPercentage;
+        if (totalPercentage <= 0 || ratioPercentage <= 0) {
+            return false;
+        }
+        if (ratioPercentage >= totalPercentage) {
+            return true;
+        }
+        return Util.nextLong(totalPercentage) < ratioPercentage;
     }
 
     public static boolean isTrue(float ratioPercentage, long totalPercentage) {
-        if (ratioPercentage < 1) {
-            ratioPercentage *= 100;
-            totalPercentage *= 100;
+        if (totalPercentage <= 0 || Float.isNaN(ratioPercentage) || ratioPercentage <= 0f) {
+            return false;
         }
-        return isTrue((long) ratioPercentage, totalPercentage);
+        if (ratioPercentage >= totalPercentage) {
+            return true;
+        }
+        return rand.nextDouble() < ((double) ratioPercentage / (double) totalPercentage);
     }
 
     public static boolean isTrue(long ratioPercentage, long totalPercentage, int accuracy) {
@@ -250,11 +302,11 @@ public class Util {
     }
 
     public static boolean isTrue(float ratioPercentage, long totalPercentage, int accuracy) {
-        if (ratioPercentage < 1) {
-            ratioPercentage *= 100;
-            totalPercentage *= 100;
+        if (totalPercentage <= 0 || accuracy <= 0 || Float.isNaN(ratioPercentage) || ratioPercentage <= 0f) {
+            return false;
         }
-        return isTrue((long) ratioPercentage, totalPercentage, accuracy);
+        double chance = ((double) ratioPercentage / (double) totalPercentage) / accuracy;
+        return rand.nextDouble() < chance && Util.nextInt(accuracy) == 0;
     }
 
     public static String tinhgio(long ms) {
@@ -287,7 +339,7 @@ public class Util {
     }
 
     public static String format(double power) {
-        return num.format(power);
+        return num.get().format(power);
     }
 
     public static boolean haveSpecialCharacter(String text) {
@@ -364,11 +416,8 @@ public class Util {
     }
 
     public static boolean isAfterMidnight(long currenttimemillis) {
-        Instant instant = Instant.ofEpochMilli(currenttimemillis);
-        ZoneId zoneId = ZoneId.systemDefault();
-        ZonedDateTime zonedDateTime = ZonedDateTime.ofInstant(instant, zoneId);
-        LocalDate otherDate = zonedDateTime.toLocalDate();
-        LocalDate currentDate = LocalDate.now();
+        LocalDate otherDate = Instant.ofEpochMilli(currenttimemillis).atZone(TimeUtil.VIETNAM_ZONE).toLocalDate();
+        LocalDate currentDate = LocalDate.now(TimeUtil.VIETNAM_ZONE);
         return currentDate.isAfter(otherDate);
     }
 
@@ -463,6 +512,9 @@ public class Util {
     }
 
     public static String addSlashes(String input) {
+        if (input == null) {
+            return null;
+        }
         input = input.replace("\\", "\\\\");
         input = input.replace("'", "\\'");
         input = input.replace("\"", "\\\"");
@@ -582,14 +634,9 @@ public class Util {
     }
 
     public static boolean isSameDay(long time1, long time2) {
-        Calendar cal1 = Calendar.getInstance();
-        cal1.setTimeInMillis(time1);
-
-        Calendar cal2 = Calendar.getInstance();
-        cal2.setTimeInMillis(time2);
-
-        return cal1.get(Calendar.YEAR) == cal2.get(Calendar.YEAR)
-                && cal1.get(Calendar.DAY_OF_YEAR) == cal2.get(Calendar.DAY_OF_YEAR);
+        LocalDate d1 = Instant.ofEpochMilli(time1).atZone(TimeUtil.VIETNAM_ZONE).toLocalDate();
+        LocalDate d2 = Instant.ofEpochMilli(time2).atZone(TimeUtil.VIETNAM_ZONE).toLocalDate();
+        return d1.equals(d2);
     }
 
 }

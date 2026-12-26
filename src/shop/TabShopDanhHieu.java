@@ -7,8 +7,8 @@ import shop.ItemShop;
 import shop.TabShop;
 import task.BadgesTaskService;
 import java.util.ArrayList;
-import java.util.List;
-import player_badges.BagesTemplate;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  *
@@ -24,23 +24,21 @@ public class TabShopDanhHieu extends TabShop {
         this.id = tabShop.id;
         this.name = tabShop.name;
 
-        for (ItemShop itemShop : tabShop.itemShops) {
-            if (itemShop.temp.gender == player.gender || itemShop.temp.gender > 2) {
-                boolean shouldAdd = true;
-                for (Integer i : BagesTemplate.listEffect(player)) {
-                    if (itemShop.temp.id == i) {
-                        shouldAdd = false;
-                        break;
-                    }
+        Set<Integer> ownedEffects = new HashSet<>(BagesTemplate.listEffect(player));
+        if (tabShop.itemShops != null) {
+            for (ItemShop itemShop : tabShop.itemShops) {
+                if (itemShop == null || itemShop.temp == null) {
+                    continue;
                 }
+                if (itemShop.temp.gender == player.gender || itemShop.temp.gender > 2) {
+                    if (!ownedEffects.contains((int) itemShop.temp.id)) {
+                        ItemShop cloned = new ItemShop(itemShop);
+                        cloned.options.removeIf(opt -> opt != null && opt.optionTemplate != null && opt.optionTemplate.id == 220);
+                        int percent = BadgesTaskService.sendPercenBadgesTask(player, BagesTemplate.fineIdEffectbyIdItem(cloned.temp.id));
+                        cloned.options.add(new Item.ItemOption(220, percent));
 
-                if (shouldAdd) {
-                    ItemShop cloned = new ItemShop(itemShop);
-                    cloned.options.removeIf(opt -> opt != null && opt.optionTemplate != null && opt.optionTemplate.id == 220);
-                    int percent = BadgesTaskService.sendPercenBadgesTask(player, BagesTemplate.fineIdEffectbyIdItem(cloned.temp.id));
-                    cloned.options.add(new Item.ItemOption(220, percent));
-
-                    this.itemShops.add(cloned);
+                        this.itemShops.add(cloned);
+                    }
                 }
             }
         }

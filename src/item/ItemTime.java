@@ -79,6 +79,7 @@ public class ItemTime {
 
     public boolean isOpenPower;
     public long lastTimeOpenPower;
+    private long lastTimeOpenPowerReminder;
 
     public boolean isUseTDLT;
     public long lastTimeUseTDLT;
@@ -223,10 +224,12 @@ public class ItemTime {
                         player.nPoint.limitPower = NPoint.MAX_LIMIT;
                     }
                     Service.gI().sendThongBao(player, "Giới hạn sức mạnh của bạn đã được tăng lên 1 bậc");
-                } else {
+                    isOpenPower = false;
+                    lastTimeOpenPowerReminder = 0;
+                } else if (Util.canDoWithTime(lastTimeOpenPowerReminder, 60_000L)) {
+                    lastTimeOpenPowerReminder = System.currentTimeMillis();
                     Service.gI().sendThongBao(player, "Bạn chưa mặc đủ trang bị yêu cầu để mở giới hạn sức mạnh tiếp theo.");
                 }
-                isOpenPower = false;
             }
         }
         if (isUseMayDo) {

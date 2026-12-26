@@ -317,9 +317,12 @@ public class ComebackBoostService {
                 ITEM_SHARD_BH_SKH, 1, "[[30,1]]",
                 0L, 100, 0, 0, null
         );
-        boolean okChest = true;
-        boolean okBt4 = true;
+        int expected = 1;
+        int sent = okSkh ? 1 : 0;
+        boolean okChest = false;
+        boolean okBt4 = false;
         if (state.buffTier == 2) {
+            expected += 2;
             okChest = RewardInboxDAO.enqueueReward(
                     accountId, pid, "EVENT", baseRef + "_T2_CHEST",
                     "Quà Trở Về Tier 2 — Rương Bạc",
@@ -332,16 +335,23 @@ public class ComebackBoostService {
                     ITEM_SHARD_BH_BT4, 1, "[[30,1]]",
                     0L, 0, 0, 0, null
             );
+            if (okChest) {
+                sent++;
+            }
+            if (okBt4) {
+                sent++;
+            }
         }
-        if (!okSkh && !okChest && !okBt4) {
+        if (sent == 0) {
             revertMissionClaimed(accountId);
             state.missionMask &= ~MISSION_ALL_CLAIMED;
             Logger.error("ComebackBoostService.claimMissionBundle CRITICAL: all enqueues failed ref=" + baseRef + "\n");
             Service.gI().sendThongBao(player, "Lỗi gửi quà vào Hộp Thư, vui lòng thử lại sau!");
             return false;
         }
-        if (!okSkh || !okChest || !okBt4) {
+        if (sent < expected) {
             Logger.error("ComebackBoostService.claimMissionBundle CRITICAL: partial enqueue ref=" + baseRef
+                    + " sent=" + sent + "/" + expected
                     + " skh=" + okSkh + " chest=" + okChest + " bt4=" + okBt4 + "\n");
         }
         Service.gI().sendThongBao(player, "Đã gửi phần thưởng Nhiệm Vụ Trở Về vào Hộp Thư!");

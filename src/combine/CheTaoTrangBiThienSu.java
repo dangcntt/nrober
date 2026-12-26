@@ -122,16 +122,25 @@ public class CheTaoTrangBiThienSu {
         int successRate = Math.min(100, 90 + Math.max(0, daNC.template.id - 1073));
         int tileLucky = 5 + 5 * Math.max(0, daMM.template.id - 1078);
 
+        short[][] itemIds = {{1048, 1051, 1054, 1057, 1060}, {1049, 1052, 1055, 1058, 1061}, {1050, 1053, 1056, 1059, 1062}}; // thứ tự td - 0,nm - 1, xd - 2
+        int genderIdx = ctVip.template.gender > 2 ? player.gender : ctVip.template.gender;
+        int slot = mTS.typeIdManh();
+        if (genderIdx < 0 || genderIdx >= itemIds.length || slot < 0 || slot >= itemIds[genderIdx].length) {
+            Service.gI().sendThongBao(player, "Công thức hoặc mảnh thiên sứ không hợp lệ");
+            return;
+        }
+
         if (Util.nextInt(0, 99) < successRate) {
-            short[][] itemIds = {{1048, 1051, 1054, 1057, 1060}, {1049, 1052, 1055, 1058, 1061}, {1050, 1053, 1056, 1059, 1062}}; // thứ tự td - 0,nm - 1, xd - 2
-            int genderIdx = ctVip.template.gender > 2 ? player.gender : ctVip.template.gender;
-            Item itemTS = ItemService.gI().DoThienSu(itemIds[genderIdx][mTS.typeIdManh()], ctVip.template.gender);
+            Item itemTS = ItemService.gI().DoThienSu(itemIds[genderIdx][slot], ctVip.template.gender);
 
             int bonusPct = Util.nextInt(0, 15);
             if (bonusPct > 0) {
                 for (byte w = 0; w < itemTS.itemOptions.size(); w++) {
-                    if (itemTS.itemOptions.get(w).optionTemplate.id != 0 && itemTS.itemOptions.get(w).optionTemplate.id != 20) {
-                        itemTS.itemOptions.get(w).param += (itemTS.itemOptions.get(w).param * bonusPct / 100);
+                    ItemOption opt = itemTS.itemOptions.get(w);
+                    if (opt != null && opt.optionTemplate != null
+                            && opt.optionTemplate.id != 0 && opt.optionTemplate.id != 20) {
+                        long nextParam = (long) opt.param + ((long) opt.param * bonusPct / 100L);
+                        opt.param = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, nextParam));
                     }
                 }
             }

@@ -80,6 +80,13 @@ public class PhanRaTrangBiKichHoat {
             if (Util.isTrue(RATIO_PHAN_RA, 100)) {
                 int itemId = 1656;
                 Item newItem = ItemService.gI().createNewItem((short) itemId, 1);
+                if (newItem == null || newItem.template == null) {
+                    Service.gI().sendThongBao(player, "Không tìm thấy vật phẩm kết quả!");
+                    return;
+                }
+                if (item1.isHaveOption(30) && !newItem.isHaveOption(30)) {
+                    newItem.itemOptions.add(new ItemOption(30, 0));
+                }
                 if (!InventoryService.gI().addItemBag(player, newItem)) {
                     Service.gI().sendThongBao(player, "Hành trang đã đầy hoặc vật phẩm đã đạt giới hạn số lượng!");
                     return;
@@ -105,6 +112,9 @@ public class PhanRaTrangBiKichHoat {
                 return false;
             }
             for (ItemOption option : item.itemOptions) {
+                if (option == null || option.optionTemplate == null) {
+                    continue;
+                }
                 for (int[] optionsForRace : optionIds) {
                     for (int validOptionId : optionsForRace) {
                         if (option.optionTemplate.id == validOptionId) {

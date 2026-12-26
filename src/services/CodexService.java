@@ -609,8 +609,9 @@ public class CodexService {
                     def.item1Id, def.item1Qty, "[[30,1]]",
                     0L, def.gem, 0, 0, null
             );
-            boolean okItem2 = true;
-            if (def.item2Id >= 0 && def.item2Qty > 0) {
+            boolean hasItem2 = def.item2Id >= 0 && def.item2Qty > 0;
+            boolean okItem2 = false;
+            if (hasItem2) {
                 okItem2 = RewardInboxDAO.enqueueReward(
                         accountId, pid, "EVENT", baseRef + "_2",
                         "Mốc Codex " + def.requiredPoints + " điểm (Bonus)",
@@ -618,11 +619,12 @@ public class CodexService {
                         0L, 0, 0, 0, null
                 );
             }
-            if (!okItem1 && !okItem2) {
+            boolean anySent = okItem1 || (hasItem2 && okItem2);
+            if (!anySent) {
                 Service.gI().sendThongBao(player, "Bạn đã nhận mốc " + def.requiredPoints + " điểm này rồi.");
                 return false;
             }
-            if (!okItem1 || !okItem2) {
+            if (hasItem2 && (okItem1 != okItem2)) {
                 Logger.error("CodexService.claimMilestone CRITICAL: partial enqueue ref=" + baseRef
                         + " item1=" + okItem1 + " item2=" + okItem2 + "\n");
             }

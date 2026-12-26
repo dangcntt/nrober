@@ -75,6 +75,9 @@ public class TimeUtil {
             LocalTime start = LocalTime.parse(fromTime, formatter);
             LocalTime end = LocalTime.parse(toTime, formatter);
             LocalTime now = LocalTime.now(VIETNAM_ZONE);
+            if (end.isBefore(start)) {
+                return now.isAfter(start) || now.isBefore(end);
+            }
             return now.isAfter(start) && now.isBefore(end);
         } catch (Exception e) {
             throw new Exception("Thời gian không hợp lệ");
@@ -94,6 +97,9 @@ public class TimeUtil {
     }
 
     public static String convertTime(int totalSeconds) {
+        if (totalSeconds <= 0) {
+            return "0 giây";
+        }
         Duration duration = Duration.ofSeconds(totalSeconds);
         long days = duration.toDays();
         long hours = duration.toHours() % 24;
@@ -238,6 +244,9 @@ public class TimeUtil {
         LocalTime startTime = LocalTime.of(BlackBallWar.HOUR_OPEN, BlackBallWar.MIN_OPEN, BlackBallWar.SECOND_OPEN);
         LocalTime endTime = LocalTime.of(BlackBallWar.HOUR_CLOSE, BlackBallWar.MIN_CLOSE, BlackBallWar.SECOND_CLOSE);
 
+        if (endTime.isBefore(startTime)) {
+            return !currentTime.isBefore(startTime) || !currentTime.isAfter(endTime);
+        }
         return !currentTime.isBefore(startTime) && !currentTime.isAfter(endTime);
     }
 

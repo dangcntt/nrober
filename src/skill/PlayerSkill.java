@@ -38,7 +38,7 @@ public class PlayerSkill {
     public byte[] skillShortCut = new byte[10];
 
     public void sendSkillShortCut() {
-        Message msg;
+        Message msg = null;
         try {
             msg = Service.gI().messageSubCommand((byte) 61);
             msg.writer().writeUTF("KSkill");
@@ -46,14 +46,18 @@ public class PlayerSkill {
             msg.writer().write(skillShortCut);
             player.sendMessage(msg);
             msg.cleanup();
+            msg = null;
             msg = Service.gI().messageSubCommand((byte) 61);
             msg.writer().writeUTF("OSkill");
             msg.writer().writeInt(skillShortCut.length);
             msg.writer().write(skillShortCut);
             player.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -90,9 +94,12 @@ public class PlayerSkill {
     }
 
     public byte getSizeSkill() {
+        if (skills == null) {
+            return 0;
+        }
         byte size = 0;
         for (Skill skill : skills) {
-            if (skill.skillId != -1) {
+            if (skill != null && skill.skillId != -1) {
                 size++;
             }
         }
@@ -105,7 +112,9 @@ public class PlayerSkill {
         }
         if (this.skills != null) {
             for (Skill skill : this.skills) {
-                skill.dispose();
+                if (skill != null) {
+                    skill.dispose();
+                }
             }
             this.skills.clear();
         }

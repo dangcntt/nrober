@@ -68,9 +68,15 @@ public class Shop {
     }
 
     public ItemShop getItemShop(int temp) {
+        if (this.tabShops == null) {
+            return null;
+        }
         for (TabShop tab : this.tabShops) {
+            if (tab == null || tab.itemShops == null) {
+                continue;
+            }
             for (ItemShop is : tab.itemShops) {
-                if (is.temp.id == temp) {
+                if (is != null && is.temp != null && is.temp.id == temp) {
                     return is;
                 }
             }

@@ -51,9 +51,11 @@ public class NinjaAoTim extends Boss {
         if (plKill == null || this.zone == null) {
             return;
         }
-        int diem = 5;
-        plKill.event.addEventPoint(diem);
-        Service.gI().sendThongBao(plKill, "+5 Point");
+        if (!plKill.isBot && plKill.event != null) {
+            int diem = 5;
+            plKill.event.addEventPoint(diem);
+            Service.gI().sendThongBao(plKill, "+5 Point");
+        }
 
         // Xác suất rơi item 1560 (50%)
         if (Util.isTrue(50, 100)) {
@@ -128,21 +130,28 @@ public class NinjaAoTim extends Boss {
                 damage = damage / 2;
             }
             if (this.nPoint.hp <= this.nPoint.hpMax / 2 && !this.calledNinja) {
-                if (Util.isTrue(4, 5)) {
-                    try {
-                        clan.doanhTrai.bosses.add(new NinjaClone(this.zone, this, this.nPoint.dame / 10, this.nPoint.hpMax / 10, BossID.NINJA_AO_TIM1));
-                        clan.doanhTrai.bosses.add(new NinjaClone(this.zone, this, this.nPoint.dame / 10, this.nPoint.hpMax / 10, BossID.NINJA_AO_TIM2));
-                        clan.doanhTrai.bosses.add(new NinjaClone(this.zone, this, this.nPoint.dame / 10, this.nPoint.hpMax / 10, BossID.NINJA_AO_TIM3));
-                        clan.doanhTrai.bosses.add(new NinjaClone(this.zone, this, this.nPoint.dame / 10, this.nPoint.hpMax / 10, BossID.NINJA_AO_TIM4));
-                        if (Util.isTrue(1, 2)) {
-                            clan.doanhTrai.bosses.add(new NinjaClone(this.zone, this, this.nPoint.dame / 10, this.nPoint.hpMax / 10, BossID.NINJA_AO_TIM5));
-                            clan.doanhTrai.bosses.add(new NinjaClone(this.zone, this, this.nPoint.dame / 10, this.nPoint.hpMax / 10, BossID.NINJA_AO_TIM6));
+                boolean spawned = false;
+                if (this.clan != null && this.clan.doanhTrai != null && this.clan.doanhTrai.bosses != null) {
+                    if (Util.isTrue(4, 5)) {
+                        try {
+                            this.clan.doanhTrai.bosses.add(new NinjaClone(this.zone, this, this.nPoint.dame / 10, this.nPoint.hpMax / 10, BossID.NINJA_AO_TIM1));
+                            this.clan.doanhTrai.bosses.add(new NinjaClone(this.zone, this, this.nPoint.dame / 10, this.nPoint.hpMax / 10, BossID.NINJA_AO_TIM2));
+                            this.clan.doanhTrai.bosses.add(new NinjaClone(this.zone, this, this.nPoint.dame / 10, this.nPoint.hpMax / 10, BossID.NINJA_AO_TIM3));
+                            this.clan.doanhTrai.bosses.add(new NinjaClone(this.zone, this, this.nPoint.dame / 10, this.nPoint.hpMax / 10, BossID.NINJA_AO_TIM4));
+                            if (Util.isTrue(1, 2)) {
+                                this.clan.doanhTrai.bosses.add(new NinjaClone(this.zone, this, this.nPoint.dame / 10, this.nPoint.hpMax / 10, BossID.NINJA_AO_TIM5));
+                                this.clan.doanhTrai.bosses.add(new NinjaClone(this.zone, this, this.nPoint.dame / 10, this.nPoint.hpMax / 10, BossID.NINJA_AO_TIM6));
+                            }
+                            spawned = true;
+                        } catch (Exception ex) {
+                            utils.Logger.logException(NinjaAoTim.class, ex, "Error spawning NinjaClone");
                         }
-                    } catch (Exception ex) {
                     }
                 }
-                this.calledNinja = true;
-                return 0;
+                if (spawned) {
+                    this.calledNinja = true;
+                    return 0;
+                }
             }
             int finalDamage = applyDamageAndLeaderboard(plAtt, damage, -1L);
             if (isDie()) {

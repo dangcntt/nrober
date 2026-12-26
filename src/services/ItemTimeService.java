@@ -90,7 +90,11 @@ public class ItemTimeService {
             sendItemTime(player, 2758, (int) ((TIME_MAY_DO - (System.currentTimeMillis() - player.itemTime.lastTimeUseMayDo)) / 1000));
         }
         if (player.itemTime.isUseCoBonLa) {
-            sendItemTime(player, 13618, (int) ((TIME_CO_BON_LA - (System.currentTimeMillis() - player.itemTime.lastTimeUseCoBonLa)) / 1000));
+            long length = player.itemTime.timeLengthCoBonLa > 0 ? player.itemTime.timeLengthCoBonLa : TIME_CO_BON_LA;
+            long remaining = (player.itemTime.lastTimeUseCoBonLa + length) - System.currentTimeMillis();
+            if (remaining > 0) {
+                sendItemTime(player, 13618, (int) Math.min(Integer.MAX_VALUE, remaining / 1000L));
+            }
         }
         if (player.itemTime.isUseNuocMia1) {
             sendItemTime(player, 13462, (int) ((TIME_NUOC_MIA1 - (System.currentTimeMillis() - player.itemTime.lastTimeUseNuocMia1)) / 1000));
@@ -128,53 +132,83 @@ public class ItemTimeService {
     }
 
     public void turnOnTDLT(Player player, Item item) {
-        int min = 0;
-        int minleft = 0;
-        for (Item.ItemOption io : item.itemOptions) {
-            if (io.optionTemplate.id == 1) {
-                min = io.param;
-                minleft = Math.max((min * 60 - 30000) / 60, 0);
-                io.param = minleft > 0 ? minleft : 0;
-                break;
-            }
+        if (player == null || player.inventory == null || player.itemTime == null
+                || item == null || item.itemOptions == null) {
+            return;
         }
+        synchronized (player.inventory) {
+            Item.ItemOption tdltOption = null;
+            for (Item.ItemOption io : item.itemOptions) {
+                if (io != null && io.optionTemplate != null && io.optionTemplate.id == 1) {
+                    tdltOption = io;
+                    break;
+                }
+            }
+            if (tdltOption == null || tdltOption.param <= 0) {
+                return;
+            }
 
-        player.itemTime.isUseTDLT = true;
+            final long maxTimeInSeconds = 30000L;
+            long totalSeconds = tdltOption.param * 60L;
+            long remainingSeconds = Math.max(totalSeconds - maxTimeInSeconds, 0L);
+            long minleft = remainingSeconds / 60L;
+            long activeSeconds = Math.min(totalSeconds - (minleft * 60L), maxTimeInSeconds);
+            if (activeSeconds <= 0L) {
+                return;
+            }
 
-        int timeTDLTInMinutes = min - minleft;
-        int timeTDLTInSeconds = timeTDLTInMinutes * 60;
-        int maxTimeInSeconds = 30000;
-        int timeTDLTInSecondsLimited = Math.min(timeTDLTInSeconds, maxTimeInSeconds);
+            tdltOption.param = (int) Math.min(minleft, Integer.MAX_VALUE);
+            int timeTDLTInSecondsLimited = (int) activeSeconds;
 
-        player.itemTime.timeTDLT = timeTDLTInSecondsLimited * 1000;
-
-        player.itemTime.lastTimeUseTDLT = System.currentTimeMillis();
-        sendCanAutoPlay(player);
-        sendItemTime(player, 4387, timeTDLTInSecondsLimited);
-        InventoryService.gI().sendItemBags(player);
+            player.itemTime.isUseTDLT = true;
+            player.itemTime.timeTDLT = (int) Math.min(activeSeconds * 1000L, Integer.MAX_VALUE);
+            player.itemTime.lastTimeUseTDLT = System.currentTimeMillis();
+            sendCanAutoPlay(player);
+            sendItemTime(player, 4387, timeTDLTInSecondsLimited);
+            InventoryService.gI().sendItemBags(player);
+        }
     }
 
     public void turnOffTDLT(Player player, Item item) {
-        player.itemTime.isUseTDLT = false;
-        for (Item.ItemOption io : item.itemOptions) {
-            if (io.optionTemplate.id == 1) {
-                io.param += (short) ((player.itemTime.timeTDLT - (System.currentTimeMillis() - player.itemTime.lastTimeUseTDLT)) / 60 / 1000);
-                break;
-            }
+        if (player == null || player.inventory == null || player.itemTime == null
+                || item == null || item.itemOptions == null) {
+            return;
         }
-        sendCanAutoPlay(player);
-        removeItemTime(player, 4387);
-        InventoryService.gI().sendItemBags(player);
+        synchronized (player.inventory) {
+            if (!player.itemTime.isUseTDLT) {
+                return;
+            }
+            long elapsedMs = Math.max(0L, System.currentTimeMillis() - player.itemTime.lastTimeUseTDLT);
+            long remainingMs = Math.max(0L, player.itemTime.timeTDLT - elapsedMs);
+            long remainingMinutes = remainingMs / 60_000L;
+
+            player.itemTime.isUseTDLT = false;
+            player.itemTime.timeTDLT = 0;
+            for (Item.ItemOption io : item.itemOptions) {
+                if (io != null && io.optionTemplate != null && io.optionTemplate.id == 1) {
+                    long updated = (long) io.param + remainingMinutes;
+                    io.param = (int) Math.max(0L, Math.min(updated, Short.MAX_VALUE));
+                    break;
+                }
+            }
+            sendCanAutoPlay(player);
+            removeItemTime(player, 4387);
+            InventoryService.gI().sendItemBags(player);
+        }
     }
 
     public void sendCanAutoPlay(Player player) {
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(-116);
             msg.writer().writeByte(player.itemTime.isUseTDLT ? 1 : 0);
             player.sendMessage(msg);
         } catch (IOException e) {
             Logger.logException(ItemTimeService.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 

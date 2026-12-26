@@ -117,6 +117,15 @@ public class TaiTaoCapsuleKichHoat {
         if (Util.isTrue(RATIO_TAI_TAO, 100)) {
             int itemId = 1655;
             Item newItem = ItemService.gI().createNewItem((short) itemId, 1);
+            if (newItem == null || newItem.template == null) {
+                Service.gI().sendThongBao(player, "Không tìm thấy vật phẩm kết quả!");
+                return;
+            }
+            boolean anyBound = hasBoundConsumedInput(uniqueItems, KHOANG_TAI_CHE_ID, REQUIRED_KHOANG)
+                    || hasBoundConsumedInput(uniqueItems, CAPSULE_ID, REQUIRED_CAPSULE);
+            if (anyBound && !hasOption(newItem, 30)) {
+                newItem.itemOptions.add(new Item.ItemOption(30, 0));
+            }
             if (!InventoryService.gI().addItemBag(player, newItem)) {
                 Service.gI().sendThongBao(player, "Hành trang đã đầy!");
                 return;
@@ -139,6 +148,35 @@ public class TaiTaoCapsuleKichHoat {
         InventoryService.gI().sendItemBags(player);
         Service.gI().sendMoney(player);
         CombineService.gI().reOpenItemCombine(player);
+    }
+
+    private static boolean hasBoundConsumedInput(List<Item> uniqueItems, int itemId, int quantityToConsume) {
+        int remaining = quantityToConsume;
+        for (Item item : uniqueItems) {
+            if (remaining <= 0) {
+                break;
+            }
+            if (item != null && item.template != null && item.template.id == itemId) {
+                int take = Math.min(item.quantity, remaining);
+                if (take > 0 && hasOption(item, 30)) {
+                    return true;
+                }
+                remaining -= take;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasOption(Item item, int optionId) {
+        if (item == null || item.itemOptions == null) {
+            return false;
+        }
+        for (Item.ItemOption option : item.itemOptions) {
+            if (option != null && option.optionTemplate != null && option.optionTemplate.id == optionId) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void removeItem(Player player, List<Item> uniqueItems, int itemId, int quantityToRemove) {

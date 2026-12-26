@@ -165,6 +165,8 @@ public final class RunCoreSelfTests {
         runSuite("34. Progressive Boss HP Damage Cap & Web Zalo-Only Links", RunCoreSelfTests::testProgressiveBossHpDamageCapAndWebZaloLinks);
         runSuite("35. Power Limit Gear Gates, 15-Day Drop Balance, Luck Reduction & Boss HP Gear Drop Curve", RunCoreSelfTests::testPowerLimitGearGatesAndDropBalance);
         runSuite("36. Sprint #3 Wave B Hardening (10 P0s + Core P1s)", RunCoreSelfTests::testSprint3WaveBHardening);
+        runSuite("37. Wave C1 Balance Sync & Wave C2 Web/Admin Hardening", RunCoreSelfTests::testWaveC1BalanceAndWaveC2WebAdminHardening);
+        runSuite("38. Wave D Regressions, Combine & Core Package Hardening", RunCoreSelfTests::testWaveDRegressionsCombineAndCoreHardening);
 
         System.out.println("======================================================");
         System.out.printf("RESULT: PASS=%d FAIL=%d%n", passed, failed);
@@ -772,7 +774,9 @@ public final class RunCoreSelfTests {
         Path itemDataFile = Path.of("src", "data", "ItemData.java");
         assertTrue(Files.isRegularFile(itemDataFile), "src/data/ItemData.java exists");
         String src = Files.readString(itemDataFile, StandardCharsets.UTF_8);
-        assertTrue(src.contains("Math.min(255, Manager.ITEM_OPTION_TEMPLATES.size())"),
+        assertTrue(src.contains("Math.min(255, Manager.ITEM_OPTION_TEMPLATES.size())")
+                || (src.contains("int totalOpts = Manager.ITEM_OPTION_TEMPLATES.size();")
+                    && src.contains("Math.min(255, totalOpts)")),
                 "ItemData clamps option count <= 255");
 
         // Verify byte/short wire encoding assumptions
@@ -1670,10 +1674,14 @@ public final class RunCoreSelfTests {
                 .replace("\r\n", "\n");
         String btsUpdate = sliceBetween(btsSrc, "public static void updateDoneTask(", "public static void updateCountBagesTask(",
                 "BadgesTaskService.updateDoneTask");
+        assertTrue(btsUpdate.contains("if (player == null || player.dataTaskBadges == null || player.dataBadges == null)"),
+                "BadgesTaskService.updateDoneTask guards null player/lists before loop");
         assertTrue(btsUpdate.contains("if (alreadyOwned)") && btsUpdate.contains("continue;"),
                 "BadgesTaskService.updateDoneTask uses continue; on alreadyOwned");
-        assertFalse(btsUpdate.contains("return;"),
-                "BadgesTaskService.updateDoneTask does NOT early-return out of loop");
+        String btsLoop = extractJavaBlock(btsUpdate, "for (BadgesTask data : player.dataTaskBadges)");
+        assertTrue(btsLoop != null, "BadgesTaskService.updateDoneTask loop block extracted");
+        assertFalse(btsLoop.contains("return;"),
+                "BadgesTaskService.updateDoneTask does NOT early-return inside loop");
 
         Player bp = newOfflinePlayer(14001L);
         bp.dataBadges = new ArrayList<>();
@@ -4021,7 +4029,8 @@ public final class RunCoreSelfTests {
             String cfgSrc = Files.readString(webDir.resolve("config/config.php"), StandardCharsets.UTF_8);
             assertTrue(cfgSrc.contains("config.secret.php"), "web/config/config.php loads optional config.secret.php");
             assertTrue(cfgSrc.contains("'JAVA_BRIDGE_SECRET' => ''"), "web/config/config.php prod profile defaults JAVA_BRIDGE_SECRET empty (fail-closed)");
-            assertTrue(cfgSrc.contains("NROWEB CONFIG WARNING"), "web/config/config.php warns on missing prod secrets");
+            assertTrue(cfgSrc.contains("NROWEB CONFIG FATAL") && cfgSrc.contains("http_response_code(503)"),
+                    "web/config/config.php fails closed with NROWEB CONFIG FATAL and HTTP 503 on missing prod secrets");
         }
     }
 
@@ -5421,17 +5430,20 @@ public final class RunCoreSelfTests {
         String ev2ClaimBody = extractJavaBlock(ev2Src, "public static boolean claimMilestoneToInbox(RewardMilestone milestone, int playerId, int accountId)");
         assertTrue(ev2ClaimBody != null, "EventEngineV2.claimMilestoneToInbox block extracted");
         int evPrecheck = ev2ClaimBody.indexOf("SELECT 1 FROM event_milestone_claims WHERE inbox_ref_key = ? LIMIT 1");
-        int evItemEnqueue = ev2ClaimBody.indexOf("RewardInboxDAO.enqueueReward(accountId, playerId, \"EVENT\", rowRef,");
+        int evValidList = ev2ClaimBody.indexOf("List<int[]> validItemMeta = new ArrayList<>();");
         int evCurrCheck = ev2ClaimBody.indexOf("boolean hasCurrency = milestone.rewardGold > 0L || milestone.rewardGem > 0 || milestone.rewardRuby > 0;");
-        int evCurrEnqueue = ev2ClaimBody.indexOf("RewardInboxDAO.enqueueReward(accountId, playerId, \"EVENT\", truncate(refKey, 96),");
-        int evEnqGuard = ev2ClaimBody.indexOf("if (!enqueuedAny)");
+        int evItemEnqueue = ev2ClaimBody.indexOf("RewardInboxDAO.enqueueReward(accountId, playerId, \"EVENT\", rowRef,");
+        int evCurrEnqueue = ev2ClaimBody.indexOf("RewardInboxDAO.enqueueReward(accountId, playerId, \"EVENT\", curRef,");
+        int evEnqGuard = ev2ClaimBody.indexOf("if (!allSucceeded)");
         int evInsert = ev2ClaimBody.indexOf("INSERT INTO event_milestone_claims");
-        assertTrue(evPrecheck >= 0 && evItemEnqueue > evPrecheck,
-                "EventEngineV2.claimMilestoneToInbox pre-checks event_milestone_claims before enqueuing");
-        assertTrue(evItemEnqueue >= 0 && evCurrCheck > evItemEnqueue && evCurrEnqueue > evCurrCheck,
-                "EventEngineV2.claimMilestoneToInbox attaches rewardGold/Gem/Ruby via dedicated refKey (no i == 0 drop)");
+        assertTrue(evPrecheck >= 0 && evValidList > evPrecheck && evItemEnqueue > evPrecheck,
+                "EventEngineV2.claimMilestoneToInbox pre-checks event_milestone_claims and validates items before enqueuing");
+        assertTrue(evValidList >= 0 && evCurrCheck > evValidList && evItemEnqueue > evCurrCheck && evCurrEnqueue > evItemEnqueue,
+                "EventEngineV2.claimMilestoneToInbox atomically enqueues valid items then attaches rewardGold/Gem/Ruby via curRef (no i == 0 drop)");
         assertTrue(evEnqGuard > evCurrEnqueue && evInsert > evEnqGuard,
-                "EventEngineV2.claimMilestoneToInbox enqueues inbox rows and checks enqueuedAny BEFORE inserting claim");
+                "EventEngineV2.claimMilestoneToInbox checks allSucceeded (with inboxRefExists fallback) BEFORE inserting claim");
+        assertTrue(ev2ClaimBody.contains("!ok && !inboxRefExists(rowRef)") && ev2ClaimBody.contains("!ok && !inboxRefExists(curRef)"),
+                "EventEngineV2.claimMilestoneToInbox verifies inboxRefExists on retry for both item and currency rows");
         assertFalse(ev2ClaimBody.contains("i == 0"),
                 "EventEngineV2.claimMilestoneToInbox no longer gates currency on i == 0");
         assertTrue(ev2ClaimBody.contains("if (el == null || !el.isJsonObject())"),
@@ -9464,8 +9476,9 @@ public final class RunCoreSelfTests {
 
         String bpqSrc = Files.readString(Path.of("src/Bot/BotPemQuai.java"), StandardCharsets.UTF_8);
         assertTrue(bpqSrc.contains("this.mAttack.zone != this.bot.zone")
-                && bpqSrc.contains("Math.abs(this.bot.id)"),
-                "BotPemQuai checks mAttack.zone and matches abs(bot.id)");
+                && !bpqSrc.contains("Math.abs(this.bot.id)")
+                && !bpqSrc.contains("absBotId"),
+                "BotPemQuai checks mAttack.zone and does NOT use Math.abs(this.bot.id)/absBotId");
 
         String bgdSrc = Files.readString(Path.of("src/Bot/BotGiaoDich.java"), StandardCharsets.UTF_8);
         int accIdx = bgdSrc.indexOf("this.trade.acceptTrade(this.bot);");
@@ -9611,5 +9624,352 @@ public final class RunCoreSelfTests {
             assertTrue(numIdx > 0 && preSlice.contains("rollWithLuck(rewardOwner"),
                     "Mob.java passes rewardOwner to " + dropConst + " drop roll");
         }
+    }
+
+    // -------------------------------------------------------------------------
+    // Suite 37: Wave C1 Balance Sync & Wave C2 Web/Admin Hardening
+    // -------------------------------------------------------------------------
+    private static void testWaveC1BalanceAndWaveC2WebAdminHardening() throws Exception {
+        // --- Wave C1: web/cong-cu.php ---
+        String congCu = Files.readString(Path.of("web/cong-cu.php"), StandardCharsets.UTF_8);
+        assertTrue(congCu.contains("data-tab=\"balance\"") && congCu.contains("'can-bang': 'balance'")
+                && congCu.contains("balance: 'can-bang'"),
+                "cong-cu.php has 7th tab #can-bang mapped to data-tab=\"balance\"");
+        assertTrue(congCu.contains("#663") && congCu.contains("#667"),
+                "cong-cu.php documents food drop IDs #663-#667");
+        assertTrue(congCu.contains("#1066") && congCu.contains("#1070"),
+                "cong-cu.php documents Angel Shard IDs #1066-#1070");
+        assertTrue(congCu.contains("num: 12, den: 100000")
+                && congCu.contains("num: 18, den: 100000")
+                && congCu.contains("num: 8, den: 100000"),
+                "cong-cu.php defines SKH/God drop rates 12/100000 (0.012%), 18/100000 (0.018%), 8/100000 (0.008%)");
+        assertTrue(congCu.contains("#1229"),
+                "cong-cu.php documents Bi Kiep #1229");
+        assertTrue(congCu.contains("150") && congCu.contains("200") && congCu.contains("75"),
+                "cong-cu.php contains 150, 200, and 75% cap constants");
+        assertTrue(congCu.contains("Mabư 14h") && congCu.contains("Heeter Gas"),
+                "cong-cu.php documents progressive-cap bosses Mabư 14h and Heeter Gas");
+        assertFalse(java.util.regex.Pattern.compile("minmax\\((?!min\\()").matcher(congCu).find(),
+                "cong-cu.php has zero bare minmax( calls (all wrapped in minmax(min(...)))");
+
+        // --- Wave C1: web/gioi-thieu.php ---
+        String gioiThieu = Files.readString(Path.of("web/gioi-thieu.php"), StandardCharsets.UTF_8);
+        assertTrue(gioiThieu.contains("id=\"can-bang-roi-do-ghsm\""),
+                "gioi-thieu.php has #can-bang-roi-do-ghsm section");
+        assertTrue(gioiThieu.contains("cong-cu.php#can-bang"),
+                "gioi-thieu.php links to cong-cu.php#can-bang");
+
+        // --- Wave C1: scripts/posts_136_140_complete_guides_illustrated.sql ---
+        String guideSql = Files.readString(Path.of("scripts/posts_136_140_complete_guides_illustrated.sql"), StandardCharsets.UTF_8);
+        assertTrue(guideSql.contains("GHSM") && guideSql.contains("5/5 Thần Linh")
+                && guideSql.contains("5/5 Hủy Diệt") && guideSql.contains("5/5 Thiên Sứ"),
+                "guide SQL documents GHSM gear gates (5/5 Than Linh, Huy Diet, Thien Su)");
+        assertTrue(guideSql.contains("Mabư 14h") && guideSql.contains("Super Bư")
+                && guideSql.contains("Siêu Bojack") && guideSql.contains("Fide Vàng")
+                && guideSql.contains("Heeter Gas"),
+                "guide SQL documents all 5 progressive-cap bosses");
+        assertTrue(guideSql.contains("20%") && guideSql.contains("15%"),
+                "guide SQL documents boss HP drop curve 20% -> 15%");
+        assertTrue(guideSql.contains("#663–#667") && guideSql.contains("#1066–#1070")
+                && guideSql.contains("#1229") && guideSql.contains("0,012%")
+                && guideSql.contains("0,018%") && guideSql.contains("0,008%")
+                && guideSql.contains("May Mắn") && guideSql.contains("opt 236")
+                && guideSql.contains("75%"),
+                "guide SQL documents 1d/15d drop balance and May Man (opt 236, 75% cap)");
+
+        // --- Wave C1 & C2: web/config/config.php ---
+        String cfgSrc = Files.readString(Path.of("web/config/config.php"), StandardCharsets.UTF_8);
+        assertTrue(cfgSrc.contains("define('LINK_ZALO_BOX', 'https://zalo.me/g/rtfz1ajbwu1gbmngxaqe');"),
+                "web/config/config.php keeps exact LINK_ZALO_BOX URL");
+        assertTrue(cfgSrc.contains("NROWEB CONFIG FATAL") && cfgSrc.contains("http_response_code(503)")
+                && cfgSrc.contains("'DB_PASS'") && cfgSrc.contains("'JAVA_BRIDGE_SECRET'"),
+                "web/config/config.php fails closed with 503 on missing prod DB_PASS/JAVA_BRIDGE_SECRET");
+        assertFalse(cfgSrc.contains("NROWEB CONFIG WARNING"),
+                "web/config/config.php no longer uses fail-open NROWEB CONFIG WARNING");
+
+        // --- Wave C2: web/admin/_guard.php ---
+        String guardSrc = Files.readString(Path.of("web/admin/_guard.php"), StandardCharsets.UTF_8);
+        assertTrue(guardSrc.contains("trim($secret) === ''")
+                && guardSrc.contains("'online' => false")
+                && guardSrc.contains("'reachable' => false"),
+                "web/admin/_guard.php returns offline/unreachable when JAVA_BRIDGE_SECRET is blank");
+        assertTrue(guardSrc.contains("for ($hi = count($http_response_header) - 1; $hi >= 0; $hi--)"),
+                "web/admin/_guard.php scans $http_response_header in reverse");
+
+        // --- Wave C2: web/admin/api.php ---
+        String apiSrc = Files.readString(Path.of("web/admin/api.php"), StandardCharsets.UTF_8);
+        String writeEvBody = extractJavaBlock(apiSrc, "function admin_write_events_file(string $path, array $events): bool");
+        assertTrue(writeEvBody != null && writeEvBody.contains("$t[0] === '#' || $t[0] === '!'")
+                && writeEvBody.contains("$lines[$i] = $k . '=' . $updates[$k];")
+                && writeEvBody.contains("if (!isset($seen[$k]))"),
+                "admin_write_events_file() preserves comments and unknown keys");
+        int evFailIdx = apiSrc.indexOf("if (!admin_write_events_file($path, $cleanEvents))");
+        String evFailSlice = evFailIdx > 0 ? apiSrc.substring(evFailIdx, Math.min(apiSrc.length(), evFailIdx + 420)) : "";
+        assertTrue(evFailIdx > 0 && evFailSlice.contains("error_log("),
+                "api.php logs raw $path server-side on event write failure");
+        int evJsonIdx = evFailSlice.indexOf("admin_json_response(");
+        int evJsonEnd = evJsonIdx > 0 ? evFailSlice.indexOf("], 500);", evJsonIdx) : -1;
+        String evJsonPayload = (evJsonIdx > 0 && evJsonEnd > evJsonIdx) ? evFailSlice.substring(evJsonIdx, evJsonEnd) : "";
+        assertTrue(evJsonPayload.length() > 0 && !evJsonPayload.contains("$path"),
+                "api.php hides raw $path from JSON error response");
+        assertTrue(apiSrc.contains("FROM player WHERE id > ? ORDER BY id ASC LIMIT 500"),
+                "api.php server_scan_item chunk-scans with id > ? ORDER BY id ASC LIMIT 500");
+
+        // --- Wave C2: web/includes/auth.php ---
+        String authSrc = Files.readString(Path.of("web/includes/auth.php"), StandardCharsets.UTF_8);
+        assertFalse(authSrc.contains("login_acc|"),
+                "web/includes/auth.php removes global login_acc| lockout");
+
+        // --- Wave C2: web/admin/api_ops.php ---
+        String apiOpsSrc = Files.readString(Path.of("web/admin/api_ops.php"), StandardCharsets.UTF_8);
+        String accCreateSlice = extractJavaBlock(apiOpsSrc, "case 'account_create':");
+        assertTrue(accCreateSlice != null && accCreateSlice.contains("preg_match('/^[a-zA-Z0-9_]{3,20}$/D', $username)"),
+                "api_ops.php account_create enforces /^[a-zA-Z0-9_]{3,20}$/D");
+        String postSaveSlice = extractJavaBlock(apiOpsSrc, "case 'post_save':");
+        assertTrue(postSaveSlice != null && postSaveSlice.contains("$validatedImage = safe_url($image, '');")
+                && postSaveSlice.contains("if (!$isSafeImage)"),
+                "api_ops.php post_save validates image URL with safe_url");
+
+        // --- Wave C2: web/includes/forum_service.php ---
+        String forumSrc = Files.readString(Path.of("web/includes/forum_service.php"), StandardCharsets.UTF_8);
+        String toggleLikeBody = extractJavaBlock(forumSrc, "function forum_toggle_like(PDO $pdo, int $postId, ?int $userId = null): array");
+        int failClosedIdx = toggleLikeBody != null ? toggleLikeBody.indexOf("post_likes table is unavailable; failing closed.") : -1;
+        String fallbackBranch = failClosedIdx > 0 ? toggleLikeBody.substring(failClosedIdx) : "";
+        assertTrue(toggleLikeBody != null && toggleLikeBody.contains("forum_ensure_post_likes_table($pdo)")
+                && failClosedIdx > 0
+                && fallbackBranch.contains("'ok' => false")
+                && !fallbackBranch.contains("$_SESSION['forum_likes'][$postId] = true")
+                && !fallbackBranch.contains("unset($_SESSION['forum_likes'][$postId])"),
+                "forum_service.php fails closed when post_likes table is absent (no session-only mutation)");
+
+        // --- Wave C2: web/includes/security.php ---
+        String secSrc = Files.readString(Path.of("web/includes/security.php"), StandardCharsets.UTF_8);
+        String safeUrlBody = extractJavaBlock(secSrc, "function safe_url(?string $url, string $fallback = '#'): string");
+        assertTrue(safeUrlBody != null && safeUrlBody.contains("str_starts_with($url, '//')"),
+                "security.php safe_url() rejects protocol-relative // URLs");
+        int cspIdx = secSrc.indexOf("Content-Security-Policy:");
+        int cspEnd = cspIdx > 0 ? secSrc.indexOf(");", cspIdx) : -1;
+        String cspSlice = (cspIdx > 0 && cspEnd > cspIdx) ? secSrc.substring(cspIdx, cspEnd) : "";
+        assertTrue(cspSlice.length() > 0 && !cspSlice.contains("'unsafe-eval'"),
+                "security.php CSP omits 'unsafe-eval'");
+        String rlCheckBody = extractJavaBlock(secSrc, "function rate_limit_check(");
+        assertTrue(rlCheckBody != null && rlCheckBody.contains("flock($fp, LOCK_SH)"),
+                "security.php rate_limit_check() uses LOCK_SH");
+
+        // --- Wave C2: web/ho-chieu.php, web/retention.php, web/bai-viet.php ---
+        String hcSrc = Files.readString(Path.of("web/ho-chieu.php"), StandardCharsets.UTF_8);
+        assertTrue(hcSrc.contains("'bp_unlock_vip'") && hcSrc.contains("'bp_claim_all'")
+                && hcSrc.contains("'bp_claim'") && hcSrc.contains("header('Location: ho-chieu.php');"),
+                "ho-chieu.php uses action-specific rate limits and PRG redirect");
+        String retSrc = Files.readString(Path.of("web/retention.php"), StandardCharsets.UTF_8);
+        assertTrue(retSrc.contains("rate_limit_check('checkin'")
+                && retSrc.contains("rate_limit_check('quest_claim'")
+                && retSrc.contains("rate_limit_check('wheel_spin'")
+                && retSrc.contains("header('Location: retention.php?tab="),
+                "retention.php uses action-specific rate limits and PRG redirect");
+        String bvSrc = Files.readString(Path.of("web/bai-viet.php"), StandardCharsets.UTF_8);
+        assertTrue(bvSrc.contains("if ($isAjax)") && bvSrc.contains("http_response_code(403);"),
+                "bai-viet.php returns HTTP 403 on AJAX CSRF failure");
+
+        // --- Wave C2: web/admin/assets/admin.js & admin_bi.js ---
+        String adminJs = Files.readString(Path.of("web/admin/assets/admin.js"), StandardCharsets.UTF_8);
+        assertTrue(adminJs.contains("function parseApiResponse(res)")
+                && adminJs.contains("res.headers.get('content-type')")
+                && adminJs.contains("if (!res.ok)"),
+                "admin.js checks res.ok and content-type via parseApiResponse");
+        String adminBiJs = Files.readString(Path.of("web/admin/assets/admin_bi.js"), StandardCharsets.UTF_8);
+        assertTrue(adminBiJs.contains("function parseBiResponse(res)")
+                && adminBiJs.contains("res.headers.get('content-type')")
+                && adminBiJs.contains("if (!res.ok)")
+                && adminBiJs.contains("Math.max(8,"),
+                "admin_bi.js checks res.ok/content-type via parseBiResponse and clamps tooltip with Math.max(8,");
+    }
+
+    // -------------------------------------------------------------------------
+    // Suite 38: Wave D Regressions, Combine & Core Package Hardening
+    // -------------------------------------------------------------------------
+    private static void testWaveDRegressionsCombineAndCoreHardening() throws Exception {
+        // --- 1. SummonDragon lock ordering: no synchronized (this) inside synchronized (pl.inventory) ---
+        String sdSrc = Files.readString(Path.of("src/services/shenron/SummonDragon.java"), StandardCharsets.UTF_8);
+        int sdInvCount = 0;
+        int sdNestedThis = 0;
+        int searchFrom = 0;
+        while (true) {
+            int idx = sdSrc.indexOf("synchronized (pl.inventory)", searchFrom);
+            if (idx < 0) {
+                break;
+            }
+            String blk = extractJavaBlock(sdSrc.substring(idx), "synchronized (pl.inventory)");
+            if (blk != null) {
+                sdInvCount++;
+                if (blk.contains("synchronized (this)")) {
+                    sdNestedThis++;
+                }
+            }
+            searchFrom = idx + "synchronized (pl.inventory)".length();
+        }
+        assertTrue(sdInvCount >= 6, "SummonDragon has >= 6 synchronized (pl.inventory) blocks (got " + sdInvCount + ")");
+        assertEq(0, sdNestedThis, "SummonDragon has ZERO synchronized (this) nested inside synchronized (pl.inventory)");
+
+        // --- 2. ComebackBoostService & CodexService: no sentinel true defaults ---
+        String cbSrc = Files.readString(Path.of("src/services/ComebackBoostService.java"), StandardCharsets.UTF_8);
+        assertTrue(cbSrc.contains("int expected = 1;")
+                && cbSrc.contains("int sent = okSkh ? 1 : 0;")
+                && cbSrc.contains("if (sent == 0)")
+                && cbSrc.contains("if (sent < expected)"),
+                "ComebackBoostService tracks expected/sent instead of sentinel true defaults");
+        String codexSrc = Files.readString(Path.of("src/services/CodexService.java"), StandardCharsets.UTF_8);
+        assertTrue(codexSrc.contains("boolean hasItem2 = def.item2Id >= 0 && def.item2Qty > 0;")
+                && codexSrc.contains("boolean anySent = okItem1 || (hasItem2 && okItem2);")
+                && codexSrc.contains("if (hasItem2 && (okItem1 != okItem2))"),
+                "CodexService tracks hasItem2/anySent instead of sentinel true defaults");
+
+        // --- 3. ItemTime open-power reminder throttle ---
+        String itSrc = Files.readString(Path.of("src/item/ItemTime.java"), StandardCharsets.UTF_8);
+        assertTrue(itSrc.contains("lastTimeOpenPowerReminder")
+                && itSrc.contains("Util.canDoWithTime(lastTimeOpenPowerReminder, 60_000L)"),
+                "ItemTime keeps isOpenPower=true and throttles reminder via lastTimeOpenPowerReminder");
+
+        // --- 4. Hirudegarn pins Ao Than Linh {555, 557, 559} ---
+        String hiruSrc = Files.readString(Path.of("src/mob_bigboss/Hirudegarn.java"), StandardCharsets.UTF_8);
+        assertTrue(hiruSrc.contains("short[] possibleIds = {555, 557, 559};"),
+                "Hirudegarn pins Ao Than Linh {555, 557, 559}");
+
+        // --- 5. BotPemQuai has no absBotId / Math.abs(this.bot.id) ---
+        String bpqSrc = Files.readString(Path.of("src/Bot/BotPemQuai.java"), StandardCharsets.UTF_8);
+        assertFalse(bpqSrc.contains("absBotId") || bpqSrc.contains("Math.abs(this.bot.id)"),
+                "BotPemQuai removes absBotId / Math.abs(this.bot.id)");
+
+        // --- 6. Combine Wave D hardening ---
+        String ng6Src = Files.readString(Path.of("src/combine/NangGiapCap6.java"), StandardCharsets.UTF_8);
+        assertTrue(ng6Src.contains("if (take > 0 && item.isHaveOption(30))")
+                && ng6Src.contains("if (anyConsumedBound && !newItem.isHaveOption(30))")
+                && ng6Src.contains("newItem.itemOptions.add(new Item.ItemOption(30, 0));"),
+                "NangGiapCap6 propagates opt 30 across all consumed danhSach");
+
+        for (String btPath : new String[]{"src/combine/NangCapBongTai.java", "src/combine/NangCapBongTai3.java"}) {
+            String btSrc = Files.readString(Path.of(btPath), StandardCharsets.UTF_8);
+            int nullChk = btSrc.indexOf("if (nextTemplate == null)");
+            int clearIdx = btSrc.indexOf("bongTai.itemOptions.clear();");
+            assertTrue(nullChk > 0 && clearIdx > nullChk,
+                    btPath + " null-checks nextTemplate before clearing bongTai.itemOptions");
+        }
+
+        String dbsSrc = Files.readString(Path.of("src/combine/DanhBongSaoPhaLe.java"), StandardCharsets.UTF_8);
+        assertTrue(dbsSrc.contains("optionId == 30")
+                && dbsSrc.contains("optionId == 72")
+                && dbsSrc.contains("optionId == 93"),
+                "DanhBongSaoPhaLe skips non-stat options 30, 72, 93");
+
+        String epSrc = Files.readString(Path.of("src/combine/EpSaoTrangBi.java"), StandardCharsets.UTF_8);
+        assertTrue(epSrc.contains("CheckSlot(trangBi, star + 1)")
+                && epSrc.contains("starEmpty <= 9")
+                && epSrc.contains("starEmpty > 9")
+                && epSrc.contains("if (daPhaLe.isHaveOption(30) && !trangBi.isHaveOption(30))"),
+                "EpSaoTrangBi checks CheckSlot(star+1), starEmpty<=9, and propagates opt 30");
+
+        String cttsSrc = Files.readString(Path.of("src/combine/CheTaoTrangBiThienSu.java"), StandardCharsets.UTF_8);
+        assertTrue(cttsSrc.contains("genderIdx < 0 || genderIdx >= itemIds.length || slot < 0 || slot >= itemIds[genderIdx].length")
+                && cttsSrc.contains("long nextParam = (long) opt.param + ((long) opt.param * bonusPct / 100L);"),
+                "CheTaoTrangBiThienSu bounds-checks genderIdx/slot and uses long bonus math");
+
+        String ncvpSrc = Files.readString(Path.of("src/combine/NangCapVatPham.java"), StandardCharsets.UTF_8);
+        assertTrue(ncvpSrc.contains("calcUpgradedParam(")
+                && ncvpSrc.contains("if (countDaNangCap <= 0 || gold <= 0)")
+                && ncvpSrc.contains("level >= 8"),
+                "NangCapVatPham uses calcUpgradedParam, positive cost guard, and level>=8 DBV check");
+
+        String prSrc = Files.readString(Path.of("src/combine/PhanRaTrangBiKichHoat.java"), StandardCharsets.UTF_8);
+        int prAddIdx = prSrc.indexOf("if (!InventoryService.gI().addItemBag(player, newItem))");
+        int prSubIdx = prSrc.indexOf("subQuantityItemsBag(player, item1, 1);");
+        assertTrue(prSrc.contains("if (newItem == null || newItem.template == null)")
+                && prSrc.contains("if (item1.isHaveOption(30) && !newItem.isHaveOption(30))")
+                && prAddIdx > 0 && prSubIdx > prAddIdx,
+                "PhanRaTrangBiKichHoat null-checks newItem, propagates opt 30, adds before removing");
+
+        String ttSrc = Files.readString(Path.of("src/combine/TaiTaoCapsuleKichHoat.java"), StandardCharsets.UTF_8);
+        assertTrue(ttSrc.contains("getUniqueCombineItems(player)")
+                && ttSrc.contains("seen.add(item)")
+                && ttSrc.contains("getCountEmptyBag(player) < 1")
+                && ttSrc.contains("if (!InventoryService.gI().addItemBag(player, newItem))"),
+                "TaiTaoCapsuleKichHoat deduplicates combine items and checks bag before consuming");
+
+        String tsSrc = Files.readString(Path.of("src/combine/TaySach.java"), StandardCharsets.UTF_8);
+        assertTrue(tsSrc.contains("oid == 30 || oid == 87 || oid == 212 || oid == 217 || oid == 218 || oid == 219"),
+                "TaySach preserves protected option IDs 30/87/212/217/218/219");
+
+        String chSrc = Files.readString(Path.of("src/combine/ChuyenHoaTrangBi_Vang.java"), StandardCharsets.UTF_8);
+        int chAddIdx = chSrc.indexOf("if (!InventoryService.gI().addItemBag(player, newItem))");
+        int chGoldIdx = chSrc.indexOf("player.inventory.gold -= goldChuyenHoa;");
+        assertTrue(chSrc.contains("trangBiGoc == trangBiCanChuyenHoa")
+                && chSrc.contains("long rawVal = Math.round(")
+                && chAddIdx > 0 && chGoldIdx > chAddIdx,
+                "ChuyenHoaTrangBi_Vang prevents self-transfer, clamps long rawVal, adds before charging gold");
+
+        String chsSrc = Files.readString(Path.of("src/combine/CuongHoaLoSaoPhaLe.java"), StandardCharsets.UTF_8);
+        assertTrue(chsSrc.contains("if (star < 8)") && chsSrc.contains("if (star == 8)")
+                && chsSrc.contains("else if (star == 9)") && chsSrc.contains("hasOption102With7"),
+                "CuongHoaLoSaoPhaLe gates star 8/9 and checks opt 102==7 / 228");
+
+        // --- 7. Core packages Wave D hardening ---
+        String itsSrc = Files.readString(Path.of("src/services/ItemTimeService.java"), StandardCharsets.UTF_8);
+        String tdltOn = extractJavaBlock(itsSrc, "public void turnOnTDLT(Player player, Item item)");
+        String tdltOff = extractJavaBlock(itsSrc, "public void turnOffTDLT(Player player, Item item)");
+        assertTrue(tdltOn != null && tdltOn.contains("synchronized (player.inventory)")
+                && tdltOff != null && tdltOff.contains("synchronized (player.inventory)")
+                && itsSrc.contains("timeLengthCoBonLa"),
+                "ItemTimeService locks player.inventory in TDLT on/off and honors timeLengthCoBonLa");
+
+        String emSrc = Files.readString(Path.of("src/event/EventManager.java"), StandardCharsets.UTF_8);
+        assertTrue(emSrc.contains("public static volatile boolean FEATURE_EVENT_ENGINE_V2")
+                && emSrc.contains("public static volatile boolean FEATURE_BT4")
+                && emSrc.contains("private static volatile boolean initialized"),
+                "EventManager marks feature flags and initialized volatile boolean");
+
+        String petSrc = Files.readString(Path.of("src/player/Pet.java"), StandardCharsets.UTF_8);
+        assertTrue(petSrc.contains("private boolean hasEquippedItems()")
+                && petSrc.contains("if (status == HTVV && hasEquippedItems())")
+                && petSrc.contains("if (master == null || master.fusion == null || goingHome"),
+                "Pet guards fusion/goHome/HTVV with hasEquippedItems() and null checks");
+
+        String achSrc = Files.readString(Path.of("src/player/Achievement.java"), StandardCharsets.UTF_8);
+        assertTrue(achSrc.contains("index < 0 || index >= Manager.ACHIEVEMENT_TEMPLATE.size()")
+                && achSrc.contains("completed > Long.MAX_VALUE - completed"),
+                "Achievement bounds-checks index and saturates long addition");
+
+        String invSrc = Files.readString(Path.of("src/player/Inventory.java"), StandardCharsets.UTF_8);
+        assertTrue(invSrc.contains("if (l == null || index < 0 || index >= l.size())")
+                && invSrc.contains("if (it == null || it.itemOptions == null)"),
+                "Inventory guards null lists/items and index bounds");
+
+        String btsSrc = Files.readString(Path.of("src/task/BadgesTaskService.java"), StandardCharsets.UTF_8);
+        assertTrue(btsSrc.contains("synchronized (player.dataBadges)")
+                && btsSrc.contains("amount <= 0"),
+                "BadgesTaskService synchronizes player.dataBadges and rejects amount <= 0");
+
+        String clanSrc = Files.readString(Path.of("src/clan/Clan.java"), StandardCharsets.UTF_8);
+        assertTrue(clanSrc.contains("synchronized (this)")
+                && clanSrc.contains("} finally {")
+                && clanSrc.contains("msg.cleanup();"),
+                "Clan synchronizes on this and cleans up msg in finally");
+
+        for (String dtFile : new String[]{
+                "NinjaAoTim.java", "NinjaClone.java", "RobotVeSi.java",
+                "TrungUyThep.java", "TrungUyTrang.java", "TrungUyXanhLo.java"
+        }) {
+            String dtSrc = Files.readString(Path.of("src/boss/doanh_trai/" + dtFile), StandardCharsets.UTF_8);
+            assertTrue(dtSrc.contains("if (plKill == null || this.zone == null)")
+                    && dtSrc.contains("if (!plKill.isBot && plKill.event != null)"),
+                    "doanh_trai/" + dtFile + " guards plKill/zone null and !plKill.isBot && plKill.event != null");
+        }
+        String natSrc = Files.readString(Path.of("src/boss/doanh_trai/NinjaAoTim.java"), StandardCharsets.UTF_8);
+        assertTrue(natSrc.contains("this.clan != null && this.clan.doanhTrai != null && this.clan.doanhTrai.bosses != null"),
+                "NinjaAoTim null-checks clan/doanhTrai/bosses before spawning clones");
+        String tutSrc = Files.readString(Path.of("src/boss/doanh_trai/TrungUyThep.java"), StandardCharsets.UTF_8);
+        int tutNullIdx = tutSrc.indexOf("playerAtt == null");
+        int tutLocIdx = tutSrc.indexOf("playerAtt.location == null");
+        int tutDieIdx = tutSrc.indexOf("playerAtt.isDie()");
+        assertTrue(tutNullIdx > 0 && tutLocIdx > tutNullIdx && tutDieIdx > tutLocIdx,
+                "TrungUyThep checks playerAtt == null before location == null and isDie()");
     }
 }

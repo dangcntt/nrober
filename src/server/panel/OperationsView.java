@@ -203,7 +203,12 @@ public final class OperationsView extends PanelView {
         int r = tbl.getSelectedRow();
         if (r < 0 || r >= src.size()) { toast("Hãy chọn 1 giao dịch trong bảng.", false); return; }
         int id = WebAdminCodec.getInt(src.get(r), "id", 0);
-        int bonus = Math.max(0, PanelTheme.parseIntSafe(tfBonusPct.getText(), 0));
+        Integer bonus = PanelTheme.tryParseInt(tfBonusPct.getText());
+        if (bonus == null || bonus < 0 || bonus > 500) {
+            PanelTheme.alertError(this, "Tỉ lệ khuyến mãi (bonus_percent) không hợp lệ (chỉ nhập số nguyên từ 0 đến 500%).");
+            tfBonusPct.requestFocusInWindow();
+            return;
+        }
         if (!PanelTheme.confirm(this, "Thực hiện [" + cmd + "] cho giao dịch #" + id + " (KM +" + bonus + "%)?")) return;
         JsonObject p = new JsonObject();
         p.addProperty("cmd", cmd);

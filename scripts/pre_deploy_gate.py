@@ -444,6 +444,20 @@ def check_event_manager_shadowing(root: Path) -> CheckResult:
     )
 
 
+def find_option_template_row_ids(sql_text: str) -> list[int]:
+    cleaned = strip_sql_comments(sql_text)
+    option_rows: list[int] = []
+    ins_re = re.compile(
+        r"\bINSERT\s+(?:IGNORE\s+)?INTO\s+`?item_option_template`?\b[^;]*?\bVALUES\s*(.+?);",
+        re.IGNORECASE | re.DOTALL,
+    )
+    for m in ins_re.finditer(cleaned):
+        values_blob = m.group(1)
+        for tm in re.finditer(r"\(\s*(\d+)\s*,", values_blob):
+            option_rows.append(int(tm.group(1)))
+    return option_rows
+
+
 def find_active_opt_gt_255(sql_text: str) -> list[dict[str, Any]]:
     cleaned = strip_sql_comments(sql_text)
     hits: list[dict[str, Any]] = []
@@ -489,16 +503,26 @@ def check_writebyte_option_ceiling(root: Path, extra_sql: list[Path]) -> CheckRe
     sql_files.extend(extra_sql)
 
     over_255: list[dict[str, Any]] = []
+    count_warns: list[dict[str, Any]] = []
     for sp in sql_files:
         if not sp.exists():
             continue
         txt = sp.read_text(encoding="utf-8", errors="replace")
         for hit in find_active_opt_gt_255(txt):
             over_255.append({"file": rel_str(root, sp), **hit})
+        option_rows = find_option_template_row_ids(txt)
+        if len(option_rows) > 255:
+            count_warns.append({
+                "file": rel_str(root, sp),
+                "statement": "INSERT_COUNT",
+                "severity": "WARN",
+                "row_count": len(option_rows),
+                "note": "item_option_template has > 255 rows; IDs >= 255 are omitted by writeByte until FE widens to writeShort",
+            })
 
     if over_255:
         status = "FAIL"
-    elif sites:
+    elif sites or count_warns:
         status = "WARN"
     else:
         status = "PASS"
@@ -508,13 +532,15 @@ def check_writebyte_option_ceiling(root: Path, extra_sql: list[Path]) -> CheckRe
         status=status,
         summary=(
             f"{len(sites)} active writeByte(optionTemplate.id) wire sites (0-255 ceiling); "
-            f"{len(over_255)} active item_option_template > 255 in {len(sql_files)} SQL file(s)"
+            f"{len(over_255)} active item_option_template > 255 and "
+            f"{len(count_warns)} file(s) with > 255 option rows in {len(sql_files)} SQL file(s)"
         ),
-        findings=(over_255 + sites)[:50],
+        findings=(over_255 + count_warns + sites)[:50],
         counts={
             "writebyte_sites": len(sites),
             "sql_files_checked": len(sql_files),
             "active_options_gt_255": len(over_255),
+            "option_row_count_warns": len(count_warns),
         },
     )
 

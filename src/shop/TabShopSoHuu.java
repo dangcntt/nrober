@@ -7,7 +7,8 @@ import shop.ItemShop;
 import shop.TabShop;
 import task.BadgesTaskService;
 import java.util.ArrayList;
-import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  *
@@ -21,26 +22,25 @@ public class TabShopSoHuu extends TabShop {
         this.itemShops = new ArrayList<>();
         this.shop = tabShop.shop;
         this.id = tabShop.id;
-        this.name = tabShop.name + BagesTemplate.listEffect(player).size();
+        Set<Integer> ownedEffects = new HashSet<>(BagesTemplate.listEffect(player));
+        this.name = tabShop.name + " (" + ownedEffects.size() + ")";
 
-        for (ItemShop itemShop : tabShop.itemShops) {
-            if (itemShop.temp.gender == player.gender || itemShop.temp.gender > 2) {
-                boolean shouldAdd = false;
-                for (Integer i : BagesTemplate.listEffect(player)) {
-                    if (itemShop.temp.id == i) {
-                        shouldAdd = true;
-                        break;
-                    }
+        if (tabShop.itemShops != null) {
+            for (ItemShop itemShop : tabShop.itemShops) {
+                if (itemShop == null || itemShop.temp == null) {
+                    continue;
                 }
-                if (shouldAdd) {
-                    ItemShop cloned = new ItemShop(itemShop);
-                    for (Item.ItemOption option : cloned.options) {
-                        if (option != null && option.optionTemplate != null && option.optionTemplate.id == 93) {
-                            option.param = BadgesTaskService.sendDay(player, BagesTemplate.fineIdEffectbyIdItem(cloned.temp.id));
-                            break;
+                if (itemShop.temp.gender == player.gender || itemShop.temp.gender > 2) {
+                    if (ownedEffects.contains((int) itemShop.temp.id)) {
+                        ItemShop cloned = new ItemShop(itemShop);
+                        for (Item.ItemOption option : cloned.options) {
+                            if (option != null && option.optionTemplate != null && option.optionTemplate.id == 93) {
+                                option.param = BadgesTaskService.sendDay(player, BagesTemplate.fineIdEffectbyIdItem(cloned.temp.id));
+                                break;
+                            }
                         }
+                        this.itemShops.add(cloned);
                     }
-                    this.itemShops.add(cloned);
                 }
             }
         }

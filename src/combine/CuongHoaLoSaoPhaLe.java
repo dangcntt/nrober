@@ -18,73 +18,68 @@ public class CuongHoaLoSaoPhaLe {
     private static final int COST = 500_000_000;
 
     public static void showInfoCombine(Player player) {
-        if (InventoryService.gI().getCountEmptyBag(player) > 0) {
-            if (player.combineNew.itemsCombine.size() == 3) {
-                Item item = null, Hematite = null, DuiDuc = null;
+        if (player.combineNew.itemsCombine.size() == 3) {
+            Item item = null, Hematite = null, DuiDuc = null;
 
-                for (Item i : player.combineNew.itemsCombine) {
-                    if (CombineSystem.isTrangBiPhaLeHoa(i)) {
-                        item = i;
-                    } else if (i.template.id == 1423) { // Hematite
-                        Hematite = i;
-                    } else if (i.template.id == 1438) { // Dùi Đục
-                        DuiDuc = i;
+            for (Item i : player.combineNew.itemsCombine) {
+                if (i == null || !i.isNotNullItem()) {
+                    continue;
+                }
+                if (CombineSystem.isTrangBiPhaLeHoa(i)) {
+                    item = i;
+                } else if (i.template.id == 1423) { // Hematite
+                    Hematite = i;
+                } else if (i.template.id == 1438) { // Dùi Đục
+                    DuiDuc = i;
+                }
+            }
+
+            if (item != null && Hematite != null && DuiDuc != null && Hematite.quantity >= 1 && DuiDuc.quantity >= 1) {
+                int star = 0;
+                for (ItemOption io : item.itemOptions) {
+                    if (io != null && io.optionTemplate != null && io.optionTemplate.id == 107) {
+                        star = io.param;
+                        break;
                     }
                 }
 
-                if (item != null && Hematite != null && DuiDuc != null && Hematite.quantity >= 1 && DuiDuc.quantity >= 1) {
-                    int star = 0;
-                    for (ItemOption io : item.itemOptions) {
-                        if (io.optionTemplate.id == 107) {
-                            star = io.param;
-                            break;
-                        }
-                    }
+                if (star < 8) {
+                    CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
+                            "Trang bị phải có ít nhất 8 sao pha lê mới có thể cường hóa!", "Đóng");
+                    return;
+                }
 
-                    if (star < 8) {
-                        CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
-                                "Trang bị phải có ít nhất 8 sao pha lê mới có thể cường hóa!", "Đóng");
-                        return;
-                    }
-
-                    String npcSay = item.template.name + "\n|2|";
-                    for (ItemOption io : Hematite.itemOptions) {
+                String npcSay = item.template.name + "\n|2|";
+                for (ItemOption io : Hematite.itemOptions) {
+                    if (io != null && io.optionTemplate != null) {
                         npcSay += io.getOptionString() + "\n";
                     }
-                    npcSay += "Cường hóa\n" + " Ô sao pha lê thứ 8 hoặc 9\n" + item.template.name
-                            + "\nTỉ lệ thành công: 50%\n"
-                            + "|7| Cần 1 " + Hematite.template.name
-                            + "\n|7| Cần 1 " + DuiDuc.template.name
-                            + "\nCần " + Util.numberToMoney(COST) + " vàng";
-
-                    CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.MENU_START_COMBINE, npcSay, "Cường Hóa", "Từ chối");
-                } else {
-                    CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
-                            "Bạn chưa bỏ đủ vật phẩm !!!", "Đóng");
                 }
+                npcSay += "Cường hóa\n" + " Ô sao pha lê thứ 8 hoặc 9\n" + item.template.name
+                        + "\nTỉ lệ thành công: 50%\n"
+                        + "|7| Cần 1 " + Hematite.template.name
+                        + "\n|7| Cần 1 " + DuiDuc.template.name
+                        + "\nCần " + Util.numberToMoney(COST) + " vàng";
+
+                CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.MENU_START_COMBINE, npcSay, "Cường Hóa", "Từ chối");
             } else {
                 CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
-                        "Cần bỏ đủ vật phẩm yêu cầu", "Đóng");
+                        "Bạn chưa bỏ đủ vật phẩm !!!", "Đóng");
             }
         } else {
             CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
-                    "Hành trang cần ít nhất 1 chỗ trống", "Đóng");
+                    "Cần bỏ đủ vật phẩm yêu cầu", "Đóng");
         }
     }
 
     public static void cuongHoaLoSaoPhaLe(Player player) {
-        if (InventoryService.gI().getCountEmptyBag(player) == 0) {
-            Service.gI().sendThongBao(player, "Cần ít nhất 1 ô trống trong hành trang.");
-            return;
-        }
-
         if (player.inventory.gold < COST) {
             Service.gI().sendThongBao(player, "Con cần thêm vàng để cường hóa...");
             return;
         }
 
-        if (player.combineNew.itemsCombine.isEmpty()) {
-            Service.gI().sendThongBao(player, "Không có vật phẩm để cường hóa.");
+        if (player.combineNew.itemsCombine.size() != 3) {
+            Service.gI().sendThongBao(player, "Cần bỏ đủ 3 vật phẩm yêu cầu.");
             return;
         }
 
@@ -116,6 +111,9 @@ public class CuongHoaLoSaoPhaLe {
         boolean hasOption102With7 = false;
 
         for (ItemOption io : item.itemOptions) {
+            if (io == null || io.optionTemplate == null) {
+                continue;
+            }
             if (io.optionTemplate.id == 107) {
                 star = io.param;
             } else if (io.optionTemplate.id == 228) {

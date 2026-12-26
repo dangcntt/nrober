@@ -2,9 +2,7 @@ package utils;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -26,6 +24,7 @@ public class FileIO {
         try {
             return Files.readAllBytes(Paths.get(url));
         } catch (IOException e) {
+            Logger.error("FileIO.readFile failed for " + url + ": " + e.getMessage() + "\n");
         }
         return null;
     }
@@ -47,7 +46,7 @@ public class FileIO {
     }
 
     public static void writeFile(String url, byte[] ab) {
-        if (ab == null) {
+        if (url == null || ab == null) {
             return;
         }
         Path tmp = null;
@@ -68,6 +67,7 @@ public class FileIO {
             }
             tmp = null;
         } catch (IOException e) {
+            Logger.error("FileIO.writeFile failed for " + url + ": " + e.getMessage() + "\n");
         } finally {
             if (tmp != null) {
                 try {
@@ -79,21 +79,10 @@ public class FileIO {
     }
 
     public static void writeFile(String url, String content) {
-        try {
-            File file = new File(url);
-
-            File parentDir = file.getParentFile();
-            if (parentDir != null && !parentDir.exists()) {
-                parentDir.mkdirs();
-            }
-
-            try (FileOutputStream fos = new FileOutputStream(file);
-                 OutputStreamWriter writer = new OutputStreamWriter(fos, StandardCharsets.UTF_8)) {
-                writer.write(content);
-                writer.flush();
-            }
-        } catch (IOException e) {
+        if (url == null || content == null) {
+            return;
         }
+        writeFile(url, content.getBytes(StandardCharsets.UTF_8));
     }
 
     public static List<File> getFiles(String folderPath) {

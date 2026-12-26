@@ -30,6 +30,9 @@ public class EpSaoTrangBi {
             int starEmpty = 0;
             if (trangBi != null && daPhaLe != null) {
                 for (ItemOption io : trangBi.itemOptions) {
+                    if (io == null || io.optionTemplate == null) {
+                        continue;
+                    }
                     if (io.optionTemplate.id == 102) {
                         star = io.param;
                     } else if (io.optionTemplate.id == 107) {
@@ -38,7 +41,7 @@ public class EpSaoTrangBi {
                 }
 
                 if (starEmpty <= 9) {
-                    if (star >= 7 && starEmpty >= 8 && !CombineService.gI().CheckSlot(trangBi, starEmpty)) {
+                    if (star >= 7 && starEmpty >= 8 && !CombineService.gI().CheckSlot(trangBi, star + 1)) {
                         CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
                                 "Cần cường hóa lỗ sao pha lê này trước", "Đóng");
                         return;
@@ -109,6 +112,9 @@ public class EpSaoTrangBi {
             ItemOption optionStar = null;
 
             for (ItemOption io : trangBi.itemOptions) {
+                if (io == null || io.optionTemplate == null) {
+                    continue;
+                }
                 if (io.optionTemplate.id == 102) {
                     star = io.param;
                     optionStar = io;
@@ -117,12 +123,17 @@ public class EpSaoTrangBi {
                 }
             }
 
+            if (starEmpty > 9) {
+                Service.gI().sendThongBao(player, "Lỗ sao pha lê tối đa là 9");
+                return;
+            }
+
             if (star >= starEmpty) {
                 Service.gI().sendThongBao(player, "Không thể ép sao cao hơn lỗ");
                 return;
             }
 
-            if (star >= 7 && starEmpty >= 8 && !CombineService.gI().CheckSlot(trangBi, starEmpty)) {
+            if (star >= 7 && starEmpty >= 8 && !CombineService.gI().CheckSlot(trangBi, star + 1)) {
                 Service.gI().sendThongBao(player, "Cần cường hóa lỗ sao pha lê này trước");
                 return;
             }
@@ -158,8 +169,8 @@ public class EpSaoTrangBi {
             } else {
                 boolean merged = false;
                 for (ItemOption io : trangBi.itemOptions) {
-                    if (io.optionTemplate.id == optionId) {
-                        io.param += param;
+                    if (io != null && io.optionTemplate != null && io.optionTemplate.id == optionId) {
+                        io.param = (int) Math.min(Integer.MAX_VALUE, (long) io.param + param);
                         merged = true;
                         break;
                     }
@@ -167,6 +178,10 @@ public class EpSaoTrangBi {
                 if (!merged) {
                     trangBi.itemOptions.add(new ItemOption(optionId, param));
                 }
+            }
+
+            if (daPhaLe.isHaveOption(30) && !trangBi.isHaveOption(30)) {
+                trangBi.itemOptions.add(new ItemOption(30, 0));
             }
 
             if (optionStar != null) {

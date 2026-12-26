@@ -43,8 +43,12 @@ public class ItemShop {
         this.typeSell = itemShop.typeSell;
         this.iconSpec = itemShop.iconSpec;
         this.cost = itemShop.cost;
-        for (Item.ItemOption io : itemShop.options) {
-            this.options.add(new Item.ItemOption(io));
+        if (itemShop.options != null) {
+            for (Item.ItemOption io : itemShop.options) {
+                if (io != null) {
+                    this.options.add(new Item.ItemOption(io));
+                }
+            }
         }
     }
 
@@ -53,7 +57,9 @@ public class ItemShop {
         this.temp = null;
         if (this.options != null) {
             for (Item.ItemOption io : this.options) {
-                io.dispose();
+                if (io != null) {
+                    io.dispose();
+                }
             }
             this.options.clear();
         }

@@ -27,11 +27,17 @@ public class BadgesTaskService {
     }
 
     public static void updateDoneTask(Player player) {
-        for (BadgesTask data : player.dataTaskBadges) {
-            if (data.isDone()) {
+        if (player == null || player.dataTaskBadges == null || player.dataBadges == null) {
+            return;
+        }
+        synchronized (player.dataBadges) {
+            for (BadgesTask data : player.dataTaskBadges) {
+                if (data == null || !data.isDone()) {
+                    continue;
+                }
                 boolean alreadyOwned = false;
                 for (BadgesData bg : player.dataBadges) {
-                    if (bg.idBadGes == data.idBadgesReward) {
+                    if (bg != null && bg.idBadGes == data.idBadgesReward) {
                         alreadyOwned = true;
                         break;
                     }
@@ -47,15 +53,13 @@ public class BadgesTaskService {
     }
 
     public static void updateCountBagesTask(Player player, int id, int amount) {
-        if (player == null || player.dataTaskBadges == null) {
+        if (player == null || player.dataTaskBadges == null || amount <= 0) {
             return;
         }
         for (BadgesTask data : player.dataTaskBadges) {
-            if (data.id == id) {
-                data.count += amount;
-                if (data.count > data.countMax) {
-                    data.count = data.countMax;
-                }
+            if (data != null && data.id == id) {
+                long updated = (long) data.count + amount;
+                data.count = (int) Math.min(updated, data.countMax);
                 break;
             }
         }
@@ -75,10 +79,15 @@ public class BadgesTaskService {
     }
 
     public static int sendDay(Player player, int id) {
-        for (BadgesData data : player.dataBadges) {
-            if (data.idBadGes == id) {
-                long timeDifference = data.timeofUseBadges - System.currentTimeMillis();
-                return (int) (timeDifference / (24 * 60 * 60 * 1000L));
+        if (player == null || player.dataBadges == null) {
+            return 0;
+        }
+        synchronized (player.dataBadges) {
+            for (BadgesData data : player.dataBadges) {
+                if (data != null && data.idBadGes == id) {
+                    long timeDifference = data.timeofUseBadges - System.currentTimeMillis();
+                    return (int) (timeDifference / (24 * 60 * 60 * 1000L));
+                }
             }
         }
         return 0;

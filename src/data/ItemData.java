@@ -12,6 +12,7 @@ import utils.Logger;
 public class ItemData {
 
     private static final int SAFE_CHUNK_WARN_BYTES = 65000;
+    private static volatile int lastWarnedOptCount = -1;
 
     public static void updateItem(MySession session) {
         updateItemOptionItemplate(session);
@@ -70,7 +71,13 @@ public class ItemData {
             msg.writer().writeByte(8);
             msg.writer().writeByte(DataGame.vsItem); //vcitem
             msg.writer().writeByte(0); //update option
-            int optCount = Math.min(255, Manager.ITEM_OPTION_TEMPLATES.size());
+            int totalOpts = Manager.ITEM_OPTION_TEMPLATES.size();
+            if (totalOpts > 255 && totalOpts != lastWarnedOptCount) {
+                lastWarnedOptCount = totalOpts;
+                Logger.warning("ItemData: ITEM_OPTION_TEMPLATES size=" + totalOpts
+                        + " exceeds writeByte limit (255); IDs >= 255 (e.g. #255) are omitted from client sync until FE widens protocol to writeShort.\n");
+            }
+            int optCount = Math.min(255, totalOpts);
             msg.writer().writeByte(optCount);
             for (int i = 0; i < optCount; i++) {
                 ItemOptionTemplate io = Manager.ITEM_OPTION_TEMPLATES.get(i);

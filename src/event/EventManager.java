@@ -54,74 +54,74 @@ public class EventManager {
     // =========================================================================
     // NHÓM 1: SỰ KIỆN LỄ HỘI & THEO MÙA (Seasonal / Holiday Events - 12 cờ)
     // =========================================================================
-    public static boolean LUNNAR_NEW_YEAR = false;
-    public static boolean INTERNATIONAL_WOMANS_DAY = false;
-    public static boolean CHRISTMAS = false;
-    public static boolean HALLOWEEN = false;
-    public static boolean HUNG_VUONG = false;
-    public static boolean TRUNG_THU = false;
-    public static boolean TOP_UP = false;
-    public static boolean SUMMER_EVENT = false;
-    public static boolean VU_LAN_FOOD_EVENT = false;
-    public static boolean VALENTINE_EVENT = false;
-    public static boolean KOL_QUEST_EVENT = false;
-    public static boolean FREE_GEM_DAILY_EVENT = true;
+    public static volatile boolean LUNNAR_NEW_YEAR = false;
+    public static volatile boolean INTERNATIONAL_WOMANS_DAY = false;
+    public static volatile boolean CHRISTMAS = false;
+    public static volatile boolean HALLOWEEN = false;
+    public static volatile boolean HUNG_VUONG = false;
+    public static volatile boolean TRUNG_THU = false;
+    public static volatile boolean TOP_UP = false;
+    public static volatile boolean SUMMER_EVENT = false;
+    public static volatile boolean VU_LAN_FOOD_EVENT = false;
+    public static volatile boolean VALENTINE_EVENT = false;
+    public static volatile boolean KOL_QUEST_EVENT = false;
+    public static volatile boolean FREE_GEM_DAILY_EVENT = true;
 
     // =========================================================================
     // NHÓM 2: SỰ KIỆN KHUNG GIỜ & HOẠT ĐỘNG IN-GAME (Timed / Server Activities - 10 cờ)
     // =========================================================================
-    public static boolean BLACK_BALL_WAR = true;
-    public static boolean MABU_12H_EVENT = true;
-    public static boolean MABU_14H_EVENT = true;
-    public static boolean GOLDEN_FRIEZA_21H = true;
-    public static boolean HIRUDEGARN_EVENT = true;
-    public static boolean NGOC_RONG_NAMEC = true;
-    public static boolean SHENRON_EVENT = true;
-    public static boolean MARTIAL_ARTS_TOURNAMENT = true;
-    public static boolean MINIGAME_LUCKY = true;
-    public static boolean MINI_BOSS_EVENT = true;
+    public static volatile boolean BLACK_BALL_WAR = true;
+    public static volatile boolean MABU_12H_EVENT = true;
+    public static volatile boolean MABU_14H_EVENT = true;
+    public static volatile boolean GOLDEN_FRIEZA_21H = true;
+    public static volatile boolean HIRUDEGARN_EVENT = true;
+    public static volatile boolean NGOC_RONG_NAMEC = true;
+    public static volatile boolean SHENRON_EVENT = true;
+    public static volatile boolean MARTIAL_ARTS_TOURNAMENT = true;
+    public static volatile boolean MINIGAME_LUCKY = true;
+    public static volatile boolean MINI_BOSS_EVENT = true;
 
     // =========================================================================
     // NHÓM 3: TÍNH NĂNG MỞ RỘNG — CẬP NHẬT TỪNG ĐỢT (Feature Rollout Flags)
     // =========================================================================
-    public static boolean FEATURE_UPGRADE_PLUS_10 = true;
-    public static boolean FEATURE_NEW_MAPS_193_200 = true;
-    public static boolean FEATURE_MAP_197_OXY = true;
-    public static boolean FEATURE_MAPS_195_196 = true;
-    public static boolean FEATURE_BT4 = true;
-    public static boolean FEATURE_DAI_THIEN_SU = true;
+    public static volatile boolean FEATURE_UPGRADE_PLUS_10 = true;
+    public static volatile boolean FEATURE_NEW_MAPS_193_200 = true;
+    public static volatile boolean FEATURE_MAP_197_OXY = true;
+    public static volatile boolean FEATURE_MAPS_195_196 = true;
+    public static volatile boolean FEATURE_BT4 = true;
+    public static volatile boolean FEATURE_DAI_THIEN_SU = true;
     // Sprint 6 Feature Rollout Flags (all enabled for live testing)
-    public static boolean FEATURE_BATTLE_PASS = true;
-    public static boolean FEATURE_BOSS_RADAR = true;
-    public static boolean FEATURE_CMD120_EXT = true;
-    public static boolean FEATURE_DAILY_CHECKIN = true;
-    public static boolean FEATURE_ENDLESS_TOWER = true;
-    public static boolean FEATURE_FLAG_SCHEDULER = true;
-    public static boolean FEATURE_LUCKY_WHEEL = true;
-    public static boolean FEATURE_OPS_WEBHOOK = true;
-    public static boolean FEATURE_RETENTION_HUB = true;
+    public static volatile boolean FEATURE_BATTLE_PASS = true;
+    public static volatile boolean FEATURE_BOSS_RADAR = true;
+    public static volatile boolean FEATURE_CMD120_EXT = true;
+    public static volatile boolean FEATURE_DAILY_CHECKIN = true;
+    public static volatile boolean FEATURE_ENDLESS_TOWER = true;
+    public static volatile boolean FEATURE_FLAG_SCHEDULER = true;
+    public static volatile boolean FEATURE_LUCKY_WHEEL = true;
+    public static volatile boolean FEATURE_OPS_WEBHOOK = true;
+    public static volatile boolean FEATURE_RETENTION_HUB = true;
     // Sprint 7 Feature Rollout Flags (all enabled for live testing)
-    public static boolean FEATURE_CLAN_WAR = true;
-    public static boolean FEATURE_CODEX = true;
-    public static boolean FEATURE_GUILD_BOSS = true;
-    public static boolean FEATURE_SEASONAL_PVP = true;
-    public static boolean FEATURE_WORLD_BOSS_COOP = true;
-    public static boolean FEATURE_COMEBACK_BOOST = true;
-    public static boolean FEATURE_TRIVIA_EVENT = true;
-    public static boolean FEATURE_EVENT_ENGINE_V2 = true;
-    public static boolean FEATURE_WEEKLY_MINI_EVENTS = true;
-    public static boolean FEATURE_EVENT_AUTO_POSTS = true;
+    public static volatile boolean FEATURE_CLAN_WAR = true;
+    public static volatile boolean FEATURE_CODEX = true;
+    public static volatile boolean FEATURE_GUILD_BOSS = true;
+    public static volatile boolean FEATURE_SEASONAL_PVP = true;
+    public static volatile boolean FEATURE_WORLD_BOSS_COOP = true;
+    public static volatile boolean FEATURE_COMEBACK_BOOST = true;
+    public static volatile boolean FEATURE_TRIVIA_EVENT = true;
+    public static volatile boolean FEATURE_EVENT_ENGINE_V2 = true;
+    public static volatile boolean FEATURE_WEEKLY_MINI_EVENTS = true;
+    public static volatile boolean FEATURE_EVENT_AUTO_POSTS = true;
     // Sprint 8 Feature Rollout Flags (all enabled for live testing)
-    public static boolean FEATURE_BLACK_MARKET = true;
-    public static boolean FEATURE_ASCENSION = true;
-    public static boolean FEATURE_PET_2_0 = true;
+    public static volatile boolean FEATURE_BLACK_MARKET = true;
+    public static volatile boolean FEATURE_ASCENSION = true;
+    public static volatile boolean FEATURE_PET_2_0 = true;
     // Sprint 9 Feature Rollout Flags (all enabled for live testing)
-    public static boolean FEATURE_NEWBIE_7DAY = true;
-    public static boolean FEATURE_MENTOR_SYSTEM = true;
-    public static boolean FEATURE_VIP_MILESTONES = true;
-    public static boolean FEATURE_GIFTCODE_CAMPAIGN = true;
-    public static boolean FEATURE_CRAFTING_2_0 = true;
-    public static boolean FEATURE_TELEMETRY_BI = true;
+    public static volatile boolean FEATURE_NEWBIE_7DAY = true;
+    public static volatile boolean FEATURE_MENTOR_SYSTEM = true;
+    public static volatile boolean FEATURE_VIP_MILESTONES = true;
+    public static volatile boolean FEATURE_GIFTCODE_CAMPAIGN = true;
+    public static volatile boolean FEATURE_CRAFTING_2_0 = true;
+    public static volatile boolean FEATURE_TELEMETRY_BI = true;
     public static int MAX_ACTIVE_MAIN_TASK = 45;
 
     private static volatile boolean initialized = false;

@@ -1233,11 +1233,10 @@ public final class EventEngineV2 {
             return false;
         }
 
-        // Enqueue reward rows BEFORE committing event_milestone_claims so enqueue failure never burns the claim.
-        // Give currency its own deterministic refKey so skipped invalid items or concurrent retries
-        // can neither drop nor double-enqueue rewardGold/Gem/Ruby.
+        // Validate all reward JSON entries BEFORE enqueuing (skip invalid itemId < 0 or qty <= 0)
         JsonArray items = parseArr(milestone.rewardItemsJson);
-        boolean enqueuedAny = false;
+        List<int[]> validItemMeta = new ArrayList<>(); // [itemId, qty, originalIndex]
+        List<String> validItemOpts = new ArrayList<>();
         for (int i = 0; i < items.size(); i++) {
             JsonElement el = items.get(i);
             if (el == null || !el.isJsonObject()) {
@@ -1246,25 +1245,48 @@ public final class EventEngineV2 {
             JsonObject it = el.getAsJsonObject();
             int itemId = it.has("item_id") ? (int) asLongSafe(it.get("item_id"), -1L) : -1;
             int qty = it.has("qty") ? (int) asLongSafe(it.get("qty"), 1L) : 1;
+            if (itemId < 0 || qty <= 0) {
+                Logger.warningln("[EventEngineV2] Skipping invalid milestone reward item at index "
+                        + i + " (item_id=" + itemId + ", qty=" + qty + ") for milestone #" + milestone.id);
+                continue;
+            }
             String optJson = it.has("options") ? GSON.toJson(it.get("options")) : null;
             if (it.has("bind_opt30") && asLongSafe(it.get("bind_opt30"), 0L) != 0L && (optJson == null || optJson.isEmpty())) {
                 optJson = "[[30,1]]";
             }
-            String rowRef = truncate(refKey + "_I" + i, 96);
-            if (RewardInboxDAO.enqueueReward(accountId, playerId, "EVENT", rowRef,
-                    milestone.title, itemId, qty, optJson, 0L, 0, 0, 0, null)) {
-                enqueuedAny = true;
-            }
+            validItemMeta.add(new int[]{itemId, qty, i});
+            validItemOpts.add(optJson);
         }
         boolean hasCurrency = milestone.rewardGold > 0L || milestone.rewardGem > 0 || milestone.rewardRuby > 0;
-        if (hasCurrency) {
-            if (RewardInboxDAO.enqueueReward(accountId, playerId, "EVENT", truncate(refKey, 96),
-                    milestone.title, -1, 0, null,
-                    milestone.rewardGold, milestone.rewardGem, milestone.rewardRuby, 0, null)) {
-                enqueuedAny = true;
+        if (validItemMeta.isEmpty() && !hasCurrency) {
+            return false;
+        }
+
+        // Enqueue ALL required reward rows before committing event_milestone_claims.
+        // Note: RewardInboxDAO.enqueueReward uses its own connection with INSERT IGNORE, so we never
+        // hold two DB connections open at once; if it returns false on retry because the row already
+        // exists in player_reward_inbox, verify presence before treating it as a failure.
+        boolean allSucceeded = true;
+        for (int k = 0; k < validItemMeta.size(); k++) {
+            int[] meta = validItemMeta.get(k);
+            String rowRef = truncate(refKey + "_I" + meta[2], 96);
+            boolean ok = RewardInboxDAO.enqueueReward(accountId, playerId, "EVENT", rowRef,
+                    milestone.title, meta[0], meta[1], validItemOpts.get(k), 0L, 0, 0, 0, null);
+            if (!ok && !inboxRefExists(rowRef)) {
+                allSucceeded = false;
+                break;
             }
         }
-        if (!enqueuedAny) {
+        if (allSucceeded && hasCurrency) {
+            String curRef = truncate(refKey, 96);
+            boolean ok = RewardInboxDAO.enqueueReward(accountId, playerId, "EVENT", curRef,
+                    milestone.title, -1, 0, null,
+                    milestone.rewardGold, milestone.rewardGem, milestone.rewardRuby, 0, null);
+            if (!ok && !inboxRefExists(curRef)) {
+                allSucceeded = false;
+            }
+        }
+        if (!allSucceeded) {
             return false;
         }
 
@@ -1281,16 +1303,38 @@ public final class EventEngineV2 {
                 ps.executeUpdate();
                 con.commit();
             } catch (Exception e) {
-                con.rollback();
+                try {
+                    con.rollback();
+                } catch (Exception rbEx) {
+                    Logger.warningln("[EventEngineV2] claimMilestoneToInbox rollback failed: " + rbEx.getMessage());
+                }
                 return false;
             } finally {
-                con.setAutoCommit(true);
+                try {
+                    con.setAutoCommit(true);
+                } catch (Exception acEx) {
+                    Logger.warningln("[EventEngineV2] claimMilestoneToInbox setAutoCommit(true) failed: " + acEx.getMessage());
+                }
             }
         } catch (Exception e) {
             Logger.warningln("[EventEngineV2] claimMilestoneToInbox failed: " + e.getMessage());
             return false;
         }
         return true;
+    }
+
+    private static boolean inboxRefExists(String refKey) {
+        final String sql = "SELECT 1 FROM player_reward_inbox WHERE ref_key = ? LIMIT 1";
+        try (Connection con = DBConnecter.getConnectionServer();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, refKey);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        } catch (Exception e) {
+            Logger.warningln("[EventEngineV2] inboxRefExists check failed: " + e.getMessage());
+            return false;
+        }
     }
 
     // =========================================================================

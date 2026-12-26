@@ -59,6 +59,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 /**
  * Hệ thống giao diện Graphite / Carbon Dark Swing siêu nhẹ (0 hiệu ứng blur/GPU, dựng thuần Java2D/GDI).
@@ -108,6 +109,9 @@ public final class PanelTheme {
     public static final Font FONT_SECTION = new Font("Consolas", Font.BOLD, 10);
 
     private static final NumberFormat NUM_FMT = NumberFormat.getNumberInstance(Locale.GERMANY);
+    private static final Pattern PLAIN_INT_PATTERN = Pattern.compile("^[+-]?\\d+$");
+    private static final Pattern DOT_THOUSANDS_PATTERN = Pattern.compile("^[+-]?\\d{1,3}(\\.\\d{3})+$");
+    private static final Pattern COMMA_THOUSANDS_PATTERN = Pattern.compile("^[+-]?\\d{1,3}(,\\d{3})+$");
 
     private PanelTheme() {
     }
@@ -178,6 +182,42 @@ public final class PanelTheme {
             case 2: return "Xayda";
             case 3: return "Tất cả";
             default: return "Hệ " + g;
+        }
+    }
+
+    private static String normalizeStrictInt(String s) {
+        if (s == null) return null;
+        String t = s.trim();
+        if (t.isEmpty()) return null;
+        if (PLAIN_INT_PATTERN.matcher(t).matches()) {
+            return t;
+        }
+        if (DOT_THOUSANDS_PATTERN.matcher(t).matches()) {
+            return t.replace(".", "");
+        }
+        if (COMMA_THOUSANDS_PATTERN.matcher(t).matches()) {
+            return t.replace(",", "");
+        }
+        return null;
+    }
+
+    public static Integer tryParseInt(String s) {
+        String norm = normalizeStrictInt(s);
+        if (norm == null) return null;
+        try {
+            return Integer.parseInt(norm);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    public static Long tryParseLong(String s) {
+        String norm = normalizeStrictInt(s);
+        if (norm == null) return null;
+        try {
+            return Long.parseLong(norm);
+        } catch (NumberFormatException e) {
+            return null;
         }
     }
 
@@ -695,20 +735,31 @@ public final class PanelTheme {
             q.addProperty("q", tfQ.getText().trim());
             if (filterType != null && !filterType.isEmpty()) q.addProperty("type", filterType);
             q.addProperty("limit", 80);
-            PanelBackend.callAsync("GET", "lookup_items", q, res -> {
-                btnSearch.setEnabled(true);
-                rows.clear();
-                model.setRowCount(0);
-                for (JsonObject it : PanelBackend.toList(res.getAsJsonArray("items"))) {
-                    rows.add(it);
+            PanelBackend.callAsyncPrepared("GET", "lookup_items", q, res -> {
+                List<JsonObject> fetched = PanelBackend.toList(res.getAsJsonArray("items"));
+                List<Object[]> tableRows = new ArrayList<>(fetched.size());
+                for (JsonObject it : fetched) {
                     int ic = WebAdminCodec.getInt(it, "icon_id", -1);
-                    model.addRow(new Object[]{
+                    tableRows.add(new Object[]{
                             PanelBackend.loadIconById(ic, 24),
                             "#" + WebAdminCodec.getInt(it, "id", 0),
                             WebAdminCodec.getStr(it, "NAME", ""),
                             WebAdminCodec.getInt(it, "TYPE", 0),
                             WebAdminCodec.getStr(it, "description", "")
                     });
+                }
+                return new Object[]{fetched, tableRows};
+            }, prepared -> {
+                btnSearch.setEnabled(true);
+                rows.clear();
+                model.setRowCount(0);
+                @SuppressWarnings("unchecked")
+                List<JsonObject> fetched = (List<JsonObject>) prepared[0];
+                @SuppressWarnings("unchecked")
+                List<Object[]> tableRows = (List<Object[]>) prepared[1];
+                rows.addAll(fetched);
+                for (Object[] tr : tableRows) {
+                    model.addRow(tr);
                 }
             }, err -> {
                 btnSearch.setEnabled(true);
@@ -845,12 +896,23 @@ public final class PanelTheme {
                 int oid = WebAdminCodec.getInt(chosen, "id", 0);
                 String val = JOptionPane.showInputDialog(this, "Nhập giá trị Param cho [" + WebAdminCodec.getStr(chosen, "NAME", "") + "]:", "10");
                 if (val == null) return;
+                Integer parsedParam = tryParseInt(val);
+                if (parsedParam == null) {
+                    alertError(this, "Giá trị Param không hợp lệ hoặc vượt giới hạn số nguyên 32-bit.");
+                    return;
+                }
                 JsonObject o = new JsonObject();
                 o.addProperty("id", oid);
-                o.addProperty("param", parseIntSafe(val, 0));
+                o.addProperty("param", parsedParam);
                 if (withActiveCard) {
                     String ac = JOptionPane.showInputDialog(this, "ActiveCard (0/1/2):", "0");
-                    o.addProperty("activeCard", parseIntSafe(ac, 0));
+                    if (ac == null) return;
+                    Integer parsedAc = tryParseInt(ac);
+                    if (parsedAc == null) {
+                        alertError(this, "Giá trị ActiveCard không hợp lệ.");
+                        return;
+                    }
+                    o.addProperty("activeCard", parsedAc);
                 }
                 options.add(o);
                 reloadRows();
@@ -892,11 +954,26 @@ public final class PanelTheme {
             int curP = WebAdminCodec.getInt(o, "param", 0);
             String val = JOptionPane.showInputDialog(this, "Sửa Param cho Option #" + WebAdminCodec.getInt(o, "id", 0) + ":", String.valueOf(curP));
             if (val != null) {
-                o.addProperty("param", parseIntSafe(val, curP));
+                Integer parsedParam = tryParseInt(val);
+                if (parsedParam == null) {
+                    alertError(this, "Giá trị Param không hợp lệ hoặc vượt giới hạn số nguyên 32-bit.");
+                    return;
+                }
+                Integer parsedAc = null;
                 if (withActiveCard) {
                     int curAc = WebAdminCodec.getInt(o, "activeCard", 0);
                     String ac = JOptionPane.showInputDialog(this, "ActiveCard (0/1/2):", String.valueOf(curAc));
-                    if (ac != null) o.addProperty("activeCard", parseIntSafe(ac, curAc));
+                    if (ac != null) {
+                        parsedAc = tryParseInt(ac);
+                        if (parsedAc == null) {
+                            alertError(this, "Giá trị ActiveCard không hợp lệ.");
+                            return;
+                        }
+                    }
+                }
+                o.addProperty("param", parsedParam);
+                if (parsedAc != null) {
+                    o.addProperty("activeCard", parsedAc);
                 }
                 reloadRows();
             }

@@ -67,16 +67,40 @@ public class Pet extends Player {
         this.isPet = true;
     }
 
+    private boolean hasEquippedItems() {
+        if (this.inventory == null || this.inventory.itemsBody == null) {
+            return false;
+        }
+        for (Item it : this.inventory.itemsBody) {
+            if (it != null && it.isNotNullItem()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public void changeStatus(byte status) {
-        if (goingHome || master.fusion.typeFusion != 0 || (this.isDie() && status == FUSION)) {
-            Service.gI().sendThongBao(master, "Không thể thực hiện");
+        if (master == null || master.fusion == null || goingHome || master.fusion.typeFusion != 0
+                || (this.isDie() && status == FUSION)) {
+            if (master != null) {
+                Service.gI().sendThongBao(master, "Không thể thực hiện");
+            }
+            return;
+        }
+        if (status == HTVV && hasEquippedItems()) {
+            Service.gI().sendThongBao(master, "Vui lòng tháo hết trang bị của đệ tử trước khi hợp thể vĩnh viễn");
             return;
         }
         Service.gI().chatJustForMe(master, this, getTextStatus(status));
         if (status == GOHOME) {
             goHome();
+            return;
         } else if (status == FUSION) {
             fusion(false);
+            if (master.fusion.typeFusion != 0) {
+                this.status = FUSION;
+            }
+            return;
         }
         this.status = status;
     }
@@ -109,7 +133,7 @@ public class Pet extends Player {
             });
 
     public void goHome() {
-        if (this.status == GOHOME || goingHome) {
+        if (this.status == GOHOME || this.status == FUSION || goingHome) {
             return;
         }
         goingHome = true;
@@ -119,7 +143,8 @@ public class Pet extends Player {
         }
         PET_HOME_SCHED.schedule(() -> {
             try {
-                if (master != null && !this.beforeDispose) {
+                if (master != null && !this.beforeDispose && Pet.this.status != Pet.FUSION
+                        && (master.fusion == null || master.fusion.typeFusion == ConstPlayer.NON_FUSION)) {
                     ChangeMapService.gI().goToMap(this, MapService.gI().getMapCanJoin(this, master.gender + 21, -1));
                     if (this.zone != null) {
                         this.zone.load_Me_To_Another(this);
@@ -208,11 +233,15 @@ public class Pet extends Player {
             master.nPoint.calPoint();
             master.nPoint.setFullHpMp();
             Service.gI().point(master);
-            if (master.fusion.typeFusion != ConstPlayer.NON_FUSION) {
+            if (master.fusion.typeFusion != ConstPlayer.NON_FUSION
+                    && master.inventory != null && master.inventory.itemsBody != null && master.inventory.itemsBody.size() > 5
+                    && this.inventory != null && this.inventory.itemsBody != null && this.inventory.itemsBody.size() > 5) {
                 Item item = master.inventory.itemsBody.get(5);
                 Item petItem = this.inventory.itemsBody.get(5);
-                boolean hasItem = item.isNotNullItem() && (item.template.id == 1693 || item.template.id == 1553);
-                boolean sameItem = item.isNotNullItem() && petItem.isNotNullItem() && item.template.id == petItem.template.id;
+                boolean hasItem = item != null && item.isNotNullItem() && item.template != null
+                        && (item.template.id == 1693 || item.template.id == 1553);
+                boolean sameItem = hasItem && petItem != null && petItem.isNotNullItem() && petItem.template != null
+                        && item.template.id == petItem.template.id;
                 if (hasItem && !sameItem) {
                     SkillService.gI().sendPlayerPrepareBom(master, 2000);
                 }
@@ -224,14 +253,15 @@ public class Pet extends Player {
     }
 
     public void fusion2(boolean porata) {
+        if (!porata) {
+            return;
+        }
         if (this.isDie()) {
             Service.gI().sendThongBao(master, "Yêu cầu phải có đệ tử và đệ tử còn sống");
             return;
         }
         if (Util.canDoWithTime(lastTimeUnfusion, TIME_WAIT_AFTER_UNFUSION)) {
-            if (porata) {
-                master.fusion.typeFusion = ConstPlayer.HOP_THE_PORATA2;
-            }
+            master.fusion.typeFusion = ConstPlayer.HOP_THE_PORATA2;
             this.status = FUSION;
             ChangeMapService.gI().exitMap(this);
             if (master != null) {
@@ -248,14 +278,15 @@ public class Pet extends Player {
         }
     }
     public void fusion3(boolean porata) {
+        if (!porata) {
+            return;
+        }
         if (this.isDie()) {
             Service.gI().sendThongBao(master, "Yêu cầu phải có đệ tử và đệ tử còn sống");
             return;
         }
         if (Util.canDoWithTime(lastTimeUnfusion, TIME_WAIT_AFTER_UNFUSION)) {
-            if (porata) {
-                master.fusion.typeFusion = ConstPlayer.HOP_THE_PORATA3;
-            }
+            master.fusion.typeFusion = ConstPlayer.HOP_THE_PORATA3;
             this.status = FUSION;
             ChangeMapService.gI().exitMap(this);
             if (master != null) {
@@ -380,6 +411,9 @@ public class Pet extends Player {
     }
 
     private void masterDoesNotAttack() {
+        if (master == null || master.zone == null || master.zone.map == null) {
+            return;
+        }
         if (Util.canDoWithTime(master.lastTimePlayerNotAttack, master.timeNotAttack)) {
             if (!MapService.gI().isMapOffline(master.zone.map.mapId)) {
                 master.doesNotAttack = true;
@@ -646,10 +680,17 @@ public class Pet extends Player {
 
                     case HTVV:
                         if (master.gender == 1) {
+                            if (hasEquippedItems()) {
+                                Service.gI().sendThongBao(master, "Vui lòng tháo hết trang bị của đệ tử trước khi hợp thể vĩnh viễn");
+                                this.status = PROTECT;
+                                break;
+                            }
                             fusionEffect(ConstPlayer.LUONG_LONG_NHAT_THE);
                             Service.gI().clearPetAura(master);
                             ChangeMapService.gI().exitMap(this);
-                            Service.gI().addSMTN(master, (byte) 1, this.nPoint.power, true);
+                            if (this.nPoint != null) {
+                                Service.gI().addSMTN(master, (byte) 1, this.nPoint.power, true);
+                            }
                             Player m = master;
                             m.pet = null;
                             this.dispose();
@@ -692,8 +733,12 @@ public class Pet extends Player {
 
     private boolean useSkill3() {
         try {
+            if (playerSkill == null) {
+                return false;
+            }
             playerSkill.skillSelect = getSkill(3);
-            if (playerSkill.skillSelect.skillId == -1) {
+            if (playerSkill.skillSelect == null || playerSkill.skillSelect.skillId == -1
+                    || playerSkill.skillSelect.template == null) {
                 return false;
             }
             switch (this.playerSkill.skillSelect.template.id) {
@@ -746,7 +791,10 @@ public class Pet extends Player {
                         }
 
                         SkillService.gI().useSkill(this, playerAttack, mobAttack, -1, null);
-                        getSkill(1).lastTimeUseThisSkill = System.currentTimeMillis();
+                        Skill skill1 = getSkill(1);
+                        if (skill1 != null) {
+                            skill1.lastTimeUseThisSkill = System.currentTimeMillis();
+                        }
                         return true;
                     }
                     return false;
@@ -760,8 +808,12 @@ public class Pet extends Player {
 
     private boolean useSkill4() {
         try {
+            if (this.playerSkill == null) {
+                return false;
+            }
             this.playerSkill.skillSelect = getSkill(4);
-            if (this.playerSkill.skillSelect.skillId == -1) {
+            if (this.playerSkill.skillSelect == null || this.playerSkill.skillSelect.skillId == -1
+                    || this.playerSkill.skillSelect.template == null) {
                 return false;
             }
             switch (this.playerSkill.skillSelect.template.id) {
@@ -950,13 +1002,15 @@ public class Pet extends Player {
             return 876;
         } else if (this.typePet == 5) {
             return (short) (this.isTransform ? 553 : 550);
-        } else if (inventory.itemsBody.get(5).isNotNullItem()) {
+        } else if (inventory != null && inventory.itemsBody != null && inventory.itemsBody.size() > 5
+                && inventory.itemsBody.get(5) != null && inventory.itemsBody.get(5).isNotNullItem()
+                && inventory.itemsBody.get(5).template != null) {
             int part = inventory.itemsBody.get(5).template.head;
             if (part != -1) {
                 return (short) part;
             }
         }
-        if (this.nPoint.power < 1500000) {
+        if (this.nPoint == null || this.nPoint.power < 1500000) {
             return PET_ID[this.gender][0];
         } else {
             return PET_ID[3][this.gender];
@@ -988,16 +1042,20 @@ public class Pet extends Player {
             return 877;
         } else if (this.typePet == 5) {
             return 551;
-        } else if (inventory.itemsBody.get(5).isNotNullItem()) {
+        } else if (inventory != null && inventory.itemsBody != null && inventory.itemsBody.size() > 5
+                && inventory.itemsBody.get(5) != null && inventory.itemsBody.get(5).isNotNullItem()
+                && inventory.itemsBody.get(5).template != null) {
             int body = inventory.itemsBody.get(5).template.body;
             if (body != -1) {
                 return (short) body;
             }
         }
-        if (inventory.itemsBody.get(0).isNotNullItem()) {
+        if (inventory != null && inventory.itemsBody != null && !inventory.itemsBody.isEmpty()
+                && inventory.itemsBody.get(0) != null && inventory.itemsBody.get(0).isNotNullItem()
+                && inventory.itemsBody.get(0).template != null) {
             return inventory.itemsBody.get(0).template.part;
         }
-        if (this.nPoint.power < 1500000) {
+        if (this.nPoint == null || this.nPoint.power < 1500000) {
             return PET_ID[this.gender][1];
         } else {
             return (short) (gender == ConstPlayer.NAMEC ? 59 : 57);
@@ -1029,17 +1087,21 @@ public class Pet extends Player {
             return 878;
         } else if (this.typePet == 5) {
             return 552;
-        } else if (inventory.itemsBody.get(5).isNotNullItem()) {
+        } else if (inventory != null && inventory.itemsBody != null && inventory.itemsBody.size() > 5
+                && inventory.itemsBody.get(5) != null && inventory.itemsBody.get(5).isNotNullItem()
+                && inventory.itemsBody.get(5).template != null) {
             int leg = inventory.itemsBody.get(5).template.leg;
             if (leg != -1) {
                 return (short) leg;
             }
         }
-        if (inventory.itemsBody.get(1).isNotNullItem()) {
+        if (inventory != null && inventory.itemsBody != null && inventory.itemsBody.size() > 1
+                && inventory.itemsBody.get(1) != null && inventory.itemsBody.get(1).isNotNullItem()
+                && inventory.itemsBody.get(1).template != null) {
             return inventory.itemsBody.get(1).template.part;
         }
 
-        if (this.nPoint.power < 1500000) {
+        if (this.nPoint == null || this.nPoint.power < 1500000) {
             return PET_ID[this.gender][2];
         } else {
             return (short) (gender == ConstPlayer.NAMEC ? 60 : 58);
@@ -1047,6 +1109,9 @@ public class Pet extends Player {
     }
 
     private Player findPlayerAttack() {
+        if (zone == null) {
+            return null;
+        }
         List<Player> playersMap = zone.getHumanoids();
         int dis = ARANGE_CAN_ATTACK;
         Player plAtt = null;
@@ -1068,15 +1133,18 @@ public class Pet extends Player {
     private boolean cantAttack(Player player) {
         return player == null || player.location == null || player.isDie() || Util.getDistance(this, player) > 500
                 || this.equals(player) || (player.equals(master) || this.typePet != 5 && this.typePet != 2 && this.typePet != 4)
-                || (!temporaryEnemies.contains(player) && !master.temporaryEnemies.contains(player))
+                || (!temporaryEnemies.contains(player) && (master == null || !master.temporaryEnemies.contains(player)))
                 || (!SkillService.gI().canAttackPlayer(this, player));
     }
 
     private Mob findMobAttack() {
+        if (zone == null || zone.mobs == null) {
+            return null;
+        }
         int dis = ARANGE_CAN_ATTACK;
         Mob mobAtt = null;
         for (Mob mob : zone.mobs) {
-            if (mob.isDie()) {
+            if (mob == null || mob.isDie()) {
                 continue;
             }
             int d = Util.getDistance(this, mob);
@@ -1116,6 +1184,9 @@ public class Pet extends Player {
     }
 
     public void openSkill2() {
+        if (this.playerSkill == null || this.playerSkill.skills == null || this.playerSkill.skills.size() <= 1) {
+            return;
+        }
         Skill currentSkill = this.playerSkill.skills.get(1);
         Skill skill = null;
 
@@ -1150,11 +1221,16 @@ public class Pet extends Player {
             }
         }
 
-        skill.coolDown = 1000;
-        this.playerSkill.skills.set(1, skill);
+        if (skill != null) {
+            skill.coolDown = 1000;
+            this.playerSkill.skills.set(1, skill);
+        }
     }
 
     public void openSkill3() {
+        if (this.playerSkill == null || this.playerSkill.skills == null || this.playerSkill.skills.size() <= 2) {
+            return;
+        }
         Skill skill = null;
 
         int[] tiLe = {30, 40, 30};
@@ -1175,10 +1251,15 @@ public class Pet extends Player {
             }
         }
 
-        this.playerSkill.skills.set(2, skill);
+        if (skill != null) {
+            this.playerSkill.skills.set(2, skill);
+        }
     }
 
     public void openSkill4() {
+        if (this.playerSkill == null || this.playerSkill.skills == null || this.playerSkill.skills.size() <= 3) {
+            return;
+        }
         Skill skill = null;
         int tiLeBienKhi = 10;
         int tiLeDeTrung = 70;
@@ -1192,7 +1273,9 @@ public class Pet extends Player {
         } else if (rd <= tiLeBienKhi + tiLeDeTrung + tiLeKNL) {
             skill = SkillUtil.createSkill(Skill.KHIEN_NANG_LUONG, 1);
         }
-        this.playerSkill.skills.set(3, skill);
+        if (skill != null) {
+            this.playerSkill.skills.set(3, skill);
+        }
     }
 
     public void openSkill5() {
@@ -1256,7 +1339,8 @@ public class Pet extends Player {
     public long lastTimeAskAttack;
 
     public boolean canAttack() {
-        if (this.master.isPl() && this.master.doesNotAttack && this.master.charms.tdDeTu < System.currentTimeMillis()) {
+        if (this.master != null && this.master.isPl() && this.master.doesNotAttack
+                && this.master.charms != null && this.master.charms.tdDeTu < System.currentTimeMillis()) {
             if (Util.canDoWithTime(lastTimeAskAttack, 10000)) {
                 Service.gI().chatJustForMe(master, this, (this.typePet == 4 || this.typePet == 5) ? "Sao ngươi không đánh đi?" : "Sao sư phụ không đánh đi?");
                 lastTimeAskAttack = System.currentTimeMillis();

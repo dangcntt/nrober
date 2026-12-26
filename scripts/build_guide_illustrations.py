@@ -18,9 +18,28 @@ OUT_DIR = ROOT / "web" / "images" / "guides"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 W, H = 1200, 640
-FONT_BOLD = r"C:\Windows\Fonts\segoeuib.ttf"
-FONT_REG = r"C:\Windows\Fonts\segoeui.ttf"
-FONT_LIGHT = r"C:\Windows\Fonts\segoeuisl.ttf"
+FONT_BOLD = (
+    r"C:\Windows\Fonts\segoeuib.ttf",
+    r"C:\Windows\Fonts\arialbd.ttf",
+    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+)
+FONT_REG = (
+    r"C:\Windows\Fonts\segoeui.ttf",
+    r"C:\Windows\Fonts\arial.ttf",
+    "/System/Library/Fonts/Supplemental/Arial.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+)
+FONT_LIGHT = (
+    r"C:\Windows\Fonts\segoeuisl.ttf",
+    r"C:\Windows\Fonts\segoeui.ttf",
+    r"C:\Windows\Fonts\arial.ttf",
+    "/System/Library/Fonts/Supplemental/Arial.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+)
 
 # Palette — Warm Dragon Ball RPG dark slate-wood + gold accent
 BG_TOP = (24, 18, 16)
@@ -46,8 +65,17 @@ LOADED_ICONS = {}  # icon_id -> resolved relative path
 ICON_INDEX_CACHE = None
 
 
-def fnt(path: str, size: int) -> ImageFont.FreeTypeFont:
-    return ImageFont.truetype(path, size)
+def fnt(path, size: int) -> ImageFont.FreeTypeFont:
+    candidates = path if isinstance(path, (tuple, list)) else (path,)
+    for fp in candidates:
+        try:
+            return ImageFont.truetype(fp, size)
+        except Exception:
+            pass
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
 
 
 def rgba(color, alpha=255):
@@ -354,7 +382,7 @@ def draw_wrapped_text(
     d = ImageDraw.Draw(ov)
     lines = wrap_lines(d, text, font, max_w)
     cy = y
-    size = font.size
+    size = getattr(font, "size", 11)
     for line in lines:
         tw = d.textbbox((0, 0), line, font=font)[2]
         lx = x if align == "left" else x + (max_w - tw) // 2

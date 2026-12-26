@@ -48,7 +48,7 @@ public class TaySach {
             if (oid == 21) {
                 break;
             }
-            if (oid == 30 || oid == 87 || oid == 212 || oid == 219) {
+            if (oid == 30 || oid == 87 || oid == 212 || oid == 217 || oid == 218 || oid == 219) {
                 continue;
             }
             sachTuyetKy.itemOptions.set(i, new Item.ItemOption(217, 0));

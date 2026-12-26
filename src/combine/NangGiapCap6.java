@@ -212,6 +212,19 @@ public class NangGiapCap6 {
             }
             newItem.itemOptions.clear();
 
+            boolean anyConsumedBound = false;
+            int remaining = SO_LUONG_GIAP;
+            for (Item item : danhSach) {
+                if (remaining <= 0) {
+                    break;
+                }
+                int take = Math.min(item.quantity, remaining);
+                if (take > 0 && item.isHaveOption(30)) {
+                    anyConsumedBound = true;
+                }
+                remaining -= take;
+            }
+
             // Sao chép chỉ số từ giáp được chọn
             for (Item.ItemOption option : giapChon.itemOptions) {
                 if (option != null && option.optionTemplate != null) {
@@ -222,6 +235,10 @@ public class NangGiapCap6 {
                             )
                     );
                 }
+            }
+
+            if (anyConsumedBound && !newItem.isHaveOption(30)) {
+                newItem.itemOptions.add(new Item.ItemOption(30, 0));
             }
 
             if (!InventoryService.gI().addItemBag(player, newItem)) {

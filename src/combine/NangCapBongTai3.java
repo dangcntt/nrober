@@ -132,6 +132,12 @@ public class NangCapBongTai3 {
                     return;
                 }
 
+                player_system.Template.ItemTemplate nextTemplate = ItemService.gI().getTemplate(ITEM_ID_BONG_TAI_C3);
+                if (nextTemplate == null) {
+                    Service.gI().sendThongBao(player, "Không tìm thấy vật phẩm Bông tai Porata cấp 3");
+                    return;
+                }
+
                 // Trừ tiền/ngọc trước khi quay
                 player.inventory.gold -= gold;
                 player.inventory.gem -= gem;
@@ -139,7 +145,7 @@ public class NangCapBongTai3 {
                 if (Util.isTrue(RATIO_BONG_TAI, 100)) {
                     // Thành công: nâng template + set option cấp 3 (giữ opt 30 khóa giao dịch)
                     boolean isBound = bongTai.getOptionById(30) != null;
-                    bongTai.template = ItemService.gI().getTemplate(ITEM_ID_BONG_TAI_C3);
+                    bongTai.template = nextTemplate;
                     bongTai.itemOptions.clear();
                     bongTai.itemOptions.add(new Item.ItemOption(ITEM_OPTION_ID_CAP, ITEM_OPTION_VALUE_CAP_3));
                     if (isBound) {

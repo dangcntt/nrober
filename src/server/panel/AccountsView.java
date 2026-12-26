@@ -9,14 +9,17 @@ import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JPasswordField;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -174,7 +177,7 @@ public final class AccountsView extends PanelView {
         root.setBorder(new EmptyBorder(14, 16, 14, 16));
 
         JTextField tfUser = PanelTheme.textField(isEdit ? WebAdminCodec.getStr(acc, "username", "") : "", 16);
-        JTextField tfPass = PanelTheme.textField("", 16);
+        JPasswordField tfPass = PanelTheme.passwordField(16);
         JTextField tfEmail = PanelTheme.textField(isEdit ? WebAdminCodec.getStr(acc, "email", "") : "", 16);
         JTextField tfVip = PanelTheme.textField(String.valueOf(isEdit ? WebAdminCodec.getInt(acc, "vip", 0) : 0), 10);
         JTextField tfVnd = PanelTheme.textField(String.valueOf(isEdit ? WebAdminCodec.getInt(acc, "vnd", 0) : 0), 10);
@@ -207,23 +210,46 @@ public final class AccountsView extends PanelView {
         JButton btnCancel = PanelTheme.ghostBtn("Hủy");
         btnCancel.addActionListener(e -> dlg.dispose());
         btnSave.addActionListener(e -> {
+            Integer adminLv = requireInt(dlg, tfAdminLv, "Cấp Admin");
+            if (adminLv == null) return;
+            Integer vip = requireInt(dlg, tfVip, "Cấp VIP");
+            if (vip == null) return;
+            Integer vnd = requireInt(dlg, tfVnd, "VNĐ");
+            if (vnd == null) return;
+            Integer tongnap = requireInt(dlg, tfTongNap, "Tổng nạp");
+            if (tongnap == null) return;
+            Integer thoiVang = requireInt(dlg, tfThoiVang, "Thỏi vàng (Web)");
+            if (thoiVang == null) return;
+            Integer vang = requireInt(dlg, tfVang, "Vàng (Web)");
+            if (vang == null) return;
+            Integer luotquay = requireInt(dlg, tfLuotQuay, "Lượt quay");
+            if (luotquay == null) return;
+            Integer eventPt = requireInt(dlg, tfEventPt, "Điểm sự kiện");
+            if (eventPt == null) return;
+            Integer tichdiem = requireInt(dlg, tfTichDiem, "Tích điểm");
+            if (tichdiem == null) return;
+
+            char[] passChars = tfPass.getPassword();
+            String password = new String(passChars);
+            Arrays.fill(passChars, '\0');
+
             JsonObject p = new JsonObject();
             if (isEdit) p.addProperty("id", WebAdminCodec.getInt(acc, "id", 0));
             p.addProperty("username", tfUser.getText().trim());
-            p.addProperty("password", tfPass.getText());
+            p.addProperty("password", password);
             p.addProperty("email", tfEmail.getText().trim());
             p.addProperty("active", chkActive.isSelected() ? 1 : 0);
             p.addProperty("ban", chkBan.isSelected());
             p.addProperty("is_admin", chkAdmin.isSelected());
-            p.addProperty("admin", PanelTheme.parseIntSafe(tfAdminLv.getText(), 0));
-            p.addProperty("vip", PanelTheme.parseIntSafe(tfVip.getText(), 0));
-            p.addProperty("vnd", PanelTheme.parseIntSafe(tfVnd.getText(), 0));
-            p.addProperty("tongnap", PanelTheme.parseIntSafe(tfTongNap.getText(), 0));
-            p.addProperty("thoi_vang", PanelTheme.parseIntSafe(tfThoiVang.getText(), 0));
-            p.addProperty("vang", PanelTheme.parseIntSafe(tfVang.getText(), 0));
-            p.addProperty("luotquay", PanelTheme.parseIntSafe(tfLuotQuay.getText(), 0));
-            p.addProperty("event_point", PanelTheme.parseIntSafe(tfEventPt.getText(), 0));
-            p.addProperty("tichdiem", PanelTheme.parseIntSafe(tfTichDiem.getText(), 0));
+            p.addProperty("admin", adminLv);
+            p.addProperty("vip", vip);
+            p.addProperty("vnd", vnd);
+            p.addProperty("tongnap", tongnap);
+            p.addProperty("thoi_vang", thoiVang);
+            p.addProperty("vang", vang);
+            p.addProperty("luotquay", luotquay);
+            p.addProperty("event_point", eventPt);
+            p.addProperty("tichdiem", tichdiem);
             apiPost("account_save", p, res -> {
                 dlg.dispose();
                 refreshData();
@@ -256,11 +282,17 @@ public final class AccountsView extends PanelView {
         JButton btnCancel = PanelTheme.ghostBtn("Hủy");
         btnCancel.addActionListener(e -> dlg.dispose());
         btnOk.addActionListener(e -> {
+            Integer addVnd = requireInt(dlg, tfVnd, "Cộng/Trừ VNĐ");
+            if (addVnd == null) return;
+            Integer addTong = requireInt(dlg, tfTong, "Cộng/Trừ Tổng nạp");
+            if (addTong == null) return;
+            Integer addTv = requireInt(dlg, tfTv, "Cộng/Trừ Thỏi vàng");
+            if (addTv == null) return;
             JsonObject p = new JsonObject();
             p.addProperty("id", id);
-            p.addProperty("add_vnd", PanelTheme.parseIntSafe(tfVnd.getText(), 0));
-            p.addProperty("add_tongnap", PanelTheme.parseIntSafe(tfTong.getText(), 0));
-            p.addProperty("add_thoi_vang", PanelTheme.parseIntSafe(tfTv.getText(), 0));
+            p.addProperty("add_vnd", addVnd);
+            p.addProperty("add_tongnap", addTong);
+            p.addProperty("add_thoi_vang", addTv);
             apiPost("account_quick_balance", p, res -> {
                 dlg.dispose();
                 refreshData();
@@ -271,5 +303,14 @@ public final class AccountsView extends PanelView {
         root.add(PanelTheme.flowRight(btnCancel, btnOk), BorderLayout.SOUTH);
         dlg.add(root);
         dlg.setVisible(true);
+    }
+
+    private static Integer requireInt(Component parent, JTextField field, String label) {
+        Integer v = PanelTheme.tryParseInt(field.getText());
+        if (v == null) {
+            PanelTheme.alertError(parent, "Giá trị '" + label + "' không hợp lệ hoặc vượt giới hạn số nguyên 32-bit.");
+            field.requestFocusInWindow();
+        }
+        return v;
     }
 }

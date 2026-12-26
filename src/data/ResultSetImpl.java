@@ -28,7 +28,8 @@ public class ResultSetImpl implements LocalResultSet {
                 final Object[] rowArr = new Object[nColumn];
                 for (int j = 1; j <= nColumn; ++j) {
                     final String tableName = rsmd.getTableName(j);
-                    final String columnName = rsmd.getColumnName(j);
+                    final String columnLabel = rsmd.getColumnLabel(j);
+                    final String columnName = (columnLabel != null && !columnLabel.isBlank()) ? columnLabel : rsmd.getColumnName(j);
                     final Object columnValue = rs.getObject(j);
                     if (columnName != null) {
                         final String colLower = columnName.toLowerCase();
@@ -46,12 +47,20 @@ public class ResultSetImpl implements LocalResultSet {
             throw e;
         } finally {
             if (rs != null) {
+                java.sql.Statement stmt = null;
                 try {
-                    if (rs.getStatement() != null) {
-                        rs.getStatement().close();
-                    }
+                    stmt = rs.getStatement();
+                } catch (final Exception ex) {
+                }
+                try {
                     rs.close();
                 } catch (final Exception ex) {
+                }
+                if (stmt != null) {
+                    try {
+                        stmt.close();
+                    } catch (final Exception ex) {
+                    }
                 }
             }
         }
@@ -295,7 +304,8 @@ public class ResultSetImpl implements LocalResultSet {
         if (this.indexData == -1) {
             throw new Exception("Results need to be prepared in advance");
         }
-        return String.valueOf(this.values[this.indexData][column - 1]);
+        final Object val = this.values[this.indexData][column - 1];
+        return val == null ? null : String.valueOf(val);
     }
 
     @Override
@@ -306,7 +316,8 @@ public class ResultSetImpl implements LocalResultSet {
         if (this.indexData == -1) {
             throw new Exception("Results need to be prepared in advance");
         }
-        return String.valueOf(this.data[this.indexData].get(column.toLowerCase()));
+        final Object val = this.data[this.indexData].get(column.toLowerCase());
+        return val == null ? null : String.valueOf(val);
     }
 
     @Override

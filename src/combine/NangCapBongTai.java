@@ -133,12 +133,18 @@ public class NangCapBongTai {
                     return;
                 }
 
+                player_system.Template.ItemTemplate nextTemplate = ItemService.gI().getTemplate(ITEM_ID_BONG_TAI_C2);
+                if (nextTemplate == null) {
+                    Service.gI().sendThongBao(player, "Không tìm thấy vật phẩm Bông tai Porata cấp 2");
+                    return;
+                }
+
                 player.inventory.gold -= gold;
                 player.inventory.gem -= gem;
 
                 if (Util.isTrue(RATIO_BONG_TAI, 100)) {
                     boolean isBound = bongTai.getOptionById(30) != null;
-                    bongTai.template = ItemService.gI().getTemplate(ITEM_ID_BONG_TAI_C2);
+                    bongTai.template = nextTemplate;
                     bongTai.itemOptions.clear();
                     bongTai.itemOptions.add(new ItemOption(ITEM_OPTION_ID_CAP, ITEM_OPTION_VALUE_CAP_2));
                     if (isBound) {

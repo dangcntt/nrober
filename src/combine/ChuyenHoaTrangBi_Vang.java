@@ -194,7 +194,7 @@ public class ChuyenHoaTrangBi_Vang {
     }
 
     private static boolean isTrangBiGoc(Item item) {
-        return isDoLuongLong(item) || isDoJean(item) || isDoZelot(item) || isDoThanXD(item) || isDoThanTD(item) || isDoThanNM(item);
+        return isDoLuongLong(item) || isDoJean(item) || isDoZelot(item);
     }
 
     private static boolean isTrangBiChuyenHoa(Item item) {

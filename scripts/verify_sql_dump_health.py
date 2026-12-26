@@ -517,6 +517,7 @@ def validate_sql_file_structure(root: Path, path: Path, is_draft: bool) -> tuple
         errors.append({"file": rel, "issue": f"UNCLOSED_PARENS({paren_depth})"})
 
     # Active item_option_template > 255 check
+    option_rows: list[int] = []
     ins_re = re.compile(
         r"\bINSERT\s+(?:IGNORE\s+)?INTO\s+`?item_option_template`?\b[^;]*?\bVALUES\s*(.+?);",
         re.IGNORECASE | re.DOTALL,
@@ -524,8 +525,16 @@ def validate_sql_file_structure(root: Path, path: Path, is_draft: bool) -> tuple
     for m in ins_re.finditer(cleaned):
         for tm in re.finditer(r"\(\s*(\d+)\s*,", m.group(1)):
             opt_id = int(tm.group(1))
+            option_rows.append(opt_id)
             if opt_id > 255:
                 errors.append({"file": rel, "issue": "ACTIVE_OPTION_GT_255", "option_id": opt_id})
+    if len(option_rows) > 255:
+        warnings.append({
+            "file": rel,
+            "issue": "OPTION_TEMPLATE_COUNT_GT_255",
+            "row_count": len(option_rows),
+            "note": "item_option_template has > 255 rows; IDs >= 255 are omitted by writeByte until FE widens to writeShort",
+        })
     upd_re = re.compile(
         r"\bUPDATE\s+`?item_option_template`?\b[^;]*?\bWHERE\b[^;]*?\bid\s*=\s*(\d+)",
         re.IGNORECASE | re.DOTALL,
@@ -536,7 +545,7 @@ def validate_sql_file_structure(root: Path, path: Path, is_draft: bool) -> tuple
             errors.append({"file": rel, "issue": "ACTIVE_OPTION_UPDATE_GT_255", "option_id": opt_id})
 
     if is_draft:
-        if "SET NAMES utf8mb4" not in text.upper() and "SET NAMES `UTF8MB4`" not in text.upper():
+        if "SET NAMES UTF8MB4" not in text.upper() and "SET NAMES `UTF8MB4`" not in text.upper():
             # Case-insensitive check
             if not re.search(r"SET\s+NAMES\s+utf8mb4", cleaned, re.IGNORECASE):
                 warnings.append({"file": rel, "issue": "MISSING_SET_NAMES_UTF8MB4"})

@@ -79,12 +79,11 @@ public final class ClansView extends PanelView {
     public void refreshData() {
         JsonObject q = new JsonObject();
         q.addProperty("q", tfQuery.getText().trim());
-        apiGet("clans_list", q, res -> {
-            rows.clear();
-            model.setRowCount(0);
-            for (JsonObject r : PanelBackend.toList(res.getAsJsonArray("rows"))) {
-                rows.add(r);
-                model.addRow(new Object[]{
+        PanelBackend.callAsyncPrepared("GET", "clans_list", q, res -> {
+            List<JsonObject> fetched = PanelBackend.toList(res.getAsJsonArray("rows"));
+            List<Object[]> tableRows = new ArrayList<>(fetched.size());
+            for (JsonObject r : fetched) {
+                tableRows.add(new Object[]{
                         PanelBackend.loadIconByFlag(WebAdminCodec.getInt(r, "img_id", -1), WebAdminCodec.getInt(r, "flag_icon_id", -1), 24),
                         "#" + WebAdminCodec.getInt(r, "id", 0),
                         WebAdminCodec.getStr(r, "NAME", ""),
@@ -97,7 +96,19 @@ public final class ClansView extends PanelView {
                         WebAdminCodec.getStr(r, "slogan", "")
                 });
             }
-        });
+            return new Object[]{fetched, tableRows};
+        }, prepared -> {
+            rows.clear();
+            model.setRowCount(0);
+            @SuppressWarnings("unchecked")
+            List<JsonObject> fetched = (List<JsonObject>) prepared[0];
+            @SuppressWarnings("unchecked")
+            List<Object[]> tableRows = (List<Object[]>) prepared[1];
+            rows.addAll(fetched);
+            for (Object[] tr : tableRows) {
+                model.addRow(tr);
+            }
+        }, err -> toast(err, false));
     }
 
     private void openSelectedClan() {
@@ -162,6 +173,7 @@ public final class ClansView extends PanelView {
             apiGet("clan_detail", q, res -> {
                 memRows.clear();
                 mMem.setRowCount(0);
+                if (!res.has("clan") || !res.get("clan").isJsonObject()) return;
                 JsonObject c = res.getAsJsonObject("clan");
                 for (JsonObject m : PanelBackend.toList(c.getAsJsonArray("members"))) {
                     memRows.add(m);

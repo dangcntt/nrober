@@ -49,8 +49,11 @@ public class Inventory {
     }
 
     public int getParam(Item it, int id) {
+        if (it == null || it.itemOptions == null) {
+            return 0;
+        }
         for (ItemOption op : it.itemOptions) {
-            if (op != null && op.optionTemplate.id == id) {
+            if (op != null && op.optionTemplate != null && op.optionTemplate.id == id) {
                 return op.param;
             }
         }
@@ -58,9 +61,12 @@ public class Inventory {
     }
 
     public boolean haveOption(List<Item> l, int index, int id) {
+        if (l == null || index < 0 || index >= l.size()) {
+            return false;
+        }
         Item it = l.get(index);
-        if (it != null && it.isNotNullItem()) {
-            return it.itemOptions.stream().anyMatch(op -> op != null && op.optionTemplate.id == id);
+        if (it != null && it.isNotNullItem() && it.itemOptions != null) {
+            return it.itemOptions.stream().anyMatch(op -> op != null && op.optionTemplate != null && op.optionTemplate.id == id);
         }
         return false;
     }
@@ -152,27 +158,32 @@ public class Inventory {
         if (player == null) {
             return;
         }
-        Set<Integer> checkedItemIds = new HashSet<>();
+        int matchedCount = 0;
+        synchronized (this) {
+            Set<Integer> checkedItemIds = new HashSet<>();
 
-        List<List<Item>> inventories = Arrays.asList(
-                this.itemsBag,
-                this.itemsBox,
-                this.itemsBody
-        );
+            List<List<Item>> inventories = Arrays.asList(
+                    this.itemsBag,
+                    this.itemsBox,
+                    this.itemsBody
+            );
 
-        for (List<Item> inventory : inventories) {
-            if (inventory == null) {
-                continue;
-            }
-            for (Item item : inventory) {
-                if (item != null && item.template != null && isPermanent(item)) {
-                    int itemId = item.template.id;
-                    if (itemId >= 1765 && itemId <= 1771 && !checkedItemIds.contains(itemId)) {
-                        BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.ME_RONG, 1);
-                        checkedItemIds.add(itemId);
+            for (List<Item> inventory : inventories) {
+                if (inventory == null) {
+                    continue;
+                }
+                for (Item item : inventory) {
+                    if (item != null && item.template != null && isPermanent(item)) {
+                        int itemId = item.template.id;
+                        if (itemId >= 1765 && itemId <= 1771 && checkedItemIds.add(itemId)) {
+                            matchedCount++;
+                        }
                     }
                 }
             }
+        }
+        if (matchedCount > 0) {
+            BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.ME_RONG, matchedCount);
         }
     }
 

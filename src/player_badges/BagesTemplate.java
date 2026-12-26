@@ -50,10 +50,18 @@ public class BagesTemplate {
 
     public static List<Integer> listEffect(Player player) {
         Set<Integer> setIdItem = new HashSet<>();
-        for (BadgesData data : player.dataBadges) {
-            for (BagesTemplate temp : Manager.BAGES_TEMPLATES) {
-                if (temp.idEffect == data.idBadGes) {
-                    setIdItem.add(temp.idItem);
+        if (player == null || player.dataBadges == null || Manager.BAGES_TEMPLATES == null) {
+            return new ArrayList<>(setIdItem);
+        }
+        synchronized (player.dataBadges) {
+            for (BadgesData data : player.dataBadges) {
+                if (data == null) {
+                    continue;
+                }
+                for (BagesTemplate temp : Manager.BAGES_TEMPLATES) {
+                    if (temp != null && temp.idEffect == data.idBadGes) {
+                        setIdItem.add(temp.idItem);
+                    }
                 }
             }
         }
@@ -62,10 +70,22 @@ public class BagesTemplate {
 
     public static List<Item.ItemOption> sendListItemOption(Player player) {
         List<Item.ItemOption> listOptions = new ArrayList<>();
-        for (BadgesData data : player.dataBadges) {
-            for (BagesTemplate temp : Manager.BAGES_TEMPLATES) {
-                if (data.idBadGes == temp.idEffect && data.isUse) {
-                    listOptions.addAll(temp.options);
+        if (player == null || player.dataBadges == null || Manager.BAGES_TEMPLATES == null) {
+            return listOptions;
+        }
+        synchronized (player.dataBadges) {
+            for (BadgesData data : player.dataBadges) {
+                if (data == null || !data.isUse) {
+                    continue;
+                }
+                for (BagesTemplate temp : Manager.BAGES_TEMPLATES) {
+                    if (temp != null && data.idBadGes == temp.idEffect && temp.options != null) {
+                        for (Item.ItemOption opt : temp.options) {
+                            if (opt != null) {
+                                listOptions.add(new Item.ItemOption(opt));
+                            }
+                        }
+                    }
                 }
             }
         }

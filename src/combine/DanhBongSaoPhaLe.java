@@ -95,8 +95,14 @@ public class DanhBongSaoPhaLe {
                         return;
                     }
                     for (Item.ItemOption option : saoPhaLe.itemOptions) {
-                        Item.ItemOption newOption = new Item.ItemOption(option.optionTemplate.id, option.param + 1);
-                        newItem.itemOptions.add(newOption);
+                        if (option == null || option.optionTemplate == null) {
+                            continue;
+                        }
+                        int oid = option.optionTemplate.id;
+                        int newParam = isNonStatCrystalOption(oid)
+                                ? option.param
+                                : (option.param < Integer.MAX_VALUE ? option.param + 1 : Integer.MAX_VALUE);
+                        newItem.itemOptions.add(new Item.ItemOption(oid, newParam));
                     }
                     if (!InventoryService.gI().addItemBag(player, newItem)) {
                         Service.gI().sendThongBao(player, "Hành trang đã đầy");
@@ -116,6 +122,18 @@ public class DanhBongSaoPhaLe {
                 CombineService.gI().reOpenItemCombine(player);
             }
         }
+    }
+
+    private static boolean isNonStatCrystalOption(int optionId) {
+        return optionId == 21
+                || optionId == 30
+                || optionId == 72
+                || optionId == 87
+                || optionId == 93
+                || optionId == 212
+                || optionId == 217
+                || optionId == 218
+                || optionId == 219;
     }
 
     private static int saoPhaLeLapLanhId(int saoPhaLeCap1Id) {
