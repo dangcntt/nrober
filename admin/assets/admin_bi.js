@@ -49,10 +49,48 @@
     return node;
   }
 
+  async function parseBiResponse(res) {
+    var ct = String(res.headers.get('content-type') || '').toLowerCase();
+    var isJson = ct.indexOf('application/json') !== -1 || ct.indexOf('+json') !== -1;
+    var data = null;
+    if (isJson) {
+      try {
+        data = await res.json();
+      } catch (_e) {
+        data = null;
+      }
+    }
+    if (res.status === 401) {
+      var msg401 = (data && data.message) || 'Phiên đăng nhập đã hết hạn. Đang chuyển về trang đăng nhập...';
+      toast(msg401, 'err');
+      setTimeout(function () {
+        window.location.href = '../dang-nhap.php?redirect=admin/index.php';
+      }, 600);
+      return data && typeof data === 'object' ? Object.assign({ ok: false, status: 401 }, data) : { ok: false, status: 401, message: msg401 };
+    }
+    if (!res.ok) {
+      var fallback = 'Lỗi máy chủ (HTTP ' + res.status + ').';
+      if (res.status === 403) fallback = 'Truy cập bị từ chối hoặc CSRF hết hạn (HTTP 403).';
+      else if (res.status === 429) fallback = 'Bạn thao tác quá nhanh, vui lòng thử lại sau (HTTP 429).';
+      else if (res.status === 502 || res.status === 503 || res.status === 504) fallback = 'Máy chủ tạm thời không phản hồi (HTTP ' + res.status + ').';
+      var errMsg = (data && data.message) || fallback;
+      if (!isJson || res.status === 403 || res.status === 429 || res.status >= 500) {
+        toast(errMsg, 'err');
+      }
+      return data && typeof data === 'object' ? Object.assign({ ok: false, status: res.status }, data) : { ok: false, status: res.status, message: errMsg };
+    }
+    if (!isJson || data === null) {
+      var nonJsonMsg = 'Phản hồi không hợp lệ từ máy chủ (không phải JSON).';
+      toast(nonJsonMsg, 'err');
+      return { ok: false, status: res.status, message: nonJsonMsg };
+    }
+    return data;
+  }
+
   async function biGet(action, params) {
     var qs = new URLSearchParams(Object.assign({ action: action }, params || {}));
     var res = await fetch('api_bi.php?' + qs.toString(), { credentials: 'same-origin' });
-    return res.json();
+    return parseBiResponse(res);
   }
 
   async function biPost(action, body) {
@@ -65,7 +103,7 @@
       },
       body: JSON.stringify(Object.assign({ action: action }, body || {}))
     });
-    return res.json();
+    return parseBiResponse(res);
   }
 
   // Scoped styles (uses admin.css design tokens; zero external CDN)
@@ -153,7 +191,7 @@
       t.appendChild(div);
     });
     t.style.display = 'block';
-    t.style.left = Math.min(window.innerWidth - 270, ev.clientX + 14) + 'px';
+    t.style.left = Math.max(8, Math.min(window.innerWidth - 270, ev.clientX + 14)) + 'px';
     t.style.top = Math.max(12, ev.clientY - 16) + 'px';
   }
 

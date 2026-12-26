@@ -102,7 +102,7 @@ function send_security_headers(bool $noCache = false): void
     }
     header(
         "Content-Security-Policy: default-src 'self'; " .
-        "script-src 'self' 'unsafe-inline' 'unsafe-eval'; " .
+        "script-src 'self' 'unsafe-inline'; " .
         "style-src 'self' 'unsafe-inline'; " .
         "img-src 'self' data: https:; " .
         "font-src 'self' data:; " .
@@ -160,10 +160,16 @@ function e($value): string
 function safe_url(?string $url, string $fallback = '#'): string
 {
     $url = trim((string)$url);
-    if ($url === '') {
+    if ($url === '' || str_starts_with($url, '//') || preg_match('/[\x00-\x20\x7f]/', $url)) {
         return $fallback;
     }
-    if (preg_match('#^(https?://|/)#i', $url) || !preg_match('#^[a-z][a-z0-9+.-]*:#i', $url)) {
+    if (preg_match('#^https?://#i', $url)) {
+        return $url;
+    }
+    if (str_starts_with($url, '/')) {
+        return $url;
+    }
+    if (!preg_match('#^[a-z][a-z0-9+.-]*:#i', $url)) {
         return $url;
     }
     return $fallback;
@@ -722,32 +728,44 @@ function rate_limit_file(string $action, string $identifier): string
     return rate_limit_dir() . DIRECTORY_SEPARATOR . $hash . '.json';
 }
 
-function rate_limit_check(string $action, string $identifier = ''): array
+function rate_limit_check(string $action, string $identifier = '', ?int $maxAttempts = null, ?int $window = null): array
 {
+    $max = max(1, $maxAttempts ?? RATE_LIMIT_MAX_ATTEMPTS);
+    $win = max(1, $window ?? RATE_LIMIT_WINDOW);
     $file = rate_limit_file($action, $identifier);
     $now = time();
-    if (!is_file($file)) {
-        return ['blocked' => false, 'remaining' => RATE_LIMIT_MAX_ATTEMPTS, 'retry_after' => 0];
+    if (is_link($file) || !is_file($file)) {
+        return ['blocked' => false, 'remaining' => $max, 'retry_after' => 0];
     }
-    $raw = @file_get_contents($file);
-    $data = json_decode((string)$raw, true);
+    $fp = @fopen($file, 'rb');
+    if (!$fp) {
+        return ['blocked' => false, 'remaining' => $max, 'retry_after' => 0];
+    }
+    $raw = '';
+    if (@flock($fp, LOCK_SH)) {
+        $raw = (string)stream_get_contents($fp);
+        @flock($fp, LOCK_UN);
+    }
+    @fclose($fp);
+    $data = $raw !== '' ? json_decode($raw, true) : null;
     if (!is_array($data)) {
-        return ['blocked' => false, 'remaining' => RATE_LIMIT_MAX_ATTEMPTS, 'retry_after' => 0];
+        return ['blocked' => false, 'remaining' => $max, 'retry_after' => 0];
     }
     $attempts = array_values(array_filter(
         $data['attempts'] ?? [],
-        static fn($ts) => is_int($ts) && ($now - $ts) < RATE_LIMIT_WINDOW
+        static fn($ts) => is_int($ts) && ($now - $ts) < $win
     ));
-    if (count($attempts) >= RATE_LIMIT_MAX_ATTEMPTS) {
+    if (count($attempts) >= $max) {
         $oldest = (int)min($attempts);
-        $retryAfter = max(1, RATE_LIMIT_WINDOW - ($now - $oldest));
+        $retryAfter = max(1, $win - ($now - $oldest));
         return ['blocked' => true, 'remaining' => 0, 'retry_after' => $retryAfter];
     }
-    return ['blocked' => false, 'remaining' => RATE_LIMIT_MAX_ATTEMPTS - count($attempts), 'retry_after' => 0];
+    return ['blocked' => false, 'remaining' => $max - count($attempts), 'retry_after' => 0];
 }
 
-function rate_limit_hit(string $action, string $identifier = ''): void
+function rate_limit_hit(string $action, string $identifier = '', ?int $window = null): void
 {
+    $win = max(1, $window ?? RATE_LIMIT_WINDOW);
     $file = rate_limit_file($action, $identifier);
     $now = time();
     $fp = @fopen($file, 'c+');
@@ -758,7 +776,7 @@ function rate_limit_hit(string $action, string $identifier = ''): void
         if (is_array($data) && is_array($data['attempts'] ?? null)) {
             $attempts = array_values(array_filter(
                 $data['attempts'],
-                static fn($ts) => is_int($ts) && ($now - $ts) < RATE_LIMIT_WINDOW
+                static fn($ts) => is_int($ts) && ($now - $ts) < $win
             ));
         }
         $attempts[] = $now;
@@ -779,7 +797,7 @@ function rate_limit_hit(string $action, string $identifier = ''): void
         if (is_array($data['attempts'] ?? null)) {
             $attempts = array_values(array_filter(
                 $data['attempts'],
-                static fn($ts) => is_int($ts) && ($now - $ts) < RATE_LIMIT_WINDOW
+                static fn($ts) => is_int($ts) && ($now - $ts) < $win
             ));
         }
     }

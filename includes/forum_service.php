@@ -425,32 +425,14 @@ function forum_toggle_like(PDO $pdo, int $postId, ?int $userId = null): array
         }
     }
 
-    // Graceful fallback when DDL is restricted and post_likes table does not exist
-    $already = !empty($_SESSION['forum_likes'][$postId]);
-    try {
-        $pdo->beginTransaction();
-        if ($already) {
-            $pdo->prepare('UPDATE posts SET `like` = GREATEST(0, `like` - 1) WHERE id = :id AND trangthai = 0')
-                ->execute([':id' => $postId]);
-            unset($_SESSION['forum_likes'][$postId]);
-            $liked = false;
-        } else {
-            $pdo->prepare('UPDATE posts SET `like` = `like` + 1 WHERE id = :id AND trangthai = 0')
-                ->execute([':id' => $postId]);
-            $_SESSION['forum_likes'][$postId] = true;
-            $liked = true;
-        }
-        $stmt = $pdo->prepare('SELECT `like` FROM posts WHERE id = :id LIMIT 1');
-        $stmt->execute([':id' => $postId]);
-        $likes = (int)$stmt->fetchColumn();
-        $pdo->commit();
-        return ['ok' => true, 'likes' => $likes, 'liked' => $liked];
-    } catch (Throwable $e) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
-        }
-        return ['ok' => false, 'likes' => 0, 'liked' => $already];
-    }
+    // Fail closed when post_likes table does not exist (prevent session-reset like inflation)
+    error_log('[NROWEB FORUM LIKE] post_likes table is unavailable; failing closed.');
+    return [
+        'ok' => false,
+        'error' => 'Tính năng thích bài viết đang tạm bảo trì. Vui lòng thử lại sau.',
+        'likes' => 0,
+        'liked' => !empty($_SESSION['forum_likes'][$postId]),
+    ];
 }
 
 function forum_has_liked(int $postId, ?PDO $pdo = null, ?int $userId = null): bool

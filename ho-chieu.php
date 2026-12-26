@@ -43,6 +43,11 @@ $featureEnabled = $s6FlagOn($flags, 'FEATURE_BATTLE_PASS');
 
 $msgOk = '';
 $msgErr = '';
+if (!empty($_SESSION['_flash_bp']) && is_array($_SESSION['_flash_bp'])) {
+    $msgOk = (string)($_SESSION['_flash_bp']['ok'] ?? '');
+    $msgErr = (string)($_SESSION['_flash_bp']['err'] ?? '');
+    unset($_SESSION['_flash_bp']);
+}
 $season = null;
 $rewardsByLevel = [];
 $progress = null;
@@ -82,12 +87,13 @@ if ($featureEnabled && $pdo instanceof PDO) {
             $aid = (int)$currentUser['id'];
             $pid = !empty($currentUser['player']['id']) ? (int)$currentUser['player']['id'] : null;
             $sid = (int)$season['id'];
-            $rlKey = $action === 'bp_unlock_vip' ? 'bp_unlock_vip' : 'bp_claim';
-            $rl = rate_limit_check($rlKey, (string)$aid);
+            $rlKey = $action === 'bp_unlock_vip' ? 'bp_unlock_vip' : ($action === 'bp_claim_all' ? 'bp_claim_all' : 'bp_claim');
+            $rlMax = $action === 'bp_unlock_vip' ? 15 : 30;
+            $rlWindow = 60;
+            $rl = rate_limit_check($rlKey, (string)$aid, $rlMax, $rlWindow);
             if ($rl['blocked']) {
                 $msgErr = 'Thao tác quá nhanh. Vui lòng thử lại sau ' . (int)$rl['retry_after'] . ' giây.';
             } else {
-                rate_limit_hit($rlKey, (string)$aid);
                 if ($action === 'bp_claim') {
                     $targetLevel = (int)($_POST['level'] ?? 0);
                     $track = strtoupper(trim((string)($_POST['track'] ?? 'FREE')));
@@ -155,6 +161,7 @@ if ($featureEnabled && $pdo instanceof PDO) {
                                         (int)$cfg['reward_spin'],
                                     ]);
                                     $pdo->commit();
+                                    rate_limit_hit($rlKey, (string)$aid, $rlWindow);
                                     $msgOk = 'Đã gửi thưởng mốc Lv.' . $targetLevel . ' (' . $track . ') vào Hộp Quà trong game!';
                                 }
                             }
@@ -255,6 +262,7 @@ if ($featureEnabled && $pdo instanceof PDO) {
                             }
                             $pdo->commit();
                             if ($claimedCount > 0) {
+                                rate_limit_hit($rlKey, (string)$aid, $rlWindow);
                                 $msgOk = 'Đã gửi ' . $claimedCount . ' phần thưởng Hộ Chiếu vào Hộp Quà trong game!';
                             } else {
                                 $msgErr = 'Không còn mốc nào đủ điều kiện chưa nhận.';
@@ -311,6 +319,7 @@ if ($featureEnabled && $pdo instanceof PDO) {
                                         $msgErr = 'Bạn đã kích hoạt nhánh VIP cho mùa này rồi.';
                                     } else {
                                         $pdo->commit();
+                                        rate_limit_hit($rlKey, (string)$aid, $rlWindow);
                                         $currentUser['vnd'] = max(0, (int)$currentUser['vnd'] - $vipPrice);
                                         $msgOk = 'Kích hoạt Hộ Chiếu VIP thành công! Bạn có thể nhận bù toàn bộ mốc VIP đã đạt.';
                                     }
@@ -326,6 +335,11 @@ if ($featureEnabled && $pdo instanceof PDO) {
                     }
                 }
             }
+        }
+        if ($msgOk !== '') {
+            $_SESSION['_flash_bp'] = ['ok' => $msgOk, 'err' => ''];
+            header('Location: ho-chieu.php');
+            exit;
         }
     }
 

@@ -1820,6 +1820,17 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
             if (admin_ops_strlen($image) > 255) {
                 $image = admin_ops_substr($image, 0, 255);
             }
+            if ($image !== '') {
+                $validatedImage = safe_url($image, '');
+                $isSafeImage = $validatedImage !== '' && (
+                    (preg_match('#^https?://#i', $validatedImage) === 1 && filter_var($validatedImage, FILTER_VALIDATE_URL) !== false) ||
+                    (preg_match('#^/?[a-zA-Z0-9_./-]+$#', $validatedImage) === 1 && !str_contains($validatedImage, '..') && !str_starts_with($validatedImage, '//'))
+                );
+                if (!$isSafeImage) {
+                    admin_json_response(['ok' => false, 'message' => 'Đường dẫn ảnh bài viết không hợp lệ (chỉ chấp nhận URL http/https hoặc đường dẫn nội bộ an toàn).'], 422);
+                }
+                $image = $validatedImage;
+            }
 
             $hasTrangThai = array_key_exists('trangthai', $in);
             $trangthai = $hasTrangThai ? ((int)$in['trangthai'] === 1 ? 1 : 0) : 0;
@@ -1982,8 +1993,8 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
             $isAdmin = admin_parse_bool($in['is_admin'] ?? false, false) ? 1 : 0;
             $active = array_key_exists('active', $in) ? (admin_parse_bool($in['active'], true) ? 1 : 0) : 1;
 
-            if ($username === '' || strlen($username) < 2 || strlen($username) > 20 || preg_match('/\s/', $username)) {
-                admin_json_response(['ok' => false, 'message' => 'Tên đăng nhập phải từ 2–20 ký tự và không chứa khoảng trắng.'], 422);
+            if (!preg_match('/^[a-zA-Z0-9_]{3,20}$/D', $username)) {
+                admin_json_response(['ok' => false, 'message' => 'Tên đăng nhập phải từ 3 đến 20 ký tự (chữ cái không dấu, số hoặc dấu _).'], 422);
             }
             if ($password === '' || strlen($password) > 100) {
                 admin_json_response(['ok' => false, 'message' => 'Mật khẩu phải từ 1–100 ký tự.'], 422);

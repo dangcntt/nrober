@@ -133,6 +133,14 @@ if (!in_array($tab, $validTabs, true)) {
 $msgOk = '';
 $msgErr = '';
 $lastSpinResult = null;
+if (!empty($_SESSION['_flash_retention']) && is_array($_SESSION['_flash_retention'])) {
+    $msgOk = (string)($_SESSION['_flash_retention']['ok'] ?? '');
+    $msgErr = (string)($_SESSION['_flash_retention']['err'] ?? '');
+    if (isset($_SESSION['_flash_retention']['spin']) && is_array($_SESSION['_flash_retention']['spin'])) {
+        $lastSpinResult = $_SESSION['_flash_retention']['spin'];
+    }
+    unset($_SESSION['_flash_retention']);
+}
 $monthKey = date('Y-m');
 $todayDay = (int)date('j');
 $daysInMonth = (int)date('t');
@@ -156,7 +164,7 @@ if ($anyFeatureOn && $pdo instanceof PDO && (($_SERVER['REQUEST_METHOD'] ?? 'GET
             if (!$checkinOn) {
                 $msgErr = 'Tính năng điểm danh hiện đang tạm đóng.';
             } else {
-                $rlAcc = rate_limit_check('checkin', (string)$aid);
+                $rlAcc = rate_limit_check('checkin', (string)$aid, 30, 60);
                 if (!empty($rlAcc['blocked'])) {
                     $wait = max((int)($rlAcc['retry_after'] ?? 0), 1);
                     $msgErr = 'Thao tác quá nhanh. Thử lại sau ' . $wait . ' giây.';
@@ -260,7 +268,7 @@ if ($anyFeatureOn && $pdo instanceof PDO && (($_SERVER['REQUEST_METHOD'] ?? 'GET
 
                                     $pdo->commit();
                                     // Record rate-limit hits only after real check-in validation succeeds
-                                    rate_limit_hit('checkin', (string)$aid);
+                                    rate_limit_hit('checkin', (string)$aid, 60);
                                     $checkinIpBurst('checkin_ip|' . $ipHash, true, 30, 300);
                                     $msgOk = 'Điểm danh ngày ' . $todayDay . ' thành công! Phần thưởng đã chuyển vào Hộp Quà trong game (Chuỗi: ' . $streak . ' ngày).';
                                 }
@@ -300,11 +308,10 @@ if ($anyFeatureOn && $pdo instanceof PDO && (($_SERVER['REQUEST_METHOD'] ?? 'GET
             if (!$hubOn && !$checkinOn) {
                 $msgErr = 'Tính năng nhiệm vụ hiện đang tạm đóng.';
             } else {
-                $rlQ = rate_limit_check('quest_claim', (string)$aid);
+                $rlQ = rate_limit_check('quest_claim', (string)$aid, 30, 60);
                 if (!empty($rlQ['blocked'])) {
                     $msgErr = 'Bạn thao tác quá nhanh. Vui lòng thử lại sau ' . max(1, (int)$rlQ['retry_after']) . ' giây.';
                 } else {
-                    rate_limit_hit('quest_claim', (string)$aid);
                     $qCode = trim((string)($_POST['quest_code'] ?? ''));
                     $qDef = null;
                     foreach ($questDefs as $qd) {
@@ -348,6 +355,7 @@ if ($anyFeatureOn && $pdo instanceof PDO && (($_SERVER['REQUEST_METHOD'] ?? 'GET
                                     (int)$qDef['spin'],
                                 ]);
                                 $pdo->commit();
+                                rate_limit_hit('quest_claim', (string)$aid, 60);
                                 $msgOk = 'Đã nhận thưởng nhiệm vụ (' . $qDef['reward_label'] . ') vào Hộp Quà!';
                             }
                         } catch (Throwable $e) {
@@ -365,11 +373,10 @@ if ($anyFeatureOn && $pdo instanceof PDO && (($_SERVER['REQUEST_METHOD'] ?? 'GET
             if (!$wheelOn) {
                 $msgErr = 'Vòng quay may mắn hiện đang tạm đóng.';
             } else {
-                $rl = rate_limit_check('wheel_spin', (string)$aid);
+                $rl = rate_limit_check('wheel_spin', (string)$aid, 30, 60);
                 if ($rl['blocked']) {
                     $msgErr = 'Bạn quay quá nhanh. Vui lòng thử lại sau ' . (int)$rl['retry_after'] . ' giây.';
                 } else {
-                    rate_limit_hit('wheel_spin', (string)$aid);
                     $wheelLockAcquired = false;
                     try {
                         $stLock = $pdo->query("SELECT GET_LOCK('nro_wheel_main_cap', 5)");
@@ -469,6 +476,7 @@ if ($anyFeatureOn && $pdo instanceof PDO && (($_SERVER['REQUEST_METHOD'] ?? 'GET
                                 ]);
 
                                 $pdo->commit();
+                                rate_limit_hit('wheel_spin', (string)$aid, 60);
                                 $currentUser['luotquay'] = max(0, (int)($currentUser['luotquay'] ?? 1) - 1);
                                 $lastSpinResult = $chosen;
                                 $msgOk = 'Chúc mừng bạn trúng: ' . (string)$chosen['label'] . ($pityTriggered ? ' (Bảo hiểm lượt 50!)' : '') . ' — Đã chuyển vào Hộp Quà!';
@@ -491,6 +499,15 @@ if ($anyFeatureOn && $pdo instanceof PDO && (($_SERVER['REQUEST_METHOD'] ?? 'GET
                 }
             }
         }
+    }
+    if ($msgOk !== '') {
+        $_SESSION['_flash_retention'] = [
+            'ok' => $msgOk,
+            'err' => '',
+            'spin' => $lastSpinResult,
+        ];
+        header('Location: retention.php?tab=' . rawurlencode($tab));
+        exit;
     }
 }
 

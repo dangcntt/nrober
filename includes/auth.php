@@ -146,9 +146,8 @@ function login_account(PDO $pdo, string $username, string $password): array
     $window = defined('RATE_LIMIT_WINDOW') ? (int)RATE_LIMIT_WINDOW : 300;
     $rl = rate_limit_check('login', $userKey);
     $rlIp = auth_rate_limit_check_capped('login_ip|' . $clientIp, 20, $window);
-    $rlAcc = auth_rate_limit_check_capped('login_acc|' . $userKey, 15, $window);
-    if ($rl['blocked'] || $rlIp['blocked'] || $rlAcc['blocked']) {
-        $retryAfter = max((int)($rl['retry_after'] ?? 0), (int)($rlIp['retry_after'] ?? 0), (int)($rlAcc['retry_after'] ?? 0), 1);
+    if ($rl['blocked'] || $rlIp['blocked']) {
+        $retryAfter = max((int)($rl['retry_after'] ?? 0), (int)($rlIp['retry_after'] ?? 0), 1);
         return ['ok' => false, 'error' => 'Thao tác quá nhiều lần. Vui lòng thử lại sau ' . $retryAfter . ' giây.'];
     }
 
@@ -159,7 +158,6 @@ function login_account(PDO $pdo, string $username, string $password): array
     if (!$acc || !verify_account_password($password, (string)$acc['password'])) {
         rate_limit_hit('login', $userKey);
         auth_rate_limit_hit_capped('login_ip|' . $clientIp, $window);
-        auth_rate_limit_hit_capped('login_acc|' . $userKey, $window);
         return ['ok' => false, 'error' => 'Thông tin tài khoản hoặc mật khẩu không chính xác.'];
     }
 

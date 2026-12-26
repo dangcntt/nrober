@@ -863,20 +863,65 @@ function admin_write_events_file(string $path, array $events): bool
     $sortedKeys = array_keys($defs);
     sort($sortedKeys, SORT_STRING);
 
-    $lines = [
-        '#Cau hinh bat/tat su kien (Event on/off config)',
-        '#' . date('D M d H:i:s T Y'),
-    ];
+    $updates = [];
     foreach ($sortedKeys as $k) {
-        $val = !empty($events[$k]) ? 'true' : 'false';
-        $lines[] = $k . '=' . $val;
+        $updates[$k] = !empty($events[$k]) ? 'true' : 'false';
     }
-    $content = implode("\r\n", $lines) . "\r\n";
 
     $dir = dirname($path);
     if (!is_dir($dir)) {
         @mkdir($dir, 0755, true);
     }
+
+    if (is_file($path)) {
+        $raw = @file_get_contents($path);
+        if (!is_string($raw)) {
+            return false;
+        }
+        $eol = str_contains($raw, "\r\n") ? "\r\n" : "\n";
+        $hasTrailingEol = ($raw !== '' && (str_ends_with($raw, "\n") || str_ends_with($raw, "\r")));
+        $lines = preg_split('/\r\n|\r|\n/', $raw);
+        if (!is_array($lines)) {
+            return false;
+        }
+        if ($hasTrailingEol && end($lines) === '') {
+            array_pop($lines);
+        }
+
+        $seen = [];
+        foreach ($lines as $i => $line) {
+            $t = trim($line);
+            if ($t === '' || $t[0] === '#' || $t[0] === '!') {
+                continue;
+            }
+            $eq = strpos($t, '=');
+            if ($eq === false) {
+                continue;
+            }
+            $k = trim(substr($t, 0, $eq));
+            if (array_key_exists($k, $updates)) {
+                $lines[$i] = $k . '=' . $updates[$k];
+                $seen[$k] = true;
+            }
+        }
+        foreach ($updates as $k => $v) {
+            if (!isset($seen[$k])) {
+                $lines[] = $k . '=' . $v;
+            }
+        }
+        $content = implode($eol, $lines) . $eol;
+        return @file_put_contents($path, $content, LOCK_EX) !== false;
+    }
+
+    $lines = [
+        '#Cau hinh bat/tat su kien (Event on/off config)',
+        '#' . date('D M d H:i:s T Y'),
+    ];
+    foreach ($updates as $k => $val) {
+        $lines[] = $k . '=' . $val;
+    }
+    $content = implode("\r\n", $lines) . "\r\n";
+
     return @file_put_contents($path, $content, LOCK_EX) !== false;
 }
 
@@ -1430,33 +1475,45 @@ try {
             $itemName = $itRow ? (string)$itRow['NAME'] : ('Item #' . $itemId);
             $itemIcon = $itRow ? (int)$itRow['icon_id'] : -1;
 
-            $rows = $pdo->query('SELECT id, name, items_bag, items_box, items_body FROM player')->fetchAll();
             $found = [];
             $grandTotal = 0;
-            foreach ($rows as $r) {
-                $bagCnt = 0;
-                $boxCnt = 0;
-                $bodyCnt = 0;
-                foreach (nro_decode_items($r['items_bag']) as $s) {
-                    if ($s['id'] === $itemId && $s['quantity'] > 0) $bagCnt += $s['quantity'];
+            $lastId = -1;
+            $scanStmt = $pdo->prepare('SELECT id, name, items_bag, items_box, items_body FROM player WHERE id > ? ORDER BY id ASC LIMIT 500');
+            while (true) {
+                $scanStmt->execute([$lastId]);
+                $rows = $scanStmt->fetchAll(PDO::FETCH_ASSOC);
+                if (empty($rows)) {
+                    break;
                 }
-                foreach (nro_decode_items($r['items_box']) as $s) {
-                    if ($s['id'] === $itemId && $s['quantity'] > 0) $boxCnt += $s['quantity'];
+                foreach ($rows as $r) {
+                    $lastId = (int)$r['id'];
+                    $bagCnt = 0;
+                    $boxCnt = 0;
+                    $bodyCnt = 0;
+                    foreach (nro_decode_items($r['items_bag']) as $s) {
+                        if ($s['id'] === $itemId && $s['quantity'] > 0) $bagCnt += $s['quantity'];
+                    }
+                    foreach (nro_decode_items($r['items_box']) as $s) {
+                        if ($s['id'] === $itemId && $s['quantity'] > 0) $boxCnt += $s['quantity'];
+                    }
+                    foreach (nro_decode_items($r['items_body']) as $s) {
+                        if ($s['id'] === $itemId && $s['quantity'] > 0) $bodyCnt += $s['quantity'];
+                    }
+                    $total = $bagCnt + $boxCnt + $bodyCnt;
+                    if ($total > 0) {
+                        $grandTotal += $total;
+                        $found[] = [
+                            'player_id' => (int)$r['id'],
+                            'player_name' => (string)$r['name'],
+                            'bag' => $bagCnt,
+                            'box' => $boxCnt,
+                            'body' => $bodyCnt,
+                            'total' => $total,
+                        ];
+                    }
                 }
-                foreach (nro_decode_items($r['items_body']) as $s) {
-                    if ($s['id'] === $itemId && $s['quantity'] > 0) $bodyCnt += $s['quantity'];
-                }
-                $total = $bagCnt + $boxCnt + $bodyCnt;
-                if ($total > 0) {
-                    $grandTotal += $total;
-                    $found[] = [
-                        'player_id' => (int)$r['id'],
-                        'player_name' => (string)$r['name'],
-                        'bag' => $bagCnt,
-                        'box' => $boxCnt,
-                        'body' => $bodyCnt,
-                        'total' => $total,
-                    ];
+                if (count($rows) < 500) {
+                    break;
                 }
             }
             usort($found, static fn($a, $b) => $b['total'] <=> $a['total']);
@@ -1935,9 +1992,10 @@ try {
             $fileSaved = false;
             if (!$bridgeSynced) {
                 if (!admin_write_events_file($path, $cleanEvents)) {
+                    error_log('[NROWEB ADMIN EVENTS] Failed to write event config file: ' . $path);
                     admin_json_response([
                         'ok' => false,
-                        'message' => 'Không thể lưu cấu hình sự kiện (Java Bridge offline và không ghi được file: ' . $path . ').',
+                        'message' => 'Không thể lưu cấu hình sự kiện (Java Bridge offline và không ghi được file cấu hình).',
                     ], 500);
                 }
                 $fileSaved = true;

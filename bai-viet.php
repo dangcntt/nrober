@@ -14,6 +14,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && $pdo && $post) {
 
     if (!verify_csrf($_POST['csrf_token'] ?? null)) {
         if ($isAjax) {
+            http_response_code(403);
             header('Content-Type: application/json; charset=UTF-8');
             echo json_encode(['ok' => false, 'error' => 'Phiên không hợp lệ, hãy tải lại trang.']);
             exit;

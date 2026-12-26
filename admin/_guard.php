@@ -60,7 +60,10 @@ function admin_require_api(?array $user): void
 function admin_bridge_health(): array
 {
     $url = rtrim(defined('JAVA_BRIDGE_URL') ? JAVA_BRIDGE_URL : 'http://127.0.0.1:18080', '/') . '/health';
-    $secret = defined('JAVA_BRIDGE_SECRET') ? JAVA_BRIDGE_SECRET : '';
+    $secret = defined('JAVA_BRIDGE_SECRET') ? (string)JAVA_BRIDGE_SECRET : '';
+    if (trim($secret) === '') {
+        return ['online' => false, 'status' => 0, 'message' => 'Java Live Bridge bị tắt (chưa cấu hình JAVA_BRIDGE_SECRET).'];
+    }
     $ctx = stream_context_create([
         'http' => [
             'method' => 'GET',
@@ -86,7 +89,10 @@ function admin_bridge_health(): array
 function admin_bridge_call(string $action, array $payload, string $method, array $admin): array
 {
     $url = rtrim(defined('JAVA_BRIDGE_URL') ? JAVA_BRIDGE_URL : 'http://127.0.0.1:18080', '/') . '/api';
-    $secret = defined('JAVA_BRIDGE_SECRET') ? JAVA_BRIDGE_SECRET : '';
+    $secret = defined('JAVA_BRIDGE_SECRET') ? (string)JAVA_BRIDGE_SECRET : '';
+    if (trim($secret) === '') {
+        return ['reachable' => false, 'status' => 0, 'data' => null];
+    }
     $body = json_encode([
         'method' => strtoupper($method),
         'action' => $action,
@@ -110,8 +116,8 @@ function admin_bridge_call(string $action, array $payload, string $method, array
     }
     $status = 200;
     if (isset($http_response_header) && is_array($http_response_header)) {
-        foreach ($http_response_header as $hdr) {
-            if (preg_match('#^HTTP/\S+\s+(\d{3})#', $hdr, $m)) {
+        for ($hi = count($http_response_header) - 1; $hi >= 0; $hi--) {
+            if (preg_match('#^HTTP/\S+\s+(\d{3})#i', (string)$http_response_header[$hi], $m) === 1) {
                 $status = (int)$m[1];
                 break;
             }
