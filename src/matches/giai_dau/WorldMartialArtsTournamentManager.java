@@ -172,6 +172,7 @@ public class WorldMartialArtsTournamentManager implements Runnable {
                     }
                     WorldMartialArtsTournament wmat = new WorldMartialArtsTournament(p1, p2, z);
                     addWMAT(wmat);
+                    wmat.startMatch();
                 }
                 lastWaitTime = System.currentTimeMillis();
                 waitTime = 240000;
@@ -226,7 +227,9 @@ public class WorldMartialArtsTournamentManager implements Runnable {
     }
 
     public void addWMAT(WorldMartialArtsTournament wmat) {
-        listTournaments.add(wmat);
+        if (wmat != null && !wmat.isFinished()) {
+            listTournaments.add(wmat);
+        }
     }
 
     public void removeWMAT(WorldMartialArtsTournament wmat) {

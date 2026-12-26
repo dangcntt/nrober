@@ -28,6 +28,9 @@ public class BlackGoku extends Boss {
 
     @Override
     public void reward(Player plKill) {
+        if (this.zone == null || plKill == null) {
+            return;
+        }
         BadgesTaskService.updateCountBagesTask(plKill, ConstTaskBadges.TRUM_SAN_BOSS, 1);
         int x = this.location.x; // đâyyyy
         int y = this.zone.map.yPhysicInTop(x, this.location.y - 24);

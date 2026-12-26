@@ -239,7 +239,7 @@ public class DeathOrAliveArena {
                     tongCuoc /= divisor;
                     for (Player pl : binhChon) {
                         try {
-                            if (pl == null || pl.zoneBinhChon == null || !pl.zoneBinhChon.equals(zone)) {
+                            if (pl == null || pl.inventory == null || pl.zoneBinhChon == null || !pl.zoneBinhChon.equals(zone)) {
                                 continue;
                             }
                             int cuoc = playerWin ? pl.binhChonPlayer : pl.binhChonHatMit;
@@ -260,6 +260,22 @@ public class DeathOrAliveArena {
             }
         } catch (Exception e) {
         } finally {
+            for (Player pl : binhChon) {
+                if (pl == null) {
+                    continue;
+                }
+                if (pl.inventory != null) {
+                    synchronized (pl.inventory) {
+                        pl.binhChonPlayer = 0;
+                        pl.binhChonHatMit = 0;
+                        pl.zoneBinhChon = null;
+                    }
+                } else {
+                    pl.binhChonPlayer = 0;
+                    pl.binhChonHatMit = 0;
+                    pl.zoneBinhChon = null;
+                }
+            }
             cuocBaHatMit = 0;
             cuocPlayer = 0;
             binhChon.clear();

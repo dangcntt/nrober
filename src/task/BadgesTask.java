@@ -27,17 +27,19 @@ public class BadgesTask {
     }
 
     public boolean isDone() {
-        return this.count >= this.countMax;
+        return this.countMax > 0 && this.count >= this.countMax;
     }
 
-public int getPercentProcess() {
-   
-    if (this.count >= this.countMax) {
-        return 100;
+    public int getPercentProcess() {
+        if (this.countMax <= 0) {
+            return 0;
+        }
+        if (this.count >= this.countMax) {
+            return 100;
+        }
+        int percent = (int) ((long) count * 100 / countMax);
+        return percent;
     }
-    int percent = (int) ((long) count * 100 / countMax);
-    return percent;
-}
 
 
 

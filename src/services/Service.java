@@ -2708,21 +2708,32 @@ public class Service {
         }
         try {
             List<Player> players = pl.zone.getPlayers();
-            if (players == null || players.isEmpty()) {
-                return;
+            if (players != null && !players.isEmpty()) {
+                List<Player> playersSnapshot = new ArrayList<>(players);
+                for (Player plM : playersSnapshot) {
+                    if (plM == null || plM.equals(pl) || !plM.isPl()) {
+                        continue;
+                    }
+                    if (plM.activeEquipAuraId > 0) {
+                        sendCustomAuraTo(plM, pl, plM.activeEquipAuraId);
+                    }
+                    if (plM.petAuraSync && plM.pet != null && plM.pet.zone != null
+                            && plM.pet.zone.equals(pl.zone) && plM.activePetAuraId > 0) {
+                        sendCustomAuraToLayers(plM.pet, pl,
+                                plM.pet.activeRingEffId, plM.pet.activeEquipAuraId, plM.pet.activeFrontEffId);
+                    }
+                }
             }
-            List<Player> playersSnapshot = new ArrayList<>(players);
-            for (Player plM : playersSnapshot) {
-                if (plM == null || plM.equals(pl) || !plM.isPl()) {
-                    continue;
-                }
-                if (plM.activeEquipAuraId > 0) {
-                    sendCustomAuraTo(plM, pl, plM.activeEquipAuraId);
-                }
-                if (plM.petAuraSync && plM.pet != null && plM.pet.zone != null
-                        && plM.pet.zone.equals(pl.zone) && plM.activePetAuraId > 0) {
-                    sendCustomAuraToLayers(plM.pet, pl,
-                            plM.pet.activeRingEffId, plM.pet.activeEquipAuraId, plM.pet.activeFrontEffId);
+            List<Player> bosses = pl.zone.getBosses();
+            if (bosses != null && !bosses.isEmpty()) {
+                List<Player> bossesSnapshot = new ArrayList<>(bosses);
+                for (Player plM : bossesSnapshot) {
+                    if (plM == null || plM.equals(pl) || plM.isDie()) {
+                        continue;
+                    }
+                    if (plM.activeEquipAuraId > 0) {
+                        sendCustomAuraTo(plM, pl, plM.activeEquipAuraId);
+                    }
                 }
             }
         } catch (Exception e) {

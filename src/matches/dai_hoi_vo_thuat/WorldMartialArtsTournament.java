@@ -26,6 +26,7 @@ public final class WorldMartialArtsTournament implements Runnable {
     public int timeDown;
     public volatile boolean competing;
     private final AtomicBoolean finished = new AtomicBoolean(false);
+    private final AtomicBoolean started = new AtomicBoolean(false);
     public Player plWin;
     public Player plLose;
     public int typeEnd;
@@ -41,13 +42,30 @@ public final class WorldMartialArtsTournament implements Runnable {
     }
 
     private void init() {
+        if (player_1 == null || player_2 == null || zone == null) {
+            dispose();
+            return;
+        }
         player_1.totalDamageTaken = 0;
         player_2.totalDamageTaken = 0;
         ChangeMapService.gI().changeMap(player_1, zone, 328, 262);
         ChangeMapService.gI().changeMap(player_2, zone, 443, 262);
         npc = zone.getNpc();
-        Service.gI().setPos(npc, npc.location.x, 312);
-        new Thread(this).start();
+        if (npc != null && npc.location != null) {
+            Service.gI().setPos(npc, npc.location.x, 312);
+        }
+    }
+
+    public boolean isFinished() {
+        return finished.get();
+    }
+
+    public void startMatch() {
+        if (!finished.get() && competing && started.compareAndSet(false, true)) {
+            Thread t = new Thread(this, "WMAT-Match");
+            t.setDaemon(true);
+            t.start();
+        }
     }
 
     @Override
@@ -193,6 +211,7 @@ public final class WorldMartialArtsTournament implements Runnable {
 
     public void finish() {
         if (!finished.compareAndSet(false, true)) {
+            WorldMartialArtsTournamentManager.gI().removeWMAT(this);
             return;
         }
         try {
@@ -313,6 +332,7 @@ public final class WorldMartialArtsTournament implements Runnable {
 
     public void dispose() {
         competing = false;
+        finished.set(true);
         if (player_1 != null && player_1.zone != null) {
             PlayerService.gI().changeAndSendTypePK(player_1, ConstPlayer.NON_PK);
         }

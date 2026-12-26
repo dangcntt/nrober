@@ -455,9 +455,10 @@ public class BossManager implements Runnable {
             msg = new Message(-96);
             msg.writer().writeByte(0);
             msg.writer().writeUTF("Boss");
+            List<Boss> bossesSnapshot = new ArrayList<>(this.bosses);
             List<Integer> eligibleIndices = new ArrayList<>();
-            for (int i = 0; i < bosses.size() && eligibleIndices.size() < 127; i++) {
-                Boss boss = this.bosses.get(i);
+            for (int i = 0; i < bossesSnapshot.size() && eligibleIndices.size() < 127; i++) {
+                Boss boss = bossesSnapshot.get(i);
                 int mapJoin0 = boss.data[0].getMapJoin()[0];
                 if (MapService.gI().isMapBossFinal(mapJoin0) || MapService.gI().isMapCadic(mapJoin0) || MapService.gI().isMapYardart(mapJoin0) || MapService.gI().isMapHuyDiet(mapJoin0) || MapService.gI().isMapMaBu(mapJoin0) || MapService.gI().isMapBlackBallWar(mapJoin0)) {
                     continue;
@@ -466,7 +467,7 @@ public class BossManager implements Runnable {
             }
             msg.writer().writeByte(eligibleIndices.size());
             for (int i : eligibleIndices) {
-                Boss boss = this.bosses.get(i);
+                Boss boss = bossesSnapshot.get(i);
                 msg.writer().writeInt(i);
                 msg.writer().writeInt(i);
                 msg.writer().writeShort(boss.data[0].getOutfit()[0]);
@@ -499,6 +500,9 @@ public class BossManager implements Runnable {
     }
 
     public Player findBossClone(Player player) {
+        if (player == null || player.zone == null) {
+            return null;
+        }
         return player.zone.getBosses().stream().filter(boss -> boss.id < -100_000_000 && !boss.isDie()).findFirst().orElse(null);
     }
 

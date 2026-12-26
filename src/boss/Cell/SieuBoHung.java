@@ -25,13 +25,17 @@ import task.BadgesTaskService;
 
 public class SieuBoHung extends Boss {
 
-    private static final ExecutorService executor = Executors.newFixedThreadPool(10);
+    private static final ExecutorService executor = Executors.newFixedThreadPool(10, r -> {
+        Thread t = new Thread(r, "SieuBoHung-CallCellCon");
+        t.setDaemon(true);
+        return t;
+    });
     private static final int AURA_SPAWN_1 = 291;  // Long Hồn Ngọc Lục Bảo
     private static final int AURA_EVOLVE_1 = 287; // Siêu Xayda Thần Long
     private static final int AURA_EVOLVE_2 = 286; // Bản Năng Hủy Diệt
 
     private long st;
-    public boolean callCellCon;
+    public volatile boolean callCellCon;
     private int lastAuraPhaseLevel = -1;
     private long lastTimeChat;
     private long lastTimeMove;
@@ -65,18 +69,35 @@ public class SieuBoHung extends Boss {
     }
 
     public void callCellCon() {
+        synchronized (this) {
+            if (this.callCellCon) {
+                return;
+            }
+            this.callCellCon = true;
+        }
         executor.submit(() -> {
             try {
+                if (this.isDie() || this.zone == null) {
+                    return;
+                }
                 this.changeStatus(BossStatus.AFK);
                 this.changeToTypeNonPK();
                 this.recoverHP();
-                this.callCellCon = true;
                 this.chat("Hãy đấu với 7 đứa con của ta, chúng đều là siêu cao thủ");
                 Thread.sleep(2000);
+                if (this.isDie() || this.zone == null) {
+                    return;
+                }
                 this.chat("Cứ chưởng tiếp đi haha");
                 Thread.sleep(2000);
+                if (this.isDie() || this.zone == null) {
+                    return;
+                }
                 this.chat("Liệu mà giữ mạng đấy");
                 Thread.sleep(2000);
+                if (this.isDie() || this.zone == null) {
+                    return;
+                }
                 for (Boss boss : this.bossAppearTogether[this.currentLevel]) {
                     switch ((int) boss.id) {
                         case BossID.XEN_CON_1, BossID.XEN_CON_2, BossID.XEN_CON_3, BossID.XEN_CON_4, BossID.XEN_CON_5, BossID.XEN_CON_6, BossID.XEN_CON_7 ->
@@ -94,6 +115,9 @@ public class SieuBoHung extends Boss {
 
     @Override
     public void reward(Player plKill) {
+        if (this.zone == null || plKill == null) {
+            return;
+        }
         BadgesTaskService.updateCountBagesTask(plKill, ConstTaskBadges.TRUM_SAN_BOSS, 1);
         int x = this.location.x; // đâyyyy
         int y = this.zone.map.yPhysicInTop(x, this.location.y - 24);

@@ -14,6 +14,7 @@ import consts.ConstPlayer;
 import item.Item;
 import item.Item.ItemOption;
 import map.ItemMap;
+import map.Zone;
 import map.service.ChangeMapService;
 import map.service.MapService;
 import mob.Mob;
@@ -26,7 +27,11 @@ import java.util.concurrent.*;
 
 public class GoldenFrieza extends Boss {
 
-    private static final ScheduledExecutorService bombScheduler = Executors.newScheduledThreadPool(1);
+    private static final ScheduledExecutorService bombScheduler = Executors.newScheduledThreadPool(1, r -> {
+        Thread t = new Thread(r, "GoldenFrieza-Bomb");
+        t.setDaemon(true);
+        return t;
+    });
     private static final int AURA_SPAWN = 287;  // Siêu Xayda Thần Long (Golden)
     private static final int AURA_PHASE2 = 289; // Phượng Hoàng Lửa
 
@@ -59,6 +64,9 @@ public class GoldenFrieza extends Boss {
 
     @Override
     public void reward(Player plKill) {
+        if (this.zone == null || plKill == null) {
+            return;
+        }
         int diem = 5;
         plKill.event.addEventPoint(diem);
         Service.gI().sendThongBao(plKill, "+5 Point");
@@ -228,10 +236,14 @@ public class GoldenFrieza extends Boss {
 
         bombScheduler.schedule(() -> {
             this.playerSkill.prepareTuSat = false;
-            List<Player> playersMap = this.zone.getNotBosses();
-            if (!MapService.gI().isMapOffline(this.zone.map.mapId)) {
+            Zone z = this.zone;
+            if (this.isDie() || z == null || z.map == null) {
+                return;
+            }
+            if (!MapService.gI().isMapOffline(z.map.mapId)) {
+                List<Player> playersMap = new ArrayList<>(z.getNotBosses());
                 for (Player pl : playersMap) {
-                    if (!this.equals(pl)) {
+                    if (pl != null && !pl.isDie() && !this.equals(pl)) {
                         pl.injured(this, 2_100_000_000, true, false);
                         PlayerService.gI().sendInfoHpMpMoney(pl);
                         Service.gI().Send_Info_NV(pl);
