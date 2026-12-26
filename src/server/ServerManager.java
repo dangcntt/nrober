@@ -184,19 +184,13 @@ public class ServerManager {
                     } catch (Exception ignored) {
                     }
                     try {
-                        if (services_dungeon.ClanWarService.isEnabled()) {
-                            if (services_dungeon.ClanWarService.isWarWindowActive()) {
-                                for (int t = 0; t < 3; t++) {
-                                    services_dungeon.ClanWarService.gI().startRoundIfNeeded(t);
-                                }
-                            } else {
-                                for (int t = 0; t < 3; t++) {
-                                    if (services_dungeon.ClanWarService.gI().isWarOpen(t)) {
-                                        services_dungeon.ClanWarService.gI().concludeWar(t);
-                                    }
-                                }
+                        if (services_dungeon.ClanWarService.isEnabled()
+                                && services_dungeon.ClanWarService.isWarWindowActive()) {
+                            for (int t = 0; t < 3; t++) {
+                                services_dungeon.ClanWarService.gI().startRoundIfNeeded(t);
                             }
                         }
+                        // Round expiry (scheduled & manual endsAtMs) is handled by ClanWarService.onTick().
                     } catch (Exception ignored) {
                     }
                     try {

@@ -72,10 +72,10 @@ Các trận săn Boss giờ đây kịch tính và dễ theo dõi hơn hẳn:
 
 ---
 
-## 5. Trang Web Mới `/hao-quang.php` & Bộ Lệnh Tiện Ích Nhanh
+## 5. Trang Web Mới `/hao-quang.php`, Lối Tắt Trang Chủ & Bộ Lệnh Tiện Ích Nhanh
 
 ### Trang trưng bày trực tuyến `/hao-quang.php`
-- Truy cập **`/hao-quang.php`** ngay trên cổng thông tin để **xem trước trực quan toàn bộ 10 bộ Hào Quang 3 Lớp**, bảng đối chiếu điều kiện kích hoạt, mẹo phối lớp Mix & Match và hướng dẫn sử dụng nhanh.
+- Truy cập **`/hao-quang.php`** ngay trên cổng thông tin *(hoặc bấm nhanh từ mục giới thiệu Hào Quang 3 Lớp mới trên **Trang chủ** & **Hướng dẫn**)* để **xem trước trực quan toàn bộ 10 bộ Hào Quang 3 Lớp không cánh (`#289`/`#292` mới)**, bảng đối chiếu điều kiện kích hoạt, mẹo phối lớp Mix & Match và hướng dẫn sử dụng nhanh.
 
 ### Bộ lệnh chat tiện ích trong game
 Chỉ cần gõ trực tiếp vào khung chat thường:
@@ -86,13 +86,13 @@ Chỉ cần gõ trực tiếp vào khung chat thường:
 
 ---
 
-## 6. Nâng Cấp Ổn Định, Mượt Mà & Công Bằng Toàn Diện
+## 6. Nâng Cấp Ổn Định, Mượt Mà & Công Bằng Toàn Diện (Mega Audit Đợt 1–17)
 
-Song song với nội dung mới, đội ngũ kỹ thuật đã hoàn tất đợt rà soát và tinh chỉnh quy mô lớn trên cả **máy chủ game** lẫn **hệ thống web**:
-- **Giao dịch & Cửa hàng mượt mà hơn:** xử lý chính xác hơn các thao tác tặng/nhận vật phẩm, gửi mua bán, ký gửi và nhận thưởng trên web (`Hộ Chiếu`, `Điểm Danh`, `Thích bài viết`).
-- **Nâng cấp trang bị chính xác hơn:** đồng bộ hiển thị và cơ chế ép đồ tại Bà Hạt Mít, **Bông Tai Cấp 4 (BT4)**, **Trang Bị Thiên Sứ**, **Pha Lê Hóa**, **Rồng Thần** và **Vòng Quay May Mắn**.
-- **Bang hội & Đấu trường ổn định hơn:** cải thiện luồng mời/duyệt thành viên, tặng đậu thần, nhiệm vụ Bang/Phụ/Danh hiệu, **Đại Hội Võ Thuật**, **Võ Đài Sinh Tử**, **Thách Đấu** và **Siêu Hạng**.
-- **Tối ưu hiệu năng & công bằng:** tăng tốc độ tải bảng xếp hạng trên web, chuẩn hóa múi giờ Việt Nam và củng cố cơ chế bảo vệ dữ liệu nhân vật để mọi sân chơi luôn minh bạch, an toàn.
+Song song với nội dung mới, đội ngũ kỹ thuật đã hoàn tất trọn vẹn **17 đợt rà soát và tinh chỉnh quy mô lớn** trên cả **máy chủ game** lẫn **hệ thống web**:
+- **Giao dịch, Cửa hàng & Ký gửi an toàn tuyệt đối:** khóa chuẩn luồng **`Giao dịch` (`Trade`)**, **`Cửa hàng` (`Shop`)**, **`Ký gửi` (`Consign`)**, **`GiftCode`**, **`Hộp thư`**, **`Hộ Chiếu`**, **`Điểm Danh`** và **`Thích bài viết`** — không còn lỗi kẹt giao diện, nhân bản vật phẩm hay lệch số dư.
+- **Minigame & Đấu trường minh bạch:** chuẩn hóa trả thưởng và chống xung đột cho **`Chọn Ai Đây` (`ChonAiDay`)**, **`Con Số May Mắn` (`ConSoMayMan`)**, **`Vòng Quay May Mắn`**, **`Ngọc Rồng Sao Đen` (`BlackBallWar`)**, **`Lịch sử Siêu Hạng` (`SuperRank`)**, **`Đại Hội Võ Thuật`**, **`Võ Đài Sinh Tử`** và **`Thách Đấu`**.
+- **Nâng cấp trang bị & Phó bản ổn định hơn:** đồng bộ cơ chế ép đồ tại Bà Hạt Mít, **Bông Tai Cấp 4 (BT4)**, **Trang Bị Thiên Sứ**, **Pha Lê Hóa**, **Rồng Thần**, **Tháp Vô Tận**, **Boss Thế Giới**, **Boss Bang Hội**, **Giải Cứu Mị Nương**, **Bang Chiến**, **Doanh Trại**, **Khí Gas**, **Kho Báu**, **Con Đường Rắn Độc** và **Ngọc Rồng Namếc**.
+- **Tối ưu hiệu năng & bảo mật:** tăng tốc tải bảng xếp hạng/trạng thái sự kiện trên web, chuẩn hóa múi giờ Việt Nam, gia cố bảo vệ máy chủ/tường lửa và kiểm chứng tự động hàng nghìn kịch bản để mọi sân chơi luôn mượt mà, minh bạch, an toàn.
 
 ---
 

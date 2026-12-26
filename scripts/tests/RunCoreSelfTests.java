@@ -148,6 +148,7 @@ public final class RunCoreSelfTests {
         runSuite("19. Wave 14 Server/Net, Consign, GiftCode & Polish", RunCoreSelfTests::testWave14ServerNetConsignGiftCodePolish);
         runSuite("20. Wave 16 Trade, Minigames, NPC & Mob/CDRD", RunCoreSelfTests::testWave16TradeMinigamesNpcMobCdrd);
         runSuite("21. Wave 16 Polish (Consign, GiftCode, ThrowBody, TuSat & PHP)", RunCoreSelfTests::testWave16PolishAndPhpDeepCheck);
+        runSuite("22. Wave 17 Dungeons, SuperRankDAO & Wave 16 Polish", RunCoreSelfTests::testWave17DungeonsSuperRankAndPolish);
 
         System.out.println("======================================================");
         System.out.printf("RESULT: PASS=%d FAIL=%d%n", passed, failed);
@@ -3988,6 +3989,505 @@ public final class RunCoreSelfTests {
             assertTrue(cfgSrc.contains("'JAVA_BRIDGE_SECRET' => ''"), "web/config/config.php prod profile defaults JAVA_BRIDGE_SECRET empty (fail-closed)");
             assertTrue(cfgSrc.contains("NROWEB CONFIG WARNING"), "web/config/config.php warns on missing prod secrets");
         }
+    }
+
+    // -------------------------------------------------------------------------
+    // Suite 22: Wave 17 Dungeons, SuperRankDAO & Wave 16 Polish
+    // -------------------------------------------------------------------------
+    @SuppressWarnings("unchecked")
+    private static void testWave17DungeonsSuperRankAndPolish() throws Exception {
+        // --- 1. BlackBallWarService.xHPKI & xDame reject tampered x cleanly ---
+        services_dungeon.BlackBallWarService bbwSvc = services_dungeon.BlackBallWarService.gI();
+        byte[] tamperedXValues = {127, 0, -1, 1, 4, -128};
+        for (byte x : tamperedXValues) {
+            Player pHp = newOfflinePlayer(22001L);
+            pHp.inventory.gold = 123_456_789L;
+            pHp.effectSkin = new player.EffectSkin(pHp);
+            pHp.effectSkin.xHPKI = 1;
+            pHp.effectSkin.lastTimeXHPKI = 42L;
+            pHp.nPoint = new NPoint(pHp);
+            pHp.nPoint.hp = 10_000;
+            pHp.nPoint.mp = 8_000;
+            pHp.nPoint.hpMax = 10_000;
+            pHp.nPoint.mpMax = 8_000;
+
+            bbwSvc.xHPKI(pHp, x);
+            assertEq(123_456_789L, pHp.inventory.gold, "BlackBallWarService.xHPKI(" + x + ") deducts 0 gold");
+            assertEq((byte) 1, (byte) pHp.effectSkin.xHPKI, "BlackBallWarService.xHPKI(" + x + ") does not set xHPKI buff");
+            assertEq(42L, pHp.effectSkin.lastTimeXHPKI, "BlackBallWarService.xHPKI(" + x + ") does not update lastTimeXHPKI");
+            assertEq(10_000, pHp.nPoint.hp, "BlackBallWarService.xHPKI(" + x + ") does not mutate hp");
+            assertEq(8_000, pHp.nPoint.mp, "BlackBallWarService.xHPKI(" + x + ") does not mutate mp");
+
+            Player pDmg = newOfflinePlayer(22002L);
+            pDmg.inventory.gold = 98_765_432L;
+            pDmg.effectSkin = new player.EffectSkin(pDmg);
+            pDmg.effectSkin.xDame = 1;
+            pDmg.effectSkin.lastTimeXDame = 77L;
+            pDmg.nPoint = new NPoint(pDmg);
+            pDmg.nPoint.dame = 5_000;
+
+            bbwSvc.xDame(pDmg, x);
+            assertEq(98_765_432L, pDmg.inventory.gold, "BlackBallWarService.xDame(" + x + ") deducts 0 gold");
+            assertEq((byte) 1, (byte) pDmg.effectSkin.xDame, "BlackBallWarService.xDame(" + x + ") does not set xDame buff");
+            assertEq(77L, pDmg.effectSkin.lastTimeXDame, "BlackBallWarService.xDame(" + x + ") does not update lastTimeXDame");
+            assertEq(5_000, pDmg.nPoint.dame, "BlackBallWarService.xDame(" + x + ") does not mutate dame");
+        }
+        String bbwSrc = Files.readString(Path.of("src/services_dungeon/BlackBallWarService.java"), StandardCharsets.UTF_8);
+        assertFalse(bbwSrc.isEmpty(), "BlackBallWarService.java readable");
+        int bbwSwitchDefaults = bbwSrc.split("default:\\s*return;", -1).length - 1;
+        assertTrue(bbwSwitchDefaults >= 2, "BlackBallWarService has default: return; in both xHPKI and xDame (found=" + bbwSwitchDefaults + ")");
+        assertTrue(bbwSrc.contains("(long) player.nPoint.hp * x"), "BlackBallWarService.xHPKI uses long multiply for HP clamp");
+        assertTrue(bbwSrc.contains("(long) player.nPoint.mp * x"), "BlackBallWarService.xHPKI uses long multiply for MP clamp");
+
+        // --- 2. SuperRankDAO history serialization contract (JSONObject, NOT String) ---
+        String srDaoSrc = Files.readString(Path.of("src/database/SuperRankDAO.java"), StandardCharsets.UTF_8);
+        assertFalse(srDaoSrc.contains("historyList.add(history.toJSONString())"),
+                "SuperRankDAO never adds String via history.toJSONString() to historyList");
+        int addHistoryObjCount = srDaoSrc.split("historyList\\.add\\(history\\);", -1).length - 1;
+        assertEq(2, addHistoryObjCount, "SuperRankDAO insertData & updateData both call historyList.add(history);");
+        int insertIdx = srDaoSrc.indexOf("public static void insertData(");
+        int updateIdx = srDaoSrc.indexOf("public static void updateData(");
+        assertTrue(insertIdx >= 0 && updateIdx > insertIdx, "SuperRankDAO defines insertData and updateData");
+        String insertBody = srDaoSrc.substring(insertIdx, updateIdx);
+        String updateBody = srDaoSrc.substring(updateIdx);
+        assertTrue(insertBody.contains("historyList.add(history);"), "SuperRankDAO.insertData adds JSONObject directly");
+        assertTrue(updateBody.contains("historyList.add(history);"), "SuperRankDAO.updateData adds JSONObject directly");
+        assertTrue(srDaoSrc.contains("JSONObject history = (JSONObject) obj;"), "SuperRankDAO.readData expects JSONObject elements");
+        assertTrue(srDaoSrc.contains("JSONObject obj = (JSONObject) doc;"), "SuperRankDAO.loadData expects JSONObject elements");
+
+        // Runtime JSONArray/JSONObject round-trip matching SuperRankDAO.insertData/updateData + loadData/readData
+        org.json.simple.JSONArray okArr = new org.json.simple.JSONArray();
+        org.json.simple.JSONObject okEntry = new org.json.simple.JSONObject();
+        okEntry.put("event", "Thắng Test");
+        okEntry.put("timestamp", 1_700_000_000_000L);
+        okArr.add(okEntry);
+        org.json.simple.parser.JSONParser jsonSimpleParser = new org.json.simple.parser.JSONParser();
+        org.json.simple.JSONArray parsedOk = (org.json.simple.JSONArray) jsonSimpleParser.parse(okArr.toString());
+        assertEq(1, parsedOk.size(), "SuperRankDAO JSONArray round-trip size == 1");
+        assertTrue(parsedOk.get(0) instanceof org.json.simple.JSONObject,
+                "SuperRankDAO JSONArray element parses back as JSONObject (NOT String)");
+        org.json.simple.JSONObject roundObj = (org.json.simple.JSONObject) parsedOk.get(0);
+        assertEq("Thắng Test", roundObj.get("event"), "SuperRankDAO JSONObject preserves event string");
+        assertEq(1_700_000_000_000L, roundObj.get("timestamp"), "SuperRankDAO JSONObject preserves timestamp long");
+
+        // Verify legacy buggy pattern (adding toJSONString()) yields String, NOT JSONObject
+        org.json.simple.JSONArray badArr = new org.json.simple.JSONArray();
+        badArr.add(okEntry.toJSONString());
+        org.json.simple.JSONArray parsedBad = (org.json.simple.JSONArray) jsonSimpleParser.parse(badArr.toString());
+        assertTrue(parsedBad.get(0) instanceof String, "Legacy toJSONString() pattern parses back as String");
+        assertFalse(parsedBad.get(0) instanceof org.json.simple.JSONObject, "Legacy toJSONString() is NOT JSONObject");
+
+        // --- 3. NgocRongNamecService dropNamekBall & teleportToNrNamec safety ---
+        boolean savedNrnEvent = event.EventManager.NGOC_RONG_NAMEC;
+        services_dungeon.NgocRongNamecService nrnSvc;
+        try {
+            event.EventManager.NGOC_RONG_NAMEC = false;
+            nrnSvc = services_dungeon.NgocRongNamecService.gI();
+        } finally {
+            event.EventManager.NGOC_RONG_NAMEC = savedNrnEvent;
+        }
+        String[] savedPNr = nrnSvc.pNrNamec.clone();
+        int[] savedIdpNr = nrnSvc.idpNrNamec.clone();
+        int[] savedMapNr = nrnSvc.mapNrNamec.clone();
+        byte[] savedZoneNr = nrnSvc.zoneNrNamec.clone();
+        try {
+            // dropNamekBall(null)
+            nrnSvc.dropNamekBall(null);
+            passed++;
+
+            // dropNamekBall with idNRNM == -1, isPet, isBoss
+            Player nrnPl = newOfflinePlayer(22010L);
+            nrnPl.idNRNM = -1;
+            nrnPl.zone = null;
+            nrnSvc.dropNamekBall(nrnPl);
+            assertEq((short) -1, (short) nrnPl.idNRNM, "dropNamekBall with idNRNM==-1 is safe no-op");
+
+            nrnPl.isPet = true;
+            nrnPl.idNRNM = 353;
+            nrnSvc.dropNamekBall(nrnPl);
+            assertEq((short) 353, (short) nrnPl.idNRNM, "dropNamekBall ignores pet");
+            nrnPl.isPet = false;
+
+            nrnPl.isBoss = true;
+            nrnSvc.dropNamekBall(nrnPl);
+            assertEq((short) 353, (short) nrnPl.idNRNM, "dropNamekBall ignores boss");
+            nrnPl.isBoss = false;
+
+            // dropNamekBall with idNRNM outside 353..359
+            nrnSvc.pNrNamec[0] = "Holder0";
+            nrnSvc.idpNrNamec[0] = 999;
+            int[] oobBalls = {352, 360, 0, -999, 999};
+            for (int badBall : oobBalls) {
+                nrnPl.idNRNM = (short) badBall;
+                nrnPl.zone = null;
+                nrnSvc.dropNamekBall(nrnPl);
+                assertEq((short) -1, (short) nrnPl.idNRNM, "dropNamekBall resets OOB idNRNM=" + badBall + " to -1");
+            }
+            assertEq("Holder0", nrnSvc.pNrNamec[0], "dropNamekBall OOB does not corrupt pNrNamec[0]");
+            assertEq(999, nrnSvc.idpNrNamec[0], "dropNamekBall OOB does not corrupt idpNrNamec[0]");
+
+            // dropNamekBall with valid 353 and zone == null
+            nrnPl.idNRNM = 353;
+            nrnPl.zone = null;
+            nrnSvc.dropNamekBall(nrnPl);
+            assertEq((short) -1, (short) nrnPl.idNRNM, "dropNamekBall(zone==null, 353) clears player idNRNM");
+            assertEq("", nrnSvc.pNrNamec[0], "dropNamekBall(zone==null, 353) clears pNrNamec[0]");
+            assertEq(-1, nrnSvc.idpNrNamec[0], "dropNamekBall(zone==null, 353) clears idpNrNamec[0]");
+
+            // teleportToNrNamec null & OOB idGo safety
+            nrnSvc.teleportToNrNamec(null);
+            passed++;
+            int[] badIdGos = {-1, 7, 99, Integer.MIN_VALUE, Integer.MAX_VALUE};
+            for (int idGo : badIdGos) {
+                nrnPl.idNRNM = -1;
+                nrnPl.idGo = (byte) idGo;
+                nrnSvc.teleportToNrNamec(nrnPl);
+                passed++;
+            }
+            // Also check player carrying a ball and invalid mapId
+            nrnPl.idNRNM = 353;
+            nrnPl.idGo = 0;
+            nrnSvc.teleportToNrNamec(nrnPl);
+            passed++;
+            nrnPl.idNRNM = -1;
+            nrnPl.idGo = 0;
+            nrnSvc.mapNrNamec[0] = -1;
+            nrnSvc.zoneNrNamec[0] = 0;
+            nrnSvc.teleportToNrNamec(nrnPl);
+            nrnSvc.mapNrNamec[0] = 99999;
+            nrnSvc.teleportToNrNamec(nrnPl);
+            passed += 2;
+        } finally {
+            System.arraycopy(savedPNr, 0, nrnSvc.pNrNamec, 0, savedPNr.length);
+            System.arraycopy(savedIdpNr, 0, nrnSvc.idpNrNamec, 0, savedIdpNr.length);
+            System.arraycopy(savedMapNr, 0, nrnSvc.mapNrNamec, 0, savedMapNr.length);
+            System.arraycopy(savedZoneNr, 0, nrnSvc.zoneNrNamec, 0, savedZoneNr.length);
+        }
+        String nrnSrc = Files.readString(Path.of("src/services_dungeon/NgocRongNamecService.java"), StandardCharsets.UTF_8);
+        assertTrue(nrnSrc.contains("public static synchronized NgocRongNamecService gI()"),
+                "NgocRongNamecService.gI() is synchronized");
+
+        // --- 4. GiftCodeManager.rollbackUseGiftCode & GiftCodeService catch snapshot/restore ---
+        GiftCodeManager gcm = GiftCodeManager.gI();
+        List<player_system.GiftCode> savedGcList = new ArrayList<>(gcm.listGiftCode);
+        try {
+            player_system.GiftCode gc17 = new player_system.GiftCode();
+            gc17.id = 9917;
+            gc17.code = "W17ROLLBACK";
+            gc17.countLeft = 3;
+            gc17.dateexpired = new Timestamp(System.currentTimeMillis() + 60_000L);
+            gcm.listGiftCode.clear();
+            gcm.listGiftCode.add(gc17);
+
+            Player gcPl17 = newOfflinePlayer(22020L);
+            gcPl17.inventory.itemsBag = new ArrayList<>();
+            gcPl17.inventory.itemsBag.add(new Item());
+            gcPl17.giftCode.add("OTHERCODE");
+
+            player_system.GiftCode claimed = gcm.checkUseGiftCode(gcPl17, "w17rollback");
+            assertTrue(claimed == gc17, "checkUseGiftCode claims W17ROLLBACK case-insensitively");
+            assertEq(2, gc17.countLeft, "checkUseGiftCode decrements countLeft 3 -> 2");
+            assertEq(2, gcPl17.giftCode.rewards.size(), "player.giftCode contains OTHERCODE + W17ROLLBACK");
+
+            gcm.rollbackUseGiftCode(gcPl17, gc17, "  w17rollback  ");
+            assertEq(3, gc17.countLeft, "rollbackUseGiftCode restores countLeft 2 -> 3");
+            assertEq(1, gcPl17.giftCode.rewards.size(), "rollbackUseGiftCode removes only rolled-back code");
+            assertEq("OTHERCODE", gcPl17.giftCode.rewards.get(0), "rollbackUseGiftCode preserves OTHERCODE");
+        } finally {
+            gcm.listGiftCode.clear();
+            gcm.listGiftCode.addAll(savedGcList);
+        }
+        String gcmSrc = Files.readString(Path.of("src/managers/GiftCodeManager.java"), StandardCharsets.UTF_8);
+        assertTrue(gcmSrc.contains("update giftcode set count_left = count_left - 1 where id = ? and count_left > 0"),
+                "GiftCodeManager.updateGiftCode uses atomic count_left - 1 guard");
+        assertTrue(gcmSrc.contains("rollbackGiftCodeInDb(GiftCode"),
+                "GiftCodeManager exposes rollbackGiftCodeInDb");
+        assertTrue(gcmSrc.contains("update giftcode set count_left = count_left + 1 where id = ?"),
+                "GiftCodeManager.rollbackGiftCodeInDb increments count_left");
+        int rbStart = gcmSrc.indexOf("public synchronized void rollbackUseGiftCode(");
+        int rbEnd = gcmSrc.indexOf("public void rollbackGiftCodeInDb(");
+        assertTrue(rbStart >= 0 && rbEnd > rbStart, "GiftCodeManager defines rollbackUseGiftCode before rollbackGiftCodeInDb");
+        assertFalse(gcmSrc.substring(rbStart, rbEnd).contains("executeUpdate"),
+                "GiftCodeManager.rollbackUseGiftCode is strictly in-memory (no DB inflation)");
+
+        String gcsSrc = Files.readString(Path.of("src/services/GiftCodeService.java"), StandardCharsets.UTF_8);
+        assertTrue(gcsSrc.contains("List<Item> bagSnap = InventoryService.gI().copyItemsBag(player);"),
+                "GiftCodeService snapshots itemsBag before granting rewards");
+        assertTrue(gcsSrc.contains("player.inventory.itemsBag = bagSnap;"),
+                "GiftCodeService restores bagSnap in catch block");
+        assertTrue(gcsSrc.contains("player.inventory.gold = prevGold;"),
+                "GiftCodeService restores prevGold in catch block");
+        assertTrue(gcsSrc.contains("player.inventory.gem = prevGem;"),
+                "GiftCodeService restores prevGem in catch block");
+        assertTrue(gcsSrc.contains("player.inventory.ruby = prevRuby;"),
+                "GiftCodeService restores prevRuby in catch block");
+        assertTrue(gcsSrc.contains("GiftCodeManager.gI().rollbackUseGiftCode(player, giftcode, code);"),
+                "GiftCodeService calls rollbackUseGiftCode in catch block");
+        assertTrue(gcsSrc.contains("if (giftcode != null && !expired && !grantAborted)"),
+                "GiftCodeService only calls updateGiftCode when !expired && !grantAborted");
+
+        // --- 5. Trade.isFinished() & startTrade() exits inventory locks before cancelTrade() ---
+        Player trP1 = newOfflinePlayer(22030L);
+        Player trP2 = newOfflinePlayer(22031L);
+        trP1.inventory.itemsBag = new ArrayList<>();
+        trP2.inventory.itemsBag = new ArrayList<>();
+        trP1.zone = null;
+        trP2.zone = null;
+        MySession trSess1 = (MySession) getUnsafe().allocateInstance(MySession.class);
+        setField(trSess1, "connected", false);
+        trP1.setSession(trSess1);
+        MySession trSess2 = (MySession) getUnsafe().allocateInstance(MySession.class);
+        setField(trSess2, "connected", false);
+        trP2.setSession(trSess2);
+
+        Field playerTradeF = services_func.TransactionService.class.getDeclaredField("PLAYER_TRADE");
+        playerTradeF.setAccessible(true);
+        Map<Player, services_func.Trade> playerTradeMap = (Map<Player, services_func.Trade>) playerTradeF.get(null);
+
+        services_func.Trade tr = new services_func.Trade(trP1, trP2);
+        try {
+            assertFalse(tr.isFinished(), "New Trade.isFinished() is false initially");
+            setField(tr, "locked1", true);
+            setField(tr, "locked2", true);
+            setField(tr, "accept1", true);
+            setField(tr, "accept2", true);
+
+            Method startTradeM = services_func.Trade.class.getDeclaredMethod("startTrade");
+            startTradeM.setAccessible(true);
+            startTradeM.invoke(tr);
+
+            assertTrue(tr.isFinished(), "Trade.startTrade() on invalid trade cancels and sets isFinished() == true");
+            assertFalse(Thread.holdsLock(trP1.inventory), "Trade.startTrade() exits p1.inventory lock cleanly");
+            assertFalse(Thread.holdsLock(trP2.inventory), "Trade.startTrade() exits p2.inventory lock cleanly");
+            assertTrue(playerTradeMap.get(trP1) == null,
+                    "Trade.startTrade() invalid trade removes p1 from PLAYER_TRADE");
+            assertTrue(playerTradeMap.get(trP2) == null,
+                    "Trade.startTrade() invalid trade removes p2 from PLAYER_TRADE");
+        } finally {
+            tr.dispose();
+            playerTradeMap.remove(trP1);
+            playerTradeMap.remove(trP2);
+        }
+        assertTrue(tr.isFinished(), "Trade.dispose() leaves isFinished() == true");
+
+        String tradeSrc = Files.readString(Path.of("src/services_func/Trade.java"), StandardCharsets.UTF_8);
+        assertTrue(tradeSrc.contains("public synchronized boolean isFinished()"), "Trade exposes synchronized isFinished()");
+        int syncFirstIdx = tradeSrc.indexOf("synchronized (first.inventory)");
+        int ifInvalidIdx = tradeSrc.indexOf("if (invalid) {");
+        assertTrue(syncFirstIdx >= 0 && ifInvalidIdx > syncFirstIdx,
+                "Trade.startTrade() calls cancelTrade() on invalid flag after exiting inventory lock blocks");
+        String txSrc = Files.readString(Path.of("src/services_func/TransactionService.java"), StandardCharsets.UTF_8);
+        assertTrue(txSrc.contains("!trade.isFinished()"),
+                "TransactionService checks !trade.isFinished() before cancelling accepted trade");
+
+        // --- 6. ConSoMayManGem & ConSoMayManGold: COWAL & MAX_HISTORY_RESULTS == 50 ---
+        minigame.ConSoMayManGem csmmGem = minigame.ConSoMayManGem.gI();
+        minigame.ConSoMayManGold csmmGold = minigame.ConSoMayManGold.gI();
+        assertTrue(csmmGem.dataKQ_CSMM instanceof java.util.concurrent.CopyOnWriteArrayList,
+                "ConSoMayManGem.dataKQ_CSMM is CopyOnWriteArrayList");
+        assertTrue(csmmGold.dataKQ_CSMM instanceof java.util.concurrent.CopyOnWriteArrayList,
+                "ConSoMayManGold.dataKQ_CSMM is CopyOnWriteArrayList");
+        Field maxHistGemF = minigame.ConSoMayManGem.class.getDeclaredField("MAX_HISTORY_RESULTS");
+        maxHistGemF.setAccessible(true);
+        Field maxHistGoldF = minigame.ConSoMayManGold.class.getDeclaredField("MAX_HISTORY_RESULTS");
+        maxHistGoldF.setAccessible(true);
+        assertEq(50, maxHistGemF.getInt(null), "ConSoMayManGem.MAX_HISTORY_RESULTS == 50");
+        assertEq(50, maxHistGoldF.getInt(null), "ConSoMayManGold.MAX_HISTORY_RESULTS == 50");
+
+        // Runtime ResetGame history cap test on both (empty players list -> strictly offline)
+        List<minigame.ConSoMayManData> savedGemPlayers = new ArrayList<>(csmmGem.players);
+        List<Long> savedGemHist = new ArrayList<>(csmmGem.dataKQ_CSMM);
+        long savedGemRes = csmmGem.result;
+        String savedGemName = csmmGem.result_name;
+        Field gemSnapF = minigame.ConSoMayManGem.class.getDeclaredField("lastRoundSnapshot");
+        gemSnapF.setAccessible(true);
+        Object savedGemSnap = gemSnapF.get(csmmGem);
+        try {
+            csmmGem.players.clear();
+            csmmGem.dataKQ_CSMM.clear();
+            for (int i = 0; i < 55; i++) {
+                csmmGem.ResetGame(i);
+            }
+            assertEq(50, csmmGem.dataKQ_CSMM.size(), "ConSoMayManGem.ResetGame caps dataKQ_CSMM at 50");
+            assertEq(5L, csmmGem.dataKQ_CSMM.get(0), "ConSoMayManGem.dataKQ_CSMM evicts oldest (0..4)");
+            assertEq(54L, csmmGem.dataKQ_CSMM.get(49), "ConSoMayManGem.dataKQ_CSMM retains newest (54)");
+        } finally {
+            csmmGem.players.clear();
+            csmmGem.players.addAll(savedGemPlayers);
+            csmmGem.dataKQ_CSMM.clear();
+            csmmGem.dataKQ_CSMM.addAll(savedGemHist);
+            csmmGem.result = savedGemRes;
+            csmmGem.result_name = savedGemName;
+            gemSnapF.set(csmmGem, savedGemSnap);
+        }
+
+        List<minigame.ConSoMayManData> savedGoldPlayers = new ArrayList<>(csmmGold.players);
+        List<Long> savedGoldHist = new ArrayList<>(csmmGold.dataKQ_CSMM);
+        long savedGoldRes = csmmGold.result;
+        String savedGoldName = csmmGold.result_name;
+        Field goldSnapF = minigame.ConSoMayManGold.class.getDeclaredField("lastRoundSnapshot");
+        goldSnapF.setAccessible(true);
+        Object savedGoldSnap = goldSnapF.get(csmmGold);
+        try {
+            csmmGold.players.clear();
+            csmmGold.dataKQ_CSMM.clear();
+            for (int i = 0; i < 55; i++) {
+                csmmGold.ResetGame(i);
+            }
+            assertEq(50, csmmGold.dataKQ_CSMM.size(), "ConSoMayManGold.ResetGame caps dataKQ_CSMM at 50");
+            assertEq(5L, csmmGold.dataKQ_CSMM.get(0), "ConSoMayManGold.dataKQ_CSMM evicts oldest (0..4)");
+            assertEq(54L, csmmGold.dataKQ_CSMM.get(49), "ConSoMayManGold.dataKQ_CSMM retains newest (54)");
+        } finally {
+            csmmGold.players.clear();
+            csmmGold.players.addAll(savedGoldPlayers);
+            csmmGold.dataKQ_CSMM.clear();
+            csmmGold.dataKQ_CSMM.addAll(savedGoldHist);
+            csmmGold.result = savedGoldRes;
+            csmmGold.result_name = savedGoldName;
+            goldSnapF.set(csmmGold, savedGoldSnap);
+        }
+        String csmmGoldSrc = Files.readString(Path.of("src/minigame/ConSoMayManGold.java"), StandardCharsets.UTF_8);
+        assertTrue(csmmGoldSrc.contains("List<Item> bagSnap = InventoryService.gI().copyItemsBag(player);"),
+                "ConSoMayManGold.ResetGame snapshots bag before adding 457 reward");
+        assertTrue(csmmGoldSrc.contains("player.inventory.itemsBag = bagSnap;"),
+                "ConSoMayManGold.ResetGame rolls back bagSnap when addItemBag fails");
+
+        // --- 7. ChonAiDay_Gem & ChonAiDay_Gold: snapshot resets player bets inside synchronized (this) ---
+        minigame.ChonAiDay_Gem cadGem = minigame.ChonAiDay_Gem.gI();
+        minigame.ChonAiDay_Gold cadGold = minigame.ChonAiDay_Gold.gI();
+        assertTrue(cadGem.PlayersNormar instanceof java.util.concurrent.CopyOnWriteArrayList,
+                "ChonAiDay_Gem.PlayersNormar is CopyOnWriteArrayList");
+        assertTrue(cadGem.PlayersVIP instanceof java.util.concurrent.CopyOnWriteArrayList,
+                "ChonAiDay_Gem.PlayersVIP is CopyOnWriteArrayList");
+        assertTrue(cadGold.PlayersNormar instanceof java.util.concurrent.CopyOnWriteArrayList,
+                "ChonAiDay_Gold.PlayersNormar is CopyOnWriteArrayList");
+        assertTrue(cadGold.PlayersVIP instanceof java.util.concurrent.CopyOnWriteArrayList,
+                "ChonAiDay_Gold.PlayersVIP is CopyOnWriteArrayList");
+
+        String cadGemSrc = Files.readString(Path.of("src/minigame/ChonAiDay_Gem.java"), StandardCharsets.UTF_8);
+        int cadGemSyncIdx = cadGemSrc.indexOf("synchronized (this) {");
+        int cadGemListIdx = cadGemSrc.indexOf("List<Map.Entry<Player, Integer>> listN");
+        assertTrue(cadGemSyncIdx >= 0 && cadGemListIdx > cadGemSyncIdx, "ChonAiDay_Gem has snapshot block before payout");
+        String cadGemSnapBlock = cadGemSrc.substring(cadGemSyncIdx, cadGemListIdx);
+        assertTrue(cadGemSnapBlock.contains("normarBets.put(p, p.gemNormar);"),
+                "ChonAiDay_Gem snapshots p.gemNormar inside synchronized(this)");
+        assertTrue(cadGemSnapBlock.contains("p.gemNormar = 0;"),
+                "ChonAiDay_Gem resets p.gemNormar = 0 inside synchronized(this)");
+        assertTrue(cadGemSnapBlock.contains("vipBets.put(p, p.gemVIP);"),
+                "ChonAiDay_Gem snapshots p.gemVIP inside synchronized(this)");
+        assertTrue(cadGemSnapBlock.contains("p.gemVIP = 0;"),
+                "ChonAiDay_Gem resets p.gemVIP = 0 inside synchronized(this)");
+        assertTrue(cadGemSnapBlock.contains("PlayersNormar.clear();") && cadGemSnapBlock.contains("PlayersVIP.clear();"),
+                "ChonAiDay_Gem clears player lists inside synchronized(this)");
+
+        String cadGoldSrc = Files.readString(Path.of("src/minigame/ChonAiDay_Gold.java"), StandardCharsets.UTF_8);
+        int cadGoldSyncIdx = cadGoldSrc.indexOf("synchronized (this) {");
+        int cadGoldListIdx = cadGoldSrc.indexOf("List<Map.Entry<Player, Integer>> listN");
+        assertTrue(cadGoldSyncIdx >= 0 && cadGoldListIdx > cadGoldSyncIdx, "ChonAiDay_Gold has snapshot block before payout");
+        String cadGoldSnapBlock = cadGoldSrc.substring(cadGoldSyncIdx, cadGoldListIdx);
+        assertTrue(cadGoldSnapBlock.contains("normarBets.put(p, p.goldNormar);"),
+                "ChonAiDay_Gold snapshots p.goldNormar inside synchronized(this)");
+        assertTrue(cadGoldSnapBlock.contains("p.goldNormar = 0;"),
+                "ChonAiDay_Gold resets p.goldNormar = 0 inside synchronized(this)");
+        assertTrue(cadGoldSnapBlock.contains("vipBets.put(p, p.goldVIP);"),
+                "ChonAiDay_Gold snapshots p.goldVIP inside synchronized(this)");
+        assertTrue(cadGoldSnapBlock.contains("p.goldVIP = 0;"),
+                "ChonAiDay_Gold resets p.goldVIP = 0 inside synchronized(this)");
+        assertTrue(cadGoldSnapBlock.contains("PlayersNormar.clear();") && cadGoldSnapBlock.contains("PlayersVIP.clear();"),
+                "ChonAiDay_Gold clears player lists inside synchronized(this)");
+
+        String ltnSrc = Files.readString(Path.of("src/npc_list/LyTieuNuong.java"), StandardCharsets.UTF_8);
+        assertTrue(ltnSrc.contains("synchronized (ChonAiDay_Gem.gI())"),
+                "LyTieuNuong locks ChonAiDay_Gem.gI() on gem bet");
+        assertTrue(ltnSrc.contains("synchronized (ChonAiDay_Gold.gI())"),
+                "LyTieuNuong locks ChonAiDay_Gold.gI() on gold bet");
+
+        // --- 8. WorldBossCoopService, GuildBossService, ClanWarService & SuperDivineWaterService ---
+        Field wbLastDateF = services_dungeon.WorldBossCoopService.class.getDeclaredField("lastScheduledRunDate");
+        assertTrue(wbLastDateF.getType() == LocalDate.class,
+                "WorldBossCoopService.lastScheduledRunDate has type LocalDate");
+        assertTrue(Modifier.isVolatile(wbLastDateF.getModifiers()),
+                "WorldBossCoopService.lastScheduledRunDate is volatile");
+        String wbSrc = Files.readString(Path.of("src/services_dungeon/WorldBossCoopService.java"), StandardCharsets.UTF_8);
+        assertTrue(wbSrc.contains("todayVn.equals(lastScheduledRunDate)"),
+                "WorldBossCoopService.startEvent guards duplicate run via lastScheduledRunDate");
+        assertTrue(wbSrc.contains("this.lastScheduledRunDate = todayVn;"),
+                "WorldBossCoopService.startEvent records lastScheduledRunDate");
+        assertTrue(wbSrc.contains("!LocalDate.now(TimeUtil.VIETNAM_ZONE).equals(lastScheduledRunDate)"),
+                "WorldBossCoopService.onTickSafe guards scheduled trigger via lastScheduledRunDate");
+        assertTrue(wbSrc.contains("shieldHitsRemaining.compareAndSet("),
+                "WorldBossCoopService shield break uses atomic compareAndSet");
+
+        Field gbStagesF = services_dungeon.GuildBossService.class.getDeclaredField("activeClanBossStages");
+        assertTrue(ConcurrentHashMap.class.isAssignableFrom(gbStagesF.getType()),
+                "GuildBossService.activeClanBossStages is ConcurrentHashMap");
+        String gbSrc = Files.readString(Path.of("src/services_dungeon/GuildBossService.java"), StandardCharsets.UTF_8);
+        assertTrue(gbSrc.contains("existingStage != null && existingStage == cfg.stage && existing.id == cfg.bossId"),
+                "GuildBossService checks both stage and bossId before reusing entity");
+        assertTrue(gbSrc.contains("activeClanBossStages.put(clanId, cfg.stage);"),
+                "GuildBossService tracks spawned clan boss stage");
+        assertTrue(gbSrc.contains("activeClanBossStages.remove(clanId);"),
+                "GuildBossService removes stage entry on despawn");
+
+        Field cwManualDurF = services_dungeon.ClanWarService.class.getDeclaredField("MANUAL_ROUND_DURATION_MS");
+        cwManualDurF.setAccessible(true);
+        assertEq(45L * 60L * 1000L, cwManualDurF.getLong(null), "ClanWarService.MANUAL_ROUND_DURATION_MS == 45m");
+        Class<?> trRoundCls = null;
+        for (Class<?> inner : services_dungeon.ClanWarService.class.getDeclaredClasses()) {
+            if ("TerritoryRound".equals(inner.getSimpleName())) {
+                trRoundCls = inner;
+                break;
+            }
+        }
+        assertTrue(trRoundCls != null, "ClanWarService.TerritoryRound inner class exists");
+        Field cwManualOpenF = trRoundCls.getDeclaredField("manualOpen");
+        Field cwEndsAtMsF = trRoundCls.getDeclaredField("endsAtMs");
+        assertTrue(cwManualOpenF.getType() == boolean.class && Modifier.isVolatile(cwManualOpenF.getModifiers()),
+                "ClanWarService.TerritoryRound.manualOpen is volatile boolean");
+        assertTrue(cwEndsAtMsF.getType() == long.class && Modifier.isVolatile(cwEndsAtMsF.getModifiers()),
+                "ClanWarService.TerritoryRound.endsAtMs is volatile long");
+        String cwSrc = Files.readString(Path.of("src/services_dungeon/ClanWarService.java"), StandardCharsets.UTF_8);
+        assertTrue(cwSrc.contains("synchronized (round)"), "ClanWarService locks per-territory round");
+        assertTrue(cwSrc.contains("round.manualOpen = !scheduledNow;"), "ClanWarService sets manualOpen based on schedule");
+        assertTrue(cwSrc.contains("round.manualOpen = false;") && cwSrc.contains("round.endsAtMs = 0L;"),
+                "ClanWarService.concludeWar resets manualOpen and endsAtMs");
+
+        String sdwSrc = Files.readString(Path.of("src/services_dungeon/SuperDivineWaterService.java"), StandardCharsets.UTF_8);
+        assertTrue(sdwSrc.contains("Service.gI().hsChar(player, player.nPoint.hpMax, player.nPoint.mpMax);"),
+                "SuperDivineWaterService.hsChar uses player.nPoint.mpMax");
+        assertTrue(sdwSrc.contains("if (mc != null)"), "SuperDivineWaterService null-checks zone.getNpc()");
+
+        // --- 9. DestronGasService: timesPerDayKGHD >= 3 rejected before incrementing ---
+        String dgSrc = Files.readString(Path.of("src/services_dungeon/DestronGasService.java"), StandardCharsets.UTF_8);
+        assertTrue(dgSrc.contains("synchronized (clan)"), "DestronGasService guards open under synchronized(clan)");
+        int dgCheckIdx = dgSrc.indexOf("if (clan.timesPerDayKGHD >= 3)");
+        int dgIncIdx = dgSrc.indexOf("clan.timesPerDayKGHD++;");
+        assertTrue(dgCheckIdx >= 0 && dgIncIdx > dgCheckIdx,
+                "DestronGasService checks timesPerDayKGHD >= 3 BEFORE incrementing");
+        String dgRejectBlock = dgSrc.substring(dgCheckIdx, dgIncIdx);
+        assertTrue(dgRejectBlock.contains("return;"), "DestronGasService returns immediately when timesPerDayKGHD >= 3");
+        assertTrue(dgSrc.contains("if (Util.isAfterMidnight(clan.lastTimeOpenKhiGasHuyDiet))"),
+                "DestronGasService resets timesPerDayKGHD after midnight");
+
+        // --- 10. scripts/vps_ddos_hardening.ps1 invariants ---
+        Path psPath = Path.of("scripts/vps_ddos_hardening.ps1");
+        assertTrue(Files.isRegularFile(psPath), "scripts/vps_ddos_hardening.ps1 exists");
+        byte[] psRaw = Files.readAllBytes(psPath);
+        boolean psBom = psRaw.length >= 3 && (psRaw[0] & 0xFF) == 0xEF && (psRaw[1] & 0xFF) == 0xBB && (psRaw[2] & 0xFF) == 0xBF;
+        assertFalse(psBom, "scripts/vps_ddos_hardening.ps1 is UTF-8 no BOM");
+        String psSrc = new String(psRaw, StandardCharsets.UTF_8);
+        assertTrue(psSrc.startsWith("#Requires -RunAsAdministrator"),
+                "vps_ddos_hardening.ps1 starts with #Requires -RunAsAdministrator");
+        assertTrue(psSrc.contains("$ErrorActionPreference = 'Stop'"),
+                "vps_ddos_hardening.ps1 sets $ErrorActionPreference = 'Stop'");
+        assertTrue(psSrc.contains("::,::2-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"),
+                "vps_ddos_hardening.ps1 IPv6 block range excludes loopback ::1");
+        assertTrue(psSrc.contains("NRO_BLOCK_MYSQL_3306_V6") && psSrc.contains("NRO_BLOCK_BRIDGE_18080_V6"),
+                "vps_ddos_hardening.ps1 blocks both MySQL 3306 and Bridge 18080 over IPv6");
+        assertTrue(psSrc.contains("$LASTEXITCODE -ne 0"),
+                "vps_ddos_hardening.ps1 checks $LASTEXITCODE -ne 0");
+        assertTrue(psSrc.contains("exit 1"),
+                "vps_ddos_hardening.ps1 exits 1 on netsh failure");
     }
 
     private static String checkPhpBalancedAndTags(String text) {

@@ -52,6 +52,15 @@ SECRET_PATTERNS = [
     ("HARDCODED_PASSWORD_LITERAL", re.compile(
         r"""\b(?:db_?pass(?:word)?|mysql_?pass(?:word)?|admin_?password)\s*(?:=>|=|:)\s*['"]([^'"]{6,})['"]""", re.IGNORECASE
     )),
+    ("PROPERTIES_SECRET_LITERAL", re.compile(
+        r"""^\s*(?:database\.pass(?:word)?|webadmin\.bridge\.secret)\s*=\s*(\S.{3,})$""", re.IGNORECASE
+    )),
+    ("PHP_DEFINE_SECRET_FALLBACK", re.compile(
+        r"""define\s*\(\s*['"](?:DB_PASS(?:WORD)?|JAVA_BRIDGE_SECRET|TOPUP_WEBHOOK_SECRET)['"]\s*,.*?(?:\?:|:\s*)['"]([^'"]{4,})['"]""", re.IGNORECASE
+    )),
+    ("COMPOSE_SECRET_DEFAULT", re.compile(
+        r"""\b(?:MARIADB_ROOT_PASSWORD|MYSQL_ROOT_PASSWORD|DB_PASS(?:WORD)?)\s*:\s*(?:\$\{[^}:]+:-([^}\s'"]{4,})\}|['"]?([^$\s'"]{4,})['"]?)""", re.IGNORECASE
+    )),
 ]
 
 PLACEHOLDER_SECRETS = {
@@ -679,40 +688,46 @@ def check_hardcoded_secrets(root: Path) -> CheckResult:
     findings: list[dict[str, Any]] = []
     scanned = 0
     exts = {".java", ".php", ".js", ".ps1", ".properties", ".env", ".cnf"}
+    files_to_scan: list[Path] = []
     for rel in ["src", "web", "scripts"]:
         base = root / rel
         if not base.exists():
             continue
-        for p in iter_files(base, exts):
-            rp = rel_str(root, p)
-            if ".example." in p.name.lower():
+        files_to_scan.extend(iter_files(base, exts))
+    for root_cfg in ["Config.docker.properties", "Config.properties", "config.docker.php", "docker-compose.yml"]:
+        p = root / root_cfg
+        if p.is_file():
+            files_to_scan.append(p)
+    for p in files_to_scan:
+        rp = rel_str(root, p)
+        if ".example." in p.name.lower():
+            continue
+        try:
+            text = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        scanned += 1
+        for idx, line in enumerate(text.splitlines(), 1):
+            stripped = line.strip()
+            if stripped.startswith("//") or stripped.startswith("#") or stripped.startswith("*"):
                 continue
-            try:
-                text = p.read_text(encoding="utf-8", errors="replace")
-            except OSError:
-                continue
-            scanned += 1
-            for idx, line in enumerate(text.splitlines(), 1):
-                stripped = line.strip()
-                if stripped.startswith("//") or stripped.startswith("#") or stripped.startswith("*"):
+            for label, pat in SECRET_PATTERNS:
+                m = pat.search(line)
+                if not m:
                     continue
-                for label, pat in SECRET_PATTERNS:
-                    m = pat.search(line)
-                    if not m:
+                captured = next((g for g in m.groups() if g is not None), m.group(0))
+                if captured.lower() in PLACEHOLDER_SECRETS:
+                    continue
+                # Ignore CLI -p flags that are just prose/path like "-path" or "-param"
+                if label == "CLI_DB_PASSWORD_FLAG" and not re.search(r"mysql|mysqldump", line, re.I):
+                    if not re.search(r"\$DbPassword|\$Password|\$pwd", line, re.I):
                         continue
-                    captured = m.group(1) if m.lastindex else m.group(0)
-                    if captured.lower() in PLACEHOLDER_SECRETS:
-                        continue
-                    # Ignore CLI -p flags that are just prose/path like "-path" or "-param"
-                    if label == "CLI_DB_PASSWORD_FLAG" and not re.search(r"mysql|mysqldump", line, re.I):
-                        if not re.search(r"\$DbPassword|\$Password|\$pwd", line, re.I):
-                            continue
-                    findings.append({
-                        "file": rp,
-                        "line": idx,
-                        "pattern": label,
-                        "value": redact(captured),
-                    })
+                findings.append({
+                    "file": rp,
+                    "line": idx,
+                    "pattern": label,
+                    "value": redact(captured),
+                })
     status = "WARN" if findings else "PASS"
     return CheckResult(
         name="hardcoded_secrets",

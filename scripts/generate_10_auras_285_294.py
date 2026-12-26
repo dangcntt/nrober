@@ -28,6 +28,7 @@ import base64
 import io
 import json
 import math
+import os
 import random
 import struct
 import subprocess
@@ -37,7 +38,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
-ARTIFACT_DIR = Path(r"C:\Users\dangc\.gemini\antigravity\brain\5a7a8e59-a607-4d18-a7a3-e2b71cddfd4e")
+ARTIFACT_DIR = Path(os.environ.get("NRO_AURA_ARTIFACT_DIR", str(ROOT / "scratch" / "auras_285_294")))
 ARTIFACT_SCRATCH = ARTIFACT_DIR / "scratch"
 
 COLS, ROWS = 4, 4
