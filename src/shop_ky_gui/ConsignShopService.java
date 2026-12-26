@@ -41,18 +41,36 @@ public class ConsignShopService {
     }
 
     private static final class ThoiVangDebit {
-        final Item itemRef;
-        final int slotIndex;
-        final short templateId;
-        final int qty;
-        final List<ItemOption> options;
+        static final class Entry {
+            final Item itemRef;
+            final int slotIndex;
+            final short templateId;
+            final int qty;
+            final List<ItemOption> options;
 
-        ThoiVangDebit(Item itemRef, int slotIndex, short templateId, int qty, List<ItemOption> options) {
-            this.itemRef = itemRef;
-            this.slotIndex = slotIndex;
-            this.templateId = templateId;
-            this.qty = qty;
-            this.options = options;
+            Entry(Item itemRef, int slotIndex, short templateId, int qty, List<ItemOption> options) {
+                this.itemRef = itemRef;
+                this.slotIndex = slotIndex;
+                this.templateId = templateId;
+                this.qty = qty;
+                this.options = options;
+            }
+        }
+
+        final List<Entry> entries;
+
+        ThoiVangDebit(List<Entry> entries) {
+            this.entries = entries;
+        }
+    }
+
+    private static final class ConsignPacketItem {
+        final ConsignItem listing;
+        final Item item;
+
+        ConsignPacketItem(ConsignItem listing, Item item) {
+            this.listing = listing;
+            this.item = item;
         }
     }
 
@@ -234,44 +252,96 @@ public class ConsignShopService {
     }
 
     private ThoiVangDebit subThoiVangDebit(Player pl, int quantity) {
-        if (quantity <= 0) {
+        if (pl == null || pl.inventory == null || pl.inventory.itemsBag == null || quantity <= 0) {
             return null;
         }
         List<Item> bag = pl.inventory.itemsBag;
+        long totalAvailable = 0L;
+        List<Integer> matchedSlots = new ArrayList<>();
         for (int i = 0; i < bag.size(); i++) {
             Item item = bag.get(i);
-            if (item != null && item.isNotNullItem() && item.template != null && item.template.id == 457 && item.quantity >= quantity) {
-                List<ItemOption> opts = cloneOptions(item.itemOptions);
-                short tplId = item.template.id;
-                services.InventoryService.gI().subQuantityItemsBag(pl, item, quantity);
-                return new ThoiVangDebit(item, i, tplId, quantity, opts);
-            }
-        }
-        return null;
-    }
-
-    private boolean restoreThoiVangDebit(Player pl, ThoiVangDebit debit) {
-        if (debit == null || debit.qty <= 0) {
-            return true;
-        }
-        List<Item> bag = pl.inventory.itemsBag;
-        if (debit.slotIndex >= 0 && debit.slotIndex < bag.size()) {
-            Item slotItem = bag.get(debit.slotIndex);
-            if (slotItem == debit.itemRef && slotItem != null && slotItem.isNotNullItem()) {
-                slotItem.quantity += debit.qty;
-                return true;
-            }
-            if (slotItem == null || !slotItem.isNotNullItem()) {
-                Item restored = ItemService.gI().createNewItem(debit.templateId, debit.qty);
-                if (restored != null) {
-                    restored.itemOptions.clear();
-                    restored.itemOptions.addAll(cloneOptions(debit.options));
-                    bag.set(debit.slotIndex, restored);
-                    return true;
+            if (item != null && item.isNotNullItem() && item.template != null && item.template.id == 457 && item.quantity > 0) {
+                totalAvailable += item.quantity;
+                matchedSlots.add(i);
+                if (totalAvailable >= quantity) {
+                    break;
                 }
             }
         }
-        return addThoiVangChunked(pl, debit.qty);
+        if (totalAvailable < quantity) {
+            return null;
+        }
+        List<ThoiVangDebit.Entry> entries = new ArrayList<>();
+        int remaining = quantity;
+        for (int idx : matchedSlots) {
+            if (remaining <= 0) {
+                break;
+            }
+            Item item = bag.get(idx);
+            if (item == null || !item.isNotNullItem() || item.template == null || item.template.id != 457 || item.quantity <= 0) {
+                continue;
+            }
+            int take = Math.min(remaining, item.quantity);
+            List<ItemOption> opts = cloneOptions(item.itemOptions);
+            short tplId = item.template.id;
+            services.InventoryService.gI().subQuantityItemsBag(pl, item, take);
+            entries.add(new ThoiVangDebit.Entry(item, idx, tplId, take, opts));
+            remaining -= take;
+        }
+        return new ThoiVangDebit(entries);
+    }
+
+    private boolean restoreThoiVangDebit(Player pl, ThoiVangDebit debit) {
+        if (debit == null || debit.entries == null || debit.entries.isEmpty()) {
+            return true;
+        }
+        if (pl == null || pl.inventory == null || pl.inventory.itemsBag == null) {
+            return false;
+        }
+        List<Item> bag = pl.inventory.itemsBag;
+        boolean allRestored = true;
+        for (int i = debit.entries.size() - 1; i >= 0; i--) {
+            ThoiVangDebit.Entry entry = debit.entries.get(i);
+            if (entry == null || entry.qty <= 0) {
+                continue;
+            }
+            boolean restoredEntry = false;
+            if (entry.slotIndex >= 0 && entry.slotIndex < bag.size()) {
+                Item slotItem = bag.get(entry.slotIndex);
+                if (slotItem == entry.itemRef && slotItem != null && slotItem.isNotNullItem()) {
+                    long total = (long) slotItem.quantity + entry.qty;
+                    if (total <= Integer.MAX_VALUE) {
+                        slotItem.quantity = (int) total;
+                        restoredEntry = true;
+                    } else {
+                        int space = Integer.MAX_VALUE - slotItem.quantity;
+                        if (space > 0) {
+                            slotItem.quantity = Integer.MAX_VALUE;
+                        }
+                        int overflow = entry.qty - Math.max(0, space);
+                        restoredEntry = overflow <= 0 || addThoiVangChunked(pl, overflow);
+                    }
+                } else if (slotItem == null || !slotItem.isNotNullItem()) {
+                    Item restored = ItemService.gI().createNewItem(entry.templateId, entry.qty);
+                    if (restored != null && restored.template != null) {
+                        if (restored.itemOptions == null) {
+                            restored.itemOptions = new ArrayList<>();
+                        } else {
+                            restored.itemOptions.clear();
+                        }
+                        restored.itemOptions.addAll(cloneOptions(entry.options));
+                        bag.set(entry.slotIndex, restored);
+                        restoredEntry = true;
+                    }
+                }
+            }
+            if (!restoredEntry) {
+                if (!addThoiVangChunked(pl, entry.qty)) {
+                    allRestored = false;
+                }
+            }
+        }
+        return allRestored;
     }
 
     private boolean SubThoiVang(Player pl, int quatity) {
@@ -279,13 +349,16 @@ public class ConsignShopService {
     }
 
     public void buyItem(Player pl, int id) {
+        if (pl == null || pl.inventory == null) {
+            return;
+        }
         boolean needSave = false;
         boolean needRefresh = false;
         boolean needSendBags = false;
         String notify = null;
         synchronized (ConsignShopManager.gI()) {
             synchronized (pl.inventory) {
-                if (pl.nPoint.power < 17000000000L) {
+                if (pl.nPoint == null || pl.nPoint.power < 17000000000L) {
                     notify = "Yêu cầu sức mạnh lớn hơn 17 tỷ";
                     needRefresh = true;
                 } else {
@@ -295,52 +368,69 @@ public class ConsignShopService {
                     } else if (it.player_sell == pl.id) {
                         notify = "Không thể mua vật phẩm bản thân đăng bán";
                         needRefresh = true;
+                    } else if (it.goldSell <= 0 && it.gemSell <= 0) {
+                        notify = "Giá bán vật phẩm không hợp lệ!";
                     } else if (InventoryService.gI().getCountEmptyBag(pl) < 1) {
                         notify = "Hành trang không đủ chỗ trống!";
                     } else {
-                        boolean isBuy = false;
-                        ThoiVangDebit tvDebit = null;
-                        if (it.goldSell > 0) {
-                            tvDebit = subThoiVangDebit(pl, it.goldSell);
-                            if (tvDebit != null) {
-                                isBuy = true;
-                            } else {
-                                notify = "Bạn không đủ " + it.goldSell + " Thỏi vàng để mua vật phẩm";
-                            }
-                        } else if (it.gemSell > 0) {
-                            if (pl.inventory.gem >= it.gemSell) {
-                                pl.inventory.subGem(it.gemSell);
-                                isBuy = true;
-                            } else {
-                                notify = "Bạn không đủ Ngọc Xanh để mua vật phẩm này!";
-                            }
-                        }
-                        if (isBuy) {
-                            Item item = ItemService.gI().createNewItem(it.itemId);
+                        Item item = ItemService.gI().createNewItem(it.itemId);
+                        if (item == null || item.template == null) {
+                            notify = "Vật phẩm không tồn tại hoặc bị lỗi dữ liệu!";
+                        } else {
                             item.quantity = it.quantity;
-                            item.itemOptions.clear();
-                            item.itemOptions.addAll(cloneOptions(it.options));
-                            if (InventoryService.gI().addItemBag(pl, item)) {
-                                it.isBuy = true;
-                                needSendBags = true;
-                                needSave = true;
-                                needRefresh = true;
-                                notify = "Bạn đã nhận được " + item.template.name;
+                            if (item.itemOptions == null) {
+                                item.itemOptions = new ArrayList<>();
                             } else {
-                                // Refund exact deducted thỏi vàng / gem if bag insert unexpectedly fails
-                                if (it.goldSell > 0) {
-                                    if (!restoreThoiVangDebit(pl, tvDebit)) {
-                                        Logger.error("[ConsignShopService] Failed to refund " + it.goldSell + " TV to player " + pl.id + " for consign item #" + id);
-                                        notify = "Giao dịch thất bại và không thể hoàn Thỏi vàng tự động. Vui lòng liên hệ Admin!";
+                                item.itemOptions.clear();
+                            }
+                            item.itemOptions.addAll(cloneOptions(it.options));
+                            boolean isBuy = false;
+                            ThoiVangDebit tvDebit = null;
+                            if (it.goldSell > 0) {
+                                tvDebit = subThoiVangDebit(pl, it.goldSell);
+                                if (tvDebit != null) {
+                                    isBuy = true;
+                                } else {
+                                    notify = "Bạn không đủ " + it.goldSell + " Thỏi vàng để mua vật phẩm";
+                                }
+                            } else if (it.gemSell > 0) {
+                                if (pl.inventory.gem >= it.gemSell) {
+                                    pl.inventory.subGem(it.gemSell);
+                                    isBuy = true;
+                                } else {
+                                    notify = "Bạn không đủ Ngọc Xanh để mua vật phẩm này!";
+                                }
+                            }
+                            if (isBuy) {
+                                boolean added = false;
+                                try {
+                                    added = InventoryService.gI().addItemBag(pl, item);
+                                } catch (Exception ex) {
+                                    Logger.logException(ConsignShopService.class, ex);
+                                    added = false;
+                                }
+                                if (added) {
+                                    it.isBuy = true;
+                                    needSendBags = true;
+                                    needSave = true;
+                                    needRefresh = true;
+                                    notify = "Bạn đã nhận được " + item.template.name;
+                                } else {
+                                    // Refund exact deducted thỏi vàng / gem if bag insert unexpectedly fails
+                                    if (it.goldSell > 0) {
+                                        if (!restoreThoiVangDebit(pl, tvDebit)) {
+                                            Logger.error("[ConsignShopService] Failed to refund " + it.goldSell + " TV to player " + pl.id + " for consign item #" + id);
+                                            notify = "Giao dịch thất bại và không thể hoàn Thỏi vàng tự động. Vui lòng liên hệ Admin!";
+                                        } else {
+                                            notify = "Hành trang không đủ chỗ trống!";
+                                        }
+                                        needSendBags = true;
+                                    } else if (it.gemSell > 0) {
+                                        pl.inventory.gem = (int) Math.min((long) pl.inventory.gem + it.gemSell, (long) Integer.MAX_VALUE);
+                                        notify = "Hành trang không đủ chỗ trống!";
                                     } else {
                                         notify = "Hành trang không đủ chỗ trống!";
                                     }
-                                    needSendBags = true;
-                                } else if (it.gemSell > 0) {
-                                    pl.inventory.gem = (int) Math.min((long) pl.inventory.gem + it.gemSell, (long) Integer.MAX_VALUE);
-                                    notify = "Hành trang không đủ chỗ trống!";
-                                } else {
-                                    notify = "Hành trang không đủ chỗ trống!";
                                 }
                             }
                         }
@@ -384,6 +474,9 @@ public class ConsignShopService {
     }
 
     public void openShopKyGui(Player pl, byte index, int page) {
+        if (pl == null || pl.getSession() == null) {
+            return;
+        }
         List<ConsignItem> items = getItemKyGui2(pl, index, 0, Integer.MAX_VALUE);
         int maxPage = items.isEmpty() ? 1 : ((items.size() + 19) / 20);
         int safePage = Math.max(0, page);
@@ -392,15 +485,31 @@ public class ConsignShopService {
         }
         int from = safePage * 20;
         int to = Math.min(from + 20, items.size());
-        List<ConsignItem> itemsSend = new ArrayList<>();
+        List<ConsignPacketItem> itemsSend = new ArrayList<>();
         for (int i = from; i < to && itemsSend.size() < 127; i++) {
             ConsignItem c = items.get(i);
             if (c != null) {
-                itemsSend.add(c);
+                Item it = ItemService.gI().createNewItem(c.itemId);
+                if (it == null || it.template == null) {
+                    continue;
+                }
+                if (it.itemOptions == null) {
+                    it.itemOptions = new ArrayList<>();
+                } else {
+                    it.itemOptions.clear();
+                }
+                List<ItemOption> clonedOpts = cloneOptions(c.options);
+                if (clonedOpts.isEmpty()) {
+                    it.itemOptions.add(new ItemOption(73, 0));
+                } else {
+                    it.itemOptions.addAll(clonedOpts);
+                }
+                itemsSend.add(new ConsignPacketItem(c, it));
             }
         }
         Message msg = null;
         try {
+            int sessionVersion = pl.getSession().version;
             msg = new Message(-100);
             msg.writer().writeByte(index);
             byte tab = (byte) Math.min(127, maxPage);
@@ -408,30 +517,29 @@ public class ConsignShopService {
             msg.writer().writeByte(Math.min(127, safePage));
             msg.writer().writeByte(itemsSend.size());
             for (int j = 0; j < itemsSend.size(); j++) {
-                ConsignItem itk = itemsSend.get(j);
-                Item it = ItemService.gI().createNewItem(itk.itemId);
-                it.itemOptions.clear();
-                List<ItemOption> clonedOpts = cloneOptions(itk.options);
-                if (clonedOpts.isEmpty()) {
-                    it.itemOptions.add(new ItemOption(73, 0));
-                } else {
-                    it.itemOptions.addAll(clonedOpts);
-                }
+                ConsignPacketItem pair = itemsSend.get(j);
+                ConsignItem itk = pair.listing;
+                Item it = pair.item;
                 msg.writer().writeShort(it.template.id);
                 msg.writer().writeShort(Math.max(0, Math.min(Short.MAX_VALUE, itk.id)));
                 msg.writer().writeInt(itk.goldSell);
                 msg.writer().writeInt(itk.gemSell);
                 msg.writer().writeByte(0); // buy type
-                if (pl.getSession().version >= 222) {
+                if (sessionVersion >= 222) {
                     msg.writer().writeInt(itk.quantity);
                 } else {
                     msg.writer().writeByte(Math.max(0, Math.min(127, itk.quantity)));
                 }
                 msg.writer().writeByte(itk.player_sell == pl.id ? 1 : 0); // isMe
-                int optCount = Math.min(127, it.itemOptions.size());
-                msg.writer().writeByte(optCount);
-                for (int a = 0; a < optCount; a++) {
-                    ItemOption op = it.itemOptions.get(a);
+                List<ItemOption> validOpts = new ArrayList<>();
+                for (ItemOption op : it.itemOptions) {
+                    if (op != null && op.optionTemplate != null && validOpts.size() < 127) {
+                        validOpts.add(op);
+                    }
+                }
+                msg.writer().writeByte(validOpts.size());
+                for (int a = 0; a < validOpts.size(); a++) {
+                    ItemOption op = validOpts.get(a);
                     msg.writer().writeByte(op.optionTemplate.id);
                     msg.writer().writeShort(Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, op.param)));
                 }
@@ -449,6 +557,9 @@ public class ConsignShopService {
     }
 
     public void upItemToTop(Player pl, int id) {
+        if (pl == null || pl.idMark == null) {
+            return;
+        }
         ConsignItem it = getItemBuy(id);
         if (it == null || it.isBuy) {
             Service.gI().sendThongBao(pl, "Vật phẩm không tồn tại hoặc đã được bán");
@@ -466,6 +577,9 @@ public class ConsignShopService {
     }
 
     public void StartupItemToTop(Player pl) {
+        if (pl == null || pl.idMark == null || pl.inventory == null) {
+            return;
+        }
         boolean needSave = false;
         String notify;
         synchronized (ConsignShopManager.gI()) {
@@ -516,7 +630,14 @@ public class ConsignShopService {
                             notify = "Hành trang không đủ chỗ trống!";
                         } else {
                             Item item = ItemService.gI().createNewItem(it.itemId);
+                            if (item == null || item.template == null) {
+                                notify = "Vật phẩm không tồn tại hoặc bị lỗi dữ liệu!";
+                                break;
+                            }
                             item.quantity = it.quantity;
+                            if (item.itemOptions == null) {
+                                item.itemOptions = new ArrayList<>();
+                            }
                             item.itemOptions.addAll(cloneOptions(it.options));
                             boolean removed;
                             synchronized (ConsignShopManager.gI().listItem) {
@@ -546,6 +667,9 @@ public class ConsignShopService {
                             needRefresh = true;
                         } else if (it.goldSell > 0 && InventoryService.gI().getCountEmptyBag(pl) < 1) {
                             notify = "Hành trang không đủ chỗ trống!";
+                        } else if (it.goldSell <= 0 && it.gemSell > 0
+                                && (long) pl.inventory.gem + Math.max(1L, (long) it.gemSell - ((long) it.gemSell * 10L / 100L)) > Integer.MAX_VALUE) {
+                            notify = "Số Ngọc Xanh sau khi nhận vượt quá giới hạn tối đa!";
                         } else {
                             boolean removedSold;
                             synchronized (ConsignShopManager.gI().listItem) {
@@ -568,7 +692,7 @@ public class ConsignShopService {
                                     }
                                 } else if (it.gemSell > 0) {
                                     long netGem = Math.max(1L, (long) it.gemSell - ((long) it.gemSell * 10L / 100L));
-                                    pl.inventory.gem = (int) Math.min((long) pl.inventory.gem + netGem, (long) Integer.MAX_VALUE);
+                                    pl.inventory.gem = (int) ((long) pl.inventory.gem + netGem);
                                     needSendMoney = true;
                                     needSave = true;
                                     needRefresh = true;
@@ -652,6 +776,9 @@ public class ConsignShopService {
     }
 
     public byte getTabKiGui(Item it) {
+        if (it == null || it.template == null) {
+            return 3;
+        }
         if (it.template.type >= 0 && it.template.type <= 2) {
             return 0;
         } else if ((it.template.type >= 3 && it.template.type <= 4)) {
@@ -765,6 +892,9 @@ public class ConsignShopService {
     }
 
     public void openShopKyGui(Player pl) {
+        if (pl == null) {
+            return;
+        }
         Message msg = null;
         try {
             msg = new Message(-44);
@@ -773,25 +903,34 @@ public class ConsignShopService {
             for (byte i = 0; i < 5; i++) {
                 if (i == 4) {
                     List<ConsignItem> rawItems = getItemCanKiGui(pl);
-                    List<ConsignItem> itemsCanKiGui = new ArrayList<>();
+                    List<ConsignPacketItem> itemsCanKiGui = new ArrayList<>();
                     for (ConsignItem c : rawItems) {
                         if (c != null && itemsCanKiGui.size() < 127) {
-                            itemsCanKiGui.add(c);
+                            Item it = ItemService.gI().createNewItem(c.itemId);
+                            if (it == null || it.template == null) {
+                                continue;
+                            }
+                            if (it.itemOptions == null) {
+                                it.itemOptions = new ArrayList<>();
+                            } else {
+                                it.itemOptions.clear();
+                            }
+                            List<ItemOption> clonedOpts = cloneOptions(c.options);
+                            if (clonedOpts.isEmpty()) {
+                                it.itemOptions.add(new ItemOption(73, 0));
+                            } else {
+                                it.itemOptions.addAll(clonedOpts);
+                            }
+                            itemsCanKiGui.add(new ConsignPacketItem(c, it));
                         }
                     }
                     msg.writer().writeUTF(ConsignShopManager.gI().tabName[i]);
                     msg.writer().writeByte(0);
                     msg.writer().writeByte(itemsCanKiGui.size());
                     for (int j = 0; j < itemsCanKiGui.size(); j++) {
-                        ConsignItem itk = itemsCanKiGui.get(j);
-                        Item it = ItemService.gI().createNewItem(itk.itemId);
-                        it.itemOptions.clear();
-                        List<ItemOption> clonedOpts = cloneOptions(itk.options);
-                        if (clonedOpts.isEmpty()) {
-                            it.itemOptions.add(new ItemOption(73, 0));
-                        } else {
-                            it.itemOptions.addAll(clonedOpts);
-                        }
+                        ConsignPacketItem pair = itemsCanKiGui.get(j);
+                        ConsignItem itk = pair.listing;
+                        Item it = pair.item;
                         msg.writer().writeShort(it.template.id);
                         msg.writer().writeShort(Math.max(0, Math.min(Short.MAX_VALUE, itk.id)));
                         msg.writer().writeInt(itk.goldSell);
@@ -805,10 +944,15 @@ public class ConsignShopService {
                         }
                         msg.writer().writeInt(itk.quantity);
                         msg.writer().writeByte(1); // isMe
-                        int optCount = Math.min(127, it.itemOptions.size());
-                        msg.writer().writeByte(optCount);
-                        for (int a = 0; a < optCount; a++) {
-                            ItemOption op = it.itemOptions.get(a);
+                        List<ItemOption> validOpts = new ArrayList<>();
+                        for (ItemOption op : it.itemOptions) {
+                            if (op != null && op.optionTemplate != null && validOpts.size() < 127) {
+                                validOpts.add(op);
+                            }
+                        }
+                        msg.writer().writeByte(validOpts.size());
+                        for (int a = 0; a < validOpts.size(); a++) {
+                            ItemOption op = validOpts.get(a);
                             msg.writer().writeByte(op.optionTemplate.id);
                             msg.writer().writeShort(Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, op.param)));
                         }
@@ -818,11 +962,26 @@ public class ConsignShopService {
                 } else {
                     List<ConsignItem> items = getItemKyGui2(pl, i, 0, Integer.MAX_VALUE);
                     int sendCount = Math.min(20, items.size());
-                    List<ConsignItem> itemsSend = new ArrayList<>();
+                    List<ConsignPacketItem> itemsSend = new ArrayList<>();
                     for (int k = 0; k < sendCount && itemsSend.size() < 127; k++) {
                         ConsignItem c = items.get(k);
                         if (c != null) {
-                            itemsSend.add(c);
+                            Item it = ItemService.gI().createNewItem(c.itemId);
+                            if (it == null || it.template == null) {
+                                continue;
+                            }
+                            if (it.itemOptions == null) {
+                                it.itemOptions = new ArrayList<>();
+                            } else {
+                                it.itemOptions.clear();
+                            }
+                            List<ItemOption> clonedOpts = cloneOptions(c.options);
+                            if (clonedOpts.isEmpty()) {
+                                it.itemOptions.add(new ItemOption(73, 0));
+                            } else {
+                                it.itemOptions.addAll(clonedOpts);
+                            }
+                            itemsSend.add(new ConsignPacketItem(c, it));
                         }
                     }
                     msg.writer().writeUTF(ConsignShopManager.gI().tabName[i]);
@@ -830,15 +989,9 @@ public class ConsignShopService {
                     msg.writer().writeByte(tab); // max page
                     msg.writer().writeByte(itemsSend.size());
                     for (int j = 0; j < itemsSend.size(); j++) {
-                        ConsignItem itk = itemsSend.get(j);
-                        Item it = ItemService.gI().createNewItem(itk.itemId);
-                        it.itemOptions.clear();
-                        List<ItemOption> clonedOpts = cloneOptions(itk.options);
-                        if (clonedOpts.isEmpty()) {
-                            it.itemOptions.add(new ItemOption(73, 0));
-                        } else {
-                            it.itemOptions.addAll(clonedOpts);
-                        }
+                        ConsignPacketItem pair = itemsSend.get(j);
+                        ConsignItem itk = pair.listing;
+                        Item it = pair.item;
                         msg.writer().writeShort(it.template.id);
                         msg.writer().writeShort(Math.max(0, Math.min(Short.MAX_VALUE, itk.id)));
                         msg.writer().writeInt(itk.goldSell);
@@ -846,10 +999,15 @@ public class ConsignShopService {
                         msg.writer().writeByte(0); // buy type
                         msg.writer().writeInt(itk.quantity);
                         msg.writer().writeByte(itk.player_sell == pl.id ? 1 : 0); // isMe     
-                        int optCount = Math.min(127, it.itemOptions.size());
-                        msg.writer().writeByte(optCount);
-                        for (int a = 0; a < optCount; a++) {
-                            ItemOption op = it.itemOptions.get(a);
+                        List<ItemOption> validOpts = new ArrayList<>();
+                        for (ItemOption op : it.itemOptions) {
+                            if (op != null && op.optionTemplate != null && validOpts.size() < 127) {
+                                validOpts.add(op);
+                            }
+                        }
+                        msg.writer().writeByte(validOpts.size());
+                        for (int a = 0; a < validOpts.size(); a++) {
+                            ItemOption op = validOpts.get(a);
                             msg.writer().writeByte(op.optionTemplate.id);
                             msg.writer().writeShort(Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, op.param)));
                         }

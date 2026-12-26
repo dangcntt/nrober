@@ -87,27 +87,31 @@ public class NguyetThan extends Boss {
                 return 1;
             }
             damage = Math.max(0L, damage);
-            if (!piercing && effectSkill.isShielding) {
-                if (damage > nPoint.hpMax) {
-                    EffectSkillService.gI().breakShield(this);
-                }
-                damage = damage / 1;
-            }
             long cap = -1L;
-            if (!piercing) {
-                cap = 1_000_000L;
-                if (damage > 1_000_000L) {
-                    damage = Util.nextInt(900_000, 1_000_000);
-                }
-            }
+            boolean noKiemGo = false;
             if (plAtt != null && plAtt.isPl()) {
                 Item kiemGo = InventoryService.gI().findItemBag(plAtt, 1304);
                 if (kiemGo == null || kiemGo.quantity <= 0) {
+                    noKiemGo = true;
                     damage = 1;
                     cap = 1L;
                     if (Util.canDoWithTime(lastTimeNotifyKiemGo, 3000)) {
                         Service.gI().sendThongBao(plAtt, "Cần có Kiếm Gỗ để gây sát thương lên Nguyệt Thần!");
                         lastTimeNotifyKiemGo = System.currentTimeMillis();
+                    }
+                }
+            }
+            if (!noKiemGo) {
+                if (!piercing && effectSkill.isShielding) {
+                    if (damage > nPoint.hpMax) {
+                        EffectSkillService.gI().breakShield(this);
+                    }
+                    damage = damage / 1;
+                }
+                if (!piercing) {
+                    cap = 1_000_000L;
+                    if (damage > 1_000_000L) {
+                        damage = Util.nextInt(900_000, 1_000_000);
                     }
                 }
             }

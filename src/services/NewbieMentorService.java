@@ -114,9 +114,10 @@ public final class NewbieMentorService {
     // Cache extra milestone counts per account (e.g. BOSS_1, SIDE_TASK count)
     private final ConcurrentHashMap<Integer, ExtraFlags> extraFlagsCache = new ConcurrentHashMap<>();
     // In-memory active mentor relation caches (zero DB query in combat hot paths)
-    // All mutations across the 4 maps below MUST hold CACHE_LOCK and bump cacheEpoch.
+    // All mutations across the 4 maps below MUST hold CACHE_LOCK and bump affected player epochs.
     private static final Object CACHE_LOCK = new Object();
-    private static final AtomicLong cacheEpoch = new AtomicLong(0L);
+    private long epochSeq = 0L;
+    private final Map<Long, Long> playerCacheEpochs = new HashMap<>();
     // activeRelByApprentice maps apprenticePid -> relationId (0L = cached none)
     private final ConcurrentHashMap<Long, Long> activeRelByApprentice = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Long, Long> activeMentorByApprentice = new ConcurrentHashMap<>();
@@ -126,6 +127,7 @@ public final class NewbieMentorService {
 
     // Per-player #1982 / status cooldowns & global flush throttle
     private static final long MENTOR_STATUS_COOLDOWN_MS = 5_000L;
+    private static final long MENTOR_TOKEN_COOLDOWN_EXPIRE_MS = 60_000L;
     private static final long MENTOR_FLUSH_MIN_GAP_MS = 5_000L;
     private final ConcurrentHashMap<Long, Long> mentorStatusCooldownByPlayer = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Long, String> mentorStatusCacheByPlayer = new ConcurrentHashMap<>();
@@ -312,6 +314,43 @@ public final class NewbieMentorService {
         INSTANCE.evictPlayerOnLogout(playerId);
     }
 
+    private void invalidateStatusCache(long... pids) {
+        if (pids == null) {
+            return;
+        }
+        for (long rawPid : pids) {
+            long pid = safePlayerId(rawPid);
+            if (pid > 0L) {
+                mentorStatusCacheByPlayer.remove(pid);
+                mentorStatusCooldownByPlayer.remove(pid);
+            }
+        }
+    }
+
+    private long getPlayerEpochLocked(long pid) {
+        if (pid <= 0L) {
+            return 0L;
+        }
+        Long e = playerCacheEpochs.get(pid);
+        return e == null ? 0L : e;
+    }
+
+    private long getPlayerEpoch(long pid) {
+        if (pid <= 0L) {
+            return 0L;
+        }
+        synchronized (CACHE_LOCK) {
+            return getPlayerEpochLocked(pid);
+        }
+    }
+
+    private void bumpPlayerEpochLocked(long pid) {
+        if (pid <= 0L) {
+            return;
+        }
+        playerCacheEpochs.put(pid, ++epochSeq);
+    }
+
     private void evictPlayerOnLogout(long playerId) {
         long pid = safePlayerId(playerId);
         if (pid <= 0L) {
@@ -319,25 +358,17 @@ public final class NewbieMentorService {
         }
         mentorStatusCooldownByPlayer.remove(pid);
         mentorStatusCacheByPlayer.remove(pid);
-        mentorTokenCooldownByPlayer.remove(pid);
         synchronized (CACHE_LOCK) {
-            boolean changed = false;
             Long removedAppRel = activeRelByApprentice.remove(pid);
-            if (removedAppRel != null) {
-                changed = true;
-                if (removedAppRel > 0L) {
-                    long[] pair = relationEndpointsById.get(removedAppRel);
-                    if (pair != null && !activeRelByMentor.containsKey(pair[0])) {
-                        relationEndpointsById.remove(removedAppRel);
-                    }
+            if (removedAppRel != null && removedAppRel > 0L) {
+                long[] pair = relationEndpointsById.get(removedAppRel);
+                if (pair != null && !activeRelByMentor.containsKey(pair[0])) {
+                    relationEndpointsById.remove(removedAppRel);
                 }
             }
-            if (activeMentorByApprentice.remove(pid) != null) {
-                changed = true;
-            }
+            activeMentorByApprentice.remove(pid);
             ConcurrentHashMap<Long, Long> mentorApps = activeRelByMentor.remove(pid);
             if (mentorApps != null) {
-                changed = true;
                 for (Long relId : mentorApps.values()) {
                     if (relId != null && relId > 0L) {
                         long[] pair = relationEndpointsById.get(relId);
@@ -347,9 +378,8 @@ public final class NewbieMentorService {
                     }
                 }
             }
-            if (changed) {
-                cacheEpoch.incrementAndGet();
-            }
+            // Always bump pid's epoch so any in-flight DB load for pid aborts cleanly.
+            bumpPlayerEpochLocked(pid);
         }
     }
 
@@ -360,7 +390,6 @@ public final class NewbieMentorService {
         candidates.addAll(activeRelByMentor.keySet());
         candidates.addAll(mentorStatusCooldownByPlayer.keySet());
         candidates.addAll(mentorStatusCacheByPlayer.keySet());
-        candidates.addAll(mentorTokenCooldownByPlayer.keySet());
         Client client = Client.gI();
         for (Long pid : candidates) {
             if (pid == null || pid <= 0L) {
@@ -370,8 +399,13 @@ public final class NewbieMentorService {
                 evictPlayerOnLogout(pid);
             }
         }
+        long now = System.currentTimeMillis();
+        mentorTokenCooldownByPlayer.entrySet().removeIf(e -> {
+            Long ts = e.getValue();
+            return ts == null || now - ts >= MENTOR_TOKEN_COOLDOWN_EXPIRE_MS;
+        });
         synchronized (CACHE_LOCK) {
-            boolean removed = relationEndpointsById.entrySet().removeIf(entry -> {
+            relationEndpointsById.entrySet().removeIf(entry -> {
                 long[] pair = entry.getValue();
                 if (pair == null || pair.length < 2) {
                     return true;
@@ -379,9 +413,16 @@ public final class NewbieMentorService {
                 return !activeRelByMentor.containsKey(pair[0])
                         && !activeRelByApprentice.containsKey(pair[1]);
             });
-            if (removed) {
-                cacheEpoch.incrementAndGet();
-            }
+            playerCacheEpochs.entrySet().removeIf(entry -> {
+                Long pid = entry.getKey();
+                if (pid == null || pid <= 0L) {
+                    return true;
+                }
+                return client.getPlayer(pid) == null
+                        && !activeRelByApprentice.containsKey(pid)
+                        && !activeMentorByApprentice.containsKey(pid)
+                        && !activeRelByMentor.containsKey(pid);
+            });
         }
     }
 
@@ -924,7 +965,7 @@ public final class NewbieMentorService {
         if (relIds.isEmpty()) {
             return new ClaimResult(false, "Bạn chưa có quan hệ Sư Đồ nào đang hoạt động.");
         }
-        flushMentorWeeklyBuffer(false);
+        flushMentorWeeklyBuffer(true);
         int claimed = 0;
         String lastMsg = "Chưa có nhiệm vụ tuần Sư Đồ nào đủ điều kiện nhận.";
         for (Long relId : relIds) {
@@ -1006,6 +1047,7 @@ public final class NewbieMentorService {
             }
             con.commit();
             cacheActiveRelation(relationId, mentorPid, apprenticePid);
+            invalidateStatusCache(mentorPid, apprenticePid);
             return new ClaimResult(true, "Bái sư thành công! Cùng nhau hoàn thành nhiệm vụ tuần nhé.");
         } catch (Exception e) {
             safeRollback(con);
@@ -1032,7 +1074,13 @@ public final class NewbieMentorService {
             ps.setInt(4, actorPid);
             int updated = ps.executeUpdate();
             if (updated == 1) {
+                long[] pair = relationEndpointsById.get(relationId);
                 uncacheRelationById(relationId);
+                if (pair != null && pair.length >= 2) {
+                    invalidateStatusCache(actorPid, pair[0], pair[1]);
+                } else {
+                    invalidateStatusCache(actorPid);
+                }
                 return new ClaimResult(true, "Đã kết thúc quan hệ Sư Đồ (cooldown 24 giờ trước khi bái sư mới).");
             }
             return new ClaimResult(false, "Không tìm thấy quan hệ Sư Đồ đang hoạt động.");
@@ -1212,7 +1260,7 @@ public final class NewbieMentorService {
         if (!isValidRealPlayer(player) || relationId <= 0L || questNo < 1 || questNo > 4) {
             return new ClaimResult(false, "Tham số nhiệm vụ tuần không hợp lệ.");
         }
-        flushMentorWeeklyBuffer(false);
+        flushMentorWeeklyBuffer(true);
         return claimWeeklyQuestInternal(player, relationId, questNo);
     }
 
@@ -1233,6 +1281,8 @@ public final class NewbieMentorService {
         boolean committed = false;
         boolean isMentor = false;
         int accId = player.session.userId;
+        int mPid = -1;
+        int aPid = -1;
         try {
             con = DBConnecter.getConnectionServer();
             con.setAutoCommit(false);
@@ -1240,8 +1290,6 @@ public final class NewbieMentorService {
             final String relSql = "SELECT mentor_account_id, mentor_player_id, apprentice_account_id, "
                     + "apprentice_player_id, status, mentor_ip_hash, apprentice_ip_hash "
                     + "FROM mentor_relations WHERE id = ? FOR UPDATE";
-            int mPid;
-            int aPid;
             String status;
             String mIp;
             String aIp;
@@ -1274,6 +1322,7 @@ public final class NewbieMentorService {
                 suspendRelation(con, relationId, "RUNTIME_IP_MATCH");
                 con.commit();
                 uncacheRelationById(relationId, mPid, aPid);
+                invalidateStatusCache(mPid, aPid);
                 SecurityAuditDAO.logEvent(accId, player.id, player.session.ipAddress,
                         "MENTOR_ABUSE", "HIGH", null,
                         "{\"reason\":\"RUNTIME_IP_MATCH\",\"relation_id\":" + relationId + "}");
@@ -1360,6 +1409,7 @@ public final class NewbieMentorService {
         }
 
         if (committed) {
+            invalidateStatusCache(mPid, aPid);
             enqueueWeeklyQuestReward(accId, pid, relationId, weekKey, questNo, isMentor);
             return new ClaimResult(true, "Đã gửi quà Nhiệm vụ tuần Sư Đồ #" + questNo + " vào Hộp Thư Thưởng!");
         }
@@ -1423,6 +1473,7 @@ public final class NewbieMentorService {
                 suspendRelation(con, relationId, "GRAD_IP_MATCH");
                 con.commit();
                 uncacheRelationById(relationId, mPid, aPid);
+                invalidateStatusCache(mPid, aPid);
                 SecurityAuditDAO.logEvent(aAccId, apprentice.id, apprentice.session.ipAddress,
                         "MENTOR_ABUSE", "HIGH", null,
                         "{\"reason\":\"GRAD_IP_MATCH\",\"relation_id\":" + relationId + "}");
@@ -1455,6 +1506,7 @@ public final class NewbieMentorService {
             }
             con.commit();
             uncacheRelationById(relationId, mPid, aPid);
+            invalidateStatusCache(mPid, aPid);
         } catch (Exception e) {
             safeRollback(con);
             Logger.error("[NewbieMentorService] graduateApprentice error: " + e.getMessage() + "\n");
@@ -1518,17 +1570,25 @@ public final class NewbieMentorService {
         int pid = safePlayerId(player.id);
         long pidKey = pid;
         long now = System.currentTimeMillis();
-        Long lastAt = mentorStatusCooldownByPlayer.get(pidKey);
-        if (lastAt != null && now - lastAt < MENTOR_STATUS_COOLDOWN_MS) {
-            String cached = mentorStatusCacheByPlayer.get(pidKey);
-            if (cached != null) {
-                return cached;
+        while (true) {
+            Long lastAt = mentorStatusCooldownByPlayer.get(pidKey);
+            if (lastAt != null && now - lastAt < MENTOR_STATUS_COOLDOWN_MS) {
+                String cached = mentorStatusCacheByPlayer.get(pidKey);
+                if (cached != null) {
+                    return cached;
+                }
+                return "Vui lòng chờ vài giây trước khi xem lại thông tin Sư Đồ.";
             }
-            return "Vui lòng chờ vài giây trước khi xem lại thông tin Sư Đồ.";
+            if (lastAt == null) {
+                if (mentorStatusCooldownByPlayer.putIfAbsent(pidKey, now) == null) {
+                    break;
+                }
+            } else if (mentorStatusCooldownByPlayer.replace(pidKey, lastAt, now)) {
+                break;
+            }
         }
-        mentorStatusCooldownByPlayer.put(pidKey, now);
 
-        loadActiveMentorRelationsForPlayer(pid);
+        boolean loaded = loadActiveMentorRelationsForPlayer(pid);
         flushMentorWeeklyBuffer(false);
 
         long power = player.nPoint != null ? player.nPoint.power : 0L;
@@ -1584,7 +1644,9 @@ public final class NewbieMentorService {
         sb.append("\nHD: Cùng khu (<=500px) nhận +").append(APPRENTICE_EXP_BONUS_PCT)
                 .append("% EXP & tính Q1-Q2 tuần. Đạt 15B SM + >=48h + >=2 Q tuần để Xuất Sư.");
         String result = sb.toString();
-        mentorStatusCacheByPlayer.put(pidKey, result);
+        if (loaded && Client.gI().getPlayer(pidKey) != null) {
+            mentorStatusCacheByPlayer.put(pidKey, result);
+        }
         return result;
     }
 
@@ -2012,7 +2074,8 @@ public final class NewbieMentorService {
             activeRelByApprentice.put(apprenticePid, relationId);
             activeMentorByApprentice.put(apprenticePid, mentorPid);
             activeRelByMentor.computeIfAbsent(mentorPid, k -> new ConcurrentHashMap<>()).put(apprenticePid, relationId);
-            cacheEpoch.incrementAndGet();
+            bumpPlayerEpochLocked(mentorPid);
+            bumpPlayerEpochLocked(apprenticePid);
         }
     }
 
@@ -2025,9 +2088,16 @@ public final class NewbieMentorService {
             return;
         }
         synchronized (CACHE_LOCK) {
+            Set<Long> affectedPids = new HashSet<>();
             long[] pair = relationEndpointsById.remove(relationId);
             long mPid = mentorPid > 0L ? mentorPid : (pair != null ? pair[0] : 0L);
             long aPid = apprenticePid > 0L ? apprenticePid : (pair != null ? pair[1] : 0L);
+            if (mPid > 0L) {
+                affectedPids.add(mPid);
+            }
+            if (aPid > 0L) {
+                affectedPids.add(aPid);
+            }
             if (aPid > 0L) {
                 Long curRel = activeRelByApprentice.get(aPid);
                 if (curRel != null && curRel.longValue() == relationId) {
@@ -2039,6 +2109,7 @@ public final class NewbieMentorService {
                     if (Long.valueOf(relationId).equals(v)) {
                         activeRelByApprentice.put(k, 0L);
                         activeMentorByApprentice.remove(k);
+                        affectedPids.add(k);
                     }
                 });
             }
@@ -2057,20 +2128,25 @@ public final class NewbieMentorService {
             } else {
                 activeRelByMentor.entrySet().removeIf(entry -> {
                     ConcurrentHashMap<Long, Long> apps = entry.getValue();
-                    apps.entrySet().removeIf(e -> Long.valueOf(relationId).equals(e.getValue()));
+                    boolean removed = apps.entrySet().removeIf(e -> Long.valueOf(relationId).equals(e.getValue()));
+                    if (removed) {
+                        affectedPids.add(entry.getKey());
+                    }
                     return apps.isEmpty();
                 });
             }
-            cacheEpoch.incrementAndGet();
+            for (Long pid : affectedPids) {
+                bumpPlayerEpochLocked(pid);
+            }
         }
     }
 
-    private void loadActiveMentorRelationsForPlayer(long playerId) {
+    private boolean loadActiveMentorRelationsForPlayer(long playerId) {
         long pid = safePlayerId(playerId);
         if (pid <= 0L) {
-            return;
+            return false;
         }
-        long epoch = cacheEpoch.get();
+        long epoch = getPlayerEpoch(pid);
         final String sql = "SELECT id, mentor_player_id, apprentice_player_id FROM mentor_relations "
                 + "WHERE status = 'ACTIVE' AND (mentor_player_id = ? OR apprentice_player_id = ?)";
         long foundAppRel = 0L;
@@ -2099,9 +2175,12 @@ public final class NewbieMentorService {
                     }
                 }
             }
+            if (Client.gI().getPlayer(pid) == null) {
+                return false;
+            }
             synchronized (CACHE_LOCK) {
-                if (cacheEpoch.get() != epoch) {
-                    return;
+                if (getPlayerEpochLocked(pid) != epoch || Client.gI().getPlayer(pid) == null) {
+                    return false;
                 }
                 for (long[] ep : loadedEndpoints) {
                     relationEndpointsById.put(ep[0], new long[]{ep[1], ep[2]});
@@ -2120,10 +2199,12 @@ public final class NewbieMentorService {
                     existing.entrySet().removeIf(e -> !mentorApps.containsKey(e.getKey()));
                     existing.putAll(mentorApps);
                 }
-                cacheEpoch.incrementAndGet();
+                bumpPlayerEpochLocked(pid);
             }
+            return true;
         } catch (Exception e) {
             Logger.warning("[NewbieMentorService] loadActiveMentorRelationsForPlayer error: " + e.getMessage() + "\n");
+            return false;
         }
     }
 
@@ -2163,7 +2244,12 @@ public final class NewbieMentorService {
         if (cached != null) {
             return cached;
         }
-        long epoch = cacheEpoch.get();
+        long mEpoch;
+        long aEpoch;
+        synchronized (CACHE_LOCK) {
+            mEpoch = getPlayerEpochLocked(mPid);
+            aEpoch = getPlayerEpochLocked(aPid);
+        }
         final String sql = "SELECT id FROM mentor_relations "
                 + "WHERE mentor_player_id = ? AND apprentice_player_id = ? AND status = 'ACTIVE' LIMIT 1";
         try (Connection con = DBConnecter.getConnectionServer();
@@ -2174,7 +2260,7 @@ public final class NewbieMentorService {
                 if (rs.next()) {
                     long relId = rs.getLong("id");
                     synchronized (CACHE_LOCK) {
-                        if (cacheEpoch.get() == epoch) {
+                        if (getPlayerEpochLocked(mPid) == mEpoch && getPlayerEpochLocked(aPid) == aEpoch) {
                             cacheActiveRelation(relId, mPid, aPid);
                         }
                     }
@@ -2189,7 +2275,7 @@ public final class NewbieMentorService {
 
     private Long findActiveRelationIdByApprentice(long apprenticeId) {
         long aPid = safePlayerId(apprenticeId);
-        long epoch = cacheEpoch.get();
+        long aEpoch = getPlayerEpoch(aPid);
         final String sql = "SELECT id, mentor_player_id FROM mentor_relations "
                 + "WHERE apprentice_player_id = ? AND status = 'ACTIVE' LIMIT 1";
         try (Connection con = DBConnecter.getConnectionServer();
@@ -2200,17 +2286,17 @@ public final class NewbieMentorService {
                     long relId = rs.getLong("id");
                     long mPid = rs.getInt("mentor_player_id");
                     synchronized (CACHE_LOCK) {
-                        if (cacheEpoch.get() == epoch) {
+                        if (getPlayerEpochLocked(aPid) == aEpoch) {
                             cacheActiveRelation(relId, mPid, aPid);
                         }
                     }
                     return relId;
                 }
                 synchronized (CACHE_LOCK) {
-                    if (cacheEpoch.get() == epoch) {
+                    if (getPlayerEpochLocked(aPid) == aEpoch) {
                         activeRelByApprentice.put(aPid, 0L);
                         activeMentorByApprentice.remove(aPid);
-                        cacheEpoch.incrementAndGet();
+                        bumpPlayerEpochLocked(aPid);
                     }
                 }
                 return null;

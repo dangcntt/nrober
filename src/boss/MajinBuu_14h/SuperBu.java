@@ -85,7 +85,7 @@ public class SuperBu extends Boss {
     public int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
         Boss targetMabu;
         synchronized (this) {
-            if (this.isDie()) {
+            if (this.isDie() || this.bossStatus == BossStatus.DIE) {
                 return 0;
             }
             if (this.zone == null) {
@@ -97,7 +97,7 @@ public class SuperBu extends Boss {
             targetMabu.injured(plAtt, damage, piercing, isMobAttack);
         }
         synchronized (this) {
-            if (this.isDie()) {
+            if (this.isDie() || this.bossStatus == BossStatus.DIE) {
                 return 0;
             }
             if (rollDodgeWithThd(plAtt, piercing, 10, 100)) {

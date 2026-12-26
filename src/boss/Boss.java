@@ -71,7 +71,7 @@ public class Boss extends Player implements IBoss {
     public int currentLevel = -1;
     public final BossData[] data;
 
-    public BossStatus bossStatus;
+    public volatile BossStatus bossStatus;
 
     protected Zone lastZone;
 

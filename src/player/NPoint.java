@@ -1854,10 +1854,20 @@ public class NPoint {
     }
 
     public int subDameInjureWithDeff(long dame) {
-        long def = this.def;
-        dame -= def;
         if (dame < 0) {
-            dame = 1;
+            return 1;
+        }
+        long def = this.def;
+        if (def > 0) {
+            if (dame < def) {
+                return 1;
+            }
+            dame -= def;
+        } else if (def < 0) {
+            if (dame > Long.MAX_VALUE + def) {
+                return Integer.MAX_VALUE;
+            }
+            dame -= def;
         }
         if (dame > Integer.MAX_VALUE) {
             dame = Integer.MAX_VALUE;

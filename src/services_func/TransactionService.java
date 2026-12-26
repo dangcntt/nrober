@@ -60,7 +60,7 @@ public class TransactionService implements Runnable {
                 Service.gI().sendThongBao(pl, "Chức năng bảo vệ đã được bật. Bạn vui lòng kiểm tra lại");
                 return;
             }
-            if (action == SEND_INVITE_TRADE) {
+            if (action == SEND_INVITE_TRADE && pl.idMark != null) {
                 pl.idMark.setTransactionWP(false);
                 pl.idMark.setTransactionWVP(false);
             }
@@ -72,7 +72,7 @@ public class TransactionService implements Runnable {
                                 "Truy Cập: " + ServerManager.DOMAIN + "\n Để Mở Thành Viên");
                         return;
                     }
-                    if (pl.zone == null) {
+                    if (pl.zone == null || pl.idMark == null) {
                         return;
                     }
                     playerId = msg.reader().readInt();
@@ -82,7 +82,15 @@ public class TransactionService implements Runnable {
                     }
                     plMap = pl.zone.getPlayerInMap(playerId);
                     if (plMap != null && plMap.isPl() && plMap.id != pl.id && plMap != pl) {
-                        if (plMap.tradeWVP) {
+                        if (plMap.tradeWVP || plMap.idMark == null) {
+                            return;
+                        }
+                        if (plMap.baovetaikhoan) {
+                            Service.gI().sendThongBao(pl, "Đối phương đang bật chức năng bảo vệ tài khoản");
+                            return;
+                        }
+                        if (!plMap.isBot && (plMap.getSession() == null || !plMap.getSession().actived)) {
+                            Service.gI().sendThongBao(pl, "Đối phương chưa kích hoạt tài khoản");
                             return;
                         }
                         trade = PLAYER_TRADE.get(pl);
@@ -93,19 +101,7 @@ public class TransactionService implements Runnable {
                             if (action == SEND_INVITE_TRADE) {
                                 if (Util.canDoWithTime(pl.idMark.getLastTimeTrade(), TIME_DELAY_TRADE)
                                         && Util.canDoWithTime(plMap.idMark.getLastTimeTrade(), TIME_DELAY_TRADE)) {
-                                    boolean checkLogout1 = false;
-                                    boolean checkLogout2 = false;
-                                    try (Connection con = LocalManager.getConnection()) {
-                                        checkLogout1 = PlayerDAO.checkLogout(con, pl);
-                                        checkLogout2 = PlayerDAO.checkLogout(con, plMap);
-                                    } catch (Exception e) {
-                                    }
-                                    if (checkLogout1) {
-                                        Client.gI().kickSession(pl.getSession());
-                                        break;
-                                    }
-                                    if (checkLogout2) {
-                                        Client.gI().kickSession(plMap.getSession());
+                                    if (kickIfLoggedOut(pl, plMap)) {
                                         break;
                                     }
                                     pl.idMark.setLastTimeTrade(System.currentTimeMillis());
@@ -117,6 +113,9 @@ public class TransactionService implements Runnable {
                                 }
                             } else {
                                 if (plMap.idMark.getPlayerTradeId() == pl.id) {
+                                    if (kickIfLoggedOut(pl, plMap)) {
+                                        break;
+                                    }
                                     trade = new Trade(pl, plMap);
                                     trade.openTabTrade();
                                 }
@@ -192,6 +191,27 @@ public class TransactionService implements Runnable {
         } catch (Exception e) {
             Logger.logException(this.getClass(), e);
         }
+    }
+
+    private boolean kickIfLoggedOut(Player pl, Player plMap) {
+        boolean checkLogout1 = false;
+        boolean checkLogout2 = false;
+        try (Connection con = LocalManager.getConnection()) {
+            checkLogout1 = PlayerDAO.checkLogout(con, pl);
+            if (!plMap.isBot) {
+                checkLogout2 = PlayerDAO.checkLogout(con, plMap);
+            }
+        } catch (Exception e) {
+        }
+        if (checkLogout1 && pl.getSession() != null) {
+            Client.gI().kickSession(pl.getSession());
+            return true;
+        }
+        if (checkLogout2 && plMap.getSession() != null) {
+            Client.gI().kickSession(plMap.getSession());
+            return true;
+        }
+        return checkLogout1 || checkLogout2;
     }
 
     /**

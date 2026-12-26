@@ -155,6 +155,9 @@ public final class RunCoreSelfTests {
         runSuite("26. Stage 2 Dungeons, DragonBalls, Arena, #1904 SQL & Forum Security", RunCoreSelfTests::testStage2DungeonsDragonBallsArenaSqlAndForum);
         runSuite("27. Stage 4 QoL, Review-S2-All Fixes & Web Tools Integrity", RunCoreSelfTests::testStage4QolReviewS2AndWebTools);
         runSuite("28. Stage 5 BossID, Clamps, DeathBeam & Mentor Wiring", RunCoreSelfTests::testStage5BossIdClampsDeathBeamAndMentorWiring);
+        runSuite("29. Stage 8 Boss, NPoint & Mentor Hardening", RunCoreSelfTests::testStage8BossNPointAndMentorHardening);
+        runSuite("30. Stage 7-8 Guides, 6-Tab cong-cu.php & Cross-Link Parity", RunCoreSelfTests::testStage7And8GuidesCongCuAndCrossLinks);
+        runSuite("31. Stage 9 Economy Security, S8 Review & Web Polish Hardening", RunCoreSelfTests::testStage9EconomySecurityS8ReviewAndWebPolish);
 
         System.out.println("======================================================");
         System.out.printf("RESULT: PASS=%d FAIL=%d%n", passed, failed);
@@ -6445,17 +6448,24 @@ public final class RunCoreSelfTests {
 
         // --- 5. Web & Illustrated Guides Integrity ---
         String forumPhp = Files.readString(Path.of("web/includes/forum_service.php"), StandardCharsets.UTF_8);
+        String forumEmphBody = extractJavaBlock(forumPhp, "function forum_format_emphasis(string $text): string");
+        assertTrue(forumEmphBody != null, "forum_service.php defines forum_format_emphasis");
+        assertTrue(forumEmphBody != null && forumEmphBody.contains("/\\*\\*([^*\\n]+)\\*\\*/")
+                && forumEmphBody.contains("/(?<!\\*)\\*([^*\\n]+)\\*(?!\\*)/"),
+                "forum_format_emphasis applies bold and italic regexes");
         String forumInlineBody = extractJavaBlock(forumPhp, "function forum_format_inline(string $escaped): string");
         assertTrue(forumInlineBody != null, "forum_service.php defines forum_format_inline");
-        int fxcodeIdx = forumInlineBody.indexOf("$prefix = \"\\x00FXCODE_\";");
-        int boldRegexIdx = forumInlineBody.indexOf("/\\*\\*([^*\\n]+)\\*\\*/");
-        int italicRegexIdx = forumInlineBody.indexOf("/(?<!\\*)\\*([^*\\n]+)\\*(?!\\*)/");
-        int strtrIdx = forumInlineBody.indexOf("strtr($escaped, $codeSpans);");
+        int fxcodeIdx = forumInlineBody.indexOf("$codePrefix = \"\\x00FXCODE_\";");
+        int fxlinkIdx = forumInlineBody.indexOf("$linkPrefix = \"\\x00FXLINK_\";");
+        int emphCallIdx = forumInlineBody.indexOf("forum_format_emphasis($escaped)");
+        int linkStrtrIdx = forumInlineBody.indexOf("strtr($escaped, $linkSpans);");
+        int codeStrtrIdx = forumInlineBody.indexOf("strtr($escaped, $codeSpans);");
         assertTrue(fxcodeIdx > 0, "forum_format_inline defines FXCODE_ placeholder prefix");
-        assertTrue(boldRegexIdx > fxcodeIdx && italicRegexIdx > fxcodeIdx,
-                "forum_format_inline stashes FXCODE_ placeholders BEFORE bold/italic regex");
-        assertTrue(strtrIdx > boldRegexIdx && strtrIdx > italicRegexIdx,
-                "forum_format_inline restores FXCODE_ code spans AFTER bold/italic regex");
+        assertTrue(fxlinkIdx > fxcodeIdx, "forum_format_inline defines FXLINK_ placeholder prefix AFTER FXCODE_ stash");
+        assertTrue(emphCallIdx > fxlinkIdx,
+                "forum_format_inline stashes FXCODE_ and FXLINK_ placeholders BEFORE bold/italic emphasis");
+        assertTrue(linkStrtrIdx > emphCallIdx && codeStrtrIdx > linkStrtrIdx,
+                "forum_format_inline restores FXLINK_ then FXCODE_ spans AFTER bold/italic emphasis");
 
         String gioiThieu = Files.readString(Path.of("web/gioi-thieu.php"), StandardCharsets.UTF_8);
         assertTrue(gioiThieu.contains("Thiên Sứ") && gioiThieu.contains("0–15%"),
@@ -6696,5 +6706,845 @@ public final class RunCoreSelfTests {
         assertEq(36, services.NewbieMentorService.BADGE_AN_SU_VU_TRU, "BADGE_AN_SU_VU_TRU == 36");
         assertEq(500, services.NewbieMentorService.SAME_MAP_MAX_DISTANCE_PX, "SAME_MAP_MAX_DISTANCE_PX == 500");
         assertEq(457, services.NewbieMentorService.ITEM_THOI_VANG, "ITEM_THOI_VANG == 457");
+    }
+
+    // =========================================================================
+    // Suite 29: Stage 8 Boss, NPoint & Mentor Hardening
+    // =========================================================================
+    private static void testStage8BossNPointAndMentorHardening() throws Exception {
+        // --- 1. Runtime: NPoint.subHP(long) never heals & clamps cleanly ---
+        NPoint np = new NPoint(null);
+        for (long nonPos : new long[]{0L, -1L, -1000L, Long.MIN_VALUE}) {
+            np.hp = 100;
+            np.subHP(nonPos);
+            assertEq(100, np.hp, "NPoint.subHP(" + nonPos + ") on hp=100 leaves hp unchanged");
+
+            np.hp = 0;
+            np.subHP(nonPos);
+            assertEq(0, np.hp, "NPoint.subHP(" + nonPos + ") on hp=0 stays 0");
+
+            np.hp = Integer.MAX_VALUE;
+            np.subHP(nonPos);
+            assertEq(Integer.MAX_VALUE, np.hp, "NPoint.subHP(" + nonPos + ") on hp=MAX leaves hp unchanged");
+        }
+        np.hp = 100;
+        np.subHP(40L);
+        assertEq(60, np.hp, "NPoint.subHP(40) on hp=100 -> 60");
+        np.subHP(60L);
+        assertEq(0, np.hp, "NPoint.subHP(60) on hp=60 -> 0");
+        np.hp = 100;
+        np.subHP(101L);
+        assertEq(0, np.hp, "NPoint.subHP(> hp) clamps to 0");
+        np.hp = Integer.MAX_VALUE;
+        np.subHP(3_000_000_000L);
+        assertEq(0, np.hp, "NPoint.subHP(3B) on MAX hp zeroes cleanly (no wrap/heal)");
+        np.hp = Integer.MAX_VALUE;
+        np.subHP(Long.MAX_VALUE);
+        assertEq(0, np.hp, "NPoint.subHP(Long.MAX_VALUE) on MAX hp zeroes cleanly");
+
+        // --- 2. Runtime: NPoint.subDameInjureWithDeff(long) overflow/negative clamps ---
+        NPoint def0 = new NPoint(null);
+        def0.def = 0;
+        assertEq(Integer.MAX_VALUE, def0.subDameInjureWithDeff(3_000_000_000L), "subDameInjureWithDeff(3B, def=0) clamps to MAX_VALUE");
+        assertEq(Integer.MAX_VALUE, def0.subDameInjureWithDeff(Long.MAX_VALUE / 2L), "subDameInjureWithDeff(MAX/2, def=0) clamps to MAX_VALUE");
+        assertEq(Integer.MAX_VALUE, def0.subDameInjureWithDeff(Long.MAX_VALUE), "subDameInjureWithDeff(Long.MAX_VALUE, def=0) clamps to MAX_VALUE");
+        assertEq(Integer.MAX_VALUE, def0.subDameInjureWithDeff((long) Integer.MAX_VALUE + 1L), "subDameInjureWithDeff(INT_MAX+1, def=0) clamps to MAX_VALUE");
+        assertEq(Integer.MAX_VALUE, def0.subDameInjureWithDeff(Integer.MAX_VALUE), "subDameInjureWithDeff(INT_MAX, def=0) == INT_MAX");
+        assertEq(1, def0.subDameInjureWithDeff(-1L), "subDameInjureWithDeff(-1, def=0) returns 1");
+        assertEq(1, def0.subDameInjureWithDeff(-1000L), "subDameInjureWithDeff(-1000, def=0) returns 1");
+        assertEq(1, def0.subDameInjureWithDeff(Long.MIN_VALUE), "subDameInjureWithDeff(Long.MIN_VALUE, def=0) returns 1");
+
+        NPoint def500 = new NPoint(null);
+        def500.def = 500;
+        assertEq(Integer.MAX_VALUE, def500.subDameInjureWithDeff(3_000_000_000L), "subDameInjureWithDeff(3B, def=500) clamps to MAX_VALUE");
+        assertEq(Integer.MAX_VALUE, def500.subDameInjureWithDeff(Long.MAX_VALUE / 2L), "subDameInjureWithDeff(MAX/2, def=500) clamps to MAX_VALUE");
+        assertEq(Integer.MAX_VALUE - 500, def500.subDameInjureWithDeff(Integer.MAX_VALUE), "subDameInjureWithDeff(INT_MAX, def=500) subtracts cleanly");
+        assertEq(1, def500.subDameInjureWithDeff(0L), "subDameInjureWithDeff(0, def=500) returns 1");
+        assertEq(1, def500.subDameInjureWithDeff(-10L), "subDameInjureWithDeff(-10, def=500) returns 1");
+        assertEq(1, def500.subDameInjureWithDeff(Long.MIN_VALUE), "subDameInjureWithDeff(Long.MIN_VALUE, def=500) returns 1");
+        assertEq(0, def500.subDameInjureWithDeff(500L), "subDameInjureWithDeff(500, def=500) returns 0");
+        assertEq(750, def500.subDameInjureWithDeff(1250L), "subDameInjureWithDeff(1250, def=500) returns 750");
+
+        // --- 3. Runtime: Boss.applyDamageAndLeaderboard maxCap == 0L vs -1L ---
+        Method mApply = Boss.class.getDeclaredMethod("applyDamageAndLeaderboard", Player.class, long.class, long.class);
+        mApply.setAccessible(true);
+        Field fLb = Boss.class.getDeclaredField("dmgLeaderboard");
+        fLb.setAccessible(true);
+        Field fNames = Boss.class.getDeclaredField("dmgNames");
+        fNames.setAccessible(true);
+
+        Boss testBoss = (Boss) getUnsafe().allocateInstance(Boss.class);
+        testBoss.nPoint = new NPoint(null);
+        testBoss.nPoint.hpMax = Integer.MAX_VALUE;
+        testBoss.nPoint.hp = Integer.MAX_VALUE;
+        ConcurrentHashMap<Long, Long> lb = new ConcurrentHashMap<>();
+        ConcurrentHashMap<Long, String> names = new ConcurrentHashMap<>();
+        fLb.set(testBoss, lb);
+        fNames.set(testBoss, names);
+
+        Player attacker = newOfflinePlayer(29001L);
+        attacker.name = "AttackerS8";
+
+        int rCapZero1 = (int) mApply.invoke(testBoss, attacker, 500_000L, 0L);
+        assertEq(0, rCapZero1, "applyDamageAndLeaderboard maxCap==0L caps dmg at 0 (not INT_MAX)");
+        assertEq(Integer.MAX_VALUE, testBoss.nPoint.hp, "maxCap==0L does not reduce boss HP");
+        assertTrue(lb.isEmpty(), "maxCap==0L does not pollute leaderboard");
+
+        int rCapZero2 = (int) mApply.invoke(testBoss, attacker, Long.MAX_VALUE, 0L);
+        assertEq(0, rCapZero2, "applyDamageAndLeaderboard maxCap==0L with Long.MAX_VALUE still returns 0");
+        assertEq(Integer.MAX_VALUE, testBoss.nPoint.hp, "maxCap==0L with Long.MAX_VALUE keeps HP intact");
+
+        int rCapPos = (int) mApply.invoke(testBoss, attacker, 1_000_000L, 500_000L);
+        assertEq(500_000, rCapPos, "applyDamageAndLeaderboard maxCap==500_000L clamps 1M -> 500k");
+        assertEq(Integer.MAX_VALUE - 500_000, testBoss.nPoint.hp, "maxCap==500_000L reduces HP by 500k");
+        assertEq(500_000L, lb.get(attacker.id), "leaderboard tracks clamped 500k damage");
+        assertEq("AttackerS8", names.get(attacker.id), "dmgNames records attacker name");
+
+        int rNegDmg = (int) mApply.invoke(testBoss, attacker, -500L, -1L);
+        assertEq(0, rNegDmg, "applyDamageAndLeaderboard negative damage with maxCap==-1L returns 0");
+        assertEq(Integer.MAX_VALUE - 500_000, testBoss.nPoint.hp, "negative damage never heals boss");
+
+        int rUncappedSmall = (int) mApply.invoke(testBoss, attacker, 123_456L, -1L);
+        assertEq(123_456, rUncappedSmall, "applyDamageAndLeaderboard maxCap==-1L allows uncapped dmg");
+        assertEq(623_456L, lb.get(attacker.id), "leaderboard sums 500k + 123456");
+
+        testBoss.nPoint.hp = Integer.MAX_VALUE;
+        int rUncappedHuge = (int) mApply.invoke(testBoss, attacker, 3_000_000_000L, -1L);
+        assertEq(Integer.MAX_VALUE, rUncappedHuge, "applyDamageAndLeaderboard maxCap==-1L clamps 3B to INT_MAX");
+        assertEq(0, testBoss.nPoint.hp, "applyDamageAndLeaderboard maxCap==-1L with 3B zeroes HP");
+
+        // --- 4. Runtime: NewbieMentorService cooldown & logout hygiene (RAM-only) ---
+        long cdTestPid = 299991L;
+        try {
+            services.NewbieMentorService.onPlayerLogout(cdTestPid);
+            assertFalse(services.NewbieMentorService.tryAcquireMentorOpenCooldown(0L),
+                    "tryAcquireMentorOpenCooldown(0) returns false");
+            assertFalse(services.NewbieMentorService.tryAcquireMentorOpenCooldown(-1L),
+                    "tryAcquireMentorOpenCooldown(-1) returns false");
+            assertTrue(services.NewbieMentorService.tryAcquireMentorOpenCooldown(cdTestPid),
+                    "tryAcquireMentorOpenCooldown first call succeeds");
+            assertFalse(services.NewbieMentorService.tryAcquireMentorOpenCooldown(cdTestPid),
+                    "tryAcquireMentorOpenCooldown immediate retry is throttled");
+            services.NewbieMentorService.onPlayerLogout(cdTestPid);
+            assertFalse(services.NewbieMentorService.tryAcquireMentorOpenCooldown(cdTestPid),
+                    "onPlayerLogout retains mentor open cooldown entry (prevents relog bypass)");
+            assertTrue(services.NewbieMentorService.isRestrictedMentorMap(112),
+                    "isRestrictedMentorMap(112) == true");
+            assertTrue(services.NewbieMentorService.isRestrictedMentorMap(113),
+                    "isRestrictedMentorMap(113) == true");
+            assertTrue(services.NewbieMentorService.isRestrictedMentorMap(129),
+                    "isRestrictedMentorMap(129) == true");
+            assertTrue(services.NewbieMentorService.isRestrictedMentorMap(services_dungeon.EndlessTowerService.MAP_BOSS),
+                    "isRestrictedMentorMap(EndlessTower MAP_BOSS) == true");
+        } finally {
+            services.NewbieMentorService.onPlayerLogout(cdTestPid);
+        }
+
+        // --- 5. Source regressions: Whis, TrainingBoss & vo_dai_hat_mit/* ---
+        String whisSrc = Files.readString(Path.of("src/boss/luyen_tap_tu_dong/Whis.java"), StandardCharsets.UTF_8);
+        String whisInj = extractJavaBlock(whisSrc, "public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack)");
+        assertTrue(whisInj != null && whisInj.contains("if (this.isDie())"), "Whis.injured checks this.isDie()");
+        assertTrue(whisInj != null && whisInj.contains("Math.max(1L, this.level)"), "Whis.injured uses Math.max(1L, this.level)");
+        assertTrue(whisInj != null && whisInj.contains("if (this.nPoint.hp <= 0)"), "Whis.injured checks this.nPoint.hp <= 0");
+        assertTrue(whisInj != null && whisInj.contains("Math.max(0L, Math.min(damage, Integer.MAX_VALUE))"), "Whis.injured clamps damage to INT_MAX");
+        assertFalse(whisInj != null && whisInj.contains("damage >= this.nPoint.hp"), "Whis.injured removed stale damage >= hp check");
+
+        String[] arenaFiles = {
+            "src/boss/luyen_tap_tu_dong/TrainingBoss.java",
+            "src/boss/vo_dai_hat_mit/BongBang.java",
+            "src/boss/vo_dai_hat_mit/DeathOrAliveArena.java",
+            "src/boss/vo_dai_hat_mit/Dracula.java",
+            "src/boss/vo_dai_hat_mit/NguoiVoHinh.java",
+            "src/boss/vo_dai_hat_mit/ThoDauBac.java",
+            "src/boss/vo_dai_hat_mit/VuaQuySaTang.java"
+        };
+        for (String af : arenaFiles) {
+            String src = Files.readString(Path.of(af), StandardCharsets.UTF_8);
+            int clampIdx = src.indexOf("damage = Math.max(0L, Math.min(damage, Integer.MAX_VALUE));");
+            int subIdx = src.indexOf("this.nPoint.subHP(damage);", Math.max(0, clampIdx));
+            assertTrue(clampIdx > 0, af + " clamps damage to [0, Integer.MAX_VALUE]");
+            assertTrue(subIdx > clampIdx, af + " clamps damage strictly BEFORE subHP");
+        }
+
+        // --- 6. Source regressions: SuperRank, Yardart, TaoPaiPai, Pocolo ---
+        String srBossSrc = Files.readString(Path.of("src/boss/sieu_hang/SuperRank.java"), StandardCharsets.UTF_8);
+        assertTrue(srBossSrc.contains("!piercing && Util.isTrue(tlNeDon, 100)"),
+                "SuperRank checks !piercing on dodge roll with base 100 PvP scale");
+        assertTrue(srBossSrc.contains("plAtt != null && plAtt.nPoint != null"),
+                "SuperRank guards plAtt.nPoint != null");
+        assertFalse(srBossSrc.contains("rollDodgeWithThd("),
+                "SuperRank preserves base 100 PvP dodge (no PvE THD override)");
+
+        String yardSrc = Files.readString(Path.of("src/boss/yardrat/Yardart.java"), StandardCharsets.UTF_8);
+        String yardRew = extractJavaBlock(yardSrc, "public void reward(Player plKill)");
+        assertTrue(yardRew != null && yardRew.contains("plKill == null"), "Yardart.reward guards plKill == null");
+        int yardClamp = yardSrc.indexOf("damage = Math.max(0L, Math.min(damage, Integer.MAX_VALUE));");
+        assertTrue(yardClamp > 0 && yardSrc.indexOf("this.nPoint.subHP(damage);", yardClamp) > yardClamp,
+                "Yardart clamps damage before subHP");
+
+        String tppSrc = Files.readString(Path.of("src/boss/Tau_PayPay/TaoPaiPai.java"), StandardCharsets.UTF_8);
+        assertTrue(tppSrc.contains("rollDodgeWithThd(plAtt, piercing, this.nPoint.tlNeDon, 1000)"),
+                "TaoPaiPai uses rollDodgeWithThd with base 1000");
+        assertTrue(tppSrc.contains("if (tnSm > 0)") && tppSrc.contains("plAtt != null && plAtt.nPoint != null"),
+                "TaoPaiPai guards tnSm > 0 and plAtt.nPoint != null");
+        assertTrue(tppSrc.contains("preCapDamage") && tppSrc.contains("Math.min(100L, preCapDamage"),
+                "TaoPaiPai clamps nPoint.dame safely using preCapDamage");
+
+        String pocSrc = Files.readString(Path.of("src/boss/ma_vuong_picolo/Pocolo.java"), StandardCharsets.UTF_8);
+        assertTrue(pocSrc.contains("this.isLaze && this.playerCall != null && !this.playerCall.winSTT"),
+                "Pocolo.autoLeaveMap guards this.playerCall != null");
+        int pocClamp = pocSrc.indexOf("damage = Math.max(0L, Math.min(damage, Integer.MAX_VALUE));");
+        assertTrue(pocClamp > 0 && pocSrc.indexOf("this.nPoint.subHP(damage);", pocClamp) > pocClamp,
+                "Pocolo clamps damage before subHP");
+
+        // --- 7. Source regressions: BlackFide #629 & #1599 real options ---
+        String bfSrc = Files.readString(Path.of("src/boss/red_ribbon/BlackFide.java"), StandardCharsets.UTF_8);
+        String bfRew = extractJavaBlock(bfSrc, "public void reward(Player plKill)");
+        assertTrue(bfRew != null && bfRew.contains("plKill == null"), "BlackFide.reward guards plKill == null");
+        assertTrue(bfRew != null && bfRew.contains("new ItemMap(this.zone, 629, 1,"), "BlackFide creates ItemMap #629");
+        for (int optId : new int[]{30, 50, 77, 103, 93}) {
+            assertTrue(bfRew != null && bfRew.contains("ctFideVang.options.add(new Item.ItemOption(" + optId + ","),
+                    "BlackFide #629 attaches real option #" + optId);
+        }
+        assertTrue(bfRew != null && bfRew.contains("new ItemMap(this.zone, 1599, 1,"), "BlackFide creates ItemMap #1599");
+        for (int optId : new int[]{50, 77, 103, 210, 30, 93}) {
+            assertTrue(bfRew != null && bfRew.contains("ctFideNhi.options.add(new Item.ItemOption(" + optId + ","),
+                    "BlackFide #1599 attaches real option #" + optId);
+        }
+
+        // --- 8. Source regressions: SieuBoHung & SuperBu ---
+        String sbhSrc = Files.readString(Path.of("src/boss/Cell/SieuBoHung.java"), StandardCharsets.UTF_8);
+        int sbhDodgeIdx = sbhSrc.indexOf("rollDodgeWithThd(plAtt, piercing, this.nPoint.tlNeDon, 1000)");
+        int sbhNrnmIdx = sbhSrc.indexOf("isNrnmCapped(plAtt)");
+        int sbhCallIdx = sbhSrc.indexOf("callCellCon();");
+        assertTrue(sbhDodgeIdx > 0 && sbhNrnmIdx > 0 && sbhCallIdx > 0,
+                "SieuBoHung contains rollDodgeWithThd, isNrnmCapped, and callCellCon()");
+        assertTrue(sbhDodgeIdx < sbhCallIdx, "SieuBoHung calls rollDodgeWithThd strictly BEFORE callCellCon()");
+        assertTrue(sbhNrnmIdx < sbhCallIdx, "SieuBoHung calls isNrnmCapped strictly BEFORE callCellCon()");
+
+        String sbSrc = Files.readString(Path.of("src/boss/MajinBuu_14h/SuperBu.java"), StandardCharsets.UTF_8);
+        assertFalse(sbSrc.contains("public synchronized int injured("),
+                "SuperBu.injured has NO method-level synchronized modifier");
+        assertTrue(sbSrc.contains("public int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack)"),
+                "SuperBu.injured uses non-synchronized signature with scoped blocks");
+        int sbDieIdx = sbSrc.indexOf("if (this.isDie() || this.bossStatus == BossStatus.DIE)");
+        int sbZoneIdx = sbSrc.indexOf("if (this.zone == null)");
+        int sbTargetIdx = sbSrc.indexOf("targetMabu.injured(");
+        int sbDieAfterIdx = sbSrc.indexOf("if (this.isDie() || this.bossStatus == BossStatus.DIE)", Math.max(0, sbTargetIdx));
+        assertTrue(sbDieIdx > 0 && sbZoneIdx > 0 && sbTargetIdx > sbDieIdx && sbTargetIdx > sbZoneIdx
+                && sbDieAfterIdx > sbTargetIdx,
+                "SuperBu checks isDie() || bossStatus == DIE and zone == null strictly BEFORE and re-checks AFTER targetMabu.injured(...)");
+        assertTrue(sbSrc.contains("targetMabu != null && targetMabu != this"),
+                "SuperBu guards targetMabu != null && targetMabu != this");
+
+        // --- 9. Source regressions: 6 Doanh Trai + 2 GCMN + 12 Event bosses ---
+        String[] twentyBosses = {
+            "src/boss/doanh_trai/TrungUyTrang.java",
+            "src/boss/doanh_trai/NinjaAoTim.java",
+            "src/boss/doanh_trai/NinjaClone.java",
+            "src/boss/doanh_trai/RobotVeSi.java",
+            "src/boss/doanh_trai/TrungUyThep.java",
+            "src/boss/doanh_trai/TrungUyXanhLo.java",
+            "src/boss/giai_cuu_mi_nuong/ChuaTeThanhCo.java",
+            "src/boss/giai_cuu_mi_nuong/TuongGiuThanh.java",
+            "src/boss/event/Halloween/BiMa.java",
+            "src/boss/event/Halloween/Doi.java",
+            "src/boss/event/Halloween/MaTroi.java",
+            "src/boss/event_hung_vuong/SonTinh.java",
+            "src/boss/event_hung_vuong/ThuyTinh.java",
+            "src/boss/event_noel/ChiChiTuanLoc.java",
+            "src/boss/event_noel/GokuSanta.java",
+            "src/boss/event_tet/LanCon.java",
+            "src/boss/event_trung_thu/KhiDot.java",
+            "src/boss/event_trung_thu/NguyetThan.java",
+            "src/boss/event_trung_thu/NhatThan.java",
+            "src/boss/event_trung_thu/ThoDaiCa.java"
+        };
+        java.util.regex.Pattern rawReturnDmg = java.util.regex.Pattern.compile("return\\s+\\(int\\)\\s*damage\\b");
+        for (String bp : twentyBosses) {
+            Path p = Path.of(bp);
+            assertTrue(Files.exists(p), "Boss file exists: " + bp);
+            String s = Files.readString(p, StandardCharsets.UTF_8);
+            assertTrue(s.contains("rollDodgeWithThd("), bp + " wires rollDodgeWithThd");
+            assertTrue(s.contains("isNrnmCapped("), bp + " wires isNrnmCapped");
+            assertTrue(s.contains("applyDamageAndLeaderboard("), bp + " wires applyDamageAndLeaderboard");
+            assertFalse(rawReturnDmg.matcher(s).find(), bp + " has NO raw 'return (int) damage'");
+            String rewBody = extractJavaBlock(s, "public void reward(Player plKill)");
+            boolean safeReward = rewBody == null
+                    || rewBody.trim().matches("\\{\\s*\\}")
+                    || rewBody.contains("plKill == null")
+                    || rewBody.contains("plKill != null")
+                    || !rewBody.contains("plKill.");
+            assertTrue(safeReward, bp + " reward() is null-safe for plKill");
+        }
+
+        // --- 10. Source regressions: NewbieMentorService & caller hardening ---
+        String mSrc = Files.readString(Path.of("src/services/NewbieMentorService.java"), StandardCharsets.UTF_8);
+        for (String token : new String[]{
+                "private static final Object CACHE_LOCK = new Object();",
+                "private final Map<Long, Long> playerCacheEpochs = new HashMap<>();",
+                "private final ConcurrentHashMap<Long, long[]> relationEndpointsById",
+                "private void uncacheRelationById(long relationId, long mentorPid, long apprenticePid)",
+                "public void flushMentorWeeklyBuffer(boolean force)",
+                "new TreeMap<>(appMap)",
+                "public static void onPlayerLogout(long playerId)",
+                "private void sweepOfflineMentorCache()",
+                "public static boolean tryAcquireMentorOpenCooldown(long playerId)",
+                "public static boolean isRestrictedMentorMap(int mapId)"
+        }) {
+            assertTrue(mSrc.contains(token), "NewbieMentorService defines: " + token);
+        }
+        String cacheActiveBody = extractJavaBlock(mSrc, "private void cacheActiveRelation(long relationId, long mentorPid, long apprenticePid)");
+        assertTrue(cacheActiveBody != null, "cacheActiveRelation parsed");
+        int epPut = cacheActiveBody.indexOf("relationEndpointsById.put(");
+        int appRelPut = cacheActiveBody.indexOf("activeRelByApprentice.put(");
+        int appMenPut = cacheActiveBody.indexOf("activeMentorByApprentice.put(");
+        int menRelPut = cacheActiveBody.indexOf("activeRelByMentor.computeIfAbsent(");
+        assertTrue(epPut > 0 && epPut < appRelPut && epPut < appMenPut && epPut < menRelPut,
+                "cacheActiveRelation populates relationEndpointsById strictly BEFORE other 3 maps");
+
+        String clientSrc = Files.readString(Path.of("src/server/Client.java"), StandardCharsets.UTF_8);
+        assertTrue(clientSrc.contains("services.NewbieMentorService.onPlayerLogout(player.id);"),
+                "Client.java invokes NewbieMentorService.onPlayerLogout(player.id)");
+
+        String itemUseSrc = Files.readString(Path.of("src/services/SprintItemUseService.java"), StandardCharsets.UTF_8);
+        assertTrue(itemUseSrc.contains("NewbieMentorService.tryAcquireMentorOpenCooldown(pl.id)"),
+                "SprintItemUseService invokes NewbieMentorService.tryAcquireMentorOpenCooldown");
+        assertTrue(itemUseSrc.contains("NewbieMentorService.isRestrictedMentorMap(pl.zone.map.mapId)"),
+                "SprintItemUseService delegates to NewbieMentorService.isRestrictedMentorMap");
+
+        String hubSrc = Files.readString(Path.of("src/services/ActivitiesHubService.java"), StandardCharsets.UTF_8);
+        int menuMentorIdx = hubSrc.indexOf("case MENU_MENTOR ->");
+        assertTrue(menuMentorIdx > 0, "ActivitiesHubService contains case MENU_MENTOR ->");
+        String menuMentorSlice = hubSrc.substring(menuMentorIdx, Math.min(hubSrc.length(), menuMentorIdx + 600));
+        assertTrue(menuMentorSlice.contains("NewbieMentorService.isRestrictedMentorMap(player.zone.map.mapId)"),
+                "ActivitiesHubService re-checks NewbieMentorService.isRestrictedMentorMap inside MENU_MENTOR");
+    }
+
+    // =========================================================================
+    // Suite 30: Stage 7-8 Illustrated Legacy Guides, 6-Tab cong-cu.php & Cross-Links
+    // =========================================================================
+    private static void testStage7And8GuidesCongCuAndCrossLinks() throws Exception {
+        // --- 1. Stage 7-8 Legacy Guide SQL files ---
+        String[] s7Sqls = {
+            "scripts/post_123_maps_bosses_guide.sql",
+            "scripts/post_131_big_update_features_guide.sql",
+            "scripts/post_133_thap_vo_tan_boss_the_gioi_bang_chien.sql",
+            "scripts/post_134_chuyen_sinh_detu2_codex.sql"
+        };
+        java.util.regex.Pattern useStmtPat = java.util.regex.Pattern.compile("(?m)^USE\\s+");
+        java.util.regex.Pattern guideImgPat = java.util.regex.Pattern.compile("images/guides/[a-zA-Z0-9_.-]+\\.png");
+        java.util.regex.Pattern calloutPat = java.util.regex.Pattern.compile("\\[!(NOTE|TIP|IMPORTANT|REWARD)\\]");
+        java.util.regex.Pattern rawMdLinkPat = java.util.regex.Pattern.compile("(?<!!)\\[[^\\]]+\\]\\([^)]+\\)");
+
+        for (String sqlRel : s7Sqls) {
+            Path sp = Path.of(sqlRel);
+            assertTrue(Files.exists(sp), "Guide SQL exists: " + sqlRel);
+            byte[] raw = Files.readAllBytes(sp);
+            boolean hasBom = raw.length >= 3
+                    && (raw[0] & 0xFF) == 0xEF
+                    && (raw[1] & 0xFF) == 0xBB
+                    && (raw[2] & 0xFF) == 0xBF;
+            assertFalse(hasBom, sqlRel + " is UTF-8 without BOM");
+            String txt = new String(raw, StandardCharsets.UTF_8);
+            assertTrue(txt.contains("SET NAMES utf8mb4;"), sqlRel + " has SET NAMES utf8mb4;");
+            assertFalse(useStmtPat.matcher(txt).find(), sqlRel + " has NO USE statement");
+            assertTrue(txt.contains("ON DUPLICATE KEY UPDATE"), sqlRel + " uses ON DUPLICATE KEY UPDATE");
+            assertTrue(calloutPat.matcher(txt).find(), sqlRel + " contains [!NOTE]/[!TIP]/[!IMPORTANT]/[!REWARD] callout");
+            assertFalse(rawMdLinkPat.matcher(txt).find(), sqlRel + " has NO raw [text](url) markdown links");
+
+            java.util.regex.Matcher im = guideImgPat.matcher(txt);
+            int imgCount = 0;
+            while (im.find()) {
+                imgCount++;
+                String relImg = im.group();
+                Path imgPath = Path.of("web", relImg);
+                assertTrue(Files.exists(imgPath) && Files.size(imgPath) > 0,
+                        sqlRel + " embedded guide image exists & non-empty: " + relImg);
+            }
+            assertTrue(imgCount > 0, sqlRel + " embeds >= 1 images/guides/*.png (" + imgCount + ")");
+        }
+
+        // --- 2. web/cong-cu.php 6-tab structure & offline/CSS invariants ---
+        Path ccPath = Path.of("web/cong-cu.php");
+        assertTrue(Files.exists(ccPath), "web/cong-cu.php exists");
+        String cc = Files.readString(ccPath, StandardCharsets.UTF_8);
+
+        for (String hashSlug : new String[]{"dap-do", "porata", "tra-cuu", "giap-tap-luyen", "skh-aura", "chuyen-sinh"}) {
+            assertTrue(cc.contains("'" + hashSlug + "':") || cc.contains(": '" + hashSlug + "'"),
+                    "web/cong-cu.php hashMap includes #" + hashSlug);
+        }
+        for (String dataTab : new String[]{"enhance", "porata", "lookup", "armor", "skh", "rebirth"}) {
+            assertTrue(cc.contains("data-tab=\"" + dataTab + "\""),
+                    "web/cong-cu.php button has data-tab=\"" + dataTab + "\"");
+            assertTrue(cc.contains("id=\"panel-" + dataTab + "\""),
+                    "web/cong-cu.php defines panel-" + dataTab);
+        }
+
+        assertFalse(cc.toLowerCase().contains("https://cdn"), "web/cong-cu.php has zero https://cdn");
+        assertFalse(cc.toLowerCase().contains("fonts.googleapis"), "web/cong-cu.php has zero fonts.googleapis");
+        assertFalse(cc.contains("<code>"), "web/cong-cu.php has zero <code> tags");
+
+        java.util.regex.Matcher badMinmaxPat = java.util.regex.Pattern
+                .compile("minmax\\(\\s*(?!min\\(\\s*100%)", java.util.regex.Pattern.CASE_INSENSITIVE)
+                .matcher(cc);
+        assertFalse(badMinmaxPat.find(), "web/cong-cu.php has zero bare minmax( (all wrapped in min(100%, ...))");
+
+        // All 14 SKH set names & THD bonus
+        for (String skhName : new String[]{
+                "Set Songoku", "Set Thiên Xin Hăng", "Set Kirin", "Set Thần Vũ Trụ Kaio", "Set Gohan",
+                "Set Ốc Tiêu", "Set Pikkoro Daimao", "Set Picolo", "Set Nail",
+                "Set Kakarot", "Set Nappa", "Set Cadic", "Set Cadic M", "Set Thần Hủy Diệt (THD)"
+        }) {
+            assertTrue(cc.contains(skhName), "web/cong-cu.php SKH catalog includes: " + skhName);
+        }
+        assertTrue(cc.contains("+35% sát thương cuối") && cc.contains("xuyên 50% khiên"),
+                "web/cong-cu.php THD 5/5 bonus matches +35% dmg & 50% shield pierce");
+
+        // All 10 Aura bundles (30 IDs: #285-#314)
+        for (int auraId = 285; auraId <= 314; auraId++) {
+            assertTrue(cc.contains(String.valueOf(auraId)),
+                    "web/cong-cu.php references aura ID #" + auraId);
+        }
+        assertTrue(cc.contains("Bản Năng Vô Cực") && cc.contains("Bản Năng Hủy Diệt")
+                && cc.contains("Tinh Tú Vũ Trụ") && cc.contains("Thiên Sứ Thánh Quang"),
+                "web/cong-cu.php lists 3-layer aura bundle names");
+
+        // CS1-CS5 & Pet Evo T1-T3
+        for (String csToken : new String[]{
+                "CS1 — Phá Kén", "CS2 — Thức Tỉnh", "CS3 — Thần Cảnh",
+                "CS4 — Hủy Diệt", "CS5 — Siêu Việt", "Badge #28", "Hộp #1922"
+        }) {
+            assertTrue(cc.contains(csToken), "web/cong-cu.php Rebirth tab includes: " + csToken);
+        }
+        for (String evoToken : new String[]{
+                "tier: 1", "tier: 2", "tier: 3", "40 tỷ", "80 tỷ", "120 tỷ", "Hộp quà #1923"
+        }) {
+            assertTrue(cc.contains(evoToken), "web/cong-cu.php Pet Evo 2.0 tab includes: " + evoToken);
+        }
+
+        // --- 3. Cross-links in gioi-thieu.php, trang-chu.php, hao-quang.php ---
+        for (String portalPage : new String[]{"web/gioi-thieu.php", "web/trang-chu.php", "web/hao-quang.php"}) {
+            String src = Files.readString(Path.of(portalPage), StandardCharsets.UTF_8);
+            assertTrue(src.contains("cong-cu.php#skh-aura"), portalPage + " cross-links cong-cu.php#skh-aura");
+            assertTrue(src.contains("cong-cu.php#chuyen-sinh"), portalPage + " cross-links cong-cu.php#chuyen-sinh");
+        }
+
+        // --- 4. All 6 guide PNGs exist, valid PNG magic, and > 10 KB ---
+        for (String pngName : new String[]{
+                "guide_aura_3_layers.png",
+                "guide_boss_atlas.png",
+                "guide_combine_equipment.png",
+                "guide_dungeons_pvp_pet.png",
+                "guide_newbie_roadmap.png",
+                "guide_porata_bt1_bt4.png"
+        }) {
+            Path p = Path.of("web/images/guides", pngName);
+            assertTrue(Files.exists(p), "Guide PNG exists: " + pngName);
+            long sz = Files.size(p);
+            assertTrue(sz > 10L * 1024L, "Guide PNG > 10 KB (" + sz + " bytes): " + pngName);
+            byte[] hdr = new byte[8];
+            try (java.io.InputStream in = Files.newInputStream(p)) {
+                assertEq(8, in.read(hdr), "Guide PNG has 8-byte header: " + pngName);
+            }
+            assertTrue((hdr[0] & 0xFF) == 0x89 && hdr[1] == 'P' && hdr[2] == 'N' && hdr[3] == 'G',
+                    "Guide PNG valid PNG magic: " + pngName);
+        }
+    }
+
+    // =========================================================================
+    // Suite 31: Stage 9 Economy Security, S8 Review & Web Polish Hardening
+    // =========================================================================
+    @SuppressWarnings("unchecked")
+    private static void testStage9EconomySecurityS8ReviewAndWebPolish() throws Exception {
+        // --- 1. Trade.java: Runtime snapshot & option equality verification ---
+        try {
+            java.lang.reflect.Method mCopyBag = services_func.Trade.class.getDeclaredMethod("copyBagSnapshot", java.util.List.class);
+            java.lang.reflect.Method mCopyTrade = services_func.Trade.class.getDeclaredMethod("copyTradeSnapshot", java.util.List.class);
+            java.lang.reflect.Method mOptsEq = services_func.Trade.class.getDeclaredMethod("areItemOptionsEqual", java.util.List.class, java.util.List.class);
+            java.lang.reflect.Method mBagEq = services_func.Trade.class.getDeclaredMethod("isBagSnapshotEqual", java.util.List.class, java.util.List.class);
+            mCopyBag.setAccessible(true);
+            mCopyTrade.setAccessible(true);
+            mOptsEq.setAccessible(true);
+            mBagEq.setAccessible(true);
+
+            player_system.Template.ItemTemplate tplA = new player_system.Template.ItemTemplate();
+            tplA.id = 457;
+            tplA.name = "Thỏi vàng";
+            player_system.Template.ItemOptionTemplate optTpl50 = new player_system.Template.ItemOptionTemplate();
+            optTpl50.id = 50;
+            player_system.Template.ItemOptionTemplate optTpl77 = new player_system.Template.ItemOptionTemplate();
+            optTpl77.id = 77;
+
+            item.Item it1 = new item.Item();
+            it1.template = tplA;
+            it1.quantity = 5;
+            it1.quantityGD = 0;
+            it1.createTime = 1_700_000_000_000L;
+            it1.itemOptions = new java.util.ArrayList<>();
+            it1.itemOptions.add(new item.Item.ItemOption(optTpl50, 10));
+
+            java.util.List<item.Item> liveBag = java.util.Collections.singletonList(it1);
+            java.util.List<item.Item> bagSnap = (java.util.List<item.Item>) mCopyBag.invoke(null, liveBag);
+            assertTrue((boolean) mBagEq.invoke(null, liveBag, bagSnap), "Trade.isBagSnapshotEqual matches identical snapshot");
+            assertTrue(bagSnap.get(0) != it1, "Trade.copyBagSnapshot returns a deep copy, not same Item ref");
+
+            // Mutate option param -> must reject (prevents option laundering / +10 dupe)
+            it1.itemOptions.get(0).param = 99;
+            assertFalse((boolean) mBagEq.invoke(null, liveBag, bagSnap), "Trade.isBagSnapshotEqual rejects option param mutation");
+            it1.itemOptions.get(0).param = 10;
+            assertTrue((boolean) mBagEq.invoke(null, liveBag, bagSnap), "Trade.isBagSnapshotEqual matches after option param restored");
+
+            // Mutate option template id -> must reject
+            it1.itemOptions.get(0).optionTemplate = optTpl77;
+            assertFalse((boolean) mBagEq.invoke(null, liveBag, bagSnap), "Trade.isBagSnapshotEqual rejects option template.id mutation");
+            it1.itemOptions.get(0).optionTemplate = optTpl50;
+
+            // Add extra option -> must reject
+            it1.itemOptions.add(new item.Item.ItemOption(optTpl77, 5));
+            assertFalse((boolean) mBagEq.invoke(null, liveBag, bagSnap), "Trade.isBagSnapshotEqual rejects option count mismatch");
+            it1.itemOptions.remove(1);
+
+            // Mutate createTime -> must reject
+            it1.createTime = 1_700_000_000_123L;
+            assertFalse((boolean) mBagEq.invoke(null, liveBag, bagSnap), "Trade.isBagSnapshotEqual rejects createTime mutation");
+            it1.createTime = 1_700_000_000_000L;
+
+            // Mutate quantityGD -> must reject
+            it1.quantityGD = 3;
+            assertFalse((boolean) mBagEq.invoke(null, liveBag, bagSnap), "Trade.isBagSnapshotEqual rejects quantityGD mutation");
+            it1.quantityGD = 0;
+
+            // Null-safety for areItemOptionsEqual
+            assertTrue((boolean) mOptsEq.invoke(null, null, null), "Trade.areItemOptionsEqual(null, null) == true");
+            assertTrue((boolean) mOptsEq.invoke(null, new java.util.ArrayList<>(), null), "Trade.areItemOptionsEqual(empty, null) == true");
+            java.util.List<item.Item.ItemOption> nullOptList = java.util.Collections.singletonList(null);
+            assertFalse((boolean) mOptsEq.invoke(null, nullOptList, it1.itemOptions), "Trade.areItemOptionsEqual handles null element safely");
+
+            item.Item.ItemOption nullTplOptA = new item.Item.ItemOption();
+            nullTplOptA.optionTemplate = null;
+            nullTplOptA.param = 7;
+            item.Item.ItemOption nullTplOptB = new item.Item.ItemOption();
+            nullTplOptB.optionTemplate = null;
+            nullTplOptB.param = 7;
+            assertTrue((boolean) mOptsEq.invoke(null,
+                    java.util.Collections.singletonList(nullTplOptA),
+                    java.util.Collections.singletonList(nullTplOptB)),
+                    "Trade.areItemOptionsEqual handles null optionTemplate with matching param");
+            nullTplOptB.param = 8;
+            assertFalse((boolean) mOptsEq.invoke(null,
+                    java.util.Collections.singletonList(nullTplOptA),
+                    java.util.Collections.singletonList(nullTplOptB)),
+                    "Trade.areItemOptionsEqual rejects null optionTemplate with differing param");
+
+            // copyTradeSnapshot defaults quantityGD from quantity and isolates from later mutation
+            java.util.List<item.Item> tradeSnap = (java.util.List<item.Item>) mCopyTrade.invoke(null, liveBag);
+            it1.quantity = 0;
+            assertEq(5, tradeSnap.get(0).quantity, "Trade.copyTradeSnapshot preserves quantity after source zeroed");
+            assertEq(5, tradeSnap.get(0).quantityGD, "Trade.copyTradeSnapshot defaults quantityGD from quantity when <= 0");
+        } catch (Throwable t) {
+            Throwable cause = t instanceof java.lang.reflect.InvocationTargetException && t.getCause() != null ? t.getCause() : t;
+            failed++;
+            failures.add("Trade runtime snapshot/option check -> " + cause.getClass().getSimpleName() + ": " + cause.getMessage());
+        }
+
+        // --- 2. Trade.java: Source hardening ---
+        String tradeSrc = Files.readString(Path.of("src/services_func/Trade.java"), StandardCharsets.UTF_8);
+        assertTrue(tradeSrc.contains("this.bag1Before = copyBagSnapshot(pl1.inventory.itemsBag);"),
+                "Trade snapshots bag1Before via copyBagSnapshot");
+        assertTrue(tradeSrc.contains("this.bag2Before = copyBagSnapshot(pl2.inventory.itemsBag);"),
+                "Trade snapshots bag2Before via copyBagSnapshot");
+        assertTrue(tradeSrc.contains("this.itemsBag1 = copyBagSnapshot(pl1.inventory.itemsBag);"),
+                "Trade snapshots itemsBag1 via copyBagSnapshot");
+        assertTrue(tradeSrc.contains("this.itemsBag2 = copyBagSnapshot(pl2.inventory.itemsBag);"),
+                "Trade snapshots itemsBag2 via copyBagSnapshot");
+
+        int trSnap1Idx = tradeSrc.indexOf("itemsTrade1Snap = copyTradeSnapshot(itemsTrade1);");
+        int trSnap2Idx = tradeSrc.indexOf("itemsTrade2Snap = copyTradeSnapshot(itemsTrade2);");
+        int trAddListIdx = tradeSrc.indexOf("InventoryService.gI().addItemList(itemsBag2, item)");
+        assertTrue(trSnap1Idx > 0 && trSnap2Idx > 0 && trAddListIdx > trSnap1Idx && trAddListIdx > trSnap2Idx,
+                "Trade calls copyTradeSnapshot strictly BEFORE addItemList mutates items");
+        assertTrue(tradeSrc.contains("HistoryTransactionDAO.insert(p1, p2, goldTrade1, goldTrade2, itemsTrade1Snap, itemsTrade2Snap,"),
+                "Trade passes itemsTrade1Snap/itemsTrade2Snap to HistoryTransactionDAO.insert");
+
+        int addBag2Idx = tradeSrc.indexOf("addItemList(itemsBag2, item)");
+        int failP2Idx = tradeSrc.indexOf("tradeStatus = FAIL_NOT_ENOUGH_BAG_P2;");
+        int addBag1Idx = tradeSrc.indexOf("addItemList(itemsBag1, item)");
+        int failP1Idx = tradeSrc.indexOf("tradeStatus = FAIL_NOT_ENOUGH_BAG_P1;");
+        assertTrue(addBag2Idx > 0 && failP2Idx > addBag2Idx && failP2Idx - addBag2Idx < 200,
+                "Trade sets FAIL_NOT_ENOUGH_BAG_P2 when itemsTrade1 doesn't fit in itemsBag2");
+        assertTrue(addBag1Idx > 0 && failP1Idx > addBag1Idx && failP1Idx - addBag1Idx < 200,
+                "Trade sets FAIL_NOT_ENOUGH_BAG_P1 when itemsTrade2 doesn't fit in itemsBag1");
+
+        String acceptTradeBody = extractJavaBlock(tradeSrc, "public synchronized void acceptTrade(Player pl)");
+        assertTrue(acceptTradeBody != null, "Trade defines synchronized acceptTrade(Player)");
+        int acceptLockCheckIdx = acceptTradeBody.indexOf("if (!this.locked1 || !this.locked2)");
+        int setAccept1Idx = acceptTradeBody.indexOf("this.accept1 = true");
+        int setAccept2Idx = acceptTradeBody.indexOf("this.accept2 = true");
+        assertTrue(acceptLockCheckIdx > 0 && acceptLockCheckIdx < setAccept1Idx && acceptLockCheckIdx < setAccept2Idx,
+                "Trade.acceptTrade rejects !this.locked1 || !this.locked2 strictly BEFORE setting accept1/accept2");
+
+        assertTrue(tradeSrc.contains("public synchronized void addItemBot(Item it)"),
+                "Trade.addItemBot is synchronized");
+        String cannotTranBody = extractJavaBlock(tradeSrc, "private boolean isItemCannotTran(Item item)");
+        assertTrue(cannotTranBody != null
+                && cannotTranBody.contains("item == null || item.template == null")
+                && cannotTranBody.contains("item.itemOptions != null")
+                && cannotTranBody.contains("io != null && io.optionTemplate != null"),
+                "Trade.isItemCannotTran null-guards item, template, itemOptions, and optionTemplate");
+        assertTrue(tradeSrc.contains("collectValidItems(") && tradeSrc.contains("collectValidOptions("),
+                "Trade.lockTran pre-filters valid items and options so packet counts match");
+        String addItemTradeBody = extractJavaBlock(tradeSrc, "public synchronized void addItemTrade(Player pl, byte index, int quantity)");
+        assertTrue(addItemTradeBody != null && addItemTradeBody.contains("synchronized (pl.inventory)"),
+                "Trade.addItemTrade reads gold under synchronized (pl.inventory)");
+
+        // --- 3. TransactionService.java: Both-player guards & kickIfLoggedOut ---
+        String txSrc = Files.readString(Path.of("src/services_func/TransactionService.java"), StandardCharsets.UTF_8);
+        assertTrue(txSrc.contains("if (pl.baovetaikhoan)"), "TransactionService checks pl.baovetaikhoan");
+        assertTrue(txSrc.contains("if (plMap.baovetaikhoan)"), "TransactionService checks plMap.baovetaikhoan");
+        assertTrue(txSrc.contains("pl.getSession() == null || !pl.getSession().actived"),
+                "TransactionService checks pl.getSession().actived with null guard");
+        assertTrue(txSrc.contains("!plMap.isBot && (plMap.getSession() == null || !plMap.getSession().actived)"),
+                "TransactionService checks plMap.getSession().actived for non-bot targets");
+        assertTrue(txSrc.contains("pl.zone == null || pl.idMark == null"),
+                "TransactionService null-guards pl.zone and pl.idMark");
+        assertTrue(txSrc.contains("plMap.tradeWVP || plMap.idMark == null"),
+                "TransactionService null-guards plMap.idMark");
+        String kickBody = extractJavaBlock(txSrc, "private boolean kickIfLoggedOut(Player pl, Player plMap)");
+        assertTrue(kickBody != null && kickBody.contains("if (!plMap.isBot)") && kickBody.contains("PlayerDAO.checkLogout"),
+                "TransactionService defines kickIfLoggedOut skipping bots");
+        int sendInviteIdx = txSrc.indexOf("if (action == SEND_INVITE_TRADE)");
+        int kickInviteIdx = txSrc.indexOf("if (kickIfLoggedOut(pl, plMap))", Math.max(0, sendInviteIdx));
+        int kickAcceptIdx = txSrc.indexOf("if (kickIfLoggedOut(pl, plMap))", Math.max(0, kickInviteIdx + 1));
+        assertTrue(sendInviteIdx > 0 && kickInviteIdx > sendInviteIdx && kickAcceptIdx > kickInviteIdx,
+                "TransactionService invokes kickIfLoggedOut on BOTH SEND_INVITE_TRADE and ACCEPT_TRADE");
+
+        // --- 4. ConsignShopManager.java: Transactional versioned save ---
+        String csmSrc = Files.readString(Path.of("src/shop_ky_gui/ConsignShopManager.java"), StandardCharsets.UTF_8);
+        assertTrue(csmSrc.contains("private final Object saveLock = new Object();"),
+                "ConsignShopManager defines saveLock");
+        assertTrue(csmSrc.contains("private final AtomicLong saveVersion = new AtomicLong(0L);"),
+                "ConsignShopManager defines AtomicLong saveVersion");
+        assertTrue(csmSrc.contains("private long lastSavedVersion = 0L;"),
+                "ConsignShopManager defines lastSavedVersion");
+        String csmSaveBody = extractJavaBlock(csmSrc, "public void save()");
+        assertTrue(csmSaveBody != null, "ConsignShopManager defines save()");
+        int snapListIdx = csmSaveBody.indexOf("new SavedRow(it)");
+        int snapVerIdx = csmSaveBody.indexOf("this.saveVersion.incrementAndGet()");
+        int saveLockIdx = csmSaveBody.indexOf("synchronized (this.saveLock)");
+        int verSkipIdx = csmSaveBody.indexOf("if (snapshotVersion <= this.lastSavedVersion)");
+        int autoFalseIdx = csmSaveBody.indexOf("con.setAutoCommit(false)");
+        int delSqlIdx = csmSaveBody.indexOf("DELETE FROM `shop_ky_gui`");
+        int commitIdx = csmSaveBody.indexOf("con.commit()");
+        int updateLastVerIdx = csmSaveBody.indexOf("this.lastSavedVersion = snapshotVersion;");
+        int rollbackIdx = csmSaveBody.indexOf("con.rollback()");
+        int restoreAutoIdx = csmSaveBody.indexOf("con.setAutoCommit(oldAuto)");
+        assertTrue(snapListIdx > 0 && snapVerIdx > snapListIdx && saveLockIdx > snapVerIdx,
+                "ConsignShopManager captures immutable snapshot & version strictly BEFORE acquiring saveLock");
+        assertTrue(verSkipIdx > saveLockIdx && autoFalseIdx > verSkipIdx && delSqlIdx > autoFalseIdx
+                && commitIdx > delSqlIdx && updateLastVerIdx > commitIdx,
+                "ConsignShopManager enforces version guard, transaction DELETE+INSERT, commit, then lastSavedVersion update");
+        assertTrue(rollbackIdx > commitIdx && restoreAutoIdx > rollbackIdx,
+                "ConsignShopManager rolls back on error and restores autoCommit in finally");
+
+        // --- 5. ConsignShopService.java: Multi-stack debit, overflow clamp & null guards ---
+        String cssSrc = Files.readString(Path.of("src/shop_ky_gui/ConsignShopService.java"), StandardCharsets.UTF_8);
+        assertTrue(cssSrc.contains("private static final class ThoiVangDebit")
+                && cssSrc.contains("ThoiVangDebit(List<Entry> entries)"),
+                "ConsignShopService ThoiVangDebit tracks List<Entry> for multi-stack debits");
+        String subTvBody = extractJavaBlock(cssSrc, "private ThoiVangDebit subThoiVangDebit(Player pl, int quantity)");
+        assertTrue(subTvBody != null
+                && subTvBody.contains("long totalAvailable = 0L;")
+                && subTvBody.contains("List<ThoiVangDebit.Entry> entries = new ArrayList<>()")
+                && subTvBody.contains("int take = Math.min(remaining, item.quantity);"),
+                "ConsignShopService.subThoiVangDebit validates total across multiple #457 stacks before deducting");
+        String restoreTvBody = extractJavaBlock(cssSrc, "private boolean restoreThoiVangDebit(Player pl, ThoiVangDebit debit)");
+        assertTrue(restoreTvBody != null
+                && restoreTvBody.contains("long total = (long) slotItem.quantity + entry.qty;")
+                && restoreTvBody.contains("if (total <= Integer.MAX_VALUE)")
+                && restoreTvBody.contains("addThoiVangChunked(pl, overflow)"),
+                "ConsignShopService.restoreThoiVangDebit clamps long overflow to Integer.MAX_VALUE with chunked fallback");
+
+        int claimGemCheckIdx = cssSrc.indexOf("(long) pl.inventory.gem + Math.max(1L, (long) it.gemSell - ((long) it.gemSell * 10L / 100L)) > Integer.MAX_VALUE");
+        int claimRemoveIdx = cssSrc.indexOf("removedSold = ConsignShopManager.gI().listItem.remove(it);", Math.max(0, claimGemCheckIdx));
+        assertTrue(claimGemCheckIdx > 0 && claimRemoveIdx > claimGemCheckIdx,
+                "ConsignShopService.claimOrDel checks long gem overflow strictly BEFORE removing sold listing");
+        assertTrue(cssSrc.contains("pl.inventory.gem = (int) ((long) pl.inventory.gem + netGem);"),
+                "ConsignShopService.claimOrDel credits gem payout using long arithmetic");
+        assertTrue(cssSrc.contains("pl.inventory.gem = (int) Math.min((long) pl.inventory.gem + it.gemSell, (long) Integer.MAX_VALUE);"),
+                "ConsignShopService.buyItem clamps gem refund to Integer.MAX_VALUE");
+
+        String buyBody = extractJavaBlock(cssSrc, "public void buyItem(Player pl, int id)");
+        assertTrue(buyBody != null, "ConsignShopService defines buyItem(Player, int)");
+        int buyNPointIdx = buyBody.indexOf("pl.nPoint == null");
+        int buyZeroPriceIdx = buyBody.indexOf("it.goldSell <= 0 && it.gemSell <= 0");
+        int buyItemCheckIdx = buyBody.indexOf("if (item == null || item.template == null)");
+        int buySubTvIdx = buyBody.indexOf("subThoiVangDebit(pl, it.goldSell)");
+        assertTrue(buyNPointIdx > 0, "ConsignShopService.buyItem null-guards pl.nPoint");
+        assertTrue(buyZeroPriceIdx > 0, "ConsignShopService.buyItem rejects goldSell <= 0 && gemSell <= 0");
+        assertTrue(buyItemCheckIdx > 0 && buySubTvIdx > buyItemCheckIdx,
+                "ConsignShopService.buyItem validates item != null && item.template != null strictly BEFORE debiting");
+        assertTrue(buyBody.contains("restoreThoiVangDebit(pl, tvDebit)"),
+                "ConsignShopService.buyItem rolls back ThoiVangDebit on addItemBag failure");
+
+        assertTrue(cssSrc.contains("if (pl == null || pl.getSession() == null)"),
+                "ConsignShopService null-guards pl.getSession()");
+        assertTrue(cssSrc.contains("if (pl == null || pl.idMark == null)"),
+                "ConsignShopService null-guards pl.idMark");
+        assertTrue(cssSrc.contains("if (item == null || item.template == null)"),
+                "ConsignShopService null-guards item.template");
+        int opTplGuardCount = cssSrc.split("op != null && op\\.optionTemplate != null", -1).length - 1;
+        assertTrue(opTplGuardCount >= 4,
+                "ConsignShopService null-guards op.optionTemplate across packet/filter paths (" + opTplGuardCount + ")");
+
+        // --- 6. NewbieMentorService.java: Per-player epochs, claim flush & status cache ---
+        String nmsSrc = Files.readString(Path.of("src/services/NewbieMentorService.java"), StandardCharsets.UTF_8);
+        assertFalse(nmsSrc.contains("private static final AtomicLong cacheEpoch"),
+                "NewbieMentorService removed global cacheEpoch");
+        assertTrue(nmsSrc.contains("private long epochSeq = 0L;"),
+                "NewbieMentorService defines monotonic epochSeq");
+        assertTrue(nmsSrc.contains("private final Map<Long, Long> playerCacheEpochs = new HashMap<>();"),
+                "NewbieMentorService defines per-player playerCacheEpochs");
+        assertTrue(nmsSrc.contains("private static final long MENTOR_TOKEN_COOLDOWN_EXPIRE_MS = 60_000L;"),
+                "NewbieMentorService defines 60s MENTOR_TOKEN_COOLDOWN_EXPIRE_MS");
+
+        String claimAllBody = extractJavaBlock(nmsSrc, "public ClaimResult claimAllWeeklyQuests(Player player)");
+        String claimOneBody = extractJavaBlock(nmsSrc, "public ClaimResult claimWeeklyQuest(Player player, long relationId, int questNo)");
+        assertTrue(claimAllBody != null && claimAllBody.contains("flushMentorWeeklyBuffer(true)"),
+                "NewbieMentorService.claimAllWeeklyQuests calls flushMentorWeeklyBuffer(true)");
+        assertTrue(claimOneBody != null && claimOneBody.contains("flushMentorWeeklyBuffer(true)"),
+                "NewbieMentorService.claimWeeklyQuest calls flushMentorWeeklyBuffer(true)");
+
+        assertTrue(nmsSrc.contains("private void invalidateStatusCache(long... pids)"),
+                "NewbieMentorService defines invalidateStatusCache(long... pids)");
+        for (String mutSig : new String[]{
+                "public ClaimResult acceptMentorship(Player apprentice, long relationId)",
+                "public ClaimResult breakMentorship(Player actor, long relationId, String reason)",
+                "private ClaimResult claimWeeklyQuestInternal(Player player, long relationId, int questNo)",
+                "public ClaimResult graduateApprentice(Player apprentice)"
+        }) {
+            String mb = extractJavaBlock(nmsSrc, mutSig);
+            assertTrue(mb != null && mb.contains("invalidateStatusCache("),
+                    "NewbieMentorService calls invalidateStatusCache inside: " + mutSig);
+        }
+        assertTrue(nmsSrc.contains("if (loaded && Client.gI().getPlayer(pidKey) != null)"),
+                "NewbieMentorService guards status cache write with loaded && Client.gI().getPlayer(pidKey) != null");
+        assertTrue(nmsSrc.contains("mentorStatusCooldownByPlayer.putIfAbsent(")
+                && nmsSrc.contains("mentorStatusCooldownByPlayer.replace("),
+                "NewbieMentorService.formatMentorStatus updates status cooldown via atomic putIfAbsent/replace CAS");
+        assertTrue(nmsSrc.contains("getPlayerEpochLocked(pid) != epoch || Client.gI().getPlayer(pid) == null"),
+                "NewbieMentorService.loadActiveMentorRelationsForPlayer checks per-player epoch and online status");
+
+        // NPoint.subDameInjureWithDeff overflow guards (Suite 29 catch #596)
+        String nPointSrc = Files.readString(Path.of("src/player/NPoint.java"), StandardCharsets.UTF_8);
+        String subDefBody = extractJavaBlock(nPointSrc, "public int subDameInjureWithDeff(long dame)");
+        assertTrue(subDefBody != null && subDefBody.contains("if (dame < 0)"),
+                "NPoint.subDameInjureWithDeff guards dame < 0 before subtracting def");
+        assertTrue(subDefBody != null && subDefBody.contains("if (dame < def)"),
+                "NPoint.subDameInjureWithDeff prevents underflow when def > 0");
+        assertTrue(subDefBody != null && subDefBody.contains("Long.MAX_VALUE + def"),
+                "NPoint.subDameInjureWithDeff guards negative def overflow");
+
+        String evictBody = extractJavaBlock(nmsSrc, "private void evictPlayerOnLogout(long playerId)");
+        assertTrue(evictBody != null && !evictBody.contains("mentorTokenCooldownByPlayer"),
+                "NewbieMentorService.evictPlayerOnLogout retains mentorTokenCooldownByPlayer to block relog bypass");
+        assertTrue(evictBody != null && evictBody.contains("bumpPlayerEpochLocked(pid)"),
+                "NewbieMentorService.evictPlayerOnLogout bumps only pid's epoch");
+
+        String sweepBody = extractJavaBlock(nmsSrc, "private void sweepOfflineMentorCache()");
+        assertTrue(sweepBody != null
+                && sweepBody.contains("mentorTokenCooldownByPlayer.entrySet().removeIf(")
+                && sweepBody.contains("MENTOR_TOKEN_COOLDOWN_EXPIRE_MS"),
+                "NewbieMentorService.sweepOfflineMentorCache expires mentorTokenCooldownByPlayer entries after 60s");
+        assertTrue(sweepBody != null && sweepBody.contains("playerCacheEpochs.entrySet().removeIf("),
+                "NewbieMentorService.sweepOfflineMentorCache cleans orphaned playerCacheEpochs entries");
+
+        // --- 7. Bosses: volatile bossStatus, SuperBu DIE re-check, #1304 before breakShield ---
+        String bossSrc = Files.readString(Path.of("src/boss/Boss.java"), StandardCharsets.UTF_8);
+        assertTrue(bossSrc.contains("public volatile BossStatus bossStatus;"),
+                "Boss.bossStatus is volatile");
+
+        String sbSrc9 = Files.readString(Path.of("src/boss/MajinBuu_14h/SuperBu.java"), StandardCharsets.UTF_8);
+        int sbDieCount = sbSrc9.split("this\\.isDie\\(\\) \\|\\| this\\.bossStatus == BossStatus\\.DIE", -1).length - 1;
+        assertEq(2, sbDieCount, "SuperBu checks isDie() || bossStatus == BossStatus.DIE in both locked blocks");
+
+        for (String ttBoss : new String[]{
+                "src/boss/event_trung_thu/NguyetThan.java",
+                "src/boss/event_trung_thu/NhatThan.java"
+        }) {
+            String ts = Files.readString(Path.of(ttBoss), StandardCharsets.UTF_8);
+            int k1304Idx = ts.indexOf("findItemBag(plAtt, 1304)");
+            int noKiemGuardIdx = ts.indexOf("if (!noKiemGo)");
+            int shieldIdx = ts.indexOf("effectSkill.isShielding", Math.max(0, noKiemGuardIdx));
+            int breakIdx = ts.indexOf("breakShield(this)", Math.max(0, shieldIdx));
+            assertTrue(k1304Idx > 0 && noKiemGuardIdx > k1304Idx && shieldIdx > noKiemGuardIdx && breakIdx > shieldIdx,
+                    ttBoss + " checks #1304 (noKiemGo) strictly BEFORE isShielding/breakShield(this)");
+        }
+
+        // --- 8. Web / Forum / CSS / Seed polish ---
+        String forumSrc9 = Files.readString(Path.of("web/includes/forum_service.php"), StandardCharsets.UTF_8);
+        String safeUrlBody = extractJavaBlock(forumSrc9, "function forum_is_safe_link_url(string $escapedUrl): ?array");
+        assertTrue(safeUrlBody != null, "forum_service.php defines forum_is_safe_link_url");
+        assertTrue(safeUrlBody != null && safeUrlBody.contains("$scheme !== 'http' && $scheme !== 'https'")
+                && safeUrlBody.contains("FILTER_VALIDATE_URL")
+                && safeUrlBody.contains("!str_starts_with($raw, '//')"),
+                "forum_is_safe_link_url enforces http/https allowlist and rejects javascript:/data:// protocol-relative");
+        assertTrue(forumSrc9.contains("function forum_render_unordered_list(array $lines, int &$i): string"),
+                "forum_service.php defines forum_render_unordered_list");
+        assertTrue(forumSrc9.contains("fx-sublist"),
+                "forum_service.php supports nested indented sub-bullets (fx-sublist)");
+        assertTrue(forumSrc9.contains("FXLINK_"), "forum_service.php stashes FXLINK_ placeholders");
+        assertTrue(forumSrc9.contains("html_entity_decode($escapedUrl, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')"),
+                "forum_is_safe_link_url decodes HTML entities before scheme/control-char validation");
+        assertTrue(forumSrc9.contains("target=\"_blank\" rel=\"noopener noreferrer\""),
+                "forum_service.php sets noopener noreferrer on external links");
+        assertTrue(forumSrc9.contains("forum_render_unordered_list($quoteLines, $qi)"),
+                "forum_service.php renders list items inside callout blocks");
+
+        String seedSql = Files.readString(Path.of("scripts/forum_seed_posts.sql"), StandardCharsets.UTF_8);
+        assertTrue(seedSql.contains("[trathutuoitho.online](https://trathutuoitho.online)"),
+                "forum_seed_posts.sql post 101 links [trathutuoitho.online](https://trathutuoitho.online)");
+        assertTrue(seedSql.contains("[/matkhau](/matkhau)"),
+                "forum_seed_posts.sql post 101 links [/matkhau](/matkhau)");
+        assertFalse(seedSql.contains("`https://trathutuoitho.online`") || seedSql.contains("`/matkhau`"),
+                "forum_seed_posts.sql post 101 no longer backtick-wraps URLs");
+
+        String congCu9 = Files.readString(Path.of("web/cong-cu.php"), StandardCharsets.UTF_8);
+        int hcIdx = congCu9.indexOf("window.addEventListener('hashchange'");
+        assertTrue(hcIdx > 0 && congCu9.indexOf("activateTab(hashMap[h], false)", hcIdx) > hcIdx,
+                "web/cong-cu.php registers hashchange listener invoking activateTab(hashMap[h], false)");
+
+        java.util.regex.Pattern bareMinmax = java.util.regex.Pattern.compile("minmax\\(\\s*[1-9]\\d*px");
+        String nroCss = Files.readString(Path.of("web/view/static/css/nro-redesign.css"), StandardCharsets.UTF_8);
+        String snowmanBlock = extractJavaBlock(nroCss, ".snowman-arena");
+        assertTrue(snowmanBlock != null && snowmanBlock.contains("overflow: hidden;"),
+                "nro-redesign.css .snowman-arena sets overflow: hidden");
+        String sliderRowBlock = extractJavaBlock(nroCss, ".slider-row");
+        assertTrue(sliderRowBlock != null && sliderRowBlock.contains("flex-wrap: wrap;"),
+                "nro-redesign.css .slider-row sets flex-wrap: wrap");
+        assertTrue(nroCss.contains(".slider-row input[type=\"range\"]") && nroCss.contains("min-width: 0;"),
+                "nro-redesign.css .slider-row range input sets min-width: 0");
+        assertFalse(bareMinmax.matcher(nroCss).find(),
+                "nro-redesign.css contains zero bare minmax(<nonzero>px)");
+
+        String haoQuang9 = Files.readString(Path.of("web/hao-quang.php"), StandardCharsets.UTF_8);
+        String matKhau9 = Files.readString(Path.of("web/matkhau/index.php"), StandardCharsets.UTF_8);
+        assertFalse(bareMinmax.matcher(haoQuang9).find(),
+                "web/hao-quang.php contains zero bare minmax(<nonzero>px)");
+        assertFalse(bareMinmax.matcher(matKhau9).find(),
+                "web/matkhau/index.php contains zero bare minmax(<nonzero>px)");
+
+        String trangChu9 = Files.readString(Path.of("web/trang-chu.php"), StandardCharsets.UTF_8);
+        int dbErrIdx = trangChu9.indexOf("if (!$serverStats['db_ok'])");
+        String dbErrSlice = dbErrIdx > 0 ? trangChu9.substring(dbErrIdx, Math.min(trangChu9.length(), dbErrIdx + 260)) : "";
+        assertTrue(dbErrIdx > 0 && !dbErrSlice.contains("DB_NAME") && !dbErrSlice.contains("MySQL"),
+                "web/trang-chu.php DB error alert does not leak DB_NAME or MySQL hint");
+
+        String noel9 = Files.readString(Path.of("web/noel/index.php"), StandardCharsets.UTF_8);
+        assertTrue(noel9.contains("$targetSnow = 200000;") && noel9.contains("$eventGoalLabel"),
+                "web/noel/index.php retains $targetSnow = 200000 and defines dynamic $eventGoalLabel");
+
+        assertFalse(Files.exists(Path.of("web/noel/assets/css/style.css")),
+                "Unused conflicting web/noel/assets/css/style.css is deleted");
     }
 }
