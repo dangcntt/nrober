@@ -41,6 +41,7 @@ require __DIR__ . '/includes/portal_header.php';
                 <li><a href="#pha-le">Trang bị Pha Lê</a></li>
                 <li><a href="#pho-ban">Phó bản hàng ngày</a></li>
                 <li><a href="#he-thong-boss">Hệ thống Boss</a></li>
+                <li><a href="#hao-quang-3-lop">Hào Quang 3 Lớp (#285–#314)</a></li>
                 <?php if ($showNewMapsGuide): ?>
                   <li><a href="#map-boss-moi">3 Map Mới &amp; 4 Siêu Boss</a></li>
                 <?php endif; ?>
@@ -265,6 +266,19 @@ require __DIR__ . '/includes/portal_header.php';
                     </div>
                   </div>
                 </div>
+              </section>
+
+              <section id="hao-quang-3-lop" class="doc-section">
+                <h2>Hệ thống Hào Quang 3 Lớp (Không Cánh · #285–#314)</h2>
+                <p>Toàn bộ 10 bộ Hào Quang mới đều thiết kế <strong>không cánh</strong> theo phong cách ngọn lửa nhọn chuẩn Dragon Boy 16 khung hình, gồm 3 lớp độc lập: <strong>Lớp Sau</strong> (<code>#285–#294</code>), <strong>Lớp Trước</strong> (<code>#295–#304</code>) và <strong>Vòng Ma Pháp Xoay</strong> (<code>#305–#314</code>).</p>
+                <ul class="clean-list">
+                  <li><strong>Mở khóa tự động:</strong> Mặc Cải Trang VIP tương ứng (VD: <em>Gogeta Super UI #1878, Ego #1879, Vegito CC #1894</em>) hoặc đủ <strong>Full Set 5/5</strong> (SKH Thần Vũ Trụ, Hủy Diệt, Kaio...).</li>
+                  <li><strong>Tủ Hào Quang tại NPC Santa:</strong> Cho phép xem trước, phối chéo từng lớp, bật/tắt <strong>Aura Đệ Tử</strong> và <strong>Aura Huyết Chiến (&lt; 30% HP)</strong>; tùy chọn được lưu vĩnh viễn vào DB.</li>
+                  <li><strong>Bộ lệnh tiện ích người chơi:</strong> <code>checkset</code> (kiểm tra kích hoạt set), <code>bosstime</code> (giờ Boss), <code>unstuck</code> (gỡ kẹt ngoài giao tranh), <code>helpme</code> / <code>lenh</code> (danh sách lệnh).</li>
+                </ul>
+                <p style="margin-top:12px;">
+                  <a class="btn btn-gold" href="hao-quang.php">Mở Trang Trưng Bày Hào Quang 3 Lớp →</a>
+                </p>
               </section>
 
               <?php if ($showNewMapsGuide): ?>

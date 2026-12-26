@@ -313,6 +313,44 @@ require __DIR__ . '/includes/portal_header.php';
       </section>
       <?php endif; ?>
 
+      <section class="nro-panel" aria-label="Hào Quang 3 Lớp không cánh">
+        <div class="nro-panel-head">
+          <h2 class="nro-panel-title">
+            <span aria-hidden="true">✨</span>
+            Hào Quang 3 Lớp (Không Cánh · #285–#314)
+          </h2>
+          <a class="nro-panel-link" href="hao-quang.php">Khám phá trọn bộ →</a>
+        </div>
+        <div class="nro-panel-body">
+          <div class="schedule-grid">
+            <div class="schedule-item">
+              <span class="schedule-time">10 Bộ 16F</span>
+              <h3>Phượng Hoàng &amp; Thiên Sứ Mới</h3>
+              <p>Hoàn toàn bỏ cánh, tối ưu kiểu lửa nhọn chuẩn Dragon Boy 3 lớp: Vòng Đất, Lưng và Trước.</p>
+            </div>
+            <div class="schedule-item">
+              <span class="schedule-time">NPC Santa</span>
+              <h3>Tủ Hào Quang &amp; Phối Lớp</h3>
+              <p>Tự do bật/tắt, phối ghép lớp vòng chân, hào quang sau và trước; tự lưu vĩnh viễn theo nhân vật.</p>
+            </div>
+            <div class="schedule-item">
+              <span class="schedule-time">Tự Động</span>
+              <h3>Đệ Tử &amp; Huyết Chiến</h3>
+              <p>Đồng bộ hào quang theo đệ tử, bùng khí Huyết Ma khi HP &lt; 30% và Top 1–3 Hoàng Gia.</p>
+            </div>
+            <div class="schedule-item">
+              <span class="schedule-time">Lệnh Nhanh</span>
+              <h3>Tra Cứu In-Game</h3>
+              <p>Dùng <code>checkset</code>, <code>bosstime</code>, <code>unstuck</code>, <code>helpme</code> hoặc xem bảng màu đầy đủ trên web.</p>
+            </div>
+          </div>
+          <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <a class="btn btn-gold" href="hao-quang.php">Xem 10 Bộ Hào Quang Live →</a>
+            <a class="btn btn-outline" href="gioi-thieu.php#hao-quang-3-lop">Hướng dẫn mở khóa</a>
+          </div>
+        </div>
+      </section>
+
       <section class="nro-panel" aria-label="Lịch hoạt động hằng ngày">
         <div class="nro-panel-head">
           <h2 class="nro-panel-title">
