@@ -154,7 +154,15 @@ function register_account(PDO $pdo, string $username, string $password, string $
         '0, 0, 0, 0, 0, 0' .
         ')'
     );
-    $stmt->execute([$username, $storedPass, $email, get_client_ip()]);
+    try {
+        $stmt->execute([$username, $storedPass, $email, get_client_ip()]);
+    } catch (PDOException $e) {
+        if ((string)$e->getCode() === '23000' || (string)($e->errorInfo[0] ?? '') === '23000') {
+            rate_limit_hit('register');
+            return ['ok' => false, 'error' => 'Tên đăng nhập đã tồn tại, vui lòng chọn tên khác.'];
+        }
+        throw $e;
+    }
     $newId = (int)$pdo->lastInsertId();
 
     rate_limit_hit('register');

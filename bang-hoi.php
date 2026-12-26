@@ -62,6 +62,55 @@ $selectedClan = null;
 $flagNames = [];
 $dbReady = true;
 
+$guildBossEnabled = false;
+$guildBossWeekKey = '';
+$guildBossCountdown = '';
+$selectedClanBoss = null;
+$guildBossTopRows = [];
+
+$guildBossStages = [
+    1 => ['name' => 'Vua Bạch Tuộc Biển Sâu', 'bars' => 1,  'bar_hp' => 1000000000],
+    2 => ['name' => 'Sơn Vương Thần Thú',     'bars' => 2,  'bar_hp' => 1000000000],
+    3 => ['name' => 'Gấu Tướng Thiết Pháo',   'bars' => 2,  'bar_hp' => 1500000000],
+    4 => ['name' => 'Thánh Thành Cổ Hắc Ám',  'bars' => 3,  'bar_hp' => 1500000000],
+    5 => ['name' => 'Bạo Chúa Hoàng Kim',     'bars' => 4,  'bar_hp' => 1500000000],
+    6 => ['name' => 'Hợp Thể Bóng Đêm',       'bars' => 6,  'bar_hp' => 1750000000],
+    7 => ['name' => 'Đại Ma Đế Hủy Diệt',     'bars' => 10, 'bar_hp' => 2000000000],
+];
+
+$buildGuildBossCard = static function (array $row) use ($guildBossStages): array {
+    $stage = max(1, min(7, (int)($row['stage'] ?? 1)));
+    $cfg = $guildBossStages[$stage];
+    $phasesLeft = max(0, (int)($row['phases_left'] ?? 0));
+    $curBarHp = max(0, min(2000000000, (int)($row['current_bar_hp'] ?? 0)));
+    $totalDmg = max(0, (int)($row['total_dmg_dealt'] ?? 0));
+    $allCleared = ($stage === 7 && $phasesLeft === 0 && $curBarHp === 0);
+    $totalBars = (int)$cfg['bars'];
+    $barHp = (int)$cfg['bar_hp'];
+    $totalStageHp = $totalBars * $barHp;
+    $remainingHp = $allCleared ? 0 : max(0, $curBarHp + $phasesLeft * $barHp);
+    $remainingHp = min($totalStageHp, $remainingHp);
+    $hpPct = $totalStageHp > 0 ? max(0.0, min(100.0, round(($remainingHp / $totalStageHp) * 100, 1))) : 0.0;
+    $activeBarsLeft = $allCleared ? 0 : min($totalBars, $phasesLeft + ($curBarHp > 0 ? 1 : 0));
+
+    return [
+        'clan_id' => (int)($row['clan_id'] ?? 0),
+        'clan_name' => (string)($row['clan_name'] ?? ''),
+        'clan_tag' => (string)($row['clan_tag'] ?? ''),
+        'stage' => $stage,
+        'boss_name' => (string)$cfg['name'],
+        'total_bars' => $totalBars,
+        'active_bars_left' => $activeBarsLeft,
+        'phases_left' => $phasesLeft,
+        'current_bar_hp' => $curBarHp,
+        'remaining_hp' => $remainingHp,
+        'total_stage_hp' => $totalStageHp,
+        'hp_pct' => $hpPct,
+        'total_dmg' => $totalDmg,
+        'all_cleared' => $allCleared,
+    ];
+};
+
 if ($pdo instanceof PDO) {
     try {
         $stFlags = $pdo->query('SELECT `id`, `NAME` FROM `flag_bag`');
@@ -115,10 +164,11 @@ if ($pdo instanceof PDO) {
             $stList = $pdo->prepare(
                 'SELECT `id`, `NAME`, `NAME_2`, `slogan`, `img_id`, `power_point`, ' .
                 '`max_member`, `clan_point`, `LEVEL`, `members`, `thanhTichBDKB` ' .
-                'FROM `clan` WHERE `NAME` LIKE ? OR `NAME_2` LIKE ? ' .
+                'FROM `clan` WHERE `NAME` LIKE ? ESCAPE \'!\' OR `NAME_2` LIKE ? ESCAPE \'!\' ' .
                 'ORDER BY `power_point` DESC, `LEVEL` DESC, `clan_point` DESC LIMIT 50'
             );
-            $like = '%' . $q . '%';
+            $escapedQ = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $q);
+            $like = '%' . $escapedQ . '%';
             $stList->execute([$like, $like]);
         } else {
             $stList = $pdo->query(
@@ -158,6 +208,80 @@ if ($pdo instanceof PDO) {
         $clans = [];
         $selectedClan = null;
     }
+
+    if ($dbReady) {
+        try {
+            $rawFlags = false;
+            if (function_exists('web_events_load_db_state')) {
+                $evState = web_events_load_db_state($pdo);
+                if (is_array($evState['events'] ?? null) && array_key_exists('FEATURE_GUILD_BOSS', $evState['events'])) {
+                    $fv = $evState['events']['FEATURE_GUILD_BOSS'];
+                    $guildBossEnabled = is_bool($fv)
+                        ? $fv
+                        : (is_numeric($fv) ? ((int)$fv !== 0) : in_array(strtolower(trim((string)$fv)), ['1', 'true', 'yes', 'on'], true));
+                }
+            } else {
+                $stFlag = $pdo->query('SELECT `events_json` FROM `web_event_state` WHERE `id` = 1 LIMIT 1');
+                $rawFlags = $stFlag ? $stFlag->fetchColumn() : false;
+                if (is_string($rawFlags) && $rawFlags !== '') {
+                    $decodedFlags = json_decode($rawFlags, true);
+                    if (is_array($decodedFlags) && array_key_exists('FEATURE_GUILD_BOSS', $decodedFlags)) {
+                        $fv = $decodedFlags['FEATURE_GUILD_BOSS'];
+                        $guildBossEnabled = is_bool($fv)
+                            ? $fv
+                            : (is_numeric($fv) ? ((int)$fv !== 0) : in_array(strtolower(trim((string)$fv)), ['1', 'true', 'yes', 'on'], true));
+                    }
+                }
+            }
+
+            if ($guildBossEnabled) {
+                $tz = new DateTimeZone('Asia/Ho_Chi_Minh');
+                $nowDt = new DateTimeImmutable('now', $tz);
+                $guildBossWeekKey = $nowDt->format('o-\WW');
+                $daysToNextMon = 8 - (int)$nowDt->format('N');
+                $nextResetDt = $nowDt->setTime(0, 0, 0)->modify('+' . $daysToNextMon . ' days');
+                $secsLeft = max(0, $nextResetDt->getTimestamp() - $nowDt->getTimestamp());
+                $cdDays = intdiv($secsLeft, 86400);
+                $cdHours = intdiv($secsLeft % 86400, 3600);
+                $cdMins = intdiv($secsLeft % 3600, 60);
+                $guildBossCountdown = ($cdDays > 0 ? ($cdDays . ' ngày ') : '') . $cdHours . ' giờ ' . $cdMins . ' phút';
+
+                $tblCheck = $pdo->query("SHOW TABLES LIKE 'clan_boss_state'");
+                if ($tblCheck && $tblCheck->fetchColumn() !== false) {
+                    if ($selectedClan) {
+                        $stBossOne = $pdo->prepare(
+                            'SELECT `clan_id`, `stage`, `phases_left`, `current_bar_hp`, `total_dmg_dealt` ' .
+                            'FROM `clan_boss_state` WHERE `clan_id` = ? AND `week_key` = ? LIMIT 1'
+                        );
+                        $stBossOne->execute([(int)$selectedClan['id'], $guildBossWeekKey]);
+                        $bRow = $stBossOne->fetch(PDO::FETCH_ASSOC);
+                        if ($bRow) {
+                            $bRow['clan_name'] = $selectedClan['name'];
+                            $bRow['clan_tag'] = $selectedClan['tag'];
+                            $selectedClanBoss = $buildGuildBossCard($bRow);
+                        }
+                    } else {
+                        $stBossTop = $pdo->prepare(
+                            'SELECT s.`clan_id`, s.`stage`, s.`phases_left`, s.`current_bar_hp`, s.`total_dmg_dealt`, ' .
+                            'c.`NAME` AS `clan_name`, c.`NAME_2` AS `clan_tag` ' .
+                            'FROM `clan_boss_state` s ' .
+                            'INNER JOIN `clan` c ON c.`id` = s.`clan_id` ' .
+                            'WHERE s.`week_key` = ? ' .
+                            'ORDER BY s.`stage` DESC, s.`total_dmg_dealt` DESC LIMIT 5'
+                        );
+                        $stBossTop->execute([$guildBossWeekKey]);
+                        foreach (($stBossTop->fetchAll(PDO::FETCH_ASSOC) ?: []) as $bRow) {
+                            $guildBossTopRows[] = $buildGuildBossCard($bRow);
+                        }
+                    }
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('[NROWEB GUILD BOSS SUMMARY ERROR] ' . $e->getMessage());
+            $selectedClanBoss = null;
+            $guildBossTopRows = [];
+        }
+    }
 } else {
     $dbReady = false;
 }
@@ -172,6 +296,17 @@ $extraHeadHtml = <<<'HTML'
 .ch-meta-val{font-family:var(--font-num);font-size:18px;font-weight:800;color:var(--wood-dark);margin-top:3px}
 .ch-role-0{background:var(--gold-trim);color:var(--wood-dark)}
 .ch-role-1{background:#fde68a;color:#78350f}
+.gb-card{margin:12px 0 16px;padding:12px 14px;background:var(--parchment);border:2px solid var(--wood-border);border-radius:var(--radius-md)}
+.gb-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.gb-title{font-size:15px;font-weight:800;color:#561d00}
+.gb-meta{font-size:12.5px;color:var(--ink-muted);font-weight:600}
+.gb-hp-wrap{position:relative;height:18px;border-radius:999px;background:#e7d8c5;border:1px solid var(--wood-border);overflow:hidden;margin:6px 0}
+.gb-hp-fill{height:100%;background:linear-gradient(90deg,#b91c1c,#ef4444);transition:width .25s ease}
+.gb-hp-fill.is-cleared{background:linear-gradient(90deg,#15803d,#22c55e)}
+.gb-hp-text{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--font-num);font-size:11.5px;font-weight:800;color:#2b1100;text-shadow:0 1px 0 rgba(255,255,255,.75)}
+.gb-stats{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--wood-dark);margin-top:4px}
+.gb-row-list{display:grid;gap:8px;margin-top:8px}
+.gb-row{padding:8px 10px;background:#fffaf2;border:1px solid var(--wood-border);border-radius:var(--radius-sm)}
 </style>
 HTML;
 
@@ -214,6 +349,32 @@ require __DIR__ . '/includes/portal_header.php';
                 <div style="font-weight:700;color:var(--wood-dark);margin-top:4px;"><?= e($selectedClan['flag_name']) ?></div>
               </div>
             </div>
+
+            <?php if ($guildBossEnabled && $selectedClanBoss): ?>
+              <div class="gb-card" aria-label="Tiến độ Boss Bang Hội tuần này">
+                <div class="gb-head">
+                  <div class="gb-title">Boss Bang Hội Tuần <?= e($guildBossWeekKey) ?> · Tầng <?= (int)$selectedClanBoss['stage'] ?>/7: <?= e($selectedClanBoss['boss_name']) ?></div>
+                  <div class="gb-meta">Reset sau: <strong><?= e($guildBossCountdown) ?></strong></div>
+                </div>
+                <div class="gb-hp-wrap" role="progressbar" aria-valuenow="<?= e((string)$selectedClanBoss['hp_pct']) ?>" aria-valuemin="0" aria-valuemax="100">
+                  <div class="gb-hp-fill<?= $selectedClanBoss['all_cleared'] ? ' is-cleared' : '' ?>" style="width:<?= e((string)($selectedClanBoss['all_cleared'] ? 100 : $selectedClanBoss['hp_pct'])) ?>%"></div>
+                  <div class="gb-hp-text">
+                    <?php if ($selectedClanBoss['all_cleared']): ?>
+                      Đã hạ gục toàn bộ 7 tầng!
+                    <?php else: ?>
+                      HP còn lại: <?= e(format_vn_number($selectedClanBoss['remaining_hp'])) ?> / <?= e(format_vn_number($selectedClanBoss['total_stage_hp'])) ?> (<?= e((string)$selectedClanBoss['hp_pct']) ?>%)
+                    <?php endif; ?>
+                  </div>
+                </div>
+                <div class="gb-stats">
+                  <span>Thanh máu còn lại: <strong><?= (int)$selectedClanBoss['active_bars_left'] ?> / <?= (int)$selectedClanBoss['total_bars'] ?></strong></span>
+                  <span>Tổng sát thương tuần: <strong><?= e(format_vn_number($selectedClanBoss['total_dmg'])) ?></strong></span>
+                  <?php if (!$selectedClanBoss['all_cleared']): ?>
+                    <span>Thanh hiện tại: <strong><?= e(format_vn_number($selectedClanBoss['current_bar_hp'])) ?></strong></span>
+                  <?php endif; ?>
+                </div>
+              </div>
+            <?php endif; ?>
 
             <h2 style="margin:8px 0 10px;color:#561d00;font-size:15.5px;">Danh Sách Thành Viên (<?= count($selectedClan['members']) ?>)</h2>
             <div class="nro-table-wrap">
@@ -283,6 +444,44 @@ require __DIR__ . '/includes/portal_header.php';
                   <div class="podium-score"><?= format_vn_number($top['power_point']) ?></div>
                 </div>
               <?php endforeach; ?>
+            </div>
+          <?php endif; ?>
+
+          <?php if ($guildBossEnabled && !$selectedClan && !empty($guildBossTopRows)): ?>
+            <div class="gb-card" aria-label="Tổng quan Boss Bang Hội tuần này">
+              <div class="gb-head">
+                <div class="gb-title">Boss Bang Hội Tuần <?= e($guildBossWeekKey) ?></div>
+                <div class="gb-meta">Reset sau: <strong><?= e($guildBossCountdown) ?></strong></div>
+              </div>
+              <div class="gb-row-list">
+                <?php foreach ($guildBossTopRows as $gb): ?>
+                  <div class="gb-row">
+                    <div class="gb-head" style="margin-bottom:4px;">
+                      <span>
+                        <a href="bang-hoi.php?id=<?= (int)$gb['clan_id'] ?>"><strong><?= e($gb['clan_name']) ?></strong></a>
+                        <?php if ($gb['clan_tag'] !== ''): ?>
+                          <span style="color:var(--ink-muted);font-size:12px;">[<?= e($gb['clan_tag']) ?>]</span>
+                        <?php endif; ?>
+                      </span>
+                      <span class="gb-meta">
+                        Tầng <?= (int)$gb['stage'] ?>/7 · <?= e($gb['boss_name']) ?> ·
+                        <?php if ($gb['all_cleared']): ?>
+                          <strong>Hoàn thành</strong>
+                        <?php else: ?>
+                          Còn <strong><?= (int)$gb['active_bars_left'] ?>/<?= (int)$gb['total_bars'] ?></strong> thanh
+                        <?php endif; ?>
+                      </span>
+                    </div>
+                    <div class="gb-hp-wrap" style="height:14px;margin:4px 0;">
+                      <div class="gb-hp-fill<?= $gb['all_cleared'] ? ' is-cleared' : '' ?>" style="width:<?= e((string)($gb['all_cleared'] ? 100 : $gb['hp_pct'])) ?>%"></div>
+                      <div class="gb-hp-text" style="font-size:10.5px;">
+                        <?= $gb['all_cleared'] ? 'Đã hạ gục' : (e((string)$gb['hp_pct']) . '% HP · ' . e(format_vn_number($gb['remaining_hp']))) ?>
+                      </div>
+                    </div>
+                    <div class="gb-meta">Tổng sát thương: <strong><?= e(format_vn_number($gb['total_dmg'])) ?></strong></div>
+                  </div>
+                <?php endforeach; ?>
+              </div>
             </div>
           <?php endif; ?>
 
