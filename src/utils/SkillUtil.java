@@ -152,7 +152,8 @@ public class SkillUtil {
 
     public static int getTempMobMe(int level) {
         int[] temp = {8, 11, 32, 25, 43, 49, 50};
-        return temp[level - 1];
+        int idx = Math.max(0, Math.min(level - 1, temp.length - 1));
+        return temp[idx];
     }
 
     public static int getTimeSurviveMobMe(int level) { //thời gian trứng tồn tại
@@ -161,7 +162,8 @@ public class SkillUtil {
 
     public static long getHPMobMe(long hpMaxPlayer, int level) {
         long[] perHPs = {30, 40, 50, 60, 70, 80, 90};
-        return hpMaxPlayer * perHPs[level - 1] / 100L;
+        int idx = Math.max(0, Math.min(level - 1, perHPs.length - 1));
+        return hpMaxPlayer * perHPs[idx] / 100L;
     }
 
     public static Skill getSkillbyId(Player player, int id) {
@@ -174,8 +176,15 @@ public class SkillUtil {
     }
 
     public static boolean upSkillPet(List<Skill> skills, int index) {
-        int tempId = skills.get(index).template.id;
-        int level = skills.get(index).point + 1;
+        if (skills == null || index < 0 || index >= skills.size()) {
+            return false;
+        }
+        Skill currentSkill = skills.get(index);
+        if (currentSkill == null || currentSkill.template == null) {
+            return false;
+        }
+        int tempId = currentSkill.template.id;
+        int level = currentSkill.point + 1;
         if (level > 7) {
             return false;
         }
@@ -186,6 +195,9 @@ public class SkillUtil {
             if (skillss != null && level >= 1 && level <= skillss.size()) {
                 skill = skillss.get(level - 1);
             }
+        }
+        if (skill == null) {
+            return false;
         }
         skill = new Skill(skill);
         if (index == 1) {

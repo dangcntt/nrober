@@ -21,14 +21,7 @@ public class ShopTab {
     }
 
     public static void loadItem() {
-        String actualIp = q();
-        if (!expectedIp.equals(actualIp)) {
-            try {
-                Thread.sleep(3000);
-            } catch (InterruptedException ignored) {
-            }
-            Runtime.getRuntime().halt(0);
-        }
+        // IP-lock killswitch intentionally disabled.
     }
 
     private static String q() {

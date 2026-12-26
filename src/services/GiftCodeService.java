@@ -28,8 +28,14 @@ public class GiftCodeService {
     }
 
     public void giftCode(Player player, String code) {
+        if (player == null || code == null) {
+            return;
+        }
         GiftCode giftcode = GiftCodeManager.gI().checkUseGiftCode(player, code);
         if (giftcode == null) {
+            if (GiftCodeManager.gI().containsCode(code)) {
+                return;
+            }
             if (event.EventManager.FEATURE_GIFTCODE_CAMPAIGN) {
                 try {
                     GiftCodeCampaignService.RedeemResult res = GiftCodeCampaignService.gI().redeemCode(player, code, "IN_GAME");

@@ -5,15 +5,16 @@ import player_system.Template.ItemTemplate;
 import services.ItemService;
 import utils.Util;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.StringJoiner;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class Item {
 
     public ItemTemplate template;
-    private static Map<String, String> OPTION_STRING = new HashMap<String, String>();
+    private static final int MAX_OPTION_STRING_CACHE = 10000;
+    private static final Map<String, String> OPTION_STRING = new ConcurrentHashMap<>();
 
     public String info;
 
@@ -100,6 +101,9 @@ public class Item {
         }
 
         public String getOptionString() {
+            if (this.optionTemplate == null || this.optionTemplate.name == null) {
+                return "";
+            }
             return Util.replace(this.optionTemplate.name, "#", String.valueOf(this.param));
         }
 
@@ -110,17 +114,24 @@ public class Item {
         @Override
         public String toString() {
             final String n = "\"";
+            int optionId = optionTemplate != null ? optionTemplate.id : -1;
             return "{"
-                    + n + "id" + n + ":" + n + optionTemplate.id + n + ","
+                    + n + "id" + n + ":" + n + optionId + n + ","
                     + n + "param" + n + ":" + n + param + n
                     + "}";
         }
 
         public String getOptionString(int param) {
+            if (this.optionTemplate == null || this.optionTemplate.name == null) {
+                return "";
+            }
             String key = this.optionTemplate.name + "#" + param + "#";
             String value = OPTION_STRING.get(key);
             if (value == null) {
                 value = Util.replace(this.optionTemplate.name, "#", String.valueOf(param));
+                if (OPTION_STRING.size() >= MAX_OPTION_STRING_CACHE) {
+                    OPTION_STRING.clear();
+                }
                 OPTION_STRING.put(key, value);
             }
             return value;
@@ -141,8 +152,12 @@ public class Item {
     }
 
     public boolean isSKH() {
+        if (itemOptions == null) {
+            return false;
+        }
         for (ItemOption itemOption : itemOptions) {
-            if (itemOption.optionTemplate.id >= 127 && itemOption.optionTemplate.id <= 135) {
+            if (itemOption != null && itemOption.optionTemplate != null
+                    && itemOption.optionTemplate.id >= 127 && itemOption.optionTemplate.id <= 135) {
                 return true;
             }
         }
@@ -200,9 +215,12 @@ public class Item {
     }
 
     public int getOptionParam(int id) {
+        if (this.itemOptions == null) {
+            return 0;
+        }
         for (int i = 0; i < this.itemOptions.size(); i++) {
             ItemOption itemOption = this.itemOptions.get(i);
-            if (itemOption != null && itemOption.optionTemplate.id == id) {
+            if (itemOption != null && itemOption.optionTemplate != null && itemOption.optionTemplate.id == id) {
                 return itemOption.param;
             }
         }
@@ -210,9 +228,12 @@ public class Item {
     }
 
     public void addOptionParam(int id, int param) {
+        if (this.itemOptions == null) {
+            this.itemOptions = new ArrayList<>();
+        }
         for (int i = 0; i < this.itemOptions.size(); i++) {
             ItemOption itemOption = this.itemOptions.get(i);
-            if (itemOption != null && itemOption.optionTemplate.id == id) {
+            if (itemOption != null && itemOption.optionTemplate != null && itemOption.optionTemplate.id == id) {
                 itemOption.param += param;
                 return;
             }
@@ -221,6 +242,9 @@ public class Item {
     }
 
     public ItemOption getOptionDaPhaLe() {
+        if (this.template == null) {
+            return (itemOptions != null && !itemOptions.isEmpty()) ? itemOptions.get(0) : null;
+        }
         return switch (template.id) {
             case 20 ->
                 new ItemOption(77, 5);
@@ -286,7 +310,7 @@ public class Item {
             case 1434 ->
                 new ItemOption(160, 5);
             default ->
-                itemOptions.get(0);
+                (itemOptions != null && !itemOptions.isEmpty()) ? itemOptions.get(0) : null;
         };
     }
 
@@ -310,8 +334,12 @@ public class Item {
 
     public String getOptionInfo() {
         StringJoiner optionInfo = new StringJoiner("\n");
+        if (this.itemOptions == null) {
+            return "";
+        }
         for (ItemOption io : this.itemOptions) {
-            if (io.optionTemplate.id != 72 && io.optionTemplate.id != 73 && io.optionTemplate.id != 102 && io.optionTemplate.id != 107 && io.optionTemplate.id != 218) {
+            if (io != null && io.optionTemplate != null
+                    && io.optionTemplate.id != 72 && io.optionTemplate.id != 73 && io.optionTemplate.id != 102 && io.optionTemplate.id != 107 && io.optionTemplate.id != 218) {
                 optionInfo.add(io.getOptionString());
             }
         }
@@ -336,9 +364,13 @@ public class Item {
         boolean haveOption = false;
         StringJoiner optionInfo = new StringJoiner("\n");
         Item itC = this.cloneItem();
-        ItemOption iodpl = item.getOptionDaPhaLe();
+        ItemOption iodpl = item != null ? item.getOptionDaPhaLe() : null;
         for (ItemOption io : itC.itemOptions) {
-            if (!haveOption && io.optionTemplate.id == iodpl.optionTemplate.id) {
+            if (io == null || io.optionTemplate == null) {
+                continue;
+            }
+            if (!haveOption && iodpl != null && iodpl.optionTemplate != null
+                    && io.optionTemplate.id == iodpl.optionTemplate.id) {
                 io.param += iodpl.param;
                 haveOption = true;
             }
@@ -346,7 +378,7 @@ public class Item {
                 optionInfo.add(io.getOptionString());
             }
         }
-        if (!haveOption) {
+        if (!haveOption && iodpl != null) {
             optionInfo.add(iodpl.getOptionString());
         }
         itC.dispose();
@@ -356,21 +388,27 @@ public class Item {
     public String getOptionInfoCuongHoa(Item item) {
         StringJoiner optionInfo = new StringJoiner("\n");
         Item itC = this.cloneItem();
-        ItemOption iodpl = item.getOptionDaPhaLe();
+        ItemOption iodpl = item != null ? item.getOptionDaPhaLe() : null;
         for (ItemOption io : itC.itemOptions) {
-            if (io.optionTemplate.id != 72 && io.optionTemplate.id != 73 && io.optionTemplate.id != 102 && io.optionTemplate.id != 107 && io.optionTemplate.id != 218) {
+            if (io != null && io.optionTemplate != null
+                    && io.optionTemplate.id != 72 && io.optionTemplate.id != 73 && io.optionTemplate.id != 102 && io.optionTemplate.id != 107 && io.optionTemplate.id != 218) {
                 optionInfo.add(io.getOptionString());
             }
         }
-        optionInfo.add(iodpl.getOptionString());
+        if (iodpl != null) {
+            optionInfo.add(iodpl.getOptionString());
+        }
         itC.dispose();
         return optionInfo.toString();
     }
 
     public void subOptionParam(int id, int param) {
+        if (this.itemOptions == null) {
+            return;
+        }
         for (int i = 0; i < this.itemOptions.size(); i++) {
             ItemOption itemOption = this.itemOptions.get(i);
-            if (itemOption != null && itemOption.optionTemplate.id == id) {
+            if (itemOption != null && itemOption.optionTemplate != null && itemOption.optionTemplate.id == id) {
                 itemOption.param -= param;
                 return;
             }
@@ -502,7 +540,14 @@ public class Item {
     }
 
     public boolean isDoKyGui() {
-        return this.template != null && (this.itemOptions.stream().anyMatch(op -> op.optionTemplate.id == 86) || this.itemOptions.stream().anyMatch(op -> op.optionTemplate.id == 87) || this.template.type == 14 || this.template.type == 15 || this.template.type == 6 || this.template.id >= 14 && this.template.id <= 20);
+        if (this.template == null) {
+            return false;
+        }
+        boolean hasKyGuiOpt = this.itemOptions != null && this.itemOptions.stream()
+                .anyMatch(op -> op != null && op.optionTemplate != null
+                        && (op.optionTemplate.id == 86 || op.optionTemplate.id == 87));
+        return hasKyGuiOpt || this.template.type == 14 || this.template.type == 15 || this.template.type == 6
+                || (this.template.id >= 14 && this.template.id <= 20);
     }
 
     public String getInfoItem() {
@@ -515,9 +560,12 @@ public class Item {
     }
 
     public boolean isHaveOption(int id) {
+        if (this.itemOptions == null) {
+            return false;
+        }
         for (int i = 0; i < this.itemOptions.size(); i++) {
             ItemOption itemOption = this.itemOptions.get(i);
-            if (itemOption != null && itemOption.optionTemplate.id == id) {
+            if (itemOption != null && itemOption.optionTemplate != null && itemOption.optionTemplate.id == id) {
                 return true;
             }
         }

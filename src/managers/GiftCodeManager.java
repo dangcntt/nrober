@@ -21,9 +21,28 @@ public class GiftCodeManager {
         return instance;
     }
 
-    public synchronized GiftCode checkUseGiftCode(Player player, String code) {
+    public synchronized boolean containsCode(String code) {
+        if (code == null) {
+            return false;
+        }
         for (GiftCode giftCode : listGiftCode) {
-            if (giftCode.code.equals(code)) {
+            if (giftCode != null && code.equals(giftCode.code)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public synchronized GiftCode checkUseGiftCode(Player player, String code) {
+        if (player == null || code == null) {
+            return null;
+        }
+        for (GiftCode giftCode : listGiftCode) {
+            if (giftCode != null && code.equals(giftCode.code)) {
+                if (giftCode.timeCode()) {
+                    Service.gI().sendThongBaoOK(player, "Code đã hết hạn");
+                    return null;
+                }
                 if (giftCode.countLeft <= 0) {
                     Service.gI().sendThongBaoOK(player, "Giftcode đã hết");
                     return null;
@@ -59,7 +78,7 @@ public class GiftCodeManager {
         }
         StringBuilder sb = new StringBuilder();
         for (GiftCode giftCode : listGiftCode) {
-            sb.append("Code: ").append(giftCode.code).append(", Số lượng còn lại: ").append(giftCode.countLeft).append("\b")
+            sb.append("Code: ").append(giftCode.code).append(", Số lượng còn lại: ").append(giftCode.countLeft).append(", ")
                     .append("Ngày tạo: ")
                     .append(giftCode.datecreate).append(", Ngày hết hạn: ").append(giftCode.dateexpired)
                     .append("\n");

@@ -35,20 +35,12 @@ public class TabShopDanhHieu extends TabShop {
                 }
 
                 if (shouldAdd) {
-                    List<Item.ItemOption> listOptionBackup = new ArrayList<>();
-                    for (Item.ItemOption opt : itemShop.options) {
-                        if (opt.optionTemplate.id != 220) {
-                            listOptionBackup.add(opt);
-                        }
-                    }
+                    ItemShop cloned = new ItemShop(itemShop);
+                    cloned.options.removeIf(opt -> opt != null && opt.optionTemplate != null && opt.optionTemplate.id == 220);
+                    int percent = BadgesTaskService.sendPercenBadgesTask(player, BagesTemplate.fineIdEffectbyIdItem(cloned.temp.id));
+                    cloned.options.add(new Item.ItemOption(220, percent));
 
-                    itemShop.options.clear();
-                    int percent = BadgesTaskService.sendPercenBadgesTask(player, BagesTemplate.fineIdEffectbyIdItem(itemShop.temp.id));
-
-                    itemShop.options.addAll(listOptionBackup);
-                    itemShop.options.add(new Item.ItemOption(220, percent));
-
-                    this.itemShops.add(new ItemShop(itemShop));
+                    this.itemShops.add(cloned);
                 }
             }
         }

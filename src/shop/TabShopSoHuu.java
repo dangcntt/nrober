@@ -33,13 +33,14 @@ public class TabShopSoHuu extends TabShop {
                     }
                 }
                 if (shouldAdd) {
-                    for (Item.ItemOption option : itemShop.options) {
-                        if (option.optionTemplate.id == 93) {
-                            option.param = BadgesTaskService.sendDay(player, BagesTemplate.fineIdEffectbyIdItem(itemShop.temp.id));
+                    ItemShop cloned = new ItemShop(itemShop);
+                    for (Item.ItemOption option : cloned.options) {
+                        if (option != null && option.optionTemplate != null && option.optionTemplate.id == 93) {
+                            option.param = BadgesTaskService.sendDay(player, BagesTemplate.fineIdEffectbyIdItem(cloned.temp.id));
                             break;
                         }
                     }
-                    this.itemShops.add(new ItemShop(itemShop));
+                    this.itemShops.add(cloned);
                 }
             }
         }

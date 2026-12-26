@@ -8,6 +8,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
@@ -170,11 +171,18 @@ public class Logger {
         }
     }
 
+    private static final ExecutorService FILE_LOG_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "logger-file-writer");
+        t.setDaemon(true);
+        return t;
+    });
+    private static final ThreadLocal<SimpleDateFormat> FILE_LOG_DATE_FORMAT =
+            ThreadLocal.withInitial(() -> new SimpleDateFormat("dd/MM/yyyy + HH:mm:ss"));
+
     public static void fileLog(String playerName, String string) {
-        Executors.newSingleThreadExecutor().submit(() -> {
+        FILE_LOG_EXECUTOR.submit(() -> {
             try {
-                SimpleDateFormat formatter = new SimpleDateFormat("dd/MM/yyyy + HH:mm:ss");
-                String timeNow = formatter.format(new Date());
+                String timeNow = FILE_LOG_DATE_FORMAT.get().format(new Date());
                 String logEntry = timeNow + " + " + string;
                 writeFile("log/" + playerName + "_log.txt", logEntry);
             } catch (IOException e) {
@@ -184,7 +192,10 @@ public class Logger {
 
     private static void writeFile(String filePath, String content) throws IOException {
         File file = new File(filePath);
-        file.getParentFile().mkdirs();
+        File parent = file.getParentFile();
+        if (parent != null && !parent.exists()) {
+            parent.mkdirs();
+        }
         try (FileWriter fw = new FileWriter(file, true); BufferedWriter bw = new BufferedWriter(fw); PrintWriter out = new PrintWriter(bw)) {
             out.println(content);
         }

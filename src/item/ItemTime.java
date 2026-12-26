@@ -30,6 +30,7 @@ public class ItemTime {
     public static final int TIME_CMS = 3600000;
     public static final int TIME_DK = 1800000;
     public static final int TIME_NCD = 1800000;
+    public static final int TIME_KHAU_TRANG = 1800000;
 
     private Player player;
 
@@ -192,6 +193,16 @@ public class ItemTime {
         if (isUseCMS) {
             if (Util.canDoWithTime(lastTimeUseCMS, TIME_CMS)) {
                 isUseCMS = false;
+            }
+        }
+        if (isUseNCD) {
+            if (Util.canDoWithTime(lastTimeUseNCD, TIME_NCD)) {
+                isUseNCD = false;
+            }
+        }
+        if (isUseKhauTrang) {
+            if (Util.canDoWithTime(lastTimeKhauTrang, TIME_KHAU_TRANG)) {
+                isUseKhauTrang = false;
             }
         }
         if (isUseGTPT) {

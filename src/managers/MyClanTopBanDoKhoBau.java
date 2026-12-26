@@ -27,8 +27,9 @@ import services.ItemService;
 public class MyClanTopBanDoKhoBau {
 
     @Getter
-    private List<Player> list = new ArrayList<>();
+    private volatile List<Player> list = new ArrayList<>();
     private long lastLoadedTime = 0;
+    private int lastLeaderId = -1;
 
     private static final MyClanTopBanDoKhoBau INSTANCE = new MyClanTopBanDoKhoBau();
 
@@ -36,14 +37,15 @@ public class MyClanTopBanDoKhoBau {
         return INSTANCE;
     }
 
-    public void load2(int idLeader) {
-        list.clear();
+    public synchronized void load2(int idLeader) {
         long now = System.currentTimeMillis();
-        if (now - lastLoadedTime < 5000) {
+        if (now - lastLoadedTime < 5000 && lastLeaderId == idLeader) {
             return;
         }
         lastLoadedTime = now;
+        lastLeaderId = idLeader;
 
+        List<Player> newList = new ArrayList<>();
         try (Connection con = LocalManager.getConnection(); PreparedStatement ps = con.prepareStatement(
                 "SELECT *, "
                 + "SUBSTRING_INDEX(SUBSTRING_INDEX(thanhTichBang, ',', 1), '[', -1) AS so1, "
@@ -53,16 +55,17 @@ public class MyClanTopBanDoKhoBau {
                 + "FROM player "
                 + "WHERE CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(SUBSTRING_INDEX(thanhTichBang, ',', 2), ',', -1), ']', 1) AS SIGNED) > 0 "
                 + "AND id = ? "
-                + "ORDER BY so2 DESC, so1 ASC LIMIT 100")) {
+                + "ORDER BY so2 DESC, so3 ASC LIMIT 100")) {
 
             ps.setInt(1, idLeader);
 
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Player player = extractPlayerFromResultSet(rs);
-                    list.add(player);
+                    newList.add(player);
                 }
             }
+            this.list = newList;
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -89,10 +92,19 @@ public class MyClanTopBanDoKhoBau {
     }
 
     private void extractDataPoint(String dataPoint, Player player) {
-        JSONValue jv = new JSONValue();
-        JSONArray dataArray = (JSONArray) jv.parse(dataPoint);
-        player.nPoint.power = Long.parseLong(dataArray.get(11).toString());
-        dataArray.clear();
+        if (dataPoint == null || dataPoint.isEmpty()) {
+            return;
+        }
+        Object parsed = JSONValue.parse(dataPoint);
+        if (parsed instanceof JSONArray dataArray) {
+            if (dataArray.size() > 11 && dataArray.get(11) != null) {
+                try {
+                    player.nPoint.power = Long.parseLong(String.valueOf(dataArray.get(11)));
+                } catch (NumberFormatException ignored) {
+                }
+            }
+            dataArray.clear();
+        }
     }
 
     private void extractItemsBody(String itemsBody, Player player) {

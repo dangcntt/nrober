@@ -15,6 +15,9 @@ import org.apache.commons.lang.ArrayUtils;
 import java.time.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import map.ItemMap;
 import map.Zone;
 import services.Service;
@@ -27,14 +30,26 @@ import services.Service;
 public class Util {
 
     private static final Random rand;
-    private static final SimpleDateFormat dateFormat;
-    private static SimpleDateFormat dateFormatDay = new SimpleDateFormat("yyyy-MM-dd");
+    private static final ThreadLocal<SimpleDateFormat> dateFormat =
+            ThreadLocal.withInitial(() -> new SimpleDateFormat("yyyy-MM-dd HH:mm:ss"));
+    private static final ThreadLocal<SimpleDateFormat> dateFormatDay =
+            ThreadLocal.withInitial(() -> new SimpleDateFormat("yyyy-MM-dd"));
     private static final Locale locale = new Locale("vi", "VN");
     private static final NumberFormat num = NumberFormat.getInstance(locale);
+    private static final AtomicInteger TASK_THREAD_SEQ = new AtomicInteger(1);
+    private static final ExecutorService SHARED_EXECUTOR = Executors.newCachedThreadPool(r -> {
+        Thread t = new Thread(r, "util-task-" + TASK_THREAD_SEQ.getAndIncrement());
+        t.setDaemon(true);
+        return t;
+    });
+    private static final ScheduledExecutorService SHARED_SCHEDULER = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "util-timeout");
+        t.setDaemon(true);
+        return t;
+    });
 
     static {
         rand = new Random();
-        dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
     }
 
     public static int createIdBossClone(int idPlayer) {
@@ -183,14 +198,17 @@ public class Util {
     }
 
     public static int nextInt(int[] percen) {
-        int next = nextInt(1000), i;
-        for (i = 0; i < percen.length; i++) {
+        if (percen == null || percen.length == 0) {
+            return -1;
+        }
+        int next = nextInt(1000);
+        for (int i = 0; i < percen.length; i++) {
             if (next < percen[i]) {
                 return i;
             }
             next -= percen[i];
         }
-        return i;
+        return percen.length - 1;
     }
 
     public static int getOne(int n1, int n2) {
@@ -215,7 +233,15 @@ public class Util {
     }
 
     public static boolean isTrue(long ratioPercentage, long totalPercentage, int accuracy) {
-        return Util.nextLong(totalPercentage * accuracy) < ratioPercentage && Util.nextInt(accuracy) == 0;
+        if (totalPercentage <= 0 || accuracy <= 0 || ratioPercentage <= 0) {
+            return false;
+        }
+        if (totalPercentage > Long.MAX_VALUE / accuracy) {
+            return rand.nextDouble() < ((double) ratioPercentage / totalPercentage) / accuracy
+                    && Util.nextInt(accuracy) == 0;
+        }
+        long bound = totalPercentage * (long) accuracy;
+        return Util.nextLong(bound) < ratioPercentage && Util.nextInt(accuracy) == 0;
     }
 
     public static int highlightsItem(boolean highlights, int value) {
@@ -332,7 +358,7 @@ public class Util {
     public static int randomBossId() {
         int bossId = Util.nextInt(-1000000, -100000);
         while (BossManager.gI().getBossById(bossId) != null) {
-            bossId = Util.nextInt(-1000000, 100000);
+            bossId = Util.nextInt(-1000000, -100000);
         }
         return bossId;
     }
@@ -354,6 +380,9 @@ public class Util {
     }
 
     public static String formatNumber(long j) {
+        if (j < 0) {
+            return j == Long.MIN_VALUE ? "-9.223.372.036.854.775.808" : "-" + formatNumber(-j);
+        }
         long j2 = (j / 1000) + 1;
         String str = "";
         int i = 0;
@@ -396,14 +425,14 @@ public class Util {
     }
 
     public static void threadPool(Runnable task) {
-        ExecutorService executor = Executors.newSingleThreadExecutor();
-        executor.submit(() -> {
+        if (task == null) {
+            return;
+        }
+        SHARED_EXECUTOR.submit(() -> {
             try {
                 task.run();
             } catch (Exception e) {
                 Logger.error(e + "\n");
-            } finally {
-                executor.shutdown();
             }
         });
     }
@@ -421,13 +450,16 @@ public class Util {
     }
 
     public static void setTimeout(Runnable runnable, int delay) {
-        Executors.newSingleThreadExecutor().submit(() -> {
+        if (runnable == null) {
+            return;
+        }
+        SHARED_SCHEDULER.schedule(() -> {
             try {
-                Thread.sleep(delay);
                 runnable.run();
-            } catch (InterruptedException e) {
+            } catch (Exception e) {
+                Logger.error(e + "\n");
             }
-        });
+        }, Math.max(0, delay), TimeUnit.MILLISECONDS);
     }
 
     public static String addSlashes(String input) {
@@ -461,45 +493,7 @@ public class Util {
     }
 
     public static String dvp(long j) {
-        long j2 = (j / 1000) + 1;
-        String str = "";
-        int i = 0;
-        while (((long) i) < j2) {
-            if (j >= 1000) {
-                long j3 = j % 1000;
-                if (j3 == 0) {
-                    StringBuilder stringBuilder = new StringBuilder();
-                    stringBuilder.append(".000");
-                    stringBuilder.append(str);
-                    str = stringBuilder.toString();
-                } else {
-                    StringBuilder stringBuilder2;
-                    String str2;
-                    if (j3 < 10) {
-                        stringBuilder2 = new StringBuilder();
-                        str2 = ".00";
-                    } else if (j3 < 100) {
-                        stringBuilder2 = new StringBuilder();
-                        str2 = ".0";
-                    } else {
-                        stringBuilder2 = new StringBuilder();
-                        str2 = ".";
-                    }
-                    stringBuilder2.append(str2);
-                    stringBuilder2.append(j3);
-                    stringBuilder2.append(str);
-                    str = stringBuilder2.toString();
-                }
-                j /= 1000;
-                i++;
-            } else {
-                StringBuilder stringBuilder3 = new StringBuilder();
-                stringBuilder3.append(j);
-                stringBuilder3.append(str);
-                return stringBuilder3.toString();
-            }
-        }
-        return str;
+        return formatNumber(j);
     }
 
     public static String dvp2(double n) {
@@ -515,10 +509,11 @@ public class Util {
         return String.valueOf((int) n);
     }
 
-    public static synchronized boolean compareDay(Date now, Date when) {
+    public static boolean compareDay(Date now, Date when) {
         try {
-            Date date1 = Util.dateFormatDay.parse(Util.dateFormatDay.format(now));
-            Date date2 = Util.dateFormatDay.parse(Util.dateFormatDay.format(when));
+            SimpleDateFormat formatter = Util.dateFormatDay.get();
+            Date date1 = formatter.parse(formatter.format(now));
+            Date date2 = formatter.parse(formatter.format(when));
             return !date1.equals(date2) && !date1.before(date2);
         } catch (Exception e) {
             e.printStackTrace();
@@ -532,13 +527,14 @@ public class Util {
     }
 
     public static String toDateString(Date date) {
+        SimpleDateFormat formatter = Util.dateFormat.get();
         try {
-            String a = Util.dateFormat.format(date);
+            String a = formatter.format(date);
             return a;
         } catch (Exception e) {
             e.printStackTrace();
             Date now = new Date();
-            return dateFormat.format(now);
+            return formatter.format(now);
         }
     }
 

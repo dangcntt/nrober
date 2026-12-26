@@ -87,12 +87,22 @@ public class ShenronEvent {
     }
 
     public void showConfirmShenron(byte select) {
+        if (player == null) {
+            return;
+        }
         this.select = select;
         String wish = null;
         switch (player.idMark.getShenronType()) {
             case 0:
-                wish = SHENRON_WISHES[select];
+                if (select >= 0 && select < SHENRON_WISHES.length) {
+                    wish = SHENRON_WISHES[select];
+                }
                 break;
+        }
+        if (wish == null) {
+            Service.gI().sendThongBao(player, "Điều ước không hợp lệ.");
+            sendWhishesShenron();
+            return;
         }
         NpcService.gI().createMenuRongThieng(player, ConstNpc.SHENRON_EVENT_CONFIRM, "Ngươi có chắc muốn ước?", wish, "Từ chối");
     }
@@ -129,9 +139,14 @@ public class ShenronEvent {
                 switch (this.select) {
                     case 0: //thay chiêu 3-4 đệ tử
                         if (player.pet != null) {
-                            if (player.pet.playerSkill.skills.get(2).skillId != -1) {
+                            if (player.pet.playerSkill != null && player.pet.playerSkill.skills != null
+                                    && player.pet.playerSkill.skills.size() > 2
+                                    && player.pet.playerSkill.skills.get(2) != null
+                                    && player.pet.playerSkill.skills.get(2).skillId != -1) {
                                 player.pet.openSkill3();
-                                if (player.pet.playerSkill.skills.get(3).skillId != -1) {
+                                if (player.pet.playerSkill.skills.size() > 3
+                                        && player.pet.playerSkill.skills.get(3) != null
+                                        && player.pet.playerSkill.skills.get(3).skillId != -1) {
                                     player.pet.openSkill4();
                                 }
                             } else {
@@ -147,7 +162,11 @@ public class ShenronEvent {
                         break;
                     case 1:
                         if (player.pet != null) {
-                            if (SkillUtil.upSkillPet(player.pet.playerSkill.skills, 4)) {
+                            if (player.pet.playerSkill != null && player.pet.playerSkill.skills != null
+                                    && player.pet.playerSkill.skills.size() > 4
+                                    && player.pet.playerSkill.skills.get(4) != null
+                                    && player.pet.playerSkill.skills.get(4).template != null
+                                    && SkillUtil.upSkillPet(player.pet.playerSkill.skills, 4)) {
                                 Service.gI().chatJustForMe(player, player.pet, "Cám ơn sư phụ");
                             } else {
                                 Service.gI().sendThongBao(player, "Skill đã đạt cấp tối đa hoặc đệ ngươi chưa có skill 5.");
@@ -161,13 +180,17 @@ public class ShenronEvent {
                         }
                         break;
                     case 2:// Tăng hp, ki, sd
-                        int timeRX = player.itemTime.timeRX / 1000 + 1800;
+                        long remainingMs = player.itemTime.isUseRX
+                                ? Math.max(0L, player.itemTime.timeRX - (System.currentTimeMillis() - player.itemTime.lastTimeUseRX))
+                                : 0L;
+                        long newTimeRX = remainingMs / 1000L + 1800L;
                         int maxTimeInSeconds = 32767;
-                        if (timeRX >= maxTimeInSeconds) {
+                        if (newTimeRX >= maxTimeInSeconds) {
                             Service.gI().sendThongBao(player, "Ước ít thôi con :v");
                             sendWhishesShenron();
                             return;
                         }
+                        int timeRX = (int) newTimeRX;
                         player.itemTime.isUseRX = true;
                         player.itemTime.timeRX = timeRX * 1000;
                         player.itemTime.lastTimeUseRX = System.currentTimeMillis();
@@ -220,17 +243,21 @@ public class ShenronEvent {
     public void shenronLeave() {
         if (!shenronLeave) {
             shenronLeave = true;
-            if (player != null && player.zone != null) {
-                player.shenronEvent = null;
-                if (!leaveMap) {
-                    NpcService.gI().createTutorial(player, 0, "Điều ước của ngươi đã được thực hiện...tạm biệt");
+            if (player != null) {
+                if (player.zone != null) {
+                    player.shenronEvent = null;
+                    if (!leaveMap) {
+                        NpcService.gI().createTutorial(player, 0, "Điều ước của ngươi đã được thực hiện...tạm biệt");
+                    }
+                    activeShenron(false, DRAGON_EVENT);
+                    player.isShenronAppear = false;
+                    select = -1;
                 }
-                activeShenron(false, DRAGON_EVENT);
-                player.isShenronAppear = false;
-                select = -1;
+                player.lastTimeShenronAppeared = System.currentTimeMillis();
             }
-            zone.shenronType = -1;
-            player.lastTimeShenronAppeared = System.currentTimeMillis();
+            if (zone != null) {
+                zone.shenronType = -1;
+            }
             ShenronEventManager.gI().remove(this);
         }
     }

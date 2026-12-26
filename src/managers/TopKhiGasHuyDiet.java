@@ -22,7 +22,7 @@ import org.json.simple.JSONValue;
 public class TopKhiGasHuyDiet {
 
     @Getter
-    private List<Player> list = new ArrayList<>();
+    private volatile List<Player> list = new ArrayList<>();
     private static final TopKhiGasHuyDiet INSTANCE = new TopKhiGasHuyDiet();
 
     public static TopKhiGasHuyDiet getInstance() {
@@ -30,9 +30,14 @@ public class TopKhiGasHuyDiet {
     }
     private long timeLoad;
 
-    public void load() {
-        list.clear();
+    public synchronized void load() {
+        long now = System.currentTimeMillis();
+        if (now - timeLoad < 5000) {
+            return;
+        }
+        timeLoad = now;
 
+        List<Player> newList = new ArrayList<>();
         try (Connection con = LocalManager.getConnection(); PreparedStatement ps = con.prepareStatement(
                 "SELECT *, "
                 + "SUBSTRING_INDEX(SUBSTRING_INDEX(thanhTichKhiGas, ',', 1), '[', -1) AS so1, "
@@ -41,14 +46,15 @@ public class TopKhiGasHuyDiet {
                 + "CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(thanhTichKhiGas, ',', 4), ',', -1) AS SIGNED) AS so4 "
                 + "FROM player "
                 + "WHERE CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(SUBSTRING_INDEX(thanhTichKhiGas, ',', 2), ',', -1), ']', 1) AS SIGNED) > 0 "
-                + "ORDER BY so2 DESC, so1 ASC LIMIT 100")) {
+                + "ORDER BY so2 DESC, so3 ASC LIMIT 100")) {
 
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Player player = extractPlayerFromResultSet(rs);
-                    list.add(player);
+                    newList.add(player);
                 }
             }
+            this.list = newList;
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -75,10 +81,19 @@ public class TopKhiGasHuyDiet {
     }
 
     private void extractDataPoint(String dataPoint, Player player) {
-        JSONValue jv = new JSONValue();
-        JSONArray dataArray = (JSONArray) jv.parse(dataPoint);
-        player.nPoint.power = Long.parseLong(dataArray.get(11).toString());
-        dataArray.clear();
+        if (dataPoint == null || dataPoint.isEmpty()) {
+            return;
+        }
+        Object parsed = JSONValue.parse(dataPoint);
+        if (parsed instanceof JSONArray dataArray) {
+            if (dataArray.size() > 11 && dataArray.get(11) != null) {
+                try {
+                    player.nPoint.power = Long.parseLong(String.valueOf(dataArray.get(11)));
+                } catch (NumberFormatException ignored) {
+                }
+            }
+            dataArray.clear();
+        }
     }
 
     private void extractItemsBody(String itemsBody, Player player) {

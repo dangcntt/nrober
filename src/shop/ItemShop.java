@@ -61,9 +61,19 @@ public class ItemShop {
     }
 
         public byte getLevelSkill() {
-        String[] subName = temp.name.split("");
-        byte level = Byte.parseByte(subName[subName.length - 1]);
-        return level;
+        if (temp == null || temp.name == null) {
+            return 0;
+        }
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("(\\d+)$").matcher(temp.name.trim());
+        if (!matcher.find()) {
+            return 0;
+        }
+        try {
+            int level = Integer.parseInt(matcher.group(1));
+            return (byte) Math.max(0, Math.min(Byte.MAX_VALUE, level));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
     
 //   public long getPowerRequire() {

@@ -24,8 +24,11 @@ public class PlayerSkill {
     }
 
     public Skill getSkillbyId(int id) {
+        if (skills == null) {
+            return null;
+        }
         for (Skill skill : skills) {
-            if (skill.template.id == id) {
+            if (skill != null && skill.template != null && skill.template.id == id) {
                 return skill;
             }
         }
@@ -63,6 +66,9 @@ public class PlayerSkill {
     public long lastTimePrepareLaze;
 
     public byte getIndexSkillSelect() {
+        if (skillSelect == null || skillSelect.template == null) {
+            return 0;
+        }
         switch (skillSelect.template.id) {
             case Skill.DRAGON:
             case Skill.DEMON:

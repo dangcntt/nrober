@@ -43,12 +43,13 @@ public class TabShopHangDoc extends TabShop {
     }
 
     public int idDauCanBuy(Player player) {
-        int level = player.magicTree.level;
+        if (player == null || player.magicTree == null) {
+            return listDauThan[0];
+        }
+        int level = Math.max(1, Math.min(10, player.magicTree.level));
         if (level == 10) {
             return listDauThan[9];
-        } else if (level >= 1 && level <= 9) {
-            return listDauThan[level];
         }
-        throw new IllegalArgumentException("Invalid magic tree level: " + level);
+        return listDauThan[level];
     }
 }

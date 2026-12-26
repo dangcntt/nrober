@@ -3,8 +3,8 @@ package managers;
 import models.ShenronEvent;
 import utils.Functions;
 import utils.Util;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import server.Maintenance;
@@ -13,8 +13,8 @@ public class ShenronEventManager implements Runnable {
 
     private static ShenronEventManager instance;
     private long lastUpdate;
-    private static final List<ShenronEvent> list = new ArrayList<>();
-    private boolean isRunning;
+    private static final List<ShenronEvent> list = new CopyOnWriteArrayList<>();
+    private volatile boolean isRunning;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     public static ShenronEventManager gI() {
@@ -46,20 +46,23 @@ public class ShenronEventManager implements Runnable {
     public void update() {
         if (Util.canDoWithTime(lastUpdate, 1000)) {
             lastUpdate = System.currentTimeMillis();
-            List<ShenronEvent> listCopy = new ArrayList<>(list);
-            for (ShenronEvent se : listCopy) {
+            for (ShenronEvent se : list) {
+                if (se == null) {
+                    continue;
+                }
                 try {
                     se.update();
                 } catch (Exception e) {
                     e.printStackTrace();
                 }
             }
-            listCopy.clear();
         }
     }
 
     public void add(ShenronEvent se) {
-        list.add(se);
+        if (se != null) {
+            list.add(se);
+        }
     }
 
     public void remove(ShenronEvent se) {

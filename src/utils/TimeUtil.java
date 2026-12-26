@@ -181,7 +181,7 @@ public class TimeUtil {
         return formatter.format(Instant.now());
     }
 
-    public static String getTimeBeforeCurrent(int subtractMillis, String format) {
+    public static String getTimeBeforeCurrent(long subtractMillis, String format) {
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern(format).withZone(VIETNAM_ZONE);
         return formatter.format(Instant.ofEpochMilli(System.currentTimeMillis() - subtractMillis));
     }
@@ -238,7 +238,7 @@ public class TimeUtil {
         LocalTime startTime = LocalTime.of(BlackBallWar.HOUR_OPEN, BlackBallWar.MIN_OPEN, BlackBallWar.SECOND_OPEN);
         LocalTime endTime = LocalTime.of(BlackBallWar.HOUR_CLOSE, BlackBallWar.MIN_CLOSE, BlackBallWar.SECOND_CLOSE);
 
-        return currentTime.isAfter(startTime) && currentTime.isBefore(endTime);
+        return !currentTime.isBefore(startTime) && !currentTime.isAfter(endTime);
     }
 
     public static boolean isBlackBallWarCanPick() {
@@ -271,11 +271,11 @@ public class TimeUtil {
     }
 
     public static int getCurrMinute() {
-        return LocalTime.now().getMinute();
+        return LocalTime.now(VIETNAM_ZONE).getMinute();
     }
 
     public static int getCurrSecond() {
-        return LocalTime.now().getSecond();
+        return LocalTime.now(VIETNAM_ZONE).getSecond();
     }
 
 }

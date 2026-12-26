@@ -38,6 +38,9 @@ public class SystemMetrics {
     private static double getRAMUsagePercentage() {
         OperatingSystemMXBean osBean = (OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
         long totalMemory = osBean.getTotalMemorySize();
+        if (totalMemory <= 0) {
+            return 0;
+        }
         long freeMemory = osBean.getFreeMemorySize();
         long usedMemory = totalMemory - freeMemory;
         return ((double) usedMemory / totalMemory) * 100;
@@ -45,8 +48,11 @@ public class SystemMetrics {
 
     private static double getCPUUsagePercentage() {
         OperatingSystemMXBean osBean = (OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
-        double cpuUsage = osBean.getCpuLoad() * 100;
-        return cpuUsage;
+        double cpuLoad = osBean.getCpuLoad();
+        if (cpuLoad < 0) {
+            return 0;
+        }
+        return cpuLoad * 100;
     }
 
     private static double getHeapUsedMemoryGB() {
@@ -68,6 +74,9 @@ public class SystemMetrics {
         MemoryUsage heapUsage = memoryBean.getHeapMemoryUsage();
         long usedMemory = heapUsage.getUsed();
         long maxMemory = heapUsage.getMax();
+        if (maxMemory <= 0) {
+            return 0;
+        }
         return ((double) usedMemory / maxMemory) * 100;
     }
 
