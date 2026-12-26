@@ -1,10 +1,10 @@
 package mob_bigboss;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import clan.Clan;
 import clan.ClanMember;
 import mob.Mob;
@@ -16,7 +16,7 @@ import utils.Util;
 public class GauTuongCuop extends Mob {
 
     private long lastAttackTime;
-    private final Map<Player, Long> damageMap = new HashMap<>();
+    private final Map<Player, Long> damageMap = new ConcurrentHashMap<>();
 
     public GauTuongCuop(Mob mob) {
         super(mob);
@@ -35,7 +35,7 @@ public class GauTuongCuop extends Mob {
     @Override
     public void attack() {
         if (!isDie() && !effectSkill.isHaveEffectSkill() && Util.canDoWithTime(lastAttackTime, 300)) {
-            List<Player> playersInZone = this.zone.getNotBosses();
+            List<Player> playersInZone = new ArrayList<>(this.zone.getNotBosses());
             if (playersInZone.isEmpty()) {
                 return;
             }
@@ -99,7 +99,7 @@ public class GauTuongCuop extends Mob {
         damage = Math.max((long) (damage * 0.05), 1);
 
         if (plAtt != null) {
-            damageMap.put(plAtt, damageMap.getOrDefault(plAtt, 0L) + damage);
+            damageMap.merge(plAtt, damage, Long::sum);
         }
 
         super.injured(plAtt, damage, dieWhenHpFull);
@@ -140,22 +140,27 @@ public class GauTuongCuop extends Mob {
             return;
         }
 
-        long totalDamage = damageMap.values().stream().mapToLong(Long::longValue).sum();
+        Map<Player, Long> damageSnapshot = new HashMap<>(damageMap);
+        long totalDamage = damageSnapshot.values().stream().mapToLong(Long::longValue).sum();
         if (totalDamage == 0) {
             return;
         }
 
         Map<Clan, Integer> clanCapsuleMap = new HashMap<>();
         Map<Player, Integer> playerCapsuleMap = new HashMap<>();
+        Map<Player, Clan> playerClanMap = new HashMap<>();
 
         int totalCapsule = 50;
         int distributedCapsule = 0;
 
-        for (Map.Entry<Player, Long> entry : damageMap.entrySet()) {
+        for (Map.Entry<Player, Long> entry : damageSnapshot.entrySet()) {
             Player player = entry.getKey();
             long playerDamage = entry.getValue();
-
-            if (player == null || player.clan == null) {
+            if (player == null) {
+                continue;
+            }
+            Clan clan = player.clan;
+            if (clan == null) {
                 continue;
             }
 
@@ -166,30 +171,48 @@ public class GauTuongCuop extends Mob {
                 capsules = 1;
             }
             playerCapsuleMap.put(player, capsules);
-            clanCapsuleMap.put(player.clan, clanCapsuleMap.getOrDefault(player.clan, 0) + capsules);
+            playerClanMap.put(player, clan);
+            clanCapsuleMap.merge(clan, capsules, Integer::sum);
             distributedCapsule += capsules;
         }
 
-        if (distributedCapsule < totalCapsule) {
-            Player topPlayer = Collections.max(damageMap.entrySet(), Map.Entry.comparingByValue()).getKey();
+        if (distributedCapsule < totalCapsule && !playerCapsuleMap.isEmpty()) {
+            Player topPlayer = null;
+            long topDamage = -1L;
+            for (Player p : playerCapsuleMap.keySet()) {
+                long d = damageSnapshot.getOrDefault(p, 0L);
+                if (d > topDamage) {
+                    topDamage = d;
+                    topPlayer = p;
+                }
+            }
             if (topPlayer != null) {
+                Clan topClan = playerClanMap.get(topPlayer);
                 int remain = totalCapsule - distributedCapsule;
-                playerCapsuleMap.put(topPlayer, playerCapsuleMap.get(topPlayer) + remain);
-                clanCapsuleMap.put(topPlayer.clan, clanCapsuleMap.get(topPlayer.clan) + remain);
+                playerCapsuleMap.merge(topPlayer, remain, Integer::sum);
+                if (topClan != null) {
+                    clanCapsuleMap.merge(topClan, remain, Integer::sum);
+                }
             }
         }
 
         for (Map.Entry<Player, Integer> entry : playerCapsuleMap.entrySet()) {
             Player player = entry.getKey();
             int capsuleReceived = entry.getValue();
+            Clan clan = playerClanMap.get(player);
+            if (clan == null) {
+                continue;
+            }
 
             player.lastClanCheckIn = System.currentTimeMillis();
 
-            for (ClanMember cm : player.clan.getMembers()) {
-                if (cm.id == player.id) {
-                    cm.memberPoint += capsuleReceived;
-                    cm.clanPoint += capsuleReceived;
-                    break;
+            synchronized (clan) {
+                for (ClanMember cm : clan.getMembers()) {
+                    if (cm.id == player.id) {
+                        cm.memberPoint += capsuleReceived;
+                        cm.clanPoint += capsuleReceived;
+                        break;
+                    }
                 }
             }
 
@@ -198,7 +221,9 @@ public class GauTuongCuop extends Mob {
 
         for (Map.Entry<Clan, Integer> entry : clanCapsuleMap.entrySet()) {
             Clan clan = entry.getKey();
-            clan.capsuleClan += entry.getValue();
+            synchronized (clan) {
+                clan.capsuleClan += entry.getValue();
+            }
         }
     }
 

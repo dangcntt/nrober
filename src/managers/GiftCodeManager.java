@@ -80,16 +80,39 @@ public class GiftCodeManager {
                 }
                 giftCode.countLeft -= 1;
                 player.giftCode.add(normalized);
-                updateGiftCode(giftCode);
                 return giftCode;
             }
         }
         return null;
     }
 
+    public synchronized void rollbackUseGiftCode(Player player, GiftCode giftCode, String code) {
+        if (giftCode != null) {
+            giftCode.countLeft += 1;
+        }
+        String normalized = normalizeCode(code);
+        if (player != null && player.giftCode != null && player.giftCode.rewards != null && !normalized.isEmpty()) {
+            for (int i = player.giftCode.rewards.size() - 1; i >= 0; i--) {
+                if (normalized.equals(normalizeCode(player.giftCode.rewards.get(i)))) {
+                    player.giftCode.rewards.remove(i);
+                    break;
+                }
+            }
+        }
+    }
+
     public void updateGiftCode(GiftCode giftcode) {
+        if (giftcode == null) {
+            return;
+        }
+        int countLeftToSave;
+        int idToSave;
+        synchronized (this) {
+            countLeftToSave = giftcode.countLeft;
+            idToSave = giftcode.id;
+        }
         try {
-            LocalManager.executeUpdate("update giftcode set count_left = ? where id = ?", giftcode.countLeft, giftcode.id);
+            LocalManager.executeUpdate("update giftcode set count_left = ? where id = ?", countLeftToSave, idToSave);
         } catch (Exception e) {
             e.printStackTrace();
         }

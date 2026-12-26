@@ -3,6 +3,7 @@ import boss.Boss;
 import boss.BossData;
 import boss.Boss_Manager.BossManager;
 import boss.giai_cuu_mi_nuong.TuongGiuThanh;
+import combine.RandomCollection;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -12,8 +13,11 @@ import database.PlayerAuraPrefsDAO;
 import database.RewardInboxDAO;
 import database.SuperRankDAO;
 import item.Item;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
 import java.io.DataOutputStream;
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -31,14 +35,23 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import Bot.Bot;
 import Bot.NewBot;
 import com.google.gson.JsonParser;
 import data.ResultSetImpl;
+import managers.GiftCodeManager;
 import managers.TopConDuongRanDoc;
 import map.ItemMap;
 import map.Zone;
@@ -47,8 +60,15 @@ import matches.ThachDau;
 import matches.dai_hoi_vo_thuat.DeathOrAliveArena;
 import matches.dai_hoi_vo_thuat.WorldMartialArtsTournament;
 import models.AntiLogin;
+import network.AntiDdosGuard;
+import network.Message;
+import network.MySession;
+import network.Session;
+import network.SessionManager;
 import npc.MagicTree;
+import player.Enemy;
 import player.Inventory;
+import player.NPoint;
 import player.Pet;
 import player.Player;
 import player.PlayerEvent;
@@ -58,10 +78,14 @@ import player_badges.BagesTemplate;
 import player_system.Template;
 import server.DBConnecter;
 import server.Manager;
+import server.MenuController;
+import server.ServerNotify;
 import server.webadmin.WebAdminCodec;
 import server.webadmin.WebAdminGameOps;
+import services.FriendAndEnemyService;
 import services.InventoryService;
 import services.PlayerQoLService;
+import services.PlayerService;
 import services.Service;
 import services.SkillService;
 import services_func.LuckyRound;
@@ -76,8 +100,10 @@ import shop.TabShopUron;
 import shop_ky_gui.ConsignShopService;
 import skill.PlayerSkill;
 import skill.Skill;
+import sun.misc.Unsafe;
 import task.BadgesTask;
 import task.BadgesTaskService;
+import utils.FileIO;
 import utils.Functions;
 import utils.TimeUtil;
 import utils.Util;
@@ -118,6 +144,8 @@ public final class RunCoreSelfTests {
         runSuite("15. Wave 11 Map, Data, Bot & TopCDRD", RunCoreSelfTests::testWave11MapDataBotAndTopCDRD);
         runSuite("16. Wave 12 Shop, Consign, AntiLogin & GiftCode", RunCoreSelfTests::testWave12ShopConsignAntiLoginGiftCode);
         runSuite("17. Wave 12 Utils, Item, PlayerSkill, PlayerExtra & BadgesData", RunCoreSelfTests::testWave12UtilsItemSkillBadges);
+        runSuite("18. Wave 14 Inventory, Skill, Social & RandomCollection", RunCoreSelfTests::testWave14InventorySkillSocialRandom);
+        runSuite("19. Wave 14 Server/Net, Consign, GiftCode & Polish", RunCoreSelfTests::testWave14ServerNetConsignGiftCodePolish);
 
         System.out.println("======================================================");
         System.out.printf("RESULT: PASS=%d FAIL=%d%n", passed, failed);
@@ -2364,5 +2392,775 @@ public final class RunCoreSelfTests {
         assertEq(60, pe.getEventPoint(), "PlayerEvent.subEventPoint(40) subtracts to 60");
         pe.subEventPoint(999);
         assertEq(0, pe.getEventPoint(), "PlayerEvent.subEventPoint(999) floors at 0");
+    }
+
+    private static Unsafe getUnsafe() throws Exception {
+        Field f = Unsafe.class.getDeclaredField("theUnsafe");
+        f.setAccessible(true);
+        return (Unsafe) f.get(null);
+    }
+
+    private static void setField(Object target, String name, Object value) throws Exception {
+        Class<?> c = target.getClass();
+        while (c != null) {
+            try {
+                Field f = c.getDeclaredField(name);
+                f.setAccessible(true);
+                f.set(target, value);
+                return;
+            } catch (NoSuchFieldException ignored) {
+                c = c.getSuperclass();
+            }
+        }
+        throw new NoSuchFieldException(target.getClass().getName() + "." + name);
+    }
+
+    private static Object getField(Object target, String name) throws Exception {
+        Class<?> c = target.getClass();
+        while (c != null) {
+            try {
+                Field f = c.getDeclaredField(name);
+                f.setAccessible(true);
+                return f.get(target);
+            } catch (NoSuchFieldException ignored) {
+                c = c.getSuperclass();
+            }
+        }
+        throw new NoSuchFieldException(target.getClass().getName() + "." + name);
+    }
+
+    private static AntiDdosGuard newIsolatedAntiDdosGuard(int maxPerIp, int maxConnectsPerWindow) throws Exception {
+        AntiDdosGuard g = (AntiDdosGuard) getUnsafe().allocateInstance(AntiDdosGuard.class);
+        setField(g, "enabled", true);
+        setField(g, "maxPerIp", maxPerIp);
+        setField(g, "maxGlobalConnections", 1500);
+        setField(g, "connectWindowSec", 60);
+        setField(g, "maxConnectsPerWindow", maxConnectsPerWindow);
+        setField(g, "maxPacketsPerSec", 120);
+        setField(g, "maxPacketBytes", 16384);
+        setField(g, "handshakeTimeoutMs", 15000);
+        setField(g, "idleTimeoutMs", 180000);
+        setField(g, "autoBanMinutes", 10);
+        setField(g, "osFirewallBlock", false);
+
+        Set<String> wl = ConcurrentHashMap.newKeySet();
+        wl.add("127.0.0.1");
+        wl.add("::1");
+        wl.add("0:0:0:0:0:0:0:1");
+        setField(g, "whitelist", wl);
+        setField(g, "bans", new ConcurrentHashMap<>());
+        setField(g, "activeByIp", new ConcurrentHashMap<>());
+        setField(g, "connectWindows", new ConcurrentHashMap<>());
+        setField(g, "packetWindows", new ConcurrentHashMap<>());
+        setField(g, "packetStrikes", new ConcurrentHashMap<>());
+        setField(g, "malformedStrikes", new ConcurrentHashMap<>());
+        setField(g, "recentEvents", new ConcurrentLinkedDeque<>());
+        setField(g, "totalActiveConnections", new AtomicInteger(0));
+        setField(g, "totalAccepted", new AtomicLong(0));
+        setField(g, "totalBlockedConnect", new AtomicLong(0));
+        setField(g, "totalBlockedPacket", new AtomicLong(0));
+        setField(g, "totalMalformedPacket", new AtomicLong(0));
+        setField(g, "totalAutoBans", new AtomicLong(0));
+        setField(g, "lastCleanupMs", new AtomicLong(0));
+        return g;
+    }
+
+    // =========================================================================
+    // 18. Wave 14 Inventory, Skill, Social & RandomCollection
+    // =========================================================================
+    private static void testWave14InventorySkillSocialRandom() throws Exception {
+        InventoryService inv = InventoryService.gI();
+
+        // --- InventoryService.itemBodyToBox ---
+        inv.itemBodyToBox(null, 0);
+        passed++;
+        Player nullInvPl = newOfflinePlayer(18001L);
+        nullInvPl.inventory = null;
+        inv.itemBodyToBox(nullInvPl, 0);
+        passed++;
+
+        Player bPl = newOfflinePlayer(18002L);
+        bPl.nPoint = null; // keep offline test DB-free (Service.point guards null nPoint)
+        bPl.inventory.itemsBag = new ArrayList<>();
+        bPl.inventory.itemsBox = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            bPl.inventory.itemsBox.add(new Item());
+        }
+        Item bodyItem = makeItemWithId(200, 0, 50);
+        bPl.inventory.itemsBody.set(0, bodyItem);
+
+        // Invalid indices must be safe no-ops
+        int[] badIndices = {-100, -1, bPl.inventory.itemsBody.size(), bPl.inventory.itemsBody.size() + 5};
+        for (int idx : badIndices) {
+            inv.itemBodyToBox(bPl, idx);
+            assertTrue(bPl.inventory.itemsBody.get(0) == bodyItem,
+                    "itemBodyToBox invalid index " + idx + " leaves body item untouched");
+            assertFalse(bPl.inventory.itemsBox.get(0).isNotNullItem(),
+                    "itemBodyToBox invalid index " + idx + " leaves box empty");
+        }
+        // Valid index pointing to empty slot
+        inv.itemBodyToBox(bPl, 1);
+        assertTrue(bPl.inventory.itemsBody.get(0) == bodyItem, "itemBodyToBox empty slot leaves slot 0 untouched");
+        assertFalse(bPl.inventory.itemsBox.get(0).isNotNullItem(), "itemBodyToBox empty slot leaves box empty");
+
+        // Valid index moves item to box
+        inv.itemBodyToBox(bPl, 0);
+        assertFalse(bPl.inventory.itemsBody.get(0).isNotNullItem(), "itemBodyToBox clears body slot 0 after move");
+        assertTrue(bPl.inventory.itemsBox.get(0) == bodyItem, "itemBodyToBox moves item into box slot 0");
+
+        // When box is full, item must remain in body (no loss/dupe)
+        Item bodyItem2 = makeItemWithId(201, 0, 75);
+        bPl.inventory.itemsBody.set(0, bodyItem2);
+        bPl.inventory.itemsBox.set(1, makeItemWithId(202));
+        bPl.inventory.itemsBox.set(2, makeItemWithId(203));
+        inv.itemBodyToBox(bPl, 0);
+        assertTrue(bPl.inventory.itemsBody.get(0) == bodyItem2, "itemBodyToBox keeps item in body when box is full");
+        assertEq((short) 200, bPl.inventory.itemsBox.get(0).template.id, "itemBodyToBox full box does not overwrite slot 0");
+
+        // --- InventoryService.subParamItemsBag ---
+        inv.subParamItemsBag(null, 500, 10, 5);
+        inv.subParamItemsBag(nullInvPl, 500, 10, 5);
+        passed++;
+
+        Player spPl = newOfflinePlayer(18003L);
+        spPl.inventory.itemsBag = new ArrayList<>();
+        spPl.inventory.itemsBag.add(null); // null slot must be skipped safely
+        Item stack1NoOpt = makeItemWithId(500, 99, 10);
+        Item.ItemOption nullTplOpt = new Item.ItemOption();
+        nullTplOpt.optionTemplate = null;
+        stack1NoOpt.itemOptions.add(nullTplOpt); // missing optionTemplate must be skipped safely
+        Item stack2WithOpt = makeItemWithId(500, 10, 25);
+        spPl.inventory.itemsBag.add(stack1NoOpt);
+        spPl.inventory.itemsBag.add(stack2WithOpt);
+
+        // param <= 0 rejected (must NOT add params!)
+        for (int badParam : new int[]{0, -1, -50, Integer.MIN_VALUE}) {
+            inv.subParamItemsBag(spPl, 500, 10, badParam);
+            assertEq(25, stack2WithOpt.itemOptions.get(0).param,
+                    "subParamItemsBag rejects param=" + badParam);
+        }
+        // Finds option on 2nd matching item stack (doesn't prematurely break on 1st stack!)
+        inv.subParamItemsBag(spPl, 500, 10, 7);
+        assertEq(18, stack2WithOpt.itemOptions.get(0).param,
+                "subParamItemsBag subtracts option 10 on 2nd matching stack (25-7=18)");
+        assertEq(10, stack1NoOpt.itemOptions.get(0).param,
+                "subParamItemsBag leaves 1st stack option 99 untouched");
+
+        // Subtracting remaining removes item from bag (also checks null slot safety in removeItem!)
+        try {
+            inv.subParamItemsBag(spPl, 500, 10, 18);
+            assertFalse(spPl.inventory.itemsBag.get(2).isNotNullItem(),
+                    "subParamItemsBag removes item when option param hits 0 (with null slot in bag)");
+            assertTrue(spPl.inventory.itemsBag.get(1) == stack1NoOpt,
+                    "subParamItemsBag keeps unrelated 1st stack when removing 2nd");
+        } catch (NullPointerException npe) {
+            failed++;
+            failures.add("REAL BUG InventoryService.removeItem:175 NPE when bag has null slot during subParamItemsBag removal: " + npe.getMessage());
+        }
+        // Without null slots, removal must still succeed cleanly
+        Player spPlClean = newOfflinePlayer(18004L);
+        spPlClean.inventory.itemsBag = new ArrayList<>();
+        Item cStack1 = makeItemWithId(500, 99, 10);
+        Item cStack2 = makeItemWithId(500, 10, 5);
+        spPlClean.inventory.itemsBag.add(cStack1);
+        spPlClean.inventory.itemsBag.add(cStack2);
+        inv.subParamItemsBag(spPlClean, 500, 10, 5);
+        assertFalse(spPlClean.inventory.itemsBag.get(1).isNotNullItem(),
+                "subParamItemsBag removes item when option param hits 0 (no null slot)");
+        assertTrue(spPlClean.inventory.itemsBag.get(0) == cStack1,
+                "subParamItemsBag keeps unrelated 1st stack intact");
+
+        // --- InventoryService.addItemList special-stack (457 & 1066..1070) ---
+        int[] specialIds = {457, 1066, 1067, 1068, 1069, 1070};
+        for (int sid : specialIds) {
+            List<Item> bag = new ArrayList<>();
+            Item existing = makeItemWithId(sid, 73, 0);
+            existing.template.isUpToUp = true;
+            existing.quantity = 99_999_999;
+            bag.add(existing);
+            bag.add(new Item());
+
+            Item toAdd = makeItemWithId(sid, 73, 0);
+            toAdd.template.isUpToUp = true;
+            toAdd.quantity = 5_000_000;
+
+            boolean ok = inv.addItemList(bag, toAdd);
+            assertTrue(ok, "addItemList special id=" + sid + " returns true with spill slot");
+            assertEq(100_000_000, bag.get(0).quantity,
+                    "addItemList special id=" + sid + " clamps existing stack at 100_000_000");
+            assertTrue(bag.get(0).quantity > 0,
+                    "addItemList special id=" + sid + " never wraps negative");
+            assertEq(4_999_999, bag.get(1).quantity,
+                    "addItemList special id=" + sid + " spills exact remainder to empty slot");
+            assertEq(0, toAdd.quantity,
+                    "addItemList special id=" + sid + " zeroes itemAdd.quantity");
+        }
+
+        // Multi-stack fill + spill + no-empty-slot + non-positive quantity
+        List<Item> multiBag = new ArrayList<>();
+        Item m1 = makeItemWithId(457, 73, 0);
+        m1.template.isUpToUp = true;
+        m1.quantity = 99_999_999;
+        Item m2 = makeItemWithId(457, 73, 0);
+        m2.template.isUpToUp = true;
+        m2.quantity = 99_000_000;
+        multiBag.add(m1);
+        multiBag.add(m2);
+        multiBag.add(new Item());
+        Item mAdd = makeItemWithId(457, 73, 0);
+        mAdd.template.isUpToUp = true;
+        mAdd.quantity = 5_000_000;
+        assertTrue(inv.addItemList(multiBag, mAdd), "addItemList 457 multi-stack fill+spill returns true");
+        assertEq(100_000_000, m1.quantity, "addItemList 457 m1 clamped to 100_000_000");
+        assertEq(100_000_000, m2.quantity, "addItemList 457 m2 filled to 100_000_000");
+        assertEq(3_999_999, multiBag.get(2).quantity, "addItemList 457 remainder 3_999_999 spilled to slot 2");
+        assertEq(0, mAdd.quantity, "addItemList 457 multi-stack zeroes itemAdd.quantity");
+
+        List<Item> fullBag = new ArrayList<>();
+        Item f1 = makeItemWithId(457, 73, 0);
+        f1.template.isUpToUp = true;
+        f1.quantity = 99_999_999;
+        fullBag.add(f1);
+        Item fAdd = makeItemWithId(457, 73, 0);
+        fAdd.template.isUpToUp = true;
+        fAdd.quantity = 5_000_000;
+        assertFalse(inv.addItemList(fullBag, fAdd), "addItemList 457 full bag returns false when remainder cannot spill");
+        assertEq(100_000_000, f1.quantity, "addItemList 457 full bag still clamps slot 0 at 100_000_000");
+        assertEq(4_999_999, fAdd.quantity, "addItemList 457 full bag preserves remaining 4_999_999");
+
+        Item zeroAdd = makeItemWithId(457, 73, 0);
+        zeroAdd.template.isUpToUp = true;
+        zeroAdd.quantity = -10;
+        assertFalse(inv.addItemList(multiBag, zeroAdd), "addItemList 457 rejects negative quantity");
+        assertEq(100_000_000, m1.quantity, "addItemList 457 negative quantity does not alter stack");
+
+        // --- combine.RandomCollection ---
+        RandomCollection<String> rcEmpty = new RandomCollection<>();
+        assertEq(null, rcEmpty.next(), "RandomCollection empty next() -> null");
+        rcEmpty.add(0.0, "zero");
+        rcEmpty.add(-1.5, "neg");
+        rcEmpty.add(-0.0001, "tinyNeg");
+        assertEq(null, rcEmpty.next(), "RandomCollection total <= 0 next() -> null");
+
+        RandomCollection<String> rcZeroTotal = new RandomCollection<>();
+        rcZeroTotal.add(10.0, "a");
+        setField(rcZeroTotal, "total", 0.0);
+        assertEq(null, rcZeroTotal.next(), "RandomCollection forced total=0 with non-empty map -> null");
+        setField(rcZeroTotal, "total", -5.0);
+        assertEq(null, rcZeroTotal.next(), "RandomCollection forced total<0 with non-empty map -> null");
+
+        RandomCollection<String> rcSingle = new RandomCollection<>(new Random(42L));
+        rcSingle.add(1.0, "ONLY");
+        for (int i = 0; i < 50; i++) {
+            assertEq("ONLY", rcSingle.next(), "RandomCollection single-entry draw #" + i);
+        }
+
+        double[] edgeValues = {0.0, 0.25, 0.5, Math.nextDown(1.0), 1.0};
+        for (double rv : edgeValues) {
+            Random fixed = new Random() {
+                @Override
+                public double nextDouble() {
+                    return rv;
+                }
+            };
+            RandomCollection<String> rcEdge = new RandomCollection<>(fixed);
+            rcEdge.add(1.0, "A").add(2.0, "B").add(3.0, "C");
+            String picked = rcEdge.next();
+            assertTrue("A".equals(picked) || "B".equals(picked) || "C".equals(picked),
+                    "RandomCollection higherEntry edge nextDouble=" + rv + " returned valid: " + picked);
+        }
+
+        // --- FriendAndEnemyService.addEnemy ---
+        FriendAndEnemyService fes = FriendAndEnemyService.gI();
+        Player feOwner = newOfflinePlayer(18100L);
+        feOwner.enemies = new ArrayList<>();
+        fes.addEnemy(null, feOwner);
+        fes.addEnemy(feOwner, null);
+        Player nullEnePl = newOfflinePlayer(18101L);
+        nullEnePl.enemies = null;
+        fes.addEnemy(nullEnePl, feOwner);
+        passed++;
+
+        // Self-add rejected
+        fes.addEnemy(feOwner, feOwner);
+        assertEq(0, feOwner.enemies.size(), "addEnemy rejects self-add");
+
+        // Adds 1st AND 2nd distinct enemy (verifies ene.id == ene.id bug is fixed!)
+        Player e1 = newOfflinePlayer(18102L);
+        e1.nPoint = new NPoint(e1);
+        e1.name = "EnemyOne";
+        e1.nPoint.power = 12345L;
+        Player e2 = newOfflinePlayer(18103L);
+        e2.nPoint = new NPoint(e2);
+        e2.name = "EnemyTwo";
+        e2.nPoint.power = 67890L;
+
+        fes.addEnemy(feOwner, e1);
+        assertEq(1, feOwner.enemies.size(), "addEnemy adds 1st enemy");
+        fes.addEnemy(feOwner, e2);
+        assertEq(2, feOwner.enemies.size(), "addEnemy adds 2nd distinct enemy (ene.id == ene.id regression)");
+        assertEq(18102, feOwner.enemies.get(0).id, "addEnemy preserves 1st enemy id");
+        assertEq("EnemyOne", feOwner.enemies.get(0).name, "addEnemy preserves 1st enemy name");
+        assertEq(18103, feOwner.enemies.get(1).id, "addEnemy preserves 2nd enemy id");
+        assertEq("EnemyTwo", feOwner.enemies.get(1).name, "addEnemy preserves 2nd enemy name");
+
+        // Duplicate rejected
+        fes.addEnemy(feOwner, e1);
+        fes.addEnemy(feOwner, e2);
+        assertEq(2, feOwner.enemies.size(), "addEnemy rejects duplicate enemies");
+
+        // Caps at 127
+        for (int i = 1; i <= 150; i++) {
+            Player ex = newOfflinePlayer(18200L + i);
+            ex.nPoint = new NPoint(ex);
+            ex.name = "CapEnemy_" + i;
+            fes.addEnemy(feOwner, ex);
+        }
+        assertEq(127, feOwner.enemies.size(), "addEnemy caps list size at 127");
+
+        // --- Service.addSMTN ---
+        Service svc = Service.gI();
+        svc.addSMTN(null, (byte) 2, 1000L, true);
+        Player smNullNp = newOfflinePlayer(18300L);
+        smNullNp.nPoint = null;
+        svc.addSMTN(smNullNp, (byte) 2, 1000L, true);
+        passed++;
+
+        Player smPl = newOfflinePlayer(18301L);
+        smPl.nPoint = new NPoint(smPl);
+        smPl.nPoint.power = 2000L;
+        smPl.nPoint.tiemNang = 3000L;
+        smPl.nPoint.limitPower = 0;
+        for (long badAmt : new long[]{0L, -1L, -99999L, Long.MIN_VALUE}) {
+            svc.addSMTN(smPl, (byte) 2, badAmt, true);
+            assertEq(2000L, smPl.nPoint.power, "addSMTN rejects param=" + badAmt + " power unchanged");
+            assertEq(3000L, smPl.nPoint.tiemNang, "addSMTN rejects param=" + badAmt + " tiemNang unchanged");
+        }
+        // Pet with null master or null master.nPoint safe
+        Pet orphanPet = new Pet(null);
+        orphanPet.isPet = true;
+        orphanPet.nPoint = new NPoint(orphanPet);
+        orphanPet.master = null;
+        svc.addSMTN(orphanPet, (byte) 2, 500L, true);
+        assertEq(500L, orphanPet.nPoint.power, "addSMTN orphan pet powerUp without NPE on null master");
+        Player npMaster = newOfflinePlayer(18302L);
+        npMaster.nPoint = null;
+        orphanPet.master = npMaster;
+        svc.addSMTN(orphanPet, (byte) 2, 250L, true);
+        assertEq(750L, orphanPet.nPoint.power, "addSMTN pet with null master.nPoint safe");
+
+        // --- PlayerService.dailyLogin ---
+        PlayerService.gI().dailyLogin(null);
+        passed++;
+
+        Player dlPl = newOfflinePlayer(18400L);
+        dlPl.event = new PlayerEvent(dlPl);
+        dlPl.event.luotNhanNgocMienPhi = 0;
+        dlPl.event.luotNhanCapsuleBang = 0;
+        dlPl.lastCheckIn = java.time.LocalDateTime.of(2020, 1, 1, 0, 0);
+        dlPl.firstTimeLogin = null;
+        dlPl.dataTaskBadges = new ArrayList<>();
+        dlPl.dailyGiftData = new ArrayList<>();
+        List<task.BadgesTaskTemplate> savedBadgesTpl = new ArrayList<>(Manager.TASKS_BADGES_TEMPLATE);
+        try {
+            Manager.TASKS_BADGES_TEMPLATE.clear();
+            PlayerService.gI().dailyLogin(dlPl);
+            assertTrue(dlPl.firstTimeLogin != null, "dailyLogin initializes null firstTimeLogin");
+            assertEq(1, dlPl.event.luotNhanNgocMienPhi, "dailyLogin resets luotNhanNgocMienPhi=1");
+            assertEq(1, dlPl.event.luotNhanCapsuleBang, "dailyLogin resets luotNhanCapsuleBang=1");
+            assertEq(null, dlPl.lastCheckIn, "dailyLogin clears lastCheckIn");
+            assertEq(2, dlPl.dailyGiftData.size(), "dailyLogin populates 2 dailyGiftData entries");
+
+            // Calling again same day must NOT reset counters
+            dlPl.event.luotNhanNgocMienPhi = 0;
+            PlayerService.gI().dailyLogin(dlPl);
+            assertEq(0, dlPl.event.luotNhanNgocMienPhi, "dailyLogin same day does not re-reset counter");
+        } finally {
+            Manager.TASKS_BADGES_TEMPLATE.clear();
+            Manager.TASKS_BADGES_TEMPLATE.addAll(savedBadgesTpl);
+        }
+    }
+
+    // =========================================================================
+    // 19. Wave 14 Server/Net, Consign, GiftCode & Polish
+    // =========================================================================
+    @SuppressWarnings("unchecked")
+    private static void testWave14ServerNetConsignGiftCodePolish() throws Exception {
+        // --- AntiDdosGuard: isolated in-memory atomic per-IP cap (no disk config touched!) ---
+        AntiDdosGuard guard = newIsolatedAntiDdosGuard(3, 5000);
+        assertEq("203.0.113.10", AntiDdosGuard.normalizeIp("/203.0.113.10:54321"), "AntiDdosGuard.normalizeIp IPv4:port");
+        assertEq("203.0.113.10", AntiDdosGuard.normalizeIp("::ffff:203.0.113.10"), "AntiDdosGuard.normalizeIp v4-mapped");
+        assertEq("", AntiDdosGuard.normalizeIp("bad host!"), "AntiDdosGuard.normalizeIp rejects invalid");
+
+        String ipA = "203.0.113.11";
+        String ipB = "203.0.113.12";
+        assertTrue(guard.allowAccept(ipA), "AntiDdosGuard ipA #1 allowed");
+        assertTrue(guard.allowAccept(ipA), "AntiDdosGuard ipA #2 allowed");
+        assertTrue(guard.allowAccept(ipA), "AntiDdosGuard ipA #3 allowed");
+        assertFalse(guard.allowAccept(ipA), "AntiDdosGuard ipA #4 blocked at maxPerIp=3");
+        assertFalse(guard.allowAccept(ipA), "AntiDdosGuard ipA #5 blocked at maxPerIp=3");
+        assertTrue(guard.allowAccept(ipB), "AntiDdosGuard ipB independent #1 allowed");
+        guard.onConnectionClosed(ipA);
+        assertTrue(guard.allowAccept(ipA), "AntiDdosGuard ipA slot freed after onConnectionClosed");
+        assertFalse(guard.allowAccept(ipA), "AntiDdosGuard ipA blocked again at cap");
+        guard.onConnectionClosed(ipA);
+        guard.onConnectionClosed(ipA);
+        guard.onConnectionClosed(ipA);
+        guard.onConnectionClosed(ipB);
+
+        // Concurrent enforcement test: 16 threads racing on same IP with maxPerIp=3
+        String ipRace = "203.0.113.99";
+        int threads = 16;
+        int iters = 25;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch startLatch = new CountDownLatch(1);
+        CountDownLatch doneLatch = new CountDownLatch(threads);
+        AtomicInteger inFlight = new AtomicInteger(0);
+        AtomicInteger maxObserved = new AtomicInteger(0);
+        AtomicInteger acceptedCount = new AtomicInteger(0);
+        AtomicInteger raceErrors = new AtomicInteger(0);
+        for (int t = 0; t < threads; t++) {
+            pool.submit(() -> {
+                try {
+                    startLatch.await();
+                    for (int i = 0; i < iters; i++) {
+                        if (guard.allowAccept(ipRace)) {
+                            acceptedCount.incrementAndGet();
+                            int cur = inFlight.incrementAndGet();
+                            maxObserved.accumulateAndGet(cur, Math::max);
+                            Thread.yield();
+                            inFlight.decrementAndGet();
+                            guard.onConnectionClosed(ipRace);
+                        }
+                    }
+                } catch (Throwable ex) {
+                    raceErrors.incrementAndGet();
+                } finally {
+                    doneLatch.countDown();
+                }
+            });
+        }
+        startLatch.countDown();
+        assertTrue(doneLatch.await(15, TimeUnit.SECONDS), "AntiDdosGuard concurrent stress finished in time");
+        pool.shutdownNow();
+        assertEq(0, raceErrors.get(), "AntiDdosGuard concurrent stress zero exceptions");
+        assertTrue(acceptedCount.get() > 0, "AntiDdosGuard concurrent stress accepted > 0");
+        assertTrue(maxObserved.get() <= 3, "AntiDdosGuard concurrent maxPerIp never exceeded: " + maxObserved.get());
+        Map<String, AtomicInteger> activeByIp = (Map<String, AtomicInteger>) getField(guard, "activeByIp");
+        assertFalse(activeByIp.containsKey(ipRace), "AntiDdosGuard activeByIp cleaned up after all closes");
+        assertEq(0, ((AtomicInteger) getField(guard, "totalActiveConnections")).get(),
+                "AntiDdosGuard totalActiveConnections returns to 0");
+
+        // --- Session.dispose(): idempotent double-dispose safe on offline socket==null session ---
+        Field guardInstField = AntiDdosGuard.class.getDeclaredField("instance");
+        guardInstField.setAccessible(true);
+        Object savedGuardInst = guardInstField.get(null);
+        AntiDdosGuard dispGuard = newIsolatedAntiDdosGuard(3, 5000);
+        try {
+            guardInstField.set(null, dispGuard);
+            assertTrue(dispGuard.allowAccept("198.51.100.77"), "dispose test pre-accept");
+            Session offSess = (Session) getUnsafe().allocateInstance(Session.class);
+            setField(offSess, "socket", null);
+            setField(offSess, "ip", "198.51.100.77");
+            setField(offSess, "connected", true);
+            setField(offSess, "sentKey", true);
+            setField(offSess, "ddosReleased", new AtomicBoolean(false));
+            setField(offSess, "disposed", new AtomicBoolean(false));
+            setField(offSess, "sender", null);
+            setField(offSess, "collector", null);
+            setField(offSess, "tSender", new Thread());
+            setField(offSess, "tCollector", new Thread());
+            SessionManager.gI().putSession(offSess);
+
+            offSess.dispose();
+            offSess.dispose();
+            offSess.disconnect();
+            assertFalse(offSess.isConnected(), "Session.dispose() sets connected=false");
+            assertTrue(((AtomicBoolean) getField(offSess, "disposed")).get(), "Session.dispose() sets disposed=true");
+            assertTrue(((AtomicBoolean) getField(offSess, "ddosReleased")).get(), "Session.dispose() sets ddosReleased=true");
+            assertEq(0, ((AtomicInteger) getField(dispGuard, "totalActiveConnections")).get(),
+                    "Session.dispose() releases AntiDdosGuard connection exactly once across triple call");
+            assertFalse(SessionManager.gI().getSessions().contains(offSess),
+                    "Session.dispose() removes session from SessionManager");
+        } finally {
+            guardInstField.set(null, savedGuardInst);
+        }
+
+        // --- Message.readImage(): negative & >10MB sizes throw IOException cleanly without OOM ---
+        int[] badImageSizes = {-1, -100, Integer.MIN_VALUE, (10 * 1024 * 1024) + 1, Integer.MAX_VALUE};
+        for (int badSize : badImageSizes) {
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            new DataOutputStream(baos).writeInt(badSize);
+            Message imgMsg = new Message((byte) 1, baos.toByteArray());
+            boolean threwIo = false;
+            try {
+                imgMsg.readImage();
+            } catch (IOException ex) {
+                threwIo = true;
+            } finally {
+                imgMsg.cleanup();
+            }
+            assertTrue(threwIo, "Message.readImage() rejects size=" + badSize + " with IOException");
+        }
+
+        // Truncated valid size (claims 10 bytes, provides 2) throws IOException (EOFException)
+        {
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            DataOutputStream dos = new DataOutputStream(baos);
+            dos.writeInt(10);
+            dos.write(new byte[]{1, 2});
+            Message truncMsg = new Message((byte) 1, baos.toByteArray());
+            boolean threwIo = false;
+            try {
+                truncMsg.readImage();
+            } catch (IOException ex) {
+                threwIo = true;
+            } finally {
+                truncMsg.cleanup();
+            }
+            assertTrue(threwIo, "Message.readImage() rejects truncated payload with IOException");
+        }
+
+        // --- ServerNotify.sendNotifyTab: single-part string without "<>" & null entries safe ---
+        ServerNotify sn = (ServerNotify) getUnsafe().allocateInstance(ServerNotify.class);
+        List<String> savedNotifies = new ArrayList<>(Manager.NOTIFY);
+        List<byte[]> capturedNotifyPayloads = new ArrayList<>();
+        Player notifyPl = new Player() {
+            @Override
+            public void sendMessage(Message msg) {
+                capturedNotifyPayloads.add(msg.getData());
+            }
+        };
+        try {
+            Manager.NOTIFY.clear();
+            Manager.NOTIFY.add("NoDelimiterHere");
+            Manager.NOTIFY.add(null);
+            Manager.NOTIFY.add("Title<>BodyText");
+            sn.sendNotifyTab(notifyPl);
+            assertEq(1, capturedNotifyPayloads.size(), "ServerNotify.sendNotifyTab sends message without IOOB/NPE");
+            DataInputStream dis = new DataInputStream(new ByteArrayInputStream(capturedNotifyPayloads.get(0)));
+            assertEq((byte) 10, dis.readByte(), "ServerNotify.sendNotifyTab header byte == 10");
+            assertEq((short) 2, dis.readShort(), "ServerNotify.sendNotifyTab skips single-part & null, emits index 2");
+            assertEq("Title", dis.readUTF(), "ServerNotify.sendNotifyTab title matches");
+            assertEq("BodyText", dis.readUTF(), "ServerNotify.sendNotifyTab body matches");
+            assertEq(0, dis.available(), "ServerNotify.sendNotifyTab no extra bytes");
+        } finally {
+            Manager.NOTIFY.clear();
+            Manager.NOTIFY.addAll(savedNotifies);
+        }
+
+        // --- MenuController.openMenuNPC & doSelectMenu: null zone / missing NPC clean ---
+        MenuController mc = MenuController.gI();
+        mc.openMenuNPC(null, 5, null);
+        mc.doSelectMenu(null, 5, 0);
+        Player mcPl = newOfflinePlayer(19001L);
+        mcPl.zone = null;
+        mc.openMenuNPC(null, 5, mcPl);
+        mc.doSelectMenu(mcPl, 5, 0);
+        Zone nullMapZone = new Zone(null, 0, 10);
+        mcPl.zone = nullMapZone;
+        mc.openMenuNPC(null, 5, mcPl);
+        mc.doSelectMenu(mcPl, 5, 0);
+        map.Map emptyMap = (map.Map) getUnsafe().allocateInstance(map.Map.class);
+        setField(emptyMap, "mapId", 999);
+        setField(emptyMap, "npcs", new ArrayList<>());
+        mcPl.zone = new Zone(emptyMap, 0, 10);
+        mc.openMenuNPC(null, 77, mcPl);
+        mc.doSelectMenu(mcPl, 77, 0);
+        passed += 8;
+
+        // --- ConsignShopService: addThoiVangChunked() + rollbackThoiVang() preserves locked 457 (opt 30) ---
+        ConsignShopService consign = ConsignShopService.gI();
+        Method addTvChunked = ConsignShopService.class.getDeclaredMethod("addThoiVangChunked", Player.class, int.class);
+        addTvChunked.setAccessible(true);
+        Method allocNextId = ConsignShopService.class.getDeclaredMethod("allocateNextIdLocked");
+        allocNextId.setAccessible(true);
+
+        List<Template.ItemTemplate> savedTemplates = new ArrayList<>(Manager.ITEM_TEMPLATES);
+        List<Template.ItemOptionTemplate> savedOptionTemplates = new ArrayList<>(Manager.ITEM_OPTION_TEMPLATES);
+        try {
+            Manager.ITEM_TEMPLATES.clear();
+            for (int i = 0; i <= 457; i++) {
+                Template.ItemTemplate t = new Template.ItemTemplate();
+                t.id = (short) i;
+                t.type = (byte) (i == 457 ? 27 : 0);
+                t.isUpToUp = (i == 457);
+                t.name = "Tpl_" + i;
+                t.description = "";
+                Manager.ITEM_TEMPLATES.add(t);
+            }
+            Manager.ITEM_OPTION_TEMPLATES.clear();
+            for (int i = 0; i <= 73; i++) {
+                Template.ItemOptionTemplate ot = new Template.ItemOptionTemplate();
+                ot.id = i;
+                ot.name = "Opt_" + i;
+                Manager.ITEM_OPTION_TEMPLATES.add(ot);
+            }
+
+            // Fail mid-chunk: locked 457 (opt 30, qty 10) in slot 0, near-cap unlocked 457 (opt 73, qty 99_999_001) in slot 1,
+            // no empty slots. Request 999 * 2: chunk 1 fills slot 1 to 100_000_000, chunk 2 fails -> rollbackThoiVang reverts slot 1!
+            Player csPl = newOfflinePlayer(19100L);
+            csPl.inventory.itemsBag = new ArrayList<>();
+            Item lockedTv = makeItemWithId(457, 30, 1);
+            lockedTv.template.type = 27;
+            lockedTv.template.isUpToUp = true;
+            lockedTv.quantity = 10;
+            Item nearCapTv = makeItemWithId(457, 73, 0);
+            nearCapTv.template.type = 27;
+            nearCapTv.template.isUpToUp = true;
+            nearCapTv.quantity = 99_999_001;
+            csPl.inventory.itemsBag.add(lockedTv);
+            csPl.inventory.itemsBag.add(nearCapTv);
+
+            boolean rolledBackOk = (boolean) addTvChunked.invoke(consign, csPl, 999 * 2);
+            assertFalse(rolledBackOk, "addThoiVangChunked fails cleanly when bag cannot hold all chunks");
+            assertTrue(csPl.inventory.itemsBag.get(0) == lockedTv, "rollbackThoiVang preserves locked 457 ref");
+            assertEq(10, csPl.inventory.itemsBag.get(0).quantity, "rollbackThoiVang preserves locked 457 qty=10");
+            assertEq(30, csPl.inventory.itemsBag.get(0).itemOptions.get(0).optionTemplate.id,
+                    "rollbackThoiVang preserves locked 457 opt 30");
+            assertTrue(csPl.inventory.itemsBag.get(1) == nearCapTv, "rollbackThoiVang preserves slot 1 ref");
+            assertEq(99_999_001, csPl.inventory.itemsBag.get(1).quantity,
+                    "rollbackThoiVang restores slot 1 exact delta back to 99_999_001");
+
+            // Success multi-chunk into empty slot (457 stacks up to 100_000_000 in slot 1 without touching locked slot 0)
+            Player csPlOk = newOfflinePlayer(19101L);
+            csPlOk.inventory.itemsBag = new ArrayList<>();
+            Item lockedTv2 = makeItemWithId(457, 30, 1);
+            lockedTv2.template.type = 27;
+            lockedTv2.template.isUpToUp = true;
+            lockedTv2.quantity = 10;
+            csPlOk.inventory.itemsBag.add(lockedTv2);
+            csPlOk.inventory.itemsBag.add(new Item());
+            boolean addedMultiOk = (boolean) addTvChunked.invoke(consign, csPlOk, 1499);
+            assertTrue(addedMultiOk, "addThoiVangChunked succeeds for 1499 with 1 empty slot");
+            assertTrue(csPlOk.inventory.itemsBag.get(0) == lockedTv2 && lockedTv2.quantity == 10,
+                    "addThoiVangChunked does not merge into locked 457 (opt 30) stack");
+            assertEq(1499, csPlOk.inventory.itemsBag.get(1).quantity,
+                    "addThoiVangChunked places exact total 1499 in unlocked slot 1");
+        } finally {
+            Manager.ITEM_TEMPLATES.clear();
+            Manager.ITEM_TEMPLATES.addAll(savedTemplates);
+            Manager.ITEM_OPTION_TEMPLATES.clear();
+            Manager.ITEM_OPTION_TEMPLATES.addAll(savedOptionTemplates);
+        }
+
+        // ConsignShopService.allocateNextIdLocked() check
+        List<shop_ky_gui.ConsignItem> consignList = shop_ky_gui.ConsignShopManager.gI().listItem;
+        List<shop_ky_gui.ConsignItem> savedConsign = new ArrayList<>(consignList);
+        try {
+            consignList.clear();
+            assertEq(1, (int) allocNextId.invoke(consign), "allocateNextIdLocked() empty -> 1");
+            consignList.add(new shop_ky_gui.ConsignItem(1, (short) 457, 1, (byte) 0, 10, -1, 1, (byte) 0, new ArrayList<>(), false));
+            consignList.add(new shop_ky_gui.ConsignItem(3, (short) 457, 1, (byte) 0, 10, -1, 1, (byte) 0, new ArrayList<>(), false));
+            assertEq(2, (int) allocNextId.invoke(consign), "allocateNextIdLocked() reuses gap -> 2");
+        } finally {
+            consignList.clear();
+            consignList.addAll(savedConsign);
+        }
+
+        // --- GiftCodeManager.containsCode(): case/trim normalized ---
+        GiftCodeManager gcm = GiftCodeManager.gI();
+        List<player_system.GiftCode> savedCodes = new ArrayList<>(gcm.listGiftCode);
+        try {
+            gcm.listGiftCode.clear();
+            gcm.listGiftCode.add(null);
+            player_system.GiftCode g1 = new player_system.GiftCode();
+            g1.code = "ABC123";
+            player_system.GiftCode g2 = new player_system.GiftCode();
+            g2.code = "  xyz999  ";
+            gcm.listGiftCode.add(g1);
+            gcm.listGiftCode.add(g2);
+
+            assertTrue(gcm.containsCode("  abc123  "), "containsCode trims & uppercases '  abc123  ' -> 'ABC123'");
+            assertTrue(gcm.containsCode("abc123"), "containsCode matches lowercase");
+            assertTrue(gcm.containsCode("ABC123"), "containsCode matches exact uppercase");
+            assertTrue(gcm.containsCode("\tAbC123\n"), "containsCode trims tabs/newlines");
+            assertTrue(gcm.containsCode("XYZ999"), "containsCode normalizes stored padded lowercase code");
+            assertFalse(gcm.containsCode(null), "containsCode(null) -> false");
+            assertFalse(gcm.containsCode(""), "containsCode('') -> false");
+            assertFalse(gcm.containsCode("   "), "containsCode('   ') -> false");
+            assertFalse(gcm.containsCode("MISSING"), "containsCode('MISSING') -> false");
+        } finally {
+            gcm.listGiftCode.clear();
+            gcm.listGiftCode.addAll(savedCodes);
+        }
+
+        // --- FileIO.writeFile(path, (byte[]) null): safe no-op, no NPE, no .tmp_*.part leak ---
+        Path tempDir = Files.createTempDirectory("nro_fileio_test_");
+        try {
+            Path targetNull = tempDir.resolve("should_not_exist.bin");
+            FileIO.writeFile(targetNull.toString(), (byte[]) null);
+            assertFalse(Files.exists(targetNull), "FileIO.writeFile(null) does not create target file");
+            long tmpCount1 = Files.list(tempDir).filter(p -> p.getFileName().toString().startsWith(".tmp_")).count();
+            assertEq(0L, tmpCount1, "FileIO.writeFile(null) leaks zero .tmp_*.part files");
+
+            Path targetReal = tempDir.resolve("real.bin");
+            byte[] payload = {10, 20, 30, 40};
+            FileIO.writeFile(targetReal.toString(), payload);
+            assertTrue(Files.exists(targetReal), "FileIO.writeFile(bytes) creates file");
+            assertTrue(java.util.Arrays.equals(payload, Files.readAllBytes(targetReal)),
+                    "FileIO.writeFile(bytes) writes exact bytes");
+            FileIO.writeFile(targetReal.toString(), (byte[]) null);
+            assertTrue(java.util.Arrays.equals(payload, Files.readAllBytes(targetReal)),
+                    "FileIO.writeFile(existing, null) leaves content untouched");
+            long tmpCount2 = Files.list(tempDir).filter(p -> p.getFileName().toString().startsWith(".tmp_")).count();
+            assertEq(0L, tmpCount2, "FileIO.writeFile leaves zero .tmp_*.part files");
+        } finally {
+            try (java.util.stream.Stream<Path> s = Files.list(tempDir)) {
+                for (Path p : s.toList()) {
+                    Files.deleteIfExists(p);
+                }
+            }
+            Files.deleteIfExists(tempDir);
+        }
+
+        // --- MySession ANTILOGIN eviction: active wrongLogin > 0 NOT evicted even when canLogin()==true ---
+        Field antiLoginField = MySession.class.getDeclaredField("ANTILOGIN");
+        antiLoginField.setAccessible(true);
+        Map<String, player_system.AntiLogin> antiLoginMap =
+                (Map<String, player_system.AntiLogin>) antiLoginField.get(null);
+        Map<String, player_system.AntiLogin> savedAntiLogin = new HashMap<>(antiLoginMap);
+        boolean savedLocal = Manager.LOCAL;
+        try {
+            Manager.LOCAL = true; // return cleanly right after eviction without DB/socket access
+            antiLoginMap.clear();
+            for (int i = 0; i < 4092; i++) {
+                antiLoginMap.put("10.0." + (i / 256) + "." + (i % 256), new player_system.AntiLogin());
+            }
+            for (int w = 1; w <= 4; w++) {
+                player_system.AntiLogin active = new player_system.AntiLogin();
+                active.wrongLogin = (byte) w;
+                assertTrue(active.canLogin(), "ANTILOGIN fixture wrongLogin=" + w + " has canLogin()==true");
+                antiLoginMap.put("10.1.0." + w, active);
+            }
+            player_system.AntiLogin blocked = new player_system.AntiLogin();
+            for (int k = 0; k < 5; k++) {
+                blocked.wrong();
+            }
+            assertFalse(blocked.canLogin(), "ANTILOGIN fixture blocked has canLogin()==false");
+            antiLoginMap.put("10.2.0.1", blocked);
+
+            MySession testSess = (MySession) getUnsafe().allocateInstance(MySession.class);
+            setField(testSess, "ipAddress", "10.99.88.77");
+            setField(testSess, "connected", false);
+            assertTrue(antiLoginMap.size() > 4096, "ANTILOGIN fixture exceeds MAX_ANTILOGIN_ENTRIES (4096)");
+
+            testSess.login("u", "p");
+
+            for (int w = 1; w <= 4; w++) {
+                String k = "10.1.0." + w;
+                assertTrue(antiLoginMap.containsKey(k),
+                        "ANTILOGIN eviction keeps active wrongLogin=" + w + " (" + k + ")");
+                assertEq((byte) w, antiLoginMap.get(k).wrongLogin,
+                        "ANTILOGIN eviction preserves wrongLogin=" + w);
+            }
+            assertTrue(antiLoginMap.containsKey("10.2.0.1"), "ANTILOGIN eviction keeps blocked entry");
+            assertFalse(antiLoginMap.containsKey("10.0.0.0"), "ANTILOGIN eviction removes idle wrongLogin==0 entry");
+            assertTrue(antiLoginMap.containsKey("10.99.88.77"), "ANTILOGIN login inserts caller IP entry");
+        } finally {
+            Manager.LOCAL = savedLocal;
+            antiLoginMap.clear();
+            antiLoginMap.putAll(savedAntiLogin);
+        }
     }
 }

@@ -6,7 +6,6 @@ import boss.BossData;
 import boss.BossID;
 import consts.BossStatus;
 import boss.Boss_Manager.SnakeWayManager;
-import utils.Functions;
 import consts.ConstPlayer;
 import static consts.BossType.PHOBANCDRD;
 import clan.Clan;
@@ -28,6 +27,8 @@ public class CADICH extends Boss {
 
     private long lastTimeSkill;
     private long lastTimeSkillHD;
+    private long lastTimeGongBienKhi;
+    private String targetBienKhiName;
     private boolean gongBienKhi;
     private boolean bienKhi;
 
@@ -102,7 +103,7 @@ public class CADICH extends Boss {
         this.lastTimeRest = System.currentTimeMillis();
         this.changeStatus(BossStatus.REST);
         SnakeWayManager.gI().removeBoss(this);
-        if (this.clan.ConDuongRanDoc != null) {
+        if (this.clan != null && this.clan.ConDuongRanDoc != null) {
             this.clan.ConDuongRanDoc.endCDRD = true;
         }
         this.dispose();
@@ -140,20 +141,15 @@ public class CADICH extends Boss {
 
     @Override
     public void attack() {
-        if (!gongBienKhi && !this.effectSkill.isCharging && Util.canDoWithTime(this.lastTimeAttack, 100) && this.typePk == ConstPlayer.PK_ALL) {
+        if (!this.effectSkill.isCharging && Util.canDoWithTime(this.lastTimeAttack, 100) && this.typePk == ConstPlayer.PK_ALL) {
             this.lastTimeAttack = System.currentTimeMillis();
             try {
-                Player pl = getPlayerAttack();
-                if (pl == null || pl.isDie()) {
-                    return;
-                }
-                if (this.nPoint.hp < this.nPoint.hpMax / 2 && !bienKhi) {
-                    this.chat("Ha ha ha, ha ha ha");
-                    this.bienKhi = true;
-                    this.gongBienKhi = true;
-                    EffectSkillService.gI().sendEffectMonkey(this);
-                    Functions.sleep(2000);
-                    this.chat("Thế nào " + pl.name + "? Mi đã thấy phép biến hình của người Xayda rồi chứ?");
+                if (gongBienKhi) {
+                    if (!Util.canDoWithTime(this.lastTimeGongBienKhi, 2000)) {
+                        return;
+                    }
+                    String targetName = this.targetBienKhiName != null ? this.targetBienKhiName : "";
+                    this.chat("Thế nào " + targetName + "? Mi đã thấy phép biến hình của người Xayda rồi chứ?");
                     this.gongBienKhi = false;
                     int timeMonkey = 100000;
                     this.effectSkill.isMonkey = true;
@@ -168,6 +164,19 @@ public class CADICH extends Boss {
                     Service.gI().point(this);
                     Service.gI().Send_Info_NV(this);
                     Service.gI().sendInfoPlayerEatPea(this);
+                    return;
+                }
+                Player pl = getPlayerAttack();
+                if (pl == null || pl.isDie()) {
+                    return;
+                }
+                if (this.nPoint.hp < this.nPoint.hpMax / 2 && !bienKhi) {
+                    this.chat("Ha ha ha, ha ha ha");
+                    this.bienKhi = true;
+                    this.gongBienKhi = true;
+                    this.lastTimeGongBienKhi = System.currentTimeMillis();
+                    this.targetBienKhiName = pl.name;
+                    EffectSkillService.gI().sendEffectMonkey(this);
                     return;
                 }
 

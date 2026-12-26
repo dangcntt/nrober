@@ -26,7 +26,7 @@ public class MobPoint {
     }
 
     public void sethp(int hp) {
-        if (this.hp < 0) {
+        if (hp < 0) {
             this.hp = 0;
         } else {
             this.hp = hp;
@@ -34,8 +34,11 @@ public class MobPoint {
     }
 
     public int getDameAttack() {
-        return this.dame != 0 ? this.dame + Util.nextInt(-(this.dame / 100), (this.dame / 100))
-                : this.getHpFull() * Util.nextInt(mob.pDame - 1, mob.pDame + 1) / 100
+        if (this.dame != 0) {
+            return this.dame + Util.nextInt(-(this.dame / 100), (this.dame / 100));
+        }
+        long baseDame = (long) this.getHpFull() * Util.nextInt(mob.pDame - 1, mob.pDame + 1) / 100L
                 + Util.nextInt(-(mob.level * 10), mob.level * 10);
+        return (int) Math.max(0L, Math.min(Integer.MAX_VALUE, baseDame));
     }
 }

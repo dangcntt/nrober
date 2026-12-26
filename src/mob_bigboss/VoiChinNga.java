@@ -19,7 +19,8 @@ public class VoiChinNga extends BigBoss {
         if (!isDie() && !effectSkill.isHaveEffectSkill() && Util.canDoWithTime(lastBigBossAttackTime, 3000)) {
             // 10 : di chuyển, 11 - 20 : tấn công, 21 : bay, 22 : ..., 23 : die
 
-            if (this.zone.getNotBosses().isEmpty()) {
+            List<Player> notBosses = new ArrayList<>(this.zone.getNotBosses());
+            if (notBosses.isEmpty()) {
                 return;
             }
             List<Player> players = new ArrayList<>();
@@ -27,16 +28,16 @@ public class VoiChinNga extends BigBoss {
 
             switch (action) {
                 case 11 -> {
-                    for (Player pl : this.zone.getNotBosses()) {
-                        if (Util.getDistance(pl, this) < 50) {
+                    for (Player pl : notBosses) {
+                        if (pl != null && Util.getDistance(pl, this) < 50) {
                             players.add(pl);
                             break;
                         }
                     }
                 }
                 case 12 -> {
-                    for (Player pl : this.zone.getNotBosses()) {
-                        if (Util.getDistance(pl, this) < 100) {
+                    for (Player pl : notBosses) {
+                        if (pl != null && Util.getDistance(pl, this) < 100) {
                             players.add(pl);
                             break;
                         }
@@ -45,8 +46,8 @@ public class VoiChinNga extends BigBoss {
             }
 
             if (players.isEmpty()) {
-                int index = Util.nextInt(0, this.zone.getNotBosses().size() - 1);
-                players.add(this.zone.getNotBosses().get(index));
+                int index = Util.nextInt(0, notBosses.size() - 1);
+                players.add(notBosses.get(index));
                 action = 10;
 //                return;
             }

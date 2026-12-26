@@ -1,11 +1,11 @@
 package mob_bigboss;
 
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import map.service.MapService;
 import mob.BigBoss;
@@ -22,9 +22,14 @@ import utils.Util;
  */
 public class MayDoSucManh extends BigBoss {
 
-    private final Map<Long, Long> damageMap = new HashMap<>();
-    private final Map<Long, Integer> milestoneMap = new HashMap<>();
-    private static final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1);
+    private final Map<Long, Long> damageMap = new ConcurrentHashMap<>();
+    private final Map<Long, Integer> milestoneMap = new ConcurrentHashMap<>();
+    private static final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1, r -> {
+        Thread t = new Thread(r, "MayDoSucManh-Regen");
+        t.setDaemon(true);
+        return t;
+    });
+    private volatile ScheduledFuture<?> regenTask;
 
     public MayDoSucManh(Mob mob) {
         super(mob);
@@ -34,8 +39,23 @@ public class MayDoSucManh extends BigBoss {
     @Override
     public void setDie() {
         super.setDie();
-        damageMap.clear();
-        milestoneMap.clear();
+        cancelRegenTask();
+        synchronized (this) {
+            damageMap.clear();
+            milestoneMap.clear();
+        }
+    }
+
+    public void dispose() {
+        cancelRegenTask();
+    }
+
+    private void cancelRegenTask() {
+        ScheduledFuture<?> task = this.regenTask;
+        this.regenTask = null;
+        if (task != null) {
+            task.cancel(false);
+        }
     }
 
     public void moveTo(int x, int y) {
@@ -65,36 +85,44 @@ public class MayDoSucManh extends BigBoss {
         }
 
         long playerId = pl.id;
+        int pointsAwarded = 0;
 
-        long totalDamage = damageMap.getOrDefault(playerId, 0L) + realDamage;
-        damageMap.put(playerId, totalDamage);
+        synchronized (this) {
+            long totalDamage = damageMap.merge(playerId, realDamage, Long::sum);
+            int prevMilestone = milestoneMap.getOrDefault(playerId, 0);
+            int currentMilestone = (int) (totalDamage / 10_000_000L);
 
-        int prevMilestone = milestoneMap.getOrDefault(playerId, 0);
-        int currentMilestone = (int) (totalDamage / 10_000_000L);
+            if (currentMilestone > prevMilestone) {
+                int milestonesPassed = currentMilestone - prevMilestone;
+                pointsAwarded = milestonesPassed * 10;
+                milestoneMap.put(playerId, currentMilestone);
+            }
+        }
 
-        if (currentMilestone > prevMilestone) {
-            int milestonesPassed = currentMilestone - prevMilestone;
-            int points = milestonesPassed * 10;
-
-            pl.point_maydam += points;
-            milestoneMap.put(playerId, currentMilestone);
-
+        if (pointsAwarded > 0) {
+            synchronized (pl) {
+                pl.point_maydam += pointsAwarded;
+            }
             if (!Manager.isTopMaydamChanged) {
                 Manager.isTopMaydamChanged = true;
             }
-
-            Service.gI().sendThongBao(pl, "Bạn đã nhận được " + points + " điểm Máy Đấm!");
+            Service.gI().sendThongBao(pl, "Bạn đã nhận được " + pointsAwarded + " điểm Máy Đấm!");
             Service.gI().updatePlayerPointMayDam(pl);
         }
 
-        pl.total_damage_maydam += realDamage;
+        synchronized (pl) {
+            pl.total_damage_maydam += realDamage;
+        }
         Service.gI().updatePlayerTotalDamage(pl);
     }
 
     private void startHealthRegeneration() {
-        scheduler.scheduleAtFixedRate(() -> {
+        cancelRegenTask();
+        this.regenTask = scheduler.scheduleAtFixedRate(() -> {
             if (!isDie()) {
                 this.point.hp = this.point.maxHp;
+            } else {
+                cancelRegenTask();
             }
         }, 0, 1, TimeUnit.SECONDS);
     }

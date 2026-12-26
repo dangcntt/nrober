@@ -180,12 +180,7 @@ public class ConsignShopService {
             }
             Item tv = ItemService.gI().createNewItem((short) 457);
             tv.quantity = chunk;
-            if (!InventoryService.gI().addItemBag(pl, tv)) {
-                if (!addedChunks.isEmpty()) {
-                    rollbackThoiVang(pl, addedChunks);
-                }
-                return false;
-            }
+            boolean added = InventoryService.gI().addItemBag(pl, tv);
             for (int i = 0; i < bag.size(); i++) {
                 Item cur = bag.get(i);
                 if (cur == null || !cur.isNotNullItem()) {
@@ -196,6 +191,12 @@ public class ConsignShopService {
                 } else if (cur.quantity > prevQtys[i]) {
                     addedChunks.add(new AddedChunk(cur, cur.quantity - prevQtys[i]));
                 }
+            }
+            if (!added) {
+                if (!addedChunks.isEmpty()) {
+                    rollbackThoiVang(pl, addedChunks);
+                }
+                return false;
             }
             remaining -= chunk;
         }

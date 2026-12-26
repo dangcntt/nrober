@@ -8,6 +8,8 @@ import utils.Util;
 
 public class VuaBachTuoc extends BigBoss {
 
+    private boolean sentDiePacket;
+
     public VuaBachTuoc(Mob mob) {
         super(mob);
     }
@@ -16,7 +18,12 @@ public class VuaBachTuoc extends BigBoss {
     public void update() {
         super.update();
         if (this.isDie()) {
-            Service.gI().sendBigBoss(this.zone, 7, 0, -1, -1);
+            if (!sentDiePacket) {
+                sentDiePacket = true;
+                Service.gI().sendBigBoss(this.zone, 7, 0, -1, -1);
+            }
+        } else {
+            sentDiePacket = false;
         }
     }
 
@@ -25,17 +32,19 @@ public class VuaBachTuoc extends BigBoss {
         Player player = getPlayerCanAttack();
         if (!isDie() && !effectSkill.isHaveEffectSkill() && Util.canDoWithTime(lastBigBossAttackTime, 1000)) {
             if (player != null && player.location.x > 440 && player.location.x < 950) {
-                int dameMob = this.point.getDameAttack();
-                int dame = player.injured(null, dameMob, false, true);
-                action = 3;
                 int dis = Util.getDistance(player, this);
                 if (dis <= 100) {
                     action = 3;
-                } else if (dis > 100 && dis <= 200) {
+                } else if (dis <= 200) {
                     action = 4;
-                } else if (dis < 500) {
+                } else {
                     action = 5;
                     this.location.x = (short) player.location.x;
+                }
+                int dame = 0;
+                if (action == 3 || action == 4) {
+                    int dameMob = this.point.getDameAttack();
+                    dame = player.injured(null, dameMob, false, true);
                 }
                 Message msg = null;
                 try {

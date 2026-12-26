@@ -1,5 +1,7 @@
 package mob_bigboss;
 
+import java.util.ArrayList;
+import java.util.List;
 import item.Item.ItemOption;
 import map.ItemMap;
 import mob.BigBoss;
@@ -135,27 +137,6 @@ public class Hirudegarn extends BigBoss {
                 this.location.y = -1000;
             }
         }
-        if (isDie() && lvMob == 3 && (System.currentTimeMillis() - lastTimeDie) > 15000) {
-            lvMob = 0;
-            action = 0;
-            this.location.x = Util.nextInt(100, 900);
-            this.location.y = 360;
-            this.point.hp = this.point.getHpFull();
-            Service.gI().sendBigBoss2(this.zone, action, this);
-            Message msg = null;
-            try {
-                msg = new Message(-9);
-                msg.writer().writeByte(this.id);
-                msg.writer().writeInt(this.point.gethp());
-                msg.writer().writeInt(1);
-                Service.gI().sendMessAllPlayerInMap(this.zone, msg);
-            } catch (Exception e) {
-            } finally {
-                if (msg != null) {
-                    msg.cleanup();
-                }
-            }
-        }
     }
 
     @Override
@@ -168,11 +149,12 @@ public class Hirudegarn extends BigBoss {
                     idAction = new int[]{1, 2};
                 }
                 action = action == 7 ? 0 : idAction[Util.nextInt(0, idAction.length - 1)];
-                if (this.zone.getPlayers().isEmpty()) {
+                List<Player> players = new ArrayList<>(this.zone.getPlayers());
+                if (players.isEmpty()) {
                     return;
                 }
-                int index = Util.nextInt(0, this.zone.getPlayers().size() - 1);
-                Player player = this.zone.getPlayers().get(index);
+                int index = Util.nextInt(0, players.size() - 1);
+                Player player = players.get(index);
                 if (player == null || player.isDie()) {
                     return;
                 }
@@ -196,9 +178,14 @@ public class Hirudegarn extends BigBoss {
                             msg.writer().writeShort(this.location.y);
                             break;
                         default:
-                            msg.writer().writeByte(this.zone.getPlayers().size());
-                            for (int i = 0; i < this.zone.getPlayers().size(); i++) {
-                                Player pl = this.zone.getPlayers().get(i);
+                            List<Player> validTargets = new ArrayList<>(players.size());
+                            for (Player pl : players) {
+                                if (pl != null) {
+                                    validTargets.add(pl);
+                                }
+                            }
+                            msg.writer().writeByte(validTargets.size());
+                            for (Player pl : validTargets) {
                                 dame = pl.injured(null, this.point.getDameAttack(), false, true);
                                 msg.writer().writeInt((int) pl.id);
                                 msg.writer().writeInt(dame);

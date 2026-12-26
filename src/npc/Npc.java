@@ -158,6 +158,9 @@ public abstract class Npc implements IAtionNpc {
     }
 
     public boolean canOpenNpc(Player player) {
+        if (player == null || player.zone == null || player.zone.map == null) {
+            return false;
+        }
         if (this.tempId == ConstNpc.DAU_THAN) {
             if (player.zone.map.mapId == 21
                     || player.zone.map.mapId == 22

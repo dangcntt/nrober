@@ -3,6 +3,8 @@ package minigame;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import player.Inventory;
 import player.Player;
 import services.ChatGlobalService;
 import services.Service;
@@ -18,8 +20,8 @@ public class ChonAiDay_Gold implements Runnable {
     public int goldVip;
     public long lastTimeEnd;
     public static final int TIME_CHONAIDAY = 300000;
-    public List<Player> PlayersNormar = new ArrayList<>();
-    public List<Player> PlayersVIP = new ArrayList<>();
+    public List<Player> PlayersNormar = new CopyOnWriteArrayList<>();
+    public List<Player> PlayersVIP = new CopyOnWriteArrayList<>();
     private static ChonAiDay_Gold instance;
 
     public static ChonAiDay_Gold gI() {
@@ -29,23 +31,23 @@ public class ChonAiDay_Gold implements Runnable {
         return instance;
     }
 
-    public void addPlayerVIP(Player pl) {
-        if (!PlayersVIP.contains(pl)) {
+    public synchronized void addPlayerVIP(Player pl) {
+        if (pl != null && !PlayersVIP.contains(pl)) {
             PlayersVIP.add(pl);
         }
     }
 
-    public void addPlayerNormar(Player pl) {
-        if (!PlayersNormar.contains(pl)) {
+    public synchronized void addPlayerNormar(Player pl) {
+        if (pl != null && !PlayersNormar.contains(pl)) {
             PlayersNormar.add(pl);
         }
     }
 
-    public void removePlayerVIP(Player pl) {
+    public synchronized void removePlayerVIP(Player pl) {
         PlayersVIP.removeIf(player -> player == pl);
     }
 
-    public void removePlayerNormar(Player pl) {
+    public synchronized void removePlayerNormar(Player pl) {
         PlayersNormar.removeIf(player -> player == pl);
     }
 
@@ -54,47 +56,75 @@ public class ChonAiDay_Gold implements Runnable {
         while (true) {
             try {
                 if ((lastTimeEnd - System.currentTimeMillis()) / 1000 <= 0) {
-                    List<Player> listN = new ArrayList<>();
+                    List<Player> normarSnap;
+                    List<Player> vipSnap;
+                    int goldNormarSnap;
+                    int goldVipSnap;
+                    synchronized (this) {
+                        goldNormarSnap = goldNormar;
+                        goldVipSnap = goldVip;
+                        normarSnap = new ArrayList<>(PlayersNormar);
+                        vipSnap = new ArrayList<>(PlayersVIP);
+                        PlayersNormar.clear();
+                        PlayersVIP.clear();
+                        goldNormar = 0;
+                        goldVip = 0;
+                        lastTimeEnd = System.currentTimeMillis() + TIME_CHONAIDAY;
+                    }
 
-                    PlayersNormar.stream().filter(p -> p != null && p.goldNormar != 0)
-                            .sorted(Comparator.comparing(p -> Math.ceil(((double) p.goldNormar / goldNormar) * 100), Comparator.reverseOrder()))
-                            .forEach(listN::add);
+                    List<Player> listN = new ArrayList<>();
+                    if (goldNormarSnap > 0) {
+                        normarSnap.stream().filter(p -> p != null && p.goldNormar > 0)
+                                .sorted(Comparator.comparing(p -> Math.ceil(((double) p.goldNormar / goldNormarSnap) * 100), Comparator.reverseOrder()))
+                                .forEach(listN::add);
+                    }
 
                     if (!listN.isEmpty()) {
                         int numWinners = Math.min(listN.size(), 5);
                         Player pl = listN.get(Util.nextInt(0, numWinners - 1));
-                        if (pl != null) {
+                        if (pl != null && pl.inventory != null) {
                             String chatMessage = pl.name + " đã chiến thắng Chọn ai đây giải thưởng";
-                            int goldC = goldNormar * 80 / 100;
-                            Service.gI().sendThongBao(pl, "Chúc mừng bạn đã dành chiến thắng và nhận được " + Util.numberToMoney(goldC) + " vàng");
-                            pl.inventory.gold += goldC;
+                            long goldReward = (long) goldNormarSnap * 80L / 100L;
+                            long credited;
+                            synchronized (pl.inventory) {
+                                long newGold = pl.inventory.gold + goldReward;
+                                long capped = Math.min(newGold, Inventory.LIMIT_GOLD);
+                                credited = Math.max(0L, capped - pl.inventory.gold);
+                                pl.inventory.gold = capped;
+                            }
+                            Service.gI().sendThongBao(pl, "Chúc mừng bạn đã dành chiến thắng và nhận được " + Util.numberToMoney(credited) + " vàng");
                             Service.gI().sendMoney(pl);
-                            ChatGlobalService.gI().chat(pl, chatMessage);
+                            ChatGlobalService.gI().chatVip(pl, chatMessage);
                         }
                     }
 
                     listN.clear();
-
-                    PlayersVIP.stream().filter(p -> p != null && p.goldVIP != 0)
-                            .sorted(Comparator.comparing(p -> Math.ceil(((double) p.goldVIP / goldVip) * 100), Comparator.reverseOrder()))
-                            .forEach(listN::add);
+                    if (goldVipSnap > 0) {
+                        vipSnap.stream().filter(p -> p != null && p.goldVIP > 0)
+                                .sorted(Comparator.comparing(p -> Math.ceil(((double) p.goldVIP / goldVipSnap) * 100), Comparator.reverseOrder()))
+                                .forEach(listN::add);
+                    }
 
                     if (!listN.isEmpty()) {
                         int numWinners = Math.min(listN.size(), 5);
                         Player pl = listN.get(Util.nextInt(0, numWinners - 1));
                         if (pl != null && pl.inventory != null) {
                             String chatMessage = pl.name + " đã chiến thắng Chọn ai đây giải VIP";
-                            int goldC = goldVip * 90 / 100;
-                            Service.gI().sendThongBao(pl, "Chúc mừng bạn đã dành chiến thắng và nhận được " + Util.numberToMoney(goldC) + " vàng");
-                            pl.inventory.gold += goldC;
+                            long goldReward = (long) goldVipSnap * 90L / 100L;
+                            long credited;
+                            synchronized (pl.inventory) {
+                                long newGold = pl.inventory.gold + goldReward;
+                                long capped = Math.min(newGold, Inventory.LIMIT_GOLD);
+                                credited = Math.max(0L, capped - pl.inventory.gold);
+                                pl.inventory.gold = capped;
+                            }
+                            Service.gI().sendThongBao(pl, "Chúc mừng bạn đã dành chiến thắng và nhận được " + Util.numberToMoney(credited) + " vàng");
                             Service.gI().sendMoney(pl);
-                            ChatGlobalService.gI().chat(pl, chatMessage);
+                            ChatGlobalService.gI().chatVip(pl, chatMessage);
                         }
                     }
 
-                    resetPlayers(PlayersNormar);
-                    resetPlayers(PlayersVIP);
-                    resetChonAiDay();
+                    resetPlayers(normarSnap, vipSnap);
                 }
                 Thread.sleep(1000);
             } catch (Exception e) {
@@ -103,19 +133,16 @@ public class ChonAiDay_Gold implements Runnable {
         }
     }
 
-    private void resetPlayers(List<Player> players) {
-        players.forEach(player -> {
+    private void resetPlayers(List<Player> normarPlayers, List<Player> vipPlayers) {
+        for (Player player : normarPlayers) {
             if (player != null) {
-                player.goldVIP = 0;
                 player.goldNormar = 0;
             }
-        });
-        players.clear();
-    }
-
-    private void resetChonAiDay() {
-        goldNormar = 0;
-        goldVip = 0;
-        lastTimeEnd = System.currentTimeMillis() + TIME_CHONAIDAY;
+        }
+        for (Player player : vipPlayers) {
+            if (player != null) {
+                player.goldVIP = 0;
+            }
+        }
     }
 }

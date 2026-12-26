@@ -3,6 +3,7 @@ package npc;
 import consts.ConstNpc;
 import item.Item;
 import map.service.NpcManager;
+import player.Inventory;
 import player.Player;
 import services.Service;
 import utils.Util;
@@ -80,7 +81,7 @@ public class MagicTree {
                         this.currPeas = this.getMaxPea();
                         this.lastTimeHarvest = System.currentTimeMillis();
                     } else {
-                        this.lastTimeHarvest += (numPeaRelease * getSecondPerPea()) * 1000;
+                        this.lastTimeHarvest += (long) numPeaRelease * getSecondPerPea() * 1000L;
                     }
                 }
             }
@@ -188,68 +189,106 @@ public class MagicTree {
     }
 
     public void upgradeMagicTree() {
-        short gold = PEA_UPGRADE[this.level - 1][3];
-        int goldRequire = gold * (this.level <= 3 ? 1000 : 1000000);
-        if (this.player.inventory.gold < goldRequire) {
+        if (this.isUpgrade || this.level >= MAX_LEVEL) {
+            return;
+        }
+        int idx = this.level - 1;
+        if (idx < 0 || idx >= PEA_UPGRADE.length) {
+            return;
+        }
+        short gold = PEA_UPGRADE[idx][3];
+        long goldRequire = (long) gold * (this.level <= 3 ? 1000L : 1000000L);
+        long missingGold = 0;
+        boolean upgraded = false;
+        synchronized (this.player.inventory) {
+            if (this.isUpgrade || this.level >= MAX_LEVEL) {
+                return;
+            }
+            if (this.player.inventory.gold < goldRequire) {
+                missingGold = goldRequire - this.player.inventory.gold;
+            } else {
+                this.player.inventory.gold -= goldRequire;
+                this.isUpgrade = true;
+                this.lastTimeUpgrade = System.currentTimeMillis();
+                upgraded = true;
+            }
+        }
+        if (!upgraded) {
             Service.gI().sendThongBao(player, "Bạn không đủ vàng để nâng cấp, còn thiếu "
-                    + (goldRequire - this.player.inventory.gold) + " vàng nữa");
+                    + missingGold + " vàng nữa");
         } else {
-            this.player.inventory.gold -= goldRequire;
             PlayerService.gI().sendInfoHpMpMoney(this.player);
-            this.isUpgrade = true;
-            this.lastTimeUpgrade = System.currentTimeMillis();
             this.loadMagicTree();
         }
     }
 
     public void unupgradeMagicTree() {
-        short gold = PEA_UPGRADE[this.level - 1][3];
-        int goldReturn = (gold * (this.level <= 3 ? 1000 : 1000000));
-        this.player.inventory.gold += goldReturn;
+        if (!this.isUpgrade) {
+            return;
+        }
+        int idx = this.level - 1;
+        if (idx < 0 || idx >= PEA_UPGRADE.length) {
+            return;
+        }
+        short gold = PEA_UPGRADE[idx][3];
+        long goldReturn = (long) gold * (this.level <= 3 ? 1000L : 1000000L) / 2L;
+        synchronized (this.player.inventory) {
+            if (!this.isUpgrade) {
+                return;
+            }
+            this.isUpgrade = false;
+            this.player.inventory.gold = Math.min(Inventory.LIMIT_GOLD, this.player.inventory.gold + goldReturn);
+        }
         PlayerService.gI().sendInfoHpMpMoney(this.player);
-        this.isUpgrade = false;
         this.loadMagicTree();
     }
 
     public void fastRespawnPea() {
-        // Sử dụng mảng HARVEST_GEM để lấy số gem theo cấp độ
-        int gemRequired = HARVEST_GEM[this.level - 1];  // Lấy số gem theo cấp độ cây
-
-        // Kiểm tra xem người chơi có đủ gem không
-        if (this.player.inventory.gem >= gemRequired) {
-            // Trừ số gem yêu cầu từ túi đồ người chơi
-            this.player.inventory.gem -= gemRequired;
-            // Cập nhật lại thông tin gem của người chơi
+        int idx = this.level - 1;
+        if (idx < 0 || idx >= HARVEST_GEM.length) {
+            return;
+        }
+        int gemRequired = HARVEST_GEM[idx];
+        int missingGem = 0;
+        boolean ok = false;
+        synchronized (this.player.inventory) {
+            if (this.player.inventory.gem >= gemRequired) {
+                this.player.inventory.gem -= gemRequired;
+                this.currPeas = this.getMaxPea();
+                ok = true;
+            } else {
+                missingGem = gemRequired - this.player.inventory.gem;
+            }
+        }
+        if (ok) {
             Service.gI().sendMoney(player);
-
-            // Cập nhật số hạt đậu
-            this.currPeas = this.getMaxPea();
             this.loadMagicTree();
         } else {
-            // Thông báo nếu người chơi không đủ gem
             Service.gI().sendThongBao(player, "Bạn không đủ gem để kết hạt nhanh, còn thiếu "
-                    + (gemRequired - this.player.inventory.gem) + " gem.");
+                    + missingGem + " gem.");
         }
     }
 
     public void fastUpgradeMagicTree() {
-        // Lấy số ngọc yêu cầu để nâng cấp
-        int upgradeGemCost = UPGRADE_GEM[this.level - 1];
-
-        // Kiểm tra nếu cấp độ cây còn dưới MAX_LEVEL và người chơi đủ ngọc
-        if (this.level < MAX_LEVEL && this.player.inventory.gem >= upgradeGemCost) {
-            // Lấy số ngọc trước khi nâng cấp
-            int currentGem = this.player.inventory.gem;
-           this.player.inventory.gem -= upgradeGemCost;
-            this.level++;  // Tăng cấp độ cây
-            this.isUpgrade = false;
+        int idx = this.level - 1;
+        if (idx < 0 || idx >= UPGRADE_GEM.length) {
+            return;
+        }
+        int upgradeGemCost = UPGRADE_GEM[idx];
+        boolean ok = false;
+        synchronized (this.player.inventory) {
+            if (this.level < MAX_LEVEL && this.player.inventory.gem >= upgradeGemCost) {
+                this.player.inventory.gem -= upgradeGemCost;
+                this.level++;
+                this.isUpgrade = false;
+                ok = true;
+            }
+        }
+        if (ok) {
             Service.gI().sendMoney(player);
-             this.loadMagicTree();
-
-            // Thông báo số ngọc đã mất
+            this.loadMagicTree();
             Service.gI().sendThongBao(player, "Nâng cấp nhanh thành công! Bạn đã mất " + upgradeGemCost + " ngọc.");
         } else {
-            // Thông báo nếu người chơi không đủ ngọc hoặc cây đã đạt cấp tối đa
             Service.gI().sendThongBao(player, "Bạn không đủ ngọc để nâng cấp nhanh hoặc cây đã đạt cấp tối đa.");
         }
     }
@@ -264,8 +303,8 @@ public class MagicTree {
 
     private int getSecondPea() {
         short secondPerPea = (short) getSecondPerPea();
-        long timePeaRelease = lastTimeHarvest + secondPerPea * 1000;
-        int secondLeft = (int) ((timePeaRelease - System.currentTimeMillis()) / 1000);
+        long timePeaRelease = lastTimeHarvest + secondPerPea * 1000L;
+        int secondLeft = (int) ((timePeaRelease - System.currentTimeMillis()) / 1000L);
         return secondLeft < 0 ? 0 : secondLeft;
     }
 

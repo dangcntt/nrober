@@ -1,5 +1,6 @@
 package daily_Giftcode;
 
+import java.util.ArrayList;
 import player.Player;
 
 public class DailyGiftService {
@@ -23,7 +24,9 @@ public class DailyGiftService {
     }
 
     public static void addAndReset(Player player) {
-        if (player.dailyGiftData != null) {
+        if (player.dailyGiftData == null) {
+            player.dailyGiftData = new ArrayList<>();
+        } else {
             player.dailyGiftData.clear();
         }
         for (byte i = 0; i < 2; i++) {

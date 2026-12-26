@@ -1,8 +1,12 @@
 package minigame;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.stream.Collectors;
 import player.Player;
 import server.Client;
@@ -20,16 +24,18 @@ public class ConSoMayManGem implements Runnable {
     public long rewardAmount = 450;
     public long cost = 5;
     public long min = 0;
-    public long max = 100;
+    public long max = 99;
     public long result = 0;
     public long result_next = Util.nextInt((int) min, (int) max);
     public String result_name;
 
     public List<ConSoMayManData> players = new ArrayList<>();
     public List<Long> dataKQ_CSMM = new ArrayList<>();
+    private final Object roundLock = new Object();
+    private volatile List<ConSoMayManData> lastRoundSnapshot = new ArrayList<>();
 
     private static ConSoMayManGem instance;
-    private boolean inBettingPhase = true;
+    private volatile boolean inBettingPhase = true;
 
     private ConSoMayManGem() {
     }
@@ -71,123 +77,137 @@ public class ConSoMayManGem implements Runnable {
     }
 
     public void newData(Player player, int point) {
-        if (!inBettingPhase) {
-            Service.gI().sendThongBao(player, "Đã hết thời gian đặt cược cho vòng này. Vui lòng chờ vòng mới.");
+        if (player == null || player.inventory == null) {
             return;
         }
-
-        if (player.inventory.gem < this.cost) {
-            Service.gI().sendThongBao(player, "Bạn không đủ " + this.cost + " ngọc để thực hiện");
+        String error = null;
+        String chosenNumbers = null;
+        synchronized (roundLock) {
+            if (!inBettingPhase) {
+                error = "Đã hết thời gian đặt cược cho vòng này. Vui lòng chờ vòng mới.";
+            } else if (players.stream().filter(d -> d.id == player.id).count() >= 10) {
+                error = "Bạn đã chọn 10 số rồi không thể chọn thêm";
+            } else if (players.stream().anyMatch(d -> d.id == player.id && d.point == point)) {
+                error = "Số này bạn đã chọn rồi vui lòng chọn số khác.";
+            } else {
+                synchronized (player.inventory) {
+                    if (player.inventory.gem < this.cost) {
+                        error = "Bạn không đủ " + this.cost + " ngọc để thực hiện";
+                    } else {
+                        player.inventory.gem -= (int) this.cost;
+                        ConSoMayManData data = new ConSoMayManData();
+                        data.id = (int) player.id;
+                        data.point = point;
+                        data.conSoMayManNgoc = 1;
+                        data.conSoMayManVang = 0;
+                        players.add(data);
+                        chosenNumbers = strNumberUnlocked((int) player.id);
+                    }
+                }
+            }
+        }
+        if (error != null) {
+            Service.gI().sendThongBao(player, error);
             return;
         }
-
-        if (players.stream().filter(d -> d.id == player.id).count() >= 10) {
-            Service.gI().sendThongBao(player, "Bạn đã chọn 10 số rồi không thể chọn thêm");
-            return;
-        }
-
-        if (players.stream().anyMatch(d -> d.id == player.id && d.point == point)) {
-            Service.gI().sendThongBao(player, "Số này bạn đã chọn rồi vui lòng chọn số khác.");
-            return;
-        }
-
-        ConSoMayManData data = new ConSoMayManData();
-        data.id = (int) player.id;
-        data.point = point;
-        data.conSoMayManNgoc = 1;
-        data.conSoMayManVang = 0;
-        players.add(data);
-        player.inventory.gem -= (this.cost);
         Service.gI().sendMoney(player);
         Service.gI().sendThongBao(player, "Bạn đã chọn số " + point + " bằng " + this.cost + " ngọc.");
-        Service.gI().showYourNumber(player, strNumber((int) player.id), null, null, 0);
+        Service.gI().showYourNumber(player, chosenNumbers, null, null, 0);
     }
 
     public void ramdom1SoLe(Player player) {
-        if (!inBettingPhase) {
-            Service.gI().sendThongBao(player, "Đã hết thời gian đặt cược cho vòng này. Vui lòng chờ vòng mới.");
+        if (player == null || player.inventory == null) {
             return;
         }
-
-        if (player.inventory.gem < this.cost) {
-            Service.gI().sendThongBao(player, "Bạn không đủ " + this.cost + " ngọc để thực hiện");
-            return;
-        }
-
-        if (players.stream().filter(d -> d.id == player.id).count() >= 10) {
-            Service.gI().sendThongBao(player, "Bạn đã chọn 10 số rồi không thể chọn thêm");
-            return;
-        }
-
+        String error = null;
+        int generatedPoint = -1;
+        String chosenNumbers = null;
         Random random = new Random();
-        int generatedPoint;
-        do {
-            generatedPoint = random.nextInt(50) * 2 + 1;
-            final int currentPoint = generatedPoint;
-            if (players.stream().filter(d -> d.id == player.id && d.point == currentPoint).findAny().isEmpty()) {
-                break;
+        synchronized (roundLock) {
+            if (!inBettingPhase) {
+                error = "Đã hết thời gian đặt cược cho vòng này. Vui lòng chờ vòng mới.";
+            } else if (players.stream().filter(d -> d.id == player.id).count() >= 10) {
+                error = "Bạn đã chọn 10 số rồi không thể chọn thêm";
+            } else {
+                do {
+                    int candidate = random.nextInt(50) * 2 + 1;
+                    if (players.stream().noneMatch(d -> d.id == player.id && d.point == candidate)) {
+                        generatedPoint = candidate;
+                        break;
+                    }
+                } while (true);
+                synchronized (player.inventory) {
+                    if (player.inventory.gem < this.cost) {
+                        error = "Bạn không đủ " + this.cost + " ngọc để thực hiện";
+                    } else {
+                        player.inventory.gem -= (int) this.cost;
+                        ConSoMayManData data = new ConSoMayManData();
+                        data.id = (int) player.id;
+                        data.point = generatedPoint;
+                        data.conSoMayManNgoc = 1;
+                        data.conSoMayManVang = 0;
+                        players.add(data);
+                        chosenNumbers = strNumberUnlocked((int) player.id);
+                    }
+                }
             }
-            if (players.stream().filter(d -> d.id == player.id).count() >= 50) {
-                Service.gI().sendThongBao(player, "Bạn đã chọn tất cả các số lẻ khả dụng.");
-                return;
-            }
-        } while (true);
-
-        ConSoMayManData data = new ConSoMayManData();
-        data.id = (int) player.id;
-        data.point = generatedPoint;
-        data.conSoMayManNgoc = 1;
-        data.conSoMayManVang = 0;
-        players.add(data);
-        player.inventory.gem -= this.cost;
+        }
+        if (error != null) {
+            Service.gI().sendThongBao(player, error);
+            return;
+        }
         Service.gI().sendMoney(player);
         Service.gI().sendThongBao(player, "Bạn đã chọn ngẫu nhiên số lẻ " + generatedPoint + " bằng " + this.cost + " ngọc.");
-        Service.gI().showYourNumber(player, strNumber((int) player.id), null, null, 0);
+        Service.gI().showYourNumber(player, chosenNumbers, null, null, 0);
     }
 
     public void ramdom1SoChan(Player player) {
-        if (!inBettingPhase) {
-            Service.gI().sendThongBao(player, "Đã hết thời gian đặt cược cho vòng này. Vui lòng chờ vòng mới.");
+        if (player == null || player.inventory == null) {
             return;
         }
-
-        if (player.inventory.gem < this.cost) {
-            Service.gI().sendThongBao(player, "Bạn không đủ " + this.cost + " ngọc để thực hiện");
-            return;
-        }
-
-        if (players.stream().filter(d -> d.id == player.id).count() >= 10) {
-            Service.gI().sendThongBao(player, "Bạn đã chọn 10 số rồi không thể chọn thêm");
-            return;
-        }
-
+        String error = null;
+        int generatedPoint = -1;
+        String chosenNumbers = null;
         Random random = new Random();
-        int generatedPoint;
-        do {
-            generatedPoint = random.nextInt(51) * 2;
-            final int currentPoint = generatedPoint;
-            if (players.stream().filter(d -> d.id == player.id && d.point == currentPoint).findAny().isEmpty()) {
-                break;
+        synchronized (roundLock) {
+            if (!inBettingPhase) {
+                error = "Đã hết thời gian đặt cược cho vòng này. Vui lòng chờ vòng mới.";
+            } else if (players.stream().filter(d -> d.id == player.id).count() >= 10) {
+                error = "Bạn đã chọn 10 số rồi không thể chọn thêm";
+            } else {
+                do {
+                    int candidate = random.nextInt(50) * 2;
+                    if (players.stream().noneMatch(d -> d.id == player.id && d.point == candidate)) {
+                        generatedPoint = candidate;
+                        break;
+                    }
+                } while (true);
+                synchronized (player.inventory) {
+                    if (player.inventory.gem < this.cost) {
+                        error = "Bạn không đủ " + this.cost + " ngọc để thực hiện";
+                    } else {
+                        player.inventory.gem -= (int) this.cost;
+                        ConSoMayManData data = new ConSoMayManData();
+                        data.id = (int) player.id;
+                        data.point = generatedPoint;
+                        data.conSoMayManNgoc = 1;
+                        data.conSoMayManVang = 0;
+                        players.add(data);
+                        chosenNumbers = strNumberUnlocked((int) player.id);
+                    }
+                }
             }
-            if (players.stream().filter(d -> d.id == player.id).count() >= 51) {
-                Service.gI().sendThongBao(player, "Bạn đã chọn tất cả các số chẵn khả dụng.");
-                return;
-            }
-        } while (true);
-
-        ConSoMayManData data = new ConSoMayManData();
-        data.id = (int) player.id;
-        data.point = generatedPoint;
-        data.conSoMayManNgoc = 1;
-        data.conSoMayManVang = 0;
-        players.add(data);
-        player.inventory.gem -= this.cost;
+        }
+        if (error != null) {
+            Service.gI().sendThongBao(player, error);
+            return;
+        }
         Service.gI().sendMoney(player);
         Service.gI().sendThongBao(player, "Bạn đã chọn ngẫu nhiên số chẵn " + generatedPoint + " bằng " + this.cost + " ngọc.");
-        Service.gI().showYourNumber(player, strNumber((int) player.id), null, null, 0);
+        Service.gI().showYourNumber(player, chosenNumbers, null, null, 0);
     }
 
-    public String strNumber(int id) {
+    private String strNumberUnlocked(int id) {
         String number = "";
         List<ConSoMayManData> pl = players.stream().filter(d -> d.id == id).collect(Collectors.toList());
         for (int i = 0; i < pl.size(); i++) {
@@ -197,22 +217,22 @@ public class ConSoMayManGem implements Runnable {
         return number;
     }
 
+    public String strNumber(int id) {
+        synchronized (roundLock) {
+            return strNumberUnlocked(id);
+        }
+    }
+
     public String strFinish(int id) {
         String finish = "Con số trúng thưởng là " + result + " chúc bạn may mắn lần sau";
         Player currentPlayer = Client.gI().getPlayer(id);
-
-        for (ConSoMayManData g : players) {
-            if (id == g.id && g.point == result) {
+        List<ConSoMayManData> snap = lastRoundSnapshot;
+        for (ConSoMayManData g : snap) {
+            if (id == g.id && g.point == result && g.conSoMayManNgoc == 1) {
                 if (currentPlayer != null) {
-                    if (g.conSoMayManNgoc == 1) {
-                        finish = "Chúc mừng " + currentPlayer.name + " đã thắng " + this.rewardAmount + " ngọc với con số may mắn " + result;
-                        currentPlayer.inventory.gem += this.rewardAmount;
-                        Service.gI().sendMoney(currentPlayer);
-                    }
+                    finish = "Chúc mừng " + currentPlayer.name + " đã thắng " + this.rewardAmount + " ngọc với con số may mắn " + result;
                 } else {
-                    if (g.conSoMayManNgoc == 1) {
-                        finish = "Chúc mừng người chơi ID: " + g.id + " đã thắng " + this.rewardAmount + " ngọc với con số may mắn " + result;
-                    }
+                    finish = "Chúc mừng người chơi ID: " + g.id + " đã thắng " + this.rewardAmount + " ngọc với con số may mắn " + result;
                 }
                 break;
             }
@@ -221,32 +241,53 @@ public class ConSoMayManGem implements Runnable {
     }
 
     public void ResetGame(int result) {
-        this.result = result;
-        dataKQ_CSMM.add(this.result);
-        this.result_name = "";
+        List<ConSoMayManData> snapshot;
+        synchronized (roundLock) {
+            this.result = result;
+            dataKQ_CSMM.add(this.result);
+            this.result_name = "";
+            snapshot = new ArrayList<>(players);
+            lastRoundSnapshot = snapshot;
+            players.clear();
+        }
 
-        for (ConSoMayManData g : players) {
+        Set<Integer> paidWinners = new HashSet<>();
+        Map<Integer, String> finishMap = new HashMap<>();
+        StringBuilder winnersBuilder = new StringBuilder();
+
+        for (ConSoMayManData g : snapshot) {
             Player player = Client.gI().getPlayer(g.id);
-            if (player != null) {
-                Service.gI().showYourNumber(player, "", result + "", strFinish(g.id), 1);
-            }
-
-            if (g.point == result) {
+            if (g.point == result && g.conSoMayManNgoc == 1 && paidWinners.add(g.id)) {
                 if (player != null) {
-                    result_name += player.name + ",";
+                    if (player.inventory != null) {
+                        synchronized (player.inventory) {
+                            player.inventory.gem = (int) Math.min((long) player.inventory.gem + this.rewardAmount, (long) Integer.MAX_VALUE);
+                        }
+                        Service.gI().sendMoney(player);
+                    }
+                    finishMap.put(g.id, "Chúc mừng " + player.name + " đã thắng " + this.rewardAmount + " ngọc với con số may mắn " + result);
+                    winnersBuilder.append(player.name).append(",");
                 } else {
-                    result_name += "ID:" + g.id + ",";
+                    finishMap.put(g.id, "Chúc mừng người chơi ID: " + g.id + " đã thắng " + this.rewardAmount + " ngọc với con số may mắn " + result);
+                    winnersBuilder.append("ID:").append(g.id).append(",");
                 }
             }
         }
 
-        if (result_name.length() > 0) {
-            result_name = result_name.substring(0, result_name.length() - 1);
+        if (winnersBuilder.length() > 0) {
+            winnersBuilder.setLength(winnersBuilder.length() - 1);
         }
+        this.result_name = winnersBuilder.toString();
 
-        for (ConSoMayManData g : players) {
+        Set<Integer> notified = new HashSet<>();
+        for (ConSoMayManData g : snapshot) {
+            if (!notified.add(g.id)) {
+                continue;
+            }
             Player player = Client.gI().getPlayer(g.id);
             if (player != null) {
+                String finishText = finishMap.getOrDefault(g.id, "Con số trúng thưởng là " + result + " chúc bạn may mắn lần sau");
+                Service.gI().showYourNumber(player, "", result + "", finishText, 1);
                 String msg = "Con số may mắn Ngọc vòng này là: " + result;
                 if (!result_name.isEmpty()) {
                     msg += ". Người thắng cuộc: " + result_name;
@@ -256,8 +297,6 @@ public class ConSoMayManGem implements Runnable {
                 Service.gI().sendThongBao(player, msg);
             }
         }
-
-        players.clear();
     }
 
 }

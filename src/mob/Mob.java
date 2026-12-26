@@ -21,6 +21,7 @@ import utils.Util;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import consts.ConstTaskBadges;
 import event.EventManager;
 import services.AchievementService;
@@ -41,7 +42,7 @@ public class Mob {
     public byte level;
     private int mapId;
 
-    public List<Player> temporaryEnemies = new ArrayList<>();
+    public List<Player> temporaryEnemies = new CopyOnWriteArrayList<>();
     public final Map<Long, Long> damageMap = new HashMap<>();
 
     public MobPoint point;
@@ -109,7 +110,7 @@ public class Mob {
         this.lastTimeDie = System.currentTimeMillis();
     }
 
-    public void addTemporaryEnemies(Player pl) {
+    public synchronized void addTemporaryEnemies(Player pl) {
         if (pl != null && !temporaryEnemies.contains(pl)) {
             temporaryEnemies.add(pl);
         }
@@ -158,7 +159,7 @@ public class Mob {
                         }
                     }
                 }
-                if (!dieWhenHpFull && !isBigBoss() && !MapService.gI().isMapPhoBan(this.zone.map.mapId) && this.lvMob > 0 && plAtt != null && plAtt.charms.tdOaiHung < System.currentTimeMillis()) {
+                if (!dieWhenHpFull && !isBigBoss() && !MapService.gI().isMapPhoBan(this.zone.map.mapId) && this.lvMob > 0 && plAtt != null && plAtt.charms != null && plAtt.charms.tdOaiHung < System.currentTimeMillis()) {
                     long baseCap = Math.min(this.point.maxHp, 20_000_000L);
                     damage = (int) Math.max(1L, baseCap / 10L);
                     counterAttackLvMob = true;
@@ -211,7 +212,9 @@ public class Mob {
                 long tn = getTiemNangForPlayer(plAtt, appliedDamage);
                 Service.gI().addSMTN(plAtt, (byte) 2, tn, true);
                 TrainingService.gI().tangTnsmLuyenTap(plAtt, tn);
-                plAtt.total_damage_maydam += appliedDamage;
+                synchronized (plAtt) {
+                    plAtt.total_damage_maydam += appliedDamage;
+                }
                 Service.gI().updatePlayerTotalDamage(plAtt);
             }
         }
@@ -1317,10 +1320,7 @@ public class Mob {
     }
 
     private void phanSatThuong(Player plTarget, long dame) {
-        if (plTarget.nPoint == null) {
-            return;
-        }
-        if (plTarget == null || plTarget.inventory == null) {
+        if (plTarget == null || plTarget.nPoint == null || plTarget.inventory == null) {
             return;
         }
         int percentPST = plTarget.nPoint.tlPST;

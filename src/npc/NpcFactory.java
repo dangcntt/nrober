@@ -71,7 +71,7 @@ import boss.Boss_Manager.BossManager;
 import clan.Clan;
 import event.VuaHung;
 import event.NoiBanh;
-import java.util.HashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import map.service.ChangeMapService;
 import player.Player;
 import item.Item;
@@ -106,7 +106,7 @@ import shop_ky_gui.ConsignShopService;
 
 public class NpcFactory {
 
-    public static final java.util.Map<Long, Object> PLAYERID_OBJECT = new HashMap<>();
+    public static final java.util.Map<Long, Object> PLAYERID_OBJECT = new ConcurrentHashMap<>();
 
     private static int findNpcAvatar(int tempId) {
         if (Manager.NPC_TEMPLATES != null) {
@@ -486,7 +486,15 @@ public class NpcFactory {
                     }
                     case ConstNpc.CONFIRM_NHUONG_PC -> {
                         if (select == 0) {
-                            ClanService.gI().phongPc(player, (int) PLAYERID_OBJECT.get(player.id));
+                            Object targetObj = PLAYERID_OBJECT.get(player.id);
+                            if (targetObj instanceof Number num) {
+                                ClanService.gI().phongPc(player, num.intValue());
+                            } else if (targetObj instanceof String s) {
+                                try {
+                                    ClanService.gI().phongPc(player, Integer.parseInt(s.trim()));
+                                } catch (NumberFormatException ignored) {
+                                }
+                            }
                         }
                     }
 
@@ -495,8 +503,8 @@ public class NpcFactory {
                             return;
                         }
                         if (select == 0) {
-                            Player target = (Player) PLAYERID_OBJECT.get(player.id);
-                            if (target != null) {
+                            Object obj = PLAYERID_OBJECT.get(player.id);
+                            if (obj instanceof Player target) {
                                 PlayerService.gI().banPlayer(target);
                                 Service.gI().sendThongBao(player, "Ban người chơi " + target.name + " thành công");
                             }
@@ -507,21 +515,22 @@ public class NpcFactory {
                             return;
                         }
                         if (select == 0) {
-                            Player pl = (Player) PLAYERID_OBJECT.get(player.id);
-                            if (pl != null && pl.pet == null) {
+                            Object obj = PLAYERID_OBJECT.get(player.id);
+                            if (obj instanceof Player pl && pl.pet == null) {
                                 PetService.gI().createNormalPet(pl);
                                 Service.gI().sendThongBao(player, "Phát đệ tử cho " + pl.name + " thành công");
                             }
                         }
                     }
                     case ConstNpc.SUB_MENU -> {
-                        Player pl = (Player) PLAYERID_OBJECT.get(player.id);
-                        switch (select) {
-                            case 0 ->
-                                SubMenuService.gI().controller(player, (int) pl.id, SubMenuService.OTT);
-                            case 1 ->
-                                SubMenuService.gI().controller(player, (int) pl.id, SubMenuService.CUU_SAT);
-
+                        Object obj = PLAYERID_OBJECT.get(player.id);
+                        if (obj instanceof Player pl) {
+                            switch (select) {
+                                case 0 ->
+                                    SubMenuService.gI().controller(player, (int) pl.id, SubMenuService.OTT);
+                                case 1 ->
+                                    SubMenuService.gI().controller(player, (int) pl.id, SubMenuService.CUU_SAT);
+                            }
                         }
                     }
 
@@ -565,11 +574,29 @@ public class NpcFactory {
                                     synchronized (Manager.CLANS) {
                                         Manager.CLANS.remove(clan);
                                     }
-                                    player.clan = null;
-                                    player.clanMember = null;
-                                    ClanService.gI().sendMyClan(player);
-                                    ClanService.gI().sendClanId(player);
-                                    Service.gI().sendThongBao(player, "Đã giải tán bang hội.");
+                                    List<Player> onlineSnapshot;
+                                    synchronized (clan) {
+                                        onlineSnapshot = new java.util.ArrayList<>(clan.membersInGame);
+                                        clan.membersInGame.clear();
+                                    }
+                                    for (Player member : onlineSnapshot) {
+                                        if (member != null && member.clan == clan) {
+                                            member.clan = null;
+                                            member.clanMember = null;
+                                            ClanService.gI().sendMyClan(member);
+                                            ClanService.gI().sendClanId(member);
+                                            Service.gI().sendFlagBag(member);
+                                            Service.gI().sendThongBao(member, "Đã giải tán bang hội.");
+                                        }
+                                    }
+                                    if (player.clan == clan) {
+                                        player.clan = null;
+                                        player.clanMember = null;
+                                        ClanService.gI().sendMyClan(player);
+                                        ClanService.gI().sendClanId(player);
+                                        Service.gI().sendFlagBag(player);
+                                        Service.gI().sendThongBao(player, "Đã giải tán bang hội.");
+                                    }
                                 }
                             }
 
@@ -579,9 +606,31 @@ public class NpcFactory {
                         switch (select) {
                             case 0 -> {
                                 long[] time = new long[]{900000, 1800000, 3600000, 86400000, 259200000, 604800000, 1296000000};
+                                if (player.LearnSkill == null || player.nPoint == null) {
+                                    Service.gI().sendThongBao(player, "Không thể học kỹ năng lúc này.");
+                                    break;
+                                }
                                 var bb = ItemService.gI().getTemplate(player.LearnSkill.ItemTemplateSkillId);
-                                String[] subName = bb.name.split("");
-                                byte level = Byte.parseByte(subName[subName.length - 1]);
+                                if (bb == null || bb.name == null || bb.name.trim().isEmpty()) {
+                                    Service.gI().sendThongBao(player, "Không tìm thấy thông tin bí kíp kỹ năng.");
+                                    break;
+                                }
+                                String[] subName = bb.name.trim().split("");
+                                byte level;
+                                try {
+                                    level = Byte.parseByte(subName[subName.length - 1]);
+                                } catch (NumberFormatException e) {
+                                    Service.gI().sendThongBao(player, "Cấp độ kỹ năng không hợp lệ.");
+                                    break;
+                                }
+                                if (level < 1 || level > time.length) {
+                                    Service.gI().sendThongBao(player, "Cấp độ kỹ năng không hợp lệ.");
+                                    break;
+                                }
+                                if (player.LearnSkill.Potential < 0 || player.nPoint.tiemNang < player.LearnSkill.Potential) {
+                                    Service.gI().sendThongBao(player, "Bạn không đủ tiềm năng để học kỹ năng này.");
+                                    break;
+                                }
                                 player.LearnSkill.Time = time[level - 1] + System.currentTimeMillis();
                                 player.nPoint.tiemNang -= player.LearnSkill.Potential;
                                 Service.gI().point(player);
@@ -603,28 +652,35 @@ public class NpcFactory {
                             Service.gI().sendThongBaoOK(player, "Sự kiện Valentine hiện đang tạm đóng!");
                             break;
                         }
-                        if (InventoryService.gI().getCountEmptyBag(player) < 1) {
-                            Service.gI().sendThongBaoOK(player, "Hành trang cần ít nhất 1 ô trống!");
+                        String errMsg = null;
+                        boolean success = false;
+                        synchronized (player.inventory) {
+                            if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+                                errMsg = "Hành trang cần ít nhất 1 ô trống!";
+                            } else {
+                                Item gm = InventoryService.gI().findItemBag(player, 1505);
+                                int giayMauCount = (gm != null) ? gm.quantity : 0;
+                                long costGold = 2_000_000L;
+                                if (giayMauCount < 99) {
+                                    errMsg = "Bạn chưa có đủ 99 Giấy Màu";
+                                } else if (player.inventory.gold < costGold) {
+                                    errMsg = "Bạn chưa đủ 2.000.000 vàng!";
+                                } else {
+                                    Item tv = ItemService.gI().createNewItem((short) 1506, 1);
+                                    if (!InventoryService.gI().addItemBag(player, tv)) {
+                                        errMsg = "Hành trang không đủ chỗ trống!";
+                                    } else {
+                                        InventoryService.gI().subQuantityItemsBag(player, gm, 99);
+                                        player.inventory.gold -= costGold;
+                                        success = true;
+                                    }
+                                }
+                            }
+                        }
+                        if (!success) {
+                            Service.gI().sendThongBaoOK(player, errMsg);
                             break;
                         }
-                        Item gm = InventoryService.gI().findItemBag(player, 1505);
-                        int giayMauCount = (gm != null) ? gm.quantity : 0;
-
-                        if (giayMauCount < 99) {
-                            Service.gI().sendThongBaoOK(player, "Bạn chưa có đủ 99 Giấy Màu");
-                            break;
-                        }
-                        long costGold = 2_000_000L;
-                        if (player.inventory.gold < costGold) {
-                            Service.gI().sendThongBaoOK(player, "Bạn chưa đủ 2.000.000 vàng!");
-                            break;
-                        }
-
-                        InventoryService.gI().subQuantityItemsBag(player, gm, 99);
-                        player.inventory.gold -= costGold;
-
-                        Item tv = ItemService.gI().createNewItem((short) 1506, 1);
-                        InventoryService.gI().addItemBag(player, tv);
                         InventoryService.gI().sendItemBags(player);
                         Service.gI().sendMoney(player);
                         player.point_sukien += 1;
@@ -641,62 +697,62 @@ public class NpcFactory {
                             Service.gI().sendThongBaoOK(player, "Sự kiện Valentine hiện đang tạm đóng!");
                             break;
                         }
-                        if (InventoryService.gI().getCountEmptyBag(player) < 1) {
-                            Service.gI().sendThongBaoOK(player, "Hành trang cần ít nhất 1 ô trống!");
-                            break;
-                        }
-                        Item socola = InventoryService.gI().findItemBag(player, 1507);
-                        Item hoahonggiay = InventoryService.gI().findItemBag(player, 1508);
-                        Item notrangtri = InventoryService.gI().findItemBag(player, 1509);
-                        Item hopdungqua = InventoryService.gI().findItemBag(player, 1506);
+                        String errMsg = null;
+                        String okMsg = null;
+                        int addPoint = 0;
+                        synchronized (player.inventory) {
+                            if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+                                errMsg = "Hành trang cần ít nhất 1 ô trống!";
+                            } else {
+                                Item socola = InventoryService.gI().findItemBag(player, 1507);
+                                Item hoahonggiay = InventoryService.gI().findItemBag(player, 1508);
+                                Item notrangtri = InventoryService.gI().findItemBag(player, 1509);
+                                Item hopdungqua = InventoryService.gI().findItemBag(player, 1506);
 
-                        if (socola == null || socola.quantity < 5) {
-                            Service.gI().sendThongBaoOK(player, "Bạn chưa đủ 5 Socola.");
-                            break;
-                        }
-
-                        if (hoahonggiay == null || hoahonggiay.quantity < 30) {
-                            Service.gI().sendThongBaoOK(player, "Bạn chưa đủ 30 Hoa Hồng Giấy.");
-                            break;
-                        }
-
-                        if (hopdungqua == null || hopdungqua.quantity < 1) {
-                            Service.gI().sendThongBaoOK(player, "Bạn chưa đủ 1 Hộp Đựng Quà.");
-                            break;
-                        }
-
-                        switch (select) {
-                            case 0 -> {
-                                Item hopqua_01 = ItemService.gI().createNewItem((short) 1510, 1);
-                                InventoryService.gI().subQuantityItemsBag(player, socola, 5);
-                                InventoryService.gI().subQuantityItemsBag(player, hoahonggiay, 30);
-                                InventoryService.gI().subQuantityItemsBag(player, hopdungqua, 1);
-                                InventoryService.gI().addItemBag(player, hopqua_01);
-                                InventoryService.gI().sendItemBags(player);
-                                player.point_sukien += 2;
-                                server.Manager.isTopSukienChanged = true;
-
-                                Service.gI().sendThongBaoOK(player, "Bạn nhận được Hộp quà nhẹ nhàng (+2 điểm Đua Top)!");
-                            }
-                            case 1 -> {
-                                if (notrangtri == null || notrangtri.quantity < 1) {
-                                    Service.gI().sendThongBaoOK(player, "Bạn chưa đủ 1 Nơ Trang Trí.");
-                                    break;
+                                if (socola == null || socola.quantity < 5) {
+                                    errMsg = "Bạn chưa đủ 5 Socola.";
+                                } else if (hoahonggiay == null || hoahonggiay.quantity < 30) {
+                                    errMsg = "Bạn chưa đủ 30 Hoa Hồng Giấy.";
+                                } else if (hopdungqua == null || hopdungqua.quantity < 1) {
+                                    errMsg = "Bạn chưa đủ 1 Hộp Đựng Quà.";
+                                } else if (select == 0) {
+                                    Item hopqua_01 = ItemService.gI().createNewItem((short) 1510, 1);
+                                    if (!InventoryService.gI().addItemBag(player, hopqua_01)) {
+                                        errMsg = "Hành trang không đủ chỗ trống!";
+                                    } else {
+                                        InventoryService.gI().subQuantityItemsBag(player, socola, 5);
+                                        InventoryService.gI().subQuantityItemsBag(player, hoahonggiay, 30);
+                                        InventoryService.gI().subQuantityItemsBag(player, hopdungqua, 1);
+                                        addPoint = 2;
+                                        okMsg = "Bạn nhận được Hộp quà nhẹ nhàng (+2 điểm Đua Top)!";
+                                    }
+                                } else {
+                                    if (notrangtri == null || notrangtri.quantity < 1) {
+                                        errMsg = "Bạn chưa đủ 1 Nơ Trang Trí.";
+                                    } else {
+                                        Item hopqua_02 = ItemService.gI().createNewItem((short) 1511, 1);
+                                        if (!InventoryService.gI().addItemBag(player, hopqua_02)) {
+                                            errMsg = "Hành trang không đủ chỗ trống!";
+                                        } else {
+                                            InventoryService.gI().subQuantityItemsBag(player, socola, 5);
+                                            InventoryService.gI().subQuantityItemsBag(player, hoahonggiay, 30);
+                                            InventoryService.gI().subQuantityItemsBag(player, hopdungqua, 1);
+                                            InventoryService.gI().subQuantityItemsBag(player, notrangtri, 1);
+                                            addPoint = 4;
+                                            okMsg = "Bạn nhận được Hộp quà chỉn chu (+4 điểm Đua Top)!";
+                                        }
+                                    }
                                 }
-                                Item hopqua_02 = ItemService.gI().createNewItem((short) 1511, 1);
-                                InventoryService.gI().subQuantityItemsBag(player, socola, 5);
-                                InventoryService.gI().subQuantityItemsBag(player, hoahonggiay, 30);
-                                InventoryService.gI().subQuantityItemsBag(player, hopdungqua, 1);
-                                InventoryService.gI().subQuantityItemsBag(player, notrangtri, 1);
-                                InventoryService.gI().addItemBag(player, hopqua_02);
-                                InventoryService.gI().sendItemBags(player);
-                                player.point_sukien += 4;
-                                server.Manager.isTopSukienChanged = true;
-
-                                Service.gI().sendThongBaoOK(player, "Bạn nhận được Hộp quà chỉn chu (+4 điểm Đua Top)!");
                             }
-
                         }
+                        if (errMsg != null) {
+                            Service.gI().sendThongBaoOK(player, errMsg);
+                            break;
+                        }
+                        InventoryService.gI().sendItemBags(player);
+                        player.point_sukien += addPoint;
+                        server.Manager.isTopSukienChanged = true;
+                        Service.gI().sendThongBaoOK(player, okMsg);
 
                         break;
                     }
@@ -715,8 +771,8 @@ public class NpcFactory {
                         if (!player.isAdmin()) {
                             return;
                         }
-                        Player p = (Player) PLAYERID_OBJECT.get(player.id);
-                        if (p != null) {
+                        Object obj = PLAYERID_OBJECT.get(player.id);
+                        if (obj instanceof Player p) {
                             switch (select) {
                                 case 0 -> {
                                     if (p.zone != null) {
@@ -747,16 +803,32 @@ public class NpcFactory {
                     }
                     case ConstNpc.CONFIRM_TELE_NAMEC -> {
                         if (select == 0) {
-                            NgocRongNamecService.gI().teleportToNrNamec(player);
-                            player.inventory.subGem(10);
+                            boolean paid = false;
+                            synchronized (player.inventory) {
+                                if (player.inventory.gem >= 10) {
+                                    player.inventory.subGem(10);
+                                    paid = true;
+                                }
+                            }
+                            if (!paid) {
+                                Service.gI().sendThongBao(player, "Bạn không đủ 10 ngọc để dịch chuyển");
+                                break;
+                            }
                             Service.gI().sendMoney(player);
+                            NgocRongNamecService.gI().teleportToNrNamec(player);
                         }
                     }
                     case ConstNpc.MA_BAO_VE -> {
                         if (select == 0) {
                             if (player.mbv == 0) {
-                                if (player.inventory.gold >= 500_000) {
-                                    player.inventory.gold -= 500_000;
+                                boolean activated = false;
+                                synchronized (player.inventory) {
+                                    if (player.inventory.gold >= 500_000) {
+                                        player.inventory.gold -= 500_000;
+                                        activated = true;
+                                    }
+                                }
+                                if (activated) {
                                     Service.gI().sendMoney(player);
                                     player.mbv = player.idMark.getMbv();
                                     player.baovetaikhoan = true;
@@ -777,26 +849,7 @@ public class NpcFactory {
                     }
                     case ConstNpc.UP_TOP_ITEM -> {
                         if (select == 0) {
-                            if (player.inventory.gem >= 50 && player.idMark.getIdItemUpTop() != -1) {
-                                shop_ky_gui.ConsignItem it = ConsignShopService.gI().getItemBuy(player.idMark.getIdItemUpTop());
-                                if (it == null || it.isBuy) {
-                                    Service.gI().sendThongBao(player, "Vật phẩm không tồn tại hoặc đã được bán");
-                                    return;
-                                }
-                                if (it.player_sell != player.id) {
-                                    Service.gI().sendThongBao(player, "Vật phẩm không thuộc quyền sở hữu");
-                                    ConsignShopService.gI().openShopKyGui(player);
-                                    return;
-                                }
-                                player.inventory.gem -= 5;
-                                Service.gI().sendMoney(player);
-                                Service.gI().sendThongBao(player, "Thành công");
-                                it.isUpTop += 1;
-                                ConsignShopService.gI().openShopKyGui(player);
-                            } else {
-                                Service.gI().sendThongBao(player, "Bạn không đủ ngọc");
-                                player.idMark.setIdItemUpTop(-1);
-                            }
+                            ConsignShopService.gI().StartupItemToTop(player);
                         }
                     }
                     case ConstNpc.RUONG_GO -> {

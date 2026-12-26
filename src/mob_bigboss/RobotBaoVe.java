@@ -7,6 +7,8 @@ import utils.Util;
 
 public class RobotBaoVe extends BigBoss {
 
+    private boolean sentDiePacket;
+
     public RobotBaoVe(Mob mob) {
         super(mob);
     }
@@ -15,7 +17,12 @@ public class RobotBaoVe extends BigBoss {
     public void update() {
         super.update();
         if (this.isDie()) {
-            Service.gI().sendBigBoss(this.zone, 6, 0, -1, -1);
+            if (!sentDiePacket) {
+                sentDiePacket = true;
+                Service.gI().sendBigBoss(this.zone, 6, 0, -1, -1);
+            }
+        } else {
+            sentDiePacket = false;
         }
     }
 

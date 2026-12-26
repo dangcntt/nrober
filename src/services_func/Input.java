@@ -22,9 +22,10 @@ import services.GiftCodeService;
 import services.InventoryService;
 import services.ItemService;
 import map.service.NpcService;
-import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import Bot.Bot;
 import Bot.BotAttackplayer;
 import Bot.BotManager;
@@ -47,8 +48,8 @@ import utils.Util;
  */
 public class Input {
 
-    private static final Map<Integer, Object> PLAYER_ID_OBJECT = new HashMap<>();
-    private static final Map<Long, Integer> PLAYER_BANSLL_ITEM = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<Integer, Object> PLAYER_ID_OBJECT = new ConcurrentHashMap<>();
+    private static final Map<Long, Integer> PLAYER_BANSLL_ITEM = new ConcurrentHashMap<>();
 
     public static final int CHANGE_PASSWORD = 500;
     public static final int GIFT_CODE = 501;
@@ -221,40 +222,48 @@ public class Input {
                     if (player.getSession().vnd < cuantity1) {
                         Service.gI().sendThongBao(player, "Số dư không đủ, vui lòng nạp thêm");
                     } else {
-                        synchronized (player.inventory) {
-                            if (InventoryService.gI().getCountEmptyBag(player) < 2) {
-                                Service.gI().sendThongBao(player, "Hành trang cần ít nhất 2 ô trống!");
-                                break;
-                            }
-                            if (!PlayerDAO.subvnd(player, cuantity1)) {
-                                Service.gI().sendThongBao(player, "Trừ số dư thất bại, vui lòng thử lại!");
-                                break;
-                            }
-
-                            int soLuongThoiVang = (cuantity1 / 1000) * 4;
-                            Item item457 = ItemService.gI().createNewItem((short) 457, soLuongThoiVang);
-                            boolean addedGold = InventoryService.gI().addItemBag(player, item457);
-
-                            int soLuongVe = (cuantity1 / 10000) * 10;
-                            Item item718 = ItemService.gI().createNewItem((short) 718, soLuongVe);
-                            boolean addedVe = InventoryService.gI().addItemBag(player, item718);
-
-                            InventoryService.gI().sendItemBags(player);
-
-                            if (!addedGold || !addedVe) {
-                                Service.gI().sendThongBao(player, "Hành trang không đủ chỗ nhận đầy đủ vật phẩm, vui lòng liên hệ Admin!");
-                                break;
-                            }
-
-                            BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.DAI_GIA_MOI_NHU, cuantity1);
-                            BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.EM_XINH_EM_DEP, cuantity1);
-
-                            int eventPointBonus = (cuantity1 / 10000) * 50;
-                            player.event.addEventPoint(eventPointBonus);
-
-                            Service.gI().sendThongBao(player, "Bạn nhận thêm " + eventPointBonus + " điểm sự kiện!");
-                            Service.gI().sendThongBao(player, "Đã đổi thành công. Bạn nhận được " + soLuongThoiVang + " thỏi vàng và " + soLuongVe + " vé tặng ngọc.");
+                        if (!PlayerDAO.subvnd(player, cuantity1)) {
+                            Service.gI().sendThongBao(player, "Trừ số dư thất bại, vui lòng thử lại!");
+                            break;
                         }
+                        int soLuongThoiVang = (cuantity1 / 1000) * 4;
+                        int soLuongVe = (cuantity1 / 10000) * 10;
+                        boolean success = false;
+                        if (player.inventory != null) {
+                            synchronized (player.inventory) {
+                                if (InventoryService.gI().getCountEmptyBag(player) >= 2) {
+                                    List<Item> bagSnap = InventoryService.gI().copyItemsBag(player);
+                                    Item item457 = ItemService.gI().createNewItem((short) 457, soLuongThoiVang);
+                                    Item item718 = ItemService.gI().createNewItem((short) 718, soLuongVe);
+                                    boolean addedGold = InventoryService.gI().addItemBag(player, item457);
+                                    boolean addedVe = addedGold && InventoryService.gI().addItemBag(player, item718);
+                                    if (addedGold && addedVe) {
+                                        success = true;
+                                    } else {
+                                        player.inventory.itemsBag = bagSnap;
+                                    }
+                                }
+                            }
+                        }
+                        if (!success) {
+                            boolean refunded = refundVnd(player, cuantity1);
+                            if (refunded) {
+                                Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống, đã hoàn lại " + cuantity1 + "Đ!");
+                            } else {
+                                utils.Logger.log(utils.Logger.RED, "TRADE_GOLD refund failed: player=" + player.name + " id=" + player.id + " vnd=" + cuantity1 + "\n");
+                                Service.gI().sendThongBao(player, "Hành trang không đủ chỗ và hoàn tiền tự động thất bại, vui lòng liên hệ Admin!");
+                            }
+                            break;
+                        }
+                        InventoryService.gI().sendItemBags(player);
+                        BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.DAI_GIA_MOI_NHU, cuantity1);
+                        BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.EM_XINH_EM_DEP, cuantity1);
+
+                        int eventPointBonus = (cuantity1 / 10000) * 50;
+                        player.event.addEventPoint(eventPointBonus);
+
+                        Service.gI().sendThongBao(player, "Bạn nhận thêm " + eventPointBonus + " điểm sự kiện!");
+                        Service.gI().sendThongBao(player, "Đã đổi thành công. Bạn nhận được " + soLuongThoiVang + " thỏi vàng và " + soLuongVe + " vé tặng ngọc.");
                     }
                 }
 
@@ -285,39 +294,47 @@ public class Input {
                     if (player.getSession().vnd < quantity) {
                         Service.gI().sendThongBao(player, "Số dư không đủ, vui lòng nạp thêm");
                     } else {
-                        synchronized (player.inventory) {
-                            if (InventoryService.gI().getCountEmptyBag(player) < 1) {
-                                Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
-                                break;
-                            }
-                            if (!PlayerDAO.subvnd(player, quantity)) {
-                                Service.gI().sendThongBao(player, "Trừ số dư thất bại, vui lòng thử lại!");
-                                break;
-                            }
-
-                            player.inventory.gem = (int) Math.min((long) player.inventory.gem + quantity, (long) Integer.MAX_VALUE);
-                            Service.gI().sendMoney(player);
-
-                            int soLuongVe = (quantity / 10000) * 10;
-                            Item item718 = ItemService.gI().createNewItem((short) 718, soLuongVe);
-                            boolean addedVe = InventoryService.gI().addItemBag(player, item718);
-
-                            InventoryService.gI().sendItemBags(player);
-
-                            if (!addedVe) {
-                                Service.gI().sendThongBao(player, "Đã cộng ngọc nhưng hành trang đầy không nhận được vé, vui lòng liên hệ Admin!");
-                                break;
-                            }
-
-                            BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.DAI_GIA_MOI_NHU, quantity);
-                            BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.EM_XINH_EM_DEP, quantity);
-
-                            int eventPointBonus = (quantity / 10000) * 50;
-                            player.event.addEventPoint(eventPointBonus);
-
-                            Service.gI().sendThongBao(player, "Bạn nhận thêm " + eventPointBonus + " điểm sự kiện!");
-                            Service.gI().sendThongBao(player, "Đã nạp thành công. Bạn nhận được " + quantity + " ngọc và " + soLuongVe + " vé tặng ngọc.");
+                        if (!PlayerDAO.subvnd(player, quantity)) {
+                            Service.gI().sendThongBao(player, "Trừ số dư thất bại, vui lòng thử lại!");
+                            break;
                         }
+                        int soLuongVe = (quantity / 10000) * 10;
+                        boolean success = false;
+                        if (player.inventory != null) {
+                            synchronized (player.inventory) {
+                                if (InventoryService.gI().getCountEmptyBag(player) >= 1) {
+                                    List<Item> bagSnap = InventoryService.gI().copyItemsBag(player);
+                                    Item item718 = ItemService.gI().createNewItem((short) 718, soLuongVe);
+                                    if (InventoryService.gI().addItemBag(player, item718)) {
+                                        player.inventory.gem = (int) Math.min((long) player.inventory.gem + quantity, (long) Integer.MAX_VALUE);
+                                        success = true;
+                                    } else {
+                                        player.inventory.itemsBag = bagSnap;
+                                    }
+                                }
+                            }
+                        }
+                        if (!success) {
+                            boolean refunded = refundVnd(player, quantity);
+                            if (refunded) {
+                                Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống, đã hoàn lại " + quantity + "Đ!");
+                            } else {
+                                utils.Logger.log(utils.Logger.RED, "TRADE_GEM refund failed: player=" + player.name + " id=" + player.id + " vnd=" + quantity + "\n");
+                                Service.gI().sendThongBao(player, "Hành trang không đủ chỗ và hoàn tiền tự động thất bại, vui lòng liên hệ Admin!");
+                            }
+                            break;
+                        }
+                        Service.gI().sendMoney(player);
+                        InventoryService.gI().sendItemBags(player);
+
+                        BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.DAI_GIA_MOI_NHU, quantity);
+                        BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.EM_XINH_EM_DEP, quantity);
+
+                        int eventPointBonus = (quantity / 10000) * 50;
+                        player.event.addEventPoint(eventPointBonus);
+
+                        Service.gI().sendThongBao(player, "Bạn nhận thêm " + eventPointBonus + " điểm sự kiện!");
+                        Service.gI().sendThongBao(player, "Đã nạp thành công. Bạn nhận được " + quantity + " ngọc và " + soLuongVe + " vé tặng ngọc.");
                     }
                 }
 
@@ -341,43 +358,54 @@ public class Input {
                         }
                         Player pBuffItem = Client.gI().getPlayer(text[0]);
 
-                        if (pBuffItem != null) {
+                        if (pBuffItem != null && pBuffItem.inventory != null) {
                             String txtBuff = "Buff to player: " + pBuffItem.name + "\b";
+                            boolean sendMoney = false;
+                            boolean sendBags = false;
+                            boolean addFailed = false;
 
-                            switch (idItemBuff) {
-                                case -1:
-                                    pBuffItem.inventory.gold = Math.min(pBuffItem.inventory.gold + (long) slItemBuff, Inventory.LIMIT_GOLD);
-                                    txtBuff += slItemBuff + " vàng\b";
-                                    Service.gI().sendMoney(pBuffItem);
-                                    ServerLog.logAdmin(pBuffItem.name, slItemBuff);
-                                    break;
-                                case -2:
-                                    pBuffItem.inventory.gem = (int) Math.min((long) pBuffItem.inventory.gem + slItemBuff, 2000000000L);
-                                    txtBuff += slItemBuff + " ngọc\b";
-                                    Service.gI().sendMoney(pBuffItem);
-                                    ServerLog.logAdmin(pBuffItem.name, slItemBuff);
-                                    break;
-                                case -3:
-                                    pBuffItem.inventory.ruby = (int) Math.min((long) pBuffItem.inventory.ruby + slItemBuff, 2000000000L);
-                                    txtBuff += slItemBuff + " ngọc khóa\b";
-                                    Service.gI().sendMoney(pBuffItem);
-                                    ServerLog.logAdmin(pBuffItem.name, slItemBuff);
-                                    break;
-                                default:
-                                    Item itemBuffTemplate = ItemService.gI().createNewItem((short) idItemBuff);
-                                    itemBuffTemplate.itemOptions.add(new ItemOption(idOptionBuff, slOptionBuff));
-                                    itemBuffTemplate.quantity = slItemBuff;
+                            synchronized (pBuffItem.inventory) {
+                                switch (idItemBuff) {
+                                    case -1:
+                                        pBuffItem.inventory.gold = Math.min(pBuffItem.inventory.gold + (long) slItemBuff, Inventory.LIMIT_GOLD);
+                                        txtBuff += slItemBuff + " vàng\b";
+                                        sendMoney = true;
+                                        break;
+                                    case -2:
+                                        pBuffItem.inventory.gem = (int) Math.min((long) pBuffItem.inventory.gem + slItemBuff, 2000000000L);
+                                        txtBuff += slItemBuff + " ngọc\b";
+                                        sendMoney = true;
+                                        break;
+                                    case -3:
+                                        pBuffItem.inventory.ruby = (int) Math.min((long) pBuffItem.inventory.ruby + slItemBuff, 2000000000L);
+                                        txtBuff += slItemBuff + " ngọc khóa\b";
+                                        sendMoney = true;
+                                        break;
+                                    default:
+                                        Item itemBuffTemplate = ItemService.gI().createNewItem((short) idItemBuff);
+                                        itemBuffTemplate.itemOptions.add(new ItemOption(idOptionBuff, slOptionBuff));
+                                        itemBuffTemplate.quantity = slItemBuff;
 
-                                    if (InventoryService.gI().addItemBag(pBuffItem, itemBuffTemplate)) {
-                                        txtBuff += "x" + slItemBuff + " " + itemBuffTemplate.template.name + "\b";
-                                        ServerLog.logAdmin(pBuffItem.name, slItemBuff);
-                                        InventoryService.gI().sendItemBags(pBuffItem);
-                                    } else {
-                                        Service.gI().sendThongBao(player, "Không thể thêm vật phẩm vào hành trang của người chơi");
-                                        return;
-                                    }
-                                    break;
+                                        if (InventoryService.gI().addItemBag(pBuffItem, itemBuffTemplate)) {
+                                            txtBuff += "x" + slItemBuff + " " + itemBuffTemplate.template.name + "\b";
+                                            sendBags = true;
+                                        } else {
+                                            addFailed = true;
+                                        }
+                                        break;
+                                }
                             }
+                            if (addFailed) {
+                                Service.gI().sendThongBao(player, "Không thể thêm vật phẩm vào hành trang của người chơi");
+                                return;
+                            }
+                            if (sendMoney) {
+                                Service.gI().sendMoney(pBuffItem);
+                            }
+                            if (sendBags) {
+                                InventoryService.gI().sendItemBags(pBuffItem);
+                            }
+                            ServerLog.logAdmin(pBuffItem.name, slItemBuff);
 
                             NpcService.gI().createTutorial(player, 24, txtBuff);
                             if (player.id != pBuffItem.id) {
@@ -448,7 +476,7 @@ public class Input {
                         }
 
                         Player target = Client.gI().getPlayer(name);
-                        if (target != null) {
+                        if (target != null && target.inventory != null) {
                             Item item = ItemService.gI().createNewItem(((short) id));
                             List<Item.ItemOption> ops = ItemService.gI().getListOptionItemShop((short) id);
                             if (!ops.isEmpty()) {
@@ -456,9 +484,16 @@ public class Input {
                             }
                             item.quantity = q;
                             item.itemOptions.add(new Item.ItemOption(op, pr));
-                            InventoryService.gI().addItemBag(target, item);
-                            InventoryService.gI().sendItemBags(target);
-                            Service.gI().sendThongBao(target, "Nhận " + item.template.name + " từ " + player.name);
+                            boolean added;
+                            synchronized (target.inventory) {
+                                added = InventoryService.gI().addItemBag(target, item);
+                            }
+                            if (added) {
+                                InventoryService.gI().sendItemBags(target);
+                                Service.gI().sendThongBao(target, "Nhận " + item.template.name + " từ " + player.name);
+                            } else {
+                                Service.gI().sendThongBao(player, "Hành trang của người chơi không đủ chỗ trống!");
+                            }
 
                         } else {
                             Service.gI().sendThongBao(player, "Không online");
@@ -492,9 +527,18 @@ public class Input {
                         }
                         item.quantity = q;
                         item.itemOptions.add(new Item.ItemOption(op, pr));
-                        InventoryService.gI().addItemBag(player, item);
-                        InventoryService.gI().sendItemBags(player);
-                        Service.gI().sendThongBao(player, "Nhận " + item.template.name + " !");
+                        boolean added = false;
+                        if (player.inventory != null) {
+                            synchronized (player.inventory) {
+                                added = InventoryService.gI().addItemBag(player, item);
+                            }
+                        }
+                        if (added) {
+                            InventoryService.gI().sendItemBags(player);
+                            Service.gI().sendThongBao(player, "Nhận " + item.template.name + " !");
+                        } else {
+                            Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống!");
+                        }
                     } catch (NumberFormatException e) {
                         Service.gI().sendThongBao(player, "Dữ liệu số không hợp lệ!");
                     }
@@ -652,10 +696,31 @@ public class Input {
                                     return;
                                 }
                                 InventoryService.gI().subQuantityItemsBag(player, theDoiTen, 1);
-                                InventoryService.gI().sendItemBags(player);
                             }
-                            player.name = text[0].toLowerCase(Locale.ROOT);
-                            LocalManager.executeUpdate("UPDATE player SET name = ? WHERE id = ?", player.name, player.id);
+                            InventoryService.gI().sendItemBags(player);
+                            String newName = text[0].toLowerCase(Locale.ROOT);
+                            int updatedRows = 0;
+                            try {
+                                updatedRows = LocalManager.executeUpdate("UPDATE player SET name = ? WHERE id = ?", newName, player.id);
+                            } catch (Exception e) {
+                                utils.Logger.logException(Input.class, e, "Lỗi đổi tên cho " + player.name);
+                            }
+                            if (updatedRows != 1) {
+                                boolean refundedCard;
+                                synchronized (player.inventory) {
+                                    Item refundCard = ItemService.gI().createNewItem((short) 2006, 1);
+                                    refundedCard = InventoryService.gI().addItemBag(player, refundCard);
+                                }
+                                if (refundedCard) {
+                                    InventoryService.gI().sendItemBags(player);
+                                    Service.gI().sendThongBao(player, "Đổi tên thất bại, đã hoàn lại thẻ đổi tên!");
+                                } else {
+                                    utils.Logger.log(utils.Logger.RED, "CHANGE_NAME_BY_ITEM refund card #2006 failed: player=" + player.name + " id=" + player.id + "\n");
+                                    Service.gI().sendThongBao(player, "Đổi tên thất bại và hành trang đầy, vui lòng liên hệ Admin để nhận lại thẻ đổi tên!");
+                                }
+                                break;
+                            }
+                            player.name = newName;
                             Service.gI().player(player);
                             Service.gI().Send_Caitrang(player);
                             Service.gI().sendFlagBag(player);
@@ -884,16 +949,53 @@ public class Input {
                             synchronized (Manager.CLANS) {
                                 Manager.CLANS.remove(clan);
                             }
-                            player.clan = null;
-                            player.clanMember = null;
-                            ClanService.gI().sendMyClan(player);
-                            ClanService.gI().sendClanId(player);
-                            Service.gI().sendThongBao(player, "Bang hội đã giải tán thành công.");
+                            List<Player> onlineMembers;
+                            synchronized (clan) {
+                                onlineMembers = new ArrayList<>(clan.membersInGame);
+                                clan.membersInGame.clear();
+                            }
+                            for (Player m : onlineMembers) {
+                                if (m != null && m.clan == clan) {
+                                    m.clan = null;
+                                    m.clanMember = null;
+                                    ClanService.gI().sendMyClan(m);
+                                    ClanService.gI().sendClanId(m);
+                                    Service.gI().sendThongBao(m, "Bang hội đã giải tán thành công.");
+                                }
+                            }
+                            if (player.clan == clan) {
+                                player.clan = null;
+                                player.clanMember = null;
+                                ClanService.gI().sendMyClan(player);
+                                ClanService.gI().sendClanId(player);
+                                Service.gI().sendThongBao(player, "Bang hội đã giải tán thành công.");
+                            }
                         }
                     }
                 }
             }
         } catch (Exception e) {
+        }
+    }
+
+    private static boolean refundVnd(Player player, int num) {
+        if (num <= 0 || player == null || player.getSession() == null) {
+            return false;
+        }
+        try (java.sql.Connection con = LocalManager.getConnection();
+                java.sql.PreparedStatement ps = con.prepareStatement("UPDATE account SET vnd = vnd + ? WHERE id = ?")) {
+            ps.setInt(1, num);
+            ps.setInt(2, player.getSession().userId);
+            if (ps.executeUpdate() != 1) {
+                return false;
+            }
+            synchronized (player.getSession()) {
+                player.getSession().vnd += num;
+            }
+            return true;
+        } catch (Exception e) {
+            utils.Logger.logException(Input.class, e, "Lỗi hoàn tiền vnd " + player.name + " (" + num + ")");
+            return false;
         }
     }
 

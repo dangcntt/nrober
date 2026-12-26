@@ -29,7 +29,11 @@ public final class MobMe extends Mob {
 
     @Override
     public void update() {
-        if (Util.canDoWithTime(lastTimeSpawn, timeSurvive) && this.player.setClothes.pikkoroDaimao != 5) {
+        Player p = this.player;
+        if (p == null) {
+            return;
+        }
+        if (Util.canDoWithTime(lastTimeSpawn, timeSurvive) && p.setClothes.pikkoroDaimao != 5) {
             this.mobMeDie();
             this.dispose();
         }
@@ -121,31 +125,49 @@ public final class MobMe extends Mob {
 
     @Override
     public synchronized void injured(Player plAtt, long damage, boolean dieWhenHpFull) {
-        Message msg;
+        Message msg = null;
         try {
+            if (isDie() || this.player == null || plAtt == null) {
+                return;
+            }
+            if (damage < 0) {
+                damage = 0;
+            }
             if (damage > point.maxHp / 20) {
                 damage = point.maxHp / 20;
             }
-            point.hp -= damage;
+            point.hp = (int) Math.max(0L, point.hp - damage);
+            int skillId = (plAtt.playerSkill != null
+                    && plAtt.playerSkill.skillSelect != null
+                    && plAtt.playerSkill.skillSelect.template != null)
+                    ? plAtt.playerSkill.skillSelect.template.id : 0;
             msg = new Message(-95);
             msg.writer().writeByte(5);//type
             msg.writer().writeInt((int) plAtt.id);
-            msg.writer().writeByte(plAtt.playerSkill.skillSelect.template.id); // id skill
+            msg.writer().writeByte(skillId); // id skill
             msg.writer().writeInt(id); //mob id
             msg.writer().writeInt((int) damage);
             msg.writer().writeInt(point.hp);
             Service.gI().sendMessAllPlayerInMap(this.player, msg);
-            msg.cleanup();
             if (isDie()) {
                 mobMeDie();
                 dispose();
             }
         } catch (Exception e) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
-    public void dispose() {
-        player.mobMe = null;
-        this.player = null;
+    public synchronized void dispose() {
+        Player p = this.player;
+        if (p != null) {
+            if (p.mobMe == this) {
+                p.mobMe = null;
+            }
+            this.player = null;
+        }
     }
 }

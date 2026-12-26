@@ -33,6 +33,7 @@ public class GiftCodeService {
         }
         GiftCode giftcode;
         boolean expired = false;
+        boolean grantAborted = false;
         boolean moneyChanged = false;
         boolean needSendBags = false;
         String textGift = null;
@@ -41,50 +42,68 @@ public class GiftCodeService {
             if (giftcode != null) {
                 if (giftcode.timeCode()) {
                     expired = true;
+                    GiftCodeManager.gI().rollbackUseGiftCode(player, giftcode, code);
                 } else {
-                    Set<Integer> keySet = giftcode.detail.keySet();
-                    textGift = "|0|Bạn vừa nhận được:\b";
-                    for (Integer key : keySet) {
-                        int idItem = key;
-                        int quantity = giftcode.detail.get(key);
-                        if (quantity <= 0) {
-                            continue;
-                        }
+                    long prevGold = player.inventory.gold;
+                    int prevGem = player.inventory.gem;
+                    int prevRuby = player.inventory.ruby;
+                    try {
+                        Set<Integer> keySet = giftcode.detail.keySet();
+                        textGift = "|0|Bạn vừa nhận được:\b";
+                        for (Integer key : keySet) {
+                            int idItem = key;
+                            int quantity = giftcode.detail.get(key);
+                            if (quantity <= 0) {
+                                continue;
+                            }
 
-                        switch (idItem) {
-                            case -1 -> {
-                                player.inventory.gold = Math.min(player.inventory.gold + (long) quantity, 2000000000L);
-                                moneyChanged = true;
-                                textGift += "|2|" + quantity + " vàng\b";
-                            }
-                            case -2 -> {
-                                player.inventory.gem = (int) Math.min((long) player.inventory.gem + quantity, 200000000L);
-                                moneyChanged = true;
-                                textGift += "|3|" + quantity + " ngọc\b";
-                            }
-                            case -3 -> {
-                                player.inventory.ruby = (int) Math.min((long) player.inventory.ruby + quantity, 200000000L);
-                                moneyChanged = true;
-                                textGift += "|4|" + quantity + " ngọc khóa\b";
-                            }
-                            default -> {
-                                Item itemGift = ItemService.gI().createNewItem((short) idItem, quantity);
-                                if (itemGift != null && itemGift.template != null) {
-                                    if (itemGift.template.id == 457) {
-                                        itemGift.itemOptions.add(new Item.ItemOption(30, 0));
-                                    } else {
-                                        itemGift.itemOptions = cloneOptions(giftcode.option.get(key));
-                                    }
-                                    if (InventoryService.gI().addItemBag(player, itemGift)) {
-                                        textGift += "|1|x" + quantity + " " + itemGift.template.name + "\b";
+                            switch (idItem) {
+                                case -1 -> {
+                                    player.inventory.gold = Math.min(player.inventory.gold + (long) quantity, 2000000000L);
+                                    moneyChanged = true;
+                                    textGift += "|2|" + quantity + " vàng\b";
+                                }
+                                case -2 -> {
+                                    player.inventory.gem = (int) Math.min((long) player.inventory.gem + quantity, 200000000L);
+                                    moneyChanged = true;
+                                    textGift += "|3|" + quantity + " ngọc\b";
+                                }
+                                case -3 -> {
+                                    player.inventory.ruby = (int) Math.min((long) player.inventory.ruby + quantity, 200000000L);
+                                    moneyChanged = true;
+                                    textGift += "|4|" + quantity + " ngọc khóa\b";
+                                }
+                                default -> {
+                                    Item itemGift = ItemService.gI().createNewItem((short) idItem, quantity);
+                                    if (itemGift != null && itemGift.template != null) {
+                                        if (itemGift.template.id == 457) {
+                                            itemGift.itemOptions.add(new Item.ItemOption(30, 0));
+                                        } else {
+                                            itemGift.itemOptions = cloneOptions(giftcode.option.get(key));
+                                        }
+                                        if (InventoryService.gI().addItemBag(player, itemGift)) {
+                                            textGift += "|1|x" + quantity + " " + itemGift.template.name + "\b";
+                                        }
                                     }
                                 }
                             }
                         }
+                        needSendBags = true;
+                    } catch (Exception e) {
+                        grantAborted = true;
+                        player.inventory.gold = prevGold;
+                        player.inventory.gem = prevGem;
+                        player.inventory.ruby = prevRuby;
+                        moneyChanged = false;
+                        needSendBags = false;
+                        GiftCodeManager.gI().rollbackUseGiftCode(player, giftcode, code);
+                        e.printStackTrace();
                     }
-                    needSendBags = true;
                 }
             }
+        }
+        if (giftcode != null && !expired && !grantAborted) {
+            GiftCodeManager.gI().updateGiftCode(giftcode);
         }
         if (giftcode == null) {
             if (GiftCodeManager.gI().containsCode(code)) {
@@ -101,6 +120,8 @@ public class GiftCodeService {
             Service.gI().sendThongBao(player, "Code không chính xác!");
         } else if (expired) {
             Service.gI().sendThongBao(player, "Code đã hết hạn");
+        } else if (grantAborted) {
+            Service.gI().sendThongBao(player, "Có lỗi khi nhận thưởng Giftcode, vui lòng thử lại!");
         } else {
             if (moneyChanged) {
                 Service.gI().sendMoney(player);

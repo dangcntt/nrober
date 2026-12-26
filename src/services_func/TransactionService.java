@@ -67,14 +67,21 @@ public class TransactionService implements Runnable {
             switch (action) {
                 case SEND_INVITE_TRADE:
                 case ACCEPT_TRADE:
-                    if (!pl.getSession().actived) {
+                    if (pl.getSession() == null || !pl.getSession().actived) {
                         Service.gI().sendThongBao(pl,
                                 "Truy Cập: " + ServerManager.DOMAIN + "\n Để Mở Thành Viên");
                         return;
                     }
+                    if (pl.zone == null) {
+                        return;
+                    }
                     playerId = msg.reader().readInt();
+                    if (playerId == pl.id) {
+                        Service.gI().sendThongBao(pl, "Không thể giao dịch với chính mình");
+                        return;
+                    }
                     plMap = pl.zone.getPlayerInMap(playerId);
-                    if (plMap != null && plMap.isPl()) {
+                    if (plMap != null && plMap.isPl() && plMap.id != pl.id && plMap != pl) {
                         if (plMap.tradeWVP) {
                             return;
                         }
@@ -164,11 +171,16 @@ public class TransactionService implements Runnable {
                         break;
                     }
                     if (trade != null) {
-                        trade.acceptTrade(pl);
-                        if (trade.accept == 1) {
+                        byte acceptState;
+                        synchronized (trade) {
+                            trade.acceptTrade(pl);
+                            acceptState = trade.accept;
+                            if (acceptState == 2) {
+                                trade.dispose();
+                            }
+                        }
+                        if (acceptState == 1) {
                             Service.gI().sendThongBao(pl, "Xin chờ đối phương đồng ý");
-                        } else if (trade.accept == 2) {
-                            trade.dispose();
                         }
                     }
                     break;

@@ -11,6 +11,7 @@ import consts.ConstPlayer;
 import static consts.BossType.PHOBANCDRD;
 import clan.Clan;
 import network.Message;
+import java.util.ArrayList;
 import java.util.List;
 import map.ItemMap;
 import map.Zone;
@@ -27,6 +28,7 @@ public class SAIBAMEN extends Boss {
 
     private Clan clan;
     private int idboss;
+    private volatile Player bomAttacker;
 
     private static final int[][] FULL_GALICK = new int[][]{{Skill.GALICK, 1}, {Skill.GALICK, 2}, {Skill.GALICK, 3}, {Skill.GALICK, 4}, {Skill.GALICK, 5}, {Skill.GALICK, 6}, {Skill.GALICK, 7}};
 
@@ -51,6 +53,9 @@ public class SAIBAMEN extends Boss {
 
     @Override
     public void reward(Player plKill) {
+        if (plKill == null || this.zone == null || this.zone.map == null) {
+            return;
+        }
         if (Util.isTrue(100, 100)) {
             ItemMap it = new ItemMap(this.zone, 19, 1, this.location.x, this.zone.map.yPhysicInTop(this.location.x,
                     this.location.y - 24), plKill.id);
@@ -127,17 +132,38 @@ public class SAIBAMEN extends Boss {
     }
 
     @Override
-    public void setBom(Player plAtt) {
-        if (!this.playerSkill.prepareTuSat) {
-            for (Player pl : this.zone.getPlayers()) {
-                Service.gI().sendThongBao(pl, pl.name + " coi chừng đấy!");
+    public void update() {
+        if (this.playerSkill != null && this.playerSkill.prepareTuSat) {
+            if (Util.canDoWithTime(this.playerSkill.lastTimePrepareTuSat, 2500)) {
+                detonateBom();
             }
+            return;
+        }
+        super.update();
+    }
+
+    @Override
+    public synchronized void setBom(Player plAtt) {
+        if (this.playerSkill == null || this.playerSkill.prepareTuSat) {
+            return;
+        }
+        if (this.zone != null) {
+            for (Player pl : new ArrayList<>(this.zone.getPlayers())) {
+                if (pl != null) {
+                    Service.gI().sendThongBao(pl, pl.name + " coi chừng đấy!");
+                }
+            }
+        }
+        if (plAtt != null) {
             Service.gI().chat(plAtt, "Trời ơi muộn mất rồi");
             EffectSkillService.gI().startStun(plAtt, System.currentTimeMillis(), 3500);
-            //gồng tự sát
-            this.playerSkill.prepareTuSat = true;
-            this.playerSkill.lastTimePrepareTuSat = System.currentTimeMillis();
-            Message msg;
+        }
+        // gồng tự sát (kích nổ trong update() sau 2500ms, không busy-spin)
+        this.bomAttacker = plAtt;
+        this.playerSkill.prepareTuSat = true;
+        this.playerSkill.lastTimePrepareTuSat = System.currentTimeMillis();
+        if (this.zone != null) {
+            Message msg = null;
             try {
                 msg = new Message(-45);
                 msg.writer().writeByte(7);
@@ -145,29 +171,35 @@ public class SAIBAMEN extends Boss {
                 msg.writer().writeShort(104);
                 msg.writer().writeShort(2000);
                 Service.gI().sendMessAllPlayerInMap(this, msg);
-                msg.cleanup();
             } catch (Exception e) {
+            } finally {
+                if (msg != null) {
+                    msg.cleanup();
+                }
             }
-            this.nPoint.hp = 0;
         }
+        this.nPoint.hp = 0;
         Service.gI().chat(this, "He he he");
-        while (this.playerSkill.prepareTuSat) {
-            if (Util.canDoWithTime(this.playerSkill.lastTimePrepareTuSat, 2500)) {
-//                EffectSkillService.gI().removeStun(plAtt);
-                this.playerSkill.prepareTuSat = false;
-                setDie(this);
-                die(plAtt);
-                long dame = (long) this.nPoint.hpMax * 100L;
-                List<Player> playersMap = null;
-                playersMap = this.zone.getNotBosses();
-                if (!MapService.gI().isMapOffline(this.zone.map.mapId)) {
-                    for (Player pl : playersMap) {
-                        if (!this.equals(pl)) {
-                            pl.injured(this, dame, false, false);
-                            PlayerService.gI().sendInfoHpMpMoney(pl);
-                            Service.gI().Send_Info_NV(pl);
-                        }
-                    }
+    }
+
+    private synchronized void detonateBom() {
+        if (this.playerSkill == null || !this.playerSkill.prepareTuSat) {
+            return;
+        }
+        this.playerSkill.prepareTuSat = false;
+        Player attacker = this.bomAttacker;
+        this.bomAttacker = null;
+        Zone currentZone = this.zone;
+        setDie(this);
+        die(attacker);
+        if (currentZone != null && currentZone.map != null && !MapService.gI().isMapOffline(currentZone.map.mapId)) {
+            long dame = (long) this.nPoint.hpMax * 100L;
+            List<Player> playersMap = new ArrayList<>(currentZone.getNotBosses());
+            for (Player pl : playersMap) {
+                if (pl != null && !this.equals(pl)) {
+                    pl.injured(this, dame, false, false);
+                    PlayerService.gI().sendInfoHpMpMoney(pl);
+                    Service.gI().Send_Info_NV(pl);
                 }
             }
         }

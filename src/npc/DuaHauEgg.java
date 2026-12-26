@@ -65,16 +65,30 @@ public class DuaHauEgg {
 
     public void openEgg() {
         try {
-            if (getSecondDone() == 0) {
-                Item dua = ItemService.gI().createNewItem((short) 569);
-                InventoryService.gI().addItemBag(player, dua);
+            if (this.player == null || this.player.inventory == null) {
+                return;
+            }
+            boolean added = false;
+            boolean ready = false;
+            synchronized (this.player.inventory) {
+                if (getSecondDone() == 0) {
+                    ready = true;
+                    Item dua = ItemService.gI().createNewItem((short) 569);
+                    if (InventoryService.gI().addItemBag(player, dua)) {
+                        this.lastTimeCreate = System.currentTimeMillis();
+                        this.timeDone = TIME_DONE;
+                        added = true;
+                    }
+                }
+            }
+            if (!ready) {
+                Service.gI().sendThongBao(player, "Dưa hấu chưa chín, vui lòng đợi thêm.");
+            } else if (!added) {
+                Service.gI().sendThongBao(player, "Hành trang không đủ ô trống để thu hoạch dưa hấu.");
+            } else {
                 InventoryService.gI().sendItemBags(player);
                 Service.gI().sendThongBao(player, "Bạn đã thu hoạch dưa hấu thành công!");
-                this.lastTimeCreate = System.currentTimeMillis();
-                this.timeDone = TIME_DONE;
                 this.sendDuaHauEgg();
-            } else {
-                Service.gI().sendThongBao(player, "Dưa hấu chưa chín, vui lòng đợi thêm.");
             }
         } catch (Exception e) {
             Logger.logException(DuaHauEgg.class, e);
@@ -82,7 +96,7 @@ public class DuaHauEgg {
     }
 
     public void subTimeDone(int d, int h, int m, int s) {
-        this.timeDone -= ((d * 24 * 60 * 60 * 1000) + (h * 60 * 60 * 1000) + (m * 60 * 1000) + (s * 1000));
+        this.timeDone -= (d * 86_400_000L) + (h * 3_600_000L) + (m * 60_000L) + (s * 1_000L);
         this.sendDuaHauEgg();
     }
 

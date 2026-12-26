@@ -51,21 +51,29 @@ public class MabuEgg {
     }
 
     public void openEgg(int gender) {
-        if (this.player.pet != null) {
+        Player pl = this.player;
+        if (pl == null) {
+            return;
+        }
+        if (getSecondDone() != 0) {
+            Service.gI().sendThongBao(pl, "Trứng Mabư chưa nở, vui lòng đợi thêm.");
+            return;
+        }
+        if (pl.pet != null) {
             try {
                 destroyEgg();
-                Thread.sleep(4000);
-                if (this.player.pet == null) {
-                    PetService.gI().createMabuPet(this.player, gender);
+                if (pl.pet == null) {
+                    PetService.gI().createMabuPet(pl, gender);
                 } else {
-                    PetService.gI().changeMabuPet(this.player, gender);
+                    PetService.gI().changeMabuPet(pl, gender);
                 }
-                ChangeMapService.gI().changeMapInYard(this.player, this.player.gender * 7, -1, Util.nextInt(300, 500));
-                player.mabuEgg = null;
+                ChangeMapService.gI().changeMapInYard(pl, pl.gender * 7, -1, Util.nextInt(300, 500));
+                pl.mabuEgg = null;
             } catch (Exception e) {
+                Logger.logException(MabuEgg.class, e);
             }
         } else {
-            Service.gI().sendThongBao(player, "Yêu cầu phải có đệ tử");
+            Service.gI().sendThongBao(pl, "Yêu cầu phải có đệ tử");
         }
     }
 
@@ -81,7 +89,7 @@ public class MabuEgg {
     }
 
     public void subTimeDone(int d, int h, int m, int s) {
-        this.timeDone -= ((d * 24 * 60 * 60 * 1000) + (h * 60 * 60 * 1000) + (m * 60 * 1000) + (s * 1000));
+        this.timeDone -= (d * 86_400_000L) + (h * 3_600_000L) + (m * 60_000L) + (s * 1_000L);
         this.sendMabuEgg();
     }
 

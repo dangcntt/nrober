@@ -124,6 +124,10 @@ public class InventoryService {
                 if (index < 0 || index >= player.inventory.itemsBody.size()) {
                     return;
                 }
+                Item itemThrow = player.inventory.itemsBody.get(index);
+                if (itemThrow == null || !itemThrow.isNotNullItem()) {
+                    return;
+                }
                 removeItemBody(player, index);
                 thrownBody = true;
             } else if (where == 1) {
@@ -167,12 +171,13 @@ public class InventoryService {
     }
 
     public void removeItem(List<Item> items, Item item) {
-        if (item == null) {
+        if (items == null || item == null) {
             return;
         }
         Item it = ItemService.gI().createItemNull();
         for (int i = 0; i < items.size(); i++) {
-            if (items.get(i).equals(item)) {
+            Item cur = items.get(i);
+            if (cur != null && cur.equals(item)) {
                 items.set(i, it);
                 item.dispose();
                 break;

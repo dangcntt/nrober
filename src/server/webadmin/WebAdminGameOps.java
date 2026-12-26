@@ -1248,38 +1248,44 @@ public final class WebAdminGameOps {
                     }
                 }
                 if (live != null) {
-                    live.members.removeIf(cm -> cm.id == memberId);
-                    if (wasLeader) {
-                        boolean leaderAssigned = false;
-                        for (ClanMember cm : live.members) {
-                            if (cm.role == Clan.LEADER && cm.id != promotedLeaderId) {
-                                cm.role = Clan.MEMBER;
+                    Player kickedPlayer = null;
+                    synchronized (live) {
+                        live.members.removeIf(cm -> cm != null && cm.id == memberId);
+                        if (wasLeader) {
+                            boolean leaderAssigned = false;
+                            for (ClanMember cm : live.members) {
+                                if (cm.role == Clan.LEADER && cm.id != promotedLeaderId) {
+                                    cm.role = Clan.MEMBER;
+                                }
+                                if (promotedLeaderId > 0 && cm.id == promotedLeaderId) {
+                                    cm.role = Clan.LEADER;
+                                    leaderAssigned = true;
+                                }
                             }
-                            if (promotedLeaderId > 0 && cm.id == promotedLeaderId) {
-                                cm.role = Clan.LEADER;
-                                leaderAssigned = true;
+                            if (!leaderAssigned && !live.members.isEmpty()) {
+                                live.members.get(0).role = Clan.LEADER;
+                            }
+                            ClanMember liveLeader = live.getLeader();
+                            if (liveLeader != null && liveLeader.id > 0) {
+                                Player onlLeader = Client.gI().getPlayerByID(liveLeader.id);
+                                if (onlLeader != null && onlLeader.clan == live && onlLeader.clanMember != null) {
+                                    onlLeader.clanMember.role = Clan.LEADER;
+                                }
                             }
                         }
-                        if (!leaderAssigned && !live.members.isEmpty()) {
-                            live.members.get(0).role = Clan.LEADER;
-                        }
-                        ClanMember liveLeader = live.getLeader();
-                        if (liveLeader != null && liveLeader.id > 0) {
-                            Player onlLeader = Client.gI().getPlayerByID(liveLeader.id);
-                            if (onlLeader != null && onlLeader.clanMember != null) {
-                                onlLeader.clanMember.role = Clan.LEADER;
-                            }
+                        Player onl = Client.gI().getPlayerByID(memberId);
+                        if (onl != null && onl.clan == live) {
+                            live.membersInGame.remove(onl);
+                            onl.clan = null;
+                            onl.clanMember = null;
+                            kickedPlayer = onl;
                         }
                     }
-                    Player onl = Client.gI().getPlayerByID(memberId);
-                    if (onl != null) {
-                        live.membersInGame.remove(onl);
-                        onl.clan = null;
-                        onl.clanMember = null;
-                        ClanService.gI().sendMyClan(onl);
-                        ClanService.gI().sendClanId(onl);
-                        Service.gI().sendFlagBag(onl);
-                        ItemTimeService.gI().removeTextDoanhTrai(onl);
+                    if (kickedPlayer != null) {
+                        ClanService.gI().sendMyClan(kickedPlayer);
+                        ClanService.gI().sendClanId(kickedPlayer);
+                        Service.gI().sendFlagBag(kickedPlayer);
+                        ItemTimeService.gI().removeTextDoanhTrai(kickedPlayer);
                     }
                     live.sendMyClanForAllMember();
                 }

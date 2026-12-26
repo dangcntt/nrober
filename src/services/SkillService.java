@@ -20,13 +20,15 @@ import utils.Logger;
 import utils.SkillUtil;
 import utils.Util;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import boss.Boss;
 import boss.BossID;
 import npc.NonInteractiveNPC;
@@ -51,7 +53,9 @@ public class SkillService {
                 return t;
             });
 
-    private static final Set<Long> PENDING_TU_SAT = ConcurrentHashMap.newKeySet();
+    private static final AtomicLong TU_SAT_TOKEN_SEQ = new AtomicLong(1L);
+
+    private static final Map<Player, Long> PENDING_TU_SAT = Collections.synchronizedMap(new IdentityHashMap<>());
 
     public static SkillService gI() {
         if (instance == null) {
@@ -786,11 +790,13 @@ public class SkillService {
             case Skill.TU_SAT:
                 if (!player.playerSkill.prepareTuSat) {
                     //gồng tự sát
+                    PENDING_TU_SAT.remove(player);
                     player.playerSkill.prepareTuSat = true;
                     player.playerSkill.lastTimePrepareTuSat = System.currentTimeMillis();
                     sendPlayerPrepareBom(player, 2000);
                 } else {
                     if (!player.isBoss && !player.isPet && !Util.canDoWithTime(player.playerSkill.lastTimePrepareTuSat, 1500)) {
+                        PENDING_TU_SAT.remove(player);
                         player.playerSkill.skillSelect.lastTimeUseThisSkill = System.currentTimeMillis();
                         player.playerSkill.prepareTuSat = false;
                         return;
@@ -799,14 +805,27 @@ public class SkillService {
                         final Skill tuSatSkill = player.playerSkill.skillSelect;
                         long elapsed = System.currentTimeMillis() - player.playerSkill.lastTimePrepareTuSat;
                         long delayMs = Math.max(0L, 1500L - elapsed);
-                        if (PENDING_TU_SAT.add(player.id)) {
+                        final long token = TU_SAT_TOKEN_SEQ.incrementAndGet();
+                        boolean scheduled = false;
+                        synchronized (PENDING_TU_SAT) {
+                            if (!PENDING_TU_SAT.containsKey(player)) {
+                                PENDING_TU_SAT.put(player, token);
+                                scheduled = true;
+                            }
+                        }
+                        if (scheduled) {
                             TU_SAT_EXECUTOR.schedule(() -> {
                                 try {
-                                    executeTuSatExplosion(player, tuSatSkill);
+                                    executeTuSatExplosion(player, tuSatSkill, token);
                                 } catch (Exception e) {
                                     Logger.logException(SkillService.class, e);
                                 } finally {
-                                    PENDING_TU_SAT.remove(player.id);
+                                    synchronized (PENDING_TU_SAT) {
+                                        Long cur = PENDING_TU_SAT.get(player);
+                                        if (cur != null && cur.longValue() == token) {
+                                            PENDING_TU_SAT.remove(player);
+                                        }
+                                    }
                                 }
                             }, delayMs, TimeUnit.MILLISECONDS);
                         }
@@ -820,11 +839,29 @@ public class SkillService {
     }
 
     private void executeTuSatExplosion(Player player, Skill tuSatSkill) {
+        executeTuSatExplosion(player, tuSatSkill, null);
+    }
+
+    private void executeTuSatExplosion(Player player, Skill tuSatSkill, Long expectedToken) {
         if (player == null || player.playerSkill == null) {
             return;
         }
+        if (expectedToken != null) {
+            Long cur = PENDING_TU_SAT.get(player);
+            if (cur == null || cur.longValue() != expectedToken.longValue()) {
+                return;
+            }
+        }
+        if (!player.playerSkill.prepareTuSat) {
+            return;
+        }
+        if (expectedToken != null && player.playerSkill.skillSelect != null && tuSatSkill != null
+                && player.playerSkill.skillSelect != tuSatSkill) {
+            return;
+        }
         player.playerSkill.prepareTuSat = false;
-        if (player.isDie() || player.zone == null || player.zone.map == null || player.nPoint == null) {
+        map.Zone zone = player.zone;
+        if (player.isDie() || zone == null || zone.map == null || player.nPoint == null) {
             return;
         }
         Skill skillRef = tuSatSkill != null ? tuSatSkill : player.playerSkill.skillSelect;
@@ -844,7 +881,7 @@ public class SkillService {
             }
         }
         if (!player.isBoss) {
-            for (Mob mob : new ArrayList<>(player.zone.mobs)) {
+            for (Mob mob : new ArrayList<>(zone.mobs)) {
                 if (mob != null && !mob.isDie() && Util.getDistance(player, mob) <= rangeBom) { //khoảng cách có tác dụng bom
                     mob.injured(player, dame, true);
                 }
@@ -852,13 +889,13 @@ public class SkillService {
         }
         List<Player> playersMap;
         if (player.isBoss) {
-            playersMap = new ArrayList<>(player.zone.getNotBosses());
+            playersMap = new ArrayList<>(zone.getNotBosses());
         } else {
-            playersMap = new ArrayList<>(player.zone.getHumanoids());
+            playersMap = new ArrayList<>(zone.getHumanoids());
         }
-        if (!MapService.gI().isMapOffline(player.zone.map.mapId)) {
+        if (!MapService.gI().isMapOffline(zone.map.mapId)) {
             boolean isMonkey = player.effectSkill != null && player.effectSkill.isMonkey;
-            boolean isYardartMap = MapService.gI().isMapYardart(player.zone.map.mapId);
+            boolean isYardartMap = MapService.gI().isMapYardart(zone.map.mapId);
             for (Player pl : playersMap) {
                 if (pl != null && !player.equals(pl) && canAttackPlayer(player, pl) && Util.getDistance(player, pl) <= rangeBom) {
                     long targetDame = pl.isBoss ? (isMonkey ? dame / 3L : dame / 2L) : dame;
