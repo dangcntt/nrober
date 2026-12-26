@@ -86,6 +86,7 @@ public class IDMark {
     private int yMapKhiGasHuyDiet;
     private boolean goToKGHD;
     private long lastTimeGoToKGHD;
+    private boolean goToGiuMa;
 
     private long lastTimeChangeZone;
     private long lastTimeChatGlobal;

@@ -1476,10 +1476,11 @@ public class ShopService {
             switch (type) {
                 case 0: //nhận
                     if (item != null && item.isNotNullItem()) {
+                        int itemQty = item.quantity;
                         if (InventoryService.gI().getCountEmptyBag(player) != 0 && InventoryService.gI().addItemBag(player, item)) {
                             Service.gI().sendThongBao(player,
                                     "Bạn nhận được " + (item.template.id == 189
-                                            ? Util.numberToMoney(item.quantity) + " vàng" : item.template.name));
+                                            ? Util.numberToMoney(itemQty) + " vàng" : item.template.name));
                             items.remove(index);
                             InventoryService.gI().sendItemBags(player);
                         } else {
@@ -1496,11 +1497,14 @@ public class ShopService {
                 case 2: //nhận hết
                     for (int i = items.size() - 1; i >= 0; i--) {
                         item = items.get(i);
-                        if (item != null && item.isNotNullItem() && InventoryService.gI().addItemBag(player, item)) {
-                            Service.gI().sendThongBao(player,
-                                    "Bạn nhận được " + (item.template.id == 189
-                                            ? Util.numberToMoney(item.quantity) + " vàng" : item.template.name));
-                            items.remove(i);
+                        if (item != null && item.isNotNullItem()) {
+                            int itemQty = item.quantity;
+                            if (InventoryService.gI().addItemBag(player, item)) {
+                                Service.gI().sendThongBao(player,
+                                        "Bạn nhận được " + (item.template.id == 189
+                                                ? Util.numberToMoney(itemQty) + " vàng" : item.template.name));
+                                items.remove(i);
+                            }
                         }
                     }
                     InventoryService.gI().sendItemBags(player);
@@ -1539,6 +1543,7 @@ public class ShopService {
                 Service.gI().sendThongBao(player, "Bạn không có đủ ngọc xanh!");
                 return;
             }
+            int itemQty = item.quantity;
             if (!InventoryService.gI().addItemBag(player, item)) {
                 Service.gI().sendThongBao(player, "Hành trang đã đầy");
                 return;
@@ -1549,7 +1554,7 @@ public class ShopService {
             Service.gI().sendMoney(player);
             Service.gI().sendThongBao(player,
                     "Bạn nhận được " + (item.template.id == 189
-                            ? Util.numberToMoney(item.quantity) + " vàng" : item.template.name));
+                            ? Util.numberToMoney(itemQty) + " vàng" : item.template.name));
             InventoryService.gI().sendItemBags(player);
         }
         openShopType8(player, player.idMark.getTagNameShop(), items);

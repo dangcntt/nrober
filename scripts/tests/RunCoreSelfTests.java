@@ -159,6 +159,7 @@ public final class RunCoreSelfTests {
         runSuite("30. Stage 7-8 Guides, 6-Tab cong-cu.php & Cross-Link Parity", RunCoreSelfTests::testStage7And8GuidesCongCuAndCrossLinks);
         runSuite("31. Stage 9 Economy Security, S8 Review & Web Polish Hardening", RunCoreSelfTests::testStage9EconomySecurityS8ReviewAndWebPolish);
         runSuite("32. Stage 9D Combat, NPC, Shop, UseItem, Combine & DAO Hardening", RunCoreSelfTests::testStage9DCombatNpcShopUseItemCombineAndDaoHardening);
+        runSuite("33. Stage 9G Core Server, Inventory, Clan & Service Hardening", RunCoreSelfTests::testStage9GCoreServerInventoryClanAndServiceHardening);
 
         System.out.println("======================================================");
         System.out.printf("RESULT: PASS=%d FAIL=%d%n", passed, failed);
@@ -2638,8 +2639,8 @@ public final class RunCoreSelfTests {
         fAdd.template.isUpToUp = true;
         fAdd.quantity = 5_000_000;
         assertFalse(inv.addItemList(fullBag, fAdd), "addItemList 457 full bag returns false when remainder cannot spill");
-        assertEq(100_000_000, f1.quantity, "addItemList 457 full bag still clamps slot 0 at 100_000_000");
-        assertEq(4_999_999, fAdd.quantity, "addItemList 457 full bag preserves remaining 4_999_999");
+        assertEq(99_999_999, f1.quantity, "addItemList 457 full bag preserves slot 0 at 99_999_999");
+        assertEq(5_000_000, fAdd.quantity, "addItemList 457 full bag preserves remaining 5_000_000");
 
         Item zeroAdd = makeItemWithId(457, 73, 0);
         zeroAdd.template.isUpToUp = true;
@@ -8112,5 +8113,502 @@ public final class RunCoreSelfTests {
                 "RewardInboxDAO logs [RECONCILE-CRITICAL] when markClaimed fails after retry");
         assertTrue(riDaoSrc.contains("PlayerDAO.updatePlayer(player);"),
                 "RewardInboxDAO persists granted in-memory rewards via PlayerDAO.updatePlayer(player)");
+    }
+
+    // -------------------------------------------------------------------------
+    // Suite 33: Stage 9G Core Server, Inventory, Clan & Service Hardening
+    // -------------------------------------------------------------------------
+    private static void testStage9GCoreServerInventoryClanAndServiceHardening() throws Exception {
+        // --- 1. InventoryService.java (Runtime + Static) ---
+        InventoryService inv = InventoryService.gI();
+
+        // Runtime: negative/zero quantity rejected by addItemList & addItemBag
+        Player invPl = newOfflinePlayer(33001L);
+        invPl.inventory.itemsBag = new ArrayList<>();
+        invPl.inventory.itemsBox = new ArrayList<>();
+        invPl.inventory.itemsBag.add(new Item());
+        invPl.inventory.itemsBox.add(new Item());
+        invPl.inventory.gold = 1000L;
+        invPl.inventory.gem = 500;
+        invPl.inventory.ruby = 200;
+
+        for (int badQty : new int[]{0, -1, -50, Integer.MIN_VALUE}) {
+            Item negBag = makeItemWithId(457, 73, 0);
+            negBag.quantity = badQty;
+            assertFalse(inv.addItemBag(invPl, negBag), "addItemBag rejects quantity=" + badQty);
+            assertEq(badQty, negBag.quantity, "addItemBag leaves rejected quantity=" + badQty + " unchanged");
+
+            Item negList = makeItemWithId(457, 73, 0);
+            negList.quantity = badQty;
+            assertFalse(inv.addItemList(invPl.inventory.itemsBag, negList), "addItemList rejects quantity=" + badQty);
+            assertEq(badQty, negList.quantity, "addItemList leaves rejected quantity=" + badQty + " unchanged");
+        }
+        assertFalse(invPl.inventory.itemsBag.get(0).isNotNullItem(),
+                "addItemBag/addItemList negative quantities do not populate empty bag slot");
+
+        // Runtime: null-safety guards on addItemBag / addItemList
+        assertFalse(inv.addItemBag(null, makeItemWithId(457, 73, 0)), "addItemBag rejects null player");
+        assertFalse(inv.addItemBag(invPl, null), "addItemBag rejects null item");
+        assertFalse(inv.addItemBag(invPl, new Item()), "addItemBag rejects item with null template");
+        assertFalse(inv.addItemList(null, makeItemWithId(457, 73, 0)), "addItemList rejects null list");
+        assertFalse(inv.addItemList(invPl.inventory.itemsBag, null), "addItemList rejects null item");
+        assertFalse(inv.addItemList(invPl.inventory.itemsBag, new Item()), "addItemList rejects item with null template");
+
+        // Runtime: special/currency/expand items (type 9/10/34, #517/#518) zero quantity on immediate consume
+        try {
+            Item goldItem = makeItemWithId(190);
+            goldItem.template.type = 9;
+            goldItem.quantity = 250;
+            long goldBefore = invPl.inventory.gold;
+            assertTrue(inv.addItemBag(invPl, goldItem), "addItemBag type 9 (gold) returns true");
+            assertEq(0, goldItem.quantity, "addItemBag type 9 zeroes item.quantity on immediate consume");
+            assertEq(goldBefore + 250L, invPl.inventory.gold, "addItemBag type 9 credits player.inventory.gold");
+            assertFalse(invPl.inventory.itemsBag.get(0).isNotNullItem(), "addItemBag type 9 does not occupy bag slot");
+        } catch (Throwable t) {
+            failed++;
+            failures.add("InventoryService runtime type 9 -> " + t.getClass().getSimpleName() + ": " + t.getMessage());
+        }
+
+        try {
+            Item gemItem = makeItemWithId(77);
+            gemItem.template.type = 10;
+            gemItem.quantity = 30;
+            assertTrue(inv.addItemBag(invPl, gemItem), "addItemBag type 10 (gem) returns true");
+            assertEq(0, gemItem.quantity, "addItemBag type 10 zeroes item.quantity on immediate consume");
+            assertEq(530, invPl.inventory.gem, "addItemBag type 10 credits player.inventory.gem");
+
+            invPl.inventory.gem = Integer.MAX_VALUE - 5;
+            Item gemOverflow = makeItemWithId(77);
+            gemOverflow.template.type = 10;
+            gemOverflow.quantity = 100;
+            assertTrue(inv.addItemBag(invPl, gemOverflow), "addItemBag type 10 overflow returns true");
+            assertEq(Integer.MAX_VALUE, invPl.inventory.gem, "addItemBag type 10 clamps gem at Integer.MAX_VALUE");
+            assertEq(0, gemOverflow.quantity, "addItemBag type 10 overflow still zeroes item.quantity");
+        } catch (Throwable t) {
+            failed++;
+            failures.add("InventoryService runtime type 10 -> " + t.getClass().getSimpleName() + ": " + t.getMessage());
+        }
+
+        try {
+            Item rubyItem = makeItemWithId(861);
+            rubyItem.template.type = 34;
+            rubyItem.quantity = 40;
+            assertTrue(inv.addItemBag(invPl, rubyItem), "addItemBag type 34 (ruby) returns true");
+            assertEq(0, rubyItem.quantity, "addItemBag type 34 zeroes item.quantity on immediate consume");
+            assertEq(240, invPl.inventory.ruby, "addItemBag type 34 credits player.inventory.ruby");
+
+            invPl.inventory.ruby = Integer.MAX_VALUE - 3;
+            Item rubyOverflow = makeItemWithId(861);
+            rubyOverflow.template.type = 34;
+            rubyOverflow.quantity = 50;
+            assertTrue(inv.addItemBag(invPl, rubyOverflow), "addItemBag type 34 overflow returns true");
+            assertEq(Integer.MAX_VALUE, invPl.inventory.ruby, "addItemBag type 34 clamps ruby at Integer.MAX_VALUE");
+            assertEq(0, rubyOverflow.quantity, "addItemBag type 34 overflow still zeroes item.quantity");
+        } catch (Throwable t) {
+            failed++;
+            failures.add("InventoryService runtime type 34 -> " + t.getClass().getSimpleName() + ": " + t.getMessage());
+        }
+
+        try {
+            int bagSizeBefore = invPl.inventory.itemsBag.size();
+            Item expBag = makeItemWithId(517);
+            expBag.quantity = 1;
+            assertTrue(inv.addItemBag(invPl, expBag), "addItemBag #517 (expand bag) returns true");
+            assertEq(0, expBag.quantity, "addItemBag #517 zeroes item.quantity on immediate consume");
+            assertEq(bagSizeBefore + 1, invPl.inventory.itemsBag.size(), "addItemBag #517 expands itemsBag by 1");
+
+            int boxSizeBefore = invPl.inventory.itemsBox.size();
+            Item expBox = makeItemWithId(518);
+            expBox.quantity = 1;
+            assertTrue(inv.addItemBag(invPl, expBox), "addItemBag #518 (expand box) returns true");
+            assertEq(0, expBox.quantity, "addItemBag #518 zeroes item.quantity on immediate consume");
+            assertEq(boxSizeBefore + 1, invPl.inventory.itemsBox.size(), "addItemBag #518 expands itemsBox by 1");
+        } catch (Throwable t) {
+            failed++;
+            failures.add("InventoryService runtime #517/#518 -> " + t.getClass().getSimpleName() + ": " + t.getMessage());
+        }
+
+        // Runtime: incremental io.param clamped without negative/positive wrap
+        List<Item> incList = new ArrayList<>();
+        Item incExisting = makeItemWithId(777, 1, Integer.MAX_VALUE - 5);
+        incList.add(incExisting);
+        Item incAddPos = makeItemWithId(777, 1, 100);
+        assertTrue(inv.addItemList(incList, incAddPos), "addItemList incremental option 1 positive clamp returns true");
+        assertEq(Integer.MAX_VALUE, incExisting.itemOptions.get(0).param,
+                "addItemList incremental io.param clamps at Integer.MAX_VALUE without negative wrap");
+        assertEq(0, incAddPos.quantity, "addItemList incremental positive clamp zeroes itemAdd.quantity");
+
+        List<Item> incNegList = new ArrayList<>();
+        Item incNegExisting = makeItemWithId(778, 31, Integer.MIN_VALUE + 5);
+        incNegList.add(incNegExisting);
+        Item incAddNeg = makeItemWithId(778, 31, -100);
+        assertTrue(inv.addItemList(incNegList, incAddNeg), "addItemList incremental option 31 negative clamp returns true");
+        assertEq(Integer.MIN_VALUE, incNegExisting.itemOptions.get(0).param,
+                "addItemList incremental io.param clamps at Integer.MIN_VALUE without positive wrap");
+        assertEq(0, incAddNeg.quantity, "addItemList incremental negative clamp zeroes itemAdd.quantity");
+
+        // Runtime: atomic no-mutation on full bag for another high-stack item (1066)
+        List<Item> atomicFull = new ArrayList<>();
+        Item aSlot = makeItemWithId(1066, 73, 0);
+        aSlot.template.isUpToUp = true;
+        aSlot.quantity = 99_999_999;
+        atomicFull.add(aSlot);
+        Item aAdd = makeItemWithId(1066, 73, 0);
+        aAdd.template.isUpToUp = true;
+        aAdd.quantity = 5_000_000;
+        assertFalse(inv.addItemList(atomicFull, aAdd), "addItemList 1066 full bag returns false");
+        assertEq(99_999_999, aSlot.quantity, "addItemList 1066 full bag leaves slot 0 untouched");
+        assertEq(5_000_000, aAdd.quantity, "addItemList 1066 full bag leaves itemAdd.quantity untouched");
+
+        // Runtime: findItem(List, int) null safety
+        assertEq(null, inv.findItem((List<Item>) null, 457), "findItem(null list, 457) returns null");
+        List<Item> sparseList = new ArrayList<>();
+        sparseList.add(null);
+        sparseList.add(new Item());
+        Item targetFind = makeItemWithId(457, 73, 0);
+        sparseList.add(targetFind);
+        assertTrue(inv.findItem(sparseList, 457) == targetFind, "findItem skips null and empty slots");
+        assertEq(null, inv.findItem(sparseList, 9999), "findItem returns null when item absent");
+
+        // Static checks: InventoryService.java
+        String invSrc = Files.readString(Path.of("src/services/InventoryService.java"), StandardCharsets.UTF_8);
+
+        String bagToBoxBody = extractJavaBlock(invSrc, "public void itemBagToBox(Player player, int index)");
+        assertTrue(bagToBoxBody != null, "InventoryService defines itemBagToBox");
+        assertTrue(bagToBoxBody != null
+                && bagToBoxBody.contains("synchronized (player.inventory)")
+                && bagToBoxBody.contains("item.template.type == 13")
+                && bagToBoxBody.contains("item.template.type == 9")
+                && bagToBoxBody.contains("item.template.type == 10")
+                && bagToBoxBody.contains("item.template.type == 34")
+                && bagToBoxBody.contains("item.template.id == 453")
+                && bagToBoxBody.contains("item.template.id == 74")
+                && bagToBoxBody.contains("item.template.id == 517")
+                && bagToBoxBody.contains("item.template.id == 518"),
+                "InventoryService.itemBagToBox locks inventory and blocks special/currency/expand items (type 9/10/13/34, #74/#453/#517/#518)");
+
+        String putBody = extractJavaBlock(invSrc, "public Item putItemBody(Player player, Item item)");
+        assertTrue(putBody != null && putBody.contains("if (itemsBody.size() > 5"),
+                "InventoryService.putItemBody bounds-checks itemsBody.size() > 5");
+
+        String bodyToBox = extractJavaBlock(invSrc, "public void itemBodyToBox(Player player, int index)");
+        assertTrue(bodyToBox != null
+                && bodyToBox.contains("synchronized (player.inventory)")
+                && bodyToBox.contains("sortItems(player.inventory.itemsBox);")
+                && !bodyToBox.contains("sortItems(player.inventory.itemsBag);"),
+                "InventoryService.itemBodyToBox locks inventory and sorts itemsBox (not itemsBag)");
+
+        String sendBagsBody = extractJavaBlock(invSrc, "public void sendItemBags(Player player)");
+        String sendBodyBody = extractJavaBlock(invSrc, "public void sendItemBody(Player player)");
+        String sendBoxBody = extractJavaBlock(invSrc, "public void sendItemBox(Player player)");
+        assertTrue(sendBagsBody != null && sendBagsBody.contains("synchronized (player.inventory)"),
+                "InventoryService.sendItemBags locks/snapshots player.inventory");
+        assertTrue(sendBodyBody != null && sendBodyBody.contains("synchronized (player.inventory)"),
+                "InventoryService.sendItemBody locks/snapshots player.inventory");
+        assertTrue(sendBoxBody != null && sendBoxBody.contains("synchronized (player.inventory)"),
+                "InventoryService.sendItemBox locks/snapshots player.inventory");
+
+        String findListBody = extractJavaBlock(invSrc, "public Item findItem(List<Item> list, int tempId)");
+        String findPlBody = extractJavaBlock(invSrc, "public boolean findItem(Player player, int id)");
+        assertTrue(findListBody != null && !findListBody.contains("catch ("),
+                "InventoryService.findItem(List, int) has no empty catch");
+        assertTrue(findPlBody != null && !findPlBody.contains("catch ("),
+                "InventoryService.findItem(Player, int) has no empty catch");
+
+        String addListBody = extractJavaBlock(invSrc, "public boolean addItemList(List<Item> items, Item itemAdd)");
+        assertTrue(addListBody != null
+                && addListBody.contains("long remainingCapacity = 0L;")
+                && addListBody.contains("if (!hasEmptySlot && remainingCapacity < (long) itemAdd.quantity)")
+                && addListBody.contains("long newParam = (long) io.param + (long) idParam[1];")
+                && addListBody.contains("newParam = Integer.MAX_VALUE;")
+                && addListBody.contains("newParam = Integer.MIN_VALUE;"),
+                "InventoryService.addItemList dry-runs total capacity before mutation and clamps io.param in long");
+
+        // --- 2. ClanService.java ---
+        String clanSrc = Files.readString(Path.of("src/services/ClanService.java"), StandardCharsets.UTF_8);
+
+        String clanChangeFlag = extractJavaBlock(clanSrc, "public void changeFlag(Player player, int imgId)");
+        assertTrue(clanChangeFlag != null, "ClanService defines changeFlag");
+        if (clanChangeFlag != null) {
+            int lockClanIdx = clanChangeFlag.indexOf("synchronized (clan)");
+            int lockInvIdx = clanChangeFlag.indexOf("synchronized (player.inventory)");
+            assertTrue(lockClanIdx > 0 && lockInvIdx > lockClanIdx,
+                    "ClanService.changeFlag locks clan -> player.inventory (never reverse)");
+            assertTrue(clanChangeFlag.contains("player.clan != clan || !clan.isLeader(player)"),
+                    "ClanService.changeFlag re-checks player.clan == clan && clan.isLeader(player) inside lock");
+        }
+
+        for (String methodSig : new String[]{
+                "public void leaveClan(Player player)",
+                "public void catChuc(Player player, int memberId)",
+                "public void kickOut(Player player, int memberId)",
+                "public void phongPho(Player player, int memberId)",
+                "public void phongPc(Player player, int memberId)"
+        }) {
+            String mb = extractJavaBlock(clanSrc, methodSig);
+            assertTrue(mb != null && mb.contains("synchronized (clan)") && mb.contains("if (player.clan != clan"),
+                    "ClanService method locks clan and re-checks player.clan: " + methodSig);
+        }
+
+        assertTrue(clanSrc.contains("private static final Set<String> pendingClanNames = ConcurrentHashMap.newKeySet();"),
+                "ClanService declares pendingClanNames via ConcurrentHashMap.newKeySet()");
+        String createClanBody = extractJavaBlock(clanSrc, "private void createClan(Player player, byte imgId, String name)");
+        assertTrue(createClanBody != null, "ClanService defines createClan");
+        if (createClanBody != null) {
+            assertTrue(createClanBody.contains("pendingClanNames.add(normalizedName)")
+                    && createClanBody.contains("pendingClanNames.remove(normalizedName)"),
+                    "ClanService.createClan reserves and releases normalized name via pendingClanNames");
+            assertTrue(createClanBody.contains("if (!insertClanRow(clan))"),
+                    "ClanService.createClan calls insertClanRow helper and rolls back on failure");
+            assertTrue(createClanBody.contains("player.clanMember = null;")
+                    && createClanBody.contains("refundGold")
+                    && createClanBody.contains("refundGem"),
+                    "ClanService.createClan rolls back clanMember, gold, and gem on DB insert failure");
+            assertTrue(createClanBody.contains("synchronized (Manager.CLANS)")
+                    && createClanBody.contains("synchronized (player.inventory)"),
+                    "ClanService.createClan locks Manager.CLANS and player.inventory");
+            // Ensure Manager.CLANS lock block does not nest player.inventory lock block
+            int mLockStart = createClanBody.indexOf("synchronized (Manager.CLANS)");
+            int mLockEnd = mLockStart > 0 ? createClanBody.indexOf("}", mLockStart) : -1;
+            int invLockStart = createClanBody.indexOf("synchronized (player.inventory)");
+            assertTrue(mLockStart > 0 && invLockStart > mLockEnd,
+                    "ClanService.createClan does NOT nest Manager.CLANS and player.inventory locks");
+            String firstClansBlock = extractJavaBlock(createClanBody, "synchronized (Manager.CLANS)");
+            assertTrue(firstClansBlock != null && !firstClansBlock.contains("synchronized (player.inventory)"),
+                    "ClanService.createClan first Manager.CLANS block never acquires player.inventory");
+        }
+        assertTrue(clanSrc.contains("private boolean insertClanRow(Clan clan)"),
+                "ClanService defines insertClanRow(Clan) helper");
+
+        String getClansBody = extractJavaBlock(clanSrc, "public List<Clan> getClans(String name)");
+        assertTrue(getClansBody != null && getClansBody.contains("synchronized (Manager.CLANS)"),
+                "ClanService.getClans locks Manager.CLANS");
+
+        String clanCloseBody = extractJavaBlock(clanSrc, "public void close()");
+        assertTrue(clanCloseBody != null
+                && clanCloseBody.contains("synchronized (Manager.CLANS)")
+                && clanCloseBody.contains("synchronized (clan)"),
+                "ClanService.close snapshots Manager.CLANS and reads clan fields under synchronized (clan)");
+
+        String clanChatBody = extractJavaBlock(clanSrc, "public void chat(Player player, String text)");
+        assertTrue(clanChatBody != null
+                && clanChatBody.contains("if (text.length() > 250)")
+                && clanChatBody.contains("text = text.substring(0, 250);"),
+                "ClanService.chat caps message length at 250");
+
+        String askJoinBody = extractJavaBlock(clanSrc, "private void askForJoinClan(Player player, int clanId)");
+        assertTrue(askJoinBody != null && askJoinBody.contains("ConstTask.TASK_10_0"),
+                "ClanService.askForJoinClan enforces ConstTask.TASK_10_0");
+
+        String acceptJoinBody = extractJavaBlock(clanSrc, "private void acceptAskJoinClan(Player player, int clanMessageId)");
+        assertTrue(acceptJoinBody != null
+                && acceptJoinBody.contains("pl.idMark != null && pl.idMark.isHoldBlackBall()")
+                && acceptJoinBody.contains("synchronized (cmg)")
+                && acceptJoinBody.contains("synchronized (clan)"),
+                "ClanService.acceptAskJoinClan guards pl.idMark != null and synchronizes cmg and clan");
+
+        // --- 3. Controller.java ---
+        String ctrlSrc = Files.readString(Path.of("src/server/Controller.java"), StandardCharsets.UTF_8);
+
+        String createCharBody = extractJavaBlock(ctrlSrc, "public void createChar(MySession session, Message msg)");
+        assertTrue(createCharBody != null
+                && createCharBody.contains("session == null || session.userId <= 0 || session.uu == null || session.pp == null"),
+                "Controller.createChar checks session.userId <= 0 || session.uu == null || session.pp == null");
+
+        int cmd120Idx = ctrlSrc.indexOf("case 120:");
+        int cmd120Sub3Idx = cmd120Idx > 0 ? ctrlSrc.indexOf("else if (sub == 3)", cmd120Idx) : -1;
+        int cmd120Sub4Idx = cmd120Sub3Idx > 0 ? ctrlSrc.indexOf("else if (", cmd120Sub3Idx + 10) : -1;
+        String cmd120Sub3Slice = (cmd120Sub3Idx > 0 && cmd120Sub4Idx > cmd120Sub3Idx)
+                ? ctrlSrc.substring(cmd120Sub3Idx, cmd120Sub4Idx) : "";
+        assertTrue(cmd120Sub3Slice.contains("if (player != null)") && cmd120Sub3Slice.contains("sendActiveBosses"),
+                "Controller cmd 120 sub 3 gates sendActiveBosses on player != null");
+
+        int c105Idx = ctrlSrc.indexOf("case -105:");
+        int c105End = c105Idx > 0 ? ctrlSrc.indexOf("case 42:", c105Idx) : -1;
+        String c105Slice = (c105Idx > 0 && c105End > c105Idx) ? ctrlSrc.substring(c105Idx, c105End) : "";
+        assertTrue(c105Slice.contains("player.type == 3 && player.maxTime == 5")
+                && c105Slice.contains("player.idMark != null && player.idMark.getZoneKhiGasHuyDiet() != null"),
+                "Controller case -105 type 3 guards player.idMark != null and zone != null");
+        assertTrue(c105Slice.contains("player.type == 5 && player.maxTime == 5")
+                && c105Slice.contains("player.idMark != null && player.idMark.isGoToGiuMa()")
+                && c105Slice.contains("player.nPoint != null")
+                && c105Slice.contains("player.nPoint.power >= 40_000_000_000L")
+                && c105Slice.contains("player.idMark.setGoToGiuMa(false)"),
+                "Controller case -105 type 5 guards one-shot isGoToGiuMa, nPoint, and power >= 40_000_000_000L");
+        assertTrue(invSrc.contains("gain += services.ComebackBoostService.gI().applyComebackGoldBonus(player, gain);"),
+                "InventoryService case 9 adds ComebackBoost gold bonus delta instead of overwriting gain");
+        assertTrue(clanSrc.contains("pendingClanCreators") && clanSrc.contains("if (player.clan == null)"),
+                "ClanService createClan guards concurrent creator via pendingClanCreators and null clan check");
+        String zoneSrc = Files.readString(Path.of("src/map/Zone.java"), StandardCharsets.UTF_8);
+        assertTrue(zoneSrc.contains("int pickedQty = item.quantity;")
+                && zoneSrc.contains("msg.writer().writeShort(pickedQty > Short.MAX_VALUE ? 9999 : pickedQty);"),
+                "Zone pick-up preserves item quantity before addItemBag zeroes currency items");
+        String shopSvcSrc = Files.readString(Path.of("src/shop/ShopService.java"), StandardCharsets.UTF_8);
+        assertTrue(shopSvcSrc.contains("int itemQty = item.quantity;")
+                && shopSvcSrc.contains("Util.numberToMoney(itemQty) + \" vàng\""),
+                "ShopService lucky round & buy-back preserve item quantity before addItemBag zeroes gold");
+
+        int c81Idx = ctrlSrc.indexOf("case -81:");
+        int c81End = c81Idx > 0 ? ctrlSrc.indexOf("case -87:", c81Idx) : -1;
+        String c81Slice = (c81Idx > 0 && c81End > c81Idx) ? ctrlSrc.substring(c81Idx, c81End) : "";
+        assertTrue(c81Slice.contains("int len = _msg.reader().readUnsignedByte();")
+                && c81Slice.contains("indexItem[i] = _msg.reader().readUnsignedByte();"),
+                "Controller case -81 uses readUnsignedByte() for length and indices");
+        assertTrue(c81Slice.contains("if (len > 20)"),
+                "Controller case -81 caps indexItem array length at 20");
+
+        int c100Idx = ctrlSrc.indexOf("case -100:");
+        int c100End = c100Idx > 0 ? ctrlSrc.indexOf("case 1:", c100Idx) : -1;
+        String c100Slice = (c100Idx > 0 && c100End > c100Idx) ? ctrlSrc.substring(c100Idx, c100End) : "";
+        assertTrue(c100Slice.contains("if (money < 0)"),
+                "Controller case -100 rejects negative money");
+
+        assertTrue(ctrlSrc.contains("private static final long ERROR_LOG_INTERVAL_MS = 10_000L;"),
+                "Controller defines ERROR_LOG_INTERVAL_MS = 10_000L");
+        assertTrue(ctrlSrc.contains("lastErrorLogByCmd"),
+                "Controller tracks per-cmd error log timestamps in lastErrorLogByCmd");
+        assertFalse(ctrlSrc.contains("errors < 5"),
+                "Controller removes permanent errors < 5 logging silence");
+        String onMsgBody = extractJavaBlock(ctrlSrc, "public void onMessage(ISession s, Message _msg)");
+        assertTrue(onMsgBody != null
+                && onMsgBody.contains("logMessageError(errCmd, player, e);")
+                && onMsgBody.contains("int errCmd = _msg != null ? _msg.command : -9999;"),
+                "Controller.onMessage uses rate-limited logMessageError with null-safe _msg.command");
+        int finallyIdx = onMsgBody != null ? onMsgBody.indexOf("} finally {") : -1;
+        String finallySlice = finallyIdx > 0 ? onMsgBody.substring(finallyIdx) : "";
+        assertTrue(finallySlice.contains("if (_msg != null)")
+                && finallySlice.contains("_msg.cleanup();")
+                && finallySlice.contains("_msg.dispose();"),
+                "Controller.onMessage guards _msg != null in finally before cleanup/dispose");
+
+        // --- 4. ServerManager.java ---
+        String smSrc = Files.readString(Path.of("src/server/ServerManager.java"), StandardCharsets.UTF_8);
+
+        assertTrue(smSrc.contains("private static final AtomicBoolean closing = new AtomicBoolean(false);"),
+                "ServerManager declares static AtomicBoolean closing");
+        String smCloseBody = extractJavaBlock(smSrc, "public void close()");
+        assertTrue(smCloseBody != null, "ServerManager defines close()");
+        if (smCloseBody != null) {
+            assertTrue(smCloseBody.contains("if (!closing.compareAndSet(false, true))"),
+                    "ServerManager.close is idempotent via closing.compareAndSet(false, true)");
+            assertTrue(smCloseBody.contains("stopWorldScheduler();"),
+                    "ServerManager.close calls stopWorldScheduler()");
+            int clientCloseIdx = smCloseBody.indexOf("Client.gI().close();");
+            int clanCloseIdx = smCloseBody.indexOf("ClanService.gI().close();");
+            int consignSaveIdx = smCloseBody.indexOf("ConsignShopManager.gI().save();");
+            int mentorStopIdx = smCloseBody.indexOf("NewbieMentorService.gI().shutdown();");
+            int telemetryFlushIdx = smCloseBody.indexOf("TelemetryBiService.gI().flushAllNow();");
+            assertTrue(clientCloseIdx > 0, "ServerManager.close calls Client.gI().close()");
+            assertTrue(clanCloseIdx > clientCloseIdx,
+                    "ServerManager.close calls Client.gI().close() strictly BEFORE ClanService.gI().close()");
+            assertTrue(consignSaveIdx > clientCloseIdx,
+                    "ServerManager.close calls Client.gI().close() strictly BEFORE ConsignShopManager.gI().save()");
+            assertTrue(mentorStopIdx > clientCloseIdx,
+                    "ServerManager.close calls Client.gI().close() strictly BEFORE NewbieMentorService.gI().shutdown()");
+            assertTrue(telemetryFlushIdx > clientCloseIdx,
+                    "ServerManager.close calls Client.gI().close() strictly BEFORE TelemetryBiService.gI().flushAllNow()");
+        }
+
+        assertTrue(smSrc.contains("private ScheduledExecutorService worldSched;"),
+                "ServerManager stores worldSched as instance field");
+        String stopWorldBody = extractJavaBlock(smSrc, "private void stopWorldScheduler()");
+        assertTrue(stopWorldBody != null
+                && stopWorldBody.contains("worldSched.shutdown();")
+                && stopWorldBody.contains("worldSched.awaitTermination(3, TimeUnit.SECONDS)")
+                && stopWorldBody.contains("worldSched.shutdownNow();"),
+                "ServerManager.stopWorldScheduler shuts down, awaits termination, and falls back to shutdownNow");
+
+        String cliBody = extractJavaBlock(smSrc, "private static void activeCommandLine()");
+        assertTrue(cliBody != null && cliBody.contains("if (!sc.hasNextLine())"),
+                "ServerManager.activeCommandLine guards sc.nextLine() with sc.hasNextLine()");
+
+        // --- 5. Service.java ---
+        String svc9gSrc = Files.readString(Path.of("src/services/Service.java"), StandardCharsets.UTF_8);
+
+        assertTrue(svc9gSrc.contains("private static final java.util.concurrent.ScheduledExecutorService LOGIC_EFFECT_SCHED =")
+                && svc9gSrc.contains("t.setDaemon(true);")
+                && svc9gSrc.contains("\"Service-LogicEffect-Sched\""),
+                "Service declares static daemon LOGIC_EFFECT_SCHED");
+        String logicEffBody = extractJavaBlock(svc9gSrc, "public void LogicEffect(Player pl, int id, int layer, int loop, int loopcount, int stand, int times)");
+        assertTrue(logicEffBody != null
+                && logicEffBody.contains("LOGIC_EFFECT_SCHED.schedule(")
+                && !logicEffBody.contains("newSingleThreadScheduledExecutor"),
+                "Service.LogicEffect reuses LOGIC_EFFECT_SCHED with zero per-call executor creation");
+
+        String chFlagBody = extractJavaBlock(svc9gSrc, "public void chooseFlag(Player pl, int index)");
+        String cgFlagBody = extractJavaBlock(svc9gSrc, "public void changeFlag(Player pl, int index)");
+        String sendFlagBody = extractJavaBlock(svc9gSrc, "public void sendFlagPlayerToMe(Player me, Player pl)");
+        assertTrue(chFlagBody != null && chFlagBody.contains("index < 0 || index >= flagIconId.length"),
+                "Service.chooseFlag bounds-checks index against flagIconId.length");
+        assertTrue(cgFlagBody != null && cgFlagBody.contains("index < 0 || index >= flagIconId.length"),
+                "Service.changeFlag bounds-checks index against flagIconId.length");
+        assertTrue(sendFlagBody != null && sendFlagBody.contains("pl.cFlag < 0 || pl.cFlag >= flagIconId.length"),
+                "Service.sendFlagPlayerToMe bounds-checks pl.cFlag against flagIconId.length");
+
+        String showTopBody = extractJavaBlock(svc9gSrc, "public void showListTop(Player player, List<TOP> tops)");
+        assertTrue(showTopBody != null
+                && showTopBody.contains("List<TOP> validTops = new ArrayList<>();")
+                && showTopBody.indexOf("validTops.add(top);") < showTopBody.indexOf("msg.writer().writeByte(validTops.size());"),
+                "Service.showListTop pre-filters valid entries before writing count");
+
+        String showBdkbBody = extractJavaBlock(svc9gSrc, "public void showMyTopClanBDKB(Player player)");
+        assertTrue(showBdkbBody != null
+                && showBdkbBody.contains("List<Player> validList = new ArrayList<>();")
+                && showBdkbBody.indexOf("validList.add(pl);") < showBdkbBody.indexOf("msg.writer().writeByte(validList.size());"),
+                "Service.showMyTopClanBDKB pre-filters valid players before writing count");
+
+        String showKhiGasBody = extractJavaBlock(svc9gSrc, "public void showMyTopClanKhiGas(Player player)");
+        assertTrue(showKhiGasBody != null
+                && showKhiGasBody.contains("List<Player> validList = new ArrayList<>();")
+                && showKhiGasBody.indexOf("validList.add(pl);") < showKhiGasBody.indexOf("msg.writer().writeByte(validList.size());"),
+                "Service.showMyTopClanKhiGas pre-filters valid players before writing count");
+
+        String tbBody = extractJavaBlock(svc9gSrc, "public void sendThongBao(Player pl, String thongBao)");
+        String tbOkBody = extractJavaBlock(svc9gSrc, "public void sendThongBaoOK(Player pl, String text)");
+        String caitrangBody = extractJavaBlock(svc9gSrc, "public void Send_Caitrang(Player player)");
+        String plMenuBody = extractJavaBlock(svc9gSrc, "public void getPlayerMenu(Player player, int playerId)");
+        String attPlBody = extractJavaBlock(svc9gSrc, "public void attackPlayer(Player pl, int idPlAnPem)");
+        assertTrue(tbBody != null && tbBody.contains("if (pl == null || thongBao == null)"),
+                "Service.sendThongBao null-guards pl and thongBao");
+        assertTrue(tbOkBody != null && tbOkBody.contains("if (pl == null || text == null"),
+                "Service.sendThongBaoOK null-guards pl and text");
+        assertTrue(caitrangBody != null && caitrangBody.contains("if (player != null)") && caitrangBody.contains("player.effectSkill != null"),
+                "Service.Send_Caitrang null-guards player and player.effectSkill");
+        assertTrue(plMenuBody != null && plMenuBody.contains("if (player == null || player.zone == null || player.idMark == null)"),
+                "Service.getPlayerMenu null-guards player, zone, and idMark");
+        assertTrue(attPlBody != null && attPlBody.contains("if (pl == null || pl.zone == null || pl.zone.map == null)"),
+                "Service.attackPlayer null-guards pl, zone, and zone.map");
+
+        assertTrue(svc9gSrc.split("msg\\.writer\\(\\)\\.writeInt\\(\\(int\\) Math\\.min\\(Integer\\.MAX_VALUE, Math\\.max\\(0L, pl\\.inventory\\.gold\\)\\)\\);", -1).length - 1 >= 2,
+                "Service clamps legacy version < 214 gold writes to [0, Integer.MAX_VALUE] in >= 2 places");
+
+        String addSmtnBody = extractJavaBlock(svc9gSrc, "public void addSMTN(Player player, byte type, long param, boolean isOri)");
+        assertTrue(addSmtnBody != null
+                && addSmtnBody.contains("long masterParam = param / 2L;")
+                && addSmtnBody.contains("else if (player.isBot)")
+                && addSmtnBody.contains("param > Long.MAX_VALUE - player.nPoint.power")
+                && addSmtnBody.contains("param > Long.MAX_VALUE - player.nPoint.tiemNang"),
+                "Service.addSMTN computes masterParam = param / 2L and guards isBot power/tiemNang overflow");
+
+        // Runtime: Service null guards do not throw offline
+        try {
+            Service svc = Service.gI();
+            svc.sendThongBao((Player) null, "test");
+            svc.sendThongBao(invPl, null);
+            svc.sendThongBaoOK((Player) null, "test");
+            svc.sendThongBaoOK(invPl, null);
+            svc.Send_Caitrang(null);
+            svc.getPlayerMenu(null, 1);
+            svc.attackPlayer(null, 1);
+            svc.chooseFlag(invPl, -1);
+            svc.chooseFlag(invPl, 999);
+            svc.changeFlag(invPl, -1);
+            svc.changeFlag(invPl, 999);
+            svc.sendFlagPlayerToMe(null, invPl);
+            passed++;
+        } catch (Throwable t) {
+            failed++;
+            failures.add("Service runtime null/bounds guards -> " + t.getClass().getSimpleName() + ": " + t.getMessage());
+        }
     }
 }

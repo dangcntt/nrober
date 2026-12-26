@@ -356,6 +356,7 @@ public class Zone {
                                 }
                             }
 
+                            int pickedQty = item.quantity;
                             if (InventoryService.gI().addItemBag(player, item)) {
                                 if (itemMap.itemTemplate.id != 74 && itemMap.itemTemplate.id != 78) {
                                     itemMap.isPickedUp = true;
@@ -367,7 +368,7 @@ public class Zone {
                                     msg.writer().writeShort(itemMapId);
                                     switch (itemType) {
                                         case 9, 10, 34 -> {
-                                            msg.writer().writeUTF(item.quantity > Short.MAX_VALUE ? "Bạn vừa nhận được " + Util.formatNumber(item.quantity) + " " + item.template.name : "");
+                                            msg.writer().writeUTF(pickedQty > Short.MAX_VALUE ? "Bạn vừa nhận được " + Util.formatNumber(pickedQty) + " " + item.template.name : "");
                                             PlayerService.gI().sendInfoHpMpMoney(player);
                                         }
                                         default -> {
@@ -393,7 +394,7 @@ public class Zone {
                                             }
                                         }
                                     }
-                                    msg.writer().writeShort(item.quantity > Short.MAX_VALUE ? 9999 : item.quantity);
+                                    msg.writer().writeShort(pickedQty > Short.MAX_VALUE ? 9999 : pickedQty);
                                     player.sendMessage(msg);
                                     Service.gI().sendToAntherMePickItem(player, itemMapId);
 

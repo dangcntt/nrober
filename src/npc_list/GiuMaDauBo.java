@@ -176,6 +176,9 @@ public class GiuMaDauBo extends Npc {
                 if (player.nPoint.power < 40_000_000_000L) {
                     Service.gI().sendThongBao(player, "KHÔNG ĐỦ SỨC MẠNH");
                 } else {
+                    if (player.idMark != null) {
+                        player.idMark.setGoToGiuMa(true);
+                    }
                     player.type = 5;
                     player.maxTime = 5;
                     Service.gI().Transport(player);

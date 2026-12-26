@@ -947,7 +947,7 @@ public class InventoryService {
                 }
                 try {
                     if (services.ComebackBoostService.gI().isEnabled()) {
-                        gain = services.ComebackBoostService.gI().applyComebackGoldBonus(player, gain);
+                        gain += services.ComebackBoostService.gI().applyComebackGoldBonus(player, gain);
                     }
                     int cwGoldPct = services_dungeon.ClanWarService.gI().getTerritoryGoldBonusPct(player);
                     if (cwGoldPct > 0) {

@@ -72,6 +72,8 @@ public class ClanService {
     private final ConcurrentHashMap<Long, ConcurrentHashMap<Integer, Long>> pendingInvites = new ConcurrentHashMap<>();
     // Atomically reserved normalized clan names during creation
     private static final Set<String> pendingClanNames = ConcurrentHashMap.newKeySet();
+    // Atomically reserved creator player IDs during creation
+    private static final Set<Long> pendingClanCreators = ConcurrentHashMap.newKeySet();
 
     private static ClanService instance;
 
@@ -690,7 +692,12 @@ public class ClanService {
             return;
         }
         String normalizedName = name.toLowerCase(Locale.ROOT);
+        if (!pendingClanCreators.add(player.id)) {
+            Service.gI().sendThongBao(player, "Bạn đang tạo bang hội, vui lòng chờ giây lát");
+            return;
+        }
         if (!pendingClanNames.add(normalizedName)) {
+            pendingClanCreators.remove(player.id);
             Service.gI().sendThongBao(player, "Tên bang hội đang được tạo, vui lòng thử lại");
             return;
         }
@@ -769,7 +776,9 @@ public class ClanService {
                 Manager.CLANS.sort(Comparator.comparingInt(c -> c.id));
             }
             synchronized (clan) {
-                player.clan = clan;
+                if (player.clan == null) {
+                    player.clan = clan;
+                }
             }
 
             PlayerService.gI().sendInfoHpMpMoney(player);
@@ -778,6 +787,7 @@ public class ClanService {
             Service.gI().sendThongBao(player, "Chúc mừng bạn đã tạo bang thành công.");
         } finally {
             pendingClanNames.remove(normalizedName);
+            pendingClanCreators.remove(player.id);
         }
     }
 

@@ -220,10 +220,10 @@ public class Controller implements IMessageHandler {
                                 player.idMark.setGoToKGHD(false);
                             }
                         } else if (player.type == 5 && player.maxTime == 5) {
-                            if (player.idMark != null && player.nPoint != null
-                                    && player.nPoint.power >= 40_000_000_000L
-                                    && player.idMark.getNpcChose() != null
-                                    && player.idMark.getNpcChose().tempId == ConstNpc.GIUMA_DAU_BO) {
+                            if (player.idMark != null && player.idMark.isGoToGiuMa()
+                                    && player.nPoint != null
+                                    && player.nPoint.power >= 40_000_000_000L) {
+                                player.idMark.setGoToGiuMa(false);
                                 ChangeMapService.gI().changeMap(player, MapService.gI().getMapCanJoin(player, 156, -1), 100 + (Util.nextInt(-10, 10)), 336);
                                 player.type = -1;
                                 player.maxTime = -1;
