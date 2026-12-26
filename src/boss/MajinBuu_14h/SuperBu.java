@@ -107,11 +107,8 @@ public class SuperBu extends Boss {
             if (isNrnmCapped(plAtt)) {
                 return 1;
             }
-            if (damage >= 30000000) {
-                damage = 30000000 + Util.nextInt(-10000, 10000);
-            }
-
-            int finalDmg = applyDamageAndLeaderboard(plAtt, damage, 30_010_000L);
+            long progCap = Boss.calcProgressiveHpDamageCap(this.nPoint.hp, this.nPoint.hpMax);
+            int finalDmg = applyDamageAndLeaderboard(plAtt, damage, progCap);
 
             if (isDie()) {
                 this.setDie(plAtt);

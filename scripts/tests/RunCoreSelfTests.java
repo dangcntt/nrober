@@ -160,6 +160,7 @@ public final class RunCoreSelfTests {
         runSuite("31. Stage 9 Economy Security, S8 Review & Web Polish Hardening", RunCoreSelfTests::testStage9EconomySecurityS8ReviewAndWebPolish);
         runSuite("32. Stage 9D Combat, NPC, Shop, UseItem, Combine & DAO Hardening", RunCoreSelfTests::testStage9DCombatNpcShopUseItemCombineAndDaoHardening);
         runSuite("33. Stage 9G Core Server, Inventory, Clan & Service Hardening", RunCoreSelfTests::testStage9GCoreServerInventoryClanAndServiceHardening);
+        runSuite("34. Progressive Boss HP Damage Cap & Web Zalo-Only Links", RunCoreSelfTests::testProgressiveBossHpDamageCapAndWebZaloLinks);
 
         System.out.println("======================================================");
         System.out.printf("RESULT: PASS=%d FAIL=%d%n", passed, failed);
@@ -8612,5 +8613,124 @@ public final class RunCoreSelfTests {
             failed++;
             failures.add("Service runtime null/bounds guards -> " + t.getClass().getSimpleName() + ": " + t.getMessage());
         }
+    }
+
+    // -------------------------------------------------------------------------
+    // Suite 34: Progressive Boss HP Damage Cap & Web Zalo-Only Links
+    // -------------------------------------------------------------------------
+    private static void testProgressiveBossHpDamageCapAndWebZaloLinks() throws Exception {
+        // --- 1. Runtime: small HP examples ---
+        assertEq(5L, Boss.calcProgressiveHpDamageCap(100L, 100L), "progCap(100, 100) == 5");
+        assertEq(3L, Boss.calcProgressiveHpDamageCap(80L, 100L), "progCap(80, 100) == 3");
+        assertEq(2L, Boss.calcProgressiveHpDamageCap(60L, 100L), "progCap(60, 100) == 2");
+        assertEq(1L, Boss.calcProgressiveHpDamageCap(40L, 100L), "progCap(40, 100) == 1");
+        assertEq(1L, Boss.calcProgressiveHpDamageCap(1L, 100L), "progCap(1, 100) == 1");
+        assertEq(1L, Boss.calcProgressiveHpDamageCap(0L, 100L), "progCap(0, 100) == 1");
+        assertEq(1L, Boss.calcProgressiveHpDamageCap(-5L, 100L), "progCap(-5, 100) == 1");
+        assertEq(1L, Boss.calcProgressiveHpDamageCap(100L, 0L), "progCap(100, 0) == 1");
+
+        // --- 2. Runtime: 1B HP curve ---
+        long max1B = 1_000_000_000L;
+        assertEq(50_000_000L, Boss.calcProgressiveHpDamageCap(1_000_000_000L, max1B), "progCap 100% of 1B == 50M");
+        assertEq(34_400_000L, Boss.calcProgressiveHpDamageCap(800_000_000L, max1B), "progCap 80% of 1B == 34.4M");
+        assertEq(21_600_000L, Boss.calcProgressiveHpDamageCap(600_000_000L, max1B), "progCap 60% of 1B == 21.6M");
+        assertEq(11_600_000L, Boss.calcProgressiveHpDamageCap(400_000_000L, max1B), "progCap 40% of 1B == 11.6M");
+        assertEq(4_400_000L, Boss.calcProgressiveHpDamageCap(200_000_000L, max1B), "progCap 20% of 1B == 4.4M");
+        assertEq(3_333_333L, Boss.calcProgressiveHpDamageCap(100_000_000L, max1B), "progCap 10% of 1B == 3,333,333 (floor)");
+        assertEq(1_000_000L, Boss.calcProgressiveHpDamageCap(1_000_000L, max1B), "progCap 1M of 1B == 1M (clamped to curHp)");
+
+        // --- 3. Monotonicity & overflow safety ---
+        long prev = Long.MAX_VALUE;
+        boolean monoOk = true;
+        for (int pct = 100; pct >= 1; pct--) {
+            long cur = (max1B * pct) / 100L;
+            long cap = Boss.calcProgressiveHpDamageCap(cur, max1B);
+            if (cap > prev || cap < 1L || cap > cur || cap > Integer.MAX_VALUE) {
+                monoOk = false;
+                break;
+            }
+            prev = cap;
+        }
+        assertTrue(monoOk, "progCap is monotonically non-increasing from 100% down to 1% on 1B HP");
+
+        long prevFine = Long.MAX_VALUE;
+        boolean fineMonoOk = true;
+        for (long cur = 1000L; cur >= 1L; cur--) {
+            long cap = Boss.calcProgressiveHpDamageCap(cur, 1000L);
+            if (cap > prevFine || cap < 1L || cap > cur) {
+                fineMonoOk = false;
+                break;
+            }
+            prevFine = cap;
+        }
+        assertTrue(fineMonoOk, "progCap is monotonically non-increasing across every single HP from 1000 down to 1");
+
+        long capIntMax = Boss.calcProgressiveHpDamageCap(Integer.MAX_VALUE, Integer.MAX_VALUE);
+        assertEq(107_374_182L, capIntMax, "progCap overflow-safe at Integer.MAX_VALUE");
+        assertEq(capIntMax, Boss.calcProgressiveHpDamageCap(Long.MAX_VALUE, Integer.MAX_VALUE),
+                "progCap clamps currentHp > maxHp at Integer.MAX_VALUE");
+        assertTrue(capIntMax > 0L && capIntMax <= Integer.MAX_VALUE,
+                "progCap result stays within [1, Integer.MAX_VALUE]");
+
+        // --- 4. Verify none of the 5 bosses appear as exact BossID.<name> in TaskService.java ---
+        String taskSrc = Files.readString(Path.of("src/services/TaskService.java"), StandardCharsets.UTF_8);
+        String[] nonQuestBossIds = {"MABU", "SUPERBU", "GOLDEN_FRIEZA", "SUPER_BOJACK", "HEETER_GAS"};
+        for (String id : nonQuestBossIds) {
+            boolean found = java.util.regex.Pattern.compile("\\bBossID\\." + id + "\\b").matcher(taskSrc).find();
+            assertTrue(!found, "TaskService.java does not reference quest BossID." + id);
+        }
+
+        // --- 5. Verify all 5 boss files wire calcProgressiveHpDamageCap ---
+        String[] bossPaths = {
+            "src/boss/MajinBuu_14h/Mabu2H.java",
+            "src/boss/MajinBuu_14h/SuperBu.java",
+            "src/boss/Golden_fireza/GoldenFrieza.java",
+            "src/boss/trai_dat/SUPER_BOJACK.java",
+            "src/boss/heeters/HeeterGas.java"
+        };
+        for (String bp : bossPaths) {
+            String src = Files.readString(Path.of(bp), StandardCharsets.UTF_8);
+            assertTrue(src.contains("calcProgressiveHpDamageCap("), bp + " invokes calcProgressiveHpDamageCap");
+            assertTrue(src.contains("applyDamageAndLeaderboard(plAtt, damage, progCap)"),
+                    bp + " passes progCap to applyDamageAndLeaderboard");
+        }
+        String mabuSrc = Files.readString(Path.of("src/boss/MajinBuu_14h/Mabu2H.java"), StandardCharsets.UTF_8);
+        assertTrue(!mabuSrc.contains("30_010_000L") && !mabuSrc.contains("30000000"),
+                "Mabu2H removes flat 30M cap");
+        assertTrue(mabuSrc.contains("Math.min(progCap, Math.max(0L, damage))")
+                && mabuSrc.contains("Math.min(progCap, projectedDmg * 135L / 100L)"),
+                "Mabu2H QCKK projectedDmg check uses progCap including THD 5p clamp");
+        String gfSrc = Files.readString(Path.of("src/boss/Golden_fireza/GoldenFrieza.java"), StandardCharsets.UTF_8);
+        assertTrue(!gfSrc.contains("50_000_000L"), "GoldenFrieza removes flat 50M cap");
+        String bojackSrc = Files.readString(Path.of("src/boss/trai_dat/SUPER_BOJACK.java"), StandardCharsets.UTF_8);
+        assertTrue(bojackSrc.contains("if (this.zone == null || plKill == null)"),
+                "SUPER_BOJACK.reward null-guards zone and plKill");
+        assertTrue(bojackSrc.contains("rollDodgeWithThd(") && bojackSrc.contains("isNrnmCapped(")
+                && bojackSrc.contains("subDameInjureWithDeff("),
+                "SUPER_BOJACK.injured applies dodge, NRNM, and defense pipeline");
+        String gasSrc = Files.readString(Path.of("src/boss/heeters/HeeterGas.java"), StandardCharsets.UTF_8);
+        assertTrue(gasSrc.contains("rollDodgeWithThd(") && gasSrc.contains("isNrnmCapped(")
+                && gasSrc.contains("subDameInjureWithDeff(") && gasSrc.contains("buffedByDragon"),
+                "HeeterGas.injured applies full pipeline and preserves buffedByDragon");
+
+        // --- 6. Verify web/config/config.php has only the approved Zalo community link ---
+        String webCfg = Files.readString(Path.of("web/config/config.php"), StandardCharsets.UTF_8);
+        String expectedZalo = "https://zalo.me/g/rtfz1ajbwu1gbmngxaqe";
+        assertTrue(webCfg.contains(expectedZalo), "web/config/config.php contains approved Zalo link");
+        String[] forbiddenTokens = {"discord.gg", "t.me/", "LINK_DISCORD", "LINK_TELEGRAM", "LINK_FANPAGE"};
+        for (String tok : forbiddenTokens) {
+            assertTrue(!webCfg.contains(tok), "web/config/config.php contains zero occurrences of " + tok);
+        }
+        java.util.regex.Matcher zaloMatcher = java.util.regex.Pattern.compile("zalo\\.me/g/[A-Za-z0-9_-]+").matcher(webCfg);
+        int zaloCount = 0;
+        boolean allZaloMatch = true;
+        while (zaloMatcher.find()) {
+            zaloCount++;
+            if (!"zalo.me/g/rtfz1ajbwu1gbmngxaqe".equals(zaloMatcher.group())) {
+                allZaloMatch = false;
+            }
+        }
+        assertTrue(zaloCount >= 1 && allZaloMatch,
+                "web/config/config.php has only the approved zalo.me/g/ URL (no old Zalo links)");
     }
 }

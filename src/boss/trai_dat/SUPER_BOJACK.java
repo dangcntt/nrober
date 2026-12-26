@@ -8,6 +8,7 @@ import item.Item;
 import java.util.List;
 import map.ItemMap;
 import player.Player;
+import services.EffectSkillService;
 import services.ItemService;
 import services.Service;
 import utils.Util;
@@ -29,7 +30,38 @@ public class SUPER_BOJACK extends Boss {
     }
 
     @Override
+    public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
+        if (this.isDie()) {
+            return 0;
+        }
+        if (rollDodgeWithThd(plAtt, piercing, this.nPoint.tlNeDon, 1000)) {
+            this.chat("Xí hụt");
+            return 0;
+        }
+        if (isNrnmCapped(plAtt)) {
+            return 1;
+        }
+        damage = this.nPoint.subDameInjureWithDeff(damage);
+        if (!piercing && effectSkill != null && effectSkill.isShielding) {
+            if (damage > nPoint.hpMax) {
+                EffectSkillService.gI().breakShield(this);
+            }
+            damage = 1;
+        }
+        long progCap = Boss.calcProgressiveHpDamageCap(this.nPoint.hp, this.nPoint.hpMax);
+        int finalDmg = applyDamageAndLeaderboard(plAtt, damage, progCap);
+        if (isDie()) {
+            this.setDie(plAtt);
+            die(plAtt);
+        }
+        return finalDmg;
+    }
+
+    @Override
     public void reward(Player plKill) {
+        if (this.zone == null || plKill == null) {
+            return;
+        }
         Service.gI().dropItemMap(this.zone, new ItemMap(zone, 77, Util.nextInt(5, 12), this.location.x + Util.nextInt(-50, 50), this.zone.map.yPhysicInTop(this.location.x, this.location.y - 24), plKill.id));
         int dropCount1 = Util.nextInt(2);
         for (int i = 0; i < dropCount1; i++) {

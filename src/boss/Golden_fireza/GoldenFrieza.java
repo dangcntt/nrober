@@ -105,7 +105,8 @@ public class GoldenFrieza extends Boss {
             damage = 1;
         }
 
-        int finalDmg = applyDamageAndLeaderboard(plAtt, damage, 50_000_000L);
+        long progCap = Boss.calcProgressiveHpDamageCap(this.nPoint.hp, this.nPoint.hpMax);
+        int finalDmg = applyDamageAndLeaderboard(plAtt, damage, progCap);
 
         if (!isDie() && !this.phase2AuraTriggered && this.nPoint != null && this.nPoint.hpMax > 0) {
             if ((long) this.nPoint.hp * 100L <= (long) this.nPoint.hpMax * 50L) {

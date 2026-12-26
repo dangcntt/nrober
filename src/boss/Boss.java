@@ -825,6 +825,26 @@ public class Boss extends Player implements IBoss {
         return applyDamageAndLeaderboard(plAtt, damage, Integer.MAX_VALUE);
     }
 
+    /**
+     * Progressive damage cap based on Boss's CURRENT HP (giảm dần theo thanh máu hiện tại):
+     * - At 100% HP: max 5.0% of current HP (e.g., 100 HP -> max 5 dmg)
+     * - At  80% HP: max 4.3% of current HP (e.g.,  80 HP -> max 3 dmg)
+     * - At  60% HP: max 3.6% of current HP (e.g.,  60 HP -> max 2 dmg)
+     * - At  40% HP: max 2.9% of current HP (e.g.,  40 HP -> max 1 dmg)
+     * Smoothly decreases down to a ~0.33% maxHp finish floor (min 1) so the final HP sliver finishes cleanly.
+     */
+    public static long calcProgressiveHpDamageCap(long currentHp, long maxHp) {
+        if (currentHp <= 0L || maxHp <= 0L) {
+            return 1L;
+        }
+        long clampedCur = Math.min(currentHp, maxHp);
+        long pctPermille = 15L + (35L * clampedCur) / maxHp;
+        long progressiveCap = (clampedCur * pctPermille) / 1000L;
+        long finishFloor = Math.max(1L, maxHp / 300L);
+        long cap = Math.max(finishFloor, progressiveCap);
+        return Math.min(clampedCur, Math.min((long) Integer.MAX_VALUE, cap));
+    }
+
     protected int applyDamageAndLeaderboard(Player plAtt, long damage, long maxCap) {
         long effectiveCap = maxCap >= 0L ? Math.min(maxCap, (long) Integer.MAX_VALUE) : (long) Integer.MAX_VALUE;
         long finalDmg = Math.min(effectiveCap, Math.max(0L, damage));

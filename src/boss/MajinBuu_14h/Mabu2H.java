@@ -137,24 +137,22 @@ public class Mabu2H extends Boss {
             if (plAtt != null && plAtt.isPl() && plAtt.fightMabu != null && Util.isTrue(1, 5)) {
                 plAtt.fightMabu.changePercentPoint((byte) 1);
             }
-            if (damage >= 30000000) {
-                damage = 30000000 + Util.nextInt(-10000, 10000);
-            }
+            long progCap = Boss.calcProgressiveHpDamageCap(this.nPoint.hp, this.nPoint.hpMax);
             if (this.currentLevel == this.data.length - 1) {
                 boolean isQCKK = plAtt != null && plAtt.playerSkill != null
                         && plAtt.playerSkill.skillSelect != null
                         && plAtt.playerSkill.skillSelect.template != null
                         && plAtt.playerSkill.skillSelect.template.id == Skill.QUA_CAU_KENH_KHI;
                 if (!isQCKK) {
-                    long projectedDmg = Math.min(30_010_000L, Math.max(0L, damage));
+                    long projectedDmg = Math.min(progCap, Math.max(0L, damage));
                     if (hasFullThanHuyDiet(plAtt) && projectedDmg > 0) {
-                        projectedDmg = Math.min(30_010_000L, projectedDmg * 135L / 100L);
+                        projectedDmg = Math.min(progCap, projectedDmg * 135L / 100L);
                     }
                     damage = projectedDmg >= this.nPoint.hp ? 0 : damage;
                 }
             }
 
-            int finalDmg = applyDamageAndLeaderboard(plAtt, damage, 30_010_000L);
+            int finalDmg = applyDamageAndLeaderboard(plAtt, damage, progCap);
 
             if (isDie()) {
                 this.setDie(plAtt);

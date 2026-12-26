@@ -7,6 +7,7 @@ import event.EventManager;
 import consts.BossStatus;
 import map.ItemMap;
 import player.Player;
+import services.EffectSkillService;
 import services.PlayerService;
 import services.Service;
 import utils.Util;
@@ -28,8 +29,31 @@ public class HeeterGas extends Boss {
 
     @Override
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
-        int dealt = super.injured(plAtt, damage, piercing, isMobAttack);
-        if (!this.buffedByDragon && !this.isDie() && this.nPoint != null
+        if (this.isDie()) {
+            return 0;
+        }
+        if (rollDodgeWithThd(plAtt, piercing, this.nPoint.tlNeDon, 1000)) {
+            this.chat("Xí hụt");
+            return 0;
+        }
+        if (isNrnmCapped(plAtt)) {
+            return 1;
+        }
+        damage = this.nPoint.subDameInjureWithDeff(damage);
+        if (!piercing && effectSkill != null && effectSkill.isShielding) {
+            if (damage > nPoint.hpMax) {
+                EffectSkillService.gI().breakShield(this);
+            }
+            damage = 1;
+        }
+        long progCap = Boss.calcProgressiveHpDamageCap(this.nPoint.hp, this.nPoint.hpMax);
+        int dealt = applyDamageAndLeaderboard(plAtt, damage, progCap);
+        if (isDie()) {
+            this.setDie(plAtt);
+            die(plAtt);
+            return dealt;
+        }
+        if (!this.buffedByDragon && this.nPoint != null
                 && this.nPoint.hp > 0 && this.nPoint.hp <= this.nPoint.hpMax / 2) {
             this.buffedByDragon = true;
             long heal = (long) this.nPoint.hpMax * 30L / 100L;
