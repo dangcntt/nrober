@@ -12408,6 +12408,11 @@ public final class RunCoreSelfTests {
         String smClose = extractJavaBlock(smSrc, "public void close()");
         assertTrue(smClose != null && smClose.contains("Manager.shutdown();"),
                 "W46 ServerManager.close() invokes Manager.shutdown()");
+
+        String shopSvcSrc = Files.readString(Path.of("src/shop/ShopService.java"), StandardCharsets.UTF_8);
+        assertTrue(shopSvcSrc.contains("pl.BoughtSkill.contains((int) is.temp.id)")
+                && !shopSvcSrc.contains("pl.BoughtSkill.contains(is.temp.id)"),
+                "W46 ShopService.BoughtSkill.contains casts short is.temp.id to (int) (autobox regression)");
     }
 
     private static int countOccurrences(String haystack, String needle) {

@@ -739,7 +739,7 @@ public class ShopService {
                 return;
             }
         }
-        if (pl.BoughtSkill.contains(is.temp.id)) {
+        if (pl.BoughtSkill.contains((int) is.temp.id)) {
             Service.gI().sendThongBao(pl, "Bạn đã học kỹ năng này rồi");
             return;
         }
