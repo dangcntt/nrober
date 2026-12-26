@@ -109,7 +109,7 @@ require dirname(__DIR__) . '/includes/portal_header.php';
                 <h3><?= e($tier['title']) ?></h3>
                 <?php foreach ($tier['items'] as $it): ?>
                   <div class="gift-row">
-                    <img src="<?= e($it['img']) ?>" alt="">
+                    <img src="<?= e($it['img']) ?>" alt="" loading="lazy" decoding="async">
                     <span><?= e($it['text']) ?></span>
                   </div>
                 <?php endforeach; ?>
@@ -146,7 +146,7 @@ require dirname(__DIR__) . '/includes/portal_header.php';
           <?php endif; ?>
 
           <div class="search-bar">
-            <input id="topSearchInput" type="search" class="form-control" style="max-width:340px;" placeholder="Tìm nhanh tên chiến binh...">
+            <input id="topSearchInput" type="search" class="form-control" style="max-width:340px;flex:1 1 200px;" placeholder="Tìm nhanh tên chiến binh...">
             <span id="topSearchCount" class="num" style="font-size:12.5px;font-weight:700;color:var(--wood-dark);">
               Hiển thị <?= count($contributors) ?> / <?= count($contributors) ?> chiến binh
             </span>

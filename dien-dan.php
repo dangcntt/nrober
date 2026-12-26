@@ -5,7 +5,7 @@ require_once __DIR__ . '/includes/forum_service.php';
 $pageTitle = 'Diễn Đàn Cộng Đồng - ' . SITE_TITLE;
 $activeNav = 'forum';
 $showHomeBanner = false;
-$extraHeadHtml = '<link rel="stylesheet" href="view/static/css/forum-epic.css?v=2">';
+$extraHeadHtml = '<link rel="stylesheet" href="view/static/css/forum-epic.css?v=3">';
 
 $flashError = '';
 $composerOpen = false;
@@ -71,41 +71,39 @@ if ($selectedCat === null && $searchQ === '' && $list['page'] === 1) {
 require __DIR__ . '/includes/portal_header.php';
 ?>
       <section class="fx-hero" aria-label="Diễn đàn <?= e(SERVER_NAME) ?>">
-        <div class="fx-hero-halo" aria-hidden="true"></div>
-        <div class="fx-embers" id="fxEmbers" aria-hidden="true"></div>
         <div class="fx-hero-grid">
           <div>
-            <span class="fx-hero-kicker">🐉 Trạm Thông Tin &amp; Cộng Đồng Chính Thức</span>
+            <span class="fx-hero-kicker">Cộng Đồng Chính Thức</span>
             <h1 class="fx-hero-title">Diễn Đàn <?= e(SERVER_NAME) ?></h1>
-            <p class="fx-hero-sub">Cập nhật nóng tính năng mới, cẩm nang săn Boss 120 Tỷ, Phó bản Giải Cứu Mị Nương, Giftcode thật &amp; thảo luận chiến thuật cùng cộng đồng 3 hành tinh.</p>
+            <p class="fx-hero-sub">Cập nhật tính năng mới, cẩm nang săn Boss, phó bản, Giftcode và thảo luận chiến thuật cùng cộng đồng 3 hành tinh.</p>
             <div class="fx-hero-stats">
-              <span class="fx-stat-pill">📜 <strong class="num"><?= format_vn_number($stats['posts']) ?></strong> bài viết</span>
-              <span class="fx-stat-pill">🔥 <strong class="num"><?= format_vn_number($stats['pinned']) ?></strong> bài ghim</span>
-              <span class="fx-stat-pill">❤️ <strong class="num"><?= format_vn_number($stats['likes']) ?></strong> lượt thích</span>
-              <span class="fx-stat-pill">💬 <strong class="num"><?= format_vn_number($stats['comments']) ?></strong> bình luận</span>
+              <span class="fx-stat-pill"><strong class="num"><?= format_vn_number($stats['posts']) ?></strong> bài viết</span>
+              <span class="fx-stat-pill"><strong class="num"><?= format_vn_number($stats['pinned']) ?></strong> bài ghim</span>
+              <span class="fx-stat-pill"><strong class="num"><?= format_vn_number($stats['likes']) ?></strong> lượt thích</span>
+              <span class="fx-stat-pill"><strong class="num"><?= format_vn_number($stats['comments']) ?></strong> bình luận</span>
             </div>
             <div class="fx-hero-actions">
               <?php if ($currentUser): ?>
-                <button type="button" class="fx-btn-fire" id="toggleComposerBtn">✍️ Đăng Bài Mới</button>
+                <button type="button" class="fx-btn-fire" id="toggleComposerBtn">Đăng Bài Mới</button>
               <?php else: ?>
-                <a class="fx-btn-fire" href="dang-nhap.php?redirect=dien-dan.php">🔑 Đăng Nhập Để Đăng Bài</a>
+                <a class="fx-btn-fire" href="dang-nhap.php?redirect=dien-dan.php">Đăng Nhập Để Đăng Bài</a>
               <?php endif; ?>
-              <a class="fx-btn-ghost" href="noel/index.php">❄️ Sự Kiện Live</a>
-              <a class="fx-btn-ghost" href="bang-xep-hang.php">🏆 Bảng Xếp Hạng</a>
+              <a class="fx-btn-ghost" href="noel/index.php">Sự Kiện Live</a>
+              <a class="fx-btn-ghost" href="bang-xep-hang.php">Bảng Xếp Hạng</a>
             </div>
           </div>
 
           <div class="fx-hero-showcase" aria-hidden="true">
             <div class="fx-gif-orb">
-              <img src="images/gif/gif_supber_kame_VIP.gif" alt="">
+              <img src="images/gif/gif_supber_kame_VIP.gif" alt="" loading="lazy" decoding="async">
               <span>Super Kame</span>
             </div>
             <div class="fx-gif-orb">
-              <img src="images/gif/gif_gif_Saiyain_VIP.gif" alt="">
+              <img src="images/gif/gif_gif_Saiyain_VIP.gif" alt="" loading="lazy" decoding="async">
               <span>Siêu Xayda</span>
             </div>
             <div class="fx-gif-orb">
-              <img src="images/gif/gif_maphongba_VIP.gif" alt="">
+              <img src="images/gif/gif_maphongba_VIP.gif" alt="" loading="lazy" decoding="async">
               <span>Ma Phong Ba</span>
             </div>
           </div>
@@ -147,18 +145,18 @@ require __DIR__ . '/includes/portal_header.php';
               </select>
             </div>
             <div class="fx-field">
-              <label for="postBody">Nội dung (hỗ trợ `## Tiêu đề`, `**in đậm**`, `` `code` ``, `- danh sách`, `&gt; [!TIP] mẹo`)</label>
+              <label for="postBody">Nội dung (hỗ trợ `## Tiêu đề`, `**đậm**`, `` `code` ``, `- danh sách`, `![chú thích](images/...)`, `&gt; [!TIP]` / `[!NOTE]` / `[!IMPORTANT]`)</label>
               <textarea id="postBody" name="noidung" maxlength="15000" required placeholder="Chia sẻ hướng dẫn, chiến thuật hoặc câu hỏi của bạn..."><?= e($_POST['noidung'] ?? '') ?></textarea>
             </div>
             <?php if (!empty($currentUser['is_admin'])): ?>
               <div class="fx-field" style="display:flex;align-items:center;gap:8px;">
                 <input id="postPin" type="checkbox" name="ghimbai" value="1"<?= !empty($_POST['ghimbai']) ? ' checked' : '' ?>>
-                <label for="postPin" style="margin:0;cursor:pointer;">🔥 Ghim bài này lên đầu diễn đàn (Admin)</label>
+                <label for="postPin" style="margin:0;cursor:pointer;">Ghim bài này lên đầu diễn đàn (Admin)</label>
               </div>
             <?php endif; ?>
             <div style="display:flex;flex-wrap:wrap;gap:10px;">
-              <button type="submit" class="fx-btn-fire">🚀 Đăng Bài Ngay</button>
-              <button type="button" class="fx-btn-ghost" id="closeComposerBtn" style="color:#561d00;border-color:#c98842;">Đóng</button>
+              <button type="submit" class="fx-btn-fire">Đăng Bài</button>
+              <button type="button" class="fx-btn-ghost fx-btn-light" id="closeComposerBtn">Đóng</button>
             </div>
           </form>
         </section>
@@ -167,7 +165,7 @@ require __DIR__ . '/includes/portal_header.php';
       <div class="fx-toolbar">
         <nav class="fx-cats" aria-label="Lọc chuyên mục">
           <a class="fx-cat-pill<?= $selectedCat === null ? ' is-active' : '' ?>" href="dien-dan.php">
-            <span>🌟 Tất Cả</span>
+            <span>Tất Cả</span>
             <span class="fx-cat-count"><?= (int)$stats['posts'] ?></span>
           </a>
           <?php foreach ($categories as $cid => $meta): ?>
@@ -183,21 +181,21 @@ require __DIR__ . '/includes/portal_header.php';
             <input type="hidden" name="cat" value="<?= (int)$selectedCat ?>">
           <?php endif; ?>
           <input type="text" name="q" placeholder="Tìm Boss, sự kiện, code..." value="<?= e($searchQ) ?>" aria-label="Tìm kiếm bài viết">
-          <button type="submit">🔍 Tìm</button>
+          <button type="submit">Tìm</button>
         </form>
       </div>
 
       <?php if (!empty($pinnedItems)): ?>
         <section aria-label="Bài viết được ghim" style="margin-bottom:20px;">
           <div class="fx-sec-head">
-            <h2 class="fx-sec-title">🔥 Thông Báo &amp; Cẩm Nang Nổi Bật</h2>
+            <h2 class="fx-sec-title">Thông Báo &amp; Cẩm Nang Ghim</h2>
           </div>
           <div class="fx-post-grid">
-            <?php foreach ($pinnedItems as $idx => $post): ?>
+            <?php foreach ($pinnedItems as $post): ?>
               <?php $cm = forum_category_meta((int)$post['theloai']); ?>
-              <a class="fx-card is-pinned" style="--i:<?= $idx ?>" href="bai-viet.php?id=<?= (int)$post['id'] ?>">
+              <a class="fx-card is-pinned" href="bai-viet.php?id=<?= (int)$post['id'] ?>">
                 <div class="fx-card-top">
-                  <span class="fx-badge fx-badge-pin">🔥 GHIM HOT</span>
+                  <span class="fx-badge fx-badge-pin">Ghim</span>
                   <span class="fx-badge fx-badge-<?= e($cm['tone']) ?>"><?= e($cm['icon'] . ' ' . $cm['short']) ?></span>
                 </div>
                 <h3 class="fx-card-title"><?= e($post['tieude']) ?></h3>
@@ -205,7 +203,7 @@ require __DIR__ . '/includes/portal_header.php';
                 <div class="fx-card-foot">
                   <span class="fx-author">
                     <?php if (strtolower((string)$post['username']) === 'admin'): ?>
-                      <span class="fx-admin-tag">👑 ADMIN</span>
+                      <span class="fx-admin-tag">ADMIN</span>
                     <?php endif; ?>
                     <span><?= e($post['username']) ?></span>
                     <span>· <?= e(forum_time_ago((string)$post['created_at'])) ?></span>
@@ -225,15 +223,15 @@ require __DIR__ . '/includes/portal_header.php';
         <div class="fx-sec-head">
           <h2 class="fx-sec-title">
             <?php if ($searchQ !== ''): ?>
-              🔎 Kết quả cho "<?= e($searchQ) ?>" (<?= (int)$list['total'] ?>)
+              Kết quả cho "<?= e($searchQ) ?>" (<?= (int)$list['total'] ?>)
             <?php elseif ($selectedCat !== null): ?>
               <?= e($categories[$selectedCat]['icon'] . ' ' . $categories[$selectedCat]['label']) ?> (<?= (int)$list['total'] ?>)
             <?php else: ?>
-              ⚔️ Cẩm Nang, Boss &amp; Thảo Luận Mới Nhất
+              Bài Viết Mới Nhất
             <?php endif; ?>
           </h2>
           <?php if ($searchQ !== '' || $selectedCat !== null): ?>
-            <a class="nro-panel-link" href="dien-dan.php">Xem tất cả</a>
+            <a class="nro-panel-link" href="dien-dan.php" style="color:#9a3412;">Xem tất cả</a>
           <?php endif; ?>
         </div>
 
@@ -244,12 +242,12 @@ require __DIR__ . '/includes/portal_header.php';
           </div>
         <?php elseif (!empty($regularItems)): ?>
           <div class="fx-post-grid">
-            <?php foreach ($regularItems as $idx => $post): ?>
+            <?php foreach ($regularItems as $post): ?>
               <?php $cm = forum_category_meta((int)$post['theloai']); ?>
-              <a class="fx-card<?= (int)$post['ghimbai'] === 1 ? ' is-pinned' : '' ?>" style="--i:<?= $idx ?>" href="bai-viet.php?id=<?= (int)$post['id'] ?>">
+              <a class="fx-card<?= (int)$post['ghimbai'] === 1 ? ' is-pinned' : '' ?>" href="bai-viet.php?id=<?= (int)$post['id'] ?>">
                 <div class="fx-card-top">
                   <?php if ((int)$post['ghimbai'] === 1): ?>
-                    <span class="fx-badge fx-badge-pin">🔥 GHIM</span>
+                    <span class="fx-badge fx-badge-pin">Ghim</span>
                   <?php endif; ?>
                   <span class="fx-badge fx-badge-<?= e($cm['tone']) ?>"><?= e($cm['icon'] . ' ' . $cm['short']) ?></span>
                 </div>
@@ -258,7 +256,7 @@ require __DIR__ . '/includes/portal_header.php';
                 <div class="fx-card-foot">
                   <span class="fx-author">
                     <?php if (strtolower((string)$post['username']) === 'admin'): ?>
-                      <span class="fx-admin-tag">👑 ADMIN</span>
+                      <span class="fx-admin-tag">ADMIN</span>
                     <?php endif; ?>
                     <span><?= e($post['username']) ?></span>
                     <span>· <?= e(forum_time_ago((string)$post['created_at'])) ?></span>
@@ -292,21 +290,6 @@ require __DIR__ . '/includes/portal_header.php';
 $extraBodyJs = <<<'HTML'
 <script>
 (function () {
-  var box = document.getElementById('fxEmbers');
-  if (box && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    for (var i = 0; i < 20; i++) {
-      var dot = document.createElement('span');
-      dot.className = 'fx-ember';
-      var size = 3 + Math.random() * 5;
-      dot.style.width = size + 'px';
-      dot.style.height = size + 'px';
-      dot.style.left = (Math.random() * 100) + '%';
-      dot.style.setProperty('--dur', (3.2 + Math.random() * 3.8).toFixed(2) + 's');
-      dot.style.setProperty('--delay', (Math.random() * 4.5).toFixed(2) + 's');
-      dot.style.setProperty('--drift', ((Math.random() - 0.5) * 44).toFixed(0) + 'px');
-      box.appendChild(dot);
-    }
-  }
   var composer = document.getElementById('forumComposer');
   var openBtn = document.getElementById('toggleComposerBtn');
   var closeBtn = document.getElementById('closeComposerBtn');

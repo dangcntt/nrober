@@ -491,20 +491,58 @@ function forum_admin_action(PDO $pdo, array $user, int $postId, string $action):
     return ['ok' => false, 'error' => 'Hành động không hợp lệ.'];
 }
 
+function forum_is_safe_local_image(string $path): bool
+{
+    if ($path === '' || str_contains($path, '..') || str_contains($path, '//') || str_contains($path, '\\')) {
+        return false;
+    }
+    return (bool)preg_match('#^images/[a-zA-Z0-9_./-]+\.(?:png|jpg|jpeg|gif|webp)$#i', $path);
+}
+
+function forum_extract_toc(string $raw): array
+{
+    $lines = preg_split('/\r\n|\r|\n/', $raw) ?: [];
+    $toc = [];
+    $secIndex = 0;
+    foreach ($lines as $line) {
+        $t = trim($line);
+        if (str_starts_with($t, '## ')) {
+            $secIndex++;
+            $title = trim(substr($t, 3));
+            $title = str_replace(['**', '`'], '', $title);
+            $title = preg_replace('/(?<!\*)\*([^*\n]+)\*(?!\*)/', '$1', $title);
+            $title = trim((string)$title);
+            if ($title !== '') {
+                $toc[] = [
+                    'id' => 'sec-' . $secIndex,
+                    'title' => $title,
+                ];
+            }
+        }
+    }
+    return $toc;
+}
+
 function forum_excerpt(string $raw, int $maxLen = 145): string
 {
     $lines = preg_split('/\r\n|\r|\n/', $raw) ?: [];
     $clean = [];
     foreach ($lines as $line) {
         $t = trim($line);
-        if ($t === '' || str_starts_with($t, '|') || preg_match('/^\[(GIF|BANNER):/i', $t)) {
+        if (
+            $t === '' ||
+            str_starts_with($t, '|') ||
+            preg_match('/^\[(GIF|BANNER):/i', $t) ||
+            preg_match('/^!\[[^\]]*\]\([^)]*\)$/', $t)
+        ) {
             continue;
         }
+        $t = preg_replace('/!\[[^\]]*\]\([^)]*\)/', '', $t);
         $t = preg_replace('/^#{1,3}\s*/', '', $t);
-        $t = preg_replace('/^>\s*(\[![A-Z]+\]\s*)?/', '', $t);
+        $t = preg_replace('/^>\s*(\[![A-Z]+\]\s*)?/i', '', $t);
         $t = preg_replace('/^[-*]\s+/', '', $t);
         $t = str_replace(['**', '`'], '', $t);
-        $t = trim($t);
+        $t = trim((string)$t);
         if ($t !== '') {
             $clean[] = $t;
         }
@@ -561,6 +599,7 @@ function forum_render_rich_content(string $raw): string
     $html = [];
     $n = count($lines);
     $i = 0;
+    $secIndex = 0;
 
     while ($i < $n) {
         $line = trim($lines[$i]);
@@ -576,7 +615,7 @@ function forum_render_rich_content(string $raw): string
                 if (strcasecmp($mk, $key) === 0) {
                     $isBanner = str_starts_with($mk, 'BANNER:');
                     $cls = $isBanner ? 'fx-media fx-media-banner' : 'fx-media fx-media-gif';
-                    $html[] = '<figure class="' . $cls . '"><img src="' . $info['src'] . '" alt="' . $info['cap'] . '" loading="lazy"><figcaption>' . $info['cap'] . '</figcaption></figure>';
+                    $html[] = '<figure class="' . $cls . '"><img src="' . $info['src'] . '" alt="' . $info['cap'] . '" loading="lazy" decoding="async"><figcaption>' . $info['cap'] . '</figcaption></figure>';
                     break;
                 }
             }
@@ -584,10 +623,22 @@ function forum_render_rich_content(string $raw): string
             continue;
         }
 
+        // Safe local markdown image ![Chú thích](images/...)
+        if (preg_match('/^!\[([^\]\n]*)\]\(([^)\s]+)\)$/', $line, $im)) {
+            $alt = trim($im[1]);
+            $src = trim($im[2]);
+            if (forum_is_safe_local_image($src)) {
+                $html[] = '<figure class="fx-media fx-media-guide"><img src="' . $src . '" alt="' . $alt . '" loading="lazy" decoding="async"><figcaption>' . $alt . '</figcaption></figure>';
+            }
+            $i++;
+            continue;
+        }
+
         // Headings
         if (str_starts_with($line, '## ')) {
+            $secIndex++;
             $title = forum_format_inline(trim(substr($line, 3)));
-            $html[] = '<h2 class="fx-h2"><span class="fx-h2-bar" aria-hidden="true"></span><span>' . $title . '</span></h2>';
+            $html[] = '<h2 id="sec-' . $secIndex . '" class="fx-h2"><span class="fx-h2-bar" aria-hidden="true"></span><span>' . $title . '</span></h2>';
             $i++;
             continue;
         }
@@ -642,18 +693,30 @@ function forum_render_rich_content(string $raw): string
             }
             $first = $quoteLines[0] ?? '';
             $tone = 'info';
-            $label = '📌 Ghi chú';
+            $label = 'Ghi chú';
             if (preg_match('/^\[!REWARD\]\s*(.*)$/i', $first, $cm)) {
                 $tone = 'reward';
                 $label = '🏆 Phần thưởng & Mốc VIP';
                 $quoteLines[0] = $cm[1];
-            } elseif (preg_match('/^\[!WARN\]\s*(.*)$/i', $first, $cm)) {
+            } elseif (preg_match('/^\[!CAUTION\]\s*(.*)$/i', $first, $cm)) {
+                $tone = 'warn';
+                $label = '⚠️ Cảnh báo';
+                $quoteLines[0] = $cm[1];
+            } elseif (preg_match('/^\[!(WARN|WARNING)\]\s*(.*)$/i', $first, $cm)) {
                 $tone = 'warn';
                 $label = '⚠️ Lưu ý quan trọng';
+                $quoteLines[0] = $cm[2];
+            } elseif (preg_match('/^\[!IMPORTANT\]\s*(.*)$/i', $first, $cm)) {
+                $tone = 'important';
+                $label = '📌 Quan trọng';
+                $quoteLines[0] = $cm[1];
+            } elseif (preg_match('/^\[!NOTE\]\s*(.*)$/i', $first, $cm)) {
+                $tone = 'info';
+                $label = 'ℹ️ Ghi chú';
                 $quoteLines[0] = $cm[1];
             } elseif (preg_match('/^\[!TIP\]\s*(.*)$/i', $first, $cm)) {
                 $tone = 'tip';
-                $label = '💡 Mẹo cao thủ';
+                $label = '💡 Mẹo chơi';
                 $quoteLines[0] = $cm[1];
             }
             $quoteLines = array_values(array_filter($quoteLines, static fn($x) => trim($x) !== ''));
@@ -698,7 +761,8 @@ function forum_render_rich_content(string $raw): string
                 $cur === '***' ||
                 preg_match('/^[-*]\s+/', $cur) ||
                 preg_match('/^\d+\.\s+/', $cur) ||
-                preg_match('/^\[(GIF|BANNER):/i', $cur)
+                preg_match('/^\[(GIF|BANNER):/i', $cur) ||
+                preg_match('/^!\[[^\]\n]*\]\([^)\s]+\)$/', $cur)
             ) {
                 break;
             }

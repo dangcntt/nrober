@@ -91,7 +91,7 @@ if (!$post) {
     http_response_code(404);
     $pageTitle = 'Không tìm thấy bài viết - ' . SITE_TITLE;
     $activeNav = 'forum';
-    $extraHeadHtml = '<link rel="stylesheet" href="view/static/css/forum-epic.css?v=2">';
+    $extraHeadHtml = '<link rel="stylesheet" href="view/static/css/forum-epic.css?v=3">';
     require __DIR__ . '/includes/portal_header.php';
     echo '<div class="fx-empty" style="margin:20px 0;"><h2>Không tìm thấy bài viết</h2><p>Bài viết có thể đã bị ẩn hoặc đường dẫn chưa đúng.</p><a class="fx-btn-fire" href="dien-dan.php" style="margin-top:10px;">← Quay về Diễn Đàn</a></div>';
     require __DIR__ . '/includes/portal_footer.php';
@@ -103,11 +103,12 @@ $related = forum_get_related_posts($pdo, $postId, (int)$post['theloai'], 4);
 $catMeta = forum_category_meta((int)$post['theloai']);
 $readMin = forum_reading_minutes((string)$post['noidung']);
 $hasLiked = forum_has_liked($postId, $pdo, $currentUser ? (int)$currentUser['id'] : null);
+$toc = forum_extract_toc((string)$post['noidung']);
 
 if (!empty($_GET['created'])) {
-    $notice = '🎉 Đăng bài thành công! Cảm ơn bạn đã đóng góp cho cộng đồng.';
+    $notice = 'Đăng bài thành công! Cảm ơn bạn đã đóng góp cho cộng đồng.';
 } elseif (!empty($_GET['commented'])) {
-    $notice = '💬 Đã gửi bình luận của bạn!';
+    $notice = 'Đã gửi bình luận của bạn!';
 }
 
 $pageTitle = (string)$post['tieude'] . ' - Diễn Đàn ' . SERVER_NAME;
@@ -116,7 +117,7 @@ $showHomeBanner = false;
 $canonicalUrl = rtrim((string)SITE_BASE_URL, '/') . '/bai-viet.php?id=' . $postId;
 $metaDescription = forum_excerpt((string)$post['noidung'], 155);
 $ogType = 'article';
-$extraHeadHtml = '<link rel="stylesheet" href="view/static/css/forum-epic.css?v=2">';
+$extraHeadHtml = '<link rel="stylesheet" href="view/static/css/forum-epic.css?v=3">';
 
 require __DIR__ . '/includes/portal_header.php';
 ?>
@@ -125,7 +126,7 @@ require __DIR__ . '/includes/portal_header.php';
       </div>
 
       <div style="margin-bottom:12px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
-        <a class="fx-btn-ghost" href="dien-dan.php" style="color:#561d00;border-color:#c98842;background:#fff6e6;">← Quay về Diễn Đàn</a>
+        <a class="fx-btn-ghost fx-btn-light" href="dien-dan.php">← Quay về Diễn Đàn</a>
         <a class="fx-cat-pill" href="dien-dan.php?cat=<?= (int)$post['theloai'] ?>"><?= e($catMeta['icon'] . ' ' . $catMeta['label']) ?></a>
       </div>
 
@@ -142,11 +143,9 @@ require __DIR__ . '/includes/portal_header.php';
 
       <article class="fx-article-shell">
         <header class="fx-article-hero">
-          <div class="fx-hero-halo" aria-hidden="true"></div>
-          <div class="fx-embers" id="fxEmbers" aria-hidden="true"></div>
-          <div style="position:relative;z-index:2;display:flex;flex-wrap:wrap;gap:8px;">
+          <div style="display:flex;flex-wrap:wrap;gap:7px;">
             <?php if ((int)$post['ghimbai'] === 1): ?>
-              <span class="fx-badge fx-badge-pin">🔥 GHIM HOT</span>
+              <span class="fx-badge fx-badge-pin">Ghim</span>
             <?php endif; ?>
             <span class="fx-badge fx-badge-<?= e($catMeta['tone']) ?>"><?= e($catMeta['icon'] . ' ' . $catMeta['short']) ?></span>
           </div>
@@ -154,33 +153,44 @@ require __DIR__ . '/includes/portal_header.php';
           <div class="fx-article-meta">
             <span class="fx-author">
               <?php if (strtolower((string)$post['username']) === 'admin'): ?>
-                <span class="fx-admin-tag">👑 ADMIN</span>
+                <span class="fx-admin-tag">ADMIN</span>
               <?php endif; ?>
               <strong><?= e($post['username']) ?></strong>
             </span>
-            <span>🕒 <?= e(forum_time_ago((string)$post['created_at'])) ?></span>
-            <span>📖 ~<?= $readMin ?> phút đọc</span>
-            <span>💬 <strong class="num"><?= count($comments) ?></strong> bình luận</span>
+            <span><?= e(forum_time_ago((string)$post['created_at'])) ?></span>
+            <span>~<?= $readMin ?> phút đọc</span>
+            <span><strong class="num"><?= count($comments) ?></strong> bình luận</span>
           </div>
         </header>
+
+        <?php if (count($toc) >= 3): ?>
+          <details class="fx-toc" open>
+            <summary>Mục lục bài viết (<?= count($toc) ?> mục)</summary>
+            <ol class="fx-toc-list">
+              <?php foreach ($toc as $item): ?>
+                <li><a href="#<?= e($item['id']) ?>"><?= e($item['title']) ?></a></li>
+              <?php endforeach; ?>
+            </ol>
+          </details>
+        <?php endif; ?>
 
         <div class="fx-article-body">
           <?= forum_render_rich_content((string)$post['noidung']) ?>
         </div>
 
         <div class="fx-action-bar">
-          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
             <form method="post" action="bai-viet.php?id=<?= $postId ?>" id="fxLikeForm" class="fx-like-wrap">
               <?= csrf_field() ?>
               <input type="hidden" name="action" value="like">
               <input type="hidden" name="post_id" value="<?= $postId ?>">
               <button type="submit" id="fxLikeBtn" class="fx-like-btn<?= $hasLiked ? ' is-liked' : '' ?>">
-                <span id="fxLikeIcon"><?= $hasLiked ? '🔥' : '❤️' ?></span>
+                <span id="fxLikeIcon"><?= $hasLiked ? '❤️' : '🤍' ?></span>
                 <span>Thích</span>
                 <span id="fxLikeCount" class="num"><?= (int)$post['likes'] ?></span>
               </button>
             </form>
-            <button type="button" class="fx-btn-ghost" id="fxShareBtn" style="color:#561d00;border-color:#c98842;background:#fff;">🔗 Sao chép link</button>
+            <button type="button" class="fx-btn-ghost fx-btn-light" id="fxShareBtn">Sao chép link</button>
           </div>
 
           <?php if (!empty($currentUser['is_admin'])): ?>
@@ -190,14 +200,14 @@ require __DIR__ . '/includes/portal_header.php';
                 <input type="hidden" name="post_id" value="<?= $postId ?>">
                 <input type="hidden" name="action" value="<?= (int)$post['ghimbai'] === 1 ? 'admin_unpin' : 'admin_pin' ?>">
                 <button type="submit" class="fx-cat-pill" style="cursor:pointer;">
-                  <?= (int)$post['ghimbai'] === 1 ? '📌 Bỏ ghim' : '🔥 Ghim bài' ?>
+                  <?= (int)$post['ghimbai'] === 1 ? 'Bỏ ghim' : 'Ghim bài' ?>
                 </button>
               </form>
               <form method="post" action="bai-viet.php?id=<?= $postId ?>" style="display:inline;" onsubmit="return confirm('Ẩn bài viết này khỏi diễn đàn?');">
                 <?= csrf_field() ?>
                 <input type="hidden" name="post_id" value="<?= $postId ?>">
                 <input type="hidden" name="action" value="admin_hide">
-                <button type="submit" class="fx-cat-pill" style="cursor:pointer;color:#991b1b;border-color:#fca5a5;">🙈 Ẩn bài</button>
+                <button type="submit" class="fx-cat-pill" style="cursor:pointer;color:#991b1b;border-color:#fca5a5;">Ẩn bài</button>
               </form>
             </div>
           <?php endif; ?>
@@ -205,17 +215,17 @@ require __DIR__ . '/includes/portal_header.php';
       </article>
 
       <section id="comments" class="fx-comments" aria-label="Bình luận">
-        <h2 class="fx-sec-title" style="margin-bottom:14px;">💬 Bình Luận Cộng Đồng (<?= count($comments) ?>)</h2>
+        <h2 class="fx-sec-title" style="margin-bottom:14px;">Bình Luận Cộng Đồng (<?= count($comments) ?>)</h2>
 
         <?php if (empty($comments)): ?>
-          <p style="color:#7c3b21;font-size:14px;margin:0 0 16px;">Chưa có bình luận nào — hãy là người mở bát đầu tiên nhé!</p>
+          <p style="color:#7c4a2e;font-size:14px;margin:0 0 14px;">Chưa có bình luận nào — hãy là người mở bát đầu tiên nhé!</p>
         <?php else: ?>
           <?php foreach ($comments as $c): ?>
             <div class="fx-comment-card<?= (int)$c['admin'] === 1 ? ' is-admin' : '' ?>">
               <div class="fx-comment-head">
                 <span class="fx-author">
                   <?php if ((int)$c['admin'] === 1): ?>
-                    <span class="fx-admin-tag">👑 ADMIN</span>
+                    <span class="fx-admin-tag">ADMIN</span>
                   <?php endif; ?>
                   <strong><?= e($c['nguoidung']) ?></strong>
                 </span>
@@ -235,10 +245,10 @@ require __DIR__ . '/includes/portal_header.php';
               <label for="commentBox">Gửi bình luận của bạn (<?= e($currentUser['username']) ?>)</label>
               <textarea id="commentBox" name="traloi" maxlength="2000" required placeholder="Góp ý, chia sẻ mẹo săn Boss hoặc hỏi đáp..." style="min-height:90px;"></textarea>
             </div>
-            <button type="submit" class="fx-btn-fire">💬 Gửi Bình Luận</button>
+            <button type="submit" class="fx-btn-fire">Gửi Bình Luận</button>
           </form>
         <?php else: ?>
-          <div style="margin-top:14px;padding:12px 14px;border-radius:10px;background:#fff;border:1px dashed #c98842;font-size:14px;">
+          <div style="margin-top:14px;padding:12px 14px;border-radius:10px;background:#fff;border:1px dashed #d5b182;font-size:14px;">
             <a href="dang-nhap.php?redirect=<?= e(urlencode('bai-viet.php?id=' . $postId . '#comments')) ?>"><strong>Đăng nhập ngay</strong></a> để tham gia bình luận cùng cộng đồng!
           </div>
         <?php endif; ?>
@@ -247,12 +257,12 @@ require __DIR__ . '/includes/portal_header.php';
       <?php if (!empty($related)): ?>
         <section aria-label="Bài viết liên quan" style="margin-bottom:14px;">
           <div class="fx-sec-head">
-            <h2 class="fx-sec-title">📚 Đọc Tiếp Trên Diễn Đàn</h2>
+            <h2 class="fx-sec-title">Đọc Tiếp Trên Diễn Đàn</h2>
           </div>
           <div class="fx-post-grid">
-            <?php foreach ($related as $idx => $rel): ?>
+            <?php foreach ($related as $rel): ?>
               <?php $rm = forum_category_meta((int)$rel['theloai']); ?>
-              <a class="fx-card<?= (int)$rel['ghimbai'] === 1 ? ' is-pinned' : '' ?>" style="--i:<?= $idx ?>" href="bai-viet.php?id=<?= (int)$rel['id'] ?>">
+              <a class="fx-card<?= (int)$rel['ghimbai'] === 1 ? ' is-pinned' : '' ?>" href="bai-viet.php?id=<?= (int)$rel['id'] ?>">
                 <div class="fx-card-top">
                   <span class="fx-badge fx-badge-<?= e($rm['tone']) ?>"><?= e($rm['icon'] . ' ' . $rm['short']) ?></span>
                 </div>
@@ -266,6 +276,14 @@ require __DIR__ . '/includes/portal_header.php';
           </div>
         </section>
       <?php endif; ?>
+
+      <div class="fx-lightbox" id="fxLightbox" role="dialog" aria-modal="true" aria-label="Xem ảnh phóng to" hidden>
+        <button type="button" class="fx-lightbox-close" id="fxLightboxClose" aria-label="Đóng ảnh">&times;</button>
+        <div class="fx-lightbox-inner">
+          <img class="fx-lightbox-img" id="fxLightboxImg" src="" alt="">
+          <div class="fx-lightbox-cap" id="fxLightboxCap"></div>
+        </div>
+      </div>
 
       <div class="fx-toast" id="fxToast" role="status" aria-live="polite"></div>
 <?php
@@ -281,22 +299,6 @@ $extraBodyJs = <<<'HTML'
     }, { passive: true });
   }
 
-  var box = document.getElementById('fxEmbers');
-  if (box && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    for (var i = 0; i < 14; i++) {
-      var dot = document.createElement('span');
-      dot.className = 'fx-ember';
-      var size = 3 + Math.random() * 4;
-      dot.style.width = size + 'px';
-      dot.style.height = size + 'px';
-      dot.style.left = (Math.random() * 100) + '%';
-      dot.style.setProperty('--dur', (3.4 + Math.random() * 3.6).toFixed(2) + 's');
-      dot.style.setProperty('--delay', (Math.random() * 4).toFixed(2) + 's');
-      dot.style.setProperty('--drift', ((Math.random() - 0.5) * 40).toFixed(0) + 'px');
-      box.appendChild(dot);
-    }
-  }
-
   var toast = document.getElementById('fxToast');
   var toastTimer = null;
   function showToast(msg) {
@@ -307,39 +309,93 @@ $extraBodyJs = <<<'HTML'
     toastTimer = setTimeout(function () { toast.classList.remove('is-show'); }, 2100);
   }
 
+  function copyText(text, doneMsg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        showToast(doneMsg);
+      }).catch(function () {
+        fallbackCopy(text, doneMsg);
+      });
+    } else {
+      fallbackCopy(text, doneMsg);
+    }
+  }
+
+  function fallbackCopy(text, doneMsg) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+      showToast(doneMsg);
+    } catch (err) {
+      showToast('Không thể tự sao chép: ' + text);
+    }
+    ta.remove();
+  }
+
   document.querySelectorAll('.fx-code[data-copy]').forEach(function (el) {
     el.addEventListener('click', function () {
       var text = el.getAttribute('data-copy') || el.textContent;
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(function () { showToast('✅ Đã sao chép: ' + text); });
-      } else {
-        showToast('Mã: ' + text);
-      }
+      copyText(text, 'Đã sao chép: ' + text);
     });
   });
 
   var shareBtn = document.getElementById('fxShareBtn');
   if (shareBtn) {
     shareBtn.addEventListener('click', function () {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(window.location.href).then(function () { showToast('🔗 Đã sao chép đường dẫn bài viết!'); });
-      }
+      copyText(window.location.href, 'Đã sao chép đường dẫn bài viết!');
     });
   }
 
-  function spawnBurst(btn) {
-    var rect = btn.getBoundingClientRect();
-    var icons = ['🔥', '❤️', '✨', '⚡'];
-    for (var i = 0; i < 8; i++) {
-      var p = document.createElement('span');
-      p.className = 'fx-burst-dot';
-      p.textContent = icons[i % icons.length];
-      p.style.left = (rect.left + rect.width / 2) + 'px';
-      p.style.top = (rect.top + 6) + 'px';
-      p.style.setProperty('--bx', ((Math.random() - 0.5) * 90).toFixed(0) + 'px');
-      document.body.appendChild(p);
-      setTimeout((function (node) { return function () { node.remove(); }; })(p), 900);
+  var lightbox = document.getElementById('fxLightbox');
+  var lightboxImg = document.getElementById('fxLightboxImg');
+  var lightboxCap = document.getElementById('fxLightboxCap');
+  var lightboxClose = document.getElementById('fxLightboxClose');
+
+  function closeLightbox() {
+    if (!lightbox) return;
+    lightbox.classList.remove('is-open');
+    lightbox.hidden = true;
+    document.body.style.overflow = '';
+    if (lightboxImg) lightboxImg.removeAttribute('src');
+  }
+
+  if (lightbox && lightboxImg) {
+    document.querySelectorAll('.fx-media img').forEach(function (img) {
+      img.addEventListener('click', function () {
+        var fig = img.closest('figure');
+        var capEl = fig ? fig.querySelector('figcaption') : null;
+        lightboxImg.src = img.currentSrc || img.src;
+        lightboxImg.alt = img.alt || '';
+        if (lightboxCap) {
+          lightboxCap.textContent = (capEl && capEl.textContent.trim()) ? capEl.textContent.trim() : (img.alt || '');
+        }
+        lightbox.hidden = false;
+        lightbox.classList.add('is-open');
+        document.body.style.overflow = 'hidden';
+      });
+    });
+
+    lightbox.addEventListener('click', function (e) {
+      if (e.target === lightbox) {
+        closeLightbox();
+      }
+    });
+
+    if (lightboxClose) {
+      lightboxClose.addEventListener('click', closeLightbox);
     }
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && lightbox.classList.contains('is-open')) {
+        closeLightbox();
+      }
+    });
   }
 
   var likeForm = document.getElementById('fxLikeForm');
@@ -358,10 +414,9 @@ $extraBodyJs = <<<'HTML'
         if (data && data.ok) {
           likeCount.textContent = data.likes;
           likeBtn.classList.toggle('is-liked', !!data.liked);
-          likeIcon.textContent = data.liked ? '🔥' : '❤️';
+          likeIcon.textContent = data.liked ? '❤️' : '🤍';
           if (data.liked) {
-            spawnBurst(likeBtn);
-            showToast('🔥 Đã thả tim bài viết!');
+            showToast('Đã thích bài viết!');
           }
         } else if (data && data.error) {
           showToast(data.error);

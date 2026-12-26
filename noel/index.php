@@ -155,7 +155,7 @@ require dirname(__DIR__) . '/includes/portal_header.php';
             </div>
 
             <div class="dl-hub">
-              <div class="event-player-strip" style="border-width:1.5px;">
+              <div class="event-player-strip">
                 <div class="event-player-info">
                   <div class="event-avatar">
                     <img src="../external/forum.ngocrongonline.com/avatar/small3897.png" alt="<?= e($displayName) ?>" loading="lazy" decoding="async">
@@ -214,12 +214,19 @@ require dirname(__DIR__) . '/includes/portal_header.php';
               Hiện chưa có GiftCode công khai còn lượt. Hãy theo dõi thông báo từ BQT để nhận mã mới!
             </div>
           <?php else: ?>
-            <div class="schedule-grid">
+            <div class="giftcode-grid">
               <?php foreach ($giftcodes as $gc): ?>
-                <div class="schedule-item">
-                  <span class="schedule-time num">Còn <?= format_vn_number($gc['count_left']) ?> lượt</span>
-                  <h3 class="num" style="letter-spacing:0.4px;"><?= e($gc['code']) ?></h3>
-                  <p>Hạn dùng: <strong class="num"><?= e($gc['expired'] !== '' ? $gc['expired'] : 'Không giới hạn') ?></strong></p>
+                <div class="giftcode-card">
+                  <div class="giftcode-card-top">
+                    <span class="schedule-time num">Còn <?= format_vn_number($gc['count_left']) ?> lượt</span>
+                    <button type="button" class="giftcode-copy-btn" data-copy-code="<?= e($gc['code']) ?>" aria-label="Sao chép mã <?= e($gc['code']) ?>">
+                      <span>Sao chép</span>
+                    </button>
+                  </div>
+                  <div class="giftcode-code"><?= e($gc['code']) ?></div>
+                  <div class="giftcode-card-foot">
+                    <span>Hạn dùng: <strong class="num"><?= e($gc['expired'] !== '' ? $gc['expired'] : 'Không giới hạn') ?></strong></span>
+                  </div>
                 </div>
               <?php endforeach; ?>
             </div>
@@ -320,7 +327,7 @@ require dirname(__DIR__) . '/includes/portal_header.php';
               </div>
 
               <div class="milestone-grid" id="smMilestones">
-                <?php foreach ($milestones as $idx => $m): $unlocked = $fillPercent >= $m['pct']; $realCode = isset($giftcodes[$idx]) ? $giftcodes[$idx]['code'] : 'Theo thông báo BQT'; ?>
+                <?php foreach ($milestones as $idx => $m): $unlocked = $fillPercent >= $m['pct']; $hasRealCode = isset($giftcodes[$idx]); $realCode = $hasRealCode ? $giftcodes[$idx]['code'] : 'Theo thông báo BQT'; ?>
                   <div class="milestone-card<?= $unlocked ? ' is-unlocked' : '' ?>" data-threshold="<?= (int)$m['pct'] ?>">
                     <div class="milestone-meta">
                       <span>Mốc <?= (int)$m['pct'] ?>% · <?= format_vn_number($m['threshold']) ?></span>
@@ -333,7 +340,14 @@ require dirname(__DIR__) . '/includes/portal_header.php';
                         <span><?= e($g['text']) ?></span>
                       </div>
                     <?php endforeach; ?>
-                    <div class="giftcode-line">GIFTCODE: <?= e($realCode) ?></div>
+                    <div class="giftcode-line">
+                      <span>GIFTCODE: <?= e($realCode) ?></span>
+                      <?php if ($hasRealCode): ?>
+                        <button type="button" class="giftcode-copy-btn" data-copy-code="<?= e($realCode) ?>" aria-label="Sao chép mã <?= e($realCode) ?>">
+                          <span>Sao chép</span>
+                        </button>
+                      <?php endif; ?>
+                    </div>
                   </div>
                 <?php endforeach; ?>
               </div>
@@ -492,11 +506,70 @@ require dirname(__DIR__) . '/includes/portal_header.php';
       </section>
       <?php endif; ?>
 
+      <div class="nro-toast" id="evToast" role="status" aria-live="polite"></div>
+
       <script>
         (function () {
           var basePoints = <?= (int)$totalEventPoints ?>;
           var targetPoints = <?= (int)$targetSnow ?>;
           var bonusPoints = 0;
+
+          var evToast = document.getElementById('evToast');
+          var evToastTimer = null;
+          function showToast(msg) {
+            if (!evToast) return;
+            evToast.textContent = msg;
+            evToast.classList.add('is-show');
+            clearTimeout(evToastTimer);
+            evToastTimer = setTimeout(function () { evToast.classList.remove('is-show'); }, 2000);
+          }
+
+          function copyGiftCode(code, btn) {
+            function markDone() {
+              showToast('Đã sao chép GiftCode: ' + code);
+              if (btn) {
+                var span = btn.querySelector('span');
+                var oldText = span ? span.textContent : btn.textContent;
+                btn.classList.add('is-copied');
+                if (span) { span.textContent = 'Đã chép'; } else { btn.textContent = 'Đã chép'; }
+                clearTimeout(btn._copyTimer);
+                btn._copyTimer = setTimeout(function () {
+                  btn.classList.remove('is-copied');
+                  if (span) { span.textContent = oldText; } else { btn.textContent = oldText; }
+                }, 1600);
+              }
+            }
+
+            function fallback() {
+              var ta = document.createElement('textarea');
+              ta.value = code;
+              ta.setAttribute('readonly', '');
+              ta.style.position = 'fixed';
+              ta.style.opacity = '0';
+              document.body.appendChild(ta);
+              ta.select();
+              try {
+                document.execCommand('copy');
+                markDone();
+              } catch (err) {
+                showToast('Mã: ' + code);
+              }
+              ta.remove();
+            }
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(code).then(markDone).catch(fallback);
+            } else {
+              fallback();
+            }
+          }
+
+          document.querySelectorAll('[data-copy-code]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              var code = btn.getAttribute('data-copy-code') || '';
+              if (code) copyGiftCode(code, btn);
+            });
+          });
 
           var smPctText = document.getElementById('smPctText');
           var smSnowText = document.getElementById('smSnowText');
