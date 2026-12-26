@@ -1320,48 +1320,58 @@ try {
 
             // 2. Fallback ghi trực tiếp MySQL chuẩn byte-for-byte WebAdminCodec.encodeItems
             $col = $targetBag === 'box' ? 'items_box' : 'items_bag';
-            if (ctype_digit($target)) {
-                $pStmt = $pdo->prepare("SELECT id, name, {$col} FROM player WHERE id = ? OR name = ? LIMIT 1");
-                $pStmt->execute([(int)$target, $target]);
-            } else {
-                $pStmt = $pdo->prepare("SELECT id, name, {$col} FROM player WHERE name = ? LIMIT 1");
-                $pStmt->execute([$target]);
-            }
-            $player = $pStmt->fetch();
-            if (!$player) {
-                admin_json_response(['ok' => false, 'message' => "Không tìm thấy nhân vật '{$target}'."], 404);
-            }
+            $pdo->beginTransaction();
+            try {
+                if (ctype_digit($target)) {
+                    $pStmt = $pdo->prepare("SELECT id, name, {$col} FROM player WHERE id = ? OR name = ? LIMIT 1 FOR UPDATE");
+                    $pStmt->execute([(int)$target, $target]);
+                } else {
+                    $pStmt = $pdo->prepare("SELECT id, name, {$col} FROM player WHERE name = ? LIMIT 1 FOR UPDATE");
+                    $pStmt->execute([$target]);
+                }
+                $player = $pStmt->fetch();
+                if (!$player) {
+                    $pdo->rollBack();
+                    admin_json_response(['ok' => false, 'message' => "Không tìm thấy nhân vật '{$target}'."], 404);
+                }
 
-            $pid = (int)$player['id'];
-            $pname = (string)$player['name'];
-            $slots = nro_decode_items($player[$col]);
-            $now = (int)round(microtime(true) * 1000);
-            $placed = false;
-            foreach ($slots as &$slot) {
-                if ((int)$slot['id'] < 0) {
-                    $slot = [
+                $pid = (int)$player['id'];
+                $pname = (string)$player['name'];
+                $slots = nro_decode_items($player[$col]);
+                $now = (int)round(microtime(true) * 1000);
+                $placed = false;
+                foreach ($slots as &$slot) {
+                    if ((int)$slot['id'] < 0) {
+                        $slot = [
+                            'id' => $itemId,
+                            'quantity' => $qty,
+                            'options' => $options,
+                            'create_time' => $now,
+                        ];
+                        $placed = true;
+                        break;
+                    }
+                }
+                unset($slot);
+                if (!$placed) {
+                    $slots[] = [
                         'id' => $itemId,
                         'quantity' => $qty,
                         'options' => $options,
                         'create_time' => $now,
                     ];
-                    $placed = true;
-                    break;
                 }
-            }
-            unset($slot);
-            if (!$placed) {
-                $slots[] = [
-                    'id' => $itemId,
-                    'quantity' => $qty,
-                    'options' => $options,
-                    'create_time' => $now,
-                ];
-            }
 
-            $encoded = nro_encode_items($slots);
-            $up = $pdo->prepare("UPDATE player SET {$col} = ? WHERE id = ?");
-            $up->execute([$encoded, $pid]);
+                $encoded = nro_encode_items($slots);
+                $up = $pdo->prepare("UPDATE player SET {$col} = ? WHERE id = ?");
+                $up->execute([$encoded, $pid]);
+                $pdo->commit();
+            } catch (Throwable $e) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                throw $e;
+            }
 
             admin_audit_log($actor, 'push_item', "[DB FALLBACK] x{$qty} {$itemName} (#{$itemId}) -> {$boxLabel} của {$pname} (#{$pid}) | opts=" . json_encode($options));
             admin_json_response([
@@ -1474,33 +1484,54 @@ try {
                 'item_id' => $itemId,
                 'player_id' => $pid,
             ], 'POST', $currentUser);
-            if ($br['reachable'] && is_array($br['data']) && !empty($br['data']['ok'])) {
-                admin_audit_log($actor, 'scan', "[LIVE] Thu hồi item #{$itemId} của player #{$pid}");
-                admin_json_response($br['data'], $br['status']);
+            if (!empty($br['reachable'])) {
+                if (admin_bridge_is_ok($br) && is_array($br['data'] ?? null)) {
+                    admin_audit_log($actor, 'scan', "[LIVE] Thu hồi item #{$itemId} của player #{$pid}");
+                    admin_json_response($br['data'], $br['status']);
+                }
+                $brStatus = (int)($br['status'] ?? 502);
+                if ($brStatus < 400 || $brStatus > 599) {
+                    $brStatus = 502;
+                }
+                admin_json_response([
+                    'ok' => false,
+                    'mode' => 'live_bridge',
+                    'message' => (string)($br['data']['message'] ?? 'Java Bridge từ chối yêu cầu thu hồi vật phẩm (đã hủy ghi trực tiếp DB để tránh lệch RAM/DB).'),
+                ], $brStatus);
             }
 
-            $ps = $pdo->prepare('SELECT id, name, items_bag, items_box, items_body FROM player WHERE id = ? LIMIT 1');
-            $ps->execute([$pid]);
-            $p = $ps->fetch();
-            if (!$p) {
-                admin_json_response(['ok' => false, 'message' => 'Không tìm thấy nhân vật.'], 404);
-            }
-            $removed = 0;
-            $now = (int)round(microtime(true) * 1000);
-            $cols = [];
-            foreach (['items_bag', 'items_box', 'items_body'] as $col) {
-                $slots = nro_decode_items($p[$col]);
-                foreach ($slots as &$s) {
-                    if ($s['id'] === $itemId && $s['quantity'] > 0) {
-                        $removed += $s['quantity'];
-                        $s = ['id' => -1, 'quantity' => 0, 'options' => [], 'create_time' => $now];
-                    }
+            $pdo->beginTransaction();
+            try {
+                $ps = $pdo->prepare('SELECT id, name, items_bag, items_box, items_body FROM player WHERE id = ? LIMIT 1 FOR UPDATE');
+                $ps->execute([$pid]);
+                $p = $ps->fetch();
+                if (!$p) {
+                    $pdo->rollBack();
+                    admin_json_response(['ok' => false, 'message' => 'Không tìm thấy nhân vật.'], 404);
                 }
-                unset($s);
-                $cols[$col] = nro_encode_items($slots);
+                $removed = 0;
+                $now = (int)round(microtime(true) * 1000);
+                $cols = [];
+                foreach (['items_bag', 'items_box', 'items_body'] as $col) {
+                    $slots = nro_decode_items($p[$col]);
+                    foreach ($slots as &$s) {
+                        if ($s['id'] === $itemId && $s['quantity'] > 0) {
+                            $removed += $s['quantity'];
+                            $s = ['id' => -1, 'quantity' => 0, 'options' => [], 'create_time' => $now];
+                        }
+                    }
+                    unset($s);
+                    $cols[$col] = nro_encode_items($slots);
+                }
+                $up = $pdo->prepare('UPDATE player SET items_bag = ?, items_box = ?, items_body = ? WHERE id = ?');
+                $up->execute([$cols['items_bag'], $cols['items_box'], $cols['items_body'], $pid]);
+                $pdo->commit();
+            } catch (Throwable $e) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                throw $e;
             }
-            $up = $pdo->prepare('UPDATE player SET items_bag = ?, items_box = ?, items_body = ? WHERE id = ?');
-            $up->execute([$cols['items_bag'], $cols['items_box'], $cols['items_body'], $pid]);
             admin_audit_log($actor, 'scan', "[DB] Thu hồi x{$removed} item #{$itemId} của {$p['name']} (#{$pid})");
             admin_json_response(['ok' => true, 'removed' => $removed, 'message' => "Đã thu hồi x{$removed} vật phẩm #{$itemId} từ {$p['name']}."]);
         }

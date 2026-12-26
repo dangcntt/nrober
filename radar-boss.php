@@ -41,11 +41,13 @@ $flags = $s6LoadFlags($pdo);
 $featureEnabled = $s6FlagOn($flags, 'FEATURE_BOSS_RADAR');
 
 $fetchBossRadar = static function (): array {
-    $cacheDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'nrobear_cache';
+    $secret = defined('JAVA_BRIDGE_SECRET') ? (string)JAVA_BRIDGE_SECRET : '';
+    $tag = substr(hash('sha256', __DIR__ . '|' . $secret), 0, 12);
+    $cacheDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'nrobear_cache_' . $tag;
     $cacheFile = $cacheDir . DIRECTORY_SEPARATOR . 'boss_radar_public.json';
     $ttl = 12;
 
-    if (is_file($cacheFile) && (time() - (int)@filemtime($cacheFile)) < $ttl) {
+    if (!is_link($cacheDir) && !is_link($cacheFile) && is_file($cacheFile) && (time() - (int)@filemtime($cacheFile)) < $ttl) {
         $cached = json_decode((string)@file_get_contents($cacheFile), true);
         if (is_array($cached) && isset($cached['rows'])) {
             return $cached;
@@ -105,7 +107,17 @@ $fetchBossRadar = static function (): array {
                 ],
             ]);
             $body = @file_get_contents($url, false, $ctx);
-            if (is_string($body) && $body !== '') {
+            $httpOk = false;
+            if (isset($http_response_header) && is_array($http_response_header)) {
+                for ($hi = count($http_response_header) - 1; $hi >= 0; $hi--) {
+                    if (preg_match('#^HTTP/\S+\s+(\d{3})#i', (string)$http_response_header[$hi], $hm) === 1) {
+                        $hCode = (int)$hm[1];
+                        $httpOk = ($hCode >= 200 && $hCode < 300);
+                        break;
+                    }
+                }
+            }
+            if ($httpOk && is_string($body) && $body !== '') {
                 $rawResp = $body;
             }
         }
@@ -166,11 +178,13 @@ $fetchBossRadar = static function (): array {
         }
     }
 
-    if (!is_dir($cacheDir)) {
-        @mkdir($cacheDir, 0700, true);
-    }
-    if (is_dir($cacheDir)) {
-        @file_put_contents($cacheFile, (string)json_encode($result, JSON_UNESCAPED_UNICODE), LOCK_EX);
+    if (!is_link($cacheDir)) {
+        if (!is_dir($cacheDir)) {
+            @mkdir($cacheDir, 0700, true);
+        }
+        if (!is_link($cacheDir) && is_dir($cacheDir) && !is_link($cacheFile)) {
+            @file_put_contents($cacheFile, (string)json_encode($result, JSON_UNESCAPED_UNICODE), LOCK_EX);
+        }
     }
     return $result;
 };

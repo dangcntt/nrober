@@ -139,7 +139,7 @@ require __DIR__ . '/includes/portal_header.php';
               <label for="postCat">Chuyên mục</label>
               <select id="postCat" name="theloai">
                 <?php foreach ($categories as $cid => $meta): ?>
-                  <?php if ($cid === 1 && empty($currentUser['is_admin'])) { continue; } ?>
+                  <?php if (in_array($cid, [1, 3], true) && empty($currentUser['is_admin'])) { continue; } ?>
                   <option value="<?= (int)$cid ?>"<?= ((int)($_POST['theloai'] ?? 0) === $cid) ? ' selected' : '' ?>>
                     <?= e($meta['icon'] . ' ' . $meta['label']) ?>
                   </option>

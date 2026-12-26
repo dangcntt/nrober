@@ -68,6 +68,69 @@ function current_account(?PDO $pdo): ?array
     }
 }
 
+function auth_rate_limit_check_capped(string $key, int $maxAttempts, int $window = 300): array
+{
+    $file = rate_limit_dir() . DIRECTORY_SEPARATOR . hash('sha256', 'authcap|' . $key) . '.json';
+    if (is_link($file) || !is_file($file)) {
+        return ['blocked' => false, 'retry_after' => 0];
+    }
+    $now = time();
+    $fp = @fopen($file, 'rb');
+    if (!$fp) {
+        return ['blocked' => false, 'retry_after' => 0];
+    }
+    $raw = '';
+    if (@flock($fp, LOCK_SH)) {
+        $raw = (string)stream_get_contents($fp);
+        @flock($fp, LOCK_UN);
+    }
+    @fclose($fp);
+    $data = $raw !== '' ? json_decode($raw, true) : null;
+    if (!is_array($data)) {
+        return ['blocked' => false, 'retry_after' => 0];
+    }
+    $attempts = array_values(array_filter(
+        $data['attempts'] ?? [],
+        static fn($ts) => is_int($ts) && ($now - $ts) < $window
+    ));
+    if (count($attempts) >= $maxAttempts) {
+        $oldest = (int)min($attempts);
+        return ['blocked' => true, 'retry_after' => max(1, $window - ($now - $oldest))];
+    }
+    return ['blocked' => false, 'retry_after' => 0];
+}
+
+function auth_rate_limit_hit_capped(string $key, int $window = 300): void
+{
+    $file = rate_limit_dir() . DIRECTORY_SEPARATOR . hash('sha256', 'authcap|' . $key) . '.json';
+    if (is_link($file)) {
+        return;
+    }
+    $now = time();
+    $fp = @fopen($file, 'c+');
+    if (!$fp) {
+        return;
+    }
+    if (@flock($fp, LOCK_EX)) {
+        $raw = stream_get_contents($fp);
+        $data = ($raw !== false && $raw !== '') ? json_decode($raw, true) : null;
+        $attempts = [];
+        if (is_array($data) && is_array($data['attempts'] ?? null)) {
+            $attempts = array_values(array_filter(
+                $data['attempts'],
+                static fn($ts) => is_int($ts) && ($now - $ts) < $window
+            ));
+        }
+        $attempts[] = $now;
+        @ftruncate($fp, 0);
+        @rewind($fp);
+        @fwrite($fp, (string)json_encode(['attempts' => $attempts]));
+        @fflush($fp);
+        @flock($fp, LOCK_UN);
+    }
+    @fclose($fp);
+}
+
 function login_account(PDO $pdo, string $username, string $password): array
 {
     $username = trim($username);
@@ -78,9 +141,15 @@ function login_account(PDO $pdo, string $username, string $password): array
         return ['ok' => false, 'error' => 'Mật khẩu không hợp lệ.'];
     }
 
-    $rl = rate_limit_check('login', strtolower($username));
-    if ($rl['blocked']) {
-        return ['ok' => false, 'error' => 'Thao tác quá nhiều lần. Vui lòng thử lại sau ' . $rl['retry_after'] . ' giây.'];
+    $userKey = strtolower($username);
+    $clientIp = get_client_ip();
+    $window = defined('RATE_LIMIT_WINDOW') ? (int)RATE_LIMIT_WINDOW : 300;
+    $rl = rate_limit_check('login', $userKey);
+    $rlIp = auth_rate_limit_check_capped('login_ip|' . $clientIp, 20, $window);
+    $rlAcc = auth_rate_limit_check_capped('login_acc|' . $userKey, 15, $window);
+    if ($rl['blocked'] || $rlIp['blocked'] || $rlAcc['blocked']) {
+        $retryAfter = max((int)($rl['retry_after'] ?? 0), (int)($rlIp['retry_after'] ?? 0), (int)($rlAcc['retry_after'] ?? 0), 1);
+        return ['ok' => false, 'error' => 'Thao tác quá nhiều lần. Vui lòng thử lại sau ' . $retryAfter . ' giây.'];
     }
 
     $stmt = $pdo->prepare('SELECT id, username, password, ban, active FROM account WHERE username = ? LIMIT 1');
@@ -88,7 +157,9 @@ function login_account(PDO $pdo, string $username, string $password): array
     $acc = $stmt->fetch();
 
     if (!$acc || !verify_account_password($password, (string)$acc['password'])) {
-        rate_limit_hit('login', strtolower($username));
+        rate_limit_hit('login', $userKey);
+        auth_rate_limit_hit_capped('login_ip|' . $clientIp, $window);
+        auth_rate_limit_hit_capped('login_acc|' . $userKey, $window);
         return ['ok' => false, 'error' => 'Thông tin tài khoản hoặc mật khẩu không chính xác.'];
     }
 
@@ -96,18 +167,18 @@ function login_account(PDO $pdo, string $username, string $password): array
         return ['ok' => false, 'error' => 'Tài khoản này đang bị khóa. Liên hệ Admin để biết thêm thông tin.'];
     }
 
-    rate_limit_clear('login', strtolower($username));
+    rate_limit_clear('login', $userKey);
     session_regenerate_id(true);
     $_SESSION['account_id'] = (int)$acc['id'];
     $_SESSION['username'] = (string)$acc['username'];
 
     $upd = $pdo->prepare('UPDATE account SET last_time_login = NOW(), ip_address = ?, update_time = NOW() WHERE id = ?');
-    $upd->execute([get_client_ip(), (int)$acc['id']]);
+    $upd->execute([$clientIp, (int)$acc['id']]);
 
     return ['ok' => true, 'account_id' => (int)$acc['id'], 'username' => (string)$acc['username']];
 }
 
-function register_account(PDO $pdo, string $username, string $password, string $repassword, string $email = ''): array
+function register_account(PDO $pdo, string $username, string $password, string $repassword, string $email = '', string $referrerUsername = ''): array
 {
     $username = trim($username);
     $email = trim($email);
@@ -164,6 +235,29 @@ function register_account(PDO $pdo, string $username, string $password, string $
         throw $e;
     }
     $newId = (int)$pdo->lastInsertId();
+    $refName = trim($referrerUsername);
+    if ($newId > 0 && $refName !== '' && preg_match('/^[a-zA-Z0-9_]{3,20}$/D', $refName) === 1 && strcasecmp($refName, $username) !== 0) {
+        try {
+            $stRef = $pdo->prepare('SELECT id, ip_address FROM account WHERE username = ? AND ban = 0 LIMIT 1');
+            $stRef->execute([$refName]);
+            $refAcc = $stRef->fetch();
+            if ($refAcc && (int)$refAcc['id'] > 0 && (int)$refAcc['id'] !== $newId) {
+                $refereeIp = get_client_ip();
+                $referrerIp = trim((string)($refAcc['ip_address'] ?? ''));
+                $refereeIpHash = hash('sha256', $refereeIp);
+                $referrerIpHash = hash('sha256', $referrerIp !== '' ? $referrerIp : ('unknown:' . (int)$refAcc['id']));
+                $refStatus = ($referrerIp !== '' && hash_equals($referrerIpHash, $refereeIpHash)) ? 'REJECTED_ABUSE' : 'PENDING';
+                $stRefIns = $pdo->prepare(
+                    'INSERT IGNORE INTO `referral_log` ' .
+                    '(`referrer_account_id`, `referee_account_id`, `referrer_ip_hash`, `referee_ip_hash`, `status`) ' .
+                    'VALUES (?, ?, ?, ?, ?)'
+                );
+                $stRefIns->execute([(int)$refAcc['id'], $newId, $referrerIpHash, $refereeIpHash, $refStatus]);
+            }
+        } catch (Throwable $refEx) {
+            error_log('[NROWEB REFERRAL LOG SKIP] ' . $refEx->getMessage());
+        }
+    }
 
     rate_limit_hit('register');
     session_regenerate_id(true);
@@ -199,10 +293,18 @@ function change_account_password(PDO $pdo, int $accountId, string $oldPass, stri
         return ['ok' => false, 'error' => 'Mật khẩu mới nhập lại không khớp.'];
     }
 
-    $stmt = $pdo->prepare('SELECT id, password FROM account WHERE id = ? LIMIT 1');
+    $stmt = $pdo->prepare('SELECT id, password, ban FROM account WHERE id = ? LIMIT 1');
     $stmt->execute([$accountId]);
     $acc = $stmt->fetch();
-    if (!$acc || !verify_account_password($oldPass, (string)$acc['password'])) {
+    if (!$acc) {
+        rate_limit_hit('change_password', $rlKey);
+        $_SESSION['_pwd_change_fails'][] = $now;
+        return ['ok' => false, 'error' => 'Mật khẩu hiện tại không chính xác.'];
+    }
+    if ((int)($acc['ban'] ?? 0) !== 0) {
+        return ['ok' => false, 'error' => 'Tài khoản này đang bị khóa. Không thể đổi mật khẩu.'];
+    }
+    if (!verify_account_password($oldPass, (string)$acc['password'])) {
         rate_limit_hit('change_password', $rlKey);
         $_SESSION['_pwd_change_fails'][] = $now;
         return ['ok' => false, 'error' => 'Mật khẩu hiện tại không chính xác.'];
@@ -212,8 +314,16 @@ function change_account_password(PDO $pdo, int $accountId, string $oldPass, stri
         ? $newPass
         : password_hash($newPass, PASSWORD_BCRYPT);
 
-    $upd = $pdo->prepare('UPDATE account SET password = ?, update_time = NOW() WHERE id = ?');
+    $upd = $pdo->prepare('UPDATE account SET password = ?, update_time = NOW() WHERE id = ? AND ban = 0');
     $upd->execute([$storedPass, $accountId]);
+    if ($upd->rowCount() === 0) {
+        $chkBan = $pdo->prepare('SELECT ban FROM account WHERE id = ? LIMIT 1');
+        $chkBan->execute([$accountId]);
+        $banVal = $chkBan->fetchColumn();
+        if ($banVal === false || (int)$banVal !== 0) {
+            return ['ok' => false, 'error' => 'Tài khoản này đang bị khóa hoặc không tồn tại.'];
+        }
+    }
 
     rate_limit_clear('change_password', $rlKey);
     unset($_SESSION['_pwd_change_fails']);

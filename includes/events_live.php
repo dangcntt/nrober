@@ -754,25 +754,70 @@ function web_events_hidden_forum_post_ids(?PDO $pdo): array
     return $cache;
 }
 
+function web_events_cache_file(): ?string
+{
+    $secret = defined('JAVA_BRIDGE_SECRET') ? (string)JAVA_BRIDGE_SECRET : '';
+    $tag = substr(hash('sha256', dirname(__DIR__) . '|' . $secret), 0, 12);
+    $dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'nrobear_cache_' . $tag;
+    if (is_link($dir)) {
+        return null;
+    }
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0700, true);
+    }
+    if (is_link($dir) || !is_dir($dir)) {
+        return null;
+    }
+    $file = $dir . DIRECTORY_SEPARATOR . 'events_live_state.json';
+    if (is_link($file)) {
+        return null;
+    }
+    return $file;
+}
+
+function web_events_cache_invalidate(): void
+{
+    $file = web_events_cache_file();
+    if ($file !== null && !is_link($file) && is_file($file)) {
+        @unlink($file);
+    }
+}
+
+function web_events_http_status_ok(array $headers): bool
+{
+    for ($i = count($headers) - 1; $i >= 0; $i--) {
+        if (preg_match('#^HTTP/\S+\s+(\d{3})#i', (string)$headers[$i], $m) === 1) {
+            $code = (int)$m[1];
+            return $code >= 200 && $code < 300;
+        }
+    }
+    return false;
+}
+
+function web_events_normalize_flags(array $events): array
+{
+    $clean = [];
+    foreach (web_events_all_flag_keys() as $k) {
+        $clean[$k] = web_events_parse_bool($events[$k] ?? false, false);
+    }
+    $foundMain = false;
+    foreach (array_keys(web_events_forum_post_map()) as $mk) {
+        if (!empty($clean[$mk])) {
+            if ($foundMain) {
+                $clean[$mk] = false;
+            } else {
+                $foundMain = true;
+            }
+        }
+    }
+    return $clean;
+}
+
 function web_events_save_db_state(PDO $pdo, array $events, string $source = 'admin_panel', ?string $updatedAt = null): bool
 {
     try {
         web_events_ensure_table($pdo);
-        $clean = [];
-        foreach (web_events_all_flag_keys() as $k) {
-            $clean[$k] = web_events_parse_bool($events[$k] ?? false, false);
-        }
-        // Khóa cứng chỉ giữ duy nhất 1 sự kiện lễ hội chính
-        $foundMain = false;
-        foreach (array_keys(web_events_forum_post_map()) as $mk) {
-            if (!empty($clean[$mk])) {
-                if ($foundMain) {
-                    $clean[$mk] = false;
-                } else {
-                    $foundMain = true;
-                }
-            }
-        }
+        $clean = web_events_normalize_flags($events);
         $ts = ($updatedAt !== null && trim($updatedAt) !== '') ? trim($updatedAt) : date('Y-m-d H:i:s');
         $json = json_encode($clean, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $stmt = $pdo->prepare(
@@ -787,6 +832,7 @@ function web_events_save_db_state(PDO $pdo, array $events, string $source = 'adm
         ]);
         if ($ok) {
             web_events_sync_forum_visibility($pdo, $clean);
+            web_events_cache_invalidate();
         }
         return $ok;
     } catch (Throwable $e) {
@@ -794,10 +840,12 @@ function web_events_save_db_state(PDO $pdo, array $events, string $source = 'adm
     }
 }
 
-function web_events_load_db_state(PDO $pdo): ?array
+function web_events_load_db_state(PDO $pdo, bool $allowDdl = false): ?array
 {
     try {
-        web_events_ensure_table($pdo);
+        if ($allowDdl) {
+            web_events_ensure_table($pdo);
+        }
         $stmt = $pdo->query('SELECT `events_json`, `source`, `updated_at` FROM `web_event_state` WHERE `id` = 1 LIMIT 1');
         $row = $stmt ? $stmt->fetch(PDO::FETCH_ASSOC) : false;
         if (!is_array($row) || empty($row['events_json'])) {
@@ -817,10 +865,67 @@ function web_events_load_db_state(PDO $pdo): ?array
     }
 }
 
+function web_events_build_result(array $catalog, array $events, array $giftcodes, string $source, bool $bridgeOnline, ?string $updatedAt): array
+{
+    $activeMainKey = null;
+    $activeMainList = [];
+    foreach ($catalog as $k => $meta) {
+        if (!empty($events[$k]) && empty($meta['parallel'])) {
+            $activeMainList[] = $k;
+            if ($activeMainKey === null) {
+                $activeMainKey = $k;
+            }
+        }
+    }
+
+    $allItems = [];
+    foreach ($catalog as $k => $meta) {
+        $allItems[] = array_merge($meta, [
+            'enabled' => !empty($events[$k]),
+        ]);
+    }
+
+    return [
+        'source' => $source,
+        'bridge_online' => $bridgeOnline,
+        'updated_at' => $updatedAt,
+        'events' => $events,
+        'catalog' => $catalog,
+        'all_events' => $allItems,
+        'active_main_key' => $activeMainKey,
+        'active_main_keys' => $activeMainList,
+        'active_main' => ($activeMainKey !== null && isset($catalog[$activeMainKey])) ? $catalog[$activeMainKey] : null,
+        'top_up_enabled' => !empty($events['TOP_UP']),
+        'giftcodes' => $giftcodes,
+    ];
+}
+
 function web_events_fetch_live(PDO $pdo): array
 {
     $catalog = web_events_catalog();
     $allKeys = web_events_all_flag_keys();
+    $cacheTtl = 20;
+
+    $cacheFile = web_events_cache_file();
+    if ($cacheFile !== null && !is_link($cacheFile) && is_file($cacheFile) && (time() - (int)@filemtime($cacheFile)) < $cacheTtl) {
+        $cachedRaw = @file_get_contents($cacheFile);
+        $cached = is_string($cachedRaw) && $cachedRaw !== '' ? json_decode($cachedRaw, true) : null;
+        if (is_array($cached) && is_array($cached['events'] ?? null) && is_array($cached['giftcodes'] ?? null)) {
+            $cachedEvents = [];
+            foreach ($allKeys as $k) {
+                $cachedEvents[$k] = web_events_parse_bool($cached['events'][$k] ?? false, false);
+            }
+            return web_events_build_result(
+                $catalog,
+                $cachedEvents,
+                $cached['giftcodes'],
+                (string)($cached['source'] ?? 'cache'),
+                !empty($cached['bridge_online']),
+                isset($cached['updated_at']) && $cached['updated_at'] !== '' ? (string)$cached['updated_at'] : null
+            );
+        }
+    }
+
     $events = [];
     foreach ($allKeys as $k) {
         $events[$k] = false;
@@ -831,7 +936,7 @@ function web_events_fetch_live(PDO $pdo): array
     $bridgeOnline = false;
 
     // 1. Gọi trực tiếp Java Live Bridge (đúng chuẩn POST /api + X-Bridge-Secret của WebAdminServer.java)
-    if (defined('JAVA_BRIDGE_URL') && defined('JAVA_BRIDGE_SECRET')) {
+    if (defined('JAVA_BRIDGE_URL') && defined('JAVA_BRIDGE_SECRET') && trim((string)JAVA_BRIDGE_SECRET) !== '') {
         $url = rtrim((string)JAVA_BRIDGE_URL, '/') . '/api';
         $secret = (string)JAVA_BRIDGE_SECRET;
         $reqBody = json_encode([
@@ -876,7 +981,8 @@ function web_events_fetch_live(PDO $pdo): array
                 ],
             ]);
             $body = @file_get_contents($url, false, $ctx);
-            if (is_string($body) && $body !== '') {
+            $hdrs = isset($http_response_header) && is_array($http_response_header) ? $http_response_header : [];
+            if (web_events_http_status_ok($hdrs) && is_string($body) && $body !== '') {
                 $rawResp = $body;
             }
         }
@@ -893,8 +999,15 @@ function web_events_fetch_live(PDO $pdo): array
                 $bridgeOnline = true;
                 $source = 'live_bridge';
                 $updatedAt = !empty($cfg['updated_at']) ? (string)$cfg['updated_at'] : date('Y-m-d H:i:s');
-                // Đồng bộ snapshot mới nhất xuống DB chính nro
-                web_events_save_db_state($pdo, $events, 'live_bridge', $updatedAt);
+                // Chỉ ghi DB khi trạng thái thực sự khác snapshot hiện có trong DB
+                $existingDb = web_events_load_db_state($pdo, false);
+                $normalizedLive = web_events_normalize_flags($events);
+                $normalizedDb = (is_array($existingDb) && is_array($existingDb['events'] ?? null))
+                    ? web_events_normalize_flags($existingDb['events'])
+                    : null;
+                if ($normalizedDb === null || $normalizedLive !== $normalizedDb) {
+                    web_events_save_db_state($pdo, $normalizedLive, 'live_bridge', $updatedAt);
+                }
             }
         }
     }
@@ -902,7 +1015,7 @@ function web_events_fetch_live(PDO $pdo): array
     // 2. Nếu Bridge offline -> đọc từ DB chính (web_event_state trong nro)
     $dbLoaded = false;
     if (!$bridgeOnline) {
-        $dbState = web_events_load_db_state($pdo);
+        $dbState = web_events_load_db_state($pdo, false);
         if (is_array($dbState) && is_array($dbState['events'] ?? null)) {
             foreach ($allKeys as $k) {
                 if (array_key_exists($k, $dbState['events'])) {
@@ -957,18 +1070,7 @@ function web_events_fetch_live(PDO $pdo): array
         }
     }
 
-    $activeMainKey = null;
-    $activeMainList = [];
-    foreach ($catalog as $k => $meta) {
-        if (!empty($events[$k]) && empty($meta['parallel'])) {
-            $activeMainList[] = $k;
-            if ($activeMainKey === null) {
-                $activeMainKey = $k;
-            }
-        }
-    }
-
-    // 3. Lấy danh sách Giftcode thật còn lượt từ Database (thay cho 'xxxxxx' cũ)
+    // 4. Lấy danh sách Giftcode thật còn lượt từ Database (thay cho 'xxxxxx' cũ)
     $giftcodes = [];
     try {
         $stmt = $pdo->query(
@@ -989,24 +1091,28 @@ function web_events_fetch_live(PDO $pdo): array
         $giftcodes = [];
     }
 
-    $allItems = [];
-    foreach ($catalog as $k => $meta) {
-        $allItems[] = array_merge($meta, [
-            'enabled' => !empty($events[$k]),
-        ]);
+    if ($cacheFile !== null && !is_link($cacheFile)) {
+        $cachePayload = json_encode([
+            'source' => $source,
+            'bridge_online' => $bridgeOnline,
+            'updated_at' => $updatedAt,
+            'events' => $events,
+            'giftcodes' => $giftcodes,
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if (is_string($cachePayload) && $cachePayload !== '') {
+            $cacheDir = dirname($cacheFile);
+            $tmp = @tempnam($cacheDir, 'evc_');
+            if ($tmp !== false) {
+                $wrote = (@file_put_contents($tmp, $cachePayload, LOCK_EX) !== false) && @rename($tmp, $cacheFile);
+                if (!$wrote) {
+                    @unlink($tmp);
+                    @file_put_contents($cacheFile, $cachePayload, LOCK_EX);
+                }
+            } else {
+                @file_put_contents($cacheFile, $cachePayload, LOCK_EX);
+            }
+        }
     }
 
-    return [
-        'source' => $source,
-        'bridge_online' => $bridgeOnline,
-        'updated_at' => $updatedAt,
-        'events' => $events,
-        'catalog' => $catalog,
-        'all_events' => $allItems,
-        'active_main_key' => $activeMainKey,
-        'active_main_keys' => $activeMainList,
-        'active_main' => ($activeMainKey !== null && isset($catalog[$activeMainKey])) ? $catalog[$activeMainKey] : null,
-        'top_up_enabled' => !empty($events['TOP_UP']),
-        'giftcodes' => $giftcodes,
-    ];
+    return web_events_build_result($catalog, $events, $giftcodes, $source, $bridgeOnline, $updatedAt);
 }

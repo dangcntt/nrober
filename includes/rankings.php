@@ -168,6 +168,27 @@ function get_top_power(?PDO $pdo, int $limit = 50, ?int $gender = null): array
     if (is_array($cached)) {
         return array_slice($cached, 0, $limit);
     }
+    $lockFp = null;
+    $dir = rankings_cache_dir();
+    if (rankings_ensure_cache_dir($dir)) {
+        $lockFile = $dir . DIRECTORY_SEPARATOR . preg_replace('/[^a-zA-Z0-9_.-]/', '_', $cacheKey) . '.lock';
+        if (!is_link($lockFile)) {
+            $lockFp = @fopen($lockFile, 'c+');
+            if ($lockFp) {
+                if (@flock($lockFp, LOCK_EX)) {
+                    $cachedAfter = rankings_cache_read($cacheKey, 60);
+                    if (is_array($cachedAfter)) {
+                        @flock($lockFp, LOCK_UN);
+                        @fclose($lockFp);
+                        return array_slice($cachedAfter, 0, $limit);
+                    }
+                } else {
+                    @fclose($lockFp);
+                    $lockFp = null;
+                }
+            }
+        }
+    }
     try {
         $sql = 'SELECT p.id, p.name, p.gender, p.head, p.clan_id, p.data_point, p.data_inventory, c.NAME AS clan_name ' .
                'FROM player p ' .
@@ -213,6 +234,11 @@ function get_top_power(?PDO $pdo, int $limit = 50, ?int $gender = null): array
     } catch (Throwable $e) {
         error_log('[NROWEB TOP POWER ERROR] ' . $e->getMessage());
         return [];
+    } finally {
+        if ($lockFp) {
+            @flock($lockFp, LOCK_UN);
+            @fclose($lockFp);
+        }
     }
 }
 

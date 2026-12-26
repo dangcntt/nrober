@@ -1471,7 +1471,7 @@ function admin_handle_data_action(string $action, string $method, array $in, PDO
                     $out = $br['data'];
                     $out['ok'] = true;
                     $out['bridge_online'] = true;
-                    $out['message'] = (string)($br['message'] ?? $out['message'] ?? 'Đã dời nóng NPC thành công!');
+                    $out['message'] = (string)($br['data']['message'] ?? $out['message'] ?? 'Đã dời nóng NPC thành công!');
                     admin_audit_log($actor, 'npcs', "Chỉnh nóng NPC #{$tempId}: Map #{$mapId} -> #{$newMapId} ({$cx}, {$cy})");
                     admin_json_response($out);
                     return true;

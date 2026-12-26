@@ -370,102 +370,109 @@ if ($anyFeatureOn && $pdo instanceof PDO && (($_SERVER['REQUEST_METHOD'] ?? 'GET
                     $msgErr = 'Bạn quay quá nhanh. Vui lòng thử lại sau ' . (int)$rl['retry_after'] . ' giây.';
                 } else {
                     rate_limit_hit('wheel_spin', (string)$aid);
+                    $wheelLockAcquired = false;
                     try {
-                        $pdo->beginTransaction();
-                        $stDeduct = $pdo->prepare(
-                            'UPDATE `account` SET `luotquay` = `luotquay` - 1 WHERE `id` = ? AND `luotquay` > 0'
-                        );
-                        $stDeduct->execute([$aid]);
-                        if ($stDeduct->rowCount() !== 1) {
-                            $pdo->rollBack();
-                            $msgErr = 'Bạn đã hết lượt quay! Hãy điểm danh hoặc làm nhiệm vụ để nhận thêm.';
+                        $stLock = $pdo->query("SELECT GET_LOCK('nro_wheel_main_cap', 5)");
+                        $wheelLockAcquired = $stLock && ((int)$stLock->fetchColumn() === 1);
+                        if (!$wheelLockAcquired) {
+                            $msgErr = 'Vòng quay đang bận xử lý lượt khác. Vui lòng thử lại sau vài giây.';
                         } else {
-                            $stPity = $pdo->prepare(
-                                'SELECT `pity_counter_after` FROM `wheel_spin_log` ' .
-                                'WHERE `account_id` = ? AND `pool_code` = \'MAIN\' ORDER BY `id` DESC LIMIT 1 FOR UPDATE'
+                            $pdo->beginTransaction();
+                            $stDeduct = $pdo->prepare(
+                                'UPDATE `account` SET `luotquay` = `luotquay` - 1 WHERE `id` = ? AND `luotquay` > 0'
                             );
-                            $stPity->execute([$aid]);
-                            $pityBefore = (int)($stPity->fetchColumn() ?: 0);
-
-                            // Check daily stock caps per slot
-                            $stStock = $pdo->query(
-                                'SELECT `slot_order`, COUNT(*) AS cnt FROM `wheel_spin_log` ' .
-                                'WHERE `pool_code` = \'MAIN\' AND DATE(`created_at`) = CURDATE() GROUP BY `slot_order`'
-                            );
-                            $stockUsed = [];
-                            foreach (($stStock ? $stStock->fetchAll(PDO::FETCH_ASSOC) : []) as $sr) {
-                                $stockUsed[(int)$sr['slot_order']] = (int)$sr['cnt'];
-                            }
-
-                            $available = [];
-                            $weightSum = 0;
-                            $grandSlot = null;
-                            foreach ($wheelPool as $item) {
-                                $used = $stockUsed[$item['slot']] ?? 0;
-                                if ($item['daily_cap'] >= 0 && $used >= $item['daily_cap']) {
-                                    continue;
-                                }
-                                $available[] = $item;
-                                $weightSum += (int)$item['weight'];
-                                if ($item['grand']) {
-                                    $grandSlot = $item;
-                                }
-                            }
-                            if (empty($available) || $weightSum <= 0) {
-                                $available = [$wheelPool[0]];
-                                $weightSum = (int)$wheelPool[0]['weight'];
-                            }
-
-                            $pityTriggered = 0;
-                            $chosen = $available[0];
-                            $roll = 0;
-                            if ($pityBefore >= 49 && $grandSlot !== null) {
-                                $chosen = $grandSlot;
-                                $pityTriggered = 1;
-                                $roll = $weightSum;
+                            $stDeduct->execute([$aid]);
+                            if ($stDeduct->rowCount() !== 1) {
+                                $pdo->rollBack();
+                                $msgErr = 'Bạn đã hết lượt quay! Hãy điểm danh hoặc làm nhiệm vụ để nhận thêm.';
                             } else {
-                                $roll = random_int(1, $weightSum);
-                                $acc = 0;
-                                foreach ($available as $cand) {
-                                    $acc += (int)$cand['weight'];
-                                    if ($roll <= $acc) {
-                                        $chosen = $cand;
-                                        break;
+                                $stPity = $pdo->prepare(
+                                    'SELECT `pity_counter_after` FROM `wheel_spin_log` ' .
+                                    'WHERE `account_id` = ? AND `pool_code` = \'MAIN\' ORDER BY `id` DESC LIMIT 1 FOR UPDATE'
+                                );
+                                $stPity->execute([$aid]);
+                                $pityBefore = (int)($stPity->fetchColumn() ?: 0);
+
+                                // Check daily stock caps per slot (serialized by GET_LOCK('nro_wheel_main_cap', 5))
+                                $stStock = $pdo->query(
+                                    'SELECT `slot_order`, COUNT(*) AS cnt FROM `wheel_spin_log` ' .
+                                    'WHERE `pool_code` = \'MAIN\' AND DATE(`created_at`) = CURDATE() GROUP BY `slot_order`'
+                                );
+                                $stockUsed = [];
+                                foreach (($stStock ? $stStock->fetchAll(PDO::FETCH_ASSOC) : []) as $sr) {
+                                    $stockUsed[(int)$sr['slot_order']] = (int)$sr['cnt'];
+                                }
+
+                                $available = [];
+                                $weightSum = 0;
+                                $grandSlot = null;
+                                foreach ($wheelPool as $item) {
+                                    $used = $stockUsed[$item['slot']] ?? 0;
+                                    if ($item['daily_cap'] >= 0 && $used >= $item['daily_cap']) {
+                                        continue;
+                                    }
+                                    $available[] = $item;
+                                    $weightSum += (int)$item['weight'];
+                                    if ($item['grand']) {
+                                        $grandSlot = $item;
                                     }
                                 }
+                                if (empty($available) || $weightSum <= 0) {
+                                    $available = [$wheelPool[0]];
+                                    $weightSum = (int)$wheelPool[0]['weight'];
+                                }
+
+                                $pityTriggered = 0;
+                                $chosen = $available[0];
+                                $roll = 0;
+                                if ($pityBefore >= 49 && $grandSlot !== null) {
+                                    $chosen = $grandSlot;
+                                    $pityTriggered = 1;
+                                    $roll = $weightSum;
+                                } else {
+                                    $roll = random_int(1, $weightSum);
+                                    $acc = 0;
+                                    foreach ($available as $cand) {
+                                        $acc += (int)$cand['weight'];
+                                        if ($roll <= $acc) {
+                                            $chosen = $cand;
+                                            break;
+                                        }
+                                    }
+                                }
+
+                                $pityAfter = $chosen['grand'] ? 0 : ($pityBefore + 1);
+                                $idemKey = 'WHL:' . $aid . ':' . bin2hex(random_bytes(8));
+
+                                $stLog = $pdo->prepare(
+                                    'INSERT INTO `wheel_spin_log` ' .
+                                    '(`account_id`, `pool_code`, `slot_order`, `reward_label`, `pity_counter_after`, ' .
+                                    '`pity_triggered`, `rng_roll`, `weight_sum`, `ip_hash`, `idempotency_key`) ' .
+                                    'VALUES (?, \'MAIN\', ?, ?, ?, ?, ?, ?, ?, ?)'
+                                );
+                                $stLog->execute([
+                                    $aid, (int)$chosen['slot'], (string)$chosen['label'], $pityAfter,
+                                    $pityTriggered, $roll, $weightSum, $ipHash, $idemKey,
+                                ]);
+                                $logId = (int)$pdo->lastInsertId();
+
+                                $stInbox = $pdo->prepare(
+                                    'INSERT INTO `player_reward_inbox` ' .
+                                    '(`account_id`, `player_id`, `source`, `ref_key`, `title`, `item_id`, `qty`, `options_json`, ' .
+                                    '`reward_gold`, `reward_gem`, `reward_ruby`, `reward_spin`, `status`) ' .
+                                    'VALUES (?, ?, \'WHEEL\', ?, ?, ?, ?, ?, ?, ?, 0, 0, \'PENDING\')'
+                                );
+                                $stInbox->execute([
+                                    $aid, $pid, 'WHL:' . $logId, 'Vòng quay: ' . (string)$chosen['label'],
+                                    (int)$chosen['item_id'], (int)$chosen['qty'], $chosen['opts'],
+                                    (int)$chosen['gold'], (int)$chosen['gem'],
+                                ]);
+
+                                $pdo->commit();
+                                $currentUser['luotquay'] = max(0, (int)($currentUser['luotquay'] ?? 1) - 1);
+                                $lastSpinResult = $chosen;
+                                $msgOk = 'Chúc mừng bạn trúng: ' . (string)$chosen['label'] . ($pityTriggered ? ' (Bảo hiểm lượt 50!)' : '') . ' — Đã chuyển vào Hộp Quà!';
                             }
-
-                            $pityAfter = $chosen['grand'] ? 0 : ($pityBefore + 1);
-                            $idemKey = 'WHL:' . $aid . ':' . bin2hex(random_bytes(8));
-
-                            $stLog = $pdo->prepare(
-                                'INSERT INTO `wheel_spin_log` ' .
-                                '(`account_id`, `pool_code`, `slot_order`, `reward_label`, `pity_counter_after`, ' .
-                                '`pity_triggered`, `rng_roll`, `weight_sum`, `ip_hash`, `idempotency_key`) ' .
-                                'VALUES (?, \'MAIN\', ?, ?, ?, ?, ?, ?, ?, ?)'
-                            );
-                            $stLog->execute([
-                                $aid, (int)$chosen['slot'], (string)$chosen['label'], $pityAfter,
-                                $pityTriggered, $roll, $weightSum, $ipHash, $idemKey,
-                            ]);
-                            $logId = (int)$pdo->lastInsertId();
-
-                            $stInbox = $pdo->prepare(
-                                'INSERT INTO `player_reward_inbox` ' .
-                                '(`account_id`, `player_id`, `source`, `ref_key`, `title`, `item_id`, `qty`, `options_json`, ' .
-                                '`reward_gold`, `reward_gem`, `reward_ruby`, `reward_spin`, `status`) ' .
-                                'VALUES (?, ?, \'WHEEL\', ?, ?, ?, ?, ?, ?, ?, 0, 0, \'PENDING\')'
-                            );
-                            $stInbox->execute([
-                                $aid, $pid, 'WHL:' . $logId, 'Vòng quay: ' . (string)$chosen['label'],
-                                (int)$chosen['item_id'], (int)$chosen['qty'], $chosen['opts'],
-                                (int)$chosen['gold'], (int)$chosen['gem'],
-                            ]);
-
-                            $pdo->commit();
-                            $currentUser['luotquay'] = max(0, (int)($currentUser['luotquay'] ?? 1) - 1);
-                            $lastSpinResult = $chosen;
-                            $msgOk = 'Chúc mừng bạn trúng: ' . (string)$chosen['label'] . ($pityTriggered ? ' (Bảo hiểm lượt 50!)' : '') . ' — Đã chuyển vào Hộp Quà!';
                         }
                     } catch (Throwable $e) {
                         if ($pdo->inTransaction()) {
@@ -473,6 +480,13 @@ if ($anyFeatureOn && $pdo instanceof PDO && (($_SERVER['REQUEST_METHOD'] ?? 'GET
                         }
                         error_log('[NROWEB WHEEL SPIN ERROR] ' . $e->getMessage());
                         $msgErr = 'Vòng quay hiện chưa sẵn sàng. Vui lòng thử lại sau.';
+                    } finally {
+                        if ($wheelLockAcquired) {
+                            try {
+                                $pdo->query("SELECT RELEASE_LOCK('nro_wheel_main_cap')");
+                            } catch (Throwable $releaseEx) {
+                            }
+                        }
                     }
                 }
             }

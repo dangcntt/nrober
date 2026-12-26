@@ -124,10 +124,22 @@ $ENV_PROFILES = [
         'SERVER_PUBLIC_IP' => '163.227.231.243',
         'SERVER_GAME_PORT' => 14445,
         'JAVA_BRIDGE_URL' => 'http://127.0.0.1:18080',
-        'JAVA_BRIDGE_SECRET' => 'NROBEAR_LIVE_BRIDGE_2026_K9X7Q2M4',
+        'JAVA_BRIDGE_SECRET' => '',
         'GAME_ICON_DIR' => $__detectProdIconDir(),
     ],
 ];
+
+$__missingProdSecrets = [];
+if (APP_ENV === 'prod') {
+    $__envDbPass = getenv('DB_PASS');
+    if (!defined('DB_PASS') && ($__envDbPass === false || $__envDbPass === '')) {
+        $__missingProdSecrets[] = 'DB_PASS';
+    }
+    $__envBridgeSecret = getenv('JAVA_BRIDGE_SECRET');
+    if (!defined('JAVA_BRIDGE_SECRET') && ($__envBridgeSecret === false || trim((string)$__envBridgeSecret) === '')) {
+        $__missingProdSecrets[] = 'JAVA_BRIDGE_SECRET';
+    }
+}
 
 $__activeProfile = $ENV_PROFILES[APP_ENV] ?? $ENV_PROFILES['local'];
 foreach ($__activeProfile as $__key => $__defaultVal) {
@@ -149,7 +161,15 @@ foreach ($__activeProfile as $__key => $__defaultVal) {
         define($__key, $__defaultVal);
     }
 }
-unset($__rawHost, $__hostNoPort, $__isHttps, $__prodHosts, $__envRaw, $__prodScheme, $__detectProdIconDir, $ENV_PROFILES, $__activeProfile, $__key, $__defaultVal, $__envVal);
+if (APP_ENV === 'prod') {
+    if (defined('JAVA_BRIDGE_SECRET') && trim((string)JAVA_BRIDGE_SECRET) === '' && !in_array('JAVA_BRIDGE_SECRET', $__missingProdSecrets, true)) {
+        $__missingProdSecrets[] = 'JAVA_BRIDGE_SECRET';
+    }
+    if (!empty($__missingProdSecrets)) {
+        error_log('[NROWEB CONFIG WARNING] Prod profile missing secret(s) via config.secret.php/env: ' . implode(', ', $__missingProdSecrets) . ' (bridge calls disabled if JAVA_BRIDGE_SECRET is empty).');
+    }
+}
+unset($__rawHost, $__hostNoPort, $__isHttps, $__prodHosts, $__envRaw, $__prodScheme, $__detectProdIconDir, $ENV_PROFILES, $__activeProfile, $__key, $__defaultVal, $__envVal, $__missingProdSecrets, $__envDbPass, $__envBridgeSecret);
 
 if (!defined('DB_CHARSET')) {
     define('DB_CHARSET', 'utf8mb4');

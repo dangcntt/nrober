@@ -794,27 +794,34 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
                 ], $brStatus);
             }
 
-            $stmt = $pdo->prepare('SELECT members FROM clan WHERE id = ? LIMIT 1');
-            $stmt->execute([$clanId]);
-            $clanRow = $stmt->fetch();
-            if (!$clanRow) {
-                admin_json_response(['ok' => false, 'message' => "Không tìm thấy Bang hội #{$clanId}."], 404);
-            }
-
-            $members = admin_ops_parse_clan_members($clanRow['members'] ?? '');
             $pdo->beginTransaction();
             try {
+                $stmt = $pdo->prepare('SELECT members FROM clan WHERE id = ? LIMIT 1 FOR UPDATE');
+                $stmt->execute([$clanId]);
+                $clanRow = $stmt->fetch();
+                if (!$clanRow) {
+                    $pdo->rollBack();
+                    admin_json_response(['ok' => false, 'message' => "Không tìm thấy Bang hội #{$clanId}."], 404);
+                }
+
+                $members = admin_ops_parse_clan_members($clanRow['members'] ?? '');
                 if ($isKick) {
                     $kept = [];
                     $wasLeader = false;
+                    $foundMember = false;
                     foreach ($members as $m) {
                         if ((int)$m['id'] === $memberId) {
+                            $foundMember = true;
                             if ((int)$m['role'] === 0) {
                                 $wasLeader = true;
                             }
                             continue;
                         }
                         $kept[] = $m;
+                    }
+                    if (!$foundMember) {
+                        $pdo->rollBack();
+                        admin_json_response(['ok' => false, 'message' => "Không tìm thấy thành viên #{$memberId} trong Bang #{$clanId}."], 404);
                     }
                     $leaderObj = null;
                     if ($wasLeader && !empty($kept)) {
@@ -830,8 +837,8 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
                     $upClan = $pdo->prepare('UPDATE clan SET members = ?, thongTinLeader = ? WHERE id = ? LIMIT 1');
                     $upClan->execute([admin_ops_encode_clan_members($kept), admin_ops_format_leader_str($leaderObj), $clanId]);
 
-                    $upPl = $pdo->prepare('UPDATE player SET clan_id = -1 WHERE id = ?');
-                    $upPl->execute([$memberId]);
+                    $upPl = $pdo->prepare('UPDATE player SET clan_id = -1 WHERE id = ? AND clan_id = ?');
+                    $upPl->execute([$memberId, $clanId]);
 
                     $pdo->commit();
                     $msg = "Đã đuổi thành viên #{$memberId} khỏi Bang #{$clanId}.";
@@ -1122,9 +1129,19 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
                 }
                 if (!empty($health['online'])) {
                     $br = admin_bridge_call('consign_action', ['cmd' => 'delete_item', 'id' => $id], 'POST', $currentUser);
-                    if (admin_bridge_is_ok($br)) {
-                        $bridgeSynced = true;
+                    if (!admin_bridge_is_ok($br)) {
+                        $brStatus = (int)($br['status'] ?? 502);
+                        if ($brStatus < 400 || $brStatus > 599) {
+                            $brStatus = 502;
+                        }
+                        $brMsg = (string)($br['data']['message'] ?? 'Live Bridge từ chối gỡ vật phẩm ký gửi (đã hủy xóa trực tiếp DB để tránh lệch RAM/DB).');
+                        admin_json_response([
+                            'ok' => false,
+                            'bridge_synced' => false,
+                            'message' => $brMsg,
+                        ], $brStatus);
                     }
+                    $bridgeSynced = true;
                 }
                 $del = $pdo->prepare('DELETE FROM shop_ky_gui WHERE id = ?');
                 $del->execute([$id]);
@@ -1143,9 +1160,19 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
             // cleanup_sold / clear_sold
             if (!empty($health['online'])) {
                 $br = admin_bridge_call('consign_action', ['cmd' => 'clear_sold'], 'POST', $currentUser);
-                if (admin_bridge_is_ok($br)) {
-                    $bridgeSynced = true;
+                if (!admin_bridge_is_ok($br)) {
+                    $brStatus = (int)($br['status'] ?? 502);
+                    if ($brStatus < 400 || $brStatus > 599) {
+                        $brStatus = 502;
+                    }
+                    $brMsg = (string)($br['data']['message'] ?? 'Live Bridge từ chối dọn đơn ký gửi đã bán (đã hủy xóa trực tiếp DB để tránh lệch RAM/DB).');
+                    admin_json_response([
+                        'ok' => false,
+                        'bridge_synced' => false,
+                        'message' => $brMsg,
+                    ], $brStatus);
                 }
+                $bridgeSynced = true;
             }
             $del = $pdo->prepare('DELETE FROM shop_ky_gui WHERE isBuy = 1');
             $del->execute();
@@ -1588,17 +1615,20 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
             }
 
             if ($cmd === 'reject') {
-                $stmt = $pdo->prepare('SELECT status FROM napthe WHERE id = ? LIMIT 1');
-                $stmt->execute([$id]);
-                $st = $stmt->fetchColumn();
-                if ($st === false) {
-                    admin_json_response(['ok' => false, 'message' => "Không tìm thấy đơn thẻ #{$id}."], 404);
-                }
-                if ((int)$st === 1) {
-                    admin_json_response(['ok' => false, 'message' => "Đơn thẻ #{$id} đã duyệt thành công, không thể từ chối."], 422);
-                }
-                $up = $pdo->prepare('UPDATE napthe SET status = 2 WHERE id = ?');
+                $up = $pdo->prepare('UPDATE napthe SET status = 2 WHERE id = ? AND status = 0');
                 $up->execute([$id]);
+                if ($up->rowCount() !== 1) {
+                    $stmt = $pdo->prepare('SELECT status FROM napthe WHERE id = ? LIMIT 1');
+                    $stmt->execute([$id]);
+                    $st = $stmt->fetchColumn();
+                    if ($st === false) {
+                        admin_json_response(['ok' => false, 'message' => "Không tìm thấy đơn thẻ #{$id}."], 404);
+                    }
+                    if ((int)$st === 1) {
+                        admin_json_response(['ok' => false, 'message' => "Đơn thẻ #{$id} đã duyệt thành công, không thể từ chối."], 422);
+                    }
+                    admin_json_response(['ok' => false, 'message' => "Đơn thẻ #{$id} đã được từ chối trước đó."], 422);
+                }
                 $msg = "Đã từ chối đơn thẻ #{$id}.";
                 admin_audit_log($actor, 'operations', $msg);
                 admin_json_response(['ok' => true, 'id' => $id, 'message' => $msg]);
@@ -1978,9 +2008,9 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
         case 'account_quick_balance': {
             admin_ops_require_post($method);
             $id = (int)($in['id'] ?? 0);
-            $addVnd = (int)($in['add_vnd'] ?? 0);
-            $addTongnap = (int)($in['add_tongnap'] ?? 0);
-            $addThoiVang = (int)($in['add_thoi_vang'] ?? 0);
+            $addVnd = max(-2147483647, min(2147483647, (int)($in['add_vnd'] ?? 0)));
+            $addTongnap = max(-2147483647, min(2147483647, (int)($in['add_tongnap'] ?? 0)));
+            $addThoiVang = max(-2147483647, min(2147483647, (int)($in['add_thoi_vang'] ?? 0)));
             $customMsg = trim((string)($in['message'] ?? ($in['note'] ?? '')));
 
             if ($id <= 0) {
@@ -2157,7 +2187,7 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
                     if (is_array($d['top_ips'] ?? null)) $game['top_ips'] = $d['top_ips'];
                     if (is_array($d['recent_events'] ?? null)) $game['recent_events'] = $d['recent_events'];
                 } else {
-                    $game['bridge_notice'] = (string)($br['message'] ?? 'Java Bridge chưa có endpoint ddos_status (cần rebuild jar bằng JDK 17).');
+                    $game['bridge_notice'] = (string)($br['data']['message'] ?? 'Java Bridge chưa có endpoint ddos_status (cần rebuild jar bằng JDK 17).');
                 }
             }
 
@@ -2204,22 +2234,26 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
         case 'ddos_config': {
             admin_ops_require_post($method);
 
-            // 1. Update Web L7 rules
-            $rules = web_ddos_load_rules();
-            if (array_key_exists('web_enabled', $in)) {
-                $rules['enabled'] = !empty($in['web_enabled']);
+            // 1. Update Web L7 rules atomically (prevents racing with auto-bans)
+            $clientIp = get_client_ip();
+            $savedWeb = web_ddos_update_rules(static function (array &$rules) use ($in, $clientIp): void {
+                if (array_key_exists('web_enabled', $in)) {
+                    $rules['enabled'] = !empty($in['web_enabled']);
+                }
+                if (isset($in['web_get_limit_10s'])) {
+                    $rules['get_limit_10s'] = max(5, min(2000, (int)$in['web_get_limit_10s']));
+                }
+                if (isset($in['web_post_limit_60s'])) {
+                    $rules['post_limit_60s'] = max(3, min(500, (int)$in['web_post_limit_60s']));
+                }
+                if (isset($in['web_ban_seconds'])) {
+                    $rules['ban_seconds'] = max(10, min(86400, (int)$in['web_ban_seconds']));
+                }
+                web_ddos_append_event($rules, 'WEB_CONFIG', $clientIp, 'Cap nhat cau hinh Web L7 Shield');
+            });
+            if (!$savedWeb) {
+                admin_json_response(['ok' => false, 'message' => 'Không thể lưu cấu hình Web L7 Shield (kiểm tra quyền ghi file rule).'], 500);
             }
-            if (isset($in['web_get_limit_10s'])) {
-                $rules['get_limit_10s'] = max(5, min(2000, (int)$in['web_get_limit_10s']));
-            }
-            if (isset($in['web_post_limit_60s'])) {
-                $rules['post_limit_60s'] = max(3, min(500, (int)$in['web_post_limit_60s']));
-            }
-            if (isset($in['web_ban_seconds'])) {
-                $rules['ban_seconds'] = max(10, min(86400, (int)$in['web_ban_seconds']));
-            }
-            web_ddos_append_event($rules, 'WEB_CONFIG', get_client_ip(), 'Cap nhat cau hinh Web L7 Shield');
-            web_ddos_save_rules($rules);
 
             // 2. Update Game Shield via Live Bridge if online
             $gamePayload = [
@@ -2243,7 +2277,7 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
                 if (admin_bridge_is_ok($br)) {
                     $gameMsg = 'Đã áp dụng nóng lên Game Server.';
                 } else {
-                    $gameMsg = 'Game Bridge báo: ' . (string)($br['message'] ?? 'Không hỗ trợ.');
+                    $gameMsg = 'Game Bridge báo: ' . (string)($br['data']['message'] ?? 'Không hỗ trợ.');
                 }
             }
 
@@ -2287,7 +2321,7 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
                     if (admin_bridge_is_ok($br)) {
                         $parts[] = 'Game Server';
                     } else {
-                        $parts[] = 'Game (' . (string)($br['message'] ?? 'lỗi') . ')';
+                        $parts[] = 'Game (' . (string)($br['data']['message'] ?? 'lỗi') . ')';
                     }
                 } else {
                     $parts[] = 'Game (Bridge offline)';

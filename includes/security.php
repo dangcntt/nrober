@@ -231,11 +231,52 @@ function web_ddos_normalize_ip(string $raw): string
     return $ip;
 }
 
+function security_gc_json_dir(string $dir, int $maxAgeSeconds, int $intervalSeconds = 300, int $maxDeletes = 200): void
+{
+    if (is_link($dir) || !is_dir($dir)) {
+        return;
+    }
+    $stamp = $dir . DIRECTORY_SEPARATOR . '.gc_stamp';
+    if (is_link($stamp)) {
+        return;
+    }
+    $now = time();
+    if (is_file($stamp) && ($now - (int)@filemtime($stamp)) < $intervalSeconds) {
+        return;
+    }
+    @touch($stamp);
+    $dh = @opendir($dir);
+    if (!$dh) {
+        return;
+    }
+    $cutoff = $now - $maxAgeSeconds;
+    $deleted = 0;
+    while ($deleted < $maxDeletes && ($entry = readdir($dh)) !== false) {
+        if ($entry === '.' || $entry === '..' || substr($entry, -5) !== '.json') {
+            continue;
+        }
+        $path = $dir . DIRECTORY_SEPARATOR . $entry;
+        if (is_link($path) || !is_file($path)) {
+            continue;
+        }
+        $mtime = @filemtime($path);
+        if ($mtime !== false && $mtime < $cutoff) {
+            if (@unlink($path)) {
+                $deleted++;
+            }
+        }
+    }
+    @closedir($dh);
+}
+
 function web_ddos_dir(): string
 {
     $dir = dirname(__DIR__) . '/admin/logs/ratelimit';
     if (!is_dir($dir)) {
         @mkdir($dir, 0700, true);
+    }
+    if (!is_link($dir) && is_dir($dir)) {
+        security_gc_json_dir($dir, 300, 300, 200);
     }
     return $dir;
 }
@@ -398,19 +439,23 @@ function web_ddos_ban_ip(string $rawIp, int $minutes = 10, string $reason = 'Man
     if ($ip === '') {
         return false;
     }
-    $rules = web_ddos_load_rules();
-    if (in_array($ip, $rules['whitelist'], true)) {
-        return false;
-    }
-    $now = time();
-    $expires = $minutes <= 0 ? 0 : ($now + ($minutes * 60));
-    $rules['bans'][$ip] = [
-        'expires' => $expires,
-        'reason' => trim($reason) !== '' ? trim($reason) : 'Manual ban (Web)',
-        'banned_at' => $now,
-    ];
-    web_ddos_append_event($rules, $minutes <= 0 ? 'WEB_BAN_PERM' : 'WEB_BAN_TEMP', $ip, $rules['bans'][$ip]['reason']);
-    return web_ddos_save_rules($rules);
+    $applied = false;
+    $ok = web_ddos_update_rules(static function (array &$rules) use ($ip, $minutes, $reason, &$applied): void {
+        if (in_array($ip, $rules['whitelist'], true)) {
+            return;
+        }
+        $now = time();
+        $expires = $minutes <= 0 ? 0 : ($now + ($minutes * 60));
+        $finalReason = trim($reason) !== '' ? trim($reason) : 'Manual ban (Web)';
+        $rules['bans'][$ip] = [
+            'expires' => $expires,
+            'reason' => $finalReason,
+            'banned_at' => $now,
+        ];
+        web_ddos_append_event($rules, $minutes <= 0 ? 'WEB_BAN_PERM' : 'WEB_BAN_TEMP', $ip, $finalReason);
+        $applied = true;
+    });
+    return $ok && $applied;
 }
 
 function web_ddos_unban_ip(string $rawIp): bool
@@ -419,15 +464,16 @@ function web_ddos_unban_ip(string $rawIp): bool
     if ($ip === '') {
         return false;
     }
-    $rules = web_ddos_load_rules();
-    $existed = isset($rules['bans'][$ip]);
-    if ($existed) {
-        unset($rules['bans'][$ip]);
-        web_ddos_append_event($rules, 'WEB_UNBAN', $ip, 'Da go ban Web L7');
-        web_ddos_save_rules($rules);
-    }
+    $existed = false;
+    web_ddos_update_rules(static function (array &$rules) use ($ip, &$existed): void {
+        if (isset($rules['bans'][$ip])) {
+            $existed = true;
+            unset($rules['bans'][$ip]);
+            web_ddos_append_event($rules, 'WEB_UNBAN', $ip, 'Da go ban Web L7');
+        }
+    });
     $rlFile = web_ddos_dir() . '/' . hash('sha256', 'wrl|' . $ip) . '.json';
-    if (is_file($rlFile)) {
+    if (!is_link($rlFile) && is_file($rlFile)) {
         @unlink($rlFile);
     }
     return $existed;
@@ -439,16 +485,16 @@ function web_ddos_whitelist_add(string $rawIp): bool
     if ($ip === '') {
         return false;
     }
-    $rules = web_ddos_load_rules();
-    if (!in_array($ip, $rules['whitelist'], true)) {
-        $rules['whitelist'][] = $ip;
-        sort($rules['whitelist']);
-    }
-    if (isset($rules['bans'][$ip])) {
-        unset($rules['bans'][$ip]);
-    }
-    web_ddos_append_event($rules, 'WEB_WL_ADD', $ip, 'Them Whitelist Web L7');
-    return web_ddos_save_rules($rules);
+    return web_ddos_update_rules(static function (array &$rules) use ($ip): void {
+        if (!in_array($ip, $rules['whitelist'], true)) {
+            $rules['whitelist'][] = $ip;
+            sort($rules['whitelist']);
+        }
+        if (isset($rules['bans'][$ip])) {
+            unset($rules['bans'][$ip]);
+        }
+        web_ddos_append_event($rules, 'WEB_WL_ADD', $ip, 'Them Whitelist Web L7');
+    });
 }
 
 function web_ddos_whitelist_remove(string $rawIp): bool
@@ -457,30 +503,33 @@ function web_ddos_whitelist_remove(string $rawIp): bool
     if ($ip === '' || $ip === '127.0.0.1' || $ip === '::1') {
         return false;
     }
-    $rules = web_ddos_load_rules();
-    $idx = array_search($ip, $rules['whitelist'], true);
-    if ($idx === false) {
-        return false;
-    }
-    array_splice($rules['whitelist'], (int)$idx, 1);
-    web_ddos_append_event($rules, 'WEB_WL_DEL', $ip, 'Xoa Whitelist Web L7');
-    return web_ddos_save_rules($rules);
+    $removed = false;
+    $ok = web_ddos_update_rules(static function (array &$rules) use ($ip, &$removed): void {
+        $idx = array_search($ip, $rules['whitelist'], true);
+        if ($idx === false) {
+            return;
+        }
+        array_splice($rules['whitelist'], (int)$idx, 1);
+        web_ddos_append_event($rules, 'WEB_WL_DEL', $ip, 'Xoa Whitelist Web L7');
+        $removed = true;
+    });
+    return $ok && $removed;
 }
 
 function web_ddos_clear_bans(): int
 {
-    $rules = web_ddos_load_rules();
     $count = 0;
-    foreach ($rules['bans'] as $ip => $entry) {
-        if ((int)($entry['expires'] ?? 0) > 0) {
-            unset($rules['bans'][$ip]);
-            $count++;
+    web_ddos_update_rules(static function (array &$rules) use (&$count): void {
+        foreach ($rules['bans'] as $ip => $entry) {
+            if ((int)($entry['expires'] ?? 0) > 0) {
+                unset($rules['bans'][$ip]);
+                $count++;
+            }
         }
-    }
-    if ($count > 0) {
-        web_ddos_append_event($rules, 'WEB_CLEAR_BANS', '-', 'Xoa ' . $count . ' ban tam Web L7');
-        web_ddos_save_rules($rules);
-    }
+        if ($count > 0) {
+            web_ddos_append_event($rules, 'WEB_CLEAR_BANS', '-', 'Xoa ' . $count . ' ban tam Web L7');
+        }
+    });
     return $count;
 }
 
@@ -644,9 +693,18 @@ function web_ddos_guard(?string $overrideIp = null, bool $returnResultInsteadOfE
 
 function rate_limit_dir(): string
 {
-    $dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'nrobear_rl';
+    $secret = defined('JAVA_BRIDGE_SECRET') ? (string)JAVA_BRIDGE_SECRET : '';
+    $tag = substr(hash('sha256', dirname(__DIR__) . '|' . $secret), 0, 12);
+    $dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'nrobear_rl_' . $tag;
+    if (is_link($dir)) {
+        $dir = dirname(__DIR__) . '/admin/logs/ratelimit_auth';
+    }
     if (!is_dir($dir)) {
         @mkdir($dir, 0700, true);
+    }
+    if (!is_link($dir) && is_dir($dir)) {
+        $maxAge = defined('RATE_LIMIT_WINDOW') ? max(300, (int)RATE_LIMIT_WINDOW * 2) : 600;
+        security_gc_json_dir($dir, $maxAge, 300, 200);
     }
     return $dir;
 }
@@ -771,10 +829,21 @@ function safe_redirect_target(?string $target, string $fallback = 'index.php'): 
         'tai-khoan.php',
         'bang-xep-hang.php',
         'gioi-thieu.php',
+        'dien-dan.php',
+        'bai-viet.php',
+        'ho-chieu.php',
+        'retention.php',
+        'admin/index.php',
         'noel/index.php',
         'noel/dua-top.php',
     ];
     if (in_array($target, $allowed, true)) {
+        return $target;
+    }
+    if (preg_match('/^bai-viet\.php\?id=\d{1,10}(?:#comments)?$/D', $target) === 1) {
+        return $target;
+    }
+    if (preg_match('/^retention\.php\?tab=(?:checkin|quests|wheel|referral)$/D', $target) === 1) {
         return $target;
     }
     return $fallback;

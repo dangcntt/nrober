@@ -10,6 +10,10 @@ if ($currentUser) {
 $error = '';
 $usernameVal = '';
 $emailVal = '';
+$refVal = trim((string)($_POST['ref'] ?? $_GET['ref'] ?? ''));
+if ($refVal !== '' && !preg_match('/^[a-zA-Z0-9_]{3,20}$/D', $refVal)) {
+    $refVal = '';
+}
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $usernameVal = trim((string)($_POST['user'] ?? ''));
@@ -26,7 +30,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     } elseif (!$pdo) {
         $error = 'Không thể kết nối cơ sở dữ liệu ' . DB_NAME . '. Vui lòng kiểm tra MySQL.';
     } else {
-        $res = register_account($pdo, $usernameVal, $password, $repassword, $emailVal);
+        $res = register_account($pdo, $usernameVal, $password, $repassword, $emailVal, $refVal);
         if ($res['ok']) {
             header('Location: tai-khoan.php?welcome=1');
             exit;
@@ -85,6 +89,9 @@ require __DIR__ . '/includes/portal_header.php';
 
               <form action="dang-ky.php" method="post" class="form-stack" autocomplete="off">
                 <?= csrf_field() ?>
+                <?php if ($refVal !== ''): ?>
+                  <input type="hidden" name="ref" value="<?= e($refVal) ?>">
+                <?php endif; ?>
 
                 <div class="form-group">
                   <label for="reg-user">Tên tài khoản (3–20 ký tự: a-z, 0-9, _)</label>
