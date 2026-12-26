@@ -363,6 +363,11 @@ public class InventoryService {
             return sItem;
         }
 
+        if (item.isItemTemplateToPet() && !player.isPet) {
+            Service.gI().sendThongBao(player, "Chỉ sử dụng được cho đệ tử");
+            return sItem;
+        }
+
         // Kiểm tra các vật phẩm có ID đặc biệt
         if (item.getId() == 691 || item.getId() == 692 || item.getId() == 693) {
             List<Item> itemsBody = player.inventory.itemsBody;

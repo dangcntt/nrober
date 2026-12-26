@@ -1234,9 +1234,9 @@ public class NPoint {
                 this.tlSDCM += thdCritBonus;
             }
         }
-        if (this.player.setClothes.gohan == 5) {
-            this.tlGold += 30;
-        }
+//        if (this.player.setClothes.gohan == 5) {
+//            this.tlGold += 50; // Handled in Mob.Ntaivang to avoid double-counting.
+//        }
         // Xử lý thức ăn 2
         if (this.player.itemTime != null && this.player.itemTime.isEatMeal2 && this.player.itemTime.iconMeal2 == 8061) {
             this.tlDameCrit.add(5);

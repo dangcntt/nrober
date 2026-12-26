@@ -681,6 +681,23 @@ public class Mob {
         return itemReward;
     }
 
+    private int Ntaivang(Player player, int vang) {
+        if (player == null) {
+            return vang;
+        }
+        int phanTram = (player.nPoint != null) ? Math.max(0, player.nPoint.tlGold) : 0;
+        if (player.playerIntrinsic != null
+                && player.playerIntrinsic.intrinsic != null
+                && player.playerIntrinsic.intrinsic.id == 23) {
+            phanTram += player.playerIntrinsic.intrinsic.param1;
+        }
+        if (player.setClothes != null && player.setClothes.gohan == 5) {
+            phanTram += 50;
+        }
+        phanTram = Math.max(0, phanTram);
+        return (int) Math.min(2_000_000_000L, (long) vang + (long) vang * phanTram / 100L);
+    }
+
     public List<ItemMap> getItemMobReward(Player player, int x, int yEnd) {
         List<ItemMap> list = new ArrayList<>();
         if (player == null || player.isBoss || player.zone == null || player.zone.map == null) {
@@ -738,8 +755,7 @@ public class Mob {
         if (MapService.gI().isMap3Planets(mapid)) {
             if (Util.isTrue(1, 20)) {
                 int vang = Util.nextInt(500, 3000);
-                int bonusGoldPct = (player.nPoint != null) ? Math.max(0, player.nPoint.tlGold) : 0;
-                vang = (int) Math.min(2_000_000_000L, (long) vang * (100L + bonusGoldPct) / 100L);
+                vang = Ntaivang(rewardOwner, vang);
                 if (vang < 1000) {
                     list.add(new ItemMap(zone, 76, vang, x, yEnd, player.id));
                 } else if (vang < 2000) {
@@ -752,8 +768,7 @@ public class Mob {
         if (MapService.gI().isMapNappa(mapid)) {
             if (Util.isTrue(1, 100)) {
                 int vang = Util.nextInt(2000, 6000);
-                int bonusGoldPct = (player.nPoint != null) ? Math.max(0, player.nPoint.tlGold) : 0;
-                vang = (int) Math.min(2_000_000_000L, (long) vang * (100L + bonusGoldPct) / 100L);
+                vang = Ntaivang(rewardOwner, vang);
                 if (vang < 3000) {
                     list.add(new ItemMap(zone, 188, vang, x, yEnd, player.id));
                 } else if (vang < 5000) {
@@ -863,6 +878,7 @@ public class Mob {
         if (MapService.gI().isMapCold(mapid)) {
             if (Util.isTrue(30, 100)) {
                 int vang = Util.nextInt(150000, 250000);
+                vang = Ntaivang(rewardOwner, vang);
                 if (vang < 10000) {
                     list.add(new ItemMap(zone, 189, vang, x, yEnd, player.id)); // Rơi vàng cấp 189
                 } else if (vang < 14000) {
@@ -875,6 +891,7 @@ public class Mob {
         if (MapService.gI().isMapTuongLai(mapid)) {
             if (Util.isTrue(15, 100)) {
                 int vang = Util.nextInt(80000, 150000);
+                vang = Ntaivang(rewardOwner, vang);
                 if (vang < 6000) {
                     list.add(new ItemMap(zone, 188, vang, x, yEnd, player.id));
                 } else if (vang < 10000) {
@@ -887,6 +904,7 @@ public class Mob {
         if (MapService.gI().isMapPhoBan(mapid)) {
             if (Util.isTrue(1, 100)) {
                 int vang = Util.nextInt(80000, 200000);
+                vang = Ntaivang(rewardOwner, vang);
                 if (player.itemTime.isUseCoBonLa) {
                     vang = (int) (vang * 1.15);
                 }

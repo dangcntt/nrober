@@ -313,7 +313,9 @@ public class Input {
                             Service.gI().sendThongBao(player, "Trừ số dư thất bại, vui lòng thử lại!");
                             break;
                         }
-                        int soLuongVe = (quantity / 10000) * 10;
+                        long gemBonusLong = ((long) quantity / 10000L) * 150L;
+                        int gemBonus = (int) Math.min(gemBonusLong, (long) Integer.MAX_VALUE);
+                        int soLuongVe = (quantity / 10000) * 3;
                         boolean success = false;
                         if (player.inventory != null) {
                             synchronized (player.inventory) {
@@ -321,7 +323,7 @@ public class Input {
                                     List<Item> bagSnap = InventoryService.gI().copyItemsBag(player);
                                     Item item718 = ItemService.gI().createNewItem((short) 718, soLuongVe);
                                     if (InventoryService.gI().addItemBag(player, item718)) {
-                                        player.inventory.gem = (int) Math.min((long) player.inventory.gem + quantity, (long) Integer.MAX_VALUE);
+                                        player.inventory.gem = (int) Math.min((long) player.inventory.gem + gemBonus, (long) Integer.MAX_VALUE);
                                         success = true;
                                     } else {
                                         player.inventory.itemsBag = bagSnap;
@@ -345,13 +347,13 @@ public class Input {
                         BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.DAI_GIA_MOI_NHU, quantity);
                         BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.EM_XINH_EM_DEP, quantity);
 
-                        int eventPointBonus = (quantity / 10000) * 50;
+                        int eventPointBonus = gemBonus;
                         if (player.event != null) {
                             player.event.addEventPoint(eventPointBonus);
                         }
 
                         Service.gI().sendThongBao(player, "Bạn nhận thêm " + eventPointBonus + " điểm sự kiện!");
-                        Service.gI().sendThongBao(player, "Đã nạp thành công. Bạn nhận được " + quantity + " ngọc và " + soLuongVe + " vé tặng ngọc.");
+                        Service.gI().sendThongBao(player, "Đã nạp thành công. Bạn nhận được " + gemBonus + " ngọc và " + soLuongVe + " vé tặng ngọc.");
                     }
                 }
 
@@ -1213,7 +1215,7 @@ public class Input {
         if (pl.getSession() == null) {
             return;
         }
-        createForm(pl, TRADE_GEM, "Tỉ lệ quy đổi: 10.000 vnđ = 10000 ngọc \n Số dư hiện tại: " + pl.getSession().vnd, new SubInput("Số lượng", NUMERIC));
+        createForm(pl, TRADE_GEM, "Tỉ lệ quy đổi: 10.000 vnđ = 150 ngọc \n Số dư hiện tại: " + pl.getSession().vnd, new SubInput("Số lượng", NUMERIC));
     }
 
     public void createFormChangeName(Player pl, Player plChanged) {
