@@ -32,7 +32,7 @@ public class BoMong extends Npc {
             if (canOpenNpc(player)) {
                 if (this.mapId == 47 || this.mapId == 84) {
                     this.createOtherMenu(player, ConstNpc.BASE_MENU,
-                            "Ngươi muốn có thêm ngọc thì chịu khó làm vài nhiệm vụ sẽ được ngọc thưởng", 
+                            "Ngươi muốn có thêm vàng và vật phẩm thì chịu khó làm nhiệm vụ hàng ngày, hoặc nhận ngọc từ nhiệm vụ thành tích", 
                             "Nhiệm vụ\nhàng ngày", 
                             "Nhiệm vụ\nthành tích", 
                             "Nạp Ngọc", 
@@ -63,7 +63,7 @@ public class BoMong extends Npc {
                                 this.createOtherMenu(player, ConstNpc.MENU_OPTION_LEVEL_SIDE_TASK,
                                         "Tôi có vài nhiệm vụ theo cấp bậc, "
                                         + "sức cậu có thể làm được cái nào?",
-                                        "Dễ", "Bình thường", "Khó", "Từ chối");
+                                        "Dễ", "Bình thường", "Khó", "Rất khó", "Địa ngục", "Từ chối");
                             }
                         }
                         case 1 -> {
@@ -96,7 +96,7 @@ public class BoMong extends Npc {
                     }
                 } else if (player.idMark.getIndexMenu() == ConstNpc.MENU_OPTION_LEVEL_SIDE_TASK) {
                     switch (select) {
-                        case 0, 1, 2 ->
+                        case 0, 1, 2, 3, 4 ->
                             TaskService.gI().changeSideTask(player, (byte) select);
                     }
                 } else if (player.idMark.getIndexMenu() == ConstNpc.MENU_OPTION_PAY_SIDE_TASK) {

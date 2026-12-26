@@ -206,12 +206,14 @@ public class ChuyenHoaTrangBi_Vang {
 
     private static boolean isDoJean(Item item) {
         return item != null && item.isNotNullItem()
-                && (item.template.id == 237 || item.template.id == 249 || item.template.id == 261 || item.template.id == 273);
+                && (item.template.id == 237 || item.template.id == 249 || item.template.id == 261
+                || item.template.id == 273 || item.template.id == 281);
     }
 
     private static boolean isDoZelot(Item item) {
         return item != null && item.isNotNullItem()
-                && (item.template.id == 233 || item.template.id == 245 || item.template.id == 257 || item.template.id == 269);
+                && (item.template.id == 233 || item.template.id == 245 || item.template.id == 257
+                || item.template.id == 269 || item.template.id == 281);
     }
 
     private static boolean isItemInBag(Player player, Item target) {
@@ -240,9 +242,8 @@ public class ChuyenHoaTrangBi_Vang {
     }
 
     private static boolean isIgnoredOption(int id) {
-        return (id == 236 || id == 228
-                || (id >= 127 && id <= 135) || (id >= 136 && id <= 144)
-                || (id >= 233 && id <= 248) || (id >= 251 && id <= 254)
-                || (id >= 210 && id <= 218) || (id >= 224 && id <= 227));
+        // Keep opt 228 (and separator 218) plus SKH options (127-144, 233-234, 237-248, 251-254)
+        return (id == 235 || id == 236
+                || (id >= 210 && id <= 217) || (id >= 224 && id <= 227));
     }
 }

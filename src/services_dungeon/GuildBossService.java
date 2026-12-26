@@ -372,50 +372,52 @@ public class GuildBossService {
     private final ConcurrentHashMap<Integer, Integer> activeClanBossStages = new ConcurrentHashMap<>();
 
     private void ensureGuildBossSpawned(Player player, int clanId, StageConfig cfg) {
-        try {
-            boss.SprintEventBoss existing = activeClanBosses.get(clanId);
-            Integer existingStage = activeClanBossStages.get(clanId);
-            if (existing != null && !existing.isDespawned() && !existing.isDie()) {
-                if (existingStage != null && existingStage == cfg.stage && existing.id == cfg.bossId) {
-                    if (player.zone != existing.zone && existing.zone != null) {
-                        map.service.ChangeMapService.gI().changeMapYardrat(player, existing.zone, 200, 336);
+        synchronized (activeClanBosses) {
+            try {
+                boss.SprintEventBoss existing = activeClanBosses.get(clanId);
+                Integer existingStage = activeClanBossStages.get(clanId);
+                if (existing != null && !existing.isDespawned() && !existing.isDie()) {
+                    if (existingStage != null && existingStage == cfg.stage && existing.id == cfg.bossId) {
+                        if (player != null && player.zone != existing.zone && existing.zone != null) {
+                            map.service.ChangeMapService.gI().changeMapYardrat(player, existing.zone, 200, 336);
+                        }
+                        return;
                     }
+                    existing.despawnCleanly();
+                    activeClanBosses.remove(clanId, existing);
+                    activeClanBossStages.remove(clanId);
+                }
+                map.Zone targetZone = player != null ? player.zone : null;
+                map.Map clanMap = map.service.MapService.gI().getMapById(153);
+                if (clanMap != null && clanMap.zones != null && !clanMap.zones.isEmpty()) {
+                    int zIdx = Math.floorMod(clanId, clanMap.zones.size());
+                    targetZone = clanMap.zones.get(zIdx);
+                    if (player != null && player.zone != targetZone) {
+                        int sy = targetZone.map.yPhysicInTop(220, 280);
+                        map.service.ChangeMapService.gI().changeMapYardrat(player, targetZone, 220, sy > 0 ? sy : 336);
+                    }
+                }
+                if (targetZone == null) {
                     return;
                 }
-                existing.despawnCleanly();
-                activeClanBosses.remove(clanId, existing);
-                activeClanBossStages.remove(clanId);
+                boss.SprintEventBoss entity = new boss.SprintEventBoss(
+                        boss.SprintEventBoss.Mode.GUILD_BOSS,
+                        cfg.bossId,
+                        cfg.name,
+                        targetZone,
+                        Math.max(1_000_000, cfg.barHp),
+                        80_000 + cfg.stage * 20_000,
+                        cfg.defMitPct,
+                        cfg.dodgePct,
+                        cfg.shieldHitsPerBar,
+                        cfg.rawCap > 0 ? cfg.rawCap : 2_147_483_647L,
+                        -1
+                );
+                activeClanBosses.put(clanId, entity);
+                activeClanBossStages.put(clanId, cfg.stage);
+            } catch (Exception e) {
+                Logger.error("GuildBossService.ensureGuildBossSpawned error: " + e.getMessage() + "\n");
             }
-            map.Zone targetZone = player.zone;
-            map.Map clanMap = map.service.MapService.gI().getMapById(153);
-            if (clanMap != null && clanMap.zones != null && !clanMap.zones.isEmpty()) {
-                int zIdx = Math.floorMod(clanId, clanMap.zones.size());
-                targetZone = clanMap.zones.get(zIdx);
-                if (player.zone != targetZone) {
-                    int sy = targetZone.map.yPhysicInTop(220, 280);
-                    map.service.ChangeMapService.gI().changeMapYardrat(player, targetZone, 220, sy > 0 ? sy : 336);
-                }
-            }
-            if (targetZone == null) {
-                return;
-            }
-            boss.SprintEventBoss entity = new boss.SprintEventBoss(
-                    boss.SprintEventBoss.Mode.GUILD_BOSS,
-                    cfg.bossId,
-                    cfg.name,
-                    targetZone,
-                    Math.max(1_000_000, cfg.barHp),
-                    80_000 + cfg.stage * 20_000,
-                    cfg.defMitPct,
-                    cfg.dodgePct,
-                    cfg.shieldHitsPerBar,
-                    cfg.rawCap > 0 ? cfg.rawCap : 2_147_483_647L,
-                    -1
-            );
-            activeClanBosses.put(clanId, entity);
-            activeClanBossStages.put(clanId, cfg.stage);
-        } catch (Exception e) {
-            Logger.error("GuildBossService.ensureGuildBossSpawned error: " + e.getMessage() + "\n");
         }
     }
 
@@ -584,7 +586,20 @@ public class GuildBossService {
         if (stageCleared) {
             flushRunPending(run);
             if (allCleared) {
+                activeClanBosses.remove(run.clanId);
+                activeClanBossStages.remove(run.clanId);
                 finishRunInternal(run, "Chúc mừng! Bang bạn đã chinh phục toàn bộ 7 giai đoạn Boss tuần!");
+            } else {
+                StageConfig nextCfg = getStageConfig(outStage);
+                ensureGuildBossSpawned(player, run.clanId, nextCfg);
+                int remainSec = (int) Math.max(1L, (run.endMs - System.currentTimeMillis()) / 1000L);
+                try {
+                    ItemTimeService.gI().sendTextTime(player, TEXT_TIME_GUILD_BOSS_ID,
+                            "Boss Bang T" + nextCfg.stage + ": " + nextCfg.name, remainSec);
+                } catch (Exception ignored) {
+                }
+                notifyPlayer(player, "Giai đoạn mới: " + nextCfg.name
+                        + " (Stage " + nextCfg.stage + "/" + MAX_STAGE + ")!");
             }
         }
         return new HitResult(applied, dodged, shieldBroken, stageCleared, allCleared,

@@ -100,7 +100,10 @@ public class NangChiSoBongTai3 {
     public static void nangChiSoBongTai(Player player) {
         try {
             int currentHon = InventoryService.gI().getParam(player, ITEM_PARAM_INDEX, HON_BONG_TAI_ID);
-            Item daXanhLam = InventoryService.gI().findItemBag(player, DA_XANH_LAM_ID);
+            Item daXanhLam = player.combineNew.itemsCombine.stream()
+                    .filter(it -> it != null && it.isNotNullItem() && it.template != null && it.template.id == DA_XANH_LAM_ID)
+                    .findFirst()
+                    .orElse(null);
             Item bongTai = player.combineNew.itemsCombine.stream()
                     .filter(it -> it != null && it.isNotNullItem() && it.template != null && it.template.id == BONG_TAI_C3_ID)
                     .findFirst()
@@ -126,10 +129,14 @@ public class NangChiSoBongTai3 {
                 byte opt2 = randomOpt();
                 byte p1 = (byte) Util.nextInt(PARAM_MIN, PARAM_MAX);
                 byte p2 = (byte) Util.nextInt(PARAM_MIN, PARAM_MAX);
+                boolean isBound = bongTai.getOptionById(30) != null;
                 bongTai.itemOptions.clear();
                 bongTai.itemOptions.add(new Item.ItemOption(opt1, p1));
                 bongTai.itemOptions.add(new Item.ItemOption(opt2, p2));
                 bongTai.itemOptions.add(new Item.ItemOption((short) 72, 3));
+                if (isBound) {
+                    bongTai.itemOptions.add(new Item.ItemOption((short) 30, 0));
+                }
 
                 CombineService.gI().sendEffectSuccessCombine(player);
             } else {

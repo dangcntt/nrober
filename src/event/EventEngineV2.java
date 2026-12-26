@@ -53,7 +53,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *   <li>Tương thích Gson 2.8.2 ({@code new JsonParser().parse(...)} — tránh API Gson 2.8.6+).</li>
  *   <li>Tự động ẩn/hiện bài viết forum tuân thủ nghiêm quy ước codebase:
  *       {@code posts.trangthai = 0} (HIỂN THỊ), {@code 1} (ẨN / DRAFT),
- *       bảo vệ tuyệt đối các ID {@code #123–#128}.</li>
+ *       bảo vệ tuyệt đối các ID {@code #123–#140}.</li>
  * </ul>
  */
 public final class EventEngineV2 {
@@ -74,7 +74,7 @@ public final class EventEngineV2 {
     public static final int MAX_BOX_GOLD_BAR_QTY = 5;
     public static final int MAX_TOP_GOLD_BAR_QTY = 25;
     public static final int PROTECTED_POST_MIN_ID = 123;
-    public static final int PROTECTED_POST_MAX_ID = 134;
+    public static final int PROTECTED_POST_MAX_ID = 140;
 
     private static final long SCHEDULER_POLL_SEC = 30L;
     private static final ZoneId SERVER_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
@@ -1288,7 +1288,7 @@ public final class EventEngineV2 {
     /**
      * Đồng bộ ẩn/hiện bài viết forum theo sự kiện.
      * Quy ước verified từ {@code events_live.php}: {@code trangthai = 0} (HIỂN THỊ), {@code 1} (ẨN/DRAFT).
-     * Chặn cứng không bao giờ đụng {@code posts #123–#128}.
+     * Chặn cứng không bao giờ đụng {@code posts #123–#140}.
      */
     public static boolean syncAutoPostVisibility(Integer forumPostId, boolean visible, boolean pinned) {
         if (!EventManager.FEATURE_EVENT_AUTO_POSTS || forumPostId == null || forumPostId <= 0) {

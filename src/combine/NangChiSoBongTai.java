@@ -91,7 +91,9 @@ public class NangChiSoBongTai {
     public static void nangChiSoBongTai(Player player) {
         try {
             int currentHonSoLuong = InventoryService.gI().getParam(player, ITEM_PARAM_INDEX, HON_BONG_TAI_ID);
-            Item daXanhLam = InventoryService.gI().findItemBag(player, DA_XANH_LAM_ID);
+            Item daXanhLam = player.combineNew.itemsCombine.stream()
+                    .filter(item -> item != null && item.isNotNullItem() && item.template.id == DA_XANH_LAM_ID)
+                    .findFirst().orElse(null);
             Item bongTai = player.combineNew.itemsCombine.stream()
                     .filter(item -> item != null && item.isNotNullItem() && item.template.id == BONG_TAI_ID)
                     .findFirst().orElse(null);
@@ -110,11 +112,15 @@ public class NangChiSoBongTai {
             if (Util.isTrue(RATIO_NANG_CAP, 100)) {
                 byte optionId = UPGRADE_OPTIONS[Util.nextInt(0, UPGRADE_OPTIONS.length - 1)];
                 byte param = (byte) Util.nextInt(PARAM_MIN, PARAM_MAX);
+                boolean isBound = bongTai.getOptionById(30) != null;
                 
-                // Xóa các option cũ trên bông tai và thêm option mới
+                // Xóa các option cũ trên bông tai và thêm option mới (giữ opt 30 khóa giao dịch)
                 bongTai.itemOptions.clear();
                 bongTai.itemOptions.add(new Item.ItemOption(optionId, param));
                 bongTai.itemOptions.add(new Item.ItemOption(72, 2)); // Option cấp 2
+                if (isBound) {
+                    bongTai.itemOptions.add(new Item.ItemOption(30, 0));
+                }
                 
                 CombineService.gI().sendEffectSuccessCombine(player);
             } else {

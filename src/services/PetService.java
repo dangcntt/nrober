@@ -28,11 +28,13 @@ public class PetService {
         new Thread(() -> {
             try {
                 createNewPet(player, false, false, false, false, false, (byte) gender);
-                if (limitPower != null && limitPower.length == 1) {
+                if (limitPower != null && limitPower.length == 1 && player.pet != null) {
                     player.pet.nPoint.limitPower = limitPower[0];
                 }
                 Thread.sleep(1000);
-                Service.gI().chatJustForMe(player, player.pet, "Xin hãy thu nhận tao làm đệ tử");
+                if (player.pet != null) {
+                    Service.gI().chatJustForMe(player, player.pet, "Xin hãy thu nhận tao làm đệ tử");
+                }
             } catch (Exception e) {
             }
         }).start();
@@ -42,11 +44,13 @@ public class PetService {
         new Thread(() -> {
             try {
                 createNewPet(player, false, false, false, false, false);
-                if (limitPower != null && limitPower.length == 1) {
+                if (limitPower != null && limitPower.length == 1 && player.pet != null) {
                     player.pet.nPoint.limitPower = limitPower[0];
                 }
                 Thread.sleep(1000);
-                Service.gI().chatJustForMe(player, player.pet, "Xin hãy thu nhận tao làm đệ tử");
+                if (player.pet != null) {
+                    Service.gI().chatJustForMe(player, player.pet, "Xin hãy thu nhận tao làm đệ tử");
+                }
             } catch (Exception e) {
             }
         }).start();
@@ -56,11 +60,13 @@ public class PetService {
         new Thread(() -> {
             try {
                 createNewPet(player, true, false, false, false, false, (byte) gender);
-                if (limitPower != null && limitPower.length == 1) {
+                if (limitPower != null && limitPower.length == 1 && player.pet != null) {
                     player.pet.nPoint.limitPower = limitPower[0];
                 }
                 Thread.sleep(1000);
-                Service.gI().chatJustForMe(player, player.pet, "Oa oa oa...");
+                if (player.pet != null) {
+                    Service.gI().chatJustForMe(player, player.pet, "Oa oa oa...");
+                }
             } catch (Exception e) {
             }
         }).start();
@@ -70,11 +76,13 @@ public class PetService {
         new Thread(() -> {
             try {
                 createNewPet(player, true, false, false, false, false);
-                if (limitPower != null && limitPower.length == 1) {
+                if (limitPower != null && limitPower.length == 1 && player.pet != null) {
                     player.pet.nPoint.limitPower = limitPower[0];
                 }
                 Thread.sleep(1000);
-                Service.gI().chatJustForMe(player, player.pet, "Oa oa oa...");
+                if (player.pet != null) {
+                    Service.gI().chatJustForMe(player, player.pet, "Oa oa oa...");
+                }
             } catch (Exception e) {
             }
         }).start();
@@ -378,7 +386,9 @@ public class PetService {
             new Thread(() -> {
                 try {
                     Thread.sleep(1000);
-                    Service.gI().chatJustForMe(player, player.pet, "Cảm ơn sư phụ đã đặt cho con tên " + name);
+                    if (player.pet != null) {
+                        Service.gI().chatJustForMe(player, player.pet, "Cảm ơn sư phụ đã đặt cho con tên " + name);
+                    }
                 } catch (Exception e) {
                 }
             }).start();

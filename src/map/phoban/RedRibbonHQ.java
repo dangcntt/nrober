@@ -328,8 +328,10 @@ public class RedRibbonHQ implements Runnable {
                 if (mob.isDie()) {
                     continue;
                 }
-                mob.point.dame = (int) (totalHp / mob.tempId < 2_147_483_647 ? totalHp / mob.tempId : 2_147_483_647);
-                mob.point.maxHp = (int) (totalDame/3 * mob.tempId < 2_147_483_647 ? totalDame * mob.tempId : 2_147_483_647);
+                long rawMobDame = mob.tempId > 0 ? totalHp / mob.tempId : totalHp;
+                long rawMobMaxHp = totalDame * mob.tempId;
+                mob.point.dame = (int) Math.max(1L, Math.min(rawMobDame, 2_147_483_647L));
+                mob.point.maxHp = (int) Math.max(1L, Math.min(rawMobMaxHp, 2_147_483_647L));
                 mob.point.hp = mob.point.maxHp;
                 mob.setTiemNang();
             }

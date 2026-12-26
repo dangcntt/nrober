@@ -48,10 +48,10 @@ public class SummonDragon {
             + "Các ngọc 4 sao đến 7 sao không thể gọi rồng thần được\n"
             + "Để gọi rồng 1 sao cần ngọc từ 1 sao đến 7 sao\n"
             + "Để gọi rồng 2 sao cần ngọc từ 2 sao đến 7 sao\n"
-            + "Để gọi rồng 3 sao cần ngọc từ 3 sao đến 7sao\n"
-            + "Điều ước rồng 3 sao: Capsule 3 sao, hoặc 2 triệu sức mạnh, hoặc 200k vàng\n"
-            + "Điều ước rồng 2 sao: Capsule 2 sao, hoặc 20 triệu sức mạnh, hoặc 2 triệu vàng\n"
-            + "Điều ước rồng 1 sao: Capsule 1 sao, hoặc 200 triệu sức mạnh, hoặc 20 triệu vàng, hoặc đẹp trai, hoặc....\n"
+            + "Để gọi rồng 3 sao cần ngọc từ 3 sao đến 7 sao\n"
+            + "Điều ước rồng 3 sao: +200 ngọc, +2 triệu sức mạnh và tiềm năng, hoặc +20 triệu vàng\n"
+            + "Điều ước rồng 2 sao: +2K ngọc, +20 triệu sức mạnh và tiềm năng, hoặc +200 triệu vàng\n"
+            + "Điều ước rồng 1 sao: +2 tỷ vàng, +10K ngọc, +200 triệu sức mạnh và tiềm năng, nâng cấp găng/quần (của bạn hoặc đệ tử), +2% chí mạng gốc, thay chiêu 2-3 đệ tử, hoặc cải trang đẹp trai\n"
             + "Ngọc rồng sẽ mất ngay khi gọi rồng dù bạn có ước hay không\n"
             + "Quá 5 phút nếu không ước rồng thần sẽ bay mất";
     public static final String SHENRON_SAY

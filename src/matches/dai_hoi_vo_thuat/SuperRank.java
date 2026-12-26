@@ -214,28 +214,29 @@ public final class SuperRank implements Runnable {
         winner.superRank.win++;
         loser.superRank.lose++;
 
-        if (!playerWon) {
-            if (loser.superRank.ticket > 0) {
-                loser.superRank.ticket--;
-            } else {
-                synchronized (loser.inventory) {
-                    if (loser.inventory.getGem() >= 3) {
-                        loser.inventory.subGem(3);
-                        Service.gI().sendMoney(loser);
-                    }
-                }
-            }
-        } else if (winner.superRank.ticket == 0) {
-            synchronized (winner.inventory) {
-                if (winner.inventory.getGem() >= 2) {
-                    winner.inventory.subGem(2);
-                    Service.gI().sendMoney(winner);
+        Player challenger = playerWon ? winner : loser;
+        if (challenger.superRank.ticket > 0) {
+            challenger.superRank.ticket--;
+        } else {
+            synchronized (challenger.inventory) {
+                if (challenger.inventory.getGem() >= 3) {
+                    challenger.inventory.subGem(3);
+                    Service.gI().sendMoney(challenger);
                 }
             }
         }
 
-        winner.superRank.rank = rankWin;
-        loser.superRank.rank = rankLose;
+        int challengerLiveRank = challenger.superRank.rank;
+        int rivalLiveRank = playerWon ? loser.superRank.rank : winner.superRank.rank;
+        if (playerWon && rivalLiveRank < challengerLiveRank) {
+            winner.superRank.rank = rivalLiveRank;
+            loser.superRank.rank = challengerLiveRank;
+            rankWin = rivalLiveRank;
+            rankLose = challengerLiveRank;
+        } else {
+            rankWin = playerWon ? winner.superRank.rank : loser.superRank.rank;
+            rankLose = playerWon ? loser.superRank.rank : winner.superRank.rank;
+        }
 
         winner.superRank.history("Hạ " + loser.name + "[" + rankLose + "]", System.currentTimeMillis());
         loser.superRank.history("Thua " + winner.name + "[" + rankWin + "]", System.currentTimeMillis());

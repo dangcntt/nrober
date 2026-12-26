@@ -1,5 +1,6 @@
 package database;
 
+import consts.ConstTask;
 import data.LocalManager;
 import item.Item;
 import item.ItemTime;
@@ -121,7 +122,7 @@ public class PlayerDAO {
             dataArray.clear();
 
             for (int i = 0; i < 30; i++) {
-                if (i == 0) { //thỏi vàng
+                if (i == 0) { //đậu thần cấp 5
                     opt.add(2); //id option
                     opt.add(8); //param option
                     item.add(63); //id item
@@ -296,7 +297,7 @@ public class PlayerDAO {
             dataArray.add(0); //thời gian nhận
             dataArray.add(0); //số lượng đã làm
             dataArray.add(0); //số lượng cần làm
-            dataArray.add(20); //số nhiệm vụ còn lại có thể nhận
+            dataArray.add(ConstTask.MAX_SIDE_TASK); //số nhiệm vụ còn lại có thể nhận
             dataArray.add(0); //mức độ nhiệm vụ
             String dataSideTask = dataArray.toJSONString();
             dataArray.clear();

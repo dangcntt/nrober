@@ -95,13 +95,21 @@ public class NangCapBongTai4 {
             Service.gI().sendThongBao(player, "Bạn không đủ nguyên liệu hoặc vàng/ngọc để nâng cấp BT4!");
             return;
         }
+        if (InventoryService.gI().findItemBag(player, ITEM_ID_BONG_TAI_C4) != null) {
+            Service.gI().sendThongBao(player, "Ngươi đã có Bông tai Porata cấp 4 trong hành trang rồi, không thể nâng cấp nữa.");
+            return;
+        }
         if (InventoryService.gI().getCountEmptyBag(player) < 1) {
             Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
             return;
         }
         if (Util.isTrue(RATIO_BONG_TAI, 100)) {
+            boolean isBound = bongTai.getOptionById(30) != null;
             Item bt4 = ItemService.gI().createNewItem((short) ITEM_ID_BONG_TAI_C4, 1);
             bt4.itemOptions.add(new ItemOption(ITEM_OPTION_ID_CAP, ITEM_OPTION_VALUE_CAP_4));
+            if (isBound) {
+                bt4.itemOptions.add(new ItemOption(30, 0));
+            }
             if (!InventoryService.gI().addItemBag(player, bt4)) {
                 Service.gI().sendThongBao(player, "Hành trang đã đầy!");
                 return;

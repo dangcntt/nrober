@@ -62,13 +62,14 @@ public class OngGohan extends Npc {
                         Input.gI().createFormGiftCode(player);
                         break;
                         case 1:
-                        if (TaskService.gI().getIdTask(player) >= ConstTask.TASK_18_0 && TaskService.gI().getIdTask(player) < ConstTask.TASK_20_0) {
-                            player.playerTask.taskMain.id = 19;
+                        int curTask = TaskService.gI().getIdTask(player);
+                        if (curTask >= ConstTask.TASK_18_0 && curTask < ConstTask.TASK_19_0) {
+                            player.playerTask.taskMain = TaskService.gI().getTaskMainById(player, 19);
                             player.playerTask.taskMain.index = 0;
-                            TaskService.gI().sendNextTaskMain(player);
-                            Service.gI().sendThongBao(player, "Bạn đã được hỗ trợ nhiệm vụ thành công");
+                            TaskService.gI().sendTaskMain(player);
+                            Service.gI().sendThongBao(player, "Đã hỗ trợ chuyển sang nhiệm vụ 19 (Tìm diệt đệ tử Fide)!");
                         } else {
-                            Service.gI().sendThongBao(player, "Chỉ hỗ trợ nhiệm vụ DHVT, Trung úy trắng");
+                            Service.gI().sendThongBao(player, "Chỉ hỗ trợ chuyển nhiệm vụ 18 (lính tay sai Fide) sang nhiệm vụ 19 (Tìm diệt đệ tử Fide).");
                         }
                         break;
                         case 2:
@@ -82,7 +83,7 @@ public class OngGohan extends Npc {
                                 return;
                             }
 
-                            boolean doneTask = TaskService.gI().getIdTask(player) >= ConstTask.TASK_23_3;
+                            boolean doneTask = TaskService.gI().getIdTask(player) >= ConstTask.TASK_21_3;
                             boolean enoughCash = session.vnd >= 10000;
 
                             if (doneTask || enoughCash) {

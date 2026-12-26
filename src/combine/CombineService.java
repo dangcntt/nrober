@@ -113,6 +113,9 @@ public class CombineService {
             }
         }
         switch (player.combineNew.typeCombine) {
+            case LAM_PHEP_NHAP_DA:
+                LamPhepNhapDa.showInfoCombine(player);
+                break;
             case EP_SAO_TRANG_BI:
                 EpSaoTrangBi.showInfoCombine(player);
                 break;
@@ -254,6 +257,9 @@ public class CombineService {
             }
             player.combineNew.lastTimeCombine = System.currentTimeMillis();
             switch (player.combineNew.typeCombine) {
+                case LAM_PHEP_NHAP_DA:
+                    LamPhepNhapDa.lamphepnhapda(player);
+                    break;
                 case EP_SAO_TRANG_BI:
                     EpSaoTrangBi.epSaoTrangBi(player);
                     break;
@@ -818,20 +824,20 @@ public class CombineService {
                 return "vào hành trang\nChọn trang bị\n(Áo, quần, găng, giày hoặc rađa)\nChọn loại đá để phân rã\n"
                         + "Sau đó chọn 'Phân Rã'";
             case CHE_TAO_TRANG_BI_THIEN_SU:
-                return "vào hành trang\nChọn 1 công thức và công thức Vip\nkèm 1 đá nâng, 1 đá may mắn\n và 999 mảnh thiên sứ\n "
+                return "vào hành trang\nChọn 1 công thức Vip\nkèm 1 đá nâng, 1 đá may mắn\n và 999 mảnh thiên sứ\n "
                         + "Ta sẽ cho ra đồ thiên sứ từ 0-15% chỉ số\n"
                         + "Sau đó chọn 'Nâng Cấp'";
             case NANG_CAP_BONG_TAI:
                 return "Vào hành trang\nChọn bông tai Porata\nChọn mảnh bông tai để nâng cấp, Số lượng 9999 cái"
                         + "\nSau đó chọn 'Nâng cấp'";
             case NANG_CHI_SO_BONG_TAI:
-                return "Vào hành trang\nChọn bông tai Porata\nChọn mảnh hồn porata số lượng 99"
+                return "Vào hành trang\nChọn bông tai Porata\nChọn mảnh hồn porata số lượng 200"
                         + "\ncái và đá xanh lam để nâng cấp.\nSau đó chọn 'Nâng cấp chỉ số'";
             case NANG_CAP_BONG_TAI3:
-                return "Vào hành trang\nChọn bông tai Porata cấp 2\nChọn mảnh bông tai để nâng cấp, Số lượng 19999 cái"
+                return "Vào hành trang\nChọn bông tai Porata cấp 2\nChọn mảnh bông tai để nâng cấp, Số lượng 20000 cái"
                         + "\nSau đó chọn 'Nâng cấp'";
             case NANG_CHI_SO_BONG_TAI3:
-                return "Vào hành trang\nChọn bông tai Porata Cấp 3\nChọn mảnh hồn porata số lượng 199"
+                return "Vào hành trang\nChọn bông tai Porata Cấp 3\nChọn mảnh hồn porata số lượng 99"
                         + "\ncái và đá xanh lam để nâng cấp.\nSau đó chọn 'Nâng cấp chỉ số'";
             case NANG_CAP_BONG_TAI4:
                 return "Chọn 1 Bông tai Porata cấp 3\nvà Mảnh vỡ BT4 (30.000 mảnh)";

@@ -77,8 +77,8 @@ public class ClanWarService {
         "Lãnh Địa Xayda"
     };
 
-    /** Boss Hộ Vệ Lãnh Địa (không xung đột -960..-986). */
-    public static final int BOSS_ID_WAR_GUARDIAN = -987;
+    /** Boss Hộ Vệ Lãnh Địa (dải -995..-997, không xung đột WorldBoss -988..-992 hay GuildBoss -980..-986). */
+    public static final int BOSS_ID_WAR_GUARDIAN = -995;
 
     // Lịch thi đấu: Thứ 3 / Thứ 5 / Chủ Nhật 21:15 – 22:00 (né BlackBallWar 20:00–21:00)
     public static final LocalTime WAR_START_TIME = LocalTime.of(21, 15);
@@ -357,7 +357,7 @@ public class ClanWarService {
             }
             boss.SprintEventBoss g = new boss.SprintEventBoss(
                     boss.SprintEventBoss.Mode.CLAN_WAR_GUARDIAN,
-                    -987 - territoryId,
+                    BOSS_ID_WAR_GUARDIAN - territoryId,
                     "Hộ Vệ Lãnh Địa " + (territoryId + 1),
                     m.zones.get(0),
                     500_000_000,
@@ -483,7 +483,7 @@ public class ClanWarService {
     }
 
     // =========================================================================
-    // Ghi điểm Boss Hộ Vệ (-987): 60 top sát thương + 40 last-hit
+    // Ghi điểm Boss Hộ Vệ (-995..-997): 60 top sát thương + 40 last-hit
     // =========================================================================
     public void recordGuardianDefeated(int territoryId, int topDamageClanId, int lastHitClanId) {
         if (!isEnabled() || !isValidTerritory(territoryId)) {

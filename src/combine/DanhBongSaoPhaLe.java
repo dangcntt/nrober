@@ -39,14 +39,13 @@ public class DanhBongSaoPhaLe {
                 npcSay += "|2|Tỉ lệ thành công: " + player.combineNew.ratioCombine + "%\n";
                 npcSay += "|2|Cần 1 đá mài\n";
                 npcSay += "|2|Cần: " + Util.numberToMoney(player.combineNew.goldCombine) + " vàng\n";
-                npcSay += "|7|Thất bại -1 đá đá mài\n";
+                npcSay += "|7|Thất bại -1 đá mài\n";
                 if (player.inventory.gold < player.combineNew.goldCombine) {
                     npcSay += "|7|Còn thiếu " + Util.powerToString(player.combineNew.goldCombine - player.inventory.gold) + " vàng\n";
                     CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU, npcSay, "Đóng");
                 } else {
                     CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.MENU_START_COMBINE, npcSay,
-                            "Nâng cấp\n" + Util.numberToMoney(player.combineNew.goldCombine) + " vàng\n"
-                            + Util.numberToMoney(player.combineNew.gemCombine) + " ngọc\n", "Từ chối");
+                            "Nâng cấp\n" + Util.numberToMoney(player.combineNew.goldCombine) + " vàng\n", "Từ chối");
                 }
             } else {
                 CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,

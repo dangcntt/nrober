@@ -137,9 +137,13 @@ public class NangCapBongTai {
                 player.inventory.gem -= gem;
 
                 if (Util.isTrue(RATIO_BONG_TAI, 100)) {
+                    boolean isBound = bongTai.getOptionById(30) != null;
                     bongTai.template = ItemService.gI().getTemplate(ITEM_ID_BONG_TAI_C2);
                     bongTai.itemOptions.clear();
                     bongTai.itemOptions.add(new ItemOption(ITEM_OPTION_ID_CAP, ITEM_OPTION_VALUE_CAP_2));
+                    if (isBound) {
+                        bongTai.itemOptions.add(new ItemOption(30, 0));
+                    }
                     InventoryService.gI().subParamItemsBag(player, ITEM_ID_MANH_VO_BT, ITEM_PARAM_INDEX, REQUIRED_MANH_VO_FULL);
                     CombineService.gI().sendEffectSuccessCombine(player);
                 } else {

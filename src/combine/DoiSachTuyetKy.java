@@ -39,7 +39,7 @@ public class DoiSachTuyetKy {
         boolean hasAllMaterials = quantityCuonSachCu >= REQUIRED_CUON_SACH_CU && quantityKimBamGiay >= REQUIRED_KIM_BAM_GIAY;
         text.append(hasAllMaterials ? ConstFont.BOLD_BLUE : ConstFont.BOLD_RED)
                 .append("Tỉ lệ thành công: ").append(SUCCESS_RATE_PERCENT).append("%\n");
-        text.append(formatNote("Nếu dùng con dấu tỷ lệ thành công là 100%\nvà X5 tỷ lệ ra thêm dòng cho sách"));
+        text.append(formatNote("Nếu dùng con dấu tỷ lệ thành công là 100%\nvà có " + EXTRA_OPTION_CHANCE + "% cơ hội nhận 1-3 dòng chỉ số cho sách"));
 
         if (!hasAllMaterials) {
             CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU, text.toString(), "Từ chối");

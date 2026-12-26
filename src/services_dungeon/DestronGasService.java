@@ -46,9 +46,11 @@ public class DestronGasService {
             ClanMember cm = clan.getClanMember((int) player.id);
             if (cm != null) {
                 if (player.clanMember.getNumDateFromJoinTimeToToday() < 2) {
+                    Service.gI().sendThongBao(player, "Bạn cần ở trong bang tối thiểu 2 ngày mới có thể tham gia");
                     return;
                 }
                 if (clan.members.size() < DestronGas.N_PLAYER_CLAN) {
+                    Service.gI().sendThongBao(player, "Bang hội phải có ít nhất " + DestronGas.N_PLAYER_CLAN + " thành viên mới có thể tham gia");
                     return;
                 }
                 synchronized (clan) {
@@ -77,6 +79,9 @@ public class DestronGasService {
                                     Service.gI().sendThongBao(player, "Destron Gas đã đầy, hãy quay lại sau 30 phút");
                                     return;
                                 }
+                            } else {
+                                Service.gI().sendThongBao(player, "Chỉ bang chủ mới có thể mở Destron Gas");
+                                return;
                             }
                         } else {
                             Service.gI().sendThongBao(player, "Không thể thực hiện");

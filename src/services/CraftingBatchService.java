@@ -258,6 +258,8 @@ public final class CraftingBatchService {
                     attempts++;
 
                     // Single source of truth real ratio (ZERO getFakeRatio!)
+                    // NOTE: Uses CombineSystem.getRatioPhaLeHoa (50/20/10/5/2/1/1.5% for star 0..6);
+                    // classic PhaLeHoaTrangBi.getRatio uses 50/20/10/5/1/0.7/0.5% (outside this patch scope).
                     float realRatio = CombineSystem.getRatioPhaLeHoa(curStar);
                     if (Util.isTrue(realRatio, 100L)) {
                         curStar++;
@@ -389,6 +391,16 @@ public final class CraftingBatchService {
         }
 
         boolean hadOpt30 = bongTai.getOptionById(OPT_KHONG_GIAO_DICH) != null;
+        int existingStatLines = 0;
+        for (ItemOption op : bongTai.itemOptions) {
+            if (op == null || op.optionTemplate == null) {
+                continue;
+            }
+            int optId = op.optionTemplate.id;
+            if (optId != OPT_BT4_LEVEL && optId != OPT_KHONG_GIAO_DICH) {
+                existingStatLines++;
+            }
+        }
         ItemOption locked = useLockItem ? selectSmartLockOption(bongTai, chosenLockOptionId) : null;
 
         bongTai.itemOptions.clear();
@@ -405,6 +417,10 @@ public final class CraftingBatchService {
         }
 
         int targetCount = Util.isTrue(30L, 100L) ? 3 : 2;
+        if (useLockItem && existingStatLines >= 3) {
+            // Never downgrade 3 lines -> 2 lines when using Khóa Chỉ Số BT4 (#1932)
+            targetCount = 3;
+        }
         if (locked != null) {
             bongTai.itemOptions.add(locked);
             targetCount = Math.max(0, targetCount - 1);

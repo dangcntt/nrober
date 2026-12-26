@@ -67,26 +67,36 @@ public class LamPhepNhapDa {
             return;
         }
 
-        if (item1.quantity < 10 || item2.quantity < 1) {
+        if (InventoryService.gI().getCountEmptyBag(player) < 1) {
+            Service.gI().sendThongBao(player, "Hành trang cần ít nhất 1 ô trống!");
+            return;
+        }
+
+        Item manhDaVun = item1.template.id == 225 ? item1 : item2;
+        Item binhNuocPhep = item1.template.id == 226 ? item1 : item2;
+
+        if (manhDaVun.quantity < 10 || binhNuocPhep.quantity < 1) {
             Service.gI().sendThongBao(player, "Không đủ nguyên liệu để thực hiện!");
             return;
         }
 
-        // Trừ nguyên liệu và vàng
-        player.inventory.gold -= GOLD_TAO_DA;
-        InventoryService.gI().subQuantityItemsBag(player, item1, 10);
-        InventoryService.gI().subQuantityItemsBag(player, item2, 1);
-
         // Xác suất tạo đá mới
         if (Util.isTrue(RATIO_TAO_DA, 100)) {
             int randomId = Util.nextInt(220, 224);
-            Item newItem = new Item();
-            newItem.template = ItemService.gI().getTemplate(randomId);
-            newItem.quantity = 1;
-            InventoryService.gI().addItemBag(player, newItem);
+            Item newItem = ItemService.gI().createNewItem((short) randomId, 1);
+            if (!InventoryService.gI().addItemBag(player, newItem)) {
+                Service.gI().sendThongBao(player, "Hành trang đã đầy!");
+                return;
+            }
+            player.inventory.gold -= GOLD_TAO_DA;
+            InventoryService.gI().subQuantityItemsBag(player, manhDaVun, 10);
+            InventoryService.gI().subQuantityItemsBag(player, binhNuocPhep, 1);
             CombineService.gI().sendEffectSuccessCombine(player);
             Service.gI().sendThongBao(player, "Chúc mừng! Bạn đã chế tạo thành công.");
         } else {
+            player.inventory.gold -= GOLD_TAO_DA;
+            InventoryService.gI().subQuantityItemsBag(player, manhDaVun, 10);
+            InventoryService.gI().subQuantityItemsBag(player, binhNuocPhep, 1);
             CombineService.gI().sendEffectFailCombine(player);
             Service.gI().sendThongBao(player, "Thất bại! Nguyên liệu đã bị mất.");
         }

@@ -384,7 +384,7 @@ public class BaHatMit extends Npc {
                                 CombineService.gI().openTabCombine(player, CombineService.NANG_CAP_VAT_PHAM);
                                 break;
                             case 4:
-                                if (InventoryService.gI().findItemBongTaiCap2(player)) {
+                                if (InventoryService.gI().findItemBongTaiCap2(player) || InventoryService.gI().findItem(player, 921)) {
                                     CombineService.gI().openTabCombine(player, CombineService.NANG_CHI_SO_BONG_TAI);
                                 } else {
                                     CombineService.gI().openTabCombine(player, CombineService.NANG_CAP_BONG_TAI);
@@ -452,19 +452,6 @@ public class BaHatMit extends Npc {
                             case 6:
                                 CombineService.gI().openTabCombine(player, CombineService.PHAN_RA_SACH);
                                 break;
-                            case 7: {                                
-                                boolean hasBt3 = InventoryService.gI().findItem(player, 1819); // Bông tai Porata cấp 3
-                                boolean hasBt2 = InventoryService.gI().findItemBongTaiCap2(player) || InventoryService.gI().findItem(player, 921); // Porata 2
-
-                                if (hasBt3) {
-                                    CombineService.gI().openTabCombine(player, CombineService.NANG_CHI_SO_BONG_TAI3);
-                                } else if (hasBt2) {
-                                    CombineService.gI().openTabCombine(player, CombineService.NANG_CAP_BONG_TAI3);
-                                } else {
-                                    Service.gI().sendThongBao(player, "Cần có Bông tai Porata cấp 2 hoặc 3.");
-                                }
-                                break;
-                            }
                         }
                     } else if (player.idMark.getIndexMenu() == ConstNpc.DONG_THANH_SACH_CU) {
                         if (select == 0) {
@@ -495,8 +482,6 @@ public class BaHatMit extends Npc {
                             case CombineService.NANG_CAP_VAT_PHAM -> {
                                 if (select == 0) {
                                     CombineService.gI().startCombine(player);
-                                } else if (select == 1) {
-                                    NangCapVatPham.nangCapVatPham(player);
                                 }
                             }
                         }

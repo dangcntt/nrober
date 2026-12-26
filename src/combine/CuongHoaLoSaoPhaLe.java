@@ -164,27 +164,35 @@ public class CuongHoaLoSaoPhaLe {
         player.inventory.gold -= COST;
 
         if (star == 8) {
-            if (opt228 == null) {
-                if (!hasOption218) {
-                    item.itemOptions.add(new ItemOption(218, 0));
+            if (success) {
+                if (opt228 == null) {
+                    if (!hasOption218) {
+                        item.itemOptions.add(new ItemOption(218, 0));
+                    }
+                    item.itemOptions.add(new ItemOption(228, 8));
+                } else {
+                    opt228.param = 8;
+                    if (!hasOption218) {
+                        item.itemOptions.add(new ItemOption(218, 0));
+                    }
                 }
-                item.itemOptions.add(new ItemOption(228, 8));
-            } else {
-                opt228.param = 8;
-                if (!hasOption218) {
-                    item.itemOptions.add(new ItemOption(218, 0));
-                }
-            }
-            CombineService.gI().sendEffectSuccessCombine(player);
-            CombineService.gI().baHatMit.npcChat(player, "Chúc mừng con nhé");
-        } else {
-            if (opt228 == null) {
-                if (!hasOption218) {
-                    item.itemOptions.add(new ItemOption(218, 0));
-                }
-                item.itemOptions.add(new ItemOption(228, 8));
                 CombineService.gI().sendEffectSuccessCombine(player);
                 CombineService.gI().baHatMit.npcChat(player, "Chúc mừng con nhé");
+            } else {
+                CombineService.gI().sendEffectFailCombine(player);
+            }
+        } else {
+            if (opt228 == null) {
+                if (success) {
+                    if (!hasOption218) {
+                        item.itemOptions.add(new ItemOption(218, 0));
+                    }
+                    item.itemOptions.add(new ItemOption(228, 8));
+                    CombineService.gI().sendEffectSuccessCombine(player);
+                    CombineService.gI().baHatMit.npcChat(player, "Chúc mừng con nhé");
+                } else {
+                    CombineService.gI().sendEffectFailCombine(player);
+                }
             } else if (success) {
                 opt228.param = 9;
                 CombineService.gI().sendEffectSuccessCombine(player);

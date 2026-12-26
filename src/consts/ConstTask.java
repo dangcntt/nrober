@@ -13,7 +13,7 @@ public class ConstTask {
     public static final int GOLD_NORMAL = 20000;
     public static final int GOLD_HARD = 50000;
     public static final int GOLD_VERY_HARD = 200000;
-    public static final int GOLD_HELL = 25;
+    public static final int GOLD_HELL = 500000;
 
     //const max side task of date
     public static final byte MAX_SIDE_TASK = 10;

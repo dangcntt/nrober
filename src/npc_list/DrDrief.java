@@ -120,6 +120,10 @@ public class DrDrief extends Npc {
                                     }
                                 }
                             }
+                        } else {
+                            if (select == 0) {
+                                ChangeMapService.gI().changeMapBySpaceShip(player, 5, -1, -1);
+                            }
                         }
                     }
                     case 1 -> {

@@ -6,10 +6,30 @@
 
 SET NAMES utf8mb4;
 
--- 1. Update Giap tap luyen cap 6 (#1904) to new custom icon 29321 (x1..x4)
-UPDATE `item_template`
-SET `icon_id` = 29321
-WHERE `id` = 1904;
+-- 1. Upsert Giap tap luyen cap 6 (#1904) with all required fields and icon 29321 (x1..x4)
+INSERT INTO `item_template` (
+  `id`, `TYPE`, `gender`, `NAME`, `description`, `level`,
+  `icon_id`, `part`, `is_up_to_up`, `power_require`,
+  `gold`, `gem`, `head`, `body`, `leg`
+) VALUES (
+  1904, 32, 3, 'Giáp tập luyện cấp 6',
+  'Mặc giảm 60% sức đánh, tháo ra tăng 60% sức đánh', 0,
+  29321, -1, 0, 1500000,
+  0, 0, -1, -1, -1
+)
+ON DUPLICATE KEY UPDATE
+  `TYPE` = 32,
+  `gender` = 3,
+  `NAME` = 'Giáp tập luyện cấp 6',
+  `description` = 'Mặc giảm 60% sức đánh, tháo ra tăng 60% sức đánh',
+  `level` = 0,
+  `icon_id` = 29321,
+  `part` = -1,
+  `is_up_to_up` = 0,
+  `power_require` = 1500000,
+  `head` = -1,
+  `body` = -1,
+  `leg` = -1;
 
 -- 2. Turn ON all 34 FEATURE_* flags + MAX_ACTIVE_MAIN_TASK = 45 in web_event_state
 INSERT INTO `web_event_state` (`id`, `events_json`)

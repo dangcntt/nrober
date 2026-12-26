@@ -29,7 +29,7 @@ public class ConstTournament {
     public static final String TEXT_HUY_DANG_KY = "Bạn đã hủy đăng ký thành công.";
     public static final String TEXT_THANG_VONG_NAY = "Bạn đã thắng vòng này, xin chờ tại đây ít phút để thi đấu vòng tiếp theo.";
     public static final String TEXT_DA_VO_DICH = "Bạn đã vô địch giải trước, vui lòng đợi giải đấu tiếp theo.";
-    public static final String TEXT_VO_DICH = "Chúc mừng bạn đã vô địch giải đấu! Phần thưởng của bạn là 5 viên đá nâng cấp.";
+    public static final String TEXT_VO_DICH = "Chúc mừng bạn đã vô địch giải đấu! Phần thưởng của bạn là 50 ngọc và 5 viên đá nâng cấp.";
     public static final String TEXT_KHOE_VO_DICH = "Chúc mừng %1 đã vô địch giải %2!";
     public static final String TEXT_CHI_CO_THE_THAM_GIA_GIAI_NHI_DONG = "Bạn chỉ có thể tham gia giải Ngoại hạng hoặc giải Nhi Đồng.";
     public static final String TEXT_CHI_CO_THE_THAM_GIA_GIAI_SIEU_CAP_1 = "Bạn chỉ có thể tham gia giải Ngoại hạng hoặc Siêu cấp 1.";

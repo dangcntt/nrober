@@ -36,6 +36,10 @@ public class GiamDinhSach {
             Service.gI().sendDialogMessage(player, "Cần Sách Tuyệt Kỹ và bùa giám định.");
             return;
         }
+        if (!sachTuyetKy.isHaveOption(217)) {
+            Service.gI().sendDialogMessage(player, "Sách này đã giám định hết dòng rồi.");
+            return;
+        }
 
         StringBuilder text = new StringBuilder();
         text.append(ConstFont.BOLD_GREEN)

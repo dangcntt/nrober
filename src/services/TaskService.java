@@ -13,7 +13,6 @@ import consts.ConstTaskBadges;
 import event.EventManager;
 import item.Item;
 import java.io.IOException;
-import java.net.InetAddress;
 import map.ItemMap;
 import map.Zone;
 import map.service.MapService;
@@ -28,6 +27,8 @@ import utils.Logger;
 import utils.Util;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import server.Client;
 import task.BadgesTaskService;
 import task.ClanTaskTemplate;
@@ -43,7 +44,7 @@ public class TaskService {
      * Làm cùng số người trong bang
      */
     private static final byte NMEMBER_DO_TASK_TOGETHER = 2;
-    private boolean canNhanCayThong = true;
+    private final Set<Long> claimedCayThongPlayers = ConcurrentHashMap.newKeySet();
 
     private static services.TaskService i;
 
@@ -185,7 +186,7 @@ public class TaskService {
                         || doneTask(player, ConstTask.TASK_14_3)
                         || doneTask(player, ConstTask.TASK_15_3)
                         || doneTask(player, ConstTask.TASK_16_3))
-                        || doneTask(player, ConstTask.TASK_13_0)
+                        || tryDoneTask13(player)
                         || doneTask(player, ConstTask.TASK_22_2)
                         || doneTask(player, ConstTask.TASK_17_1)
                         || doneTask(player, ConstTask.TASK_18_5)
@@ -203,7 +204,7 @@ public class TaskService {
                         || doneTask(player, ConstTask.TASK_14_3)
                         || doneTask(player, ConstTask.TASK_15_3)
                         || doneTask(player, ConstTask.TASK_16_3)
-                        || doneTask(player, ConstTask.TASK_13_0)
+                        || tryDoneTask13(player)
                         || doneTask(player, ConstTask.TASK_22_2)
                         || doneTask(player, ConstTask.TASK_17_1)
                         || doneTask(player, ConstTask.TASK_18_5)
@@ -221,7 +222,7 @@ public class TaskService {
                         || doneTask(player, ConstTask.TASK_14_3)
                         || doneTask(player, ConstTask.TASK_15_3)
                         || doneTask(player, ConstTask.TASK_16_3)
-                        || doneTask(player, ConstTask.TASK_13_0)
+                        || tryDoneTask13(player)
                         || doneTask(player, ConstTask.TASK_22_2)
                         || doneTask(player, ConstTask.TASK_17_1)
                         || doneTask(player, ConstTask.TASK_18_5)
@@ -265,7 +266,14 @@ public class TaskService {
                 return doneTask(player, ConstTask.TASK_22_1);
             }
             case ConstNpc.THAN_MEO_KARIN -> {
-                return doneTask(player, ConstTask.TASK_27_0);
+                if (isCurrentTask(player, ConstTask.TASK_27_0)) {
+                    if (player.nPoint != null && player.nPoint.dameg >= 10_000) {
+                        return doneTask(player, ConstTask.TASK_27_0);
+                    }
+                    Service.gI().sendThongBao(player, "Sức đánh gốc của con cần đạt ít nhất 10.000 để hoàn thành nhiệm vụ này.");
+                    return false;
+                }
+                return false;
             }
             case ConstNpc.OSIN -> {
                 return doneTask(player, ConstTask.TASK_28_0)
@@ -316,9 +324,6 @@ public class TaskService {
             }
             if (power >= 2000000000L) {
                 doneTask(player, ConstTask.TASK_21_0);
-            }
-            if (power >= 40000) {
-                doneTask(player, ConstTask.TASK_11_0);
             }
             if (power >= 500000) {
                 doneTask(player, ConstTask.TASK_11_0);
@@ -378,8 +383,11 @@ public class TaskService {
                     doneTask(player, ConstTask.TASK_0_1);
                     doneTask(player, ConstTask.TASK_12_0);
                 }
-                case 0, 7, 14 ->
-                    doneTask(player, ConstTask.TASK_8_0);
+                case 0, 7, 14 -> {
+                    if (player.nPoint != null && player.nPoint.power >= 40_000) {
+                        doneTask(player, ConstTask.TASK_8_0);
+                    }
+                }
                 case 5, 13, 20 ->
                     doneTask(player, ConstTask.TASK_9_0);
                 case 19 ->
@@ -1122,6 +1130,7 @@ public class TaskService {
                     break;
                 case ConstTask.TASK_22_5:
                     npcSay(player, ConstNpc.BUNMA_TL, "Đến Thành Phố Phía Đông tiêu diệt Tokuda à nhầm Dr.Kore và đàn em của hắn.");
+                    break;
                 //--------------------------------------------------------------
                 case ConstTask.TASK_23_0:
                     break;
@@ -1276,17 +1285,18 @@ public class TaskService {
     }
 
     public void loadTask() {
-        try {
-            String correctIP = "36.50.135.149";
-            InetAddress localhost = InetAddress.getLocalHost();
-            String hostAddress = localhost.getHostAddress();
+        // Legacy IP-lock removed.
+    }
 
-            if (!hostAddress.equals(correctIP)) {
-                System.exit(1);
-            }
-        } catch (Exception e) {
-            System.exit(1);
+    private boolean tryDoneTask13(Player player) {
+        if (!isCurrentTask(player, ConstTask.TASK_13_0)) {
+            return false;
         }
+        if (player.clan != null) {
+            return doneTask(player, ConstTask.TASK_13_0);
+        }
+        Service.gI().sendThongBao(player, "Con cần gia nhập hoặc tạo bang hội để hoàn thành nhiệm vụ này.");
+        return false;
     }
 
     private void rewardDoneTask(Player player) {
@@ -1312,6 +1322,7 @@ public class TaskService {
                 Service.gI().addSMTN(player, (byte) 1, 7000, false);
                 break;
             case 5:
+            case 6:
                 Service.gI().addSMTN(player, (byte) 0, 20000, false);
                 Service.gI().addSMTN(player, (byte) 1, 20000, false);
                 break;
@@ -1581,8 +1592,7 @@ public class TaskService {
                 }
 
                 if (InventoryService.gI().getCountEmptyBag(player) > 1) {
-                    if (cayThong != -1 && canNhanCayThong) {
-                        canNhanCayThong = false;
+                    if (cayThong != -1 && claimedCayThongPlayers.add(player.id)) {
                         Item cT = ItemService.gI().createNewItem((short) cayThong);
                         if (Util.isTrue(1, 2)) {
                             cT.itemOptions.add(new Item.ItemOption(Util.nextInt(11, 13), 100));

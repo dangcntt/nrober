@@ -8,7 +8,11 @@ import database.RewardInboxDAO;
 import database.SecurityAuditDAO;
 import event.EventManager;
 import player.Player;
+import player_badges.BadgesData;
+import player_badges.BagesTemplate;
+import server.Client;
 import server.DBConnecter;
+import server.Manager;
 import utils.Logger;
 
 import java.sql.Connection;
@@ -460,7 +464,7 @@ public final class NewbieMentorService {
             }
             int taskId = (player.playerTask != null && player.playerTask.taskMain != null)
                     ? player.playerTask.taskMain.id : 0;
-            if (def.reqTaskId >= 0 && taskId < def.reqTaskId) {
+            if (def.reqTaskId >= 0 && taskId <= def.reqTaskId) {
                 con.rollback();
                 return new ClaimResult(false, "Cần hoàn thành nhiệm vụ chính tuyến #" + def.reqTaskId + ".");
             }
@@ -504,6 +508,9 @@ public final class NewbieMentorService {
 
         if (committed) {
             enqueueNewbieRewards(accountId, playerId, def);
+            if (def.badgeId > 0 && def.badgeDays > 0) {
+                grantBadgeIfMissing(player, def.badgeId, def.badgeDays);
+            }
             String badgeNote = def.badgeId > 0
                     ? " (Mở khóa danh hiệu #" + def.badgeId + " trong " + def.badgeDays + " ngày)"
                     : "";
@@ -1203,8 +1210,53 @@ public final class NewbieMentorService {
                     "Thưởng Sư Phụ tốt nghiệp", ITEM_VE_VONG_QUAY, 1, "[[30,0]]",
                     0L, 0, 0, 0, exp);
         }
+        if (mPid > 0 && countMentorGraduationsTotal(mPid) >= 3) {
+            Player mentor = Client.gI().getPlayer((long) mPid);
+            if (mentor != null) {
+                grantBadgeIfMissing(mentor, BADGE_AN_SU_VU_TRU, 365);
+            }
+        }
         return new ClaimResult(true, "Chúc mừng xuất sư! Quà đã gửi vào Hộp Thư Thưởng (huy hiệu #"
                 + BADGE_AN_SU_VU_TRU + " mở sau 3 đệ tử tốt nghiệp).");
+    }
+
+    private void grantBadgeIfMissing(Player player, int badgeId, int days) {
+        if (player == null || badgeId <= 0 || days <= 0) {
+            return;
+        }
+        int targetEffectId = badgeId;
+        if (Manager.BAGES_TEMPLATES != null) {
+            for (BagesTemplate tpl : Manager.BAGES_TEMPLATES) {
+                if (tpl != null && tpl.id == badgeId) {
+                    targetEffectId = tpl.idEffect;
+                    break;
+                }
+            }
+        }
+        if (player.dataBadges == null) {
+            player.dataBadges = new ArrayList<>();
+        }
+        for (BadgesData bd : player.dataBadges) {
+            if (bd != null && (bd.idBadGes == targetEffectId || bd.idBadGes == badgeId)) {
+                return;
+            }
+        }
+        new BadgesData(player, targetEffectId, days);
+    }
+
+    private int countMentorGraduationsTotal(int mentorPid) {
+        final String sql = "SELECT COUNT(*) FROM mentor_relations "
+                + "WHERE mentor_player_id = ? AND status = 'GRADUATED'";
+        try (Connection con = DBConnecter.getConnectionServer();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, mentorPid);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        } catch (Exception e) {
+            Logger.warning("[NewbieMentorService] countMentorGraduationsTotal error: " + e.getMessage() + "\n");
+            return 0;
+        }
     }
 
     private void enqueueWeeklyQuestReward(int accId, int pid, long relId, String weekKey, int qNo, boolean isMentor) {

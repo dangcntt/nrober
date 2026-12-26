@@ -2033,11 +2033,15 @@ public class UseItem {
             Service.gI().sendThongBao(pl, "Tính năng Bông tai Porata cấp 4 đang tạm đóng.");
             return;
         }
-        if (pl == null || pl.pet == null || pl.fusion == null) {
+        if (pl == null || pl.pet == null || pl.fusion == null || pl.fusion.typeFusion == ConstPlayer.LUONG_LONG_NHAT_THE) {
             Service.gI().sendThongBao(pl, "Không thể thực hiện");
             return;
         }
-        usePorata3(pl);
+        if (pl.fusion.typeFusion == ConstPlayer.NON_FUSION) {
+            pl.pet.fusion4(true);
+        } else {
+            pl.pet.unFusion();
+        }
     }
 
     public void useBinhOxyMaGioi(Player pl, Item item) {

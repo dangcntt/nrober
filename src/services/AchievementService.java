@@ -33,7 +33,8 @@ public class AchievementService {
             msg.writer().writeByte(Manager.ACHIEVEMENT_TEMPLATE.size());
             for (int i = 0; i < Manager.ACHIEVEMENT_TEMPLATE.size(); i++) {
                 AchievementTemplate at = Manager.ACHIEVEMENT_TEMPLATE.get(i);
-                int displayMoney = Math.min(Short.MAX_VALUE, at.money);
+                // Packet -76 encodes reward gems as signed short (max 32,767); full int at.money is granted on claim (e.g. #18 = 50,000)
+                int displayMoney = Math.max(0, Math.min(Short.MAX_VALUE, at.money));
                 msg.writer().writeUTF(at.info1); // info 1
                 msg.writer().writeUTF(regex(player, at.info2) + " (" + numberToString(player.achievement.getCompleted(i)) + "/" + numberToString(at.maxCount) + ")"); // info 2
                 msg.writer().writeShort(displayMoney); // money (chan tran short)

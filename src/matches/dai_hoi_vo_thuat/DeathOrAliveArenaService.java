@@ -9,7 +9,6 @@ import java.io.IOException;
 import map.Map;
 import npc.Npc;
 import map.service.NpcManager;
-import services.InventoryService;
 import map.service.MapService;
 import services.Service;
 import map.service.ChangeMapService;
@@ -29,15 +28,17 @@ public class DeathOrAliveArenaService {
     public void startChallenge(Player player) {
         Zone zone = getMapChallenge(112);
         if (zone != null) {
-            if (player.inventory.gold >= player.thoiVangVoDaiSinhTu) {
-                player.inventory.gold -= player.thoiVangVoDaiSinhTu;
-                InventoryService.gI().sendItemBags(player);
+            synchronized (player.inventory) {
+                long cost = Math.max(0L, player.thoiVangVoDaiSinhTu);
+                if (player.inventory.gold < cost) {
+                    Service.gI().sendThongBao(player, "Bạn không có đủ vàng!");
+                    return;
+                }
+                player.inventory.gold -= cost;
                 player.thoiVangVoDaiSinhTu += 10;
                 player.lastTimePKVoDaiSinhTu = System.currentTimeMillis();
-            } else {
-                Service.gI().sendThongBao(player, "Bạn không có đủ ngọc !");
-                return;
             }
+            Service.gI().sendMoney(player);
             if (!zone.equals(player.zone)) {
                 ChangeMapService.gI().changeMap(player, zone, player.location.x, 408);
             }

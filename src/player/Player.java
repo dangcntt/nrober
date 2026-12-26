@@ -893,7 +893,13 @@ public class Player implements Runnable {
     }
 
     public short getHead() {
-        if (this.isPl() && this.pet != null && this.fusion.typeFusion == ConstPlayer.HOP_THE_GOGETA || this.fusion.typeFusion == ConstPlayer.LUONG_LONG_NHAT_THE || this.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || this.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || this.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3) {
+        if (this.isPl() && this.pet != null && this.fusion != null
+                && (this.fusion.typeFusion == ConstPlayer.HOP_THE_GOGETA
+                || this.fusion.typeFusion == ConstPlayer.LUONG_LONG_NHAT_THE
+                || this.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA
+                || this.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2
+                || this.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3
+                || this.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA4)) {
             Item item = inventory.itemsBody.get(5);
             Item petItem = pet.inventory.itemsBody.get(5);
             boolean hasItem1 = item.isNotNullItem() && (item.template.id == 1693 || item.template.id == 1553);
@@ -931,7 +937,7 @@ public class Player implements Runnable {
                     return idOutfitFusion[3 + this.gender][0];
                 }
                 return idOutfitFusion[3 + this.gender][0];
-            } else if (fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3) {
+            } else if (fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3 || fusion.typeFusion == ConstPlayer.HOP_THE_PORATA4) {
                 if (nPoint != null && nPoint.levelBT == 4) {
                     return idOutfitFusion[6 + this.gender][0];
                 }
@@ -947,7 +953,13 @@ public class Player implements Runnable {
     }
 
     public short getBody() {
-        if (this.isPl() && this.pet != null && this.fusion.typeFusion == ConstPlayer.HOP_THE_GOGETA || this.fusion.typeFusion == ConstPlayer.LUONG_LONG_NHAT_THE || this.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || this.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || this.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3) {
+        if (this.isPl() && this.pet != null && this.fusion != null
+                && (this.fusion.typeFusion == ConstPlayer.HOP_THE_GOGETA
+                || this.fusion.typeFusion == ConstPlayer.LUONG_LONG_NHAT_THE
+                || this.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA
+                || this.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2
+                || this.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3
+                || this.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA4)) {
             Item item = inventory.itemsBody.get(5);
             Item petItem = pet.inventory.itemsBody.get(5);
 
@@ -988,7 +1000,7 @@ public class Player implements Runnable {
                     return idOutfitFusion[3 + this.gender][1];
                 }
                 return idOutfitFusion[3 + this.gender][1];
-            } else if (fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3) {
+            } else if (fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3 || fusion.typeFusion == ConstPlayer.HOP_THE_PORATA4) {
                 if (nPoint != null && nPoint.levelBT == 4) {
                     return idOutfitFusion[6 + this.gender][1];
                 }
@@ -1007,7 +1019,13 @@ public class Player implements Runnable {
     }
 
     public short getLeg() {
-        if (this.isPl() && this.pet != null && this.fusion.typeFusion == ConstPlayer.HOP_THE_GOGETA || this.fusion.typeFusion == ConstPlayer.LUONG_LONG_NHAT_THE || this.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || this.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || this.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3) {
+        if (this.isPl() && this.pet != null && this.fusion != null
+                && (this.fusion.typeFusion == ConstPlayer.HOP_THE_GOGETA
+                || this.fusion.typeFusion == ConstPlayer.LUONG_LONG_NHAT_THE
+                || this.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA
+                || this.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2
+                || this.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3
+                || this.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA4)) {
             Item item = inventory.itemsBody.get(5);
             Item petItem = pet.inventory.itemsBody.get(5);
 
@@ -1048,7 +1066,7 @@ public class Player implements Runnable {
                     return idOutfitFusion[3 + this.gender][2];
                 }
                 return idOutfitFusion[3 + this.gender][2];
-            } else if (fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3) {
+            } else if (fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3 || fusion.typeFusion == ConstPlayer.HOP_THE_PORATA4) {
                 if (nPoint != null && nPoint.levelBT == 4) {
                     return idOutfitFusion[6 + this.gender][2];
                 }

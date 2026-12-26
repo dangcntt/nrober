@@ -198,7 +198,8 @@ public final class ActivitiesHubService {
                 "|2|QUÀ TÂN THỦ 7 NGÀY & SƯ ĐỒ\n|0|" + info,
                 "Nhận Quà\nTất Cả Ngày",
                 "Hệ Thống\nSư Đồ",
-                "Quay lại");
+                "Quay lại",
+                "Nhận Mốc\nMilestone D1-7");
     }
 
     private void openMentorMenu(Player player) {
@@ -558,6 +559,21 @@ public final class ActivitiesHubService {
                         }
                         case 1 -> openMentorMenu(player);
                         case 2 -> openGiftsAndRetentionMenu(player);
+                        case 3 -> {
+                            int okCount = 0;
+                            String lastMsg = "Chưa có milestone nào đủ điều kiện nhận.";
+                            for (int d = 1; d <= 7; d++) {
+                                NewbieMentorService.ClaimResult cr = NewbieMentorService.gI().claimNewbieReward(player, d, "MILESTONE");
+                                if (cr.ok) {
+                                    okCount++;
+                                } else {
+                                    lastMsg = cr.message;
+                                }
+                            }
+                            Service.gI().sendThongBaoOK(player, okCount > 0
+                                    ? "Đã nhận thành công " + okCount + " mốc Milestone Tân Thủ!"
+                                    : lastMsg);
+                        }
                         default -> {
                         }
                     }

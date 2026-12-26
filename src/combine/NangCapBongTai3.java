@@ -137,10 +137,14 @@ public class NangCapBongTai3 {
                 player.inventory.gem -= gem;
 
                 if (Util.isTrue(RATIO_BONG_TAI, 100)) {
-                    // Thành công: nâng template + set option cấp 3
+                    // Thành công: nâng template + set option cấp 3 (giữ opt 30 khóa giao dịch)
+                    boolean isBound = bongTai.getOptionById(30) != null;
                     bongTai.template = ItemService.gI().getTemplate(ITEM_ID_BONG_TAI_C3);
                     bongTai.itemOptions.clear();
                     bongTai.itemOptions.add(new Item.ItemOption(ITEM_OPTION_ID_CAP, ITEM_OPTION_VALUE_CAP_3));
+                    if (isBound) {
+                        bongTai.itemOptions.add(new Item.ItemOption(30, 0));
+                    }
 
                     // Trừ đủ mảnh vỡ yêu cầu
                     InventoryService.gI().subParamItemsBag(player, ITEM_ID_MANH_VO_BT3, ITEM_PARAM_INDEX, REQUIRED_MANH_VO_FULL);
