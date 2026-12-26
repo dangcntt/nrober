@@ -12428,6 +12428,31 @@ public final class RunCoreSelfTests {
         assertTrue(mgrReadTile != null && mgrReadTile.contains("if (!f.exists())")
                 && mapReadTile != null && mapReadTile.contains("if (!f.exists())"),
                 "W46 Manager.readTileMap and Map.readTileMap skip missing legacy tile_map_data without noisy stack traces");
+
+        // Post x4 inline icon assets, renderer, CSS, and canonical bundle checks
+        String itemIconsMapPhp = Files.readString(Path.of("web/includes/item_icons_map.php"), StandardCharsets.UTF_8);
+        String forumSvcIcons = Files.readString(Path.of("web/includes/forum_service.php"), StandardCharsets.UTF_8);
+        String forumCssIcons = Files.readString(Path.of("web/view/static/css/forum-epic.css"), StandardCharsets.UTF_8);
+        String postsMasterSql = Files.readString(Path.of("scripts/posts_all_with_x4_icons.sql"), StandardCharsets.UTF_8);
+        assertTrue(itemIconsMapPhp.contains("454 => ['icon' => 3896")
+                && itemIconsMapPhp.contains("921 => ['icon' => 7993")
+                && itemIconsMapPhp.contains("1895 => ['icon' => 29320")
+                && itemIconsMapPhp.contains("1904 => ['icon' => 29321")
+                && Files.isRegularFile(Path.of("web/images/icons_x4/29320.png"))
+                && Files.isRegularFile(Path.of("web/images/icons_x4/29321.png"))
+                && Files.isRegularFile(Path.of("web/images/icons_x4/3896.png")),
+                "W46 web/includes/item_icons_map.php and web/images/icons_x4/ include core x4 item icons (incl. #454/#921/#1895/#1904)");
+        assertTrue(forumSvcIcons.contains("function forum_item_icon_map()")
+                && forumSvcIcons.contains("FXICON_")
+                && forumSvcIcons.contains("fx-inline-icon")
+                && forumSvcIcons.contains("fx-item-ref")
+                && forumCssIcons.contains(".fx-inline-icon")
+                && forumCssIcons.contains(".fx-item-ref")
+                && postsMasterSql.startsWith("-- ")
+                && postsMasterSql.contains("SET NAMES utf8mb4;")
+                && postsMasterSql.contains("ON DUPLICATE KEY UPDATE")
+                && postsMasterSql.contains("[item:1904]"),
+                "W46 forum_service.php, forum-epic.css, and scripts/posts_all_with_x4_icons.sql wire x4 inline icons end-to-end");
     }
 
     private static int countOccurrences(String haystack, String needle) {
