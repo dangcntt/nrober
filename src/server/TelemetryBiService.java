@@ -37,12 +37,6 @@ import java.util.concurrent.atomic.LongAdder;
  */
 public final class TelemetryBiService {
 
-    private static final TelemetryBiService INSTANCE = new TelemetryBiService();
-
-    public static TelemetryBiService gI() {
-        return INSTANCE;
-    }
-
     private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final long TV_GOLD_EQUIV = 37_000_000L;
     private static final long POWER_GATE_15B = 15_000_000_000L;
@@ -66,6 +60,13 @@ public final class TelemetryBiService {
     public static final String FLOW_TV_SINK_CONSIGN_TAX = "tv_sink_consign_tax";
     public static final String FLOW_GEM_SINK_TOTAL = "gem_sink_total";
     public static final String FLOW_RUBY_SINK_BM = "ruby_sink_bm";
+
+    // Must be declared AFTER VN_ZONE so currentDay = LocalDate.now(VN_ZONE) sees non-null VN_ZONE.
+    private static final TelemetryBiService INSTANCE = new TelemetryBiService();
+
+    public static TelemetryBiService gI() {
+        return INSTANCE;
+    }
 
     private final ConcurrentHashMap<String, LongAdder> econCounters = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Integer, BossHourAccumulator> bossBuckets = new ConcurrentHashMap<>();

@@ -12413,6 +12413,21 @@ public final class RunCoreSelfTests {
         assertTrue(shopSvcSrc.contains("pl.BoughtSkill.contains((int) is.temp.id)")
                 && !shopSvcSrc.contains("pl.BoughtSkill.contains(is.temp.id)"),
                 "W46 ShopService.BoughtSkill.contains casts short is.temp.id to (int) (autobox regression)");
+
+        // Eager static INSTANCE <clinit> smoke test (catches TelemetryBiService VN_ZONE init-order NPE)
+        assertTrue(server.TelemetryBiService.gI() != null, "W46 TelemetryBiService.gI() initializes cleanly");
+        assertTrue(server.CommandRateLimiter.gI() != null, "W46 CommandRateLimiter.gI() initializes cleanly");
+        assertTrue(services.CraftingBatchService.gI() != null, "W46 CraftingBatchService.gI() initializes cleanly");
+        assertTrue(services.GiftCodeCampaignService.gI() != null, "W46 GiftCodeCampaignService.gI() initializes cleanly");
+        assertTrue(services.NewbieMentorService.gI() != null, "W46 NewbieMentorService.gI() initializes cleanly");
+        assertTrue(services.VipMilestoneService.gI() != null, "W46 VipMilestoneService.gI() initializes cleanly");
+
+        String mapSrc = Files.readString(Path.of("src/map/Map.java"), StandardCharsets.UTF_8);
+        String mgrReadTile = extractJavaBlock(mgrSrc, "private int[][] readTileMap(int mapId)");
+        String mapReadTile = extractJavaBlock(mapSrc, "public final void readTileMap(int mapId)");
+        assertTrue(mgrReadTile != null && mgrReadTile.contains("if (!f.exists())")
+                && mapReadTile != null && mapReadTile.contains("if (!f.exists())"),
+                "W46 Manager.readTileMap and Map.readTileMap skip missing legacy tile_map_data without noisy stack traces");
     }
 
     private static int countOccurrences(String haystack, String needle) {

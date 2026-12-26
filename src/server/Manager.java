@@ -28,6 +28,7 @@ import map.service.MapService;
 import utils.Logger;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -233,8 +234,12 @@ public final class Manager {
 
     private void initMap() {
         int[][] tileTyleTop = readTileIndexTileType(ConstMap.TILE_TOP);
+        List<Integer> missingTileMaps = new ArrayList<>();
         for (MapTemplate mapTemp : MAP_TEMPLATES) {
             int[][] tileMap = readTileMap(mapTemp.id);
+            if (tileMap == null) {
+                missingTileMaps.add((int) mapTemp.id);
+            }
             int[] tileTop = tileTyleTop[mapTemp.tileId - 1];
             map.Map map = new map.Map(
                     mapTemp.id, mapTemp.name, mapTemp.planetId, mapTemp.tileId,
@@ -244,6 +249,9 @@ public final class Manager {
             MAPS.add(map);
             map.initMob(mapTemp.mobTemp, mapTemp.mobLevel, mapTemp.mobHp, mapTemp.mobX, mapTemp.mobY);
             map.initNpc(mapTemp.npcId, mapTemp.npcX, mapTemp.npcY);
+        }
+        if (!missingTileMaps.isEmpty()) {
+            Logger.warning("[Map] Bo qua " + missingTileMaps.size() + " map thieu tile_map_data: " + missingTileMaps + "\n");
         }
         new NonInteractiveNPC().initNonInteractiveNPC();
 
@@ -1339,9 +1347,13 @@ public final class Manager {
      * @return tile map for paint
      */
     private int[][] readTileMap(int mapId) {
+        File f = new File("data/map/tile_map_data/" + mapId);
+        if (!f.exists()) {
+            return null;
+        }
         int[][] tileMap = null;
         try {
-            try (DataInputStream dis = new DataInputStream(new FileInputStream("data/map/tile_map_data/" + mapId))) {
+            try (DataInputStream dis = new DataInputStream(new FileInputStream(f))) {
                 int w = dis.readUnsignedByte();
                 int h = dis.readUnsignedByte();
                 tileMap = new int[h][w];

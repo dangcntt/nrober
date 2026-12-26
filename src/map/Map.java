@@ -7,6 +7,7 @@ import boss.BossID;
 import boss.Boss_Manager.BossManager;
 import consts.ConstMob;
 import java.io.DataInputStream;
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import services_dungeon.MajinBuuService;
@@ -523,7 +524,11 @@ public class Map implements Runnable {
     }
 
     public final void readTileMap(int mapId) {
-        try (DataInputStream dis = new DataInputStream(new FileInputStream("data/map/tile_map_data/" + mapId))) {
+        File f = new File("data/map/tile_map_data/" + mapId);
+        if (!f.exists()) {
+            return;
+        }
+        try (DataInputStream dis = new DataInputStream(new FileInputStream(f))) {
             tmw = dis.readUnsignedByte();
             tmh = dis.readUnsignedByte();
             pxw = tmw * SIZE;
