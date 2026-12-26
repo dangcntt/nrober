@@ -470,7 +470,19 @@ public class DataGame {
         int zoom = clampZoom(session);
         Message msg = null;
         try {
-            final byte[] icon = FileIO.readFile("data/icon/x" + zoom + "/" + id + ".png");
+            File iconFile = null;
+            int[] order = new int[]{zoom, 2, 3, 4, 1};
+            for (int z : order) {
+                File candidate = new File("data/icon/x" + z + "/" + id + ".png");
+                if (candidate.isFile()) {
+                    iconFile = candidate;
+                    break;
+                }
+            }
+            if (iconFile == null) {
+                return;
+            }
+            final byte[] icon = FileIO.readFile(iconFile.getPath());
 
             if (icon == null) {
                 return;
@@ -672,6 +684,9 @@ public class DataGame {
     }
 
     public static void sendRes(MySession session) {
+        if (session == null || !session.isConnected()) {
+            return;
+        }
         int zoom = clampZoom(session);
         Message msg = null;
         try {
@@ -679,6 +694,9 @@ public class DataGame {
             File[] files = dir.listFiles();
             if (files != null) {
                 for (final File fileEntry : files) {
+                    if (!session.isConnected()) {
+                        break;
+                    }
                     if (fileEntry == null || !fileEntry.isFile()) {
                         continue;
                     }
@@ -691,9 +709,13 @@ public class DataGame {
                         resMsg.writer().writeUTF(original);
                         resMsg.writer().writeInt(res.length);
                         resMsg.writer().write(res);
-                        session.sendMessage(resMsg);
-                    } catch (IOException e) {
+                        session.doSendMessage(resMsg);
+                    } catch (Exception e) {
+                        if (!session.isConnected()) {
+                            break;
+                        }
                         Logger.logException(DataGame.class, e);
+                        break;
                     } finally {
                         if (resMsg != null) {
                             resMsg.cleanup();
@@ -701,12 +723,17 @@ public class DataGame {
                     }
                 }
             }
+            if (!session.isConnected()) {
+                return;
+            }
             msg = new Message(-74);
             msg.writer().writeByte(3);
             msg.writer().writeInt(vsRes);
-            session.sendMessage(msg);
+            session.doSendMessage(msg);
         } catch (Exception e) {
-            Logger.logException(DataGame.class, e);
+            if (session.isConnected()) {
+                Logger.logException(DataGame.class, e);
+            }
         } finally {
             if (msg != null) {
                 msg.cleanup();

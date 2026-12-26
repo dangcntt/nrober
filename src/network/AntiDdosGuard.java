@@ -60,7 +60,7 @@ public final class AntiDdosGuard {
     private volatile int maxGlobalConnections = 1500;
     private volatile int connectWindowSec = 10;
     private volatile int maxConnectsPerWindow = 12;
-    private volatile int maxPacketsPerSec = 120;
+    private volatile int maxPacketsPerSec = 250;
     private volatile int maxPacketBytes = 16384;
     private volatile int handshakeTimeoutMs = 15000;
     private volatile int idleTimeoutMs = 180000;
@@ -110,6 +110,7 @@ public final class AntiDdosGuard {
     private static final class StrikeWindow {
         long windowStartMs;
         int strikes;
+        long lastStrikeWindowStartMs = -1L;
 
         StrikeWindow(long now) {
             this.windowStartMs = now;
@@ -485,6 +486,7 @@ public final class AntiDdosGuard {
         }
         RateWindow pw = packetWindows.computeIfAbsent(ip, k -> new RateWindow(now));
         int count;
+        long packetWindowStartMs;
         synchronized (pw) {
             if (now - pw.windowStartMs >= 1000L) {
                 pw.windowStartMs = now;
@@ -492,6 +494,7 @@ public final class AntiDdosGuard {
             }
             pw.count++;
             count = pw.count;
+            packetWindowStartMs = pw.windowStartMs;
         }
 
         if (count > maxPacketsPerSec) {
@@ -501,19 +504,26 @@ public final class AntiDdosGuard {
             }
             StrikeWindow sw = packetStrikes.computeIfAbsent(ip, k -> new StrikeWindow(now));
             int strikes;
+            boolean newStrikeThisSec;
             synchronized (sw) {
-                if (now - sw.windowStartMs >= 10000L) {
-                    sw.windowStartMs = now;
-                    sw.strikes = 0;
+                newStrikeThisSec = (sw.lastStrikeWindowStartMs != packetWindowStartMs);
+                if (newStrikeThisSec) {
+                    if (now - sw.windowStartMs >= 10000L) {
+                        sw.windowStartMs = now;
+                        sw.strikes = 0;
+                    }
+                    sw.strikes++;
+                    sw.lastStrikeWindowStartMs = packetWindowStartMs;
                 }
-                sw.strikes++;
                 strikes = sw.strikes;
             }
-            if (strikes >= PACKET_STRIKE_THRESHOLD) {
-                totalAutoBans.incrementAndGet();
-                banIp(ip, autoBanMinutes, "Packet flood (" + count + " msg/s, cmd=" + cmd + ")");
-            } else {
-                addEvent("PACKET_LIMIT", ip, count + " msg/s (strike " + strikes + "/" + PACKET_STRIKE_THRESHOLD + ")");
+            if (newStrikeThisSec) {
+                if (strikes >= PACKET_STRIKE_THRESHOLD) {
+                    totalAutoBans.incrementAndGet();
+                    banIp(ip, autoBanMinutes, "Packet flood (" + count + " msg/s, cmd=" + cmd + ")");
+                } else {
+                    addEvent("PACKET_LIMIT", ip, count + " msg/s (strike " + strikes + "/" + PACKET_STRIKE_THRESHOLD + ")");
+                }
             }
             return false;
         }

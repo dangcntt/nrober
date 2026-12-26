@@ -748,16 +748,34 @@ public class Zone {
 
             // bg item
             try {
-                final byte[] bgItem = FileIO.readFile("data/map/item_bg_map_data/" + this.map.mapId);
-                msg.writer().write(bgItem);
+                java.io.File bgFile = new java.io.File("data/map/item_bg_map_data/" + this.map.mapId);
+                if (bgFile.isFile()) {
+                    final byte[] bgItem = FileIO.readFile(bgFile.getPath());
+                    if (bgItem != null) {
+                        msg.writer().write(bgItem);
+                    } else {
+                        msg.writer().writeShort(0);
+                    }
+                } else {
+                    msg.writer().writeShort(0);
+                }
             } catch (Exception e) {
                 msg.writer().writeShort(0);
             }
 
             // eff item
             try {
-                final byte[] effItem = FileIO.readFile("data/map/eff_map/" + this.map.mapId);
-                msg.writer().write(effItem);
+                java.io.File effFile = new java.io.File("data/map/eff_map/" + this.map.mapId);
+                if (effFile.isFile()) {
+                    final byte[] effItem = FileIO.readFile(effFile.getPath());
+                    if (effItem != null) {
+                        msg.writer().write(effItem);
+                    } else {
+                        msg.writer().writeShort(0);
+                    }
+                } else {
+                    msg.writer().writeShort(0);
+                }
             } catch (Exception e) {
                 msg.writer().writeShort(0);
             }

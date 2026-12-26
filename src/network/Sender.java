@@ -12,7 +12,7 @@ import interfaces.ISession;
 
 public final class Sender implements Runnable {
 
-    private static final int MAX_QUEUE_SIZE = 512;
+    private static final int MAX_QUEUE_SIZE = 2048;
 
     @NonNull
     private volatile ISession session;

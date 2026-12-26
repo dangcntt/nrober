@@ -12497,6 +12497,44 @@ public final class RunCoreSelfTests {
             event.EventManager.FEATURE_NEW_MAPS_193_200 = prevMaps193;
             event.EventManager.FEATURE_MAPS_195_196 = prevMaps195;
         }
+
+        // DataGame.sendRes synchronous backpressure, sendIcon fallback, Sender queue cap, Zone isFile, AntiDDoS same-second strike fix
+        String dgSrc = Files.readString(Path.of("src/data/DataGame.java"), StandardCharsets.UTF_8);
+        String dgSendRes = extractJavaBlock(dgSrc, "public static void sendRes(MySession session)");
+        String dgSendIcon = extractJavaBlock(dgSrc, "public static void sendIcon(MySession session, int id)");
+        assertTrue(dgSendRes != null
+                && dgSendRes.contains("session.doSendMessage(resMsg)")
+                && dgSendRes.contains("session.doSendMessage(msg)")
+                && dgSendRes.contains("session.isConnected()"),
+                "W46 DataGame.sendRes streams chunks synchronously via doSendMessage with isConnected() guards");
+        assertTrue(dgSendIcon != null
+                && dgSendIcon.contains("candidate.isFile()")
+                && dgSendIcon.contains("new int[]{zoom, 2, 3, 4, 1}"),
+                "W46 DataGame.sendIcon falls back across zoom levels x2/x3/x4/x1");
+
+        String senderSrc = Files.readString(Path.of("src/network/Sender.java"), StandardCharsets.UTF_8);
+        assertTrue(senderSrc.contains("MAX_QUEUE_SIZE = 2048;"),
+                "W46 Sender raises MAX_QUEUE_SIZE to 2048");
+
+        String zoneSrc = Files.readString(Path.of("src/map/Zone.java"), StandardCharsets.UTF_8);
+        assertTrue(zoneSrc.contains("bgFile.isFile()") && zoneSrc.contains("effFile.isFile()"),
+                "W46 Zone checks isFile() before reading item_bg_map_data and eff_map");
+
+        AntiDdosGuard burstGuard = newIsolatedAntiDdosGuard(3, 5000);
+        String burstIp = "203.0.113.55";
+        int burstAllowed = 0;
+        int burstBlocked = 0;
+        for (int i = 0; i < 150; i++) {
+            if (burstGuard.allowPacket(burstIp, (byte) -67)) {
+                burstAllowed++;
+            } else {
+                burstBlocked++;
+            }
+        }
+        assertEq(120, burstAllowed, "W46 AntiDdosGuard allows exactly maxPacketsPerSec (120) in single burst window");
+        assertEq(30, burstBlocked, "W46 AntiDdosGuard drops excess 30 packets in same burst window");
+        assertFalse(burstGuard.isBanned(burstIp),
+                "W46 AntiDdosGuard counts at most 1 strike per 1-second window (no false auto-ban on single burst)");
     }
 
     private static int countOccurrences(String haystack, String needle) {
