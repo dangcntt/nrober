@@ -151,6 +151,8 @@ public final class RunCoreSelfTests {
         runSuite("22. Wave 17 Dungeons, SuperRankDAO & Wave 16 Polish", RunCoreSelfTests::testWave17DungeonsSuperRankAndPolish);
         runSuite("23. Wave 19 Final Boss, Arena, BadgesTask & Late-Join Aura Regressions", RunCoreSelfTests::testWave19BossArenaBadgesAndAura);
         runSuite("24. Wave 21 Whis/ChiChi/BaHatMit/EventEngineV2/XeNuocMia/WebAdminApiHandler", RunCoreSelfTests::testWave21WhisChiChiBaHatMitEventEngineXeNuocMiaWebAdmin);
+        runSuite("25. Stage 2 Tasks, Mentor, BT4 & Combine", RunCoreSelfTests::testStage2TasksMentorBt4AndCombine);
+        runSuite("26. Stage 2 Dungeons, DragonBalls, Arena, #1904 SQL & Forum Security", RunCoreSelfTests::testStage2DungeonsDragonBallsArenaSqlAndForum);
 
         System.out.println("======================================================");
         System.out.printf("RESULT: PASS=%d FAIL=%d%n", passed, failed);
@@ -5509,5 +5511,544 @@ public final class RunCoreSelfTests {
         int waOptGet = waBuffBlock.indexOf("el.getAsJsonObject()");
         assertTrue(waOptGuard >= 0 && waOptGet > waOptGuard,
                 "WebAdminApiHandler player_buff_item guards el.isJsonObject() before el.getAsJsonObject()");
+    }
+
+    // =========================================================================
+    // Suite 25: Stage 2 Tasks, Mentor, BT4 & Combine
+    // =========================================================================
+    private static void testStage2TasksMentorBt4AndCombine() throws Exception {
+        // --- 1. EventEngineV2 & ConstTask constants ---
+        assertEq(140, event.EventEngineV2.PROTECTED_POST_MAX_ID,
+                "EventEngineV2.PROTECTED_POST_MAX_ID == 140 (protects #135-#140)");
+        assertTrue(event.EventEngineV2.PROTECTED_POST_MIN_ID <= 123,
+                "EventEngineV2.PROTECTED_POST_MIN_ID <= 123");
+        assertEq(500_000, consts.ConstTask.GOLD_HELL, "ConstTask.GOLD_HELL == 500_000");
+        assertTrue(consts.ConstTask.GOLD_HELL > consts.ConstTask.GOLD_VERY_HARD,
+                "ConstTask.GOLD_HELL > ConstTask.GOLD_VERY_HARD");
+        assertEq((byte) 10, consts.ConstTask.MAX_SIDE_TASK, "ConstTask.MAX_SIDE_TASK == 10");
+
+        // --- 2. OngGohan ---
+        String ongSrc = Files.readString(Path.of("src/npc_list/OngGohan.java"), StandardCharsets.UTF_8);
+        String ongCase1 = sliceBetween(ongSrc, "case 1:", "case 2:", "OngGohan");
+        assertTrue(ongCase1.contains("ConstTask.TASK_18_0")
+                && ongCase1.contains("ConstTask.TASK_19_0"),
+                "OngGohan case 1 checks TASK_18_0 .. TASK_19_0 range");
+        assertTrue(ongCase1.contains("getTaskMainById(player, 19)")
+                && ongCase1.contains("index = 0")
+                && ongCase1.contains("sendTaskMain(player)"),
+                "OngGohan case 1 assigns NV 19 index 0 via sendTaskMain");
+        assertFalse(ongCase1.contains("sendNextTaskMain(player)"),
+                "OngGohan case 1 does NOT call sendNextTaskMain (no skip to NV 20)");
+        assertTrue(ongSrc.contains("ConstTask.TASK_21_3"),
+                "OngGohan Mo Thanh Vien checks TASK_21_3");
+        assertFalse(ongSrc.contains("ConstTask.TASK_23_3"),
+                "OngGohan Mo Thanh Vien no longer checks TASK_23_3");
+
+        // --- 3. TaskService ---
+        String taskSrc = Files.readString(Path.of("src/services/TaskService.java"), StandardCharsets.UTF_8);
+        assertTrue(taskSrc.contains("Set<Long> claimedCayThongPlayers = ConcurrentHashMap.newKeySet();"),
+                "TaskService uses per-player ConcurrentHashMap key set for cay thong");
+        assertFalse(taskSrc.contains("canNhanCayThong"),
+                "TaskService removes global canNhanCayThong boolean");
+        assertTrue(taskSrc.contains("claimedCayThongPlayers.add(player.id)"),
+                "TaskService claims cay thong per player.id");
+        String try13Block = extractJavaBlock(taskSrc, "private boolean tryDoneTask13(Player player)");
+        assertTrue(try13Block != null && try13Block.contains("isCurrentTask(player, ConstTask.TASK_13_0)")
+                && try13Block.contains("if (player.clan != null)"),
+                "TaskService.tryDoneTask13 requires player.clan != null");
+        int try13Calls = taskSrc.split("tryDoneTask13\\(player\\)", -1).length - 1;
+        assertEq(3, try13Calls, "TaskService calls tryDoneTask13(player) at all 3 race NPCs");
+        String karinBlock = extractJavaBlock(taskSrc, "case ConstNpc.THAN_MEO_KARIN ->");
+        assertTrue(karinBlock != null && karinBlock.contains("TASK_27_0")
+                && karinBlock.contains("player.nPoint.dameg >= 10_000"),
+                "TaskService TASK_27_0 requires player.nPoint.dameg >= 10_000");
+        assertFalse(taskSrc.contains("if (power >= 40000) {\n                doneTask(player, ConstTask.TASK_11_0);")
+                || taskSrc.contains("if (power >= 40000) {\r\n                doneTask(player, ConstTask.TASK_11_0);"),
+                "TaskService TASK_11_0 removes duplicate 40_000 trigger");
+        assertTrue(taskSrc.contains("if (power >= 500000)") && taskSrc.contains("TASK_11_0"),
+                "TaskService TASK_11_0 triggers at 500_000");
+        String goMap8 = extractJavaBlock(taskSrc, "case 0, 7, 14 ->");
+        assertTrue(goMap8 != null && goMap8.contains("player.nPoint.power >= 40_000")
+                && goMap8.contains("TASK_8_0"),
+                "TaskService TASK_8_0 requires player.nPoint.power >= 40_000");
+        String rewardDoneBlock = extractJavaBlock(taskSrc, "private void rewardDoneTask(Player player)");
+        assertTrue(rewardDoneBlock != null && rewardDoneBlock.contains("case 6:"),
+                "TaskService.rewardDoneTask handles Xayda case 6:");
+        int bunmaIdx = taskSrc.indexOf("case ConstTask.TASK_22_5:");
+        if (bunmaIdx < 0) {
+            bunmaIdx = taskSrc.indexOf("Dr.Kore");
+        }
+        assertTrue(bunmaIdx >= 0 && taskSrc.substring(bunmaIdx, Math.min(taskSrc.length(), bunmaIdx + 200)).contains("break;"),
+                "TaskService TASK_22_5 has explicit break;");
+        String loadTaskBlock = extractJavaBlock(taskSrc, "public void loadTask()");
+        assertTrue(loadTaskBlock != null && !loadTaskBlock.contains("36.50.135.149")
+                && !loadTaskBlock.contains("System.exit(1)")
+                && !taskSrc.contains("import java.net.InetAddress;"),
+                "TaskService.loadTask() removes legacy IP-lock and InetAddress import");
+
+        // --- 4. PlayerDAO, NewbieMentorService, ActivitiesHubService, DrDrief, BoMong, AchievementService ---
+        String pdaoSrc = Files.readString(Path.of("src/database/PlayerDAO.java"), StandardCharsets.UTF_8);
+        assertTrue(pdaoSrc.contains("dataArray.add(ConstTask.MAX_SIDE_TASK);"),
+                "PlayerDAO seeds leftTask with ConstTask.MAX_SIDE_TASK");
+        assertFalse(pdaoSrc.contains("dataArray.add(20); //s"),
+                "PlayerDAO does not hardcode 20 side tasks");
+        assertEq(35, services.NewbieMentorService.BADGE_TAN_THU_KIEN_TAO,
+                "NewbieMentorService.BADGE_TAN_THU_KIEN_TAO == 35");
+        assertEq(36, services.NewbieMentorService.BADGE_AN_SU_VU_TRU,
+                "NewbieMentorService.BADGE_AN_SU_VU_TRU == 36");
+        String nmSrc = Files.readString(Path.of("src/services/NewbieMentorService.java"), StandardCharsets.UTF_8);
+        assertTrue(nmSrc.contains("def.reqTaskId >= 0 && taskId <= def.reqTaskId"),
+                "NewbieMentorService checks taskId <= def.reqTaskId");
+        assertTrue(nmSrc.contains("grantBadgeIfMissing(player, def.badgeId, def.badgeDays);"),
+                "NewbieMentorService grants newbie badge #35 on claim");
+        assertTrue(nmSrc.contains("grantBadgeIfMissing(mentor, BADGE_AN_SU_VU_TRU, 365);")
+                && nmSrc.contains("countMentorGraduationsTotal(mPid) >= 3"),
+                "NewbieMentorService grants mentor badge #36 at >= 3 graduations");
+        String ahSrc = Files.readString(Path.of("src/services/ActivitiesHubService.java"), StandardCharsets.UTF_8);
+        assertTrue(ahSrc.contains("claimNewbieReward(player, d, \"MILESTONE\")"),
+                "ActivitiesHubService exposes MILESTONE reward claims D1-7");
+        String drSrc = Files.readString(Path.of("src/npc_list/DrDrief.java"), StandardCharsets.UTF_8);
+        assertTrue(drSrc.contains("changeMapBySpaceShip(player, 5, -1, -1)"),
+                "DrDrief allows clanless player exit on map 153 to map 5");
+        String bmSrc = Files.readString(Path.of("src/npc_list/BoMong.java"), StandardCharsets.UTF_8);
+        assertTrue(bmSrc.contains("\"Rất khó\"") && bmSrc.contains("\"Địa ngục\"")
+                && bmSrc.contains("case 0, 1, 2, 3, 4 ->"),
+                "BoMong exposes VERY_HARD and HELL side tasks");
+        String achSrc = Files.readString(Path.of("src/services/AchievementService.java"), StandardCharsets.UTF_8);
+        assertTrue(achSrc.contains("Math.max(0, Math.min(Short.MAX_VALUE, at.money))"),
+                "AchievementService clamps packet -76 displayMoney to [0, Short.MAX_VALUE]");
+
+        // --- 5. HOP_THE_PORATA4 (11) wiring ---
+        assertEq(11, ConstPlayer.HOP_THE_PORATA4, "ConstPlayer.HOP_THE_PORATA4 == 11");
+        Method mFusion4 = Pet.class.getDeclaredMethod("fusion4", boolean.class);
+        assertTrue(Modifier.isPublic(mFusion4.getModifiers()), "Pet.fusion4(boolean) exists and is public");
+        String petSrc = Files.readString(Path.of("src/player/Pet.java"), StandardCharsets.UTF_8);
+        String fusion4Block = extractJavaBlock(petSrc, "public void fusion4(boolean porata)");
+        assertTrue(fusion4Block != null && fusion4Block.contains("ConstPlayer.HOP_THE_PORATA4"),
+                "Pet.fusion4 sets master.fusion.typeFusion to HOP_THE_PORATA4");
+        String useItemSrc = Files.readString(Path.of("src/services_func/UseItem.java"), StandardCharsets.UTF_8);
+        String usePorata4Block = extractJavaBlock(useItemSrc, "private void usePorata4(Player pl)");
+        assertTrue(usePorata4Block == null || usePorata4Block.contains("pl.pet.fusion4(true)"),
+                "UseItem.usePorata4 calls pl.pet.fusion4(true)");
+        if (usePorata4Block == null) {
+            int p4Idx = useItemSrc.indexOf("usePorata4(");
+            assertTrue(p4Idx >= 0, "UseItem defines usePorata4");
+            String p4Slice = useItemSrc.substring(p4Idx, Math.min(useItemSrc.length(), p4Idx + 600));
+            assertTrue(p4Slice.contains("pl.pet.fusion4(true)")
+                    && p4Slice.contains("ConstPlayer.LUONG_LONG_NHAT_THE")
+                    && !p4Slice.contains("usePorata3(pl)"),
+                    "UseItem.usePorata4 guards LUONG_LONG_NHAT_THE and calls fusion4 instead of usePorata3");
+        } else {
+            assertTrue(usePorata4Block.contains("ConstPlayer.LUONG_LONG_NHAT_THE"),
+                    "UseItem.usePorata4 guards LUONG_LONG_NHAT_THE");
+            assertFalse(usePorata4Block.contains("usePorata3(pl)"),
+                    "UseItem.usePorata4 does NOT delegate to usePorata3(pl)");
+        }
+        String npSrc = Files.readString(Path.of("src/player/NPoint.java"), StandardCharsets.UTF_8);
+        assertTrue(npSrc.contains("this.player.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA4")
+                && npSrc.contains("it.template.id == 1930"),
+                "NPoint scans #1930 and applies options on HOP_THE_PORATA4");
+        int npBt4Count = npSrc.split("ConstPlayer\\.HOP_THE_PORATA4", -1).length - 1;
+        assertTrue(npBt4Count >= 9, "NPoint handles HOP_THE_PORATA4 across BT4 scan + pet fusion bonuses (" + npBt4Count + ")");
+
+        String playerSrc = Files.readString(Path.of("src/player/Player.java"), StandardCharsets.UTF_8);
+        for (String fn : new String[]{"public short getHead()", "public short getBody()", "public short getLeg()"}) {
+            String blk = extractJavaBlock(playerSrc, fn);
+            assertTrue(blk != null && blk.contains("this.fusion != null")
+                    && blk.contains("ConstPlayer.HOP_THE_PORATA4")
+                    && blk.contains("fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3 || fusion.typeFusion == ConstPlayer.HOP_THE_PORATA4"),
+                    "Player." + fn + " guards fusion != null and handles HOP_THE_PORATA4");
+        }
+
+        // --- 6. BaHatMit & CuongHoaLoSaoPhaLe ---
+        String bhmSrc = Files.readString(Path.of("src/npc_list/BaHatMit.java"), StandardCharsets.UTF_8);
+        String bhmUpgradeBlock = extractJavaBlock(bhmSrc, "case CombineService.NANG_CAP_VAT_PHAM ->");
+        assertTrue(bhmUpgradeBlock != null && !bhmUpgradeBlock.contains("NangCapVatPham.nangCapVatPham"),
+                "BaHatMit NANG_CAP_VAT_PHAM has ZERO NangCapVatPham.nangCapVatPham call on cancel");
+        assertFalse(bhmUpgradeBlock != null && bhmUpgradeBlock.contains("select == 1"),
+                "BaHatMit NANG_CAP_VAT_PHAM does NOT upgrade on select == 1 (Tu choi)");
+        assertTrue(bhmSrc.contains("findItemBongTaiCap2(player) || InventoryService.gI().findItem(player, 921)"),
+                "BaHatMit case 4 checks BT2 helper || item 921");
+        String sachMenu = extractJavaBlock(bhmSrc, "case ConstNpc.MENU_SACH_TUYET_KY:");
+        assertFalse(sachMenu != null && sachMenu.contains("case 7:"),
+                "BaHatMit MENU_SACH_TUYET_KY removes dead case 7:");
+
+        String chSrc = Files.readString(Path.of("src/combine/CuongHoaLoSaoPhaLe.java"), StandardCharsets.UTF_8);
+        int star8ExecIdx = chSrc.lastIndexOf("if (star == 8)");
+        String star8Block = star8ExecIdx >= 0 ? extractJavaBlock(chSrc.substring(star8ExecIdx), "if (star == 8)") : null;
+        assertTrue(star8Block != null && star8Block.contains("if (success)")
+                && star8Block.contains("sendEffectFailCombine(player)"),
+                "CuongHoaLoSaoPhaLe star == 8 checks if (success) and sends fail effect");
+        assertTrue(star8ExecIdx >= 0 && chSrc.indexOf("sendEffectFailCombine(player)", star8ExecIdx) > 0,
+                "CuongHoaLoSaoPhaLe star == 9 && opt228 == null checks if (success) and sends fail effect");
+        int star9Idx = star8ExecIdx >= 0 ? chSrc.indexOf("} else {", star8ExecIdx) : -1;
+        assertTrue(star9Idx >= 0 && chSrc.substring(star9Idx).contains("if (success)")
+                && chSrc.substring(star9Idx).contains("sendEffectFailCombine(player)"),
+                "CuongHoaLoSaoPhaLe else branch (star 9 opt228 == null) checks if (success) and fails cleanly");
+
+        // --- 7. CombineService & LamPhepNhapDa ---
+        String csSrc = Files.readString(Path.of("src/combine/CombineService.java"), StandardCharsets.UTF_8);
+        String csShow = extractJavaBlock(csSrc, "public void showInfoCombine(");
+        String csStart = extractJavaBlock(csSrc, "public void startCombine(");
+        assertTrue(csShow != null && csShow.contains("case LAM_PHEP_NHAP_DA:")
+                && csShow.contains("LamPhepNhapDa.showInfoCombine(player)"),
+                "CombineService.showInfoCombine wires LAM_PHEP_NHAP_DA");
+        assertTrue(csStart != null && csStart.contains("case LAM_PHEP_NHAP_DA:")
+                && csStart.contains("LamPhepNhapDa.lamphepnhapda(player)"),
+                "CombineService.startCombine wires LAM_PHEP_NHAP_DA");
+        assertTrue(csSrc.contains("Chọn mảnh hồn porata số lượng 200"),
+                "CombineService BT2 NANG_CHI_SO_BONG_TAI text matches 200");
+        assertTrue(csSrc.contains("Số lượng 20000 cái"),
+                "CombineService BT3 NANG_CAP_BONG_TAI3 text matches 20000");
+        assertTrue(csSrc.contains("Chọn mảnh hồn porata số lượng 99"),
+                "CombineService BT3 NANG_CHI_SO_BONG_TAI3 text matches 99");
+        assertTrue(csSrc.contains("Chọn 1 công thức Vip"),
+                "CombineService Thien Su text matches 1 công thức Vip");
+
+        String ndSrc = Files.readString(Path.of("src/combine/LamPhepNhapDa.java"), StandardCharsets.UTF_8);
+        assertTrue(ndSrc.contains("item1.template.id == 225 ? item1 : item2")
+                && ndSrc.contains("item1.template.id == 226 ? item1 : item2"),
+                "LamPhepNhapDa resolves #225 and #226 by template ID");
+        assertTrue(ndSrc.contains("getCountEmptyBag(player) < 1")
+                && ndSrc.contains("if (!InventoryService.gI().addItemBag(player, newItem))"),
+                "LamPhepNhapDa checks empty bag and guards addItemBag");
+
+        // --- 8. Porata BT2/BT3/BT4 opt 30 preservation, selected stack, dup block, applyBt4Reroll ---
+        for (String btFile : new String[]{
+                "src/combine/NangCapBongTai.java",
+                "src/combine/NangCapBongTai3.java",
+                "src/combine/NangCapBongTai4.java",
+                "src/combine/NangChiSoBongTai.java",
+                "src/combine/NangChiSoBongTai3.java"
+        }) {
+            String src = Files.readString(Path.of(btFile), StandardCharsets.UTF_8);
+            assertTrue(src.contains("bongTai.getOptionById(30) != null") && src.contains("if (isBound)"),
+                    btFile + " preserves opt 30 (bound)");
+        }
+        for (String ncsFile : new String[]{
+                "src/combine/NangChiSoBongTai.java",
+                "src/combine/NangChiSoBongTai3.java"
+        }) {
+            String src = Files.readString(Path.of(ncsFile), StandardCharsets.UTF_8);
+            assertTrue(src.contains("player.combineNew.itemsCombine.stream()")
+                    && src.contains("DA_XANH_LAM_ID"),
+                    ncsFile + " resolves daXanhLam from itemsCombine");
+            assertFalse(src.contains("findItemBag(player, DA_XANH_LAM_ID)"),
+                    ncsFile + " does not use blind findItemBag(DA_XANH_LAM_ID)");
+        }
+        String nc4Src = Files.readString(Path.of("src/combine/NangCapBongTai4.java"), StandardCharsets.UTF_8);
+        assertTrue(nc4Src.contains("findItemBag(player, ITEM_ID_BONG_TAI_C4) != null"),
+                "NangCapBongTai4 blocks duplicate #1930 in bag");
+        String ncs4Src = Files.readString(Path.of("src/combine/NangChiSoBongTai4.java"), StandardCharsets.UTF_8);
+        assertTrue(ncs4Src.contains("CraftingBatchService.applyBt4Reroll(bongTai, -1, khoa != null, RATIO_NANG_CAP)"),
+                "NangChiSoBongTai4 routes reroll through CraftingBatchService.applyBt4Reroll");
+
+        // Runtime test of CraftingBatchService.applyBt4Reroll (with #1932 lock: no 3->2 downgrade, keeps opt 30, no dup opts)
+        List<Template.ItemOptionTemplate> prevOptTpls = new ArrayList<>(Manager.ITEM_OPTION_TEMPLATES);
+        try {
+            Manager.ITEM_OPTION_TEMPLATES.clear();
+            for (int oid = 0; oid <= 110; oid++) {
+                Template.ItemOptionTemplate t = new Template.ItemOptionTemplate();
+                t.id = oid;
+                t.name = "Opt_" + oid;
+                Manager.ITEM_OPTION_TEMPLATES.add(t);
+            }
+            boolean allOk = true;
+            for (int trial = 0; trial < 15; trial++) {
+                Item bt4 = makeItemWithId(1930, 72, 4, 30, 0, 50, 15, 77, 12, 5, 10);
+                boolean ok = services.CraftingBatchService.applyBt4Reroll(bt4, -1, true, 100);
+                if (!ok) {
+                    allOk = false;
+                    break;
+                }
+                boolean has72 = false;
+                boolean has30 = false;
+                java.util.HashSet<Integer> statIds = new java.util.HashSet<>();
+                int statCount = 0;
+                for (Item.ItemOption io : bt4.itemOptions) {
+                    int id = io.optionTemplate.id;
+                    if (id == 72 && io.param == 4) has72 = true;
+                    else if (id == 30) has30 = true;
+                    else {
+                        statCount++;
+                        if (!statIds.add(id)) allOk = false;
+                    }
+                }
+                if (!has72 || !has30 || statCount != 3) {
+                    allOk = false;
+                    break;
+                }
+            }
+            assertTrue(allOk, "CraftingBatchService.applyBt4Reroll (15 locked trials): keeps opt 72=4, opt 30, 3 stat lines (no 3->2 downgrade), zero dup option IDs");
+        } finally {
+            Manager.ITEM_OPTION_TEMPLATES.clear();
+            Manager.ITEM_OPTION_TEMPLATES.addAll(prevOptTpls);
+        }
+
+        // --- 8b. Runtime Player.getHead/getBody/getLeg null-fusion & HOP_THE_PORATA4 safety ---
+        Player bt4Player = newOfflinePlayer(25004L);
+        bt4Player.pet = (Pet) getUnsafe().allocateInstance(Pet.class);
+        bt4Player.pet.inventory = new Inventory();
+        bt4Player.pet.inventory.itemsBody = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            bt4Player.pet.inventory.itemsBody.add(new Item());
+            if (bt4Player.inventory.itemsBody.size() <= i) {
+                bt4Player.inventory.itemsBody.add(new Item());
+            }
+        }
+        bt4Player.fusion = new player.Fusion(bt4Player);
+        bt4Player.fusion.typeFusion = (byte) ConstPlayer.HOP_THE_PORATA4;
+        bt4Player.nPoint.levelBT = 4;
+        bt4Player.gender = 0;
+        assertTrue(bt4Player.getHead() > 0, "Player.getHead() returns valid fusion head for HOP_THE_PORATA4");
+        assertTrue(bt4Player.getBody() > 0, "Player.getBody() returns valid fusion body for HOP_THE_PORATA4");
+        assertTrue(bt4Player.getLeg() > 0, "Player.getLeg() returns valid fusion leg for HOP_THE_PORATA4");
+        assertEq(bt4Player.getHead(), bt4Player.getHead(), "Player.getHead() deterministic for HOP_THE_PORATA4");
+        bt4Player.fusion.typeFusion = (byte) ConstPlayer.HOP_THE_PORATA3;
+        bt4Player.nPoint.levelBT = 4;
+        assertTrue(bt4Player.getHead() > 0 && bt4Player.getBody() > 0 && bt4Player.getLeg() > 0,
+                "Player outfit works consistently for HOP_THE_PORATA3 with levelBT==4");
+
+        // --- 9. ChuyenHoaTrangBi_{Vang,Ngoc} reflection checks ---
+        for (Class<?> chCls : new Class<?>[]{combine.ChuyenHoaTrangBi_Vang.class, combine.ChuyenHoaTrangBi_Ngoc.class}) {
+            String cn = chCls.getSimpleName();
+            Method mIgnored = chCls.getDeclaredMethod("isIgnoredOption", int.class);
+            Method mJean = chCls.getDeclaredMethod("isDoJean", Item.class);
+            Method mZelot = chCls.getDeclaredMethod("isDoZelot", Item.class);
+            mIgnored.setAccessible(true);
+            mJean.setAccessible(true);
+            mZelot.setAccessible(true);
+            assertEq(Boolean.FALSE, mIgnored.invoke(null, 228), cn + ".isIgnoredOption(228) == false (kept)");
+            assertEq(Boolean.FALSE, mIgnored.invoke(null, 218), cn + ".isIgnoredOption(218) == false (kept)");
+            for (int skhId : new int[]{127, 136, 144, 233, 234, 237, 248, 251, 254}) {
+                assertEq(Boolean.FALSE, mIgnored.invoke(null, skhId), cn + ".isIgnoredOption(" + skhId + ") == false (SKH kept)");
+            }
+            for (int ignId : new int[]{210, 217, 224, 227, 235, 236}) {
+                assertEq(Boolean.TRUE, mIgnored.invoke(null, ignId), cn + ".isIgnoredOption(" + ignId + ") == true");
+            }
+            Item rada281 = makeItemWithId(281);
+            assertEq(Boolean.TRUE, mJean.invoke(null, rada281), cn + ".isDoJean(Rada #281) == true");
+            assertEq(Boolean.TRUE, mZelot.invoke(null, rada281), cn + ".isDoZelot(Rada #281) == true");
+        }
+
+        // --- 10. P2 Combine text/guard polish ---
+        String doiSrc = Files.readString(Path.of("src/combine/DoiSachTuyetKy.java"), StandardCharsets.UTF_8);
+        assertTrue(doiSrc.contains("EXTRA_OPTION_CHANCE") && doiSrc.contains("1-3 dòng"),
+                "DoiSachTuyetKy text matches EXTRA_OPTION_CHANCE and 1-3 dòng");
+        String gdSrc = Files.readString(Path.of("src/combine/GiamDinhSach.java"), StandardCharsets.UTF_8);
+        assertTrue(gdSrc.contains("if (!sachTuyetKy.isHaveOption(217))"),
+                "GiamDinhSach showInfoCombine checks opt 217");
+        String dbSrc = Files.readString(Path.of("src/combine/DanhBongSaoPhaLe.java"), StandardCharsets.UTF_8);
+        assertFalse(dbSrc.contains("đá đá mài"), "DanhBongSaoPhaLe removes typo 'đá đá mài'");
+    }
+
+    // =========================================================================
+    // Suite 26: Stage 2 Dungeons, DragonBalls, Arena, #1904 SQL & Forum Security
+    // =========================================================================
+    private static void testStage2DungeonsDragonBallsArenaSqlAndForum() throws Exception {
+        // --- 1. ClanWarService disjoint BossID ---
+        assertEq(-995, services_dungeon.ClanWarService.BOSS_ID_WAR_GUARDIAN,
+                "ClanWarService.BOSS_ID_WAR_GUARDIAN == -995");
+        for (int t = 0; t < 3; t++) {
+            int gid = services_dungeon.ClanWarService.BOSS_ID_WAR_GUARDIAN - t;
+            assertTrue(gid < -992, "ClanWar guardian territory " + t + " (" + gid + ") disjoint from WorldBoss -988..-992");
+        }
+        String cwSrc = Files.readString(Path.of("src/services_dungeon/ClanWarService.java"), StandardCharsets.UTF_8);
+        assertTrue(cwSrc.contains("BOSS_ID_WAR_GUARDIAN - territoryId"),
+                "ClanWarService spawns guardians using BOSS_ID_WAR_GUARDIAN - territoryId");
+        assertFalse(cwSrc.contains("-987 - territoryId"),
+                "ClanWarService no longer collides at -987 - territoryId");
+
+        // --- 2. DeathOrAliveArenaService ---
+        String doaSrc = Files.readString(Path.of("src/matches/dai_hoi_vo_thuat/DeathOrAliveArenaService.java"), StandardCharsets.UTF_8);
+        assertTrue(doaSrc.contains("synchronized (player.inventory)")
+                && doaSrc.contains("player.inventory.gold < cost")
+                && doaSrc.contains("player.inventory.gold -= cost"),
+                "DeathOrAliveArenaService deducts inventory.gold under synchronized (player.inventory)");
+        assertTrue(doaSrc.contains("Service.gI().sendMoney(player)"),
+                "DeathOrAliveArenaService calls Service.gI().sendMoney(player)");
+        assertTrue(doaSrc.contains("không có đủ vàng"),
+                "DeathOrAliveArenaService error message says 'không có đủ vàng'");
+        assertFalse(doaSrc.contains("không có đủ ngọc"),
+                "DeathOrAliveArenaService no longer says 'không có đủ ngọc'");
+        assertFalse(doaSrc.contains("sendItemBags"),
+                "DeathOrAliveArenaService no longer calls sendItemBags for gold deduction");
+
+        // --- 3. TreasureUnderSeaService ---
+        String tusSrc = Files.readString(Path.of("src/services_dungeon/TreasureUnderSeaService.java"), StandardCharsets.UTF_8);
+        assertTrue(tusSrc.contains("boolean isNewDay = Util.isAfterMidnight(player.lastTimeJoinBDKB);"),
+                "TreasureUnderSeaService checks Util.isAfterMidnight(player.lastTimeJoinBDKB)");
+        assertTrue(tusSrc.contains("if (!isNewDay && player.timesPerDayBDKB >= 3)"),
+                "TreasureUnderSeaService enforces daily cap >= 3 on same day");
+        assertTrue(tusSrc.contains("player.timesPerDayBDKB = isNewDay ? 1 : player.timesPerDayBDKB + 1;"),
+                "TreasureUnderSeaService increments or resets player.timesPerDayBDKB after opening");
+
+        // --- 4. SummonDragonNamek & SummonDragon ---
+        assertEq((byte) 1, services.shenron.SummonDragonNamek.DRAGON_PORUNGA,
+                "SummonDragonNamek.DRAGON_PORUNGA == 1");
+        String sdnSrc = Files.readString(Path.of("src/services/shenron/SummonDragonNamek.java"), StandardCharsets.UTF_8);
+        assertTrue(sdnSrc.contains("public synchronized void summonNamec(Player pl)")
+                && sdnSrc.contains("if (isShenronAppear)"),
+                "SummonDragonNamek.summonNamec guards overlap with isShenronAppear");
+        assertTrue(sdnSrc.contains("active && !Maintenance.isRunning"),
+                "SummonDragonNamek update loop checks !Maintenance.isRunning");
+        assertTrue(sdnSrc.contains("getCountEmptyBag(p) <= 0"),
+                "SummonDragonNamek checks getCountEmptyBag before granting items");
+        assertTrue(sdnSrc.contains("ITEM_BOT_MI = 888"),
+                "SummonDragonNamek uses verified item 888 ('Bột mì')");
+        assertFalse(sdnSrc.contains("(short) 2053"),
+                "SummonDragonNamek removes missing item 2053");
+        String leaveBlock = extractJavaBlock(sdnSrc, "public synchronized void shenronLeave(Player pl, byte type)");
+        assertTrue(leaveBlock != null && leaveBlock.contains("activeShenron(pl, false, DRAGON_PORUNGA)"),
+                "SummonDragonNamek.shenronLeave passes DRAGON_PORUNGA");
+        assertFalse(leaveBlock != null && leaveBlock.contains("DRAGON_SHENRON"),
+                "SummonDragonNamek.shenronLeave does NOT pass DRAGON_SHENRON");
+
+        String sdSrc = Files.readString(Path.of("src/services/shenron/SummonDragon.java"), StandardCharsets.UTF_8);
+        assertTrue(sdSrc.contains("+200 ngọc") && sdSrc.contains("+2K ngọc") && sdSrc.contains("+10K ngọc"),
+                "SummonDragon tutorial lists actual 1/2/3-star gem wishes");
+        assertFalse(sdSrc.contains("Capsule 3 sao"),
+                "SummonDragon tutorial removes outdated Capsule 3 sao text");
+
+        // --- 5. SuperRank ---
+        String srSrc = Files.readString(Path.of("src/matches/dai_hoi_vo_thuat/SuperRank.java"), StandardCharsets.UTF_8);
+        assertTrue(srSrc.contains("Player challenger = playerWon ? winner : loser;")
+                && srSrc.contains("challenger.superRank.ticket > 0")
+                && srSrc.contains("challenger.inventory.getGem() >= 3")
+                && srSrc.contains("challenger.inventory.subGem(3)"),
+                "SuperRank deducts ticket or 3 gem uniformly for challenger on win/loss");
+        assertFalse(srSrc.contains("subGem(2)"),
+                "SuperRank removes asymmetric subGem(2)");
+        assertTrue(srSrc.contains("if (playerWon && rivalLiveRank < challengerLiveRank)"),
+                "SuperRank includes stale-rank swap guard");
+
+        // --- 6. RedRibbonHQ, DestronGas, SnakeWay ---
+        String rrSrc = Files.readString(Path.of("src/map/phoban/RedRibbonHQ.java"), StandardCharsets.UTF_8);
+        assertTrue(rrSrc.contains("long rawMobMaxHp = totalDame * mob.tempId;")
+                && rrSrc.contains("Math.max(1L, Math.min(rawMobDame, 2_147_483_647L))")
+                && rrSrc.contains("Math.max(1L, Math.min(rawMobMaxHp, 2_147_483_647L))"),
+                "RedRibbonHQ clamps mob HP/dame in long to [1, Integer.MAX_VALUE]");
+        assertFalse(rrSrc.contains("totalDame/3"),
+                "RedRibbonHQ removes mismatched totalDame/3 check");
+
+        assertEq(5, map.phoban.DestronGas.N_PLAYER_CLAN, "DestronGas.N_PLAYER_CLAN == 5");
+        String dgSvcSrc = Files.readString(Path.of("src/services_dungeon/DestronGasService.java"), StandardCharsets.UTF_8);
+        assertTrue(dgSvcSrc.contains("sendThongBao") && dgSvcSrc.contains("N_PLAYER_CLAN"),
+                "DestronGasService sends clear notices on clan size / eligibility");
+
+        String swSrc = Files.readString(Path.of("src/map/phoban/SnakeWay.java"), StandardCharsets.UTF_8);
+        assertTrue(swSrc.contains("long baseBossDamage = 200_000L * level;")
+                && swSrc.contains("long baseBossMaxHealth = 2_000_000L * level;")
+                && swSrc.contains("baseBossDamage * 5L")
+                && swSrc.contains("baseBossDamage * 10L"),
+                "SnakeWay computes SAIBAMEN (1x), NADIC (5x), CADICH (10x) from base stats");
+        assertFalse(swSrc.contains("bossDamage * 5") || swSrc.contains("bossDamage * 10"),
+                "SnakeWay eliminates *5 * 10 = *50 compounding");
+
+        // --- 7. GuildBossService, ConstTournament, PetService ---
+        String gbSrc = Files.readString(Path.of("src/services_dungeon/GuildBossService.java"), StandardCharsets.UTF_8);
+        assertTrue(gbSrc.contains("synchronized (activeClanBosses)"),
+                "GuildBossService synchronizes activeClanBosses in ensureGuildBossSpawned");
+        assertTrue(gbSrc.contains("StageConfig nextCfg = getStageConfig(outStage);")
+                && gbSrc.contains("ensureGuildBossSpawned(player, run.clanId, nextCfg);"),
+                "GuildBossService.recordHit respawns SprintEventBoss on stage clear");
+        assertTrue(gbSrc.contains("activeClanBosses.remove(run.clanId);")
+                && gbSrc.contains("activeClanBossStages.remove(run.clanId);"),
+                "GuildBossService clears boss maps when allCleared");
+
+        assertTrue(consts.ConstTournament.TEXT_VO_DICH.contains("50 ngọc")
+                && consts.ConstTournament.TEXT_VO_DICH.contains("5 viên đá nâng cấp"),
+                "ConstTournament.TEXT_VO_DICH mentions both 50 ngọc and 5 viên đá nâng cấp");
+
+        String psSrc = Files.readString(Path.of("src/services/PetService.java"), StandardCharsets.UTF_8);
+        int petNullGuards = psSrc.split("player\\.pet != null", -1).length - 1;
+        assertTrue(petNullGuards >= 9, "PetService guards player.pet != null in async threads (" + petNullGuards + ")");
+
+        // --- 8. #1904 Giáp tập luyện cấp 6 SQL ---
+        String sqlSrc = Files.readString(Path.of("scripts/enable_all_features_and_giap6_icon.sql"), StandardCharsets.UTF_8);
+        assertTrue(sqlSrc.contains("INSERT INTO `item_template`")
+                && sqlSrc.contains("ON DUPLICATE KEY UPDATE"),
+                "enable_all_features_and_giap6_icon.sql uses idempotent INSERT ... ON DUPLICATE KEY UPDATE");
+        assertTrue(sqlSrc.contains("`TYPE` = 32")
+                && sqlSrc.contains("`NAME` = 'Giáp tập luyện cấp 6'")
+                && sqlSrc.contains("`icon_id` = 29321")
+                && sqlSrc.contains("`is_up_to_up` = 0"),
+                "enable_all_features_and_giap6_icon.sql sets #1904 TYPE=32, NAME, icon_id=29321, is_up_to_up=0");
+
+        // --- 9. web/includes/forum_service.php & forum-epic.css ---
+        String forumPhp = Files.readString(Path.of("web/includes/forum_service.php"), StandardCharsets.UTF_8);
+        assertTrue(forumPhp.contains("function forum_is_safe_local_image(string $path): bool"),
+                "forum_service.php defines forum_is_safe_local_image()");
+        assertTrue(forumPhp.contains("str_contains($path, '..')")
+                && forumPhp.contains("str_contains($path, '//')")
+                && forumPhp.contains("str_contains($path, '\\\\')"),
+                "forum_is_safe_local_image rejects traversal, //, and backslash");
+        String imgRegex = "^images/[a-zA-Z0-9_./-]+\\.(?:png|jpg|jpeg|gif|webp)$";
+        assertTrue(forumPhp.contains(imgRegex),
+                "forum_service.php contains exact safe local image allowlist regex");
+        java.util.regex.Pattern safeImgPat = java.util.regex.Pattern.compile(imgRegex, java.util.regex.Pattern.CASE_INSENSITIVE);
+        for (String okPath : new String[]{
+                "images/guides/guide_newbie_roadmap.png",
+                "images/banner_maps_193_197_200.png",
+                "images/a/b-c_1.webp",
+                "images/test.JPG",
+                "images/x.gif"
+        }) {
+            assertTrue(safeImgPat.matcher(okPath).matches(),
+                    "forum_is_safe_local_image regex allows valid local path: " + okPath);
+        }
+        for (String badPath : new String[]{
+                "https://evil.com/a.png",
+                "http://x.com/a.jpg",
+                "images/../config.php.png",
+                "images//a.png",
+                "images\\a.png",
+                "/images/a.png",
+                "images/a.svg",
+                "images/a.php",
+                "javascript:alert(1).png",
+                ""
+        }) {
+            boolean phpAccepts = !badPath.isEmpty()
+                    && !badPath.contains("..")
+                    && !badPath.contains("//")
+                    && !badPath.contains("\\")
+                    && safeImgPat.matcher(badPath).matches();
+            assertFalse(phpAccepts, "forum_is_safe_local_image rejects unsafe path: " + badPath);
+        }
+
+        for (String callout : new String[]{"[!IMPORTANT]", "[!NOTE]", "[!WARNING]", "[!CAUTION]", "[!REWARD]", "[!WARN]", "[!TIP]"}) {
+            String token;
+            if (callout.equals("[!WARN]") || callout.equals("[!WARNING]")) {
+                token = "!(WARN|WARNING)";
+            } else {
+                token = "\\[!" + callout.substring(2, callout.length() - 1) + "\\]";
+            }
+            assertTrue(forumPhp.contains(token), "forum_service.php handles callout " + callout);
+        }
+        assertTrue(forumPhp.contains("$tone = 'important';")
+                && forumPhp.contains("fx-callout-' . $tone")
+                && forumPhp.contains("fx-media fx-media-guide")
+                && forumPhp.contains("loading=\"lazy\" decoding=\"async\""),
+                "forum_service.php emits fx-callout-important, fx-media-guide, lazy/async img");
+        assertTrue(forumPhp.contains("function forum_extract_toc(string $raw): array")
+                && forumPhp.contains("'id' => 'sec-' . $secIndex")
+                && forumPhp.contains("<h2 id=\"sec-' . $secIndex . '\""),
+                "forum_service.php emits matching sec-N anchors for forum_extract_toc");
+        assertTrue(forumPhp.contains("preg_replace('/!\\[[^\\]]*\\]\\([^)]*\\)/', '', $t)"),
+                "forum_excerpt strips inline markdown images");
+
+        String cssSrc = Files.readString(Path.of("web/view/static/css/forum-epic.css"), StandardCharsets.UTF_8);
+        String fxCodeBlock = extractJavaBlock(cssSrc, ".fx-code {");
+        assertTrue(fxCodeBlock != null && fxCodeBlock.contains("font-family: inherit;")
+                && fxCodeBlock.contains("border: none;")
+                && fxCodeBlock.contains("display: inline;")
+                && fxCodeBlock.contains("font-size: inherit;"),
+                "forum-epic.css .fx-code uses inline inherit pill with border: none");
+        assertFalse(fxCodeBlock != null && (fxCodeBlock.contains("monospace") || fxCodeBlock.contains("transform: scale")),
+                "forum-epic.css .fx-code has no monospace or scale jump");
+        assertTrue(cssSrc.contains(".fx-toc {") && cssSrc.contains(".fx-callout-important {")
+                && cssSrc.contains(".fx-media-guide {"),
+                "forum-epic.css defines .fx-toc, .fx-callout-important, and .fx-media-guide");
     }
 }
