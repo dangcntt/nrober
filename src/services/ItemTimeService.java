@@ -157,7 +157,7 @@ public class ItemTimeService {
                 return;
             }
 
-            tdltOption.param = (int) Math.min(minleft, Integer.MAX_VALUE);
+            tdltOption.param = (int) Math.max(0L, Math.min(minleft, Short.MAX_VALUE));
             int timeTDLTInSecondsLimited = (int) activeSeconds;
 
             player.itemTime.isUseTDLT = true;

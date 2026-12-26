@@ -8,7 +8,6 @@ import mob.BigBoss;
 import mob.Mob;
 import network.Message;
 import player.Player;
-import services.ItemService;
 import services.Service;
 import utils.Util;
 
@@ -114,11 +113,23 @@ public class Hirudegarn extends BigBoss {
                     short[] possibleIds = {555, 557, 559};
                     short idItem = possibleIds[Util.nextInt(possibleIds.length)];
                     ItemMap it = new ItemMap(this.zone, idItem, 1, this.location.x, yDrop, -1);
-                    ItemMap itemWithOptions = ItemService.gI().randDoTL(this.zone, 1, this.location.x, yDrop, -1);
-                    if (itemWithOptions != null && itemWithOptions.options != null) {
-                        it.options.clear();
-                        it.options.addAll(itemWithOptions.options);
+                    int tiLe = Util.nextInt(100, 115);
+                    int baseDef = switch (idItem) {
+                        case 555 -> 800;
+                        case 557 -> 850;
+                        case 559 -> 900;
+                        default -> 800;
+                    };
+                    it.options.clear();
+                    it.options.add(new ItemOption(47, baseDef * tiLe / 100));
+                    if (tiLe > 100) {
+                        it.options.add(new ItemOption(206, tiLe - 100));
                     }
+                    if (Util.isTrue(30, 100) && Util.isTrue(70, 100)) {
+                        short[] bonusOptions = {86, 87};
+                        it.options.add(new ItemOption(bonusOptions[Util.nextInt(bonusOptions.length)], 0));
+                    }
+                    it.options.add(new ItemOption(21, Util.nextInt(15, 17)));
                     Service.gI().dropItemMap(this.zone, it);
                 }
                 Service.gI().sendBigBoss2(this.zone, action, this);

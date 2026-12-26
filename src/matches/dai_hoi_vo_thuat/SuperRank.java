@@ -28,7 +28,9 @@ public final class SuperRank implements Runnable {
     private Player player;
     private Boss rival;
     private long playerId, rivalId;
-    private boolean isCompeting, win;
+    private volatile boolean isCompeting, win;
+    private boolean rivalLeftOrDisposed;
+    private boolean disposed;
     private int timeUp = 0, timeDown = 180, error = 0;
     private int rankWin, rankLose;
     private long matchStartMs;
@@ -110,7 +112,7 @@ public final class SuperRank implements Runnable {
     }
 
     private void update() {
-        if (win) {
+        if (disposed || !isCompeting || win) {
             return;
         }
 
@@ -184,16 +186,35 @@ public final class SuperRank implements Runnable {
         }
     }
 
-    private void finishCombat() {
-        if (rival != null) {
-            rival.leaveMap();
+    private void disposeDHVT(Player p) {
+        if (p != null && p.pvp instanceof DHVT dhvt) {
+            dhvt.dispose();
         }
-        if (player != null && player.zone != null && player.zone.equals(zone)) {
-            if (player.isDie()) {
-                Service.gI().hsChar(player, player.nPoint.hpMax, player.nPoint.mpMax);
+    }
+
+    private void finishCombat() {
+        Boss rivalToLeave = null;
+        Player localPlayer = null;
+        Zone localZone = null;
+        synchronized (this) {
+            if (rival != null && !rivalLeftOrDisposed) {
+                rivalLeftOrDisposed = true;
+                rivalToLeave = rival;
             }
-            PlayerService.gI().changeAndSendTypePK(player, ConstPlayer.NON_PK);
-            Service.gI().sendPlayerVS(player, null, (byte) 0);
+            localPlayer = player;
+            localZone = zone;
+        }
+        if (rivalToLeave != null) {
+            disposeDHVT(rivalToLeave);
+            rivalToLeave.leaveMap();
+        }
+        disposeDHVT(localPlayer);
+        if (localPlayer != null && localPlayer.zone != null && localPlayer.zone.equals(localZone)) {
+            if (localPlayer.isDie()) {
+                Service.gI().hsChar(localPlayer, localPlayer.nPoint.hpMax, localPlayer.nPoint.mpMax);
+            }
+            PlayerService.gI().changeAndSendTypePK(localPlayer, ConstPlayer.NON_PK);
+            Service.gI().sendPlayerVS(localPlayer, null, (byte) 0);
         }
     }
 
@@ -283,18 +304,24 @@ public final class SuperRank implements Runnable {
         }
     }
 
-    public void dispose() {
-        if (player != null && player.location != null) {
-            Service.gI().setPos(player, Util.nextInt(250, 450), 360);
+    public synchronized void dispose() {
+        if (disposed) {
+            return;
         }
-        resetZoneInfo();
+        disposed = true;
         isCompeting = false;
-
         if (player != null) {
+            disposeDHVT(player);
+            if (player.location != null) {
+                Service.gI().setPos(player, Util.nextInt(250, 450), 360);
+            }
             player.isPKDHVT = false;
         }
+        resetZoneInfo();
 
-        if (rival != null) {
+        if (rival != null && !rivalLeftOrDisposed) {
+            rivalLeftOrDisposed = true;
+            disposeDHVT(rival);
             rival.dispose();
         }
 

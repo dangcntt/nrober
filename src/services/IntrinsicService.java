@@ -167,16 +167,21 @@ public class IntrinsicService {
     }
 
     public void openVip(Player player) {
+        if (player == null || player.nPoint == null || player.inventory == null || player.playerIntrinsic == null) {
+            return;
+        }
         if (player.nPoint.power >= 10000000000L) {
             int gemRequire = 100;
-            if (player.inventory.gem >= 100) {
-                player.inventory.gem -= gemRequire;
-                PlayerService.gI().sendInfoHpMpMoney(player);
-                changeIntrinsic(player);
-                player.playerIntrinsic.countOpen = 0;
-            } else {
-                Service.gI().sendThongBao(player, "Bạn không có đủ ngọc, còn thiếu "
-                        + (gemRequire - player.inventory.gem) + " ngọc nữa");
+            synchronized (player.inventory) {
+                if (player.inventory.gem >= gemRequire) {
+                    player.inventory.gem -= gemRequire;
+                    PlayerService.gI().sendInfoHpMpMoney(player);
+                    changeIntrinsic(player);
+                    player.playerIntrinsic.countOpen = 0;
+                } else {
+                    Service.gI().sendThongBao(player, "Bạn không có đủ ngọc, còn thiếu "
+                            + (gemRequire - player.inventory.gem) + " ngọc nữa");
+                }
             }
         } else {
             Service.gI().sendThongBao(player, "Yêu cầu sức mạnh tối thiểu 10 tỷ");

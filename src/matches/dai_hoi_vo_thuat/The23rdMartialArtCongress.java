@@ -45,14 +45,22 @@ public class The23rdMartialArtCongress {
     @Setter
     private int timeWait;
 
-    public boolean endChallenge;
+    public volatile boolean endChallenge;
 
     @Setter
     @Getter
     private Zone zone;
 
-    public void update() {
+    private void disposeDHVT(Player p) {
+        if (p != null && p.pvp instanceof DHVT dhvt) {
+            dhvt.dispose();
+        }
+    }
 
+    public void update() {
+        if (endChallenge) {
+            return;
+        }
         if (player == null || player.zone == null || !player.zone.equals(zone)) {
             this.endChallenge();
             return;
@@ -131,7 +139,10 @@ public class The23rdMartialArtCongress {
             if (player.location != null && player.isPKDHVT && !player.isDie() && player.zone != null) {
                 if (boss != null && boss.isDie()) {
                     round++;
-                    boss.leaveMap();
+                    Boss deadBoss = boss;
+                    boss = null;
+                    deadBoss.leaveMap();
+                    disposeDHVT(deadBoss);
                     toTheNextRound();
                     reward();
                 }
@@ -144,8 +155,12 @@ public class The23rdMartialArtCongress {
                 }
             } else {
                 if (boss != null) {
-                    boss.leaveMap();
+                    Boss oldBoss = boss;
+                    boss = null;
+                    oldBoss.leaveMap();
+                    disposeDHVT(oldBoss);
                 }
+                disposeDHVT(player);
                 The23rdMartialArtCongressManager.gI().remove(this);
             }
 
@@ -155,6 +170,12 @@ public class The23rdMartialArtCongress {
     }
 
     public void toTheNextRound() {
+        this.boss = null;
+        if (player == null) {
+            endChallenge();
+            return;
+        }
+        disposeDHVT(player);
         try {
             PlayerService.gI().changeAndSendTypePK(player, ConstPlayer.NON_PK);
             Boss bss = null;
@@ -199,12 +220,14 @@ public class The23rdMartialArtCongress {
                     champion();
                     return;
                 default:
+                    endChallenge();
                     return;
             }
             Service.gI().setPos(player, 335, 264);
             setTimeWait(13);
             setBoss(bss);
         } catch (Exception e) {
+            endChallenge();
         }
     }
 
@@ -260,25 +283,29 @@ public class The23rdMartialArtCongress {
         }
     }
 
-    public void endChallenge() {
+    public synchronized void endChallenge() {
         if (!endChallenge) {
             endChallenge = true;
             reward();
             if (player != null) {
+                disposeDHVT(player);
                 if (player.zone != null) {
                     player.nPoint.hp = player.nPoint.hpMax;
                     player.nPoint.mp = player.nPoint.mpMax;
                     Service.gI().Send_Info_NV(player);
                 }
                 PlayerService.gI().changeAndSendTypePK(player, ConstPlayer.NON_PK);
-                if (player.zone != null && player.zone.map.mapId == 129) {
+                if (player.zone != null && player.zone.map != null && player.zone.map.mapId == 129) {
                     Service.gI().setPos(player, Util.nextInt(200, 500), 360);
                 }
                 player.isPKDHVT = false;
                 Service.gI().sendPlayerVS(player, null, (byte) 0);
             }
             if (boss != null) {
-                boss.leaveMap();
+                Boss oldBoss = boss;
+                boss = null;
+                oldBoss.leaveMap();
+                disposeDHVT(oldBoss);
             }
             zone = null;
             The23rdMartialArtCongressManager.gI().remove(this);

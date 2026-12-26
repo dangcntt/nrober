@@ -337,7 +337,7 @@ public class Zone {
     }
 
     public void pickItem(Player player, int itemMapId) {
-        if (player == null || player.isDie() || player.zone != this) {
+        if (player == null || player.isDie() || player.zone != this || player.inventory == null) {
             return;
         }
         ItemMap itemMap = getItemMapByItemMapId(itemMapId);
@@ -356,18 +356,35 @@ public class Zone {
                                 return;
                             }
 
-                            if (item.template.id == 648) {
-                                if (!InventoryService.gI().findItemTatVoGiangSinh(player)) {
-                                    Service.gI().sendThongBao(player, "Cần thêm Tất,vớ giáng sinh");
-                                    return;
+                            int pickedQty = item.quantity;
+                            boolean missingTatVo = false;
+                            boolean added;
+                            synchronized (player.inventory) {
+                                if (item.template.id == 648 && !InventoryService.gI().findItemTatVoGiangSinh(player)) {
+                                    missingTatVo = true;
+                                    added = false;
+                                } else {
+                                    added = InventoryService.gI().addItemBag(player, item);
+                                    if (added) {
+                                        if (itemMap.itemTemplate.id != 74 && itemMap.itemTemplate.id != 78) {
+                                            itemMap.isPickedUp = true;
+                                        }
+                                        if (item.template.id == 648) {
+                                            Item tatVo = InventoryService.gI().findItemBag(player, 649);
+                                            if (tatVo != null) {
+                                                InventoryService.gI().subQuantityItemsBag(player, tatVo, 1);
+                                            }
+                                        }
+                                    }
                                 }
                             }
 
-                            int pickedQty = item.quantity;
-                            if (InventoryService.gI().addItemBag(player, item)) {
-                                if (itemMap.itemTemplate.id != 74 && itemMap.itemTemplate.id != 78) {
-                                    itemMap.isPickedUp = true;
-                                }
+                            if (missingTatVo) {
+                                Service.gI().sendThongBao(player, "Cần thêm Tất,vớ giáng sinh");
+                                return;
+                            }
+
+                            if (added) {
                                 int itemType = item.template.type;
                                 Message msg = null;
                                 try {
@@ -389,12 +406,6 @@ public class Zone {
                                                 default -> {
                                                     if (item.template.type >= 0 && item.template.type < 5) {
                                                         msg.writer().writeUTF("Bạn nhận được " + item.template.name);
-                                                    }
-                                                    if (item.template.id == 648) {
-                                                        Item tatVo = InventoryService.gI().findItemBag(player, 649);
-                                                        if (tatVo != null) {
-                                                            InventoryService.gI().subQuantityItemsBag(player, tatVo, 1);
-                                                        }
                                                     }
                                                     InventoryService.gI().sendItemBags(player);
                                                 }
@@ -528,18 +539,21 @@ public class Zone {
     }
 
     public void loadBoss(Boss boss) {
+        if (boss == null || this.map == null) {
+            return;
+        }
         try {
             if (MapService.gI().isMapOffline(this.map.mapId)) {
                 //Load boss
                 for (Player pl : this.bosses) {
-                    if (!boss.equals(pl) && !pl.isPl() && !pl.isPet && !pl.isNewPet) {
+                    if (pl != null && !boss.equals(pl) && !pl.isPl() && !pl.isPet && !pl.isNewPet) {
                         infoPlayer(boss, pl);
                         infoPlayer(pl, boss);
                     }
                 }
             } else {
                 for (Player pl : this.bosses) {
-                    if (!boss.equals(pl)) {
+                    if (pl != null && !boss.equals(pl)) {
                         infoPlayer(boss, pl);
                         infoPlayer(pl, boss);
                     }
@@ -551,6 +565,9 @@ public class Zone {
     }
 
     private void infoPlayer(Player plReceive, Player plInfo) {
+        if (plReceive == null || plInfo == null || plInfo.location == null) {
+            return;
+        }
         Message msg;
         try {
             msg = new Message(-5);
@@ -571,8 +588,8 @@ public class Zone {
             msg.writer().writeByte(plInfo.gender);
             msg.writer().writeShort(plInfo.getHead());
             msg.writer().writeUTF(Service.gI().name(plInfo));
-            msg.writer().writeInt(plInfo.nPoint.hp);
-            msg.writer().writeInt(plInfo.nPoint.hpMax);
+            msg.writer().writeInt(plInfo.nPoint != null ? plInfo.nPoint.hp : 0);
+            msg.writer().writeInt(plInfo.nPoint != null ? plInfo.nPoint.hpMax : 0);
             msg.writer().writeShort(plInfo.getBody());
             msg.writer().writeShort(plInfo.getLeg());
             int flagbag = plInfo.getFlagBag();
@@ -593,7 +610,7 @@ public class Zone {
             msg.writer().writeByte(0); // num eff
 
             //byte templateId, int timeStart, int timeLenght, short param
-            msg.writer().writeByte(plInfo.idMark.getIdSpaceShip());
+            msg.writer().writeByte(plInfo.idMark != null ? plInfo.idMark.getIdSpaceShip() : 0);
 
             msg.writer().writeByte(plInfo.effectSkill != null && plInfo.effectSkill.isMonkey ? 1 : 0);
             msg.writer().writeShort(plInfo.getMount());
@@ -758,8 +775,12 @@ public class Zone {
     }
 
     public TrapMap isInTrap(Player player) {
+        if (player == null || player.idMark == null || player.zone == null || player.location == null || this.trapMaps == null) {
+            return null;
+        }
         for (TrapMap trap : this.trapMaps) {
-            if (player.location.x >= trap.x && player.location.x <= trap.x + trap.w
+            if (trap != null
+                    && player.location.x >= trap.x && player.location.x <= trap.x + trap.w
                     && player.location.y >= trap.y && player.location.y <= trap.y + trap.h) {
                 return trap;
             }

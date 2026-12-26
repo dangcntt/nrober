@@ -311,8 +311,12 @@ public class InventoryService {
     }
 
     private Item putItemBag(Player player, Item item) {
+        if (player == null || player.inventory == null || player.inventory.itemsBag == null) {
+            return item;
+        }
         for (int i = 0; i < player.inventory.itemsBag.size(); i++) {
-            if (!player.inventory.itemsBag.get(i).isNotNullItem()) {
+            Item slot = player.inventory.itemsBag.get(i);
+            if (slot == null || !slot.isNotNullItem()) {
                 player.inventory.itemsBag.set(i, item);
                 Item sItem = ItemService.gI().createItemNull();
                 return sItem;
@@ -322,8 +326,12 @@ public class InventoryService {
     }
 
     private Item putItemBox(Player player, Item item) {
+        if (player == null || player.inventory == null || player.inventory.itemsBox == null) {
+            return item;
+        }
         for (int i = 0; i < player.inventory.itemsBox.size(); i++) {
-            if (!player.inventory.itemsBox.get(i).isNotNullItem()) {
+            Item slot = player.inventory.itemsBox.get(i);
+            if (slot == null || !slot.isNotNullItem()) {
                 player.inventory.itemsBox.set(i, item);
                 Item sItem = ItemService.gI().createItemNull();
                 return sItem;
@@ -333,11 +341,11 @@ public class InventoryService {
     }
 
     public Item putItemBody(Player player, Item item) {
-        byte type = item.getType();
-        Item sItem = item;
-        if (!item.isNotNullItem()) {
-            return sItem;
+        if (player == null || player.inventory == null || player.inventory.itemsBody == null
+                || player.nPoint == null || item == null || !item.isNotNullItem()) {
+            return item;
         }
+        Item sItem = item;
 
         // Kiểm tra các loại item hợp lệ
         switch (item.template.type) {
@@ -368,10 +376,12 @@ public class InventoryService {
 
         // Kiểm tra yêu cầu sức mạnh
         long powerRequire = item.template.strRequire;
-        for (Item.ItemOption io : item.itemOptions) {
-            if (io.optionTemplate.id == 21) {
-                powerRequire = io.param * 1000000000L;
-                break;
+        if (item.itemOptions != null) {
+            for (Item.ItemOption io : item.itemOptions) {
+                if (io != null && io.optionTemplate != null && io.optionTemplate.id == 21) {
+                    powerRequire = io.param * 1000000000L;
+                    break;
+                }
             }
         }
         if (player.nPoint.power < powerRequire) {
@@ -694,27 +704,90 @@ public class InventoryService {
             return;
         }
         boolean moved = false;
+        boolean clearPetFollow = false;
+        boolean clearNewPet = false;
         synchronized (player.inventory) {
             if (index < 0 || index >= player.inventory.itemsBody.size()) {
                 return;
             }
             Item item = player.inventory.itemsBody.get(index);
             if (item != null && item.isNotNullItem()) {
-                player.inventory.itemsBody.set(index, putItemBox(player, item));
-                sortItems(player.inventory.itemsBox);
-                moved = true;
+                Item remaining = putItemBox(player, item);
+                if (remaining != item) {
+                    if (index == 12) {
+                        clearPetFollow = true;
+                    }
+                    if (index == 7 && !player.isPet && item.template != null && item.template.type != 25) {
+                        clearNewPet = true;
+                    }
+                    player.inventory.itemsBody.set(index, remaining);
+                    sortItems(player.inventory.itemsBox);
+                    moved = true;
+                }
             }
         }
         if (moved) {
+            if (clearPetFollow) {
+                Service.gI().sendPetFollow(player, (short) 0);
+            }
+            if (clearNewPet && player.newPet != null) {
+                ChangeMapService.gI().exitMap(player.newPet);
+                player.newPet.dispose();
+                player.newPet = null;
+            }
             sendItemBody(player);
             sendItemBox(player);
-            Service.gI().point(player);
+            Service.gI().player(player);
+            if (player.zone != null) {
+                player.zone.load_Me_To_Another(player);
+                player.zone.load_Another_To_Me(player);
+            }
             Service.gI().Send_Caitrang(player);
+            Service.gI().sendFlagBag(player);
+            Service.gI().point(player);
+            Service.gI().refreshEquipmentAura(player, false);
         }
     }
 
     private void __________________Gửi_danh_sách_item_cho_người_chơi________() {
         //**********************************************************************
+    }
+
+    private void writeItemOptions(Message msg, List<Item.ItemOption> itemOptions) throws Exception {
+        if (itemOptions == null || itemOptions.isEmpty()) {
+            msg.writer().writeByte(0);
+            return;
+        }
+        int validCount = 0;
+        for (int j = 0; j < itemOptions.size(); j++) {
+            Item.ItemOption io = itemOptions.get(j);
+            if (io != null && io.optionTemplate != null) {
+                validCount++;
+            }
+        }
+        msg.writer().writeByte(validCount);
+        for (int j = 0; j < itemOptions.size(); j++) {
+            Item.ItemOption io = itemOptions.get(j);
+            if (io == null || io.optionTemplate == null) {
+                continue;
+            }
+            if (io.optionTemplate.id == 213) {
+                int opId = 213;
+                int param = io.param;
+                if (param > 1_000_000) {
+                    opId = 223;
+                    param /= 1_000_000;
+                } else if (param > 1000) {
+                    opId = 222;
+                    param /= 1000;
+                }
+                msg.writer().writeByte(opId);
+                msg.writer().writeShort(param);
+            } else {
+                msg.writer().writeByte(io.optionTemplate.id);
+                msg.writer().writeShort(io.param);
+            }
+        }
     }
 
     public void sendItemBags(Player player) {
@@ -738,27 +811,7 @@ public class InventoryService {
                     msg.writer().writeInt(item.quantity);
                     msg.writer().writeUTF(item.getInfo());
                     msg.writer().writeUTF(item.getContent());
-                    List<Item.ItemOption> itemOptions = item.itemOptions;
-                    msg.writer().writeByte(itemOptions.size()); //options
-                    for (int j = 0; j < itemOptions.size(); j++) {
-                        Item.ItemOption io = itemOptions.get(j);
-                        if (io.optionTemplate.id == 213) {
-                            int opId = 213;
-                            int param = io.param;
-                            if (param > 1_000_000) {
-                                opId = 223;
-                                param /= 1_000_000;
-                            } else if (param > 1000) {
-                                opId = 222;
-                                param /= 1000;
-                            }
-                            msg.writer().writeByte(opId);
-                            msg.writer().writeShort(param);
-                        } else {
-                            msg.writer().writeByte(io.optionTemplate.id);
-                            msg.writer().writeShort(io.param);
-                        }
-                    }
+                    writeItemOptions(msg, item.itemOptions);
                 }
             }
             player.sendMessage(msg);
@@ -790,26 +843,7 @@ public class InventoryService {
                         msg.writer().writeInt(item.quantity);
                         msg.writer().writeUTF(item.getInfo());
                         msg.writer().writeUTF(item.getContent());
-                        List<Item.ItemOption> itemOptions = item.itemOptions;
-                        msg.writer().writeByte(itemOptions.size());
-                        for (Item.ItemOption itemOption : itemOptions) {
-                            if (itemOption.optionTemplate.id == 213) {
-                                int opId = 213;
-                                int param = itemOption.param;
-                                if (param > 1_000_000) {
-                                    opId = 223;
-                                    param /= 1_000_000;
-                                } else if (param > 1000) {
-                                    opId = 222;
-                                    param /= 1000;
-                                }
-                                msg.writer().writeByte(opId);
-                                msg.writer().writeShort(param);
-                            } else {
-                                msg.writer().writeByte(itemOption.optionTemplate.id);
-                                msg.writer().writeShort(itemOption.param);
-                            }
-                        }
+                        writeItemOptions(msg, item.itemOptions);
                     }
                 }
             }
@@ -840,25 +874,7 @@ public class InventoryService {
                         msg.writer().writeInt(it.quantity);
                         msg.writer().writeUTF(it.getInfo());
                         msg.writer().writeUTF(it.getContent());
-                        msg.writer().writeByte(it.itemOptions.size());
-                        for (Item.ItemOption io : it.itemOptions) {
-                            if (io.optionTemplate.id == 213) {
-                                int opId = 213;
-                                int param = io.param;
-                                if (param > 1_000_000) {
-                                    opId = 223;
-                                    param /= 1_000_000;
-                                } else if (param > 1000) {
-                                    opId = 222;
-                                    param /= 1000;
-                                }
-                                msg.writer().writeByte(opId);
-                                msg.writer().writeShort(param);
-                            } else {
-                                msg.writer().writeByte(io.optionTemplate.id);
-                                msg.writer().writeShort(io.param);
-                            }
-                        }
+                        writeItemOptions(msg, it.itemOptions);
                     }
                 }
             }
@@ -1006,27 +1022,31 @@ public class InventoryService {
                 return false;
             }
         }
-        // Check item rồng nhí vĩnh viễn
-        if (item.template.id >= 1765 && item.template.id <= 1771) {
-            boolean check_options = false;
-            for (Item.ItemOption op : item.itemOptions) {
-                if (op.optionTemplate != null && op.optionTemplate.id == 93) {
-                    check_options = true;
-                    break;
-                }
-            }
-            if (!check_options) {
-                BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.ME_RONG, 1);
-            }
-        }
         boolean added = addItemList(player.inventory.itemsBag, item);
-        if (added && item.template != null && item.template.type == 5
-                && !player.isBot && !player.isPet && !player.isBoss) {
-            try {
-                if (services.CodexService.gI().isEnabled()) {
-                    services.CodexService.gI().onCostumeAcquired(player, item.template.id);
+        if (added && item.template != null) {
+            // Check item rồng nhí vĩnh viễn
+            if (item.template.id >= 1765 && item.template.id <= 1771) {
+                boolean check_options = false;
+                if (item.itemOptions != null) {
+                    for (Item.ItemOption op : item.itemOptions) {
+                        if (op != null && op.optionTemplate != null && op.optionTemplate.id == 93) {
+                            check_options = true;
+                            break;
+                        }
+                    }
                 }
-            } catch (Exception ignored) {
+                if (!check_options) {
+                    BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.ME_RONG, 1);
+                }
+            }
+            if (item.template.type == 5
+                    && !player.isBot && !player.isPet && !player.isBoss) {
+                try {
+                    if (services.CodexService.gI().isEnabled()) {
+                        services.CodexService.gI().onCostumeAcquired(player, item.template.id);
+                    }
+                } catch (Exception ignored) {
+                }
             }
         }
         return added;
@@ -1054,7 +1074,7 @@ public class InventoryService {
                     boolean updated = false;
                     for (Item.ItemOption io : it.itemOptions) {
                         if (io != null && io.optionTemplate != null && io.optionTemplate.id == idParam[0]) {
-                            long newParam = (long) io.param + (long) idParam[1];
+                            long newParam = (long) io.param + ((long) idParam[1] * Math.max(1, itemAdd.quantity));
                             if (newParam > Integer.MAX_VALUE) {
                                 newParam = Integer.MAX_VALUE;
                             } else if (newParam < Integer.MIN_VALUE) {
@@ -1195,9 +1215,12 @@ public class InventoryService {
     }
 
     public byte getCountEmptyListItem(List<Item> list) {
+        if (list == null) {
+            return 0;
+        }
         byte count = 0;
         for (Item item : list) {
-            if (!item.isNotNullItem()) {
+            if (item == null || !item.isNotNullItem()) {
                 count++;
             }
         }
@@ -1380,6 +1403,10 @@ public class InventoryService {
     }
 
     public boolean fullSetThan(Player player) {
+        if (player == null || player.inventory == null || player.inventory.itemsBody == null
+                || player.inventory.itemsBody.size() < 5) {
+            return false;
+        }
         for (int i = 0; i < 5; i++) {
             Item item = player.inventory.itemsBody.get(i);
             if (item == null || item.template == null || item.template.level != 13) {
@@ -1424,13 +1451,19 @@ public class InventoryService {
     }
 
     private void handleOption210(Item item) {
+        if (item == null || item.itemOptions == null) {
+            return;
+        }
         for (int i = 0; i < item.itemOptions.size(); i++) {
             Item.ItemOption io = item.itemOptions.get(i);
+            if (io == null || io.optionTemplate == null) {
+                continue;
+            }
             if (io.optionTemplate.id == 210) {
                 int option210Index = i;
                 item.itemOptions.remove(i);
-                int numberOfOptionsToAdd = io.param;
-                int[] allOptions = {8, 14, 108, 94, 108, 16, 80, 81, 97, 100, 101, 104, 106};
+                int[] allOptions = {8, 14, 108, 94, 16, 80, 81, 97, 100, 101, 104, 106};
+                int numberOfOptionsToAdd = Math.min(Math.max(0, io.param), allOptions.length);
                 List<Integer> selectedOptions = new ArrayList<>();
                 while (selectedOptions.size() < numberOfOptionsToAdd && selectedOptions.size() < allOptions.length) {
                     int randomIndex = (int) (Math.random() * allOptions.length);
@@ -1442,7 +1475,7 @@ public class InventoryService {
                 List<Item.ItemOption> newOptions = new ArrayList<>();
                 for (int option : selectedOptions) {
                     int newParam = 0;
-                    if (option == 8 || option == 14 || option == 108 || option == 94 || option == 108) {
+                    if (option == 8 || option == 14 || option == 108 || option == 94) {
                         newParam = 3 + (int) (Math.random() * 3);
                     } else if (option == 16 || option == 80 || option == 81 || option == 97 || option == 100 || option == 101 || option == 104) {
                         newParam = 10 + (int) (Math.random() * 16);

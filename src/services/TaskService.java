@@ -44,6 +44,7 @@ public class TaskService {
      * Làm cùng số người trong bang
      */
     private static final byte NMEMBER_DO_TASK_TOGETHER = 2;
+    // TODO: persist claimedCayThongPlayers in DB so claims survive server restarts.
     private final Set<Long> claimedCayThongPlayers = ConcurrentHashMap.newKeySet();
 
     private static services.TaskService i;
@@ -73,26 +74,36 @@ public class TaskService {
     }
 
     public void sendTaskMain(Player player) {
+        if (player == null || player.playerTask == null || player.playerTask.taskMain == null
+                || player.playerTask.taskMain.subTasks == null || player.playerTask.taskMain.subTasks.isEmpty()) {
+            return;
+        }
+        TaskMain taskMain = player.playerTask.taskMain;
+        int subIdx = taskMain.index;
+        if (subIdx < 0 || subIdx >= taskMain.subTasks.size()) {
+            subIdx = Math.max(0, Math.min(subIdx, taskMain.subTasks.size() - 1));
+            taskMain.index = (byte) subIdx;
+        }
         Message msg = null;
         try {
             msg = new Message(40);
-            msg.writer().writeShort(player.playerTask.taskMain.id);
-            msg.writer().writeByte(player.playerTask.taskMain.index);
-            msg.writer().writeUTF(player.playerTask.taskMain.name);
-            msg.writer().writeUTF(player.playerTask.taskMain.detail);
-            msg.writer().writeByte(player.playerTask.taskMain.subTasks.size());
-            for (SubTaskMain stm : player.playerTask.taskMain.subTasks) {
+            msg.writer().writeShort(taskMain.id);
+            msg.writer().writeByte(subIdx);
+            msg.writer().writeUTF(taskMain.name);
+            msg.writer().writeUTF(taskMain.detail);
+            msg.writer().writeByte(taskMain.subTasks.size());
+            for (SubTaskMain stm : taskMain.subTasks) {
                 msg.writer().writeUTF(stm.name);
                 msg.writer().writeByte(stm.npcId);
                 msg.writer().writeShort(stm.mapId);
-                if (stm.notify.isEmpty()) {
+                if (stm.notify == null || stm.notify.isEmpty()) {
                     msg.writer().writeUTF("");
                 } else {
                     msg.writer().writeUTF(stm.notify);
                 }
             }
-            msg.writer().writeShort(player.playerTask.taskMain.subTasks.get(player.playerTask.taskMain.index).count);
-            for (SubTaskMain stm : player.playerTask.taskMain.subTasks) {
+            msg.writer().writeShort(taskMain.subTasks.get(subIdx).count);
+            for (SubTaskMain stm : taskMain.subTasks) {
                 msg.writer().writeShort(stm.maxCount);
             }
             player.sendMessage(msg);
@@ -130,21 +141,39 @@ public class TaskService {
                     + "). Các nhiệm vụ tiếp theo sẽ mở trong đợt cập nhật sắp tới!");
             return;
         }
+        TaskMain nextTask = TaskService.gI().getTaskMainById(player, nextId);
+        if (nextTask == null || nextTask == player.playerTask.taskMain
+                || nextTask.subTasks == null || nextTask.subTasks.isEmpty()) {
+            if (player.playerTask.taskMain.subTasks != null && !player.playerTask.taskMain.subTasks.isEmpty()) {
+                player.playerTask.taskMain.index = (byte) Math.max(0, player.playerTask.taskMain.subTasks.size() - 1);
+            }
+            return;
+        }
         rewardDoneTask(player);
-        player.playerTask.taskMain = TaskService.gI().getTaskMainById(player, nextId);
+        player.playerTask.taskMain = nextTask;
+        int subIdx = Math.max(0, Math.min(nextTask.index, nextTask.subTasks.size() - 1));
+        nextTask.index = (byte) subIdx;
         sendTaskMain(player);
         Service.gI().sendThongBao(player, "Nhiệm vụ tiếp theo của bạn là "
-                + player.playerTask.taskMain.subTasks.get(player.playerTask.taskMain.index).name);
+                + nextTask.subTasks.get(subIdx).name);
         if (player.nPoint != null) {
             checkDoneTaskPower(player, player.nPoint.power);
         }
     }
 
     public void sendUpdateCountSubTask(Player player) {
+        if (player == null || player.playerTask == null || player.playerTask.taskMain == null
+                || player.playerTask.taskMain.subTasks == null || player.playerTask.taskMain.subTasks.isEmpty()) {
+            return;
+        }
+        int subIdx = player.playerTask.taskMain.index;
+        if (subIdx < 0 || subIdx >= player.playerTask.taskMain.subTasks.size()) {
+            return;
+        }
         Message msg = null;
         try {
             msg = new Message(43);
-            msg.writer().writeShort(player.playerTask.taskMain.subTasks.get(player.playerTask.taskMain.index).count);
+            msg.writer().writeShort(player.playerTask.taskMain.subTasks.get(subIdx).count);
             player.sendMessage(msg);
         } catch (IOException e) {
         } finally {
@@ -171,21 +200,32 @@ public class TaskService {
     }
 
     public void sendInfoCurrentTask(Player player) {
+        if (player == null || player.playerTask == null || player.playerTask.taskMain == null
+                || player.playerTask.taskMain.subTasks == null || player.playerTask.taskMain.subTasks.isEmpty()) {
+            return;
+        }
+        int subIdx = player.playerTask.taskMain.index;
+        if (subIdx < 0 || subIdx >= player.playerTask.taskMain.subTasks.size()) {
+            return;
+        }
         Service.gI().sendThongBao(player, "Nhiệm vụ hiện tại của bạn là "
-                + player.playerTask.taskMain.subTasks.get(player.playerTask.taskMain.index).name);
+                + player.playerTask.taskMain.subTasks.get(subIdx).name);
     }
 
     public boolean checkDoneTaskTalkNpc(Player player, Npc npc) {
+        if (player == null || npc == null) {
+            return false;
+        }
         switch (npc.tempId) {
             case ConstNpc.QUY_LAO_KAME -> {
-                return (player.gender == ConstPlayer.TRAI_DAT && (doneTask(player, ConstTask.TASK_9_1)
+                return player.gender == ConstPlayer.TRAI_DAT && (doneTask(player, ConstTask.TASK_9_1)
                         || doneTask(player, ConstTask.TASK_10_2)
                         || doneTask(player, ConstTask.TASK_11_3)
                         || doneTask(player, ConstTask.TASK_12_2)
                         || doneTask(player, ConstTask.TASK_13_1)
                         || doneTask(player, ConstTask.TASK_14_3)
                         || doneTask(player, ConstTask.TASK_15_3)
-                        || doneTask(player, ConstTask.TASK_16_3))
+                        || doneTask(player, ConstTask.TASK_16_3)
                         || tryDoneTask13(player)
                         || doneTask(player, ConstTask.TASK_22_2)
                         || doneTask(player, ConstTask.TASK_17_1)
@@ -247,7 +287,8 @@ public class TaskService {
                         || doneTask(player, ConstTask.TASK_22_0));
             }
             case ConstNpc.DR_DRIEF, ConstNpc.CARGO, ConstNpc.CUI -> {
-                return player.zone.map.mapId == 19 && doneTask(player, ConstTask.TASK_17_1);
+                return player.zone != null && player.zone.map != null
+                        && player.zone.map.mapId == 19 && doneTask(player, ConstTask.TASK_17_1);
             }
             case ConstNpc.BUNMA, ConstNpc.DENDE, ConstNpc.APPULE -> {
                 return doneTask(player, ConstTask.TASK_7_2);
@@ -469,7 +510,7 @@ public class TaskService {
     }
 
     public void checkDoneTaskKillBoss(Player player, Boss boss) {
-        if (player != null && !player.isBot && !player.isBoss && !player.isPet) {
+        if (player != null && boss != null && !player.isBot && !player.isBoss && !player.isPet) {
             AchievementService.gI().checkDoneTask(player, ConstAchievement.TRUM_KET_LIEU_BOSS);
             switch ((int) boss.id) {
                 case BossID.KUKU ->
@@ -583,7 +624,7 @@ public class TaskService {
     }
 
     public void checkDoneTaskKillMob(Player player, Mob mob) {
-        if (!player.isBoss && !player.isBot && !player.isPet) {
+        if (player != null && mob != null && !player.isBoss && !player.isBot && !player.isPet) {
             switch (mob.tempId) {
                 case ConstMob.MOC_NHAN ->
                     doneTask(player, ConstTask.TASK_1_0);
@@ -829,7 +870,9 @@ public class TaskService {
                 } catch (Exception ex) {
                 }
                 InventoryService.gI().sendItemBags(player);
-                Service.gI().dropItemMapForMe(player, player.zone.getItemMapByTempId(74));
+                if (player.zone != null) {
+                    Service.gI().dropItemMapForMe(player, player.zone.getItemMapByTempId(74));
+                }
                 npcSay(player, ConstTask.NPC_NHA,
                         "Tốt lắm, đùi gà đây rồi, haha. Ông sẽ nướng tại đống lửa gần kia con có thể ăn bất cứ lúc nào nếu muốn\n"
                         + "À cháu này, vừa nãy ông có nghe thấy 1 tiếng động lớn, hình như có 1 vật thể rơi tại %5, con hãy đến kiểm tra xem\n"
@@ -1300,7 +1343,11 @@ public class TaskService {
     }
 
     private void rewardDoneTask(Player player) {
-        switch (player.playerTask.taskMain.id) {
+        if (player == null || player.playerTask == null || player.playerTask.taskMain == null || player.inventory == null) {
+            return;
+        }
+        int tid = player.playerTask.taskMain.id;
+        switch (tid) {
             case 0:
                 Service.gI().addSMTN(player, (byte) 0, 500, false);
                 Service.gI().addSMTN(player, (byte) 1, 500, false);
@@ -1327,12 +1374,13 @@ public class TaskService {
                 Service.gI().addSMTN(player, (byte) 1, 20000, false);
                 break;
         }
-        if (player.playerTask.taskMain.id > 0 && player.playerTask.taskMain.id < 25) {
-            Service.gI().addSMTN(player, (byte) 2, 500L * (player.playerTask.taskMain.id + 1), false);
-            player.inventory.addGold((player.playerTask.taskMain.id < 5 && player.playerTask.taskMain.id >= 0) ? 100000 * (player.playerTask.taskMain.id + 1) : 500000);
+        if (tid > 0 && tid < 25) {
+            Service.gI().addSMTN(player, (byte) 2, 500L * (tid + 1), false);
+            synchronized (player.inventory) {
+                player.inventory.addGold((tid < 5 && tid >= 0) ? 100000 * (tid + 1) : 500000);
+            }
             Service.gI().sendMoney(player);
         }
-        int tid = player.playerTask.taskMain.id;
         long bonusSmtn = 0;
         int bonusGold = 0;
         int bonusGem = 0;
@@ -1376,24 +1424,30 @@ public class TaskService {
             if (bonusSmtn > 0) {
                 Service.gI().addSMTN(player, (byte) 2, bonusSmtn, false);
             }
-            if (bonusGold > 0) {
-                player.inventory.addGold(bonusGold);
-            }
-            if (bonusGem > 0) {
-                player.inventory.gem = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, (long) player.inventory.gem + bonusGem));
-            }
             String tvMsg = "";
-            if (bonusThoiVang > 0) {
-                if (InventoryService.gI().getCountEmptyBag(player) > 0) {
-                    Item tv = ItemService.gI().createNewItem((short) 457, bonusThoiVang);
-                    InventoryService.gI().addItemBag(player, tv);
-                    InventoryService.gI().sendItemBags(player);
-                    tvMsg = ", " + bonusThoiVang + " Thỏi vàng";
-                } else {
-                    int fallbackGem = bonusThoiVang * 50;
-                    player.inventory.gem = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, (long) player.inventory.gem + fallbackGem));
-                    tvMsg = ", +" + fallbackGem + " ngọc (thay Thỏi vàng do đầy hành trang)";
+            boolean addedThoiVang = false;
+            synchronized (player.inventory) {
+                if (bonusGold > 0) {
+                    player.inventory.addGold(bonusGold);
                 }
+                if (bonusGem > 0) {
+                    player.inventory.gem = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, (long) player.inventory.gem + bonusGem));
+                }
+                if (bonusThoiVang > 0) {
+                    Item tv = ItemService.gI().createNewItem((short) 457, bonusThoiVang);
+                    if (InventoryService.gI().getCountEmptyBag(player) > 0
+                            && InventoryService.gI().addItemBag(player, tv)) {
+                        addedThoiVang = true;
+                        tvMsg = ", " + bonusThoiVang + " Thỏi vàng";
+                    } else {
+                        int fallbackGem = bonusThoiVang * 50;
+                        player.inventory.gem = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, (long) player.inventory.gem + fallbackGem));
+                        tvMsg = ", +" + fallbackGem + " ngọc (thay Thỏi vàng do đầy hành trang)";
+                    }
+                }
+            }
+            if (addedThoiVang) {
+                InventoryService.gI().sendItemBags(player);
             }
             Service.gI().sendMoney(player);
             Service.gI().sendThongBao(player, "Thưởng hoàn thành NV " + tid + ": "
@@ -1404,9 +1458,17 @@ public class TaskService {
     }
 
     private void addDoneSubTask(Player player, int numDone) {
-        player.playerTask.taskMain.subTasks.get(player.playerTask.taskMain.index).count += numDone;
-        if (player.playerTask.taskMain.subTasks.get(player.playerTask.taskMain.index).count
-                >= player.playerTask.taskMain.subTasks.get(player.playerTask.taskMain.index).maxCount) {
+        if (player == null || player.playerTask == null || player.playerTask.taskMain == null
+                || player.playerTask.taskMain.subTasks == null || player.playerTask.taskMain.subTasks.isEmpty()) {
+            return;
+        }
+        int curIdx = player.playerTask.taskMain.index;
+        if (curIdx < 0 || curIdx >= player.playerTask.taskMain.subTasks.size()) {
+            return;
+        }
+        player.playerTask.taskMain.subTasks.get(curIdx).count += numDone;
+        if (player.playerTask.taskMain.subTasks.get(curIdx).count
+                >= player.playerTask.taskMain.subTasks.get(curIdx).maxCount) {
             player.playerTask.taskMain.index++;
             if (player.playerTask.taskMain.index >= player.playerTask.taskMain.subTasks.size()) {
                 this.sendNextTaskMain(player);
@@ -1560,78 +1622,116 @@ public class TaskService {
     }
 
     public void paySideTask(Player player) {
-        if (player.playerTask.sideTask.template != null) {
-            if (player.playerTask.sideTask.isDone()) {
-                int goldReward = 0;
-                int ngocBi = 708;
-                int cayThong = -1;
-                switch (player.playerTask.sideTask.level) {
-                    case ConstTask.EASY:
-                        goldReward = ConstTask.GOLD_EASY;
-                        ngocBi = 708;
-                        break;
-                    case ConstTask.NORMAL:
-                        goldReward = ConstTask.GOLD_NORMAL;
-                        ngocBi = 707;
-                        break;
-                    case ConstTask.HARD:
-                        goldReward = ConstTask.GOLD_HARD;
-                        ngocBi = 706;
-                        break;
-                    case ConstTask.VERY_HARD:
-                        goldReward = ConstTask.GOLD_VERY_HARD;
-                        ngocBi = 705;
-                        break;
-                    case ConstTask.HELL:
-                        goldReward = ConstTask.GOLD_HELL;
-                        ngocBi = 704;
-                        if (player.playerTask.sideTask.leftTask < 15) {
-                            cayThong = 822;
-                        }
-                        break;
-                }
+        if (player == null || player.playerTask == null || player.playerTask.sideTask == null || player.inventory == null) {
+            return;
+        }
+        boolean hasTemplate = false;
+        boolean notDone = false;
+        boolean fullBag = false;
+        boolean rewarded = false;
+        int goldReward = 0;
+        String itemName = null;
+        synchronized (player.playerTask.sideTask) {
+            if (player.playerTask.sideTask.template != null) {
+                hasTemplate = true;
+                if (player.playerTask.sideTask.isDone()) {
+                    int ngocBi = 708;
+                    int cayThong = -1;
+                    switch (player.playerTask.sideTask.level) {
+                        case ConstTask.EASY:
+                            goldReward = ConstTask.GOLD_EASY;
+                            ngocBi = 708;
+                            break;
+                        case ConstTask.NORMAL:
+                            goldReward = ConstTask.GOLD_NORMAL;
+                            ngocBi = 707;
+                            break;
+                        case ConstTask.HARD:
+                            goldReward = ConstTask.GOLD_HARD;
+                            ngocBi = 706;
+                            break;
+                        case ConstTask.VERY_HARD:
+                            goldReward = ConstTask.GOLD_VERY_HARD;
+                            ngocBi = 705;
+                            break;
+                        case ConstTask.HELL:
+                            goldReward = ConstTask.GOLD_HELL;
+                            ngocBi = 704;
+                            if (player.playerTask.sideTask.leftTask < 15) {
+                                cayThong = 822;
+                            }
+                            break;
+                    }
 
-                if (InventoryService.gI().getCountEmptyBag(player) > 1) {
-                    if (cayThong != -1 && claimedCayThongPlayers.add(player.id)) {
-                        Item cT = ItemService.gI().createNewItem((short) cayThong);
-                        if (Util.isTrue(1, 2)) {
-                            cT.itemOptions.add(new Item.ItemOption(Util.nextInt(11, 13), 100));
+                    synchronized (player.inventory) {
+                        if (InventoryService.gI().getCountEmptyBag(player) > 1) {
+                            boolean itemAdded = false;
+                            if (cayThong != -1 && claimedCayThongPlayers.add(player.id)) {
+                                Item cT = ItemService.gI().createNewItem((short) cayThong);
+                                if (Util.isTrue(1, 2)) {
+                                    cT.itemOptions.add(new Item.ItemOption(Util.nextInt(11, 13), 100));
+                                }
+                                cT.itemOptions.add(new Item.ItemOption(24, 0));
+                                cT.itemOptions.add(new Item.ItemOption(110, Util.nextInt(118, 126)));
+                                cT.itemOptions.add(new Item.ItemOption(93, 30));
+                                if (InventoryService.gI().addItemBag(player, cT)) {
+                                    itemAdded = true;
+                                    itemName = cT.template.name;
+                                } else {
+                                    claimedCayThongPlayers.remove(player.id);
+                                }
+                            } else {
+                                Item bi = ItemService.gI().createNewItem((short) ngocBi);
+                                bi.itemOptions.add(new Item.ItemOption(93, 30));
+                                if (InventoryService.gI().addItemBag(player, bi)) {
+                                    itemAdded = true;
+                                    itemName = bi.template.name;
+                                }
+                            }
+                            if (itemAdded) {
+                                player.inventory.addGold(goldReward);
+                                player.playerTask.sideTask.reset();
+                                rewarded = true;
+                            } else {
+                                fullBag = true;
+                            }
+                        } else {
+                            fullBag = true;
                         }
-                        cT.itemOptions.add(new Item.ItemOption(24, 0));
-                        cT.itemOptions.add(new Item.ItemOption(110, Util.nextInt(118, 126)));
-                        cT.itemOptions.add(new Item.ItemOption(93, 30));
-                        InventoryService.gI().addItemBag(player, cT);
-                        Service.gI().sendThongBao(player, "Bạn nhận được " + cT.template.name);
-                    } else {
-                        Item bi = ItemService.gI().createNewItem((short) ngocBi);
-                        bi.itemOptions.add(new Item.ItemOption(93, 30));
-                        InventoryService.gI().addItemBag(player, bi);
-                        Service.gI().sendThongBao(player, "Bạn nhận được " + bi.template.name);
                     }
-                    InventoryService.gI().sendItemBags(player);
-                    player.inventory.addGold(goldReward);
-                    BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.NONG_DAN_CHAM_CHI, 1);
-                    if (event.EventManager.FEATURE_MENTOR_SYSTEM || event.EventManager.FEATURE_NEWBIE_7DAY) {
-                        try {
-                            NewbieMentorService.gI().recordExtraSideTask(player);
-                        } catch (Exception ignored) {
-                        }
-                    }
-                    Service.gI().sendMoney(player);
-                    Service.gI().sendThongBao(player, "Bạn nhận được "
-                            + Util.numberToMoney(goldReward) + " vàng");
-                    player.playerTask.sideTask.reset();
                 } else {
-                    Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống.");
+                    notDone = true;
                 }
-            } else {
-                Service.gI().sendThongBao(player, "Bạn chưa hoàn thành nhiệm vụ");
             }
+        }
+        if (!hasTemplate) {
+            return;
+        }
+        if (rewarded) {
+            if (itemName != null) {
+                Service.gI().sendThongBao(player, "Bạn nhận được " + itemName);
+            }
+            InventoryService.gI().sendItemBags(player);
+            BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.NONG_DAN_CHAM_CHI, 1);
+            if (event.EventManager.FEATURE_MENTOR_SYSTEM || event.EventManager.FEATURE_NEWBIE_7DAY) {
+                try {
+                    NewbieMentorService.gI().recordExtraSideTask(player);
+                } catch (Exception ignored) {
+                }
+            }
+            Service.gI().sendMoney(player);
+            Service.gI().sendThongBao(player, "Bạn nhận được "
+                    + Util.numberToMoney(goldReward) + " vàng");
+        } else if (fullBag) {
+            Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống.");
+        } else if (notDone) {
+            Service.gI().sendThongBao(player, "Bạn chưa hoàn thành nhiệm vụ");
         }
     }
 
     public void checkDoneSideTaskKillMob(Player player, Mob mob) {
-        if (player.playerTask != null && player.playerTask.sideTask.template != null) {
+        if (player != null && mob != null && player.playerTask != null && player.playerTask.sideTask != null
+                && player.playerTask.sideTask.template != null) {
             if ((player.playerTask.sideTask.template.id == 0 && mob.tempId == ConstMob.KHUNG_LONG)
                     || (player.playerTask.sideTask.template.id == 1 && mob.tempId == ConstMob.LON_LOI)
                     || (player.playerTask.sideTask.template.id == 2 && mob.tempId == ConstMob.QUY_DAT)
@@ -1784,43 +1884,59 @@ public class TaskService {
     }
 
     public void payClanTask(Player player) {
-        if (player.playerTask.clanTask.template != null) {
-            if (player.playerTask.clanTask.isDone()) {
-                int capsuleClan = (player.playerTask.clanTask.level + 1) * 10;
-                if (player.playerTask.clanTask.leftTask > 0) {
-                    player.playerTask.clanTask.leftTask--;
-                }
-                player.playerTask.clanTask.reset();
-                Service.gI().sendThongBao(player, "Bạn vừa nhận được "
-                        + Util.numberToMoney(capsuleClan) + " capsule bang.");
-                if (player.clan != null) {
-                    List<ClanMember> membersSnapshot;
-                    synchronized (player.clan) {
-                        player.clan.capsuleClan += capsuleClan;
-                        for (ClanMember cm : player.clan.getMembers()) {
-                            if (cm.id == player.id) {
-                                cm.memberPoint += capsuleClan;
-                                cm.clanPoint += capsuleClan;
-                                break;
-                            }
-                        }
-                        membersSnapshot = new ArrayList<>(player.clan.getMembers());
+        if (player == null || player.playerTask == null || player.playerTask.clanTask == null) {
+            return;
+        }
+        boolean hasTemplate = false;
+        boolean rewarded = false;
+        int capsuleClan = 0;
+        synchronized (player.playerTask.clanTask) {
+            if (player.playerTask.clanTask.template != null) {
+                hasTemplate = true;
+                if (player.playerTask.clanTask.isDone()) {
+                    capsuleClan = (player.playerTask.clanTask.level + 1) * 10;
+                    if (player.playerTask.clanTask.leftTask > 0) {
+                        player.playerTask.clanTask.leftTask--;
                     }
-                    for (ClanMember cm : membersSnapshot) {
-                        Player pl = Client.gI().getPlayer(cm.id);
-                        if (pl != null) {
-                            ClanService.gI().sendMyClan(pl);
-                        }
-                    }
+                    player.playerTask.clanTask.reset();
+                    rewarded = true;
                 }
-            } else {
-                Service.gI().sendThongBao(player, "Bạn chưa hoàn thành nhiệm vụ");
             }
+        }
+        if (!hasTemplate) {
+            return;
+        }
+        if (rewarded) {
+            Service.gI().sendThongBao(player, "Bạn vừa nhận được "
+                    + Util.numberToMoney(capsuleClan) + " capsule bang.");
+            if (player.clan != null) {
+                List<ClanMember> membersSnapshot;
+                synchronized (player.clan) {
+                    player.clan.capsuleClan += capsuleClan;
+                    for (ClanMember cm : player.clan.getMembers()) {
+                        if (cm.id == player.id) {
+                            cm.memberPoint += capsuleClan;
+                            cm.clanPoint += capsuleClan;
+                            break;
+                        }
+                    }
+                    membersSnapshot = new ArrayList<>(player.clan.getMembers());
+                }
+                for (ClanMember cm : membersSnapshot) {
+                    Player pl = Client.gI().getPlayer(cm.id);
+                    if (pl != null) {
+                        ClanService.gI().sendMyClan(pl);
+                    }
+                }
+            }
+        } else {
+            Service.gI().sendThongBao(player, "Bạn chưa hoàn thành nhiệm vụ");
         }
     }
 
     public void checkDoneClanTaskKillMob(Player player, Mob mob) {
-        if (player.playerTask != null && player.playerTask.clanTask.template != null) {
+        if (player != null && mob != null && player.playerTask != null && player.playerTask.clanTask != null
+                && player.playerTask.clanTask.template != null) {
             if ((player.playerTask.clanTask.template.id == 0 && mob.tempId == ConstMob.KHUNG_LONG)
                     || (player.playerTask.clanTask.template.id == 1 && mob.tempId == ConstMob.LON_LOI)
                     || (player.playerTask.clanTask.template.id == 2 && mob.tempId == ConstMob.QUY_DAT)

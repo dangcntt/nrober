@@ -66,6 +66,9 @@ public class EffectSkillService {
     }
 
     public void sendEffectPlayer(Player plUseSkill, Player plTarget, byte toggle, byte effect) {
+        if (plUseSkill == null || plTarget == null) {
+            return;
+        }
         Message msg = null;
         try {
             msg = new Message(-124);
@@ -89,6 +92,9 @@ public class EffectSkillService {
     }
 
     public void sendEffectMob(Player plUseSkill, Mob mobTarget, byte toggle, byte effect) {
+        if (plUseSkill == null || mobTarget == null || mobTarget.zone == null) {
+            return;
+        }
         Message msg = null;
         try {
             msg = new Message(-124);
@@ -381,7 +387,11 @@ public class EffectSkillService {
     }
 
     public void setIsStone(Player player, int time) {
-        if (player.zone != null && MapService.gI().isMapMaBu(player.zone.map.mapId)) {
+        if (player == null || player.effectSkill == null) {
+            return;
+        }
+        if (player.zone != null && player.zone.map != null && player.nPoint != null
+                && MapService.gI().isMapMaBu(player.zone.map.mapId)) {
             player.nPoint.hp /= 2;
             PlayerService.gI().sendInfoHp(player);
             Service.gI().Send_Info_NV(player);
@@ -401,6 +411,9 @@ public class EffectSkillService {
     }
 
     public void setIsLamCham(Player player, int time) {
+        if (player == null || player.nPoint == null || player.effectSkill == null) {
+            return;
+        }
         player.nPoint.speed = 1;
         Service.gI().point(player);
         Service.gI().sendSpeedPlayer(player, -1);
@@ -410,6 +423,9 @@ public class EffectSkillService {
     }
 
     public void removeLamCham(Player player) {
+        if (player == null || player.nPoint == null || player.effectSkill == null) {
+            return;
+        }
         player.nPoint.speed = 8;
         Service.gI().point(player);
         Service.gI().sendSpeedPlayer(player, -1);
@@ -441,6 +457,9 @@ public class EffectSkillService {
     }
 
     public void setMabuHold(Player player, MaBuHold MabuHold) {
+        if (player == null || player.effectSkill == null || MabuHold == null) {
+            return;
+        }
         short x = (short) MabuHold.x;
         short y = (short) MabuHold.y;
         player.maBuHold = MabuHold;
@@ -451,10 +470,14 @@ public class EffectSkillService {
     }
 
     public void removeMabuHold(Player player) {
+        if (player == null || player.effectSkill == null) {
+            return;
+        }
         player.maBuHold = null;
         player.precentMabuHold = 0;
         PlayerService.gI().changeAndSendTypePK(player, ConstPlayer.NON_PK);
-        Service.gI().sendMabuHold(player, 0, (short) player.location.x, (short) 312);
+        short x = player.location != null ? (short) player.location.x : 0;
+        Service.gI().sendMabuHold(player, 0, x, (short) 312);
         player.effectSkill.isMabuHold = false;
     }
 
@@ -540,7 +563,8 @@ public class EffectSkillService {
     }
 
     public void sendEffectBlindThaiDuongHaSan(Player plUseSkill, List<Player> players, List<Mob> mobs, int timeStun) {
-        if (plUseSkill == null || plUseSkill.playerSkill == null || plUseSkill.playerSkill.skillSelect == null) {
+        if (plUseSkill == null || plUseSkill.playerSkill == null || plUseSkill.playerSkill.skillSelect == null
+                || players == null || mobs == null) {
             return;
         }
         Message msg = null;

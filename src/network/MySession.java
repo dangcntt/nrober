@@ -39,7 +39,6 @@ public class MySession extends Session {
     public volatile Player player;
 
     public volatile byte timeWait = 100;
-    public boolean sentKey;
 
     public static final byte[] KEYS = {0};
     public byte curR, curW;
@@ -103,7 +102,7 @@ public class MySession extends Session {
             }
             this.sendMessage(msg);
             msg.cleanup();
-            sentKey = true;
+            this.setSentKey(true);
         } catch (IOException e) {
         }
     }

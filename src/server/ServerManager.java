@@ -50,6 +50,7 @@ import event.EventManager;
 import Bot.BotManager;
 import boss.Boss_Manager.FinalBossManager;
 import data.LocalManager;
+import managers.PVPManager;
 import managers.ShenronEventManager;
 import minigame.ChonAiDay_Gem;
 import minigame.ChonAiDay_Gold;
@@ -80,7 +81,7 @@ public class ServerManager {
     public static int EVENT_SEVER = 0;
     private static ServerManager instance;
     private static final AtomicBoolean closing = new AtomicBoolean(false);
-    public static boolean isRunning;
+    public static volatile boolean isRunning;
     private ScheduledExecutorService topUpdater;
     private ScheduledExecutorService worldSched;
 
@@ -412,9 +413,32 @@ public class ServerManager {
         if (!closing.compareAndSet(false, true)) {
             return;
         }
+        Maintenance.isRunning = true;
         isRunning = false;
         try {
             Network.gI().stopConnect();
+        } catch (Exception e) {
+            Logger.logException(ServerManager.class, e);
+        }
+        // Stop admin interfaces FIRST so no WebAdmin/panel request can mutate state mid-save.
+        try {
+            WebAdminServer.gI().stop();
+        } catch (Exception e) {
+            Logger.logException(ServerManager.class, e);
+        }
+        try {
+            PanelQuanLy.closeHost();
+        } catch (Exception e) {
+            Logger.logException(ServerManager.class, e);
+        }
+        // Stop active schedulers & managers before persisting players/clans/shop state.
+        try {
+            PVPManager.gI().stop();
+        } catch (Exception e) {
+            Logger.logException(ServerManager.class, e);
+        }
+        try {
+            ShenronEventManager.gI().stop();
         } catch (Exception e) {
             Logger.logException(ServerManager.class, e);
         }
@@ -459,19 +483,18 @@ public class ServerManager {
         } catch (Exception e) {
             Logger.logException(ServerManager.class, e);
         }
-        PanelQuanLy.closeHost();
-        WebAdminServer.gI().stop();
         Logger.success("SUCCESSFULLY MAINTENANCE!\n");
 
-        try {
-            Runtime.getRuntime().exec("cmd /c start restart_server.bat");
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+        // Close listening socket BEFORE spawning restart script to avoid port 14445 bind collision.
         try {
             Network.gI().close();
         } catch (Exception e) {
             Logger.logException(ServerManager.class, e);
+        }
+        try {
+            Runtime.getRuntime().exec("cmd /c start restart_server.bat");
+        } catch (IOException e) {
+            e.printStackTrace();
         }
         System.exit(0);
     }
@@ -495,11 +518,25 @@ public class ServerManager {
         }
     }
 
+    private static final class ActiveBossSnap {
+        final String name;
+        final String mapName;
+        final short mapId;
+        final byte zoneId;
+
+        ActiveBossSnap(String name, String mapName, short mapId, byte zoneId) {
+            this.name = name;
+            this.mapName = mapName;
+            this.mapId = mapId;
+            this.zoneId = zoneId;
+        }
+    }
+
     public static void sendActiveBosses(MySession session) {
         if (session == null) {
             return;
         }
-        List<Boss> alive = new ArrayList<>();
+        List<ActiveBossSnap> alive = new ArrayList<>();
         BossManager[] managers = {
             BossManager.gI(),
             BrolyManager.gI(),
@@ -507,6 +544,9 @@ public class ServerManager {
             FinalBossManager.gI()
         };
         for (BossManager mgr : managers) {
+            if (alive.size() >= 100) {
+                break;
+            }
             if (mgr == null || mgr.getBosses() == null) {
                 continue;
             }
@@ -517,31 +557,43 @@ public class ServerManager {
                 continue;
             }
             for (Boss b : snapshot) {
-                if (b == null || b.isDie() || b.zone == null || b.zone.map == null) {
+                if (b == null || b.isDie()) {
                     continue;
                 }
-                int mapId = b.zone.map.mapId;
+                map.Zone z = b.zone;
+                map.Map m = (z != null) ? z.map : null;
+                if (z == null || m == null) {
+                    continue;
+                }
+                int mapId = m.mapId;
                 if (mapId == 140 || mapId == 111
                         || MapService.gI().isMapPhoBan(mapId)
                         || MapService.gI().isMapMaBu(mapId)
                         || MapService.gI().isMapBlackBallWar(mapId)) {
                     continue;
                 }
-                alive.add(b);
+                alive.add(new ActiveBossSnap(
+                        b.name == null ? "Boss" : b.name,
+                        m.mapName == null ? "" : m.mapName,
+                        (short) mapId,
+                        (byte) (session.isAdmin ? z.zoneId : -1)));
+                if (alive.size() >= 100) {
+                    break;
+                }
             }
         }
         Message msg = null;
         try {
             msg = new Message(120);
             msg.writer().writeByte(3);
-            int count = Math.min(alive.size(), 100);
+            int count = alive.size();
             msg.writer().writeShort(count);
             for (int i = 0; i < count; i++) {
-                Boss b = alive.get(i);
-                msg.writer().writeUTF(b.name == null ? "Boss" : b.name);
-                msg.writer().writeUTF(b.zone.map.mapName == null ? "" : b.zone.map.mapName);
-                msg.writer().writeShort((short) b.zone.map.mapId);
-                msg.writer().writeByte((byte) (session.isAdmin ? b.zone.zoneId : -1));
+                ActiveBossSnap snap = alive.get(i);
+                msg.writer().writeUTF(snap.name);
+                msg.writer().writeUTF(snap.mapName);
+                msg.writer().writeShort(snap.mapId);
+                msg.writer().writeByte(snap.zoneId);
             }
             session.sendMessage(msg);
         } catch (Exception ignored) {

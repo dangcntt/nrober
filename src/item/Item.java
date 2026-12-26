@@ -53,8 +53,13 @@ public class Item {
 
     public String getInfo() {
         String strInfo = "";
+        if (this.itemOptions == null) {
+            return strInfo;
+        }
         for (ItemOption itemOption : itemOptions) {
-            strInfo += itemOption.getOptionString();
+            if (itemOption != null) {
+                strInfo += itemOption.getOptionString();
+            }
         }
         return strInfo;
     }
@@ -69,7 +74,9 @@ public class Item {
         this.content = null;
         if (this.itemOptions != null) {
             for (ItemOption io : this.itemOptions) {
-                io.dispose();
+                if (io != null) {
+                    io.dispose();
+                }
             }
             this.itemOptions.clear();
         }
@@ -326,8 +333,12 @@ public class Item {
         item.content = this.content;
         item.quantity = this.quantity;
         item.createTime = this.createTime;
-        for (Item.ItemOption io : this.itemOptions) {
-            item.itemOptions.add(new Item.ItemOption(io));
+        if (this.itemOptions != null) {
+            for (Item.ItemOption io : this.itemOptions) {
+                if (io != null) {
+                    item.itemOptions.add(new Item.ItemOption(io));
+                }
+            }
         }
         return item;
     }
@@ -551,11 +562,15 @@ public class Item {
     }
 
     public String getInfoItem() {
-        String strInfo = "|1|" + template.name + "\n|0|";
-        for (ItemOption itemOption : itemOptions) {
-            strInfo += itemOption.getOptionString() + "\n";
+        String strInfo = "|1|" + (template != null ? template.name : "") + "\n|0|";
+        if (this.itemOptions != null) {
+            for (ItemOption itemOption : itemOptions) {
+                if (itemOption != null) {
+                    strInfo += itemOption.getOptionString() + "\n";
+                }
+            }
         }
-        strInfo += "|2|" + template.description;
+        strInfo += "|2|" + (template != null ? template.description : "");
         return strInfo;
     }
 
@@ -585,7 +600,7 @@ public class Item {
             return null;
         }
         for (ItemOption option : this.itemOptions) {
-            if (option.optionTemplate != null && option.optionTemplate.id == id) {
+            if (option != null && option.optionTemplate != null && option.optionTemplate.id == id) {
                 return option;
             }
         }
@@ -593,6 +608,9 @@ public class Item {
     }
 
     public boolean hasOption(int optionId, int minParam) {
+        if (this.itemOptions == null) {
+            return false;
+        }
         for (ItemOption option : this.itemOptions) {
             if (option != null && option.optionTemplate != null
                     && option.optionTemplate.id == optionId && option.param >= minParam) {

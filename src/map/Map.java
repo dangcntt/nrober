@@ -182,7 +182,10 @@ public class Map implements Runnable {
                 cx = ov[1];
                 cy = ov[2];
             }
-            this.npcs.add(NpcFactory.createNPC(this.mapId, 1, cx, cy, npcId[i]));
+            Npc npc = NpcFactory.createNPC(this.mapId, 1, cx, cy, npcId[i]);
+            if (npc != null) {
+                this.npcs.add(npc);
+            }
         }
     }
 
@@ -375,8 +378,11 @@ public class Map implements Runnable {
     }
 
     public Npc getNpc(Player player, int tempId) {
+        if (npcs == null) {
+            return null;
+        }
         for (Npc npc : npcs) {
-            if (npc.tempId == tempId && (MapService.gI().isMapBlackBallWar(mapId) || Util.getDistance(player, npc) <= 60)) {
+            if (npc != null && npc.tempId == tempId && (MapService.gI().isMapBlackBallWar(mapId) || (player != null && Util.getDistance(player, npc) <= 60))) {
                 return npc;
             }
         }

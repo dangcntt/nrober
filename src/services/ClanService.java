@@ -200,84 +200,151 @@ public class ClanService {
             if (cmg == null || cmg.type != ASK_FOR_PEA) {
                 return;
             }
+            if (plGive.id == cmg.playerId) {
+                Service.gI().sendThongBao(plGive, "Không thể tự cho đậu chính mình");
+                return;
+            }
             Player onlineReceiver = Client.gI().getPlayer(cmg.playerId);
             boolean isOfflineReceiver = (onlineReceiver == null);
-            Player plReceive = isOfflineReceiver ? beardev.loadById(cmg.playerId) : onlineReceiver;
-            if (plReceive == null) {
+            Player offlineSnapshot = null;
+            Player plReceive;
+            if (isOfflineReceiver) {
+                offlineSnapshot = beardev.loadById(cmg.playerId);
+                Player nowOnline = Client.gI().getPlayer(cmg.playerId);
+                if (nowOnline != null) {
+                    if (offlineSnapshot != null) {
+                        offlineSnapshot.dispose();
+                        offlineSnapshot = null;
+                    }
+                    isOfflineReceiver = false;
+                    plReceive = nowOnline;
+                } else {
+                    plReceive = offlineSnapshot;
+                }
+            } else {
+                plReceive = onlineReceiver;
+            }
+            if (plReceive == null || plGive.inventory == null || plReceive.inventory == null) {
+                if (offlineSnapshot != null) {
+                    offlineSnapshot.dispose();
+                }
                 Service.gI().sendThongBao(plGive, "Người chơi hiện không online");
                 return;
             }
 
-            Object lock1 = plGive.id <= plReceive.id ? plGive.inventory : plReceive.inventory;
-            Object lock2 = plGive.id <= plReceive.id ? plReceive.inventory : plGive.inventory;
+            try {
+                Object lock1 = plGive.id <= plReceive.id ? plGive.inventory : plReceive.inventory;
+                Object lock2 = plGive.id <= plReceive.id ? plReceive.inventory : plGive.inventory;
 
-            Item peaCopy = null;
-            boolean donated = false;
-            synchronized (lock1) {
-                synchronized (lock2) {
-                    synchronized (cmg) {
-                        if (plGive.clan != clan || (!isOfflineReceiver && plReceive.clan != clan)) {
-                            return;
-                        }
-                        if (cmg.type != ASK_FOR_PEA || cmg.receiveDonate >= cmg.maxDonate) {
-                            return;
-                        }
-                        if (InventoryService.gI().getCountEmptyBag(plReceive) <= 0) {
-                            Service.gI().sendThongBao(plGive, "Hành trang người nhận đã đầy");
-                            return;
-                        }
-                        Item pea = null;
-                        for (Item item : plGive.inventory.itemsBox) {
-                            if (item != null && item.isNotNullItem() && item.template.type == 6 && item.quantity >= 1) {
-                                pea = item;
-                                break;
+                Item peaCopy = null;
+                boolean donated = false;
+                boolean receiverLoggedInMidway = false;
+                synchronized (lock1) {
+                    synchronized (lock2) {
+                        synchronized (cmg) {
+                            if (plGive.clan != clan || (!isOfflineReceiver && plReceive.clan != clan)) {
+                                return;
+                            }
+                            if (isOfflineReceiver && Client.gI().getPlayer(cmg.playerId) != null) {
+                                receiverLoggedInMidway = true;
+                            } else if (cmg.type != ASK_FOR_PEA || cmg.receiveDonate >= cmg.maxDonate) {
+                                return;
+                            } else if (InventoryService.gI().getCountEmptyBag(plReceive) <= 0) {
+                                Service.gI().sendThongBao(plGive, "Hành trang người nhận đã đầy");
+                                return;
+                            } else {
+                                Item pea = null;
+                                for (Item item : plGive.inventory.itemsBox) {
+                                    if (item != null && item.isNotNullItem() && item.template.type == 6 && item.quantity >= 1) {
+                                        pea = item;
+                                        break;
+                                    }
+                                }
+                                if (pea == null) {
+                                    Service.gI().sendThongBao(plGive, "Không tìm thấy đậu trong rương");
+                                    return;
+                                }
+                                peaCopy = ItemService.gI().createNewItem(pea.template.id);
+                                peaCopy.itemOptions = new ArrayList<>();
+                                if (pea.itemOptions != null) {
+                                    for (Item.ItemOption io : pea.itemOptions) {
+                                        if (io != null) {
+                                            peaCopy.itemOptions.add(new Item.ItemOption(io));
+                                        }
+                                    }
+                                }
+                                if (!InventoryService.gI().addItemBag(plReceive, peaCopy)) {
+                                    Service.gI().sendThongBao(plGive, "Hành trang người nhận đã đầy");
+                                    return;
+                                }
+                                InventoryService.gI().subQuantityItem(plGive.inventory.itemsBox, pea, 1);
+                                cmg.receiveDonate++;
+                                donated = true;
                             }
                         }
-                        if (pea == null) {
-                            Service.gI().sendThongBao(plGive, "Không tìm thấy đậu trong rương");
-                            return;
-                        }
-                        peaCopy = ItemService.gI().createNewItem(pea.template.id);
-                        peaCopy.itemOptions = new ArrayList<>();
-                        if (pea.itemOptions != null) {
-                            for (Item.ItemOption io : pea.itemOptions) {
-                                if (io != null) {
-                                    peaCopy.itemOptions.add(new Item.ItemOption(io));
+                    }
+                }
+
+                if (receiverLoggedInMidway) {
+                    Service.gI().sendThongBao(plGive, "Người nhận vừa đăng nhập, vui lòng thử lại");
+                    return;
+                }
+
+                if (donated && peaCopy != null) {
+                    boolean deliverySucceeded = true;
+                    if (!isOfflineReceiver) {
+                        InventoryService.gI().sendItemBags(plReceive);
+                        Service.gI().sendThongBao(plReceive, plGive.name + " đã cho bạn " + peaCopy.template.name);
+                    } else {
+                        Player lateOnline = Client.gI().getPlayer(cmg.playerId);
+                        if (lateOnline == null) {
+                            plReceive.notify = plGive.name + " đã cho bạn " + peaCopy.template.name;
+                            PlayerDAO.updatePlayer(plReceive);
+                        } else {
+                            boolean deliveredOnline = false;
+                            if (lateOnline.inventory != null) {
+                                synchronized (lateOnline.inventory) {
+                                    deliveredOnline = InventoryService.gI().addItemBag(lateOnline, peaCopy);
                                 }
                             }
+                            if (deliveredOnline) {
+                                InventoryService.gI().sendItemBags(lateOnline);
+                                Service.gI().sendThongBao(lateOnline, plGive.name + " đã cho bạn " + peaCopy.template.name);
+                            } else {
+                                synchronized (plGive.inventory) {
+                                    InventoryService.gI().addItemBox(plGive, peaCopy);
+                                }
+                                synchronized (cmg) {
+                                    if (cmg.receiveDonate > 0) {
+                                        cmg.receiveDonate--;
+                                    }
+                                }
+                                InventoryService.gI().sendItemBox(plGive);
+                                Service.gI().sendThongBao(plGive, "Người nhận vừa đăng nhập và đầy hành trang, đã hoàn lại đậu");
+                                deliverySucceeded = false;
+                            }
                         }
-                        if (!InventoryService.gI().addItemBag(plReceive, peaCopy)) {
-                            Service.gI().sendThongBao(plGive, "Hành trang người nhận đã đầy");
-                            return;
+                    }
+                    if (deliverySucceeded) {
+                        synchronized (clan) {
+                            ClanMember cmGive = clan.getClanMember((int) plGive.id);
+                            if (cmGive != null) {
+                                cmGive.donate++;
+                            }
+                            ClanMember cmReceive = clan.getClanMember(cmg.playerId);
+                            if (cmReceive != null) {
+                                cmReceive.receiveDonate++;
+                            }
                         }
-                        InventoryService.gI().subQuantityItem(plGive.inventory.itemsBox, pea, 1);
-                        cmg.receiveDonate++;
-                        donated = true;
+                        InventoryService.gI().sendItemBox(plGive);
+                        clan.sendMessageClan(cmg);
+                        AchievementService.gI().checkDoneTask(plGive, ConstAchievement.HO_TRO_DONG_DOI);
                     }
                 }
-            }
-
-            if (donated && peaCopy != null) {
-                synchronized (clan) {
-                    ClanMember cmGive = clan.getClanMember((int) plGive.id);
-                    if (cmGive != null) {
-                        cmGive.donate++;
-                    }
-                    ClanMember cmReceive = clan.getClanMember(cmg.playerId);
-                    if (cmReceive != null) {
-                        cmReceive.receiveDonate++;
-                    }
+            } finally {
+                if (offlineSnapshot != null) {
+                    offlineSnapshot.dispose();
                 }
-                InventoryService.gI().sendItemBox(plGive);
-                if (!isOfflineReceiver) {
-                    InventoryService.gI().sendItemBags(plReceive);
-                    Service.gI().sendThongBao(plReceive, plGive.name + " đã cho bạn " + peaCopy.template.name);
-                } else if (Client.gI().getPlayer(cmg.playerId) == null) {
-                    plReceive.notify = plGive.name + " đã cho bạn " + peaCopy.template.name;
-                    PlayerDAO.updatePlayer(plReceive);
-                }
-                clan.sendMessageClan(cmg);
-                AchievementService.gI().checkDoneTask(plGive, ConstAchievement.HO_TRO_DONG_DOI);
             }
         } catch (Exception e) {
             Logger.logException(ClanService.class, e, "clanDonate");
@@ -465,9 +532,21 @@ public class ClanService {
 
             Player pl = Client.gI().getPlayer(plxinvao);
             boolean isOnline = (pl != null);
+            Player offlineSnapshot = null;
             //lấy info player đã offline
             if (pl == null) {
-                pl = beardev.loadById(plxinvao);
+                offlineSnapshot = beardev.loadById(plxinvao);
+                Player nowOnline = Client.gI().getPlayer(plxinvao);
+                if (nowOnline != null) {
+                    if (offlineSnapshot != null) {
+                        offlineSnapshot.dispose();
+                        offlineSnapshot = null;
+                    }
+                    pl = nowOnline;
+                    isOnline = true;
+                } else {
+                    pl = offlineSnapshot;
+                }
             }
             if (pl != null) {
                 if (isOnline && pl.idMark != null && pl.idMark.isHoldBlackBall()) {
@@ -481,7 +560,15 @@ public class ClanService {
                 boolean joined = false;
                 boolean alreadyInThisClan = false;
                 boolean alreadyInOtherClan = false;
+                ClanMember addedMember = null;
                 synchronized (clan) {
+                    if (!isOnline) {
+                        Player recheckOnline = Client.gI().getPlayer(plxinvao);
+                        if (recheckOnline != null) {
+                            pl = recheckOnline;
+                            isOnline = true;
+                        }
+                    }
                     for (ClanMember cm : clan.members) {
                         if (cm.id == plxinvao) {
                             alreadyInThisClan = true;
@@ -493,6 +580,7 @@ public class ClanService {
                             alreadyInOtherClan = true;
                         } else if (clan.getCurrMembers() < clan.maxMember) {
                             clan.addClanMember(pl, Clan.MEMBER);
+                            addedMember = clan.getClanMember(plxinvao);
                             if (isOnline) {
                                 clan.addMemberOnline(pl);
                             }
@@ -511,8 +599,32 @@ public class ClanService {
                         ItemTimeService.gI().sendTextDoanhTrai(pl);
                         Service.gI().sendThongBao(pl, "Bạn đã gia nhập bang: " + clan.name);
                     } else if (pl.isOffline) {
-                        pl.notify = "Bạn đã gia nhập bang: " + clan.name;
-                        PlayerDAO.updatePlayer(pl);
+                        Player lateOnline = Client.gI().getPlayer(plxinvao);
+                        if (lateOnline == null) {
+                            pl.notify = "Bạn đã gia nhập bang: " + clan.name;
+                            PlayerDAO.updatePlayer(pl);
+                        } else {
+                            boolean attachedLate = false;
+                            synchronized (clan) {
+                                if (lateOnline.clan == null) {
+                                    lateOnline.clan = clan;
+                                    clan.addMemberOnline(lateOnline);
+                                    attachedLate = true;
+                                } else if (addedMember != null) {
+                                    clan.removeClanMember(addedMember);
+                                }
+                            }
+                            if (attachedLate) {
+                                this.sendClanId(lateOnline);
+                                Service.gI().sendFlagBag(lateOnline);
+                                ItemTimeService.gI().sendTextDoanhTrai(lateOnline);
+                                Service.gI().sendThongBao(lateOnline, "Bạn đã gia nhập bang: " + clan.name);
+                            } else {
+                                synchronized (cmg) {
+                                    cmg.text = lateOnline.name + " đã vào bang nào khác.";
+                                }
+                            }
+                        }
                     }
                     checkDoneTaskJoinClan(clan);
                     clan.update();
@@ -529,6 +641,9 @@ public class ClanService {
                         cmg.text = "Bang đã đủ thành viên.";
                     }
                     Service.gI().sendThongBao(player, "Bang đã đủ thành viên.");
+                }
+                if (offlineSnapshot != null) {
+                    offlineSnapshot.dispose();
                 }
             } else {
                 synchronized (cmg) {
@@ -566,7 +681,9 @@ public class ClanService {
                 Player newMember = Client.gI().getPlayer(applicantId);
                 if (newMember != null) {
                     if (newMember.clan != null) {
-                        cmg.text = newMember.name + " đã vào bang nào khác.";
+                        synchronized (cmg) {
+                            cmg.text = newMember.name + " đã vào bang nào khác.";
+                        }
                     } else {
                         Service.gI().sendThongBao(newMember, "Bạn đã bị từ chối từ bang: " + clan.name);
                     }
@@ -615,35 +732,38 @@ public class ClanService {
                 Clan clan = getClanById(clanId);
                 if (clan != null) {
                     boolean isMeInClan = false;
-                    for (ClanMember cm : clan.members) {
-                        if (cm.id == player.id) {
-                            isMeInClan = true;
-                            break;
-                        }
-                    }
-                    if (!isMeInClan) {
-//                        if (clan.getCurrMembers() < clan.maxMember) {
-                        boolean asked = false;
-                        for (ClanMessage c : clan.getCurrClanMessages()) {
-                            if (c.type == 2 && c.playerId == (int) player.id
-                                    && c.role == -1) {
-                                asked = true;
+                    boolean asked = false;
+                    ClanMessage cmg = null;
+                    synchronized (clan) {
+                        for (ClanMember cm : clan.members) {
+                            if (cm.id == player.id) {
+                                isMeInClan = true;
                                 break;
                             }
                         }
-                        if (!asked) {
-                            ClanMessage cmg = new ClanMessage(clan);
-                            cmg.type = 2;
-                            cmg.playerId = (int) player.id;
-                            cmg.playerName = player.name;
-                            cmg.playerPower = player.nPoint.power;
-                            cmg.role = -1;
-                            clan.addClanMessage(cmg);
+                        if (!isMeInClan) {
+                            for (ClanMessage c : clan.getCurrClanMessages()) {
+                                if (c.type == 2 && c.playerId == (int) player.id
+                                        && c.role == -1) {
+                                    asked = true;
+                                    break;
+                                }
+                            }
+                            if (!asked) {
+                                cmg = new ClanMessage(clan);
+                                cmg.type = 2;
+                                cmg.playerId = (int) player.id;
+                                cmg.playerName = player.name;
+                                cmg.playerPower = player.nPoint != null ? player.nPoint.power : 0;
+                                cmg.role = -1;
+                                clan.addClanMessage(cmg);
+                            }
+                        }
+                    }
+                    if (!isMeInClan) {
+                        if (cmg != null) {
                             clan.sendMessageClan(cmg);
                         }
-//                        } else {
-//                            Service.gI().sendThongBao(player, "Bang hội đã đủ người");
-//                        }
                     } else {
                         Service.gI().sendThongBao(player, "Không thể thực hiện");
                     }
@@ -853,7 +973,8 @@ public class ClanService {
                 msg.writer().writeUTF(clan.slogan);
                 msg.writer().writeByte(clan.imgId);
                 msg.writer().writeUTF(String.valueOf(clan.powerPoint));
-                msg.writer().writeUTF(clan.getLeader().name);
+                ClanMember leader = clan.getLeader();
+                msg.writer().writeUTF(leader != null ? leader.name : "");
                 msg.writer().writeByte(clan.getCurrMembers());
                 msg.writer().writeByte(clan.maxMember);
                 msg.writer().writeInt(clan.createTime);
@@ -912,7 +1033,8 @@ public class ClanService {
                 msg.writer().writeUTF(player.clan.slogan);
                 msg.writer().writeByte(player.clan.imgId);
                 msg.writer().writeUTF(String.valueOf(player.clan.powerPoint));
-                msg.writer().writeUTF(player.clan.getLeader().name);
+                ClanMember leader = player.clan.getLeader();
+                msg.writer().writeUTF(leader != null ? leader.name : "");
                 msg.writer().writeByte(player.clan.getCurrMembers());
                 msg.writer().writeByte(player.clan.maxMember);
                 msg.writer().writeByte(player.clan.getRole(player));
@@ -1169,8 +1291,12 @@ public class ClanService {
         }
         Player plKicked = Client.gI().getPlayer(memberId);
         ClanMessage cmg = null;
+        ClanMember removedCm = null;
         boolean kickedOnline = false;
         synchronized (clan) {
+            if (plKicked == null) {
+                plKicked = Client.gI().getPlayer(memberId);
+            }
             if (player.clan != clan) {
                 return;
             }
@@ -1180,6 +1306,7 @@ public class ClanService {
                     || !(clan.isLeader(player) || (clan.isDeputy(player) && cm.role == MEMBER))) {
                 return;
             }
+            removedCm = cm;
             cmg = new ClanMessage(clan);
             cmg.type = 0;
             cmg.role = cmKick.role;
@@ -1202,7 +1329,26 @@ public class ClanService {
             Service.gI().sendFlagBag(plKicked);
             ItemTimeService.gI().removeTextDoanhTrai(plKicked);
         } else if (plKicked == null) {
-            removeClanPlayer(memberId);
+            Player lateOnline = Client.gI().getPlayer(memberId);
+            if (lateOnline == null) {
+                removeClanPlayer(memberId);
+            } else {
+                boolean kickedLate = false;
+                synchronized (clan) {
+                    if (lateOnline.clan == clan) {
+                        clan.removeMemberOnline(removedCm, lateOnline);
+                        lateOnline.clan = null;
+                        lateOnline.clanMember = null;
+                        kickedLate = true;
+                    }
+                }
+                if (kickedLate) {
+                    ClanService.gI().sendMyClan(lateOnline);
+                    ClanService.gI().sendClanId(lateOnline);
+                    Service.gI().sendFlagBag(lateOnline);
+                    ItemTimeService.gI().removeTextDoanhTrai(lateOnline);
+                }
+            }
         }
         clan.sendMyClanForAllMember();
         clan.addClanMessage(cmg);
@@ -1343,9 +1489,17 @@ public class ClanService {
     }
 
     private void checkDoneTaskJoinClan(Clan clan) {
-        if (clan.getMembers().size() >= 2) {
-            for (Player player : clan.membersInGame) {
-                TaskService.gI().checkDoneTaskJoinClan(player);
+        List<Player> membersSnapshot = null;
+        synchronized (clan) {
+            if (clan.getMembers().size() >= 2 && clan.membersInGame != null) {
+                membersSnapshot = new ArrayList<>(clan.membersInGame);
+            }
+        }
+        if (membersSnapshot != null) {
+            for (Player player : membersSnapshot) {
+                if (player != null) {
+                    TaskService.gI().checkDoneTaskJoinClan(player);
+                }
             }
         }
     }

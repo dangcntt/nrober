@@ -20,6 +20,7 @@ import services.Service;
 import services.TaskService;
 import map.service.ChangeMapService;
 import services_func.Input;
+import utils.TimeUtil;
 import utils.Util;
 
 /**
@@ -136,15 +137,21 @@ public class DrDrief extends Npc {
                                 if (clan != null) {
                                     if (clan.isLeader(player)) {
                                         String tenvt = null;
+                                        long waitTimeUpdate = 0L;
                                         synchronized (clan) {
-                                            if (clan.canUpdateClan(player)) {
+                                            if (Util.canDoWithTime(clan.timeUpdateClan, 60000)) {
+                                                clan.timeUpdateClan = System.currentTimeMillis();
                                                 tenvt = Functions.generateRandomCharacters(Util.nextInt(2, 4));
                                                 clan.name2 = tenvt;
-                                                clan.update();
+                                            } else {
+                                                waitTimeUpdate = clan.timeUpdateClan;
                                             }
                                         }
                                         if (tenvt != null) {
+                                            clan.update();
                                             Service.gI().sendThongBao(player, "[" + tenvt + "] OK");
+                                        } else {
+                                            Service.gI().sendThongBao(player, "Vui lòng đợi " + TimeUtil.getTimeLeft(waitTimeUpdate, 60) + " nữa");
                                         }
                                     }
                                 }

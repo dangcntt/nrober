@@ -56,7 +56,13 @@ import npc_list.DauThan;
 import npc_list.OngMoori;
 import npc_list.DaiThienSu;
 import npc_list.GokuSSJ2;
+import map.phoban.BanDoKhoBau;
+import map.phoban.DestronGas;
+import map.phoban.GiaiCuuMiNuong;
+import map.phoban.RedRibbonHQ;
+import map.phoban.SnakeWay;
 import services.ClanService;
+import services.ItemTimeService;
 import services.Service;
 import services.ItemService;
 import services_dungeon.NgocRongNamecService;
@@ -572,6 +578,51 @@ public class NpcFactory {
                             case 0 -> {
                                 Clan clan = player.clan;
                                 if (clan != null && clan.isLeader(player)) {
+                                    RedRibbonHQ dt = clan.doanhTrai;
+                                    BanDoKhoBau bdkb = clan.BanDoKhoBau;
+                                    SnakeWay cdrd = clan.ConDuongRanDoc;
+                                    DestronGas kghd = clan.KhiGasHuyDiet;
+                                    GiaiCuuMiNuong gcmn = clan.giaiCuuMiNuong;
+                                    if (dt != null) {
+                                        try {
+                                            dt.finish();
+                                            dt.dispose();
+                                        } catch (Exception e) {
+                                            e.printStackTrace();
+                                        }
+                                    }
+                                    if (bdkb != null) {
+                                        try {
+                                            bdkb.finish();
+                                            bdkb.dispose();
+                                        } catch (Exception e) {
+                                            e.printStackTrace();
+                                        }
+                                    }
+                                    if (cdrd != null) {
+                                        try {
+                                            cdrd.finish();
+                                            cdrd.dispose();
+                                        } catch (Exception e) {
+                                            e.printStackTrace();
+                                        }
+                                    }
+                                    if (kghd != null) {
+                                        try {
+                                            kghd.finish();
+                                            kghd.dispose();
+                                        } catch (Exception e) {
+                                            e.printStackTrace();
+                                        }
+                                    }
+                                    if (gcmn != null) {
+                                        try {
+                                            gcmn.finish();
+                                            gcmn.dispose();
+                                        } catch (Exception e) {
+                                            e.printStackTrace();
+                                        }
+                                    }
                                     clan.deleteDB(clan.id);
                                     synchronized (Manager.CLANS) {
                                         Manager.CLANS.remove(clan);
@@ -583,6 +634,10 @@ public class NpcFactory {
                                     }
                                     for (Player member : onlineSnapshot) {
                                         if (member != null && member.clan == clan) {
+                                            ItemTimeService.gI().removeTextDoanhTrai(member);
+                                            ItemTimeService.gI().removeTextBanDoKhoBau(member);
+                                            ItemTimeService.gI().removeTextConDuongRanDoc(member);
+                                            ItemTimeService.gI().removeTextKhiGasHuyDiet(member);
                                             member.clan = null;
                                             member.clanMember = null;
                                             ClanService.gI().sendMyClan(member);
@@ -592,6 +647,10 @@ public class NpcFactory {
                                         }
                                     }
                                     if (player.clan == clan) {
+                                        ItemTimeService.gI().removeTextDoanhTrai(player);
+                                        ItemTimeService.gI().removeTextBanDoKhoBau(player);
+                                        ItemTimeService.gI().removeTextConDuongRanDoc(player);
+                                        ItemTimeService.gI().removeTextKhiGasHuyDiet(player);
                                         player.clan = null;
                                         player.clanMember = null;
                                         ClanService.gI().sendMyClan(player);

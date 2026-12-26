@@ -99,8 +99,10 @@ public class MapService {
 
         if (this.isMapDoanhTrai(mapId) && (player.zone == null || player.clan == null || player.clan.doanhTrai == null)) {
             Zone zone = getZone(21 + player.gender);
-            if (zone != null && zone.map != null) {
-                player.location.x = Util.nextInt(100, zone.map.mapWidth - 100);
+            if (zone != null && zone.map != null && player.location != null) {
+                player.location.x = zone.map.mapWidth > 200
+                        ? Util.nextInt(100, zone.map.mapWidth - 100)
+                        : Math.max(0, zone.map.mapWidth / 2);
                 player.location.y = zone.map.yPhysicInTop(player.location.x, 100);
             }
             return zone;
@@ -110,8 +112,10 @@ public class MapService {
             if (player.clan == null || player.clan.BanDoKhoBau == null || player.zone == null) {
                 // Đưa về zone mặc định an toàn
                 Zone zone = getZone(5);
-                if (zone != null && zone.map != null) {
-                    player.location.x = Util.nextInt(100, zone.map.mapWidth - 100);
+                if (zone != null && zone.map != null && player.location != null) {
+                    player.location.x = zone.map.mapWidth > 200
+                            ? Util.nextInt(100, zone.map.mapWidth - 100)
+                            : Math.max(0, zone.map.mapWidth / 2);
                     player.location.y = zone.map.yPhysicInTop(player.location.x, 100);
                 }
                 return zone;
@@ -120,8 +124,10 @@ public class MapService {
 
         if (this.isMapKhiGasHuyDiet(mapId) && (player.zone == null || player.clan == null || player.clan.KhiGasHuyDiet == null)) {
             Zone zone = getZone(5);
-            if (zone != null && zone.map != null) {
-                player.location.x = Util.nextInt(100, zone.map.mapWidth - 100);
+            if (zone != null && zone.map != null && player.location != null) {
+                player.location.x = zone.map.mapWidth > 200
+                        ? Util.nextInt(100, zone.map.mapWidth - 100)
+                        : Math.max(0, zone.map.mapWidth / 2);
                 player.location.y = zone.map.yPhysicInTop(player.location.x, 100);
             }
             return zone;
@@ -129,8 +135,10 @@ public class MapService {
 
         if (this.isMapConDuongRanDoc(mapId) && (player.zone == null || player.clan == null || player.clan.ConDuongRanDoc == null)) {
             Zone zone = getZone(48);
-            if (zone != null && zone.map != null) {
-                player.location.x = Util.nextInt(100, zone.map.mapWidth - 100);
+            if (zone != null && zone.map != null && player.location != null) {
+                player.location.x = zone.map.mapWidth > 200
+                        ? Util.nextInt(100, zone.map.mapWidth - 100)
+                        : Math.max(0, zone.map.mapWidth / 2);
                 player.location.y = zone.map.yPhysicInTop(player.location.x, 100);
             }
             return zone;
@@ -430,7 +438,11 @@ public class MapService {
      */
     public List<Zone> getMapCapsule(Player pl) {
         List<Zone> list = new ArrayList<>();
+        if (pl == null) {
+            return list;
+        }
         if (pl.mapBeforeCapsule != null
+                && pl.mapBeforeCapsule.map != null
                 && pl.mapBeforeCapsule.map.mapId != 21
                 && pl.mapBeforeCapsule.map.mapId != 22
                 && pl.mapBeforeCapsule.map.mapId != 23
@@ -675,6 +687,9 @@ public class MapService {
     }
 
     public void goToMap(Player player, Zone zoneJoin) {
+        if (player == null || zoneJoin == null) {
+            return;
+        }
         Zone oldZone = player.zone;
         if (oldZone != null) {
             ChangeMapService.gI().exitMap(player);
@@ -688,12 +703,14 @@ public class MapService {
 
     public List<Player> getPlayersInMap(int mapId) {
         Map map = getMapById(mapId);
-        if (map == null) {
+        if (map == null || map.zones == null) {
             return new ArrayList<>();
         }
         List<Player> playersInMap = new ArrayList<>();
         for (Zone zone : map.zones) {
-            playersInMap.addAll(zone.getPlayers());
+            if (zone != null) {
+                playersInMap.addAll(zone.getPlayers());
+            }
         }
         return playersInMap;
     }

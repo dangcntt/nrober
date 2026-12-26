@@ -26,8 +26,20 @@ public class DeathOrAliveArenaService {
     }
 
     public void startChallenge(Player player) {
-        Zone zone = getMapChallenge(112);
-        if (zone != null) {
+        if (player == null || player.inventory == null || player.location == null) {
+            return;
+        }
+        Npc baHatMit = NpcManager.getNpc(ConstNpc.BA_HAT_MIT);
+        if (baHatMit == null) {
+            return;
+        }
+        final Zone zone;
+        final DeathOrAliveArena vdst;
+        synchronized (this) {
+            zone = getMapChallenge(112);
+            if (zone == null) {
+                return;
+            }
             synchronized (player.inventory) {
                 long cost = Math.max(0L, player.thoiVangVoDaiSinhTu);
                 if (player.inventory.gold < cost) {
@@ -38,39 +50,59 @@ public class DeathOrAliveArenaService {
                 player.thoiVangVoDaiSinhTu += 10;
                 player.lastTimePKVoDaiSinhTu = System.currentTimeMillis();
             }
-            Service.gI().sendMoney(player);
-            if (!zone.equals(player.zone)) {
-                ChangeMapService.gI().changeMap(player, zone, player.location.x, 408);
-            }
-            setTimeout(() -> {
-                Npc baHatMit = NpcManager.getNpc(ConstNpc.BA_HAT_MIT);
-                DeathOrAliveArena vdst = new DeathOrAliveArena();
-                vdst.setPlayer(player);
-                vdst.setNpc(baHatMit);
-                vdst.setRound(0);
-                vdst.toTheNextRound();
-                vdst.setZone(zone);
-                vdst.setTimeTotal(0);
-                DeathOrAliveArenaManager.gI().add(vdst);
-                baHatMit.npcChat(player, "Số thứ tự của ngươi là 1 chuẩn bị thi đấu nhé.");
-                Service.gI().releaseCooldownSkill(player);
-                player.isPKDHVT = true;
-                player.lastTimePKDHVT23 = System.currentTimeMillis();
-                vdst.endChallenge = false;
-            }, 500);
-        } else {
+            vdst = new DeathOrAliveArena();
+            vdst.setPlayer(player);
+            vdst.setNpc(baHatMit);
+            vdst.setRound(0);
+            vdst.setZone(zone);
+            vdst.setTimeTotal(0);
+            vdst.endChallenge = true;
+            DeathOrAliveArenaManager.gI().add(vdst);
         }
+        Service.gI().sendMoney(player);
+        if (!zone.equals(player.zone)) {
+            ChangeMapService.gI().changeMap(player, zone, player.location.x, 408);
+        }
+        setTimeout(() -> {
+            synchronized (vdst) {
+                try {
+                    if (player.zone == null || !player.zone.equals(zone)) {
+                        vdst.setZone(null);
+                        DeathOrAliveArenaManager.gI().remove(vdst);
+                        return;
+                    }
+                    vdst.endChallenge = false;
+                    vdst.toTheNextRound();
+                    if (vdst.endChallenge) {
+                        return;
+                    }
+                    baHatMit.npcChat(player, "Số thứ tự của ngươi là 1 chuẩn bị thi đấu nhé.");
+                    Service.gI().releaseCooldownSkill(player);
+                    player.isPKDHVT = true;
+                    player.lastTimePKDHVT23 = System.currentTimeMillis();
+                } catch (Exception e) {
+                    vdst.endChallenge();
+                    DeathOrAliveArenaManager.gI().remove(vdst);
+                }
+            }
+        }, 500);
     }
 
     public void sendTypePK(Player player, Player boss) {
-        Message msg;
+        if (player == null || boss == null) {
+            return;
+        }
+        Message msg = null;
         try {
             msg = Service.gI().messageSubCommand((byte) 35);
             msg.writer().writeInt((int) boss.id);
             msg.writer().writeByte(3);
             player.sendMessage(msg);
-            msg.cleanup();
         } catch (IOException e) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 

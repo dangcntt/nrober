@@ -104,7 +104,8 @@ public class Boss extends Player implements IBoss {
 
     public int error;
 
-    public boolean prepareBom;
+    public volatile boolean prepareBom;
+    private long bomGeneration;
 
     public boolean isNotifyDisabled;
     public boolean isZone01SpawnDisabled;
@@ -133,8 +134,6 @@ public class Boss extends Player implements IBoss {
         this.data = data;
         this.secondsRest = this.data[0].getSecondsRest();
         this.bossStatus = BossStatus.REST;
-        BossManager.gI().addBoss(this);
-
         this.bossAppearTogether = new Boss[this.data.length][];
         for (int i = 0; i < this.bossAppearTogether.length; i++) {
             if (this.data[i].getBossesAppearTogether() != null) {
@@ -149,6 +148,7 @@ public class Boss extends Player implements IBoss {
                 }
             }
         }
+        BossManager.gI().addBoss(this);
     }
 
     public Boss(BossType bossType, int id, BossData... data) throws Exception {
@@ -160,6 +160,19 @@ public class Boss extends Player implements IBoss {
         this.data = data;
         this.secondsRest = this.data[0].getSecondsRest();
         this.bossStatus = BossStatus.REST;
+        this.bossAppearTogether = new Boss[this.data.length][];
+        for (int i = 0; i < this.bossAppearTogether.length; i++) {
+            if (this.data[i].getBossesAppearTogether() != null) {
+                this.bossAppearTogether[i] = new Boss[this.data[i].getBossesAppearTogether().length];
+                for (int j = 0; j < this.data[i].getBossesAppearTogether().length; j++) {
+                    Boss boss = BossManager.gI().createBoss(this.data[i].getBossesAppearTogether()[j]);
+                    if (boss != null) {
+                        boss.parentBoss = this;
+                        this.bossAppearTogether[i][j] = boss;
+                    }
+                }
+            }
+        }
         switch (bossType) {
             case YARDART ->
                 YardartManager.gI().addBoss(this);
@@ -190,24 +203,28 @@ public class Boss extends Player implements IBoss {
             case TET_EVENT ->
                 LunarNewYearEventManager.gI().addBoss(this);
         }
+    }
 
-        this.bossAppearTogether = new Boss[this.data.length][];
-        for (int i = 0; i < this.bossAppearTogether.length; i++) {
-            if (this.data[i].getBossesAppearTogether() != null) {
-                this.bossAppearTogether[i] = new Boss[this.data[i].getBossesAppearTogether().length];
-                for (int j = 0; j < this.data[i].getBossesAppearTogether().length; j++) {
-                    Boss boss = BossManager.gI().createBoss(this.data[i].getBossesAppearTogether()[j]);
-                    if (boss != null) {
-                        boss.parentBoss = this;
-                        this.bossAppearTogether[i][j] = boss;
-                    }
-                }
-            }
+    private boolean isValidLevel() {
+        return this.data != null && this.currentLevel >= 0 && this.currentLevel < this.data.length && this.data[this.currentLevel] != null;
+    }
+
+    private short safeOutfit(int index, short fallback) {
+        if (!isValidLevel()) {
+            return fallback;
         }
+        short[] outfit = this.data[this.currentLevel].getOutfit();
+        if (outfit == null || index < 0 || index >= outfit.length) {
+            return fallback;
+        }
+        return outfit[index];
     }
 
     @Override
     public void initBase() {
+        if (!isValidLevel()) {
+            return;
+        }
         BossData data = this.data[this.currentLevel];
         this.name = String.format(data.getName(), Util.nextInt(0, 100));
         this.gender = data.getGender();
@@ -221,6 +238,9 @@ public class Boss extends Player implements IBoss {
     }
 
     protected void initSkill() {
+        if (!isValidLevel()) {
+            return;
+        }
         for (Skill skill : this.playerSkill.skills) {
             skill.dispose();
         }
@@ -254,7 +274,7 @@ public class Boss extends Player implements IBoss {
         if (effectSkill != null && effectSkill.isMonkey) {
             return (short) ConstPlayer.HEADMONKEY[effectSkill.levelMonkey - 1];
         }
-        return this.data[this.currentLevel].getOutfit()[0];
+        return safeOutfit(0, (short) 0);
     }
 
     @Override
@@ -265,7 +285,7 @@ public class Boss extends Player implements IBoss {
         if (effectSkill != null && effectSkill.isMonkey) {
             return 193;
         }
-        return this.data[this.currentLevel].getOutfit()[1];
+        return safeOutfit(1, (short) 0);
     }
 
     @Override
@@ -276,27 +296,34 @@ public class Boss extends Player implements IBoss {
         if (effectSkill != null && effectSkill.isMonkey) {
             return 194;
         }
-        return this.data[this.currentLevel].getOutfit()[2];
+        return safeOutfit(2, (short) 0);
 
     }
 
     @Override
     public short getFlagBag() {
-        return this.data[this.currentLevel].getOutfit()[3];
+        return safeOutfit(3, (short) -1);
     }
 
     @Override
     public byte getAura() {
-        return (byte) this.data[this.currentLevel].getOutfit()[4];
+        return (byte) safeOutfit(4, (short) -1);
     }
 
     @Override
     public byte getEffFront() {
-        return (byte) this.data[this.currentLevel].getOutfit()[5];
+        return (byte) safeOutfit(5, (short) -1);
     }
 
     public Zone getMapJoin() {
-        int mapId = this.data[this.currentLevel].getMapJoin()[Util.nextInt(0, this.data[this.currentLevel].getMapJoin().length - 1)];
+        if (!isValidLevel()) {
+            return null;
+        }
+        int[] mapJoin = this.data[this.currentLevel].getMapJoin();
+        if (mapJoin == null || mapJoin.length == 0) {
+            return null;
+        }
+        int mapId = mapJoin[Util.nextInt(0, mapJoin.length - 1)];
         Zone map = MapService.gI().getMapWithRandZone(mapId);
         return map;
     }
@@ -444,10 +471,16 @@ public class Boss extends Player implements IBoss {
         if (this.zone == null) {
             this.zone = getMapJoin();
         }
-        if (this.zone != null) {
+        if (this.zone != null && this.zone.map != null) {
             try {
                 if (this.currentLevel == 0) {
                     if (this.parentBoss == null) {
+                        if (this.zone.map.zones == null || this.zone.map.zones.isEmpty()) {
+                            this.changeStatus(BossStatus.REST);
+                            this.zone = null;
+                            this.lastZone = null;
+                            return;
+                        }
                         int zoneid = 0;
                         //this.zone.map.mapId == 80 || this.zone.map.mapId == 103 || this.zone.map.mapId == 97 || this.zone.map.mapId == 102
                         // Chỉ cho boss xuất hiện từ khu 2 trở lên ở map thường
@@ -480,11 +513,19 @@ public class Boss extends Player implements IBoss {
                                 this.zone = this.zone.map.zones.get(0);
                             }
                         }
-                        int x = this.zone.map.mapWidth > 100 ? Util.nextInt(100, this.zone.map.mapWidth - 100) : Util.nextInt(100);
+                        if (this.zone == null || this.zone.map == null) {
+                            this.changeStatus(BossStatus.REST);
+                            this.zone = null;
+                            this.lastZone = null;
+                            return;
+                        }
+                        int mapWidth = this.zone.map.mapWidth;
+                        int x = mapWidth > 200 ? Util.nextInt(100, mapWidth - 100) : (mapWidth > 0 ? Util.nextInt(0, mapWidth) : 100);
                         int y = this.zone.map.yPhysicInTop(x, 100);
                         ChangeMapService.gI().changeMap(this, this.zone, x, y);
                     } else {
-                        int x = Math.max(24, this.parentBoss.location.x - (this.lv + 1) * 30);
+                        int baseX = (this.parentBoss.location != null) ? this.parentBoss.location.x : 100;
+                        int x = Math.max(24, baseX - (this.lv + 1) * 30);
                         int y = this.zone.map.yPhysicInTop(x, 100);
                         ChangeMapService.gI().changeMap(this, this.zone, x, y);
                     }
@@ -508,35 +549,46 @@ public class Boss extends Player implements IBoss {
     }
 
     public void joinMapByZone(Zone zone) {
-        if (zone != null) {
+        if (zone != null && zone.map != null) {
             this.zone = zone;
-            int x = this.zone.map.mapWidth > 100 ? Util.nextInt(100, this.zone.map.mapWidth - 100) : Util.nextInt(100);
+            int mapWidth = this.zone.map.mapWidth;
+            int x = mapWidth > 200 ? Util.nextInt(100, mapWidth - 100) : (mapWidth > 0 ? Util.nextInt(0, mapWidth) : 100);
             int y = this.zone.map.yPhysicInTop(x, 100);
             ChangeMapService.gI().changeMap(this, this.zone, x, y);
         }
     }
 
     protected void notifyJoinMap() {
-        if (canSendNotify()) {
-            ServerNotify.gI().notify("BOSS " + this.name + " vừa xuất hiện tại " + this.zone.map.mapName);
+        Zone z = this.zone;
+        if (z != null && z.map != null && canSendNotify()) {
+            ServerNotify.gI().notify("BOSS " + this.name + " vừa xuất hiện tại " + z.map.mapName);
         }
     }
 
     private boolean canSendNotify() {
-        return !(this.isNotifyDisabled || this.zone.map.mapId == 140
-                || this.zone.map.mapId == 111
-                || MapService.gI().isMapPhoBan(this.zone.map.mapId)
-                || MapService.gI().isMapMaBu(this.zone.map.mapId)
-                || MapService.gI().isMapBlackBallWar(this.zone.map.mapId));
+        Zone z = this.zone;
+        if (this.isNotifyDisabled || z == null || z.map == null) {
+            return false;
+        }
+        int mapId = z.map.mapId;
+        return !(mapId == 140
+                || mapId == 111
+                || MapService.gI().isMapPhoBan(mapId)
+                || MapService.gI().isMapMaBu(mapId)
+                || MapService.gI().isMapBlackBallWar(mapId));
     }
 
     @Override
     public boolean chatS() {
         if (Util.canDoWithTime(lastTimeChatS, timeChatS)) {
-            if (this.indexChatS == this.data[this.currentLevel].getTextS().length) {
+            if (!isValidLevel()) {
                 return true;
             }
-            String textChat = this.data[this.currentLevel].getTextS()[this.indexChatS];
+            String[] textS = this.data[this.currentLevel].getTextS();
+            if (textS == null || this.indexChatS < 0 || this.indexChatS >= textS.length) {
+                return true;
+            }
+            String textChat = textS[this.indexChatS];
             int prefix = parseChatPrefix(textChat);
             textChat = extractChatText(textChat);
             if (!this.chat(prefix, textChat)) {
@@ -562,13 +614,17 @@ public class Boss extends Player implements IBoss {
         if (this.typePk == ConstPlayer.NON_PK) {
             return;
         }
-        if (this.data[this.currentLevel].getTextM().length == 0) {
+        if (!isValidLevel()) {
+            return;
+        }
+        String[] textM = this.data[this.currentLevel].getTextM();
+        if (textM == null || textM.length == 0) {
             return;
         }
         if (!Util.canDoWithTime(this.lastTimeChatM, this.timeChatM)) {
             return;
         }
-        String textChat = this.data[this.currentLevel].getTextM()[Util.nextInt(0, this.data[this.currentLevel].getTextM().length - 1)];
+        String textChat = textM[Util.nextInt(0, textM.length - 1)];
         int prefix = parseChatPrefix(textChat);
         textChat = extractChatText(textChat);
         this.chat(prefix, textChat);
@@ -763,10 +819,14 @@ public class Boss extends Player implements IBoss {
     @Override
     public boolean chatE() {
         if (Util.canDoWithTime(lastTimeChatE, timeChatE)) {
-            if (this.indexChatE == this.data[this.currentLevel].getTextE().length) {
+            if (!isValidLevel()) {
                 return true;
             }
-            String textChat = this.data[this.currentLevel].getTextE()[this.indexChatE];
+            String[] textE = this.data[this.currentLevel].getTextE();
+            if (textE == null || this.indexChatE < 0 || this.indexChatE >= textE.length) {
+                return true;
+            }
+            String textChat = textE[this.indexChatE];
             int prefix = parseChatPrefix(textChat);
             textChat = extractChatText(textChat);
             if (!this.chat(prefix, textChat)) {
@@ -949,15 +1009,23 @@ public class Boss extends Player implements IBoss {
                 this.parentBoss.chat(textChat);
             }
         } else if (prefix >= 0) {
-            if (this.bossAppearTogether != null && this.bossAppearTogether[this.currentLevel] != null) {
+            if (this.bossAppearTogether != null
+                    && this.currentLevel >= 0
+                    && this.currentLevel < this.bossAppearTogether.length
+                    && this.bossAppearTogether[this.currentLevel] != null
+                    && prefix < this.bossAppearTogether[this.currentLevel].length) {
                 Boss boss = this.bossAppearTogether[this.currentLevel][prefix];
-                if (!boss.isDie()) {
+                if (boss != null && !boss.isDie()) {
                     boss.chat(textChat);
                 }
-            } else if (this.parentBoss != null && this.parentBoss.bossAppearTogether != null
-                    && this.parentBoss.bossAppearTogether[this.parentBoss.currentLevel] != null) {
+            } else if (this.parentBoss != null
+                    && this.parentBoss.bossAppearTogether != null
+                    && this.parentBoss.currentLevel >= 0
+                    && this.parentBoss.currentLevel < this.parentBoss.bossAppearTogether.length
+                    && this.parentBoss.bossAppearTogether[this.parentBoss.currentLevel] != null
+                    && prefix < this.parentBoss.bossAppearTogether[this.parentBoss.currentLevel].length) {
                 Boss boss = this.parentBoss.bossAppearTogether[this.parentBoss.currentLevel][prefix];
-                if (!boss.isDie()) {
+                if (boss != null && !boss.isDie()) {
                     boss.chat(textChat);
                 }
             }
@@ -967,13 +1035,22 @@ public class Boss extends Player implements IBoss {
 
     @Override
     public void wakeupAnotherBossWhenAppear() {
-        if (this.bossAppearTogether == null || this.bossAppearTogether[this.currentLevel] == null) {
+        if (this.bossAppearTogether == null
+                || this.currentLevel < 0
+                || this.currentLevel >= this.bossAppearTogether.length
+                || this.bossAppearTogether[this.currentLevel] == null) {
             return;
         }
         for (Boss boss : this.bossAppearTogether[this.currentLevel]) {
+            if (boss == null || boss.data == null || boss.data.length == 0) {
+                continue;
+            }
             int nextLevelBoss = boss.currentLevel + 1;
-            if (nextLevelBoss >= boss.data.length) {
+            if (nextLevelBoss < 0 || nextLevelBoss >= boss.data.length) {
                 nextLevelBoss = 0;
+            }
+            if (boss.data[nextLevelBoss] == null) {
+                continue;
             }
             if (boss.data[nextLevelBoss].getTypeAppear() == AppearType.CALL_BY_ANOTHER) {
                 if (boss.zone != null) {
@@ -1019,6 +1096,11 @@ public class Boss extends Player implements IBoss {
     }
 
     public void forceRespawnNow() {
+        synchronized (this) {
+            this.prepareBom = false;
+            this.bomGeneration++;
+        }
+        clearDamageLeaderboard();
         try {
             if (this.zone != null) {
                 ChangeMapService.gI().exitMap(this);
@@ -1063,65 +1145,114 @@ public class Boss extends Player implements IBoss {
 
     @Override
     public void setBom(Player plAtt) {
+        boolean started = false;
+        long expectedGen = 0L;
+        Zone expectedZone = null;
         try {
-            if (!prepareBom) {
-                prepareBom = true;
-                this.nPoint.hp = 1;
-                final Player plAttFinal = plAtt;
-                //gồng tự sát
-                Service.gI().chat(Boss.this, "Rồi, rồi, mày xong rồi!");
-                Message msg;
-                try {
-                    msg = new Message(-45);
-                    msg.writer().writeByte(7);
-                    msg.writer().writeInt((int) Boss.this.id);
-                    msg.writer().writeShort(104);
-                    msg.writer().writeShort(2000);
-                    Service.gI().sendMessAllPlayerInMap(Boss.this, msg);
-                    msg.cleanup();
-                } catch (IOException e) {
-                    e.printStackTrace();
+            synchronized (this) {
+                if (prepareBom || this.isDie()) {
+                    return;
                 }
-                BOM_SCHED.schedule(() -> {
-                    try {
-                        if (!prepareBom) {
+                prepareBom = true;
+                started = true;
+                expectedGen = ++bomGeneration;
+                expectedZone = this.zone;
+                if (this.nPoint != null) {
+                    this.nPoint.hp = 1;
+                }
+            }
+            final Player plAttFinal = plAtt;
+            final long genSnapshot = expectedGen;
+            final Zone zoneSnapshot = expectedZone;
+            //gồng tự sát
+            Service.gI().chat(Boss.this, "Rồi, rồi, mày xong rồi!");
+            Message msg = null;
+            try {
+                msg = new Message(-45);
+                msg.writer().writeByte(7);
+                msg.writer().writeInt((int) Boss.this.id);
+                msg.writer().writeShort(104);
+                msg.writer().writeShort(2000);
+                Service.gI().sendMessAllPlayerInMap(Boss.this, msg);
+            } catch (IOException e) {
+                e.printStackTrace();
+            } finally {
+                if (msg != null) {
+                    msg.cleanup();
+                }
+            }
+            BOM_SCHED.schedule(() -> {
+                Zone z = null;
+                long dame = 0L;
+                boolean shouldExplode = false;
+                try {
+                    synchronized (Boss.this) {
+                        if (!prepareBom || bomGeneration != genSnapshot || Boss.this.isDie()
+                                || Boss.this.zone == null || Boss.this.zone != zoneSnapshot) {
                             return;
                         }
-                        Zone z = Boss.this.zone;
-                        setDie(Boss.this);
-                        die(plAttFinal);
-                        if (z != null && z.map != null) {
-                            long dame = Boss.this.nPoint.hpMax;
-                            for (Mob mob : new java.util.ArrayList<>(z.mobs)) {
-                                if (mob != null && !mob.isDie()) {
-                                    mob.injured(Boss.this, dame, true);
-                                }
+                        prepareBom = false;
+                        bomGeneration++;
+                        z = zoneSnapshot;
+                        if (Boss.this.nPoint != null) {
+                            dame = Boss.this.nPoint.hpMax;
+                            Boss.this.nPoint.hp = 0;
+                        }
+                        shouldExplode = true;
+                    }
+                    if (!shouldExplode) {
+                        return;
+                    }
+                    setDie(Boss.this);
+                    die(plAttFinal);
+                    if (z != null && z.map != null) {
+                        for (Mob mob : new java.util.ArrayList<>(z.mobs)) {
+                            if (mob != null && !mob.isDie()) {
+                                mob.injured(Boss.this, dame, true);
                             }
-                            if (!MapService.gI().isMapOffline(z.map.mapId)) {
-                                List<Player> playersMap = new java.util.ArrayList<>(z.getNotBosses());
-                                for (int i = playersMap.size() - 1; i >= 0; i--) {
-                                    Player pl = playersMap.get(i);
-                                    if (pl != null && !Boss.this.equals(pl)) {
-                                        pl.injured(Boss.this, dame, false, false);
-                                        PlayerService.gI().sendInfoHpMpMoney(pl);
-                                        Service.gI().Send_Info_NV(pl);
-                                    }
+                        }
+                        if (!MapService.gI().isMapOffline(z.map.mapId)) {
+                            List<Player> playersMap = new java.util.ArrayList<>(z.getNotBosses());
+                            for (int i = playersMap.size() - 1; i >= 0; i--) {
+                                Player pl = playersMap.get(i);
+                                if (pl != null && !Boss.this.equals(pl)) {
+                                    pl.injured(Boss.this, dame, false, false);
+                                    PlayerService.gI().sendInfoHpMpMoney(pl);
+                                    Service.gI().Send_Info_NV(pl);
                                 }
                             }
                         }
-                    } catch (Exception e) {
-                        Logger.logException(Boss.class, e);
-                    } finally {
-                        prepareBom = false;
                     }
-                }, 2500, java.util.concurrent.TimeUnit.MILLISECONDS);
-            }
+                } catch (Exception e) {
+                    Logger.logException(Boss.class, e);
+                } finally {
+                    synchronized (Boss.this) {
+                        if (bomGeneration == genSnapshot) {
+                            prepareBom = false;
+                        }
+                    }
+                }
+            }, 2500, java.util.concurrent.TimeUnit.MILLISECONDS);
         } catch (Exception e) {
-            if (prepareBom) {
-                prepareBom = false;
+            boolean shouldDie = false;
+            if (started) {
+                synchronized (this) {
+                    if (bomGeneration == expectedGen) {
+                        prepareBom = false;
+                        bomGeneration++;
+                    }
+                    if (!this.isDie()) {
+                        if (this.nPoint != null) {
+                            this.nPoint.hp = 0;
+                        }
+                        shouldDie = true;
+                    }
+                }
             }
-            setDie(this);
-            die(plAtt);
+            if (shouldDie) {
+                setDie(this);
+                die(plAtt);
+            }
         }
     }
 

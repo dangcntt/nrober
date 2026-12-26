@@ -14,6 +14,7 @@ public abstract class PVP implements IPVP {
 
     public long lastTimeStart;
     public boolean started;
+    protected volatile boolean disposed;
 
     public PVP(TYPE_PVP type, Player p1, Player p2) {
         this(type, p1, p2, true);
@@ -32,8 +33,14 @@ public abstract class PVP implements IPVP {
         this.lastTimeStart = System.currentTimeMillis();
         if (autoStart) {
             this.start();
-            PVPManager.gI().addPVP(this);
+            if (!this.disposed) {
+                PVPManager.gI().addPVP(this);
+            }
         }
+    }
+
+    public boolean isDisposed() {
+        return this.disposed;
     }
 
     @Override
@@ -69,7 +76,7 @@ public abstract class PVP implements IPVP {
         final Player localP1;
         final Player localP2;
         synchronized (this) {
-            if (!started || plLose == null) {
+            if (!started || disposed || plLose == null) {
                 return;
             }
             started = false;
@@ -90,6 +97,10 @@ public abstract class PVP implements IPVP {
 
     @Override
     public synchronized void dispose() {
+        if (this.disposed) {
+            return;
+        }
+        this.disposed = true;
         this.started = false;
         this.changeToTypeNonPK();
         if (this.p1 != null) {

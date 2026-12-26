@@ -14,6 +14,7 @@ import services.PlayerService;
 import services.Service;
 import services.TaskService;
 import map.service.ChangeMapService;
+import utils.TimeUtil;
 import utils.Util;
 
 public final class WorldMartialArtsTournament implements Runnable {
@@ -25,11 +26,18 @@ public final class WorldMartialArtsTournament implements Runnable {
     public int timeUp;
     public int timeDown;
     public volatile boolean competing;
+    private final Object matchLock = new Object();
     private final AtomicBoolean finished = new AtomicBoolean(false);
     private final AtomicBoolean started = new AtomicBoolean(false);
     public Player plWin;
     public Player plLose;
     public int typeEnd;
+
+    private void disposeDHVT(Player p) {
+        if (p != null && p.pvp instanceof DHVT dhvt) {
+            dhvt.dispose();
+        }
+    }
 
     public WorldMartialArtsTournament(Player player_1, Player player_2, Zone zone) {
         this.player_1 = player_1;
@@ -84,58 +92,92 @@ public final class WorldMartialArtsTournament implements Runnable {
     }
 
     private void update() {
-        if (timeUp < 23) {
-            switch (timeUp) {
-                case 6 -> {
-                    Service.gI().chat(npc, "Trận đấu giữa " + player_1.name + " và " + player_2.name + " sắp diễn ra");
-                    Service.gI().setPos0(player_1, 328, 312);
-                    Service.gI().setPos0(player_2, 443, 312);
-                    player_1.nPoint.setFullHpMp();
-                    PlayerService.gI().sendInfoHpMp(player_1);
-                    player_2.nPoint.setFullHpMp();
-                    PlayerService.gI().sendInfoHpMp(player_2);
-                }
-                case 9 ->
-                    Service.gI().chat(npc, "Xin quý vị khán giả cho 1 tràng pháo tay cổ vũ cho 2 đấu thủ nào");
-                case 11 ->
-                    Service.gI().chat(npc, "Mọi người hãy ổn định chỗ ngồi, trận đấu sẽ bắt đầu sau 3 giây nữa");
-                case 13 ->
-                    Service.gI().chat(npc, "3");
-                case 15 ->
-                    Service.gI().chat(npc, "2");
-                case 17 ->
-                    Service.gI().chat(npc, "1");
-                case 19 ->
-                    Service.gI().chat(npc, "Trận đấu bắt đầu");
-                case 22 -> {
-                    try {
-                        Service.gI().setPos(npc, npc.location.x, 10000);
-                        Service.gI().setPos0(player_1, 328, 312);
-                        Service.gI().setPos0(player_2, 443, 312);
-                        PlayerService.gI().changeAndSendTypePK(player_1, ConstPlayer.PK_PVP);
-                        PlayerService.gI().changeAndSendTypePK(player_2, ConstPlayer.PK_PVP);
-                        Service.gI().sendPVP(player_1, player_2);
-                        Service.gI().sendPVP(player_2, player_1);
-                        new DHVT(player_1, player_2);
-                    } catch (Exception e) {
-                        leaveMap();
-                    }
-                    timeDown = 181;
-                }
+        boolean shouldFinish = false;
+        synchronized (matchLock) {
+            if (finished.get() || !competing) {
+                return;
             }
-            timeUp++;
-            leaveMap();
-        } else if (timeDown > 0) {
-            timeDown--;
-            fallOut();
-            die();
-            leaveMap();
-        } else {
-            timeOut();
+            if (timeUp < 23) {
+                switch (timeUp) {
+                    case 6 -> {
+                        if (npc != null && player_1 != null && player_2 != null) {
+                            Service.gI().chat(npc, "Trận đấu giữa " + player_1.name + " và " + player_2.name + " sắp diễn ra");
+                        }
+                        if (player_1 != null && player_2 != null) {
+                            Service.gI().setPos0(player_1, 328, 312);
+                            Service.gI().setPos0(player_2, 443, 312);
+                            player_1.nPoint.setFullHpMp();
+                            PlayerService.gI().sendInfoHpMp(player_1);
+                            player_2.nPoint.setFullHpMp();
+                            PlayerService.gI().sendInfoHpMp(player_2);
+                        }
+                    }
+                    case 9 -> {
+                        if (npc != null) {
+                            Service.gI().chat(npc, "Xin quý vị khán giả cho 1 tràng pháo tay cổ vũ cho 2 đấu thủ nào");
+                        }
+                    }
+                    case 11 -> {
+                        if (npc != null) {
+                            Service.gI().chat(npc, "Mọi người hãy ổn định chỗ ngồi, trận đấu sẽ bắt đầu sau 3 giây nữa");
+                        }
+                    }
+                    case 13 -> {
+                        if (npc != null) {
+                            Service.gI().chat(npc, "3");
+                        }
+                    }
+                    case 15 -> {
+                        if (npc != null) {
+                            Service.gI().chat(npc, "2");
+                        }
+                    }
+                    case 17 -> {
+                        if (npc != null) {
+                            Service.gI().chat(npc, "1");
+                        }
+                    }
+                    case 19 -> {
+                        if (npc != null) {
+                            Service.gI().chat(npc, "Trận đấu bắt đầu");
+                        }
+                    }
+                    case 22 -> {
+                        try {
+                            if (npc != null && npc.location != null) {
+                                Service.gI().setPos(npc, npc.location.x, 10000);
+                            }
+                            Service.gI().setPos0(player_1, 328, 312);
+                            Service.gI().setPos0(player_2, 443, 312);
+                            PlayerService.gI().changeAndSendTypePK(player_1, ConstPlayer.PK_PVP);
+                            PlayerService.gI().changeAndSendTypePK(player_2, ConstPlayer.PK_PVP);
+                            Service.gI().sendPVP(player_1, player_2);
+                            Service.gI().sendPVP(player_2, player_1);
+                            new DHVT(player_1, player_2);
+                        } catch (Exception e) {
+                            shouldFinish = checkLeaveMap();
+                        }
+                        timeDown = 181;
+                    }
+                }
+                timeUp++;
+                if (!shouldFinish) {
+                    shouldFinish = checkLeaveMap();
+                }
+            } else if (timeDown > 0) {
+                timeDown--;
+                shouldFinish = checkFallOut() || checkDie() || checkLeaveMap();
+            } else {
+                prepareTimeOut();
+                shouldFinish = true;
+            }
+        }
+        if (shouldFinish) {
+            finish();
         }
     }
 
-    private void timeOut() {
+    private void prepareTimeOut() {
         if (player_1 != null && player_2 != null && player_1.zone != null && player_2.zone != null) {
             if (player_1.totalDamageTaken < player_2.totalDamageTaken) {
                 plWin = player_1;
@@ -152,80 +194,107 @@ public final class WorldMartialArtsTournament implements Runnable {
             plLose = player_2;
         }
         typeEnd = 0;
-        finish();
     }
 
-    private void die() {
+    private boolean checkDie() {
         try {
-            if (player_2.isDie()) {
+            if (player_2 != null && player_2.isDie()) {
                 plWin = player_1;
                 plLose = player_2;
                 typeEnd = 2;
-                finish();
-            } else if (player_1.isDie()) {
+                return true;
+            } else if (player_1 != null && player_1.isDie()) {
                 plWin = player_2;
                 plLose = player_1;
                 typeEnd = 2;
-                finish();
+                return true;
             }
         } catch (Exception e) {
         }
+        return false;
     }
 
-    private void leaveMap() {
+    private boolean checkLeaveMap() {
         try {
-            if (player_2 == null || player_2.zone == null || !player_2.zone.equals(zone) || player_2.zone.map.mapId != 51) {
+            if (player_2 == null || player_2.zone == null || !player_2.zone.equals(zone) || player_2.zone.map == null || player_2.zone.map.mapId != 51) {
                 plWin = player_1;
                 plLose = player_2;
                 typeEnd = 3;
-                finish();
-            } else if (player_1 == null || player_1.zone == null || !player_1.zone.equals(zone) || player_1.zone.map.mapId != 51) {
+                return true;
+            } else if (player_1 == null || player_1.zone == null || !player_1.zone.equals(zone) || player_1.zone.map == null || player_1.zone.map.mapId != 51) {
                 plWin = player_2;
                 plLose = player_1;
                 typeEnd = 3;
-                finish();
+                return true;
             }
         } catch (Exception e) {
         }
+        return false;
     }
 
     private boolean fallOutCheck(Player pl) {
-        return pl.location.x < 158 || pl.location.x > 610 || pl.location.y > 320;
+        return pl != null && pl.location != null && (pl.location.x < 158 || pl.location.x > 610 || pl.location.y > 320);
     }
 
-    private void fallOut() {
+    private boolean checkFallOut() {
         if (player_1 != null && player_2 != null && player_1.zone != null && player_2.zone != null) {
             if (fallOutCheck(player_1)) {
                 plWin = player_2;
                 plLose = player_1;
                 typeEnd = 1;
-                finish();
+                return true;
             } else if (fallOutCheck(player_2)) {
                 plWin = player_1;
                 plLose = player_2;
                 typeEnd = 1;
-                finish();
+                return true;
             }
         }
+        return false;
     }
 
     public void finish() {
-        if (!finished.compareAndSet(false, true)) {
-            WorldMartialArtsTournamentManager.gI().removeWMAT(this);
-            return;
+        final Player winner;
+        final Player loser;
+        final Player matchNpc;
+        final int endType;
+        synchronized (matchLock) {
+            if (!finished.compareAndSet(false, true)) {
+                WorldMartialArtsTournamentManager.gI().removeWMAT(this);
+                return;
+            }
+            competing = false;
+            winner = this.plWin;
+            loser = this.plLose;
+            matchNpc = this.npc;
+            endType = this.typeEnd;
         }
         try {
-            Player winner = this.plWin;
-            Player loser = this.plLose;
-            Player matchNpc = this.npc;
-            thongBao();
+            disposeDHVT(winner);
+            disposeDHVT(loser);
+            thongBao(winner, loser, endType);
+            WorldMartialArtsTournamentManager mgr = WorldMartialArtsTournamentManager.gI();
             if (winner != null) {
-                if (WorldMartialArtsTournamentManager.gI().listWait.isEmpty() && WorldMartialArtsTournamentManager.gI().listTournaments.size() == 1) {
-                    WorldMartialArtsTournamentManager.gI().reward(winner);
-                } else {
-                    WorldMartialArtsTournamentManager.gI().listWait.add(winner.id);
+                boolean isChampion = false;
+                synchronized (mgr.stateLock) {
+                    boolean isLastMatch = mgr.listWait.isEmpty()
+                            && mgr.listTournaments.size() == 1
+                            && mgr.listTournaments.contains(this);
+                    mgr.removeWMAT(this);
+                    if (TimeUtil.getCurrMin() <= ConstTournament.MINS_END) {
+                        if (isLastMatch) {
+                            isChampion = true;
+                        } else if (!mgr.listWait.contains(winner.id)) {
+                            mgr.listWait.add(winner.id);
+                        }
+                    }
+                }
+                if (isChampion) {
+                    mgr.reward(winner);
                 }
                 winner.martialArtsTournamentWins++;
+            } else {
+                mgr.removeWMAT(this);
             }
             if (winner != null && winner.zone != null) {
                 winner.thongBaoChangeMap = true;
@@ -240,9 +309,9 @@ public final class WorldMartialArtsTournament implements Runnable {
                 Service.gI().sendPlayerVS(loser, winner, (byte) 0);
             }
             Functions.sleep(250);
-            if (winner != null) {
-                int gem = WorldMartialArtsTournamentManager.gI().gem;
-                int gold = WorldMartialArtsTournamentManager.gI().gold;
+            if (winner != null && winner.inventory != null) {
+                int gem = mgr.gem;
+                int gold = mgr.gold;
                 synchronized (winner.inventory) {
                     if (gold > 0) {
                         winner.inventory.gold = Math.min(Inventory.LIMIT_GOLD, winner.inventory.gold + gold);
@@ -255,9 +324,9 @@ public final class WorldMartialArtsTournament implements Runnable {
                 Service.gI().sendMoney(winner);
                 Service.gI().dropAndPickItem(winner, 190, Util.nextInt(10000, 1000000));
             }
-            if (matchNpc != null) {
+            if (matchNpc != null && matchNpc.location != null) {
                 Service.gI().setPos(matchNpc, matchNpc.location.x, 312);
-                npcChat();
+                npcChat(matchNpc, winner, endType);
             }
             Functions.sleep(4750);
 
@@ -269,7 +338,7 @@ public final class WorldMartialArtsTournament implements Runnable {
                     ChangeMapService.gI().changeMap(winner, pl2z, Util.nextInt(200, 500), 336);
                 }
             }
-            if (loser != null && loser.zone != null && loser.zone.map.mapId != loser.gender + 21 && loser.thongBaoThua) {
+            if (loser != null && loser.zone != null && loser.zone.map != null && loser.zone.map.mapId != loser.gender + 21 && loser.thongBaoThua) {
                 Zone pl1z = ChangeMapService.gI().getMapCanJoin(loser, loser.gender + 21);
                 if (pl1z != null) {
                     ChangeMapService.gI().changeMap(loser, pl1z, Util.nextInt(200, 500), 1);
@@ -278,7 +347,7 @@ public final class WorldMartialArtsTournament implements Runnable {
                     Service.gI().hsChar(loser, loser.nPoint.hpMax, loser.nPoint.mpMax);
                 }
             }
-            if (matchNpc != null) {
+            if (matchNpc != null && matchNpc.location != null) {
                 Service.gI().setPos(matchNpc, matchNpc.location.x, 112);
             }
         } catch (Exception e) {
@@ -287,64 +356,78 @@ public final class WorldMartialArtsTournament implements Runnable {
         }
     }
 
-    private void thongBao() {
-        switch (typeEnd) {
+    private void thongBao(Player winner, Player loser, int endType) {
+        switch (endType) {
             case 0 -> {
 
             }
             case 1 -> {
             }
             case 2 -> {
-                if (plWin != null) {
-                    Service.gI().sendThongBao(plWin, ConstTournament.TEXT_DOI_THU_KIET_SUC);
+                if (winner != null) {
+                    Service.gI().sendThongBao(winner, ConstTournament.TEXT_DOI_THU_KIET_SUC);
                 }
             }
             case 3 -> {
-                if (plWin != null) {
-                    Service.gI().sendThongBao(plWin, ConstTournament.TEXT_DOI_THU_BO_CUOC_ROI_MAP);
+                if (winner != null) {
+                    Service.gI().sendThongBao(winner, ConstTournament.TEXT_DOI_THU_BO_CUOC_ROI_MAP);
                 }
-                if (plLose != null) {
-                    Service.gI().sendThongBao(plLose, ConstTournament.TEXT_XU_THUA_BO_CHAY);
+                if (loser != null) {
+                    Service.gI().sendThongBao(loser, ConstTournament.TEXT_XU_THUA_BO_CHAY);
                 }
             }
         }
     }
 
-    private void npcChat() {
-        if (npc == null || plWin == null) {
+    private void npcChat(Player matchNpc, Player winner, int endType) {
+        if (matchNpc == null || winner == null) {
             return;
         }
-        switch (typeEnd) {
+        switch (endType) {
             case 0 -> {
-                Service.gI().chat(npc, ConstTournament.TEXT_NPC_CHAT_HET_GIO.replaceAll("%1", plWin.name));
+                Service.gI().chat(matchNpc, ConstTournament.TEXT_NPC_CHAT_HET_GIO.replaceAll("%1", winner.name));
             }
             case 1 -> {
-                Service.gI().chat(npc, ConstTournament.TEXT_NPC_CHAT_ROI_DAI.replaceAll("%1", plWin.name));
+                Service.gI().chat(matchNpc, ConstTournament.TEXT_NPC_CHAT_ROI_DAI.replaceAll("%1", winner.name));
             }
             case 2 -> {
-                Service.gI().chat(npc, ConstTournament.TEXT_NPC_CHAT_DOI_THU_KIET_SUC.replaceAll("%1", plWin.name));
+                Service.gI().chat(matchNpc, ConstTournament.TEXT_NPC_CHAT_DOI_THU_KIET_SUC.replaceAll("%1", winner.name));
             }
             case 3 -> {
-                Service.gI().chat(npc, ConstTournament.TEXT_NPC_CHAT_DOI_THU_BO_CUOC_ROI_MAP.replaceAll("%1", plWin.name));
+                Service.gI().chat(matchNpc, ConstTournament.TEXT_NPC_CHAT_DOI_THU_BO_CUOC_ROI_MAP.replaceAll("%1", winner.name));
             }
         }
     }
 
     public void dispose() {
-        competing = false;
-        finished.set(true);
-        if (player_1 != null && player_1.zone != null) {
-            PlayerService.gI().changeAndSendTypePK(player_1, ConstPlayer.NON_PK);
+        final Player p1;
+        final Player p2;
+        final Player w;
+        final Player l;
+        synchronized (matchLock) {
+            competing = false;
+            finished.set(true);
+            p1 = this.player_1;
+            p2 = this.player_2;
+            w = this.plWin;
+            l = this.plLose;
+            this.player_1 = null;
+            this.player_2 = null;
+            this.plWin = null;
+            this.plLose = null;
+            this.npc = null;
+            this.zone = null;
         }
-        if (player_2 != null && player_2.zone != null) {
-            PlayerService.gI().changeAndSendTypePK(player_2, ConstPlayer.NON_PK);
+        disposeDHVT(p1);
+        disposeDHVT(p2);
+        disposeDHVT(w);
+        disposeDHVT(l);
+        if (p1 != null && p1.zone != null) {
+            PlayerService.gI().changeAndSendTypePK(p1, ConstPlayer.NON_PK);
         }
-        player_1 = null;
-        player_2 = null;
-        plWin = null;
-        plLose = null;
-        npc = null;
-        zone = null;
+        if (p2 != null && p2.zone != null) {
+            PlayerService.gI().changeAndSendTypePK(p2, ConstPlayer.NON_PK);
+        }
         WorldMartialArtsTournamentManager.gI().removeWMAT(this);
     }
 }

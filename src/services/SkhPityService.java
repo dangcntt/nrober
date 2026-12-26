@@ -50,7 +50,7 @@ public class SkhPityService {
     private SkhPityService() {
     }
 
-    private Object lockForPlayer(long playerId) {
+    public Object lockForPlayer(long playerId) {
         return playerLocks.computeIfAbsent(playerId, k -> new Object());
     }
 

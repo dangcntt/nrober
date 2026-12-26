@@ -7,9 +7,9 @@ import map.ItemMap;
 import map.Zone;
 import player.Player;
 import server.Client;
-import server.Manager;
 import server.ServerManager;
 import map.service.ItemMapService;
+import map.service.MapService;
 import map.service.NpcService;
 import services.PlayerService;
 import services.Service;
@@ -72,7 +72,7 @@ public class NgocRongNamecService implements Runnable {
                 || (mapId >= 31 && mapId <= 34) || mapId == 43;
     }
 
-    public void initNgocRongNamec(byte type) { //type 0: INIT NGOC RONG, type 1: INIT HOA THACH NGOC RONG
+    public synchronized void initNgocRongNamec(byte type) { //type 0: INIT NGOC RONG, type 1: INIT HOA THACH NGOC RONG
         ArrayList<Integer> listMap = new ArrayList<>();
         listMap.add(7);
         listMap.add(8);
@@ -88,13 +88,29 @@ public class NgocRongNamecService implements Runnable {
         listMap.add(34);
         listMap.add(43);
         for (byte i = 0; i < (byte) 7; i++) {
-            int index = Util.nextInt(0, listMap.size() - 1);
-            int idZone = Util.nextInt(0, Manager.MAPS.get(listMap.get(index)).zones.size() - 1);
-            mapNrNamec[i] = listMap.get(index);
-            nameNrNamec[i] = Manager.MAPS.get(listMap.get(index)).mapName;
+            map.Map mapObj = null;
+            int mapId = -1;
+            while (!listMap.isEmpty()) {
+                int index = Util.nextInt(0, listMap.size() - 1);
+                mapId = listMap.remove(index);
+                map.Map candidate = MapService.gI().getMapById(mapId);
+                if (candidate != null && candidate.zones != null && !candidate.zones.isEmpty()) {
+                    mapObj = candidate;
+                    break;
+                }
+            }
+            if (mapObj == null) {
+                continue;
+            }
+            int idZone = Util.nextInt(0, mapObj.zones.size() - 1);
+            mapNrNamec[i] = mapId;
+            nameNrNamec[i] = mapObj.mapName;
             zoneNrNamec[i] = (byte) idZone;
-            Zone zone = Manager.MAPS.get(listMap.get(index)).zones.get(idZone);
-            int x = Util.nextInt(100, zone.map.mapWidth - 100);
+            Zone zone = mapObj.zones.get(idZone);
+            if (zone == null || zone.map == null) {
+                continue;
+            }
+            int x = zone.map.mapWidth > 200 ? Util.nextInt(100, zone.map.mapWidth - 100) : Math.max(0, zone.map.mapWidth / 2);
             int y = zone.map.yPhysicInTop(x, 100);
             if (type == (byte) 0) {
                 ItemMap itemMap = new ItemMap(zone, i + 353, 1, x, y, -1);
@@ -103,11 +119,10 @@ public class NgocRongNamecService implements Runnable {
                 ItemMap itemMap = new ItemMap(zone, 362, 1, x, y, -1);
                 Service.gI().dropItemMap(zone, itemMap);
             }
-            listMap.remove(index);
         }
     }
 
-    public void reInitNgocRongNamec() {
+    public synchronized void reInitNgocRongNamec() {
         ArrayList<Integer> listMap = new ArrayList<>();
         listMap.add(7);
         listMap.add(8);
@@ -123,14 +138,30 @@ public class NgocRongNamecService implements Runnable {
         listMap.add(34);
         listMap.add(43);
         for (byte i = 0; i < (byte) 7; i++) {
-            if (NgocRongNamecService.gI().pNrNamec[i].equals("")) {
-                int index = Util.nextInt(0, listMap.size() - 1);
-                int idZone = Util.nextInt(0, Manager.MAPS.get(listMap.get(index)).zones.size() - 1);
-                mapNrNamec[i] = listMap.get(index);
-                nameNrNamec[i] = Manager.MAPS.get(listMap.get(index)).mapName;
+            if (pNrNamec[i].equals("")) {
+                map.Map mapObj = null;
+                int mapId = -1;
+                while (!listMap.isEmpty()) {
+                    int index = Util.nextInt(0, listMap.size() - 1);
+                    mapId = listMap.remove(index);
+                    map.Map candidate = MapService.gI().getMapById(mapId);
+                    if (candidate != null && candidate.zones != null && !candidate.zones.isEmpty()) {
+                        mapObj = candidate;
+                        break;
+                    }
+                }
+                if (mapObj == null) {
+                    continue;
+                }
+                int idZone = Util.nextInt(0, mapObj.zones.size() - 1);
+                mapNrNamec[i] = mapId;
+                nameNrNamec[i] = mapObj.mapName;
                 zoneNrNamec[i] = (byte) idZone;
-                Zone zone = Manager.MAPS.get(listMap.get(index)).zones.get(idZone);
-                int x = Util.nextInt(100, zone.map.mapWidth - 100);
+                Zone zone = mapObj.zones.get(idZone);
+                if (zone == null || zone.map == null) {
+                    continue;
+                }
+                int x = zone.map.mapWidth > 200 ? Util.nextInt(100, zone.map.mapWidth - 100) : Math.max(0, zone.map.mapWidth / 2);
                 int y = zone.map.yPhysicInTop(x, 100);
                 if (this.isReinit && this.lastTimeReinit - System.currentTimeMillis() > 0) {
                     ItemMap itemMap = new ItemMap(zone, 362, 1, x, y, -1);
@@ -139,7 +170,6 @@ public class NgocRongNamecService implements Runnable {
                     ItemMap itemMap = new ItemMap(zone, i + 353, 1, x, y, -1);
                     Service.gI().dropItemMap(zone, itemMap);
                 }
-                listMap.remove(index);
             }
         }
     }
@@ -148,10 +178,10 @@ public class NgocRongNamecService implements Runnable {
         for (byte i = 0; i < (byte) 7; i++) {
             int mapId = mapNrNamec[i];
             int zoneId = zoneNrNamec[i];
-            if (mapId < 0 || zoneId < 0 || mapId >= Manager.MAPS.size()) {
+            if (mapId < 0 || zoneId < 0) {
                 continue;
             }
-            map.Map mapObj = Manager.MAPS.get(mapId);
+            map.Map mapObj = MapService.gI().getMapById(mapId);
             if (mapObj == null || mapObj.zones == null || zoneId >= mapObj.zones.size()) {
                 continue;
             }
@@ -233,26 +263,28 @@ public class NgocRongNamecService implements Runnable {
         }
         int idMAP = mapNrNamec[p.idGo];
         int idZone = zoneNrNamec[p.idGo];
-        if (idMAP < 0 || idMAP >= Manager.MAPS.size()) {
+        if (idMAP < 0) {
             return;
         }
-        map.Map map = Manager.MAPS.get(idMAP);
+        map.Map map = MapService.gI().getMapById(idMAP);
         if (map == null || map.zones == null || idZone < 0 || idZone >= map.zones.size()) {
             return;
         }
         Zone z = map.zones.get(idZone);
-        if (z != null && !z.items.isEmpty()) {
+        if (z != null && z.map != null && !z.items.isEmpty()) {
             for (int i = 0; i < z.items.size(); i++) {
                 ItemMap it = z.items.get(i);
-                if (it != null && (it.isNamecBall || it.itemTemplate.id == 362)) {
-                    ChangeMapService.gI().changeMap(p, z, Util.nextInt(100, z.map.mapWidth), 5);
+                if (it != null && it.itemTemplate != null && (it.isNamecBall || it.itemTemplate.id == 362)) {
+                    int x = z.map.mapWidth > 200 ? Util.nextInt(100, z.map.mapWidth - 100) : Math.max(0, z.map.mapWidth / 2);
+                    ChangeMapService.gI().changeMap(p, z, x, 5);
                     return;
                 }
             }
         }
         Player player = Client.gI().getPlayer(idpNrNamec[p.idGo]);
         if (player != null && player.isPl() && player.zone != null && player.zone.map != null) {
-            ChangeMapService.gI().changeMap(p, player.zone, Util.nextInt(100, player.zone.map.mapWidth), 5);
+            int x = player.zone.map.mapWidth > 200 ? Util.nextInt(100, player.zone.map.mapWidth - 100) : Math.max(0, player.zone.map.mapWidth / 2);
+            ChangeMapService.gI().changeMap(p, player.zone, x, 5);
         }
     }
 
@@ -266,10 +298,10 @@ public class NgocRongNamecService implements Runnable {
             }
             int idMAP = mapNrNamec[id];
             int idZone = zoneNrNamec[id];
-            if (idMAP < 0 || idMAP >= Manager.MAPS.size()) {
+            if (idMAP < 0) {
                 return getDisPlayer(pl, id, temp);
             }
-            map.Map mapObj = Manager.MAPS.get(idMAP);
+            map.Map mapObj = MapService.gI().getMapById(idMAP);
             if (mapObj == null || mapObj.zones == null || idZone < 0 || idZone >= mapObj.zones.size()) {
                 return getDisPlayer(pl, id, temp);
             }
@@ -297,8 +329,9 @@ public class NgocRongNamecService implements Runnable {
                             int w = 0;
                             if (index >= 0 && indexMap >= 0) {
                                 for (int map : findIndex(index, indexMap)) {
-                                    if (map >= 0 && map < Manager.MAPS.size() && Manager.MAPS.get(map) != null) {
-                                        w += Manager.MAPS.get(map).mapWidth;
+                                    map.Map wm = MapService.gI().getMapById(map);
+                                    if (wm != null) {
+                                        w += wm.mapWidth;
                                     }
                                 }
                             }
@@ -344,8 +377,9 @@ public class NgocRongNamecService implements Runnable {
                         int w = 0;
                         if (index >= 0 && indexMap >= 0) {
                             for (int map : findIndex(index, indexMap)) {
-                                if (map >= 0 && map < Manager.MAPS.size() && Manager.MAPS.get(map) != null) {
-                                    w += Manager.MAPS.get(map).mapWidth;
+                                map.Map wm = MapService.gI().getMapById(map);
+                                if (wm != null) {
+                                    w += wm.mapWidth;
                                 }
                             }
                         }
@@ -374,10 +408,10 @@ public class NgocRongNamecService implements Runnable {
             }
             int idMAP = mapNrNamec[id];
             int idZone = zoneNrNamec[id];
-            if (idMAP < 0 || idMAP >= Manager.MAPS.size()) {
+            if (idMAP < 0) {
                 return "Hóa thạch Ngọc Rồng:Namếc ( ? m)";
             }
-            map.Map mapObj = Manager.MAPS.get(idMAP);
+            map.Map mapObj = MapService.gI().getMapById(idMAP);
             if (mapObj == null || mapObj.zones == null || idZone < 0 || idZone >= mapObj.zones.size()) {
                 return "Hóa thạch Ngọc Rồng:Namếc ( ? m)";
             }
@@ -405,8 +439,9 @@ public class NgocRongNamecService implements Runnable {
                             int w = 0;
                             if (index >= 0 && indexMap >= 0) {
                                 for (int map : findIndex(index, indexMap)) {
-                                    if (map >= 0 && map < Manager.MAPS.size() && Manager.MAPS.get(map) != null) {
-                                        w += Manager.MAPS.get(map).mapWidth;
+                                    map.Map wm = MapService.gI().getMapById(map);
+                                    if (wm != null) {
+                                        w += wm.mapWidth;
                                     }
                                 }
                             }
@@ -449,6 +484,9 @@ public class NgocRongNamecService implements Runnable {
     }
 
     public boolean pickNamekBall(Player player, Item item) {
+        if (player == null || item == null || item.template == null) {
+            return false;
+        }
         if (!event.EventManager.NGOC_RONG_NAMEC) {
             Service.gI().sendThongBao(player, "Sự kiện Ngọc Rồng Namek hiện đang tạm đóng");
             return false;
@@ -465,32 +503,47 @@ public class NgocRongNamecService implements Runnable {
                 case 357:
                 case 358:
                 case 359:
-                    if (System.currentTimeMillis() >= NgocRongNamecService.gI().tOpenNrNamec) {
-                        if (player.idNRNM == -1) {
-                            if (player.zone == null || player.zone.map == null) {
-                                return false;
-                            }
-                            PlayerService.gI().changeAndSendTypePK(player, ConstPlayer.PK_ALL);
-                            if (player.pet != null) {
-                                PlayerService.gI().changeAndSendTypePK(player.pet, ConstPlayer.PK_ALL);
-                            }
-                            player.idNRNM = item.template.id;
-                            NgocRongNamecService.gI().mapNrNamec[item.template.id - 353] = player.zone.map.mapId;
-                            NgocRongNamecService.gI().nameNrNamec[item.template.id - 353] = player.zone.map.mapName;
-                            NgocRongNamecService.gI().zoneNrNamec[item.template.id - 353] = (byte) player.zone.zoneId;
-                            NgocRongNamecService.gI().pNrNamec[item.template.id - 353] = player.name;
-                            NgocRongNamecService.gI().idpNrNamec[item.template.id - 353] = (int) player.id;
-                            player.lastTimePickNRNM = System.currentTimeMillis();
-                            Service.gI().sendFlagBag(player);
-                            return true;
-                        } else {
-                            Service.gI().sendThongBao(player, "Ngọc quá bự, bạn chỉ có thể mang theo 1 viên");
+                    int idx = item.template.id - 353;
+                    boolean picked = false;
+                    boolean notOpen = false;
+                    boolean alreadyHolding = false;
+                    boolean alreadyTaken = false;
+                    synchronized (this) {
+                        if (System.currentTimeMillis() < this.tOpenNrNamec) {
+                            notOpen = true;
+                        } else if (player.idNRNM != -1) {
+                            alreadyHolding = true;
+                        } else if (player.zone == null || player.zone.map == null) {
                             return false;
+                        } else if (this.idpNrNamec[idx] != -1) {
+                            alreadyTaken = true;
+                        } else {
+                            player.idNRNM = item.template.id;
+                            this.mapNrNamec[idx] = player.zone.map.mapId;
+                            this.nameNrNamec[idx] = player.zone.map.mapName;
+                            this.zoneNrNamec[idx] = (byte) player.zone.zoneId;
+                            this.pNrNamec[idx] = player.name;
+                            this.idpNrNamec[idx] = (int) player.id;
+                            player.lastTimePickNRNM = System.currentTimeMillis();
+                            picked = true;
                         }
-                    } else {
-                        Service.gI().sendThongBao(player, "Chỉ là cục đá, vác chi cho nặng");
-                        return false;
                     }
+                    if (picked) {
+                        PlayerService.gI().changeAndSendTypePK(player, ConstPlayer.PK_ALL);
+                        if (player.pet != null) {
+                            PlayerService.gI().changeAndSendTypePK(player.pet, ConstPlayer.PK_ALL);
+                        }
+                        Service.gI().sendFlagBag(player);
+                        return true;
+                    }
+                    if (notOpen) {
+                        Service.gI().sendThongBao(player, "Chỉ là cục đá, vác chi cho nặng");
+                    } else if (alreadyHolding) {
+                        Service.gI().sendThongBao(player, "Ngọc quá bự, bạn chỉ có thể mang theo 1 viên");
+                    } else if (alreadyTaken) {
+                        Service.gI().sendThongBao(player, "Viên ngọc này đã có người nhặt");
+                    }
+                    return false;
             }
             return false;
         } catch (Exception e) {
@@ -507,47 +560,71 @@ public class NgocRongNamecService implements Runnable {
                     Thread.sleep(2000);
                     continue;
                 }
-                if (this.isReinit && this.lastTimeReinit - System.currentTimeMillis() <= 0) {
-                    removeStoneNrNamec();
-                    initNgocRongNamec((byte) 0);
-                    this.isReinit = false;
-                }
-                if (Util.canDoWithTime(this.lastTimeReInitNRNM, 600000)) {
-                    removeStoneNrNamec();
-                    reInitNgocRongNamec();
-                    this.lastTimeReInitNRNM = System.currentTimeMillis();
+                synchronized (this) {
+                    if (this.isReinit && this.lastTimeReinit - System.currentTimeMillis() <= 0) {
+                        removeStoneNrNamec();
+                        initNgocRongNamec((byte) 0);
+                        this.isReinit = false;
+                    }
+                    if (Util.canDoWithTime(this.lastTimeReInitNRNM, 600000)) {
+                        removeStoneNrNamec();
+                        reInitNgocRongNamec();
+                        this.lastTimeReInitNRNM = System.currentTimeMillis();
+                    }
                 }
 
                 Thread.sleep(1000);
             } catch (Exception e) {
-            e.printStackTrace();
+                e.printStackTrace();
             }
         }
     }
 
     public void dropNamekBall(Player pl) {
-        if (pl == null || pl.isPet || pl.isBoss || pl.idNRNM == -1) {
+        if (pl == null || pl.isPet || pl.isBoss) {
             return;
         }
-        if (pl.idNRNM < 353 || pl.idNRNM > 359) {
+        ItemMap itemToDrop = null;
+        Zone dropZone = null;
+        boolean dropped = false;
+        synchronized (this) {
+            if (pl.idNRNM == -1) {
+                return;
+            }
+            if (pl.idNRNM < 353 || pl.idNRNM > 359) {
+                pl.idNRNM = -1;
+                return;
+            }
+            int ballId = pl.idNRNM;
+            int idx = ballId - 353;
+            if (pl.zone != null && pl.zone.map != null && pl.location != null) {
+                int x = pl.location.x;
+                int y = pl.zone.map.yPhysicInTop(x, 100);
+                dropZone = pl.zone;
+                itemToDrop = new ItemMap(dropZone, ballId, 1, x, y, -1);
+                this.mapNrNamec[idx] = dropZone.map.mapId;
+                this.nameNrNamec[idx] = dropZone.map.mapName;
+                this.zoneNrNamec[idx] = (byte) dropZone.zoneId;
+            } else {
+                this.mapNrNamec[idx] = -1;
+                this.nameNrNamec[idx] = "";
+                this.zoneNrNamec[idx] = -1;
+            }
+            this.pNrNamec[idx] = "";
+            this.idpNrNamec[idx] = -1;
             pl.idNRNM = -1;
-            return;
+            dropped = true;
         }
-        int idx = pl.idNRNM - 353;
-        if (pl.zone != null && pl.zone.map != null) {
-            int x = pl.location.x;
-            int y = pl.zone.map.yPhysicInTop(x, 100);
-            ItemMap itemMap = new ItemMap(pl.zone, pl.idNRNM, 1, x, y, -1);
-            Service.gI().dropItemMap(pl.zone, itemMap);
+        if (dropped) {
+            if (dropZone != null && itemToDrop != null) {
+                Service.gI().dropItemMap(dropZone, itemToDrop);
+            }
+            PlayerService.gI().changeAndSendTypePK(pl, ConstPlayer.NON_PK);
+            if (pl.pet != null) {
+                PlayerService.gI().changeAndSendTypePK(pl.pet, ConstPlayer.NON_PK);
+            }
+            Service.gI().sendFlagBag(pl);
         }
-        NgocRongNamecService.gI().pNrNamec[idx] = "";
-        NgocRongNamecService.gI().idpNrNamec[idx] = -1;
-        pl.idNRNM = -1;
-        PlayerService.gI().changeAndSendTypePK(pl, ConstPlayer.NON_PK);
-        if (pl.pet != null) {
-            PlayerService.gI().changeAndSendTypePK(pl.pet, ConstPlayer.NON_PK);
-        }
-        Service.gI().sendFlagBag(pl);
     }
 
     //Rồng Thần đã xuất hiện, không thể nhặt ngọc được nữa

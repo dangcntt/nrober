@@ -13,6 +13,7 @@ import java.io.IOException;
 public class PVPService {
 
     private static final int[] GOLD_CHALLENGE = {1000000, 10000000, 100000000};
+    private static final Object PVP_LOCK = new Object();
     private final String[] optionsGoldChallenge;
     private static final byte OPEN_GOLD_SELECT = 0;
     private static final byte ACCEPT_PVP = 1;
@@ -252,7 +253,7 @@ public class PVPService {
     }
 
     private void acceptPVP2(Player pl) {
-        if (pl == null || pl.zone == null) {
+        if (pl == null || pl.zone == null || pl.idMark == null) {
             return;
         }
         long targetId = pl.idMark.getIdPlayThachDau();
@@ -263,12 +264,19 @@ public class PVPService {
             Service.gI().sendThongBao(pl, "Đối thủ đã rời map");
             return;
         }
-        if (pl.pvp != null || plMap.pvp != null) {
-            Service.gI().hideWaitDialog(pl);
-            Service.gI().sendThongBao(pl, "Đang giao đấu không thể mời.");
-            return;
+        synchronized (PVP_LOCK) {
+            if (pl.zone == null || plMap.zone == null || !pl.zone.equals(plMap.zone)) {
+                Service.gI().hideWaitDialog(pl);
+                Service.gI().sendThongBao(pl, "Đối thủ đã rời map");
+                return;
+            }
+            if (pl.pvp != null || plMap.pvp != null) {
+                Service.gI().hideWaitDialog(pl);
+                Service.gI().sendThongBao(pl, "Đang giao đấu không thể mời.");
+                return;
+            }
+            new LuyenTap(pl, plMap);
         }
-        new LuyenTap(pl, plMap);
     }
 
     //**************************************************************************TRẢ THÙ
@@ -297,37 +305,66 @@ public class PVPService {
             return;
         }
         Player enemy = Client.gI().getPlayer(pl.idMark.getIdEnemy());
-        if (enemy == null || enemy == pl || enemy.zone == null) {
+        if (enemy == null || enemy == pl || enemy.zone == null || enemy.location == null) {
             Service.gI().hideWaitDialog(pl);
             Service.gI().sendThongBao(pl, "Đang offline");
             return;
         }
-        if (pl.pvp != null || enemy.pvp != null) {
-            Service.gI().hideWaitDialog(pl);
-            Service.gI().sendThongBao(pl, "Chưa thể đến lúc này, vui lòng thử lại sau ít phút");
-            return;
-        }
-        Zone mapGo = ChangeMapService.gI().checkMapCanJoin(pl, enemy.zone);
-        if (mapGo == null || mapGo.isFullPlayer()) {
-            Service.gI().hideWaitDialog(pl);
-            Service.gI().sendThongBao(pl, "Chưa thể đến lúc này, vui lòng thử lại sau ít phút");
-            return;
-        }
         boolean charged = false;
-        synchronized (pl.inventory) {
-            if (Util.canDoWithTime(pl.idMark.getLastTimeRevenge(), 300000)) {
-                if (pl.inventory.getGem() < 1) {
-                    Service.gI().sendThongBao(pl, "Bạn không đủ ngọc, còn thiếu 1 ngọc nữa");
-                    return;
-                }
-                pl.idMark.setLastTimeRevenge(System.currentTimeMillis());
-                pl.inventory.subGem(1);
-                charged = true;
+        long prevLastTimeRevenge = pl.idMark.getLastTimeRevenge();
+        TraThu traThu;
+        synchronized (PVP_LOCK) {
+            if (pl.zone == null || enemy.zone == null || enemy.location == null) {
+                Service.gI().hideWaitDialog(pl);
+                Service.gI().sendThongBao(pl, "Đang offline");
+                return;
             }
+            if (pl.pvp != null || enemy.pvp != null) {
+                Service.gI().hideWaitDialog(pl);
+                Service.gI().sendThongBao(pl, "Chưa thể đến lúc này, vui lòng thử lại sau ít phút");
+                return;
+            }
+            Zone mapGo = ChangeMapService.gI().checkMapCanJoin(pl, enemy.zone);
+            if (mapGo == null || mapGo.isFullPlayer()) {
+                Service.gI().hideWaitDialog(pl);
+                Service.gI().sendThongBao(pl, "Chưa thể đến lúc này, vui lòng thử lại sau ít phút");
+                return;
+            }
+            synchronized (pl.inventory) {
+                if (Util.canDoWithTime(pl.idMark.getLastTimeRevenge(), 300000)) {
+                    if (pl.inventory.getGem() < 1) {
+                        Service.gI().sendThongBao(pl, "Bạn không đủ ngọc, còn thiếu 1 ngọc nữa");
+                        return;
+                    }
+                    prevLastTimeRevenge = pl.idMark.getLastTimeRevenge();
+                    pl.idMark.setLastTimeRevenge(System.currentTimeMillis());
+                    pl.inventory.subGem(1);
+                    charged = true;
+                }
+            }
+            traThu = new TraThu(pl, enemy, false);
+        }
+        boolean started = false;
+        try {
+            started = traThu.startAndRegister();
+        } catch (Exception e) {
+            e.printStackTrace();
+            traThu.dispose();
+        }
+        if (!started) {
+            if (charged) {
+                synchronized (pl.inventory) {
+                    pl.inventory.gem = (int) Math.min((long) Integer.MAX_VALUE, (long) pl.inventory.gem + 1);
+                    pl.idMark.setLastTimeRevenge(prevLastTimeRevenge);
+                }
+                Service.gI().sendMoney(pl);
+            }
+            Service.gI().hideWaitDialog(pl);
+            Service.gI().sendThongBao(pl, "Chưa thể đến lúc này, vui lòng thử lại sau ít phút");
+            return;
         }
         if (charged) {
             Service.gI().sendMoney(pl);
         }
-        new TraThu(pl, enemy);
     }
 }

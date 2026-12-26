@@ -6,7 +6,10 @@ import boss.giai_cuu_mi_nuong.TuongGiuThanh;
 import clan.Clan;
 import clan.ClanMember;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 import map.Zone;
 import map.service.ChangeMapService;
 import map.service.ItemMapService;
@@ -45,7 +48,7 @@ public class GiaiCuuMiNuong implements Runnable {
     public final List<Zone> zones;
     public final List<Boss> bosses;
 
-    public Clan clan;
+    public volatile Clan clan;
     public volatile boolean isOpened;
     public volatile boolean stage1Cleared;
     public volatile boolean stage2Cleared;
@@ -53,8 +56,9 @@ public class GiaiCuuMiNuong implements Runnable {
 
     private volatile boolean stage2BossesSpawned;
     private volatile int stage2BossDeadCount;
+    private final Set<TuongGiuThanh> deadStage2Bosses = Collections.newSetFromMap(new IdentityHashMap<>());
     private volatile boolean stage3BossSpawned;
-    private ChuaTeThanhCo chuateBoss;
+    private volatile ChuaTeThanhCo chuateBoss;
 
     private volatile long lastTimeHasPlayer;
     private long lastTimeOpen;
@@ -76,7 +80,10 @@ public class GiaiCuuMiNuong implements Runnable {
         this.bosses = new ArrayList<>();
     }
 
-    public void open(Player plOpen, Clan clan) {
+    public synchronized void open(Player plOpen, Clan clan) {
+        if (clan == null || this.isOpened) {
+            return;
+        }
         long now = System.currentTimeMillis();
         this.clan = clan;
         this.lastTimeOpen = now;
@@ -89,6 +96,7 @@ public class GiaiCuuMiNuong implements Runnable {
         this.completed = false;
         this.stage2BossesSpawned = false;
         this.stage2BossDeadCount = 0;
+        this.deadStage2Bosses.clear();
         this.stage3BossSpawned = false;
         this.chuateBoss = null;
 
@@ -105,8 +113,9 @@ public class GiaiCuuMiNuong implements Runnable {
 
     private long computeClanTotalPower() {
         long total = 0L;
-        if (this.clan != null) {
-            for (ClanMember cm : new ArrayList<>(this.clan.members)) {
+        Clan c = this.clan;
+        if (c != null) {
+            for (ClanMember cm : new ArrayList<>(c.members)) {
                 if (cm != null && cm.powerPoint > 0) {
                     total += cm.powerPoint;
                 }
@@ -121,7 +130,7 @@ public class GiaiCuuMiNuong implements Runnable {
         double scaleFactor = Math.max(1.0, Math.min(50.0, clanPower / 50_000_000_000.0 + 1.0));
 
         for (Zone z : new Zone[]{this.zone183, this.zone184}) {
-            if (z == null) {
+            if (z == null || z.map == null) {
                 continue;
             }
             double stageMult = (z.map.mapId == MAP_THANH_CO_2) ? 2.0 : 1.0;
@@ -239,11 +248,17 @@ public class GiaiCuuMiNuong implements Runnable {
         // Stage 2: Thành cổ 2 (map 184) -> hạ hết quái thì gọi 2 Tướng Giữ Thành
         if (this.stage1Cleared && !this.stage2BossesSpawned && areAllMobsDead(this.zone184)) {
             spawnTuongGiuThanhPair();
+            if (!this.isOpened) {
+                return;
+            }
         }
 
         // Stage 3: Đấu trường Thành cổ (map 185)
         if (this.stage2Cleared && !this.stage3BossSpawned) {
             spawnChuaTeThanhCo();
+            if (!this.isOpened) {
+                return;
+            }
         }
 
         // Cơ chế nước dâng & hỗ trợ Sơn Tinh / Thủy Tinh ở map 185
@@ -261,39 +276,65 @@ public class GiaiCuuMiNuong implements Runnable {
     }
 
     private void spawnTuongGiuThanhPair() {
-        this.stage2BossesSpawned = true;
-        int memberScale = Math.max(5, this.clan != null ? Math.min(this.clan.members.size(), 50) : 5);
+        Clan c = this.clan;
+        int memberScale = Math.max(5, c != null ? Math.min(c.members.size(), 50) : 5);
         int bossHp = (int) Math.min(100_000_000L * memberScale / 5L, 1_500_000_000L);
         int bossDame = (int) Math.min(40_000L * memberScale / 5L, 2_000_000L);
+        TuongGiuThanh b1 = null;
+        TuongGiuThanh b2 = null;
         try {
-            TuongGiuThanh b1 = new TuongGiuThanh(this.zone184, this.clan, bossDame, bossHp, 360, 624);
-            TuongGiuThanh b2 = new TuongGiuThanh(this.zone184, this.clan, bossDame, bossHp, 680, 624);
+            b1 = new TuongGiuThanh(this.zone184, c, bossDame, bossHp, 360, 624);
+            b2 = new TuongGiuThanh(this.zone184, c, bossDame, bossHp, 680, 624);
             synchronized (this.bosses) {
                 this.bosses.add(b1);
                 this.bosses.add(b2);
             }
+            this.stage2BossesSpawned = true;
             broadcastDungeon("2 Tướng Giữ Thành đã xuất hiện tại Thành cổ 2!");
         } catch (Exception e) {
             e.printStackTrace();
+            if (b1 != null) {
+                try {
+                    b1.leaveMap();
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                }
+            }
+            if (b2 != null) {
+                try {
+                    b2.leaveMap();
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                }
+            }
+            broadcastDungeon("Không thể triệu hồi Tướng Giữ Thành, phó bản sẽ đóng lại.");
+            finish();
+            dispose();
         }
     }
 
     private void spawnChuaTeThanhCo() {
-        this.stage3BossSpawned = true;
-        this.lastTimeWaterTick = System.currentTimeMillis();
-        this.lastTimeSupportTick = System.currentTimeMillis();
-        int memberScale = Math.max(5, this.clan != null ? Math.min(this.clan.members.size(), 50) : 5);
+        Clan c = this.clan;
+        int memberScale = Math.max(5, c != null ? Math.min(c.members.size(), 50) : 5);
         long clanPowerFactor = Math.max(1L, Math.min(20L, computeClanTotalPower() / 100_000_000_000L + 1L));
         int bossHp = (int) Math.min(250_000_000L * memberScale / 5L + clanPowerFactor * 20_000_000L, 1_900_000_000L);
         int bossDame = (int) Math.min(80_000L * memberScale / 5L, 3_000_000L);
         try {
-            this.chuateBoss = new ChuaTeThanhCo(this.zone185, this.clan, bossDame, bossHp);
+            ChuaTeThanhCo boss = new ChuaTeThanhCo(this.zone185, c, bossDame, bossHp);
+            this.chuateBoss = boss;
             synchronized (this.bosses) {
-                this.bosses.add(this.chuateBoss);
+                this.bosses.add(boss);
             }
+            long now = System.currentTimeMillis();
+            this.lastTimeWaterTick = now;
+            this.lastTimeSupportTick = now;
+            this.stage3BossSpawned = true;
             broadcastDungeon("Chúa tể Thành cổ đã xuất hiện trên võ đài! Hãy đứng trên võ đài để tránh nước dâng!");
         } catch (Exception e) {
             e.printStackTrace();
+            broadcastDungeon("Không thể triệu hồi Chúa tể Thành cổ, phó bản sẽ đóng lại.");
+            finish();
+            dispose();
         }
     }
 
@@ -331,7 +372,13 @@ public class GiaiCuuMiNuong implements Runnable {
     }
 
     public synchronized void onTuongGiuThanhDead(TuongGiuThanh boss) {
-        this.stage2BossDeadCount++;
+        if (boss == null || !this.isOpened) {
+            return;
+        }
+        if (!this.deadStage2Bosses.add(boss)) {
+            return;
+        }
+        this.stage2BossDeadCount = this.deadStage2Bosses.size();
         if (!this.stage2Cleared && this.stage2BossDeadCount >= 2) {
             this.stage2Cleared = true;
             broadcastDungeon("Cổng sang Đấu trường Thành cổ đã mở!");
@@ -349,7 +396,7 @@ public class GiaiCuuMiNuong implements Runnable {
 
     public Zone getMapById(int mapId) {
         for (Zone z : this.zones) {
-            if (z != null && z.map.mapId == mapId) {
+            if (z != null && z.map != null && z.map.mapId == mapId) {
                 return z;
             }
         }
@@ -401,12 +448,20 @@ public class GiaiCuuMiNuong implements Runnable {
             }
         }
 
-        if (this.clan != null) {
-            if (this.clan.giaiCuuMiNuong == this) {
-                this.clan.giaiCuuMiNuong = null;
+        Clan c = this.clan;
+        if (c != null) {
+            if (c.giaiCuuMiNuong == this) {
+                c.giaiCuuMiNuong = null;
             }
             this.clan = null;
         }
+        this.deadStage2Bosses.clear();
+        this.stage2BossDeadCount = 0;
+        this.stage1Cleared = false;
+        this.stage2Cleared = false;
+        this.stage2BossesSpawned = false;
+        this.stage3BossSpawned = false;
+        this.completed = false;
         this.chuateBoss = null;
         GiaiCuuMiNuongService.gI().releaseSlot(this);
     }

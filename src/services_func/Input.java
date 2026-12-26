@@ -34,7 +34,13 @@ import Bot.BotGiaoDich;
 import consts.ConstTaskBadges;
 import player.Inventory;
 import server.Manager;
+import map.phoban.BanDoKhoBau;
+import map.phoban.DestronGas;
+import map.phoban.GiaiCuuMiNuong;
+import map.phoban.RedRibbonHQ;
+import map.phoban.SnakeWay;
 import services.ClanService;
+import services.ItemTimeService;
 import map.service.ChangeMapService;
 import services.PlayerService;
 import server.ServerLog;
@@ -984,6 +990,51 @@ public class Input {
                     if (xacNhan.equalsIgnoreCase("OK")) {
                         Clan clan = player.clan;
                         if (clan != null && clan.isLeader(player)) {
+                            RedRibbonHQ dt = clan.doanhTrai;
+                            BanDoKhoBau bdkb = clan.BanDoKhoBau;
+                            SnakeWay cdrd = clan.ConDuongRanDoc;
+                            DestronGas kghd = clan.KhiGasHuyDiet;
+                            GiaiCuuMiNuong gcmn = clan.giaiCuuMiNuong;
+                            if (dt != null) {
+                                try {
+                                    dt.finish();
+                                    dt.dispose();
+                                } catch (Exception e) {
+                                    e.printStackTrace();
+                                }
+                            }
+                            if (bdkb != null) {
+                                try {
+                                    bdkb.finish();
+                                    bdkb.dispose();
+                                } catch (Exception e) {
+                                    e.printStackTrace();
+                                }
+                            }
+                            if (cdrd != null) {
+                                try {
+                                    cdrd.finish();
+                                    cdrd.dispose();
+                                } catch (Exception e) {
+                                    e.printStackTrace();
+                                }
+                            }
+                            if (kghd != null) {
+                                try {
+                                    kghd.finish();
+                                    kghd.dispose();
+                                } catch (Exception e) {
+                                    e.printStackTrace();
+                                }
+                            }
+                            if (gcmn != null) {
+                                try {
+                                    gcmn.finish();
+                                    gcmn.dispose();
+                                } catch (Exception e) {
+                                    e.printStackTrace();
+                                }
+                            }
                             clan.deleteDB(clan.id);
                             synchronized (Manager.CLANS) {
                                 Manager.CLANS.remove(clan);
@@ -995,6 +1046,10 @@ public class Input {
                             }
                             for (Player m : onlineMembers) {
                                 if (m != null && m.clan == clan) {
+                                    ItemTimeService.gI().removeTextDoanhTrai(m);
+                                    ItemTimeService.gI().removeTextBanDoKhoBau(m);
+                                    ItemTimeService.gI().removeTextConDuongRanDoc(m);
+                                    ItemTimeService.gI().removeTextKhiGasHuyDiet(m);
                                     m.clan = null;
                                     m.clanMember = null;
                                     ClanService.gI().sendMyClan(m);
@@ -1003,6 +1058,10 @@ public class Input {
                                 }
                             }
                             if (player.clan == clan) {
+                                ItemTimeService.gI().removeTextDoanhTrai(player);
+                                ItemTimeService.gI().removeTextBanDoKhoBau(player);
+                                ItemTimeService.gI().removeTextConDuongRanDoc(player);
+                                ItemTimeService.gI().removeTextKhiGasHuyDiet(player);
                                 player.clan = null;
                                 player.clanMember = null;
                                 ClanService.gI().sendMyClan(player);

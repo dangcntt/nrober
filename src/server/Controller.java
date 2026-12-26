@@ -63,7 +63,103 @@ import shop_ky_gui.ConsignShopService;
 public class Controller implements IMessageHandler {
 
     private static final long ERROR_LOG_INTERVAL_MS = 10_000L;
+    private static final long RES_CLEANUP_INTERVAL_MS = 120_000L;
+    private static final long RES_STALE_SESSION_MS = 600_000L;
+    private static final int RES_CLEANUP_SIZE_THRESHOLD = 1024;
     private final java.util.concurrent.ConcurrentHashMap<Integer, Long> lastErrorLogByCmd = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.concurrent.ConcurrentHashMap<Long, ResSessionBuckets> resourceBuckets = new java.util.concurrent.ConcurrentHashMap<>();
+    private volatile long lastResCleanupMs = System.currentTimeMillis();
+
+    private static final class ResTokenBucket {
+        private final double refillPerSec;
+        private final double capacity;
+        private double tokens;
+        private long lastRefillNs;
+
+        ResTokenBucket(double refillPerSec, double capacity, long nowNs) {
+            this.refillPerSec = refillPerSec;
+            this.capacity = capacity;
+            this.tokens = capacity;
+            this.lastRefillNs = nowNs;
+        }
+
+        synchronized boolean tryConsume(long nowNs) {
+            double elapsedSec = Math.max(0.0, (nowNs - lastRefillNs) / 1_000_000_000.0);
+            if (elapsedSec > 0.0) {
+                tokens = Math.min(capacity, tokens + elapsedSec * refillPerSec);
+                lastRefillNs = nowNs;
+            }
+            if (tokens >= 1.0) {
+                tokens -= 1.0;
+                return true;
+            }
+            return false;
+        }
+    }
+
+    private static final class ResSessionBuckets {
+        final java.util.concurrent.ConcurrentHashMap<Integer, ResTokenBucket> buckets = new java.util.concurrent.ConcurrentHashMap<>();
+        volatile long lastSeenMs = System.currentTimeMillis();
+    }
+
+    private static double[] resourceRuleFor(int cmd, int sub) {
+        switch (cmd) {
+            case -74: // Resource size / zip download
+                return new double[]{1.0, 12.0};
+            case -87: // Update data
+            case -111: // Image version list
+                return new double[]{0.5, 8.0};
+            case -67: // Icons (generous for cold-cache initial login sync)
+                return new double[]{80.0, 300.0};
+            case 66: // Images by name
+                return new double[]{50.0, 200.0};
+            case -32: // Item background template
+                return new double[]{40.0, 150.0};
+            case 11: // Mob template
+                return new double[]{30.0, 100.0};
+            case -28: // messageNotMap resource subs
+                if (sub == 6 || sub == 7 || sub == 8) {
+                    return new double[]{0.5, 8.0};
+                }
+                if (sub == 10) {
+                    return new double[]{15.0, 50.0};
+                }
+                return null;
+            default:
+                return null;
+        }
+    }
+
+    /**
+     * Checks both CommandRateLimiter (in case centralized rules exist) and local
+     * per-session buckets for unauthenticated resource-download packets (CommandRateLimiter.ruleFor
+     * currently returns null for these cmds).
+     */
+    private boolean allowResourcePacket(MySession session, int cmd, int sub) {
+        if (session == null) {
+            return false;
+        }
+        long sessionId = session.getID();
+        if (!CommandRateLimiter.gI().allow(sessionId, cmd, sub)) {
+            return false;
+        }
+        double[] rule = resourceRuleFor(cmd, sub);
+        if (rule == null) {
+            return true;
+        }
+        long nowMs = System.currentTimeMillis();
+        if (resourceBuckets.size() > RES_CLEANUP_SIZE_THRESHOLD && (nowMs - lastResCleanupMs) > RES_CLEANUP_INTERVAL_MS) {
+            long cutoff = nowMs - RES_STALE_SESSION_MS;
+            resourceBuckets.entrySet().removeIf(e -> e.getValue().lastSeenMs < cutoff);
+            lastResCleanupMs = nowMs;
+        }
+        int bucketKey = (cmd == -28 && sub >= 0) ? (-28000 - (sub & 0xFF)) : cmd;
+        ResSessionBuckets sb = resourceBuckets.computeIfAbsent(sessionId, k -> new ResSessionBuckets());
+        sb.lastSeenMs = nowMs;
+        long nowNs = System.nanoTime();
+        ResTokenBucket bucket = sb.buckets.computeIfAbsent(bucketKey, k -> new ResTokenBucket(rule[0], rule[1], nowNs));
+        return bucket.tryConsume(nowNs);
+    }
 
     private void logMessageError(int cmd, Player player, Exception e) {
         long now = System.currentTimeMillis();
@@ -94,6 +190,13 @@ public class Controller implements IMessageHandler {
     @Override
     public void onMessage(ISession s, Message _msg) {
         long st = System.currentTimeMillis();
+        if (!(s instanceof MySession) || _msg == null) {
+            if (_msg != null) {
+                _msg.cleanup();
+                _msg.dispose();
+            }
+            return;
+        }
         MySession _session = (MySession) s;
         Player player = null;
         try {
@@ -416,7 +519,8 @@ public class Controller implements IMessageHandler {
                                 toY = _msg.reader().readShort();
                             } catch (IOException ex) {
                             }
-                            if (player.zone != null && MapService.gI().isMapBlackBallWar(player.zone.map.mapId)
+                            if (player.zone != null && player.zone.map != null
+                                    && MapService.gI().isMapBlackBallWar(player.zone.map.mapId)
                                     && Util.getDistance(player.location.x, player.location.y, toX, toY) > 500) {
                                 return;
                             }
@@ -429,6 +533,9 @@ public class Controller implements IMessageHandler {
                     }
                     break;
                 case -74:
+                    if (!allowResourcePacket(_session, -74, -1)) {
+                        break;
+                    }
                     String ip = _session.ipAddress;
                     Logger.warning("Dia chi " + ip + " dang tai du lieu\n");
                     byte type = _msg.reader().readByte();
@@ -456,20 +563,29 @@ public class Controller implements IMessageHandler {
                     }
                     break;
                 case -87:
+                    if (!allowResourcePacket(_session, -87, -1)) {
+                        break;
+                    }
                     DataGame.updateData(_session);
                     break;
                 case -67:
+                    if (!allowResourcePacket(_session, -67, -1)) {
+                        break;
+                    }
                     int id = _msg.reader().readInt();
                     DataGame.sendIcon(_session, id);
                     break;
                 case 66:
+                    if (!allowResourcePacket(_session, 66, -1)) {
+                        break;
+                    }
                     DataGame.sendImageByName(_session, _msg.reader().readUTF());
                     break;
                 case -66:
                     if (player != null) {
                         int effId = _msg.reader().readShort();
                         int idT = effId;
-                        if (player.zone == null) {
+                        if (player.zone == null || player.zone.map == null) {
                             break;
                         }
                         int shenronType = player.zone.shenronType;
@@ -492,6 +608,9 @@ public class Controller implements IMessageHandler {
                     }
                     break;
                 case -32:
+                    if (!allowResourcePacket(_session, -32, -1)) {
+                        break;
+                    }
                     int bgId = _msg.reader().readShort();
                     DataGame.sendItemBGTemplate(_session, bgId);
                     break;
@@ -606,6 +725,9 @@ public class Controller implements IMessageHandler {
                     }
                     break;
                 case 11:
+                    if (!allowResourcePacket(_session, 11, -1)) {
+                        break;
+                    }
                     byte modId = _msg.reader().readByte();
                     DataGame.requestMobTemplate(_session, modId);
                     break;
@@ -661,6 +783,9 @@ public class Controller implements IMessageHandler {
                     DataGame.sendVersionRes((ISession) _session);
                     break;
                 case -111:
+                    if (!allowResourcePacket(_session, -111, -1)) {
+                        break;
+                    }
                     DataGame.sendDataImageVersion(_session);
                     break;
                 case -20:
@@ -697,6 +822,9 @@ public class Controller implements IMessageHandler {
                 case -118:
                     if (player != null) {
                         int _id = _msg.reader().readInt();
+                        if (player.idMark == null) {
+                            break;
+                        }
                         int menuType = player.idMark.getMenuType();
                         switch (menuType) {
                             case 0, 1, 2 -> {
@@ -743,11 +871,14 @@ public class Controller implements IMessageHandler {
                     if (sub == 1) {
                         ServerManager.sendDynamicConfig(_session);
                     } else if (sub == 2) {
-                        String newUrl = _msg.reader().readUTF();
                         if (player == null || !player.isAdmin()) {
                             Service.gI().sendThongBaoOK(_session, "Chỉ tài khoản Admin mới có quyền đổi link!");
                             break;
                         }
+                        if (_msg.reader().available() < 2) {
+                            break;
+                        }
+                        String newUrl = _msg.reader().readUTF();
                         if (ServerManager.updateLinkWeb(newUrl)) {
                             Service.gI().sendThongBao(player, "Đã cập nhật link web: " + ServerManager.LINK_WEB);
                         } else {
@@ -825,25 +956,39 @@ public class Controller implements IMessageHandler {
     }
 
     public void messageNotMap(MySession _session, Message _msg) {
-        if (_msg != null) {
+        if (_session != null && _msg != null) {
             Player player = null;
             try {
                 player = _session.player;
                 byte cmd = _msg.reader().readByte();
                 switch (cmd) {
                     case 2:
-                        createChar(_session, _msg);
+                        if (_session.player == null) {
+                            createChar(_session, _msg);
+                        }
                         break;
                     case 6:
+                        if (!allowResourcePacket(_session, -28, 6)) {
+                            break;
+                        }
                         DataGame.updateMap(_session);
                         break;
                     case 7:
+                        if (!allowResourcePacket(_session, -28, 7)) {
+                            break;
+                        }
                         DataGame.updateSkill(_session);
                         break;
                     case 8:
+                        if (!allowResourcePacket(_session, -28, 8)) {
+                            break;
+                        }
                         ItemData.updateItem(_session);
                         break;
                     case 10:
+                        if (!allowResourcePacket(_session, -28, 10)) {
+                            break;
+                        }
                         DataGame.sendMapTemp(_session, _msg.reader().readUnsignedByte());
                         break;
                     case 13:
@@ -910,7 +1055,7 @@ public class Controller implements IMessageHandler {
     }
 
     public void messageSubCommand(MySession _session, Message _msg) {
-        if (_msg != null) {
+        if (_session != null && _msg != null) {
             Player player = null;
             try {
                 player = _session.player;
@@ -926,7 +1071,9 @@ public class Controller implements IMessageHandler {
                     case 64:
                         int playerId = _msg.reader().readInt();
                         int menuId = _msg.reader().readShort();
-                        SubMenuService.gI().controller(player, playerId, menuId);
+                        if (player != null) {
+                            SubMenuService.gI().controller(player, playerId, menuId);
+                        }
                         break;
                     default:
                         break;

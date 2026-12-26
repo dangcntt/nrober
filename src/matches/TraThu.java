@@ -2,10 +2,13 @@ package matches;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import managers.PVPManager;
+import map.Zone;
 import matches.PVP;
 import matches.TYPE_LOSE_PVP;
 import matches.TYPE_PVP;
 import player.Enemy;
+import player.Location;
 import player.Player;
 import services.Service;
 import map.service.ChangeMapService;
@@ -20,33 +23,63 @@ public class TraThu extends PVP {
     });
 
     public TraThu(Player p1, Player p2) {
-        super(TYPE_PVP.TRA_THU, p1, p2);
+        this(p1, p2, true);
+    }
+
+    public TraThu(Player p1, Player p2, boolean autoStart) {
+        super(TYPE_PVP.TRA_THU, p1, p2, false);
+        if (autoStart) {
+            startAndRegister();
+        }
+    }
+
+    public synchronized boolean startAndRegister() {
+        if (disposed) {
+            return false;
+        }
+        this.start();
+        if (!this.disposed) {
+            PVPManager.gI().addPVP(this);
+            return true;
+        }
+        return false;
     }
 
     @Override
-    public void start() {
-        if (p1 == null || p2 == null || p1.zone == null || p2.zone == null) {
+    public synchronized void start() {
+        if (disposed || p1 == null || p2 == null || p1.zone == null || p2.zone == null || p2.location == null) {
             this.dispose();
             return;
         }
-        if (!p1.zone.equals(p2.zone)) {
-            p1.changeMapVIP = true;
-            ChangeMapService.gI().changeMap(p1,
-                    p2.zone,
-                    p2.location.x + Util.nextInt(-5, 5), p2.location.y);
-        }
-        Service.gI().sendThongBao(p2, "Có người đang đến tìm bạn để trả thù");
-        Service.gI().chat(p1, "Mày tới số rồi con ạ!");
-        TRATHU_SCHED.schedule(() -> {
-            try {
-                if (p1 == null || p2 == null || p1.pvp != this || p2.pvp != this || p1.zone == null || p2.zone == null) {
-                    this.dispose();
-                    return;
-                }
-                super.start();
-            } catch (Exception e) {
-                e.printStackTrace();
+        final Player localP1 = this.p1;
+        final Player localP2 = this.p2;
+        final Zone targetZone = localP2.zone;
+        final Location targetLocation = localP2.location;
+        if (!localP1.zone.equals(targetZone)) {
+            localP1.changeMapVIP = true;
+            ChangeMapService.gI().changeMap(localP1,
+                    targetZone,
+                    targetLocation.x + Util.nextInt(-5, 5), targetLocation.y);
+            if (localP1.zone == null || localP2.zone == null || !localP1.zone.equals(localP2.zone)) {
                 this.dispose();
+                return;
+            }
+        }
+        Service.gI().sendThongBao(localP2, "Có người đang đến tìm bạn để trả thù");
+        Service.gI().chat(localP1, "Mày tới số rồi con ạ!");
+        TRATHU_SCHED.schedule(() -> {
+            synchronized (TraThu.this) {
+                try {
+                    if (disposed || p1 == null || p2 == null || p1.pvp != TraThu.this || p2.pvp != TraThu.this
+                            || p1.zone == null || p2.zone == null || p2.location == null) {
+                        this.dispose();
+                        return;
+                    }
+                    super.start();
+                } catch (Exception e) {
+                    e.printStackTrace();
+                    this.dispose();
+                }
             }
         }, 3, TimeUnit.SECONDS);
     }

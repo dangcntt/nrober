@@ -170,6 +170,8 @@ public final class RunCoreSelfTests {
         runSuite("39. Wave D2 Panel, Data, Utils, Badges, Shop & Tooling Hardening", RunCoreSelfTests::testWaveD2PanelDataUtilsBadgesShopAndTooling);
         runSuite("40. Wave D3 Consignment, UseItem, Input, NPC, DAO, NPoint, Service & Web Hardening", RunCoreSelfTests::testWaveD3ConsignUseItemInputNpcDaoNPointServiceAndWeb);
         runSuite("41. Wave D4 Models, Mobs, Yardart, Bosses & Repo-Wide Event-Point Safety", RunCoreSelfTests::testWaveD4ModelsMobsYardartBossesAndEventPointSafety);
+        runSuite("42. Wave G Adversarial Polish, Boss Core, Server, Matches, PhoBan & Clan Cleanup", RunCoreSelfTests::testWaveGAdversarialPolishBossServerMatchesPhoBanAndClanCleanup);
+        runSuite("43. Wave H Item/Inventory/Pity, Clan/Task/NRNM & Map/Network Hardening", RunCoreSelfTests::testWaveHItemClanTaskNrnmMapAndNetworkHardening);
 
         System.out.println("======================================================");
         System.out.printf("RESULT: PASS=%d FAIL=%d%n", passed, failed);
@@ -4667,9 +4669,12 @@ public final class RunCoreSelfTests {
 
         // Source invariant: finally resets under synchronized(pl.inventory) BEFORE binhChon.clear()
         String doaSrc = Files.readString(Path.of("src/matches/dai_hoi_vo_thuat/DeathOrAliveArena.java"), StandardCharsets.UTF_8);
-        int doaTraIdx = doaSrc.indexOf("private void traThuongHatMit(");
+        int doaTraIdx = doaSrc.indexOf("private synchronized void traThuongHatMit(");
+        if (doaTraIdx < 0) {
+            doaTraIdx = doaSrc.indexOf("private void traThuongHatMit(");
+        }
         int doaFinallyIdx = doaSrc.indexOf("} finally {", doaTraIdx);
-        int doaEndIdx = doaSrc.indexOf("public void endChallenge()", doaFinallyIdx);
+        int doaEndIdx = doaSrc.indexOf("public synchronized void endChallenge()", doaFinallyIdx);
         assertTrue(doaTraIdx >= 0 && doaFinallyIdx > doaTraIdx && doaEndIdx > doaFinallyIdx,
                 "DeathOrAliveArena.traThuongHatMit has finally block");
         String doaFinally = doaSrc.substring(doaFinallyIdx, doaEndIdx);
@@ -4796,6 +4801,7 @@ public final class RunCoreSelfTests {
             WorldMartialArtsTournament freshWmat = (WorldMartialArtsTournament) getUnsafe().allocateInstance(WorldMartialArtsTournament.class);
             setField(freshWmat, "finished", new AtomicBoolean(false));
             setField(freshWmat, "started", new AtomicBoolean(false));
+            setField(freshWmat, "matchLock", new Object());
             freshWmat.competing = true;
             assertFalse(freshWmat.isFinished(), "Fresh WorldMartialArtsTournament.isFinished() is false");
 
@@ -4846,8 +4852,11 @@ public final class RunCoreSelfTests {
         assertTrue(wmatSrc.contains("t.setDaemon(true);") && wmatSrc.contains("WMAT-Match"),
                 "WMAT.startMatch() launches daemon WMAT-Match thread");
         int wmatFinishStart = wmatSrc.indexOf("public void finish()");
-        assertTrue(wmatFinishStart >= 0 && wmatSrc.substring(wmatFinishStart, Math.min(wmatSrc.length(), wmatFinishStart + 250))
-                .contains("WorldMartialArtsTournamentManager.gI().removeWMAT(this);"),
+        int wmatFinishCas = wmatSrc.indexOf("if (!finished.compareAndSet(false, true))", wmatFinishStart);
+        int wmatFinishCasEnd = wmatSrc.indexOf("return;", wmatFinishCas);
+        assertTrue(wmatFinishStart >= 0 && wmatFinishCas > wmatFinishStart && wmatFinishCasEnd > wmatFinishCas
+                && wmatSrc.substring(wmatFinishCas, wmatFinishCasEnd)
+                        .contains("WorldMartialArtsTournamentManager.gI().removeWMAT(this);"),
                 "WMAT.finish() calls removeWMAT(this) even if already finished");
 
         // --- 6. GoldenFrieza, SieuBoHung, BlackGoku, Cumber & Cooler ---
@@ -8366,10 +8375,10 @@ public final class RunCoreSelfTests {
         assertTrue(addListBody != null
                 && addListBody.contains("long remainingCapacity = 0L;")
                 && addListBody.contains("if (!hasEmptySlot && remainingCapacity < (long) itemAdd.quantity)")
-                && addListBody.contains("long newParam = (long) io.param + (long) idParam[1];")
+                && addListBody.contains("long newParam = (long) io.param + ((long) idParam[1] * Math.max(1, itemAdd.quantity));")
                 && addListBody.contains("newParam = Integer.MAX_VALUE;")
                 && addListBody.contains("newParam = Integer.MIN_VALUE;"),
-                "InventoryService.addItemList dry-runs total capacity before mutation and clamps io.param in long");
+                "InventoryService.addItemList dry-runs total capacity before mutation, scales delta by qty, and clamps io.param in long");
 
         // --- 2. ClanService.java ---
         String clanSrc = Files.readString(Path.of("src/services/ClanService.java"), StandardCharsets.UTF_8);
@@ -9446,8 +9455,20 @@ public final class RunCoreSelfTests {
                 "GauTuongCuop uses AtomicBoolean rewarded, Long damageMap, and locked hpBefore - hpAfter");
 
         String hirSrc = Files.readString(Path.of("src/mob_bigboss/Hirudegarn.java"), StandardCharsets.UTF_8);
-        assertEq(1, hirSrc.split("ItemService\\.gI\\(\\)\\.randDoTL\\(", -1).length - 1,
-                "Hirudegarn drops randDoTL directly once without duplicate ItemMap");
+        assertEq(0, hirSrc.split("randDoTL\\(", -1).length - 1,
+                "Hirudegarn no longer calls randDoTL");
+        int hirTlStart = hirSrc.indexOf("short[] possibleIds = {555, 557, 559};");
+        int hirTlEnd = hirSrc.indexOf("Service.gI().sendBigBoss2(", hirTlStart);
+        String hirTlBlock = (hirTlStart >= 0 && hirTlEnd > hirTlStart)
+                ? hirSrc.substring(hirTlStart, hirTlEnd) : "";
+        assertTrue(hirTlBlock.contains("case 555 -> 800;")
+                && hirTlBlock.contains("case 557 -> 850;")
+                && hirTlBlock.contains("case 559 -> 900;")
+                && hirTlBlock.contains("new ItemOption(47, baseDef * tiLe / 100)")
+                && hirTlBlock.contains("Util.nextInt(100, 115)"),
+                "Hirudegarn sets direct Ao Than Linh stats (555->800, 557->850, 559->900, opt 47, tiLe 100..115)");
+        assertEq(1, hirTlBlock.split("Service\\.gI\\(\\)\\.dropItemMap\\(", -1).length - 1,
+                "Hirudegarn drops Ao Than Linh once via single dropItemMap call");
         assertTrue(hirSrc.contains("synchronized (this)"),
                 "Hirudegarn synchronizes phase transition");
 
@@ -9598,11 +9619,18 @@ public final class RunCoreSelfTests {
                 "Map clamps LastY start to Math.max(0, cy) and defaults yPhysicInTop rY = y");
 
         String zoneSrc = Files.readString(Path.of("src/map/Zone.java"), StandardCharsets.UTF_8);
-        assertTrue(zoneSrc.contains("if (player == null || player.isDie() || player.zone != this)")
-                && zoneSrc.contains("int pickedQty = item.quantity;")
-                && zoneSrc.contains("if (InventoryService.gI().addItemBag(player, item))")
+        String pickItemBlock = extractJavaBlock(zoneSrc, "public void pickItem(Player player, int itemMapId)");
+        int pickItemMapLock = pickItemBlock != null ? pickItemBlock.indexOf("synchronized (itemMap)") : -1;
+        int pickInvLock = pickItemBlock != null ? pickItemBlock.indexOf("synchronized (player.inventory)") : -1;
+        assertTrue(pickItemBlock != null
+                && pickItemBlock.contains("if (player == null || player.isDie() || player.zone != this || player.inventory == null)")
+                && pickItemBlock.contains("int pickedQty = item.quantity;")
+                && pickItemMapLock >= 0 && pickInvLock > pickItemMapLock
+                && pickItemBlock.contains("added = InventoryService.gI().addItemBag(player, item);")
+                && pickItemBlock.contains("if (added)")
+                && pickItemBlock.contains("removeItemMap(itemMap);")
                 && zoneSrc.contains("items.remove(item)"),
-                "Zone guards pickItem ownership/zone, preserves pickedQty, gates on addItemBag, uses items.remove");
+                "Zone guards pickItem ownership/zone/inventory, locks itemMap->inventory, preserves pickedQty, gates on addItemBag, uses items.remove");
 
         String imapSrc = Files.readString(Path.of("src/map/ItemMap.java"), StandardCharsets.UTF_8);
         assertTrue(imapSrc.contains("attempt < 32766")
@@ -10475,9 +10503,12 @@ public final class RunCoreSelfTests {
                 "Bardock locks goldenPeaCount updates on player.inventory");
 
         String drDriefSrc = Files.readString(Path.of("src/npc_list/DrDrief.java"), StandardCharsets.UTF_8);
-        assertTrue(drDriefSrc.contains("synchronized (clan)")
-                && drDriefSrc.contains("clan.canUpdateClan(player)"),
-                "DrDrief synchronizes clan updates on clan");
+        int drSyncIdx = drDriefSrc.indexOf("synchronized (clan)");
+        int drNameIdx = drDriefSrc.indexOf("clan.name2 = tenvt;", drSyncIdx);
+        int drSyncEndIdx = drDriefSrc.indexOf("if (tenvt != null)", drSyncIdx);
+        int drUpdateIdx = drDriefSrc.indexOf("clan.update();", drSyncIdx);
+        assertTrue(drSyncIdx >= 0 && drNameIdx > drSyncIdx && drSyncEndIdx > drNameIdx && drUpdateIdx > drSyncEndIdx,
+                "DrDrief locks clan.name2 = tenvt inside synchronized (clan) and runs clan.update() AFTER the block");
 
         for (String npcPath : new String[]{"src/npc/Npc.java", "src/npc_list/VuaVegeta.java", "src/npc_list/QuyLaoKame.java"}) {
             String src = Files.readString(Path.of(npcPath), StandardCharsets.UTF_8);
@@ -10926,5 +10957,622 @@ public final class RunCoreSelfTests {
                 "Repo-wide addEventPoint scan inspected live call sites (count=" + eventPointSites + ")");
         assertTrue(unguardedEventPoints.isEmpty(),
                 "Zero unguarded .event.addEventPoint( calls remain under src/boss/ (unguarded=" + unguardedEventPoints + ")");
+    }
+
+    // =========================================================================
+    // Suite 42: Wave G Adversarial Polish, Boss Core, Server, Matches, PhoBan & Clan Cleanup
+    // =========================================================================
+    private static void testWaveGAdversarialPolishBossServerMatchesPhoBanAndClanCleanup() throws Exception {
+        // --- 1. Group 1: Hirudegarn, DrDrief, RewardInboxDAO, Android13/14/15, ItemTimeService ---
+        String hirSrc = Files.readString(Path.of("src/mob_bigboss/Hirudegarn.java"), StandardCharsets.UTF_8);
+        assertEq(0, hirSrc.split("randDoTL\\(", -1).length - 1,
+                "W42 Hirudegarn removes randDoTL completely");
+        int w42HirStart = hirSrc.indexOf("short[] possibleIds = {555, 557, 559};");
+        int w42HirEnd = hirSrc.indexOf("Service.gI().sendBigBoss2(", w42HirStart);
+        String w42HirBlock = (w42HirStart >= 0 && w42HirEnd > w42HirStart)
+                ? hirSrc.substring(w42HirStart, w42HirEnd) : "";
+        assertTrue(w42HirBlock.contains("case 555 -> 800;")
+                && w42HirBlock.contains("case 557 -> 850;")
+                && w42HirBlock.contains("case 559 -> 900;")
+                && w42HirBlock.contains("int tiLe = Util.nextInt(100, 115);")
+                && w42HirBlock.contains("new ItemOption(47, baseDef * tiLe / 100)"),
+                "W42 Hirudegarn assigns direct Ao-only Than Linh stats");
+        assertEq(1, w42HirBlock.split("Service\\.gI\\(\\)\\.dropItemMap\\(", -1).length - 1,
+                "W42 Hirudegarn uses single dropItemMap call in Ao Than Linh drop block");
+
+        String drSrc = Files.readString(Path.of("src/npc_list/DrDrief.java"), StandardCharsets.UTF_8);
+        int drSync = drSrc.indexOf("synchronized (clan)");
+        int drPost = drSrc.indexOf("if (tenvt != null)", drSync);
+        int drUpd = drSrc.indexOf("clan.update();", drSync);
+        assertTrue(drSync >= 0 && drPost > drSync && drUpd > drPost,
+                "W42 DrDrief executes clan.update() strictly outside synchronized (clan)");
+        assertFalse(drSync >= 0 && drPost > drSync && drSrc.substring(drSync, drPost).contains("clan.update()"),
+                "W42 DrDrief synchronized (clan) block contains no clan.update()");
+
+        String inboxSrc = Files.readString(Path.of("src/database/RewardInboxDAO.java"), StandardCharsets.UTF_8);
+        int spinGrantIdx = inboxSrc.indexOf("spinGranted = true;");
+        int spinSyncIdx = inboxSrc.indexOf("player.session.luotquay", spinGrantIdx);
+        int addItemFailIdx = inboxSrc.indexOf("boolean addItemFailed = false;", spinGrantIdx);
+        assertTrue(spinGrantIdx >= 0 && spinSyncIdx > spinGrantIdx && addItemFailIdx > spinSyncIdx,
+                "W42 RewardInboxDAO syncs player.session.luotquay immediately after spinGranted = true");
+
+        for (String androidPath : new String[]{
+            "src/boss/Android/Android13.java",
+            "src/boss/Android/Android14.java",
+            "src/boss/Android/Android15.java"
+        }) {
+            String aSrc = Files.readString(Path.of(androidPath), StandardCharsets.UTF_8);
+            int rewIdx = aSrc.indexOf("public void reward(Player plKill)");
+            int guardIdx = aSrc.indexOf("if (plKill == null || this.zone == null || this.zone.map == null)", rewIdx);
+            int addPtIdx = aSrc.indexOf("plKill.event.addEventPoint(", rewIdx);
+            assertTrue(rewIdx >= 0 && guardIdx > rewIdx && addPtIdx > guardIdx,
+                    "W42 " + androidPath + " has early null/zone/map guard in reward()");
+        }
+
+        String itTimeSrc = Files.readString(Path.of("src/services/ItemTimeService.java"), StandardCharsets.UTF_8);
+        int onIdx = itTimeSrc.indexOf("public void turnOnTDLT(");
+        int offIdx = itTimeSrc.indexOf("public void turnOffTDLT(");
+        assertTrue(onIdx >= 0 && offIdx > onIdx
+                && itTimeSrc.substring(onIdx, offIdx).contains("Short.MAX_VALUE")
+                && itTimeSrc.substring(offIdx, Math.min(itTimeSrc.length(), offIdx + 1200)).contains("Short.MAX_VALUE"),
+                "W42 ItemTimeService clamps TDLT param to Short.MAX_VALUE in both turnOnTDLT and turnOffTDLT");
+
+        // --- 2. Group 2: Boss, ServerManager, Controller ---
+        String bossSrc = Files.readString(Path.of("src/boss/Boss.java"), StandardCharsets.UTF_8);
+        assertTrue(bossSrc.contains("public volatile boolean prepareBom;")
+                && bossSrc.contains("private long bomGeneration;")
+                && bossSrc.contains("private boolean isValidLevel()")
+                && bossSrc.contains("private short safeOutfit("),
+                "W42 Boss declares volatile prepareBom, bomGeneration, isValidLevel, safeOutfit");
+        int ctor1Pop = bossSrc.indexOf("this.bossAppearTogether = new Boss[this.data.length][];");
+        int ctor1Add = bossSrc.indexOf("BossManager.gI().addBoss(this);", ctor1Pop);
+        int ctor2Pop = bossSrc.indexOf("this.bossAppearTogether = new Boss[this.data.length][];", ctor1Pop + 10);
+        int ctor2Switch = bossSrc.indexOf("YardartManager.gI().addBoss(this);", ctor2Pop);
+        assertTrue(ctor1Pop >= 0 && ctor1Add > ctor1Pop && ctor2Pop > ctor1Add && ctor2Switch > ctor2Pop,
+                "W42 Boss initializes bossAppearTogether BEFORE manager addBoss in both constructors");
+        int respawnIdx = bossSrc.indexOf("public void forceRespawnNow()");
+        int respawnResetBom = bossSrc.indexOf("this.prepareBom = false;", respawnIdx);
+        int respawnClearLb = bossSrc.indexOf("clearDamageLeaderboard();", respawnIdx);
+        int setBomIdx = bossSrc.indexOf("public void setBom(Player plAtt)");
+        assertTrue(respawnIdx >= 0 && respawnResetBom > respawnIdx && respawnClearLb > respawnIdx && setBomIdx > respawnClearLb,
+                "W42 Boss resets prepareBom and damage leaderboard in forceRespawnNow()");
+        int bomFinIdx = bossSrc.indexOf("} finally {", setBomIdx);
+        int bomCleanupIdx = bossSrc.indexOf("msg.cleanup();", bomFinIdx);
+        assertTrue(setBomIdx >= 0 && bomFinIdx > setBomIdx && bomCleanupIdx > bomFinIdx && bomCleanupIdx - bomFinIdx < 160,
+                "W42 Boss.setBom() cleans up Message in finally");
+
+        String smSrc = Files.readString(Path.of("src/server/ServerManager.java"), StandardCharsets.UTF_8);
+        assertTrue(smSrc.contains("public static volatile boolean isRunning;"),
+                "W42 ServerManager marks isRunning volatile");
+        int webStopIdx = smSrc.indexOf("WebAdminServer.gI().stop();");
+        int clientCloseIdx = smSrc.indexOf("Client.gI().close();");
+        int netCloseIdx = smSrc.indexOf("Network.gI().close();");
+        int restartIdx = smSrc.indexOf("restart_server.bat");
+        assertTrue(webStopIdx >= 0 && clientCloseIdx > webStopIdx && netCloseIdx > clientCloseIdx && restartIdx > netCloseIdx,
+                "W42 ServerManager shuts down WebAdminServer before Client.close() and Network.close() before restart_server.bat");
+        int sendBossesIdx = smSrc.indexOf("public static void sendActiveBosses(");
+        assertTrue(smSrc.contains("private static final class ActiveBossSnap")
+                && sendBossesIdx >= 0
+                && smSrc.indexOf("new ActiveBossSnap(", sendBossesIdx) > sendBossesIdx,
+                "W42 ServerManager snapshots boss zone/map into ActiveBossSnap in sendActiveBosses()");
+
+        String ctrlSrc = Files.readString(Path.of("src/server/Controller.java"), StandardCharsets.UTF_8);
+        assertTrue(ctrlSrc.contains("private boolean allowResourcePacket(")
+                && ctrlSrc.contains("if (!allowResourcePacket(_session, -74, -1))")
+                && ctrlSrc.contains("if (!allowResourcePacket(_session, -87, -1))")
+                && ctrlSrc.contains("if (!allowResourcePacket(_session, -67, -1))")
+                && ctrlSrc.contains("if (!allowResourcePacket(_session, 66, -1))")
+                && ctrlSrc.contains("if (!allowResourcePacket(_session, -32, -1))")
+                && ctrlSrc.contains("if (!allowResourcePacket(_session, 11, -1))")
+                && ctrlSrc.contains("if (!allowResourcePacket(_session, -111, -1))"),
+                "W42 Controller enforces allowResourcePacket on resource packets");
+        int onMsgIdx = ctrlSrc.indexOf("public void onMessage(ISession s, Message _msg)");
+        int case7Idx = ctrlSrc.indexOf("case -7:", onMsgIdx);
+        int case66Idx = ctrlSrc.indexOf("case -66:", onMsgIdx);
+        int case118Idx = ctrlSrc.indexOf("case -118:", onMsgIdx);
+        int case120Idx = ctrlSrc.indexOf("case 120:", onMsgIdx);
+        int notMapIdx = ctrlSrc.indexOf("public void messageNotMap(MySession _session, Message _msg)");
+        int subCmdIdx = ctrlSrc.indexOf("public void messageSubCommand(MySession _session, Message _msg)");
+        assertTrue(onMsgIdx >= 0 && ctrlSrc.substring(onMsgIdx, onMsgIdx + 300).contains("!(s instanceof MySession) || _msg == null"),
+                "W42 Controller.onMessage guards session type and null message");
+        assertTrue(case7Idx >= 0 && ctrlSrc.substring(case7Idx, case7Idx + 900).contains("player.zone.map != null"),
+                "W42 Controller case -7 guards player.zone.map != null");
+        assertTrue(case66Idx >= 0 && ctrlSrc.substring(case66Idx, case66Idx + 350).contains("player.zone == null || player.zone.map == null"),
+                "W42 Controller case -66 guards zone/map null");
+        assertTrue(case118Idx >= 0 && ctrlSrc.substring(case118Idx, case118Idx + 250).contains("player.idMark == null"),
+                "W42 Controller case -118 guards player.idMark == null");
+        assertTrue(case120Idx >= 0
+                && ctrlSrc.substring(case120Idx, case120Idx + 650).contains("if (player == null || !player.isAdmin())")
+                && ctrlSrc.substring(case120Idx, case120Idx + 650).contains("available() < 2"),
+                "W42 Controller case 120 sub 2 guards admin and available bytes");
+        assertTrue(notMapIdx >= 0
+                && ctrlSrc.substring(notMapIdx, notMapIdx + 450).contains("_session != null && _msg != null")
+                && ctrlSrc.substring(notMapIdx, notMapIdx + 450).contains("if (_session.player == null)"),
+                "W42 Controller.messageNotMap guards null session/msg and sub 2 player == null");
+        assertTrue(subCmdIdx >= 0
+                && ctrlSrc.substring(subCmdIdx, subCmdIdx + 900).contains("_session != null && _msg != null")
+                && ctrlSrc.substring(subCmdIdx, subCmdIdx + 900).contains("case 64:")
+                && ctrlSrc.substring(subCmdIdx, subCmdIdx + 900).contains("if (player != null)"),
+                "W42 Controller.messageSubCommand guards null session/msg and sub 64 player != null");
+
+        // --- 3. Group 3: PVP, TraThu, PVPService & DHVT/SuperRank/Tournament matches ---
+        String pvpSrc = Files.readString(Path.of("src/matches/PVP.java"), StandardCharsets.UTF_8);
+        assertTrue(pvpSrc.contains("protected volatile boolean disposed;")
+                && pvpSrc.contains("public boolean isDisposed()")
+                && pvpSrc.contains("if (this.disposed) {"),
+                "W42 PVP has volatile disposed, isDisposed(), and idempotent dispose()");
+
+        String trathuSrc = Files.readString(Path.of("src/matches/TraThu.java"), StandardCharsets.UTF_8);
+        assertTrue(trathuSrc.contains("super(TYPE_PVP.TRA_THU, p1, p2, false);")
+                && trathuSrc.contains("public synchronized boolean startAndRegister()")
+                && trathuSrc.contains("synchronized (TraThu.this)"),
+                "W42 TraThu defers start via super(..., false), uses startAndRegister(), and locks TraThu.this");
+
+        String pvpSvcSrc = Files.readString(Path.of("src/matches/PVPService.java"), StandardCharsets.UTF_8);
+        assertTrue(pvpSvcSrc.contains("private static final Object PVP_LOCK = new Object();")
+                && pvpSvcSrc.contains("synchronized (PVP_LOCK)")
+                && pvpSvcSrc.contains("traThu.startAndRegister()")
+                && pvpSvcSrc.contains("pl.inventory.gem + 1"),
+                "W42 PVPService locks PVP_LOCK and refunds 1 gem when TraThu fails to start");
+
+        String doaSrc = Files.readString(Path.of("src/matches/dai_hoi_vo_thuat/DeathOrAliveArena.java"), StandardCharsets.UTF_8);
+        assertTrue(doaSrc.contains("public volatile boolean endChallenge;")
+                && doaSrc.contains("private void disposeDHVT(Player p)")
+                && doaSrc.contains("this.boss = null;")
+                && doaSrc.contains("public synchronized void endChallenge()")
+                && doaSrc.contains("private synchronized void traThuongHatMit(boolean playerWin)"),
+                "W42 DeathOrAliveArena has volatile/synchronized endChallenge, disposeDHVT, and nulls boss before next round");
+        int doaNullBoss = doaSrc.indexOf("this.boss = null;");
+        int doaCatchIdx = doaSrc.indexOf("} catch (Exception e)", doaNullBoss);
+        assertTrue(doaNullBoss >= 0 && doaCatchIdx > doaNullBoss
+                && doaSrc.substring(doaCatchIdx, Math.min(doaSrc.length(), doaCatchIdx + 120)).contains("endChallenge();"),
+                "W42 DeathOrAliveArena calls endChallenge() in catch after nulling boss");
+
+        String c23Src = Files.readString(Path.of("src/matches/dai_hoi_vo_thuat/The23rdMartialArtCongress.java"), StandardCharsets.UTF_8);
+        assertTrue(c23Src.contains("public volatile boolean endChallenge;")
+                && c23Src.contains("private void disposeDHVT(Player p)")
+                && c23Src.contains("this.boss = null;")
+                && c23Src.contains("public synchronized void endChallenge()"),
+                "W42 The23rdMartialArtCongress has volatile/synchronized endChallenge, disposeDHVT, and nulls boss before next round");
+        int c23NullBoss = c23Src.indexOf("this.boss = null;");
+        int c23CatchIdx = c23Src.indexOf("} catch (Exception e)", c23NullBoss);
+        assertTrue(c23NullBoss >= 0 && c23CatchIdx > c23NullBoss
+                && c23Src.substring(c23CatchIdx, Math.min(c23Src.length(), c23CatchIdx + 120)).contains("endChallenge();"),
+                "W42 The23rdMartialArtCongress calls endChallenge() in catch after nulling boss");
+
+        String doaSvcSrc = Files.readString(Path.of("src/matches/dai_hoi_vo_thuat/DeathOrAliveArenaService.java"), StandardCharsets.UTF_8);
+        int doaReserve = doaSvcSrc.indexOf("DeathOrAliveArenaManager.gI().add(vdst);");
+        int doaTimeout = doaSvcSrc.indexOf("setTimeout(() ->", doaReserve);
+        assertTrue(doaSvcSrc.contains("synchronized (this)")
+                && doaReserve >= 0 && doaTimeout > doaReserve
+                && doaSvcSrc.contains("vdst.endChallenge = true;")
+                && doaSvcSrc.contains("msg.cleanup();"),
+                "W42 DeathOrAliveArenaService reserves zone before 500ms timeout and cleans up Message");
+
+        String c23SvcSrc = Files.readString(Path.of("src/matches/dai_hoi_vo_thuat/The23rdMartialArtCongressService.java"), StandardCharsets.UTF_8);
+        int c23Reserve = c23SvcSrc.indexOf("The23rdMartialArtCongressManager.gI().add(mc);");
+        int c23Timeout = c23SvcSrc.indexOf("setTimeout(() ->", c23Reserve);
+        assertTrue(c23SvcSrc.contains("DHVT23-Timeout")
+                && c23SvcSrc.contains("ScheduledExecutorService")
+                && c23Reserve >= 0 && c23Timeout > c23Reserve
+                && c23SvcSrc.contains("mc.endChallenge = true;"),
+                "W42 The23rdMartialArtCongressService reserves zone before 500ms timeout and uses bounded DHVT23-Timeout scheduler");
+
+        String srSrc = Files.readString(Path.of("src/matches/dai_hoi_vo_thuat/SuperRank.java"), StandardCharsets.UTF_8);
+        assertTrue(srSrc.contains("private volatile boolean isCompeting, win;")
+                && srSrc.contains("private void disposeDHVT(Player p)")
+                && srSrc.contains("private boolean rivalLeftOrDisposed;")
+                && srSrc.contains("public synchronized void dispose()"),
+                "W42 SuperRank uses volatile isCompeting/win, disposeDHVT, and double-dispose guard");
+
+        String wmatSrc = Files.readString(Path.of("src/matches/dai_hoi_vo_thuat/WorldMartialArtsTournament.java"), StandardCharsets.UTF_8);
+        assertTrue(wmatSrc.contains("private final Object matchLock = new Object();")
+                && wmatSrc.contains("private void disposeDHVT(Player p)")
+                && wmatSrc.contains("synchronized (matchLock)")
+                && wmatSrc.contains("synchronized (mgr.stateLock)"),
+                "W42 WorldMartialArtsTournament uses matchLock, disposeDHVT, and mgr.stateLock");
+
+        String wmatSvcSrc = Files.readString(Path.of("src/matches/dai_hoi_vo_thuat/WorldMartialArtsTournamentService.java"), StandardCharsets.UTF_8);
+        assertTrue(wmatSvcSrc.contains("REG_FEES")
+                && wmatSvcSrc.contains("public static void clearRegFees()")
+                && wmatSvcSrc.contains("REG_FEES.remove(player.id)"),
+                "W42 WorldMartialArtsTournamentService tracks and clears REG_FEES");
+
+        String wmatMgrSrc = Files.readString(Path.of("src/matches/giai_dau/WorldMartialArtsTournamentManager.java"), StandardCharsets.UTF_8);
+        assertTrue(wmatMgrSrc.contains("public final Object stateLock = new Object();")
+                && wmatMgrSrc.contains("synchronized (stateLock)")
+                && wmatMgrSrc.contains("listWait.clear();")
+                && wmatMgrSrc.contains("listReg.clear();")
+                && wmatMgrSrc.contains("WorldMartialArtsTournamentService.clearRegFees();"),
+                "W42 WorldMartialArtsTournamentManager uses stateLock and clears listWait/listReg/REG_FEES");
+
+        // --- 4. Group 4: BlackBallWar, RedRibbonHQ, SnakeWay, BanDoKhoBau, GiaiCuuMiNuong, MajinBuu14H, NpcFactory, Input ---
+        String bbwSrc = Files.readString(Path.of("src/map/phoban/BlackBallWar.java"), StandardCharsets.UTF_8);
+        int bbwSyncStart = bbwSrc.indexOf("synchronized (this)", bbwSrc.indexOf("private void win("));
+        int bbwRewardStart = bbwSrc.indexOf("player.rewardBlackBall.reward((byte) star);", bbwSyncStart);
+        int bbwDbLoad = bbwSrc.indexOf("beardev.loadById(m.id);", bbwSyncStart);
+        int bbwDbUpd = bbwSrc.indexOf("PlayerDAO.updatePlayer(pFromDb);", bbwSyncStart);
+        assertTrue(bbwSrc.contains("Set<Long> rewardedMemberIds = new HashSet<>();")
+                && bbwSrc.contains("rewardedMemberIds.add(player.id);")
+                && bbwSrc.contains("(long) m.id == player.id")
+                && bbwSrc.contains("if (star < 1 || star > 7)"),
+                "W42 BlackBallWar prevents double-rewarding winner and bounds-checks star [1..7]");
+        assertTrue(bbwSyncStart >= 0 && bbwRewardStart > bbwSyncStart && bbwDbLoad > bbwRewardStart && bbwDbUpd > bbwDbLoad
+                && !bbwSrc.substring(bbwSyncStart, bbwRewardStart).contains("beardev.loadById")
+                && !bbwSrc.substring(bbwSyncStart, bbwRewardStart).contains("PlayerDAO.updatePlayer"),
+                "W42 BlackBallWar runs reward grants and DB I/O strictly outside synchronized (this)");
+
+        String rrSrc = Files.readString(Path.of("src/map/phoban/RedRibbonHQ.java"), StandardCharsets.UTF_8);
+        int rrFinDisp = rrSrc.indexOf("finish();\n                dispose();");
+        if (rrFinDisp < 0) {
+            rrFinDisp = rrSrc.indexOf("finish();\r\n                dispose();");
+        }
+        assertTrue(rrSrc.contains("CopyOnWriteArrayList")
+                && rrSrc.contains("public volatile boolean isOpened;")
+                && rrSrc.contains("public synchronized void dispose()")
+                && rrSrc.contains("synchronized (this)")
+                && rrFinDisp >= 0
+                && rrSrc.substring(rrFinDisp, rrFinDisp + 80).contains("return;"),
+                "W42 RedRibbonHQ returns after finish/dispose, uses CopyOnWriteArrayList/volatile, and locks open/dispose");
+
+        String swSrc = Files.readString(Path.of("src/map/phoban/SnakeWay.java"), StandardCharsets.UTF_8);
+        int swFinDisp = swSrc.indexOf("finish();\n                dispose();");
+        if (swFinDisp < 0) {
+            swFinDisp = swSrc.indexOf("finish();\r\n                dispose();");
+        }
+        assertTrue(swSrc.contains("CopyOnWriteArrayList")
+                && swSrc.contains("public volatile boolean isOpened;")
+                && swSrc.contains("public synchronized void openConDuongRanDoc(")
+                && swSrc.contains("public synchronized void dispose()")
+                && swFinDisp >= 0
+                && swSrc.substring(swFinDisp, swFinDisp + 80).contains("return;"),
+                "W42 SnakeWay returns after finish/dispose, uses CopyOnWriteArrayList/volatile, and synchronizes open/dispose");
+
+        String bdkbSrc = Files.readString(Path.of("src/map/phoban/BanDoKhoBau.java"), StandardCharsets.UTF_8);
+        int bdkbFinDisp = bdkbSrc.indexOf("finish();\n                dispose();");
+        if (bdkbFinDisp < 0) {
+            bdkbFinDisp = bdkbSrc.indexOf("finish();\r\n                dispose();");
+        }
+        assertTrue(bdkbSrc.contains("private volatile Boss boss;")
+                && bdkbSrc.contains("public volatile boolean isOpened;")
+                && bdkbSrc.contains("synchronized (this)")
+                && bdkbSrc.contains("public synchronized void dispose()")
+                && bdkbFinDisp >= 0
+                && bdkbSrc.substring(bdkbFinDisp, bdkbFinDisp + 80).contains("return;"),
+                "W42 BanDoKhoBau returns after finish/dispose, marks boss volatile, and locks open/dispose");
+
+        String gcmnSrc = Files.readString(Path.of("src/map/phoban/GiaiCuuMiNuong.java"), StandardCharsets.UTF_8);
+        int s2Ctor = gcmnSrc.indexOf("new TuongGiuThanh(");
+        int s2Flag = gcmnSrc.indexOf("this.stage2BossesSpawned = true;", s2Ctor);
+        int s3Ctor = gcmnSrc.indexOf("new ChuaTeThanhCo(");
+        int s3Flag = gcmnSrc.indexOf("this.stage3BossSpawned = true;", s3Ctor);
+        assertTrue(gcmnSrc.contains("IdentityHashMap")
+                && gcmnSrc.contains("deadStage2Bosses")
+                && gcmnSrc.contains("public volatile Clan clan;")
+                && s2Ctor >= 0 && s2Flag > s2Ctor
+                && s3Ctor >= 0 && s3Flag > s3Ctor,
+                "W42 GiaiCuuMiNuong uses IdentityHashMap for TuongGiuThanh, volatile clan, and sets stage flags after spawn");
+
+        String mabuSrc = Files.readString(Path.of("src/map/phoban/MajinBuu14H.java"), StandardCharsets.UTF_8);
+        int kickIdx = mabuSrc.indexOf("private void kickOut(Player player)");
+        assertTrue(mabuSrc.contains("new CopyOnWriteArrayList<>()")
+                && kickIdx >= 0
+                && mabuSrc.substring(kickIdx, Math.min(mabuSrc.length(), kickIdx + 180))
+                        .contains("if (player == null || player.zone == null || player.zone.map == null)"),
+                "W42 MajinBuu14H uses CopyOnWriteArrayList for zones and null-guards kickOut()");
+
+        for (String clanDissolvePath : new String[]{"src/npc/NpcFactory.java", "src/services_func/Input.java"}) {
+            String cdSrc = Files.readString(Path.of(clanDissolvePath), StandardCharsets.UTF_8);
+            assertTrue(cdSrc.contains("clan.doanhTrai")
+                    && cdSrc.contains("clan.BanDoKhoBau")
+                    && cdSrc.contains("clan.ConDuongRanDoc")
+                    && cdSrc.contains("clan.KhiGasHuyDiet")
+                    && cdSrc.contains("clan.giaiCuuMiNuong")
+                    && cdSrc.contains("removeTextDoanhTrai")
+                    && cdSrc.contains("removeTextBanDoKhoBau")
+                    && cdSrc.contains("removeTextConDuongRanDoc")
+                    && cdSrc.contains("removeTextKhiGasHuyDiet"),
+                    "W42 " + clanDissolvePath + " cleans up all 5 clan phoban instances and text timers on dissolution");
+        }
+    }
+
+    private static void testWaveHItemClanTaskNrnmMapAndNetworkHardening() throws Exception {
+        // --- 1. SkhPityService.java & ItemService.java ---
+        String pitySrc = Files.readString(Path.of("src/services/SkhPityService.java"), StandardCharsets.UTF_8);
+        assertTrue(pitySrc.contains("public Object lockForPlayer(long playerId)"),
+                "W43 SkhPityService exposes public lockForPlayer(long)");
+
+        String itemSvcSrc = Files.readString(Path.of("src/services/ItemService.java"), StandardCharsets.UTF_8);
+        for (String sig : new String[]{
+                "public void OpenSKH(Player player, int itemUseId, int select)",
+                "public void OpenVeTangNgoc(Player player, int itemUseId, int select)"
+        }) {
+            String blk = extractJavaBlock(itemSvcSrc, sig);
+            int pityLock = blk != null ? blk.indexOf("synchronized (SkhPityService.gI().lockForPlayer(player.id))") : -1;
+            int invLock = blk != null ? blk.indexOf("synchronized (player.inventory)") : -1;
+            assertTrue(blk != null && pityLock >= 0 && invLock > pityLock
+                    && blk.contains("if (gender < 0)") && blk.contains("else if (gender > 2)"),
+                    "W43 ItemService " + sig + " locks lockForPlayer->player.inventory and clamps gender 0..2");
+        }
+        for (String sig : new String[]{
+                "public void OpenItem736(Player player, Item itemUse)",
+                "public void OpenItem648(Player player, Item itemUse)"
+        }) {
+            String blk = extractJavaBlock(itemSvcSrc, sig);
+            assertTrue(blk != null
+                    && blk.contains("if (player == null || player.inventory == null)")
+                    && blk.contains("synchronized (player.inventory)")
+                    && blk.contains("itemUse.template == null")
+                    && blk.contains("InventoryService.gI().getIndexItemBag(player, itemUse) == -1"),
+                    "W43 ItemService " + sig + " null-guards inventory/template and re-checks live bag index under lock");
+        }
+        String createFromMapBlk = extractJavaBlock(itemSvcSrc, "public Item createItemFromItemMap(ItemMap itemMap)");
+        assertTrue(createFromMapBlk != null
+                && createFromMapBlk.contains("item.itemOptions = new ArrayList<>();")
+                && createFromMapBlk.contains("if (itemMap.options != null)")
+                && createFromMapBlk.contains("new Item.ItemOption(io)"),
+                "W43 ItemService.createItemFromItemMap defensively clones itemMap.options");
+        String oodBlk = extractJavaBlock(itemSvcSrc, "public boolean isOutOfDateTime(Item item)");
+        assertTrue(oodBlk != null
+                && oodBlk.contains("item != null && item.itemOptions != null")
+                && oodBlk.contains("io != null && io.optionTemplate != null && io.optionTemplate.id == 93"),
+                "W43 ItemService.isOutOfDateTime null-guards itemOptions/io/optionTemplate");
+        for (String sig : new String[]{
+                "public int randTempItemDoSao(int gender)",
+                "public int randTempItemKichHoat(int gender)",
+                "public int randDoSao(int gender)"
+        }) {
+            String blk = extractJavaBlock(itemSvcSrc, sig);
+            assertTrue(blk != null && blk.contains("if (gender < 0)") && blk.contains("else if (gender > 2)"),
+                    "W43 ItemService " + sig + " clamps gender to 0..2");
+        }
+
+        // --- 2. InventoryService.java ---
+        String invSrc = Files.readString(Path.of("src/services/InventoryService.java"), StandardCharsets.UTF_8);
+        String opt210Blk = extractJavaBlock(invSrc, "private void handleOption210(Item item)");
+        int arrStart = opt210Blk != null ? opt210Blk.indexOf("int[] allOptions = {") : -1;
+        int arrEnd = arrStart >= 0 ? opt210Blk.indexOf("};", arrStart) : -1;
+        java.util.Set<String> opt210Ids = new java.util.HashSet<>();
+        int opt210RawCount = 0;
+        if (arrStart >= 0 && arrEnd > arrStart) {
+            String body = opt210Blk.substring(arrStart + "int[] allOptions = {".length(), arrEnd);
+            for (String tok : body.split(",")) {
+                String trimmed = tok.trim();
+                if (!trimmed.isEmpty()) {
+                    opt210RawCount++;
+                    opt210Ids.add(trimmed);
+                }
+            }
+        }
+        assertTrue(opt210Blk != null
+                && opt210Blk.contains("if (item == null || item.itemOptions == null)")
+                && opt210RawCount == 12 && opt210Ids.size() == 12
+                && opt210Blk.contains("Math.min(Math.max(0, io.param), allOptions.length)"),
+                "W43 InventoryService.handleOption210 has 12 unique option IDs (no duplicate 108) and caps count");
+
+        String addBagBlk = extractJavaBlock(invSrc, "public boolean addItemBag(Player player, Item item)");
+        int addBagAddedIdx = addBagBlk != null ? addBagBlk.indexOf("if (added && item.template != null)") : -1;
+        int meRongIdx = addBagBlk != null ? addBagBlk.indexOf("ConstTaskBadges.ME_RONG") : -1;
+        assertTrue(addBagBlk != null && addBagAddedIdx >= 0 && meRongIdx > addBagAddedIdx,
+                "W43 InventoryService.addItemBag increments ME_RONG strictly inside if (added)");
+
+        String bodyToBoxBlk = extractJavaBlock(invSrc, "public void itemBodyToBox(Player player, int index)");
+        assertTrue(bodyToBoxBlk != null
+                && bodyToBoxBlk.contains("if (remaining != item)")
+                && bodyToBoxBlk.contains("clearPetFollow")
+                && bodyToBoxBlk.contains("clearNewPet")
+                && bodyToBoxBlk.contains("Service.gI().sendFlagBag(player)")
+                && bodyToBoxBlk.contains("Service.gI().refreshEquipmentAura(player, false)"),
+                "W43 InventoryService.itemBodyToBox guards remaining != item and cleans up pet/aura/flagBag");
+
+        String addListBlk = extractJavaBlock(invSrc, "public boolean addItemList(List<Item> items, Item itemAdd)");
+        assertTrue(addListBlk != null
+                && addListBlk.contains("((long) idParam[1] * Math.max(1, itemAdd.quantity))"),
+                "W43 InventoryService.addItemList scales option 1/31 delta by Math.max(1, itemAdd.quantity)");
+
+        String writeOptBlk = extractJavaBlock(invSrc, "private void writeItemOptions(Message msg, List<Item.ItemOption> itemOptions)");
+        assertTrue(writeOptBlk != null
+                && writeOptBlk.contains("if (itemOptions == null || itemOptions.isEmpty())")
+                && writeOptBlk.contains("int validCount = 0;")
+                && writeOptBlk.contains("msg.writer().writeByte(validCount);")
+                && invSrc.split("writeItemOptions\\(msg,", -1).length - 1 >= 3,
+                "W43 InventoryService.writeItemOptions keeps option byte count matched across sendItem* callers");
+
+        // --- 3. IntrinsicService.java & Item.java ---
+        String intrinsicSrc = Files.readString(Path.of("src/services/IntrinsicService.java"), StandardCharsets.UTF_8);
+        String openVipBlk = extractJavaBlock(intrinsicSrc, "public void openVip(Player player)");
+        assertTrue(openVipBlk != null
+                && openVipBlk.contains("player == null || player.nPoint == null || player.inventory == null || player.playerIntrinsic == null")
+                && openVipBlk.contains("synchronized (player.inventory)"),
+                "W43 IntrinsicService.openVip null-guards state and locks gem check/deduction on player.inventory");
+
+        String itemSrc = Files.readString(Path.of("src/item/Item.java"), StandardCharsets.UTF_8);
+        for (String sig : new String[]{
+                "public String getInfo()",
+                "public void dispose()",
+                "public Item cloneItem()",
+                "public String getInfoItem()",
+                "public ItemOption getOptionById(int id)",
+                "public boolean hasOption(int optionId, int minParam)"
+        }) {
+            String blk = extractJavaBlock(itemSrc, sig);
+            assertTrue(blk != null && blk.contains("this.itemOptions != null") || (blk != null && blk.contains("this.itemOptions == null")),
+                    "W43 Item " + sig + " null-guards itemOptions");
+        }
+        String getInfoItemBlk = extractJavaBlock(itemSrc, "public String getInfoItem()");
+        assertTrue(getInfoItemBlk != null && getInfoItemBlk.contains("template != null ? template.name : \"\"")
+                && getInfoItemBlk.contains("template != null ? template.description : \"\""),
+                "W43 Item.getInfoItem null-guards template");
+
+        // --- 4. ClanService.java ---
+        String clanSrc = Files.readString(Path.of("src/services/ClanService.java"), StandardCharsets.UTF_8);
+        String donateBlk = extractJavaBlock(clanSrc, "public void clanDonate(Player plGive, Message msg)");
+        assertTrue(donateBlk != null
+                && donateBlk.contains("if (plGive.id == cmg.playerId)")
+                && donateBlk.split("Client\\.gI\\(\\)\\.getPlayer\\(cmg\\.playerId\\)", -1).length - 1 >= 4,
+                "W43 ClanService.clanDonate blocks self-donate and re-checks live receiver online status");
+
+        String acceptAskBlk = extractJavaBlock(clanSrc, "private void acceptAskJoinClan(Player player, int clanMessageId)");
+        assertTrue(acceptAskBlk != null
+                && acceptAskBlk.split("Client\\.gI\\(\\)\\.getPlayer\\(plxinvao\\)", -1).length - 1 >= 2,
+                "W43 ClanService.acceptAskJoinClan re-checks live applicant online status");
+
+        String kickOutBlk = extractJavaBlock(clanSrc, "public void kickOut(Player player, int memberId)");
+        int kickClanLock = kickOutBlk != null ? kickOutBlk.indexOf("synchronized (clan)") : -1;
+        int kickRecheck = kickClanLock >= 0 ? kickOutBlk.indexOf("Client.gI().getPlayer(memberId)", kickClanLock) : -1;
+        assertTrue(kickOutBlk != null && kickClanLock >= 0 && kickRecheck > kickClanLock,
+                "W43 ClanService.kickOut re-checks Client.gI().getPlayer(memberId) inside synchronized (clan)");
+
+        for (String sig : new String[]{
+                "public void sendListClan(Player player, String name)",
+                "public void sendMyClan(Player player)"
+        }) {
+            String blk = extractJavaBlock(clanSrc, sig);
+            assertTrue(blk != null && blk.contains("ClanMember leader =") && blk.contains("leader != null ? leader.name : \"\""),
+                    "W43 ClanService " + sig + " null-checks clan.getLeader()");
+        }
+        String askJoinBlk = extractJavaBlock(clanSrc, "private void askForJoinClan(Player player, int clanId)");
+        assertTrue(askJoinBlk != null && askJoinBlk.contains("synchronized (clan)"),
+                "W43 ClanService.askForJoinClan synchronizes clan access");
+        String cancelAskBlk = extractJavaBlock(clanSrc, "private void cancelAskJoinClan(Player player, int clanMessageId)");
+        int cancelCmgLock = cancelAskBlk != null ? cancelAskBlk.indexOf("synchronized (cmg)") : -1;
+        int cancelTextWrite = cancelCmgLock >= 0 ? cancelAskBlk.indexOf("cmg.text =", cancelCmgLock) : -1;
+        assertTrue(cancelAskBlk != null && cancelCmgLock >= 0 && cancelTextWrite > cancelCmgLock,
+                "W43 ClanService.cancelAskJoinClan writes cmg.text inside synchronized (cmg)");
+        String doneJoinBlk = extractJavaBlock(clanSrc, "private void checkDoneTaskJoinClan(Clan clan)");
+        assertTrue(doneJoinBlk != null && doneJoinBlk.contains("synchronized (clan)")
+                && doneJoinBlk.contains("new ArrayList<>(clan.membersInGame)"),
+                "W43 ClanService.checkDoneTaskJoinClan snapshots membersInGame under synchronized (clan)");
+
+        // --- 5. TaskService.java ---
+        String taskSrc = Files.readString(Path.of("src/services/TaskService.java"), StandardCharsets.UTF_8);
+        String paySideBlk = extractJavaBlock(taskSrc, "public void paySideTask(Player player)");
+        int sideLock = paySideBlk != null ? paySideBlk.indexOf("synchronized (player.playerTask.sideTask)") : -1;
+        int sideInvLock = sideLock >= 0 ? paySideBlk.indexOf("synchronized (player.inventory)", sideLock) : -1;
+        assertTrue(paySideBlk != null && sideLock >= 0 && sideInvLock > sideLock
+                && paySideBlk.contains("claimedCayThongPlayers.remove(player.id)"),
+                "W43 TaskService.paySideTask locks sideTask->inventory and rolls back claimedCayThongPlayers on failure");
+
+        String payClanBlk = extractJavaBlock(taskSrc, "public void payClanTask(Player player)");
+        assertTrue(payClanBlk != null && payClanBlk.contains("synchronized (player.playerTask.clanTask)"),
+                "W43 TaskService.payClanTask synchronizes on player.playerTask.clanTask");
+
+        String rewardDoneBlk = extractJavaBlock(taskSrc, "private void rewardDoneTask(Player player)");
+        assertTrue(rewardDoneBlk != null
+                && rewardDoneBlk.contains("synchronized (player.inventory)")
+                && rewardDoneBlk.contains("InventoryService.gI().addItemBag(player, tv)")
+                && rewardDoneBlk.contains("fallbackGem"),
+                "W43 TaskService.rewardDoneTask locks player.inventory and falls back to gems if addItemBag fails");
+
+        String talkNpcBlk = extractJavaBlock(taskSrc, "public boolean checkDoneTaskTalkNpc(Player player, Npc npc)");
+        assertTrue(talkNpcBlk != null
+                && talkNpcBlk.contains("return player.gender == ConstPlayer.TRAI_DAT && (doneTask(player, ConstTask.TASK_9_1)"),
+                "W43 TaskService.checkDoneTaskTalkNpc parenthesizes QUY_LAO_KAME gender check");
+
+        String sendTaskBlk = extractJavaBlock(taskSrc, "public void sendTaskMain(Player player)");
+        String sendNextTaskBlk = extractJavaBlock(taskSrc, "public void sendNextTaskMain(Player player)");
+        assertTrue(sendTaskBlk != null && sendTaskBlk.contains("subIdx < 0 || subIdx >= taskMain.subTasks.size()")
+                && sendNextTaskBlk != null && sendNextTaskBlk.contains("nextTask == player.playerTask.taskMain"),
+                "W43 TaskService.sendTaskMain/sendNextTaskMain bounds-check subTasks and guard missing nextId");
+
+        // --- 6. NgocRongNamecService.java ---
+        String nrnmSrc = Files.readString(Path.of("src/services_dungeon/NgocRongNamecService.java"), StandardCharsets.UTF_8);
+        assertTrue(!nrnmSrc.contains("Manager.MAPS"),
+                "W43 NgocRongNamecService has 0 remaining Manager.MAPS references");
+        assertTrue(nrnmSrc.split("mapWidth > 200", -1).length - 1 >= 4,
+                "W43 NgocRongNamecService guards mapWidth > 200 before random X calculation");
+        String pickNamekBlk = extractJavaBlock(nrnmSrc, "public boolean pickNamekBall(Player player, Item item)");
+        assertTrue(pickNamekBlk != null
+                && pickNamekBlk.contains("synchronized (this)")
+                && pickNamekBlk.contains("this.idpNrNamec[idx] != -1"),
+                "W43 NgocRongNamecService.pickNamekBall locks on this and rejects already-held ball");
+        String dropNamekBlk = extractJavaBlock(nrnmSrc, "public void dropNamekBall(Player pl)");
+        assertTrue(dropNamekBlk != null
+                && dropNamekBlk.contains("synchronized (this)")
+                && dropNamekBlk.contains("this.mapNrNamec[idx] = dropZone.map.mapId;")
+                && dropNamekBlk.contains("this.nameNrNamec[idx] = dropZone.map.mapName;")
+                && dropNamekBlk.contains("this.zoneNrNamec[idx] = (byte) dropZone.zoneId;")
+                && dropNamekBlk.contains("this.mapNrNamec[idx] = -1;"),
+                "W43 NgocRongNamecService.dropNamekBall locks on this and updates/resets drop location");
+        String nrnmRunBlk = extractJavaBlock(nrnmSrc, "public void run()");
+        assertTrue(nrnmRunBlk != null && nrnmRunBlk.contains("synchronized (this)"),
+                "W43 NgocRongNamecService.run() synchronizes reinit checks on this");
+
+        // --- 7. EffectSkillService.java & FriendAndEnemyService.java ---
+        String effSrc = Files.readString(Path.of("src/services/EffectSkillService.java"), StandardCharsets.UTF_8);
+        String effMobBlk = extractJavaBlock(effSrc, "public void sendEffectMob(Player plUseSkill, Mob mobTarget, byte toggle, byte effect)");
+        String setStoneBlk = extractJavaBlock(effSrc, "public void setIsStone(Player player, int time)");
+        String blindBlk = extractJavaBlock(effSrc, "public void sendEffectBlindThaiDuongHaSan(Player plUseSkill, List<Player> players, List<Mob> mobs, int timeStun)");
+        assertTrue(effMobBlk != null && effMobBlk.contains("mobTarget == null || mobTarget.zone == null")
+                && setStoneBlk != null && setStoneBlk.contains("player.zone != null && player.zone.map != null && player.nPoint != null")
+                && blindBlk != null && blindBlk.contains("players == null || mobs == null"),
+                "W43 EffectSkillService null-guards sendEffectMob, setIsStone, and sendEffectBlindThaiDuongHaSan");
+
+        String friendSrc = Files.readString(Path.of("src/services/FriendAndEnemyService.java"), StandardCharsets.UTF_8);
+        String chatPrivBlk = extractJavaBlock(friendSrc, "public void chatPrivate(Player player, Message msg)");
+        String yardratBlk = extractJavaBlock(friendSrc, "public void goToPlayerWithYardrat(Player player, Message msg)");
+        assertTrue(chatPrivBlk != null && chatPrivBlk.contains("player == null || player.idMark == null || msg == null")
+                && yardratBlk != null && yardratBlk.contains("pl.zone == null || pl.zone.map == null || pl.location == null")
+                && yardratBlk.contains("player.nPoint != null")
+                && yardratBlk.contains("pl.itemTime == null"),
+                "W43 FriendAndEnemyService null-guards chatPrivate and goToPlayerWithYardrat");
+
+        // --- 8. Zone.java, Map.java, TrapMap.java, MapService.java ---
+        String zoneSrc = Files.readString(Path.of("src/map/Zone.java"), StandardCharsets.UTF_8);
+        String pickItemBlk = extractJavaBlock(zoneSrc, "public void pickItem(Player player, int itemMapId)");
+        int zItemMapLock = pickItemBlk != null ? pickItemBlk.indexOf("synchronized (itemMap)") : -1;
+        int zInvLock = zItemMapLock >= 0 ? pickItemBlk.indexOf("synchronized (player.inventory)", zItemMapLock) : -1;
+        assertTrue(pickItemBlk != null && zItemMapLock >= 0 && zInvLock > zItemMapLock
+                && pickItemBlk.contains("player.inventory == null"),
+                "W43 Zone.pickItem guards player.inventory == null and nests inventory inside itemMap lock");
+        String loadBossBlk = extractJavaBlock(zoneSrc, "public void loadBoss(Boss boss)");
+        String infoPlayerBlk = extractJavaBlock(zoneSrc, "private void infoPlayer(Player plReceive, Player plInfo)");
+        String isInTrapBlk = extractJavaBlock(zoneSrc, "public TrapMap isInTrap(Player player)");
+        assertTrue(loadBossBlk != null && loadBossBlk.contains("boss == null || this.map == null")
+                && infoPlayerBlk != null && infoPlayerBlk.contains("plReceive == null || plInfo == null || plInfo.location == null")
+                && isInTrapBlk != null && isInTrapBlk.contains("player == null || player.idMark == null || player.zone == null || player.location == null || this.trapMaps == null"),
+                "W43 Zone null-guards loadBoss, infoPlayer, and isInTrap");
+
+        String mapSrc = Files.readString(Path.of("src/map/Map.java"), StandardCharsets.UTF_8);
+        String initNpcBlk = extractJavaBlock(mapSrc, "public void initNpc(byte[] npcId, short[] npcX, short[] npcY)");
+        String getNpcBlk = extractJavaBlock(mapSrc, "public Npc getNpc(Player player, int tempId)");
+        assertTrue(initNpcBlk != null && initNpcBlk.contains("if (npc != null)")
+                && getNpcBlk != null && getNpcBlk.contains("if (npcs == null)")
+                && getNpcBlk.contains("npc != null && npc.tempId == tempId")
+                && getNpcBlk.contains("player != null && Util.getDistance(player, npc)"),
+                "W43 Map skips null NPCs in initNpc and null-guards getNpc");
+
+        String trapSrc = Files.readString(Path.of("src/map/TrapMap.java"), StandardCharsets.UTF_8);
+        assertTrue(trapSrc.contains("if (player == null || player.idMark == null || player.zone == null || player.location == null)"),
+                "W43 TrapMap.doPlayer null-guards player/idMark/zone/location");
+
+        String mapSvcSrc = Files.readString(Path.of("src/map/service/MapService.java"), StandardCharsets.UTF_8);
+        String goToMapBlk = extractJavaBlock(mapSvcSrc, "public void goToMap(Player player, Zone zoneJoin)");
+        String getPlMapBlk = extractJavaBlock(mapSvcSrc, "public List<Player> getPlayersInMap(int mapId)");
+        assertTrue(mapSvcSrc.split("zone\\.map\\.mapWidth > 200", -1).length - 1 >= 4
+                && mapSvcSrc.contains("pl.mapBeforeCapsule.map != null")
+                && goToMapBlk != null && goToMapBlk.contains("if (player == null || zoneJoin == null)")
+                && getPlMapBlk != null && getPlMapBlk.contains("if (map == null || map.zones == null)")
+                && getPlMapBlk.contains("if (zone != null)"),
+                "W43 MapService guards mapWidth > 200, mapBeforeCapsule.map, zoneJoin, and map.zones");
+
+        // --- 9. Session.java, AntiDdosGuard.java, MySession.java ---
+        String sessionSrc = Files.readString(Path.of("src/network/Session.java"), StandardCharsets.UTF_8);
+        assertTrue(sessionSrc.contains("instanceof InetSocketAddress")
+                && sessionSrc.contains("getAddress() != null")
+                && sessionSrc.contains("\"unknown\""),
+                "W43 Session guards remoteSocketAddress with instanceof InetSocketAddress and unknown fallback");
+
+        String ddosSrc = Files.readString(Path.of("src/network/AntiDdosGuard.java"), StandardCharsets.UTF_8);
+        assertTrue(ddosSrc.contains("public synchronized void updateConfig(JsonObject in)")
+                && ddosSrc.contains("new ArrayBlockingQueue<>(128)")
+                && ddosSrc.contains("new ThreadPoolExecutor.DiscardPolicy()")
+                && ddosSrc.contains("fwExecutor.execute("),
+                "W43 AntiDdosGuard synchronizes updateConfig and bounds fwExecutor with ArrayBlockingQueue(128)+DiscardPolicy");
+
+        String mySessionSrc = Files.readString(Path.of("src/network/MySession.java"), StandardCharsets.UTF_8);
+        assertTrue(!mySessionSrc.contains("public boolean sentKey;")
+                && mySessionSrc.contains("this.setSentKey(true);"),
+                "W43 MySession removes shadowing sentKey field and calls this.setSentKey(true)");
     }
 }

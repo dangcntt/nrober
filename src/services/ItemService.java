@@ -128,11 +128,13 @@ public class ItemService {
     }
 
     public void OpenSKH(Player player, int itemUseId, int select) throws Exception {
-        if (select < 0 || select > 4) {
+        if (player == null || player.inventory == null || select < 0 || select > 4) {
             return;
         }
         int gender = player.gender;
-        if (gender > 2) {
+        if (gender < 0) {
+            gender = 0;
+        } else if (gender > 2) {
             gender = 2;
         }
         int[][][] itemIds = {
@@ -168,42 +170,46 @@ public class ItemService {
         int[] selectedItemIds = itemIds[gender][select];
         int itemId = selectedItemIds[Util.nextInt(selectedItemIds.length)];
         Item received;
-        synchronized (player.inventory) {
-            if (InventoryService.gI().getCountEmptyBag(player) <= 0) {
-                Service.gI().sendThongBao(player, "Bạn phải có ít nhất 1 ô trống trong hành trang!");
-                return;
+        synchronized (SkhPityService.gI().lockForPlayer(player.id)) {
+            synchronized (player.inventory) {
+                if (InventoryService.gI().getCountEmptyBag(player) <= 0) {
+                    Service.gI().sendThongBao(player, "Bạn phải có ít nhất 1 ô trống trong hành trang!");
+                    return;
+                }
+                Item itemUse = InventoryService.gI().findItem(player.inventory.itemsBag, itemUseId);
+                if (itemUse == null || itemUse.quantity < 1) {
+                    return;
+                }
+                int optionRandom;
+                boolean hitThd = SkhPityService.gI().isEnabled()
+                        ? SkhPityService.gI().rollSkhOption251(player, "THAN_HUY_DIET")
+                        : Util.isTrue(12, 100);
+                if (hitThd) {
+                    optionRandom = 251;
+                } else {
+                    int[] possibleOptions = optionIds[gender];
+                    optionRandom = possibleOptions[Util.nextInt(possibleOptions.length)];
+                }
+                received = createItemSKH(itemId, optionRandom);
+                if (received == null || !received.isNotNullItem() || !InventoryService.gI().addItemBag(player, received)) {
+                    Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống!");
+                    return;
+                }
+                InventoryService.gI().subQuantityItemsBag(player, itemUse, 1);
+                InventoryService.gI().sendItemBags(player);
             }
-            Item itemUse = InventoryService.gI().findItem(player.inventory.itemsBag, itemUseId);
-            if (itemUse == null || itemUse.quantity < 1) {
-                return;
-            }
-            int optionRandom;
-            boolean hitThd = SkhPityService.gI().isEnabled()
-                    ? SkhPityService.gI().rollSkhOption251(player, "THAN_HUY_DIET")
-                    : Util.isTrue(12, 100);
-            if (hitThd) {
-                optionRandom = 251;
-            } else {
-                int[] possibleOptions = optionIds[gender];
-                optionRandom = possibleOptions[Util.nextInt(possibleOptions.length)];
-            }
-            received = createItemSKH(itemId, optionRandom);
-            if (received == null || !InventoryService.gI().addItemBag(player, received)) {
-                Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống!");
-                return;
-            }
-            InventoryService.gI().subQuantityItemsBag(player, itemUse, 1);
-            InventoryService.gI().sendItemBags(player);
         }
         Service.gI().sendThongBao(player, "Bạn đã nhận được " + received.template.name);
     }
 
     public void OpenVeTangNgoc(Player player, int itemUseId, int select) throws Exception {
-        if (select < 0 || select > 4) {
+        if (player == null || player.inventory == null || select < 0 || select > 4) {
             return;
         }
         int gender = player.gender;
-        if (gender > 2) {
+        if (gender < 0) {
+            gender = 0;
+        } else if (gender > 2) {
             gender = 2;
         }
         int[][][] itemIds = {
@@ -239,32 +245,34 @@ public class ItemService {
         int[] selectedItemIds = itemIds[gender][select];
         int itemId = selectedItemIds[Util.nextInt(selectedItemIds.length)];
         Item received;
-        synchronized (player.inventory) {
-            if (InventoryService.gI().getCountEmptyBag(player) <= 0) {
-                Service.gI().sendThongBao(player, "Bạn phải có ít nhất 1 ô trống trong hành trang!");
-                return;
+        synchronized (SkhPityService.gI().lockForPlayer(player.id)) {
+            synchronized (player.inventory) {
+                if (InventoryService.gI().getCountEmptyBag(player) <= 0) {
+                    Service.gI().sendThongBao(player, "Bạn phải có ít nhất 1 ô trống trong hành trang!");
+                    return;
+                }
+                Item itemUse = InventoryService.gI().findItem(player.inventory.itemsBag, itemUseId);
+                if (itemUse == null || itemUse.quantity < 1) {
+                    return;
+                }
+                int optionRandom;
+                boolean hitThd = SkhPityService.gI().isEnabled()
+                        ? SkhPityService.gI().rollSkhOption251(player, "THAN_HUY_DIET")
+                        : Util.isTrue(12, 100);
+                if (hitThd) {
+                    optionRandom = 251;
+                } else {
+                    int[] possibleOptions = optionIds[gender];
+                    optionRandom = possibleOptions[Util.nextInt(possibleOptions.length)];
+                }
+                received = createItemSKH(itemId, optionRandom);
+                if (received == null || !received.isNotNullItem() || !InventoryService.gI().addItemBag(player, received)) {
+                    Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống!");
+                    return;
+                }
+                InventoryService.gI().subQuantityItemsBag(player, itemUse, 1);
+                InventoryService.gI().sendItemBags(player);
             }
-            Item itemUse = InventoryService.gI().findItem(player.inventory.itemsBag, itemUseId);
-            if (itemUse == null || itemUse.quantity < 1) {
-                return;
-            }
-            int optionRandom;
-            boolean hitThd = SkhPityService.gI().isEnabled()
-                    ? SkhPityService.gI().rollSkhOption251(player, "THAN_HUY_DIET")
-                    : Util.isTrue(12, 100);
-            if (hitThd) {
-                optionRandom = 251;
-            } else {
-                int[] possibleOptions = optionIds[gender];
-                optionRandom = possibleOptions[Util.nextInt(possibleOptions.length)];
-            }
-            received = createItemSKH(itemId, optionRandom);
-            if (received == null || !InventoryService.gI().addItemBag(player, received)) {
-                Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống!");
-                return;
-            }
-            InventoryService.gI().subQuantityItemsBag(player, itemUse, 1);
-            InventoryService.gI().sendItemBags(player);
         }
         Service.gI().sendThongBao(player, "Bạn đã nhận được " + received.template.name);
     }
@@ -370,7 +378,14 @@ public class ItemService {
 
     public Item createItemFromItemMap(ItemMap itemMap) {
         Item item = createNewItem(itemMap.itemTemplate.id, itemMap.quantity);
-        item.itemOptions = itemMap.options;
+        item.itemOptions = new ArrayList<>();
+        if (itemMap.options != null) {
+            for (Item.ItemOption io : itemMap.options) {
+                if (io != null) {
+                    item.itemOptions.add(new Item.ItemOption(io));
+                }
+            }
+        }
         return item;
     }
 
@@ -430,9 +445,9 @@ public class ItemService {
     }
 
     public boolean isOutOfDateTime(Item item) {
-        if (item != null) {
+        if (item != null && item.itemOptions != null) {
             for (Item.ItemOption io : item.itemOptions) {
-                if (io.optionTemplate.id == 93) {
+                if (io != null && io.optionTemplate != null && io.optionTemplate.id == 93) {
                     int dayPass = (int) TimeUtil.diffDate(new Date(), new Date(item.createTime), TimeUtil.DAY);
                     if (dayPass != 0) {
                         io.param -= dayPass;
@@ -449,11 +464,15 @@ public class ItemService {
     }
 
     public void OpenItem736(Player player, Item itemUse) {
+        if (player == null || player.inventory == null) {
+            return;
+        }
         try {
             short[] icon = new short[2];
             Item item;
             synchronized (player.inventory) {
-                if (itemUse == null || itemUse.quantity < 1) {
+                if (itemUse == null || itemUse.quantity < 1 || itemUse.template == null
+                        || InventoryService.gI().getIndexItemBag(player, itemUse) == -1) {
                     return;
                 }
                 if (InventoryService.gI().getCountEmptyBag(player) <= 1) {
@@ -502,11 +521,15 @@ public class ItemService {
     }
 
     public void OpenItem648(Player player, Item itemUse) {
+        if (player == null || player.inventory == null) {
+            return;
+        }
         try {
             short[] icon = new short[2];
             Item item;
             synchronized (player.inventory) {
-                if (itemUse == null || itemUse.quantity < 1) {
+                if (itemUse == null || itemUse.quantity < 1 || itemUse.template == null
+                        || InventoryService.gI().getIndexItemBag(player, itemUse) == -1) {
                     return;
                 }
                 if (InventoryService.gI().getCountEmptyBag(player) <= 1) {
@@ -715,6 +738,11 @@ public class ItemService {
     }
 
     public int randTempItemDoSao(int gender) {
+        if (gender < 0) {
+            gender = 0;
+        } else if (gender > 2) {
+            gender = 2;
+        }
         // Mảng chứa các item theo từng loại (type)
         int[][] ao = {{3, 34, 136, 137, 138, 139}, {4, 42, 152, 153, 154, 155}, {5, 50, 168, 169, 170, 171}};
         int[][] quan = {{9, 36, 140, 141, 142, 143}, {10, 44, 156, 157, 158, 159}, {11, 52, 172, 173, 174, 175}};
@@ -748,6 +776,11 @@ public class ItemService {
     }
 
     public int randTempItemKichHoat(int gender) {
+        if (gender < 0) {
+            gender = 0;
+        } else if (gender > 2) {
+            gender = 2;
+        }
         int[][][] items = {{{0, 33}, {1, 41}, {2, 49}}, {{6, 35}, {7, 43}, {8, 51}}, {{27, 30}, {28, 47}, {29, 55}}, {{21, 24}, {22, 46}, {23, 53}}, {{12, 57}, {12, 57}, {12, 57}}};
 
         int rand = Util.nextInt(100);
@@ -768,6 +801,11 @@ public class ItemService {
     }
 
     public int randDoSao(int gender) {
+        if (gender < 0) {
+            gender = 0;
+        } else if (gender > 2) {
+            gender = 2;
+        }
         int[][][] items = {
             {{0, 33}, {1, 41}, {2, 49}},
             {{6, 35}, {7, 43}, {8, 51}},

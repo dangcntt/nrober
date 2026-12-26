@@ -350,6 +350,10 @@ public final class RewardInboxDAO {
                         continue;
                     }
                     spinGranted = true;
+                    if (player.session != null) {
+                        player.session.luotquay = (int) Math.min(Integer.MAX_VALUE,
+                                (long) player.session.luotquay + entry.rewardSpin);
+                    }
                 }
 
                 boolean addItemFailed = false;
@@ -417,11 +421,6 @@ public final class RewardInboxDAO {
                         bagFullNotified = true;
                     }
                     continue;
-                }
-
-                if (spinGranted && player.session != null) {
-                    player.session.luotquay = (int) Math.min(Integer.MAX_VALUE,
-                            (long) player.session.luotquay + entry.rewardSpin);
                 }
 
                 if (markClaimed(entry.id, player.id)) {

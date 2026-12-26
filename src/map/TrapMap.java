@@ -14,6 +14,9 @@ public class TrapMap {
     public long dame;
 
     public void doPlayer(Player player) {
+        if (player == null || player.idMark == null || player.zone == null || player.location == null) {
+            return;
+        }
         if (this.effectId == 49) {
             if (!player.isDie() && Util.canDoWithTime(player.idMark.getLastTimeAnXienTrapBDKB(), 1000)) {
                 player.injured(null, dame + (Util.nextLong(-10L, 10L) * dame / 100L), false, false);

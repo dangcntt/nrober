@@ -45,6 +45,7 @@ public class WorldMartialArtsTournamentManager implements Runnable {
 
     public List<String> chatText;
 
+    public final Object stateLock = new Object();
     public List<WorldMartialArtsTournament> listTournaments;
     private final Set<WorldMartialArtsTournament> finishingTournaments = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean endFinishTriggered = new AtomicBoolean(false);
@@ -115,6 +116,13 @@ public class WorldMartialArtsTournamentManager implements Runnable {
     public void update() {
         if (TimeUtil.getCurrMin() > ConstTournament.MINS_END) {
             round = 0;
+            synchronized (listReg) {
+                listReg.clear();
+                WorldMartialArtsTournamentService.clearRegFees();
+            }
+            synchronized (stateLock) {
+                listWait.clear();
+            }
             for (WorldMartialArtsTournament wmat : listTournaments) {
                 if (wmat != null && !wmat.isFinished() && finishingTournaments.add(wmat)) {
                     Thread t = new Thread(wmat::finish, "WMAT-Finish");
@@ -125,8 +133,17 @@ public class WorldMartialArtsTournamentManager implements Runnable {
             finishingTournaments.removeIf(w -> w == null || w.isFinished() || !listTournaments.contains(w));
         } else if (TimeUtil.getCurrMin() >= ConstTournament.MINS_START) {
             endFinishTriggered.set(false);
-            if (listWait.size() == 1 && listReg.isEmpty() && listTournaments.isEmpty()) {
-                Player plRw = getPlayerById(listWait.get(0));
+            Player plRw = null;
+            boolean resolveLoneFinalist = false;
+            synchronized (stateLock) {
+                if (listWait.size() == 1 && listReg.isEmpty() && listTournaments.isEmpty()) {
+                    Long winnerId = listWait.remove(0);
+                    listWait.clear();
+                    plRw = winnerId != null ? getPlayerById(winnerId) : null;
+                    resolveLoneFinalist = true;
+                }
+            }
+            if (resolveLoneFinalist) {
                 if (plRw != null) {
                     reward(plRw);
                 }
@@ -138,9 +155,11 @@ public class WorldMartialArtsTournamentManager implements Runnable {
                     waitTime = 30000;
                     sendWaitNotify();
                 }
-                if (listWait.size() > 1 && listReg.isEmpty() && listTournaments.isEmpty() && Util.canDoWithTime(lastWaitTime, waitTime)) {
-                    listReg.addAll(listWait);
-                    listWait.clear();
+                synchronized (stateLock) {
+                    if (listWait.size() > 1 && listReg.isEmpty() && listTournaments.isEmpty() && Util.canDoWithTime(lastWaitTime, waitTime)) {
+                        listReg.addAll(listWait);
+                        listWait.clear();
+                    }
                 }
                 if (lastMins != TimeUtil.getCurrMin()) {
                     lastMins = TimeUtil.getCurrMin();
@@ -191,7 +210,10 @@ public class WorldMartialArtsTournamentManager implements Runnable {
                 }
                 lastWaitTime = System.currentTimeMillis();
                 waitTime = 240000;
-                listReg.clear();
+                synchronized (listReg) {
+                    listReg.clear();
+                    WorldMartialArtsTournamentService.clearRegFees();
+                }
             }
         } else {
             round = 0;
@@ -225,9 +247,17 @@ public class WorldMartialArtsTournamentManager implements Runnable {
     }
 
     public void reward(Player pl) {
+        if (pl == null) {
+            return;
+        }
         listChamp.add(pl.name);
-        listReg.clear();
-        listWait.clear();
+        synchronized (listReg) {
+            listReg.clear();
+            WorldMartialArtsTournamentService.clearRegFees();
+        }
+        synchronized (stateLock) {
+            listWait.clear();
+        }
         Service.gI().dropAndPickItem(pl, 77, 50);
         Service.gI().sendThongBao(pl, ConstTournament.TEXT_VO_DICH);
         for (int i = 220; i < 225; i++) {

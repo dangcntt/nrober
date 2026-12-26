@@ -3,6 +3,7 @@ package network;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.net.SocketAddress;
 import java.net.SocketException;
 import interfaces.IKeySessionHandler;
 import interfaces.IMessageHandler;
@@ -53,7 +54,12 @@ public class Session implements ISession {
         } catch (SocketException ignored) {
         }
 
-        this.ip = ((InetSocketAddress) socket.getRemoteSocketAddress()).getAddress().getHostAddress();
+        SocketAddress remoteAddr = socket.getRemoteSocketAddress();
+        if (remoteAddr instanceof InetSocketAddress && ((InetSocketAddress) remoteAddr).getAddress() != null) {
+            this.ip = ((InetSocketAddress) remoteAddr).getAddress().getHostAddress();
+        } else {
+            this.ip = "unknown";
+        }
 
         this.sender = new Sender(this, socket);
         this.collector = new Collector(this, socket);

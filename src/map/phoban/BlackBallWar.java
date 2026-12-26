@@ -3,9 +3,12 @@ package map.phoban;
 
 
 import utils.Functions;
+import clan.Clan;
+import clan.ClanMember;
 import database.beardev;
 import database.PlayerDAO;
 import item.Item;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -72,13 +75,15 @@ public class BlackBallWar implements Runnable {
         }
     }
 
-    public synchronized void update() {
-        if (!TimeUtil.isBlackBallWarOpen()) {
-            zone.finishBlackBallWar = false;
-            bonusRewarded = false;
+    public void update() {
+        synchronized (this) {
+            if (!TimeUtil.isBlackBallWarOpen()) {
+                zone.finishBlackBallWar = false;
+                bonusRewarded = false;
+            }
         }
 
-        List<Player> players = zone.getPlayers();
+        List<Player> players = new ArrayList<>(zone.getPlayers());
         for (int i = players.size() - 1; i >= 0; i--) {
             try {
                 updatePlayer(players.get(i));
@@ -90,7 +95,7 @@ public class BlackBallWar implements Runnable {
     }
 
     public void updatePlayer(Player player) {
-        if (player == null || player.zone == null || player.zone.map == null
+        if (player == null || player.idMark == null || player.zone == null || player.zone.map == null
                 || !MapService.gI().isMapBlackBallWar(player.zone.map.mapId)) {
             return;
         }
@@ -112,64 +117,106 @@ public class BlackBallWar implements Runnable {
         }
     }
 
-    private synchronized void win(Player player) {
-        if (player.zone == null || player.zone.finishBlackBallWar) {
+    private void win(Player player) {
+        if (player == null || player.idMark == null) {
             return;
         }
-        player.zone.finishBlackBallWar = true;
-        int star = player.idMark.getTempIdBlackBallHold() - 371;
-        player.rewardBlackBall.reward((byte) star);
+        final int star;
+        final Zone winZone;
+        final Clan winClan;
+        final List<ClanMember> clanMembersSnapshot;
+        final boolean grantMap85Bonus;
+
+        synchronized (this) {
+            if (player.zone == null || player.zone.finishBlackBallWar) {
+                return;
+            }
+            star = player.idMark.getTempIdBlackBallHold() - 371;
+            if (star < 1 || star > 7) {
+                System.err.println("[BlackBallWar] Invalid black ball star: " + star + " for player " + player.name);
+                return;
+            }
+            player.zone.finishBlackBallWar = true;
+            winZone = player.zone;
+            winClan = player.clan;
+            if (winClan != null) {
+                clanMembersSnapshot = new ArrayList<>(winClan.members);
+                if (winZone.map != null && winZone.map.mapId == 85 && winZone.zoneId == 0 && !bonusRewarded) {
+                    bonusRewarded = true;
+                    grantMap85Bonus = true;
+                } else {
+                    grantMap85Bonus = false;
+                }
+            } else {
+                clanMembersSnapshot = null;
+                grantMap85Bonus = false;
+            }
+        }
+
+        if (player.rewardBlackBall != null) {
+            player.rewardBlackBall.reward((byte) star);
+        }
         Service.gI().sendThongBao(player, "Chúc mừng bạn đã "
                 + "dành được Ngọc rồng " + star + " sao đen cho bang");
 
-        if (player.clan != null) {
-            player.clan.members.forEach(m -> {
+        if (clanMembersSnapshot != null) {
+            Set<Long> rewardedMemberIds = new HashSet<>();
+            rewardedMemberIds.add(player.id);
+            for (ClanMember m : clanMembersSnapshot) {
+                if (m == null || (long) m.id == player.id || !rewardedMemberIds.add((long) m.id)) {
+                    continue;
+                }
                 Player p = Client.gI().getPlayer(m.id);
                 if (p != null) {
-                    p.rewardBlackBall.reward((byte) star);
+                    if (p.rewardBlackBall != null) {
+                        p.rewardBlackBall.reward((byte) star);
+                    }
                 } else {
                     Player pFromDb = beardev.loadById(m.id);
-                    if (pFromDb != null) {
+                    if (pFromDb != null && pFromDb.rewardBlackBall != null) {
                         pFromDb.rewardBlackBall.reward((byte) star);
                         PlayerDAO.updatePlayer(pFromDb);
                     }
                 }
-            });
-
-            if (player.zone.map.mapId == 85 && player.zone.zoneId == 0 && !bonusRewarded) {
-                bonusRewarded = true;
-                Set<Long> rewardedIds = new HashSet<>();
-                for (Player pl : player.zone.getPlayers()) {
-                    if (pl != null && pl.isPl() && pl.clan != null && pl.inventory != null && player.clan.equals(pl.clan)
-                            && rewardedIds.add(pl.id)) {
-                        boolean gotGoldBar = false;
-                        synchronized (pl.inventory) {
-                            if (InventoryService.gI().getCountEmptyBag(pl) > 0) {
-                                Item thoiVang = ItemService.gI().createNewItem((short) 457, 1);
-                                gotGoldBar = InventoryService.gI().addItemBag(pl, thoiVang);
-                            }
-                            if (!gotGoldBar) {
-                                pl.inventory.ruby = (int) Math.min(Integer.MAX_VALUE, (long) pl.inventory.ruby + 50);
-                            }
-                        }
-                        if (gotGoldBar) {
-                            InventoryService.gI().sendItemBags(pl);
-                            Service.gI().sendThongBao(pl, "Thưởng bang chiến thắng Map 85 Khu 0: +1 Thỏi vàng!");
-                        } else {
-                            Service.gI().sendMoney(pl);
-                            Service.gI().sendThongBao(pl, "Hành trang đầy! Thưởng bang chiến thắng Map 85 Khu 0: +50 Hồng ngọc!");
-                        }
-                    }
-                }
-                Service.gI().sendThongBaoAllPlayer("Bang [" + player.clan.name
-                        + "] đã chiến thắng Ngọc rồng " + star + " sao đen tại Map 85 Khu 0!");
             }
         }
 
-        kickAllPlayersOutOfMap(player.zone);
+        if (grantMap85Bonus && winClan != null) {
+            Set<Long> rewardedIds = new HashSet<>();
+            List<Player> zonePlayers = new ArrayList<>(winZone.getPlayers());
+            for (Player pl : zonePlayers) {
+                if (pl != null && pl.isPl() && pl.clan != null && pl.inventory != null && winClan.equals(pl.clan)
+                        && rewardedIds.add(pl.id)) {
+                    boolean gotGoldBar = false;
+                    synchronized (pl.inventory) {
+                        if (InventoryService.gI().getCountEmptyBag(pl) > 0) {
+                            Item thoiVang = ItemService.gI().createNewItem((short) 457, 1);
+                            gotGoldBar = InventoryService.gI().addItemBag(pl, thoiVang);
+                        }
+                        if (!gotGoldBar) {
+                            pl.inventory.ruby = (int) Math.min(Integer.MAX_VALUE, (long) pl.inventory.ruby + 50);
+                        }
+                    }
+                    if (gotGoldBar) {
+                        InventoryService.gI().sendItemBags(pl);
+                        Service.gI().sendThongBao(pl, "Thưởng bang chiến thắng Map 85 Khu 0: +1 Thỏi vàng!");
+                    } else {
+                        Service.gI().sendMoney(pl);
+                        Service.gI().sendThongBao(pl, "Hành trang đầy! Thưởng bang chiến thắng Map 85 Khu 0: +50 Hồng ngọc!");
+                    }
+                }
+            }
+            Service.gI().sendThongBaoAllPlayer("Bang [" + winClan.name
+                    + "] đã chiến thắng Ngọc rồng " + star + " sao đen tại Map 85 Khu 0!");
+        }
+
+        kickAllPlayersOutOfMap(winZone);
     }
 
     private void kickOutOfMap(Player player) {
+        if (player == null) {
+            return;
+        }
         if (player.cFlag == 8) {
             Service.gI().changeFlag(player, Util.nextInt(1, 7));
         }
@@ -180,7 +227,10 @@ public class BlackBallWar implements Runnable {
     }
 
     private void kickAllPlayersOutOfMap(Zone zone) {
-        List<Player> players = zone.getPlayers();
+        if (zone == null) {
+            return;
+        }
+        List<Player> players = new ArrayList<>(zone.getPlayers());
         for (int i = players.size() - 1; i >= 0; i--) {
             Player pl = players.get(i);
             kickOutOfMap(pl);

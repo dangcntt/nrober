@@ -17,6 +17,7 @@ import map.service.ChangeMapService;
 import utils.Util;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import lombok.Data;
 import server.Maintenance;
 import map.service.ItemMapService;
@@ -39,7 +40,7 @@ public class SnakeWay implements Runnable {
     private long lastTimeUpdateMessage;
     private boolean kickoutcdrd;
     private long timeKickOutCDRD;
-    public List<Boss> bosses = new ArrayList<>();
+    public List<Boss> bosses = new CopyOnWriteArrayList<>();
     public boolean endCDRD;
     public boolean allMobsDead;
 
@@ -70,10 +71,14 @@ public class SnakeWay implements Runnable {
             if (Util.canDoWithTime(lastTimeOpen, TIME_CON_DUONG_RAN_DOC) || (kickoutcdrd && Util.canDoWithTime(timeKickOutCDRD, 60000))) {
                 finish();
                 dispose();
+                return;
             }
 
             boolean allCharactersDead = true;
             for (Zone zone : zones) {
+                if (zone == null) {
+                    continue;
+                }
                 for (Mob mob : zone.mobs) {
                     if (!mob.isDie()) {
                         allCharactersDead = false;
@@ -92,9 +97,14 @@ public class SnakeWay implements Runnable {
             if (kickoutcdrd && Util.canDoWithTime(lastTimeUpdateMessage, 10000)) {
                 lastTimeUpdateMessage = System.currentTimeMillis();
                 for (Zone zone : zones) {
-                    List<Player> players = zone.getPlayers();
+                    if (zone == null) {
+                        continue;
+                    }
+                    List<Player> players = new ArrayList<>(zone.getPlayers());
                     for (Player pl : players) {
-                        Service.gI().sendThongBao(pl, "Trận chiến với người Xayda sẽ kết thúc sau " + TimeUtil.getTimeLeft(timeKickOutCDRD, 60) + " nữa");
+                        if (pl != null) {
+                            Service.gI().sendThongBao(pl, "Trận chiến với người Xayda sẽ kết thúc sau " + TimeUtil.getTimeLeft(timeKickOutCDRD, 60) + " nữa");
+                        }
                     }
 
                 }
@@ -103,8 +113,8 @@ public class SnakeWay implements Runnable {
         }
     }
 
-    public void openConDuongRanDoc(Player plOpen, Clan clan, byte level) {
-        if (clan == null) {
+    public synchronized void openConDuongRanDoc(Player plOpen, Clan clan, byte level) {
+        if (clan == null || this.isOpened) {
             return;
         }
         try {
@@ -114,10 +124,14 @@ public class SnakeWay implements Runnable {
             this.clan.lastTimeOpenConDuongRanDoc = this.lastTimeOpen;
             this.clan.playerOpenConDuongRanDoc = plOpen;
             this.clan.ConDuongRanDoc = this;
+            this.kickoutcdrd = false;
+            this.endCDRD = false;
+            this.allMobsDead = false;
             this.isOpened = true;
             this.init();
             sendTextConDuongRanDoc();
         } catch (Exception e) {
+            e.printStackTrace();
             clan.lastTimeOpenConDuongRanDoc = 0;
             this.dispose();
         }
@@ -145,6 +159,9 @@ public class SnakeWay implements Runnable {
     private void init() {
         //Hồi sinh quái
         for (Zone zone : this.zones) {
+            if (zone == null || zone.map == null) {
+                continue;
+            }
             List<Mob> mobs = zone.mobs;
             for (int i = 0; i < mobs.size(); i++) {
                 Mob mob = mobs.get(i);
@@ -208,12 +225,11 @@ public class SnakeWay implements Runnable {
             if (zone == null) {
                 continue;
             }
-            for (int i = zone.getPlayers().size() - 1; i >= 0; i--) {
-                if (i < zone.getPlayers().size()) {
-                    Player pl = zone.getPlayers().get(i);
-                    sendThanhTichCDRD(pl);
-                    kickOutOfCDRD(pl);
-                }
+            List<Player> playersSnapshot = new ArrayList<>(zone.getPlayers());
+            for (int i = playersSnapshot.size() - 1; i >= 0; i--) {
+                Player pl = playersSnapshot.get(i);
+                sendThanhTichCDRD(pl);
+                kickOutOfCDRD(pl);
             }
 
         }
@@ -242,8 +258,10 @@ public class SnakeWay implements Runnable {
         if (c == null) {
             return;
         }
-        for (Player pl : c.membersInGame) {
-            ItemTimeService.gI().sendTextConDuongRanDoc(pl);
+        for (Player pl : new ArrayList<>(c.membersInGame)) {
+            if (pl != null) {
+                ItemTimeService.gI().sendTextConDuongRanDoc(pl);
+            }
         }
     }
 
@@ -252,8 +270,10 @@ public class SnakeWay implements Runnable {
         if (c == null) {
             return;
         }
-        for (Player pl : c.membersInGame) {
-            ItemTimeService.gI().removeTextConDuongRanDoc(pl);
+        for (Player pl : new ArrayList<>(c.membersInGame)) {
+            if (pl != null) {
+                ItemTimeService.gI().removeTextConDuongRanDoc(pl);
+            }
         }
     }
 
@@ -261,9 +281,14 @@ public class SnakeWay implements Runnable {
         return bosses.stream().filter(boss -> boss != null && boss.bossStatus != BossStatus.REST).count();
     }
 
-    public void dispose() {
+    public synchronized void dispose() {
+        if (!this.isOpened && this.clan == null && this.bosses.isEmpty()) {
+            return;
+        }
         // remove bosses
-        for (Boss boss : bosses) {
+        List<Boss> bossSnapshot = new ArrayList<>(this.bosses);
+        this.bosses.clear();
+        for (Boss boss : bossSnapshot) {
             if (boss != null && !boss.isDie()) {
                 boss.leaveMap();
             }
@@ -279,7 +304,6 @@ public class SnakeWay implements Runnable {
             }
         }
         this.removeTextConDuongRanDoc();
-        this.bosses.clear();
         this.allMobsDead = false;
         this.endCDRD = false;
         this.isOpened = false;

@@ -3,6 +3,8 @@ package matches.dai_hoi_vo_thuat;
 import consts.ConstNpc;
 import consts.ConstTournament;
 import java.util.ArrayList;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import matches.giai_dau.WorldMartialArtsTournamentManager;
 import npc.Npc;
@@ -14,6 +16,24 @@ import map.service.ChangeMapService;
 import utils.TimeUtil;
 
 public class WorldMartialArtsTournamentService extends ConstTournament {
+
+    private static final class RegFee {
+        final int tour;
+        final int gold;
+        final int gem;
+
+        RegFee(int tour, int gold, int gem) {
+            this.tour = tour;
+            this.gold = gold;
+            this.gem = gem;
+        }
+    }
+
+    private static final Map<Long, RegFee> REG_FEES = new ConcurrentHashMap<>();
+
+    public static void clearRegFees() {
+        REG_FEES.clear();
+    }
 
     public static int getTournament() {
         int hours = TimeUtil.getCurrHour();
@@ -134,12 +154,20 @@ public class WorldMartialArtsTournamentService extends ConstTournament {
     }
 
     public static void dangky_huy(Npc npc, Player player) {
+        if (npc == null || player == null || player.inventory == null || player.nPoint == null) {
+            return;
+        }
         if (WorldMartialArtsTournamentManager.gI().listChamp.contains(player.name)) {
             NpcService.gI().createTutorial(player, npc.tempId, npc.avartar, TEXT_DA_VO_DICH);
             return;
         }
-        int tour = getTournament();
         synchronized (WorldMartialArtsTournamentManager.gI().listReg) {
+            if (!WorldMartialArtsTournamentManager.gI().canReg) {
+                NpcService.gI().createTutorial(player, npc.tempId, npc.avartar,
+                        "Đã hết hạn đăng ký thi đấu, xin vui lòng chờ đến giải sau vào lúc " + getNextTournamentTime() + "h");
+                return;
+            }
+            int tour = getTournament();
             if (!WorldMartialArtsTournamentManager.gI().listReg.contains(player.id)) {
                 if (tour < 0 || tour >= tournamentNames.length) {
                     NpcService.gI().createTutorial(player, npc.tempId, npc.avartar, "Hiện chưa tới giờ đăng ký giải đấu");
@@ -188,16 +216,18 @@ public class WorldMartialArtsTournamentService extends ConstTournament {
                     player.inventory.gold -= gold;
                     player.inventory.subGem(gem);
                     WorldMartialArtsTournamentManager.gI().listReg.add(player.id);
+                    REG_FEES.put(player.id, new RegFee(tour, gold, gem));
                 }
                 Service.gI().sendMoney(player);
                 NpcService.gI().createTutorial(player, npc.tempId, npc.avartar, ConstTournament.TEXT_DANG_KY_THANH_CONG.replaceAll("%1", TimeUtil.getCurrHour() + "").replaceAll("%2", TimeUtil.getCurrHour() + "h" + TimeUtil.getCurrMin()));
             } else {
-                // Hủy đăng ký và hoàn lại lệ phí
+                // Hủy đăng ký và hoàn lại đúng lệ phí đã đóng
                 WorldMartialArtsTournamentManager.gI().listReg.remove(player.id);
-                if (tour >= 0 && tour < tournamentNames.length) {
+                RegFee paid = REG_FEES.remove(player.id);
+                if (paid != null) {
                     synchronized (player.inventory) {
-                        player.inventory.gold = Math.min(Inventory.LIMIT_GOLD, player.inventory.gold + tournamentGolds[tour]);
-                        player.inventory.gem = (int) Math.min((long) Integer.MAX_VALUE, (long) player.inventory.gem + tournamentGems[tour]);
+                        player.inventory.gold = Math.min(Inventory.LIMIT_GOLD, player.inventory.gold + paid.gold);
+                        player.inventory.gem = (int) Math.min((long) Integer.MAX_VALUE, (long) player.inventory.gem + paid.gem);
                     }
                     Service.gI().sendMoney(player);
                 }

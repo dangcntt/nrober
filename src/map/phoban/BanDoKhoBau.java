@@ -34,7 +34,7 @@ public class BanDoKhoBau implements Runnable {
     private long lastTimeOpen;
     private boolean kickoutbdkb;
     private long timeKickOutBDKB;
-    private Boss boss;
+    private volatile Boss boss;
     private long lastTimeSendNotify;
     private boolean allCharactersDead;
 
@@ -65,6 +65,7 @@ public class BanDoKhoBau implements Runnable {
             if (Util.canDoWithTime(lastTimeOpen, TIME_BAN_DO_KHO_BAU) || (kickoutbdkb && Util.canDoWithTime(timeKickOutBDKB, 60000))) {
                 finish();
                 dispose();
+                return;
             }
 
             allCharactersDead = true;
@@ -107,12 +108,17 @@ public class BanDoKhoBau implements Runnable {
             }
 
             if (kickoutbdkb && Util.canDoWithTime(lastTimeSendNotify, 10000)) {
+                lastTimeSendNotify = System.currentTimeMillis();
                 for (Zone zone : zones) {
-                    List<Player> players = zone.getPlayers();
-                    for (Player pl : players) {
-                        Service.gI().sendThongBao(pl, "Cái hang này sắp sập rồi, chúng ta phải rời khỏi đây ngay " + TimeUtil.getTimeLeft(timeKickOutBDKB, 60) + " nữa");
+                    if (zone == null) {
+                        continue;
                     }
-                    lastTimeSendNotify = System.currentTimeMillis();
+                    List<Player> players = new ArrayList<>(zone.getPlayers());
+                    for (Player pl : players) {
+                        if (pl != null) {
+                            Service.gI().sendThongBao(pl, "Cái hang này sắp sập rồi, chúng ta phải rời khỏi đây ngay " + TimeUtil.getTimeLeft(timeKickOutBDKB, 60) + " nữa");
+                        }
+                    }
                 }
             }
 
@@ -123,23 +129,32 @@ public class BanDoKhoBau implements Runnable {
         if (clan == null) {
             return;
         }
-        try {
-            this.level = level;
-            this.lastTimeOpen = System.currentTimeMillis();
-            this.clan = clan;
-            this.clan.lastTimeOpenBanDoKhoBau = this.lastTimeOpen;
-            this.clan.playerOpenBanDoKhoBau = plOpen;
-            this.clan.BanDoKhoBau = this;
-            this.kickoutbdkb = false;
-            this.isOpened = true;
-            this.allCharactersDead = false;
-            this.init();
+        boolean opened = false;
+        synchronized (this) {
+            if (this.isOpened) {
+                return;
+            }
+            try {
+                this.level = level;
+                this.lastTimeOpen = System.currentTimeMillis();
+                this.clan = clan;
+                this.clan.lastTimeOpenBanDoKhoBau = this.lastTimeOpen;
+                this.clan.playerOpenBanDoKhoBau = plOpen;
+                this.clan.BanDoKhoBau = this;
+                this.kickoutbdkb = false;
+                this.isOpened = true;
+                this.allCharactersDead = false;
+                this.init();
+                sendTextBanDoKhoBau();
+                opened = true;
+            } catch (Exception e) {
+                e.printStackTrace();
+                clan.lastTimeOpenBanDoKhoBau = 0;
+                this.dispose();
+            }
+        }
+        if (opened) {
             ChangeMapService.gI().goToDBKB(plOpen);
-            sendTextBanDoKhoBau();
-        } catch (Exception e) {
-            e.printStackTrace();
-            clan.lastTimeOpenBanDoKhoBau = 0;
-            this.dispose();
         }
     }
 
@@ -172,6 +187,9 @@ public class BanDoKhoBau implements Runnable {
     private void init() {
         //Hồi sinh quái
         for (Zone zone : this.zones) {
+            if (zone == null || zone.map == null) {
+                continue;
+            }
             for (TrapMap trap : zone.trapMaps) {
                 trap.dame = this.level * 100000;
             }
@@ -262,8 +280,10 @@ public class BanDoKhoBau implements Runnable {
         if (c == null) {
             return;
         }
-        for (Player pl : c.membersInGame) {
-            ItemTimeService.gI().sendTextBanDoKhoBau(pl);
+        for (Player pl : new ArrayList<>(c.membersInGame)) {
+            if (pl != null) {
+                ItemTimeService.gI().sendTextBanDoKhoBau(pl);
+            }
         }
     }
 
@@ -272,14 +292,21 @@ public class BanDoKhoBau implements Runnable {
         if (c == null) {
             return;
         }
-        for (Player pl : c.membersInGame) {
-            ItemTimeService.gI().removeTextBanDoKhoBau(pl);
+        for (Player pl : new ArrayList<>(c.membersInGame)) {
+            if (pl != null) {
+                ItemTimeService.gI().removeTextBanDoKhoBau(pl);
+            }
         }
     }
 
-    public void dispose() {
-        if (boss != null) {
-            this.boss.leaveMap();
+    public synchronized void dispose() {
+        if (!this.isOpened && this.clan == null && this.boss == null) {
+            return;
+        }
+        Boss b = this.boss;
+        this.boss = null;
+        if (b != null) {
+            b.leaveMap();
         }
         for (Zone zone : zones) {
             if (zone == null) {
@@ -293,7 +320,6 @@ public class BanDoKhoBau implements Runnable {
         }
         this.removeTextBanDoKhoBau();
         this.allCharactersDead = false;
-        this.boss = null;
         this.isOpened = false;
         Clan c = this.clan;
         if (c != null && c.BanDoKhoBau == this) {

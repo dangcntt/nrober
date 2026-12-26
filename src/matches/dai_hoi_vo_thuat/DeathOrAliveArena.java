@@ -52,12 +52,20 @@ public class DeathOrAliveArena {
     @Getter
     private Zone zone;
 
-    private final List<Player> binhChon = new CopyOnWriteArrayList<>();
+    private final CopyOnWriteArrayList<Player> binhChon = new CopyOnWriteArrayList<>();
 
-    public boolean endChallenge;
+    public volatile boolean endChallenge;
+
+    private void disposeDHVT(Player p) {
+        if (p != null && p.pvp instanceof DHVT dhvt) {
+            dhvt.dispose();
+        }
+    }
 
     public void update() {
-
+        if (endChallenge) {
+            return;
+        }
         if (player == null || player.zone == null) {
             this.endChallenge();
             return;
@@ -97,7 +105,10 @@ public class DeathOrAliveArena {
                     round++;
                     timeTotal += (180 - time);
                     traThuongHatMit(true);
-                    boss.leaveMap();
+                    Boss deadBoss = boss;
+                    boss = null;
+                    deadBoss.leaveMap();
+                    disposeDHVT(deadBoss);
                     toTheNextRound();
                 }
                 if (player.location.y > 336 && !(player.location.x > 322 && player.location.x < 614)) {
@@ -109,8 +120,12 @@ public class DeathOrAliveArena {
                 }
             } else {
                 if (boss != null) {
-                    boss.leaveMap();
+                    Boss oldBoss = boss;
+                    boss = null;
+                    oldBoss.leaveMap();
+                    disposeDHVT(oldBoss);
                 }
+                disposeDHVT(player);
                 DeathOrAliveArenaManager.gI().remove(this);
             }
 
@@ -132,6 +147,12 @@ public class DeathOrAliveArena {
     }
 
     public void toTheNextRound() {
+        this.boss = null;
+        if (player == null) {
+            endChallenge();
+            return;
+        }
+        disposeDHVT(player);
         try {
             PlayerService.gI().changeAndSendTypePK(player, ConstPlayer.NON_PK);
             Boss bss;
@@ -151,6 +172,7 @@ public class DeathOrAliveArena {
                     return;
                 }
                 default -> {
+                    endChallenge();
                     return;
                 }
             }
@@ -158,6 +180,7 @@ public class DeathOrAliveArena {
             setTimeWait(5);
             setBoss(bss);
         } catch (Exception e) {
+            endChallenge();
         }
     }
 
@@ -230,7 +253,7 @@ public class DeathOrAliveArena {
         }
     }
 
-    private void traThuongHatMit(boolean playerWin) {
+    private synchronized void traThuongHatMit(boolean playerWin) {
         try {
             long tongCuoc = ((long) cuocBaHatMit + (long) cuocPlayer) * 900_000L;
             if ((cuocBaHatMit > 0 && !playerWin) || (cuocPlayer > 0 && playerWin)) {
@@ -239,7 +262,7 @@ public class DeathOrAliveArena {
                     tongCuoc /= divisor;
                     for (Player pl : binhChon) {
                         try {
-                            if (pl == null || pl.inventory == null || pl.zoneBinhChon == null || !pl.zoneBinhChon.equals(zone)) {
+                            if (pl == null || pl.inventory == null || pl.zoneBinhChon == null || zone == null || !pl.zoneBinhChon.equals(zone)) {
                                 continue;
                             }
                             int cuoc = playerWin ? pl.binhChonPlayer : pl.binhChonHatMit;
@@ -282,31 +305,35 @@ public class DeathOrAliveArena {
         }
     }
 
-    public void endChallenge() {
+    public synchronized void endChallenge() {
         if (!endChallenge) {
             endChallenge = true;
             if (player != null) {
+                disposeDHVT(player);
                 Service.gI().sendPlayerVS(player, null, (byte) 0);
                 if (player.zone != null) {
                     PlayerService.gI().hoiSinh(player);
                 }
                 PlayerService.gI().changeAndSendTypePK(player, ConstPlayer.NON_PK);
-                if (player.zone != null && player.zone.map.mapId == 112) {
+                if (player.zone != null && player.zone.map != null && player.zone.map.mapId == 112) {
                     Service.gI().setPos(player, Util.nextInt(100, 200), 408);
                 }
                 player.isPKDHVT = false;
             }
             if (boss != null) {
-                boss.leaveMap();
+                Boss oldBoss = boss;
+                boss = null;
+                oldBoss.leaveMap();
+                disposeDHVT(oldBoss);
             }
             zone = null;
             DeathOrAliveArenaManager.gI().remove(this);
         }
     }
 
-    public void addBinhChon(Player pl) {
-        if (!binhChon.contains(pl)) {
-            binhChon.add(pl);
+    public synchronized void addBinhChon(Player pl) {
+        if (pl != null && !endChallenge) {
+            binhChon.addIfAbsent(pl);
         }
     }
 }

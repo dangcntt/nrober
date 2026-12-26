@@ -300,6 +300,9 @@ public class FriendAndEnemyService {
     }
 
     public void chatPrivate(Player player, Message msg) {
+        if (player == null || player.idMark == null || msg == null) {
+            return;
+        }
         if (Util.canDoWithTime(player.idMark.getLastTimeChatPrivate(), 5000)) {
             player.idMark.setLastTimeChatPrivate(System.currentTimeMillis());
             try {
@@ -367,16 +370,19 @@ public class FriendAndEnemyService {
     }
 
     public void goToPlayerWithYardrat(Player player, Message msg) {
+        if (player == null || msg == null) {
+            return;
+        }
         try {
             int playerId = msg.reader().readInt();
             Player pl = Client.gI().getPlayer(playerId);
             if (pl != null) {
-                if (pl.zone == null || pl.zone.map == null) {
+                if (pl.zone == null || pl.zone.map == null || pl.location == null) {
                     Service.gI().sendThongBao(player, "Không thể thực hiện");
                     return;
                 }
-                if (player.isAdmin() || player.nPoint.teleport) {
-                    if (!pl.itemTime.isUseAnDanh || player.isAdmin()) {
+                if (player.isAdmin() || (player.nPoint != null && player.nPoint.teleport)) {
+                    if (pl.itemTime == null || !pl.itemTime.isUseAnDanh || player.isAdmin()) {
                         int mapId = pl.zone.map.mapId;
                         if ((player.isAdmin() || !pl.zone.isFullPlayer())
                                 && !MapService.gI().isMapOffline(mapId)

@@ -23,10 +23,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
@@ -82,11 +84,18 @@ public final class AntiDdosGuard {
     private final AtomicLong totalAutoBans = new AtomicLong(0);
     private final AtomicLong lastCleanupMs = new AtomicLong(0);
 
-    private final ExecutorService fwExecutor = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "AntiDdos-Firewall");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ExecutorService fwExecutor = new ThreadPoolExecutor(
+            1,
+            1,
+            0L,
+            TimeUnit.MILLISECONDS,
+            new ArrayBlockingQueue<>(128),
+            r -> {
+                Thread t = new Thread(r, "AntiDdos-Firewall");
+                t.setDaemon(true);
+                return t;
+            },
+            new ThreadPoolExecutor.DiscardPolicy());
 
     private static final class RateWindow {
         long windowStartMs;
@@ -632,7 +641,7 @@ public final class AntiDdosGuard {
         return removed;
     }
 
-    public void updateConfig(JsonObject in) {
+    public synchronized void updateConfig(JsonObject in) {
         if (in == null) {
             return;
         }
@@ -847,7 +856,7 @@ public final class AntiDdosGuard {
             return;
         }
         String ruleName = "NRO_DDOS_" + safeIp.replace(':', '_');
-        fwExecutor.submit(() -> {
+        fwExecutor.execute(() -> {
             try {
                 // Always delete existing rule with same name first
                 new ProcessBuilder("netsh", "advfirewall", "firewall", "delete", "rule", "name=" + ruleName)

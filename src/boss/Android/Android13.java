@@ -20,7 +20,10 @@ public class Android13 extends Boss {
     }
     @Override
     public void reward(Player plKill) {
-        if (plKill != null && !plKill.isBot && plKill.event != null) {
+        if (plKill == null || this.zone == null || this.zone.map == null) {
+            return;
+        }
+        if (!plKill.isBot && plKill.event != null) {
             int diem = 5;
             plKill.event.addEventPoint(diem);
             Service.gI().sendThongBao(plKill, "+5 Point");
