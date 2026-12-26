@@ -149,6 +149,7 @@ public final class RunCoreSelfTests {
         runSuite("20. Wave 16 Trade, Minigames, NPC & Mob/CDRD", RunCoreSelfTests::testWave16TradeMinigamesNpcMobCdrd);
         runSuite("21. Wave 16 Polish (Consign, GiftCode, ThrowBody, TuSat & PHP)", RunCoreSelfTests::testWave16PolishAndPhpDeepCheck);
         runSuite("22. Wave 17 Dungeons, SuperRankDAO & Wave 16 Polish", RunCoreSelfTests::testWave17DungeonsSuperRankAndPolish);
+        runSuite("23. Wave 19 Final Boss, Arena, BadgesTask & Late-Join Aura Regressions", RunCoreSelfTests::testWave19BossArenaBadgesAndAura);
 
         System.out.println("======================================================");
         System.out.printf("RESULT: PASS=%d FAIL=%d%n", passed, failed);
@@ -4488,6 +4489,433 @@ public final class RunCoreSelfTests {
                 "vps_ddos_hardening.ps1 checks $LASTEXITCODE -ne 0");
         assertTrue(psSrc.contains("exit 1"),
                 "vps_ddos_hardening.ps1 exits 1 on netsh failure");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void testWave19BossArenaBadgesAndAura() throws Exception {
+        // --- 1. DeathOrAliveArena.traThuongHatMit clears ALL bettors in finally ---
+        Method mTraThuong = DeathOrAliveArena.class.getDeclaredMethod("traThuongHatMit", boolean.class);
+        mTraThuong.setAccessible(true);
+        Field fBinhChon = DeathOrAliveArena.class.getDeclaredField("binhChon");
+        fBinhChon.setAccessible(true);
+
+        Zone doaZoneA = newOfflineZone(112, 0, ConstMap.MAP_NORMAL);
+        Zone doaZoneB = newOfflineZone(112, 1, ConstMap.MAP_NORMAL);
+
+        // Case A: playerWin == true with winner, loser, mismatched-zone, null-inventory, and null entry
+        DeathOrAliveArena doaA = new DeathOrAliveArena();
+        doaA.setZone(doaZoneA);
+        List<Player> bcA = (List<Player>) fBinhChon.get(doaA);
+
+        Player winPl = newOfflinePlayer(23001L);
+        winPl.zoneBinhChon = doaZoneA;
+        winPl.binhChonPlayer = 2;
+        winPl.binhChonHatMit = 0;
+        winPl.inventory.gold = 1_000L;
+
+        Player losePl = newOfflinePlayer(23002L);
+        losePl.zoneBinhChon = doaZoneA;
+        losePl.binhChonPlayer = 0;
+        losePl.binhChonHatMit = 3;
+        losePl.inventory.gold = 500L;
+
+        Player mismatchPl = newOfflinePlayer(23003L);
+        mismatchPl.zoneBinhChon = doaZoneB;
+        mismatchPl.binhChonPlayer = 5;
+        mismatchPl.binhChonHatMit = 5;
+        mismatchPl.inventory.gold = 700L;
+
+        Player nullInvPl = newOfflinePlayer(23004L);
+        nullInvPl.inventory = null;
+        nullInvPl.zoneBinhChon = doaZoneA;
+        nullInvPl.binhChonPlayer = 4;
+        nullInvPl.binhChonHatMit = 1;
+
+        bcA.add(winPl);
+        bcA.add(losePl);
+        bcA.add(mismatchPl);
+        bcA.add(nullInvPl);
+        bcA.add(null);
+        doaA.setCuocPlayer(2);
+        doaA.setCuocBaHatMit(3);
+
+        mTraThuong.invoke(doaA, true);
+
+        assertEq(4_501_000L, winPl.inventory.gold, "DeathOrAliveArena pays winning player exact gold");
+        assertEq(0, winPl.binhChonPlayer, "DeathOrAliveArena clears winner binhChonPlayer");
+        assertEq(0, winPl.binhChonHatMit, "DeathOrAliveArena clears winner binhChonHatMit");
+        assertEq(null, winPl.zoneBinhChon, "DeathOrAliveArena clears winner zoneBinhChon");
+
+        assertEq(500L, losePl.inventory.gold, "DeathOrAliveArena does not pay losing bettor");
+        assertEq(0, losePl.binhChonPlayer, "DeathOrAliveArena clears loser binhChonPlayer");
+        assertEq(0, losePl.binhChonHatMit, "DeathOrAliveArena clears loser binhChonHatMit");
+        assertEq(null, losePl.zoneBinhChon, "DeathOrAliveArena clears loser zoneBinhChon");
+
+        assertEq(700L, mismatchPl.inventory.gold, "DeathOrAliveArena does not pay mismatched-zone bettor");
+        assertEq(0, mismatchPl.binhChonPlayer, "DeathOrAliveArena clears mismatched-zone binhChonPlayer");
+        assertEq(0, mismatchPl.binhChonHatMit, "DeathOrAliveArena clears mismatched-zone binhChonHatMit");
+        assertEq(null, mismatchPl.zoneBinhChon, "DeathOrAliveArena clears mismatched-zone zoneBinhChon");
+
+        assertEq(0, nullInvPl.binhChonPlayer, "DeathOrAliveArena clears null-inventory binhChonPlayer");
+        assertEq(0, nullInvPl.binhChonHatMit, "DeathOrAliveArena clears null-inventory binhChonHatMit");
+        assertEq(null, nullInvPl.zoneBinhChon, "DeathOrAliveArena clears null-inventory zoneBinhChon");
+
+        assertEq(0, doaA.getCuocBaHatMit(), "DeathOrAliveArena resets cuocBaHatMit");
+        assertEq(0, doaA.getCuocPlayer(), "DeathOrAliveArena resets cuocPlayer");
+        assertTrue(bcA.isEmpty(), "DeathOrAliveArena clears binhChon list");
+
+        // Case B: Winning pool == 0 (Ba Hat Mit wins, but nobody bet Ba Hat Mit) still clears losing bet
+        DeathOrAliveArena doaB = new DeathOrAliveArena();
+        doaB.setZone(doaZoneA);
+        List<Player> bcB = (List<Player>) fBinhChon.get(doaB);
+
+        Player orphanLoser = newOfflinePlayer(23005L);
+        orphanLoser.zoneBinhChon = doaZoneA;
+        orphanLoser.binhChonPlayer = 7;
+        orphanLoser.binhChonHatMit = 0;
+        orphanLoser.inventory.gold = 200L;
+        bcB.add(orphanLoser);
+        doaB.setCuocPlayer(7);
+        doaB.setCuocBaHatMit(0);
+
+        mTraThuong.invoke(doaB, false);
+
+        assertEq(200L, orphanLoser.inventory.gold, "DeathOrAliveArena empty winning pool pays 0");
+        assertEq(0, orphanLoser.binhChonPlayer, "DeathOrAliveArena empty winning pool clears binhChonPlayer");
+        assertEq(0, orphanLoser.binhChonHatMit, "DeathOrAliveArena empty winning pool clears binhChonHatMit");
+        assertEq(null, orphanLoser.zoneBinhChon, "DeathOrAliveArena empty winning pool clears zoneBinhChon");
+        assertTrue(bcB.isEmpty(), "DeathOrAliveArena empty winning pool clears binhChon");
+
+        // Case C: playerWin == false pays Ba Hat Mit bettor and clears both sides
+        DeathOrAliveArena doaC = new DeathOrAliveArena();
+        doaC.setZone(doaZoneA);
+        List<Player> bcC = (List<Player>) fBinhChon.get(doaC);
+
+        Player hatMitWin = newOfflinePlayer(23006L);
+        hatMitWin.zoneBinhChon = doaZoneA;
+        hatMitWin.binhChonPlayer = 0;
+        hatMitWin.binhChonHatMit = 4;
+        hatMitWin.inventory.gold = 100L;
+
+        Player plSideLose = newOfflinePlayer(23007L);
+        plSideLose.zoneBinhChon = doaZoneA;
+        plSideLose.binhChonPlayer = 6;
+        plSideLose.binhChonHatMit = 0;
+        plSideLose.inventory.gold = 300L;
+
+        bcC.add(hatMitWin);
+        bcC.add(plSideLose);
+        doaC.setCuocBaHatMit(4);
+        doaC.setCuocPlayer(6);
+
+        mTraThuong.invoke(doaC, false);
+
+        assertEq(9_000_100L, hatMitWin.inventory.gold, "DeathOrAliveArena pays Ba Hat Mit winner exact gold");
+        assertEq(0, hatMitWin.binhChonPlayer, "DeathOrAliveArena clears Ba Hat Mit winner binhChonPlayer");
+        assertEq(0, hatMitWin.binhChonHatMit, "DeathOrAliveArena clears Ba Hat Mit winner binhChonHatMit");
+        assertEq(null, hatMitWin.zoneBinhChon, "DeathOrAliveArena clears Ba Hat Mit winner zoneBinhChon");
+        assertEq(300L, plSideLose.inventory.gold, "DeathOrAliveArena does not pay player-side loser");
+        assertEq(0, plSideLose.binhChonPlayer, "DeathOrAliveArena clears player-side loser binhChonPlayer");
+        assertEq(0, plSideLose.binhChonHatMit, "DeathOrAliveArena clears player-side loser binhChonHatMit");
+        assertEq(null, plSideLose.zoneBinhChon, "DeathOrAliveArena clears player-side loser zoneBinhChon");
+        assertTrue(bcC.isEmpty(), "DeathOrAliveArena clears binhChon after Ba Hat Mit win");
+
+        // Source invariant: finally resets under synchronized(pl.inventory) BEFORE binhChon.clear()
+        String doaSrc = Files.readString(Path.of("src/matches/dai_hoi_vo_thuat/DeathOrAliveArena.java"), StandardCharsets.UTF_8);
+        int doaTraIdx = doaSrc.indexOf("private void traThuongHatMit(");
+        int doaFinallyIdx = doaSrc.indexOf("} finally {", doaTraIdx);
+        int doaEndIdx = doaSrc.indexOf("public void endChallenge()", doaFinallyIdx);
+        assertTrue(doaTraIdx >= 0 && doaFinallyIdx > doaTraIdx && doaEndIdx > doaFinallyIdx,
+                "DeathOrAliveArena.traThuongHatMit has finally block");
+        String doaFinally = doaSrc.substring(doaFinallyIdx, doaEndIdx);
+        int idxSync = doaFinally.indexOf("synchronized (pl.inventory)");
+        int idxResetP = doaFinally.indexOf("pl.binhChonPlayer = 0;");
+        int idxResetH = doaFinally.indexOf("pl.binhChonHatMit = 0;");
+        int idxResetZ = doaFinally.indexOf("pl.zoneBinhChon = null;");
+        int idxClear = doaFinally.indexOf("binhChon.clear();");
+        assertTrue(idxSync >= 0 && idxResetP > idxSync && idxResetH > idxSync && idxResetZ > idxSync,
+                "DeathOrAliveArena finally resets all 3 bet fields inside synchronized (pl.inventory)");
+        assertTrue(idxClear > idxResetP && idxClear > idxResetH && idxClear > idxResetZ,
+                "DeathOrAliveArena finally resets all bet fields BEFORE binhChon.clear()");
+
+        // --- 2. BadgesTask isDone() & getPercentProcess() edge cases ---
+        BadgesTask btDefault = new BadgesTask();
+        assertEq(-1, btDefault.count, "new BadgesTask() default count == -1");
+        assertEq(-1, btDefault.countMax, "new BadgesTask() default countMax == -1");
+        assertFalse(btDefault.isDone(), "new BadgesTask() (-1, -1) isDone() == false");
+        assertEq(0, btDefault.getPercentProcess(), "new BadgesTask() (-1, -1) getPercentProcess() == 0");
+
+        BadgesTask btZeroZero = new BadgesTask();
+        btZeroZero.count = 0;
+        btZeroZero.countMax = 0;
+        assertFalse(btZeroZero.isDone(), "BadgesTask(0, 0) isDone() == false");
+        assertEq(0, btZeroZero.getPercentProcess(), "BadgesTask(0, 0) getPercentProcess() == 0 (no /0)");
+
+        BadgesTask btNegZero = new BadgesTask();
+        btNegZero.count = -5;
+        btNegZero.countMax = 0;
+        assertFalse(btNegZero.isDone(), "BadgesTask(-5, 0) isDone() == false");
+        assertEq(0, btNegZero.getPercentProcess(), "BadgesTask(-5, 0) getPercentProcess() == 0 (no ArithmeticException)");
+
+        BadgesTask btPosZero = new BadgesTask();
+        btPosZero.count = 5;
+        btPosZero.countMax = 0;
+        assertFalse(btPosZero.isDone(), "BadgesTask(5, 0) isDone() == false");
+        assertEq(0, btPosZero.getPercentProcess(), "BadgesTask(5, 0) getPercentProcess() == 0");
+
+        BadgesTask btNegMax = new BadgesTask();
+        btNegMax.count = 5;
+        btNegMax.countMax = -10;
+        assertFalse(btNegMax.isDone(), "BadgesTask(5, -10) isDone() == false");
+        assertEq(0, btNegMax.getPercentProcess(), "BadgesTask(5, -10) getPercentProcess() == 0");
+
+        BadgesTask btHalf = new BadgesTask();
+        btHalf.count = 5;
+        btHalf.countMax = 10;
+        assertFalse(btHalf.isDone(), "BadgesTask(5, 10) isDone() == false");
+        assertEq(50, btHalf.getPercentProcess(), "BadgesTask(5, 10) getPercentProcess() == 50");
+
+        BadgesTask btExact = new BadgesTask();
+        btExact.count = 10;
+        btExact.countMax = 10;
+        assertTrue(btExact.isDone(), "BadgesTask(10, 10) isDone() == true");
+        assertEq(100, btExact.getPercentProcess(), "BadgesTask(10, 10) getPercentProcess() == 100");
+
+        BadgesTask btOver = new BadgesTask();
+        btOver.count = 15;
+        btOver.countMax = 10;
+        assertTrue(btOver.isDone(), "BadgesTask(15, 10) isDone() == true");
+        assertEq(100, btOver.getPercentProcess(), "BadgesTask(15, 10) getPercentProcess() == 100");
+
+        BadgesTask btLarge = new BadgesTask();
+        btLarge.count = 1_000_000_000;
+        btLarge.countMax = 2_000_000_000;
+        assertFalse(btLarge.isDone(), "BadgesTask(1B, 2B) isDone() == false");
+        assertEq(50, btLarge.getPercentProcess(), "BadgesTask(1B, 2B) getPercentProcess() == 50 (no int overflow)");
+
+        // --- 3. BadgesTaskService.updateCountBagesTask null safety & clamp ---
+        BadgesTaskService.updateCountBagesTask(null, 1, 5);
+        passed++;
+        Player btNullPl = newOfflinePlayer(23010L);
+        btNullPl.dataTaskBadges = null;
+        BadgesTaskService.updateCountBagesTask(btNullPl, 1, 5);
+        passed++;
+
+        Player btOkPl = newOfflinePlayer(23011L);
+        btOkPl.dataTaskBadges = new ArrayList<>();
+        BadgesTask btMatch = new BadgesTask();
+        btMatch.id = 42;
+        btMatch.count = 8;
+        btMatch.countMax = 10;
+        BadgesTask btOther = new BadgesTask();
+        btOther.id = 99;
+        btOther.count = 3;
+        btOther.countMax = 10;
+        btOkPl.dataTaskBadges.add(btMatch);
+        btOkPl.dataTaskBadges.add(btOther);
+        BadgesTaskService.updateCountBagesTask(btOkPl, 42, 5);
+        assertEq(10, btMatch.count, "BadgesTaskService.updateCountBagesTask increments and clamps at countMax");
+        assertEq(3, btOther.count, "BadgesTaskService.updateCountBagesTask leaves non-matching task untouched");
+
+        // --- 4. BossManager.findBossClone null safety & showListBoss snapshot ---
+        BossManager bmAlloc = (BossManager) getUnsafe().allocateInstance(BossManager.class);
+        assertEq(null, bmAlloc.findBossClone(null), "BossManager.findBossClone(null) returns null");
+        Player bmNoZonePl = newOfflinePlayer(23020L);
+        bmNoZonePl.zone = null;
+        assertEq(null, bmAlloc.findBossClone(bmNoZonePl), "BossManager.findBossClone(zone==null) returns null");
+
+        String bmSrc = Files.readString(Path.of("src/boss/Boss_Manager/BossManager.java"), StandardCharsets.UTF_8);
+        int showListStart = bmSrc.indexOf("public void showListBoss(Player player)");
+        int showListEnd = bmSrc.indexOf("public Boss getBossById(int bossId)", showListStart);
+        assertTrue(showListStart >= 0 && showListEnd > showListStart, "BossManager defines showListBoss");
+        String showListBody = bmSrc.substring(showListStart, showListEnd);
+        assertTrue(showListBody.contains("List<Boss> bossesSnapshot = new ArrayList<>(this.bosses);"),
+                "BossManager.showListBoss snapshots new ArrayList<>(this.bosses)");
+        assertTrue(showListBody.contains("bossesSnapshot.size()") && showListBody.contains("bossesSnapshot.get(i)"),
+                "BossManager.showListBoss reads exclusively from bossesSnapshot");
+        assertFalse(showListBody.contains("this.bosses.get("),
+                "BossManager.showListBoss never calls this.bosses.get(...) directly");
+        int findCloneStart = bmSrc.indexOf("public Player findBossClone(Player player)");
+        int findCloneEnd = bmSrc.indexOf("public Boss getBossById(int bossId, int mapId, int zoneId)", findCloneStart);
+        assertTrue(findCloneStart >= 0 && findCloneEnd > findCloneStart, "BossManager defines findBossClone");
+        assertTrue(bmSrc.substring(findCloneStart, findCloneEnd).contains("if (player == null || player.zone == null)"),
+                "BossManager.findBossClone guards player == null || player.zone == null");
+
+        // --- 5. WorldMartialArtsTournament & WorldMartialArtsTournamentManager invariants ---
+        matches.giai_dau.WorldMartialArtsTournamentManager wmatMgr = matches.giai_dau.WorldMartialArtsTournamentManager.gI();
+        List<WorldMartialArtsTournament> savedWmats = new ArrayList<>(wmatMgr.listTournaments);
+        try {
+            wmatMgr.listTournaments.clear();
+
+            // Fresh (un-disposed) WMAT instance defaults to isFinished() == false
+            WorldMartialArtsTournament freshWmat = (WorldMartialArtsTournament) getUnsafe().allocateInstance(WorldMartialArtsTournament.class);
+            setField(freshWmat, "finished", new AtomicBoolean(false));
+            setField(freshWmat, "started", new AtomicBoolean(false));
+            freshWmat.competing = true;
+            assertFalse(freshWmat.isFinished(), "Fresh WorldMartialArtsTournament.isFinished() is false");
+
+            // addWMAT accepts non-finished match and ignores null
+            wmatMgr.addWMAT(null);
+            assertEq(0, wmatMgr.listTournaments.size(), "WMATManager.addWMAT(null) is safe no-op");
+            wmatMgr.addWMAT(freshWmat);
+            assertEq(1, wmatMgr.listTournaments.size(), "WMATManager.addWMAT accepts non-finished match");
+
+            // dispose() marks finished == true, competing == false, and removes from listTournaments
+            freshWmat.dispose();
+            assertTrue(freshWmat.isFinished(), "WorldMartialArtsTournament.isFinished() is true after dispose()");
+            assertFalse(freshWmat.competing, "WorldMartialArtsTournament.competing is false after dispose()");
+            assertEq(0, wmatMgr.listTournaments.size(), "dispose() removes match from listTournaments");
+
+            // addWMAT rejects already-finished match
+            wmatMgr.addWMAT(freshWmat);
+            assertEq(0, wmatMgr.listTournaments.size(), "WMATManager.addWMAT rejects finished match");
+
+            // Constructor with null player/zone safely calls dispose() without throwing
+            WorldMartialArtsTournament nullArgWmat = new WorldMartialArtsTournament(null, null, null);
+            assertTrue(nullArgWmat.isFinished(), "new WMAT(null, null, null) is finished after safe init abort");
+            wmatMgr.addWMAT(nullArgWmat);
+            assertEq(0, wmatMgr.listTournaments.size(), "WMATManager.addWMAT rejects constructor-aborted match");
+        } finally {
+            wmatMgr.listTournaments.clear();
+            wmatMgr.listTournaments.addAll(savedWmats);
+        }
+
+        String wmatSrc = Files.readString(Path.of("src/matches/dai_hoi_vo_thuat/WorldMartialArtsTournament.java"), StandardCharsets.UTF_8);
+        String wmatMgrSrc = Files.readString(Path.of("src/matches/giai_dau/WorldMartialArtsTournamentManager.java"), StandardCharsets.UTF_8);
+        int idxAddWmat = wmatMgrSrc.indexOf("addWMAT(wmat);");
+        int idxStartMatch = wmatMgrSrc.indexOf("wmat.startMatch();");
+        assertTrue(idxAddWmat >= 0 && idxStartMatch > idxAddWmat,
+                "WMATManager calls wmat.startMatch() AFTER addWMAT(wmat)");
+        assertTrue(wmatMgrSrc.contains("if (wmat != null && !wmat.isFinished())"),
+                "WMATManager.addWMAT guards wmat != null && !wmat.isFinished()");
+        int wmatInitStart = wmatSrc.indexOf("private void init()");
+        int wmatInitEnd = wmatSrc.indexOf("public boolean isFinished()", wmatInitStart);
+        assertTrue(wmatInitStart >= 0 && wmatInitEnd > wmatInitStart, "WMAT defines init()");
+        String wmatInitBody = wmatSrc.substring(wmatInitStart, wmatInitEnd);
+        assertTrue(wmatInitBody.contains("if (player_1 == null || player_2 == null || zone == null)"),
+                "WMAT.init() null-checks player_1, player_2, zone");
+        assertTrue(wmatInitBody.contains("if (npc != null && npc.location != null)"),
+                "WMAT.init() null-checks npc and npc.location");
+        assertFalse(wmatInitBody.contains("new Thread(this"),
+                "WMAT.init() no longer starts thread before addWMAT");
+        assertTrue(wmatSrc.contains("t.setDaemon(true);") && wmatSrc.contains("WMAT-Match"),
+                "WMAT.startMatch() launches daemon WMAT-Match thread");
+        int wmatFinishStart = wmatSrc.indexOf("public void finish()");
+        assertTrue(wmatFinishStart >= 0 && wmatSrc.substring(wmatFinishStart, Math.min(wmatSrc.length(), wmatFinishStart + 250))
+                .contains("WorldMartialArtsTournamentManager.gI().removeWMAT(this);"),
+                "WMAT.finish() calls removeWMAT(this) even if already finished");
+
+        // --- 6. GoldenFrieza, SieuBoHung, BlackGoku, Cumber & Cooler ---
+        Field gfSchedF = boss.Golden_fireza.GoldenFrieza.class.getDeclaredField("bombScheduler");
+        gfSchedF.setAccessible(true);
+        java.util.concurrent.ThreadPoolExecutor gfExec = (java.util.concurrent.ThreadPoolExecutor) gfSchedF.get(null);
+        Thread gfSampleThread = gfExec.getThreadFactory().newThread(() -> {});
+        assertTrue(gfSampleThread.isDaemon(), "GoldenFrieza.bombScheduler uses daemon ThreadFactory");
+        assertEq("GoldenFrieza-Bomb", gfSampleThread.getName(), "GoldenFrieza.bombScheduler thread name");
+
+        Field sbhExecF = boss.Cell.SieuBoHung.class.getDeclaredField("executor");
+        sbhExecF.setAccessible(true);
+        java.util.concurrent.ThreadPoolExecutor sbhExec = (java.util.concurrent.ThreadPoolExecutor) sbhExecF.get(null);
+        Thread sbhSampleThread = sbhExec.getThreadFactory().newThread(() -> {});
+        assertTrue(sbhSampleThread.isDaemon(), "SieuBoHung.executor uses daemon ThreadFactory");
+        assertEq("SieuBoHung-CallCellCon", sbhSampleThread.getName(), "SieuBoHung.executor thread name");
+
+        Field sbhCallF = boss.Cell.SieuBoHung.class.getDeclaredField("callCellCon");
+        assertTrue(Modifier.isVolatile(sbhCallF.getModifiers()), "SieuBoHung.callCellCon is volatile");
+
+        // Runtime reward() null guards across all 5 Wave 19 bosses (both zone==null and plKill==null)
+        Player bossKiller = newOfflinePlayer(23030L);
+        Zone bossDummyZone = newOfflineZone(5, 0, ConstMap.MAP_NORMAL);
+        Class<?>[] w19BossClasses = {
+            boss.Golden_fireza.GoldenFrieza.class,
+            boss.Cell.SieuBoHung.class,
+            boss.Black_Goku.BlackGoku.class,
+            boss.cumber.Cumber.class,
+            boss.Cold.Cooler.class
+        };
+        for (Class<?> cls : w19BossClasses) {
+            Boss bInst = (Boss) getUnsafe().allocateInstance(cls);
+            bInst.zone = null;
+            bInst.reward(null);
+            bInst.reward(bossKiller);
+            bInst.zone = bossDummyZone;
+            bInst.reward(null);
+            passed += 3;
+        }
+
+        // Source invariants for GoldenFrieza, SieuBoHung, BlackGoku, Cumber, Cooler
+        String gfSrc = Files.readString(Path.of("src/boss/Golden_fireza/GoldenFrieza.java"), StandardCharsets.UTF_8);
+        assertTrue(gfSrc.contains("t.setDaemon(true);"), "GoldenFrieza.java sets daemon thread");
+        assertTrue(gfSrc.contains("if (this.zone == null || plKill == null)"), "GoldenFrieza.reward() null-guards zone/plKill");
+        assertTrue(gfSrc.contains("Zone z = this.zone;"), "GoldenFrieza.setBom() captures Zone z snapshot");
+        assertTrue(gfSrc.contains("if (this.isDie() || z == null || z.map == null)"), "GoldenFrieza.setBom() checks isDie/z/z.map");
+        assertTrue(gfSrc.contains("new ArrayList<>(z.getNotBosses())"), "GoldenFrieza.setBom() snapshots z.getNotBosses()");
+
+        String sbhSrc = Files.readString(Path.of("src/boss/Cell/SieuBoHung.java"), StandardCharsets.UTF_8);
+        assertTrue(sbhSrc.contains("t.setDaemon(true);"), "SieuBoHung.java sets daemon thread");
+        assertTrue(sbhSrc.contains("public volatile boolean callCellCon;"), "SieuBoHung.java declares callCellCon volatile");
+        assertTrue(sbhSrc.contains("if (this.zone == null || plKill == null)"), "SieuBoHung.reward() null-guards zone/plKill");
+        int sbhSyncIdx = sbhSrc.indexOf("synchronized (this)");
+        int sbhSetTrueIdx = sbhSrc.indexOf("this.callCellCon = true;", sbhSyncIdx);
+        int sbhSubmitIdx = sbhSrc.indexOf("executor.submit(() -> {", sbhSyncIdx);
+        assertTrue(sbhSyncIdx >= 0 && sbhSetTrueIdx > sbhSyncIdx && sbhSubmitIdx > sbhSetTrueIdx,
+                "SieuBoHung.callCellCon sets flag synchronously inside synchronized(this) BEFORE executor.submit");
+        int sbhGuardCount = sbhSrc.split("if \\(this\\.isDie\\(\\) \\|\\| this\\.zone == null\\)", -1).length - 1;
+        assertTrue(sbhGuardCount >= 4, "SieuBoHung.callCellCon checks isDie || zone==null before/after all sleeps (found=" + sbhGuardCount + ")");
+
+        assertTrue(Files.readString(Path.of("src/boss/Black_Goku/BlackGoku.java"), StandardCharsets.UTF_8)
+                .contains("if (this.zone == null || plKill == null)"), "BlackGoku.reward() null-guards zone/plKill");
+        assertTrue(Files.readString(Path.of("src/boss/cumber/Cumber.java"), StandardCharsets.UTF_8)
+                .contains("if (this.zone == null || plKill == null)"), "Cumber.reward() null-guards zone/plKill");
+        assertTrue(Files.readString(Path.of("src/boss/Cold/Cooler.java"), StandardCharsets.UTF_8)
+                .contains("if (this.zone == null || plKill == null)"), "Cooler.reward() null-guards zone/plKill");
+
+        // --- 7. Service.sendEffAllPlayerMapToMe syncs boss 3-layer aura to late joiners ---
+        String svcSrc = Files.readString(Path.of("src/services/Service.java"), StandardCharsets.UTF_8);
+        int effStart = svcSrc.indexOf("public void sendEffAllPlayerMapToMe(Player pl)");
+        assertTrue(effStart >= 0, "Service defines sendEffAllPlayerMapToMe");
+        int effEnd = svcSrc.indexOf("} catch (Exception e)", effStart);
+        assertTrue(effEnd > effStart, "Service.sendEffAllPlayerMapToMe has catch block");
+        String effBody = svcSrc.substring(effStart, effEnd);
+        assertTrue(effBody.contains("List<Player> bosses = pl.zone.getBosses();"),
+                "Service.sendEffAllPlayerMapToMe fetches pl.zone.getBosses()");
+        assertTrue(effBody.contains("new ArrayList<>(bosses)"),
+                "Service.sendEffAllPlayerMapToMe snapshots bosses list");
+        int bossLoopIdx = effBody.indexOf("List<Player> bosses = pl.zone.getBosses();");
+        String bossLoop = effBody.substring(bossLoopIdx);
+        assertTrue(bossLoop.contains("plM.isDie()"), "Service.sendEffAllPlayerMapToMe skips dead bosses");
+        assertTrue(bossLoop.contains("if (plM.activeEquipAuraId > 0)"),
+                "Service.sendEffAllPlayerMapToMe checks plM.activeEquipAuraId > 0 for bosses");
+        assertTrue(bossLoop.contains("sendCustomAuraTo(plM, pl, plM.activeEquipAuraId);"),
+                "Service.sendEffAllPlayerMapToMe calls sendCustomAuraTo for living bosses");
+        int playersLoopIdx = effBody.indexOf("List<Player> players = pl.zone.getPlayers();");
+        assertTrue(playersLoopIdx >= 0 && bossLoopIdx > playersLoopIdx,
+                "Service.sendEffAllPlayerMapToMe checks players loop before bosses loop");
+        assertFalse(effBody.substring(playersLoopIdx, bossLoopIdx).contains("return;"),
+                "Service.sendEffAllPlayerMapToMe does not early-return on empty players list before syncing bosses");
+
+        // --- 8. web/hao-quang.php responsive grid fix (no bare minmax(280px, 1fr)) ---
+        Path hqPath = Path.of("web/hao-quang.php");
+        assertTrue(Files.isRegularFile(hqPath), "web/hao-quang.php exists");
+        byte[] hqRaw = Files.readAllBytes(hqPath);
+        boolean hqBom = hqRaw.length >= 3 && (hqRaw[0] & 0xFF) == 0xEF && (hqRaw[1] & 0xFF) == 0xBB && (hqRaw[2] & 0xFF) == 0xBF;
+        assertFalse(hqBom, "web/hao-quang.php is UTF-8 no BOM");
+        String hqSrc = new String(hqRaw, StandardCharsets.UTF_8);
+        int aqGridStart = hqSrc.indexOf(".aq-grid {");
+        int aqGridEnd = hqSrc.indexOf("}", aqGridStart);
+        assertTrue(aqGridStart >= 0 && aqGridEnd > aqGridStart, "web/hao-quang.php defines .aq-grid");
+        assertTrue(hqSrc.substring(aqGridStart, aqGridEnd).contains("minmax(min(100%, 280px), 1fr)"),
+                ".aq-grid uses minmax(min(100%, 280px), 1fr)");
+
+        int aqCmdStart = hqSrc.indexOf(".aq-cmd-list {");
+        int aqCmdEnd = hqSrc.indexOf("}", aqCmdStart);
+        assertTrue(aqCmdStart >= 0 && aqCmdEnd > aqCmdStart, "web/hao-quang.php defines .aq-cmd-list");
+        assertTrue(hqSrc.substring(aqCmdStart, aqCmdEnd).contains("minmax(min(100%, 280px), 1fr)"),
+                ".aq-cmd-list uses minmax(min(100%, 280px), 1fr)");
+
+        assertFalse(hqSrc.contains("minmax(280px, 1fr)"),
+                "web/hao-quang.php has zero bare minmax(280px, 1fr) left");
+        assertEq(null, checkPhpBalancedAndTags(hqSrc), "web/hao-quang.php PHP tags & delimiters balanced");
     }
 
     private static String checkPhpBalancedAndTags(String text) {

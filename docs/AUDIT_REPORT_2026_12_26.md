@@ -1,12 +1,12 @@
-# Engineering Audit & Changelog Report — 2026-12-26 (Waves 1–17)
+# Engineering Audit & Changelog Report — 2026-12-26 (Waves 1–19)
 
-Complete engineering summary of all **22 commits** across **`main`** (**15 commits**, `dc7bc20dd..0acb57e79`) and **`web`** (**7 commits**, `88a686e..e37ed8b`), covering the 3-layer wingless aura overhaul, Santa wardrobe, dynamic combat/boss auras, `/hao-quang.php` showcase + Home/Guide CTAs, full P0/P1/P2 security, concurrency, economy & dungeon hardening across Waves 1–17, **2,331-assertion** regression self-tests (Suites 1–22), and deploy gates.
+Complete engineering summary of all **25 commits** across **`main`** (**17 commits**, `dc7bc20dd..468a4d6dc`) and **`web`** (**8 commits**, `88a686e..d180419`), covering the 3-layer wingless aura overhaul, Santa wardrobe, dynamic combat/boss auras (including late-joiner sync), `/hao-quang.php` showcase + Home/Guide CTAs + 320px mobile fix, full P0/P1/P2 security, concurrency, economy, arena, boss & dungeon hardening across Waves 1–19, **2,465-assertion** regression self-tests (Suites 1–23), and deploy gates.
 
 ---
 
-## 1. Complete Commit Inventory — Waves 1–17 (`main` & `web`)
+## 1. Complete Commit Inventory — Waves 1–19 (`main` & `web`)
 
-### `main` Repo (`dc7bc20dd` → `0acb57e79`, 15 commits)
+### `main` Repo (`dc7bc20dd` → `468a4d6dc`, 17 commits)
 
 | Wave / Scope | Commit | Diff Stat | Summary |
 |---|---|---:|---|
@@ -25,8 +25,10 @@ Complete engineering summary of all **22 commits** across **`main`** (**15 commi
 | Wave 14 (13 P0s & Suites 15–17) | `706009178` | 28 files (`+2677/-1207`) | `fix(wave14): close 13 P0s in Inventory/Skill/Service/Social/Server/Net + sec-review-w712 polish + Suites 15-17 (1459 pass)` |
 | Wave 16 (Trade/Mini/NPC/Mob/CDRD) | `89c68bd35` | 41 files (`+2870/-1266`) | `fix(wave16): harden Trade/Minigames/NPC/Mob/BigBoss/CDRD + W14 polish + Suites 18-19 (1699 pass)` |
 | Wave 17 (Dungeons/BBW/SR/PS1) | `0acb57e79` | 29 files (`+1582/-311`) | `fix(wave17): harden dungeons/BlackBallWar/SuperRankDAO/ps1 + sec-review-w16 polish + Suites 20-21 (2147 pass)` |
+| Wave 18 (Misc/Docs/Suite 22) | `a99a59210` | 7 files (`+650/-124`) | `chore(wave18): ServerManager manual ClanWar guard, root secret scan, portable aura gen, docs sync & Suite 22 (2331 pass)` |
+| Wave 19 (Boss/Arena/Aura Sync) | `468a4d6dc` | 12 files (`+140/-36`) | `fix(wave19): DeathOrAlive bet dupe, boss 3-layer aura sync to late joiners, WMAT leak, GoldenFrieza/SieuBoHung daemons & BadgesTask` |
 
-### `web` Repo (`88a686e` → `e37ed8b`, 7 commits)
+### `web` Repo (`88a686e` → `d180419`, 8 commits)
 
 | Wave / Scope | Commit | Diff Stat | Summary |
 |---|---|---:|---|
@@ -37,6 +39,7 @@ Complete engineering summary of all **22 commits** across **`main`** (**15 commi
 | Web (Aura Showcase CTAs) | `706e7bc` | 2 files (`+52/-0`) | `feat(web): add 3-layer wingless aura showcase CTA on home & guide pages` |
 | Web (Core Hardening) | `3648d0c` | 12 files (`+744/-313`) | `fix(web): prod secret fail-closed, redirects, events cache, wheel lock, ref tracking & admin tx safety` |
 | Web (Wave 17 Polish) | `e37ed8b` | 3 files (`+70/-28`) | `fix(web): APP_ENV secret load order, bridge delete counts & flock finally safety` |
+| Web (Wave 19 Mobile CSS) | `d180419` | 1 file (`+2/-2`) | `fix(web): prevent 320px mobile overflow on hao-quang.php grids` |
 
 ---
 
@@ -60,13 +63,13 @@ Complete engineering summary of all **22 commits** across **`main`** (**15 commi
 
 ---
 
-## 3. Latest QA Verification Snapshot (Wave 17 Green Baseline)
+## 3. Latest QA Verification Snapshot (Wave 19 Green Baseline)
 
-Verified after `0acb57e79` (`main`) & `e37ed8b` (`web`):
+Verified after `468a4d6dc` (`main`) & `d180419` (`web`) + Suite 23:
 - **Java Compile (JDK 21 `-encoding UTF-8 -source 17 -target 17`):** `EXIT=0`, **`errors=0`**, **`warnings=0`** (**640 files**).
-- **`RunCoreSelfTests`:** **`RESULT: PASS=2331 FAIL=0`** (Suites 1–22 ALL PASS: `115/301/33/27/12/81/22/24/40/6/36/20/38/40/143/89/432/154/86/322/126/184`).
-- **`python scripts/pre_deploy_gate.py`:** **`FAIL=0 WARN=2 EXIT=0`** (`utf8_no_bom` 795/795, `java_delimiters` 640/640, `node_syntax` 13/13 JS, `php_static_brackets` 38/38 PHP, `aura_effects_integrity` 30/30 `DataEffect_285..314` + **120/120** `ImgEffect` PNGs `x1–x4` with `global_edge_max == 0`, **150/150** SHA-256 `New/` parity, `tile_map_parity` 185/185, `hardcoded_secrets` 1 local-profile hit).
-- **`python scripts/verify_sql_dump_health.py`:** **`FAIL=0 WARN=2 EXIT=0`** (`scripts_sql_health` 33/33, 0 errors/warnings).
+- **`RunCoreSelfTests`:** **`RESULT: PASS=2465 FAIL=0`** (Suites 1–23 ALL PASS: `115/301/33/27/12/81/22/24/40/6/36/20/38/40/143/89/432/154/86/322/126/184/134`).
+- **`python scripts/pre_deploy_gate.py`:** **`FAIL=0 WARN=2 EXIT=0`** (`utf8_no_bom` 795/795, `java_delimiters` 640/640, `node_syntax` 13/13 JS, `php_static_brackets` 38/38 PHP, `aura_effects_integrity` 30/30 `DataEffect_285..314` + **120/120** `ImgEffect` PNGs `x1–x4` with `global_edge_max == 0`, **150/150** SHA-256 `New/` parity, `tile_map_parity` 185/185, `hardcoded_secrets` 9 WARN hits across 697 files incl. root deploy configs).
+- **`python scripts/verify_sql_dump_health.py`:** **`FAIL=0 WARN=2 EXIT=0`** (`scripts_sql_health` 33/33, `draft_sql_health` 6/6, 0 errors/warnings).
 
 ---
 
@@ -74,7 +77,7 @@ Verified after `0acb57e79` (`main`) & `e37ed8b` (`web`):
 
 1. **Docker `data/icon` mount (`[P1] docker-compose.yml:67`):** Currently mounts `./data/icon:/var/www/data/icon:ro`, which does NOT exist in the working tree (icons live under `New/data/icon`), causing Docker to create an empty dir and `nro-web` to serve 0 item icons. Update to `./New/data/icon:/var/www/data/icon:ro` (or sync `data/icon`) before deploying via Docker.
 2. **Docker/VPS secret rotation (`[P1] docker-compose.yml:14,42,61`, `Config.docker.properties:21,31,33`, `config.docker.php:13,38,45`):** Rotate all committed default/weak secrets (`nro123456`, `NROBEAR_LIVE_BRIDGE_2026_K9X7Q2M4`, `CHANGE_ME_PROD_WEBHOOK_SECRET`), restrict `webadmin.bridge.host` as appropriate, and inject DB/bridge secrets via env (fail fast in prod; note `nro-server` mounts static `Config.docker.properties:ro` so changing `.env` `MARIADB_ROOT_PASSWORD` alone breaks server DB login).
-3. **Minor non-blocking follow-ups (`#468`/`#475`):** Include root deploy configs in `pre_deploy_gate.py:check_hardcoded_secrets()`; check `ServerManager.java:194` calling `concludeWar(t)` outside manual-round guard; widen `total_bars TINYINT UNSIGNED` if `WorldBossCoopService` ever exceeds 255 bars; persist `EndlessTowerService` prev-week max floors if required across restarts; run `php -l` in CI/Docker.
+3. **Minor non-blocking follow-ups (`#468`/`#475`):** *(Done in `a99a59210`: `pre_deploy_gate.py` root-config secret scan & `ServerManager.java:194` manual-round guard!)* Remaining: widen `total_bars TINYINT UNSIGNED` if `WorldBossCoopService` ever exceeds 255 bars; persist `EndlessTowerService` prev-week max floors if required across restarts; run `php -l` in CI/Docker.
 4. **DB Import:** Apply `scripts/sprint_audit_db_hygiene_2026.sql` (`player_aura_prefs`, `post_likes`, hot indexes) and import **`scripts/post_135_mega_audit_aura3_update.sql`** (**`trangthai = 1` HIDDEN draft**).
    - To publish post #135: `UPDATE posts SET trangthai = 0, ghimbai = 1 WHERE id = 135;`
 5. **1-Line VPS Deploy Command:**
