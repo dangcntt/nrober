@@ -1374,11 +1374,29 @@ function admin_handle_bi_action(string $action, string $method, array $in, ?PDO 
                 if (!empty($health['online'])) {
                     $bridgeOnline = true;
                     $br = admin_bridge_call('bi_test_alert', $preview, 'POST', $currentUser);
-                    if (!empty($br['reachable']) && (int)($br['status'] ?? 0) >= 200 && (int)($br['status'] ?? 0) < 300 && !empty($br['data']['ok'])) {
-                        $dispatched = true;
-                        $message = 'Đã chuyển yêu cầu gửi cảnh báo thử nghiệm qua Java Bridge (' . $channel . ').';
+                    $brStatus = (int)($br['status'] ?? 0);
+                    $brData = is_array($br['data'] ?? null) ? $br['data'] : [];
+                    $brMsg = trim((string)($brData['message'] ?? ''));
+                    if (!empty($br['reachable']) && $brStatus >= 200 && $brStatus < 300 && !empty($brData)) {
+                        if (!empty($brData['dispatched']) || !empty($brData['ok'])) {
+                            $dispatched = true;
+                            $message = $brMsg !== ''
+                                ? $brMsg
+                                : 'Đã chuyển yêu cầu gửi cảnh báo thử nghiệm qua Java Bridge (' . $channel . ').';
+                        } elseif (array_key_exists('dispatched', $brData) && $brData['dispatched'] === false) {
+                            $dispatched = false;
+                            $message = $brMsg !== ''
+                                ? $brMsg
+                                : 'Java Bridge đã nhận bi_test_alert nhưng OpsAlertNotifier chưa bật (dispatched=false).';
+                        } else {
+                            $message = $brMsg !== ''
+                                ? $brMsg
+                                : 'Java Bridge đang online nhưng chưa kích hoạt action bi_test_alert — đã ghi log kiểm tra.';
+                        }
                     } else {
-                        $message = 'Java Bridge đang online nhưng chưa kích hoạt action bi_test_alert — đã ghi log kiểm tra.';
+                        $message = $brMsg !== ''
+                            ? ('Java Bridge phản hồi lỗi (HTTP ' . $brStatus . '): ' . $brMsg)
+                            : 'Java Bridge đang online nhưng chưa kích hoạt action bi_test_alert — đã ghi log kiểm tra.';
                     }
                 }
 

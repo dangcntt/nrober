@@ -1540,6 +1540,7 @@ try {
             $br = admin_bridge_call('server_revoke_item', [
                 'item_id' => $itemId,
                 'player_id' => $pid,
+                'player_ids' => $pid > 0 ? [$pid] : [],
             ], 'POST', $currentUser);
             if (!empty($br['reachable'])) {
                 if (admin_bridge_is_ok($br) && is_array($br['data'] ?? null)) {
@@ -2280,6 +2281,9 @@ try {
                 if ($ringId === 0) {
                     $ringId = -1;
                 }
+                if ($auraId === -1) {
+                    $auraId = 0;
+                }
                 if ($frontId === 0) {
                     $frontId = -1;
                 }
@@ -2287,7 +2291,7 @@ try {
                     admin_json_response(['ok' => false, 'message' => 'ring_id (Vòng Trận Pháp) phải là 0/-1 hoặc 305–314.'], 422);
                 }
                 if ($auraId !== 0 && ($auraId < 285 || $auraId > 294)) {
-                    admin_json_response(['ok' => false, 'message' => 'aura_id (Lửa Sau Lưng) phải là 0 hoặc 285–294.'], 422);
+                    admin_json_response(['ok' => false, 'message' => 'aura_id (Lửa Sau Lưng) phải là 0/-1 hoặc 285–294.'], 422);
                 }
                 if ($frontId !== -1 && ($frontId < 295 || $frontId > 304)) {
                     admin_json_response(['ok' => false, 'message' => 'front_id (Tia Sét Trước Mặt) phải là 0/-1 hoặc 295–304.'], 422);

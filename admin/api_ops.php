@@ -2093,8 +2093,11 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
                 $notifyText = $customMsg !== ''
                     ? $customMsg
                     : ($addVnd > 0
-                        ? ('Tài khoản của bạn vừa được cộng +' . number_format($addVnd) . ' VNĐ!')
-                        : 'Số dư tài khoản của bạn vừa được Admin cập nhật.');
+                        ? ('Tài khoản của bạn vừa được cộng +' . number_format($addVnd) . ' VNĐ!'
+                            . ($addTongnap > 0 ? ' (+' . number_format($addTongnap) . ' Tổng nạp)' : ''))
+                        : ($addTongnap > 0
+                            ? ('Tài khoản của bạn vừa được cộng +' . number_format($addTongnap) . ' Tổng nạp!')
+                            : 'Số dư tài khoản của bạn vừa được Admin cập nhật.'));
                 $br = admin_bridge_call('account_notify_topup', [
                     'id' => $id,
                     'add_vnd' => $addVnd,
