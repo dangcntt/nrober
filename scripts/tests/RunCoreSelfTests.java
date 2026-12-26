@@ -167,6 +167,7 @@ public final class RunCoreSelfTests {
         runSuite("36. Sprint #3 Wave B Hardening (10 P0s + Core P1s)", RunCoreSelfTests::testSprint3WaveBHardening);
         runSuite("37. Wave C1 Balance Sync & Wave C2 Web/Admin Hardening", RunCoreSelfTests::testWaveC1BalanceAndWaveC2WebAdminHardening);
         runSuite("38. Wave D Regressions, Combine & Core Package Hardening", RunCoreSelfTests::testWaveDRegressionsCombineAndCoreHardening);
+        runSuite("39. Wave D2 Panel, Data, Utils, Badges, Shop & Tooling Hardening", RunCoreSelfTests::testWaveD2PanelDataUtilsBadgesShopAndTooling);
 
         System.out.println("======================================================");
         System.out.printf("RESULT: PASS=%d FAIL=%d%n", passed, failed);
@@ -9971,5 +9972,349 @@ public final class RunCoreSelfTests {
         int tutDieIdx = tutSrc.indexOf("playerAtt.isDie()");
         assertTrue(tutNullIdx > 0 && tutLocIdx > tutNullIdx && tutDieIdx > tutLocIdx,
                 "TrungUyThep checks playerAtt == null before location == null and isDie()");
+    }
+
+    // -------------------------------------------------------------------------
+    // Suite 39: Wave D2 Panel, Data, Utils, Badges, Shop & Tooling Hardening
+    // -------------------------------------------------------------------------
+    private static void testWaveD2PanelDataUtilsBadgesShopAndTooling() throws Exception {
+        // --- 1. Panel (src/server/panel/) ---
+        String ptSrc = Files.readString(Path.of("src/server/panel/PanelTheme.java"), StandardCharsets.UTF_8);
+        assertTrue(ptSrc.contains("PLAIN_INT_PATTERN")
+                && ptSrc.contains("DOT_THOUSANDS_PATTERN")
+                && ptSrc.contains("COMMA_THOUSANDS_PATTERN")
+                && ptSrc.contains("private static String normalizeStrictInt(String s)")
+                && ptSrc.contains("public static Integer tryParseInt(String s)")
+                && ptSrc.contains("public static Long tryParseLong(String s)"),
+                "PanelTheme defines strict tryParseInt/tryParseLong with grouping/decimal patterns");
+        assertTrue(ptSrc.contains("public static JPasswordField passwordField(int cols)"),
+                "PanelTheme exposes passwordField(int cols)");
+        assertTrue(ptSrc.contains("PanelBackend.callAsyncPrepared(")
+                && ptSrc.contains("Integer parsedParam = tryParseInt(val);")
+                && ptSrc.contains("parsedAc = tryParseInt(ac);"),
+                "PanelTheme uses strict tryParseInt in OptionEditorPanel and callAsyncPrepared for item picker");
+
+        // Runtime checks for PanelTheme.tryParseInt / tryParseLong (works in headless AWT)
+        assertEq(Integer.valueOf(0), server.panel.PanelTheme.tryParseInt("0"), "tryParseInt('0')");
+        assertEq(Integer.valueOf(-42), server.panel.PanelTheme.tryParseInt(" -42 "), "tryParseInt(' -42 ')");
+        assertEq(Integer.valueOf(1234567), server.panel.PanelTheme.tryParseInt("1.234.567"), "tryParseInt('1.234.567')");
+        assertEq(Integer.valueOf(1234567), server.panel.PanelTheme.tryParseInt("1,234,567"), "tryParseInt('1,234,567')");
+        assertEq(Integer.valueOf(Integer.MAX_VALUE), server.panel.PanelTheme.tryParseInt("2147483647"), "tryParseInt(MAX_VALUE)");
+        assertEq(null, server.panel.PanelTheme.tryParseInt("1.5"), "tryParseInt rejects decimal '1.5'");
+        assertEq(null, server.panel.PanelTheme.tryParseInt("1,5"), "tryParseInt rejects decimal '1,5'");
+        assertEq(null, server.panel.PanelTheme.tryParseInt("1,000.000"), "tryParseInt rejects mixed separators");
+        assertEq(null, server.panel.PanelTheme.tryParseInt("1234.567"), "tryParseInt rejects bad dot grouping");
+        assertEq(null, server.panel.PanelTheme.tryParseInt("2147483648"), "tryParseInt rejects int overflow");
+        assertEq(null, server.panel.PanelTheme.tryParseInt("-2147483649"), "tryParseInt rejects int underflow");
+        assertEq(null, server.panel.PanelTheme.tryParseInt(""), "tryParseInt rejects blank");
+        assertEq(null, server.panel.PanelTheme.tryParseInt(null), "tryParseInt rejects null");
+        assertEq(Long.valueOf(Long.MAX_VALUE), server.panel.PanelTheme.tryParseLong("9223372036854775807"), "tryParseLong(MAX_VALUE)");
+        assertEq(Long.valueOf(Long.MIN_VALUE), server.panel.PanelTheme.tryParseLong("-9223372036854775808"), "tryParseLong(MIN_VALUE)");
+        assertEq(null, server.panel.PanelTheme.tryParseLong("9223372036854775808"), "tryParseLong rejects long overflow");
+        assertEq(null, server.panel.PanelTheme.tryParseLong("1.5"), "tryParseLong rejects decimal '1.5'");
+        assertEq(null, server.panel.PanelTheme.tryParseLong("1,000.500"), "tryParseLong rejects mixed separators");
+
+        String pvSrc = Files.readString(Path.of("src/server/panel/PlayersView.java"), StandardCharsets.UTF_8);
+        assertTrue(pvSrc.contains("Long gold = PanelTheme.tryParseLong(tfGold.getText());")
+                && pvSrc.contains("Integer gem = PanelTheme.tryParseInt(tfGem.getText());")
+                && pvSrc.contains("Integer ruby = PanelTheme.tryParseInt(tfRuby.getText());"),
+                "PlayersView quick assets uses strict tryParseLong/tryParseInt");
+        assertTrue(pvSrc.contains("Integer newId = PanelTheme.tryParseInt(tfId.getText());")
+                && pvSrc.contains("if (newId == null || newId < -1)")
+                && pvSrc.contains("Integer newQty = PanelTheme.tryParseInt(tfQty.getText());")
+                && pvSrc.contains("if (newQty == null || (newId >= 0 && newQty < 1))"),
+                "PlayersView slot editor uses strict tryParseInt with no silent -1/0 fallback");
+        assertTrue(pvSrc.contains("if (pt.has(\"hp\") && pt.get(\"hp\").isJsonPrimitive() && pt.get(\"hp\").getAsJsonPrimitive().isNumber())")
+                && pvSrc.contains("ptOut.addProperty(\"hp\", pt.get(\"hp\").getAsLong());")
+                && pvSrc.contains("if (pt.has(\"mp\") && pt.get(\"mp\").isJsonPrimitive() && pt.get(\"mp\").getAsJsonPrimitive().isNumber())")
+                && pvSrc.contains("ptOut.addProperty(\"mp\", pt.get(\"mp\").getAsLong());"),
+                "PlayersView preserves live hp/mp instead of overwriting with base hpg/mpg");
+        assertTrue(pvSrc.contains("slots.get(i) == null || !slots.get(i).isJsonObject()")
+                && pvSrc.contains("slots.get(r) == null || !slots.get(r).isJsonObject()"),
+                "PlayersView guards slots.get(i)/slots.get(r) with isJsonObject()");
+        assertTrue(pvSrc.contains("JOptionPane.showConfirmDialog(")
+                && pvSrc.contains("if (ans != JOptionPane.YES_OPTION) return;"),
+                "PlayersView bClear confirms before wiping an item slot");
+
+        String avSrc = Files.readString(Path.of("src/server/panel/AccountsView.java"), StandardCharsets.UTF_8);
+        assertTrue(avSrc.contains("JPasswordField tfPass = PanelTheme.passwordField(16);")
+                && avSrc.contains("char[] passChars = tfPass.getPassword();")
+                && avSrc.contains("Arrays.fill(passChars, '\\0');")
+                && avSrc.contains("private static Integer requireInt(Component parent, JTextField field, String label)"),
+                "AccountsView uses passwordField, Arrays.fill zeroing, and requireInt");
+
+        String pbSrc = Files.readString(Path.of("src/server/panel/PanelBackend.java"), StandardCharsets.UTF_8);
+        assertTrue(pbSrc.contains("synchronized (ICON_LRU)")
+                && pbSrc.contains("public static <T> void callAsyncPrepared(")
+                && pbSrc.contains("public static void preloadIconIds(")
+                && pbSrc.contains("public static ImageIcon getCachedIconById("),
+                "PanelBackend synchronizes ICON_LRU and exposes callAsyncPrepared/preloadIconIds");
+
+        String dvSrc = Files.readString(Path.of("src/server/panel/DashboardView.java"), StandardCharsets.UTF_8);
+        assertTrue(dvSrc.contains("srv.get(\"cpu_percent\").isJsonPrimitive()")
+                && dvSrc.contains("srv.getAsJsonPrimitive(\"cpu_percent\").isNumber()")
+                && dvSrc.contains("if (!Double.isFinite(cpu)) cpu = 0.0;"),
+                "DashboardView guards cpu_percent as numeric and finite");
+
+        String cvSrc = Files.readString(Path.of("src/server/panel/ClansView.java"), StandardCharsets.UTF_8);
+        assertTrue(cvSrc.contains("if (!res.has(\"clan\") || !res.get(\"clan\").isJsonObject()) return;"),
+                "ClansView guards res.has(\"clan\") && isJsonObject()");
+
+        String ovSrc = Files.readString(Path.of("src/server/panel/OperationsView.java"), StandardCharsets.UTF_8);
+        assertTrue(ovSrc.contains("Integer bonus = PanelTheme.tryParseInt(tfBonusPct.getText());")
+                && ovSrc.contains("if (bonus == null || bonus < 0 || bonus > 500)"),
+                "OperationsView validates bonus_percent in 0..500");
+
+        // --- 2. Data & Utils (src/data/, src/utils/) ---
+        String idSrc = Files.readString(Path.of("src/data/ItemData.java"), StandardCharsets.UTF_8);
+        assertTrue(idSrc.contains("lastWarnedOptCount")
+                && idSrc.contains("if (totalOpts > 255 && totalOpts != lastWarnedOptCount)")
+                && idSrc.contains("Logger.warning(\"ItemData: ITEM_OPTION_TEMPLATES size=\"")
+                && idSrc.contains("msg.writer().writeByte(optCount);"),
+                "ItemData warns when option count > 255 while preserving writeByte wire protocol");
+
+        String lmSrc = Files.readString(Path.of("src/data/LocalManager.java"), StandardCharsets.UTF_8);
+        assertTrue(lmSrc.contains("Logger.error(\"Không thể load file properties: \"")
+                && lmSrc.contains("throw new IllegalStateException(\"Failed to load Config.properties\", ex);")
+                && lmSrc.contains("private static String requireConfig(String value, String key)")
+                && lmSrc.contains("if (DB_PASSWORD == null)")
+                && lmSrc.contains("final Object[] params = objs == null ? new Object[0] : objs;"),
+                "LocalManager logs errors, throws IllegalStateException, validates DB keys, guards objs == null");
+
+        String rsiSrc = Files.readString(Path.of("src/data/ResultSetImpl.java"), StandardCharsets.UTF_8);
+        assertTrue(rsiSrc.contains("final String columnLabel = rsmd.getColumnLabel(j);")
+                && rsiSrc.contains("return val == null ? null : String.valueOf(val);")
+                && rsiSrc.contains("java.sql.Statement stmt = null;")
+                && rsiSrc.contains("rs.close();")
+                && rsiSrc.contains("stmt.close();"),
+                "ResultSetImpl prefers getColumnLabel, preserves SQL NULL, closes rs and stmt separately");
+
+        String utilSrc = Files.readString(Path.of("src/utils/Util.java"), StandardCharsets.UTF_8);
+        assertTrue(utilSrc.contains("TimeUtil.VIETNAM_ZONE")
+                && utilSrc.contains("ThreadLocal<NumberFormat> num =")
+                && utilSrc.contains("Executors.newScheduledThreadPool(2,")
+                && utilSrc.contains("if (arr == null)")
+                && utilSrc.contains("if (input == null)")
+                && utilSrc.contains("if (totalPercentage <= 0 || ratioPercentage <= 0)")
+                && utilSrc.contains("Float.isNaN(ratioPercentage)"),
+                "Util uses VIETNAM_ZONE, ThreadLocal NumberFormat, 2-thread scheduler, safe contains/addSlashes/isTrue");
+
+        String timeSrc = Files.readString(Path.of("src/utils/TimeUtil.java"), StandardCharsets.UTF_8);
+        assertTrue(timeSrc.contains("if (end.isBefore(start))")
+                && timeSrc.contains("if (endTime.isBefore(startTime))")
+                && timeSrc.contains("if (totalSeconds <= 0)"),
+                "TimeUtil handles overnight ranges in isTimeNowInRange/isBlackBallWarOpen and <=0 in convertTime");
+
+        String fioSrc = Files.readString(Path.of("src/utils/FileIO.java"), StandardCharsets.UTF_8);
+        assertTrue(fioSrc.contains("if (url == null || content == null)")
+                && fioSrc.contains("writeFile(url, content.getBytes(StandardCharsets.UTF_8));")
+                && fioSrc.contains("Logger.error(\"FileIO.writeFile failed for \""),
+                "FileIO writeFile(String, String) null-checks and delegates to atomic byte[] overload");
+
+        String frSrc = Files.readString(Path.of("src/utils/FileRunner.java"), StandardCharsets.UTF_8);
+        assertTrue(frSrc.contains("FORBIDDEN_CHARS = \"&|;><\\n\\r\\\"\"")
+                && frSrc.contains("throw new IllegalArgumentException(\"batchFilePath contains forbidden shell metacharacter\");"),
+                "FileRunner rejects shell metacharacters");
+
+        String logSrc = Files.readString(Path.of("src/utils/Logger.java"), StandardCharsets.UTF_8);
+        assertTrue(logSrc.contains("private static String sanitizeFileName(String name)")
+                && logSrc.contains("name.replace(\"..\", \"_\")")
+                && logSrc.contains("new OutputStreamWriter(fos, StandardCharsets.UTF_8)"),
+                "Logger sanitizes playerName against traversal and writes UTF-8");
+
+        // Direct runtime checks for Util / TimeUtil / FileRunner / FileIO
+        long vnBeforeMidnight = java.time.ZonedDateTime.of(2026, 6, 15, 23, 59, 59, 0, TimeUtil.VIETNAM_ZONE)
+                .toInstant().toEpochMilli();
+        long vnAfterMidnight = java.time.ZonedDateTime.of(2026, 6, 16, 0, 0, 1, 0, TimeUtil.VIETNAM_ZONE)
+                .toInstant().toEpochMilli();
+        assertFalse(Util.isSameDay(vnBeforeMidnight, vnAfterMidnight),
+                "Util.isSameDay separates 23:59:59 vs 00:00:01 in VIETNAM_ZONE (same UTC date)");
+        assertTrue(Util.isSameDay(vnBeforeMidnight, vnBeforeMidnight - 3_600_000L),
+                "Util.isSameDay matches same Vietnam calendar day");
+        long vnYesterday = LocalDate.now(TimeUtil.VIETNAM_ZONE).minusDays(1)
+                .atTime(23, 55).atZone(TimeUtil.VIETNAM_ZONE).toInstant().toEpochMilli();
+        long vnTodayNow = System.currentTimeMillis();
+        assertTrue(Util.isAfterMidnight(vnYesterday), "Util.isAfterMidnight true for yesterday (VIETNAM_ZONE)");
+        assertFalse(Util.isAfterMidnight(vnTodayNow), "Util.isAfterMidnight false for current instant (VIETNAM_ZONE)");
+        assertFalse(Util.contains(new String[]{"10", "21", "100"}, "1"),
+                "Util.contains does NOT match substring '1' inside '10'");
+        assertTrue(Util.contains(new String[]{"10", "21", "100"}, "10"),
+                "Util.contains matches exact element '10'");
+        assertFalse(Util.contains(null, "1"), "Util.contains returns false for null array");
+        assertEq(5, Util.nextInt(5, 5), "Util.nextInt(5, 5) == 5");
+        assertEq(9L, Util.nextLong(9L, 9L), "Util.nextLong(9L, 9L) == 9L");
+        assertFalse(Util.isTrue(10, 0), "Util.isTrue rejects totalPercentage == 0");
+        assertFalse(Util.isTrue(Float.NaN, 100), "Util.isTrue rejects Float.NaN");
+        assertEq(null, Util.addSlashes(null), "Util.addSlashes(null) == null");
+        assertEq("0 giây", TimeUtil.convertTime(0), "TimeUtil.convertTime(0) == '0 giây'");
+        assertEq("0 giây", TimeUtil.convertTime(-5), "TimeUtil.convertTime(-5) == '0 giây'");
+        boolean frRejected = false;
+        try {
+            utils.FileRunner.runBatchFile("safe.bat & whoami");
+        } catch (IllegalArgumentException expected) {
+            frRejected = true;
+        }
+        assertTrue(frRejected, "FileRunner.runBatchFile rejects '&' shell metacharacter at runtime");
+        FileIO.writeFile(null, "x");
+        FileIO.writeFile("unused_null_content_check.tmp", (String) null);
+        passed++; // null FileIO calls did not throw
+
+        // --- 3. Badges, Skill, Shop (src/player_badges/, src/skill/, src/shop/) ---
+        String btSrc = Files.readString(Path.of("src/player_badges/BagesTemplate.java"), StandardCharsets.UTF_8);
+        assertTrue(btSrc.contains("if (player == null || player.dataBadges == null || Manager.BAGES_TEMPLATES == null)")
+                && btSrc.contains("synchronized (player.dataBadges)")
+                && btSrc.contains("listOptions.add(new Item.ItemOption(opt));"),
+                "BagesTemplate null-guards, syncs player.dataBadges, and returns defensive ItemOption copies");
+
+        String bsSrc = Files.readString(Path.of("src/player_badges/BadgesService.java"), StandardCharsets.UTF_8);
+        assertTrue(bsSrc.contains("if (player == null || player.dataBadges == null)")
+                && bsSrc.contains("synchronized (player.dataBadges)")
+                && bsSrc.contains("data.isUse = (data.idBadGes == id);"),
+                "BadgesService null-guards and syncs player.dataBadges");
+
+        String bdSrc = Files.readString(Path.of("src/player_badges/BadgesData.java"), StandardCharsets.UTF_8);
+        assertTrue(bdSrc.contains("long safeDays = Math.max(0, days);")
+                && bdSrc.contains("timeofUseBadges = System.currentTimeMillis() + safeDays * 86_400_000L;"),
+                "BadgesData uses overflow-safe 86_400_000L expiry math");
+
+        // Runtime check: 30-day badge must NOT overflow 32-bit int into the past, and negative days clamp to 0
+        Player badgePl = newOfflinePlayer(39001L);
+        badgePl.dataBadges = new ArrayList<>();
+        long beforeBadge = System.currentTimeMillis();
+        BadgesData bd30 = new BadgesData(badgePl, 777, 30, false);
+        assertTrue(bd30.timeofUseBadges - beforeBadge >= 29L * 86_400_000L,
+                "BadgesData(30 days) avoids int overflow");
+        BadgesData bdNeg = new BadgesData(badgePl, 778, -5, false);
+        assertTrue(bdNeg.timeofUseBadges >= beforeBadge,
+                "BadgesData(-5 days) clamps expiry to >= now");
+        player_badges.BadgesService.turnOnBadges(null, 777);
+        assertEq(0, BagesTemplate.listEffect(null).size(), "BagesTemplate.listEffect(null) is empty");
+
+        String psSrc = Files.readString(Path.of("src/skill/PlayerSkill.java"), StandardCharsets.UTF_8);
+        String scBody = extractJavaBlock(psSrc, "public void sendSkillShortCut()");
+        assertTrue(scBody != null && scBody.contains("} finally {") && scBody.contains("msg.cleanup();")
+                && psSrc.contains("if (skills == null)") && psSrc.contains("if (skill != null && skill.skillId != -1)"),
+                "PlayerSkill cleans up msg in finally and null-guards skills/skill");
+
+        String shSrc = Files.readString(Path.of("src/shop/TabShopSoHuu.java"), StandardCharsets.UTF_8);
+        int shHoistIdx = shSrc.indexOf("Set<Integer> ownedEffects = new HashSet<>(BagesTemplate.listEffect(player));");
+        int shLoopIdx = shSrc.indexOf("for (ItemShop itemShop : tabShop.itemShops)");
+        assertTrue(shHoistIdx > 0 && shLoopIdx > shHoistIdx
+                && shSrc.contains("ownedEffects.contains((int) itemShop.temp.id)")
+                && shSrc.contains("this.name = tabShop.name + \" (\" + ownedEffects.size() + \")\";"),
+                "TabShopSoHuu hoists listEffect outside loop, casts (int) itemShop.temp.id, formats count");
+
+        String dhSrc = Files.readString(Path.of("src/shop/TabShopDanhHieu.java"), StandardCharsets.UTF_8);
+        int dhHoistIdx = dhSrc.indexOf("Set<Integer> ownedEffects = new HashSet<>(BagesTemplate.listEffect(player));");
+        int dhLoopIdx = dhSrc.indexOf("for (ItemShop itemShop : tabShop.itemShops)");
+        assertTrue(dhHoistIdx > 0 && dhLoopIdx > dhHoistIdx
+                && dhSrc.contains("!ownedEffects.contains((int) itemShop.temp.id)"),
+                "TabShopDanhHieu hoists listEffect outside loop and casts (int) itemShop.temp.id");
+
+        String shopSrc = Files.readString(Path.of("src/shop/Shop.java"), StandardCharsets.UTF_8);
+        assertTrue(shopSrc.contains("if (this.tabShops == null)")
+                && shopSrc.contains("if (tab == null || tab.itemShops == null)")
+                && shopSrc.contains("if (is != null && is.temp != null && is.temp.id == temp)"),
+                "Shop.getItemShop null-guards tabShops/tab/itemShops/is/temp");
+
+        String isSrc = Files.readString(Path.of("src/shop/ItemShop.java"), StandardCharsets.UTF_8);
+        assertTrue(isSrc.contains("if (itemShop.options != null)") && isSrc.contains("if (io != null)"),
+                "ItemShop copy/dispose null-guards options and elements");
+
+        String hknSrc = Files.readString(Path.of("src/shop/TabShopHocKynang.java"), StandardCharsets.UTF_8);
+        assertTrue(hknSrc.contains("if (tabShop.itemShops != null)")
+                && hknSrc.contains("if (itemShop == null || itemShop.temp == null)")
+                && hknSrc.contains("if (player.BoughtSkill != null)"),
+                "TabShopHocKynang null-guards itemShops/itemShop/temp/BoughtSkill");
+
+        // Runtime autobox regression test: owned badge (short id) MUST appear in TabShopSoHuu and be EXCLUDED from TabShopDanhHieu
+        // Also verify BagesTemplate.sendListItemOption returns defensive copies
+        List<Template.ItemOptionTemplate> savedOpts39 = new ArrayList<>(Manager.ITEM_OPTION_TEMPLATES);
+        List<BagesTemplate> savedBadges39 = new ArrayList<>(Manager.BAGES_TEMPLATES);
+        try {
+            Manager.ITEM_OPTION_TEMPLATES.clear();
+            for (int i = 0; i <= 220; i++) {
+                Template.ItemOptionTemplate t = new Template.ItemOptionTemplate();
+                t.id = i;
+                t.name = "Opt " + i;
+                Manager.ITEM_OPTION_TEMPLATES.add(t);
+            }
+            Manager.BAGES_TEMPLATES.clear();
+            BagesTemplate ownedTpl = new BagesTemplate();
+            ownedTpl.idEffect = 8801;
+            ownedTpl.idItem = 9101;
+            ownedTpl.options = new ArrayList<>();
+            ownedTpl.options.add(new Item.ItemOption(50, 7));
+            Manager.BAGES_TEMPLATES.add(ownedTpl);
+
+            BagesTemplate unownedTpl = new BagesTemplate();
+            unownedTpl.idEffect = 8802;
+            unownedTpl.idItem = 9102;
+            unownedTpl.options = new ArrayList<>();
+            Manager.BAGES_TEMPLATES.add(unownedTpl);
+
+            ItemShop isOwned = new ItemShop();
+            isOwned.id = 1;
+            isOwned.temp = new Template.ItemTemplate();
+            isOwned.temp.id = (short) 9101;
+            isOwned.temp.gender = 3;
+            isOwned.options.add(new Item.ItemOption(93, 99));
+
+            ItemShop isUnowned = new ItemShop();
+            isUnowned.id = 2;
+            isUnowned.temp = new Template.ItemTemplate();
+            isUnowned.temp.id = (short) 9102;
+            isUnowned.temp.gender = 3;
+
+            TabShop rawTab = new TabShop();
+            rawTab.id = 39;
+            rawTab.name = "Badges";
+            rawTab.itemShops.add(isOwned);
+            rawTab.itemShops.add(isUnowned);
+
+            Player pBadge = newOfflinePlayer(39002L);
+            pBadge.gender = 0;
+            pBadge.dataBadges = new ArrayList<>();
+            pBadge.dataTaskBadges = new ArrayList<>();
+            pBadge.dataBadges.add(new BadgesData(8801, System.currentTimeMillis() + 3L * 86_400_000L + 3_600_000L, true));
+
+            TabShopSoHuu soHuu = new TabShopSoHuu(rawTab, pBadge);
+            TabShopDanhHieu danhHieu = new TabShopDanhHieu(rawTab, pBadge);
+            assertEq(1, soHuu.itemShops.size(), "TabShopSoHuu includes owned short-id badge");
+            assertEq((short) 9101, soHuu.itemShops.get(0).temp.id, "TabShopSoHuu contains badge #9101");
+            assertEq("Badges (1)", soHuu.name, "TabShopSoHuu formats tab name with ' (1)'");
+            assertEq(1, danhHieu.itemShops.size(), "TabShopDanhHieu excludes owned short-id badge");
+            assertEq((short) 9102, danhHieu.itemShops.get(0).temp.id, "TabShopDanhHieu retains only unowned badge #9102");
+
+            List<Item.ItemOption> sentOpts = BagesTemplate.sendListItemOption(pBadge);
+            assertEq(1, sentOpts.size(), "BagesTemplate.sendListItemOption returns active badge option");
+            sentOpts.get(0).param = 999;
+            assertEq(7, ownedTpl.options.get(0).param, "BagesTemplate.sendListItemOption returns defensive copy");
+        } finally {
+            Manager.ITEM_OPTION_TEMPLATES.clear();
+            Manager.ITEM_OPTION_TEMPLATES.addAll(savedOpts39);
+            Manager.BAGES_TEMPLATES.clear();
+            Manager.BAGES_TEMPLATES.addAll(savedBadges39);
+        }
+
+        // --- 4. Python Scripts (scripts/) ---
+        String pdgSrc = Files.readString(Path.of("scripts/pre_deploy_gate.py"), StandardCharsets.UTF_8);
+        assertTrue(pdgSrc.contains("def find_option_template_row_ids(sql_text: str)")
+                && pdgSrc.contains("if len(option_rows) > 255:")
+                && pdgSrc.contains("\"severity\": \"WARN\"")
+                && pdgSrc.contains("elif sites or count_warns:"),
+                "pre_deploy_gate.py emits WARN via find_option_template_row_ids when > 255 rows");
+
+        String vsdSrc = Files.readString(Path.of("scripts/verify_sql_dump_health.py"), StandardCharsets.UTF_8);
+        assertTrue(vsdSrc.contains("OPTION_TEMPLATE_COUNT_GT_255")
+                && vsdSrc.contains("\"SET NAMES UTF8MB4\" not in text.upper()"),
+                "verify_sql_dump_health.py warns OPTION_TEMPLATE_COUNT_GT_255 and checks SET NAMES UTF8MB4");
+
+        String bgiSrc = Files.readString(Path.of("scripts/build_guide_illustrations.py"), StandardCharsets.UTF_8);
+        assertTrue(bgiSrc.contains("ImageFont.load_default(size=size)")
+                && bgiSrc.contains("ImageFont.load_default()")
+                && bgiSrc.contains("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
+                && bgiSrc.contains("getattr(font, \"size\", 11)"),
+                "build_guide_illustrations.py provides cross-platform font fallbacks and ImageFont.load_default");
     }
 }
