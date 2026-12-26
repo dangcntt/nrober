@@ -563,7 +563,7 @@ function web_ddos_respond_429(int $retryAfter, string $reason): void
         if (!headers_sent()) {
             header('Content-Type: text/html; charset=UTF-8');
         }
-        echo '<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><title>429 - Bảo vệ chống DDoS</title>'
+        echo '<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>429 - Bảo vệ chống DDoS</title>'
             . '<style>body{font-family:system-ui,sans-serif;background:#1a1109;color:#fff4dc;display:grid;place-items:center;min-height:100vh;margin:0;padding:20px}'
             . '.box{max-width:460px;background:#2b1b0e;border:2px solid #f59e0b;border-radius:14px;padding:24px;text-align:center}'
             . 'h1{color:#fbbf24;margin:0 0 10px;font-size:22px}p{line-height:1.6;margin:6px 0;color:#f3dec0}</style></head>'
