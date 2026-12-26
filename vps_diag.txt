@@ -1,0 +1,257 @@
+﻿opt_cnt	max_opt
+251	250
+id	NAME
+240	$[5] T─âng s├ít th╞░╞íng Masenko, giß║úm mß║ính hß╗ôi chi├¬u Masenko
+241	Set Ca─æic M
+242	$[2] T─âng nhß║╣ HP v├á phß║ím vi ß║únh h╞░ß╗ƒng chi├¬u ph├ít nß╗ò
+243	$[4] T─âng nhß║╣ s├ít th╞░╞íng chi├¬u ph├ít nß╗ò
+244	$[5] T─âng mß║ính s├ít th╞░╞íng chi├¬u ph├ít nß╗ò
+245	Set Thß║ºn V┼⌐ Trß╗Ñ Kaio
+246	$[2] T─âng mß║ính ch├¡ mß║íng
+247	$[4] Giß║úm nhß║╣ hao HP,KI chi├¬u Kaioken
+248	$[5] T─âng mß║ính s├ít th╞░╞íng v├á giß║úm mß║ính hao HP,KI chi├¬u Kaioken
+249	Hß║»c h├│a: +#% HP cho ng╞░ß╗¥i ch╞íi xung quanh
+250	# Kilis
+id	TYPE	gender	NAME	icon_id	part	head	body	leg
+1890	5	3	CT Vegito CC SSJ	26168	-1	2149	2164	2165
+1891	5	3	CT Vegito CC SSJ3	26176	-1	2152	2164	2165
+1892	5	3	CT Vegito CC God	26200	-1	2155	2164	2165
+1893	5	3	CT Vegito CC Blue	26192	-1	2158	2164	2165
+1894	5	3	CT Vegito CC Ultra Ego	26224	-1	2161	2164	2165
+1895	27	3	T├║i Ngß╗ìc Rß╗ông B─âng	16522	-1	-1	-1	-1
+1896	27	3	Hß╗Öp Gogeta Super Day VIP	14519	1	-1	-1	-1
+1897	27	3	Hß╗Öp Gogeta Xeno Day VIP	14521	1	-1	-1	-1
+1898	27	3	Hß╗Öp Vegito CC Day VIP	14520	1	-1	-1	-1
+1899	27	3	Ng├┤i sao tinh t├║	12186	1	-1	-1	-1
+1900	27	3	Ghost Rider	16187	1968	1968	1969	1970
+1901	27	3	Capsule cai trang VIP	16370	0	-1	-1	-1
+1902	27	3	Hß╗Öp Qu├á Thi├¬n Sß╗⌐	12760	0	-1	-1	-1
+1903	27	3	Thß╗Åi V├áng NRJ	15915	0	-1	-1	-1
+1904	32	3	Gi├íp tß║¡p luyß╗çn cß║Ñp 6	29321	-1	-1	-1	-1
+1905	27	3	Thß║╗ +1000 XP Hß╗Ö Chiß║┐u	15627	-1	-1	-1	-1
+1906	27	3	V├⌐ V├▓ng Quay Minh Bß║ích	15628	-1	-1	-1	-1
+1907	27	3	R╞░╞íng ─Éiß╗âm Danh 7 Ng├áy	15629	-1	-1	-1	-1
+1908	27	3	R╞░╞íng ─Éiß╗âm Danh 30 Ng├áy	15630	-1	-1	-1	-1
+1909	27	3	Mß║únh Set Hß╗ºy Diß╗çt	15631	-1	-1	-1	-1
+1910	27	3	R╞░╞íng Chß╗ìn SKH Hß╗ºy Diß╗çt	15632	-1	-1	-1	-1
+1911	27	3	Xu Danh Dß╗▒ Th├íp	15633	-1	-1	-1	-1
+1912	27	3	V├⌐ V├áo Th├íp V├┤ Tß║¡n	15634	-1	-1	-1	-1
+1913	27	3	V├⌐ ─Éß╗òi Nß╗Öi Tß║íi Miß╗àn Ph├¡	15635	-1	-1	-1	-1
+1914	27	3	Huy Hiß╗çu Chiß║┐n Binh Bß╗ün Bß╗ë	15636	-1	-1	-1	-1
+1915	27	3	Huy Hiß╗çu Tri Kß╗╖	15637	-1	-1	-1	-1
+1916	27	3	Huy Hiß╗çu Thß╗ú S─ân Th├íp	15638	-1	-1	-1	-1
+1917	27	3	Huy Hiß╗çu B├í Chß╗º Th├íp	15639	-1	-1	-1	-1
+1918	27	3	Huy Hiß╗çu S╞░u Tß║ºm Thß║╗	15640	-1	-1	-1	-1
+1919	27	3	Huy Hiß╗çu Hß╗Ö Chiß║┐u S1	15641	-1	-1	-1	-1
+1920	27	3	Huy Hiß╗çu Ti├¬n Phong	15642	-1	-1	-1	-1
+1921	27	3	Hß╗Öp Mß║únh ─ÉTS Cuß╗æi Tuß║ºn	15643	-1	-1	-1	-1
+1922	27	3	Hß╗Öp B├¡ K├¡p Chß╗ú ─Éen	15644	-1	-1	-1	-1
+1923	27	3	R╞░╞íng Tiß║┐p Tß║┐ ─Éß╗ç Tß╗¡	15645	-1	-1	-1	-1
+1924	27	3	V├▓ng Cß╗ò Chiß║┐n Binh (S╞í)	15646	-1	-1	-1	-1
+1925	27	3	V├▓ng Cß╗ò Thß║ºn Long (Trung)	15647	-1	-1	-1	-1
+1926	27	3	V├▓ng Cß╗ò Hß╗ºy Diß╗çt (Cao)	15648	-1	-1	-1	-1
+1927	27	3	Cß╗ò Vß║¡t Linh Hß╗ôn (S╞í)	15649	-1	-1	-1	-1
+1928	27	3	Cß╗ò Vß║¡t Thi├¬n Sß╗⌐ (Trung)	15650	-1	-1	-1	-1
+1929	27	3	Cß╗ò Vß║¡t Tß╗æi Th╞░ß╗úng (Cao)	15651	-1	-1	-1	-1
+1964	27	3	Mß║únh Bß║úo Hiß╗âm SKH	15652	-1	-1	-1	-1
+1965	27	3	Mß║únh Bß║úo Hiß╗âm BT4	15653	-1	-1	-1	-1
+1966	27	3	Mß║únh Tinh Luyß╗çn +10	15654	-1	-1	-1	-1
+1967	27	3	Mß║únh Thi├¬n Sß╗⌐ T├íi Chß║┐	15655	-1	-1	-1	-1
+1968	27	3	R╞░╞íng ─Éß║íi Chiß║┐n (─Éß╗ông)	15656	-1	-1	-1	-1
+1969	27	3	R╞░╞íng ─Éß║íi Chiß║┐n (Bß║íc)	15657	-1	-1	-1	-1
+1970	27	3	R╞░╞íng ─Éß║íi Chiß║┐n (V├áng)	15658	-1	-1	-1	-1
+1971	27	3	R╞░╞íng ─Éß║íi Chiß║┐n (Huyß╗ün Thoß║íi)	15659	-1	-1	-1	-1
+1972	27	3	Hß╗Öp Trß╗ƒ Vß╗ü Chiß║┐n Binh	14449	-1	-1	-1	-1
+1973	27	3	Hß╗Öp Huyß╗ün Thoß║íi T├íi Xuß║Ñt	14450	-1	-1	-1	-1
+1974	27	3	Mß╗ôi C├óu V┼⌐ Trß╗Ñ	14451	-1	-1	-1	-1
+1975	27	3	V├⌐ Hß╗ìc Giß║ú V┼⌐ Trß╗Ñ	14452	-1	-1	-1	-1
+1976	27	3	Bß║ún ─Éß╗ô Kho B├íu Co-Op	14453	-1	-1	-1	-1
+1977	27	3	Xu S╞░u Tß║¡p Codex	14454	-1	-1	-1	-1
+1978	27	3	Lß╗çnh B├ái Tiß╗ün Bß╗æi (Prestige)	14455	-1	-1	-1	-1
+1979	27	3	V├⌐ ─Éß╗òi Nß╗Öi Tß║íi (Dß╗▒ ph├▓ng 05_)	14456	-1	-1	-1	-1
+1980	27	3	R╞░╞íng T├ón Thß╗º Ng├áy 1	14457	-1	-1	-1	-1
+1981	27	3	R╞░╞íng Tß╗æt Nghiß╗çp 15B	14458	-1	-1	-1	-1
+1982	27	3	Lß╗çnh B├ái ├én S╞░	14459	-1	-1	-1	-1
+1983	27	3	R╞░╞íng ─Éß╗ç Tß╗¡ Xuß║Ñt S╞░	14460	-1	-1	-1	-1
+1984	27	3	R╞░╞íng H├áo Quang VIP I	14461	-1	-1	-1	-1
+1985	27	3	R╞░╞íng H├áo Quang VIP II	14462	-1	-1	-1	-1
+1986	27	3	R╞░╞íng H├áo Quang VIP III	14463	-1	-1	-1	-1
+1987	27	3	Thß║╗ Mß╗ƒ Rß╗Öng T├║i (+10 ├┤)	14464	-1	-1	-1	-1
+1988	27	3	Thß║╗ Tß╗▒ ─Éß╗Öng Nhß║╖t (30 ng├áy)	14465	-1	-1	-1	-1
+1989	27	3	Hß╗Öp GiftCode Chiß║┐n Dß╗ïch	14466	-1	-1	-1	-1
+1994	27	3	R╞░╞íng Hß╗Ö Chiß║┐u I	15623	-1	-1	-1	-1
+1995	27	3	R╞░╞íng Hß╗Ö Chiß║┐u II	15624	-1	-1	-1	-1
+1996	27	3	R╞░╞íng Hß╗Ö Chiß║┐u VIP	15625	-1	-1	-1	-1
+1997	27	3	Thß║╗ +250 XP Hß╗Ö Chiß║┐u	15626	-1	-1	-1	-1
+id	tab_id	temp_id	is_sell	type_sell	cost
+1040	58	1751	1	1	400
+1039	58	1749	1	1	500
+1038	58	1629	1	1	300
+1037	58	1635	1	1	80
+1036	58	1628	1	1	50
+1035	58	1616	1	1	15
+1034	58	1615	1	1	15
+1033	58	1614	1	1	10
+1032	58	1608	1	1	30
+1031	58	1869	1	1	15000
+1030	58	1903	1	0	200000000
+1029	58	1898	1	1	299
+1028	58	1897	1	1	299
+1027	58	1896	1	1	299
+1026	58	1710	1	1	5000
+1025	58	711	1	1	3000
+1024	58	710	1	1	2000
+1023	58	1899	1	1	200
+1013	58	649	1	0	10000000
+1012	58	648	1	1	30
+1011	58	1895	1	1	200
+998	45	1297	1	1	2
+997	44	1297	1	1	2
+996	59	1608	1	1	9
+995	59	1567	1	1	999
+994	63	1775	1	1	99
+993	63	1620	1	1	19
+992	63	1806	1	1	55
+991	63	1822	1	1	19
+990	63	1569	1	1	9
+id	NAME
+0	L├áng Aru
+1	─Éß╗ôi hoa c├║c
+2	Thung l┼⌐ng tre
+3	Rß╗½ng nß║Ñm
+4	Rß╗½ng x╞░╞íng
+5	─Éß║úo Kam├¬
+6	─É├┤ng Karin
+7	L├áng Mori
+8	─Éß╗ôi nß║Ñm t├¡m
+9	Thß╗ï trß║Ñn Moori
+10	Thung l┼⌐ng Namß║┐c
+11	Thung l┼⌐ng Maima
+12	Vß╗▒c maima
+13	─Éß║úo Guru
+14	L├áng Kakarot
+15	─Éß╗ôi hoang
+16	L├áng Plant
+17	Rß╗½ng nguy├¬n sinh
+18	Rß╗½ng th├┤ng Xayda
+19	Th├ánh phß╗æ Vegeta
+20	V├ích n├║i ─æen
+21	Nh├á G├┤han
+22	Nh├á Moori
+23	Nh├á Broly
+24	Trß║ím t├áu v┼⌐ trß╗Ñ
+25	Trß║ím t├áu v┼⌐ trß╗Ñ
+26	Trß║ím t├áu v┼⌐ trß╗Ñ
+27	Rß╗½ng Bamboo
+28	Rß╗½ng d╞░╞íng xß╗ë
+29	Nam Kam├¬
+30	─Éß║úo Bul├┤ng
+31	N├║i hoa v├áng
+32	N├║i hoa t├¡m
+33	Nam Guru
+34	─É├┤ng Nam Guru
+35	Rß╗½ng cß╗ì
+36	Rß╗½ng ─æ├í
+37	Thung l┼⌐ng ─æen
+38	Bß╗¥ vß╗▒c ─æen
+39	V├ích n├║i Aru
+40	V├ích n├║i Moori
+41	Vß╗▒c Plant
+42	V├ích n├║i Aru
+43	V├ích n├║i Moori
+44	V├ích n├║i Kakarot
+46	Th├íp Karin
+47	Rß╗½ng Karin
+52	─Éß║íi hß╗Öi v├╡ thuß║¡t
+53	T╞░ß╗¥ng th├ánh 1
+54	Tß║ºng 3
+55	Tß║ºng 1
+56	Tß║ºng 2
+57	Tß║ºng 4
+58	T╞░ß╗¥ng th├ánh 2
+59	T╞░ß╗¥ng th├ánh 3
+60	Trß║íi ─æß╗Öc nh├ún 1
+61	Trß║íi ─æß╗Öc nh├ún 2
+62	Trß║íi ─æß╗Öc nh├ún 3
+63	Trß║íi l├¡nh Fide
+64	N├║i d├óy leo
+65	N├║i c├óy quß╗╖
+66	Trß║íi qß╗ºy gi├á
+67	Vß╗▒c chß║┐t
+68	Thung l┼⌐ng Nappa
+69	Vß╗▒c cß║Ñm
+70	N├║i Appule
+71	C─ân cß╗⌐ Raspberry
+72	Thung l┼⌐ng Raspberry
+73	Thung l┼⌐ng chß║┐t
+74	─Éß╗ôi c├óy Fide
+75	Khe n├║i tß╗¡ thß║ºn
+76	N├║i ─æ├í
+77	Rß╗½ng ─æ├í
+78	L├únh ─æß╗ïa Fize
+79	N├║i khß╗ë ─æß╗Å
+80	N├║i khß╗ë v├áng
+81	Hang quß╗╖ chim
+82	N├║i khß╗ë ─æen
+83	Hang khß╗ë ─æen
+84	Si├¬u Thß╗ï
+92	Th├ánh phß╗æ ph├¡a ─æ├┤ng
+93	Th├ánh phß╗æ ph├¡a nam
+94	─Éß║úo Bal├¬
+96	Cao nguy├¬n
+97	Th├ánh phß╗æ ph├¡a bß║»c
+98	Ngß╗ìn n├║i ph├¡a bß║»c
+99	Thung l┼⌐ng ph├¡a bß║»c
+100	Thß╗ï trß║Ñn Ginder
+102	Nh├á Bunma
+103	V├╡ ─æ├ái X├¬n bß╗ì hung
+105	C├ính ─æß╗ông tuyß║┐t
+106	Rß╗½ng tuyß║┐t
+107	N├║i tuyß║┐t
+108	D├▓ng s├┤ng b─âng
+109	Rß╗½ng b─âng
+110	Hang b─âng
+122	Ng┼⌐ H├ánh S╞ín
+123	Ng┼⌐ H├ánh S╞ín
+124	Ng┼⌐ H├ánh S╞ín
+131	H├ánh Tinh Yardart
+132	H├ánh Tinh Yardart 2
+133	H├ánh Tinh Yardart 3
+135	─Éß╗Öng hß║úi tß║╖c
+136	Hang Bß║ích Tuß╗Öc
+137	─Éß╗Öng kho b├íu
+138	Cß║úng hß║úi tß║╖c
+141	Con ─æ╞░ß╗¥ng rß║»n ─æß╗Öc
+142	Con ─æ╞░ß╗¥ng rß║»n ─æß╗Öc
+143	Con ─æ╞░ß╗¥ng rß║»n ─æß╗Öc
+144	Hoang mß║íc
+part_cnt	max_part
+2166	2165
+id	name	data_location
+1370	a9mabu6sao	[47,784,340]
+1369	Minh Viß╗çt	[6,534,336]
+1368	duvuyp	[5,1227,408]
+1367	admin	[5,522,384]
+#NRO Anti-DDoS Shield Configuration (Hot-Reloadable via Web Admin)
+#Wed Dec 23 14:14:49 ICT 2026
+ddos.enabled=true
+ddos.idle_timeout_ms=180000
+ddos.max_global_connections=1500
+ddos.os_firewall_block=false
+ddos.max_connects_per_window=12
+ddos.max_packets_per_sec=120
+ddos.max_per_ip=3
+ddos.whitelist=0\:0\:0\:0\:0\:0\:0\:1,123.22.119.40,127.0.0.1,\:\:1
+ddos.perm_bans=
+ddos.auto_ban_minutes=10
+ddos.connect_window_sec=10
+ddos.max_packet_bytes=16384
+ddos.handshake_timeout_ms=15000
+
+Config.properties:7:server.ip=163.227.231.243
+Config.properties:8:server.port=14445
+Config.properties:19:database.name=nro
+?? ddos_config.properties
+?? vps_diag.txt
+
+
