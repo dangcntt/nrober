@@ -62,7 +62,25 @@ import shop_ky_gui.ConsignShopService;
 
 public class Controller implements IMessageHandler {
 
-    private int errors;
+    private static final long ERROR_LOG_INTERVAL_MS = 10_000L;
+    private final java.util.concurrent.ConcurrentHashMap<Integer, Long> lastErrorLogByCmd = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private void logMessageError(int cmd, Player player, Exception e) {
+        long now = System.currentTimeMillis();
+        boolean[] shouldLog = {false};
+        lastErrorLogByCmd.compute(cmd, (k, last) -> {
+            if (last == null || now - last >= ERROR_LOG_INTERVAL_MS) {
+                shouldLog[0] = true;
+                return now;
+            }
+            return last;
+        });
+        if (shouldLog[0]) {
+            Logger.logException(Controller.class, e);
+            Logger.errorln("Lỗi function: 'onMessage'\n");
+            Logger.errorln("Lỗi controller message command: " + cmd + (player != null ? (" | player=" + player.name) : "") + "\n");
+        }
+    }
 
     private static Controller instance;
 
@@ -105,6 +123,10 @@ public class Controller implements IMessageHandler {
                                 quantity = _msg.reader().readInt();
                             } else {
                                 quantity = _msg.reader().readByte();
+                            }
+                            if (money < 0) {
+                                Service.gI().sendThongBao(player, "Giá không hợp lệ");
+                                break;
                             }
                             if (quantity > 0) {
                                 ConsignShopService.gI().KiGui(player, idItem, money, moneyType, quantity);
@@ -170,7 +192,9 @@ public class Controller implements IMessageHandler {
                     if (player != null) {
                         if (player.type == 0 && player.maxTime == 30) {
                             ChangeMapService.gI().changeMapBySpaceShip(player, 102, -1, Util.nextInt(60, 200));
-                            player.idMark.setGotoFuture(false);
+                            if (player.idMark != null) {
+                                player.idMark.setGotoFuture(false);
+                            }
                         } else if (player.type == 1 && player.maxTime == 5) {
                             if (player.idMark != null && player.idMark.isGoToBDKB()) {
                                 ChangeMapService.gI().changeMap(player, MapService.gI().getMapCanJoin(player, 135, -1), 35, 35);
@@ -186,15 +210,24 @@ public class Controller implements IMessageHandler {
                                 ChangeMapService.gI().changeMap(player, 160, -1, -1, 5);
                             }
                         } else if (player.type == 3 && player.maxTime == 5) {
-                            ChangeMapService.gI().changeMap(player, player.idMark.getZoneKhiGasHuyDiet(), player.idMark.getXMapKhiGasHuyDiet(), player.idMark.getYMapKhiGasHuyDiet());
-                            player.idMark.setZoneKhiGasHuyDiet(null);
+                            if (player.idMark != null && player.idMark.getZoneKhiGasHuyDiet() != null) {
+                                ChangeMapService.gI().changeMap(player, player.idMark.getZoneKhiGasHuyDiet(), player.idMark.getXMapKhiGasHuyDiet(), player.idMark.getYMapKhiGasHuyDiet());
+                                player.idMark.setZoneKhiGasHuyDiet(null);
+                            }
                         } else if (player.type == 4 && player.maxTime == 5) {
                             if (player.idMark != null && player.idMark.isGoToKGHD()) {
                                 ChangeMapService.gI().changeMap(player, MapService.gI().getMapCanJoin(player, 149, -1), 100 + (Util.nextInt(-10, 10)), 336);
                                 player.idMark.setGoToKGHD(false);
                             }
                         } else if (player.type == 5 && player.maxTime == 5) {
-                            ChangeMapService.gI().changeMap(player, MapService.gI().getMapCanJoin(player, 156, -1), 100 + (Util.nextInt(-10, 10)), 336);
+                            if (player.idMark != null && player.nPoint != null
+                                    && player.nPoint.power >= 40_000_000_000L
+                                    && player.idMark.getNpcChose() != null
+                                    && player.idMark.getNpcChose().tempId == ConstNpc.GIUMA_DAU_BO) {
+                                ChangeMapService.gI().changeMap(player, MapService.gI().getMapCanJoin(player, 156, -1), 100 + (Util.nextInt(-10, 10)), 336);
+                                player.type = -1;
+                                player.maxTime = -1;
+                            }
                         }
                     }
                     break;
@@ -415,7 +448,7 @@ public class Controller implements IMessageHandler {
                             }
                             int[] indexItem = new int[len];
                             for (int i = 0; i < indexItem.length; i++) {
-                                indexItem[i] = _msg.reader().readByte();
+                                indexItem[i] = _msg.reader().readUnsignedByte();
                             }
                             CombineService.gI().showInfoCombine(player, indexItem);
                         } catch (IOException e) {
@@ -721,7 +754,9 @@ public class Controller implements IMessageHandler {
                             Service.gI().sendThongBao(player, "Link không hợp lệ! Ví dụ: https://trathutuoitho.online");
                         }
                     } else if (sub == 3) {
-                        ServerManager.sendActiveBosses(_session);
+                        if (player != null) {
+                            ServerManager.sendActiveBosses(_session);
+                        }
                     } else if (EventManager.FEATURE_CMD120_EXT && (sub == 4 || sub == 5 || sub == 6)) {
                         if (CommandRateLimiter.gI().allow(_session.getID(), 120, sub)) {
                             if (sub == 4) {
@@ -740,18 +775,13 @@ public class Controller implements IMessageHandler {
                     break;
             }
         } catch (Exception e) {
-            if (errors < 5) {
-                errors++;
-                Logger.logException(Controller.class, e);
-                if (player != null) {
-                    //Logger.warning("Player: " + player.name + "\n");
-                }
-                Logger.errorln("Lỗi function: 'onMessage'\n");
-                Logger.errorln("Lỗi controller message command: " + _msg.command + "\n");
-            }
+            int errCmd = _msg != null ? _msg.command : -9999;
+            logMessageError(errCmd, player, e);
         } finally {
-            _msg.cleanup();
-            _msg.dispose();
+            if (_msg != null) {
+                _msg.cleanup();
+                _msg.dispose();
+            }
             long timeDo = System.currentTimeMillis() - st;
             if (timeDo > 10000) {
                 //Logger.warning(_msg.command + " - TimeOut: " + timeDo + " ms\n");
@@ -916,6 +946,9 @@ public class Controller implements IMessageHandler {
     }
 
     public void createChar(MySession session, Message msg) {
+        if (session == null || session.userId <= 0 || session.uu == null || session.pp == null) {
+            return;
+        }
         if (!Maintenance.isRunning) {
             LocalResultSet rs = null;
             boolean created = false;
@@ -999,6 +1032,7 @@ public class Controller implements IMessageHandler {
             ItemTimeService.gI().sendCanAutoPlay(player);
             player.start();
         } catch (Exception e) {
+            Logger.logException(Controller.class, e);
         }
     }
 

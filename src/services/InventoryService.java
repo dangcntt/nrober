@@ -42,46 +42,60 @@ public class InventoryService {
     }
 
     public Item findItem(List<Item> list, int tempId) {
-        try {
-            for (Item item : list) {
-                if (item.isNotNullItem() && item.template.id == tempId) {
-                    return item;
-                }
+        if (list == null) {
+            return null;
+        }
+        for (Item item : list) {
+            if (item != null && item.isNotNullItem() && item.template != null && item.template.id == tempId) {
+                return item;
             }
-        } catch (Exception e) {
         }
         return null;
     }
 
     public Item findItemBody(Player player, int tempId) {
+        if (player == null || player.inventory == null) {
+            return null;
+        }
         return this.findItem(player.inventory.itemsBody, tempId);
     }
 
     public Item findItemBag(Player player, int tempId) {
+        if (player == null || player.inventory == null) {
+            return null;
+        }
         return this.findItem(player.inventory.itemsBag, tempId);
     }
 
     public Item findItemBox(Player player, int tempId) {
+        if (player == null || player.inventory == null) {
+            return null;
+        }
         return this.findItem(player.inventory.itemsBox, tempId);
     }
 
     public boolean isExistItem(List<Item> list, int tempId) {
-        try {
-            return this.findItem(list, tempId) != null;
-        } catch (Exception e) {
-            return false;
-        }
+        return this.findItem(list, tempId) != null;
     }
 
     public boolean isExistItemBody(Player player, int tempId) {
+        if (player == null || player.inventory == null) {
+            return false;
+        }
         return this.isExistItem(player.inventory.itemsBody, tempId);
     }
 
     public boolean isExistItemBag(Player player, int tempId) {
+        if (player == null || player.inventory == null) {
+            return false;
+        }
         return this.isExistItem(player.inventory.itemsBag, tempId);
     }
 
     public boolean isExistItemBox(Player player, int tempId) {
+        if (player == null || player.inventory == null) {
+            return false;
+        }
         return this.isExistItem(player.inventory.itemsBox, tempId);
     }
 
@@ -210,21 +224,30 @@ public class InventoryService {
     }
 
     public void subQuantityItemsBag(Player player, Item item, int quantity) {
+        if (player == null || player.inventory == null) {
+            return;
+        }
         subQuantityItem(player.inventory.itemsBag, item, quantity);
     }
 
     public void subQuantityItemsBody(Player player, Item item, int quantity) {
+        if (player == null || player.inventory == null) {
+            return;
+        }
         subQuantityItem(player.inventory.itemsBody, item, quantity);
     }
 
     public void subQuantityItemsBox(Player player, Item item, int quantity) {
+        if (player == null || player.inventory == null) {
+            return;
+        }
         subQuantityItem(player.inventory.itemsBox, item, quantity);
     }
 
     public void subQuantityItem(List<Item> items, Item item, int quantity) {
-        if (item != null && quantity > 0) {
+        if (items != null && item != null && quantity > 0) {
             for (Item it : items) {
-                if (item.equals(it)) {
+                if (it != null && item.equals(it)) {
                     it.quantity -= quantity;
                     if (it.quantity <= 0) {
                         this.removeItem(items, item);
@@ -335,7 +358,9 @@ public class InventoryService {
         // Kiểm tra các vật phẩm có ID đặc biệt
         if (item.getId() == 691 || item.getId() == 692 || item.getId() == 693) {
             List<Item> itemsBody = player.inventory.itemsBody;
-            if (itemsBody.get(0).isNotNullItem() && itemsBody.get(5).isNotNullItem()) {
+            if (itemsBody.size() > 5
+                    && itemsBody.get(0) != null && itemsBody.get(0).isNotNullItem()
+                    && itemsBody.get(5) != null && itemsBody.get(5).isNotNullItem()) {
                 Service.gI().sendThongBaoOK(player.isPet ? ((Pet) player).master : player, "Vui lòng cởi áo để có thể sử dụng!");
                 return sItem;
             }
@@ -635,6 +660,17 @@ public class InventoryService {
                     Service.gI().sendThongBao(player, "Không thể cất vàng vào rương");
                     return;
                 }
+                if (item.template.type == 13
+                        || item.template.type == 9
+                        || item.template.type == 10
+                        || item.template.type == 34
+                        || item.template.id == 453
+                        || item.template.id == 74
+                        || item.template.id == 517
+                        || item.template.id == 518) {
+                    Service.gI().sendThongBao(player, "Không thể cất vật phẩm này vào rương");
+                    return;
+                }
 
                 added = addItemBox(player, item);
 
@@ -665,7 +701,7 @@ public class InventoryService {
             Item item = player.inventory.itemsBody.get(index);
             if (item != null && item.isNotNullItem()) {
                 player.inventory.itemsBody.set(index, putItemBox(player, item));
-                sortItems(player.inventory.itemsBag);
+                sortItems(player.inventory.itemsBox);
                 moved = true;
             }
         }
@@ -682,107 +718,30 @@ public class InventoryService {
     }
 
     public void sendItemBags(Player player) {
-        sortItems(player.inventory.itemsBag);
-        Message msg;
+        if (player == null || player.inventory == null) {
+            return;
+        }
+        Message msg = null;
         try {
             msg = new Message(-36);
-            msg.writer().writeByte(0);
-            msg.writer().writeByte(player.inventory.itemsBag.size());
-            for (int i = 0; i < player.inventory.itemsBag.size(); i++) {
-                Item item = player.inventory.itemsBag.get(i);
-                if (!item.isNotNullItem()) {
-                     msg.writer().writeShort(-1);
-                    continue;
-                }
-                msg.writer().writeShort(item.template.id);
-                msg.writer().writeInt(item.quantity);
-                msg.writer().writeUTF(item.getInfo());
-                msg.writer().writeUTF(item.getContent());
-                msg.writer().writeByte(item.itemOptions.size()); //options
-                for (int j = 0; j < item.itemOptions.size(); j++) {
-                    if (item.itemOptions.get(j).optionTemplate.id == 213) {
-                        int opId = 213;
-                        int param = item.itemOptions.get(j).param;
-                        if (param > 1_000_000) {
-                            opId = 223;
-                            param /= 1_000_000;
-                        } else if (param > 1000) {
-                            opId = 222;
-                            param /= 1000;
-                        }
-                        msg.writer().writeByte(opId);
-                        msg.writer().writeShort(param);
-                    } else {
-                        msg.writer().writeByte(item.itemOptions.get(j).optionTemplate.id);
-                        msg.writer().writeShort(item.itemOptions.get(j).param);
+            synchronized (player.inventory) {
+                sortItems(player.inventory.itemsBag);
+                msg.writer().writeByte(0);
+                msg.writer().writeByte(player.inventory.itemsBag.size());
+                for (int i = 0; i < player.inventory.itemsBag.size(); i++) {
+                    Item item = player.inventory.itemsBag.get(i);
+                    if (item == null || !item.isNotNullItem()) {
+                        msg.writer().writeShort(-1);
+                        continue;
                     }
-                }
-            }
-
-            player.sendMessage(msg);
-            msg.cleanup();
-        } catch (Exception e) {
-        }
-    }
-
-    public void sendItemBody(Player player) {
-        Message msg;
-        try {
-            msg = new Message(-37);
-            msg.writer().writeByte(0);
-            msg.writer().writeShort(player.getHead());
-            msg.writer().writeByte(player.inventory.itemsBody.size());
-            for (Item item : player.inventory.itemsBody) {
-                if (!item.isNotNullItem()) {
-                    msg.writer().writeShort(-1);
-                } else {
                     msg.writer().writeShort(item.template.id);
                     msg.writer().writeInt(item.quantity);
                     msg.writer().writeUTF(item.getInfo());
                     msg.writer().writeUTF(item.getContent());
                     List<Item.ItemOption> itemOptions = item.itemOptions;
-                    msg.writer().writeByte(itemOptions.size());
-                    for (Item.ItemOption itemOption : itemOptions) {
-                        if (itemOption.optionTemplate.id == 213) {
-                            int opId = 213;
-                            int param = itemOption.param;
-                            if (param > 1_000_000) {
-                                opId = 223;
-                                param /= 1_000_000;
-                            } else if (param > 1000) {
-                                opId = 222;
-                                param /= 1000;
-                            }
-                            msg.writer().writeByte(opId);
-                            msg.writer().writeShort(param);
-                        } else {
-                            msg.writer().writeByte(itemOption.optionTemplate.id);
-                            msg.writer().writeShort(itemOption.param);
-                        }
-                    }
-                }
-            }
-            player.sendMessage(msg);
-            msg.cleanup();
-        } catch (Exception e) {
-        }
-        Service.gI().Send_Caitrang(player);
-    }
-
-    public void sendItemBox(Player player) {
-        Message msg;
-        try {
-            msg = new Message(-35);
-            msg.writer().writeByte(0);
-            msg.writer().writeByte(player.inventory.itemsBox.size());
-            for (Item it : player.inventory.itemsBox) {
-                msg.writer().writeShort(it.isNotNullItem() ? it.template.id : -1);
-                if (it.isNotNullItem()) {
-                    msg.writer().writeInt(it.quantity);
-                    msg.writer().writeUTF(it.getInfo());
-                    msg.writer().writeUTF(it.getContent());
-                    msg.writer().writeByte(it.itemOptions.size());
-                    for (Item.ItemOption io : it.itemOptions) {
+                    msg.writer().writeByte(itemOptions.size()); //options
+                    for (int j = 0; j < itemOptions.size(); j++) {
+                        Item.ItemOption io = itemOptions.get(j);
                         if (io.optionTemplate.id == 213) {
                             int opId = 213;
                             int param = io.param;
@@ -803,8 +762,112 @@ public class InventoryService {
                 }
             }
             player.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
+        }
+    }
+
+    public void sendItemBody(Player player) {
+        if (player == null || player.inventory == null) {
+            return;
+        }
+        short head = player.getHead();
+        Message msg = null;
+        try {
+            msg = new Message(-37);
+            synchronized (player.inventory) {
+                msg.writer().writeByte(0);
+                msg.writer().writeShort(head);
+                msg.writer().writeByte(player.inventory.itemsBody.size());
+                for (Item item : player.inventory.itemsBody) {
+                    if (item == null || !item.isNotNullItem()) {
+                        msg.writer().writeShort(-1);
+                    } else {
+                        msg.writer().writeShort(item.template.id);
+                        msg.writer().writeInt(item.quantity);
+                        msg.writer().writeUTF(item.getInfo());
+                        msg.writer().writeUTF(item.getContent());
+                        List<Item.ItemOption> itemOptions = item.itemOptions;
+                        msg.writer().writeByte(itemOptions.size());
+                        for (Item.ItemOption itemOption : itemOptions) {
+                            if (itemOption.optionTemplate.id == 213) {
+                                int opId = 213;
+                                int param = itemOption.param;
+                                if (param > 1_000_000) {
+                                    opId = 223;
+                                    param /= 1_000_000;
+                                } else if (param > 1000) {
+                                    opId = 222;
+                                    param /= 1000;
+                                }
+                                msg.writer().writeByte(opId);
+                                msg.writer().writeShort(param);
+                            } else {
+                                msg.writer().writeByte(itemOption.optionTemplate.id);
+                                msg.writer().writeShort(itemOption.param);
+                            }
+                        }
+                    }
+                }
+            }
+            player.sendMessage(msg);
+        } catch (Exception e) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
+        }
+        Service.gI().Send_Caitrang(player);
+    }
+
+    public void sendItemBox(Player player) {
+        if (player == null || player.inventory == null) {
+            return;
+        }
+        Message msg = null;
+        try {
+            msg = new Message(-35);
+            synchronized (player.inventory) {
+                msg.writer().writeByte(0);
+                msg.writer().writeByte(player.inventory.itemsBox.size());
+                for (Item it : player.inventory.itemsBox) {
+                    boolean valid = it != null && it.isNotNullItem();
+                    msg.writer().writeShort(valid ? it.template.id : -1);
+                    if (valid) {
+                        msg.writer().writeInt(it.quantity);
+                        msg.writer().writeUTF(it.getInfo());
+                        msg.writer().writeUTF(it.getContent());
+                        msg.writer().writeByte(it.itemOptions.size());
+                        for (Item.ItemOption io : it.itemOptions) {
+                            if (io.optionTemplate.id == 213) {
+                                int opId = 213;
+                                int param = io.param;
+                                if (param > 1_000_000) {
+                                    opId = 223;
+                                    param /= 1_000_000;
+                                } else if (param > 1000) {
+                                    opId = 222;
+                                    param /= 1000;
+                                }
+                                msg.writer().writeByte(opId);
+                                msg.writer().writeShort(param);
+                            } else {
+                                msg.writer().writeByte(io.optionTemplate.id);
+                                msg.writer().writeShort(io.param);
+                            }
+                        }
+                    }
+                }
+            }
+            player.sendMessage(msg);
+        } catch (Exception e) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
         this.openBox(player);
     }
@@ -840,22 +903,28 @@ public class InventoryService {
             } catch (Exception e) {
             }
             player.charms.addTimeCharms(item.template.id, min);
+            item.quantity = 0;
             return true;
         }
 
         switch (item.template.id) {
             case 453: //tàu tennis
                 player.haveTennisSpaceShip = true;
+                item.quantity = 0;
                 return true;
             case 74: //đùi gà nướng
                 player.nPoint.setFullHpMp();
                 PlayerService.gI().sendInfoHpMp(player);
+                item.quantity = 0;
                 return true;
         }
         return false;
     }
 
     public boolean addItemBag(Player player, Item item) {
+        if (player == null || player.inventory == null || item == null || item.template == null || item.quantity <= 0) {
+            return false;
+        }
         //ngọc rồng đen
         if (ItemMapService.gI().isBlackBall(item.template.id)) {
             return BlackBallWarService.gI().pickBlackBall(player, item);
@@ -886,8 +955,9 @@ public class InventoryService {
                     }
                 } catch (Exception ignored) {
                 }
-                if (player.inventory.gold + gain <= Inventory.LIMIT_GOLD) {
+                if (gain >= 0 && gain <= Inventory.LIMIT_GOLD - player.inventory.gold) {
                     player.inventory.gold += gain;
+                    item.quantity = 0;
                     Service.gI().sendMoney(player);
                     return true;
                 } else {
@@ -900,6 +970,7 @@ public class InventoryService {
                     gem = Integer.MAX_VALUE;
                 }
                 player.inventory.gem = (int) gem;
+                item.quantity = 0;
                 Service.gI().sendMoney(player);
                 return true;
             case 34:
@@ -908,6 +979,7 @@ public class InventoryService {
                     ruby = Integer.MAX_VALUE;
                 }
                 player.inventory.ruby = (int) ruby;
+                item.quantity = 0;
                 Service.gI().sendMoney(player);
                 return true;
         }
@@ -916,6 +988,7 @@ public class InventoryService {
         if (item.template.id == 517) {
             if (player.inventory.itemsBag.size() < Inventory.MAX_ITEMS_BAG) {
                 player.inventory.itemsBag.add(ItemService.gI().createItemNull());
+                item.quantity = 0;
                 Service.gI().sendThongBaoOK(player, "Hành trang của bạn đã được mở rộng thêm 1 ô");
                 return true;
             } else {
@@ -925,6 +998,7 @@ public class InventoryService {
         } else if (item.template.id == 518) {
             if (player.inventory.itemsBox.size() < Inventory.MAX_ITEMS_BOX) {
                 player.inventory.itemsBox.add(ItemService.gI().createItemNull());
+                item.quantity = 0;
                 Service.gI().sendThongBaoOK(player, "Rương đồ của bạn đã được mở rộng thêm 1 ô");
                 return true;
             } else {
@@ -963,6 +1037,12 @@ public class InventoryService {
     }
 
     public boolean addItemList(List<Item> items, Item itemAdd) {
+        if (items == null || itemAdd == null || itemAdd.template == null || itemAdd.quantity <= 0) {
+            return false;
+        }
+        if (itemAdd.itemOptions == null) {
+            itemAdd.itemOptions = new ArrayList<>();
+        }
         if (itemAdd.itemOptions.isEmpty()) {
             itemAdd.itemOptions.add(new Item.ItemOption(73, 0));
         }
@@ -970,54 +1050,74 @@ public class InventoryService {
         int[] idParam = isItemIncrementalOption(itemAdd);
         if (idParam[0] != -1) {
             for (Item it : items) {
-                if (it.isNotNullItem() && it.template.id == itemAdd.template.id) {
+                if (it != null && it.isNotNullItem() && it.template != null && it.template.id == itemAdd.template.id && it.itemOptions != null) {
+                    boolean updated = false;
                     for (Item.ItemOption io : it.itemOptions) {
-                        if (io.optionTemplate.id == idParam[0]) {
-                            io.param += idParam[1];
+                        if (io != null && io.optionTemplate != null && io.optionTemplate.id == idParam[0]) {
+                            long newParam = (long) io.param + (long) idParam[1];
+                            if (newParam > Integer.MAX_VALUE) {
+                                newParam = Integer.MAX_VALUE;
+                            } else if (newParam < Integer.MIN_VALUE) {
+                                newParam = Integer.MIN_VALUE;
+                            }
+                            io.param = (int) newParam;
+                            updated = true;
+                            break;
                         }
                     }
-                    itemAdd.quantity = 0;
-                    return true;
+                    if (updated) {
+                        itemAdd.quantity = 0;
+                        return true;
+                    }
                 }
             }
         }
         if (itemAdd.template.isUpToUp) {
+            boolean isHighStack = (itemAdd.template.id >= 1066 && itemAdd.template.id <= 1070)
+                    || itemAdd.template.id == 457
+                    || itemAdd.template.id == 610
+                    || itemAdd.template.type == 14
+                    || itemAdd.template.id == 2048
+                    || (itemAdd.template.id > 2049 && itemAdd.template.id < 2056)
+                    || itemAdd.template.id == 821
+                    || itemAdd.template.id == 2075;
+            int maxStack = isHighStack ? 100_000_000 : 99999;
+
+            // Dry-run total remaining capacity before mutating any stack
+            long remainingCapacity = 0L;
+            boolean hasEmptySlot = false;
             for (Item it : items) {
-                if (!it.isNotNullItem() || it.template.id != itemAdd.template.id || (!checkListsEqual(it.itemOptions, itemAdd.itemOptions) && itemAdd.template.id != 2074 && !itemAdd.isDaNangCap() && !itemAdd.isManhTS()) || it.quantity >= 100_000_000) {
+                if (it == null || !it.isNotNullItem()) {
+                    hasEmptySlot = true;
+                    continue;
+                }
+                if (it.template == null || it.template.id != itemAdd.template.id
+                        || (!checkListsEqual(it.itemOptions, itemAdd.itemOptions) && itemAdd.template.id != 2074 && !itemAdd.isDaNangCap() && !itemAdd.isManhTS())
+                        || it.quantity < 0 || it.quantity >= maxStack) {
+                    continue;
+                }
+                remainingCapacity += (long) (maxStack - it.quantity);
+            }
+            if (!hasEmptySlot && remainingCapacity < (long) itemAdd.quantity) {
+                return false;
+            }
+
+            for (Item it : items) {
+                if (it == null || !it.isNotNullItem() || it.template == null || it.template.id != itemAdd.template.id
+                        || (!checkListsEqual(it.itemOptions, itemAdd.itemOptions) && itemAdd.template.id != 2074 && !itemAdd.isDaNangCap() && !itemAdd.isManhTS())
+                        || it.quantity < 0 || it.quantity >= maxStack) {
                     continue;
                 }
 
-                //========================ITEM TĂNG SỐ LƯỢNG========================
-                if ((itemAdd.template.id >= 1066 && itemAdd.template.id <= 1070) || itemAdd.template.id == 457
-                        || itemAdd.template.id == 610 || itemAdd.template.type == 14 || itemAdd.template.id == 2048
-                        || itemAdd.template.id > 2049 && itemAdd.template.id < 2056 || itemAdd.template.id == 821
-                        || itemAdd.template.id == 2075) {
-                    if (itemAdd.quantity <= 0) {
-                        continue;
-                    }
-                    long total = (long) it.quantity + itemAdd.quantity;
-                    if (total <= 100_000_000L) {
-                        it.quantity = (int) total;
-                        itemAdd.quantity = 0;
-                        return true;
-                    } else {
-                        int add = 100_000_000 - it.quantity;
-                        it.quantity = 100_000_000;
-                        itemAdd.quantity -= add;
-                        continue;
-                    }
-                }
-
-                if (it.quantity < 99999) {
-                    int add = 99999 - it.quantity;
-                    if (itemAdd.quantity <= add) {
-                        it.quantity += itemAdd.quantity;
-                        itemAdd.quantity = 0;
-                        return true;
-                    } else {
-                        it.quantity = 99999;
-                        itemAdd.quantity -= add;
-                    }
+                long total = (long) it.quantity + (long) itemAdd.quantity;
+                if (total <= maxStack) {
+                    it.quantity = (int) total;
+                    itemAdd.quantity = 0;
+                    return true;
+                } else {
+                    int add = maxStack - it.quantity;
+                    it.quantity = maxStack;
+                    itemAdd.quantity -= add;
                 }
             }
         }
@@ -1025,7 +1125,8 @@ public class InventoryService {
         //add item vào ô mới
         if (itemAdd.quantity > 0) {
             for (int i = 0; i < items.size(); i++) {
-                if (!items.get(i).isNotNullItem()) {
+                Item slot = items.get(i);
+                if (slot == null || !slot.isNotNullItem()) {
                     items.set(i, ItemService.gI().copyItem(itemAdd));
                     itemAdd.quantity = 0;
                     return true;
@@ -1036,12 +1137,20 @@ public class InventoryService {
     }
 
     public static boolean checkListsEqual(List<ItemOption> list1, List<ItemOption> list2) {
+        if (list1 == null || list2 == null) {
+            return list1 == list2;
+        }
         if (list1.size() != list2.size()) {
             return false;
         }
 
         for (int i = 0; i < list1.size(); i++) {
-            if (list1.get(i).optionTemplate.id != list2.get(i).optionTemplate.id || list1.get(i).param != list2.get(i).param) {
+            ItemOption o1 = list1.get(i);
+            ItemOption o2 = list2.get(i);
+            if (o1 == null || o2 == null || o1.optionTemplate == null || o2.optionTemplate == null) {
+                return false;
+            }
+            if (o1.optionTemplate.id != o2.optionTemplate.id || o1.param != o2.param) {
                 return false;
             }
         }
@@ -1060,7 +1169,13 @@ public class InventoryService {
      * @return id option tăng chỉ số - param
      */
     private int[] isItemIncrementalOption(Item item) {
+        if (item == null || item.itemOptions == null) {
+            return new int[]{-1, -1};
+        }
         for (Item.ItemOption io : item.itemOptions) {
+            if (io == null || io.optionTemplate == null) {
+                continue;
+            }
             switch (io.optionTemplate.id) {
                 case 1:
                     return new int[]{io.optionTemplate.id, io.param};

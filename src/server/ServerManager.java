@@ -27,6 +27,7 @@ import java.util.*;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import matches.giai_dau.The23rdMartialArtCongressManager;
 import matches.giai_dau.DeathOrAliveArenaManager;
 import matches.giai_dau.WorldMartialArtsTournamentManager;
@@ -78,8 +79,10 @@ public class ServerManager {
     public static int PORT = 14445;
     public static int EVENT_SEVER = 0;
     private static ServerManager instance;
+    private static final AtomicBoolean closing = new AtomicBoolean(false);
     public static boolean isRunning;
     private ScheduledExecutorService topUpdater;
+    private ScheduledExecutorService worldSched;
 
     public void init() {
         Manager.gI();
@@ -164,7 +167,7 @@ public class ServerManager {
                 Logger.logException(ServerManager.class, ex);
             }
             try {
-                java.util.concurrent.ScheduledExecutorService worldSched =
+                worldSched =
                         java.util.concurrent.Executors.newScheduledThreadPool(2, r -> {
                             Thread t = new Thread(r, "sprint-events-scheduler");
                             t.setDaemon(true);
@@ -181,7 +184,8 @@ public class ServerManager {
                         if (wb.isEnabled() && wb.isScheduledWindowNow() && !wb.isActive()) {
                             wb.startEvent(Math.max(1, Client.gI().getPlayers().size()));
                         }
-                    } catch (Exception ignored) {
+                    } catch (Exception ex) {
+                        Logger.logException(ServerManager.class, ex);
                     }
                     try {
                         if (services_dungeon.ClanWarService.isEnabled()
@@ -191,7 +195,8 @@ public class ServerManager {
                             }
                         }
                         // Round expiry (scheduled & manual endsAtMs) is handled by ClanWarService.onTick().
-                    } catch (Exception ignored) {
+                    } catch (Exception ex) {
+                        Logger.logException(ServerManager.class, ex);
                     }
                     try {
                         services.TriviaEventService tv = services.TriviaEventService.gI();
@@ -215,7 +220,8 @@ public class ServerManager {
                                 }
                             }
                         }
-                    } catch (Exception ignored) {
+                    } catch (Exception ex) {
+                        Logger.logException(ServerManager.class, ex);
                     }
                     try {
                         if (now.getHour() == 0 && now.getMinute() >= 5) {
@@ -228,13 +234,15 @@ public class ServerManager {
                                 database.RewardInboxDAO.expireOldEntries();
                             }
                         }
-                    } catch (Exception ignored) {
+                    } catch (Exception ex) {
+                        Logger.logException(ServerManager.class, ex);
                     }
                 }, 30L, 60L, java.util.concurrent.TimeUnit.SECONDS);
                 worldSched.scheduleAtFixedRate(() -> {
                     try {
                         services_dungeon.EndlessTowerService.gI().tickActiveTowers();
-                    } catch (Exception ignored) {
+                    } catch (Exception ex) {
+                        Logger.logException(ServerManager.class, ex);
                     }
                 }, 10L, 5L, java.util.concurrent.TimeUnit.SECONDS);
             } catch (Exception ex) {
@@ -290,7 +298,29 @@ public class ServerManager {
     private void stopTopUpdater() {
         if (topUpdater != null && !topUpdater.isShutdown()) {
             topUpdater.shutdown();
+            try {
+                if (!topUpdater.awaitTermination(3, TimeUnit.SECONDS)) {
+                    topUpdater.shutdownNow();
+                }
+            } catch (InterruptedException ie) {
+                topUpdater.shutdownNow();
+                Thread.currentThread().interrupt();
+            }
             System.out.println("Top updater stopped.");
+        }
+    }
+
+    private void stopWorldScheduler() {
+        if (worldSched != null && !worldSched.isShutdown()) {
+            worldSched.shutdown();
+            try {
+                if (!worldSched.awaitTermination(3, TimeUnit.SECONDS)) {
+                    worldSched.shutdownNow();
+                }
+            } catch (InterruptedException ie) {
+                worldSched.shutdownNow();
+                Thread.currentThread().interrupt();
+            }
         }
     }
 
@@ -379,6 +409,9 @@ public class ServerManager {
     }
 
     public void close() {
+        if (!closing.compareAndSet(false, true)) {
+            return;
+        }
         isRunning = false;
         try {
             Network.gI().stopConnect();
@@ -391,7 +424,18 @@ public class ServerManager {
             Logger.logException(ServerManager.class, e);
         }
         try {
+            stopWorldScheduler();
+        } catch (Exception e) {
+            Logger.logException(ServerManager.class, e);
+        }
+        try {
             services_dungeon.WorldBossCoopService.gI().shutdown();
+        } catch (Exception e) {
+            Logger.logException(ServerManager.class, e);
+        }
+        // Kick & save all online players BEFORE flushing clan / consign / mentor / telemetry state.
+        try {
+            Client.gI().close();
         } catch (Exception e) {
             Logger.logException(ServerManager.class, e);
         }
@@ -405,7 +449,16 @@ public class ServerManager {
         } catch (Exception e) {
             Logger.error("Lỗi save shop ký gửi!\n");
         }
-        Client.gI().close();
+        try {
+            services.NewbieMentorService.gI().shutdown();
+        } catch (Exception e) {
+            Logger.logException(ServerManager.class, e);
+        }
+        try {
+            TelemetryBiService.gI().flushAllNow();
+        } catch (Exception e) {
+            Logger.logException(ServerManager.class, e);
+        }
         PanelQuanLy.closeHost();
         WebAdminServer.gI().stop();
         Logger.success("SUCCESSFULLY MAINTENANCE!\n");
@@ -741,6 +794,9 @@ public class ServerManager {
     private static void activeCommandLine() {
         Scanner sc = new Scanner(System.in);
         while (true) {
+            if (!sc.hasNextLine()) {
+                break;
+            }
             String line = sc.nextLine();
             switch (line) {
                 case "bt":
