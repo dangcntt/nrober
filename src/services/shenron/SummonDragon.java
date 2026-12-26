@@ -1,7 +1,7 @@
 package services.shenron;
 
-import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import item.Item;
 import consts.ConstNpc;
 import consts.ConstPlayer;
@@ -73,34 +73,35 @@ public class SummonDragon {
             = new String[]{"Giàu có\n+200\nNgọc", "+2 Tr\nSức mạnh\nvà tiềm năng", "Giàu có\n+20 Tr\nVàng"};
     //--------------------------------------------------------------------------
     private static SummonDragon instance;
-    private final Map pl_dragonStar;
+    private final Map<Long, Byte> pl_dragonStar;
     private long lastTimeShenronAppeared;
-    private long lastTimeShenronWait;
+    private volatile long lastTimeShenronWait;
     private final int timeResummonShenron = 600000;
-    private boolean isShenronAppear;
+    private volatile boolean isShenronAppear;
     private final int timeShenronWait = 300000;
 
     private final Thread update;
-    private boolean active;
+    private volatile boolean active;
 
-    public boolean isPlayerDisconnect;
-    public Player playerSummonShenron;
-    private int playerSummonShenronId;
-    private Zone mapShenronAppear;
+    public volatile boolean isPlayerDisconnect;
+    public volatile Player playerSummonShenron;
+    private volatile int playerSummonShenronId;
+    private volatile Zone mapShenronAppear;
     private byte shenronStar;
     private int menuShenron;
     private byte select;
 
     private SummonDragon() {
-        this.pl_dragonStar = new HashMap<>();
+        this.pl_dragonStar = new ConcurrentHashMap<>();
         this.update = new Thread(() -> {
             while (active && !Maintenance.isRunning) {
                 try {
                     if (isShenronAppear) {
-                        if (isPlayerDisconnect) {
-                            List<Player> players = mapShenronAppear.getPlayers();
+                        Zone mapAppear = mapShenronAppear;
+                        if (isPlayerDisconnect && mapAppear != null) {
+                            List<Player> players = mapAppear.getPlayers();
                             for (Player plMap : players) {
-                                if (plMap.isPl() && plMap.id == playerSummonShenronId) {
+                                if (plMap != null && plMap.isPl() && plMap.id == playerSummonShenronId) {
                                     playerSummonShenron = plMap;
                                     reSummonShenron();
                                     isPlayerDisconnect = false;
@@ -137,67 +138,99 @@ public class SummonDragon {
     }
 
     public void openMenuSummonShenron(Player pl, byte dragonBallStar) {
-        this.pl_dragonStar.put(pl, dragonBallStar);
+        if (pl == null) {
+            return;
+        }
+        this.pl_dragonStar.put(pl.id, dragonBallStar);
         NpcService.gI().createMenuConMeo(pl, ConstNpc.SUMMON_SHENRON, -1, "Bạn muốn gọi rồng thần ?",
                 "Hướng\ndẫn thêm\n(mới)", "Gọi\nRồng Thần\n" + dragonBallStar + " Sao");
     }
 
     public void summonShenron(Player pl) {
+        if (pl == null || pl.zone == null) {
+            return;
+        }
         if (pl.zone.map.mapId == 0 || pl.zone.map.mapId == 7 || pl.zone.map.mapId == 14) {
-            if (checkShenronBall(pl)) {
+            Byte starObj;
+            synchronized (this) {
+                starObj = this.pl_dragonStar.get(pl.id);
+                if (starObj == null) {
+                    return;
+                }
+                if (!checkShenronBall(pl)) {
+                    return;
+                }
                 if (isShenronAppear) {
                     Service.gI().sendThongBao(pl, "Không thể thực hiện");
                     return;
                 }
-
-                if (Util.canDoWithTime(lastTimeShenronAppeared, timeResummonShenron)) {
-                    //gọi rồng
-                    playerSummonShenron = pl;
-                    playerSummonShenronId = (int) pl.id;
-                    mapShenronAppear = pl.zone;
-                    byte dragonStar = (byte) pl_dragonStar.get(playerSummonShenron);
-                    int begin = NGOC_RONG_1_SAO;
-                    switch (dragonStar) {
-                        case 2:
-                            begin = NGOC_RONG_2_SAO;
-                            break;
-                        case 3:
-                            begin = NGOC_RONG_3_SAO;
-                            break;
-                    }
-                    for (int i = begin; i <= NGOC_RONG_7_SAO; i++) {
-                        try {
-                            InventoryService.gI().subQuantityItemsBag(pl, InventoryService.gI().findItemBag(pl, i), 1);
-                        } catch (Exception ex) {
-                        }
-                    }
-                    InventoryService.gI().sendItemBags(pl);
-                    sendNotifyShenronAppear();
-                    activeShenron(pl, true, SummonDragon.DRAGON_SHENRON);
-                    sendBlackGokuhesShenron(pl);
-                } else {
+                if (!Util.canDoWithTime(lastTimeShenronAppeared, timeResummonShenron)) {
                     int timeLeft = (int) ((timeResummonShenron - (System.currentTimeMillis() - lastTimeShenronAppeared)) / 1000);
                     Service.gI().sendThongBao(pl, "Vui lòng đợi " + (timeLeft < 7200 ? timeLeft + " giây" : timeLeft / 60 + " phút") + " nữa");
+                    return;
+                }
+                // Đặt trạng thái trước khi trừ ngọc rồng để chống race gọi 2 lần
+                isShenronAppear = true;
+                lastTimeShenronWait = System.currentTimeMillis();
+                playerSummonShenron = pl;
+                playerSummonShenronId = (int) pl.id;
+                mapShenronAppear = pl.zone;
+                shenronStar = starObj;
+            }
+            byte dragonStar = starObj;
+            int begin = NGOC_RONG_1_SAO;
+            switch (dragonStar) {
+                case 2:
+                    begin = NGOC_RONG_2_SAO;
+                    break;
+                case 3:
+                    begin = NGOC_RONG_3_SAO;
+                    break;
+            }
+            synchronized (pl.inventory) {
+                for (int i = begin; i <= NGOC_RONG_7_SAO; i++) {
+                    Item ball = InventoryService.gI().findItemBag(pl, i);
+                    if (ball == null) {
+                        synchronized (this) {
+                            isShenronAppear = false;
+                            playerSummonShenron = null;
+                            playerSummonShenronId = -1;
+                            mapShenronAppear = null;
+                        }
+                        Service.gI().sendThongBao(pl, "Bạn còn thiếu viên ngọc rồng " + (i - NGOC_RONG_1_SAO + 1) + " sao");
+                        return;
+                    }
+                }
+                for (int i = begin; i <= NGOC_RONG_7_SAO; i++) {
+                    Item ball = InventoryService.gI().findItemBag(pl, i);
+                    if (ball != null) {
+                        InventoryService.gI().subQuantityItemsBag(pl, ball, 1);
+                    }
                 }
             }
+            InventoryService.gI().sendItemBags(pl);
+            sendNotifyShenronAppear();
+            activeShenron(pl, true, SummonDragon.DRAGON_SHENRON);
+            sendBlackGokuhesShenron(pl);
         } else {
             Service.gI().sendThongBao(pl, "Chỉ được gọi rồng thần ở ngôi làng trước nhà");
         }
     }
 
     private void reSummonShenron() {
-        activeShenron(playerSummonShenron, true, SummonDragon.DRAGON_SHENRON);
-        sendBlackGokuhesShenron(playerSummonShenron);
+        if (playerSummonShenron != null) {
+            activeShenron(playerSummonShenron, true, SummonDragon.DRAGON_SHENRON);
+            sendBlackGokuhesShenron(playerSummonShenron);
+        }
     }
 
     private void sendBlackGokuhesShenron(Player pl) {
-        byte dragonStar;
-        try {
-            dragonStar = (byte) pl_dragonStar.get(pl);
-            this.shenronStar = dragonStar;
-        } catch (Exception e) {
-            dragonStar = this.shenronStar;
+        if (pl == null) {
+            return;
         }
+        Byte starObj = pl_dragonStar.get(pl.id);
+        byte dragonStar = (starObj != null) ? starObj : this.shenronStar;
+        this.shenronStar = dragonStar;
         switch (dragonStar) {
             case 1:
                 NpcService.gI().createMenuRongThieng(pl, ConstNpc.SHENRON_1_1, SHENRON_SAY, SHENRON_1_STAR_WISHES_1);
@@ -212,11 +245,14 @@ public class SummonDragon {
     }
 
     private void activeShenron(Player pl, boolean appear, byte type) {
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(-83);
             msg.writer().writeByte(appear ? 0 : (byte) 1);
             if (appear) {
+                if (pl == null || pl.zone == null) {
+                    return;
+                }
                 BadgesTaskService.updateCountBagesTask(pl, ConstTaskBadges.TRUM_UOC_RONG, 1);
                 msg.writer().writeShort(pl.zone.map.mapId);
                 msg.writer().writeShort(pl.zone.map.bgId);
@@ -232,11 +268,19 @@ public class SummonDragon {
             }
             Service.gI().sendMessAllPlayer(msg);
         } catch (Exception e) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     private boolean checkShenronBall(Player pl) {
-        byte dragonStar = (byte) this.pl_dragonStar.get(pl);
+        Byte starObj = this.pl_dragonStar.get(pl.id);
+        if (starObj == null) {
+            return false;
+        }
+        byte dragonStar = starObj;
         if (dragonStar == 1) {
             if (!InventoryService.gI().isExistItemBag(pl, NGOC_RONG_2_SAO)) {
                 Service.gI().sendThongBao(pl, "Bạn còn thiếu 1 viên ngọc rồng 2 sao");
@@ -272,6 +316,9 @@ public class SummonDragon {
     }
 
     private void sendNotifyShenronAppear() {
+        if (playerSummonShenron == null || playerSummonShenron.zone == null) {
+            return;
+        }
         Message msg = null;
         try {
             msg = new Message(-25);
@@ -286,12 +333,15 @@ public class SummonDragon {
         }
     }
 
-    public void confirmWish() {
+    public synchronized void confirmWish() {
+        if (!isShenronAppear || this.playerSummonShenron == null) {
+            return;
+        }
         switch (this.menuShenron) {
             case ConstNpc.SHENRON_1_1:
                 switch (this.select) {
-                    case 0: //20 tr vàng
-                        this.playerSummonShenron.inventory.gold = 2000000000;
+                    case 0: //+2 tỷ vàng
+                        this.playerSummonShenron.inventory.gold = Math.min(Inventory.LIMIT_GOLD, this.playerSummonShenron.inventory.gold + 2_000_000_000L);
                         PlayerService.gI().sendInfoHpMpMoney(this.playerSummonShenron);
                         break;
                     case 1: //găng tay đang đeo lên 1 cấp
@@ -375,8 +425,8 @@ public class SummonDragon {
                             return;
                         }
                         break;
-                    case 1: //+1,5 ngọc
-                        this.playerSummonShenron.inventory.gem += 10000;
+                    case 1: //+10K ngọc
+                        this.playerSummonShenron.inventory.gem = (int) Math.min((long) Integer.MAX_VALUE, (long) this.playerSummonShenron.inventory.gem + 10000);
                         PlayerService.gI().sendInfoHpMpMoney(this.playerSummonShenron);
                         break;
                     case 2: //+200 tr smtn
@@ -430,10 +480,93 @@ public class SummonDragon {
                         break;
                 }
                 break;
+            case ConstNpc.SHENRON_1_3:
+                switch (this.select) {
+                    case 0: //quần đang mang lên 1 cấp
+                        Item item = this.playerSummonShenron.inventory.itemsBody.get(1);
+                        if (item.isNotNullItem()) {
+                            int level = 0;
+                            for (ItemOption io : item.itemOptions) {
+                                if (io.optionTemplate.id == 72) {
+                                    level = io.param;
+                                    if (level < 7) {
+                                        io.param++;
+                                    }
+                                    break;
+                                }
+                            }
+                            if (level < 7) {
+                                if (level == 0) {
+                                    item.itemOptions.add(new ItemOption(72, 1));
+                                }
+                                for (ItemOption io : item.itemOptions) {
+                                    if (io.optionTemplate.id == 6 || io.optionTemplate.id == 22) {
+                                        io.param += Math.max(1, (io.param * 10 / 100));
+                                        break;
+                                    }
+                                }
+                                InventoryService.gI().sendItemBody(playerSummonShenron);
+                            } else {
+                                Service.gI().sendThongBao(playerSummonShenron, "Quần của ngươi đã đạt cấp tối đa");
+                                reOpenShenronWishes(playerSummonShenron);
+                                return;
+                            }
+                        } else {
+                            Service.gI().sendThongBao(playerSummonShenron, "Ngươi hiện tại có mặc quần đâu");
+                            reOpenShenronWishes(playerSummonShenron);
+                            return;
+                        }
+                        break;
+                    case 1: //quần đệ đang mang lên 1 cấp
+                        if (this.playerSummonShenron.pet != null) {
+                            Item petPants = this.playerSummonShenron.pet.inventory.itemsBody.get(1);
+                            if (petPants.isNotNullItem()) {
+                                int level = 0;
+                                for (ItemOption io : petPants.itemOptions) {
+                                    if (io.optionTemplate.id == 72) {
+                                        level = io.param;
+                                        if (level < 7) {
+                                            io.param++;
+                                        }
+                                        break;
+                                    }
+                                }
+                                if (level < 7) {
+                                    if (level == 0) {
+                                        petPants.itemOptions.add(new ItemOption(72, 1));
+                                    }
+                                    for (ItemOption io : petPants.itemOptions) {
+                                        if (io.optionTemplate.id == 6 || io.optionTemplate.id == 22) {
+                                            io.param += Math.max(1, (io.param * 10 / 100));
+                                            break;
+                                        }
+                                    }
+                                    Service.gI().point(playerSummonShenron);
+                                } else {
+                                    Service.gI().sendThongBao(playerSummonShenron, "Quần của đệ ngươi đã đạt cấp tối đa");
+                                    reOpenShenronWishes(playerSummonShenron);
+                                    return;
+                                }
+                            } else {
+                                Service.gI().sendThongBao(playerSummonShenron, "Đệ ngươi hiện tại có mặc quần đâu");
+                                reOpenShenronWishes(playerSummonShenron);
+                                return;
+                            }
+                        } else {
+                            Service.gI().sendThongBao(playerSummonShenron, "Ngươi đâu có đệ tử");
+                            reOpenShenronWishes(playerSummonShenron);
+                            return;
+                        }
+                        break;
+                    default:
+                        reOpenShenronWishes(playerSummonShenron);
+                        return;
+                }
+                break;
             case ConstNpc.SHENRON_2:
                 switch (this.select) {
-                    case 0: //+150 ngọc
-                        this.playerSummonShenron.inventory.gem += 2000;
+                    case 0: //+2K ngọc
+                        this.playerSummonShenron.inventory.gem = (int) Math.min((long) Integer.MAX_VALUE, (long) this.playerSummonShenron.inventory.gem + 2000);
                         PlayerService.gI().sendInfoHpMpMoney(this.playerSummonShenron);
                         break;
                     case 1: //+20 tr smtn
@@ -444,20 +577,16 @@ public class SummonDragon {
                         }
                         Service.gI().addSMTN(this.playerSummonShenron, (byte) 2, 20000000, false);
                         break;
-                    case 2: //2 tr vàng
-                        if (this.playerSummonShenron.inventory.gold > 1800000000) {
-                            this.playerSummonShenron.inventory.gold = Inventory.LIMIT_GOLD;
-                        } else {
-                            this.playerSummonShenron.inventory.gold += 200000000;
-                        }
+                    case 2: //200 tr vàng
+                        this.playerSummonShenron.inventory.gold = Math.min(Inventory.LIMIT_GOLD, this.playerSummonShenron.inventory.gold + 200_000_000L);
                         PlayerService.gI().sendInfoHpMpMoney(this.playerSummonShenron);
                         break;
                 }
                 break;
             case ConstNpc.SHENRON_3:
                 switch (this.select) {
-                    case 0: //+15 ngọc
-                        this.playerSummonShenron.inventory.gem += 200;
+                    case 0: //+200 ngọc
+                        this.playerSummonShenron.inventory.gem = (int) Math.min((long) Integer.MAX_VALUE, (long) this.playerSummonShenron.inventory.gem + 200);
                         PlayerService.gI().sendInfoHpMpMoney(this.playerSummonShenron);
                         break;
                     case 1: //+2 tr smtn
@@ -468,12 +597,8 @@ public class SummonDragon {
                         }
                         Service.gI().addSMTN(this.playerSummonShenron, (byte) 2, 2000000, false);
                         break;
-                    case 2: //200k vàng
-                        if (this.playerSummonShenron.inventory.gold > (2000000000 - 20000000)) {
-                            this.playerSummonShenron.inventory.gold = Inventory.LIMIT_GOLD;
-                        } else {
-                            this.playerSummonShenron.inventory.gold += 20000000;
-                        }
+                    case 2: //20 tr vàng
+                        this.playerSummonShenron.inventory.gold = Math.min(Inventory.LIMIT_GOLD, this.playerSummonShenron.inventory.gold + 20_000_000L);
                         PlayerService.gI().sendInfoHpMpMoney(this.playerSummonShenron);
                         break;
                 }
@@ -482,7 +607,10 @@ public class SummonDragon {
         shenronLeave(this.playerSummonShenron, WISHED);
     }
 
-    public void showConfirmShenron(Player pl, int menu, byte select) {
+    public synchronized void showConfirmShenron(Player pl, int menu, byte select) {
+        if (!isShenronAppear || pl == null || pl != this.playerSummonShenron) {
+            return;
+        }
         this.menuShenron = menu;
         this.select = select;
         String wish = null;
@@ -551,11 +679,13 @@ public class SummonDragon {
         }
     }
 
-    public void shenronLeave(Player pl, byte type) {
-        if (type == WISHED) {
-            NpcService.gI().createTutorial(pl, 0, "Điều ước của ngươi đã trở thành sự thật\nHẹn gặp ngươi lần sau, ta đi ngủ đây, bái bai");
-        } else {
-            NpcService.gI().createMenuRongThieng(pl, ConstNpc.IGNORE_MENU, "Ta buồn ngủ quá rồi\nHẹn gặp ngươi lần sau, ta đi đây, bái bai");
+    public synchronized void shenronLeave(Player pl, byte type) {
+        if (pl != null) {
+            if (type == WISHED) {
+                NpcService.gI().createTutorial(pl, 0, "Điều ước của ngươi đã trở thành sự thật\nHẹn gặp ngươi lần sau, ta đi ngủ đây, bái bai");
+            } else {
+                NpcService.gI().createMenuRongThieng(pl, ConstNpc.IGNORE_MENU, "Ta buồn ngủ quá rồi\nHẹn gặp ngươi lần sau, ta đi đây, bái bai");
+            }
         }
         activeShenron(pl, false, SummonDragon.DRAGON_SHENRON);
         this.isShenronAppear = false;

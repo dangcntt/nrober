@@ -27,7 +27,7 @@ public class ChiChi extends Npc {
     @Override
     public void openBaseMenu(Player player) {
         if (canOpenNpc(player)) {
-            if (event.EventManager.CHRISTMAS) {
+            if (this.mapId == 5 && event.EventManager.CHRISTMAS) {
                 List<String> menu = new ArrayList<>(Arrays.asList(
                         "Top\nNgôi sao\nTinh Tú",
                         "Top\nHộp Diêm\nThống Nhất",
@@ -136,7 +136,6 @@ public class ChiChi extends Npc {
                 }
                 return;
             }
-            int soLuong = 0;
             if (this.mapId == 5) {
                 if (player.idMark.isBaseMenu()) {
                     switch (select) {

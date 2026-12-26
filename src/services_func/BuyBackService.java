@@ -25,12 +25,17 @@ public class BuyBackService {
     }
 
     public void addItem(Player player, Item item) {
-        if (player.inventory.itemsDaBan.size() + 1 > MAX_ITEM_IN_BOX) {
-            player.inventory.itemsDaBan.remove(0);
+        if (player == null || item == null) {
+            return;
         }
-        Item itemmua = ItemService.gI().copyItem(item);
-        player.inventory.itemsDaBan.add(itemmua);
-        if (player.idMark != null && player.idMark.getTagNameShop().equals("ITEMS_DABAN")) {
+        synchronized (player.inventory) {
+            if (player.inventory.itemsDaBan.size() + 1 > MAX_ITEM_IN_BOX) {
+                player.inventory.itemsDaBan.remove(0);
+            }
+            Item itemmua = ItemService.gI().copyItem(item);
+            player.inventory.itemsDaBan.add(itemmua);
+        }
+        if (player.idMark != null && "ITEMS_DABAN".equals(player.idMark.getTagNameShop())) {
             ShopService.gI().opendShop(player, "ITEMS_DABAN", true);
         }
     }

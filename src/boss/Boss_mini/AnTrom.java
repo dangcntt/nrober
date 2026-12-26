@@ -47,7 +47,11 @@ public class AnTrom extends Boss {
     @Override
     public Zone getMapJoin() {
         int mapId = this.data[this.currentLevel].getMapJoin()[Util.nextInt(0, this.data[this.currentLevel].getMapJoin().length - 1)];
-        return MapService.gI().getMapById(mapId).zones.get(0);
+        map.Map map = MapService.gI().getMapById(mapId);
+        if (map == null || map.zones == null || map.zones.isEmpty()) {
+            return null;
+        }
+        return map.zones.get(0);
     }
 
     @Override
@@ -56,7 +60,7 @@ public class AnTrom extends Boss {
     }
 
     @Override
-    public int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
+    public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
         if (!this.isDie()) {
             damage = 1;
             this.nPoint.subHP(damage);
@@ -64,8 +68,10 @@ public class AnTrom extends Boss {
                 this.setDie(plAtt);
                 die(plAtt);
             }
-            this.playerSkill.skillSelect = this.playerSkill.skills.get(Util.nextInt(0, this.playerSkill.skills.size() - 1));
-            SkillService.gI().useSkill(this, plAtt, null, -1, null);
+            if (plAtt != null && this.playerSkill != null && this.playerSkill.skills != null && !this.playerSkill.skills.isEmpty()) {
+                this.playerSkill.skillSelect = this.playerSkill.skills.get(Util.nextInt(0, this.playerSkill.skills.size() - 1));
+                SkillService.gI().useSkill(this, plAtt, null, -1, null);
+            }
             return (int) damage;
         } else {
             return 0;
@@ -88,12 +94,11 @@ public class AnTrom extends Boss {
                     }
                     int gold = 0;
                     if (pl.isPl()) {
-                        if (pl.inventory.gold >= 2000000) {
-                            gold = Util.nextInt(200000, 1000000);
-                        } else if (pl.inventory.gold >= 1000000000) {
+                        if (pl.inventory.gold >= 1_000_000_000L) {
                             gold = Util.nextInt(4000, 5000);
-
-                        } else if (pl.inventory.gold >= 1000000) {
+                        } else if (pl.inventory.gold >= 2_000_000L) {
+                            gold = Util.nextInt(200_000, 1_000_000);
+                        } else if (pl.inventory.gold >= 1_000_000L) {
                             gold = Util.nextInt(1000, 2000);
                         }
                         this.chat("Haha đã trộm được " + Util.numberToMoney(goldAnTrom) + " Vàng");
@@ -130,13 +135,18 @@ public class AnTrom extends Boss {
 
     @Override
     public void die(Player plKill) {
-        BadgesTaskService.updateCountBagesTask(plKill, ConstTaskBadges.BI_MOC_SACH_TUI, 1);
-        this.reward(plKill);
+        if (plKill != null) {
+            BadgesTaskService.updateCountBagesTask(plKill, ConstTaskBadges.BI_MOC_SACH_TUI, 1);
+            this.reward(plKill);
+        }
         this.changeStatus(BossStatus.DIE);
     }
 
     @Override
     public void reward(Player plKill) {
+        if (plKill == null || this.zone == null || this.zone.map == null) {
+            return;
+        }
         if (goldAnTrom != 0) {
             goldAnTrom = goldAnTrom * 8 / 10;
             for (byte i = 0; i < 5; i++) {
@@ -155,7 +165,6 @@ public class AnTrom extends Boss {
             ItemMap item1594 = new ItemMap(this.zone, 1594, 1, x2, y2, plKill.id);
             Service.gI().dropItemMap(this.zone, item1594);
             
-            BadgesTaskService.updateCountBagesTask(plKill, ConstTaskBadges.BI_MOC_SACH_TUI, 1);
             plKill.event.addEventPoint(5);
             Service.gI().sendThongBao(plKill, "+5 Point");
         }
@@ -177,7 +186,7 @@ public class AnTrom extends Boss {
     @Override
     public void joinMap() {
         this.name = "Ăn Trộm " + Util.nextInt(1, 49);
-        this.nPoint.hpMax = Util.nextInt(100);
+        this.nPoint.hpMax = Util.nextInt(1, 100);
         this.nPoint.hp = this.nPoint.hpMax;
         this.nPoint.dameg = this.nPoint.hpMax / 10;
         goldAnTrom = 0;
@@ -195,7 +204,7 @@ public class AnTrom extends Boss {
                 this.zone = this.lastZone;
             }
         }
-        if (this.zone != null) {
+        if (this.zone != null && this.zone.map != null && this.zone.map.zones != null && !this.zone.map.zones.isEmpty()) {
             try {
                 int zoneid = 0;
                 this.zone = this.zone.map.zones.get(zoneid);

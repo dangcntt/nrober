@@ -19,9 +19,11 @@ public class QuocVuong extends Npc {
 
     @Override
     public void openBaseMenu(Player player) {
-        this.createOtherMenu(player, ConstNpc.BASE_MENU,
-                "Con muốn nâng giới hạn sức mạnh cho bản thân hay đệ tử?",
-                "Bản thân", "Đệ tử", "Từ chối");
+        if (canOpenNpc(player)) {
+            this.createOtherMenu(player, ConstNpc.BASE_MENU,
+                    "Con muốn nâng giới hạn sức mạnh cho bản thân hay đệ tử?",
+                    "Bản thân", "Đệ tử", "Từ chối");
+        }
     }
 
     @Override
@@ -90,6 +92,10 @@ public class QuocVuong extends Npc {
                 }
             } else if (player.idMark.getIndexMenu() == ConstNpc.OPEN_POWER_PET) {
                 if (select == 0) {
+                    if (player.pet == null) {
+                        Service.gI().sendThongBao(player, "Bạn chưa có đệ tử!");
+                        return;
+                    }
                     if (player.pet.nPoint.limitPower < MAX_LIMIT_CUSTOM) {
                         if (player.inventory.gold >= OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER) {
                             if (OpenPowerService.gI().openPowerSpeed(player.pet)) {

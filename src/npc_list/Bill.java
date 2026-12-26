@@ -70,14 +70,12 @@ public class Bill extends Npc {
                                             + "ta sẽ cho một món đồ Hủy Diệt.\n"
                                             + "Nếu tâm trạng ta vui ngươi có thể nhận trang bị tăng đến 15%",
                                             "OK", "Từ chối");
-                                    player.idMark.setIndexMenu(100);
                                 } else {
-                                    createOtherMenu(player, 2,
+                                    createOtherMenu(player, 101,
                                             "Ngươi trang bị đủ bộ 5 món trang bị Thần\n"
                                             + "và mang 99 phần đồ ăn tới đây...\n"
                                             + "rồi ta nói chuyện tiếp.",
                                             "OK");
-                                    player.idMark.setIndexMenu(101);
                                 }
                             }
                             case 1 ->
@@ -99,6 +97,11 @@ public class Bill extends Npc {
                             }
                         }
                     }
+                    case 2 -> {
+                        if (select == 0 && InventoryService.gI().canOpenBillShop(player)) {
+                            ShopService.gI().opendShop(player, "BILL", true);
+                        }
+                    }
                     case 10 -> {
                         if (select == 0) {
                             if (!event.EventManager.VU_LAN_FOOD_EVENT) {
@@ -108,12 +111,6 @@ public class Bill extends Npc {
                             doiNhanhItem(player);
                         }
                     }
-                }
-            }
-
-            case 2 -> {
-                if (select == 100 && InventoryService.gI().canOpenBillShop(player)) {
-                    ShopService.gI().opendShop(player, "BILL", true);
                 }
             }
 

@@ -38,34 +38,44 @@ public class MrPoPo extends Npc {
         if (canOpenNpc(player)) {
             if (this.mapId == 0) {
                 if (player.idMark.isBaseMenu()) {
+                    if (player.clan == null) {
+                        switch (select) {
+                            case 0 ->
+                                NpcService.gI().createTutorial(player, tempId, this.avartar, ConstNpc.HUONG_DAN_KHI_GAS_HUY_DIET);
+                            case 1 ->
+                                Service.gI().showTopClanKhiGas(player);
+                            case 2 ->
+                                NpcService.gI().createTutorial(player, tempId, this.avartar, "Hãy vào bang hội trước");
+                        }
+                        return;
+                    }
                     switch (select) {
                         case 0 ->
                             NpcService.gI().createTutorial(player, tempId, this.avartar, ConstNpc.HUONG_DAN_KHI_GAS_HUY_DIET);
-                        case 1 -> {
+                        case 1 ->
                             Service.gI().showTopClanKhiGas(player);
-                        }
-                        case 2 -> {
+                        case 2 ->
+                            // Service chưa có showMyTopClanKhiGas, tạm hiển thị bảng top bang
                             Service.gI().showTopClanKhiGas(player);
-                        }
                         case 3 -> {
                             Clan clan = player.clan;
                             if (clan != null) {
                                 ClanMember cm = clan.getClanMember((int) player.id);
                                 if (cm != null) {
-                                    if (player.clanMember.getNumDateFromJoinTimeToToday() < 2) {
+                                    if (cm.getNumDateFromJoinTimeToToday() < 2) {
                                         NpcService.gI().createTutorial(player, tempId, this.avartar,
                                                 "Gia nhập bang hội trên 2 ngày mới được tham gia");
                                         return;
                                     }
-                                if (!player.getSession().actived) {
-                                    Service.gI().sendThongBao(player, "Vui lòng mở thành viên trước");
-                                    return;
-                                }
-                                    if (player.clan.KhiGasHuyDiet != null) {
+                                    if (player.getSession() == null || !player.getSession().actived) {
+                                        Service.gI().sendThongBao(player, "Vui lòng mở thành viên trước");
+                                        return;
+                                    }
+                                    if (clan.KhiGasHuyDiet != null) {
                                         createOtherMenu(player, 2,
-                                                "Bang hội của cậu đang tham gia Destron Gas cấp độ " + player.clan.KhiGasHuyDiet.level + "\n"
+                                                "Bang hội của cậu đang tham gia Destron Gas cấp độ " + clan.KhiGasHuyDiet.level + "\n"
                                                 + "cậu có muốn đi cùng họ không ? ("
-                                                + TimeUtil.convertTimeNow(player.clan.KhiGasHuyDiet.getLastTimeOpen())
+                                                + TimeUtil.convertTimeNow(clan.KhiGasHuyDiet.getLastTimeOpen())
                                                 + " trước)", "Đồng ý", "Từ chối");
                                         return;
                                     }
@@ -84,9 +94,18 @@ public class MrPoPo extends Npc {
                         }
                     }
                 } else if (player.idMark.getIndexMenu() == 2) {
-                    if (select == 0) {
+                    if (select == 0 && player.clan != null) {
                         if (player.clan.KhiGasHuyDiet == null) {
-                            DestronGasService.gI().openKhiGasHuyDiet(player, Byte.parseByte(String.valueOf(PLAYERID_OBJECT.get(player.id))));
+                            Object obj = PLAYERID_OBJECT.get(player.id);
+                            if (obj == null) {
+                                Service.gI().sendThongBao(player, "Không tìm thấy cấp độ đã chọn, vui lòng chọn lại!");
+                                return;
+                            }
+                            try {
+                                DestronGasService.gI().openKhiGasHuyDiet(player, Byte.parseByte(String.valueOf(obj)));
+                            } catch (NumberFormatException e) {
+                                Service.gI().sendThongBao(player, "Cấp độ không hợp lệ, vui lòng chọn lại!");
+                            }
                         } else {
                             DestronGasService.gI().openKhiGasHuyDiet(player, (byte) 0);
                         }

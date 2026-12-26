@@ -387,11 +387,11 @@ public final class WebAdminCodec {
         return GSON.toJson(outer);
     }
 
-    public static int countItemInSlots(JsonArray slots, int targetItemId) {
+    public static long countItemInSlots(JsonArray slots, int targetItemId) {
         if (slots == null) {
-            return 0;
+            return 0L;
         }
-        int sum = 0;
+        long sum = 0L;
         for (int i = 0; i < slots.size(); i++) {
             JsonElement el = slots.get(i);
             if (el != null && el.isJsonObject()) {

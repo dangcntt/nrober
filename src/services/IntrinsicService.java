@@ -50,21 +50,24 @@ public class IntrinsicService {
     }
 
     public void sendInfoIntrinsic(Player player) {
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(112);
             msg.writer().writeByte(0);
             msg.writer().writeShort(player.playerIntrinsic.intrinsic.icon);
             msg.writer().writeUTF(player.playerIntrinsic.intrinsic.getName());
             player.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     public void showAllIntrinsic(Player player) {
         List<Intrinsic> listIntrinsic = getIntrinsics(player.gender);
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(112);
             msg.writer().writeByte(1);
@@ -76,8 +79,11 @@ public class IntrinsicService {
                 msg.writer().writeUTF(listIntrinsic.get(i).getDescription());
             }
             player.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -88,8 +94,9 @@ public class IntrinsicService {
     }
 
     public void showConfirmOpen(Player player) {
+        int idx = Math.max(0, Math.min(player.playerIntrinsic.countOpen, COST_OPEN.length - 1));
         NpcService.gI().createMenuConMeo(player, ConstNpc.CONFIRM_OPEN_INTRINSIC, -1, "Bạn muốn đổi Nội Tại khác\nvới giá là "
-                + COST_OPEN[player.playerIntrinsic.countOpen] + " Tr vàng ?", "Mở\nNội Tại", "Từ chối");
+                + COST_OPEN[idx] + " Tr vàng ?", "Mở\nNội Tại", "Từ chối");
     }
 
     public void showConfirmOpenVip(Player player) {
@@ -119,23 +126,28 @@ public class IntrinsicService {
         player.playerIntrinsic.intrinsic = new Intrinsic(listIntrinsic.get(Util.nextInt(1, listIntrinsic.size() - 1)));
         player.playerIntrinsic.intrinsic.param1 = (short) Util.nextInt(player.playerIntrinsic.intrinsic.paramFrom1, player.playerIntrinsic.intrinsic.paramTo1);
         player.playerIntrinsic.intrinsic.param2 = (short) Util.nextInt(player.playerIntrinsic.intrinsic.paramFrom2, player.playerIntrinsic.intrinsic.paramTo2);
-        Service.gI().sendThongBao(player, "Bạn nhận được Nội tại:\n" + player.playerIntrinsic.intrinsic.getName().substring(0, player.playerIntrinsic.intrinsic.getName().indexOf(" [")));
+        String name = player.playerIntrinsic.intrinsic.getName();
+        int index = name.indexOf(" [");
+        Service.gI().sendThongBao(player, "Bạn nhận được Nội tại:\n" + (index != -1 ? name.substring(0, index) : name));
         sendInfoIntrinsic(player);
     }
 
     public void open(Player player) {
         if (player.nPoint.power >= 10000000000L) {
-            int goldRequire = COST_OPEN[player.playerIntrinsic.countOpen] * 1000000;
-            if (player.inventory.gold >= goldRequire) {
-                player.inventory.gold -= goldRequire;
-                PlayerService.gI().sendInfoHpMpMoney(player);
-                changeIntrinsic(player);
-                if (player.playerIntrinsic.countOpen < COST_OPEN.length - 1) {
-                    player.playerIntrinsic.countOpen++;
+            int idx = Math.max(0, Math.min(player.playerIntrinsic.countOpen, COST_OPEN.length - 1));
+            long goldRequire = COST_OPEN[idx] * 1_000_000L;
+            synchronized (player.inventory) {
+                if (player.inventory.gold >= goldRequire) {
+                    player.inventory.gold -= goldRequire;
+                    PlayerService.gI().sendInfoHpMpMoney(player);
+                    changeIntrinsic(player);
+                    if (player.playerIntrinsic.countOpen < COST_OPEN.length - 1) {
+                        player.playerIntrinsic.countOpen++;
+                    }
+                } else {
+                    Service.gI().sendThongBao(player, "Bạn không đủ vàng, còn thiếu "
+                            + Util.numberToMoney(goldRequire - player.inventory.gold) + " vàng nữa");
                 }
-            } else {
-                Service.gI().sendThongBao(player, "Bạn không đủ vàng, còn thiếu "
-                        + Util.numberToMoney(goldRequire - player.inventory.gold) + " vàng nữa");
             }
         } else {
             Service.gI().sendThongBao(player, "Yêu cầu sức mạnh tối thiểu 10 tỷ");

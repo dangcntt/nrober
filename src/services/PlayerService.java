@@ -46,34 +46,47 @@ public class PlayerService {
 
     public void sendTNSM(Player player, byte type, long param) {
         if (param > 0) {
-            Message msg;
+            Message msg = null;
             try {
                 msg = new Message(-3);
                 msg.writer().writeByte(type);
-                msg.writer().writeInt((int) param);
+                msg.writer().writeInt((int) Math.min(param, (long) Integer.MAX_VALUE));
                 player.sendMessage(msg);
-                msg.cleanup();
             } catch (Exception e) {
+            } finally {
+                if (msg != null) {
+                    msg.cleanup();
+                }
             }
         }
     }
 
     public void sendMessageAllPlayer(Message msg) {
-        for (Player pl : Client.gI().getPlayers()) {
-            if (pl != null) {
-                pl.sendMessage(msg);
+        try {
+            for (Player pl : Client.gI().getPlayers()) {
+                if (pl != null) {
+                    pl.sendMessage(msg);
+                }
+            }
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
             }
         }
-        msg.cleanup();
     }
 
     public void sendMessageIgnore(Player plIgnore, Message msg) {
-        for (Player pl : Client.gI().getPlayers()) {
-            if (pl != null && !pl.equals(plIgnore)) {
-                pl.sendMessage(msg);
+        try {
+            for (Player pl : Client.gI().getPlayers()) {
+                if (pl != null && !pl.equals(plIgnore)) {
+                    pl.sendMessage(msg);
+                }
+            }
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
             }
         }
-        msg.cleanup();
     }
 
     public void sendInfoHp(Player player) {
@@ -273,26 +286,29 @@ public class PlayerService {
         if (player.isDie() && player.zone != null && player.zone.map.mapId != 51) {
             if (Util.canDoWithTime(player.lastTimeRevived, 1500)) {
                 boolean canHs = false;
-                if (MapService.gI().isMapBlackBallWar(player.zone.map.mapId)) {
-                    if (player.inventory.gold >= COST_GOLD_HOI_SINH_NRSD) {
-                        player.inventory.gold -= COST_GOLD_HOI_SINH_NRSD;
-                        canHs = true;
+                synchronized (player.inventory) {
+                    if (MapService.gI().isMapBlackBallWar(player.zone.map.mapId)) {
+                        if (player.inventory.gold >= COST_GOLD_HOI_SINH_NRSD) {
+                            player.inventory.gold -= COST_GOLD_HOI_SINH_NRSD;
+                            canHs = true;
+                        } else {
+                            Service.gI().sendThongBao(player, "Không đủ vàng để thực hiện, còn thiếu "
+                                    + Util.numberToMoney(COST_GOLD_HOI_SINH_NRSD - player.inventory.gold) + " vàng");
+                            return;
+                        }
                     } else {
-                        Service.gI().sendThongBao(player, "Không đủ vàng để thực hiện, còn thiếu "
-                                + Util.numberToMoney(COST_GOLD_HOI_SINH_NRSD - player.inventory.gold) + " vàng");
-                        return;
-                    }
-                } else {
-                    if (player.inventory.gem >= COST_GEM_HOI_SINH) {
-                        player.inventory.gem -= COST_GEM_HOI_SINH;
-                        canHs = true;
-                    } else {
-                        Service.gI().sendThongBao(player, "Không đủ ngọc để thực hiện, còn thiếu "
-                                + Util.numberToMoney(COST_GEM_HOI_SINH - player.inventory.gem) + " ngọc");
-                        return;
+                        if (player.inventory.gem >= COST_GEM_HOI_SINH) {
+                            player.inventory.gem -= COST_GEM_HOI_SINH;
+                            canHs = true;
+                        } else {
+                            Service.gI().sendThongBao(player, "Không đủ ngọc để thực hiện, còn thiếu "
+                                    + Util.numberToMoney(COST_GEM_HOI_SINH - player.inventory.gem) + " ngọc");
+                            return;
+                        }
                     }
                 }
                 if (canHs) {
+                    player.lastTimeRevived = System.currentTimeMillis();
                     Service.gI().sendMoney(player);
                     Service.gI().hsChar(player, player.nPoint.hpMax, player.nPoint.mpMax);
                     player.powerReduced = false;
@@ -302,28 +318,31 @@ public class PlayerService {
     }
 
     public void hoiSinhMaBu(Player player) {
-        if (player.isDie()) {
+        if (player.isDie() && player.zone != null && Util.canDoWithTime(player.lastTimeRevived, 1500)) {
             boolean canHs = false;
-            if (MapService.gI().isMapMaBu(player.zone.map.mapId)) {
-                if (player.inventory.gold >= COST_GOLD_HOI_SINH_NRSD) {
-                    player.inventory.gold -= COST_GOLD_HOI_SINH_NRSD;
-                    canHs = true;
+            synchronized (player.inventory) {
+                if (MapService.gI().isMapMaBu(player.zone.map.mapId)) {
+                    if (player.inventory.gold >= COST_GOLD_HOI_SINH_NRSD) {
+                        player.inventory.gold -= COST_GOLD_HOI_SINH_NRSD;
+                        canHs = true;
+                    } else {
+                        Service.gI().sendThongBao(player, "Không đủ vàng để thực hiện, còn thiếu " + Util.numberToMoney(COST_GOLD_HOI_SINH_NRSD
+                                - player.inventory.gold) + " vàng");
+                        return;
+                    }
                 } else {
-                    Service.gI().sendThongBao(player, "Không đủ vàng để thực hiện, còn thiếu " + Util.numberToMoney(COST_GOLD_HOI_SINH_NRSD
-                            - player.inventory.gold) + " vàng");
-                    return;
-                }
-            } else {
-                if (player.inventory.gold >= COST_GOLD_HOI_SINH) {
-                    player.inventory.gold -= COST_GOLD_HOI_SINH;
-                    canHs = true;
-                } else {
-                    Service.gI().sendThongBao(player, "Không đủ vàng để thực hiện, còn thiếu " + Util.numberToMoney(COST_GOLD_HOI_SINH
-                            - player.inventory.gold) + " vàng");
-                    return;
+                    if (player.inventory.gold >= COST_GOLD_HOI_SINH) {
+                        player.inventory.gold -= COST_GOLD_HOI_SINH;
+                        canHs = true;
+                    } else {
+                        Service.gI().sendThongBao(player, "Không đủ vàng để thực hiện, còn thiếu " + Util.numberToMoney(COST_GOLD_HOI_SINH
+                                - player.inventory.gold) + " vàng");
+                        return;
+                    }
                 }
             }
             if (canHs) {
+                player.lastTimeRevived = System.currentTimeMillis();
                 Service.gI().sendMoney(player);
                 Service.gI().hsChar(player, player.nPoint.hpMax, player.nPoint.mpMax);
             }
@@ -338,17 +357,7 @@ public class PlayerService {
             player.event.luotNhanNgocMienPhi = 1;
             player.event.luotNhanCapsuleBang = 1;
             player.lastCheckIn = null;
-            LocalDate VIP_SEASON_END_DATE_FOR_CURRENT_YEAR = LocalDate.of(LocalDate.now().getYear(), Month.JULY, 5);
-            LocalDate currentDate = LocalDate.now();
-            if (currentDate.isAfter(VIP_SEASON_END_DATE_FOR_CURRENT_YEAR)) {
-                if (player.vipPurchaseCount != 0) {
-                    player.vipPurchaseCount = 0;
-                 //   System.out.println("DEBUG: VIP của người chơi " + player.name + " đã được reset do mùa VIP kết thúc.");
-                    player.vip = 0;
-                    player.timevip = 0L;
-                    player.vipPurchaseCount = 0;
-                }
-            }
+            // Đã gỡ bỏ logic reset VIP cứng ngày 5/7 hàng năm để tránh xóa nhầm VIP của người chơi nửa cuối năm.
         }
     }
 }

@@ -111,12 +111,17 @@ public class LuckyRound {
     }
 
     private void openBallByGem(Player player, byte count) {
-        int gemNeed = (count * PRICE_GEM);
-        if (player.inventory.gem < gemNeed) {
-            Service.gI().sendThongBao(player, "Bạn không đủ ngọc để mở");
-        } else {
-            if (count + player.inventory.itemsBoxCrackBall.size() <= MAX_ITEM_IN_BOX) {
-                player.inventory.gem -= gemNeed;
+        if (count <= 0 || count > MAX_ITEM_IN_BOX) {
+            Service.gI().sendThongBao(player, "Số lượng không hợp lệ");
+            sendReward(player, new ArrayList<>());
+            return;
+        }
+        long gemNeed = (long) count * PRICE_GEM;
+        synchronized (player.inventory) {
+            if (player.inventory.gem < gemNeed) {
+                Service.gI().sendThongBao(player, "Bạn không đủ ngọc để mở");
+            } else if (count + player.inventory.itemsBoxCrackBall.size() <= MAX_ITEM_IN_BOX) {
+                player.inventory.gem -= (int) gemNeed;
                 List<Item> list = RewardService.gI().getListItemLuckyRound(player, count, true);
                 addItemToBox(player, list);
                 sendReward(player, list);
@@ -128,11 +133,16 @@ public class LuckyRound {
     }
 
     private void openBallByGold(Player player, byte count) {
-        int goldNeed = (count * PRICE_GOLD);
-        if (player.inventory.gold < goldNeed) {
-            Service.gI().sendThongBao(player, "Bạn không đủ vàng để mở");
-        } else {
-            if (count + player.inventory.itemsBoxCrackBall.size() <= MAX_ITEM_IN_BOX) {
+        if (count <= 0 || count > MAX_ITEM_IN_BOX) {
+            Service.gI().sendThongBao(player, "Số lượng không hợp lệ");
+            sendReward(player, new ArrayList<>());
+            return;
+        }
+        long goldNeed = (long) count * PRICE_GOLD;
+        synchronized (player.inventory) {
+            if (player.inventory.gold < goldNeed) {
+                Service.gI().sendThongBao(player, "Bạn không đủ vàng để mở");
+            } else if (count + player.inventory.itemsBoxCrackBall.size() <= MAX_ITEM_IN_BOX) {
                 player.inventory.gold -= goldNeed;
                 List<Item> list = RewardService.gI().getListItemLuckyRound(player, count, false);
                 addItemToBox(player, list);
@@ -145,14 +155,19 @@ public class LuckyRound {
     }
 
     private void openBallByTicket(Player player, byte count) {
-        int ticketNeed = (count * PRICE_TICKET);
-        Item ticket = InventoryService.gI().findItemBag(player, TICKET);
-        if (ticket == null || ticket.quantity < ticketNeed) {
-            Service.gI().sendThongBao(player, "Bạn không đủ " + ItemService.gI().createNewItem((short) TICKET).template.name + " để quay");
+        if (count <= 0 || count > MAX_ITEM_IN_BOX) {
+            Service.gI().sendThongBao(player, "Số lượng không hợp lệ");
             sendReward(player, new ArrayList<>());
-        } else {
-            if (count + player.inventory.itemsBoxCrackBall.size() <= MAX_ITEM_IN_BOX) {
-                InventoryService.gI().subQuantityItemsBag(player, ticket, ticketNeed);
+            return;
+        }
+        long ticketNeed = (long) count * PRICE_TICKET;
+        synchronized (player.inventory) {
+            Item ticket = InventoryService.gI().findItemBag(player, TICKET);
+            if (ticket == null || ticket.quantity < ticketNeed) {
+                Service.gI().sendThongBao(player, "Bạn không đủ " + ItemService.gI().createNewItem((short) TICKET).template.name + " để quay");
+                sendReward(player, new ArrayList<>());
+            } else if (count + player.inventory.itemsBoxCrackBall.size() <= MAX_ITEM_IN_BOX) {
+                InventoryService.gI().subQuantityItemsBag(player, ticket, (int) ticketNeed);
                 InventoryService.gI().sendItemBags(player);
                 List<Item> list = RewardService.gI().getListItemLuckyRound(player, count, true);
                 addItemToBox(player, list);

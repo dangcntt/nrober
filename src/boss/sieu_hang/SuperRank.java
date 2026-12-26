@@ -193,13 +193,14 @@ public abstract class SuperRank extends Boss {
                 return 0;
             }
 
-            if (plAtt != null && plAtt.playerSkill.skillSelect != null) {
+            if (plAtt != null && plAtt.playerSkill != null && plAtt.playerSkill.skillSelect != null && plAtt.playerSkill.skillSelect.template != null) {
                 switch (plAtt.playerSkill.skillSelect.template.id) {
                     case Skill.KAMEJOKO:
                     case Skill.MASENKO:
                     case Skill.ANTOMIC:
                         if (this.nPoint.voHieuChuong > 0) {
-                            PlayerService.gI().hoiPhuc(this, 0, (int) (damage * this.nPoint.voHieuChuong / 100));
+                            long mpHoi = Math.max(0L, Math.min(damage * (long) this.nPoint.voHieuChuong / 100L, Integer.MAX_VALUE));
+                            PlayerService.gI().hoiPhuc(this, 0, (int) mpHoi);
                             return 0;
                         }
                         break;
@@ -209,7 +210,7 @@ public abstract class SuperRank extends Boss {
             int tlGiap = this.nPoint.tlGiap;
             int tlNeDon = this.nPoint.tlNeDon;
 
-            if (plAtt != null && !isMobAttack && plAtt.playerSkill.skillSelect != null) {
+            if (plAtt != null && !isMobAttack && plAtt.playerSkill != null && plAtt.playerSkill.skillSelect != null && plAtt.playerSkill.skillSelect.template != null) {
                 switch (plAtt.playerSkill.skillSelect.template.id) {
                     case Skill.KAMEJOKO:
                     case Skill.MASENKO:
@@ -275,7 +276,7 @@ public abstract class SuperRank extends Boss {
             }
 
             boolean isUseGX = false;
-            if (!piercing && plAtt != null && plAtt.playerSkill.skillSelect != null) {
+            if (!piercing && plAtt != null && plAtt.playerSkill != null && plAtt.playerSkill.skillSelect != null && plAtt.playerSkill.skillSelect.template != null) {
                 switch (plAtt.playerSkill.skillSelect.template.id) {
                     case Skill.KAMEJOKO:
                     case Skill.MASENKO:
@@ -310,7 +311,7 @@ public abstract class SuperRank extends Boss {
                 }
                 damage = 1;
             }
-            damage = Math.min(damage, 2_147_483_647L);
+            damage = Math.max(0L, Math.min(damage, 2_147_483_647L));
             this.nPoint.subHP(damage);
             if (plAtt != null && isDie()) {
                 setDie(plAtt);
@@ -329,7 +330,7 @@ public abstract class SuperRank extends Boss {
 
     @Override
     public void leaveMap() {
-        if (playerAtt.location != null && playerAtt != null && playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone) && !playerAtt.lostByDeath) {
+        if (playerAtt != null && playerAtt.location != null && playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone) && !playerAtt.lostByDeath) {
             Service.gI().chat(this, ConstSuperRank.TEXT_CLONE_THUA);
         } else {
             Service.gI().chat(this, ConstSuperRank.TEXT_CLONE_THANG);

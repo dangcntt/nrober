@@ -19,7 +19,7 @@ public class TaoPaiPai extends Boss {
     @Override
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
         if (!this.isDie()) {
-            if (!piercing && Util.isTrue(this.nPoint.tlNeDon, 1)) {
+            if (!piercing && Util.isTrue(this.nPoint.tlNeDon, 100)) {
                 this.chat("Xí hụt");
                 return 0;
             }
@@ -33,21 +33,23 @@ public class TaoPaiPai extends Boss {
             if (damage >= 100) {
                 damage = 100;
             }
-            this.nPoint.dame = (int) damage / Util.nextInt(500, 1000);
+            this.nPoint.dame = Math.max(1, (int) damage / Util.nextInt(500, 1000));
             this.nPoint.subHP(damage);
-            long tnSm = damage * Util.nextInt(20, 50);
-            if (tnSm > 10000000) {
-                tnSm = 10000000 - Util.nextInt(1000000);
+            if (plAtt != null && plAtt.nPoint != null) {
+                long tnSm = damage * Util.nextInt(20, 50);
+                if (tnSm > 10000000) {
+                    tnSm = 10000000 - Util.nextInt(1000000);
+                }
+                if (plAtt.nPoint.power >= 1_500_000) {
+                    tnSm = Util.nextInt(1);
+                }
+                Service.gI().addSMTN(plAtt, (byte) 2, tnSm, true);
             }
-            if (plAtt.nPoint.power >= 1_500_000) {
-                tnSm = Util.nextInt(1);
-            }
-            Service.gI().addSMTN(plAtt, (byte) 2, tnSm, true);
             if (isDie()) {
                 this.setDie(plAtt);
                 die(plAtt);
             }
-            return (int) damage;
+            return (int) Math.max(0L, Math.min(damage, Integer.MAX_VALUE));
         } else {
             return 0;
         }

@@ -10,6 +10,7 @@ import consts.BossType;
 import item.Item;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import map.ItemMap;
 import map.Zone;
 import map.phoban.GiaiCuuMiNuong;
@@ -32,6 +33,7 @@ public class TuongGiuThanh extends Boss {
     private final int scaledHp;
     private final int spawnX;
     private final int spawnY;
+    private final AtomicBoolean rewarded = new AtomicBoolean(false);
     private volatile boolean leftMap;
 
     public TuongGiuThanh(Zone zone, Clan clan, int dame, int hp, int spawnX, int spawnY) throws Exception {
@@ -95,7 +97,7 @@ public class TuongGiuThanh extends Boss {
 
     @Override
     public void reward(Player plKill) {
-        if (this.zone == null) {
+        if (this.zone == null || !this.rewarded.compareAndSet(false, true)) {
             return;
         }
         List<Player> playersInZone = new ArrayList<>(this.zone.getPlayers());
@@ -111,8 +113,8 @@ public class TuongGiuThanh extends Boss {
             if (rewardItem == null || rewardItem.template == null) {
                 continue;
             }
-            if (InventoryService.gI().getCountEmptyBag(pl) > 0) {
-                InventoryService.gI().addItemBag(pl, rewardItem);
+            if (InventoryService.gI().getCountEmptyBag(pl) > 0
+                    && InventoryService.gI().addItemBag(pl, rewardItem)) {
                 InventoryService.gI().sendItemBags(pl);
                 Service.gI().sendThongBao(pl, "Hạ Tướng Giữ Thành! Bạn nhận được " + rewardItem.template.name + ".");
             } else {

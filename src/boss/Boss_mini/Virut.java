@@ -120,6 +120,9 @@ public class Virut extends Boss {
 
     @Override
     public void reward(Player plKill) {
+        if (plKill == null || this.zone == null || this.zone.map == null) {
+            return;
+        }
         int[] itemIds = {1591, 1594};
         for (int i = 0; i < itemIds.length; i++) {
             int itemId = itemIds[i];
@@ -201,6 +204,7 @@ public class Virut extends Boss {
             this.nPoint.subHP(actualDamage);
 
             if (this.nPoint.hp <= 0) {
+                this.setDie(plAtt);
                 this.die(plAtt);
             }
 

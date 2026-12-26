@@ -27,6 +27,9 @@ public class The23rdMartialArtCongressService {
         if (zone != null) {
             ChangeMapService.gI().changeMap(player, zone, player.location.x, 360);
             setTimeout(() -> {
+                if (player == null || player.zone == null || !player.zone.equals(zone) || The23rdMartialArtCongressManager.gI().plCheck(player)) {
+                    return;
+                }
                 The23rdMartialArtCongress mc = new The23rdMartialArtCongress();
                 mc.setZone(zone);
                 mc.setPlayer(player);
@@ -55,20 +58,23 @@ public class The23rdMartialArtCongressService {
     }
 
     public void sendTypePK(Player player, Player boss) {
-        Message msg;
+        Message msg = null;
         try {
             msg = Service.gI().messageSubCommand((byte) 35);
             msg.writer().writeInt((int) boss.id);
             msg.writer().writeByte(3);
             player.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     public Zone getMapChallenge(int mapId) {
         Zone map = MapService.gI().getMapWithRandZone(mapId);
-        if (map.getNumOfBosses() < 1) {
+        if (map != null && map.getNumOfBosses() < 1) {
             return map;
         }
         return null;

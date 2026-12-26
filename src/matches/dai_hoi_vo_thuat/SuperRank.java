@@ -45,6 +45,10 @@ public final class SuperRank implements Runnable {
 
     public SuperRank(Player player, long rivalId, Zone zone) {
         try {
+            if (player == null || zone == null) {
+                dispose();
+                return;
+            }
             this.player = player;
             this.zone = zone;
             this.playerId = player.id;
@@ -52,6 +56,10 @@ public final class SuperRank implements Runnable {
             this.player.isPKDHVT = true;
 
             Player rivalPlayer = SuperRankService.gI().loadPlayer(rivalId);
+            if (rivalPlayer == null) {
+                dispose();
+                return;
+            }
             rivalPlayer.nPoint.calPoint();
             this.rival = new Rival(player, rivalPlayer);
 
@@ -74,6 +82,10 @@ public final class SuperRank implements Runnable {
     }
 
     private void start() {
+        if (player == null || zone == null || player.zone == null) {
+            dispose();
+            return;
+        }
         isCompeting = true;
         if (player.zone.zoneId != zone.zoneId) {
             ChangeMapService.gI().changeZone(player, zone.zoneId);
@@ -205,13 +217,21 @@ public final class SuperRank implements Runnable {
         if (!playerWon) {
             if (loser.superRank.ticket > 0) {
                 loser.superRank.ticket--;
-            } else if (loser.inventory.getGem() >= 3) {
-                loser.inventory.subGem(3);
-                Service.gI().sendMoney(loser);
+            } else {
+                synchronized (loser.inventory) {
+                    if (loser.inventory.getGem() >= 3) {
+                        loser.inventory.subGem(3);
+                        Service.gI().sendMoney(loser);
+                    }
+                }
             }
-        } else if (winner.superRank.ticket == 0 && winner.inventory.getGem() >= 2) {
-            winner.inventory.subGem(2);
-            Service.gI().sendMoney(winner);
+        } else if (winner.superRank.ticket == 0) {
+            synchronized (winner.inventory) {
+                if (winner.inventory.getGem() >= 2) {
+                    winner.inventory.subGem(2);
+                    Service.gI().sendMoney(winner);
+                }
+            }
         }
 
         winner.superRank.rank = rankWin;
@@ -293,6 +313,6 @@ public final class SuperRank implements Runnable {
     }
 
     public void shutdown() {
-        threadPool.shutdown();
+        // Không tắt static shared threadPool từ instance match để tránh làm hỏng các trận SuperRank khác.
     }
 }

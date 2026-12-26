@@ -61,6 +61,12 @@ public class Babiday extends Npc {
                         NpcService.gI().createTutorial(player, tempId, 4388, ConstNpc.HUONG_DAN_MAP_MA_BU);
                     case 1 -> {
                         if (!player.itemTime.isUseGTPT) {
+                            if (player.inventory.getGem() < 1) {
+                                Service.gI().sendThongBao(player, "Bạn không có đủ ngọc");
+                                return;
+                            }
+                            player.inventory.subGem(1);
+                            Service.gI().sendMoney(player);
                             player.itemTime.lastTimeUseGTPT = System.currentTimeMillis();
                             player.itemTime.isUseGTPT = true;
                             ItemTimeService.gI().sendAllItemTime(player);

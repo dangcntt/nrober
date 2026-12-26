@@ -48,6 +48,11 @@ public class SubMenuService {
 //                }
 //                break;
             case BAN:
+                if (!player.isAdmin()) {
+                    Service.gI().hideWaitDialog(player);
+                    Service.gI().sendThongBao(player, "Không có quyền thực hiện!");
+                    return;
+                }
                 if (plTarget != null) {
                     String[] selects = new String[]{"Đồng ý", "Hủy"};
                     NpcService.gI().createMenuConMeo(player, ConstNpc.BAN_PLAYER, -1,
@@ -55,6 +60,11 @@ public class SubMenuService {
                 }
                 break;
             case BUFF_PET:
+                if (!player.isAdmin()) {
+                    Service.gI().hideWaitDialog(player);
+                    Service.gI().sendThongBao(player, "Không có quyền thực hiện!");
+                    return;
+                }
                 if (plTarget != null) {
                     String[] selects = new String[]{"Đồng ý", "Hủy"};
                     NpcService.gI().createMenuConMeo(player, ConstNpc.BUFF_PET, -1,
@@ -69,11 +79,11 @@ public class SubMenuService {
                                 "Chơi oẳn tù tì với " + plTarget.name + " mức cược 5tr.", selects);
                         return;
                     }
-                    if (!plTarget.getSession().actived) {
+                    if (plTarget.getSession() == null || !plTarget.getSession().actived) {
                         Service.gI().sendThongBao(player, plTarget.name + " chưa kích hoạt tài khoản!");
                         return;
                     }
-                    if (!player.getSession().actived) {
+                    if (player.getSession() == null || !player.getSession().actived) {
                         Service.gI().sendThongBao(player, "Bạn chưa kích hoạt tài khoản!");
                         return;
                     }
@@ -89,6 +99,10 @@ public class SubMenuService {
                 }
                 break;
             case CUU_SAT:
+                if (player.getSession() == null) {
+                    Service.gI().hideWaitDialog(player);
+                    return;
+                }
                 if (Util.isAfterMidnight(player.lastTimeCuuSat)) {
                     switch (player.getSession().vip) {
                         case 1:
@@ -111,7 +125,9 @@ public class SubMenuService {
                         Service.gI().sendThongBao(player, "Không thể thực hiện");
                         return;
                     }
-                    player.timesPerDayCuuSat--;
+                    Service.gI().hideWaitDialog(player);
+                    Service.gI().sendThongBao(player, "Chức năng cừu sát đang tạm đóng");
+//                    player.timesPerDayCuuSat--;
 //                    new CuuSat(player, plTarget);
                 }
                 break;
@@ -137,7 +153,7 @@ public class SubMenuService {
 //    }
 
     public void showSubMenu(Player player, SubMenu... subMenus) {
-        Message msg;
+        Message msg = null;
         try {
             msg = Service.gI().messageSubCommand((byte) 63);
             msg.writer().writeByte(subMenus.length);
@@ -147,9 +163,12 @@ public class SubMenuService {
                 msg.writer().writeShort((short) subMenu.id);
             }
             player.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             utils.Logger.logException(SubMenuService.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 

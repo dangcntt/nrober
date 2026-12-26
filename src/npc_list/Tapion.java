@@ -1,4 +1,7 @@
-package npc_list;import npc.Npc;
+package npc_list;
+
+import consts.ConstNpc;
+import npc.Npc;
 import player.Player;
 import map.service.ChangeMapService;
 import utils.Util;
@@ -16,18 +19,18 @@ public class Tapion extends Npc {
 
     @Override
     public void openBaseMenu(Player player) {
-        if (canOpenNpc(player)) {
+        if (canOpenNpc(player) && player.idMark.isBaseMenu()) {
             if (mapId == 19) {
-                this.createOtherMenu(player, 0, "Ác quỷ truyền thuyết Hirudegarn\nđã thoát khỏi phong ấn ngàn năm\nHãy giúp tôi chế ngự nó\n(Mở cửa lúc 15h và 22h)", "OK", "Từ chối");
+                this.createOtherMenu(player, ConstNpc.BASE_MENU, "Ác quỷ truyền thuyết Hirudegarn\nđã thoát khỏi phong ấn ngàn năm\nHãy giúp tôi chế ngự nó\n(Mở cửa lúc 15h và 22h)", "OK", "Từ chối");
             } else if (mapId == 126) {
-                this.createOtherMenu(player, 0, "Tôi sẽ đưa bạn về", "OK", "Từ chối");
+                this.createOtherMenu(player, ConstNpc.BASE_MENU, "Tôi sẽ đưa bạn về", "OK", "Từ chối");
             }
         }
     }
 
     @Override
     public void confirmMenu(Player player, int select) {
-        if (canOpenNpc(player)) {
+        if (canOpenNpc(player) && player.idMark.isBaseMenu()) {
             switch (select) {
                 case 0 -> {
                     if (mapId == 19) {

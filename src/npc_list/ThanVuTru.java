@@ -33,7 +33,7 @@ public class ThanVuTru extends Npc {
                                 player.dangKyTapTuDong ? "Hủy đăng\nký tập\ntự động" : "Đăng ký\ntập\ntự động", "Tập luyện\nvới\nThần Vũ Trụ", "Thách đấu\nThần Vũ Trụ", "Di chuyển");
                     default ->
                         this.createOtherMenu(player, ConstNpc.BASE_MENU,
-                                "Con mạnh nhất phía bắc vũ trụ này rồi đấy\nnhưng ngoài vũ trụ bao la kia vẫn có những kẻ mạnh hơn nhìu\ncon cần phải tập luyện để mạnh hơn nữa",
+                                "Con mạnh nhất phía bắc vũ trụ này rồi đấy\nnhưng ngoài vũ trụ bao la kia vẫn có những kẻ mạnh hơn nhiều\ncon cần phải tập luyện để mạnh hơn nữa",
                                 player.dangKyTapTuDong ? "Hủy đăng\nký tập\ntự động" : "Đăng ký\ntập\ntự động", "Tập luyện\nvới\nBubbles", "Tập luyện\nvới\nThần Vũ Trụ", "Di chuyển");
                 }
             }
@@ -118,7 +118,7 @@ public class ThanVuTru extends Npc {
                             ChangeMapService.gI().changeMap(player, 50, -1, 318, 336);
                         case 2 -> {
                             if (player.clan != null) {
-                                if (!player.getSession().actived) {
+                                if (player.getSession() == null || !player.getSession().actived) {
                                     Service.gI().sendThongBao(player, "Vui lòng mở thành viên trước");
                                     return;
                                 }
@@ -146,13 +146,14 @@ public class ThanVuTru extends Npc {
                             Service.gI().showTopClanCDRD(player);
                         }
                         case 1 -> {
+                            // Service chưa có showMyTopClanCDRD, tạm hiển thị bảng top bang
                             Service.gI().showTopClanCDRD(player);
                         }
                         case 2 -> {
                             if (player.clan == null) {
                                 return;
                             }
-                            if (player.clanMember.getNumDateFromJoinTimeToToday() < 1) {
+                            if (player.clanMember == null || player.clanMember.getNumDateFromJoinTimeToToday() < 1) {
                                 NpcService.gI().createTutorial(player, tempId, this.avartar,
                                         "Gia nhập bang hội trên 1 ngày mới được tham gia");
                                 return;
@@ -165,11 +166,20 @@ public class ThanVuTru extends Npc {
                         }
                     }
                 } else if (player.idMark.getIndexMenu() == 3) {
-                    if (select == 0) {
+                    if (select == 0 && player.clan != null) {
                         if (player.clan.ConDuongRanDoc != null) {
                             SnakeWayService.gI().openConDuongRanDoc(player, (byte) 0);
                         } else {
-                            SnakeWayService.gI().openConDuongRanDoc(player, Byte.parseByte(String.valueOf(PLAYERID_OBJECT.get(player.id))));
+                            Object obj = PLAYERID_OBJECT.get(player.id);
+                            if (obj == null) {
+                                Service.gI().sendThongBao(player, "Không tìm thấy cấp độ đã chọn, vui lòng chọn lại!");
+                                return;
+                            }
+                            try {
+                                SnakeWayService.gI().openConDuongRanDoc(player, Byte.parseByte(String.valueOf(obj)));
+                            } catch (NumberFormatException e) {
+                                Service.gI().sendThongBao(player, "Cấp độ không hợp lệ, vui lòng chọn lại!");
+                            }
                         }
                     }
                 }

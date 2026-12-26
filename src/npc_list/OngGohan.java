@@ -2,9 +2,12 @@ package npc_list;
 
 import consts.ConstNpc;
 import consts.ConstTask;
-import database.PlayerDAO;
+import data.LocalManager;
 import item.Item;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import map.service.NpcService;
+import network.MySession;
 import npc.Npc;
 import player.Player;
 import services.InventoryService;
@@ -14,6 +17,7 @@ import services.Service;
 import services.TaskService;
 import services_func.Input;
 import shop.ShopService;
+import utils.Logger;
 import utils.Util;
 
 public class OngGohan extends Npc {
@@ -30,10 +34,13 @@ public class OngGohan extends Npc {
     public void openBaseMenu(Player player) {
         if (canOpenNpc(player)) {
             if (!TaskService.gI().checkDoneTaskTalkNpc(player, this)) {
-
+                MySession session = player.getSession();
+                if (session == null) {
+                    return;
+                }
                 this.createOtherMenu(player, ConstNpc.BASE_MENU,
-                        "\n\b|7|Con đang có :" + player.getSession().vnd + " VND\n|0|"
-                        + "\nDùng COIN, VND hãy qua NPC NAPPA, QUY LÃO ở đảo Kame nhé!!!"
+                        "\n\b|7|Con đang có :" + session.vnd + " VND\n|0|"
+                        + "\nDùng COIN, VND hãy qua QUY LÃO ở đảo Kame nhé!!!"
                         + "\n Con có thể nhận quà nạp mốc, đua top sự kiện tại Quy Lão Kame\n"
                         + "Mở thành viên tại đây\n|1|"
                         + "Lưu ý: Chỉ giao dịch nạp tiền qua duy nhất qua admin key vàng"
@@ -65,51 +72,66 @@ public class OngGohan extends Npc {
                         }
                         break;
                         case 2:
-
-                        if (player.getSession().actived) {
-
-                            npcChat(player, "Đã mở thành viên!");
+                        MySession session = player.getSession();
+                        if (session == null) {
                             return;
                         }
-
-                        boolean doneTask
-                                = TaskService.gI().getIdTask(player) >= ConstTask.TASK_23_3;
-
-                        boolean enoughCash
-                                = player.getSession().vnd >= 10000;
-
-                        if (doneTask || enoughCash) {
-
-                            player.getSession().actived = true;
-
-                            int cost = enoughCash ? 10000 : 0;
-
-                            if (PlayerDAO.MuaThanhVien(player, cost)) {
-
-                                InventoryService.gI().sendItemBags(player);
-                                Service.gI().sendMoney(player);
-
-                                npcChat(player, "Đã mở thành viên thành công!");
-
-                            } else {
-
-                                npcChat(player, "Mở thành viên thất bại!");
+                        synchronized (session) {
+                            if (session.actived) {
+                                npcChat(player, "Đã mở thành viên!");
+                                return;
                             }
 
-                        } else {
+                            boolean doneTask = TaskService.gI().getIdTask(player) >= ConstTask.TASK_23_3;
+                            boolean enoughCash = session.vnd >= 10000;
 
-                            npcChat(player,
-                                    "Cần hoàn thành nhiệm vụ Fide cấp 3 hoặc có 10k vnđ để mở thành viên!");
+                            if (doneTask || enoughCash) {
+                                int cost = doneTask ? 0 : 10000;
+                                if (activateMembership(player, session, cost)) {
+                                    session.actived = true;
+                                    InventoryService.gI().sendItemBags(player);
+                                    Service.gI().sendMoney(player);
+                                    npcChat(player, "Đã mở thành viên thành công!");
+                                } else {
+                                    npcChat(player, "Mở thành viên thất bại!");
+                                }
+                            } else {
+                                npcChat(player,
+                                        "Cần hoàn thành nhiệm vụ Fide cấp 3 hoặc có 10k vnđ để mở thành viên!");
+                            }
                         }
+                        break;
                     
                 }
-            } 
-                    
-                    
-                    
-                }
-
             }
         }
+    }
+
+    private boolean activateMembership(Player player, MySession session, int cost) {
+        String sql = cost <= 0
+                ? "UPDATE account SET active = 1 WHERE id = ?"
+                : "UPDATE account SET vnd = vnd - ?, active = 1 WHERE id = ? AND vnd >= ?";
+        try (Connection con = LocalManager.getConnection();
+                PreparedStatement ps = con.prepareStatement(sql)) {
+            if (cost <= 0) {
+                ps.setInt(1, session.userId);
+            } else {
+                ps.setInt(1, cost);
+                ps.setInt(2, session.userId);
+                ps.setInt(3, cost);
+            }
+            if (ps.executeUpdate() != 1) {
+                return false;
+            }
+            if (cost > 0) {
+                session.vnd = Math.max(0, session.vnd - cost);
+            }
+            return true;
+        } catch (Exception e) {
+            Logger.logException(OngGohan.class, e, "Lỗi mở thành viên " + player.name);
+            return false;
+        }
+    }
+}
     
 

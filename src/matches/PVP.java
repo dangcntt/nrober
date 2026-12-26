@@ -16,14 +16,24 @@ public abstract class PVP implements IPVP {
     public boolean started;
 
     public PVP(TYPE_PVP type, Player p1, Player p2) {
+        this(type, p1, p2, true);
+    }
+
+    protected PVP(TYPE_PVP type, Player p1, Player p2, boolean autoStart) {
         this.typePVP = type;
         this.p1 = p1;
         this.p2 = p2;
-        p1.pvp = this;
-        p2.pvp = this;
+        if (p1 != null) {
+            p1.pvp = this;
+        }
+        if (p2 != null) {
+            p2.pvp = this;
+        }
         this.lastTimeStart = System.currentTimeMillis();
-        this.start();
-        PVPManager.gI().addPVP(this);
+        if (autoStart) {
+            this.start();
+            PVPManager.gI().addPVP(this);
+        }
     }
 
     @Override
@@ -48,7 +58,10 @@ public abstract class PVP implements IPVP {
 
     @Override
     public boolean isInPVP(Player pl) {
-        return this.p1.equals(pl) || this.p2.equals(pl);
+        if (pl == null) {
+            return false;
+        }
+        return (this.p1 != null && this.p1.equals(pl)) || (this.p2 != null && this.p2.equals(pl));
     }
 
     @Override

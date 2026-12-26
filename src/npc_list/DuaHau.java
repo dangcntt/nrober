@@ -27,6 +27,13 @@ public class DuaHau extends Npc {
 
     @Override
     public void openBaseMenu(Player player) {
+        if (!canOpenNpc(player)) {
+            return;
+        }
+        if (player.DuaHauEgg == null) {
+            Service.gI().sendThongBao(player, "Bạn chưa trồng dưa hấu!");
+            return;
+        }
         if (player.DuaHauEgg.getSecondDone() <= 0) {
             this.createOtherMenu(player, ConstNpc.CO_THE_THU_HOACH, "Dưa hấu đã chín, bạn có thể thu hoạch!", "Thu hoạch", "Từ chối");
         } else {
@@ -42,8 +49,11 @@ public class DuaHau extends Npc {
 
     @Override
     public void confirmMenu(Player player, int select) {
+        if (!canOpenNpc(player) || player.DuaHauEgg == null) {
+            return;
+        }
         switch (player.idMark.getIndexMenu()) {
-            case ConstNpc.CO_THE_THU:
+            case ConstNpc.CO_THE_THU_HOACH:
                 if (select == 0) {
                     player.DuaHauEgg.openEgg();
                 }

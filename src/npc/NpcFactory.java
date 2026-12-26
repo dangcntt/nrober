@@ -491,17 +491,26 @@ public class NpcFactory {
                     }
 
                     case ConstNpc.BAN_PLAYER -> {
+                        if (!player.isAdmin()) {
+                            return;
+                        }
                         if (select == 0) {
-                            PlayerService.gI().banPlayer((Player) PLAYERID_OBJECT.get(player.id));
-                            Service.gI().sendThongBao(player, "Ban người chơi " + ((Player) PLAYERID_OBJECT.get(player.id)).name + " thành công");
+                            Player target = (Player) PLAYERID_OBJECT.get(player.id);
+                            if (target != null) {
+                                PlayerService.gI().banPlayer(target);
+                                Service.gI().sendThongBao(player, "Ban người chơi " + target.name + " thành công");
+                            }
                         }
                     }
                     case ConstNpc.BUFF_PET -> {
+                        if (!player.isAdmin()) {
+                            return;
+                        }
                         if (select == 0) {
                             Player pl = (Player) PLAYERID_OBJECT.get(player.id);
-                            if (pl.pet == null) {
+                            if (pl != null && pl.pet == null) {
                                 PetService.gI().createNormalPet(pl);
-                                Service.gI().sendThongBao(player, "Phát đệ tử cho " + ((Player) PLAYERID_OBJECT.get(player.id)).name + " thành công");
+                                Service.gI().sendThongBao(player, "Phát đệ tử cho " + pl.name + " thành công");
                             }
                         }
                     }
@@ -523,6 +532,9 @@ public class NpcFactory {
 //                        }
                     }
                     case ConstNpc.MENU_ADMIN -> {
+                        if (!player.isAdmin()) {
+                            return;
+                        }
                         switch (select) {
                             case 0 -> {
                                 for (int i = 14; i <= 20; i++) {
@@ -535,10 +547,8 @@ public class NpcFactory {
                                 PetService.gI().createNormalPet(player, null);
                             }
                             case 2 -> {
-                                if (player.isAdmin()) {
-                                    System.out.println(player.name + " Đang bảo trì game!");
-                                    Maintenance.gI().startSeconds(5);
-                                }
+                                System.out.println(player.name + " Đang bảo trì game!");
+                                Maintenance.gI().startSeconds(5);
                             }
                             case 3 ->
                                 Input.gI().createFormFindPlayer(player);
@@ -550,13 +560,17 @@ public class NpcFactory {
                         switch (select) {
                             case 0 -> {
                                 Clan clan = player.clan;
-                                clan.deleteDB(clan.id);
-                                Manager.CLANS.remove(clan);
-                                player.clan = null;
-                                player.clanMember = null;
-                                ClanService.gI().sendMyClan(player);
-                                ClanService.gI().sendClanId(player);
-                                Service.gI().sendThongBao(player, "Đã giải tán bang hội.");
+                                if (clan != null && clan.isLeader(player)) {
+                                    clan.deleteDB(clan.id);
+                                    synchronized (Manager.CLANS) {
+                                        Manager.CLANS.remove(clan);
+                                    }
+                                    player.clan = null;
+                                    player.clanMember = null;
+                                    ClanService.gI().sendMyClan(player);
+                                    ClanService.gI().sendClanId(player);
+                                    Service.gI().sendThongBao(player, "Đã giải tán bang hội.");
+                                }
                             }
 
                         }
@@ -698,6 +712,9 @@ public class NpcFactory {
                     }
 
                     case ConstNpc.MENU_FIND_PLAYER -> {
+                        if (!player.isAdmin()) {
+                            return;
+                        }
                         Player p = (Player) PLAYERID_OBJECT.get(player.id);
                         if (p != null) {
                             switch (select) {
@@ -707,7 +724,7 @@ public class NpcFactory {
                                     }
                                 }
                                 case 1 -> {
-                                    if (p.zone != null) {
+                                    if (p.zone != null && player.zone != null) {
                                         ChangeMapService.gI().changeMap(p, player.zone, player.location.x, player.location.y);
                                     }
                                 }
@@ -721,7 +738,9 @@ public class NpcFactory {
                                 case 4 -> {
                                     Service.gI().sendThongBao(player, "Kik người chơi " + p.name + " thành công");
                                     Client.gI().getPlayers().remove(p);
-                                    Client.gI().kickSession(p.getSession());
+                                    if (p.getSession() != null) {
+                                        Client.gI().kickSession(p.getSession());
+                                    }
                                 }
                             }
                         }

@@ -26,6 +26,7 @@ public class TraThu extends PVP {
     @Override
     public void start() {
         if (p1 == null || p2 == null || p1.zone == null || p2.zone == null) {
+            this.dispose();
             return;
         }
         if (!p1.zone.equals(p2.zone)) {
@@ -38,6 +39,9 @@ public class TraThu extends PVP {
         Service.gI().chat(p1, "Mày tới số rồi con ạ!");
         TRATHU_SCHED.schedule(() -> {
             try {
+                if (p1 == null || p2 == null || p1.pvp != this || p2.pvp != this || p1.zone == null || p2.zone == null) {
+                    return;
+                }
                 super.start();
             } catch (Exception e) {
                 e.printStackTrace();

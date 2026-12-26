@@ -24,7 +24,7 @@ public class LinhCanh extends Npc {
                         "Chỉ tiếp các bang hội, miễn tiếp khách vãng lai");
                 return;
             }
-            if (!player.getSession().actived) {
+            if (player.getSession() == null || !player.getSession().actived) {
                     Service.gI().sendThongBao(player, "Vui lòng mở thành viên trước");
                 return;
             }
@@ -33,7 +33,7 @@ public class LinhCanh extends Npc {
                         "Bang hội phải có ít nhất 5 thành viên mới có thể tham gia");
                 return;
             }
-            if (player.clanMember.getNumDateFromJoinTimeToToday() < 1) {
+            if (player.clanMember == null || player.clanMember.getNumDateFromJoinTimeToToday() < 1) {
                 NpcService.gI().createTutorial(player, tempId, this.avartar,
                         "Gia nhập bang hội trên 1 ngày mới được tham gia");
                 return;
@@ -44,6 +44,9 @@ public class LinhCanh extends Npc {
                         + TimeUtil.getTimeLeft(player.clan.doanhTrai.getLastTimeOpen(), RedRibbonHQ.TIME_DOANH_TRAI / 1000)
                         + ". Ngươi có muốn tham gia không?",
                         "Tham gia", "Không", "Hướng\ndẫn\nthêm");
+                return;
+            }
+            if (player.zone == null) {
                 return;
             }
             int nPlSameClan = 0;
@@ -67,8 +70,9 @@ public class LinhCanh extends Npc {
                             "Hôm nay bạn đã tham gia doanh trại rồi, hẹn gặp bạn vào ngày mai");
                     return;
                 }
+                String openerName = player.clan.playerOpenDoanhTrai != null ? player.clan.playerOpenDoanhTrai.name : "một thành viên";
                 createOtherMenu(player, ConstNpc.IGNORE_MENU,
-                        "Bang hội của ngươi ngày hôm nay đã vào 1 lần rồi (thành viên " + player.clan.playerOpenDoanhTrai.name + ") lúc " + TimeUtil.formatTime(player.clan.lastTimeOpenDoanhTrai, "HH:mm") + "\n"
+                        "Bang hội của ngươi ngày hôm nay đã vào 1 lần rồi (thành viên " + openerName + ") lúc " + TimeUtil.formatTime(player.clan.lastTimeOpenDoanhTrai, "HH:mm") + "\n"
                         + "Nên ngươi không thể vào được nữa.\n"
                         + "Hãy chờ đến ngày mai để có thể vào miễn phí", "OK", "Hướng\ndẫn\nthêm");
                 return;

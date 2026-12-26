@@ -41,7 +41,7 @@ public class GokuSSJ extends Npc {
                     this.createOtherMenu(player, ConstNpc.BASE_MENU, "Ta mới hạ Fide, nhưng nó đã kịp đào 1 cái lỗ\nHành tinh này sắp nổ tung rồi\nMau lượn thôi",
                             "Chuồn");
                 case 131 ->
-                    this.createOtherMenu(player, ConstNpc.BASE_MENU, "Đây là đâu? Xong cmnr", "Bó tay", "Về chỗ cũ");
+                    this.createOtherMenu(player, ConstNpc.BASE_MENU, "Đây là đâu? Không ổn rồi!", "Bó tay", "Về chỗ cũ");
                 default ->
                     super.openBaseMenu(player);
             }

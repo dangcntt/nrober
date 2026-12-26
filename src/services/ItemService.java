@@ -131,16 +131,6 @@ public class ItemService {
         if (select < 0 || select > 4) {
             return;
         }
-        if (InventoryService.gI().getCountEmptyBag(player) <= 0) {
-            Service.gI().sendThongBao(player, "Bạn phải có ít nhất 1 ô trống trong hành trang!");
-            return;
-        }
-
-        Item itemUse = InventoryService.gI().findItem(player.inventory.itemsBag, itemUseId);
-        if (itemUse == null) {
-            return;
-        }
-
         int gender = player.gender;
         if (gender > 2) {
             gender = 2;
@@ -162,7 +152,7 @@ public class ItemService {
             },
             { // Xayda
                 {2, 5, 49, 50, 168, 169, 170, 171, 238, 239, 240, 241}, // Áo
-                {8, 11, 51, 52, 172, 173, 174, 174, 250, 251, 252, 253}, // Quần
+                {8, 11, 51, 52, 172, 173, 174, 175, 250, 251, 252, 253}, // Quần
                 {23, 26, 53, 54, 176, 177, 178, 179, 262, 263, 264, 265}, // Găng
                 {29, 32, 55, 56, 180, 181, 182, 183, 274, 275, 276, 277}, // Giày
                 {12, 57, 58, 59, 184, 185, 186, 187, 278, 279, 280, 281} // Rada
@@ -177,41 +167,41 @@ public class ItemService {
 
         int[] selectedItemIds = itemIds[gender][select];
         int itemId = selectedItemIds[Util.nextInt(selectedItemIds.length)];
-        int optionRandom;
-        boolean hitThd = SkhPityService.gI().isEnabled()
-                ? SkhPityService.gI().rollSkhOption251(player, "THAN_HUY_DIET")
-                : Util.isTrue(12, 100);
-        if (hitThd) {
-            optionRandom = 251;
-        } else {
-            int[] possibleOptions = optionIds[gender];
-            optionRandom = possibleOptions[Util.nextInt(possibleOptions.length)];
-        }
-
-        Item item = createItemSKH(itemId, optionRandom);
-        if (item != null) {
-            InventoryService.gI().addItemBag(player, item);
-            InventoryService.gI().sendItemBags(player);
-            Service.gI().sendThongBao(player, "Bạn đã nhận được " + item.template.name);
+        Item received;
+        synchronized (player.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(player) <= 0) {
+                Service.gI().sendThongBao(player, "Bạn phải có ít nhất 1 ô trống trong hành trang!");
+                return;
+            }
+            Item itemUse = InventoryService.gI().findItem(player.inventory.itemsBag, itemUseId);
+            if (itemUse == null || itemUse.quantity < 1) {
+                return;
+            }
+            int optionRandom;
+            boolean hitThd = SkhPityService.gI().isEnabled()
+                    ? SkhPityService.gI().rollSkhOption251(player, "THAN_HUY_DIET")
+                    : Util.isTrue(12, 100);
+            if (hitThd) {
+                optionRandom = 251;
+            } else {
+                int[] possibleOptions = optionIds[gender];
+                optionRandom = possibleOptions[Util.nextInt(possibleOptions.length)];
+            }
+            received = createItemSKH(itemId, optionRandom);
+            if (received == null || !InventoryService.gI().addItemBag(player, received)) {
+                Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống!");
+                return;
+            }
             InventoryService.gI().subQuantityItemsBag(player, itemUse, 1);
             InventoryService.gI().sendItemBags(player);
         }
+        Service.gI().sendThongBao(player, "Bạn đã nhận được " + received.template.name);
     }
 
     public void OpenVeTangNgoc(Player player, int itemUseId, int select) throws Exception {
         if (select < 0 || select > 4) {
             return;
         }
-        if (InventoryService.gI().getCountEmptyBag(player) <= 0) {
-            Service.gI().sendThongBao(player, "Bạn phải có ít nhất 1 ô trống trong hành trang!");
-            return;
-        }
-
-        Item itemUse = InventoryService.gI().findItem(player.inventory.itemsBag, itemUseId);
-        if (itemUse == null) {
-            return;
-        }
-
         int gender = player.gender;
         if (gender > 2) {
             gender = 2;
@@ -233,7 +223,7 @@ public class ItemService {
             },
             { // Xayda
                 {2, 5, 49, 50, 168, 169, 170, 171, 238, 239, 240, 241}, // Áo
-                {8, 11, 51, 52, 172, 173, 174, 174, 250, 251, 252, 253}, // Quần
+                {8, 11, 51, 52, 172, 173, 174, 175, 250, 251, 252, 253}, // Quần
                 {23, 26, 53, 54, 176, 177, 178, 179, 262, 263, 264, 265}, // Găng
                 {29, 32, 55, 56, 180, 181, 182, 183, 274, 275, 276, 277}, // Giày
                 {12, 57, 58, 59, 184, 185, 186, 187, 278, 279, 280, 281} // Rada
@@ -248,25 +238,35 @@ public class ItemService {
 
         int[] selectedItemIds = itemIds[gender][select];
         int itemId = selectedItemIds[Util.nextInt(selectedItemIds.length)];
-        int optionRandom;
-        boolean hitThd = SkhPityService.gI().isEnabled()
-                ? SkhPityService.gI().rollSkhOption251(player, "THAN_HUY_DIET")
-                : Util.isTrue(12, 100);
-        if (hitThd) {
-            optionRandom = 251;
-        } else {
-            int[] possibleOptions = optionIds[gender];
-            optionRandom = possibleOptions[Util.nextInt(possibleOptions.length)];
-        }
-
-        Item item = createItemSKH(itemId, optionRandom);
-        if (item != null) {
-            InventoryService.gI().addItemBag(player, item);
-            InventoryService.gI().sendItemBags(player);
-            Service.gI().sendThongBao(player, "Bạn đã nhận được " + item.template.name);
+        Item received;
+        synchronized (player.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(player) <= 0) {
+                Service.gI().sendThongBao(player, "Bạn phải có ít nhất 1 ô trống trong hành trang!");
+                return;
+            }
+            Item itemUse = InventoryService.gI().findItem(player.inventory.itemsBag, itemUseId);
+            if (itemUse == null || itemUse.quantity < 1) {
+                return;
+            }
+            int optionRandom;
+            boolean hitThd = SkhPityService.gI().isEnabled()
+                    ? SkhPityService.gI().rollSkhOption251(player, "THAN_HUY_DIET")
+                    : Util.isTrue(12, 100);
+            if (hitThd) {
+                optionRandom = 251;
+            } else {
+                int[] possibleOptions = optionIds[gender];
+                optionRandom = possibleOptions[Util.nextInt(possibleOptions.length)];
+            }
+            received = createItemSKH(itemId, optionRandom);
+            if (received == null || !InventoryService.gI().addItemBag(player, received)) {
+                Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống!");
+                return;
+            }
             InventoryService.gI().subQuantityItemsBag(player, itemUse, 1);
             InventoryService.gI().sendItemBags(player);
         }
+        Service.gI().sendThongBao(player, "Bạn đã nhận được " + received.template.name);
     }
 
     public Item createItemSKH(int itemId, int skhId) {
@@ -450,41 +450,50 @@ public class ItemService {
 
     public void OpenItem736(Player player, Item itemUse) {
         try {
-            if (InventoryService.gI().getCountEmptyBag(player) <= 1) {
-                Service.gI().sendThongBao(player, "Bạn phải có ít nhất 2 ô trống hành trang");
-                return;
-            }
             short[] icon = new short[2];
-            int rd = Util.nextInt(1, 100);
-            int rac = 50;
-            int ruby = 20;
-            int dbv = 10;
-            int vb = 10;
-            int bh = 5;
-            int ct = 5;
-            Item item = randomRac();
-            if (rd <= rac) {
+            Item item;
+            synchronized (player.inventory) {
+                if (itemUse == null || itemUse.quantity < 1) {
+                    return;
+                }
+                if (InventoryService.gI().getCountEmptyBag(player) <= 1) {
+                    Service.gI().sendThongBao(player, "Bạn phải có ít nhất 2 ô trống hành trang");
+                    return;
+                }
+                int rd = Util.nextInt(1, 100);
+                int rac = 50;
+                int ruby = 20;
+                int dbv = 10;
+                int vb = 10;
+                int bh = 5;
+                int ct = 5;
                 item = randomRac();
-            } else if (rd <= rac + ruby) {
-                item = createItemSetKichHoat(77, 1);
-            } else if (rd <= rac + ruby + dbv) {
-                item = daBaoVe();
-            } else if (rd <= rac + ruby + dbv + vb) {
-                item = vanBay2011(true);
-            } else if (rd <= rac + ruby + dbv + vb + bh) {
-                item = phuKien2011(true);
-            } else if (rd <= rac + ruby + dbv + vb + bh + ct) {
-                item = caitrang2011(true);
+                if (rd <= rac) {
+                    item = randomRac();
+                } else if (rd <= rac + ruby) {
+                    item = createItemSetKichHoat(77, 1);
+                } else if (rd <= rac + ruby + dbv) {
+                    item = daBaoVe();
+                } else if (rd <= rac + ruby + dbv + vb) {
+                    item = vanBay2011(true);
+                } else if (rd <= rac + ruby + dbv + vb + bh) {
+                    item = phuKien2011(true);
+                } else if (rd <= rac + ruby + dbv + vb + bh + ct) {
+                    item = caitrang2011(true);
+                }
+                if (item.template.id == 77) {
+                    item.quantity = Util.nextInt(1, 2);
+                }
+                icon[0] = itemUse.template.iconID;
+                icon[1] = item.template.iconID;
+                if (!InventoryService.gI().addItemBag(player, item)) {
+                    Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống");
+                    return;
+                }
+                InventoryService.gI().subQuantityItemsBag(player, itemUse, 1);
+                InventoryService.gI().sendItemBags(player);
+                player.inventory.event++;
             }
-            if (item.template.id == 77) {
-                item.quantity = Util.nextInt(1, 2);
-            }
-            icon[0] = itemUse.template.iconID;
-            icon[1] = item.template.iconID;
-            InventoryService.gI().subQuantityItemsBag(player, itemUse, 1);
-            InventoryService.gI().addItemBag(player, item);
-            InventoryService.gI().sendItemBags(player);
-            player.inventory.event++;
             Service.gI().sendThongBao(player, "Bạn đã nhận được " + item.template.name);
             CombineService.gI().sendEffectOpenItem(player, icon[0], icon[1]);
         } catch (Exception e) {
@@ -494,41 +503,50 @@ public class ItemService {
 
     public void OpenItem648(Player player, Item itemUse) {
         try {
-            if (InventoryService.gI().getCountEmptyBag(player) <= 1) {
-                Service.gI().sendThongBao(player, "Bạn phải có ít nhất 2 ô trống hành trang");
-                return;
-            }
             short[] icon = new short[2];
-            int rd = Util.nextInt(1, 100);
-            int rac = 50;
-            int ruby = 20;
-            int dbv = 10;
-            int vb = 10;
-            int bh = 5;
-            int ct = 5;
-            Item item = randomRac();
-            if (rd <= rac) {
-                item = randomRac2();
-            } else if (rd <= rac + ruby) {
-                item = createItemSetKichHoat(77, 1);
-            } else if (rd <= rac + ruby + dbv) {
-                item = vatphamsk(true);
-            } else if (rd <= rac + ruby + dbv + vb) {
-                item = vanBayChrimas(true);
-            } else if (rd <= rac + ruby + dbv + vb + bh) {
-                item = phuKienChristmas(true);
-            } else if (rd <= rac + ruby + dbv + vb + bh + ct) {
-                item = caitrangChristmas(true);
+            Item item;
+            synchronized (player.inventory) {
+                if (itemUse == null || itemUse.quantity < 1) {
+                    return;
+                }
+                if (InventoryService.gI().getCountEmptyBag(player) <= 1) {
+                    Service.gI().sendThongBao(player, "Bạn phải có ít nhất 2 ô trống hành trang");
+                    return;
+                }
+                int rd = Util.nextInt(1, 100);
+                int rac = 50;
+                int ruby = 20;
+                int dbv = 10;
+                int vb = 10;
+                int bh = 5;
+                int ct = 5;
+                item = randomRac();
+                if (rd <= rac) {
+                    item = randomRac2();
+                } else if (rd <= rac + ruby) {
+                    item = createItemSetKichHoat(77, 1);
+                } else if (rd <= rac + ruby + dbv) {
+                    item = vatphamsk(true);
+                } else if (rd <= rac + ruby + dbv + vb) {
+                    item = vanBayChrimas(true);
+                } else if (rd <= rac + ruby + dbv + vb + bh) {
+                    item = phuKienChristmas(true);
+                } else if (rd <= rac + ruby + dbv + vb + bh + ct) {
+                    item = caitrangChristmas(true);
+                }
+                if (item.template.id == 77) {
+                    item.quantity = Util.nextInt(1, 2);
+                }
+                icon[0] = itemUse.template.iconID;
+                icon[1] = item.template.iconID;
+                if (!InventoryService.gI().addItemBag(player, item)) {
+                    Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống");
+                    return;
+                }
+                InventoryService.gI().subQuantityItemsBag(player, itemUse, 1);
+                InventoryService.gI().sendItemBags(player);
+                player.inventory.event++;
             }
-            if (item.template.id == 77) {
-                item.quantity = Util.nextInt(1, 2);
-            }
-            icon[0] = itemUse.template.iconID;
-            icon[1] = item.template.iconID;
-            InventoryService.gI().subQuantityItemsBag(player, itemUse, 1);
-            InventoryService.gI().addItemBag(player, item);
-            InventoryService.gI().sendItemBags(player);
-            player.inventory.event++;
             Service.gI().sendThongBao(player, "Bạn đã nhận được " + item.template.name);
             CombineService.gI().sendEffectOpenItem(player, icon[0], icon[1]);
         } catch (Exception e) {
@@ -614,7 +632,7 @@ public class ItemService {
 
     public Item randomRac() {
         short[] racs = {20, 19, 18, 17};
-        Item item = createItemSetKichHoat(racs[Util.nextInt(racs.length - 1)], 1);
+        Item item = createItemSetKichHoat(racs[Util.nextInt(racs.length)], 1);
         if (optionRac(item.template.id) != 0) {
             item.itemOptions.add(new Item.ItemOption(optionRac(item.template.id), 1));
         }
@@ -623,7 +641,7 @@ public class ItemService {
 
     public Item randomRac2() {
         short[] racs = {585, 704, 2048, 379, 384, 385, 381, 828, 829, 830, 831, 832, 833, 834, 835, 836, 837, 838, 839, 840, 841, 842, 934, 935};
-        int idItem = racs[Util.nextInt(racs.length - 1)];
+        int idItem = racs[Util.nextInt(racs.length)];
         if (Util.isTrue(1, 100)) {
             idItem = 956;
         }
@@ -688,7 +706,9 @@ public class ItemService {
         List<Item.ItemOption> list = new ArrayList<>();
         Manager.SHOPS.forEach(shop -> shop.tabShops.forEach(tabShop -> tabShop.itemShops.forEach(itemShop -> {
             if (itemShop.temp.id == id && list.isEmpty()) {
-                list.addAll(itemShop.options);
+                for (Item.ItemOption io : itemShop.options) {
+                    list.add(new Item.ItemOption(io));
+                }
             }
         })));
         return list;

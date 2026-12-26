@@ -28,18 +28,22 @@ public class FlagBagService {
     public void sendIconFlagChoose(Player player, int id) {
         FlagBag fb = getFlagBag(id);
         if (fb != null) {
-            Message msg;
+            Message msg = null;
             try {
+                short[] effects = fb.iconEffect != null ? fb.iconEffect : new short[0];
                 msg = new Message(-62);
                 msg.writer().writeByte(fb.id);
-                msg.writer().writeByte(fb.iconEffect.length + 1);
+                msg.writer().writeByte(effects.length + 1);
                 msg.writer().writeShort(fb.iconId);
-                for (Short iconId : fb.iconEffect) {
+                for (short iconId : effects) {
                     msg.writer().writeShort(iconId);
                 }
                 player.sendMessage(msg);
-                msg.cleanup();
             } catch (Exception e) {
+            } finally {
+                if (msg != null) {
+                    msg.cleanup();
+                }
             }
         }
     }
@@ -47,24 +51,28 @@ public class FlagBagService {
     public void sendIconEffectFlag(Player player, int id) {
         FlagBag fb = getFlagBag(id);
         if (fb != null) {
-            Message msg;
+            Message msg = null;
             try {
+                short[] effects = fb.iconEffect != null ? fb.iconEffect : new short[0];
                 msg = new Message(-63);
                 msg.writer().writeByte(fb.id);
-                msg.writer().writeByte(fb.iconEffect.length);
-                for (Short iconId : fb.iconEffect) {
+                msg.writer().writeByte(effects.length);
+                for (short iconId : effects) {
                     msg.writer().writeShort(iconId);
                 }
                 player.sendMessage(msg);
-                msg.cleanup();
             } catch (Exception e) {
+            } finally {
+                if (msg != null) {
+                    msg.cleanup();
+                }
             }
         }
     }
 
     public void sendListFlagClan(Player pl) {
         List<FlagBag> list = getFlagsForChooseClan();
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(-46);
             msg.writer().writeByte(1); //type
@@ -76,8 +84,11 @@ public class FlagBagService {
                 msg.writer().writeInt(fb.gem);
             }
             pl.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -91,15 +102,20 @@ public class FlagBagService {
     }
 
     public List<FlagBag> getFlagsForChooseClan() {
-        if (flagClan.isEmpty()) {
-            int[] flagsId = {0, 8, 7, 6, 5, 4, 3, 2, 1, 18, 17, 16, 15, 14, 13,
-                12, 11, 10, 9, 27, 26, 25, 24, 23, 36, 32, 33, 34, 35, 19, 22, 21, 20, 29, 37, 38,
-                69, 70, 71, 77, 78, 79
-            };
-            for (int i = 0; i < flagsId.length; i++) {
-                flagClan.add(getFlagBag(flagsId[i]));
+        synchronized (flagClan) {
+            if (flagClan.isEmpty()) {
+                int[] flagsId = {0, 8, 7, 6, 5, 4, 3, 2, 1, 18, 17, 16, 15, 14, 13,
+                    12, 11, 10, 9, 27, 26, 25, 24, 23, 36, 32, 33, 34, 35, 19, 22, 21, 20, 29, 37, 38,
+                    69, 70, 71, 77, 78, 79
+                };
+                for (int id : flagsId) {
+                    FlagBag fb = getFlagBag(id);
+                    if (fb != null) {
+                        flagClan.add(fb);
+                    }
+                }
             }
+            return new ArrayList<>(flagClan);
         }
-        return flagClan;
     }
 }

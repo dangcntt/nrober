@@ -65,8 +65,9 @@ public class BaHatMit extends Npc {
                                 "1 vệ tinh\nngẫu nhiên");
                         return;
                     }
-                    if (DeathOrAliveArenaManager.gI().getVDST(player.zone) != null) {
-                        if (DeathOrAliveArenaManager.gI().getVDST(player.zone).getPlayer().equals(player)) {
+                    DeathOrAliveArena vdstBase = player.zone != null ? DeathOrAliveArenaManager.gI().getVDST(player.zone) : null;
+                    if (vdstBase != null && vdstBase.getPlayer() != null) {
+                        if (vdstBase.getPlayer().equals(player)) {
                             this.createOtherMenu(player, ConstNpc.BASE_MENU,
                                     "Ngươi muốn hủy đăng ký thi đấu võ đài?",
                                     "Top 100", "Đồng ý\n" + player.thoiVangVoDaiSinhTu + " thỏi vàng", "Từ chối", "Về\nđảo rùa");
@@ -244,8 +245,9 @@ public class BaHatMit extends Npc {
                             }
                             return;
                         }
-                        if (DeathOrAliveArenaManager.gI().getVDST(player.zone) != null) {
-                            if (DeathOrAliveArenaManager.gI().getVDST(player.zone).getPlayer().equals(player)) {
+                        DeathOrAliveArena vdstConfirm = player.zone != null ? DeathOrAliveArenaManager.gI().getVDST(player.zone) : null;
+                        if (vdstConfirm != null && vdstConfirm.getPlayer() != null) {
+                            if (vdstConfirm.getPlayer().equals(player)) {
                                 switch (select) {
                                     case 0 -> {
                                     }
@@ -264,8 +266,8 @@ public class BaHatMit extends Npc {
                                 case 1 ->
                                     this.createOtherMenu(player, ConstNpc.DAT_CUOC_HAT_MIT,
                                             "Phí bình chọn là 1 triệu vàng\nkhi trận đấu kết thúc\n90% tổng tiền bình chọn sẽ chia đều cho phe bình chọn chính xác",
-                                            "Bình chọn cho " + DeathOrAliveArenaManager.gI().getVDST(player.zone).getPlayer().name + " (" + DeathOrAliveArenaManager.gI().getVDST(player.zone).getCuocPlayer() + ")",
-                                            "Bình chọn cho hạt mít (" + DeathOrAliveArenaManager.gI().getVDST(player.zone).getCuocBaHatMit() + ")");
+                                            "Bình chọn cho " + vdstConfirm.getPlayer().name + " (" + vdstConfirm.getCuocPlayer() + ")",
+                                            "Bình chọn cho hạt mít (" + vdstConfirm.getCuocBaHatMit() + ")");
                                 case 2 ->
                                     DeathOrAliveArenaService.gI().startChallenge(player);
                                 case 3 -> {
@@ -286,11 +288,11 @@ public class BaHatMit extends Npc {
                                 ChangeMapService.gI().changeMapBySpaceShip(player, 5, -1, 1156);
                         }
                     } else if (player.idMark.getIndexMenu() == ConstNpc.DAT_CUOC_HAT_MIT) {
-                        if (DeathOrAliveArenaManager.gI().getVDST(player.zone) != null) {
+                        DeathOrAliveArena vdst = player.zone != null ? DeathOrAliveArenaManager.gI().getVDST(player.zone) : null;
+                        if (vdst != null) {
                             switch (select) {
                                 case 0 -> {
                                     if (player.inventory.gold >= 1_000_000) {
-                                        DeathOrAliveArena vdst = DeathOrAliveArenaManager.gI().getVDST(player.zone);
                                         vdst.setCuocPlayer(vdst.getCuocPlayer() + 1);
                                         vdst.addBinhChon(player);
                                         player.binhChonPlayer++;
@@ -303,7 +305,6 @@ public class BaHatMit extends Npc {
                                 }
                                 case 1 -> {
                                     if (player.inventory.gold >= 1_000_000) {
-                                        DeathOrAliveArena vdst = DeathOrAliveArenaManager.gI().getVDST(player.zone);
                                         vdst.setCuocBaHatMit(vdst.getCuocBaHatMit() + 1);
                                         vdst.addBinhChon(player);
                                         player.binhChonHatMit++;
@@ -466,7 +467,9 @@ public class BaHatMit extends Npc {
                             }
                         }
                     } else if (player.idMark.getIndexMenu() == ConstNpc.DONG_THANH_SACH_CU) {
-                        CheTaoCuonSachCu.cheTaoCuonSachCu(player);
+                        if (select == 0) {
+                            CheTaoCuonSachCu.cheTaoCuonSachCu(player);
+                        }
                     } else if (player.idMark.getIndexMenu() == ConstNpc.DOI_SACH_TUYET_KY) {
                         if (select == 0) {
                             DoiSachTuyetKy.doiSachTuyetKy(player, false);
@@ -484,7 +487,7 @@ public class BaHatMit extends Npc {
                         }
                     } else if (player.idMark.getIndexMenu() == ConstNpc.MENU_START_COMBINE) {
                         switch (player.combineNew.typeCombine) {
-                            case CombineService.NANG_CAP_BONG_TAI3, CombineService.NANG_CHI_SO_BONG_TAI3, CombineService.NANG_CAP_BONG_TAI, CombineService.NANG_CHI_SO_BONG_TAI, CombineService.LAM_PHEP_NHAP_DA, CombineService.NHAP_NGOC_RONG, CombineService.GIAM_DINH_SACH, CombineService.TAY_SACH, CombineService.NANG_CAP_SACH_TUYET_KY, CombineService.HOI_PHUC_SACH, CombineService.PHAN_RA_SACH -> {
+                            case CombineService.NANG_CAP_BONG_TAI4, CombineService.NANG_CHI_SO_BONG_TAI4, CombineService.NANG_CAP_BONG_TAI3, CombineService.NANG_CHI_SO_BONG_TAI3, CombineService.NANG_CAP_BONG_TAI, CombineService.NANG_CHI_SO_BONG_TAI, CombineService.LAM_PHEP_NHAP_DA, CombineService.NHAP_NGOC_RONG, CombineService.GIAM_DINH_SACH, CombineService.TAY_SACH, CombineService.NANG_CAP_SACH_TUYET_KY, CombineService.HOI_PHUC_SACH, CombineService.PHAN_RA_SACH -> {
                                 if (select == 0) {
                                     CombineService.gI().startCombine(player);
                                 }

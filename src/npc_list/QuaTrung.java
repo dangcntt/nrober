@@ -19,6 +19,10 @@ public class QuaTrung extends Npc {
     public void openBaseMenu(Player player) {
         if (canOpenNpc(player)) {
             if (this.mapId == (21 + player.gender)) {
+                if (player.mabuEgg == null) {
+                    Service.gI().sendThongBao(player, "Bạn chưa có trứng Ma Bư!");
+                    return;
+                }
                 player.mabuEgg.sendMabuEgg();
                 if (player.mabuEgg.getSecondDone() != 0) {
                     this.createOtherMenu(player, ConstNpc.CAN_NOT_OPEN_EGG, "Bư bư bư...",
@@ -38,6 +42,10 @@ public class QuaTrung extends Npc {
     public void confirmMenu(Player player, int select) {
         if (canOpenNpc(player)) {
             if (this.mapId == (21 + player.gender)) {
+                if (player.mabuEgg == null) {
+                    Service.gI().sendThongBao(player, "Bạn chưa có trứng Ma Bư!");
+                    return;
+                }
                 switch (player.idMark.getIndexMenu()) {
                     case ConstNpc.CAN_NOT_OPEN_EGG -> {
                         if (select == 0) {

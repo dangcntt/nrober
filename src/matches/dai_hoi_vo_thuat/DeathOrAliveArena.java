@@ -8,8 +8,9 @@ import boss.vo_dai_hat_mit.Dracula;
 import boss.vo_dai_hat_mit.NguoiVoHinh;
 import boss.vo_dai_hat_mit.ThoDauBac;
 import boss.vo_dai_hat_mit.VuaQuySaTang;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import player.Inventory;
 import player.Player;
 import services.PlayerService;
 import services.Service;
@@ -51,13 +52,13 @@ public class DeathOrAliveArena {
     @Getter
     private Zone zone;
 
-    private final List<Player> binhChon = new ArrayList<>();
+    private final List<Player> binhChon = new CopyOnWriteArrayList<>();
 
     public boolean endChallenge;
 
     public void update() {
 
-        if (player.zone == null) {
+        if (player == null || player.zone == null) {
             this.endChallenge();
             return;
         }
@@ -65,15 +66,20 @@ public class DeathOrAliveArena {
         if (timeWait > 0) {
             switch (timeWait) {
                 case 5 -> {
-                    if (round > 1) {
+                    if (round > 1 && npc != null) {
                         npc.npcChat(player, "Khá lắm, chuẩn bị đánh tiếp nào");
                     }
                 }
-                case 3 ->
-                    Service.gI().chat(boss, "Sẵn sàng chưa?");
+                case 3 -> {
+                    if (boss != null) {
+                        Service.gI().chat(boss, "Sẵn sàng chưa?");
+                    }
+                }
                 case 1 -> {
                     ready();
-                    npc.npcChat(player, "Con tắc kè màu xanh màu đỏ...Em bắt về em nấu cà ri...Ồ là la ýe...");
+                    if (npc != null) {
+                        npc.npcChat(player, "Con tắc kè màu xanh màu đỏ...Em bắt về em nấu cà ri...Ồ là la ýe...");
+                    }
                 }
             }
             timeWait--;
@@ -86,8 +92,8 @@ public class DeathOrAliveArena {
                 die();
                 return;
             }
-            if (player.location != null && !player.isDie() && player != null && player.zone != null) {
-                if (boss.isDie()) {
+            if (player.location != null && !player.isDie() && player.zone != null) {
+                if (boss != null && boss.isDie()) {
                     round++;
                     timeTotal += (180 - time);
                     traThuongHatMit(true);
@@ -114,6 +120,10 @@ public class DeathOrAliveArena {
     }
 
     public void ready() {
+        if (player == null || boss == null) {
+            endChallenge();
+            return;
+        }
         setTime(181);
         DeathOrAliveArenaService.gI().sendTypePK(player, boss);
         PlayerService.gI().changeAndSendTypePK(this.player, ConstPlayer.PK_PVP);
@@ -165,100 +175,111 @@ public class DeathOrAliveArena {
 
     private void die() {
         traThuongHatMit(false);
-        Service.gI().sendThongBao(player, "Bạn đã thua, hẹn gặp lại ở giải sau");
-        npc.npcChat(player.zone, "Người tiếp theo chuẩn bị.");
-        if (player.zone != null) {
-            endChallenge();
+        if (player != null) {
+            Service.gI().sendThongBao(player, "Bạn đã thua, hẹn gặp lại ở giải sau");
+            if (npc != null && player.zone != null) {
+                npc.npcChat(player.zone, "Người tiếp theo chuẩn bị.");
+            }
+            if (player.zone != null) {
+                endChallenge();
+            }
         }
     }
 
     private void timeOut() {
         if (round < 5) {
             traThuongHatMit(false);
-            Service.gI().sendThongBao(player, "Bạn đã thua, hẹn gặp lại ở giải sau");
-            npc.npcChat(player.zone, "Người tiếp theo chuẩn bị.");
+            if (player != null) {
+                Service.gI().sendThongBao(player, "Bạn đã thua, hẹn gặp lại ở giải sau");
+                if (npc != null && player.zone != null) {
+                    npc.npcChat(player.zone, "Người tiếp theo chuẩn bị.");
+                }
+            }
             endChallenge();
         }
     }
 
     private void champion() {
-        if (player.timePKVDST == 0 || player.timePKVDST > timeTotal) {
+        if (player != null && (player.timePKVDST == 0 || player.timePKVDST > timeTotal)) {
             player.timePKVDST = timeTotal;
         }
         endChallenge();
-        npc.npcChat(player, "Đây là phần thưởng cho con.");
+        if (npc != null && player != null) {
+            npc.npcChat(player, "Đây là phần thưởng cho con.");
+        }
         reward();
     }
 
     public void leave() {
         if (round < 5) {
             traThuongHatMit(false);
-            Service.gI().sendThongBao(player, "Bạn đã thua, hẹn gặp lại ở giải sau");
-            npc.npcChat(player.zone, "Người tiếp theo chuẩn bị.");
+            if (player != null) {
+                Service.gI().sendThongBao(player, "Bạn đã thua, hẹn gặp lại ở giải sau");
+                if (npc != null && player.zone != null) {
+                    npc.npcChat(player.zone, "Người tiếp theo chuẩn bị.");
+                }
+            }
             setTime(0);
             endChallenge();
         }
     }
 
     private void reward() {
-        player.haveRewardVDST = true;
+        if (player != null) {
+            player.haveRewardVDST = true;
+        }
     }
 
     private void traThuongHatMit(boolean playerWin) {
         try {
-            long tongCuoc = (cuocBaHatMit + cuocPlayer) * 900_000;
-            if (cuocBaHatMit >= 0 && !playerWin || cuocPlayer > 0 && playerWin) {
-                if (playerWin) {
-                    tongCuoc /= cuocPlayer;
-                } else {
-                    tongCuoc /= cuocBaHatMit;
-                }
-                for (Player pl : binhChon) {
-                    try {
-                        if (playerWin) {
-                            int cuoc = pl.binhChonPlayer;
-                            if (cuoc > 0 && pl.zoneBinhChon.equals(zone)) {
-                                long vangNhan = cuoc * tongCuoc;
-                                pl.inventory.gold += vangNhan;
-                                pl.binhChonPlayer = 0;
-                                pl.binhChonHatMit = 0;
+            long tongCuoc = ((long) cuocBaHatMit + (long) cuocPlayer) * 900_000L;
+            if ((cuocBaHatMit > 0 && !playerWin) || (cuocPlayer > 0 && playerWin)) {
+                long divisor = playerWin ? cuocPlayer : cuocBaHatMit;
+                if (divisor > 0) {
+                    tongCuoc /= divisor;
+                    for (Player pl : binhChon) {
+                        try {
+                            if (pl == null || pl.zoneBinhChon == null || !pl.zoneBinhChon.equals(zone)) {
+                                continue;
+                            }
+                            int cuoc = playerWin ? pl.binhChonPlayer : pl.binhChonHatMit;
+                            if (cuoc > 0) {
+                                long vangNhan = (long) cuoc * tongCuoc;
+                                synchronized (pl.inventory) {
+                                    pl.inventory.gold = Math.min(Inventory.LIMIT_GOLD, pl.inventory.gold + Math.max(0L, vangNhan));
+                                    pl.binhChonPlayer = 0;
+                                    pl.binhChonHatMit = 0;
+                                }
                                 Service.gI().sendMoney(pl);
                                 Service.gI().sendThongBao(pl, "Chúc mừng bạn đã thắng " + cuoc + " bình chọn đúng và được thưởng " + Util.numberToMoney(vangNhan) + " vàng");
                             }
-                        } else {
-                            int cuoc = pl.binhChonHatMit;
-                            if (cuoc > 0 && pl.zoneBinhChon.equals(zone)) {
-                                long vangNhan = cuoc * tongCuoc;
-                                pl.inventory.gold += vangNhan;
-                                pl.binhChonPlayer = 0;
-                                pl.binhChonHatMit = 0;
-                                Service.gI().sendMoney(pl);
-                                Service.gI().sendThongBao(pl, "Chúc mừng bạn đã thắng " + cuoc + " bình chọn đúng và được thưởng " + Util.numberToMoney(vangNhan) + " vàng");
-                            }
+                        } catch (Exception e) {
                         }
-                    } catch (Exception e) {
                     }
                 }
             }
+        } catch (Exception e) {
+        } finally {
             cuocBaHatMit = 0;
             cuocPlayer = 0;
             binhChon.clear();
-        } catch (Exception e) {
         }
     }
 
     public void endChallenge() {
         if (!endChallenge) {
             endChallenge = true;
-            Service.gI().sendPlayerVS(player, null, (byte) 0);
-            if (player.zone != null) {
-                PlayerService.gI().hoiSinh(player);
+            if (player != null) {
+                Service.gI().sendPlayerVS(player, null, (byte) 0);
+                if (player.zone != null) {
+                    PlayerService.gI().hoiSinh(player);
+                }
+                PlayerService.gI().changeAndSendTypePK(player, ConstPlayer.NON_PK);
+                if (player.zone != null && player.zone.map.mapId == 112) {
+                    Service.gI().setPos(player, Util.nextInt(100, 200), 408);
+                }
+                player.isPKDHVT = false;
             }
-            PlayerService.gI().changeAndSendTypePK(player, ConstPlayer.NON_PK);
-            if (player != null && player.zone != null && player.zone.map.mapId == 112) {
-                Service.gI().setPos(player, Util.nextInt(100, 200), 408);
-            }
-            player.isPKDHVT = false;
             if (boss != null) {
                 boss.leaveMap();
             }

@@ -31,7 +31,7 @@ public class SuperRankService {
     }
 
     public void competing(Player player, long id) {
-        if (player.zone.map.mapId != 113 || id == -1) {
+        if (player == null || player.zone == null || player.zone.map.mapId != 113 || id == -1) {
             return;
         }
         int menuType = player.idMark.getMenuType();
@@ -60,8 +60,8 @@ public class SuperRankService {
         } else if (pl.superRank.rank < 10 && player.superRank.rank - pl.superRank.rank > 2) {
             Service.gI().sendThongBao(player, ConstSuperRank.TEXT_KHONG_THE_THI_DAU_TREN_2_HANG);
             return;
-        } else if (player.superRank.ticket <= 0 && player.inventory.getGem() < 1 ) {
-            Service.gI().sendThongBao(player, "Bạn không đủ ngọc, còn thiếu 1 ngọc nữa");
+        } else if (player.superRank.ticket <= 0 && player.inventory.getGem() < 3) {
+            Service.gI().sendThongBao(player, "Bạn không đủ ngọc, còn thiếu " + (3 - player.inventory.getGem()) + " ngọc nữa");
             return;
         }
         SuperRankDAO.loadData(player);
@@ -78,7 +78,12 @@ public class SuperRankService {
                 }
             }
             case 2 -> {
-                SuperRankManager.gI().addSPR(new SuperRank(player, id, getZone(113)));
+                Zone targetZone = getZone(113);
+                if (targetZone == null) {
+                    Service.gI().sendThongBao(player, ConstSuperRank.TEXT_CHO_IT_PHUT);
+                    return;
+                }
+                SuperRankManager.gI().addSPR(new SuperRank(player, id, targetZone));
             }
         }
     }
@@ -98,7 +103,7 @@ public class SuperRankService {
                 msg.writer().writeInt(sb.getRank());
                 msg.writer().writeInt((int) sb.getId());
                 msg.writer().writeShort(sb.getHead());
-                if (214 < player.getSession().version) {
+                if (player.getSession() != null && 214 < player.getSession().version) {
                     msg.writer().writeShort(-1);
                 }
                 msg.writer().writeShort(sb.getBody());

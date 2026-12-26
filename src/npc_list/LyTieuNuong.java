@@ -4,6 +4,7 @@ import consts.ConstNpc;
 import minigame.ChonAiDay_Gem;
 import minigame.ChonAiDay_Gold;
 import npc.Npc;
+import player.Inventory;
 import player.Player;
 import services.Service;
 import services_func.Input;
@@ -83,15 +84,19 @@ public class LyTieuNuong extends Npc {
                     player.idMark.tempId = tienCuoc;
                     createOtherMenu(player, ConstNpc.OTT, "Bạn muốn ra gì?", "Kéo", "Búa", "Bao", "Hủy");
                 } else if (player.idMark.getIndexMenu() == ConstNpc.OTT) {
-                    if (select < 3) {
+                    long tienCuoc = player.idMark.tempId;
+                    player.idMark.tempId = 0;
+                    if (select >= 0 && select < 3) {
+                        if (tienCuoc <= 0) {
+                            Service.gI().sendThongBao(player, "Vui lòng chọn mức cược trước khi chơi!");
+                            return;
+                        }
                         String[] options = new String[]{"Kéo", "Búa", "Bao"};
                         int machineChoice = (int) (Math.random() * 3);
 
                         player.idMark.setOtt(select);
                         String playerChoice = options[select];
                         String machineChoiceStr = options[machineChoice];
-
-                        long tienCuoc = player.idMark.tempId;
 
                         if (player.inventory.gold < tienCuoc) {
                             Service.gI().sendThongBao(player, "Bạn không đủ vàng để chơi!");
@@ -104,7 +109,11 @@ public class LyTieuNuong extends Npc {
                             Service.gI().sendThongBao(player, "Hòa!");
                         } else if (result.equals("Thắng")) {
                             long reward = tienCuoc * 96 / 100;
-                            player.inventory.gold += reward;
+                            if (reward > 0) {
+                                player.inventory.gold = (reward > Inventory.LIMIT_GOLD - player.inventory.gold)
+                                        ? Inventory.LIMIT_GOLD
+                                        : player.inventory.gold + reward;
+                            }
                             Service.gI().sendMoney(player);
                             Service.gI().sendThongBao(player, "Bạn thắng và nhận được " + Util.numberToMoney(reward) + " vàng!");
                         } else {
@@ -281,10 +290,10 @@ public class LyTieuNuong extends Npc {
             case 1:
                 createOtherMenu(player, ConstNpc.CHON_AI_DAY_VANG, "Tổng giải thường: " + Util.numberToMoney(ChonAiDay_Gold.gI().goldNormar) + " vàng, cơ hội trúng của bạn là: " + player.percentGold(0) + "%\n"
                         + "Tổng giải VIP: " + Util.numberToMoney(ChonAiDay_Gold.gI().goldVip) + " vàng, cơ hội trúng của bạn là: " + player.percentGold(1) + "%\n"
-                        + "Thời gian còn lại: " + time, "Cập nhập", "Thường\n1 triệu\nvàng", "VIP\n10 triệu\nvàng", "Đóng");
+                        + "Thời gian còn lại: " + time, "Cập nhật", "Thường\n1 triệu\nvàng", "VIP\n10 triệu\nvàng", "Đóng");
                 break;
             case 2:
-                createOtherMenu(player, ConstNpc.CHON_AI_DAY_NGOC, "Tổng giải thường: " + Util.numberToMoney(ChonAiDay_Gem.gI().gemNormar) + " hồng ngọc, cơ hội trúng của bạn là: " + player.percentGem(0) + "%\nTổng giải VIP: " + Util.numberToMoney(ChonAiDay_Gem.gI().gemVip) + " hồng ngọc, cơ hội trúng của bạn là: " + player.percentGem(1) + "%\n Thời gian còn lại: " + time, "Cập nhập", "Thường\n10 ngọc\nxanh", "VIP\n100 ngọc\nxanh", "Đóng");
+                createOtherMenu(player, ConstNpc.CHON_AI_DAY_NGOC, "Tổng giải thường: " + Util.numberToMoney(ChonAiDay_Gem.gI().gemNormar) + " hồng ngọc, cơ hội trúng của bạn là: " + player.percentGem(0) + "%\nTổng giải VIP: " + Util.numberToMoney(ChonAiDay_Gem.gI().gemVip) + " hồng ngọc, cơ hội trúng của bạn là: " + player.percentGem(1) + "%\n Thời gian còn lại: " + time, "Cập nhật", "Thường\n10 ngọc\nxanh", "VIP\n100 ngọc\nxanh", "Đóng");
                 break;
         }
     }
@@ -292,7 +301,7 @@ public class LyTieuNuong extends Npc {
     private void xửLýChonAiDayVang(Player player, int select, String time) {
         switch (select) {
             case 0:
-                createOtherMenu(player, ConstNpc.CHON_AI_DAY_VANG, "Tổng giải thường: " + Util.numberToMoney(ChonAiDay_Gold.gI().goldNormar) + " vàng, cơ hội trúng của bạn là: " + player.percentGold(0) + "%\nTổng giải VIP: " + Util.numberToMoney(ChonAiDay_Gold.gI().goldVip) + " vàng, cơ hội trúng của bạn là: " + player.percentGold(1) + "%\n Thời gian còn lại: " + time, "Cập nhập", "Thường\n1 triệu\nvàng", "VIP\n10 triệu\nvàng", "Đóng");
+                createOtherMenu(player, ConstNpc.CHON_AI_DAY_VANG, "Tổng giải thường: " + Util.numberToMoney(ChonAiDay_Gold.gI().goldNormar) + " vàng, cơ hội trúng của bạn là: " + player.percentGold(0) + "%\nTổng giải VIP: " + Util.numberToMoney(ChonAiDay_Gold.gI().goldVip) + " vàng, cơ hội trúng của bạn là: " + player.percentGold(1) + "%\n Thời gian còn lại: " + time, "Cập nhật", "Thường\n1 triệu\nvàng", "VIP\n10 triệu\nvàng", "Đóng");
                 break;
             case 1:
                 xửLýThuong1TrieuVang(player);
@@ -306,7 +315,7 @@ public class LyTieuNuong extends Npc {
     private void xửLýChonAiDayGem(Player player, int select, String time) {
         switch (select) {
             case 0:
-                createOtherMenu(player, ConstNpc.CHON_AI_DAY_NGOC, "Tổng giải thường: " + Util.numberToMoney(ChonAiDay_Gem.gI().gemNormar) + " hồng ngọc, cơ hội trúng của bạn là: " + player.percentGem(0) + "%\nTổng giải VIP: " + Util.numberToMoney(ChonAiDay_Gem.gI().gemVip) + " hồng ngọc, cơ hội trúng của bạn là: " + player.percentGem(1) + "%\n Thời gian còn lại: " + time, "Cập nhập", "Thường\n10 ngọc\nxanh", "VIP\n100 ngọc\nxanh", "Đóng");
+                createOtherMenu(player, ConstNpc.CHON_AI_DAY_NGOC, "Tổng giải thường: " + Util.numberToMoney(ChonAiDay_Gem.gI().gemNormar) + " hồng ngọc, cơ hội trúng của bạn là: " + player.percentGem(0) + "%\nTổng giải VIP: " + Util.numberToMoney(ChonAiDay_Gem.gI().gemVip) + " hồng ngọc, cơ hội trúng của bạn là: " + player.percentGem(1) + "%\n Thời gian còn lại: " + time, "Cập nhật", "Thường\n10 ngọc\nxanh", "VIP\n100 ngọc\nxanh", "Đóng");
                 break;
             case 1:
                 xửLýThuong10NgocXanh(player);
@@ -329,7 +338,7 @@ public class LyTieuNuong extends Npc {
                 player.goldNormar += 1_000_000;
                 ChonAiDay_Gold.gI().goldNormar += 1_000_000;
                 ChonAiDay_Gold.gI().addPlayerNormar(player);
-                createOtherMenu(player, ConstNpc.CHON_AI_DAY_VANG, "Tổng giải thường: " + Util.numberToMoney(ChonAiDay_Gold.gI().goldNormar) + " vàng, cơ hội trúng của bạn là: " + player.percentGold(0) + "%\nTổng giải VIP: " + Util.numberToMoney(ChonAiDay_Gold.gI().goldVip) + " vàng, cơ hội trúng của bạn là: " + player.percentGold(1) + "%\n Thời gian còn lại: " + time, "Cập nhập", "Thường\n1 triệu\nvàng", "VIP\n10 triệu\nvàng", "Đóng");
+                createOtherMenu(player, ConstNpc.CHON_AI_DAY_VANG, "Tổng giải thường: " + Util.numberToMoney(ChonAiDay_Gold.gI().goldNormar) + " vàng, cơ hội trúng của bạn là: " + player.percentGold(0) + "%\nTổng giải VIP: " + Util.numberToMoney(ChonAiDay_Gold.gI().goldVip) + " vàng, cơ hội trúng của bạn là: " + player.percentGold(1) + "%\n Thời gian còn lại: " + time, "Cập nhật", "Thường\n1 triệu\nvàng", "VIP\n10 triệu\nvàng", "Đóng");
             } else {
                 Service.gI().sendThongBao(player, "Bạn không đủ vàng");
             }
@@ -349,7 +358,7 @@ public class LyTieuNuong extends Npc {
                 player.goldVIP += 10_000_000;
                 ChonAiDay_Gold.gI().goldVip += 10_000_000;
                 ChonAiDay_Gold.gI().addPlayerVIP(player);
-                createOtherMenu(player, ConstNpc.CHON_AI_DAY_VANG, "Tổng giải thường: " + Util.numberToMoney(ChonAiDay_Gold.gI().goldNormar) + " vàng, cơ hội trúng của bạn là: " + player.percentGold(0) + "%\nTổng giải VIP: " + Util.numberToMoney(ChonAiDay_Gold.gI().goldVip) + " vàng, cơ hội trúng của bạn là: " + player.percentGold(1) + "%\n Thời gian còn lại: " + time, "Cập nhập", "Thường\n1 triệu\nvàng", "VIP\n10 triệu\nvàng", "Đóng");
+                createOtherMenu(player, ConstNpc.CHON_AI_DAY_VANG, "Tổng giải thường: " + Util.numberToMoney(ChonAiDay_Gold.gI().goldNormar) + " vàng, cơ hội trúng của bạn là: " + player.percentGold(0) + "%\nTổng giải VIP: " + Util.numberToMoney(ChonAiDay_Gold.gI().goldVip) + " vàng, cơ hội trúng của bạn là: " + player.percentGold(1) + "%\n Thời gian còn lại: " + time, "Cập nhật", "Thường\n1 triệu\nvàng", "VIP\n10 triệu\nvàng", "Đóng");
             } else {
                 Service.gI().sendThongBao(player, "Bạn không đủ vàng");
             }
@@ -369,7 +378,7 @@ public class LyTieuNuong extends Npc {
                 player.gemNormar += 10;
                 ChonAiDay_Gem.gI().gemNormar += 10;
                 ChonAiDay_Gem.gI().addPlayerNormar(player);
-                createOtherMenu(player, ConstNpc.CHON_AI_DAY_NGOC, "Tổng giải thường: " + Util.numberToMoney(ChonAiDay_Gem.gI().gemNormar) + " hồng ngọc, cơ hội trúng của bạn là: " + player.percentGem(0) + "%\nTổng giải VIP: " + Util.numberToMoney(ChonAiDay_Gem.gI().gemVip) + " hồng ngọc, cơ hội trúng của bạn là: " + player.percentGem(1) + "%\n Thời gian còn lại: " + time, "Cập nhập", "Thường\n10 ngọc\nxanh", "VIP\n100 ngọc\nxanh", "Đóng");
+                createOtherMenu(player, ConstNpc.CHON_AI_DAY_NGOC, "Tổng giải thường: " + Util.numberToMoney(ChonAiDay_Gem.gI().gemNormar) + " hồng ngọc, cơ hội trúng của bạn là: " + player.percentGem(0) + "%\nTổng giải VIP: " + Util.numberToMoney(ChonAiDay_Gem.gI().gemVip) + " hồng ngọc, cơ hội trúng của bạn là: " + player.percentGem(1) + "%\n Thời gian còn lại: " + time, "Cập nhật", "Thường\n10 ngọc\nxanh", "VIP\n100 ngọc\nxanh", "Đóng");
             } else {
                 Service.gI().sendThongBao(player, "Bạn không đủ ngọc xanh");
             }
@@ -389,7 +398,7 @@ public class LyTieuNuong extends Npc {
                 player.gemVIP += 100;
                 ChonAiDay_Gem.gI().gemVip += 100;
                 ChonAiDay_Gem.gI().addPlayerVIP(player);
-                createOtherMenu(player, ConstNpc.CHON_AI_DAY_NGOC, "Tổng giải thường: " + Util.numberToMoney(ChonAiDay_Gem.gI().gemNormar) + " hồng ngọc, cơ hội trúng của bạn là: " + player.percentGem(0) + "%\nTổng giải VIP: " + Util.numberToMoney(ChonAiDay_Gem.gI().gemVip) + " hồng ngọc, cơ hội trúng của bạn là: " + player.percentGem(1) + "%\n Thời gian còn lại: " + time, "Cập nhập", "Thường\n10 ngọc\nxanh", "VIP\n100 ngọc\nxanh", "Đóng");
+                createOtherMenu(player, ConstNpc.CHON_AI_DAY_NGOC, "Tổng giải thường: " + Util.numberToMoney(ChonAiDay_Gem.gI().gemNormar) + " hồng ngọc, cơ hội trúng của bạn là: " + player.percentGem(0) + "%\nTổng giải VIP: " + Util.numberToMoney(ChonAiDay_Gem.gI().gemVip) + " hồng ngọc, cơ hội trúng của bạn là: " + player.percentGem(1) + "%\n Thời gian còn lại: " + time, "Cập nhật", "Thường\n10 ngọc\nxanh", "VIP\n100 ngọc\nxanh", "Đóng");
             } else {
                 Service.gI().sendThongBao(player, "Bạn không đủ ngọc xanh");
             }

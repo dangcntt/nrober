@@ -1,5 +1,5 @@
 package matches.giai_dau;
-import java.util.ArrayList;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import matches.dai_hoi_vo_thuat.The23rdMartialArtCongress;
 import utils.Functions;
@@ -14,7 +14,7 @@ public class The23rdMartialArtCongressManager implements Runnable {
 
     private static The23rdMartialArtCongressManager instance;
     private long lastUpdate;
-    private static final List<The23rdMartialArtCongress> list = new ArrayList<>();
+    private static final List<The23rdMartialArtCongress> list = new CopyOnWriteArrayList<>();
 
     public static The23rdMartialArtCongressManager gI() {
         if (instance == null) {
@@ -57,7 +57,7 @@ public class The23rdMartialArtCongressManager implements Runnable {
 
     public The23rdMartialArtCongress getMC(@NonNull Zone zone) {
         for (The23rdMartialArtCongress mc : list) {
-            if (mc.getZone().equals(zone)) {
+            if (mc != null && mc.getZone() != null && mc.getZone().equals(zone)) {
                 return mc;
             }
         }
@@ -65,8 +65,11 @@ public class The23rdMartialArtCongressManager implements Runnable {
     }
 
     public boolean plCheck(Player player) {
+        if (player == null) {
+            return false;
+        }
         for (The23rdMartialArtCongress mc : list) {
-            if (mc.getPlayer().id == player.id) {
+            if (mc != null && mc.getPlayer() != null && mc.getPlayer().id == player.id) {
                 return true;
             }
         }

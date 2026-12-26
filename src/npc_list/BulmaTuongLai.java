@@ -29,11 +29,11 @@ public class BulmaTuongLai extends Npc {
         if (canOpenNpc(player)) {
             if (this.mapId == 104 || this.mapId == 5) {
                 if (!TaskService.gI().checkDoneTaskTalkNpc(player, this)) {
-                    this.createOtherMenu(player, ConstNpc.BASE_MENU, "build", "Cửa hàng", "Đóng");
+                    this.createOtherMenu(player, ConstNpc.BASE_MENU, "Chào bạn, bạn cần mua gì nào?", "Cửa hàng", "Đóng");
                 }
             } else if (this.mapId == 102) {
                 if (!TaskService.gI().checkDoneTaskTalkNpc(player, this)) {
-                    this.createOtherMenu(player, ConstNpc.BASE_MENU, "learn", "Cửa hàng", "Nâng cấp\nGiáp cấp 6", "Đóng");
+                    this.createOtherMenu(player, ConstNpc.BASE_MENU, "Chào bạn, bạn cần mua gì hay nâng cấp giáp?", "Cửa hàng", "Nâng cấp\nGiáp cấp 6", "Đóng");
                 }
             }
         }

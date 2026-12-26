@@ -45,21 +45,27 @@ public class EffectSkillService {
 
     public void sendEffectUseSkill(Player player, byte skillId) {
         Skill skill = SkillUtil.getSkillbyId(player, skillId);
-        Message msg;
+        if (skill == null) {
+            return;
+        }
+        Message msg = null;
         try {
             msg = new Message(-45);
             msg.writer().writeByte(8);
             msg.writer().writeInt((int) player.id);
             msg.writer().writeShort(skill.skillId);
             Service.gI().sendMessAnotherNotMeInMap(player, msg);
-            msg.cleanup();
         } catch (Exception e) {
             utils.Logger.logException(EffectSkillService.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     public void sendEffectPlayer(Player plUseSkill, Player plTarget, byte toggle, byte effect) {
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(-124);
             msg.writer().writeByte(toggle); //0: hủy hiệu ứng, 1: bắt đầu hiệu ứng
@@ -72,14 +78,17 @@ public class EffectSkillService {
                 msg.writer().writeInt((int) plUseSkill.id); //id player dùng skill
             }
             Service.gI().sendMessAllPlayerInMap(plUseSkill, msg);
-            msg.cleanup();
         } catch (Exception e) {
             utils.Logger.logException(EffectSkillService.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     public void sendEffectMob(Player plUseSkill, Mob mobTarget, byte toggle, byte effect) {
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(-124);
             msg.writer().writeByte(toggle); //0: hủy hiệu ứng, 1: bắt đầu hiệu ứng
@@ -88,9 +97,12 @@ public class EffectSkillService {
             msg.writer().writeByte(mobTarget.id); //id mob dính effect
             msg.writer().writeInt((int) plUseSkill.id); //id player dùng skill
             Service.gI().sendMessAllPlayerInMap(mobTarget.zone, msg);
-            msg.cleanup();
         } catch (Exception e) {
             utils.Logger.logException(EffectSkillService.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -334,13 +346,13 @@ public class EffectSkillService {
                 }
             }
             for (Mob mobMap : player.newSkill.mobsTaget) {
-                mobMap.effectSkill.setBinh(player, System.currentTimeMillis(), 11000 * (player.effectSkill.typeBinh == 0 ? 1 : 2));
+                mobMap.effectSkill.setBinh(player, System.currentTimeMillis(), 11000 * (player.newSkill.typeItem == 0 ? 1 : 2));
             }
         }
     }
 
     public void setIsStone(Player player, int time) {
-        if (MapService.gI().isMapMaBu(player.zone.map.mapId)) {
+        if (player.zone != null && MapService.gI().isMapMaBu(player.zone.map.mapId)) {
             player.nPoint.hp /= 2;
             PlayerService.gI().sendInfoHp(player);
             Service.gI().Send_Info_NV(player);
@@ -499,7 +511,10 @@ public class EffectSkillService {
     }
 
     public void sendEffectBlindThaiDuongHaSan(Player plUseSkill, List<Player> players, List<Mob> mobs, int timeStun) {
-        Message msg;
+        if (plUseSkill == null || plUseSkill.playerSkill == null || plUseSkill.playerSkill.skillSelect == null) {
+            return;
+        }
+        Message msg = null;
         try {
             msg = new Message(-45);
             msg.writer().writeByte(0);
@@ -516,85 +531,119 @@ public class EffectSkillService {
                 msg.writer().writeByte(timeStun / 1000);
             }
             Service.gI().sendMessAllPlayerInMap(plUseSkill, msg);
-            msg.cleanup();
         } catch (Exception e) {
             utils.Logger.logException(EffectSkillService.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     public void sendEffectStartCharge(Player player) {
         Skill skill = SkillUtil.getSkillbyId(player, Skill.TAI_TAO_NANG_LUONG);
-        Message msg;
+        if (skill == null) {
+            return;
+        }
+        Message msg = null;
         try {
             msg = new Message(-45);
             msg.writer().writeByte(6);
             msg.writer().writeInt((int) player.id);
             msg.writer().writeShort(skill.skillId);
             Service.gI().sendMessAllPlayerInMap(player, msg);
-            msg.cleanup();
         } catch (Exception e) {
             utils.Logger.logException(EffectSkillService.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     public void sendEffectCharge(Player player) {
         Skill skill = SkillUtil.getSkillbyId(player, Skill.TAI_TAO_NANG_LUONG);
-        Message msg;
+        if (skill == null) {
+            return;
+        }
+        Message msg = null;
         try {
             msg = new Message(-45);
             msg.writer().writeByte(1);
             msg.writer().writeInt((int) player.id);
             msg.writer().writeShort(skill.skillId);
             Service.gI().sendMessAllPlayerInMap(player, msg);
-            msg.cleanup();
         } catch (Exception e) {
             utils.Logger.logException(EffectSkillService.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     public void sendEffectStopCharge(Player player) {
+        Message msg = null;
         try {
-            Message msg = new Message(-45);
+            msg = new Message(-45);
             msg.writer().writeByte(3);
             msg.writer().writeInt((int) player.id);
             msg.writer().writeShort(-1);
             Service.gI().sendMessAllPlayerInMap(player, msg);
-            msg.cleanup();
         } catch (Exception e) {
             utils.Logger.logException(EffectSkillService.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     public void sendEffectEndCharge(Player player) {
-        Message msg;
+        if (player == null || player.playerSkill == null || player.playerSkill.skillSelect == null) {
+            return;
+        }
+        Message msg = null;
         try {
             msg = new Message(-45);
             msg.writer().writeByte(5);
             msg.writer().writeInt((int) player.id);
             msg.writer().writeShort(player.playerSkill.skillSelect.skillId);
             Service.gI().sendMessAllPlayerInMap(player, msg);
-            msg.cleanup();
         } catch (Exception e) {
             utils.Logger.logException(EffectSkillService.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     public void sendEffectMonkey(Player player) {
         Skill skill = SkillUtil.getSkillbyId(player, Skill.BIEN_KHI);
-        Message msg;
+        if (skill == null) {
+            return;
+        }
+        Message msg = null;
         try {
             msg = new Message(-45);
             msg.writer().writeByte(6);
             msg.writer().writeInt((int) player.id);
             msg.writer().writeShort(skill.skillId);
             Service.gI().sendMessAllPlayerInMap(player, msg);
-            msg.cleanup();
         } catch (Exception e) {
             utils.Logger.logException(EffectSkillService.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     public void setIsBodyChangeTechnique(Player player) {
+        if (player == null || player.zone == null) {
+            return;
+        }
         player.effectSkill.isBodyChangeTechnique = true;
         Service.gI().sendThongBao(player, "Bạn đã bị biến thành Tiểu Đội Trưởng");
         PlayerService.gI().changeAndSendTypePK(player, 5);
@@ -606,6 +655,6 @@ public class EffectSkillService {
 
     public void removeBodyChangeTechnique(Player player) {
         PlayerService.gI().changeAndSendTypePK(player, 0);
-        player.effectSkill.isTanHinh = false;
+        player.effectSkill.isBodyChangeTechnique = false;
     }
 }

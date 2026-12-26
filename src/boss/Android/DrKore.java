@@ -39,11 +39,12 @@ public class DrKore extends Boss {
             super.chatM();
             return;
         }
-        if (this.bossAppearTogether == null || this.bossAppearTogether[this.currentLevel] == null) {
+        if (this.bossAppearTogether == null || this.currentLevel < 0 || this.currentLevel >= this.bossAppearTogether.length
+                || this.bossAppearTogether[this.currentLevel] == null) {
             return;
         }
         for (Boss boss : this.bossAppearTogether[this.currentLevel]) {
-            if (boss.id == BossID.ANDROID_19 && !boss.isDie()) {
+            if (boss != null && boss.id == BossID.ANDROID_19 && !boss.isDie()) {
                 this.chat("Hút năng lượng của nó, mau lên");
                 boss.chat("Tuân lệnh đại ca, hê hê hê");
                 break;
@@ -68,13 +69,17 @@ public class DrKore extends Boss {
     }
     private long st;
 
-    public synchronized int injured(Player plAtt, int damage, boolean piercing, boolean isMobAttack) {
-        if (plAtt != null) {
+    @Override
+    public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
+        if (plAtt != null && plAtt.playerSkill != null && plAtt.playerSkill.skillSelect != null && plAtt.playerSkill.skillSelect.template != null) {
             switch (plAtt.playerSkill.skillSelect.template.id) {
                 case Skill.KAMEJOKO:
                 case Skill.MASENKO:
                 case Skill.ANTOMIC:
-                    PlayerService.gI().hoiPhuc(this, damage, 0);
+                    long safeDamage = Math.max(0L, damage);
+                    long hpHoiLong = safeDamage >= 2_700_000_000L ? Integer.MAX_VALUE : (safeDamage * 80L) / 100L;
+                    int hpHoi = (int) Math.min(hpHoiLong, Integer.MAX_VALUE);
+                    PlayerService.gI().hoiPhuc(this, hpHoi, 0);
                     if (Util.isTrue(1, 5)) {
                         this.chat("Hấp thụ.. các ngươi nghĩ sao vậy?");
                     }
@@ -86,8 +91,12 @@ public class DrKore extends Boss {
 
     @Override
     public void doneChatS() {
+        if (this.bossAppearTogether == null || this.currentLevel < 0 || this.currentLevel >= this.bossAppearTogether.length
+                || this.bossAppearTogether[this.currentLevel] == null) {
+            return;
+        }
         for (Boss boss : this.bossAppearTogether[this.currentLevel]) {
-            if (boss.id == BossID.ANDROID_19) {
+            if (boss != null && boss.id == BossID.ANDROID_19) {
                 boss.changeToTypePK();
                 break;
             }

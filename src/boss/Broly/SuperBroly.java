@@ -50,7 +50,7 @@ public class SuperBroly extends Boss {
 
     @Override
     public void reward(Player plKill) {
-        if (plKill.pet == null) {
+        if (plKill != null && plKill.pet == null) {
             PetService.gI().createNormalPet(plKill);
         }
     }
@@ -103,7 +103,11 @@ public class SuperBroly extends Boss {
                 SkillService.gI().useSkill(this, null, null, -1, null);
             }
             damage = this.nPoint.subDameInjureWithDeff(damage);
-            if (!piercing && plAtt.playerSkill.skillSelect.template.id != Skill.TU_SAT && damage > this.nPoint.hpMax / 100) {
+            boolean isTuSat = plAtt != null && plAtt.playerSkill != null
+                    && plAtt.playerSkill.skillSelect != null
+                    && plAtt.playerSkill.skillSelect.template != null
+                    && plAtt.playerSkill.skillSelect.template.id == Skill.TU_SAT;
+            if (!piercing && !isTuSat && damage > this.nPoint.hpMax / 100) {
                 damage = this.nPoint.hpMax / 100;
             }
             this.nPoint.subHP(damage);
@@ -111,7 +115,7 @@ public class SuperBroly extends Boss {
                 this.setDie(plAtt);
                 die(plAtt);
             }
-            return (int) damage;
+            return (int) Math.max(0L, Math.min(damage, Integer.MAX_VALUE));
         } else {
             return 0;
         }

@@ -6,6 +6,7 @@ import java.util.ArrayList;
 
 import matches.giai_dau.WorldMartialArtsTournamentManager;
 import npc.Npc;
+import player.Inventory;
 import player.Player;
 import map.service.NpcService;
 import services.Service;
@@ -47,8 +48,9 @@ public class WorldMartialArtsTournamentService extends ConstTournament {
     }
 
     public static String sayText() {
-        return WorldMartialArtsTournamentManager.gI().canReg
-                ? "Chào mừng bạn đến với đại hội võ thuật\nGiải " + tournamentNames[getTournament()] + " đang có " + WorldMartialArtsTournamentManager.gI().listReg.size() + " người đăng ký thi đấu"
+        int tour = getTournament();
+        return WorldMartialArtsTournamentManager.gI().canReg && tour >= 0 && tour < tournamentNames.length
+                ? "Chào mừng bạn đến với đại hội võ thuật\nGiải " + tournamentNames[tour] + " đang có " + WorldMartialArtsTournamentManager.gI().listReg.size() + " người đăng ký thi đấu"
                 : "Đã hết hạn đăng ký thi đấu, xin vui lòng chờ đến giải sau vào lúc " + getNextTournamentTime() + "h";
     }
 
@@ -136,75 +138,71 @@ public class WorldMartialArtsTournamentService extends ConstTournament {
             NpcService.gI().createTutorial(player, npc.tempId, npc.avartar, TEXT_DA_VO_DICH);
             return;
         }
-        if (!WorldMartialArtsTournamentManager.gI().listReg.contains(player.id)) {
-            int tour = getTournament();
-            int gold = tournamentGolds[tour];
-            int gem = tournamentGems[tour];
+        int tour = getTournament();
+        synchronized (WorldMartialArtsTournamentManager.gI().listReg) {
+            if (!WorldMartialArtsTournamentManager.gI().listReg.contains(player.id)) {
+                if (tour < 0 || tour >= tournamentNames.length) {
+                    NpcService.gI().createTutorial(player, npc.tempId, npc.avartar, "Hiện chưa tới giờ đăng ký giải đấu");
+                    return;
+                }
+                int gold = tournamentGolds[tour];
+                int gem = tournamentGems[tour];
 
-            // Kiểm tra tài nguyên người chơi
-            if (player.inventory.gold < gold) {
-                NpcService.gI().createTutorial(player, npc.tempId, npc.avartar, "Bạn không đủ vàng, còn thiếu " + (gold - player.inventory.gold) + " vàng nữa");
-                return;
-            }
-            if (player.inventory.getGem() < gem) {
-                NpcService.gI().createTutorial(player, npc.tempId, npc.avartar, "Bạn không đủ ngọc, còn thiếu " + (gem - player.inventory.getGem()) + " ngọc nữa");
-                return;
-            }
-
-            // Nếu là giải Ngoại hạng thì không có giới hạn power
-            if (tour == NGOAI_HANG) {
-                // Nếu giải Ngoại hạng thì bỏ qua kiểm tra power
-                NpcService.gI().createTutorial(player, npc.tempId, npc.avartar, ConstTournament.TEXT_DANG_KY_THANH_CONG.replaceAll("%1", TimeUtil.getCurrHour() + "").replaceAll("%2", TimeUtil.getCurrHour() + "h" + TimeUtil.getCurrMin()));
-                player.inventory.gold -= gold;
-                player.inventory.subGem(gem);
-                Service.gI().sendMoney(player);
-                WorldMartialArtsTournamentManager.gI().listReg.add(player.id);
-                return;
-            }
-
-            // Kiểm tra đăng ký theo power
-            if (player.nPoint.power < 1500000) {
-                // Chỉ có thể đăng ký giải Nhi Đồng
-                if (tour != NHI_DONG) {
-                    NpcService.gI().createTutorial(player, npc.tempId, npc.avartar, ConstTournament.TEXT_CHI_CO_THE_THAM_GIA_GIAI_NHI_DONG);
-                    return;
-                }
-            } else if (player.nPoint.power >= 1500000 && player.nPoint.power < 15000000) {
-                // Chỉ có thể đăng ký giải Siêu cấp 1
-                if (tour != SIEU_CAP_1) {
-                    NpcService.gI().createTutorial(player, npc.tempId, npc.avartar, ConstTournament.TEXT_CHI_CO_THE_THAM_GIA_GIAI_SIEU_CAP_1);
-                    return;
-                }
-            } else if (player.nPoint.power >= 15000000 && player.nPoint.power < 150000000) {
-                // Chỉ có thể đăng ký giải Siêu cấp 2
-                if (tour != SIEU_CAP_2) {
-                    NpcService.gI().createTutorial(player, npc.tempId, npc.avartar, ConstTournament.TEXT_CHI_CO_THE_THAM_GIA_GIAI_SIEU_CAP_2);
-                    return;
-                }
-            } else if (player.nPoint.power >= 150000000 && player.nPoint.power < 1500000000) {
-                // Chỉ có thể đăng ký giải Siêu cấp 3
-                if (tour != SIEU_CAP_3) {
-                    NpcService.gI().createTutorial(player, npc.tempId, npc.avartar, ConstTournament.TEXT_CHI_CO_THE_THAM_GIA_GIAI_SIEU_CAP_3);
-                    return;
-                }
-            } else {
-                // Chỉ có thể đăng ký giải Ngoại hạng nếu power đủ
+                // Nếu không phải giải Ngoại hạng thì kiểm tra power
                 if (tour != NGOAI_HANG) {
-                    NpcService.gI().createTutorial(player, npc.tempId, npc.avartar, ConstTournament.TEXT_CHI_CO_THE_THAM_GIA_GIAI_NGOAI_HANG);
-                    return;
+                    if (player.nPoint.power < 1500000) {
+                        if (tour != NHI_DONG) {
+                            NpcService.gI().createTutorial(player, npc.tempId, npc.avartar, ConstTournament.TEXT_CHI_CO_THE_THAM_GIA_GIAI_NHI_DONG);
+                            return;
+                        }
+                    } else if (player.nPoint.power < 15000000) {
+                        if (tour != SIEU_CAP_1) {
+                            NpcService.gI().createTutorial(player, npc.tempId, npc.avartar, ConstTournament.TEXT_CHI_CO_THE_THAM_GIA_GIAI_SIEU_CAP_1);
+                            return;
+                        }
+                    } else if (player.nPoint.power < 150000000) {
+                        if (tour != SIEU_CAP_2) {
+                            NpcService.gI().createTutorial(player, npc.tempId, npc.avartar, ConstTournament.TEXT_CHI_CO_THE_THAM_GIA_GIAI_SIEU_CAP_2);
+                            return;
+                        }
+                    } else if (player.nPoint.power < 1500000000) {
+                        if (tour != SIEU_CAP_3) {
+                            NpcService.gI().createTutorial(player, npc.tempId, npc.avartar, ConstTournament.TEXT_CHI_CO_THE_THAM_GIA_GIAI_SIEU_CAP_3);
+                            return;
+                        }
+                    } else {
+                        NpcService.gI().createTutorial(player, npc.tempId, npc.avartar, ConstTournament.TEXT_CHI_CO_THE_THAM_GIA_GIAI_NGOAI_HANG);
+                        return;
+                    }
                 }
-            }
 
-            // Cập nhật tài nguyên và đăng ký giải đấu
-            player.inventory.gold -= gold;
-            player.inventory.subGem(gem);
-            Service.gI().sendMoney(player);
-            WorldMartialArtsTournamentManager.gI().listReg.add(player.id);
-            NpcService.gI().createTutorial(player, npc.tempId, npc.avartar, ConstTournament.TEXT_DANG_KY_THANH_CONG.replaceAll("%1", TimeUtil.getCurrHour() + "").replaceAll("%2", TimeUtil.getCurrHour() + "h" + TimeUtil.getCurrMin()));
-        } else {
-            // Hủy đăng ký
-            WorldMartialArtsTournamentManager.gI().listReg.remove(player.id);
-            NpcService.gI().createTutorial(player, npc.tempId, npc.avartar, ConstTournament.TEXT_HUY_DANG_KY);
+                synchronized (player.inventory) {
+                    if (player.inventory.gold < gold) {
+                        NpcService.gI().createTutorial(player, npc.tempId, npc.avartar, "Bạn không đủ vàng, còn thiếu " + (gold - player.inventory.gold) + " vàng nữa");
+                        return;
+                    }
+                    if (player.inventory.getGem() < gem) {
+                        NpcService.gI().createTutorial(player, npc.tempId, npc.avartar, "Bạn không đủ ngọc, còn thiếu " + (gem - player.inventory.getGem()) + " ngọc nữa");
+                        return;
+                    }
+                    player.inventory.gold -= gold;
+                    player.inventory.subGem(gem);
+                    WorldMartialArtsTournamentManager.gI().listReg.add(player.id);
+                }
+                Service.gI().sendMoney(player);
+                NpcService.gI().createTutorial(player, npc.tempId, npc.avartar, ConstTournament.TEXT_DANG_KY_THANH_CONG.replaceAll("%1", TimeUtil.getCurrHour() + "").replaceAll("%2", TimeUtil.getCurrHour() + "h" + TimeUtil.getCurrMin()));
+            } else {
+                // Hủy đăng ký và hoàn lại lệ phí
+                WorldMartialArtsTournamentManager.gI().listReg.remove(player.id);
+                if (tour >= 0 && tour < tournamentNames.length) {
+                    synchronized (player.inventory) {
+                        player.inventory.gold = Math.min(Inventory.LIMIT_GOLD, player.inventory.gold + tournamentGolds[tour]);
+                        player.inventory.gem = (int) Math.min((long) Integer.MAX_VALUE, (long) player.inventory.gem + tournamentGems[tour]);
+                    }
+                    Service.gI().sendMoney(player);
+                }
+                NpcService.gI().createTutorial(player, npc.tempId, npc.avartar, ConstTournament.TEXT_HUY_DANG_KY);
+            }
         }
     }
 

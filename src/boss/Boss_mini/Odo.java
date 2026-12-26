@@ -62,7 +62,7 @@ public class Odo extends Boss {
     }
 
     @Override
-    public int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
+    public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
         if (!this.isDie()) {
             damage = 50000;
             this.nPoint.subHP(damage);
@@ -78,6 +78,9 @@ public class Odo extends Boss {
 
     private void updateOdo() {
         try {
+            if (this.zone == null) {
+                return;
+            }
             int param = 10;
             int randomTime = Util.nextInt(3000, 5000);
             if (Util.canDoWithTime(lastTimeOdo, randomTime)) {
@@ -107,8 +110,8 @@ public class Odo extends Boss {
         try {
             if (Util.canDoWithTime(lastTimeHpRegen, 30000)) {
                 int regenPercentage = Util.nextInt(10, 20);
-                int regenAmount = (this.nPoint.hpMax * regenPercentage / 100);
-                PlayerService.gI().hoiPhuc(this, regenAmount, 0);
+                long regenAmount = Math.max(0L, Math.min((long) this.nPoint.hpMax * regenPercentage / 100L, Integer.MAX_VALUE));
+                PlayerService.gI().hoiPhuc(this, (int) regenAmount, 0);
                 this.chat("Mùi Của Các Ngươi Thơm Quá!! HAHA");
                 this.lastTimeHpRegen = System.currentTimeMillis();
             }
@@ -163,6 +166,9 @@ public class Odo extends Boss {
 
     @Override
     public void reward(Player plKill) {
+        if (plKill == null || this.zone == null || this.zone.map == null) {
+            return;
+        }
         try {
             int count1591 = Util.nextInt(1, 1);
             int count1594 = Util.nextInt(1, 1);

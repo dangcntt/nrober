@@ -112,18 +112,22 @@ public abstract class Yardart extends Boss {
             try {
                 if (Util.canDoWithTime(this.lastTimeHoiHP, timeHoiHP)) {
                     if (Util.isTrue(1, 2)) {
-                        this.nPoint.hp += this.nPoint.hpMax * Util.nextInt(1, 5) / 100;
+                        long regen = (long) this.nPoint.hpMax * Util.nextInt(1, 5) / 100L;
+                        this.nPoint.hp = (int) Math.min((long) this.nPoint.hpMax, (long) this.nPoint.hp + regen);
                     }
                     this.lastTimeHoiHP = System.currentTimeMillis();
                 }
                 Player pl = getPlayerAttack();
 
                 if (pl != null && !pl.isDie() && ((Math.abs(pl.location.x - x) < range && Math.abs(pl.location.y - y) < range) || (Math.abs(pl.location.x - x2) < range && Math.abs(pl.location.y - y2) < range) || Util.isTrue(4, 5)) && Util.getDistance(pl, this) < range2) {
+                    if (this.playerSkill.skills == null || this.playerSkill.skills.isEmpty()) {
+                        return;
+                    }
                     this.playerSkill.skillSelect = this.playerSkill.skills.get(Util.nextInt(0, this.playerSkill.skills.size() - 1));
                     if (Util.getDistance(this, pl) <= this.getRangeCanAttackWithSkillSelect()) {
                         if (Util.getDistance(this, pl) < 50) {
                             if (SkillUtil.isUseSkillChuong(this)) {
-                                while (true) {
+                                for (int i = 0; i < 16; i++) {
                                     this.playerSkill.skillSelect = this.playerSkill.skills.get(Util.nextInt(0, this.playerSkill.skills.size() - 1));
                                     if (!SkillUtil.isUseSkillChuong(this)) {
                                         break;
@@ -136,14 +140,18 @@ public abstract class Yardart extends Boss {
                                 this.moveTo(pl.location.x, pl.location.y);
                             } else {
                                 if (Util.isTrue(1, 5)) {
-                                    while (true) {
+                                    boolean foundChuong = false;
+                                    for (int i = 0; i < 16; i++) {
                                         this.playerSkill.skillSelect = this.playerSkill.skills.get(Util.nextInt(0, this.playerSkill.skills.size() - 1));
                                         if (SkillUtil.isUseSkillChuong(this)) {
+                                            foundChuong = true;
                                             break;
                                         }
                                     }
-                                    int dir = pl.location.x > this.location.x ? 1 : -1;
-                                    this.moveTo(pl.location.x + (dir * Util.nextInt(100, 150)), pl.location.y);
+                                    if (foundChuong) {
+                                        int dir = pl.location.x > this.location.x ? 1 : -1;
+                                        this.moveTo(pl.location.x + (dir * Util.nextInt(100, 150)), pl.location.y);
+                                    }
                                 }
                             }
                         } else if (SkillUtil.isUseSkillChuong(this)) {
@@ -154,11 +162,8 @@ public abstract class Yardart extends Boss {
                         }
                     } else {
                         if (Util.isTrue(3, 4)) {
-                            while (!SkillUtil.isUseSkillChuong(this)) {
+                            for (int i = 0; i < 16 && !SkillUtil.isUseSkillChuong(this); i++) {
                                 this.playerSkill.skillSelect = this.playerSkill.skills.get(Util.nextInt(0, this.playerSkill.skills.size() - 1));
-                                if (SkillUtil.isUseSkillChuong(this)) {
-                                    break;
-                                }
                             }
                             if (Util.getDistance(this, pl) <= this.getRangeCanAttackWithSkillSelect()) {
                                 if (Util.isTrue(1, 5)) {
@@ -216,6 +221,9 @@ public abstract class Yardart extends Boss {
         byte dir = (byte) (this.location.x - x < 0 ? 1 : -1);
         byte move = (byte) Util.nextInt(10, 15);
         int xMove = x + (dir == 1 ? move : -move);
+        if (this.zone == null || this.zone.map == null) {
+            return;
+        }
         int yMove = this.zone.map.yPhysicInTop(xMove, 100);
         PlayerService.gI().playerMove(this, xMove, yMove);
     }
@@ -251,7 +259,7 @@ public abstract class Yardart extends Boss {
                 //this.changeStatus(BossStatus.AFK);
                 reward(plAtt);
             }
-            return (int) damage;
+            return (int) Math.max(0L, Math.min(damage, Integer.MAX_VALUE));
         } else {
             return 0;
         }

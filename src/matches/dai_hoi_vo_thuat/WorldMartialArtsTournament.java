@@ -1,6 +1,8 @@
 package matches.dai_hoi_vo_thuat;
 
 import matches.giai_dau.WorldMartialArtsTournamentManager;
+import java.util.concurrent.atomic.AtomicBoolean;
+import player.Inventory;
 import utils.Functions;
 import consts.ConstPlayer;
 import consts.ConstTournament;
@@ -22,7 +24,8 @@ public final class WorldMartialArtsTournament implements Runnable {
     public Player npc;
     public int timeUp;
     public int timeDown;
-    public boolean competing;
+    public volatile boolean competing;
+    private final AtomicBoolean finished = new AtomicBoolean(false);
     public Player plWin;
     public Player plLose;
     public int typeEnd;
@@ -189,63 +192,80 @@ public final class WorldMartialArtsTournament implements Runnable {
     }
 
     public void finish() {
+        if (!finished.compareAndSet(false, true)) {
+            return;
+        }
         try {
+            Player winner = this.plWin;
+            Player loser = this.plLose;
+            Player matchNpc = this.npc;
             thongBao();
-            if (plWin != null) {        
+            if (winner != null) {
                 if (WorldMartialArtsTournamentManager.gI().listWait.isEmpty() && WorldMartialArtsTournamentManager.gI().listTournaments.size() == 1) {
-                    WorldMartialArtsTournamentManager.gI().reward(plWin);
+                    WorldMartialArtsTournamentManager.gI().reward(winner);
                 } else {
-                    WorldMartialArtsTournamentManager.gI().listWait.add(plWin.id);
+                    WorldMartialArtsTournamentManager.gI().listWait.add(winner.id);
                 }
-                plWin.martialArtsTournamentWins++;
+                winner.martialArtsTournamentWins++;
             }
-            if (plWin != null && plWin.zone != null) {
-                plWin.thongBaoChangeMap = true;
-                plWin.textThongBaoChangeMap = ConstTournament.TEXT_THANG_VONG_NAY;
-                PlayerService.gI().changeAndSendTypePK(plWin, ConstPlayer.NON_PK);
-                Service.gI().sendPlayerVS(plWin, plLose, (byte) 0);
+            if (winner != null && winner.zone != null) {
+                winner.thongBaoChangeMap = true;
+                winner.textThongBaoChangeMap = ConstTournament.TEXT_THANG_VONG_NAY;
+                PlayerService.gI().changeAndSendTypePK(winner, ConstPlayer.NON_PK);
+                Service.gI().sendPlayerVS(winner, loser, (byte) 0);
             }
-            if (plLose != null && plLose.zone != null) {
-                plLose.thongBaoThua = true;
-                plLose.textThongBaoThua = ConstTournament.TEXT_CHIA_BUON;
-                PlayerService.gI().changeAndSendTypePK(plLose, ConstPlayer.NON_PK);
-                Service.gI().sendPlayerVS(plLose, plWin, (byte) 0);
+            if (loser != null && loser.zone != null) {
+                loser.thongBaoThua = true;
+                loser.textThongBaoThua = ConstTournament.TEXT_CHIA_BUON;
+                PlayerService.gI().changeAndSendTypePK(loser, ConstPlayer.NON_PK);
+                Service.gI().sendPlayerVS(loser, winner, (byte) 0);
             }
             Functions.sleep(250);
-            if (plWin != null) {
+            if (winner != null) {
                 int gem = WorldMartialArtsTournamentManager.gI().gem;
                 int gold = WorldMartialArtsTournamentManager.gI().gold;
-                if (gold > 0) {
-                    plWin.inventory.gold++;
-                    Service.gI().sendThongBao(plWin, "Bạn vừa nhận thưởng " + gold + " vàng");
-                } else {
-                    plWin.inventory.gem++;
-                    Service.gI().sendThongBao(plWin, "Bạn vừa nhận thưởng " + gem + " ngọc");
+                synchronized (winner.inventory) {
+                    if (gold > 0) {
+                        winner.inventory.gold = Math.min(Inventory.LIMIT_GOLD, winner.inventory.gold + gold);
+                        Service.gI().sendThongBao(winner, "Bạn vừa nhận thưởng " + gold + " vàng");
+                    } else if (gem > 0) {
+                        winner.inventory.gem = (int) Math.min((long) Integer.MAX_VALUE, (long) winner.inventory.gem + gem);
+                        Service.gI().sendThongBao(winner, "Bạn vừa nhận thưởng " + gem + " ngọc");
+                    }
                 }
-                Service.gI().sendMoney(plWin);
-                Service.gI().dropAndPickItem(plWin, 190, Util.nextInt(10000, 1000000));
+                Service.gI().sendMoney(winner);
+                Service.gI().dropAndPickItem(winner, 190, Util.nextInt(10000, 1000000));
             }
-            Service.gI().setPos(npc, npc.location.x, 312);
-            npcChat();
+            if (matchNpc != null) {
+                Service.gI().setPos(matchNpc, matchNpc.location.x, 312);
+                npcChat();
+            }
             Functions.sleep(4750);
 
-            if (plWin != null && plWin.zone != null) {
-                plWin.nPoint.setFullHpMp();
-                PlayerService.gI().sendInfoHpMp(plWin);
-                Zone pl2z = ChangeMapService.gI().getMapCanJoin(plWin, 52);
-                ChangeMapService.gI().changeMap(plWin, pl2z, Util.nextInt(200, 500), 336);
-            }
-            if (plLose != null && plLose.zone != null && plLose.zone.map.mapId != plLose.gender + 21 && plLose.thongBaoThua) {
-                Zone pl1z = ChangeMapService.gI().getMapCanJoin(plLose, plLose.gender + 21);
-                ChangeMapService.gI().changeMap(plLose, pl1z, Util.nextInt(200, 500), 1);
-                if (plLose.isDie()) {
-                    Service.gI().hsChar(plLose, plLose.nPoint.hpMax, plLose.nPoint.mpMax);
+            if (winner != null && winner.zone != null) {
+                winner.nPoint.setFullHpMp();
+                PlayerService.gI().sendInfoHpMp(winner);
+                Zone pl2z = ChangeMapService.gI().getMapCanJoin(winner, 52);
+                if (pl2z != null) {
+                    ChangeMapService.gI().changeMap(winner, pl2z, Util.nextInt(200, 500), 336);
                 }
             }
-            Service.gI().setPos(npc, npc.location.x, 112);
+            if (loser != null && loser.zone != null && loser.zone.map.mapId != loser.gender + 21 && loser.thongBaoThua) {
+                Zone pl1z = ChangeMapService.gI().getMapCanJoin(loser, loser.gender + 21);
+                if (pl1z != null) {
+                    ChangeMapService.gI().changeMap(loser, pl1z, Util.nextInt(200, 500), 1);
+                }
+                if (loser.isDie()) {
+                    Service.gI().hsChar(loser, loser.nPoint.hpMax, loser.nPoint.mpMax);
+                }
+            }
+            if (matchNpc != null) {
+                Service.gI().setPos(matchNpc, matchNpc.location.x, 112);
+            }
         } catch (Exception e) {
+        } finally {
+            this.dispose();
         }
-        this.dispose();
     }
 
     private void thongBao() {
@@ -256,16 +276,25 @@ public final class WorldMartialArtsTournament implements Runnable {
             case 1 -> {
             }
             case 2 -> {
-                Service.gI().sendThongBao(plWin, ConstTournament.TEXT_DOI_THU_KIET_SUC);
+                if (plWin != null) {
+                    Service.gI().sendThongBao(plWin, ConstTournament.TEXT_DOI_THU_KIET_SUC);
+                }
             }
             case 3 -> {
-                Service.gI().sendThongBao(plWin, ConstTournament.TEXT_DOI_THU_BO_CUOC_ROI_MAP);
-                Service.gI().sendThongBao(plLose, ConstTournament.TEXT_XU_THUA_BO_CHAY);
+                if (plWin != null) {
+                    Service.gI().sendThongBao(plWin, ConstTournament.TEXT_DOI_THU_BO_CUOC_ROI_MAP);
+                }
+                if (plLose != null) {
+                    Service.gI().sendThongBao(plLose, ConstTournament.TEXT_XU_THUA_BO_CHAY);
+                }
             }
         }
     }
 
     private void npcChat() {
+        if (npc == null || plWin == null) {
+            return;
+        }
         switch (typeEnd) {
             case 0 -> {
                 Service.gI().chat(npc, ConstTournament.TEXT_NPC_CHAT_HET_GIO.replaceAll("%1", plWin.name));
@@ -284,6 +313,12 @@ public final class WorldMartialArtsTournament implements Runnable {
 
     public void dispose() {
         competing = false;
+        if (player_1 != null && player_1.zone != null) {
+            PlayerService.gI().changeAndSendTypePK(player_1, ConstPlayer.NON_PK);
+        }
+        if (player_2 != null && player_2.zone != null) {
+            PlayerService.gI().changeAndSendTypePK(player_2, ConstPlayer.NON_PK);
+        }
         player_1 = null;
         player_2 = null;
         plWin = null;

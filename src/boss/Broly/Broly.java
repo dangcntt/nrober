@@ -93,6 +93,7 @@ public class Broly extends Boss {
 
                 if (this.zone.zoneId < 2) {
                     this.leaveMap();
+                    return;
                 }
 
                 ChangeMapService.gI().changeMap(this, this.zone, -1, -1);
@@ -120,7 +121,11 @@ public class Broly extends Boss {
                 SkillService.gI().useSkill(this, null, null, -1, null);
             }
             damage = this.nPoint.subDameInjureWithDeff(damage);
-            if (!piercing && plAtt.playerSkill.skillSelect.template.id != Skill.TU_SAT && damage > this.nPoint.hpMax / 100) {
+            boolean isTuSat = plAtt != null && plAtt.playerSkill != null
+                    && plAtt.playerSkill.skillSelect != null
+                    && plAtt.playerSkill.skillSelect.template != null
+                    && plAtt.playerSkill.skillSelect.template.id == Skill.TU_SAT;
+            if (!piercing && !isTuSat && damage > this.nPoint.hpMax / 100) {
                 damage = this.nPoint.hpMax / 100;
             }
             this.nPoint.subHP(damage);
@@ -128,7 +133,7 @@ public class Broly extends Boss {
                 this.setDie(plAtt);
                 die(plAtt);
             }
-            return (int) damage;
+            return (int) Math.max(0L, Math.min(damage, Integer.MAX_VALUE));
         } else {
             return 0;
         }
@@ -190,10 +195,14 @@ public class Broly extends Boss {
         Zone zone = this.zone;
         int x = this.location.x;
         int y = this.location.y;
+        boolean shouldSpawnSuper = zone != null && this.nPoint != null
+                && (this.isDie() || this.bossStatus == BossStatus.DIE || this.nPoint.hpMax >= 1_500_000);
         ChangeMapService.gI().exitMap(this);
-        try {
-            new SuperBroly(zone, x, y);
-        } catch (Exception ex) {
+        if (shouldSpawnSuper) {
+            try {
+                new SuperBroly(zone, x, y);
+            } catch (Exception ex) {
+            }
         }
         this.lastZone = null;
         this.lastTimeRest = System.currentTimeMillis();

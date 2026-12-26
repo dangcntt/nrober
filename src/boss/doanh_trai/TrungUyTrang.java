@@ -106,13 +106,13 @@ public class TrungUyTrang extends Boss {
     public void attack() {
         try {
             Player playerAtt = getPlayerAttack();
-            if (playerAtt == null || playerAtt.isDie() || playerAtt.location.x < 755 || playerAtt.location.x > 1060) {
+            if (playerAtt == null || playerAtt.location == null || playerAtt.isDie() || playerAtt.location.x < 755 || playerAtt.location.x > 1060) {
                 return;
             }
             if (this.location.x < 775) {
                 goToPlayer(playerAtt, true);
             }
-            if (playerAtt.location != null && playerAtt != null && playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone)) {
+            if (playerAtt.zone != null && this.zone != null && this.zone.equals(playerAtt.zone)) {
                 if (this.isDie()) {
                     return;
                 }
@@ -133,7 +133,7 @@ public class TrungUyTrang extends Boss {
 
     @Override
     public synchronized int injured(Player plAtt, long damage, boolean piercing, boolean isMobAttack) {
-        if (!this.isDie() && !this.zone.isbulon1Alive && !this.zone.isbulon2Alive) {
+        if (!this.isDie() && this.zone != null && !this.zone.isbulon1Alive && !this.zone.isbulon2Alive) {
             if (!piercing && Util.isTrue(20, 100)) {
                 this.chat("Xí hụt");
                 return 0;
@@ -150,7 +150,7 @@ public class TrungUyTrang extends Boss {
                 this.setDie(plAtt);
                 die(plAtt);
             }
-            return (int) damage;
+            return (int) Math.max(0L, Math.min(damage, Integer.MAX_VALUE));
         } else {
             return 0;
         }
@@ -166,7 +166,9 @@ public class TrungUyTrang extends Boss {
 
     @Override
     public void leaveMap() {
-        this.zone.isTUTAlive = false;
+        if (this.zone != null) {
+            this.zone.isTUTAlive = false;
+        }
         ChangeMapService.gI().exitMap(this);
         this.lastZone = null;
         this.lastTimeRest = System.currentTimeMillis();

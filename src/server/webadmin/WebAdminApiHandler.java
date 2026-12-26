@@ -92,6 +92,30 @@ public final class WebAdminApiHandler {
         return new ApiResponse(code, res);
     }
 
+    private static boolean flushAndKickOnlinePlayer(int playerId) {
+        Player onlinePl = findOnlinePlayer(playerId);
+        if (onlinePl == null) {
+            return false;
+        }
+        try {
+            PlayerDAO.updatePlayer(onlinePl);
+        } catch (Exception ignored) {
+        }
+        if (onlinePl.getSession() != null) {
+            Client.gI().kickSession(onlinePl.getSession());
+        }
+        long deadline = System.currentTimeMillis() + 500L;
+        while (System.currentTimeMillis() < deadline && findOnlinePlayer(playerId) != null) {
+            try {
+                Thread.sleep(25L);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        return findOnlinePlayer(playerId) == null;
+    }
+
     private static boolean isDigits(String s) {
         if (s == null || s.isEmpty()) {
             return false;
@@ -1208,7 +1232,7 @@ public final class WebAdminApiHandler {
                                     JsonObject inv = WebAdminCodec.decodeInventory(rs.getString("data_inventory"));
                                     JsonObject pt = WebAdminCodec.decodePoint(rs.getString("data_point"));
                                     JsonObject pet = WebAdminCodec.decodePet(rs.getString("pet"));
-                                    int tv = WebAdminCodec.countItemInSlots(WebAdminCodec.decodeItems(rs.getString("items_body")), 457)
+                                    long tv = WebAdminCodec.countItemInSlots(WebAdminCodec.decodeItems(rs.getString("items_body")), 457)
                                             + WebAdminCodec.countItemInSlots(WebAdminCodec.decodeItems(rs.getString("items_bag")), 457)
                                             + WebAdminCodec.countItemInSlots(WebAdminCodec.decodeItems(rs.getString("items_box")), 457);
 
@@ -1354,11 +1378,13 @@ public final class WebAdminApiHandler {
                         int id = WebAdminCodec.getInt(payload, "id", 0);
                         if (id <= 0) return err(422, "ID nhân vật không hợp lệ.");
 
-                        // Nếu nhân vật đang online trong game, kick an toàn trước khi ghi hồ sơ mới để không bị ghi đè!
+                        // Nếu nhân vật đang online trong game, flush đồng bộ & kick an toàn trước khi ghi hồ sơ mới để không bị ghi đè!
                         Player onlinePl = findOnlinePlayer(id);
                         boolean kickedOnline = false;
-                        if (onlinePl != null && onlinePl.getSession() != null) {
-                            Client.gI().kickSession(onlinePl.getSession());
+                        if (onlinePl != null) {
+                            if (!flushAndKickOnlinePlayer(id)) {
+                                return err(409, "Nhân vật đang online và chưa hoàn tất ngắt kết nối/lưu dữ liệu, vui lòng thử lại sau giây lát.");
+                            }
                             kickedOnline = true;
                         }
 
@@ -1572,12 +1598,14 @@ public final class WebAdminApiHandler {
                         if (!"POST".equals(method)) return err(405, "Phương thức không hợp lệ.");
                         String target = WebAdminCodec.getStr(in, "target", "").trim();
                         int itemId = WebAdminCodec.getInt(in, "item_id", -1);
-                        int qty = Math.max(1, WebAdminCodec.getInt(in, "quantity", 1));
+                        int rawQty = WebAdminCodec.getInt(in, "quantity", 1);
+                        if (rawQty < 1 || rawQty > 99999) return err(422, "Số lượng vật phẩm phải nằm trong khoảng 1..99999.");
+                        int qty = rawQty;
                         boolean toBox = "box".equalsIgnoreCase(WebAdminCodec.getStr(in, "target_bag", "bag"));
                         String whereCol = toBox ? "items_box" : "items_bag";
                         JsonArray options = in.has("options") && in.get("options").isJsonArray() ? in.getAsJsonArray("options") : new JsonArray();
 
-                        if (target.isEmpty() || itemId < 0) return err(422, "Vui lòng chọn nhân vật và vật phẩm hợp lệ.");
+                        if (target.isEmpty() || itemId < 0 || itemId > Short.MAX_VALUE) return err(422, "Vui lòng chọn nhân vật và vật phẩm hợp lệ (0..32767).");
                         String itemName = queryScalarString(con, "SELECT NAME FROM item_template WHERE id = ? LIMIT 1", itemId);
                         if (itemName == null) return err(422, "Không tồn tại vật phẩm ID #" + itemId + ".");
 
@@ -1656,12 +1684,7 @@ public final class WebAdminApiHandler {
                             }
                         }
                         if (!placed) {
-                            JsonObject newSlot = new JsonObject();
-                            newSlot.addProperty("id", itemId);
-                            newSlot.addProperty("quantity", qty);
-                            newSlot.add("options", options);
-                            newSlot.addProperty("create_time", now);
-                            slots.add(newSlot);
+                            return err(422, boxLabel + " của nhân vật " + pname + " đã đầy, không còn ô trống!");
                         }
                         String encoded = WebAdminCodec.encodeItems(slots);
                         try (PreparedStatement up = con.prepareStatement("UPDATE player SET " + whereCol + " = ? WHERE id = ?")) {
@@ -1697,10 +1720,10 @@ public final class WebAdminApiHandler {
                         try (Statement st = con.createStatement();
                              ResultSet rs = st.executeQuery("SELECT p.id, p.name, p.head, p.gender, p.items_body, p.items_bag, p.items_box, a.username, a.ban FROM player p LEFT JOIN account a ON a.id = p.account_id")) {
                             while (rs.next()) {
-                                int cBody = WebAdminCodec.countItemInSlots(WebAdminCodec.decodeItems(rs.getString("items_body")), itemId);
-                                int cBag = WebAdminCodec.countItemInSlots(WebAdminCodec.decodeItems(rs.getString("items_bag")), itemId);
-                                int cBox = WebAdminCodec.countItemInSlots(WebAdminCodec.decodeItems(rs.getString("items_box")), itemId);
-                                int sum = cBody + cBag + cBox;
+                                long cBody = WebAdminCodec.countItemInSlots(WebAdminCodec.decodeItems(rs.getString("items_body")), itemId);
+                                long cBag = WebAdminCodec.countItemInSlots(WebAdminCodec.decodeItems(rs.getString("items_bag")), itemId);
+                                long cBox = WebAdminCodec.countItemInSlots(WebAdminCodec.decodeItems(rs.getString("items_box")), itemId);
+                                long sum = cBody + cBag + cBox;
                                 if (sum > 0) {
                                     grandTotal += sum;
                                     JsonObject m = new JsonObject();
@@ -1717,7 +1740,7 @@ public final class WebAdminApiHandler {
                                 }
                             }
                         }
-                        matchesList.sort(Comparator.comparingInt((JsonObject o) -> WebAdminCodec.getInt(o, "total", 0)).reversed());
+                        matchesList.sort(Comparator.comparingLong((JsonObject o) -> WebAdminCodec.getLong(o, "total", 0L)).reversed());
                         JsonArray matches = new JsonArray();
                         for (JsonObject m : matchesList) matches.add(m);
 
@@ -1765,6 +1788,7 @@ public final class WebAdminApiHandler {
                         }
 
                         int affectedPlayers = 0;
+                        int skippedOnline = 0;
                         long[] revokedQty = new long[]{0L};
 
                         try (PreparedStatement ps = con.prepareStatement(querySql);
@@ -1780,13 +1804,22 @@ public final class WebAdminApiHandler {
                                     String rawBox = rs.getString("items_box");
 
                                     Player onl = findOnlinePlayer(pid);
-                                    if (onl != null && onl.getSession() != null) {
-                                        // Check if online player has this item before kicking
+                                    if (onl != null) {
                                         boolean hasLive = (inBody && WebAdminCodec.countItemInSlots(WebAdminCodec.decodeItems(rawBody), itemId) > 0)
                                                 || (inBag && WebAdminCodec.countItemInSlots(WebAdminCodec.decodeItems(rawBag), itemId) > 0)
                                                 || (inBox && WebAdminCodec.countItemInSlots(WebAdminCodec.decodeItems(rawBox), itemId) > 0);
+                                        if (!hasLive && onl.inventory != null) {
+                                            synchronized (onl.inventory) {
+                                                hasLive = (inBody && onl.inventory.itemsBody != null && onl.inventory.itemsBody.stream().anyMatch(it -> it != null && it.isNotNullItem() && it.template != null && it.template.id == itemId))
+                                                        || (inBag && onl.inventory.itemsBag != null && onl.inventory.itemsBag.stream().anyMatch(it -> it != null && it.isNotNullItem() && it.template != null && it.template.id == itemId))
+                                                        || (inBox && onl.inventory.itemsBox != null && onl.inventory.itemsBox.stream().anyMatch(it -> it != null && it.isNotNullItem() && it.template != null && it.template.id == itemId));
+                                            }
+                                        }
                                         if (hasLive) {
-                                            Client.gI().kickSession(onl.getSession());
+                                            if (!flushAndKickOnlinePlayer(pid)) {
+                                                skippedOnline++;
+                                                continue;
+                                            }
                                             try (PreparedStatement reload = con.prepareStatement("SELECT items_body, items_bag, items_box FROM player WHERE id = ?")) {
                                                 reload.setInt(1, pid);
                                                 try (ResultSet r2 = reload.executeQuery()) {
@@ -1815,10 +1848,12 @@ public final class WebAdminApiHandler {
                             }
                         }
 
-                        String msg = "Đã thu hồi tổng cộng " + revokedQty[0] + " vật phẩm #" + itemId + " từ " + affectedPlayers + " nhân vật.";
+                        String msg = "Đã thu hồi tổng cộng " + revokedQty[0] + " vật phẩm #" + itemId + " từ " + affectedPlayers + " nhân vật."
+                                + (skippedOnline > 0 ? " (Bỏ qua " + skippedOnline + " nhân vật online chưa hoàn tất ngắt kết nối)." : "");
                         WebAdminCodec.appendLog(actor, "players", msg);
                         JsonObject extra = new JsonObject();
                         extra.addProperty("affected_players", affectedPlayers);
+                        extra.addProperty("skipped_online", skippedOnline);
                         extra.addProperty("revoked_quantity", revokedQty[0]);
                         return ok(msg, extra);
                     }

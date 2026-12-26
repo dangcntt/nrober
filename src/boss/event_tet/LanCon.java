@@ -151,7 +151,7 @@ public class LanCon extends Boss {
                 this.leaveMap();
                 return;
             }
-            if (this.zone.equals(pl.zone)) {
+            if (this.zone != null && this.zone.equals(pl.zone)) {
                 int dis = Util.getDistance(this, pl);
                 if (dis <= 300) {
                     if (dis > 50) {
@@ -199,14 +199,18 @@ public synchronized int injured(Player plAtt, long damage, boolean piercing, boo
         // Chỉ cho bắt Lân Con khi đánh hết HP bình thường (đã xóa backdoor chat "thang")
         if (damage >= this.nPoint.hp) {
             this.changeToTypeNonPK();
-            this.playerId = Math.abs(plAtt.id);
-            Service.gI().chat(plAtt, "Đi thôi lân con!");
+            if (plAtt != null) {
+                this.playerId = Math.abs(plAtt.id);
+                Service.gI().chat(plAtt, "Đi thôi lân con!");
+            } else {
+                this.playerId = -1;
+            }
             this.nPoint.hp = this.nPoint.hpMax;
             this.changeStatus(BossStatus.AFK);
             return 0;
         }
         this.nPoint.subHP(damage);
-        return (int) damage;
+        return (int) Math.max(0L, Math.min(damage, Integer.MAX_VALUE));
     } else {
         return 0;
     }

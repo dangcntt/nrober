@@ -123,6 +123,9 @@ public class MatTroi extends Boss {
 
     @Override
     public void reward(Player plKill) {
+        if (plKill == null || this.zone == null || this.zone.map == null) {
+            return;
+        }
         BadgesTaskService.updateCountBagesTask(plKill, ConstTaskBadges.KOL, 1);
         int x = this.location.x;
         int y = this.zone.map.yPhysicInTop(x, this.location.y - 24);
@@ -208,6 +211,7 @@ public class MatTroi extends Boss {
             this.nPoint.subHP(actualDamage);
 
             if (this.nPoint.hp <= 0) {
+                this.setDie(plAtt);
                 this.die(plAtt);
             }
 

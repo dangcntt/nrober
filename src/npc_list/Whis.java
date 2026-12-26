@@ -342,9 +342,9 @@ public class Whis extends Npc {
                 + (canLearn ? " 1" : " " + (currentSkill.point + 1));
 
         if (biKiep != null) {
-            message += "\n|7|Bí kiếp tuyệt kỹ: " + biKiep.quantity + "/" + requiredBk;
+            message += "\n|7|Bí kíp tuyệt kỹ: " + biKiep.quantity + "/" + requiredBk;
         } else {
-            message += "\n|7|Bí kiếp tuyệt kỹ: 0/" + requiredBk;
+            message += "\n|7|Bí kíp tuyệt kỹ: 0/" + requiredBk;
         }
 
         message += "\n|2|Giá vàng: 10.000.000\n|2|Giá ngọc: 99";
@@ -400,7 +400,7 @@ public class Whis extends Npc {
         try {
             boolean success = Util.isTrue(15, 15);
             String message = success ? "Học skill thành công!" : "Tư chất kém!";
-            String npcMessage = success ? "Chúc mừng con nhé!" : "Ngu dốt!";
+            String npcMessage = success ? "Chúc mừng con nhé!" : "Con cần cố gắng thêm nhé!";
             int usedBk = success ? 9999 : 99;
             if (success) {
                 SkillService.gI().learSkillSpecial(player, (byte) skillId);
@@ -415,6 +415,7 @@ public class Whis extends Npc {
             InventoryService.gI().subQuantityItemsBag(player, sach, usedBk);
             player.inventory.gold -= 10_000_000;
             player.inventory.gem -= 99;
+            Service.gI().sendMoney(player);
             InventoryService.gI().sendItemBags(player);
 
         } catch (IOException e) {
@@ -426,7 +427,7 @@ public class Whis extends Npc {
         try {
             boolean success = Util.isTrue(1, 30);
             String message = success ? "Nâng skill thành công!" : "Tư chất kém!";
-            String npcMessage = success ? "Chúc mừng con nhé!" : "Ngu dốt!";
+            String npcMessage = success ? "Chúc mừng con nhé!" : "Con cần cố gắng thêm nhé!";
             int usedBk = success ? 999 : 99;
             if (success) {
                 currentSkill.point++;
@@ -439,6 +440,7 @@ public class Whis extends Npc {
             InventoryService.gI().subQuantityItemsBag(player, sach, usedBk);
             player.inventory.gold -= 10_000_000;
             player.inventory.gem -= 99;
+            Service.gI().sendMoney(player);
             InventoryService.gI().sendItemBags(player);
 
         } catch (IOException e) {
@@ -455,12 +457,16 @@ public class Whis extends Npc {
         player.sendMessage(msg);
         msg.cleanup();
 
-        msg = new Message(-81);
-        msg.writer().writeByte(1);
-        msg.writer().writeByte(1);
-        msg.writer().writeByte(InventoryService.gI().getIndexItemBag(player, InventoryService.gI().findItemBag(player, 1229)));
-        player.sendMessage(msg);
-        msg.cleanup();
+        Item biKipItem = InventoryService.gI().findItemBag(player, 1229);
+        int bagIndex = biKipItem != null ? InventoryService.gI().getIndexItemBag(player, biKipItem) : -1;
+        if (bagIndex >= 0) {
+            msg = new Message(-81);
+            msg.writer().writeByte(1);
+            msg.writer().writeByte(1);
+            msg.writer().writeByte(bagIndex);
+            player.sendMessage(msg);
+            msg.cleanup();
+        }
 
         msg = new Message(-81);
         msg.writer().writeByte(usedBk == 99 ? 8 : 7);

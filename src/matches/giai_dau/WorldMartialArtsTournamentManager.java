@@ -4,8 +4,8 @@ import matches.dai_hoi_vo_thuat.WorldMartialArtsTournamentService;
 import matches.dai_hoi_vo_thuat.WorldMartialArtsTournament;
 import utils.Functions;
 import consts.ConstTournament;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import lombok.NonNull;
 import map.Map;
 import map.Zone;
@@ -20,9 +20,9 @@ import utils.Util;
 
 public class WorldMartialArtsTournamentManager implements Runnable {
 
-    public ArrayList<Long> listReg = new ArrayList<>();
-    public ArrayList<Long> listWait = new ArrayList<>();
-    public ArrayList<String> listChamp = new ArrayList<>();
+    public List<Long> listReg = new CopyOnWriteArrayList<>();
+    public List<Long> listWait = new CopyOnWriteArrayList<>();
+    public List<String> listChamp = new CopyOnWriteArrayList<>();
 
     public String cupName;
     public String[] time;
@@ -54,8 +54,8 @@ public class WorldMartialArtsTournamentManager implements Runnable {
     }
 
     public WorldMartialArtsTournamentManager() {
-        listTournaments = new ArrayList<>();
-        chatText = new ArrayList<>();
+        listTournaments = new CopyOnWriteArrayList<>();
+        chatText = new CopyOnWriteArrayList<>();
         lastTime = System.currentTimeMillis();
     }
 
@@ -110,8 +110,12 @@ public class WorldMartialArtsTournamentManager implements Runnable {
     public void update() {
         if (TimeUtil.getCurrMin() > ConstTournament.MINS_END) {
             round = 0;
-            for (int i = listTournaments.size() - 1; i >= 0; i--) {
-                listTournaments.get(i).finish();
+            for (WorldMartialArtsTournament wmat : listTournaments) {
+                if (wmat != null) {
+                    Thread t = new Thread(wmat::finish, "WMAT-Finish");
+                    t.setDaemon(true);
+                    t.start();
+                }
             }
         } else if (TimeUtil.getCurrMin() >= ConstTournament.MINS_START) {
             if (listWait.size() == 1 && listReg.isEmpty() && listTournaments.isEmpty()) {
@@ -163,6 +167,9 @@ public class WorldMartialArtsTournamentManager implements Runnable {
                     Player p1 = getPlayerById(listReg.get(i));
                     Player p2 = getPlayerById(listReg.get(i + 1));
                     Zone z = getZoneTournament();
+                    if (p1 == null || p2 == null || z == null) {
+                        continue;
+                    }
                     WorldMartialArtsTournament wmat = new WorldMartialArtsTournament(p1, p2, z);
                     addWMAT(wmat);
                 }
@@ -210,7 +217,11 @@ public class WorldMartialArtsTournamentManager implements Runnable {
         for (int i = 220; i < 225; i++) {
             Service.gI().dropAndPickItemDNC(pl, i);
         }
-        String msg = ConstTournament.TEXT_KHOE_VO_DICH.replaceAll("%1", pl.name).replaceAll("%2", ConstTournament.tournamentNames[WorldMartialArtsTournamentService.getTournament()]);
+        int tour = WorldMartialArtsTournamentService.getTournament();
+        String tourName = (tour >= 0 && tour < ConstTournament.tournamentNames.length)
+                ? ConstTournament.tournamentNames[tour]
+                : "Đại hội võ thuật";
+        String msg = ConstTournament.TEXT_KHOE_VO_DICH.replaceAll("%1", pl.name).replaceAll("%2", tourName);
         Service.gI().sendThongBaoToAnotherNotMe(pl, msg);
     }
 
@@ -248,7 +259,7 @@ public class WorldMartialArtsTournamentManager implements Runnable {
 
     public WorldMartialArtsTournament getWMAT(@NonNull Zone zone) {
         for (WorldMartialArtsTournament wmat : listTournaments) {
-            if (wmat.zone.equals(zone)) {
+            if (wmat != null && wmat.zone != null && wmat.zone.equals(zone)) {
                 return wmat;
             }
         }

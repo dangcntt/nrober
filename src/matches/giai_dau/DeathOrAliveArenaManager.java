@@ -1,6 +1,6 @@
 package matches.giai_dau;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import lombok.NonNull;
 import map.Zone;
 import matches.dai_hoi_vo_thuat.DeathOrAliveArena;
@@ -12,7 +12,7 @@ public class DeathOrAliveArenaManager implements Runnable {
 
     private static DeathOrAliveArenaManager instance;
     private volatile long lastUpdate;
-    private static final List<DeathOrAliveArena> list = new ArrayList<>();
+    private static final List<DeathOrAliveArena> list = new CopyOnWriteArrayList<>();
 
     public static DeathOrAliveArenaManager gI() {
         if (instance == null) {
@@ -54,7 +54,7 @@ public class DeathOrAliveArenaManager implements Runnable {
 
     public DeathOrAliveArena getVDST(@NonNull Zone zone) {
         for (DeathOrAliveArena vdst : list) {
-            if (vdst.getZone().equals(zone)) {
+            if (vdst != null && vdst.getZone() != null && vdst.getZone().equals(zone)) {
                 return vdst;
             }
         }

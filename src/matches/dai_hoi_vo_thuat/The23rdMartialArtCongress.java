@@ -53,7 +53,7 @@ public class The23rdMartialArtCongress {
 
     public void update() {
 
-        if (player.zone == null || !player.zone.equals(zone)) {
+        if (player == null || player.zone == null || !player.zone.equals(zone)) {
             this.endChallenge();
             return;
         }
@@ -64,38 +64,58 @@ public class The23rdMartialArtCongress {
                     if (round == 4 || round == 6 || round == 8 || round == 10) {
                         Service.gI().releaseCooldownSkill(player);
                     }
-                    EffectSkillService.gI().startStun(boss, System.currentTimeMillis(), 14000);
+                    if (boss != null) {
+                        EffectSkillService.gI().startStun(boss, System.currentTimeMillis(), 14000);
+                    }
                     EffectSkillService.gI().startStun(player, System.currentTimeMillis(), 14000);
                     ItemTimeService.gI().sendItemTime(player, 3779, 11000 / 1000);
                     player.nPoint.hp = player.nPoint.hpMax;
                     player.nPoint.mp = player.nPoint.mpMax;
                     Service.gI().Send_Info_NV(player);
-                    Service.gI().sendInfoPlayerEatPea(boss);
+                    if (boss != null) {
+                        Service.gI().sendInfoPlayerEatPea(boss);
+                    }
                     break;
                 case 11:
-                    PlayerService.gI().playerMove(npc, npc.location.x, 264);
-                    Service.gI().chat(npc, "Trận đấu giữa " + player.name + " vs " + boss.name + " sắp diễn ra"); // 7 STUN
+                    if (npc != null && boss != null) {
+                        PlayerService.gI().playerMove(npc, npc.location.x, 264);
+                        Service.gI().chat(npc, "Trận đấu giữa " + player.name + " vs " + boss.name + " sắp diễn ra"); // 7 STUN
+                    }
                     break;
                 case 7:
-                    Service.gI().chat(npc, "Xin quý vị khán giả cho 1 tràng pháo tay cổ vũ cho 2 đấu thủ nào"); // 3 STUN
+                    if (npc != null) {
+                        Service.gI().chat(npc, "Xin quý vị khán giả cho 1 tràng pháo tay cổ vũ cho 2 đấu thủ nào"); // 3 STUN
+                    }
                     break;
                 case 4:
-                    Service.gI().chat(npc, "Mọi người hãy ổn định chỗ ngồi, trận đấu sẽ bắt đầu sau 3 giây nữa"); // 0 STUN
+                    if (npc != null) {
+                        Service.gI().chat(npc, "Mọi người hãy ổn định chỗ ngồi, trận đấu sẽ bắt đầu sau 3 giây nữa"); // 0 STUN
+                    }
                     break;
                 case 3:
-                    Service.gI().chat(npc, "Trận đấu bắt đầu"); // -1 STUN
+                    if (npc != null) {
+                        Service.gI().chat(npc, "Trận đấu bắt đầu"); // -1 STUN
+                    }
                     break;
                 case 2:
-                    PlayerService.gI().playerMove(npc, npc.location.x, 360);
+                    if (npc != null) {
+                        PlayerService.gI().playerMove(npc, npc.location.x, 360);
+                    }
                     Service.gI().chat(player, "OK");
-                    Service.gI().chat(boss, "OK");
+                    if (boss != null) {
+                        Service.gI().chat(boss, "OK");
+                    }
                     break;
                 case 1:
-                    The23rdMartialArtCongressService.gI().sendTypePK(player, boss);
-                    PlayerService.gI().changeAndSendTypePK(this.player, ConstPlayer.PK_PVP);
-                    boss.changeStatus(BossStatus.ACTIVE);
-                    new DHVT(player, boss);
-                    setTime(181);
+                    if (boss != null) {
+                        The23rdMartialArtCongressService.gI().sendTypePK(player, boss);
+                        PlayerService.gI().changeAndSendTypePK(this.player, ConstPlayer.PK_PVP);
+                        boss.changeStatus(BossStatus.ACTIVE);
+                        new DHVT(player, boss);
+                        setTime(181);
+                    } else {
+                        endChallenge();
+                    }
                     break;
             }
             timeWait--;
@@ -108,8 +128,8 @@ public class The23rdMartialArtCongress {
                 die();
                 return;
             }
-            if (player.location != null && player.isPKDHVT && !player.isDie() && player != null && player.zone != null) {
-                if (boss.isDie()) {
+            if (player.location != null && player.isPKDHVT && !player.isDie() && player.zone != null) {
+                if (boss != null && boss.isDie()) {
                     round++;
                     boss.leaveMap();
                     toTheNextRound();
@@ -189,39 +209,53 @@ public class The23rdMartialArtCongress {
     }
 
     public void die() {
-        player.lostByDeath = false;
-        Service.gI().sendThongBao(player, "Thua rồi");
-        Service.gI().chat(npc, boss.name + " đã chiến thắng");
-        if (player.zone != null) {
+        if (player != null) {
+            player.lostByDeath = false;
+            Service.gI().sendThongBao(player, "Thua rồi");
+        }
+        if (npc != null && boss != null) {
+            Service.gI().chat(npc, boss.name + " đã chiến thắng");
+        }
+        if (player != null && player.zone != null) {
             endChallenge();
         }
     }
 
     private void timeOut() {
-        Service.gI().sendThongBao(player, "Thua rồi");
-        Service.gI().chat(npc, "Hết thời gian thi đấu");
-        Service.gI().chat(npc, boss.name + " đã chiến thắng");
+        if (player != null) {
+            Service.gI().sendThongBao(player, "Thua rồi");
+        }
+        if (npc != null) {
+            Service.gI().chat(npc, "Hết thời gian thi đấu");
+            if (boss != null) {
+                Service.gI().chat(npc, boss.name + " đã chiến thắng");
+            }
+        }
         endChallenge();
     }
 
     private void champion() {
-        Service.gI().sendThongBao(player, "Chúc mừng " + player.name + " vừa vô địch giải");
+        if (player != null) {
+            Service.gI().sendThongBao(player, "Chúc mừng " + player.name + " vừa vô địch giải");
+        }
         endChallenge();
     }
 
     public void leave() {
-        if (player.levelWoodChest != 12) {
+        if (player != null && player.levelWoodChest != 12) {
             setTime(0);
             EffectSkillService.gI().removeStun(player);
             Service.gI().sendThongBao(player, "Thua rồi");
-            Service.gI().chat(npc, "Đối thủ đã rơi khỏi võ đài, " + boss.name + " đã chiến thắng");
-            Service.gI().chat(npc, boss.name + " đã chiến thắng");
+            if (npc != null && boss != null) {
+                Service.gI().chat(npc, "Đối thủ đã rơi khỏi võ đài, " + boss.name + " đã chiến thắng");
+                Service.gI().chat(npc, boss.name + " đã chiến thắng");
+            }
             endChallenge();
         }
     }
 
     private void reward() {
-        if (player.levelWoodChest < round) {
+        if (player != null && player.levelWoodChest < round) {
             player.levelWoodChest = round;
         }
     }
@@ -230,18 +264,19 @@ public class The23rdMartialArtCongress {
         if (!endChallenge) {
             endChallenge = true;
             reward();
-            if (player.zone != null) {
-                player.nPoint.hp = player.nPoint.hpMax;
-                player.nPoint.mp = player.nPoint.mpMax;
-                Service.gI().Send_Info_NV(player);
-//                PlayerService.gI().hoiSinh(player);
+            if (player != null) {
+                if (player.zone != null) {
+                    player.nPoint.hp = player.nPoint.hpMax;
+                    player.nPoint.mp = player.nPoint.mpMax;
+                    Service.gI().Send_Info_NV(player);
+                }
+                PlayerService.gI().changeAndSendTypePK(player, ConstPlayer.NON_PK);
+                if (player.zone != null && player.zone.map.mapId == 129) {
+                    Service.gI().setPos(player, Util.nextInt(200, 500), 360);
+                }
+                player.isPKDHVT = false;
+                Service.gI().sendPlayerVS(player, null, (byte) 0);
             }
-            PlayerService.gI().changeAndSendTypePK(player, ConstPlayer.NON_PK);
-            if (player != null && player.zone != null && player.zone.map.mapId == 129) {
-                Service.gI().setPos(player, Util.nextInt(200, 500), 360);
-            }
-            player.isPKDHVT = false;
-            Service.gI().sendPlayerVS(player, null, (byte) 0);
             if (boss != null) {
                 boss.leaveMap();
             }

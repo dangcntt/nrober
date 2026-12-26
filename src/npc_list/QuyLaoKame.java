@@ -131,8 +131,16 @@ public class QuyLaoKame extends Npc {
             case 12:
                 handleMenu12(player, select);
                 break;
+            case 13:
+                handleMenu13(player, select);
+                break;
             case 0:
                 handleMenu0(player, select);
+                break;
+            case 1:
+                if (select == 0) {
+                    Service.gI().sendThongBao(player, "Chức năng đổi quà Rùa con hiện chưa mở!");
+                }
                 break;
             case 4:
                 handleMenu4(player, select);
@@ -255,7 +263,15 @@ public class QuyLaoKame extends Npc {
     private void handleMenu12(Player player, int select) {
         switch (select) {
             case 0 -> {
+                if (player.LearnSkill.Time == -1) {
+                    return;
+                }
                 var time = player.LearnSkill.Time - System.currentTimeMillis();
+                if (time <= 0) {
+                    player.LearnSkill.Time = -1;
+                    learnSkill(player);
+                    return;
+                }
                 var ngoc = 5;
                 if (time / 600_000 >= 2) {
                     ngoc += time / 600_000;
@@ -265,6 +281,7 @@ public class QuyLaoKame extends Npc {
                     return;
                 }
                 player.inventory.subGem(ngoc);
+                Service.gI().sendMoney(player);
                 player.LearnSkill.Time = -1;
                 learnSkill(player);
             }
@@ -273,10 +290,29 @@ public class QuyLaoKame extends Npc {
         }
     }
 
+    private void handleMenu13(Player player, int select) {
+        if (select == 0 && player.LearnSkill.Time != -1) {
+            long refund = Math.max(0L, player.LearnSkill.Potential / 2L);
+            player.LearnSkill.Time = -1;
+            player.LearnSkill.ItemTemplateSkillId = -1;
+            player.LearnSkill.Potential = 0;
+            if (refund > 0) {
+                player.nPoint.tiemNang += refund;
+                Service.gI().point(player);
+            }
+            Service.gI().sendThongBao(player, "Đã huỷ học kỹ năng và nhận lại " + Util.numberToMoney(refund) + " tiềm năng!");
+        }
+    }
+
     private void handleMenu0(Player player, int select) {
         switch (select) {
             case 0: // Nhiệm vụ
-                NpcService.gI().createTutorial(player, tempId, avartar, player.playerTask.taskMain.subTasks.get(player.playerTask.taskMain.index).name);
+                if (player.playerTask != null && player.playerTask.taskMain != null
+                        && player.playerTask.taskMain.subTasks != null
+                        && player.playerTask.taskMain.index >= 0
+                        && player.playerTask.taskMain.index < player.playerTask.taskMain.subTasks.size()) {
+                    NpcService.gI().createTutorial(player, tempId, avartar, player.playerTask.taskMain.subTasks.get(player.playerTask.taskMain.index).name);
+                }
                 break;
             case 1: // Học Kỹ năng
                 if (player.LearnSkill.Time != -1) {
@@ -302,8 +338,13 @@ public class QuyLaoKame extends Npc {
 
     private void handleSkillLearning(Player player) {
         if (player.LearnSkill.Time != -1) {
-            var ngoc = 5;
             var time = player.LearnSkill.Time - System.currentTimeMillis();
+            if (time <= 0) {
+                player.LearnSkill.Time = -1;
+                learnSkill(player);
+                return;
+            }
+            var ngoc = 5;
             if (time / 600_000 >= 2) {
                 ngoc += time / 600_000;
             }
@@ -350,10 +391,14 @@ public class QuyLaoKame extends Npc {
         if (select == 0) {
             Service.gI().showTopClanBDKB(player);
         } else if (select == 1) {
-            Service.gI().showMyTopClanBDKB(player);
+            if (player.clan != null && player.clan.getLeader() != null) {
+                Service.gI().showMyTopClanBDKB(player);
+            } else {
+                Service.gI().sendThongBao(player, "Hãy vào bang hội trước");
+            }
         } else if (select == 2) {
             if (player.isAdmin() || player.nPoint.power >= BanDoKhoBau.POWER_CAN_GO_TO_DBKB) {
-                if (player.clan.BanDoKhoBau != null) {
+                if (player.clan != null && player.clan.BanDoKhoBau != null) {
                     ChangeMapService.gI().goToDBKB(player);
                 } else {
                     this.npcChat(player, "Bang hội của con hiện không có hang kho báu đang hoạt động.");
@@ -368,7 +413,11 @@ public class QuyLaoKame extends Npc {
         if (select == 0) {
             Service.gI().showTopClanBDKB(player);
         } else if (select == 1) {
-            Service.gI().showTopClanBDKB(player);
+            if (player.clan != null && player.clan.getLeader() != null) {
+                Service.gI().showMyTopClanBDKB(player);
+            } else {
+                Service.gI().sendThongBao(player, "Hãy vào bang hội trước");
+            }
         } else if (select == 2) {
             if (player.clan == null) {
                 Service.gI().sendThongBao(player, "Hãy vào bang hội trước");
@@ -384,7 +433,16 @@ public class QuyLaoKame extends Npc {
 
     private void handleMenuAcceptGoToBDKB(Player player, int select) {
         if (select == 0) {
-            TreasureUnderSeaService.gI().openBanDoKhoBau(player, Byte.parseByte(String.valueOf(PLAYERID_OBJECT.get(player.id))));
+            Object obj = PLAYERID_OBJECT.get(player.id);
+            if (obj == null) {
+                Service.gI().sendThongBao(player, "Không tìm thấy cấp độ đã chọn, vui lòng chọn lại!");
+                return;
+            }
+            try {
+                TreasureUnderSeaService.gI().openBanDoKhoBau(player, Byte.parseByte(String.valueOf(obj)));
+            } catch (NumberFormatException e) {
+                Service.gI().sendThongBao(player, "Cấp độ không hợp lệ, vui lòng chọn lại!");
+            }
         }
     }
 
@@ -524,6 +582,34 @@ public class QuyLaoKame extends Npc {
             }
 
             if (currentProgress >= questData.requiredQuantity) {
+                int requiredSlots = 0;
+                List<Item> rewardItems = new ArrayList<>();
+                for (RewardItem rewardData : questData.rewards) {
+                    Item rewardItem = ItemService.gI().createNewItem((short) rewardData.itemId);
+                    rewardItem.quantity = rewardData.quantity;
+                    List<Item.ItemOption> options = getPetBackpackOptions(rewardData.itemId);
+                    if (options != null) {
+                        rewardItem.itemOptions.addAll(options);
+                    }
+                    rewardItems.add(rewardItem);
+                    Item existing = InventoryService.gI().findItemBag(player, rewardData.itemId);
+                    if (existing == null || rewardItem.template == null || !rewardItem.template.isUpToUp) {
+                        requiredSlots++;
+                    }
+                }
+                if (InventoryService.gI().getCountEmptyBag(player) < requiredSlots) {
+                    Service.gI().sendThongBao(player, "Hành trang cần ít nhất " + requiredSlots + " ô trống để nhận thưởng!");
+                    return;
+                }
+
+                for (Item rewardItem : rewardItems) {
+                    if (!InventoryService.gI().addItemBag(player, rewardItem)) {
+                        InventoryService.gI().sendItemBags(player);
+                        Service.gI().sendThongBao(player, "Không thể nhận đủ phần thưởng, vui lòng kiểm tra lại hành trang!");
+                        return;
+                    }
+                }
+
                 if (questData.questType == ConstNpc.KOL_QUEST_TYPE_ITEM_COLLECTION) {
                     Item requiredItem = InventoryService.gI().findItemBag(player, questData.itemId);
                     if (requiredItem != null) {
@@ -531,17 +617,6 @@ public class QuyLaoKame extends Npc {
                     }
                 }
 
-                for (RewardItem rewardData : questData.rewards) {
-                    Item rewardItem = ItemService.gI().createNewItem((short) rewardData.itemId);
-                    rewardItem.quantity = rewardData.quantity;
-
-                    List<Item.ItemOption> options = getPetBackpackOptions(rewardData.itemId);
-                    if (options != null) {
-                        rewardItem.itemOptions.addAll(options);
-                    }
-
-                    InventoryService.gI().addItemBag(player, rewardItem);
-                }
                 InventoryService.gI().sendItemBags(player);
 
                 Service.gI().sendThongBao(player, "Bạn đã nhận phần thưởng nhiệm vụ " + (isVIP ? "KOL VIP" : "KOL") + " cấp " + currentStage + "!");

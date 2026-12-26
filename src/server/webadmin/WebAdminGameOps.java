@@ -65,6 +65,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Các phân hệ quản trị chuyên sâu dành riêng cho Ngọc Rồng Online:
@@ -607,6 +608,9 @@ public final class WebAdminGameOps {
                 if (targetPlayer == null || targetPlayer.beforeDispose || targetPlayer.getSession() == null || !targetPlayer.isPl() || targetPlayer.zone == null) {
                     return err(404, "Không tìm thấy nhân vật '" + playerTarget + "' đang online trong game.", outStatus);
                 }
+                if (targetPlayer.isDie() || targetPlayer.pvp != null || targetPlayer.isPKDHVT || targetPlayer.isMabuHold) {
+                    return err(422, "Không thể kéo nhân vật '" + targetPlayer.name + "' lúc này (đang tử vong, PVP, Đại Hội Võ Thuật hoặc bị giữ bởi Mabu).", outStatus);
+                }
                 ChangeMapService.gI().changeMap(targetPlayer, targetZone, baseX, baseY);
                 if (targetPlayer.zone != targetZone) {
                     return err(422, "Không thể kéo nhân vật '" + targetPlayer.name + "' tới " + mapName + " (Khu " + zoneId + ") do chưa đủ điều kiện vào bản đồ hoặc đang giữ Ngọc Rồng Namếc.", outStatus);
@@ -656,7 +660,10 @@ public final class WebAdminGameOps {
         String q = WebAdminCodec.getStr(in, "q", "").trim().toLowerCase();
         String typeFilter = WebAdminCodec.getStr(in, "bot_type", "").trim();
 
-        List<Bot> snapshot = new ArrayList<>(BotManager.gI().bot);
+        List<Bot> snapshot;
+        synchronized (BotManager.gI().bot) {
+            snapshot = new ArrayList<>(BotManager.gI().bot);
+        }
         int total = 0, trainCnt = 0, shopCnt = 0, bossCnt = 0, pkCnt = 0;
         JsonArray rows = new JsonArray();
 
@@ -729,7 +736,10 @@ public final class WebAdminGameOps {
                 int count = Math.max(1, Math.min(100, WebAdminCodec.getInt(in, "count", 5)));
                 String prefix = WebAdminCodec.getStr(in, "name_prefix", "").trim();
                 long minPow = Math.max(1000L, WebAdminCodec.getLong(in, "min_power", 5_000_000L));
-                long maxPow = Math.max(minPow + 1000L, WebAdminCodec.getLong(in, "max_power", 80_000_000L));
+                minPow = Math.min(minPow, Long.MAX_VALUE / 4L);
+                long minMaxPow = minPow > Long.MAX_VALUE - 1000L ? Long.MAX_VALUE : minPow + 1000L;
+                long maxPow = Math.max(minMaxPow, WebAdminCodec.getLong(in, "max_power", 80_000_000L));
+                maxPow = Math.min(maxPow, Long.MAX_VALUE / 2L);
                 int targetMapId = WebAdminCodec.getInt(in, "map_id", -1);
 
                 BotGiaoDich tradeTemplate = null;
@@ -779,12 +789,13 @@ public final class WebAdminGameOps {
                         shopCopy.bot = b;
                     }
 
-                    long span = Math.max(1L, maxPow - minPow);
-                    long pow = minPow + (Math.abs(rnd.nextLong()) % span);
+                    long pow = (maxPow > minPow)
+                            ? ThreadLocalRandom.current().nextLong(minPow, maxPow)
+                            : minPow;
                     b.gender = (byte) gender;
                     b.nPoint.limitPower = 8;
                     b.nPoint.power = pow;
-                    b.nPoint.tiemNang = pow * 2;
+                    b.nPoint.tiemNang = pow > (Long.MAX_VALUE / 2L) ? Long.MAX_VALUE : (pow * 2L);
                     b.nPoint.dameg = 450_000 + rnd.nextInt(350_000);
                     b.nPoint.dame = b.nPoint.dameg;
                     b.nPoint.mpg = 600_000;
@@ -816,7 +827,9 @@ public final class WebAdminGameOps {
                     for (int s = 0; s < 60; s++) {
                         b.inventory.itemsBag.add(ItemService.gI().createItemNull());
                     }
-                    BotManager.gI().bot.add(b);
+                    synchronized (BotManager.gI().bot) {
+                        BotManager.gI().bot.add(b);
+                    }
                     created++;
                 }
 
@@ -831,7 +844,11 @@ public final class WebAdminGameOps {
                 map.Map m = MapService.gI().getMapById(mapId);
                 if (m == null || m.zones.isEmpty()) return err(422, "Map ID #" + mapId + " không hợp lệ.", outStatus);
                 Zone z = m.zones.get(Math.max(0, Math.min(m.zones.size() - 1, zoneId)));
-                for (Bot b : new ArrayList<>(BotManager.gI().bot)) {
+                List<Bot> snapTeleport;
+                synchronized (BotManager.gI().bot) {
+                    snapTeleport = new ArrayList<>(BotManager.gI().bot);
+                }
+                for (Bot b : snapTeleport) {
                     if (b != null && b.id == botId) {
                         ChangeMapService.gI().goToMap(b, z);
                         z.load_Me_To_Another(b);
@@ -842,32 +859,44 @@ public final class WebAdminGameOps {
             }
             case "remove": {
                 long botId = WebAdminCodec.getLong(in, "id", -1L);
-                for (Bot b : new ArrayList<>(BotManager.gI().bot)) {
-                    if (b != null && b.id == botId) {
-                        BotManager.gI().bot.remove(b);
-                        try {
-                            if (b.zone != null) ChangeMapService.gI().exitMap(b);
-                        } catch (Exception ignored) {
+                Bot target = null;
+                synchronized (BotManager.gI().bot) {
+                    for (Bot b : BotManager.gI().bot) {
+                        if (b != null && b.id == botId) {
+                            target = b;
+                            BotManager.gI().bot.remove(b);
+                            break;
                         }
-                        WebAdminCodec.appendLog(actor, "bots", "Xóa Bot: " + b.name);
-                        return ok("Đã gỡ Bot '" + b.name + "' khỏi bản đồ.", null, outStatus);
                     }
+                }
+                if (target != null) {
+                    try {
+                        if (target.zone != null) ChangeMapService.gI().exitMap(target);
+                    } catch (Exception ignored) {
+                    }
+                    WebAdminCodec.appendLog(actor, "bots", "Xóa Bot: " + target.name);
+                    return ok("Đã gỡ Bot '" + target.name + "' khỏi bản đồ.", null, outStatus);
                 }
                 return err(404, "Không tìm thấy Bot #" + botId + ".", outStatus);
             }
             case "clear_all": {
                 String filterType = WebAdminCodec.getStr(in, "bot_type", "").trim();
-                int removed = 0;
-                for (Bot b : new ArrayList<>(BotManager.gI().bot)) {
-                    if (b == null) continue;
-                    if (!filterType.isEmpty() && !filterType.equals(String.valueOf(b.getBotType()))) continue;
-                    BotManager.gI().bot.remove(b);
+                List<Bot> toRemove = new ArrayList<>();
+                synchronized (BotManager.gI().bot) {
+                    for (Bot b : new ArrayList<>(BotManager.gI().bot)) {
+                        if (b == null) continue;
+                        if (!filterType.isEmpty() && !filterType.equals(String.valueOf(b.getBotType()))) continue;
+                        BotManager.gI().bot.remove(b);
+                        toRemove.add(b);
+                    }
+                }
+                for (Bot b : toRemove) {
                     try {
                         if (b.zone != null) ChangeMapService.gI().exitMap(b);
                     } catch (Exception ignored) {
                     }
-                    removed++;
                 }
+                int removed = toRemove.size();
                 WebAdminCodec.appendLog(actor, "bots", "Giải tán " + removed + " Bot khỏi máy chủ");
                 return ok("Đã giải tán " + removed + " Bot khỏi máy chủ!", null, outStatus);
             }
@@ -1140,9 +1169,18 @@ public final class WebAdminGameOps {
                         if (cm.id == memberId) cm.role = (byte) newRole;
                     }
                 }
-                String leaderStr = leaderObj != null
-                        ? "[" + WebAdminCodec.getInt(leaderObj, "id", 0) + "," + WebAdminCodec.getStr(leaderObj, "name", "") + "," + WebAdminCodec.getInt(leaderObj, "head", 0) + "," + WebAdminCodec.getInt(leaderObj, "body", 0) + "," + WebAdminCodec.getInt(leaderObj, "leg", 0) + "]"
-                        : "[0,0,0,0,0]";
+                String leaderStr;
+                if (leaderObj != null) {
+                    JsonArray leaderArr = new JsonArray();
+                    leaderArr.add(WebAdminCodec.getInt(leaderObj, "id", 0));
+                    leaderArr.add(WebAdminCodec.getStr(leaderObj, "name", ""));
+                    leaderArr.add(WebAdminCodec.getInt(leaderObj, "head", 0));
+                    leaderArr.add(WebAdminCodec.getInt(leaderObj, "body", 0));
+                    leaderArr.add(WebAdminCodec.getInt(leaderObj, "leg", 0));
+                    leaderStr = leaderArr.toString();
+                } else {
+                    leaderStr = "[0,0,0,0,0]";
+                }
                 try (PreparedStatement up = con.prepareStatement("UPDATE clan SET members = ?, thongTinLeader = ? WHERE id = ? LIMIT 1")) {
                     up.setString(1, encodeClanMembersRaw(members));
                     up.setString(2, leaderStr);
@@ -1489,6 +1527,9 @@ public final class WebAdminGameOps {
 
     private static JsonObject handleTradeLogsCleanup(JsonObject in, String actor, int[] outStatus) throws SQLException {
         int days = Math.max(0, WebAdminCodec.getInt(in, "days", 7));
+        if (days == 0 && !WebAdminCodec.getBool(in, "confirm_wipe_all", false)) {
+            return err(422, "Để xóa toàn bộ lịch sử giao dịch (days=0), vui lòng truyền xác nhận confirm_wipe_all=true.", outStatus);
+        }
         try (Connection con = DBConnecter.getConnectionServer()) {
             int deleted;
             if (days == 0) {
@@ -1541,6 +1582,16 @@ public final class WebAdminGameOps {
         }
     }
 
+    private static String maskSecret(String raw) {
+        if (raw == null || raw.isEmpty()) {
+            return "";
+        }
+        if (raw.length() <= 4) {
+            return "****";
+        }
+        return "*".repeat(raw.length() - 4) + raw.substring(raw.length() - 4);
+    }
+
     private static JsonObject handleOpsOverview(JsonObject in, int[] outStatus) throws SQLException {
         try (Connection con = DBConnecter.getConnectionServer()) {
             JsonObject rates = new JsonObject();
@@ -1568,6 +1619,18 @@ public final class WebAdminGameOps {
                 }
                 try (ResultSet rs = st.executeQuery("SELECT id, user_nap, telco, serial, code, amount, status, request_id, created_at FROM napthe ORDER BY id DESC LIMIT 80")) {
                     cards = rsToSimpleArray(rs);
+                    for (int i = 0; i < cards.size(); i++) {
+                        JsonElement el = cards.get(i);
+                        if (el != null && el.isJsonObject()) {
+                            JsonObject cardObj = el.getAsJsonObject();
+                            if (cardObj.has("serial") && !cardObj.get("serial").isJsonNull()) {
+                                cardObj.addProperty("serial", maskSecret(cardObj.get("serial").getAsString()));
+                            }
+                            if (cardObj.has("code") && !cardObj.get("code").isJsonNull()) {
+                                cardObj.addProperty("code", maskSecret(cardObj.get("code").getAsString()));
+                            }
+                        }
+                    }
                 }
             } catch (SQLException ignored) {
             }
@@ -1725,36 +1788,69 @@ public final class WebAdminGameOps {
         try (Connection con = DBConnecter.getConnectionServer()) {
             if ("approve_card".equals(cmd)) {
                 String username;
-                int amount;
-                int status;
-                try (PreparedStatement ps = con.prepareStatement("SELECT user_nap, amount, status FROM napthe WHERE id = ? LIMIT 1")) {
-                    ps.setInt(1, id);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        if (!rs.next()) return err(404, "Không tìm thấy đơn thẻ #" + id + ".", outStatus);
-                        username = rs.getString("user_nap");
-                        amount = rs.getInt("amount");
-                        status = rs.getInt("status");
-                    }
-                }
-                if (status == 1) return err(422, "Đơn thẻ này đã được duyệt trước đó.", outStatus);
-                long credit = amount + (amount * (long) bonusPct / 100L);
-
+                long amount;
+                long credit;
                 int accId = -1;
-                try (PreparedStatement upAcc = con.prepareStatement("UPDATE account SET vnd = vnd + ?, tongnap = tongnap + ? WHERE username = ? LIMIT 1");
-                     PreparedStatement selAcc = con.prepareStatement("SELECT id FROM account WHERE username = ? LIMIT 1");
-                     PreparedStatement upCard = con.prepareStatement("UPDATE napthe SET status = 1 WHERE id = ?")) {
-                    selAcc.setString(1, username);
-                    try (ResultSet rs = selAcc.executeQuery()) {
-                        if (!rs.next()) return err(404, "Không tìm thấy tài khoản '" + username + "'.", outStatus);
-                        accId = rs.getInt(1);
+                boolean prevAutoCommit = con.getAutoCommit();
+                con.setAutoCommit(false);
+                try {
+                    int status;
+                    try (PreparedStatement ps = con.prepareStatement("SELECT user_nap, amount, status FROM napthe WHERE id = ? LIMIT 1 FOR UPDATE")) {
+                        ps.setInt(1, id);
+                        try (ResultSet rs = ps.executeQuery()) {
+                            if (!rs.next()) {
+                                con.rollback();
+                                return err(404, "Không tìm thấy đơn thẻ #" + id + ".", outStatus);
+                            }
+                            username = rs.getString("user_nap");
+                            amount = Math.max(0L, rs.getLong("amount"));
+                            status = rs.getInt("status");
+                        }
                     }
-                    upAcc.setLong(1, credit);
-                    upAcc.setLong(2, amount);
-                    upAcc.setString(3, username);
-                    upAcc.executeUpdate();
+                    if (status != 0) {
+                        con.rollback();
+                        return err(422, "Chỉ có thể duyệt đơn thẻ #" + id + " ở trạng thái chờ duyệt (status=0).", outStatus);
+                    }
+                    credit = amount + (amount * (long) bonusPct / 100L);
 
-                    upCard.setInt(1, id);
-                    upCard.executeUpdate();
+                    try (PreparedStatement selAcc = con.prepareStatement("SELECT id FROM account WHERE username = ? LIMIT 1 FOR UPDATE")) {
+                        selAcc.setString(1, username);
+                        try (ResultSet rs = selAcc.executeQuery()) {
+                            if (!rs.next()) {
+                                con.rollback();
+                                return err(404, "Không tìm thấy tài khoản '" + username + "'.", outStatus);
+                            }
+                            accId = rs.getInt(1);
+                        }
+                    }
+                    try (PreparedStatement upCard = con.prepareStatement("UPDATE napthe SET status = 1 WHERE id = ? AND status = 0")) {
+                        upCard.setInt(1, id);
+                        if (upCard.executeUpdate() != 1) {
+                            con.rollback();
+                            return err(409, "Đơn thẻ #" + id + " đã được xử lý trước đó.", outStatus);
+                        }
+                    }
+                    try (PreparedStatement upAcc = con.prepareStatement(
+                            "UPDATE account SET vnd = LEAST(2147483647, GREATEST(0, CAST(vnd AS SIGNED) + ?)), "
+                                    + "tongnap = LEAST(2147483647, GREATEST(0, CAST(tongnap AS SIGNED) + ?)) "
+                                    + "WHERE id = ? LIMIT 1")) {
+                        upAcc.setLong(1, credit);
+                        upAcc.setLong(2, amount);
+                        upAcc.setInt(3, accId);
+                        upAcc.executeUpdate();
+                    }
+                    con.commit();
+                } catch (SQLException | RuntimeException ex) {
+                    try {
+                        con.rollback();
+                    } catch (SQLException ignored) {
+                    }
+                    throw ex;
+                } finally {
+                    try {
+                        con.setAutoCommit(prevAutoCommit);
+                    } catch (SQLException ignored) {
+                    }
                 }
                 if (ServerManager.isRunning && accId > 0) {
                     Player onl = Client.gI().getPlayerByUser(accId);
@@ -1767,9 +1863,11 @@ public final class WebAdminGameOps {
             }
 
             if ("reject_card".equals(cmd)) {
-                try (PreparedStatement ps = con.prepareStatement("UPDATE napthe SET status = 2 WHERE id = ?")) {
+                try (PreparedStatement ps = con.prepareStatement("UPDATE napthe SET status = 2 WHERE id = ? AND status = 0")) {
                     ps.setInt(1, id);
-                    ps.executeUpdate();
+                    if (ps.executeUpdate() != 1) {
+                        return err(422, "Chỉ có thể từ chối đơn thẻ #" + id + " ở trạng thái chờ duyệt (status=0).", outStatus);
+                    }
                 }
                 WebAdminCodec.appendLog(actor, "operations", "Từ chối đơn thẻ #" + id);
                 return ok("Đã đánh dấu từ chối đơn thẻ #" + id + ".", null, outStatus);
@@ -1778,35 +1876,68 @@ public final class WebAdminGameOps {
             if ("approve_bank".equals(cmd)) {
                 String username;
                 long amount;
-                int isCredited;
-                try (PreparedStatement ps = con.prepareStatement("SELECT username, amount, is_credited FROM bank_transfers WHERE id = ? LIMIT 1")) {
-                    ps.setInt(1, id);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        if (!rs.next()) return err(404, "Không tìm thấy giao dịch Bank #" + id + ".", outStatus);
-                        username = rs.getString("username");
-                        amount = Math.round(rs.getDouble("amount"));
-                        isCredited = rs.getInt("is_credited");
-                    }
-                }
-                if (isCredited == 1) return err(422, "Giao dịch ngân hàng này đã cộng tiền rồi.", outStatus);
-                long credit = amount + (amount * bonusPct / 100L);
-
+                long credit;
                 int accId = -1;
-                try (PreparedStatement selAcc = con.prepareStatement("SELECT id FROM account WHERE username = ? LIMIT 1");
-                     PreparedStatement upAcc = con.prepareStatement("UPDATE account SET vnd = vnd + ?, tongnap = tongnap + ? WHERE username = ? LIMIT 1");
-                     PreparedStatement upBank = con.prepareStatement("UPDATE bank_transfers SET is_credited = 1, status = 'COMPLETED' WHERE id = ?")) {
-                    selAcc.setString(1, username);
-                    try (ResultSet rs = selAcc.executeQuery()) {
-                        if (!rs.next()) return err(404, "Không tìm thấy tài khoản '" + username + "'.", outStatus);
-                        accId = rs.getInt(1);
+                boolean prevAutoCommit = con.getAutoCommit();
+                con.setAutoCommit(false);
+                try {
+                    int isCredited;
+                    try (PreparedStatement ps = con.prepareStatement("SELECT username, amount, is_credited FROM bank_transfers WHERE id = ? LIMIT 1 FOR UPDATE")) {
+                        ps.setInt(1, id);
+                        try (ResultSet rs = ps.executeQuery()) {
+                            if (!rs.next()) {
+                                con.rollback();
+                                return err(404, "Không tìm thấy giao dịch Bank #" + id + ".", outStatus);
+                            }
+                            username = rs.getString("username");
+                            amount = Math.max(0L, Math.round(rs.getDouble("amount")));
+                            isCredited = rs.getInt("is_credited");
+                        }
                     }
-                    upAcc.setLong(1, credit);
-                    upAcc.setLong(2, amount);
-                    upAcc.setString(3, username);
-                    upAcc.executeUpdate();
+                    if (isCredited != 0) {
+                        con.rollback();
+                        return err(422, "Chỉ có thể duyệt giao dịch ngân hàng #" + id + " ở trạng thái chờ duyệt (is_credited=0).", outStatus);
+                    }
+                    credit = amount + (amount * bonusPct / 100L);
 
-                    upBank.setInt(1, id);
-                    upBank.executeUpdate();
+                    try (PreparedStatement selAcc = con.prepareStatement("SELECT id FROM account WHERE username = ? LIMIT 1 FOR UPDATE")) {
+                        selAcc.setString(1, username);
+                        try (ResultSet rs = selAcc.executeQuery()) {
+                            if (!rs.next()) {
+                                con.rollback();
+                                return err(404, "Không tìm thấy tài khoản '" + username + "'.", outStatus);
+                            }
+                            accId = rs.getInt(1);
+                        }
+                    }
+                    try (PreparedStatement upBank = con.prepareStatement("UPDATE bank_transfers SET is_credited = 1, status = 'COMPLETED' WHERE id = ? AND is_credited = 0")) {
+                        upBank.setInt(1, id);
+                        if (upBank.executeUpdate() != 1) {
+                            con.rollback();
+                            return err(409, "Giao dịch Bank #" + id + " đã được xử lý trước đó.", outStatus);
+                        }
+                    }
+                    try (PreparedStatement upAcc = con.prepareStatement(
+                            "UPDATE account SET vnd = LEAST(2147483647, GREATEST(0, CAST(vnd AS SIGNED) + ?)), "
+                                    + "tongnap = LEAST(2147483647, GREATEST(0, CAST(tongnap AS SIGNED) + ?)) "
+                                    + "WHERE id = ? LIMIT 1")) {
+                        upAcc.setLong(1, credit);
+                        upAcc.setLong(2, amount);
+                        upAcc.setInt(3, accId);
+                        upAcc.executeUpdate();
+                    }
+                    con.commit();
+                } catch (SQLException | RuntimeException ex) {
+                    try {
+                        con.rollback();
+                    } catch (SQLException ignored) {
+                    }
+                    throw ex;
+                } finally {
+                    try {
+                        con.setAutoCommit(prevAutoCommit);
+                    } catch (SQLException ignored) {
+                    }
                 }
                 if (ServerManager.isRunning && accId > 0) {
                     Player onl = Client.gI().getPlayerByUser(accId);
@@ -1819,9 +1950,11 @@ public final class WebAdminGameOps {
             }
 
             if ("reject_bank".equals(cmd)) {
-                try (PreparedStatement ps = con.prepareStatement("UPDATE bank_transfers SET status = 'REJECTED', is_credited = 2 WHERE id = ?")) {
+                try (PreparedStatement ps = con.prepareStatement("UPDATE bank_transfers SET status = 'REJECTED', is_credited = 2 WHERE id = ? AND is_credited = 0")) {
                     ps.setInt(1, id);
-                    ps.executeUpdate();
+                    if (ps.executeUpdate() != 1) {
+                        return err(422, "Chỉ có thể từ chối giao dịch Bank #" + id + " ở trạng thái chờ duyệt (is_credited=0).", outStatus);
+                    }
                 }
                 WebAdminCodec.appendLog(actor, "operations", "Từ chối giao dịch Bank #" + id);
                 return ok("Đã từ chối giao dịch Bank #" + id + ".", null, outStatus);

@@ -29,7 +29,7 @@ public class Dende extends Npc {
         if (canOpenNpc(player)) {
             if (!TaskService.gI().checkDoneTaskTalkNpc(player, this)) {
                 if (player.idNRNM != -1) {
-                    if (player.zone.map.mapId == 7) {
+                    if (player.zone != null && player.zone.map.mapId == 7) {
                         this.createOtherMenu(player, 1, "Ồ, ngọc rồng namếc, bạn thật là may mắn\nnếu tìm đủ 7 viên sẽ được Rồng Thiêng Namếc ban cho điều ước", "Hướng\ndẫn\nGọi Rồng", "Gọi rồng", "Từ chối");
                     }
                 } else {
@@ -71,7 +71,7 @@ public class Dende extends Npc {
                     case 0 ->
                         NpcService.gI().createTutorial(player, tempId, this.avartar, ConstNpc.HUONG_DAN_NRNM);
                     case 1 -> {
-                        if (player.zone.map.mapId == 7 && player.idNRNM != -1) {
+                        if (player.zone != null && player.zone.map.mapId == 7 && player.idNRNM != -1) {
                             if (player.idNRNM != 353) {
                                 NpcService.gI().createTutorial(player, tempId, this.avartar, "Anh phải có viên Ngọc Rồng Namek 1 sao");
                                 return;

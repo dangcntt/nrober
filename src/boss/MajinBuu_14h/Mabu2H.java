@@ -131,11 +131,15 @@ public class Mabu2H extends Boss {
                 return 0;
             }
 
-            if (plAtt.isPl() && Util.isTrue(1, 5)) {
+            if (plAtt != null && plAtt.isPl() && plAtt.fightMabu != null && Util.isTrue(1, 5)) {
                 plAtt.fightMabu.changePercentPoint((byte) 1);
             }
             if (this.currentLevel == this.data.length - 1) {
-                if (plAtt.playerSkill.skillSelect.template.id != Skill.QUA_CAU_KENH_KHI) {
+                boolean isQCKK = plAtt != null && plAtt.playerSkill != null
+                        && plAtt.playerSkill.skillSelect != null
+                        && plAtt.playerSkill.skillSelect.template != null
+                        && plAtt.playerSkill.skillSelect.template.id == Skill.QUA_CAU_KENH_KHI;
+                if (!isQCKK) {
                     damage = damage >= this.nPoint.hp ? 0 : damage;
                 }
             }
@@ -148,14 +152,16 @@ public class Mabu2H extends Boss {
 
             if (isDie()) {
                 this.setDie(plAtt);
-                Boss boss = FinalBossManager.gI().getBossById(BossID.SUPERBU, 128, this.zone.zoneId);
-                if (boss != null) {
-                    boss.changeStatus(BossStatus.DIE);
+                if (this.zone != null) {
+                    Boss boss = FinalBossManager.gI().getBossById(BossID.SUPERBU, 128, this.zone.zoneId);
+                    if (boss != null) {
+                        boss.changeStatus(BossStatus.DIE);
+                    }
                 }
                 die(plAtt);
             }
 
-            return (int) damage;
+            return (int) Math.max(0L, Math.min(damage, Integer.MAX_VALUE));
         } else {
             return 0;
         }
@@ -170,7 +176,7 @@ public class Mabu2H extends Boss {
                 pls.add(pl);
             }
             for (Player pl : pls) {
-                if (pl.zone != null && pl.zone.map.mapId == 128) {
+                if (pl != null && pl.zone != null && pl.zone.map != null && pl.zone.map.mapId == 128 && this.zone != null) {
                     ChangeMapService.gI().changeMap(pl, 127, this.zone.zoneId, -1, 312);
                 }
             }

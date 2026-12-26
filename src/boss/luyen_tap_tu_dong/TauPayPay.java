@@ -13,6 +13,7 @@ import utils.Util;
 import java.io.IOException;
 
 import boss.BossID;
+import boss.Boss_Manager.OtherBossManager;
 import consts.BossStatus;
 import static consts.BossType.PHOBAN;
 import map.service.ChangeMapService;
@@ -27,7 +28,7 @@ public class TauPayPay extends TrainingBoss {
 
     @Override
     public void joinMap() {
-        if (playerAtt.zone != null) {
+        if (playerAtt != null && playerAtt.zone != null) {
             this.zone = playerAtt.zone;
             ChangeMapService.gI().changeMapBySpaceShip(this, this.zone, 775);
             this.changeStatus(BossStatus.CHAT_S);
@@ -55,6 +56,9 @@ public class TauPayPay extends TrainingBoss {
             if (this.doneChatS) {
                 return true;
             }
+            if (playerAtt == null) {
+                return false;
+            }
             String textChat = this.data[this.currentLevel].getTextS()[playerAtt.isThachDau ? 1 : 0];
             int prefix = Integer.parseInt(textChat.substring(1, textChat.lastIndexOf("|")));
             textChat = textChat.substring(textChat.lastIndexOf("|") + 1);
@@ -72,16 +76,24 @@ public class TauPayPay extends TrainingBoss {
     @Override
     public void leaveMap() {
         ChangeMapService.gI().spaceShipArrive(this, (byte) 2, ChangeMapService.DEFAULT_SPACE_SHIP);
-        Message msg;
-        try {
-            msg = new Message(-6);
-            msg.writer().writeInt((int) this.id);
-            playerAtt.sendMessage(msg);
-            msg.cleanup();
-            this.zone = null;
-        } catch (IOException e) {
-            Logger.logException(MapService.class, e);
+        if (playerAtt != null) {
+            Message msg;
+            try {
+                msg = new Message(-6);
+                msg.writer().writeInt((int) this.id);
+                playerAtt.sendMessage(msg);
+                msg.cleanup();
+            } catch (IOException e) {
+                Logger.logException(MapService.class, e);
+            }
         }
+        ChangeMapService.gI().exitMap(this);
+        this.zone = null;
+        this.lastZone = null;
+        this.lastTimeRest = System.currentTimeMillis();
+        this.changeStatus(BossStatus.REST);
+        OtherBossManager.gI().removeBoss(this);
+        this.dispose();
     }
 
     @Override
@@ -97,7 +109,7 @@ public class TauPayPay extends TrainingBoss {
                 return 0;
             }
 
-            if (TaskService.gI().getIdTask(plAtt) != ConstTask.TASK_10_1) {
+            if (plAtt == null || TaskService.gI().getIdTask(plAtt) != ConstTask.TASK_10_1) {
                 return 100;
             }
             damage = this.nPoint.subDameInjureWithDeff(damage);
@@ -115,7 +127,7 @@ public class TauPayPay extends TrainingBoss {
                 die(plAtt);
             }
 
-            return (int) damage;
+            return (int) Math.max(0L, Math.min(damage, Integer.MAX_VALUE));
         } else {
             return 0;
         }

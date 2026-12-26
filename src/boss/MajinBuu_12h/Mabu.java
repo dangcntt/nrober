@@ -101,9 +101,16 @@ public class Mabu extends Boss {
         if (zoneFinal != null) {
             this.zone = zoneFinal;
         }
+        if (this.zone == null) {
+            this.changeStatus(BossStatus.RESPAWN);
+            return;
+        }
         ChangeMapService.gI().changeMap(this, this.zone, Util.nextInt(300, 400), 336);
         this.changeStatus(BossStatus.CHAT_S);
-        MajinBuuService.gI().getNpcBabiday(this.zone).npcChat(this.zone, "Mabư ! Hãy theo lệnh ta, giết hết bọn chúng đi");
+        npc.Npc npcBabiday = MajinBuuService.gI().getNpcBabiday(this.zone);
+        if (npcBabiday != null) {
+            npcBabiday.npcChat(this.zone, "Mabư ! Hãy theo lệnh ta, giết hết bọn chúng đi");
+        }
     }
 
     private void petrifyPlayersInTheMap() {
@@ -186,7 +193,7 @@ public class Mabu extends Boss {
                 return 0;
             }
 
-            if (plAtt != null && plAtt.isPl() && Util.isTrue(1, 5)) {
+            if (plAtt != null && plAtt.isPl() && plAtt.fightMabu != null && Util.isTrue(1, 5)) {
                 plAtt.fightMabu.changePercentPoint((byte) 1);
             }
             if (damage >= 50000000) {
@@ -200,7 +207,7 @@ public class Mabu extends Boss {
                 die(plAtt);
             }
 
-            return (int) damage;
+            return (int) Math.max(0L, Math.min(damage, Integer.MAX_VALUE));
         } else {
             return 0;
         }
@@ -212,8 +219,13 @@ public class Mabu extends Boss {
         this.lastZone = null;
         this.lastTimeRest = System.currentTimeMillis();
         this.changeStatus(BossStatus.REST);
-        for (Boss boss : this.bossAppearTogether[this.currentLevel]) {
-            boss.changeStatus(BossStatus.RESPAWN);
+        if (this.bossAppearTogether != null && this.currentLevel >= 0 && this.currentLevel < this.bossAppearTogether.length
+                && this.bossAppearTogether[this.currentLevel] != null) {
+            for (Boss boss : this.bossAppearTogether[this.currentLevel]) {
+                if (boss != null) {
+                    boss.changeStatus(BossStatus.RESPAWN);
+                }
+            }
         }
     }
 }

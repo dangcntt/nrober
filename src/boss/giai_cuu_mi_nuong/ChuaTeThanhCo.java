@@ -199,8 +199,8 @@ public class ChuaTeThanhCo extends Boss {
     }
 
     private void giveOrDrop(Player pl, Item item) {
-        if (InventoryService.gI().getCountEmptyBag(pl) > 0) {
-            InventoryService.gI().addItemBag(pl, item);
+        if (InventoryService.gI().getCountEmptyBag(pl) > 0
+                && InventoryService.gI().addItemBag(pl, item)) {
             InventoryService.gI().sendItemBags(pl);
             Service.gI().sendThongBao(pl, "Bạn nhận được " + item.template.name + "!");
         } else {

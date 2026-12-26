@@ -166,7 +166,7 @@ public class ToSuKaio extends Npc {
     private void showAutoTrainingRegistrationMenu(Player player) {
         String message = String.format("Đăng ký để mỗi khi Offline quá 30 phút, con sẽ được tự động luyện tập với tốc độ %s sức mạnh mỗi phút",
                 TrainingService.gI().getTnsmMoiPhut(player));
-        this.createOtherMenu(player, 2001, message, "Hướng\ndẫn\nthêm", "Đồng ý\n1 vàng\nmỗi lần", "Không\nđồng ý");
+        this.createOtherMenu(player, 2001, message, "Hướng\ndẫn\nthêm", "Đồng ý\n1 ngọc\nmỗi lần", "Không\nđồng ý");
     }
 
     private void handleAutoTrainingRegistration(Player player, int select) {

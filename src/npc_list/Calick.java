@@ -32,10 +32,13 @@ public class Calick extends Npc {
             count++;
             if (this.count >= COUNT_CHANGE) {
                 count = 0;
-                this.map.npcs.remove(this);
                 Map mapcl = MapService.gI().getMapForCalich();
+                if (mapcl == null) {
+                    return;
+                }
+                this.map.npcs.remove(this);
                 this.mapId = mapcl.mapId;
-                this.cx = Util.nextInt(100, mapcl.mapWidth - 100);
+                this.cx = Util.nextInt(100, Math.max(101, mapcl.mapWidth - 100));
                 this.cy = mapcl.yPhysicInTop(this.cx, 0);
                 this.map = mapcl;
                 this.map.npcs.add(this);
@@ -54,7 +57,7 @@ public class Calick extends Npc {
             Service.gI().sendThongBao(player, "Không thể thực hiện");
             return;
         }
-        if (this.mapId != player.zone.map.mapId) {
+        if (player.zone == null || this.mapId != player.zone.map.mapId) {
             Service.gI().sendThongBao(player, "Calích đã rời khỏi map!");
             Service.gI().hideWaitDialog(player);
             return;
@@ -72,6 +75,9 @@ public class Calick extends Npc {
 
     @Override
     public void confirmMenu(Player player, int select) {
+        if (!canOpenNpc(player) || player.zone == null || this.mapId != player.zone.map.mapId) {
+            return;
+        }
         if (this.mapId == 102) {
             if (player.idMark.isBaseMenu()) {
                 if (select == 0) {
