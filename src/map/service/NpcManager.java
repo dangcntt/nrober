@@ -8,16 +8,15 @@ import server.Manager;
 import services.TaskService;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 
 public class NpcManager {
 
     public static Npc getByIdAndMap(int id, int mapId) {
+        if (Manager.NPCS == null) {
+            return null;
+        }
         for (Npc npc : Manager.NPCS) {
-            if (npc.tempId == id && npc.mapId == mapId) {
+            if (npc != null && npc.tempId == id && npc.mapId == mapId) {
                 return npc;
             }
         }
@@ -25,8 +24,11 @@ public class NpcManager {
     }
 
     public static Npc getNpc(byte tempId) {
+        if (Manager.NPCS == null) {
+            return null;
+        }
         for (Npc npc : Manager.NPCS) {
-            if (npc.tempId == tempId) {
+            if (npc != null && npc.tempId == tempId) {
                 return npc;
             }
         }
@@ -35,8 +37,11 @@ public class NpcManager {
 
     public static List<Npc> getNpcsByMapPlayer(Player player) {
     List<Npc> list = new ArrayList<>();
-    if (player.zone != null) {
+    if (player != null && player.zone != null && player.zone.map != null && player.zone.map.npcs != null) {
         for (Npc npc : player.zone.map.npcs) {
+            if (npc == null) {
+                continue;
+            }
             // Điều kiện loại trừ NPC QUẢ TRỨNG
             if (npc.tempId == ConstNpc.QUA_TRUNG && player.mabuEgg == null && player.zone.map.mapId == (21 + player.gender)) {
                 continue;
@@ -50,7 +55,7 @@ public class NpcManager {
                 continue;
             } 
             // Điều kiện loại trừ NPC QUOC_VUONG nếu sức mạnh của người chơi nhỏ hơn 17 tỷ
-            else if (npc.tempId == ConstNpc.QUOC_VUONG && player.nPoint.power < 17000000000L) {
+            else if (npc.tempId == ConstNpc.QUOC_VUONG && (player.nPoint == null || player.nPoint.power < 17000000000L)) {
                 continue;
             }
             // Ẩn động NPC sự kiện khi cờ tương ứng đang tắt

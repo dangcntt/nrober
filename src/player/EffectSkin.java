@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import lombok.Setter;
 import services.EffectSkillService;
+import services.SkillService;
 import skill.Skill;
 
 /**
@@ -109,7 +110,8 @@ public class EffectSkin {
     }
 
     private void updateCTHaiTac() {
-        if (this.player.setClothes != null && this.player.setClothes.ctHaiTac != -1
+        if (this.player.setClothes != null && this.player.setClothes.ctHaiTac >= 618
+                && this.player.setClothes.ctHaiTac <= 626
                 && this.player.zone != null
                 && Util.canDoWithTime(lastTimeUpdateCTHT, 5000)) {
             int count = 0;
@@ -119,7 +121,9 @@ public class EffectSkin {
             players.add(player);
             try {
                 for (Player pl : player.zone.getNotBosses()) {
-                    if (!player.equals(pl) && pl.setClothes.ctHaiTac != -1 && Util.getDistance(player, pl) <= 300) {
+                    if (pl != null && !player.equals(pl) && pl.setClothes != null
+                            && pl.setClothes.ctHaiTac >= 618 && pl.setClothes.ctHaiTac <= 626
+                            && Util.getDistance(player, pl) <= 300) {
                         cts[pl.setClothes.ctHaiTac - 618] = pl.setClothes.ctHaiTac;
                         players.add(pl);
                     }
@@ -133,8 +137,11 @@ public class EffectSkin {
                 }
             }
             for (Player pl : players) {
+                if (pl == null || pl.inventory == null || pl.inventory.itemsBody == null || pl.inventory.itemsBody.size() <= 5) {
+                    continue;
+                }
                 Item ct = pl.inventory.itemsBody.get(5);
-                if (ct.isNotNullItem() && ct.template.id >= 618 && ct.template.id <= 626) {
+                if (ct != null && ct.isNotNullItem() && ct.template.id >= 618 && ct.template.id <= 626) {
                     for (Item.ItemOption io : ct.itemOptions) {
                         if (io.optionTemplate.id == 147
                                 || io.optionTemplate.id == 77
@@ -146,57 +153,69 @@ public class EffectSkin {
                 if (!pl.isPet && !pl.isNewPet && Util.canDoWithTime(lastTimeUpdateCTHT, 5000)) {
                     InventoryService.gI().sendItemBody(pl);
                 }
-                pl.effectSkin.lastTimeUpdateCTHT = System.currentTimeMillis();
+                if (pl.effectSkin != null) {
+                    pl.effectSkin.lastTimeUpdateCTHT = System.currentTimeMillis();
+                }
             }
         }
     }
 
     private void updateXenHutXungQuanh() {
         try {
-            if (this.player.nPoint != null && (player.nPoint.hp < player.nPoint.hpMax || player.nPoint.mp < player.nPoint.mpMax)) {
+            if (this.player.zone != null && this.player.nPoint != null
+                    && (player.nPoint.hp < player.nPoint.hpMax || player.nPoint.mp < player.nPoint.mpMax)) {
                 int param = this.player.nPoint.tlHutHpMpXQ;
                 if (param > 0) {
                     if (!this.player.isDie() && Util.canDoWithTime(lastTimeXenHutHpKi, 5000)) {
-                        int hpHut = 0;
-                        int mpHut = 0;
+                        long hpHut = 0;
+                        long mpHut = 0;
                         List<Player> players = new ArrayList<>();
                         List<Player> playersMap = this.player.zone.getNotBosses();
                         for (Player pl : playersMap) {
-                            if (!this.player.equals(pl) && !pl.isBoss && !pl.isDie()
+                            if (pl != null && pl.nPoint != null && pl.zone != null
+                                    && !this.player.equals(pl) && !pl.isBoss && !pl.isDie()
+                                    && SkillService.gI().canAttackPlayer(this.player, pl)
                                     && Util.getDistance(this.player, pl) <= 200) {
                                 players.add(pl);
                             }
 
                         }
                         for (Mob mob : this.player.zone.mobs) {
-                            if (mob.point.gethp() > 1) {
+                            if (mob != null && mob.point != null && mob.point.gethp() > 1) {
                                 if (Util.getDistance(this.player, mob) <= 200) {
-                                    int subHp = mob.point.getHpFull() * param / 100;
+                                    long subHpLong = (long) mob.point.getHpFull() * param / 100L;
+                                    int subHp = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, subHpLong));
                                     if (subHp >= mob.point.gethp()) {
-                                        subHp = mob.point.gethp() - 1;
+                                        subHp = Math.max(0, mob.point.gethp() - 1);
                                     }
-                                    hpHut += subHp;
-                                    mob.injured(null, subHp, false);
+                                    if (subHp > 0) {
+                                        hpHut += subHp;
+                                        mob.injured(null, subHp, false);
+                                    }
                                 }
                             }
                         }
                         for (Player pl : players) {
-                            int subHp = (int) ((long) pl.nPoint.hpMax * param / 100);
-                            int subMp = (int) ((long) pl.nPoint.mpMax * param / 100);
+                            long subHpLong = (long) pl.nPoint.hpMax * param / 100L;
+                            long subMpLong = (long) pl.nPoint.mpMax * param / 100L;
+                            int subHp = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, subHpLong));
+                            int subMp = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, subMpLong));
                             if (subHp >= pl.nPoint.hp) {
-                                subHp = pl.nPoint.hp - 1;
+                                subHp = Math.max(0, pl.nPoint.hp - 1);
                             }
                             if (subMp >= pl.nPoint.mp) {
-                                subMp = pl.nPoint.mp - 1;
+                                subMp = Math.max(0, pl.nPoint.mp - 1);
                             }
-                            hpHut += subHp;
+                            if (subHp > 0) {
+                                hpHut += subHp;
+                                pl.injured(null, subHp, true, false);
+                            }
                             mpHut += subMp;
                             PlayerService.gI().sendInfoHpMpMoney(pl);
                             Service.gI().Send_Info_NV(pl);
-                            pl.injured(null, subHp, true, false);
                         }
-                        this.player.nPoint.addHp(hpHut);
-                        this.player.nPoint.addMp(mpHut);
+                        this.player.nPoint.addHp((int) Math.min(Integer.MAX_VALUE, hpHut));
+                        this.player.nPoint.addMp((int) Math.min(Integer.MAX_VALUE, mpHut));
                         PlayerService.gI().sendInfoHpMpMoney(this.player);
                         Service.gI().Send_Info_NV(this.player);
                         this.lastTimeXenHutHpKi = System.currentTimeMillis();
@@ -210,23 +229,28 @@ public class EffectSkin {
 
     private void updateOdo() {
         try {
-            if (this.player.nPoint != null) {
+            if (this.player.zone != null && this.player.nPoint != null) {
                 int param = this.player.nPoint.tlHpGiamODo;
                 if (param > 0) {
                     if (Util.canDoWithTime(lastTimeOdo, 10000)) {
                         List<Player> playersMap = this.player.zone.getNotBosses();
                         for (int i = playersMap.size() - 1; i >= 0; i--) {
                             Player pl = playersMap.get(i);
-                            if (pl != null && pl.nPoint != null && !this.player.equals(pl) && !pl.isBoss && !pl.isDie()
+                            if (pl != null && pl.nPoint != null && pl.zone != null
+                                    && !this.player.equals(pl) && !pl.isBoss && !pl.isDie()
+                                    && SkillService.gI().canAttackPlayer(this.player, pl)
                                     && Util.getDistance(this.player, pl) <= 200) {
-                                int subHp = (int) ((long) pl.nPoint.hpMax * param / 100);
+                                long subHpLong = (long) pl.nPoint.hpMax * param / 100L;
+                                int subHp = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, subHpLong));
                                 if (subHp >= pl.nPoint.hp) {
-                                    subHp = pl.nPoint.hp - 1;
+                                    subHp = Math.max(0, pl.nPoint.hp - 1);
                                 }
                                 Service.gI().chat(pl, textOdo[Util.nextInt(0, textOdo.length - 1)]);
+                                if (subHp > 0) {
+                                    pl.injured(null, subHp, true, false);
+                                }
                                 PlayerService.gI().sendInfoHpMpMoney(pl);
                                 Service.gI().Send_Info_NV(pl);
-                                pl.injured(null, subHp, true, false);
                             }
 
                         }
@@ -322,7 +346,9 @@ public class EffectSkin {
                             } else {
                                 Service.gI().chat(pl, textBuffSD[Util.nextInt(0, textBuffSD.length - 1)]);
                             }
-                            EffectSkillService.gI().setDameBuff(player, 11000, player.nPoint.tlSexyDame);
+                            if (pl.effectSkill != null) {
+                                EffectSkillService.gI().setDameBuff(pl, 11000, player.nPoint.tlSexyDame);
+                            }
                         }
                     }
                     this.lastTimeThoBulma = System.currentTimeMillis();
@@ -405,16 +431,23 @@ public class EffectSkin {
 
     private void updateMaPhongBa() {
         try {
-            if (this.player.effectSkill != null && this.player.effectSkill.isBinh && this.player.effectSkill.playerUseMafuba != null) {
+            if (this.player.nPoint != null && this.player.effectSkill != null && this.player.effectSkill.isBinh
+                    && this.player.effectSkill.playerUseMafuba != null
+                    && this.player.effectSkill.playerUseMafuba.nPoint != null) {
                 if (Util.canDoWithTime(lastTimeMaPhongBa, 500) && this.player.effectSkill.playerUseMafuba.playerSkill != null) {
-                    double param = this.player.effectSkill.playerUseMafuba.playerSkill.getSkillbyId(Skill.MA_PHONG_BA).point * (this.player.effectSkill.typeBinh == 0 ? 1 : 2);
-                    int subHp = (int) ((long) this.player.effectSkill.playerUseMafuba.nPoint.hpMax * param / 100);
-                    if (subHp >= this.player.nPoint.hp) {
-                        subHp = Math.abs(this.player.nPoint.hp - 100);
+                    Skill mafubaSkill = this.player.effectSkill.playerUseMafuba.playerSkill.getSkillbyId(Skill.MA_PHONG_BA);
+                    if (mafubaSkill == null) {
+                        return;
                     }
+                    double param = mafubaSkill.point * (this.player.effectSkill.typeBinh == 0 ? 1 : 2);
+                    long subHpLong = (long) (this.player.effectSkill.playerUseMafuba.nPoint.hpMax * param / 100);
+                    int subHp = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, subHpLong));
+                    if (subHp >= this.player.nPoint.hp) {
+                        subHp = Math.max(1, this.player.nPoint.hp - 100);
+                    }
+                    this.player.injured(this.player.effectSkill.playerUseMafuba, subHp, true, false);
                     PlayerService.gI().sendInfoHpMpMoney(this.player);
                     Service.gI().Send_Info_NV(this.player);
-                    this.player.injured(this.player.effectSkill.playerUseMafuba, subHp, true, false);
                     this.lastTimeMaPhongBa = System.currentTimeMillis();
                 }
             }
@@ -444,10 +477,15 @@ public class EffectSkin {
     // }
     //giáp tập luyện
     private void updateTrainArmor() {
+        if (this.player.nPoint == null || this.player.inventory == null) {
+            return;
+        }
         if (Util.canDoWithTime(lastTimeAddTimeTrainArmor, 60000) && !Util.canDoWithTime(lastTimeAttack, 30000)) {
-            if (this.player.nPoint.wearingTrainArmor) {
+            if (this.player.nPoint.wearingTrainArmor
+                    && this.player.inventory.trainArmor != null
+                    && this.player.inventory.trainArmor.itemOptions != null) {
                 for (Item.ItemOption io : this.player.inventory.trainArmor.itemOptions) {
-                    if (io.optionTemplate.id == 9) {
+                    if (io != null && io.optionTemplate != null && io.optionTemplate.id == 9) {
                         if (io.param < 1000) {
                             io.param++;
                             InventoryService.gI().sendItemBody(player);
@@ -459,34 +497,38 @@ public class EffectSkin {
             this.lastTimeAddTimeTrainArmor = System.currentTimeMillis();
         }
         if (Util.canDoWithTime(lastTimeSubTimeTrainArmor, 60000)) {
-            for (Item item : this.player.inventory.itemsBag) {
-                if (item.isNotNullItem()) {
-                    if (ItemService.gI().isTrainArmor(item)) {
-                        for (Item.ItemOption io : item.itemOptions) {
-                            if (io.optionTemplate.id == 9) {
-                                if (io.param > 0) {
-                                    io.param--;
+            if (this.player.inventory.itemsBag != null) {
+                for (Item item : this.player.inventory.itemsBag) {
+                    if (item != null && item.isNotNullItem()) {
+                        if (ItemService.gI().isTrainArmor(item) && item.itemOptions != null) {
+                            for (Item.ItemOption io : item.itemOptions) {
+                                if (io != null && io.optionTemplate != null && io.optionTemplate.id == 9) {
+                                    if (io.param > 0) {
+                                        io.param--;
+                                    }
                                 }
                             }
                         }
+                    } else {
+                        continue;
                     }
-                } else {
-                    break;
                 }
             }
-            for (Item item : this.player.inventory.itemsBox) {
-                if (item.isNotNullItem()) {
-                    if (ItemService.gI().isTrainArmor(item)) {
-                        for (Item.ItemOption io : item.itemOptions) {
-                            if (io.optionTemplate.id == 9) {
-                                if (io.param > 0) {
-                                    io.param--;
+            if (this.player.inventory.itemsBox != null) {
+                for (Item item : this.player.inventory.itemsBox) {
+                    if (item != null && item.isNotNullItem()) {
+                        if (ItemService.gI().isTrainArmor(item) && item.itemOptions != null) {
+                            for (Item.ItemOption io : item.itemOptions) {
+                                if (io != null && io.optionTemplate != null && io.optionTemplate.id == 9) {
+                                    if (io.param > 0) {
+                                        io.param--;
+                                    }
                                 }
                             }
                         }
+                    } else {
+                        continue;
                     }
-                } else {
-                    break;
                 }
             }
             this.lastTimeSubTimeTrainArmor = System.currentTimeMillis();

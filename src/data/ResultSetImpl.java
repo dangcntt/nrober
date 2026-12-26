@@ -2,7 +2,9 @@ package data;
 
 import java.sql.Timestamp;
 import java.sql.ResultSetMetaData;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.sql.ResultSet;
 import java.util.Map;
 import data.LocalResultSet;
@@ -13,37 +15,41 @@ public class ResultSetImpl implements LocalResultSet {
     private Object[][] values;
     private int indexData;
 
+    @SuppressWarnings("unchecked")
     public ResultSetImpl(final ResultSet rs) throws Exception {
         this.indexData = -1;
         try {
-            rs.last();
-            final int nRow = rs.getRow();
-            rs.beforeFirst();
             final ResultSetMetaData rsmd = rs.getMetaData();
             final int nColumn = rsmd.getColumnCount();
-            this.data = new HashMap[nRow];
-            for (int i = 0; i < this.data.length; ++i) {
-                this.data[i] = new HashMap<>();
-            }
-            this.values = new Object[nRow][nColumn];
-            int index = 0;
+            final List<Map<String, Object>> rowMaps = new ArrayList<>();
+            final List<Object[]> rowValues = new ArrayList<>();
             while (rs.next()) {
+                final Map<String, Object> rowMap = new HashMap<>();
+                final Object[] rowArr = new Object[nColumn];
                 for (int j = 1; j <= nColumn; ++j) {
                     final String tableName = rsmd.getTableName(j);
                     final String columnName = rsmd.getColumnName(j);
                     final Object columnValue = rs.getObject(j);
-                    this.data[index].put(columnName.toLowerCase(), columnValue);
-                    this.data[index].put(tableName.toLowerCase() + "." + columnName.toLowerCase(), columnValue);
-                    this.values[index][j - 1] = columnValue;
+                    if (columnName != null) {
+                        final String colLower = columnName.toLowerCase();
+                        rowMap.put(colLower, columnValue);
+                        rowMap.put((tableName != null ? tableName.toLowerCase() : "") + "." + colLower, columnValue);
+                    }
+                    rowArr[j - 1] = columnValue;
                 }
-                ++index;
+                rowMaps.add(rowMap);
+                rowValues.add(rowArr);
             }
+            this.data = rowMaps.toArray(new HashMap[0]);
+            this.values = rowValues.toArray(new Object[0][]);
         } catch (final Exception e) {
             throw e;
         } finally {
             if (rs != null) {
                 try {
-                    rs.getStatement().close();
+                    if (rs.getStatement() != null) {
+                        rs.getStatement().close();
+                    }
                     rs.close();
                 } catch (final Exception ex) {
                 }
@@ -53,19 +59,27 @@ public class ResultSetImpl implements LocalResultSet {
 
     @Override
     public void dispose() {
-        for (Map map : this.data) {
-            map.clear();
-            map = null;
-        }
-        this.data = null;
-        for (final Object[] array : this.values) {
-            Object[] obj = array;
-            for (Object o : array) {
-                o = null;
+        if (this.data != null) {
+            for (Map<String, Object> map : this.data) {
+                if (map != null) {
+                    map.clear();
+                }
             }
-            obj = null;
+            this.data = null;
         }
-        this.values = null;
+        if (this.values != null) {
+            for (int i = 0; i < this.values.length; i++) {
+                Object[] array = this.values[i];
+                if (array != null) {
+                    for (int j = 0; j < array.length; j++) {
+                        array[j] = null;
+                    }
+                    this.values[i] = null;
+                }
+            }
+            this.values = null;
+        }
+        this.indexData = -1;
     }
 
     @Override
@@ -82,8 +96,12 @@ public class ResultSetImpl implements LocalResultSet {
         if (this.data == null) {
             throw new Exception("No data available");
         }
-        ++this.indexData;
-        return this.indexData == this.data.length - 1;
+        if (this.data.length == 0) {
+            this.indexData = -1;
+            return false;
+        }
+        this.indexData = 0;
+        return true;
     }
 
     @Override
@@ -91,7 +109,7 @@ public class ResultSetImpl implements LocalResultSet {
         if (this.data == null) {
             throw new Exception("No data available");
         }
-        if (this.indexData < 0 || this.indexData >= this.data.length) {
+        if (index < 0 || index >= this.data.length) {
             throw new Exception("Index out of bound");
         }
         this.indexData = index;
@@ -117,6 +135,10 @@ public class ResultSetImpl implements LocalResultSet {
         if (this.data == null) {
             throw new Exception("No data available");
         }
+        if (this.data.length == 0) {
+            this.indexData = -1;
+            return false;
+        }
         this.indexData = this.data.length - 1;
         return true;
     }
@@ -129,6 +151,32 @@ public class ResultSetImpl implements LocalResultSet {
         return this.data.length;
     }
 
+    private Number asNumber(final Object obj) {
+        if (obj == null) {
+            return 0;
+        }
+        if (obj instanceof Number n) {
+            return n;
+        }
+        if (obj instanceof Boolean b) {
+            return b ? 1 : 0;
+        }
+        return Double.parseDouble(String.valueOf(obj));
+    }
+
+    private boolean asBoolean(final Object obj) {
+        if (obj == null) {
+            return false;
+        }
+        if (obj instanceof Boolean b) {
+            return b;
+        }
+        if (obj instanceof Number n) {
+            return n.intValue() == 1;
+        }
+        return Boolean.parseBoolean(String.valueOf(obj));
+    }
+
     @Override
     public byte getByte(final int column) throws Exception {
         if (this.values == null) {
@@ -137,7 +185,7 @@ public class ResultSetImpl implements LocalResultSet {
         if (this.indexData == -1) {
             throw new Exception("Results need to be prepared in advance");
         }
-        return (byte) (int) this.values[this.indexData][column - 1];
+        return asNumber(this.values[this.indexData][column - 1]).byteValue();
     }
 
     @Override
@@ -148,7 +196,7 @@ public class ResultSetImpl implements LocalResultSet {
         if (this.indexData == -1) {
             throw new Exception("Results need to be prepared in advance");
         }
-        return (byte) (int) this.data[this.indexData].get(column.toLowerCase());
+        return asNumber(this.data[this.indexData].get(column.toLowerCase())).byteValue();
     }
 
     @Override
@@ -159,7 +207,7 @@ public class ResultSetImpl implements LocalResultSet {
         if (this.indexData == -1) {
             throw new Exception("Results need to be prepared in advance");
         }
-        return (int) (long) this.values[this.indexData][column - 1];
+        return asNumber(this.values[this.indexData][column - 1]).intValue();
     }
 
     @Override
@@ -170,7 +218,7 @@ public class ResultSetImpl implements LocalResultSet {
         if (this.indexData == -1) {
             throw new Exception("Results need to be prepared in advance");
         }
-        return (int) this.data[this.indexData].get(column.toLowerCase());
+        return asNumber(this.data[this.indexData].get(column.toLowerCase())).intValue();
     }
 
     @Override
@@ -181,7 +229,7 @@ public class ResultSetImpl implements LocalResultSet {
         if (this.indexData == -1) {
             throw new Exception("Results need to be prepared in advance");
         }
-        return (float) this.values[this.indexData][column - 1];
+        return asNumber(this.values[this.indexData][column - 1]).floatValue();
     }
 
     @Override
@@ -192,7 +240,7 @@ public class ResultSetImpl implements LocalResultSet {
         if (this.indexData == -1) {
             throw new Exception("Results need to be prepared in advance");
         }
-        return (float) this.data[this.indexData].get(column.toLowerCase());
+        return asNumber(this.data[this.indexData].get(column.toLowerCase())).floatValue();
     }
 
     @Override
@@ -203,7 +251,7 @@ public class ResultSetImpl implements LocalResultSet {
         if (this.indexData == -1) {
             throw new Exception("Results need to be prepared in advance");
         }
-        return (double) this.values[this.indexData][column - 1];
+        return asNumber(this.values[this.indexData][column - 1]).doubleValue();
     }
 
     @Override
@@ -214,7 +262,7 @@ public class ResultSetImpl implements LocalResultSet {
         if (this.indexData == -1) {
             throw new Exception("Results need to be prepared in advance");
         }
-        return (double) this.data[this.indexData].get(column.toLowerCase());
+        return asNumber(this.data[this.indexData].get(column.toLowerCase())).doubleValue();
     }
 
     @Override
@@ -225,7 +273,7 @@ public class ResultSetImpl implements LocalResultSet {
         if (this.indexData == -1) {
             throw new Exception("Results need to be prepared in advance");
         }
-        return (long) this.values[this.indexData][column - 1];
+        return asNumber(this.values[this.indexData][column - 1]).longValue();
     }
 
     @Override
@@ -236,7 +284,7 @@ public class ResultSetImpl implements LocalResultSet {
         if (this.indexData == -1) {
             throw new Exception("Results need to be prepared in advance");
         }
-        return (long) this.data[this.indexData].get(column.toLowerCase());
+        return asNumber(this.data[this.indexData].get(column.toLowerCase())).longValue();
     }
 
     @Override
@@ -291,11 +339,7 @@ public class ResultSetImpl implements LocalResultSet {
         if (this.indexData == -1) {
             throw new Exception("Results need to be prepared in advance");
         }
-        try {
-            return (int) this.values[this.indexData][column - 1] == 1;
-        } catch (final Exception e) {
-            return (boolean) this.values[this.indexData][column - 1];
-        }
+        return asBoolean(this.values[this.indexData][column - 1]);
     }
 
     @Override
@@ -306,11 +350,7 @@ public class ResultSetImpl implements LocalResultSet {
         if (this.indexData == -1) {
             throw new Exception("Results need to be prepared in advance");
         }
-        try {
-            return (int) this.data[this.indexData].get(column.toLowerCase()) == 1;
-        } catch (final Exception e) {
-            return (boolean) this.data[this.indexData].get(column.toLowerCase());
-        }
+        return asBoolean(this.data[this.indexData].get(column.toLowerCase()));
     }
 
     @Override
@@ -343,7 +383,7 @@ public class ResultSetImpl implements LocalResultSet {
         if (this.indexData == -1) {
             throw new Exception("Results need to be prepared in advance");
         }
-        return (short) (int) this.values[this.indexData][column - 1];
+        return asNumber(this.values[this.indexData][column - 1]).shortValue();
     }
 
     @Override
@@ -354,7 +394,7 @@ public class ResultSetImpl implements LocalResultSet {
         if (this.indexData == -1) {
             throw new Exception("Results need to be prepared in advance");
         }
-        return (short) (int) this.data[this.indexData].get(column.toLowerCase());
+        return asNumber(this.data[this.indexData].get(column.toLowerCase())).shortValue();
     }
 
     @Override

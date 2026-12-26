@@ -1,11 +1,8 @@
 package Bot;
 
-import com.mysql.jdbc.Messages;
-import java.util.Random;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Timer;
-import java.util.TimerTask;
+import java.util.concurrent.ThreadLocalRandom;
 import map.ItemMap;
 import map.service.ItemMapService;
 import mob.Mob;
@@ -21,7 +18,7 @@ public class BotPemQuai {
     private Mob mAttack;
     public long lastTimeChanM;
     public Bot bot;
-    private boolean isPickingItem = false;
+    private long nextPickTime = 0;
     private long lastSpecialSkillTime;
     private long lastChatTime = 0;
     private final long chatInterval = 3000;
@@ -37,16 +34,17 @@ public class BotPemQuai {
     };
 
     private void autoChat() {
+        if (this.bot == null) {
+            return;
+        }
         long now = System.currentTimeMillis();
         if (now - lastChatTime >= chatInterval) {
             String message;
 
-            if (new Random().nextBoolean()) {
-                message = chatMessages[new Random().nextInt(chatMessages.length)];
-            } else if (this.bot != null) {
-                message = this.bot.getChat();
+            if (ThreadLocalRandom.current().nextBoolean()) {
+                message = chatMessages[ThreadLocalRandom.current().nextInt(chatMessages.length)];
             } else {
-                return;
+                message = this.bot.getChat();
             }
 
             Service.gI().chat(this.bot, message);
@@ -67,91 +65,104 @@ public class BotPemQuai {
     }
 
     public void GetMobAttack() {
-        if (this.bot.zone.mobs.size() >= 1) {
-            if (this.mAttack == null || this.mAttack.isDie()) {
-                mAttack = this.bot.zone.mobs.get(new Random().nextInt(this.bot.zone.mobs.size()));
-            }
+        if (this.bot == null || this.bot.zone == null || this.bot.zone.mobs == null || this.bot.zone.mobs.isEmpty()) {
+            return;
+        }
+        if (this.mAttack == null || this.mAttack.isDie()) {
+            mAttack = this.bot.zone.mobs.get(ThreadLocalRandom.current().nextInt(this.bot.zone.mobs.size()));
         }
     }
 
     public void Attack() {
+        if (this.bot == null || this.bot.zone == null || this.bot.playerSkill == null
+                || this.bot.playerSkill.skills == null || this.bot.playerSkill.skills.isEmpty()) {
+            return;
+        }
         this.GetMobAttack();
         if (this.mAttack == null || this.mAttack.isDie()) {
             return;
         }
 
-        if (!bot.playerSkill.skills.isEmpty()) {
-            Skill skill = bot.playerSkill.skills.get(new Random().nextInt(bot.playerSkill.skills.size()));
-            bot.playerSkill.skillSelect = skill;
+        Skill skill = bot.playerSkill.skills.get(ThreadLocalRandom.current().nextInt(bot.playerSkill.skills.size()));
+        bot.playerSkill.skillSelect = skill;
+        if (bot.playerSkill.skillSelect == null || bot.playerSkill.skillSelect.template == null) {
+            return;
         }
 
         long now = System.currentTimeMillis();
-        boolean isSpecialSkill = false;
-
-        switch (bot.playerSkill.skillSelect.template.id) {
-            case Skill.BIEN_KHI:
-                isSpecialSkill = true;
-                if (now - lastSpecialSkillTime >= 300_000) {
-                    EffectSkillService.gI().sendEffectMonkey(bot);
-                    EffectSkillService.gI().setIsMonkey(bot);
-                    Service.gI().sendSpeedPlayer(bot, 5);
-                    Service.gI().Send_Caitrang(bot);
-                    Service.gI().sendSpeedPlayer(bot, -1);
-                    PlayerService.gI().sendInfoHpMp(bot);
-                    Service.gI().point(bot);
-                    Service.gI().Send_Info_NV(bot);
-                    Service.gI().sendInfoPlayerEatPea(bot);
-                    SkillService.gI().sendPlayerPrepareSkill(bot, 300000);
-                    lastSpecialSkillTime = now;
-                }
-                return;
-
-            default:
-                break;
-        }
-
-        if (isSpecialSkill && now - lastSpecialSkillTime < 300_000) {
-            return;
-        }
-
-        boolean miss = false;
         int skillId = bot.playerSkill.skillSelect.template.id;
-        if (skillId == Skill.KAMEJOKO || skillId == Skill.MASENKO || skillId == Skill.ANTOMIC) {
-            if (mAttack != null) {
-                int dame = Util.nextInt(10000, 15000);
+
+        if (skillId == Skill.BIEN_KHI) {
+            if (bot.effectSkill != null && now - lastSpecialSkillTime >= 300_000L) {
+                EffectSkillService.gI().sendEffectMonkey(bot);
+                EffectSkillService.gI().setIsMonkey(bot);
+                Service.gI().sendSpeedPlayer(bot, 5);
+                Service.gI().Send_Caitrang(bot);
+                Service.gI().sendSpeedPlayer(bot, -1);
+                PlayerService.gI().sendInfoHpMp(bot);
+                Service.gI().point(bot);
+                Service.gI().Send_Info_NV(bot);
+                Service.gI().sendInfoPlayerEatPea(bot);
+                lastSpecialSkillTime = now;
             }
-            SkillService.gI().useSkillAttack(bot, bot, mAttack);
+            return;
+        }
+
+        if (!this.bot.UseLastTimeSkill()) {
+            return;
+        }
+
+        if (skillId == Skill.KAMEJOKO || skillId == Skill.MASENKO || skillId == Skill.ANTOMIC) {
+            SkillService.gI().useSkillAttack(bot, null, mAttack);
             SkillService.gI().useSkillAlone(bot);
             return;
         }
 
-        if (this.bot.UseLastTimeSkill()) {
+        if (this.mAttack.location != null) {
             PlayerService.gI().playerMove(this.bot, this.mAttack.location.x, this.mAttack.location.y);
-            SkillService.gI().useSkillAttack(bot, bot, mAttack);
-            SkillService.gI().useSkillAlone(bot);
         }
+        SkillService.gI().useSkillAttack(bot, null, mAttack);
+        SkillService.gI().useSkillAlone(bot);
     }
 
     public void chanGeMap() {
-        if (this.lastTimeChanM < ((System.currentTimeMillis() - 150000) - new Random().nextInt(150000))) {
+        if (this.bot == null) {
+            return;
+        }
+        if (this.lastTimeChanM < ((System.currentTimeMillis() - 150000) - ThreadLocalRandom.current().nextInt(150000))) {
             this.bot.joinMap();
         }
     }
 
     private void NhatItem() {
-        if (this.bot == null || this.bot.zone == null || this.bot.zone.items == null) {
+        if (this.bot == null || this.bot.location == null) {
             return;
         }
-        if (isPickingItem) {
+        map.Zone z = this.bot.zone;
+        if (z == null || z.items == null) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now < this.nextPickTime) {
             return;
         }
 
-        if (this.bot.charms != null && this.bot.charms.tdThuHut > System.currentTimeMillis()) {
+        if (this.bot.charms != null && this.bot.charms.tdThuHut > now) {
             List<ItemMap> itemsToPick = new ArrayList<>();
+            List<ItemMap> snapshot;
+            synchronized (z) {
+                snapshot = new ArrayList<>(z.items);
+            }
 
-            for (ItemMap item : new ArrayList<>(this.bot.zone.items)) {
-                if (!item.isPickedUp
-                        && Util.getDistance(this.bot.location.x, this.bot.location.y, item.x, item.y) < 500) {
+            for (ItemMap item : snapshot) {
+                if (item == null || item.isPickedUp || item.itemTemplate == null || item.itemTemplate.type == 22) {
+                    continue;
+                }
+                int ownerId = Math.abs(item.playerId > 100_000_000 ? 1_000_000_000 - (int) item.playerId : (int) item.playerId);
+                if (ownerId != this.bot.id && item.playerId != this.bot.id && item.playerId != -1) {
+                    continue;
+                }
+                if (Util.getDistance(this.bot.location.x, this.bot.location.y, item.x, item.y) < 500) {
                     itemsToPick.add(item);
                     if (itemsToPick.size() >= 3) {
                         break;
@@ -163,24 +174,24 @@ public class BotPemQuai {
                 return;
             }
 
-            isPickingItem = true;
+            this.nextPickTime = now + 500L;
 
             for (ItemMap item : itemsToPick) {
                 try {
-                    ItemMapService.gI().pickItem(bot, item.itemMapId, true);
-                    item.isPickedUp = true;
-                    this.bot.zone.items.remove(item);
+                    synchronized (item) {
+                        if (item.isPickedUp || item.itemTemplate == null || item.itemTemplate.type == 22) {
+                            continue;
+                        }
+                        int ownerId = Math.abs(item.playerId > 100_000_000 ? 1_000_000_000 - (int) item.playerId : (int) item.playerId);
+                        if (ownerId != this.bot.id && item.playerId != this.bot.id && item.playerId != -1) {
+                            continue;
+                        }
+                        ItemMapService.gI().pickItem(this.bot, item.itemMapId, true);
+                    }
                 } catch (Exception e) {
-                    e.printStackTrace();
+                    Logger.logException(BotPemQuai.class, e);
                 }
             }
-
-            new Timer().schedule(new TimerTask() {
-                @Override
-                public void run() {
-                    isPickingItem = false;
-                }
-            }, 500);
         }
     }
 }

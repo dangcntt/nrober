@@ -24,7 +24,11 @@ public class Fusion {
 
     public void update() {
         if (typeFusion == ConstPlayer.LUONG_LONG_NHAT_THE && Util.canDoWithTime(lastTimeFusion, TIME_FUSION)) {
-            this.player.pet.unFusion();
+            if (this.player != null && this.player.pet != null) {
+                this.player.pet.unFusion();
+            } else {
+                this.typeFusion = ConstPlayer.NON_FUSION;
+            }
         }
     }
     

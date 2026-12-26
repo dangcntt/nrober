@@ -54,7 +54,13 @@ public class Map implements Runnable {
     public static final byte T_EMPTY = 0;
     public static final byte T_TOP = 2;
     private static final int SIZE = 24;
-    private final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1);
+    private static final ScheduledExecutorService SHARED_SCHEDULER = Executors.newScheduledThreadPool(
+            Math.max(4, Runtime.getRuntime().availableProcessors()),
+            r -> {
+                Thread t = new Thread(r, "map-updater");
+                t.setDaemon(true);
+                return t;
+            });
     public final List<BotAttackplayer> bots = new ArrayList<>();
     public List<Player> players = new ArrayList<>();
 
@@ -185,15 +191,17 @@ public class Map implements Runnable {
     }
 
     public void run() {
-        scheduler.scheduleAtFixedRate(() -> {
-            try {
-                for (Zone zone : this.zones) {
-                    zone.update();
+        SHARED_SCHEDULER.scheduleAtFixedRate(() -> {
+            for (Zone zone : this.zones) {
+                try {
+                    if (zone != null) {
+                        zone.update();
+                    }
+                } catch (Exception e) {
+                    Logger.logException(Map.class, e, "Lỗi update map " + this.mapName + " zone " + (zone != null ? zone.zoneId : -1));
                 }
-            } catch (Exception e) {
-                Logger.logException(Map.class, e, "Lỗi update map " + this.mapName);
             }
-        }, 0, 5000, TimeUnit.MILLISECONDS);  // Cập nhật mỗi 1 giây
+        }, 0, 5000, TimeUnit.MILLISECONDS);  // Cập nhật mỗi 5 giây
     }
 
     public void initMob(byte[] mobTemp, byte[] mobLevel, int[] mobHp, short[] mobX, short[] mobY) {
@@ -339,8 +347,12 @@ public class Map implements Runnable {
             }
             if (bossId != -1) {
                 Boss boss = BossManager.gI().createBoss(bossId);
-                boss.zoneFinal = zone;
-                boss.joinMapByZone(zone);
+                if (boss != null) {
+                    boss.zoneFinal = zone;
+                    boss.joinMapByZone(zone);
+                } else {
+                    Logger.warning("initBoss: createBoss returned null for bossId=" + bossId + " mapId=" + this.mapId + "\n");
+                }
             }
         }
     }
@@ -444,6 +456,9 @@ public class Map implements Runnable {
     }
 
     public int[] moveXY(Player player) {
+        if (player == null || player.location == null) {
+            return new int[]{0, 0};
+        }
         int xsd = player.location.x / 24;
         int ysd = player.location.y / 24;
         if (tileMap == null || tileMap.length == 0 || tileMap[0] == null || ysd < 0 || ysd >= tileMap.length || xsd < 0 || xsd >= tileMap[0].length) {
@@ -467,7 +482,7 @@ public class Map implements Runnable {
             }
             return new int[]{
                 player.location.x,
-                ysd
+                player.location.y
             };
         }
         if (LastY(player.location.x, player.location.y) >= pxh - 24) {
@@ -478,7 +493,7 @@ public class Map implements Runnable {
         }
         return new int[]{
             player.location.x,
-            ysd
+            player.location.y
         };
     }
 
@@ -495,19 +510,18 @@ public class Map implements Runnable {
     }
 
     public final void readTileMap(int mapId) {
-        try {
-            try (DataInputStream dis = new DataInputStream(new FileInputStream("data/map/tile_map_data/" + mapId))) {
-                tmw = dis.readUnsignedByte();
-                tmh = dis.readUnsignedByte();
-                pxw = tmw * SIZE;
-                pxh = tmh * SIZE;
-                maps = new int[tmw * tmh];
-                for (int j = 0; j < maps.length; j++) {
-                    maps[j] = dis.readUnsignedByte();
-                }
-                types = new int[maps.length];
+        try (DataInputStream dis = new DataInputStream(new FileInputStream("data/map/tile_map_data/" + mapId))) {
+            tmw = dis.readUnsignedByte();
+            tmh = dis.readUnsignedByte();
+            pxw = tmw * SIZE;
+            pxh = tmh * SIZE;
+            maps = new int[tmw * tmh];
+            for (int j = 0; j < maps.length; j++) {
+                maps[j] = dis.readUnsignedByte();
             }
+            types = new int[maps.length];
         } catch (IOException e) {
+            Logger.logException(Map.class, e, "Lỗi đọc tile_map_data mapId=" + mapId);
         }
     }
 

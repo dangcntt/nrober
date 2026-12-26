@@ -1,5 +1,6 @@
 package player_badges;
 
+import java.util.ArrayList;
 import player.Player;
 
 /**
@@ -29,7 +30,9 @@ public class BadgesData {
     public BadgesData(Player player, int id, int days) {
         idBadGes = id;
         timeofUseBadges = System.currentTimeMillis() + days * 24 * 60 * 60 * 1000L;
-        if (player.dataBadges != null) {
+        if (player.dataBadges == null) {
+            player.dataBadges = new ArrayList<>();
+        } else {
             for (BadgesData data2 : player.dataBadges) {
                 data2.isUse = false;
             }
@@ -40,7 +43,6 @@ public class BadgesData {
 
     @Override
     public String toString() {
-        final String n = "\"";
-        return "{" + n + "idBadGes" + n + ":" + n + idBadGes + n + "," + n + "timeofUseBadges" + n + ":" + n + timeofUseBadges + n + "," + n + "isUse" + n + ":" + n + isUse + n + "}";
+        return "{\"idBadGes\":" + idBadGes + ",\"timeofUseBadges\":" + timeofUseBadges + ",\"isUse\":" + isUse + "}";
     }
 }

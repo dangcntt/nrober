@@ -1,6 +1,8 @@
 package Bot;
 
 import java.util.Random;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicInteger;
 import consts.ConstPlayer;
 import map.Map;
 import map.Zone;
@@ -37,23 +39,37 @@ public class Bot extends Player {
     private int[] XayDa = new int[]{15, 16, 17, 18, 19, 20, 37, 36, 35, 44, 52, 110, 106, 105, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74 ,75 ,76, 77, 78, 79, 80, 81, 82, 83, 92, 93, 94, 95, 96, 97, 98, 99, 100, 107, 108, 109};
     Player player;
 
+    private static final int BOT_ID_START = -1_500_000_000;
+    private static final int BOT_ID_MIN = -2_000_000_000;
+    private static final AtomicInteger NEXT_BOT_ID = new AtomicInteger(BOT_ID_START);
+
+    private static int nextBotId() {
+        while (true) {
+            int current = NEXT_BOT_ID.get();
+            int next = (current <= BOT_ID_MIN) ? BOT_ID_START : current - 1;
+            if (NEXT_BOT_ID.compareAndSet(current, next)) {
+                return current;
+            }
+        }
+    }
+
     public Bot(short head, short body, short leg, int type, String name, BotGiaoDich shop, short flag) {
         this.head_ = head;
         this.body_ = body;
         this.leg_ = leg;
         this.shop = shop;
         this.name = name;
-        this.id = new Random().nextInt(2000000000);
+        this.id = nextBotId();
         this.type = type;
         this.isBot = true;
         this.flag_ = flag;
     }
 
     public int MapToPow() {
-        Random random = new Random();
-        long power = this.nPoint.power;
+        Random random = ThreadLocalRandom.current();
+        long power = this.nPoint != null ? this.nPoint.power : 0L;
         int mapId = 21;
-        if (power < 100000000) {
+        if (power < 100_000_000L) {
             if (this.gender == 0) {
                 mapId = TraiDat[random.nextInt(TraiDat.length)];
             } else if (this.gender == 1) {
@@ -61,9 +77,9 @@ public class Bot extends Player {
             } else {
                 mapId = XayDa[random.nextInt(XayDa.length)];
             }
-        } else if (power < 100000000) {
+        } else if (power < 1_000_000_000L) {
             mapId = 62 + random.nextInt(15);
-        } else if (power < 100000000) {
+        } else if (power < 10_000_000_000L) {
             if (Util.isTrue(30, 100)) {
                 mapId = 91 + random.nextInt(3);
             } else if (Util.isTrue(30, 100)) {
@@ -83,8 +99,12 @@ public class Bot extends Player {
         Zone zone = getRandomZone(MapToPow());
         if (zone != null) {
             ChangeMapService.gI().goToMap(this, zone);
-            this.zone.load_Me_To_Another(this);
-            this.mo1.lastTimeChanM = System.currentTimeMillis();
+            if (this.zone != null) {
+                this.zone.load_Me_To_Another(this);
+            }
+            if (this.mo1 != null) {
+                this.mo1.lastTimeChanM = System.currentTimeMillis();
+            }
         }
     }
 
@@ -92,13 +112,13 @@ public class Bot extends Player {
         Map map = MapService.gI().getMapById(mapId);
         Zone zone = null;
         try {
-            if (map != null) {
+            if (map != null && map.zones != null && !map.zones.isEmpty()) {
                 zone = map.zones.stream()
-                        .filter(z -> z.getNumOfPlayers() == 0)
+                        .filter(z -> z != null && z.getNumOfPlayers() == 0)
                         .findFirst()
                         .orElseGet(() -> {
                             Zone randomZone = map.zones.get(Util.nextInt(0, map.zones.size() - 1));
-                            return randomZone.isFullPlayer() ? null : randomZone;
+                            return (randomZone == null || randomZone.isFullPlayer()) ? null : randomZone;
                         });
             }
         } catch (Exception e) {
@@ -121,8 +141,9 @@ public class Bot extends Player {
 
     @Override
     public short getHead() {
-        if (effectSkill.isMonkey) {
-            return (short) ConstPlayer.HEADMONKEY[effectSkill.levelMonkey - 1];
+        if (effectSkill != null && effectSkill.isMonkey) {
+            int idx = Math.max(0, Math.min(effectSkill.levelMonkey - 1, ConstPlayer.HEADMONKEY.length - 1));
+            return (short) ConstPlayer.HEADMONKEY[idx];
         } else {
             return this.head_;
         }
@@ -130,7 +151,7 @@ public class Bot extends Player {
 
     @Override
     public short getBody() {
-        if (effectSkill.isMonkey) {
+        if (effectSkill != null && effectSkill.isMonkey) {
             return 193;
         } else {
             return this.body_;
@@ -139,7 +160,7 @@ public class Bot extends Player {
 
     @Override
     public short getLeg() {
-        if (effectSkill.isMonkey) {
+        if (effectSkill != null && effectSkill.isMonkey) {
             return 194;
         } else {
             return this.leg_;
@@ -161,16 +182,22 @@ public class Bot extends Player {
         this.increasePoint();
         switch (this.type) {
             case 0:
-                this.mo1.update();
+                if (this.mo1 != null) {
+                    this.mo1.update();
+                }
                 break;
             case 1:
-                this.shop.update();
+                if (this.shop != null) {
+                    this.shop.update();
+                }
                 break;
             case 2:
-                this.boss.update();
+                if (this.boss != null) {
+                    this.boss.update();
+                }
                 break;
         }
-        if (this.isDie()) {
+        if (this.nPoint != null && this.isDie()) {
             Service.gI().hsChar(this, nPoint.hpMax, nPoint.mpMax);
         }
     }
@@ -192,8 +219,12 @@ public class Bot extends Player {
     }
 
     public boolean UseLastTimeSkill() {
-        if (this.playerSkill.skillSelect.lastTimeUseThisSkillbot < (System.currentTimeMillis() - this.playerSkill.skillSelect.coolDown)) {
-            this.playerSkill.skillSelect.lastTimeUseThisSkillbot = System.currentTimeMillis();
+        if (this.playerSkill == null || this.playerSkill.skillSelect == null) {
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        if (this.playerSkill.skillSelect.lastTimeUseThisSkillbot < (now - this.playerSkill.skillSelect.coolDown)) {
+            this.playerSkill.skillSelect.lastTimeUseThisSkillbot = now;
             return true;
         } else {
             return false;
@@ -206,17 +237,17 @@ public class Bot extends Player {
         if (this.nPoint != null) {
             if (Util.isTrue(50, 100)) {
                 point = 100;
-                int pointHp = point * 20;
-                tiemNangUse = point * (2 * (this.nPoint.hpg + 1000) + pointHp - 20) / 2;
-                if (doUseTiemNang(tiemNangUse)) {
+                long pointHp = point * 20L;
+                tiemNangUse = (long) point * (2L * (this.nPoint.hpg + 1000L) + pointHp - 20L) / 2L;
+                if (tiemNangUse > 0 && doUseTiemNang(tiemNangUse)) {
                     this.nPoint.hpMax += point;
                     this.nPoint.hpg += point;
                     Service.gI().point(this);
                 }
             } else {
                 point = 10;
-                tiemNangUse = point * (2 * this.nPoint.dameg + point - 1) / 2 * 100;
-                if (doUseTiemNang(tiemNangUse)) {
+                tiemNangUse = (long) point * (2L * this.nPoint.dameg + point - 1L) / 2L * 100L;
+                if (tiemNangUse > 0 && doUseTiemNang(tiemNangUse)) {
                     this.nPoint.dameg += point;
                     Service.gI().point(this);
                 }
@@ -225,7 +256,7 @@ public class Bot extends Player {
     }
 
     private boolean doUseTiemNang(long tiemNang) {
-        if (this.nPoint.tiemNang < tiemNang) {
+        if (this.nPoint == null || tiemNang <= 0 || this.nPoint.tiemNang < tiemNang) {
             return false;
         } else {
             this.nPoint.tiemNang -= tiemNang;
@@ -234,33 +265,37 @@ public class Bot extends Player {
     }
 
     public void useSkill(int skillId) {
-        new Thread(() -> {
-            switch (skillId) {
-                case Skill.BIEN_KHI:
-                    EffectSkillService.gI().sendEffectMonkey(this);
-                    EffectSkillService.gI().setIsMonkey(this);
-                    EffectSkillService.gI().sendEffectMonkey(this);
+        if (this.playerSkill == null || this.playerSkill.skillSelect == null) {
+            return;
+        }
+        switch (skillId) {
+            case Skill.BIEN_KHI:
+                if (this.effectSkill == null) {
+                    return;
+                }
+                EffectSkillService.gI().sendEffectMonkey(this);
+                EffectSkillService.gI().setIsMonkey(this);
+                EffectSkillService.gI().sendEffectMonkey(this);
 
-                    Service.gI().sendSpeedPlayer(this, 0);
-                    Service.gI().Send_Caitrang(this);
-                    Service.gI().sendSpeedPlayer(this, -1);
-                    PlayerService.gI().sendInfoHpMp(this);
-                    Service.gI().point(this);
-                    Service.gI().Send_Info_NV(this);
-                    Service.gI().sendInfoPlayerEatPea(this);
-                    break;
-                case Skill.QUA_CAU_KENH_KHI:
-                    this.playerSkill.prepareQCKK = !this.playerSkill.prepareQCKK;
-                    this.playerSkill.lastTimePrepareQCKK = System.currentTimeMillis();
-                    SkillService.gI().sendPlayerPrepareSkill(this, 1000);
-                    break;
-                case Skill.MAKANKOSAPPO:
-                    this.playerSkill.prepareLaze = !this.playerSkill.prepareLaze;
-                    this.playerSkill.lastTimePrepareLaze = System.currentTimeMillis();
-                    SkillService.gI().sendPlayerPrepareSkill(this, 3000);
-                    break;
-            }
-        }).start();
+                Service.gI().sendSpeedPlayer(this, 0);
+                Service.gI().Send_Caitrang(this);
+                Service.gI().sendSpeedPlayer(this, -1);
+                PlayerService.gI().sendInfoHpMp(this);
+                Service.gI().point(this);
+                Service.gI().Send_Info_NV(this);
+                Service.gI().sendInfoPlayerEatPea(this);
+                break;
+            case Skill.QUA_CAU_KENH_KHI:
+                this.playerSkill.prepareQCKK = !this.playerSkill.prepareQCKK;
+                this.playerSkill.lastTimePrepareQCKK = System.currentTimeMillis();
+                SkillService.gI().sendPlayerPrepareSkill(this, 1000);
+                break;
+            case Skill.MAKANKOSAPPO:
+                this.playerSkill.prepareLaze = !this.playerSkill.prepareLaze;
+                this.playerSkill.lastTimePrepareLaze = System.currentTimeMillis();
+                SkillService.gI().sendPlayerPrepareSkill(this, 3000);
+                break;
+        }
     }
 
     public String getChat() {
@@ -269,7 +304,7 @@ public class Bot extends Player {
             "|2|Server phát triển bởi beardev",
             "|3|Chúc anh em chơi game vui vẻ tại vutrunrobear"
         };
-        return messages[new Random().nextInt(messages.length)];
+        return messages[ThreadLocalRandom.current().nextInt(messages.length)];
     }
 
 }

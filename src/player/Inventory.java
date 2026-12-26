@@ -34,7 +34,6 @@ public class Inventory {
     public int ruby;
     public int coupon;
     public int event;
-    public Iterable<Item> items;
 
     public Inventory() {
         itemsBody = new ArrayList<>();
@@ -104,31 +103,41 @@ public class Inventory {
         this.trainArmor = null;
         if (this.itemsBody != null) {
             for (Item it : this.itemsBody) {
-                it.dispose();
+                if (it != null) {
+                    it.dispose();
+                }
             }
             this.itemsBody.clear();
         }
         if (this.itemsBag != null) {
             for (Item it : this.itemsBag) {
-                it.dispose();
+                if (it != null) {
+                    it.dispose();
+                }
             }
             this.itemsBag.clear();
         }
         if (this.itemsBox != null) {
             for (Item it : this.itemsBox) {
-                it.dispose();
+                if (it != null) {
+                    it.dispose();
+                }
             }
             this.itemsBox.clear();
         }
         if (this.itemsBoxCrackBall != null) {
             for (Item it : this.itemsBoxCrackBall) {
-                it.dispose();
+                if (it != null) {
+                    it.dispose();
+                }
             }
             this.itemsBoxCrackBall.clear();
         }
         if (this.itemsDaBan != null) {
             for (Item it : this.itemsDaBan) {
-                it.dispose();
+                if (it != null) {
+                    it.dispose();
+                }
             }
             this.itemsDaBan.clear();
         }
@@ -140,6 +149,9 @@ public class Inventory {
     }
 
     public void checkAndUpdateMeRongBadges(Player player) {
+        if (player == null) {
+            return;
+        }
         Set<Integer> checkedItemIds = new HashSet<>();
 
         List<List<Item>> inventories = Arrays.asList(
@@ -149,8 +161,11 @@ public class Inventory {
         );
 
         for (List<Item> inventory : inventories) {
+            if (inventory == null) {
+                continue;
+            }
             for (Item item : inventory) {
-                if (item != null && isPermanent(item)) {
+                if (item != null && item.template != null && isPermanent(item)) {
                     int itemId = item.template.id;
                     if (itemId >= 1765 && itemId <= 1771 && !checkedItemIds.contains(itemId)) {
                         BadgesTaskService.updateCountBagesTask(player, ConstTaskBadges.ME_RONG, 1);

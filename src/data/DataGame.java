@@ -4,8 +4,8 @@ import player_system.Template.HeadAvatar;
 import player_system.Template.MapTemplate;
 
 import java.io.File;
-import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import utils.FileIO;
 import services.Service;
@@ -154,10 +154,17 @@ public class DataGame {
     }
 
     public static String LINK_IP_PORT = "Ngọc Rồng Online:36.50.134.190:14445:0";
-    public static Map<Object, Object> MAP_MOUNT_NUM = new HashMap<>();
+    public static Map<Object, Object> MAP_MOUNT_NUM = new ConcurrentHashMap<>();
+
+    private static int clampZoom(MySession session) {
+        if (session == null) {
+            return 1;
+        }
+        return Math.max(1, Math.min(4, session.zoomLevel));
+    }
 
     public static void sendVersionGame(MySession session) {
-        Message msg;
+        Message msg = null;
         try {
             msg = Service.gI().messageNotMap((byte) 4);
             msg.writer().writeByte(vsData);
@@ -174,8 +181,11 @@ public class DataGame {
                 msg.writer().writeLong(smtieuchuan[i]);
             }
             session.sendMessage(msg);
-            msg.cleanup();
         } catch (IOException e) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -187,8 +197,12 @@ public class DataGame {
         final byte[] image = FileIO.readFile("data/update_data/image");
         final byte[] part = FileIO.readFile("data/update_data/part");
         final byte[] skill = FileIO.readFile("data/update_data/skill");
+        if (dart == null || arrow == null || effect == null || image == null || part == null || skill == null) {
+            Logger.warning("DataGame.updateData: missing update_data file(s)\n");
+            return;
+        }
 
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(-87);
             msg.writer().writeByte(vsData);
@@ -206,15 +220,18 @@ public class DataGame {
             msg.writer().write(skill);
 
             session.doSendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     //vMap
     public static void updateMap(MySession session) {
-        Message msg;
+        Message msg = null;
         try {
             msg = Service.gI().messageNotMap((byte) 6);
             msg.writer().writeByte(vsMap);
@@ -246,15 +263,18 @@ public class DataGame {
                 msg.writer().writeByte(temp.dartType);
             }
             session.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             Logger.logException(DataGame.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     //vSkill
     public static void updateSkill(MySession session) {
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(-28);
 
@@ -262,12 +282,16 @@ public class DataGame {
             msg.writer().writeByte(vsSkill);
             msg.writer().writeByte(0); //count skill option
 
-            msg.writer().writeByte(Manager.NCLASS.size());
-            for (NClass nClass : Manager.NCLASS) {
+            int nClassCount = Math.min(255, Manager.NCLASS.size());
+            msg.writer().writeByte(nClassCount);
+            for (int c = 0; c < nClassCount; c++) {
+                NClass nClass = Manager.NCLASS.get(c);
                 msg.writer().writeUTF(nClass.name);
 
-                msg.writer().writeByte(nClass.skillTemplatess.size());
-                for (SkillTemplate skillTemp : nClass.skillTemplatess) {
+                int tempCount = Math.min(255, nClass.skillTemplatess.size());
+                msg.writer().writeByte(tempCount);
+                for (int t = 0; t < tempCount; t++) {
+                    SkillTemplate skillTemp = nClass.skillTemplatess.get(t);
                     msg.writer().writeByte(skillTemp.id);
                     msg.writer().writeUTF(skillTemp.name);
                     msg.writer().writeByte(skillTemp.maxPoint);
@@ -277,8 +301,10 @@ public class DataGame {
                     msg.writer().writeUTF(skillTemp.damInfo);
                     msg.writer().writeUTF("null");
                     if (skillTemp.id != 0) {
-                        msg.writer().writeByte(skillTemp.skillss.size());
-                        for (Skill skill : skillTemp.skillss) {
+                        int skillCount = Math.min(255, skillTemp.skillss.size());
+                        msg.writer().writeByte(skillCount);
+                        for (int s = 0; s < skillCount; s++) {
+                            Skill skill = skillTemp.skillss.get(s);
                             msg.writer().writeShort(skill.skillId);
                             msg.writer().writeByte(skill.point);
                             msg.writer().writeLong(skill.powRequire);
@@ -293,8 +319,10 @@ public class DataGame {
                         }
                     } else {
                         //Thêm 2 skill trống 105, 106
-                        msg.writer().writeByte(skillTemp.skillss.size() + 2);
-                        for (Skill skill : skillTemp.skillss) {
+                        int skillCount = Math.min(253, skillTemp.skillss.size());
+                        msg.writer().writeByte(skillCount + 2);
+                        for (int s = 0; s < skillCount; s++) {
+                            Skill skill = skillTemp.skillss.get(s);
                             msg.writer().writeShort(skill.skillId);
                             msg.writer().writeByte(skill.point);
                             msg.writer().writeLong(skill.powRequire);
@@ -324,9 +352,12 @@ public class DataGame {
                 }
             }
             session.doSendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             Logger.logException(DataGame.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -343,10 +374,11 @@ public class DataGame {
         if (idtemp.length > 0 && idtemp[0] != 0) {
             idT = idtemp[0];
         }
-        Message msg;
+        int zoom = clampZoom(session);
+        Message msg = null;
         try {
             final byte[] effData = FileIO.readFile("data/effdata/DataEffect_" + idT);
-            final byte[] effImg = FileIO.readFile("data/effect/x" + session.zoomLevel + "/ImgEffect_" + idT + ".png");
+            final byte[] effImg = FileIO.readFile("data/effect/x" + zoom + "/ImgEffect_" + idT + ".png");
             if (effData == null || effImg == null) {
                 return;
             }
@@ -360,9 +392,12 @@ public class DataGame {
             msg.writer().writeInt(effImg.length);
             msg.writer().write(effImg);
             session.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -372,7 +407,7 @@ public class DataGame {
         }
         Message msg = null;
         try {
-            int zoom = (session.zoomLevel >= 1 && session.zoomLevel <= 4) ? session.zoomLevel : 1;
+            int zoom = clampZoom(session);
             byte[] versions = BG_ITEM_VERSION_BY_ZOOM[zoom];
             msg = new Message(-93);
             msg.writer().writeShort(versions.length);
@@ -388,9 +423,10 @@ public class DataGame {
     }
 
     public static void sendItemBGTemplate(MySession session, int id) {
-        Message msg;
+        int zoom = clampZoom(session);
+        Message msg = null;
         try {
-            final byte[] bg_temp = FileIO.readFile("data/item_bg_temp/x" + session.zoomLevel + "/" + id + ".png");
+            final byte[] bg_temp = FileIO.readFile("data/item_bg_temp/x" + zoom + "/" + id + ".png");
             if (bg_temp == null) {
                 return;
             }
@@ -399,14 +435,17 @@ public class DataGame {
             msg.writer().writeInt(bg_temp.length);
             msg.writer().write(bg_temp);
             session.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             Logger.logException(DataGame.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     public static void sendDataItemBG(MySession session) {
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(-31);
             msg.writer().writeShort(Manager.BG_ITEMS.size());
@@ -418,16 +457,20 @@ public class DataGame {
                 msg.writer().writeByte(0);
             }
             session.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     public static void sendIcon(MySession session, int id) {
-        Message msg;
+        int zoom = clampZoom(session);
+        Message msg = null;
         try {
-            final byte[] icon = FileIO.readFile("data/icon/x" + session.zoomLevel + "/" + id + ".png");
+            final byte[] icon = FileIO.readFile("data/icon/x" + zoom + "/" + id + ".png");
 
             if (icon == null) {
                 return;
@@ -438,9 +481,12 @@ public class DataGame {
             msg.writer().writeInt(icon.length);
             msg.writer().write(icon);
             session.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -450,7 +496,7 @@ public class DataGame {
         }
         Message msg = null;
         try {
-            int zoom = (session.zoomLevel >= 1 && session.zoomLevel <= 4) ? session.zoomLevel : 1;
+            int zoom = clampZoom(session);
             byte[] versions = SMALL_VERSION_BY_ZOOM[zoom];
             msg = new Message(-77);
             msg.writer().writeShort(versions.length);
@@ -466,10 +512,11 @@ public class DataGame {
     }
 
     public static void requestMobTemplate(MySession session, int id) {
-        Message msg;
+        int zoom = clampZoom(session);
+        Message msg = null;
         try {
 //            if (!session.check && id > 106) {
-//                byte[] mob = FileIO.readFile("data/mob/x" + session.zoomLevel + "/" + 0);
+//                byte[] mob = FileIO.readFile("data/mob/x" + zoom + "/" + 0);
 //                msg = new Message(11);
 //                msg.writer().writeByte(id);
 //                msg.writer().write(mob);
@@ -477,32 +524,44 @@ public class DataGame {
 //                msg.cleanup();
 //                return;
 //            }
-            final byte[] mob = FileIO.readFile("data/mob/x" + session.zoomLevel + "/" + id);
+            final byte[] mob = FileIO.readFile("data/mob/x" + zoom + "/" + id);
+            if (mob == null) {
+                return;
+            }
             msg = new Message(11);
             msg.writer().writeByte(id);
             msg.writer().write(mob);
             session.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     public static void sendTileSetInfo(MySession session) {
-        Message msg;
+        Message msg = null;
         try {
             final byte[] data = FileIO.readFile("data/map/tile_set_info");
+            if (data == null) {
+                return;
+            }
             msg = new Message(-82);
             msg.writer().write(data);
             session.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     //data vẽ map
     public static void sendMapTemp(MySession session, int id) {
-        Message msg;
+        Message msg = null;
         try {
             final byte[] data = FileIO.readFile("data/map/tile_map_data/" + id);
             if (data == null) {
@@ -512,9 +571,12 @@ public class DataGame {
             msg.writer().writeByte(10);
             msg.writer().write(data);
             session.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             Logger.logException(DataGame.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -536,7 +598,7 @@ public class DataGame {
                 || !imgName.matches("[A-Za-z0-9_.-]{1,64}") || imgName.contains("..")) {
             return;
         }
-        int zoom = Math.max(1, Math.min(4, session.zoomLevel));
+        int zoom = clampZoom(session);
         java.nio.file.Path base = java.nio.file.Paths.get("data", "img_by_name", "x" + zoom).toAbsolutePath().normalize();
         java.nio.file.Path target = base.resolve(imgName + ".png").normalize();
         if (!target.startsWith(base)) {
@@ -568,58 +630,74 @@ public class DataGame {
     }
 
     public static void sendVersionRes(ISession session) {
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(-74);
             msg.writer().writeByte(0);
             msg.writer().writeInt(vsRes);
             session.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     public static void sendSizeRes(MySession session) {
-        Message msg;
+        int zoom = clampZoom(session);
+        Message msg = null;
         try {
             msg = new Message(-74);
             msg.writer().writeByte(1);
-            final File[] files = new File("data/res/x" + session.zoomLevel).listFiles();
+            final File[] files = new File("data/res/x" + zoom).listFiles();
+            int count = 0;
             if (files != null) {
-                msg.writer().writeShort(files.length);
-            } else {
-                msg.writer().writeShort(0);
+                for (File f : files) {
+                    if (f != null && f.isFile()) {
+                        count++;
+                    }
+                }
             }
+            msg.writer().writeShort(Math.min(Short.MAX_VALUE, count));
             session.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     public static void sendRes(MySession session) {
-        Message msg;
+        int zoom = clampZoom(session);
+        Message msg = null;
         try {
-            File dir = new File("data/res/x" + session.zoomLevel);
+            File dir = new File("data/res/x" + zoom);
             File[] files = dir.listFiles();
             if (files != null) {
                 for (final File fileEntry : files) {
-                    if (!fileEntry.isFile()) {
+                    if (fileEntry == null || !fileEntry.isFile()) {
                         continue;
                     }
                     String original = fileEntry.getName();
+                    Message resMsg = null;
                     try {
                         byte[] res = Files.readAllBytes(fileEntry.toPath());
-                        msg = new Message(-74);
-                        msg.writer().writeByte(2);
-                        msg.writer().writeUTF(original);
-                        msg.writer().writeInt(res.length);
-                        msg.writer().write(res);
-                        session.sendMessage(msg);
-                        msg.cleanup();
+                        resMsg = new Message(-74);
+                        resMsg.writer().writeByte(2);
+                        resMsg.writer().writeUTF(original);
+                        resMsg.writer().writeInt(res.length);
+                        resMsg.writer().write(res);
+                        session.sendMessage(resMsg);
                     } catch (IOException e) {
                         Logger.logException(DataGame.class, e);
+                    } finally {
+                        if (resMsg != null) {
+                            resMsg.cleanup();
+                        }
                     }
                 }
             }
@@ -627,23 +705,29 @@ public class DataGame {
             msg.writer().writeByte(3);
             msg.writer().writeInt(vsRes);
             session.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             Logger.logException(DataGame.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     public static void sendLinkIP(MySession session) {
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(-29);
             msg.writer().writeByte(2);
             msg.writer().writeUTF(LINK_IP_PORT + ",0,0");
             msg.writer().writeByte(1);
             session.sendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 }

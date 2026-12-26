@@ -1,8 +1,7 @@
 package Bot;
 
-import java.util.Random;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 import item.Item;
 import map.Zone;
 import map.service.ChangeMapService;
@@ -12,6 +11,7 @@ import services.ChatGlobalService;
 import services.ItemService;
 import services.Service;
 import services_func.Trade;
+import services_func.TransactionService;
 
 public class BotGiaoDich {
    public int idItem;
@@ -38,64 +38,135 @@ public class BotGiaoDich {
    }
    
    public void update(){
+       if (this.bot == null) {
+           return;
+       }
+       synchronized (this) {
+           if (this.trade != null && !TransactionService.gI().check(this.bot)) {
+               this.trade = null;
+               this.pl = null;
+           }
+       }
        this.mapL();
        this.chat();
    }
    
    public String getChat(){
+        if (this.bot == null || this.bot.zone == null || this.bot.zone.map == null) {
+            return null;
+        }
         Item it = ItemService.gI().createNewItem((short) this.idItem);
         Item it1 = ItemService.gI().createNewItem((short) this.idItTd);
+        if (it == null || it.template == null || it1 == null || it1.template == null) {
+            return null;
+        }
         String text = String.format("p %s ja x%d %s/1 %s k%d", it.template.name , this.slot , it1.template.name , this.bot.zone.map.mapName , this.bot.zone.zoneId);
         return text;
    }
    
    public void chat(){
-       if (this.lastimeChat < (System.currentTimeMillis() - ((100 + new Random().nextInt(100)) * 1000))){
-       ChatGlobalService.gI().chat1(this.bot , this.getChat());
-       this.lastimeChat = System.currentTimeMillis();
-      }
-     if (this.lastimeChatTrain < (System.currentTimeMillis() - ((5 + new Random().nextInt(5)) * 1000))){
-      Service.gI().chat(this.bot , getChat());
-      this.lastimeChatTrain = System.currentTimeMillis();
-     }
+       if (this.bot == null || this.bot.zone == null || this.bot.zone.map == null) {
+           return;
+       }
+       String msg = this.getChat();
+       if (msg == null || msg.isEmpty()) {
+           return;
+       }
+       long now = System.currentTimeMillis();
+       if (this.lastimeChat < (now - ((100 + ThreadLocalRandom.current().nextInt(100)) * 1000L))){
+           ChatGlobalService.gI().chat1(this.bot , msg);
+           this.lastimeChat = now;
+       }
+       if (this.lastimeChatTrain < (now - ((5 + ThreadLocalRandom.current().nextInt(5)) * 1000L))){
+           Service.gI().chat(this.bot , msg);
+           this.lastimeChatTrain = now;
+       }
    }
    
    
-   public void activeTraDe(Player pl){
-      trade = new Trade(pl , bot);
+   public synchronized void activeTraDe(Player pl){
+      if (pl == null || this.bot == null) {
+          return;
+      }
+      if (this.trade != null) {
+          if (TransactionService.gI().check(this.bot)) {
+              Service.gI().sendThongBao(pl, "Bot đang giao dịch với người khác, vui lòng thử lại sau");
+              return;
+          }
+          this.trade = null;
+          this.pl = null;
+      }
+      this.trade = new Trade(pl , this.bot);
       this.pl = pl;
       this.trade.openTabTrade();
    }
   
-   public void CheckTraDe(List<Item> item){
+   public synchronized void CheckTraDe(List<Item> item){
+    if (this.trade == null) {
+        return;
+    }
+    if (this.slot <= 0 || item == null) {
+        this.trade.cancelTrade();
+        this.trade = null;
+        this.pl = null;
+        return;
+    }
     int slot1 = item.stream()
-    .filter(it -> it.template.id == this.idItTd && it.quantity >= this.slot)
+    .filter(it -> it != null && it.template != null && it.template.id == this.idItTd && it.quantity >= this.slot)
     .mapToInt(it -> it.quantity)
     .findFirst()
     .orElse(0);
-    boolean check = slot1 > 0;
+    boolean check = slot1 >= this.slot;
      if (check){
          active(slot1);
      } else {
          this.trade.cancelTrade();
+         this.trade = null;
+         this.pl = null;
      }
    }
    
-   public void active(int sl){
-       int sl1 = (int) Math.round((double) sl / this.slot);
+   public synchronized void active(int sl){
+       if (this.trade == null || this.bot == null) {
+           return;
+       }
+       if (this.slot <= 0 || sl < this.slot) {
+           this.trade.cancelTrade();
+           this.trade = null;
+           this.pl = null;
+           return;
+       }
+       int sl1 = Math.max(0, sl / this.slot);
+       if (sl1 <= 0) {
+           this.trade.cancelTrade();
+           this.trade = null;
+           this.pl = null;
+           return;
+       }
        Item it = ItemService.gI().createNewItem((short) this.idItem , sl1);
+       if (it == null || it.template == null) {
+           this.trade.cancelTrade();
+           this.trade = null;
+           this.pl = null;
+           return;
+       }
        this.trade.addItemBot(it);
        this.trade.lockTran(this.bot);
        this.trade.acceptTrade(this.bot);
    }
    
    public void mapL(){
-      if(this.bot.zone.map.mapId != 84){
+      if (this.bot == null) {
+          return;
+      }
+      if(this.bot.zone == null || this.bot.zone.map == null || this.bot.zone.map.mapId != 84){
           Zone zone = this.bot.getRandomZone(84);
           if(zone != null){
               ChangeMapService.gI().goToMap(this.bot, zone);
-              this.bot.zone.load_Me_To_Another(this.bot);
-              PlayerService.gI().playerMove(this.bot, 81 + new Random().nextInt(716), 336);
+              if (this.bot.zone != null) {
+                  this.bot.zone.load_Me_To_Another(this.bot);
+              }
+              PlayerService.gI().playerMove(this.bot, 81 + ThreadLocalRandom.current().nextInt(716), 336);
           }
       }
    }

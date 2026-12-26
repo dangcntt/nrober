@@ -16,12 +16,7 @@ import skill.PlayerSkill;
 import skill.Skill;
 import utils.Logger;
 import utils.SkillUtil;
-
-import java.util.List;
-import java.util.Random;
-import map.Map;
 import map.Zone;
-import map.service.ChangeMapService;
 
 public class BotAttackplayer extends Bot {
 
@@ -77,8 +72,8 @@ public class BotAttackplayer extends Bot {
                 findTarget();
             }
 
-            if (targetPlayer != null && targetPlayer.zone != null) {
-                if (this.zone == null || this.zone.map.mapId != targetPlayer.zone.map.mapId) {
+            if (targetPlayer != null && targetPlayer.zone != null && targetPlayer.zone.map != null) {
+                if (this.zone == null || this.zone.map == null || this.zone.map.mapId != targetPlayer.zone.map.mapId) {
                     changeMap(targetPlayer.zone.map.mapId);
                 } else {
                     followTarget();
@@ -92,12 +87,18 @@ public class BotAttackplayer extends Bot {
     }
 
     private void findTarget() {
+        if (this.zone == null || this.zone.map == null || this.location == null) {
+            return;
+        }
         List<Player> players = MapService.gI().getPlayersInMap(this.zone.map.mapId);
+        if (players == null) {
+            return;
+        }
         Player closest = null;
         int minDistance = Integer.MAX_VALUE;
 
         for (Player p : players) {
-            if (p == this || p.isDie() || !p.isPl()) {
+            if (p == null || p == this || p.isDie() || !p.isPl() || p.location == null) {
                 continue;
             }
             int dist = Math.abs(this.location.x - p.location.x);
@@ -138,7 +139,8 @@ public class BotAttackplayer extends Bot {
     }
 
     private void attackTarget() {
-        if (playerSkill == null || targetPlayer == null || targetPlayer.isDie()) {
+        if (playerSkill == null || playerSkill.skillSelect == null || this.nPoint == null
+                || targetPlayer == null || targetPlayer.isDie()) {
             return;
         }
 
@@ -156,8 +158,9 @@ public class BotAttackplayer extends Bot {
 
         Skill skill = playerSkill.skillSelect;
 
+        Message msg = null;
         try {
-            Message msg = new Message(-60);
+            msg = new Message(-60);
             msg.writer().writeInt((int) this.id);
             msg.writer().writeByte(skill.skillId);
             msg.writer().writeByte(1);
@@ -168,9 +171,12 @@ public class BotAttackplayer extends Bot {
             msg.writer().writeBoolean(targetPlayer.isDie());
             msg.writer().writeBoolean(nPoint.isCrit);
             Service.gI().sendMessAllPlayerInMap(this, msg);
-            msg.cleanup();
         } catch (Exception e) {
             Logger.logException(getClass(), e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
 
         hutHPMP(this, realDame, targetPlayer, null);
@@ -190,8 +196,8 @@ public class BotAttackplayer extends Bot {
                 return;
             }
 
-            Zone newZone = MapService.gI().getMapCanJoin(refPlayer, mapId, mapId);
-            if (newZone == null || this.zone == newZone) {
+            Zone newZone = MapService.gI().getMapCanJoin(refPlayer, mapId, -1);
+            if (newZone == null || newZone.map == null || this.zone == newZone) {
                 return;
             }
 
@@ -203,9 +209,12 @@ public class BotAttackplayer extends Bot {
             this.location.x = newZone.map.spawnX;
             this.location.y = newZone.map.spawnY;
             newZone.addBot(this);
-            for (Player pl : newZone.getPlayers()) {
-                if (pl != null && pl.session != null) {
-                    Service.gI().sendAppear(this, pl);
+            List<Player> players = newZone.getPlayers();
+            if (players != null) {
+                for (Player pl : players) {
+                    if (pl != null && pl.session != null) {
+                        Service.gI().sendAppear(this, pl);
+                    }
                 }
             }
         } catch (Exception e) {
@@ -214,7 +223,7 @@ public class BotAttackplayer extends Bot {
     }
 
     private void phanSatThuong(Player attacker, Player target, long dame) {
-        if (attacker == null) {
+        if (attacker == null || attacker.nPoint == null || target == null || target.nPoint == null) {
             return;
         }
         int percentPST = target.nPoint.tlPST;
@@ -247,6 +256,9 @@ public class BotAttackplayer extends Bot {
     }
 
     private void hutHPMP(Player player, long dame, Player pl, Mob mob) {
+        if (player == null || player.nPoint == null) {
+            return;
+        }
         int tiLeHutHp = player.nPoint.getTileHutHp(mob != null);
         int tiLeHutMp = player.nPoint.getTiLeHutMp();
 

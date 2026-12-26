@@ -64,13 +64,15 @@ public class LocalManager {
     }
 
     public static void close() {
-        LocalManager.ds.close();
+        if (LocalManager.ds != null) {
+            LocalManager.ds.close();
+        }
     }
 
     private static void loadProperties() {
         Properties properties = new Properties();
-        try {
-            properties.load(new FileInputStream("Config.properties"));
+        try (FileInputStream fis = new FileInputStream("Config.properties")) {
+            properties.load(fis);
             Object value;
             if ((value = properties.get("database.driver")) != null) {
                 LocalManager.DRIVER = String.valueOf(value);
@@ -97,7 +99,7 @@ public class LocalManager {
                 LocalManager.MAX_CONN = Integer.parseInt(String.valueOf(value));
             }
             if ((value = properties.get("database.lifetime")) != null) {
-                LocalManager.MAX_LIFE_TIME = Integer.parseInt(String.valueOf(value));
+                LocalManager.MAX_LIFE_TIME = Long.parseLong(String.valueOf(value));
             }
             if ((value = properties.get("database.log")) != null) {
                 LocalManager.LOG_QUERY = Boolean.parseBoolean(String.valueOf(value));
@@ -111,20 +113,13 @@ public class LocalManager {
     }
 
     public static LocalResultSet executeQuery(final String query) throws Exception {
-        try {
-            Connection con = getConnection();
-            try (PreparedStatement ps = con.prepareStatement(query)) {
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (LocalManager.LOG_QUERY) {
-                        Logger.log(Logger.GREEN, "Thực thi thành công câu lệnh: " + ps.toString() + "\n");
-                    }
-                    return new ResultSetImpl(rs) {};
-                }
-            } finally {
-                if (con != null) {
-                    con.close();
-                }
+        try (Connection con = getConnection();
+                PreparedStatement ps = con.prepareStatement(query);
+                ResultSet rs = ps.executeQuery()) {
+            if (LocalManager.LOG_QUERY) {
+                Logger.log(Logger.GREEN, "Thực thi thành công câu lệnh: " + ps.toString() + "\n");
             }
+            return new ResultSetImpl(rs) {};
         } catch (Exception ex) {
             Logger.log(Logger.RED, "Có lỗi xảy ra khi thực thi câu lệnh: " + query + "\n");
             throw ex;
@@ -161,18 +156,18 @@ public class LocalManager {
     }
 
     public static int executeUpdate(String query, final Object... objs) throws Exception {
-        if (query.indexOf("insert") == 0 && query.lastIndexOf("()") == query.length() - 2) {
-            final StringBuilder sb = new StringBuilder();
-            sb.append("(");
+        String trimmed = query.trim();
+        if (trimmed.regionMatches(true, 0, "insert", 0, 6) && trimmed.endsWith("()")) {
+            final StringBuilder sb = new StringBuilder("(");
             for (int i = 0; i < objs.length; ++i) {
                 sb.append("?");
                 if (i < objs.length - 1) {
                     sb.append(",");
-                } else {
-                    sb.append(")");
                 }
             }
-            query = query.replace("()", sb.toString());
+            sb.append(")");
+            int pos = query.lastIndexOf("()");
+            query = query.substring(0, pos) + sb.toString() + query.substring(pos + 2);
         }
         try (final Connection con = getConnection(); final PreparedStatement ps = con.prepareStatement(query)) {
             for (int j = 0; j < objs.length; ++j) {

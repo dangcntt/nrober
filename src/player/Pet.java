@@ -83,20 +83,21 @@ public class Pet extends Player {
 
     public void joinMapMaster() {
         if (status != GOHOME && status != FUSION && !isDie()) {
+            if (master == null || master.zone == null || master.zone.map == null) {
+                return;
+            }
             this.location.x = master.location.x + Util.nextInt(-10, 10);
             this.location.y = master.location.y;
             if (MapService.gI().isMapOffline(this.master.zone.map.mapId) || this.master.zone.map.mapId == 113) {
                 ChangeMapService.gI().goToMap(this, MapService.gI().getMapCanJoin(this, master.gender + 21, -1));
-                if (master != null) {
-                    Service.gI().clearPetAura(master);
-                }
+                Service.gI().clearPetAura(master);
                 return;
             }
             ChangeMapService.gI().goToMap(this, master.zone);
-            this.zone.load_Me_To_Another(this);
-            if (master != null) {
-                Service.gI().syncPetAura(master, true);
+            if (this.zone != null) {
+                this.zone.load_Me_To_Another(this);
             }
+            Service.gI().syncPetAura(master, true);
         }
     }
 
@@ -301,13 +302,18 @@ public class Pet extends Player {
     }
 
     public void unFusion() {
+        if (master == null) {
+            return;
+        }
         master.fusion.typeFusion = 0;
         this.status = PROTECT;
-        Service.gI().point(master);
-        joinMapMaster();
-        if (master != null) {
-            Service.gI().syncPetAura(master, true);
+        if (master.nPoint != null) {
+            master.nPoint.calPoint();
         }
+        if (!isDie()) {
+            joinMapMaster();
+        }
+        Service.gI().syncPetAura(master, true);
         fusionEffect(master.fusion.typeFusion);
         Service.gI().Send_Caitrang(master);
         Service.gI().point(master);
@@ -437,7 +443,7 @@ public class Pet extends Player {
                                 }
                             } else {
                                 this.playerSkill.skillSelect = getSkill(2);
-                                if (this.playerSkill.skillSelect.skillId != -1) {
+                                if (this.playerSkill.skillSelect != null && this.playerSkill.skillSelect.skillId != -1) {
                                     if (SkillService.gI().canUseSkillWithCooldown(this) && canAttack()) {
                                         if (SkillService.gI().canUseSkillWithMana(this)) {
                                             SkillService.gI().useSkill(this, playerAttack, null, -1, null);
@@ -475,7 +481,7 @@ public class Pet extends Player {
                                 }
                             } else {
                                 this.playerSkill.skillSelect = getSkill(2);
-                                if (this.playerSkill.skillSelect.skillId != -1) {
+                                if (this.playerSkill.skillSelect != null && this.playerSkill.skillSelect.skillId != -1) {
                                     if (SkillService.gI().canUseSkillWithCooldown(this) && canAttack()) {
                                         if (SkillService.gI().canUseSkillWithMana(this)) {
                                             SkillService.gI().useSkill(this, null, mobAttack, -1, null);
@@ -515,7 +521,7 @@ public class Pet extends Player {
                                     if (SkillService.gI().canUseSkillWithMana(this)) {
                                         PlayerService.gI().playerMove(this, playerAttack.location.x + Util.nextInt(-60, 60), playerAttack.location.y);
                                         SkillService.gI().useSkill(this, playerAttack, null, -1, null);
-                                        if (getSkill(5) != null) {
+                                        if (this.playerSkill.skills.size() >= 5 && getSkill(5) != null) {
                                             useSkill5();
                                         }
                                     } else {
@@ -524,7 +530,7 @@ public class Pet extends Player {
                                 }
                             } else {
                                 this.playerSkill.skillSelect = getSkill(2);
-                                if (this.playerSkill.skillSelect.skillId != -1) {
+                                if (this.playerSkill.skillSelect != null && this.playerSkill.skillSelect.skillId != -1) {
                                     if (SkillService.gI().canUseSkillWithCooldown(this) && canAttack()) {
                                         if (SkillService.gI().canUseSkillWithMana(this)) {
                                             SkillService.gI().useSkill(this, playerAttack, null, -1, null);
@@ -562,10 +568,14 @@ public class Pet extends Player {
                                 }
                             } else {
                                 this.playerSkill.skillSelect = getSkill(2);
-                                if (this.playerSkill.skillSelect.skillId != -1) {
-                                    if (SkillService.gI().canUseSkillWithMana(this)) {
-                                        PlayerService.gI().playerMove(this, mobAttack.location.x + Util.nextInt(-20, 20), mobAttack.location.y);
-                                        SkillService.gI().useSkill(this, null, mobAttack, -1, null);
+                                if (this.playerSkill.skillSelect != null && this.playerSkill.skillSelect.skillId != -1) {
+                                    if (SkillService.gI().canUseSkillWithCooldown(this) && canAttack()) {
+                                        if (SkillService.gI().canUseSkillWithMana(this)) {
+                                            PlayerService.gI().playerMove(this, mobAttack.location.x + Util.nextInt(-20, 20), mobAttack.location.y);
+                                            SkillService.gI().useSkill(this, null, mobAttack, -1, null);
+                                        } else {
+                                            askPea();
+                                        }
                                     }
                                 } else {
                                     this.playerSkill.skillSelect = getSkill(1);
@@ -609,10 +619,13 @@ public class Pet extends Player {
                     case HTVV:
                         if (master.gender == 1) {
                             fusionEffect(ConstPlayer.LUONG_LONG_NHAT_THE);
+                            Service.gI().clearPetAura(master);
                             ChangeMapService.gI().exitMap(this);
                             Service.gI().addSMTN(master, (byte) 1, this.nPoint.power, true);
-                            master.pet = null;
-                            Service.gI().sendHavePet(master);
+                            Player m = master;
+                            m.pet = null;
+                            this.dispose();
+                            Service.gI().sendHavePet(m);
                         }
                         break;
                 }
@@ -776,7 +789,21 @@ public class Pet extends Player {
                     short y = dy;
                     byte dir = 1;
 
-                    Player target = this.zone.findNearestPlayer(this);
+                    if (this.zone == null) {
+                        return false;
+                    }
+                    Player target = null;
+                    int minDis = Integer.MAX_VALUE;
+                    for (Player p : this.zone.getPlayers()) {
+                        if (p != null && !p.isDie() && !this.equals(p) && !p.equals(this.master)
+                                && SkillService.gI().canAttackPlayer(this, p)) {
+                            int d = Math.abs(p.location.x - this.location.x);
+                            if (d < minDis) {
+                                minDis = d;
+                                target = p;
+                            }
+                        }
+                    }
                     Mob mobTarget = this.zone.findNearestMob(this);
 
                     if (target != null) {
@@ -878,7 +905,11 @@ public class Pet extends Player {
             return idOutfitHalloween[effectSkill.idOutfitHalloween][this.gender][0];
         }
         if (effectSkill != null && effectSkill.isMonkey) {
-            return (short) ConstPlayer.HEADMONKEY[effectSkill.levelMonkey - 1];
+            int monkeyIdx = effectSkill.levelMonkey - 1;
+            if (monkeyIdx >= 0 && monkeyIdx < ConstPlayer.HEADMONKEY.length) {
+                return (short) ConstPlayer.HEADMONKEY[monkeyIdx];
+            }
+            return (short) ConstPlayer.HEADMONKEY[0];
         } else if (effectSkill != null && effectSkill.isSocola) {
             return 412;
         } else if (this.typePet == 1) {
@@ -1157,6 +1188,10 @@ public class Pet extends Player {
     }
 
     private Skill getSkill(int indexSkill) {
+        if (this.playerSkill == null || this.playerSkill.skills == null
+                || indexSkill < 1 || indexSkill > this.playerSkill.skills.size()) {
+            return null;
+        }
         return this.playerSkill.skills.get(indexSkill - 1);
     }
 

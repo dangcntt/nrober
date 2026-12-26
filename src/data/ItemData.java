@@ -64,7 +64,7 @@ public class ItemData {
     }
 
     private static void updateItemOptionItemplate(MySession session) {
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(-28);
             msg.writer().writeByte(8);
@@ -78,14 +78,17 @@ public class ItemData {
                 msg.writer().writeByte(io.type);
             }
             session.doSendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     private static void updateItemTemplate(MySession session, int count) {
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(-28);
             msg.writer().writeByte(8);
@@ -106,14 +109,17 @@ public class ItemData {
                 msg.writer().writeBoolean(itemTemplate.isUpToUp);
             }
             session.doSendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     private static void updateItemTemplate(MySession session, int start, int end) {
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(-28);
             msg.writer().writeByte(8);
@@ -135,14 +141,17 @@ public class ItemData {
                 msg.writer().writeBoolean(Manager.ITEM_TEMPLATES.get(i).isUpToUp);
             }
             session.doSendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
     private static void updateItemArrHead2FTemplate(MySession session) {
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(-28);
             msg.writer().writeByte(8);
@@ -156,9 +165,12 @@ public class ItemData {
                 }
             }
             session.doSendMessage(msg);
-            msg.cleanup();
         } catch (Exception e) {
             e.printStackTrace();
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 }

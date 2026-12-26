@@ -28,8 +28,12 @@ public class MapService {
     }
 
     public WayPoint getWaypointPlayerIn(Player player) {
+        if (player == null || player.zone == null || player.zone.map == null
+                || player.zone.map.wayPoints == null || player.location == null) {
+            return null;
+        }
         for (WayPoint wp : player.zone.map.wayPoints) {
-            if (player.location.x >= wp.minX && player.location.x <= wp.maxX && player.location.y >= wp.minY && player.location.y <= wp.maxY) {
+            if (wp != null && player.location.x >= wp.minX && player.location.x <= wp.maxX && player.location.y >= wp.minY && player.location.y <= wp.maxY) {
                 return wp;
             }
         }
@@ -42,20 +46,19 @@ public class MapService {
      */
     public int[][] readTileIndexTileType(int tileTypeFocus) {
         int[][] tileIndexTileType = null;
-        try {
-            DataInputStream dis = new DataInputStream(new FileInputStream("data/map/tile_set_info"));
-            int numTileMap = dis.readByte();
+        try (DataInputStream dis = new DataInputStream(new FileInputStream("data/map/tile_set_info"))) {
+            int numTileMap = dis.readUnsignedByte();
             tileIndexTileType = new int[numTileMap][];
             for (int i = 0; i < numTileMap; i++) {
-                int numTileOfMap = dis.readByte();
+                int numTileOfMap = dis.readUnsignedByte();
                 for (int j = 0; j < numTileOfMap; j++) {
                     int tileType = dis.readInt();
-                    int numIndex = dis.readByte();
+                    int numIndex = dis.readUnsignedByte();
                     if (tileType == tileTypeFocus) {
                         tileIndexTileType[i] = new int[numIndex];
                     }
                     for (int k = 0; k < numIndex; k++) {
-                        int typeIndex = dis.readByte();
+                        int typeIndex = dis.readUnsignedByte();
                         if (tileType == tileTypeFocus) {
                             tileIndexTileType[i][k] = typeIndex;
                         }
@@ -87,13 +90,19 @@ public class MapService {
 
     public Zone getMapCanJoin(Player player, int mapId, int zoneId) {
         if (isMapOffline(mapId)) {
-            return getMapById(mapId).zones.get(0);
+            Map offlineMap = getMapById(mapId);
+            if (offlineMap == null || offlineMap.zones == null || offlineMap.zones.isEmpty()) {
+                return null;
+            }
+            return offlineMap.zones.get(0);
         }
 
         if (this.isMapDoanhTrai(mapId) && (player.zone == null || player.clan == null || player.clan.doanhTrai == null)) {
             Zone zone = getZone(21 + player.gender);
-            player.location.x = Util.nextInt(100, zone.map.mapWidth - 100);
-            player.location.y = zone.map.yPhysicInTop(player.location.x, 100);
+            if (zone != null && zone.map != null) {
+                player.location.x = Util.nextInt(100, zone.map.mapWidth - 100);
+                player.location.y = zone.map.yPhysicInTop(player.location.x, 100);
+            }
             return zone;
         }
 
@@ -101,40 +110,43 @@ public class MapService {
             if (player.clan == null || player.clan.BanDoKhoBau == null || player.zone == null) {
                 // Đưa về zone mặc định an toàn
                 Zone zone = getZone(5);
-                player.location.x = Util.nextInt(100, zone.map.mapWidth - 100);
-                player.location.y = zone.map.yPhysicInTop(player.location.x, 100);
+                if (zone != null && zone.map != null) {
+                    player.location.x = Util.nextInt(100, zone.map.mapWidth - 100);
+                    player.location.y = zone.map.yPhysicInTop(player.location.x, 100);
+                }
                 return zone;
             }
         }
 
         if (this.isMapKhiGasHuyDiet(mapId) && (player.zone == null || player.clan == null || player.clan.KhiGasHuyDiet == null)) {
             Zone zone = getZone(5);
-            player.location.x = Util.nextInt(100, zone.map.mapWidth - 100);
-            player.location.y = zone.map.yPhysicInTop(player.location.x, 100);
+            if (zone != null && zone.map != null) {
+                player.location.x = Util.nextInt(100, zone.map.mapWidth - 100);
+                player.location.y = zone.map.yPhysicInTop(player.location.x, 100);
+            }
             return zone;
         }
 
         if (this.isMapConDuongRanDoc(mapId) && (player.zone == null || player.clan == null || player.clan.ConDuongRanDoc == null)) {
             Zone zone = getZone(48);
-            player.location.x = Util.nextInt(100, zone.map.mapWidth - 100);
-            player.location.y = zone.map.yPhysicInTop(player.location.x, 100);
+            if (zone != null && zone.map != null) {
+                player.location.x = Util.nextInt(100, zone.map.mapWidth - 100);
+                player.location.y = zone.map.yPhysicInTop(player.location.x, 100);
+            }
             return zone;
         }
 
         if (this.isMapDoanhTrai(mapId) && player.clan != null && player.clan.doanhTrai != null) {
-            if (this.isMapDoanhTrai(player.zone.map.mapId)) {
+            Zone targetZone = player.clan.doanhTrai.getMapById(mapId);
+            if (targetZone == null) {
+                return null;
+            }
+            if (player.zone != null && player.zone.map != null && this.isMapDoanhTrai(player.zone.map.mapId)) {
                 boolean allCharactersDead = true;
 
-                for (Mob mob : player.clan.doanhTrai.getMapById(mapId).mobs) {
-                    if (!mob.isDie()) {
-                        allCharactersDead = false;
-                        break;
-                    }
-                }
-
-                if (allCharactersDead) {
-                    for (Player boss : player.clan.doanhTrai.getMapById(mapId).getBosses()) {
-                        if (!boss.isDie()) {
+                if (targetZone.mobs != null) {
+                    for (Mob mob : targetZone.mobs) {
+                        if (mob != null && !mob.isDie()) {
                             allCharactersDead = false;
                             break;
                         }
@@ -142,38 +154,46 @@ public class MapService {
                 }
 
                 if (allCharactersDead) {
-                    return player.clan.doanhTrai.getMapById(mapId);
+                    for (Player boss : targetZone.getBosses()) {
+                        if (boss != null && !boss.isDie()) {
+                            allCharactersDead = false;
+                            break;
+                        }
+                    }
                 }
 
-                for (Mob mob : player.zone.mobs) {
-                    if (!mob.isDie()) {
-                        return null;
+                if (allCharactersDead) {
+                    return targetZone;
+                }
+
+                if (player.zone.mobs != null) {
+                    for (Mob mob : player.zone.mobs) {
+                        if (mob != null && !mob.isDie()) {
+                            return null;
+                        }
                     }
                 }
 
                 for (Player boss : player.zone.getBosses()) {
-                    if (!boss.isDie()) {
+                    if (boss != null && !boss.isDie()) {
                         return null;
                     }
                 }
             }
-            return player.clan.doanhTrai.getMapById(mapId);
+            return targetZone;
         }
 
         if (this.isMapBanDoKhoBau(mapId) && player.clan != null && player.clan.BanDoKhoBau != null) {
-            if (this.isMapBanDoKhoBau(player.zone.map.mapId)) {
+            Zone targetZone = player.clan.BanDoKhoBau.getMapById(mapId);
+            if (targetZone == null) {
+                return null;
+            }
+            if (player.zone != null && player.zone.map != null && this.isMapBanDoKhoBau(player.zone.map.mapId)) {
                 boolean allCharactersDead = true;
 
-                for (Mob mob : player.clan.BanDoKhoBau.getMapById(mapId).mobs) {
-                    if (!mob.isDie()) {
-                        allCharactersDead = false;
-                        break;
-                    }
-                }
-
-                if (allCharactersDead) {
-                    for (Player boss : player.clan.BanDoKhoBau.getMapById(mapId).getBosses()) {
-                        if (!boss.isDie()) {
+                if (targetZone.mobs != null) {
+                    for (Mob mob : targetZone.mobs) {
+                        if (mob != null && !mob.isDie()) {
                             allCharactersDead = false;
                             break;
                         }
@@ -181,38 +201,46 @@ public class MapService {
                 }
 
                 if (allCharactersDead) {
-                    return player.clan.BanDoKhoBau.getMapById(mapId);
+                    for (Player boss : targetZone.getBosses()) {
+                        if (boss != null && !boss.isDie()) {
+                            allCharactersDead = false;
+                            break;
+                        }
+                    }
                 }
 
-                for (Mob mob : player.zone.mobs) {
-                    if (!mob.isDie()) {
-                        return null;
+                if (allCharactersDead) {
+                    return targetZone;
+                }
+
+                if (player.zone.mobs != null) {
+                    for (Mob mob : player.zone.mobs) {
+                        if (mob != null && !mob.isDie()) {
+                            return null;
+                        }
                     }
                 }
 
                 for (Player boss : player.zone.getBosses()) {
-                    if (!boss.isDie()) {
+                    if (boss != null && !boss.isDie()) {
                         return null;
                     }
                 }
             }
-            return player.clan.BanDoKhoBau.getMapById(mapId);
+            return targetZone;
         }
 
         if (this.isMapKhiGasHuyDiet(mapId) && player.clan != null && player.clan.KhiGasHuyDiet != null) {
-            if (this.isMapKhiGasHuyDiet(player.zone.map.mapId)) {
+            Zone targetZone = player.clan.KhiGasHuyDiet.getMapById(mapId);
+            if (targetZone == null) {
+                return null;
+            }
+            if (player.zone != null && player.zone.map != null && this.isMapKhiGasHuyDiet(player.zone.map.mapId)) {
                 boolean allCharactersDead = true;
 
-                for (Mob mob : player.clan.KhiGasHuyDiet.getMapById(mapId).mobs) {
-                    if (!mob.isDie()) {
-                        allCharactersDead = false;
-                        break;
-                    }
-                }
-
-                if (allCharactersDead) {
-                    for (Player boss : player.clan.KhiGasHuyDiet.getMapById(mapId).getBosses()) {
-                        if (!boss.isDie()) {
+                if (targetZone.mobs != null) {
+                    for (Mob mob : targetZone.mobs) {
+                        if (mob != null && !mob.isDie()) {
                             allCharactersDead = false;
                             break;
                         }
@@ -220,38 +248,46 @@ public class MapService {
                 }
 
                 if (allCharactersDead) {
-                    return player.clan.KhiGasHuyDiet.getMapById(mapId);
+                    for (Player boss : targetZone.getBosses()) {
+                        if (boss != null && !boss.isDie()) {
+                            allCharactersDead = false;
+                            break;
+                        }
+                    }
                 }
 
-                for (Mob mob : player.zone.mobs) {
-                    if (!mob.isDie()) {
-                        return null;
+                if (allCharactersDead) {
+                    return targetZone;
+                }
+
+                if (player.zone.mobs != null) {
+                    for (Mob mob : player.zone.mobs) {
+                        if (mob != null && !mob.isDie()) {
+                            return null;
+                        }
                     }
                 }
 
                 for (Player boss : player.zone.getBosses()) {
-                    if (!boss.isDie()) {
+                    if (boss != null && !boss.isDie()) {
                         return null;
                     }
                 }
             }
-            return player.clan.KhiGasHuyDiet.getMapById(mapId);
+            return targetZone;
         }
 
         if (this.isMapConDuongRanDoc(mapId) && player.clan != null && player.clan.ConDuongRanDoc != null) {
-            if (this.isMapConDuongRanDoc(player.zone.map.mapId)) {
+            Zone targetZone = player.clan.ConDuongRanDoc.getMapById(mapId);
+            if (targetZone == null) {
+                return null;
+            }
+            if (player.zone != null && player.zone.map != null && this.isMapConDuongRanDoc(player.zone.map.mapId)) {
                 boolean allCharactersDead = true;
 
-                for (Mob mob : player.clan.ConDuongRanDoc.getMapById(mapId).mobs) {
-                    if (!mob.isDie()) {
-                        allCharactersDead = false;
-                        break;
-                    }
-                }
-
-                if (allCharactersDead) {
-                    for (Player boss : player.clan.ConDuongRanDoc.getMapById(mapId).getBosses()) {
-                        if (!boss.isDie()) {
+                if (targetZone.mobs != null) {
+                    for (Mob mob : targetZone.mobs) {
+                        if (mob != null && !mob.isDie()) {
                             allCharactersDead = false;
                             break;
                         }
@@ -259,22 +295,33 @@ public class MapService {
                 }
 
                 if (allCharactersDead) {
-                    return player.clan.ConDuongRanDoc.getMapById(mapId);
+                    for (Player boss : targetZone.getBosses()) {
+                        if (boss != null && !boss.isDie()) {
+                            allCharactersDead = false;
+                            break;
+                        }
+                    }
                 }
 
-                for (Mob mob : player.zone.mobs) {
-                    if (!mob.isDie()) {
-                        return null;
+                if (allCharactersDead) {
+                    return targetZone;
+                }
+
+                if (player.zone.mobs != null) {
+                    for (Mob mob : player.zone.mobs) {
+                        if (mob != null && !mob.isDie()) {
+                            return null;
+                        }
                     }
                 }
 
                 for (Player boss : player.zone.getBosses()) {
-                    if (!boss.isDie()) {
+                    if (boss != null && !boss.isDie()) {
                         return null;
                     }
                 }
             }
-            return player.clan.ConDuongRanDoc.getMapById(mapId);
+            return targetZone;
         }
 
         //**********************************************************************
@@ -291,24 +338,36 @@ public class MapService {
 
     public Zone getZone(int mapId) {
         Map map = getMapById(mapId);
-        if (map == null) {
+        if (map == null || map.zones == null || map.zones.isEmpty()) {
             return null;
         }
 
-        int z = Util.nextInt(0, map.zones.size() - 1);
-        //  int z = 0;
-        while (map.zones.get(z).getNumOfPlayers() >= map.zones.get(z).maxPlayer) {
-            z = Util.nextInt(0, map.zones.size() - 1);
-            //    z++;
+        int size = map.zones.size();
+        int start = Util.nextInt(0, size - 1);
+        Zone leastCrowded = null;
+        int minPlayers = Integer.MAX_VALUE;
+        for (int i = 0; i < size; i++) {
+            Zone z = map.zones.get((start + i) % size);
+            if (z == null) {
+                continue;
+            }
+            int numPlayers = z.getNumOfPlayers();
+            if (z.maxPlayer > 0 && numPlayers < z.maxPlayer) {
+                return z;
+            }
+            if (numPlayers < minPlayers) {
+                minPlayers = numPlayers;
+                leastCrowded = z;
+            }
         }
-        return map.zones.get(z);
+        return leastCrowded;
     }
 
     public Zone getZoneByMapIDAndZoneID(int mapId, int zoneId) {
         Zone zoneJoin = null;
         try {
             Map map = getMapById(mapId);
-            if (map != null) {
+            if (map != null && map.zones != null && zoneId >= 0 && zoneId < map.zones.size()) {
                 zoneJoin = map.zones.get(zoneId);
             }
         } catch (Exception e) {
@@ -341,7 +400,7 @@ public class MapService {
         Map map = MapService.gI().getMapById(mapId);
         Zone zone = null;
         try {
-            if (map != null) {
+            if (map != null && map.zones != null && !map.zones.isEmpty()) {
                 zone = map.zones.get(Util.nextInt(map.zones.size()));
             }
         } catch (Exception e) {
@@ -400,7 +459,10 @@ public class MapService {
     public List<Zone> getMapBlackBall() {
         List<Zone> list = new ArrayList<>();
         for (int i = 0; i < 7; i++) {
-            list.add(getMapById(85 + i).zones.get(0));
+            Map m = getMapById(85 + i);
+            if (m != null && m.zones != null && !m.zones.isEmpty()) {
+                list.add(m.zones.get(0));
+            }
         }
         return list;
     }
@@ -408,33 +470,40 @@ public class MapService {
     public List<Zone> getMapMaBu() {
         List<Zone> list = new ArrayList<>();
         for (int i = 0; i < 7; i++) {
-            list.add(getMapById(114 + i).zones.get(0));
+            Map m = getMapById(114 + i);
+            if (m != null && m.zones != null && !m.zones.isEmpty()) {
+                list.add(m.zones.get(0));
+            }
         }
         return list;
     }
 
     private void addListMapCapsule(Player pl, List<Zone> list, Zone zone) {
         for (Zone z : list) {
-            if (z != null && zone != null && z.map.mapId == zone.map.mapId) {
+            if (z != null && zone != null && z.map != null && zone.map != null && z.map.mapId == zone.map.mapId) {
                 return;
             }
         }
-        if (zone != null && pl.zone.map.mapId != zone.map.mapId) {
+        if (zone != null && zone.map != null && pl != null && pl.zone != null && pl.zone.map != null
+                && pl.zone.map.mapId != zone.map.mapId) {
             list.add(zone);
         }
     }
 
     public void sendPlayerMove(Player player) {
-        Message msg;
+        Message msg = null;
         try {
             msg = new Message(-7);
             msg.writer().writeInt((int) player.id);
             msg.writer().writeShort(player.location.x);
             msg.writer().writeShort(player.location.y);
             Service.gI().sendMessAnotherNotMeInMap(player, msg);
-            msg.cleanup();
         } catch (Exception e) {
             Logger.logException(MapService.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
         }
     }
 
@@ -472,17 +541,23 @@ public class MapService {
     }
 
     public boolean isMapCold(Map map) {
+        if (map == null) {
+            return false;
+        }
         int mapId = map.mapId;
         return (mapId >= 105 && mapId <= 110) || mapId == 152;
     }
 
     public boolean isMapTuongLai(Map map) {
+        if (map == null) {
+            return false;
+        }
         int mapId = map.mapId;
         return mapId >= 92 && mapId <= 103;
     }
 
     public boolean isMapCold(int mapId) {
-        return mapId >= 105 && mapId <= 110;
+        return (mapId >= 105 && mapId <= 110) || mapId == 152;
     }
 
     public boolean isMapDoanhTrai(int mapId) {

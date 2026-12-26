@@ -33,12 +33,23 @@ public class ItemMap {
     public boolean isPickedUp;
     public String id;
 
+    private static int nextItemMapId(Zone zone) {
+        if (zone == null) {
+            return 0;
+        }
+        synchronized (zone) {
+            int next = zone.countItemAppeaerd + 1;
+            if (next < 1 || next > 32766) {
+                next = 1;
+            }
+            zone.countItemAppeaerd = next;
+            return next;
+        }
+    }
+
     public ItemMap(Zone zone, int tempId, int quantity, int x, int y, long playerId) {
         this.zone = zone;
-        this.itemMapId = zone.countItemAppeaerd++;
-        if (zone.countItemAppeaerd >= 2000000000) {
-            zone.countItemAppeaerd = 0;
-        }
+        this.itemMapId = nextItemMapId(zone);
         this.itemTemplate = ItemService.gI().getTemplate((short) tempId);
         this.quantity = quantity;
         this.x = x;
@@ -46,18 +57,17 @@ public class ItemMap {
         this.playerId = playerId != -1 ? Math.abs(playerId) : playerId;
         this.createTime = System.currentTimeMillis();
         this.options = new ArrayList<>();
-        this.isBlackBall = ItemMapService.gI().isBlackBall(this.itemTemplate.id);
-        this.isNamecBall = ItemMapService.gI().isNamecBall(this.itemTemplate.id);
+        this.isBlackBall = this.itemTemplate != null && ItemMapService.gI().isBlackBall(this.itemTemplate.id);
+        this.isNamecBall = this.itemTemplate != null && ItemMapService.gI().isNamecBall(this.itemTemplate.id);
         this.lastTimeMoveToPlayer = System.currentTimeMillis();
-        this.zone.addItem(this);
+        if (this.zone != null) {
+            this.zone.addItem(this);
+        }
     }
 
     public ItemMap(Zone zone, ItemTemplate temp, int quantity, int x, int y, long playerId) {
         this.zone = zone;
-        this.itemMapId = zone.countItemAppeaerd++;
-        if (zone.countItemAppeaerd >= 2000000000) {
-            zone.countItemAppeaerd = 0;
-        }
+        this.itemMapId = nextItemMapId(zone);
         this.itemTemplate = temp;
         this.quantity = quantity;
         this.x = x;
@@ -65,26 +75,37 @@ public class ItemMap {
         this.playerId = playerId != -1 ? Math.abs(playerId) : playerId;
         this.createTime = System.currentTimeMillis();
         this.options = new ArrayList<>();
-        this.isBlackBall = ItemMapService.gI().isBlackBall(this.itemTemplate.id);
-        this.isNamecBall = ItemMapService.gI().isNamecBall(this.itemTemplate.id);
+        this.isBlackBall = this.itemTemplate != null && ItemMapService.gI().isBlackBall(this.itemTemplate.id);
+        this.isNamecBall = this.itemTemplate != null && ItemMapService.gI().isNamecBall(this.itemTemplate.id);
         this.lastTimeMoveToPlayer = System.currentTimeMillis();
-        this.zone.addItem(this);
+        if (this.zone != null) {
+            this.zone.addItem(this);
+        }
     }
 
     public ItemMap(ItemMap itemMap) {
         this.zone = itemMap.zone;
-        this.itemMapId = itemMap.itemMapId;
+        this.itemMapId = nextItemMapId(itemMap.zone);
         this.itemTemplate = itemMap.itemTemplate;
         this.quantity = itemMap.quantity;
         this.x = itemMap.x;
         this.y = itemMap.y;
         this.playerId = itemMap.playerId;
-        this.options = itemMap.options;
+        this.options = new ArrayList<>();
+        if (itemMap.options != null) {
+            for (ItemOption opt : itemMap.options) {
+                if (opt != null) {
+                    this.options.add(new ItemOption(opt));
+                }
+            }
+        }
         this.isBlackBall = itemMap.isBlackBall;
         this.isNamecBall = itemMap.isNamecBall;
         this.lastTimeMoveToPlayer = itemMap.lastTimeMoveToPlayer;
         this.createTime = System.currentTimeMillis();
-        this.zone.addItem(this);
+        if (this.zone != null) {
+            this.zone.addItem(this);
+        }
     }
 
     public void update() {
@@ -133,8 +154,11 @@ public class ItemMap {
     }
 
     private boolean findPlayerByID(long id) {
+        if (this.zone == null) {
+            return false;
+        }
         for (Player pl : this.zone.getPlayers()) {
-            if (pl.id == id) {
+            if (pl != null && pl.id == id) {
                 return true;
             }
         }
@@ -142,6 +166,9 @@ public class ItemMap {
     }
 
     private void satelliteUpdate() {
+        if (this.zone == null) {
+            return;
+        }
         for (Player pl : this.zone.getPlayers()) {
             if (!pl.isDie() && Util.getDistance(pl.location.x, pl.location.y, x, y) < 200 && pl.satellite != null && (pl.id == this.playerId || this.clanId != -1 && pl.clan != null && pl.clan.id == this.clanId)) {
                 switch (this.itemTemplate.id) {

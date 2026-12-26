@@ -1,14 +1,15 @@
 package Bot;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import server.ServerManager;
+import utils.Logger;
 
 public class BotManager implements Runnable {
 
     public static BotManager i;
 
-    public List<Bot> bot = new ArrayList<>();
+    public List<Bot> bot = new CopyOnWriteArrayList<>();
 
     public static BotManager gI() {
         if (i == null) {
@@ -27,9 +28,13 @@ public class BotManager implements Runnable {
             try {
                 long st = System.currentTimeMillis();
 
-                for (Bot bot : new ArrayList<>(this.bot)) {
-                    if (bot != null) {
-                        bot.update();
+                for (Bot b : this.bot) {
+                    if (b != null) {
+                        try {
+                            b.update();
+                        } catch (Exception e) {
+                            Logger.logException(BotManager.class, e);
+                        }
                     }
                 }
 

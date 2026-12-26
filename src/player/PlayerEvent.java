@@ -24,7 +24,10 @@ public class PlayerEvent {
     }
     
     public void subEventPoint(int num) {
-        eventPoint -= num;
+        if (num <= 0) {
+            return;
+        }
+        eventPoint = Math.max(0, eventPoint - num);
     }
 
     public void update() {
