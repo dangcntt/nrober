@@ -11,6 +11,7 @@ import network.Message;
 import npc.Npc;
 import player.NPoint;
 import player.Player;
+import player.SetClothes;
 import player_badges.BadgesData;
 import player_badges.BadgesService;
 import player_badges.BagesTemplate;
@@ -240,10 +241,15 @@ public class Whis extends Npc {
 
     private void openLimitPower120BMenu(Player player) {
         int maxWhis = Math.max(player.traning != null ? player.traning.getTop() : 0, player.thachdauwhis);
+        int reqTier = OpenPowerService.getRequiredEquipTierForNextLimit((byte) Math.max(player.nPoint.limitPower, 10));
+        String reqText = reqTier > 0
+                ? "\nYêu cầu trang bị: Đủ 5 món " + SetClothes.getEquipTierName(reqTier) + " trở lên"
+                : "";
         createOtherMenu(player, MENU_OPEN_LIMIT_120B,
                 "Ta có thể giúp ngươi mở giới hạn sức mạnh vượt ngưỡng 100 tỷ.\n"
                 + "Thành tích Whis cao nhất của con: LV " + maxWhis
-                + "\nChi phí mỗi lần mở: " + Util.numberToMoney(OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER) + " vàng",
+                + "\nChi phí mỗi lần mở: " + Util.numberToMoney(OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER) + " vàng"
+                + reqText,
                 "Mở giới hạn\n110 tỷ (Sư phụ)",
                 "Mở giới hạn\n120 tỷ (Sư phụ)",
                 "Mở giới hạn\nĐệ tử (100-120 tỷ)",

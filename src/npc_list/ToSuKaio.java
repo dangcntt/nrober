@@ -7,6 +7,7 @@ import npc.Npc;
 import player.Player;
 import map.service.NpcService;
 import player.NPoint;
+import player.SetClothes;
 import services.OpenPowerService;
 import services.Service;
 import utils.Util;
@@ -74,9 +75,13 @@ public class ToSuKaio extends Npc {
     private void showLimitPowerMyself(Player player) {
         if (player.nPoint.limitPower < NPoint.MAX_LIMIT) {
             if (player.nPoint.limitPower >= 5 && player.nPoint.limitPower < 10) {
+                int reqTier = OpenPowerService.getRequiredEquipTierForNextLimit(player.nPoint.limitPower);
+                String reqText = reqTier > 0
+                        ? "\nYêu cầu trang bị: Đủ 5 món " + SetClothes.getEquipTierName(reqTier) + " trở lên"
+                        : "";
                 this.createOtherMenu(player, ConstNpc.OPEN_POWER_MYSEFT,
                         "Ta sẽ truyền năng lượng giúp con mở giới hạn sức mạnh của bản thân lên "
-                        + Util.numberToMoney(player.nPoint.getPowerNextLimit()) + " (mở ngay lập tức)",
+                        + Util.numberToMoney(player.nPoint.getPowerNextLimit()) + " (mở ngay lập tức)" + reqText,
                         "Nâng\ngiới hạn\nsức mạnh",
                         "Nâng ngay\n" + Util.numberToMoney(OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER) + " vàng",
                         "Đóng");

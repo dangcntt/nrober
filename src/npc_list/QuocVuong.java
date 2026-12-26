@@ -5,6 +5,7 @@ import item.Item;
 import npc.Npc;
 import player.NPoint;
 import player.Player;
+import player.SetClothes;
 import services.OpenPowerService;
 import services.Service;
 import utils.Util;
@@ -34,9 +35,13 @@ public class QuocVuong extends Npc {
 
                     case 0 -> {
                         if (player.nPoint.limitPower < MAX_LIMIT_CUSTOM) {
+                            int reqTier = OpenPowerService.getRequiredEquipTierForNextLimit(player.nPoint.limitPower);
+                            String reqText = reqTier > 0
+                                    ? "\nYêu cầu trang bị: Đủ 5 món " + SetClothes.getEquipTierName(reqTier) + " trở lên"
+                                    : "";
                             this.createOtherMenu(player, ConstNpc.OPEN_POWER_MYSEFT,
                                     "Ta sẽ truyền năng lượng giúp con mở giới hạn sức mạnh của bản thân lên "
-                                    + Util.numberToMoney(player.nPoint.getPowerNextLimit()) + " (mở ngay lập tức)",
+                                    + Util.numberToMoney(player.nPoint.getPowerNextLimit()) + " (mở ngay lập tức)" + reqText,
                                     "Nâng\ngiới hạn\nsức mạnh",
                                     "Nâng ngay\n" + Util.numberToMoney(OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER) + " vàng",
                                     "Đóng");
@@ -50,9 +55,13 @@ public class QuocVuong extends Npc {
                     case 1 -> {
                         if (player.pet != null) {
                             if (player.pet.nPoint.limitPower < MAX_LIMIT_CUSTOM) {
+                                int reqTier = OpenPowerService.getRequiredEquipTierForNextLimit(player.pet.nPoint.limitPower);
+                                String reqText = reqTier > 0
+                                        ? "\nYêu cầu trang bị: Đủ 5 món " + SetClothes.getEquipTierName(reqTier) + " trở lên"
+                                        : "";
                                 this.createOtherMenu(player, ConstNpc.OPEN_POWER_PET,
                                         "Ta sẽ truyền năng lượng giúp con mở giới hạn sức mạnh của đệ tử lên "
-                                        + Util.numberToMoney(player.pet.nPoint.getPowerNextLimit()),
+                                        + Util.numberToMoney(player.pet.nPoint.getPowerNextLimit()) + reqText,
                                         "Nâng ngay\n" + Util.numberToMoney(OpenPowerService.COST_SPEED_OPEN_LIMIT_POWER) + " vàng", "Đóng");
                             } else {
                                 this.createOtherMenu(player, ConstNpc.IGNORE_MENU,

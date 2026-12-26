@@ -286,6 +286,50 @@ public class SetClothes {
         return true;
     }
 
+    public static int getEquipTier(Item item) {
+        if (item == null || !item.isNotNullItem() || item.template == null) {
+            return 0;
+        }
+        int id = item.template.id;
+        if (id >= 1940 && id <= 1954) {
+            return 4;
+        }
+        if (id >= 1048 && id <= 1062) {
+            return 3;
+        }
+        if (id >= 650 && id <= 662) {
+            return 2;
+        }
+        if (id >= 555 && id <= 567) {
+            return 1;
+        }
+        return 0;
+    }
+
+    public static int countEquipAtLeastTier(Player player, int minTier) {
+        if (minTier <= 0 || player == null || player.inventory == null || player.inventory.itemsBody == null) {
+            return 0;
+        }
+        int count = 0;
+        int limit = Math.min(5, player.inventory.itemsBody.size());
+        for (int i = 0; i < limit; i++) {
+            if (getEquipTier(player.inventory.itemsBody.get(i)) >= minTier) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    public static String getEquipTierName(int tier) {
+        return switch (tier) {
+            case 1 -> "Thần Linh";
+            case 2 -> "Hủy Diệt";
+            case 3 -> "Thiên Sứ";
+            case 4 -> "Đại Thiên Sứ";
+            default -> "";
+        };
+    }
+
     public void dispose() {
         this.player = null;
     }

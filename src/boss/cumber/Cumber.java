@@ -11,6 +11,7 @@ import java.util.List;
 import consts.ConstTaskBadges;
 import map.ItemMap;
 import player.Player;
+import services.DropRateBalanceService;
 import services.EffectSkillService;
 import services.ItemService;
 import services.Service;
@@ -54,12 +55,13 @@ public class Cumber extends Boss {
         if (this.zone == null || plKill == null) {
             return;
         }
+        long bossMaxHp = this.nPoint != null ? this.nPoint.hpMax : DropRateBalanceService.BOSS_BASE_HP;
         BadgesTaskService.updateCountBagesTask(plKill, ConstTaskBadges.TRUM_SAN_BOSS, 1);
         int x = this.location.x;
         int y = this.zone.map.yPhysicInTop(x, this.location.y - 24);
         int drop = 190;
         int quantity = Util.nextInt(20000, 30000);
-        if (Util.isTrue(5 , 100)) {
+        if (DropRateBalanceService.rollBossGearDrop(plKill, bossMaxHp)) {
         ItemMap it = ItemService.gI().randDoTLBoss(this.zone, 1, x, y, plKill.id);
         if (it != null) {
         Service.gI().dropItemMap(zone, it);
@@ -68,7 +70,7 @@ public class Cumber extends Boss {
         ItemMap itemMap = new ItemMap(this.zone, drop, quantity, x, y, plKill.id);
         Item item = ItemService.gI().createNewItem((short) drop);
         Service.gI().dropItemMap(zone, itemMap);
-        if (Util.isTrue(5, 100)) {
+        if (DropRateBalanceService.rollBossGearDrop(plKill, bossMaxHp)) {
             int group = Util.nextInt(1, 100) <= 70 ? 0 : 1;
 
             int[][] drops = {

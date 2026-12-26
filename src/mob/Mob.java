@@ -27,6 +27,7 @@ import event.EventManager;
 import services.AchievementService;
 import services_dungeon.TrainingService;
 import services.ChatGlobalService;
+import services.DropRateBalanceService;
 import services.ItemService;
 import map.service.MapService;
 import skill.Skill;
@@ -920,36 +921,10 @@ public class Mob {
             }
         }
         if (MapService.gI().isMapRiengTu(mapid)) {
-            int baseTileDrop = 5;
-            double tileDrop = baseTileDrop;
-
-            int totalOption236Param = 0;
-            for (Item item : player.inventory.itemsBody) {
-                if (item != null && item.itemOptions != null) {
-                    for (Item.ItemOption op : item.itemOptions) {
-                        if (op.optionTemplate.id == 236) {
-                            totalOption236Param += op.param;
-                        }
-                    }
-                }
-            }
-
-            if (totalOption236Param > 100) {
-                totalOption236Param = 100;
-            }
-
-            double percentFromOption236 = Math.pow(totalOption236Param / 100.0, 1.5) * 20.0; // max 20%
-            tileDrop *= (1 + percentFromOption236 / 100.0);
-
-            if (player.itemTime.isUseCoBonLa) {
-                tileDrop *= 1.5;
-            }
-            if (player.setClothes != null && player.setClothes.gohan == 5) {
-                tileDrop *= 1.50;
-            }
-
             // Check rơi đồ kích hoạt
-            if (Util.isTrue((int) Math.round(tileDrop * 100), 9999 * 100)) {
+            if (DropRateBalanceService.rollWithLuck(player,
+                    DropRateBalanceService.SKH_PRIVATE_NUM,
+                    DropRateBalanceService.SKH_PRIVATE_DEN)) {
                 short itTemp = (short) ItemService.gI().randTempItemKichHoat(player.gender);
                 ItemMap it = new ItemMap(zone, itTemp, 1, x, yEnd, player.id);
                 List<Item.ItemOption> ops = ItemService.gI().getListOptionItemShop(itTemp);
@@ -970,36 +945,10 @@ public class Mob {
             }
         }
         if (MapService.gI().isMapUpSKH(mapid)) {
-            int baseTileDrop = 3;
-            double tileDrop = baseTileDrop;
-
-            int totalOption236Param = 0;
-            for (Item item : player.inventory.itemsBody) {
-                if (item != null && item.itemOptions != null) {
-                    for (Item.ItemOption op : item.itemOptions) {
-                        if (op.optionTemplate.id == 236) {
-                            totalOption236Param += op.param;
-                        }
-                    }
-                }
-            }
-
-            if (totalOption236Param > 100) {
-                totalOption236Param = 100;
-            }
-
-            double percentFromOption236 = Math.pow(totalOption236Param / 100.0, 1.5) * 20.0; // max 20%
-            tileDrop *= (1 + percentFromOption236 / 100.0);
-
-            if (player.itemTime.isUseCoBonLa) {
-                tileDrop *= 1.5;
-            }
-            if (player.setClothes != null && player.setClothes.gohan == 5) {
-                tileDrop *= 1.50;
-            }
-
             // Check rơi đồ kích hoạt
-            if (Util.isTrue((int) Math.round(tileDrop * 100), 9999 * 100)) {
+            if (DropRateBalanceService.rollWithLuck(player,
+                    DropRateBalanceService.SKH_3MAP_NUM,
+                    DropRateBalanceService.SKH_3MAP_DEN)) {
                 short itTemp = (short) ItemService.gI().randTempItemKichHoat(player.gender);
                 ItemMap it = new ItemMap(zone, itTemp, 1, x, yEnd, player.id);
                 List<Item.ItemOption> ops = ItemService.gI().getListOptionItemShop(itTemp);
@@ -1101,17 +1050,20 @@ public class Mob {
             if (player.isPet && ((Pet) player).master != null) {
                 rewardOwner = ((Pet) player).master;
             }
-            if (Util.isTrue(1, 12000)) {
+            if (DropRateBalanceService.rollWithLuck(rewardOwner,
+                    DropRateBalanceService.GOD_EQUIP_NUM,
+                    DropRateBalanceService.GOD_EQUIP_DEN)) {
                 ItemMap it = ItemService.gI().randDoTL(this.zone, 1, x, yEnd, rewardOwner.id);
                 list.add(it);
                 //   ChatGlobalService.gI().ThongBaoRoiDo(player, "[ Hệ Thống ] " + player.name + " vừa nhặt được " + it.itemTemplate.name + " tại " + this.zone.map.mapName + " khu " + this.zone.zoneId);
             }
         }
-        if (Util.isTrue(3, 333)) {
-            if (player.setClothes != null && player.setClothes.checkSetGod()) {
-                ItemMap it = new ItemMap(zone, Util.nextInt(663, 667), 1, x, yEnd, player.id);
-                list.add(it);
-            }
+        if (player.setClothes != null && player.setClothes.checkSetGod()
+                && DropRateBalanceService.rollWithLuck(player,
+                        DropRateBalanceService.FOOD_DROP_NUM,
+                        DropRateBalanceService.FOOD_DROP_DEN)) {
+            ItemMap it = new ItemMap(zone, Util.nextInt(663, 667), 1, x, yEnd, player.id);
+            list.add(it);
         }
 
         if (MapService.gI().isMapCold(mapid)) {
@@ -1144,11 +1096,16 @@ public class Mob {
             }
         }
         if (player.setClothes != null && player.setClothes.checkSetDes() && MapService.gI().isMapNgucTu(mapid)) {
-            if ((player.isActive() && Util.isTrue(2, 555)) || Util.isTrue(10, 100)) {
+            if (DropRateBalanceService.rollWithLuck(player,
+                    DropRateBalanceService.ANGEL_SHARD_NUM,
+                    DropRateBalanceService.ANGEL_SHARD_DEN)) {
                 list.add(new ItemMap(zone, Util.nextInt(1066, 1070), 1, x, yEnd, player.id));
             }
         }
-        if ((Util.isTrue(10, 100) || (player.isActive() && player.setClothes != null && player.setClothes.checkSetDes() && Util.isTrue(20, 100))) && MapService.gI().isMapNgucTu(mapid)) {
+        if (MapService.gI().isMapNgucTu(mapid)
+                && DropRateBalanceService.rollWithLuck(player,
+                        DropRateBalanceService.BI_KIEP_NUM,
+                        DropRateBalanceService.BI_KIEP_DEN)) {
             list.add(new ItemMap(zone, 1229, 1, x, yEnd, player.id));
         }
 

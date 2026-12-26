@@ -82,8 +82,10 @@ import server.MenuController;
 import server.ServerNotify;
 import server.webadmin.WebAdminCodec;
 import server.webadmin.WebAdminGameOps;
+import services.DropRateBalanceService;
 import services.FriendAndEnemyService;
 import services.InventoryService;
+import services.OpenPowerService;
 import services.PlayerQoLService;
 import services.PlayerService;
 import services.Service;
@@ -161,6 +163,7 @@ public final class RunCoreSelfTests {
         runSuite("32. Stage 9D Combat, NPC, Shop, UseItem, Combine & DAO Hardening", RunCoreSelfTests::testStage9DCombatNpcShopUseItemCombineAndDaoHardening);
         runSuite("33. Stage 9G Core Server, Inventory, Clan & Service Hardening", RunCoreSelfTests::testStage9GCoreServerInventoryClanAndServiceHardening);
         runSuite("34. Progressive Boss HP Damage Cap & Web Zalo-Only Links", RunCoreSelfTests::testProgressiveBossHpDamageCapAndWebZaloLinks);
+        runSuite("35. Power Limit Gear Gates, 15-Day Drop Balance, Luck Reduction & Boss HP Gear Drop Curve", RunCoreSelfTests::testPowerLimitGearGatesAndDropBalance);
 
         System.out.println("======================================================");
         System.out.printf("RESULT: PASS=%d FAIL=%d%n", passed, failed);
@@ -8732,5 +8735,334 @@ public final class RunCoreSelfTests {
         }
         assertTrue(zaloCount >= 1 && allZaloMatch,
                 "web/config/config.php has only the approved zalo.me/g/ URL (no old Zalo links)");
+    }
+
+    // -------------------------------------------------------------------------
+    // Suite 35: Power Limit Gear Gates, 15-Day Drop Balance, Luck Reduction & Boss HP Gear Drop Curve
+    // -------------------------------------------------------------------------
+    private static void testPowerLimitGearGatesAndDropBalance() throws Exception {
+        // --- 1. Runtime: SetClothes.getEquipTier ---
+        assertEq(1, SetClothes.getEquipTier(makeItemWithId(555)), "getEquipTier(555) == 1 (Than Linh min)");
+        assertEq(1, SetClothes.getEquipTier(makeItemWithId(567)), "getEquipTier(567) == 1 (Than Linh max)");
+        assertEq(2, SetClothes.getEquipTier(makeItemWithId(650)), "getEquipTier(650) == 2 (Huy Diet min)");
+        assertEq(2, SetClothes.getEquipTier(makeItemWithId(662)), "getEquipTier(662) == 2 (Huy Diet max)");
+        assertEq(3, SetClothes.getEquipTier(makeItemWithId(1048)), "getEquipTier(1048) == 3 (Thien Su min)");
+        assertEq(3, SetClothes.getEquipTier(makeItemWithId(1062)), "getEquipTier(1062) == 3 (Thien Su max)");
+        assertEq(4, SetClothes.getEquipTier(makeItemWithId(1940)), "getEquipTier(1940) == 4 (Dai Thien Su min)");
+        assertEq(4, SetClothes.getEquipTier(makeItemWithId(1954)), "getEquipTier(1954) == 4 (Dai Thien Su max)");
+        assertEq(0, SetClothes.getEquipTier(makeItemWithId(0)), "getEquipTier(0) == 0");
+        assertEq(0, SetClothes.getEquipTier(makeItemWithId(554)), "getEquipTier(554) == 0");
+        assertEq(0, SetClothes.getEquipTier(makeItemWithId(568)), "getEquipTier(568) == 0");
+        assertEq(0, SetClothes.getEquipTier(makeItemWithId(649)), "getEquipTier(649) == 0");
+        assertEq(0, SetClothes.getEquipTier(makeItemWithId(663)), "getEquipTier(663) == 0");
+        assertEq(0, SetClothes.getEquipTier(makeItemWithId(1047)), "getEquipTier(1047) == 0");
+        assertEq(0, SetClothes.getEquipTier(makeItemWithId(1063)), "getEquipTier(1063) == 0");
+        assertEq(0, SetClothes.getEquipTier(null), "getEquipTier(null) == 0");
+
+        // --- 2. Runtime: SetClothes.getEquipTierName ---
+        assertEq("Thần Linh", SetClothes.getEquipTierName(1), "getEquipTierName(1) == Than Linh");
+        assertEq("Hủy Diệt", SetClothes.getEquipTierName(2), "getEquipTierName(2) == Huy Diet");
+        assertEq("Thiên Sứ", SetClothes.getEquipTierName(3), "getEquipTierName(3) == Thien Su");
+        assertEq("Đại Thiên Sứ", SetClothes.getEquipTierName(4), "getEquipTierName(4) == Dai Thien Su");
+        assertEq("", SetClothes.getEquipTierName(0), "getEquipTierName(0) == empty");
+        assertEq("", SetClothes.getEquipTierName(5), "getEquipTierName(5) == empty");
+
+        // --- 3. Runtime: countEquipAtLeastTier & OpenPowerService tier gates ---
+        Player naked = newOfflinePlayer(35001L);
+        if (naked.nPoint == null) {
+            naked.nPoint = new NPoint(naked);
+        }
+        assertEq(0, SetClothes.countEquipAtLeastTier(null, 1), "countEquipAtLeastTier(null, 1) == 0");
+        assertEq(0, SetClothes.countEquipAtLeastTier(naked, 0), "countEquipAtLeastTier(naked, 0) == 0");
+        assertEq(0, SetClothes.countEquipAtLeastTier(naked, 1), "countEquipAtLeastTier(naked, 1) == 0");
+        assertFalse(OpenPowerService.hasRequiredEquipForNextLimit(null), "hasRequiredEquipForNextLimit(null) == false");
+
+        // Equip slot 5 (index 5, costume) must NOT count toward the 5-piece armor gate
+        Player slot5Only = newOfflinePlayer(35002L);
+        slot5Only.inventory.itemsBody.set(5, makeItemWithId(1048));
+        assertEq(0, SetClothes.countEquipAtLeastTier(slot5Only, 1), "countEquipAtLeastTier ignores slot 5");
+
+        // Helper players wearing 4/5 and 5/5 of each tier
+        Player god4 = newOfflinePlayer(35003L);
+        if (god4.nPoint == null) {
+            god4.nPoint = new NPoint(god4);
+        }
+        for (int i = 0; i < 4; i++) {
+            god4.inventory.itemsBody.set(i, makeItemWithId(555 + i));
+        }
+        assertEq(4, SetClothes.countEquipAtLeastTier(god4, 1), "god4 has 4/5 >= tier 1");
+
+        Player god5 = newOfflinePlayer(35004L);
+        if (god5.nPoint == null) {
+            god5.nPoint = new NPoint(god5);
+        }
+        for (int i = 0; i < 5; i++) {
+            god5.inventory.itemsBody.set(i, makeItemWithId(555 + i));
+        }
+        assertEq(5, SetClothes.countEquipAtLeastTier(god5, 1), "god5 has 5/5 >= tier 1");
+        assertEq(0, SetClothes.countEquipAtLeastTier(god5, 2), "god5 has 0/5 >= tier 2");
+
+        Player des5 = newOfflinePlayer(35005L);
+        if (des5.nPoint == null) {
+            des5.nPoint = new NPoint(des5);
+        }
+        for (int i = 0; i < 5; i++) {
+            des5.inventory.itemsBody.set(i, makeItemWithId(650 + i));
+        }
+        assertEq(5, SetClothes.countEquipAtLeastTier(des5, 1), "des5 has 5/5 >= tier 1");
+        assertEq(5, SetClothes.countEquipAtLeastTier(des5, 2), "des5 has 5/5 >= tier 2");
+        assertEq(0, SetClothes.countEquipAtLeastTier(des5, 3), "des5 has 0/5 >= tier 3");
+
+        Player ts5 = newOfflinePlayer(35006L);
+        if (ts5.nPoint == null) {
+            ts5.nPoint = new NPoint(ts5);
+        }
+        for (int i = 0; i < 5; i++) {
+            ts5.inventory.itemsBody.set(i, makeItemWithId(1048 + i));
+        }
+        assertEq(5, SetClothes.countEquipAtLeastTier(ts5, 1), "ts5 has 5/5 >= tier 1");
+        assertEq(5, SetClothes.countEquipAtLeastTier(ts5, 2), "ts5 has 5/5 >= tier 2");
+        assertEq(5, SetClothes.countEquipAtLeastTier(ts5, 3), "ts5 has 5/5 >= tier 3");
+        assertEq(0, SetClothes.countEquipAtLeastTier(ts5, 4), "ts5 has 0/5 >= tier 4");
+
+        Player dts5 = newOfflinePlayer(35007L);
+        if (dts5.nPoint == null) {
+            dts5.nPoint = new NPoint(dts5);
+        }
+        for (int i = 0; i < 5; i++) {
+            dts5.inventory.itemsBody.set(i, makeItemWithId(1940 + i));
+        }
+        assertEq(5, SetClothes.countEquipAtLeastTier(dts5, 3), "dts5 has 5/5 >= tier 3");
+        assertEq(5, SetClothes.countEquipAtLeastTier(dts5, 4), "dts5 has 5/5 >= tier 4");
+
+        // limitPower 0..3 -> reqTier 0 (always passes even naked)
+        for (byte lp = 0; lp <= 3; lp++) {
+            assertEq(0, OpenPowerService.getRequiredEquipTierForNextLimit(lp), "reqTier for limitPower " + lp + " == 0");
+            naked.nPoint.limitPower = lp;
+            assertTrue(OpenPowerService.hasRequiredEquipForNextLimit(naked), "naked passes limitPower " + lp);
+        }
+
+        // limitPower 4..7 -> reqTier 1 (5/5 TL passes; 4/5 fails; 5/5 HD or TS passes)
+        for (byte lp = 4; lp <= 7; lp++) {
+            assertEq(1, OpenPowerService.getRequiredEquipTierForNextLimit(lp), "reqTier for limitPower " + lp + " == 1");
+            god4.nPoint.limitPower = lp;
+            god5.nPoint.limitPower = lp;
+            des5.nPoint.limitPower = lp;
+            ts5.nPoint.limitPower = lp;
+            assertFalse(OpenPowerService.hasRequiredEquipForNextLimit(god4), "god4 fails limitPower " + lp);
+            assertTrue(OpenPowerService.hasRequiredEquipForNextLimit(god5), "god5 passes limitPower " + lp);
+            assertTrue(OpenPowerService.hasRequiredEquipForNextLimit(des5), "des5 passes limitPower " + lp);
+            assertTrue(OpenPowerService.hasRequiredEquipForNextLimit(ts5), "ts5 passes limitPower " + lp);
+        }
+
+        // limitPower 8..9 -> reqTier 2 (5/5 TL fails; 5/5 HD passes; 5/5 TS passes)
+        for (byte lp = 8; lp <= 9; lp++) {
+            assertEq(2, OpenPowerService.getRequiredEquipTierForNextLimit(lp), "reqTier for limitPower " + lp + " == 2");
+            god5.nPoint.limitPower = lp;
+            des5.nPoint.limitPower = lp;
+            ts5.nPoint.limitPower = lp;
+            assertFalse(OpenPowerService.hasRequiredEquipForNextLimit(god5), "god5 fails limitPower " + lp);
+            assertTrue(OpenPowerService.hasRequiredEquipForNextLimit(des5), "des5 passes limitPower " + lp);
+            assertTrue(OpenPowerService.hasRequiredEquipForNextLimit(ts5), "ts5 passes limitPower " + lp);
+        }
+
+        // limitPower 10..11 -> reqTier 3 (5/5 HD fails; 5/5 TS passes; 5/5 DTS passes)
+        for (byte lp = 10; lp <= 11; lp++) {
+            assertEq(3, OpenPowerService.getRequiredEquipTierForNextLimit(lp), "reqTier for limitPower " + lp + " == 3");
+            des5.nPoint.limitPower = lp;
+            ts5.nPoint.limitPower = lp;
+            dts5.nPoint.limitPower = lp;
+            assertFalse(OpenPowerService.hasRequiredEquipForNextLimit(des5), "des5 fails limitPower " + lp);
+            assertTrue(OpenPowerService.hasRequiredEquipForNextLimit(ts5), "ts5 passes limitPower " + lp);
+            assertTrue(OpenPowerService.hasRequiredEquipForNextLimit(dts5), "dts5 passes limitPower " + lp);
+        }
+
+        // --- 4. Runtime: DropRateBalanceService constants ---
+        assertEq(15, DropRateBalanceService.BASE_TARGET_DAYS, "BASE_TARGET_DAYS == 15");
+        assertEq(75, DropRateBalanceService.MAX_LUCK_REDUCTION_PCT, "MAX_LUCK_REDUCTION_PCT == 75");
+        assertTrue(DropRateBalanceService.FOOD_DROP_NUM == 42 && DropRateBalanceService.FOOD_DROP_DEN == 1000,
+                "FOOD_DROP == 42/1000");
+        assertTrue(DropRateBalanceService.ANGEL_SHARD_NUM == 31 && DropRateBalanceService.ANGEL_SHARD_DEN == 1000,
+                "ANGEL_SHARD == 31/1000");
+        assertTrue(DropRateBalanceService.SKH_3MAP_NUM == 12 && DropRateBalanceService.SKH_3MAP_DEN == 100_000,
+                "SKH_3MAP == 12/100_000");
+        assertTrue(DropRateBalanceService.SKH_PRIVATE_NUM == 18 && DropRateBalanceService.SKH_PRIVATE_DEN == 100_000,
+                "SKH_PRIVATE == 18/100_000");
+        assertTrue(DropRateBalanceService.GOD_EQUIP_NUM == 8 && DropRateBalanceService.GOD_EQUIP_DEN == 100_000,
+                "GOD_EQUIP == 8/100_000");
+        assertTrue(DropRateBalanceService.BI_KIEP_NUM == 67 && DropRateBalanceService.BI_KIEP_DEN == 1000,
+                "BI_KIEP == 67/1000");
+
+        // --- 5. Runtime: DropRateBalanceService.calcEffectiveTargetDays ---
+        assertTrue(Math.abs(DropRateBalanceService.calcEffectiveTargetDays(15, 0) - 15.0) < 1e-9,
+                "calcEffectiveTargetDays(15, 0) == 15.0");
+        assertTrue(Math.abs(DropRateBalanceService.calcEffectiveTargetDays(15, 20) - 12.0) < 1e-9,
+                "calcEffectiveTargetDays(15, 20) == 12.0");
+        assertTrue(Math.abs(DropRateBalanceService.calcEffectiveTargetDays(15, 50) - 7.5) < 1e-9,
+                "calcEffectiveTargetDays(15, 50) == 7.5");
+        assertTrue(Math.abs(DropRateBalanceService.calcEffectiveTargetDays(15, 75) - 3.75) < 1e-9,
+                "calcEffectiveTargetDays(15, 75) == 3.75");
+        assertTrue(Math.abs(DropRateBalanceService.calcEffectiveTargetDays(15, 120) - 3.75) < 1e-9,
+                "calcEffectiveTargetDays(15, 120) == 3.75 (cap 75%)");
+        assertTrue(Math.abs(DropRateBalanceService.calcEffectiveTargetDays(15, -25) - 15.0) < 1e-9,
+                "calcEffectiveTargetDays(15, -25) == 15.0 (negative clamped)");
+
+        // --- 6. Runtime: DropRateBalanceService.calcLuckScaledNumerator ---
+        assertEq(12, DropRateBalanceService.calcLuckScaledNumerator(12, 100_000, 0),
+                "calcLuckScaledNumerator 0% -> 1x");
+        assertEq(24, DropRateBalanceService.calcLuckScaledNumerator(12, 100_000, 50),
+                "calcLuckScaledNumerator 50% -> 2x");
+        assertEq(48, DropRateBalanceService.calcLuckScaledNumerator(12, 100_000, 75),
+                "calcLuckScaledNumerator 75% -> 4x");
+        assertEq(48, DropRateBalanceService.calcLuckScaledNumerator(12, 100_000, 120),
+                "calcLuckScaledNumerator 120% capped at 4x");
+        assertEq(12, DropRateBalanceService.calcLuckScaledNumerator(12, 100_000, -10),
+                "calcLuckScaledNumerator negative luck -> 1x");
+        assertEq(1000, DropRateBalanceService.calcLuckScaledNumerator(500, 1000, 75),
+                "calcLuckScaledNumerator never exceeds baseDen");
+        assertEq(0, DropRateBalanceService.calcLuckScaledNumerator(0, 1000, 50),
+                "calcLuckScaledNumerator baseNum==0 -> 0");
+        assertEq(0, DropRateBalanceService.calcLuckScaledNumerator(-5, 1000, 50),
+                "calcLuckScaledNumerator baseNum<0 -> 0");
+        assertEq(0, DropRateBalanceService.calcLuckScaledNumerator(10, 0, 50),
+                "calcLuckScaledNumerator baseDen==0 -> 0");
+        assertEq(0, DropRateBalanceService.calcLuckScaledNumerator(10, -100, 50),
+                "calcLuckScaledNumerator baseDen<0 -> 0");
+
+        int prevScaled = 0;
+        boolean scaledMonoOk = true;
+        for (int luck = 0; luck <= 120; luck++) {
+            int val = DropRateBalanceService.calcLuckScaledNumerator(
+                    DropRateBalanceService.FOOD_DROP_NUM, DropRateBalanceService.FOOD_DROP_DEN, luck);
+            if (val < prevScaled || val > DropRateBalanceService.FOOD_DROP_DEN || val < 1) {
+                scaledMonoOk = false;
+                break;
+            }
+            prevScaled = val;
+        }
+        assertTrue(scaledMonoOk, "calcLuckScaledNumerator is monotonically non-decreasing and bounded by baseDen");
+
+        int prevClamped = 0;
+        boolean clampedDenOk = true;
+        for (int luck = 0; luck <= 120; luck++) {
+            int val = DropRateBalanceService.calcLuckScaledNumerator(400, 1000, luck);
+            if (val < prevClamped || val > 1000) {
+                clampedDenOk = false;
+                break;
+            }
+            prevClamped = val;
+        }
+        assertTrue(clampedDenOk, "calcLuckScaledNumerator clamps to baseDen across full luck sweep");
+
+        // --- 7. Runtime: DropRateBalanceService boss gear drop curve ---
+        assertEq(200, DropRateBalanceService.calcBossGearDropPermille(-10L), "bossGearPermille(-10) == 200");
+        assertEq(200, DropRateBalanceService.calcBossGearDropPermille(0L), "bossGearPermille(0) == 200");
+        assertEq(200, DropRateBalanceService.calcBossGearDropPermille(20_000_000L), "bossGearPermille(20M) == 200");
+        assertEq(190, DropRateBalanceService.calcBossGearDropPermille(400_000_000L), "bossGearPermille(400M) == 190");
+        assertEq(180, DropRateBalanceService.calcBossGearDropPermille(780_000_000L), "bossGearPermille(780M) == 180");
+        assertEq(170, DropRateBalanceService.calcBossGearDropPermille(1_160_000_000L), "bossGearPermille(1160M) == 170");
+        assertEq(150, DropRateBalanceService.calcBossGearDropPermille(2_000_000_000L), "bossGearPermille(2B) == 150");
+        assertEq(150, DropRateBalanceService.calcBossGearDropPermille(5_000_000_000L), "bossGearPermille(5B) == 150 floor");
+
+        int prevPermille = Integer.MAX_VALUE;
+        boolean bossMonoOk = true;
+        for (long hp = 0L; hp <= 2_500_000_000L; hp += 10_000_000L) {
+            int p = DropRateBalanceService.calcBossGearDropPermille(hp);
+            if (p > prevPermille || p < 150 || p > 200) {
+                bossMonoOk = false;
+                break;
+            }
+            prevPermille = p;
+        }
+        assertTrue(bossMonoOk, "calcBossGearDropPermille is monotonically non-increasing in [150, 200]");
+
+        // calcBossGearDropPermilleWithLuck: adds effLuck / 5, capped at 250
+        assertEq(200, DropRateBalanceService.calcBossGearDropPermilleWithLuck(20_000_000L, 0),
+                "bossGearPermilleWithLuck(20M, 0) == 200");
+        assertEq(200, DropRateBalanceService.calcBossGearDropPermilleWithLuck(20_000_000L, -30),
+                "bossGearPermilleWithLuck(20M, -30) == 200");
+        assertEq(205, DropRateBalanceService.calcBossGearDropPermilleWithLuck(20_000_000L, 25),
+                "bossGearPermilleWithLuck(20M, 25) == 205");
+        assertEq(210, DropRateBalanceService.calcBossGearDropPermilleWithLuck(20_000_000L, 50),
+                "bossGearPermilleWithLuck(20M, 50) == 210");
+        assertEq(215, DropRateBalanceService.calcBossGearDropPermilleWithLuck(20_000_000L, 75),
+                "bossGearPermilleWithLuck(20M, 75) == 215");
+        assertEq(215, DropRateBalanceService.calcBossGearDropPermilleWithLuck(20_000_000L, 120),
+                "bossGearPermilleWithLuck(20M, 120) caps luck at 75% -> 215");
+        assertEq(200, DropRateBalanceService.calcBossGearDropPermilleWithLuck(400_000_000L, 50),
+                "bossGearPermilleWithLuck(400M, 50) == 200");
+        assertEq(165, DropRateBalanceService.calcBossGearDropPermilleWithLuck(2_000_000_000L, 75),
+                "bossGearPermilleWithLuck(2B, 75) == 165");
+        assertTrue(DropRateBalanceService.calcBossGearDropPermilleWithLuck(20_000_000L, 500) <= 250,
+                "bossGearPermilleWithLuck is capped at 250");
+
+        // --- 8. Runtime: luck total/effective null safety & opt 236 ---
+        assertEq(0, DropRateBalanceService.getTotalLuckPercent(null), "getTotalLuckPercent(null) == 0");
+        assertEq(0, DropRateBalanceService.getEffectiveLuckReductionPercent(null), "getEffectiveLuckReductionPercent(null) == 0");
+        Player luckyPl = newOfflinePlayer(35008L);
+        luckyPl.inventory.itemsBody.set(0, makeItemWithId(555, 236, 30));
+        luckyPl.inventory.itemsBody.set(1, makeItemWithId(556, 236, 60));
+        luckyPl.inventory.itemsBody.set(2, makeItemWithId(557, 236, -10));
+        assertEq(90, DropRateBalanceService.getTotalLuckPercent(luckyPl), "getTotalLuckPercent sums positive opt 236");
+        assertEq(75, DropRateBalanceService.getEffectiveLuckReductionPercent(luckyPl),
+                "getEffectiveLuckReductionPercent caps at 75");
+
+        // --- 9. Source wiring: OpenPowerService & 4 power-limit NPCs ---
+        String opsSrc = Files.readString(Path.of("src/services/OpenPowerService.java"), StandardCharsets.UTF_8);
+        String basicBody = extractJavaBlock(opsSrc, "public boolean openPowerBasic(Player player)");
+        String speedBody = extractJavaBlock(opsSrc, "public boolean openPowerSpeed(Player player)");
+        assertTrue(opsSrc.contains("hasRequiredEquipForNextLimit(") && opsSrc.contains("checkRequiredEquipOrNotify("),
+                "OpenPowerService defines hasRequiredEquipForNextLimit and checkRequiredEquipOrNotify");
+        assertTrue(basicBody != null && basicBody.contains("checkRequiredEquipOrNotify(player)")
+                && basicBody.indexOf("checkRequiredEquipOrNotify(player)") < basicBody.indexOf("player.nPoint.limitPower++"),
+                "OpenPowerService.openPowerBasic checks equipment gate before limitPower++");
+        assertTrue(speedBody != null && speedBody.contains("checkRequiredEquipOrNotify(player)")
+                && speedBody.indexOf("checkRequiredEquipOrNotify(player)") < speedBody.indexOf("player.nPoint.limitPower++"),
+                "OpenPowerService.openPowerSpeed checks equipment gate before limitPower++");
+
+        for (String npcPath : new String[]{
+                "src/npc_list/QuocVuong.java",
+                "src/npc_list/ToSuKaio.java",
+                "src/npc_list/DaiThienSu.java",
+                "src/npc_list/Whis.java"
+        }) {
+            String npcSrc = Files.readString(Path.of(npcPath), StandardCharsets.UTF_8);
+            assertTrue(npcSrc.contains("getRequiredEquipTierForNextLimit("),
+                    npcPath + " references getRequiredEquipTierForNextLimit");
+        }
+
+        // --- 10. Source wiring: Mob.java wires all 6 DropRateBalanceService.rollWithLuck calls ---
+        String mobSrc = Files.readString(Path.of("src/mob/Mob.java"), StandardCharsets.UTF_8);
+        int rollWithLuckCount = mobSrc.split("DropRateBalanceService\\.rollWithLuck\\(", -1).length - 1;
+        assertEq(6, rollWithLuckCount, "Mob.java has exactly 6 DropRateBalanceService.rollWithLuck calls");
+        for (String constPrefix : new String[]{
+                "SKH_PRIVATE", "SKH_3MAP", "GOD_EQUIP", "FOOD_DROP", "ANGEL_SHARD", "BI_KIEP"
+        }) {
+            assertTrue(mobSrc.contains("DropRateBalanceService." + constPrefix + "_NUM")
+                    && mobSrc.contains("DropRateBalanceService." + constPrefix + "_DEN"),
+                    "Mob.java wires DropRateBalanceService." + constPrefix + "_NUM/DEN");
+        }
+
+        // --- 11. Source wiring: all 14 gear-dropping bosses call DropRateBalanceService.rollBossGearDrop ---
+        for (String bossPath : new String[]{
+                "src/boss/Baby/Baby.java",
+                "src/boss/Black_Goku/BlackGoku.java",
+                "src/boss/Cell/SieuBoHung.java",
+                "src/boss/Cold/Cooler.java",
+                "src/boss/cumber/Cumber.java",
+                "src/boss/MajinBuu_12h/BuiBui.java",
+                "src/boss/MajinBuu_12h/BuiBui2.java",
+                "src/boss/MajinBuu_12h/Cadic.java",
+                "src/boss/MajinBuu_12h/Drabura.java",
+                "src/boss/MajinBuu_12h/Drabura2.java",
+                "src/boss/MajinBuu_12h/Drabura3.java",
+                "src/boss/MajinBuu_12h/Goku.java",
+                "src/boss/MajinBuu_12h/Mabu.java",
+                "src/boss/MajinBuu_12h/Yacon.java"
+        }) {
+            String bossSrc = Files.readString(Path.of(bossPath), StandardCharsets.UTF_8);
+            assertTrue(bossSrc.contains("DropRateBalanceService.rollBossGearDrop("),
+                    bossPath + " calls DropRateBalanceService.rollBossGearDrop");
+        }
     }
 }
