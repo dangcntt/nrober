@@ -247,6 +247,58 @@ function admin_ops_fetch_posts(PDO $pdo, string $q = '', int $limit = 50): array
     return $rows;
 }
 
+function admin_ops_ensure_login_notice_table(PDO $pdo): void
+{
+    $pdo->exec(
+        'CREATE TABLE IF NOT EXISTS server_login_notice ('
+        . 'id INT PRIMARY KEY DEFAULT 1, '
+        . 'enabled TINYINT(1) NOT NULL DEFAULT 1, '
+        . 'content TEXT NOT NULL, '
+        . 'periodic_enabled TINYINT(1) NOT NULL DEFAULT 1, '
+        . 'periodic_text VARCHAR(500) NOT NULL DEFAULT \'\', '
+        . 'updated_by VARCHAR(64) NOT NULL DEFAULT \'\', '
+        . 'updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP'
+        . ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+    );
+}
+
+function admin_ops_read_login_notice(PDO $pdo): array
+{
+    $defaults = [
+        'enabled' => true,
+        'content' => "Chào mừng bạn đến với Trả Thù Tuổi Thơ!\nChúc các chiến binh cày cuốc vui vẻ và săn thật nhiều Boss!\nChi tiết sự kiện xem tại trang chủ trathutuoitho.online.",
+        'periodic_enabled' => true,
+        'periodic_text' => 'Chào mừng bạn đến với Trả Thù Tuổi Thơ!',
+    ];
+    try {
+        admin_ops_ensure_login_notice_table($pdo);
+        $row = $pdo->query('SELECT enabled, content, periodic_enabled, periodic_text, updated_by, updated_at FROM server_login_notice WHERE id = 1')->fetch();
+        if ($row) {
+            return [
+                'enabled' => ((int)$row['enabled']) !== 0,
+                'content' => (string)($row['content'] ?? ''),
+                'periodic_enabled' => ((int)$row['periodic_enabled']) !== 0,
+                'periodic_text' => (string)($row['periodic_text'] ?? ''),
+                'updated_by' => (string)($row['updated_by'] ?? ''),
+                'updated_at' => (string)($row['updated_at'] ?? ''),
+            ];
+        }
+        $ins = $pdo->prepare(
+            'INSERT IGNORE INTO server_login_notice (id, enabled, content, periodic_enabled, periodic_text, updated_by) '
+            . 'VALUES (1, ?, ?, ?, ?, \'system\')'
+        );
+        $ins->execute([
+            $defaults['enabled'] ? 1 : 0,
+            $defaults['content'],
+            $defaults['periodic_enabled'] ? 1 : 0,
+            $defaults['periodic_text'],
+        ]);
+    } catch (Throwable $e) {
+        // return defaults cleanly
+    }
+    return $defaults;
+}
+
 /**
  * Main Ops Action Router called from web/admin/api.php.
  * Returns true if action was handled (and sends JSON response), false otherwise.
@@ -1302,6 +1354,7 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
             $health = admin_bridge_health();
             $bridgeOnline = !empty($health['online']);
             $rates = admin_read_server_rates();
+            $loginNotice = admin_ops_read_login_notice($pdo);
             if ($bridgeOnline) {
                 $br = admin_bridge_call('ops_overview', [], 'GET', $currentUser);
                 if (admin_bridge_is_ok($br) && is_array($br['data']['rates'] ?? null)) {
@@ -1312,6 +1365,13 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
                     $rates['wait_login_sec'] = (int)($r['wait_login_sec'] ?? $rates['wait_login_sec']);
                     $rates['test_mode'] = !empty($r['test_mode']);
                     $rates['notify_loaded_count'] = (int)($r['notify_loaded_count'] ?? 0);
+                }
+                if (admin_bridge_is_ok($br) && is_array($br['data']['login_notice'] ?? null)) {
+                    $ln = $br['data']['login_notice'];
+                    $loginNotice['enabled'] = !empty($ln['enabled']);
+                    $loginNotice['content'] = (string)($ln['content'] ?? $loginNotice['content']);
+                    $loginNotice['periodic_enabled'] = !empty($ln['periodic_enabled']);
+                    $loginNotice['periodic_text'] = (string)($ln['periodic_text'] ?? $loginNotice['periodic_text']);
                 }
             }
 
@@ -1399,6 +1459,7 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
                 'ok' => true,
                 'bridge_online' => $bridgeOnline,
                 'rates' => $rates,
+                'login_notice' => $loginNotice,
                 'notifies' => $notifies,
                 'napthe' => $napthe,
                 'napthe_stats' => $naptheStats,
@@ -1469,6 +1530,73 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
                 'persisted_file' => $savedFile,
                 'rates' => $payload,
                 'message' => $msg,
+            ]);
+            return true;
+        }
+
+        case 'ops_login_notice_save': {
+            admin_ops_require_post($method);
+            $enabled = !empty($in['enabled']);
+            $content = str_replace(["\r\n", "\r"], "\n", (string)($in['content'] ?? ''));
+            $content = trim($content);
+            if (function_exists('mb_substr')) {
+                $content = mb_substr($content, 0, 2000, 'UTF-8');
+            } else {
+                $content = substr($content, 0, 2000);
+            }
+            $periodicEnabled = !empty($in['periodic_enabled']);
+            $periodicText = trim(str_replace(["\r\n", "\r", "\n"], ' ', (string)($in['periodic_text'] ?? '')));
+            if (function_exists('mb_substr')) {
+                $periodicText = mb_substr($periodicText, 0, 500, 'UTF-8');
+            } else {
+                $periodicText = substr($periodicText, 0, 500);
+            }
+
+            $payload = [
+                'enabled' => $enabled,
+                'content' => $content,
+                'periodic_enabled' => $periodicEnabled,
+                'periodic_text' => $periodicText,
+            ];
+
+            $health = admin_bridge_health();
+            if (!empty($health['online'])) {
+                $br = admin_bridge_call('ops_login_notice_save', $payload, 'POST', $currentUser);
+                if (admin_bridge_is_ok($br)) {
+                    $msg = (string)($br['data']['message'] ?? 'Đã lưu Popup Thông báo đăng nhập & áp dụng ngay vào RAM Server!');
+                    admin_audit_log($actor, 'operations', '[LIVE] Cập nhật Popup Đăng Nhập & Chữ Chạy Định Kỳ');
+                    admin_json_response([
+                        'ok' => true,
+                        'bridge_synced' => true,
+                        'login_notice' => $payload,
+                        'message' => $msg,
+                    ]);
+                    return true;
+                }
+            }
+
+            admin_ops_ensure_login_notice_table($pdo);
+            $up = $pdo->prepare(
+                'INSERT INTO server_login_notice (id, enabled, content, periodic_enabled, periodic_text, updated_by) '
+                . 'VALUES (1, ?, ?, ?, ?, ?) '
+                . 'ON DUPLICATE KEY UPDATE '
+                . 'enabled = VALUES(enabled), content = VALUES(content), '
+                . 'periodic_enabled = VALUES(periodic_enabled), periodic_text = VALUES(periodic_text), '
+                . 'updated_by = VALUES(updated_by)'
+            );
+            $up->execute([
+                $enabled ? 1 : 0,
+                $content,
+                $periodicEnabled ? 1 : 0,
+                $periodicText,
+                $actor,
+            ]);
+            admin_audit_log($actor, 'operations', '[DB] Cập nhật Popup Đăng Nhập & Chữ Chạy Định Kỳ');
+            admin_json_response([
+                'ok' => true,
+                'bridge_synced' => false,
+                'login_notice' => $payload,
+                'message' => 'Đã lưu vào DB (Server Java sẽ tự nạp khi khởi động / bật Live Bridge).',
             ]);
             return true;
         }

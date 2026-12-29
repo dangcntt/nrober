@@ -1453,6 +1453,33 @@
       + '<div id="opsPanel-notify" style="display:none;flex-direction:column;gap:14px;">'
       + '  <div class="card">'
       + '    <div class="card-head">'
+      + '      <h2>Popup Thông Báo Đăng Nhập (Tori-Bot / Admin) &amp; Chữ Chạy Định Kỳ</h2>'
+      + '      <div class="toolbar">'
+      + '        <span id="opsLoginNoticeSyncBadge" class="badge badge-muted">Đang tải...</span>'
+      + '        <button type="button" id="opsLoginNoticeSaveBtn" class="btn btn-primary">Lưu &amp; Áp Dụng Ngay</button>'
+      + '      </div>'
+      + '    </div>'
+      + '    <div class="card-body" style="display:flex;flex-direction:column;gap:12px;">'
+      + '      <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;">'
+      + '        <input type="checkbox" id="opsLoginNoticeEnabled" style="width:15px;height:15px;accent-color:var(--ok);">'
+      + '        <span>Bật Popup Admin khi người chơi đăng nhập vào game</span>'
+      + '      </label>'
+      + '      <div class="form-group">'
+      + '        <label for="opsLoginNoticeText">Nội dung Popup đăng nhập (mỗi dòng Enter là 1 dòng trong hộp thoại Tori-Bot)</label>'
+      + '        <textarea id="opsLoginNoticeText" class="textarea" rows="5" maxlength="2000" placeholder="VD: Chào mừng bạn đến với Trả Thù Tuổi Thơ!&#10;Chi tiết xem tại trathutuoitho.online"></textarea>'
+      + '        <span style="font-size:12px;color:var(--ink-muted);">Bỏ tick phía trên hoặc để trống nội dung để tắt hẳn popup khi vào game. Áp dụng tức thì khi Live Bridge đang bật.</span>'
+      + '      </div>'
+      + '      <div style="border-top:1px solid var(--border);padding-top:12px;display:flex;flex-direction:column;gap:8px;">'
+      + '        <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;">'
+      + '          <input type="checkbox" id="opsPeriodicNotifyEnabled" style="width:15px;height:15px;accent-color:var(--ok);">'
+      + '          <span>Bật dòng chữ chạy toàn server định kỳ (~8 phút/lần)</span>'
+      + '        </label>'
+      + '        <input id="opsPeriodicNotifyText" class="input" maxlength="500" placeholder="Chào mừng bạn đến với Trả Thù Tuổi Thơ!">'
+      + '      </div>'
+      + '    </div>'
+      + '  </div>'
+      + '  <div class="card">'
+      + '    <div class="card-head">'
       + '      <h2>Thông Báo Đầu Game (<code>notify</code>)</h2>'
       + '      <div class="toolbar">'
       + '        <button type="button" id="opsNotifyAddBtn" class="btn btn-primary">+ Thêm Thông Báo</button>'
@@ -1643,6 +1670,31 @@
     document.getElementById('opsNotifyAddBtn').addEventListener('click', function () {
       openNotifyModal(null);
     });
+    document.getElementById('opsLoginNoticeSaveBtn').addEventListener('click', async function () {
+      var btn = this;
+      btn.disabled = true;
+      try {
+        var res = await apiPost('ops_login_notice_save', {
+          enabled: Boolean(document.getElementById('opsLoginNoticeEnabled').checked),
+          content: document.getElementById('opsLoginNoticeText').value,
+          periodic_enabled: Boolean(document.getElementById('opsPeriodicNotifyEnabled').checked),
+          periodic_text: document.getElementById('opsPeriodicNotifyText').value
+        });
+        toast(res.message || (res.ok ? 'Đã lưu thông báo đăng nhập!' : 'Lỗi lưu thông báo'), res.ok ? 'ok' : 'err');
+        if (res.ok) {
+          if (opsState.overview) opsState.overview.login_notice = res.login_notice;
+          var sb = document.getElementById('opsLoginNoticeSyncBadge');
+          if (sb) {
+            sb.className = res.bridge_synced ? 'badge badge-ok' : 'badge badge-warn';
+            sb.textContent = res.bridge_synced ? 'Đã nạp Live RAM + DB' : 'Đã lưu DB (Chờ Live Bridge)';
+          }
+        }
+      } catch (err) {
+        toast(safeErr(err, 'Lỗi lưu thông báo đăng nhập'), 'err');
+      } finally {
+        btn.disabled = false;
+      }
+    });
 
     // Tab 3 filters
     document.getElementById('opsNaptheSearch').addEventListener('input', debounce(renderOpsNapthe, 200));
@@ -1786,6 +1838,24 @@
         this.disabled = false;
       }
     });
+  }
+
+  function renderOpsLoginNotice(data) {
+    var ln = (data && data.login_notice) ? data.login_notice : {};
+    var elEn = document.getElementById('opsLoginNoticeEnabled');
+    if (elEn) elEn.checked = ln.enabled !== false;
+    var elTx = document.getElementById('opsLoginNoticeText');
+    if (elTx && ln.content != null) elTx.value = String(ln.content);
+    var elPEn = document.getElementById('opsPeriodicNotifyEnabled');
+    if (elPEn) elPEn.checked = ln.periodic_enabled !== false;
+    var elPTx = document.getElementById('opsPeriodicNotifyText');
+    if (elPTx && ln.periodic_text != null) elPTx.value = String(ln.periodic_text);
+    var sb = document.getElementById('opsLoginNoticeSyncBadge');
+    if (sb) {
+      var online = Boolean(data && data.bridge_online);
+      sb.className = online ? 'badge badge-ok' : 'badge badge-warn';
+      sb.textContent = online ? 'Live RAM + DB' : 'Lưu DB (Bridge Offline)';
+    }
   }
 
   function renderOpsNotifies() {
@@ -2234,6 +2304,7 @@
       }
       opsState.overview = data;
       renderOpsRates(data);
+      renderOpsLoginNotice(data);
       renderOpsNotifies();
       renderOpsNapthe();
       renderOpsSuperRank();
