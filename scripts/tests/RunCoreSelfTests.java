@@ -13183,6 +13183,42 @@ public final class RunCoreSelfTests {
                 && deleteSlotBlock.contains("PlayerDAO.updatePlayer")
                 && waApiPhp.contains("case 'player_delete_item_slot':"),
                 "W46 player_delete_item_slot wired in Java Bridge (bag/box/body + updatePlayer) and Web Admin API");
+
+        // Custom animated titles: #324 "Tra thu tuoi tho" & #325 "Sieu cap tra thu tuoi tho"
+        assertTrue(data.DataGame.vsItem >= 24, "W46 DataGame.vsItem bumped to >= 24 for custom titles #2000/#2001");
+        String useItemSrc = Files.readString(Path.of("src/services_func/UseItem.java"), StandardCharsets.UTF_8);
+        assertTrue(useItemSrc.contains("case 36:") && useItemSrc.contains("private void useDanhHieuItem("),
+                "W46 UseItem handles type 36 direct badge activation");
+        for (int[] spec : new int[][]{{324, 608, 176, 31863}, {325, 768, 208, 31864}}) {
+            int eid = spec[0], bw4 = spec[1], bh4 = spec[2], iconId = spec[3];
+            Path datPath = Files.exists(Path.of("data/effdata/DataEffect_" + eid))
+                    ? Path.of("data/effdata/DataEffect_" + eid)
+                    : Path.of("New/data/effdata/DataEffect_" + eid);
+            assertTrue(Files.exists(datPath) && Files.size(datPath) == 83L,
+                    "W46 DataEffect_" + eid + " exists and matches 83-byte 4-frame format");
+            byte[] dat = Files.readAllBytes(datPath);
+            assertEq(4, dat[0] & 0xFF, "W46 DataEffect_" + eid + " has n_img=4");
+            assertEq(0, dat[dat.length - 2] & 0xFF, "W46 DataEffect_" + eid + " trailer byte 0");
+            assertEq(0, dat[dat.length - 1] & 0xFF, "W46 DataEffect_" + eid + " trailer byte 1");
+            for (int z = 1; z <= 4; z++) {
+                Path effPng = Files.exists(Path.of("data/effect/x" + z + "/ImgEffect_" + eid + ".png"))
+                        ? Path.of("data/effect/x" + z + "/ImgEffect_" + eid + ".png")
+                        : Path.of("New/data/effect/x" + z + "/ImgEffect_" + eid + ".png");
+                Path iconPng = Files.exists(Path.of("data/icon/x" + z + "/" + iconId + ".png"))
+                        ? Path.of("data/icon/x" + z + "/" + iconId + ".png")
+                        : Path.of("New/data/icon/x" + z + "/" + iconId + ".png");
+                assertTrue(Files.exists(effPng) && Files.size(effPng) > 100L,
+                        "W46 ImgEffect_" + eid + " x" + z + " exists");
+                assertTrue(Files.exists(iconPng) && Files.size(iconPng) > 100L,
+                        "W46 icon " + iconId + " x" + z + " exists");
+            }
+            java.awt.image.BufferedImage bi = javax.imageio.ImageIO.read(
+                    (Files.exists(Path.of("data/effect/x4/ImgEffect_" + eid + ".png"))
+                            ? Path.of("data/effect/x4/ImgEffect_" + eid + ".png")
+                            : Path.of("New/data/effect/x4/ImgEffect_" + eid + ".png")).toFile());
+            assertTrue(bi != null && bi.getWidth() == bw4 && bi.getHeight() == bh4,
+                    "W46 ImgEffect_" + eid + " x4 size is " + bw4 + "x" + bh4);
+        }
     }
 
     private static int countOccurrences(String haystack, String needle) {

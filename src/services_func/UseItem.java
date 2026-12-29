@@ -325,6 +325,9 @@ public class UseItem {
                         InventoryService.gI().itemBagToBody(pl, indexBag);
                         break;
                     }
+                    case 36: // danh hiệu (trả thù tuổi thơ, siêu cấp...)
+                        useDanhHieuItem(pl, item);
+                        break;
                     default:
                         if (services.SprintItemUseService.tryUseSprintItem(pl, item)) {
                             return;
@@ -4627,6 +4630,75 @@ public class UseItem {
             InventoryService.gI().sendItemBags(pl); // Gửi cập nhật túi đồ
         }
         Service.gI().sendThongBao(pl, "Bạn vừa nhận được " + it.template.name);
+    }
+
+    private void useDanhHieuItem(Player pl, Item item) {
+        if (pl == null || item == null || item.template == null) {
+            return;
+        }
+        player_badges.BagesTemplate tpl = player_badges.BagesTemplate.fineBadgesbyIdItem(item.template.id);
+        if (tpl == null && item.template.part > 0 && Manager.BAGES_TEMPLATES != null) {
+            for (player_badges.BagesTemplate bt : Manager.BAGES_TEMPLATES) {
+                if (bt != null && bt.idEffect == item.template.part) {
+                    tpl = bt;
+                    break;
+                }
+            }
+        }
+        if (tpl == null) {
+            Service.gI().sendThongBao(pl, "Danh hiệu không hợp lệ");
+            return;
+        }
+        int days = 3650; // Vĩnh viễn (~10 năm) nếu không có option hạn ngày #93
+        if (item.itemOptions != null) {
+            for (ItemOption io : item.itemOptions) {
+                if (io != null && io.optionTemplate != null && io.optionTemplate.id == 93 && io.param > 0) {
+                    days = io.param;
+                    break;
+                }
+            }
+        }
+        long addMs = (long) days * 86_400_000L;
+        long now = System.currentTimeMillis();
+        if (pl.dataBadges == null) {
+            synchronized (pl) {
+                if (pl.dataBadges == null) {
+                    pl.dataBadges = new ArrayList<>();
+                }
+            }
+        }
+        boolean found = false;
+        synchronized (pl.dataBadges) {
+            for (player_badges.BadgesData bd : pl.dataBadges) {
+                if (bd != null && bd.idBadGes == tpl.idEffect) {
+                    long baseTime = Math.max(now, bd.timeofUseBadges);
+                    long cap = Long.MAX_VALUE / 2;
+                    bd.timeofUseBadges = (baseTime > cap - addMs) ? cap : (baseTime + addMs);
+                    found = true;
+                    break;
+                }
+            }
+        }
+        if (!found) {
+            // BadgesData constructor tự động thêm vào pl.dataBadges và set autoEquip=true
+            new player_badges.BadgesData(pl, tpl.idEffect, days, true);
+        }
+        player_badges.BadgesService.turnOnBadges(pl, tpl.idEffect);
+        if (pl.badges != null) {
+            pl.badges.idBadges = tpl.idEffect;
+            pl.badges.lastTimeSendBadges = now;
+        }
+        Service.gI().sendBadgesPlayer(pl, 5, tpl.idEffect);
+        if (pl.nPoint != null) {
+            pl.nPoint.calPoint();
+            Service.gI().point(pl);
+        }
+        Service.gI().Send_Info_NV(pl);
+        synchronized (pl.inventory) {
+            InventoryService.gI().subQuantityItemsBag(pl, item, 1);
+        }
+        InventoryService.gI().sendItemBags(pl);
+        Service.gI().sendThongBao(pl, "Đã kích hoạt danh hiệu [" + tpl.NAME + "]!");
     }
 
 }
