@@ -888,6 +888,17 @@ public class Mob {
                 }
             }
         }
+        if (MapService.gI().isMapNgucTu(mapid)) {
+            if (Util.isTrue(30, 100)) {
+                int vang = Util.nextInt(250000, 350000);
+                vang = Ntaivang(rewardOwner, vang);
+                if (vang < 10000) {
+                    list.add(new ItemMap(zone, 189, vang, x, yEnd, player.id)); // Rơi vàng cấp 189
+                } else {
+                    list.add(new ItemMap(zone, 190, vang, x, yEnd, player.id)); // Rơi vàng cấp 190
+                }
+            }
+        }
         if (MapService.gI().isMapTuongLai(mapid)) {
             if (Util.isTrue(15, 100)) {
                 int vang = Util.nextInt(80000, 150000);

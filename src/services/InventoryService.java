@@ -424,7 +424,7 @@ public class InventoryService {
         }
         if (player.isPet && (item.template.type == 11 || item.template.type == 25)) {
             Pet pet = (Pet) player;
-            if (pet.type != 2 && pet.type != 3 && pet.type != 4) {
+            if (pet.type != 2 && pet.type != 3 && pet.type != 4 && pet.type != 5) {
                 Player recipient = pet.master != null ? pet.master : player;
                 Service.gI().sendThongBaoOK(recipient, "Chỉ đệ tử vip mới sử dụng được vật phẩm này!");
                 return sItem;

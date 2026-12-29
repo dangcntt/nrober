@@ -12756,6 +12756,22 @@ public final class RunCoreSelfTests {
                 assertTrue(tid >= 78, "W46 EndlessTower map " + tMid + " mob tempId " + tid + " is themed (>=78)");
             }
         }
+
+        // Verify 4 merged VPS Java fixes (Whis MENU_START_COMBINE + admin-lock, Pet type 5, CheTaoTS reOpen, NgucTu gold drop)
+        String invSvcSrc = Files.readString(Path.of("src/services/InventoryService.java"), StandardCharsets.UTF_8);
+        String cttsSrc = Files.readString(Path.of("src/combine/CheTaoTrangBiThienSu.java"), StandardCharsets.UTF_8);
+        String mobSrc = Files.readString(Path.of("src/mob/Mob.java"), StandardCharsets.UTF_8);
+        assertTrue(whisSrc.contains("case ConstNpc.MENU_START_COMBINE ->")
+                && whisSrc.contains("type == CombineService.CHE_TAO_TRANG_BI_DAI_THIEN_SU && canDaiThienSu"),
+                "W46 Whis.java handles MENU_START_COMBINE for TS and admin-locked DTS crafting");
+        assertTrue(invSvcSrc.contains("pet.type != 2 && pet.type != 3 && pet.type != 4 && pet.type != 5"),
+                "W46 InventoryService allows Black Goku pet (type 5) to equip type 11/25 items");
+        assertTrue(!cttsSrc.contains("player.combineNew.itemsCombine.clear();")
+                && cttsSrc.contains("CombineService.gI().reOpenItemCombine(player);"),
+                "W46 CheTaoTrangBiThienSu keeps remaining combine items on reOpenItemCombine");
+        assertTrue(mobSrc.contains("if (MapService.gI().isMapNgucTu(mapid))")
+                && mobSrc.contains("Util.nextInt(250000, 350000)"),
+                "W46 Mob.java drops 250k-350k gold (30%) in Nguc Tu maps");
     }
 
     private static int countOccurrences(String haystack, String needle) {
