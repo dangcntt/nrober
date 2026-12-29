@@ -794,6 +794,27 @@ public class EndlessTowerService {
         return false;
     }
 
+    public static int[] resolveTowerMobTemplates(int mapId) {
+        return switch (mapId) {
+            case 169 -> new int[]{78, 79, 80, 81, 86};
+            case 170 -> new int[]{87, 92, 94, 99, 104};
+            case 171 -> new int[]{96, 97, 98, 102, 104};
+            case 172 -> new int[]{101, 105, 106, 107, 108};
+            default -> new int[]{88, 89, 92, 96, 104};
+        };
+    }
+
+    private static byte resolveMobType(int tempId) {
+        if (server.Manager.MOB_TEMPLATES != null) {
+            for (player_system.Template.MobTemplate tpl : server.Manager.MOB_TEMPLATES) {
+                if (tpl != null && tpl.id == tempId) {
+                    return tpl.type;
+                }
+            }
+        }
+        return 1;
+    }
+
     private void prepareTowerZoneMobs(Zone zone, FloorConfig cfg) {
         if (zone == null || cfg == null) {
             return;
@@ -801,9 +822,14 @@ public class EndlessTowerService {
         try {
             zone.mobs.clear();
             if (!cfg.bossFloor) {
-                int[] mobTemps = {1, 2, 3, 4, 5};
+                int mapId = zone.map != null ? zone.map.mapId : 169;
+                int[] mobTemps = resolveTowerMobTemplates(mapId);
                 int hp = (int) Math.max(5_000L, Math.min(Integer.MAX_VALUE, cfg.mobHp));
-                for (int i = 0; i < 5; i++) {
+                int mobCount = 6;
+                int mapWidth = zone.map != null ? zone.map.mapWidth : 1248;
+                int startX = 180;
+                int span = Math.max(400, mapWidth - 360);
+                for (int i = 0; i < mobCount; i++) {
                     mob.Mob m = new mob.Mob();
                     m.id = i;
                     m.tempId = mobTemps[i % mobTemps.length];
@@ -812,11 +838,12 @@ public class EndlessTowerService {
                     m.point.sethp(hp);
                     m.pDame = 5;
                     m.pTiemNang = 5;
-                    m.type = 1;
+                    m.type = resolveMobType(m.tempId);
                     m.status = 5;
                     m.zone = zone;
-                    int mx = Math.min(Math.max(220, zone.map.mapWidth - 120), 260 + i * 95);
-                    int my = zone.map.yPhysicInTop(mx, 280);
+                    int mx = startX + (span * i) / Math.max(1, mobCount - 1);
+                    mx = Math.min(Math.max(120, mapWidth - 120), mx);
+                    int my = zone.map != null ? zone.map.yPhysicInTop(mx, 280) : 336;
                     m.location.x = mx;
                     m.location.y = my > 0 ? my : 336;
                     m.setTiemNang();

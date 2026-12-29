@@ -12733,10 +12733,29 @@ public final class RunCoreSelfTests {
         String towerSql = Files.readString(Path.of("scripts/fix_endless_tower_maps_167_173.sql"), StandardCharsets.UTF_8);
         String mapsFixSql = Files.readString(Path.of("scripts/fix_maps_186_188_193_200.sql"), StandardCharsets.UTF_8);
         assertTrue(towerSql.contains("ON DUPLICATE KEY UPDATE")
+                && towerSql.contains("`mobs` = VALUES(`mobs`)")
+                && towerSql.contains("[78,1,20000000")
+                && towerSql.contains("[87,1,25000000")
+                && towerSql.contains("[96,1,42000000")
+                && towerSql.contains("[101,1,20000000")
                 && mapsFixSql.contains("SET NAMES utf8mb4;")
                 && mapsFixSql.contains("ON DUPLICATE KEY UPDATE")
+                && mapsFixSql.contains("INSERT INTO `mob_template`")
+                && mapsFixSql.contains("[82,1,25000000")
+                && mapsFixSql.contains("[78,1,25000000")
+                && mapsFixSql.contains("[79,1,25000000")
+                && mapsFixSql.contains("(104,4,'Phù Thủy Hắc Ám'")
                 && !mapsFixSql.toLowerCase(java.util.Locale.ROOT).contains("\nuse "),
-                "W46 Endless Tower & 186-200 SQL patches are idempotent UTF-8 without USE statements");
+                "W46 Endless Tower & 186-200 SQL patches are idempotent UTF-8 with themed mobs & mob_template upserts");
+
+        // Verify EndlessTowerService uses themed mob templates (>= 78) instead of starter 1..5
+        for (int tMid : new int[]{169, 170, 171, 172}) {
+            int[] tMobs = services_dungeon.EndlessTowerService.resolveTowerMobTemplates(tMid);
+            assertTrue(tMobs.length >= 5, "W46 EndlessTower map " + tMid + " has >= 5 themed mobs");
+            for (int tid : tMobs) {
+                assertTrue(tid >= 78, "W46 EndlessTower map " + tMid + " mob tempId " + tid + " is themed (>=78)");
+            }
+        }
     }
 
     private static int countOccurrences(String haystack, String needle) {
