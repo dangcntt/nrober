@@ -1965,6 +1965,449 @@ public final class WebAdminApiHandler {
                         return ok("Đã xóa x" + curQty + " [" + itemName + "] ở ô #" + slot + " (" + boxLabel + ") của " + pname + "!");
                     }
 
+                    case "player_control_action": {
+                        if (!"POST".equals(method)) return err(405, "Phương thức không hợp lệ.");
+                        int pid = WebAdminCodec.getInt(in, "player_id", 0);
+                        String op = WebAdminCodec.getStr(in, "op", "").trim().toLowerCase(java.util.Locale.ROOT);
+                        if (pid <= 0 || op.isEmpty()) return err(422, "Thiếu player_id hoặc thao tác (op).");
+
+                        String pname;
+                        int pGender;
+                        String rawPoint;
+                        String rawSkills;
+                        String rawPet;
+                        try (PreparedStatement ps = con.prepareStatement(
+                                "SELECT name, gender, data_point, skills, pet FROM player WHERE id = ? LIMIT 1")) {
+                            ps.setInt(1, pid);
+                            try (ResultSet rs = ps.executeQuery()) {
+                                if (!rs.next()) return err(404, "Không tìm thấy nhân vật #" + pid + ".");
+                                pname = rs.getString("name");
+                                pGender = rs.getInt("gender");
+                                rawPoint = rs.getString("data_point");
+                                rawSkills = rs.getString("skills");
+                                rawPet = rs.getString("pet");
+                            }
+                        }
+
+                        Player onlinePl = findOnlinePlayer(pid);
+                        switch (op) {
+                            case "save_master_stats": {
+                                int limitPower = Math.max(0, Math.min(15, WebAdminCodec.getInt(in, "limit_power", 0)));
+                                long power = Math.max(0L, WebAdminCodec.getLong(in, "power", 2000L));
+                                long tiemNang = Math.max(0L, WebAdminCodec.getLong(in, "tiem_nang", 2000L));
+                                int hpg = (int) Math.max(1L, Math.min(2_000_000_000L, WebAdminCodec.getLong(in, "hpg", 2000L)));
+                                int mpg = (int) Math.max(1L, Math.min(2_000_000_000L, WebAdminCodec.getLong(in, "mpg", 2000L)));
+                                int dameg = (int) Math.max(1L, Math.min(2_000_000_000L, WebAdminCodec.getLong(in, "dameg", 100L)));
+                                int defg = Math.max(0, Math.min(100_000, WebAdminCodec.getInt(in, "defg", 20)));
+                                int critg = Math.max(0, Math.min(100, WebAdminCodec.getInt(in, "critg", 0)));
+
+                                if (onlinePl != null && onlinePl.nPoint != null) {
+                                    onlinePl.nPoint.limitPower = (byte) limitPower;
+                                    onlinePl.nPoint.power = power;
+                                    onlinePl.nPoint.tiemNang = tiemNang;
+                                    onlinePl.nPoint.hpg = hpg;
+                                    onlinePl.nPoint.mpg = mpg;
+                                    onlinePl.nPoint.dameg = dameg;
+                                    onlinePl.nPoint.defg = defg;
+                                    onlinePl.nPoint.critg = (byte) critg;
+                                    onlinePl.nPoint.calPoint();
+                                    onlinePl.nPoint.setHp(onlinePl.nPoint.hpMax);
+                                    onlinePl.nPoint.setMp(onlinePl.nPoint.mpMax);
+                                    Service.gI().point(onlinePl);
+                                    Service.gI().Send_Info_NV(onlinePl);
+                                    PlayerDAO.updatePlayer(onlinePl);
+                                    WebAdminCodec.appendLog(actor, "players", "Sửa Live chỉ số SP " + pname + " (#" + pid + ")");
+                                    return ok("Đã cập nhật Live chỉ số Sư Phụ cho " + pname + "!");
+                                }
+                                JsonObject pt = WebAdminCodec.decodePoint(rawPoint);
+                                pt.addProperty("limit_power", limitPower);
+                                pt.addProperty("power", power);
+                                pt.addProperty("tiem_nang", tiemNang);
+                                pt.addProperty("hpg", hpg);
+                                pt.addProperty("mpg", mpg);
+                                pt.addProperty("dameg", dameg);
+                                pt.addProperty("defg", defg);
+                                pt.addProperty("critg", critg);
+                                String encodedPt = WebAdminCodec.encodePoint(pt, rawPoint);
+                                try (PreparedStatement up = con.prepareStatement("UPDATE player SET data_point = ? WHERE id = ?")) {
+                                    up.setString(1, encodedPt);
+                                    up.setInt(2, pid);
+                                    up.executeUpdate();
+                                }
+                                WebAdminCodec.appendLog(actor, "players", "Sửa chỉ số SP " + pname + " (#" + pid + ")");
+                                return ok("Đã lưu chỉ số Sư Phụ cho " + pname + "!");
+                            }
+
+                            case "add_master_tnsm": {
+                                long amount = WebAdminCodec.getLong(in, "amount", 0L);
+                                if (amount < 1L || amount > 500_000_000_000L) {
+                                    return err(422, "Số TNSM cộng thêm phải từ 1 đến 500 tỷ.");
+                                }
+                                if (onlinePl != null && onlinePl.nPoint != null) {
+                                    Service.gI().addSMTN(onlinePl, (byte) 2, amount, false);
+                                    Service.gI().point(onlinePl);
+                                    PlayerDAO.updatePlayer(onlinePl);
+                                    WebAdminCodec.appendLog(actor, "players", "Cộng Live +" + amount + " TNSM SP cho " + pname + " (#" + pid + ")");
+                                    return ok("Đã cộng Live +" + amount + " TNSM Sư Phụ cho " + pname + "!");
+                                }
+                                JsonObject pt = WebAdminCodec.decodePoint(rawPoint);
+                                long curP = WebAdminCodec.getLong(pt, "power", 0L);
+                                long curT = WebAdminCodec.getLong(pt, "tiem_nang", 0L);
+                                long newP = (curP > Long.MAX_VALUE - amount) ? Long.MAX_VALUE : (curP + amount);
+                                long newT = (curT > Long.MAX_VALUE - amount) ? Long.MAX_VALUE : (curT + amount);
+                                pt.addProperty("power", newP);
+                                pt.addProperty("tiem_nang", newT);
+                                String encodedPt = WebAdminCodec.encodePoint(pt, rawPoint);
+                                try (PreparedStatement up = con.prepareStatement("UPDATE player SET data_point = ? WHERE id = ?")) {
+                                    up.setString(1, encodedPt);
+                                    up.setInt(2, pid);
+                                    up.executeUpdate();
+                                }
+                                WebAdminCodec.appendLog(actor, "players", "Cộng +" + amount + " TNSM SP cho " + pname + " (#" + pid + ")");
+                                return ok("Đã cộng +" + amount + " TNSM Sư Phụ cho " + pname + "!");
+                            }
+
+                            case "max_master_skills": {
+                                int[] planetSkills = pGender == 1
+                                        ? new int[]{2, 3, 7, 11, 12, 17, 18, 19}
+                                        : (pGender == 2 ? new int[]{4, 5, 8, 13, 14, 21, 23, 19}
+                                        : new int[]{0, 1, 6, 9, 10, 20, 22, 19});
+                                if (onlinePl != null && onlinePl.playerSkill != null) {
+                                    int upgraded = 0;
+                                    for (int tid : planetSkills) {
+                                        player_system.Template.SkillTemplate tpl = utils.SkillUtil.findSkillTemplate(tid);
+                                        if (tpl == null || tpl.skillss == null || tpl.skillss.isEmpty()) {
+                                            continue;
+                                        }
+                                        int maxLv = Math.min(7, tpl.skillss.size());
+                                        skill.Skill oldSk = onlinePl.playerSkill.getSkillbyId(tid);
+                                        boolean wasLv0 = (oldSk == null || oldSk.point == 0);
+                                        skill.Skill maxed = utils.SkillUtil.createSkill(tid, maxLv);
+                                        if (maxed == null) {
+                                            continue;
+                                        }
+                                        utils.SkillUtil.setSkill(onlinePl, maxed);
+                                        network.Message skMsg = null;
+                                        try {
+                                            skMsg = Service.gI().messageSubCommand((byte) (wasLv0 ? 23 : 62));
+                                            skMsg.writer().writeShort(maxed.skillId);
+                                            onlinePl.sendMessage(skMsg);
+                                        } catch (Exception ignored) {
+                                        } finally {
+                                            if (skMsg != null) {
+                                                skMsg.cleanup();
+                                            }
+                                        }
+                                        upgraded++;
+                                    }
+                                    // Max any extra learned skill beyond base planet list (e.g., Super Kame/Ma Phong Ba/Lien Hoan Chuong)
+                                    if (onlinePl.playerSkill.skills != null) {
+                                        for (skill.Skill sk : new ArrayList<>(onlinePl.playerSkill.skills)) {
+                                            if (sk == null || sk.template == null || sk.template.id < 0 || sk.point <= 0) {
+                                                continue;
+                                            }
+                                            player_system.Template.SkillTemplate tpl = utils.SkillUtil.findSkillTemplate(sk.template.id);
+                                            if (tpl == null || tpl.skillss == null || tpl.skillss.isEmpty()) {
+                                                continue;
+                                            }
+                                            int maxLv = Math.min(7, tpl.skillss.size());
+                                            if (sk.point < maxLv) {
+                                                skill.Skill maxed = utils.SkillUtil.createSkill(sk.template.id, maxLv);
+                                                if (maxed != null) {
+                                                    utils.SkillUtil.setSkill(onlinePl, maxed);
+                                                    network.Message skMsg = null;
+                                                    try {
+                                                        skMsg = Service.gI().messageSubCommand((byte) 62);
+                                                        skMsg.writer().writeShort(maxed.skillId);
+                                                        onlinePl.sendMessage(skMsg);
+                                                    } catch (Exception ignored) {
+                                                    } finally {
+                                                        if (skMsg != null) {
+                                                            skMsg.cleanup();
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Service.gI().sendTimeSkill(onlinePl);
+                                    Service.gI().point(onlinePl);
+                                    PlayerDAO.updatePlayer(onlinePl);
+                                    WebAdminCodec.appendLog(actor, "players", "Max Live Full Skill SP cấp 7 cho " + pname + " (#" + pid + ")");
+                                    return ok("Đã nâng Live full " + upgraded + " kỹ năng Sư Phụ lên cấp 7 cho " + pname + "!");
+                                }
+                                JsonArray skArr = WebAdminCodec.parseArray(rawSkills);
+                                JsonArray newArr = new JsonArray();
+                                Set<Integer> seen = new LinkedHashSet<>();
+                                for (int i = 0; i < skArr.size(); i++) {
+                                    JsonElement el = skArr.get(i);
+                                    JsonArray row = (el != null && el.isJsonPrimitive() && el.getAsJsonPrimitive().isString())
+                                            ? WebAdminCodec.parseArray(el.getAsString())
+                                            : (el != null && el.isJsonArray() ? el.getAsJsonArray() : new JsonArray());
+                                    if (row.size() < 2) {
+                                        continue;
+                                    }
+                                    int tid = row.get(0).getAsInt();
+                                    long lastTime = row.size() > 2 ? row.get(2).getAsLong() : 0L;
+                                    int currLv = row.size() > 3 ? row.get(3).getAsInt() : 0;
+                                    int maxLv = 7;
+                                    try {
+                                        player_system.Template.SkillTemplate tpl = utils.SkillUtil.findSkillTemplate(tid);
+                                        if (tpl != null && tpl.skillss != null && !tpl.skillss.isEmpty()) {
+                                            maxLv = Math.min(7, tpl.skillss.size());
+                                        }
+                                    } catch (Throwable ignored) {
+                                    }
+                                    seen.add(tid);
+                                    newArr.add("[" + tid + "," + maxLv + "," + lastTime + "," + currLv + "]");
+                                }
+                                for (int tid : planetSkills) {
+                                    if (!seen.contains(tid)) {
+                                        int maxLv = 7;
+                                        try {
+                                            player_system.Template.SkillTemplate tpl = utils.SkillUtil.findSkillTemplate(tid);
+                                            if (tpl != null && tpl.skillss != null && !tpl.skillss.isEmpty()) {
+                                                maxLv = Math.min(7, tpl.skillss.size());
+                                            }
+                                        } catch (Throwable ignored) {
+                                        }
+                                        newArr.add("[" + tid + "," + maxLv + ",0,0]");
+                                    }
+                                }
+                                String encodedSkills = new com.google.gson.Gson().toJson(newArr);
+                                try (PreparedStatement up = con.prepareStatement("UPDATE player SET skills = ? WHERE id = ?")) {
+                                    up.setString(1, encodedSkills);
+                                    up.setInt(2, pid);
+                                    up.executeUpdate();
+                                }
+                                WebAdminCodec.appendLog(actor, "players", "Max Full Skill SP cấp 7 cho " + pname + " (#" + pid + ")");
+                                return ok("Đã nâng full kỹ năng Sư Phụ lên cấp 7 cho " + pname + "!");
+                            }
+
+                            case "save_pet_stats": {
+                                String petName = WebAdminCodec.getStr(in, "name", "$Đệ tử").trim();
+                                if (petName.isEmpty()) petName = "$Đệ tử";
+                                int petType = Math.max(0, Math.min(5, WebAdminCodec.getInt(in, "type", 0)));
+                                int limitPower = Math.max(0, Math.min(15, WebAdminCodec.getInt(in, "limit_power", 0)));
+                                long power = Math.max(0L, WebAdminCodec.getLong(in, "power", 2000L));
+                                long tiemNang = Math.max(0L, WebAdminCodec.getLong(in, "tiem_nang", 2000L));
+                                int hpg = (int) Math.max(1L, Math.min(2_000_000_000L, WebAdminCodec.getLong(in, "hpg", 2000L)));
+                                int mpg = (int) Math.max(1L, Math.min(2_000_000_000L, WebAdminCodec.getLong(in, "mpg", 2000L)));
+                                int dameg = (int) Math.max(1L, Math.min(2_000_000_000L, WebAdminCodec.getLong(in, "dameg", 100L)));
+                                int defg = Math.max(0, Math.min(100_000, WebAdminCodec.getInt(in, "defg", 20)));
+                                int critg = Math.max(0, Math.min(100, WebAdminCodec.getInt(in, "critg", 0)));
+
+                                if (onlinePl != null) {
+                                    if (onlinePl.pet == null || onlinePl.pet.nPoint == null) {
+                                        return err(422, "Nhân vật " + pname + " chưa có Đệ Tử.");
+                                    }
+                                    onlinePl.pet.name = petName;
+                                    onlinePl.pet.typePet = (byte) petType;
+                                    onlinePl.pet.nPoint.limitPower = (byte) limitPower;
+                                    onlinePl.pet.nPoint.power = power;
+                                    onlinePl.pet.nPoint.tiemNang = tiemNang;
+                                    onlinePl.pet.nPoint.hpg = hpg;
+                                    onlinePl.pet.nPoint.mpg = mpg;
+                                    onlinePl.pet.nPoint.dameg = dameg;
+                                    onlinePl.pet.nPoint.defg = defg;
+                                    onlinePl.pet.nPoint.critg = (byte) critg;
+                                    onlinePl.pet.nPoint.calPoint();
+                                    onlinePl.pet.nPoint.setHp(onlinePl.pet.nPoint.hpMax);
+                                    onlinePl.pet.nPoint.setMp(onlinePl.pet.nPoint.mpMax);
+                                    Service.gI().showInfoPet(onlinePl);
+                                    Service.gI().point(onlinePl);
+                                    PlayerDAO.updatePlayer(onlinePl);
+                                    WebAdminCodec.appendLog(actor, "players", "Sửa Live chỉ số Đệ Tử của " + pname + " (#" + pid + ")");
+                                    return ok("Đã cập nhật Live chỉ số Đệ Tử của " + pname + "!");
+                                }
+                                JsonObject petObj = WebAdminCodec.decodePet(rawPet);
+                                if (!WebAdminCodec.getBool(petObj, "has_pet", false)) {
+                                    return err(422, "Nhân vật " + pname + " chưa có Đệ Tử.");
+                                }
+                                petObj.addProperty("name", petName);
+                                petObj.addProperty("type", petType);
+                                petObj.addProperty("limit_power", limitPower);
+                                petObj.addProperty("power", power);
+                                petObj.addProperty("tiem_nang", tiemNang);
+                                petObj.addProperty("hpg", hpg);
+                                petObj.addProperty("mpg", mpg);
+                                petObj.addProperty("dameg", dameg);
+                                petObj.addProperty("defg", defg);
+                                petObj.addProperty("critg", critg);
+                                String encodedPet = WebAdminCodec.encodePet(petObj, rawPet);
+                                try (PreparedStatement up = con.prepareStatement("UPDATE player SET pet = ? WHERE id = ?")) {
+                                    up.setString(1, encodedPet);
+                                    up.setInt(2, pid);
+                                    up.executeUpdate();
+                                }
+                                WebAdminCodec.appendLog(actor, "players", "Sửa chỉ số Đệ Tử của " + pname + " (#" + pid + ")");
+                                return ok("Đã lưu chỉ số Đệ Tử của " + pname + "!");
+                            }
+
+                            case "add_pet_tnsm": {
+                                long amount = WebAdminCodec.getLong(in, "amount", 0L);
+                                if (amount < 1L || amount > 500_000_000_000L) {
+                                    return err(422, "Số TNSM đệ tử cộng thêm phải từ 1 đến 500 tỷ.");
+                                }
+                                if (onlinePl != null) {
+                                    if (onlinePl.pet == null || onlinePl.pet.nPoint == null) {
+                                        return err(422, "Nhân vật " + pname + " chưa có Đệ Tử.");
+                                    }
+                                    Service.gI().addSMTN(onlinePl.pet, (byte) 2, amount, false);
+                                    Service.gI().showInfoPet(onlinePl);
+                                    PlayerDAO.updatePlayer(onlinePl);
+                                    WebAdminCodec.appendLog(actor, "players", "Cộng Live +" + amount + " TNSM Đệ Tử cho " + pname + " (#" + pid + ")");
+                                    return ok("Đã cộng Live +" + amount + " TNSM Đệ Tử cho " + pname + "!");
+                                }
+                                JsonObject petObj = WebAdminCodec.decodePet(rawPet);
+                                if (!WebAdminCodec.getBool(petObj, "has_pet", false)) {
+                                    return err(422, "Nhân vật " + pname + " chưa có Đệ Tử.");
+                                }
+                                long curP = WebAdminCodec.getLong(petObj, "power", 0L);
+                                long curT = WebAdminCodec.getLong(petObj, "tiem_nang", 0L);
+                                long newP = (curP > Long.MAX_VALUE - amount) ? Long.MAX_VALUE : (curP + amount);
+                                long newT = (curT > Long.MAX_VALUE - amount) ? Long.MAX_VALUE : (curT + amount);
+                                petObj.addProperty("power", newP);
+                                petObj.addProperty("tiem_nang", newT);
+                                String encodedPet = WebAdminCodec.encodePet(petObj, rawPet);
+                                try (PreparedStatement up = con.prepareStatement("UPDATE player SET pet = ? WHERE id = ?")) {
+                                    up.setString(1, encodedPet);
+                                    up.setInt(2, pid);
+                                    up.executeUpdate();
+                                }
+                                WebAdminCodec.appendLog(actor, "players", "Cộng +" + amount + " TNSM Đệ Tử cho " + pname + " (#" + pid + ")");
+                                return ok("Đã cộng +" + amount + " TNSM Đệ Tử cho " + pname + "!");
+                            }
+
+                            case "max_pet_skills": {
+                                if (onlinePl != null) {
+                                    player.Pet pet = onlinePl.pet;
+                                    if (pet == null || pet.playerSkill == null) {
+                                        return err(422, "Nhân vật " + pname + " chưa có Đệ Tử.");
+                                    }
+                                    int maxSlots = (pet.typePet == 2 || pet.typePet == 3 || pet.typePet == 4) ? 6
+                                            : (pet.typePet == 5 ? 5 : 4);
+                                    while (pet.playerSkill.skills.size() < maxSlots) {
+                                        pet.playerSkill.skills.add(utils.SkillUtil.createSkillLevel0(-1));
+                                    }
+                                    if (pet.playerSkill.skills.get(0) == null || pet.playerSkill.skills.get(0).skillId == -1) {
+                                        int baseId = pet.gender == 1 ? 2 : (pet.gender == 2 ? 4 : 0);
+                                        pet.playerSkill.skills.set(0, utils.SkillUtil.createSkill(baseId, 1));
+                                    }
+                                    if (maxSlots > 1 && (pet.playerSkill.skills.get(1) == null || pet.playerSkill.skills.get(1).skillId == -1)) {
+                                        pet.openSkill2();
+                                    }
+                                    if (maxSlots > 2 && (pet.playerSkill.skills.get(2) == null || pet.playerSkill.skills.get(2).skillId == -1)) {
+                                        pet.openSkill3();
+                                    }
+                                    if (maxSlots > 3 && (pet.playerSkill.skills.get(3) == null || pet.playerSkill.skills.get(3).skillId == -1)) {
+                                        pet.openSkill4();
+                                    }
+                                    if (maxSlots > 4 && (pet.playerSkill.skills.get(4) == null || pet.playerSkill.skills.get(4).skillId == -1)) {
+                                        pet.openSkill5();
+                                    }
+                                    if (maxSlots > 5 && (pet.playerSkill.skills.get(5) == null || pet.playerSkill.skills.get(5).skillId == -1)) {
+                                        pet.openSkill6();
+                                    }
+                                    int upgraded = 0;
+                                    for (int i = 0; i < pet.playerSkill.skills.size(); i++) {
+                                        skill.Skill sk = pet.playerSkill.skills.get(i);
+                                        if (sk == null || sk.template == null || sk.template.id < 0) {
+                                            continue;
+                                        }
+                                        player_system.Template.SkillTemplate tpl = utils.SkillUtil.findSkillTemplate(sk.template.id);
+                                        if (tpl == null || tpl.skillss == null || tpl.skillss.isEmpty()) {
+                                            continue;
+                                        }
+                                        int maxLv = Math.min(7, tpl.skillss.size());
+                                        skill.Skill maxed = utils.SkillUtil.createSkill(sk.template.id, maxLv);
+                                        if (maxed != null) {
+                                            if (maxed.template.id == skill.Skill.KAMEJOKO
+                                                    || maxed.template.id == skill.Skill.MASENKO
+                                                    || maxed.template.id == skill.Skill.ANTOMIC) {
+                                                maxed.coolDown = 1000;
+                                            }
+                                            pet.playerSkill.skills.set(i, maxed);
+                                            upgraded++;
+                                        }
+                                    }
+                                    if (pet.nPoint != null) {
+                                        pet.nPoint.calPoint();
+                                    }
+                                    Service.gI().showInfoPet(onlinePl);
+                                    Service.gI().point(onlinePl);
+                                    PlayerDAO.updatePlayer(onlinePl);
+                                    WebAdminCodec.appendLog(actor, "players", "Mở & Max Live " + upgraded + " Skill Đệ Tử cấp 7 cho " + pname + " (#" + pid + ")");
+                                    return ok("Đã mở & nâng Live full " + upgraded + " kỹ năng Đệ Tử lên cấp 7 cho " + pname + "!");
+                                }
+                                JsonArray petRoot = WebAdminCodec.parseArray(rawPet);
+                                if (petRoot.size() < 4) {
+                                    return err(422, "Nhân vật " + pname + " chưa có Đệ Tử.");
+                                }
+                                JsonObject petObj = WebAdminCodec.decodePet(rawPet);
+                                int petType = WebAdminCodec.getInt(petObj, "type", 0);
+                                int petGender = WebAdminCodec.getInt(petObj, "gender", 0);
+                                int maxSlots = (petType == 2 || petType == 3 || petType == 4) ? 6
+                                        : (petType == 5 ? 5 : 4);
+                                JsonArray skArr = WebAdminCodec.parseArray(petRoot.get(3).getAsString());
+                                int[] defaults = new int[]{
+                                        petGender == 1 ? 2 : (petGender == 2 ? 4 : 0),
+                                        petGender == 1 ? 3 : (petGender == 2 ? 5 : 1),
+                                        petGender == 1 ? 8 : (petGender == 2 ? 6 : 6),
+                                        petGender == 1 ? 12 : (petGender == 2 ? 19 : 13),
+                                        petGender == 1 ? 26 : (petGender == 2 ? 25 : 24),
+                                        petGender == 1 ? 24 : 26
+                                };
+                                JsonArray newSk = new JsonArray();
+                                int s5Id = -1;
+                                for (int i = 0; i < maxSlots; i++) {
+                                    int tid = -1;
+                                    long lastTime = 0L;
+                                    int currLv = 0;
+                                    if (i < skArr.size()) {
+                                        JsonElement el = skArr.get(i);
+                                        JsonArray row = (el != null && el.isJsonPrimitive() && el.getAsJsonPrimitive().isString())
+                                                ? WebAdminCodec.parseArray(el.getAsString())
+                                                : (el != null && el.isJsonArray() ? el.getAsJsonArray() : new JsonArray());
+                                        if (row.size() >= 2) {
+                                            tid = row.get(0).getAsInt();
+                                            lastTime = row.size() > 2 ? row.get(2).getAsLong() : 0L;
+                                            currLv = row.size() > 3 ? row.get(3).getAsInt() : 0;
+                                        }
+                                    }
+                                    if (tid < 0) {
+                                        tid = defaults[i];
+                                        if (i == 5 && tid == s5Id) {
+                                            tid = (s5Id == 24) ? 26 : 24;
+                                        }
+                                    }
+                                    if (i == 4) s5Id = tid;
+                                    int maxLv = 7;
+                                    try {
+                                        player_system.Template.SkillTemplate tpl = utils.SkillUtil.findSkillTemplate(tid);
+                                        if (tpl != null && tpl.skillss != null && !tpl.skillss.isEmpty()) {
+                                            maxLv = Math.min(7, tpl.skillss.size());
+                                        }
+                                    } catch (Throwable ignored) {
+                                    }
+                                    newSk.add("[" + tid + "," + maxLv + "," + lastTime + "," + currLv + "]");
+                                }
+                                com.google.gson.Gson g = new com.google.gson.Gson();
+                                petRoot.set(3, new com.google.gson.JsonPrimitive(g.toJson(newSk)));
+                                try (PreparedStatement up = con.prepareStatement("UPDATE player SET pet = ? WHERE id = ?")) {
+                                    up.setString(1, g.toJson(petRoot));
+                                    up.setInt(2, pid);
+                                    up.executeUpdate();
+                                }
+                                WebAdminCodec.appendLog(actor, "players", "Mở & Max " + maxSlots + " Skill Đệ Tử cấp 7 cho " + pname + " (#" + pid + ")");
+                                return ok("Đã mở & nâng full " + maxSlots + " kỹ năng Đệ Tử lên cấp 7 cho " + pname + "!");
+                            }
+
+                            default:
+                                return err(422, "Thao tác điều khiển không hợp lệ: " + op);
+                        }
+                    }
+
                     case "server_scan_item": {
                         int itemId = WebAdminCodec.getInt(in, "item_id", -1);
                         if (itemId < 0) return err(422, "Vui lòng nhập ID vật phẩm cần quét.");

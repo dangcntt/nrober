@@ -13208,6 +13208,19 @@ public final class RunCoreSelfTests {
                 && authPhp.contains("$_SESSION['is_admin'] = ((int)($acc['is_admin'] ?? 0) === 1) ? 1 : 0;")
                 && secPhpSrc.contains("'reason' => 'admin_bypass'"),
                 "W46 Web Anti-DDoS starts session first and exempts authenticated Admin accounts from 429");
+
+        // Verify player_control_action wired across Java Bridge & Web Admin API (all 6 ops)
+        String ctrlBlock = extractJavaBlock(waHandlerDeleteSrc, "case \"player_control_action\":");
+        assertTrue(ctrlBlock.contains("save_master_stats")
+                && ctrlBlock.contains("add_master_tnsm")
+                && ctrlBlock.contains("max_master_skills")
+                && ctrlBlock.contains("save_pet_stats")
+                && ctrlBlock.contains("add_pet_tnsm")
+                && ctrlBlock.contains("max_pet_skills")
+                && ctrlBlock.contains("openSkill6()")
+                && ctrlBlock.contains("Service.gI().showInfoPet")
+                && waApiPhp.contains("case 'player_control_action':"),
+                "W46 player_control_action wired with all 6 Master/Pet control ops across Java Bridge and Web API");
         String useItemSrc = Files.readString(Path.of("src/services_func/UseItem.java"), StandardCharsets.UTF_8);
         assertTrue(useItemSrc.contains("case 36:") && useItemSrc.contains("private void useDanhHieuItem("),
                 "W46 UseItem handles type 36 direct badge activation");
