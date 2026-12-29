@@ -376,8 +376,12 @@ $adminId = (int)$currentUser['id'];
                   <div style="color:var(--ink-muted);font-size:13px;">Đang tải cấu hình sự kiện...</div>
                 </div>
                 <div id="eventsSaveStatus" class="save-status-banner" style="display:none;"></div>
-                <div class="toolbar" style="justify-content:space-between;padding-top:10px;border-top:1px solid var(--border);">
-                  <button type="button" id="btnEventsDisableAll" class="btn btn-danger">Tắt tất cả</button>
+                <div class="toolbar" style="justify-content:space-between;flex-wrap:wrap;gap:8px;padding-top:10px;border-top:1px solid var(--border);">
+                  <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                    <button type="button" id="btnEventsAdminOnlyLock" class="btn btn-warn">Chỉ Admin thấy (Khóa toàn bộ mới)</button>
+                    <button type="button" id="btnEventsPublicUnlock" class="btn btn-ok">Mở cho Toàn Server</button>
+                    <button type="button" id="btnEventsDisableAll" class="btn btn-danger">Tắt tất cả</button>
+                  </div>
                   <button type="button" id="btnEventsSave" class="btn btn-primary btn-lg">Lưu &amp; Áp dụng ngay</button>
                 </div>
               </div>

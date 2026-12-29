@@ -895,7 +895,7 @@
       }
     }
 
-    grid.innerHTML = defs.map(function (d) {
+    function renderCardHtml(d) {
       var on = Boolean(evMap[d.key]);
       var isPar = Boolean(d.parallel);
       return '<div class="event-card' + (isPar ? ' is-parallel' : '') + (on ? ' is-enabled' : '') + '" data-ev-card="' + esc(d.key) + '">'
@@ -916,6 +916,30 @@
           + '<span class="badge ' + (on ? 'badge-ok' : 'badge-muted') + '" data-ev-state-label="' + esc(d.key) + '">' + (on ? 'ĐANG BẬT' : 'TẮT') + '</span>'
         + '</div>'
         + '</div>';
+    }
+
+    var groups = [
+      { key: 'SEASONAL', title: 'SỰ KIỆN LỄ HỘI & THEO MÙA', items: [] },
+      { key: 'ACTIVITY', title: 'HOẠT ĐỘNG & SỰ KIỆN KHUNG GIỜ IN-GAME', items: [] },
+      { key: 'FEATURE', title: 'TÍNH NĂNG MỞ RỘNG & KHÓA ADMIN-ONLY (SPRINT 5–9)', items: [] }
+    ];
+    defs.forEach(function (d) {
+      var g = String(d.group || 'SEASONAL').toUpperCase();
+      if (g === 'ACTIVITY') groups[1].items.push(d);
+      else if (g === 'FEATURE') groups[2].items.push(d);
+      else groups[0].items.push(d);
+    });
+
+    grid.style.display = 'flex';
+    grid.style.flexDirection = 'column';
+    grid.style.gap = '18px';
+    grid.innerHTML = groups.filter(function (g) { return g.items.length > 0; }).map(function (g) {
+      return '<section class="ev-group-section">'
+        + '<div style="font-size:12.5px;font-weight:800;letter-spacing:0.04em;color:var(--brand,#38bdf8);margin-bottom:8px;">'
+          + esc(g.title) + ' (' + g.items.length + ')'
+        + '</div>'
+        + '<div class="events-grid">' + g.items.map(renderCardHtml).join('') + '</div>'
+        + '</section>';
     }).join('');
 
     function syncEventCardVisual(chk) {
@@ -994,8 +1018,36 @@
     saveEventsPayload(eventsMap);
   });
 
+  var btnAdminLock = document.getElementById('btnEventsAdminOnlyLock');
+  if (btnAdminLock) {
+    btnAdminLock.addEventListener('click', function () {
+      var eventsMap = {};
+      document.querySelectorAll('#eventsCardsGrid [data-event-key]').forEach(function (chk) {
+        eventsMap[chk.dataset.eventKey] = Boolean(chk.checked);
+      });
+      eventsMap.FEATURE_NEW_FEATURES_ADMIN_ONLY = true;
+      eventsMap.FEATURE_NEW_MAPS_ADMIN_ONLY = true;
+      saveEventsPayload(eventsMap);
+    });
+  }
+
+  var btnPublicUnlock = document.getElementById('btnEventsPublicUnlock');
+  if (btnPublicUnlock) {
+    btnPublicUnlock.addEventListener('click', function () {
+      if (!confirm('Mở toàn bộ tính năng mới, map mới & bài viết (#123, #131, #133–#135) cho TẤT CẢ người chơi?')) return;
+      var eventsMap = {};
+      document.querySelectorAll('#eventsCardsGrid [data-event-key]').forEach(function (chk) {
+        eventsMap[chk.dataset.eventKey] = Boolean(chk.checked);
+      });
+      eventsMap.FEATURE_NEW_FEATURES_ADMIN_ONLY = false;
+      eventsMap.FEATURE_NEW_MAPS_ADMIN_ONLY = false;
+      saveEventsPayload(eventsMap);
+    });
+  }
+
   document.getElementById('btnEventsDisableAll').addEventListener('click', function () {
-    if (!confirm('Tắt tất cả 7 sự kiện và lưu áp dụng ngay?')) return;
+    var totalChk = document.querySelectorAll('#eventsCardsGrid [data-event-key]').length;
+    if (!confirm('Tắt tất cả ' + totalChk + ' sự kiện & tính năng và lưu áp dụng ngay?')) return;
     var eventsMap = {};
     document.querySelectorAll('#eventsCardsGrid [data-event-key]').forEach(function (chk) {
       chk.checked = false;

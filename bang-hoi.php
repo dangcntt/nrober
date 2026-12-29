@@ -94,9 +94,14 @@ $s6FlagOn = static function (array $flags, string $key): bool {
 };
 
 $s6Flags = $s6LoadFlags($pdo);
-$clanHubEnabled = $s6FlagOn($s6Flags, 'FEATURE_CLAN_HUB');
-$clanWarEnabled = $s6FlagOn($s6Flags, 'FEATURE_CLAN_WAR');
-$guildBossEnabled = $s6FlagOn($s6Flags, 'FEATURE_GUILD_BOSS');
+$isAdminViewer = is_array($currentUser ?? null) && ((int)($currentUser['is_admin'] ?? 0) === 1);
+$adminOnlyLock = array_key_exists('FEATURE_NEW_FEATURES_ADMIN_ONLY', $s6Flags)
+    ? $s6FlagOn($s6Flags, 'FEATURE_NEW_FEATURES_ADMIN_ONLY')
+    : true;
+$canAccessNew = (!$adminOnlyLock || $isAdminViewer);
+$clanHubEnabled = $canAccessNew && $s6FlagOn($s6Flags, 'FEATURE_CLAN_HUB');
+$clanWarEnabled = $canAccessNew && $s6FlagOn($s6Flags, 'FEATURE_CLAN_WAR');
+$guildBossEnabled = $canAccessNew && $s6FlagOn($s6Flags, 'FEATURE_GUILD_BOSS');
 $featureEnabled = $clanHubEnabled || $clanWarEnabled || $guildBossEnabled;
 
 $q = trim((string)($_GET['q'] ?? ''));

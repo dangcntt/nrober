@@ -643,6 +643,8 @@ function web_events_all_flag_keys(): array
         'GOLDEN_FRIEZA_21H', 'HIRUDEGARN_EVENT', 'NGOC_RONG_NAMEC',
         'SHENRON_EVENT', 'MARTIAL_ARTS_TOURNAMENT', 'MINIGAME_LUCKY',
         'MINI_BOSS_EVENT',
+        'FEATURE_NEW_FEATURES_ADMIN_ONLY',
+        'FEATURE_NEW_MAPS_ADMIN_ONLY',
         'FEATURE_UPGRADE_PLUS_10',
         'FEATURE_NEW_MAPS_193_200',
         'FEATURE_MAP_197_OXY',
@@ -728,16 +730,46 @@ function web_events_sync_forum_visibility(PDO $pdo, array $events): void
     }
 }
 
+function web_current_user_is_admin(): bool
+{
+    $u = $GLOBALS['currentUser'] ?? null;
+    return is_array($u) && ((int)($u['is_admin'] ?? 0) === 1);
+}
+
+function web_events_admin_only_active(?PDO $pdo): bool
+{
+    if (!$pdo instanceof PDO) {
+        return true;
+    }
+    $dbState = web_events_load_db_state($pdo);
+    if (is_array($dbState['events'] ?? null) && array_key_exists('FEATURE_NEW_FEATURES_ADMIN_ONLY', $dbState['events'])) {
+        return web_events_parse_bool($dbState['events']['FEATURE_NEW_FEATURES_ADMIN_ONLY'], true);
+    }
+    $live = web_events_fetch_live($pdo);
+    $liveEvents = $live['events'] ?? [];
+    if (is_array($liveEvents) && array_key_exists('FEATURE_NEW_FEATURES_ADMIN_ONLY', $liveEvents)) {
+        return web_events_parse_bool($liveEvents['FEATURE_NEW_FEATURES_ADMIN_ONLY'], true);
+    }
+    return true;
+}
+
 function web_events_hidden_forum_post_ids(?PDO $pdo): array
 {
-    static $cache = null;
-    if ($cache !== null) {
-        return $cache;
+    static $cache = [];
+    $isAdmin = web_current_user_is_admin();
+    $cacheKey = $isAdmin ? 'admin' : 'guest';
+    if (array_key_exists($cacheKey, $cache)) {
+        return $cache[$cacheKey];
     }
     $hidden = [112]; // Bài gộp sự kiện cũ luôn ẩn
     if (!$pdo) {
-        $cache = $hidden;
-        return $cache;
+        if (!$isAdmin) {
+            foreach ([123, 131, 133, 134, 135] as $newPid) {
+                $hidden[] = $newPid;
+            }
+        }
+        $cache[$cacheKey] = array_values(array_unique($hidden));
+        return $cache[$cacheKey];
     }
     $live = web_events_fetch_live($pdo);
     $activeKey = $live['active_main_key'] ?? null;
@@ -750,8 +782,14 @@ function web_events_hidden_forum_post_ids(?PDO $pdo): array
     if (is_array($liveEvents) && array_key_exists('FEATURE_NEW_MAPS_193_200', $liveEvents) && $liveEvents['FEATURE_NEW_MAPS_193_200'] === false) {
         $hidden[] = 123;
     }
-    $cache = array_values(array_unique($hidden));
-    return $cache;
+    // Khóa bài viết giới thiệu tính năng mới (#123, #131, #133, #134, #135) cho đến khi mở toàn server
+    if (!$isAdmin && web_events_admin_only_active($pdo)) {
+        foreach ([123, 131, 133, 134, 135] as $newPid) {
+            $hidden[] = $newPid;
+        }
+    }
+    $cache[$cacheKey] = array_values(array_unique($hidden));
+    return $cache[$cacheKey];
 }
 
 function web_events_cache_file(): ?string

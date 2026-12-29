@@ -46,10 +46,15 @@ $__s6FlagOn = static function (string $key) use ($__s6Flags): bool {
     }
     return in_array(strtolower(trim((string)$v)), ['1', 'true', 'yes', 'on'], true);
 };
-$__navShowBp = $__s6FlagOn('FEATURE_BATTLE_PASS');
-$__navShowRetention = $__s6FlagOn('FEATURE_RETENTION_HUB') || $__s6FlagOn('FEATURE_DAILY_CHECKIN') || $__s6FlagOn('FEATURE_LUCKY_WHEEL');
-$__navShowClan = $__s6FlagOn('FEATURE_CLAN_HUB') || $__s6FlagOn('FEATURE_CLAN_WAR') || $__s6FlagOn('FEATURE_GUILD_BOSS');
-$__navShowRadar = $__s6FlagOn('FEATURE_BOSS_RADAR');
+$__isAdminViewer = is_array($currentUser ?? null) && ((int)($currentUser['is_admin'] ?? 0) === 1);
+$__adminOnlyLock = array_key_exists('FEATURE_NEW_FEATURES_ADMIN_ONLY', $__s6Flags)
+    ? $__s6FlagOn('FEATURE_NEW_FEATURES_ADMIN_ONLY')
+    : true;
+$__canSeeNewWeb = (!$__adminOnlyLock || $__isAdminViewer);
+$__navShowBp = $__canSeeNewWeb && $__s6FlagOn('FEATURE_BATTLE_PASS');
+$__navShowRetention = $__canSeeNewWeb && ($__s6FlagOn('FEATURE_RETENTION_HUB') || $__s6FlagOn('FEATURE_DAILY_CHECKIN') || $__s6FlagOn('FEATURE_LUCKY_WHEEL'));
+$__navShowClan = $__canSeeNewWeb && ($__s6FlagOn('FEATURE_CLAN_HUB') || $__s6FlagOn('FEATURE_CLAN_WAR') || $__s6FlagOn('FEATURE_GUILD_BOSS'));
+$__navShowRadar = $__canSeeNewWeb && $__s6FlagOn('FEATURE_BOSS_RADAR');
 
 if (!function_exists('nro_planet_class')) {
     function nro_planet_class(int $gender): string

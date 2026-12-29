@@ -39,9 +39,14 @@ $s6FlagOn = static function (array $flags, string $key): bool {
 };
 
 $flags = $s6LoadFlags($pdo);
-$hubOn = $s6FlagOn($flags, 'FEATURE_RETENTION_HUB');
-$checkinOn = $hubOn || $s6FlagOn($flags, 'FEATURE_DAILY_CHECKIN');
-$wheelOn = $hubOn || $s6FlagOn($flags, 'FEATURE_LUCKY_WHEEL');
+$isAdminViewer = is_array($currentUser ?? null) && ((int)($currentUser['is_admin'] ?? 0) === 1);
+$adminOnlyLock = array_key_exists('FEATURE_NEW_FEATURES_ADMIN_ONLY', $flags)
+    ? $s6FlagOn($flags, 'FEATURE_NEW_FEATURES_ADMIN_ONLY')
+    : true;
+$canAccessNew = (!$adminOnlyLock || $isAdminViewer);
+$hubOn = $canAccessNew && $s6FlagOn($flags, 'FEATURE_RETENTION_HUB');
+$checkinOn = $canAccessNew && ($hubOn || $s6FlagOn($flags, 'FEATURE_DAILY_CHECKIN'));
+$wheelOn = $canAccessNew && ($hubOn || $s6FlagOn($flags, 'FEATURE_LUCKY_WHEEL'));
 $anyFeatureOn = $hubOn || $checkinOn || $wheelOn;
 
 $maskUser = static function (string $name): string {

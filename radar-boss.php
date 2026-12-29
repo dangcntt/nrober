@@ -38,7 +38,11 @@ $s6FlagOn = static function (array $flags, string $key): bool {
 };
 
 $flags = $s6LoadFlags($pdo);
-$featureEnabled = $s6FlagOn($flags, 'FEATURE_BOSS_RADAR');
+$isAdminViewer = is_array($currentUser ?? null) && ((int)($currentUser['is_admin'] ?? 0) === 1);
+$adminOnlyLock = array_key_exists('FEATURE_NEW_FEATURES_ADMIN_ONLY', $flags)
+    ? $s6FlagOn($flags, 'FEATURE_NEW_FEATURES_ADMIN_ONLY')
+    : true;
+$featureEnabled = (!$adminOnlyLock || $isAdminViewer) && $s6FlagOn($flags, 'FEATURE_BOSS_RADAR');
 
 $fetchBossRadar = static function (): array {
     $secret = defined('JAVA_BRIDGE_SECRET') ? (string)JAVA_BRIDGE_SECRET : '';
