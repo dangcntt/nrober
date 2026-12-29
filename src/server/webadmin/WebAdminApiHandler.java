@@ -1861,6 +1861,110 @@ public final class WebAdminApiHandler {
                         return ok("Đã gửi x" + qty + " [" + itemName + "] vào " + boxLabel + " của nhân vật " + pname + "!");
                     }
 
+                    case "player_delete_item_slot": {
+                        if (!"POST".equals(method)) return err(405, "Phương thức không hợp lệ.");
+                        int pid = WebAdminCodec.getInt(in, "player_id", 0);
+                        String target = WebAdminCodec.getStr(in, "target", "bag").trim().toLowerCase(java.util.Locale.ROOT);
+                        int slot = WebAdminCodec.getInt(in, "slot", -1);
+                        int itemId = WebAdminCodec.getInt(in, "item_id", -1);
+                        if (pid <= 0 || slot < 0 || itemId < 0
+                                || (!"bag".equals(target) && !"box".equals(target) && !"body".equals(target))) {
+                            return err(422, "Tham số xóa ô vật phẩm không hợp lệ.");
+                        }
+
+                        String whereCol;
+                        String boxLabel;
+                        if ("box".equals(target)) {
+                            whereCol = "items_box";
+                            boxLabel = "Rương đồ";
+                        } else if ("body".equals(target)) {
+                            whereCol = "items_body";
+                            boxLabel = "Đang mặc";
+                        } else {
+                            whereCol = "items_bag";
+                            boxLabel = "Hành trang";
+                        }
+
+                        String pname;
+                        String rawCol;
+                        try (PreparedStatement ps = con.prepareStatement("SELECT name, " + whereCol + " FROM player WHERE id = ? LIMIT 1")) {
+                            ps.setInt(1, pid);
+                            try (ResultSet rs = ps.executeQuery()) {
+                                if (!rs.next()) return err(404, "Không tìm thấy nhân vật #" + pid + ".");
+                                pname = rs.getString("name");
+                                rawCol = rs.getString(whereCol);
+                            }
+                        }
+                        String itemName = queryScalarString(con, "SELECT NAME FROM item_template WHERE id = ? LIMIT 1", itemId);
+                        if (itemName == null || itemName.trim().isEmpty()) {
+                            itemName = "Item #" + itemId;
+                        }
+
+                        Player onlinePl = findOnlinePlayer(pid);
+                        if (onlinePl != null && onlinePl.inventory != null) {
+                            try {
+                                int removedQty;
+                                synchronized (onlinePl.inventory) {
+                                    List<Item> list = "box".equals(target)
+                                            ? onlinePl.inventory.itemsBox
+                                            : ("body".equals(target) ? onlinePl.inventory.itemsBody : onlinePl.inventory.itemsBag);
+                                    if (list == null || slot >= list.size()) {
+                                        return err(409, "Ô đồ #" + slot + " không tồn tại trong " + boxLabel + ".");
+                                    }
+                                    Item cur = list.get(slot);
+                                    if (cur == null || !cur.isNotNullItem() || cur.template == null || cur.template.id != itemId) {
+                                        return err(409, "Ô đồ #" + slot + " đã thay đổi hoặc không còn khớp vật phẩm #" + itemId + ".");
+                                    }
+                                    removedQty = Math.max(1, cur.quantity);
+                                    list.set(slot, ItemService.gI().createItemNull());
+                                }
+                                if ("box".equals(target)) {
+                                    InventoryService.gI().sendItemBox(onlinePl);
+                                } else if ("body".equals(target)) {
+                                    InventoryService.gI().sendItemBody(onlinePl);
+                                    Service.gI().Send_Caitrang(onlinePl);
+                                    if (onlinePl.nPoint != null) {
+                                        onlinePl.nPoint.calPoint();
+                                    }
+                                    Service.gI().point(onlinePl);
+                                } else {
+                                    InventoryService.gI().sendItemBags(onlinePl);
+                                }
+                                PlayerDAO.updatePlayer(onlinePl);
+                                WebAdminCodec.appendLog(actor, "players",
+                                        "Xóa Live ô #" + slot + " (" + boxLabel + ") x" + removedQty + " " + itemName + " (#" + itemId + ") của " + pname + " (#" + pid + ")");
+                                return ok("Đã xóa Live x" + removedQty + " [" + itemName + "] ở ô #" + slot + " (" + boxLabel + ") của " + pname + "!");
+                            } catch (Exception liveEx) {
+                                return err(500, "Lỗi xóa vật phẩm Live Online (đã hủy để tránh lệch RAM/DB): " + liveEx.getMessage());
+                            }
+                        }
+
+                        JsonArray slots = WebAdminCodec.decodeItems(rawCol);
+                        if (slot >= slots.size() || slots.get(slot) == null || !slots.get(slot).isJsonObject()) {
+                            return err(409, "Ô đồ #" + slot + " không tồn tại trong " + boxLabel + ".");
+                        }
+                        JsonObject sObj = slots.get(slot).getAsJsonObject();
+                        int curId = WebAdminCodec.getInt(sObj, "id", -1);
+                        int curQty = WebAdminCodec.getInt(sObj, "quantity", 0);
+                        if (curId != itemId || curQty <= 0) {
+                            return err(409, "Ô đồ #" + slot + " đã thay đổi hoặc không còn khớp vật phẩm #" + itemId + ".");
+                        }
+                        sObj.addProperty("id", -1);
+                        sObj.addProperty("quantity", 0);
+                        sObj.add("options", new JsonArray());
+                        sObj.addProperty("create_time", System.currentTimeMillis());
+
+                        String encoded = WebAdminCodec.encodeItems(slots);
+                        try (PreparedStatement up = con.prepareStatement("UPDATE player SET " + whereCol + " = ? WHERE id = ?")) {
+                            up.setString(1, encoded);
+                            up.setInt(2, pid);
+                            up.executeUpdate();
+                        }
+                        WebAdminCodec.appendLog(actor, "players",
+                                "Xóa ô #" + slot + " (" + boxLabel + ") x" + curQty + " " + itemName + " (#" + itemId + ") của " + pname + " (#" + pid + ")");
+                        return ok("Đã xóa x" + curQty + " [" + itemName + "] ở ô #" + slot + " (" + boxLabel + ") của " + pname + "!");
+                    }
+
                     case "server_scan_item": {
                         int itemId = WebAdminCodec.getInt(in, "item_id", -1);
                         if (itemId < 0) return err(422, "Vui lòng nhập ID vật phẩm cần quét.");

@@ -13174,6 +13174,15 @@ public final class RunCoreSelfTests {
                 && waApiPhp.contains("$events[$k] = ($k === 'FEATURE_NEW_FEATURES_ADMIN_ONLY' || $k === 'FEATURE_NEW_MAPS_ADMIN_ONLY');")
                 && evLivePhp.contains("$def = ($k === 'FEATURE_NEW_FEATURES_ADMIN_ONLY' || $k === 'FEATURE_NEW_MAPS_ADMIN_ONLY');"),
                 "W46 NPoint, NangCapVatPham, DaiThienSu, QuyLaoKame & Web offline defaults hardened");
+
+        String waHandlerDeleteSrc = Files.readString(Path.of("src/server/webadmin/WebAdminApiHandler.java"), StandardCharsets.UTF_8);
+        String deleteSlotBlock = extractJavaBlock(waHandlerDeleteSrc, "case \"player_delete_item_slot\":");
+        assertTrue(deleteSlotBlock.contains("sendItemBags")
+                && deleteSlotBlock.contains("sendItemBox")
+                && deleteSlotBlock.contains("sendItemBody")
+                && deleteSlotBlock.contains("PlayerDAO.updatePlayer")
+                && waApiPhp.contains("case 'player_delete_item_slot':"),
+                "W46 player_delete_item_slot wired in Java Bridge (bag/box/body + updatePlayer) and Web Admin API");
     }
 
     private static int countOccurrences(String haystack, String needle) {
