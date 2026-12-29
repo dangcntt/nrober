@@ -5287,7 +5287,7 @@ public class Char implements IMapObject {
          Service.gI().i(var1);
       }
 
-      if (var1 == 1) {
+      if (var1 == 0 || var1 == 1) {
          this.isNhapThe = false;
       } else {
          this.isNhapThe = true;
