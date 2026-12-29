@@ -96,10 +96,15 @@ public class Whis extends Npc {
             switch (player.idMark.getIndexMenu()) {
                 case 5 ->
                     handleCheTaoTrangBiThienSu(player, select);
-                case CombineService.CHE_TAO_TRANG_BI_THIEN_SU,
-                        CombineService.CHE_TAO_TRANG_BI_DAI_THIEN_SU -> {
-                    if (select == 0) {
-                        CombineService.gI().startCombine(player);
+                case ConstNpc.MENU_START_COMBINE -> {
+                    if (select == 0 && player.combineNew != null) {
+                        int type = player.combineNew.typeCombine;
+                        boolean canDaiThienSu = EventManager.FEATURE_DAI_THIEN_SU
+                                && (!EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY || player.isAdmin());
+                        if (type == CombineService.CHE_TAO_TRANG_BI_THIEN_SU
+                                || (type == CombineService.CHE_TAO_TRANG_BI_DAI_THIEN_SU && canDaiThienSu)) {
+                            CombineService.gI().startCombine(player);
+                        }
                     }
                 }
                 case 6 ->
