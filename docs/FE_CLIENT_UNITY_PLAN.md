@@ -560,10 +560,12 @@ Phòng TN & Bang Hội|Lab & Clan
 | **`188`** (`Lãnh Địa Xayda`) | **`PASS`** | Đẹp, thành phố công nghệ + trời hồng + quái bay/đất đầy đủ. |
 | **`169`** (`Tháp Vô Tận — Khởi Nguồn`) | **`PASS`** | Nền Potaufeu + quái mới `47eb0bba4` (bay + đất) đồng tông, đẹp. |
 | **`193`** (`Lõi Hủy Diệt U6`) | **`PASS`** | Đẹp, đêm trăng máu + `Phù Thủy Hắc Ám` + nhà vòm + quái mượt. |
-| **`197`** (`Vực Băng & Biển Sâu`) | **`BE FIX (P0)`** | **Nhân vật spawn kẹt/lún thẳng bên trong khối tường băng đáy** (dưới sàn `Oxy: 100%`) và bị **cột tường băng đứng chặn kín giữa map**. Cần chỉnh lại tọa độ spawn/waypoint trên mặt sàn thật và mở thông lối đi. |
-| **`200`** (`Cung Điện Tối Thượng`) | **`BE FIX (P0)`** | **Mất/lệch sàn đứng (`tile_id=13 / bg_id=10`)** — nhân vật, quái `HELL` và ngọc rồng đứng **lơ lửng giữa nền vũ trụ xanh đậm** cạnh vòng tròn bay. Cần gắn lại sàn vật lý/visual đồng bộ (ví dụ clone cấu trúc `154` hoặc `145` đủ tile nền nhìn thấy được). |
-| **`195`** (`Địa Ngục Dung Nham`) | **`BE FIX (P1)`** | Đẹp hơn hẳn nhưng **bục trên bên phải (`tile_map_data`) là khối chữ nhật màu vàng nâu cắt vuông lơ lửng**, đè cứng lên tòa nhà nền tối. Cần bỏ/thay bục vuông hoặc bo viền + trụ đỡ đồng tông. |
-| **`196`** (`Lâu Đài Ma Vương`) | **`BE FIX (P1)`** | Đang dùng `tile_id=23 / bg_id=8` (thành phố đổ nát ban ngày) **lệch tông với tên "Lâu Đài Ma Vương"** (zombie/quỷ đỏ đứng trên bục gạch xám cắt vuông giữa trời sáng). Đề xuất đổi sang nền tối (`bg_id=26` / `11` đêm trăng) + sàn đá đồng tông, hạ thấp bục chặn giữa. |
+| **`197`** (`Vực Băng & Biển Sâu`) | **`ĐÃ SỬA`** | Thay bằng **`109` (Rừng băng, `70×24`, `tile=25 / bg=8 / bg_type=5`)**, đồng bộ lại tọa độ `T_TOP` (`y=432` hành lang chính) cho `waypoints` (`193↔197↔200`) và quái. |
+| **`200`** (`Cung Điện Tối Thượng`) | **`ĐÃ SỬA`** | Thay bằng **`154` (Hành tinh Bill, `40×20`, `tile=29 / bg=16 / bg_type=0`)** — sàn đá vũ trụ liền mạch, cột trụ cung điện rõ nét, hết lỗi đứng lơ lửng. |
+| **`195`** (`Địa Ngục Dung Nham`) | **`ĐÃ SỬA`** | Thay bằng **`76` (Núi đá, `70×20`, `tile=21 / bg=0 / bg_type=3`)** — đã verify trực tiếp trong game với `Chiến Binh Toppo` & `Ác Quỷ Janemba` đứng đúng mặt đất. |
+| **`196`** (`Lâu Đài Ma Vương`) | **`ĐÃ SỬA`** | Thay bằng **`131` (Hành Tinh Yardrat, `60×25`, `tile=27 / bg=8 / bg_type=4`)** — tháp đá tối trên nền núi tuyết, đồng tông Lâu Đài Ma Vương, `waypoints`/`mobs` khớp exact `T_TOP`. |
+
+*(Action Note cho BE: đã cập nhật `data/map/{tile_map_data,item_bg_map_data}/{195,196,197,200}` và `scripts/fix_maps_186_188_193_200.sql`. BE chạy SQL trên VPS/prod và tăng **`DataGame.vsMap`** `9 → 10` để client cũ tự đồng bộ lại map.)*
 
 **Các đầu việc BE / phối hợp dài hạn khác còn mở:**
 1. **`enable_all_features_and_giap6_icon.sql` tương thích MariaDB 10.4:** thay `CAST('true' AS JSON)` bằng literal JSON string trong `JSON_MERGE_PATCH(COALESCE(events_json, '{}'), '{"FEATURE_...":true,...}')` (tránh `ERROR 1064` trên XAMPP/MariaDB 10.4).
