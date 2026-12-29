@@ -18,6 +18,10 @@ public class XmapData {
    public static int[] idMapsKhiGas = new int[]{149, 147, 152, 151, 148};
    public static int[] idMapsThanHuyDiet = new int[]{154, 155, 145};
    public static int[] idMapsPhongTN = new int[]{166, 165, 153, 183, 184, 185};
+   public static int[] idMapsVuTru6 = new int[]{193, 197, 200, 195, 196};
+   public static int[] idMapsHanhTinhTV = new int[]{160, 161, 162, 163};
+   public static int[] idMapsThapVoTan = new int[]{167, 169, 170, 171, 172, 173};
+   public static int[] idMapsBangChien = new int[]{186, 187, 188};
 
    public static class PlanetEntry {
       public String name;
@@ -80,6 +84,8 @@ public class XmapData {
       addLinkMaps(new int[]{160, 161, 162, 163});
       addLinkMaps(new int[]{84, 104});
       addLinkMaps(new int[]{183, 184, 185});
+      addLinkMaps(new int[]{193, 197, 200});
+      addLinkMaps(new int[]{195, 196});
    }
 
    private static void loadNPCLinkMaps() {
@@ -140,6 +146,12 @@ public class XmapData {
       addNPCLinkMap(5, 153, 13, 0, 2, -1, false, -1, -1);
       addNPCLinkMap(153, 183, 47, 4, -1, -1, false, -1, -1);
       addNPCLinkMap(52, 165, 44, 1, 0, -1, false, -1, -1);
+      addNPCLinkMapByName(0, 193, 60, "Vũ Trụ 6", null);
+      addNPCLinkMapByName(0, 195, 60, "Địa Ngục", null);
+      addNPCLinkMapByName(154, 193, 56, "Vũ Trụ 6", null);
+      addNPCLinkMapByName(154, 195, 56, "Địa Ngục", null);
+      addNPCLinkMap(193, 154, -1, -1, -1, -1, false, -1, -1);
+      addNPCLinkMap(195, 154, -1, -1, -1, -1, false, -1, -1);
 
       Integer key999 = new Integer(999);
       if (linkMaps.containsKey(key999)) {
@@ -167,6 +179,10 @@ public class XmapData {
       planetList.add(new PlanetEntry("Khi Gas", idMapsKhiGas));
       planetList.add(new PlanetEntry("Thần Hủy Diệt", idMapsThanHuyDiet));
       planetList.add(new PlanetEntry("Phòng TN & Bang", idMapsPhongTN));
+      planetList.add(new PlanetEntry("Vũ Trụ 6 & Ma Giới", idMapsVuTru6));
+      planetList.add(new PlanetEntry("Hành tinh Thực Vật", idMapsHanhTinhTV));
+      planetList.add(new PlanetEntry("Tháp Vô Tận", idMapsThapVoTan));
+      planetList.add(new PlanetEntry("Bang Chiến", idMapsBangChien));
    }
 
    private static void addLinkMaps(int[] link) {

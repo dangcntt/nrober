@@ -263,6 +263,26 @@ public class NextMap {
             return waypoint;
          }
       }
+      // Pass 2: alias / partial match (e.g., map 197 "Vực Băng & Biển Sâu Ma Giới" vs waypoint "Vực Băng Ma Giới")
+      String targetLower = toLowerCase(targetName);
+      for (int i = 0; i < TileMap.vGo.size(); i++) {
+         Waypoint waypoint = (Waypoint) TileMap.vGo.elementAt(i);
+         if (waypoint == null || waypoint.popup == null) {
+            continue;
+         }
+         String popupText = GetMapName(waypoint.popup);
+         if (popupText.length() == 0) {
+            continue;
+         }
+         String popupLower = toLowerCase(popupText);
+         if (MapID == 197 && (popupLower.indexOf("vực băng") >= 0 || popupLower.indexOf("vuc bang") >= 0)) {
+            return waypoint;
+         }
+         if (popupText.length() >= 4 && targetLower.length() > 0
+                 && (targetLower.indexOf(popupLower) >= 0 || popupLower.indexOf(targetLower) >= 0)) {
+            return waypoint;
+         }
+      }
       return null;
    }
 
