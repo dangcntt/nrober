@@ -517,7 +517,7 @@ Phòng TN & Bang Hội|Lab & Clan
 | Ưu tiên | Map ID & Tên | `tile_id / bg_id` | Dung lượng `item_bg` / `eff` | Lỗi trực quan ghi nhận trực tiếp trong game |
 |:---:|---|:---:|:---:|---|
 | **P0** | **`186, 187, 188`** (`[DRAFT] Lãnh địa TD/NM/Xayda`) | `42 / 1` | `146 B / thiếu` | Copy `tile_map_data` từ `185` (`83×32`) nhưng lệch `tile_id=42, bg_id=1` → nửa trên biến thành **mảng nước sọc caro xanh**, khối đất/cây góc phải cắt cụt lơ lửng; `waypoints=[]`, `mobs=[]`, `npcs=[]`. |
-| **P0** | **`167, 169–173`** (`Tháp Vô Tận`) | `23 / 8` | `68–290 B / thiếu` | Lệch bộ tile (dùng index `24–29` sai mặt cắt) + `bg_id=8` (tre/đồng cỏ) → cột đá cắt cụt lơ lửng giữa trời, sàn gạch & bàn xanh bay ngang không trung; `waypoints=[]`, `mobs=[]`, `npcs=[]`. |
+| **ĐÃ SỬA** | **`167, 169–173`** (`Tháp Vô Tận`) | `10/11`, `9/8`, `29/16`, `23/8`, `24/8`, `20/8` | `62–362 B / —` | **Đã thiết kế lại toàn bộ 6 tầng** bằng 6 map gốc đồng tông, full-width, verify live `60 FPS` (xem **H3** bên dưới; **BE cần chạy SQL + tăng `DataGame.vsMap 7→8`**). |
 | **P1** | **`195`** (`Địa Ngục Dung Nham`) | `30 / 21` | `2 B / thiếu` | `bg_id=21` núi đỏ dung nham đẹp nhưng `tile_id=30` lại là **cỏ xanh lá + đất vàng sọc đứng** chỏi tông hoàn toàn; bục trên cắt vuông lơ lửng; thiếu tường rìa hàng `20–21`. |
 | **P1** | **`196`** (`Lâu Đài Ma Vương`) | `32 / 26` | `2 B / thiếu` | `bg_id=26` đêm Halloween hợp tông nhưng `tile_id=32` lặp sọc 3-tile cứng, bục tầng 2/3 cắt cụt không bo viền/trụ đỡ; thiếu tường rìa trái hàng `20–21`. |
 | **P1** | **`200`** (`Cung Điện Tối Thượng`) | `42 / 33` | `2 B / thiếu` | `tile_id=42` cỏ xanh + gạch vàng + `bg_id=33` trời vàng + quái `HELL` lệch tông với tên map; bục trên cắt vuông lơ lửng; thiếu tường rìa trái hàng `20–21`. |
@@ -528,5 +528,23 @@ Phòng TN & Bang Hội|Lab & Clan
 1. Clone đúng **cặp tương thích `(tile_map_data, item_bg_map_data, tile_id, bg_id)`** từ các map gốc chuẩn (Hành tinh Bill/Kaio, Cold, Ngục Tù, Thần Điện, Đấu Trường) thay vì dựng lưới chữ nhật thủ công hay copy chéo `tile_id`.
 2. Bịt kín tường biên ở hàng `20–21` và bo cạnh/thêm trụ đỡ cho các bục trên ở `193/195/196/197/200`.
 3. Bổ sung `item_bg_map_data` (cây/đá/trụ/đuốc/băng) và `eff_map` phù hợp để map có chiều sâu.
-4. Gắn lại `waypoints`, `mobs`, `npcs` khớp đúng tọa độ mặt đất thật cho **`167, 169–173`** và **`186–188`**.
+4. Gắn lại `waypoints`, `mobs`, `npcs` khớp đúng tọa độ mặt đất thật cho **`186–188`**.
+
+### H3. Đã thiết kế lại 6 tầng Tháp Vô Tận (`167, 169–173`) & Note cho BE
+- **Lý do chọn map gốc full-width (không dùng map `isDoubleMap()` như `51/103/117/120`):** BE hiện không gửi trường `is_map_double`, còn client chỉ hardcode phản chiếu cho các ID cũ trong `TileMap.isDoubleMap()`, nên copy map hẹp (`720–768 px`) sang ID mới `169–173` sẽ bị cắt dọc nửa phải trên màn hình rộng `1024 px`. Đã chuyển sang 6 cặp `(tile_map_data, item_bg_map_data, tile_id, bg_id, bg_type, planet_id)` full-width đẹp & khớp mặt đất phẳng cho `EndlessTowerService.yPhysicInTop(...)`:
+
+| Map ID | Tên Tầng | Map Nguồn | Kích thước | `tile_id / bg_id / bg_type` | `floorY` |
+|:---:|---|:---:|:---:|:---:|:---:|
+| **`167`** | Tháp Vô Tận — Sảnh Chờ | `50` (Thánh Địa Kaio) | `30×20` | `10 / 11 / 1` | `336` |
+| **`169`** | Tháp Vô Tận — Tầng Khởi Nguồn | `139` (Hành Tinh Potaufeu) | `52×24` | `9 / 8 / 0` | `408` |
+| **`170`** | Tháp Vô Tận — Tầng Cuồng Phong | `154` (Hành Tinh Bill) | `40×20` | `29 / 16 / 0` | `312–360` |
+| **`171`** | Tháp Vô Tận — Tầng Hắc Ám | `97` (Thành Phố Phía Bắc) | `70×22` | `23 / 8 / 100` | `384` |
+| **`172`** | Tháp Vô Tận — Tầng Thử Thách | `105` (Cánh Đồng Tuyết Cold) | `70×24` | `24 / 8 / 4` | `408` |
+| **`173`** | Tháp Vô Tận — Đài Boss | `82` (Đỉnh Núi Khỉ Đen) | `70×22` | `20 / 8 / 0` | `384` |
+
+- **File đã cập nhật:** `data/map/tile_map_data/{167,169,170,171,172,173}`, `data/map/item_bg_map_data/{167,169,170,171,172,173}`, và SQL idempotent **`scripts/fix_endless_tower_maps_167_173.sql`** (đã áp DB local & verify trực tiếp trong game ở `60 FPS`, **0 exception** trong `Player.log`).
+- **Action Note cho BE khi deploy VPS/prod:**
+  1. Chạy **`scripts/fix_endless_tower_maps_167_173.sql`** trên DB prod/VPS.
+  2. Tăng **`DataGame.vsMap`** (`7 → 8`) trong `src/data/DataGame.java` để client cũ tự đồng bộ cache map mới.
+  3. Khi làm **`186–188`** (Bang Chiến) và chỉnh **`193/195/196/197/200`**, nên ưu tiên dùng map gốc full-width (không phải `isDoubleMap()`) để hiển thị liền mạch trên cả PC widescreen lẫn mobile.
 
