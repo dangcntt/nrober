@@ -7,8 +7,8 @@ namespace Mod.PickMob
 {
     public class PickMobController
     {
-        private const int TIME_REPICKITEM = 500;
-        private const int TIME_DELAY_TANSAT = 500;
+        private const int TIME_REPICKITEM = 220;
+        private const int TIME_DELAY_TANSAT = 180;
         private const int ID_ICON_ITEM_TDLT = 4387;
         private static readonly sbyte[] IdSkillsMelee = { 0, 9, 2, 17, 4 };
         private static readonly sbyte[] IdSkillsCanNotAttack = 
@@ -76,8 +76,18 @@ namespace Mod.PickMob
                             Wait(TIME_REPICKITEM);
                             return;
                         case TypePickItem.PickItemTanSat:
-                            Move(itemMap.xEnd, itemMap.yEnd);
-                            myChar.mobFocus = null;
+                            if (Pk9rPickMob.IsTeleportToMob)
+                            {
+                                TeleportToPoint(itemMap.xEnd, itemMap.yEnd, true);
+                                Service.gI().pickItem(itemMap.itemMapID);
+                                itemMap.countAutoPick++;
+                                IndexItemPick++;
+                            }
+                            else
+                            {
+                                Move(itemMap.xEnd, itemMap.yEnd);
+                                myChar.mobFocus = null;
+                            }
                             Wait(TIME_REPICKITEM);
                             return;
                         case TypePickItem.PickItemNormal:
@@ -116,29 +126,38 @@ namespace Mod.PickMob
                     Wait(TIME_DELAY_TANSAT);
                     return;
                 }
+                bool directTele = Pk9rPickMob.IsTeleportToMob || isUseTDLT;
                 myChar.clearFocus(0);
                 if (myChar.mobFocus != null && !IsMobTanSat(myChar.mobFocus))
                     myChar.mobFocus = null;
                 if (myChar.mobFocus == null)
                 {
                     myChar.mobFocus = GetMobTanSat();
-                    if (isUseTDLT && myChar.mobFocus != null)
-                    {
-                        myChar.cx = myChar.mobFocus.xFirst - 24;
-                        myChar.cy = myChar.mobFocus.yFirst;
-                        Service.gI().charMove();
-                    }    
                 }
                 if (myChar.mobFocus != null)
                 {
+                    Mob mobFocus = myChar.mobFocus;
+                    bool isFly = mobFocus.getTemplate() != null && mobFocus.getTemplate().type == MonsterType.Fly;
+                    if (!isFly)
+                    {
+                        mobFocus.x = mobFocus.xFirst;
+                        mobFocus.y = mobFocus.yFirst;
+                    }
+
+                    int tx, ty;
+                    bool snapGround;
+                    ComputeMobStandPoint(mobFocus, myChar, out tx, out ty, out snapGround);
+                    if (directTele && Res.distance(myChar.cx, myChar.cy, tx, ty) > 36)
+                    {
+                        TeleportToPoint(tx, ty, snapGround);
+                        myChar.cdir = (mobFocus.xFirst >= myChar.cx) ? 1 : -1;
+                    }
+
                     if (myChar.skillInfoPaint() == null)
                     {
                         Skill skill = GetSkillAttack();
                         if (skill != null && !skill.paintCanNotUseSkill)
                         {
-                            Mob mobFocus = myChar.mobFocus;
-                            mobFocus.x = mobFocus.xFirst;
-                            mobFocus.y = mobFocus.yFirst;
                             if (Pk9rPickMob.IsAttackMonsterBySendCommand)
                             {
                                 if (Char.myCharz().myskill != skill)
@@ -146,36 +165,39 @@ namespace Mod.PickMob
                                     Service.gI().selectSkill(skill.template.id);
                                     Char.myCharz().myskill = skill;
                                 }
-                                if (mobFocus.getTemplate() != null && mobFocus.getTemplate().type == MonsterType.Fly)
+                                if (!directTele)
                                 {
-                                    if (Math.Abs(Char.myCharz().cx - mobFocus.x) > 70)
-                                        Move(mobFocus.x, Utils.GetYGround(mobFocus.x));
+                                    if (isFly)
+                                    {
+                                        if (Math.Abs(Char.myCharz().cx - mobFocus.x) > 70)
+                                            Move(mobFocus.x, Utils.GetYGround(mobFocus.x));
+                                        else
+                                        {
+                                            Char.myCharz().currentMovePoint = null;
+                                            Char.myCharz().cx = mobFocus.x + Res.random(-5, 5);
+                                            Char.myCharz().cy = mobFocus.y + Res.random(-5, 5);
+                                            Service.gI().charMove();
+                                        }
+                                    }
                                     else
-                                    {
-                                        Char.myCharz().currentMovePoint = null;
-                                        Char.myCharz().cx = mobFocus.x + Res.random(-5, 5);
-                                        Char.myCharz().cy = mobFocus.y + Res.random(-5, 5);
-                                        Service.gI().charMove();
-                                    }
+                                        Move(mobFocus.xFirst, mobFocus.yFirst);
                                 }
-                                else
-                                    Move(mobFocus.xFirst, mobFocus.yFirst);
-                                if (Utils.Distance(Char.myCharz(), mobFocus) <= 50 || (mobFocus.getTemplate() != null && mobFocus.getTemplate().type == MonsterType.Fly && Math.Abs(Char.myCharz().cx - mobFocus.x) <= 70))
+                                bool inRange = directTele
+                                    || Utils.Distance(Char.myCharz(), mobFocus) <= 56
+                                    || (isFly && Math.Abs(Char.myCharz().cx - mobFocus.x) <= 70);
+                                if (inRange && mSystem.currentTimeMillis() - skill.lastTimeUseThisSkill > skill.coolDown + 50L)
                                 {
-                                    if (mSystem.currentTimeMillis() - skill.lastTimeUseThisSkill > skill.coolDown + 100L)
-                                    {
-                                        Char.myCharz().mobFocus = mobFocus;
-                                        skill.lastTimeUseThisSkill = mSystem.currentTimeMillis();
-                                        MyVector myVector = new MyVector();
-                                        myVector.addElement(mobFocus);
-                                        Service.gI().sendPlayerAttack(myVector, new MyVector(), -1);
-                                    }
+                                    Char.myCharz().mobFocus = mobFocus;
+                                    skill.lastTimeUseThisSkill = mSystem.currentTimeMillis();
+                                    MyVector myVector = new MyVector();
+                                    myVector.addElement(mobFocus);
+                                    Service.gI().sendPlayerAttack(myVector, new MyVector(), -1);
                                 }
                             }
                             else
                             {
                                 GameScr.gI().doSelectSkill(skill, true);
-                                if (Res.distance(mobFocus.xFirst, mobFocus.yFirst, myChar.cx, myChar.cy) <= 48)
+                                if (directTele || Res.distance(mobFocus.xFirst, mobFocus.yFirst, myChar.cx, myChar.cy) <= 56)
                                 {
                                     myChar.focusManualTo(mobFocus);
                                     Utils.DoDoubleClickToObj(mobFocus);
@@ -193,11 +215,65 @@ namespace Mod.PickMob
                     Mob mob = GetMobNext();
                     if (mob != null)
                     {
-                        Move(mob.xFirst - 24, mob.yFirst);
+                        if (directTele)
+                        {
+                            int nx, ny;
+                            bool nSnap;
+                            ComputeMobStandPoint(mob, myChar, out nx, out ny, out nSnap);
+                            TeleportToPoint(nx, ny, nSnap);
+                        }
+                        else
+                        {
+                            Move(mob.xFirst - 24, mob.yFirst);
+                        }
                     }
                 }
                 Wait(TIME_DELAY_TANSAT);
             }
+        }
+
+        private static void ComputeMobStandPoint(Mob mob, Char myChar, out int tx, out int ty, out bool snapGround)
+        {
+            bool isFly = mob.getTemplate() != null && mob.getTemplate().type == MonsterType.Fly;
+            if (isFly)
+            {
+                tx = mob.x;
+                ty = mob.y;
+                snapGround = false;
+            }
+            else
+            {
+                int offset = (myChar != null && myChar.cx <= mob.xFirst) ? -20 : 20;
+                tx = mob.xFirst + offset;
+                ty = mob.yFirst;
+                snapGround = true;
+            }
+        }
+
+        private static void TeleportToPoint(int targetX, int targetY, bool snapGround)
+        {
+            Char myChar = Char.myCharz();
+            if (myChar == null)
+                return;
+            int minX = 24;
+            int maxX = Math.Max(minX, TileMap.pxw - 24);
+            int tx = Math.Max(minX, Math.Min(maxX, targetX));
+            int ty = targetY;
+            if (snapGround)
+            {
+                int gy = Utils.GetYGround(tx);
+                if (gy > 0 && gy < TileMap.pxh)
+                    ty = gy;
+            }
+            int minY = 24;
+            int maxY = Math.Max(minY, TileMap.pxh - 24);
+            ty = Math.Max(minY, Math.Min(maxY, ty));
+
+            if (Res.distance(myChar.cx, myChar.cy, tx, ty) <= 24)
+                return;
+
+            myChar.currentMovePoint = null;
+            Utils.TeleportMyChar(tx, ty);
         }
 
         private static void Move(int x, int y)
@@ -330,7 +406,7 @@ namespace Mod.PickMob
             if (!FilterMobTanSat(mob))
                 return false;
 
-            if (Pk9rPickMob.IsNeSieuQuai && !ItemTime.isExistItem(ID_ICON_ITEM_TDLT) && mob.getTemplate().hp >= 3000)
+            if (Pk9rPickMob.IsNeSieuQuai && !ItemTime.isExistItem(ID_ICON_ITEM_TDLT) && mob.getTemplate() != null && mob.getTemplate().hp >= 3000)
             {
                 if (mob.levelBoss != 0)
                 {
@@ -364,7 +440,7 @@ namespace Mod.PickMob
             if (Pk9rPickMob.IdMobsTanSat.Count != 0 && !Pk9rPickMob.IdMobsTanSat.Contains(mob.mobId))
                 return false;
 
-            if (Pk9rPickMob.TypeMobsTanSat.Count != 0 && !Pk9rPickMob.TypeMobsTanSat.Contains(mob.getTemplate().mobTemplateId))
+            if (Pk9rPickMob.TypeMobsTanSat.Count != 0 && (mob.getTemplate() == null || !Pk9rPickMob.TypeMobsTanSat.Contains(mob.getTemplate().mobTemplateId)))
                 return false;
 
             return true;
@@ -395,8 +471,9 @@ namespace Mod.PickMob
             if (!CanUseSkill(SkillBetter))
                 return false;
 
-            bool isPrioritize = (SkillBetter.template.id == 17 && skill.template.id == 2) ||
-                (SkillBetter.template.id == 9 && skill.template.id == 0);
+            bool isPrioritize = skill != null && skill.template != null && SkillBetter.template != null &&
+                ((SkillBetter.template.id == 17 && skill.template.id == 2) ||
+                (SkillBetter.template.id == 9 && skill.template.id == 0));
             if (skill != null && skill.coolDown >= SkillBetter.coolDown && !isPrioritize)
                 return false;
 

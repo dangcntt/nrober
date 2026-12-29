@@ -18,6 +18,7 @@ namespace Mod.PickMob
             { 225, 353, 354, 355, 356, 357, 358, 359, 360, 362 };
 
         internal static bool IsTanSat { get; set; }
+        internal static bool IsTeleportToMob { get; set; } = true;
         internal static bool IsNeSieuQuai { get; set; } = true;
         internal static bool IsVuotDiaHinh { get; set; } = true;
         internal static bool IsAutoPickItems { get; set; } = true;
@@ -44,6 +45,7 @@ namespace Mod.PickMob
         }
 
         internal static void SetSlaughter(bool newState) => IsTanSat = newState;
+        internal static void SetTeleportToMob(bool newState) => IsTeleportToMob = newState;
         internal static void SetAvoidSuperMonster(bool newState) => IsNeSieuQuai = newState;
         internal static void SetCrossTerrain(bool newState) => IsVuotDiaHinh = newState;
         internal static void SetAutoPickItems(bool newState) => IsAutoPickItems = newState;
@@ -56,6 +58,13 @@ namespace Mod.PickMob
         {
             SetSlaughter(!IsTanSat);
             GameScr.info1.addInfo(Strings.pickMobTitle + ": " + Strings.OnOffStatus(IsTanSat), 0);
+        }
+
+        [ChatCommand("dtts")]
+        internal static void ToggleTeleportToMob()
+        {
+            SetTeleportToMob(!IsTeleportToMob);
+            GameScr.info1.addInfo("Dịch tới quái khi tàn sát: " + Strings.OnOffStatus(IsTeleportToMob), 0);
         }
 
         [ChatCommand("add")]

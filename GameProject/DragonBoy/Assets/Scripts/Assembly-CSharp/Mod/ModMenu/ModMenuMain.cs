@@ -290,6 +290,15 @@ namespace Mod.ModMenu
                 }),
                 new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
                 {
+                    ID = "PickMob_TeleportToMob_Toggle",
+                    Title = "Dịch tới quái khi tàn sát",
+                    Description = "Dịch chuyển thẳng tới quái & vật phẩm khi tàn sát để đánh nhanh, không cần chạy bộ",
+                    GetValueFunc = () => Pk9rPickMob.IsTeleportToMob,
+                    SetValueAction = Pk9rPickMob.SetTeleportToMob,
+                    RMSName = "pickmob_teleport_to_mob"
+                }),
+                new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
+                {
                     ID = "PickMob_AttackMonsterBySendCommand_Toggle",
                     Title = Strings.pickMobAttackMonsterBySendCommandTitle,
                     Description = Strings.pickMobAttackMonsterBySendCommandDescription,

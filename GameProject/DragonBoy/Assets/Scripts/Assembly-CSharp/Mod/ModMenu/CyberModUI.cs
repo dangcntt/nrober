@@ -258,6 +258,7 @@ namespace Mod.ModMenu
                 boolIds = new[]
                 {
                     "PickMob_Toggle",
+                    "PickMob_TeleportToMob_Toggle",
                     "PickMob_AutoPickItem_Toggle",
                     "AutoSendAttack_Toggle",
                     "PickMob_AvoidSuperMob_Toggle",
