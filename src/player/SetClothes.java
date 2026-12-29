@@ -279,7 +279,8 @@ public class SetClothes {
                 return false;
             }
             int id = item.template.id;
-            if (id < 1048 || id > 1062) {
+            boolean isThienSu = (id >= 1048 && id <= 1062) || (id >= 1940 && id <= 1954);
+            if (!isThienSu) {
                 return false;
             }
         }

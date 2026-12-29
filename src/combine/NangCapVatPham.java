@@ -58,13 +58,15 @@ public class NangCapVatPham {
                     }
                 }
             }
-            if (curLevelCheck >= 9 && !event.EventManager.FEATURE_UPGRADE_PLUS_10) {
+            boolean allowPlus10 = event.EventManager.FEATURE_UPGRADE_PLUS_10
+                    && (!event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY || player.isAdmin());
+            if (curLevelCheck >= 9 && !allowPlus10) {
                 CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
                         "Tính năng nâng cấp +10 (Đá nâng cấp +10) sắp ra mắt trong bản cập nhật tới!\nHiện tại trang bị tối đa là +9.",
                         "Đóng");
                 return;
             }
-            if (curLevelCheck == 9 && event.EventManager.FEATURE_UPGRADE_PLUS_10
+            if (curLevelCheck == 9 && allowPlus10
                     && itemDNC != null && itemDNC.template.id != CombineSystem.ITEM_DA_NANG_CAP_10) {
                 CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
                         "Nâng cấp từ +9 lên +10 bắt buộc dùng Đá nâng cấp +10 và 2 Đá bảo vệ (987)!",
@@ -191,7 +193,9 @@ public class NangCapVatPham {
                     }
                 }
             }
-            if (curLevelCheck >= 9 && !event.EventManager.FEATURE_UPGRADE_PLUS_10) {
+            boolean allowPlus10 = event.EventManager.FEATURE_UPGRADE_PLUS_10
+                    && (!event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY || player.isAdmin());
+            if (curLevelCheck >= 9 && !allowPlus10) {
                 Service.gI().sendThongBao(player, "Tính năng nâng cấp +10 chưa mở!");
                 return;
             }

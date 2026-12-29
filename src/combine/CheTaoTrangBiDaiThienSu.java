@@ -34,7 +34,8 @@ public class CheTaoTrangBiDaiThienSu {
     }
 
     public static void showInfoCombine(Player player) {
-        if (!EventManager.FEATURE_DAI_THIEN_SU) {
+        if (!EventManager.FEATURE_DAI_THIEN_SU
+                || (EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY && !player.isAdmin())) {
             CombineService.gI().whis.createOtherMenu(player, ConstNpc.IGNORE_MENU,
                     "Tính năng Trang bị Đại Thiên Sứ hiện đang tạm đóng.", "Đóng");
             return;
@@ -70,7 +71,9 @@ public class CheTaoTrangBiDaiThienSu {
     }
 
     public static void cheTao(Player player) {
-        if (!EventManager.FEATURE_DAI_THIEN_SU || player.combineNew.itemsCombine.size() != 3) return;
+        if (!EventManager.FEATURE_DAI_THIEN_SU
+                || (EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY && !player.isAdmin())
+                || player.combineNew.itemsCombine.size() != 3) return;
         Item tsItem = null, manh = null, tv = null;
         for (Item it : player.combineNew.itemsCombine) {
             if (it == null || !it.isNotNullItem()) continue;

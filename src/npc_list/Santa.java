@@ -65,6 +65,7 @@ public class Santa extends Npc {
     private static final String OPT_BADGE = "Danh\nhiệu";
     private static final String OPT_AURA_WARDROBE = "Tủ\nHào Quang";
     private static final String OPT_ACTIVITIES = "Hoạt động\n& Quà mới";
+    private static final String OPT_ACTIVITIES_ADMIN = "Hoạt động\n(Admin)";
 
     public Santa(int mapId, int status, int cx, int cy, int tempId, int avartar) {
         super(mapId, status, cx, cy, tempId, avartar);
@@ -84,8 +85,10 @@ public class Santa extends Npc {
         if (soLuong >= 1) {
             menu.add(1, OPT_DISCOUNT);
         }
-        if (!event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY || player.isAdmin()) {
+        if (!event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY) {
             menu.add(OPT_ACTIVITIES);
+        } else if (player.isAdmin()) {
+            menu.add(OPT_ACTIVITIES_ADMIN);
         }
         return menu;
     }
@@ -325,7 +328,10 @@ public class Santa extends Npc {
                     openAuraMainMenu(player);
                     break;
                 case OPT_ACTIVITIES:
-                    services.ActivitiesHubService.gI().openMainHub(player);
+                case OPT_ACTIVITIES_ADMIN:
+                    if (!event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY || player.isAdmin()) {
+                        services.ActivitiesHubService.gI().openMainHub(player);
+                    }
                     break;
             }
             return;

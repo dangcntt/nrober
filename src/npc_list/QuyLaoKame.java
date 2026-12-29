@@ -102,8 +102,10 @@ public class QuyLaoKame extends Npc {
                 if (ruacon != null && ruacon.quantity >= 1) {
                     menu.add("Giao\nRùa con");
                 }
-                if (!event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY || player.isAdmin()) {
+                if (!event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY) {
                     menu.add("Câu cá &\nHoạt động");
+                } else if (player.isAdmin()) {
+                    menu.add("Câu cá &\nHĐ (Admin)");
                 }
             } else {
                 menu.add("Giao\nLân con");

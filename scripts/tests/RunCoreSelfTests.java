@@ -7517,7 +7517,7 @@ public final class RunCoreSelfTests {
                 "NewbieMentorService.loadActiveMentorRelationsForPlayer checks per-player epoch and online status");
 
         // NPoint.subDameInjureWithDeff overflow guards (Suite 29 catch #596)
-        String nPointSrc = Files.readString(Path.of("src/player/NPoint.java"), StandardCharsets.UTF_8);
+        String nPointSrc = Files.readString(Path.of("src/player/NPoint.java"), StandardCharsets.UTF_8).replace("\r\n", "\n");
         String subDefBody = extractJavaBlock(nPointSrc, "public int subDameInjureWithDeff(long dame)");
         assertTrue(subDefBody != null && subDefBody.contains("if (dame < 0)"),
                 "NPoint.subDameInjureWithDeff guards dame < 0 before subtracting def");
@@ -12772,6 +12772,83 @@ public final class RunCoreSelfTests {
         assertTrue(mobSrc.contains("if (MapService.gI().isMapNgucTu(mapid))")
                 && mobSrc.contains("Util.nextInt(250000, 350000)"),
                 "W46 Mob.java drops 250k-350k gold (30%) in Nguc Tu maps");
+
+        // Verify stat/item bug fixes (trainArmor best pick + clear stale, badge opt 108 flat, Set Nail tlSDCM, tlSubSD clamp 90%, setDef long clamp, Dai Thien Su checkSetThienSu, Santa Admin label, Web offline defaults)
+        {
+            Player taPl = newOfflinePlayer(9950L);
+            taPl.inventory.itemsBody = new ArrayList<>();
+            for (int i = 0; i < 7; i++) taPl.inventory.itemsBody.add(new Item());
+            taPl.inventory.itemsBag = new ArrayList<>();
+            Item gtl5 = makeItemWithId(1869, 9, 10);
+            gtl5.template.type = 32;
+            Item gtl6 = makeItemWithId(1904, 9, 10);
+            gtl6.template.type = 32;
+            taPl.inventory.itemsBag.add(gtl5);
+            taPl.inventory.itemsBag.add(gtl6);
+            taPl.inventory.trainArmor = gtl5; // stale lower-tier cache
+            Method mTrainArmor = player.NPoint.class.getDeclaredMethod("setDameTrainArmor");
+            mTrainArmor.setAccessible(true);
+            taPl.nPoint.tlDame.clear();
+            mTrainArmor.invoke(taPl.nPoint);
+            assertTrue(taPl.inventory.trainArmor == gtl6, "W46 setDameTrainArmor picks strongest armor (#1904 60%) over #1869");
+            assertTrue(taPl.nPoint.tlDame.contains(60), "W46 setDameTrainArmor adds +60% dame for #1904 in bag");
+            taPl.inventory.itemsBag.clear();
+            taPl.nPoint.tlDame.clear();
+            mTrainArmor.invoke(taPl.nPoint);
+            assertEq(null, taPl.inventory.trainArmor, "W46 setDameTrainArmor clears stale trainArmor when removed from bag");
+            assertEq(0, taPl.nPoint.tlDame.size(), "W46 setDameTrainArmor grants 0% when armor removed from bag");
+
+            // setDef long clamp (no int overflow)
+            taPl.nPoint.defg = 600_000_000;
+            taPl.nPoint.defAdd = 100_000_000;
+            Method mSetDef = player.NPoint.class.getDeclaredMethod("setDef");
+            mSetDef.setAccessible(true);
+            mSetDef.invoke(taPl.nPoint);
+            assertEq(Integer.MAX_VALUE, taPl.nPoint.def, "W46 setDef clamps overflow to Integer.MAX_VALUE");
+
+            // checkSetThienSu accepts 5 pieces of Dai Thien Su (1940..1944)
+            for (int i = 0; i < 5; i++) {
+                taPl.inventory.itemsBody.set(i, makeEquipItem(1940 + i));
+            }
+            assertTrue(taPl.setClothes.checkSetThienSu(), "W46 SetClothes.checkSetThienSu accepts Dai Thien Su (1940-1954)");
+
+            // Santa buildBaseMenu hides activities from non-admin, shows (Admin) to admin, keeps Aura open to all
+            npc_list.Santa santaNpc = new npc_list.Santa(5, 0, 100, 100, 39, 0);
+            Method mSantaMenu = npc_list.Santa.class.getDeclaredMethod("buildBaseMenu", Player.class);
+            mSantaMenu.setAccessible(true);
+            boolean prevLock = event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY;
+            try {
+                event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY = true;
+                Player nPl2 = newOfflinePlayer(9951L);
+                Player aPl2 = newOfflinePlayer(9952L);
+                MySession aSess2 = (MySession) getUnsafe().allocateInstance(MySession.class);
+                aSess2.isAdmin = true;
+                aPl2.session = aSess2;
+                @SuppressWarnings("unchecked")
+                List<String> nMenu = (List<String>) mSantaMenu.invoke(santaNpc, nPl2);
+                @SuppressWarnings("unchecked")
+                List<String> aMenu = (List<String>) mSantaMenu.invoke(santaNpc, aPl2);
+                assertTrue(nMenu.contains("Tủ\nHào Quang"), "W46 Santa keeps Aura Wardrobe open to non-admin");
+                assertFalse(nMenu.contains("Hoạt động\n& Quà mới") || nMenu.contains("Hoạt động\n(Admin)"),
+                        "W46 Santa hides new activities from non-admin when locked");
+                assertTrue(aMenu.contains("Hoạt động\n(Admin)"),
+                        "W46 Santa labels new activities as (Admin) for admin when locked");
+            } finally {
+                event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY = prevLock;
+            }
+        }
+        String nPointSrc = Files.readString(Path.of("src/player/NPoint.java"), StandardCharsets.UTF_8).replace("\r\n", "\n");
+        String ncvpSrc = Files.readString(Path.of("src/combine/NangCapVatPham.java"), StandardCharsets.UTF_8);
+        String ctdtsSrc = Files.readString(Path.of("src/combine/CheTaoTrangBiDaiThienSu.java"), StandardCharsets.UTF_8);
+        assertTrue(nPointSrc.contains("this.tlNeDon += opt.param;")
+                && nPointSrc.contains("this.tlDameCrit.add(10);\n            this.tlSDCM += 10;")
+                && nPointSrc.contains("int clampedSubSD = Math.max(0, Math.min(90, this.tlSubSD));")
+                && ncvpSrc.contains("boolean allowPlus10 = event.EventManager.FEATURE_UPGRADE_PLUS_10")
+                && ctdtsSrc.contains("EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY && !player.isAdmin()")
+                && qlkSrc.contains("Câu cá &\\nHĐ (Admin)")
+                && waApiPhp.contains("$events[$k] = ($k === 'FEATURE_NEW_FEATURES_ADMIN_ONLY' || $k === 'FEATURE_NEW_MAPS_ADMIN_ONLY');")
+                && evLivePhp.contains("$def = ($k === 'FEATURE_NEW_FEATURES_ADMIN_ONLY' || $k === 'FEATURE_NEW_MAPS_ADMIN_ONLY');"),
+                "W46 NPoint, NangCapVatPham, DaiThienSu, QuyLaoKame & Web offline defaults hardened");
     }
 
     private static int countOccurrences(String haystack, String needle) {

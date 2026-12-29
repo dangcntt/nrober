@@ -245,7 +245,7 @@ public class NPoint {
 
         for (Item.ItemOption opt : options) {
             if (opt.optionTemplate.id == 108) {
-                tlNeDon += (tlNeDon * opt.param / 100L);
+                this.tlNeDon += opt.param;
             }
         }
 
@@ -684,30 +684,47 @@ public class NPoint {
 
     private void setDameTrainArmor() {
         if (!this.player.isPet && !this.player.isBot && !this.player.isBoss) {
-            if (this.player.inventory.itemsBody.size() < 7) {
+            if (this.player.inventory == null || this.player.inventory.itemsBody == null
+                    || this.player.inventory.itemsBody.size() < 7) {
                 return;
             }
             try {
                 Item gtl = this.player.inventory.itemsBody.get(6);
-                if (gtl.isNotNullItem()) {
+                if (gtl != null && gtl.isNotNullItem()) {
                     this.wearingTrainArmor = true;
                     this.player.inventory.trainArmor = gtl;
                     this.tlSubSD += ItemService.gI().getPercentTrainArmor(gtl);
                 } else {
-                    if (this.player.inventory.trainArmor == null) {
-                        gtl = this.player.inventory.itemsBag.stream().filter(item -> item.isNotNullItem() && item.template.type == 32 && item.itemOptions != null
-                                && item.itemOptions.stream().filter(io -> io.optionTemplate.id == 9 && io.param > 0).findFirst().orElse(null) != null).findFirst().orElse(null);
-                        if (gtl == null) {
-                            return;
-                        }
-                        this.player.inventory.trainArmor = gtl;
-                    }
                     this.wearingTrainArmor = false;
-                    for (Item.ItemOption io : this.player.inventory.trainArmor.itemOptions) {
-                        if (io.optionTemplate.id == 9 && io.param > 0) {
-                            this.tlDame.add(ItemService.gI().getPercentTrainArmor(this.player.inventory.trainArmor));
-                            break;
+                    // Always scan itemsBag fresh so selling/dropping armor clears its buff immediately
+                    // and wearing multiple armors picks the strongest tier (e.g. #1904 60% over #1869 50%).
+                    Item best = null;
+                    int bestPct = 0;
+                    if (this.player.inventory.itemsBag != null) {
+                        for (Item item : this.player.inventory.itemsBag) {
+                            if (item == null || !item.isNotNullItem() || item.template == null
+                                    || item.template.type != 32 || item.itemOptions == null) {
+                                continue;
+                            }
+                            boolean hasTime = false;
+                            for (Item.ItemOption io : item.itemOptions) {
+                                if (io != null && io.optionTemplate != null && io.optionTemplate.id == 9 && io.param > 0) {
+                                    hasTime = true;
+                                    break;
+                                }
+                            }
+                            if (hasTime) {
+                                int pct = ItemService.gI().getPercentTrainArmor(item);
+                                if (best == null || pct > bestPct) {
+                                    best = item;
+                                    bestPct = pct;
+                                }
+                            }
                         }
+                    }
+                    this.player.inventory.trainArmor = best;
+                    if (best != null && bestPct > 0) {
+                        this.tlDame.add(bestPct);
                     }
                 }
             } catch (Exception e) {
@@ -1221,6 +1238,7 @@ public class NPoint {
 
         if (this.player.setClothes.nail >= 2) {
             this.tlDameCrit.add(10);
+            this.tlSDCM += 10;
         }
         if (this.player.setClothes.thanHuyDiet >= 2) {
             boolean inSeasonalPvp = services.SeasonalPvpService.isEnabled()
@@ -1321,8 +1339,9 @@ public class NPoint {
         // Sức đánh đẹp
         dame += (dame * tlSexyDame / 100L);
 
-        // Xử lý giảm dame
-        dame -= (dame * tlSubSD / 100L);
+        // Xử lý giảm dame (giữ trần giảm tối đa 90% tránh SĐ về 0 khi cộng dồn nhiều nguồn)
+        int clampedSubSD = Math.max(0, Math.min(90, this.tlSubSD));
+        dame -= (dame * clampedSubSD / 100L);
 
         // Xử lý map cold
         if (this.player.zone != null && MapService.gI().isMapCold(this.player.zone.map) && !this.isKhongLanh) {
@@ -1375,12 +1394,11 @@ public class NPoint {
     }
 
     private void setDef() {
-        this.def = this.defg * 4;
-        this.def += this.defAdd;
-
+        long defVal = (long) this.defg * 4L + this.defAdd;
         if (this.player.itemTime != null && this.player.itemTime.isUseNuocMia3) {
-            this.def += this.def * 10 / 100;
+            defVal += defVal * 10L / 100L;
         }
+        this.def = (int) Math.max(0L, Math.min(Integer.MAX_VALUE, defVal));
     }
 
     private void setCrit() {
