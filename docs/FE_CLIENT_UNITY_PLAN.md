@@ -485,3 +485,16 @@ Phòng TN & Bang Hội|Lab & Clan
 | **3** | **P2** | **Lưu DB cho `VipMilestoneService.autoPickupUntilMs`** | Bổ sung schema/persistence DB (hiện chỉ lưu RAM, mất khi restart server). |
 | **4** | **P2** | **Thứ tự import SQL chuẩn cho post ID trùng** | Các post ID **`109`, `111`, `116`, `123`** xuất hiện trong nhiều file SQL lịch sử — luôn áp theo đúng thứ tự chuẩn trong `scripts/bootstrap_sprint6_9_checklist.md`. |
 
+---
+
+## Phần G — Đồng bộ FE Unity `v2.4.3` (`origin/client-unity @ 60b84624b`) với BE `6182c34d9` (29/12/2026)
+
+- **Bản phát hành iOS IPA `v2.4.2` đã hoàn tất:** GitHub Actions run `51774811772` (`completed / success`) từ `client-unity @ ed9f2ac9e`, xuất **`TraThuTuoiTho-unsigned.ipa`** (`69,456,665 B` = `66.24 MB`) tại release `ios-xcode-v2.4.2`.
+- **Các hạng mục FE `v2.4.3` đã hoàn thành & push `origin/client-unity @ 60b84624b` (giữ 100% UI NRO gốc, `GameMidlet.VERSION = "2.4.0"` giữ nguyên):**
+  1. **P0 Bounds & Null Guard (`ItemOption.cs`):** kiểm tra biên `optionTemplateId` theo `GameScr.gI().iOptionTemplates` (fallback `ItemOptionTemplate` rỗng nếu vượt biên/null) và null-guard trong `getOptionString()`, `getOptionName()`, `getOptiongColor()`.
+  2. **P0/P2 Z-Order 3 Lớp Hào Quang (`Char.cs`):** bổ sung `paintEffGround(g)` vẽ trước `paintEffBehind(g)` cho `effect.layer == 2` hoặc vòng chân `#305–#314` (`layer == 0`), tách khỏi lửa sau `#285–#294` để tránh vẽ chồng/đúp, và giữ lớp sét trước `#295–#304` (`layer == 1`) kèm null-guard.
+  3. **P1 Xmap `Bang Chiến` (`GroupMapsXmap.bytes`):** thêm nhóm `Bang Chiến|Clan War` (`186 187 188`).
+  4. **P1 QoL & Liên kết nhanh (`CyberModUI.cs` — `DISPLAY_VERSION = "2.4.3"`):** thêm thẻ **TIỆN ÍCH & LỆNH NHANH** trong tab `Hệ thống` (`checkset`, `bosstime`, `unstuck`, `huongdan`, `dapdo`, `bongtai`) và nút mở nhanh `/hao-quang.php`, `/cong-cu.php`, `/ho-chieu.php`, Box Zalo chính thức (`https://zalo.me/g/rtfz1ajbwu1gbmngxaqe`).
+- **Kiểm thử local:** Đã pull BE `6182c34d9`, áp migration SQL (`add_10_custom_auras_285_294.sql`, `add_skh_full_star_c5_c12_boxes.sql`, `sprint_audit_db_hygiene_2026.sql`, và bật đủ 34 cờ `FEATURE_*` / `#1904` tương thích MariaDB 10.4), build JDK 17 (`641` file, `0` lỗi) + khởi chạy BE (`3306/14445/18080 LISTEN`), build Unity Win64 Dev `UNITY_EXIT=0` (`Build succeeded!`) và smoke test `10s` (`Player.log`: `34` dòng, `0` lỗi/exception).
+- **Trạng thái release:** Chưa cắt tag `v2.4.3-prod` (`Win64 / APK / IPA`) — sẵn sàng build khi có xác nhận.
+
