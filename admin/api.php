@@ -1926,6 +1926,29 @@ try {
                     $options[] = ['id' => $oid, 'param' => $prm];
                 }
             }
+            if (empty($options)) {
+                $bStmt = $pdo->prepare('SELECT Options FROM data_badges WHERE idItem = ? LIMIT 1');
+                $bStmt->execute([$itemId]);
+                $bRaw = $bStmt->fetchColumn();
+                if (is_string($bRaw) && $bRaw !== '') {
+                    $bOpts = json_decode($bRaw, true);
+                    if (is_array($bOpts)) {
+                        $has30 = false;
+                        foreach ($bOpts as $bo) {
+                            if (is_array($bo) && isset($bo['id']) && (int)$bo['id'] >= 0) {
+                                $boid = (int)$bo['id'];
+                                $options[] = ['id' => $boid, 'param' => (int)($bo['param'] ?? 0)];
+                                if ($boid === 30) {
+                                    $has30 = true;
+                                }
+                            }
+                        }
+                        if (!empty($options) && !$has30) {
+                            $options[] = ['id' => 30, 'param' => 0];
+                        }
+                    }
+                }
+            }
 
             $boxLabel = $targetBag === 'box' ? 'Rương đồ' : 'Hành trang';
 
