@@ -548,6 +548,30 @@ Phòng TN & Bang Hội|Lab & Clan
   2. Tăng **`DataGame.vsMap`** (`7 → 8`) trong `src/data/DataGame.java` để client cũ tự đồng bộ cache map mới.
   3. Khi làm **`186–188`** (Bang Chiến) và chỉnh **`193/195/196/197/200`**, nên ưu tiên dùng map gốc full-width (không phải `isDoubleMap()`) để hiển thị liền mạch trên cả PC widescreen lẫn mobile.
 
+### H4. Kết quả kiểm toán live BE `47eb0bba4` (`vsMap=9`) & Lỗi còn lại bàn giao BE (29/12/2026)
+*(FE đã sửa dứt điểm cảnh báo `Unable to find style 'upbutton'/'downbutton'` trong `CyberModUI.cs` — `UPDOWN_WARNINGS=0`, **`0` exception C#** trên `Player.log`.)*
+
+**Kết quả soi trực tiếp từng map mới của BE `47eb0bba4` trong game (`60 FPS`):**
+
+| Map | Trạng thái | Ghi nhận thực tế & Yêu cầu sửa cho BE |
+|:---:|:---:|---|
+| **`186`** (`Lãnh Địa Trái Đất`) | **`PASS`** | Đẹp, liền mạch, quái đầy đủ. |
+| **`187`** (`Lãnh Địa Namếc`) | **`PASS`** | Đẹp, liền mạch, tên map `Lãnh Địa Namếc` chuẩn `vsMap=9`, `Cabira` + quái đầy đủ. |
+| **`188`** (`Lãnh Địa Xayda`) | **`PASS`** | Đẹp, thành phố công nghệ + trời hồng + quái bay/đất đầy đủ. |
+| **`169`** (`Tháp Vô Tận — Khởi Nguồn`) | **`PASS`** | Nền Potaufeu + quái mới `47eb0bba4` (bay + đất) đồng tông, đẹp. |
+| **`193`** (`Lõi Hủy Diệt U6`) | **`PASS`** | Đẹp, đêm trăng máu + `Phù Thủy Hắc Ám` + nhà vòm + quái mượt. |
+| **`197`** (`Vực Băng & Biển Sâu`) | **`BE FIX (P0)`** | **Nhân vật spawn kẹt/lún thẳng bên trong khối tường băng đáy** (dưới sàn `Oxy: 100%`) và bị **cột tường băng đứng chặn kín giữa map**. Cần chỉnh lại tọa độ spawn/waypoint trên mặt sàn thật và mở thông lối đi. |
+| **`200`** (`Cung Điện Tối Thượng`) | **`BE FIX (P0)`** | **Mất/lệch sàn đứng (`tile_id=13 / bg_id=10`)** — nhân vật, quái `HELL` và ngọc rồng đứng **lơ lửng giữa nền vũ trụ xanh đậm** cạnh vòng tròn bay. Cần gắn lại sàn vật lý/visual đồng bộ (ví dụ clone cấu trúc `154` hoặc `145` đủ tile nền nhìn thấy được). |
+| **`195`** (`Địa Ngục Dung Nham`) | **`BE FIX (P1)`** | Đẹp hơn hẳn nhưng **bục trên bên phải (`tile_map_data`) là khối chữ nhật màu vàng nâu cắt vuông lơ lửng**, đè cứng lên tòa nhà nền tối. Cần bỏ/thay bục vuông hoặc bo viền + trụ đỡ đồng tông. |
+| **`196`** (`Lâu Đài Ma Vương`) | **`BE FIX (P1)`** | Đang dùng `tile_id=23 / bg_id=8` (thành phố đổ nát ban ngày) **lệch tông với tên "Lâu Đài Ma Vương"** (zombie/quỷ đỏ đứng trên bục gạch xám cắt vuông giữa trời sáng). Đề xuất đổi sang nền tối (`bg_id=26` / `11` đêm trăng) + sàn đá đồng tông, hạ thấp bục chặn giữa. |
+
+**Các đầu việc BE / phối hợp dài hạn khác còn mở:**
+1. **`enable_all_features_and_giap6_icon.sql` tương thích MariaDB 10.4:** thay `CAST('true' AS JSON)` bằng literal JSON string trong `JSON_MERGE_PATCH(COALESCE(events_json, '{}'), '{"FEATURE_...":true,...}')` (tránh `ERROR 1064` trên XAMPP/MariaDB 10.4).
+2. **`ItemData` `writeByte → writeShort`** (phối hợp BE + Unity + J2ME để sync đủ option `#255` *Dư ảnh cấp #*).
+3. **`VipMilestoneService.autoPickupUntilMs`:** thêm lưu DB (hiện chỉ giữ RAM).
+4. **Bảo mật mật khẩu plaintext → bcrypt** (phối hợp BE + Web + DB).
+5. **Cảnh báo HikariCP nhỏ khi boot:** `idleTimeout is close to or more than maxLifetime, disabling it` (chỉnh lại thông số pool nếu muốn log sạch).
+
 ### H4. BE Đã Hoàn Tất Toàn Bộ H2 & H3 (`DataGame.vsMap = 8` + Thiết Kế Lại 8 Map `186–188, 193, 195–197, 200`)
 - **Đã tăng `DataGame.vsMap`: `7 → 8`** (`src/data/DataGame.java`) để Unity/J2ME tự xóa & tải lại cache `NRmap*` cho cả 6 tầng Tháp Vô Tận (`167, 169–173`) lẫn 8 map Bang Chiến & Mở rộng (`186–188, 193, 195–197, 200`).
 - **Đã đồng bộ Tháp Vô Tận (`167, 169–173`)** từ `data/map/` sang `New/data/map/` (`185/185` parity).
