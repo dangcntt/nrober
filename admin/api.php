@@ -895,7 +895,7 @@ function admin_read_events_state(?array $bridgeEvents = null, bool $bridgeSynced
 
     $events = [];
     foreach ($allowedKeys as $k) {
-        $events[$k] = false;
+        $events[$k] = ($k === 'FEATURE_NEW_FEATURES_ADMIN_ONLY' || $k === 'FEATURE_NEW_MAPS_ADMIN_ONLY');
     }
 
     $exists = is_file($path);

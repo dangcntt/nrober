@@ -836,7 +836,10 @@ function web_events_normalize_flags(array $events): array
 {
     $clean = [];
     foreach (web_events_all_flag_keys() as $k) {
-        $clean[$k] = web_events_parse_bool($events[$k] ?? false, false);
+        $def = ($k === 'FEATURE_NEW_FEATURES_ADMIN_ONLY' || $k === 'FEATURE_NEW_MAPS_ADMIN_ONLY');
+        $clean[$k] = array_key_exists($k, $events)
+            ? web_events_parse_bool($events[$k], $def)
+            : $def;
     }
     $foundMain = false;
     foreach (array_keys(web_events_forum_post_map()) as $mk) {
