@@ -213,7 +213,9 @@ public class LocalManager {
         config.setPassword(DB_PASSWORD);
         config.setMinimumIdle(Math.max(1, MIN_CONN));
         config.setMaximumPoolSize(Math.max(8, MAX_CONN));
-        config.setMaxLifetime(MAX_LIFE_TIME);
+        long safeMaxLife = Math.max(30_000L, MAX_LIFE_TIME);
+        config.setMaxLifetime(safeMaxLife);
+        config.setIdleTimeout(safeMaxLife > 60_000L ? Math.min(600_000L, safeMaxLife / 2L) : 0L);
         config.setPoolName(poolName);
         config.addDataSourceProperty("cachePrepStmts", "true");
         config.addDataSourceProperty("prepStmtCacheSize", "250");

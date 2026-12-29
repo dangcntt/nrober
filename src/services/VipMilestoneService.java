@@ -58,8 +58,7 @@ public final class VipMilestoneService {
     private volatile List<MilestoneConfig> configCache = Collections.emptyList();
     private volatile long configLoadedAt = 0L;
 
-    // Server-side QoL auto-pickup state (Zero-Rebuild: no client packet changes)
-    // TODO: Persist autoPickupUntilMs in DB and load on login so server restarts do not clear 30-day auto-pickup.
+    // Server-side QoL auto-pickup state (Zero-Rebuild: no client packet changes), lazy-loaded from DB claims on cache miss
     private final ConcurrentHashMap<Integer, Long> autoPickupUntilMs = new ConcurrentHashMap<>();
 
     private VipMilestoneService() {
@@ -495,6 +494,7 @@ public final class VipMilestoneService {
             }
             con.commit();
             if (revoked > 0) {
+                autoPickupUntilMs.remove(accountId);
                 SecurityAuditDAO.logEvent(accountId, null, "", "CHARGEBACK_VIP_REVOKE", "HIGH", null,
                         "{\"case\":\"" + truncate(caseCode, 32) + "\",\"revoked\":" + revoked + "}");
             }
@@ -517,7 +517,37 @@ public final class VipMilestoneService {
             return false;
         }
         Long until = autoPickupUntilMs.get(accountId);
+        if (until == null) {
+            long loaded = loadAutoPickupUntilMsFromDb(accountId);
+            Long prev = autoPickupUntilMs.putIfAbsent(accountId, loaded);
+            until = prev != null ? prev : loaded;
+        }
         return until != null && System.currentTimeMillis() < until;
+    }
+
+    private long loadAutoPickupUntilMsFromDb(int accountId) {
+        final String sql = "SELECT c.claimed_at, cfg.auto_pickup_days "
+                + "FROM vip_milestone_claims c "
+                + "INNER JOIN vip_milestone_config cfg ON cfg.milestone_id = c.milestone_id "
+                + "WHERE c.account_id = ? AND c.status = 'CLAIMED' AND cfg.auto_pickup_days > 0 "
+                + "ORDER BY c.claimed_at ASC";
+        long computed = 0L;
+        try (Connection con = DBConnecter.getConnectionServer();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, accountId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Timestamp ts = rs.getTimestamp("claimed_at");
+                    int days = rs.getInt("auto_pickup_days");
+                    if (ts != null && days > 0) {
+                        computed = Math.max(computed, ts.getTime()) + (long) days * DAY_MS;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+            return 0L;
+        }
+        return computed;
     }
 
     public void grantAutoPickupDays(int accountId, int days) {

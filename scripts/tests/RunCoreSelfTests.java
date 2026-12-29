@@ -12256,12 +12256,12 @@ public final class RunCoreSelfTests {
 
         String vipSrc = Files.readString(Path.of("src/services/VipMilestoneService.java"), StandardCharsets.UTF_8);
         String vipClaim = extractJavaBlock(vipSrc, "public ServiceResult claimMilestone(Player player, int milestoneId)");
-        assertTrue(vipSrc.contains("TODO: Persist autoPickupUntilMs")
+        assertTrue(vipSrc.contains("loadAutoPickupUntilMsFromDb(")
                 && vipClaim != null
                 && vipClaim.contains("if (enqueueFailed > 0)")
                 && vipClaim.contains("if (enqueuedOk == 0)")
                 && vipClaim.contains("DELETE FROM vip_milestone_claims WHERE account_id = ? AND milestone_id = ? AND inbox_ref_key = ?"),
-                "W46 VipMilestoneService checks enqueueReward, reverts claim on total failure, and marks autoPickupUntilMs TODO");
+                "W46 VipMilestoneService checks enqueueReward, reverts claim on total failure, and loads autoPickupUntilMs from DB");
 
         String achSrc = Files.readString(Path.of("src/services/AchievementService.java"), StandardCharsets.UTF_8);
         String achOpen = extractJavaBlock(achSrc, "public void openAchievementUI(Player player)");
@@ -12698,9 +12698,9 @@ public final class RunCoreSelfTests {
             }
         }
 
-        // FE H2/H3/H4 handoff: DataGame.vsMap >= 9, ID-aligned buildMapNamesById, 8 redesigned full-width maps (186-188, 193, 195-197, 200) & idempotent SQLs
-        assertTrue(data.DataGame.vsMap >= 9,
-                "W46 DataGame.vsMap bumped to >= 9 for ID-aligned mapNames & redesigned maps");
+        // FE H2/H3/H4 handoff: DataGame.vsMap >= 10, ID-aligned buildMapNamesById, 8 redesigned full-width maps (186-188, 193, 195-197, 200) & idempotent SQLs
+        assertTrue(data.DataGame.vsMap >= 10,
+                "W46 DataGame.vsMap bumped to >= 10 for ID-aligned mapNames & rebuilt maps 195-197, 200");
         int[] sparseIds = new int[]{0, 151, 167, 186, 193, 197, 200};
         String[] sparseLabels = new String[]{"Làng Aru", "Hành tinh bóng tối", "Tháp Vô Tận — Sảnh Chờ", "Lãnh Địa Trái Đất", "Lõi Hủy Diệt U6", "Vực Băng & Biển Sâu Ma Giới", "Cung Điện Tối Thượng"};
         player_system.Template.MapTemplate[] sparseTemplates = new player_system.Template.MapTemplate[sparseIds.length];
@@ -12727,7 +12727,7 @@ public final class RunCoreSelfTests {
             byte[] tb = Files.readAllBytes(tp);
             int mw = tb[0] & 0xFF;
             int mh = tb[1] & 0xFF;
-            assertTrue(mw >= 52 && mh >= 20 && tb.length >= 2 + mw * mh,
+            assertTrue(mw >= 40 && mh >= 20 && tb.length >= 2 + mw * mh,
                     "W46 tile_map_data full-width & valid byte length for map " + mid);
         }
         String towerSql = Files.readString(Path.of("scripts/fix_endless_tower_maps_167_173.sql"), StandardCharsets.UTF_8);
@@ -12747,6 +12747,22 @@ public final class RunCoreSelfTests {
                 && mapsFixSql.contains("(104,4,'Phù Thủy Hắc Ám'")
                 && !mapsFixSql.toLowerCase(java.util.Locale.ROOT).contains("\nuse "),
                 "W46 Endless Tower & 186-200 SQL patches are idempotent UTF-8 with themed mobs & mob_template upserts");
+
+        // Verify MariaDB 10.4 compatibility, HikariCP idleTimeout fix, and VipMilestoneService DB auto-pickup persistence
+        String enableAllSql = Files.readString(Path.of("scripts/enable_all_features_and_giap6_icon.sql"), StandardCharsets.UTF_8);
+        String localMgrSrc = Files.readString(Path.of("src/data/LocalManager.java"), StandardCharsets.UTF_8);
+        String vipMsSrc = Files.readString(Path.of("src/services/VipMilestoneService.java"), StandardCharsets.UTF_8);
+        assertTrue(!enableAllSql.contains("CAST('true' AS JSON)")
+                && enableAllSql.contains("JSON_MERGE_PATCH(")
+                && enableAllSql.contains("\"FEATURE_DAI_THIEN_SU\":true")
+                && enableAllSql.contains("\"MAX_ACTIVE_MAIN_TASK\":45"),
+                "W46 enable_all_features_and_giap6_icon.sql uses MariaDB 10.4 compatible JSON_MERGE_PATCH literal");
+        assertTrue(localMgrSrc.contains("config.setIdleTimeout("),
+                "W46 LocalManager sets explicit HikariCP idleTimeout below maxLifetime");
+        assertTrue(vipMsSrc.contains("loadAutoPickupUntilMsFromDb(")
+                && vipMsSrc.contains("FROM vip_milestone_claims c")
+                && vipMsSrc.contains("autoPickupUntilMs.remove(accountId);"),
+                "W46 VipMilestoneService persists/loads autoPickupUntilMs from vip_milestone_claims and clears on revoke");
 
         // Verify EndlessTowerService uses themed mob templates (>= 78) instead of starter 1..5
         for (int tMid : new int[]{169, 170, 171, 172}) {

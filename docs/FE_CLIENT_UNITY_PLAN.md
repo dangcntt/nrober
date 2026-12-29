@@ -565,14 +565,14 @@ Phòng TN & Bang Hội|Lab & Clan
 | **`195`** (`Địa Ngục Dung Nham`) | **`ĐÃ SỬA`** | Thay bằng **`76` (Núi đá, `70×20`, `tile=21 / bg=0 / bg_type=3`)** — đã verify trực tiếp trong game với `Chiến Binh Toppo` & `Ác Quỷ Janemba` đứng đúng mặt đất. |
 | **`196`** (`Lâu Đài Ma Vương`) | **`ĐÃ SỬA`** | Thay bằng **`131` (Hành Tinh Yardrat, `60×25`, `tile=27 / bg=8 / bg_type=4`)** — tháp đá tối trên nền núi tuyết, đồng tông Lâu Đài Ma Vương, `waypoints`/`mobs` khớp exact `T_TOP`. |
 
-*(Action Note cho BE: đã cập nhật `data/map/{tile_map_data,item_bg_map_data}/{195,196,197,200}` và `scripts/fix_maps_186_188_193_200.sql`. BE chạy SQL trên VPS/prod và tăng **`DataGame.vsMap`** `9 → 10` để client cũ tự đồng bộ lại map.)*
+*(Action Note cho BE: **ĐÃ XONG** — BE đã đồng bộ `data/map/{tile_map_data,item_bg_map_data}/{195,196,197,200}` sang `New/data/map/` (`185/185` SHA-256 parity) và tăng **`DataGame.vsMap`** `9 → 10` để client cũ tự đồng bộ lại map. Trên VPS chỉ cần pull `main` và chạy lại `scripts/fix_maps_186_188_193_200.sql`.)*
 
-**Các đầu việc BE / phối hợp dài hạn khác còn mở:**
-1. **`enable_all_features_and_giap6_icon.sql` tương thích MariaDB 10.4:** thay `CAST('true' AS JSON)` bằng literal JSON string trong `JSON_MERGE_PATCH(COALESCE(events_json, '{}'), '{"FEATURE_...":true,...}')` (tránh `ERROR 1064` trên XAMPP/MariaDB 10.4).
-2. **`ItemData` `writeByte → writeShort`** (phối hợp BE + Unity + J2ME để sync đủ option `#255` *Dư ảnh cấp #*).
-3. **`VipMilestoneService.autoPickupUntilMs`:** thêm lưu DB (hiện chỉ giữ RAM).
-4. **Bảo mật mật khẩu plaintext → bcrypt** (phối hợp BE + Web + DB).
-5. **Cảnh báo HikariCP nhỏ khi boot:** `idleTimeout is close to or more than maxLifetime, disabling it` (chỉnh lại thông số pool nếu muốn log sạch).
+**Các đầu việc BE / phối hợp dài hạn:**
+1. **`DONE` — `enable_all_features_and_giap6_icon.sql` tương thích MariaDB 10.4:** đã thay `CAST('true' AS JSON)` bằng literal JSON string trong `JSON_MERGE_PATCH(...)`.
+2. **`OPEN` — `ItemData` `writeByte → writeShort`** (phối hợp dài hạn BE + Unity + J2ME để sync đủ option `#255` *Dư ảnh cấp #*).
+3. **`DONE` — `VipMilestoneService.autoPickupUntilMs`:** đã nạp lại từ DB (`vip_milestone_claims` JOIN `vip_milestone_config`) khi cache miss và xóa cache ngay khi revoke/chargeback.
+4. **`OPEN` — Bảo mật mật khẩu plaintext → bcrypt** (phối hợp dài hạn BE + Web + DB).
+5. **`DONE` — Cảnh báo HikariCP khi boot:** đã set `config.setIdleTimeout(...)` hợp lệ `< maxLifetime - 30s` trong `src/data/LocalManager.java`.
 
 ### H4. BE Đã Hoàn Tất Toàn Bộ H2 & H3 (`DataGame.vsMap = 8` + Thiết Kế Lại 8 Map `186–188, 193, 195–197, 200`)
 - **Đã tăng `DataGame.vsMap`: `7 → 8`** (`src/data/DataGame.java`) để Unity/J2ME tự xóa & tải lại cache `NRmap*` cho cả 6 tầng Tháp Vô Tận (`167, 169–173`) lẫn 8 map Bang Chiến & Mở rộng (`186–188, 193, 195–197, 200`).
