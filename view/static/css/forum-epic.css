@@ -745,23 +745,22 @@
 
 .fx-list li::marker { color: #b45309; }
 
-/* Inline highlighted value / code pill — calm, natural, readable */
+/* Inline backtick spans render cleanly as normal bold text (no pill/copy effect) */
 .fx-code {
   display: inline;
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: rgba(180, 83, 9, 0.08);
-  color: #92400e;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
   font-family: inherit;
   font-size: inherit;
   font-weight: 700;
   border: none;
-  cursor: pointer;
-  transition: background 0.14s ease;
+  cursor: text;
 }
 
 .fx-code:hover {
-  background: rgba(180, 83, 9, 0.15);
+  background: transparent;
 }
 
 /* Inline original x4 item icons */

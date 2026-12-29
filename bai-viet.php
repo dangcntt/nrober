@@ -339,13 +339,6 @@ $extraBodyJs = <<<'HTML'
     ta.remove();
   }
 
-  document.querySelectorAll('.fx-code[data-copy]').forEach(function (el) {
-    el.addEventListener('click', function () {
-      var text = el.getAttribute('data-copy') || el.textContent;
-      copyText(text, 'Đã sao chép: ' + text);
-    });
-  });
-
   var shareBtn = document.getElementById('fxShareBtn');
   if (shareBtn) {
     shareBtn.addEventListener('click', function () {

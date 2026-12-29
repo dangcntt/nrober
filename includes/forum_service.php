@@ -614,25 +614,6 @@ function forum_format_emphasis(string $text): string
     return $text;
 }
 
-function forum_is_copyable_code(string $val): bool
-{
-    $v = trim($val);
-    if ($v === '' || strlen($v) < 2 || strlen($v) > 36) {
-        return false;
-    }
-    // Only actual giftcodes / in-game ASCII chat commands / routes (never percentages, ranges, stats, or Vietnamese phrases)
-    if (!preg_match('/^[a-z\/][a-z0-9_\/.-]*(?:\s+[a-z0-9_\/.-]+){0,3}$/i', $v)) {
-        return false;
-    }
-    if (preg_match('/^(?:type|opt|map|lv|cs|bt\d+\s|f\d+|t\d+)\b/i', $v)) {
-        return false;
-    }
-    if (preg_match('/^\d/', $v)) {
-        return false;
-    }
-    return true;
-}
-
 function forum_format_inline(string $escaped): string
 {
     $codeSpans = [];
@@ -643,11 +624,7 @@ function forum_format_inline(string $escaped): string
     $escaped = preg_replace_callback('/`([^`\n]+)`/', static function (array $m) use (&$codeSpans, $codePrefix): string {
         $val = $m[1];
         $key = $codePrefix . count($codeSpans) . "\x00";
-        if (forum_is_copyable_code($val)) {
-            $codeSpans[$key] = '<code class="fx-code" data-copy="' . $val . '" title="Bấm để sao chép">' . $val . '</code>';
-        } else {
-            $codeSpans[$key] = '<strong class="fx-strong">' . $val . '</strong>';
-        }
+        $codeSpans[$key] = '<strong class="fx-strong">' . $val . '</strong>';
         return $key;
     }, $escaped) ?? $escaped;
 
