@@ -29,7 +29,7 @@ import player_system.Template.BgItem;
 public class DataGame {
 
     public static byte vsData = 14;
-    public static byte vsMap = 8;
+    public static byte vsMap = 9;
     public static byte vsSkill = 1;
     public static byte vsItem = 22;
     public static int vsRes = 1;
@@ -229,17 +229,43 @@ public class DataGame {
         }
     }
 
+    /**
+     * Build a map-name array indexed strictly by {@code MapTemplate.id} (0..maxId, max length 255)
+     * so ID gaps (e.g. 150, 174-182, 189-192, 194, 198-199) never shift or truncate client mapNames.
+     */
+    public static String[] buildMapNamesById(MapTemplate[] templates) {
+        if (templates == null || templates.length == 0) {
+            return new String[0];
+        }
+        int maxId = -1;
+        for (MapTemplate temp : templates) {
+            if (temp != null && temp.id >= 0 && temp.id <= 254 && temp.id > maxId) {
+                maxId = temp.id;
+            }
+        }
+        if (maxId < 0) {
+            return new String[0];
+        }
+        String[] names = new String[maxId + 1];
+        java.util.Arrays.fill(names, "");
+        for (MapTemplate temp : templates) {
+            if (temp != null && temp.id >= 0 && temp.id < names.length) {
+                names[temp.id] = temp.name != null ? temp.name : "";
+            }
+        }
+        return names;
+    }
+
     //vMap
     public static void updateMap(MySession session) {
         Message msg = null;
         try {
             msg = Service.gI().messageNotMap((byte) 6);
             msg.writer().writeByte(vsMap);
-            int mapCount = Math.min(255, Manager.MAP_TEMPLATES.length);
-            msg.writer().writeByte(mapCount);
-            for (int i = 0; i < mapCount; i++) {
-                MapTemplate temp = Manager.MAP_TEMPLATES[i];
-                msg.writer().writeUTF(temp.name);
+            String[] mapNames = buildMapNamesById(Manager.MAP_TEMPLATES);
+            msg.writer().writeByte(mapNames.length);
+            for (String mapName : mapNames) {
+                msg.writer().writeUTF(mapName);
             }
             int npcCount = Math.min(255, Manager.NPC_TEMPLATES.size());
             msg.writer().writeByte(npcCount);

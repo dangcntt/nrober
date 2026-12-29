@@ -12698,9 +12698,25 @@ public final class RunCoreSelfTests {
             }
         }
 
-        // FE H2/H3/H4 handoff: DataGame.vsMap >= 8, 8 redesigned full-width maps (186-188, 193, 195-197, 200) & idempotent SQLs
-        assertTrue(data.DataGame.vsMap >= 8,
-                "W46 DataGame.vsMap bumped to >= 8 for redesigned Endless Tower & expansion maps");
+        // FE H2/H3/H4 handoff: DataGame.vsMap >= 9, ID-aligned buildMapNamesById, 8 redesigned full-width maps (186-188, 193, 195-197, 200) & idempotent SQLs
+        assertTrue(data.DataGame.vsMap >= 9,
+                "W46 DataGame.vsMap bumped to >= 9 for ID-aligned mapNames & redesigned maps");
+        int[] sparseIds = new int[]{0, 151, 167, 186, 193, 197, 200};
+        String[] sparseLabels = new String[]{"Làng Aru", "Hành tinh bóng tối", "Tháp Vô Tận — Sảnh Chờ", "Lãnh Địa Trái Đất", "Lõi Hủy Diệt U6", "Vực Băng & Biển Sâu Ma Giới", "Cung Điện Tối Thượng"};
+        player_system.Template.MapTemplate[] sparseTemplates = new player_system.Template.MapTemplate[sparseIds.length];
+        for (int i = 0; i < sparseIds.length; i++) {
+            player_system.Template.MapTemplate mt = new player_system.Template.MapTemplate();
+            mt.id = sparseIds[i];
+            mt.name = sparseLabels[i];
+            sparseTemplates[i] = mt;
+        }
+        String[] alignedNames = data.DataGame.buildMapNamesById(sparseTemplates);
+        assertEq(201, alignedNames.length, "W46 buildMapNamesById sizes array to maxId + 1 (201) across ID gaps");
+        assertEq("", alignedNames[150], "W46 buildMapNamesById leaves ID gap 150 empty string");
+        for (int i = 0; i < sparseIds.length; i++) {
+            assertEq(sparseLabels[i], alignedNames[sparseIds[i]],
+                    "W46 buildMapNamesById aligns map name at exact mapId=" + sparseIds[i]);
+        }
         int[] redesignedMaps = new int[]{186, 187, 188, 193, 195, 196, 197, 200};
         for (int mid : redesignedMaps) {
             Path tp = Path.of("data/map/tile_map_data/" + mid);
