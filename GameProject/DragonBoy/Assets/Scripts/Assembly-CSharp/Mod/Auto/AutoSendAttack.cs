@@ -17,8 +17,8 @@ namespace Mod.Auto
             var myChar = Char.myCharz();
             if (myChar == null || Char.isLoadingMap || Char.ischangingMap || myChar.IsCharDead())
                 return;
-            // Hold fire when Auto KS Boss is actively waiting on a boss target
-            if (AutoKsBoss.IsEnabled && Boss.IsBossChar(myChar.charFocus))
+            // Hold auto-attack only inside final KS window (or when Boss is shielded)
+            if (AutoKsBoss.ShouldHoldAutoAttack(myChar.charFocus))
                 return;
 
             var myskill = myChar.myskill;

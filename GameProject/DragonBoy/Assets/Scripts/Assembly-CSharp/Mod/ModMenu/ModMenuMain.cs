@@ -356,7 +356,7 @@ namespace Mod.ModMenu
                 {
                     ID = "Boss_AutoKs_Toggle",
                     Title = "Auto KS Boss (1-Hit)",
-                    Description = "Tự tính dame & giáp Boss, chờ đúng 1 hit là kết liễu (yêu cầu active = 1)",
+                    Description = "Vẫn đánh bình thường, tự canh HP & giáp Boss để tung 1-hit kết liễu (yêu cầu active = 1)",
                     GetValueFunc = () => AutoKsBoss.IsEnabled,
                     SetValueAction = AutoKsBoss.SetState,
                     GetIsDisabled = () => !AutoKsBoss.CanEnable(),

@@ -26,16 +26,30 @@ namespace Mod.Auto
         private static long calibratedDef = -1L;
         private static long calibratedHitCap = -1L;
         private static long lastStrikeMs = 0L;
+        private static long lastComputedOneHit = 0L;
+        private static long lastComputedHoldThreshold = 0L;
+        private static long lastObservedSkillUseMs = 0L;
 
         // Cached HUD line (zero allocation unless state changes)
         private static int hudBossId = int.MinValue;
         private static int hudBossHp = -1;
         private static long hudOneHit = -1L;
-        private static int hudState = -1; // 0=wait, 1=shield, 2=strike, 3=no-skill
+        private static int hudState = -1; // 0=normal, 1=shield, 2=strike, 3=cooldown, 4=hold-ks
         private static string hudText = "";
         private static int hudWidth = 0;
 
         internal static bool CanEnable() => DynamicLinkManager.IsAccountActivated;
+
+        internal static bool ShouldHoldAutoAttack(Char target)
+        {
+            if (!IsEnabled || target == null || !Boss.IsBossChar(target))
+                return false;
+            if (target.protectEff)
+                return true;
+            if (trackedBossId != target.charID || lastComputedOneHit <= 0L)
+                return false;
+            return target.cHP <= lastComputedHoldThreshold;
+        }
 
         internal static void ResetCalibration()
         {
@@ -45,6 +59,9 @@ namespace Mod.Auto
             lastOurAttackRawDmg = 0L;
             calibratedDef = -1L;
             calibratedHitCap = -1L;
+            lastComputedOneHit = 0L;
+            lastComputedHoldThreshold = 0L;
+            lastObservedSkillUseMs = 0L;
             hudBossId = int.MinValue;
             hudBossHp = -1;
             hudOneHit = -1L;
@@ -240,6 +257,8 @@ namespace Mod.Auto
             {
                 trackedBossId = int.MinValue;
                 lastTrackedBossHp = -1;
+                lastComputedOneHit = 0L;
+                lastComputedHoldThreshold = 0L;
                 hudBossId = int.MinValue;
                 return;
             }
@@ -252,6 +271,8 @@ namespace Mod.Auto
                 calibratedDef = -1L;
                 calibratedHitCap = -1L;
                 lastOurAttackAtMs = 0L;
+                lastComputedOneHit = 0L;
+                lastComputedHoldThreshold = 0L;
             }
             else if (lastTrackedBossHp > boss.cHP && boss.cHP > 0)
             {
@@ -274,27 +295,46 @@ namespace Mod.Auto
                 lastTrackedBossHp = boss.cHP;
             }
 
-            // Lock focus onto the boss
-            if (me.charFocus != boss)
+            // Observe normal/manual/AutoSendAttack hits so armor & hit-cap calibrate live in phase 1
+            if (me.myskill != null && me.myskill.template != null
+                && IsAttackSkillId(me.myskill.template.id)
+                && me.myskill.lastTimeUseThisSkill > lastObservedSkillUseMs
+                && now - me.myskill.lastTimeUseThisSkill <= 400L)
+            {
+                lastObservedSkillUseMs = me.myskill.lastTimeUseThisSkill;
+                lastOurAttackAtMs = me.myskill.lastTimeUseThisSkill;
+                lastOurAttackRawDmg = EstimateRawSkillDamage(me, me.myskill);
+            }
+
+            // Non-intrusive focus: only lock boss when player has no active target
+            if ((me.charFocus == null || me.charFocus.isDie || me.charFocus.cHP <= 0) && me.mobFocus == null)
             {
                 me.deFocusNPC();
                 me.itemFocus = null;
-                me.mobFocus = null;
                 me.charFocus = boss;
             }
 
-            Skill bestSkill = SelectBestKsSkill(me, boss, out long oneHitDmg);
+            Skill bestSkill = SelectBestKsSkill(me, boss, out long readyOneHitDmg);
+            long refOneHitDmg = readyOneHitDmg;
+            if (refOneHitDmg <= 0L)
+                refOneHitDmg = ComputeBestReferenceOneHit(me, boss);
+            lastComputedOneHit = refOneHitDmg;
+            lastComputedHoldThreshold = refOneHitDmg > 0L
+                ? Math.Min((long)int.MaxValue, refOneHitDmg * 2L)
+                : 0L;
+
+            long displayOneHit = readyOneHitDmg > 0L ? readyOneHitDmg : refOneHitDmg;
             int state;
             if (boss.protectEff)
                 state = 1; // shielded
-            else if (bestSkill == null)
-                state = 3; // no ready skill
-            else if (boss.cHP > 0 && boss.cHP <= oneHitDmg)
+            else if (bestSkill != null && boss.cHP > 0 && boss.cHP <= readyOneHitDmg)
                 state = 2; // lethal strike window!
+            else if (lastComputedHoldThreshold > 0L && boss.cHP <= lastComputedHoldThreshold)
+                state = (bestSkill == null) ? 3 : 4; // inside KS window: hold auto-attack
             else
-                state = 0; // waiting
+                state = 0; // normal combat + calibration
 
-            UpdateHudCache(boss, oneHitDmg, state);
+            UpdateHudCache(boss, displayOneHit, state);
 
             if (state != 2)
                 return;
@@ -317,9 +357,33 @@ namespace Mod.Auto
             Service.gI().sendPlayerAttack(emptyMobVec, targetCharVec, -1);
 
             bestSkill.lastTimeUseThisSkill = now;
+            lastObservedSkillUseMs = now;
             lastStrikeMs = now;
             lastOurAttackAtMs = now;
             lastOurAttackRawDmg = EstimateRawSkillDamage(me, bestSkill);
+        }
+
+        private static long ComputeBestReferenceOneHit(Char me, Char boss)
+        {
+            long best = 0L;
+            MyVector list = me.vSkillFight;
+            if (list != null)
+            {
+                for (int i = 0; i < list.size(); i++)
+                {
+                    Skill sk = list.elementAt(i) as Skill;
+                    if (sk == null || sk.template == null || !IsAttackSkillId(sk.template.id))
+                        continue;
+                    if (sk.template.maxPoint > 0 && sk.point <= 0)
+                        continue;
+                    long dmg = ComputeOneHitDamage(me, boss, sk);
+                    if (dmg > best)
+                        best = dmg;
+                }
+            }
+            if (best <= 0L && me.myskill != null && me.myskill.template != null && IsAttackSkillId(me.myskill.template.id))
+                best = ComputeOneHitDamage(me, boss, me.myskill);
+            return best;
         }
 
         private static void UpdateHudCache(Char boss, long oneHitDmg, int state)
@@ -335,8 +399,9 @@ namespace Mod.Auto
             {
                 case 1: statusTxt = "KHIÊN"; break;
                 case 2: statusTxt = "RA ĐÒN!"; break;
-                case 3: statusTxt = "HỒI CHIÊU"; break;
-                default: statusTxt = "Chờ"; break;
+                case 3: statusTxt = "Hồi chiêu"; break;
+                case 4: statusTxt = "Canh KS"; break;
+                default: statusTxt = "Đánh thường"; break;
             }
             string name = string.IsNullOrEmpty(boss.cName) ? "Boss" : boss.cName;
             hudText = "[KS] " + name + " | HP: " + Utils.FormatWithSIPrefix(boss.cHP)
@@ -359,7 +424,9 @@ namespace Mod.Auto
             int y = GameCanvas.h - 76;
             g.setColor(new Color(0.05f, 0.08f, 0.14f, 0.78f));
             g.fillRect(x, y, w, h);
-            mFont font = hudState == 2 ? mFont.tahoma_7b_red : (hudState == 1 ? mFont.tahoma_7b_blue : mFont.tahoma_7b_yellow);
+            mFont font = hudState == 2 ? mFont.tahoma_7b_red
+                : (hudState == 1 ? mFont.tahoma_7b_blue
+                : (hudState == 4 ? mFont.tahoma_7b_yellow : mFont.tahoma_7b_green2));
             font.drawString(g, hudText, x + 5, y + 2, mFont.LEFT, mFont.tahoma_7b_dark);
         }
     }
