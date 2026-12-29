@@ -84,6 +84,7 @@ public class EventManager {
     // =========================================================================
     // NHÓM 3: TÍNH NĂNG MỞ RỘNG — CẬP NHẬT TỪNG ĐỢT (Feature Rollout Flags)
     // =========================================================================
+    public static volatile boolean FEATURE_NEW_FEATURES_ADMIN_ONLY = true;
     public static volatile boolean FEATURE_UPGRADE_PLUS_10 = true;
     public static volatile boolean FEATURE_NEW_MAPS_193_200 = true;
     public static volatile boolean FEATURE_MAP_197_OXY = true;
@@ -394,6 +395,7 @@ public class EventManager {
             MINIGAME_LUCKY = readBool(p, "MINIGAME_LUCKY", MINIGAME_LUCKY);
             MINI_BOSS_EVENT = readBool(p, "MINI_BOSS_EVENT", MINI_BOSS_EVENT);
 
+            FEATURE_NEW_FEATURES_ADMIN_ONLY = readBool(p, "FEATURE_NEW_FEATURES_ADMIN_ONLY", FEATURE_NEW_FEATURES_ADMIN_ONLY);
             FEATURE_UPGRADE_PLUS_10 = readBool(p, "FEATURE_UPGRADE_PLUS_10", FEATURE_UPGRADE_PLUS_10);
             FEATURE_NEW_MAPS_193_200 = readBool(p, "FEATURE_NEW_MAPS_193_200", FEATURE_NEW_MAPS_193_200);
             FEATURE_MAP_197_OXY = readBool(p, "FEATURE_MAP_197_OXY", FEATURE_MAP_197_OXY);
@@ -463,6 +465,7 @@ public class EventManager {
         p.setProperty("MINIGAME_LUCKY", String.valueOf(MINIGAME_LUCKY));
         p.setProperty("MINI_BOSS_EVENT", String.valueOf(MINI_BOSS_EVENT));
 
+        p.setProperty("FEATURE_NEW_FEATURES_ADMIN_ONLY", String.valueOf(FEATURE_NEW_FEATURES_ADMIN_ONLY));
         p.setProperty("FEATURE_UPGRADE_PLUS_10", String.valueOf(FEATURE_UPGRADE_PLUS_10));
         p.setProperty("FEATURE_NEW_MAPS_193_200", String.valueOf(FEATURE_NEW_MAPS_193_200));
         p.setProperty("FEATURE_MAP_197_OXY", String.valueOf(FEATURE_MAP_197_OXY));

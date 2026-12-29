@@ -102,7 +102,9 @@ public class QuyLaoKame extends Npc {
                 if (ruacon != null && ruacon.quantity >= 1) {
                     menu.add("Giao\nRùa con");
                 }
-                menu.add("Câu cá &\nHoạt động");
+                if (!event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY || player.isAdmin()) {
+                    menu.add("Câu cá &\nHoạt động");
+                }
             } else {
                 menu.add("Giao\nLân con");
             }
@@ -166,9 +168,10 @@ public class QuyLaoKame extends Npc {
     private void handleBaseMenu(Player player, int select) {
         Item ruacon = InventoryService.gI().findItemBag(player, 874);
         boolean hasRuacon = ruacon != null && ruacon.quantity >= 1;
+        boolean showHub = !event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY || player.isAdmin();
         if (!event.EventManager.KOL_QUEST_EVENT) {
             int hubIdx = hasRuacon ? 2 : 1;
-            if (select == hubIdx) {
+            if (showHub && select == hubIdx) {
                 services.ActivitiesHubService.gI().openKameActivitiesMenu(player);
                 return;
             }
@@ -183,7 +186,7 @@ public class QuyLaoKame extends Npc {
             return;
         }
         int hubIdx = hasRuacon ? 5 : 4;
-        if (select == hubIdx) {
+        if (showHub && select == hubIdx) {
             services.ActivitiesHubService.gI().openKameActivitiesMenu(player);
             return;
         }

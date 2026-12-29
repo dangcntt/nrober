@@ -84,7 +84,9 @@ public class Santa extends Npc {
         if (soLuong >= 1) {
             menu.add(1, OPT_DISCOUNT);
         }
-        menu.add(OPT_ACTIVITIES);
+        if (!event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY || player.isAdmin()) {
+            menu.add(OPT_ACTIVITIES);
+        }
         return menu;
     }
 

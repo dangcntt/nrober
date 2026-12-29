@@ -1104,7 +1104,9 @@ public class ChangeMapService {
                 case 193:
                 case 197:
                 case 200:
-                    if (!EventManager.FEATURE_NEW_MAPS_193_200 || EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY) {
+                    if (!EventManager.FEATURE_NEW_MAPS_193_200
+                            || EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY
+                            || EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY) {
                         if (player.session != null) {
                             Service.gI().sendThongBao(player, "Bản đồ mới đang được Admin kiểm tra, sẽ mở sớm!");
                         }
@@ -1113,9 +1115,27 @@ public class ChangeMapService {
                     break;
                 case 195:
                 case 196:
-                    if (!EventManager.FEATURE_MAPS_195_196 || EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY) {
+                    if (!EventManager.FEATURE_MAPS_195_196
+                            || EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY
+                            || EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY) {
                         if (player.session != null) {
                             Service.gI().sendThongBao(player, "Bản đồ mới đang được Admin kiểm tra, sẽ mở sớm!");
+                        }
+                        return null;
+                    }
+                    break;
+                case 167:
+                case 169:
+                case 170:
+                case 171:
+                case 172:
+                case 173:
+                case 186:
+                case 187:
+                case 188:
+                    if (EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY) {
+                        if (player.session != null) {
+                            Service.gI().sendThongBao(player, "Tính năng mới đang được Admin kiểm tra, sẽ mở sớm!");
                         }
                         return null;
                     }

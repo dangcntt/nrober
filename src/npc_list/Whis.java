@@ -56,17 +56,19 @@ public class Whis extends Npc {
                         "Nói chuyện", "Học\ntuyệt kỹ", "Top 100", "[LV:" + (player.traning.getTop() + 1) + "]",
                         "Mở giới hạn\n110-120 tỷ",
                         "Danh hiệu\nNgục Tù"));
+                boolean mapsAdminLocked = EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY
+                        || EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY;
                 boolean show193 = EventManager.FEATURE_NEW_MAPS_193_200
-                        && (!EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY || player.isAdmin());
+                        && (!mapsAdminLocked || player.isAdmin());
                 boolean show195 = EventManager.FEATURE_MAPS_195_196
-                        && (!EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY || player.isAdmin());
+                        && (!mapsAdminLocked || player.isAdmin());
                 if (show193) {
-                    opts.add(EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY
+                    opts.add(mapsAdminLocked
                             ? "Vũ Trụ 6\n(Admin Test)"
                             : "Vũ Trụ 6\n(Map 193)");
                 }
                 if (show195) {
-                    opts.add(EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY
+                    opts.add(mapsAdminLocked
                             ? "Địa Ngục\n(Admin Test)"
                             : "Địa Ngục\n(Map 195)");
                 }
@@ -116,7 +118,9 @@ public class Whis extends Npc {
         switch (select) {
             case 0 -> {
                 if (this.mapId == 154) {
-                    if (EventManager.FEATURE_DAI_THIEN_SU) {
+                    boolean canDaiThienSu = EventManager.FEATURE_DAI_THIEN_SU
+                            && (!EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY || player.isAdmin());
+                    if (canDaiThienSu) {
                         createOtherMenu(player, 5,
                                 "Ta sẽ giúp ngươi chế tạo trang bị Thiên Sứ / Đại Thiên Sứ",
                                 "Shop thiên sứ", "Chế tạo", "Chế tạo\nĐại Thiên Sứ", "Từ chối");
@@ -157,10 +161,12 @@ public class Whis extends Npc {
             case 6, 7 -> {
                 if (this.mapId == 154) {
                     int idx = 6;
+                    boolean mapsAdminLocked = EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY
+                            || EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY;
                     boolean show193 = EventManager.FEATURE_NEW_MAPS_193_200
-                            && (!EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY || player.isAdmin());
+                            && (!mapsAdminLocked || player.isAdmin());
                     boolean show195 = EventManager.FEATURE_MAPS_195_196
-                            && (!EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY || player.isAdmin());
+                            && (!mapsAdminLocked || player.isAdmin());
                     if (show193 && select == idx++) {
                         if (!player.isAdmin() && (player.nPoint == null || player.nPoint.power < 15_000_000_000L)) {
                             Service.gI().sendThongBao(player, "Cần đạt ít nhất 15 Tỷ sức mạnh để tiến vào Lõi Hủy Diệt U6!");
@@ -375,7 +381,8 @@ public class Whis extends Npc {
                 }
             }
             case 2 -> {
-                if (EventManager.FEATURE_DAI_THIEN_SU) {
+                if (EventManager.FEATURE_DAI_THIEN_SU
+                        && (!EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY || player.isAdmin())) {
                     CombineService.gI().openTabCombine(player, CombineService.CHE_TAO_TRANG_BI_DAI_THIEN_SU);
                 }
             }

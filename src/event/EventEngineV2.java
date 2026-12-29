@@ -1602,6 +1602,7 @@ public final class EventEngineV2 {
             case "MARTIAL_ARTS_TOURNAMENT": return EventManager.MARTIAL_ARTS_TOURNAMENT;
             case "MINIGAME_LUCKY": return EventManager.MINIGAME_LUCKY;
             case "MINI_BOSS_EVENT": return EventManager.MINI_BOSS_EVENT;
+            case "FEATURE_NEW_FEATURES_ADMIN_ONLY": return EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY;
             case "FEATURE_UPGRADE_PLUS_10": return EventManager.FEATURE_UPGRADE_PLUS_10;
             case "FEATURE_NEW_MAPS_193_200": return EventManager.FEATURE_NEW_MAPS_193_200;
             case "FEATURE_MAP_197_OXY": return EventManager.FEATURE_MAP_197_OXY;

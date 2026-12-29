@@ -42,17 +42,30 @@ public class BaHatMit extends Npc {
     public void openBaseMenu(Player player) {
         if (canOpenNpc(player)) {
             switch (this.mapId) {
-                case 5 ->
-                    this.createOtherMenu(player, ConstNpc.BASE_MENU,
-                            "Ngươi tìm ta có việc gì?",
-                            "Chức năng\npha lê",
-                            "Chuyển hóa\nTrang bị",
-                            "Võ đài\nSinh tử",
-                            "Phân rã\nTrang bị\nKích hoạt",
-                            "Tái tạo\nCapsule\nKích hoạt",
-                            "Tiến hóa\nĐệ Black",
-                            "Rèn nhanh\n& SKH"
-                    );
+                case 5 -> {
+                    if (!EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY || player.isAdmin()) {
+                        this.createOtherMenu(player, ConstNpc.BASE_MENU,
+                                "Ngươi tìm ta có việc gì?",
+                                "Chức năng\npha lê",
+                                "Chuyển hóa\nTrang bị",
+                                "Võ đài\nSinh tử",
+                                "Phân rã\nTrang bị\nKích hoạt",
+                                "Tái tạo\nCapsule\nKích hoạt",
+                                "Tiến hóa\nĐệ Black",
+                                "Rèn nhanh\n& SKH"
+                        );
+                    } else {
+                        this.createOtherMenu(player, ConstNpc.BASE_MENU,
+                                "Ngươi tìm ta có việc gì?",
+                                "Chức năng\npha lê",
+                                "Chuyển hóa\nTrang bị",
+                                "Võ đài\nSinh tử",
+                                "Phân rã\nTrang bị\nKích hoạt",
+                                "Tái tạo\nCapsule\nKích hoạt",
+                                "Tiến hóa\nĐệ Black"
+                        );
+                    }
+                }
 
                 case 112 -> {
                     if (Util.isAfterMidnight(player.lastTimePKVoDaiSinhTu)) {
@@ -132,9 +145,11 @@ public class BaHatMit extends Npc {
                     // Thêm mục Tiến hóa Đệ Black ở cuối danh sách (case 8 trong handler)
                     menu.add("Tiến hóa\nĐệ Black");
 
-                    // Thêm mục BT4 ở cuối cùng (khi bật cờ FEATURE_BT4)
+                    // Thêm mục BT4 ở cuối cùng (khi bật cờ FEATURE_BT4 và không bị khóa Admin-only)
                     final boolean hasBt4 = InventoryService.gI().findItem(player, 1930);
-                    if (EventManager.FEATURE_BT4 && (hasBt3 || hasBt4)) {
+                    final boolean canUseBt4 = EventManager.FEATURE_BT4
+                            && (!EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY || player.isAdmin());
+                    if (canUseBt4 && (hasBt3 || hasBt4)) {
                         menu.add(hasBt4
                                 ? "Mở chỉ số\nBông tai\nPorata cấp\n4"
                                 : "Nâng cấp\nBông tai\nPorata cấp\n4");
@@ -175,8 +190,11 @@ public class BaHatMit extends Npc {
                                 CombineService.gI().openTabCombine(player, CombineService.TAI_TAO_CAPSULE_KH);
                             case 5 ->
                                 openMenuTienHoaDeBlack(player);
-                            case 6 ->
-                                services.ActivitiesHubService.gI().openCraftingAndSkhMenu(player);
+                            case 6 -> {
+                                if (!EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY || player.isAdmin()) {
+                                    services.ActivitiesHubService.gI().openCraftingAndSkhMenu(player);
+                                }
+                            }
                         }
                     } else if (player.idMark.getIndexMenu() == MENU_TIEN_HOA_DE_BLACK) {
                         handleTienHoaDeBlack(player, select);
@@ -447,7 +465,8 @@ public class BaHatMit extends Npc {
                                 openMenuTienHoaDeBlack(player);
                                 break;
                             case 9:
-                                if (EventManager.FEATURE_BT4) {
+                                if (EventManager.FEATURE_BT4
+                                        && (!EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY || player.isAdmin())) {
                                     boolean hasBt4 = InventoryService.gI().findItem(player, 1930);
                                     boolean hasBt3Only = InventoryService.gI().findItem(player, 1819);
                                     if (hasBt4) {

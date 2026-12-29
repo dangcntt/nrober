@@ -12468,10 +12468,12 @@ public final class RunCoreSelfTests {
                 "W46 EventEngineV2, GokuSSJ, Whis, and ChangeMapService enforce FEATURE_NEW_MAPS_ADMIN_ONLY");
 
         boolean prevAdminOnly = event.EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY;
+        boolean prevMasterAdminOnly = event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY;
         boolean prevMaps193 = event.EventManager.FEATURE_NEW_MAPS_193_200;
         boolean prevMaps195 = event.EventManager.FEATURE_MAPS_195_196;
         try {
             event.EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY = true;
+            event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY = false;
             event.EventManager.FEATURE_NEW_MAPS_193_200 = true;
             event.EventManager.FEATURE_MAPS_195_196 = true;
             Player normalPl = newOfflinePlayer(9901L);
@@ -12494,6 +12496,7 @@ public final class RunCoreSelfTests {
             }
         } finally {
             event.EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY = prevAdminOnly;
+            event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY = prevMasterAdminOnly;
             event.EventManager.FEATURE_NEW_MAPS_193_200 = prevMaps193;
             event.EventManager.FEATURE_MAPS_195_196 = prevMaps195;
         }
@@ -12587,6 +12590,113 @@ public final class RunCoreSelfTests {
         assertFalse((boolean) matchCmd.invoke(null, "b", "bạn"), "W46 Command does not hijack 'bạn'");
         assertFalse((boolean) matchCmd.invoke(null, "1", "100k"), "W46 Command does not hijack '100k'");
         assertFalse((boolean) matchCmd.invoke(null, "2", "200m"), "W46 Command does not hijack '200m'");
+
+        // Master Admin-only feature lock (Sprint 5-9), 36 FEATURE_* flags in both panels, Aura stays public, new posts hidden
+        assertTrue(event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY,
+                "W46 EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY defaults to true");
+        assertTrue(ee2Src.contains("\"FEATURE_NEW_FEATURES_ADMIN_ONLY\""),
+                "W46 EventEngineV2 handles FEATURE_NEW_FEATURES_ADMIN_ONLY");
+
+        java.util.Map<String, String[]> waDefs = server.webadmin.WebAdminCodec.eventDefinitions();
+        int waFeatureCount = 0;
+        for (java.util.Map.Entry<String, String[]> en : waDefs.entrySet()) {
+            if ("FEATURE".equals(en.getValue()[3])) {
+                waFeatureCount++;
+            }
+        }
+        assertEq(36, waFeatureCount, "W46 WebAdminCodec.eventDefinitions exposes all 36 FEATURE_* flags");
+        assertTrue(waDefs.containsKey("FEATURE_NEW_FEATURES_ADMIN_ONLY")
+                && waDefs.containsKey("FEATURE_NEW_MAPS_ADMIN_ONLY"),
+                "W46 WebAdminCodec includes both FEATURE_NEW_FEATURES_ADMIN_ONLY and FEATURE_NEW_MAPS_ADMIN_ONLY");
+
+        boolean prevFeatAdmin = event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY;
+        boolean prevMapAdmin = event.EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY;
+        boolean prevM193 = event.EventManager.FEATURE_NEW_MAPS_193_200;
+        boolean prevM195 = event.EventManager.FEATURE_MAPS_195_196;
+        try {
+            event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY = true;
+            event.EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY = false;
+            event.EventManager.FEATURE_NEW_MAPS_193_200 = true;
+            event.EventManager.FEATURE_MAPS_195_196 = true;
+            Player nPl = newOfflinePlayer(9911L);
+            Player aPl = newOfflinePlayer(9912L);
+            MySession aSess = (MySession) getUnsafe().allocateInstance(MySession.class);
+            aSess.isAdmin = true;
+            aPl.session = aSess;
+            int[] gatedMaps = new int[]{167, 169, 170, 171, 172, 173, 186, 187, 188, 193, 195, 196, 197, 200};
+            for (int mid : gatedMaps) {
+                Zone z = newOfflineZone(mid, 0, ConstMap.MAP_NORMAL);
+                assertEq(null, map.service.ChangeMapService.gI().checkMapCanJoin(nPl, z),
+                        "W46 master lock blocks non-admin from map " + mid);
+                assertEq(z, map.service.ChangeMapService.gI().checkMapCanJoin(aPl, z),
+                        "W46 master lock allows admin into map " + mid);
+            }
+            event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY = false;
+            for (int mid : gatedMaps) {
+                Zone z = newOfflineZone(mid, 0, ConstMap.MAP_NORMAL);
+                assertEq(z, map.service.ChangeMapService.gI().checkMapCanJoin(nPl, z),
+                        "W46 unlocked allows non-admin into map " + mid);
+            }
+        } finally {
+            event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY = prevFeatAdmin;
+            event.EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY = prevMapAdmin;
+            event.EventManager.FEATURE_NEW_MAPS_193_200 = prevM193;
+            event.EventManager.FEATURE_MAPS_195_196 = prevM195;
+        }
+
+        String santaSrc = Files.readString(Path.of("src/npc_list/Santa.java"), StandardCharsets.UTF_8);
+        String bhmSrc = Files.readString(Path.of("src/npc_list/BaHatMit.java"), StandardCharsets.UTF_8);
+        String qlkSrc = Files.readString(Path.of("src/npc_list/QuyLaoKame.java"), StandardCharsets.UTF_8);
+        String hubSrc = Files.readString(Path.of("src/services/ActivitiesHubService.java"), StandardCharsets.UTF_8);
+        String ftcSrc = Files.readString(Path.of("src/server/FeatureTestCommands.java"), StandardCharsets.UTF_8);
+        String bevSrc = Files.readString(Path.of("src/server/panel/BadgesEventsView.java"), StandardCharsets.UTF_8);
+        assertTrue(santaSrc.contains("OPT_AURA_WARDROBE")
+                && santaSrc.contains("FEATURE_NEW_FEATURES_ADMIN_ONLY")
+                && bhmSrc.contains("FEATURE_NEW_FEATURES_ADMIN_ONLY")
+                && qlkSrc.contains("FEATURE_NEW_FEATURES_ADMIN_ONLY")
+                && gokuSsjSrc.contains("FEATURE_NEW_FEATURES_ADMIN_ONLY")
+                && whisSrc.contains("FEATURE_NEW_FEATURES_ADMIN_ONLY")
+                && hubSrc.contains("isBlockedByAdminLock")
+                && hubSrc.contains("MENU_SKH_FULL_TD")
+                && ftcSrc.contains("!\"aura\".equals(cmd)")
+                && bevSrc.contains("Chỉ Admin Test")
+                && bevSrc.contains("Mở Tính Năng"),
+                "W46 NPCs, ActivitiesHub, FeatureTestCommands (aura open), and Desktop Panel enforce master lock");
+
+        // Verify Web Portal gating, keyed forum post hiding, and Web Admin 36 FEATURE_* flags
+        String evLivePhp = Files.readString(Path.of("web/includes/events_live.php"), StandardCharsets.UTF_8);
+        String pHeaderPhp = Files.readString(Path.of("web/includes/portal_header.php"), StandardCharsets.UTF_8);
+        String bpPhp = Files.readString(Path.of("web/ho-chieu.php"), StandardCharsets.UTF_8);
+        String retPhp = Files.readString(Path.of("web/retention.php"), StandardCharsets.UTF_8);
+        String clanPhp = Files.readString(Path.of("web/bang-hoi.php"), StandardCharsets.UTF_8);
+        String radarPhp = Files.readString(Path.of("web/radar-boss.php"), StandardCharsets.UTF_8);
+        String waApiPhp = Files.readString(Path.of("web/admin/api.php"), StandardCharsets.UTF_8);
+        String waIdxPhp = Files.readString(Path.of("web/admin/index.php"), StandardCharsets.UTF_8);
+        String waJs = Files.readString(Path.of("web/admin/assets/admin.js"), StandardCharsets.UTF_8);
+        assertTrue(evLivePhp.contains("FEATURE_NEW_FEATURES_ADMIN_ONLY")
+                && evLivePhp.contains("FEATURE_NEW_MAPS_ADMIN_ONLY")
+                && evLivePhp.contains("web_events_admin_only_active")
+                && evLivePhp.contains("[123, 131, 133, 134, 135]")
+                && evLivePhp.contains("$cacheKey = $isAdmin ? 'admin' : 'guest'")
+                && pHeaderPhp.contains("hao-quang.php")
+                && pHeaderPhp.contains("$__canSeeNewWeb")
+                && bpPhp.contains("FEATURE_NEW_FEATURES_ADMIN_ONLY")
+                && retPhp.contains("FEATURE_NEW_FEATURES_ADMIN_ONLY")
+                && clanPhp.contains("FEATURE_NEW_FEATURES_ADMIN_ONLY")
+                && radarPhp.contains("FEATURE_NEW_FEATURES_ADMIN_ONLY")
+                && waIdxPhp.contains("btnEventsAdminOnlyLock")
+                && waIdxPhp.contains("btnEventsPublicUnlock")
+                && waJs.contains("ev-group-section")
+                && waJs.contains("btnEventsAdminOnlyLock"),
+                "W46 Web Portal, forum post hiding, and Web Admin quick controls wired end-to-end");
+        for (String fKey : waDefs.keySet()) {
+            if (fKey.startsWith("FEATURE_")) {
+                assertTrue(waApiPhp.contains("'" + fKey + "' => ["),
+                        "W46 web/admin/api.php defines " + fKey);
+                assertTrue(evLivePhp.contains("'" + fKey + "'"),
+                        "W46 web/includes/events_live.php lists " + fKey);
+            }
+        }
     }
 
     private static int countOccurrences(String haystack, String needle) {

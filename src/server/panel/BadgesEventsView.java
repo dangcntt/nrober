@@ -185,6 +185,8 @@ public final class BadgesEventsView {
 
         public EventsView() {
             JButton bSave = PanelTheme.primaryBtn("Lưu & Áp dụng ngay");
+            JButton bAdminLock = PanelTheme.ghostBtn("Chỉ Admin Test");
+            JButton bPublicUnlock = PanelTheme.successBtn("Mở Tính Năng");
             JButton bAllOn = PanelTheme.ghostBtn("Bật tất cả");
             JButton bOffSeasonal = PanelTheme.ghostBtn("Tắt lễ hội");
             JButton bAllOff = PanelTheme.dangerBtn("Tắt tất cả");
@@ -282,6 +284,26 @@ public final class BadgesEventsView {
                 apiPost("events_save", body, this::applyResponse);
             });
 
+            bAdminLock.addActionListener(e -> {
+                if (toggles.containsKey("FEATURE_NEW_FEATURES_ADMIN_ONLY")) {
+                    toggles.get("FEATURE_NEW_FEATURES_ADMIN_ONLY").setSelected(true);
+                }
+                if (toggles.containsKey("FEATURE_NEW_MAPS_ADMIN_ONLY")) {
+                    toggles.get("FEATURE_NEW_MAPS_ADMIN_ONLY").setSelected(true);
+                }
+                updateActiveCounter();
+                bSave.doClick();
+            });
+            bPublicUnlock.addActionListener(e -> {
+                if (toggles.containsKey("FEATURE_NEW_FEATURES_ADMIN_ONLY")) {
+                    toggles.get("FEATURE_NEW_FEATURES_ADMIN_ONLY").setSelected(false);
+                }
+                if (toggles.containsKey("FEATURE_NEW_MAPS_ADMIN_ONLY")) {
+                    toggles.get("FEATURE_NEW_MAPS_ADMIN_ONLY").setSelected(false);
+                }
+                updateActiveCounter();
+                bSave.doClick();
+            });
             bAllOn.addActionListener(e -> {
                 String keepMain = null;
                 for (String mk : MAIN_SEASONAL_KEYS) {
@@ -319,8 +341,8 @@ public final class BadgesEventsView {
             footer.add(lblPath, BorderLayout.WEST);
             footer.add(lblCount, BorderLayout.EAST);
 
-            JPanel topCard = PanelTheme.card("Bật / Tắt Sự Kiện Server (" + toggles.size() + " sự kiện — Live Runtime)",
-                    PanelTheme.flowRight(bAllOn, bOffSeasonal, bAllOff, bSave));
+            JPanel topCard = PanelTheme.card("Bật / Tắt Sự Kiện & Tính Năng (" + toggles.size() + " cờ — Live Runtime)",
+                    PanelTheme.flowRight(bAdminLock, bPublicUnlock, bAllOn, bOffSeasonal, bAllOff, bSave));
             topCard.add(eventScroll, BorderLayout.CENTER);
             topCard.add(footer, BorderLayout.SOUTH);
 

@@ -43,6 +43,11 @@ public final class FeatureTestCommands {
         String[] parts = text.split("\\s+");
         String cmd = parts[0].toLowerCase();
 
+        // Riêng Tủ/lệnh hào quang (aura) luôn mở cho mọi người; các lệnh tính năng mới khác khóa Admin-only
+        if (!"aura".equals(cmd) && event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY && !player.isAdmin()) {
+            return false;
+        }
+
         try {
             switch (cmd) {
                 case "helpnew":

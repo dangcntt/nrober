@@ -749,6 +749,14 @@ public final class WebAdminCodec {
                 "Boss Mini Sự Kiện (Ăn Trộm / Ở Dơ / Sói)",
                 "Bật/tắt 5 Boss Ăn Trộm, 5 Boss Ở Dơ & 2 Boss Sói Hẹc Quyn",
                 "Boss Mini", "ACTIVITY"});
+        defs.put("FEATURE_NEW_FEATURES_ADMIN_ONLY", new String[]{
+                "Khóa Tất Cả Tính Năng Mới (Chỉ Admin Thấy)",
+                "Công tắc tổng: BẬT = chỉ Admin thấy/dùng toàn bộ tính năng Sprint 5–9, map mới, lệnh test & bài viết hướng dẫn (#123,#131,#133–135). Riêng Tủ Hào Quang luôn mở cho mọi người.",
+                "Khóa Tổng", "FEATURE"});
+        defs.put("FEATURE_NEW_MAPS_ADMIN_ONLY", new String[]{
+                "Khóa 5 Bản Đồ Mới (193/195/196/197/200) — Chỉ Admin",
+                "Chỉ cho phép Admin vào Vũ Trụ 6 (193/197/200) và Địa Ngục / Lâu Đài Ma Vương (195/196) để kiểm thử",
+                "Admin Test", "FEATURE"});
         defs.put("FEATURE_UPGRADE_PLUS_10", new String[]{
                 "Nâng Cấp Trang Bị +10 (Đá Cấp 10)",
                 "Mở khóa ép trang bị +9 lên +10 bằng 5 Đá nâng cấp +10 (1960) + 2 Đá bảo vệ và bật rơi Đá +10 ở Boss endgame / map cao",
@@ -916,6 +924,8 @@ public final class WebAdminCodec {
         events.addProperty("MINIGAME_LUCKY", EventManager.MINIGAME_LUCKY);
         events.addProperty("MINI_BOSS_EVENT", EventManager.MINI_BOSS_EVENT);
 
+        events.addProperty("FEATURE_NEW_FEATURES_ADMIN_ONLY", EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY);
+        events.addProperty("FEATURE_NEW_MAPS_ADMIN_ONLY", EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY);
         events.addProperty("FEATURE_UPGRADE_PLUS_10", EventManager.FEATURE_UPGRADE_PLUS_10);
         events.addProperty("FEATURE_NEW_MAPS_193_200", EventManager.FEATURE_NEW_MAPS_193_200);
         events.addProperty("FEATURE_MAP_197_OXY", EventManager.FEATURE_MAP_197_OXY);
@@ -1037,6 +1047,8 @@ public final class WebAdminCodec {
         EventManager.MINIGAME_LUCKY = applyFlag(incoming, defs, changes, "MINIGAME_LUCKY", EventManager.MINIGAME_LUCKY);
         EventManager.MINI_BOSS_EVENT = applyFlag(incoming, defs, changes, "MINI_BOSS_EVENT", EventManager.MINI_BOSS_EVENT);
 
+        EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY = applyFlag(incoming, defs, changes, "FEATURE_NEW_FEATURES_ADMIN_ONLY", EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY);
+        EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY = applyFlag(incoming, defs, changes, "FEATURE_NEW_MAPS_ADMIN_ONLY", EventManager.FEATURE_NEW_MAPS_ADMIN_ONLY);
         EventManager.FEATURE_UPGRADE_PLUS_10 = applyFlag(incoming, defs, changes, "FEATURE_UPGRADE_PLUS_10", EventManager.FEATURE_UPGRADE_PLUS_10);
         EventManager.FEATURE_NEW_MAPS_193_200 = applyFlag(incoming, defs, changes, "FEATURE_NEW_MAPS_193_200", EventManager.FEATURE_NEW_MAPS_193_200);
         EventManager.FEATURE_MAP_197_OXY = applyFlag(incoming, defs, changes, "FEATURE_MAP_197_OXY", EventManager.FEATURE_MAP_197_OXY);

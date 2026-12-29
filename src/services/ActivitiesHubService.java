@@ -83,8 +83,16 @@ public final class ActivitiesHubService {
     // CÁC ĐIỂM VÀO TỪ NPC (Santa, Bà Hạt Mít, Quy Lão Kame)
     // =========================================================================
 
+    private static boolean isBlockedByAdminLock(Player player) {
+        return event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY && !player.isAdmin();
+    }
+
     public void openMainHub(Player player) {
         if (!isRealPlayer(player)) {
+            return;
+        }
+        if (isBlockedByAdminLock(player)) {
+            Service.gI().sendThongBao(player, "Tính năng mới đang được Admin kiểm tra, sẽ mở sớm!");
             return;
         }
         int pending = getPendingInboxCount(player);
@@ -102,6 +110,10 @@ public final class ActivitiesHubService {
 
     public void openCraftingAndSkhMenu(Player player) {
         if (!isRealPlayer(player)) {
+            return;
+        }
+        if (isBlockedByAdminLock(player)) {
+            Service.gI().sendThongBao(player, "Tính năng mới đang được Admin kiểm tra, sẽ mở sớm!");
             return;
         }
         Item target = findFirstGearForPhaLe(player);
@@ -155,6 +167,10 @@ public final class ActivitiesHubService {
 
     public void openKameActivitiesMenu(Player player) {
         if (!isRealPlayer(player)) {
+            return;
+        }
+        if (isBlockedByAdminLock(player)) {
+            Service.gI().sendThongBao(player, "Tính năng mới đang được Admin kiểm tra, sẽ mở sớm!");
             return;
         }
         String msg = "|2|HOẠT ĐỘNG ĐẢO KAME\n"
@@ -508,6 +524,14 @@ public final class ActivitiesHubService {
     public boolean handleMenuConMeo(Player player, int indexMenu, int select) {
         if (!isRealPlayer(player) || indexMenu < 9600 || indexMenu > 9649) {
             return false;
+        }
+        boolean isBagBoxMenu = indexMenu == MENU_SELECT_SKH_1910
+                || indexMenu == MENU_SKH_FULL_TD
+                || indexMenu == MENU_SKH_FULL_NM
+                || indexMenu == MENU_SKH_FULL_XD;
+        if (!isBagBoxMenu && isBlockedByAdminLock(player)) {
+            Service.gI().sendThongBao(player, "Tính năng mới đang được Admin kiểm tra, sẽ mở sớm!");
+            return true;
         }
         try {
             switch (indexMenu) {
