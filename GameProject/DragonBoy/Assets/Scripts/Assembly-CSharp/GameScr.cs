@@ -772,7 +772,7 @@ public class GameScr : mScreen, IChatable
 
 	public static int spBarW;
 
-	public static int mpBarW;
+	public static long mpBarW;
 
 	public static int expBarW;
 
@@ -2403,7 +2403,7 @@ public class GameScr : mScreen, IChatable
 
 	internal bool checkSkillValid()
 	{
-		if (Char.myCharz().myskill != null && ((Char.myCharz().myskill.template.manaUseType != 1 && Char.myCharz().cMP < Char.myCharz().myskill.manaUse) || (Char.myCharz().myskill.template.manaUseType == 1 && Char.myCharz().cMP < Char.myCharz().cMPFull * Char.myCharz().myskill.manaUse / 100)))
+		if (Char.myCharz().myskill != null && ((Char.myCharz().myskill.template.manaUseType != 1 && Char.myCharz().cMP < Char.myCharz().myskill.manaUse) || (Char.myCharz().myskill.template.manaUseType == 1 && (long)Char.myCharz().cMP < (long)Char.myCharz().cMPFull * Char.myCharz().myskill.manaUse / 100L)))
 		{
 			info1.addInfo(mResources.NOT_ENOUGH_MP, 0);
 			auto = 0;
@@ -2419,7 +2419,7 @@ public class GameScr : mScreen, IChatable
 
 	internal bool checkSkillValid2()
 	{
-		if (Char.myCharz().myskill != null && ((Char.myCharz().myskill.template.manaUseType != 1 && Char.myCharz().cMP < Char.myCharz().myskill.manaUse) || (Char.myCharz().myskill.template.manaUseType == 1 && Char.myCharz().cMP < Char.myCharz().cMPFull * Char.myCharz().myskill.manaUse / 100)))
+		if (Char.myCharz().myskill != null && ((Char.myCharz().myskill.template.manaUseType != 1 && Char.myCharz().cMP < Char.myCharz().myskill.manaUse) || (Char.myCharz().myskill.template.manaUseType == 1 && (long)Char.myCharz().cMP < (long)Char.myCharz().cMPFull * Char.myCharz().myskill.manaUse / 100L)))
 			return false;
 		if (Char.myCharz().myskill == null || (Char.myCharz().myskill.template.maxPoint > 0 && Char.myCharz().myskill.point == 0))
 			return false;
@@ -3562,7 +3562,7 @@ public class GameScr : mScreen, IChatable
 		}
 		if (!flag2 && GameCanvas.gameTick % 150 == 0)
 			Service.gI().requestPean();
-		if (Char.myCharz().cHP <= Char.myCharz().cHPFull * 20 / 100 || Char.myCharz().cMP <= Char.myCharz().cMPFull * 20 / 100)
+		if ((long)Char.myCharz().cHP <= (long)Char.myCharz().cHPFull * 20L / 100L || (long)Char.myCharz().cMP <= (long)Char.myCharz().cMPFull * 20L / 100L)
 			doUseHP();
 		if (Char.myCharz().mobFocus == null || (Char.myCharz().mobFocus != null && Char.myCharz().mobFocus.isMobMe))
 		{
@@ -3593,7 +3593,7 @@ public class GameScr : mScreen, IChatable
 				if (onScreenSkill[l] == null || onScreenSkill[l].paintCanNotUseSkill || onScreenSkill[l].template.id == 10 || onScreenSkill[l].template.id == 11 || onScreenSkill[l].template.id == 14 || onScreenSkill[l].template.id == 23 || onScreenSkill[l].template.id == 7 || Char.myCharz().skillInfoPaint() != null || onScreenSkill[l].template.isSkillSpec())
 					continue;
 				int num = 0;
-				num = ((onScreenSkill[l].template.manaUseType == 2) ? 1 : ((onScreenSkill[l].template.manaUseType == 1) ? (onScreenSkill[l].manaUse * Char.myCharz().cMPFull / 100) : onScreenSkill[l].manaUse));
+				num = ((onScreenSkill[l].template.manaUseType == 2) ? 1 : ((onScreenSkill[l].template.manaUseType == 1) ? (int)((long)onScreenSkill[l].manaUse * Char.myCharz().cMPFull / 100L) : onScreenSkill[l].manaUse));
 				if (Char.myCharz().cMP >= num)
 				{
 					if (skill == null)
@@ -3616,7 +3616,7 @@ public class GameScr : mScreen, IChatable
 			if (keySkill[m] == null || keySkill[m].paintCanNotUseSkill || keySkill[m].template.id == 10 || keySkill[m].template.id == 11 || keySkill[m].template.id == 14 || keySkill[m].template.id == 23 || keySkill[m].template.id == 7 || Char.myCharz().skillInfoPaint() != null)
 				continue;
 			int num2 = 0;
-			num2 = ((keySkill[m].template.manaUseType == 2) ? 1 : ((keySkill[m].template.manaUseType == 1) ? (keySkill[m].manaUse * Char.myCharz().cMPFull / 100) : keySkill[m].manaUse));
+			num2 = ((keySkill[m].template.manaUseType == 2) ? 1 : ((keySkill[m].template.manaUseType == 1) ? (int)((long)keySkill[m].manaUse * Char.myCharz().cMPFull / 100L) : keySkill[m].manaUse));
 			if (Char.myCharz().cMP >= num2)
 			{
 				if (skill == null)
@@ -5224,10 +5224,14 @@ public class GameScr : mScreen, IChatable
 
 	public void paintImageBarRight(mGraphics g, Char c)
 	{
-		int num = (int)(c.cHP * hpBarW / c.cHPFull);
-		int num2 = c.cMP * mpBarW;
-		int num3 = (int)(dHP * hpBarW / c.cHPFull);
-		int num4 = dMP * mpBarW;
+		int num = (c.cHPFull > 0) ? (int)((long)c.cHP * hpBarW / c.cHPFull) : 0;
+		int num2 = (c.cMPFull > 0) ? (int)((long)c.cMP * mpBarW / c.cMPFull) : 0;
+		int num3 = (c.cHPFull > 0) ? (int)((long)dHP * hpBarW / c.cHPFull) : 0;
+		int num4 = (c.cMPFull > 0) ? (int)((long)dMP * mpBarW / c.cMPFull) : 0;
+		if (num < 0) num = 0; else if (num > (int)hpBarW) num = (int)hpBarW;
+		if (num3 < 0) num3 = 0; else if (num3 > (int)hpBarW) num3 = (int)hpBarW;
+		if (num2 < 0) num2 = 0; else if (num2 > (int)mpBarW) num2 = (int)mpBarW;
+		if (num4 < 0) num4 = 0; else if (num4 > (int)mpBarW) num4 = (int)mpBarW;
 		g.setClip(GameCanvas.w / 2 + 58 - mGraphics.getImageWidth(imgPanel), 0, 95, 100);
 		g.drawRegion(imgPanel, 0, 0, mGraphics.getImageWidth(imgPanel), mGraphics.getImageHeight(imgPanel), 2, GameCanvas.w / 2 + 60, 0, mGraphics.RIGHT | mGraphics.TOP);
 		g.setClip((int)(GameCanvas.w / 2 + 60 - 83 - hpBarW + hpBarW - num3), 5, num3, 10);
@@ -5254,18 +5258,22 @@ public class GameScr : mScreen, IChatable
 			int num4 = 0;
 			if (c.charID == Char.myCharz().charID)
 			{
-				num = (int)(dHP * hpBarW / c.cHPFull);
-				num2 = dMP * mpBarW / c.cMPFull;
-				num3 = (int)(c.cHP * hpBarW / c.cHPFull);
-				num4 = c.cMP * mpBarW / c.cMPFull;
+				num = (c.cHPFull > 0) ? (int)((long)dHP * hpBarW / c.cHPFull) : 0;
+				num2 = (c.cMPFull > 0) ? (int)((long)dMP * mpBarW / c.cMPFull) : 0;
+				num3 = (c.cHPFull > 0) ? (int)((long)c.cHP * hpBarW / c.cHPFull) : 0;
+				num4 = (c.cMPFull > 0) ? (int)((long)c.cMP * mpBarW / c.cMPFull) : 0;
 			}
 			else
 			{
-				num = (int)(c.dHP * hpBarW / c.cHPFull);
-				num2 = c.perCentMp * mpBarW / 100;
-				num3 = (int)(c.cHP * hpBarW / c.cHPFull);
-				num4 = c.perCentMp * mpBarW / 100;
+				num = (c.cHPFull > 0) ? (int)((long)c.dHP * hpBarW / c.cHPFull) : 0;
+				num2 = (int)((long)c.perCentMp * mpBarW / 100L);
+				num3 = (c.cHPFull > 0) ? (int)((long)c.cHP * hpBarW / c.cHPFull) : 0;
+				num4 = (int)((long)c.perCentMp * mpBarW / 100L);
 			}
+			if (num < 0) num = 0; else if (num > (int)hpBarW) num = (int)hpBarW;
+			if (num3 < 0) num3 = 0; else if (num3 > (int)hpBarW) num3 = (int)hpBarW;
+			if (num2 < 0) num2 = 0; else if (num2 > (int)mpBarW) num2 = (int)mpBarW;
+			if (num4 < 0) num4 = 0; else if (num4 > (int)mpBarW) num4 = (int)mpBarW;
 			if (Char.myCharz().secondPower > 0)
 			{
 				int w = Char.myCharz().powerPoint * spBarW / Char.myCharz().maxPowerPoint;
@@ -5293,13 +5301,13 @@ public class GameScr : mScreen, IChatable
 			if (isLeft)
 				g.setClip(83, 20, num2, 6);
 			else
-				g.setClip(83 + mpBarW - num2, 20, num2, 6);
+				g.setClip((int)(83 + mpBarW - num2), 20, num2, 6);
 			g.drawImage(imgMPLost, 83, 20, 0);
 			g.setClip(0, 0, GameCanvas.w, GameCanvas.h);
 			if (isLeft)
-				g.setClip(83, 20, num2, 6);
+				g.setClip(83, 20, num4, 6);
 			else
-				g.setClip(83 + mpBarW - num4, 20, num4, 6);
+				g.setClip((int)(83 + mpBarW - num4), 20, num4, 6);
 			g.drawImage(imgMP, 83, 20, 0);
 			g.setClip(0, 0, GameCanvas.w, GameCanvas.h);
 			if (Char.myCharz().cMP == 0 && GameCanvas.gameTick % 10 > 5)
@@ -5728,7 +5736,7 @@ public class GameScr : mScreen, IChatable
 	{
 		imgScrW = 84;
 		hpBarW = 66L;
-		mpBarW = 59;
+		mpBarW = 59L;
 		hpBarX = 52;
 		hpBarY = 10;
 		spBarW = 61;
@@ -6691,7 +6699,7 @@ public class GameScr : mScreen, IChatable
 		int num3 = 0;
 		int width = imgHP_NEW.getWidth();
 		int num4 = imgHP_NEW.getHeight() / 2;
-		num2 = c.cHP * width / c.cHPFull;
+		num2 = (c.cHPFull > 0) ? (int)((long)c.cHP * width / c.cHPFull) : 0;
 		if (num2 <= 0)
 			num2 = 1;
 		else if (num2 > width)
@@ -6699,7 +6707,7 @@ public class GameScr : mScreen, IChatable
 			num2 = width;
 		}
 		g.drawRegion(imgHP_NEW, 0, num4, num2, num4, 0, x2, num, 0);
-		num3 = c.cMP * width / c.cMPFull;
+		num3 = (c.cMPFull > 0) ? (int)((long)c.cMP * width / c.cMPFull) : 0;
 		if (num3 <= 0)
 			num3 = 1;
 		else if (num3 > width)
@@ -6961,7 +6969,7 @@ public class GameScr : mScreen, IChatable
 		int num3 = 0;
 		int width = imgHP_NEW.getWidth();
 		int num4 = imgHP_NEW.getHeight() / 2;
-		num2 = c.cHP * width / c.cHPFull;
+		num2 = (c.cHPFull > 0) ? (int)((long)c.cHP * width / c.cHPFull) : 0;
 		if (num2 <= 0)
 			num2 = 1;
 		else if (num2 > width)
@@ -6969,7 +6977,7 @@ public class GameScr : mScreen, IChatable
 			num2 = width;
 		}
 		g.drawRegion(imgHP_NEW, 0, num4, 80, num4, 0, x2, num, 0);
-		num3 = c.cMP * width / c.cMPFull;
+		num3 = (c.cMPFull > 0) ? (int)((long)c.cMP * width / c.cMPFull) : 0;
 		if (num3 <= 0)
 			num3 = 1;
 		else if (num3 > width)

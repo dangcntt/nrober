@@ -5292,8 +5292,6 @@ public class Controller : IMessageHandler
 			case 6:
 			{
 				GameCanvas.debug("SA25", 2);
-				if (Char.myCharz().statusMe == 14 || Char.myCharz().statusMe == 5)
-					return;
 				int cMP = Char.myCharz().cMP;
 				Char.myCharz().cMP = msg.readInt3Byte();
 				if (Char.myCharz().cMP > cMP)

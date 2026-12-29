@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Mod.CustomPanel;
 using Mod.R;
 using UnityEngine;
@@ -496,7 +496,7 @@ namespace Mod
             switch (skill.template.manaUseType)
             {
                 case 1:
-                    return Char.myCharz().cMP >= Char.myCharz().cMPFull * (skill.manaUse / 100);
+                    return Char.myCharz().cMP >= (long)Char.myCharz().cMPFull * skill.manaUse / 100L;
                 default:
                     return false;
             }

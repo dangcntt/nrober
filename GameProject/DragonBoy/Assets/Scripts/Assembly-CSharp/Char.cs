@@ -2240,7 +2240,7 @@ public class Char : IMapObject
 						}
 						else if (effectChar.template.type == 13 && GameCanvas.isEff1)
 						{
-							cHP -= cHPFull * 3 / 100;
+							cHP -= (int)((long)cHPFull * 3L / 100L);
 							if (cHP < 1)
 								cHP = 1;
 						}
@@ -2752,12 +2752,14 @@ public class Char : IMapObject
 						{
 							Res.outz("%= " + myskill.damage);
 							last = num7;
-							cHP += cHPFull * myskill.damage / 100;
-							cMP += cMPFull * myskill.damage / 100;
+							int addHp = (int)((long)cHPFull * myskill.damage / 100L);
+							int addMp = (int)((long)cMPFull * myskill.damage / 100L);
+							cHP += addHp;
+							cMP += addMp;
 							if (cHP < cHPFull)
-								GameScr.startFlyText("+" + cHPFull * myskill.damage / 100 + " " + mResources.HP, cx, cy - ch - 20, 0, -1, mFont.HP);
+								GameScr.startFlyText("+" + addHp + " " + mResources.HP, cx, cy - ch - 20, 0, -1, mFont.HP);
 							if (cMP < cMPFull)
-								GameScr.startFlyText("+" + cMPFull * myskill.damage / 100 + " " + mResources.KI, cx, cy - ch - 20, 0, -2, mFont.MP);
+								GameScr.startFlyText("+" + addMp + " " + mResources.KI, cx, cy - ch - 20, 0, -2, mFont.MP);
 							Service.gI().skill_not_focus(2);
 						}
 					}
@@ -4524,7 +4526,7 @@ public class Char : IMapObject
 			}
 			else
 			{
-				cMP -= myskill.manaUse * cMPFull / 100;
+				cMP -= (int)((long)myskill.manaUse * cMPFull / 100L);
 			}
 			myCharz().cStamina--;
 			GameScr.gI().isInjureMp = true;
@@ -7357,7 +7359,7 @@ public class Char : IMapObject
 			}
 			else
 			{
-				cMP -= myskill.manaUse * cMPFull / 100;
+				cMP -= (int)((long)myskill.manaUse * cMPFull / 100L);
 			}
 			myCharz().cStamina--;
 			GameScr.gI().isInjureMp = true;
