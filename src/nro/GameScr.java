@@ -296,7 +296,7 @@ public final class GameScr extends mScreen implements IChatable {
    private static int[] eM;
    private static Image[] eN;
    private static int eO;
-   private static int eP;
+   private static long eP;
    private static long eQ;
    private int eR;
    public static int bJ;
@@ -848,7 +848,7 @@ public final class GameScr extends mScreen implements IChatable {
       eK[0] = eK[1] = -1;
       this.eR = 84;
       eQ = 66L;
-      eP = 59;
+      eP = 59L;
       eO = 61;
    }
 
@@ -1136,7 +1136,7 @@ public final class GameScr extends mScreen implements IChatable {
    }
 
    private boolean F() {
-      if (Char.myCharz().myskill != null && (Char.myCharz().myskill.template.manaUseType != 1 && Char.myCharz().cMP < Char.myCharz().myskill.manaUse || Char.myCharz().myskill.template.manaUseType == 1 && Char.myCharz().cMP < Char.myCharz().cMPFull * Char.myCharz().myskill.manaUse / 100)) {
+      if (Char.myCharz().myskill != null && (Char.myCharz().myskill.template.manaUseType != 1 && Char.myCharz().cMP < Char.myCharz().myskill.manaUse || Char.myCharz().myskill.template.manaUseType == 1 && (long)Char.myCharz().cMP < (long)Char.myCharz().cMPFull * (long)Char.myCharz().myskill.manaUse / 100L)) {
          info1.addInfo(mResources.bH, 0);
          this.auto = 0;
          return false;
@@ -1392,7 +1392,7 @@ public final class GameScr extends mScreen implements IChatable {
 
          if (GameCanvas.keyPressed[5]) {
             if (this.auto == 0) {
-               if (var17 - this.dP < 800L && (Char.myCharz().myskill == null || (Char.myCharz().myskill.template.manaUseType == 1 || Char.myCharz().cMP >= Char.myCharz().myskill.manaUse) && (Char.myCharz().myskill.template.manaUseType != 1 || Char.myCharz().cMP >= Char.myCharz().cMPFull * Char.myCharz().myskill.manaUse / 100)) && Char.myCharz().myskill != null && (Char.myCharz().myskill.template.maxPoint <= 0 || Char.myCharz().myskill.point != 0) && (Char.myCharz().mobFocus != null || Char.myCharz().charFocus != null && Char.myCharz().c(Char.myCharz().charFocus))) {
+               if (var17 - this.dP < 800L && (Char.myCharz().myskill == null || (Char.myCharz().myskill.template.manaUseType == 1 || Char.myCharz().cMP >= Char.myCharz().myskill.manaUse) && (Char.myCharz().myskill.template.manaUseType != 1 || (long)Char.myCharz().cMP >= (long)Char.myCharz().cMPFull * (long)Char.myCharz().myskill.manaUse / 100L)) && Char.myCharz().myskill != null && (Char.myCharz().myskill.template.maxPoint <= 0 || Char.myCharz().myskill.point != 0) && (Char.myCharz().mobFocus != null || Char.myCharz().charFocus != null && Char.myCharz().c(Char.myCharz().charFocus))) {
                   this.auto = 10;
                   GameCanvas.keyPressed[5] = false;
                }
@@ -3831,10 +3831,14 @@ public final class GameScr extends mScreen implements IChatable {
    }
 
    private void a(mGraphics var1, Char var2) {
-      int var3 = (int)((long)var2.cHP * eQ / (long)var2.cHPFull);
-      int var4 = var2.cMP * eP;
-      int var6 = (int)((long)this.dHP * eQ / (long)var2.cHPFull);
-      int var5 = this.dMP * eP;
+      int var3 = var2.cHPFull > 0 ? (int)((long)var2.cHP * eQ / (long)var2.cHPFull) : 0;
+      int var4 = var2.cMPFull > 0 ? (int)((long)var2.cMP * eP / (long)var2.cMPFull) : 0;
+      int var6 = var2.cHPFull > 0 ? (int)((long)this.dHP * eQ / (long)var2.cHPFull) : 0;
+      int var5 = var2.cMPFull > 0 ? (int)((long)this.dMP * eP / (long)var2.cMPFull) : 0;
+      if (var3 < 0) var3 = 0; else if (var3 > (int)eQ) var3 = (int)eQ;
+      if (var6 < 0) var6 = 0; else if (var6 > (int)eQ) var6 = (int)eQ;
+      if (var4 < 0) var4 = 0; else if (var4 > (int)eP) var4 = (int)eP;
+      if (var5 < 0) var5 = 0; else if (var5 > (int)eP) var5 = (int)eP;
       var1.setClip(GameCanvas.w / 2 + 58 - mGraphics.getImageWidth(dv), 0, 95, 100);
       var1._drawRegion(dv, 0, 0, mGraphics.getImageWidth(dv), mGraphics.getImageHeight(dv), 2, GameCanvas.w / 2 + 60, 0, 24);
       var1.setClip((int)((long)(GameCanvas.w / 2 + 60 - 83) - eQ + eQ - (long)var6), 5, var6, 10);
@@ -3843,10 +3847,10 @@ public final class GameScr extends mScreen implements IChatable {
       var1.setClip((int)((long)(GameCanvas.w / 2 + 60 - 83) - eQ + eQ - (long)var3), 5, var3, 10);
       var1.drawImage(dx, GameCanvas.w / 2 + 60 - 83, 5, 24);
       var1.setClip(0, 0, GameCanvas.w, GameCanvas.h);
-      var1.setClip((int)((long)(GameCanvas.w / 2 + 60 - 83 - eP) + eQ - (long)var5), 20, var5, 6);
+      var1.setClip((int)((long)(GameCanvas.w / 2 + 60 - 83) - eP + eQ - (long)var5), 20, var5, 6);
       var1.drawImage(aF, GameCanvas.w / 2 + 60 - 83, 20, 24);
       var1.setClip(0, 0, GameCanvas.w, GameCanvas.h);
-      var1.setClip((int)((long)(GameCanvas.w / 2 + 60 - 83 - eP) + eQ - (long)var4), 20, var4, 6);
+      var1.setClip((int)((long)(GameCanvas.w / 2 + 60 - 83) - eP + eQ - (long)var4), 20, var4, 6);
       var1.drawImage(aE, GameCanvas.w / 2 + 60 - 83, 20, 24);
       var1.setClip(0, 0, GameCanvas.w, GameCanvas.h);
    }
@@ -3857,14 +3861,17 @@ public final class GameScr extends mScreen implements IChatable {
          int var5;
          int var7;
          if (var3.charID == Char.myCharz().charID) {
-            var7 = (int)((long)this.dHP * eQ / (long)var3.cHPFull);
-            var4 = this.dMP * eP / var3.cMPFull;
-            var5 = (int)((long)var3.cHP * eQ / (long)var3.cHPFull);
+            var7 = var3.cHPFull > 0 ? (int)((long)this.dHP * eQ / (long)var3.cHPFull) : 0;
+            var4 = var3.cMPFull > 0 ? (int)((long)this.dMP * eP / (long)var3.cMPFull) : 0;
+            var5 = var3.cHPFull > 0 ? (int)((long)var3.cHP * eQ / (long)var3.cHPFull) : 0;
          } else {
-            var7 = (int)((long)var3.cR * eQ / (long)var3.cHPFull);
-            var4 = var3.cQ * eP / 100;
-            var5 = (int)((long)var3.cHP * eQ / (long)var3.cHPFull);
+            var7 = var3.cHPFull > 0 ? (int)((long)var3.cR * eQ / (long)var3.cHPFull) : 0;
+            var4 = (int)((long)var3.cQ * eP / 100L);
+            var5 = var3.cHPFull > 0 ? (int)((long)var3.cHP * eQ / (long)var3.cHPFull) : 0;
          }
+         if (var7 < 0) var7 = 0; else if (var7 > (int)eQ) var7 = (int)eQ;
+         if (var5 < 0) var5 = 0; else if (var5 > (int)eQ) var5 = (int)eQ;
+         if (var4 < 0) var4 = 0; else if (var4 > (int)eP) var4 = (int)eP;
 
          if (Char.myCharz().bN > 0) {
             int var6 = Char.myCharz().bL * eO / Char.myCharz().bM;
@@ -3972,14 +3979,14 @@ public final class GameScr extends mScreen implements IChatable {
             int var5 = fl.getWidth();
             int var6 = fl.getHeight() / 2;
             int var4;
-            if ((var4 = var3.cHP * var5 / var3.cHPFull) <= 0) {
+            if ((var4 = var3.cHPFull > 0 ? (int)((long)var3.cHP * (long)var5 / (long)var3.cHPFull) : 0) <= 0) {
                var4 = 1;
             } else if (var4 > var5) {
                var4 = var5;
             }
 
             var1.drawRegion(fl, 0, var6, var4, var6, 0, 4, 20, 0);
-            if ((var4 = var3.cMP * var5 / var3.cMPFull) <= 0) {
+            if ((var4 = var3.cMPFull > 0 ? (int)((long)var3.cMP * (long)var5 / (long)var3.cMPFull) : 0) <= 0) {
                var4 = 1;
             } else if (var4 > var5) {
                var4 = var5;
