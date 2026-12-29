@@ -652,4 +652,51 @@ Phòng TN & Bang Hội|Lab & Clan
     1. `PlayerQoLService.handleBongTai` (`src/services/PlayerQoLService.java:407`) hiện mới kiểm tra tới **BT4 (`#1930`)**, chưa bổ sung **BT5 (`#1933`)** và alias `"bt5"`.
     2. Trên bản Windows Dev, phím đơn `keybd_event` không kích hoạt `usePorata()` ổn định bằng `SendKeys` / chat `bt` (bàn phím thật vẫn dùng `F` bình thường; theo dõi thêm nếu có người chơi báo).
 
+### H6. Bàn giao BE: 3 bộ Hào Quang BT5 riêng theo 3 Hành Tinh (`315..323`) & Fix cụt đầu `285..294` (`29/12/2026`)
+
+**1. Đã hoàn tất phía Asset & Client Unity (`client-unity`):**
+- **Sửa triệt để lỗi cụt đầu trên 10 bộ Back Aura cũ (`285..294`, `x1..x4`):** cập nhật `scripts/upscale_auras_285_314.py` thêm `TOP_HEADROOM = 14` và `feather_top_crown()` tạo đỉnh nhọn mềm, tái tạo sạch `40` PNG `285..294` (`x1..x4`). Đã kiểm chứng live `#292` hết hẳn vết cắt phẳng (`bt5_live_00_292_fixed.png`).
+- **Tạo mới 3 bộ Hào quang 3 lớp riêng cho BT5 (`315..323`):** `scripts/build_bt5_planet_auras_315_323.py` xuất đủ **36 PNG (`x1..x4`) + 9 file `data/effdata/DataEffect_{315..323}`** (`3×3` 9 frame, `80×84` logical = `320×336` px/ô ở `x4`, sheet `960×1008`, `dx=-40, dy=-74`, chuẩn `b62=0`, luôn giữ khoảng trống đỉnh `>= 16px`).
+
+| Hành tinh (`pl.gender`) | Back Flame (`layer=0`) | Front Lightning (`layer=1`) | Ground Ring (`layer=0 → paintEffGround`) | Chủ đề & Màu sắc |
+|---|---|---|---|---|
+| **Trái Đất (`0`)** | **`315`** | **`318`** | **`321`** | *Thiên Sứ Bạch Kim* — Bạch kim trắng, vàng hoàng kim, ánh xanh thiên thanh, vòng sao 8 cánh |
+| **Namếc (`1`)** | **`316`** | **`319`** | **`322`** | *Thần Long Lục Bảo* — Ngọc lục bảo, xanh ngọc, vàng cổ ngữ Porunga, vòng 7 ngọc Rồng Thần |
+| **Xayda (`2`)** | **`317`** | **`320`** | **`323`** | *Hủy Diệt Tinh Vân* — Tím hoàng gia Ultra Ego, hồng hủy diệt Hakai, lõi bạc, vòng 6 tia Hakai |
+
+- **FE Unity đã sẵn sàng (`Char.cs`):** mở rộng `hasCustomAuraEff()` bao gồm **`285..323`** (ẩn aura tím 40 tỉ khi đang bật aura 3 lớp), định tuyến `321..323` vào `paintEffGround` và loại trừ khỏi `paintEffBehind` để giữ chuẩn Z-order `Ring → Back → Char → Front`.
+- **Kiểm thử live (*Làng Aru*, `60 FPS`, `GAMEPLAY_EXC_COUNT=0`, `UPDOWN_WARNINGS=0`):** qua lệnh preview cục bộ `bt5demo <0|1|2|off>` (đã gắn trong `GameEvents.OnSendChat()` + `Mod/Utils.cs`) đã chụp đủ 4 ảnh xác nhận:
+  - `bt5_live_00_292_fixed.png` (`#292` hết cụt đầu).
+  - `bt5_live_01_td_315.png` (Trái Đất `321/315/318`).
+  - `bt5_live_02_nm_316.png` (Namếc `322/316/319`).
+  - `bt5_live_03_xd_317.png` (Xayda `323/317/320`).
+  Tất cả đều vút nhọn cao trên đỉnh tóc Gogeta, 0% đứt đầu, ẩn sạch aura tím 40 tỉ.
+
+**2. Đầu việc BE cần đấu nối (`src/services/Service.java`):**
+1. **`resolveEquipmentAuraId(Player pl)`:** khi `pl.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA5`, rẽ nhánh theo `pl.gender`:
+   ```java
+   if (pl.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA5) {
+       if (pl.gender == ConstPlayer.NAMEC) {
+           return 316; // BT5 Namếc -> Thần Long Lục Bảo
+       }
+       if (pl.gender == ConstPlayer.XAYDA) {
+           return 317; // BT5 Xayda -> Hủy Diệt Tinh Vân
+       }
+       return 315; // BT5 Trái Đất -> Thiên Sứ Bạch Kim
+   }
+   ```
+2. **`resolveAuraRingId(Player pl, int backEffId)` & `resolveAuraFrontId(Player pl, int backEffId)`:** thêm nhánh cho `315..317`:
+   ```java
+   // Trong resolveAuraRingId:
+   if (backEffId >= 315 && backEffId <= 317) {
+       return backEffId + 6; // 315->321, 316->322, 317->323
+   }
+   // Trong resolveAuraFrontId:
+   if (backEffId >= 315 && backEffId <= 317) {
+       return backEffId + 3; // 315->318, 316->319, 317->320
+   }
+   ```
+3. *(Tùy chọn)* Mở rộng lệnh `aura` trong `src/server/FeatureTestCommands.java` nếu muốn cho người chơi/admin preview thêm `315..323` từ phía server.
+4. *(Nhắc lại từ H5)* `PlayerQoLService.handleBongTai` hiện mới kiểm tra tới BT4 (`#1930`), cần bổ sung BT5 (`#1933`) và alias `"bt5"`.
+
 

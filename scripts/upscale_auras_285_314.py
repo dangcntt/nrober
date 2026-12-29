@@ -35,6 +35,7 @@ SHEET_DIMS = {
     "x1": (CELL_W, CELL_H),                # 248x252
 }
 SAFE_MARGIN = 1  # Keep 1px transparent outer border on every x4 cell.
+TOP_HEADROOM = 14  # Reserve extra headroom so flame crowns never look clipped at cell top.
 
 
 def premul_resize(img: Image.Image, new_size: Tuple[int, int]) -> Image.Image:
@@ -73,25 +74,28 @@ def compute_transform(
     safe_h = CELL_H - 2 * SAFE_MARGIN  # 250
 
     if 285 <= eff_id <= 294:
-        target_scale = 1.18
+        target_scale = 1.14
         ax = (bx0 + bx1) / 2.0
         ay = float(by1)
         dest_cx = CELL_W / 2.0
-        dest_by = float(CELL_H - SAFE_MARGIN - 2)  # 249, closer to feet
+        dest_by = float(CELL_H - SAFE_MARGIN - 1)  # 250, anchored right at feet
+        fit_h = CELL_H - TOP_HEADROOM - SAFE_MARGIN  # 237px tall max with 14px headroom
     elif 295 <= eff_id <= 304:
         target_scale = 1.22
         ax = 124.0
         ay = 224.0
         dest_cx = 124.0
         dest_by = None
+        fit_h = safe_h
     else:  # 305..314
         target_scale = 1.17
         ax = (bx0 + bx1) / 2.0
         ay = (by0 + by1) / 2.0
         dest_cx = CELL_W / 2.0
         dest_by = None
+        fit_h = safe_h
 
-    max_fit = min(safe_w / bw, safe_h / bh)
+    max_fit = min(safe_w / bw, fit_h / bh)
     scale = min(target_scale, max_fit)
     # Prevent shrinking or microscopic no-op rounding noise
     if scale < 1.005:
@@ -124,12 +128,51 @@ def compute_transform(
         dy = desired_dy
     ny0 += dy
     ny1 += dy
-    if ny0 < SAFE_MARGIN:
-        dy += SAFE_MARGIN - ny0
+    min_y = TOP_HEADROOM if 285 <= eff_id <= 294 else SAFE_MARGIN
+    if ny0 < min_y:
+        dy += min_y - ny0
     if ny1 > CELL_H - SAFE_MARGIN:
         dy -= ny1 - (CELL_H - SAFE_MARGIN)
 
     return (scale, ax, ay, dx, dy)
+
+
+def feather_top_crown(cell: Image.Image) -> Image.Image:
+    """Eliminate any flat horizontal top cut inherited from source 285..294 sheets
+    by smoothly tapering the upper ~30px alpha & edge falloff into a pointed tip."""
+    bb = cell.getbbox()
+    if bb is None:
+        return cell
+    bx0, by0, bx1, by1 = bb
+    taper_h = min(32, max(12, int((by1 - by0) * 0.14)))
+    top_end = by0 + taper_h
+    cx = (bx0 + bx1) / 2.0
+    half_w = max(1.0, (bx1 - bx0) / 2.0)
+
+    out = cell.copy().convert("RGBA")
+    px = out.load()
+    w, h = out.size
+    for y in range(by0, min(top_end, h)):
+        # u = 0 at very top edge, u = 1 at bottom of taper band
+        u = (y - by0) / float(taper_h)
+        # Smoothly narrow peak horizontally and fade flat clipped pixels away
+        edge_v = u ** 0.72
+        for x in range(max(0, bx0), min(w, bx1)):
+            r, g, b, a = px[x, y]
+            if a == 0:
+                continue
+            dist = abs(x - cx) / half_w
+            # Allow a crisp central flame spire to reach near the top while outer shoulders taper smoothly
+            max_r = 0.08 + 0.92 * (u ** 0.58)
+            if dist >= max_r:
+                falloff = 0.0
+            else:
+                norm_d = dist / max_r
+                side_fade = 1.0 if norm_d < 0.58 else max(0.0, (1.0 - norm_d) / 0.42) ** 1.3
+                falloff = min(1.0, edge_v * 1.15) * side_fade
+            na = int(round(a * falloff))
+            px[x, y] = (r, g, b, na) if na > 0 else (0, 0, 0, 0)
+    return out
 
 
 def upscale_sheet(sheet: Image.Image, eff_id: int) -> Tuple[Image.Image, Tuple[int, int, int, int], Tuple[int, int, int, int], float]:
@@ -166,7 +209,14 @@ def upscale_sheet(sheet: Image.Image, eff_id: int) -> Tuple[Image.Image, Tuple[i
                 scaled = scaled.crop((0, 0, CELL_W - SAFE_MARGIN - px0, scaled.height))
             if py0 + scaled.height > CELL_H - SAFE_MARGIN:
                 scaled = scaled.crop((0, 0, scaled.width, CELL_H - SAFE_MARGIN - py0))
-            out_sheet.alpha_composite(scaled, (c * CELL_W + px0, r * CELL_H + py0))
+            if 285 <= eff_id <= 294:
+                # Composite into cell first so feather_top_crown operates in cell coordinates
+                tmp_cell = Image.new("RGBA", (CELL_W, CELL_H), (0, 0, 0, 0))
+                tmp_cell.alpha_composite(scaled, (px0, py0))
+                tmp_cell = feather_top_crown(tmp_cell)
+                out_sheet.alpha_composite(tmp_cell, (c * CELL_W, r * CELL_H))
+            else:
+                out_sheet.alpha_composite(scaled, (c * CELL_W + px0, r * CELL_H + py0))
 
     after_bbox = union_bbox_of_sheet(out_sheet) or (0, 0, 0, 0)
     # Final safety assertion: 1px outer border in x4 cells is strictly alpha==0
