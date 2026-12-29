@@ -157,6 +157,7 @@ public class OngGohan extends Npc {
                 }
                 session.actived = true;
             }
+            server.ServerManager.sendDynamicConfig(session);
             return true;
         } catch (Exception e) {
             Logger.logException(OngGohan.class, e, "Lỗi mở thành viên " + player.name);

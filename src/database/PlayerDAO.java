@@ -1189,6 +1189,7 @@ public class PlayerDAO {
                     player.getSession().vnd = Math.max(0, player.getSession().vnd - num);
                 }
                 player.getSession().actived = true;
+                server.ServerManager.sendDynamicConfig(player.getSession());
                 return true;
             } catch (Exception e) {
                 Logger.logException(PlayerDAO.class, e, "Lỗi update mua thành viên " + player.name);

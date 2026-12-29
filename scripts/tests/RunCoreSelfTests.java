@@ -13221,6 +13221,25 @@ public final class RunCoreSelfTests {
                 && ctrlBlock.contains("Service.gI().showInfoPet")
                 && waApiPhp.contains("case 'player_control_action':"),
                 "W46 player_control_action wired with all 6 Master/Pet control ops across Java Bridge and Web API");
+
+        // Verify NPoint applies badge options #5 (SDCM), #14 (Crit), #108 (Dodge)
+        assertTrue(npClampSrc.contains("else if (opt.optionTemplate.id == 5)")
+                && npClampSrc.contains("else if (opt.optionTemplate.id == 14)")
+                && npClampSrc.contains("if (opt.optionTemplate.id == 108)"),
+                "W46 NPoint applies badge options #5, #14, and #108");
+        // Verify FE H7 cmd 120 sub 1 session.actived sync across ServerManager & all 3 activation sites
+        String smH7Src = Files.readString(Path.of("src/server/ServerManager.java"), StandardCharsets.UTF_8);
+        String pDaoSrc = Files.readString(Path.of("src/database/PlayerDAO.java"), StandardCharsets.UTF_8);
+        String gohanSrc = Files.readString(Path.of("src/npc_list/OngGohan.java"), StandardCharsets.UTF_8);
+        String vipH7Src = Files.readString(Path.of("src/services/VipMilestoneService.java"), StandardCharsets.UTF_8);
+        assertTrue(smH7Src.contains("msg.writer().writeBoolean(session.actived);")
+                && pDaoSrc.contains("server.ServerManager.sendDynamicConfig(player.getSession());")
+                && gohanSrc.contains("server.ServerManager.sendDynamicConfig(session);")
+                && vipH7Src.contains("server.ServerManager.sendDynamicConfig(player.session);"),
+                "W46 H7 cmd 120 sub 1 syncs session.actived in ServerManager and all 3 activation paths");
+        assertTrue(waHandlerDeleteSrc.contains("BagesTemplate.fineBadgesbyIdItem(itemId)")
+                && waApiPhp.contains("SELECT Options FROM data_badges WHERE idItem = ? LIMIT 1"),
+                "W46 Web Admin auto-populates badge options when pushing empty-option badge items");
         String useItemSrc = Files.readString(Path.of("src/services_func/UseItem.java"), StandardCharsets.UTF_8);
         assertTrue(useItemSrc.contains("case 36:") && useItemSrc.contains("private void useDanhHieuItem("),
                 "W46 UseItem handles type 36 direct badge activation");

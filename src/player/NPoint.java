@@ -244,8 +244,16 @@ public class NPoint {
         List<Item.ItemOption> options = BagesTemplate.sendListItemOption(player);
 
         for (Item.ItemOption opt : options) {
+            if (opt == null || opt.optionTemplate == null) {
+                continue;
+            }
             if (opt.optionTemplate.id == 108) {
                 this.tlNeDon += opt.param;
+            } else if (opt.optionTemplate.id == 5) {
+                this.tlDameCrit.add(opt.param);
+                this.tlSDCM += opt.param;
+            } else if (opt.optionTemplate.id == 14) {
+                this.critAdd += opt.param;
             }
         }
 

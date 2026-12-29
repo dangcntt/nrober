@@ -114,6 +114,31 @@ ON DUPLICATE KEY UPDATE
   `cost` = VALUES(`cost`),
   `icon_spec` = VALUES(`icon_spec`);
 
+-- 4b. Attach visible blue stat options in item_shop_option (used by Santa Shop & Web Admin Push defaults)
+DELETE FROM `item_shop_option` WHERE `item_shop_id` IN (1021, 1022, 1023, 1024);
+INSERT INTO `item_shop_option` (`item_shop_id`, `option_id`, `param`) VALUES
+  (1021, 50, 15), (1021, 77, 15), (1021, 103, 15), (1021, 5, 8),  (1021, 14, 3), (1021, 30, 0),
+  (1023, 50, 15), (1023, 77, 15), (1023, 103, 15), (1023, 5, 8),  (1023, 14, 3), (1023, 30, 0),
+  (1022, 50, 25), (1022, 77, 25), (1022, 103, 25), (1022, 5, 15), (1022, 14, 5), (1022, 108, 5), (1022, 30, 0),
+  (1024, 50, 25), (1024, 77, 25), (1024, 103, 25), (1024, 5, 15), (1024, 14, 5), (1024, 108, 5), (1024, 30, 0);
+
+-- 4c. Upgrade any existing empty-option #1998 / #1999 items already inside player bags
+UPDATE `player`
+SET `items_bag` = REPLACE(
+  `items_bag`,
+  '"[1998,1,\\"[]\\",',
+  '"[1998,1,\\"[\\\\\\"[50,15]\\\\\\",\\\\\\"[77,15]\\\\\\",\\\\\\"[103,15]\\\\\\",\\\\\\"[5,8]\\\\\\",\\\\\\"[14,3]\\\\\\",\\\\\\"[30,0]\\\\\\"]\\",'
+)
+WHERE LOCATE('"[1998,1,\\"[]\\",', `items_bag`) > 0;
+
+UPDATE `player`
+SET `items_bag` = REPLACE(
+  `items_bag`,
+  '"[1999,1,\\"[]\\",',
+  '"[1999,1,\\"[\\\\\\"[50,25]\\\\\\",\\\\\\"[77,25]\\\\\\",\\\\\\"[103,25]\\\\\\",\\\\\\"[5,15]\\\\\\",\\\\\\"[14,5]\\\\\\",\\\\\\"[108,5]\\\\\\",\\\\\\"[30,0]\\\\\\"]\\",'
+)
+WHERE LOCATE('"[1999,1,\\"[]\\",', `items_bag`) > 0;
+
 -- 5. Confirm cleanup on admin (#1367 / username='1')
 SELECT p.`id`, p.`name`, a.`username`,
        LOCATE('"[2000,', p.`items_bag`) = 0 AND LOCATE('"[2001,', p.`items_bag`) = 0 AS bag_cleaned_2000_2001,

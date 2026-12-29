@@ -514,6 +514,7 @@ public class ServerManager {
             msg.writer().writeByte(1);
             msg.writer().writeUTF(LINK_WEB == null ? "https://trathutuoitho.online" : LINK_WEB);
             msg.writer().writeBoolean(session.isAdmin);
+            msg.writer().writeBoolean(session.actived);
             session.sendMessage(msg);
         } catch (Exception ignored) {
         } finally {

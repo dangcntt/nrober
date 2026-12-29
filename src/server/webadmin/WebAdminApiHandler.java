@@ -1757,6 +1757,29 @@ public final class WebAdminApiHandler {
                         String whereCol = toBox ? "items_box" : "items_bag";
                         JsonArray rawOptions = in.has("options") && in.get("options").isJsonArray() ? in.getAsJsonArray("options") : new JsonArray();
                         JsonArray options = sanitizeItemOptions(rawOptions);
+                        if (options.size() == 0) {
+                            player_badges.BagesTemplate badgeTpl = player_badges.BagesTemplate.fineBadgesbyIdItem(itemId);
+                            if (badgeTpl != null && badgeTpl.options != null && !badgeTpl.options.isEmpty()) {
+                                boolean hasLock30 = false;
+                                for (ItemOption bo : badgeTpl.options) {
+                                    if (bo != null && bo.optionTemplate != null) {
+                                        JsonObject oObj = new JsonObject();
+                                        oObj.addProperty("id", bo.optionTemplate.id);
+                                        oObj.addProperty("param", bo.param);
+                                        options.add(oObj);
+                                        if (bo.optionTemplate.id == 30) {
+                                            hasLock30 = true;
+                                        }
+                                    }
+                                }
+                                if (!hasLock30) {
+                                    JsonObject lockObj = new JsonObject();
+                                    lockObj.addProperty("id", 30);
+                                    lockObj.addProperty("param", 0);
+                                    options.add(lockObj);
+                                }
+                            }
+                        }
 
                         if (target.isEmpty() || itemId < 0 || itemId > Short.MAX_VALUE) return err(422, "Vui lòng chọn nhân vật và vật phẩm hợp lệ (0..32767).");
                         String itemName = queryScalarString(con, "SELECT NAME FROM item_template WHERE id = ? LIMIT 1", itemId);
@@ -2869,6 +2892,29 @@ public final class WebAdminApiHandler {
                         int iconSpec = WebAdminCodec.getInt(in, "icon_spec", 0);
                         JsonArray rawOptions = in.has("options") && in.get("options").isJsonArray() ? in.getAsJsonArray("options") : new JsonArray();
                         JsonArray options = sanitizeItemOptions(rawOptions);
+                        if (options.size() == 0) {
+                            player_badges.BagesTemplate badgeTpl = player_badges.BagesTemplate.fineBadgesbyIdItem(tempId);
+                            if (badgeTpl != null && badgeTpl.options != null && !badgeTpl.options.isEmpty()) {
+                                boolean hasLock30 = false;
+                                for (ItemOption bo : badgeTpl.options) {
+                                    if (bo != null && bo.optionTemplate != null) {
+                                        JsonObject oObj = new JsonObject();
+                                        oObj.addProperty("id", bo.optionTemplate.id);
+                                        oObj.addProperty("param", bo.param);
+                                        options.add(oObj);
+                                        if (bo.optionTemplate.id == 30) {
+                                            hasLock30 = true;
+                                        }
+                                    }
+                                }
+                                if (!hasLock30) {
+                                    JsonObject lockObj = new JsonObject();
+                                    lockObj.addProperty("id", 30);
+                                    lockObj.addProperty("param", 0);
+                                    options.add(lockObj);
+                                }
+                            }
+                        }
 
                         if (tabId <= 0 || tempId < 0) return err(422, "Vui lòng chọn Tab cửa hàng và Vật phẩm hợp lệ.");
 

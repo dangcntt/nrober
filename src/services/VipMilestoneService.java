@@ -359,6 +359,7 @@ public final class VipMilestoneService {
         player.session.vnd = (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, newVnd));
         if (activateMembership) {
             player.session.actived = true;
+            server.ServerManager.sendDynamicConfig(player.session);
         }
         return new ServiceResult(true, "Giao dịch thành công.");
     }
