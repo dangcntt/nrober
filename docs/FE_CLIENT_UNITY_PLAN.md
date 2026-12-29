@@ -498,3 +498,35 @@ Phòng TN & Bang Hội|Lab & Clan
 - **Kiểm thử local:** Đã pull BE `6182c34d9`, áp migration SQL (`add_10_custom_auras_285_294.sql`, `add_skh_full_star_c5_c12_boxes.sql`, `sprint_audit_db_hygiene_2026.sql`, và bật đủ 34 cờ `FEATURE_*` / `#1904` tương thích MariaDB 10.4), build JDK 17 (`641` file, `0` lỗi) + khởi chạy BE (`3306/14445/18080 LISTEN`), build Unity Win64 Dev `UNITY_EXIT=0` (`Build succeeded!`) và smoke test `10s` (`Player.log`: `34` dòng, `0` lỗi/exception).
 - **Trạng thái release:** Chưa cắt tag `v2.4.3-prod` (`Win64 / APK / IPA`) — sẵn sàng build khi có xác nhận.
 
+---
+
+## Phần H — Tối Ưu Tàn Sát (`48aeb3e9b`) & Kiểm Toán Trực Quan Map Mới Bàn Giao BE (29/12/2026)
+
+### H1. Tối ưu Tàn sát dịch thẳng tới quái (`origin/client-unity @ 48aeb3e9b`)
+- Thêm công tắc **`Dịch tới quái khi tàn sát`** (`Pk9rPickMob.IsTeleportToMob`, mặc định **`ON`**, lệnh chat **`dtts`**, lưu RMS `pickmob_teleport_to_mob`) ngay trong tab **`Tàn sát`** của `CyberModUI`.
+- **Tối ưu tốc độ & an toàn (`PickMobController.cs`):**
+  - Giảm nhịp chờ `TIME_DELAY_TANSAT`: `500 ms → 180 ms`, `TIME_REPICKITEM`: `500 ms → 220 ms`.
+  - Dịch thẳng tới cạnh quái mặt đất (`±20 px`, snap `GetYGround`, clamp `24..pxw-24 / pxh-24`), quái bay theo tọa độ hiện tại, **tấn công ngay cùng tick** (cả chế độ gửi lệnh `sendPlayerAttack` và đánh thường).
+  - Dịch thẳng tới vật phẩm rơi (`PickItemTanSat`) rồi gọi `pickItem` ngay; hết quái thì dịch thẳng sang vị trí `GetMobNext()` chuẩn bị đón respawn.
+  - Sửa lỗi tiềm ẩn `NullReferenceException` trong `IsSkillBetter` (`skill.template.id` khi `skill == null`) và null-guard `mob.getTemplate()` trong `IsMobNext` / `FilterMobTanSat`.
+- **Đã test live trên `TraThuTuoiTho.exe` + BE `6182c34d9` (map 1 Đồi hoa cúc):** dịch chuyển & đánh `Khủng long` mượt ở `60 FPS`, nhặt vàng `+651`, **0 kick/disconnect** phía BE và **0 exception C#** trong `Player.log`.
+
+### H2. Kiểm toán trực quan Map mới — Toàn bộ lỗi bố cục do **dữ liệu BE** (`data/map/*`, `map_template`)
+*(Client Unity tải động 100% map qua `DataGame.sendMapTemp`, không sửa `.java`/`.sql`/`data/map/*` phía FE.)*
+
+| Ưu tiên | Map ID & Tên | `tile_id / bg_id` | Dung lượng `item_bg` / `eff` | Lỗi trực quan ghi nhận trực tiếp trong game |
+|:---:|---|:---:|:---:|---|
+| **P0** | **`186, 187, 188`** (`[DRAFT] Lãnh địa TD/NM/Xayda`) | `42 / 1` | `146 B / thiếu` | Copy `tile_map_data` từ `185` (`83×32`) nhưng lệch `tile_id=42, bg_id=1` → nửa trên biến thành **mảng nước sọc caro xanh**, khối đất/cây góc phải cắt cụt lơ lửng; `waypoints=[]`, `mobs=[]`, `npcs=[]`. |
+| **P0** | **`167, 169–173`** (`Tháp Vô Tận`) | `23 / 8` | `68–290 B / thiếu` | Lệch bộ tile (dùng index `24–29` sai mặt cắt) + `bg_id=8` (tre/đồng cỏ) → cột đá cắt cụt lơ lửng giữa trời, sàn gạch & bàn xanh bay ngang không trung; `waypoints=[]`, `mobs=[]`, `npcs=[]`. |
+| **P1** | **`195`** (`Địa Ngục Dung Nham`) | `30 / 21` | `2 B / thiếu` | `bg_id=21` núi đỏ dung nham đẹp nhưng `tile_id=30` lại là **cỏ xanh lá + đất vàng sọc đứng** chỏi tông hoàn toàn; bục trên cắt vuông lơ lửng; thiếu tường rìa hàng `20–21`. |
+| **P1** | **`196`** (`Lâu Đài Ma Vương`) | `32 / 26` | `2 B / thiếu` | `bg_id=26` đêm Halloween hợp tông nhưng `tile_id=32` lặp sọc 3-tile cứng, bục tầng 2/3 cắt cụt không bo viền/trụ đỡ; thiếu tường rìa trái hàng `20–21`. |
+| **P1** | **`200`** (`Cung Điện Tối Thượng`) | `42 / 33` | `2 B / thiếu` | `tile_id=42` cỏ xanh + gạch vàng + `bg_id=33` trời vàng + quái `HELL` lệch tông với tên map; bục trên cắt vuông lơ lửng; thiếu tường rìa trái hàng `20–21`. |
+| **P1** | **`193`** (`Lõi Hủy Diệt U6`) | `29 / 22` | `2 B / thiếu` | `bg_id=22` đêm sao đẹp nhưng bục `tile_id=29` là khối chữ nhật lơ lửng cắt cụt không cột đỡ hay trang trí nền (`item_bg_map_data = 2 B`); thiếu tường rìa hàng `20–21`. |
+| **P2** | **`197`** (`Vực Băng & Biển Sâu Ma Giới`) | `25 / 25` | `2 B / thiếu` | Đồng tông đẹp nhất (băng tuyết + thanh Oxy chuẩn). Chỉ cần bo cạnh bục tầng trên, bịt tường rìa hàng `20–21` và bổ sung decor băng vào `item_bg_map_data`. |
+
+**Đề xuất hướng sửa nhanh cho BE:**
+1. Clone đúng **cặp tương thích `(tile_map_data, item_bg_map_data, tile_id, bg_id)`** từ các map gốc chuẩn (Hành tinh Bill/Kaio, Cold, Ngục Tù, Thần Điện, Đấu Trường) thay vì dựng lưới chữ nhật thủ công hay copy chéo `tile_id`.
+2. Bịt kín tường biên ở hàng `20–21` và bo cạnh/thêm trụ đỡ cho các bục trên ở `193/195/196/197/200`.
+3. Bổ sung `item_bg_map_data` (cây/đá/trụ/đuốc/băng) và `eff_map` phù hợp để map có chiều sâu.
+4. Gắn lại `waypoints`, `mobs`, `npcs` khớp đúng tọa độ mặt đất thật cho **`167, 169–173`** và **`186–188`**.
+
