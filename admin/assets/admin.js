@@ -190,6 +190,9 @@
       toast(nonJsonMsg, 'err');
       return { ok: false, status: res.status, message: nonJsonMsg };
     }
+    if (data && typeof data === 'object' && !('ok' in data) && typeof data.status === 'string') {
+      data.ok = data.status.toLowerCase() === 'success';
+    }
     return data;
   }
 
@@ -1819,7 +1822,10 @@
           });
           toast(res.message || (res.ok ? 'Đã xóa vật phẩm' : 'Không thể xóa vật phẩm'), res.ok ? 'ok' : 'err');
           if (res.ok) {
+            var modalEl = document.querySelector('#playerModal .modal');
+            var prevScroll = modalEl ? modalEl.scrollTop : 0;
             await openPlayerDetail(pid);
+            if (modalEl) modalEl.scrollTop = prevScroll;
             loadPlayers();
           } else {
             btn.disabled = false;

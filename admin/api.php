@@ -1577,7 +1577,7 @@ try {
             if (!empty($br['reachable'])) {
                 if (admin_bridge_is_ok($br) && is_array($br['data'] ?? null)) {
                     admin_audit_log($actor, 'players', "[LIVE] Xóa ô #{$slot} ({$label}) item #{$itemId} của player #{$pid}");
-                    admin_json_response($br['data'], $br['status']);
+                    admin_json_response(array_merge(['ok' => true], $br['data']), $br['status']);
                 }
                 $brStatus = (int)($br['status'] ?? 502);
                 if ($brStatus < 400 || $brStatus > 599) {
@@ -1872,7 +1872,7 @@ try {
             if (!empty($br['reachable'])) {
                 if (admin_bridge_is_ok($br) && is_array($br['data'] ?? null)) {
                     admin_audit_log($actor, 'scan', "[LIVE] Thu hồi item #{$itemId} của player #{$pid}");
-                    admin_json_response($br['data'], $br['status']);
+                    admin_json_response(array_merge(['ok' => true], $br['data']), $br['status']);
                 }
                 $brStatus = (int)($br['status'] ?? 502);
                 if ($brStatus < 400 || $brStatus > 599) {
