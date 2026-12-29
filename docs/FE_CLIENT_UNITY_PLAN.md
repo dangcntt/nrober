@@ -722,3 +722,19 @@ FE Unity đã cập nhật thêm thanh HUD tên map/khu/tọa độ/ngày giờ,
    msg.writer().writeBoolean(session.actived); // H7: đồng bộ cờ active = 1 cho FE
    ```
 2. **Khi tài khoản vừa kích hoạt thành công** (`OngGohan.java`, `VipMilestoneService.java`, `PlayerDAO.java` sau khi set `session.actived = true`): gọi lại `ServerManager.sendDynamicConfig(session);` để FE mở khóa Auto KS Boss ngay mà không cần relog.
+
+**BE xác nhận hoàn tất H7 (29/12/2026 — commit `45b2c596b`):**
+- Đã thêm `msg.writer().writeBoolean(session.actived);` vào cuối `ServerManager.sendDynamicConfig(MySession)` (`cmd 120 sub 1`).
+- Đã gọi lại `ServerManager.sendDynamicConfig(...)` ngay sau khi kích hoạt thành công tại cả 3 điểm: `PlayerDAO.java`, `OngGohan.java`, `VipMilestoneService.java`.
+- *(Thông tin thêm)* BE đã thêm 2 danh hiệu động 8 frame mới (`DataEffect_324/325` 175B, `ImgEffect_324/325.png` x1..x4, icon `31863/31864`, item `#1998/#1999`, `DataGame.vsItem = 25`), chạy động hoàn toàn qua `CMD 24` / `CMD -66` — không cần sửa code FE.
+
+---
+
+## H8. Báo lỗi UI cho FE (Win64 `v2.4.5`): Thanh HUD Map/Khu/Tọa độ/Ngày giờ đè lên icon buff `ItemTime`
+
+**Mô tả lỗi (ảnh chụp thực tế từ người dùng 29/12/2026):**
+- Thanh HUD đen mới (`Làng Aru · Khu 3 · X:885 Y:432 · 29/12/2026 17:32:19`) ở góc trên bên trái đang **đè thẳng lên nửa trên hàng icon buff `ItemTime`** (`Bổ huyết`, `Giáp xên`, `Cuồng nộ`,...) và nằm sát/đụng nút mũi tên cam thu gọn panel bên mép trái.
+
+**Đề xuất hướng sửa cho FE (chọn 1 trong 2):**
+1. **Cách A (Khuyến nghị):** Dời thanh HUD Map/Khu/Tọa độ/Ngày giờ ra vùng trống — đặt **ngay dưới thanh top-center `FPS · K3 · X bật · ADM · Menu [X]`** (hoặc góc dưới trái phía trên thanh skill) để hoàn toàn tách biệt với hàng icon buff `ItemTime` và mũi tên cam bên trái.
+2. **Cách B:** Nếu giữ thanh HUD ở góc trên trái dưới khung HP/KI, cần **dịch `x` sang phải tránh nút mũi tên cam** và **đẩy toàn bộ hàng icon buff `ItemTime` + dòng text đếm ngược (`Nhận ngẫu nhiên bùa...`) xuống thêm `+24..28px`** khi thanh HUD đang hiển thị.
