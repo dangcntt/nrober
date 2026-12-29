@@ -975,6 +975,8 @@ public class beardev {
                         case 2: // Uub
                         case 3: // kid beer
                         case 4: // kid jiren
+                            requiredSize = 10;
+                            break;
                         case 5: // De Black Goku
                             requiredSize = 9;
                             break;
@@ -1021,11 +1023,34 @@ public class beardev {
                     }
 
                     int maxSkillCount = 4;
-                    if (pet.typePet == 2 || pet.typePet == 3 || pet.typePet == 4 || pet.typePet == 5) {
+                    if (pet.typePet == 2 || pet.typePet == 3 || pet.typePet == 4) {
+                        maxSkillCount = 6;
+                    } else if (pet.typePet == 5) {
                         maxSkillCount = 5;
                     }
                     while (pet.playerSkill.skills.size() < maxSkillCount) {
                         pet.playerSkill.skills.add(SkillUtil.createSkillLevel0(-1));
+                    }
+
+                    // Auto-sync base stat floors for existing Đệ Black (type 5) & 3 Endgame Pets (type 2/3/4)
+                    if (pet.typePet == 5) {
+                        if (pet.nPoint.hpg < 700_000) pet.nPoint.hpg = 700_000;
+                        if (pet.nPoint.mpg < 700_000) pet.nPoint.mpg = 700_000;
+                        if (pet.nPoint.dameg < 28_000) pet.nPoint.dameg = 28_000;
+                        if (pet.nPoint.defg < 1_200) pet.nPoint.defg = 1_200;
+                        if (pet.nPoint.critg < 8) pet.nPoint.critg = 8;
+                    } else if (pet.typePet == 2 || pet.typePet == 3 || pet.typePet == 4) {
+                        if (pet.nPoint.hpg < 1_000_000) pet.nPoint.hpg = 1_000_000;
+                        if (pet.nPoint.mpg < 1_000_000) pet.nPoint.mpg = 1_000_000;
+                        if (pet.nPoint.dameg < 40_000) pet.nPoint.dameg = 40_000;
+                        if (pet.nPoint.defg < 2_200) pet.nPoint.defg = 2_200;
+                        if (pet.nPoint.critg < 15) pet.nPoint.critg = 15;
+                        if (pet.nPoint.power >= 80_000_000_000L
+                                && pet.playerSkill.skills.size() > 5
+                                && pet.playerSkill.skills.get(4).skillId != -1
+                                && pet.playerSkill.skills.get(5).skillId == -1) {
+                            pet.openSkill6();
+                        }
                     }
 
                     pet.nPoint.hp = hp;

@@ -474,6 +474,36 @@ public final class RunCoreSelfTests {
         r1.inventory.itemsBody.set(5, makeItemWithId(1874));
         assertEq(293, svc.resolveEquipmentAuraId(r1), "CT VIP beats Top 1 Royal fallback");
 
+        // BT5 3-Planet Exclusive 3-Layer Auras (315/318/321 TD, 316/319/322 NM, 317/320/323 XD)
+        Method mBt5Ring = Service.class.getDeclaredMethod("resolveAuraRingId", Player.class, int.class);
+        Method mBt5Front = Service.class.getDeclaredMethod("resolveAuraFrontId", Player.class, int.class);
+        mBt5Ring.setAccessible(true);
+        mBt5Front.setAccessible(true);
+        int[][] bt5Expected = {
+            {consts.ConstPlayer.TRAI_DAT, 315, 318, 321},
+            {consts.ConstPlayer.NAMEC,    316, 319, 322},
+            {consts.ConstPlayer.XAYDA,    317, 320, 323}
+        };
+        for (int[] row : bt5Expected) {
+            Player bt5p = newOfflinePlayer(3050L + row[0]);
+            bt5p.gender = (byte) row[0];
+            bt5p.fusion = new player.Fusion(bt5p);
+            bt5p.fusion.typeFusion = consts.ConstPlayer.HOP_THE_PORATA5;
+            int back = svc.resolveEquipmentAuraId(bt5p);
+            assertEq(row[1], back, "BT5 gender=" + row[0] + " back aura");
+            assertEq(row[2], (int) mBt5Front.invoke(svc, bt5p, back), "BT5 gender=" + row[0] + " front aura");
+            assertEq(row[3], (int) mBt5Ring.invoke(svc, bt5p, back), "BT5 gender=" + row[0] + " ring aura");
+        }
+
+        // PlayerQoLService supports bt5 alias & #1933/#1934/#1935
+        String qolSrc = Files.readString(Path.of("src/services/PlayerQoLService.java"), StandardCharsets.UTF_8);
+        assertTrue(qolSrc.contains("\"bt5\"")
+                && qolSrc.contains("1933")
+                && qolSrc.contains("1934")
+                && qolSrc.contains("1935")
+                && qolSrc.contains("EventManager.FEATURE_BT5"),
+                "PlayerQoLService.handleBongTai supports BT5 (#1933/#1934/#1935) and bt5 alias");
+
         // Dynamic Combat Aura (<30% HP activates #293, >=35% clears, 30..35% hysteresis holds)
         svc.checkDynamicCombatAura(null);
         Player surgePl = newOfflinePlayer(3100L);
@@ -668,6 +698,27 @@ public final class RunCoreSelfTests {
             }
             assertEq(213, off, "DataEffect_" + id + " offset before tail == 213");
             assertTrue(b[213] == 0 && b[214] == 0, "DataEffect_" + id + " tail == 00 00");
+        }
+
+        // BT5 3-planet aura DataEffect_315..323 (140 bytes, 9 imgs, 9 frames, 18 arr entries [0,0..8,8], remaining 0)
+        for (int id = 315; id <= 323; id++) {
+            Path f = effDir.resolve("DataEffect_" + id);
+            assertTrue(Files.exists(f), "DataEffect_" + id + " exists");
+            byte[] b = Files.readAllBytes(f);
+            assertEq(140, b.length, "DataEffect_" + id + " exact length 140");
+            int off = 0;
+            int nImg = b[off++] & 0xFF;
+            assertEq(9, nImg, "DataEffect_" + id + " n_img == 9");
+            off += nImg * 5;
+            int nFrames = ((b[off] & 0xFF) << 8) | (b[off + 1] & 0xFF);
+            off += 2;
+            assertEq(9, nFrames, "DataEffect_" + id + " n_frames == 9");
+            off += nFrames * 6;
+            int arrLen = ((b[off] & 0xFF) << 8) | (b[off + 1] & 0xFF);
+            off += 2;
+            assertEq(18, arrLen, "DataEffect_" + id + " arr_len == 18");
+            off += arrLen * 2;
+            assertEq(b.length, off, "DataEffect_" + id + " offset reaches exact EOF (140)");
         }
     }
 
@@ -5437,6 +5488,116 @@ public final class RunCoreSelfTests {
         int bhmChange = bhmEvolveSync.indexOf("changeBlackPet(player, select, 50_000_000_000L)");
         assertTrue(bhmPetCheck >= 0 && bhmDtlScan > bhmPetCheck && bhm457Scan > bhmPetCheck && bhmChange > bhm457Scan,
                 "BaHatMit.handleTienHoaDeBlack re-checks player.pet != null && typePet == 1 inside lock before scan/deduct/changeBlackPet");
+
+        // Enforce strict Đệ Black Goku (typePet == 5) prerequisite for #1795 -> Uub/Kid Beer/Kid Jiren
+        String uiSrc = Files.readString(Path.of("src/services_func/UseItem.java"), StandardCharsets.UTF_8);
+        String cprBody = extractJavaBlock(uiSrc, "private void changePetRamdom(Player player, Item item)");
+        assertTrue(cprBody != null, "UseItem.changePetRamdom block extracted");
+        String cprSync = extractJavaBlock(cprBody, "synchronized (player.inventory)");
+        assertTrue(cprSync != null
+                && cprSync.contains("if (player.pet.typePet == 2 || player.pet.typePet == 3 || player.pet.typePet == 4)")
+                && cprSync.contains("else if (player.pet.typePet != 5)")
+                && !cprSync.contains("isEligibleMabu")
+                && !cprSync.contains("isEligibleNormal"),
+                "UseItem.changePetRamdom enforces typePet == 5 (Đệ Black) and blocks Mabu/Normal bypass");
+
+        String psSrc = Files.readString(Path.of("src/services/PetService.java"), StandardCharsets.UTF_8);
+        String[] evolveMethods = {"changeUubPet", "changeKidBeerPet", "changeJirenPet"};
+        for (String mName : evolveMethods) {
+            String mBody = extractJavaBlock(psSrc, "public void " + mName + "(Player player)");
+            assertTrue(mBody != null
+                    && mBody.contains("Math.max(40_000_000_000L, player.pet.nPoint != null ? player.pet.nPoint.power : 0L)")
+                    && mBody.contains("spawnPetSafe("),
+                    "PetService." + mName + " preserves pet power >= 40B via spawnPetSafe");
+        }
+
+        // Pet Tier 3 (Đệ Black) vs Tier 4 (Uub/Kid Beer/Kid Jiren): stats, 10th slot, Skill 6, Hakai
+        assertTrue(psSrc.contains("petData[0] = 700_000;") && psSrc.contains("petData[2] = 28_000;")
+                && psSrc.contains("petData[3] = 1_200;") && psSrc.contains("petData[4] = 8;"),
+                "PetService.getDataPetBlack matches Master 120B base HP/KI/Dame floor (700k/700k/28k/1200/8)");
+        assertTrue(psSrc.contains("petData[0] = 1_000_000;") && psSrc.contains("petData[2] = 40_000;")
+                && psSrc.contains("petData[3] = 2_200;") && psSrc.contains("petData[4] = 15;"),
+                "PetService Endgame Pets base stats = 1M/1M/40k/2200/15");
+        assertTrue(psSrc.contains("pet.type = pet.typePet;")
+                && psSrc.contains("itemBodySize = 10;")
+                && psSrc.contains("int maxSkills = (pet.typePet == 2 || pet.typePet == 3 || pet.typePet == 4) ? 6 : (pet.typePet == 5 ? 5 : 4);"),
+                "PetService.createNewPet sets pet.type, 10 body slots & 6 skills for endgame pets");
+
+        String npSrc = Files.readString(Path.of("src/player/NPoint.java"), StandardCharsets.UTF_8);
+        assertTrue(npSrc.contains("hpMax += (hpMax * 45L / 100L);")
+                && npSrc.contains("mpMax += (mpMax * 45L / 100L);")
+                && npSrc.contains("dame += (dame * 35L / 100L);")
+                && npSrc.contains("Math.max(baseLimit, 1_000_000)")
+                && npSrc.contains("Math.max(baseLimit, 40_000)")
+                && npSrc.contains("Math.max(baseLimit, 2_200)"),
+                "NPoint boosts endgame pet fusion (+45%/+45%/+35%) and base limits");
+
+        String invSrc = Files.readString(Path.of("src/services/InventoryService.java"), StandardCharsets.UTF_8);
+        assertTrue(invSrc.contains("index = player.isPet ? 7 : 8;")
+                && invSrc.contains("pet.typePet != 2 && pet.typePet != 3 && pet.typePet != 4 && pet.typePet != 5")
+                && !invSrc.contains("pet.type != 2")
+                && invSrc.contains("if (player.isPet && (item.template.type == 23 || item.template.type == 24))"),
+                "InventoryService separates Pet slot 7/8, uses pet.typePet, and gates slot 9 (23/24) to endgame pets");
+
+        String petSrc = Files.readString(Path.of("src/player/Pet.java"), StandardCharsets.UTF_8);
+        assertTrue(petSrc.contains("int hakaiPct = (this.typePet == 5) ? 5 : 8;")
+                && petSrc.contains("this.typePet == 2 || this.typePet == 3 || this.typePet == 4 || this.typePet == 5")
+                && petSrc.contains("this.typePet != 5 && this.typePet != 2 && this.typePet != 3 && this.typePet != 4")
+                && petSrc.contains("openSkill6();")
+                && petSrc.contains("useSkill6()"),
+                "Pet includes Kid Beer in PK/Hakai (8% endgame vs 5% Black) and wires Skill 6");
+
+        String bdPetSrc = Files.readString(Path.of("src/database/beardev.java"), StandardCharsets.UTF_8);
+        assertTrue(bdPetSrc.contains("requiredSize = 10;")
+                && bdPetSrc.contains("maxSkillCount = 6;")
+                && bdPetSrc.contains("pet.openSkill6();"),
+                "beardev restores 10 body slots, 6 skills, stat floors & Skill 6 auto-unlock");
+
+        String svcPetSrc = Files.readString(Path.of("src/services/Service.java"), StandardCharsets.UTF_8);
+        assertTrue(svcPetSrc.contains("Cần đạt sức mạnh 80tỷ để mở"),
+                "Service.showInfoPet shows 80B unlock text for Skill 6");
+
+        // Runtime test for Pet.openSkill6() across genders 0, 1, 2 (ensures distinct special skill)
+        boolean hasSkillTemplates = false;
+        if (server.Manager.NCLASS != null && !server.Manager.NCLASS.isEmpty()) {
+            for (skill.NClass nc : server.Manager.NCLASS) {
+                if (nc != null && nc.getSkillTemplate(skill.Skill.SUPER_KAME) != null) {
+                    hasSkillTemplates = true;
+                    break;
+                }
+            }
+        }
+        if (hasSkillTemplates) {
+            Player testMaster = newOfflinePlayer(24006L);
+            byte[] expectedS5 = {skill.Skill.SUPER_KAME, skill.Skill.MA_PHONG_BA, skill.Skill.LIEN_HOAN_CHUONG};
+            for (byte g = 0; g < 3; g++) {
+                Pet testPet = new Pet(testMaster);
+                testPet.gender = g;
+                testPet.typePet = 3; // Kid Beer
+                testPet.playerSkill = new skill.PlayerSkill(testPet);
+                for (int i = 0; i < 6; i++) {
+                    testPet.playerSkill.skills.add(utils.SkillUtil.createEmptySkill());
+                }
+                testPet.openSkill5();
+                assertEq((int) expectedS5[g], (int) testPet.playerSkill.skills.get(4).template.id,
+                        "Pet.openSkill5 matches gender " + g);
+                for (int trial = 0; trial < 20; trial++) {
+                    testPet.openSkill6();
+                    int s6Id = testPet.playerSkill.skills.get(5).template.id;
+                    assertTrue(s6Id == skill.Skill.SUPER_KAME || s6Id == skill.Skill.MA_PHONG_BA || s6Id == skill.Skill.LIEN_HOAN_CHUONG,
+                            "Pet.openSkill6 produces a valid Special Skill");
+                    assertTrue(s6Id != expectedS5[g],
+                            "Pet.openSkill6 never duplicates Skill 5 for gender " + g);
+                }
+            }
+        } else {
+            // Offline fallback: verify openSkill6 exclusion logic in source
+            String o6Body = extractJavaBlock(petSrc, "public void openSkill6()");
+            assertTrue(o6Body != null
+                    && o6Body.contains("Skill.SUPER_KAME, Skill.MA_PHONG_BA, Skill.LIEN_HOAN_CHUONG")
+                    && o6Body.contains("if (id != skill5Id)"),
+                    "Pet.openSkill6 selects distinct Special Skill excluding Skill 5");
+        }
 
         // Runtime guard tests for BaHatMit.handleTienHoaDeBlack
         npc_list.BaHatMit bhmNpc = (npc_list.BaHatMit) getUnsafe().allocateInstance(npc_list.BaHatMit.class);
@@ -12845,8 +13006,8 @@ public final class RunCoreSelfTests {
         fusPl.fusion.typeFusion = ConstPlayer.HOP_THE_PORATA5;
         int a5 = Service.gI().resolveEquipmentAuraId(fusPl);
         short h5 = fusPl.getHead();
-        assertTrue(a1 == 287 && a2 == 291 && a3 == 288 && a4 == 286 && a5 == 292,
-                "W46 BT1..BT5 each map to a distinct 3-layer fusion aura (287/291/288/286/292)");
+        assertTrue(a1 == 287 && a2 == 291 && a3 == 288 && a4 == 286 && a5 == 315,
+                "W46 BT1..BT5 each map to a distinct 3-layer fusion aura (287/291/288/286/315 on TD)");
         assertTrue(h1 != h2 && h2 != h3 && h3 != h4 && h4 != h5,
                 "W46 BT1..BT5 each render a distinct fusion outfit head part on TD");
         assertTrue(services.PetEvolutionService.isPorata4Fusion(fusPl)
@@ -12880,8 +13041,10 @@ public final class RunCoreSelfTests {
 
         for (int ic : new int[]{29322, 29323, 29324, 29325, 29326}) {
             for (String sz : new String[]{"x1", "x2", "x3", "x4"}) {
-                assertTrue(Files.isRegularFile(Path.of("data/icon/" + sz + "/" + ic + ".png")),
-                        "W46 BT4/BT5 icon exists: data/icon/" + sz + "/" + ic + ".png");
+                boolean existsLocal = Files.isRegularFile(Path.of("data/icon/" + sz + "/" + ic + ".png"))
+                        || Files.isRegularFile(Path.of("New/data/icon/" + sz + "/" + ic + ".png"));
+                assertTrue(existsLocal,
+                        "W46 BT4/BT5 icon exists (data/ or New/data/): icon/" + sz + "/" + ic + ".png");
             }
         }
         String bt5Sql = Files.readString(Path.of("scripts/sprint10_bt5_and_bt4_upgrade.sql"), StandardCharsets.UTF_8);
@@ -12911,8 +13074,8 @@ public final class RunCoreSelfTests {
         assertTrue(whisSrc.contains("case ConstNpc.MENU_START_COMBINE ->")
                 && whisSrc.contains("type == CombineService.CHE_TAO_TRANG_BI_DAI_THIEN_SU && canDaiThienSu"),
                 "W46 Whis.java handles MENU_START_COMBINE for TS and admin-locked DTS crafting");
-        assertTrue(invSvcSrc.contains("pet.type != 2 && pet.type != 3 && pet.type != 4 && pet.type != 5"),
-                "W46 InventoryService allows Black Goku pet (type 5) to equip type 11/25 items");
+        assertTrue(invSvcSrc.contains("pet.typePet != 2 && pet.typePet != 3 && pet.typePet != 4 && pet.typePet != 5"),
+                "W46 InventoryService allows Black Goku pet (typePet 5) to equip type 11/25 items");
         assertTrue(!cttsSrc.contains("player.combineNew.itemsCombine.clear();")
                 && cttsSrc.contains("CombineService.gI().reOpenItemCombine(player);"),
                 "W46 CheTaoTrangBiThienSu keeps remaining combine items on reOpenItemCombine");

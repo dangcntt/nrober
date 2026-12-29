@@ -500,21 +500,22 @@ public class Pet extends Player {
                         break;
 
                     case PROTECT:
-                        if (useSkill3() || useSkill4() || useSkill5()) {
+                        if (useSkill3() || useSkill4() || useSkill5() || useSkill6()) {
                             break;
                         }
 
                         playerAttack = findPlayerAttack();
                         if (playerAttack != null) {
                             int disToPlayer = Util.getDistance(this, playerAttack);
-                            if ((this.typePet == 2 || this.typePet == 4 || this.typePet == 5)
+                            int hakaiPct = (this.typePet == 5) ? 5 : 8;
+                            if ((this.typePet == 2 || this.typePet == 3 || this.typePet == 4 || this.typePet == 5)
                                     && disToPlayer <= ARANGE_ATT_SKILL1
                                     && playerAttack.zone == this.zone
                                     && !playerAttack.isDie()
                                     && canAttack()
                                     && SkillService.gI().canUseSkillWithCooldown(this)
                                     && SkillService.gI().canUseSkillWithMana(this)
-                                    && Util.isTrue(1, 20)
+                                    && Util.isTrue(hakaiPct, 100)
                                     && playerAttack.nPoint.hp < playerAttack.nPoint.hpMax / 5
                                     && !playerAttack.nPoint.islinhthuydanhbac
                                     && !playerAttack.isBoss) {
@@ -602,7 +603,7 @@ public class Pet extends Player {
                         break;
 
                     case ATTACK:
-                        if (useSkill3() || useSkill4() || useSkill5()) {
+                        if (useSkill3() || useSkill4() || useSkill5() || useSkill6()) {
                             break;
                         }
 
@@ -615,8 +616,8 @@ public class Pet extends Player {
                                     if (SkillService.gI().canUseSkillWithMana(this)) {
                                         PlayerService.gI().playerMove(this, playerAttack.location.x + Util.nextInt(-60, 60), playerAttack.location.y);
                                         SkillService.gI().useSkill(this, playerAttack, null, -1, null);
-                                        if (this.playerSkill.skills.size() >= 5 && getSkill(5) != null) {
-                                            useSkill5();
+                                        if (!useSkill5()) {
+                                            useSkill6();
                                         }
                                     } else {
                                         askPea();
@@ -876,9 +877,21 @@ public class Pet extends Player {
     }
 
     private boolean useSkill5() {
+        return useSpecialSkill(5);
+    }
+
+    private boolean useSkill6() {
+        return useSpecialSkill(6);
+    }
+
+    private boolean useSpecialSkill(int oneBasedSkillIndex) {
         try {
-            Skill skill = this.playerSkill.skillSelect = getSkill(5);
-            if (skill == null || skill.skillId == -1) {
+            if (this.playerSkill == null || this.playerSkill.skills == null
+                    || this.playerSkill.skills.size() < oneBasedSkillIndex) {
+                return false;
+            }
+            Skill skill = getSkill(oneBasedSkillIndex);
+            if (skill == null || skill.skillId == -1 || skill.template == null) {
                 return false;
             }
 
@@ -887,7 +900,7 @@ public class Pet extends Player {
             boolean canUse = SkillService.gI().canUseSkillWithCooldown(this)
                     && SkillService.gI().canUseSkillWithMana(this);
 
-            if (!canUse || this.newSkill == null) {
+            if (!canUse || this.newSkill == null || this.newSkill.isStartSkillSpecial) {
                 return false;
             }
 
@@ -1164,7 +1177,7 @@ public class Pet extends Player {
 
     private boolean cantAttack(Player player) {
         return player == null || player.location == null || player.isDie() || Util.getDistance(this, player) > 500
-                || this.equals(player) || (player.equals(master) || this.typePet != 5 && this.typePet != 2 && this.typePet != 4)
+                || this.equals(player) || (player.equals(master) || this.typePet != 5 && this.typePet != 2 && this.typePet != 3 && this.typePet != 4)
                 || (!temporaryEnemies.contains(player) && (master == null || !master.temporaryEnemies.contains(player)))
                 || (!SkillService.gI().canAttackPlayer(this, player));
     }
@@ -1209,6 +1222,11 @@ public class Pet extends Player {
                 case 4:
                     if ((this.typePet == 2 || this.typePet == 3 || this.typePet == 4 || this.typePet == 5) && this.nPoint.power >= 40000000000L) {
                         openSkill5();
+                    }
+                    break;
+                case 5:
+                    if ((this.typePet == 2 || this.typePet == 3 || this.typePet == 4) && this.nPoint.power >= 80_000_000_000L) {
+                        openSkill6();
                     }
                     break;
             }
@@ -1327,6 +1345,30 @@ public class Pet extends Player {
 
         if (skill != null) {
             this.playerSkill.skills.set(4, skill);
+        }
+    }
+
+    public void openSkill6() {
+        if (this.playerSkill == null || this.playerSkill.skills == null || this.playerSkill.skills.size() <= 5) {
+            return;
+        }
+        Skill s5 = this.playerSkill.skills.get(4);
+        int skill5Id = (s5 != null && s5.template != null) ? s5.template.id : -1;
+        byte[] pool = {Skill.SUPER_KAME, Skill.MA_PHONG_BA, Skill.LIEN_HOAN_CHUONG};
+        byte[] candidates = new byte[pool.length];
+        int count = 0;
+        for (byte id : pool) {
+            if (id != skill5Id) {
+                candidates[count++] = id;
+            }
+        }
+        if (count == 0) {
+            return;
+        }
+        byte chosenId = candidates[Util.nextInt(0, count - 1)];
+        Skill skill = SkillUtil.createSkill(chosenId, 1);
+        if (skill != null) {
+            this.playerSkill.skills.set(5, skill);
         }
     }
 

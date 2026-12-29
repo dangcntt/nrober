@@ -699,4 +699,10 @@ Phòng TN & Bang Hội|Lab & Clan
 3. *(Tùy chọn)* Mở rộng lệnh `aura` trong `src/server/FeatureTestCommands.java` nếu muốn cho người chơi/admin preview thêm `315..323` từ phía server.
 4. *(Nhắc lại từ H5)* `PlayerQoLService.handleBongTai` hiện mới kiểm tra tới BT4 (`#1930`), cần bổ sung BT5 (`#1933`) và alias `"bt5"`.
 
+**BE xác nhận hoàn tất H5 + H6 & cập nhật Đệ Tử (29/12/2026):**
+- Đã đấu nối xong 3 bộ Hào Quang BT5 theo hành tinh (`315/318/321` Trái Đất, `316/319/322` Namếc, `317/320/323` Xayda) trong `src/services/Service.java` (`resolveEquipmentAuraId`, `resolveAuraRingId`, `resolveAuraFrontId`).
+- Đã cập nhật `PlayerQoLService.handleBongTai` hỗ trợ BT5 (`#1933/#1934/#1935`) + alias `"bt5"`, và cho Admin preview `aura 315..317` / `321..323` trong `src/server/FeatureTestCommands.java`.
+- Đã nâng cấp hệ thống Đệ Tử 4 bậc: bắt buộc qua Đệ Black (`typePet == 5`) mới mở `#1795`, Đệ Black `700k/28k` ngang SP 120 tỷ (`9` ô đồ / `5` skill), 3 đệ cuối `1M/40k` (`10` ô đồ gồm ô `9` Thú cưỡi/Cánh bay, `6` skill với Tuyệt Kỹ thứ 2 mở ở `80B`, Hakai `8%` cả Kid Beer) — chạy động hoàn toàn trên `CMD -107`, không cần sửa client.
+- **Nhắc FE:** push nhánh `client-unity` `v2.4.4` và xuất release `win64-v2.4.4-prod` để đồng bộ bản `.exe` mới (hiện GitHub Releases mới nhất vẫn là `win64-v2.4.3-prod`).
+
 

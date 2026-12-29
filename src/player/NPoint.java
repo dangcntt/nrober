@@ -943,7 +943,7 @@ public class NPoint {
         // Xử lý pet Uub, Kid Beer, Kid Jiren
         if (this.player.isPet && (((Pet) this.player).typePet == 2 || ((Pet) this.player).typePet == 3 || ((Pet) this.player).typePet == 4)
                 && ConstPlayer.isPorataFusion(((Pet) this.player).master.fusion.typeFusion)) {
-            hpMax += (hpMax * 35L / 100L);
+            hpMax += (hpMax * 45L / 100L);
         }
         // Xử lý pet Đệ Black
         if (this.player.isPet && ((Pet) this.player).typePet == 5
@@ -1097,7 +1097,7 @@ public class NPoint {
         // Xử lý pet Uub, Kid Beer, Kid Jiren
         if (this.player.isPet && (((Pet) this.player).typePet == 2 || ((Pet) this.player).typePet == 3 || ((Pet) this.player).typePet == 4)
                 && ConstPlayer.isPorataFusion(((Pet) this.player).master.fusion.typeFusion)) {
-            mpMax += (mpMax * 35L / 100L);
+            mpMax += (mpMax * 45L / 100L);
         }
         // Xử lý pet Đệ Black
         if (this.player.isPet && ((Pet) this.player).typePet == 5
@@ -1232,7 +1232,7 @@ public class NPoint {
         // Xử lý pet Uub, Kid Beer, Kid Jiren
         if (this.player.isPet && (((Pet) this.player).typePet == 2 || ((Pet) this.player).typePet == 3 || ((Pet) this.player).typePet == 4)
                 && ConstPlayer.isPorataFusion(((Pet) this.player).master.fusion.typeFusion)) {
-            dame += (dame * 25L / 100L);
+            dame += (dame * 35L / 100L);
         }
         // Xử lý pet Đệ Black
         if (this.player.isPet && ((Pet) this.player).typePet == 5
@@ -2000,102 +2000,90 @@ public class NPoint {
     }
 
     public int getHpMpLimit() {
-        switch (limitPower) {
-            case 0:
-                return 220000;
-            case 1:
-                return 240000;
-            case 2:
-                return 300000;
-            case 3:
-                return 350000;
-            case 4:
-                return 400000;
-            case 5:
-                return 450000;
-            case 6:
-                return 500000;
-            case 7:
-                return 525000;
-            case 8:
-                return 550000;
-            case 9:
-                return 575000;
-            case 10:
-                return 600_000;
-            case 11:
-                return 650_000;
-            case 12:
-                return 700_000;
-            default:
-                return 0;
+        int baseLimit = switch (limitPower) {
+            case 0 -> 220000;
+            case 1 -> 240000;
+            case 2 -> 300000;
+            case 3 -> 350000;
+            case 4 -> 400000;
+            case 5 -> 450000;
+            case 6 -> 500000;
+            case 7 -> 525000;
+            case 8 -> 550000;
+            case 9 -> 575000;
+            case 10 -> 600_000;
+            case 11 -> 650_000;
+            case 12 -> 700_000;
+            default -> 0;
+        };
+        if (this.player != null && this.player.isPet) {
+            byte tp = ((Pet) this.player).typePet;
+            if (tp == 2 || tp == 3 || tp == 4) {
+                return Math.max(baseLimit, 1_000_000);
+            }
+            if (tp == 5) {
+                return Math.max(baseLimit, 700_000);
+            }
         }
+        return baseLimit;
     }
 
     public int getDameLimit() {
-        switch (limitPower) {
-            case 0:
-                return 11000;
-            case 1:
-                return 12000;
-            case 2:
-                return 15000;
-            case 3:
-                return 18000;
-            case 4:
-                return 20000;
-            case 5:
-                return 22000;
-            case 6:
-                return 24000;
-            case 7:
-                return 24500;
-            case 8:
-                return 25000;
-            case 9:
-                return 26000;
-            case 10:
-                return 26_500;
-            case 11:
-                return 27_000;
-            case 12:
-                return 28_000;
-            default:
-                return 0;
+        int baseLimit = switch (limitPower) {
+            case 0 -> 11000;
+            case 1 -> 12000;
+            case 2 -> 15000;
+            case 3 -> 18000;
+            case 4 -> 20000;
+            case 5 -> 22000;
+            case 6 -> 24000;
+            case 7 -> 24500;
+            case 8 -> 25000;
+            case 9 -> 26000;
+            case 10 -> 26_500;
+            case 11 -> 27_000;
+            case 12 -> 28_000;
+            default -> 0;
+        };
+        if (this.player != null && this.player.isPet) {
+            byte tp = ((Pet) this.player).typePet;
+            if (tp == 2 || tp == 3 || tp == 4) {
+                return Math.max(baseLimit, 40_000);
+            }
+            if (tp == 5) {
+                return Math.max(baseLimit, 28_000);
+            }
         }
+        return baseLimit;
     }
 
     public short getDefLimit() {
-        switch (limitPower) {
-            case 0:
-                return 550;
-            case 1:
-                return 600;
-            case 2:
-                return 700;
-            case 3:
-                return 800;
-            case 4:
-                return 1000;
-            case 5:
-                return 1200;
-            case 6:
-                return 1400;
-            case 7:
-                return 1500;
-            case 8:
-                return 1600;
-            case 9:
-                return 1800;
-            case 10:
-                return 1800;
-            case 11:
-                return 1850;
-            case 12:
-                return 1900;
-            default:
-                return 0;
+        short baseLimit = switch (limitPower) {
+            case 0 -> 550;
+            case 1 -> 600;
+            case 2 -> 700;
+            case 3 -> 800;
+            case 4 -> 1000;
+            case 5 -> 1200;
+            case 6 -> 1400;
+            case 7 -> 1500;
+            case 8 -> 1600;
+            case 9 -> 1800;
+            case 10 -> 1800;
+            case 11 -> 1850;
+            case 12 -> 1900;
+            default -> 0;
+        };
+        if (this.player != null && this.player.isPet) {
+            byte tp = ((Pet) this.player).typePet;
+            if (tp == 2 || tp == 3 || tp == 4) {
+                return (short) Math.max(baseLimit, 2_200);
+            }
+            if (tp == 5) {
+                return (short) Math.max(baseLimit, 1_200);
+            }
         }
+        return baseLimit;
     }
 
     public byte getCritLimit() {

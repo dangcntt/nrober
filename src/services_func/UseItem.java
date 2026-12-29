@@ -1627,13 +1627,10 @@ public class UseItem {
             } else if (!isPetBodyEmpty(player)) {
                 error = "Vui lòng tháo hết trang bị của đệ tử trước!";
             } else {
-                long petPower = player.pet.nPoint != null ? player.pet.nPoint.power : 0L;
-                boolean isEligibleMabu = player.pet.typePet == 1 && petPower >= 40_000_000_000L;
-                boolean isEligibleBlack = player.pet.typePet == 5;
-                boolean hasHatchedMabuEgg = player.mabuEgg != null && player.mabuEgg.getSecondDone() == 0;
-                boolean isEligibleNormal = player.pet.typePet == 0 && petPower >= 40_000_000_000L && hasHatchedMabuEgg;
-                if (!isEligibleMabu && !isEligibleBlack && !isEligibleNormal) {
-                    error = "Cần đệ Mabư 40 tỷ, đệ Black, hoặc đệ thường 40 tỷ kèm trứng Mabư đã nở để thực hiện!";
+                if (player.pet.typePet == 2 || player.pet.typePet == 3 || player.pet.typePet == 4) {
+                    error = "Đệ tử của bạn đã là đệ tử cao cấp (Uub / Kid Beer / Kid Jiren)!";
+                } else if (player.pet.typePet != 5) {
+                    error = "Bạn phải tiến hóa lên Đệ Black Goku trước (tại Bà Hạt Mít từ Đệ Mabư >= 70 tỷ SM) rồi mới có thể lên Uub / Kid Beer / Kid Jiren!";
                 } else {
                     int[] petTypes = {2, 3, 4};
                     int randomType = petTypes[rand.nextInt(petTypes.length)];

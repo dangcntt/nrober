@@ -498,7 +498,9 @@ public final class FeatureTestCommands {
 
         boolean isNewAura = effId >= 285 && effId <= 294;
         boolean isRingAura = effId >= 305 && effId <= 314;
-        if (!isNewAura && !isRingAura && !player.isAdmin()) {
+        boolean isBt5Aura = player.isAdmin() && effId >= 315 && effId <= 317;
+        boolean isBt5Ring = player.isAdmin() && effId >= 321 && effId <= 323;
+        if (!isNewAura && !isRingAura && !isBt5Aura && !isBt5Ring && !player.isAdmin()) {
             Service.gI().sendThongBao(player, "Người chơi chỉ thử được ID hào quang 285–294 hoặc vòng 305–314.");
             return;
         }
@@ -507,7 +509,7 @@ public final class FeatureTestCommands {
             return;
         }
 
-        if (isRingAura && parts.length < 3) {
+        if ((isRingAura || isBt5Ring) && parts.length < 3) {
             player.customAuraOverrideId = -1;
             player.customRingOverrideId = -1;
             player.customFrontOverrideId = -1;
@@ -517,6 +519,22 @@ public final class FeatureTestCommands {
             player.activeRingEffId = effId;
             Service.gI().sendEffAllPlayer(player, effId, 0, -1, 1);
             Service.gI().sendThongBao(player, "Đã bật vòng trận pháp #" + effId + " (layer 0). Gõ 'aura off' để tắt.");
+            return;
+        }
+
+        if (isBt5Aura && parts.length < 3) {
+            player.customAuraOverrideId = -1;
+            player.customRingOverrideId = -1;
+            player.customFrontOverrideId = -1;
+            player.hideEquipAura = false;
+            player.combatSurgeActive = false;
+            Service.gI().removeActiveCustomAura(player);
+            Service.gI().removeEffAllPlayer(player);
+            Service.gI().sendCustomAuraToAll(player, effId);
+            Service.gI().sendThongBao(player,
+                    "Đã preview hào quang BT5 3 lớp #" + effId
+                    + " (vòng #" + (effId + 6) + " + sau #" + effId + " + trước #" + (effId + 3)
+                    + "). Gõ 'aura auto' hoặc 'aura off' để tắt.");
             return;
         }
 

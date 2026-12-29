@@ -413,7 +413,7 @@ public class InventoryService {
                 index = 9;
                 break;
             case 11:
-                index = 8;
+                index = player.isPet ? 7 : 8;
                 break;
             case 27:
                 index = 7;
@@ -424,14 +424,22 @@ public class InventoryService {
         }
         if (player.isPet && (item.template.type == 11 || item.template.type == 25)) {
             Pet pet = (Pet) player;
-            if (pet.type != 2 && pet.type != 3 && pet.type != 4 && pet.type != 5) {
+            if (pet.typePet != 2 && pet.typePet != 3 && pet.typePet != 4 && pet.typePet != 5) {
                 Player recipient = pet.master != null ? pet.master : player;
                 Service.gI().sendThongBaoOK(recipient, "Chỉ đệ tử vip mới sử dụng được vật phẩm này!");
                 return sItem;
             }
         }
 
-        if (player.isPet && (item.template.type == 23 || item.template.type == 24 || item.template.type == 27)) {
+        if (player.isPet && (item.template.type == 23 || item.template.type == 24)) {
+            Pet pet = (Pet) player;
+            if (pet.typePet != 2 && pet.typePet != 3 && pet.typePet != 4) {
+                Player recipient = pet.master != null ? pet.master : player;
+                Service.gI().sendThongBaoOK(recipient, "Chỉ 3 đệ tử cao cấp (Uub / Kid Beer / Kid Jiren) mới mặc được ô 10 (Thú cưỡi / Cánh bay)!");
+                return sItem;
+            }
+        }
+        if (player.isPet && item.template.type == 27) {
             Player recipient = ((Pet) player).master;
             if (recipient == null) {
                 recipient = player;

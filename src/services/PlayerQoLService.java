@@ -82,7 +82,7 @@ public class PlayerQoLService {
                 handleDapDo(player);
                 yield true;
             }
-            case "bongtai", "porata", "bt4" -> {
+            case "bongtai", "porata", "bt4", "bt5" -> {
                 handleBongTai(player);
                 yield true;
             }
@@ -407,17 +407,30 @@ public class PlayerQoLService {
     private void handleBongTai(Player player) {
         int highestTier = 0;
         String foundAt = "";
-        boolean has1 = false, has2 = false, has3 = false, has4 = false;
+        boolean has1 = false, has2 = false, has3 = false, has4 = false, has5 = false;
 
         if (player.inventory != null) {
+            if (hasItemInList(player.inventory.itemsBody, 1933)) {
+                has5 = true;
+                highestTier = 5;
+                foundAt = "đang mặc";
+            } else if (hasItemInList(player.inventory.itemsBag, 1933)) {
+                has5 = true;
+                highestTier = 5;
+                foundAt = "trong túi";
+            }
             if (hasItemInList(player.inventory.itemsBody, 1930)) {
                 has4 = true;
-                highestTier = 4;
-                foundAt = "đang mặc";
+                if (highestTier < 4) {
+                    highestTier = 4;
+                    foundAt = "đang mặc";
+                }
             } else if (hasItemInList(player.inventory.itemsBag, 1930)) {
                 has4 = true;
-                highestTier = 4;
-                foundAt = "trong túi";
+                if (highestTier < 4) {
+                    highestTier = 4;
+                    foundAt = "trong túi";
+                }
             }
             if (hasItemInList(player.inventory.itemsBody, 1819)) {
                 has3 = true;
@@ -463,17 +476,21 @@ public class PlayerQoLService {
         int m933 = getBagParamSafe(player, 31, 933);
         int m1820 = getBagParamSafe(player, 31, 1820);
         int m1931 = getBagParamSafe(player, 31, 1931);
+        int m1934 = getBagParamSafe(player, 31, 1934);
         int hon934 = getBagParamSafe(player, 31, 934);
         int da935 = countBagItemSafe(player, 935);
         int khoa1932 = countBagItemSafe(player, 1932);
+        int khoa1935 = countBagItemSafe(player, 1935);
         String bt4State = EventManager.FEATURE_BT4 ? "ĐANG MỞ" : "TẠM ĐÓNG";
+        String bt5State = EventManager.FEATURE_BT5 ? "ĐANG MỞ" : "TẠM ĐÓNG";
 
         StringBuilder sb = new StringBuilder();
-        sb.append("=== CẨM NANG BÔNG TAI PORATA ===\n");
+        sb.append("=== CẨM NANG BÔNG TAI PORATA (BT1 → BT5) ===\n");
         if (highestTier == 0) {
-            sb.append("• Đang sở hữu: Chưa thấy BT1–BT4 trong túi/đang mặc.\n");
+            sb.append("• Đang sở hữu: Chưa thấy BT1–BT5 trong túi/đang mặc.\n");
         } else {
             int highestId = switch (highestTier) {
+                case 5 -> 1933;
                 case 4 -> 1930;
                 case 3 -> 1819;
                 case 2 -> 921;
@@ -486,13 +503,15 @@ public class PlayerQoLService {
             if (has2) owned.add("BT2");
             if (has3) owned.add("BT3");
             if (has4) owned.add("BT4");
+            if (has5) owned.add("BT5");
             if (owned.size() > 1) {
                 sb.append("  (Đang giữ: ").append(String.join(", ", owned)).append(")\n");
             }
         }
         sb.append("• Nguyên liệu túi: Hồn#934=").append(hon934)
                 .append(" | ĐáXL#935=").append(da935)
-                .append(" | Khóa#1932=").append(khoa1932).append('\n');
+                .append(" | KhóaBT4#1932=").append(khoa1932)
+                .append(" | KhóaBT5#1935=").append(khoa1935).append('\n');
 
         sb.append("\n[Bước tiếp theo]\n");
         switch (highestTier) {
@@ -505,17 +524,21 @@ public class PlayerQoLService {
             case 3 -> sb.append("→ Mở CS BT3: 99 Hồn #934 + 1 Đá #935 + 1.000 ngọc | 30% (2 dòng 5–15%).\n")
                     .append("→ BT3→BT4 [").append(bt4State).append("]: 30.000 Mảnh #1931 (có ").append(m1931)
                     .append(") + 500M vàng + 2.000 ngọc | 40% (xịt -300 mảnh).\n");
-            default -> sb.append("→ Đã đạt BT4! Mở/tẩy CS BT4 [").append(bt4State)
-                    .append("]: 99 Hồn #934 + 2 Đá #935 + 2.000 ngọc | 35%.\n")
-                    .append("  2–3 dòng 8–18% (có CM%, không trùng). Gắn thêm Khóa #1932: chỉ tiêu khi thành công & không tụt 3→2 dòng!\n");
+            case 4 -> sb.append("→ Mở CS BT4 [").append(bt4State)
+                    .append("]: 99 Hồn #934 + 2 Đá #935 + 2.000 ngọc | 35% (2–3 dòng 8–18%, tùy chọn Khóa #1932).\n")
+                    .append("→ BT4→BT5 [").append(bt5State).append("]: 40.000 Mảnh #1934 (có ").append(m1934)
+                    .append(") + 1B vàng + 3.000 ngọc | 30%.\n");
+            default -> sb.append("→ Đã đạt BT5 Bạch Kim Thánh Quang (#1933)! Mở/tẩy CS BT5 [").append(bt5State)
+                    .append("]: 99 Hồn #934 + 3 Đá #935 + 3.000 ngọc | 30%.\n")
+                    .append("  3–4 dòng 10–22%. Gắn Khóa BT5 (#1935): khóa TOP 2 dòng ưu tiên & giữ đủ số dòng!\n");
         }
 
         sb.append("\n[Tóm tắt đầy đủ]\n")
                 .append("• BT1→BT2: 9.999 #933 + 200M + 1K ngọc (50%) | CS BT2: 200 Hồn + 1 Đá (45%)\n")
                 .append("• BT2→BT3: 20.000 #1820 + 200M + 1K ngọc (50%) | CS BT3: 99 Hồn + 1 Đá (30%)\n")
-                .append("• BT3→BT4 [").append(bt4State).append("]: 30.000 #1931 + 500M + 2K ngọc (40%)\n")
-                .append("• CS BT4: 99 Hồn + 2 Đá + 2K ngọc (35%, tùy chọn Khóa #1932)\n")
-                .append("• Hợp thể đệ: Uub/Beer/Jiren +35% | Black +25%.");
+                .append("• BT3→BT4 [").append(bt4State).append("]: 30.000 #1931 + 500M + 2K ngọc (40%) | CS BT4: 99 Hồn + 2 Đá + 2K ngọc (35%, Khóa #1932)\n")
+                .append("• BT4→BT5 [").append(bt5State).append("]: 40.000 #1934 + 1B + 3K ngọc (30%) | CS BT5: 99 Hồn + 3 Đá + 3K ngọc (30%, Khóa 2 dòng #1935)\n")
+                .append("• Hợp thể đệ: Uub/Beer/Jiren +45% HP/KI +35% SĐ | Black +25% HP/KI +20% SĐ.");
 
         Service.gI().sendThongBaoOK(player, sb.toString());
     }

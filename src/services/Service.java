@@ -2063,9 +2063,17 @@ public class Service {
                                     msg.writer().writeUTF("Không thể mở kỹ năng này");
                                 }
                                 break;
+                            case 5:
+                                msg.writer().writeShort(-1);
+                                if (pl.pet.typePet == 2 || pl.pet.typePet == 3 || pl.pet.typePet == 4) {
+                                    msg.writer().writeUTF("Cần đạt sức mạnh 80tỷ để mở");
+                                } else {
+                                    msg.writer().writeUTF("Chỉ 3 đệ tử cao cấp mới mở được");
+                                }
+                                break;
                             default:
                                 msg.writer().writeShort(-1);
-                                msg.writer().writeUTF("Cần đạt sức mạnh 60tỷ để mở");
+                                msg.writer().writeUTF("Không thể mở kỹ năng này");
                                 break;
                         }
                     }
@@ -2613,6 +2621,9 @@ public class Service {
             }
             return pl.customRingOverrideId > 0 ? pl.customRingOverrideId : (backEffId + 20);
         }
+        if (backEffId >= 315 && backEffId <= 317) {
+            return backEffId + 6; // BT5 3-planet rings: 315->321, 316->322, 317->323
+        }
         return -1;
     }
 
@@ -2622,6 +2633,9 @@ public class Service {
                 return 293 + 10;
             }
             return pl.customFrontOverrideId > 0 ? pl.customFrontOverrideId : (backEffId + 10);
+        }
+        if (backEffId >= 315 && backEffId <= 317) {
+            return backEffId + 3; // BT5 3-planet front lightning: 315->318, 316->319, 317->320
         }
         return -1;
     }
@@ -2789,7 +2803,13 @@ public class Service {
         // 0. Hào quang 3 lớp riêng theo cấp Bông tai Porata khi đang hợp thể
         if (pl.fusion != null && pl.fusion.typeFusion != ConstPlayer.NON_FUSION) {
             if (pl.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA5) {
-                return 292; // BT5 Mẫu C -> Thiên Sứ Thánh Quang
+                if (pl.gender == ConstPlayer.NAMEC) {
+                    return 316; // BT5 Namếc -> Thần Long Lục Bảo (316/319/322)
+                }
+                if (pl.gender == ConstPlayer.XAYDA) {
+                    return 317; // BT5 Xayda -> Hủy Diệt Tinh Vân (317/320/323)
+                }
+                return 315; // BT5 Trái Đất -> Thiên Sứ Bạch Kim (315/318/321)
             }
             if (pl.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA4) {
                 return 286; // BT4 -> Bản Năng Hủy Diệt

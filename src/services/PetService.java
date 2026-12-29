@@ -193,13 +193,15 @@ public class PetService {
         }
         byte limitPower = player.pet.nPoint.limitPower;
         int gender = player.pet.gender;
+        long startPower = Math.max(40_000_000_000L, player.pet.nPoint != null ? player.pet.nPoint.power : 0L);
         if (player.fusion.typeFusion != ConstPlayer.NON_FUSION) {
             player.pet.unFusion();
         }
         ChangeMapService.gI().exitMap(player.pet);
         player.pet.dispose();
         player.pet = null;
-        createUubPet(player, gender, limitPower);
+        spawnPetSafe(player, false, true, false, false, false, true, gender, new byte[]{limitPower}, startPower, true,
+                "Xin hãy thu nhận tao làm đệ tử");
     }
 
     public void changeKidBeerPet(Player player) {
@@ -208,13 +210,15 @@ public class PetService {
         }
         byte limitPower = player.pet.nPoint.limitPower;
         int gender = player.pet.gender;
+        long startPower = Math.max(40_000_000_000L, player.pet.nPoint != null ? player.pet.nPoint.power : 0L);
         if (player.fusion.typeFusion != ConstPlayer.NON_FUSION) {
             player.pet.unFusion();
         }
         ChangeMapService.gI().exitMap(player.pet);
         player.pet.dispose();
         player.pet = null;
-        createKidBeerPet(player, gender, limitPower);
+        spawnPetSafe(player, false, false, true, false, false, true, gender, new byte[]{limitPower}, startPower, true,
+                "Hãy hợp tác với ta, Kakarot!");
     }
 
     public void changeJirenPet(Player player) {
@@ -223,13 +227,15 @@ public class PetService {
         }
         byte limitPower = player.pet.nPoint.limitPower;
         int gender = player.pet.gender;
+        long startPower = Math.max(40_000_000_000L, player.pet.nPoint != null ? player.pet.nPoint.power : 0L);
         if (player.fusion.typeFusion != ConstPlayer.NON_FUSION) {
             player.pet.unFusion();
         }
         ChangeMapService.gI().exitMap(player.pet);
         player.pet.dispose();
         player.pet = null;
-        createJirenPet(player, gender, limitPower);
+        spawnPetSafe(player, false, false, false, true, false, true, gender, new byte[]{limitPower}, startPower, true,
+                "Xin hãy thu nhận tao làm đệ tử");
     }
 
     public void changeBlackPet(Player player, int gender) {
@@ -367,41 +373,41 @@ public class PetService {
 
     private int[] getDataPetUub() {
         int[] petData = new int[5];
-        petData[0] = 800_000; // hp
-        petData[1] = 800_000; // mp
-        petData[2] = 30_000;  // dame
-        petData[3] = Util.nextInt(9, 50); //def
-        petData[4] = Util.nextInt(0, 2); //crit
+        petData[0] = 1_000_000; // hp
+        petData[1] = 1_000_000; // mp
+        petData[2] = 40_000;    // dame
+        petData[3] = 2_200;     // def
+        petData[4] = 15;        // crit
         return petData;
     }
 
     private int[] getDataPetKidBeer() {
         int[] petData = new int[5];
-        petData[0] = 800_000; // hp
-        petData[1] = 800_000; // mp
-        petData[2] = 30_000;  // dame
-        petData[3] = Util.nextInt(9, 50); //def
-        petData[4] = Util.nextInt(0, 2); //crit
+        petData[0] = 1_000_000; // hp
+        petData[1] = 1_000_000; // mp
+        petData[2] = 40_000;    // dame
+        petData[3] = 2_200;     // def
+        petData[4] = 15;        // crit
         return petData;
     }
 
     private int[] getDataPetJiren() {
         int[] petData = new int[5];
-        petData[0] = 800_000; // hp
-        petData[1] = 800_000; // mp
-        petData[2] = 30_000;  // dame
-        petData[3] = Util.nextInt(9, 50); //def
-        petData[4] = Util.nextInt(0, 2); //crit
+        petData[0] = 1_000_000; // hp
+        petData[1] = 1_000_000; // mp
+        petData[2] = 40_000;    // dame
+        petData[3] = 2_200;     // def
+        petData[4] = 15;        // crit
         return petData;
     }
 
     private int[] getDataPetBlack() {
         int[] petData = new int[5];
-        petData[0] = 500_000; // hp
-        petData[1] = 500_000; // mp
-        petData[2] = 22_000;  // dame
-        petData[3] = Util.nextInt(9, 50); //def
-        petData[4] = Util.nextInt(0, 2); //crit
+        petData[0] = 700_000; // hp
+        petData[1] = 700_000; // mp
+        petData[2] = 28_000;  // dame
+        petData[3] = 1_200;   // def
+        petData[4] = 8;       // crit
         return petData;
     }
 
@@ -433,6 +439,7 @@ public class PetService {
         pet.nPoint.power = isUub ? 40000000000L : isMabu ? 1500000L : isKidBeer ? 40000000000L : isJiren ? 40000000000L : isBlack ? 1500000L : 2000L;
 
         pet.typePet = (byte) (isMabu ? 1 : isUub ? 2 : isKidBeer ? 3 : isJiren ? 4 : isBlack ? 5 : 0);
+        pet.type = pet.typePet;
 
         pet.nPoint.stamina = 1000;
         pet.nPoint.maxStamina = 1000;
@@ -443,15 +450,18 @@ public class PetService {
         pet.nPoint.critg = data[4];
 
         int itemBodySize = 7;
-        if (pet.typePet == 2 || pet.typePet == 3 || pet.typePet == 4 || pet.typePet == 5) {
+        if (pet.typePet == 2 || pet.typePet == 3 || pet.typePet == 4) {
+            itemBodySize = 10;
+        } else if (pet.typePet == 5) {
             itemBodySize = 9;
         }
         for (int i = 0; i < itemBodySize; i++) {
             pet.inventory.itemsBody.add(ItemService.gI().createItemNull());
         }
 
+        int maxSkills = (pet.typePet == 2 || pet.typePet == 3 || pet.typePet == 4) ? 6 : (pet.typePet == 5 ? 5 : 4);
         pet.playerSkill.skills.add(SkillUtil.createSkill(Util.nextInt(0, 2) * 2, 1));
-        for (int i = 0; i < 6; i++) {
+        for (int i = 1; i < maxSkills; i++) {
             pet.playerSkill.skills.add(SkillUtil.createEmptySkill());
         }
 
