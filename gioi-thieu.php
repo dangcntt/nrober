@@ -2,14 +2,24 @@
 require_once __DIR__ . '/includes/bootstrap.php';
 require_once __DIR__ . '/includes/events_live.php';
 
-$showNewMapsGuide = true;
+$showNewMapsGuide = false;
+$isAdminViewer = is_array($currentUser ?? null) && ((int)($currentUser['is_admin'] ?? 0) === 1);
 if ($pdo) {
     $liveMapsState = web_events_fetch_live($pdo);
-    if (is_array($liveMapsState['events'] ?? null)
-        && array_key_exists('FEATURE_NEW_MAPS_193_200', $liveMapsState['events'])
-        && $liveMapsState['events']['FEATURE_NEW_MAPS_193_200'] === false) {
-        $showNewMapsGuide = false;
-    }
+    $evMap = is_array($liveMapsState['events'] ?? null) ? $liveMapsState['events'] : [];
+    $flagOn = static function (string $key, bool $default = false) use ($evMap): bool {
+        if (!array_key_exists($key, $evMap)) {
+            return $default;
+        }
+        $v = $evMap[$key];
+        if (is_bool($v)) {
+            return $v;
+        }
+        return in_array(strtolower(trim((string)$v)), ['1', 'true', 'yes', 'on'], true);
+    };
+    $mapsEnabled = $flagOn('FEATURE_NEW_MAPS_193_200', false);
+    $adminLocked = $flagOn('FEATURE_NEW_FEATURES_ADMIN_ONLY', true) || $flagOn('FEATURE_NEW_MAPS_ADMIN_ONLY', true);
+    $showNewMapsGuide = $mapsEnabled && (!$adminLocked || $isAdminViewer);
 }
 
 $pageTitle = 'Giới Thiệu - ' . SITE_TITLE;
