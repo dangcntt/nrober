@@ -13189,6 +13189,25 @@ public final class RunCoreSelfTests {
         String beardevSrc = Files.readString(Path.of("src/database/beardev.java"), StandardCharsets.UTF_8);
         assertTrue(countOccurrences(beardevSrc, "tempId >= 0 && tempId < Manager.ITEM_TEMPLATES.size()") >= 4,
                 "W46 beardev guards body/bag/box/lucky_round against out-of-range item tempId");
+        // Verify NPoint stat addition clamp prevents negative wrap for opt #2 param=200_000_000
+        String npClampSrc = Files.readString(Path.of("src/player/NPoint.java"), StandardCharsets.UTF_8);
+        assertTrue(npClampSrc.contains("private static int addClampedStat(int current, long delta)")
+                && countOccurrences(npClampSrc, "addClampedStat(this.hpAdd, (long) io.param * 1000L)") >= 2
+                && npClampSrc.contains("addClampedStat(this.mpAdd, (long) io.param * 1000L)"),
+                "W46 NPoint clamps hpAdd/mpAdd additions using long math to prevent int overflow");
+        Method mClamp = player.NPoint.class.getDeclaredMethod("addClampedStat", int.class, long.class);
+        mClamp.setAccessible(true);
+        assertEq(2_000_000_000, mClamp.invoke(null, 0, 200_000_000L * 1000L),
+                "W46 NPoint.addClampedStat saturates 200M*1000 at 2B instead of wrapping negative");
+        assertEq(-2_000_000_000, mClamp.invoke(null, 0, -3_000_000_000L),
+                "W46 NPoint.addClampedStat clamps negative underflow at -2B");
+        // Verify Admin 429 exemption across bootstrap, auth, and security
+        String bsPhp = Files.readString(Path.of("web/includes/bootstrap.php"), StandardCharsets.UTF_8);
+        String authPhp = Files.readString(Path.of("web/includes/auth.php"), StandardCharsets.UTF_8);
+        assertTrue(bsPhp.indexOf("start_secure_session();") < bsPhp.indexOf("web_ddos_guard();")
+                && authPhp.contains("$_SESSION['is_admin'] = ((int)($acc['is_admin'] ?? 0) === 1) ? 1 : 0;")
+                && secPhpSrc.contains("'reason' => 'admin_bypass'"),
+                "W46 Web Anti-DDoS starts session first and exempts authenticated Admin accounts from 429");
         String useItemSrc = Files.readString(Path.of("src/services_func/UseItem.java"), StandardCharsets.UTF_8);
         assertTrue(useItemSrc.contains("case 36:") && useItemSrc.contains("private void useDanhHieuItem("),
                 "W46 UseItem handles type 36 direct badge activation");

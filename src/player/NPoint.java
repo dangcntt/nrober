@@ -255,11 +255,11 @@ public class NPoint {
                 if (io.active == card.Level || (card.Level == -1 && io.active == 0)) {
                     switch (io.id) {
                         case 0: //Tấn công +#
-                            this.dameAdd += io.param;
+                            this.dameAdd = addClampedStat(this.dameAdd, io.param);
                             break;
                         case 2: //HP, KI+#000
-                            this.hpAdd += io.param * 1000;
-                            this.mpAdd += io.param * 1000;
+                            this.hpAdd = addClampedStat(this.hpAdd, (long) io.param * 1000L);
+                            this.mpAdd = addClampedStat(this.mpAdd, (long) io.param * 1000L);
                             break;
                         case 3:// vô hiệu chưởng
                             this.voHieuChuong += io.param;
@@ -269,10 +269,10 @@ public class NPoint {
                             this.tlSDCM += io.param;
                             break;
                         case 6: //HP+#
-                            this.hpAdd += io.param;
+                            this.hpAdd = addClampedStat(this.hpAdd, io.param);
                             break;
                         case 7: //KI+#
-                            this.mpAdd += io.param;
+                            this.mpAdd = addClampedStat(this.mpAdd, io.param);
                             break;
                         case 8: //Hút #% HP, KI xung quanh mỗi 5 giây
                             this.tlHutHpMpXQ += io.param;
@@ -496,14 +496,25 @@ public class NPoint {
         setSpeed();
     }
 
+    private static int addClampedStat(int current, long delta) {
+        long sum = (long) current + delta;
+        if (sum > 2_000_000_000L) {
+            return 2_000_000_000;
+        }
+        if (sum < -2_000_000_000L) {
+            return -2_000_000_000;
+        }
+        return (int) sum;
+    }
+
     private void addOption(ItemOption io) {
         switch (io.optionTemplate.id) {
             case 0: //Tấn công +#
-                this.dameAdd += io.param;
+                this.dameAdd = addClampedStat(this.dameAdd, io.param);
                 break;
             case 2: //HP, KI+#000
-                this.hpAdd += io.param * 1000;
-                this.mpAdd += io.param * 1000;
+                this.hpAdd = addClampedStat(this.hpAdd, (long) io.param * 1000L);
+                this.mpAdd = addClampedStat(this.mpAdd, (long) io.param * 1000L);
                 break;
             case 3:// vô hiệu chưởng
                 this.voHieuChuong += io.param;
@@ -513,10 +524,10 @@ public class NPoint {
                 this.tlSDCM += io.param;
                 break;
             case 6: //HP+#
-                this.hpAdd += io.param;
+                this.hpAdd = addClampedStat(this.hpAdd, io.param);
                 break;
             case 7: //KI+#
-                this.mpAdd += io.param;
+                this.mpAdd = addClampedStat(this.mpAdd, io.param);
                 break;
             case 8: //Hút #% HP, KI xung quanh mỗi 5 giây
                 this.tlHutHpMpXQ += io.param;
@@ -536,10 +547,10 @@ public class NPoint {
                 this.tlDameAttMob.add(io.param);
                 break;
             case 22: //HP+#K
-                this.hpAdd += io.param * 1000;
+                this.hpAdd = addClampedStat(this.hpAdd, (long) io.param * 1000L);
                 break;
             case 23: //MP+#K
-                this.mpAdd += io.param * 1000;
+                this.mpAdd = addClampedStat(this.mpAdd, (long) io.param * 1000L);
                 break;
             case 24: //Làm chậm
                 this.isLamCham = true;
@@ -569,11 +580,11 @@ public class NPoint {
                 this.setNhatAn += 1;
                 break;
             case 47: //Giáp+#
-                this.defAdd += io.param;
+                this.defAdd = addClampedStat(this.defAdd, io.param);
                 break;
             case 48: //HP/KI+#
-                this.hpAdd += io.param;
-                this.mpAdd += io.param;
+                this.hpAdd = addClampedStat(this.hpAdd, io.param);
+                this.mpAdd = addClampedStat(this.mpAdd, io.param);
                 break;
             case 49: //Tấn công+#%
             case 50: //Sức đánh+#%
