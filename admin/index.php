@@ -15,7 +15,7 @@ $adminId = (int)$currentUser['id'];
   <link rel="icon" href="../images/favicon-48x48.ico?v=2" type="image/x-icon">
   <link rel="icon" type="image/png" href="../images/favicon-64x64.png?v=2" sizes="64x64">
   <link rel="stylesheet" href="../external/fonts.googleapis.com/fonts_8f68c328f2.css?v=1">
-  <link rel="stylesheet" href="assets/admin.css">
+  <link rel="stylesheet" href="assets/admin.css?v=<?= @filemtime(__DIR__ . '/assets/admin.css') ?: '1' ?>">
 </head>
 <body>
   <div class="app">
@@ -1075,9 +1075,9 @@ $adminId = (int)$currentUser['id'];
       adminUser: <?= json_encode($adminUser, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>
     };
   </script>
-  <script src="assets/admin.js"></script>
-  <script src="assets/admin_ops.js"></script>
-  <script src="assets/admin_data.js"></script>
-  <script src="assets/admin_bi.js"></script>
+  <script src="assets/admin.js?v=<?= @filemtime(__DIR__ . '/assets/admin.js') ?: '1' ?>"></script>
+  <script src="assets/admin_ops.js?v=<?= @filemtime(__DIR__ . '/assets/admin_ops.js') ?: '1' ?>"></script>
+  <script src="assets/admin_data.js?v=<?= @filemtime(__DIR__ . '/assets/admin_data.js') ?: '1' ?>"></script>
+  <script src="assets/admin_bi.js?v=<?= @filemtime(__DIR__ . '/assets/admin_bi.js') ?: '1' ?>"></script>
 </body>
 </html>
