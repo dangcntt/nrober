@@ -72,7 +72,7 @@ public class ServerNotify extends Thread {
         Message msg = null;
         try {
             msg = new Message(93);
-            msg.writer().writeUTF(text);
+            msg.writer().writeUTF(Service.sanitizeClientText(text));
             Service.gI().sendMessAllPlayer(msg);
         } catch (Exception e) {
         } finally {
@@ -103,8 +103,8 @@ public class ServerNotify extends Thread {
                     continue;
                 }
                 msg.writer().writeShort(i);
-                msg.writer().writeUTF(arr[0]);
-                msg.writer().writeUTF(arr[1]);
+                msg.writer().writeUTF(Service.sanitizeClientText(arr[0]));
+                msg.writer().writeUTF(Service.sanitizeClientText(arr[1]));
             }
             player.sendMessage(msg);
         } catch (Exception ignored) {

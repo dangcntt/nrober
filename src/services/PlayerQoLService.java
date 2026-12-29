@@ -346,7 +346,7 @@ public class PlayerQoLService {
             if (tm.subTasks != null && tm.index >= 0 && tm.index < tm.subTasks.size()) {
                 SubTaskMain stm = tm.subTasks.get(tm.index);
                 if (stm != null && stm.name != null && !stm.name.isBlank()) {
-                    sb.append("  ↳ Bước ").append(tm.index + 1).append('/').append(tm.subTasks.size())
+                    sb.append("  -> Bước ").append(tm.index + 1).append('/').append(tm.subTasks.size())
                             .append(": ").append(stm.name);
                     if (stm.maxCount > 0) {
                         sb.append(" (").append(stm.count).append('/').append(stm.maxCount).append(')');
@@ -393,7 +393,7 @@ public class PlayerQoLService {
                 + "  +9→10: 120 (5 Đá +10 #1960 + 2 ĐBV #987, 500M vàng).\n"
                 + "• SKH 5/5 & Chuyển Hóa:\n"
                 + "  25 Mảnh HD (#1909) → 1 Rương Chọn SKH (#1910); Pity 12% (soft 11, hard 15).\n"
-                + "  Chuyển hóa sang Thần Linh (≥+4): 2B vàng hoặc 5.000 ngọc (xóa SKH & opt 228).\n"
+                + "  Chuyển hóa sang Thần Linh (>=+4): 2B vàng hoặc 5.000 ngọc (xóa SKH & opt 228).\n"
                 + "• Thiên Sứ / Đại Thiên Sứ (Whis | ĐTS: " + dtsState + "):\n"
                 + "  TS: 1 CT Vip + 999 Mảnh TS + Đá NC + Đá MM + 10M vàng (90%+).\n"
                 + "  ĐTS: 1 đồ TS + 999 Mảnh ĐTS (#1955–1959) + 10 TV (100%, +15% gốc, khóa).\n"

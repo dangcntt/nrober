@@ -734,7 +734,7 @@ public class Boss extends Player implements IBoss {
             return;
         }
         entries.sort((a, b) -> Long.compare(b.getValue(), a.getValue()));
-        StringBuilder sb = new StringBuilder("\uD83C\uDFC6 Top Sát Thương [").append(this.name).append("]: ");
+        StringBuilder sb = new StringBuilder("[TOP] Top Sát Thương [").append(this.name).append("]: ");
         int limit = Math.min(3, entries.size());
         for (int i = 0; i < limit; i++) {
             if (i > 0) {

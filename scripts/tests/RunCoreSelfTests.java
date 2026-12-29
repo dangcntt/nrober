@@ -13240,6 +13240,19 @@ public final class RunCoreSelfTests {
         assertTrue(waHandlerDeleteSrc.contains("BagesTemplate.fineBadgesbyIdItem(itemId)")
                 && waApiPhp.contains("SELECT Options FROM data_badges WHERE idItem = ? LIMIT 1"),
                 "W46 Web Admin auto-populates badge options when pushing empty-option badge items");
+
+        // Verify global client text sanitizer strips CESU-8 emojis & normalizes rare symbols while keeping Vietnamese
+        assertEq("Top Sát Thương [Fide]",
+                services.Service.sanitizeClientText("\uD83C\uDFC6 Top Sát Thương [Fide]"),
+                "W46 sanitizeClientText strips leading trophy emoji and extra space");
+        assertEq("Tiếng Việt có dấu 100%",
+                services.Service.sanitizeClientText("Tiếng Việt có dấu 100%"),
+                "W46 sanitizeClientText preserves normal Vietnamese text unchanged");
+        assertEq("  -> Bước 1 (>=+4)",
+                services.Service.sanitizeClientText("  ↳ Bước 1 (≥+4)"),
+                "W46 sanitizeClientText normalizes arrow and >= symbols");
+        assertFalse(Files.readString(Path.of("src/boss/Boss.java"), StandardCharsets.UTF_8).contains("\\uD83C"),
+                "W46 Boss.java no longer contains surrogate emoji escape");
         String useItemSrc = Files.readString(Path.of("src/services_func/UseItem.java"), StandardCharsets.UTF_8);
         assertTrue(useItemSrc.contains("case 36:") && useItemSrc.contains("private void useDanhHieuItem("),
                 "W46 UseItem handles type 36 direct badge activation");

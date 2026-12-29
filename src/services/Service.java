@@ -1018,10 +1018,62 @@ public class Service {
         return text != null && text.toLowerCase().contains("thang");
     }
 
+    public static String sanitizeClientText(String text) {
+        if (text == null || text.isEmpty()) {
+            return text;
+        }
+        boolean needsClean = false;
+        int len = text.length();
+        for (int i = 0; i < len; i++) {
+            char c = text.charAt(i);
+            if (Character.isSurrogate(c)
+                    || c == '\uFE0E' || c == '\uFE0F' || c == '\u200D' || c == '\uFFFD'
+                    || (c >= '\u2300' && c <= '\u23FF')
+                    || (c >= '\u2600' && c <= '\u27BF')
+                    || (c >= '\u2B00' && c <= '\u2BFF')
+                    || c == '\u21B3' || c == '\u2265' || c == '\u2264') {
+                needsClean = true;
+                break;
+            }
+        }
+        if (!needsClean) {
+            return text;
+        }
+        StringBuilder sb = new StringBuilder(len);
+        boolean strippedLeading = false;
+        for (int i = 0; i < len; i++) {
+            char c = text.charAt(i);
+            if (Character.isSurrogate(c)
+                    || c == '\uFE0E' || c == '\uFE0F' || c == '\u200D' || c == '\uFFFD'
+                    || (c >= '\u2300' && c <= '\u23FF')
+                    || (c >= '\u2600' && c <= '\u27BF')
+                    || (c >= '\u2B00' && c <= '\u2BFF')) {
+                if (sb.length() == 0) {
+                    strippedLeading = true;
+                }
+                continue;
+            }
+            if (c == '\u21B3') {
+                sb.append("->");
+            } else if (c == '\u2265') {
+                sb.append(">=");
+            } else if (c == '\u2264') {
+                sb.append("<=");
+            } else {
+                if (strippedLeading && sb.length() == 0 && c == ' ') {
+                    continue;
+                }
+                sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+
     public void chat(Player player, String text) {
         if (player == null || text == null) {
             return;
         }
+        text = sanitizeClientText(text);
         if (text.equals("part")) {
             if (player.isAdmin()) {
                 Manager.loadPart();
@@ -1054,7 +1106,7 @@ public class Service {
         try {
             msg = new Message(44);
             msg.writer().writeInt((int) plChat.id);
-            msg.writer().writeUTF(text);
+            msg.writer().writeUTF(sanitizeClientText(text));
             me.sendMessage(msg);
             msg.cleanup();
         } catch (Exception e) {
@@ -1624,7 +1676,7 @@ public class Service {
         Message msg = null;
         try {
             msg = new Message(-26);
-            msg.writer().writeUTF(text);
+            msg.writer().writeUTF(sanitizeClientText(text));
             pl.sendMessage(msg);
         } catch (Exception e) {
             Logger.logException(Service.class, e);
@@ -1642,7 +1694,7 @@ public class Service {
         Message msg = null;
         try {
             msg = new Message(-26);
-            msg.writer().writeUTF(text);
+            msg.writer().writeUTF(sanitizeClientText(text));
             session.sendMessage(msg);
         } catch (Exception e) {
             e.printStackTrace();
@@ -1657,7 +1709,7 @@ public class Service {
         Message msg;
         try {
             msg = new Message(-25);
-            msg.writer().writeUTF(thongBao);
+            msg.writer().writeUTF(sanitizeClientText(thongBao));
             this.sendMessAllPlayer(msg);
             msg.cleanup();
         } catch (Exception e) {
@@ -1670,7 +1722,7 @@ public class Service {
             Message msg;
             msg = new Message(-70);
             msg.writer().writeShort(iconId);
-            msg.writer().writeUTF(text);
+            msg.writer().writeUTF(sanitizeClientText(text));
             msg.writer().writeByte(0);
             player.sendMessage(msg);
             msg.cleanup();
@@ -1690,7 +1742,7 @@ public class Service {
         Message msg = null;
         try {
             msg = new Message(-25);
-            msg.writer().writeUTF(thongBao);
+            msg.writer().writeUTF(sanitizeClientText(thongBao));
             pl.sendMessage(msg);
         } catch (Exception e) {
             e.printStackTrace();
