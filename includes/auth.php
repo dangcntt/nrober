@@ -36,6 +36,7 @@ function current_account(?PDO $pdo): ?array
             logout_account();
             return null;
         }
+        $_SESSION['is_admin'] = ((int)($acc['is_admin'] ?? 0) === 1) ? 1 : 0;
 
         $pStmt = $pdo->prepare(
             'SELECT p.id, p.name, p.head, p.gender, p.clan_id, p.data_inventory, p.data_point, ' .
@@ -151,7 +152,7 @@ function login_account(PDO $pdo, string $username, string $password): array
         return ['ok' => false, 'error' => 'Thao tác quá nhiều lần. Vui lòng thử lại sau ' . $retryAfter . ' giây.'];
     }
 
-    $stmt = $pdo->prepare('SELECT id, username, password, ban, active FROM account WHERE username = ? LIMIT 1');
+    $stmt = $pdo->prepare('SELECT id, username, password, ban, active, is_admin FROM account WHERE username = ? LIMIT 1');
     $stmt->execute([$username]);
     $acc = $stmt->fetch();
 
@@ -169,6 +170,7 @@ function login_account(PDO $pdo, string $username, string $password): array
     session_regenerate_id(true);
     $_SESSION['account_id'] = (int)$acc['id'];
     $_SESSION['username'] = (string)$acc['username'];
+    $_SESSION['is_admin'] = ((int)($acc['is_admin'] ?? 0) === 1) ? 1 : 0;
 
     $upd = $pdo->prepare('UPDATE account SET last_time_login = NOW(), ip_address = ?, update_time = NOW() WHERE id = ?');
     $upd->execute([$clientIp, (int)$acc['id']]);
@@ -261,6 +263,7 @@ function register_account(PDO $pdo, string $username, string $password, string $
     session_regenerate_id(true);
     $_SESSION['account_id'] = $newId;
     $_SESSION['username'] = $username;
+    $_SESSION['is_admin'] = 0;
 
     return ['ok' => true, 'account_id' => $newId, 'username' => $username];
 }

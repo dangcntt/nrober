@@ -593,6 +593,9 @@ function web_ddos_guard(?string $overrideIp = null, bool $returnResultInsteadOfE
     if ($overrideIp === null && PHP_SAPI === 'cli') {
         return ['blocked' => false, 'reason' => 'cli', 'retry_after' => 0];
     }
+    if ($overrideIp === null && !empty($_SESSION['account_id']) && (int)($_SESSION['is_admin'] ?? 0) === 1) {
+        return ['blocked' => false, 'reason' => 'admin_bypass', 'retry_after' => 0];
+    }
 
     $ip = $overrideIp !== null ? web_ddos_normalize_ip($overrideIp) : get_client_ip();
     if ($ip === '') {
