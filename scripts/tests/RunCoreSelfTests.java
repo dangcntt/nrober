@@ -13050,6 +13050,21 @@ public final class RunCoreSelfTests {
         String bt5Sql = Files.readString(Path.of("scripts/sprint10_bt5_and_bt4_upgrade.sql"), StandardCharsets.UTF_8);
         String evCodecSrc = Files.readString(Path.of("src/server/webadmin/WebAdminCodec.java"), StandardCharsets.UTF_8);
         String apiPhpSrc = Files.readString(Path.of("web/admin/api.php"), StandardCharsets.UTF_8);
+
+        // Dynamic Login Popup Notice & Periodic Server Broadcast
+        String ctrlNoticeSrc = Files.readString(Path.of("src/server/Controller.java"), StandardCharsets.UTF_8);
+        String snNoticeSrc = Files.readString(Path.of("src/server/ServerNotify.java"), StandardCharsets.UTF_8);
+        String opsNoticeSrc = Files.readString(Path.of("src/server/webadmin/WebAdminGameOps.java"), StandardCharsets.UTF_8);
+        assertTrue(ctrlNoticeSrc.contains("Manager.LOGIN_NOTICE_ENABLED")
+                && ctrlNoticeSrc.contains("Manager.LOGIN_NOTICE_TEXT")
+                && !ctrlNoticeSrc.contains("11/5"),
+                "W46 Controller.sendThongBaoServer uses dynamic Manager login notice instead of hardcoded 11/5");
+        assertTrue(snNoticeSrc.contains("Manager.PERIODIC_NOTIFY_ENABLED")
+                && snNoticeSrc.contains("Manager.PERIODIC_NOTIFY_TEXT"),
+                "W46 ServerNotify uses dynamic Manager periodic notify");
+        assertTrue(opsNoticeSrc.contains("case \"ops_login_notice_save\":")
+                && opsNoticeSrc.contains("server_login_notice"),
+                "W46 WebAdminGameOps persists & hot-reloads ops_login_notice_save");
         String evLivePhpSrc = Files.readString(Path.of("web/includes/events_live.php"), StandardCharsets.UTF_8);
         assertTrue(bt5Sql.contains("1933") && bt5Sql.contains("29324") && bt5Sql.contains("a.`username` = '1'")
                 && bt5Sql.contains("player_reward_inbox")

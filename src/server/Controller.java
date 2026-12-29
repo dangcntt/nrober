@@ -1085,11 +1085,14 @@ public class Controller implements IMessageHandler {
     }
 
     private void sendThongBaoServer(Player player) {
-        Service.gI().sendThongBaoFromAdmin(player, "X3 Kinh nghiệm đến hết ngày 11/5."
-                + "\nSự kiện Goku Day."
-                + "\nĐua TOP nhận quà cực khủng."
-                + "\nTích điềm đổi quà."
-                + "\nChi tiết xem tại diễn đàn, fanpage.");
+        if (!Manager.LOGIN_NOTICE_ENABLED) {
+            return;
+        }
+        String text = Manager.LOGIN_NOTICE_TEXT;
+        if (text == null || text.trim().isEmpty()) {
+            return;
+        }
+        Service.gI().sendThongBaoFromAdmin(player, text);
     }
 
     public void createChar(MySession session, Message msg) {

@@ -106,6 +106,13 @@ public final class Manager {
     public static volatile List<Shop> SHOPS = new ArrayList<>();
     public static final List<Clan> CLANS = new CopyOnWriteArrayList<>();
     public static volatile List<String> NOTIFY = new CopyOnWriteArrayList<>();
+    public static volatile boolean LOGIN_NOTICE_ENABLED = true;
+    public static volatile String LOGIN_NOTICE_TEXT =
+            "Chào mừng bạn đến với Trả Thù Tuổi Thơ!\n"
+            + "Chúc các chiến binh cày cuốc vui vẻ và săn thật nhiều Boss!\n"
+            + "Chi tiết sự kiện xem tại trang chủ trathutuoitho.online.";
+    public static volatile boolean PERIODIC_NOTIFY_ENABLED = true;
+    public static volatile String PERIODIC_NOTIFY_TEXT = "Chào mừng bạn đến với Trả Thù Tuổi Thơ!";
     public static final List<BadgesTaskTemplate> TASKS_BADGES_TEMPLATE = new ArrayList<>();
     public static final List<BagesTemplate> BAGES_TEMPLATES = new ArrayList<>();
     public static final short[][] trangBiKichHoat = {{0, 6, 21, 27}, {1, 7, 22, 28}, {2, 8, 23, 29}};
@@ -156,6 +163,48 @@ public final class Manager {
         } catch (InterruptedException e) {
             executor.shutdownNow();
             Thread.currentThread().interrupt();
+        }
+    }
+
+    public static void loadLoginNoticeFromDb(Connection con) {
+        if (con == null) {
+            return;
+        }
+        try (java.sql.Statement st = con.createStatement()) {
+            st.executeUpdate(
+                    "CREATE TABLE IF NOT EXISTS server_login_notice ("
+                    + "id INT PRIMARY KEY DEFAULT 1, "
+                    + "enabled TINYINT(1) NOT NULL DEFAULT 1, "
+                    + "content TEXT NOT NULL, "
+                    + "periodic_enabled TINYINT(1) NOT NULL DEFAULT 1, "
+                    + "periodic_text VARCHAR(500) NOT NULL DEFAULT '', "
+                    + "updated_by VARCHAR(64) NOT NULL DEFAULT '', "
+                    + "updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"
+                    + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+            );
+            try (ResultSet rs = st.executeQuery(
+                    "SELECT enabled, content, periodic_enabled, periodic_text FROM server_login_notice WHERE id = 1")) {
+                if (rs.next()) {
+                    LOGIN_NOTICE_ENABLED = rs.getInt("enabled") != 0;
+                    String content = rs.getString("content");
+                    LOGIN_NOTICE_TEXT = content != null ? content : "";
+                    PERIODIC_NOTIFY_ENABLED = rs.getInt("periodic_enabled") != 0;
+                    String periodic = rs.getString("periodic_text");
+                    PERIODIC_NOTIFY_TEXT = periodic != null ? periodic : "";
+                } else {
+                    try (PreparedStatement ins = con.prepareStatement(
+                            "INSERT IGNORE INTO server_login_notice (id, enabled, content, periodic_enabled, periodic_text, updated_by) "
+                            + "VALUES (1, ?, ?, ?, ?, 'system')")) {
+                        ins.setInt(1, LOGIN_NOTICE_ENABLED ? 1 : 0);
+                        ins.setString(2, LOGIN_NOTICE_TEXT);
+                        ins.setInt(3, PERIODIC_NOTIFY_ENABLED ? 1 : 0);
+                        ins.setString(4, PERIODIC_NOTIFY_TEXT);
+                        ins.executeUpdate();
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            Logger.logException(Manager.class, e, "loadLoginNoticeFromDb failed");
         }
     }
 
@@ -854,6 +903,7 @@ public final class Manager {
                 }
             }
             Logger.success(Logger.GREEN + "Successfully loaded notify (" + NOTIFY.size() + ")\n");
+            loadLoginNoticeFromDb(ConnectionDatabase);
 
             //load image by name
             try (PreparedStatement ps = ConnectionDatabase.prepareStatement("select name, n_frame from img_by_name");

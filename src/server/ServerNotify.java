@@ -52,7 +52,10 @@ public class ServerNotify extends Thread {
                     ThongBao(notifyText);
                 }
                 if (Util.canDoWithTime(this.lastTimeGK, 500000)) {
-                    ThongBao("Chào mừng bạn đã đến server Ngọc Rồng Online");
+                    String periodic = Manager.PERIODIC_NOTIFY_TEXT;
+                    if (Manager.PERIODIC_NOTIFY_ENABLED && periodic != null && !periodic.trim().isEmpty()) {
+                        ThongBao(periodic.trim());
+                    }
                     this.lastTimeGK = System.currentTimeMillis();
                 }
             } catch (Exception ignored) {

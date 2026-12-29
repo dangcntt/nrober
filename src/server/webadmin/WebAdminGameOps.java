@@ -158,6 +158,9 @@ public final class WebAdminGameOps {
                 case "ops_update_rates":
                     if (!"POST".equals(method)) return err(405, "Phương thức không hợp lệ.", outStatus);
                     return handleOpsUpdateRates(in, actor, outStatus);
+                case "ops_login_notice_save":
+                    if (!"POST".equals(method)) return err(405, "Phương thức không hợp lệ.", outStatus);
+                    return handleOpsLoginNoticeSave(in, actor, outStatus);
                 case "ops_notify_save":
                     if (!"POST".equals(method)) return err(405, "Phương thức không hợp lệ.", outStatus);
                     return handleOpsNotifySave(in, actor, outStatus);
@@ -1759,8 +1762,15 @@ public final class WebAdminGameOps {
             payStats.addProperty("total_bank_vnd", totalBankSuccess);
             payStats.addProperty("pending_banks", pendingBanks);
 
+            JsonObject loginNotice = new JsonObject();
+            loginNotice.addProperty("enabled", Manager.LOGIN_NOTICE_ENABLED);
+            loginNotice.addProperty("content", Manager.LOGIN_NOTICE_TEXT != null ? Manager.LOGIN_NOTICE_TEXT : "");
+            loginNotice.addProperty("periodic_enabled", Manager.PERIODIC_NOTIFY_ENABLED);
+            loginNotice.addProperty("periodic_text", Manager.PERIODIC_NOTIFY_TEXT != null ? Manager.PERIODIC_NOTIFY_TEXT : "");
+
             JsonObject extra = new JsonObject();
             extra.add("rates", rates);
+            extra.add("login_notice", loginNotice);
             extra.add("notifies", notifies);
             extra.add("pay_stats", payStats);
             extra.add("cards", cards);
@@ -1825,6 +1835,58 @@ public final class WebAdminGameOps {
         String msg = "Đã áp dụng ngay Cấu hình Runtime" + (savedFile ? " & lưu Config.properties" : "") + ": EXP x" + exp + ", Max/IP=" + maxIp + ", MaxPlayer=" + maxPl + ", Wait=" + waitSec + "s!";
         WebAdminCodec.appendLog(actor, "operations", msg);
         return ok(msg, null, outStatus);
+    }
+
+    private static JsonObject handleOpsLoginNoticeSave(JsonObject in, String actor, int[] outStatus) throws SQLException {
+        boolean enabled = WebAdminCodec.getBool(in, "enabled", true);
+        String content = WebAdminCodec.getStr(in, "content", "")
+                .replace("\r\n", "\n")
+                .replace("\r", "\n")
+                .trim();
+        if (content.length() > 2000) {
+            content = content.substring(0, 2000);
+        }
+        boolean periodicEnabled = WebAdminCodec.getBool(in, "periodic_enabled", true);
+        String periodicText = WebAdminCodec.getStr(in, "periodic_text", "")
+                .replace("\r\n", " ")
+                .replace("\r", " ")
+                .replace("\n", " ")
+                .trim();
+        if (periodicText.length() > 500) {
+            periodicText = periodicText.substring(0, 500);
+        }
+
+        try (Connection con = DBConnecter.getConnectionServer()) {
+            Manager.loadLoginNoticeFromDb(con);
+            try (PreparedStatement ps = con.prepareStatement(
+                    "INSERT INTO server_login_notice (id, enabled, content, periodic_enabled, periodic_text, updated_by) "
+                    + "VALUES (1, ?, ?, ?, ?, ?) "
+                    + "ON DUPLICATE KEY UPDATE "
+                    + "enabled = VALUES(enabled), content = VALUES(content), "
+                    + "periodic_enabled = VALUES(periodic_enabled), periodic_text = VALUES(periodic_text), "
+                    + "updated_by = VALUES(updated_by)")) {
+                ps.setInt(1, enabled ? 1 : 0);
+                ps.setString(2, content);
+                ps.setInt(3, periodicEnabled ? 1 : 0);
+                ps.setString(4, periodicText);
+                ps.setString(5, actor != null ? actor : "admin");
+                ps.executeUpdate();
+            }
+        }
+        Manager.LOGIN_NOTICE_ENABLED = enabled;
+        Manager.LOGIN_NOTICE_TEXT = content;
+        Manager.PERIODIC_NOTIFY_ENABLED = periodicEnabled;
+        Manager.PERIODIC_NOTIFY_TEXT = periodicText;
+
+        JsonObject loginNotice = new JsonObject();
+        loginNotice.addProperty("enabled", enabled);
+        loginNotice.addProperty("content", content);
+        loginNotice.addProperty("periodic_enabled", periodicEnabled);
+        loginNotice.addProperty("periodic_text", periodicText);
+        JsonObject extra = new JsonObject();
+        extra.add("login_notice", loginNotice);
+        WebAdminCodec.appendLog(actor, "operations", "Cập nhật Popup đăng nhập & chữ chạy định kỳ (enabled=" + enabled + ")");
+        return ok("Đã lưu Popup Thông báo đăng nhập & áp dụng ngay vào RAM Server!", extra, outStatus);
     }
 
     private static JsonObject handleOpsNotifySave(JsonObject in, String actor, int[] outStatus) throws SQLException {
