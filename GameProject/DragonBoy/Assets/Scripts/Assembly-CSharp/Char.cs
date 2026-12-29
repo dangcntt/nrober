@@ -5096,6 +5096,7 @@ public class Char : IMapObject
 			}
 			paintSuperEffBehind(g);
 			paintAuraBehind(g);
+			paintEffGround(g);
 			paintEffBehind(g);
 			paintEff_Lvup_behind(g);
 			paintEff_Pet(g);
@@ -6994,12 +6995,28 @@ public class Char : IMapObject
 		}
 	}
 
+	public void paintEffGround(mGraphics g)
+	{
+		for (int i = 0; i < vEffChar.size(); i++)
+		{
+			Effect effect = (Effect)vEffChar.elementAt(i);
+			if (effect != null && (effect.layer == 2 || (effect.layer == 0 && effect.effId >= 305 && effect.effId <= 314)))
+			{
+				bool flag = true;
+				if (effect.isStand == 0)
+					flag = ((statusMe == 1 || statusMe == 6) ? true : false);
+				if (flag)
+					effect.paint(g);
+			}
+		}
+	}
+
 	public void paintEffBehind(mGraphics g)
 	{
 		for (int i = 0; i < vEffChar.size(); i++)
 		{
 			Effect effect = (Effect)vEffChar.elementAt(i);
-			if (effect.layer == 0)
+			if (effect != null && effect.layer == 0 && (effect.effId < 305 || effect.effId > 314))
 			{
 				bool flag = true;
 				if (effect.isStand == 0)
@@ -7015,7 +7032,7 @@ public class Char : IMapObject
 		for (int i = 0; i < vEffChar.size(); i++)
 		{
 			Effect effect = (Effect)vEffChar.elementAt(i);
-			if (effect.layer == 1)
+			if (effect != null && effect.layer == 1)
 			{
 				bool flag = true;
 				if (effect.isStand == 0)

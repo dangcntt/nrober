@@ -12,7 +12,22 @@ namespace Mod.ModMenu
         internal static bool IsOpen { get; private set; }
 
         private const string BRAND_NAME = "Trả Thù Tuổi Thơ";
-        private const string DISPLAY_VERSION = "2.4.2";
+        private const string DISPLAY_VERSION = "2.4.3";
+        private const string ZALO_BOX_URL = "https://zalo.me/g/rtfz1ajbwu1gbmngxaqe";
+
+        private static string BuildWebUrl(string path)
+        {
+            string baseUrl = string.IsNullOrEmpty(DynamicLinkManager.CurrentLink)
+                ? "https://nrobear.online"
+                : DynamicLinkManager.CurrentLink;
+            return baseUrl.TrimEnd('/') + path;
+        }
+
+        private static void RunQuickChatCommand(string cmd)
+        {
+            if (Service.gI() != null && Char.myCharz() != null)
+                Service.gI().chat(cmd);
+        }
 
         private static int activeTab = 0; // 0: Tàn sát, 1: Up đệ & Auto, 2: Đậu thần, 3: Xmap & Bay, 4: Săn Boss, 5: Hiển thị & FPS, 6: Phím tắt, 7: Hệ thống, 8: Hướng dẫn
         private static string searchText = "";
@@ -2082,7 +2097,7 @@ namespace Mod.ModMenu
                 }
             }
 
-            float totalH = 118f + 14f + (tmpDevs.Count > 0 ? (22f + tmpDevs.Count * 66f) : 0f);
+            float totalH = 118f + 14f + 128f + 14f + (tmpDevs.Count > 0 ? (22f + tmpDevs.Count * 66f) : 0f);
             float viewH = Mathf.Max(area.height, totalH + 4f);
             HandleScrollDrag(area, Mathf.Max(0f, viewH - area.height));
             scrollPos = GUI.BeginScrollView(area, scrollPos, new Rect(0, 0, w, viewH), false, viewH > area.height, GUIStyle.none, stVScroll);
@@ -2129,6 +2144,73 @@ namespace Mod.ModMenu
                 pendingAction = DynamicLinkManager.OpenEditLinkDialog;
 
             y += 132f;
+
+            // Quick QoL chat commands & Web/Zalo shortcuts
+            Rect qolCard = new Rect(0, y, w, 128f);
+            float padX = 14f;
+            float innerW = w - padX * 2f;
+            float gap3 = 8f;
+            float btnW3 = (innerW - gap3 * 2f) / 3f;
+            float gap4 = 6f;
+            float btnW4 = (innerW - gap4 * 3f) / 4f;
+
+            Rect qCheckSet = new Rect(padX, y + 32f, btnW3, 26f);
+            Rect qBossTime = new Rect(padX + btnW3 + gap3, y + 32f, btnW3, 26f);
+            Rect qUnstuck = new Rect(padX + (btnW3 + gap3) * 2f, y + 32f, btnW3, 26f);
+
+            Rect qHuongDan = new Rect(padX, y + 63f, btnW3, 26f);
+            Rect qDapDo = new Rect(padX + btnW3 + gap3, y + 63f, btnW3, 26f);
+            Rect qBongTai = new Rect(padX + (btnW3 + gap3) * 2f, y + 63f, btnW3, 26f);
+
+            Rect wAura = new Rect(padX, y + 94f, btnW4, 26f);
+            Rect wTool = new Rect(padX + btnW4 + gap4, y + 94f, btnW4, 26f);
+            Rect wPass = new Rect(padX + (btnW4 + gap4) * 2f, y + 94f, btnW4, 26f);
+            Rect wZalo = new Rect(padX + (btnW4 + gap4) * 3f, y + 94f, btnW4, 26f);
+
+            if (isRepaintFrame)
+            {
+                DrawBox(qolCard, boxCardIdle);
+                DrawLabel(new Rect(padX, y + 10f, innerW, 18f), "TIỆN ÍCH & LỆNH NHANH", stSectionHeader);
+
+                DrawBox(qCheckSet, qCheckSet.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
+                DrawLabel(qCheckSet, "Check Set", stBtnLabel);
+                DrawBox(qBossTime, qBossTime.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
+                DrawLabel(qBossTime, "Boss Time", stBtnLabel);
+                DrawBox(qUnstuck, qUnstuck.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
+                DrawLabel(qUnstuck, "Gỡ Kẹt", stBtnLabel);
+
+                DrawBox(qHuongDan, qHuongDan.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
+                DrawLabel(qHuongDan, "Hướng Dẫn", stBtnLabel);
+                DrawBox(qDapDo, qDapDo.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
+                DrawLabel(qDapDo, "Đập Đồ", stBtnLabel);
+                DrawBox(qBongTai, qBongTai.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
+                DrawLabel(qBongTai, "Bông Tai", stBtnLabel);
+
+                DrawBox(wAura, wAura.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
+                DrawLabel(wAura, "Hào Quang", stBtnLabel);
+                DrawBox(wTool, wTool.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
+                DrawLabel(wTool, "Công Cụ", stBtnLabel);
+                DrawBox(wPass, wPass.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
+                DrawLabel(wPass, "Hộ Chiếu", stBtnLabel);
+                DrawBox(wZalo, wZalo.Contains(mp) ? boxBtnAccentHover : boxBtnAccent);
+                DrawLabel(wZalo, "Box Zalo", stBtnAccentLabel);
+            }
+
+            if (pendingAction == null)
+            {
+                if (ClickRect(qCheckSet)) pendingAction = () => RunQuickChatCommand("checkset");
+                else if (ClickRect(qBossTime)) pendingAction = () => RunQuickChatCommand("bosstime");
+                else if (ClickRect(qUnstuck)) pendingAction = () => RunQuickChatCommand("unstuck");
+                else if (ClickRect(qHuongDan)) pendingAction = () => RunQuickChatCommand("huongdan");
+                else if (ClickRect(qDapDo)) pendingAction = () => RunQuickChatCommand("dapdo");
+                else if (ClickRect(qBongTai)) pendingAction = () => RunQuickChatCommand("bongtai");
+                else if (ClickRect(wAura)) Application.OpenURL(BuildWebUrl("/hao-quang.php"));
+                else if (ClickRect(wTool)) Application.OpenURL(BuildWebUrl("/cong-cu.php"));
+                else if (ClickRect(wPass)) Application.OpenURL(BuildWebUrl("/ho-chieu.php"));
+                else if (ClickRect(wZalo)) Application.OpenURL(ZALO_BOX_URL);
+            }
+
+            y += 142f;
 
             if (tmpDevs.Count > 0)
             {

@@ -25,21 +25,40 @@ public class ItemOption
 			param *= 1000;
 		}
 		this.param = param;
-		optionTemplate = GameScr.gI().iOptionTemplates[optionTemplateId];
+		ItemOptionTemplate[] templates = (GameScr.gI() != null) ? GameScr.gI().iOptionTemplates : null;
+		if (templates != null && optionTemplateId >= 0 && optionTemplateId < templates.Length && templates[optionTemplateId] != null)
+		{
+			optionTemplate = templates[optionTemplateId];
+		}
+		else
+		{
+			optionTemplate = new ItemOptionTemplate
+			{
+				id = optionTemplateId,
+				name = string.Empty,
+				type = 0
+			};
+		}
 	}
 
 	public string getOptionString()
 	{
+		if (optionTemplate == null || optionTemplate.name == null)
+			return string.Empty;
 		return NinjaUtil.replace(optionTemplate.name, "#", param + string.Empty);
 	}
 
 	public string getOptionName()
 	{
+		if (optionTemplate == null || optionTemplate.name == null)
+			return string.Empty;
 		return NinjaUtil.replace(optionTemplate.name, "+#", string.Empty);
 	}
 
 	public string getOptiongColor()
 	{
+		if (optionTemplate == null || optionTemplate.name == null)
+			return string.Empty;
 		return NinjaUtil.replace(optionTemplate.name, "$", string.Empty);
 	}
 }
