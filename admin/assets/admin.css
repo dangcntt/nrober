@@ -757,6 +757,16 @@ html, body {
   gap: 9px;
   margin-bottom: 5px;
 }
+.inv-card-head > div {
+  min-width: 0;
+  flex: 1;
+}
+.inv-del-btn {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: 3px 9px;
+  font-size: 11.5px;
+}
 
 /* Giftcode Visual Builder & Preview */
 .gc-visual-list {

@@ -1453,7 +1453,7 @@ try {
             }
             $stmt = $pdo->prepare(
                 'SELECT p.id, p.name, p.head, p.account_id, p.gender, p.data_inventory, p.data_point, ' .
-                'p.items_bag, p.items_box, p.point_sukien, p.point_maydam, a.username, a.vnd, a.vip, c.NAME AS clan_name ' .
+                'p.items_body, p.items_bag, p.items_box, p.point_sukien, p.point_maydam, a.username, a.vnd, a.vip, c.NAME AS clan_name ' .
                 'FROM player p LEFT JOIN account a ON a.id = p.account_id ' .
                 'LEFT JOIN clan c ON c.id = p.clan_id AND p.clan_id >= 0 WHERE p.id = ? LIMIT 1'
             );
@@ -1463,12 +1463,13 @@ try {
                 admin_json_response(['ok' => false, 'message' => 'Không tìm thấy nhân vật.'], 404);
             }
 
+            $body = nro_decode_items($p['items_body']);
             $bag = nro_decode_items($p['items_bag']);
             $box = nro_decode_items($p['items_box']);
 
             $itemIds = [];
             $optIds = [];
-            foreach ([$bag, $box] as $list) {
+            foreach ([$body, $bag, $box] as $list) {
                 foreach ($list as $slot) {
                     if ($slot['id'] >= 0) {
                         $itemIds[$slot['id']] = true;
@@ -1543,9 +1544,87 @@ try {
                     'gold' => is_array($inv) && isset($inv[0]) ? (int)$inv[0] : 0,
                     'gem' => is_array($inv) && isset($inv[1]) ? (int)$inv[1] : 0,
                     'ruby' => is_array($inv) && isset($inv[2]) ? (int)$inv[2] : 0,
+                    'body' => $enrich($body),
                     'bag' => $enrich($bag),
                     'box' => $enrich($box),
                 ],
+            ]);
+        }
+
+        case 'player_delete_item_slot': {
+            if ($method !== 'POST') {
+                admin_json_response(['ok' => false, 'message' => 'Chỉ hỗ trợ POST.'], 405);
+            }
+            $pid = (int)($in['player_id'] ?? 0);
+            $target = strtolower(trim((string)($in['target'] ?? 'bag')));
+            $slot = (int)($in['slot'] ?? -1);
+            $itemId = (int)($in['item_id'] ?? -1);
+            if ($pid <= 0 || !in_array($target, ['bag', 'box', 'body'], true) || $slot < 0 || $itemId < 0) {
+                admin_json_response(['ok' => false, 'message' => 'Tham số xóa ô vật phẩm không hợp lệ.'], 422);
+            }
+
+            $colMap = ['bag' => 'items_bag', 'box' => 'items_box', 'body' => 'items_body'];
+            $labelMap = ['bag' => 'Hành trang', 'box' => 'Rương đồ', 'body' => 'Đang mặc'];
+            $col = $colMap[$target];
+            $label = $labelMap[$target];
+
+            $br = admin_bridge_call('player_delete_item_slot', [
+                'player_id' => $pid,
+                'target' => $target,
+                'slot' => $slot,
+                'item_id' => $itemId,
+            ], 'POST', $currentUser);
+            if (!empty($br['reachable'])) {
+                if (admin_bridge_is_ok($br) && is_array($br['data'] ?? null)) {
+                    admin_audit_log($actor, 'players', "[LIVE] Xóa ô #{$slot} ({$label}) item #{$itemId} của player #{$pid}");
+                    admin_json_response($br['data'], $br['status']);
+                }
+                $brStatus = (int)($br['status'] ?? 502);
+                if ($brStatus < 400 || $brStatus > 599) {
+                    $brStatus = 502;
+                }
+                admin_json_response([
+                    'ok' => false,
+                    'mode' => 'live_bridge',
+                    'message' => (string)($br['data']['message'] ?? 'Java Bridge từ chối yêu cầu xóa ô vật phẩm (đã hủy ghi trực tiếp DB để tránh lệch RAM/DB).'),
+                ], $brStatus);
+            }
+
+            $pdo->beginTransaction();
+            try {
+                $ps = $pdo->prepare('SELECT id, name, items_bag, items_box, items_body FROM player WHERE id = ? LIMIT 1 FOR UPDATE');
+                $ps->execute([$pid]);
+                $p = $ps->fetch();
+                if (!$p) {
+                    $pdo->rollBack();
+                    admin_json_response(['ok' => false, 'message' => 'Không tìm thấy nhân vật.'], 404);
+                }
+                $slots = nro_decode_items($p[$col]);
+                if (!isset($slots[$slot]) || (int)$slots[$slot]['id'] !== $itemId || (int)$slots[$slot]['quantity'] <= 0) {
+                    $pdo->rollBack();
+                    admin_json_response(['ok' => false, 'message' => "Ô đồ #{$slot} đã thay đổi hoặc không còn khớp vật phẩm #{$itemId}."], 409);
+                }
+                $removedQty = (int)$slots[$slot]['quantity'];
+                $slots[$slot] = [
+                    'id' => -1,
+                    'quantity' => 0,
+                    'options' => [],
+                    'create_time' => (int)round(microtime(true) * 1000),
+                ];
+                $encoded = nro_encode_items($slots);
+                $up = $pdo->prepare("UPDATE player SET {$col} = ? WHERE id = ?");
+                $up->execute([$encoded, $pid]);
+                $pdo->commit();
+            } catch (Throwable $e) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                throw $e;
+            }
+            admin_audit_log($actor, 'players', "[DB] Xóa ô #{$slot} ({$label}) x{$removedQty} item #{$itemId} của {$p['name']} (#{$pid})");
+            admin_json_response([
+                'ok' => true,
+                'message' => "Đã xóa x{$removedQty} vật phẩm #{$itemId} ở ô #{$slot} ({$label}) của {$p['name']}.",
             ]);
         }
 

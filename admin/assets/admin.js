@@ -1763,15 +1763,22 @@
     if (!data.ok) { toast(data.message || 'Không tải được nhân vật', 'err'); return; }
     var p = data.player;
     document.getElementById('pmTitle').textContent = p.name + ' (#' + p.id + ') — Tài khoản: ' + p.username;
-    function renderItems(list) {
+    function renderItems(list, targetKey, targetLabel) {
       if (!list.length) return '<div style="color:var(--ink-muted);font-size:13px;padding:8px 0;">Trống.</div>';
       return '<div class="inv-grid">' + list.map(function (it) {
         var opts = (it.options || []).map(function (o) { return esc(o.label); }).join(' · ');
         return '<div class="inv-card">'
-          + '<div class="inv-card-head">' + iconHtml(it.icon_id, it.id, '') + '<div><strong>' + esc(it.name) + '</strong><div class="inv-meta">ID #' + it.id + ' · SL x' + it.quantity + '</div></div></div>'
+          + '<div class="inv-card-head">'
+            + iconHtml(it.icon_id, it.id, '')
+            + '<div><strong>' + esc(it.name) + '</strong><div class="inv-meta">Ô #' + it.slot + ' · ID #' + it.id + ' · SL x' + it.quantity + '</div></div>'
+            + '<button type="button" class="btn btn-sm btn-danger inv-del-btn" data-del-target="' + esc(targetKey) + '" data-del-label="' + esc(targetLabel) + '" data-del-slot="' + it.slot + '" data-del-id="' + it.id + '" data-del-name="' + esc(it.name) + '">Xóa</button>'
+          + '</div>'
           + '<div class="inv-opts">' + (opts || 'Không có chỉ số') + '</div></div>';
       }).join('') + '</div>';
     }
+    var bodyList = p.body || [];
+    var bagList = p.bag || [];
+    var boxList = p.box || [];
     document.getElementById('pmBody').innerHTML = ''
       + '<div class="form-grid" style="margin-bottom:14px;">'
         + '<div class="form-group"><label>Vàng</label><input id="qaGold" class="input num" type="number" value="' + p.gold + '"></div>'
@@ -1779,8 +1786,9 @@
         + '<div class="form-group"><label>Hồng ngọc</label><input id="qaRuby" class="input num" type="number" value="' + p.ruby + '"></div>'
         + '<div class="form-group" style="justify-content:flex-end;"><button type="button" id="qaSave" class="btn btn-primary">Lưu Vàng / Ngọc (Live)</button></div>'
       + '</div>'
-      + '<div class="inv-section"><strong>Hành trang (' + p.bag.length + ' vật phẩm)</strong>' + renderItems(p.bag) + '</div>'
-      + '<div class="inv-section"><strong>Rương đồ (' + p.box.length + ' vật phẩm)</strong>' + renderItems(p.box) + '</div>';
+      + '<div class="inv-section"><strong>Đang mặc (' + bodyList.length + ' vật phẩm)</strong>' + renderItems(bodyList, 'body', 'Đang mặc') + '</div>'
+      + '<div class="inv-section"><strong>Hành trang (' + bagList.length + ' vật phẩm)</strong>' + renderItems(bagList, 'bag', 'Hành trang') + '</div>'
+      + '<div class="inv-section"><strong>Rương đồ (' + boxList.length + ' vật phẩm)</strong>' + renderItems(boxList, 'box', 'Rương đồ') + '</div>';
 
     document.getElementById('playerModal').classList.add('is-open');
     document.getElementById('qaSave').addEventListener('click', async function () {
@@ -1792,6 +1800,35 @@
       });
       toast(res.message || 'Đã lưu', res.ok ? 'ok' : 'err');
       if (res.ok) loadPlayers();
+    });
+    document.querySelectorAll('#pmBody [data-del-slot]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        var target = btn.getAttribute('data-del-target');
+        var label = btn.getAttribute('data-del-label');
+        var slot = Number(btn.getAttribute('data-del-slot'));
+        var itemId = Number(btn.getAttribute('data-del-id'));
+        var name = btn.getAttribute('data-del-name') || ('#' + itemId);
+        if (!window.confirm('Xóa vật phẩm [' + name + '] (ID #' + itemId + ') ở ô #' + slot + ' (' + label + ') của ' + p.name + '?')) return;
+        btn.disabled = true;
+        try {
+          var res = await apiPost('player_delete_item_slot', {
+            player_id: p.id,
+            target: target,
+            slot: slot,
+            item_id: itemId
+          });
+          toast(res.message || (res.ok ? 'Đã xóa vật phẩm' : 'Không thể xóa vật phẩm'), res.ok ? 'ok' : 'err');
+          if (res.ok) {
+            await openPlayerDetail(pid);
+            loadPlayers();
+          } else {
+            btn.disabled = false;
+          }
+        } catch (err) {
+          btn.disabled = false;
+          toast('Lỗi xóa vật phẩm: ' + (err && err.message ? err.message : err), 'err');
+        }
+      });
     });
   }
   document.getElementById('pmClose').addEventListener('click', function () {
