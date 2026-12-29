@@ -2797,16 +2797,21 @@ namespace Mod.ModMenu
             };
             stVScroll = new GUIStyle(GUIStyle.none)
             {
+                name = "verticalscrollbar",
                 fixedWidth = 6f,
                 normal = { background = null }
             };
             stVThumb = new GUIStyle(GUIStyle.none)
             {
+                name = "verticalscrollbarthumb",
                 fixedWidth = 6f,
                 border = new RectOffset(0, 0, 5, 5),
                 normal = { background = texScrollThumb }
             };
+            GUI.skin.verticalScrollbar = stVScroll;
             GUI.skin.verticalScrollbarThumb = stVThumb;
+            GUI.skin.verticalScrollbarUpButton = GUIStyle.none;
+            GUI.skin.verticalScrollbarDownButton = GUIStyle.none;
         }
 
         // ============================================================
