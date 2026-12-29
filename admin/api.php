@@ -1453,7 +1453,7 @@ try {
             }
             $stmt = $pdo->prepare(
                 'SELECT p.id, p.name, p.head, p.account_id, p.gender, p.data_inventory, p.data_point, ' .
-                'p.items_body, p.items_bag, p.items_box, p.point_sukien, p.point_maydam, a.username, a.vnd, a.vip, c.NAME AS clan_name ' .
+                'p.skills, p.pet, p.items_body, p.items_bag, p.items_box, p.point_sukien, p.point_maydam, a.username, a.vnd, a.vip, c.NAME AS clan_name ' .
                 'FROM player p LEFT JOIN account a ON a.id = p.account_id ' .
                 'LEFT JOIN clan c ON c.id = p.clan_id AND p.clan_id >= 0 WHERE p.id = ? LIMIT 1'
             );
@@ -1526,6 +1526,69 @@ try {
 
             $dp = json_decode((string)$p['data_point'], true);
             $inv = json_decode((string)$p['data_inventory'], true);
+            $skillNameMap = [
+                -1 => 'Chưa mở',
+                0 => 'Dragon', 1 => 'Kamejoko', 2 => 'Demon', 3 => 'Masenko',
+                4 => 'Galick', 5 => 'Antomic', 6 => 'Thái Dương Hạ San',
+                7 => 'Trị Thương', 8 => 'Tái Tạo NL', 9 => 'Kaioken',
+                10 => 'Quả Cầu Kênh Khi', 11 => 'Makankosappo', 12 => 'Đẻ Trứng',
+                13 => 'Biến Khỉ', 14 => 'Tự Sát', 17 => 'Liên Hoàn',
+                18 => 'Socola', 19 => 'Khiên NL', 20 => 'Dịch Chuyển',
+                21 => 'Huýt Sáo', 22 => 'Thôi Miên', 23 => 'Trói',
+                24 => 'Super Kame', 25 => 'Liên Hoàn Chưởng', 26 => 'Ma Phong Ba',
+            ];
+            $decodeSkillList = static function (?string $raw) use ($skillNameMap): array {
+                $arr = json_decode((string)$raw, true);
+                if (!is_array($arr)) {
+                    return [];
+                }
+                $out = [];
+                foreach ($arr as $idx => $entry) {
+                    $row = is_string($entry) ? json_decode($entry, true) : $entry;
+                    if (!is_array($row) || count($row) < 2) {
+                        continue;
+                    }
+                    $sid = (int)$row[0];
+                    $lv = (int)$row[1];
+                    $out[] = [
+                        'slot' => $idx + 1,
+                        'id' => $sid,
+                        'level' => $lv,
+                        'name' => $skillNameMap[$sid] ?? ('Skill #' . $sid),
+                    ];
+                }
+                return $out;
+            };
+            $masterSkills = $decodeSkillList($p['skills'] ?? '[]');
+            $petRoot = json_decode((string)($p['pet'] ?? '[]'), true);
+            $petOut = ['has_pet' => false];
+            if (is_array($petRoot) && count($petRoot) >= 4) {
+                $pInfo = is_string($petRoot[0]) ? json_decode($petRoot[0], true) : $petRoot[0];
+                $pPt = is_string($petRoot[1]) ? json_decode($petRoot[1], true) : $petRoot[1];
+                if (is_array($pInfo) && is_array($pPt) && count($pInfo) >= 6 && count($pPt) >= 12) {
+                    $petOut = [
+                        'has_pet' => true,
+                        'type' => (int)$pInfo[0],
+                        'gender' => (int)$pInfo[1],
+                        'name' => (string)$pInfo[2],
+                        'fusion_type' => (int)$pInfo[3],
+                        'status' => (int)$pInfo[5],
+                        'limit_power' => (int)$pPt[0],
+                        'power' => (int)$pPt[1],
+                        'tiem_nang' => (int)$pPt[2],
+                        'stamina' => (int)$pPt[3],
+                        'max_stamina' => (int)$pPt[4],
+                        'hpg' => (int)$pPt[5],
+                        'mpg' => (int)$pPt[6],
+                        'dameg' => (int)$pPt[7],
+                        'defg' => (int)$pPt[8],
+                        'critg' => (int)$pPt[9],
+                        'hp' => (int)$pPt[10],
+                        'mp' => (int)$pPt[11],
+                        'skills' => $decodeSkillList(is_string($petRoot[3]) ? $petRoot[3] : json_encode($petRoot[3])),
+                    ];
+                }
+            }
 
             admin_json_response([
                 'ok' => true,
@@ -1537,18 +1600,221 @@ try {
                     'username' => (string)($p['username'] ?? ''),
                     'gender' => (int)$p['gender'],
                     'clan_name' => (string)($p['clan_name'] ?? ''),
+                    'limit_power' => is_array($dp) && isset($dp[0]) ? (int)$dp[0] : 0,
                     'power' => is_array($dp) && isset($dp[1]) ? (int)$dp[1] : 0,
+                    'tiem_nang' => is_array($dp) && isset($dp[2]) ? (int)$dp[2] : 0,
                     'hp_goc' => is_array($dp) && isset($dp[5]) ? (int)$dp[5] : 0,
                     'ki_goc' => is_array($dp) && isset($dp[6]) ? (int)$dp[6] : 0,
                     'dame_goc' => is_array($dp) && isset($dp[7]) ? (int)$dp[7] : 0,
+                    'def_goc' => is_array($dp) && isset($dp[8]) ? (int)$dp[8] : 0,
+                    'crit_goc' => is_array($dp) && isset($dp[9]) ? (int)$dp[9] : 0,
                     'gold' => is_array($inv) && isset($inv[0]) ? (int)$inv[0] : 0,
                     'gem' => is_array($inv) && isset($inv[1]) ? (int)$inv[1] : 0,
                     'ruby' => is_array($inv) && isset($inv[2]) ? (int)$inv[2] : 0,
+                    'skills' => $masterSkills,
+                    'pet' => $petOut,
                     'body' => $enrich($body),
                     'bag' => $enrich($bag),
                     'box' => $enrich($box),
                 ],
             ]);
+        }
+
+        case 'player_control_action': {
+            if ($method !== 'POST') {
+                admin_json_response(['ok' => false, 'message' => 'Chỉ hỗ trợ POST.'], 405);
+            }
+            $pid = (int)($in['player_id'] ?? 0);
+            $op = strtolower(trim((string)($in['op'] ?? '')));
+            $allowedOps = ['save_master_stats', 'add_master_tnsm', 'max_master_skills', 'save_pet_stats', 'add_pet_tnsm', 'max_pet_skills'];
+            if ($pid <= 0 || !in_array($op, $allowedOps, true)) {
+                admin_json_response(['ok' => false, 'message' => 'Tham số điều khiển nhân vật không hợp lệ.'], 422);
+            }
+
+            $br = admin_bridge_call('player_control_action', $in, 'POST', $currentUser);
+            if (!empty($br['reachable'])) {
+                if (admin_bridge_is_ok($br) && is_array($br['data'] ?? null)) {
+                    admin_audit_log($actor, 'players', "[LIVE] Điều khiển {$op} player #{$pid}");
+                    admin_json_response(array_merge(['ok' => true], $br['data']), $br['status']);
+                }
+                $brStatus = (int)($br['status'] ?? 502);
+                if ($brStatus < 400 || $brStatus > 599) {
+                    $brStatus = 502;
+                }
+                admin_json_response([
+                    'ok' => false,
+                    'mode' => 'live_bridge',
+                    'message' => (string)($br['data']['message'] ?? 'Java Bridge từ chối thao tác (đã hủy ghi trực tiếp DB để tránh lệch RAM/DB).'),
+                ], $brStatus);
+            }
+
+            $pdo->beginTransaction();
+            try {
+                $ps = $pdo->prepare('SELECT id, name, gender, data_point, skills, pet FROM player WHERE id = ? LIMIT 1 FOR UPDATE');
+                $ps->execute([$pid]);
+                $p = $ps->fetch();
+                if (!$p) {
+                    $pdo->rollBack();
+                    admin_json_response(['ok' => false, 'message' => 'Không tìm thấy nhân vật.'], 404);
+                }
+                $pname = (string)$p['name'];
+                $pGender = (int)$p['gender'];
+                $msg = '';
+
+                if ($op === 'save_master_stats') {
+                    $dp = json_decode((string)$p['data_point'], true);
+                    if (!is_array($dp)) {
+                        $dp = [0, 2000, 2000, 1000, 1000, 2000, 2000, 100, 20, 0, 2000, 2000];
+                    }
+                    while (count($dp) < 12) {
+                        $dp[] = 0;
+                    }
+                    $dp[0] = max(0, min(15, (int)($in['limit_power'] ?? $dp[0])));
+                    $dp[1] = max(0, (int)($in['power'] ?? $dp[1]));
+                    $dp[2] = max(0, (int)($in['tiem_nang'] ?? $dp[2]));
+                    $dp[5] = max(1, min(2000000000, (int)($in['hpg'] ?? $dp[5])));
+                    $dp[6] = max(1, min(2000000000, (int)($in['mpg'] ?? $dp[6])));
+                    $dp[7] = max(1, min(2000000000, (int)($in['dameg'] ?? $dp[7])));
+                    $dp[8] = max(0, min(100000, (int)($in['defg'] ?? $dp[8])));
+                    $dp[9] = max(0, min(100, (int)($in['critg'] ?? $dp[9])));
+                    $pdo->prepare('UPDATE player SET data_point = ? WHERE id = ?')->execute([json_encode($dp), $pid]);
+                    $msg = "Đã lưu chỉ số Sư Phụ cho {$pname}.";
+                } elseif ($op === 'add_master_tnsm') {
+                    $amt = (int)($in['amount'] ?? 0);
+                    if ($amt < 1 || $amt > 500000000000) {
+                        $pdo->rollBack();
+                        admin_json_response(['ok' => false, 'message' => 'Số TNSM phải từ 1 đến 500 tỷ.'], 422);
+                    }
+                    $dp = json_decode((string)$p['data_point'], true);
+                    if (!is_array($dp) || count($dp) < 3) {
+                        $pdo->rollBack();
+                        admin_json_response(['ok' => false, 'message' => 'Dữ liệu data_point không hợp lệ.'], 422);
+                    }
+                    $dp[1] = (int)$dp[1] + $amt;
+                    $dp[2] = (int)$dp[2] + $amt;
+                    $pdo->prepare('UPDATE player SET data_point = ? WHERE id = ?')->execute([json_encode($dp), $pid]);
+                    $msg = 'Đã cộng +' . number_format($amt) . " TNSM Sư Phụ cho {$pname}.";
+                } elseif ($op === 'max_master_skills') {
+                    $planetSkills = $pGender === 1
+                        ? [2, 3, 7, 11, 12, 17, 18, 19]
+                        : ($pGender === 2 ? [4, 5, 8, 13, 14, 21, 23, 19]
+                        : [0, 1, 6, 9, 10, 20, 22, 19]);
+                    $skArr = json_decode((string)($p['skills'] ?? '[]'), true);
+                    if (!is_array($skArr)) {
+                        $skArr = [];
+                    }
+                    $seen = [];
+                    $newSk = [];
+                    foreach ($skArr as $entry) {
+                        $row = is_string($entry) ? json_decode($entry, true) : $entry;
+                        if (!is_array($row) || count($row) < 2) {
+                            continue;
+                        }
+                        $tid = (int)$row[0];
+                        $lastTime = isset($row[2]) ? (int)$row[2] : 0;
+                        $currLv = isset($row[3]) ? (int)$row[3] : 0;
+                        $seen[$tid] = true;
+                        $newSk[] = "[{$tid},7,{$lastTime},{$currLv}]";
+                    }
+                    foreach ($planetSkills as $tid) {
+                        if (!isset($seen[$tid])) {
+                            $newSk[] = "[{$tid},7,0,0]";
+                        }
+                    }
+                    $pdo->prepare('UPDATE player SET skills = ? WHERE id = ?')->execute([json_encode($newSk), $pid]);
+                    $msg = "Đã nâng full kỹ năng Sư Phụ lên cấp 7 cho {$pname}.";
+                } else {
+                    $petRoot = json_decode((string)($p['pet'] ?? '[]'), true);
+                    if (!is_array($petRoot) || count($petRoot) < 4) {
+                        $pdo->rollBack();
+                        admin_json_response(['ok' => false, 'message' => "Nhân vật {$pname} chưa có Đệ Tử."], 422);
+                    }
+                    $pInfo = is_string($petRoot[0]) ? json_decode($petRoot[0], true) : $petRoot[0];
+                    $pPt = is_string($petRoot[1]) ? json_decode($petRoot[1], true) : $petRoot[1];
+                    if (!is_array($pInfo) || !is_array($pPt) || count($pInfo) < 6 || count($pPt) < 12) {
+                        $pdo->rollBack();
+                        admin_json_response(['ok' => false, 'message' => 'Dữ liệu Đệ Tử không hợp lệ.'], 422);
+                    }
+                    if ($op === 'save_pet_stats') {
+                        $petName = trim((string)($in['name'] ?? $pInfo[2]));
+                        $pInfo[2] = $petName !== '' ? $petName : '$Đệ tử';
+                        $pInfo[0] = max(0, min(5, (int)($in['type'] ?? $pInfo[0])));
+                        $pPt[0] = max(0, min(15, (int)($in['limit_power'] ?? $pPt[0])));
+                        $pPt[1] = max(0, (int)($in['power'] ?? $pPt[1]));
+                        $pPt[2] = max(0, (int)($in['tiem_nang'] ?? $pPt[2]));
+                        $pPt[5] = max(1, min(2000000000, (int)($in['hpg'] ?? $pPt[5])));
+                        $pPt[6] = max(1, min(2000000000, (int)($in['mpg'] ?? $pPt[6])));
+                        $pPt[7] = max(1, min(2000000000, (int)($in['dameg'] ?? $pPt[7])));
+                        $pPt[8] = max(0, min(100000, (int)($in['defg'] ?? $pPt[8])));
+                        $pPt[9] = max(0, min(100, (int)($in['critg'] ?? $pPt[9])));
+                        $petRoot[0] = json_encode($pInfo, JSON_UNESCAPED_UNICODE);
+                        $petRoot[1] = json_encode($pPt);
+                        $msg = "Đã lưu chỉ số Đệ Tử của {$pname}.";
+                    } elseif ($op === 'add_pet_tnsm') {
+                        $amt = (int)($in['amount'] ?? 0);
+                        if ($amt < 1 || $amt > 500000000000) {
+                            $pdo->rollBack();
+                            admin_json_response(['ok' => false, 'message' => 'Số TNSM đệ tử phải từ 1 đến 500 tỷ.'], 422);
+                        }
+                        $pPt[1] = (int)$pPt[1] + $amt;
+                        $pPt[2] = (int)$pPt[2] + $amt;
+                        $petRoot[1] = json_encode($pPt);
+                        $msg = 'Đã cộng +' . number_format($amt) . " TNSM Đệ Tử cho {$pname}.";
+                    } elseif ($op === 'max_pet_skills') {
+                        $petType = (int)$pInfo[0];
+                        $petGender = (int)$pInfo[1];
+                        $maxSlots = in_array($petType, [2, 3, 4], true) ? 6 : ($petType === 5 ? 5 : 4);
+                        $skArr = json_decode(is_string($petRoot[3]) ? $petRoot[3] : json_encode($petRoot[3]), true);
+                        if (!is_array($skArr)) {
+                            $skArr = [];
+                        }
+                        $defaults = [
+                            $petGender === 1 ? 2 : ($petGender === 2 ? 4 : 0),
+                            $petGender === 1 ? 3 : ($petGender === 2 ? 5 : 1),
+                            $petGender === 1 ? 8 : 6,
+                            $petGender === 1 ? 12 : ($petGender === 2 ? 19 : 13),
+                            $petGender === 1 ? 26 : ($petGender === 2 ? 25 : 24),
+                            $petGender === 1 ? 24 : 26,
+                        ];
+                        $newSk = [];
+                        $s5Id = -1;
+                        for ($i = 0; $i < $maxSlots; $i++) {
+                            $tid = -1;
+                            $lastTime = 0;
+                            $currLv = 0;
+                            if (isset($skArr[$i])) {
+                                $row = is_string($skArr[$i]) ? json_decode($skArr[$i], true) : $skArr[$i];
+                                if (is_array($row) && count($row) >= 2) {
+                                    $tid = (int)$row[0];
+                                    $lastTime = isset($row[2]) ? (int)$row[2] : 0;
+                                    $currLv = isset($row[3]) ? (int)$row[3] : 0;
+                                }
+                            }
+                            if ($tid < 0) {
+                                $tid = $defaults[$i];
+                                if ($i === 5 && $tid === $s5Id) {
+                                    $tid = ($s5Id === 24) ? 26 : 24;
+                                }
+                            }
+                            if ($i === 4) {
+                                $s5Id = $tid;
+                            }
+                            $newSk[] = "[{$tid},7,{$lastTime},{$currLv}]";
+                        }
+                        $petRoot[3] = json_encode($newSk);
+                        $msg = "Đã mở & nâng full {$maxSlots} kỹ năng Đệ Tử lên cấp 7 cho {$pname}.";
+                    }
+                    $pdo->prepare('UPDATE player SET pet = ? WHERE id = ?')->execute([json_encode($petRoot, JSON_UNESCAPED_UNICODE), $pid]);
+                }
+                $pdo->commit();
+            } catch (Throwable $e) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                throw $e;
+            }
+            admin_audit_log($actor, 'players', "[DB] {$msg}");
+            admin_json_response(['ok' => true, 'message' => $msg]);
         }
 
         case 'player_delete_item_slot': {

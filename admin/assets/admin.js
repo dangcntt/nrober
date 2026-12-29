@@ -1732,13 +1732,17 @@
         + '<td class="col-num">' + fmt(p.power) + '</td>'
         + '<td class="col-num">' + fmt(p.gold) + ' / ' + fmt(p.gem) + ' / ' + fmt(p.ruby) + '</td>'
         + '<td><div class="toolbar">'
+          + '<button type="button" class="btn btn-sm btn-ok" data-p-ctrl="' + p.id + '">Điều khiển</button>'
           + '<button type="button" class="btn btn-sm" data-p-detail="' + p.id + '">Xem túi đồ</button>'
           + '<button type="button" class="btn btn-sm btn-primary" data-p-push="' + p.id + '" data-p-name="' + esc(p.name) + '">Push Đồ</button>'
           + '<button type="button" class="btn btn-sm btn-danger" data-p-kick="' + p.id + '" data-p-kname="' + esc(p.name) + '">Kick</button>'
         + '</div></td></tr>';
     }).join('');
+    tb.querySelectorAll('[data-p-ctrl]').forEach(function (btn) {
+      btn.addEventListener('click', function () { openPlayerDetail(Number(btn.dataset.pCtrl), 'master'); });
+    });
     tb.querySelectorAll('[data-p-detail]').forEach(function (btn) {
-      btn.addEventListener('click', function () { openPlayerDetail(Number(btn.dataset.pDetail)); });
+      btn.addEventListener('click', function () { openPlayerDetail(Number(btn.dataset.pDetail), 'bag'); });
     });
     tb.querySelectorAll('[data-p-push]').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -1761,11 +1765,14 @@
   }
   document.getElementById('btnPlayerSearch').addEventListener('click', loadPlayers);
 
-  async function openPlayerDetail(pid) {
+  async function openPlayerDetail(pid, activeTab) {
+    var tab = activeTab || 'bag';
     var data = await apiGet('player_detail', { id: pid });
     if (!data.ok) { toast(data.message || 'Không tải được nhân vật', 'err'); return; }
     var p = data.player;
-    document.getElementById('pmTitle').textContent = p.name + ' (#' + p.id + ') — Tài khoản: ' + p.username;
+    var pet = p.pet || { has_pet: false };
+    document.getElementById('pmTitle').textContent = p.name + ' (#' + p.id + ') — Tài khoản: ' + p.username + ' ' + planetLabel(p.gender);
+
     function renderItems(list, targetKey, targetLabel) {
       if (!list.length) return '<div style="color:var(--ink-muted);font-size:13px;padding:8px 0;">Trống.</div>';
       return '<div class="inv-grid">' + list.map(function (it) {
@@ -1779,21 +1786,147 @@
           + '<div class="inv-opts">' + (opts || 'Không có chỉ số') + '</div></div>';
       }).join('') + '</div>';
     }
+    function renderSkillChips(skills) {
+      if (!skills || !skills.length) return '<div style="color:var(--ink-muted);font-size:13px;">Chưa có dữ liệu kỹ năng.</div>';
+      return '<div class="pm-skill-grid">' + skills.map(function (sk) {
+        var locked = Number(sk.id) < 0 || Number(sk.level) <= 0;
+        var maxed = Number(sk.level) >= 7;
+        var cls = maxed ? 'is-max' : (locked ? 'is-lock' : '');
+        return '<div class="pm-skill-chip ' + cls + '">'
+          + '<span>' + (sk.slot ? ('Ô ' + sk.slot + ': ') : '') + esc(sk.name || ('#' + sk.id)) + '</span>'
+          + '<strong>' + (locked ? 'Chưa học' : ('Lv ' + sk.level)) + '</strong></div>';
+      }).join('') + '</div>';
+    }
+
     var bodyList = p.body || [];
     var bagList = p.bag || [];
     var boxList = p.box || [];
-    document.getElementById('pmBody').innerHTML = ''
-      + '<div class="form-grid" style="margin-bottom:14px;">'
-        + '<div class="form-group"><label>Vàng</label><input id="qaGold" class="input num" type="number" value="' + p.gold + '"></div>'
-        + '<div class="form-group"><label>Ngọc xanh</label><input id="qaGem" class="input num" type="number" value="' + p.gem + '"></div>'
-        + '<div class="form-group"><label>Hồng ngọc</label><input id="qaRuby" class="input num" type="number" value="' + p.ruby + '"></div>'
-        + '<div class="form-group" style="justify-content:flex-end;"><button type="button" id="qaSave" class="btn btn-primary">Lưu Vàng / Ngọc (Live)</button></div>'
+    var petTypeLabels = { 0: 'Thường', 1: 'Mabư', 2: 'Uub (Endgame · 6 skill)', 3: 'Kid Beer (Endgame · 6 skill)', 4: 'Kid Jiren (Endgame · 6 skill)', 5: 'Black Goku (5 skill)' };
+
+    var masterHtml = ''
+      + '<div class="pm-panel">'
+        + '<div class="pm-panel-title">Tài sản nhanh</div>'
+        + '<div class="form-grid">'
+          + '<div class="form-group"><label>Vàng</label><input id="qaGold" class="input num" type="number" value="' + p.gold + '"></div>'
+          + '<div class="form-group"><label>Ngọc xanh</label><input id="qaGem" class="input num" type="number" value="' + p.gem + '"></div>'
+          + '<div class="form-group"><label>Hồng ngọc</label><input id="qaRuby" class="input num" type="number" value="' + p.ruby + '"></div>'
+          + '<div class="form-group" style="justify-content:flex-end;"><button type="button" id="qaSave" class="btn btn-primary">Lưu Vàng / Ngọc</button></div>'
+        + '</div>'
       + '</div>'
+      + '<div class="pm-panel">'
+        + '<div class="pm-panel-title">Chỉ số Sư Phụ</div>'
+        + '<div class="form-grid">'
+          + '<div class="form-group"><label>Sức mạnh</label><input id="msPower" class="input num" type="number" min="0" value="' + (p.power || 0) + '"></div>'
+          + '<div class="form-group"><label>Tiềm năng</label><input id="msTiemNang" class="input num" type="number" min="0" value="' + (p.tiem_nang || 0) + '"></div>'
+          + '<div class="form-group"><label>Giới hạn SM (0-15)</label><input id="msLimit" class="input num" type="number" min="0" max="15" value="' + (p.limit_power || 0) + '"></div>'
+          + '<div class="form-group"><label>HP gốc</label><input id="msHpg" class="input num" type="number" min="1" value="' + (p.hp_goc || 0) + '"></div>'
+          + '<div class="form-group"><label>KI gốc</label><input id="msMpg" class="input num" type="number" min="1" value="' + (p.ki_goc || 0) + '"></div>'
+          + '<div class="form-group"><label>SĐ gốc</label><input id="msDameg" class="input num" type="number" min="1" value="' + (p.dame_goc || 0) + '"></div>'
+          + '<div class="form-group"><label>Giáp gốc</label><input id="msDefg" class="input num" type="number" min="0" value="' + (p.def_goc || 0) + '"></div>'
+          + '<div class="form-group"><label>Chí mạng gốc (%)</label><input id="msCritg" class="input num" type="number" min="0" max="100" value="' + (p.crit_goc || 0) + '"></div>'
+        + '</div>'
+        + '<div class="toolbar" style="justify-content:flex-end;margin-top:10px;"><button type="button" id="btnSaveMasterStats" class="btn btn-primary">Lưu chỉ số Sư Phụ (Live)</button></div>'
+      + '</div>'
+      + '<div class="pm-panel">'
+        + '<div class="pm-panel-title">Cộng nhanh TNSM Sư Phụ</div>'
+        + '<div class="toolbar" style="gap:8px;flex-wrap:wrap;">'
+          + '<input id="msTnsmAmt" class="input num" type="number" min="1" value="10000000000" style="width:200px;max-width:100%;">'
+          + '<button type="button" class="chip-btn" data-ms-tnsm="1000000000">+1 Tỷ</button>'
+          + '<button type="button" class="chip-btn" data-ms-tnsm="10000000000">+10 Tỷ</button>'
+          + '<button type="button" class="chip-btn" data-ms-tnsm="50000000000">+50 Tỷ</button>'
+          + '<button type="button" class="chip-btn" data-ms-tnsm="100000000000">+100 Tỷ</button>'
+          + '<button type="button" id="btnAddMasterTnsm" class="btn btn-ok">+ Cộng TNSM SP</button>'
+        + '</div>'
+      + '</div>'
+      + '<div class="pm-panel">'
+        + '<div class="pm-panel-head">'
+          + '<div class="pm-panel-title" style="margin:0;">Kỹ năng Sư Phụ (' + ((p.skills || []).length) + ')</div>'
+          + '<button type="button" id="btnMaxMasterSkills" class="btn btn-primary">⚡ Cộng Full Skill SP lên cấp 7</button>'
+        + '</div>'
+        + renderSkillChips(p.skills || [])
+      + '</div>';
+
+    var petHtml = '';
+    if (!pet.has_pet) {
+      petHtml = '<div class="pm-panel" style="color:var(--ink-muted);text-align:center;padding:24px;">Nhân vật này chưa sở hữu Đệ Tử.</div>';
+    } else {
+      var typeOpts = [0, 1, 2, 3, 4, 5].map(function (t) {
+        return '<option value="' + t + '"' + (Number(pet.type) === t ? ' selected' : '') + '>' + esc(petTypeLabels[t]) + '</option>';
+      }).join('');
+      petHtml = ''
+        + '<div class="pm-panel">'
+          + '<div class="pm-panel-title">Thông tin &amp; Chỉ số Đệ Tử</div>'
+          + '<div class="form-grid">'
+            + '<div class="form-group"><label>Tên đệ tử</label><input id="petName" class="input" value="' + esc(pet.name || '$Đệ tử') + '"></div>'
+            + '<div class="form-group"><label>Loại đệ tử</label><select id="petType" class="select">' + typeOpts + '</select></div>'
+            + '<div class="form-group"><label>Giới hạn SM (0-15)</label><input id="petLimit" class="input num" type="number" min="0" max="15" value="' + (pet.limit_power || 0) + '"></div>'
+            + '<div class="form-group"><label>Sức mạnh</label><input id="petPower" class="input num" type="number" min="0" value="' + (pet.power || 0) + '"></div>'
+            + '<div class="form-group"><label>Tiềm năng</label><input id="petTiemNang" class="input num" type="number" min="0" value="' + (pet.tiem_nang || 0) + '"></div>'
+            + '<div class="form-group"><label>HP gốc</label><input id="petHpg" class="input num" type="number" min="1" value="' + (pet.hpg || 0) + '"></div>'
+            + '<div class="form-group"><label>KI gốc</label><input id="petMpg" class="input num" type="number" min="1" value="' + (pet.mpg || 0) + '"></div>'
+            + '<div class="form-group"><label>SĐ gốc</label><input id="petDameg" class="input num" type="number" min="1" value="' + (pet.dameg || 0) + '"></div>'
+            + '<div class="form-group"><label>Giáp gốc</label><input id="petDefg" class="input num" type="number" min="0" value="' + (pet.defg || 0) + '"></div>'
+            + '<div class="form-group"><label>Chí mạng gốc (%)</label><input id="petCritg" class="input num" type="number" min="0" max="100" value="' + (pet.critg || 0) + '"></div>'
+          + '</div>'
+          + '<div class="toolbar" style="justify-content:flex-end;margin-top:10px;"><button type="button" id="btnSavePetStats" class="btn btn-primary">Lưu chỉ số Đệ Tử (Live)</button></div>'
+        + '</div>'
+        + '<div class="pm-panel">'
+          + '<div class="pm-panel-title">Cộng nhanh TNSM Đệ Tử</div>'
+          + '<div class="toolbar" style="gap:8px;flex-wrap:wrap;">'
+            + '<input id="petTnsmAmt" class="input num" type="number" min="1" value="10000000000" style="width:200px;max-width:100%;">'
+            + '<button type="button" class="chip-btn" data-pet-tnsm="1000000000">+1 Tỷ</button>'
+            + '<button type="button" class="chip-btn" data-pet-tnsm="10000000000">+10 Tỷ</button>'
+            + '<button type="button" class="chip-btn" data-pet-tnsm="50000000000">+50 Tỷ</button>'
+            + '<button type="button" class="chip-btn" data-pet-tnsm="100000000000">+100 Tỷ</button>'
+            + '<button type="button" id="btnAddPetTnsm" class="btn btn-ok">+ Cộng TNSM Đệ</button>'
+          + '</div>'
+        + '</div>'
+        + '<div class="pm-panel">'
+          + '<div class="pm-panel-head">'
+            + '<div class="pm-panel-title" style="margin:0;">Kỹ năng Đệ Tử (' + ((pet.skills || []).length) + ' ô)</div>'
+            + '<button type="button" id="btnMaxPetSkills" class="btn btn-primary">⚡ Mở &amp; Max Full Skill Đệ lên cấp 7</button>'
+          + '</div>'
+          + renderSkillChips(pet.skills || [])
+        + '</div>';
+    }
+
+    var bagHtml = ''
       + '<div class="inv-section"><strong>Đang mặc (' + bodyList.length + ' vật phẩm)</strong>' + renderItems(bodyList, 'body', 'Đang mặc') + '</div>'
       + '<div class="inv-section"><strong>Hành trang (' + bagList.length + ' vật phẩm)</strong>' + renderItems(bagList, 'bag', 'Hành trang') + '</div>'
       + '<div class="inv-section"><strong>Rương đồ (' + boxList.length + ' vật phẩm)</strong>' + renderItems(boxList, 'box', 'Rương đồ') + '</div>';
 
+    document.getElementById('pmBody').innerHTML = ''
+      + '<div class="pm-tabs">'
+        + '<button type="button" class="pm-tab' + (tab === 'master' ? ' is-active' : '') + '" data-pm-tab="master">Chỉ số &amp; Skill SP</button>'
+        + '<button type="button" class="pm-tab' + (tab === 'pet' ? ' is-active' : '') + '" data-pm-tab="pet">Đệ Tử ' + (pet.has_pet ? ('(' + esc(pet.name) + ')') : '(Chưa có)') + '</button>'
+        + '<button type="button" class="pm-tab' + (tab === 'bag' ? ' is-active' : '') + '" data-pm-tab="bag">Túi đồ (' + (bodyList.length + bagList.length + boxList.length) + ')</button>'
+      + '</div>'
+      + '<div class="pm-tab-pane' + (tab === 'master' ? ' is-active' : '') + '" data-pm-pane="master">' + masterHtml + '</div>'
+      + '<div class="pm-tab-pane' + (tab === 'pet' ? ' is-active' : '') + '" data-pm-pane="pet">' + petHtml + '</div>'
+      + '<div class="pm-tab-pane' + (tab === 'bag' ? ' is-active' : '') + '" data-pm-pane="bag">' + bagHtml + '</div>';
+
     document.getElementById('playerModal').classList.add('is-open');
+
+    document.querySelectorAll('#pmBody [data-pm-tab]').forEach(function (tbtn) {
+      tbtn.addEventListener('click', function () {
+        tab = tbtn.getAttribute('data-pm-tab');
+        document.querySelectorAll('#pmBody [data-pm-tab]').forEach(function (b) { b.classList.toggle('is-active', b === tbtn); });
+        document.querySelectorAll('#pmBody [data-pm-pane]').forEach(function (pn) { pn.classList.toggle('is-active', pn.getAttribute('data-pm-pane') === tab); });
+      });
+    });
+
+    async function runCtrl(payload, nextTab) {
+      var res = await apiPost('player_control_action', Object.assign({ player_id: p.id }, payload));
+      toast(res.message || (res.ok ? 'Thành công' : 'Không thực hiện được'), res.ok ? 'ok' : 'err');
+      if (res.ok) {
+        var modalEl = document.querySelector('#playerModal .modal');
+        var prevScroll = modalEl ? modalEl.scrollTop : 0;
+        await openPlayerDetail(pid, nextTab || tab);
+        if (modalEl) modalEl.scrollTop = prevScroll;
+        loadPlayers();
+      }
+    }
+
     document.getElementById('qaSave').addEventListener('click', async function () {
       var res = await apiPost('player_quick_assets', {
         id: p.id,
@@ -1804,6 +1937,58 @@
       toast(res.message || 'Đã lưu', res.ok ? 'ok' : 'err');
       if (res.ok) loadPlayers();
     });
+    document.getElementById('btnSaveMasterStats').addEventListener('click', function () {
+      runCtrl({
+        op: 'save_master_stats',
+        power: Number(document.getElementById('msPower').value || 0),
+        tiem_nang: Number(document.getElementById('msTiemNang').value || 0),
+        limit_power: Number(document.getElementById('msLimit').value || 0),
+        hpg: Number(document.getElementById('msHpg').value || 1),
+        mpg: Number(document.getElementById('msMpg').value || 1),
+        dameg: Number(document.getElementById('msDameg').value || 1),
+        defg: Number(document.getElementById('msDefg').value || 0),
+        critg: Number(document.getElementById('msCritg').value || 0)
+      }, 'master');
+    });
+    document.querySelectorAll('#pmBody [data-ms-tnsm]').forEach(function (b) {
+      b.addEventListener('click', function () { document.getElementById('msTnsmAmt').value = b.getAttribute('data-ms-tnsm'); });
+    });
+    document.getElementById('btnAddMasterTnsm').addEventListener('click', function () {
+      runCtrl({ op: 'add_master_tnsm', amount: Number(document.getElementById('msTnsmAmt').value || 0) }, 'master');
+    });
+    document.getElementById('btnMaxMasterSkills').addEventListener('click', function () {
+      if (!window.confirm('Nâng TOÀN BỘ kỹ năng Sư Phụ của ' + p.name + ' lên cấp 7?')) return;
+      runCtrl({ op: 'max_master_skills' }, 'master');
+    });
+
+    if (pet.has_pet) {
+      document.getElementById('btnSavePetStats').addEventListener('click', function () {
+        runCtrl({
+          op: 'save_pet_stats',
+          name: document.getElementById('petName').value.trim(),
+          type: Number(document.getElementById('petType').value || 0),
+          limit_power: Number(document.getElementById('petLimit').value || 0),
+          power: Number(document.getElementById('petPower').value || 0),
+          tiem_nang: Number(document.getElementById('petTiemNang').value || 0),
+          hpg: Number(document.getElementById('petHpg').value || 1),
+          mpg: Number(document.getElementById('petMpg').value || 1),
+          dameg: Number(document.getElementById('petDameg').value || 1),
+          defg: Number(document.getElementById('petDefg').value || 0),
+          critg: Number(document.getElementById('petCritg').value || 0)
+        }, 'pet');
+      });
+      document.querySelectorAll('#pmBody [data-pet-tnsm]').forEach(function (b) {
+        b.addEventListener('click', function () { document.getElementById('petTnsmAmt').value = b.getAttribute('data-pet-tnsm'); });
+      });
+      document.getElementById('btnAddPetTnsm').addEventListener('click', function () {
+        runCtrl({ op: 'add_pet_tnsm', amount: Number(document.getElementById('petTnsmAmt').value || 0) }, 'pet');
+      });
+      document.getElementById('btnMaxPetSkills').addEventListener('click', function () {
+        if (!window.confirm('Mở tất cả ô skill và nâng FULL kỹ năng Đệ Tử của ' + p.name + ' lên cấp 7?')) return;
+        runCtrl({ op: 'max_pet_skills' }, 'pet');
+      });
+    }
+
     document.querySelectorAll('#pmBody [data-del-slot]').forEach(function (btn) {
       btn.addEventListener('click', async function () {
         var target = btn.getAttribute('data-del-target');
@@ -1824,7 +2009,7 @@
           if (res.ok) {
             var modalEl = document.querySelector('#playerModal .modal');
             var prevScroll = modalEl ? modalEl.scrollTop : 0;
-            await openPlayerDetail(pid);
+            await openPlayerDetail(pid, 'bag');
             if (modalEl) modalEl.scrollTop = prevScroll;
             loadPlayers();
           } else {
