@@ -264,6 +264,7 @@ return [
     1747 => ['icon' => 14514, 'name' => 'Hộp quà Black Friday'],
     1749 => ['icon' => 14510, 'name' => 'Thú cưỡi Cây thông'],
     1751 => ['icon' => 14511, 'name' => 'Diều rồng băng'],
+    1774 => ['icon' => 14334, 'name' => 'Đệ Black Goku'],
     1791 => ['icon' => 14247, 'name' => 'Mảnh khỉ Oorazu'],
     1794 => ['icon' => 15412, 'name' => 'Con dấu'],
     1795 => ['icon' => 15359, 'name' => 'Bình hút năng lượng'],
