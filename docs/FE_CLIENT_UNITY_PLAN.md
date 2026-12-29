@@ -631,4 +631,19 @@ Phòng TN & Bang Hội|Lab & Clan
    - `cmd 120` sub `4/5/6` (Tủ đồ / VIP / Event) và toàn bộ tính năng mới (`BT4`, `BT5`, `+10`, `ĐTS`, Map `167–200`, Giftcode chiến dịch) đều đã khóa tuyệt đối chỉ Admin (`isAdmin()`) thấy/dùng cho đến khi mở cờ.
    - FE dùng tài khoản Admin **`1` / `1`** (đã có sẵn BT5 `#1933` trong hành trang sau khi chạy `scripts/sprint10_bt5_and_bt4_upgrade.sql`) để test đủ luồng Hợp thể BT5, Bà Hạt Mít (Nâng cấp BT4→BT5 & Mở chỉ số BT5 khóa 2 dòng `#1935`), và 14 map mới.
 
+**Kết quả FE hoàn tất & kiểm thử live Phần H5 (`v2.4.4`, 29/12/2026):**
+- **`Char.cs` (`setFusion`, Unity `client-unity`):** hỗ trợ đủ `cmd 125` `type = 6/8/9/10/11/12` (phát `Effect(38)` lóe sáng cho cả BT1..BT5 & Gogeta); sửa `fusion == 0 || fusion == 1` → `isNhapThe = false` (trước đây `NON_FUSION = 0` rơi vào nhánh `else` gây kẹt `isNhapThe = true`). Đã đồng bộ cùng fix `var1 == 0 || var1 == 1` sang **J2ME** (`src/nro/Char.java:b(byte)`, `javac -source 8 -target 8` exit `0`).
+- **`Mod/Utils.cs` (`usePorata` — phím `F` / chat `bt`):** thêm helper `getIndexItemBagByPriority(params short[])` (có null-check) và chuyển `usePorata()` sang `1933 (BT5) > 1930 (BT4) > 1819 (BT3) > 921 (BT2) > 454 (BT1)` đảm bảo ưu tiên tuyệt đối theo cấp, không phụ thuộc vị trí ô túi đồ.
+- **`Mod/ModMenu/CyberModUI.cs`:** tăng `DISPLAY_VERSION = "2.4.4"` (giữ nguyên 100% UI gốc NRO & `GameMidlet.VERSION = "2.4.0"`).
+- **Icon & cache `vsItem = 23` / `vsMap = 10`:** Unity tải icon động trực tiếp từ server (không nhúng bundle offline). Đã xác nhận đủ **13 bộ icon** (`26217/26262/26274`, `29228/29233/29240/29288/29304`, `29322..29326`) trên cả `x1..x4` trong `origin/main`.
+- **Kiểm thử live trên BE local `f18cdf782` (acc Admin `1` / `1`, `gender=0`, *Làng Mori* `m7`):**
+  - `h5_bag_tab4.png`: `#1933` *Bông tai Porata cấp 5 [+5]* hiển thị icon **`29324`** sắc nét, không mất icon.
+  - `h5_after_chat_bt_1s.png`: lệnh chat `bt` ưu tiên chọn **BT5 `#1933` (ô 52)** thay vì **BT3 `#1819` (ô 5)** → HP tăng `400M → 575,01M` (`+43,75%`), KI `100M → 143,75M`, phát silhouette trắng `Effect(38)` đúng lúc.
+  - `h5_bt5_fused.png`: ngoại hình BT5 Trái Đất (`2122/2125/2126` *Gogeta UI-Ego*) sắc nét, đủ đầu/thân/chân, đứng chuẩn mặt đất ở `60 FPS`.
+  - `h5_bt5_refused.png`: `SendKeys "f"` tách hợp thể về `400M / 100M` và trả về ngoại hình cũ (`#1817`) sạch sẽ. `Player.log`: **`0` C# gameplay exceptions**, **`UPDOWN_WARNINGS=0`**.
+  - **Lưu ý nhỏ để BE/FE theo dõi:**
+    1. `PlayerQoLService.handleBongTai` (`src/services/PlayerQoLService.java:407`) hiện mới kiểm tra tới **BT4 (`#1930`)**, chưa bổ sung **BT5 (`#1933`)** và alias `"bt5"`.
+    2. Trong ảnh chụp live `h5_bt5_fused.png` / `h5_bt5_unfused.png`, **aura vàng-trắng 3 lớp `292/302/312`** chưa thấy rõ quanh *Gogeta UI-Ego* (ảnh sau đó hiển thị hiệu ứng tím mặc định của `clevel >= 16` / `paintSuperEffFront` khi đứng yên, cũng còn xuất hiện trên ảnh sau khi tách hợp thể) — đề xuất kiểm tra thêm khi test trực tiếp với *Tủ Hào Quang*.
+    3. Trên bản Windows Dev, phím đơn `keybd_event` không kích hoạt `usePorata()` ổn định bằng `SendKeys` / chat `bt` (khi test thủ công bằng bàn phím thật vẫn dùng `F` bình thường; đã ghi nhận để kiểm chứng thêm nếu có người chơi báo).
+
 
