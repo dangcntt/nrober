@@ -1,24 +1,76 @@
 -- ============================================================================
--- Custom Animated Titles (Danh Hieu):
---   1. "Tra thu tuoi tho"          (idEffect=324, data_badges=51, item=2000, icon=31863)
---   2. "Sieu cap tra thu tuoi tho" (idEffect=325, data_badges=52, item=2001, icon=31864)
--- Also adds both to Santa Shop Danh Hieu (tab 44/45) & grants items #2000/#2001
--- into the bag of admin (#1367 / username='1') so admin can activate immediately.
+-- Cleanup out-of-range #2000 / #2001 items (caused admin login crash!)
+-- & migrate 2 custom 8-frame animated titles onto safe in-range slots:
+--   1. "Tra thu tuoi tho"          (idEffect=324, data_badges=51, item=1998, icon=31863)
+--   2. "Sieu cap tra thu tuoi tho" (idEffect=325, data_badges=52, item=1999, icon=31864)
+-- Does NOT auto-inject into admin's bag so admin logs in cleanly immediately.
 -- Idempotent, MariaDB 10.4 & MySQL 8.0 compatible, UTF-8 no BOM, LF, zero USE.
 -- ============================================================================
 
 SET NAMES utf8mb4;
 
--- 1. Upsert Item Templates (type=36 Danh Hieu, description <= 75 chars)
+-- 1. Remove any broken [2000,...] and [2001,...] slots from player bags/boxes/body
+UPDATE `player`
+SET `items_bag` = CONCAT(
+  LEFT(`items_bag`, LOCATE('"[2000,', `items_bag`) - 1),
+  '"[-1,0,\\"[]\\",0]"',
+  SUBSTRING(`items_bag`, LOCATE(']"', `items_bag`, LOCATE('"[2000,', `items_bag`) + 6) + 2)
+)
+WHERE LOCATE('"[2000,', `items_bag`) > 0;
+
+UPDATE `player`
+SET `items_bag` = CONCAT(
+  LEFT(`items_bag`, LOCATE('"[2001,', `items_bag`) - 1),
+  '"[-1,0,\\"[]\\",0]"',
+  SUBSTRING(`items_bag`, LOCATE(']"', `items_bag`, LOCATE('"[2001,', `items_bag`) + 6) + 2)
+)
+WHERE LOCATE('"[2001,', `items_bag`) > 0;
+
+UPDATE `player`
+SET `items_box` = CONCAT(
+  LEFT(`items_box`, LOCATE('"[2000,', `items_box`) - 1),
+  '"[-1,0,\\"[]\\",0]"',
+  SUBSTRING(`items_box`, LOCATE(']"', `items_box`, LOCATE('"[2000,', `items_box`) + 6) + 2)
+)
+WHERE LOCATE('"[2000,', `items_box`) > 0;
+
+UPDATE `player`
+SET `items_box` = CONCAT(
+  LEFT(`items_box`, LOCATE('"[2001,', `items_box`) - 1),
+  '"[-1,0,\\"[]\\",0]"',
+  SUBSTRING(`items_box`, LOCATE(']"', `items_box`, LOCATE('"[2001,', `items_box`) + 6) + 2)
+)
+WHERE LOCATE('"[2001,', `items_box`) > 0;
+
+UPDATE `player`
+SET `items_body` = CONCAT(
+  LEFT(`items_body`, LOCATE('"[2000,', `items_body`) - 1),
+  '"[-1,0,\\"[]\\",0]"',
+  SUBSTRING(`items_body`, LOCATE(']"', `items_body`, LOCATE('"[2000,', `items_body`) + 6) + 2)
+)
+WHERE LOCATE('"[2000,', `items_body`) > 0;
+
+UPDATE `player`
+SET `items_body` = CONCAT(
+  LEFT(`items_body`, LOCATE('"[2001,', `items_body`) - 1),
+  '"[-1,0,\\"[]\\",0]"',
+  SUBSTRING(`items_body`, LOCATE(']"', `items_body`, LOCATE('"[2001,', `items_body`) + 6) + 2)
+)
+WHERE LOCATE('"[2001,', `items_body`) > 0;
+
+DELETE FROM `item_shop` WHERE `temp_id` IN (2000, 2001);
+DELETE FROM `item_template` WHERE `id` IN (2000, 2001);
+
+-- 2. Upsert safe in-range Item Templates #1998 & #1999 (type=36 Danh Hieu, desc <= 75 chars)
 INSERT INTO `item_template` (
   `id`, `TYPE`, `gender`, `NAME`, `description`, `level`,
   `icon_id`, `part`, `is_up_to_up`, `power_require`,
   `gold`, `gem`, `head`, `body`, `leg`
 ) VALUES
-  (2000, 36, 3, 'Danh hiệu Trả thù tuổi thơ',
+  (1998, 36, 3, 'Danh hiệu Trả thù tuổi thơ',
    'Kích hoạt danh hiệu Trả thù tuổi thơ (+15% SĐ/HP/KI, +8% SĐCM, +3% CM)',
    0, 31863, 324, 0, 0, 0, 0, -1, -1, -1),
-  (2001, 36, 3, 'Danh hiệu Siêu cấp trả thù tuổi thơ',
+  (1999, 36, 3, 'Danh hiệu Siêu cấp trả thù tuổi thơ',
    'Danh hiệu tối thượng (+25% SĐ/HP/KI, +15% SĐCM, +5% CM, +5% Né)',
    0, 31864, 325, 0, 0, 0, 0, -1, -1, -1)
 ON DUPLICATE KEY UPDATE
@@ -35,11 +87,11 @@ ON DUPLICATE KEY UPDATE
   `body` = VALUES(`body`),
   `leg` = VALUES(`leg`);
 
--- 2. Upsert data_badges (#51 & #52 -> idEffect 324 & 325)
+-- 3. Upsert data_badges (#51 & #52 -> idEffect 324/325, idItem 1998/1999)
 INSERT INTO `data_badges` (`id`, `idEffect`, `idItem`, `NAME`, `Options`) VALUES
-  (51, 324, 2000, 'Trả thù tuổi thơ',
+  (51, 324, 1998, 'Trả thù tuổi thơ',
    '[{"param":15,"id":50},{"param":15,"id":77},{"param":15,"id":103},{"param":8,"id":5},{"param":3,"id":14}]'),
-  (52, 325, 2001, 'Siêu cấp trả thù tuổi thơ',
+  (52, 325, 1999, 'Siêu cấp trả thù tuổi thơ',
    '[{"param":25,"id":50},{"param":25,"id":77},{"param":25,"id":103},{"param":15,"id":5},{"param":5,"id":14},{"param":5,"id":108}]')
 ON DUPLICATE KEY UPDATE
   `idEffect` = VALUES(`idEffect`),
@@ -47,12 +99,12 @@ ON DUPLICATE KEY UPDATE
   `NAME` = VALUES(`NAME`),
   `Options` = VALUES(`Options`);
 
--- 3. Upsert into Santa Shop Danh Hieu (tab 44 = Danh Hieu, tab 45 = So Huu)
+-- 4. Upsert Santa Shop Danh Hieu (tab 44 = Danh Hieu, tab 45 = So Huu)
 INSERT INTO `item_shop` (`id`, `tab_id`, `temp_id`, `is_new`, `is_sell`, `type_sell`, `cost`, `icon_spec`, `create_time`) VALUES
-  (1021, 44, 2000, 1, 1, 1, 0, 0, NOW()),
-  (1022, 44, 2001, 1, 1, 1, 0, 0, NOW()),
-  (1023, 45, 2000, 1, 1, 1, 0, 0, NOW()),
-  (1024, 45, 2001, 1, 1, 1, 0, 0, NOW())
+  (1021, 44, 1998, 1, 1, 1, 0, 0, NOW()),
+  (1022, 44, 1999, 1, 1, 1, 0, 0, NOW()),
+  (1023, 45, 1998, 1, 1, 1, 0, 0, NOW()),
+  (1024, 45, 1999, 1, 1, 1, 0, 0, NOW())
 ON DUPLICATE KEY UPDATE
   `tab_id` = VALUES(`tab_id`),
   `temp_id` = VALUES(`temp_id`),
@@ -62,39 +114,11 @@ ON DUPLICATE KEY UPDATE
   `cost` = VALUES(`cost`),
   `icon_spec` = VALUES(`icon_spec`);
 
--- 4. Grant #2000 (Tra thu tuoi tho) & #2001 (Sieu cap tra thu tuoi tho) to admin (#1367 / username='1')
-UPDATE `player` p
-INNER JOIN `account` a ON a.`id` = p.`account_id`
-SET p.`items_bag` = CONCAT(
-  LEFT(p.`items_bag`, LOCATE('"[-1,0,\\"[]\\",', p.`items_bag`) - 1),
-  '"[2000,1,\\"[\\\\\\"[50,15]\\\\\\",\\\\\\"[77,15]\\\\\\",\\\\\\"[103,15]\\\\\\",\\\\\\"[5,8]\\\\\\",\\\\\\"[14,3]\\\\\\",\\\\\\"[30,0]\\\\\\"]\\",1798536000000]"',
-  SUBSTRING(
-    p.`items_bag`,
-    LOCATE(']"', p.`items_bag`, LOCATE('"[-1,0,\\"[]\\",', p.`items_bag`) + 14) + 2
-  )
-)
-WHERE (p.`id` = 1367 OR a.`username` = '1')
-  AND LOCATE('"[2000,1,', p.`items_bag`) = 0
-  AND LOCATE('"[-1,0,\\"[]\\",', p.`items_bag`) > 0;
-
-UPDATE `player` p
-INNER JOIN `account` a ON a.`id` = p.`account_id`
-SET p.`items_bag` = CONCAT(
-  LEFT(p.`items_bag`, LOCATE('"[-1,0,\\"[]\\",', p.`items_bag`) - 1),
-  '"[2001,1,\\"[\\\\\\"[50,25]\\\\\\",\\\\\\"[77,25]\\\\\\",\\\\\\"[103,25]\\\\\\",\\\\\\"[5,15]\\\\\\",\\\\\\"[14,5]\\\\\\",\\\\\\"[108,5]\\\\\\",\\\\\\"[30,0]\\\\\\"]\\",1798536000001]"',
-  SUBSTRING(
-    p.`items_bag`,
-    LOCATE(']"', p.`items_bag`, LOCATE('"[-1,0,\\"[]\\",', p.`items_bag`) + 14) + 2
-  )
-)
-WHERE (p.`id` = 1367 OR a.`username` = '1')
-  AND LOCATE('"[2001,1,', p.`items_bag`) = 0
-  AND LOCATE('"[-1,0,\\"[]\\",', p.`items_bag`) > 0;
-
--- 5. Quick verify output
+-- 5. Confirm cleanup on admin (#1367 / username='1')
 SELECT p.`id`, p.`name`, a.`username`,
-       LOCATE('"[2000,1,', p.`items_bag`) > 0 AS has_dh_tttt,
-       LOCATE('"[2001,1,', p.`items_bag`) > 0 AS has_dh_sc_tttt
+       LOCATE('"[2000,', p.`items_bag`) = 0 AND LOCATE('"[2001,', p.`items_bag`) = 0 AS bag_cleaned_2000_2001,
+       (SELECT COUNT(*) FROM `item_template` WHERE `id` IN (1998, 1999)) AS safe_templates_ready,
+       (SELECT COUNT(*) FROM `item_template` WHERE `id` >= 2000) AS out_of_range_templates
 FROM `player` p
 INNER JOIN `account` a ON a.`id` = p.`account_id`
 WHERE p.`id` = 1367 OR a.`username` = '1';

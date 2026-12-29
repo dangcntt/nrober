@@ -13184,20 +13184,23 @@ public final class RunCoreSelfTests {
                 && waApiPhp.contains("case 'player_delete_item_slot':"),
                 "W46 player_delete_item_slot wired in Java Bridge (bag/box/body + updatePlayer) and Web Admin API");
 
-        // Custom animated titles: #324 "Tra thu tuoi tho" & #325 "Sieu cap tra thu tuoi tho"
-        assertTrue(data.DataGame.vsItem >= 24, "W46 DataGame.vsItem bumped to >= 24 for custom titles #2000/#2001");
+        // Custom 8-frame animated titles: #324 "Tra thu tuoi tho" (#1998) & #325 "Sieu cap tra thu tuoi tho" (#1999)
+        assertTrue(data.DataGame.vsItem >= 25, "W46 DataGame.vsItem bumped to >= 25 for safe #1998/#1999 titles");
+        String beardevSrc = Files.readString(Path.of("src/database/beardev.java"), StandardCharsets.UTF_8);
+        assertTrue(countOccurrences(beardevSrc, "tempId >= 0 && tempId < Manager.ITEM_TEMPLATES.size()") >= 4,
+                "W46 beardev guards body/bag/box/lucky_round against out-of-range item tempId");
         String useItemSrc = Files.readString(Path.of("src/services_func/UseItem.java"), StandardCharsets.UTF_8);
         assertTrue(useItemSrc.contains("case 36:") && useItemSrc.contains("private void useDanhHieuItem("),
                 "W46 UseItem handles type 36 direct badge activation");
-        for (int[] spec : new int[][]{{324, 608, 176, 31863}, {325, 768, 208, 31864}}) {
+        for (int[] spec : new int[][]{{324, 992, 304, 31863}, {325, 1008, 352, 31864}}) {
             int eid = spec[0], bw4 = spec[1], bh4 = spec[2], iconId = spec[3];
             Path datPath = Files.exists(Path.of("data/effdata/DataEffect_" + eid))
                     ? Path.of("data/effdata/DataEffect_" + eid)
                     : Path.of("New/data/effdata/DataEffect_" + eid);
-            assertTrue(Files.exists(datPath) && Files.size(datPath) == 83L,
-                    "W46 DataEffect_" + eid + " exists and matches 83-byte 4-frame format");
+            assertTrue(Files.exists(datPath) && Files.size(datPath) == 175L,
+                    "W46 DataEffect_" + eid + " exists and matches 175-byte 8-frame KOL format");
             byte[] dat = Files.readAllBytes(datPath);
-            assertEq(4, dat[0] & 0xFF, "W46 DataEffect_" + eid + " has n_img=4");
+            assertEq(8, dat[0] & 0xFF, "W46 DataEffect_" + eid + " has n_img=8");
             assertEq(0, dat[dat.length - 2] & 0xFF, "W46 DataEffect_" + eid + " trailer byte 0");
             assertEq(0, dat[dat.length - 1] & 0xFF, "W46 DataEffect_" + eid + " trailer byte 1");
             for (int z = 1; z <= 4; z++) {

@@ -1,9 +1,12 @@
 # -*- coding: utf-8 -*-
-"""Generate 2 custom animated NRO titles (Danh Hieu):
-- #324: "Tra Thu Tuoi Tho" (item #2000, icon #31863, data_badges #51)
-  x1 frame: 76x22, 2x2 sheet -> x1=152x44, x2=304x88, x3=456x132, x4=608x176
-- #325: "Sieu Cap Tra Thu Tuoi Tho" (item #2001, icon #31864, data_badges #52)
-  x1 frame: 96x26, 2x2 sheet -> x1=192x52, x2=384x104, x3=576x156, x4=768x208
+"""Generate 2 vibrant 8-frame NRO VIP animated titles (NO rectangular box!):
+Matching KOL NRO (#226) exact DataEffect binary format (175B):
+  n_img=8 (4x2 grid), n_frames=8 (1 part/frame), arr=40 [0x5..7x5], trailer=00 00.
+
+- #324: "Tra Thu Tuoi Tho" (item #1998, icon #31863, data_badges #51)
+  x1 frame: 62x38 -> x1=248x76, x2=496x152, x3=744x228, x4=992x304 (dx=-31, dy=-38)
+- #325: "Sieu Cap Tra Thu Tuoi Tho" (item #1999, icon #31864, data_badges #52)
+  x1 frame: 64x44 -> x1=256x88, x2=512x176, x3=768x264, x4=1024x352 (dx=-32, dy=-44)
 
 Outputs to BOTH data/ and New/data/:
 - effdata/DataEffect_324, DataEffect_325
@@ -15,7 +18,7 @@ from __future__ import annotations
 import math
 import pathlib
 import struct
-from typing import Tuple
+from typing import List, Tuple
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
@@ -29,461 +32,496 @@ def load_font(size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(str(FONT_BOLD), size)
 
 
-def draw_star4(draw: ImageDraw.ImageDraw, cx: float, cy: float, r_outer: float, r_inner: float, fill: Tuple[int, ...]) -> None:
+def draw_star4(d: ImageDraw.ImageDraw, cx: float, cy: float, r_out: float, r_in: float, fill: Tuple[int, ...]) -> None:
     pts = []
     for i in range(8):
         ang = -math.pi / 2 + i * math.pi / 4
-        r = r_outer if i % 2 == 0 else r_inner
+        r = r_out if i % 2 == 0 else r_in
         pts.append((cx + math.cos(ang) * r, cy + math.sin(ang) * r))
-    draw.polygon(pts, fill=fill)
+    d.polygon(pts, fill=fill)
 
 
-def draw_star5(draw: ImageDraw.ImageDraw, cx: float, cy: float, r_outer: float, r_inner: float, fill: Tuple[int, ...]) -> None:
+def draw_star5(d: ImageDraw.ImageDraw, cx: float, cy: float, r_out: float, r_in: float, fill: Tuple[int, ...]) -> None:
     pts = []
     for i in range(10):
         ang = -math.pi / 2 + i * math.pi / 5
-        r = r_outer if i % 2 == 0 else r_inner
+        r = r_out if i % 2 == 0 else r_in
         pts.append((cx + math.cos(ang) * r, cy + math.sin(ang) * r))
-    draw.polygon(pts, fill=fill)
+    d.polygon(pts, fill=fill)
 
 
-def vertical_gradient_mask(w: int, h: int, top: Tuple[int, int, int], mid: Tuple[int, int, int], bot: Tuple[int, int, int]) -> Image.Image:
+def vgrad(w: int, h: int, top: Tuple[int, int, int], mid: Tuple[int, int, int], bot: Tuple[int, int, int]) -> Image.Image:
     grad = Image.new("RGBA", (w, h))
     px = grad.load()
     for y in range(h):
         t = y / max(1, h - 1)
         if t < 0.5:
             u = t * 2.0
-            r = int(top[0] + (mid[0] - top[0]) * u)
-            g = int(top[1] + (mid[1] - top[1]) * u)
-            b = int(top[2] + (mid[2] - top[2]) * u)
+            c = tuple(int(top[i] + (mid[i] - top[i]) * u) for i in range(3)) + (255,)
         else:
             u = (t - 0.5) * 2.0
-            r = int(mid[0] + (bot[0] - mid[0]) * u)
-            g = int(mid[1] + (bot[1] - mid[1]) * u)
-            b = int(mid[2] + (bot[2] - mid[2]) * u)
+            c = tuple(int(mid[i] + (bot[i] - mid[i]) * u) for i in range(3)) + (255,)
         for x in range(w):
-            px[x, y] = (r, g, b, 255)
+            px[x, y] = c
     return grad
 
 
-def fit_text_font(draw: ImageDraw.ImageDraw, text: str, max_w: int, start_size: int) -> ImageFont.FreeTypeFont:
-    sz = start_size
-    while sz > 12:
-        f = load_font(sz)
-        bb = draw.textbbox((0, 0), text, font=f)
-        if (bb[2] - bb[0]) <= max_w:
-            return f
-        sz -= 1
-    return load_font(12)
-
-
-def draw_gradient_text(
+def draw_double_outlined_text(
     base: Image.Image,
     text: str,
     cx: int,
     cy: int,
     font: ImageFont.FreeTypeFont,
     top_col: Tuple[int, int, int],
+    mid_col: Tuple[int, int, int],
     bot_col: Tuple[int, int, int],
-    outline_col: Tuple[int, int, int, int],
-    stroke_w: int = 3,
+    inner_stroke: Tuple[int, int, int, int],
+    outer_stroke: Tuple[int, int, int, int],
+    inner_w: int = 3,
+    outer_w: int = 6,
     glow_col: Tuple[int, int, int, int] | None = None,
+    shine_ratio: float | None = None,
 ) -> None:
-    tmp_draw = ImageDraw.Draw(base)
-    bb = tmp_draw.textbbox((0, 0), text, font=font, stroke_width=stroke_w)
+    td = ImageDraw.Draw(base)
+    bb = td.textbbox((0, 0), text, font=font, stroke_width=outer_w)
     tw, th = bb[2] - bb[0], bb[3] - bb[1]
     tx = int(cx - tw / 2 - bb[0])
     ty = int(cy - th / 2 - bb[1])
 
     if glow_col is not None:
-        glow = Image.new("RGBA", base.size, (0, 0, 0, 0))
-        gd = ImageDraw.Draw(glow)
-        gd.text((tx, ty), text, font=font, fill=glow_col, stroke_width=stroke_w + 2, stroke_fill=glow_col)
-        glow = glow.filter(ImageFilter.GaussianBlur(radius=3))
-        base.alpha_composite(glow)
+        gl = Image.new("RGBA", base.size, (0, 0, 0, 0))
+        ImageDraw.Draw(gl).text((tx, ty), text, font=font, fill=glow_col, stroke_width=outer_w + 3, stroke_fill=glow_col)
+        gl = gl.filter(ImageFilter.GaussianBlur(radius=4))
+        base.alpha_composite(gl)
 
-    # Drop shadow + solid dark outline
-    sd = ImageDraw.Draw(base)
-    sd.text((tx, ty + 2), text, font=font, fill=(10, 5, 5, 210), stroke_width=stroke_w, stroke_fill=(10, 5, 5, 210))
-    sd.text((tx, ty), text, font=font, fill=outline_col, stroke_width=stroke_w, stroke_fill=outline_col)
+    d = ImageDraw.Draw(base)
+    # Shadow
+    d.text((tx, ty + 3), text, font=font, fill=(10, 4, 8, 195), stroke_width=outer_w, stroke_fill=(10, 4, 8, 195))
+    # Outer stroke
+    d.text((tx, ty), text, font=font, fill=outer_stroke, stroke_width=outer_w, stroke_fill=outer_stroke)
+    # Inner stroke
+    d.text((tx, ty), text, font=font, fill=inner_stroke, stroke_width=inner_w, stroke_fill=inner_stroke)
 
-    # Gradient fill masked to glyphs
+    # Gradient face masked strictly to glyphs
     mask = Image.new("L", base.size, 0)
-    md = ImageDraw.Draw(mask)
-    md.text((tx, ty), text, font=font, fill=255)
-    grad = vertical_gradient_mask(base.width, base.height, top_col, (
-        (top_col[0] + bot_col[0]) // 2,
-        (top_col[1] + bot_col[1]) // 2,
-        (top_col[2] + bot_col[2]) // 2,
-    ), bot_col)
+    ImageDraw.Draw(mask).text((tx, ty), text, font=font, fill=255)
+    grad = vgrad(base.width, base.height, top_col, mid_col, bot_col)
+    if shine_ratio is not None:
+        sh = Image.new("RGBA", base.size, (0, 0, 0, 0))
+        sx = int(-30 + shine_ratio * (base.width + 60))
+        ImageDraw.Draw(sh).polygon([
+            (sx - 18, base.height),
+            (sx + 18, base.height),
+            (sx + 52, 0),
+            (sx + 16, 0),
+        ], fill=(255, 255, 255, 210))
+        sh = sh.filter(ImageFilter.GaussianBlur(radius=3))
+        grad.alpha_composite(sh)
     base.paste(grad, (0, 0), mask)
 
 
-def draw_dragon_ball(canvas: Image.Image, cx: int, cy: int, r: int, pulse: float = 1.0) -> None:
-    glow = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow)
-    gr = int(r * (1.55 + 0.25 * pulse))
-    gd.ellipse((cx - gr, cy - gr, cx + gr, cy + gr), fill=(255, 210, 60, int(110 + 55 * pulse)))
-    glow = glow.filter(ImageFilter.GaussianBlur(radius=3))
-    canvas.alpha_composite(glow)
+def draw_dragon_ball(canvas: Image.Image, cx: float, cy: float, r: int, stars: int = 4, glow_alpha: int = 160) -> None:
+    icx, icy = int(cx), int(cy)
+    gl = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    gr = int(r * 1.75)
+    ImageDraw.Draw(gl).ellipse((icx - gr, icy - gr, icx + gr, icy + gr), fill=(255, 195, 45, glow_alpha))
+    gl = gl.filter(ImageFilter.GaussianBlur(radius=4))
+    canvas.alpha_composite(gl)
 
     d = ImageDraw.Draw(canvas)
-    d.ellipse((cx - r - 2, cy - r - 2, cx + r + 2, cy + r + 2), fill=(110, 45, 5, 255))
-    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(255, 165, 15, 255))
-    d.ellipse((cx - r + 2, cy - r + 2, cx + r - 3, cy + r - 3), fill=(255, 210, 45, 255))
-    # Highlight crescent
-    d.ellipse((cx - r // 2 - 2, cy - r // 2 - 2, cx + 1, cy + 1), fill=(255, 250, 215, 210))
-    # 4 mini crimson stars
-    sr = max(2.2, r * 0.22)
-    off = r * 0.34
-    for sx, sy in [(cx - off, cy - off * 0.7), (cx + off, cy - off * 0.7), (cx - off, cy + off * 0.7), (cx + off, cy + off * 0.7)]:
-        draw_star5(d, sx, sy, sr, sr * 0.45, (215, 35, 20, 255))
+    d.ellipse((icx - r - 2, icy - r - 2, icx + r + 2, icy + r + 2), fill=(95, 28, 6, 255))
+    d.ellipse((icx - r, icy - r, icx + r, icy + r), fill=(245, 138, 12, 255))
+    d.ellipse((icx - r + 2, icy - r + 2, icx + r - 2, icy + r - 2), fill=(255, 196, 36, 255))
+    # Inner specular highlight
+    d.ellipse((icx - int(r * 0.58), icy - int(r * 0.62), icx - int(r * 0.05), icy - int(r * 0.08)), fill=(255, 252, 218, 225))
+    # Stars
+    sr = max(2.2, r * 0.21)
+    if stars == 4:
+        pts = [(-0.34, -0.26), (0.34, -0.26), (-0.34, 0.26), (0.34, 0.26)]
+    else:
+        pts = [(0, 0)] + [(0.48 * math.cos(i * math.pi / 3), 0.48 * math.sin(i * math.pi / 3)) for i in range(6)]
+    for ox, oy in pts:
+        draw_star5(d, icx + ox * r, icy + oy * r, sr, sr * 0.45, (215, 28, 18, 255))
 
 
-def apply_gleam(canvas: Image.Image, box_mask: Image.Image, pos_ratio: float, alpha: int = 120) -> None:
-    w, h = canvas.size
-    gleam = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(gleam)
-    x_center = int(-40 + pos_ratio * (w + 80))
-    bw = 30
-    gd.polygon([
-        (x_center - bw, h),
-        (x_center + bw, h),
-        (x_center + bw + 44, 0),
-        (x_center - bw + 44, 0),
-    ], fill=(255, 252, 220, alpha))
-    gd.polygon([
-        (x_center - bw // 3, h),
-        (x_center + bw // 3, h),
-        (x_center + bw // 3 + 44, 0),
-        (x_center - bw // 3 + 44, 0),
-    ], fill=(255, 255, 255, min(220, alpha + 70)))
-    gleam = gleam.filter(ImageFilter.GaussianBlur(radius=4))
-    empty = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    clipped = Image.composite(gleam, empty, box_mask)
-    canvas.alpha_composite(clipped)
+def draw_ki_ribbon(
+    canvas: Image.Image,
+    cx: float,
+    cy: float,
+    rx: float,
+    ry: float,
+    start_ang: float,
+    span_ang: float,
+    color_outer: Tuple[int, int, int, int],
+    color_core: Tuple[int, int, int, int],
+    max_w: float = 10.0,
+    steps: int = 30,
+) -> None:
+    layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    for i in range(steps):
+        t0 = i / steps
+        t1 = (i + 1) / steps
+        a0 = start_ang + t0 * span_ang
+        a1 = start_ang + t1 * span_ang
+        w_taper = math.sin(t0 * math.pi)
+        wo = max(1, int(max_w * (0.2 + 0.8 * w_taper)))
+        wc = max(1, int(wo * 0.48))
+        p0 = (cx + math.cos(a0) * rx, cy + math.sin(a0) * ry)
+        p1 = (cx + math.cos(a1) * rx, cy + math.sin(a1) * ry)
+        d.line([p0, p1], fill=color_outer, width=wo)
+        d.line([p0, p1], fill=color_core, width=wc)
+    layer = layer.filter(ImageFilter.GaussianBlur(radius=0.8))
+    canvas.alpha_composite(layer)
 
 
-def build_badge_324_frame(cell_w: int, cell_h: int, frame_idx: int) -> Image.Image:
-    """'Tra Thu Tuoi Tho' — Crimson/Gold metallic plaque + 4-star dragon ball + sweep gleam."""
-    img = Image.new("RGBA", (cell_w, cell_h), (0, 0, 0, 0))
-    px, py_top, py_bot = 14, 18, cell_h - 6
-    rect = (px, py_top, cell_w - px, py_bot)
-    rad = 14
+def draw_lightning(
+    canvas: Image.Image,
+    pts: List[Tuple[float, float]],
+    glow_col: Tuple[int, int, int, int],
+    core_col: Tuple[int, int, int, int] = (255, 255, 255, 255),
+    w: int = 3,
+) -> None:
+    gl = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    gd = ImageDraw.Draw(gl)
+    gd.line(pts, fill=glow_col, width=w + 4, joint="curve")
+    gl = gl.filter(ImageFilter.GaussianBlur(radius=2))
+    canvas.alpha_composite(gl)
+    d = ImageDraw.Draw(canvas)
+    d.line(pts, fill=glow_col, width=w + 1, joint="curve")
+    d.line(pts, fill=core_col, width=max(1, w - 1), joint="curve")
 
-    # Soft outer golden-red glow
-    pulse = 0.5 + 0.5 * math.sin(frame_idx * math.pi / 2)
-    glow = Image.new("RGBA", (cell_w, cell_h), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow)
-    gd.rounded_rectangle((px - 3, py_top - 3, cell_w - px + 3, py_bot + 3), radius=rad + 3, fill=(255, 110, 20, int(90 + 45 * pulse)))
-    glow = glow.filter(ImageFilter.GaussianBlur(radius=4))
-    img.alpha_composite(glow)
 
-    d = ImageDraw.Draw(img)
-    # Dark outer rim
-    d.rounded_rectangle((px - 2, py_top - 2, cell_w - px + 2, py_bot + 2), radius=rad + 2, fill=(75, 22, 8, 255))
-    # Gold outer frame
-    d.rounded_rectangle(rect, radius=rad, fill=(245, 190, 58, 255))
-    # Inner bevel
-    inner = (px + 4, py_top + 4, cell_w - px - 4, py_bot - 4)
-    d.rounded_rectangle(inner, radius=rad - 3, fill=(130, 30, 12, 255))
+def draw_flames_back(canvas: Image.Image, cx: int, base_y: int, frame_idx: int, w_span: int, h_max: int, palette: Tuple[Tuple[int, int, int], Tuple[int, int, int], Tuple[int, int, int]]) -> None:
+    gl = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    gd = ImageDraw.Draw(gl)
+    n_tongues = 11
+    for i in range(n_tongues):
+        frac = (i / (n_tongues - 1)) - 0.5
+        tx = cx + frac * w_span
+        phase = frame_idx * (math.pi / 4) + i * 1.15
+        height = h_max * (0.58 + 0.42 * (1.0 - abs(frac) * 1.45)) * (0.8 + 0.28 * math.sin(phase))
+        sway = math.sin(phase * 1.3) * 10
+        bw = 16 + 6 * math.cos(phase)
+        pts = [
+            (tx - bw, base_y + 10),
+            (tx - bw * 0.45 + sway * 0.4, base_y - height * 0.55),
+            (tx + sway, base_y - height),
+            (tx + bw * 0.45 + sway * 0.4, base_y - height * 0.55),
+            (tx + bw, base_y + 10),
+        ]
+        gd.polygon(pts, fill=palette[0] + (215,))
+        inner_pts = [
+            (tx - bw * 0.55, base_y + 6),
+            (tx + sway * 0.7, base_y - height * 0.78),
+            (tx + bw * 0.55, base_y + 6),
+        ]
+        gd.polygon(inner_pts, fill=palette[1] + (230,))
+    gl = gl.filter(ImageFilter.GaussianBlur(radius=3))
+    canvas.alpha_composite(gl)
 
-    # Crimson-to-burnt-orange gradient fill inside plaque
-    mask = Image.new("L", (cell_w, cell_h), 0)
-    md = ImageDraw.Draw(mask)
-    md.rounded_rectangle((px + 6, py_top + 6, cell_w - px - 6, py_bot - 6), radius=rad - 5, fill=255)
-    grad = vertical_gradient_mask(cell_w, cell_h, (220, 48, 32), (165, 18, 24), (110, 10, 16))
-    img.paste(grad, (0, 0), mask)
+    # Crisp inner flame tips
+    d = ImageDraw.Draw(canvas)
+    for i in range(0, n_tongues, 2):
+        frac = (i / (n_tongues - 1)) - 0.5
+        tx = cx + frac * w_span
+        phase = frame_idx * (math.pi / 4) + i * 1.15
+        height = h_max * (0.5 + 0.35 * (1.0 - abs(frac) * 1.4)) * (0.75 + 0.25 * math.sin(phase))
+        sway = math.sin(phase * 1.3) * 8
+        d.polygon([
+            (tx - 7, base_y),
+            (tx + sway, base_y - height * 0.85),
+            (tx + 7, base_y),
+        ], fill=palette[2] + (195,))
 
-    # Top gloss band
-    gloss = Image.new("RGBA", (cell_w, cell_h), (0, 0, 0, 0))
-    gld = ImageDraw.Draw(gloss)
-    gld.rounded_rectangle((px + 9, py_top + 8, cell_w - px - 9, (py_top + py_bot) // 2), radius=6, fill=(255, 220, 175, 52))
-    img.alpha_composite(gloss)
 
-    # Animated diagonal gleam across plaque
-    gleam_pos = [0.16, 0.44, 0.72, 0.94][frame_idx]
-    apply_gleam(img, mask, gleam_pos, alpha=110)
+def build_badge_324_frame(w: int, h: int, fi: int) -> Image.Image:
+    """#324 'TRẢ THÙ TUỔI THƠ' — 8-frame fiery Super Saiyan Ki + orbiting 4-star dragon ball (NO box!)."""
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    cx, cy = w // 2, h // 2 + 8
+    ang = fi * (2 * math.pi / 8)
 
-    # Small side corner gold rivets
-    d = ImageDraw.Draw(img)
-    cy_mid = (py_top + py_bot) // 2
-    for rx in [px + 12, cell_w - px - 12]:
-        d.ellipse((rx - 3, cy_mid - 3, rx + 3, cy_mid + 3), fill=(255, 232, 120, 255), outline=(110, 50, 8, 255), width=1)
-
-    # Vietnamese title text
-    text = "Trả Thù Tuổi Thơ"
-    font = fit_text_font(d, text, cell_w - 64, 34)
-    draw_gradient_text(
-        img,
-        text,
-        cx=cell_w // 2,
-        cy=(py_top + py_bot) // 2 + 2,
-        font=font,
-        top_col=(255, 252, 215),
-        bot_col=(255, 198, 52),
-        outline_col=(72, 14, 10, 255),
-        stroke_w=3,
-        glow_col=(255, 145, 25, 120),
+    # 1. Flickering Super Saiyan flame aura behind text
+    draw_flames_back(
+        img, cx, cy + 28, fi, w_span=196, h_max=98,
+        palette=((235, 58, 16), (255, 165, 22), (255, 245, 150)),
     )
 
-    # Top centered 4-star dragon ball crest + mini wing accents
-    cx = cell_w // 2
-    cy_crest = py_top - 2
-    d = ImageDraw.Draw(img)
-    for side in (-1, 1):
-        d.polygon([
-            (cx + side * 12, cy_crest + 2),
-            (cx + side * 28, cy_crest - 8),
-            (cx + side * 22, cy_crest + 6),
-        ], fill=(255, 210, 72, 255), outline=(120, 52, 8, 255))
-    draw_dragon_ball(img, cx, cy_crest, 11, pulse=pulse)
+    # 2. Orbiting golden Ki ribbon (back arc: sin < 0)
+    rx, ry = 98, 42
+    draw_ki_ribbon(img, cx, cy, rx, ry, start_ang=ang + math.pi * 0.9, span_ang=math.pi * 1.05,
+                   color_outer=(255, 110, 18, 210), color_core=(255, 246, 175, 235), max_w=13)
 
-    # Animated border sparkles (4 positions cycling across frames)
-    sparkles = [
-        (px + 20, py_top + 6, 8),
-        (cell_w - px - 22, py_bot - 8, 7),
-        (px + 42, py_bot - 6, 6),
-        (cell_w - px - 46, py_top + 5, 8),
-    ]
+    # Dragon ball behind text on frames 4..7
+    bx = cx + math.cos(ang) * rx
+    by = cy + math.sin(ang) * ry
+    ball_in_front = math.sin(ang) >= 0
+    if not ball_in_front:
+        draw_dragon_ball(img, bx, by, r=14, stars=4, glow_alpha=145)
+
+    # 3. Bold 2-line NRO cartoon Vietnamese text (NO rectangular box!)
+    shine = (fi / 7.0)
+    f1 = load_font(44)
+    f2 = load_font(42)
+    draw_double_outlined_text(
+        img, "TRẢ THÙ", cx, cy - 22, f1,
+        top_col=(255, 252, 200), mid_col=(255, 185, 38), bot_col=(235, 58, 18),
+        inner_stroke=(125, 20, 8, 255), outer_stroke=(42, 8, 4, 255),
+        inner_w=3, outer_w=6, glow_col=(255, 120, 20, 130), shine_ratio=shine,
+    )
+    draw_double_outlined_text(
+        img, "TUỔI THƠ", cx, cy + 22, f2,
+        top_col=(255, 255, 240), mid_col=(255, 224, 72), bot_col=(255, 128, 16),
+        inner_stroke=(155, 28, 10, 255), outer_stroke=(42, 8, 4, 255),
+        inner_w=3, outer_w=6, glow_col=(255, 180, 35, 130), shine_ratio=min(1.0, shine + 0.12),
+    )
+
+    # 4. Front Ki ribbon sweep + orbiting dragon ball (when in front)
+    draw_ki_ribbon(img, cx, cy + 4, rx - 4, ry - 4, start_ang=ang - 0.55, span_ang=math.pi * 0.72,
+                   color_outer=(255, 145, 20, 215), color_core=(255, 255, 215, 245), max_w=10)
+    if ball_in_front:
+        draw_dragon_ball(img, bx, by, r=16, stars=4, glow_alpha=185)
+
+    # 5. Crackling golden Ki lightning bolts cycling every frame
+    if fi % 2 == 0:
+        draw_lightning(img, [(cx - 108, cy + 12), (cx - 94, cy - 8), (cx - 102, cy - 18), (cx - 86, cy - 36)], (255, 210, 45, 235), w=2)
+    else:
+        draw_lightning(img, [(cx + 106, cy + 14), (cx + 94, cy - 6), (cx + 104, cy - 20), (cx + 88, cy - 38)], (255, 220, 65, 235), w=2)
+    if fi in (1, 5):
+        draw_lightning(img, [(cx - 28, cy - 52), (cx - 12, cy - 44), (cx - 18, cy - 34)], (255, 240, 120, 220), w=2)
+    if fi in (3, 7):
+        draw_lightning(img, [(cx + 32, cy + 42), (cx + 16, cy + 34), (cx + 22, cy + 24)], (255, 240, 120, 220), w=2)
+
+    # 6. Twinkling golden-white sparkles
     d = ImageDraw.Draw(img)
-    for i, (sx, sy, sr) in enumerate(sparkles):
-        phase = (i + frame_idx) % 4
-        if phase in (0, 2):
-            scale = 1.0 if phase == 0 else 0.65
-            draw_star4(d, sx, sy, sr * scale, sr * scale * 0.28, (255, 252, 210, 255))
+    sp = [
+        (cx - 96, cy - 36, 10), (cx + 98, cy - 34, 9),
+        (cx - 88, cy + 38, 8), (cx + 92, cy + 36, 10),
+        (cx, cy - 58, 11), (cx - 50, cy + 48, 7), (cx + 52, cy - 50, 8),
+    ]
+    for i, (sx, sy, sr) in enumerate(sp):
+        ph = (i + fi) % 8
+        if ph in (0, 1, 4):
+            sc = 1.15 if ph == 0 else (0.7 if ph == 1 else 0.9)
+            draw_star4(d, sx, sy, sr * sc, sr * sc * 0.26, (255, 252, 205, 255))
     return img
 
 
-def build_badge_325_frame(cell_w: int, cell_h: int, frame_idx: int) -> Image.Image:
-    """'Sieu Cap Tra Thu Tuoi Tho' — Royal Cosmic Purple/Platinum/Gold winged crown banner."""
-    img = Image.new("RGBA", (cell_w, cell_h), (0, 0, 0, 0))
-    px, py_top, py_bot = 28, 24, cell_h - 8
-    rect = (px, py_top, cell_w - px, py_bot)
-    rad = 16
-    pulse = 0.5 + 0.5 * math.sin(frame_idx * math.pi / 2)
-    cy_mid = (py_top + py_bot) // 2
+def draw_divine_wings(canvas: Image.Image, cx: int, cy: int, fi: int) -> None:
+    flap = math.sin(fi * math.pi / 4) * 10
+    col_a = (255, 215, 72, 240) if fi % 2 == 0 else (140, 238, 255, 240)
+    col_b = (165, 92, 255, 235) if fi % 2 == 0 else (255, 196, 68, 235)
+    gl = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    gd = ImageDraw.Draw(gl)
+    for s in (-1, 1):
+        bx = cx + s * 66
+        gd.polygon([(bx, cy - 10), (bx + s * 56, cy - 42 - flap), (bx + s * 42, cy - 4)], fill=col_a)
+        gd.polygon([(bx, cy + 4), (bx + s * 52, cy - 10 - flap * 0.5), (bx + s * 34, cy + 16)], fill=col_b)
+        gd.polygon([(bx, cy + 14), (bx + s * 38, cy + 18 + flap * 0.3), (bx + s * 20, cy + 32)], fill=col_a)
+    gl = gl.filter(ImageFilter.GaussianBlur(radius=3))
+    canvas.alpha_composite(gl)
+    d = ImageDraw.Draw(canvas)
+    for s in (-1, 1):
+        bx = cx + s * 66
+        d.polygon([(bx, cy - 10), (bx + s * 56, cy - 42 - flap), (bx + s * 42, cy - 4)], fill=col_a, outline=(38, 14, 72, 255))
+        d.polygon([(bx, cy + 4), (bx + s * 52, cy - 10 - flap * 0.5), (bx + s * 34, cy + 16)], fill=col_b, outline=(38, 14, 72, 255))
+        d.polygon([(bx, cy + 14), (bx + s * 38, cy + 18 + flap * 0.3), (bx + s * 20, cy + 32)], fill=col_a, outline=(38, 14, 72, 255))
 
-    # Aura halo behind entire winged badge
-    halo = Image.new("RGBA", (cell_w, cell_h), (0, 0, 0, 0))
-    hd = ImageDraw.Draw(halo)
-    hd.rounded_rectangle((px - 10, py_top - 6, cell_w - px + 10, py_bot + 6), radius=rad + 8, fill=(140, 82, 255, int(95 + 55 * pulse)))
-    hd.ellipse((cell_w // 2 - 46, py_top - 22, cell_w // 2 + 46, py_top + 18), fill=(255, 220, 85, int(95 + 55 * pulse)))
-    halo = halo.filter(ImageFilter.GaussianBlur(radius=6))
-    img.alpha_composite(halo)
 
-    # Energy wings flanking left and right
+def draw_rotating_halo(canvas: Image.Image, cx: int, cy: int, r: int, fi: int) -> None:
+    layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    # Soft outer divine ring
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), outline=(145, 225, 255, 195), width=5)
+    d.ellipse((cx - r + 7, cy - r + 7, cx + r - 7, cy + r - 7), outline=(255, 215, 78, 175), width=3)
+    # Rotating radial light spokes
+    rot = fi * (math.pi / 8)
+    for i in range(8):
+        a = rot + i * (math.pi / 4)
+        p0 = (cx + math.cos(a) * (r - 12), cy + math.sin(a) * (r - 12))
+        p1 = (cx + math.cos(a) * (r + 12), cy + math.sin(a) * (r + 12))
+        d.line([p0, p1], fill=(255, 245, 185, 210), width=4)
+    layer = layer.filter(ImageFilter.GaussianBlur(radius=2))
+    canvas.alpha_composite(layer)
+
+
+def build_badge_325_frame(w: int, h: int, fi: int) -> Image.Image:
+    """#325 'SIÊU CẤP TRẢ THÙ TUỔI THƠ' — 8-frame Ultra Instinct x Ultra Ego cosmic winged title (NO box!)."""
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    cx, cy = w // 2, h // 2 + 12
+    ang = fi * (2 * math.pi / 8)
+    pulse = 0.5 + 0.5 * math.sin(ang)
+
+    # 1. Cosmic violet-cyan glow aura + rotating divine halo + flapping wings
+    aura = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    ad = ImageDraw.Draw(aura)
+    ad.ellipse((cx - 108, cy - 68, cx + 108, cy + 62), fill=(120, 48, 225, int(115 + 45 * pulse)))
+    ad.ellipse((cx - 72, cy - 46, cx + 72, cy + 44), fill=(65, 210, 255, int(80 + 40 * (1 - pulse))))
+    aura = aura.filter(ImageFilter.GaussianBlur(radius=10))
+    img.alpha_composite(aura)
+
+    draw_rotating_halo(img, cx, cy - 4, r=58, fi=fi)
+    draw_divine_wings(img, cx, cy - 4, fi=fi)
+
+    # 2. Dual spiraling Ki streams (back arcs)
+    rx, ry = 100, 44
+    draw_ki_ribbon(img, cx, cy, rx, ry, start_ang=ang + math.pi, span_ang=math.pi,
+                   color_outer=(165, 65, 255, 220), color_core=(255, 220, 255, 235), max_w=13)
+    draw_ki_ribbon(img, cx, cy, rx, ry, start_ang=ang, span_ang=math.pi,
+                   color_outer=(55, 215, 255, 220), color_core=(240, 255, 255, 240), max_w=12)
+
+    # Twin orbiting Dragon Balls (4-star & 7-star, 180 deg apart)
+    b1x, b1y, b1f = cx + math.cos(ang) * rx, cy + math.sin(ang) * ry, math.sin(ang) >= 0
+    b2x, b2y, b2f = cx + math.cos(ang + math.pi) * rx, cy + math.sin(ang + math.pi) * ry, math.sin(ang + math.pi) >= 0
+    if not b1f:
+        draw_dragon_ball(img, b1x, b1y, r=13, stars=4, glow_alpha=145)
+    if not b2f:
+        draw_dragon_ball(img, b2x, b2y, r=13, stars=7, glow_alpha=145)
+
+    # 3. Radiant golden crown resting above SIÊU CẤP
     d = ImageDraw.Draw(img)
-    wing_col_outer = (255, 220, 95, 255) if frame_idx % 2 == 0 else (195, 245, 255, 255)
-    wing_col_inner = (155, 95, 255, 255) if frame_idx % 2 == 0 else (255, 195, 70, 255)
-    for side in (-1, 1):
-        bx = px + 6 if side == -1 else cell_w - px - 6
-        # Upper feather
-        d.polygon([
-            (bx, cy_mid - 14),
-            (bx + side * 24, cy_mid - 26 - int(3 * pulse)),
-            (bx + side * 14, cy_mid - 4),
-        ], fill=wing_col_outer, outline=(52, 24, 92, 255))
-        # Mid feather
-        d.polygon([
-            (bx, cy_mid - 4),
-            (bx + side * 26, cy_mid - 4),
-            (bx + side * 12, cy_mid + 8),
-        ], fill=wing_col_inner, outline=(52, 24, 92, 255))
-        # Lower feather
-        d.polygon([
-            (bx, cy_mid + 6),
-            (bx + side * 18, cy_mid + 16),
-            (bx + side * 6, cy_mid + 18),
-        ], fill=wing_col_outer, outline=(52, 24, 92, 255))
+    cy_cr = cy - 66
+    crown_pts = [
+        (cx - 28, cy_cr + 10), (cx - 34, cy_cr - 6), (cx - 14, cy_cr + 2),
+        (cx, cy_cr - 17),
+        (cx + 14, cy_cr + 2), (cx + 34, cy_cr - 6), (cx + 28, cy_cr + 10),
+    ]
+    d.polygon(crown_pts, fill=(255, 218, 65, 255), outline=(58, 22, 8, 255))
+    gem_col = (120, 250, 255, 255) if fi % 2 == 0 else (255, 110, 225, 255)
+    d.polygon([(cx, cy_cr - 10), (cx + 7, cy_cr - 1), (cx, cy_cr + 7), (cx - 7, cy_cr - 1)],
+              fill=gem_col, outline=(255, 255, 255, 255))
 
-    # Dark cosmic outer border + platinum/gold double bevel
-    d.rounded_rectangle((px - 3, py_top - 3, cell_w - px + 3, py_bot + 3), radius=rad + 3, fill=(28, 12, 54, 255))
-    d.rounded_rectangle(rect, radius=rad, fill=(255, 215, 88, 255))
-    d.rounded_rectangle((px + 3, py_top + 3, cell_w - px - 3, py_bot - 3), radius=rad - 2, fill=(235, 242, 255, 255))
-    d.rounded_rectangle((px + 5, py_top + 5, cell_w - px - 5, py_bot - 5), radius=rad - 4, fill=(66, 26, 125, 255))
+    # 4. 3-tier bold NRO VIP Vietnamese typography (animated iridescent gradient!)
+    shine = fi / 7.0
+    if fi % 4 in (0, 1):
+        t_top, t_mid, t_bot = (255, 255, 245), (255, 220, 72), (255, 115, 225)
+    else:
+        t_top, t_mid, t_bot = (235, 255, 255), (125, 232, 255), (255, 215, 78)
 
-    # Royal cosmic indigo -> deep violet -> obsidian gradient
-    mask = Image.new("L", (cell_w, cell_h), 0)
-    md = ImageDraw.Draw(mask)
-    md.rounded_rectangle((px + 7, py_top + 7, cell_w - px - 7, py_bot - 7), radius=rad - 5, fill=255)
-    grad = vertical_gradient_mask(cell_w, cell_h, (98, 42, 196), (48, 20, 108), (18, 10, 48))
-    img.paste(grad, (0, 0), mask)
-
-    # Subtle cyan cosmic sheen top band
-    sheen = Image.new("RGBA", (cell_w, cell_h), (0, 0, 0, 0))
-    sd = ImageDraw.Draw(sheen)
-    sd.rounded_rectangle((px + 10, py_top + 9, cell_w - px - 10, cy_mid - 1), radius=8, fill=(135, 225, 255, 58))
-    img.alpha_composite(sheen)
-
-    # Animated prismatic/gold energy wave gleam
-    gleam_pos = [0.12, 0.38, 0.66, 0.92][frame_idx]
-    apply_gleam(img, mask, gleam_pos, alpha=145)
-
-    # Crisp gold-white Vietnamese title text
-    d = ImageDraw.Draw(img)
-    text = "Siêu Cấp Trả Thù Tuổi Thơ"
-    font = fit_text_font(d, text, cell_w - 86, 28)
-    draw_gradient_text(
-        img,
-        text,
-        cx=cell_w // 2,
-        cy=cy_mid + 1,
-        font=font,
-        top_col=(255, 255, 240),
-        bot_col=(255, 210, 72),
-        outline_col=(26, 8, 52, 255),
-        stroke_w=3,
-        glow_col=(115, 215, 255, 130),
+    draw_double_outlined_text(
+        img, "SIÊU CẤP", cx, cy - 42, load_font(24),
+        top_col=(255, 255, 255), mid_col=(135, 242, 255), bot_col=(255, 212, 68),
+        inner_stroke=(68, 22, 130, 255), outer_stroke=(18, 6, 40, 255),
+        inner_w=2, outer_w=5, glow_col=(120, 230, 255, 150), shine_ratio=shine,
+    )
+    # Vector 5-point stars flanking SIÊU CẤP (no font tofu glyph!)
+    sd_star = ImageDraw.Draw(img)
+    star_col = (255, 232, 85, 255) if fi % 2 == 0 else (165, 248, 255, 255)
+    for sx_off in (-72, 72):
+        draw_star5(sd_star, cx + sx_off, cy - 42, 9.5, 4.2, (28, 10, 56, 255))
+        draw_star5(sd_star, cx + sx_off, cy - 42, 7.2, 3.1, star_col)
+    draw_double_outlined_text(
+        img, "TRẢ THÙ", cx, cy - 6, load_font(44),
+        top_col=t_top, mid_col=t_mid, bot_col=t_bot,
+        inner_stroke=(78, 20, 128, 255), outer_stroke=(18, 6, 40, 255),
+        inner_w=3, outer_w=6, glow_col=(185, 105, 255, 145), shine_ratio=shine,
+    )
+    draw_double_outlined_text(
+        img, "TUỔI THƠ", cx, cy + 36, load_font(42),
+        top_col=(255, 255, 245), mid_col=(255, 222, 72), bot_col=(125, 232, 255),
+        inner_stroke=(88, 22, 128, 255), outer_stroke=(18, 6, 40, 255),
+        inner_w=3, outer_w=6, glow_col=(90, 215, 255, 145), shine_ratio=min(1.0, shine + 0.14),
     )
 
-    # Top radiant golden crown + diamond gem
-    cx = cell_w // 2
-    cy_c = py_top - 1
-    d = ImageDraw.Draw(img)
-    crown_pts = [
-        (cx - 24, cy_c + 4),
-        (cx - 28, cy_c - 10),
-        (cx - 12, cy_c - 3),
-        (cx, cy_c - 19),
-        (cx + 12, cy_c - 3),
-        (cx + 28, cy_c - 10),
-        (cx + 24, cy_c + 4),
-    ]
-    d.polygon(crown_pts, fill=(255, 215, 65, 255), outline=(72, 32, 8, 255))
-    # Diamond center gem on crown
-    gem_col = (120, 245, 255, 255) if frame_idx % 2 == 0 else (255, 120, 210, 255)
-    d.polygon([(cx, cy_c - 13), (cx + 6, cy_c - 5), (cx, cy_c + 1), (cx - 6, cy_c - 5)], fill=gem_col, outline=(255, 255, 255, 255))
-    # Small orbs on crown tips
-    for ox, oy in [(cx - 28, cy_c - 10), (cx, cy_c - 19), (cx + 28, cy_c - 10)]:
-        d.ellipse((ox - 3, oy - 3, ox + 3, oy + 3), fill=(255, 252, 210, 255))
+    # 5. Front Ki ribbons + front orbiting dragon balls
+    draw_ki_ribbon(img, cx, cy + 4, rx - 2, ry - 4, start_ang=ang - 0.5, span_ang=math.pi * 0.65,
+                   color_outer=(90, 230, 255, 225), color_core=(255, 255, 255, 250), max_w=9)
+    if b1f:
+        draw_dragon_ball(img, b1x, b1y, r=15, stars=4, glow_alpha=190)
+    if b2f:
+        draw_dragon_ball(img, b2x, b2y, r=15, stars=7, glow_alpha=190)
 
-    # Cosmic star glints cycling across 4 frames
-    stars = [
-        (px + 22, py_top + 6, 10),
-        (cell_w - px - 22, py_top + 8, 9),
-        (px + 68, py_bot - 6, 8),
-        (cell_w - px - 68, py_bot - 6, 8),
-        (cx - 58, py_top - 2, 7),
-        (cx + 58, py_top - 2, 7),
+    # 6. Dual Ultra Instinct cyan + Ultra Ego magenta lightning arcs
+    if fi % 2 == 0:
+        draw_lightning(img, [(cx - 116, cy + 16), (cx - 102, cy - 10), (cx - 112, cy - 28), (cx - 92, cy - 52)], (95, 235, 255, 245), w=2)
+        draw_lightning(img, [(cx + 114, cy - 18), (cx + 100, cy + 6), (cx + 110, cy + 26), (cx + 90, cy + 48)], (225, 88, 255, 240), w=2)
+    else:
+        draw_lightning(img, [(cx + 116, cy + 14), (cx + 102, cy - 12), (cx + 112, cy - 30), (cx + 92, cy - 54)], (95, 235, 255, 245), w=2)
+        draw_lightning(img, [(cx - 114, cy - 16), (cx - 100, cy + 8), (cx - 110, cy + 28), (cx - 90, cy + 48)], (225, 88, 255, 240), w=2)
+
+    # 7. Rising cosmic star glints & diamonds
+    d = ImageDraw.Draw(img)
+    sp = [
+        (cx - 104, cy - 56, 12), (cx + 106, cy - 54, 11),
+        (cx - 92, cy + 54, 10), (cx + 96, cy + 52, 10),
+        (cx - 56, cy - 70, 9), (cx + 58, cy - 68, 9),
+        (cx, cy + 64, 10), (cx - 48, cy + 62, 8),
     ]
-    for i, (sx, sy, sr) in enumerate(stars):
-        ph = (i + frame_idx) % 4
-        if ph in (0, 2):
-            col = (255, 252, 210, 255) if ph == 0 else (175, 245, 255, 255)
-            sc = 1.05 if ph == 0 else 0.72
-            draw_star4(d, sx, sy, sr * sc, sr * sc * 0.26, col)
+    for i, (sx, sy, sr) in enumerate(sp):
+        ph = (i + fi) % 8
+        if ph in (0, 2, 5):
+            col = (255, 252, 210, 255) if ph == 0 else (155, 248, 255, 255) if ph == 2 else (255, 165, 250, 255)
+            sc = 1.2 if ph == 0 else 0.85
+            draw_star4(d, sx, sy, sr * sc, sr * sc * 0.25, col)
     return img
 
 
 def build_icon_31863(size: int = 128) -> Image.Image:
-    """Icon #31863: Fiery crimson-gold medal + 4-star dragon ball + 'TT' badge."""
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     cx = cy = size // 2
-
     glow = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow)
-    gd.ellipse((10, 10, size - 10, size - 10), fill=(255, 130, 25, 120))
-    glow = glow.filter(ImageFilter.GaussianBlur(radius=6))
-    img.alpha_composite(glow)
-
+    ImageDraw.Draw(glow).ellipse((10, 10, size - 10, size - 10), fill=(255, 130, 25, 125))
+    img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(radius=6)))
     d = ImageDraw.Draw(img)
-    # Ribbon tails below medal
     d.polygon([(cx - 26, cy + 28), (cx - 10, cy + 28), (cx - 20, size - 6), (cx - 34, size - 14)], fill=(195, 28, 22, 255), outline=(72, 18, 10, 255))
     d.polygon([(cx + 10, cy + 28), (cx + 26, cy + 28), (cx + 34, size - 14), (cx + 20, size - 6)], fill=(195, 28, 22, 255), outline=(72, 18, 10, 255))
-
-    # Medal rim
     d.ellipse((16, 12, size - 16, size - 20), fill=(72, 22, 8, 255))
     d.ellipse((20, 16, size - 20, size - 24), fill=(255, 204, 62, 255))
     mask = Image.new("L", (size, size), 0)
     ImageDraw.Draw(mask).ellipse((28, 24, size - 28, size - 32), fill=255)
-    img.paste(vertical_gradient_mask(size, size, (235, 58, 30), (168, 18, 20), (105, 8, 14)), (0, 0), mask)
-
-    draw_dragon_ball(img, cx, 46, 20, pulse=0.8)
-    draw_gradient_text(
-        img, "TT", cx=cx, cy=79, font=load_font(30),
-        top_col=(255, 255, 225), bot_col=(255, 198, 45),
-        outline_col=(72, 12, 10, 255), stroke_w=3,
-    )
+    img.paste(vgrad(size, size, (235, 58, 30), (168, 18, 20), (105, 8, 14)), (0, 0), mask)
+    draw_dragon_ball(img, cx, 46, 20, stars=4, glow_alpha=170)
+    draw_double_outlined_text(img, "TT", cx, 80, load_font(30), (255, 255, 225), (255, 215, 70), (255, 130, 18), (95, 20, 10, 255), (40, 8, 4, 255), 2, 4)
     draw_star4(ImageDraw.Draw(img), 94, 24, 11, 3, (255, 250, 205, 255))
     return img
 
 
 def build_icon_31864(size: int = 128) -> Image.Image:
-    """Icon #31864: Cosmic royal purple-platinum-gold winged crown emblem + 'SC' badge."""
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     cx = size // 2
-
     glow = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow)
-    gd.ellipse((6, 10, size - 6, size - 10), fill=(155, 92, 255, 145))
-    gd.ellipse((24, 14, size - 24, size - 34), fill=(255, 220, 95, 100))
-    glow = glow.filter(ImageFilter.GaussianBlur(radius=6))
-    img.alpha_composite(glow)
-
+    ImageDraw.Draw(glow).ellipse((6, 10, size - 6, size - 10), fill=(155, 92, 255, 150))
+    ImageDraw.Draw(glow).ellipse((24, 14, size - 24, size - 34), fill=(255, 220, 95, 105))
+    img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(radius=6)))
     d = ImageDraw.Draw(img)
-    # Winged crest sides
-    for side in (-1, 1):
-        d.polygon([
-            (cx + side * 34, 54),
-            (cx + side * 59, 34),
-            (cx + side * 50, 62),
-        ], fill=(255, 222, 95, 255), outline=(45, 20, 82, 255))
-        d.polygon([
-            (cx + side * 32, 64),
-            (cx + side * 54, 68),
-            (cx + side * 36, 86),
-        ], fill=(140, 232, 255, 255), outline=(45, 20, 82, 255))
-
-    # Royal shield/medal
+    for s in (-1, 1):
+        d.polygon([(cx + s * 34, 54), (cx + s * 59, 34), (cx + s * 50, 62)], fill=(255, 222, 95, 255), outline=(45, 20, 82, 255))
+        d.polygon([(cx + s * 32, 64), (cx + s * 54, 68), (cx + s * 36, 86)], fill=(140, 232, 255, 255), outline=(45, 20, 82, 255))
     d.ellipse((18, 22, size - 18, size - 14), fill=(28, 12, 54, 255))
     d.ellipse((22, 26, size - 22, size - 18), fill=(255, 215, 82, 255))
     d.ellipse((27, 31, size - 27, size - 23), fill=(232, 240, 255, 255))
     mask = Image.new("L", (size, size), 0)
     ImageDraw.Draw(mask).ellipse((31, 35, size - 31, size - 27), fill=255)
-    img.paste(vertical_gradient_mask(size, size, (112, 48, 215), (52, 20, 118), (18, 10, 48)), (0, 0), mask)
-
-    # Golden crown resting on top
-    crown_pts = [
-        (cx - 28, 36), (cx - 33, 16), (cx - 14, 26),
-        (cx, 6),
-        (cx + 14, 26), (cx + 33, 16), (cx + 28, 36),
-    ]
+    img.paste(vgrad(size, size, (112, 48, 215), (52, 20, 118), (18, 10, 48)), (0, 0), mask)
+    crown_pts = [(cx - 28, 36), (cx - 33, 16), (cx - 14, 26), (cx, 6), (cx + 14, 26), (cx + 33, 16), (cx + 28, 36)]
     d = ImageDraw.Draw(img)
     d.polygon(crown_pts, fill=(255, 218, 72, 255), outline=(72, 32, 8, 255))
     d.polygon([(cx, 15), (cx + 7, 25), (cx, 33), (cx - 7, 25)], fill=(125, 248, 255, 255), outline=(255, 255, 255, 255))
-
-    draw_gradient_text(
-        img, "SC", cx=cx, cy=71, font=load_font(34),
-        top_col=(255, 255, 240), bot_col=(255, 208, 68),
-        outline_col=(24, 8, 50, 255), stroke_w=3,
-        glow_col=(125, 225, 255, 130),
-    )
+    draw_double_outlined_text(img, "SC", cx, 71, load_font(34), (255, 255, 240), (255, 215, 72), (125, 232, 255), (72, 22, 122, 255), (20, 6, 42, 255), 2, 5)
     draw_star4(ImageDraw.Draw(img), 24, 22, 10, 2.8, (185, 248, 255, 255))
     draw_star4(ImageDraw.Draw(img), 104, 22, 10, 2.8, (255, 250, 210, 255))
     return img
 
 
-def encode_data_effect_4frame(frame_w_x1: int, frame_h_x1: int, dx: int, dy: int) -> bytes:
-    """Matches DataEffect_247 binary format exactly:
-    n_img=4 (2x2 grid), n_frames=4 (1 part/frame), arr_len=16 [0,0,0,0..3,3,3,3], trailer 00 00.
+def encode_data_effect_8frame(fw: int, fh: int, dx: int, dy: int) -> bytes:
+    """Matches KOL NRO (#226) exact binary format (175B):
+    n_img=8 (4x2 grid, x<=255, y<=255), n_frames=8 (1 part/frame),
+    arr=40 [0x5..7x5], trailer=00 00.
     """
+    assert fw * 4 <= 255 and fh * 2 <= 255, f"atlas exceeds byte bounds: {fw*4}x{fh*2}"
     out = bytearray()
-    out.append(4)  # n_img
-    coords = [
-        (0, 0, 0),
-        (1, frame_w_x1, 0),
-        (2, 0, frame_h_x1),
-        (3, frame_w_x1, frame_h_x1),
-    ]
-    for iid, x, y in coords:
-        out.extend(struct.pack(">BBBBB", iid, x, y, frame_w_x1, frame_h_x1))
-    out.extend(struct.pack(">h", 4))  # n_frames
-    for iid in range(4):
-        out.append(1)  # n_parts
+    out.append(8)
+    for iid in range(8):
+        col = iid % 4
+        row = iid // 4
+        out.extend(struct.pack(">BBBBB", iid, col * fw, row * fh, fw, fh))
+    out.extend(struct.pack(">h", 8))
+    for iid in range(8):
+        out.append(1)
         out.extend(struct.pack(">hhB", dx, dy, iid))
-    arr = [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3]
+    arr = []
+    for iid in range(8):
+        arr.extend([iid] * 5)
     out.extend(struct.pack(">h", len(arr)))
     for v in arr:
         out.extend(struct.pack(">h", v))
@@ -491,43 +529,39 @@ def encode_data_effect_4frame(frame_w_x1: int, frame_h_x1: int, dx: int, dy: int
     return bytes(out)
 
 
-def save_sheet_and_data(eid: int, frame_w_x1: int, frame_h_x1: int, dx: int, dy: int, builder) -> None:
-    cell_w_x4, cell_h_x4 = frame_w_x1 * 4, frame_h_x1 * 4
-    sheet_x4 = Image.new("RGBA", (cell_w_x4 * 2, cell_h_x4 * 2), (0, 0, 0, 0))
-    positions = [(0, 0), (cell_w_x4, 0), (0, cell_h_x4), (cell_w_x4, cell_h_x4)]
-    for i, (px, py) in enumerate(positions):
-        sheet_x4.paste(builder(cell_w_x4, cell_h_x4, i), (px, py))
-
-    dat = encode_data_effect_4frame(frame_w_x1, frame_h_x1, dx, dy)
+def save_sheet_and_data(eid: int, fw_x1: int, fh_x1: int, dx: int, dy: int, builder) -> None:
+    cw, ch = fw_x1 * 4, fh_x1 * 4
+    sheet_x4 = Image.new("RGBA", (cw * 4, ch * 2), (0, 0, 0, 0))
+    for i in range(8):
+        col = i % 4
+        row = i // 4
+        sheet_x4.paste(builder(cw, ch, i), (col * cw, row * ch))
+    dat = encode_data_effect_8frame(fw_x1, fh_x1, dx, dy)
     for base in (ROOT / "data", ROOT / "New" / "data"):
-        effdata_dir = base / "effdata"
-        effdata_dir.mkdir(parents=True, exist_ok=True)
-        (effdata_dir / f"DataEffect_{eid}").write_bytes(dat)
-        for zoom in (4, 3, 2, 1):
-            zdir = base / "effect" / f"x{zoom}"
+        (base / "effdata").mkdir(parents=True, exist_ok=True)
+        (base / "effdata" / f"DataEffect_{eid}").write_bytes(dat)
+        for z in (4, 3, 2, 1):
+            zdir = base / "effect" / f"x{z}"
             zdir.mkdir(parents=True, exist_ok=True)
-            img = sheet_x4 if zoom == 4 else sheet_x4.resize(
-                (frame_w_x1 * 2 * zoom, frame_h_x1 * 2 * zoom),
-                Image.Resampling.LANCZOS,
-            )
+            img = sheet_x4 if z == 4 else sheet_x4.resize((fw_x1 * 4 * z, fh_x1 * 2 * z), Image.Resampling.LANCZOS)
             img.save(zdir / f"ImgEffect_{eid}.png", "PNG")
-    print(f"Badge #{eid}: DataEffect={len(dat)}B sheet_x4={sheet_x4.size} frame_x1=({frame_w_x1}x{frame_h_x1})")
+    print(f"Badge #{eid}: DataEffect={len(dat)}B sheet_x4={sheet_x4.size} frame_x1=({fw_x1}x{fh_x1})")
 
 
 def save_icon(icon_id: int, img_x4: Image.Image) -> None:
     for base in (ROOT / "data", ROOT / "New" / "data"):
-        for zoom in (4, 3, 2, 1):
-            zdir = base / "icon" / f"x{zoom}"
+        for z in (4, 3, 2, 1):
+            zdir = base / "icon" / f"x{z}"
             zdir.mkdir(parents=True, exist_ok=True)
-            sz = 32 * zoom
-            img = img_x4 if zoom == 4 else img_x4.resize((sz, sz), Image.Resampling.LANCZOS)
+            sz = 32 * z
+            img = img_x4 if z == 4 else img_x4.resize((sz, sz), Image.Resampling.LANCZOS)
             img.save(zdir / f"{icon_id}.png", "PNG")
-    print(f"Icon #{icon_id}: saved x1..x4 to data/ and New/data/")
+    print(f"Icon #{icon_id}: saved x1..x4")
 
 
 def main() -> None:
-    save_sheet_and_data(324, 76, 22, -38, -22, build_badge_324_frame)
-    save_sheet_and_data(325, 96, 26, -48, -26, build_badge_325_frame)
+    save_sheet_and_data(324, 62, 38, -31, -38, build_badge_324_frame)
+    save_sheet_and_data(325, 63, 44, -31, -44, build_badge_325_frame)
     save_icon(31863, build_icon_31863(128))
     save_icon(31864, build_icon_31864(128))
 

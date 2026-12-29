@@ -387,7 +387,7 @@ public class beardev {
                         continue;
                     }
                     short tempId = Short.parseShort(String.valueOf(dataItem.get(0)));
-                    if (tempId != -1) {
+                    if (tempId >= 0 && tempId < Manager.ITEM_TEMPLATES.size()) {
                         item = ItemService.gI().createNewItem(tempId, Integer.parseInt(String.valueOf(dataItem.get(1))));
                         JSONArray options = (JSONArray) JSONValue.parse(String.valueOf(dataItem.get(2)).replaceAll("\"", ""));
                         if (options != null) {
@@ -406,6 +406,9 @@ public class beardev {
                             item = ItemService.gI().createItemNull();
                         }
                     } else {
+                        if (tempId != -1) {
+                            Logger.warning("Skip out-of-range item tempId=" + tempId + " in items_body for player=" + player.name + "\n");
+                        }
                         item = ItemService.gI().createItemNull();
                     }
                     player.inventory.itemsBody.add(item);
@@ -427,7 +430,7 @@ public class beardev {
                         continue;
                     }
                     short tempId = Short.parseShort(String.valueOf(dataItem.get(0)));
-                    if (tempId != -1) {
+                    if (tempId >= 0 && tempId < Manager.ITEM_TEMPLATES.size()) {
                         item = ItemService.gI().createNewItem(tempId, Integer.parseInt(String.valueOf(dataItem.get(1))));
                         JSONArray options = (JSONArray) JSONValue.parse(String.valueOf(dataItem.get(2)).replaceAll("\"", ""));
                         if (options != null) {
@@ -446,6 +449,9 @@ public class beardev {
                             item = ItemService.gI().createItemNull();
                         }
                     } else {
+                        if (tempId != -1) {
+                            Logger.warning("Skip out-of-range item tempId=" + tempId + " in items_bag for player=" + player.name + "\n");
+                        }
                         item = ItemService.gI().createItemNull();
                     }
                     player.inventory.itemsBag.add(item);
@@ -464,7 +470,7 @@ public class beardev {
                         continue;
                     }
                     short tempId = Short.parseShort(String.valueOf(dataItem.get(0)));
-                    if (tempId != -1) {
+                    if (tempId >= 0 && tempId < Manager.ITEM_TEMPLATES.size()) {
                         item = ItemService.gI().createNewItem(tempId, Integer.parseInt(String.valueOf(dataItem.get(1))));
                         JSONArray options = (JSONArray) JSONValue.parse(String.valueOf(dataItem.get(2)).replaceAll("\"", ""));
                         if (options != null) {
@@ -497,6 +503,9 @@ public class beardev {
                             item = ItemService.gI().createItemNull();
                         }
                     } else {
+                        if (tempId != -1) {
+                            Logger.warning("Skip out-of-range item tempId=" + tempId + " in items_box for player=" + player.name + "\n");
+                        }
                         item = ItemService.gI().createItemNull();
                     }
                     player.inventory.itemsBox.add(item);
@@ -514,7 +523,7 @@ public class beardev {
                         continue;
                     }
                     short tempId = Short.parseShort(String.valueOf(dataItem.get(0)));
-                    if (tempId != -1) {
+                    if (tempId >= 0 && tempId < Manager.ITEM_TEMPLATES.size()) {
                         item = ItemService.gI().createNewItem(tempId, Integer.parseInt(String.valueOf(dataItem.get(1))));
                         JSONArray options = (JSONArray) JSONValue.parse(String.valueOf(dataItem.get(2)).replaceAll("\"", ""));
                         if (options != null) {
@@ -549,7 +558,7 @@ public class beardev {
                         continue;
                     }
                     short tempId = Short.parseShort(String.valueOf(dataItem.get(0)));
-                    if (tempId != -1) {
+                    if (tempId >= 0 && tempId < Manager.ITEM_TEMPLATES.size()) {
                         item = ItemService.gI().createNewItem(tempId, Integer.parseInt(String.valueOf(dataItem.get(1))));
                         if (dataItem.size() > 2 && dataItem.get(2) != null) {
                             JSONArray options = (JSONArray) JSONValue.parse(String.valueOf(dataItem.get(2)).replaceAll("\"", ""));
