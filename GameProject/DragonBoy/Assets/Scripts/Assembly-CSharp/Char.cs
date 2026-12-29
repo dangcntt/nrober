@@ -5189,9 +5189,20 @@ public class Char : IMapObject
 		}
 	}
 	
+	public bool hasCustomAuraEff()
+	{
+		for (int i = 0; i < vEffChar.size(); i++)
+		{
+			Effect effect = (Effect)vEffChar.elementAt(i);
+			if (effect != null && effect.effId >= 285 && effect.effId <= 314)
+				return true;
+		}
+		return false;
+	}
+
 	internal void paintSuperEffBehind(mGraphics g)
 	{
-		if ((me && !isPaintAura2) || idAuraEff > -1 || (statusMe != 1 && statusMe != 6) || mSystem.currentTimeMillis() - timeBlue <= 0 || isCopy || clevel < 16)
+		if ((me && !isPaintAura2) || idAuraEff > -1 || hasCustomAuraEff() || (statusMe != 1 && statusMe != 6) || mSystem.currentTimeMillis() - timeBlue <= 0 || isCopy || clevel < 16)
 			return;
 		int num = 7598;
 		int num2 = 4;
@@ -5216,7 +5227,7 @@ public class Char : IMapObject
 
 	internal void paintSuperEffFront(mGraphics g)
 	{
-		if (!isPaintAura2)
+		if (!isPaintAura2 || hasCustomAuraEff())
 			return;
 		if (statusMe == 1 || statusMe == 6)
 		{
