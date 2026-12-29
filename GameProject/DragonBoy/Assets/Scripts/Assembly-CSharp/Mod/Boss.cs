@@ -218,6 +218,8 @@ namespace Mod
                 return 52;
             else if (m.Equals("Ngũ Hành Sơn", StringComparison.OrdinalIgnoreCase))
                 return 122;
+            else if (m.Equals("Vực Băng Ma Giới", StringComparison.OrdinalIgnoreCase))
+                return 197;
             else
                 return GetMapID(m);
         }
@@ -776,52 +778,55 @@ namespace Mod
 
         public static void Update()
         {
-            for (int i = listBosses.Count - 1; i >= 0; i--)
+            if (GameCanvas.gameTick % 6 == 0)
             {
-                Boss boss = listBosses[i];
-                if (boss != null && boss.mapId == TileMap.mapID && !Char.isLoadingMap && GameScr.vCharInMap != null)
+                for (int i = listBosses.Count - 1; i >= 0; i--)
                 {
-                    int j = 0;
-                    for (; j < GameScr.vCharInMap.size(); j++)
+                    Boss boss = listBosses[i];
+                    if (boss != null && boss.mapId == TileMap.mapID && !Char.isLoadingMap && GameScr.vCharInMap != null)
+                    {
+                        int j = 0;
+                        for (; j < GameScr.vCharInMap.size(); j++)
+                        {
+                            Char ch = GameScr.vCharInMap.elementAt(j) as Char;
+                            if (ch != null && ch.cName == boss.name)
+                            {
+                                if (boss.zoneId == -1)
+                                    boss.zoneId = TileMap.zoneID;
+                                if (ch.isDie || ch.cHP == 0)
+                                    boss.isDied = true;
+                                break;
+                            }
+                        }
+                        if (boss.zoneId == TileMap.zoneID && j == GameScr.vCharInMap.size())
+                            boss.isDied = true;
+                    }
+                }
+                // Auto-discover any live boss directly visible in current zone
+                if (GameCanvas.currentScreen is GameScr && !Char.isLoadingMap && GameScr.vCharInMap != null)
+                {
+                    for (int j = 0; j < GameScr.vCharInMap.size(); j++)
                     {
                         Char ch = GameScr.vCharInMap.elementAt(j) as Char;
-                        if (ch != null && ch.cName == boss.name)
+                        if (!IsBossChar(ch) || string.IsNullOrEmpty(ch.cName))
+                            continue;
+                        bool exists = false;
+                        for (int k = listBosses.Count - 1; k >= 0; k--)
                         {
-                            if (boss.zoneId == -1)
-                                boss.zoneId = TileMap.zoneID;
-                            if (ch.isDie || ch.cHP == 0)
-                                boss.isDied = true;
-                            break;
+                            Boss b = listBosses[k];
+                            if (b != null && !b.isDied && b.name == ch.cName && b.mapId == TileMap.mapID)
+                            {
+                                if (b.zoneId == -1) b.zoneId = TileMap.zoneID;
+                                exists = true;
+                                break;
+                            }
                         }
-                    }
-                    if (boss.zoneId == TileMap.zoneID && j == GameScr.vCharInMap.size())
-                        boss.isDied = true;
-                }
-            }
-            // Auto-discover any live boss directly visible in current zone
-            if (GameCanvas.currentScreen is GameScr && !Char.isLoadingMap && GameScr.vCharInMap != null)
-            {
-                for (int j = 0; j < GameScr.vCharInMap.size(); j++)
-                {
-                    Char ch = GameScr.vCharInMap.elementAt(j) as Char;
-                    if (!IsBossChar(ch) || string.IsNullOrEmpty(ch.cName))
-                        continue;
-                    bool exists = false;
-                    for (int k = listBosses.Count - 1; k >= 0; k--)
-                    {
-                        Boss b = listBosses[k];
-                        if (b != null && !b.isDied && b.name == ch.cName && b.mapId == TileMap.mapID)
+                        if (!exists)
                         {
-                            if (b.zoneId == -1) b.zoneId = TileMap.zoneID;
-                            exists = true;
-                            break;
+                            listBosses.Add(new Boss(ch.cName, TileMap.mapName ?? "", TileMap.mapID, TileMap.zoneID));
+                            if (listBosses.Count > MAX_BOSS)
+                                listBosses.RemoveAt(0);
                         }
-                    }
-                    if (!exists)
-                    {
-                        listBosses.Add(new Boss(ch.cName, TileMap.mapName ?? "", TileMap.mapID, TileMap.zoneID));
-                        if (listBosses.Count > MAX_BOSS)
-                            listBosses.RemoveAt(0);
                     }
                 }
             }

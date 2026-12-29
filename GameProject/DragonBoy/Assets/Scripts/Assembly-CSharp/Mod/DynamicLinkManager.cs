@@ -11,6 +11,9 @@ namespace Mod
         private static readonly DynamicLinkManager instance = new DynamicLinkManager();
 
         internal static bool IsAdmin { get; private set; }
+        internal static bool IsActived { get; private set; }
+        internal static bool HasServerActivedFlag { get; private set; }
+        internal static bool IsAccountActivated => IsActived || IsAdmin;
 
         internal static string CurrentLink =>
             string.IsNullOrEmpty(ServerListScreen.linkweb) ? DEFAULT_LINK_WEB : ServerListScreen.linkweb;
@@ -27,6 +30,8 @@ namespace Mod
         internal static void ResetSession()
         {
             IsAdmin = false;
+            IsActived = false;
+            HasServerActivedFlag = false;
             Cmd120ExtHandler.ResetSession();
         }
 
@@ -67,6 +72,16 @@ namespace Mod
                 string url = msg.reader().readUTF();
                 bool isAdmin = msg.reader().readBoolean();
                 IsAdmin = isAdmin;
+                if (msg.reader().available() >= 1)
+                {
+                    IsActived = msg.reader().readBoolean();
+                    HasServerActivedFlag = true;
+                }
+                else
+                {
+                    IsActived = isAdmin;
+                    HasServerActivedFlag = false;
+                }
                 ApplyLink(url, true);
             }
             catch (Exception ex)

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace Mod.Xmap
@@ -39,7 +39,8 @@ namespace Mod.Xmap
         NpcMenu,
         NpcPanel,
         Position,
-        Capsule
+        Capsule,
+        UseItem
     }
 
     internal class Tile

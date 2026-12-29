@@ -354,6 +354,17 @@ namespace Mod.ModMenu
                 }),
                 new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
                 {
+                    ID = "Boss_AutoKs_Toggle",
+                    Title = "Auto KS Boss (1-Hit)",
+                    Description = "Tự tính dame & giáp Boss, chờ đúng 1 hit là kết liễu (yêu cầu active = 1)",
+                    GetValueFunc = () => AutoKsBoss.IsEnabled,
+                    SetValueAction = AutoKsBoss.SetState,
+                    GetIsDisabled = () => !AutoKsBoss.CanEnable(),
+                    GetDisabledReason = () => "Chỉ dành cho tài khoản đã kích hoạt (active = 1)!",
+                    RMSName = "boss_auto_ks"
+                }),
+                new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
+                {
                     ID = "ShowCharList_Toggle",
                     Title = Strings.showCharListTitle,
                     Description = Strings.showCharListDescription,

@@ -285,7 +285,10 @@ namespace Mod
                 scrollBarWidth = 0;
             int w = maxLength + 5 + (scrollBarWidth > 0 ? (scrollBarWidth + 2) : 0);
             int h = distanceBetweenLines * Math.Min(MAX_CHAR, listChars.Count) + 7;
-            int count = listChars.Where(c => c.IsNormalChar()).Count();
+            int count = 0;
+            for (int i = 0; i < listChars.Count; i++)
+                if (listChars[i].IsNormalChar())
+                    count++;
             int maxPl = (GameScr.gI().maxPlayer != null && TileMap.zoneID >= 0 && TileMap.zoneID < GameScr.gI().maxPlayer.Length)
                 ? GameScr.gI().maxPlayer[TileMap.zoneID]
                 : 0;

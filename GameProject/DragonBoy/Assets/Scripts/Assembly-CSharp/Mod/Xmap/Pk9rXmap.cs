@@ -170,6 +170,9 @@ namespace Mod.Xmap
                 case TypeMapNext.Capsule:
                     NextMapCapsule(mapNext);
                     break;
+                case TypeMapNext.UseItem:
+                    NextMapUseItem(mapNext);
+                    break;
             }
         }
 
@@ -236,7 +239,10 @@ namespace Mod.Xmap
                         if (cmd == null || string.IsNullOrEmpty(cmd.caption))
                             continue;
                         string norm = cmd.caption.Replace("\n", " ").Replace("\r", " ").ToLowerInvariant();
-                        if (norm.Contains(targetTag))
+                        bool matched = norm.Contains(targetTag)
+                            || (mapNext.to == 193 && norm.Contains("vũ trụ 6"))
+                            || (mapNext.to == 195 && norm.Contains("địa ngục"));
+                        if (matched)
                         {
                             Service.gI().confirmMenu((short)npcId, (sbyte)i);
                             GameCanvas.menu.doCloseMenu();
@@ -304,6 +310,19 @@ namespace Mod.Xmap
                 Service.gI().requestChangeMap();
                 Service.gI().getMapOffline();
             }
+        }
+
+        private static long lastUseItemNavMs = 0L;
+
+        internal static void NextMapUseItem(MapNext mapNext)
+        {
+            if (mapNext.info == null || mapNext.info.Length < 1 || Char.isLoadingMap)
+                return;
+            long nowMs = mSystem.currentTimeMillis();
+            if (nowMs - lastUseItemNavMs < 6000L)
+                return;
+            lastUseItemNavMs = nowMs;
+            Service.gI().useItem(0, 1, -1, (short)mapNext.info[0]);
         }
 
         internal static void NextMapCapsule(MapNext mapNext)

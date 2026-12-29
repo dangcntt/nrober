@@ -32,6 +32,7 @@ namespace Mod.Xmap
             AddLinksHome();
             LoadLinkSieuThi();
             LoadLinkToCold();
+            LoadLinkNhanThoiKhong();
             isLoaded = true;
         }
 
@@ -308,6 +309,21 @@ namespace Mod.Xmap
             const int select = 0;
             int[] info = new int[] { npcId, select };
             links[ID_MAP_TPVGT].Add(new MapNext(ID_MAP_TPVGT, ID_MAP_TO_COLD, TypeMapNext.NpcMenu, info));
+        }
+
+        void LoadLinkNhanThoiKhong()
+        {
+            if (!XmapUtils.hasItemNhanThoiKhong())
+                return;
+            int curMap = TileMap.mapID;
+            int[] info = new int[] { 992 };
+            if (curMap >= 0 && curMap < links.Length && (curMap < 160 || curMap > 163))
+                links[curMap].Add(new MapNext(curMap, 160, TypeMapNext.UseItem, info));
+            for (int m = 160; m <= 163; m++)
+            {
+                if (m < links.Length)
+                    links[m].Add(new MapNext(m, 80, TypeMapNext.UseItem, info));
+            }
         }
         #endregion
 

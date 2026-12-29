@@ -4906,13 +4906,17 @@ public class GameScr : mScreen, IChatable
 					tPower = -1;
 				}
 			}
+			int itemTimeOffsetY = Mod.Graphics.HideGameUI.isEnabled ? 0 : 17;
+			int textTimeBaseY = (Char.vItemTime.size() == 0)
+				? (Mod.Graphics.HideGameUI.isEnabled ? 45 : 68)
+				: (Mod.Graphics.HideGameUI.isEnabled ? 90 : 106);
 			for (int i = 0; i < Char.vItemTime.size(); i++)
 			{
-				((ItemTime)Char.vItemTime.elementAt(i)).paint(g, cmdMenu.x + 32 + i * 24, 55);
+				((ItemTime)Char.vItemTime.elementAt(i)).paint(g, cmdMenu.x + 32 + i * 24, 55 + itemTimeOffsetY);
 			}
 			for (int i = 0; i < textTime.size(); i++)
 			{
-				((ItemTime)textTime.elementAt(i)).paintText(g, cmdMenu.x + ((Char.vItemTime.size() == 0) ? 25 : 5), ((Char.vItemTime.size() == 0) ? 45 : 90) + i * 12);
+				((ItemTime)textTime.elementAt(i)).paintText(g, cmdMenu.x + ((Char.vItemTime.size() == 0) ? 25 : 5), textTimeBaseY + i * 12);
 			}
 			paintXoSo(g);
 			if (mResources.language == 1)

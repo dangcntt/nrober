@@ -102,6 +102,22 @@ namespace Mod.Xmap
                 if (textPopup != null && textPopup.Equals(targetName, StringComparison.OrdinalIgnoreCase))
                     return waypoint;
             }
+            // Pass 2: alias / partial match (e.g., map 197 "Vực Băng & Biển Sâu Ma Giới" vs waypoint "Vực Băng Ma Giới")
+            for (int i = 0; i < TileMap.vGo.size(); i++)
+            {
+                Waypoint waypoint = TileMap.vGo.elementAt(i) as Waypoint;
+                if (waypoint == null)
+                    continue;
+                string textPopup = Utils.getTextPopup(waypoint.popup);
+                if (string.IsNullOrEmpty(textPopup))
+                    continue;
+                if (idMap == 197 && textPopup.IndexOf("Vực Băng", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return waypoint;
+                if (textPopup.Length >= 4 && !string.IsNullOrEmpty(targetName)
+                    && (targetName.IndexOf(textPopup, StringComparison.OrdinalIgnoreCase) >= 0
+                        || textPopup.IndexOf(targetName, StringComparison.OrdinalIgnoreCase) >= 0))
+                    return waypoint;
+            }
             return null;
         }
 
@@ -194,6 +210,18 @@ namespace Mod.Xmap
                 return false;
             for (int i = 0; i < items.Length; i++)
                 if (items[i] != null && items[i].template != null && items[i].template.id == ID_ITEM_CAPSULE_NORMAL)
+                    return true;
+            return false;
+        }
+
+        internal static bool hasItemNhanThoiKhong()
+        {
+            Char me = Char.myCharz();
+            Item[] items = me != null ? me.arrItemBag : null;
+            if (items == null)
+                return false;
+            for (int i = 0; i < items.Length; i++)
+                if (items[i] != null && items[i].template != null && items[i].template.id == 992)
                     return true;
             return false;
         }

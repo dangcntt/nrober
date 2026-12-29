@@ -1,4 +1,5 @@
-﻿using Mod.ModHelper;
+using System;
+using Mod.ModHelper;
 using Mod.ModHelper.CommandMod.Chat;
 using Mod.R;
 
@@ -6,29 +7,46 @@ namespace Mod.Auto
 {
     internal class AutoSendAttack : ThreadActionUpdate<AutoSendAttack>
     {
+        private static readonly MyVector reusableMobVec = new MyVector();
+        private static readonly MyVector reusableCharVec = new MyVector();
+
         internal override int Interval => 100;
 
         protected override void update()
         {
-            var vMob = new MyVector();
-            var vChar = new MyVector();
             var myChar = Char.myCharz();
-            if (myChar == null || Char.isLoadingMap)
+            if (myChar == null || Char.isLoadingMap || Char.ischangingMap || myChar.IsCharDead())
                 return;
-            if (myChar.mobFocus != null)
-                vMob.addElement(myChar.mobFocus);
-            else if (myChar.charFocus != null)
-                vChar.addElement(myChar.charFocus);
-            if (vMob.size() > 0 || vChar.size() > 0)
-            {
-                var myskill = myChar.myskill;
-                if (myskill == null)
-                    return;
-                long currentTimeMillis = mSystem.currentTimeMillis();
+            // Hold fire when Auto KS Boss is actively waiting on a boss target
+            if (AutoKsBoss.IsEnabled && Boss.IsBossChar(myChar.charFocus))
+                return;
 
+            var myskill = myChar.myskill;
+            if (myskill == null || myskill.template == null)
+                return;
+            if (myskill.template.manaUseType == 1)
+            {
+                if ((long)myChar.cMP < (long)myChar.cMPFull * myskill.manaUse / 100L)
+                    return;
+            }
+            else if (myskill.template.manaUseType != 2 && myChar.cMP < myskill.manaUse)
+            {
+                return;
+            }
+
+            reusableMobVec.removeAllElements();
+            reusableCharVec.removeAllElements();
+            if (myChar.mobFocus != null && myChar.mobFocus.hp > 0 && myChar.mobFocus.status != 0 && myChar.mobFocus.status != 1)
+                reusableMobVec.addElement(myChar.mobFocus);
+            else if (myChar.charFocus != null && !myChar.charFocus.isDie && myChar.charFocus.cHP > 0)
+                reusableCharVec.addElement(myChar.charFocus);
+
+            if (reusableMobVec.size() > 0 || reusableCharVec.size() > 0)
+            {
+                long currentTimeMillis = mSystem.currentTimeMillis();
                 if (currentTimeMillis - myskill.lastTimeUseThisSkill > myskill.coolDown)
                 {
-                    Service.gI().sendPlayerAttack(vMob, vChar, -1); // type = -1 -> auto
+                    Service.gI().sendPlayerAttack(reusableMobVec, reusableCharVec, -1); // type = -1 -> auto
                     myskill.lastTimeUseThisSkill = currentTimeMillis;
                 }
             }

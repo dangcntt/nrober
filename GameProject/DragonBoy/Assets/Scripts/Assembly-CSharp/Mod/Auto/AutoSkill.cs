@@ -1,4 +1,5 @@
-﻿using System.Collections;
+using System;
+using System.Collections;
 using System.Linq;
 using Mod.Constants;
 using Mod.R;
@@ -22,9 +23,12 @@ namespace Mod.Auto
             }
         }
 
+        private static readonly MyVector reusableEmptyMobVec = new MyVector();
+        private static readonly MyVector reusableCharVec = new MyVector();
+
         internal static void Update()
         {
-            if (!shouldReviveDeadChars || GameCanvas.gameTick % (30 * Time.timeScale) != 0)
+            if (!shouldReviveDeadChars || GameCanvas.gameTick % Math.Max(1, Mathf.RoundToInt(30f * Time.timeScale)) != 0)
                 return;
             var deadChar = getDeadCharInMap();
             var skillRescue = Char.myCharz().getSkill(Char.myCharz().nClass.skillTemplates[2]);
@@ -72,7 +76,10 @@ namespace Mod.Auto
         static void useSkillOn(Char c, Skill skill)
         {
             Service.gI().selectSkill(skill.template.id);
-            Service.gI().sendPlayerAttack(new MyVector(), new MyVector(new ArrayList() { c }), -1);
+            reusableEmptyMobVec.removeAllElements();
+            reusableCharVec.removeAllElements();
+            reusableCharVec.addElement(c);
+            Service.gI().sendPlayerAttack(reusableEmptyMobVec, reusableCharVec, -1);
             skill.lastTimeUseThisSkill = mSystem.currentTimeMillis();
         }
 

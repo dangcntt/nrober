@@ -115,6 +115,11 @@ namespace Mod
                 Utils.previewBt5Aura(arg);
                 return true;
             }
+            if (trimmed.Equals("ksboss", StringComparison.OrdinalIgnoreCase))
+            {
+                AutoKsBoss.Toggle();
+                return true;
+            }
             //HistoryChat.gI.append(text);
             //return ChatCommandHandler.handleChatText(text);
             return false;
@@ -372,7 +377,7 @@ namespace Mod
         /// </summary>
         internal static void OnUpdateGameScr()
         {
-            if (!Utils.IsOpenedByExternalAccountManager && GameCanvas.gameTick % (60 * Time.timeScale) == 0)
+            if (!Utils.IsOpenedByExternalAccountManager && GameCanvas.gameTick % Math.Max(1, Mathf.RoundToInt(60f * Time.timeScale)) == 0)
             {
                 Account account = InGameAccountManager.SelectedAccount;
                 if (account != null && account.Server.hostnameOrIPAddress == currentHost && account.Server.port == currentPort)
@@ -437,13 +442,10 @@ namespace Mod
                 Pk9rPickMob.Update();
             }
             Boss.Update();
+            AutoKsBoss.Update();
             SetDo.Update();
             AutoPean.Update();
             AutoSkill.Update();
-            //NOTE onUpdateChatTextField không thể bấm tab.
-            if (ChatTextField.gI().strChat.Replace(" ", "") != "Chat" || ChatTextField.gI().tfChat.name != "chat")
-                return;
-            //HistoryChat.gI.update();
         }
 
         /// <summary>
@@ -662,6 +664,7 @@ namespace Mod
             Boss.PaintBossLines(g);
             P2ExpansionHooks.Paint(g);
             ListCharsInMap.Paint(Boss.isEnabled ? 132 : 52, g);
+            AutoKsBoss.PaintStatus(g);
             PaintControllerButtons.PaintHelp(g);
             //UIReportersManager.handlePaintGameScr(g);
         }

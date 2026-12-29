@@ -94,6 +94,7 @@ namespace Mod.ModMenu
         private static BoxSpec boxPill;
         private static BoxSpec boxPillHover;
         private static BoxSpec boxFpsBadge;
+        private static BoxSpec boxMapStrip;
         private static BoxSpec boxLogoFrame;
         private static BoxSpec boxCardIdle;
         private static BoxSpec boxCardHover;
@@ -125,6 +126,10 @@ namespace Mod.ModMenu
         private static GUIStyle stPillText;
         private static GUIStyle stPillMeta;
         private static GUIStyle stPillFps;
+        private static GUIStyle stMapName;
+        private static GUIStyle stMapZone;
+        private static GUIStyle stMapCoord;
+        private static GUIStyle stMapTime;
         private static GUIStyle stPillBtn;
         private static GUIStyle stTabText;
         private static GUIStyle stTabTextActive;
@@ -217,7 +222,7 @@ namespace Mod.ModMenu
                 "Theo dõi, kẻ đường, tự trỏ & dẫn đường tới Boss",
                 "• Tự ghi nhận thông báo xuất hiện / tiêu diệt Boss trực tiếp từ máy chủ.\n" +
                 "• Bật Thông báo Boss để hiện bảng nổi gọn góc trên-phải; bấm trực tiếp vào Boss để Xmap tới map hoặc dịch chuyển tới Boss (khi đang cùng khu).\n" +
-                "• Hỗ trợ Kẻ đường tới Boss và Tự trỏ mục tiêu Boss khi cùng khu."
+                "• Hỗ trợ Kẻ đường tới Boss, Tự trỏ mục tiêu Boss khi cùng khu và Auto KS Boss (1-Hit, yêu cầu active = 1, lệnh chat /ksboss)."
             ),
             new GuideSection(
                 "COMBO",
@@ -370,6 +375,7 @@ namespace Mod.ModMenu
             "NotifyBoss_Toggle",
             "Boss_DrawLine_Toggle",
             "Boss_AutoFocus_Toggle",
+            "Boss_AutoKs_Toggle",
         };
 
         private static float smoothFps = 60f;
@@ -379,6 +385,18 @@ namespace Mod.ModMenu
         private static float nextFpsTextUpdate = 0f;
         private static int cachedActiveBools = 0;
         private static float nextActiveBoolsUpdate = 0f;
+        private static int cachedInfoMapId = int.MinValue;
+        private static int cachedInfoZoneId = int.MinValue;
+        private static int cachedInfoX = int.MinValue;
+        private static int cachedInfoY = int.MinValue;
+        private static long cachedInfoSec = -1L;
+        private static string cachedInfoMapRaw = null;
+        private static string cachedInfoMapText = "";
+        private static string cachedInfoZoneText = "";
+        private static string cachedInfoCoordText = "";
+        private static string cachedInfoTimeText = "";
+        private static float cachedInfoMapW, cachedInfoZoneW, cachedInfoCoordW, cachedInfoTimeW;
+        private static readonly GUIContent tmpMeasureContent = new GUIContent();
         private static bool isPointerDragging = false;
         private static Vector2 pointerDownUiPos = Vector2.zero;
         private static Vector2 lastDragUiPos = Vector2.zero;
@@ -706,6 +724,10 @@ namespace Mod.ModMenu
                     DrawCommandCenterModal(uiW, uiH);
                 if (pillVisibleThisFrame)
                     DrawTopCenterPill(uiW);
+                bool panelOpen = (GameCanvas.panel != null && GameCanvas.panel.isShow)
+                    || (GameCanvas.panel2 != null && GameCanvas.panel2.isShow);
+                if (pillVisibleThisFrame && !IsOpen && !panelOpen && isRepaintFrame)
+                    DrawMapInfoStrip(uiW, uiScale);
 
                 if (ev.type == EventType.MouseUp && ev.button == 0)
                     isPointerDragging = false;
@@ -837,6 +859,91 @@ namespace Mod.ModMenu
 
             if (ClickRect(pill))
                 Toggle();
+        }
+
+        private static float MeasureWidth(GUIStyle st, string text)
+        {
+            if (st == null || string.IsNullOrEmpty(text))
+                return 0f;
+            tmpMeasureContent.text = text;
+            return st.CalcSize(tmpMeasureContent).x;
+        }
+
+        private static void DrawMapInfoStrip(float uiW, float uiScale)
+        {
+            int mapId = TileMap.mapID;
+            string rawMapName = TileMap.mapName;
+            int zoneId = TileMap.zoneID;
+            Char ch = Char.myCharz();
+            int cx = ch != null ? ch.cx : 0;
+            int cy = ch != null ? ch.cy : 0;
+            DateTime now = DateTime.Now;
+            long sec = now.Ticks / TimeSpan.TicksPerSecond;
+
+            if (mapId != cachedInfoMapId || !string.Equals(rawMapName, cachedInfoMapRaw, StringComparison.Ordinal))
+            {
+                cachedInfoMapId = mapId;
+                cachedInfoMapRaw = rawMapName;
+                cachedInfoMapText = string.IsNullOrEmpty(rawMapName) ? ("Map #" + mapId) : rawMapName;
+                cachedInfoMapW = Mathf.Min(150f, Mathf.Ceil(MeasureWidth(stMapName, cachedInfoMapText)) + 2f);
+            }
+            if (zoneId != cachedInfoZoneId)
+            {
+                cachedInfoZoneId = zoneId;
+                cachedInfoZoneText = "Khu " + zoneId;
+                cachedInfoZoneW = Mathf.Ceil(MeasureWidth(stMapZone, cachedInfoZoneText)) + 2f;
+            }
+            if (cx != cachedInfoX || cy != cachedInfoY)
+            {
+                cachedInfoX = cx;
+                cachedInfoY = cy;
+                cachedInfoCoordText = "X:" + cx + " Y:" + cy;
+                cachedInfoCoordW = Mathf.Ceil(MeasureWidth(stMapCoord, cachedInfoCoordText)) + 2f;
+            }
+            if (sec != cachedInfoSec)
+            {
+                cachedInfoSec = sec;
+                cachedInfoTimeText = now.ToString("dd/MM/yyyy HH:mm:ss");
+                cachedInfoTimeW = Mathf.Ceil(MeasureWidth(stMapTime, cachedInfoTimeText)) + 2f;
+            }
+
+            float zoom = Mathf.Max(1, mGraphics.zoomLevel);
+            int arrowLogicalW = (GameScr.imgMenu != null) ? mGraphics.getImageWidth(GameScr.imgMenu) : 14;
+            int panelLogicalH = (GameScr.imgPanel != null) ? mGraphics.getImageHeight(GameScr.imgPanel) : 48;
+            float stripX = Mathf.Round(((arrowLogicalW + 5f) * zoom) / uiScale);
+            float stripY = Mathf.Round((Mathf.Max(52f, panelLogicalH + 4f) * zoom) / uiScale);
+            float stripH = 24f;
+            float dotW = 12f;
+            float sepW = 11f;
+            float padL = 8f, padR = 10f;
+            float fixedOtherW = padL + dotW + sepW + cachedInfoZoneW + sepW + cachedInfoCoordW + sepW + cachedInfoTimeW + padR;
+            float contentW = fixedOtherW + cachedInfoMapW;
+            float maxW = Mathf.Max(160f, uiW - stripX - 10f);
+            float stripW = Mathf.Min(contentW, maxW);
+            float mapDrawW = Mathf.Max(36f, cachedInfoMapW - Mathf.Max(0f, contentW - stripW));
+            Rect r = new Rect(stripX, stripY, stripW, stripH);
+
+            DrawBox(r, boxMapStrip);
+            float x = r.x + padL;
+            DrawTex(new Rect(x, r.y + (stripH - 6f) * 0.5f, 6f, 6f), texDotSky);
+            x += dotW;
+
+            DrawLabel(new Rect(x, r.y, mapDrawW, stripH), cachedInfoMapText, stMapName);
+            x += mapDrawW;
+            DrawLabel(new Rect(x, r.y, sepW, stripH), "·", stPillMeta);
+            x += sepW;
+
+            DrawLabel(new Rect(x, r.y, cachedInfoZoneW, stripH), cachedInfoZoneText, stMapZone);
+            x += cachedInfoZoneW;
+            DrawLabel(new Rect(x, r.y, sepW, stripH), "·", stPillMeta);
+            x += sepW;
+
+            DrawLabel(new Rect(x, r.y, cachedInfoCoordW, stripH), cachedInfoCoordText, stMapCoord);
+            x += cachedInfoCoordW;
+            DrawLabel(new Rect(x, r.y, sepW, stripH), "·", stPillMeta);
+            x += sepW;
+
+            DrawLabel(new Rect(x, r.y, cachedInfoTimeW, stripH), cachedInfoTimeText, stMapTime);
         }
 
         private static void DrawCommandCenterModal(float uiW, float uiH)
@@ -2490,6 +2597,11 @@ namespace Mod.ModMenu
                 new Color(0.62f, 0.72f, 0.84f, 0.24f),
                 13f, 1f, new Color(1f, 1f, 1f, 0.08f));
 
+            boxMapStrip = new BoxSpec(
+                new Color(0.045f, 0.068f, 0.110f, 0.86f),
+                new Color(0.62f, 0.72f, 0.84f, 0.24f),
+                12f, 1f, new Color(1f, 1f, 1f, 0.08f));
+
             boxCardIdle = new BoxSpec(
                 new Color(0.110f, 0.145f, 0.208f, 0.80f),
                 new Color(1f, 1f, 1f, 0.085f),
@@ -2653,6 +2765,35 @@ namespace Mod.ModMenu
                 font = fontMono,
                 fontSize = 11,
                 normal = { textColor = new Color(0.42f, 0.92f, 0.70f, 1f) }
+            };
+            stMapName = new GUIStyle(GUIStyle.none)
+            {
+                font = fontSemiBold,
+                fontSize = 11,
+                alignment = TextAnchor.MiddleLeft,
+                clipping = TextClipping.Clip,
+                normal = { textColor = new Color(0.99f, 0.84f, 0.35f, 1f) }
+            };
+            stMapZone = new GUIStyle(GUIStyle.none)
+            {
+                font = fontSemiBold,
+                fontSize = 11,
+                alignment = TextAnchor.MiddleLeft,
+                normal = { textColor = new Color(0.49f, 0.83f, 0.99f, 1f) }
+            };
+            stMapCoord = new GUIStyle(GUIStyle.none)
+            {
+                font = fontMono,
+                fontSize = 11,
+                alignment = TextAnchor.MiddleLeft,
+                normal = { textColor = new Color(0.91f, 0.94f, 0.98f, 1f) }
+            };
+            stMapTime = new GUIStyle(GUIStyle.none)
+            {
+                font = fontMono,
+                fontSize = 11,
+                alignment = TextAnchor.MiddleLeft,
+                normal = { textColor = new Color(0.76f, 0.86f, 0.96f, 1f) }
             };
             stPillBtn = new GUIStyle(GUIStyle.none)
             {
