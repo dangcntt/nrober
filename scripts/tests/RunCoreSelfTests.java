@@ -12697,6 +12697,30 @@ public final class RunCoreSelfTests {
                         "W46 web/includes/events_live.php lists " + fKey);
             }
         }
+
+        // FE H2/H3/H4 handoff: DataGame.vsMap >= 8, 8 redesigned full-width maps (186-188, 193, 195-197, 200) & idempotent SQLs
+        assertTrue(data.DataGame.vsMap >= 8,
+                "W46 DataGame.vsMap bumped to >= 8 for redesigned Endless Tower & expansion maps");
+        int[] redesignedMaps = new int[]{186, 187, 188, 193, 195, 196, 197, 200};
+        for (int mid : redesignedMaps) {
+            Path tp = Path.of("data/map/tile_map_data/" + mid);
+            Path ib = Path.of("data/map/item_bg_map_data/" + mid);
+            assertTrue(Files.isRegularFile(tp), "W46 tile_map_data exists for redesigned map " + mid);
+            assertTrue(Files.isRegularFile(ib) && Files.size(ib) > 40L,
+                    "W46 item_bg_map_data has non-stub decor (>40B) for redesigned map " + mid);
+            byte[] tb = Files.readAllBytes(tp);
+            int mw = tb[0] & 0xFF;
+            int mh = tb[1] & 0xFF;
+            assertTrue(mw >= 52 && mh >= 20 && tb.length >= 2 + mw * mh,
+                    "W46 tile_map_data full-width & valid byte length for map " + mid);
+        }
+        String towerSql = Files.readString(Path.of("scripts/fix_endless_tower_maps_167_173.sql"), StandardCharsets.UTF_8);
+        String mapsFixSql = Files.readString(Path.of("scripts/fix_maps_186_188_193_200.sql"), StandardCharsets.UTF_8);
+        assertTrue(towerSql.contains("ON DUPLICATE KEY UPDATE")
+                && mapsFixSql.contains("SET NAMES utf8mb4;")
+                && mapsFixSql.contains("ON DUPLICATE KEY UPDATE")
+                && !mapsFixSql.toLowerCase(java.util.Locale.ROOT).contains("\nuse "),
+                "W46 Endless Tower & 186-200 SQL patches are idempotent UTF-8 without USE statements");
     }
 
     private static int countOccurrences(String haystack, String needle) {

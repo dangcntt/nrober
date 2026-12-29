@@ -548,3 +548,25 @@ Phòng TN & Bang Hội|Lab & Clan
   2. Tăng **`DataGame.vsMap`** (`7 → 8`) trong `src/data/DataGame.java` để client cũ tự đồng bộ cache map mới.
   3. Khi làm **`186–188`** (Bang Chiến) và chỉnh **`193/195/196/197/200`**, nên ưu tiên dùng map gốc full-width (không phải `isDoubleMap()`) để hiển thị liền mạch trên cả PC widescreen lẫn mobile.
 
+### H4. BE Đã Hoàn Tất Toàn Bộ H2 & H3 (`DataGame.vsMap = 8` + Thiết Kế Lại 8 Map `186–188, 193, 195–197, 200`)
+- **Đã tăng `DataGame.vsMap`: `7 → 8`** (`src/data/DataGame.java`) để Unity/J2ME tự xóa & tải lại cache `NRmap*` cho cả 6 tầng Tháp Vô Tận (`167, 169–173`) lẫn 8 map Bang Chiến & Mở rộng (`186–188, 193, 195–197, 200`).
+- **Đã đồng bộ Tháp Vô Tận (`167, 169–173`)** từ `data/map/` sang `New/data/map/` (`185/185` parity).
+- **Đã clone 8 cặp `(tile_map_data, item_bg_map_data)` gốc full-width (`is_map_double = 0`)** bằng script `scripts/rebuild_new_maps_186_200.py`, tính lại toàn bộ tọa độ `waypoints` (khớp 2 chiều trái/phải) & `mobs` bám sát mặt đất `T_TOP` thật (`tile_set_info`), và xuất SQL idempotent **`scripts/fix_maps_186_188_193_200.sql`**:
+
+| Map ID | Tên Map | Map Nguồn | Kích thước | `tile_id / bg_id / bg_type / planet` | `item_bg` |
+|:---:|---|:---:|:---:|:---:|:---:|
+| **`186`** | Lãnh Địa Trái Đất | `6` (Đông Karin) | `52×20` | `4 / 3 / 0 / 0` | `254 B` |
+| **`187`** | Lãnh Địa Namếc | `10` (Thung lũng Namếc) | `52×20` | `6 / 5 / 0 / 1` | `296 B` |
+| **`188`** | Lãnh Địa Xayda | `19` (Thành phố Vegeta) | `52×21` | `11 / 10 / 0 / 2` | `254 B` |
+| **`193`** | Lõi Hủy Diệt U6 | `151` (Hành tinh bóng tối) | `70×21` | `12 / 11 / 0 / 2` | `506 B` |
+| **`195`** | Địa Ngục Dung Nham | `79` (Núi khỉ đỏ) | `70×23` | `19 / 11 / 0 / 2` | `254 B` |
+| **`196`** | Lâu Đài Ma Vương | `98` (Ngọn núi phía bắc) | `70×22` | `23 / 8 / 100 / 2` | `320 B` |
+| **`197`** | Vực Băng & Biển Sâu Ma Giới | `158` (Bắc thánh địa) | `70×30` | `25 / 8 / 5 / 2` | `56 B` |
+| **`200`** | Cung Điện Tối Thượng | `145` (Võ Đài Siêu Cấp) | `70×35` | `13 / 10 / 0 / 2` | `272 B` |
+
+- **SQL bắt buộc chạy trên VPS/prod (cả 2 đều idempotent):**
+  1. `scripts/fix_endless_tower_maps_167_173.sql` (6 tầng Tháp Vô Tận từ FE `4210a59a3`)
+  2. `scripts/fix_maps_186_188_193_200.sql` (3 map Bang Chiến + 5 map Mở rộng + waypoints/mobs chuẩn `T_TOP`)
+- **Lưu ý cho FE:** Bản build kế tiếp nên test live toàn bộ 8 map mới với `vsMap = 8` (lưu ý `map 197` vách băng trên `y <= 384` hồi Oxy, vùng trũng dưới `y = 432` tụt Oxy đúng cơ chế!).
+- *(Ghi chú thêm: BE đã khóa toàn bộ tính năng/map mới mặc định chỉ Admin thấy qua `FEATURE_NEW_FEATURES_ADMIN_ONLY = true` + mở đủ 36 cờ trên cả Desktop Panel & Web Admin; riêng Tủ Hào Quang luôn mở công khai và 120 sprite Aura `285..314` đã phóng to sắc nét ở `main @ f5eeb9622`.)*
+
