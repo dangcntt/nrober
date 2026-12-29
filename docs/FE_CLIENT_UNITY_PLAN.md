@@ -596,3 +596,39 @@ Phòng TN & Bang Hội|Lab & Clan
 - **Lưu ý cho FE:** Bản build kế tiếp nên test live toàn bộ 8 map mới với `vsMap = 8` (lưu ý `map 197` vách băng trên `y <= 384` hồi Oxy, vùng trũng dưới `y = 432` tụt Oxy đúng cơ chế!).
 - *(Ghi chú thêm: BE đã khóa toàn bộ tính năng/map mới mặc định chỉ Admin thấy qua `FEATURE_NEW_FEATURES_ADMIN_ONLY = true` + mở đủ 36 cờ trên cả Desktop Panel & Web Admin; riêng Tủ Hào Quang luôn mở công khai và 120 sprite Aura `285..314` đã phóng to sắc nét ở `main @ f5eeb9622`.)*
 
+### H5. Bàn giao FE: Hệ thống 5 cấp Bông Tai Porata (BT1 → BT5 Mẫu C), `cmd 125` (`type 11/12`), `vsItem = 23` & Admin-Lock (`main @ 6c8441380`, 29/12/2026)
+
+**Bối cảnh & Phiên bản dữ liệu hiện tại:**
+- BE: `main @ 6c8441380` | Web: `web @ 00f9d27`
+- **`DataGame.vsItem = 23`** (tăng `22 → 23`) | **`DataGame.vsMap = 10`** (tăng `9 → 10`)
+- **SQL idempotent cần chạy trên VPS/dev trước khi test:** `scripts/sprint10_bt5_and_bt4_upgrade.sql` — upsert `#1930/#1931/#1933/#1934/#1935`, bật `FEATURE_BT4` & `FEATURE_BT5`, và cấp sẵn `#1933` (BT5 max option `[72,5],[50,25],[77,25],[103,25],[30,0]`) + `#1935 x10` + `#1934 x40.000` cho tài khoản Admin **`1` / `1`**.
+
+**6 đầu việc FE Unity/C# cần làm & kiểm tra:**
+
+1. **`[BẮT BUỘC]` Protocol `cmd 125` (`fusionEffect`) hỗ trợ `type = 11` & `type = 12`:**
+   - BE đã thêm `ConstPlayer.HOP_THE_PORATA4 = 11` và `ConstPlayer.HOP_THE_PORATA5 = 12`, gửi qua `Message(125)` (`writeByte(type)`).
+   - FE kiểm tra `ReadMessage.cs` / `Char.cs` (`setFusion` / handler `cmd 125`) đảm bảo `type == 11` và `type == 12` được nhận diện là hợp thể Porata (phát hiệu ứng lóe sáng + cờ trạng thái hợp thể giống `type == 6/8/10`, tuyệt đối không rơi vào nhánh `default` hay reset về `0`).
+2. **`[NÊN LÀM]` Cập nhật phím tắt / nút Hợp Thể Nhanh (`CyberModUI` / `AutoUtil`):**
+   - Nếu mod Unity có phím tắt hoặc nút quét hành trang tìm Bông Tai Porata để hợp thể nhanh, cập nhật thứ tự ưu tiên từ cao xuống thấp: **`1933 (BT5) > 1930 (BT4) > 1819 (BT3) > 921 (BT2) > 454 (BT1)`**.
+3. **`[KIỂM TRA]` 5 bộ Icon mới `29322..29326` (`x1..x4`) & Cache `vsItem = 23`:**
+   - Đã commit đủ 20 PNG vào `data/icon/x{1..4}/29322..29326.png` (`29322` `#1930` BT4 Tím Vũ Trụ, `29323` `#1931` Mảnh BT4, `29324` `#1933` BT5 Mẫu C Bạch Kim Thánh Quang + Halo, `29325` `#1934` Mảnh BT5, `29326` `#1935` Khóa 2 Dòng BT5).
+   - Client cũ sẽ tự xóa cache item & tải lại khi nhận `vsItem = 23`. Nếu bản build Unity có nhúng gói icon offline/bundle cục bộ thì cần đồng bộ thêm 5 ID icon trên.
+4. **`[KIỂM TRA]` Bộ Sprite Cải Trang Hợp Thể riêng theo từng cấp (`Player.idOutfitFusion` 15 dòng):**
+   - Bảng đối chiếu `head / body / leg` hiện BE đang gửi (toàn bộ là `part` có sẵn trong `data/update_data/part`):
+     - **BT4 (`type=11`):** Trái Đất `2161/2164/2165` (*Vegito Ego*, icons `26217/26262/26274`), Namếc `1410/1411/1412` (*Pôcôlô Dragon*), Xayda `2119/2125/2126` (*Gogeta Ego*, icons `29233/29288/29304`).
+     - **BT5 (`type=12`):** Trái Đất `2122/2125/2126` (*Gogeta UI-Ego*, icons `29240/29288/29304`), Namếc `906/904/905` (*Thánh Quang White*), Xayda `2117/2125/2126` (*Gogeta UI Silver*, icons `29228/29288/29304`).
+   - FE xác nhận live trong game các icon `Vegito/Gogeta` (`26217..26274`, `29228..29304`) render đủ, không bị tàng hình/lệch chân (nếu VPS thiếu PNG các ID này trong `data/icon/x1..x4` thì báo BE chép bổ sung từ gói `IconNew/`).
+   - *(Mở rộng Phase 2 — tùy chọn):* Nếu muốn nâng cấp ngoại hình BT5 lên bộ sprite riêng *Bạch Kim Thánh Quang + Vòng Halo* cho 3 hành tinh, FE + BE sẽ phối hợp thêm 9 `part` mới và tăng `vsData`.
+5. **`[KIỂM TRA]` Hào Quang 3 lớp riêng cho từng cấp Hợp Thể (`Service.resolveEquipmentAuraId`):**
+   - BE tự động đẩy live 3 lớp (`Ring → Back → Char → Front`) khi hợp thể và trả về hào quang trang bị cũ khi tách hợp thể (`Pet.java` + `Service.refreshEquipmentAura`):
+     - `BT1` → `287 / 297 / 307` (Vàng Thánh Chiến)
+     - `BT2` → `291 / 301 / 311` (Ngọc Lục Bảo)
+     - `BT3` → `288 / 298 / 308` (Băng Huyền Ảnh)
+     - `BT4` → `286 / 296 / 306` (Tím Vũ Trụ — Ultra Ego)
+     - `BT5` → `292 / 302 / 312` (Bạch Kim Thánh Quang — Archangel)
+   - FE test chuyển cảnh `Hợp thể ↔ Tách hợp thể` ở 60/144 FPS xem Z-order có bị chồng/kẹt effect cũ không.
+6. **`[LƯU Ý TEST]` Khóa Admin-Only tuyệt đối (`FEATURE_NEW_FEATURES_ADMIN_ONLY = true`, `b209d2b04`):**
+   - `cmd 120` sub `4/5/6` (Tủ đồ / VIP / Event) và toàn bộ tính năng mới (`BT4`, `BT5`, `+10`, `ĐTS`, Map `167–200`, Giftcode chiến dịch) đều đã khóa tuyệt đối chỉ Admin (`isAdmin()`) thấy/dùng cho đến khi mở cờ.
+   - FE dùng tài khoản Admin **`1` / `1`** (đã có sẵn BT5 `#1933` trong hành trang sau khi chạy `scripts/sprint10_bt5_and_bt4_upgrade.sql`) để test đủ luồng Hợp thể BT5, Bà Hạt Mít (Nâng cấp BT4→BT5 & Mở chỉ số BT5 khóa 2 dòng `#1935`), và 14 map mới.
+
+
