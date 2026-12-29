@@ -436,14 +436,17 @@
       metaEl.className = 'badge badge-muted';
       metaEl.textContent = '0/' + totalCount + ' sự kiện đang bật';
     }
-    box.innerHTML = defs.map(function (d) {
-      var on = Boolean(evMap[d.key]);
-      return '<span class="event-chip ' + (on ? 'is-on' : 'is-off') + '" title="' + esc(d.desc || d.key) + '">'
-        + '<span class="dot"></span>'
-        + '<span>' + esc(d.label || d.key) + '</span>'
-        + '<span style="font-size:10.5px;opacity:0.85;">(' + (on ? 'BẬT' : 'TẮT') + ')</span>'
-        + '</span>';
-    }).join('');
+    var activeDefs = defs.filter(function (d) { return Boolean(evMap[d.key]); });
+    if (!activeDefs.length) {
+      box.innerHTML = '<span style="color:var(--ink-muted);font-size:12.5px;">Hiện chưa có sự kiện nào đang bật.</span>';
+    } else {
+      box.innerHTML = activeDefs.map(function (d) {
+        return '<span class="event-chip is-on" title="' + esc(d.desc || d.key) + '">'
+          + '<span class="dot"></span>'
+          + '<span>' + esc(d.label || d.key) + '</span>'
+          + '</span>';
+      }).join('');
+    }
   }
 
   function renderOverviewBosses() {
