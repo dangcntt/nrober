@@ -187,6 +187,30 @@ namespace Mod
 
             return -1;
         }
+
+        internal static sbyte getIndexItemBagByPriority(params short[] templatesId)
+        {
+            var myChar = Char.myCharz();
+            if (myChar == null || myChar.arrItemBag == null || templatesId == null)
+            {
+                return -1;
+            }
+            int length = myChar.arrItemBag.Length;
+            for (int t = 0; t < templatesId.Length; t++)
+            {
+                short targetId = templatesId[t];
+                for (sbyte i = 0; i < length; i++)
+                {
+                    var item = myChar.arrItemBag[i];
+                    if (item != null && item.template != null && item.template.id == targetId)
+                    {
+                        return i;
+                    }
+                }
+            }
+
+            return -1;
+        }
         #endregion
 
         /// <summary>
@@ -383,7 +407,7 @@ namespace Mod
         [HotkeyCommand('f')]
         internal static void usePorata()
         {
-            var index = getIndexItemBag(921, 454);
+            var index = getIndexItemBagByPriority(1933, 1930, 1819, 921, 454);
             if (index == -1)
             {
                 GameScr.info1.addInfo("Không tìm thấy bông tai", 0);

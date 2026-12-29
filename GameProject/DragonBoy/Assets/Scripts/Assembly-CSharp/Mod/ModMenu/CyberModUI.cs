@@ -12,7 +12,7 @@ namespace Mod.ModMenu
         internal static bool IsOpen { get; private set; }
 
         private const string BRAND_NAME = "Trả Thù Tuổi Thơ";
-        private const string DISPLAY_VERSION = "2.4.3";
+        private const string DISPLAY_VERSION = "2.4.4";
         private const string ZALO_BOX_URL = "https://zalo.me/g/rtfz1ajbwu1gbmngxaqe";
 
         private static string BuildWebUrl(string path)

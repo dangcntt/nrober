@@ -6905,7 +6905,7 @@ public class Char : IMapObject
 				Service.gI().funsion(fusion);
 			EffecMn.addEff(new Effect(34, cx, cy + 12, 2, 1, -1));
 		}
-		if (fusion == 6 || fusion == 11)
+		if (fusion == 6 || fusion == 8 || fusion == 9 || fusion == 10 || fusion == 11 || fusion == 12)
 			EffecMn.addEff(new Effect(38, cx, cy + 12, 2, 1, -1));
 		if (me)
 		{
@@ -6913,7 +6913,7 @@ public class Char : IMapObject
 			isLockKey = true;
 		}
 		isFusion = true;
-		if (fusion == 1)
+		if (fusion == 0 || fusion == 1)
 			isNhapThe = false;
 		else
 			isNhapThe = true;
