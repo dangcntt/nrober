@@ -5194,7 +5194,7 @@ public class Char : IMapObject
 		for (int i = 0; i < vEffChar.size(); i++)
 		{
 			Effect effect = (Effect)vEffChar.elementAt(i);
-			if (effect != null && effect.effId >= 285 && effect.effId <= 314)
+			if (effect != null && effect.effId >= 285 && effect.effId <= 323)
 				return true;
 		}
 		return false;
@@ -7011,7 +7011,7 @@ public class Char : IMapObject
 		for (int i = 0; i < vEffChar.size(); i++)
 		{
 			Effect effect = (Effect)vEffChar.elementAt(i);
-			if (effect != null && (effect.layer == 2 || (effect.layer == 0 && effect.effId >= 305 && effect.effId <= 314)))
+			if (effect != null && (effect.layer == 2 || (effect.layer == 0 && ((effect.effId >= 305 && effect.effId <= 314) || (effect.effId >= 321 && effect.effId <= 323)))))
 			{
 				bool flag = true;
 				if (effect.isStand == 0)
@@ -7027,7 +7027,7 @@ public class Char : IMapObject
 		for (int i = 0; i < vEffChar.size(); i++)
 		{
 			Effect effect = (Effect)vEffChar.elementAt(i);
-			if (effect != null && effect.layer == 0 && (effect.effId < 305 || effect.effId > 314))
+			if (effect != null && effect.layer == 0 && (effect.effId < 305 || effect.effId > 314) && (effect.effId < 321 || effect.effId > 323))
 			{
 				bool flag = true;
 				if (effect.isStand == 0)

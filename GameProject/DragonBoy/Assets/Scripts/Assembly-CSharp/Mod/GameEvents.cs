@@ -106,6 +106,15 @@ namespace Mod
         {
             if (P2ExpansionHooks.TryHandleChatCommand(text))
                 return true;
+            string trimmed = (text ?? string.Empty).Trim();
+            if (trimmed.StartsWith("/"))
+                trimmed = trimmed.Substring(1).TrimStart();
+            if (trimmed.StartsWith("bt5demo", StringComparison.OrdinalIgnoreCase))
+            {
+                string arg = trimmed.Length > 7 ? trimmed.Substring(7).Trim() : "0";
+                Utils.previewBt5Aura(arg);
+                return true;
+            }
             //HistoryChat.gI.append(text);
             //return ChatCommandHandler.handleChatText(text);
             return false;

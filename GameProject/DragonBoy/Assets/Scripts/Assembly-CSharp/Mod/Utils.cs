@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -415,6 +415,48 @@ namespace Mod
             }
 
             Service.gI().useItem(0, 1, index, -1);
+        }
+
+        [ChatCommand("bt5demo")]
+        internal static void previewBt5Aura(string arg)
+        {
+            var me = Char.myCharz();
+            if (me == null)
+                return;
+            // Clear any active custom aura 285..323 locally for clean preview
+            for (int id = 285; id <= 323; id++)
+                me.removeEffChar(0, id);
+
+            string mode = (arg ?? string.Empty).Trim().ToLowerInvariant();
+            if (mode == "off" || mode == "clear")
+            {
+                GameScr.info1.addInfo("Đã tắt preview Aura BT5", 0);
+                return;
+            }
+
+            int backId, frontId, ringId;
+            string label;
+            if (mode == "1" || mode == "nm" || mode == "namek")
+            {
+                backId = 316; frontId = 319; ringId = 322;
+                label = "BT5 Namếc: Thần Long Lục Bảo (#316/#319/#322)";
+            }
+            else if (mode == "2" || mode == "xd" || mode == "xayda" || mode == "saiyan")
+            {
+                backId = 317; frontId = 320; ringId = 323;
+                label = "BT5 Xayda: Hủy Diệt Tinh Vân (#317/#320/#323)";
+            }
+            else
+            {
+                backId = 315; frontId = 318; ringId = 321;
+                label = "BT5 Trái Đất: Thiên Sứ Bạch Kim (#315/#318/#321)";
+            }
+
+            // Exact Z-order: Ground Ring (0 -> routed to paintEffGround) -> Back Flame (0) -> Front Lightning (1)
+            me.addEffChar(new Effect(ringId, me, 0, -1, 1, 1));
+            me.addEffChar(new Effect(backId, me, 0, -1, 1, 1));
+            me.addEffChar(new Effect(frontId, me, 1, -1, 1, 1));
+            GameScr.info1.addInfo(label, 0);
         }
 
         [ChatCommand("skey")]
