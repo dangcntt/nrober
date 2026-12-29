@@ -641,9 +641,15 @@ Phòng TN & Bang Hội|Lab & Clan
   - `h5_after_chat_bt_1s.png`: lệnh chat `bt` ưu tiên chọn **BT5 `#1933` (ô 52)** thay vì **BT3 `#1819` (ô 5)** → HP tăng `400M → 575,01M` (`+43,75%`), KI `100M → 143,75M`, phát silhouette trắng `Effect(38)` đúng lúc.
   - `h5_bt5_fused.png`: ngoại hình BT5 Trái Đất (`2122/2125/2126` *Gogeta UI-Ego*) sắc nét, đủ đầu/thân/chân, đứng chuẩn mặt đất ở `60 FPS`.
   - `h5_bt5_refused.png`: `SendKeys "f"` tách hợp thể về `400M / 100M` và trả về ngoại hình cũ (`#1817`) sạch sẽ. `Player.log`: **`0` C# gameplay exceptions**, **`UPDOWN_WARNINGS=0`**.
-  - **Lưu ý nhỏ để BE/FE theo dõi:**
+  - **Kết quả sửa & kiểm thử lại Aura 3 lớp BT5 (`292/302/312`) + toàn bộ 30 Aura (`285..314`, 29/12/2026):**
+    - **Nguyên nhân gốc rễ (BE commit `f5eeb9622`):** `scripts/upscale_auras_285_314.py` dòng 191 thiếu offset `+ c * CELL_W, + r * CELL_H` trong `alpha_composite`, làm cả 16 frame bị ghép chồng lên ô `(0, 0)` và **15/16 frame bị xóa trắng** trên toàn bộ 30 aura (`120` PNG `x1..x4`).
+    - **Đã sửa:** sửa offset ô + bỏ phụ thuộc `numpy` (dùng Pillow `RGBa` + `assert` chặt đủ `16/16` ô & viền trong suốt `1px`), khôi phục 30 nguồn sạch từ `f5eeb9622~1` và tái tạo đủ `120/120` PNG chuẩn `16/16` frame.
+    - **Đã sửa Unity `Char.cs`:** thêm `hasCustomAuraEff()` để **ẩn hào quang tím 40 tỉ (`clevel >= 16`)** trong `paintSuperEffBehind`/`paintSuperEffFront` khi nhân vật đang bật aura 3 lớp (`285..314`), tự hiện lại bình thường khi tách hợp thể / tắt aura.
+    - **Verify live (`Làng Mori`, `60 FPS`, `GAMEPLAY_EXC_COUNT=0`, `UPDOWN_WARNINGS=0`):**
+      - `h5_aura_02_bt5_fused.png` & `h5_aura_03_bt5_fused_still.png`: hiện rõ trọn vẹn **3 lớp Bạch Kim Thánh Quang (`312` vòng pháp trận dưới chân → `292` lửa vàng-trắng sau lưng → *Gogeta UI-Ego* → `302` tia sét phía trước)**, **ẩn hoàn toàn aura tím 40 tỉ** kể cả khi đứng yên vượt `timeBlue`.
+      - `h5_aura_04_unfused.png`: tách hợp thể gỡ sạch cả 3 lớp BT5, `$Đệ tử` hiện lại và **aura tím 40 tỉ tự quay lại bình thường**.
+  - **Lưu ý nhỏ còn lại gửi BE:**
     1. `PlayerQoLService.handleBongTai` (`src/services/PlayerQoLService.java:407`) hiện mới kiểm tra tới **BT4 (`#1930`)**, chưa bổ sung **BT5 (`#1933`)** và alias `"bt5"`.
-    2. Trong ảnh chụp live `h5_bt5_fused.png` / `h5_bt5_unfused.png`, **aura vàng-trắng 3 lớp `292/302/312`** chưa thấy rõ quanh *Gogeta UI-Ego* (ảnh sau đó hiển thị hiệu ứng tím mặc định của `clevel >= 16` / `paintSuperEffFront` khi đứng yên, cũng còn xuất hiện trên ảnh sau khi tách hợp thể) — đề xuất kiểm tra thêm khi test trực tiếp với *Tủ Hào Quang*.
-    3. Trên bản Windows Dev, phím đơn `keybd_event` không kích hoạt `usePorata()` ổn định bằng `SendKeys` / chat `bt` (khi test thủ công bằng bàn phím thật vẫn dùng `F` bình thường; đã ghi nhận để kiểm chứng thêm nếu có người chơi báo).
+    2. Trên bản Windows Dev, phím đơn `keybd_event` không kích hoạt `usePorata()` ổn định bằng `SendKeys` / chat `bt` (bàn phím thật vẫn dùng `F` bình thường; theo dõi thêm nếu có người chơi báo).
 
 

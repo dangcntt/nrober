@@ -18,16 +18,12 @@ import shutil
 from pathlib import Path
 from typing import Tuple
 
-import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC_BASE = ROOT / "New" / "data" / "effect" / "x4"
 FALLBACK_SRC_BASE = ROOT / "data" / "effect" / "x4"
-DEST_BASES = [
-    ROOT / "data" / "effect",
-    ROOT / "New" / "data" / "effect",
-]
+DEST_BASES = [ROOT / "data" / "effect"] + ([ROOT / "New" / "data" / "effect"] if (ROOT / "New").exists() else [])
 
 GRID = 4
 CELL_W = 248
@@ -46,25 +42,7 @@ def premul_resize(img: Image.Image, new_size: Tuple[int, int]) -> Image.Image:
     nw, nh = new_size
     if nw <= 0 or nh <= 0:
         return img
-    arr = np.asarray(img.convert("RGBA"), dtype=np.float32)
-    alpha = arr[..., 3:4] / 255.0
-    rgb_pm = arr[..., :3] * alpha
-    # Pack premultiplied channels via floating-point Pillow images for accurate Lanczos.
-    ch_out = []
-    for c in range(3):
-        ch_im = Image.fromarray(np.clip(rgb_pm[..., c], 0, 255).astype(np.uint8), mode="L")
-        ch_out.append(np.asarray(ch_im.resize((nw, nh), Image.Resampling.LANCZOS), dtype=np.float32))
-    a_im = Image.fromarray(np.clip(arr[..., 3], 0, 255).astype(np.uint8), mode="L")
-    a_res = np.asarray(a_im.resize((nw, nh), Image.Resampling.LANCZOS), dtype=np.float32)
-
-    out = np.zeros((nh, nw, 4), dtype=np.uint8)
-    safe_a = np.maximum(a_res / 255.0, 1e-4)
-    mask = a_res > 0.5
-    for c in range(3):
-        unpm = np.where(mask, ch_out[c] / safe_a, 0.0)
-        out[..., c] = np.clip(np.rint(unpm), 0, 255).astype(np.uint8)
-    out[..., 3] = np.clip(np.rint(a_res), 0, 255).astype(np.uint8)
-    return Image.fromarray(out, mode="RGBA")
+    return img.convert("RGBa").resize((nw, nh), Image.Resampling.LANCZOS).convert("RGBA")
 
 
 def union_bbox_of_sheet(sheet: Image.Image) -> Tuple[int, int, int, int] | None:
@@ -188,7 +166,7 @@ def upscale_sheet(sheet: Image.Image, eff_id: int) -> Tuple[Image.Image, Tuple[i
                 scaled = scaled.crop((0, 0, CELL_W - SAFE_MARGIN - px0, scaled.height))
             if py0 + scaled.height > CELL_H - SAFE_MARGIN:
                 scaled = scaled.crop((0, 0, scaled.width, CELL_H - SAFE_MARGIN - py0))
-            out_sheet.alpha_composite(scaled, (px0, py0))
+            out_sheet.alpha_composite(scaled, (c * CELL_W + px0, r * CELL_H + py0))
 
     after_bbox = union_bbox_of_sheet(out_sheet) or (0, 0, 0, 0)
     # Final safety assertion: 1px outer border in x4 cells is strictly alpha==0
@@ -214,13 +192,15 @@ def main() -> int:
 
         x4_out, before_bb, after_bb, scale = upscale_sheet(src_im, eff_id)
 
-        # Verify every x4 cell keeps clean 1px transparent outer border
-        arr = np.asarray(x4_out)
+        # Verify every x4 cell is populated (16/16) and keeps clean 1px transparent outer border
         for r in range(GRID):
             for c in range(GRID):
-                cell_a = arr[r * CELL_H:(r + 1) * CELL_H, c * CELL_W:(c + 1) * CELL_W, 3]
-                if cell_a[0, :].max() > 0 or cell_a[-1, :].max() > 0 or cell_a[:, 0].max() > 0 or cell_a[:, -1].max() > 0:
-                    raise RuntimeError(f"Border pixel leaked in ImgEffect_{eff_id} cell ({r},{c})")
+                cell = x4_out.crop((c * CELL_W, r * CELL_H, (c + 1) * CELL_W, (r + 1) * CELL_H))
+                cbb = cell.getbbox()
+                if cbb is None:
+                    raise RuntimeError(f"Empty frame in ImgEffect_{eff_id} cell ({r},{c})")
+                if cbb[0] < 1 or cbb[1] < 1 or cbb[2] > CELL_W - 1 or cbb[3] > CELL_H - 1:
+                    raise RuntimeError(f"Border pixel leaked in ImgEffect_{eff_id} cell ({r},{c}): {cbb}")
 
         # Render x4, x3, x2, x1 cleanly and write to primary dest, then byte-copy to mirror dest
         primary = DEST_BASES[0]
