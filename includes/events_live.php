@@ -650,6 +650,7 @@ function web_events_all_flag_keys(): array
         'FEATURE_MAP_197_OXY',
         'FEATURE_MAPS_195_196',
         'FEATURE_BT4',
+        'FEATURE_BT5',
         'FEATURE_DAI_THIEN_SU',
         // Sprint 6–9 Feature Rollout Flags
         'FEATURE_BATTLE_PASS',

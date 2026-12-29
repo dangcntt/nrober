@@ -615,6 +615,14 @@ function admin_event_definitions(): array
             'group' => 'FEATURE',
             'parallel' => true,
         ],
+        'FEATURE_BT5' => [
+            'key' => 'FEATURE_BT5',
+            'label' => 'Bông Tai Porata Cấp 5 Mẫu C (1933) & Khóa 2 Dòng (1935)',
+            'desc' => 'Mở nâng cấp BT4->BT5 Bạch Kim Thánh Quang (+15% hợp thể, Aura Thiên Sứ 3 lớp) & rơi Mảnh vỡ BT5 / Khóa 2 dòng tại Map 200',
+            'badge' => 'Tính năng',
+            'group' => 'FEATURE',
+            'parallel' => true,
+        ],
         'FEATURE_DAI_THIEN_SU' => [
             'key' => 'FEATURE_DAI_THIEN_SU',
             'label' => 'Trang Bị Đại Thiên Sứ (1940–1954)',
