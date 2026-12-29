@@ -706,3 +706,19 @@ Phòng TN & Bang Hội|Lab & Clan
 - **Nhắc FE:** push nhánh `client-unity` `v2.4.4` và xuất release `win64-v2.4.4-prod` để đồng bộ bản `.exe` mới (hiện GitHub Releases mới nhất vẫn là `win64-v2.4.3-prod`).
 
 
+
+
+---
+
+## H7. Bàn giao BE: Đồng bộ cờ kích hoạt `session.actived` (`active = 1`) qua `cmd 120` sub `1`
+
+FE Unity đã cập nhật thêm thanh HUD tên map/khu/tọa độ/ngày giờ, tối ưu các vòng lặp mod, sửa Xmap đi boss mới (`197`/`200`/`160–163`, nhãn `(Admin Test)` trên GokuSSJ/Whis) và bổ sung **Auto KS Boss (1-Hit)** (`Mod/Auto/AutoKsBoss.cs`) yêu cầu tài khoản đã kích hoạt (`active = 1`) hoặc Admin. Hiện FE đọc thêm 1 boolean tùy chọn cuối payload `cmd 120` sub `1` (tương thích ngược: chưa có cờ thì fallback về `isAdmin`).
+*(Ghi chú: bản release `win64-v2.4.4-prod` đã xuất trước đó; sau khi BE thêm H7 sẽ xuất bản Prod tiếp theo.)*
+
+**Đầu việc BE cần thêm (2 dòng):**
+1. **`src/server/ServerManager.java` (`sendDynamicConfig`, dòng ~516):**
+   ```java
+   msg.writer().writeBoolean(session.isAdmin);
+   msg.writer().writeBoolean(session.actived); // H7: đồng bộ cờ active = 1 cho FE
+   ```
+2. **Khi tài khoản vừa kích hoạt thành công** (`OngGohan.java`, `VipMilestoneService.java`, `PlayerDAO.java` sau khi set `session.actived = true`): gọi lại `ServerManager.sendDynamicConfig(session);` để FE mở khóa Auto KS Boss ngay mà không cần relog.
