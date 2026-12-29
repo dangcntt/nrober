@@ -126,6 +126,10 @@ public class EventManager {
     public static volatile boolean FEATURE_TELEMETRY_BI = true;
     public static int MAX_ACTIVE_MAIN_TASK = 45;
 
+    public static boolean isFeatureEnabledFor(boolean flag, player.Player player) {
+        return flag && (!FEATURE_NEW_FEATURES_ADMIN_ONLY || (player != null && player.isAdmin()));
+    }
+
     private static volatile boolean initialized = false;
 
     public static EventManager gI() {

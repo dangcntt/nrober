@@ -2257,7 +2257,7 @@ public class UseItem {
         if (pl == null) {
             return;
         }
-        if (!event.EventManager.FEATURE_BT4) {
+        if (!event.EventManager.isFeatureEnabledFor(event.EventManager.FEATURE_BT4, pl)) {
             Service.gI().sendThongBao(pl, "Tính năng Bông tai Porata cấp 4 đang tạm đóng.");
             return;
         }

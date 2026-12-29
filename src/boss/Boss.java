@@ -787,22 +787,24 @@ public class Boss extends Player implements IBoss {
         TaskService.gI().checkDoneTaskKillBoss(plKill, this);
         try {
             if (plKill != null && !plKill.isPet && !plKill.isBot && !plKill.isNewPet) {
-                if (services.BattlePassService.gI().isEnabled()) {
-                    services.BattlePassService.gI().addXpAsync(plKill, services.BattlePassService.SRC_BOSS_ENDGAME, 50, "boss-" + this.id);
-                }
-                if (services.DailyRetentionService.gI().isAnyRetentionEnabled() && plKill.getSession() != null) {
-                    services.DailyRetentionService.gI().incrementQuestProgressAsync(plKill.getSession().userId, "W_BOSS_1", 1);
-                }
-                if (services.CodexService.gI().isEnabled()) {
-                    services.CodexService.gI().onBossKill(plKill, (int) this.id);
-                }
-                if (EventManager.FEATURE_NEWBIE_7DAY) {
-                    services.NewbieMentorService.gI().recordExtraBossKill(plKill);
-                }
-                if (EventManager.FEATURE_MENTOR_SYSTEM && plKill.isPl()) {
-                    try {
-                        services.NewbieMentorService.gI().onBossKillTogether(plKill, this);
-                    } catch (Exception ignored) {
+                if (!EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY || plKill.isAdmin()) {
+                    if (services.BattlePassService.gI().isEnabled()) {
+                        services.BattlePassService.gI().addXpAsync(plKill, services.BattlePassService.SRC_BOSS_ENDGAME, 50, "boss-" + this.id);
+                    }
+                    if (services.DailyRetentionService.gI().isAnyRetentionEnabled() && plKill.getSession() != null) {
+                        services.DailyRetentionService.gI().incrementQuestProgressAsync(plKill.getSession().userId, "W_BOSS_1", 1);
+                    }
+                    if (services.CodexService.gI().isEnabled()) {
+                        services.CodexService.gI().onBossKill(plKill, (int) this.id);
+                    }
+                    if (EventManager.FEATURE_NEWBIE_7DAY) {
+                        services.NewbieMentorService.gI().recordExtraBossKill(plKill);
+                    }
+                    if (EventManager.FEATURE_MENTOR_SYSTEM && plKill.isPl()) {
+                        try {
+                            services.NewbieMentorService.gI().onBossKillTogether(plKill, this);
+                        } catch (Exception ignored) {
+                        }
                     }
                 }
                 if (this.zone != null && this.zone.map != null && services_dungeon.EndlessTowerService.isTowerArenaMap(this.zone.map.mapId)) {

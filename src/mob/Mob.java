@@ -586,26 +586,28 @@ public class Mob {
                     services.PetEvolutionService.gI().addBondExpAsync(((Pet) plKill).master, 5);
                 }
                 if (plKill != null && !plKill.isPet && !plKill.isBot && !plKill.isNewPet) {
-                    if (services.BattlePassService.gI().isEnabled()) {
-                        services.BattlePassService.gI().addXpAsync(plKill, services.BattlePassService.SRC_MOB_DAILY, 2, "mob-" + this.tempId);
-                    }
-                    if (services.DailyRetentionService.gI().isAnyRetentionEnabled() && plKill.getSession() != null) {
-                        services.DailyRetentionService.gI().incrementQuestProgressAsync(plKill.getSession().userId, "D_MOB_500", 1);
-                    }
-                    if (services.CodexService.gI().isEnabled()) {
-                        services.CodexService.gI().onMobKill(plKill, this.tempId);
-                    }
-                    if (event.EventManager.FEATURE_NEWBIE_7DAY) {
-                        services.NewbieMentorService.gI().recordActiveAction(plKill);
-                    }
-                    if (event.EventManager.FEATURE_MENTOR_SYSTEM && plKill.isPl()) {
-                        try {
-                            services.NewbieMentorService.gI().onMobKillTogether(plKill, this);
-                        } catch (Exception ignored) {
+                    if (!event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY || plKill.isAdmin()) {
+                        if (services.BattlePassService.gI().isEnabled()) {
+                            services.BattlePassService.gI().addXpAsync(plKill, services.BattlePassService.SRC_MOB_DAILY, 2, "mob-" + this.tempId);
                         }
-                    }
-                    if (services.PetEvolutionService.gI().isEnabled() && plKill.pet != null && plKill.pet.zone == this.zone) {
-                        services.PetEvolutionService.gI().addBondExpAsync(plKill, 3);
+                        if (services.DailyRetentionService.gI().isAnyRetentionEnabled() && plKill.getSession() != null) {
+                            services.DailyRetentionService.gI().incrementQuestProgressAsync(plKill.getSession().userId, "D_MOB_500", 1);
+                        }
+                        if (services.CodexService.gI().isEnabled()) {
+                            services.CodexService.gI().onMobKill(plKill, this.tempId);
+                        }
+                        if (event.EventManager.FEATURE_NEWBIE_7DAY) {
+                            services.NewbieMentorService.gI().recordActiveAction(plKill);
+                        }
+                        if (event.EventManager.FEATURE_MENTOR_SYSTEM && plKill.isPl()) {
+                            try {
+                                services.NewbieMentorService.gI().onMobKillTogether(plKill, this);
+                            } catch (Exception ignored) {
+                            }
+                        }
+                        if (services.PetEvolutionService.gI().isEnabled() && plKill.pet != null && plKill.pet.zone == this.zone) {
+                            services.PetEvolutionService.gI().addBondExpAsync(plKill, 3);
+                        }
                     }
                     if (this.zone != null && this.zone.map != null && services_dungeon.EndlessTowerService.isTowerArenaMap(this.zone.map.mapId)) {
                         boolean allDead = true;
@@ -854,7 +856,7 @@ public class Mob {
                 ItemMap it = new ItemMap(zone, 1612, 1, x, yEnd, player.id);
                 list.add(it);
             }
-            if (event.EventManager.FEATURE_UPGRADE_PLUS_10
+            if (event.EventManager.isFeatureEnabledFor(event.EventManager.FEATURE_UPGRADE_PLUS_10, player)
                     && (mapid == 145 || mapid == 155 || mapid == 166 || (mapid >= 183 && mapid <= 185) || (mapid >= 193 && mapid <= 200))
                     && Util.isTrue(8, 10000)) {
                 list.add(new ItemMap(zone, combine.CombineSystem.ITEM_DA_NANG_CAP_10, 1, x, yEnd, player.id));

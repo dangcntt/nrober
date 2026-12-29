@@ -130,7 +130,7 @@ public class GiftCodeService {
             if (GiftCodeManager.gI().containsCode(code)) {
                 return;
             }
-            if (event.EventManager.FEATURE_GIFTCODE_CAMPAIGN) {
+            if (event.EventManager.isFeatureEnabledFor(event.EventManager.FEATURE_GIFTCODE_CAMPAIGN, player)) {
                 try {
                     GiftCodeCampaignService.RedeemResult res = GiftCodeCampaignService.gI().redeemCode(player, code, "IN_GAME");
                     Service.gI().sendThongBaoOK(player, res.message);

@@ -12764,6 +12764,55 @@ public final class RunCoreSelfTests {
                 && vipMsSrc.contains("autoPickupUntilMs.remove(accountId);"),
                 "W46 VipMilestoneService persists/loads autoPickupUntilMs from vip_milestone_claims and clears on revoke");
 
+        // Verify EventManager.isFeatureEnabledFor & all 5 admin-only leak fixes
+        boolean prevAdmOnlyLock = event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY;
+        try {
+            Player normPl = newOfflinePlayer(46901L);
+            MySession normSess = (MySession) getUnsafe().allocateInstance(MySession.class);
+            normSess.isAdmin = false;
+            normPl.session = normSess;
+            Player admPl = newOfflinePlayer(46902L);
+            MySession admSess = (MySession) getUnsafe().allocateInstance(MySession.class);
+            admSess.isAdmin = true;
+            admPl.session = admSess;
+
+            event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY = true;
+            assertFalse(event.EventManager.isFeatureEnabledFor(true, normPl),
+                    "W46 isFeatureEnabledFor blocks normal player when admin-only is ON");
+            assertFalse(event.EventManager.isFeatureEnabledFor(true, null),
+                    "W46 isFeatureEnabledFor blocks null player when admin-only is ON");
+            assertTrue(event.EventManager.isFeatureEnabledFor(true, admPl),
+                    "W46 isFeatureEnabledFor allows admin when admin-only is ON");
+            assertFalse(event.EventManager.isFeatureEnabledFor(false, admPl),
+                    "W46 isFeatureEnabledFor returns false when flag itself is OFF");
+
+            event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY = false;
+            assertTrue(event.EventManager.isFeatureEnabledFor(true, normPl),
+                    "W46 isFeatureEnabledFor allows normal player when admin-only is OFF");
+        } finally {
+            event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY = prevAdmOnlyLock;
+        }
+        String bt4Src = Files.readString(Path.of("src/combine/NangCapBongTai4.java"), StandardCharsets.UTF_8);
+        String bt4StatSrc = Files.readString(Path.of("src/combine/NangChiSoBongTai4.java"), StandardCharsets.UTF_8);
+        String srvMgrSrc = Files.readString(Path.of("src/server/ServerManager.java"), StandardCharsets.UTF_8);
+        String gcSrc = Files.readString(Path.of("src/services/GiftCodeService.java"), StandardCharsets.UTF_8);
+        String cumSrc = Files.readString(Path.of("src/boss/cumber/Cumber.java"), StandardCharsets.UTF_8);
+        String mobChkSrc = Files.readString(Path.of("src/mob/Mob.java"), StandardCharsets.UTF_8);
+        String bossChkSrc = Files.readString(Path.of("src/boss/Boss.java"), StandardCharsets.UTF_8);
+        String gioiThieuPhp = Files.readString(Path.of("web/gioi-thieu.php"), StandardCharsets.UTF_8);
+        assertTrue(bt4Src.contains("isFeatureEnabledFor(EventManager.FEATURE_BT4, player)")
+                && bt4StatSrc.contains("isFeatureEnabledFor(EventManager.FEATURE_BT4, player)")
+                && srvMgrSrc.contains("isFeatureEnabledFor(EventManager.FEATURE_CMD120_EXT, player)")
+                && srvMgrSrc.contains("isFeatureEnabledFor(EventManager.FEATURE_CMD120_EXT, pl)")
+                && gcSrc.contains("isFeatureEnabledFor(event.EventManager.FEATURE_GIFTCODE_CAMPAIGN, player)")
+                && cumSrc.contains("isFeatureEnabledFor(EventManager.FEATURE_UPGRADE_PLUS_10, plKill)")
+                && mobChkSrc.contains("isFeatureEnabledFor(event.EventManager.FEATURE_UPGRADE_PLUS_10, player)")
+                && mobChkSrc.contains("!event.EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY || plKill.isAdmin()")
+                && bossChkSrc.contains("!EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY || plKill.isAdmin()")
+                && gioiThieuPhp.contains("FEATURE_NEW_FEATURES_ADMIN_ONLY")
+                && gioiThieuPhp.contains("FEATURE_NEW_MAPS_ADMIN_ONLY"),
+                "W46 All 5 admin-only lock leak sites (BT4, cmd120, GiftCode, +10 drops, kill hooks, gioi-thieu.php) are gated");
+
         // Verify EndlessTowerService uses themed mob templates (>= 78) instead of starter 1..5
         for (int tMid : new int[]{169, 170, 171, 172}) {
             int[] tMobs = services_dungeon.EndlessTowerService.resolveTowerMobTemplates(tMid);

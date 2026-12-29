@@ -632,7 +632,7 @@ public class ServerManager {
     }
 
     public static void handleCmd120Sub4(MySession session, Player player, Message msg) {
-        if (!EventManager.FEATURE_CMD120_EXT || session == null || player == null) {
+        if (!EventManager.isFeatureEnabledFor(EventManager.FEATURE_CMD120_EXT, player) || session == null || player == null) {
             return;
         }
         try {
@@ -665,7 +665,7 @@ public class ServerManager {
     }
 
     public static void handleCmd120Sub5(MySession session, Player player, Message msg) {
-        if (!EventManager.FEATURE_CMD120_EXT || session == null || player == null) {
+        if (!EventManager.isFeatureEnabledFor(EventManager.FEATURE_CMD120_EXT, player) || session == null || player == null) {
             return;
         }
         try {
@@ -682,7 +682,7 @@ public class ServerManager {
     }
 
     public static void handleCmd120Sub6(MySession session, Player player, Message msg) {
-        if (!EventManager.FEATURE_CMD120_EXT || session == null || player == null) {
+        if (!EventManager.isFeatureEnabledFor(EventManager.FEATURE_CMD120_EXT, player) || session == null || player == null) {
             return;
         }
         try {
@@ -703,7 +703,7 @@ public class ServerManager {
      * Yêu cầu EventManager.FEATURE_CMD120_EXT == true và capBits bit0 (0x01).
      */
     public static void sendOxyHud(Player pl, boolean active, int oxyPct, int buffTtlSec, byte flags) {
-        if (!EventManager.FEATURE_CMD120_EXT || pl == null || pl.session == null
+        if (!EventManager.isFeatureEnabledFor(EventManager.FEATURE_CMD120_EXT, pl) || pl == null || pl.session == null
                 || (getCmd120CapBits(pl.session) & 0x01) == 0) {
             return;
         }
@@ -732,7 +732,7 @@ public class ServerManager {
     public static void sendBpQuestNotice(Player pl, byte eventType, int claimableTotal, int bpUnclaimed,
             int dailyUnclaimed, int bpLevel, int bpXp, int bpXpNext, boolean vipActive,
             String toastTitle, String toastBody, int iconId) {
-        if (!EventManager.FEATURE_CMD120_EXT || pl == null || pl.session == null
+        if (!EventManager.isFeatureEnabledFor(EventManager.FEATURE_CMD120_EXT, pl) || pl == null || pl.session == null
                 || (getCmd120CapBits(pl.session) & 0x02) == 0) {
             return;
         }
@@ -768,7 +768,7 @@ public class ServerManager {
      */
     public static void sendEndlessTowerHud(Player pl, boolean active, int floor, int timerRemainSec,
             int bossHpPct, int[] modIds, int[] modParams, byte flags) {
-        if (!EventManager.FEATURE_CMD120_EXT || pl == null || pl.session == null
+        if (!EventManager.isFeatureEnabledFor(EventManager.FEATURE_CMD120_EXT, pl) || pl == null || pl.session == null
                 || (getCmd120CapBits(pl.session) & 0x04) == 0) {
             return;
         }

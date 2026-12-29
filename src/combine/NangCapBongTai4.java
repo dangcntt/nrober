@@ -29,7 +29,7 @@ public class NangCapBongTai4 {
     private static final int REQUIRED_MANH_VO_FAIL = 300;
 
     public static void showInfoCombine(Player player) {
-        if (!EventManager.FEATURE_BT4) {
+        if (!EventManager.isFeatureEnabledFor(EventManager.FEATURE_BT4, player)) {
             CombineService.gI().baHatMit.createOtherMenu(player, ConstNpc.IGNORE_MENU,
                     "Tính năng Bông tai Porata cấp 4 hiện đang tạm đóng.", "Đóng");
             return;
@@ -77,7 +77,7 @@ public class NangCapBongTai4 {
     }
 
     public static void nangCapBongTai(Player player) {
-        if (!EventManager.FEATURE_BT4 || player.combineNew.itemsCombine.size() != 2) {
+        if (!EventManager.isFeatureEnabledFor(EventManager.FEATURE_BT4, player) || player.combineNew.itemsCombine.size() != 2) {
             return;
         }
         Item bongTai = null;

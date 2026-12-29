@@ -39,7 +39,7 @@ public class FuNgucTu extends Boss {
         int y = this.zone.map.yPhysicInTop(x, this.location.y - 24);
         ItemMap goldBar = new ItemMap(this.zone, 457, Util.nextInt(3, 5), x, y, plKill.id);
         Service.gI().dropItemMap(this.zone, goldBar);
-        if (EventManager.FEATURE_UPGRADE_PLUS_10 && Util.isTrue(25, 100)) {
+        if (EventManager.isFeatureEnabledFor(EventManager.FEATURE_UPGRADE_PLUS_10, plKill) && Util.isTrue(25, 100)) {
             Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, combine.CombineSystem.ITEM_DA_NANG_CAP_10, 1, x + 15, y, plKill.id));
         }
 

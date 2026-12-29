@@ -47,7 +47,7 @@ public class BlackFide extends Boss {
             }
             Service.gI().dropItemMap(this.zone, ctFideNhi);
         }
-        if (EventManager.FEATURE_UPGRADE_PLUS_10 && Util.isTrue(25, 100)) {
+        if (EventManager.isFeatureEnabledFor(EventManager.FEATURE_UPGRADE_PLUS_10, plKill) && Util.isTrue(25, 100)) {
             Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, combine.CombineSystem.ITEM_DA_NANG_CAP_10, 1, x, y, plKill.id));
         }
         plKill.point_sukien1 += 2;

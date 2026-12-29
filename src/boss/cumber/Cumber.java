@@ -102,7 +102,7 @@ public class Cumber extends Boss {
             Item optionalItem = ItemService.gI().createNewItem((short) dropOptional);
             Service.gI().dropItemMap(zone, optionalItemMap);
         }
-        if (this.currentLevel == 2 && EventManager.FEATURE_UPGRADE_PLUS_10 && Util.isTrue(15, 100)) {
+        if (this.currentLevel == 2 && EventManager.isFeatureEnabledFor(EventManager.FEATURE_UPGRADE_PLUS_10, plKill) && Util.isTrue(15, 100)) {
             Service.gI().dropItemMap(zone, new ItemMap(this.zone, combine.CombineSystem.ITEM_DA_NANG_CAP_10, 1, x + 15, y, plKill.id));
         }
         TaskService.gI().checkDoneTaskKillBoss(plKill, this);

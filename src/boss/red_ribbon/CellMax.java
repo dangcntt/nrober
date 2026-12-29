@@ -64,7 +64,7 @@ public class CellMax extends Boss {
         if (Util.isTrue(8, 100)) {
             Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, 1600, 1, x - 15, y, plKill.id));
         }
-        if (EventManager.FEATURE_UPGRADE_PLUS_10 && Util.isTrue(20, 100)) {
+        if (EventManager.isFeatureEnabledFor(EventManager.FEATURE_UPGRADE_PLUS_10, plKill) && Util.isTrue(20, 100)) {
             Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, combine.CombineSystem.ITEM_DA_NANG_CAP_10, 1, x, y, plKill.id));
         }
         plKill.point_sukien1 += 2;
