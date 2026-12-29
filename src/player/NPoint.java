@@ -456,6 +456,19 @@ public class NPoint {
                         }
                     });
         }
+        if (this.player.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA5) {
+            this.player.inventory.itemsBag.stream()
+                    .filter(it -> it.isNotNullItem() && it.template.id == 1933)
+                    .findFirst()
+                    .ifPresent(btc5 -> {
+                        for (ItemOption io : btc5.itemOptions) {
+                            addOption(io);
+                            if (io.optionTemplate.id == 72) {
+                                this.levelBT = io.param;
+                            }
+                        }
+                    });
+        }
 
         this.player.setClothes.worldcup = 0;
         for (Item item : this.player.inventory.itemsBody) {
@@ -923,18 +936,18 @@ public class NPoint {
             }
         }
         // Xử lý pet mabư
-        if (this.player.isPet && ((Pet) this.player).typePet == 1 && (((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA4)) {
+        if (this.player.isPet && ((Pet) this.player).typePet == 1 && ConstPlayer.isPorataFusion(((Pet) this.player).master.fusion.typeFusion)) {
             hpMax += (hpMax * 0 / 100L);
         }
 
         // Xử lý pet Uub, Kid Beer, Kid Jiren
         if (this.player.isPet && (((Pet) this.player).typePet == 2 || ((Pet) this.player).typePet == 3 || ((Pet) this.player).typePet == 4)
-                && (((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA4)) {
+                && ConstPlayer.isPorataFusion(((Pet) this.player).master.fusion.typeFusion)) {
             hpMax += (hpMax * 35L / 100L);
         }
         // Xử lý pet Đệ Black
         if (this.player.isPet && ((Pet) this.player).typePet == 5
-                && (((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA4)) {
+                && ConstPlayer.isPorataFusion(((Pet) this.player).master.fusion.typeFusion)) {
             hpMax += (hpMax * 25L / 100L);
         }
 
@@ -962,6 +975,9 @@ public class NPoint {
         if (this.player.fusion.typeFusion != ConstPlayer.NON_FUSION
                 && this.player.pet != null && this.player.pet.nPoint != null) {
             hpMax += this.player.pet.nPoint.hpMax;
+            if (this.player.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA5) {
+                hpMax += (hpMax * 15L / 100L);
+            }
         }
 
         // Xử lý bổ huyết
@@ -1074,18 +1090,18 @@ public class NPoint {
 
         // Xử lý pet mabư
         if (this.player.isPet && ((Pet) this.player).typePet == 1
-                && (((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA4)) {
+                && ConstPlayer.isPorataFusion(((Pet) this.player).master.fusion.typeFusion)) {
             mpMax += (mpMax * 0 / 100L);
         }
 
         // Xử lý pet Uub, Kid Beer, Kid Jiren
         if (this.player.isPet && (((Pet) this.player).typePet == 2 || ((Pet) this.player).typePet == 3 || ((Pet) this.player).typePet == 4)
-                && (((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA4)) {
+                && ConstPlayer.isPorataFusion(((Pet) this.player).master.fusion.typeFusion)) {
             mpMax += (mpMax * 35L / 100L);
         }
         // Xử lý pet Đệ Black
         if (this.player.isPet && ((Pet) this.player).typePet == 5
-                && (((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA4)) {
+                && ConstPlayer.isPorataFusion(((Pet) this.player).master.fusion.typeFusion)) {
             mpMax += (mpMax * 25L / 100L);
         }
 
@@ -1115,6 +1131,9 @@ public class NPoint {
         if (this.player.fusion.typeFusion != 0
                 && this.player.pet != null && this.player.pet.nPoint != null) {
             mpMax += this.player.pet.nPoint.mpMax;
+            if (this.player.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA5) {
+                mpMax += (mpMax * 15L / 100L);
+            }
         }
 
         // Xử lý bổ khí
@@ -1206,18 +1225,18 @@ public class NPoint {
             }
         }
         // Xử lý pet mabư
-        if (this.player.isPet && ((Pet) this.player).typePet == 1 && (((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA4)) {
+        if (this.player.isPet && ((Pet) this.player).typePet == 1 && ConstPlayer.isPorataFusion(((Pet) this.player).master.fusion.typeFusion)) {
             dame += (dame * 0 / 100L);
         }
 
         // Xử lý pet Uub, Kid Beer, Kid Jiren
         if (this.player.isPet && (((Pet) this.player).typePet == 2 || ((Pet) this.player).typePet == 3 || ((Pet) this.player).typePet == 4)
-                && (((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA4)) {
+                && ConstPlayer.isPorataFusion(((Pet) this.player).master.fusion.typeFusion)) {
             dame += (dame * 25L / 100L);
         }
         // Xử lý pet Đệ Black
         if (this.player.isPet && ((Pet) this.player).typePet == 5
-                && (((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3 || ((Pet) this.player).master.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA4)) {
+                && ConstPlayer.isPorataFusion(((Pet) this.player).master.fusion.typeFusion)) {
             dame += (dame * 20L / 100L);
         }
 
@@ -1311,6 +1330,9 @@ public class NPoint {
         if (this.player.fusion.typeFusion != 0
                 && this.player.pet != null && this.player.pet.nPoint != null) {
             dame += this.player.pet.nPoint.dame;
+            if (this.player.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA5) {
+                dame += (dame * 15L / 100L);
+            }
         }
 
         // Lấy tất cả option danh hiệu

@@ -777,6 +777,10 @@ public final class WebAdminCodec {
                 "Bông Tai Porata Cấp 4 (1930) & Khóa Chỉ Số (1932)",
                 "Mở nâng cấp BT3->BT4 tại Bà Hạt Mít và bật rơi Mảnh vỡ BT4 / Khóa chỉ số tại Song Boss Map 200",
                 "Tính năng", "FEATURE"});
+        defs.put("FEATURE_BT5", new String[]{
+                "Bông Tai Porata Cấp 5 Mẫu C (1933) & Khóa 2 Dòng (1935)",
+                "Mở nâng cấp BT4->BT5 Bạch Kim Thánh Quang (+15% hợp thể, Aura Thiên Sứ 3 lớp) & rơi Mảnh vỡ BT5 / Khóa 2 dòng tại Map 200",
+                "Tính năng", "FEATURE"});
         defs.put("FEATURE_DAI_THIEN_SU", new String[]{
                 "Trang Bị Đại Thiên Sứ (1940–1954)",
                 "Mở chế tạo 15 món ĐTS (+15% chỉ số Thiên Sứ) tại Whis và bật rơi Mảnh ĐTS (1955–1959) tại Map 200",
@@ -931,6 +935,7 @@ public final class WebAdminCodec {
         events.addProperty("FEATURE_MAP_197_OXY", EventManager.FEATURE_MAP_197_OXY);
         events.addProperty("FEATURE_MAPS_195_196", EventManager.FEATURE_MAPS_195_196);
         events.addProperty("FEATURE_BT4", EventManager.FEATURE_BT4);
+        events.addProperty("FEATURE_BT5", EventManager.FEATURE_BT5);
         events.addProperty("FEATURE_DAI_THIEN_SU", EventManager.FEATURE_DAI_THIEN_SU);
         events.addProperty("FEATURE_BATTLE_PASS", EventManager.FEATURE_BATTLE_PASS);
         events.addProperty("FEATURE_BOSS_RADAR", EventManager.FEATURE_BOSS_RADAR);
@@ -1054,6 +1059,7 @@ public final class WebAdminCodec {
         EventManager.FEATURE_MAP_197_OXY = applyFlag(incoming, defs, changes, "FEATURE_MAP_197_OXY", EventManager.FEATURE_MAP_197_OXY);
         EventManager.FEATURE_MAPS_195_196 = applyFlag(incoming, defs, changes, "FEATURE_MAPS_195_196", EventManager.FEATURE_MAPS_195_196);
         EventManager.FEATURE_BT4 = applyFlag(incoming, defs, changes, "FEATURE_BT4", EventManager.FEATURE_BT4);
+        EventManager.FEATURE_BT5 = applyFlag(incoming, defs, changes, "FEATURE_BT5", EventManager.FEATURE_BT5);
         EventManager.FEATURE_DAI_THIEN_SU = applyFlag(incoming, defs, changes, "FEATURE_DAI_THIEN_SU", EventManager.FEATURE_DAI_THIEN_SU);
         EventManager.FEATURE_BATTLE_PASS = applyFlag(incoming, defs, changes, "FEATURE_BATTLE_PASS", EventManager.FEATURE_BATTLE_PASS);
         EventManager.FEATURE_BOSS_RADAR = applyFlag(incoming, defs, changes, "FEATURE_BOSS_RADAR", EventManager.FEATURE_BOSS_RADAR);

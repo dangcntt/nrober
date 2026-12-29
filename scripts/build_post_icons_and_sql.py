@@ -44,6 +44,7 @@ OVERLAY_SQLS: Sequence[str] = (
     "scripts/sprint9_perf_newbie_monetize.sql",
     "scripts/add_skh_full_star_c5_c12_boxes.sql",
     "scripts/enable_all_features_and_giap6_icon.sql",
+    "scripts/sprint10_bt5_and_bt4_upgrade.sql",
 )
 
 ICON_SOURCES: Sequence[Tuple[str, pathlib.Path]] = (
@@ -93,8 +94,8 @@ CURATED_ITEM_IDS: Sequence[int] = (
     925, 926, 927, 928, 929, 930, 931,
     60, 61, 62, 63, 64, 65,
     77, 190, 193, 194, 457, 568, 590, 595, 718, 861, 1229,
-    # Porata BT1-BT4 & materials
-    454, 921, 933, 934, 935, 1819, 1820, 1930, 1931, 1932,
+    # Porata BT1-BT5 & materials
+    454, 921, 933, 934, 935, 1819, 1820, 1930, 1931, 1932, 1933, 1934, 1935,
     # Training Armor 1-6
     529, 530, 531, 534, 535, 536, 1716, 1869, 1904,
     # Food (Thức ăn) & Thiên Sứ shards

@@ -5726,16 +5726,17 @@ public final class RunCoreSelfTests {
         assertTrue(npSrc.contains("this.player.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA4")
                 && npSrc.contains("it.template.id == 1930"),
                 "NPoint scans #1930 and applies options on HOP_THE_PORATA4");
-        int npBt4Count = npSrc.split("ConstPlayer\\.HOP_THE_PORATA4", -1).length - 1;
-        assertTrue(npBt4Count >= 9, "NPoint handles HOP_THE_PORATA4 across BT4 scan + pet fusion bonuses (" + npBt4Count + ")");
+        int npBt4Count = npSrc.split("ConstPlayer\\.isPorataFusion", -1).length - 1;
+        assertTrue(npBt4Count >= 9 && npSrc.contains("ConstPlayer.HOP_THE_PORATA4") && npSrc.contains("ConstPlayer.HOP_THE_PORATA5"),
+                "NPoint handles BT1..BT5 via isPorataFusion + explicit HOP_THE_PORATA4/5 (" + npBt4Count + ")");
 
         String playerSrc = Files.readString(Path.of("src/player/Player.java"), StandardCharsets.UTF_8);
         for (String fn : new String[]{"public short getHead()", "public short getBody()", "public short getLeg()"}) {
             String blk = extractJavaBlock(playerSrc, fn);
             assertTrue(blk != null && blk.contains("this.fusion != null")
                     && blk.contains("ConstPlayer.HOP_THE_PORATA4")
-                    && blk.contains("fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3 || fusion.typeFusion == ConstPlayer.HOP_THE_PORATA4"),
-                    "Player." + fn + " guards fusion != null and handles HOP_THE_PORATA4");
+                    && blk.contains("ConstPlayer.HOP_THE_PORATA5"),
+                    "Player." + fn + " guards fusion != null and handles HOP_THE_PORATA4 & HOP_THE_PORATA5");
         }
 
         // --- 6. BaHatMit & CuongHoaLoSaoPhaLe ---
@@ -12604,7 +12605,7 @@ public final class RunCoreSelfTests {
                 waFeatureCount++;
             }
         }
-        assertEq(36, waFeatureCount, "W46 WebAdminCodec.eventDefinitions exposes all 36 FEATURE_* flags");
+        assertEq(37, waFeatureCount, "W46 WebAdminCodec.eventDefinitions exposes all 37 FEATURE_* flags (incl. FEATURE_BT5)");
         assertTrue(waDefs.containsKey("FEATURE_NEW_FEATURES_ADMIN_ONLY")
                 && waDefs.containsKey("FEATURE_NEW_MAPS_ADMIN_ONLY"),
                 "W46 WebAdminCodec includes both FEATURE_NEW_FEATURES_ADMIN_ONLY and FEATURE_NEW_MAPS_ADMIN_ONLY");
@@ -12812,6 +12813,87 @@ public final class RunCoreSelfTests {
                 && gioiThieuPhp.contains("FEATURE_NEW_FEATURES_ADMIN_ONLY")
                 && gioiThieuPhp.contains("FEATURE_NEW_MAPS_ADMIN_ONLY"),
                 "W46 All 5 admin-only lock leak sites (BT4, cmd120, GiftCode, +10 drops, kill hooks, gioi-thieu.php) are gated");
+
+        // Verify full 5-tier Bông Tai Porata (BT1..BT5 Mẫu C) outfits, auras, stats, flags, icons & SQL
+        assertTrue(data.DataGame.vsItem >= 23, "W46 DataGame.vsItem bumped to >= 23 for BT4/BT5 icons");
+        assertEq((byte) 12, ConstPlayer.HOP_THE_PORATA5, "W46 ConstPlayer.HOP_THE_PORATA5 == 12");
+        assertTrue(ConstPlayer.isPorataFusion(ConstPlayer.HOP_THE_PORATA)
+                && ConstPlayer.isPorataFusion(ConstPlayer.HOP_THE_PORATA4)
+                && ConstPlayer.isPorataFusion(ConstPlayer.HOP_THE_PORATA5)
+                && !ConstPlayer.isPorataFusion(ConstPlayer.LUONG_LONG_NHAT_THE),
+                "W46 ConstPlayer.isPorataFusion covers BT1..BT5 exclusively");
+
+        Player fusPl = newOfflinePlayer(46990L);
+        fusPl.gender = 0;
+        fusPl.fusion = new player.Fusion(fusPl);
+        fusPl.pet = (player.Pet) getUnsafe().allocateInstance(player.Pet.class);
+        fusPl.pet.inventory = new player.Inventory();
+        fusPl.pet.inventory.itemsBody = new ArrayList<>();
+        for (int s = 0; s < 8; s++) fusPl.pet.inventory.itemsBody.add(services.ItemService.gI().createItemNull());
+        fusPl.fusion.typeFusion = ConstPlayer.HOP_THE_PORATA;
+        int a1 = Service.gI().resolveEquipmentAuraId(fusPl);
+        short h1 = fusPl.getHead();
+        fusPl.fusion.typeFusion = ConstPlayer.HOP_THE_PORATA2;
+        int a2 = Service.gI().resolveEquipmentAuraId(fusPl);
+        short h2 = fusPl.getHead();
+        fusPl.fusion.typeFusion = ConstPlayer.HOP_THE_PORATA3;
+        int a3 = Service.gI().resolveEquipmentAuraId(fusPl);
+        short h3 = fusPl.getHead();
+        fusPl.fusion.typeFusion = ConstPlayer.HOP_THE_PORATA4;
+        int a4 = Service.gI().resolveEquipmentAuraId(fusPl);
+        short h4 = fusPl.getHead();
+        fusPl.fusion.typeFusion = ConstPlayer.HOP_THE_PORATA5;
+        int a5 = Service.gI().resolveEquipmentAuraId(fusPl);
+        short h5 = fusPl.getHead();
+        assertTrue(a1 == 287 && a2 == 291 && a3 == 288 && a4 == 286 && a5 == 292,
+                "W46 BT1..BT5 each map to a distinct 3-layer fusion aura (287/291/288/286/292)");
+        assertTrue(h1 != h2 && h2 != h3 && h3 != h4 && h4 != h5,
+                "W46 BT1..BT5 each render a distinct fusion outfit head part on TD");
+        assertTrue(services.PetEvolutionService.isPorata4Fusion(fusPl)
+                && services.PetEvolutionService.isAnyPorataFusion(fusPl),
+                "W46 PetEvolutionService recognizes BT5 fusion");
+
+        List<player_system.Template.ItemOptionTemplate> prevOptTpls = new ArrayList<>(server.Manager.ITEM_OPTION_TEMPLATES);
+        try {
+            while (server.Manager.ITEM_OPTION_TEMPLATES.size() <= 255) {
+                player_system.Template.ItemOptionTemplate ot = new player_system.Template.ItemOptionTemplate();
+                ot.id = server.Manager.ITEM_OPTION_TEMPLATES.size();
+                ot.name = "Opt " + ot.id;
+                server.Manager.ITEM_OPTION_TEMPLATES.add(ot);
+            }
+            Item bt5Test = makeEquipItem(1933);
+            int[][] bt5InitOps = {{72, 5}, {50, 24}, {77, 23}, {14, 15}, {30, 0}};
+            for (int[] pair : bt5InitOps) {
+                bt5Test.itemOptions.add(new Item.ItemOption(pair[0], pair[1]));
+            }
+            assertTrue(services.CraftingBatchService.applyBt5Reroll(bt5Test, true, 100),
+                    "W46 applyBt5Reroll succeeds at 100%");
+            assertEq(5, bt5Test.getOptionById(72).param, "W46 applyBt5Reroll keeps [72,5]");
+            assertTrue(bt5Test.getOptionById(30) != null, "W46 applyBt5Reroll preserves [30,0]");
+            assertTrue(bt5Test.getOptionById(50) != null && bt5Test.getOptionById(50).param == 24
+                    && bt5Test.getOptionById(77) != null && bt5Test.getOptionById(77).param == 23,
+                    "W46 applyBt5Reroll with #1935 lock keeps TOP 2 highest-priority lines");
+        } finally {
+            server.Manager.ITEM_OPTION_TEMPLATES.clear();
+            server.Manager.ITEM_OPTION_TEMPLATES.addAll(prevOptTpls);
+        }
+
+        for (int ic : new int[]{29322, 29323, 29324, 29325, 29326}) {
+            for (String sz : new String[]{"x1", "x2", "x3", "x4"}) {
+                assertTrue(Files.isRegularFile(Path.of("data/icon/" + sz + "/" + ic + ".png")),
+                        "W46 BT4/BT5 icon exists: data/icon/" + sz + "/" + ic + ".png");
+            }
+        }
+        String bt5Sql = Files.readString(Path.of("scripts/sprint10_bt5_and_bt4_upgrade.sql"), StandardCharsets.UTF_8);
+        String evCodecSrc = Files.readString(Path.of("src/server/webadmin/WebAdminCodec.java"), StandardCharsets.UTF_8);
+        String apiPhpSrc = Files.readString(Path.of("web/admin/api.php"), StandardCharsets.UTF_8);
+        String evLivePhpSrc = Files.readString(Path.of("web/includes/events_live.php"), StandardCharsets.UTF_8);
+        assertTrue(bt5Sql.contains("1933") && bt5Sql.contains("29324") && bt5Sql.contains("a.`username` = '1'")
+                && bt5Sql.contains("player_reward_inbox")
+                && evCodecSrc.contains("\"FEATURE_BT5\"")
+                && apiPhpSrc.contains("'FEATURE_BT5'")
+                && evLivePhpSrc.contains("'FEATURE_BT5'"),
+                "W46 BT5 SQL patch, acc '1' grant, and FEATURE_BT5 flag parity across Java/PHP verified");
 
         // Verify EndlessTowerService uses themed mob templates (>= 78) instead of starter 1..5
         for (int tMid : new int[]{169, 170, 171, 172}) {

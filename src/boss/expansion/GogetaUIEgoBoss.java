@@ -110,10 +110,10 @@ public class GogetaUIEgoBoss extends Boss {
         } else if (roll <= 20) {
             dropCostume(costumeId, x + 20, y, ownerId, true);
         }
-        if (EventManager.FEATURE_UPGRADE_PLUS_10 && Util.isTrue(40, 100)) {
+        if (EventManager.isFeatureEnabledFor(EventManager.FEATURE_UPGRADE_PLUS_10, plKill) && Util.isTrue(40, 100)) {
             Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, CombineSystem.ITEM_DA_NANG_CAP_10, 1, x + 35, y, ownerId));
         }
-        if (EventManager.FEATURE_BT4) {
+        if (EventManager.isFeatureEnabledFor(EventManager.FEATURE_BT4, plKill)) {
             if (Util.isTrue(40, 100)) {
                 ItemMap mbt = new ItemMap(this.zone, 1931, Util.nextInt(5, 15), x - 35, y, ownerId);
                 mbt.options.add(new Item.ItemOption(31, mbt.quantity));
@@ -123,7 +123,17 @@ public class GogetaUIEgoBoss extends Boss {
                 Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, 1932, 1, x + 50, y, ownerId));
             }
         }
-        if (EventManager.FEATURE_DAI_THIEN_SU && Util.isTrue(35, 100)) {
+        if (EventManager.isFeatureEnabledFor(EventManager.FEATURE_BT5, plKill)) {
+            if (Util.isTrue(35, 100)) {
+                ItemMap mbt5 = new ItemMap(this.zone, 1934, Util.nextInt(8, 18), x - 65, y, ownerId);
+                mbt5.options.add(new Item.ItemOption(31, mbt5.quantity));
+                Service.gI().dropItemMap(this.zone, mbt5);
+            }
+            if (Util.isTrue(12, 100)) {
+                Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, 1935, 1, x + 65, y, ownerId));
+            }
+        }
+        if (EventManager.isFeatureEnabledFor(EventManager.FEATURE_DAI_THIEN_SU, plKill) && Util.isTrue(35, 100)) {
             int manhId = Util.nextInt(1955, 1959);
             Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, manhId, Util.nextInt(1, 3), x - 50, y, ownerId));
         }

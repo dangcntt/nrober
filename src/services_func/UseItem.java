@@ -930,6 +930,9 @@ public class UseItem {
                             case 1930: //bông tai cấp 4
                                 UseItem.gI().usePorata4(pl);
                                 break;
+                            case 1933: //bông tai cấp 5
+                                UseItem.gI().usePorata5(pl);
+                                break;
                             case 193: { //gói 10 viên capsule
                                 if (pl.zone == null || pl.idMark == null || pl.idNRNM != -1) {
                                     Service.gI().sendThongBao(pl, pl.idNRNM != -1 ? "Không thể mang ngọc rồng này lên Phi thuyền" : "Không thể thực hiện lúc này");
@@ -2267,6 +2270,25 @@ public class UseItem {
         }
         if (pl.fusion.typeFusion == ConstPlayer.NON_FUSION) {
             pl.pet.fusion4(true);
+        } else {
+            pl.pet.unFusion();
+        }
+    }
+
+    private void usePorata5(Player pl) {
+        if (pl == null) {
+            return;
+        }
+        if (!event.EventManager.isFeatureEnabledFor(event.EventManager.FEATURE_BT5, pl)) {
+            Service.gI().sendThongBao(pl, "Tính năng Bông tai Porata cấp 5 đang tạm đóng.");
+            return;
+        }
+        if (pl.pet == null || pl.fusion == null || pl.fusion.typeFusion == ConstPlayer.LUONG_LONG_NHAT_THE) {
+            Service.gI().sendThongBao(pl, "Không thể thực hiện");
+            return;
+        }
+        if (pl.fusion.typeFusion == ConstPlayer.NON_FUSION) {
+            pl.pet.fusion5(true);
         } else {
             pl.pet.unFusion();
         }

@@ -22,4 +22,13 @@ public class ConstPlayer {
     public static byte HOP_THE_PORATA3 = 9;
     public static final byte HOP_THE_GOGETA = 10;
     public static final int HOP_THE_PORATA4 = 11;
+    public static final byte HOP_THE_PORATA5 = 12;
+
+    public static boolean isPorataFusion(int typeFusion) {
+        return typeFusion == HOP_THE_PORATA
+                || typeFusion == HOP_THE_PORATA2
+                || typeFusion == HOP_THE_PORATA3
+                || typeFusion == HOP_THE_PORATA4
+                || typeFusion == HOP_THE_PORATA5;
+    }
 }

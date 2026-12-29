@@ -150,18 +150,14 @@ public class PetEvolutionService {
     public static boolean isPorata4Fusion(Player player) {
         return player != null
                 && player.fusion != null
-                && player.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA4;
+                && (player.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA4
+                    || player.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA5);
     }
 
     public static boolean isAnyPorataFusion(Player player) {
-        if (player == null || player.fusion == null) {
-            return false;
-        }
-        int tf = player.fusion.typeFusion;
-        return tf == ConstPlayer.HOP_THE_PORATA
-                || tf == ConstPlayer.HOP_THE_PORATA2
-                || tf == ConstPlayer.HOP_THE_PORATA3
-                || tf == ConstPlayer.HOP_THE_PORATA4;
+        return player != null
+                && player.fusion != null
+                && ConstPlayer.isPorataFusion(player.fusion.typeFusion);
     }
 
     // =========================================================================

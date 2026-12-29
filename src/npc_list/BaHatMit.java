@@ -145,14 +145,20 @@ public class BaHatMit extends Npc {
                     // Thêm mục Tiến hóa Đệ Black ở cuối danh sách (case 8 trong handler)
                     menu.add("Tiến hóa\nĐệ Black");
 
-                    // Thêm mục BT4 ở cuối cùng (khi bật cờ FEATURE_BT4 và không bị khóa Admin-only)
+                    // Thêm mục BT4 & BT5 ở cuối cùng (khi bật cờ FEATURE_BT4 / FEATURE_BT5 và không bị khóa Admin-only)
                     final boolean hasBt4 = InventoryService.gI().findItem(player, 1930);
-                    final boolean canUseBt4 = EventManager.FEATURE_BT4
-                            && (!EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY || player.isAdmin());
+                    final boolean hasBt5 = InventoryService.gI().findItem(player, 1933);
+                    final boolean canUseBt4 = EventManager.isFeatureEnabledFor(EventManager.FEATURE_BT4, player);
+                    final boolean canUseBt5 = EventManager.isFeatureEnabledFor(EventManager.FEATURE_BT5, player);
                     if (canUseBt4 && (hasBt3 || hasBt4)) {
                         menu.add(hasBt4
                                 ? "Mở chỉ số\nBông tai\nPorata cấp\n4"
                                 : "Nâng cấp\nBông tai\nPorata cấp\n4");
+                    }
+                    if (canUseBt5 && (hasBt4 || hasBt5)) {
+                        menu.add(hasBt5
+                                ? "Mở chỉ số\nBông tai\nPorata cấp\n5"
+                                : "Nâng cấp\nBông tai\nPorata cấp\n5");
                     }
 
                     this.createOtherMenu(player, ConstNpc.BASE_MENU, "Ngươi tìm ta có việc gì?", menu.toArray(new String[0]));
@@ -464,20 +470,42 @@ public class BaHatMit extends Npc {
                             case 8:
                                 openMenuTienHoaDeBlack(player);
                                 break;
-                            case 9:
-                                if (EventManager.FEATURE_BT4
-                                        && (!EventManager.FEATURE_NEW_FEATURES_ADMIN_ONLY || player.isAdmin())) {
-                                    boolean hasBt4 = InventoryService.gI().findItem(player, 1930);
-                                    boolean hasBt3Only = InventoryService.gI().findItem(player, 1819);
+                            case 9: {
+                                boolean hasBt3Only = InventoryService.gI().findItem(player, 1819);
+                                boolean hasBt4 = InventoryService.gI().findItem(player, 1930);
+                                boolean hasBt5 = InventoryService.gI().findItem(player, 1933);
+                                boolean canUseBt4 = EventManager.isFeatureEnabledFor(EventManager.FEATURE_BT4, player);
+                                boolean canUseBt5 = EventManager.isFeatureEnabledFor(EventManager.FEATURE_BT5, player);
+                                boolean showedBt4 = canUseBt4 && (hasBt3Only || hasBt4);
+                                if (showedBt4) {
                                     if (hasBt4) {
                                         CombineService.gI().openTabCombine(player, CombineService.NANG_CHI_SO_BONG_TAI4);
-                                    } else if (hasBt3Only) {
-                                        CombineService.gI().openTabCombine(player, CombineService.NANG_CAP_BONG_TAI4);
                                     } else {
-                                        Service.gI().sendThongBao(player, "Cần có Bông tai Porata cấp 3 hoặc 4.");
+                                        CombineService.gI().openTabCombine(player, CombineService.NANG_CAP_BONG_TAI4);
+                                    }
+                                } else if (canUseBt5 && (hasBt4 || hasBt5)) {
+                                    if (hasBt5) {
+                                        CombineService.gI().openTabCombine(player, CombineService.NANG_CHI_SO_BONG_TAI5);
+                                    } else {
+                                        CombineService.gI().openTabCombine(player, CombineService.NANG_CAP_BONG_TAI5);
                                     }
                                 }
                                 break;
+                            }
+                            case 10: {
+                                if (EventManager.isFeatureEnabledFor(EventManager.FEATURE_BT5, player)) {
+                                    boolean hasBt5 = InventoryService.gI().findItem(player, 1933);
+                                    boolean hasBt4Only = InventoryService.gI().findItem(player, 1930);
+                                    if (hasBt5) {
+                                        CombineService.gI().openTabCombine(player, CombineService.NANG_CHI_SO_BONG_TAI5);
+                                    } else if (hasBt4Only) {
+                                        CombineService.gI().openTabCombine(player, CombineService.NANG_CAP_BONG_TAI5);
+                                    } else {
+                                        Service.gI().sendThongBao(player, "Cần có Bông tai Porata cấp 4 hoặc 5.");
+                                    }
+                                }
+                                break;
+                            }
                         }
                     } else if (player.idMark.getIndexMenu() == MENU_TIEN_HOA_DE_BLACK) {
                         handleTienHoaDeBlack(player, select);

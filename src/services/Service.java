@@ -2786,6 +2786,24 @@ public class Service {
         if (pl.customAuraOverrideId > 0) {
             return pl.customAuraOverrideId;
         }
+        // 0. Hào quang 3 lớp riêng theo cấp Bông tai Porata khi đang hợp thể
+        if (pl.fusion != null && pl.fusion.typeFusion != ConstPlayer.NON_FUSION) {
+            if (pl.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA5) {
+                return 292; // BT5 Mẫu C -> Thiên Sứ Thánh Quang
+            }
+            if (pl.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA4) {
+                return 286; // BT4 -> Bản Năng Hủy Diệt
+            }
+            if (pl.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA3) {
+                return 288; // BT3 -> Thần Kiếm Băng Giá
+            }
+            if (pl.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA2) {
+                return 291; // BT2 -> Long Hồn Ngọc Lục Bảo
+            }
+            if (pl.fusion.typeFusion == ConstPlayer.HOP_THE_PORATA) {
+                return 287; // BT1 -> SSJ Vàng
+            }
+        }
         if (pl.inventory == null || pl.inventory.itemsBody == null) {
             return -1;
         }

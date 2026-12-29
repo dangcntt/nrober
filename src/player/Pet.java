@@ -272,6 +272,7 @@ public class Pet extends Player {
             master.nPoint.setFullHpMp();
             Service.gI().point(master);
             Service.gI().Send_Caitrang(master);
+            Service.gI().refreshEquipmentAura(master, true);
         } else {
             Service.gI().sendThongBao(this.master, "Vui lòng đợi "
                     + TimeUtil.getTimeLeft(lastTimeUnfusion, TIME_WAIT_AFTER_UNFUSION / 1000) + " nữa");
@@ -297,6 +298,7 @@ public class Pet extends Player {
             master.nPoint.setFullHpMp();
             Service.gI().point(master);
             Service.gI().Send_Caitrang(master);
+            Service.gI().refreshEquipmentAura(master, true);
         } else {
             Service.gI().sendThongBao(this.master, "Vui lòng đợi "
                     + TimeUtil.getTimeLeft(lastTimeUnfusion, TIME_WAIT_AFTER_UNFUSION / 1000) + " nữa");
@@ -325,6 +327,34 @@ public class Pet extends Player {
             master.nPoint.setFullHpMp();
             Service.gI().point(master);
             Service.gI().Send_Caitrang(master);
+            Service.gI().refreshEquipmentAura(master, true);
+        } else {
+            Service.gI().sendThongBao(this.master, "Vui lòng đợi "
+                    + TimeUtil.getTimeLeft(lastTimeUnfusion, TIME_WAIT_AFTER_UNFUSION / 1000) + " nữa");
+        }
+    }
+
+    public void fusion5(boolean porata) {
+        if (!porata) {
+            return;
+        }
+        if (this.isDie()) {
+            Service.gI().sendThongBao(master, "Yêu cầu phải có đệ tử và đệ tử còn sống");
+            return;
+        }
+        if (Util.canDoWithTime(lastTimeUnfusion, TIME_WAIT_AFTER_UNFUSION)) {
+            master.fusion.typeFusion = ConstPlayer.HOP_THE_PORATA5;
+            this.status = FUSION;
+            ChangeMapService.gI().exitMap(this);
+            if (master != null) {
+                Service.gI().clearPetAura(master);
+            }
+            fusionEffect(master.fusion.typeFusion);
+            master.nPoint.calPoint();
+            master.nPoint.setFullHpMp();
+            Service.gI().point(master);
+            Service.gI().Send_Caitrang(master);
+            Service.gI().refreshEquipmentAura(master, true);
         } else {
             Service.gI().sendThongBao(this.master, "Vui lòng đợi "
                     + TimeUtil.getTimeLeft(lastTimeUnfusion, TIME_WAIT_AFTER_UNFUSION / 1000) + " nữa");
@@ -354,6 +384,7 @@ public class Pet extends Player {
             master.nPoint.calPoint();
             master.nPoint.setFullHpMp();
             Service.gI().point(master);
+            Service.gI().refreshEquipmentAura(master, true);
         } else {
             Service.gI().sendThongBao(this.master, "Vui lòng đợi "
                     + TimeUtil.getTimeLeft(lastTimeUnfusion, TIME_WAIT_AFTER_UNFUSION / 1000) + " nữa");
@@ -373,6 +404,7 @@ public class Pet extends Player {
             joinMapMaster();
         }
         Service.gI().syncPetAura(master, true);
+        Service.gI().refreshEquipmentAura(master, true);
         fusionEffect(master.fusion.typeFusion);
         Service.gI().Send_Caitrang(master);
         Service.gI().point(master);

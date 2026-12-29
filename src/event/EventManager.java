@@ -91,6 +91,7 @@ public class EventManager {
     public static volatile boolean FEATURE_MAPS_195_196 = true;
     public static volatile boolean FEATURE_NEW_MAPS_ADMIN_ONLY = true;
     public static volatile boolean FEATURE_BT4 = true;
+    public static volatile boolean FEATURE_BT5 = true;
     public static volatile boolean FEATURE_DAI_THIEN_SU = true;
     // Sprint 6 Feature Rollout Flags (all enabled for live testing)
     public static volatile boolean FEATURE_BATTLE_PASS = true;
@@ -406,6 +407,7 @@ public class EventManager {
             FEATURE_MAPS_195_196 = readBool(p, "FEATURE_MAPS_195_196", FEATURE_MAPS_195_196);
             FEATURE_NEW_MAPS_ADMIN_ONLY = readBool(p, "FEATURE_NEW_MAPS_ADMIN_ONLY", FEATURE_NEW_MAPS_ADMIN_ONLY);
             FEATURE_BT4 = readBool(p, "FEATURE_BT4", FEATURE_BT4);
+            FEATURE_BT5 = readBool(p, "FEATURE_BT5", FEATURE_BT5);
             FEATURE_DAI_THIEN_SU = readBool(p, "FEATURE_DAI_THIEN_SU", FEATURE_DAI_THIEN_SU);
             FEATURE_BATTLE_PASS = readBool(p, "FEATURE_BATTLE_PASS", FEATURE_BATTLE_PASS);
             FEATURE_BOSS_RADAR = readBool(p, "FEATURE_BOSS_RADAR", FEATURE_BOSS_RADAR);
@@ -476,6 +478,7 @@ public class EventManager {
         p.setProperty("FEATURE_MAPS_195_196", String.valueOf(FEATURE_MAPS_195_196));
         p.setProperty("FEATURE_NEW_MAPS_ADMIN_ONLY", String.valueOf(FEATURE_NEW_MAPS_ADMIN_ONLY));
         p.setProperty("FEATURE_BT4", String.valueOf(FEATURE_BT4));
+        p.setProperty("FEATURE_BT5", String.valueOf(FEATURE_BT5));
         p.setProperty("FEATURE_DAI_THIEN_SU", String.valueOf(FEATURE_DAI_THIEN_SU));
         p.setProperty("FEATURE_BATTLE_PASS", String.valueOf(FEATURE_BATTLE_PASS));
         p.setProperty("FEATURE_BOSS_RADAR", String.valueOf(FEATURE_BOSS_RADAR));

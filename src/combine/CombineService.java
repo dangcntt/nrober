@@ -67,6 +67,8 @@ public class CombineService {
     public static final int NANG_CAP_BONG_TAI4 = 458;
     public static final int NANG_CHI_SO_BONG_TAI4 = 459;
     public static final int CHE_TAO_TRANG_BI_DAI_THIEN_SU = 460;
+    public static final int NANG_CAP_BONG_TAI5 = 461;
+    public static final int NANG_CHI_SO_BONG_TAI5 = 462;
     public static final int NANG_GIAP_CAP_6 = 666;
     private static CombineService instance;
     
@@ -157,6 +159,12 @@ public class CombineService {
                 break;
             case NANG_CHI_SO_BONG_TAI4:
                 NangChiSoBongTai4.showInfoCombine(player);
+                break;
+            case NANG_CAP_BONG_TAI5:
+                NangCapBongTai5.showInfoCombine(player);
+                break;
+            case NANG_CHI_SO_BONG_TAI5:
+                NangChiSoBongTai5.showInfoCombine(player);
                 break;
             case CHE_TAO_TRANG_BI_DAI_THIEN_SU:
                 CheTaoTrangBiDaiThienSu.showInfoCombine(player);
@@ -301,6 +309,12 @@ public class CombineService {
                     break;
                 case NANG_CHI_SO_BONG_TAI4:
                     NangChiSoBongTai4.nangChiSoBongTai(player);
+                    break;
+                case NANG_CAP_BONG_TAI5:
+                    NangCapBongTai5.nangCapBongTai(player);
+                    break;
+                case NANG_CHI_SO_BONG_TAI5:
+                    NangChiSoBongTai5.nangChiSoBongTai(player);
                     break;
                 case CHE_TAO_TRANG_BI_DAI_THIEN_SU:
                     CheTaoTrangBiDaiThienSu.cheTao(player);
@@ -784,6 +798,10 @@ public class CombineService {
                 return "Nâng cấp\nBông tai Porata cấp 4";
             case NANG_CHI_SO_BONG_TAI4:
                 return "Mở chỉ số\nBông tai Porata cấp 4";
+            case NANG_CAP_BONG_TAI5:
+                return "Nâng cấp\nBông tai Porata cấp 5";
+            case NANG_CHI_SO_BONG_TAI5:
+                return "Mở chỉ số\nBông tai Porata cấp 5";
             case CHE_TAO_TRANG_BI_DAI_THIEN_SU:
                 return "Chế tạo\nTrang bị Đại Thiên Sứ";    
             case NANG_CAP_SAO_PHA_LE:
@@ -863,6 +881,10 @@ public class CombineService {
                 return "Chọn 1 Bông tai Porata cấp 3\nvà Mảnh vỡ BT4 (30.000 mảnh)";
             case NANG_CHI_SO_BONG_TAI4:
                 return "Chọn 1 Bông tai Porata cấp 4,\n99 Hồn BT, 2 Đá xanh lam\n(tùy chọn +1 Khóa Chỉ Số BT4)";
+            case NANG_CAP_BONG_TAI5:
+                return "Chọn 1 Bông tai Porata cấp 4\nvà Mảnh vỡ BT5 (40.000 mảnh)";
+            case NANG_CHI_SO_BONG_TAI5:
+                return "Chọn 1 Bông tai Porata cấp 5,\n99 Hồn BT, 3 Đá xanh lam\n(tùy chọn +1 Khóa 2 Dòng BT5)";
             case CHE_TAO_TRANG_BI_DAI_THIEN_SU:
                 return "Chọn 1 Trang bị Thiên Sứ,\n999 Mảnh ĐTS cùng loại và 10 Thỏi vàng";    
             case NANG_CAP_SAO_PHA_LE:

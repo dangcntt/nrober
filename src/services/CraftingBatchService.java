@@ -443,6 +443,127 @@ public final class CraftingBatchService {
         return true;
     }
 
+    /**
+     * Applies a BT5 reroll result safely:
+     * - Sets level option [72, 5] and preserves opt 30 (bound) across clear()
+     * - Rolls 3 lines (40% chance for 4 lines, never downgrades existing count)
+     * - Boosted stat ranges (+1 tier above BT4)
+     * - When useLockItem (#1935) is true, preserves TOP 2 highest-priority existing stat lines
+     * Returns true ONLY if roll succeeded (caller consumes #1935 only on true).
+     */
+    public static boolean applyBt5Reroll(Item bongTai, boolean useLockItem, int successRatioPct) {
+        if (bongTai == null || bongTai.itemOptions == null) {
+            return false;
+        }
+        boolean success = Util.isTrue((float) Math.max(1, Math.min(100, successRatioPct)), 100L);
+        if (!success) {
+            return false;
+        }
+
+        boolean hadOpt30 = bongTai.getOptionById(OPT_KHONG_GIAO_DICH) != null;
+        List<ItemOption> candidates = new ArrayList<>();
+        for (ItemOption op : bongTai.itemOptions) {
+            if (op == null || op.optionTemplate == null) {
+                continue;
+            }
+            int optId = op.optionTemplate.id;
+            if (!isValidOptionId(optId) || optId == OPT_BT4_LEVEL || optId == OPT_KHONG_GIAO_DICH) {
+                continue;
+            }
+            candidates.add(op);
+        }
+        int existingStatLines = candidates.size();
+
+        List<ItemOption> lockedList = new ArrayList<>();
+        if (useLockItem && !candidates.isEmpty()) {
+            candidates.sort((a, b) -> {
+                double wa = OPTION_PRIORITY.containsKey(a.optionTemplate.id) ? OPTION_PRIORITY.get(a.optionTemplate.id) : 0.8;
+                double wb = OPTION_PRIORITY.containsKey(b.optionTemplate.id) ? OPTION_PRIORITY.get(b.optionTemplate.id) : 0.8;
+                double sa = wa * Math.max(1, a.param);
+                double sb = wb * Math.max(1, b.param);
+                return Double.compare(sb, sa);
+            });
+            for (ItemOption op : candidates) {
+                if (lockedList.size() >= 2) {
+                    break;
+                }
+                int oid = op.optionTemplate.id;
+                boolean dup = false;
+                for (ItemOption ex : lockedList) {
+                    if (ex.optionTemplate.id == oid) {
+                        dup = true;
+                        break;
+                    }
+                }
+                if (!dup) {
+                    ItemOption copy = safeCreateOption(oid, op.param);
+                    if (copy != null) {
+                        lockedList.add(copy);
+                    }
+                }
+            }
+        }
+
+        bongTai.itemOptions.clear();
+        ItemOption lvlOpt = safeCreateOption(OPT_BT4_LEVEL, 5);
+        if (lvlOpt != null) {
+            bongTai.itemOptions.add(lvlOpt);
+        }
+
+        List<Integer> pool = new ArrayList<>();
+        for (int id : BT4_OPTION_POOL) {
+            if (!isValidOptionId(id)) {
+                continue;
+            }
+            boolean isLocked = false;
+            for (ItemOption lk : lockedList) {
+                if (lk.optionTemplate.id == id) {
+                    isLocked = true;
+                    break;
+                }
+            }
+            if (!isLocked) {
+                pool.add(id);
+            }
+        }
+
+        int targetCount = Util.isTrue(40L, 100L) ? 4 : 3;
+        if (useLockItem && existingStatLines >= 4) {
+            targetCount = 4;
+        }
+        for (ItemOption lk : lockedList) {
+            bongTai.itemOptions.add(lk);
+        }
+        int remaining = Math.max(0, targetCount - lockedList.size());
+        for (int i = 0; i < remaining && !pool.isEmpty(); i++) {
+            int pickIdx = Util.nextInt(pool.size());
+            int optId = pool.remove(pickIdx);
+            int val;
+            if (optId == 50 || optId == 77 || optId == 103) {
+                val = Util.nextInt(18, 25);
+            } else if (optId == 14 || optId == 5) {
+                val = Util.nextInt(15, 20);
+            } else if (optId == 94) {
+                val = Util.nextInt(14, 20);
+            } else if (optId == 108) {
+                val = Util.nextInt(10, 15);
+            } else {
+                val = Util.nextInt(15, 22);
+            }
+            ItemOption rolled = safeCreateOption(optId, val);
+            if (rolled != null) {
+                bongTai.itemOptions.add(rolled);
+            }
+        }
+        if (hadOpt30) {
+            ItemOption bound = safeCreateOption(OPT_KHONG_GIAO_DICH, 0);
+            if (bound != null) {
+                bongTai.itemOptions.add(bound);
+            }
+        }
+        return true;
+    }
+
     // =========================================================================
     // PITY & RECEIPT DB HELPERS
     // =========================================================================
