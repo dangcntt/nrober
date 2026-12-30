@@ -377,8 +377,8 @@ public class SkillService {
                 byte dir = newSkill.dir;
                 short timeGong = NewSkill.TIME_GONG;
                 boolean isFly = false;
-                byte typePaint = newSkill.typePaint;
-                byte typeItem = newSkill.typeItem;
+                byte typePaint = (newSkill.typePaint == -1) ? -1 : newSkill.getTypePaint();
+                byte typeItem = (newSkill.typeItem != 0) ? newSkill.typeItem : newSkill.getTypeItem();
                 msg.writer().writeByte(typeFrame);
                 msg.writer().writeByte(dir);
                 msg.writer().writeShort(timeGong);
@@ -390,7 +390,7 @@ public class SkillService {
                 short pointY = (short) newSkill._yPlayer;
                 short timeDame = NewSkill.TIME_GONG;
                 short rangeDame = newSkill._yObjTaget;
-                byte typePaint = newSkill.getTypePaint();
+                byte typePaint = (newSkill.typePaint == -1) ? -1 : newSkill.getTypePaint();
                 byte typeItem = newSkill.getTypeItem();
                 List<Player> validPlayers = new ArrayList<>();
                 List<Mob> validMobs = new ArrayList<>();

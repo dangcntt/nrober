@@ -648,7 +648,7 @@ public class DataGame {
             msg.writer().writeUTF(imgName);
             msg.writer().writeByte(Manager.getNFrameImageByName(imgName));
 
-            final byte[] data = FileIO.readFile(target.toString());
+            final byte[] data = java.nio.file.Files.isRegularFile(target) ? FileIO.readFile(target.toString()) : null;
 
             if (data == null) {
                 msg.writer().writeInt(0);
