@@ -418,7 +418,7 @@ def main() -> None:
             "  `data_mabu_egg`, `data_charm`, `skills`, `skills_shortcut`, `pet`,",
             "  `data_black_ball`, `data_side_task`, `masterDoesNotAttack`, `data_luyentap`,",
             "  `data_achievement`, `giftcode`, `dailyGift`, `total_damage_maydam`,",
-            "  `data_duahau_egg`, `nhiem_vu_kol`, `BoughtSkill`, `dataBadges`, `dataTaskBadges`",
+            "  `data_duahau_egg`, `nhiem_vu_kol`, `BoughtSkill`, `dataBadges`, `dataTaskBadges`, `data_event`, `LearnSkill`",
             ") VALUES (",
             f"  @acc_id, {sql_str(acc['name'])}, {acc['head']}, {acc['gender']}, 1, -1,",
             f"  {sql_str(acc['data_inventory'])}, {sql_str(acc['data_location'])}, {sql_str(acc['data_point'])}, {sql_str(acc['data_magic_tree'])},",
@@ -427,7 +427,7 @@ def main() -> None:
             f"  '[]', {sql_str(acc['data_charm'])}, {sql_str(acc['skills'])}, {sql_str(acc['skills_shortcut'])}, {sql_str(acc['pet'])},",
             f"  {sql_str(acc['data_black_ball'])}, {sql_str(acc['data_side_task'])}, '0', '[]',",
             f"  '[]', '', '[]', 0,",
-            f"  '[]', {sql_str(acc['nhiem_vu_kol'])}, {sql_str(acc['BoughtSkill'])}, {sql_str(acc['dataBadges'])}, '[]'",
+            f"  '[]', {sql_str(acc['nhiem_vu_kol'])}, {sql_str(acc['BoughtSkill'])}, {sql_str(acc['dataBadges'])}, '[]', '[0,0,0,0,0,0,false,false,false,false]', '[0,-1,0]'",
             ") ON DUPLICATE KEY UPDATE",
             "  `name` = VALUES(`name`),",
             "  `head` = VALUES(`head`),",
@@ -450,7 +450,9 @@ def main() -> None:
             "  `skills_shortcut` = VALUES(`skills_shortcut`),",
             "  `pet` = VALUES(`pet`),",
             "  `BoughtSkill` = VALUES(`BoughtSkill`),",
-            "  `dataBadges` = VALUES(`dataBadges`);",
+            "  `dataBadges` = VALUES(`dataBadges`),",
+            "  `data_event` = VALUES(`data_event`),",
+            "  `LearnSkill` = VALUES(`LearnSkill`);",
             "",
         ])
 

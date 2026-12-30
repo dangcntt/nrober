@@ -1374,7 +1374,9 @@ public class beardev {
             }
 
             try {
-                dataArray = (JSONArray) JSONValue.parse(rs.getString("data_event"));
+                String rawDataEvent = rs.getString("data_event");
+                dataArray = (rawDataEvent != null && !rawDataEvent.isEmpty())
+                        ? (JSONArray) JSONValue.parse(rawDataEvent) : null;
 
                 if (dataArray != null && dataArray.size() >= 10) {
                     player.eventPointType1 = Integer.parseInt(String.valueOf(dataArray.get(0)));
@@ -1389,17 +1391,19 @@ public class beardev {
                     player.checkTopReward1 = Boolean.parseBoolean(String.valueOf(dataArray.get(7)));
                     player.checkTopReward2 = Boolean.parseBoolean(String.valueOf(dataArray.get(8)));
                     player.checkTopReward3 = Boolean.parseBoolean(String.valueOf(dataArray.get(9)));
-                } else {
                 }
             } catch (Exception e) {
                 e.printStackTrace();
             }
             try {
-                dataArray = (JSONArray) JSONValue.parse(rs.getString("LearnSkill"));
-                player.LearnSkill.Time = Long.parseLong(String.valueOf(dataArray.get(0)));
-                player.LearnSkill.ItemTemplateSkillId = Short.parseShort(String.valueOf(dataArray.get(1)));
-                player.LearnSkill.Potential = Integer.parseInt(String.valueOf(dataArray.get(2)));
-
+                String rawLearnSkill = rs.getString("LearnSkill");
+                dataArray = (rawLearnSkill != null && !rawLearnSkill.isEmpty())
+                        ? (JSONArray) JSONValue.parse(rawLearnSkill) : null;
+                if (dataArray != null && dataArray.size() >= 3) {
+                    player.LearnSkill.Time = Long.parseLong(String.valueOf(dataArray.get(0)));
+                    player.LearnSkill.ItemTemplateSkillId = Short.parseShort(String.valueOf(dataArray.get(1)));
+                    player.LearnSkill.Potential = Integer.parseInt(String.valueOf(dataArray.get(2)));
+                }
             } catch (Exception e) {
             }
             //data super rank
