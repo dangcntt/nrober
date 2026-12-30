@@ -19,6 +19,10 @@ namespace Mod.Auto
             var myChar = Char.myCharz();
             if (myChar == null || Char.isLoadingMap || Char.ischangingMap || myChar.IsCharDead())
                 return;
+            // Never interfere with charge skills, move-lock states, or monkey transform wait
+            if (myChar.isFlyAndCharge || myChar.isStandAndCharge || myChar.isUseSkillAfterCharge
+                || myChar.isLockMove || myChar.isWaitMonkey)
+                return;
             // Hold auto-attack during BossComboMacro or inside final KS window (or when Boss is shielded)
 #if ENABLE_BOSS_COMBO || !PROD_BUILD
             if (BossComboMacro.IsRunning || AutoKsBoss.ShouldHoldAutoAttack(myChar.charFocus))
@@ -29,6 +33,9 @@ namespace Mod.Auto
 
             var myskill = myChar.myskill;
             if (myskill == null || myskill.template == null)
+                return;
+            // Never auto-fire QCKK (10) or Makankosappo (11) — they require the 3-packet charge flow
+            if (myskill.template.id == 10 || myskill.template.id == 11)
                 return;
             if (myskill.template.manaUseType == 1)
             {

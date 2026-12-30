@@ -2037,7 +2037,16 @@ public class Char : IMapObject
 						if (cgender == 2)
 						{
 							Res.outz("<*> 9 [me] xay da xong  " + myCharz().myskill.skillId);
-							myCharz().setSkillPaint(GameScr.sks[myCharz().myskill.skillId], flag ? 1 : 0);
+							bool finishingTuSat = myCharz().myskill != null && myCharz().myskill.template != null && myCharz().myskill.template.id == 14;
+							myCharz().isEndChargeTuSat = finishingTuSat;
+							try
+							{
+								myCharz().setSkillPaint(GameScr.sks[myCharz().myskill.skillId], flag ? 1 : 0);
+							}
+							finally
+							{
+								myCharz().isEndChargeTuSat = false;
+							}
 						}
 						if (cgender == 1)
 						{
@@ -2937,6 +2946,8 @@ public class Char : IMapObject
 			effPaints = null;
 			currentMovePoint = null;
 			arr = null;
+			if (me && dart == null && (isUseSkillAfterCharge || isCreateDark))
+				stopUseChargeSkill();
 			if ((TileMap.tileTypeAtPixel(cx, cy) & 2) != 2)
 				delayFall = 5;
 		}
@@ -2957,6 +2968,8 @@ public class Char : IMapObject
 			eff0 = (eff1 = (eff2 = null));
 			i0 = (i1 = (i2 = 0));
 			arr = null;
+			if (me && dart == null && (isUseSkillAfterCharge || isCreateDark))
+				stopUseChargeSkill();
 			if ((TileMap.tileTypeAtPixel(cx, cy) & 2) != 2)
 				delayFall = 5;
 		}
@@ -4488,11 +4501,19 @@ public class Char : IMapObject
 		return !isUseSkillAfterCharge && myskill != null && (myskill.template.id == 10 || myskill.template.id == 11);
 	}
 
+	private bool isEndChargeTuSat;
+
 	public void setSkillPaint(SkillPaint skillPaint, int sType)
 	{
+		bool tuSatFinish = isEndChargeTuSat;
+		isEndChargeTuSat = false;
 		hasSendAttack = false;
 		if (stone || (me && myskill.template.id == 9 && cHP <= cHPFull / 10))
+		{
+			if (me && (isUseSkillAfterCharge || isCreateDark || isLockMove))
+				stopUseChargeSkill();
 			return;
+		}
 		if (me)
 		{
 			if (mobFocus == null && charFocus == null)
@@ -4502,19 +4523,33 @@ public class Char : IMapObject
 			if (charFocus != null && (charFocus.statusMe == 14 || charFocus.statusMe == 5))
 				stopUseChargeSkill();
 			if ((myskill.template.id == 23 && ((charFocus != null && charFocus.holdEffID != 0) || (mobFocus != null && mobFocus.holdEffID != 0) || holdEffID != 0)) || sleepEff || blindEff)
+			{
+				if (isUseSkillAfterCharge || isCreateDark || isLockMove)
+					stopUseChargeSkill();
 				return;
+			}
 		}
 		Res.outz("skill id= " + skillPaint.id);
 		if ((me && dart != null) || TileMap.isOfflineMap())
+		{
+			if (me && (isUseSkillAfterCharge || isCreateDark || isLockMove))
+				stopUseChargeSkill();
 			return;
+		}
 		long num = mSystem.currentTimeMillis();
 		if (me)
 		{
 			if (isSelectingSkillBuffToPlayer() && charFocus == null)
+			{
+				if (isUseSkillAfterCharge || isCreateDark || isLockMove)
+					stopUseChargeSkill();
 				return;
-			if (num - myskill.lastTimeUseThisSkill < myskill.coolDown)
+			}
+			if (!tuSatFinish && num - myskill.lastTimeUseThisSkill < myskill.coolDown)
 			{
 				myskill.paintCanNotUseSkill = true;
+				if (isUseSkillAfterCharge || isCreateDark || isLockMove)
+					stopUseChargeSkill();
 				return;
 			}
 			myskill.lastTimeUseThisSkill = num;
@@ -4579,9 +4614,11 @@ public class Char : IMapObject
 			}
 			if (myskill.template.id == 14)
 			{
-				SoundMn.gI().gong();
+				if (!tuSatFinish)
+					SoundMn.gI().gong();
 				Service.gI().skill_not_focus(7);
-				useChargeSkill(true);
+				if (!tuSatFinish)
+					useChargeSkill(true);
 			}
 			if (myskill.template.id == 21)
 			{
@@ -4655,6 +4692,7 @@ public class Char : IMapObject
 		isStandAndCharge = false;
 		isUseSkillAfterCharge = false;
 		isCreateDark = false;
+		isWaitMonkey = false;
 		if (me && statusMe != 14 && statusMe != 5)
 			isLockMove = false;
 		GameScr.gI().auto = 0;

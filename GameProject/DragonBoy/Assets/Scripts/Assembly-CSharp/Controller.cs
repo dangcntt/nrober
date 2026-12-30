@@ -1199,6 +1199,7 @@ public class Controller : IMessageHandler
 						if (num112 == -1 || num112 != num111)
 						{
 							TileMap.ClearTileSetCache();
+							ImgByName.hashImagePath.clear();
 							GameCanvas.serverScreen.show2();
 						}
 						else

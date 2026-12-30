@@ -3,11 +3,12 @@ using Mod.ModMenu;
 namespace Mod.Auto
 {
     /// <summary>
-    /// Auto use Bình Oxy (#1993) on Map 197 (Vực Băng Ma Giới) when Oxy <= 25%.
+    /// Auto use Bình Oxy (#1898 Ma Giới or #1993) on Map 197 (Vực Băng Ma Giới) when Oxy <= 25%.
     /// </summary>
     internal static class AutoOxy
     {
-        private const short ITEM_BINH_OXY = 1993;
+        private const short ITEM_BINH_OXY_MA_GIOI = 1898;
+        private const short ITEM_BINH_OXY_LEGACY = 1993;
         private const int MAP_VUC_BANG = 197;
         private const int OXY_THRESHOLD_PCT = 25;
         private const long CHECK_INTERVAL_MS = 1000L;
@@ -59,13 +60,15 @@ namespace Mod.Auto
             for (int i = 0; i < me.arrItemBag.Length; i++)
             {
                 Item it = me.arrItemBag[i];
-                if (it != null && it.template != null && it.template.id == ITEM_BINH_OXY && it.quantity > 0)
+                if (it != null && it.template != null
+                    && (it.template.id == ITEM_BINH_OXY_MA_GIOI || it.template.id == ITEM_BINH_OXY_LEGACY)
+                    && it.quantity > 0)
                 {
                     Service.gI().useItem(0, 1, (sbyte)i, -1);
                     lastUseMs = now;
                     warnedOutOfOxy = false;
                     if (GameScr.info1 != null)
-                        GameScr.info1.addInfo("Auto Oxy: Đã dùng Bình Oxy (#1993)!", 0);
+                        GameScr.info1.addInfo("Auto Oxy: Đã dùng Bình Oxy (#" + it.template.id + ")!", 0);
                     return;
                 }
             }
@@ -73,7 +76,7 @@ namespace Mod.Auto
             if (!warnedOutOfOxy && GameScr.info1 != null)
             {
                 warnedOutOfOxy = true;
-                GameScr.info1.addInfo("Auto Oxy: Hết Bình Oxy (#1993) trong hành trang!", 0);
+                GameScr.info1.addInfo("Auto Oxy: Hết Bình Oxy (#1898/#1993) trong hành trang!", 0);
             }
         }
     }
