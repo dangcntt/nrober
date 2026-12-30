@@ -738,3 +738,7 @@ FE Unity đã cập nhật thêm thanh HUD tên map/khu/tọa độ/ngày giờ,
 **Đề xuất hướng sửa cho FE (chọn 1 trong 2):**
 1. **Cách A (Khuyến nghị):** Dời thanh HUD Map/Khu/Tọa độ/Ngày giờ ra vùng trống — đặt **ngay dưới thanh top-center `FPS · K3 · X bật · ADM · Menu [X]`** (hoặc góc dưới trái phía trên thanh skill) để hoàn toàn tách biệt với hàng icon buff `ItemTime` và mũi tên cam bên trái.
 2. **Cách B:** Nếu giữ thanh HUD ở góc trên trái dưới khung HP/KI, cần **dịch `x` sang phải tránh nút mũi tên cam** và **đẩy toàn bộ hàng icon buff `ItemTime` + dòng text đếm ngược (`Nhận ngẫu nhiên bùa...`) xuống thêm `+24..28px`** khi thanh HUD đang hiển thị.
+
+**FE xác nhận hoàn tất H8 (30/12/2026 — `client-unity` commit `cdae01bdb`):**
+- Đã tách `stripX` cách rõ nút mũi tên cam (`Mathf.Max(24f, arrowLogicalW + 10f)`) và xuất `CyberModUI.MapInfoStripBottomLogicalY` theo đúng `uiScale` / `zoomLevel`.
+- Đã neo động hàng icon buff `ItemTime` (căn giữa `24×24`) và dòng text đếm ngược `textTime` ngay bên dưới thanh HUD trong `GameScr.cs` (không còn chồng lấp ở mọi độ phân giải/DPI); Dev EXE compile sạch (`UNITY_BUILD_EXIT=0`).
