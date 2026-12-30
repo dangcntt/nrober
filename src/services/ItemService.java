@@ -390,7 +390,23 @@ public class ItemService {
     }
 
     public ItemOptionTemplate getItemOptionTemplate(int id) {
-        return Manager.ITEM_OPTION_TEMPLATES.get(id);
+        if (Manager.ITEM_OPTION_TEMPLATES == null || id < 0) {
+            return null;
+        }
+        int size = Manager.ITEM_OPTION_TEMPLATES.size();
+        if (id < size) {
+            ItemOptionTemplate fast = Manager.ITEM_OPTION_TEMPLATES.get(id);
+            if (fast != null && fast.id == id) {
+                return fast;
+            }
+        }
+        for (int i = 0; i < size; i++) {
+            ItemOptionTemplate tpl = Manager.ITEM_OPTION_TEMPLATES.get(i);
+            if (tpl != null && tpl.id == id) {
+                return tpl;
+            }
+        }
+        return null;
     }
 
     public Template.ItemTemplate getTemplate(int id) {

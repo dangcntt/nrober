@@ -57,6 +57,18 @@ import player.KOLProgressData;
 
 public class beardev {
 
+    private static void addSafeItemOption(Item item, int optId, int param, String owner) {
+        if (item == null || item.itemOptions == null) {
+            return;
+        }
+        player_system.Template.ItemOptionTemplate tpl = ItemService.gI().getItemOptionTemplate(optId);
+        if (tpl == null) {
+            Logger.warning("Skip unknown item optionId=" + optId + " for player=" + owner + "\n");
+            return;
+        }
+        item.itemOptions.add(new Item.ItemOption(tpl, param));
+    }
+
     private static void fillMissingBadgeItemOptions(Item item) {
         if (item == null || item.template == null || item.template.type != 36
                 || (item.itemOptions != null && !item.itemOptions.isEmpty())) {
@@ -424,8 +436,8 @@ public class beardev {
                                 if (opt == null || opt.size() < 2) {
                                     continue;
                                 }
-                                item.itemOptions.add(new Item.ItemOption(Integer.parseInt(String.valueOf(opt.get(0))),
-                                        Integer.parseInt(String.valueOf(opt.get(1)))));
+                                addSafeItemOption(item, Integer.parseInt(String.valueOf(opt.get(0))),
+                                        Integer.parseInt(String.valueOf(opt.get(1))), player.name);
                             }
                         }
                         item.createTime = dataItem.size() > 3 && dataItem.get(3) != null
@@ -467,8 +479,8 @@ public class beardev {
                                 if (opt == null || opt.size() < 2) {
                                     continue;
                                 }
-                                item.itemOptions.add(new Item.ItemOption(Integer.parseInt(String.valueOf(opt.get(0))),
-                                        Integer.parseInt(String.valueOf(opt.get(1)))));
+                                addSafeItemOption(item, Integer.parseInt(String.valueOf(opt.get(0))),
+                                        Integer.parseInt(String.valueOf(opt.get(1))), player.name);
                             }
                         }
                         fillMissingBadgeItemOptions(item);
@@ -508,8 +520,8 @@ public class beardev {
                                 if (opt == null || opt.size() < 2) {
                                     continue;
                                 }
-                                item.itemOptions.add(new Item.ItemOption(Integer.parseInt(String.valueOf(opt.get(0))),
-                                        Integer.parseInt(String.valueOf(opt.get(1)))));
+                                addSafeItemOption(item, Integer.parseInt(String.valueOf(opt.get(0))),
+                                        Integer.parseInt(String.valueOf(opt.get(1))), player.name);
                             }
                         }
                         fillMissingBadgeItemOptions(item);
@@ -562,8 +574,8 @@ public class beardev {
                                 if (opt == null || opt.size() < 2) {
                                     continue;
                                 }
-                                item.itemOptions.add(new Item.ItemOption(Integer.parseInt(String.valueOf(opt.get(0))),
-                                        Integer.parseInt(String.valueOf(opt.get(1)))));
+                                addSafeItemOption(item, Integer.parseInt(String.valueOf(opt.get(0))),
+                                        Integer.parseInt(String.valueOf(opt.get(1))), player.name);
                             }
                         }
                         if (dataItem.size() > 3 && dataItem.get(3) != null) {
@@ -601,8 +613,8 @@ public class beardev {
                                     if (opt == null || opt.size() < 2 || opt.get(0) == null || opt.get(1) == null) {
                                         continue;
                                     }
-                                    item.itemOptions.add(new Item.ItemOption(Integer.parseInt(String.valueOf(opt.get(0))),
-                                            Integer.parseInt(String.valueOf(opt.get(1)))));
+                                    addSafeItemOption(item, Integer.parseInt(String.valueOf(opt.get(0))),
+                                            Integer.parseInt(String.valueOf(opt.get(1))), player.name);
                                 }
                             }
                         }
@@ -978,8 +990,8 @@ public class beardev {
                                             if (opt == null || opt.size() < 2 || opt.get(0) == null || opt.get(1) == null) {
                                                 continue;
                                             }
-                                            item.itemOptions.add(new Item.ItemOption(Integer.parseInt(String.valueOf(opt.get(0))),
-                                                    Integer.parseInt(String.valueOf(opt.get(1)))));
+                                            addSafeItemOption(item, Integer.parseInt(String.valueOf(opt.get(0))),
+                                                    Integer.parseInt(String.valueOf(opt.get(1))), player.name + " (pet)");
                                         }
                                     }
                                 }
