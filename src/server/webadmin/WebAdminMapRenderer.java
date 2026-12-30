@@ -1175,6 +1175,110 @@ public final class WebAdminMapRenderer {
         return valid.size();
     }
 
+    public static JsonArray readEffMap(int mapId) {
+        JsonArray arr = new JsonArray();
+        if (mapId < 0) return arr;
+        File f = new File("data/map/eff_map/" + mapId);
+        if (!f.isFile() || f.length() < 2) return arr;
+        try (DataInputStream dis = new DataInputStream(new FileInputStream(f))) {
+            int cnt = dis.readUnsignedShort();
+            for (int i = 0; i < cnt && i < 2000; i++) {
+                String k = dis.readUTF();
+                String v = dis.readUTF();
+                JsonObject obj = new JsonObject();
+                obj.addProperty("key", k);
+                obj.addProperty("value", v);
+                arr.add(obj);
+            }
+        } catch (Exception ignored) {
+        }
+        return arr;
+    }
+
+    private static final Pattern SAFE_EFF_VAL = Pattern.compile("^[0-9a-zA-Z._\\-]{1,128}$");
+
+    public static int saveMapEffMap(int mapId, JsonArray entries) throws Exception {
+        if (mapId < 0) throw new IllegalArgumentException("Map ID không hợp lệ.");
+        File dir = new File("data/map/eff_map");
+        if (!dir.exists()) dir.mkdirs();
+        File target = new File(dir, String.valueOf(mapId));
+        File tmp = new File(dir, mapId + ".tmp");
+
+        List<String[]> valid = new ArrayList<>();
+        if (entries != null) {
+            for (int i = 0; i < entries.size() && valid.size() < 2000; i++) {
+                if (!entries.get(i).isJsonObject()) continue;
+                JsonObject o = entries.get(i).getAsJsonObject();
+                String k = WebAdminCodec.getStr(o, "key", "").trim().toLowerCase();
+                String v = WebAdminCodec.getStr(o, "value", "").trim();
+                if (!"eff".equals(k) && !"beff".equals(k)) continue;
+                if (!SAFE_EFF_VAL.matcher(v).matches()) continue;
+                valid.add(new String[]{k, v});
+            }
+        }
+
+        try (DataOutputStream dos = new DataOutputStream(new FileOutputStream(tmp))) {
+            dos.writeShort(valid.size());
+            for (String[] row : valid) {
+                dos.writeUTF(row[0]);
+                dos.writeUTF(row[1]);
+            }
+            dos.flush();
+        }
+        Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        invalidateMapPreview(mapId);
+        return valid.size();
+    }
+
+    public static JsonObject cloneMapFiles(int srcMapId, int dstMapId, boolean copyBg, boolean copyEff) throws Exception {
+        if (srcMapId < 0 || dstMapId < 0) throw new IllegalArgumentException("Map ID không hợp lệ.");
+        if (srcMapId == dstMapId) throw new IllegalArgumentException("Map nguồn và Map đích không được trùng nhau.");
+        File srcTile = new File("data/map/tile_map_data/" + srcMapId);
+        if (!srcTile.isFile()) throw new IllegalArgumentException("Map nguồn #" + srcMapId + " thiếu tile_map_data!");
+
+        File tileDir = new File("data/map/tile_map_data");
+        if (!tileDir.exists()) tileDir.mkdirs();
+        File dstTile = new File(tileDir, String.valueOf(dstMapId));
+        File tmpTile = new File(tileDir, dstMapId + ".tmp");
+        Files.copy(srcTile.toPath(), tmpTile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        Files.move(tmpTile.toPath(), dstTile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+
+        boolean bgCopied = false;
+        if (copyBg) {
+            File srcBg = new File("data/map/item_bg_map_data/" + srcMapId);
+            if (srcBg.isFile()) {
+                File bgDir = new File("data/map/item_bg_map_data");
+                if (!bgDir.exists()) bgDir.mkdirs();
+                File dstBg = new File(bgDir, String.valueOf(dstMapId));
+                File tmpBg = new File(bgDir, dstMapId + ".tmp");
+                Files.copy(srcBg.toPath(), tmpBg.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                Files.move(tmpBg.toPath(), dstBg.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                bgCopied = true;
+            }
+        }
+
+        boolean effCopied = false;
+        if (copyEff) {
+            File srcEff = new File("data/map/eff_map/" + srcMapId);
+            if (srcEff.isFile()) {
+                File effDir = new File("data/map/eff_map");
+                if (!effDir.exists()) effDir.mkdirs();
+                File dstEff = new File(effDir, String.valueOf(dstMapId));
+                File tmpEff = new File(effDir, dstMapId + ".tmp");
+                Files.copy(srcEff.toPath(), tmpEff.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                Files.move(tmpEff.toPath(), dstEff.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                effCopied = true;
+            }
+        }
+
+        invalidateMapPreview(dstMapId);
+        JsonObject out = new JsonObject();
+        out.addProperty("tile_bytes", dstTile.length());
+        out.addProperty("bg_copied", bgCopied);
+        out.addProperty("eff_copied", effCopied);
+        return out;
+    }
+
     // =========================================================================
     // 6. FULL MAP RENDER DATA BUNDLE CHO CLIENT CANVAS SIMULATOR
     // =========================================================================
@@ -1394,6 +1498,7 @@ public final class WebAdminMapRenderer {
         out.add("bg_render", bgRenderJson);
         out.add("bg_items", bgItemsArr);
         out.add("bg_catalog", bgCatalogArr);
+        out.add("eff_map", readEffMap(mapId));
         out.add("resources", resInfo);
         out.addProperty("preview_ver", previewEpoch);
         return out;

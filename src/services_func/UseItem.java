@@ -2306,6 +2306,8 @@ public class UseItem {
             InventoryService.gI().subQuantityItemsBag(pl, liveItem, 1);
             pl.oxyLevel = 100;
             pl.oxyBuffUntil = System.currentTimeMillis() + 300_000L;
+            pl.clearMap197DrowningEffects();
+            pl.syncMap197OxyHud(true);
             InventoryService.gI().sendItemBags(pl);
         }
         Service.gI().sendThongBao(pl, "Đã dùng Bình Oxy Ma Giới — miễn nhiễm mất Oxy trong 5 phút!");

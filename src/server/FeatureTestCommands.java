@@ -71,8 +71,52 @@ public final class FeatureTestCommands {
                             + "code <MA> (thử: code TESTVIP2026)\n"
                             + "plhnhanh [soLan]\n"
                             + "aura [285..294|305..314|mix|auto|off|list] [0|1|2]\n"
+                            + "testoxy (Admin): Bật/tắt test ngạt nước Map 197\n"
+                            + "oxy <0..100> (Admin): Đặt % Oxy Map 197 để test hiệu ứng\n"
                             + "bi (Admin): Flush & xem sức khỏe BI");
                     return true;
+
+                case "testoxy": {
+                    if (!player.isAdmin()) {
+                        return false;
+                    }
+                    player.forceTestOxy = !player.forceTestOxy;
+                    player.lastTimeOxyTick = 0L;
+                    if (!player.forceTestOxy) {
+                        player.oxyLevel = 100;
+                        player.clearMap197DrowningEffects();
+                    }
+                    player.syncMap197OxyHud(true);
+                    Service.gI().sendThongBaoOK(player,
+                            "Test Oxy Map 197: " + (player.forceTestOxy ? "BẬT" : "TẮT")
+                            + "\n- Oxy hiện tại: " + player.oxyLevel + "% (giai đoạn " + player.oxyStage + ")"
+                            + "\n- Mốc: >50% bình thường | 26-50% sặc nước (#340) | 1-25% ngạt nặng (#341, chậm, -2% HP) | 0% nguy kịch (-5% HP)");
+                    return true;
+                }
+
+                case "oxy": {
+                    if (!player.isAdmin()) {
+                        return false;
+                    }
+                    if (parts.length < 2) {
+                        Service.gI().sendThongBao(player, "Dùng: oxy <0..100> (Oxy hiện tại: " + player.oxyLevel + "%)");
+                        return true;
+                    }
+                    int pct;
+                    try {
+                        pct = Integer.parseInt(parts[1]);
+                    } catch (NumberFormatException e) {
+                        Service.gI().sendThongBao(player, "Giá trị không hợp lệ. Dùng: oxy <0..100>");
+                        return true;
+                    }
+                    pct = Math.max(0, Math.min(100, pct));
+                    player.forceTestOxy = true;
+                    player.oxyLevel = pct;
+                    player.lastTimeOxyTick = System.currentTimeMillis();
+                    player.applyMap197OxyStage();
+                    Service.gI().sendThongBao(player, "Đã đặt Oxy = " + pct + "% (Stage " + player.oxyStage + ") để test ngạt nước!");
+                    return true;
+                }
 
                 case "hopthu": {
                     int accId = player.getSession() == null ? 0 : player.getSession().userId;

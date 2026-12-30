@@ -206,13 +206,7 @@ public final class SprintItemUseService {
                 return;
             }
             int gender = Math.max(0, Math.min(2, pl.gender));
-            int[][][] itemIds = {
-                {{0, 3, 33, 34, 136, 137}, {6, 9, 35, 36, 140, 141}, {21, 24, 37, 38, 144, 145}, {27, 30, 39, 40, 148, 149}, {12, 57, 58, 59, 184, 185}},
-                {{1, 4, 41, 42, 152, 153}, {7, 10, 43, 44, 156, 157}, {22, 25, 45, 46, 160, 161}, {28, 31, 47, 48, 164, 165}, {12, 57, 58, 59, 184, 185}},
-                {{2, 5, 49, 50, 168, 169}, {8, 11, 51, 52, 172, 173}, {23, 26, 53, 54, 176, 177}, {29, 32, 55, 56, 180, 181}, {12, 57, 58, 59, 184, 185}}
-            };
-            int[] pool = itemIds[gender][slotSelect];
-            int pickedId = pool[Util.nextInt(pool.length)];
+            int pickedId = ItemService.getHuyDietItemId(gender, slotSelect);
             reward = ItemService.gI().createItemSKH(pickedId, 251);
             if (reward == null || reward.template == null) {
                 Service.gI().sendThongBao(pl, "Không tạo được trang bị Set Thần Hủy Diệt!");
@@ -345,39 +339,50 @@ public final class SprintItemUseService {
                 Service.gI().sendThongBao(pl, "Bạn không có hộp SKH Thần Linh Max tương ứng trong hành trang!");
                 return;
             }
-            int[][] tlIds = {
-                {555, 556, 562, 563, 561}, // TĐ: Áo, Quần, Găng, Giầy, Nhẫn Thần Linh
-                {557, 558, 564, 565, 561}, // NM
-                {559, 560, 566, 567, 561}  // XD
-            };
-            int[] quanHpMax = {78, 66, 72};
-            int[] gangSdMax = {4440, 4200, 4560};
-            int[] giayKiMax = {58, 72, 60};
+            boolean isHuyDiet = (skhOptId == 251);
+            int[][] gearIds = isHuyDiet
+                    ? new int[][]{
+                        {650, 651, 657, 658, 656}, // TĐ: Hủy Diệt
+                        {652, 653, 659, 660, 656}, // NM: Hủy Diệt
+                        {654, 655, 661, 662, 656}  // XD: Hủy Diệt
+                    }
+                    : new int[][]{
+                        {555, 556, 562, 563, 561}, // TĐ: Thần Linh
+                        {557, 558, 564, 565, 561}, // NM
+                        {559, 560, 566, 567, 561}  // XD
+                    };
+            int[] aoDefMax = isHuyDiet ? new int[]{1320, 1200, 1560} : new int[]{960, 960, 960};
+            int[] quanHpMax = isHuyDiet ? new int[]{120, 108, 96} : new int[]{78, 66, 72};
+            int[] gangSdMax = isHuyDiet ? new int[]{8400, 7800, 9000} : new int[]{4440, 4200, 4560};
+            int[] giayKiMax = isHuyDiet ? new int[]{96, 108, 102} : new int[]{58, 72, 60};
+            int regenBase = isHuyDiet ? 32767 : 12000;
+            int ringCritBase = isHuyDiet ? 22 : 19;
             int maxStars = combine.CombineService.MAX_STAR_ITEM;
             int starOptId = isHpStar ? 77 : 50;
             int starOptParam = isHpStar ? (maxStars * 5) : (maxStars * 3);
 
             sb.append("Nhận thành công ").append(setLabel)
-                    .append(" (Thần Linh +10 +20% MAX, ").append(maxStars).append(" sao ")
+                    .append(isHuyDiet ? " (Hủy Diệt +10 +20% MAX, " : " (Thần Linh +10 +20% MAX, ")
+                    .append(maxStars).append(" sao ")
                     .append(isHpStar ? "HP" : "SĐ").append("):\n");
 
             java.util.List<Item> rewards = new java.util.ArrayList<>(5);
             for (int slot = 0; slot < 5; slot++) {
-                int pickedId = tlIds[planetGender][slot];
+                int pickedId = gearIds[planetGender][slot];
                 Item gear = ItemService.gI().createNewItem((short) pickedId);
                 if (gear == null || gear.template == null) {
-                    Service.gI().sendThongBao(pl, "Không tạo được đủ 5 trang bị Thần Linh Max!");
+                    Service.gI().sendThongBao(pl, "Không tạo được đủ 5 trang bị SKH Max!");
                     return;
                 }
                 gear.itemOptions.clear();
                 switch (slot) {
                     case 0 -> {
-                        gear.itemOptions.add(new Item.ItemOption(47, upgradeParam10(960)));
+                        gear.itemOptions.add(new Item.ItemOption(47, upgradeParam10(aoDefMax[planetGender])));
                         gear.itemOptions.add(new Item.ItemOption(21, 15));
                     }
                     case 1 -> {
                         gear.itemOptions.add(new Item.ItemOption(22, upgradeParam10(quanHpMax[planetGender])));
-                        gear.itemOptions.add(new Item.ItemOption(27, upgradeParam10(12000)));
+                        gear.itemOptions.add(new Item.ItemOption(27, isHuyDiet ? 32767 : upgradeParam10(regenBase)));
                         gear.itemOptions.add(new Item.ItemOption(21, 15));
                     }
                     case 2 -> {
@@ -386,11 +391,11 @@ public final class SprintItemUseService {
                     }
                     case 3 -> {
                         gear.itemOptions.add(new Item.ItemOption(23, upgradeParam10(giayKiMax[planetGender])));
-                        gear.itemOptions.add(new Item.ItemOption(28, upgradeParam10(12000)));
+                        gear.itemOptions.add(new Item.ItemOption(28, isHuyDiet ? 32767 : upgradeParam10(regenBase)));
                         gear.itemOptions.add(new Item.ItemOption(21, 14));
                     }
                     case 4 -> {
-                        gear.itemOptions.add(new Item.ItemOption(14, upgradeParam10(19)));
+                        gear.itemOptions.add(new Item.ItemOption(14, upgradeParam10(ringCritBase)));
                         gear.itemOptions.add(new Item.ItemOption(21, 18));
                     }
                 }

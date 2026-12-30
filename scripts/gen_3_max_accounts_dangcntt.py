@@ -46,6 +46,19 @@ TL_IDS = {
     2: [559, 560, 566, 567, 561],
 }
 
+# Huy Diet IDs per planet: [Ao, Quan, Gang, Giay, Nhan]
+HD_IDS = {
+    0: [650, 651, 657, 658, 656],
+    1: [652, 653, 659, 660, 656],
+    2: [654, 655, 661, 662, 656],
+}
+
+# +20% MAX base stats for Huy Diet before +10 scaling
+HD_AO_DEF_MAX = {0: 1320, 1: 1200, 2: 1560}
+HD_QUAN_HP_MAX = {0: 120, 1: 108, 2: 96}
+HD_GANG_SD_MAX = {0: 8400, 1: 7800, 2: 9000}
+HD_GIAY_KI_MAX = {0: 96, 1: 108, 2: 102}
+
 QUAN_HP_MAX = {0: 78, 1: 66, 2: 72}
 GANG_SD_MAX = {0: 4440, 1: 4200, 2: 4560}
 GIAY_KI_MAX = {0: 58, 1: 72, 2: 60}
@@ -90,8 +103,35 @@ def make_null_item() -> str:
     return make_item(-1, 0)
 
 
+def make_hd_skh_set(gender: int, skh_opt_id: int, is_hp_star: bool = False) -> list[str]:
+    """Return 5 Huy Diet (#650-#662) +20% MAX pieces upgraded to +10 with 9 sao pha le + SKH."""
+    star_opt = (77, 45) if is_hp_star else (50, 27)
+    base_list = [
+        [(47, upgrade_param_10(HD_AO_DEF_MAX[gender])), (21, 15)],
+        [(22, upgrade_param_10(HD_QUAN_HP_MAX[gender])), (27, 32767), (21, 15)],
+        [(0, upgrade_param_10(HD_GANG_SD_MAX[gender])), (21, 17)],
+        [(23, upgrade_param_10(HD_GIAY_KI_MAX[gender])), (28, 32767), (21, 14)],
+        [(14, upgrade_param_10(22)), (21, 18)],
+    ]
+    pieces = []
+    for slot in range(5):
+        opts = list(base_list[slot])
+        opts.append((72, 10))
+        opts.append(star_opt)
+        opts.extend([(102, 9), (107, 9), (228, 9)])
+        opts.append((skh_opt_id, 1))
+        for sub_id in SKH_SUB_OPTS[skh_opt_id]:
+            opts.append((sub_id, 1))
+        opts.append((30, 0))
+        pieces.append(make_item(HD_IDS[gender][slot], 1, opts))
+    return pieces
+
+
 def make_tl_skh_set(gender: int, skh_opt_id: int, is_hp_star: bool = False) -> list[str]:
-    """Return 5 Than Linh +20% MAX pieces upgraded to +10 with 9 sao pha le (Full SD or Full HP) + SKH."""
+    """Return 5 pieces upgraded to +10 with 9 sao pha le (Full SD or Full HP) + SKH.
+    Automatically uses real Huy Diet (#650-#662) base gear for Set Than Huy Diet (251)."""
+    if skh_opt_id == 251:
+        return make_hd_skh_set(gender, skh_opt_id, is_hp_star=is_hp_star)
     star_opt = (77, 45) if is_hp_star else (50, 27)
     base_list = [
         [(47, upgrade_param_10(960)), (21, 15)],
@@ -358,6 +398,21 @@ def main() -> None:
         "  (254, '$[5] Xuyên 50% khiên Boss, phá khiên x2, +35% ST lên Boss'),",
         "  (255, 'Dư ảnh cấp #')",
         "ON DUPLICATE KEY UPDATE `NAME` = VALUES(`NAME`);",
+        "",
+        "-- 0b. Apply brand-new 3-planet Huy Diet (#650-#662) icon IDs (31870..31882)",
+        "UPDATE `item_template` SET `icon_id` = 31870 WHERE `id` = 650;",
+        "UPDATE `item_template` SET `icon_id` = 31871 WHERE `id` = 651;",
+        "UPDATE `item_template` SET `icon_id` = 31872 WHERE `id` = 657;",
+        "UPDATE `item_template` SET `icon_id` = 31873 WHERE `id` = 658;",
+        "UPDATE `item_template` SET `icon_id` = 31874 WHERE `id` = 652;",
+        "UPDATE `item_template` SET `icon_id` = 31875 WHERE `id` = 653;",
+        "UPDATE `item_template` SET `icon_id` = 31876 WHERE `id` = 659;",
+        "UPDATE `item_template` SET `icon_id` = 31877 WHERE `id` = 660;",
+        "UPDATE `item_template` SET `icon_id` = 31878 WHERE `id` = 654;",
+        "UPDATE `item_template` SET `icon_id` = 31879 WHERE `id` = 655;",
+        "UPDATE `item_template` SET `icon_id` = 31880 WHERE `id` = 661;",
+        "UPDATE `item_template` SET `icon_id` = 31881 WHERE `id` = 662;",
+        "UPDATE `item_template` SET `icon_id` = 31882 WHERE `id` = 656;",
         "",
         "-- 1. Upsert 3 Hop SKH Than Linh Max (+20%, 9 Sao) item templates",
         "INSERT INTO `item_template` (",

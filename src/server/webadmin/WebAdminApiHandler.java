@@ -3330,6 +3330,105 @@ public final class WebAdminApiHandler {
                         return ok("Đã lưu " + savedCount + " vật thể nền (Item BG) vào data/map/item_bg_map_data/" + id + "!", extra);
                     }
 
+                    case "map_save_eff_map": {
+                        if (!"POST".equals(method)) return err(405, "Phương thức không hợp lệ.");
+                        int id = WebAdminCodec.getInt(in, "id", -1);
+                        if (id < 0) return err(422, "ID bản đồ không hợp lệ.");
+                        JsonArray entries = (in.has("eff_map") && in.get("eff_map").isJsonArray())
+                                ? in.getAsJsonArray("eff_map") : new JsonArray();
+                        int savedCount = WebAdminMapRenderer.saveMapEffMap(id, entries);
+                        WebAdminCodec.appendLog(actor, "maps", "Lưu " + savedCount + " hiệu ứng động cho Map #" + id + " (data/map/eff_map/" + id + ")");
+                        JsonObject extra = new JsonObject();
+                        extra.addProperty("saved_count", savedCount);
+                        extra.addProperty("preview_ver", WebAdminMapRenderer.getPreviewEpoch());
+                        return ok("Đã lưu " + savedCount + " hiệu ứng động vào data/map/eff_map/" + id + "!", extra);
+                    }
+
+                    case "map_clone_terrain": {
+                        if (!"POST".equals(method)) return err(405, "Phương thức không hợp lệ.");
+                        int srcId = WebAdminCodec.getInt(in, "src_id", -1);
+                        int dstId = WebAdminCodec.getInt(in, "dst_id", -1);
+                        boolean copyBg = WebAdminCodec.getBool(in, "copy_bg", true);
+                        boolean copyEff = WebAdminCodec.getBool(in, "copy_eff", false);
+                        if (srcId < 0 || dstId < 0 || srcId == dstId) {
+                            return err(422, "Map nguồn và Map đích không hợp lệ hoặc trùng nhau.");
+                        }
+                        JsonObject res = WebAdminMapRenderer.cloneMapFiles(srcId, dstId, copyBg, copyEff);
+                        WebAdminCodec.appendLog(actor, "maps", "Clone địa hình Map #" + srcId + " -> #" + dstId);
+                        res.addProperty("preview_ver", WebAdminMapRenderer.getPreviewEpoch());
+                        return ok("Đã clone địa hình Map #" + srcId + " sang Map #" + dstId + "!", res);
+                    }
+
+                    case "map_asset": {
+                        WebAdminMapRenderer.AssetPayload asset = WebAdminMapRenderer.resolveAsset(in);
+                        if (asset == null || asset.bytes == null || asset.bytes.length == 0) {
+                            return err(404, "Không tìm thấy tài nguyên bản đồ.");
+                        }
+                        JsonObject extra = new JsonObject();
+                        extra.addProperty("content_type", asset.contentType);
+                        extra.addProperty("cache_control", asset.cacheControl);
+                        extra.addProperty("data_b64", java.util.Base64.getEncoder().encodeToString(asset.bytes));
+                        return ok("OK", extra);
+                    }
+
+                    case "map_hot_reload": {
+                        if (!"POST".equals(method)) return err(405, "Phương thức không hợp lệ.");
+                        int id = WebAdminCodec.getInt(in, "id", -1);
+                        if (id < 0) return err(422, "ID bản đồ không hợp lệ.");
+                        map.Map liveMap = MapService.gI().getMapById(id);
+                        if (liveMap == null) return err(404, "Map #" + id + " chưa được nạp trong RAM.");
+                        try (PreparedStatement ps = con.prepareStatement("SELECT NAME, planet_id, tile_id, bg_id, bg_type, type, waypoints FROM map_template WHERE id = ? LIMIT 1")) {
+                            ps.setInt(1, id);
+                            try (ResultSet rs = ps.executeQuery()) {
+                                if (!rs.next()) return err(404, "Không tìm thấy Map #" + id + " trong DB.");
+                                String mName = rs.getString("NAME");
+                                byte pId = rs.getByte("planet_id");
+                                byte tId = rs.getByte("tile_id");
+                                byte bId = rs.getByte("bg_id");
+                                byte bType = rs.getByte("bg_type");
+                                byte mType = rs.getByte("type");
+                                JsonArray wpsArr = WebAdminMapRenderer.parseWaypoints(rs.getString("waypoints"));
+                                List<WayPoint> newWps = new ArrayList<>();
+                                for (int i = 0; i < wpsArr.size(); i++) {
+                                    JsonObject wo = wpsArr.get(i).getAsJsonObject();
+                                    WayPoint wp = new WayPoint();
+                                    wp.name = WebAdminCodec.getStr(wo, "name", "");
+                                    wp.minX = (short) WebAdminCodec.getInt(wo, "min_x", 0);
+                                    wp.minY = (short) WebAdminCodec.getInt(wo, "min_y", 0);
+                                    wp.maxX = (short) WebAdminCodec.getInt(wo, "max_x", 24);
+                                    wp.maxY = (short) WebAdminCodec.getInt(wo, "max_y", 24);
+                                    wp.isEnter = WebAdminCodec.getBool(wo, "is_enter", false);
+                                    wp.isOffline = WebAdminCodec.getBool(wo, "is_offline", false);
+                                    wp.goMap = WebAdminCodec.getInt(wo, "go_map", 0);
+                                    wp.goX = (short) WebAdminCodec.getInt(wo, "go_x", 100);
+                                    wp.goY = (short) WebAdminCodec.getInt(wo, "go_y", 240);
+                                    newWps.add(wp);
+                                }
+                                liveMap.mapName = mName;
+                                liveMap.planetId = pId;
+                                liveMap.tileId = tId;
+                                liveMap.bgId = bId;
+                                liveMap.bgType = bType;
+                                liveMap.type = mType;
+                                liveMap.wayPoints = newWps;
+                            }
+                        }
+                        WebAdminMapRenderer.invalidateAllCaches();
+                        int playersInMap = 0;
+                        if (liveMap.zones != null) {
+                            for (Zone z : liveMap.zones) {
+                                if (z != null && z.getPlayers() != null) {
+                                    playersInMap += z.getPlayers().size();
+                                }
+                            }
+                        }
+                        WebAdminCodec.appendLog(actor, "maps", "Hot-Reload RAM Map #" + id + " (" + liveMap.mapName + ", online=" + playersInMap + ")");
+                        JsonObject extra = new JsonObject();
+                        extra.addProperty("online_players_in_map", playersInMap);
+                        extra.addProperty("preview_ver", WebAdminMapRenderer.getPreviewEpoch());
+                        return ok("Đã áp dụng nóng Map #" + id + " (" + liveMap.mapName + ") vào RAM! Người chơi vào lại map sẽ thấy ngay.", extra);
+                    }
+
                     case "map_quick_save": {
                         if (!"POST".equals(method)) return err(405, "Phương thức không hợp lệ.");
                         int id = WebAdminCodec.getInt(in, "id", -1);

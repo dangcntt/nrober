@@ -155,13 +155,13 @@ public final class ActivitiesHubService {
                     "|2|HỘP SKH XAYDA FULL SAO\n|0|Chọn 1 trong 3 Set Kích Hoạt (5 món C5–C12, full sao, ±20% chỉ số shop):",
                     "Set Kakarot", "Set Ca Đíc", "Set Nappa", "Đóng");
             case 1936 -> NpcService.gI().createMenuConMeo(player, MENU_SKH_TL_MAX_TD, -1,
-                    "|2|HỘP SKH THẦN LINH MAX TĐ (+20%, 9 Sao)\n|0|Chọn 1 trong 5 Set SKH (5 món Thần Linh +20% MAX, full 9 sao SĐ):",
+                    "|2|HỘP SKH THẦN LINH MAX TĐ (+20%, 9 Sao)\n|0|Chọn 1/5 Set (Set Thần Hủy Diệt nhận đồ Hủy Diệt +20% MAX, full 9 sao SĐ):",
                     "Set Songoku", "Set Kirin", "Set Thiên\nXin Hăng", "Set Thần\nKaio", "Set Thần\nHủy Diệt", "Đóng");
             case 1937 -> NpcService.gI().createMenuConMeo(player, MENU_SKH_TL_MAX_NM, -1,
-                    "|2|HỘP SKH THẦN LINH MAX NM (+20%, 9 Sao)\n|0|Chọn 1 trong 5 Set SKH (5 món Thần Linh +20% MAX, full 9 sao SĐ):",
+                    "|2|HỘP SKH THẦN LINH MAX NM (+20%, 9 Sao)\n|0|Chọn 1/5 Set (Set Thần Hủy Diệt nhận đồ Hủy Diệt +20% MAX, full 9 sao SĐ):",
                     "Set Ốc Tiêu", "Set Picolo", "Set Pikkoro\nDaimao", "Set Nail", "Set Thần\nHủy Diệt", "Đóng");
             case 1938 -> NpcService.gI().createMenuConMeo(player, MENU_SKH_TL_MAX_XD, -1,
-                    "|2|HỘP SKH THẦN LINH MAX XD (+20%, 9 Sao)\n|0|Chọn 1 trong 5 Set SKH (5 món Thần Linh +20% MAX, full 9 sao):",
+                    "|2|HỘP SKH THẦN LINH MAX XD (+20%, 9 Sao)\n|0|Chọn 1/5 Set (Set Thần Hủy Diệt nhận đồ Hủy Diệt +20% MAX, full 9 sao):",
                     "Set Kakarot\n(Full SĐ)", "Set Ca Đíc\n(Full SĐ)", "Set Cađic M\n(Full SĐ)", "Set Thần HD\n(Full SĐ)", "Set Nappa\n(Full HP)", "Đóng");
             default -> {
             }
@@ -173,7 +173,7 @@ public final class ActivitiesHubService {
             return;
         }
         NpcService.gI().createMenuConMeo(player, MENU_SELECT_SKH_1910, -1,
-                "|2|RƯƠNG CHỌN SKH THẦN HỦY DIỆT\n|0|Chọn loại trang bị muốn nhận (100% Set Thần Hủy Diệt):",
+                "|2|RƯƠNG CHỌN SKH HỦY DIỆT\n|0|Chọn loại trang bị Hủy Diệt muốn nhận (100% đồ Hủy Diệt + Set Thần Hủy Diệt):",
                 "Áo", "Quần", "Găng", "Giày", "Rada", "Đóng");
     }
 

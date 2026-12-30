@@ -127,6 +127,38 @@ public class ItemService {
         return item;
     }
 
+    public static final int[][] HUY_DIET_IDS = {
+        {650, 651, 657, 658, 656}, // Trái Đất: Áo, Quần, Găng, Giày, Nhẫn
+        {652, 653, 659, 660, 656}, // Namek
+        {654, 655, 661, 662, 656}  // Xayda
+    };
+
+    public static boolean isHuyDietItemId(int itemId) {
+        return itemId >= 650 && itemId <= 662;
+    }
+
+    public static int getHuyDietItemId(int gender, int slot) {
+        int g = Math.max(0, Math.min(2, gender));
+        int s = Math.max(0, Math.min(4, slot));
+        return HUY_DIET_IDS[g][s];
+    }
+
+    private int resolveHuyDietItemId(int itemId) {
+        if (isHuyDietItemId(itemId)) {
+            return itemId;
+        }
+        Template.ItemTemplate tpl = getTemplate(itemId);
+        int slot = 0;
+        int gender = 0;
+        if (tpl != null) {
+            slot = Math.max(0, Math.min(4, tpl.type));
+            if (tpl.gender >= 0 && tpl.gender <= 2) {
+                gender = tpl.gender;
+            }
+        }
+        return getHuyDietItemId(gender, slot);
+    }
+
     public void OpenSKH(Player player, int itemUseId, int select) throws Exception {
         if (player == null || player.inventory == null || select < 0 || select > 4) {
             return;
@@ -181,16 +213,18 @@ public class ItemService {
                     return;
                 }
                 int optionRandom;
+                int targetItemId = itemId;
                 boolean hitThd = SkhPityService.gI().isEnabled()
                         ? SkhPityService.gI().rollSkhOption251(player, "THAN_HUY_DIET")
                         : Util.isTrue(12, 100);
                 if (hitThd) {
                     optionRandom = 251;
+                    targetItemId = getHuyDietItemId(gender, select);
                 } else {
                     int[] possibleOptions = optionIds[gender];
                     optionRandom = possibleOptions[Util.nextInt(possibleOptions.length)];
                 }
-                received = createItemSKH(itemId, optionRandom);
+                received = createItemSKH(targetItemId, optionRandom);
                 if (received == null || !received.isNotNullItem() || !InventoryService.gI().addItemBag(player, received)) {
                     Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống!");
                     return;
@@ -199,7 +233,9 @@ public class ItemService {
                 InventoryService.gI().sendItemBags(player);
             }
         }
-        Service.gI().sendThongBao(player, "Bạn đã nhận được " + received.template.name);
+        String suffix = (received.itemOptions != null && received.itemOptions.stream().anyMatch(io -> io != null && io.optionTemplate != null && io.optionTemplate.id == 251))
+                ? " (Set Thần Hủy Diệt)" : "";
+        Service.gI().sendThongBao(player, "Bạn đã nhận được " + received.template.name + suffix);
     }
 
     public void OpenVeTangNgoc(Player player, int itemUseId, int select) throws Exception {
@@ -256,16 +292,18 @@ public class ItemService {
                     return;
                 }
                 int optionRandom;
+                int targetItemId = itemId;
                 boolean hitThd = SkhPityService.gI().isEnabled()
                         ? SkhPityService.gI().rollSkhOption251(player, "THAN_HUY_DIET")
                         : Util.isTrue(12, 100);
                 if (hitThd) {
                     optionRandom = 251;
+                    targetItemId = getHuyDietItemId(gender, select);
                 } else {
                     int[] possibleOptions = optionIds[gender];
                     optionRandom = possibleOptions[Util.nextInt(possibleOptions.length)];
                 }
-                received = createItemSKH(itemId, optionRandom);
+                received = createItemSKH(targetItemId, optionRandom);
                 if (received == null || !received.isNotNullItem() || !InventoryService.gI().addItemBag(player, received)) {
                     Service.gI().sendThongBao(player, "Hành trang không đủ chỗ trống!");
                     return;
@@ -274,18 +312,40 @@ public class ItemService {
                 InventoryService.gI().sendItemBags(player);
             }
         }
-        Service.gI().sendThongBao(player, "Bạn đã nhận được " + received.template.name);
+        String suffix = (received.itemOptions != null && received.itemOptions.stream().anyMatch(io -> io != null && io.optionTemplate != null && io.optionTemplate.id == 251))
+                ? " (Set Thần Hủy Diệt)" : "";
+        Service.gI().sendThongBao(player, "Bạn đã nhận được " + received.template.name + suffix);
     }
 
     public Item createItemSKH(int itemId, int skhId) {
-        Item item = createItemSetKichHoat(itemId, 1);
-        if (item != null) {
-            item.itemOptions.addAll(ItemService.gI().getListOptionItemShop((short) itemId));
+        int targetItemId = (skhId == 251) ? resolveHuyDietItemId(itemId) : itemId;
+        Item item = createItemSetKichHoat(targetItemId, 1);
+        if (item != null && item.template != null) {
+            if (item.itemOptions == null) {
+                item.itemOptions = new ArrayList<>();
+            }
+            if (skhId == 251) {
+                // Genuine Hủy Diệt base stats from RewardService.SetClothes (avoids polluted item_shop_id=572 tab=26 for #657)
+                RewardService.gI().initChiSoItem(item);
+                item.itemOptions.removeIf(op -> op == null || op.optionTemplate == null || op.optionTemplate.id == 30);
+            } else {
+                item.itemOptions.addAll(ItemService.gI().getListOptionItemShop((short) targetItemId));
+            }
             item.itemOptions.add(new Item.ItemOption(skhId, 1));
             for (int subId : getOptionIdsBySKH(skhId)) {
                 item.itemOptions.add(new Item.ItemOption(subId, 1));
             }
             item.itemOptions.add(new Item.ItemOption(30, 1));
+            for (Item.ItemOption op : item.itemOptions) {
+                if (op != null && op.param > 32767) {
+                    op.param = 32767;
+                }
+            }
+            if (item.itemOptions.isEmpty()) {
+                item.itemOptions.add(new Item.ItemOption(73, 0));
+            }
+            item.content = item.getContent();
+            item.info = item.getInfo();
         }
         return item;
     }
@@ -356,9 +416,6 @@ public class ItemService {
     public int randomSKHId(byte gender) {
         if (gender == 3) {
             gender = 2;
-        }
-        if (Util.isTrue(10, 100)) {
-            return 251;
         }
         int[][] options = {{128, 129, 127, 233, 245}, {130, 131, 132, 233, 237}, {133, 135, 134, 233, 241}};
         int skhv1 = 25;
@@ -853,9 +910,7 @@ public class ItemService {
         int op2 = -1;
         int op3 = -1;
         int op4 = -1;
-        if (Util.isTrue(10, 100)) {
-            return new int[]{251, 252, 253, 254};
-        }
+        // Set Thần Hủy Diệt (251) is strictly reserved for genuine Hủy Diệt gear (#650-#662)
         if (Util.isTrue(30, 100)) {
             switch (gender) {
                 case 0 -> { // td

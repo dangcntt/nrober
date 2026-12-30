@@ -164,42 +164,181 @@ public class Player implements Runnable {
     public long lastTimePlayerNotAttack;
     public int timeNotAttack = 1800000;
 
-    private void updateMap197Oxy() {
+    public void clearMap197DrowningEffects() {
+        if (this.oxyStage == 1) {
+            Service.gI().removeEffPlayer(this, 340);
+        } else if (this.oxyStage >= 2) {
+            Service.gI().removeEffPlayer(this, 341);
+        }
+        this.oxyStage = 0;
+        if (this.oxyChokingSlow) {
+            this.oxyChokingSlow = false;
+            if (this.nPoint != null) {
+                this.nPoint.calPoint();
+                Service.gI().sendSpeedPlayer(this, -1);
+            }
+        }
+    }
+
+    public void syncMap197OxyHud(boolean force) {
+        if (!this.isPl()) {
+            return;
+        }
+        boolean active = EventManager.FEATURE_MAP_197_OXY
+                && this.zone != null && this.zone.map != null && this.zone.map.mapId == 197
+                && (!this.isAdmin() || this.forceTestOxy);
+        long now = System.currentTimeMillis();
+        int buffTtlSec = (this.oxyBuffUntil > now)
+                ? (int) Math.min(Integer.MAX_VALUE, (this.oxyBuffUntil - now) / 1000L)
+                : 0;
+        byte flags = 0;
+        if (this.location != null && this.location.y <= 384) {
+            flags |= 0x01;
+        }
+        if (this.oxyLevel <= 25) {
+            flags |= 0x02;
+        }
+        if (buffTtlSec > 0) {
+            flags |= 0x04;
+        }
+        if (force || active != this.lastSentOxyHudActive
+                || this.oxyLevel != this.lastSentOxyHudPct
+                || flags != this.lastSentOxyHudFlags) {
+            this.lastSentOxyHudActive = active;
+            this.lastSentOxyHudPct = this.oxyLevel;
+            this.lastSentOxyHudFlags = flags;
+            server.ServerManager.sendOxyHud(this, active, this.oxyLevel, buffTtlSec, flags);
+        }
+    }
+
+    public void applyMap197OxyStage() {
         if (!this.isPl() || this.isDie() || this.zone == null || this.zone.map == null) {
             return;
         }
-        if (this.zone.map.mapId != 197 || !EventManager.FEATURE_MAP_197_OXY || this.isAdmin()) {
-            if (this.oxyLevel < 100) {
+        if (this.oxyLevel > 50) {
+            clearMap197DrowningEffects();
+        } else if (this.oxyLevel >= 26) {
+            if (this.oxyStage != 1) {
+                if (this.oxyStage >= 2) {
+                    Service.gI().removeEffPlayer(this, 341);
+                }
+                Service.gI().sendEffAllPlayer(this, 340, 1, -1, 1);
+                if (this.oxyChokingSlow) {
+                    this.oxyChokingSlow = false;
+                    if (this.nPoint != null) {
+                        this.nPoint.calPoint();
+                        Service.gI().sendSpeedPlayer(this, -1);
+                    }
+                }
+                this.oxyStage = 1;
+                Service.gI().chat(this, "Ọc... ọc... sắp hết oxy rồi!");
+                Service.gI().sendThongBao(this, "Oxy còn " + this.oxyLevel + "% — bắt đầu sặc nước! Hãy bay lên bệ cao hoặc dùng Bình Oxy Ma Giới!");
+            }
+        } else if (this.oxyLevel >= 1) {
+            if (this.oxyStage != 2) {
+                if (this.oxyStage == 1) {
+                    Service.gI().removeEffPlayer(this, 340);
+                }
+                Service.gI().sendEffAllPlayer(this, 341, 1, -1, 1);
+                this.oxyStage = 2;
+                Service.gI().chat(this, "Khụ... khụ... ngạt nước quá!!");
+            }
+            if (!this.oxyChokingSlow) {
+                this.oxyChokingSlow = true;
+                if (this.nPoint != null) {
+                    this.nPoint.calPoint();
+                    Service.gI().sendSpeedPlayer(this, -1);
+                }
+            }
+            if (this.nPoint != null) {
+                long dmg = Math.max(1L, (long) this.nPoint.hpMax / 50L);
+                this.nPoint.subHP((int) Math.min(Integer.MAX_VALUE, dmg));
+                PlayerService.gI().sendInfoHp(this);
+                Service.gI().sendThongBao(this, "Ngạt nước (" + this.oxyLevel + "% Oxy)! Mất 2% HP — bay lên bệ cao (y<=384) hoặc dùng Bình Oxy!");
+                if (this.nPoint.hp <= 0) {
+                    clearMap197DrowningEffects();
+                    this.oxyLevel = 100;
+                    setDie();
+                }
+            }
+        } else {
+            if (this.oxyStage != 3) {
+                if (this.oxyStage == 1) {
+                    Service.gI().removeEffPlayer(this, 340);
+                }
+                if (this.oxyStage < 2) {
+                    Service.gI().sendEffAllPlayer(this, 341, 1, -1, 1);
+                }
+                this.oxyStage = 3;
+                Service.gI().chat(this, "Ức... không thở được nữa...");
+            }
+            if (!this.oxyChokingSlow) {
+                this.oxyChokingSlow = true;
+                if (this.nPoint != null) {
+                    this.nPoint.calPoint();
+                    Service.gI().sendSpeedPlayer(this, -1);
+                }
+            }
+            if (this.nPoint != null) {
+                long dmg = Math.max(1L, (long) this.nPoint.hpMax / 20L);
+                this.nPoint.subHP((int) Math.min(Integer.MAX_VALUE, dmg));
+                PlayerService.gI().sendInfoHp(this);
+                Service.gI().sendThongBao(this, "NGẠT NƯỚC (0% Oxy)! Mất 5% HP! Ngoi lên bệ cao hoặc dùng Bình Oxy Ma Giới ngay!");
+                if (this.nPoint.hp <= 0) {
+                    clearMap197DrowningEffects();
+                    this.oxyLevel = 100;
+                    setDie();
+                }
+            }
+        }
+        syncMap197OxyHud(false);
+    }
+
+    private void updateMap197Oxy() {
+        if (!this.isPl() || this.zone == null || this.zone.map == null) {
+            return;
+        }
+        if (this.isDie()) {
+            if (this.oxyStage > 0 || this.oxyChokingSlow || this.oxyLevel < 100 || this.lastSentOxyHudActive) {
+                clearMap197DrowningEffects();
                 this.oxyLevel = 100;
+                syncMap197OxyHud(false);
+            }
+            return;
+        }
+        boolean inOxyMap = this.zone.map.mapId == 197
+                && EventManager.FEATURE_MAP_197_OXY
+                && (!this.isAdmin() || this.forceTestOxy);
+        if (!inOxyMap) {
+            if (this.oxyLevel < 100 || this.oxyStage > 0 || this.oxyChokingSlow || this.lastSentOxyHudActive) {
+                this.oxyLevel = 100;
+                clearMap197DrowningEffects();
+                syncMap197OxyHud(false);
             }
             return;
         }
         long now = System.currentTimeMillis();
-        if (now - this.lastTimeOxyTick < 3_000L) {
+        if (now - this.lastTimeOxyTick < 2_500L) {
             return;
         }
         this.lastTimeOxyTick = now;
         if (now < this.oxyBuffUntil) {
             this.oxyLevel = 100;
+            clearMap197DrowningEffects();
+            syncMap197OxyHud(false);
             return;
         }
-        if (this.location.y <= 384) {
+        if (this.location != null && this.location.y <= 384) {
             this.oxyLevel = Math.min(100, this.oxyLevel + 20);
+            if (this.oxyStage > 0) {
+                clearMap197DrowningEffects();
+                Service.gI().chat(this, "Phù... hít thở được rồi!");
+            }
+            syncMap197OxyHud(false);
             return;
         }
-        this.oxyLevel = Math.max(0, this.oxyLevel - 8);
-        if (this.oxyLevel == 20 || this.oxyLevel == 12) {
-            Service.gI().sendThongBao(this, "Oxy sắp cạn (" + this.oxyLevel + "%)! Hãy bay lên bệ cao hoặc dùng Bình Oxy Ma Giới!");
-        }
-        if (this.oxyLevel <= 0 && this.nPoint != null) {
-            long dmg = Math.max(1L, (long) this.nPoint.hpMax / 20L);
-            this.nPoint.subHP((int) Math.min(Integer.MAX_VALUE, dmg));
-            PlayerService.gI().sendInfoHp(this);
-            Service.gI().sendThongBao(this, "Ngạt thở dưới Vực Băng! Hãy bay lên bệ cao hoặc dùng Bình Oxy Ma Giới!");
-            if (this.nPoint.hp <= 0) {
-                setDie();
-            }
-        }
+        this.oxyLevel = Math.max(0, this.oxyLevel - 6);
+        applyMap197OxyStage();
     }
 
     public boolean isPet;
@@ -287,6 +426,12 @@ public class Player implements Runnable {
 
     // Oxy system for Map 197 (Vực Băng & Biển Sâu Ma Giới)
     public int oxyLevel = 100;
+    public int oxyStage = 0; // 0=normal, 1=choking(26-50), 2=severe(1-25), 3=critical(0)
+    public boolean oxyChokingSlow = false;
+    public boolean forceTestOxy = false;
+    public int lastSentOxyHudPct = -1;
+    public byte lastSentOxyHudFlags = -1;
+    public boolean lastSentOxyHudActive = false;
     public long lastTimeOxyTick;
     public long oxyBuffUntil;
 

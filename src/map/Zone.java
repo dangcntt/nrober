@@ -260,6 +260,11 @@ public class Zone {
     }
 
     public void removePlayer(Player player) {
+        if (this.map != null && this.map.mapId == 197 && player != null && player.isPl()) {
+            player.clearMap197DrowningEffects();
+            player.lastSentOxyHudActive = false;
+            server.ServerManager.sendOxyHud(player, false, player.oxyLevel, 0, (byte) 0);
+        }
         this.nonInteractiveNPCs.remove(player);
         this.humanoids.remove(player);
         this.notBosses.remove(player);

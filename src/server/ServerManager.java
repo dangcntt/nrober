@@ -654,7 +654,7 @@ public class ServerManager {
             if (player.location != null && player.location.y <= 384) {
                 flags |= 0x01;
             }
-            if (player.oxyLevel <= 0) {
+            if (player.oxyLevel <= 25) {
                 flags |= 0x02;
             }
             if (buffTtlSec > 0) {

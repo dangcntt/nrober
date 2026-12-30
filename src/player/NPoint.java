@@ -698,6 +698,9 @@ public class NPoint {
     private void setSpeed() {
         if (player.isPl()) {
             speed = (byte) (8 + 8 * (tlSpeed / 100));
+            if (player.oxyChokingSlow && (player.effectSkill == null || !player.effectSkill.isLamCham)) {
+                speed = (byte) Math.min(speed, 3);
+            }
         }
     }
 
