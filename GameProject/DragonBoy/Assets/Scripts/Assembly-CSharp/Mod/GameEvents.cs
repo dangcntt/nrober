@@ -1622,6 +1622,25 @@ namespace Mod
             return false;
         }
 
+        private static void DrawOutlinedBarText(mGraphics g, string text, int x, int y, GUIStyle s)
+        {
+            float sx = x * mGraphics.zoomLevel + (g.isTranslate ? g.translateX : 0);
+            float sy = y * mGraphics.zoomLevel + (g.isTranslate ? g.translateY : 0);
+            Color prevNormal = s.normal.textColor;
+            Color prevHover = s.hover.textColor;
+            Color outline = new Color(0f, 0f, 0f, 0.90f);
+            s.normal.textColor = s.hover.textColor = outline;
+            GUI.Label(new Rect(sx - 1f, sy, ScaleGUI.WIDTH, 100f), text, s);
+            GUI.Label(new Rect(sx + 1f, sy, ScaleGUI.WIDTH, 100f), text, s);
+            GUI.Label(new Rect(sx, sy - 1f, ScaleGUI.WIDTH, 100f), text, s);
+            GUI.Label(new Rect(sx, sy + 1f, ScaleGUI.WIDTH, 100f), text, s);
+            GUI.Label(new Rect(sx + 1f, sy + 1f, ScaleGUI.WIDTH, 100f), text, s);
+            s.normal.textColor = s.hover.textColor = Color.yellow;
+            GUI.Label(new Rect(sx, sy, ScaleGUI.WIDTH, 100f), text, s);
+            s.normal.textColor = prevNormal;
+            s.hover.textColor = prevHover;
+        }
+
         internal static void OnPaintImageBar(mGraphics g, bool isLeft, Char c)
         {
             if (!isLeft)
@@ -1634,22 +1653,17 @@ namespace Mod
             int yMP = 19;
             string cHP = Utils.FormatWithSIPrefix(Char.myCharz().cHP);
             string cMP = Utils.FormatWithSIPrefix(Char.myCharz().cMP);
-            g.setColor(new Color(0.2f, 0.2f, 0.2f, 0.6f));
             if (mGraphics.zoomLevel > 1)
             {
                 style.fontSize = (int)(8.5 * mGraphics.zoomLevel);
-                g.fillRect(xHP, yHP + 1, Utils.getWidth(style, cHP) + 1, Utils.getHeight(style, cHP) - 2);
-                g.drawString(cHP, xHP, yHP, style);
+                DrawOutlinedBarText(g, cHP, xHP, yHP, style);
                 style.fontSize = 5 * mGraphics.zoomLevel;
-                g.fillRect(xMP - 1, yMP + 1, Utils.getWidth(style, cMP) + 1, Utils.getHeight(style, cMP) - 2);
-                g.drawString(cMP, xMP, yMP, style);
+                DrawOutlinedBarText(g, cMP, xMP, yMP, style);
             }
             else
             {
-                g.fillRect(xHP - 1, yHP + 1, mFont.tahoma_7b_yellow.getWidth(cHP), mFont.tahoma_7b_yellow.getHeight() - 2);
-                mFont.tahoma_7b_yellow.drawString(g, cHP, xHP, yHP, mFont.LEFT);
-                g.fillRect(xMP - 1, yMP + 1, mFont.tahoma_7_yellow.getWidth(cMP), mFont.tahoma_7_yellow.getHeight() - 2);
-                mFont.tahoma_7_yellow.drawString(g, cMP, xMP, yMP, mFont.LEFT);
+                mFont.tahoma_7b_yellow.drawString(g, cHP, xHP, yHP, mFont.LEFT, mFont.tahoma_7b_dark);
+                mFont.tahoma_7_yellow.drawString(g, cMP, xMP, yMP, mFont.LEFT, mFont.tahoma_7b_dark);
             }
         }
 

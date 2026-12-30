@@ -5008,9 +5008,9 @@ public class Char : IMapObject
 
 	private void paintBadgeTierRing(mGraphics g)
 	{
-		int activeTier = (me && debugBadgeTierOverride >= 0) ? debugBadgeTierOverride : badgeTier;
-		if (activeTier <= 0 || GraphicsReducer.Level >= ReduceGraphicsLevel.Level3)
+		if (!me || debugBadgeTierOverride <= 0 || GraphicsReducer.Level >= ReduceGraphicsLevel.Level3)
 			return;
+		int activeTier = debugBadgeTierOverride;
 		int colorRgb = (activeTier >= 5) ? 0xFF5A6E : ((activeTier == 4) ? 0xFFD95A : ((activeTier == 3) ? 0xC280FF : ((activeTier == 2) ? 0x66FFB8 : 0x73E6FF)));
 		int pulse = (GameCanvas.gameTick / 6) % 2;
 		int rw = 24 + activeTier * 2 + pulse * 2;
@@ -5851,7 +5851,6 @@ public class Char : IMapObject
 			eProtect.paint(g);
 		if (eDanhHieu != null)
 		{
-			paintBadgeTierRing(g);
 			eDanhHieu.paint(g);
 		}
 		else if (me && debugBadgeTierOverride > 0)

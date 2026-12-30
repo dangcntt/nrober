@@ -23,6 +23,8 @@ namespace Mod
 
         public bool isDied;
 
+        public bool isLiveSpawn;
+
         public string killer;
 
         public static List<Boss> listBosses = new List<Boss>();
@@ -145,6 +147,17 @@ namespace Mod
             this.mapId = mapId;
             this.zoneId = zoneId;
             AppearTime = DateTime.Now;
+        }
+
+        internal static void ClearLiveSpawns()
+        {
+            if (listBosses == null)
+                return;
+            for (int i = 0; i < listBosses.Count; i++)
+            {
+                if (listBosses[i] != null)
+                    listBosses[i].isLiveSpawn = false;
+            }
         }
 
         public static void SyncFromServer(List<Boss> snapshot)
@@ -305,6 +318,7 @@ namespace Mod
                     if (prev != null && !prev.isDied && prev.name == bossName && prev.map == mapName &&
                         (DateTime.Now - prev.AppearTime).TotalSeconds < 3.0)
                     {
+                        prev.isLiveSpawn = true;
                         if (array.Length >= 3 && int.TryParse(array[2].Trim(), out int zDup))
                             prev.zoneId = zDup;
                         return;
@@ -328,6 +342,7 @@ namespace Mod
                 if (boss == null)
                 {
                     boss = new Boss(bossName, mapName);
+                    boss.isLiveSpawn = true;
                     listBosses.Add(boss);
                 }
                 else
@@ -335,6 +350,7 @@ namespace Mod
                     boss.map = mapName;
                     boss.GetMapId(boss.name, boss.map);
                     boss.isDied = false;
+                    boss.isLiveSpawn = true;
                     boss.killer = null;
                     boss.AppearTime = DateTime.Now;
                 }

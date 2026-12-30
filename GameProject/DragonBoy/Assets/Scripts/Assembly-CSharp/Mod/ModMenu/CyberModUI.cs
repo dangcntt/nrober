@@ -38,6 +38,7 @@ namespace Mod.ModMenu
         private static bool pillVisibleThisFrame = false;
         private static Rect lastBossHudRect = Rect.zero;
         private static bool bossHudVisibleThisFrame = false;
+        private static bool wasInGameScr = false;
 
         // Inline numeric editing (edit directly inside CyberModUI without closing the modal)
         private static string editingValueId = null;
@@ -758,6 +759,11 @@ namespace Mod.ModMenu
 
                 if (!(GameCanvas.currentScreen is GameScr))
                 {
+                    if (wasInGameScr)
+                    {
+                        Boss.ClearLiveSpawns();
+                        wasInGameScr = false;
+                    }
                     pillVisibleThisFrame = false;
                     bossHudVisibleThisFrame = false;
                     MapInfoStripBottomLogicalY = 0;
@@ -766,6 +772,7 @@ namespace Mod.ModMenu
                     DrawCornerBrandBadge();
                     return;
                 }
+                wasInGameScr = true;
 
                 pillVisibleThisFrame = CanShowInGamePill();
                 bossHudVisibleThisFrame = Boss.isEnabled && !IsOpen && pillVisibleThisFrame;
@@ -2240,88 +2247,46 @@ namespace Mod.ModMenu
         private static void DrawBossOverlay(float uiW)
         {
             tmpBosses.Clear();
-            int aliveCount = 0;
             if (Boss.listBosses != null)
             {
                 for (int i = Boss.listBosses.Count - 1; i >= 0; i--)
                 {
                     Boss b = Boss.listBosses[i];
-                    if (b == null) continue;
-                    if (!b.isDied) aliveCount++;
+                    if (b == null || !b.isLiveSpawn || b.isDied) continue;
                     tmpBosses.Add(b);
                 }
             }
-            tmpBosses.Sort((a, b) =>
+            if (tmpBosses.Count == 0)
             {
-                if (a.isDied != b.isDied) return a.isDied ? 1 : -1;
-                return b.AppearTime.CompareTo(a.AppearTime);
-            });
-            int showCount = Boss.isCollapsed ? 0 : Math.Min(5, tmpBosses.Count);
-            bool showEmpty = !Boss.isCollapsed && tmpBosses.Count == 0;
+                lastBossHudRect = Rect.zero;
+                return;
+            }
+            tmpBosses.Sort((a, b) => b.AppearTime.CompareTo(a.AppearTime));
+            int showCount = Math.Min(5, tmpBosses.Count);
 
-            float w = 176f;
-            float headerH = 20f;
+            float w = 216f;
             float rowH = 18f;
-            float h = headerH + (showEmpty ? 18f : (showCount > 0 ? (showCount * rowH) : 0f));
-            Rect panel = new Rect(uiW - w - 10f, 62f, w, h);
+            float h = showCount * rowH;
+            Rect panel = new Rect(uiW - w - 10f, 66f, w, h);
             lastBossHudRect = panel;
 
             Vector2 mp = Event.current != null ? Event.current.mousePosition : Vector2.zero;
-            Rect toggleBtn = new Rect(panel.xMax - 18f, panel.y + 1f, 18f, 18f);
-            Rect refreshBtn = new Rect(toggleBtn.x - 20f, panel.y + 1f, 18f, 18f);
-
-            if (isRepaintFrame)
-            {
-                // Transparent header — shadowed text only, no dark background box
-                DrawShadowedLabel(new Rect(panel.x, panel.y, refreshBtn.x - panel.x - 4f, headerH),
-                    "BOSS (" + aliveCount + ")", stSectionHeader, new Color(0.98f, 0.78f, 0.25f, 1f), TextAnchor.MiddleRight);
-
-                if (refreshBtn.Contains(mp))
-                    DrawBox(refreshBtn, boxBtnAccentHover);
-                if (toggleBtn.Contains(mp))
-                    DrawBox(toggleBtn, boxBtnSubtleHover);
-
-                DrawShadowedLabel(refreshBtn, "↻", stBtnLabel, new Color(0.92f, 0.96f, 1f, 1f), TextAnchor.MiddleCenter);
-                DrawShadowedLabel(toggleBtn, Boss.isCollapsed ? "+" : "−", stBtnLabel, new Color(0.92f, 0.96f, 1f, 1f), TextAnchor.MiddleCenter);
-            }
-
-            if (ClickRect(refreshBtn))
-            {
-                DynamicLinkManager.RequestBossSync();
-                GameScr.info1.addInfo("Đang đồng bộ danh sách Boss...", 0);
-                return;
-            }
-            if (ClickRect(toggleBtn))
-            {
-                Boss.isCollapsed = !Boss.isCollapsed;
-                return;
-            }
-
-            if (showEmpty)
-            {
-                if (isRepaintFrame)
-                    DrawShadowedLabel(new Rect(panel.x, panel.y + headerH, w, 18f),
-                        "Chưa có Boss", stCardDesc, new Color(0.80f, 0.84f, 0.88f, 0.90f), TextAnchor.MiddleRight);
-                return;
-            }
-
-            float y = panel.y + headerH;
+            float y = panel.y;
             for (int i = 0; i < showCount; i++)
             {
                 Boss b = tmpBosses[i];
                 Rect row = new Rect(panel.x, y, w, rowH);
                 if (isRepaintFrame)
                 {
-                    bool sameMap = !b.isDied && b.mapId >= 0 && TileMap.mapID == b.mapId;
-                    bool hover = !b.isDied && row.Contains(mp);
-                    Color fg = b.isDied
-                        ? new Color(0.80f, 0.84f, 0.88f, 0.72f)
-                        : (hover ? new Color(0.22f, 0.74f, 0.97f, 1f)
-                            : (sameMap ? new Color(0.29f, 0.87f, 0.50f, 1f) : new Color(0.99f, 0.90f, 0.54f, 1f)));
-                    string label = (sameMap ? "★ " : "") + Truncate(b.name, 22);
+                    bool sameMap = b.mapId >= 0 && TileMap.mapID == b.mapId;
+                    bool hover = row.Contains(mp);
+                    Color fg = hover
+                        ? new Color(0.22f, 0.74f, 0.97f, 1f)
+                        : (sameMap ? new Color(0.29f, 0.87f, 0.50f, 1f) : new Color(0.99f, 0.90f, 0.54f, 1f));
+                    string label = (sameMap ? "★ " : "") + Truncate(b.name, 20) + " - " + Boss.FormatElapsed(b);
                     DrawShadowedLabel(row, label, stCardTitle, fg, TextAnchor.MiddleRight);
                 }
-                if (!b.isDied && ClickRect(row))
+                if (ClickRect(row))
                 {
                     Boss.GoToBoss(b);
                     return;
