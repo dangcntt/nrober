@@ -742,3 +742,18 @@ FE Unity đã cập nhật thêm thanh HUD tên map/khu/tọa độ/ngày giờ,
 **FE xác nhận hoàn tất H8 (30/12/2026 — `client-unity` commit `cdae01bdb`):**
 - Đã tách `stripX` cách rõ nút mũi tên cam (`Mathf.Max(24f, arrowLogicalW + 10f)`) và xuất `CyberModUI.MapInfoStripBottomLogicalY` theo đúng `uiScale` / `zoomLevel`.
 - Đã neo động hàng icon buff `ItemTime` (căn giữa `24×24`) và dòng text đếm ngược `textTime` ngay bên dưới thanh HUD trong `GameScr.cs` (không còn chồng lấp ở mọi độ phân giải/DPI); Dev EXE compile sạch (`UNITY_BUILD_EXIT=0`).
+
+---
+
+## v2.4.5 PROD (Bộ 4 App — Đã phát hành 30/12/2026)
+
+- **Source:** `client-unity @ cdae01bdb` (bao gồm bản vá **H8**) · `client-j2me @ 8dad50edf`
+- **Endpoint PROD:** `163.227.231.243:14445` · `https://trathutuoitho.online`
+- **Release tags:** [`win64-v2.4.5-prod`](https://github.com/dangcntt/nrober/releases/tag/win64-v2.4.5-prod) (Win64 + APK + JAR) · [`ios-xcode-v2.4.5`](https://github.com/dangcntt/nrober/releases/tag/ios-xcode-v2.4.5) (iOS IPA, workflow [`52653138486`](https://github.com/dangcntt/nrober/actions/runs/52653138486) `success`)
+
+| Nền tảng | Tệp | Commit | Dung lượng | SHA-256 |
+|---|---|---|---:|---|
+| **Win64 EXE** | [`TraThuTuoiTho-Win64.zip`](https://github.com/dangcntt/nrober/releases/download/win64-v2.4.5-prod/TraThuTuoiTho-Win64.zip) | `cdae01bdb` | `62.91 MB` (`65,970,553` B) | `f20f14cee2485e84d0a446bcc1b179b9f1cc7c9fa67da7b03472350c7cb1dee4` |
+| **Android APK** (`v2.4.5`, code `245`) | [`TraThuTuoiTho.apk`](https://github.com/dangcntt/nrober/releases/download/win64-v2.4.5-prod/TraThuTuoiTho.apk) | `cdae01bdb` | `78.48 MB` (`82,290,309` B) | `2371f10be1dcb6431d77cf88fb5af29a87ad5083f4a8ec16db44e40cbb730c57` |
+| **J2ME JAR** | [`TraThuTuoiTho.jar`](https://github.com/dangcntt/nrober/releases/download/win64-v2.4.5-prod/TraThuTuoiTho.jar) | `8dad50edf` | `1.81 MB` (`1,897,413` B) | `6897f5c67c7a2af6f68468b193f61b37690839e32a4bd933b2fa9ecc59a40542` |
+| **iOS IPA** (unsigned) | [`TraThuTuoiTho-unsigned.ipa`](https://github.com/dangcntt/nrober/releases/download/ios-xcode-v2.4.5/TraThuTuoiTho-unsigned.ipa) | `cdae01bdb` | `66.27 MB` (`69,488,251` B) | `5c8c6ecc09d07ce8440917bff504ab9bf6ea41073099a5ca67c0a19e1b861616` |
