@@ -1398,6 +1398,14 @@ public class GameCanvas : IActionListener
 		try
 		{
 			int gH = GameScr.gH23;
+			if (typeBg >= 34 && typeBg <= 42)
+			{
+				yb[0] = gH - bgH[0] + 40;
+				yb[1] = yb[0] - bgH[1] + 24;
+				yb[2] = yb[1] - bgH[2] + 32;
+				yb[3] = yb[2] - bgH[3] + 28;
+				return;
+			}
 			switch (typeBg)
 			{
 			case 0:

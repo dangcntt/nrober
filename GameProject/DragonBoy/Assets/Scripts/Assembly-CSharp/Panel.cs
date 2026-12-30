@@ -1710,6 +1710,8 @@ public class Panel : IActionListener, IChatable
 				cmdClose.performAction();
 				return;
 			}
+			if (Equals(GameCanvas.panel) && (type == 0 || type == 3 || type == 13) && Mod.CustomPanel.FullStatsPanel.HandleEyeClick(this))
+				return;
 			if (GameCanvas.keyPressed[13])
 			{
 				if (type != 4)
@@ -5623,10 +5625,19 @@ public class Panel : IActionListener, IChatable
 
 	internal void paintItemBodyBagInfo(mGraphics g)
 	{
-		mFont.tahoma_7_yellow.drawString(g, mResources.HP + ": " + NinjaUtil.getMoneys(Char.myCharz().cHP) + " / " + NinjaUtil.getMoneys(Char.myCharz().cHPFull), X + 60, 2, mFont.LEFT, mFont.tahoma_7_grey);
-		mFont.tahoma_7_yellow.drawString(g, mResources.KI + ": " + NinjaUtil.getMoneys(Char.myCharz().cMP) + " / " + NinjaUtil.getMoneys(Char.myCharz().cMPFull), X + 60, 14, mFont.LEFT, mFont.tahoma_7_grey);
+		string hpFullStr = mResources.HP + ": " + NinjaUtil.getMoneys(Char.myCharz().cHP) + " / " + NinjaUtil.getMoneys(Char.myCharz().cHPFull);
+		string kiFullStr = mResources.KI + ": " + NinjaUtil.getMoneys(Char.myCharz().cMP) + " / " + NinjaUtil.getMoneys(Char.myCharz().cMPFull);
+		int maxTextW = System.Math.Max(60, W - 92);
+		if (mFont.tahoma_7_yellow.getWidth(hpFullStr) > maxTextW)
+			hpFullStr = mResources.HP + ": " + Mod.Graphics.CombatOverlay.FormatCompactHp(Char.myCharz().cHP) + "/" + Mod.Graphics.CombatOverlay.FormatCompactHp(Char.myCharz().cHPFull);
+		if (mFont.tahoma_7_yellow.getWidth(kiFullStr) > maxTextW)
+			kiFullStr = mResources.KI + ": " + Mod.Graphics.CombatOverlay.FormatCompactHp(Char.myCharz().cMP) + "/" + Mod.Graphics.CombatOverlay.FormatCompactHp(Char.myCharz().cMPFull);
+		mFont.tahoma_7_yellow.drawString(g, hpFullStr, X + 60, 2, mFont.LEFT, mFont.tahoma_7_grey);
+		mFont.tahoma_7_yellow.drawString(g, kiFullStr, X + 60, 14, mFont.LEFT, mFont.tahoma_7_grey);
 		mFont.tahoma_7_yellow.drawString(g, mResources.hit_point + ": " + NinjaUtil.getMoneys(Char.myCharz().cDamFull), X + 60, 26, mFont.LEFT, mFont.tahoma_7_grey);
 		mFont.tahoma_7_yellow.drawString(g, mResources.armor + ": " + Char.myCharz().cDefull + ", " + mResources.critical + ": " + Char.myCharz().cCriticalFull + "%", X + 60, 38, mFont.LEFT, mFont.tahoma_7_grey);
+		if (Equals(GameCanvas.panel))
+			Mod.CustomPanel.FullStatsPanel.PaintEyeButton(g, this);
 	}
 
 	internal void paintItemBodyBagInfo(mGraphics g, int x, int y)

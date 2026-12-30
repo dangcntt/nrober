@@ -1285,6 +1285,8 @@ namespace Mod
                     _this.cmdClose.paint(g);
                 if (_this.tabIcon != null && _this.tabIcon.isShow)
                     _this.tabIcon.paint(g);
+                if (_this.Equals(GameCanvas.panel))
+                    Mod.CustomPanel.FullStatsPanel.Paint(g, _this);
                 g.translate(-g.getTranslateX(), -g.getTranslateY());
                 g.translate(_this.X, _this.Y);
                 g.translate(-_this.cmx, 0);

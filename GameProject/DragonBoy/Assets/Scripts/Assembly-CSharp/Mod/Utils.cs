@@ -789,6 +789,27 @@ namespace Mod
             return y;
         }
 
+        /// <summary>
+        /// Find ground Y at/below refY (starts at refY - 24 so multi-tier bridges/roofs never trap TanSat).
+        /// </summary>
+        internal static int GetYGroundNear(int x, int refY)
+        {
+            int minX = 24;
+            int maxX = System.Math.Max(minX, TileMap.pxw - 24);
+            int cx = System.Math.Max(minX, System.Math.Min(maxX, x));
+            int startY = System.Math.Max(24, refY - 24);
+            int maxY = System.Math.Max(startY, TileMap.pxh - 24);
+            for (int y = startY; y <= maxY; y += 12)
+            {
+                if (TileMap.tileTypeAt(cx, y, 2))
+                {
+                    int snapped = y - (y % 24);
+                    return System.Math.Max(24, System.Math.Min(maxY, snapped));
+                }
+            }
+            return System.Math.Max(24, System.Math.Min(maxY, refY));
+        }
+
         internal static int Distance(IMapObject mapObject1, IMapObject mapObject2)
         {
             return Res.distance(mapObject1.getX(), mapObject1.getY(), mapObject2.getX(), mapObject2.getY());

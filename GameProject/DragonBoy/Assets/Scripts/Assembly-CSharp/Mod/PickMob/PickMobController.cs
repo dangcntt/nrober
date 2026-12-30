@@ -11,6 +11,13 @@ namespace Mod.PickMob
         private const int TIME_REPICKITEM_STANDALONE = 1050;
         private const int TIME_DELAY_TANSAT = 180;
         private const int ID_ICON_ITEM_TDLT = 4387;
+        private const short ID_ITEM_TDLT = 521;
+        private const long STUCK_TELE_MS = 2000L;
+        private const long TDLT_USE_COOLDOWN_MS = 5000L;
+        private static int stuckX = int.MinValue;
+        private static int stuckY = int.MinValue;
+        private static long stuckSinceMs;
+        private static long lastTdltUseMs;
         private static readonly sbyte[] IdSkillsMelee = { 0, 9, 2, 17, 4 };
         private static readonly sbyte[] IdSkillsCanNotAttack = 
             { 10, 11, 14, 23, 7 };
@@ -46,6 +53,24 @@ namespace Mod.PickMob
             //if (myChar.cHP <= myChar.cHPFull * Pk9rPickMob.HpBuff / 100 || myChar.cMP <= myChar.cMPFull * Pk9rPickMob.MpBuff / 100) GameScr.gI().doUseHP();
 
             bool isUseTDLT = ItemTime.isExistItem(ID_ICON_ITEM_TDLT);
+            // H10: Auto-activate TĐLT (#521) if enabled and missing buff
+            if (Pk9rPickMob.IsTanSat && Pk9rPickMob.IsAutoUseTDLT && !isUseTDLT && myChar.arrItemBag != null)
+            {
+                long nowTdlt = mSystem.currentTimeMillis();
+                if (nowTdlt - lastTdltUseMs >= TDLT_USE_COOLDOWN_MS)
+                {
+                    for (int i = 0; i < myChar.arrItemBag.Length; i++)
+                    {
+                        Item it = myChar.arrItemBag[i];
+                        if (it != null && it.template != null && it.template.id == ID_ITEM_TDLT && it.quantity > 0)
+                        {
+                            Service.gI().useItem(0, 1, (sbyte)i, -1);
+                            lastTdltUseMs = nowTdlt;
+                            break;
+                        }
+                    }
+                }
+            }
             bool isTanSatTDLT = Pk9rPickMob.IsTanSat && isUseTDLT;
             if (Pk9rPickMob.IsAutoPickItems && !isTanSatTDLT)
             {
@@ -165,6 +190,27 @@ namespace Mod.PickMob
                     {
                         TeleportToPoint(tx, ty, snapGround);
                         myChar.cdir = (mobFocus.xFirst >= myChar.cx) ? 1 : -1;
+                        stuckSinceMs = 0L;
+                    }
+                    else if (!directTele && Res.distance(myChar.cx, myChar.cy, tx, ty) > 56)
+                    {
+                        // H10 anti-stuck tracker for multi-tier maps (195/196/197)
+                        long nowStuck = mSystem.currentTimeMillis();
+                        if (stuckSinceMs == 0L || Res.distance(myChar.cx, myChar.cy, stuckX, stuckY) > 16)
+                        {
+                            stuckX = myChar.cx;
+                            stuckY = myChar.cy;
+                            stuckSinceMs = nowStuck;
+                        }
+                        else if (nowStuck - stuckSinceMs >= STUCK_TELE_MS)
+                        {
+                            TeleportToPoint(tx, ty, snapGround);
+                            stuckSinceMs = 0L;
+                        }
+                    }
+                    else
+                    {
+                        stuckSinceMs = 0L;
                     }
 
                     if (myChar.skillInfoPaint() == null)
@@ -275,7 +321,7 @@ namespace Mod.PickMob
             int ty = targetY;
             if (snapGround)
             {
-                int gy = Utils.GetYGround(tx);
+                int gy = Utils.GetYGroundNear(tx, targetY);
                 if (gy > 0 && gy < TileMap.pxh)
                     ty = gy;
             }
@@ -293,6 +339,16 @@ namespace Mod.PickMob
         private static void Move(int x, int y)
         {
             Char myChar = Char.myCharz();
+            // H10: If target is below a blocking bridge/ledge, walk to the nearest drop-off edge
+            if (y > myChar.cy + 48 && TileMap.tileTypeAt(myChar.cx, myChar.cy + 12, 2))
+            {
+                int dropX = FindDropEdgeX(myChar.cx, myChar.cy + 24, x);
+                if (dropX >= 0)
+                {
+                    myChar.currentMovePoint = new MovePoint(dropX, myChar.cy);
+                    return;
+                }
+            }
             if (!Pk9rPickMob.IsVuotDiaHinh)
             {
                 myChar.currentMovePoint = new MovePoint(x, y);
@@ -305,6 +361,21 @@ namespace Mod.PickMob
                 vs[1] = y;
             }    
             myChar.currentMovePoint = new MovePoint(vs[0], vs[1]);
+        }
+
+        private static int FindDropEdgeX(int startX, int belowY, int targetX)
+        {
+            int maxDist = 240;
+            for (int d = 24; d <= maxDist; d += 24)
+            {
+                int first = (targetX >= startX) ? startX + d : startX - d;
+                int second = (targetX >= startX) ? startX - d : startX + d;
+                if (first > 24 && first < TileMap.pxw - 24 && !TileMap.tileTypeAt(first, belowY, 2))
+                    return first;
+                if (second > 24 && second < TileMap.pxw - 24 && !TileMap.tileTypeAt(second, belowY, 2))
+                    return second;
+            }
+            return -1;
         }
 
         #region Get data pick item

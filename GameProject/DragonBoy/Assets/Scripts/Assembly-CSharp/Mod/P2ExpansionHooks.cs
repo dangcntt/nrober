@@ -209,6 +209,122 @@ namespace Mod
             }
         }
 
+        internal static void PaintWorldOverlay(mGraphics g)
+        {
+            if (g == null || GameCanvas.currentScreen != GameScr.instance || GameCanvas.lowGraphic)
+                return;
+            int mapId = TileMap.mapID;
+            var redLvl = Mod.Graphics.GraphicsReducer.Level;
+            if (redLvl >= Mod.Graphics.ReduceGraphicsLevel.Level3)
+                return;
+
+            // Map 197: Deep ocean translucent water + caustics + wave crest at y = 392
+            if (mapId == 197)
+            {
+                int sy = 392 - GameScr.cmy;
+                if (sy < GameCanvas.h)
+                {
+                    int top = Math.Max(0, sy);
+                    int height = GameCanvas.h - top;
+                    int midH = height / 2;
+                    g.setColor(0x084B7A, 0.22f);
+                    g.fillRect(0, top, GameCanvas.w, midH);
+                    g.setColor(0x042B4A, 0.30f);
+                    g.fillRect(0, top + midH, GameCanvas.w, height - midH);
+
+                    // Soft drifting caustic rays
+                    if (redLvl < Mod.Graphics.ReduceGraphicsLevel.Level2)
+                    {
+                        g.setColor(0x5EEAD4, 0.07f);
+                        int shift = (GameCanvas.gameTick / 2) % 90;
+                        for (int rx = -90 + shift; rx < GameCanvas.w + 90; rx += 90)
+                        {
+                            g.fillRect(rx, top, 14, Math.Min(height, 96));
+                            g.fillRect(rx + 6, top + Math.Min(height, 48), 8, Math.Min(Math.Max(0, height - 48), 64));
+                        }
+                    }
+
+                    // Shimmering water surface wave segments
+                    if (sy >= -8 && sy <= GameCanvas.h)
+                    {
+                        int waveShift = (GameCanvas.gameTick * 2) % 24;
+                        for (int wx = -24 + waveShift; wx < GameCanvas.w + 24; wx += 24)
+                        {
+                            int dy = ((wx + GameCanvas.gameTick) / 12) % 2 == 0 ? 0 : 1;
+                            g.setColor(0x7DD3FC, 0.55f);
+                            g.fillRect(wx, sy + dy, 16, 2);
+                            g.setColor(0xE0F2FE, 0.65f);
+                            g.fillRect(wx + 3, sy + dy - 1, 8, 1);
+                        }
+                    }
+                }
+                if (Char.myCharz() != null && Char.myCharz().cy > 392)
+                {
+                    g.setColor(0x0C5F8C, 0.10f);
+                    g.fillRect(0, 0, GameCanvas.w, GameCanvas.h);
+                }
+                return;
+            }
+
+            if (redLvl >= Mod.Graphics.ReduceGraphicsLevel.Level2)
+                return;
+
+            // Subtle atmosphere polish (<= 12% opacity) for the other 8 rebuilt maps
+            if (mapId == 195) // Địa Ngục Dung Nham
+            {
+                g.setColor(0xFF4500, 0.09f);
+                g.fillRect(0, GameCanvas.h - 90, GameCanvas.w, 90);
+                g.setColor(0xFDBA74, 0.45f);
+                int t = GameCanvas.gameTick;
+                for (int i = 0; i < 8; i++)
+                {
+                    int ex = ((i * 73 + t / 2) % Math.Max(1, GameCanvas.w));
+                    int ey = GameCanvas.h - ((t + i * 37) % 140);
+                    g.fillRect(ex, ey, 2, 2);
+                }
+            }
+            else if (mapId == 193) // Lõi Hủy Diệt U6
+            {
+                g.setColor(0x7C3AED, 0.06f);
+                g.fillRect(0, 0, GameCanvas.w, GameCanvas.h);
+                int pulse = GameCanvas.gameTick % 240;
+                if (pulse < 8)
+                {
+                    g.setColor(0xE879F9, 0.07f);
+                    g.fillRect(0, 0, GameCanvas.w, GameCanvas.h);
+                }
+            }
+            else if (mapId == 196) // Lâu Đài Ma Vương
+            {
+                g.setColor(0x991B1B, 0.06f);
+                g.fillRect(0, 0, GameCanvas.w, GameCanvas.h);
+                int t = GameCanvas.gameTick;
+                for (int i = 0; i < 6; i++)
+                {
+                    int fx = (i * 97 + t / 3) % Math.Max(1, GameCanvas.w);
+                    int fy = 40 + ((i * 53 + (int)(Mathf.Sin((t + i * 20) * 0.08f) * 18f)) % Math.Max(40, GameCanvas.h - 80));
+                    g.setColor(i % 2 == 0 ? 0x4ADE80 : 0xC084FC, 0.50f);
+                    g.fillRect(fx, fy, 2, 2);
+                }
+            }
+            else if (mapId == 200 || mapId == 167) // Cung Điện Tối Thượng / Sảnh Tháp Vô Tận
+            {
+                g.setColor(mapId == 200 ? 0xFDE047 : 0x38BDF8, 0.06f);
+                int shift = (GameCanvas.gameTick / 4) % 120;
+                for (int rx = -120 + shift; rx < GameCanvas.w + 120; rx += 120)
+                {
+                    g.fillRect(rx, 0, 22, GameCanvas.h / 2);
+                    g.fillRect(rx + 14, GameCanvas.h / 3, 18, GameCanvas.h / 2);
+                }
+            }
+            else if (mapId >= 186 && mapId <= 188) // Bang Chiến 3 Hành Tinh
+            {
+                int col = mapId == 186 ? 0xFACC15 : (mapId == 187 ? 0x34D399 : 0xF87171);
+                g.setColor(col, 0.05f);
+                g.fillRect(0, 0, GameCanvas.w, GameCanvas.h);
+            }
+        }
+
         private static void PaintUnderwaterBreath(mGraphics g)
         {
             if (_oxyServerDriven && !_oxyActive)
@@ -219,6 +335,7 @@ namespace Mod
             float ratio = _oxyServerDriven
                 ? Mathf.Clamp01(_oxyPct / 100f)
                 : Mathf.Clamp01(BreathCurrent / Math.Max(1f, BreathMax));
+            int pct = (int)Math.Round(ratio * 100f);
 
             int buffRemainSec = 0;
             if (_oxyServerDriven && _oxyBuff1898 && _oxyBuffTtlSec > 0)
@@ -226,16 +343,31 @@ namespace Mod
                 long elapsedSec = Math.Max(0L, (mSystem.currentTimeMillis() - _oxyBuffSyncAtMs) / 1000L);
                 buffRemainSec = Math.Max(0, _oxyBuffTtlSec - (int)elapsedSec);
             }
+            bool hasBuff = _oxyServerDriven && _oxyBuff1898 && buffRemainSec > 0;
+            bool criticalLow = !hasBuff && ((_oxyServerDriven && _oxySuffocating) || pct <= 25);
 
-            int barW = 148;
+            // Pulsing screen-edge warning vignette on low/zero oxygen (H9 4-stage spec)
+            if (criticalLow)
+            {
+                bool blink = (GameCanvas.gameTick / 6) % 2 == 0;
+                int vCol = pct == 0 ? 0xFF4052 : (blink ? 0xFF8036 : 0x38BDF8);
+                float vAlpha = pct == 0 ? (blink ? 0.55f : 0.25f) : (blink ? 0.35f : 0.14f);
+                g.setColor(vCol, vAlpha);
+                g.fillRect(0, 0, GameCanvas.w, 4);
+                g.fillRect(0, GameCanvas.h - 4, GameCanvas.w, 4);
+                g.fillRect(0, 4, 4, GameCanvas.h - 8);
+                g.fillRect(GameCanvas.w - 4, 4, 4, GameCanvas.h - 8);
+            }
+
+            int shakeX = (criticalLow && (GameCanvas.gameTick % 4 < 2)) ? 1 : 0;
+            int barW = 152;
             int barH = 11;
-            int bx = (GameCanvas.w - barW) / 2;
+            int bx = (GameCanvas.w - barW) / 2 + shakeX;
             int by = GameCanvas.h - 68;
 
-            bool hasBuff = _oxyServerDriven && _oxyBuff1898 && buffRemainSec > 0;
-            int borderRgb = hasBuff ? 0x22C55E : 0x335577;
+            int borderRgb = hasBuff ? 0x22C55E : (pct == 0 ? 0xFF4052 : (pct <= 25 ? 0xFF8036 : (pct <= 50 ? 0xFFD248 : 0x38D6FF)));
 
-            g.setColor(0x0B1622, 0.80f);
+            g.setColor(0x0B1622, 0.84f);
             g.fillRect(bx - 2, by - 2, barW + 4, barH + 4);
             g.setColor(borderRgb, 0.95f);
             g.drawRect(bx - 2, by - 2, barW + 3, barH + 3);
@@ -243,12 +375,14 @@ namespace Mod
             int fillRgb;
             if (hasBuff)
                 fillRgb = 0x22C55E;
-            else if ((_oxyServerDriven && _oxySuffocating) || ratio < 0.2f)
-                fillRgb = ((GameCanvas.gameTick / 5) % 2 == 0) ? 0xEF4444 : 0xFF8C42;
-            else if (ratio <= 0.4f)
-                fillRgb = 0xFBBF24;
+            else if (pct == 0)
+                fillRgb = ((GameCanvas.gameTick / 4) % 2 == 0) ? 0xFF4052 : 0x991B1B;
+            else if (pct <= 25)
+                fillRgb = ((GameCanvas.gameTick / 5) % 2 == 0) ? 0xFF8036 : 0xEF4444;
+            else if (pct <= 50)
+                fillRgb = 0xFFD248;
             else
-                fillRgb = 0x38BDF8;
+                fillRgb = 0x3EE094;
 
             int fillW = hasBuff ? barW : (int)(barW * ratio);
             if (fillW > 0)
@@ -262,13 +396,18 @@ namespace Mod
             {
                 int mm = buffRemainSec / 60;
                 int ss = buffRemainSec % 60;
-                txt = "OXY ∞ " + mm + ":" + (ss < 10 ? "0" : "") + ss;
+                txt = "Miễn mất Oxy: " + mm + ":" + (ss < 10 ? "0" : "") + ss;
             }
+            else if (pct == 0)
+                txt = "NGUY KỊCH! Oxy: 0%";
+            else if (pct <= 25)
+                txt = "NGẠT NƯỚC! Oxy: " + pct + "%";
+            else if (_oxyServerDriven && _oxySafePlatform)
+                txt = "▲ Hồi Oxy: " + pct + "%";
+            else if (pct <= 50)
+                txt = "Sặc nước · Oxy: " + pct + "%";
             else
-            {
-                int pct = (int)Math.Round(ratio * 100f);
-                txt = (_oxyServerDriven && _oxySafePlatform) ? ("▲ Oxy: " + pct + "%") : ("Oxy: " + pct + "%");
-            }
+                txt = "Oxy: " + pct + "%";
             mFont.tahoma_7b_white.drawString(g, txt, bx + barW / 2, by - 11, mFont.CENTER);
         }
 

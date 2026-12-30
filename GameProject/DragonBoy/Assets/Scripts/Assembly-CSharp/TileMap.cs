@@ -392,6 +392,26 @@ public class TileMap
 		return false;
 	}
 
+	public static void ClearTileSetCache()
+	{
+		foreach (var kv in tileSetCache)
+		{
+			Image[] arr = kv.Value;
+			if (arr != null && arr != imgTile)
+			{
+				for (int m = 0; m < arr.Length; m++)
+				{
+					if (arr[m] != null)
+						mGraphics.QueueDestroyImage(arr[m]);
+				}
+			}
+		}
+		tileSetCache.Clear();
+		tileSetLru.Clear();
+		imgTile = null;
+		lastTileID = -1;
+	}
+
 	public static void getTile()
 	{
 		int cacheKey = mGraphics.zoomLevel * 1000 + tileID;
@@ -426,6 +446,22 @@ public class TileMap
 			{
 				empty = ((k >= 9) ? ("/t/" + tileID + "/t_" + (k + 1)) : ("/t/" + tileID + "/t_0" + (k + 1)));
 				imgTile[k] = GameCanvas.loadImage(empty);
+			}
+			if (imgTile[0] == null)
+			{
+				Image rmsFirst = GameCanvas.loadImageRMS("/t/" + tileID + "$1.png");
+				if (rmsFirst != null)
+				{
+					imgTile[0] = rmsFirst;
+					for (int l = 1; l < imgTile.Length; l++)
+						imgTile[l] = GameCanvas.loadImageRMS("/t/" + tileID + "$" + (l + 1) + ".png");
+				}
+				else
+				{
+					Image rmsSingle = GameCanvas.loadImageRMS("/t/" + tileID + ".png");
+					if (rmsSingle != null)
+						imgTile = new Image[1] { rmsSingle };
+				}
 			}
 		}
 		else

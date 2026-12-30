@@ -423,6 +423,15 @@ namespace Mod.ModMenu
                 }),
                 new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
                 {
+                    ID = "PickMob_AutoTDLT_Toggle",
+                    Title = "Tự dùng / kết hợp TĐLT (#521)",
+                    Description = "Tự bật Tự động luyện tập (#521) nếu có trong túi khi Tàn sát",
+                    GetValueFunc = () => Pk9rPickMob.IsAutoUseTDLT,
+                    SetValueAction = Pk9rPickMob.SetAutoUseTDLT,
+                    RMSName = "pickmob_auto_tdlt"
+                }),
+                new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
+                {
                     ID = "PickMob_AttackMonsterBySendCommand_Toggle",
                     Title = Strings.pickMobAttackMonsterBySendCommandTitle,
                     Description = Strings.pickMobAttackMonsterBySendCommandDescription,

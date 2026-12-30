@@ -4545,6 +4545,7 @@ public class GameScr : mScreen, IChatable
 		EffecMn.paintLayer1(g);
 		TileMap.paintTilemap(g);
 		TileMap.paintOutTilemap(g);
+		Mod.P2ExpansionHooks.PaintWorldOverlay(g);
 		for (int i = 0; i < vCharInMap.size(); i++)
 		{
 			Char @char = (Char)vCharInMap.elementAt(i);

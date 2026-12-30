@@ -1,3 +1,4 @@
+#if ENABLE_BOSS_COMBO || !PROD_BUILD
 using System;
 using System.Collections.Generic;
 using Mod.ModHelper.Menu;
@@ -646,3 +647,4 @@ namespace Mod.Auto
         }
     }
 }
+#endif

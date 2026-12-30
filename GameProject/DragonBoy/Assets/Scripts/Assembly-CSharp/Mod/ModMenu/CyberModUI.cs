@@ -148,6 +148,7 @@ namespace Mod.ModMenu
         private static GUIStyle stFooterRight;
         private static GUIStyle stValueChip;
         private static GUIStyle stSectionHeader;
+        private static GUIStyle stBossHudText;
         private static GUIStyle stVScroll;
         private static GUIStyle stVThumb;
         private static GUIStyle stCloseText;
@@ -266,6 +267,7 @@ namespace Mod.ModMenu
                 {
                     "PickMob_Toggle",
                     "PickMob_TeleportToMob_Toggle",
+                    "PickMob_AutoTDLT_Toggle",
                     "PickMob_AutoPickItem_Toggle",
                     "AutoSendAttack_Toggle",
                     "PickMob_AvoidSuperMob_Toggle",
@@ -712,11 +714,13 @@ namespace Mod.ModMenu
                 // Handle inline numeric Enter/ESC and modal close BEFORE drawing TextFields
                 if (IsOpen && ev.type == EventType.KeyDown)
                 {
+#if ENABLE_BOSS_COMBO || !PROD_BUILD
                     if (Mod.Auto.BossComboMacro.TryCaptureKeyBind(ev.keyCode))
                     {
                         ev.Use();
                         return;
                     }
+#endif
                     if (!string.IsNullOrEmpty(editingValueId))
                     {
                         if (ev.keyCode == KeyCode.Return || ev.keyCode == KeyCode.KeypadEnter)
@@ -2015,8 +2019,12 @@ namespace Mod.ModMenu
             float colW = (contentW - gap * (cols - 1)) / cols;
             int boolRows = Mathf.CeilToInt(bossBools.Count / (float)cols);
 
+#if ENABLE_BOSS_COMBO || !PROD_BUILD
             float comboPanelH = 114f;
             float totalH = 26f + comboPanelH + 12f + 26f + boolRows * 62f + Mathf.Max(0, boolRows - 1) * gap + 12f + 32f + 12f + 26f;
+#else
+            float totalH = 26f + boolRows * 62f + Mathf.Max(0, boolRows - 1) * gap + 12f + 32f + 12f + 26f;
+#endif
             if (tmpBosses.Count == 0)
                 totalH += 64f;
             else
@@ -2033,6 +2041,7 @@ namespace Mod.ModMenu
             Action pendingAction = null;
 
             // Dedicated configurable Boss Combo + Custom Hotkey card
+#if ENABLE_BOSS_COMBO || !PROD_BUILD
             Mod.Auto.BossComboMacro.EnsurePrefsLoaded();
             DrawLabel(new Rect(2f, y, contentW, 20f), "COMBO SĂN BOSS (HOTKEY RIÊNG)", stSectionHeader);
             y += 26f;
@@ -2087,6 +2096,7 @@ namespace Mod.ModMenu
                 else if (ClickRect(tlBtn)) { Mod.Auto.BossComboMacro.AutoTeleToBoss = !Mod.Auto.BossComboMacro.AutoTeleToBoss; Mod.Auto.BossComboMacro.SavePrefs(); }
             }
             y += comboPanelH + 12f;
+#endif
 
             DrawLabel(new Rect(2f, y, contentW, 20f), "TÙY CHỈNH SĂN BOSS", stSectionHeader);
             y += 26f;
@@ -2212,6 +2222,21 @@ namespace Mod.ModMenu
             }
         }
 
+        private static void DrawShadowedLabel(Rect r, string text, GUIStyle baseStyle, Color fg, TextAnchor align)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            GUIStyle s = stBossHudText ?? baseStyle;
+            if (s == null) return;
+            s.alignment = align;
+            Color prev = s.normal.textColor;
+            s.normal.textColor = new Color(0f, 0f, 0f, 0.90f);
+            GUI.Label(new Rect(r.x + 1f, r.y + 1f, r.width, r.height), text, s);
+            GUI.Label(new Rect(r.x - 0.5f, r.y + 0.5f, r.width, r.height), text, s);
+            s.normal.textColor = fg;
+            GUI.Label(r, text, s);
+            s.normal.textColor = prev;
+        }
+
         private static void DrawBossOverlay(float uiW)
         {
             tmpBosses.Clear();
@@ -2234,25 +2259,30 @@ namespace Mod.ModMenu
             int showCount = Boss.isCollapsed ? 0 : Math.Min(5, tmpBosses.Count);
             bool showEmpty = !Boss.isCollapsed && tmpBosses.Count == 0;
 
-            float w = 266f;
-            float headerH = 26f;
-            float rowH = 38f;
-            float h = headerH + (showEmpty ? 32f : (showCount > 0 ? (showCount * (rowH + 4f) + 6f) : 0f));
-            Rect panel = new Rect(uiW - w - 10f, 78f, w, h);
+            float w = 176f;
+            float headerH = 20f;
+            float rowH = 18f;
+            float h = headerH + (showEmpty ? 18f : (showCount > 0 ? (showCount * rowH) : 0f));
+            Rect panel = new Rect(uiW - w - 10f, 62f, w, h);
             lastBossHudRect = panel;
 
             Vector2 mp = Event.current != null ? Event.current.mousePosition : Vector2.zero;
-            Rect refreshBtn = new Rect(panel.xMax - 54f, panel.y + 3f, 22f, 20f);
-            Rect toggleBtn = new Rect(panel.xMax - 28f, panel.y + 3f, 22f, 20f);
+            Rect toggleBtn = new Rect(panel.xMax - 18f, panel.y + 1f, 18f, 18f);
+            Rect refreshBtn = new Rect(toggleBtn.x - 20f, panel.y + 1f, 18f, 18f);
 
             if (isRepaintFrame)
             {
-                DrawBox(panel, boxModal);
-                DrawLabel(new Rect(panel.x + 10f, panel.y + 4f, w - 68f, 18f), "SĂN BOSS  ·  " + aliveCount + " sống", stSectionHeader);
-                DrawBox(refreshBtn, refreshBtn.Contains(mp) ? boxBtnAccentHover : boxBtnSubtle);
-                DrawBox(toggleBtn, toggleBtn.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
-                DrawLabel(refreshBtn, "↻", stBtnLabel);
-                DrawLabel(toggleBtn, Boss.isCollapsed ? "+" : "−", stBtnLabel);
+                // Transparent header — shadowed text only, no dark background box
+                DrawShadowedLabel(new Rect(panel.x, panel.y, refreshBtn.x - panel.x - 4f, headerH),
+                    "BOSS (" + aliveCount + ")", stSectionHeader, new Color(0.98f, 0.78f, 0.25f, 1f), TextAnchor.MiddleRight);
+
+                if (refreshBtn.Contains(mp))
+                    DrawBox(refreshBtn, boxBtnAccentHover);
+                if (toggleBtn.Contains(mp))
+                    DrawBox(toggleBtn, boxBtnSubtleHover);
+
+                DrawShadowedLabel(refreshBtn, "↻", stBtnLabel, new Color(0.92f, 0.96f, 1f, 1f), TextAnchor.MiddleCenter);
+                DrawShadowedLabel(toggleBtn, Boss.isCollapsed ? "+" : "−", stBtnLabel, new Color(0.92f, 0.96f, 1f, 1f), TextAnchor.MiddleCenter);
             }
 
             if (ClickRect(refreshBtn))
@@ -2269,34 +2299,34 @@ namespace Mod.ModMenu
 
             if (showEmpty)
             {
-                DrawLabel(new Rect(panel.x + 10f, panel.y + headerH + 4f, w - 20f, 22f),
-                    "Chưa có Boss · Bấm ↻ tải lại", stCardDesc);
+                if (isRepaintFrame)
+                    DrawShadowedLabel(new Rect(panel.x, panel.y + headerH, w, 18f),
+                        "Chưa có Boss", stCardDesc, new Color(0.80f, 0.84f, 0.88f, 0.90f), TextAnchor.MiddleRight);
                 return;
             }
 
-            float y = panel.y + headerH + 2f;
+            float y = panel.y + headerH;
             for (int i = 0; i < showCount; i++)
             {
                 Boss b = tmpBosses[i];
-                Rect row = new Rect(panel.x + 6f, y, w - 12f, rowH);
+                Rect row = new Rect(panel.x, y, w, rowH);
                 if (isRepaintFrame)
                 {
                     bool sameMap = !b.isDied && b.mapId >= 0 && TileMap.mapID == b.mapId;
-                    DrawBox(row, b.isDied ? boxCardDisabled : (sameMap ? boxCardOn : (row.Contains(mp) ? boxCardHover : boxCardIdle)));
-                    DrawLabel(new Rect(row.x + 8f, row.y + 3f, row.width - 16f, 16f), Truncate(b.name, 28),
-                        b.isDied ? stCardTitleDim : (sameMap ? stCardTitleOn : stCardTitle));
-                    string sub = (string.IsNullOrEmpty(b.map) ? "Chưa rõ map" : b.map)
-                        + (b.isDied ? (" · " + (string.IsNullOrEmpty(b.killer) ? "Đã chết" : ("Bị " + b.killer + " giết")))
-                            : (" · " + Boss.FormatElapsed(b)));
-                    DrawLabel(new Rect(row.x + 8f, row.y + 20f, row.width - 16f, 15f), Truncate(sub, 38),
-                        b.isDied ? stCardDescDim : stCardDesc);
+                    bool hover = !b.isDied && row.Contains(mp);
+                    Color fg = b.isDied
+                        ? new Color(0.80f, 0.84f, 0.88f, 0.72f)
+                        : (hover ? new Color(0.22f, 0.74f, 0.97f, 1f)
+                            : (sameMap ? new Color(0.29f, 0.87f, 0.50f, 1f) : new Color(0.99f, 0.90f, 0.54f, 1f)));
+                    string label = (sameMap ? "★ " : "") + Truncate(b.name, 22);
+                    DrawShadowedLabel(row, label, stCardTitle, fg, TextAnchor.MiddleRight);
                 }
                 if (!b.isDied && ClickRect(row))
                 {
                     Boss.GoToBoss(b);
                     return;
                 }
-                y += rowH + 4f;
+                y += rowH;
             }
         }
 
@@ -2999,6 +3029,16 @@ namespace Mod.ModMenu
                 fontSize = 11,
                 alignment = TextAnchor.MiddleCenter,
                 normal = { textColor = new Color(0.58f, 0.89f, 1f, 1f) }
+            };
+            stBossHudText = new GUIStyle(GUIStyle.none)
+            {
+                font = fontSemiBold,
+                fontSize = 12,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleRight,
+                wordWrap = false,
+                clipping = TextClipping.Overflow,
+                normal = { textColor = Color.white }
             };
             stSectionHeader = new GUIStyle(GUIStyle.none)
             {

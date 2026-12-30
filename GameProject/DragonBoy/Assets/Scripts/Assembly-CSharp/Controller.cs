@@ -892,7 +892,7 @@ public class Controller : IMessageHandler
 			}
 			case -82:
 			{
-				sbyte b45 = msg.reader().readByte();
+				int b45 = msg.reader().readUnsignedByte();
 				TileMap.tileIndex = new int[b45][][];
 				TileMap.tileType = new int[b45][];
 				for (int num132 = 0; num132 < b45; num132++)
@@ -1197,7 +1197,10 @@ public class Controller : IMessageHandler
 					if (Session_ME.gI().isCompareIPConnect())
 					{
 						if (num112 == -1 || num112 != num111)
+						{
+							TileMap.ClearTileSetCache();
 							GameCanvas.serverScreen.show2();
+						}
 						else
 						{
 							Res.outz("login ngay");

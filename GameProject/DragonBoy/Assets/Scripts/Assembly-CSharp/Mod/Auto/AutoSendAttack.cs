@@ -20,7 +20,11 @@ namespace Mod.Auto
             if (myChar == null || Char.isLoadingMap || Char.ischangingMap || myChar.IsCharDead())
                 return;
             // Hold auto-attack during BossComboMacro or inside final KS window (or when Boss is shielded)
+#if ENABLE_BOSS_COMBO || !PROD_BUILD
             if (BossComboMacro.IsRunning || AutoKsBoss.ShouldHoldAutoAttack(myChar.charFocus))
+#else
+            if (AutoKsBoss.ShouldHoldAutoAttack(myChar.charFocus))
+#endif
                 return;
 
             var myskill = myChar.myskill;

@@ -17,11 +17,13 @@ namespace UnityBuilderAction
         private static readonly string[] Secrets =
             {"androidKeystorePass", "androidKeyaliasName", "androidKeyaliasPass"};
 
-        public static void Build() => BuildInternal(false);
+        public static void Build() => BuildInternal(false, false);
 
-        public static void BuildProd() => BuildInternal(true);
+        public static void BuildProd() => BuildInternal(true, false);
 
-        private static void BuildInternal(bool forceProd)
+        public static void BuildProdBossCombo() => BuildInternal(true, true);
+
+        private static void BuildInternal(bool forceProd, bool forceBossCombo)
         {
 #if UNITY_STANDALONE_WIN
             UnityEditor.WindowsStandalone.UserBuildSettings.copyPDBFiles = true;
@@ -136,13 +138,15 @@ namespace UnityBuilderAction
 #endif
 
             bool isProdBuild = forceProd || options.ContainsKey("prodBuild");
+            bool enableBossCombo = forceBossCombo || options.ContainsKey("bossCombo");
             Console.WriteLine($"Endpoint profile: {(isProdBuild ? "PRODUCTION (PROD_BUILD)" : "LOCAL DEV (127.0.0.1:14445)")}");
+            Console.WriteLine($"BossCombo variant: {(enableBossCombo ? "ENABLE_BOSS_COMBO" : "STANDARD")}");
 
 // Custom build
 #if UNITY_2023
-            Build(buildTarget, buildTargetGroup, buildSubtarget, options["customBuildPath"], options["customBuildName"], isProdBuild);
+            Build(buildTarget, buildTargetGroup, buildSubtarget, options["customBuildPath"], options["customBuildName"], isProdBuild, enableBossCombo);
 #else
-            Build(buildTarget, buildSubtarget, options["customBuildPath"], options["customBuildName"], isProdBuild);
+            Build(buildTarget, buildSubtarget, options["customBuildPath"], options["customBuildName"], isProdBuild, enableBossCombo);
 #endif
         }
 
@@ -223,9 +227,9 @@ namespace UnityBuilderAction
         }
 
 #if UNITY_2023
-        private static void Build(BuildTarget buildTarget, BuildTargetGroup buildTargetGroup, int buildSubtarget, string filePath, string customBuildName, bool isProdBuild)
+        private static void Build(BuildTarget buildTarget, BuildTargetGroup buildTargetGroup, int buildSubtarget, string filePath, string customBuildName, bool isProdBuild, bool enableBossCombo)
 #else 
-        private static void Build(BuildTarget buildTarget, int buildSubtarget, string filePath, string customBuildName, bool isProdBuild)
+        private static void Build(BuildTarget buildTarget, int buildSubtarget, string filePath, string customBuildName, bool isProdBuild, bool enableBossCombo)
 #endif
         {
             if (buildTarget == BuildTarget.StandaloneWindows64 || buildTarget == BuildTarget.StandaloneWindows)
@@ -253,6 +257,11 @@ namespace UnityBuilderAction
             }
 
             string[] scenes = EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(s => s.path).ToArray();
+            var extraDefines = new List<string>();
+            if (isProdBuild)
+                extraDefines.Add("PROD_BUILD");
+            if (enableBossCombo)
+                extraDefines.Add("ENABLE_BOSS_COMBO");
             var buildPlayerOptions = new BuildPlayerOptions
             {
                 scenes = scenes,
@@ -261,7 +270,7 @@ namespace UnityBuilderAction
                 //                options = UnityEditor.BuildOptions.Development
 #if UNITY_2021_2_OR_NEWER
                 subtarget = buildSubtarget,
-                extraScriptingDefines = isProdBuild ? new[] { "PROD_BUILD" } : Array.Empty<string>()
+                extraScriptingDefines = extraDefines.ToArray()
 #endif
             };
 #if UNITY_2023

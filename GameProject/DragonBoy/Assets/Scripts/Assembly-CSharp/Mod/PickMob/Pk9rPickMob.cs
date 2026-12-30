@@ -21,6 +21,7 @@ namespace Mod.PickMob
 
         internal static bool IsTanSat { get; set; }
         internal static bool IsTeleportToMob { get; set; } = true;
+        internal static bool IsAutoUseTDLT { get; set; }
         internal static bool IsNeSieuQuai { get; set; } = true;
         internal static bool IsVuotDiaHinh { get; set; } = true;
         internal static bool IsAutoPickItems { get; set; } = true;
@@ -53,6 +54,7 @@ namespace Mod.PickMob
                 AutoSendAttack.gI.toggle(false);
         }
         internal static void SetTeleportToMob(bool newState) => IsTeleportToMob = newState;
+        internal static void SetAutoUseTDLT(bool newState) => IsAutoUseTDLT = newState;
         internal static void SetAvoidSuperMonster(bool newState) => IsNeSieuQuai = newState;
         internal static void SetCrossTerrain(bool newState) => IsVuotDiaHinh = newState;
         internal static void SetAutoPickItems(bool newState)
