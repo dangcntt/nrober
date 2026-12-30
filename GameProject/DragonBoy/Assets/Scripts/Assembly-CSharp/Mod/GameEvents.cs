@@ -120,6 +120,21 @@ namespace Mod
                 AutoKsBoss.Toggle();
                 return true;
             }
+            if (trimmed.Equals("combo", StringComparison.OrdinalIgnoreCase))
+            {
+                BossComboMacro.ShowConfigMenu();
+                return true;
+            }
+            if (trimmed.Equals("combokey", StringComparison.OrdinalIgnoreCase))
+            {
+                BossComboMacro.BeginKeyBind();
+                return true;
+            }
+            if (trimmed.Equals("combogo", StringComparison.OrdinalIgnoreCase))
+            {
+                BossComboMacro.ToggleRun();
+                return true;
+            }
             if (trimmed.Equals("ahs", StringComparison.OrdinalIgnoreCase) || trimmed.Equals("hoisinh", StringComparison.OrdinalIgnoreCase))
             {
                 AutoRevive.Toggle();
@@ -306,6 +321,7 @@ namespace Mod
 #endif
             MainThreadDispatcher.update();
             AutoLogin.Update();
+            BossComboMacro.HandleInput();
             //CustomCursor.Update();
         }
 
@@ -535,6 +551,7 @@ namespace Mod
             LockTarget.Update();
             AutoCombine.Update();
             AutoOxy.Update();
+            BossComboMacro.Update();
         }
 
         /// <summary>
@@ -754,6 +771,7 @@ namespace Mod
             P2ExpansionHooks.Paint(g);
             ListCharsInMap.Paint(Boss.isEnabled ? 132 : 52, g);
             AutoKsBoss.PaintStatus(g);
+            BossComboMacro.PaintStatus(g);
             PaintControllerButtons.PaintHelp(g);
             //UIReportersManager.handlePaintGameScr(g);
         }

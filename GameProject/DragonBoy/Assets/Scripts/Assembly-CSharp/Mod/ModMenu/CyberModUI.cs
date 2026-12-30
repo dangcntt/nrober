@@ -712,6 +712,11 @@ namespace Mod.ModMenu
                 // Handle inline numeric Enter/ESC and modal close BEFORE drawing TextFields
                 if (IsOpen && ev.type == EventType.KeyDown)
                 {
+                    if (Mod.Auto.BossComboMacro.TryCaptureKeyBind(ev.keyCode))
+                    {
+                        ev.Use();
+                        return;
+                    }
                     if (!string.IsNullOrEmpty(editingValueId))
                     {
                         if (ev.keyCode == KeyCode.Return || ev.keyCode == KeyCode.KeypadEnter)
@@ -2010,7 +2015,8 @@ namespace Mod.ModMenu
             float colW = (contentW - gap * (cols - 1)) / cols;
             int boolRows = Mathf.CeilToInt(bossBools.Count / (float)cols);
 
-            float totalH = 26f + boolRows * 62f + Mathf.Max(0, boolRows - 1) * gap + 12f + 32f + 12f + 26f;
+            float comboPanelH = 114f;
+            float totalH = 26f + comboPanelH + 12f + 26f + boolRows * 62f + Mathf.Max(0, boolRows - 1) * gap + 12f + 32f + 12f + 26f;
             if (tmpBosses.Count == 0)
                 totalH += 64f;
             else
@@ -2025,6 +2031,62 @@ namespace Mod.ModMenu
 
             float y = 0f;
             Action pendingAction = null;
+
+            // Dedicated configurable Boss Combo + Custom Hotkey card
+            Mod.Auto.BossComboMacro.EnsurePrefsLoaded();
+            DrawLabel(new Rect(2f, y, contentW, 20f), "COMBO SĂN BOSS (HOTKEY RIÊNG)", stSectionHeader);
+            y += 26f;
+            Rect comboCard = new Rect(0, y, contentW, comboPanelH);
+            if (comboCard.yMax >= visTop && comboCard.y <= visBot)
+            {
+                DrawBox(comboCard, Mod.Auto.BossComboMacro.IsRunning ? boxCardOn : boxCardIdle);
+                string hkLabel = Mod.Auto.BossComboMacro.IsWaitingForKeyBind ? "Nhấn phím..." : Mod.Auto.BossComboMacro.GetHotkeyLabel();
+                Rect hkCap = new Rect(comboCard.x + 12f, comboCard.y + 10f, 88f, 26f);
+                DrawBox(hkCap, Mod.Auto.BossComboMacro.IsWaitingForKeyBind ? boxBtnAccent : boxKeycap);
+                DrawLabel(hkCap, hkLabel, stKeycap);
+
+                Rect rebindBtn = new Rect(hkCap.xMax + 8f, comboCard.y + 10f, 92f, 26f);
+                Rect cfgBtn = new Rect(rebindBtn.xMax + 6f, comboCard.y + 10f, 94f, 26f);
+                Rect presetBtn = new Rect(cfgBtn.xMax + 6f, comboCard.y + 10f, 82f, 26f);
+                Rect runBtn = new Rect(comboCard.xMax - 102f, comboCard.y + 10f, 90f, 26f);
+
+                DrawBox(rebindBtn, rebindBtn.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
+                DrawBox(cfgBtn, cfgBtn.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
+                DrawBox(presetBtn, presetBtn.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
+                DrawBox(runBtn, runBtn.Contains(mp) ? boxBtnAccentHover : boxBtnAccent);
+
+                DrawLabel(rebindBtn, "Đổi phím tắt", stBtnLabel);
+                DrawLabel(cfgBtn, "Chọn Skill", stBtnLabel);
+                DrawLabel(presetBtn, "Gợi ý", stBtnLabel);
+                DrawLabel(runBtn, Mod.Auto.BossComboMacro.IsRunning ? "Dừng Combo" : "Chạy ngay", stBtnAccentLabel);
+
+                if (ClickRect(rebindBtn)) Mod.Auto.BossComboMacro.BeginKeyBind();
+                else if (ClickRect(cfgBtn) && pendingAction == null) pendingAction = Mod.Auto.BossComboMacro.ShowConfigMenu;
+                else if (ClickRect(presetBtn)) { Mod.Auto.BossComboMacro.LoadSmartPreset(false); ShowStatus("✓ Đã nạp Combo gợi ý!", false); }
+                else if (ClickRect(runBtn)) Mod.Auto.BossComboMacro.ToggleRun();
+
+                DrawLabel(new Rect(comboCard.x + 12f, comboCard.y + 42f, comboCard.width - 24f, 20f),
+                    Truncate("Thứ tự: " + Mod.Auto.BossComboMacro.GetSequenceSummary(), 90), stCardTitle);
+
+                // Option toggles row
+                float optY = comboCard.y + 72f;
+                float optW = (comboCard.width - 24f - 16f) / 3f;
+                Rect ksBtn = new Rect(comboCard.x + 12f, optY, optW, 28f);
+                Rect cnBtn = new Rect(ksBtn.xMax + 8f, optY, optW, 28f);
+                Rect tlBtn = new Rect(cnBtn.xMax + 8f, optY, optW, 28f);
+
+                DrawBox(ksBtn, Mod.Auto.BossComboMacro.SmartKsFinish ? boxCardOn : boxBtnSubtle);
+                DrawBox(cnBtn, Mod.Auto.BossComboMacro.AutoCuongNo ? boxCardOn : boxBtnSubtle);
+                DrawBox(tlBtn, Mod.Auto.BossComboMacro.AutoTeleToBoss ? boxCardOn : boxBtnSubtle);
+                DrawLabel(ksBtn, (Mod.Auto.BossComboMacro.SmartKsFinish ? "✓ " : "○ ") + "Canh 1-Hit KS", stBtnLabel);
+                DrawLabel(cnBtn, (Mod.Auto.BossComboMacro.AutoCuongNo ? "✓ " : "○ ") + "Tự Cuồng nộ", stBtnLabel);
+                DrawLabel(tlBtn, (Mod.Auto.BossComboMacro.AutoTeleToBoss ? "✓ " : "○ ") + "Tự tele Boss", stBtnLabel);
+
+                if (ClickRect(ksBtn)) { Mod.Auto.BossComboMacro.SmartKsFinish = !Mod.Auto.BossComboMacro.SmartKsFinish; Mod.Auto.BossComboMacro.SavePrefs(); }
+                else if (ClickRect(cnBtn)) { Mod.Auto.BossComboMacro.AutoCuongNo = !Mod.Auto.BossComboMacro.AutoCuongNo; Mod.Auto.BossComboMacro.SavePrefs(); }
+                else if (ClickRect(tlBtn)) { Mod.Auto.BossComboMacro.AutoTeleToBoss = !Mod.Auto.BossComboMacro.AutoTeleToBoss; Mod.Auto.BossComboMacro.SavePrefs(); }
+            }
+            y += comboPanelH + 12f;
 
             DrawLabel(new Rect(2f, y, contentW, 20f), "TÙY CHỈNH SĂN BOSS", stSectionHeader);
             y += 26f;
