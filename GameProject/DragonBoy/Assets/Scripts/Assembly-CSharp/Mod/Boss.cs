@@ -1,4 +1,5 @@
 using Mod.Graphics;
+using Mod.ModHelper.CommandMod.Hotkey;
 using Mod.Xmap;
 using System;
 using System.Collections.Generic;
@@ -31,6 +32,22 @@ namespace Mod
         public static bool isDrawLine;
 
         public static bool isAutoFocus;
+
+        [HotkeyCommand('h')]
+        internal static void ToggleNotify()
+        {
+            isEnabled = !isEnabled;
+            if (GameScr.info1 != null)
+                GameScr.info1.addInfo("Thông báo Boss: " + (isEnabled ? "BẬT" : "TẮT"), 0);
+        }
+
+        [HotkeyCommand('d')]
+        internal static void ToggleAutoFocus()
+        {
+            isAutoFocus = !isAutoFocus;
+            if (GameScr.info1 != null)
+                GameScr.info1.addInfo("Tự trỏ mục tiêu Boss: " + (isAutoFocus ? "BẬT" : "TẮT"), 0);
+        }
 
         public static int distanceBetweenLines = 8;
 

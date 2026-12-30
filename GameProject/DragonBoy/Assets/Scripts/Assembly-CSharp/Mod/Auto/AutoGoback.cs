@@ -1,4 +1,5 @@
-﻿using Mod.R;
+using Mod.ModHelper.CommandMod.Hotkey;
+using Mod.R;
 using Mod.Xmap;
 
 namespace Mod.Auto
@@ -21,6 +22,24 @@ namespace Mod.Auto
                 Enable();
             else
                 Disable();
+        }
+
+        [HotkeyCommand('o')]
+        internal static void CycleMode()
+        {
+            if (AutoTrainNewAccount.isEnabled)
+            {
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo(string.Format(Strings.functionShouldBeDisabled, Strings.autoTrainForNewbieTitle) + '!', 0);
+                return;
+            }
+            int next = ((int)mode + 1) % 3;
+            setState(next);
+            if (GameScr.info1 != null)
+            {
+                string label = next == 0 ? "TẮT" : (next == 1 ? "Về chỗ chết" : "Về tọa độ cố định");
+                GameScr.info1.addInfo("Tự quay lại khi chết: " + label, 0);
+            }
         }
 
         internal static void Enable()
@@ -47,7 +66,10 @@ namespace Mod.Auto
             if (Char.myCharz() == null || Char.isLoadingMap)
                 return;
             if (Char.myCharz().IsCharDead())
-                HandleDeath();
+            {
+                if (!AutoRevive.ShouldSuppressGoback())
+                    HandleDeath();
+            }
             else if (isGoingBack)
                 HandleGoingBack();
         }

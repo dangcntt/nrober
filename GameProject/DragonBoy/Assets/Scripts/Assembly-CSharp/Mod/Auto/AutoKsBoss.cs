@@ -1,5 +1,6 @@
 using System;
 using Mod.Graphics;
+using Mod.ModHelper.CommandMod.Hotkey;
 using Mod.ModMenu;
 using UnityEngine;
 
@@ -84,6 +85,7 @@ namespace Mod.Auto
             GameScr.info1.addInfo("Auto KS Boss (1-Hit): " + (IsEnabled ? "BẬT" : "TẮT"), 0);
         }
 
+        [HotkeyCommand('q')]
         internal static void Toggle() => SetState(!IsEnabled);
 
         private static bool IsAttackSkillId(int templateId)

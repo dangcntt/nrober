@@ -5500,6 +5500,11 @@ public class Char : IMapObject
 				mFont2.drawString(g, cName, cx, cy - num, mFont.CENTER);
 			}
 			num += mFont.tahoma_7.getHeight();
+			if (Mod.Graphics.CombatOverlay.ShowHeadHp && this != myCharz() && cHP > 0 && cHPFull > 0 && (Mod.Boss.IsBossChar(this) || charID > 0))
+			{
+				mFont hpFont = Mod.Boss.IsBossChar(this) ? mFont.tahoma_7_red : mFont.tahoma_7_green2;
+				hpFont.drawString(g, Mod.Graphics.CombatOverlay.FormatCompactHp(cHP), cx, cy - num, mFont.CENTER);
+			}
 		}
 		if (flag)
 		{

@@ -1,6 +1,8 @@
 using System;
 using Mod.ModHelper;
 using Mod.ModHelper.CommandMod.Chat;
+using Mod.ModHelper.CommandMod.Hotkey;
+using Mod.PickMob;
 using Mod.R;
 
 namespace Mod.Auto
@@ -52,9 +54,11 @@ namespace Mod.Auto
             }
         }
 
-        [ChatCommand("ak")]
+        [ChatCommand("ak"), HotkeyCommand('a')]
         internal static void toggleAutoAttack()
         {
+            if (!gI.IsActing && Pk9rPickMob.IsTanSat)
+                Pk9rPickMob.SetSlaughter(false);
             gI.toggle();
             GameScr.info1.addInfo(Strings.autoAttack + ": " + (gI.IsActing ? mResources.ON : mResources.OFF) + '!', 0);
         }

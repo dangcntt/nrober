@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Mod.ModHelper.CommandMod.Hotkey;
 
 namespace Mod.Graphics
 {
@@ -8,6 +9,14 @@ namespace Mod.Graphics
         internal static bool isEnabled;
 
         internal static void SetState(bool newState) => isEnabled = newState;
+
+        [HotkeyCommand('i')]
+        internal static void Toggle()
+        {
+            SetState(!isEnabled);
+            if (GameScr.info1 != null)
+                GameScr.info1.addInfo("Ẩn giao diện game: " + (isEnabled ? "BẬT" : "TẮT"), 0);
+        }
 
         internal static bool ShouldDrawImage(Image image)
         {

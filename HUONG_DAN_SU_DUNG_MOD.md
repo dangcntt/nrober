@@ -1,153 +1,187 @@
-# Hướng dẫn sử dụng Mod Client `Trả Thù Tuổi Thơ`
+# Hướng Dẫn Sử Dụng Toàn Bộ Mod — Trả Thù Tuổi Thơ
 
-Tài liệu tổng hợp đầy đủ giao diện, phím tắt và toàn bộ chức năng trong client Unity **Trả Thù Tuổi Thơ** (dựa trên kiến trúc `CyberModUI` + Static IL Weaver **105 hooks**).
-
----
-
-## 1. Tổng quan giao diện `Trả Thù Tuổi Thơ`
-
-- **Màn hình đăng nhập:**
-  - Góc **trên-trái**: Huy hiệu `Trả Thù Tuổi Thơ · FPS`.
-  - Góc **trên-phải**: Link trang chủ động (nhận từ server qua gói tin **CMD 120**, mặc định `https://trathutuoitho.online`). Bấm trực tiếp vào link để mở trình duyệt.
-  - Các nút `Tài khoản`, `Máy chủ`, `Cấu hình` bấm được ngay cả khi đang kiểm tra kết nối server.
-- **Thanh trạng thái trong game (đỉnh màn hình, chính giữa):**
-  - Hiển thị: Logo `MD` · `FPS` · `Khu hiện tại (K0..)` · `Số tính năng đang bật` · huy hiệu **`ADM`** (chỉ hiện với tài khoản Admin) · nút **`Menu [X]`**.
-- **Mở / Đóng Bảng điều khiển tổng:**
-  - Mở: Nhấn phím **`X`** hoặc bấm vào thanh trạng thái trên đỉnh.
-  - Đóng: Nhấn **`X`** *(khi không đang gõ ô tìm kiếm)*, nhấn **`ESC`**, hoặc bấm ra vùng tối bên ngoài.
-  - **Ô tìm kiếm nhanh:** Gõ tên/mô tả tính năng ở góc trên-phải modal để lọc ngay trong tab hiện tại.
-  - Mọi thao tác bấm chuột, kéo thanh cuộn và gõ tìm kiếm trong menu đều được chặn xuyên xuống game (không làm nhân vật chạy/đánh lung tung).
+> **Phiên bản áp dụng:** `client-unity` (`v2.4.5+`, có đầy đủ Auto Hồi Sinh, Auto Nhặt toàn map, 25 phím tắt trực tiếp và 12 tính năng QoL mới).  
+> **Mở / đóng Menu Mod:** nhấn phím **`X`** hoặc bấm vào thanh trạng thái `FPS · K · X bật · Menu [X]` ở đỉnh màn hình. Đóng nhanh bằng **`ESC`**, **`X`** hoặc bấm ra vùng tối bên ngoài.
 
 ---
 
-## 2. Bảng phím tắt đầy đủ (17 phím tắt + tổ hợp Set đồ)
+## 1. Tổng Quan 9 Tab Trong Menu Mod (`X`)
 
-> **Hỗ trợ CapsLock & chống xung đột:** Bật/tắt CapsLock đều nhận phím tắt bình thường. Khi đang giữ `Ctrl` hoặc `Alt`, hoặc đang mở khung chat / captcha / menu NPC, phím tắt sẽ tự tạm khóa để tránh bấm nhầm.
+| Tab | Chức năng chính |
+|---|---|
+| **Tàn sát** | Tàn sát quái (`T`), Auto Nhặt toàn map (`N`), Tự đánh (`A`), dịch tới quái, né siêu quái, vượt địa hình, lọc đồ/quái |
+| **Up đệ & Auto** | Auto Hồi Sinh (`E`), Auto Nhặt, Auto Nạp/Dùng Skill, Auto Buff, Auto Mở Hộp, Auto Đập Đồ, Auto Oxy Map 197, Auto Chat, Điều khiển Đệ tử, Né người lạ/PK, Auto up đệ, Tự quay lại (`O`), Auto up SS, Bán đồ rác, Tự đăng nhập lại |
+| **Đậu thần** | Auto ăn đậu theo % HP/KI, Auto cho đệ tử ăn đậu, ngưỡng % HP/KI, Xin/Cho đậu bang hội, Vặt đậu (`P`) |
+| **Xmap & Bay** | Menu Xmap (`V`), Dịch chuyển (`Z`), Chuyển khu vắng nhất, bỏ qua tàu vũ trụ, Capsule thường/VIP, A*, tốc độ chạy |
+| **Săn Boss** | Thông báo Boss (`H`), Kẻ đường tới Boss, Tự trỏ Boss (`D`), Auto KS Boss 1-Hit (`Q`, `active = 1`), Auto dò khu Boss, Khóa mục tiêu |
+| **Hiển thị & FPS** | Chế độ Treo Siêu Nhẹ AFK, hiện giây hồi chiêu skill, hiện HP rút gọn trên đầu Boss/Người, VSync, FPS, tốc độ game, giảm đồ họa, ẩn UI (`I`), nền tùy chỉnh, video mở đầu, danh sách nhân vật |
+| **Phím tắt** | Danh sách toàn bộ **25 phím tắt trực tiếp** (có thể bấm trực tiếp vào thẻ để chạy) |
+| **Hệ thống** | Thông tin phiên chơi, link web động, nút Đổi Link Web (Admin), tiện ích nhanh, công cụ xuất JSON |
+| **Hướng dẫn** | Tóm tắt nhanh các nhóm phím, combo treo máy và lưu ý ngay trong game |
+
+---
+
+## 2. Bảng 25 Phím Tắt Trực Tiếp (Không Cần Mở Menu `X`)
+
+> Mọi phím tắt đều hỗ trợ **CapsLock**, tự động khóa khi đang giữ `Ctrl`/`Alt`, đang mở khung chat, menu NPC, hoặc đang mở Menu **`X`** (tránh gõ nhầm khi tìm kiếm/nhập số).
 
 | Phím | Chức năng | Ghi chú |
-| :---: | --- | --- |
-| **`X`** | Mở / đóng Menu tổng (`CyberModUI`) | Dùng được cả `x` lẫn `X` |
-| **`V`** | Mở / hủy **Xmap (Dẫn đường liên map)** | Bấm lần nữa khi đang chạy để hủy |
-| **`Z`** | Mở **Menu Dịch chuyển (Teleport)** | Lưu & auto dịch chuyển theo người chơi |
-| `` ` `` | Mở **Menu Set đồ** | Hiện đang khóa (đang phát triển) |
-| **`M`** | Mở nhanh **Bảng đổi khu vực** | Không cần chạy lại gần NPC |
-| **`N`** | Menu **Dịch chuyển tới NPC trong map** | Chọn tên NPC để bay thẳng tới |
-| **`C`** | Dùng nhanh **Capsule bay** | Tự tìm item 193 / 194 trong hành trang |
-| **`F`** | Dùng nhanh **Bông tai Porata** | Tự tìm item 921 / 454 (hợp thể/tách) |
-| **`B`** | **Tự trị thương (Namek)** | Buff skill Trị thương vào bản thân |
-| **`G`** | Gửi lời mời **Giao dịch** | Trỏ vào nhân vật mục tiêu trước khi bấm |
-| **`J`** | Chuyển map **bên Trái** | Trong map NR Sao Đen sẽ dịch sát mép trái |
-| **`K`** | Chuyển map **ở Giữa** / tìm **NRSD** | Tự bay tới NPC trả ngọc hoặc viên NRD |
-| **`L`** | Chuyển map **bên Phải** | Trong map NR Sao Đen sẽ dịch sát mép phải |
-| **`W`** | **Khinh công** lên trên (`+50px`) | Dịch tức thì |
-| **`S`** | **Độn thổ** xuống dưới (`-50px`) | Dịch tức thì |
-| **`A`** | Dịch nhanh **sang Trái** (`-50px`) | Dịch tức thì |
-| **`D`** | Dịch nhanh **sang Phải** (`+50px`) | Dịch tức thì |
-| **`Shift + 1..9`** | Mặc nhanh **Set đồ 1..9** cho bản thân | (Cần tạo sẵn set) |
-| **`Ctrl + Shift + 1..9`** | Mặc nhanh **Set đồ 1..9** cho đệ tử | (Cần tạo sẵn set) |
+| :---: |---|---|---|
+| **`A`** | Bật / tắt **Tự đánh** | Tự tắt Tàn sát khi bật để tránh xung đột |
+| **`N`** | Bật / tắt **Auto Nhặt** (toàn map) | Chạy độc lập cả khi không Tàn sát; tự bỏ qua Vệ tinh |
+| **`T`** | Bật / tắt **Tàn sát quái** | Tự tắt Tự đánh khi bật; khóa khi đang up SS |
+| **`E`** | Bật / tắt **Tự hồi sinh bằng ngọc** | Tốn 1 ngọc; tự bỏ qua ĐHVT / nhà / khi hết ngọc |
+| **`Q`** | Bật / tắt **Auto KS Boss (1-Hit)** | Yêu cầu tài khoản đã kích hoạt (`active = 1`) hoặc Admin |
+| **`H`** | Bật / tắt **Thông báo Boss** | Bảng nổi góc trên-phải, bấm Boss để Xmap/tele |
+| **`D`** | Bật / tắt **Tự trỏ mục tiêu Boss** | Tự khóa khi Boss vào cùng khu |
+| **`O`** | Đổi chế độ **Tự quay lại khi chết** | Tắt → Về chỗ chết → Về tọa độ cố định |
+| **`P`** | Bật / tắt **Auto vặt đậu thần** | Không cần bang hội |
+| **`I`** | Bật / tắt **Ẩn giao diện game** | Gọn màn hình khi treo máy |
+| **`U`** | Mở **Tele NPC** trong map | Dịch chuyển nhanh tới NPC bất kỳ trong map |
+| **`W` / `S`** | **Khinh công** / **Độn thổ** (`50px`) | Vượt địa hình nhanh |
+| **`X`** | Mở / đóng **Menu Mod tổng** | Cũng có thể bấm thanh trạng thái ở đỉnh màn hình |
+| **`V`** | Mở / hủy **Xmap dẫn đường** | Hỗ trợ đầy đủ map mới `193–200`, `160–163`, `167–173` |
+| **`Z`** | Mở **Menu Dịch chuyển nhanh** | Lưu tọa độ / nhân vật |
+| **`M`** | Mở bảng **Đổi khu vực** | — |
+| **`C`** | Dùng **Capsule bay nhanh** | Tự ưu tiên Capsule thường/VIP theo cài đặt |
+| **`F`** | Dùng **Bông tai Porata** | Tự ưu tiên `BT5 → BT4 → BT3 → BT2 → BT1` |
+| **`G`** | Gửi lời mời **Giao dịch** | Với nhân vật đang chọn |
+| **`B`** | **Tự trị thương** (Namek) | — |
+| **`J` / `K` / `L`** | Chuyển map **Trái / Giữa (NRSD) / Phải** | — |
+| **`` ` ``** | Mở menu **Set đồ** | *(Đang phát triển)* |
 
-*Phím cứng game gốc giữ nguyên: `0–9` (dùng skill), `Space` (ăn đậu), `Y`/`y` (đồng ý popup), `R`/`r` (mở chat).*
-
----
-
-## 3. Tab `Bật / Tắt` (26 công tắc)
-
-Gạt công tắc hoặc bấm thẳng vào card để bật/tắt (trạng thái có lưu lại tự động):
-
-### Nhóm chính & Tự động
-| Tên chức năng | Công dụng | Lưu ý / Điều kiện |
-| --- | --- | --- |
-| **VSync** | Giới hạn FPS theo tần số màn hình | Muốn chỉnh FPS thủ công hãy **tắt VSync** |
-| **Tàn sát** | Tự tìm và đánh quái trong map | Phải tắt *Tự động up SS* |
-| **Tự động nhặt vật phẩm** | Tự nhặt vật phẩm rơi gần nhân vật | Phải tắt *Tự động up SS* |
-| **Tự động up SS** | Tự cày tài khoản mới đến nhiệm vụ vào bang | Chỉ dùng cho acc mới (NV ≤ 11) |
-| **Tự động bán đồ rác** | Tự bán rác khi đầy túi và cất đồ giá trị | **Dọn sạch đồ quan trọng trước khi bật** |
-| **Tự đánh** | Gửi lệnh tấn công mục tiêu đứng yên | Phải tắt *Tàn sát* |
-| **Đăng nhập lại khi mất kết nối** | Tự login lại & quay về map/khu/tọa độ cũ | Chờ 30 giây mỗi lần thử kết nối lại |
-| **Thông tin đối thủ** | Hiện thời gian NRD, khiên, khỉ, huýt sáo... | Rất tiện khi PK / săn boss |
-| **Bỏ qua tàu vũ trụ** | Chuyển map tức thì, bỏ hoạt ảnh tàu | Tiết kiệm thời gian khi Xmap |
-| **Auto xin đậu** | Tự gửi tin xin đậu thần vào kênh bang | Yêu cầu đã vào bang hội |
-| **Auto cho đậu** | Tự cho đậu khi thành viên bang xin | Yêu cầu đã vào bang hội |
-| **Auto vặt đậu** | Tự thu hoạch cây đậu thần ở nhà | Không cần bang hội |
-| **Hình nền tùy chỉnh** | Thay ảnh/GIF/MP4 nền game | Cấu hình file tại tab *Chức năng* |
-| **Ẩn UI** | Ẩn giao diện game (nút vẫn bấm được) | Hợp khi chụp ảnh / treo nhẹ máy |
-| **Video mở đầu** | Phát video intro khi mở client | Cần chọn file video ở tab *Chức năng* |
-
-### Nhóm tùy chỉnh nâng cao (Xmap & Tàn sát)
-| Tên chức năng | Công dụng |
-| --- | --- |
-| **Sử dụng capsule thường khi Xmap** | Cho phép Xmap tiêu thụ capsule thường (tắt nếu muốn tiết kiệm) |
-| **Sử dụng capsule đặc biệt khi Xmap** | Dùng capsule đặc biệt để đi xuyên map nhanh |
-| **Xmap chạy bộ** | Dùng thuật toán A* chạy bộ thay vì dịch chuyển |
-| **Né siêu quái khi tàn sát** | Không đánh quái tinh anh/siêu quái |
-| **Vượt địa hình khi tàn sát** | Tự vượt chướng ngại vật để tới quái |
-| **Đánh quái không dùng vũ lực** | Gửi packet tấn công thẳng thay vì nhấn vào quái |
-| **Không nhặt vật phẩm của người khác** | Chỉ nhặt đồ của mình / đệ tử / đồ tự do |
-| **Giới hạn số lần nhặt** | Ngăn bị kẹt khi nhặt lặp lại 1 vật phẩm lỗi |
-| **Danh sách nhân vật** / **Hiện đệ tử...** | Hiện danh sách người/đệ trong khu *(đang phát triển)* |
-| **Thông báo Boss** | Danh sách thông báo Boss *(đang phát triển)* |
+### Phím tắt Set đồ & Phím game gốc
+- **`Shift + 1..9`**: Mặc nhanh Set đồ bản thân.
+- **`Ctrl + Shift + 1..9`**: Mặc nhanh Set đồ đệ tử.
+- **`0–9`**: Chọn chiêu thức trên thanh skill.
+- **`Space`**: Ăn đậu thần thủ công.
+- **`Y`**: Đồng ý popup nhanh.
+- **`R`**: Mở khung chat.
 
 ---
 
-## 4. Tab `Điều chỉnh` (13 thông số)
+## 3. Bảng Toàn Bộ Lệnh Chat Nhanh
 
-- Các thông số có nút **`Nhập`**: Bấm **`Nhập`** → menu tự đóng và mở ô nhập giá trị trực tiếp ở cạnh dưới màn hình.
-- Các thông số dạng lựa chọn **`◀ ... ▶`**: Bấm mũi tên trái/phải hoặc bấm trực tiếp vào ô giữa để chuyển chế độ.
+*(Gõ trực tiếp trong khung chat `R`, có hoặc không có dấu `/` ở đầu đều được.)*
 
-| Thông số | Tác dụng |
-| --- | --- |
-| **FPS** | Đặt giới hạn khung hình (cần **tắt VSync** trước) |
-| **Tốc độ game** | Tăng tốc xử lý game (hỗ trợ số thập phân) |
-| **Độ trễ game** | Điều chỉnh delay thao tác game |
-| **Giảm đồ họa** | Tắt / Mức 1 / Mức 2 / Mức 3 (giảm tải CPU/RAM khi treo nhiều acc) |
-| **Tốc độ nhân vật** | Chỉnh tốc độ di chuyển nhân vật |
-| **Tự quay lại khi chết** | Tắt / Về chỗ cũ / Về map–khu–tọa độ cố định |
-| **Auto up đệ tử** | Tắt / Up thường / Né siêu quái / Kaioken |
-| **Đánh khi đệ kêu** | Đánh quái gần nhất / Đánh đệ tử / Đánh bản thân |
-| **Auto trị thương** | Tắt / Mọi người / Bang hội / Chỉ đệ tử / Đệ bản thân *(Namek có skill Trị thương)* |
-| **Thời gian chờ xmap** | Thời gian (giây) chờ A* chạy bộ trước khi chuyển sang dịch chuyển |
-| **Chế độ vẽ ảnh nền mặc định** | Dãn vừa / Thu nhỏ giữ tỷ lệ / Phóng to vừa màn hình |
-| **Thời gian đổi hình nền** | Số giây tự chuyển sang ảnh nền tiếp theo |
-| **Âm lượng video mở đầu** | Âm lượng từ `0` đến `100` |
+### Nhóm Auto & QoL mới
+| Lệnh chat | Chức năng |
+|---|---|
+| `/ahs` hoặc `/hoisinh` | Bật / tắt **Tự hồi sinh bằng ngọc** (giống phím `E`) |
+| `/askill` | Mở menu **Cấu hình Auto Skill** (chọn từng skill tự dùng + lưu/nạp thanh skill) |
+| `/saveskill` | **Lưu** bố cục 10 ô thanh skill hiện tại theo nhân vật |
+| `/loadskill` | **Nạp** lại bố cục 10 ô thanh skill đã lưu (hoặc mặc định) |
+| `/andau` | Bật / tắt **Auto ăn đậu theo % HP/KI** |
+| `/abuff` | Mở menu **Cấu hình Auto Buff** (Cuồng nộ, Bổ huyết, Bổ khí, Giáp xên, Ẩn danh, Máy dò) |
+| `/mohop` | Mở menu **Auto Mở Hộp / Capsule / Rương** (mở liên tục đến hết hoặc đầy túi) |
+| `/khuvang` | Chuyển ngay sang **khu ít người nhất** trong map |
+| `/doboss` | Bật / tắt **Auto dò khu Boss** (quét lần lượt từng khu, thấy Boss là dừng & trỏ mục tiêu) |
+| `/khoa` | **Khóa / mở khóa mục tiêu** Boss hoặc người chơi đang chọn |
+| `/detu` | Mở menu **Điều khiển nhanh Đệ tử** (Đi theo / Bảo vệ / Tấn công / Về nhà / Hợp thể) |
+| `/dt0` .. `/dt4` | Đặt nhanh trạng thái Đệ tử (`0` Đi theo, `1` Bảo vệ, `2` Tấn công, `3` Về nhà, `4` Hợp thể) |
+| `/dapdo` | Bật / tắt **Auto Đập Đồ / Ép Sao** (khi đang mở bảng Bà Hạt Mít) |
+| `/aoxy` | Bật / tắt **Auto Bình Oxy (`#1993`)** tại Map `197` (Vực Băng) |
+| `/achat` | Mở menu **Auto Chat / Rao bán** (sửa nội dung & thời gian lặp ≥ 5s) |
+| `/afk` | Bật / tắt **Chế độ Treo Siêu Nhẹ** (`15 FPS`, tắt VSync, Giảm đồ họa 3, Ẩn UI) |
+| `/ksboss` | Bật / tắt **Auto KS Boss (1-Hit)** *(yêu cầu `active = 1`)* |
 
----
-
-## 5. Tab `Chức năng` (9 menu con)
-
-| Menu | Công dụng |
-| --- | --- |
-| **Đổi Link Web (Admin)** | *(Chỉ mở khóa cho tài khoản Admin)* Đổi link trang chủ động trong game, server lưu vào `Config.properties` và đồng bộ tức thì cho tất cả người chơi online |
-| **Menu Xmap (Dẫn đường)** (`V`) | Chọn khu vực/map đích để tự động dẫn đường, kèm cài đặt Capsule & A* |
-| **Menu Tàn sát & Nhặt đồ** | Thêm/xóa ID quái, loại quái, kỹ năng đánh, danh sách vật phẩm nhặt / không nhặt |
-| **Menu Dịch chuyển** (`Z`) | Thêm nhân vật theo ID, thêm toàn bộ người trong khu, bật/tắt auto dịch chuyển |
-| **Menu Hình nền tùy chỉnh** | Chọn ảnh (`*.jpg`, `*.png`), GIF, hoặc video (`*.mp4`), chỉnh tốc độ GIF & tự chuyển ảnh |
-| **Menu Video mở đầu** | Chọn tệp video phát khi mở client |
-| **Menu gõ tiếng Việt** | Bật/tắt bộ gõ tích hợp (Telex/VNI/Auto), kiểu bỏ dấu (`òa, úy` / `oà, uý`), có nút **Thử gõ tiếng Việt** |
-| **Menu Set đồ** | Quản lý bộ trang bị nhanh *(đang phát triển)* |
-| **Thêm tài khoản hiện tại vào danh sách** | Lưu tài khoản chơi thử (chưa đăng ký) vào trình quản lý tài khoản |
-
----
-
-## 6. Tab `Phím tắt` & Tab `Hệ thống`
-
-- **Tab `Phím tắt` (17 phím):** Xem danh sách phím dạng keycap trực quan; có thể **bấm trực tiếp vào card** để chạy chức năng mà không cần gõ phím.
-- **Tab `Hệ thống`:**
-  - Xem nhanh **Nhân vật**, **Máy chủ**, **Map (ID)**, **Khu**, **FPS** và **Link web hiện tại**.
-  - Nút **`Mở Web`**: Mở thẳng link trang chủ bằng trình duyệt.
-  - Nút **`Đổi link (ADM)`**: Chỉ hiện với Admin để đổi link ngay.
-  - **Trích xuất dữ liệu game (JSON):** Xuất Map, Mẫu NPC, Quái, Vật phẩm, Chỉ số (Option), Kỹ năng, Hệ nhân vật (NClass), Part, Hiệu ứng... hoặc **Xuất tất cả** thẳng vào Clipboard (rất tiện cho dev server/web).
+### Nhóm Tàn sát / Nhặt đồ / Di chuyển
+| Lệnh chat | Chức năng |
+|---|---|
+| `/ts` | Bật / tắt Tàn sát quái (`T`) |
+| `/dtts` | Bật / tắt Dịch thẳng tới quái khi tàn sát |
+| `/anhat` | Bật / tắt Auto Nhặt toàn map (`N`) |
+| `/vdh` | Bật / tắt Vượt địa hình |
+| `/nsq` | Bật / tắt Né siêu quái |
+| `/itm` | Bật / tắt Chỉ nhặt đồ của bản thân |
+| `/sln` `[số]` | Bật / tắt hoặc đặt giới hạn số lần nhặt 1 món |
+| `/add` / `/addm` / `/addi` | Thêm / xóa quái hoặc vật phẩm đang chọn vào danh sách |
+| `/addt` / `/addtm` / `/addti` | Thêm / xóa **loại** quái hoặc vật phẩm đang chọn |
+| `/clrm` / `/clri` | Xóa danh sách quái / đặt lại bộ lọc nhặt đồ mặc định |
+| `/cnn` | Cấu hình chỉ nhặt **Ngọc** (`#77`, `#861`) |
+| `/skill` `[1..n]` | Thêm / xóa skill dùng khi Tàn sát |
+| `/hsme` hoặc `/buffme` | Tự trị thương (Namek) |
+| `/csb` | Dùng Capsule bay |
+| `/xmp` | Mở / hủy Xmap |
+| `/tele` | Mở Menu Dịch chuyển |
 
 ---
 
-## 7. Gợi ý combo cài đặt nhanh
+## 4. Hướng Dẫn Chi Tiết Các Tính Năng Hỗ Trợ Mới
 
-- **Treo farm quái qua đêm:** Bật `Tàn sát` + `Tự động nhặt vật phẩm` + `Không nhặt vật phẩm của người khác` + `Auto vặt đậu` + `Đăng nhập lại khi mất kết nối` + `Tự quay lại khi chết` (quay về chỗ cũ).
-- **Treo nhiều acc nhẹ máy:** Tắt `VSync` → đặt `FPS = 30` → bật `Giảm đồ họa = Mức 2 hoặc 3` → bật `Bỏ qua tàu vũ trụ`.
-- **Up đệ tử an toàn:** Tắt `Tàn sát` → đặt `Auto up đệ tử = Up đệ né siêu quái` + `Đánh khi đệ kêu = Đánh quái gần nhất` (nếu là Namek có thể bật thêm `Auto trị thương = Chỉ đệ tử của bản thân`).
+### 4.1. Auto Load Skill & Auto Dùng Skill (`/askill`)
+- **Auto nạp thanh skill:** mặc định **BẬT**. Khi bạn đăng nhập vào nhân vật, mod tự động nạp lại bố cục 10 ô skill đã lưu bằng `/saveskill` (lưu riêng theo từng `charID`). Nếu chưa từng lưu, mod tự điền các ô trống từ danh sách chiêu thức đã học.
+- **Auto dùng skill hỗ trợ / combo:** mở `/askill` để tích chọn từng chiêu (*Tái tạo năng lượng, Khiên năng lượng, Biến khỉ, Huýt sáo, Đẻ trứng...* hoặc skill tấn công). Khi chiêu hết cooldown và đủ KI, mod tự chuyển chiêu, kích hoạt rồi trả lại chiêu cũ ngay sau đó (khoảng nghỉ tối thiểu `1s` giữa 2 lần tung chiêu).
+
+### 4.2. Auto Hồi Sinh Bằng Ngọc (`E` / `/ahs`)
+- Tự gửi lệnh hồi sinh tại chỗ sau `0.8s` kể từ lúc chết (chống xung đột packet).
+- **Khớp logic máy chủ:**
+  - Map thường: cần **≥ 1 ngọc**.
+  - Map NRSD (`85–91`): cần **≥ 50.000 vàng**.
+  - Tự bỏ qua map **`51` (ĐHVT)** và map **Nhà (`21/22/23`)**.
+- Nếu hết ngọc/vàng hoặc bị server chặn 3 lần liên tiếp, mod tự nhường lại cho **Tự quay lại khi chết (`O`)**.
+
+### 4.3. Auto Nhặt Độc Lập Toàn Map (`N` / `/anhat`)
+- Trước đây chỉ nhặt khi đứng gần `< 60px` hoặc đang Tàn sát; nay **tự nhặt vật phẩm hợp lệ ở mọi vị trí trong map** cả khi không bật Tàn sát.
+- Nhịp chờ `1050ms` khi đứng độc lập (khớp cooldown server `1000ms` khi không dùng Bùa Thu Hút) và tự bỏ qua **Vệ tinh (`type == 22`)**.
+
+### 4.4. Auto Ăn Đậu Theo % HP/KI & Nuôi Đệ (`/andau`)
+- Vào **Menu `X` → Đậu thần**:
+  - Bật **Auto ăn đậu theo % HP/KI**, đặt ngưỡng `% HP` (mặc định `30%`) và `% KI` (mặc định `20%`).
+  - Bật **Auto cho đệ tử ăn đậu** để tự ăn đậu khi thể lực đệ `≤ 10` hoặc HP đệ `≤ 30%`.
+
+### 4.5. Auto Dùng Vật Phẩm Buff (`/abuff`)
+- Tự theo dõi thời gian hiệu lực (`ItemTime`) và chỉ dùng lại khi **hết hạn** (không lãng phí đồ).
+- Hỗ trợ 6 nhóm: **Cuồng nộ (`#381/#1150`)**, **Bổ huyết (`#382/#1152`)**, **Bổ khí (`#383/#1151`)**, **Giáp xên (`#384/#1153`)**, **Ẩn danh (`#385/#1154`)**, **Máy dò Capsule (`#379`)**. Tự ưu tiên bản **cấp 2** nếu có trong túi.
+
+### 4.6. Auto Mở Hộp / Capsule / Rương (`/mohop`)
+- Mở `/mohop` → chọn bất kỳ vật phẩm nào đang có trong hành trang → mod tự mở liên tục (`450ms/lần`) và **tự dừng** khi đã mở hết hoặc khi hành trang không còn ô trống.
+
+### 4.7. Auto Dò Khu Boss, Khu Vắng & Né Người Lạ / PK
+- **`/khuvang`:** tìm và nhảy ngay tới khu ít người nhất (chưa đầy).
+- **`/doboss`:** quét tuần tự qua từng khu trong map (`2.2s/khu`); ngay khi thấy Boss còn sống sẽ **tự dừng, khóa mục tiêu vào Boss và báo tên + khu**.
+- **Né người lạ / PK** (*Menu `X` → Up đệ & Auto*): có 3 mức (`Đang tắt`, `Né người bật cờ`, `Né mọi người lạ`), tự động nhảy khu vắng khi có người xâm nhập bãi train.
+
+### 4.8. Khóa Mục Tiêu (`/khoa`)
+- Chọn 1 Boss hoặc người chơi → gõ `/khoa` (hoặc bật trong tab **Săn Boss**) để giữ cứng mục tiêu, không bị nhảy sang quái con. Tự mở khóa khi mục tiêu chết, đổi map hoặc mất dấu quá `3s`.
+
+### 4.9. Điều Khiển Nhanh Đệ Tử (`/detu` & `/dt0..4`)
+- `/dt0` Đi theo · `/dt1` Bảo vệ · `/dt2` Tấn công · `/dt3` Về nhà · `/dt4` Hợp thể (Porata).
+
+### 4.10. Auto Đập Đồ / Ép Sao Pha Lê (`/dapdo`)
+- Mở bảng nâng cấp tại **Bà Hạt Mít**, bỏ sẵn đồ + đá/sao vào ô → chỉnh **Số sao mục tiêu** trong tab *Up đệ & Auto* (`0` = đập liên tục, `1–10` = dừng khi đạt đúng số sao pha lê `option 107`) → gõ `/dapdo` (chỉ hoạt động khi bảng nâng cấp đang mở).
+
+### 4.11. Auto Bình Oxy Map 197 (`/aoxy`)
+- Mặc định **BẬT**. Khi đứng ở **Vực Băng Ma Giới (`Map 197`)**, chưa có buff Oxy và thanh Oxy tụt xuống `≤ 25%`, mod tự sử dụng **Bình Oxy (`#1993`)** trong túi.
+
+### 4.12. Auto Chat / Rao Bán (`/achat`)
+- Đã sửa sạch tiền tố rác `mcdXX:` — gửi đúng nguyên văn nội dung bạn nhập (tối thiểu `5000ms` giữa 2 lần gửi).
+
+### 4.13. Chế Độ Treo Siêu Nhẹ AFK (`/afk`)
+- Chỉ **1 nút** bật đồng thời: tắt VSync, khóa **`15 FPS`**, **Giảm đồ họa mức 3**, **Ẩn giao diện game**. Khi tắt sẽ tự khôi phục đúng cấu hình cũ trước đó.
+
+### 4.14. Hiển Thị Giây Cooldown Skill & HP Trên Đầu
+- **Giây hồi chiêu skill:** hiện số giây đếm ngược trực tiếp trên ô skill (dưới `10s` hiện 1 số thập phân như `4.2`, từ `10s` trở lên hiện số nguyên).
+- **HP trên đầu:** hiện HP rút gọn (`450K`, `12.5M`, `1.2B`) ngay phía trên tên Boss (màu đỏ) và người chơi khác (màu xanh lá). Cả 2 có thể bật/tắt trong tab **Hiển thị & FPS**.
 
 ---
 
-## 8. Lưu ý hiện trạng
+## 5. 4 Combo Cấu Hình Gợi Ý
 
-- Các lệnh chat cũ (`ts`, `ak`, `xmp`, `tele`...) hiện đang **tắt bộ xử lý chat mặc định** (`ChatCommandHandler`) — hãy dùng **Menu tổng (`X`)** và **17 phím tắt** trực tiếp cho nhanh và tránh xung đột khi chat với người chơi khác.
-- Tính năng **Đổi Link Web (Admin)** được kiểm tra quyền cứng tại **Java Server** (`player.isAdmin()`), tài khoản thường không thể giả mạo gói tin để đổi link.
+1. **Treo farm quái qua đêm (an toàn tối đa):**
+   - Bật **Tàn sát (`T`)** + **Auto Nhặt (`N`)** + **Chỉ nhặt đồ mình (`/itm`)** + **Auto hồi sinh (`E`)** + **Tự quay lại (`O` → Về chỗ chết)** + **Auto ăn đậu (`/andau`, HP 30% / KI 20%)** + **Auto nạp thanh skill** + **Tự đăng nhập lại**.
+2. **Săn Boss 1-Hit chuyên nghiệp:**
+   - Bật **Thông báo Boss (`H`)** + **Tự trỏ Boss (`D`)** + **Auto KS Boss (`Q`, `active = 1`)** + **Auto Buff (`/abuff`)** + **Khóa mục tiêu (`/khoa`)**; nếu không thấy zoneId dùng thêm **`/doboss`**.
+3. **Up Đệ tử yên tĩnh:**
+   - Tắt Tàn sát, bật **Auto up đệ (né siêu quái)** + **Auto cho đệ ăn đậu** + **Né người lạ / PK** (chọn *Né người bật cờ* hoặc *Né mọi người lạ*), bấm **`/khuvang`** để vào khu trống. Namek bật thêm **Auto trị thương (chỉ đệ bản thân)**.
+4. **Treo nhiều cửa sổ siêu nhẹ (Multi-acc):**
+   - Bấm **`/afk`** (`15 FPS`, tắt VSync, Giảm đồ họa 3, Ẩn UI) + **Bỏ qua tàu vũ trụ**.
+
+---
+
+## 6. Lưu Ý & Câu Hỏi Thường Gặp
+
+- **Tại sao bấm phím `A`/`N`/`T`/`E` không ăn?** Kiểm tra xem bạn có đang giữ `Ctrl`/`Alt`, mở khung chat, mở NPC hay đang mở Menu **`X`** không (hệ thống cố tình khóa phím tắt trong các trường hợp đó để tránh bấm nhầm).
+- **Auto KS Boss báo cần `active = 1`?** Tính năng này chỉ mở cho tài khoản đã kích hoạt hoặc Admin; sau khi kích hoạt server tự đồng bộ ngay mà không cần đăng nhập lại.
+- **Auto Mở Hộp / Đập Đồ dừng giữa chừng?** Kiểm tra ô trống hành trang (Auto Mở Hộp tự dừng khi đầy túi), kiểm tra đã mở bảng Bà Hạt Mít và đạt **Số sao mục tiêu** chưa.
+- **Dữ liệu cài đặt lưu ở đâu?** Toàn bộ toggle, ngưỡng % HP/KI, bố cục thanh skill và danh sách skill tự dùng được lưu tự động vào RMS cục bộ trên máy (riêng theo từng nhân vật với preset skill).

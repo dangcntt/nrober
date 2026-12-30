@@ -11,6 +11,7 @@ namespace Mod.ModMenu
     {
         internal static bool IsOpen { get; private set; }
         internal static int MapInfoStripBottomLogicalY { get; private set; }
+        internal static void InvalidateActiveCount() => nextActiveBoolsUpdate = 0f;
 
         private const string BRAND_NAME = "Trả Thù Tuổi Thơ";
         private const string DISPLAY_VERSION = "2.4.5";
@@ -181,49 +182,49 @@ namespace Mod.ModMenu
             ),
             new GuideSection(
                 "PHÍM TẮT",
-                "17 Phím tắt & Set đồ (hỗ trợ CapsLock)",
-                "• X: Mở / đóng Menu tổng   ·   V: Mở / hủy Xmap dẫn đường   ·   Z: Menu Dịch chuyển\n" +
-                "• M: Đổi khu nhanh   ·   N: Bay tới NPC trong map   ·   G: Gửi giao dịch mục tiêu đang trỏ\n" +
-                "• C: Dùng Capsule bay   ·   F: Bông tai Porata   ·   B: Tự trị thương (Namek)   ·   `: Set đồ (đang khóa)\n" +
-                "• J / K / L: Chuyển map Trái / Giữa (NRSD) / Phải   ·   W / S / A / D: Khinh công / Độn thổ / Dịch nhanh 50px\n" +
+                "Phím tắt trực tiếp (không cần mở Menu X, hỗ trợ CapsLock)",
+                "• A: Tự đánh   ·   N: Auto Nhặt (toàn map)   ·   T: Tàn sát quái   ·   E: Tự hồi sinh bằng ngọc\n" +
+                "• Q: Auto KS Boss (1-Hit)   ·   H: Thông báo Boss   ·   D: Tự trỏ Boss   ·   O: Tự quay lại khi chết\n" +
+                "• P: Auto vặt đậu   ·   I: Ẩn UI   ·   U: Tele NPC   ·   W / S: Khinh công / Độn thổ\n" +
+                "• X: Menu tổng   ·   V: Xmap   ·   Z: Dịch chuyển   ·   M: Đổi khu   ·   C: Capsule   ·   F: Bông tai\n" +
+                "• G: Giao dịch   ·   B: Trị thương (Namek)   ·   J / K / L: Chuyển map Trái / Giữa / Phải   ·   `: Set đồ\n" +
                 "• Shift + 1..9: Mặc set đồ bản thân   ·   Ctrl + Shift + 1..9: Mặc set đồ đệ tử\n" +
-                "• Phím game gốc: 0–9 (skill), Space (ăn đậu), Y (đồng ý popup), R (chat). Tự khóa phím tắt khi giữ Ctrl/Alt hoặc mở chat/NPC."
+                "• Phím game gốc: 0–9 (skill), Space (ăn đậu), Y (đồng ý popup), R (chat). Tự khóa khi giữ Ctrl/Alt hoặc mở chat/NPC/Menu X."
             ),
             new GuideSection(
                 "TÀN SÁT",
                 "Đánh quái, tự nhặt & lọc vật phẩm",
-                "• Tàn sát / Tự động nhặt: Phải tắt Tự động up SS. Tự đánh yêu cầu tắt Tàn sát.\n" +
+                "• Tàn sát (phím T) / Auto Nhặt (phím N): Hoạt động cả khi không Tàn sát (lọc vật phẩm toàn map, tự bỏ qua Vệ tinh). Phải tắt Tự động up SS.\n" +
+                "• Tự đánh (phím A): Tự tắt Tàn sát khi bật để tránh xung đột.\n" +
                 "• Hỗ trợ Né siêu quái, Vượt địa hình, Đánh không dùng vũ lực, Không nhặt đồ người khác và Giới hạn lần nhặt.\n" +
                 "• Nút Mở ở cuối tab sẽ mở Menu Tàn sát & Nhặt đồ chi tiết (lọc ID quái, skill, item)."
             ),
             new GuideSection(
                 "UP ĐỆ & AUTO",
-                "Up đệ tử, trị thương & tự động treo máy",
-                "• Ô ◀ ... ▶: Bấm mũi tên hoặc ô giữa để chọn chế độ Auto up đệ tử, Đánh khi đệ kêu, Auto trị thương (Namek) & Tự quay lại khi chết.\n" +
-                "• Tự động up SS: Chỉ dành cho tài khoản mới (nhiệm vụ ≤ 11).\n" +
-                "• Tự động bán đồ rác: Hãy cất/dọn sạch đồ quan trọng trước khi bật.\n" +
-                "• Đăng nhập lại khi mất kết nối: Tự chờ 30 giây, đăng nhập lại và quay về map/khu/tọa độ cũ."
+                "Auto Skill, Buff, Đập đồ, Mở hộp & Treo máy",
+                "• Auto Skill (/askill, /saveskill, /loadskill): tự nạp bố cục 10 ô skill khi đăng nhập và tự kích hoạt skill hỗ trợ/combo.\n" +
+                "• Auto Buff (/abuff), Auto Mở Hộp (/mohop), Auto Đập Đồ (/dapdo), Auto Oxy Map 197 (/aoxy), Auto Chat (/achat).\n" +
+                "• Điều khiển đệ tử nhanh (/detu hoặc /dt0..4), Né người lạ / PK (đổi khu vắng /khuvang).\n" +
+                "• Tự hồi sinh bằng ngọc (phím E / /ahs), Auto Nhặt toàn map (phím N), Tự quay lại (phím O), Đăng nhập lại khi rớt mạng."
             ),
             new GuideSection(
                 "ĐẬU & XMAP",
-                "Đậu thần & Dẫn đường liên map",
-                "• Tab Đậu thần: Auto xin đậu & Auto cho đậu yêu cầu đã vào bang hội. Auto vặt đậu không cần bang.\n" +
-                "• Tab Xmap & Bay: Mở nhanh Menu Xmap (V), Menu Dịch chuyển (Z), Bỏ qua tàu vũ trụ, Capsule thường/VIP, chạy bộ A*, thời gian chờ và tốc độ nhân vật."
+                "Auto ăn đậu theo % HP/KI & Dẫn đường liên map",
+                "• Tab Đậu thần: Auto ăn đậu theo % HP/KI (/andau), Auto cho đệ ăn đậu, Xin / Cho / Vặt đậu thần (phím P).\n" +
+                "• Tab Xmap & Bay: Menu Xmap (V), Dịch chuyển (Z), Chuyển khu vắng nhất (/khuvang), Capsule thường/VIP, chạy bộ A*."
             ),
             new GuideSection(
                 "HIỂN THỊ & FPS",
-                "Tối ưu máy, nền game & gõ tiếng Việt",
-                "• Mẹo mượt máy: Tắt VSync → dùng −/+ hoặc bấm Sửa nhập FPS 30 rồi Enter để lưu ngay → Giảm đồ họa mức 2 hoặc 3.\n" +
-                "• Chỉnh Tốc độ game hỗ trợ cả dấu chấm (1.5) lẫn dấu phẩy (1,5) và lưu ngay khi Enter hoặc bấm Lưu.\n" +
-                "• Chỉnh Tốc độ game, Độ trễ game, Thông tin đối thủ, Ẩn UI, Hình nền tùy chỉnh, Video mở đầu.\n" +
-                "• Mở Menu gõ tiếng Việt (Telex / VNI / Auto) ở cuối tab để tùy chỉnh kiểu bỏ dấu."
+                "Treo siêu nhẹ (AFK), CD Skill & HP trên đầu",
+                "• Chế độ Treo Siêu Nhẹ (/afk): 1 nút bật 15 FPS + tắt VSync + Giảm đồ họa 3 + Ẩn UI.\n" +
+                "• Hiển thị số giây hồi chiêu ngay trên ô skill và HP rút gọn (K/M/B) trên đầu Boss / Người chơi.\n" +
+                "• Tùy chỉnh FPS, Tốc độ game, Độ trễ, Hình nền, Video mở đầu, Gõ tiếng Việt (Telex / VNI / Auto)."
             ),
             new GuideSection(
                 "SĂN BOSS",
-                "Theo dõi, kẻ đường, tự trỏ & dẫn đường tới Boss",
-                "• Tự ghi nhận thông báo xuất hiện / tiêu diệt Boss trực tiếp từ máy chủ.\n" +
-                "• Bật Thông báo Boss để hiện bảng nổi gọn góc trên-phải; bấm trực tiếp vào Boss để Xmap tới map hoặc dịch chuyển tới Boss (khi đang cùng khu).\n" +
-                "• Hỗ trợ Kẻ đường tới Boss, Tự trỏ mục tiêu Boss khi cùng khu và Auto KS Boss (1-Hit, yêu cầu active = 1, lệnh chat /ksboss)."
+                "Theo dõi, dò khu, khóa target & Auto KS Boss",
+                "• Bật Thông báo Boss (H) để mở bảng góc trên-phải; bấm trực tiếp vào Boss để Xmap tới map hoặc tele tới Boss cùng khu.\n" +
+                "• Hỗ trợ Tự trỏ Boss (D), Auto KS Boss 1-Hit (Q, /ksboss, active = 1), Auto dò khu Boss (/doboss) & Khóa mục tiêu (/khoa)."
             ),
             new GuideSection(
                 "COMBO",
@@ -289,15 +290,32 @@ namespace Mod.ModMenu
                     "Set_AutoAttackWhenDiscipleNeed",
                     "Set_AutoRescue",
                     "Set_GoBack",
+                    "Set_AvoidPlayer",
+                    "Set_CombineTargetStar",
                 },
                 boolIds = new[]
                 {
+                    "AutoRevive_Toggle",
+                    "PickMob_AutoPickItem_Toggle",
+                    "AutoLoadSkillBar_Toggle",
+                    "AutoUseSkill_Toggle",
+                    "AutoItemBuff_Toggle",
+                    "AutoCombine_Toggle",
+                    "AutoOxy_Toggle",
+                    "AutoChat_Toggle",
                     "AutoTrainForNewbie_Toggle",
                     "AutoSellTrashItems_Toggle",
                     "AutoLogin_Toggle",
                 },
                 funcIds = new[]
                 {
+                    "OpenAutoSkillMenu",
+                    "SaveSkillBarFunc",
+                    "LoadSkillBarFunc",
+                    "OpenAutoItemBuffMenu",
+                    "OpenAutoOpenBoxMenu",
+                    "OpenPetQuickMenu",
+                    "OpenAutoChatMenu",
                     "OpenSetsMenu",
                     "AddUserAoToAccountManager",
                 },
@@ -308,13 +326,19 @@ namespace Mod.ModMenu
             {
                 boolIds = new[]
                 {
+                    "AutoEatPean_Toggle",
+                    "AutoFeedPet_Toggle",
                     "AutoAskForPeans_Toggle",
                     "AutoDonatePeans_Toggle",
                     "AutoHarvestPeans_Toggle",
                 },
-                valueIds = new string[0],
+                valueIds = new[]
+                {
+                    "Set_AutoEatHpPct",
+                    "Set_AutoEatMpPct",
+                },
                 funcIds = new string[0],
-                order = new[] { SectionKind.Bools }
+                order = new[] { SectionKind.Bools, SectionKind.Values }
             },
             // 3: Xmap & Bay
             new CategoryDef
@@ -323,6 +347,7 @@ namespace Mod.ModMenu
                 {
                     "OpenXmapMenu",
                     "OpenTeleportMenu",
+                    "FindQuietestZoneFunc",
                 },
                 boolIds = new[]
                 {
@@ -343,6 +368,9 @@ namespace Mod.ModMenu
             {
                 boolIds = new[]
                 {
+                    "UltraAfk_Toggle",
+                    "ShowSkillCooldown_Toggle",
+                    "ShowHeadHp_Toggle",
                     "VSync_Toggle",
                     "ShowTargetInfo_Toggle",
                     "HideGameUI_Toggle",
@@ -377,6 +405,8 @@ namespace Mod.ModMenu
             "Boss_DrawLine_Toggle",
             "Boss_AutoFocus_Toggle",
             "Boss_AutoKs_Toggle",
+            "Boss_ScanZone_Toggle",
+            "LockTarget_Toggle",
         };
 
         private static float smoothFps = 60f;
@@ -498,6 +528,16 @@ namespace Mod.ModMenu
             { "Mod.Utils.DichPhai", "Dịch nhanh sang Phải" },
             { "Mod.ModMenu.ModMenuMain.TogglePanel", "Mở / đóng Menu tổng" },
             { "Mod.ModMenu.ModMenuMain.ShowPanel", "Mở Menu tổng" },
+            { "Mod.Auto.AutoSendAttack.toggleAutoAttack", "Bật / tắt Tự đánh" },
+            { "Mod.PickMob.Pk9rPickMob.ToggleAutoPickUpItems", "Bật / tắt Auto Nhặt (toàn map)" },
+            { "Mod.PickMob.Pk9rPickMob.ToggleSlaughter", "Bật / tắt Tàn sát quái" },
+            { "Mod.Auto.AutoRevive.Toggle", "Bật / tắt Tự hồi sinh bằng ngọc" },
+            { "Mod.Auto.AutoKsBoss.Toggle", "Bật / tắt Auto KS Boss (1-Hit)" },
+            { "Mod.Boss.ToggleNotify", "Bật / tắt Thông báo Boss" },
+            { "Mod.Boss.ToggleAutoFocus", "Bật / tắt Tự trỏ mục tiêu Boss" },
+            { "Mod.Auto.AutoGoback.CycleMode", "Đổi chế độ Tự quay lại khi chết" },
+            { "Mod.Auto.AutoPean.ToggleAutoHarvest", "Bật / tắt Auto vặt đậu thần" },
+            { "Mod.Graphics.HideGameUI.Toggle", "Bật / tắt Ẩn giao diện game" },
         };
 
         internal static void Open()

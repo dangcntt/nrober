@@ -1,4 +1,4 @@
-﻿using Mod.ModHelper.CommandMod.Chat;
+using Mod.ModHelper.CommandMod.Chat;
 using Mod.ModHelper.Menu;
 using Mod.ModHelper;
 using System.IO;
@@ -12,9 +12,15 @@ namespace Mod.Auto.AutoChat
 
         protected override void update()
         {
+            if (!Session_ME.gI().isConnected())
+                return;
             string filePath = Utils.PathAutoChat;
-            string content = File.ReadAllLines(filePath)[0];
-            Service.gI().chat("mcd" + Res.random(10, 100) + ": " + content);
+            if (!File.Exists(filePath))
+                return;
+            string[] lines = File.ReadAllLines(filePath);
+            if (lines.Length == 0 || string.IsNullOrEmpty(lines[0]))
+                return;
+            Service.gI().chat(lines[0]);
         }
 
         [ChatCommand("openachat")]

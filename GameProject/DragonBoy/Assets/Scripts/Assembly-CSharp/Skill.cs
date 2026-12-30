@@ -75,6 +75,12 @@ public class Skill
 				g.setColor(876862);
 			int num2 = (int)(num * 20 / coolDown);
 			g.fillRect(x - 10, y - 10 + num2, 20, 20 - num2);
+			if (Mod.Graphics.CombatOverlay.ShowSkillCooldown)
+			{
+				string cd = Mod.Graphics.CombatOverlay.FormatCooldown(coolDown - num);
+				if (cd.Length > 0)
+					mFont.tahoma_7_yellow.drawString(g, cd, x, y - 5, mFont.CENTER);
+			}
 		}
 		else
 			paintCanNotUseSkill = false;

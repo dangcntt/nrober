@@ -120,6 +120,86 @@ namespace Mod
                 AutoKsBoss.Toggle();
                 return true;
             }
+            if (trimmed.Equals("ahs", StringComparison.OrdinalIgnoreCase) || trimmed.Equals("hoisinh", StringComparison.OrdinalIgnoreCase))
+            {
+                AutoRevive.Toggle();
+                return true;
+            }
+            if (trimmed.Equals("loadskill", StringComparison.OrdinalIgnoreCase))
+            {
+                AutoLoadSkill.LoadSkillBarPreset(false);
+                return true;
+            }
+            if (trimmed.Equals("saveskill", StringComparison.OrdinalIgnoreCase))
+            {
+                AutoLoadSkill.SaveSkillBarPreset();
+                return true;
+            }
+            if (trimmed.Equals("askill", StringComparison.OrdinalIgnoreCase))
+            {
+                AutoLoadSkill.ShowMenu();
+                return true;
+            }
+            if (trimmed.Equals("andau", StringComparison.OrdinalIgnoreCase))
+            {
+                AutoPean.ToggleAutoEatPean();
+                return true;
+            }
+            if (trimmed.Equals("abuff", StringComparison.OrdinalIgnoreCase))
+            {
+                AutoItemBuff.ShowMenu();
+                return true;
+            }
+            if (trimmed.Equals("mohop", StringComparison.OrdinalIgnoreCase))
+            {
+                AutoOpenBox.ShowMenu();
+                return true;
+            }
+            if (trimmed.Equals("khuvang", StringComparison.OrdinalIgnoreCase))
+            {
+                AutoZone.FindQuietestZone();
+                return true;
+            }
+            if (trimmed.Equals("doboss", StringComparison.OrdinalIgnoreCase))
+            {
+                AutoZone.ToggleBossScan();
+                return true;
+            }
+            if (trimmed.Equals("khoa", StringComparison.OrdinalIgnoreCase))
+            {
+                LockTarget.ToggleLock();
+                return true;
+            }
+            if (trimmed.Equals("detu", StringComparison.OrdinalIgnoreCase))
+            {
+                PetQuickControl.ShowMenu();
+                return true;
+            }
+            if (trimmed.Length == 3 && trimmed.StartsWith("dt", StringComparison.OrdinalIgnoreCase) && trimmed[2] >= '0' && trimmed[2] <= '4')
+            {
+                PetQuickControl.SetStatus((sbyte)(trimmed[2] - '0'));
+                return true;
+            }
+            if (trimmed.Equals("dapdo", StringComparison.OrdinalIgnoreCase))
+            {
+                AutoCombine.Toggle();
+                return true;
+            }
+            if (trimmed.Equals("aoxy", StringComparison.OrdinalIgnoreCase))
+            {
+                AutoOxy.Toggle();
+                return true;
+            }
+            if (trimmed.Equals("achat", StringComparison.OrdinalIgnoreCase))
+            {
+                AutoChat.showMenu();
+                return true;
+            }
+            if (trimmed.Equals("afk", StringComparison.OrdinalIgnoreCase))
+            {
+                UltraAfkMode.Toggle();
+                return true;
+            }
             //HistoryChat.gI.append(text);
             //return ChatCommandHandler.handleChatText(text);
             return false;
@@ -276,6 +356,7 @@ namespace Mod
         {
             if (HotkeyCommandHandler.handleHotkey(GameCanvas.keyAsciiPress))
             {
+                CyberModUI.InvalidateActiveCount();
                 GameCanvas.keyAsciiPress = 0;
                 GameCanvas.clearKeyPressed();
             }
@@ -427,6 +508,7 @@ namespace Mod
             CharEffectMain.Update();
             TeleportMenuMain.Update();
             ListCharsInMap.Update();
+            AutoRevive.Update();
             AutoGoback.Update();
             if (!AutoSellTrashItems.IsRunning)
                 AutoTrainNewAccount.Update();
@@ -446,6 +528,13 @@ namespace Mod
             SetDo.Update();
             AutoPean.Update();
             AutoSkill.Update();
+            AutoLoadSkill.Update();
+            AutoItemBuff.Update();
+            AutoOpenBox.Update();
+            AutoZone.Update();
+            LockTarget.Update();
+            AutoCombine.Update();
+            AutoOxy.Update();
         }
 
         /// <summary>

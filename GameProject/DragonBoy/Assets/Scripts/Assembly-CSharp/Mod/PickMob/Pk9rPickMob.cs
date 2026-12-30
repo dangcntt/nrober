@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Mod.Auto;
 using Mod.ModHelper.CommandMod.Chat;
+using Mod.ModHelper.CommandMod.Hotkey;
 using Mod.ModHelper.Menu;
 using Mod.R;
 
@@ -44,18 +46,34 @@ namespace Mod.PickMob
             return _Instance;
         }
 
-        internal static void SetSlaughter(bool newState) => IsTanSat = newState;
+        internal static void SetSlaughter(bool newState)
+        {
+            IsTanSat = newState;
+            if (newState && AutoSendAttack.gI.IsActing)
+                AutoSendAttack.gI.toggle(false);
+        }
         internal static void SetTeleportToMob(bool newState) => IsTeleportToMob = newState;
         internal static void SetAvoidSuperMonster(bool newState) => IsNeSieuQuai = newState;
         internal static void SetCrossTerrain(bool newState) => IsVuotDiaHinh = newState;
-        internal static void SetAutoPickItems(bool newState) => IsAutoPickItems = newState;
+        internal static void SetAutoPickItems(bool newState)
+        {
+            IsAutoPickItems = newState;
+            if (!newState)
+                PickMobController.ResetPickState();
+        }
         internal static void SetAutoPickItemsFromOthers(bool newState) => IsItemMe = newState;
         internal static void SetPickUpLimited(bool newState) => IsLimitTimesPickItem = newState;
         internal static void SetAttackMonsterBySendCommand(bool newState) => IsAttackMonsterBySendCommand = newState;
 
-        [ChatCommand("ts")]
+        [ChatCommand("ts"), HotkeyCommand('t')]
         internal static void ToggleSlaughter()
         {
+            if (!IsTanSat && AutoTrainNewAccount.isEnabled)
+            {
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo(string.Format(Strings.functionShouldBeDisabled, Strings.autoTrainForNewbieTitle) + '!', 0);
+                return;
+            }
             SetSlaughter(!IsTanSat);
             GameScr.info1.addInfo(Strings.pickMobTitle + ": " + Strings.OnOffStatus(IsTanSat), 0);
         }
@@ -175,9 +193,15 @@ namespace Mod.PickMob
             GameScr.info1.addInfo(Strings.pickMobAvoidSuperMobTitle + ": " + Strings.OnOffStatus(IsNeSieuQuai), 0);
         }
 
-        [ChatCommand("anhat")]
+        [ChatCommand("anhat"), HotkeyCommand('n')]
         internal static void ToggleAutoPickUpItems()
         {
+            if (!IsAutoPickItems && AutoTrainNewAccount.isEnabled)
+            {
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo(string.Format(Strings.functionShouldBeDisabled, Strings.autoTrainForNewbieTitle) + '!', 0);
+                return;
+            }
             SetAutoPickItems(!IsAutoPickItems);
             GameScr.info1.addInfo(Strings.autoPickItemTitle + ": " + Strings.OnOffStatus(IsAutoPickItems), 0);
         }

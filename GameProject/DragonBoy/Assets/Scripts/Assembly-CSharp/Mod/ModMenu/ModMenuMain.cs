@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using Mod.AccountManager;
 using Mod.Auto;
+using Mod.Auto.AutoChat;
 using Mod.Background;
 using Mod.CharEffect;
 using Mod.CustomPanel;
@@ -113,7 +114,7 @@ namespace Mod.ModMenu
                 {
                     ID = "PickMob_Toggle",
                     Title = Strings.pickMobTitle,
-                    Description = Strings.pickMobDescription,
+                    Description = "Tự động tìm và đánh quái (phím T)",
                     GetValueFunc = () => Pk9rPickMob.IsTanSat,
                     SetValueAction = Pk9rPickMob.SetSlaughter,
                     GetIsDisabled = () => AutoTrainNewAccount.isEnabled,
@@ -123,7 +124,7 @@ namespace Mod.ModMenu
                 {
                     ID = "PickMob_AutoPickItem_Toggle",
                     Title = Strings.autoPickItemTitle,
-                    Description = Strings.autoPickItemDescription,
+                    Description = "Tự động nhặt vật phẩm rơi trong map (phím N; hoạt động cả khi không Tàn sát)",
                     GetValueFunc = () => Pk9rPickMob.IsAutoPickItems,
                     SetValueAction = Pk9rPickMob.SetAutoPickItems,
                     RMSName = "pickmob_auto_pick",
@@ -152,7 +153,7 @@ namespace Mod.ModMenu
                 {
                     ID = "AutoSendAttack_Toggle",
                     Title = Strings.autoAttack,
-                    Description = Strings.autoSendAttackDescription,
+                    Description = "Tự động gửi lệnh đánh mục tiêu đang chọn (phím A)",
                     GetValueFunc = () => AutoSendAttack.gI.IsActing,
                     SetValueAction = AutoSendAttack.toggle,
                     GetIsDisabled = () => Pk9rPickMob.IsTanSat,
@@ -165,6 +166,129 @@ namespace Mod.ModMenu
                     Description = Strings.autoLoginDescription,
                     GetValueFunc = () => AutoLogin.isEnabled,
                     SetValueAction = AutoLogin.SetState
+                }),
+                new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
+                {
+                    ID = "AutoRevive_Toggle",
+                    Title = "Tự hồi sinh bằng ngọc",
+                    Description = "Tự động hồi sinh tại chỗ khi chết (phím E; tốn 1 ngọc; tự bỏ qua ĐHVT / nhà / khi hết ngọc)",
+                    GetValueFunc = () => AutoRevive.IsEnabled,
+                    SetValueAction = AutoRevive.SetState,
+                    RMSName = "auto_revive_gem"
+                }),
+                new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
+                {
+                    ID = "AutoLoadSkillBar_Toggle",
+                    Title = "Auto nạp thanh skill",
+                    Description = "Tự nạp bố cục 10 ô skill đã lưu mỗi khi đăng nhập (/loadskill)",
+                    GetValueFunc = () => AutoLoadSkill.AutoLoadOnLogin,
+                    SetValueAction = value => AutoLoadSkill.AutoLoadOnLogin = value,
+                    RMSName = "auto_load_skill_bar"
+                }),
+                new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
+                {
+                    ID = "AutoUseSkill_Toggle",
+                    Title = "Auto dùng skill đã chọn",
+                    Description = "Tự kích hoạt skill hỗ trợ/combo khi hồi chiêu (/askill)",
+                    GetValueFunc = () => AutoLoadSkill.AutoUseSkillEnabled,
+                    SetValueAction = AutoLoadSkill.SetAutoUseState,
+                    RMSName = "auto_use_skill"
+                }),
+                new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
+                {
+                    ID = "AutoEatPean_Toggle",
+                    Title = "Auto ăn đậu theo % HP/KI",
+                    Description = "Tự ăn đậu thần khi HP/KI tụt dưới ngưỡng đặt sẵn (/andau)",
+                    GetValueFunc = () => AutoPean.isAutoEatPean,
+                    SetValueAction = value => AutoPean.isAutoEatPean = value,
+                    RMSName = "auto_eat_pean"
+                }),
+                new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
+                {
+                    ID = "AutoFeedPet_Toggle",
+                    Title = "Auto cho đệ tử ăn đậu",
+                    Description = "Tự ăn đậu khi thể lực đệ ≤ 10 hoặc HP đệ ≤ 30%",
+                    GetValueFunc = () => AutoPean.isAutoFeedPet,
+                    SetValueAction = value => AutoPean.isAutoFeedPet = value,
+                    RMSName = "auto_feed_pet",
+                    GetIsDisabled = () => !Char.myCharz().havePet,
+                    GetDisabledReason = () => Strings.youDontHaveDisciple + '!'
+                }),
+                new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
+                {
+                    ID = "AutoItemBuff_Toggle",
+                    Title = "Auto dùng vật phẩm Buff",
+                    Description = "Tự ăn Cuồng nộ, Bổ huyết, Bổ khí, Giáp xên, Ẩn danh (/abuff)",
+                    GetValueFunc = () => AutoItemBuff.IsEnabled,
+                    SetValueAction = AutoItemBuff.SetState,
+                    RMSName = "auto_item_buff"
+                }),
+                new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
+                {
+                    ID = "AutoCombine_Toggle",
+                    Title = "Auto đập đồ / ép sao",
+                    Description = "Tự lặp nâng cấp khi đang mở bảng Bà Hạt Mít (/dapdo)",
+                    GetValueFunc = () => AutoCombine.IsEnabled,
+                    SetValueAction = AutoCombine.SetState
+                }),
+                new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
+                {
+                    ID = "AutoOxy_Toggle",
+                    Title = "Auto Bình Oxy (Map 197)",
+                    Description = "Tự dùng Bình Oxy (#1993) khi Oxy ≤ 25% tại Vực Băng (/aoxy)",
+                    GetValueFunc = () => AutoOxy.IsEnabled,
+                    SetValueAction = AutoOxy.SetState,
+                    RMSName = "auto_oxy_197"
+                }),
+                new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
+                {
+                    ID = "AutoChat_Toggle",
+                    Title = "Auto chat / rao bán",
+                    Description = "Tự gửi nội dung rao bán định kỳ (/achat)",
+                    GetValueFunc = () => AutoChat.gI.IsActing,
+                    SetValueAction = value => AutoChat.gI.toggle(value)
+                }),
+                new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
+                {
+                    ID = "Boss_ScanZone_Toggle",
+                    Title = "Auto dò khu Boss",
+                    Description = "Tự nhảy lần lượt các khu để tìm Boss sống (/doboss)",
+                    GetValueFunc = () => AutoZone.IsScanningBoss,
+                    SetValueAction = AutoZone.SetBossScanState
+                }),
+                new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
+                {
+                    ID = "LockTarget_Toggle",
+                    Title = "Khóa mục tiêu Boss / Người",
+                    Description = "Giữ cứng target đang chọn, không bị nhảy sang quái (/khoa)",
+                    GetValueFunc = () => LockTarget.IsLocked,
+                    SetValueAction = LockTarget.SetState
+                }),
+                new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
+                {
+                    ID = "UltraAfk_Toggle",
+                    Title = "Chế độ Treo Siêu Nhẹ (AFK)",
+                    Description = "1 nút: 15 FPS, tắt VSync, Giảm đồ họa 3, Ẩn UI (/afk)",
+                    GetValueFunc = () => UltraAfkMode.IsEnabled,
+                    SetValueAction = UltraAfkMode.SetState
+                }),
+                new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
+                {
+                    ID = "ShowSkillCooldown_Toggle",
+                    Title = "Hiện giây hồi chiêu skill",
+                    Description = "Hiển thị số giây đếm ngược ngay trên ô chiêu",
+                    GetValueFunc = () => CombatOverlay.ShowSkillCooldown,
+                    SetValueAction = value => CombatOverlay.ShowSkillCooldown = value,
+                    RMSName = "show_skill_cd"
+                }),
+                new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
+                {
+                    ID = "ShowHeadHp_Toggle",
+                    Title = "Hiện HP trên đầu Boss / Người",
+                    Description = "Hiển thị HP rút gọn (K/M/B) ngay phía trên tên",
+                    GetValueFunc = () => CombatOverlay.ShowHeadHp,
+                    SetValueAction = value => CombatOverlay.ShowHeadHp = value,
+                    RMSName = "show_head_hp"
                 }),
                 new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
                 {
@@ -594,6 +718,54 @@ namespace Mod.ModMenu
                     MinValue = 0,
                     MaxValue = 100
                 }),
+                new ModMenuItemValues(new ModMenuItemValuesConfig()
+                {
+                    ID = "Set_AutoEatHpPct",
+                    Title = "Ngưỡng % HP ăn đậu",
+                    Description = "Tự ăn đậu khi HP ≤ % này",
+                    GetValueFunc = () => AutoPean.autoEatHpPct,
+                    SetValueAction = value => AutoPean.autoEatHpPct = Math.Max(5, Math.Min(95, (int)value)),
+                    MinValue = 5,
+                    MaxValue = 95,
+                    RMSName = "auto_eat_hp_pct",
+                    TextFieldTitle = "Nhập % HP ăn đậu",
+                    TextFieldHint = "5 - 95"
+                }),
+                new ModMenuItemValues(new ModMenuItemValuesConfig()
+                {
+                    ID = "Set_AutoEatMpPct",
+                    Title = "Ngưỡng % KI ăn đậu",
+                    Description = "Tự ăn đậu khi KI ≤ % này",
+                    GetValueFunc = () => AutoPean.autoEatMpPct,
+                    SetValueAction = value => AutoPean.autoEatMpPct = Math.Max(5, Math.Min(95, (int)value)),
+                    MinValue = 5,
+                    MaxValue = 95,
+                    RMSName = "auto_eat_mp_pct",
+                    TextFieldTitle = "Nhập % KI ăn đậu",
+                    TextFieldHint = "5 - 95"
+                }),
+                new ModMenuItemValues(new ModMenuItemValuesConfig()
+                {
+                    ID = "Set_AvoidPlayer",
+                    Title = "Né người lạ / PK",
+                    Values = new[] { "Đang tắt", "Né người bật cờ", "Né mọi người lạ" },
+                    GetValueFunc = () => AutoZone.AvoidPlayerMode,
+                    SetValueAction = value => AutoZone.AvoidPlayerMode = (int)value,
+                    RMSName = "auto_avoid_player"
+                }),
+                new ModMenuItemValues(new ModMenuItemValuesConfig()
+                {
+                    ID = "Set_CombineTargetStar",
+                    Title = "Số sao mục tiêu (Đập đồ)",
+                    Description = "0 = đập liên tục; 1–10 = dừng khi đạt N sao pha lê",
+                    GetValueFunc = () => AutoCombine.TargetStar,
+                    SetValueAction = value => AutoCombine.TargetStar = Math.Max(0, Math.Min(10, (int)value)),
+                    MinValue = 0,
+                    MaxValue = 10,
+                    RMSName = "auto_combine_star",
+                    TextFieldTitle = "Số sao mục tiêu",
+                    TextFieldHint = "0 - 10"
+                }),
             };
             modMenuItemFunctions = new ModMenuItemFunction[]
             {
@@ -656,6 +828,62 @@ namespace Mod.ModMenu
                     Action = SetDo.ShowMenu,
                     GetIsDisabled = () => true,
                     GetDisabledReason = () => "Tính năng này hiện đang trong giai đoạn phát triển"
+                }),
+                new ModMenuItemFunction(new ModMenuItemFunctionConfig()
+                {
+                    ID = "OpenAutoSkillMenu",
+                    Title = "Cấu hình Auto Skill",
+                    Description = "Chọn skill tự kích hoạt, lưu / nạp thanh skill (/askill)",
+                    Action = AutoLoadSkill.ShowMenu
+                }),
+                new ModMenuItemFunction(new ModMenuItemFunctionConfig()
+                {
+                    ID = "SaveSkillBarFunc",
+                    Title = "Lưu thanh skill hiện tại",
+                    Description = "Lưu bố cục 10 ô phím skill hiện tại (/saveskill)",
+                    Action = AutoLoadSkill.SaveSkillBarPreset
+                }),
+                new ModMenuItemFunction(new ModMenuItemFunctionConfig()
+                {
+                    ID = "LoadSkillBarFunc",
+                    Title = "Nạp thanh skill đã lưu",
+                    Description = "Nạp lại bố cục 10 ô skill của nhân vật (/loadskill)",
+                    Action = () => AutoLoadSkill.LoadSkillBarPreset(false)
+                }),
+                new ModMenuItemFunction(new ModMenuItemFunctionConfig()
+                {
+                    ID = "OpenAutoItemBuffMenu",
+                    Title = "Cấu hình Auto Buff",
+                    Description = "Chọn loại bùa / vật phẩm tự dùng (/abuff)",
+                    Action = AutoItemBuff.ShowMenu
+                }),
+                new ModMenuItemFunction(new ModMenuItemFunctionConfig()
+                {
+                    ID = "OpenAutoOpenBoxMenu",
+                    Title = "Auto Mở Hộp / Rương",
+                    Description = "Chọn hộp quà, capsule, rương để mở liên tục (/mohop)",
+                    Action = AutoOpenBox.ShowMenu
+                }),
+                new ModMenuItemFunction(new ModMenuItemFunctionConfig()
+                {
+                    ID = "FindQuietestZoneFunc",
+                    Title = "Chuyển khu vắng nhất",
+                    Description = "Tự chọn khu ít người nhất trong map (/khuvang)",
+                    Action = AutoZone.FindQuietestZone
+                }),
+                new ModMenuItemFunction(new ModMenuItemFunctionConfig()
+                {
+                    ID = "OpenPetQuickMenu",
+                    Title = "Điều khiển nhanh Đệ tử",
+                    Description = "Đi theo / Bảo vệ / Tấn công / Về nhà / Hợp thể (/detu)",
+                    Action = PetQuickControl.ShowMenu
+                }),
+                new ModMenuItemFunction(new ModMenuItemFunctionConfig()
+                {
+                    ID = "OpenAutoChatMenu",
+                    Title = "Cấu hình Auto Chat",
+                    Description = "Sửa nội dung và độ trễ rao bán (/achat)",
+                    Action = AutoChat.showMenu
                 }),
                 new ModMenuItemFunction(new ModMenuItemFunctionConfig()
                 {

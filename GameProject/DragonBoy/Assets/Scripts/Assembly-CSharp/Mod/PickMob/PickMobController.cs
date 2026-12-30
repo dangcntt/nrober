@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Mod.Constants;
@@ -8,6 +8,7 @@ namespace Mod.PickMob
     public class PickMobController
     {
         private const int TIME_REPICKITEM = 220;
+        private const int TIME_REPICKITEM_STANDALONE = 1050;
         private const int TIME_DELAY_TANSAT = 180;
         private const int ID_ICON_ITEM_TDLT = 4387;
         private static readonly sbyte[] IdSkillsMelee = { 0, 9, 2, 17, 4 };
@@ -24,6 +25,13 @@ namespace Mod.PickMob
 
         public static List<ItemMap> ItemPicks = new List<ItemMap>();
         private static int IndexItemPick = 0;
+
+        internal static void ResetPickState()
+        {
+            IsPickingItems = false;
+            ItemPicks.Clear();
+            IndexItemPick = 0;
+        }
 
         public static void Update()
         {
@@ -95,7 +103,13 @@ namespace Mod.PickMob
                             Service.gI().pickItem(itemMap.itemMapID);
                             itemMap.countAutoPick++;
                             IndexItemPick++;
-                            Wait(TIME_REPICKITEM);
+                            Wait(Pk9rPickMob.IsTanSat ? TIME_REPICKITEM : TIME_REPICKITEM_STANDALONE);
+                            return;
+                        case TypePickItem.PickItemStandalone:
+                            Service.gI().pickItem(itemMap.itemMapID);
+                            itemMap.countAutoPick++;
+                            IndexItemPick++;
+                            Wait(TIME_REPICKITEM_STANDALONE);
                             return;
                         case TypePickItem.CanNotPickItem:
                             IndexItemPick++;
@@ -316,12 +330,14 @@ namespace Mod.PickMob
             if (Pk9rPickMob.IsTanSat)
                 return TypePickItem.PickItemTanSat;
 
-            return TypePickItem.CanNotPickItem;
+            return TypePickItem.PickItemStandalone;
         }
 
         private static bool FilterItemPick(ItemMap itemMap)
         {
             if (itemMap == null || itemMap.template == null)
+                return false;
+            if (itemMap.template.type == 22)
                 return false;
             if (Pk9rPickMob.IdItemPicks.Count != 0 && !Pk9rPickMob.IdItemPicks.Contains(itemMap.template.id))
                 return false;
@@ -343,7 +359,8 @@ namespace Mod.PickMob
             CanNotPickItem,
             PickItemNormal,
             PickItemTDLT,
-            PickItemTanSat
+            PickItemTanSat,
+            PickItemStandalone
         }
         #endregion
 

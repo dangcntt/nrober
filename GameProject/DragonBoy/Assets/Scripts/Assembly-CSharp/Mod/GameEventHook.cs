@@ -2,6 +2,7 @@ using System;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Mod.Graphics;
+using Mod.ModMenu;
 #if UNITY_EDITOR
 using MonoHook;
 #endif
@@ -708,7 +709,7 @@ namespace Mod
                             return;
                     }
                 }
-                if ((!ChatTextField.gI().isShow || GameCanvas.keyAsciiPress == 0) && !_this.isLockKey && !GameCanvas.menu.showMenu && !_this.isOpenUI() && !Char.isLockKey && Char.myCharz().skillPaint == null && GameCanvas.keyAsciiPress != 0 && _this.mobCapcha == null && TField.isQwerty)
+                if ((!ChatTextField.gI().isShow || GameCanvas.keyAsciiPress == 0) && !_this.isLockKey && !GameCanvas.menu.showMenu && !_this.isOpenUI() && !CyberModUI.IsOpen && !Char.isLockKey && GameCanvas.keyAsciiPress != 0 && _this.mobCapcha == null && TField.isQwerty)
                 {
                     GameEvents.OnGameScrPressHotkeys();
                     if (GameCanvas.keyAsciiPress != 0 && !GameCanvas.keyPressed[1] && !GameCanvas.keyPressed[2] && !GameCanvas.keyPressed[3] && !GameCanvas.keyPressed[4] && !GameCanvas.keyPressed[5] && !GameCanvas.keyPressed[6] && !GameCanvas.keyPressed[7] && !GameCanvas.keyPressed[8] && !GameCanvas.keyPressed[9] && !GameCanvas.keyPressed[0] && GameCanvas.keyAsciiPress != 114 && GameCanvas.keyAsciiPress != 82 && GameCanvas.keyAsciiPress != 47 && GameCanvas.keyAsciiPress != 32)

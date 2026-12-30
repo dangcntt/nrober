@@ -34,6 +34,10 @@ namespace Mod
         internal static float BreathMax;
         internal static bool ManualBodyScaleOverride;
 
+        internal static bool IsOxyActive => _oxyActive;
+        internal static int CurrentOxyPct => _oxyPct;
+        internal static bool HasOxyBuff => _oxyBuff1898;
+
         // Server-driven Oxy HUD (cmd 120 sub 4)
         private static bool _oxyServerDriven;
         private static bool _oxyActive;

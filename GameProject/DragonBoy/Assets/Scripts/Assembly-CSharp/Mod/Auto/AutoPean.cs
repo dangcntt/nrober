@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+using Mod.ModHelper.CommandMod.Hotkey;
+using UnityEngine;
 
 namespace Mod.Auto
 {
@@ -40,11 +41,67 @@ namespace Mod.Auto
             }
         }
 
+        [HotkeyCommand('p')]
+        internal static void ToggleAutoHarvest()
+        {
+            isAutoHarvest = !isAutoHarvest;
+            if (GameScr.info1 != null)
+                GameScr.info1.addInfo("Auto vặt đậu thần: " + (isAutoHarvest ? "BẬT" : "TẮT"), 0);
+        }
+
+        internal static bool isAutoEatPean { get; set; }
+        internal static int autoEatHpPct { get; set; } = 30;
+        internal static int autoEatMpPct { get; set; } = 20;
+        internal static bool isAutoFeedPet { get; set; }
+
+        private static long lastEatCheckMs;
+
+        internal static void ToggleAutoEatPean()
+        {
+            isAutoEatPean = !isAutoEatPean;
+            if (GameScr.info1 != null)
+                GameScr.info1.addInfo("Auto ăn đậu theo % HP/KI: " + (isAutoEatPean ? "BẬT" : "TẮT"), 0);
+        }
+
         internal static void Update()
         {
+            long now = mSystem.currentTimeMillis();
+            if (now - lastEatCheckMs >= 500L)
+            {
+                lastEatCheckMs = now;
+                HandleAutoEat();
+            }
             if (Time.timeScale <= 0f || GameCanvas.gameTick % (60 * Time.timeScale) != 0)
                 return;
             HandleSenzuBeans();
+        }
+
+        static void HandleAutoEat()
+        {
+            if (!isAutoEatPean && !isAutoFeedPet)
+                return;
+            if (GameCanvas.currentScreen != GameScr.gI() || Char.isLoadingMap)
+                return;
+            Char me = Char.myCharz();
+            if (me == null || me.IsCharDead())
+                return;
+
+            bool needEat = false;
+            if (isAutoEatPean)
+            {
+                if (me.cHPFull > 0 && (long)me.cHP * 100L <= (long)me.cHPFull * autoEatHpPct)
+                    needEat = true;
+                else if (me.cMPFull > 0 && (long)me.cMP * 100L <= (long)me.cMPFull * autoEatMpPct)
+                    needEat = true;
+            }
+            if (!needEat && isAutoFeedPet && me.havePet && Char.myPetz() != null)
+            {
+                Char pet = Char.myPetz();
+                if (pet.cStamina <= 10 || (pet.cHPFull > 0 && (long)pet.cHP * 100L <= (long)pet.cHPFull * 30L))
+                    needEat = true;
+            }
+            if (needEat)
+                GameScr.gI().doUseHP();
         }
 
         static void HandleSenzuBeans()

@@ -362,7 +362,7 @@ namespace Mod
             Service.gI().charMove();
         }
 
-        [HotkeyCommand('n')]
+        [HotkeyCommand('u')]
         internal static void showMenuTeleNpc()
         {
             int vNpcSize = GameScr.vNpc.size();
@@ -808,14 +808,12 @@ namespace Mod
             Service.gI().charMove();
         }
 
-        [HotkeyCommand('a')]
         internal static void DichTrai()
         {
             Char.myCharz().cx -= 50;
             Service.gI().charMove();
         }
 
-        [HotkeyCommand('d')]
         internal static void DichPhai()
         {
             Char.myCharz().cx += 50;
