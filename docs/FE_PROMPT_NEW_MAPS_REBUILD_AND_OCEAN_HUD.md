@@ -185,3 +185,19 @@ Mở **Bảng Tổng Hiệu Ứng & Chỉ Số Cộng Dồn** (panel phụ nổi
 - **Yêu cầu FE sửa:**
   1. **Xóa dòng `g.setColor(new Color(0.2f, 0.2f, 0.2f, 0.6f))` và cả 4 lệnh `g.fillRect(...)`** ở dòng `1641, 1644, 1649, 1651`.
   2. Thay bằng **đổ bóng chữ 1px / viền tối gọn** (ví dụ: vẽ `cHP` / `cMP` lệch `(+1, +1)` bằng màu đen/tối trước khi vẽ chữ vàng chính, hoặc dùng overload có viền của `mFont`) để chữ vẫn sắc nét trên cả phần đầy lẫn phần rỗng của thanh máu/KI mà **không che hay cắt ngang thanh HP/KI**.
+
+---
+
+## 8. `[P1]` H15 — Hiện Tên Tài Khoản (`Username`) trong Quản Lý Tài Khoản & Sửa lỗi `"unknown"` (`InGameAccountManager.cs` + `GameEvents.cs`)
+
+- **Hiện tượng (ảnh chụp thực tế người dùng 30/12/2026):** Trong màn hình **Tài khoản**, tất cả các dòng đều chỉ hiện **`unknown`** (không hiện tên tài khoản đăng nhập lẫn tên nhân vật, trống avatar) nên không phân biệt được acc nào với acc nào.
+- **Vị trí chính xác:**
+  1. `GameProject/DragonBoy/Assets/Scripts/Assembly-CSharp/Mod/AccountManager/InGameAccountManager.cs` → dòng **`794`** (panel chi tiết bên phải) và dòng **`1258`** (mỗi dòng danh sách bên trái).
+  2. `GameProject/DragonBoy/Assets/Scripts/Assembly-CSharp/Mod/GameEvents.cs` → hàm `OnUpdateGameScr()` dòng **`484`**.
+- **Yêu cầu FE sửa:**
+  1. **Luôn hiện tên tài khoản (`account.Username`)** tại dòng `794` & `1258` của `InGameAccountManager.cs`:
+     - Viết helper hiển thị tiêu đề: nếu `account.Info?.Name` khác rỗng và khác `"unknown"` thì hiện **`"{account.Username} ({account.Info.Name})"`** (hoặc `"{account.Info.Name} — TK: {account.Username}"`); nếu chưa có tên nhân vật thì hiện thẳng **`account.Username`** *(không bao giờ hiện `"unknown"`)*.
+     - Ở khung chi tiết bên phải (quanh dòng **`827`**), bổ sung thêm dòng **`"TK: " + account.Username`** để nhìn rõ cả tên tài khoản lẫn `CharID`.
+  2. **Sửa điều kiện đồng bộ thông tin nhân vật tại `Mod/GameEvents.cs:484`:**
+     - Hiện đang so cứng `account.Server.hostnameOrIPAddress == currentHost && account.Server.port == currentPort` nên với server mặc định (`!account.Server.IsCustomIP()`) điều kiện này **không khớp** → `account.Info.Name`, `Icon`, `Gender`, `MaxHP`, `EXP` không bao giờ được cập nhật/lưu lại.
+     - Sửa lại: nếu `!account.Server.IsCustomIP()` thì so **`account.Server.index == ServerListScreen.ipSelect`** (hoặc lấy host/port qua `ServerListScreen.address[index]` & `ServerListScreen.port[index]`) để tự động lưu đúng tên nhân vật & avatar khi vào game.

@@ -822,3 +822,12 @@ FE Unity đã cập nhật thêm thanh HUD tên map/khu/tọa độ/ngày giờ,
 - **Chi tiết đầy đủ gửi FE (Mục 7):** [`docs/FE_PROMPT_NEW_MAPS_REBUILD_AND_OCEAN_HUD.md`](FE_PROMPT_NEW_MAPS_REBUILD_AND_OCEAN_HUD.md)
 - **Nguyên nhân:** `OnPaintImageBar` gọi `g.setColor(new Color(0.2f, 0.2f, 0.2f, 0.6f))` + 4 lệnh `g.fillRect(...)` (`1641, 1644, 1649, 1651`) lót hộp đen mờ phía sau số HP/KI, cắt ngang & tràn viền thanh HP/KI.
 - **Hướng sửa:** xóa 4 lệnh `g.fillRect(...)`, thay bằng đổ bóng chữ 1px hoặc viền `mFont` tối để chữ vàng sắc nét mà thanh HP/KI sạch đẹp.
+
+---
+
+## H15. Yêu cầu UI `[P1]`: Hiện tên tài khoản (`Username`) trong Quản Lý Tài Khoản & sửa lỗi `"unknown"`
+
+- **Chi tiết đầy đủ gửi FE (Mục 8):** [`docs/FE_PROMPT_NEW_MAPS_REBUILD_AND_OCEAN_HUD.md`](FE_PROMPT_NEW_MAPS_REBUILD_AND_OCEAN_HUD.md)
+- **Đầu việc FE:**
+  1. `Mod/AccountManager/InGameAccountManager.cs` (`794`, `1258`, `827`): luôn hiện `account.Username` (dạng `"{account.Username} ({account.Info.Name})"` khi đã có tên nhân vật, không bao giờ hiện `"unknown"`), thêm dòng `"TK: " + account.Username` ở panel chi tiết.
+  2. `Mod/GameEvents.cs:484`: sửa điều kiện khớp server cho `!account.Server.IsCustomIP()` (so `account.Server.index == ServerListScreen.ipSelect` hoặc lấy từ `ServerListScreen.address`/`port`) để tự lưu đúng `Info.Name`, avatar & chỉ số.
