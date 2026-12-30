@@ -768,7 +768,9 @@ public class InventoryService {
 
     private void writeItemOptions(Message msg, List<Item.ItemOption> itemOptions) throws Exception {
         if (itemOptions == null || itemOptions.isEmpty()) {
-            msg.writer().writeByte(0);
+            msg.writer().writeByte(1);
+            msg.writer().writeByte(73);
+            msg.writer().writeShort(0);
             return;
         }
         int validCount = 0;
@@ -777,6 +779,12 @@ public class InventoryService {
             if (io != null && io.optionTemplate != null) {
                 validCount++;
             }
+        }
+        if (validCount == 0) {
+            msg.writer().writeByte(1);
+            msg.writer().writeByte(73);
+            msg.writer().writeShort(0);
+            return;
         }
         msg.writer().writeByte(validCount);
         for (int j = 0; j < itemOptions.size(); j++) {

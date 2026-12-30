@@ -58,7 +58,8 @@ def jdump(obj) -> str:
 def make_item(temp_id: int, qty: int, opts: list[tuple[int, int]] | None = None, create_time: int = NOW_MS) -> str:
     if temp_id == -1:
         return '[-1,0,"[]",0]'
-    opt_strs = [jdump([oid, param]) for oid, param in (opts or [])]
+    effective_opts = list(opts) if opts else [(73, 0)]
+    opt_strs = [jdump([oid, param]) for oid, param in effective_opts]
     return jdump([temp_id, qty, jdump(opt_strs), create_time])
 
 
