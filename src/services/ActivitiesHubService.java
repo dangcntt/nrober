@@ -59,6 +59,9 @@ public final class ActivitiesHubService {
     public static final int MENU_SKH_FULL_TD = 9647;
     public static final int MENU_SKH_FULL_NM = 9648;
     public static final int MENU_SKH_FULL_XD = 9649;
+    public static final int MENU_SKH_TL_MAX_TD = 9650;
+    public static final int MENU_SKH_TL_MAX_NM = 9651;
+    public static final int MENU_SKH_TL_MAX_XD = 9652;
 
     private static volatile ActivitiesHubService instance;
 
@@ -151,6 +154,15 @@ public final class ActivitiesHubService {
             case 1963 -> NpcService.gI().createMenuConMeo(player, MENU_SKH_FULL_XD, -1,
                     "|2|HỘP SKH XAYDA FULL SAO\n|0|Chọn 1 trong 3 Set Kích Hoạt (5 món C5–C12, full sao, ±20% chỉ số shop):",
                     "Set Kakarot", "Set Ca Đíc", "Set Nappa", "Đóng");
+            case 1936 -> NpcService.gI().createMenuConMeo(player, MENU_SKH_TL_MAX_TD, -1,
+                    "|2|HỘP SKH THẦN LINH MAX TĐ (+20%, 9 Sao)\n|0|Chọn 1 trong 5 Set SKH (5 món Thần Linh +20% MAX, full 9 sao SĐ):",
+                    "Set Songoku", "Set Kirin", "Set Thiên\nXin Hăng", "Set Thần\nKaio", "Set Thần\nHủy Diệt", "Đóng");
+            case 1937 -> NpcService.gI().createMenuConMeo(player, MENU_SKH_TL_MAX_NM, -1,
+                    "|2|HỘP SKH THẦN LINH MAX NM (+20%, 9 Sao)\n|0|Chọn 1 trong 5 Set SKH (5 món Thần Linh +20% MAX, full 9 sao SĐ):",
+                    "Set Ốc Tiêu", "Set Picolo", "Set Pikkoro\nDaimao", "Set Nail", "Set Thần\nHủy Diệt", "Đóng");
+            case 1938 -> NpcService.gI().createMenuConMeo(player, MENU_SKH_TL_MAX_XD, -1,
+                    "|2|HỘP SKH THẦN LINH MAX XD (+20%, 9 Sao)\n|0|Chọn 1 trong 5 Set SKH (5 món Thần Linh +20% MAX, full 9 sao):",
+                    "Set Kakarot\n(Full SĐ)", "Set Ca Đíc\n(Full SĐ)", "Set Cađic M\n(Full SĐ)", "Set Thần HD\n(Full SĐ)", "Set Nappa\n(Full HP)", "Đóng");
             default -> {
             }
         }
@@ -522,13 +534,16 @@ public final class ActivitiesHubService {
     // =========================================================================
 
     public boolean handleMenuConMeo(Player player, int indexMenu, int select) {
-        if (!isRealPlayer(player) || indexMenu < 9600 || indexMenu > 9649) {
+        if (!isRealPlayer(player) || indexMenu < 9600 || indexMenu > 9652) {
             return false;
         }
         boolean isBagBoxMenu = indexMenu == MENU_SELECT_SKH_1910
                 || indexMenu == MENU_SKH_FULL_TD
                 || indexMenu == MENU_SKH_FULL_NM
-                || indexMenu == MENU_SKH_FULL_XD;
+                || indexMenu == MENU_SKH_FULL_XD
+                || indexMenu == MENU_SKH_TL_MAX_TD
+                || indexMenu == MENU_SKH_TL_MAX_NM
+                || indexMenu == MENU_SKH_TL_MAX_XD;
         if (!isBagBoxMenu && isBlockedByAdminLock(player)) {
             Service.gI().sendThongBao(player, "Tính năng mới đang được Admin kiểm tra, sẽ mở sớm!");
             return true;
@@ -851,6 +866,39 @@ public final class ActivitiesHubService {
                         case 0 -> SprintItemUseService.grantFullStarSkhSetC5C12(player, 1963, 2, 133, "Set Kakarot");
                         case 1 -> SprintItemUseService.grantFullStarSkhSetC5C12(player, 1963, 2, 134, "Set Ca Đíc");
                         case 2 -> SprintItemUseService.grantFullStarSkhSetC5C12(player, 1963, 2, 135, "Set Nappa");
+                        default -> {
+                        }
+                    }
+                }
+                case MENU_SKH_TL_MAX_TD -> {
+                    switch (select) {
+                        case 0 -> SprintItemUseService.grantFullStarSkhThanLinhMax(player, 1936, 0, 129, false, "Set Songoku");
+                        case 1 -> SprintItemUseService.grantFullStarSkhThanLinhMax(player, 1936, 0, 128, false, "Set Kirin");
+                        case 2 -> SprintItemUseService.grantFullStarSkhThanLinhMax(player, 1936, 0, 127, false, "Set Thên Xin Hăng");
+                        case 3 -> SprintItemUseService.grantFullStarSkhThanLinhMax(player, 1936, 0, 245, false, "Set Thần Vũ Trụ Kaio");
+                        case 4 -> SprintItemUseService.grantFullStarSkhThanLinhMax(player, 1936, 0, 251, false, "Set Thần Hủy Diệt");
+                        default -> {
+                        }
+                    }
+                }
+                case MENU_SKH_TL_MAX_NM -> {
+                    switch (select) {
+                        case 0 -> SprintItemUseService.grantFullStarSkhThanLinhMax(player, 1937, 1, 131, false, "Set Ốc Tiêu");
+                        case 1 -> SprintItemUseService.grantFullStarSkhThanLinhMax(player, 1937, 1, 130, false, "Set Picolo");
+                        case 2 -> SprintItemUseService.grantFullStarSkhThanLinhMax(player, 1937, 1, 132, false, "Set Pikkoro Daimao");
+                        case 3 -> SprintItemUseService.grantFullStarSkhThanLinhMax(player, 1937, 1, 237, false, "Set Nail");
+                        case 4 -> SprintItemUseService.grantFullStarSkhThanLinhMax(player, 1937, 1, 251, false, "Set Thần Hủy Diệt");
+                        default -> {
+                        }
+                    }
+                }
+                case MENU_SKH_TL_MAX_XD -> {
+                    switch (select) {
+                        case 0 -> SprintItemUseService.grantFullStarSkhThanLinhMax(player, 1938, 2, 133, false, "Set Kakarot [Full SĐ]");
+                        case 1 -> SprintItemUseService.grantFullStarSkhThanLinhMax(player, 1938, 2, 134, false, "Set Ca Đíc [Full SĐ]");
+                        case 2 -> SprintItemUseService.grantFullStarSkhThanLinhMax(player, 1938, 2, 241, false, "Set Cađic M [Full SĐ]");
+                        case 3 -> SprintItemUseService.grantFullStarSkhThanLinhMax(player, 1938, 2, 251, false, "Set Thần Hủy Diệt [Full SĐ]");
+                        case 4 -> SprintItemUseService.grantFullStarSkhThanLinhMax(player, 1938, 2, 135, true, "Set Nappa [Full HP]");
                         default -> {
                         }
                     }

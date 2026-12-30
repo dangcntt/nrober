@@ -44,7 +44,7 @@ public final class SprintItemUseService {
                 ActivitiesHubService.gI().openSelectSkh1910Menu(pl);
                 return true;
             }
-            case 1961, 1962, 1963 -> {
+            case 1936, 1937, 1938, 1961, 1962, 1963 -> {
                 ActivitiesHubService.gI().openSkhFullBoxMenu(pl, id);
                 return true;
             }
@@ -310,6 +310,92 @@ public final class SprintItemUseService {
                         .append(" [C").append(5 + tierIdx).append(" | ")
                         .append(lastPct >= 100 ? "+" : "").append(lastPct - 100).append("% | ")
                         .append(maxStars).append(" sao]\n");
+            }
+            if (!tryAddItemsWithRollback(pl, rewards)) {
+                Service.gI().sendThongBaoOK(pl, "Hành trang không đủ chỗ trống để nhận trọn bộ 5 món!");
+                return;
+            }
+            InventoryService.gI().subQuantityItemsBag(pl, box, 1);
+            InventoryService.gI().sendItemBags(pl);
+        }
+        Service.gI().sendThongBaoOK(pl, sb.toString());
+    }
+
+    public static void grantFullStarSkhThanLinhMax(Player pl, int boxItemId, int planetGender, int skhOptId, boolean isHpStar, String setLabel) {
+        if (pl == null || pl.inventory == null || planetGender < 0 || planetGender > 2) {
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        synchronized (pl.inventory) {
+            if (InventoryService.gI().getCountEmptyBag(pl) < 5) {
+                Service.gI().sendThongBaoOK(pl, "Hành trang cần ít nhất 5 ô trống để nhận trọn bộ 5 món!");
+                return;
+            }
+            Item box = InventoryService.gI().findItemBag(pl, boxItemId);
+            if (box == null || box.quantity < 1) {
+                Service.gI().sendThongBao(pl, "Bạn không có hộp SKH Thần Linh Max tương ứng trong hành trang!");
+                return;
+            }
+            int[][] tlIds = {
+                {555, 556, 562, 563, 561}, // TĐ: Áo, Quần, Găng, Giầy, Nhẫn Thần Linh
+                {557, 558, 564, 565, 561}, // NM
+                {559, 560, 566, 567, 561}  // XD
+            };
+            int[] quanHpMax = {78, 66, 72};
+            int[] gangSdMax = {4440, 4200, 4560};
+            int[] giayKiMax = {58, 72, 60};
+            int maxStars = combine.CombineService.MAX_STAR_ITEM;
+            int starOptId = isHpStar ? 77 : 50;
+            int starOptParam = isHpStar ? (maxStars * 5) : (maxStars * 3);
+
+            sb.append("Nhận thành công ").append(setLabel)
+                    .append(" (Thần Linh +20% MAX, ").append(maxStars).append(" sao ")
+                    .append(isHpStar ? "HP" : "SĐ").append("):\n");
+
+            java.util.List<Item> rewards = new java.util.ArrayList<>(5);
+            for (int slot = 0; slot < 5; slot++) {
+                int pickedId = tlIds[planetGender][slot];
+                Item gear = ItemService.gI().createNewItem((short) pickedId);
+                if (gear == null || gear.template == null) {
+                    Service.gI().sendThongBao(pl, "Không tạo được đủ 5 trang bị Thần Linh Max!");
+                    return;
+                }
+                gear.itemOptions.clear();
+                switch (slot) {
+                    case 0 -> {
+                        gear.itemOptions.add(new Item.ItemOption(47, 960));
+                        gear.itemOptions.add(new Item.ItemOption(21, 15));
+                    }
+                    case 1 -> {
+                        gear.itemOptions.add(new Item.ItemOption(22, quanHpMax[planetGender]));
+                        gear.itemOptions.add(new Item.ItemOption(27, 12000));
+                        gear.itemOptions.add(new Item.ItemOption(21, 15));
+                    }
+                    case 2 -> {
+                        gear.itemOptions.add(new Item.ItemOption(0, gangSdMax[planetGender]));
+                        gear.itemOptions.add(new Item.ItemOption(21, 17));
+                    }
+                    case 3 -> {
+                        gear.itemOptions.add(new Item.ItemOption(23, giayKiMax[planetGender]));
+                        gear.itemOptions.add(new Item.ItemOption(28, 12000));
+                        gear.itemOptions.add(new Item.ItemOption(21, 14));
+                    }
+                    case 4 -> {
+                        gear.itemOptions.add(new Item.ItemOption(14, 19));
+                        gear.itemOptions.add(new Item.ItemOption(21, 18));
+                    }
+                }
+                gear.itemOptions.add(new Item.ItemOption(starOptId, starOptParam));
+                gear.itemOptions.add(new Item.ItemOption(102, maxStars));
+                gear.itemOptions.add(new Item.ItemOption(107, maxStars));
+                gear.itemOptions.add(new Item.ItemOption(228, maxStars));
+                gear.itemOptions.add(new Item.ItemOption(skhOptId, 1));
+                for (int subId : ItemService.gI().getOptionIdsBySKH(skhOptId)) {
+                    gear.itemOptions.add(new Item.ItemOption(subId, 1));
+                }
+                gear.itemOptions.add(new Item.ItemOption(30, 0));
+                rewards.add(gear);
+                sb.append("- ").append(gear.template.name).append(" [+20% MAX | ").append(maxStars).append(" sao]\n");
             }
             if (!tryAddItemsWithRollback(pl, rewards)) {
                 Service.gI().sendThongBaoOK(pl, "Hành trang không đủ chỗ trống để nhận trọn bộ 5 món!");

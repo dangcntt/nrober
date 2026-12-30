@@ -211,10 +211,11 @@ public class ShopService {
                             msg.writer().writeInt(0);
                             msg.writer().writeInt(itemShop.cost);
                         }
-                        int optCount = Math.min(127, itemShop.options.size());
+                        List<Item.ItemOption> displayOpts = getDisplayShopOptions(itemShop);
+                        int optCount = Math.min(127, displayOpts.size());
                         msg.writer().writeByte(optCount);
                         for (int oi = 0; oi < optCount; oi++) {
-                            Item.ItemOption option = itemShop.options.get(oi);
+                            Item.ItemOption option = displayOpts.get(oi);
                             msg.writer().writeByte(option.optionTemplate.id);
                             msg.writer().writeShort(Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, option.param)));
                         }
@@ -239,6 +240,29 @@ public class ShopService {
                 }
             }
         }
+    }
+
+    private List<Item.ItemOption> getDisplayShopOptions(ItemShop itemShop) {
+        if (itemShop == null) {
+            return new ArrayList<>();
+        }
+        if (itemShop.options != null && !itemShop.options.isEmpty()) {
+            return itemShop.options;
+        }
+        if (itemShop.temp != null && itemShop.temp.type == 36) {
+            BagesTemplate tpl = BagesTemplate.fineBadgesbyIdItem(itemShop.temp.id);
+            if (tpl != null && tpl.options != null && !tpl.options.isEmpty()) {
+                List<Item.ItemOption> filled = new ArrayList<>();
+                for (Item.ItemOption io : tpl.options) {
+                    if (io != null && io.optionTemplate != null && io.optionTemplate.id != 93) {
+                        filled.add(new Item.ItemOption(io.optionTemplate.id, io.param));
+                    }
+                }
+                filled.add(new Item.ItemOption(30, 0));
+                return filled;
+            }
+        }
+        return itemShop.options != null ? itemShop.options : new ArrayList<>();
     }
 
     private void openShopDanhHieu(Player player, Shop shop) {
@@ -283,10 +307,11 @@ public class ShopService {
                             msg.writer().writeInt(0);
                             msg.writer().writeInt(itemShop.cost);
                         }
-                        int optCount = Math.min(127, itemShop.options.size());
+                        List<Item.ItemOption> displayOpts = getDisplayShopOptions(itemShop);
+                        int optCount = Math.min(127, displayOpts.size());
                         msg.writer().writeByte(optCount);
                         for (int oi = 0; oi < optCount; oi++) {
-                            Item.ItemOption option = itemShop.options.get(oi);
+                            Item.ItemOption option = displayOpts.get(oi);
                             msg.writer().writeByte(option.optionTemplate.id);
                             msg.writer().writeShort(Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, option.param)));
                         }

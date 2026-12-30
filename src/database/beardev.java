@@ -57,6 +57,34 @@ import player.KOLProgressData;
 
 public class beardev {
 
+    private static void fillMissingBadgeItemOptions(Item item) {
+        if (item == null || item.template == null || item.template.type != 36
+                || (item.itemOptions != null && !item.itemOptions.isEmpty())) {
+            return;
+        }
+        player_badges.BagesTemplate tpl = player_badges.BagesTemplate.fineBadgesbyIdItem(item.template.id);
+        if (tpl == null && item.template.part > 0 && Manager.BAGES_TEMPLATES != null) {
+            for (player_badges.BagesTemplate bt : Manager.BAGES_TEMPLATES) {
+                if (bt != null && bt.idEffect == item.template.part) {
+                    tpl = bt;
+                    break;
+                }
+            }
+        }
+        if (tpl == null || tpl.options == null || tpl.options.isEmpty()) {
+            return;
+        }
+        if (item.itemOptions == null) {
+            item.itemOptions = new ArrayList<>();
+        }
+        for (Item.ItemOption io : tpl.options) {
+            if (io != null && io.optionTemplate != null && io.optionTemplate.id != 93) {
+                item.itemOptions.add(new Item.ItemOption(io.optionTemplate.id, io.param));
+            }
+        }
+        item.itemOptions.add(new Item.ItemOption(30, 0));
+    }
+
     public static Player login(MySession session, AntiLogin al) {
         Player player = null;
         LocalResultSet rs = null;
@@ -443,6 +471,7 @@ public class beardev {
                                         Integer.parseInt(String.valueOf(opt.get(1)))));
                             }
                         }
+                        fillMissingBadgeItemOptions(item);
                         item.createTime = dataItem.size() > 3 && dataItem.get(3) != null
                                 ? Long.parseLong(String.valueOf(dataItem.get(3))) : System.currentTimeMillis();
                         if (ItemService.gI().isOutOfDateTime(item)) {
@@ -483,6 +512,7 @@ public class beardev {
                                         Integer.parseInt(String.valueOf(opt.get(1)))));
                             }
                         }
+                        fillMissingBadgeItemOptions(item);
                         item.createTime = dataItem.size() > 3 && dataItem.get(3) != null
                                 ? Long.parseLong(String.valueOf(dataItem.get(3))) : System.currentTimeMillis();
                         if (item.template.id == 2132) {
