@@ -3,7 +3,7 @@
 
   var CFG = window.NRO_ADMIN || { csrf: '', adminId: 0, adminUser: 'Admin' };
   var VIEW_TITLES = {
-    overview: 'Tổng Quan & Live Ops',
+    overview: 'Tổng Quan Server',
     bosses: 'Quản Lý Boss & Kéo Map',
     bots: 'Bot Ảo Live',
     ops: 'Vận Hành Server, Tỉ Giá & Bài Viết',
@@ -73,8 +73,9 @@
     gcDraftOpt: null,
     gcEditingIndex: -1,
     gcPreviewItems: [],
-    ovBosses: { online: false, stats: { total: 0, alive_on_map: 0, resting: 0, ratio_reward: 10 }, rows: [] },
     onlinePlayers: [],
+    ovBridgeOnline: false,
+    ovRefreshTimer: null,
     bossesData: { bridge_online: false, stats: { total: 0, alive_on_map: 0, resting: 0, ratio_reward: 10 }, spawnable: [], rows: [] },
     pullTargetBoss: null,
     eventsTab: 'server-events',
@@ -255,6 +256,10 @@
       p.classList.toggle('is-active', p.id === 'view-' + view);
     });
     document.getElementById('topbarTitle').textContent = VIEW_TITLES[view] || view;
+    if (view !== 'overview' && state.ovRefreshTimer) {
+      clearInterval(state.ovRefreshTimer);
+      state.ovRefreshTimer = null;
+    }
     if (view === 'overview') loadOverview();
     if (view === 'bosses') loadBosses();
     if (view === 'events') {
@@ -302,75 +307,200 @@
     }
   }
 
-  // 1. OVERVIEW
-  async function loadOverview() {
+  // 1. OVERVIEW: SERVER & ONLINE ACCOUNTS
+  function scheduleOverviewAutoRefresh() {
+    if (state.ovRefreshTimer) {
+      clearInterval(state.ovRefreshTimer);
+      state.ovRefreshTimer = null;
+    }
+    var cb = document.getElementById('ovAutoRefreshToggle');
+    if (state.view !== 'overview' || (cb && !cb.checked)) return;
+    state.ovRefreshTimer = setInterval(function () {
+      if (state.view === 'overview' && (!cb || cb.checked)) {
+        loadOverview(true);
+      }
+    }, 15000);
+  }
+
+  function renderOverviewServerInfo(data) {
+    var box = document.getElementById('ovServerInfo');
+    var badge = document.getElementById('ovSrvStatusBadge');
+    if (!box) return;
+
+    var bridgeOn = Boolean(data.bridge && data.bridge.online);
+    var srv = data.server || null;
+    var s = data.stats || {};
+    var r = data.rates || {};
+
+    if (badge) {
+      if (bridgeOn && srv && srv.online !== false) {
+        badge.className = 'badge badge-ok';
+        badge.textContent = 'ONLINE · ' + (srv.latency_ms != null ? srv.latency_ms + 'ms' : 'OK');
+      } else if (bridgeOn) {
+        badge.className = 'badge badge-warn';
+        badge.textContent = 'Bridge Online · TCP chờ';
+      } else {
+        badge.className = 'badge badge-warn';
+        badge.textContent = 'Offline (DB Mode)';
+      }
+    }
+
+    var cpu = (srv && srv.cpu_percent != null) ? Math.max(0, Math.min(100, Number(srv.cpu_percent))) : 0;
+    var ramUsed = (srv && srv.ram_used_mb != null) ? Number(srv.ram_used_mb) : 0;
+    var ramMax = (srv && srv.ram_max_mb != null) ? Number(srv.ram_max_mb) : 0;
+    var ramPct = ramMax > 0 ? Math.max(0, Math.min(100, Math.round((ramUsed / ramMax) * 100))) : 0;
+    var cpuCls = cpu >= 85 ? 'is-err' : (cpu >= 65 ? 'is-warn' : 'is-ok');
+    var ramCls = ramPct >= 85 ? 'is-err' : (ramPct >= 70 ? 'is-warn' : 'is-ok');
+
+    var metersHtml = '<div class="srv-meter-grid">'
+      + '<div class="srv-meter-card">'
+      + '<div class="srv-meter-head"><span>CPU Process</span><strong class="num">' + (srv ? cpu.toFixed(1) + '%' : '—') + '</strong></div>'
+      + '<div class="srv-meter-bar"><div class="srv-meter-fill ' + cpuCls + '" style="width:' + (srv ? cpu : 0) + '%;"></div></div>'
+      + '</div>'
+      + '<div class="srv-meter-card">'
+      + '<div class="srv-meter-head"><span>RAM JVM</span><strong class="num">' + (srv ? fmt(ramUsed) + ' / ' + fmt(ramMax) + ' MB (' + ramPct + '%)' : '—') + '</strong></div>'
+      + '<div class="srv-meter-bar"><div class="srv-meter-fill ' + ramCls + '" style="width:' + (srv ? ramPct : 0) + '%;"></div></div>'
+      + '</div>'
+      + '</div>';
+
+    var kvItems = [
+      { k: 'Cổng Game', v: srv ? ((srv.host || '127.0.0.1') + ':' + (srv.port || 14445)) : 'Bridge offline' },
+      { k: 'Uptime', v: (srv && srv.uptime) ? srv.uptime : '—' },
+      { k: 'Khởi chạy lúc', v: (srv && srv.time_start) ? srv.time_start : '—' },
+      { k: 'Giờ Server (PHP)', v: data.db_time || '—' },
+      { k: 'Sessions / Threads', v: srv ? (fmt(srv.sessions || 0) + ' / ' + fmt(srv.threads || 0)) : '—' },
+      { k: 'EXP / Max Player', v: 'x' + (r.rate_exp || 1) + ' / ' + fmt(r.max_player || 0) },
+      { k: 'Max / IP · Chờ Login', v: fmt(r.max_per_ip || 0) + ' acc · ' + fmt(r.wait_login_sec || 0) + 's' },
+      { k: 'Test Mode', v: r.test_mode ? 'ĐANG BẬT' : 'Tắt' },
+      { k: 'Bang hội / Giftcode', v: fmt(s.clans || 0) + ' / ' + fmt(s.giftcodes || 0) },
+      { k: 'Tổng Vật Phẩm (DB)', v: fmt(s.items || 0) }
+    ];
+
+    var kvHtml = '<div class="srv-kv-grid">'
+      + kvItems.map(function (it) {
+          return '<div class="srv-kv-item"><span class="srv-kv-k">' + esc(it.k) + '</span><strong class="srv-kv-v num">' + esc(it.v) + '</strong></div>';
+        }).join('')
+      + '</div>';
+
+    box.innerHTML = metersHtml + kvHtml;
+  }
+
+  function renderOverviewOnline() {
+    var tb = document.getElementById('ovOnlineList');
+    var countBadge = document.getElementById('ovOnlineCountBadge');
+    var banner = document.getElementById('ovOnlineOfflineBanner');
+    if (!tb) return;
+
+    var list = Array.isArray(state.onlinePlayers) ? state.onlinePlayers : [];
+    var qEl = document.getElementById('ovOnlineSearch');
+    var q = qEl ? (qEl.value || '').trim().toLowerCase() : '';
+
+    if (banner) {
+      banner.style.display = state.ovBridgeOnline ? 'none' : 'block';
+    }
+    if (countBadge) {
+      if (!state.ovBridgeOnline) {
+        countBadge.className = 'badge badge-warn num';
+        countBadge.textContent = 'Bridge Offline';
+      } else {
+        countBadge.className = list.length ? 'badge badge-ok num' : 'badge badge-muted num';
+        countBadge.textContent = fmt(list.length) + ' đang online';
+      }
+    }
+
+    if (!state.ovBridgeOnline) {
+      tb.innerHTML = '<tr><td colspan="7" class="empty-row">Java Live Bridge chưa bật — chưa thể đọc danh sách online realtime.</td></tr>';
+      return;
+    }
+
+    var filtered = list.filter(function (op) {
+      if (!q) return true;
+      var hay = [op.name, op.id, op.username, op.account_id, op.map_name, op.ip_address].join(' ').toLowerCase();
+      return hay.indexOf(q) !== -1;
+    });
+
+    if (!filtered.length) {
+      tb.innerHTML = '<tr><td colspan="7" class="empty-row">' + (list.length ? 'Không có tài khoản online nào khớp bộ lọc.' : 'Hiện chưa có người chơi nào đang online.') + '</td></tr>';
+      return;
+    }
+
+    tb.innerHTML = filtered.map(function (op) {
+      var mapText = op.map_name ? esc(op.map_name) : ('Map ' + (op.map_id != null ? op.map_id : '?'));
+      var accHtml = op.username
+        ? ('<div><strong>' + esc(op.username) + '</strong>'
+          + (Number(op.is_admin) === 1 ? ' <span class="badge badge-warn" style="font-size:10px;padding:1px 6px;">ADMIN</span>' : '')
+          + '</div><div style="font-size:11.5px;color:var(--ink-muted);">TK #' + (op.account_id || 0)
+          + (Number(op.active) === 1 ? ' · Đã mở TV' : '') + '</div>')
+        : '<span style="color:var(--ink-muted);">—</span>';
+      var balHtml = (op.vnd != null || op.tongnap != null)
+        ? ('<div><strong>' + fmt(op.vnd || 0) + 'đ</strong></div><div style="font-size:11.5px;color:var(--ink-muted);">Nạp: ' + fmt(op.tongnap || 0) + 'đ</div>')
+        : '<span style="color:var(--ink-muted);">—</span>';
+      var ipText = op.ip_address ? esc(op.ip_address) : '—';
+      return '<tr>'
+        + '<td><span class="entity-cell">' + headIconHtml(op.head, 'item-icon-sm')
+        + '<div><div><strong>' + esc(op.name) + '</strong> <span class="num" style="color:var(--ink-muted);font-size:11.5px;">#' + op.id + '</span></div>'
+        + '<div>' + planetLabel(Number(op.gender || 0)) + '</div></div></span></td>'
+        + '<td>' + accHtml + '</td>'
+        + '<td class="col-num"><strong>' + (op.power != null ? fmt(op.power) : '—') + '</strong></td>'
+        + '<td><div><strong>' + mapText + '</strong></div><div style="font-size:11.5px;color:var(--ink-muted);">Khu ' + (op.zone_id != null ? op.zone_id : 0) + '</div></td>'
+        + '<td class="col-num">' + balHtml + '</td>'
+        + '<td class="num" style="font-size:12.5px;">' + ipText + '</td>'
+        + '<td class="col-num"><button type="button" class="btn btn-sm" data-ov-view-player="' + esc(op.name || '') + '">Xem NV</button></td>'
+        + '</tr>';
+    }).join('');
+
+    tb.querySelectorAll('[data-ov-view-player]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var inp = document.getElementById('playerSearchInput');
+        if (inp) inp.value = btn.dataset.ovViewPlayer || '';
+        switchView('players');
+      });
+    });
+  }
+
+  async function loadOverview(silent) {
     var data = await apiGet('overview');
-    if (!data.ok) { toast(data.message || 'Lỗi tải tổng quan', 'err'); return; }
+    if (!data.ok) {
+      if (!silent) toast(data.message || 'Lỗi tải tổng quan', 'err');
+      return;
+    }
     updateBridgeUi(data.bridge, data.server);
-    var s = data.stats;
+    var s = data.stats || {};
+    var srv = data.server || null;
+    var rObj = data.rates || {};
+    var onlineCount = srv ? Number(srv.online_players || 0) : 0;
+    var sessionsCount = srv ? Number(srv.sessions || 0) : 0;
+    var ramUsed = srv ? Number(srv.ram_used_mb || 0) : 0;
+    var ramMax = srv ? Number(srv.ram_max_mb || 0) : 0;
+    var cpuPct = srv && srv.cpu_percent != null ? Number(srv.cpu_percent).toFixed(1) + '%' : '—';
+
     document.getElementById('statsGrid').innerHTML = [
-      { label: 'Tổng tài khoản', val: fmt(s.accounts), cls: '' },
-      { label: 'Tổng nhân vật', val: fmt(s.players), cls: 'is-ok' },
-      { label: 'Tổng nạp (VNĐ)', val: fmt(s.total_nap) + 'đ', cls: 'is-accent' },
-      { label: 'Admin / Bị khóa', val: s.admins + ' / ' + s.banned, cls: '' }
+      { label: 'Đang Online (Sessions)', val: srv ? (fmt(onlineCount) + ' / ' + fmt(sessionsCount)) : 'Offline', cls: srv && onlineCount > 0 ? 'is-ok' : '' },
+      { label: 'RAM JVM · CPU', val: srv ? (fmt(ramUsed) + '/' + fmt(ramMax) + ' MB · ' + cpuPct) : '—', cls: '' },
+      { label: 'Tài khoản / Nhân vật', val: fmt(s.accounts) + ' / ' + fmt(s.players), cls: '' },
+      { label: 'Tổng nạp · Admin/Khóa', val: fmt(s.total_nap) + 'đ · ' + (s.admins || 0) + '/' + (s.banned || 0), cls: 'is-accent' }
     ].map(function (c) {
       return '<div class="stat-card"><div class="stat-label">' + esc(c.label) + '</div><div class="stat-value ' + c.cls + '">' + esc(c.val) + '</div></div>';
     }).join('');
 
-    var topBody = document.getElementById('ovTopPlayers');
-    topBody.innerHTML = (data.top_players || []).length
-      ? data.top_players.map(function (p) {
-          return '<tr><td><span class="entity-cell">' + headIconHtml(p.head, 'item-icon-sm') + '<span><strong>' + esc(p.name) + '</strong> <span style="color:var(--ink-muted);font-size:11.5px;">#' + p.id + '</span></span></span></td>'
-            + '<td class="col-num">' + fmt(p.power) + '</td>'
-            + '<td class="col-num"><button type="button" class="btn btn-sm btn-primary" data-quick-push="' + p.id + '" data-quick-name="' + esc(p.name) + '">Push Đồ</button></td></tr>';
-        }).join('')
-      : '<tr><td colspan="3" class="empty-row">Chưa có dữ liệu.</td></tr>';
-
-    topBody.querySelectorAll('[data-quick-push]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        selectPlayer({ id: Number(btn.dataset.quickPush), name: btn.dataset.quickName });
-        switchView('push');
-      });
-    });
-
-    var onlineList = (data.server && data.server.online_list) ? data.server.online_list : [];
-    state.onlinePlayers = onlineList;
-    var onlineBody = document.getElementById('ovOnlineList');
-    onlineBody.innerHTML = onlineList.length
-      ? onlineList.map(function (op) {
-          var mapText = op.map_name
-            ? esc(op.map_name)
-            : ('Map ' + (op.map_id != null ? op.map_id : '?'));
-          return '<tr><td class="num">#' + op.id + '</td><td><span class="entity-cell">' + headIconHtml(op.head, 'item-icon-sm') + '<strong>' + esc(op.name) + '</strong></span></td>'
-            + '<td class="num">' + mapText + ' (Khu ' + (op.zone_id != null ? op.zone_id : 0) + ')</td>'
-            + '<td><button type="button" class="btn btn-sm btn-primary" data-quick-push="' + op.id + '" data-quick-name="' + esc(op.name) + '">Push Live</button></td></tr>';
-        }).join('')
-      : '<tr><td colspan="4" class="empty-row">Chưa có người chơi online hoặc Java Live Bridge đang tắt.</td></tr>';
-
-    onlineBody.querySelectorAll('[data-quick-push]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        selectPlayer({ id: Number(btn.dataset.quickPush), name: btn.dataset.quickName });
-        switchView('push');
-      });
-    });
-
-    renderOverviewEvents(data.events || null);
-
-    var rObj = data.rates || {};
     var ovExp = Math.max(1, Math.min(127, Number(rObj.rate_exp || 1)));
     var ovExpInp = document.getElementById('ovRateExp');
     var ovExpBadge = document.getElementById('ovExpBadge');
     if (ovExpInp) ovExpInp.value = String(ovExp);
     if (ovExpBadge) ovExpBadge.textContent = 'EXP x' + ovExp;
 
-    var bossesObj = data.bosses || { online: false, stats: { total: 0, alive_on_map: 0, resting: 0, ratio_reward: 10 }, rows: [] };
-    state.ovBosses = {
-      online: Boolean(bossesObj.online),
-      stats: bossesObj.stats || { total: 0, alive_on_map: 0, resting: 0, ratio_reward: 10 },
-      rows: Array.isArray(bossesObj.rows) ? bossesObj.rows : []
-    };
-    renderOverviewBosses();
+    state.ovBridgeOnline = Boolean(data.bridge && data.bridge.online);
+    state.onlinePlayers = (srv && Array.isArray(srv.online_list)) ? srv.online_list : [];
+
+    renderOverviewServerInfo(data);
+    renderOverviewOnline();
+    scheduleOverviewAutoRefresh();
   }
+
+  var ovOnlineSearchEl = document.getElementById('ovOnlineSearch');
+  if (ovOnlineSearchEl) ovOnlineSearchEl.addEventListener('input', debounce(renderOverviewOnline, 120));
+  var ovAutoRefreshEl = document.getElementById('ovAutoRefreshToggle');
+  if (ovAutoRefreshEl) ovAutoRefreshEl.addEventListener('change', scheduleOverviewAutoRefresh);
 
   function formatBossStatusBadge(b) {
     if (b.is_on_map) {
@@ -418,105 +548,7 @@
       + (b.default_maps ? '<div class="boss-sub-meta">Map: ' + esc(b.default_maps) + '</div>' : '');
   }
 
-  function renderOverviewEvents(evData) {
-    var metaEl = document.getElementById('ovEventsSyncMeta');
-    var box = document.getElementById('ovEventsBadges');
-    if (!metaEl || !box) return;
-    if (!evData || !evData.events) {
-      metaEl.className = 'badge badge-muted';
-      metaEl.textContent = 'Không có dữ liệu';
-      box.innerHTML = '<span style="color:var(--ink-muted);font-size:12.5px;">Không đọc được cấu hình sự kiện.</span>';
-      return;
-    }
-    var defs = Array.isArray(evData.definitions) ? evData.definitions : [];
-    var evMap = evData.events || {};
-    var activeCount = Number(evData.active_count != null ? evData.active_count : 0);
-    var totalCount = Number(evData.total_count != null ? evData.total_count : defs.length);
-    if (activeCount > 0) {
-      metaEl.className = 'badge badge-ok';
-      metaEl.textContent = 'Đang bật ' + activeCount + '/' + totalCount + ' sự kiện';
-    } else {
-      metaEl.className = 'badge badge-muted';
-      metaEl.textContent = '0/' + totalCount + ' sự kiện đang bật';
-    }
-    var activeDefs = defs.filter(function (d) { return Boolean(evMap[d.key]); });
-    if (!activeDefs.length) {
-      box.innerHTML = '<span style="color:var(--ink-muted);font-size:12.5px;">Hiện chưa có sự kiện nào đang bật.</span>';
-    } else {
-      box.innerHTML = activeDefs.map(function (d) {
-        return '<span class="event-chip is-on" title="' + esc(d.desc || d.key) + '">'
-          + '<span class="dot"></span>'
-          + '<span>' + esc(d.label || d.key) + '</span>'
-          + '</span>';
-      }).join('');
-    }
-  }
-
-  function renderOverviewBosses() {
-    var pillsEl = document.getElementById('ovBossKpiPills');
-    var bannerEl = document.getElementById('ovBossOfflineBanner');
-    var tb = document.getElementById('ovBossTableBody');
-    if (!pillsEl || !tb) return;
-
-    var info = state.ovBosses;
-    var st = info.stats || {};
-    pillsEl.innerHTML = ''
-      + '<span class="kpi-pill">Tổng Boss <strong>' + fmt(st.total) + '</strong></span>'
-      + '<span class="kpi-pill is-alive">Đang trên Map <strong>' + fmt(st.alive_on_map) + '</strong></span>'
-      + '<span class="kpi-pill is-rest">Đang nghỉ <strong>' + fmt(st.resting) + '</strong></span>'
-      + '<span class="kpi-pill is-drop">Drop% <strong>' + fmt(st.ratio_reward != null ? st.ratio_reward : 10) + '%</strong></span>';
-
-    if (bannerEl) {
-      bannerEl.style.display = info.online ? 'none' : 'flex';
-    }
-
-    if (!info.online) {
-      tb.innerHTML = '<tr><td colspan="8" class="empty-row">Java Live Bridge đang tắt — dữ liệu Boss Live sẽ tự hiển thị khi Server Java hoạt động.</td></tr>';
-      return;
-    }
-
-    var q = (document.getElementById('ovBossSearch').value || '').trim().toLowerCase();
-    var stFilter = document.getElementById('ovBossState').value || 'all';
-    var filtered = (info.rows || []).filter(function (b) {
-      if (stFilter === 'alive' && !b.is_on_map) return false;
-      if (stFilter === 'rest' && b.is_on_map) return false;
-      if (q) {
-        var hay = [b.name, b.group, b.map_name, b.target_name, b.boss_id].join(' ').toLowerCase();
-        if (hay.indexOf(q) === -1) return false;
-      }
-      return true;
-    });
-
-    if (!filtered.length) {
-      tb.innerHTML = '<tr><td colspan="8" class="empty-row">Không có Boss nào khớp bộ lọc hiện tại.</td></tr>';
-      return;
-    }
-
-    tb.innerHTML = filtered.map(function (b) {
-      var pullDisabled = b.is_on_map ? '' : ' disabled title="Boss đang nghỉ, chưa ở trên bản đồ"';
-      return '<tr>'
-        + '<td>' + formatBossNameCell(b) + '</td>'
-        + '<td><span class="badge badge-muted">' + esc(b.group || '—') + '</span></td>'
-        + '<td>' + formatBossStatusBadge(b) + '</td>'
-        + '<td>' + formatBossHpCell(b) + '</td>'
-        + '<td class="col-num">' + fmt(b.dame) + '</td>'
-        + '<td>' + formatBossLocationCell(b) + '</td>'
-        + '<td>' + (b.target_name ? '<strong>' + esc(b.target_name) + '</strong>' : '<span style="color:var(--ink-muted);">—</span>') + '</td>'
-        + '<td><button type="button" class="btn btn-sm btn-primary" data-ov-pull="' + b.uid + '"' + pullDisabled + '>Kéo Player</button></td>'
-        + '</tr>';
-    }).join('');
-
-    tb.querySelectorAll('[data-ov-pull]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var uid = Number(btn.dataset.ovPull);
-        var boss = (info.rows || []).find(function (r) { return Number(r.uid) === uid; });
-        if (boss) openPullBossModal(boss);
-      });
-    });
-  }
-
-  document.getElementById('ovBossSearch').addEventListener('input', debounce(renderOverviewBosses, 120));
-  document.getElementById('ovBossState').addEventListener('change', renderOverviewBosses);
+  // (Overview boss/events widgets removed — full views stay on dedicated sidebar tabs)
 
   // 1B. BOSSES & PULL MAP
   async function loadBosses() {

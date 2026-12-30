@@ -32,7 +32,7 @@ $adminId = (int)$currentUser['id'];
         <div class="nav-group-label">Vận Hành</div>
         <button type="button" class="nav-btn is-active" data-view="overview">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-          <span>Tổng Quan &amp; Live Ops</span>
+          <span>Tổng Quan Server</span>
         </button>
         <button type="button" class="nav-btn" data-view="bosses">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>
@@ -129,7 +129,7 @@ $adminId = (int)$currentUser['id'];
 
     <div class="main-col">
       <header class="topbar">
-        <h1 id="topbarTitle" class="topbar-title">Tổng Quan &amp; Live Ops</h1>
+        <h1 id="topbarTitle" class="topbar-title">Tổng Quan Server</h1>
         <div class="topbar-right">
           <span class="badge <?= APP_ENV === 'prod' ? 'badge-ok' : 'badge-warn' ?>">ENV: <?= strtoupper(e(APP_ENV)) ?></span>
           <span id="bridgePill" class="bridge-pill">
@@ -141,78 +141,24 @@ $adminId = (int)$currentUser['id'];
       </header>
 
       <main class="content">
-        <!-- 1. OVERVIEW -->
+        <!-- 1. OVERVIEW: SERVER & ONLINE ACCOUNTS -->
         <section id="view-overview" class="view-panel is-active">
           <div id="statsGrid" class="stats-grid"></div>
-
-          <!-- Sự kiện đang bật summary bar -->
-          <div class="card">
-            <div class="card-head">
-              <div class="toolbar" style="gap:10px;">
-                <h2>Sự Kiện Đang Bật</h2>
-                <span id="ovEventsSyncMeta" class="badge badge-muted">Đang tải...</span>
-              </div>
-              <button type="button" class="btn btn-sm btn-primary" data-jump-view="events">Cấu hình Sự Kiện</button>
-            </div>
-            <div class="card-body" style="padding:12px 16px;">
-              <div id="ovEventsBadges" class="events-summary-bar">
-                <span class="badge badge-muted">Đang tải danh sách sự kiện...</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Toàn Bộ Thông Tin Boss Live -->
-          <div class="card">
-            <div class="card-head">
-              <div class="toolbar" style="gap:10px;">
-                <h2>Toàn Bộ Thông Tin Boss Live</h2>
-                <div id="ovBossKpiPills" class="boss-kpi-pills"></div>
-              </div>
-              <button type="button" class="btn btn-sm btn-primary" data-jump-view="bosses">Mở Quản Lý Boss đầy đủ</button>
-            </div>
-            <div class="card-body" style="padding:12px 16px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:10px;">
-              <div class="toolbar" style="justify-content:space-between;">
-                <div class="toolbar" style="flex:1;min-width:min(100%,240px);">
-                  <input id="ovBossSearch" class="input" style="width:100%;max-width:280px;" placeholder="Tìm tên Boss, nhóm, bản đồ...">
-                  <select id="ovBossState" class="select" style="width:170px;max-width:100%;">
-                    <option value="all">Trạng thái: Tất cả</option>
-                    <option value="alive">Đang trên Map</option>
-                    <option value="rest">Đang nghỉ</option>
-                  </select>
-                </div>
-                <span style="font-size:12px;color:var(--ink-muted);">Bấm <strong>Kéo Player</strong> để đưa người chơi tới thẳng vị trí Boss</span>
-              </div>
-              <div id="ovBossOfflineBanner" class="bridge-offline-banner" style="display:none;">
-                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                <div>
-                  <strong>Java Live Bridge đang tắt (Chế độ Offline)</strong>
-                  <span>Bảng thông tin Boss Live, HP theo thời gian thực và tính năng Kéo Player sẽ tự động cập nhật ngay khi Server Java khởi chạy cùng Live Bridge.</span>
-                </div>
-              </div>
-            </div>
-            <div class="table-wrap">
-              <table class="table">
-                <thead>
-                  <tr>
-                    <th>Tên Boss</th>
-                    <th>Nhóm</th>
-                    <th>Trạng thái</th>
-                    <th>HP / Max HP</th>
-                    <th class="col-num">Sức đánh</th>
-                    <th>Bản đồ / Khu</th>
-                    <th>Mục tiêu</th>
-                    <th>Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody id="ovBossTableBody"><tr><td colspan="8" class="empty-row">Đang tải thông tin Boss Live...</td></tr></tbody>
-              </table>
-            </div>
-          </div>
 
           <div class="grid-2">
             <div class="card">
               <div class="card-head">
-                <h2>Điều khiển nhanh Live Server</h2>
+                <h2>Thông Tin Máy Chủ</h2>
+                <span id="ovSrvStatusBadge" class="badge badge-muted">Chờ kết nối Bridge</span>
+              </div>
+              <div class="card-body" id="ovServerInfo">
+                <div style="color:var(--ink-muted);font-size:13px;">Đang tải thông tin máy chủ...</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2>Điều Khiển Nhanh Server</h2>
                 <span id="liveServerMeta" class="badge badge-muted">Chờ kết nối Bridge</span>
               </div>
               <div class="card-body" style="display:flex;flex-direction:column;gap:12px;">
@@ -255,29 +201,44 @@ $adminId = (int)$currentUser['id'];
                 </div>
               </div>
             </div>
-
-            <div class="card">
-              <div class="card-head">
-                <h2>Top 5 Sức Mạnh</h2>
-                <button type="button" class="btn btn-sm btn-primary" data-jump-view="push">Push Đồ ngay</button>
-              </div>
-              <div class="table-wrap">
-                <table class="table">
-                  <thead><tr><th>Nhân vật</th><th class="col-num">Sức mạnh</th><th class="col-num">Thao tác</th></tr></thead>
-                  <tbody id="ovTopPlayers"><tr><td colspan="3" class="empty-row">Đang tải...</td></tr></tbody>
-                </table>
-              </div>
-            </div>
           </div>
 
           <div class="card">
             <div class="card-head">
-              <h2>Người chơi đang Online (từ Java Live Bridge)</h2>
+              <div class="toolbar" style="gap:10px;">
+                <h2>Tài Khoản &amp; Nhân Vật Đang Online</h2>
+                <span id="ovOnlineCountBadge" class="badge badge-muted num">0 online</span>
+              </div>
+              <div class="toolbar" style="gap:10px;">
+                <input id="ovOnlineSearch" class="input" style="width:240px;max-width:100%;" placeholder="Tìm tên NV, tài khoản, map, IP...">
+                <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:12.5px;color:var(--ink-muted);white-space:nowrap;">
+                  <input type="checkbox" id="ovAutoRefreshToggle" checked style="width:14px;height:14px;accent-color:var(--ok);"> Tự làm mới 15s
+                </label>
+              </div>
+            </div>
+            <div id="ovOnlineOfflineBanner" class="card-body" style="display:none;padding:12px 16px;border-bottom:1px solid var(--border);">
+              <div class="bridge-offline-banner" style="margin:0;">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                <div>
+                  <strong>Java Live Bridge đang tắt (Chế độ Offline)</strong>
+                  <span>Danh sách tài khoản đang online, RAM/CPU và Uptime sẽ tự động cập nhật ngay khi Server Java khởi chạy cùng Live Bridge.</span>
+                </div>
+              </div>
             </div>
             <div class="table-wrap">
               <table class="table">
-                <thead><tr><th>ID</th><th>Tên nhân vật</th><th>Map</th><th>Thao tác</th></tr></thead>
-                <tbody id="ovOnlineList"><tr><td colspan="4" class="empty-row">Live Bridge chưa bật hoặc chưa có người chơi online.</td></tr></tbody>
+                <thead>
+                  <tr>
+                    <th>Nhân vật</th>
+                    <th>Tài khoản</th>
+                    <th class="col-num">Sức mạnh</th>
+                    <th>Vị trí (Map / Khu)</th>
+                    <th class="col-num">Số dư / Tổng nạp</th>
+                    <th>IP</th>
+                    <th class="col-num">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="ovOnlineList"><tr><td colspan="7" class="empty-row">Đang tải danh sách tài khoản đang online...</td></tr></tbody>
               </table>
             </div>
           </div>

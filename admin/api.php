@@ -1178,46 +1178,76 @@ try {
         case 'overview': {
             $health = admin_bridge_health();
             $bridgeOverview = null;
-            $bossesPayload = [
-                'online' => false,
-                'stats' => [
-                    'total' => 0,
-                    'alive_on_map' => 0,
-                    'resting' => 0,
-                    'ratio_reward' => 10,
-                ],
-                'rows' => [],
-            ];
             if ($health['online']) {
                 $br = admin_bridge_call('dashboard_overview', [], 'GET', $currentUser);
                 if (admin_bridge_is_ok($br)) {
                     $bridgeOverview = $br['data'];
                 }
-                $brBosses = admin_bridge_call('bosses_list', ['state' => 'all'], 'GET', $currentUser);
-                if (admin_bridge_is_ok($brBosses)) {
-                    $bossesPayload = [
-                        'online' => true,
-                        'stats' => is_array($brBosses['data']['stats'] ?? null)
-                            ? $brBosses['data']['stats']
-                            : ['total' => 0, 'alive_on_map' => 0, 'resting' => 0, 'ratio_reward' => 10],
-                        'rows' => is_array($brBosses['data']['rows'] ?? null)
-                            ? $brBosses['data']['rows']
-                            : [],
-                    ];
-                }
             }
 
-            $bridgeEventMap = null;
-            $eventsSynced = false;
-            $bridgeEventPath = null;
-            if (is_array($bridgeOverview) && isset($bridgeOverview['events']['events']) && is_array($bridgeOverview['events']['events'])) {
-                $bridgeEventMap = $bridgeOverview['events']['events'];
-                $eventsSynced = true;
-                if (!empty($bridgeOverview['events']['path'])) {
-                    $bridgeEventPath = (string)$bridgeOverview['events']['path'];
+            $serverData = is_array($bridgeOverview['server'] ?? null) ? $bridgeOverview['server'] : null;
+            $onlineAccountsCount = 0;
+            if (is_array($serverData) && !empty($serverData['online_list']) && is_array($serverData['online_list'])) {
+                $pIds = [];
+                foreach ($serverData['online_list'] as $op) {
+                    if (is_array($op) && isset($op['id']) && (int)$op['id'] > 0) {
+                        $pIds[] = (int)$op['id'];
+                    }
                 }
+                $pIds = array_values(array_unique($pIds));
+                $dbMap = [];
+                if (!empty($pIds)) {
+                    try {
+                        $ph = implode(',', array_fill(0, count($pIds), '?'));
+                        $st = $pdo->prepare(
+                            'SELECT p.id, p.account_id, p.name, p.head, p.gender, p.data_point, ' .
+                            'a.username, a.ip_address, a.vnd, a.tongnap, a.active, a.is_admin, a.last_time_login ' .
+                            'FROM player p LEFT JOIN account a ON a.id = p.account_id ' .
+                            "WHERE p.id IN ({$ph})"
+                        );
+                        $st->execute($pIds);
+                        foreach ($st->fetchAll() as $row) {
+                            $dp = json_decode((string)($row['data_point'] ?? ''), true);
+                            $row['power'] = is_array($dp) && isset($dp[1]) ? (int)$dp[1] : 0;
+                            $dbMap[(int)$row['id']] = $row;
+                        }
+                    } catch (Throwable $_e) {
+                        $dbMap = [];
+                    }
+                }
+                $accSeen = [];
+                $enriched = [];
+                foreach ($serverData['online_list'] as $op) {
+                    if (!is_array($op)) {
+                        continue;
+                    }
+                    $pid = (int)($op['id'] ?? 0);
+                    $extra = $dbMap[$pid] ?? null;
+                    if (is_array($extra)) {
+                        $op['account_id'] = (int)($extra['account_id'] ?? 0);
+                        $op['username'] = (string)($extra['username'] ?? '');
+                        $op['ip_address'] = (string)($extra['ip_address'] ?? '');
+                        $op['vnd'] = (int)($extra['vnd'] ?? 0);
+                        $op['tongnap'] = (int)($extra['tongnap'] ?? 0);
+                        $op['active'] = (int)($extra['active'] ?? 0);
+                        $op['is_admin'] = (int)($extra['is_admin'] ?? 0);
+                        $op['power'] = (int)($extra['power'] ?? 0);
+                        $op['last_time_login'] = (string)($extra['last_time_login'] ?? '');
+                        if (!isset($op['gender']) && isset($extra['gender'])) {
+                            $op['gender'] = (int)$extra['gender'];
+                        }
+                        if (!isset($op['head']) && isset($extra['head'])) {
+                            $op['head'] = (int)$extra['head'];
+                        }
+                        if ($op['account_id'] > 0) {
+                            $accSeen[$op['account_id']] = true;
+                        }
+                    }
+                    $enriched[] = $op;
+                }
+                $serverData['online_list'] = $enriched;
+                $onlineAccountsCount = count($accSeen);
             }
-            $eventsState = admin_read_events_state($bridgeEventMap, $eventsSynced, $bridgeEventPath);
 
             $stats = [
                 'accounts' => (int)$pdo->query('SELECT COUNT(*) FROM account')->fetchColumn(),
@@ -1228,27 +1258,8 @@ try {
                 'total_nap' => (int)$pdo->query('SELECT COALESCE(SUM(tongnap),0) FROM account')->fetchColumn(),
                 'admins' => (int)$pdo->query('SELECT COUNT(*) FROM account WHERE is_admin = 1')->fetchColumn(),
                 'banned' => (int)$pdo->query('SELECT COUNT(*) FROM account WHERE ban = 1')->fetchColumn(),
+                'online_accounts_count' => $onlineAccountsCount,
             ];
-
-            $topPlayers = $pdo->query(
-                'SELECT p.id, p.name, p.head, p.gender, p.data_point, c.NAME AS clan_name ' .
-                'FROM player p LEFT JOIN clan c ON c.id = p.clan_id AND p.clan_id >= 0 ' .
-                'ORDER BY p.id ASC LIMIT 100'
-            )->fetchAll();
-            $parsedTop = [];
-            foreach ($topPlayers as $tp) {
-                $dp = json_decode((string)$tp['data_point'], true);
-                $parsedTop[] = [
-                    'id' => (int)$tp['id'],
-                    'name' => (string)$tp['name'],
-                    'head' => (int)$tp['head'],
-                    'gender' => (int)$tp['gender'],
-                    'clan_name' => (string)($tp['clan_name'] ?? ''),
-                    'power' => is_array($dp) && isset($dp[1]) ? (int)$dp[1] : 0,
-                ];
-            }
-            usort($parsedTop, static fn($a, $b) => $b['power'] <=> $a['power']);
-            $parsedTop = array_slice($parsedTop, 0, 5);
 
             $ratesState = admin_read_server_rates();
             if ($health['online']) {
@@ -1267,12 +1278,10 @@ try {
             admin_json_response([
                 'ok' => true,
                 'bridge' => $health,
-                'server' => $bridgeOverview['server'] ?? null,
+                'server' => $serverData,
                 'stats' => $stats,
                 'rates' => $ratesState,
-                'top_players' => $parsedTop,
-                'bosses' => $bossesPayload,
-                'events' => $eventsState,
+                'db_time' => date('d/m/Y H:i:s'),
                 'logs' => admin_read_audit_logs(15),
             ]);
         }

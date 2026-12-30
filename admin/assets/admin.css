@@ -1610,6 +1610,85 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 .status-dot-sm.is-warn { color: #fbbf24; }
 .status-dot-sm.is-err { color: #f87171; }
 
+/* Overview Server Info Meters & KV Grid */
+.srv-meter-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.srv-meter-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+}
+
+.srv-meter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink-muted);
+  margin-bottom: 6px;
+}
+
+.srv-meter-head strong {
+  color: var(--ink);
+  font-size: 12.5px;
+}
+
+.srv-meter-bar {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface-input);
+  overflow: hidden;
+}
+
+.srv-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ok);
+  transition: width 0.25s var(--ease);
+}
+
+.srv-meter-fill.is-warn { background: var(--accent); }
+.srv-meter-fill.is-err { background: var(--err); }
+
+.srv-kv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.srv-kv-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: rgba(11, 15, 24, 0.55);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 11px;
+  min-width: 0;
+}
+
+.srv-kv-k {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+.srv-kv-v {
+  font-size: 13px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 520px) {
+  .srv-meter-grid, .srv-kv-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* Responsive */
 @media (max-width: 1100px) {
   .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
