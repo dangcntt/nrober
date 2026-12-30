@@ -797,3 +797,15 @@ FE Unity đã cập nhật thêm thanh HUD tên map/khu/tọa độ/ngày giờ,
 - **Chi tiết đầy đủ gửi FE (Mục 5):** [`docs/FE_PROMPT_NEW_MAPS_REBUILD_AND_OCEAN_HUD.md`](FE_PROMPT_NEW_MAPS_REBUILD_AND_OCEAN_HUD.md)
 - **Tách riêng KS Boss & công cụ Admin:** ghi nhận `AutoKsBoss.cs` (`Q` / `/ksboss`, 3 giai đoạn kết liễu 1-hit ở ngưỡng `≤ oneHit`) và `BossComboMacro.cs` (`508403e5a`, `local-custom`, `SmartKsFinish`). Theo yêu cầu của Admin, **tuyệt đối không đưa** KS Boss, `BossComboMacro`, hay công cụ Admin vào hướng dẫn người chơi trên web (`docs/HUONG_DAN_SU_DUNG_MOD.md` & bài viết web `#142` đã lọc sạch). Nếu phát hành bản public cho người chơi thường, FE nên tách bằng cờ compile/build hoặc ẩn hoàn toàn ở UI & phím tắt public.
 - **Fix nhỏ `Mod/Auto/AutoOxy.cs`:** hiện chỉ tìm `#1993`, nhưng Backend (`UseItem.java`) hỗ trợ cả **`#1898` (*Bình Oxy Ma Giới*)** và **`#1993`** → đề nghị FE quét cả hai ID.
+
+---
+
+## H13. Sửa lỗi Quả Cầu Kênh Khi (`id=10`) & Makankosappo (`id=11`) — BE xong, FE harden chống kẹt `isLockMove`
+
+- **Chi tiết đầy đủ gửi FE (Mục 6):** [`docs/FE_PROMPT_NEW_MAPS_REBUILD_AND_OCEAN_HUD.md`](FE_PROMPT_NEW_MAPS_REBUILD_AND_OCEAN_HUD.md)
+- **BE đã sửa xong (`SkillService.java`, `ChangeMapService.java`):**
+  - Tách luồng người chơi thật (3 gói: `-45 sub 4` #1 → bỏ qua echo `-45 sub 4` #2 trong cửa sổ tụ → gói `54`/`-60` #3 có mục tiêu mới nổ sát thương & trừ MP/hồi chiêu), giữ nguyên luồng 2 lần gọi cho Boss/Pet/Bot.
+  - Bổ sung `sendPlayerStopChargeSkill()` (`Message -45 sub 5`) gửi về client khi từ chối `status=4` (cooldown/MP/hiệu ứng/hết thể lực), khi đổi chiêu khác, hoặc khi ném cầu/bắn laze xong; xóa cờ `prepareQCKK`/`prepareLaze`/`prepareTuSat` khi đổi map.
+- **Đầu việc FE Unity bổ sung:**
+  1. `Mod/Auto/AutoSendAttack.cs`: bỏ qua auto-attack khi `myChar.isFlyAndCharge || myChar.isStandAndCharge || myChar.isUseSkillAfterCharge || myChar.isLockMove || myskill.template.id == 10 || myskill.template.id == 11`.
+  2. `Char.cs`: gọi `stopUseChargeSkill()` ở các nhánh `return` sớm trong `setSkillPaint()` (dòng `4494–4519`) và khi `updateSkillPaint()` (dòng `2920–2962`) xóa `skillPaint = null` với `dart == null` để không bao giờ kẹt `isLockMove` / `isCreateDark`.

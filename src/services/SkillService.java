@@ -98,6 +98,9 @@ public class SkillService {
             }
         }
         if (player.playerSkill == null || player.playerSkill.skillSelect == null || player.playerSkill.skillSelect.template == null) {
+            if (status == 4) {
+                sendPlayerStopChargeSkill(player);
+            }
             return false;
         }
         if (player.playerSkill.skillSelect.template.type == 2
@@ -113,6 +116,21 @@ public class SkillService {
                 || (plTarget != null && !canAttackPlayer(player, plTarget))
                 || (mobTarget != null && mobTarget.isDie())
                 || !canUseSkillWithMana(player) || !canUseSkillWithCooldown(player)) {
+            if (status == 4) {
+                player.playerSkill.prepareQCKK = false;
+                player.playerSkill.prepareLaze = false;
+                sendPlayerStopChargeSkill(player);
+                if (!canUseSkillWithCooldown(player)) {
+                    Service.gI().sendTimeSkill(player);
+                }
+            } else if ((plTarget != null && !canAttackPlayer(player, plTarget))
+                    || (mobTarget != null && mobTarget.isDie())) {
+                if (player.playerSkill.prepareQCKK || player.playerSkill.prepareLaze) {
+                    player.playerSkill.prepareQCKK = false;
+                    player.playerSkill.prepareLaze = false;
+                    sendPlayerStopChargeSkill(player);
+                }
+            }
             return false;
         }
         if (player.effectSkill != null && player.effectSkill.isHaveEffectSkill() && player.effectSkill.useTroi) {
@@ -452,6 +470,12 @@ public class SkillService {
                         }
                     }
                 } else {
+                    if (player.playerSkill.skillSelect.template.id == Skill.QUA_CAU_KENH_KHI
+                            || player.playerSkill.skillSelect.template.id == Skill.MAKANKOSAPPO) {
+                        player.playerSkill.prepareQCKK = false;
+                        player.playerSkill.prepareLaze = false;
+                        sendPlayerStopChargeSkill(player);
+                    }
                     Service.gI().sendThongBao(player, "Thể lực đã cạn kiệt, hãy nghỉ ngơi để lấy lại sức");
                     return;
                 }
@@ -511,33 +535,82 @@ public class SkillService {
                 break;
             //******************************************************************
             case Skill.QUA_CAU_KENH_KHI:
-                if (!player.playerSkill.prepareQCKK) {
-                    //bắt đầu tụ quả cầu
-                    player.playerSkill.prepareQCKK = true;
-                    player.playerSkill.lastTimePrepareQCKK = System.currentTimeMillis();
-                    sendPlayerPrepareSkill(player, 4000);
-                } else {
-                    if (!player.isBoss && !player.isPet && !Util.canDoWithTime(player.playerSkill.lastTimePrepareQCKK, 3500)) {
-                        player.playerSkill.skillSelect.lastTimeUseThisSkill = System.currentTimeMillis();
+                if (player.isBoss || player.isPet || player.isBot) {
+                    if (!player.playerSkill.prepareQCKK) {
+                        //bắt đầu tụ quả cầu
+                        player.playerSkill.prepareQCKK = true;
+                        player.playerSkill.lastTimePrepareQCKK = System.currentTimeMillis();
+                        sendPlayerPrepareSkill(player, 4000);
+                    } else {
+                        //ném cầu
                         player.playerSkill.prepareQCKK = false;
-                        return;
-                    }
-                    //ném cầu
-                    player.playerSkill.prepareQCKK = false;
-                    Set<Mob> qckkMobs = Collections.newSetFromMap(new IdentityHashMap<>());
-                    if (plTarget != null) {
-                        playerAttackPlayer(player, plTarget, false);
-                        if (!player.isBoss && player.zone != null && player.zone.mobs != null) {
-                            for (Mob mob : new ArrayList<>(player.zone.mobs)) {
-                                if (mob != null && !mob.isDie()
-                                        && Util.getDistance(plTarget, mob) <= SkillUtil.getRangeQCKK(player.playerSkill.skillSelect.point)) {
-                                    qckkMobs.add(mob);
+                        Set<Mob> qckkMobs = Collections.newSetFromMap(new IdentityHashMap<>());
+                        if (plTarget != null) {
+                            playerAttackPlayer(player, plTarget, false);
+                            if (!player.isBoss && player.zone != null && player.zone.mobs != null) {
+                                for (Mob mob : new ArrayList<>(player.zone.mobs)) {
+                                    if (mob != null && !mob.isDie()
+                                            && Util.getDistance(plTarget, mob) <= SkillUtil.getRangeQCKK(player.playerSkill.skillSelect.point)) {
+                                        qckkMobs.add(mob);
+                                    }
                                 }
                             }
                         }
+                        if (mobTarget != null) {
+                            if (!player.isBoss) {
+                                playerAttackMob(player, mobTarget, false, true);
+                                qckkMobs.remove(mobTarget);
+                                if (player.zone != null && player.zone.mobs != null) {
+                                    for (Mob mob : new ArrayList<>(player.zone.mobs)) {
+                                        if (mob != null && !mob.equals(mobTarget) && !mob.isDie()
+                                                && Util.getDistance(mob, mobTarget) <= SkillUtil.getRangeQCKK(player.playerSkill.skillSelect.point)) {
+                                            qckkMobs.add(mob);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        for (Mob mob : qckkMobs) {
+                            mob.injured(player, player.nPoint.getDameAttack(true), true);
+                        }
+                        PlayerService.gI().sendInfoHpMpMoney(player);
+                        affterUseSkill(player, player.playerSkill.skillSelect.template.id);
                     }
-                    if (mobTarget != null) {
-                        if (!player.isBoss) {
+                } else {
+                    boolean hasTarget = (plTarget != null || mobTarget != null);
+                    if (!hasTarget) {
+                        long elapsedQckk = System.currentTimeMillis() - player.playerSkill.lastTimePrepareQCKK;
+                        if (player.playerSkill.prepareQCKK && elapsedQckk >= 2400L && elapsedQckk <= 6000L) {
+                            // Gói echo thứ 2 (-45 status=4) từ setSkillPaint() sau khi tụ xong: giữ nguyên trạng thái chờ gói ném cầu kèm mục tiêu
+                            return;
+                        }
+                        // Bắt đầu tụ quả cầu (gói #1) hoặc tụ lại sau khi hủy / quá hạn
+                        player.playerSkill.prepareQCKK = true;
+                        player.playerSkill.lastTimePrepareQCKK = System.currentTimeMillis();
+                        sendPlayerPrepareSkill(player, 4000);
+                        return;
+                    } else {
+                        if (!player.playerSkill.prepareQCKK) {
+                            return;
+                        }
+                        if (!Util.canDoWithTime(player.playerSkill.lastTimePrepareQCKK, 2500)) {
+                            return;
+                        }
+                        // Ném cầu (gói #3 có mục tiêu)
+                        player.playerSkill.prepareQCKK = false;
+                        Set<Mob> qckkMobs = Collections.newSetFromMap(new IdentityHashMap<>());
+                        if (plTarget != null) {
+                            playerAttackPlayer(player, plTarget, false);
+                            if (player.zone != null && player.zone.mobs != null) {
+                                for (Mob mob : new ArrayList<>(player.zone.mobs)) {
+                                    if (mob != null && !mob.isDie()
+                                            && Util.getDistance(plTarget, mob) <= SkillUtil.getRangeQCKK(player.playerSkill.skillSelect.point)) {
+                                        qckkMobs.add(mob);
+                                    }
+                                }
+                            }
+                        }
+                        if (mobTarget != null) {
                             playerAttackMob(player, mobTarget, false, true);
                             qckkMobs.remove(mobTarget);
                             if (player.zone != null && player.zone.mobs != null) {
@@ -549,37 +622,67 @@ public class SkillService {
                                 }
                             }
                         }
+                        for (Mob mob : qckkMobs) {
+                            mob.injured(player, player.nPoint.getDameAttack(true), true);
+                        }
+                        PlayerService.gI().sendInfoHpMpMoney(player);
+                        affterUseSkill(player, player.playerSkill.skillSelect.template.id);
+                        sendPlayerStopChargeSkill(player);
                     }
-                    for (Mob mob : qckkMobs) {
-                        mob.injured(player, player.nPoint.getDameAttack(true), true);
-                    }
-                    PlayerService.gI().sendInfoHpMpMoney(player);
-                    affterUseSkill(player, player.playerSkill.skillSelect.template.id);
                 }
                 break;
             case Skill.MAKANKOSAPPO:
-                if (!player.playerSkill.prepareLaze) {
-                    //bắt đầu nạp laze
-                    player.playerSkill.prepareLaze = true;
-                    player.playerSkill.lastTimePrepareLaze = System.currentTimeMillis();
-                    sendPlayerPrepareSkill(player, 3000);
-                } else {
-                    if (!player.isBoss && !player.isPet && !Util.canDoWithTime(player.playerSkill.lastTimePrepareLaze, 2500)) {
-                        player.playerSkill.skillSelect.lastTimeUseThisSkill = System.currentTimeMillis();
+                if (player.isBoss || player.isPet || player.isBot) {
+                    if (!player.playerSkill.prepareLaze) {
+                        //bắt đầu nạp laze
+                        player.playerSkill.prepareLaze = true;
+                        player.playerSkill.lastTimePrepareLaze = System.currentTimeMillis();
+                        sendPlayerPrepareSkill(player, 3000);
+                    } else {
+                        //bắn laze
                         player.playerSkill.prepareLaze = false;
+                        if (plTarget != null) {
+                            playerAttackPlayer(player, plTarget, false);
+                        }
+                        if (mobTarget != null) {
+                            playerAttackMob(player, mobTarget, false, true);
+                        }
+                        affterUseSkill(player, player.playerSkill.skillSelect.template.id);
+                    }
+                    PlayerService.gI().sendInfoHpMpMoney(player);
+                } else {
+                    boolean hasTarget = (plTarget != null || mobTarget != null);
+                    if (!hasTarget) {
+                        long elapsedLaze = System.currentTimeMillis() - player.playerSkill.lastTimePrepareLaze;
+                        if (player.playerSkill.prepareLaze && elapsedLaze >= 1400L && elapsedLaze <= 5000L) {
+                            // Gói echo thứ 2 (-45 status=4) từ setSkillPaint() sau khi nạp xong: giữ nguyên trạng thái chờ gói bắn kèm mục tiêu
+                            return;
+                        }
+                        // Bắt đầu nạp laze (gói #1) hoặc nạp lại sau khi hủy / quá hạn
+                        player.playerSkill.prepareLaze = true;
+                        player.playerSkill.lastTimePrepareLaze = System.currentTimeMillis();
+                        sendPlayerPrepareSkill(player, 3000);
                         return;
+                    } else {
+                        if (!player.playerSkill.prepareLaze) {
+                            return;
+                        }
+                        if (!Util.canDoWithTime(player.playerSkill.lastTimePrepareLaze, 1500)) {
+                            return;
+                        }
+                        // Bắn laze (gói #3 có mục tiêu)
+                        player.playerSkill.prepareLaze = false;
+                        if (plTarget != null) {
+                            playerAttackPlayer(player, plTarget, false);
+                        }
+                        if (mobTarget != null) {
+                            playerAttackMob(player, mobTarget, false, true);
+                        }
+                        affterUseSkill(player, player.playerSkill.skillSelect.template.id);
+                        sendPlayerStopChargeSkill(player);
+                        PlayerService.gI().sendInfoHpMpMoney(player);
                     }
-                    //bắn laze
-                    player.playerSkill.prepareLaze = false;
-                    if (plTarget != null) {
-                        playerAttackPlayer(player, plTarget, false);
-                    }
-                    if (mobTarget != null) {
-                        playerAttackMob(player, mobTarget, false, true);
-                    }
-                    affterUseSkill(player, player.playerSkill.skillSelect.template.id);
                 }
-                PlayerService.gI().sendInfoHpMpMoney(player);
                 break;
             case Skill.SOCOLA:
                 EffectSkillService.gI().sendEffectUseSkill(player, Skill.SOCOLA);
@@ -1200,6 +1303,27 @@ public class SkillService {
         }
     }
 
+    public void sendPlayerStopChargeSkill(Player player) {
+        if (player == null || player.playerSkill == null) {
+            return;
+        }
+        Message msg = null;
+        try {
+            msg = new Message(-45);
+            msg.writer().writeByte(5);
+            msg.writer().writeInt((int) player.id);
+            short skillId = (player.playerSkill.skillSelect != null) ? player.playerSkill.skillSelect.skillId : -1;
+            msg.writer().writeShort(skillId);
+            Service.gI().sendMessAllPlayerInMap(player, msg);
+        } catch (Exception e) {
+            Logger.logException(SkillService.class, e);
+        } finally {
+            if (msg != null) {
+                msg.cleanup();
+            }
+        }
+    }
+
     public void sendPlayerPrepareBom(Player player, int affterMiliseconds) {
         Message msg = null;
         try {
@@ -1464,8 +1588,15 @@ public class SkillService {
         if (player == null || player.playerSkill == null || player.playerSkill.skills == null) {
             return;
         }
+        Skill oldSkill = player.playerSkill.skillSelect;
         for (Skill skill : player.playerSkill.skills) {
             if (skill != null && skill.skillId != -1 && skill.template != null && skill.template.id == skillId) {
+                if (oldSkill != null && oldSkill != skill
+                        && (player.playerSkill.prepareQCKK || player.playerSkill.prepareLaze)) {
+                    player.playerSkill.prepareQCKK = false;
+                    player.playerSkill.prepareLaze = false;
+                    sendPlayerStopChargeSkill(player);
+                }
                 player.playerSkill.skillSelect = skill;
                 break;
             }

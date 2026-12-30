@@ -150,3 +150,21 @@ Mở **Bảng Tổng Hiệu Ứng & Chỉ Số Cộng Dồn** (panel phụ nổi
 - Hiện `AutoOxy.cs` đang gán cứng `ITEM_BINH_OXY = 1993` nên chỉ tìm đúng item `#1993` trong hành trang.
 - Trong khi đó Backend (`src/services_func/UseItem.java`) hỗ trợ **cả `#1898` (*Bình Oxy Ma Giới*) lẫn `#1993`** (cùng gọi `useBinhOxyMaGioi`).
 - **Yêu cầu FE sửa:** cập nhật `AutoOxy.cs` quét **cả `#1898` và `#1993`** (ưu tiên loại đang có trong hành trang, và cập nhật câu thông báo cho khớp) để không báo nhầm *"Hết Bình Oxy"* khi người chơi mang bình `#1898`.
+
+---
+
+## 6. `[P0]` H13 — Sửa lỗi kẹt di chuyển & xung đột Auto khi dùng Quả Cầu Kênh Khi (`id=10`) / Makankosappo (`id=11`)
+
+> Backend đã sửa xong luồng 3 gói tin (`-45 status=4` #1 → echo `-45 status=4` #2 → `54`/`-60` #3) và chủ động gửi `Message -45 sub 5` (`stopUseChargeSkill`) khi từ chối/hủy/xong chiêu. Phía FE Unity cần bổ sung 2 lớp bảo vệ để không bao giờ bị khóa `isLockMove` / `isCreateDark` vĩnh viễn:
+
+1. **`Mod/Auto/AutoSendAttack.cs`:**
+   - Bỏ qua tự động gửi gói tấn công khi nhân vật đang tụ hoặc dùng skill tụ:
+     ```csharp
+     if (myChar.isFlyAndCharge || myChar.isStandAndCharge || myChar.isUseSkillAfterCharge || myChar.isLockMove
+         || myskill.template.id == 10 || myskill.template.id == 11)
+         return;
+     ```
+   - Tránh việc `AutoSendAttack` ghi đè `myskill.lastTimeUseThisSkill` giữa lúc đang tụ khiến `Char.setSkillPaint()` thoát sớm ở dòng `4518` mà không gọi `stopUseChargeSkill()`.
+2. **`Char.cs` (`setSkillPaint` & `updateSkillPaint`):**
+   - Trong `setSkillPaint()` (các nhánh `return` sớm khoảng dòng `4494–4519`): nếu đang `isUseSkillAfterCharge || isCreateDark || isLockMove`, bắt buộc gọi `stopUseChargeSkill()` trước khi `return`.
+   - Trong `updateSkillPaint()` (khoảng dòng `2920–2962`): khi xóa `skillPaint = null` lúc `dart == null`, nếu đang `isUseSkillAfterCharge || isCreateDark`, gọi `stopUseChargeSkill()` để giải phóng hoàn toàn `isLockMove` & `isCreateDark`.

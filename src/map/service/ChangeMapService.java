@@ -357,6 +357,11 @@ public class ChangeMapService {
             if (pl.effectSkill.useTroi) {
                 EffectSkillService.gI().removeUseTroi(pl);
             }
+            if (pl.playerSkill != null) {
+                pl.playerSkill.prepareQCKK = false;
+                pl.playerSkill.prepareLaze = false;
+                pl.playerSkill.prepareTuSat = false;
+            }
             if (x != -1) {
                 pl.location.x = x;
             } else {
