@@ -1574,13 +1574,22 @@ public class NPoint {
     }
 
     public int getDameAttack(boolean isAttackMob) {
+        return getDameAttack(isAttackMob, null);
+    }
+
+    public int getDameAttack(boolean isAttackMob, Skill skillOverride) {
         setIsCrit();
         long dameAttack = this.dame;
         intrinsic = this.player.playerIntrinsic.intrinsic;
         percentDameIntrinsic = 0;
         int percentDameSkill = 0;
         int percentXDame = 0;
-        Skill skillSelect = player.playerSkill.skillSelect;
+        Skill skillSelect = (skillOverride != null && skillOverride.template != null)
+                ? skillOverride
+                : player.playerSkill.skillSelect;
+        if (skillSelect == null || skillSelect.template == null) {
+            return 0;
+        }
         if (skillSelect.template.id != Skill.DICH_CHUYEN_TUC_THOI && isCritTele) {
             isCrit = true;
             isCritTele = false;
@@ -1763,7 +1772,7 @@ public class NPoint {
                 -1, 1) * Util.nextInt((int) tempDameAttack
                 ) + 1);
 
-        if (player.effectSkin != null && player.effectSkin.isXChuong && (player.playerSkill.skillSelect.template.id == Skill.KAMEJOKO || player.playerSkill.skillSelect.template.id == Skill.ANTOMIC || player.playerSkill.skillSelect.template.id == Skill.MASENKO)) {
+        if (player.effectSkin != null && player.effectSkin.isXChuong && (skillSelect.template.id == Skill.KAMEJOKO || skillSelect.template.id == Skill.ANTOMIC || skillSelect.template.id == Skill.MASENKO)) {
             dameAttack *= xChuong;
             player.effectSkin.isXDame = true;
             player.effectSkin.isXChuong = false;

@@ -140,6 +140,8 @@ public class SkillService {
             if (status == 4) {
                 player.playerSkill.prepareQCKK = false;
                 player.playerSkill.prepareLaze = false;
+                player.playerSkill.qckkEchoSeen = false;
+                player.playerSkill.lazeEchoSeen = false;
                 sendPlayerStopChargeSkill(player);
                 if (!canUseSkillWithCooldown(player)) {
                     Service.gI().sendTimeSkill(player);
@@ -161,6 +163,8 @@ public class SkillService {
                 if (player.playerSkill.prepareQCKK || player.playerSkill.prepareLaze) {
                     player.playerSkill.prepareQCKK = false;
                     player.playerSkill.prepareLaze = false;
+                    player.playerSkill.qckkEchoSeen = false;
+                    player.playerSkill.lazeEchoSeen = false;
                     sendPlayerStopChargeSkill(player);
                 }
             }
@@ -193,6 +197,13 @@ public class SkillService {
             }
             short serverX = (short) player.location.x;
             short serverY = (short) player.location.y;
+            if (status == 20 && dx != null && dy != null && dx > 0 && dy > 0
+                    && Math.abs(dx - serverX) <= 150 && Math.abs(dy - serverY) <= 150) {
+                serverX = dx;
+                serverY = dy;
+                player.location.x = serverX;
+                player.location.y = serverY;
+            }
             byte safeDir = (byte) (dir == -1 ? -1 : 1);
             short targetX = (x != null && x >= 0) ? x : (short) (serverX + safeDir * 400);
             short targetY = (y != null && y >= 0)
@@ -212,7 +223,7 @@ public class SkillService {
             switch (skillId) {
                 case Skill.SUPER_KAME, Skill.LIEN_HOAN_CHUONG, Skill.MA_PHONG_BA -> {
                     player.newSkill.setSkillSpecial(safeDir, serverX, serverY, targetX, targetY);
-                    newSkillNotFocus(player, status);
+                    newSkillNotFocus(player, 20);
                     AchievementService.gI().checkDoneTask(player, ConstAchievement.TUYET_KY_THANH_THAO);
                 }
             }
@@ -293,37 +304,40 @@ public class SkillService {
                         playersMap = player.zone.getHumanoids();
                     }
 
+                    int originX = player.newSkill._xPlayer;
+                    int originY = player.newSkill._yPlayer;
+                    int rangeX = Math.max(400, (int) player.newSkill._xObjTaget);
+                    int rangeY = Math.max(120, (int) player.newSkill._yObjTaget);
+                    Skill specialSkill = player.newSkill.skillSelect;
+                    int curPlayerY = player.location != null ? player.location.y : originY;
+
                     for (Player playerMap : playersMap) {
-                        if (playerMap == null || playerMap.id == player.id) {
+                        if (playerMap == null || playerMap.id == player.id || playerMap.location == null || playerMap.isDie()) {
                             continue;
                         }
-                        if (player.newSkill.dir == -1 && player.location.x > playerMap.location.x && !playerMap.isDie()
-                                && Math.abs(playerMap.location.x - player.newSkill._xPlayer) <= player.newSkill._xObjTaget
-                                && Math.abs(playerMap.location.y - player.newSkill._yPlayer) <= player.newSkill._yObjTaget
-                                && this.canAttackPlayer(player, playerMap)) {
-                            this.playerAttackPlayer(player, playerMap, false);
-                        }
-                        if (player.newSkill.dir == 1 && player.location.x < playerMap.location.x && !playerMap.isDie()
-                                && Math.abs(playerMap.location.x - player.newSkill._xPlayer) <= player.newSkill._xObjTaget
-                                && Math.abs(playerMap.location.y - player.newSkill._yPlayer) <= player.newSkill._yObjTaget
-                                && this.canAttackPlayer(player, playerMap)) {
-                            this.playerAttackPlayer(player, playerMap, false);
+                        int tx = playerMap.location.x;
+                        int ty = playerMap.location.y;
+                        boolean inX = (player.newSkill.dir == -1)
+                                ? (tx <= originX + 60 && (originX - tx) <= rangeX)
+                                : (tx >= originX - 60 && (tx - originX) <= rangeX);
+                        boolean inY = Math.abs(ty - originY) <= rangeY || Math.abs(ty - curPlayerY) <= rangeY;
+                        if (inX && inY && this.canAttackPlayer(player, playerMap)) {
+                            this.playerAttackPlayer(player, playerMap, false, specialSkill);
                         }
                     }
-                    if (!player.isBoss) {
-                        for (Mob mobMap : player.zone.mobs) {
-                            if (mobMap == null) {
+                    if (!player.isBoss && player.zone.mobs != null) {
+                        for (Mob mobMap : new ArrayList<>(player.zone.mobs)) {
+                            if (mobMap == null || mobMap.location == null || mobMap.isDie()) {
                                 continue;
                             }
-                            if (player.newSkill.dir == -1 && player.location.x > mobMap.location.x && !mobMap.isDie()
-                                    && Math.abs(mobMap.location.x - player.newSkill._xPlayer) <= player.newSkill._xObjTaget
-                                    && Math.abs(mobMap.location.y - player.newSkill._yPlayer) <= player.newSkill._yObjTaget) {
-                                this.playerAttackMob(player, mobMap, false, false);
-                            }
-                            if (player.newSkill.dir == 1 && player.location.x < mobMap.location.x && !mobMap.isDie()
-                                    && Math.abs(mobMap.location.x - player.newSkill._xPlayer) <= player.newSkill._xObjTaget
-                                    && Math.abs(mobMap.location.y - player.newSkill._yPlayer) <= player.newSkill._yObjTaget) {
-                                this.playerAttackMob(player, mobMap, false, false);
+                            int tx = mobMap.location.x;
+                            int ty = mobMap.location.y;
+                            boolean inX = (player.newSkill.dir == -1)
+                                    ? (tx <= originX + 60 && (originX - tx) <= rangeX)
+                                    : (tx >= originX - 60 && (tx - originX) <= rangeX);
+                            boolean inY = Math.abs(ty - originY) <= rangeY || Math.abs(ty - curPlayerY) <= rangeY;
+                            if (inX && inY) {
+                                this.playerAttackMob(player, mobMap, false, true, specialSkill);
                             }
                         }
                     }
@@ -498,6 +512,8 @@ public class SkillService {
                             || player.playerSkill.skillSelect.template.id == Skill.MAKANKOSAPPO) {
                         player.playerSkill.prepareQCKK = false;
                         player.playerSkill.prepareLaze = false;
+                        player.playerSkill.qckkEchoSeen = false;
+                        player.playerSkill.lazeEchoSeen = false;
                         sendPlayerStopChargeSkill(player);
                     }
                     Service.gI().sendThongBao(player, "Thể lực đã cạn kiệt, hãy nghỉ ngơi để lấy lại sức");
@@ -604,12 +620,15 @@ public class SkillService {
                     boolean hasTarget = (plTarget != null || mobTarget != null);
                     if (!hasTarget) {
                         long elapsedQckk = System.currentTimeMillis() - player.playerSkill.lastTimePrepareQCKK;
-                        if (player.playerSkill.prepareQCKK && elapsedQckk >= 2400L && elapsedQckk <= 6000L) {
-                            // Gói echo thứ 2 (-45 status=4) từ setSkillPaint() sau khi tụ xong: giữ nguyên trạng thái chờ gói ném cầu kèm mục tiêu
+                        if (player.playerSkill.prepareQCKK && !player.playerSkill.qckkEchoSeen
+                                && elapsedQckk >= 2200L && elapsedQckk <= 6000L) {
+                            // Gói echo thứ 2 (-45 status=4) từ setSkillPaint() sau khi tụ xong: giữ nguyên trạng thái chờ gói ném cầu kèm mục tiêu (chỉ bỏ qua 1 lần)
+                            player.playerSkill.qckkEchoSeen = true;
                             return;
                         }
                         // Bắt đầu tụ quả cầu (gói #1) hoặc tụ lại sau khi hủy / quá hạn
                         player.playerSkill.prepareQCKK = true;
+                        player.playerSkill.qckkEchoSeen = false;
                         player.playerSkill.lastTimePrepareQCKK = System.currentTimeMillis();
                         sendPlayerPrepareSkill(player, 4000);
                         return;
@@ -617,11 +636,12 @@ public class SkillService {
                         if (!player.playerSkill.prepareQCKK) {
                             return;
                         }
-                        if (!Util.canDoWithTime(player.playerSkill.lastTimePrepareQCKK, 2500)) {
+                        if (!Util.canDoWithTime(player.playerSkill.lastTimePrepareQCKK, 2200)) {
                             return;
                         }
                         // Ném cầu (gói #3 có mục tiêu)
                         player.playerSkill.prepareQCKK = false;
+                        player.playerSkill.qckkEchoSeen = false;
                         Set<Mob> qckkMobs = Collections.newSetFromMap(new IdentityHashMap<>());
                         if (plTarget != null) {
                             playerAttackPlayer(player, plTarget, false);
@@ -678,12 +698,15 @@ public class SkillService {
                     boolean hasTarget = (plTarget != null || mobTarget != null);
                     if (!hasTarget) {
                         long elapsedLaze = System.currentTimeMillis() - player.playerSkill.lastTimePrepareLaze;
-                        if (player.playerSkill.prepareLaze && elapsedLaze >= 1400L && elapsedLaze <= 5000L) {
-                            // Gói echo thứ 2 (-45 status=4) từ setSkillPaint() sau khi nạp xong: giữ nguyên trạng thái chờ gói bắn kèm mục tiêu
+                        if (player.playerSkill.prepareLaze && !player.playerSkill.lazeEchoSeen
+                                && elapsedLaze >= 1300L && elapsedLaze <= 5000L) {
+                            // Gói echo thứ 2 (-45 status=4) từ setSkillPaint() sau khi nạp xong: giữ nguyên trạng thái chờ gói bắn kèm mục tiêu (chỉ bỏ qua 1 lần)
+                            player.playerSkill.lazeEchoSeen = true;
                             return;
                         }
                         // Bắt đầu nạp laze (gói #1) hoặc nạp lại sau khi hủy / quá hạn
                         player.playerSkill.prepareLaze = true;
+                        player.playerSkill.lazeEchoSeen = false;
                         player.playerSkill.lastTimePrepareLaze = System.currentTimeMillis();
                         sendPlayerPrepareSkill(player, 3000);
                         return;
@@ -691,11 +714,12 @@ public class SkillService {
                         if (!player.playerSkill.prepareLaze) {
                             return;
                         }
-                        if (!Util.canDoWithTime(player.playerSkill.lastTimePrepareLaze, 1500)) {
+                        if (!Util.canDoWithTime(player.playerSkill.lastTimePrepareLaze, 1300)) {
                             return;
                         }
                         // Bắn laze (gói #3 có mục tiêu)
                         player.playerSkill.prepareLaze = false;
+                        player.playerSkill.lazeEchoSeen = false;
                         if (plTarget != null) {
                             playerAttackPlayer(player, plTarget, false);
                         }
@@ -1216,13 +1240,17 @@ public class SkillService {
     }
 
     private void playerAttackPlayer(Player plAtt, Player plInjure, boolean miss) {
+        playerAttackPlayer(plAtt, plInjure, miss, null);
+    }
+
+    private void playerAttackPlayer(Player plAtt, Player plInjure, boolean miss, Skill skillOverride) {
         if (plAtt == null || plInjure == null || plAtt.nPoint == null || plInjure.nPoint == null) {
             return;
         }
         if (plInjure.effectSkill != null && plInjure.effectSkill.anTroi) {
             plAtt.nPoint.isCrit100 = true;
         }
-        long dameAttack = plAtt.nPoint.getDameAttack(false);
+        long dameAttack = plAtt.nPoint.getDameAttack(false, skillOverride);
         if (plAtt.isPl() && plAtt.effectSkin != null && plAtt.effectSkin.isXDame) {
             plAtt.effectSkin.isXDame = false;
             if (plInjure.isBoss) {
@@ -1233,7 +1261,8 @@ public class SkillService {
             dameAttack = Math.max(0L, plInjure.nPoint.hp - 1L);
         }
         int dameHit = plInjure.injured(plAtt, miss ? 0 : dameAttack, false, false);
-        if (plAtt.playerSkill == null || plAtt.playerSkill.skillSelect == null) {
+        Skill usedSkill = (skillOverride != null) ? skillOverride : (plAtt.playerSkill != null ? plAtt.playerSkill.skillSelect : null);
+        if (usedSkill == null) {
             return;
         }
         int damePST = plInjure.effectSkill != null && plInjure.effectSkill.isShielding && plInjure.idMark != null ? plInjure.idMark.getDamePST() : dameHit;
@@ -1243,7 +1272,7 @@ public class SkillService {
         try {
             msg = new Message(-60);
             msg.writer().writeInt((int) plAtt.id); //id pem
-            msg.writer().writeByte(plAtt.playerSkill.skillSelect.skillId); //skill pem
+            msg.writer().writeByte(usedSkill.skillId); //skill pem
             msg.writer().writeByte(1); //số người pem
             msg.writer().writeInt((int) plInjure.id); //id ăn pem
             msg.writer().writeByte(1); //read continue
@@ -1271,11 +1300,15 @@ public class SkillService {
     }
 
     private void playerAttackMob(Player plAtt, Mob mob, boolean miss, boolean dieWhenHpFull) {
+        playerAttackMob(plAtt, mob, miss, dieWhenHpFull, null);
+    }
+
+    private void playerAttackMob(Player plAtt, Mob mob, boolean miss, boolean dieWhenHpFull, Skill skillOverride) {
         if (mob == null || mob.isDie() || plAtt == null || plAtt.nPoint == null || plAtt.playerSkill == null) {
             return;
         }
 
-        long dameHit = plAtt.nPoint.getDameAttack(true);
+        long dameHit = plAtt.nPoint.getDameAttack(true, skillOverride);
 
         if (plAtt.effectSkin != null && plAtt.effectSkin.isXDame) {
             plAtt.effectSkin.isXDame = false;
@@ -1312,7 +1345,7 @@ public class SkillService {
             return;
         }
         long hpBefore = Math.max(0L, (long) mob.point.hp);
-        sendPlayerAttackMob(plAtt, mob);
+        sendPlayerAttackMob(plAtt, mob, skillOverride);
         mob.injured(plAtt, dameHit, dieWhenHpFull);
         long actualDamage = Math.max(0L, hpBefore - Math.max(0L, (long) mob.point.hp));
         hutHPMP(plAtt, actualDamage, null, mob);
@@ -1602,11 +1635,19 @@ public class SkillService {
     }
 
     private void sendPlayerAttackMob(Player plAtt, Mob mob) {
+        sendPlayerAttackMob(plAtt, mob, null);
+    }
+
+    private void sendPlayerAttackMob(Player plAtt, Mob mob, Skill skillOverride) {
+        Skill usedSkill = (skillOverride != null) ? skillOverride : (plAtt.playerSkill != null ? plAtt.playerSkill.skillSelect : null);
+        if (usedSkill == null) {
+            return;
+        }
         Message msg = null;
         try {
             msg = new Message(54);
             msg.writer().writeInt((int) plAtt.id);
-            msg.writer().writeByte(plAtt.playerSkill.skillSelect.skillId);
+            msg.writer().writeByte(usedSkill.skillId);
             msg.writer().writeByte(mob.id);
             Service.gI().sendMessAllPlayerInMap(plAtt, msg);
         } catch (IOException e) {
@@ -1628,6 +1669,8 @@ public class SkillService {
                         && (player.playerSkill.prepareQCKK || player.playerSkill.prepareLaze)) {
                     player.playerSkill.prepareQCKK = false;
                     player.playerSkill.prepareLaze = false;
+                    player.playerSkill.qckkEchoSeen = false;
+                    player.playerSkill.lazeEchoSeen = false;
                     sendPlayerStopChargeSkill(player);
                 }
                 player.playerSkill.skillSelect = skill;

@@ -64,6 +64,8 @@ public class PlayerSkill {
     public boolean prepareQCKK;
     public boolean prepareTuSat;
     public boolean prepareLaze;
+    public boolean qckkEchoSeen;
+    public boolean lazeEchoSeen;
 
     public long lastTimePrepareQCKK;
     public long lastTimePrepareTuSat;

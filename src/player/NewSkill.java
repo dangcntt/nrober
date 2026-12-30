@@ -110,27 +110,19 @@ public class NewSkill {
             SkillService.gI().sendCurrLevelSpecial(player, skillSelect);
         }
         byte safeDir = (byte) (dir == -1 ? -1 : 1);
-        short serverX = (short) this.player.location.x;
-        short serverY = (short) this.player.location.y;
+        short serverX = (_xPlayer > 0) ? _xPlayer : (short) this.player.location.x;
+        short serverY = (_yPlayer > 0) ? _yPlayer : (short) this.player.location.y;
         this.dir = safeDir;
         this._xPlayer = serverX;
         this._yPlayer = serverY;
 
         int safeX;
         if (skillSelect.template.id != Skill.MA_PHONG_BA) {
-            int maxRangeX = Math.max(100, skillSelect.point + 400);
-            int length = (int) _xObjTaget - (int) serverX;
-            int dx = safeDir * (skillSelect.point + 400);
-            if (Math.abs(dx) < Math.abs(length) || Math.abs(length) < 100) {
-                safeX = Math.abs(dx);
-            } else {
-                safeX = Math.abs(length);
-            }
-            safeX = Math.min(safeX, maxRangeX);
+            safeX = 400 + skillSelect.point * 25;
         } else {
             safeX = 75;
         }
-        int safeY = Math.min(Math.abs((int) _yObjTaget), 150);
+        int safeY = Math.max(120, Math.min(Math.abs((int) _yObjTaget), 180));
         this._xObjTaget = (short) safeX;
         this._yObjTaget = (short) safeY;
         this.isStartSkillSpecial = true;
