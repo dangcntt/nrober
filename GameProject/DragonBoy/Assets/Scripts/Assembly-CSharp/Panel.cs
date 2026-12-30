@@ -5632,10 +5632,20 @@ public class Panel : IActionListener, IChatable
 			hpFullStr = mResources.HP + ": " + Mod.Graphics.CombatOverlay.FormatCompactHp(Char.myCharz().cHP) + "/" + Mod.Graphics.CombatOverlay.FormatCompactHp(Char.myCharz().cHPFull);
 		if (mFont.tahoma_7_yellow.getWidth(kiFullStr) > maxTextW)
 			kiFullStr = mResources.KI + ": " + Mod.Graphics.CombatOverlay.FormatCompactHp(Char.myCharz().cMP) + "/" + Mod.Graphics.CombatOverlay.FormatCompactHp(Char.myCharz().cMPFull);
+		string damFullStr = mResources.hit_point + ": " + NinjaUtil.getMoneys(Char.myCharz().cDamFull);
+		int maxLine3W = System.Math.Max(60, W - 64);
+		if (mFont.tahoma_7_yellow.getWidth(damFullStr) > maxLine3W)
+			damFullStr = mResources.hit_point + ": " + Mod.Graphics.CombatOverlay.FormatCompactHp(Char.myCharz().cDamFull);
+		string defCritStr = mResources.armor + ": " + Char.myCharz().cDefull + ", " + mResources.critical + ": " + Char.myCharz().cCriticalFull + "%";
+		int maxLine4W = System.Math.Max(60, W - 80);
+		if (mFont.tahoma_7_yellow.getWidth(defCritStr) > maxLine4W)
+			defCritStr = mResources.armor + ": " + Mod.Graphics.CombatOverlay.FormatCompactHp(Char.myCharz().cDefull) + ", " + mResources.critical + ": " + Char.myCharz().cCriticalFull + "%";
+		if (mFont.tahoma_7_yellow.getWidth(defCritStr) > maxLine4W)
+			defCritStr = "Giáp: " + Mod.Graphics.CombatOverlay.FormatCompactHp(Char.myCharz().cDefull) + ", CM: " + Char.myCharz().cCriticalFull + "%";
 		mFont.tahoma_7_yellow.drawString(g, hpFullStr, X + 60, 2, mFont.LEFT, mFont.tahoma_7_grey);
 		mFont.tahoma_7_yellow.drawString(g, kiFullStr, X + 60, 14, mFont.LEFT, mFont.tahoma_7_grey);
-		mFont.tahoma_7_yellow.drawString(g, mResources.hit_point + ": " + NinjaUtil.getMoneys(Char.myCharz().cDamFull), X + 60, 26, mFont.LEFT, mFont.tahoma_7_grey);
-		mFont.tahoma_7_yellow.drawString(g, mResources.armor + ": " + Char.myCharz().cDefull + ", " + mResources.critical + ": " + Char.myCharz().cCriticalFull + "%", X + 60, 38, mFont.LEFT, mFont.tahoma_7_grey);
+		mFont.tahoma_7_yellow.drawString(g, damFullStr, X + 60, 26, mFont.LEFT, mFont.tahoma_7_grey);
+		mFont.tahoma_7_yellow.drawString(g, defCritStr, X + 60, 38, mFont.LEFT, mFont.tahoma_7_grey);
 		if (Equals(GameCanvas.panel))
 			Mod.CustomPanel.FullStatsPanel.PaintEyeButton(g, this);
 	}

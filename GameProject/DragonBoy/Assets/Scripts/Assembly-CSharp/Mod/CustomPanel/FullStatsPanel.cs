@@ -11,8 +11,8 @@ namespace Mod.CustomPanel
     internal static class FullStatsPanel
     {
         private const string RMS_KEY = "panel_show_full_stats";
-        private const int EYE_LOGICAL_W = 19;
-        private const int EYE_LOGICAL_H = 16;
+        private const int EYE_LOGICAL_W = 14;
+        private const int EYE_LOGICAL_H = 12;
 
         internal static bool IsOpen { get; private set; }
         private static bool prefLoaded;
@@ -60,8 +60,8 @@ namespace Mod.CustomPanel
         {
             ew = EYE_LOGICAL_W;
             eh = EYE_LOGICAL_H;
-            ex = panel.X + panel.W - ew - 4;
-            ey = 31;
+            ex = panel.X + panel.W - ew - 3;
+            ey = 36;
         }
 
         private static void EnsureEyeImages()
