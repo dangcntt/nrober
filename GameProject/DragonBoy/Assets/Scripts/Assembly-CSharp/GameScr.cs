@@ -4906,13 +4906,18 @@ public class GameScr : mScreen, IChatable
 					tPower = -1;
 				}
 			}
-			int itemTimeOffsetY = Mod.Graphics.HideGameUI.isEnabled ? 0 : 17;
-			int textTimeBaseY = (Char.vItemTime.size() == 0)
-				? (Mod.Graphics.HideGameUI.isEnabled ? 45 : 68)
-				: (Mod.Graphics.HideGameUI.isEnabled ? 90 : 106);
+			int stripBottomY = Mod.Graphics.HideGameUI.isEnabled ? 0 : Mod.ModMenu.CyberModUI.MapInfoStripBottomLogicalY;
+			int itemTimeCenterY = Mod.Graphics.HideGameUI.isEnabled
+				? 55
+				: System.Math.Max(82, (stripBottomY > 0 ? stripBottomY : 66) + 18);
+			int textTimeBaseY = Mod.Graphics.HideGameUI.isEnabled
+				? ((Char.vItemTime.size() == 0) ? 45 : 90)
+				: ((Char.vItemTime.size() == 0)
+					? System.Math.Max(74, (stripBottomY > 0 ? stripBottomY : 66) + 8)
+					: (itemTimeCenterY + 30));
 			for (int i = 0; i < Char.vItemTime.size(); i++)
 			{
-				((ItemTime)Char.vItemTime.elementAt(i)).paint(g, cmdMenu.x + 32 + i * 24, 55 + itemTimeOffsetY);
+				((ItemTime)Char.vItemTime.elementAt(i)).paint(g, cmdMenu.x + 32 + i * 24, itemTimeCenterY);
 			}
 			for (int i = 0; i < textTime.size(); i++)
 			{

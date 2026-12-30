@@ -10,6 +10,7 @@ namespace Mod.ModMenu
     internal static class CyberModUI
     {
         internal static bool IsOpen { get; private set; }
+        internal static int MapInfoStripBottomLogicalY { get; private set; }
 
         private const string BRAND_NAME = "Trả Thù Tuổi Thơ";
         private const string DISPLAY_VERSION = "2.4.5";
@@ -710,6 +711,7 @@ namespace Mod.ModMenu
                 {
                     pillVisibleThisFrame = false;
                     bossHudVisibleThisFrame = false;
+                    MapInfoStripBottomLogicalY = 0;
                     if (IsOpen)
                         IsOpen = false;
                     DrawCornerBrandBadge();
@@ -726,7 +728,10 @@ namespace Mod.ModMenu
                     DrawTopCenterPill(uiW);
                 bool panelOpen = (GameCanvas.panel != null && GameCanvas.panel.isShow)
                     || (GameCanvas.panel2 != null && GameCanvas.panel2.isShow);
-                if (pillVisibleThisFrame && !IsOpen && !panelOpen && isRepaintFrame)
+                bool showMapStrip = pillVisibleThisFrame && !IsOpen && !panelOpen;
+                if (!showMapStrip)
+                    MapInfoStripBottomLogicalY = 0;
+                else if (isRepaintFrame)
                     DrawMapInfoStrip(uiW, uiScale);
 
                 if (ev.type == EventType.MouseUp && ev.button == 0)
@@ -910,9 +915,12 @@ namespace Mod.ModMenu
             float zoom = Mathf.Max(1, mGraphics.zoomLevel);
             int arrowLogicalW = (GameScr.imgMenu != null) ? mGraphics.getImageWidth(GameScr.imgMenu) : 14;
             int panelLogicalH = (GameScr.imgPanel != null) ? mGraphics.getImageHeight(GameScr.imgPanel) : 48;
-            float stripX = Mathf.Round(((arrowLogicalW + 5f) * zoom) / uiScale);
-            float stripY = Mathf.Round((Mathf.Max(52f, panelLogicalH + 4f) * zoom) / uiScale);
+            float arrowClearLogicalX = Mathf.Max(24f, arrowLogicalW + 10f);
+            float stripX = Mathf.Round((arrowClearLogicalX * zoom) / uiScale);
+            float stripTopLogicalY = Mathf.Max(50f, panelLogicalH + 3f);
+            float stripY = Mathf.Round((stripTopLogicalY * zoom) / uiScale);
             float stripH = 24f;
+            MapInfoStripBottomLogicalY = Mathf.CeilToInt(((stripY + stripH) * uiScale) / zoom);
             float dotW = 12f;
             float sepW = 11f;
             float padL = 8f, padR = 10f;
