@@ -800,12 +800,17 @@ FE Unity đã cập nhật thêm thanh HUD tên map/khu/tọa độ/ngày giờ,
 
 ---
 
-## H13. Sửa lỗi Quả Cầu Kênh Khi (`id=10`) & Makankosappo (`id=11`) — BE xong, FE harden chống kẹt `isLockMove`
+## H13. Sửa lỗi toàn bộ Kỹ năng (QCKK `10`, Laze `11`, Tự Sát `14`, Biến Khỉ `13`, TTNL `8`, Skill mới `24–26`, Huýt Sáo `21`, Khiên `19`, Masenko `3`) — BE xong, FE harden chống kẹt
 
 - **Chi tiết đầy đủ gửi FE (Mục 6):** [`docs/FE_PROMPT_NEW_MAPS_REBUILD_AND_OCEAN_HUD.md`](FE_PROMPT_NEW_MAPS_REBUILD_AND_OCEAN_HUD.md)
-- **BE đã sửa xong (`SkillService.java`, `ChangeMapService.java`):**
-  - Tách luồng người chơi thật (3 gói: `-45 sub 4` #1 → bỏ qua echo `-45 sub 4` #2 trong cửa sổ tụ → gói `54`/`-60` #3 có mục tiêu mới nổ sát thương & trừ MP/hồi chiêu), giữ nguyên luồng 2 lần gọi cho Boss/Pet/Bot.
-  - Bổ sung `sendPlayerStopChargeSkill()` (`Message -45 sub 5`) gửi về client khi từ chối `status=4` (cooldown/MP/hiệu ứng/hết thể lực), khi đổi chiêu khác, hoặc khi ném cầu/bắn laze xong; xóa cờ `prepareQCKK`/`prepareLaze`/`prepareTuSat` khi đổi map.
+- **BE đã sửa xong (`SkillService.java`, `EffectSkillService.java`, `EffectSkill.java`, `NPoint.java`, `ChangeMapService.java`):**
+  - `QCKK (10)` / `Makankosappo (11)`: tách luồng 3 gói người chơi thật vs 2 lần gọi Boss/Pet/Bot; gửi `-45 sub 5` mở khóa khi từ chối/đổi chiêu/xong chiêu; xóa cờ khi đổi map.
+  - `Tự Sát (14)`: tự hẹn giờ nổ sau `2000ms` qua `TU_SAT_EXECUTOR` (chống lỗi client `Char.cs:4515` chặn gói nổ #2), mở khóa `-45 sub 5` khi từ chối `status=7` hoặc khi nổ.
+  - `Super Kame (24)` / `Liên Hoàn Chưởng (25)` / `Ma Phong Ba (26)`: sửa hitbox dọc `_yObjTaget` khi không khóa mục tiêu (`x=-1, y=-1` → `120px`), cho ra chiêu ngay lần bấm đầu khi đổi skill (`status=20`), cộng `skillSelect.damage` cho `24/25`, bỏ tỉ lệ `2%` tự chết của Ma Phong Ba.
+  - `TTNL (8)`: xử lý `status=2/3` trước kiểm tra cooldown, lấy đúng cấp `TAI_TAO_NANG_LUONG`.
+  - `Biến Khỉ (13)`: gửi `-45 sub 5` khi từ chối `status=6`, lấy đúng cấp `BIEN_KHI` khi hoàn thành biến hình.
+  - `Huýt Sáo (21)`: gọi `calPoint()` & cắt `hp <= hpMax` khi hết 30s. `Khiên (19)`: xóa icon `ItemTime 3784` khi hết thời gian. `Masenko (3)`: sửa tính đúp `percentXDame` của nội tại & Set Nail 5.
 - **Đầu việc FE Unity bổ sung:**
-  1. `Mod/Auto/AutoSendAttack.cs`: bỏ qua auto-attack khi `myChar.isFlyAndCharge || myChar.isStandAndCharge || myChar.isUseSkillAfterCharge || myChar.isLockMove || myskill.template.id == 10 || myskill.template.id == 11`.
-  2. `Char.cs`: gọi `stopUseChargeSkill()` ở các nhánh `return` sớm trong `setSkillPaint()` (dòng `4494–4519`) và khi `updateSkillPaint()` (dòng `2920–2962`) xóa `skillPaint = null` với `dart == null` để không bao giờ kẹt `isLockMove` / `isCreateDark`.
+  1. `Mod/Auto/AutoSendAttack.cs`: bỏ qua auto-attack khi `myChar.isFlyAndCharge || myChar.isStandAndCharge || myChar.isUseSkillAfterCharge || myChar.isLockMove || myChar.isWaitMonkey || myskill.template.id == 10 || myskill.template.id == 11`.
+  2. `Char.cs`: gọi `stopUseChargeSkill()` ở các nhánh `return` sớm trong `setSkillPaint()` (`4494–4519`) và khi `updateSkillPaint()` (`2920–2962`) xóa `skillPaint = null` với `dart == null`; **thêm `isWaitMonkey = false;` vào `stopUseChargeSkill()` (`4652–4661`)** để nhận `-45 sub 5` khi Biến Khỉ bị từ chối.
+  3. *(Tối ưu tùy chọn)* `Char.cs:2040` / `4515`: bỏ qua check cooldown lặp khi gửi gói nổ #2 của **Tự Sát (`14`)** (BE đã tự hẹn giờ nổ `2s` sẵn).

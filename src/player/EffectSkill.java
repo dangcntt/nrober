@@ -204,6 +204,7 @@ public class EffectSkill {
         }
         if (isShielding && (Util.canDoWithTime(lastTimeShieldUp, timeShield))) {
             EffectSkillService.gI().removeShield(player);
+            ItemTimeService.gI().removeItemTime(player, 3784);
         }
         if (useTroi && (Util.canDoWithTime(lastTimeTroi, timeTroi) || isHaveEffectSkill())
                 || plAnTroi != null && (plAnTroi.isDie() || plAnTroi.zone != player.zone || plAnTroi.beforeDispose)) {

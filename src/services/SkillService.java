@@ -97,8 +97,29 @@ public class SkillService {
             } catch (IOException e) {
             }
         }
+        if (status == 3) {
+            if (player.effectSkill != null && player.effectSkill.isCharging) {
+                EffectSkillService.gI().stopCharge(player);
+            }
+            return true;
+        }
+        if (status == 2) {
+            return player.effectSkill != null && player.effectSkill.isCharging;
+        }
+        if (status == 20 && skillId != -1) {
+            if (player.playerSkill != null && (player.playerSkill.skillSelect == null
+                    || player.playerSkill.skillSelect.template == null
+                    || player.playerSkill.skillSelect.template.id != skillId)) {
+                selectSkill(player, skillId);
+            }
+            if (player.playerSkill == null || player.playerSkill.skillSelect == null
+                    || player.playerSkill.skillSelect.template == null
+                    || player.playerSkill.skillSelect.template.id != skillId) {
+                return false;
+            }
+        }
         if (player.playerSkill == null || player.playerSkill.skillSelect == null || player.playerSkill.skillSelect.template == null) {
-            if (status == 4) {
+            if (status == 4 || status == 6 || status == 7) {
                 sendPlayerStopChargeSkill(player);
             }
             return false;
@@ -123,6 +144,18 @@ public class SkillService {
                 if (!canUseSkillWithCooldown(player)) {
                     Service.gI().sendTimeSkill(player);
                 }
+            } else if (status == 7) {
+                PENDING_TU_SAT.remove(player);
+                player.playerSkill.prepareTuSat = false;
+                sendPlayerStopChargeSkill(player);
+                if (!canUseSkillWithCooldown(player)) {
+                    Service.gI().sendTimeSkill(player);
+                }
+            } else if (status == 6) {
+                sendPlayerStopChargeSkill(player);
+                if (!canUseSkillWithCooldown(player)) {
+                    Service.gI().sendTimeSkill(player);
+                }
             } else if ((plTarget != null && !canAttackPlayer(player, plTarget))
                     || (mobTarget != null && mobTarget.isDie())) {
                 if (player.playerSkill.prepareQCKK || player.playerSkill.prepareLaze) {
@@ -139,20 +172,15 @@ public class SkillService {
         if (player.effectSkill != null && player.effectSkill.isCharging) {
             EffectSkillService.gI().stopCharge(player);
         }
-        if (status == 20 && skillId != -1 && player.playerSkill.skillSelect.template.id != skillId) {
-            selectSkill(player, skillId);
-            return false;
-        } else {
-            switch (player.playerSkill.skillSelect.template.type) {
-                case 1 ->
-                    useSkillAttack(player, plTarget, mobTarget);
-                case 3 ->
-                    useSkillAlone(player);
-                case 4 ->
-                    useNewSkillNotFocus(player, plTarget, mobTarget, status, skillId, dx, dy, dir, x, y);
-                default -> {
-                    return false;
-                }
+        switch (player.playerSkill.skillSelect.template.type) {
+            case 1 ->
+                useSkillAttack(player, plTarget, mobTarget);
+            case 3 ->
+                useSkillAlone(player);
+            case 4 ->
+                useNewSkillNotFocus(player, plTarget, mobTarget, status, skillId, dx, dy, dir, x, y);
+            default -> {
+                return false;
             }
         }
         return true;
@@ -166,8 +194,10 @@ public class SkillService {
             short serverX = (short) player.location.x;
             short serverY = (short) player.location.y;
             byte safeDir = (byte) (dir == -1 ? -1 : 1);
-            short targetX = (x != null) ? x : serverX;
-            short targetY = (y != null) ? (short) Math.min(Math.abs((int) y), 150) : 0;
+            short targetX = (x != null && x >= 0) ? x : (short) (serverX + safeDir * 400);
+            short targetY = (y != null && y >= 0)
+                    ? (short) Math.max(80, Math.min(Math.abs((int) y - (int) serverY) + 40, 150))
+                    : 120;
             if (skillId == -1 && (plTarget != null || mobTarget != null)) {
                 skillId = player.playerSkill.skillSelect.template.id;
                 if (plTarget != null && plTarget.location != null) {
@@ -202,12 +232,6 @@ public class SkillService {
             }
             if (player.newSkill.skillSelect.template.id == Skill.MA_PHONG_BA) {
                 if (Util.canDoWithTime(player.newSkill.lastTimeSkillSpecial, NewSkill.TIME_GONG)) {
-                    if (Util.isTrue(1, 50) && player.isPl()) {
-                        Service.gI().sendThongBao(player, "Bạn đã kiệt sức vì dùng ma phong ba quá nhiều!");
-                        player.newSkill.closeSkillSpecial();
-                        player.setDie();
-                        return;
-                    }
                     player.newSkill.lastTimeSkillSpecial = System.currentTimeMillis();
                     player.newSkill.closeSkillSpecial();
                     List<Player> playersMap;
@@ -924,57 +948,60 @@ public class SkillService {
                     player.playerSkill.prepareTuSat = true;
                     player.playerSkill.lastTimePrepareTuSat = System.currentTimeMillis();
                     sendPlayerPrepareBom(player, 2000);
+                    if (!player.isBoss && !player.isPet) {
+                        scheduleTuSatExplosion(player, player.playerSkill.skillSelect, 2000L);
+                    }
                 } else {
-                    if (!player.isBoss && !player.isPet && !Util.canDoWithTime(player.playerSkill.lastTimePrepareTuSat, 1500)) {
+                    if (!player.isBoss && !player.isPet) {
+                        if (!Util.canDoWithTime(player.playerSkill.lastTimePrepareTuSat, 1500)) {
+                            return;
+                        }
                         PENDING_TU_SAT.remove(player);
-                        player.playerSkill.skillSelect.lastTimeUseThisSkill = System.currentTimeMillis();
-                        player.playerSkill.prepareTuSat = false;
+                        executeTuSatExplosion(player, player.playerSkill.skillSelect);
                         return;
                     }
-                    if (player.isBoss || player.isPet) {
-                        final Skill tuSatSkill = player.playerSkill.skillSelect;
-                        long elapsed = System.currentTimeMillis() - player.playerSkill.lastTimePrepareTuSat;
-                        long delayMs = Math.max(0L, 1500L - elapsed);
-                        final long token = TU_SAT_TOKEN_SEQ.incrementAndGet();
-                        boolean scheduled = false;
-                        synchronized (PENDING_TU_SAT) {
-                            if (!PENDING_TU_SAT.containsKey(player)) {
-                                PENDING_TU_SAT.put(player, token);
-                                scheduled = true;
-                            }
-                        }
-                        if (scheduled) {
-                            try {
-                                TU_SAT_EXECUTOR.schedule(() -> {
-                                    try {
-                                        executeTuSatExplosion(player, tuSatSkill, token);
-                                    } catch (Exception e) {
-                                        Logger.logException(SkillService.class, e);
-                                    } finally {
-                                        synchronized (PENDING_TU_SAT) {
-                                            Long cur = PENDING_TU_SAT.get(player);
-                                            if (cur != null && cur.longValue() == token) {
-                                                PENDING_TU_SAT.remove(player);
-                                            }
-                                        }
-                                    }
-                                }, delayMs, TimeUnit.MILLISECONDS);
-                            } catch (RuntimeException e) {
-                                synchronized (PENDING_TU_SAT) {
-                                    Long cur = PENDING_TU_SAT.get(player);
-                                    if (cur != null && cur.longValue() == token) {
-                                        PENDING_TU_SAT.remove(player);
-                                    }
-                                }
-                                throw e;
-                            }
-                        }
-                        return;
-                    }
-                    //nổ
-                    executeTuSatExplosion(player, player.playerSkill.skillSelect);
+                    long elapsed = System.currentTimeMillis() - player.playerSkill.lastTimePrepareTuSat;
+                    long delayMs = Math.max(0L, 1500L - elapsed);
+                    scheduleTuSatExplosion(player, player.playerSkill.skillSelect, delayMs);
                 }
                 break;
+        }
+    }
+
+    private void scheduleTuSatExplosion(Player player, Skill tuSatSkill, long delayMs) {
+        final long token = TU_SAT_TOKEN_SEQ.incrementAndGet();
+        boolean scheduled = false;
+        synchronized (PENDING_TU_SAT) {
+            if (!PENDING_TU_SAT.containsKey(player)) {
+                PENDING_TU_SAT.put(player, token);
+                scheduled = true;
+            }
+        }
+        if (scheduled) {
+            try {
+                TU_SAT_EXECUTOR.schedule(() -> {
+                    try {
+                        executeTuSatExplosion(player, tuSatSkill, token);
+                    } catch (Exception e) {
+                        Logger.logException(SkillService.class, e);
+                    } finally {
+                        synchronized (PENDING_TU_SAT) {
+                            Long cur = PENDING_TU_SAT.get(player);
+                            if (cur != null && cur.longValue() == token) {
+                                PENDING_TU_SAT.remove(player);
+                            }
+                        }
+                    }
+                }, delayMs, TimeUnit.MILLISECONDS);
+            } catch (RuntimeException e) {
+                synchronized (PENDING_TU_SAT) {
+                    Long cur = PENDING_TU_SAT.get(player);
+                    if (cur != null && cur.longValue() == token) {
+                        PENDING_TU_SAT.remove(player);
+                    }
+                }
+                throw e;
+            }
         }
     }
 
@@ -995,7 +1022,8 @@ public class SkillService {
         if (!player.playerSkill.prepareTuSat) {
             return;
         }
-        if (expectedToken != null && player.playerSkill.skillSelect != null && tuSatSkill != null
+        if (expectedToken != null && (player.isBoss || player.isPet)
+                && player.playerSkill.skillSelect != null && tuSatSkill != null
                 && player.playerSkill.skillSelect != tuSatSkill) {
             return;
         }
@@ -1048,8 +1076,13 @@ public class SkillService {
         if (player.playerSkill.skillSelect != null && player.playerSkill.skillSelect.template != null
                 && player.playerSkill.skillSelect.template.id == Skill.TU_SAT) {
             affterUseSkill(player, Skill.TU_SAT);
+        } else if (skillRef != null) {
+            skillRef.lastTimeUseThisSkill = System.currentTimeMillis() - 1;
+            player.nPoint.setMp(0);
+            PlayerService.gI().sendInfoHpMpMoney(player);
         }
         if (!player.isBoss && !player.isPet) {
+            sendPlayerStopChargeSkill(player);
             player.setDie();
         }
         if (player.effectSkill != null && player.effectSkill.tiLeHPHuytSao != 0) {

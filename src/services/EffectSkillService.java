@@ -222,9 +222,19 @@ public class EffectSkillService {
     }
 
     public void removeHuytSao(Player player) {
+        if (player == null || player.effectSkill == null) {
+            return;
+        }
         player.effectSkill.tiLeHPHuytSao = 0;
+        if (player.nPoint != null) {
+            player.nPoint.calPoint();
+            if (player.nPoint.hp > player.nPoint.hpMax) {
+                player.nPoint.setHp(player.nPoint.hpMax);
+            }
+        }
         sendEffectPlayer(player, player, TURN_OFF_EFFECT, HUYT_SAO_EFFECT);
         Service.gI().point(player);
+        PlayerService.gI().sendInfoHpMp(player);
         Service.gI().Send_Info_NV(player);
     }
 
@@ -251,15 +261,22 @@ public class EffectSkillService {
     }
 
     public void setIsMonkey(Player player) {
+        Skill monkeySkill = SkillUtil.getSkillbyId(player, Skill.BIEN_KHI);
+        if (monkeySkill == null && player.playerSkill != null) {
+            monkeySkill = player.playerSkill.skillSelect;
+        }
+        if (monkeySkill == null) {
+            return;
+        }
         EffectSkillService.gI().sendEffectMonkey(player);
-        int timeMonkey = SkillUtil.getTimeMonkey(player.playerSkill.skillSelect.point);
+        int timeMonkey = SkillUtil.getTimeMonkey(monkeySkill.point);
         if (player.setClothes.cadic == 5) {
             timeMonkey *= 5;
         }
         player.effectSkill.isMonkey = true;
         player.effectSkill.timeMonkey = timeMonkey;
         player.effectSkill.lastTimeUpMonkey = System.currentTimeMillis();
-        player.effectSkill.levelMonkey = (byte) player.playerSkill.skillSelect.point;
+        player.effectSkill.levelMonkey = (byte) monkeySkill.point;
         player.nPoint.setHp((long) player.nPoint.hp * 2L);
         Service.gI().Send_Caitrang(player);
         if (!player.isPet) {

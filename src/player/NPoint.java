@@ -1632,13 +1632,17 @@ public class NPoint {
                 break;
             case Skill.MASENKO:
                 if (intrinsic != null && intrinsic.id == 9) {
-                    percentXDame += intrinsic.param1;
+                    percentDameIntrinsic = intrinsic.param1;
                 }
+                percentDameSkill = skillSelect.damage;
                 if (this.player.setClothes.nail == 5) {
-                    percentXDame += 80;
+                    percentXDame = 80;
                 }
+                break;
 
-                percentDameSkill = skillSelect.damage + percentXDame;
+            case Skill.SUPER_KAME:
+            case Skill.LIEN_HOAN_CHUONG:
+                percentDameSkill = skillSelect.damage;
                 break;
 
             case Skill.LIEN_HOAN:
@@ -2314,32 +2318,40 @@ public class NPoint {
     public void update() {
         if (player != null && player.effectSkill != null) {
             if (player.effectSkill.isCharging && player.effectSkill.countCharging < 10) {
-                if (player.playerSkill == null || player.playerSkill.skillSelect == null) {
+                if (player.playerSkill == null) {
                     EffectSkillService.gI().stopCharge(player);
                 } else {
-                    int tiLeHoiPhuc = SkillUtil.getPercentCharge(player.playerSkill.skillSelect.point);
-                    if (player.effectSkill.isCharging && !player.isDie() && !player.effectSkill.isHaveEffectSkill()
-                            && (hp < hpMax || mp < mpMax)) {
-                        long hpRecovered = (long) hpMax * tiLeHoiPhuc / 100L;
-                        long mpRecovered = (long) mpMax * tiLeHoiPhuc / 100L;
-
-                        if ((long) hp + hpRecovered > 2_147_483_647L) {
-                            hpRecovered = 2_147_483_647L - hp;
-                        }
-                        if ((long) mp + mpRecovered > 2_147_483_647L) {
-                            mpRecovered = 2_147_483_647L - mp;
-                        }
-
-                        PlayerService.gI().hoiPhuc(player, hpRecovered, mpRecovered);
-
-                        if (player.effectSkill.countCharging % 3 == 0) {
-                            Service.gI().chat(player, "Phục hồi năng lượng " + getCurrPercentHP() + "%");
-                        }
-                    } else {
-                        EffectSkillService.gI().stopCharge(player);
+                    Skill ttnlSkill = SkillUtil.getSkillbyId(player, Skill.TAI_TAO_NANG_LUONG);
+                    if (ttnlSkill == null) {
+                        ttnlSkill = player.playerSkill.skillSelect;
                     }
-                    if (++player.effectSkill.countCharging >= 10) {
+                    if (ttnlSkill == null) {
                         EffectSkillService.gI().stopCharge(player);
+                    } else {
+                        int tiLeHoiPhuc = SkillUtil.getPercentCharge(ttnlSkill.point);
+                        if (player.effectSkill.isCharging && !player.isDie() && !player.effectSkill.isHaveEffectSkill()
+                                && (hp < hpMax || mp < mpMax)) {
+                            long hpRecovered = (long) hpMax * tiLeHoiPhuc / 100L;
+                            long mpRecovered = (long) mpMax * tiLeHoiPhuc / 100L;
+
+                            if ((long) hp + hpRecovered > 2_147_483_647L) {
+                                hpRecovered = 2_147_483_647L - hp;
+                            }
+                            if ((long) mp + mpRecovered > 2_147_483_647L) {
+                                mpRecovered = 2_147_483_647L - mp;
+                            }
+
+                            PlayerService.gI().hoiPhuc(player, hpRecovered, mpRecovered);
+
+                            if (player.effectSkill.countCharging % 3 == 0) {
+                                Service.gI().chat(player, "Phục hồi năng lượng " + getCurrPercentHP() + "%");
+                            }
+                        } else {
+                            EffectSkillService.gI().stopCharge(player);
+                        }
+                        if (++player.effectSkill.countCharging >= 10) {
+                            EffectSkillService.gI().stopCharge(player);
+                        }
                     }
                 }
             }

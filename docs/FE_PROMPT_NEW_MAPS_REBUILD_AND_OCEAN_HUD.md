@@ -153,18 +153,22 @@ Mở **Bảng Tổng Hiệu Ứng & Chỉ Số Cộng Dồn** (panel phụ nổi
 
 ---
 
-## 6. `[P0]` H13 — Sửa lỗi kẹt di chuyển & xung đột Auto khi dùng Quả Cầu Kênh Khi (`id=10`) / Makankosappo (`id=11`)
+## 6. `[P0]` H13 — Sửa lỗi kẹt di chuyển & xung đột Auto khi dùng QCKK (`10`), Laze (`11`), Tự Sát (`14`) & Biến Khỉ (`13`)
 
-> Backend đã sửa xong luồng 3 gói tin (`-45 status=4` #1 → echo `-45 status=4` #2 → `54`/`-60` #3) và chủ động gửi `Message -45 sub 5` (`stopUseChargeSkill`) khi từ chối/hủy/xong chiêu. Phía FE Unity cần bổ sung 2 lớp bảo vệ để không bao giờ bị khóa `isLockMove` / `isCreateDark` vĩnh viễn:
+> Backend đã sửa xong toàn bộ 7 lỗi kỹ năng (`QCKK 10`, `Makankosappo 11`, `Tự Sát 14` tự hẹn giờ nổ 2s, `Super Kame 24` / `Liên Hoàn Chưởng 25` / `Ma Phong Ba 26` hitbox dọc + hệ số damage + cast ngay lần bấm đầu + bỏ 2% tự chết, `TTNL 8` tắt gồng & đúng cấp, `Biến Khỉ 13` đúng cấp, `Huýt Sáo 21` cắt HP về trần khi hết buff, `Khiên 19` xóa icon hết giờ, `Masenko 3` bỏ tính đúp sát thương) và chủ động gửi `Message -45 sub 5` (`stopUseChargeSkill`) khi từ chối `status = 4 / 6 / 7`. Phía FE Unity cần bổ sung 3 lớp bảo vệ sau:
 
 1. **`Mod/Auto/AutoSendAttack.cs`:**
    - Bỏ qua tự động gửi gói tấn công khi nhân vật đang tụ hoặc dùng skill tụ:
      ```csharp
      if (myChar.isFlyAndCharge || myChar.isStandAndCharge || myChar.isUseSkillAfterCharge || myChar.isLockMove
-         || myskill.template.id == 10 || myskill.template.id == 11)
+         || myChar.isWaitMonkey || myskill.template.id == 10 || myskill.template.id == 11)
          return;
      ```
    - Tránh việc `AutoSendAttack` ghi đè `myskill.lastTimeUseThisSkill` giữa lúc đang tụ khiến `Char.setSkillPaint()` thoát sớm ở dòng `4518` mà không gọi `stopUseChargeSkill()`.
-2. **`Char.cs` (`setSkillPaint` & `updateSkillPaint`):**
+2. **`Char.cs` (`setSkillPaint`, `updateSkillPaint`, `stopUseChargeSkill`):**
    - Trong `setSkillPaint()` (các nhánh `return` sớm khoảng dòng `4494–4519`): nếu đang `isUseSkillAfterCharge || isCreateDark || isLockMove`, bắt buộc gọi `stopUseChargeSkill()` trước khi `return`.
    - Trong `updateSkillPaint()` (khoảng dòng `2920–2962`): khi xóa `skillPaint = null` lúc `dart == null`, nếu đang `isUseSkillAfterCharge || isCreateDark`, gọi `stopUseChargeSkill()` để giải phóng hoàn toàn `isLockMove` & `isCreateDark`.
+   - Trong `stopUseChargeSkill()` (dòng `4652–4661`): **bổ sung `isWaitMonkey = false;`** để khi BE gửi `Message -45 sub 5` lúc từ chối **Biến Khỉ (`status = 6`)**, người chơi không bị kẹt `isWaitMonkey` / `isLockMove` suốt `500` frame! *(Cũng kiểm tra thêm `Controller.cs:623` chỉ reset `isWaitMonkey = false` khi `@char.isMonkey != 0` — nếu muốn chắc chắn hơn thì gọi reset ngay khi nhận `-45 sub 5`.)*
+3. **Lưu ý Tự Sát (`id = 14`, `Char.cs:4515` & `2040`):**
+   - Client ghi `lastTimeUseThisSkill = now` ngay lúc bắt đầu gồng nên sau 2s gồng xong, `setSkillPaint()` ở dòng `2040` bị dòng `4515` chặn không gửi gói nổ #2 (`skill_not_focus(7)`).
+   - **BE đã tự hẹn giờ nổ sau `2000ms`** nên game hiện đã chạy đúng ngay cả khi chưa sửa FE; tuy nhiên phía FE nên bổ sung cờ phân biệt `isEndChargeTuSat` (hoặc không kiểm tra cooldown lại ở dòng `2040`) để animation nổ và gói tin đồng bộ chuẩn 100%.
