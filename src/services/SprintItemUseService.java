@@ -321,6 +321,15 @@ public final class SprintItemUseService {
         Service.gI().sendThongBaoOK(pl, sb.toString());
     }
 
+    private static int upgradeParam10(int base) {
+        int p = base;
+        for (int i = 0; i < 10; i++) {
+            int delta = Math.max(1, (int) ((long) p * 10L / 100L));
+            p = Math.min(32767, p + delta);
+        }
+        return p;
+    }
+
     public static void grantFullStarSkhThanLinhMax(Player pl, int boxItemId, int planetGender, int skhOptId, boolean isHpStar, String setLabel) {
         if (pl == null || pl.inventory == null || planetGender < 0 || planetGender > 2) {
             return;
@@ -349,7 +358,7 @@ public final class SprintItemUseService {
             int starOptParam = isHpStar ? (maxStars * 5) : (maxStars * 3);
 
             sb.append("Nhận thành công ").append(setLabel)
-                    .append(" (Thần Linh +20% MAX, ").append(maxStars).append(" sao ")
+                    .append(" (Thần Linh +10 +20% MAX, ").append(maxStars).append(" sao ")
                     .append(isHpStar ? "HP" : "SĐ").append("):\n");
 
             java.util.List<Item> rewards = new java.util.ArrayList<>(5);
@@ -363,28 +372,29 @@ public final class SprintItemUseService {
                 gear.itemOptions.clear();
                 switch (slot) {
                     case 0 -> {
-                        gear.itemOptions.add(new Item.ItemOption(47, 960));
+                        gear.itemOptions.add(new Item.ItemOption(47, upgradeParam10(960)));
                         gear.itemOptions.add(new Item.ItemOption(21, 15));
                     }
                     case 1 -> {
-                        gear.itemOptions.add(new Item.ItemOption(22, quanHpMax[planetGender]));
-                        gear.itemOptions.add(new Item.ItemOption(27, 12000));
+                        gear.itemOptions.add(new Item.ItemOption(22, upgradeParam10(quanHpMax[planetGender])));
+                        gear.itemOptions.add(new Item.ItemOption(27, upgradeParam10(12000)));
                         gear.itemOptions.add(new Item.ItemOption(21, 15));
                     }
                     case 2 -> {
-                        gear.itemOptions.add(new Item.ItemOption(0, gangSdMax[planetGender]));
+                        gear.itemOptions.add(new Item.ItemOption(0, upgradeParam10(gangSdMax[planetGender])));
                         gear.itemOptions.add(new Item.ItemOption(21, 17));
                     }
                     case 3 -> {
-                        gear.itemOptions.add(new Item.ItemOption(23, giayKiMax[planetGender]));
-                        gear.itemOptions.add(new Item.ItemOption(28, 12000));
+                        gear.itemOptions.add(new Item.ItemOption(23, upgradeParam10(giayKiMax[planetGender])));
+                        gear.itemOptions.add(new Item.ItemOption(28, upgradeParam10(12000)));
                         gear.itemOptions.add(new Item.ItemOption(21, 14));
                     }
                     case 4 -> {
-                        gear.itemOptions.add(new Item.ItemOption(14, 19));
+                        gear.itemOptions.add(new Item.ItemOption(14, upgradeParam10(19)));
                         gear.itemOptions.add(new Item.ItemOption(21, 18));
                     }
                 }
+                gear.itemOptions.add(new Item.ItemOption(72, 10));
                 gear.itemOptions.add(new Item.ItemOption(starOptId, starOptParam));
                 gear.itemOptions.add(new Item.ItemOption(102, maxStars));
                 gear.itemOptions.add(new Item.ItemOption(107, maxStars));
@@ -395,7 +405,7 @@ public final class SprintItemUseService {
                 }
                 gear.itemOptions.add(new Item.ItemOption(30, 0));
                 rewards.add(gear);
-                sb.append("- ").append(gear.template.name).append(" [+20% MAX | ").append(maxStars).append(" sao]\n");
+                sb.append("- ").append(gear.template.name).append(" [+10 | +20% MAX | ").append(maxStars).append(" sao]\n");
             }
             if (!tryAddItemsWithRollback(pl, rewards)) {
                 Service.gI().sendThongBaoOK(pl, "Hành trang không đủ chỗ trống để nhận trọn bộ 5 món!");

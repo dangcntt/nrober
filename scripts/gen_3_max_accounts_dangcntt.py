@@ -50,6 +50,29 @@ QUAN_HP_MAX = {0: 78, 1: 66, 2: 72}
 GANG_SD_MAX = {0: 4440, 1: 4200, 2: 4560}
 GIAY_KI_MAX = {0: 58, 1: 72, 2: 60}
 
+# All verified stackable combat/stat/farm buff consumables (x100 each)
+BUFF_ITEMS_X100 = [
+    # Sieu Cap 2 (CN2, BK2, BH2, GX2, AD2)
+    1150, 1151, 1152, 1153, 1154,
+    # Thuc an Cold (+10% SD SP & De)
+    663, 664, 665, 666, 667,
+    # Thuc an 2 / Hai san Whis (+5% SD, +5% SDCM, +5% HP)
+    880, 881, 882,
+    # Nuoc Mia (+10% HP, +10% CM, +10% SD/SDCM/Giap)
+    1614, 1615, 1616,
+    # Ho tro chien dau / Ta ac / Farm
+    638, 1635, 579, 764, 379, 1993,
+]
+
+
+def upgrade_param_10(base: int) -> int:
+    """Match NangCapVatPham.calcUpgradedParam applied 10 times (capped at wire-safe 32767)."""
+    p = base
+    for _ in range(10):
+        delta = max(1, (p * 10) // 100)
+        p = min(32767, p + delta)
+    return p
+
 
 def jdump(obj) -> str:
     return json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
@@ -68,18 +91,19 @@ def make_null_item() -> str:
 
 
 def make_tl_skh_set(gender: int, skh_opt_id: int, is_hp_star: bool = False) -> list[str]:
-    """Return 5 Than Linh +20% MAX pieces with 9 sao pha le (Full SD or Full HP) + SKH."""
+    """Return 5 Than Linh +20% MAX pieces upgraded to +10 with 9 sao pha le (Full SD or Full HP) + SKH."""
     star_opt = (77, 45) if is_hp_star else (50, 27)
     base_list = [
-        [(47, 960), (21, 15)],
-        [(22, QUAN_HP_MAX[gender]), (27, 12000), (21, 15)],
-        [(0, GANG_SD_MAX[gender]), (21, 17)],
-        [(23, GIAY_KI_MAX[gender]), (28, 12000), (21, 14)],
-        [(14, 19), (21, 18)],
+        [(47, upgrade_param_10(960)), (21, 15)],
+        [(22, upgrade_param_10(QUAN_HP_MAX[gender])), (27, upgrade_param_10(12000)), (21, 15)],
+        [(0, upgrade_param_10(GANG_SD_MAX[gender])), (21, 17)],
+        [(23, upgrade_param_10(GIAY_KI_MAX[gender])), (28, upgrade_param_10(12000)), (21, 14)],
+        [(14, upgrade_param_10(19)), (21, 18)],
     ]
     pieces = []
     for slot in range(5):
         opts = list(base_list[slot])
+        opts.append((72, 10))
         opts.append(star_opt)
         opts.extend([(102, 9), (107, 9), (228, 9)])
         opts.append((skh_opt_id, 1))
@@ -197,6 +221,9 @@ def build_account_spec(cfg: dict) -> dict:
     # 8. Optional extra Giap c6 for swapping (e.g., XD Pet HP <-> SD)
     if cfg.get("extra_giap6_sd"):
         bag.append(make_giap6(False))
+    # 9. All 22 combat / stat / food / farm buff consumables (x100 each)
+    for buff_id in BUFF_ITEMS_X100:
+        bag.append(make_item(buff_id, 100))
 
     assert len(bag) <= 120, f"Bag overflow for {cfg['username']}: {len(bag)}"
     while len(bag) < 120:
