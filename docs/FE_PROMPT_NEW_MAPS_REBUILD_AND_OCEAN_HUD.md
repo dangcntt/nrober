@@ -131,3 +131,22 @@ Mở **Bảng Tổng Hiệu Ứng & Chỉ Số Cộng Dồn** (panel phụ nổi
 ### 4.3. Kiểm thử
 - [ ] Bấm nút Con Mắt mở/tắt mượt ở `1280×720` và mobile; dòng `HP:` không còn đụng nút `[X]`.
 - [ ] Thử mặc/tháo đồ có **Hút HP (`opt 95`) / Hút KI (`opt 96`) / Phản ST (`opt 97`) / Né đòn (`opt 108`) / SĐCM (`opt 5`)** → bảng tổng cập nhật đúng tức thì.
+
+---
+
+## 5. `[P1]` Note về Auto KS Boss, `BossComboMacro` & Fix ID Bình Oxy trong `AutoOxy.cs`
+
+### 5.1. Xác nhận & tách riêng cơ chế Auto KS Boss (`Q` / `/ksboss`) và `BossComboMacro` (`local-custom`)
+- **Cơ chế hiện tại của `Mod/Auto/AutoKsBoss.cs`** (phím `Q` / `/ksboss`): hoạt động theo 3 giai đoạn:
+  1. Đánh thường kết hợp tự hiệu chỉnh giáp & trần sát thương thực tế của Boss.
+  2. Tạm giữ/dừng tự đánh khi máu Boss xuống `≤ 2× oneHit` (tránh đánh trượt nhịp kết liễu).
+  3. Dịch chuyển và tung đòn 1-Hit kết liễu ngay khi máu Boss chạm ngưỡng tử (`≤ oneHit`).
+- **Ghi nhận thêm commit `508403e5a` (`local-custom`):** đã có `Mod/Auto/BossComboMacro.cs` hỗ trợ gán phím nóng tùy ý và cờ `SmartKsFinish`.
+- **Yêu cầu chính sách sản phẩm từ Admin:**
+  - **KHÔNG** đưa `AutoKsBoss` (`Q`, `/ksboss`), `BossComboMacro` (`local-custom`), hoặc các công cụ quản trị (**Đổi Link Web (Admin)**, **công cụ xuất JSON**, badge **`ADM`**) vào tài liệu hướng dẫn người chơi trên web hay bản public.
+  - Phía FE giữ tách biệt các tính năng KS Boss và `local-custom` khỏi tài liệu public (`docs/HUONG_DAN_SU_DUNG_MOD.md` đã được BE làm sạch theo chính sách này). Nếu cần ẩn/gỡ hẳn khỏi bản release public cho người chơi thường, hãy tách bằng cờ build/compile (`#if`) hoặc ẩn hoàn toàn trên UI & phím tắt public.
+
+### 5.2. Bug nhỏ phát hiện ở `Mod/Auto/AutoOxy.cs` (`06abe0086`)
+- Hiện `AutoOxy.cs` đang gán cứng `ITEM_BINH_OXY = 1993` nên chỉ tìm đúng item `#1993` trong hành trang.
+- Trong khi đó Backend (`src/services_func/UseItem.java`) hỗ trợ **cả `#1898` (*Bình Oxy Ma Giới*) lẫn `#1993`** (cùng gọi `useBinhOxyMaGioi`).
+- **Yêu cầu FE sửa:** cập nhật `AutoOxy.cs` quét **cả `#1898` và `#1993`** (ưu tiên loại đang có trong hành trang, và cập nhật câu thông báo cho khớp) để không báo nhầm *"Hết Bình Oxy"* khi người chơi mang bình `#1898`.

@@ -789,3 +789,11 @@ FE Unity đã cập nhật thêm thanh HUD tên map/khu/tọa độ/ngày giờ,
 - **Chi tiết đầy đủ gửi FE (Mục 4):** [`docs/FE_PROMPT_NEW_MAPS_REBUILD_AND_OCEAN_HUD.md`](FE_PROMPT_NEW_MAPS_REBUILD_AND_OCEAN_HUD.md)
 - **Giao diện header nhân vật:** sửa chữ `HP:` tràn đè nút đỏ `[X]`, đồng thời thêm nút **Con Mắt** (lưu RMS `panel_show_full_stats`) bật/tắt **Bảng Tổng Hiệu Ứng Nhân Vật** hiển thị mọi chỉ số khác `0` cộng dồn từ `arrItemBody` + `Intrinsic` + `ItemTime` + Set/Danh hiệu (`% Hút HP` `95`, `% Hút KI` `96`, `% Hút HP quái` `104`, `% Phản ST` `97`, `% Né đòn` `108`, `% SĐCM` `5`, `% SĐ/HP/KI/Giáp`, `% Vàng/TNSM`, `Kháng lạnh`, Set Kích Hoạt, Buff đang bật).
 - *(Tùy chọn)* BE sẵn sàng bổ sung `cmd 120 sub 8` đẩy tổng chuẩn `NPoint` nếu FE cần đồng bộ cả Chuyển Sinh / Danh hiệu / Hợp thể.
+
+---
+
+## H12. Note về Auto KS Boss, `BossComboMacro` & Fix ID Bình Oxy (`AutoOxy.cs`)
+
+- **Chi tiết đầy đủ gửi FE (Mục 5):** [`docs/FE_PROMPT_NEW_MAPS_REBUILD_AND_OCEAN_HUD.md`](FE_PROMPT_NEW_MAPS_REBUILD_AND_OCEAN_HUD.md)
+- **Tách riêng KS Boss & công cụ Admin:** ghi nhận `AutoKsBoss.cs` (`Q` / `/ksboss`, 3 giai đoạn kết liễu 1-hit ở ngưỡng `≤ oneHit`) và `BossComboMacro.cs` (`508403e5a`, `local-custom`, `SmartKsFinish`). Theo yêu cầu của Admin, **tuyệt đối không đưa** KS Boss, `BossComboMacro`, hay công cụ Admin vào hướng dẫn người chơi trên web (`docs/HUONG_DAN_SU_DUNG_MOD.md` & bài viết web `#142` đã lọc sạch). Nếu phát hành bản public cho người chơi thường, FE nên tách bằng cờ compile/build hoặc ẩn hoàn toàn ở UI & phím tắt public.
+- **Fix nhỏ `Mod/Auto/AutoOxy.cs`:** hiện chỉ tìm `#1993`, nhưng Backend (`UseItem.java`) hỗ trợ cả **`#1898` (*Bình Oxy Ma Giới*)** và **`#1993`** → đề nghị FE quét cả hai ID.
