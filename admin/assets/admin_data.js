@@ -1116,11 +1116,13 @@
     }).join('');
 
     var html = ''
-      + '<div class="sub-tabs" style="margin-bottom:14px;">'
+      + '<div class="sub-tabs" style="margin-bottom:14px;flex-wrap:wrap;">'
         + '<button type="button" class="sub-tab-btn is-active" data-mtab="general">1. Thông số chung</button>'
-        + '<button type="button" class="sub-tab-btn" data-mtab="mobs">2. Quái vật (<span id="mMapMobCnt">' + mobsList.length + '</span>)</button>'
-        + '<button type="button" class="sub-tab-btn" data-mtab="npcs">3. NPC (<span id="mMapNpcCnt">' + npcsList.length + '</span>)</button>'
-        + '<button type="button" class="sub-tab-btn" data-mtab="waypoints">4. Cổng chuyển map (<span id="mMapWpCnt">' + wpsList.length + '</span>)</button>'
+        + '<button type="button" class="sub-tab-btn" data-mtab="visual">2. Xem &amp; Chỉnh Trực Quan</button>'
+        + '<button type="button" class="sub-tab-btn" data-mtab="mobs">3. Quái vật (<span id="mMapMobCnt">' + mobsList.length + '</span>)</button>'
+        + '<button type="button" class="sub-tab-btn" data-mtab="npcs">4. NPC (<span id="mMapNpcCnt">' + npcsList.length + '</span>)</button>'
+        + '<button type="button" class="sub-tab-btn" data-mtab="waypoints">5. Cổng (<span id="mMapWpCnt">' + wpsList.length + '</span>)</button>'
+        + '<button type="button" class="sub-tab-btn" data-mtab="assets">6. Prop &amp; Hiệu Ứng (<span id="mMapAssetCnt">0</span>)</button>'
       + '</div>'
 
       + '<div data-mpane="general">'
@@ -1167,6 +1169,45 @@
             + '</label>'
           + '</div>'
         + '</div>'
+        + (isEdit ? (
+          '<div class="card" style="margin-top:14px;padding:12px;background:var(--surface-2);">'
+            + '<div style="font-size:12.5px;font-weight:700;margin-bottom:8px;">Công cụ Clone Địa Hình từ Map Mẫu</div>'
+            + '<div class="toolbar" style="flex-wrap:wrap;gap:10px;align-items:center;">'
+              + '<select id="mCloneSrc" class="select" style="min-width:220px;flex:1;"></select>'
+              + '<label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;cursor:pointer;"><input type="checkbox" id="mCloneBg" checked> Copy Item BG</label>'
+              + '<label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;cursor:pointer;"><input type="checkbox" id="mCloneEff"> Copy Eff Map</label>'
+              + '<button type="button" class="btn btn-sm btn-warn" id="btnMapCloneTerrain">Clone địa hình vào Map này</button>'
+            + '</div>'
+          + '</div>'
+        ) : '')
+      + '</div>'
+
+      + '<div data-mpane="visual" style="display:none;">'
+        + '<div class="toolbar" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;">'
+          + '<div class="toolbar" style="gap:8px;flex-wrap:wrap;">'
+            + '<label style="font-size:12px;color:var(--ink-muted);">Chế độ click:</label>'
+            + '<select id="mVisMode" class="select" style="width:210px;padding:5px 8px;font-size:12.5px;">'
+              + '<option value="inspect">Chỉ xem / Lấy tọa độ (X, Y)</option>'
+              + '<option value="mob">+ Click đặt Quái mới</option>'
+              + '<option value="npc">+ Click đặt NPC mới</option>'
+              + '<option value="bg">+ Click đặt Prop nền (Item BG)</option>'
+              + '<option value="eff">+ Click đặt Hiệu ứng động (Eff Map)</option>'
+            + '</select>'
+            + '<span id="mVisCoords" class="badge badge-muted">X: -, Y: -</span>'
+          + '</div>'
+          + '<div class="toolbar" style="gap:8px;">'
+            + '<label style="font-size:11.5px;display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" id="mOvMob" checked> Quái</label>'
+            + '<label style="font-size:11.5px;display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" id="mOvNpc" checked> NPC</label>'
+            + '<label style="font-size:11.5px;display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" id="mOvWp" checked> Cổng</label>'
+            + '<label style="font-size:11.5px;display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" id="mOvBg" checked> Prop</label>'
+            + '<label style="font-size:11.5px;display:inline-flex;align-items:center;gap:4px;"><input type="checkbox" id="mOvEff" checked> Eff</label>'
+            + '<button type="button" class="btn btn-sm" id="btnVisReload">Tải lại ảnh Map</button>'
+          + '</div>'
+        + '</div>'
+        + '<div id="mVisBox" style="overflow:auto;max-height:52vh;border:1px solid var(--border);border-radius:10px;background:#0b1220;min-height:220px;display:flex;align-items:center;justify-content:center;">'
+          + '<div style="padding:24px;color:var(--ink-muted);font-size:13px;">Mở tab này để tải ảnh mô phỏng trực tiếp từ Java Live Bridge...</div>'
+        + '</div>'
+        + '<div id="mVisHint" style="margin-top:8px;font-size:11.5px;color:var(--ink-muted);">Mẹo: Chọn <code>+ Click đặt ...</code> rồi bấm trực tiếp lên ảnh bản đồ. Sau khi đặt xong bấm <b>Lưu Bản Đồ</b> (và lưu Item BG / Eff ở Tab 6 nếu có chỉnh).</div>'
       + '</div>'
 
       + '<div data-mpane="mobs" style="display:none;">'
@@ -1209,17 +1250,83 @@
         + '<div id="mMapWpsWrap" style="max-height:380px;overflow:auto;display:flex;flex-direction:column;gap:10px;"></div>'
       + '</div>'
 
-      + '<div class="toolbar" style="justify-content:flex-end;margin-top:16px;padding-top:12px;border-top:1px solid var(--border);">'
-        + '<button type="button" class="btn" id="mMapCancel">Hủy</button>'
-        + '<button type="button" class="btn btn-primary" id="mMapSave">Lưu Bản Đồ</button>'
+      + '<div data-mpane="assets" style="display:none;">'
+        + '<div class="card" style="padding:12px;margin-bottom:12px;background:var(--surface-2);">'
+          + '<div class="toolbar" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">'
+            + '<strong>A. Vật thể nền (<code>item_bg_map_data</code>) — <span id="mBgCnt">0</span> prop</strong>'
+            + '<div class="toolbar" style="gap:6px;flex-wrap:wrap;">'
+              + '<select id="mBgTplPick" class="select" style="width:200px;padding:4px 8px;font-size:12px;"><option value="597">Tải danh mục...</option></select>'
+              + '<button type="button" class="btn btn-sm btn-ok" id="btnAddBgProp">+ Thêm Prop</button>'
+              + '<button type="button" class="btn btn-sm btn-primary" id="btnSaveBgProps">Lưu Item BG</button>'
+            + '</div>'
+          + '</div>'
+          + '<div class="table-wrap" style="max-height:200px;overflow:auto;">'
+            + '<table class="table"><thead><tr><th style="width:48px;">Ảnh</th><th>Template ID</th><th style="width:95px;">X</th><th style="width:95px;">Y</th><th style="width:52px;"></th></tr></thead><tbody id="mMapBgBody"><tr><td colspan="5" class="empty-row">Chưa tải dữ liệu (mở Tab 2 hoặc Tab 6).</td></tr></tbody></table>'
+          + '</div>'
+        + '</div>'
+        + '<div class="card" style="padding:12px;background:var(--surface-2);">'
+          + '<div class="toolbar" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">'
+            + '<strong>B. Hiệu ứng động &amp; Thời tiết (<code>eff_map</code>) — <span id="mEffCnt">0</span> mục</strong>'
+            + '<div class="toolbar" style="gap:6px;flex-wrap:wrap;">'
+              + '<select id="mEffPreset" class="select" style="width:230px;padding:4px 8px;font-size:12px;">'
+                + '<option value="beff|11">Thời tiết: Tuyết / Biển sâu (beff=11)</option>'
+                + '<option value="beff|1">Thời tiết: Lá rừng (beff=1)</option>'
+                + '<option value="beff|2">Thời tiết: Bào tử Namếc (beff=2)</option>'
+                + '<option value="beff|6">Thời tiết: Tia lửa / Bụi (beff=6)</option>'
+                + '<option value="beff|13">Thời tiết: Gió làng (beff=13)</option>'
+                + '<option value="eff|330.3.300.408">Biển 197: Sóng biển Ma Giới (#330)</option>'
+                + '<option value="eff|331.2.300.340">Biển 197: Đàn cá biển sâu (#331)</option>'
+                + '<option value="eff|332.2.300.396">Biển 197: Tôm hùm (#332)</option>'
+                + '<option value="eff|333.2.300.408">Biển 197: Cua đáy biển (#333)</option>'
+                + '<option value="eff|334.2.300.348">Biển 197: Mực phát quang (#334)</option>'
+                + '<option value="eff|335.3.300.412">Biển 197: Bọt khí đáy biển (#335)</option>'
+                + '<option value="eff|336.2.300.336">Ngọn lửa linh khí (#336)</option>'
+                + '<option value="eff|337.2.300.250">Lõi Hủy Diệt Hakai (#337)</option>'
+                + '<option value="eff|338.2.300.336">Dung nham phun trào (#338)</option>'
+                + '<option value="eff|339.2.300.384">Ma hỏa &amp; Dơi (#339)</option>'
+                + '<option value="eff|4.3.300.412.-1.35">Sóng bọt Kamê cổ điển (#4)</option>'
+                + '<option value="eff|1.2.300.300.-1.180.0.55.90">Chim / Bướm bay (#1)</option>'
+              + '</select>'
+              + '<button type="button" class="btn btn-sm btn-ok" id="btnAddEffEntry">+ Thêm</button>'
+              + '<button type="button" class="btn btn-sm btn-primary" id="btnSaveEffMap">Lưu Eff Map</button>'
+            + '</div>'
+          + '</div>'
+          + '<div class="table-wrap" style="max-height:200px;overflow:auto;">'
+            + '<table class="table"><thead><tr><th style="width:100px;">Key</th><th>Value (<code>id.layer.x.y</code> hoặc số <code>beff</code>)</th><th style="width:52px;"></th></tr></thead><tbody id="mMapEffBody"><tr><td colspan="3" class="empty-row">Chưa tải dữ liệu (mở Tab 2 hoặc Tab 6).</td></tr></tbody></table>'
+          + '</div>'
+        + '</div>'
+      + '</div>'
+
+      + '<div class="toolbar" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:16px;padding-top:12px;border-top:1px solid var(--border);">'
+        + '<div class="toolbar" style="gap:8px;">'
+          + (isEdit ? '<button type="button" class="btn btn-warn" id="mMapHotReload">Áp dụng nóng RAM</button>' : '')
+        + '</div>'
+        + '<div class="toolbar" style="gap:8px;">'
+          + '<button type="button" class="btn" id="mMapCancel">Hủy</button>'
+          + '<button type="button" class="btn btn-primary" id="mMapSave">Lưu Bản Đồ</button>'
+        + '</div>'
       + '</div>';
 
     var body = openModal(
-      isEdit ? ('Chi Tiết Bản Đồ #' + mapObj.id + ' — ' + (mapObj.NAME || '')) : 'Tạo Bản Đồ Mới',
+      isEdit ? ('Map Studio #' + mapObj.id + ' — ' + (mapObj.NAME || '')) : 'Tạo Bản Đồ Mới',
       html,
-      '960px'
+      '1080px'
     );
     if (!body) return;
+
+    var bundleCache = null;
+    var bgItemsList = [];
+    var bgCatalog = [];
+    var effMapList = [];
+
+    function updateAssetCnt() {
+      var el = body.querySelector('#mMapAssetCnt');
+      if (el) el.textContent = String(bgItemsList.length + effMapList.length);
+      var bEl = body.querySelector('#mBgCnt');
+      if (bEl) bEl.textContent = String(bgItemsList.length);
+      var eEl = body.querySelector('#mEffCnt');
+      if (eEl) eEl.textContent = String(effMapList.length);
+    }
 
     // Sub-tabs switching
     body.querySelectorAll('[data-mtab]').forEach(function (btn) {
@@ -1231,8 +1338,43 @@
         body.querySelectorAll('[data-mpane]').forEach(function (p) {
           p.style.display = p.dataset.mpane === target ? '' : 'none';
         });
+        if (isEdit && (target === 'visual' || target === 'assets') && !bundleCache) {
+          loadMapStudioBundle(false);
+        } else if (target === 'visual' && bundleCache) {
+          renderVisualStage();
+        }
       });
     });
+
+    if (isEdit) {
+      var cloneSel = body.querySelector('#mCloneSrc');
+      if (cloneSel) {
+        cloneSel.innerHTML = mapsLookup.filter(function (ml) { return Number(ml.id) !== Number(mapObj.id); }).map(function (ml) {
+          return '<option value="' + ml.id + '">#' + ml.id + ' · ' + esc(ml.NAME || ('Map #' + ml.id)) + '</option>';
+        }).join('');
+      }
+      var btnClone = body.querySelector('#btnMapCloneTerrain');
+      if (btnClone) {
+        btnClone.addEventListener('click', async function () {
+          var srcId = Number(cloneSel.value || -1);
+          if (srcId < 0) return;
+          if (!confirm('Clone địa hình từ Map #' + srcId + ' ghi đè vào Map #' + mapObj.id + '?')) return;
+          btnClone.disabled = true;
+          var res = await apiPost('map_clone_terrain', {
+            src_id: srcId,
+            dst_id: Number(mapObj.id),
+            copy_bg: Boolean(body.querySelector('#mCloneBg').checked),
+            copy_eff: Boolean(body.querySelector('#mCloneEff').checked)
+          });
+          btnClone.disabled = false;
+          toast(res.message || (res.ok ? 'Đã clone địa hình!' : 'Lỗi clone địa hình'), res.ok ? 'ok' : 'err');
+          if (res.ok) {
+            bundleCache = null;
+            loadMapStudioBundle(true);
+          }
+        });
+      }
+    }
 
     function buildMobSelect(selectedId) {
       var opts = mobTemplates.map(function (mt) {
@@ -1423,6 +1565,273 @@
     renderNpcs();
     renderWaypoints();
 
+    function findCatalogImage(tplId) {
+      var found = bgCatalog.find(function (c) { return Number(c.id) === Number(tplId); });
+      return found ? Number(found.image_id) : -1;
+    }
+
+    function renderBgItems() {
+      var tb = body.querySelector('#mMapBgBody');
+      updateAssetCnt();
+      if (!tb) return;
+      if (!bgItemsList.length) {
+        tb.innerHTML = '<tr><td colspan="5" class="empty-row">Chưa có prop nền (Item BG) nào.</td></tr>';
+        return;
+      }
+      tb.innerHTML = bgItemsList.map(function (it, i) {
+        var imgId = findCatalogImage(it.tpl_id);
+        var thumb = imgId >= 0
+          ? '<img src="map_asset.php?type=bg_item&img=' + imgId + '" alt="" style="width:32px;height:32px;object-fit:contain;background:#0f172a;border-radius:4px;" onerror="this.style.visibility=\'hidden\'">'
+          : '';
+        return '<tr>'
+          + '<td>' + thumb + '</td>'
+          + '<td><input class="input num" type="number" data-bgf="tpl_id" data-bgi="' + i + '" value="' + Number(it.tpl_id || 0) + '" style="width:110px;padding:4px 7px;">'
+            + '<span style="font-size:11px;color:var(--ink-muted);margin-left:6px;">img#' + imgId + '</span></td>'
+          + '<td><input class="input num" type="number" data-bgf="x" data-bgi="' + i + '" value="' + Number(it.x || 0) + '" style="padding:4px 7px;"></td>'
+          + '<td><input class="input num" type="number" data-bgf="y" data-bgi="' + i + '" value="' + Number(it.y || 0) + '" style="padding:4px 7px;"></td>'
+          + '<td><button type="button" class="btn btn-sm btn-danger" data-bgdel="' + i + '">×</button></td>'
+          + '</tr>';
+      }).join('');
+      tb.querySelectorAll('[data-bgf]').forEach(function (el) {
+        el.addEventListener('change', function () {
+          var i = Number(el.dataset.bgi);
+          bgItemsList[i][el.dataset.bgf] = Number(el.value || 0);
+          renderVisualStage();
+        });
+      });
+      tb.querySelectorAll('[data-bgdel]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          bgItemsList.splice(Number(btn.dataset.bgdel), 1);
+          renderBgItems();
+          renderVisualStage();
+        });
+      });
+    }
+
+    function renderEffMap() {
+      var tb = body.querySelector('#mMapEffBody');
+      updateAssetCnt();
+      if (!tb) return;
+      if (!effMapList.length) {
+        tb.innerHTML = '<tr><td colspan="3" class="empty-row">Chưa có hiệu ứng động (eff_map) nào.</td></tr>';
+        return;
+      }
+      tb.innerHTML = effMapList.map(function (ef, i) {
+        return '<tr>'
+          + '<td><select class="select" data-eff="key" data-efi="' + i + '" style="padding:4px 7px;">'
+            + '<option value="eff"' + (ef.key === 'eff' ? ' selected' : '') + '>eff</option>'
+            + '<option value="beff"' + (ef.key === 'beff' ? ' selected' : '') + '>beff</option>'
+          + '</select></td>'
+          + '<td><input class="input" data-eff="value" data-efi="' + i + '" value="' + esc(ef.value || '') + '" style="padding:4px 7px;font-family:monospace;"></td>'
+          + '<td><button type="button" class="btn btn-sm btn-danger" data-efdel="' + i + '">×</button></td>'
+          + '</tr>';
+      }).join('');
+      tb.querySelectorAll('[data-eff]').forEach(function (el) {
+        el.addEventListener(el.tagName === 'INPUT' ? 'input' : 'change', function () {
+          var i = Number(el.dataset.efi);
+          effMapList[i][el.dataset.eff] = el.value.trim();
+          renderVisualStage();
+        });
+      });
+      tb.querySelectorAll('[data-efdel]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          effMapList.splice(Number(btn.dataset.efdel), 1);
+          renderEffMap();
+          renderVisualStage();
+        });
+      });
+    }
+
+    function populateBgCatalogSelect() {
+      var sel = body.querySelector('#mBgTplPick');
+      if (!sel || !bgCatalog.length) return;
+      sel.innerHTML = bgCatalog.slice().sort(function (a, b) { return Number(b.id) - Number(a.id); }).map(function (c) {
+        return '<option value="' + c.id + '">tpl#' + c.id + ' (img#' + c.image_id + ' · L' + c.layer + ')</option>';
+      }).join('');
+    }
+
+    function renderVisualStage() {
+      var box = body.querySelector('#mVisBox');
+      if (!box || !bundleCache || !bundleCache.preview_url) return;
+      var pxw = Math.max(1, Number(bundleCache.pxw || 1200));
+      var pxh = Math.max(1, Number(bundleCache.pxh || 600));
+      var showMob = body.querySelector('#mOvMob').checked;
+      var showNpc = body.querySelector('#mOvNpc').checked;
+      var showWp = body.querySelector('#mOvWp').checked;
+      var showBg = body.querySelector('#mOvBg').checked;
+      var showEff = body.querySelector('#mOvEff').checked;
+
+      var overlays = '';
+      if (showWp) {
+        overlays += wpsList.map(function (w) {
+          var l = (Number(w.min_x || 0) / pxw * 100).toFixed(2);
+          var t = (Number(w.min_y || 0) / pxh * 100).toFixed(2);
+          var wd = (Math.max(16, Number(w.max_x || 24) - Number(w.min_x || 0)) / pxw * 100).toFixed(2);
+          var ht = (Math.max(24, Number(w.max_y || 24) - Number(w.min_y || 0)) / pxh * 100).toFixed(2);
+          return '<div title="Cổng: ' + esc(w.name || '') + ' → Map #' + Number(w.go_map || 0) + '" style="position:absolute;left:' + l + '%;top:' + t + '%;width:' + wd + '%;height:' + ht + '%;border:2px dashed #38bdf8;background:rgba(56,189,248,0.16);pointer-events:none;"></div>';
+        }).join('');
+      }
+      if (showBg) {
+        overlays += bgItemsList.map(function (b) {
+          var l = (Number(b.x || 0) * 24 / pxw * 100).toFixed(2);
+          var t = (Number(b.y || 0) * 24 / pxh * 100).toFixed(2);
+          return '<div title="Prop tpl#' + Number(b.tpl_id) + ' (' + b.x + ',' + b.y + ')" style="position:absolute;left:' + l + '%;top:' + t + '%;width:9px;height:9px;margin:-4px 0 0 -4px;border-radius:2px;background:#22c55e;border:1px solid #fff;pointer-events:none;"></div>';
+        }).join('');
+      }
+      if (showEff) {
+        overlays += effMapList.filter(function (e) { return e.key === 'eff'; }).map(function (e) {
+          var pts = String(e.value || '').split('.');
+          if (pts.length < 4) return '';
+          var l = (Number(pts[2] || 0) / pxw * 100).toFixed(2);
+          var t = (Number(pts[3] || 0) / pxh * 100).toFixed(2);
+          return '<div title="Eff #' + esc(pts[0]) + ' (' + esc(e.value) + ')" style="position:absolute;left:' + l + '%;top:' + t + '%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#c084fc;border:1.5px solid #fff;box-shadow:0 0 6px #a855f7;pointer-events:none;"></div>';
+        }).join('');
+      }
+      if (showMob) {
+        overlays += mobsList.map(function (m) {
+          var l = (Number(m.x || 0) / pxw * 100).toFixed(2);
+          var t = (Number(m.y || 0) / pxh * 100).toFixed(2);
+          return '<div title="Quái #' + Number(m.mob_id) + ' (' + m.x + ',' + m.y + ')" style="position:absolute;left:' + l + '%;top:' + t + '%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#ef4444;border:2px solid #fff;pointer-events:none;"></div>';
+        }).join('');
+      }
+      if (showNpc) {
+        overlays += npcsList.map(function (n) {
+          var l = (Number(n.x || 0) / pxw * 100).toFixed(2);
+          var t = (Number(n.y || 0) / pxh * 100).toFixed(2);
+          return '<div title="NPC #' + Number(n.npc_id) + ' (' + n.x + ',' + n.y + ')" style="position:absolute;left:' + l + '%;top:' + t + '%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#f59e0b;border:2px solid #fff;pointer-events:none;"></div>';
+        }).join('');
+      }
+
+      box.innerHTML = '<div id="mVisStage" style="position:relative;display:inline-block;cursor:crosshair;line-height:0;min-width:100%;">'
+        + '<img src="' + esc(bundleCache.preview_url) + '" alt="Map Preview" style="display:block;width:100%;height:auto;user-select:none;" draggable="false">'
+        + overlays
+        + '</div>';
+
+      var stage = box.querySelector('#mVisStage');
+      var coordBadge = body.querySelector('#mVisCoords');
+      stage.addEventListener('mousemove', function (ev) {
+        var r = stage.getBoundingClientRect();
+        var mx = Math.max(0, Math.min(pxw, Math.round((ev.clientX - r.left) / r.width * pxw)));
+        var my = Math.max(0, Math.min(pxh, Math.round((ev.clientY - r.top) / r.height * pxh)));
+        if (coordBadge) coordBadge.textContent = 'X: ' + mx + ', Y: ' + my;
+      });
+      stage.addEventListener('click', function (ev) {
+        var r = stage.getBoundingClientRect();
+        var mx = Math.max(0, Math.min(pxw, Math.round((ev.clientX - r.left) / r.width * pxw)));
+        var my = Math.max(0, Math.min(pxh, Math.round((ev.clientY - r.top) / r.height * pxh)));
+        var mode = body.querySelector('#mVisMode').value;
+        if (mode === 'inspect') {
+          toast('Tọa độ đã chọn: X=' + mx + ', Y=' + my + ' (tile ' + Math.floor(mx / 24) + ',' + Math.floor(my / 24) + ')', 'ok');
+        } else if (mode === 'mob') {
+          var firstMob = mobTemplates[0] || { id: 1, hp: 200 };
+          mobsList.push({ mob_id: Number(firstMob.id), level: 1, hp: Number(firstMob.hp || 200), x: mx, y: my });
+          renderMobs();
+          renderVisualStage();
+          toast('Đã thêm Quái #' + firstMob.id + ' tại (' + mx + ', ' + my + ')', 'ok');
+        } else if (mode === 'npc') {
+          var firstNpc = npcTemplates[0] || { id: 0 };
+          npcsList.push({ npc_id: Number(firstNpc.id), x: mx, y: my });
+          renderNpcs();
+          renderVisualStage();
+          toast('Đã thêm NPC #' + firstNpc.id + ' tại (' + mx + ', ' + my + ')', 'ok');
+        } else if (mode === 'bg') {
+          var tplId = Number(body.querySelector('#mBgTplPick').value || 597);
+          var tx = Math.floor(mx / 24);
+          var ty = Math.floor(my / 24);
+          bgItemsList.push({ tpl_id: tplId, x: tx, y: ty });
+          renderBgItems();
+          renderVisualStage();
+          toast('Đã thêm Prop tpl#' + tplId + ' tại tile (' + tx + ', ' + ty + ') — nhớ Lưu Item BG ở Tab 6!', 'ok');
+        } else if (mode === 'eff') {
+          var pv = String(body.querySelector('#mEffPreset').value || 'eff|336.2.300.336').split('|');
+          if (pv[0] === 'eff') {
+            var ep = pv[1].split('.');
+            ep[2] = String(mx);
+            ep[3] = String(my);
+            effMapList.push({ key: 'eff', value: ep.join('.') });
+          } else {
+            effMapList.push({ key: 'beff', value: pv[1] });
+          }
+          renderEffMap();
+          renderVisualStage();
+          toast('Đã thêm Hiệu ứng tại (' + mx + ', ' + my + ') — nhớ Lưu Eff Map ở Tab 6!', 'ok');
+        }
+      });
+    }
+
+    async function loadMapStudioBundle(forceRefresh) {
+      if (!isEdit) return;
+      var box = body.querySelector('#mVisBox');
+      if (box) box.innerHTML = '<div style="padding:24px;color:var(--ink-muted);font-size:13px;">Đang tải ảnh &amp; dữ liệu bản đồ #' + mapObj.id + '...</div>';
+      var params = { id: Number(mapObj.id) };
+      if (forceRefresh) {
+        params.tile_id = Number(body.querySelector('#mMapTile').value || mapObj.tile_id || 1);
+        params.bg_id = Number(body.querySelector('#mMapBg').value || mapObj.bg_id || 0);
+        params.bg_type = Number(body.querySelector('#mMapBgType').value || mapObj.bg_type || 0);
+      }
+      var res = await apiGet('map_render_data', params);
+      if (!res || !res.ok) {
+        if (box) box.innerHTML = '<div style="padding:24px;color:#f87171;font-size:13px;">' + esc((res && res.message) ? res.message : 'Cần bật Java Live Bridge để tải ảnh Map trực quan.') + '</div>';
+        return;
+      }
+      bundleCache = res;
+      bgItemsList = Array.isArray(res.bg_items) ? res.bg_items.map(function (x) { return Object.assign({}, x); }) : [];
+      bgCatalog = Array.isArray(res.bg_catalog) ? res.bg_catalog : [];
+      effMapList = Array.isArray(res.eff_map) ? res.eff_map.map(function (x) { return Object.assign({}, x); }) : [];
+      populateBgCatalogSelect();
+      renderBgItems();
+      renderEffMap();
+      renderVisualStage();
+    }
+
+    ['mOvMob', 'mOvNpc', 'mOvWp', 'mOvBg', 'mOvEff'].forEach(function (oid) {
+      var el = body.querySelector('#' + oid);
+      if (el) el.addEventListener('change', renderVisualStage);
+    });
+    var btnVisReload = body.querySelector('#btnVisReload');
+    if (btnVisReload) btnVisReload.addEventListener('click', function () { loadMapStudioBundle(true); });
+
+    var btnAddBg = body.querySelector('#btnAddBgProp');
+    if (btnAddBg) btnAddBg.addEventListener('click', function () {
+      var tplId = Number(body.querySelector('#mBgTplPick').value || 597);
+      bgItemsList.push({ tpl_id: tplId, x: 10, y: 12 });
+      renderBgItems();
+      renderVisualStage();
+    });
+    var btnSaveBg = body.querySelector('#btnSaveBgProps');
+    if (btnSaveBg) btnSaveBg.addEventListener('click', async function () {
+      if (!isEdit) { toast('Hãy Lưu Bản Đồ mới trước khi lưu Item BG.', 'err'); return; }
+      btnSaveBg.disabled = true;
+      var res = await apiPost('map_save_bg_items', { id: Number(mapObj.id), bg_items: bgItemsList });
+      btnSaveBg.disabled = false;
+      toast(res.message || (res.ok ? 'Đã lưu Item BG!' : 'Lỗi lưu Item BG'), res.ok ? 'ok' : 'err');
+      if (res.ok) loadMapStudioBundle(true);
+    });
+    var btnAddEff = body.querySelector('#btnAddEffEntry');
+    if (btnAddEff) btnAddEff.addEventListener('click', function () {
+      var pv = String(body.querySelector('#mEffPreset').value || 'beff|11').split('|');
+      effMapList.push({ key: pv[0], value: pv[1] });
+      renderEffMap();
+      renderVisualStage();
+    });
+    var btnSaveEff = body.querySelector('#btnSaveEffMap');
+    if (btnSaveEff) btnSaveEff.addEventListener('click', async function () {
+      if (!isEdit) { toast('Hãy Lưu Bản Đồ mới trước khi lưu Eff Map.', 'err'); return; }
+      btnSaveEff.disabled = true;
+      var res = await apiPost('map_save_eff_map', { id: Number(mapObj.id), eff_map: effMapList });
+      btnSaveEff.disabled = false;
+      toast(res.message || (res.ok ? 'Đã lưu Eff Map!' : 'Lỗi lưu Eff Map'), res.ok ? 'ok' : 'err');
+      if (res.ok) loadMapStudioBundle(true);
+    });
+
+    var btnHotReload = body.querySelector('#mMapHotReload');
+    if (btnHotReload) btnHotReload.addEventListener('click', async function () {
+      btnHotReload.disabled = true;
+      var res = await apiPost('map_hot_reload', { id: Number(mapObj.id) });
+      btnHotReload.disabled = false;
+      toast(res.message || (res.ok ? 'Đã áp dụng nóng vào RAM!' : 'Lỗi Hot-Reload'), res.ok ? 'ok' : 'err');
+    });
+
     body.querySelector('#mMapCancel').addEventListener('click', closeModal);
     body.querySelector('#mMapSave').addEventListener('click', async function () {
       var idVal = body.querySelector('#mMapId').value.trim();
@@ -1433,6 +1842,7 @@
       }
       var payload = {
         is_edit: isEdit,
+        hot_reload: true,
         id: Number(idVal),
         NAME: nameVal,
         planet_id: Number(body.querySelector('#mMapPlanet').value || 0),

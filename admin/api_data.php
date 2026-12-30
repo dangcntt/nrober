@@ -1103,6 +1103,116 @@ function admin_handle_data_action(string $action, string $method, array $in, PDO
             }
             $resData = is_array($br['data'] ?? null) ? $br['data'] : ['ok' => false, 'message' => 'Java Bridge không phản hồi hợp lệ.'];
             $resData['ok'] = admin_bridge_is_ok($br);
+            if ($resData['ok']) {
+                $ver = isset($resData['preview_ver']) ? (int)$resData['preview_ver'] : time();
+                $resData['preview_url'] = 'map_asset.php?type=preview&id=' . $id . '&w=1080&v=' . $ver;
+            }
+            admin_json_response($resData, !empty($br['status']) ? (int)$br['status'] : ($resData['ok'] ? 200 : 500));
+            return true;
+        }
+
+        case 'map_save_bg_items': {
+            if ($method !== 'POST') {
+                admin_json_response(['ok' => false, 'message' => 'Chỉ hỗ trợ POST.'], 405);
+            }
+            $id = isset($in['id']) ? (int)$in['id'] : -1;
+            $items = (isset($in['bg_items']) && is_array($in['bg_items'])) ? $in['bg_items'] : [];
+            if ($id < 0) {
+                admin_json_response(['ok' => false, 'message' => 'ID bản đồ không hợp lệ.'], 422);
+            }
+            if (!function_exists('admin_bridge_call') || !function_exists('admin_bridge_is_ok')) {
+                admin_json_response(['ok' => false, 'message' => 'Cần bật Java Live Bridge để lưu Item BG vào file game.'], 503);
+            }
+            $br = admin_bridge_call('map_save_bg_items', ['id' => $id, 'bg_items' => $items], 'POST', $currentUser);
+            if (empty($br['reachable'])) {
+                admin_json_response(['ok' => false, 'message' => 'Java Live Bridge đang tắt — không thể lưu Item BG.'], 503);
+            }
+            $resData = is_array($br['data'] ?? null) ? $br['data'] : ['ok' => false, 'message' => 'Bridge phản hồi lỗi.'];
+            $resData['ok'] = admin_bridge_is_ok($br);
+            if ($resData['ok']) {
+                admin_audit_log($actor, 'maps', "Lưu Item BG Map #{$id} (" . (int)($resData['saved_count'] ?? count($items)) . " prop)");
+            }
+            admin_json_response($resData, !empty($br['status']) ? (int)$br['status'] : ($resData['ok'] ? 200 : 500));
+            return true;
+        }
+
+        case 'map_save_eff_map': {
+            if ($method !== 'POST') {
+                admin_json_response(['ok' => false, 'message' => 'Chỉ hỗ trợ POST.'], 405);
+            }
+            $id = isset($in['id']) ? (int)$in['id'] : -1;
+            $entries = (isset($in['eff_map']) && is_array($in['eff_map'])) ? $in['eff_map'] : [];
+            if ($id < 0) {
+                admin_json_response(['ok' => false, 'message' => 'ID bản đồ không hợp lệ.'], 422);
+            }
+            if (!function_exists('admin_bridge_call') || !function_exists('admin_bridge_is_ok')) {
+                admin_json_response(['ok' => false, 'message' => 'Cần bật Java Live Bridge để lưu Hiệu Ứng Map.'], 503);
+            }
+            $br = admin_bridge_call('map_save_eff_map', ['id' => $id, 'eff_map' => $entries], 'POST', $currentUser);
+            if (empty($br['reachable'])) {
+                admin_json_response(['ok' => false, 'message' => 'Java Live Bridge đang tắt — không thể lưu Hiệu Ứng Map.'], 503);
+            }
+            $resData = is_array($br['data'] ?? null) ? $br['data'] : ['ok' => false, 'message' => 'Bridge phản hồi lỗi.'];
+            $resData['ok'] = admin_bridge_is_ok($br);
+            if ($resData['ok']) {
+                admin_audit_log($actor, 'maps', "Lưu Eff Map #{$id} (" . (int)($resData['saved_count'] ?? count($entries)) . " hiệu ứng)");
+            }
+            admin_json_response($resData, !empty($br['status']) ? (int)$br['status'] : ($resData['ok'] ? 200 : 500));
+            return true;
+        }
+
+        case 'map_clone_terrain': {
+            if ($method !== 'POST') {
+                admin_json_response(['ok' => false, 'message' => 'Chỉ hỗ trợ POST.'], 405);
+            }
+            $srcId = isset($in['src_id']) ? (int)$in['src_id'] : -1;
+            $dstId = isset($in['dst_id']) ? (int)$in['dst_id'] : -1;
+            $copyBg = admin_data_parse_bool($in['copy_bg'] ?? true, true);
+            $copyEff = admin_data_parse_bool($in['copy_eff'] ?? false, false);
+            if ($srcId < 0 || $dstId < 0 || $srcId === $dstId) {
+                admin_json_response(['ok' => false, 'message' => 'Map nguồn và Map đích không hợp lệ hoặc trùng nhau.'], 422);
+            }
+            if (!function_exists('admin_bridge_call') || !function_exists('admin_bridge_is_ok')) {
+                admin_json_response(['ok' => false, 'message' => 'Cần bật Java Live Bridge để clone địa hình map.'], 503);
+            }
+            $br = admin_bridge_call('map_clone_terrain', [
+                'src_id' => $srcId,
+                'dst_id' => $dstId,
+                'copy_bg' => $copyBg,
+                'copy_eff' => $copyEff,
+            ], 'POST', $currentUser);
+            if (empty($br['reachable'])) {
+                admin_json_response(['ok' => false, 'message' => 'Java Live Bridge đang tắt — không thể clone địa hình.'], 503);
+            }
+            $resData = is_array($br['data'] ?? null) ? $br['data'] : ['ok' => false, 'message' => 'Bridge phản hồi lỗi.'];
+            $resData['ok'] = admin_bridge_is_ok($br);
+            if ($resData['ok']) {
+                admin_audit_log($actor, 'maps', "Clone địa hình Map #{$srcId} -> #{$dstId} (bg=" . ($copyBg ? 1 : 0) . ", eff=" . ($copyEff ? 1 : 0) . ")");
+            }
+            admin_json_response($resData, !empty($br['status']) ? (int)$br['status'] : ($resData['ok'] ? 200 : 500));
+            return true;
+        }
+
+        case 'map_hot_reload': {
+            if ($method !== 'POST') {
+                admin_json_response(['ok' => false, 'message' => 'Chỉ hỗ trợ POST.'], 405);
+            }
+            $id = isset($in['id']) ? (int)$in['id'] : -1;
+            if ($id < 0) {
+                admin_json_response(['ok' => false, 'message' => 'ID bản đồ không hợp lệ.'], 422);
+            }
+            if (!function_exists('admin_bridge_call') || !function_exists('admin_bridge_is_ok')) {
+                admin_json_response(['ok' => false, 'message' => 'Cần bật Java Live Bridge để Hot-Reload bản đồ.'], 503);
+            }
+            $br = admin_bridge_call('map_hot_reload', ['id' => $id], 'POST', $currentUser);
+            if (empty($br['reachable'])) {
+                admin_json_response(['ok' => false, 'message' => 'Java Live Bridge đang tắt — không thể Hot-Reload bản đồ.'], 503);
+            }
+            $resData = is_array($br['data'] ?? null) ? $br['data'] : ['ok' => false, 'message' => 'Bridge phản hồi lỗi.'];
+            $resData['ok'] = admin_bridge_is_ok($br);
+            if ($resData['ok']) {
+                admin_audit_log($actor, 'maps', "Hot-Reload RAM Map #{$id}");
+            }
             admin_json_response($resData, !empty($br['status']) ? (int)$br['status'] : ($resData['ok'] ? 200 : 500));
             return true;
         }
@@ -1277,9 +1387,19 @@ function admin_handle_data_action(string $action, string $method, array $in, PDO
                 $msg = "Đã thêm mới bản đồ #{$id} ({$name}).";
             }
 
+            $hotReloaded = false;
+            if (admin_data_parse_bool($in['hot_reload'] ?? false, false) && function_exists('admin_bridge_call') && function_exists('admin_bridge_is_ok')) {
+                $brReload = admin_bridge_call('map_hot_reload', ['id' => $id], 'POST', $currentUser);
+                $hotReloaded = admin_bridge_is_ok($brReload);
+                if ($hotReloaded) {
+                    $msg .= ' (Đã áp dụng nóng vào RAM!)';
+                }
+            }
+
             admin_json_response([
                 'ok' => true,
                 'id' => $id,
+                'hot_reloaded' => $hotReloaded,
                 'message' => $msg,
             ]);
             return true;
