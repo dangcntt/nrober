@@ -23,23 +23,24 @@
 .fx-progress-bar {
   height: 100%;
   width: 0%;
-  background: #d9480f;
+  background: linear-gradient(90deg, #f59e0b, #d9480f);
   transition: width 0.08s linear;
 }
 
-/* Forum Hero Banner */
+/* Forum Hero Banner — Golden Amber */
 .fx-hero {
   position: relative;
   overflow: hidden;
   border-radius: 10px;
   padding: 28px 28px;
   margin-bottom: 18px;
-  color: #fdf8f0;
+  color: #fffbeb;
   background:
-    radial-gradient(circle at 88% 12%, rgba(234, 88, 12, 0.22), transparent 44%),
-    linear-gradient(135deg, #1f1510 0%, #312017 65%, #241710 100%);
-  border: 1px solid #3c291e;
-  box-shadow: 0 12px 30px -18px rgba(31, 21, 16, 0.35);
+    radial-gradient(circle at 88% 12%, rgba(253, 230, 138, 0.28), transparent 45%),
+    linear-gradient(135deg, #78350f 0%, #b45309 58%, #d97706 100%);
+  border: 1px solid #92400e;
+  border-bottom: 3px solid #fbbf24;
+  box-shadow: 0 12px 30px -18px rgba(120, 53, 15, 0.42);
 }
 
 .fx-hero-halo,
@@ -202,8 +203,8 @@
   padding: 12px 14px;
   margin-bottom: 18px;
   border-radius: 10px;
-  background: #ffffff;
-  border: 1px solid #e6ddd0;
+  background: #fffdf7;
+  border: 1px solid #edd6a0;
 }
 
 .fx-cats {
@@ -221,20 +222,20 @@
   text-decoration: none;
   font-size: 13px;
   font-weight: 600;
-  color: #4a372b;
-  background: #f6f1ea;
+  color: #5c2d08;
+  background: #fef3c7;
   border: 0;
   transition: background 0.14s ease, color 0.14s ease;
 }
 
 .fx-cat-pill:hover {
-  color: #1f1510;
-  background: #ede4d7;
+  color: #451a03;
+  background: #fde68a;
 }
 
 .fx-cat-pill.is-active {
   color: #fff;
-  background: #1f1510;
+  background: #b45309;
 }
 
 .fx-cat-count {
@@ -386,21 +387,21 @@
   border-radius: 8px;
   text-decoration: none;
   color: var(--ink);
-  background: #ffffff;
-  border: 1px solid #e6ddd0;
+  background: #fffdf7;
+  border: 1px solid #edd6a0;
   transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
   animation: fxCardIn 0.2s ease both;
 }
 
 .fx-card:hover {
   transform: translateY(-2px);
-  border-color: #cbb9a2;
-  box-shadow: 0 10px 24px -16px rgba(31, 21, 16, 0.22);
+  border-color: #d97706;
+  box-shadow: 0 10px 24px -16px rgba(120, 53, 15, 0.24);
 }
 
 .fx-card.is-pinned {
-  background: #fffdf7;
-  border-color: #e6cfa0;
+  background: #fffbeb;
+  border-color: #e5be63;
 }
 
 .fx-card-top {
@@ -501,10 +502,10 @@
 .fx-home-list {
   display: flex;
   flex-direction: column;
-  border: 1px solid #e6ddd0;
+  border: 1px solid #edd6a0;
   border-radius: 8px;
   overflow: hidden;
-  background: #ffffff;
+  background: #fffdf7;
 }
 
 .fx-home-row {
@@ -550,22 +551,24 @@
   color: #d9480f;
 }
 
-/* Article Reader — Clean Long-Form Editorial */
+/* Article Reader — Clean Long-Form Golden Editorial */
 .fx-article-shell {
   border-radius: 10px;
   overflow: hidden;
-  background: #ffffff;
-  border: 1px solid #e6ddd0;
-  box-shadow: 0 10px 30px -22px rgba(31, 21, 16, 0.25);
+  background: #fffdf7;
+  border: 1px solid #edd6a0;
+  box-shadow: 0 10px 30px -22px rgba(120, 53, 15, 0.28);
   margin-bottom: 18px;
 }
 
 .fx-article-hero {
   position: relative;
   padding: 28px 34px 24px;
-  color: #fdf8f0;
-  background: linear-gradient(135deg, #1f1510 0%, #2f1f16 100%);
-  border-bottom: 2px solid #d9480f;
+  color: #fffbeb;
+  background:
+    radial-gradient(circle at 90% 14%, rgba(253, 230, 138, 0.24), transparent 44%),
+    linear-gradient(135deg, #78350f 0%, #b45309 58%, #d97706 100%);
+  border-bottom: 3px solid #fbbf24;
 }
 
 .fx-article-title {
@@ -591,8 +594,8 @@
 .fx-toc {
   margin: 22px 34px 0;
   border-radius: 6px;
-  background: #f9f5ee;
-  border: 1px solid #e6ddd0;
+  background: #fffbeb;
+  border: 1px solid #edd6a0;
   overflow: hidden;
 }
 
@@ -680,7 +683,7 @@
   width: 4px;
   height: 19px;
   border-radius: 2px;
-  background: #d9480f;
+  background: #f59e0b;
   flex-shrink: 0;
 }
 
@@ -819,10 +822,10 @@
 .fx-table thead th {
   text-align: left;
   padding: 10px 13px;
-  background: #f6f1ea;
-  color: #1f1510;
+  background: #fef3c7;
+  color: #451a03;
   font-weight: 700;
-  border-bottom: 1px solid #ded2c2;
+  border-bottom: 1px solid #e6c677;
   white-space: nowrap;
 }
 
@@ -962,8 +965,8 @@
   align-items: center;
   gap: 10px;
   padding: 14px 34px;
-  background: #faf6ef;
-  border-top: 1px solid #e6ddd0;
+  background: #fef9e7;
+  border-top: 1px solid #edd6a0;
 }
 
 .fx-like-wrap {
@@ -1001,8 +1004,8 @@
 .fx-comments {
   border-radius: 10px;
   padding: 22px 26px;
-  background: #ffffff;
-  border: 1px solid #e6ddd0;
+  background: #fffdf7;
+  border: 1px solid #edd6a0;
   margin-bottom: 18px;
 }
 

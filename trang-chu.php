@@ -9,7 +9,7 @@ $homeEventLabel = $homeEv['active_main'] ? ('Sự kiện ' . $homeEv['active_mai
 $pageTitle = 'Trang Chủ - ' . SITE_TITLE;
 $activeNav = 'home';
 $showHomeBanner = true;
-$extraHeadHtml = '<link rel="stylesheet" href="view/static/css/forum-epic.css?v=4">';
+$extraHeadHtml = '<link rel="stylesheet" href="view/static/css/forum-epic.css?v=5">';
 
 $topPower5 = get_top_power($pdo, 5);
 $topSuper5 = get_top_super_rank($pdo, 5);

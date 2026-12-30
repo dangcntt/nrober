@@ -5,7 +5,7 @@ require_once __DIR__ . '/includes/forum_service.php';
 $pageTitle = 'Diễn Đàn Cộng Đồng - ' . SITE_TITLE;
 $activeNav = 'forum';
 $showHomeBanner = false;
-$extraHeadHtml = '<link rel="stylesheet" href="view/static/css/forum-epic.css?v=4">';
+$extraHeadHtml = '<link rel="stylesheet" href="view/static/css/forum-epic.css?v=5">';
 
 $flashError = '';
 $composerOpen = false;

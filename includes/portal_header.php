@@ -137,7 +137,7 @@ if ($__navShowRadar) {
   <link rel="icon" type="image/png" href="<?= $assetPrefix ?>images/favicon-64x64.png?v=2" sizes="64x64">
   <link rel="icon" type="image/png" href="<?= $assetPrefix ?>images/favicon-128x128.png?v=2" sizes="128x128">
   <link rel="stylesheet" href="<?= $assetPrefix ?>external/fonts.googleapis.com/fonts_8f68c328f2.css?v=1">
-  <link rel="stylesheet" href="<?= $assetPrefix ?>view/static/css/nro-redesign.css?v=4">
+  <link rel="stylesheet" href="<?= $assetPrefix ?>view/static/css/nro-redesign.css?v=5">
   <?php if (!empty($extraHeadHtml)) { echo $extraHeadHtml . "\n"; } ?>
 </head>
 

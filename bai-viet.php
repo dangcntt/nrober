@@ -92,7 +92,7 @@ if (!$post) {
     http_response_code(404);
     $pageTitle = 'Không tìm thấy bài viết - ' . SITE_TITLE;
     $activeNav = 'forum';
-    $extraHeadHtml = '<link rel="stylesheet" href="view/static/css/forum-epic.css?v=4">';
+    $extraHeadHtml = '<link rel="stylesheet" href="view/static/css/forum-epic.css?v=5">';
     require __DIR__ . '/includes/portal_header.php';
     echo '<div class="fx-empty" style="margin:20px 0;"><h2>Không tìm thấy bài viết</h2><p>Bài viết có thể đã bị ẩn hoặc đường dẫn chưa đúng.</p><a class="fx-btn-fire" href="dien-dan.php" style="margin-top:10px;">← Quay về Diễn Đàn</a></div>';
     require __DIR__ . '/includes/portal_footer.php';
@@ -119,7 +119,7 @@ $showHomeBanner = false;
 $canonicalUrl = rtrim((string)SITE_BASE_URL, '/') . '/bai-viet.php?id=' . $postId;
 $metaDescription = forum_excerpt((string)$post['noidung'], 155);
 $ogType = 'article';
-$extraHeadHtml = '<link rel="stylesheet" href="view/static/css/forum-epic.css?v=4">';
+$extraHeadHtml = '<link rel="stylesheet" href="view/static/css/forum-epic.css?v=5">';
 
 require __DIR__ . '/includes/portal_header.php';
 ?>
