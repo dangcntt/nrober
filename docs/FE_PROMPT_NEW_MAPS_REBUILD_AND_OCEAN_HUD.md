@@ -1,0 +1,133 @@
+# PROMPT & ĐẶC TẢ KỸ THUẬT CHO FE UNITY (`client-unity`)
+## Rebuild 9 Map Mới (`tile_id 43..51`, `bg_id 34..42`), Hiệu Ứng Biển Sâu Map 197 & Nâng Cấp Đồ Họa
+
+> **Copy toàn bộ nội dung file này gửi cho Agent/Dev FE Unity (`origin/client-unity`).**  
+> **Phiên bản dữ liệu BE chuẩn bị push:** `DataGame.vsMap = 12` · `DataGame.vsRes = 2` · `DataGame.vsItem = 28` · `DataGame.vsData = 14`.
+
+---
+
+## 1. Tài nguyên mới BE đã tạo sẵn & đẩy lên Server
+
+Tất cả đều theo đúng chuẩn giao thức NRO gốc (không cần hardcode map ID nếu không thêm hiệu ứng shader/overlay):
+
+| Nhóm | ID / Đường dẫn | Giao thức tải | Ghi chú |
+|---|---|---|---|
+| **9 Tileset mới** | `data/res/x{1..4}/<43..51>$<1..12>` *(12 tile/bộ, không đuôi `.png`)* | `Message -74` (`sendRes`) | Đã gắn đủ vào `tile_set_Info` (`n_sets = 51`, giữ nguyên `1..42`) |
+| **9 Parallax BG 4 lớp liền mạch** | `data/res/x{1..4}/b<34..42><0..3>` *(không đuôi `.png`)* | `Message -74` (`sendRes`) | `b*3` trời, `b*2` xa, `b*1` trung cảnh, `b*0` chân trời — **seamless trái=phải** |
+| **9 Địa hình mới điêu khắc lại** | `data/map/tile_map_data/{167,186,187,188,193,195,196,197,200}` | `Message -28 sub 10` | Bo cạnh, trụ đỡ `tile 11`, tường biên `tile 12`, **không copy map cũ** |
+| **32 Prop cảnh quan mới** | `data/item_bg_temp/x{1..4}/500..531.png` (`bg_item_template 597..628`) | `Message -32` / `-93` | Đã căn lại tọa độ `item_bg_map_data` bám đúng mặt đất mới |
+| **12 Animation 8-frame mới** | `data/effdata/DataEffect_{330..341}` + `data/effect/x{1..4}/ImgEffect_{330..341}.png` | `Message -66` | Sóng/cá/tôm/cua/mực/bọt khí (`330–335`), lửa/Hakai/dung nham/dơi (`336–339`), sặc/ngạt nước (`340–341`) |
+| **111 `eff_map` map cũ + 14 map mới** | `data/map/eff_map/{0..110,167..200}` | `Message -24` | Đã giải nén `eff_map.rar` và căn lại `eff_map` cho 9 map rebuild |
+| **SQL đồng bộ DB** | `scripts/rebuild_9_new_maps_custom_all.sql` | MySQL idempotent | Đổi `tile_id/bg_id/bg_type=0`, `waypoints`, `mobs` đúng `T_TOP` |
+
+### Bảng ánh xạ 9 map mới
+
+| Map ID | Tên | `tile_id` | `bg_id` | Kích thước | Chủ đề đồ họa mới |
+|:---:|---|:---:|:---:|:---:|---|
+| **`167`** | Tháp Vô Tận — Sảnh Chờ | `51` | `42` | `40×20` | Đá cổ xanh đen + phù văn cyan/vàng + tháp vô tận xuyên mây |
+| **`186`** | Lãnh Địa Trái Đất | `43` | `34` | `56×20` | Cỏ lục bảo + tường thành vàng đất + hoàng hôn ấm |
+| **`187`** | Lãnh Địa Namếc | `44` | `35` | `56×20` | Cỏ ngọc bích + đền đá phát sáng + 3 mặt trời Namếc |
+| **`188`** | Lãnh Địa Xayda | `45` | `36` | `56×21` | Thép hợp kim chiến đấu + mạch cam + trời đêm đỏ Vegeta |
+| **`193`** | Lõi Hủy Diệt U6 | `46` | `37` | `70×21` | Hắc diện tím + khe nứt Hakai hồng + hành tinh vỡ |
+| **`195`** | Địa Ngục Dung Nham | `49` | `40` | `70×20` | Đá bazan đen nứt dung nham cam + núi lửa phun trời đỏ rực |
+| **`196`** | Lâu Đài Ma Vương | `50` | `41` | `64×24` | Gạch gothic tím than + vữa ma hỏa + trăng máu |
+| **`197`** | Vực Băng & Biển Sâu Ma Giới | `47` | `38` | `70×24` | Bệ băng an toàn `y <= 384`, đáy biển sâu `y = 456`, cực quang |
+| **`200`** | Cung Điện Tối Thượng | `48` | `39` | `52×20` | Cẩm thạch trắng + viền hoàng kim + thiên giới vàng rực |
+
+---
+
+## 2. Yêu cầu FE Unity kiểm tra & làm đẹp (Ưu tiên từ P0 → P2)
+
+### `[P0]` Kiểm tra tải Tileset `43..51` & Parallax BG `34..42` không lỗi seam
+1. **`TileMap.cs` (`getTile`)**:
+   - Đảm bảo vòng lặp tải `tileID >= 43` từ `RMS` (`x<zoom><tileID>$<1..12>`) sạch đẹp, không kẹt cache cũ khi **`vsRes` tăng `1 → 2`**.
+   - Nếu `zoomLevel == 1` (client thấp), bổ sung fallback `loadImageRMS("/t/" + tileID + "$" + (k+1) + ".png")` khi `Resources` không có sẵn bộ `43..51`.
+2. **`GameCanvas.cs` (`loadBG`)**:
+   - Nhánh `default:` hiện đã đặt `layerSpeed = {1, 3, 5, 7}`, `nBg = 4` và tự lấy `skyColor` từ `b<bgId>3` — **hãy kiểm tra lại căn lề dọc `yb[0..3]`** cho `bg_id = 34..42` trên cả màn hình 16:9 widescreen PC (`1280×720+`) và mobile (`20:9`), tuyệt đối **không hở vệt đen giữa bầu trời và núi xa**!
+   - Kiểm tra `Controller.cs` `case -82:` đọc đủ `51` tilesets (`tile_set_Info` header byte `51`, an toàn trong `sbyte 0..127`).
+
+### `[P0]` Map 197 (*Vực Băng & Biển Sâu*) — Phủ nước biển động & Thanh Oxy HUD đẹp
+BE đã gửi sẵn `cmd 120 sub 4` (S→C):
+`[byte sub=4][byte schemaVer=1][bool active][byte oxyPct 0..100][int buffTtlSec][byte flags]`
+- `flags & 0x01`: đang trên bệ băng an toàn (`y <= 384`, hồi `+20% Oxy/nhịp`)
+- `flags & 0x02`: đang ngạt nước nặng / nguy kịch (`oxyPct <= 25%`)
+- `flags & 0x04`: đang có buff Bình Oxy Ma Giới `#1898` (`buffTtlSec > 0`)
+
+**Việc FE làm cho thật đẹp:**
+1. **Lớp nước biển trong suốt + tia nắng đáy biển (`caustics`)** phủ từ **`y = 392`** xuống đáy map `197` (vẽ *sau* tile nền & prop nhưng *trước* quái/nhân vật, hoặc blend mờ ~22–30% alpha trên nhân vật khi lặn sâu `y > 392` để cảm giác đang thực sự bơi dưới nước!).
+2. **Mặt nước lấp lánh** tại `y = 392` hòa quyện mượt với sprite sóng biển `#330` và bọt sóng `#4`.
+3. **Nâng cấp Thanh Oxy HUD** khi `active == true`:
+   - Đặt gọn phía trên/dưới HUD map mà **không đè icon buff `ItemTime`** (tuân thủ mốc neo **H8** `MapInfoStripBottomLogicalY`).
+   - Màu chuyển mượt theo ngưỡng 4 mốc BE:
+     - `51–100%`: Xanh ngọc cyan `#3ee094` → `#38d6ff`
+     - `26–50%` (Mốc 1 — Sặc nước `#340`): Vàng hổ phách `#ffd248` + icon bọt khí rung nhẹ
+     - `1–25%` (Mốc 2 — Ngạt nặng `#341`): Cam đỏ `#ff8036` + **viền màn hình xanh/đỏ nhấp nháy nhẹ** + rung camera siêu nhẹ `1–2px`
+     - `0%` (Mốc 3 — Nguy kịch `#341`): Đỏ `#ff4052` nhấp nháy cảnh báo
+   - Nếu `flags & 0x04`: hiện badge đếm ngược `buffTtlSec` (*Miễn mất Oxy: `mm:ss`*).
+
+### `[P1]` Hiệu ứng khí quyển (Atmosphere Polish) cho 8 map còn lại
+Thêm lớp phủ nhẹ (`<= 12%` opacity, toggle tắt được ở chế độ *Low Graphic*):
+- **`195` (Địa Ngục Dung Nham):** Ánh hắt cam đỏ nhẹ từ đáy màn hình + hạt tàn lửa bay lên chậm.
+- **`193` (Lõi Hủy Diệt U6):** Sương tím mỏng trôi ngang + chớp Hakai xa mờ mỗi `6–10s`.
+- **`196` (Lâu Đài Ma Vương):** Ánh trăng máu mờ + đom đóm xanh lục/tím trôi nhẹ.
+- **`200` (Cung Điện Tối Thượng) & `167` (Sảnh Tháp Vô Tận):** Tia sáng thiên giới vàng/cyan xiên chéo dịu mắt (alpha thấp `5–8%`, không gây chói).
+- **`186–188` (Bang Chiến 3 Hành Tinh):** Bụi sáng/ánh nắng nhẹ đồng bộ màu hành tinh.
+
+### `[P2]` Đồng bộ Xmap `TextData` & Kiểm tra thực tế
+1. Cập nhật `Resources/TextData/{LinkMapsXmap,AutoLinkMapsWaypoint,GroupMapsXmap}.bytes` bổ sung 8 map vừa khôi phục (`78, 95, 101, 116, 121, 125, 130, 134`) và kiểm tra luồng `154 ↔ 193 ↔ 197 ↔ 200` và `154 ↔ 195 ↔ 196`.
+2. **Checklist nghiệm thu live (`60 FPS`, `0` C# exception trong `Player.log`):**
+   - [ ] Vào đủ cả **9 map** (`167, 186, 187, 188, 193, 195, 196, 197, 200`) xác nhận hiển thị đúng nền & khối đá mới, không hở viền đen, không bị cắt nửa phải.
+   - [ ] Map `195` tối rực chất **Địa Ngục Dung Nham** (không còn trời vàng hay đá nâu Núi Khỉ Đỏ).
+   - [ ] Map `197` thấy rõ **bệ băng trên cao**, **mặt sóng biển**, **cá/tôm/cua/mực/bọt khí** bơi mượt.
+   - [ ] Chạy lệnh Admin `testoxy` rồi thử `oxy 45`, `oxy 20`, `oxy 0`, `oxy 100` để kiểm tra đủ 4 mốc ngạt nước (`#340`, `#341`, giảm tốc, viền màn hình & thanh Oxy HUD).
+   - [ ] Đảm bảo `H8` (HUD không đè icon `ItemTime`) vẫn giữ sạch ở cả `1280×720` lẫn mobile.
+
+---
+
+## 3. `[P0]` Sửa lỗi Tàn Sát không xuống được tầng dưới / trong hang & Kết hợp Tự Động Luyện Tập (`#521`)
+
+### 3.1. Lỗi thực tế (đã tái hiện trực tiếp trong ảnh người dùng — Map `195`)
+- **Hiện tượng:** Nhân vật đang đứng **trên mặt cầu/bục trên**, mục tiêu Tàn Sát (dấu `X` đỏ) nằm **bên dưới trong hốc/hang tầng dưới** ngay dưới chân nhân vật nhưng Tàn Sát **đứng im không đi/bay xuống được**.
+- **Nguyên nhân gốc (`Mod/PickMob/PickMobController.cs`):**
+  - Đang gọi `Utils.GetYGround(mobFocus.x)` — hàm này quét `T_TOP` từ trên xuống (`y = 0`), nên khi có **bục/cầu ở tầng trên** che đúng cột `mobFocus.x`, nó trả về **mái tầng trên** thay vì **mặt đất thật ngay dưới chân quái** (`mobFocus.y`)!
+- **Yêu cầu sửa chính xác phía FE:**
+  1. Thêm helper `Utils.GetYGroundNear(int x, int refY)`: quét `T_TOP` bắt đầu từ **`refY - 24`** trở xuống (ưu tiên mặt đất gần nhất tại/dưới `refY`), fallback về `refY` nếu không gặp tile phù hợp — tuyệt đối không trả về mái tầng trên cao hơn `refY`!
+  2. Khi `IsTeleportToMob == true`: dịch chuyển thẳng tới `(mobFocus.x ± 20, targetY)` với:
+     - Quái bay (`MonsterType.Fly`): `targetY = mobFocus.y`.
+     - Quái đất: `targetY = Utils.GetYGroundNear(mobFocus.x, mobFocus.y)`.
+  3. Khi `IsTeleportToMob == false`: nếu `mobFocus.y > myChar.cy + 48` và có tile đất/cầu chặn ngay dưới chân nhân vật, tự tìm mép trái/phải của bục để rớt xuống tầng dưới (hoặc fallback dịch chuyển bước ngắn / tele khi bị kẹt `stuckTicks > ~2s`), không bao giờ đứng đóng băng trên nóc hang!
+
+### 3.2. Kết hợp Tàn Sát với Item **Tự Động Luyện Tập (`#521`)** / Chế độ Auto-Train tương đương TĐLT
+> Gợi ý triển khai gọn & mượt nhất: **hợp nhất cả 2 hướng** để không bị xung đột điều khiển.
+
+1. **Kết hợp trực tiếp với item Tự Động Luyện Tập (`#521`, icon buff `ItemTime 4387`, cờ gốc `GameScr.isAutoPlay`):**
+   - Thêm công tắc tùy chọn trong tab **Tàn sát** (`CyberModUI`): **"Tự dùng / kết hợp TĐLT (#521)"**.
+   - Khi người chơi **đã có buff TĐLT (`isAutoPlay == true`)** và bật Tàn Sát: hợp nhất/nhường quyền chọn mục tiêu & di chuyển về **1 vòng lặp duy nhất** (không để `GameScr.updateAutoPlay()` và `PickMobController` giành giật `mobFocus` / `charMove()` gây giật 2 chiều).
+   - Khi bật tùy chọn tự dùng: nếu túi có item `#521` và chưa bật TĐLT thì tự kích hoạt (kèm cooldown kiểm tra tránh spam gói tin).
+2. **Hoặc chạy chế độ "Tàn Sát chuẩn Tự Động Luyện Tập (Auto-Train Mode)"** (mượt y hệt TĐLT ngay cả khi không còn item `#521`):
+   - Tự chọn quái gần nhất cả cùng tầng lẫn khác tầng (dùng `GetYGroundNear` xuống hang/lên bục mượt).
+   - Áp sát & ra đòn liên tục không khựng, tự xoay tua skill đang sẵn sàng (bỏ qua skill cooldown / thiếu KI).
+   - Tự ăn đậu / hồi HP–KI khi xuống thấp, tự nhặt đồ rơi gần, và tự né kẹt địa hình trên các map nhiều tầng (**`195`, `196`, `197`, `186–188`, `200`**).
+3. **Kiểm thử bổ sung:**
+   - [ ] Test đứng trên nóc cầu/hang Map `195` bật Tàn Sát (cả `dtts ON` lẫn `dtts OFF`) → nhân vật xuống được tầng dưới tiêu diệt quái cam bình thường, không đứng đơ.
+   - [ ] Test bật song song Tàn Sát + item `#521` (*Tự động luyện tập*) → đánh mượt 60 FPS, không giật mục tiêu, không disconnect, `0` C# exception.
+
+---
+
+## 4. `[P1]` Nút Con Mắt bật/tắt **Bảng Tổng Hiệu Ứng & Chỉ Số Nhân Vật** (Header `Panel.cs`)
+
+### 4.1. Vị trí đặt & Sửa tràn chữ HP
+- Trong ảnh người dùng gửi (`Panel.cs` → tab **Hành Trang** / header chỉ số góc trên bên trái):
+  1. **Sửa tràn chữ `HP:` chạm nút đỏ `[X]`:** hiện dòng `HP: 4.265.044 / 27.679.851` đang đụng mép trái nút `[X]` → thu gọn font/format (`4.26M / 27.68M` khi dài) hoặc chừa `padding-right` tránh đè `[X]`.
+  2. **Thêm nút Con Mắt (👁 bật/tắt)** gọn đẹp ngay cạnh/dưới nút `[X]` trên dòng `Giáp / Chí mạng` (lưu trạng thái vào RMS `panel_show_full_stats`).
+
+### 4.2. Nội dung khi bật Con Mắt
+Mở **Bảng Tổng Hiệu Ứng & Chỉ Số Cộng Dồn** (panel phụ nổi gọn kế bên hoặc cuộn được, tự căn theo `uiScale`/`zoomLevel`, không che HUD). Tự động cộng dồn toàn bộ chỉ số khác `0` từ `arrItemBody` + `Intrinsic` + `ItemTime` + Set/Danh hiệu:
+- **Tấn công:** `% Sức đánh` (`opt 50`), `% SĐ Chí mạng` (`opt 5`), `% Chí mạng` (`cCritical`), `% Đánh quái` (`opt 19`), `% Đánh Boss` (`opt 159/160`), `% Tốc chạy` (`opt 16`).
+- **Sinh tồn & Hút/Phản:** `% HP` (`opt 77`), `% KI` (`opt 103`), `% Giáp` (`opt 94`), **`% Hút HP` (`opt 95`)**, **`% Hút KI` (`opt 96`)**, `% Hút HP quái` (`opt 104`), **`% Phản sát thương` (`opt 97`)**, **`% Né đòn` (`opt 108`)**, `% Hồi HP/KI 30s` (`opt 80/81`), `Kháng lạnh` (`opt 106`).
+- **Farm & Hiệu ứng đang kích hoạt:** `% Vàng` (`opt 100`), `% TNSM` (`opt 101`), **Set Kích Hoạt** (ví dụ: `5/5 Set Thần Hủy Diệt (251)` / `Songoku` / `Kakarot`...), **Danh hiệu & Buff `ItemTime`** (Cuồng nộ, Bổ huyết, Bổ khí, Giáp xên, Thức ăn, Bình Oxy `#1898`, TĐLT `#521`).
+- *(Tùy chọn giai đoạn 2)* Nếu FE muốn số liệu **chính xác tuyệt đối 100% từ Server** (bao gồm Chuyển Sinh, Danh hiệu, Hợp thể, Hào quang), báo BE mở thêm gói `cmd 120 sub 8` đẩy trực tiếp snapshot từ `NPoint` (`tlHutHp`, `tlHutMp`, `tlHutHpMob`, `tlSDCM`, `tlPST`, `getRealTlNeDon()`, `tlGold`, `tlSpeed`, ...).
+
+### 4.3. Kiểm thử
+- [ ] Bấm nút Con Mắt mở/tắt mượt ở `1280×720` và mobile; dòng `HP:` không còn đụng nút `[X]`.
+- [ ] Thử mặc/tháo đồ có **Hút HP (`opt 95`) / Hút KI (`opt 96`) / Phản ST (`opt 97`) / Né đòn (`opt 108`) / SĐCM (`opt 5`)** → bảng tổng cập nhật đúng tức thì.

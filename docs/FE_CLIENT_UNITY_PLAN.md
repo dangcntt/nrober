@@ -757,3 +757,35 @@ FE Unity đã cập nhật thêm thanh HUD tên map/khu/tọa độ/ngày giờ,
 | **Android APK** (`v2.4.5`, code `245`) | [`TraThuTuoiTho.apk`](https://github.com/dangcntt/nrober/releases/download/win64-v2.4.5-prod/TraThuTuoiTho.apk) | `cdae01bdb` | `78.48 MB` (`82,290,309` B) | `2371f10be1dcb6431d77cf88fb5af29a87ad5083f4a8ec16db44e40cbb730c57` |
 | **J2ME JAR** | [`TraThuTuoiTho.jar`](https://github.com/dangcntt/nrober/releases/download/win64-v2.4.5-prod/TraThuTuoiTho.jar) | `8dad50edf` | `1.81 MB` (`1,897,413` B) | `6897f5c67c7a2af6f68468b193f61b37690839e32a4bd933b2fa9ecc59a40542` |
 | **iOS IPA** (unsigned) | [`TraThuTuoiTho-unsigned.ipa`](https://github.com/dangcntt/nrober/releases/download/ios-xcode-v2.4.5/TraThuTuoiTho-unsigned.ipa) | `cdae01bdb` | `66.27 MB` (`69,488,251` B) | `5c8c6ecc09d07ce8440917bff504ab9bf6ea41073099a5ca67c0a19e1b861616` |
+
+---
+
+## H9. Bàn giao FE: Rebuild toàn bộ 9 map mới (`tile_id 43..51`, `bg_id 34..42`), Biển sâu Map 197 & Ocean/Oxy HUD (`vsMap = 12`, `vsRes = 2`)
+
+- **Tài liệu Prompt & Đặc tả đầy đủ (gửi thẳng cho FE):** [`docs/FE_PROMPT_NEW_MAPS_REBUILD_AND_OCEAN_HUD.md`](FE_PROMPT_NEW_MAPS_REBUILD_AND_OCEAN_HUD.md)
+- **Thay đổi BE (chưa push — chờ duyệt ảnh preview):**
+  - 9 bộ **tileset mới `43..51`** (`12` tile/bộ × `x1..x4` = `432` file trong `data/res/x{1..4}/<43..51>$<1..12>`, cập nhật `tile_set_Info` `n_sets = 51`).
+  - 9 bộ **parallax BG 4 lớp liền mạch `34..42`** (`data/res/x{1..4}/b<34..42><0..3>`, `144` file).
+  - 9 địa hình **`tile_map_data`** điêu khắc mới hoàn toàn (`167, 186, 187, 188, 193, 195, 196, 197, 200`), căn lại `item_bg_map_data` (`597..628`), `eff_map` (`330..339`), `waypoints`, `mobs` đúng `T_TOP` qua `scripts/rebuild_9_new_maps_custom_all.sql`.
+  - Tăng **`DataGame.vsMap = 12`**, **`DataGame.vsRes = 2`** (giữ `vsItem = 28`).
+- **Đầu việc FE ưu tiên:**
+  1. Kiểm tra `TileMap.cs` (`getTile` cho `tileID >= 43`, fallback `x1`) & `GameCanvas.cs` (`loadBG` `yb[0..3]` cho `bg_id = 34..42` không hở seam).
+  2. Map `197`: phủ nước + tia `caustics` dưới `y = 392`, nâng cấp Thanh Oxy HUD (`cmd 120 sub 4`, 4 mốc màu, viền đỏ/xanh nhấp nháy khi `flags & 0x02`).
+  3. Lớp phủ khí quyển nhẹ (`<= 12%`) cho `195` (dung nham), `193` (Hakai), `196` (trăng máu), `200/167` (thiên giới), `186–188` (3 phe).
+  4. Đồng bộ Xmap `TextData` cho 8 map vừa khôi phục (`78, 95, 101, 116, 121, 125, 130, 134`) và nghiệm thu live (`testoxy`, `oxy 45/20/0/100`).
+
+---
+
+## H10. Báo lỗi `[P0]` Tàn Sát kẹt nóc cầu/hang & Yêu cầu kết hợp Tự Động Luyện Tập (`#521`)
+
+- **Chi tiết đầy đủ gửi FE (Mục 3):** [`docs/FE_PROMPT_NEW_MAPS_REBUILD_AND_OCEAN_HUD.md`](FE_PROMPT_NEW_MAPS_REBUILD_AND_OCEAN_HUD.md)
+- **Bug 1 (`Mod/PickMob/PickMobController.cs`):** trên map nhiều tầng/hang (tái hiện thực tế ở **Map `195`**), `Utils.GetYGround(mobFocus.x)` quét từ `y = 0` nên trả về **mái bục trên** thay vì nền tầng dưới chứa quái → nhân vật đứng im trên cầu nhìn dấu `X` đỏ dưới hang. Cần thêm **`Utils.GetYGroundNear(x, refY)`** (quét từ `refY - 24` trở xuống) và xử lý vượt mép/chống kẹt khi `IsTeleportToMob == false` (`stuckTicks > ~2s`).
+- **Tính năng 2 (Kết hợp Tàn Sát × Item `#521` *Tự động luyện tập* / Auto-Train Mode):** hợp nhất vòng lặp giữa `PickMobController` và `GameScr.isAutoPlay` (icon buff `4387`, tùy chọn tự dùng `#521` nếu còn trong túi) **hoặc** bổ sung chế độ **Tàn Sát chuẩn TĐLT** (xuống hang/lên bục mượt, xoay tua skill không khựng, hồi HP/KI, nhặt đồ gần, chống kẹt map nhiều tầng `195–197`).
+
+---
+
+## H11. Yêu cầu `[P1]` Nút Con Mắt xem Tổng Hiệu Ứng & Chỉ Số Cộng Dồn (`Panel.cs`)
+
+- **Chi tiết đầy đủ gửi FE (Mục 4):** [`docs/FE_PROMPT_NEW_MAPS_REBUILD_AND_OCEAN_HUD.md`](FE_PROMPT_NEW_MAPS_REBUILD_AND_OCEAN_HUD.md)
+- **Giao diện header nhân vật:** sửa chữ `HP:` tràn đè nút đỏ `[X]`, đồng thời thêm nút **Con Mắt** (lưu RMS `panel_show_full_stats`) bật/tắt **Bảng Tổng Hiệu Ứng Nhân Vật** hiển thị mọi chỉ số khác `0` cộng dồn từ `arrItemBody` + `Intrinsic` + `ItemTime` + Set/Danh hiệu (`% Hút HP` `95`, `% Hút KI` `96`, `% Hút HP quái` `104`, `% Phản ST` `97`, `% Né đòn` `108`, `% SĐCM` `5`, `% SĐ/HP/KI/Giáp`, `% Vàng/TNSM`, `Kháng lạnh`, Set Kích Hoạt, Buff đang bật).
+- *(Tùy chọn)* BE sẵn sàng bổ sung `cmd 120 sub 8` đẩy tổng chuẩn `NPoint` nếu FE cần đồng bộ cả Chuyển Sinh / Danh hiệu / Hợp thể.
