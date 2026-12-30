@@ -172,3 +172,16 @@ Mở **Bảng Tổng Hiệu Ứng & Chỉ Số Cộng Dồn** (panel phụ nổi
 3. **Lưu ý Tự Sát (`id = 14`, `Char.cs:4515` & `2040`):**
    - Client ghi `lastTimeUseThisSkill = now` ngay lúc bắt đầu gồng nên sau 2s gồng xong, `setSkillPaint()` ở dòng `2040` bị dòng `4515` chặn không gửi gói nổ #2 (`skill_not_focus(7)`).
    - **BE đã tự hẹn giờ nổ sau `2000ms`** nên game hiện đã chạy đúng ngay cả khi chưa sửa FE; tuy nhiên phía FE nên bổ sung cờ phân biệt `isEndChargeTuSat` (hoặc không kiểm tra cooldown lại ở dòng `2040`) để animation nổ và gói tin đồng bộ chuẩn 100%.
+
+---
+
+## 7. `[P1]` H14 — Xóa lớp nền chữ nhật tối đè lên thanh HP / KI (`Mod/GameEvents.cs`)
+
+- **Hiện tượng (ảnh chụp thực tế người dùng 30/12/2026):** Chữ số HP (`22.83M`) và KI (`1.51M`) trên góc trái đang bị lót 1 **khối chữ nhật đen mờ bán trong suốt** cắt ngang và tràn đè ra cả viền đỏ thanh HP lẫn thanh KI.
+- **Vị trí chính xác:** `GameProject/DragonBoy/Assets/Scripts/Assembly-CSharp/Mod/GameEvents.cs` → hàm `OnPaintImageBar(mGraphics g, bool isLeft, Char c)` dòng **`1625–1654`**.
+- **Nguyên nhân gốc:**
+  - Dòng `1637`: `g.setColor(new Color(0.2f, 0.2f, 0.2f, 0.6f));`
+  - 4 dòng vẽ hộp tối **`g.fillRect(...)`** tại dòng **`1641, 1644, 1649, 1651`**.
+- **Yêu cầu FE sửa:**
+  1. **Xóa dòng `g.setColor(new Color(0.2f, 0.2f, 0.2f, 0.6f))` và cả 4 lệnh `g.fillRect(...)`** ở dòng `1641, 1644, 1649, 1651`.
+  2. Thay bằng **đổ bóng chữ 1px / viền tối gọn** (ví dụ: vẽ `cHP` / `cMP` lệch `(+1, +1)` bằng màu đen/tối trước khi vẽ chữ vàng chính, hoặc dùng overload có viền của `mFont`) để chữ vẫn sắc nét trên cả phần đầy lẫn phần rỗng của thanh máu/KI mà **không che hay cắt ngang thanh HP/KI**.

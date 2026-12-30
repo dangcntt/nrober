@@ -814,3 +814,11 @@ FE Unity đã cập nhật thêm thanh HUD tên map/khu/tọa độ/ngày giờ,
   1. `Mod/Auto/AutoSendAttack.cs`: bỏ qua auto-attack khi `myChar.isFlyAndCharge || myChar.isStandAndCharge || myChar.isUseSkillAfterCharge || myChar.isLockMove || myChar.isWaitMonkey || myskill.template.id == 10 || myskill.template.id == 11`.
   2. `Char.cs`: gọi `stopUseChargeSkill()` ở các nhánh `return` sớm trong `setSkillPaint()` (`4494–4519`) và khi `updateSkillPaint()` (`2920–2962`) xóa `skillPaint = null` với `dart == null`; **thêm `isWaitMonkey = false;` vào `stopUseChargeSkill()` (`4652–4661`)** để nhận `-45 sub 5` khi Biến Khỉ bị từ chối.
   3. *(Tối ưu tùy chọn)* `Char.cs:2040` / `4515`: bỏ qua check cooldown lặp khi gửi gói nổ #2 của **Tự Sát (`14`)** (BE đã tự hẹn giờ nổ `2s` sẵn).
+
+---
+
+## H14. Báo lỗi UI `[P1]`: Lớp nền chữ nhật tối đè lên thanh HP / KI (`Mod/GameEvents.cs:1625–1654`)
+
+- **Chi tiết đầy đủ gửi FE (Mục 7):** [`docs/FE_PROMPT_NEW_MAPS_REBUILD_AND_OCEAN_HUD.md`](FE_PROMPT_NEW_MAPS_REBUILD_AND_OCEAN_HUD.md)
+- **Nguyên nhân:** `OnPaintImageBar` gọi `g.setColor(new Color(0.2f, 0.2f, 0.2f, 0.6f))` + 4 lệnh `g.fillRect(...)` (`1641, 1644, 1649, 1651`) lót hộp đen mờ phía sau số HP/KI, cắt ngang & tràn viền thanh HP/KI.
+- **Hướng sửa:** xóa 4 lệnh `g.fillRect(...)`, thay bằng đổ bóng chữ 1px hoặc viền `mFont` tối để chữ vàng sắc nét mà thanh HP/KI sạch đẹp.
