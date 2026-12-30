@@ -9,7 +9,7 @@ $activeNav = $activeNav ?? 'home';
 $showHomeBanner = $showHomeBanner ?? false;
 $assetPrefix = $assetPrefix ?? '';
 $serverStats = $serverStats ?? get_server_stats($pdo);
-$activeCommunity = array_values(array_filter(COMMUNITY_LINKS, static fn($item) => !empty($item['url'])));
+$activeCommunity = get_valid_community_links();
 
 $__s6Flags = [];
 if (isset($pdo) && $pdo instanceof PDO) {
@@ -76,8 +76,29 @@ if (!function_exists('nro_dragon_badge')) {
         if ($rank === 1) {
             $star = '<svg class="icon-sm" viewBox="0 0 24 24" fill="#92400e" style="width:12px;height:12px;"><polygon points="12 2 15 9 22 9.5 16.5 14 18.2 21 12 17.3 5.8 21 7.5 14 2 9.5 9 9"/></svg>';
         }
-        return '<span class="' . $cls . '">' . $star . '#' . $rank . '</span>';
+        return '<span class="' . $cls . '">' . $star . $rank . '</span>';
     }
+}
+
+$__navItems = [
+    ['id' => 'home', 'label' => 'Trang Chủ', 'href' => $assetPrefix . 'trang-chu.php'],
+    ['id' => 'intro', 'label' => 'Giới Thiệu', 'href' => $assetPrefix . 'gioi-thieu.php'],
+    ['id' => 'ranking', 'label' => 'Bảng Xếp Hạng', 'href' => $assetPrefix . 'bang-xep-hang.php'],
+    ['id' => 'forum', 'label' => 'Diễn Đàn', 'href' => $assetPrefix . 'dien-dan.php'],
+    ['id' => 'event', 'label' => 'Sự Kiện', 'href' => $assetPrefix . 'noel/index.php'],
+    ['id' => 'tools', 'label' => 'Công Cụ', 'href' => $assetPrefix . 'cong-cu.php'],
+];
+if ($__navShowBp) {
+    $__navItems[] = ['id' => 'battlepass', 'label' => 'Hộ Chiếu', 'href' => $assetPrefix . 'ho-chieu.php'];
+}
+if ($__navShowRetention) {
+    $__navItems[] = ['id' => 'retention', 'label' => 'Điểm Danh', 'href' => $assetPrefix . 'retention.php'];
+}
+if ($__navShowClan) {
+    $__navItems[] = ['id' => 'clan', 'label' => 'Bang Hội', 'href' => $assetPrefix . 'bang-hoi.php'];
+}
+if ($__navShowRadar) {
+    $__navItems[] = ['id' => 'radar', 'label' => 'Radar Boss', 'href' => $assetPrefix . 'radar-boss.php'];
 }
 ?>
 <!DOCTYPE html>
@@ -116,7 +137,7 @@ if (!function_exists('nro_dragon_badge')) {
   <link rel="icon" type="image/png" href="<?= $assetPrefix ?>images/favicon-64x64.png?v=2" sizes="64x64">
   <link rel="icon" type="image/png" href="<?= $assetPrefix ?>images/favicon-128x128.png?v=2" sizes="128x128">
   <link rel="stylesheet" href="<?= $assetPrefix ?>external/fonts.googleapis.com/fonts_8f68c328f2.css?v=1">
-  <link rel="stylesheet" href="<?= $assetPrefix ?>view/static/css/nro-redesign.css">
+  <link rel="stylesheet" href="<?= $assetPrefix ?>view/static/css/nro-redesign.css?v=4">
   <?php if (!empty($extraHeadHtml)) { echo $extraHeadHtml . "\n"; } ?>
 </head>
 
@@ -135,111 +156,98 @@ if (!function_exists('nro_dragon_badge')) {
     </div>
   </div>
 
-  <div class="nro-portal-wrap">
-    <div class="nro-logo-crown">
-      <a class="nro-logo-link" href="<?= $assetPrefix ?>index.php" title="<?= e(SITE_TITLE) ?>">
-        <img class="nro-logo-img" src="<?= $assetPrefix ?>images/logo-trathutuoitho.gif?v=2" alt="<?= e(SITE_TITLE) ?>" fetchpriority="high" decoding="async">
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="<?= $assetPrefix ?>index.php" title="<?= e(SITE_TITLE) ?>">
+        <img class="site-brand-img" src="<?= $assetPrefix ?>images/logo-trathutuoitho.gif?v=2" alt="<?= e(SITE_TITLE) ?>" fetchpriority="high" decoding="async">
       </a>
-    </div>
 
-    <div class="nro-portal-shell">
       <nav class="nro-nav-bar" aria-label="Điều hướng chính">
-        <a class="nro-nav-item<?= $activeNav === 'home' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>trang-chu.php">Trang Chủ</a>
-        <a class="nro-nav-item<?= $activeNav === 'intro' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>gioi-thieu.php">Giới Thiệu</a>
-        <a class="nro-nav-item<?= $activeNav === 'ranking' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>bang-xep-hang.php">Bảng Xếp Hạng</a>
-        <a class="nro-nav-item<?= $activeNav === 'forum' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>dien-dan.php">Diễn Đàn</a>
-        <a class="nro-nav-item<?= $activeNav === 'event' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>noel/index.php">Sự Kiện</a>
-        <a class="nro-nav-item<?= $activeNav === 'aura' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>hao-quang.php">Hào Quang</a>
-        <a class="nro-nav-item<?= $activeNav === 'tools' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>cong-cu.php">Công Cụ</a>
-        <?php if ($__navShowBp): ?>
-          <a class="nro-nav-item<?= $activeNav === 'battlepass' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>ho-chieu.php">Hộ Chiếu</a>
-        <?php endif; ?>
-        <?php if ($__navShowRetention): ?>
-          <a class="nro-nav-item<?= $activeNav === 'retention' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>retention.php">Điểm Danh</a>
-        <?php endif; ?>
-        <?php if ($__navShowClan): ?>
-          <a class="nro-nav-item<?= $activeNav === 'clan' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>bang-hoi.php">Bang Hội</a>
-        <?php endif; ?>
-        <?php if ($__navShowRadar): ?>
-          <a class="nro-nav-item<?= $activeNav === 'radar' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>radar-boss.php">Radar Boss</a>
-        <?php endif; ?>
+        <?php foreach ($__navItems as $__ni): ?>
+          <a class="nro-nav-item<?= $activeNav === $__ni['id'] ? ' is-active' : '' ?>" href="<?= $__ni['href'] ?>"><?= e($__ni['label']) ?></a>
+        <?php endforeach; ?>
       </nav>
 
-      <div class="mobile-nav-row">
-        <button type="button" id="mobileMenuBtn" class="mobile-menu-btn" aria-expanded="false" aria-controls="mobileDrawer">
-          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-            <line x1="3" y1="6" x2="21" y2="6"></line>
-            <line x1="3" y1="12" x2="21" y2="12"></line>
-            <line x1="3" y1="18" x2="21" y2="18"></line>
-          </svg>
-          <span>Menu</span>
-        </button>
-        <span style="color:#fff8ea;font-weight:800;font-size:14px;"><?= e(SERVER_NAME) ?></span>
-      </div>
-
-      <div id="mobileDrawer" class="mobile-drawer">
-        <a class="nro-nav-item<?= $activeNav === 'home' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>trang-chu.php">Trang Chủ</a>
-        <a class="nro-nav-item<?= $activeNav === 'intro' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>gioi-thieu.php">Giới Thiệu</a>
-        <a class="nro-nav-item<?= $activeNav === 'ranking' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>bang-xep-hang.php">Bảng Xếp Hạng</a>
-        <a class="nro-nav-item<?= $activeNav === 'forum' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>dien-dan.php">Diễn Đàn</a>
-        <a class="nro-nav-item<?= $activeNav === 'event' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>noel/index.php">Sự Kiện</a>
-        <a class="nro-nav-item<?= $activeNav === 'aura' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>hao-quang.php">Hào Quang</a>
-        <a class="nro-nav-item<?= $activeNav === 'tools' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>cong-cu.php">Công Cụ</a>
-        <?php if ($__navShowBp): ?>
-          <a class="nro-nav-item<?= $activeNav === 'battlepass' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>ho-chieu.php">Hộ Chiếu</a>
-        <?php endif; ?>
-        <?php if ($__navShowRetention): ?>
-          <a class="nro-nav-item<?= $activeNav === 'retention' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>retention.php">Điểm Danh</a>
-        <?php endif; ?>
-        <?php if ($__navShowClan): ?>
-          <a class="nro-nav-item<?= $activeNav === 'clan' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>bang-hoi.php">Bang Hội</a>
-        <?php endif; ?>
-        <?php if ($__navShowRadar): ?>
-          <a class="nro-nav-item<?= $activeNav === 'radar' ? ' is-active' : '' ?>" href="<?= $assetPrefix ?>radar-boss.php">Radar Boss</a>
-        <?php endif; ?>
-      </div>
-
-      <div class="auth-bar">
-        <div class="auth-bar-left">
-          <span style="display:inline-flex;align-items:center;gap:7px;">
-            <span class="status-dot<?= $serverStats['db_ok'] ? '' : ' offline' ?>"></span>
-            <strong><?= e(SERVER_NAME) ?></strong>
-          </span>
-          <?php if ($serverStats['db_ok']): ?>
-            <span class="server-stat-chip num"><?= format_vn_number($serverStats['accounts']) ?> tài khoản</span>
-            <span class="server-stat-chip num"><?= format_vn_number($serverStats['players']) ?> nhân vật</span>
+      <div class="header-auth">
+        <?php if ($currentUser): ?>
+          <?php if ((int)($currentUser['is_admin'] ?? 0) === 1): ?>
+            <a class="btn btn-sm btn-outline-light" href="<?= $assetPrefix ?>admin/index.php">Quản trị</a>
           <?php endif; ?>
-        </div>
-
-        <div class="auth-bar-actions">
-          <?php if ($currentUser): ?>
-            <span class="user-greet">
-              Xin chào <strong style="color:#ffffff;"><?= e($currentUser['username']) ?></strong>
-              <?php if (!empty($currentUser['player'])): ?>
-                (<?= e($currentUser['player']['name']) ?>)
-              <?php endif; ?>
-              · <strong class="num"><?= format_vn_number($currentUser['vnd']) ?>đ</strong>
-            </span>
-            <?php if ((int)($currentUser['is_admin'] ?? 0) === 1): ?>
-              <a class="btn btn-sm btn-primary" href="<?= $assetPrefix ?>admin/index.php">Admin Panel</a>
-            <?php endif; ?>
-            <a class="btn btn-sm btn-gold" href="<?= $assetPrefix ?>tai-khoan.php">Tài Khoản</a>
-            <form method="post" action="<?= $assetPrefix ?>logout.php" style="margin:0;">
-              <?= csrf_field() ?>
-              <button type="submit" class="btn btn-sm btn-wood">Đăng Xuất</button>
-            </form>
-          <?php else: ?>
-            <a class="btn btn-sm btn-primary" href="<?= $assetPrefix ?>dang-nhap.php">Đăng Nhập</a>
-            <a class="btn btn-sm btn-gold" href="<?= $assetPrefix ?>dang-ky.php">Đăng Ký</a>
-          <?php endif; ?>
-        </div>
+          <a class="btn btn-sm btn-primary" href="<?= $assetPrefix ?>tai-khoan.php">Tài khoản</a>
+          <form method="post" action="<?= $assetPrefix ?>logout.php" style="margin:0;">
+            <?= csrf_field() ?>
+            <button type="submit" class="btn btn-sm btn-ghost-light">Đăng xuất</button>
+          </form>
+        <?php else: ?>
+          <a class="btn btn-sm btn-ghost-light" href="<?= $assetPrefix ?>dang-nhap.php">Đăng nhập</a>
+          <a class="btn btn-sm btn-primary" href="<?= $assetPrefix ?>dang-ky.php">Đăng ký</a>
+        <?php endif; ?>
       </div>
 
+      <button type="button" id="mobileMenuBtn" class="mobile-menu-btn" aria-expanded="false" aria-controls="mobileDrawer">
+        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+        <span>Menu</span>
+      </button>
+    </div>
+
+    <div id="mobileDrawer" class="mobile-drawer">
+      <?php foreach ($__navItems as $__ni): ?>
+        <a class="nro-nav-item<?= $activeNav === $__ni['id'] ? ' is-active' : '' ?>" href="<?= $__ni['href'] ?>"><?= e($__ni['label']) ?></a>
+      <?php endforeach; ?>
+      <div class="mobile-drawer-auth">
+        <?php if ($currentUser): ?>
+          <a class="btn btn-sm btn-primary" href="<?= $assetPrefix ?>tai-khoan.php">Tài khoản</a>
+          <form method="post" action="<?= $assetPrefix ?>logout.php" style="margin:0;">
+            <?= csrf_field() ?>
+            <button type="submit" class="btn btn-sm btn-ghost-light">Đăng xuất</button>
+          </form>
+        <?php else: ?>
+          <a class="btn btn-sm btn-ghost-light" href="<?= $assetPrefix ?>dang-nhap.php">Đăng nhập</a>
+          <a class="btn btn-sm btn-primary" href="<?= $assetPrefix ?>dang-ky.php">Đăng ký</a>
+        <?php endif; ?>
+      </div>
+    </div>
+  </header>
+
+  <div class="status-subbar">
+    <div class="status-subbar-inner">
+      <div class="auth-bar-left">
+        <span class="server-name-live">
+          <span class="status-dot<?= $serverStats['db_ok'] ? '' : ' offline' ?>"></span>
+          <strong><?= e(SERVER_NAME) ?></strong>
+        </span>
+        <?php if ($serverStats['db_ok']): ?>
+          <span class="server-meta-sep">·</span>
+          <span class="server-stat-text num"><?= format_vn_number($serverStats['accounts']) ?> tài khoản</span>
+          <span class="server-meta-sep">·</span>
+          <span class="server-stat-text num"><?= format_vn_number($serverStats['players']) ?> nhân vật</span>
+        <?php endif; ?>
+      </div>
+      <?php if ($currentUser): ?>
+        <div class="user-greet">
+          Xin chào <strong><?= e($currentUser['username']) ?></strong><?php if (!empty($currentUser['player'])): ?> (<?= e($currentUser['player']['name']) ?>)<?php endif; ?> · <strong class="num"><?= format_vn_number($currentUser['vnd']) ?>đ</strong>
+        </div>
+      <?php elseif (!empty($activeCommunity)): ?>
+        <div class="subbar-community">
+          <?php foreach ($activeCommunity as $cLink): ?>
+            <a href="<?= e(safe_url($cLink['url'])) ?>" target="_blank" rel="noopener noreferrer"><?= e($cLink['label']) ?></a>
+          <?php endforeach; ?>
+        </div>
+      <?php endif; ?>
+    </div>
+  </div>
+
+  <div class="nro-portal-wrap">
+    <div class="nro-portal-shell">
       <div id="bqtNotice" class="notice-strip" role="region" aria-label="Cảnh báo giả mạo từ Ban Quản Trị">
         <div class="notice-inner">
           <div class="notice-body">
             <span class="notice-icon-box" aria-hidden="true">
-              <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 9v4"></path>
                 <path d="M12 17h.01"></path>
                 <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
@@ -247,12 +255,11 @@ if (!function_exists('nro_dragon_badge')) {
             </span>
             <div>
               <div class="notice-title">Cảnh báo Fanpage và tài khoản Facebook giả mạo BQT</div>
-              <div>Cư dân không nhắn tin, không chuyển tiền, không tham gia nhóm lạ. BQT không bao giờ chủ động inbox mời vào nhóm.</div>
+              <div class="notice-desc">Cư dân không nhắn tin, không chuyển tiền, không tham gia nhóm lạ. BQT không bao giờ chủ động inbox mời vào nhóm.</div>
               <?php if (!empty($activeCommunity)): ?>
                 <div class="notice-links">
                   <?php foreach ($activeCommunity as $cLink): ?>
-                    <?php $cleanLabel = trim(preg_replace('/^[^\p{L}\p{N}]+/u', '', $cLink['label'])); ?>
-                    <a href="<?= e(safe_url($cLink['url'])) ?>" target="_blank" rel="noopener noreferrer"><?= e($cleanLabel !== '' ? $cleanLabel : $cLink['label']) ?></a>
+                    <a href="<?= e(safe_url($cLink['url'])) ?>" target="_blank" rel="noopener noreferrer"><?= e($cLink['label']) ?></a>
                   <?php endforeach; ?>
                 </div>
               <?php endif; ?>
@@ -260,7 +267,7 @@ if (!function_exists('nro_dragon_badge')) {
           </div>
           <div class="notice-actions">
             <button type="button" id="bqtNoticeClose" class="notice-close" aria-label="Đóng thông báo">
-              <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+              <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
                 <line x1="18" y1="6" x2="6" y2="18"></line>
                 <line x1="6" y1="6" x2="18" y2="18"></line>
               </svg>

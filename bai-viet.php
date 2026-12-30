@@ -92,7 +92,7 @@ if (!$post) {
     http_response_code(404);
     $pageTitle = 'Không tìm thấy bài viết - ' . SITE_TITLE;
     $activeNav = 'forum';
-    $extraHeadHtml = '<link rel="stylesheet" href="view/static/css/forum-epic.css?v=3">';
+    $extraHeadHtml = '<link rel="stylesheet" href="view/static/css/forum-epic.css?v=4">';
     require __DIR__ . '/includes/portal_header.php';
     echo '<div class="fx-empty" style="margin:20px 0;"><h2>Không tìm thấy bài viết</h2><p>Bài viết có thể đã bị ẩn hoặc đường dẫn chưa đúng.</p><a class="fx-btn-fire" href="dien-dan.php" style="margin-top:10px;">← Quay về Diễn Đàn</a></div>';
     require __DIR__ . '/includes/portal_footer.php';
@@ -112,13 +112,14 @@ if (!empty($_GET['created'])) {
     $notice = 'Đã gửi bình luận của bạn!';
 }
 
-$pageTitle = (string)$post['tieude'] . ' - Diễn Đàn ' . SERVER_NAME;
+$cleanTitle = forum_clean_display_title((string)$post['tieude']);
+$pageTitle = $cleanTitle . ' - Diễn Đàn ' . SERVER_NAME;
 $activeNav = 'forum';
 $showHomeBanner = false;
 $canonicalUrl = rtrim((string)SITE_BASE_URL, '/') . '/bai-viet.php?id=' . $postId;
 $metaDescription = forum_excerpt((string)$post['noidung'], 155);
 $ogType = 'article';
-$extraHeadHtml = '<link rel="stylesheet" href="view/static/css/forum-epic.css?v=3">';
+$extraHeadHtml = '<link rel="stylesheet" href="view/static/css/forum-epic.css?v=4">';
 
 require __DIR__ . '/includes/portal_header.php';
 ?>
@@ -150,7 +151,7 @@ require __DIR__ . '/includes/portal_header.php';
             <?php endif; ?>
             <span class="fx-badge fx-badge-<?= e($catMeta['tone']) ?>"><?= e($catMeta['icon'] . ' ' . $catMeta['short']) ?></span>
           </div>
-          <h1 class="fx-article-title"><?= e($post['tieude']) ?></h1>
+          <h1 class="fx-article-title"><?= e($cleanTitle) ?></h1>
           <div class="fx-article-meta">
             <span class="fx-author">
               <?php if (strtolower((string)$post['username']) === 'admin'): ?>
@@ -267,7 +268,7 @@ require __DIR__ . '/includes/portal_header.php';
                 <div class="fx-card-top">
                   <span class="fx-badge fx-badge-<?= e($rm['tone']) ?>"><?= e($rm['icon'] . ' ' . $rm['short']) ?></span>
                 </div>
-                <h3 class="fx-card-title" style="font-size:15px;"><?= e($rel['tieude']) ?></h3>
+                <h3 class="fx-card-title" style="font-size:15px;"><?= e(forum_clean_display_title((string)$rel['tieude'])) ?></h3>
                 <div class="fx-card-foot">
                   <span><?= e(forum_time_ago((string)$rel['created_at'])) ?></span>
                   <span class="fx-metrics">❤️ <?= (int)$rel['likes'] ?></span>

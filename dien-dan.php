@@ -5,7 +5,7 @@ require_once __DIR__ . '/includes/forum_service.php';
 $pageTitle = 'Diễn Đàn Cộng Đồng - ' . SITE_TITLE;
 $activeNav = 'forum';
 $showHomeBanner = false;
-$extraHeadHtml = '<link rel="stylesheet" href="view/static/css/forum-epic.css?v=3">';
+$extraHeadHtml = '<link rel="stylesheet" href="view/static/css/forum-epic.css?v=4">';
 
 $flashError = '';
 $composerOpen = false;
@@ -73,7 +73,6 @@ require __DIR__ . '/includes/portal_header.php';
       <section class="fx-hero" aria-label="Diễn đàn <?= e(SERVER_NAME) ?>">
         <div class="fx-hero-grid">
           <div>
-            <span class="fx-hero-kicker">Cộng Đồng Chính Thức</span>
             <h1 class="fx-hero-title">Diễn Đàn <?= e(SERVER_NAME) ?></h1>
             <p class="fx-hero-sub">Cập nhật tính năng mới, cẩm nang săn Boss, phó bản, Giftcode và thảo luận chiến thuật cùng cộng đồng 3 hành tinh.</p>
             <div class="fx-hero-stats">
@@ -198,7 +197,7 @@ require __DIR__ . '/includes/portal_header.php';
                   <span class="fx-badge fx-badge-pin">Ghim</span>
                   <span class="fx-badge fx-badge-<?= e($cm['tone']) ?>"><?= e($cm['icon'] . ' ' . $cm['short']) ?></span>
                 </div>
-                <h3 class="fx-card-title"><?= e($post['tieude']) ?></h3>
+                <h3 class="fx-card-title"><?= e(forum_clean_display_title((string)$post['tieude'])) ?></h3>
                 <p class="fx-card-excerpt"><?= e(forum_excerpt((string)$post['noidung'], 140)) ?></p>
                 <div class="fx-card-foot">
                   <span class="fx-author">
@@ -251,7 +250,7 @@ require __DIR__ . '/includes/portal_header.php';
                   <?php endif; ?>
                   <span class="fx-badge fx-badge-<?= e($cm['tone']) ?>"><?= e($cm['icon'] . ' ' . $cm['short']) ?></span>
                 </div>
-                <h3 class="fx-card-title"><?= e($post['tieude']) ?></h3>
+                <h3 class="fx-card-title"><?= e(forum_clean_display_title((string)$post['tieude'])) ?></h3>
                 <p class="fx-card-excerpt"><?= e(forum_excerpt((string)$post['noidung'], 140)) ?></p>
                 <div class="fx-card-foot">
                   <span class="fx-author">

@@ -10,10 +10,7 @@ if ($currentUser) {
 header('Content-Type: text/html; charset=UTF-8');
 header('X-Robots-Tag: noindex, nofollow');
 
-$activeCommunity = array_values(array_filter(
-    defined('COMMUNITY_LINKS') ? COMMUNITY_LINKS : [],
-    static fn(array $item): bool => trim((string)($item['url'] ?? '')) !== ''
-));
+$activeCommunity = get_valid_community_links();
 $siteName = defined('SERVER_NAME') ? SERVER_NAME : 'Trả Thù Tuổi Thơ';
 ?><!DOCTYPE html>
 <html lang="vi">

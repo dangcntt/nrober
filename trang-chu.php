@@ -9,7 +9,7 @@ $homeEventLabel = $homeEv['active_main'] ? ('Sự kiện ' . $homeEv['active_mai
 $pageTitle = 'Trang Chủ - ' . SITE_TITLE;
 $activeNav = 'home';
 $showHomeBanner = true;
-$extraHeadHtml = '<link rel="stylesheet" href="view/static/css/forum-epic.css?v=2">';
+$extraHeadHtml = '<link rel="stylesheet" href="view/static/css/forum-epic.css?v=4">';
 
 $topPower5 = get_top_power($pdo, 5);
 $topSuper5 = get_top_super_rank($pdo, 5);
@@ -297,10 +297,10 @@ require __DIR__ . '/includes/portal_header.php';
               <a class="fx-home-row<?= (int)$fp['ghimbai'] === 1 ? ' is-pinned' : '' ?>" href="bai-viet.php?id=<?= (int)$fp['id'] ?>">
                 <span class="fx-home-row-left">
                   <?php if ((int)$fp['ghimbai'] === 1): ?>
-                    <span class="fx-badge fx-badge-pin">🔥 GHIM</span>
+                    <span class="fx-badge fx-badge-pin">Ghim</span>
                   <?php endif; ?>
                   <span class="fx-badge fx-badge-<?= e($fm['tone']) ?>"><?= e($fm['icon'] . ' ' . $fm['short']) ?></span>
-                  <span class="fx-home-row-title"><?= e($fp['tieude']) ?></span>
+                  <span class="fx-home-row-title"><?= e(forum_clean_display_title((string)$fp['tieude'])) ?></span>
                 </span>
                 <span class="fx-metrics" style="flex-shrink:0;color:#7c3b21;font-size:12px;">
                   <span>❤️ <?= (int)$fp['likes'] ?></span>
@@ -327,49 +327,49 @@ require __DIR__ . '/includes/portal_header.php';
               <div style="border-radius:var(--radius-sm);overflow:hidden;border:1.5px solid var(--wood-dark);background:#2b1206;aspect-ratio:15/8;">
                 <img src="images/guides/guide_newbie_roadmap.png" alt="Lộ trình Tân Thủ từ 0 sức mạnh đến chuỗi 35 nhiệm vụ" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;">
               </div>
-              <span class="schedule-time">Bài #136 · Tân Thủ</span>
+              <span class="schedule-time">Tân Thủ</span>
               <h3>Lộ Trình NV 0–35</h3>
               <p>3 hành tinh, Bò Mộng, Thành Tích, Quà 7 Ngày &amp; Mentor.</p>
               <span style="margin-top:auto;font-size:12.5px;font-weight:700;color:#a33200;">Đọc ngay →</span>
             </a>
 
             <a class="schedule-item" href="bai-viet.php?id=137" style="text-decoration:none;color:inherit;">
-              <div style="border-radius:var(--radius-sm);overflow:hidden;border:1.5px solid var(--wood-dark);background:#2b1206;aspect-ratio:15/8;">
+              <div style="border-radius:var(--radius-sm);overflow:hidden;border:1px solid #d9cbb7;background:#1f1510;aspect-ratio:15/8;">
                 <img src="images/guides/guide_boss_atlas.png" alt="Bách khoa săn Boss từ Boss Cốt Truyện đến 4 Siêu Boss Thần Giới" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;">
               </div>
-              <span class="schedule-time">Bài #137 · Boss</span>
+              <span class="schedule-time">Boss</span>
               <h3>Bách Khoa Săn Boss</h3>
               <p>Từ Fide, Xên, Mabư đến 4 Siêu Boss &amp; World Boss Co-Op.</p>
               <span style="margin-top:auto;font-size:12.5px;font-weight:700;color:#a33200;">Đọc ngay →</span>
             </a>
 
             <a class="schedule-item" href="bai-viet.php?id=138" style="text-decoration:none;color:inherit;">
-              <div style="border-radius:var(--radius-sm);overflow:hidden;border:1.5px solid var(--wood-dark);background:#2b1206;aspect-ratio:15/8;">
+              <div style="border-radius:var(--radius-sm);overflow:hidden;border:1px solid #d9cbb7;background:#1f1510;aspect-ratio:15/8;">
                 <img src="images/guides/guide_combine_equipment.png" alt="Bí kíp đập đồ, pha lê hóa, set kích hoạt và Giáp Cấp 6" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;">
               </div>
-              <span class="schedule-time">Bài #138 · Đập Đồ</span>
+              <span class="schedule-time">Đập Đồ</span>
               <h3>Đập Đồ &amp; Giáp Cấp 6</h3>
               <p>Pha Lê, lỗ 8–9, Pity +10, SKH 5/5 &amp; Thiên Sứ.</p>
               <span style="margin-top:auto;font-size:12.5px;font-weight:700;color:#a33200;">Đọc ngay →</span>
             </a>
 
             <a class="schedule-item" href="bai-viet.php?id=139" style="text-decoration:none;color:inherit;">
-              <div style="border-radius:var(--radius-sm);overflow:hidden;border:1.5px solid var(--wood-dark);background:#2b1206;aspect-ratio:15/8;">
+              <div style="border-radius:var(--radius-sm);overflow:hidden;border:1px solid #d9cbb7;background:#1f1510;aspect-ratio:15/8;">
                 <img src="images/guides/guide_porata_bt1_bt4.png" alt="Toàn tập nâng cấp Bông Tai Porata cấp 1 đến cấp 4" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;">
               </div>
-              <span class="schedule-time">Bài #139 · Porata</span>
+              <span class="schedule-time">Porata</span>
               <h3>Bông Tai BT1 → BT4</h3>
-              <p>Nguyên liệu, tỉ lệ mở dòng, Khóa #1932 &amp; hợp thể.</p>
+              <p>Nguyên liệu, tỉ lệ mở dòng, Khóa chỉ số &amp; hợp thể.</p>
               <span style="margin-top:auto;font-size:12.5px;font-weight:700;color:#a33200;">Đọc ngay →</span>
             </a>
 
             <a class="schedule-item" href="bai-viet.php?id=140" style="text-decoration:none;color:inherit;">
-              <div style="border-radius:var(--radius-sm);overflow:hidden;border:1.5px solid var(--wood-dark);background:#2b1206;aspect-ratio:15/8;">
+              <div style="border-radius:var(--radius-sm);overflow:hidden;border:1px solid #d9cbb7;background:#1f1510;aspect-ratio:15/8;">
                 <img src="images/guides/guide_dungeons_pvp_pet.png" alt="Cẩm nang đệ tử, Ngọc Rồng, 5 phó bản bang hội và PvP" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;">
               </div>
-              <span class="schedule-time">Bài #140 · Endgame</span>
+              <span class="schedule-time">Endgame</span>
               <h3>Đệ Tử, Phó Bản &amp; PvP</h3>
-              <p>Tiến Hóa 2.0, 4 bộ NR, 5 phó bản, Tháp 100T &amp; Hào Quang.</p>
+              <p>Tiến Hóa 2.0, 4 bộ NR, 5 phó bản &amp; Tháp 100 Tầng.</p>
               <span style="margin-top:auto;font-size:12.5px;font-weight:700;color:#a33200;">Đọc ngay →</span>
             </a>
           </div>
@@ -377,46 +377,7 @@ require __DIR__ . '/includes/portal_header.php';
             <a class="btn btn-primary" href="gioi-thieu.php#cam-nang-tan-thu">Mở Trang Cẩm Nang Minh Họa →</a>
             <a class="btn btn-wood" href="cong-cu.php">Mở Máy Tính Đập Đồ &amp; Bông Tai →</a>
             <a class="btn btn-outline" href="cong-cu.php#chuyen-sinh">Mô Phỏng Chuyển Sinh &amp; Đệ Tử 2.0 →</a>
-            <a class="btn btn-gold" href="bai-viet.php?id=132">Xem Giáp Tập Luyện Cấp 6 (#132)</a>
-          </div>
-        </div>
-      </section>
-
-      <section class="nro-panel" aria-label="Hào Quang 3 Lớp không cánh">
-        <div class="nro-panel-head">
-          <h2 class="nro-panel-title">
-            <span aria-hidden="true">✨</span>
-            Hào Quang 3 Lớp (Không Cánh · #285–#314)
-          </h2>
-          <a class="nro-panel-link" href="hao-quang.php">Khám phá trọn bộ →</a>
-        </div>
-        <div class="nro-panel-body">
-          <div class="schedule-grid">
-            <div class="schedule-item">
-              <span class="schedule-time">10 Bộ 16F</span>
-              <h3>Phượng Hoàng &amp; Thiên Sứ Mới</h3>
-              <p>Hoàn toàn bỏ cánh, tối ưu kiểu lửa nhọn chuẩn Dragon Boy 3 lớp: Vòng Đất, Lưng và Trước.</p>
-            </div>
-            <div class="schedule-item">
-              <span class="schedule-time">NPC Santa</span>
-              <h3>Tủ Hào Quang &amp; Phối Lớp</h3>
-              <p>Tự do bật/tắt, phối ghép lớp vòng chân, hào quang sau và trước; tự lưu vĩnh viễn theo nhân vật.</p>
-            </div>
-            <div class="schedule-item">
-              <span class="schedule-time">Tự Động</span>
-              <h3>Đệ Tử &amp; Huyết Chiến</h3>
-              <p>Đồng bộ hào quang theo đệ tử, bùng khí Huyết Ma khi HP &lt; 30% và Top 1–3 Hoàng Gia.</p>
-            </div>
-            <div class="schedule-item">
-              <span class="schedule-time">Lệnh Nhanh</span>
-              <h3>Tra Cứu In-Game</h3>
-              <p>Dùng <code>checkset</code>, <code>bosstime</code>, <code>unstuck</code>, <code>helpme</code> hoặc xem bảng màu đầy đủ trên web.</p>
-            </div>
-          </div>
-          <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-            <a class="btn btn-gold" href="hao-quang.php">Xem 10 Bộ Hào Quang Live →</a>
-            <a class="btn btn-outline" href="cong-cu.php#skh-aura">Tra Cứu 14 SKH 5/5 &amp; Hào Quang →</a>
-            <a class="btn btn-outline" href="gioi-thieu.php#hao-quang-3-lop">Hướng dẫn mở khóa</a>
+            <a class="btn btn-gold" href="bai-viet.php?id=132">Xem Giáp Tập Luyện Cấp 6</a>
           </div>
         </div>
       </section>

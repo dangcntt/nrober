@@ -56,7 +56,6 @@ require __DIR__ . '/includes/portal_header.php';
                 <li><a href="#de-tu-pho-ban-pvp">Đệ Tử 2.0, Phó Bản &amp; PvP</a></li>
                 <li><a href="#he-thong-boss">Hệ thống Boss</a></li>
                 <li><a href="#can-bang-roi-do-ghsm">Cân bằng Rơi Đồ, GHSM &amp; Boss HP</a></li>
-                <li><a href="#hao-quang-3-lop">Hào Quang 3 Lớp (#285–#314)</a></li>
                 <?php if ($showNewMapsGuide): ?>
                   <li><a href="#map-boss-moi">3 Map Mới &amp; 4 Siêu Boss</a></li>
                 <?php endif; ?>
@@ -82,7 +81,7 @@ require __DIR__ . '/includes/portal_header.php';
                   <li><strong>Động lực mỗi ngày:</strong> Kết hợp nhiệm vụ hàng ngày <strong>Bò Mộng</strong> (tối đa <strong>10 lượt/ngày</strong>, độ khó Địa Ngục thưởng <strong>500.000 vàng</strong>), Thành Tựu, quà Tân Thủ 7 Ngày và hệ thống Mentor để tích lũy Hồng Ngọc, vật phẩm quý.</li>
                 </ul>
                 <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-                  <a class="btn btn-primary" href="bai-viet.php?id=136">Đọc Cẩm Nang Tân Thủ Toàn Tập (Bài #136) →</a>
+                  <a class="btn btn-primary" href="bai-viet.php?id=136">Đọc Cẩm Nang Tân Thủ Toàn Tập →</a>
                   <a class="btn btn-outline" href="cong-cu.php#tra-cuu">Tra Cứu Item &amp; Chỉ Số →</a>
                 </div>
               </section>
@@ -248,13 +247,13 @@ require __DIR__ . '/includes/portal_header.php';
                 <p>Bông Tai Porata là chìa khóa tăng lực chiến mạnh nhất khi hợp thể cùng đệ tử. Toàn bộ công thức nâng cấp và mở chỉ số thực tế tại máy chủ đã được kiểm chứng trực tiếp:</p>
                 <div class="doc-img"><img src="images/guides/guide_porata_bt1_bt4.png" alt="Sơ đồ nâng cấp và mở chỉ số Bông Tai Porata từ cấp 1 đến cấp 4" loading="lazy" decoding="async"></div>
                 <ul class="clean-list">
-                  <li><strong>BT1 → BT2 (#454 → #921):</strong> Cần <strong>9.999</strong> Mảnh vỡ BT (#933), <strong>200M vàng</strong> và <strong>1.000 ngọc</strong> (tỉ lệ <strong>50%</strong>). Mở 1 dòng chỉ số BT2 (5%–15%) cần <strong>200</strong> Mảnh hồn (#934), <strong>1</strong> Đá xanh lam (#935) và <strong>1.000 ngọc</strong> (tỉ lệ <strong>45%</strong>).</li>
-                  <li><strong>BT2 → BT3 (#921 → #1819):</strong> Cần <strong>20.000</strong> Mảnh vỡ BT3 (#1820), <strong>200M vàng</strong> và <strong>1.000 ngọc</strong> (tỉ lệ <strong>50%</strong>). Mở 2 dòng chỉ số BT3 (5%–15%) cần <strong>99</strong> Mảnh hồn (#934), <strong>1</strong> Đá xanh lam (#935) và <strong>1.000 ngọc</strong> (tỉ lệ <strong>30%</strong>).</li>
-                  <li><strong>BT3 → BT4 (#1819 → #1930):</strong> Cần <strong>30.000</strong> Mảnh vỡ BT4 (#1931), <strong>500M vàng</strong> và <strong>2.000 ngọc</strong> (tỉ lệ <strong>40%</strong>, mở theo đợt sự kiện máy chủ). Mở 2–3 dòng chỉ số BT4 (<strong>8%–18%</strong>, bổ sung dòng <strong>Chí mạng %</strong>) với tỉ lệ <strong>35%</strong>; có thể kèm <strong>Khóa Chỉ Số BT4 (#1932)</strong> để giữ 1 dòng cao nhất và không bị mất khóa khi xịt.</li>
+                  <li><strong>BT1 → BT2:</strong> Cần <strong>9.999</strong> Mảnh vỡ BT, <strong>200M vàng</strong> và <strong>1.000 ngọc</strong> (tỉ lệ <strong>50%</strong>). Mở 1 dòng chỉ số BT2 (5%–15%) cần <strong>200</strong> Mảnh hồn, <strong>1</strong> Đá xanh lam và <strong>1.000 ngọc</strong> (tỉ lệ <strong>45%</strong>).</li>
+                  <li><strong>BT2 → BT3:</strong> Cần <strong>20.000</strong> Mảnh vỡ BT3, <strong>200M vàng</strong> và <strong>1.000 ngọc</strong> (tỉ lệ <strong>50%</strong>). Mở 2 dòng chỉ số BT3 (5%–15%) cần <strong>99</strong> Mảnh hồn, <strong>1</strong> Đá xanh lam và <strong>1.000 ngọc</strong> (tỉ lệ <strong>30%</strong>).</li>
+                  <li><strong>BT3 → BT4:</strong> Cần <strong>30.000</strong> Mảnh vỡ BT4, <strong>500M vàng</strong> và <strong>2.000 ngọc</strong> (tỉ lệ <strong>40%</strong>, mở theo đợt sự kiện máy chủ). Mở 2–3 dòng chỉ số BT4 (<strong>8%–18%</strong>, bổ sung dòng <strong>Chí mạng %</strong>) với tỉ lệ <strong>35%</strong>; có thể kèm <strong>Khóa Chỉ Số BT4</strong> để giữ 1 dòng cao nhất và không bị mất khóa khi xịt.</li>
                   <li><strong>Hợp thể &amp; bảo toàn khóa giao dịch:</strong> Các cấp mở chỉ số BT2/BT3/BT4 đều <strong>giữ nguyên khóa giao dịch</strong>. Khi hợp thể với đệ Uub / Kid Beer / Kid Jiren được cộng thêm <strong>+35%</strong> (Đệ Black Goku <strong>+25%</strong>).</li>
                 </ul>
                 <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-                  <a class="btn btn-primary" href="bai-viet.php?id=139">Xem Toàn Tập Bông Tai Porata BT1 → BT4 (Bài #139) →</a>
+                  <a class="btn btn-primary" href="bai-viet.php?id=139">Xem Toàn Tập Bông Tai Porata BT1 → BT4 →</a>
                   <a class="btn btn-gold" href="cong-cu.php#porata">Mô Phỏng Bông Tai Porata →</a>
                 </div>
               </section>
@@ -271,20 +270,20 @@ require __DIR__ . '/includes/portal_header.php';
 
               <section id="dap-do-nang-cap" class="doc-section">
                 <h2>Bí Kíp Đập Đồ, Set Kích Hoạt, Thiên Sứ &amp; Giáp Tập Luyện Cấp 6</h2>
-                <p>Từ đục lỗ sao pha lê, đập cấp bảo hiểm Pity cho đến chế tạo trang bị Thiên Sứ và nâng cấp <strong>Giáp Tập Luyện Cấp 6 (#1904)</strong> — mọi công thức chính xác tại Bà Hạt Mít, Whis và Bulma Tương Lai đều nằm gọn trong infographic sau:</p>
+                <p>Từ đục lỗ sao pha lê, đập cấp bảo hiểm Pity cho đến chế tạo trang bị Thiên Sứ và nâng cấp <strong>Giáp Tập Luyện Cấp 6</strong> — mọi công thức chính xác tại Bà Hạt Mít, Whis và Bulma Tương Lai đều nằm gọn trong infographic sau:</p>
                 <div class="doc-img"><img src="images/guides/guide_combine_equipment.png" alt="Sơ đồ đập đồ, pha lê hóa, cường hóa lỗ sao, set kích hoạt, Thiên Sứ và Giáp Tập Luyện Cấp 6" loading="lazy" decoding="async"></div>
                 <ul class="clean-list">
                   <li><strong>Pha Lê Hóa &amp; Cường Hóa Lỗ Sao:</strong> Tối đa <strong>9 sao</strong>; cường hóa lỗ 8 và lỗ 9 tại Bà Hạt Mít có tỉ lệ <strong>50%</strong> (cần Hematite, Dùi đục và <strong>500M vàng</strong>). Có thể nâng cấp SPL Cấp 2 (<strong>50%</strong>) và đánh bóng SPL Lấp Lánh (<strong>100%</strong>).</li>
                   <li><strong>Nâng Cấp +0 → +10 &amp; Mốc Bảo Hiểm (Pity):</strong> Áp dụng Hard Pity từ mốc +6 lên +7 (<strong>45 lượt</strong>), +7 lên +8 (<strong>65 lượt</strong>), +8 lên +9 (<strong>90 lượt</strong>, bắt buộc 1 Đá bảo vệ) và +9 lên +10 (<strong>120 lượt</strong>, bắt buộc 2 Đá bảo vệ &amp; 5 Đá +10 khi bật sự kiện).</li>
-                  <li><strong>Set Kích Hoạt &amp; Chuyển Hóa:</strong> Phân rã đồ SKH lấy Khoáng tái chế (#1656) và tái tạo Capsule Kích Hoạt (#1655), hoặc đổi <strong>25 mảnh</strong> nhận Rương Chọn SKH Hủy Diệt (#1910). Chuyển hóa bằng vàng/ngọc <strong>bảo toàn đầy đủ dòng SKH và lỗ sao 8–9</strong>.</li>
-                  <li><strong>Thiên Sứ, Đại Thiên Sứ &amp; Giáp Cấp 6:</strong> Chế tạo trang bị Thiên Sứ (<strong>0–15%</strong> thưởng thêm) và Đại Thiên Sứ (+<strong>15%</strong> chỉ số gốc) tại Whis. Riêng <strong>Giáp Tập Luyện Cấp 6 (#1904)</strong> tại Bulma Tương Lai ghép từ <strong>3 Giáp Cấp 5 + 10.000 Ngọc Xanh</strong> (tỉ lệ <strong>50%</strong>), cho hiệu ứng mặc giảm <strong>60%</strong> / tháo ra tăng <strong>60%</strong> Sức đánh (<a href="cong-cu.php#giap-tap-luyen"><strong>mô phỏng ngay →</strong></a>).</li>
+                  <li><strong>Set Kích Hoạt &amp; Chuyển Hóa:</strong> Phân rã đồ SKH lấy Khoáng tái chế và tái tạo Capsule Kích Hoạt, hoặc đổi <strong>25 mảnh</strong> nhận Rương Chọn SKH Hủy Diệt. Chuyển hóa bằng vàng/ngọc <strong>bảo toàn đầy đủ dòng SKH và lỗ sao 8–9</strong>.</li>
+                  <li><strong>Thiên Sứ, Đại Thiên Sứ &amp; Giáp Cấp 6:</strong> Chế tạo trang bị Thiên Sứ (<strong>0–15%</strong> thưởng thêm) và Đại Thiên Sứ (+<strong>15%</strong> chỉ số gốc) tại Whis. Riêng <strong>Giáp Tập Luyện Cấp 6</strong> tại Bulma Tương Lai ghép từ <strong>3 Giáp Cấp 5 + 10.000 Ngọc Xanh</strong> (tỉ lệ <strong>50%</strong>), cho hiệu ứng mặc giảm <strong>60%</strong> / tháo ra tăng <strong>60%</strong> Sức đánh (<a href="cong-cu.php#giap-tap-luyen"><strong>mô phỏng ngay →</strong></a>).</li>
                 </ul>
                 <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-                  <a class="btn btn-primary" href="bai-viet.php?id=138">Đọc Bí Kíp Đập Đồ &amp; Chế Tạo (Bài #138) →</a>
+                  <a class="btn btn-primary" href="bai-viet.php?id=138">Đọc Bí Kíp Đập Đồ &amp; Chế Tạo →</a>
                   <a class="btn btn-wood" href="cong-cu.php#dap-do">Máy Tính Đập Đồ &amp; Pity →</a>
                   <a class="btn btn-outline" href="cong-cu.php#giap-tap-luyen">Mô Phỏng Giáp Cấp 6 →</a>
-                  <a class="btn btn-outline" href="cong-cu.php#skh-aura">Tra Cứu 14 SKH 5/5 &amp; Hào Quang →</a>
-                  <a class="btn btn-gold" href="bai-viet.php?id=132">Hướng Dẫn Giáp Tập Luyện Cấp 6 (Bài #132) →</a>
+                  <a class="btn btn-outline" href="cong-cu.php#skh-aura">Tra Cứu 14 SKH 5/5 →</a>
+                  <a class="btn btn-gold" href="bai-viet.php?id=132">Hướng Dẫn Giáp Tập Luyện Cấp 6 →</a>
                 </div>
               </section>
 
@@ -317,12 +316,12 @@ require __DIR__ . '/includes/portal_header.php';
                 <div class="doc-img"><img src="images/guides/guide_dungeons_pvp_pet.png" alt="Tổng hợp 6 hệ đệ tử, Đệ Tử 2.0, 4 bộ Ngọc Rồng, 5 phó bản bang hội và PvP" loading="lazy" decoding="async"></div>
                 <ul class="clean-list">
                   <li><strong>6 Hệ Đệ Tử &amp; Tiến Hóa 2.0:</strong> Gồm Thường, Mabư, Uub, Kid Beer, Kid Jiren và Đệ Black Goku. Mở khóa Tiến Hóa 2.0 qua 3 bậc tại <strong>40 tỷ / 80 tỷ / 120 tỷ</strong> sức mạnh để nhận thêm đến <strong>+25% HP/KI/SĐ</strong>, giảm <strong>15%</strong> hao Stamina và nâng tối đa kỹ năng số 5.</li>
-                  <li><strong>4 Bộ Ngọc Rồng:</strong> Ngọc Rồng Trái Đất (điều ước 1–3 sao tại Thần Rồng), Ngọc Rồng Namek (Porunga toàn bang), Ngọc Rồng Sao Đen và Túi Ngọc Rồng Băng (#1895).</li>
+                  <li><strong>4 Bộ Ngọc Rồng:</strong> Ngọc Rồng Trái Đất (điều ước 1–3 sao tại Thần Rồng), Ngọc Rồng Namek (Porunga toàn bang), Ngọc Rồng Sao Đen và Túi Ngọc Rồng Băng.</li>
                   <li><strong>5 Phó Bản Bang Hội:</strong> Doanh Trại Độc Nhãn, Bản Đồ Kho Báu (tối đa <strong>3 lượt/ngày</strong>), Con Đường Rắn Độc, Khí Gas Hủy Diệt (bang tối thiểu <strong>5 thành viên</strong>) và Giải Cứu Mị Nương (cuối tuần).</li>
                   <li><strong>PvP &amp; Tiến Trình Dài Hạn:</strong> Chinh phục Tháp Vô Tận <strong>100 Tầng</strong>, Giải Siêu Hạng, Võ Đài Bà Hạt Mít, Bang Chiến tranh lãnh thổ và hệ thống <strong>Chuyển Sinh CS1–CS5</strong>.</li>
                 </ul>
                 <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-                  <a class="btn btn-primary" href="bai-viet.php?id=140">Xem Cẩm Nang Đệ Tử, Phó Bản &amp; PvP (Bài #140) →</a>
+                  <a class="btn btn-primary" href="bai-viet.php?id=140">Xem Cẩm Nang Đệ Tử, Phó Bản &amp; PvP →</a>
                   <a class="btn btn-outline" href="cong-cu.php#chuyen-sinh">Mô Phỏng Chuyển Sinh &amp; Đệ Tử 2.0 →</a>
                 </div>
               </section>
@@ -332,7 +331,7 @@ require __DIR__ . '/includes/portal_header.php';
                 <p>Từ dàn Boss cốt truyện kinh điển (Fide, Tiểu Đội Sát Thủ, Android, Xên Bọ Hung, Black Goku, Cumber) cho đến BigBoss/Sự kiện, Tháp 100 Tầng, Boss Bang 7 Tầng, World Boss Co-Op và 4 Siêu Boss Thần Giới (Map 193/197/200). Đạt đủ <strong>Set Thần Hủy Diệt 5/5</strong> để gây thêm <strong>+35% sát thương</strong> lên Boss, xuyên <strong>50%</strong> phần khiên chặn và ghi tên vào <strong>Top 3 Sát Thương</strong>:</p>
                 <div class="doc-img"><img src="images/guides/guide_boss_atlas.png" alt="Bản đồ tổng hợp các tầng Boss từ Boss Cốt Truyện đến 4 Siêu Boss Thần Giới và World Boss" loading="lazy" decoding="async"></div>
                 <div style="margin:10px 0 8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-                  <a class="btn btn-primary" href="bai-viet.php?id=137">Mở Bách Khoa Săn Boss Toàn Tập (Bài #137) →</a>
+                  <a class="btn btn-primary" href="bai-viet.php?id=137">Mở Bách Khoa Săn Boss Toàn Tập →</a>
                   <a class="btn btn-outline" href="cong-cu.php#tra-cuu">Tra Cứu Item &amp; Chỉ Số →</a>
                 </div>
                 <div class="gallery" data-gallery>
@@ -359,29 +358,14 @@ require __DIR__ . '/includes/portal_header.php';
                 <h2>Cân Bằng Rơi Đồ 1/15 Ngày, Cổng GHSM &amp; Boss HP</h2>
                 <p>Hệ thống cân bằng mới chuẩn hóa nhịp cày cuốc khoảng <strong>10.000 quái active/ngày</strong>, gắn cổng trang bị khi mở giới hạn sức mạnh và điều chỉnh sát thương/rơi đồ Boss rõ ràng, minh bạch:</p>
                 <ul class="clean-list">
-                  <li><strong>Điều kiện trang bị mở giới hạn SM (áp dụng cả Sư phụ &amp; Đệ tử):</strong> Mốc <strong>40 → 80 tỷ</strong> cần đủ <strong>5/5 Thần Linh</strong> (#555–#567); mốc <strong>80 → 100 tỷ</strong> cần đủ <strong>5/5 Hủy Diệt</strong> (#650–#662); mốc <strong>100 → 120 tỷ</strong> cần đủ <strong>5/5 Thiên Sứ</strong> (#1048–#1062). Trang bị bậc cao hơn (kể cả Đại Thiên Sứ #1940–#1954) đều hợp lệ.</li>
-                  <li><strong>Lộ trình rơi đồ 1 ngày / 15 ngày &amp; trừ ngày theo May Mắn:</strong> Thức ăn (#663–#667) <strong>4,2%</strong> (~1 ngày x99); Mảnh Thiên Sứ (#1066–#1070) <strong>3,1%</strong> (~15 ngày x999); SKH 3 map đầu <strong>0,012%</strong> (~15 ngày đủ 1 set 5/5) &amp; Map riêng tư 164 <strong>0,018%</strong> (1,5×); Đồ Thần Linh Cold <strong>0,008%</strong> (~15 ngày); Bí kíp tuyệt kỹ (#1229) <strong>6,7%</strong> (~15 ngày đủ 9.999). Chỉ số <strong>May Mắn (opt 236)</strong> + <strong>Cỏ 4 lá (+15%)</strong> + <strong>Set Gohan 5/5 (+25%)</strong> trừ thẳng thời gian farm tối đa <strong>75%</strong> (15 ngày xuống thấp nhất 3,75 ngày).</li>
+                  <li><strong>Điều kiện trang bị mở giới hạn SM (áp dụng cả Sư phụ &amp; Đệ tử):</strong> Mốc <strong>40 → 80 tỷ</strong> cần đủ <strong>5/5 Thần Linh</strong>; mốc <strong>80 → 100 tỷ</strong> cần đủ <strong>5/5 Hủy Diệt</strong>; mốc <strong>100 → 120 tỷ</strong> cần đủ <strong>5/5 Thiên Sứ</strong>. Trang bị bậc cao hơn (kể cả Đại Thiên Sứ) đều hợp lệ.</li>
+                  <li><strong>Lộ trình rơi đồ 1 ngày / 15 ngày &amp; trừ ngày theo May Mắn:</strong> Thức ăn <strong>4,2%</strong> (~1 ngày x99); Mảnh Thiên Sứ <strong>3,1%</strong> (~15 ngày x999); SKH 3 map đầu <strong>0,012%</strong> (~15 ngày đủ 1 set 5/5) &amp; Map riêng tư 164 <strong>0,018%</strong> (1,5×); Đồ Thần Linh Cold <strong>0,008%</strong> (~15 ngày); Bí kíp tuyệt kỹ <strong>6,7%</strong> (~15 ngày đủ 9.999). Chỉ số <strong>May Mắn</strong> + <strong>Cỏ 4 lá (+15%)</strong> + <strong>Set Gohan 5/5 (+25%)</strong> trừ thẳng thời gian farm tối đa <strong>75%</strong> (15 ngày xuống thấp nhất 3,75 ngày).</li>
                   <li><strong>5 Boss giới hạn sát thương giảm dần theo % máu hiện tại:</strong> Áp dụng cho <strong>Mabư 14h</strong> (Kid Bư vẫn kết liễu bằng Quả Cầu Kênh Khi), <strong>Super Bư</strong>, <strong>Siêu Bojack</strong>, <strong>Fide Vàng (Golden Frieza)</strong> và <strong>Heeter Gas</strong> — trần đòn giảm mượt từ <strong>5,0%</strong> (ở 100% HP) → <strong>4,3%</strong> (80% HP) → <strong>3,2%</strong> (50% HP) và giữ sàn kết liễu <strong>~0,33% maxHp</strong>.</li>
                   <li><strong>Tỉ lệ Boss rơi đồ co giãn theo HP (20% → 15%):</strong> Boss ≤ 20M HP rơi <strong>20%</strong>, giảm dần về sàn <strong>15%</strong> từ 1,92 tỷ HP (VD: 400M → <strong>19%</strong>, 1,2B → <strong>16,9%</strong>, 2B → <strong>15%</strong>), cộng thưởng May Mắn tối đa <strong>+1,5%</strong>. Áp dụng cho Baby, Black Goku, Siêu Bọ Hung, Cooler, Cumber và 9 Boss Mabư 12h; <strong>vật phẩm sự kiện (VPSK) giữ nguyên tỉ lệ gốc</strong>.</li>
                 </ul>
                 <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
                   <a class="btn btn-gold" href="cong-cu.php#can-bang">Mở Máy Tính Rơi Đồ &amp; GHSM →</a>
-                  <a class="btn btn-outline" href="bai-viet.php?id=137">Chi tiết 5 Boss &amp; Rơi Đồ (Bài #137) →</a>
-                </div>
-              </section>
-
-              <section id="hao-quang-3-lop" class="doc-section">
-                <h2>Hệ thống Hào Quang 3 Lớp (Không Cánh · #285–#314)</h2>
-                <p>Toàn bộ 10 bộ Hào Quang mới đều thiết kế <strong>không cánh</strong> theo phong cách ngọn lửa nhọn chuẩn Dragon Boy 16 khung hình, gồm 3 lớp độc lập: <strong>Lớp Sau (#285–#294)</strong>, <strong>Lớp Trước (#295–#304)</strong> và <strong>Vòng Ma Pháp Xoay (#305–#314)</strong>.</p>
-                <div class="doc-img"><img src="images/guides/guide_aura_3_layers.png" alt="Trọn bộ 10 Hào Quang 3 Lớp không cánh #285–#314 dựng từ sprite thực tế trong game" loading="lazy" decoding="async"></div>
-                <ul class="clean-list">
-                  <li><strong>Mở khóa tự động:</strong> Mặc Cải Trang VIP tương ứng (VD: <em>Gogeta Super UI #1878, Ego #1879, Vegito CC #1894</em>) hoặc đủ <strong>Full Set 5/5</strong> (SKH Thần Vũ Trụ, Hủy Diệt, Kaio...).</li>
-                  <li><strong>Tủ Hào Quang tại NPC Santa:</strong> Cho phép xem trước, phối chéo từng lớp, bật/tắt <strong>Aura Đệ Tử</strong> và <strong>Aura Huyết Chiến (&lt; 30% HP)</strong>; tùy chọn được lưu vĩnh viễn vào DB.</li>
-                  <li><strong>Bộ lệnh tiện ích người chơi:</strong> <code>checkset</code> (kiểm tra kích hoạt set), <code>bosstime</code> (giờ Boss), <code>unstuck</code> (gỡ kẹt ngoài giao tranh), <code>helpme</code> / <code>lenh</code> (danh sách lệnh).</li>
-                </ul>
-                <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-                  <a class="btn btn-gold" href="hao-quang.php">Mở Trang Trưng Bày Hào Quang 3 Lớp →</a>
-                  <a class="btn btn-outline" href="cong-cu.php#skh-aura">Tra Cứu 14 SKH 5/5 &amp; Hào Quang →</a>
+                  <a class="btn btn-outline" href="bai-viet.php?id=137">Chi tiết 5 Boss &amp; Rơi Đồ →</a>
                 </div>
               </section>
 
@@ -397,7 +381,7 @@ require __DIR__ . '/includes/portal_header.php';
                     <li><strong>Quà rơi hiếm:</strong> Thỏi vàng (457), <strong>Túi Ngọc Rồng Băng (1895 — mở nhận trọn bộ 7 viên)</strong>, bộ Cải trang mới (<em>SĐ/HP/KI +35%, CM +20%</em>) và Đá nâng cấp +10 khi bật tính năng.</li>
                   </ul>
                   <p style="margin-top:12px;">
-                    <a class="btn btn-primary" href="bai-viet.php?id=123">Xem Cẩm Nang Chi Tiết (Bài #123) →</a>
+                    <a class="btn btn-primary" href="bai-viet.php?id=123">Xem Cẩm Nang Chi Tiết →</a>
                   </p>
                 </section>
               <?php endif; ?>

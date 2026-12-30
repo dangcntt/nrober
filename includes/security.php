@@ -175,6 +175,55 @@ function safe_url(?string $url, string $fallback = '#'): string
     return $fallback;
 }
 
+function get_valid_community_links(): array
+{
+    if (!defined('COMMUNITY_LINKS') || !is_array(COMMUNITY_LINKS)) {
+        return [];
+    }
+    $result = [];
+    $seen = [];
+    foreach (COMMUNITY_LINKS as $item) {
+        if (!is_array($item)) {
+            continue;
+        }
+        $url = trim((string)($item['url'] ?? ''));
+        if ($url === '' || $url === '#' || preg_match('/[\x00-\x20\x7f]/', $url)) {
+            continue;
+        }
+        if (str_contains($url, '...') || stripos($url, 'example.com') !== false) {
+            continue;
+        }
+        if (!preg_match('#^https?://#i', $url) || filter_var($url, FILTER_VALIDATE_URL) === false) {
+            continue;
+        }
+        $parts = parse_url($url);
+        $host = strtolower((string)($parts['host'] ?? ''));
+        $path = trim((string)($parts['path'] ?? ''));
+        if ($host === '' || !str_contains($host, '.')) {
+            continue;
+        }
+        // Only allow real Zalo group/profile links (reject bare https://zalo.me/)
+        if ($host === 'zalo.me' || str_ends_with($host, '.zalo.me')) {
+            $cleanPath = trim($path, '/');
+            if (strlen($cleanPath) < 3) {
+                continue;
+            }
+        }
+        $key = strtolower($url);
+        if (isset($seen[$key])) {
+            continue;
+        }
+        $seen[$key] = true;
+        $label = trim((string)($item['label'] ?? 'Cộng đồng'));
+        $cleanLabel = trim((string)preg_replace('/^[^\p{L}\p{N}]+/u', '', $label));
+        $result[] = [
+            'label' => $cleanLabel !== '' ? $cleanLabel : 'Cộng đồng',
+            'url' => $url,
+        ];
+    }
+    return $result;
+}
+
 function csrf_token(): string
 {
     if (empty($_SESSION['_csrf_token']) || !is_string($_SESSION['_csrf_token'])) {

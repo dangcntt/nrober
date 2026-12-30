@@ -4,7 +4,7 @@ require_once __DIR__ . '/includes/bootstrap.php';
 $pageTitle = 'Công Cụ Tính Toán & Tra Cứu - ' . SITE_TITLE;
 $activeNav = 'tools';
 $showHomeBanner = false;
-$metaDescription = 'Trung tâm công cụ tính toán và tra cứu cơ chế ' . SERVER_NAME . ': Đập đồ & Pha Lê Hóa, Dự toán Bông Tai Porata BT1–BT4, Tra cứu Nhiệm vụ chính 0–35 & Boss Map, Mô phỏng Giáp Tập Luyện Cấp 1–6, Set Kích Hoạt (SKH 5/5) & Hào Quang 3 Lớp, Chuyển Sinh CS1–CS5 & Đệ Tử Tiến Hóa 2.0, Cân bằng Rơi Đồ 1/15 ngày, Cổng GHSM & Boss HP.';
+$metaDescription = 'Trung tâm công cụ tính toán và tra cứu cơ chế ' . SERVER_NAME . ': Đập đồ & Pha Lê Hóa, Dự toán Bông Tai Porata BT1–BT4, Tra cứu Nhiệm vụ chính 0–35 & Boss Map, Mô phỏng Giáp Tập Luyện Cấp 1–6, Set Kích Hoạt (SKH 5/5), Chuyển Sinh CS1–CS5 & Đệ Tử Tiến Hóa 2.0, Cân bằng Rơi Đồ 1/15 ngày, Cổng GHSM & Boss HP.';
 
 $extraHeadHtml = <<<'HTML'
 <style>
@@ -159,11 +159,11 @@ $extraHeadHtml = <<<'HTML'
   }
 
   .calc-seg-btn {
-    padding: 8px 13px;
-    min-height: 38px;
-    border-radius: 999px;
-    border: 1.5px solid #cfa070;
-    background: #fffaf0;
+    padding: 7px 13px;
+    min-height: 36px;
+    border-radius: 6px;
+    border: 1px solid #d5c5b0;
+    background: #ffffff;
     color: var(--ink);
     font-family: var(--font-body);
     font-size: 13px;
@@ -297,10 +297,10 @@ $extraHeadHtml = <<<'HTML'
 
   .calc-tag {
     display: inline-block;
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: rgba(146, 76, 49, 0.11);
-    color: #6e3718;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: #f3ece1;
+    color: #5c4b3f;
     font-size: 11.5px;
     font-weight: 700;
     line-height: 1.45;
@@ -420,17 +420,17 @@ $extraHeadHtml = <<<'HTML'
 
   .calc-bar-track {
     width: 100%;
-    height: 10px;
-    border-radius: 999px;
-    background: #eedcc4;
+    height: 8px;
+    border-radius: 4px;
+    background: #ede4d7;
     overflow: hidden;
     margin-top: 6px;
   }
 
   .calc-bar-fill {
     height: 100%;
-    border-radius: 999px;
-    background: #b45309;
+    border-radius: 4px;
+    background: #d9480f;
     transition: width 0.2s ease;
   }
 
@@ -476,12 +476,12 @@ $extraHeadHtml = <<<'HTML'
   .calc-aura-chip {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 5px;
     padding: 2px 8px;
-    border-radius: 999px;
-    background: #fff4df;
-    border: 1px solid #d9b080;
-    font-size: 11.5px;
+    border-radius: 4px;
+    background: #faf3e8;
+    border: 0;
+    font-size: 12px;
     font-weight: 700;
     color: var(--wood-dark);
     white-space: nowrap;
@@ -519,9 +519,9 @@ $extraHeadHtml = <<<'HTML'
     align-items: center;
     gap: 4px;
     padding: 3px 9px;
-    border-radius: 999px;
+    border-radius: 4px;
     background: #eef7f1;
-    border: 1px solid #b6dac3;
+    border: 0;
     color: #065f46;
     font-size: 12px;
     font-weight: 700;
@@ -536,9 +536,9 @@ $extraHeadHtml = <<<'HTML'
 
   .calc-badge-gold {
     display: inline-block;
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: rgba(180, 83, 9, 0.14);
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: #fef3c7;
     color: #92400e;
     font-size: 11.5px;
     font-weight: 700;
@@ -597,8 +597,8 @@ require __DIR__ . '/includes/portal_header.php';
       <span>Mô phỏng mặc/cất &amp; ghép Giáp C6</span>
     </button>
     <button type="button" class="calc-tab-btn" role="tab" id="tab-btn-skh" aria-controls="panel-skh" aria-selected="false" data-tab="skh">
-      <strong>5. SKH 5/5 &amp; Hào Quang 3 Lớp</strong>
-      <span>Hiệu ứng chuẩn &amp; bộ #285–#314</span>
+      <strong>5. Tra Cứu SKH 5/5</strong>
+      <span>Hiệu ứng chuẩn 14 Set Kích Hoạt</span>
     </button>
     <button type="button" class="calc-tab-btn" role="tab" id="tab-btn-rebirth" aria-controls="panel-rebirth" aria-selected="false" data-tab="rebirth">
       <strong>6. Chuyển Sinh &amp; Đệ Tử 2.0</strong>
@@ -979,7 +979,7 @@ require __DIR__ . '/includes/portal_header.php';
   <!-- TAB 5: SET KICH HOAT (SKH 5/5) & HAO QUANG 3 LOP -->
   <section class="nro-panel calc-panel" role="tabpanel" id="panel-skh" aria-labelledby="tab-btn-skh">
     <div class="nro-panel-head">
-      <h2 class="nro-panel-title">Tra Cứu Set Kích Hoạt (SKH 5/5) &amp; Hào Quang 3 Lớp (#285–#314)</h2>
+      <h2 class="nro-panel-title">Tra Cứu Set Kích Hoạt (SKH 5/5)</h2>
       <a class="nro-panel-link" href="bai-viet.php?id=131">Xem hướng dẫn cập nhật</a>
     </div>
     <div class="nro-panel-body">
@@ -994,41 +994,6 @@ require __DIR__ . '/includes/portal_header.php';
       <div id="skhMetrics" class="calc-metrics"></div>
 
       <div id="skhGrid" class="calc-list" aria-live="polite"></div>
-
-      <div class="calc-note calc-note-ok">
-        <strong>Kiểm tra trực tiếp trong game:</strong> Gõ lệnh chat
-        <span class="calc-cmd-pill">checkset</span>
-        (hoặc <span class="calc-cmd-pill">skh</span> / <span class="calc-cmd-pill">set</span>)
-        để xem ngay số món 5/5 đang mặc, bộ hào quang nào đang ưu tiên và lý do nếu bị ghi đè.
-        Dùng <span class="calc-cmd-pill">aura auto</span> để hiện lại hào quang tự động,
-        <span class="calc-cmd-pill">aura pet on</span> / <span class="calc-cmd-pill">aura pet off</span> để đồng bộ 3 lớp sang đệ tử, hoặc ghé <strong>Santa → Tủ Hào Quang</strong> để phối và lưu vĩnh viễn!
-      </div>
-
-      <div class="calc-divider"></div>
-
-      <h3 class="calc-subhead" style="margin-top:0;">Danh mục 10 Bộ Hào Quang 3 Lớp (#285–#314) &amp; Thứ tự ưu tiên</h3>
-      <div class="nro-table-wrap">
-        <table class="nro-table" aria-label="Danh mục 10 bộ Hào Quang 3 lớp">
-          <thead>
-            <tr>
-              <th>Tên Hào Quang</th>
-              <th>Ring / Back / Front</th>
-              <th>Cách mở khóa tự động (theo mã nguồn)</th>
-            </tr>
-          </thead>
-          <tbody id="auraCatalogBody"></tbody>
-        </table>
-      </div>
-
-      <div class="calc-note">
-        <strong>Thứ tự ưu tiên hiển thị tự động:</strong>
-        1. <strong>Huyết Chiến (&lt;30% HP, tắt ≥35%)</strong> → #293 Huyết Ma Chiến Thần →
-        2. <strong>Tùy chọn tại Santa → Tủ Hào Quang</strong> →
-        3. <strong>Cải Trang VIP (#1871–#1894, #1990–#1991)</strong> →
-        4. <strong>Full Set 5/5</strong> (THD → +10 → Thiên Sứ → Hủy Diệt → Thần Vũ Trụ Kaio → Thần Linh → SKH Trái Đất → SKH Namếc → Cadic/M → Kakarot/Nappa) →
-        5. <strong>Top 1–3 Siêu Hạng</strong> (#294 / #285 / #287).
-        <br><strong>Cơ chế Z-order 3 lớp:</strong> Vòng chân (Ring #305–#314, lớp 0) → Lửa sau (Back #285–#294, lớp 0) → Tia sét trước (Front #295–#304, lớp 1).
-      </div>
     </div>
   </section>
 
@@ -2206,12 +2171,11 @@ $extraBodyJs = <<<'HTML'
 
   function auraChipsHtml(auraId) {
     if (!auraId || !AURA_BUNDLES[auraId]) {
-      return '<span style="font-size:12px;color:var(--ink-muted);">Không gán hào quang riêng (dùng hào quang set gốc/Top/Cải trang)</span>';
+      return '<span style="font-size:12px;color:var(--ink-muted);">Không gán hiệu ứng riêng</span>';
     }
     var a = AURA_BUNDLES[auraId];
     return '<div class="calc-aura-layers">'
       + '<span class="calc-aura-chip"><span class="calc-aura-swatch" style="background:' + a.color + ';"></span>' + escHtml(a.name) + '</span>'
-      + '<span class="calc-tag">Ring #' + a.ring + ' · Back #' + a.back + ' · Front #' + a.front + '</span>'
       + '</div>';
   }
 
@@ -2229,19 +2193,18 @@ $extraBodyJs = <<<'HTML'
     skhMetrics.innerHTML =
       metricCard('Bộ lọc đang xem', planetMap[skhPlanet], 'Đối chiếu trực tiếp SetClothes.java', true)
       + metricCard('Số Set SKH hiển thị', items.length + ' Set', 'Đủ 5/5 món cùng option mới kích hoạt', false)
-      + metricCard('Bộ Hào Quang tương ứng', uniqueAuras + ' bộ 3 lớp', 'Hệ thống gồm 10 bộ (#285–#314)', false)
-      + metricCard('Lệnh kiểm tra trong game', 'checkset', 'Hiển thị số món 5/5 & hào quang ưu tiên', false);
+      + metricCard('Nhóm hiệu ứng tương ứng', uniqueAuras + ' nhóm', 'Tự động kích hoạt khi mặc đủ bộ', false);
 
     skhGrid.innerHTML = items.map(function (s) {
       return '<article class="calc-entry">'
         + '<div class="calc-entry-head">'
         + '<span class="calc-entry-title">' + escHtml(s.name) + '</span>'
-        + '<span class="calc-tag' + (s.planet === 'thd' ? ' is-bt4' : '') + '">' + escHtml(s.planetLabel) + ' · ' + escHtml(s.opts) + '</span>'
+        + '<span class="calc-tag' + (s.planet === 'thd' ? ' is-bt4' : '') + '">' + escHtml(s.planetLabel) + '</span>'
         + '</div>'
         + '<div class="calc-entry-meta"><strong>Hiệu ứng 5/5:</strong> ' + escHtml(s.eff5) + '</div>'
         + (s.extra ? '<div class="calc-entry-meta"><strong>Mốc phụ (2/5 · 4/5):</strong> ' + escHtml(s.extra) + '</div>' : '')
         + '<div class="calc-entry-foot" style="flex-direction:column;align-items:flex-start;gap:4px;">'
-        + '<span style="font-weight:700;color:var(--wood-dark);font-size:11.5px;">Hào Quang 3 Lớp khi đủ 5/5:</span>'
+        + '<span style="font-weight:700;color:var(--wood-dark);font-size:11.5px;">Hiệu ứng khi đủ 5/5:</span>'
         + auraChipsHtml(s.aura)
         + '</div>'
         + '</article>';
@@ -2249,12 +2212,13 @@ $extraBodyJs = <<<'HTML'
   }
 
   function renderAuraCatalog() {
+    if (!auraCatalogBody) return;
     var ids = [285, 286, 287, 288, 289, 290, 291, 292, 293, 294];
     auraCatalogBody.innerHTML = ids.map(function (id) {
       var a = AURA_BUNDLES[id];
       return '<tr>'
         + '<td><span style="display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--wood-dark);"><span class="calc-aura-swatch" style="background:' + a.color + ';"></span>' + escHtml(a.name) + '</span></td>'
-        + '<td><span class="calc-tag">Ring #' + a.ring + ' · Back #' + a.back + ' · Front #' + a.front + '</span></td>'
+        + '<td><span class="calc-tag">Hiệu ứng ' + escHtml(a.name) + '</span></td>'
         + '<td>' + escHtml(a.unlock) + '</td>'
         + '</tr>';
     }).join('');
