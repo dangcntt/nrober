@@ -68,10 +68,10 @@ INSERT INTO `item_template` (
   `gold`, `gem`, `head`, `body`, `leg`
 ) VALUES
   (1998, 36, 3, 'Danh hiệu Trả thù tuổi thơ',
-   'Kích hoạt danh hiệu Trả thù tuổi thơ (+15% SĐ/HP/KI, +8% SĐCM, +3% CM)',
+   'Tao đã trả thù thành công',
    0, 31863, 324, 0, 0, 0, 0, -1, -1, -1),
   (1999, 36, 3, 'Danh hiệu Siêu cấp trả thù tuổi thơ',
-   'Danh hiệu tối thượng (+25% SĐ/HP/KI, +15% SĐCM, +5% CM, +5% Né)',
+   'Tao đã trả thù thành công',
    0, 31864, 325, 0, 0, 0, 0, -1, -1, -1)
 ON DUPLICATE KEY UPDATE
   `TYPE` = VALUES(`TYPE`),
