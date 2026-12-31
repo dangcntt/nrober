@@ -133,9 +133,7 @@ $ENV_PROFILES = [
 $__missingProdSecrets = [];
 if (APP_ENV === 'prod') {
     $__envDbPass = getenv('DB_PASS');
-    if (!defined('DB_PASS') && ($__envDbPass === false || $__envDbPass === '')) {
-        $__missingProdSecrets[] = 'DB_PASS';
-    } elseif (defined('DB_PASS') && (string)DB_PASS === '') {
+    if (!defined('DB_PASS') && $__envDbPass === false) {
         $__missingProdSecrets[] = 'DB_PASS';
     }
     $__envBridgeSecret = getenv('JAVA_BRIDGE_SECRET');
