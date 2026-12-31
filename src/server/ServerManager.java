@@ -140,6 +140,7 @@ public class ServerManager {
             new Thread(WorldMartialArtsTournamentManager.gI(), "Update WMAT").start();
             AutoMaintenance.AutoMaintenance = true;
             AutoMaintenance.gI().setName("Update Bảo Trì Tự Động");
+            PanelQuanLy.initMaintenanceFromConfigOnce();
             AutoMaintenance.gI().start();
             ActivityBroadcastScheduler.gI().start();
             new Thread(ShenronEventManager.gI(), "Update Shenron").start();
@@ -497,10 +498,12 @@ public class ServerManager {
         } catch (Exception e) {
             Logger.logException(ServerManager.class, e);
         }
-        try {
-            Runtime.getRuntime().exec("cmd /c start restart_server.bat");
-        } catch (IOException e) {
-            e.printStackTrace();
+        if (PanelQuanLy.REQUEST_AUTO_RESTART || AutoMaintenance.isRunning) {
+            try {
+                new ProcessBuilder("cmd", "/c", "start", "NRO-Restart", "restart_server.bat").start();
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
         }
         System.exit(0);
     }

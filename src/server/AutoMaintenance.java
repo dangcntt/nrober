@@ -44,8 +44,8 @@ public class AutoMaintenance extends Thread {
         while (!Thread.currentThread().isInterrupted()) {
             try {
                 long nowMs = System.currentTimeMillis();
-                if (AutoMaintenance) {
-                    ZoneId zone = ZoneId.systemDefault();
+                if (AutoMaintenance && !PanelQuanLy.MAINTENANCE_SCHEDULE_ENABLED) {
+                    ZoneId zone = ZoneId.of("Asia/Ho_Chi_Minh");
                     ZonedDateTime nowZdt = ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(nowMs), zone);
                     LocalDate today = nowZdt.toLocalDate();
                     ZonedDateTime windowStartZdt = today.atTime(LocalTime.of(hours, mins)).atZone(zone);

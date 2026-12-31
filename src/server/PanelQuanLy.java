@@ -70,6 +70,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileReader;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -712,7 +713,7 @@ public final class PanelQuanLy extends JFrame {
         return dst;
     }
 
-    private static void initMaintenanceFromConfigOnce() {
+    public static void initMaintenanceFromConfigOnce() {
         if (!MAINTENANCE_LOADED.compareAndSet(false, true)) return;
         File cfg = new File("maintenanceConfig.txt");
         if (!cfg.isFile()) return;
@@ -752,7 +753,7 @@ public final class PanelQuanLy extends JFrame {
         activeMaintenanceJob = MAINTENANCE_SCHEDULER.schedule(() -> {
             try {
                 Logger.log(Logger.YELLOW, String.format("[Maintenance] Đến giờ hẹn %02d:%02d:%02d — bắt đầu đếm ngược bảo trì!\n", h, m, s));
-                Maintenance.gI().start(60);
+                Maintenance.gI().startSeconds(60);
             } catch (Exception e) {
                 Logger.error("[Maintenance] Lỗi kích hoạt lịch bảo trì: " + e.getMessage() + "\n");
             }
@@ -760,7 +761,7 @@ public final class PanelQuanLy extends JFrame {
     }
 
     private static long computeDelaySeconds(int h, int m, int s) {
-        LocalTime now = LocalTime.now();
+        LocalTime now = LocalTime.now(ZoneId.of("Asia/Ho_Chi_Minh"));
         long nowSec = now.toSecondOfDay();
         long targetSec = h * 3600L + m * 60L + s;
         long diff = targetSec - nowSec;

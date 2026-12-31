@@ -1,4 +1,5 @@
 @ECHO OFF
-echo Sever Se Tu Khoi Dong Lai Sau 5 Phut Nua...
-timeout /t 300
+cd /d "%~dp0"
+echo Server se tu khoi dong lai sau 15 giay nua...
+timeout /t 15 /nobreak >nul
 call run.bat
