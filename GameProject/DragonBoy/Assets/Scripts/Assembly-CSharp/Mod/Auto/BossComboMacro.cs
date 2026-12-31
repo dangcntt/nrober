@@ -1084,10 +1084,12 @@ namespace Mod.Auto
             id == 6 || id == 8 || id == 12 || id == 13 || id == 19 || id == 21;
 
         private static bool IsAttackSkill(sbyte id) =>
-            id == 0 || id == 1 || id == 2 || id == 3 || id == 4 || id == 5 || id == 9 || id == 17 || id == 20;
+            id == 0 || id == 1 || id == 2 || id == 3 || id == 4 || id == 5 || id == 9 || id == 17 || id == 20
+            || id == 27 || id == 28 || id == 32 || id == 34 || id == 35
+            || id == 36 || id == 37 || id == 39 || id == 40 || id == 41 || id == 43 || id == 44;
 
         private static bool IsMeleeSkill(sbyte id) =>
-            id == 0 || id == 2 || id == 4 || id == 9 || id == 17;
+            id == 0 || id == 2 || id == 4 || id == 9 || id == 17 || id == 27 || id == 36;
 
         private static Skill FindSkillById(Char me, sbyte id)
         {

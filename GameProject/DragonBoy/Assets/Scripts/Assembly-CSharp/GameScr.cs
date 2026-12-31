@@ -1650,6 +1650,10 @@ public class GameScr : mScreen, IChatable
 				short num2 = dataInputStream.readShort();
 				if (num2 == 1111)
 					num2 = (short)(num - 1);
+				if (num2 < 0)
+					continue;
+				if (sks == null || num2 >= sks.Length)
+					Array.Resize(ref sks, Math.Max(num2 + 8, (sks != null ? sks.Length * 2 : 64)));
 				sks[num2] = new SkillPaint();
 				sks[num2].id = num2;
 				sks[num2].effectHappenOnMob = dataInputStream.readShort();
@@ -4577,6 +4581,7 @@ public class GameScr : mScreen, IChatable
 		{
 			((Teleport)Teleport.vTeleport.elementAt(i)).paintHole(g);
 		}
+		Mod.DivineVfxManager.gI().PaintBehindEntities(g);
 		for (int i = 0; i < vNpc.size(); i++)
 		{
 			Npc npc = (Npc)vNpc.elementAt(i);
@@ -4690,6 +4695,7 @@ public class GameScr : mScreen, IChatable
 			((Npc)vNpc.elementAt(i)).paintName(g);
 		}
 		EffecMn.paintLayer3(g);
+		Mod.DivineVfxManager.gI().PaintFrontEffects(g);
 		for (int i = 0; i < vNpc.size(); i++)
 		{
 			Npc npc2 = (Npc)vNpc.elementAt(i);
@@ -4857,6 +4863,7 @@ public class GameScr : mScreen, IChatable
 			GameCanvas.debug("PA20", 1);
 			resetTranslate(g);
 			paintSelectedSkill(g);
+			Mod.DivineVfxManager.gI().PaintHud(g);
 			GameCanvas.debug("PA22", 1);
 			resetTranslate(g);
 			if (GameCanvas.isTouch && GameCanvas.isTouchControl)
@@ -5677,8 +5684,11 @@ public class GameScr : mScreen, IChatable
 		flyTextYTo[num] = 10;
 		for (int j = 0; j < 5; j++)
 		{
-			if (flyTextState[j] != -1 && num != j && flyTextDy[num] < 0 && Res.abs(flyTextX[num] - flyTextX[j]) <= 20 && flyTextYTo[num] == flyTextYTo[j])
+			if (flyTextState[j] != -1 && num != j && flyTextDy[num] < 0 && Res.abs(flyTextX[num] - flyTextX[j]) <= 28 && Res.abs(flyTextY[num] - flyTextY[j]) <= 16)
+			{
+				flyTextY[num] -= 14;
 				flyTextYTo[num] += 10;
+			}
 		}
 	}
 

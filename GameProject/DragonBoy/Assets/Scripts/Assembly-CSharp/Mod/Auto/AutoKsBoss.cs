@@ -104,6 +104,8 @@ namespace Mod.Auto
                 case 5:  // Antomic
                 case 9:  // Kaioken
                 case 17: // Liên hoàn
+                case 27: case 28: case 32: case 34: case 35: // nclass 3 (server-granted only)
+                case 36: case 37: case 39: case 40: case 41: case 43: case 44: // nclass 4 (server-granted only)
                     return true;
                 default:
                     return false;

@@ -1193,6 +1193,17 @@ public class Char : IMapObject
 
 	public float bodyScale = 1f;
 
+	// Divine Ascension 120B (H17): passive state synced via cmd 120 sub 9 (ADMIN_ONLY)
+	public sbyte divinePath;
+
+	public sbyte divineForm;
+
+	public byte divineFlags;
+
+	public float divineUiChargeSec;
+
+	public float divineDurRemainSec;
+
 	internal static int debugAfterimageStyleOverride = -1;
 
 	internal static int debugRadarAuraTierOverride = -1;
@@ -5627,7 +5638,10 @@ public class Char : IMapObject
 				}
 			}
 			else
-				paintCharBody(g, cx, cy + fy, cdir, cf, true);
+			{
+				int divineLift = (divineFlags & 0x20) != 0 ? (int)Math.Round(Mod.DivineVfxManager.gI().GetTargetLiftOffset(charID)) : 0;
+				paintCharBody(g, cx, cy + fy + divineLift, cdir, cf, true);
+			}
 			if (isLockAttack)
 				SmallImage.drawSmallImage(g, 290, cx, cy, 0, mGraphics.BOTTOM | mGraphics.HCENTER);
 		}
@@ -5794,6 +5808,8 @@ public class Char : IMapObject
 						paintBag(g, clanImage.idImage, cx, cy, cdir, true);
 				}
 			}
+			if ((divineFlags & 0x01) != 0)
+				paintDivineOverlayBehind(g, cx, cy, cdir, cf);
 			int num = 2;
 			int anchor = 24;
 			int anchor2 = StaticObj.TOP_RIGHT;
@@ -5847,6 +5863,8 @@ public class Char : IMapObject
 			cH_new = cy - CharInfo[cf][0][2] + num4;
 			if (statusMe == 1 && charID > 0 && !isMask && !isUseChargeSkill() && !isWaitMonkey && skillPaint == null && cf != 23 && bag < 0 && ((GameCanvas.gameTick + charID) % 30 == 0 || isFreez))
 				g.drawImage((cgender != 1) ? eyeTraiDat : eyeNamek, cx + -((cgender != 1) ? 2 : 2) * num2, cy - 32 + ((cgender != 1) ? 11 : 10) - cf, anchor2);
+			if ((divineFlags & 0x01) != 0)
+				paintDivineOverlayFront(g, cx, cy, cdir, cf);
 		}
 		finally
 		{
@@ -5864,6 +5882,69 @@ public class Char : IMapObject
 			paintBadgeTierRing(g);
 		}
 		paintPKFlag(g);
+	}
+
+	private void paintDivineOverlayBehind(mGraphics g, int cx, int cy, int cdir, int cf)
+	{
+		if (divinePath == 1 && cf != 8 && cf != 12)
+		{
+			// Thien Su ring (31944): ONLY upper half behind head/body (lower half drawn in front)
+			int id = 31944;
+			if (SmallImage.imgNew == null || id >= SmallImage.imgNew.Length || SmallImage.imgNew[id] == null)
+			{
+				SmallImage.createImage(id);
+				return;
+			}
+			Image img = SmallImage.imgNew[id].img;
+			if (img != null && img != SmallImage.imgEmpty)
+			{
+				int iw = mGraphics.getImageWidth(img);
+				int ih = mGraphics.getImageHeight(img);
+				int halfH = Math.Max(1, ih / 2);
+				g.drawRegion(img, 0, 0, iw, halfH, 0, cx, cy - 26 - halfH / 2, mGraphics.VCENTER | mGraphics.HCENTER);
+			}
+		}
+		else if (divinePath == 2)
+		{
+			// Than Huy Diet seal (32044): behind shoulder rotating 0.45 rad/s
+			int id = 32044;
+			if (SmallImage.imgNew == null || id >= SmallImage.imgNew.Length || SmallImage.imgNew[id] == null)
+			{
+				SmallImage.createImage(id);
+				return;
+			}
+			Image img = SmallImage.imgNew[id].img;
+			if (img == null || img == SmallImage.imgEmpty || img.texture == null)
+				return;
+			if (UnityEngine.Event.current != null && UnityEngine.Event.current.type == UnityEngine.EventType.Repaint)
+			{
+				float z = mGraphics.zoomLevel;
+				float sx = (cx - cdir * 6) * z + g.translateX;
+				float sy = (cy - 28) * z + g.translateY;
+				float deg = (UnityEngine.Time.unscaledTime * 0.45f) * UnityEngine.Mathf.Rad2Deg;
+				float w = mGraphics.getImageWidth(img) * z;
+				float h = mGraphics.getImageHeight(img) * z;
+				UnityEngine.Matrix4x4 prev = UnityEngine.GUI.matrix;
+				UnityEngine.GUIUtility.RotateAroundPivot(deg, new UnityEngine.Vector2(sx, sy));
+				UnityEngine.GUI.DrawTexture(new UnityEngine.Rect(sx - w * 0.5f, sy - h * 0.5f, w, h), img.texture);
+				UnityEngine.GUI.matrix = prev;
+			}
+		}
+	}
+
+	private void paintDivineOverlayFront(mGraphics g, int cx, int cy, int cdir, int cf)
+	{
+		if (divinePath != 1 || cf == 8 || cf == 12)
+			return;
+		int id = 31944;
+		if (SmallImage.imgNew != null && id < SmallImage.imgNew.Length && SmallImage.imgNew[id] != null && SmallImage.imgNew[id].img != null && SmallImage.imgNew[id].img != SmallImage.imgEmpty)
+		{
+			Image img = SmallImage.imgNew[id].img;
+			int iw = mGraphics.getImageWidth(img);
+			int ih = mGraphics.getImageHeight(img);
+			int halfH = Math.Max(1, ih / 2);
+			g.drawRegion(img, 0, halfH, iw, ih - halfH, 0, cx, cy - 26 + (ih - halfH) / 2, mGraphics.VCENTER | mGraphics.HCENTER);
+		}
 	}
 
 	public void paintCharWithSkill(mGraphics g)

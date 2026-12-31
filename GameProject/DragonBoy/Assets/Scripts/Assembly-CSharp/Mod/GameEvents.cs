@@ -494,6 +494,7 @@ namespace Mod
         /// </summary>
         internal static void OnUpdateGameScr()
         {
+            DivineVfxManager.gI().Update();
             if (!Utils.IsOpenedByExternalAccountManager && GameCanvas.gameTick % Math.Max(1, Mathf.RoundToInt(60f * Time.timeScale)) == 0)
             {
                 Account account = InGameAccountManager.SelectedAccount;
@@ -657,6 +658,7 @@ namespace Mod
             DynamicLinkManager.ResetSession();
             CyberModUI.Close();
             P2ExpansionHooks.ResetServerHudState();
+            DivineVfxManager.gI().Clear();
             RenderSmooth.Reset();
             CharEffectMain.Reset();
             ListCharsInMap.Reset();
@@ -825,6 +827,7 @@ namespace Mod
             CharEffectMain.OnMapChanged();
             Mod.PickMob.ItemPickHistory.FlushIfDirty(true);
             P2ExpansionHooks.OnMapLoaded(TileMap.mapID);
+            DivineVfxManager.gI().Clear();
         }
 
         internal static void OnPaintGameScr(mGraphics g)

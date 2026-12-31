@@ -57,6 +57,7 @@ namespace Mod
             TowerModCount = 0;
 
             P2ExpansionHooks.ResetServerHudState();
+            DivineVfxManager.gI().Clear();
         }
 
         internal static void OnLoginConfigReceived()
@@ -125,6 +126,12 @@ namespace Mod
                         break;
                     case 6:
                         ReadTowerHud(r);
+                        break;
+                    case 9:
+                        ReadDivineStateSync(r);
+                        break;
+                    case 10:
+                        ReadDivineSkillVfx(r);
                         break;
                     default:
                         DrainRemaining(r);
@@ -256,6 +263,59 @@ namespace Mod
                 DrainRemaining(r);
 
             P2ExpansionHooks.SyncTowerHud(TowerActive, TowerFloor, TowerTimerSec, TowerBossHpPct, flags);
+        }
+
+        // sub 9 (S->C): [ver:1B][charId:int][divinePath:1B][divineForm:1B][flags:1B][uiChargeTenths:short][durationRemainSec:short]
+        private static void ReadDivineStateSync(myReader r)
+        {
+            if (r.available() < 12)
+            {
+                DrainRemaining(r);
+                return;
+            }
+            int ver = r.readUnsignedByte();
+            int charId = r.readInt();
+            sbyte divinePath = r.readByte();
+            sbyte divineForm = r.readByte();
+            byte flags = r.readUnsignedByte();
+            short uiChargeTenths = r.readShort();
+            short durSec = r.readShort();
+            if (ver > 1)
+                DrainRemaining(r);
+
+            Char me = Char.myCharz();
+            Char ch = (me != null && me.charID == charId) ? me : GameScr.findCharInMap(charId);
+            if (ch != null)
+            {
+                ch.divinePath = divinePath;
+                ch.divineForm = divineForm;
+                ch.divineFlags = flags;
+                ch.divineUiChargeSec = uiChargeTenths / 10f;
+                ch.divineDurRemainSec = durSec;
+            }
+        }
+
+        // sub 10 (S->C): [ver:1B][casterId:int][skillTemplateId:short][targetType:1B][targetId:int][targetX:short][targetY:short][param1:short][flags:1B]
+        private static void ReadDivineSkillVfx(myReader r)
+        {
+            if (r.available() < 19)
+            {
+                DrainRemaining(r);
+                return;
+            }
+            int ver = r.readUnsignedByte();
+            int casterId = r.readInt();
+            short skillTemplateId = r.readShort();
+            sbyte targetType = r.readByte();
+            int targetId = r.readInt();
+            short targetX = r.readShort();
+            short targetY = r.readShort();
+            short param1 = r.readShort();
+            byte flags = r.readUnsignedByte();
+            if (ver > 1)
+                DrainRemaining(r);
+
+            DivineVfxManager.gI().Play(casterId, skillTemplateId, targetType, targetId, targetX, targetY, param1, flags);
         }
 
         private static void DrainRemaining(myReader r)
