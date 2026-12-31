@@ -1347,6 +1347,179 @@ function admin_handle_ops_action(string $action, string $method, array $in, PDO 
             return true;
         }
 
+        case 'combine_logs_list': {
+            try {
+                $pdo->exec(
+                    'CREATE TABLE IF NOT EXISTS history_combine ('
+                    . 'id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,'
+                    . 'player_id BIGINT NOT NULL,'
+                    . 'player_name VARCHAR(64) NOT NULL,'
+                    . 'account_id INT NOT NULL DEFAULT 0,'
+                    . 'combine_type INT NOT NULL,'
+                    . 'combine_name VARCHAR(100) NOT NULL,'
+                    . 'status VARCHAR(16) NOT NULL,'
+                    . 'attempts INT NOT NULL DEFAULT 1,'
+                    . 'item_id INT NOT NULL DEFAULT -1,'
+                    . 'item_name VARCHAR(120) NOT NULL DEFAULT \'\','
+                    . 'before_summary TEXT,'
+                    . 'after_summary TEXT,'
+                    . 'gold_spent BIGINT NOT NULL DEFAULT 0,'
+                    . 'gem_spent INT NOT NULL DEFAULT 0,'
+                    . 'ruby_spent INT NOT NULL DEFAULT 0,'
+                    . 'ratio FLOAT NOT NULL DEFAULT 0,'
+                    . 'created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,'
+                    . 'KEY idx_hc_player_time (player_id, created_at),'
+                    . 'KEY idx_hc_name_time (player_name, created_at),'
+                    . 'KEY idx_hc_type_status_time (combine_type, status, created_at),'
+                    . 'KEY idx_hc_created (created_at)'
+                    . ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+                );
+            } catch (Throwable $e) {
+                // ignore if table already exists or lacking CREATE privilege
+            }
+
+            $q = trim((string)($in['q'] ?? ''));
+            $playerId = (int)($in['player_id'] ?? 0);
+            $combineTypeRaw = trim((string)($in['combine_type'] ?? ''));
+            $status = strtoupper(trim((string)($in['status'] ?? 'all')));
+            $page = max(1, (int)($in['page'] ?? 1));
+            $perPage = max(10, min(100, (int)($in['per_page'] ?? 40)));
+            $offset = ($page - 1) * $perPage;
+
+            $clauses = [];
+            $params = [];
+            if ($playerId > 0) {
+                $clauses[] = 'player_id = ?';
+                $params[] = $playerId;
+            }
+            if ($combineTypeRaw !== '' && is_numeric($combineTypeRaw)) {
+                $clauses[] = 'combine_type = ?';
+                $params[] = (int)$combineTypeRaw;
+            }
+            if ($status === 'SUCCESS' || $status === 'FAIL') {
+                $clauses[] = 'status = ?';
+                $params[] = $status;
+            }
+            if ($q !== '') {
+                $like = '%' . $q . '%';
+                if (ctype_digit($q)) {
+                    $clauses[] = '(player_id = ? OR item_id = ? OR player_name LIKE ? OR item_name LIKE ? OR combine_name LIKE ?)';
+                    $params[] = (int)$q;
+                    $params[] = (int)$q;
+                    $params[] = $like;
+                    $params[] = $like;
+                    $params[] = $like;
+                } else {
+                    $clauses[] = '(player_name LIKE ? OR item_name LIKE ? OR combine_name LIKE ? OR before_summary LIKE ? OR after_summary LIKE ?)';
+                    $params[] = $like;
+                    $params[] = $like;
+                    $params[] = $like;
+                    $params[] = $like;
+                    $params[] = $like;
+                }
+            }
+            $where = $clauses ? ('WHERE ' . implode(' AND ', $clauses) . ' ') : '';
+
+            $sumStmt = $pdo->prepare(
+                'SELECT COUNT(*) AS total, '
+                . 'SUM(CASE WHEN status = \'SUCCESS\' THEN 1 ELSE 0 END) AS success_count, '
+                . 'SUM(CASE WHEN status = \'FAIL\' THEN 1 ELSE 0 END) AS fail_count, '
+                . 'COALESCE(SUM(gold_spent), 0) AS total_gold_spent, '
+                . 'COALESCE(SUM(gem_spent), 0) AS total_gem_spent, '
+                . 'COALESCE(SUM(ruby_spent), 0) AS total_ruby_spent '
+                . 'FROM history_combine ' . $where
+            );
+            $sumStmt->execute($params);
+            $sumRow = $sumStmt->fetch() ?: [];
+            $total = (int)($sumRow['total'] ?? 0);
+
+            $sql = 'SELECT id, player_id, player_name, account_id, combine_type, combine_name, '
+                . 'status, attempts, item_id, item_name, before_summary, after_summary, '
+                . 'gold_spent, gem_spent, ruby_spent, ratio, created_at '
+                . 'FROM history_combine ' . $where
+                . 'ORDER BY id DESC LIMIT ' . $perPage . ' OFFSET ' . $offset;
+            $stmt = $pdo->prepare($sql);
+            $stmt->execute($params);
+            $rows = [];
+            foreach ($stmt->fetchAll() as $r) {
+                $rows[] = [
+                    'id' => (int)$r['id'],
+                    'player_id' => (int)$r['player_id'],
+                    'player_name' => (string)$r['player_name'],
+                    'account_id' => (int)$r['account_id'],
+                    'combine_type' => (int)$r['combine_type'],
+                    'combine_name' => (string)$r['combine_name'],
+                    'status' => (string)$r['status'],
+                    'attempts' => (int)$r['attempts'],
+                    'item_id' => (int)$r['item_id'],
+                    'item_name' => (string)$r['item_name'],
+                    'before_summary' => (string)($r['before_summary'] ?? ''),
+                    'after_summary' => (string)($r['after_summary'] ?? ''),
+                    'gold_spent' => (int)$r['gold_spent'],
+                    'gem_spent' => (int)$r['gem_spent'],
+                    'ruby_spent' => (int)$r['ruby_spent'],
+                    'ratio' => (float)$r['ratio'],
+                    'created_at' => (string)($r['created_at'] ?? ''),
+                ];
+            }
+
+            $combineTypes = [];
+            try {
+                $tStmt = $pdo->query('SELECT DISTINCT combine_type, combine_name FROM history_combine ORDER BY combine_name ASC');
+                foreach ($tStmt->fetchAll() as $tr) {
+                    $combineTypes[] = [
+                        'type' => (int)$tr['combine_type'],
+                        'name' => (string)$tr['combine_name'],
+                    ];
+                }
+            } catch (Throwable $e) {
+                // ignore
+            }
+
+            admin_json_response([
+                'ok' => true,
+                'rows' => $rows,
+                'total' => $total,
+                'page' => $page,
+                'per_page' => $perPage,
+                'total_pages' => max(1, (int)ceil($total / $perPage)),
+                'summary' => [
+                    'total' => $total,
+                    'success_count' => (int)($sumRow['success_count'] ?? 0),
+                    'fail_count' => (int)($sumRow['fail_count'] ?? 0),
+                    'total_gold_spent' => (int)($sumRow['total_gold_spent'] ?? 0),
+                    'total_gem_spent' => (int)($sumRow['total_gem_spent'] ?? 0),
+                    'total_ruby_spent' => (int)($sumRow['total_ruby_spent'] ?? 0),
+                ],
+                'combine_types' => $combineTypes,
+            ]);
+            return true;
+        }
+
+        case 'combine_logs_cleanup': {
+            admin_ops_require_post($method);
+            $days = max(1, min(3650, (int)($in['days'] ?? 30)));
+            try {
+                $del = $pdo->prepare('DELETE FROM history_combine WHERE created_at < DATE_SUB(NOW(), INTERVAL ? DAY)');
+                $del->execute([$days]);
+                $deleted = $del->rowCount();
+                $msg = "Đã dọn dẹp {$deleted} bản ghi lịch sử đập đồ cũ hơn {$days} ngày.";
+                admin_audit_log($actor, 'market', $msg);
+                admin_json_response([
+                    'ok' => true,
+                    'deleted' => $deleted,
+                    'days' => $days,
+                    'message' => $msg,
+                ]);
+            } catch (Throwable $e) {
+                admin_json_response([
+                    'ok' => false,
+                    'message' => 'Lỗi dọn lịch sử đập đồ: ' . $e->getMessage(),
+                ], 500);
+            }
+            return true;
+        }
+
         // =====================================================================
         // 5. MODULE 08 — OPERATIONS (`notify`, `napthe`, `super_rank`, `posts`, rates, maintenance)
         // =====================================================================

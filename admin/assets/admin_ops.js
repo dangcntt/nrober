@@ -984,7 +984,12 @@
     activeTab: 'consign',
     tradePage: 1,
     tradeTotalPages: 1,
-    tradeRows: []
+    tradeRows: [],
+    combinePage: 1,
+    combineTotalPages: 1,
+    combineRows: [],
+    combinePlayerId: 0,
+    combinePlayerLabel: ''
   };
 
   function ensureMarketShell() {
@@ -995,6 +1000,7 @@
       + '<div class="sub-tabs" role="tablist">'
       + '  <button type="button" class="sub-tab-btn is-active" data-mkt-tab="consign">Chợ Ký Gửi (shop_ky_gui)</button>'
       + '  <button type="button" class="sub-tab-btn" data-mkt-tab="trades">Nhật Ký Giao Dịch Chống Dupe</button>'
+      + '  <button type="button" class="sub-tab-btn" data-mkt-tab="combines">Lịch Sử Đập Đồ</button>'
       + '</div>'
       + '<div id="mktPanelConsign" style="display:flex;flex-direction:column;gap:14px;">'
       + '  <div id="mktConsignKpi" class="kpi-row-compact"></div>'
@@ -1073,6 +1079,52 @@
       + '      </div>'
       + '    </div>'
       + '  </div>'
+      + '</div>'
+      + '<div id="mktPanelCombines" style="display:none;flex-direction:column;gap:14px;">'
+      + '  <div id="mktCombineKpi" class="kpi-row-compact"></div>'
+      + '  <div id="mktCombinePlayerChip" style="display:none;align-items:center;gap:8px;padding:8px 12px;border:1px solid rgba(251,191,36,.35);background:rgba(251,191,36,.1);border-radius:10px;font-size:13px;"></div>'
+      + '  <div class="card">'
+      + '    <div class="card-head">'
+      + '      <h2>Lịch Sử Đập Đồ Nhân Vật (<code>history_combine</code>)</h2>'
+      + '      <div class="toolbar">'
+      + '        <input id="mktCombineSearch" class="input" style="width:220px;max-width:100%;box-sizing:border-box;" placeholder="Tìm tên NV, ID, vật phẩm...">'
+      + '        <select id="mktCombineType" class="select" style="width:190px;">'
+      + '          <option value="">Tất cả loại đập đồ</option>'
+      + '        </select>'
+      + '        <select id="mktCombineStatus" class="select" style="width:145px;">'
+      + '          <option value="all">Tất cả kết quả</option>'
+      + '          <option value="SUCCESS">Thành công</option>'
+      + '          <option value="FAIL">Thất bại</option>'
+      + '        </select>'
+      + '        <button type="button" id="mktCombineSearchBtn" class="btn">Lọc</button>'
+      + '        <button type="button" id="mktCombineCleanupBtn" class="btn btn-danger">Dọn log cũ (&gt;30 ngày)</button>'
+      + '      </div>'
+      + '    </div>'
+      + '    <div class="table-wrap">'
+      + '      <table class="table">'
+      + '        <thead>'
+      + '          <tr>'
+      + '            <th>ID</th>'
+      + '            <th>Thời gian</th>'
+      + '            <th>Nhân vật</th>'
+      + '            <th>Loại đập đồ</th>'
+      + '            <th>Vật phẩm chính</th>'
+      + '            <th>Kết quả &amp; Tỉ lệ</th>'
+      + '            <th class="col-num">Tiêu hao (Vàng / Ngọc)</th>'
+      + '            <th>Chi tiết</th>'
+      + '          </tr>'
+      + '        </thead>'
+      + '        <tbody id="mktCombineBody"><tr><td colspan="8" class="empty-row">Đang tải lịch sử đập đồ...</td></tr></tbody>'
+      + '      </table>'
+      + '    </div>'
+      + '    <div id="mktCombinePager" class="pager-bar">'
+      + '      <span id="mktCombinePagerInfo">Trang 1 / 1</span>'
+      + '      <div class="toolbar">'
+      + '        <button type="button" id="mktCombinePrev" class="btn btn-sm">← Trang trước</button>'
+      + '        <button type="button" id="mktCombineNext" class="btn btn-sm">Trang sau →</button>'
+      + '      </div>'
+      + '    </div>'
+      + '  </div>'
       + '</div>';
 
     root.querySelectorAll('[data-mkt-tab]').forEach(function (btn) {
@@ -1142,6 +1194,58 @@
         this.disabled = false;
       }
     });
+
+    document.getElementById('mktCombineSearchBtn').addEventListener('click', function () {
+      mktState.combinePage = 1;
+      loadCombineLogs();
+    });
+    document.getElementById('mktCombineType').addEventListener('change', function () {
+      mktState.combinePage = 1;
+      loadCombineLogs();
+    });
+    document.getElementById('mktCombineStatus').addEventListener('change', function () {
+      mktState.combinePage = 1;
+      loadCombineLogs();
+    });
+    document.getElementById('mktCombineSearch').addEventListener('input', debounce(function () {
+      mktState.combinePage = 1;
+      loadCombineLogs();
+    }, 350));
+    document.getElementById('mktCombinePrev').addEventListener('click', function () {
+      if (mktState.combinePage > 1) {
+        mktState.combinePage--;
+        loadCombineLogs();
+      }
+    });
+    document.getElementById('mktCombineNext').addEventListener('click', function () {
+      if (mktState.combinePage < mktState.combineTotalPages) {
+        mktState.combinePage++;
+        loadCombineLogs();
+      }
+    });
+    document.getElementById('mktCombineCleanupBtn').addEventListener('click', async function () {
+      var daysStr = prompt('Xóa lịch sử đập đồ cũ hơn bao nhiêu ngày? (Mặc định 30 ngày):', '30');
+      if (daysStr === null) return;
+      var days = Math.max(1, Number(daysStr || 30));
+      if (isNaN(days)) {
+        toast('Số ngày không hợp lệ.', 'err');
+        return;
+      }
+      if (!confirm('Xác nhận xóa tất cả lịch sử đập đồ cũ hơn ' + days + ' ngày?')) return;
+      this.disabled = true;
+      try {
+        var res = await apiPost('combine_logs_cleanup', { days: days });
+        toast(res.message || (res.ok ? 'Đã dọn lịch sử cũ!' : 'Lỗi dọn lịch sử đập đồ'), res.ok ? 'ok' : 'err');
+        if (res.ok) {
+          mktState.combinePage = 1;
+          loadCombineLogs();
+        }
+      } catch (err) {
+        toast(safeErr(err, 'Lỗi dọn lịch sử đập đồ'), 'err');
+      } finally {
+        this.disabled = false;
+      }
+    });
     return root;
   }
 
@@ -1155,10 +1259,13 @@
     }
     var p1 = document.getElementById('mktPanelConsign');
     var p2 = document.getElementById('mktPanelTrades');
+    var p3 = document.getElementById('mktPanelCombines');
     if (p1) p1.style.display = tab === 'consign' ? 'flex' : 'none';
     if (p2) p2.style.display = tab === 'trades' ? 'flex' : 'none';
+    if (p3) p3.style.display = tab === 'combines' ? 'flex' : 'none';
     if (tab === 'consign') loadConsignList();
-    else loadTradeLogs();
+    else if (tab === 'trades') loadTradeLogs();
+    else loadCombineLogs();
   }
 
   async function loadConsignList() {
@@ -1339,6 +1446,165 @@
       toast(safeErr(err, 'Lỗi tải nhật ký giao dịch'), 'err');
     }
   }
+
+  function openCombineDetailModal(row) {
+    var ok = String(row.status || '').toUpperCase() === 'SUCCESS';
+    var badge = ok
+      ? '<span class="badge badge-ok">Thành công</span>'
+      : '<span class="badge badge-err">Thất bại</span>';
+    var spendParts = [];
+    if (Number(row.gold_spent || 0) > 0) spendParts.push(fmt(row.gold_spent) + ' vàng');
+    if (Number(row.gem_spent || 0) > 0) spendParts.push(fmt(row.gem_spent) + ' ngọc');
+    if (Number(row.ruby_spent || 0) > 0) spendParts.push(fmt(row.ruby_spent) + ' hồng ngọc');
+    var spendText = spendParts.length ? spendParts.join(' · ') : '0';
+    var html = ''
+      + '<div style="display:flex;flex-direction:column;gap:12px;">'
+      + '  <div class="pull-boss-banner">'
+      + '    <strong>Lượt đập #' + esc(row.id) + ' · ' + esc(row.combine_name || ('#' + row.combine_type)) + ' ' + badge + '</strong>'
+      + '    <div class="pull-boss-loc">'
+      + '      ' + esc(row.player_name || '') + ' (#' + esc(row.player_id || 0) + ') · ' + esc(row.created_at || '')
+      + '      · Số lần: x' + fmt(row.attempts || 1)
+      + '      · Tỉ lệ: ' + (Number(row.ratio || 0) > 0 ? (Number(row.ratio).toFixed(2).replace(/\.00$/, '') + '%') : '—')
+      + '      · Tiêu hao: ' + esc(spendText)
+      + '    </div>'
+      + '  </div>'
+      + '  <div class="form-grid">'
+      + '    <div class="form-group">'
+      + '      <label>TRƯỚC KHI ĐẬP</label>'
+      + '      <textarea class="code-editor" style="min-height:180px;" readonly>' + esc(row.before_summary || '(Trống)') + '</textarea>'
+      + '    </div>'
+      + '    <div class="form-group">'
+      + '      <label>SAU KHI ĐẬP</label>'
+      + '      <textarea class="code-editor" style="min-height:180px;" readonly>' + esc(row.after_summary || '(Trống)') + '</textarea>'
+      + '    </div>'
+      + '  </div>'
+      + '</div>';
+    openModal('Đối chiếu Trước → Sau · #' + row.id, html, '820px');
+  }
+
+  function renderCombinePlayerChip() {
+    var chip = document.getElementById('mktCombinePlayerChip');
+    if (!chip) return;
+    if (mktState.combinePlayerId > 0) {
+      chip.style.display = 'flex';
+      chip.innerHTML = '<span>Đang lọc theo nhân vật: <strong>' + esc(mktState.combinePlayerLabel || ('#' + mktState.combinePlayerId))
+        + ' (#' + mktState.combinePlayerId + ')</strong></span>'
+        + '<button type="button" id="mktCombineClearPlayerBtn" class="btn btn-sm" style="margin-left:auto;">× Bỏ lọc NV</button>';
+      document.getElementById('mktCombineClearPlayerBtn').addEventListener('click', function () {
+        mktState.combinePlayerId = 0;
+        mktState.combinePlayerLabel = '';
+        mktState.combinePage = 1;
+        loadCombineLogs();
+      });
+    } else {
+      chip.style.display = 'none';
+      chip.innerHTML = '';
+    }
+  }
+
+  async function loadCombineLogs() {
+    renderCombinePlayerChip();
+    var q = (document.getElementById('mktCombineSearch').value || '').trim();
+    var typeVal = (document.getElementById('mktCombineType').value || '').trim();
+    var statusVal = (document.getElementById('mktCombineStatus').value || 'all').trim();
+    var params = { page: mktState.combinePage, per_page: 40, status: statusVal };
+    if (q) params.q = q;
+    if (typeVal !== '') params.combine_type = typeVal;
+    if (mktState.combinePlayerId > 0) params.player_id = mktState.combinePlayerId;
+    try {
+      var data = await apiGet('combine_logs_list', params);
+      if (!data.ok) {
+        toast(data.message || 'Không tải được lịch sử đập đồ', 'err');
+        return;
+      }
+      var rows = Array.isArray(data.rows) ? data.rows : [];
+      var sum = data.summary || {};
+      mktState.combineRows = rows;
+      mktState.combinePage = Number(data.page || 1);
+      mktState.combineTotalPages = Math.max(1, Number(data.total_pages || 1));
+
+      var kpi = document.getElementById('mktCombineKpi');
+      if (kpi) {
+        kpi.innerHTML = ''
+          + '<div class="kpi-mini"><span>Tổng lượt đập</span><strong class="num">' + fmt(sum.total || 0) + '</strong></div>'
+          + '<div class="kpi-mini"><span>Thành công</span><strong class="num" style="color:var(--ok);">' + fmt(sum.success_count || 0) + '</strong></div>'
+          + '<div class="kpi-mini"><span>Thất bại</span><strong class="num" style="color:var(--err);">' + fmt(sum.fail_count || 0) + '</strong></div>'
+          + '<div class="kpi-mini"><span>Tổng Vàng / Ngọc tiêu</span><strong class="num" style="font-size:14px;">' + fmt(sum.total_gold_spent || 0) + ' V · ' + fmt(sum.total_gem_spent || 0) + ' N</strong></div>';
+      }
+
+      var typeSel = document.getElementById('mktCombineType');
+      if (typeSel && Array.isArray(data.combine_types)) {
+        var curVal = typeSel.value;
+        var opts = '<option value="">Tất cả loại đập đồ</option>' + data.combine_types.map(function (t) {
+          return '<option value="' + esc(t.type) + '">' + esc(t.name) + '</option>';
+        }).join('');
+        typeSel.innerHTML = opts;
+        typeSel.value = curVal;
+      }
+
+      var info = document.getElementById('mktCombinePagerInfo');
+      if (info) {
+        info.innerHTML = 'Trang <strong>' + fmt(mktState.combinePage) + '</strong> / <strong>' + fmt(mktState.combineTotalPages)
+          + '</strong> · Tổng <strong>' + fmt(data.total || 0) + '</strong> lượt';
+      }
+      var prevBtn = document.getElementById('mktCombinePrev');
+      var nextBtn = document.getElementById('mktCombineNext');
+      if (prevBtn) prevBtn.disabled = mktState.combinePage <= 1;
+      if (nextBtn) nextBtn.disabled = mktState.combinePage >= mktState.combineTotalPages;
+
+      var tb = document.getElementById('mktCombineBody');
+      if (!rows.length) {
+        tb.innerHTML = '<tr><td colspan="8" class="empty-row">Chưa có lịch sử đập đồ nào khớp bộ lọc.</td></tr>';
+        return;
+      }
+
+      tb.innerHTML = rows.map(function (r, idx) {
+        var ok = String(r.status || '').toUpperCase() === 'SUCCESS';
+        var stBadge = ok
+          ? '<span class="badge badge-ok">Thành công</span>'
+          : '<span class="badge badge-err">Thất bại</span>';
+        var attemptTag = Number(r.attempts || 1) > 1 ? (' <span class="badge badge-info">x' + fmt(r.attempts) + '</span>') : '';
+        var ratioStr = Number(r.ratio || 0) > 0 ? (Number(r.ratio).toFixed(2).replace(/\.00$/, '') + '%') : '—';
+        var itemLabel = r.item_name ? (esc(r.item_name) + (Number(r.item_id) >= 0 ? (' <span style="color:var(--ink-muted);">#' + esc(r.item_id) + '</span>') : '')) : '—';
+        var spendParts = [];
+        if (Number(r.gold_spent || 0) > 0) spendParts.push(fmt(r.gold_spent) + ' V');
+        if (Number(r.gem_spent || 0) > 0) spendParts.push(fmt(r.gem_spent) + ' N');
+        if (Number(r.ruby_spent || 0) > 0) spendParts.push(fmt(r.ruby_spent) + ' HN');
+        return '<tr>'
+          + '<td class="num">#' + esc(r.id) + '</td>'
+          + '<td class="num" style="font-size:12px;white-space:nowrap;">' + esc(r.created_at || '') + '</td>'
+          + '<td><strong>' + esc(r.player_name || '') + '</strong><div style="font-size:11.5px;color:var(--ink-muted);">#' + esc(r.player_id || 0) + '</div></td>'
+          + '<td style="font-size:12.5px;">' + esc(r.combine_name || ('#' + r.combine_type)) + attemptTag + '</td>'
+          + '<td style="font-size:12.5px;max-width:210px;word-break:break-word;">' + itemLabel + '</td>'
+          + '<td style="white-space:nowrap;">' + stBadge + '<div style="font-size:11.5px;color:var(--ink-muted);margin-top:2px;">Tỉ lệ: ' + esc(ratioStr) + '</div></td>'
+          + '<td class="col-num num" style="font-size:12px;white-space:nowrap;">' + (spendParts.length ? esc(spendParts.join(' · ')) : '0') + '</td>'
+          + '<td><button type="button" class="btn btn-sm" data-combine-snap="' + idx + '">Soi Trước → Sau</button></td>'
+          + '</tr>';
+      }).join('');
+
+      tb.querySelectorAll('[data-combine-snap]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var row = mktState.combineRows[Number(btn.dataset.combineSnap)];
+          if (row) openCombineDetailModal(row);
+        });
+      });
+    } catch (err) {
+      toast(safeErr(err, 'Lỗi tải lịch sử đập đồ'), 'err');
+    }
+  }
+
+  window.openCombineLogsForPlayer = function (playerId, playerName) {
+    mktState.combinePlayerId = Number(playerId || 0);
+    mktState.combinePlayerLabel = String(playerName || '');
+    mktState.combinePage = 1;
+    mktState.activeTab = 'combines';
+    var navBtn = document.querySelector('[data-view="market"]');
+    if (navBtn) {
+      navBtn.click();
+    } else {
+      loadMarket();
+    }
+  };
 
   function loadMarket() {
     ensureMarketShell();

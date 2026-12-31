@@ -1766,6 +1766,7 @@
         + '<td><div class="toolbar">'
           + '<button type="button" class="btn btn-sm btn-ok" data-p-ctrl="' + p.id + '">Điều khiển</button>'
           + '<button type="button" class="btn btn-sm" data-p-detail="' + p.id + '">Xem túi đồ</button>'
+          + '<button type="button" class="btn btn-sm" data-p-combine="' + p.id + '" data-p-cname="' + esc(p.name) + '">Lịch sử đập đồ</button>'
           + '<button type="button" class="btn btn-sm btn-primary" data-p-push="' + p.id + '" data-p-name="' + esc(p.name) + '">Push Đồ</button>'
           + '<button type="button" class="btn btn-sm btn-danger" data-p-kick="' + p.id + '" data-p-kname="' + esc(p.name) + '">Kick</button>'
         + '</div></td></tr>';
@@ -1775,6 +1776,13 @@
     });
     tb.querySelectorAll('[data-p-detail]').forEach(function (btn) {
       btn.addEventListener('click', function () { openPlayerDetail(Number(btn.dataset.pDetail), 'bag'); });
+    });
+    tb.querySelectorAll('[data-p-combine]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (typeof window.openCombineLogsForPlayer === 'function') {
+          window.openCombineLogsForPlayer(Number(btn.dataset.pCombine), btn.dataset.pCname || '');
+        }
+      });
     });
     tb.querySelectorAll('[data-p-push]').forEach(function (btn) {
       btn.addEventListener('click', function () {
