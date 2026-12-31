@@ -195,6 +195,7 @@ public class Map implements Runnable {
     }
 
     public void run() {
+        long initialDelayMs = Math.abs((long) this.mapId * 17L) % 1000L;
         SHARED_SCHEDULER.scheduleAtFixedRate(() -> {
             for (Zone zone : this.zones) {
                 try {
@@ -205,7 +206,7 @@ public class Map implements Runnable {
                     Logger.logException(Map.class, e, "Lỗi update map " + this.mapName + " zone " + (zone != null ? zone.zoneId : -1));
                 }
             }
-        }, 0, 5000, TimeUnit.MILLISECONDS);  // Cập nhật mỗi 5 giây
+        }, initialDelayMs, 1000L, TimeUnit.MILLISECONDS);
     }
 
     public void initMob(byte[] mobTemp, byte[] mobLevel, int[] mobHp, short[] mobX, short[] mobY) {

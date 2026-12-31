@@ -3375,6 +3375,7 @@ public final class WebAdminApiHandler {
                         if (!"POST".equals(method)) return err(405, "Phương thức không hợp lệ.");
                         int id = WebAdminCodec.getInt(in, "id", -1);
                         if (id < 0) return err(422, "ID bản đồ không hợp lệ.");
+                        utils.FileIO.clearReadCache();
                         map.Map liveMap = MapService.gI().getMapById(id);
                         if (liveMap == null) return err(404, "Map #" + id + " chưa được nạp trong RAM.");
                         try (PreparedStatement ps = con.prepareStatement("SELECT NAME, planet_id, tile_id, bg_id, bg_type, type, waypoints FROM map_template WHERE id = ? LIMIT 1")) {

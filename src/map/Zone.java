@@ -179,7 +179,32 @@ public class Zone {
 
     }
 
+    private long lastEmptyZoneCheckMs;
+
     public void update() {
+        boolean hasActiveEntities = !this.players.isEmpty()
+                || !this.bosses.isEmpty()
+                || !this.pets.isEmpty()
+                || !this.nonInteractiveNPCs.isEmpty();
+        if (!hasActiveEntities) {
+            if (!this.items.isEmpty()) {
+                udItem();
+            }
+            long now = System.currentTimeMillis();
+            if (now - this.lastEmptyZoneCheckMs >= 3000L) {
+                this.lastEmptyZoneCheckMs = now;
+                for (Mob mob : this.mobs) {
+                    try {
+                        if (mob != null && mob.isDie()) {
+                            mob.update();
+                        }
+                    } catch (Exception e) {
+                        Logger.logException(Zone.class, e, "Lỗi hồi sinh mob khu trống");
+                    }
+                }
+            }
+            return;
+        }
         udMob();
         udItem();
         udPlayer();

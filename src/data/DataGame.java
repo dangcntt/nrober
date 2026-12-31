@@ -191,12 +191,12 @@ public class DataGame {
 
     //vData
     public static void updateData(MySession session) {
-        final byte[] dart = FileIO.readFile("data/update_data/dart");
-        final byte[] arrow = FileIO.readFile("data/update_data/arrow");
-        final byte[] effect = FileIO.readFile("data/update_data/effect");
-        final byte[] image = FileIO.readFile("data/update_data/image");
-        final byte[] part = FileIO.readFile("data/update_data/part");
-        final byte[] skill = FileIO.readFile("data/update_data/skill");
+        final byte[] dart = FileIO.readFileCached("data/update_data/dart");
+        final byte[] arrow = FileIO.readFileCached("data/update_data/arrow");
+        final byte[] effect = FileIO.readFileCached("data/update_data/effect");
+        final byte[] image = FileIO.readFileCached("data/update_data/image");
+        final byte[] part = FileIO.readFileCached("data/update_data/part");
+        final byte[] skill = FileIO.readFileCached("data/update_data/skill");
         if (dart == null || arrow == null || effect == null || image == null || part == null || skill == null) {
             Logger.warning("DataGame.updateData: missing update_data file(s)\n");
             return;
@@ -403,8 +403,8 @@ public class DataGame {
         int zoom = clampZoom(session);
         Message msg = null;
         try {
-            final byte[] effData = FileIO.readFile("data/effdata/DataEffect_" + idT);
-            final byte[] effImg = FileIO.readFile("data/effect/x" + zoom + "/ImgEffect_" + idT + ".png");
+            final byte[] effData = FileIO.readFileCached("data/effdata/DataEffect_" + idT);
+            final byte[] effImg = FileIO.readFileCached("data/effect/x" + zoom + "/ImgEffect_" + idT + ".png");
             if (effData == null || effImg == null) {
                 return;
             }
@@ -452,7 +452,7 @@ public class DataGame {
         int zoom = clampZoom(session);
         Message msg = null;
         try {
-            final byte[] bg_temp = FileIO.readFile("data/item_bg_temp/x" + zoom + "/" + id + ".png");
+            final byte[] bg_temp = FileIO.readFileCached("data/item_bg_temp/x" + zoom + "/" + id + ".png");
             if (bg_temp == null) {
                 return;
             }
@@ -508,7 +508,7 @@ public class DataGame {
             if (iconFile == null) {
                 return;
             }
-            final byte[] icon = FileIO.readFile(iconFile.getPath());
+            final byte[] icon = FileIO.readFileCached(iconFile.getPath());
 
             if (icon == null) {
                 return;
@@ -562,7 +562,7 @@ public class DataGame {
 //                msg.cleanup();
 //                return;
 //            }
-            final byte[] mob = FileIO.readFile("data/mob/x" + zoom + "/" + id);
+            final byte[] mob = FileIO.readFileCached("data/mob/x" + zoom + "/" + id);
             if (mob == null) {
                 return;
             }
@@ -581,7 +581,7 @@ public class DataGame {
     public static void sendTileSetInfo(MySession session) {
         Message msg = null;
         try {
-            final byte[] data = FileIO.readFile("data/map/tile_set_info");
+            final byte[] data = FileIO.readFileCached("data/map/tile_set_info");
             if (data == null) {
                 return;
             }
@@ -601,7 +601,7 @@ public class DataGame {
     public static void sendMapTemp(MySession session, int id) {
         Message msg = null;
         try {
-            final byte[] data = FileIO.readFile("data/map/tile_map_data/" + id);
+            final byte[] data = FileIO.readFileCached("data/map/tile_map_data/" + id);
             if (data == null) {
                 return;
             }
@@ -648,7 +648,7 @@ public class DataGame {
             msg.writer().writeUTF(imgName);
             msg.writer().writeByte(Manager.getNFrameImageByName(imgName));
 
-            final byte[] data = java.nio.file.Files.isRegularFile(target) ? FileIO.readFile(target.toString()) : null;
+            final byte[] data = java.nio.file.Files.isRegularFile(target) ? FileIO.readFileCached(target.toString()) : null;
 
             if (data == null) {
                 msg.writer().writeInt(0);
@@ -729,7 +729,10 @@ public class DataGame {
                     String original = fileEntry.getName();
                     Message resMsg = null;
                     try {
-                        byte[] res = Files.readAllBytes(fileEntry.toPath());
+                        byte[] res = FileIO.readFileCached(fileEntry.getPath());
+                        if (res == null) {
+                            continue;
+                        }
                         resMsg = new Message(-74);
                         resMsg.writer().writeByte(2);
                         resMsg.writer().writeUTF(original);

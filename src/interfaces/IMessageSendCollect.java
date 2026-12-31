@@ -12,6 +12,10 @@ public interface IMessageSendCollect {
 
     public void doSendMessage(ISession var1, DataOutputStream var2, Message var3) throws Exception;
 
+    default void doSendMessageNoFlush(ISession session, DataOutputStream dos, Message msg) throws Exception {
+        doSendMessage(session, dos, msg);
+    }
+
     public byte writeKey(ISession var1, byte var2);
 }
 

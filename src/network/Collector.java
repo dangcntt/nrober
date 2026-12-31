@@ -1,6 +1,7 @@
 package network;
 
 import java.net.Socket;
+import java.io.BufferedInputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
 import interfaces.IMessageHandler;
@@ -22,7 +23,7 @@ public final class Collector
 
     public Collector setSocket(Socket socket) {
         try {
-            this.dis = new DataInputStream(socket.getInputStream());
+            this.dis = new DataInputStream(new BufferedInputStream(socket.getInputStream(), 16384));
         } catch (IOException iOException) {
         }
         return this;

@@ -1,6 +1,7 @@
 package network;
 
 import java.net.Socket;
+import java.io.BufferedOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.concurrent.BlockingDeque;
@@ -41,7 +42,7 @@ public final class Sender implements Runnable {
             throw new NullPointerException("socket is marked non-null but is null");
         }
         try {
-            this.dos = new DataOutputStream(socket.getOutputStream());
+            this.dos = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream(), 16384));
         } catch (IOException iOException) {
         }
         return this;
@@ -59,8 +60,19 @@ public final class Sender implements Runnable {
                 if (message == null) {
                     continue;
                 }
-                this.doSendMessage(message);
+                this.doSendMessageNoFlush(message);
                 message.cleanup();
+                int batched = 1;
+                while (batched < 32 && this.session != null && this.session.isConnected()) {
+                    Message next = queue.poll();
+                    if (next == null) {
+                        break;
+                    }
+                    this.doSendMessageNoFlush(next);
+                    next.cleanup();
+                    batched++;
+                }
+                this.flush();
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -80,6 +92,23 @@ public final class Sender implements Runnable {
             throw new IOException("Sender disposed");
         }
         sc.doSendMessage(s, out, message);
+    }
+
+    public synchronized void doSendMessageNoFlush(Message message) throws Exception {
+        ISession s = this.session;
+        DataOutputStream out = this.dos;
+        IMessageSendCollect sc = this.sendCollect;
+        if (s == null || out == null || sc == null) {
+            throw new IOException("Sender disposed");
+        }
+        sc.doSendMessageNoFlush(s, out, message);
+    }
+
+    public synchronized void flush() throws IOException {
+        DataOutputStream out = this.dos;
+        if (out != null) {
+            out.flush();
+        }
     }
 
     public void sendMessage(Message msg) {

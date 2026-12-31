@@ -53,11 +53,24 @@ if ([string]::IsNullOrWhiteSpace($javaExe)) {
     exit 1
 }
 
+$gcArgs = @(
+    "-Xms2G",
+    "-Xmx$Xmx",
+    "-XX:+UseG1GC",
+    "-XX:MaxGCPauseMillis=25",
+    "-XX:+ParallelRefProcEnabled",
+    "-XX:+UseStringDeduplication",
+    "-XX:+ExplicitGCInvokesConcurrent",
+    "-Dfile.encoding=UTF-8"
+)
+
 $stamp = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
 if ($useClasses) {
-    Add-Content -Path $logFile -Value "[$stamp] [RESTART] Phat hien server ngung chay -> khoi dong lai qua build\classes (-Xmx$Xmx)"
-    Start-Process -FilePath $javaExe -ArgumentList "-Xmx$Xmx", "-Dfile.encoding=UTF-8", "-cp", "build\classes;lib\*", "server.ServerManager" -WorkingDirectory $ServerDir -WindowStyle Minimized
+    Add-Content -Path $logFile -Value "[$stamp] [RESTART] Phat hien server ngung chay -> khoi dong lai qua build\classes (-Xmx$Xmx, G1GC)"
+    $argsList = $gcArgs + @("-cp", "build\classes;lib\*", "server.ServerManager")
+    Start-Process -FilePath $javaExe -ArgumentList $argsList -WorkingDirectory $ServerDir -WindowStyle Minimized
 } else {
-    Add-Content -Path $logFile -Value "[$stamp] [RESTART] Phat hien $jarLeaf ngung chay -> khoi dong lai (-Xmx$Xmx)"
-    Start-Process -FilePath $javaExe -ArgumentList "-Xmx$Xmx", "-Dfile.encoding=UTF-8", "-jar", $fullJar -WorkingDirectory $ServerDir -WindowStyle Minimized
+    Add-Content -Path $logFile -Value "[$stamp] [RESTART] Phat hien $jarLeaf ngung chay -> khoi dong lai (-Xmx$Xmx, G1GC)"
+    $argsList = $gcArgs + @("-jar", $fullJar)
+    Start-Process -FilePath $javaExe -ArgumentList $argsList -WorkingDirectory $ServerDir -WindowStyle Minimized
 }

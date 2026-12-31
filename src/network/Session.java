@@ -48,6 +48,7 @@ public class Session implements ISession {
         this.connected = true;
 
         try {
+            this.socket.setTcpNoDelay(true);
             this.socket.setSendBufferSize(65536);
             this.socket.setReceiveBufferSize(65536);
             this.socket.setSoTimeout(AntiDdosGuard.gI().getHandshakeTimeoutMs());

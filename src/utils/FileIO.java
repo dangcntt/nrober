@@ -10,7 +10,10 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  *
@@ -20,6 +23,12 @@ import java.util.List;
 
 public class FileIO {
 
+    private static final long MAX_CACHE_BYTES = 128L * 1024L * 1024L;
+    private static final int MAX_SINGLE_FILE_BYTES = 4 * 1024 * 1024;
+    private static final Object CACHE_LOCK = new Object();
+    private static final Map<String, byte[]> READ_CACHE = new LinkedHashMap<>(2048, 0.75f, true);
+    private static long currentCacheBytes = 0L;
+
     public static byte[] readFile(String url) {
         try {
             return Files.readAllBytes(Paths.get(url));
@@ -27,6 +36,58 @@ public class FileIO {
             Logger.error("FileIO.readFile failed for " + url + ": " + e.getMessage() + "\n");
         }
         return null;
+    }
+
+    public static byte[] readFileCached(String url) {
+        if (url == null || url.isEmpty()) {
+            return null;
+        }
+        String key = url.replace('\\', '/');
+        synchronized (CACHE_LOCK) {
+            byte[] hit = READ_CACHE.get(key);
+            if (hit != null) {
+                return hit;
+            }
+        }
+        byte[] bytes = readFile(url);
+        if (bytes != null && bytes.length <= MAX_SINGLE_FILE_BYTES) {
+            synchronized (CACHE_LOCK) {
+                byte[] prev = READ_CACHE.put(key, bytes);
+                if (prev != null) {
+                    currentCacheBytes -= prev.length;
+                }
+                currentCacheBytes += bytes.length;
+                if (currentCacheBytes > MAX_CACHE_BYTES) {
+                    Iterator<Map.Entry<String, byte[]>> it = READ_CACHE.entrySet().iterator();
+                    while (it.hasNext() && currentCacheBytes > MAX_CACHE_BYTES) {
+                        Map.Entry<String, byte[]> oldest = it.next();
+                        currentCacheBytes -= oldest.getValue().length;
+                        it.remove();
+                    }
+                }
+            }
+        }
+        return bytes;
+    }
+
+    public static void invalidateCache(String url) {
+        if (url == null || url.isEmpty()) {
+            return;
+        }
+        String key = url.replace('\\', '/');
+        synchronized (CACHE_LOCK) {
+            byte[] removed = READ_CACHE.remove(key);
+            if (removed != null) {
+                currentCacheBytes -= removed.length;
+            }
+        }
+    }
+
+    public static void clearReadCache() {
+        synchronized (CACHE_LOCK) {
+            READ_CACHE.clear();
+            currentCacheBytes = 0L;
+        }
     }
 
     public static ByteArrayOutputStream loadFile(String url) {
@@ -66,6 +127,7 @@ public class FileIO {
                 Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
             }
             tmp = null;
+            invalidateCache(url);
         } catch (IOException e) {
             Logger.error("FileIO.writeFile failed for " + url + ": " + e.getMessage() + "\n");
         } finally {
