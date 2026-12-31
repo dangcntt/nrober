@@ -8,15 +8,20 @@ using UnityEngine;
 namespace Mod.Auto
 {
     /// <summary>
-    /// Configurable Boss-Kill Combo Macro with user-rebindable any-key hotkey.
-    /// Chains setup/buff/CC + attack skills in user-defined order, auto-teleports into range,
-    /// pops Cuồng nộ (#1150/#381) if available, waits out Boss shield, calibrates live hit damage,
-    /// and executes a guaranteed 1-hit lethal finisher when Boss HP enters lethal range.
+    /// Persistent 1-button ARMED Boss-Kill &amp; Guaranteed-KS Combo Engine.
+    /// Configure your combo sequence once, press the hotkey (or "Bật KS") even before a Boss spawns,
+    /// and it stays armed across zones/deaths/bosses: auto-buffs Cuồng nộ, auto-closes distance,
+    /// calibrates live armor / per-hit cap / progressive HP cap / HP drain velocity,
+    /// reserves finishers inside the KS window (with anti-stall solo chip), and unleashes a
+    /// 25ms lethal combo burst to guarantee the final kill.
     /// </summary>
     internal static class BossComboMacro
     {
-        private const int DEFAULT_DELAY_MS = 120;
-        private const long SHIELD_CHECK_MS = 200L;
+        private const int DEFAULT_DELAY_MS = 90;
+        private const int LETHAL_BURST_DELAY_MS = 25;
+        private const int MAX_COMBO_STEPS = 8;
+        private const long SHIELD_CHECK_MS = 160L;
+        private const long SOLO_CHIP_IDLE_MS = 1100L;
         private const short ITEM_CUONG_NO_T1 = 381;
         private const short ITEM_CUONG_NO_T2 = 1150;
         private const short ICON_CUONG_NO_T1 = 2754;
@@ -24,6 +29,7 @@ namespace Mod.Auto
 
         internal static readonly List<sbyte> ComboSkillIds = new List<sbyte>();
         internal static bool IsRunning { get; private set; }
+        internal static bool IsEngagingBoss => IsRunning && trackedBossId != int.MinValue;
         internal static bool IsWaitingForKeyBind { get; private set; }
         internal static KeyCode HotkeyCode { get; private set; } = KeyCode.F1;
         internal static int StepDelayMs { get; set; } = DEFAULT_DELAY_MS;
@@ -42,10 +48,16 @@ namespace Mod.Auto
         private static long lastHitRawDmg;
         private static long calibratedDef = -1L;
         private static long calibratedHitCap = -1L;
+        private static bool isProgressiveCap;
+        private static long hpSampleMs;
+        private static int hpSampleVal = -1;
+        private static double hpDrainPerSec;
+        private static long lastHpDropMs;
         private static long lastStepMs;
         private static long lastBuffAttemptMs;
         private static long lastBeanMs;
         private static int stepIndex;
+        private static int statusLevel; // 0=watch, 1=combat, 2=hold-ks, 3=lethal-burst, 4=shield
         private static string statusText = "";
 
         private static readonly MyVector emptyMobVec = new MyVector();
@@ -61,7 +73,7 @@ namespace Mod.Auto
                 if (!string.IsNullOrEmpty(keyStr) && Enum.TryParse(keyStr, true, out KeyCode kc) && IsBindableKey(kc))
                     HotkeyCode = kc;
                 int delay = Rms.loadRMSInt("boss_combo_delay");
-                if (delay >= 50 && delay <= 1500)
+                if (delay >= 50 && delay <= 1000)
                     StepDelayMs = delay;
                 int ks = Rms.loadRMSInt("boss_combo_smart_ks");
                 if (ks >= 0) SmartKsFinish = ks != 0;
@@ -186,16 +198,17 @@ namespace Mod.Auto
                 return;
             ComboSkillIds.Clear();
             sbyte[] order;
-            if (me.cgender == 0)      // Trái Đất: TDHS, QCKK, Kamejoko, Kaioken, Đấm Dragon
-                order = new sbyte[] { 6, 10, 1, 9, 0 };
-            else if (me.cgender == 1) // Namếc: Trói, Makankosappo, Liên hoàn, Masenko, Đấm Demon
-                order = new sbyte[] { 22, 11, 17, 3, 2 };
+            if (me.cgender == 0)      // Trái Đất: TDHS, DCTT, Thôi miên, Kamejoko, Kaioken, Đấm Dragon
+                order = new sbyte[] { 6, 20, 22, 1, 9, 0 };
+            else if (me.cgender == 1) // Namếc: Socola, Đẻ trứng, Liên hoàn, Masenko, Đấm Demon
+                order = new sbyte[] { 18, 12, 17, 3, 2 };
             else                      // Xayda: Biến khỉ, Huýt sáo, Trói, Antomic, Đấm Galick
-                order = new sbyte[] { 13, 21, 22, 5, 4 };
+                order = new sbyte[] { 13, 21, 23, 5, 4 };
 
-            for (int i = 0; i < order.Length; i++)
+            for (int i = 0; i < order.Length && ComboSkillIds.Count < 5; i++)
             {
-                if (FindSkillById(me, order[i]) != null)
+                Skill s = FindSkillById(me, order[i]);
+                if (s != null && s.template != null && (s.template.maxPoint == 0 || s.point > 0))
                     ComboSkillIds.Add(order[i]);
             }
             if (ComboSkillIds.Count == 0)
@@ -203,13 +216,59 @@ namespace Mod.Auto
                 for (int i = 0; i < me.vSkillFight.size() && ComboSkillIds.Count < 4; i++)
                 {
                     Skill s = me.vSkillFight.elementAt(i) as Skill;
-                    if (s != null && s.template != null)
+                    if (s != null && s.template != null && (s.template.maxPoint == 0 || s.point > 0)
+                        && s.template.id != 10 && s.template.id != 11 && s.template.id != 14)
                         ComboSkillIds.Add(s.template.id);
                 }
             }
             SavePrefs();
             if (!silent && GameScr.info1 != null)
                 GameScr.info1.addInfo("Đã nạp Combo gợi ý (" + ComboSkillIds.Count + " skill)!", 0);
+        }
+
+        internal static void AddSkillToCombo(sbyte skillId)
+        {
+            EnsurePrefsLoaded();
+            if (ComboSkillIds.Count >= MAX_COMBO_STEPS)
+            {
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo("Combo Boss tối đa " + MAX_COMBO_STEPS + " bước!", 0);
+                return;
+            }
+            ComboSkillIds.Add(skillId);
+            SavePrefs();
+        }
+
+        internal static void RemoveSkillAt(int index)
+        {
+            EnsurePrefsLoaded();
+            if (index >= 0 && index < ComboSkillIds.Count)
+            {
+                ComboSkillIds.RemoveAt(index);
+                SavePrefs();
+            }
+        }
+
+        internal static void ClearCombo()
+        {
+            EnsurePrefsLoaded();
+            ComboSkillIds.Clear();
+            SavePrefs();
+        }
+
+        internal static void AdjustDelay(int deltaMs)
+        {
+            EnsurePrefsLoaded();
+            StepDelayMs = Math.Max(50, Math.Min(1000, StepDelayMs + deltaMs));
+            SavePrefs();
+        }
+
+        internal static string GetSkillShortName(Char me, sbyte skillId)
+        {
+            Skill s = me != null ? FindSkillById(me, skillId) : null;
+            if (s != null && s.template != null && !string.IsNullOrEmpty(s.template.name))
+                return s.template.name;
+            return "Skill #" + skillId;
         }
 
         internal static string GetSequenceSummary()
@@ -301,10 +360,28 @@ namespace Mod.Auto
             ToggleRun();
         }
 
+        internal static void ResetBossTracking()
+        {
+            trackedBossId = int.MinValue;
+            trackedMapId = int.MinValue;
+            trackedBossName = "";
+            lastBossHp = -1;
+            lastHitAtMs = 0L;
+            lastHitRawDmg = 0L;
+            calibratedDef = -1L;
+            calibratedHitCap = -1L;
+            isProgressiveCap = false;
+            hpSampleMs = 0L;
+            hpSampleVal = -1;
+            hpDrainPerSec = 0.0;
+            lastHpDropMs = 0L;
+            stepIndex = 0;
+        }
+
         internal static void ToggleRun()
         {
             if (IsRunning)
-                Stop("Combo Săn Boss: Đã dừng!");
+                Stop("Combo KS Boss: Đã TẮT!");
             else
                 Start();
         }
@@ -312,13 +389,8 @@ namespace Mod.Auto
         internal static void Stop(string msg = null)
         {
             IsRunning = false;
-            trackedBossId = int.MinValue;
-            trackedMapId = int.MinValue;
-            trackedBossName = "";
-            lastBossHp = -1;
-            calibratedDef = -1L;
-            calibratedHitCap = -1L;
-            stepIndex = 0;
+            ResetBossTracking();
+            statusLevel = 0;
             statusText = "";
             if (!string.IsNullOrEmpty(msg) && GameScr.info1 != null)
                 GameScr.info1.addInfo(msg, 0);
@@ -328,37 +400,85 @@ namespace Mod.Auto
         {
             EnsurePrefsLoaded();
             Char me = Char.myCharz();
-            if (me == null || me.IsCharDead())
-            {
-                if (GameScr.info1 != null)
-                    GameScr.info1.addInfo("Combo Boss: Nhân vật chưa sẵn sàng!", 0);
-                return;
-            }
-            Char boss = FindTargetBoss(me);
-            if (boss == null)
-            {
-                if (GameScr.info1 != null)
-                    GameScr.info1.addInfo("Combo Boss: Không có Boss còn sống trong khu!", 0);
-                return;
-            }
-            if (ComboSkillIds.Count == 0)
+            if (me != null && ComboSkillIds.Count == 0)
                 LoadSmartPreset(true);
 
             IsRunning = true;
+            ResetBossTracking();
+            lastStepMs = 0L;
+
+            Char boss = (me != null && !me.IsCharDead()) ? FindTargetBoss(me) : null;
+            if (boss != null)
+            {
+                LockOntoBoss(me, boss, mSystem.currentTimeMillis());
+                statusLevel = 1;
+                statusText = "COMBO KS [" + GetHotkeyLabel() + "] → " + boss.cName;
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo("Đã BẬT Combo KS Boss [" + GetHotkeyLabel() + "] → " + boss.cName, 0);
+            }
+            else
+            {
+                statusLevel = 0;
+                statusText = "COMBO KS [" + GetHotkeyLabel() + "]: Đang canh Boss trong khu...";
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo("Đã BẬT Combo KS Boss [" + GetHotkeyLabel() + "] — Tự động xả combo & KS khi gặp Boss!", 0);
+            }
+        }
+
+        private static void LockOntoBoss(Char me, Char boss, long now)
+        {
             trackedBossId = boss.charID;
             trackedMapId = TileMap.mapID;
             trackedBossName = boss.cName;
             lastBossHp = boss.cHP;
             lastHitAtMs = 0L;
+            lastHitRawDmg = 0L;
             calibratedDef = -1L;
             calibratedHitCap = -1L;
+            isProgressiveCap = false;
+            hpSampleMs = now;
+            hpSampleVal = boss.cHP;
+            hpDrainPerSec = 0.0;
+            lastHpDropMs = now;
             stepIndex = 0;
-            lastStepMs = 0L;
-            me.charFocus = boss;
-            me.mobFocus = null;
-            statusText = "Bắt đầu Combo → " + boss.cName;
-            if (GameScr.info1 != null)
-                GameScr.info1.addInfo("Combo Boss [" + GetHotkeyLabel() + "] → " + boss.cName, 0);
+            if (me != null)
+            {
+                me.charFocus = boss;
+                me.mobFocus = null;
+            }
+        }
+
+        internal static string GetEstimatedBurstLabel()
+        {
+            EnsurePrefsLoaded();
+            Char me = Char.myCharz();
+            if (me == null || ComboSkillIds.Count == 0)
+                return "Chưa chọn skill Combo";
+            long total = 0L;
+            uint seenMask = 0u;
+            bool nextCrit = false;
+            for (int i = 0; i < ComboSkillIds.Count; i++)
+            {
+                sbyte id = ComboSkillIds[i];
+                if (id < 0 || id >= 32) continue;
+                uint bit = 1u << id;
+                if ((seenMask & bit) != 0u) continue;
+                Skill s = FindSkillById(me, id);
+                if (s == null || s.template == null || (s.template.maxPoint > 0 && s.point <= 0)) continue;
+                if (!IsAttackSkill(id)) continue;
+                seenMask |= bit;
+                long raw = AutoKsBoss.EstimateRawSkillDamage(me, s);
+                if (nextCrit && me.cCriticalFull < 100)
+                {
+                    raw *= 2L;
+                    nextCrit = false;
+                }
+                total += raw;
+                if (id == 20) nextCrit = true;
+            }
+            if (total <= 0L)
+                return "Combo chưa có chiêu gây sát thương";
+            return "Ước tính 1 lượt Combo: ~" + Utils.FormatWithSIPrefix(total) + " dmg";
         }
 
         internal static void Update()
@@ -368,42 +488,92 @@ namespace Mod.Auto
                 return;
             if (!(GameCanvas.currentScreen is GameScr) || Char.isLoadingMap || Char.ischangingMap)
                 return;
-            if (TileMap.mapID != trackedMapId)
-            {
-                Stop("Combo Boss: Đã dừng (đổi map)");
-                return;
-            }
+
             Char me = Char.myCharz();
             if (me == null || me.IsCharDead())
             {
-                Stop("Combo Boss: Đã dừng (nhân vật chết)");
+                if (trackedBossId != int.MinValue)
+                    ResetBossTracking();
+                statusLevel = 0;
+                statusText = "COMBO KS [" + GetHotkeyLabel() + "]: Chờ hồi sinh...";
                 return;
             }
+            // H13: never interrupt active charge/transform states
+            if (me.isFlyAndCharge || me.isStandAndCharge || me.isUseSkillAfterCharge || me.isLockMove || me.isWaitMonkey)
+                return;
 
-            Char boss = FindCharById(trackedBossId);
-            if (boss == null)
-                boss = FindTargetBoss(me);
-            if (boss == null || boss.IsCharDead())
-            {
-                Stop("Combo Săn Boss: Đã hạ gục " + trackedBossName + "!");
-                return;
-            }
+            if (trackedMapId != int.MinValue && TileMap.mapID != trackedMapId)
+                ResetBossTracking();
 
             long now = mSystem.currentTimeMillis();
-            if (lastBossHp > boss.cHP && boss.cHP > 0 && lastHitAtMs > 0L && now - lastHitAtMs <= 500L && lastHitRawDmg > 0L)
+            Char boss = (trackedBossId != int.MinValue) ? FindCharById(trackedBossId) : null;
+            if (boss == null || boss.IsCharDead())
+            {
+                string prevDiedName = trackedBossName;
+                if (trackedBossId != int.MinValue)
+                {
+                    ResetBossTracking();
+                    if (!string.IsNullOrEmpty(prevDiedName) && GameScr.info1 != null)
+                        GameScr.info1.addInfo("Combo KS: Đã xong " + prevDiedName + " — tiếp tục canh Boss!", 0);
+                }
+                boss = FindTargetBoss(me);
+                if (boss == null)
+                {
+                    statusLevel = 0;
+                    statusText = "COMBO KS [" + GetHotkeyLabel() + "]: Đang canh Boss trong khu...";
+                    return;
+                }
+                LockOntoBoss(me, boss, now);
+            }
+
+            // Live calibration of armor, per-hit cap, progressive HP cap, and HP drain velocity
+            if (lastBossHp > boss.cHP && boss.cHP > 0)
             {
                 long hpDrop = (long)lastBossHp - boss.cHP;
-                long diff = lastHitRawDmg - hpDrop;
-                if (diff >= 0L && diff <= lastHitRawDmg)
-                    calibratedDef = (calibratedDef < 0L) ? diff : Math.Max(calibratedDef, diff);
-                if (boss.cHPFull > 0 && hpDrop > 0L && hpDrop <= boss.cHPFull / 5L && hpDrop * 2L < lastHitRawDmg)
-                    calibratedHitCap = hpDrop;
+                lastHpDropMs = now;
+                if (hpSampleVal <= 0 || hpSampleMs <= 0L)
+                {
+                    hpSampleVal = lastBossHp;
+                    hpSampleMs = now;
+                }
+                else if (now - hpSampleMs >= 250L)
+                {
+                    double dtMs = Math.Max(1L, now - hpSampleMs);
+                    double rate = (hpSampleVal - boss.cHP) * 1000.0 / dtMs;
+                    hpDrainPerSec = rate > 0.0 ? (hpDrainPerSec * 0.4 + rate * 0.6) : hpDrainPerSec * 0.5;
+                    hpSampleMs = now;
+                    hpSampleVal = boss.cHP;
+                }
+                if (lastHitAtMs > 0L && now - lastHitAtMs <= 450L && lastHitRawDmg > 0L)
+                {
+                    long progEst = boss.cHPFull > 0 ? CalcProgressiveCap(lastBossHp, boss.cHPFull) : 0L;
+                    if (progEst > 0L && hpDrop * 2L < lastHitRawDmg && Math.Abs(hpDrop - progEst) <= Math.Max(50L, progEst / 5L))
+                        isProgressiveCap = true;
+                    if (boss.cHPFull > 0 && hpDrop > 0L && hpDrop <= boss.cHPFull / 5L && hpDrop * 2L < lastHitRawDmg)
+                        calibratedHitCap = (calibratedHitCap <= 0L) ? hpDrop : Math.Min(calibratedHitCap, hpDrop);
+                    else if (lastHitRawDmg > hpDrop)
+                        calibratedDef = (calibratedDef < 0L) ? (lastHitRawDmg - hpDrop) : Math.Max(calibratedDef, lastHitRawDmg - hpDrop);
+                    lastHitAtMs = 0L;
+                }
+            }
+            else if (now - lastHpDropMs > 900L && hpDrainPerSec > 0.0)
+            {
+                hpDrainPerSec = 0.0;
+                hpSampleMs = now;
+                hpSampleVal = boss.cHP;
             }
             lastBossHp = boss.cHP;
 
             // Keep locked on Boss
             me.charFocus = boss;
             me.mobFocus = null;
+
+            // Auto-bean when HP <= 25%
+            if (me.cHPFull > 0 && me.cHP <= me.cHPFull / 4 && now - lastBeanMs >= 1200L)
+            {
+                lastBeanMs = now;
+                GameScr.gI().doUseHP();
+            }
 
             // Optional Cuồng nộ (#1150 / #381)
             if (AutoCuongNo && now - lastBuffAttemptMs > 3000L && !ItemTime.isExistItem(ICON_CUONG_NO_T1) && !ItemTime.isExistItem(ICON_CUONG_NO_T2))
@@ -415,13 +585,94 @@ namespace Mod.Auto
                     Service.gI().useItem(0, 1, (sbyte)cnIdx, -1);
             }
 
-            // Wait out Boss shield
+            EstimateComboPower(me, boss, now, out Skill bestOneHitSkill, out long bestOneHitDmg, out long comboBurstDmg, out long refBurstDmg);
+
+            // Phase 1: Boss Shield — pre-position close & hold all skills
             if (boss.protectEff)
             {
+                EnsureCloseToBoss(me, boss, 36);
                 if (now - lastStepMs >= SHIELD_CHECK_MS)
                 {
                     lastStepMs = now;
-                    statusText = "Chờ khiên Boss tắt (" + boss.cName + ")...";
+                    statusLevel = 4;
+                    statusText = "Chờ khiên tắt: " + boss.cName + " | Burst " + Utils.FormatWithSIPrefix(refBurstDmg > 0L ? refBurstDmg : bestOneHitDmg);
+                }
+                return;
+            }
+
+            // Phase 2: Zero-Latency Lethal KS Burst
+            long leadHp = (hpDrainPerSec > 0.0 && bestOneHitDmg > 0L)
+                ? Math.Min(bestOneHitDmg * 6L / 10L, (long)(hpDrainPerSec * 0.16))
+                : 0L;
+            bool lethalNow = (comboBurstDmg > 0L && boss.cHP <= comboBurstDmg)
+                || (bestOneHitDmg > 0L && (long)boss.cHP - leadHp <= bestOneHitDmg);
+
+            if (lethalNow)
+            {
+                if (now - lastStepMs < LETHAL_BURST_DELAY_MS)
+                    return;
+                EnsureCloseToBoss(me, boss, 36);
+
+                Skill lethalSkill = null;
+                if (bestOneHitSkill != null && boss.cHP <= bestOneHitDmg)
+                {
+                    lethalSkill = bestOneHitSkill;
+                }
+                else
+                {
+                    for (int i = 0; i < ComboSkillIds.Count; i++)
+                    {
+                        sbyte sid = ComboSkillIds[i];
+                        if (!IsAttackSkill(sid) && !IsNewSkill(sid)) continue;
+                        Skill s = FindSkillById(me, sid);
+                        if (s != null && IsSkillReady(me, s, now))
+                        {
+                            lethalSkill = s;
+                            break;
+                        }
+                    }
+                    if (lethalSkill == null)
+                        lethalSkill = bestOneHitSkill;
+                }
+                if (lethalSkill != null)
+                {
+                    CastSkillOnBoss(me, boss, lethalSkill, now, true);
+                    statusLevel = 3;
+                    statusText = "★ KS KẾT LIỄU: " + boss.cName + " | HP " + Utils.FormatWithSIPrefix(boss.cHP) + " ★";
+                    return;
+                }
+            }
+
+            // Phase 3: Smart KS Hold & Reserve Window (<= 2.5x full combo burst)
+            if (SmartKsFinish && refBurstDmg > 0L && boss.cHP <= refBurstDmg * 5L / 2L)
+            {
+                EnsureCloseToBoss(me, boss, 36);
+                statusLevel = 2;
+                statusText = "CANH KS [" + GetHotkeyLabel() + "]: " + boss.cName
+                    + " | HP " + Utils.FormatWithSIPrefix(boss.cHP)
+                    + " / Burst " + Utils.FormatWithSIPrefix(comboBurstDmg > 0L ? comboBurstDmg : refBurstDmg);
+
+                // Pop configured pre-finish buffs now so they are active before Phase 2
+                for (int i = 0; i < ComboSkillIds.Count; i++)
+                {
+                    sbyte sid = ComboSkillIds[i];
+                    if (sid != 13 && sid != 21 && sid != 6) continue;
+                    if ((sid == 13 && me.isMonkey != 0) || (sid == 19 && me.protectEff)) continue;
+                    Skill buff = FindSkillById(me, sid);
+                    if (buff != null && IsSkillReady(me, buff, now))
+                    {
+                        if (now - lastStepMs >= StepDelayMs)
+                            CastSkillOnBoss(me, boss, buff, now, false);
+                        return;
+                    }
+                }
+
+                // Anti-stall solo chip if nobody else is lowering Boss HP
+                if (now - lastHpDropMs >= SOLO_CHIP_IDLE_MS && now - lastStepMs >= Math.Max(220, StepDelayMs))
+                {
+                    Skill chip = FindWeakestReadyAttack(me, boss, bestOneHitSkill);
+                    if (chip != null)
+                        CastSkillOnBoss(me, boss, chip, now, false);
                 }
                 return;
             }
@@ -429,54 +680,8 @@ namespace Mod.Auto
             if (now - lastStepMs < StepDelayMs)
                 return;
 
-            // 1. Check guaranteed lethal finisher first
-            Skill bestFinisher = null;
-            long bestFinisherDmg = 0L;
-            for (int i = 0; i < ComboSkillIds.Count; i++)
-            {
-                Skill s = FindSkillById(me, ComboSkillIds[i]);
-                if (s == null || !IsAttackSkill(s.template.id))
-                    continue;
-                if (!IsSkillReady(me, s, now))
-                    continue;
-                long eff = ComputeEffectiveDmg(me, boss, s);
-                if (eff > bestFinisherDmg)
-                {
-                    bestFinisherDmg = eff;
-                    bestFinisher = s;
-                }
-            }
-            if (bestFinisher == null && me.vSkillFight != null)
-            {
-                for (int i = 0; i < me.vSkillFight.size(); i++)
-                {
-                    Skill s = me.vSkillFight.elementAt(i) as Skill;
-                    if (s == null || s.template == null || !IsAttackSkill(s.template.id) || !IsSkillReady(me, s, now))
-                        continue;
-                    long eff = ComputeEffectiveDmg(me, boss, s);
-                    if (eff > bestFinisherDmg)
-                    {
-                        bestFinisherDmg = eff;
-                        bestFinisher = s;
-                    }
-                }
-            }
-
-            if (bestFinisher != null && boss.cHP <= bestFinisherDmg)
-            {
-                CastSkillOnBoss(me, boss, bestFinisher, now, true);
-                statusText = "1-HIT KẾT LIỄU: " + bestFinisher.template.name + "!";
-                return;
-            }
-
-            // 2. Smart KS hold window when Boss HP <= 2x finisher
-            if (SmartKsFinish && bestFinisherDmg > 0L && boss.cHP <= bestFinisherDmg * 2L)
-            {
-                statusText = "Canh 1-Hit KS (" + boss.cHP + " / " + bestFinisherDmg + ")";
-                return;
-            }
-
-            // 3. Execute configured combo sequence
+            // Phase 4: Normal Combo Sequence (Boss HP > 2.5x combo burst)
+            statusLevel = 1;
             int count = ComboSkillIds.Count;
             for (int k = 0; k < count; k++)
             {
@@ -484,7 +689,16 @@ namespace Mod.Auto
                 Skill s = FindSkillById(me, ComboSkillIds[idx]);
                 if (s == null || s.template == null)
                     continue;
-                if (s.paintCanNotUseSkill || now - s.lastTimeUseThisSkill < s.coolDown + 40L)
+                if (s.template.maxPoint > 0 && s.point <= 0)
+                    continue;
+                if (s.template.id == 9 && me.cHP <= me.cHPFull / 10)
+                    continue;
+                // Skip redundant active self-buffs
+                if ((s.template.id == 13 && me.isMonkey != 0)
+                    || (s.template.id == 19 && me.protectEff)
+                    || (s.template.id == 8 && me.isCharge))
+                    continue;
+                if (s.paintCanNotUseSkill || now - s.lastTimeUseThisSkill < s.coolDown + 15L)
                     continue;
                 if (!HasEnoughMana(me, s))
                 {
@@ -501,12 +715,117 @@ namespace Mod.Auto
                 return;
             }
 
-            // 4. Fallback: cast any ready attack skill while combo skills cool down
-            if (bestFinisher != null)
+            // Fallback: cast any ready attack skill while combo skills cool down
+            if (bestOneHitSkill != null)
             {
-                CastSkillOnBoss(me, boss, bestFinisher, now, false);
-                statusText = "Spam chờ hồi chiêu: " + bestFinisher.template.name;
+                CastSkillOnBoss(me, boss, bestOneHitSkill, now, false);
+                statusText = "Spam chờ hồi chiêu: " + bestOneHitSkill.template.name;
             }
+        }
+
+        private static void EnsureCloseToBoss(Char me, Char boss, int maxDist)
+        {
+            if (!AutoTeleToBoss || me == null || boss == null)
+                return;
+            if (Res.distance(me.cx, me.cy, boss.cx, boss.cy) > maxDist)
+            {
+                int tx = boss.cx + (me.cx <= boss.cx ? -24 : 24);
+                tx = Math.Max(24, Math.Min(Math.Max(24, TileMap.pxw - 24), tx));
+                int ty = boss.cy;
+                if (!boss.isFly)
+                {
+                    int gy = Utils.GetYGroundNear(tx, boss.cy);
+                    if (gy > 0 && gy < TileMap.pxh)
+                        ty = gy;
+                }
+                me.currentMovePoint = null;
+                Utils.TeleportMyChar(tx, ty);
+            }
+            me.cdir = (boss.cx >= me.cx) ? 1 : -1;
+        }
+
+        private static void EstimateComboPower(Char me, Char boss, long now, out Skill bestOneHitSkill, out long bestOneHitDmg, out long comboBurstDmg, out long refBurstDmg)
+        {
+            bestOneHitSkill = null;
+            bestOneHitDmg = 0L;
+            comboBurstDmg = 0L;
+            refBurstDmg = 0L;
+
+            uint seenReady = 0u;
+            uint seenRef = 0u;
+            bool nextReadyCrit = false;
+            bool nextRefCrit = false;
+
+            for (int i = 0; i < ComboSkillIds.Count; i++)
+            {
+                sbyte sid = ComboSkillIds[i];
+                if (sid < 0 || sid >= 32 || !IsAttackSkill(sid)) continue;
+                Skill s = FindSkillById(me, sid);
+                if (s == null || s.template == null || (s.template.maxPoint > 0 && s.point <= 0)) continue;
+                uint bit = 1u << sid;
+                if ((seenRef & bit) == 0u)
+                {
+                    seenRef |= bit;
+                    long effRef = ComputeEffectiveDmg(me, boss, s, nextRefCrit);
+                    if (nextRefCrit && me.cCriticalFull < 100) nextRefCrit = false;
+                    refBurstDmg += effRef;
+                    if (sid == 20) nextRefCrit = true;
+                }
+                if ((seenReady & bit) == 0u && IsSkillReady(me, s, now))
+                {
+                    seenReady |= bit;
+                    long eff = ComputeEffectiveDmg(me, boss, s, nextReadyCrit);
+                    if (nextReadyCrit && me.cCriticalFull < 100) nextReadyCrit = false;
+                    comboBurstDmg += eff;
+                    if (eff > bestOneHitDmg)
+                    {
+                        bestOneHitDmg = eff;
+                        bestOneHitSkill = s;
+                    }
+                    if (sid == 20) nextReadyCrit = true;
+                }
+            }
+
+            if (bestOneHitSkill == null && me.vSkillFight != null)
+            {
+                for (int i = 0; i < me.vSkillFight.size(); i++)
+                {
+                    Skill s = me.vSkillFight.elementAt(i) as Skill;
+                    if (s == null || s.template == null || !IsAttackSkill(s.template.id) || !IsSkillReady(me, s, now))
+                        continue;
+                    long eff = ComputeEffectiveDmg(me, boss, s, false);
+                    if (eff > bestOneHitDmg)
+                    {
+                        bestOneHitDmg = eff;
+                        bestOneHitSkill = s;
+                    }
+                }
+            }
+            if (refBurstDmg <= 0L)
+                refBurstDmg = bestOneHitDmg;
+        }
+
+        private static Skill FindWeakestReadyAttack(Char me, Char boss, Skill reserveBest)
+        {
+            if (me == null || me.vSkillFight == null) return null;
+            Skill weakest = null;
+            long weakestDmg = long.MaxValue;
+            long now = mSystem.currentTimeMillis();
+            for (int i = 0; i < me.vSkillFight.size(); i++)
+            {
+                Skill s = me.vSkillFight.elementAt(i) as Skill;
+                if (s == null || s.template == null || !IsAttackSkill(s.template.id) || !IsSkillReady(me, s, now))
+                    continue;
+                if (reserveBest != null && s.template.id == reserveBest.template.id)
+                    continue;
+                long eff = ComputeEffectiveDmg(me, boss, s, false);
+                if (eff < weakestDmg)
+                {
+                    weakestDmg = eff;
+                    weakest = s;
+                }
+            }
+            return weakest ?? reserveBest;
         }
 
         private static void CastSkillOnBoss(Char me, Char boss, Skill s, long now, bool isFinisher)
@@ -520,6 +839,12 @@ namespace Mod.Auto
                     int tx = boss.cx + (me.cx <= boss.cx ? -24 : 24);
                     tx = Math.Max(24, Math.Min(Math.Max(24, TileMap.pxw - 24), tx));
                     int ty = boss.cy;
+                    if (!boss.isFly)
+                    {
+                        int gy = Utils.GetYGroundNear(tx, boss.cy);
+                        if (gy > 0 && gy < TileMap.pxh)
+                            ty = gy;
+                    }
                     me.currentMovePoint = null;
                     Utils.TeleportMyChar(tx, ty);
                     me.cdir = (boss.cx >= me.cx) ? 1 : -1;
@@ -528,9 +853,31 @@ namespace Mod.Auto
 
             Service.gI().selectSkill(s.template.id);
             me.myskill = s;
+            if (!selfBuff)
+                me.cdir = (boss.cx >= me.cx) ? 1 : -1;
             if (selfBuff)
             {
-                Service.gI().sendPlayerAttack(emptyMobVec, emptyCharVec, -1);
+                sbyte sub;
+                switch (s.template.id)
+                {
+                    case 6: sub = 0; break;  // Thái dương hạ san
+                    case 8: sub = 1; break;  // Tái tạo năng lượng
+                    case 12: sub = 8; break; // Đẻ trứng
+                    case 13: sub = 6; break; // Biến khỉ
+                    case 19: sub = 9; break; // Khiên năng lượng
+                    case 21: sub = 10; break;// Huýt sáo
+                    default: sub = -1; break;
+                }
+                if (sub >= 0)
+                    Service.gI().skill_not_focus(sub);
+                else
+                    Service.gI().sendPlayerAttack(emptyMobVec, emptyCharVec, -1);
+            }
+            else if (IsNewSkill(s.template.id))
+            {
+                Service.gI().new_skill_not_focus(s.template.id, (sbyte)me.cdir, (short)boss.cx, (short)boss.cy);
+                lastHitAtMs = now;
+                lastHitRawDmg = AutoKsBoss.EstimateRawSkillDamage(me, s);
             }
             else
             {
@@ -551,20 +898,60 @@ namespace Mod.Auto
             int w = mFont.tahoma_7_yellow.getWidth(statusText) + 16;
             int x = (GameCanvas.w - w) / 2;
             int y = GameCanvas.h - 74;
-            g.setColor(0x0B1220, 0.85f);
+            g.setColor(0x0B1220, 0.88f);
             g.fillRect(x, y, w, 18);
-            g.setColor(IsWaitingForKeyBind ? 0x38BDF8 : 0xF59E0B, 0.9f);
+            int borderColor;
+            mFont font;
+            if (IsWaitingForKeyBind || statusLevel == 0)
+            {
+                borderColor = 0x38BDF8;
+                font = mFont.tahoma_7_white;
+            }
+            else if (statusLevel == 3)
+            {
+                borderColor = 0xEF4444;
+                font = mFont.tahoma_7b_red;
+            }
+            else if (statusLevel == 2 || statusLevel == 4)
+            {
+                borderColor = 0xF59E0B;
+                font = mFont.tahoma_7_yellow;
+            }
+            else
+            {
+                borderColor = 0x22C55E;
+                font = mFont.tahoma_7b_green2;
+            }
+            g.setColor(borderColor, 0.95f);
             g.drawRect(x, y, w, 18);
-            mFont.tahoma_7_yellow.drawString(g, statusText, GameCanvas.w / 2, y + 3, mFont.CENTER);
+            font.drawString(g, statusText, GameCanvas.w / 2, y + 3, mFont.CENTER);
         }
 
-        private static long ComputeEffectiveDmg(Char me, Char boss, Skill s)
+        private static long CalcProgressiveCap(long curHp, long maxHp)
+        {
+            if (curHp <= 0L || maxHp <= 0L) return 1L;
+            long clamped = Math.Min(curHp, maxHp);
+            long pctPermille = 15L + (35L * clamped) / maxHp;
+            long prog = (clamped * pctPermille) / 1000L;
+            long floor = Math.Max(1L, maxHp / 300L);
+            return Math.Min(clamped, Math.Min((long)int.MaxValue, Math.Max(floor, prog)));
+        }
+
+        private static long ComputeEffectiveDmg(Char me, Char boss, Skill s, bool forceGuaranteedCrit = false)
         {
             long rawMin = AutoKsBoss.EstimateRawSkillDamage(me, s);
+            if (forceGuaranteedCrit && me.cCriticalFull < 100)
+                rawMin *= 2L;
             long def = calibratedDef >= 0L ? calibratedDef : AutoKsBoss.EstimateBossDefense(boss, rawMin);
             long eff = Math.Max(1L, rawMin - def);
             if (calibratedHitCap > 0L && eff > calibratedHitCap)
                 eff = calibratedHitCap;
+            if (isProgressiveCap && boss != null && boss.cHPFull > 0)
+            {
+                long progCap = CalcProgressiveCap(boss.cHP, boss.cHPFull);
+                if (eff > progCap)
+                    eff = progCap;
+            }
             return eff;
         }
 
@@ -572,6 +959,7 @@ namespace Mod.Auto
         {
             if (s == null || s.template == null) return false;
             if (s.template.maxPoint > 0 && s.point <= 0) return false;
+            if (s.template.id == 9 && me.cHP <= me.cHPFull / 10) return false;
             if (s.paintCanNotUseSkill || !HasEnoughMana(me, s)) return false;
             return now - s.lastTimeUseThisSkill >= s.coolDown;
         }
@@ -585,11 +973,14 @@ namespace Mod.Auto
             return me.cMP >= skill.manaUse;
         }
 
+        private static bool IsNewSkill(sbyte id) =>
+            id == 24 || id == 25 || id == 26;
+
         private static bool IsSelfBuffSkill(sbyte id) =>
             id == 6 || id == 8 || id == 12 || id == 13 || id == 19 || id == 21;
 
         private static bool IsAttackSkill(sbyte id) =>
-            id == 0 || id == 1 || id == 2 || id == 3 || id == 4 || id == 5 || id == 9 || id == 10 || id == 11 || id == 17;
+            id == 0 || id == 1 || id == 2 || id == 3 || id == 4 || id == 5 || id == 9 || id == 10 || id == 11 || id == 17 || id == 20;
 
         private static bool IsMeleeSkill(sbyte id) =>
             id == 0 || id == 2 || id == 4 || id == 9 || id == 17;

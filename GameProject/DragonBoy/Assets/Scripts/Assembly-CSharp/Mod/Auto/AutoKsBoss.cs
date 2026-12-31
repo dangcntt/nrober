@@ -242,6 +242,10 @@ namespace Mod.Auto
         {
             if (!IsEnabled)
                 return;
+#if ENABLE_BOSS_COMBO || !PROD_BUILD
+            if (BossComboMacro.IsEngagingBoss)
+                return;
+#endif
             if (!CanEnable())
             {
                 IsEnabled = false;

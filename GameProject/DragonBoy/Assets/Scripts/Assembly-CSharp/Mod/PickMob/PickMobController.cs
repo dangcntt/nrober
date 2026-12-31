@@ -1,15 +1,14 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Mod.Constants;
 
 namespace Mod.PickMob
 {
     public class PickMobController
     {
-        private const int TIME_REPICKITEM = 220;
+        private const int TIME_REPICKITEM = 140;
         private const int TIME_REPICKITEM_STANDALONE = 1050;
-        private const int TIME_DELAY_TANSAT = 180;
+        private const int TIME_DELAY_TANSAT = 90;
         private const int ID_ICON_ITEM_TDLT = 4387;
         private const short ID_ITEM_TDLT = 521;
         private const long STUCK_TELE_MS = 2000L;
@@ -18,9 +17,17 @@ namespace Mod.PickMob
         private static int stuckY = int.MinValue;
         private static long stuckSinceMs;
         private static long lastTdltUseMs;
-        private static readonly sbyte[] IdSkillsMelee = { 0, 9, 2, 17, 4 };
-        private static readonly sbyte[] IdSkillsCanNotAttack = 
-            { 10, 11, 14, 23, 7 };
+        private static readonly MyVector reusableMobVec = new MyVector();
+        private static readonly MyVector reusableEmptyCharVec = new MyVector();
+
+        private static bool IsMeleeSkillId(sbyte id) =>
+            id == 0 || id == 9 || id == 2 || id == 17 || id == 4;
+
+        private static bool IsBlockedSkillId(sbyte id) =>
+            id == 10 || id == 11 || id == 14 || id == 23 || id == 7;
+
+        private static bool IsHighDpsSkillId(sbyte id) =>
+            id == 17 || id == 9 || id == 1 || id == 3 || id == 5;
 
         private static readonly PickMobController _Instance = new PickMobController();
 
@@ -160,7 +167,8 @@ namespace Mod.PickMob
 
             if (Pk9rPickMob.IsTanSat)
             {
-                if (myChar.isCharge)
+                if (myChar.isCharge || myChar.isFlyAndCharge || myChar.isStandAndCharge
+                    || myChar.isUseSkillAfterCharge || myChar.isLockMove || myChar.isWaitMonkey)
                 {
                     Wait(TIME_DELAY_TANSAT);
                     return;
@@ -186,7 +194,7 @@ namespace Mod.PickMob
                     int tx, ty;
                     bool snapGround;
                     ComputeMobStandPoint(mobFocus, myChar, out tx, out ty, out snapGround);
-                    if (directTele && Res.distance(myChar.cx, myChar.cy, tx, ty) > 36)
+                    if (directTele && (Math.Abs(myChar.cx - tx) > 36 || Math.Abs(myChar.cy - ty) > 20))
                     {
                         TeleportToPoint(tx, ty, snapGround);
                         myChar.cdir = (mobFocus.xFirst >= myChar.cx) ? 1 : -1;
@@ -213,7 +221,7 @@ namespace Mod.PickMob
                         stuckSinceMs = 0L;
                     }
 
-                    if (myChar.skillInfoPaint() == null)
+                    if (Pk9rPickMob.IsAttackMonsterBySendCommand || myChar.skillInfoPaint() == null)
                     {
                         Skill skill = GetSkillAttack();
                         if (skill != null && !skill.paintCanNotUseSkill)
@@ -245,13 +253,15 @@ namespace Mod.PickMob
                                 bool inRange = directTele
                                     || Utils.Distance(Char.myCharz(), mobFocus) <= 56
                                     || (isFly && Math.Abs(Char.myCharz().cx - mobFocus.x) <= 70);
-                                if (inRange && mSystem.currentTimeMillis() - skill.lastTimeUseThisSkill > skill.coolDown + 50L)
+                                long nowAtk = mSystem.currentTimeMillis();
+                                if (inRange && nowAtk - skill.lastTimeUseThisSkill > skill.coolDown + 15L)
                                 {
                                     Char.myCharz().mobFocus = mobFocus;
-                                    skill.lastTimeUseThisSkill = mSystem.currentTimeMillis();
-                                    MyVector myVector = new MyVector();
-                                    myVector.addElement(mobFocus);
-                                    Service.gI().sendPlayerAttack(myVector, new MyVector(), -1);
+                                    skill.lastTimeUseThisSkill = nowAtk;
+                                    reusableMobVec.removeAllElements();
+                                    reusableEmptyCharVec.removeAllElements();
+                                    reusableMobVec.addElement(mobFocus);
+                                    Service.gI().sendPlayerAttack(reusableMobVec, reusableEmptyCharVec, -1);
                                 }
                             }
                             else
@@ -329,7 +339,7 @@ namespace Mod.PickMob
             int maxY = Math.Max(minY, TileMap.pxh - 24);
             ty = Math.Max(minY, Math.Min(maxY, ty));
 
-            if (Res.distance(myChar.cx, myChar.cy, tx, ty) <= 24)
+            if (Math.Abs(myChar.cx - tx) <= 24 && Math.Abs(myChar.cy - ty) <= 18)
                 return;
 
             myChar.currentMovePoint = null;
@@ -354,13 +364,13 @@ namespace Mod.PickMob
                 myChar.currentMovePoint = new MovePoint(x, y);
                 return;
             }
-            int[] vs = GetPointYsdMax(myChar.cx, x);
-            if (vs[1] >= y || (vs[1] >= myChar.cy && (myChar.statusMe == 2 || myChar.statusMe == 1)))
+            GetPointYsdMax(myChar.cx, x, out int vx, out int vy);
+            if (vy >= y || (vy >= myChar.cy && (myChar.statusMe == 2 || myChar.statusMe == 1)))
             {
-                vs[0] = x;
-                vs[1] = y;
-            }    
-            myChar.currentMovePoint = new MovePoint(vs[0], vs[1]);
+                vx = x;
+                vy = y;
+            }
+            myChar.currentMovePoint = new MovePoint(vx, vy);
         }
 
         private static int FindDropEdgeX(int startX, int belowY, int targetX)
@@ -536,47 +546,94 @@ namespace Mod.PickMob
 
         private static Skill GetSkillAttack()
         {
-            Skill skill = null;
-            Skill nextSkill;
-            SkillTemplate skillTemplate = new SkillTemplate();
-            foreach (var id in Pk9rPickMob.IdSkillsTanSat)
+            Char myChar = Char.myCharz();
+            if (myChar == null || myChar.vSkillFight == null)
+                return null;
+            long now = mSystem.currentTimeMillis();
+            Skill bestReady = null;
+            Skill bestFallback = null;
+
+            if (Pk9rPickMob.IdSkillsTanSat.Count == 0)
             {
-                skillTemplate.id = id;
-                nextSkill = Char.myCharz().getSkill(skillTemplate);
-                if (IsSkillBetter(nextSkill, skill))
+                for (int j = 0; j < myChar.vSkillFight.size(); j++)
                 {
-                    skill = nextSkill;
+                    Skill cand = myChar.vSkillFight.elementAt(j) as Skill;
+                    if (cand == null || !CanUseSkill(cand, now))
+                        continue;
+                    bool ready = (now - cand.lastTimeUseThisSkill) >= cand.coolDown;
+                    if (ready)
+                    {
+                        if (IsSkillBetter(cand, bestReady))
+                            bestReady = cand;
+                    }
+                    else if (bestFallback == null || cand.coolDown < bestFallback.coolDown)
+                    {
+                        bestFallback = cand;
+                    }
+                }
+                return bestReady ?? bestFallback;
+            }
+
+            for (int i = 0; i < Pk9rPickMob.IdSkillsTanSat.Count; i++)
+            {
+                sbyte wantId = Pk9rPickMob.IdSkillsTanSat[i];
+                Skill nextSkill = null;
+                for (int j = 0; j < myChar.vSkillFight.size(); j++)
+                {
+                    Skill cand = myChar.vSkillFight.elementAt(j) as Skill;
+                    if (cand != null && cand.template != null && cand.template.id == wantId)
+                    {
+                        nextSkill = cand;
+                        break;
+                    }
+                }
+                if (nextSkill == null || !CanUseSkill(nextSkill, now))
+                    continue;
+                bool ready = (now - nextSkill.lastTimeUseThisSkill) >= nextSkill.coolDown;
+                if (ready)
+                {
+                    if (IsSkillBetter(nextSkill, bestReady))
+                        bestReady = nextSkill;
+                }
+                else if (bestFallback == null || nextSkill.coolDown < bestFallback.coolDown)
+                {
+                    bestFallback = nextSkill;
                 }
             }
-            return skill;
+            return bestReady ?? bestFallback;
         }
 
-        private static bool IsSkillBetter(Skill SkillBetter, Skill skill)
+        private static bool IsSkillBetter(Skill candidate, Skill current)
         {
-            if (SkillBetter == null)
+            if (candidate == null || candidate.template == null)
                 return false;
+            if (current == null || current.template == null)
+                return true;
 
-            if (!CanUseSkill(SkillBetter))
-                return false;
+            bool candHigh = IsHighDpsSkillId(candidate.template.id);
+            bool curHigh = IsHighDpsSkillId(current.template.id);
+            if (candHigh != curHigh)
+                return candHigh;
 
-            bool isPrioritize = skill != null && skill.template != null && SkillBetter.template != null &&
-                ((SkillBetter.template.id == 17 && skill.template.id == 2) ||
-                (SkillBetter.template.id == 9 && skill.template.id == 0));
-            if (skill != null && skill.coolDown >= SkillBetter.coolDown && !isPrioritize)
-                return false;
-
-            return true;
+            return candidate.coolDown < current.coolDown;
         }
 
-        private static bool CanUseSkill(Skill skill)
+        private static bool CanUseSkill(Skill skill, long now)
         {
-            if (mSystem.currentTimeMillis() - skill.lastTimeUseThisSkill > skill.coolDown)
+            if (skill == null || skill.template == null)
+                return false;
+            if (skill.template.maxPoint > 0 && skill.point <= 0)
+                return false;
+            if (now - skill.lastTimeUseThisSkill > skill.coolDown)
                 skill.paintCanNotUseSkill = false;
 
-            if (skill.paintCanNotUseSkill && !IdSkillsMelee.Contains(skill.template.id))
+            if (skill.paintCanNotUseSkill && !IsMeleeSkillId(skill.template.id))
                 return false;
 
-            if (IdSkillsCanNotAttack.Contains(skill.template.id))
+            if (IsBlockedSkillId(skill.template.id))
+                return false;
+
+            if (skill.template.id == 9 && Char.myCharz().cHP <= Char.myCharz().cHPFull / 10)
                 return false;
 
             if (Char.myCharz().cMP < GetManaUseSkill(skill))
@@ -590,7 +647,7 @@ namespace Mod.PickMob
             if (skill.template.manaUseType == 2)
                 return 1;
             else if (skill.template.manaUseType == 1)
-                return (skill.manaUse * Char.myCharz().cMPFull / 100);
+                return (int)((long)skill.manaUse * Char.myCharz().cMPFull / 100L);
             else
                 return skill.manaUse;
         }
@@ -616,7 +673,7 @@ namespace Mod.PickMob
             return ysdBest;
         }
 
-        private static int[] GetPointYsdMax(int xStart, int xEnd)
+        private static void GetPointYsdMax(int xStart, int xEnd, out int outX, out int outY)
         {
             int ysdMin = TileMap.pxh;
             int x = -1;
@@ -645,8 +702,8 @@ namespace Mod.PickMob
                     }
                 }
             }
-            int[] vs = { x, ysdMin };
-            return vs;
+            outX = x;
+            outY = ysdMin;
         }
         #endregion
 

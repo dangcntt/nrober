@@ -25,7 +25,7 @@ namespace Mod.Auto
                 return;
             // Hold auto-attack during BossComboMacro or inside final KS window (or when Boss is shielded)
 #if ENABLE_BOSS_COMBO || !PROD_BUILD
-            if (BossComboMacro.IsRunning || AutoKsBoss.ShouldHoldAutoAttack(myChar.charFocus))
+            if (BossComboMacro.IsEngagingBoss || AutoKsBoss.ShouldHoldAutoAttack(myChar.charFocus))
 #else
             if (AutoKsBoss.ShouldHoldAutoAttack(myChar.charFocus))
 #endif

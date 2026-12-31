@@ -5,21 +5,73 @@ namespace Mod.Auto
 {
     /// <summary>
     /// Auto Zone utilities: find quietest zone, scan zones for live Boss, and auto-avoid PK/strangers.
+    /// Synced with BE ChangeMapService cooldown (20s normal / 10s with TDLT #521 icon 4387).
     /// </summary>
     internal static class AutoZone
     {
-        private const long SCAN_INTERVAL_MS = 2200L;
-        private const long AVOID_COOLDOWN_MS = 5000L;
+        private const short ID_ICON_TDLT = 4387;
+        private const long COOLDOWN_NORMAL_MS = 20500L;
+        private const long COOLDOWN_TDLT_MS = 10500L;
 
         internal static bool IsScanningBoss { get; private set; }
         internal static int AvoidPlayerMode { get; set; } // 0=Off, 1=Avoid PK flag, 2=Avoid all strangers
 
         private static long lastScanMs;
         private static long lastAvoidMs;
+        private static long nextAllowedZoneChangeMs;
         private static long lastZoneReqMs;
         private static int scanStartZone = -1;
         private static int scanSteps;
         private static bool pendingQuietHop;
+
+        internal static long GetZoneCooldownMs()
+        {
+            bool hasTdlt = ItemTime.isExistItem(ID_ICON_TDLT) || GameScr.isAutoPlay;
+            return hasTdlt ? COOLDOWN_TDLT_MS : COOLDOWN_NORMAL_MS;
+        }
+
+        private static void MarkZoneChangeCooldown(long now)
+        {
+            lastScanMs = now;
+            lastAvoidMs = now;
+            nextAllowedZoneChangeMs = now + GetZoneCooldownMs();
+        }
+
+        internal static bool OnServerZoneCooldownMessage(string text)
+        {
+            if (string.IsNullOrEmpty(text)
+                || text.IndexOf("Chưa thể chuyển khu vực lúc này", StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                return false;
+            }
+            int secs = 0;
+            int idx = -1;
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (text[i] >= '0' && text[i] <= '9')
+                {
+                    idx = i;
+                    break;
+                }
+            }
+            if (idx >= 0)
+            {
+                int val = 0;
+                for (int i = idx; i < text.Length && text[i] >= '0' && text[i] <= '9'; i++)
+                {
+                    val = val * 10 + (text[i] - '0');
+                    if (val > 60) break;
+                }
+                if (val >= 1 && val <= 60)
+                    secs = val;
+            }
+            long backoffMs = secs > 0 ? (secs + 1L) * 1000L : GetZoneCooldownMs();
+            long now = mSystem.currentTimeMillis();
+            lastScanMs = now;
+            lastAvoidMs = now;
+            nextAllowedZoneChangeMs = Math.Max(nextAllowedZoneChangeMs, now + backoffMs);
+            return IsScanningBoss || AvoidPlayerMode > 0;
+        }
 
         internal static void SetBossScanState(bool value)
         {
@@ -56,6 +108,14 @@ namespace Mod.Auto
 
         private static void DoHopQuietest()
         {
+            long now = mSystem.currentTimeMillis();
+            if (now < nextAllowedZoneChangeMs)
+            {
+                int waitSec = Math.Max(1, (int)((nextAllowedZoneChangeMs - now + 999L) / 1000L));
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo("Chờ thêm " + waitSec + "s để đổi khu...", 0);
+                return;
+            }
             var gs = GameScr.gI();
             int bestZone = -1;
             int bestCount = int.MaxValue;
@@ -76,6 +136,7 @@ namespace Mod.Auto
             }
             if (bestZone >= 0)
             {
+                MarkZoneChangeCooldown(now);
                 Service.gI().requestChangeZone(bestZone, -1);
                 if (GameScr.info1 != null)
                     GameScr.info1.addInfo("Chuyển tới Khu " + bestZone + " (" + bestCount + " người)", 0);
@@ -93,6 +154,7 @@ namespace Mod.Auto
             if (!Session_ME.gI().isConnected())
                 return;
             long now = mSystem.currentTimeMillis();
+            long cooldownMs = GetZoneCooldownMs();
 
             if (pendingQuietHop)
             {
@@ -107,9 +169,9 @@ namespace Mod.Auto
                 }
             }
 
-            if (IsScanningBoss && now - lastScanMs >= SCAN_INTERVAL_MS)
+            if (IsScanningBoss)
             {
-                lastScanMs = now;
+                // Always check current zone immediately for a live Boss before waiting on hop cooldown
                 if (GameScr.vCharInMap != null)
                 {
                     for (int i = 0; i < GameScr.vCharInMap.size(); i++)
@@ -126,33 +188,38 @@ namespace Mod.Auto
                         }
                     }
                 }
-                var gs = GameScr.gI();
-                if (gs.zones == null || gs.zones.Length == 0)
+                if (now >= nextAllowedZoneChangeMs && now - lastScanMs >= cooldownMs)
                 {
-                    Service.gI().openUIZone();
+                    var gs = GameScr.gI();
+                    if (gs.zones == null || gs.zones.Length == 0)
+                    {
+                        lastScanMs = now;
+                        Service.gI().openUIZone();
+                        return;
+                    }
+                    scanSteps++;
+                    if (scanSteps > gs.zones.Length)
+                    {
+                        IsScanningBoss = false;
+                        if (GameScr.info1 != null)
+                            GameScr.info1.addInfo("Đã quét hết " + gs.zones.Length + " khu, chưa thấy Boss!", 0);
+                        return;
+                    }
+                    int nextIdx = (TileMap.zoneID + 1) % gs.zones.Length;
+                    if (nextIdx == scanStartZone)
+                    {
+                        IsScanningBoss = false;
+                        if (GameScr.info1 != null)
+                            GameScr.info1.addInfo("Đã quét 1 vòng khu, chưa thấy Boss!", 0);
+                        return;
+                    }
+                    MarkZoneChangeCooldown(now);
+                    Service.gI().requestChangeZone(gs.zones[nextIdx], -1);
                     return;
                 }
-                scanSteps++;
-                if (scanSteps > gs.zones.Length)
-                {
-                    IsScanningBoss = false;
-                    if (GameScr.info1 != null)
-                        GameScr.info1.addInfo("Đã quét hết " + gs.zones.Length + " khu, chưa thấy Boss!", 0);
-                    return;
-                }
-                int nextIdx = (TileMap.zoneID + 1) % gs.zones.Length;
-                if (nextIdx == scanStartZone)
-                {
-                    IsScanningBoss = false;
-                    if (GameScr.info1 != null)
-                        GameScr.info1.addInfo("Đã quét 1 vòng khu, chưa thấy Boss!", 0);
-                    return;
-                }
-                Service.gI().requestChangeZone(gs.zones[nextIdx], -1);
-                return;
             }
 
-            if (AvoidPlayerMode > 0 && now - lastAvoidMs >= AVOID_COOLDOWN_MS && !Utils.IsMyCharHome() && TileMap.mapID != 0 && TileMap.mapID != 7 && TileMap.mapID != 14)
+            if (AvoidPlayerMode > 0 && now >= nextAllowedZoneChangeMs && now - lastAvoidMs >= cooldownMs && !Utils.IsMyCharHome() && TileMap.mapID != 0 && TileMap.mapID != 7 && TileMap.mapID != 14)
             {
                 Char me = Char.myCharz();
                 if (me == null || me.IsCharDead() || GameScr.vCharInMap == null)

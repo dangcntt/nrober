@@ -270,6 +270,7 @@ namespace Mod.ModMenu
                     "PickMob_TeleportToMob_Toggle",
                     "PickMob_AutoTDLT_Toggle",
                     "PickMob_AutoPickItem_Toggle",
+                    "PickHistory_Toggle",
                     "AutoSendAttack_Toggle",
                     "PickMob_AvoidSuperMob_Toggle",
                     "PickMob_VDH_Toggle",
@@ -548,6 +549,13 @@ namespace Mod.ModMenu
             ModMenuMain.Initialize();
             IsOpen = true;
             GUI.FocusControl(null);
+        }
+
+        internal static void OpenTab(int tabIndex)
+        {
+            Open();
+            activeTab = Mathf.Clamp(tabIndex, 0, Categories.Length - 1);
+            scrollPos = Vector2.zero;
         }
 
         internal static void Close()
@@ -1613,6 +1621,27 @@ namespace Mod.ModMenu
                 renderedCount++;
             }
 
+            bool showPickHistory = (activeTab == 0);
+            List<Mod.PickMob.ItemPickHistory.PickRecord> histFiltered = null;
+            float histCardH = 0f;
+            int histRows = 0;
+            if (showPickHistory)
+            {
+                List<Mod.PickMob.ItemPickHistory.PickRecord> allRecs = Mod.PickMob.ItemPickHistory.Records;
+                histFiltered = new List<Mod.PickMob.ItemPickHistory.PickRecord>(Math.Min(40, allRecs.Count));
+                for (int i = 0; i < allRecs.Count && histFiltered.Count < 40; i++)
+                {
+                    var r = allRecs[i];
+                    if (r == null) continue;
+                    if (MatchesSearch(r.ItemName, r.MapName, q))
+                        histFiltered.Add(r);
+                }
+                histRows = histFiltered.Count;
+                histCardH = 44f + (histRows == 0 ? 28f : histRows * 20f + 8f);
+                if (renderedCount > 0) totalH += sectionGap;
+                totalH += headerH + headerGap + histCardH;
+            }
+
             float viewH = Mathf.Max(area.height, totalH + 4f);
             HandleScrollDrag(area, Mathf.Max(0f, viewH - area.height));
             float visTop = scrollPos.y - 4f;
@@ -1694,6 +1723,65 @@ namespace Mod.ModMenu
                     y += rows * 64f + Mathf.Max(0, rows - 1) * gap;
                     sectionIdx++;
                 }
+            }
+
+            if (showPickHistory && histFiltered != null)
+            {
+                if (sectionIdx > 0) y += sectionGap;
+                int totalHist = Mod.PickMob.ItemPickHistory.Records.Count;
+                Rect hHdr = new Rect(2f, y, contentW, headerH);
+                if (hHdr.yMax >= visTop && hHdr.y <= visBot)
+                    DrawLabel(hHdr, "LỊCH SỬ NHẶT ĐỒ (" + totalHist + " món)", stSectionHeader);
+                y += headerH + headerGap;
+
+                Rect hCard = new Rect(0, y, contentW, histCardH);
+                if (hCard.yMax >= visTop && hCard.y <= visBot)
+                {
+                    DrawBox(hCard, boxCardIdle);
+                    float bx = hCard.x + 10f;
+                    float by = hCard.y + 8f;
+                    Rect bEn = new Rect(bx, by, 108f, 26f);
+                    Rect bGG = new Rect(bEn.xMax + 6f, by, 130f, 26f);
+                    Rect bExp = new Rect(bGG.xMax + 6f, by, 84f, 26f);
+                    Rect bClr = new Rect(hCard.xMax - 92f, by, 82f, 26f);
+
+                    DrawBox(bEn, Mod.PickMob.ItemPickHistory.IsEnabled ? boxCardOn : boxBtnSubtle);
+                    DrawBox(bGG, Mod.PickMob.ItemPickHistory.IncludeGoldGem ? boxCardOn : boxBtnSubtle);
+                    DrawBox(bExp, bExp.Contains(mp) ? boxBtnAccentHover : boxBtnSubtle);
+                    DrawBox(bClr, bClr.Contains(mp) ? boxBtnCloseHover : boxBtnSubtle);
+
+                    DrawLabel(bEn, (Mod.PickMob.ItemPickHistory.IsEnabled ? "✓ " : "○ ") + "Ghi lịch sử", stBtnLabel);
+                    DrawLabel(bGG, (Mod.PickMob.ItemPickHistory.IncludeGoldGem ? "✓ " : "○ ") + "Gồm Vàng/Ngọc", stBtnLabel);
+                    DrawLabel(bExp, "Xuất .txt", stBtnLabel);
+                    DrawLabel(bClr, "Xóa lịch sử", stBtnLabel);
+
+                    if (ClickRect(bEn)) { bool next = !Mod.PickMob.ItemPickHistory.IsEnabled; Mod.PickMob.ItemPickHistory.SetEnabled(next); ShowStatus((next ? "✓ Bật" : "○ Tắt") + " ghi lịch sử nhặt đồ", false); }
+                    else if (ClickRect(bGG)) { bool next = !Mod.PickMob.ItemPickHistory.IncludeGoldGem; Mod.PickMob.ItemPickHistory.SetIncludeGoldGem(next); ShowStatus(next ? "✓ Ghi cả Vàng/Ngọc" : "○ Bỏ qua Vàng/Ngọc", false); }
+                    else if (ClickRect(bExp)) { string fp = Mod.PickMob.ItemPickHistory.ExportToTxt(); ShowStatus(!string.IsNullOrEmpty(fp) ? "✓ Đã xuất LichSuNhatDo.txt" : "Lỗi xuất file lịch sử", string.IsNullOrEmpty(fp)); }
+                    else if (ClickRect(bClr)) { Mod.PickMob.ItemPickHistory.Clear(); ShowStatus("✓ Đã xóa lịch sử nhặt đồ", false); }
+
+                    float ry = by + 34f;
+                    if (histFiltered.Count == 0)
+                    {
+                        DrawLabel(new Rect(hCard.x + 12f, ry, hCard.width - 24f, 22f),
+                            "Chưa nhặt vật phẩm nào (đang ghi tự động khi nhặt đồ).", stCardDesc);
+                    }
+                    else
+                    {
+                        for (int i = 0; i < histFiltered.Count; i++)
+                        {
+                            var r = histFiltered[i];
+                            Rect rowR = new Rect(hCard.x + 10f, ry, hCard.width - 20f, 18f);
+                            if (rowR.yMax >= visTop && rowR.y <= visBot)
+                            {
+                                string line = "[" + r.Time + "] " + r.ItemName + " x" + r.Quantity + "  ·  " + r.MapName + " (K" + r.ZoneId + ")";
+                                DrawLabel(rowR, Truncate(line, 76), i == 0 ? stCardTitleOn : stCardDesc);
+                            }
+                            ry += 20f;
+                        }
+                    }
+                }
+                y += histCardH;
             }
 
             GUI.EndScrollView();
@@ -2027,7 +2115,22 @@ namespace Mod.ModMenu
             int boolRows = Mathf.CeilToInt(bossBools.Count / (float)cols);
 
 #if ENABLE_BOSS_COMBO || !PROD_BUILD
-            float comboPanelH = 114f;
+            Char meCombo = Char.myCharz();
+            List<Skill> pickableSkills = new List<Skill>(12);
+            if (meCombo != null && meCombo.vSkillFight != null)
+            {
+                for (int i = 0; i < meCombo.vSkillFight.size(); i++)
+                {
+                    Skill sk = meCombo.vSkillFight.elementAt(i) as Skill;
+                    if (sk == null || sk.template == null) continue;
+                    if (sk.template.maxPoint > 0 && sk.point <= 0) continue;
+                    if (sk.template.id == 10 || sk.template.id == 11 || sk.template.id == 14) continue;
+                    pickableSkills.Add(sk);
+                }
+            }
+            int skillCols = 3;
+            int skillRows = Mathf.Max(1, Mathf.CeilToInt(pickableSkills.Count / (float)skillCols));
+            float comboPanelH = 44f + 34f + skillRows * 26f + Mathf.Max(0, skillRows - 1) * 6f + 16f + 38f + 20f;
             float totalH = 26f + comboPanelH + 12f + 26f + boolRows * 62f + Mathf.Max(0, boolRows - 1) * gap + 12f + 32f + 12f + 26f;
 #else
             float totalH = 26f + boolRows * 62f + Mathf.Max(0, boolRows - 1) * gap + 12f + 32f + 12f + 26f;
@@ -2047,56 +2150,131 @@ namespace Mod.ModMenu
             float y = 0f;
             Action pendingAction = null;
 
-            // Dedicated configurable Boss Combo + Custom Hotkey card
+            // Dedicated configurable Boss Combo + Custom Hotkey card (inline smooth editor)
 #if ENABLE_BOSS_COMBO || !PROD_BUILD
             Mod.Auto.BossComboMacro.EnsurePrefsLoaded();
-            DrawLabel(new Rect(2f, y, contentW, 20f), "COMBO SĂN BOSS (HOTKEY RIÊNG)", stSectionHeader);
+            DrawLabel(new Rect(2f, y, contentW, 20f), "COMBO KS BOSS 100% (1 BẤM TỰ ĂN BOSS)", stSectionHeader);
             y += 26f;
             Rect comboCard = new Rect(0, y, contentW, comboPanelH);
             if (comboCard.yMax >= visTop && comboCard.y <= visBot)
             {
                 DrawBox(comboCard, Mod.Auto.BossComboMacro.IsRunning ? boxCardOn : boxCardIdle);
+
+                // Row 1: Hotkey + Rebind + Preset + Clear + Delay Stepper + Run
+                float r1y = comboCard.y + 10f;
                 string hkLabel = Mod.Auto.BossComboMacro.IsWaitingForKeyBind ? "Nhấn phím..." : Mod.Auto.BossComboMacro.GetHotkeyLabel();
-                Rect hkCap = new Rect(comboCard.x + 12f, comboCard.y + 10f, 88f, 26f);
+                Rect hkCap = new Rect(comboCard.x + 10f, r1y, 70f, 26f);
+                Rect rebindBtn = new Rect(hkCap.xMax + 6f, r1y, 72f, 26f);
+                Rect presetBtn = new Rect(rebindBtn.xMax + 6f, r1y, 58f, 26f);
+                Rect clrBtn = new Rect(presetBtn.xMax + 6f, r1y, 46f, 26f);
+                Rect runBtn = new Rect(comboCard.xMax - 104f, r1y, 94f, 26f);
+                Rect delayPlus = new Rect(runBtn.x - 28f, r1y, 22f, 26f);
+                Rect delayVal = new Rect(delayPlus.x - 48f, r1y, 46f, 26f);
+                Rect delayMinus = new Rect(delayVal.x - 24f, r1y, 22f, 26f);
+
                 DrawBox(hkCap, Mod.Auto.BossComboMacro.IsWaitingForKeyBind ? boxBtnAccent : boxKeycap);
-                DrawLabel(hkCap, hkLabel, stKeycap);
-
-                Rect rebindBtn = new Rect(hkCap.xMax + 8f, comboCard.y + 10f, 92f, 26f);
-                Rect cfgBtn = new Rect(rebindBtn.xMax + 6f, comboCard.y + 10f, 94f, 26f);
-                Rect presetBtn = new Rect(cfgBtn.xMax + 6f, comboCard.y + 10f, 82f, 26f);
-                Rect runBtn = new Rect(comboCard.xMax - 102f, comboCard.y + 10f, 90f, 26f);
-
                 DrawBox(rebindBtn, rebindBtn.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
-                DrawBox(cfgBtn, cfgBtn.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
                 DrawBox(presetBtn, presetBtn.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
-                DrawBox(runBtn, runBtn.Contains(mp) ? boxBtnAccentHover : boxBtnAccent);
+                DrawBox(clrBtn, clrBtn.Contains(mp) ? boxBtnCloseHover : boxBtnSubtle);
+                DrawBox(delayMinus, delayMinus.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
+                DrawBox(delayVal, boxKeycap);
+                DrawBox(delayPlus, delayPlus.Contains(mp) ? boxBtnSubtleHover : boxBtnSubtle);
+                DrawBox(runBtn, Mod.Auto.BossComboMacro.IsRunning ? boxCardOn : (runBtn.Contains(mp) ? boxBtnAccentHover : boxBtnAccent));
 
-                DrawLabel(rebindBtn, "Đổi phím tắt", stBtnLabel);
-                DrawLabel(cfgBtn, "Chọn Skill", stBtnLabel);
+                DrawLabel(hkCap, hkLabel, stKeycap);
+                DrawLabel(rebindBtn, "Đổi phím", stBtnLabel);
                 DrawLabel(presetBtn, "Gợi ý", stBtnLabel);
-                DrawLabel(runBtn, Mod.Auto.BossComboMacro.IsRunning ? "Dừng Combo" : "Chạy ngay", stBtnAccentLabel);
+                DrawLabel(clrBtn, "Xóa", stBtnLabel);
+                DrawLabel(delayMinus, "−", stBtnLabel);
+                DrawLabel(delayVal, Mod.Auto.BossComboMacro.StepDelayMs + "ms", stValueChip);
+                DrawLabel(delayPlus, "+", stBtnLabel);
+                DrawLabel(runBtn, Mod.Auto.BossComboMacro.IsRunning ? "✓ Đang bật" : "Bật KS", stBtnAccentLabel);
 
                 if (ClickRect(rebindBtn)) Mod.Auto.BossComboMacro.BeginKeyBind();
-                else if (ClickRect(cfgBtn) && pendingAction == null) pendingAction = Mod.Auto.BossComboMacro.ShowConfigMenu;
                 else if (ClickRect(presetBtn)) { Mod.Auto.BossComboMacro.LoadSmartPreset(false); ShowStatus("✓ Đã nạp Combo gợi ý!", false); }
+                else if (ClickRect(clrBtn)) { Mod.Auto.BossComboMacro.ClearCombo(); ShowStatus("Đã xóa chuỗi Combo!", false); }
+                else if (ClickRect(delayMinus)) Mod.Auto.BossComboMacro.AdjustDelay(-15);
+                else if (ClickRect(delayPlus)) Mod.Auto.BossComboMacro.AdjustDelay(15);
                 else if (ClickRect(runBtn)) Mod.Auto.BossComboMacro.ToggleRun();
 
-                DrawLabel(new Rect(comboCard.x + 12f, comboCard.y + 42f, comboCard.width - 24f, 20f),
-                    Truncate("Thứ tự: " + Mod.Auto.BossComboMacro.GetSequenceSummary(), 90), stCardTitle);
+                // Row 2: Active ordered Combo chips (click any chip to remove)
+                float r2y = r1y + 34f;
+                int stepCnt = Mod.Auto.BossComboMacro.ComboSkillIds.Count;
+                if (stepCnt == 0)
+                {
+                    DrawLabel(new Rect(comboCard.x + 12f, r2y, comboCard.width - 24f, 24f),
+                        "Bấm các skill bên dưới để xếp chuỗi Combo (tối đa 8 bước)...", stCardDesc);
+                }
+                else
+                {
+                    float cx = comboCard.x + 10f;
+                    float availW = comboCard.width - 20f;
+                    float chipGap = 5f;
+                    float maxChipW = stepCnt <= 4 ? 136f : 108f;
+                    float chipW = Mathf.Min(maxChipW, (availW - chipGap * Math.Max(0, stepCnt - 1)) / Math.Max(1, stepCnt));
+                    for (int i = 0; i < stepCnt; i++)
+                    {
+                        sbyte sid = Mod.Auto.BossComboMacro.ComboSkillIds[i];
+                        string nm = Truncate(Mod.Auto.BossComboMacro.GetSkillShortName(meCombo, sid), stepCnt <= 4 ? 13 : 9);
+                        Rect chip = new Rect(cx, r2y, chipW, 24f);
+                        DrawBox(chip, chip.Contains(mp) ? boxBtnCloseHover : boxCardOn);
+                        DrawLabel(chip, (i + 1) + "." + nm + " ×", stBtnLabel);
+                        if (ClickRect(chip))
+                        {
+                            Mod.Auto.BossComboMacro.RemoveSkillAt(i);
+                            break;
+                        }
+                        cx += chipW + chipGap;
+                    }
+                }
 
-                // Option toggles row
-                float optY = comboCard.y + 72f;
-                float optW = (comboCard.width - 24f - 16f) / 3f;
-                Rect ksBtn = new Rect(comboCard.x + 12f, optY, optW, 28f);
-                Rect cnBtn = new Rect(ksBtn.xMax + 8f, optY, optW, 28f);
-                Rect tlBtn = new Rect(cnBtn.xMax + 8f, optY, optW, 28f);
+                // Row 3: Inline learned-skills picker grid (click to append)
+                float r3y = r2y + 34f;
+                if (pickableSkills.Count == 0)
+                {
+                    DrawLabel(new Rect(comboCard.x + 12f, r3y, comboCard.width - 24f, 22f),
+                        "Chưa tải danh sách kỹ năng nhân vật.", stCardDesc);
+                }
+                else
+                {
+                    float skGap = 6f;
+                    float skW = (comboCard.width - 20f - skGap * (skillCols - 1)) / skillCols;
+                    for (int i = 0; i < pickableSkills.Count; i++)
+                    {
+                        Skill sk = pickableSkills[i];
+                        int col = i % skillCols;
+                        int row = i / skillCols;
+                        Rect skBtn = new Rect(comboCard.x + 10f + col * (skW + skGap), r3y + row * (26f + 6f), skW, 26f);
+                        bool inCombo = Mod.Auto.BossComboMacro.ComboSkillIds.Contains(sk.template.id);
+                        DrawBox(skBtn, skBtn.Contains(mp) ? boxBtnAccentHover : (inCombo ? boxTabActive : boxBtnSubtle));
+                        DrawLabel(skBtn, "+ " + Truncate(sk.template.name, 19), stBtnLabel);
+                        if (ClickRect(skBtn))
+                        {
+                            Mod.Auto.BossComboMacro.AddSkillToCombo(sk.template.id);
+                            ShowStatus("✓ Đã thêm " + sk.template.name + " vào Combo", false);
+                        }
+                    }
+                }
+
+                // Row 4: Live armed status + burst estimator + Option toggles
+                float optY = comboCard.yMax - 36f;
+                string infoState = Mod.Auto.BossComboMacro.IsRunning
+                    ? (Mod.Auto.BossComboMacro.IsEngagingBoss ? "● ĐANG KHÓA BOSS [" : "● ĐANG CANH BOSS [") + Mod.Auto.BossComboMacro.GetHotkeyLabel() + "]"
+                    : "○ Sẵn sàng — Cấu hình xong bấm [" + Mod.Auto.BossComboMacro.GetHotkeyLabel() + "] hoặc Bật KS";
+                DrawLabel(new Rect(comboCard.x + 12f, optY - 21f, comboCard.width - 24f, 18f),
+                    infoState + "  ·  " + Mod.Auto.BossComboMacro.GetEstimatedBurstLabel(),
+                    Mod.Auto.BossComboMacro.IsRunning ? stCardTitleOn : stCardDesc);
+                float optW = (comboCard.width - 20f - 16f) / 3f;
+                Rect ksBtn = new Rect(comboCard.x + 10f, optY, optW, 26f);
+                Rect cnBtn = new Rect(ksBtn.xMax + 8f, optY, optW, 26f);
+                Rect tlBtn = new Rect(cnBtn.xMax + 8f, optY, optW, 26f);
 
                 DrawBox(ksBtn, Mod.Auto.BossComboMacro.SmartKsFinish ? boxCardOn : boxBtnSubtle);
                 DrawBox(cnBtn, Mod.Auto.BossComboMacro.AutoCuongNo ? boxCardOn : boxBtnSubtle);
                 DrawBox(tlBtn, Mod.Auto.BossComboMacro.AutoTeleToBoss ? boxCardOn : boxBtnSubtle);
-                DrawLabel(ksBtn, (Mod.Auto.BossComboMacro.SmartKsFinish ? "✓ " : "○ ") + "Canh 1-Hit KS", stBtnLabel);
+                DrawLabel(ksBtn, (Mod.Auto.BossComboMacro.SmartKsFinish ? "✓ " : "○ ") + "Tự canh KS 100%", stBtnLabel);
                 DrawLabel(cnBtn, (Mod.Auto.BossComboMacro.AutoCuongNo ? "✓ " : "○ ") + "Tự Cuồng nộ", stBtnLabel);
-                DrawLabel(tlBtn, (Mod.Auto.BossComboMacro.AutoTeleToBoss ? "✓ " : "○ ") + "Tự tele Boss", stBtnLabel);
+                DrawLabel(tlBtn, (Mod.Auto.BossComboMacro.AutoTeleToBoss ? "✓ " : "○ ") + "Tự áp sát Boss", stBtnLabel);
 
                 if (ClickRect(ksBtn)) { Mod.Auto.BossComboMacro.SmartKsFinish = !Mod.Auto.BossComboMacro.SmartKsFinish; Mod.Auto.BossComboMacro.SavePrefs(); }
                 else if (ClickRect(cnBtn)) { Mod.Auto.BossComboMacro.AutoCuongNo = !Mod.Auto.BossComboMacro.AutoCuongNo; Mod.Auto.BossComboMacro.SavePrefs(); }

@@ -123,7 +123,7 @@ namespace Mod
 #if ENABLE_BOSS_COMBO || !PROD_BUILD
             if (trimmed.Equals("combo", StringComparison.OrdinalIgnoreCase))
             {
-                BossComboMacro.ShowConfigMenu();
+                CyberModUI.OpenTab(4);
                 return true;
             }
             if (trimmed.Equals("combokey", StringComparison.OrdinalIgnoreCase))
@@ -137,6 +137,11 @@ namespace Mod
                 return true;
             }
 #endif
+            if (trimmed.Equals("lsnhat", StringComparison.OrdinalIgnoreCase) || trimmed.Equals("lichsunhat", StringComparison.OrdinalIgnoreCase))
+            {
+                CyberModUI.OpenTab(0);
+                return true;
+            }
             if (trimmed.Equals("ahs", StringComparison.OrdinalIgnoreCase) || trimmed.Equals("hoisinh", StringComparison.OrdinalIgnoreCase))
             {
                 AutoRevive.Toggle();
@@ -481,19 +486,41 @@ namespace Mod
             if (!Utils.IsOpenedByExternalAccountManager && GameCanvas.gameTick % Math.Max(1, Mathf.RoundToInt(60f * Time.timeScale)) == 0)
             {
                 Account account = InGameAccountManager.SelectedAccount;
-                if (account != null && account.Server.hostnameOrIPAddress == currentHost && account.Server.port == currentPort)
+                string activeUser = Rms.loadRMSString("acc");
+                if (!string.IsNullOrEmpty(activeUser) && activeUser != "acc")
                 {
+                    if (account == null || !string.Equals(account.Username, activeUser, StringComparison.OrdinalIgnoreCase))
+                        account = InGameAccountManager.FindAccountByUsername(activeUser);
+                }
+                bool sameServer = account != null && account.Server != null && (account.Server.IsCustomIP()
+                    ? (account.Server.hostnameOrIPAddress == currentHost && account.Server.port == currentPort)
+                    : (account.Server.index == ServerListScreen.ipSelect
+                       || (account.Server.index >= 0
+                           && ServerListScreen.address != null && account.Server.index < ServerListScreen.address.Length
+                           && ServerListScreen.port != null && account.Server.index < ServerListScreen.port.Length
+                           && ServerListScreen.address[account.Server.index] == currentHost
+                           && ServerListScreen.port[account.Server.index] == currentPort)));
+                if (sameServer && Char.myCharz() != null)
+                {
+                    string prevName = account.Info.Name;
+                    int prevCharId = account.Info.CharID;
+                    int prevIcon = account.Info.Icon;
+
                     account.Gold = Char.myCharz().xu;
                     account.Gem = Char.myCharz().luong;
                     account.Ruby = Char.myCharz().luongKhoa;
 
-                    account.Info.Name = Char.myCharz().cName;
-                    account.Info.CharID = Char.myCharz().charID;
+                    string newName = Char.myCharz().cName;
+                    int newCharId = Char.myCharz().charID;
+                    int newIcon = Char.myCharz().avatarz();
+
+                    account.Info.Name = newName;
+                    account.Info.CharID = newCharId;
                     account.Info.Gender = (sbyte)Char.myCharz().cgender;
                     account.Info.EXP = Char.myCharz().cPower;
                     account.Info.MaxHP = Char.myCharz().cHPFull;
                     account.Info.MaxMP = Char.myCharz().cMPFull;
-                    account.Info.Icon = Char.myCharz().avatarz();
+                    account.Info.Icon = newIcon;
                     if (Char.myCharz().havePet)
                     {
                         if (account.PetInfo == null)
@@ -508,6 +535,12 @@ namespace Mod
                     }
                     else
                         account.PetInfo = null;
+
+                    if (!string.IsNullOrEmpty(newName)
+                        && (prevName != newName || prevCharId != newCharId || prevIcon != newIcon))
+                    {
+                        InGameAccountManager.PersistAccounts();
+                    }
                 }
             }
             if (Char.myCharz().havePet && mSystem.currentTimeMillis() - lastTimeRequestPetInfo > delayRequestPetInfo)
@@ -741,6 +774,12 @@ namespace Mod
 
         internal static bool OnChatPopupMultiLine(string chat)
         {
+            if (AutoZone.OnServerZoneCooldownMessage(chat))
+            {
+                if (GameScr.info1 != null)
+                    GameScr.info1.addInfo(chat, 0);
+                return true;
+            }
             if (AutoTrainNewAccount.isEnabled || AutoSellTrashItems.IsRunning || AutoGoback.IsGoingBack || AutoLogin.IsRunning)
             {
                 GameScr.info1.addInfo(chat, 0);
@@ -794,6 +833,7 @@ namespace Mod
         internal static void OnAddInfoMe(string str)
         {
             Pk9rXmap.Info(str);
+            AutoZone.OnServerZoneCooldownMessage(str);
             if (LocalizedString.senzuBeanHarvested.StartsWithReversed(str))
                 AutoTrainNewAccount.isHarvestingPean = false;
             if (LocalizedString.free1hCharmReceived.ContainsReversed(str))

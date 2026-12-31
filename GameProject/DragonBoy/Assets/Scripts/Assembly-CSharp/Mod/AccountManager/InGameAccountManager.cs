@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -682,6 +682,46 @@ namespace Mod.AccountManager
                 SelectedServer = SelectedAccount.Server;
         }
 
+        internal static void PersistAccounts() => SaveDataAccounts();
+
+        internal static Account FindAccountByUsername(string username)
+        {
+            if (string.IsNullOrEmpty(username) || accounts == null)
+                return null;
+            for (int i = 0; i < accounts.Count; i++)
+            {
+                Account acc = accounts[i];
+                if (acc != null && string.Equals(acc.Username, username, StringComparison.OrdinalIgnoreCase))
+                    return acc;
+            }
+            return null;
+        }
+
+        private static string FormatAccountDisplayName(Account account)
+        {
+            if (account == null)
+                return "";
+            string user = (account.Username ?? "").Trim();
+            string charName = (account.Info != null ? (account.Info.Name ?? "") : "").Trim();
+            bool hasCharName = charName.Length > 0 && !charName.Equals("unknown", StringComparison.OrdinalIgnoreCase);
+            if (hasCharName && user.Length > 0)
+                return user + " (" + charName + ")";
+            if (hasCharName)
+                return charName;
+            return user;
+        }
+
+        private static string GetServerDisplayName(Account account)
+        {
+            if (account == null || account.Server == null)
+                return "";
+            if (account.Server.IsCustomIP())
+                return account.Server.name ?? "";
+            if (ServerListScreen.nameServer != null && account.Server.index >= 0 && account.Server.index < ServerListScreen.nameServer.Length)
+                return ServerListScreen.nameServer[account.Server.index];
+            return "";
+        }
+
         static void SaveDataAccounts()
         {
             Utils.SaveData("account_manager_accounts", JsonConvert.SerializeObject(accounts));
@@ -791,8 +831,8 @@ namespace Mod.AccountManager
             mFont mfont = mFont.tahoma_7b_dark;
             if (account.Type == AccountType.Unregistered)
                 mfont = mFont.tahoma_7b_green2;
-            mfont.drawString(g, account.Info.Name, offsetXAccountMainInfo, y + 5, 0);
-            string serverName = account.Server.IsCustomIP() ? account.Server.name : ServerListScreen.nameServer[account.Server.index];
+            mfont.drawString(g, FormatAccountDisplayName(account), offsetXAccountMainInfo, y + 5, 0);
+            string serverName = GetServerDisplayName(account);
             string lastTimeLogin = (account.LastTimeLogin != DateTime.MinValue ? (Strings.lastLogin + ": ") : "") + account.GetLastTimeLogin();
             if (mFont.tahoma_7_greySmall.getWidth(lastTimeLogin) + offsetXAccountMainInfo - currentAccountInfoX > WIDTH_ACCOUNT_INFO)
             {
@@ -822,10 +862,12 @@ namespace Mod.AccountManager
                 mFont.tahoma_7b_focus.drawString(g, Strings.master, currentAccountInfoX + WIDTH_ACCOUNT_INFO / 4 - mFont.tahoma_7b_focus.getWidth(Strings.master) / 2, y + offsetY, 0);
                 mFont.tahoma_7b_focus.drawString(g, mResources.pet, currentAccountInfoX + WIDTH_ACCOUNT_INFO * 3 / 4 - mFont.tahoma_7b_focus.getWidth(mResources.pet) / 2, y + offsetY, 0);
                 offsetY += 5;
-                g.fillRect(center, y + offsetY, 1, 58);
+                g.fillRect(center, y + offsetY, 1, 68);
                 offsetY += 7;
-                mFont.tahoma_7_greySmall.drawString(g, "CharID: " + account.Info.CharID, currentAccountInfoX + 10, y + offsetY, 0);
+                mFont.tahoma_7_greySmall.drawString(g, "TK: " + (account.Username ?? ""), currentAccountInfoX + 10, y + offsetY, 0);
                 mFont.tahoma_7_greySmall.drawString(g, Strings.name + ": " + account.PetInfo.Name, currentAccountInfoX + 10 + WIDTH_ACCOUNT_INFO / 2, y + offsetY, 0);
+                offsetY += 10;
+                mFont.tahoma_7_greySmall.drawString(g, "CharID: " + account.Info.CharID, currentAccountInfoX + 10, y + offsetY, 0);
                 offsetY += 10;
                 mFont.tahoma_7_greySmall.drawString(g, mResources.HP + ": " + Utils.FormatWithSIPrefix(account.Info.MaxHP), currentAccountInfoX + 10, y + offsetY, 0);
                 mFont.tahoma_7_greySmall.drawString(g, mResources.HP + ": " + Utils.FormatWithSIPrefix(account.PetInfo.MaxHP), currentAccountInfoX + 10 + WIDTH_ACCOUNT_INFO / 2, y + offsetY, 0);
@@ -844,6 +886,8 @@ namespace Mod.AccountManager
             {
                 offsetY += 2;
                 offsetX += 20;
+                mFont.tahoma_7_greySmall.drawString(g, "TK: " + (account.Username ?? ""), currentAccountInfoX + 20, y + offsetY, 0);
+                offsetY += 10;
                 mFont.tahoma_7_greySmall.drawString(g, "CharID: " + account.Info.CharID, currentAccountInfoX + 20, y + offsetY, 0);
                 offsetY += 10;
                 mFont.tahoma_7_greySmall.drawString(g, mResources.HP + ": " + Utils.FormatWithSIPrefix(account.Info.MaxHP), currentAccountInfoX + 20, y + offsetY, 0);
@@ -1255,9 +1299,9 @@ namespace Mod.AccountManager
             mFont mfont = mFont.tahoma_7b_dark;
             if (account.Type == AccountType.Unregistered)
                 mfont = mFont.tahoma_7b_green2;
-            mfont.drawString(g, account.Info.Name, x + 80, y + 2, 0);
+            mfont.drawString(g, FormatAccountDisplayName(account), x + 80, y + 2, 0);
 
-            string serverName = account.Server.IsCustomIP() ? account.Server.name : ServerListScreen.nameServer[account.Server.index];
+            string serverName = GetServerDisplayName(account);
             mFont.tahoma_7_greySmall.drawString(g, account.GetLastTimeLogin(), x + 80, y + height - 12, 0);
             mFont.tahoma_7_greySmall.drawString(g, mResources.server + ' ' + serverName, x + 80, y + height - 22, 0);
             //g.setColor(new Color(0, 0, 0, .3f));

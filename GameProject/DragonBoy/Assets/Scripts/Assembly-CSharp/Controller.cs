@@ -2866,33 +2866,48 @@ public class Controller : IMessageHandler
 					if (itemMap3.itemMapID != itemMapID)
 						continue;
 					itemMap3.setPoint(Char.myCharz().cx, Char.myCharz().cy - 10);
-					string text7 = msg.reader().readUTF();
+					string text7 = string.Empty;
 					num = 0;
 					try
 					{
-						num = msg.reader().readShort();
-						if (itemMap3.template.type == 9)
+						// BE omits writeUTF() for non-equipment, non-currency items (type >= 5, id != 73/74/78)
+						// and only writes short pickedQty (2 bytes remaining). Avoid EOF in readUTF().
+						if (msg.reader().available() == 2)
 						{
 							num = msg.reader().readShort();
-							Char.myCharz().xu += num;
-							Char.myCharz().xuStr = Res.formatNumber(Char.myCharz().xu);
 						}
-						else if (itemMap3.template.type == 10)
+						else
 						{
-							num = msg.reader().readShort();
-							Char.myCharz().luong += num;
-							Char.myCharz().luongStr = mSystem.numberTostring(Char.myCharz().luong);
-						}
-						else if (itemMap3.template.type == 34)
-						{
-							num = msg.reader().readShort();
-							Char.myCharz().luongKhoa += num;
-							Char.myCharz().luongKhoaStr = mSystem.numberTostring(Char.myCharz().luongKhoa);
+							text7 = msg.reader().readUTF();
+							if (msg.reader().available() >= 2)
+								num = msg.reader().readShort();
+							if (itemMap3.template.type == 9)
+							{
+								if (msg.reader().available() >= 2)
+									num = msg.reader().readShort();
+								Char.myCharz().xu += num;
+								Char.myCharz().xuStr = Res.formatNumber(Char.myCharz().xu);
+							}
+							else if (itemMap3.template.type == 10)
+							{
+								if (msg.reader().available() >= 2)
+									num = msg.reader().readShort();
+								Char.myCharz().luong += num;
+								Char.myCharz().luongStr = mSystem.numberTostring(Char.myCharz().luong);
+							}
+							else if (itemMap3.template.type == 34)
+							{
+								if (msg.reader().available() >= 2)
+									num = msg.reader().readShort();
+								Char.myCharz().luongKhoa += num;
+								Char.myCharz().luongKhoaStr = mSystem.numberTostring(Char.myCharz().luongKhoa);
+							}
 						}
 					}
 					catch (Exception)
 					{
 					}
+					Mod.PickMob.ItemPickHistory.Record(itemMap3, num, text7);
 					if (text7.Equals(string.Empty))
 					{
 						if (itemMap3.template.type == 9)

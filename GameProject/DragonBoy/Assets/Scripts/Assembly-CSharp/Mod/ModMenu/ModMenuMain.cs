@@ -432,6 +432,15 @@ namespace Mod.ModMenu
                 }),
                 new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
                 {
+                    ID = "PickHistory_Toggle",
+                    Title = "Lưu lịch sử nhặt đồ",
+                    Description = "Ghi lại vật phẩm đã nhặt kèm thời gian, số lượng, map và khu",
+                    GetValueFunc = () => ItemPickHistory.IsEnabled,
+                    SetValueAction = ItemPickHistory.SetEnabled,
+                    RMSName = "pick_history_enabled"
+                }),
+                new ModMenuItemBoolean(new ModMenuItemBooleanConfig()
+                {
                     ID = "PickMob_AttackMonsterBySendCommand_Toggle",
                     Title = Strings.pickMobAttackMonsterBySendCommandTitle,
                     Description = Strings.pickMobAttackMonsterBySendCommandDescription,
