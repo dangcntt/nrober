@@ -1261,4 +1261,9 @@ public class ConstItem {
     public static final short[][][] TrangBiKichHoat = {{Ao_TraiDat, Ao_Namek, Ao_Xayda,}, {Quan_TraiDat, Quan_Namek, Quan_Xayda},
     {Gang_TraiDat, Gang_Namek, Gang_Xayda}, {Giay_TraiDat, Giay_Namek, Giay_Xayda}, {Rada_Gender, Rada_Gender, Rada_Gender, Rada_Gender}};
 
+    // Vật phẩm Chuyển Sinh Thần Cảnh 120 tỷ (DBS storyline)
+    public static final int THAN_KHI_DAI_THIEN_SU = 2000;
+    public static final int MANH_QUYEN_TRUONG_THIEN_SU = 2001;
+    public static final int HOA_HON_HUY_DIET = 2002;
+
 }

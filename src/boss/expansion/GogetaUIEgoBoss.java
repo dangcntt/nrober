@@ -137,6 +137,14 @@ public class GogetaUIEgoBoss extends Boss {
             int manhId = Util.nextInt(1955, 1959);
             Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, manhId, Util.nextInt(1, 3), x - 50, y, ownerId));
         }
+        if (services.DivineAscensionService.gI().canAccess(plKill)) {
+            if (Util.isTrue(50, 100)) {
+                Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, consts.ConstItem.THAN_KHI_DAI_THIEN_SU, Util.nextInt(1, 2), x + 80, y, ownerId));
+            }
+            if (Util.isTrue(40, 100)) {
+                Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, consts.ConstItem.MANH_QUYEN_TRUONG_THIEN_SU, Util.nextInt(1, 2), x - 80, y, ownerId));
+            }
+        }
         String rareDrop = "";
         if (roll <= 5) rareDrop = "CT Gogeta #" + costumeId + " (VV)";
         else if (roll <= 20) rareDrop = "CT Gogeta #" + costumeId + " (7d)";

@@ -82,3 +82,14 @@ INSERT INTO `intrinsic` (`id`,`NAME`,`param_from_1`,`param_to_1`,`param_from_2`,
 INSERT INTO `intrinsic` (`id`,`NAME`,`param_from_1`,`param_to_1`,`param_from_2`,`param_to_2`,`icon`,`gender`) VALUES (37,'Hakai Tuyệt Diệt +p0% đến p1% sát thương',20,45,0,0,32065,5) ON DUPLICATE KEY UPDATE `NAME`=VALUES(`NAME`),`param_from_1`=VALUES(`param_from_1`),`param_to_1`=VALUES(`param_to_1`),`param_from_2`=VALUES(`param_from_2`),`param_to_2`=VALUES(`param_to_2`),`icon`=VALUES(`icon`),`gender`=VALUES(`gender`);
 
 -- Total skill JSON IDs allocated: 186..311
+
+-- 4) 3 New DBS Storyline Ascension Items (2000..2002, icons 32070..32072)
+INSERT INTO `item_template` (`id`, `TYPE`, `gender`, `NAME`, `description`, `level`, `icon_id`, `part`, `is_up_to_up`, `power_require`, `gold`, `gem`, `head`, `body`, `leg`) VALUES
+  (2000, 27, 3, 'Thần Khí Đại Thiên Sứ', 'Tinh thể Thần Khí tinh khiết do Đại Thiên Sứ kết tinh tại Cung Điện Zeno. Dùng để Chuyển Sinh Thần Cảnh 120 tỷ, đổi nhánh và khắc ấn SKH Thần.', 0, 32070, -1, 1, 0, 0, 0, -1, -1, -1),
+  (2001, 27, 3, 'Mảnh Quyền Trượng Thiên Sứ', 'Mảnh ngọc thời gian từ Quyền Trượng của Whis & Vados. Tín vật bắt buộc để bước vào nhánh Thiên Sứ.', 0, 32071, -1, 1, 0, 0, 0, -1, -1, -1),
+  (2002, 27, 3, 'Hỏa Hồn Hủy Diệt', 'Ngọn lửa tím Hakai trích xuất từ Ấn Hakaishin của Beerus & Toppo. Tín vật bắt buộc để bước vào nhánh Thần Hủy Diệt.', 0, 32072, -1, 1, 0, 0, 0, -1, -1, -1)
+ON DUPLICATE KEY UPDATE
+  `TYPE`=VALUES(`TYPE`), `gender`=VALUES(`gender`), `NAME`=VALUES(`NAME`),
+  `description`=VALUES(`description`), `level`=VALUES(`level`), `icon_id`=VALUES(`icon_id`),
+  `part`=VALUES(`part`), `is_up_to_up`=VALUES(`is_up_to_up`), `power_require`=VALUES(`power_require`),
+  `gold`=VALUES(`gold`), `gem`=VALUES(`gem`), `head`=VALUES(`head`), `body`=VALUES(`body`), `leg`=VALUES(`leg`);

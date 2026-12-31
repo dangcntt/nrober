@@ -110,6 +110,14 @@ public class BrolySuperBoss extends Boss {
         if (EventManager.FEATURE_UPGRADE_PLUS_10 && Util.isTrue(35, 100)) {
             Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, CombineSystem.ITEM_DA_NANG_CAP_10, 1, x + 35, y, ownerId));
         }
+        if (services.DivineAscensionService.gI().canAccess(plKill)) {
+            if (Util.isTrue(40, 100)) {
+                Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, consts.ConstItem.THAN_KHI_DAI_THIEN_SU, Util.nextInt(1, 2), x + 55, y, ownerId));
+            }
+            if (Util.isTrue(35, 100)) {
+                Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, consts.ConstItem.HOA_HON_HUY_DIET, 1, x - 55, y, ownerId));
+            }
+        }
         String rareDrop = "";
         if (roll <= 6) rareDrop = "CT Broly Super #" + costumeId + " (VV)";
         else if (roll <= 24) rareDrop = "CT Broly Super #" + costumeId + " (7d)";

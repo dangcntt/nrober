@@ -126,6 +126,17 @@ public class UltimateHearts extends Boss {
         if (EventManager.FEATURE_UPGRADE_PLUS_10 && Util.isTrue(30, 100)) {
             Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, CombineSystem.ITEM_DA_NANG_CAP_10, 1, x + 35, y, ownerId));
         }
+        if (services.DivineAscensionService.gI().canAccess(plKill)) {
+            if (Util.isTrue(35, 100)) {
+                Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, consts.ConstItem.THAN_KHI_DAI_THIEN_SU, Util.nextInt(1, 2), x + 55, y, ownerId));
+            }
+            if (Util.isTrue(25, 100)) {
+                Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, consts.ConstItem.MANH_QUYEN_TRUONG_THIEN_SU, 1, x - 55, y, ownerId));
+            }
+            if (Util.isTrue(25, 100)) {
+                Service.gI().dropItemMap(this.zone, new ItemMap(this.zone, consts.ConstItem.HOA_HON_HUY_DIET, 1, x + 75, y, ownerId));
+            }
+        }
         String rareDrop = "";
         if (roll <= 5) rareDrop = "CT Ultimate Hearts (VV)";
         else if (roll <= 20) rareDrop = "CT Ultimate Hearts (7d)";

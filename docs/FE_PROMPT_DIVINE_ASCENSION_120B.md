@@ -3,7 +3,7 @@
 
 > **Copy toàn bộ nội dung file này gửi cho Agent/Dev FE Unity (`origin/client-unity`).**  
 > **FE có thể code & test VFX song song NGAY HÔM NAY (không cần đợi BE push xong)** bằng mock-trigger local (`F9/F10`) theo đúng hợp đồng byte bên dưới.  
-> **Phiên bản dữ liệu BE sẽ bump:** `DataGame.vsData = 15` · `DataGame.vsSkill = 2` · `DataGame.vsItem = 29`.
+> **Phiên bản dữ liệu BE sẽ bump:** `DataGame.vsData = 15` · `DataGame.vsSkill = 2` · `DataGame.vsItem = 30`.
 
 ---
 
@@ -53,9 +53,13 @@
 | 8 | `34` — Thập Nhị Vũ Trụ Trận | `31957` | `43` — Thiên Hà Hủy Diệt Cầu | `32057` |
 | 9 | `35` — Thiên Phạt Đại Thiên Sứ | `31958` | `44` — Hakai Tuyệt Diệt | `32058` |
 
-### 2.3 12 Icon Nội Tại (`x1..x4`)
+### 2.3 12 Icon Nội Tại & 3 Icon Vật Phẩm Chuyển Sinh (`x1..x4`)
 - **Thiên Sứ (`gender = 4`, `id 26..31`):** `31960..31965`
 - **Thần Hủy Diệt (`gender = 5`, `id 32..37`):** `32060..32065`
+- **3 Vật phẩm cốt truyện DBS (`item_template 2000..2002`):**
+  - `2000` — **Thần Khí Đại Thiên Sứ** (`icon 32070`)
+  - `2001` — **Mảnh Quyền Trượng Thiên Sứ** (`icon 32071`)
+  - `2002` — **Hỏa Hồn Hủy Diệt** (`icon 32072`)
 *(Lưu ý: `gender = 3` giữ nguyên cho 3 hành tinh gốc!)*
 
 ### 2.4 Bộ 20 Texture VFX Additive Nền Đen `#000000` (Đóng gói vào `Assets/Resources/DivineVFX/`)

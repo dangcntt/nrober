@@ -112,6 +112,21 @@ public class Whis extends TrainingBoss {
             Service.gI().sendMoney(plKill);
             PlayerDAO.updatePlayer(plKill);
 
+            if (services.DivineAscensionService.gI().canAccess(plKill)) {
+                boolean droppedAny = false;
+                if (Util.isTrue(35, 100)) {
+                    grantDivineReward(plKill, consts.ConstItem.THAN_KHI_DAI_THIEN_SU, "Thần Khí Đại Thiên Sứ");
+                    droppedAny = true;
+                }
+                if (this.level >= 5 && Util.isTrue(50, 100)) {
+                    grantDivineReward(plKill, consts.ConstItem.MANH_QUYEN_TRUONG_THIEN_SU, "Mảnh Quyền Trượng Thiên Sứ");
+                    droppedAny = true;
+                }
+                if (droppedAny) {
+                    services.InventoryService.gI().sendItemBags(plKill);
+                }
+            }
+
             if (playerAtt != null && playerAtt.traning != null) {
                 try {
                     playerAtt.traning.setTop((int) level);
@@ -122,6 +137,18 @@ public class Whis extends TrainingBoss {
                     e.printStackTrace();
                 }
             }
+        }
+    }
+
+    private void grantDivineReward(Player plKill, int itemId, String itemName) {
+        item.Item reward = services.ItemService.gI().createNewItem((short) itemId, 1);
+        if (services.InventoryService.gI().addItemBag(plKill, reward)) {
+            Service.gI().sendThongBao(plKill, "Bạn nhận được 1 " + itemName + " từ Whis!");
+        } else if (this.zone != null) {
+            int x = this.location.x;
+            int y = this.zone.map.yPhysicInTop(x, this.location.y - 24);
+            Service.gI().dropItemMap(this.zone, new map.ItemMap(this.zone, itemId, 1, x, y, plKill.id));
+            Service.gI().sendThongBao(plKill, "Hành trang đầy! " + itemName + " đã rơi ra đất!");
         }
     }
 

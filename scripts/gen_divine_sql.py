@@ -221,6 +221,33 @@ def generate_sql() -> None:
         )
     lines.append("")
     lines.append(f"-- Total skill JSON IDs allocated: 186..{next_id[0] - 1}")
+    lines.append("")
+    lines.append("-- 4) 3 New DBS Storyline Ascension Items (2000..2002, icons 32070..32072)")
+    lines.append(
+        "INSERT INTO `item_template` (`id`, `TYPE`, `gender`, `NAME`, `description`, `level`, `icon_id`, `part`, `is_up_to_up`, `power_require`, `gold`, `gem`, `head`, `body`, `leg`) VALUES"
+    )
+    lines.append(
+        "  (2000, 27, 3, 'Thần Khí Đại Thiên Sứ', 'Tinh thể Thần Khí tinh khiết do Đại Thiên Sứ kết tinh tại Cung Điện Zeno. Dùng để Chuyển Sinh Thần Cảnh 120 tỷ, đổi nhánh và khắc ấn SKH Thần.', 0, 32070, -1, 1, 0, 0, 0, -1, -1, -1),"
+    )
+    lines.append(
+        "  (2001, 27, 3, 'Mảnh Quyền Trượng Thiên Sứ', 'Mảnh ngọc thời gian từ Quyền Trượng của Whis & Vados. Tín vật bắt buộc để bước vào nhánh Thiên Sứ.', 0, 32071, -1, 1, 0, 0, 0, -1, -1, -1),"
+    )
+    lines.append(
+        "  (2002, 27, 3, 'Hỏa Hồn Hủy Diệt', 'Ngọn lửa tím Hakai trích xuất từ Ấn Hakaishin của Beerus & Toppo. Tín vật bắt buộc để bước vào nhánh Thần Hủy Diệt.', 0, 32072, -1, 1, 0, 0, 0, -1, -1, -1)"
+    )
+    lines.append("ON DUPLICATE KEY UPDATE")
+    lines.append(
+        "  `TYPE`=VALUES(`TYPE`), `gender`=VALUES(`gender`), `NAME`=VALUES(`NAME`),"
+    )
+    lines.append(
+        "  `description`=VALUES(`description`), `level`=VALUES(`level`), `icon_id`=VALUES(`icon_id`),"
+    )
+    lines.append(
+        "  `part`=VALUES(`part`), `is_up_to_up`=VALUES(`is_up_to_up`), `power_require`=VALUES(`power_require`),"
+    )
+    lines.append(
+        "  `gold`=VALUES(`gold`), `gem`=VALUES(`gem`), `head`=VALUES(`head`), `body`=VALUES(`body`), `leg`=VALUES(`leg`);"
+    )
     SQL_OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"Generated {SQL_OUT} ({len(lines)} lines, skill JSON IDs 186..{next_id[0]-1})")
 

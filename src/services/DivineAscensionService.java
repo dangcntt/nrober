@@ -61,17 +61,22 @@ public class DivineAscensionService {
 
     // Mốc sức mạnh & phí Chuyển Sinh Thần Cảnh 120 tỷ (dễ chỉnh 1 chỗ)
     public static final long REQ_POWER = 120_000_000_000L;
-    public static final int COST_FIRST_TV = 200;
-    public static final int COST_FIRST_GEM = 5000;
-    public static final int COST_FIRST_HON_BT = 200;
+    public static final int COST_FIRST_TV = 500;
+    public static final int COST_FIRST_GEM = 20000;
+    public static final int COST_FIRST_THAN_KHI = 50;
+    public static final int COST_FIRST_RELIC = 30;
 
-    public static final int COST_SWITCH_PATH_TV = 100;
-    public static final int COST_SWITCH_PATH_GEM = 3000;
+    public static final int COST_SWITCH_PATH_TV = 250;
+    public static final int COST_SWITCH_PATH_GEM = 10000;
+    public static final int COST_SWITCH_PATH_THAN_KHI = 15;
+    public static final int COST_SWITCH_PATH_RELIC = 15;
     public static final long SWITCH_PATH_CD_MS = 24L * 60L * 60L * 1000L;
     public static final long SWITCH_FORM_CD_MS = 10_000L;
     public static final long TOGGLE_ACTIVE_CD_MS = 30_000L;
 
-    public static final int COST_STAMP_SKH_TV = 50;
+    public static final int COST_STAMP_SKH_TV = 100;
+    public static final int COST_STAMP_SKH_THAN_KHI = 5;
+    public static final int COST_STAMP_SKH_RELIC = 5;
 
     // Mã option 172 param cho 6 bộ SKH Thần Cảnh (tránh param 1..5 của AscensionService)
     public static final int SKH_DAI_THIEN_SU = 201;
@@ -260,7 +265,10 @@ public class DivineAscensionService {
             String msg = "Chuyển Sinh Thần Cảnh (120 tỷ sức mạnh)\n"
                     + "Giữ nguyên 100% sức mạnh, vàng ngọc, đồ đạc, đệ tử & nhiệm vụ.\n"
                     + "Chi phí lần đầu: " + COST_FIRST_TV + " Thỏi Vàng, "
-                    + Util.numberToMoney(COST_FIRST_GEM) + " Ngọc, " + COST_FIRST_HON_BT + " Hồn Bông Tai.\n\n"
+                    + Util.numberToMoney(COST_FIRST_GEM) + " Ngọc, "
+                    + COST_FIRST_THAN_KHI + " Thần Khí ĐTS\n"
+                    + "+ " + COST_FIRST_RELIC + " Mảnh Quyền Trượng TS (nếu chọn Thiên Sứ)\n"
+                    + "hoặc " + COST_FIRST_RELIC + " Hỏa Hồn Hủy Diệt (nếu chọn Thần Hủy Diệt).\n\n"
                     + "Hãy chọn 1 trong 2 cảnh giới tối thượng:";
             NpcService.gI().createMenuConMeo(player, ConstNpc.MENU_DIVINE_CHOOSE_PATH, -1, msg,
                     "Thiên Sứ\n(Thời Gian)",
@@ -271,12 +279,19 @@ public class DivineAscensionService {
             String formName = getFormName(player.divinePath, player.divineForm);
             String stateStr = player.divineActive ? "Đang bật Thần" : "Hoàn Phàm (Gốc)";
             String toggleBtn = player.divineActive ? "Hoàn Phàm\n(Về Gốc)" : "Bật Dạng\nThần";
-            String otherPath = player.divinePath == ConstPlayer.DIVINE_PATH_THIEN_SU ? "Thần Hủy Diệt" : "Thiên Sứ";
+            byte otherCode = player.divinePath == ConstPlayer.DIVINE_PATH_THIEN_SU
+                    ? ConstPlayer.DIVINE_PATH_THAN_HUY_DIET
+                    : ConstPlayer.DIVINE_PATH_THIEN_SU;
+            String otherPath = getPathName(otherCode);
             String msg = "Cảnh giới hiện tại: " + pathName + " (" + formName + ")\n"
                     + "Trạng thái: " + stateStr + "\n"
                     + "Đổi nhánh sang " + otherPath + ": " + COST_SWITCH_PATH_TV + " TV + "
-                    + Util.numberToMoney(COST_SWITCH_PATH_GEM) + " Ngọc (CD 24h).\n"
-                    + "Khắc Ấn SKH Thần Cảnh lên đồ đang mặc: " + COST_STAMP_SKH_TV + " TV / món.";
+                    + Util.numberToMoney(COST_SWITCH_PATH_GEM) + " Ngọc + "
+                    + COST_SWITCH_PATH_THAN_KHI + " Thần Khí ĐTS + "
+                    + COST_SWITCH_PATH_RELIC + " " + getRelicName(otherCode) + " (CD 24h).\n"
+                    + "Khắc Ấn SKH Thần: " + COST_STAMP_SKH_TV + " TV + "
+                    + COST_STAMP_SKH_THAN_KHI + " Thần Khí ĐTS + "
+                    + COST_STAMP_SKH_RELIC + " " + getRelicName(player.divinePath) + ".";
             NpcService.gI().createMenuConMeo(player, ConstNpc.MENU_DIVINE_MAIN, -1, msg,
                     "Đổi Dạng\nĐầu (3 kiểu)",
                     toggleBtn,
@@ -328,7 +343,9 @@ public class DivineAscensionService {
                         NpcService.gI().createMenuConMeo(player, ConstNpc.MENU_DIVINE_CONFIRM_SWITCH_PATH, -1,
                                 "Đổi nhánh sang " + getPathName(other) + "?\n"
                                 + "Phí: " + COST_SWITCH_PATH_TV + " Thỏi Vàng + "
-                                + Util.numberToMoney(COST_SWITCH_PATH_GEM) + " Ngọc (CD 24h).\n"
+                                + Util.numberToMoney(COST_SWITCH_PATH_GEM) + " Ngọc + "
+                                + COST_SWITCH_PATH_THAN_KHI + " Thần Khí ĐTS + "
+                                + COST_SWITCH_PATH_RELIC + " " + getRelicName(other) + " (CD 24h).\n"
                                 + "Giữ nguyên 100% sức mạnh, đồ đạc & nhiệm vụ.",
                                 "Xác nhận\nđổi nhánh", "Hủy");
                     }
@@ -359,15 +376,16 @@ public class DivineAscensionService {
     }
 
     private void openSkhStampMenu(Player player) {
+        String costInfo = "\nPhí: " + COST_STAMP_SKH_TV + " TV + "
+                + COST_STAMP_SKH_THAN_KHI + " Thần Khí ĐTS + "
+                + COST_STAMP_SKH_RELIC + " " + getRelicName(player.divinePath) + " / lượt (tự chọn 1 bộ):";
         if (player.divinePath == ConstPlayer.DIVINE_PATH_THIEN_SU) {
             NpcService.gI().createMenuConMeo(player, ConstNpc.MENU_DIVINE_SKH_CONVERT, -1,
-                    "Khắc Ấn SKH Thiên Sứ lên toàn bộ 5 món đang mặc (Áo/Quần/Găng/Giày/Rađa)\nPhí: "
-                    + COST_STAMP_SKH_TV + " Thỏi Vàng / lượt (tự chọn 1 bộ):",
+                    "Khắc Ấn SKH Thiên Sứ lên toàn bộ 5 món đang mặc (Áo/Quần/Găng/Giày/Rađa)" + costInfo,
                     "Set Đại\nThiên Sứ", "Set\nMerus", "Set\nWhis", "Hủy");
         } else {
             NpcService.gI().createMenuConMeo(player, ConstNpc.MENU_DIVINE_SKH_CONVERT, -1,
-                    "Khắc Ấn SKH Thần Hủy Diệt lên toàn bộ 5 món đang mặc (Áo/Quần/Găng/Giày/Rađa)\nPhí: "
-                    + COST_STAMP_SKH_TV + " Thỏi Vàng / lượt (tự chọn 1 bộ):",
+                    "Khắc Ấn SKH Thần Hủy Diệt lên toàn bộ 5 món đang mặc (Áo/Quần/Găng/Giày/Rađa)" + costInfo,
                     "Set\nBeerus", "Set Toppo\nHakaishin", "Set Bản Ngã\nTối Thượng", "Hủy");
         }
     }
@@ -377,7 +395,7 @@ public class DivineAscensionService {
             Service.gI().sendThongBao(player, "Cần tối thiểu 120 tỷ sức mạnh để Chuyển Sinh Thần Cảnh!");
             return;
         }
-        if (!chargeMaterials(player, COST_FIRST_TV, COST_FIRST_GEM, COST_FIRST_HON_BT)) {
+        if (!chargeMaterials(player, COST_FIRST_TV, COST_FIRST_GEM, COST_FIRST_THAN_KHI, getRelicItemId(path), COST_FIRST_RELIC)) {
             return;
         }
         DivineState st = getState(player.id);
@@ -407,7 +425,8 @@ public class DivineAscensionService {
             Service.gI().sendThongBao(player, "Đang hồi chiêu đổi nhánh, vui lòng đợi thêm " + remMin + " phút!");
             return;
         }
-        if (!chargeMaterials(player, COST_SWITCH_PATH_TV, COST_SWITCH_PATH_GEM, 0)) {
+        if (!chargeMaterials(player, COST_SWITCH_PATH_TV, COST_SWITCH_PATH_GEM,
+                COST_SWITCH_PATH_THAN_KHI, getRelicItemId(newPath), COST_SWITCH_PATH_RELIC)) {
             return;
         }
         st.path = newPath;
@@ -483,7 +502,8 @@ public class DivineAscensionService {
         if (player.inventory == null || player.inventory.itemsBody == null || player.inventory.itemsBody.size() < 5) {
             return;
         }
-        if (!chargeMaterials(player, COST_STAMP_SKH_TV, 0, 0)) {
+        if (!chargeMaterials(player, COST_STAMP_SKH_TV, 0,
+                COST_STAMP_SKH_THAN_KHI, getRelicItemId(player.divinePath), COST_STAMP_SKH_RELIC)) {
             return;
         }
         int param = (player.divinePath == ConstPlayer.DIVINE_PATH_THIEN_SU)
@@ -614,7 +634,19 @@ public class DivineAscensionService {
         }
     }
 
-    private boolean chargeMaterials(Player player, int tvNeed, int gemNeed, int honBtNeed) {
+    public static int getRelicItemId(byte path) {
+        return path == ConstPlayer.DIVINE_PATH_THIEN_SU
+                ? ConstItem.MANH_QUYEN_TRUONG_THIEN_SU
+                : ConstItem.HOA_HON_HUY_DIET;
+    }
+
+    public static String getRelicName(byte path) {
+        return path == ConstPlayer.DIVINE_PATH_THIEN_SU
+                ? "Mảnh Quyền Trượng Thiên Sứ"
+                : "Hỏa Hồn Hủy Diệt";
+    }
+
+    private boolean chargeMaterials(Player player, int tvNeed, int gemNeed, int thanKhiNeed, int relicItemId, int relicNeed) {
         synchronized (player.inventory) {
             if (gemNeed > 0 && player.inventory.gem < gemNeed) {
                 Service.gI().sendThongBao(player, "Thiếu " + Util.numberToMoney(gemNeed - player.inventory.gem) + " Ngọc Xanh!");
@@ -626,10 +658,19 @@ public class DivineAscensionService {
                 Service.gI().sendThongBao(player, "Thiếu " + (tvNeed - have) + " Thỏi Vàng!");
                 return false;
             }
-            Item btItem = honBtNeed > 0 ? InventoryService.gI().findItemBag(player, ConstItem.MANH_HON_BONG_TAI) : null;
-            if (honBtNeed > 0 && (btItem == null || btItem.quantity < honBtNeed)) {
-                int have = btItem == null ? 0 : btItem.quantity;
-                Service.gI().sendThongBao(player, "Thiếu " + (honBtNeed - have) + " Mảnh Hồn Bông Tai!");
+            Item thanKhiItem = thanKhiNeed > 0 ? InventoryService.gI().findItemBag(player, ConstItem.THAN_KHI_DAI_THIEN_SU) : null;
+            if (thanKhiNeed > 0 && (thanKhiItem == null || thanKhiItem.quantity < thanKhiNeed)) {
+                int have = thanKhiItem == null ? 0 : thanKhiItem.quantity;
+                Service.gI().sendThongBao(player, "Thiếu " + (thanKhiNeed - have) + " Thần Khí Đại Thiên Sứ!");
+                return false;
+            }
+            Item relicItem = relicNeed > 0 ? InventoryService.gI().findItemBag(player, relicItemId) : null;
+            if (relicNeed > 0 && (relicItem == null || relicItem.quantity < relicNeed)) {
+                int have = relicItem == null ? 0 : relicItem.quantity;
+                String rName = relicItemId == ConstItem.MANH_QUYEN_TRUONG_THIEN_SU
+                        ? "Mảnh Quyền Trượng Thiên Sứ"
+                        : "Hỏa Hồn Hủy Diệt";
+                Service.gI().sendThongBao(player, "Thiếu " + (relicNeed - have) + " " + rName + "!");
                 return false;
             }
             if (gemNeed > 0) {
@@ -638,8 +679,11 @@ public class DivineAscensionService {
             if (tvNeed > 0 && tvItem != null) {
                 InventoryService.gI().subQuantityItemsBag(player, tvItem, tvNeed);
             }
-            if (honBtNeed > 0 && btItem != null) {
-                InventoryService.gI().subQuantityItemsBag(player, btItem, honBtNeed);
+            if (thanKhiNeed > 0 && thanKhiItem != null) {
+                InventoryService.gI().subQuantityItemsBag(player, thanKhiItem, thanKhiNeed);
+            }
+            if (relicNeed > 0 && relicItem != null) {
+                InventoryService.gI().subQuantityItemsBag(player, relicItem, relicNeed);
             }
             InventoryService.gI().sendItemBags(player);
             PlayerService.gI().sendInfoHpMpMoney(player);
