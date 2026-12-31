@@ -81,11 +81,23 @@ function admin_enrich_giftcode_items(PDO $pdo, array $rawItems): array
         if (!is_array($it)) {
             continue;
         }
-        $iid = isset($it['id']) ? (int)$it['id'] : -1;
-        if ($iid < 0) {
+        $iid = isset($it['id']) ? (int)$it['id'] : -99;
+        if ($iid < -3) {
             continue;
         }
         $qty = max(1, (int)($it['quantity'] ?? 1));
+        if ($iid === -1) {
+            $out[] = ['id' => -1, 'name' => 'Vàng', 'exists' => true, 'icon_id' => 930, 'quantity' => $qty, 'options' => []];
+            continue;
+        }
+        if ($iid === -2) {
+            $out[] = ['id' => -2, 'name' => 'Ngọc Xanh', 'exists' => true, 'icon_id' => 932, 'quantity' => $qty, 'options' => []];
+            continue;
+        }
+        if ($iid === -3) {
+            $out[] = ['id' => -3, 'name' => 'Hồng Ngọc', 'exists' => true, 'icon_id' => 7743, 'quantity' => $qty, 'options' => []];
+            continue;
+        }
         $meta = $itemMeta[$iid] ?? null;
         $opts = [];
         if (!empty($it['options']) && is_array($it['options'])) {
@@ -2297,7 +2309,7 @@ try {
             }
             $id = (int)($in['id'] ?? 0);
             $code = trim((string)($in['code'] ?? ''));
-            $countLeft = max(0, (int)($in['count_left'] ?? 100));
+            $countLeft = max(-1, (int)($in['count_left'] ?? 100));
             $detail = trim((string)($in['detail'] ?? '[]'));
             $expiredRaw = trim((string)($in['expired'] ?? '2037-12-31 17:00:00'));
 

@@ -14,6 +14,13 @@ $extraHeadHtml = '<link rel="stylesheet" href="view/static/css/forum-epic.css?v=
 $topPower5 = get_top_power($pdo, 5);
 $topSuper5 = get_top_super_rank($pdo, 5);
 $latestForumPosts = forum_get_home_posts($pdo, 5);
+$openTestCodes = [];
+try {
+    $stOt = $pdo->query("SELECT code FROM giftcode WHERE code LIKE 'OPENTEST%' AND (count_left = -1 OR count_left > 0) AND (expired IS NULL OR expired > NOW()) ORDER BY id ASC LIMIT 30");
+    $openTestCodes = $stOt ? $stOt->fetchAll(PDO::FETCH_COLUMN) : [];
+} catch (Throwable $e) {
+    $openTestCodes = [];
+}
 $maxPower = !empty($topPower5) ? max(1, (int)$topPower5[0]['power']) : 1;
 
 require __DIR__ . '/includes/portal_header.php';
@@ -280,6 +287,55 @@ require __DIR__ . '/includes/portal_header.php';
           </div>
         </div>
       </section>
+
+      <?php if (!empty($openTestCodes)): ?>
+      <section class="nro-panel" aria-label="Giftcode Open Test">
+        <div class="nro-panel-head">
+          <h2 class="nro-panel-title">
+            <span aria-hidden="true">🎁</span>
+            Giftcode Open Test (<?= count($openTestCodes) ?> mã — mỗi mã nhập 1 lần)
+          </h2>
+          <a class="nro-panel-link" href="bai-viet.php?id=143">Xem chi tiết phần thưởng →</a>
+        </div>
+        <div class="nro-panel-body">
+          <p style="margin:0 0 10px;font-size:13px;color:var(--ink-muted);">
+            Bấm trực tiếp vào mã để <strong>copy 1 chạm</strong>, sau đó vào game gặp <strong>Ông Gôhan → GiftCode</strong>. Chừa sẵn ít nhất <strong>10 ô hành trang trống</strong>.
+          </p>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;">
+            <?php foreach ($openTestCodes as $otCode): ?>
+              <button type="button" class="btn btn-gold" data-copy-code="<?= e((string)$otCode) ?>" onclick="window.__copyOtCode(this)" style="font-size:12.5px;padding:8px 10px;font-weight:800;letter-spacing:.3px;cursor:pointer;">
+                <?= e((string)$otCode) ?>
+              </button>
+            <?php endforeach; ?>
+          </div>
+          <script>
+            window.__copyOtCode = function(btn) {
+              var code = btn.getAttribute('data-copy-code') || '';
+              if (!code) return;
+              var done = function() {
+                var prev = btn.textContent;
+                btn.textContent = 'Đã copy!';
+                btn.disabled = true;
+                setTimeout(function(){ btn.textContent = prev; btn.disabled = false; }, 1200);
+              };
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(code).then(done).catch(function(){
+                  var ta = document.createElement('textarea');
+                  ta.value = code; document.body.appendChild(ta); ta.select();
+                  try { document.execCommand('copy'); } catch (e) {}
+                  document.body.removeChild(ta); done();
+                });
+              } else {
+                var ta = document.createElement('textarea');
+                ta.value = code; document.body.appendChild(ta); ta.select();
+                try { document.execCommand('copy'); } catch (e) {}
+                document.body.removeChild(ta); done();
+              }
+            };
+          </script>
+        </div>
+      </section>
+      <?php endif; ?>
 
       <?php if (!empty($latestForumPosts)): ?>
       <section class="nro-panel" aria-label="Diễn đàn và bản tin mới nhất">
