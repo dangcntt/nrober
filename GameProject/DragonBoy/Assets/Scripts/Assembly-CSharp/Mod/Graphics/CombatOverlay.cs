@@ -11,8 +11,9 @@ namespace Mod.Graphics
         private static readonly string[] IntCache = new string[1000];
         private static readonly string[] DecCache = new string[100]; // 0.0 .. 9.9
 
-        private static string lastHpText = "";
-        private static long lastHpVal = -1L;
+        private const int HP_CACHE_SIZE = 8;
+        private static readonly long[] hpCacheVals = new long[HP_CACHE_SIZE] { -1, -1, -1, -1, -1, -1, -1, -1 };
+        private static readonly string[] hpCacheTexts = new string[HP_CACHE_SIZE];
 
         static CombatOverlay()
         {
@@ -43,18 +44,21 @@ namespace Mod.Graphics
 
         internal static string FormatCompactHp(long hp)
         {
-            if (hp == lastHpVal)
-                return lastHpText;
-            lastHpVal = hp;
+            int slot = (int)(((ulong)hp ^ ((ulong)hp >> 11)) & (HP_CACHE_SIZE - 1));
+            if (hpCacheVals[slot] == hp && hpCacheTexts[slot] != null)
+                return hpCacheTexts[slot];
+            string text;
             if (hp >= 1_000_000_000L)
-                lastHpText = (hp / 1_000_000_000d).ToString("0.#") + "B";
+                text = (hp / 1_000_000_000d).ToString("0.#") + "B";
             else if (hp >= 1_000_000L)
-                lastHpText = (hp / 1_000_000d).ToString("0.#") + "M";
+                text = (hp / 1_000_000d).ToString("0.#") + "M";
             else if (hp >= 1_000L)
-                lastHpText = (hp / 1_000d).ToString("0.#") + "K";
+                text = (hp / 1_000d).ToString("0.#") + "K";
             else
-                lastHpText = hp.ToString();
-            return lastHpText;
+                text = hp.ToString();
+            hpCacheVals[slot] = hp;
+            hpCacheTexts[slot] = text;
+            return text;
         }
     }
 }

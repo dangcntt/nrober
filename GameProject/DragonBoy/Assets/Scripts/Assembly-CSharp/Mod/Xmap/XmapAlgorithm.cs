@@ -40,16 +40,21 @@ namespace Mod.Xmap
                     break;
 
                 var neighbors = xmapData.links[cmap];
+                if (neighbors == null)
+                {
+                    visited[cmap] = true;
+                    continue;
+                }
                 var count = neighbors.Count;
                 for (int i = 0; i < count; i++)
                 {
                     var mapNext = neighbors[i];
                     var cost = 1;
-                    if (mapNext.type == TypeMapNext.NpcMenu && mapNext.info[0] == 38)
+                    if (mapNext.type == TypeMapNext.NpcMenu && mapNext.info != null && mapNext.info.Length > 0 && mapNext.info[0] == 38)
                         cost = 100;
 
                     int tentative = dist[cmap] + cost;
-                    if (tentative < dist[mapNext.to])
+                    if (mapNext.to >= 0 && mapNext.to < length && tentative < dist[mapNext.to])
                     {
                         dist[mapNext.to] = tentative;
                         prev[mapNext.to] = mapNext;
@@ -65,12 +70,14 @@ namespace Mod.Xmap
 
             var way = new List<MapNext>();
             var index = mapEnd;
+            int steps = 0;
             while (index != mapStart)
             {
-                if (!hasPrev[index])
+                if (!hasPrev[index] || steps >= length)
                     return null;
                 way.Add(prev[index]);
                 index = prev[index].mapStart;
+                steps++;
             }
             way.Reverse();
 

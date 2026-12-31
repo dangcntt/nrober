@@ -110,7 +110,7 @@ namespace Mod.Graphics
             if (lineTex == null)
             {
                 lineTex = new Texture2D(1, 1, TextureFormat.ARGB32, false);
-                lineTex.SetPixel(0, 1, Color.white);
+                lineTex.SetPixel(0, 0, Color.white);
                 lineTex.Apply();
             }
             if (aaLineTex == null)
@@ -147,9 +147,7 @@ namespace Mod.Graphics
             Texture2D texture2D = mGraphics.GetSolidTexture(color.r, color.g, color.b, color.a);
             Vector2 vector = new Vector2(x1, y1);
             Vector2 vector3 = new Vector2(x2, y2) - vector;
-            float angle = Mathf.Rad2Deg * Mathf.Atan(vector3.y / vector3.x);
-            if (vector3.x < 0f)
-                angle += 180f;
+            float angle = Mathf.Rad2Deg * Mathf.Atan2(vector3.y, vector3.x);
             GUIUtility.RotateAroundPivot(angle, vector);
             UnityEngine.Graphics.DrawTexture(new Rect(vector.x, vector.y, vector3.magnitude, thickness), texture2D);
             GUIUtility.RotateAroundPivot(-angle, vector);

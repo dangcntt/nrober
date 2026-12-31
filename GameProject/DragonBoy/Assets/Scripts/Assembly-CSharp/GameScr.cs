@@ -4760,7 +4760,7 @@ public class GameScr : mScreen, IChatable
 		}
 		if (mGraphics.zoomLevel <= 1 || Main.isIpod || Main.isIphone4)
 			flag = false;
-		if (flag && !isRongThanXuatHien)
+		if (flag && !isRongThanXuatHien && TileMap.imgLight != null)
 		{
 			int num2 = TileMap.pxw / (mGraphics.getImageWidth(TileMap.imgLight) + 50);
 			if (num2 <= 0)

@@ -38,15 +38,19 @@ namespace Mod.Auto
 
         private const int DEFAULT_MASK = 0x0F; // Cuồng nộ, Bổ huyết, Bổ khí, Giáp xên
         private const long CHECK_INTERVAL_MS = 1500L;
+        private const long RETRY_BACKOFF_MS = 6000L;
 
         internal static bool IsEnabled { get; private set; }
         private static int mask = DEFAULT_MASK;
         private static bool maskLoaded;
         private static long lastCheckMs;
+        private static readonly long[] lastTryMs = new long[Buffs.Length];
 
         internal static void SetState(bool value)
         {
             IsEnabled = value;
+            for (int i = 0; i < lastTryMs.Length; i++)
+                lastTryMs[i] = 0L;
             if (!ModMenuMain.IsLoadingData && GameScr.info1 != null)
                 GameScr.info1.addInfo("Auto dùng vật phẩm Buff: " + (IsEnabled ? "BẬT" : "TẮT"), 0);
         }
@@ -98,6 +102,11 @@ namespace Mod.Auto
                     continue;
                 BuffEntry b = Buffs[i];
                 if (ItemTime.isExistItem(b.IconT1) || (b.IconT2 > 0 && ItemTime.isExistItem(b.IconT2)))
+                {
+                    lastTryMs[i] = 0L;
+                    continue;
+                }
+                if (lastTryMs[i] != 0L && now - lastTryMs[i] < RETRY_BACKOFF_MS)
                     continue;
 
                 int bagIdx = -1;
@@ -108,6 +117,7 @@ namespace Mod.Auto
 
                 if (bagIdx >= 0)
                 {
+                    lastTryMs[i] = now;
                     Service.gI().useItem(0, 1, (sbyte)bagIdx, -1);
                     return; // one item per tick
                 }

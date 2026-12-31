@@ -896,14 +896,15 @@ namespace Mod.AccountManager
                 mfont = mFont.tahoma_7b_green2;
             mfont.drawString(g, FormatAccountDisplayName(account), offsetXAccountMainInfo, y + 5, 0);
             string serverName = GetServerDisplayName(account);
-            string lastTimeLogin = (account.LastTimeLogin != DateTime.MinValue ? (Strings.lastLogin + ": ") : "") + account.GetLastTimeLogin();
+            string rawLastLogin = account.GetLastTimeLogin();
+            string lastTimeLogin = (account.LastTimeLogin != DateTime.MinValue ? (Strings.lastLogin + ": ") : "") + rawLastLogin;
             if (mFont.tahoma_7_greySmall.getWidth(lastTimeLogin) + offsetXAccountMainInfo - currentAccountInfoX > WIDTH_ACCOUNT_INFO)
             {
                 //g.setColor(new Color(0, 0, 0, .3f));
                 //g.fillRect(offsetXAccountMainInfo - 1, y + 19, 75, 1);
                 mFont.tahoma_7_greySmall.drawString(g, mResources.server + ' ' + serverName, offsetXAccountMainInfo, y + 15, 0);
                 mFont.tahoma_7_greySmall.drawString(g, Strings.lastLogin + ":", offsetXAccountMainInfo, y + 25, 0);
-                mFont.tahoma_7_greySmall.drawString(g, account.GetLastTimeLogin(), offsetXAccountMainInfo, y + 35, 0);
+                mFont.tahoma_7_greySmall.drawString(g, rawLastLogin, offsetXAccountMainInfo, y + 35, 0);
             }
             else
             {
@@ -964,17 +965,20 @@ namespace Mod.AccountManager
             }
             offsetY += 5;
 
+            string goldStr = Utils.FormatWithSIPrefix(account.Gold);
+            string gemStr = Utils.FormatWithSIPrefix(account.Gem);
+            string rubyStr = Utils.FormatWithSIPrefix(account.Ruby);
             g.drawImage(Panel.imgXu, offsetX, y + offsetY);
             offsetX += Panel.imgXu.getWidth() + 5;
-            mFont.tahoma_7_greySmall.drawString(g, Utils.FormatWithSIPrefix(account.Gold), offsetX, y + offsetY, 0);
-            offsetX += mFont.tahoma_7_greySmall.getWidth(Utils.FormatWithSIPrefix(account.Gold)) + 5;
+            mFont.tahoma_7_greySmall.drawString(g, goldStr, offsetX, y + offsetY, 0);
+            offsetX += mFont.tahoma_7_greySmall.getWidth(goldStr) + 5;
             g.drawImage(Panel.imgLuong, offsetX, y + offsetY);
             offsetX += Panel.imgLuong.getWidth() + 5;
-            mFont.tahoma_7_greySmall.drawString(g, Utils.FormatWithSIPrefix(account.Gem), offsetX, y + offsetY, 0);
-            offsetX += mFont.tahoma_7_greySmall.getWidth(Utils.FormatWithSIPrefix(account.Gem)) + 5;
+            mFont.tahoma_7_greySmall.drawString(g, gemStr, offsetX, y + offsetY, 0);
+            offsetX += mFont.tahoma_7_greySmall.getWidth(gemStr) + 5;
             g.drawImage(Panel.imgLuongKhoa, offsetX, y + offsetY);
             offsetX += Panel.imgLuongKhoa.getWidth() + 5;
-            mFont.tahoma_7_greySmall.drawString(g, Utils.FormatWithSIPrefix(account.Ruby), offsetX, y + offsetY, 0);
+            mFont.tahoma_7_greySmall.drawString(g, rubyStr, offsetX, y + offsetY, 0);
             offsetY += 15;
             g.fillRect(currentAccountInfoX + 20, y + offsetY, WIDTH_ACCOUNT_INFO - 40, 1);
 
@@ -1332,31 +1336,32 @@ namespace Mod.AccountManager
             Account account = accounts[i];
             EnsureSmallImage(account.Info.Icon);
             icons.TryGetValue(account.Info.Icon, out Texture2D icon);
-            if (icon != null)
-            {
-                float iconWidth = (height - 2) * icon.width / (float)icon.height;
-                BeginGroup(scrollableMenuAccounts.X, scrollableMenuAccounts.Y, scrollableMenuAccounts.Width, scrollableMenuAccounts.Height);
-                DrawTexture(10, i * height + 2 - scrollableMenuAccounts.CurrentOffset, iconWidth, height - 2, icon, ScaleMode.ScaleToFit);
-                GUI.EndGroup();
-            }
+            Texture2D petIcon = null;
             if (account.PetInfo != null)
             {
                 EnsureSmallImage(account.PetInfo.Icon);
-                icons.TryGetValue(account.PetInfo.Icon, out Texture2D petIcon);
+                icons.TryGetValue(account.PetInfo.Icon, out petIcon);
+            }
+            Texture2D overlay = GetOverlay(account.Info.Gender);
+            if (icon != null || petIcon != null || overlay != null)
+            {
+                int rowTop = i * height - scrollableMenuAccounts.CurrentOffset;
+                BeginGroup(scrollableMenuAccounts.X, scrollableMenuAccounts.Y, scrollableMenuAccounts.Width, scrollableMenuAccounts.Height);
+                if (icon != null)
+                {
+                    float iconWidth = (height - 2) * icon.width / (float)icon.height;
+                    DrawTexture(10, rowTop + 2, iconWidth, height - 2, icon, ScaleMode.ScaleToFit);
+                }
                 if (petIcon != null)
                 {
                     float iconWidth = height / 2f * petIcon.width / petIcon.height;
-                    BeginGroup(scrollableMenuAccounts.X, scrollableMenuAccounts.Y, scrollableMenuAccounts.Width, scrollableMenuAccounts.Height);
-                    DrawTexture(45, i * height - scrollableMenuAccounts.CurrentOffset + height / 2f, iconWidth, height / 2f, petIcon, ScaleMode.ScaleToFit);
-                    GUI.EndGroup();
+                    DrawTexture(45, rowTop + height / 2f, iconWidth, height / 2f, petIcon, ScaleMode.ScaleToFit);
                 }
-            }
-            Texture2D overlay = GetOverlay(account.Info.Gender);
-            if (overlay != null)
-            {
-                float overlayWidth = (height - 1) * overlay.width / (float)overlay.height;
-                BeginGroup(scrollableMenuAccounts.X, scrollableMenuAccounts.Y, scrollableMenuAccounts.Width, scrollableMenuAccounts.Height);
-                DrawTexture(width - overlayWidth, i * height - scrollableMenuAccounts.CurrentOffset + 1, overlayWidth, height - 1, overlay, ScaleMode.ScaleToFit);
+                if (overlay != null)
+                {
+                    float overlayWidth = (height - 1) * overlay.width / (float)overlay.height;
+                    DrawTexture(width - overlayWidth, rowTop + 1, overlayWidth, height - 1, overlay, ScaleMode.ScaleToFit);
+                }
                 GUI.EndGroup();
             }
             mFont mfont = mFont.tahoma_7b_dark;

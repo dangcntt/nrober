@@ -316,9 +316,9 @@ namespace Mod.Auto
                     // Calibrate observed armor only within sane bounds
                     if (diff >= 0L && diff <= lastOurAttackRawDmg)
                         calibratedDef = (calibratedDef < 0L) ? diff : Math.Max(calibratedDef, diff);
-                    // Detect hard per-hit cap (e.g., 5% or 10% max HP bosses)
-                    if (boss.cHPFull > 0 && hpDrop > 0L && hpDrop <= boss.cHPFull / 5L && hpDrop * 2L < lastOurAttackRawDmg)
-                        calibratedHitCap = hpDrop;
+                    // Detect hard per-hit cap (e.g., 5% or 10% max HP bosses) with sanity floor against tiny pet/DoT chips
+                    if (boss.cHPFull > 0 && hpDrop >= boss.cHPFull / 500L && hpDrop <= boss.cHPFull / 5L && hpDrop * 2L < lastOurAttackRawDmg)
+                        calibratedHitCap = (calibratedHitCap <= 0L) ? hpDrop : Math.Max(calibratedHitCap, hpDrop);
                     lastOurAttackAtMs = 0L;
                 }
                 lastTrackedBossHp = boss.cHP;
@@ -387,7 +387,8 @@ namespace Mod.Auto
                         ty = gy;
                 }
                 ty = Math.Max(24, Math.Min(Math.Max(24, TileMap.pxh - 24), ty));
-                Utils.TeleportMyChar(tx, ty);
+                if (Math.Abs(me.cx - tx) > 24 || Math.Abs(me.cy - ty) > 18)
+                    Utils.TeleportMyChar(tx, ty);
             }
 
             if (me.myskill != bestSkill && bestSkill.template != null)

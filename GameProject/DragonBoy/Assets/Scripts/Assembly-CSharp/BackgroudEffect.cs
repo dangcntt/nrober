@@ -410,7 +410,7 @@ public class BackgroudEffect
 			if (imgCloud1 == null)
 			{
 				imgCloud1 = GameCanvas.loadImage("/bg/fog1.png");
-				cloudw = imgCloud1.getWidth();
+				cloudw = (imgCloud1 != null) ? imgCloud1.getWidth() : 0;
 			}
 		}
 		else
@@ -532,6 +532,8 @@ public class BackgroudEffect
 		g.translate(-g.getTranslateX(), -g.getTranslateY());
 		if (typeEff == 4)
 		{
+			if (imgSao == null)
+				return;
 			for (int i = 0; i < sum; i++)
 			{
 				g.drawRegion(imgSao, 0, 16 * frame[i], 16, 16, 0, x[i], y[i], 0);
@@ -542,7 +544,9 @@ public class BackgroudEffect
 			g.setColor(16777215);
 			for (int j = 0; j < num; j++)
 			{
-				g.drawImage((wP[j] != 1) ? imgChamTron2 : imgChamTron1, x[j], y[j], 3);
+				Image dot = (wP[j] != 1) ? imgChamTron2 : imgChamTron1;
+				if (dot != null)
+					g.drawImage(dot, x[j], y[j], 3);
 			}
 		}
 	}
@@ -844,13 +848,18 @@ public class BackgroudEffect
 				paintCloud2(g);
 			return;
 		}
+		if (imgShip == null)
+			return;
 		g.drawRegion(imgShip, 0, 0, imgShip.getWidth(), imgShip.getHeight(), trans, xShip, yShip, 3);
 		if (way == 1 || way == 2)
 		{
-			int num2 = ((trans != 0) ? 25 : (-25));
-			g.drawRegion(imgFire1, 0, frameFire * 8, 20, 8, trans, xShip + num2, yShip + 5, 3);
+			if (imgFire1 != null)
+			{
+				int num2 = ((trans != 0) ? 25 : (-25));
+				g.drawRegion(imgFire1, 0, frameFire * 8, 20, 8, trans, xShip + num2, yShip + 5, 3);
+			}
 		}
-		else
+		else if (imgFire2 != null)
 		{
 			int num3 = ((trans != 0) ? (-11) : 11);
 			g.drawRegion(imgFire2, 0, frameFire * 18, 8, 18, trans, xShip + num3, yShip + 22, 3);

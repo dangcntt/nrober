@@ -170,18 +170,19 @@ namespace Mod.PickMob
                 }
                 ItemPicks.Clear();
                 IndexItemPick = 0;
-                for (int i = 0; i < GameScr.vItemMap.size(); i++)
+                if (GameScr.vItemMap != null && GameScr.vItemMap.size() > 0)
                 {
-                    ItemMap itemMap = (ItemMap)GameScr.vItemMap.elementAt(i);
-                    if (GetTpyePickItem(itemMap) != TypePickItem.CanNotPickItem)
+                    for (int i = 0; i < GameScr.vItemMap.size(); i++)
                     {
-                        ItemPicks.Add(itemMap);
+                        ItemMap itemMap = GameScr.vItemMap.elementAt(i) as ItemMap;
+                        if (itemMap != null && GetTpyePickItem(itemMap) != TypePickItem.CanNotPickItem)
+                            ItemPicks.Add(itemMap);
                     }
-                }
-                if (ItemPicks.Count > 0)
-                {
-                    IsPickingItems = true;
-                    return;
+                    if (ItemPicks.Count > 0)
+                    {
+                        IsPickingItems = true;
+                        return;
+                    }
                 }
             }
 
@@ -194,9 +195,14 @@ namespace Mod.PickMob
                     return;
                 }
                 bool directTele = Pk9rPickMob.IsTeleportToMob || isUseTDLT;
-                myChar.clearFocus(0);
+                if (myChar.charFocus != null || myChar.npcFocus != null || myChar.itemFocus != null)
+                    myChar.clearFocus(0);
+                bool switchedDeadMob = false;
                 if (myChar.mobFocus != null && !IsMobTanSat(myChar.mobFocus))
+                {
                     myChar.mobFocus = null;
+                    switchedDeadMob = true;
+                }
                 if (myChar.mobFocus == null)
                 {
                     myChar.mobFocus = GetMobTanSat();
@@ -262,9 +268,12 @@ namespace Mod.PickMob
                                         else
                                         {
                                             Char.myCharz().currentMovePoint = null;
-                                            Char.myCharz().cx = mobFocus.x + Res.random(-5, 5);
-                                            Char.myCharz().cy = mobFocus.y + Res.random(-5, 5);
-                                            Service.gI().charMove();
+                                            if (Res.distance(Char.myCharz().cx, Char.myCharz().cy, mobFocus.x, mobFocus.y) > 20)
+                                            {
+                                                Char.myCharz().cx = mobFocus.x + Res.random(-5, 5);
+                                                Char.myCharz().cy = mobFocus.y + Res.random(-5, 5);
+                                                Service.gI().charMove();
+                                            }
                                         }
                                     }
                                     else
@@ -286,7 +295,8 @@ namespace Mod.PickMob
                             }
                             else
                             {
-                                GameScr.gI().doSelectSkill(skill, true);
+                                if (myChar.myskill != skill)
+                                    GameScr.gI().doSelectSkill(skill, true);
                                 if (directTele || Res.distance(mobFocus.xFirst, mobFocus.yFirst, myChar.cx, myChar.cy) <= 56)
                                 {
                                     myChar.focusManualTo(mobFocus);
@@ -318,7 +328,8 @@ namespace Mod.PickMob
                         }
                     }
                 }
-                Wait(TIME_DELAY_TANSAT);
+                if (!switchedDeadMob || myChar.mobFocus == null)
+                    Wait(TIME_DELAY_TANSAT);
             }
         }
 
@@ -375,13 +386,15 @@ namespace Mod.PickMob
                 int dropX = FindDropEdgeX(myChar.cx, myChar.cy + 24, x);
                 if (dropX >= 0)
                 {
-                    myChar.currentMovePoint = new MovePoint(dropX, myChar.cy);
+                    if (myChar.currentMovePoint == null || myChar.currentMovePoint.xEnd != dropX || myChar.currentMovePoint.yEnd != myChar.cy)
+                        myChar.currentMovePoint = new MovePoint(dropX, myChar.cy);
                     return;
                 }
             }
             if (!Pk9rPickMob.IsVuotDiaHinh)
             {
-                myChar.currentMovePoint = new MovePoint(x, y);
+                if (myChar.currentMovePoint == null || myChar.currentMovePoint.xEnd != x || myChar.currentMovePoint.yEnd != y)
+                    myChar.currentMovePoint = new MovePoint(x, y);
                 return;
             }
             GetPointYsdMax(myChar.cx, x, out int vx, out int vy);
@@ -390,7 +403,8 @@ namespace Mod.PickMob
                 vx = x;
                 vy = y;
             }
-            myChar.currentMovePoint = new MovePoint(vx, vy);
+            if (myChar.currentMovePoint == null || myChar.currentMovePoint.xEnd != vx || myChar.currentMovePoint.yEnd != vy)
+                myChar.currentMovePoint = new MovePoint(vx, vy);
         }
 
         private static int FindDropEdgeX(int startX, int belowY, int targetX)

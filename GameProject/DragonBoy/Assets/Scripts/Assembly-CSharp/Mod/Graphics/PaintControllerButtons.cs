@@ -20,6 +20,8 @@ namespace Mod.Graphics
 
         internal static void PaintByImage(Image image, int x, int y, int anchor)
         {
+            if (image == null || image.texture == null)
+                return;
             x *= mGraphics.zoomLevel;
             y *= mGraphics.zoomLevel;
             if (InputDeviceDetector.IsXboxController())
@@ -232,6 +234,8 @@ namespace Mod.Graphics
 
         static void DrawTexture(int x, int y, int width, int height, Texture2D texture, int anchor)
         {
+            if (texture == null || width <= 0 || height <= 0)
+                return;
             if ((anchor & HCENTER) == HCENTER)
                 x -= width / 2;
             if ((anchor & LEFT) == LEFT)
@@ -243,10 +247,12 @@ namespace Mod.Graphics
             GUI.DrawTexture(new Rect(x, y, width, height), texture);
         }
 
-        static int GetWidth(Texture2D texture, int height) => height * texture.width / texture.height;
+        static int GetWidth(Texture2D texture, int height) => (texture != null && texture.height > 0) ? (height * texture.width / texture.height) : 0;
 
         static void GetStartingPoint(Image image, ref int x, ref int y, int anchor)
         {
+            if (image == null || image.texture == null)
+                return;
             if ((anchor & HCENTER) == HCENTER)
                 x -= image.texture.width / 2;
             if ((anchor & LEFT) == LEFT)

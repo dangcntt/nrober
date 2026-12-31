@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Mod.AStar;
 using Mod.AStar.Options;
 
@@ -10,6 +9,15 @@ namespace Mod.Xmap
     {
         internal static Stack<Tile> FindPath(Tile start, Tile destination)
         {
+            if (TileMap.tmw <= 0 || TileMap.tmh <= 0 || TileMap.size <= 0
+                || TileMap.maps == null || TileMap.maps.Length < TileMap.tmh * TileMap.tmw)
+                return new Stack<Tile>();
+
+            int startX = Math.Max(0, Math.Min(start.x, TileMap.tmw - 1));
+            int startY = Math.Max(0, Math.Min(start.y, TileMap.tmh - 1));
+            int destX = Math.Max(0, Math.Min(destination.x, TileMap.tmw - 1));
+            int destY = Math.Max(0, Math.Min(destination.y, TileMap.tmh - 1));
+
             PathFinderOptions pathfinderOptions = new PathFinderOptions
             {
                 PunishChangeDirection = true,
@@ -38,7 +46,10 @@ namespace Mod.Xmap
 
             WorldGrid worldGrid = new WorldGrid(tiles);
             PathFinder pathfinder = new PathFinder(worldGrid, pathfinderOptions);
-            List<AStar.Point> points = pathfinder.FindPath(new AStar.Point(start.x, start.y), new AStar.Point(destination.x, destination.y)).ToList();
+            AStar.Point[] rawPoints = pathfinder.FindPath(new AStar.Point(startX, startY), new AStar.Point(destX, destY));
+            if (rawPoints == null || rawPoints.Length == 0)
+                return new Stack<Tile>();
+            List<AStar.Point> points = new List<AStar.Point>(rawPoints);
 #if UNITY_EDITOR
             string str = "path: \r\n<color=black>";
             for (int y = 0; y < TileMap.tmh; y++)
@@ -82,15 +93,18 @@ namespace Mod.Xmap
                 if (IsStraightLine(points[i], points[i + 1], points[i + 2]))
                     points.RemoveAt(i + 1);
             points.RemoveAt(0); //start point
-            return new Stack<Tile>(points.Reverse<AStar.Point>().Select(p => new Tile(p.X, p.Y)));
+            Stack<Tile> stack = new Stack<Tile>(points.Count);
+            for (int i = points.Count - 1; i >= 0; i--)
+                stack.Push(new Tile(points[i].X, points[i].Y));
+            return stack;
         }
 
         static bool IsTileMapICantEnter(int px, int py) => TileMap.tileTypeAt(px, py, 4) || TileMap.tileTypeAt(px, py, 8) || TileMap.tileTypeAt(px, py, 8192);
 
         static bool IsStraightLine(AStar.Point a, AStar.Point b, AStar.Point c)
         {
-            // area of triangle == 0
-            return (a.X * (b.Y - c.Y) + b.X * (c.Y - a.Y) + c.X * (a.Y - b.Y)) / 2 == 0;
+            // Twice signed area of triangle == 0 (avoid integer / 2 truncating ±1 corners to 0!)
+            return (a.X * (b.Y - c.Y) + b.X * (c.Y - a.Y) + c.X * (a.Y - b.Y)) == 0;
         }
     }
 }

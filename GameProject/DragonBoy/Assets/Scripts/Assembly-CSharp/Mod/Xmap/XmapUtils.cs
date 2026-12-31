@@ -49,12 +49,23 @@ namespace Mod.Xmap
             return 0;
         }
 
+        private static string[] cachedMapNamesRef;
+        private static int cachedMapNamesLen = -1;
+        private static bool cachedHasGap150;
+
         private static bool HasServerMapGap150()
         {
-            return TileMap.mapNames != null
-                && TileMap.mapNames.Length > 150
-                && TileMap.mapNames[150] != null
-                && TileMap.mapNames[150].IndexOf("bóng tối", StringComparison.OrdinalIgnoreCase) >= 0;
+            string[] names = TileMap.mapNames;
+            if (names == null)
+                return false;
+            if (ReferenceEquals(names, cachedMapNamesRef) && names.Length == cachedMapNamesLen)
+                return cachedHasGap150;
+            cachedMapNamesRef = names;
+            cachedMapNamesLen = names.Length;
+            cachedHasGap150 = names.Length > 150
+                && names[150] != null
+                && names[150].IndexOf("bóng tối", StringComparison.OrdinalIgnoreCase) >= 0;
+            return cachedHasGap150;
         }
 
         internal static string GetMapNameById(int mapId)

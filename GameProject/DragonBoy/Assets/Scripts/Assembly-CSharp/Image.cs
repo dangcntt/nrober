@@ -9,7 +9,7 @@ public class Image
 
 	internal const int MAXTIME = 500;
 
-	public Texture2D texture = new Texture2D(1, 1);
+	public Texture2D texture;
 
 	internal bool isOwnedRuntimeTexture = true;
 
@@ -67,10 +67,15 @@ public class Image
 
 	public static Image createImage(Image img)
 	{
-		Image image = createImage(img.w, img.h);
-		image.texture = img.texture;
-		image.texture.Apply();
-		return image;
+		if (img == null)
+			return null;
+		return new Image
+		{
+			texture = img.texture,
+			isOwnedRuntimeTexture = false,
+			w = img.w,
+			h = img.h
+		};
 	}
 
 	public static Image createImage(sbyte[] imageData, int offset, int lenght)
@@ -327,7 +332,8 @@ public class Image
 		Image image = new Image();
 		try
 		{
-			image.texture.LoadImage(imageData);
+			image.texture = new Texture2D(1, 1);
+			image.texture.LoadImage(imageData, false);
 			image.w = image.texture.width;
 			image.h = image.texture.height;
 			setTextureQuality(image);
@@ -350,7 +356,7 @@ public class Image
 			{
 				int num = i;
 				if (transform == 2)
-					num = w - i;
+					num = w - 1 - i;
 				image.texture.SetPixel(i, j, src.texture.GetPixel(x + num, y + j));
 			}
 		}
@@ -363,7 +369,10 @@ public class Image
 
 	internal static Image __createEmptyImage()
 	{
-		return new Image();
+		return new Image
+		{
+			texture = new Texture2D(1, 1)
+		};
 	}
 
 	public static Image __createImage(int w, int h)

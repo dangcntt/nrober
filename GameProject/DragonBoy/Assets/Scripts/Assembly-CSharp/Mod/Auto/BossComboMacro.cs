@@ -62,6 +62,11 @@ namespace Mod.Auto
         private static string cachedStatusText = "";
         private static int cachedStatusWidth;
         private static int cachedStatusZoom = -1;
+        private static int cacheStatusBossId = int.MinValue;
+        private static int cacheStatusBossHp = -1;
+        private static long cacheStatusBurst = -1L;
+        private static int cacheStatusKind = -1;
+        private static int cacheStatusStep = -1;
         private static KeyCode[] cachedBindableKeys;
 
         private static readonly MyVector emptyMobVec = new MyVector();
@@ -398,6 +403,11 @@ namespace Mod.Auto
             hpDrainPerSec = 0.0;
             lastHpDropMs = 0L;
             stepIndex = 0;
+            cacheStatusKind = -1;
+            cacheStatusBossId = int.MinValue;
+            cacheStatusBossHp = -1;
+            cacheStatusBurst = -1L;
+            cacheStatusStep = -1;
         }
 
         internal static void ToggleRun()
@@ -636,7 +646,14 @@ namespace Mod.Auto
                 {
                     lastStepMs = now;
                     statusLevel = 4;
-                    statusText = "Chờ khiên tắt: " + boss.cName + " | Burst " + Utils.FormatWithSIPrefix(refBurstDmg > 0L ? refBurstDmg : bestOneHitDmg);
+                    long shieldBurst = refBurstDmg > 0L ? refBurstDmg : bestOneHitDmg;
+                    if (cacheStatusKind != 4 || cacheStatusBossId != boss.charID || cacheStatusBurst != shieldBurst)
+                    {
+                        cacheStatusKind = 4;
+                        cacheStatusBossId = boss.charID;
+                        cacheStatusBurst = shieldBurst;
+                        statusText = "Chờ khiên tắt: " + boss.cName + " | Burst " + Utils.FormatWithSIPrefix(shieldBurst);
+                    }
                 }
                 return;
             }
@@ -661,15 +678,18 @@ namespace Mod.Auto
                 }
                 else
                 {
+                    long bestLethalDmg = -1L;
                     for (int i = 0; i < ComboSkillIds.Count; i++)
                     {
                         sbyte sid = ComboSkillIds[i];
                         if (!IsAttackSkill(sid) && !IsNewSkill(sid)) continue;
                         Skill s = FindSkillById(me, sid);
-                        if (s != null && IsSkillReady(me, s, now))
+                        if (s == null || !IsSkillReady(me, s, now)) continue;
+                        long effDmg = ComputeEffectiveDmg(me, boss, s, false);
+                        if (effDmg > bestLethalDmg)
                         {
+                            bestLethalDmg = effDmg;
                             lethalSkill = s;
-                            break;
                         }
                     }
                     if (lethalSkill == null)
@@ -679,7 +699,13 @@ namespace Mod.Auto
                 {
                     CastSkillOnBoss(me, boss, lethalSkill, now, true);
                     statusLevel = 3;
-                    statusText = "★ KS KẾT LIỄU: " + boss.cName + " | HP " + Utils.FormatWithSIPrefix(boss.cHP) + " ★";
+                    if (cacheStatusKind != 3 || cacheStatusBossId != boss.charID || cacheStatusBossHp != boss.cHP)
+                    {
+                        cacheStatusKind = 3;
+                        cacheStatusBossId = boss.charID;
+                        cacheStatusBossHp = boss.cHP;
+                        statusText = "★ KS KẾT LIỄU: " + boss.cName + " | HP " + Utils.FormatWithSIPrefix(boss.cHP) + " ★";
+                    }
                     return;
                 }
             }
@@ -689,9 +715,17 @@ namespace Mod.Auto
             {
                 EnsureCloseToBoss(me, boss, 36);
                 statusLevel = 2;
-                statusText = "CANH KS [" + GetHotkeyLabel() + "]: " + boss.cName
-                    + " | HP " + Utils.FormatWithSIPrefix(boss.cHP)
-                    + " / Burst " + Utils.FormatWithSIPrefix(comboBurstDmg > 0L ? comboBurstDmg : refBurstDmg);
+                long holdBurst = comboBurstDmg > 0L ? comboBurstDmg : refBurstDmg;
+                if (cacheStatusKind != 2 || cacheStatusBossId != boss.charID || cacheStatusBossHp != boss.cHP || cacheStatusBurst != holdBurst)
+                {
+                    cacheStatusKind = 2;
+                    cacheStatusBossId = boss.charID;
+                    cacheStatusBossHp = boss.cHP;
+                    cacheStatusBurst = holdBurst;
+                    statusText = "CANH KS [" + GetHotkeyLabel() + "]: " + boss.cName
+                        + " | HP " + Utils.FormatWithSIPrefix(boss.cHP)
+                        + " / Burst " + Utils.FormatWithSIPrefix(holdBurst);
+                }
 
                 // Pop configured pre-finish buffs now so they are active before Phase 2
                 for (int i = 0; i < ComboSkillIds.Count; i++)
@@ -755,7 +789,12 @@ namespace Mod.Auto
                 }
                 stepIndex = (idx + 1) % count;
                 CastSkillOnBoss(me, boss, s, now, false);
-                statusText = "Combo [" + (idx + 1) + "/" + count + "]: " + s.template.name;
+                if (cacheStatusKind != 1 || cacheStatusStep != idx)
+                {
+                    cacheStatusKind = 1;
+                    cacheStatusStep = idx;
+                    statusText = "Combo [" + (idx + 1) + "/" + count + "]: " + s.template.name;
+                }
                 return;
             }
 
@@ -763,7 +802,12 @@ namespace Mod.Auto
             if (bestOneHitSkill != null)
             {
                 CastSkillOnBoss(me, boss, bestOneHitSkill, now, false);
-                statusText = "Spam chờ hồi chiêu: " + bestOneHitSkill.template.name;
+                if (cacheStatusKind != 5 || cacheStatusStep != bestOneHitSkill.template.id)
+                {
+                    cacheStatusKind = 5;
+                    cacheStatusStep = bestOneHitSkill.template.id;
+                    statusText = "Spam chờ hồi chiêu: " + bestOneHitSkill.template.name;
+                }
             }
         }
 
@@ -782,8 +826,12 @@ namespace Mod.Auto
                     if (gy > 0 && gy < TileMap.pxh)
                         ty = gy;
                 }
-                me.currentMovePoint = null;
-                Utils.TeleportMyChar(tx, ty);
+                ty = Math.Max(24, Math.Min(Math.Max(24, TileMap.pxh - 24), ty));
+                if (Math.Abs(me.cx - tx) > 24 || Math.Abs(me.cy - ty) > 18)
+                {
+                    me.currentMovePoint = null;
+                    Utils.TeleportMyChar(tx, ty);
+                }
             }
             me.cdir = (boss.cx >= me.cx) ? 1 : -1;
         }
@@ -835,7 +883,7 @@ namespace Mod.Auto
                 for (int i = 0; i < me.vSkillFight.size(); i++)
                 {
                     Skill s = me.vSkillFight.elementAt(i) as Skill;
-                    if (s == null || s.template == null || !IsAttackSkill(s.template.id) || !IsSkillReady(me, s, now))
+                    if (s == null || s.template == null || (!IsAttackSkill(s.template.id) && !IsNewSkill(s.template.id)) || !IsSkillReady(me, s, now))
                         continue;
                     long eff = ComputeEffectiveDmg(me, boss, s, false);
                     if (eff > bestOneHitDmg)
@@ -858,7 +906,7 @@ namespace Mod.Auto
             for (int i = 0; i < me.vSkillFight.size(); i++)
             {
                 Skill s = me.vSkillFight.elementAt(i) as Skill;
-                if (s == null || s.template == null || !IsAttackSkill(s.template.id) || !IsSkillReady(me, s, now))
+                if (s == null || s.template == null || (!IsAttackSkill(s.template.id) && !IsNewSkill(s.template.id)) || !IsSkillReady(me, s, now))
                     continue;
                 if (reserveBest != null && s.template.id == reserveBest.template.id)
                     continue;
@@ -889,14 +937,20 @@ namespace Mod.Auto
                         if (gy > 0 && gy < TileMap.pxh)
                             ty = gy;
                     }
-                    me.currentMovePoint = null;
-                    Utils.TeleportMyChar(tx, ty);
+                    if (Math.Abs(me.cx - tx) > 24 || Math.Abs(me.cy - ty) > 18)
+                    {
+                        me.currentMovePoint = null;
+                        Utils.TeleportMyChar(tx, ty);
+                    }
                     me.cdir = (boss.cx >= me.cx) ? 1 : -1;
                 }
             }
 
-            Service.gI().selectSkill(s.template.id);
-            me.myskill = s;
+            if (me.myskill != s)
+            {
+                Service.gI().selectSkill(s.template.id);
+                me.myskill = s;
+            }
             if (!selfBuff)
                 me.cdir = (boss.cx >= me.cx) ? 1 : -1;
             if (selfBuff)

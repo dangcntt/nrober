@@ -202,6 +202,8 @@ namespace Mod.Auto
                     || (s.template.id == 19 && me.protectEff)
                     || (s.template.id == 8 && me.isCharge))
                     continue;
+                if (now - s.lastTimeUseThisSkill > s.coolDown)
+                    s.paintCanNotUseSkill = false;
                 if (s.paintCanNotUseSkill || now - s.lastTimeUseThisSkill <= s.coolDown + 100L)
                     continue;
                 if (!HasEnoughMana(me, s))

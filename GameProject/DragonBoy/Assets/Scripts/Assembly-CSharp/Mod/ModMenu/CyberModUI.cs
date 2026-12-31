@@ -2917,8 +2917,8 @@ namespace Mod.ModMenu
         private static bool MatchesSearch(string title, string desc, string q)
         {
             if (string.IsNullOrEmpty(q)) return true;
-            if (!string.IsNullOrEmpty(title) && title.ToLowerInvariant().Contains(q)) return true;
-            if (!string.IsNullOrEmpty(desc) && desc.ToLowerInvariant().Contains(q)) return true;
+            if (!string.IsNullOrEmpty(title) && title.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            if (!string.IsNullOrEmpty(desc) && desc.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0) return true;
             return false;
         }
 

@@ -122,6 +122,7 @@ namespace Mod.Auto
             IsScanningBoss = value;
             if (value)
             {
+                lastMapId = TileMap.mapID;
                 scanStartZone = TileMap.zoneID;
                 scanSteps = 0;
                 lastScanMs = 0L;
@@ -140,11 +141,15 @@ namespace Mod.Auto
                 return;
             if (GameScr.gI().zones == null || GameScr.gI().numPlayer == null || GameScr.gI().zones.Length == 0)
             {
-                pendingQuietHop = true;
-                lastZoneReqMs = mSystem.currentTimeMillis();
-                Service.gI().openUIZone();
-                if (GameScr.info1 != null)
-                    GameScr.info1.addInfo("Đang tải danh sách khu...", 0);
+                long now = mSystem.currentTimeMillis();
+                if (!pendingQuietHop || now - lastZoneReqMs >= 1500L)
+                {
+                    pendingQuietHop = true;
+                    lastZoneReqMs = now;
+                    Service.gI().openUIZone();
+                    if (GameScr.info1 != null)
+                        GameScr.info1.addInfo("Đang tải danh sách khu...", 0);
+                }
                 return;
             }
             DoHopQuietest();

@@ -58,9 +58,9 @@ public class mSystem
 
 	public static int getHeight(Image img)
 	{
-		if (clientType == 5)
-			return img.getHeight();
-		return img.getWidth();
+		if (img == null)
+			return 0;
+		return img.getHeight();
 	}
 
 	public static string getTimeCountDown(long timeStart, int secondCount, bool isOnlySecond, bool isShortText)
@@ -318,7 +318,7 @@ public class mSystem
 
 	public static sbyte[] convertToSbyte(string scr)
 	{
-		return convertToSbyte(new ASCIIEncoding().GetBytes(scr));
+		return convertToSbyte(Encoding.ASCII.GetBytes(scr));
 	}
 
 	public static byte[] convetToByte(sbyte[] scr)
