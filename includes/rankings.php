@@ -159,7 +159,6 @@ function rankings_exclude_admin_test_sql(string $alias = 'a'): string
 {
     return "({$alias}.ban IS NULL OR {$alias}.ban = 0) "
         . "AND ({$alias}.is_admin IS NULL OR {$alias}.is_admin = 0) "
-        . "AND ({$alias}.admin IS NULL OR {$alias}.admin = 0) "
         . "AND ({$alias}.username IS NULL OR LOWER({$alias}.username) NOT IN ('admin','dangcntt1','dangcntt2','dangcntt3'))";
 }
 
@@ -171,7 +170,7 @@ function get_top_power(?PDO $pdo, int $limit = 50, ?int $gender = null): array
     $limit = max(1, min(100, $limit));
     $bucket = rankings_bucket_limit($limit);
     $genderKey = ($gender !== null && in_array($gender, [0, 1, 2], true)) ? (string)$gender : 'all';
-    $cacheKey = 'top_power_v3_' . $genderKey . '_' . $bucket;
+    $cacheKey = 'top_power_v4_' . $genderKey . '_' . $bucket;
     $cached = rankings_cache_read($cacheKey, 60);
     if (is_array($cached)) {
         return array_slice($cached, 0, $limit);
@@ -257,7 +256,7 @@ function get_top_super_rank(?PDO $pdo, int $limit = 50): array
     }
     $limit = max(1, min(100, $limit));
     $bucket = rankings_bucket_limit($limit);
-    $cacheKey = 'top_super_rank_v3_' . $bucket;
+    $cacheKey = 'top_super_rank_v4_' . $bucket;
     $cached = rankings_cache_read($cacheKey, 60);
     if (is_array($cached)) {
         return array_slice($cached, 0, $limit);
@@ -302,7 +301,7 @@ function get_top_nap(?PDO $pdo, int $limit = 50): array
     }
     $limit = max(1, min(100, $limit));
     $bucket = rankings_bucket_limit($limit);
-    $cacheKey = 'top_nap_v3_' . $bucket;
+    $cacheKey = 'top_nap_v4_' . $bucket;
     $cached = rankings_cache_read($cacheKey, 60);
     if (is_array($cached)) {
         return array_slice($cached, 0, $limit);
@@ -332,7 +331,7 @@ function get_top_maydam(?PDO $pdo, int $limit = 50): array
     }
     $limit = max(1, min(100, $limit));
     $bucket = rankings_bucket_limit($limit);
-    $cacheKey = 'top_maydam_v3_' . $bucket;
+    $cacheKey = 'top_maydam_v4_' . $bucket;
     $cached = rankings_cache_read($cacheKey, 60);
     if (is_array($cached)) {
         return array_slice($cached, 0, $limit);
@@ -362,7 +361,7 @@ function get_top_whis(?PDO $pdo, int $limit = 50): array
     }
     $limit = max(1, min(100, $limit));
     $bucket = rankings_bucket_limit($limit);
-    $cacheKey = 'top_whis_v3_' . $bucket;
+    $cacheKey = 'top_whis_v4_' . $bucket;
     $cached = rankings_cache_read($cacheKey, 60);
     if (is_array($cached)) {
         return array_slice($cached, 0, $limit);
@@ -392,7 +391,7 @@ function get_top_sukien(?PDO $pdo, int $limit = 50): array
     }
     $limit = max(1, min(100, $limit));
     $bucket = rankings_bucket_limit($limit);
-    $cacheKey = 'top_sukien_v3_' . $bucket;
+    $cacheKey = 'top_sukien_v4_' . $bucket;
     $cached = rankings_cache_read($cacheKey, 60);
     if (is_array($cached)) {
         return array_slice($cached, 0, $limit);
