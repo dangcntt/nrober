@@ -217,8 +217,12 @@ if ($__navShowRadar) {
     <div class="status-subbar-inner">
       <div class="auth-bar-left">
         <span class="server-name-live">
-          <span class="status-dot<?= $serverStats['db_ok'] ? '' : ' offline' ?>"></span>
+          <span id="liveServerDot" class="status-dot<?= $serverStats['db_ok'] ? '' : ' offline' ?>"></span>
           <strong><?= e(SERVER_NAME) ?></strong>
+        </span>
+        <span class="server-meta-sep">·</span>
+        <span id="liveOnlineWrap" class="server-stat-text num" style="color:#4ade80;font-weight:700;transition:opacity .2s ease;" title="Số người chơi đang online trực tuyến">
+          <span id="liveOnlineCount">—</span> đang online
         </span>
         <?php if ($serverStats['db_ok']): ?>
           <span class="server-meta-sep">·</span>

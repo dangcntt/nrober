@@ -316,10 +316,10 @@
     var cb = document.getElementById('ovAutoRefreshToggle');
     if (state.view !== 'overview' || (cb && !cb.checked)) return;
     state.ovRefreshTimer = setInterval(function () {
-      if (state.view === 'overview' && (!cb || cb.checked)) {
+      if (state.view === 'overview' && !document.hidden && !state.ovRefreshing && (!cb || cb.checked)) {
         loadOverview(true);
       }
-    }, 15000);
+    }, 3000);
   }
 
   function renderOverviewServerInfo(data) {
@@ -459,9 +459,16 @@
   }
 
   async function loadOverview(silent) {
-    var data = await apiGet('overview');
-    if (!data.ok) {
-      if (!silent) toast(data.message || 'Lỗi tải tổng quan', 'err');
+    if (silent && state.ovRefreshing) return;
+    state.ovRefreshing = true;
+    var data;
+    try {
+      data = await apiGet('overview');
+    } finally {
+      state.ovRefreshing = false;
+    }
+    if (!data || !data.ok) {
+      if (!silent) toast((data && data.message) || 'Lỗi tải tổng quan', 'err');
       return;
     }
     updateBridgeUi(data.bridge, data.server);
@@ -501,6 +508,11 @@
   if (ovOnlineSearchEl) ovOnlineSearchEl.addEventListener('input', debounce(renderOverviewOnline, 120));
   var ovAutoRefreshEl = document.getElementById('ovAutoRefreshToggle');
   if (ovAutoRefreshEl) ovAutoRefreshEl.addEventListener('change', scheduleOverviewAutoRefresh);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && state.view === 'overview' && (!ovAutoRefreshEl || ovAutoRefreshEl.checked)) {
+      loadOverview(true);
+    }
+  });
 
   function formatBossStatusBadge(b) {
     if (b.is_on_map) {
