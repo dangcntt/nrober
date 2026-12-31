@@ -70,13 +70,22 @@ namespace Mod.Xmap
                             v = "<color=white>";
                         lastWhite = true;
                     }
-                    if (x == start.x && y == start.y)
+                    bool inPath = false;
+                    for (int pi = 0; pi < points.Count; pi++)
+                    {
+                        if (points[pi].X == x && points[pi].Y == y)
+                        {
+                            inPath = true;
+                            break;
+                        }
+                    }
+                    if (x == startX && y == startY)
                         v += "<color=yellow>_ </color>";
-                    else if (x == destination.x && y == destination.y)
+                    else if (x == destX && y == destY)
                         v += "<color=red>_ </color>";
-                    else if (points.Any(p => p.X == x && p.Y == y))
+                    else if (inPath)
                         v += "<color=green>_ </color>";
-                    else 
+                    else
                         v += "_ ";
                     str += v;
                 }
